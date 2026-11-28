@@ -106,6 +106,7 @@
   const routePickers = [];
   let coinFrameInfo, recording;
   let field, depth, frame, column, branches, routeWrap;
+  let narrowPassField;
   let openFieldWidth = false;
   let legacyHorizontalEdges = hubFour;
   let routeWrapY, verticalRouteChanges, jointPoints, spiral;
@@ -266,6 +267,7 @@
     patternMarks = null;
     const rows = Number(size.value);
     legacyHorizontalEdges = legacyEdges;
+    narrowPassField = null;
     openFieldWidth = width.value === "unlimited" && isHorizontal();
     const widthFactor = Number(width.value) || 2;
     const length = widthFactor * rows - 1;
@@ -299,8 +301,12 @@
     redraw();
   }
 
+  function narrowHorizontal() {
+    return isHorizontal() && width.value === "1";
+  }
+
   function horizontalMargin() {
-    return legacyHorizontalEdges || openFieldWidth ? 0 : depth - 1;
+    return legacyHorizontalEdges || openFieldWidth || narrowHorizontal() ? 0 : depth - 1;
   }
 
   function initializeRun() {
@@ -486,7 +492,52 @@
   function buildPass(upperColumn, lowerColumn, and, upperTop = 0, lowerTop = 0) {
     firstPaintedRow = Math.min(firstPaintedRow, upperTop, lowerTop + depth);
     endPaintedRow = Math.max(endPaintedRow, upperTop + depth, lowerTop + 2 * depth);
-    drawPass(field, depth, upperColumn, lowerColumn, and, upperTop, lowerTop);
+    const radius = depth - 1;
+    if (narrowHorizontal() && (Math.min(upperColumn, lowerColumn) < radius ||
+        Math.max(upperColumn, lowerColumn) + radius >= field.W)) {
+      drawNarrowPass(upperColumn, lowerColumn, and, upperTop, lowerTop);
+    } else {
+      drawPass(field, depth, upperColumn, lowerColumn, and, upperTop, lowerTop);
+    }
+  }
+
+  function drawNarrowPass(upperColumn, lowerColumn, and, upperTop, lowerTop) {
+    const {W, val} = field;
+    const rows = 2 * depth;
+    const padding = depth - 1;
+    const wide = W + 2 * padding;
+    if (narrowPassField?.W !== wide) narrowPassField = MAYATNIK.field(wide, rows, "empty");
+    const working = narrowPassField.val;
+    working.fill(-1);
+    for (let row = 0; row < rows; row++) {
+      const top = row < depth ? upperTop : lowerTop;
+      const start = (top + row) * W;
+      working.set(val.subarray(start, start + W), row * wide + padding);
+    }
+    // Compute the complete pass before folding its overflow back into the field.
+    drawPass(narrowPassField, depth, upperColumn + padding, lowerColumn + padding, and, 0, 0);
+
+    const bounce = !routeWrap;
+    for (let row = 0; row < rows; row++) {
+      const upper = row < depth;
+      const center = upper ? upperColumn : lowerColumn;
+      const radius = upper ? row : rows - 1 - row;
+      const left = center - radius;
+      const right = center + radius;
+      const world = ((upper ? upperTop : lowerTop) + row) * W;
+      const source = row * wide + padding;
+      for (let c = left < 0 ? left & 1 : left; c <= right && c < W; c += 2) {
+        val[world + c] = working[source + c];
+      }
+      for (let c = left; c < 0; c += 2) {
+        const i = world + MayatnikEdgeFlow.mapColumn(c, W, bounce);
+        val[i] = MAYATNIK.accumulateBit(val[i], working[source + c], and);
+      }
+      for (let c = right; c >= W; c -= 2) {
+        const i = world + MayatnikEdgeFlow.mapColumn(c, W, bounce);
+        val[i] = MAYATNIK.accumulateBit(val[i], working[source + c], and);
+      }
+    }
   }
 
   function drawPass(field, depth, upperColumn, lowerColumn, and, upperTop, lowerTop) {
@@ -677,6 +728,7 @@
     const {W, val} = field;
     const top = Math.min(first.top, lower.top + depth);
     const bottom = Math.max(first.top + depth, lower.top + 2 * depth);
+    const narrow = narrowHorizontal();
     const saved = [];
     for (let row = top; row < bottom; row++) {
       const upperRow = row - first.top;
@@ -692,6 +744,10 @@
         right = Math.max(right, lower.center + radius);
       }
       if (left > right) continue;
+      if (narrow && (left < 0 || right >= W)) {
+        left = 0;
+        right = W - 1;
+      }
       const start = row * W + Math.max(0, left);
       saved.push({start, data: val.slice(start, row * W + Math.min(W, right + 1))});
     }
