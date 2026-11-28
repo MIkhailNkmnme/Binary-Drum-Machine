@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.051 */
+/* Ромбовый Маятник v0.052 */
 (() => {
   "use strict";
 
@@ -1812,6 +1812,7 @@
         else if (source === gifCropButton) toggleGifCrop(coinView, combinedCanvas);
         else source.click();
       });
+      if (patternColors.includes(source)) bindPaletteActivation(copy);
       if (source.matches("input, select")) for (const type of ["input", "change"]) {
         copy.addEventListener(type, () => {
           source.value = copy.value;
@@ -2472,6 +2473,22 @@
     syncTransport();
   }
 
+  function bindPaletteActivation(input) {
+    const pause = () => {
+      if (!playing && !pending) return;
+      stop();
+      announcePosition();
+      redraw();
+    };
+    input.addEventListener("pointerdown", event => {
+      if (event.button === 0) pause();
+    }, true);
+    input.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") pause();
+    }, true);
+    input.addEventListener("click", pause, true);
+  }
+
   function tick(now) {
     frameRequest = 0;
     if (playing && !pending && now >= nextBatchAt) pending = playDirection < 0 ? -Math.min(frame, stepCount()) : stepCount();
@@ -2929,8 +2946,11 @@
     redraw();
   });
   for (const input of patternColors) {
-    input.addEventListener("input", redraw);
-    input.addEventListener("change", save);
+    bindPaletteActivation(input);
+    input.addEventListener("change", () => {
+      save();
+      redraw();
+    });
   }
   for (const select of [size, width, heightFactor, horizontalMotion, verticalMotion, jointRoute, halves.x, halves.y].filter(Boolean)) {
     select.addEventListener("change", () => {
