@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Рецепт GIF Ромбового Маятника на 1024 строки, раскраска по оси и рамка экспорта.">
+  <title>Ромбовый Маятник · Только цвет · кадры 0–561</title>
+  <link rel="stylesheet" href="../../wolfram/style.css?v=001">
+  <style>
+    figure {margin: 1.2rem 0}
+    figure img {display: block; width: 100%; max-width: 1018px; height: auto; image-rendering: pixelated}
+    figcaption {margin-top: .5rem; color: var(--muted)}
+    dt {font-weight: 700}
+    dd {margin: 0 0 .5rem}
+    .hash {overflow-wrap: anywhere}
+  </style>
+</head>
+<body><main>
+  <nav class="site-nav" aria-label="Разделы Зеркалиуса">
+    <a href="../Zerkalius-issledovanie.html">Исследования</a>
+    <a href="../image-journal/#romb-1024-only-color-0-561">Журнал картинок</a>
+    <a href="../../mayatnik/romb.html">Ромбовый Маятник</a>
+  </nav>
+  <header>
+    <h1>Ромбовый Маятник · Только цвет</h1>
+    <p class="lead">Горизонтальный ход на поле высотой 1024 строки. В анимации видна осевая раскраска верхней области поля — красные единицы и светлые нули.</p>
+    <p><time datetime="2026-11-28">28 ноября 2026</time> · Кадры 0–561 · 282 кадра GIF · 2:32,01</p>
+  </header>
+  <figure>
+    <a href="https://media.1001100.online/image-journal-2026-11-28/romb-1024-only-color-0-561.gif"><img src="romb-1024-only-color-0-561-poster.png" width="1018" height="510" alt="Красные и светлые раскрашенные клетки на чёрном фоне в последнем кадре GIF"></a>
+    <figcaption>Кадр 561 в масштабе 1:1. По изображению открывается оригинальная анимация в масштабе 2:1.</figcaption>
+  </figure>
+  <p><a href="https://media.1001100.online/image-journal-2026-11-28/romb-1024-only-color-0-561.gif">Открыть исходный GIF</a> · <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-1024-only-color-0-561/romb-1024-only-color-0-561.mp4">Скачать MP4</a></p>
+  <section>
+    <h2>Настройки построения</h2>
+    <dl>
+      <dt>Размер</dt><dd>N = 1024, ширина 2N−1, поле 2047 × 1024. Работает горизонталь. Вертикаль выключена.</dd>
+      <dt>Ход</dt><dd>«Маятник», половины «Врозь». Верх и низ используют зеркальные положения по горизонтали. Движение на боковой границе — отскок. «Разворот при касании» включён, «Перескок» и обе склейки выключены. До кадра 561 расстояние между ветвями не достигает порога разворота в 1023 столбца.</dd>
+      <dt>Накопление</dt><dd>XOR. Каждый проход меняет биты в своей области. Выбор «Только цвет» меняет видимость и сохраняет накопление всех битов.</dd>
+      <dt>Раскраска</dt><dd>«Раскрасить» и «Только цвет» включены. Область — «По сторонам». Затравки берутся с двух соседних столбцов центральной оси, а раскраска распространяется по касающимся сторонами битам того же значения. Цвет единиц <code>#D30D0D</code>, цвет нулей <code>#E2DADA</code>. В GIF остальные пиксели чёрные.</dd>
+    </dl>
+  </section>
+  <section>
+    <h2>Как повторить запись</h2>
+    <ol>
+      <li><a href="../../mayatnik/romb.html#romb=eyJ2ZXJzaW9uIjoyLCJzZXR0aW5ncyI6eyJyb3dzIjoxMDI0LCJmYWN0b3IiOjIsInN0ZXAiOjIsInNwZWVkIjoyMiwidmVydGljYWxNb3Rpb24iOiJvZmYiLCJoYWx2ZXMiOnsieCI6ImFwYXJ0IiwieSI6InRvZ2V0aGVyIn0sImhvcml6b250YWxNb3Rpb24iOiJwZW5kdWx1bSIsImhlaWdodEZhY3RvciI6Miwiam9pbnRSb3V0ZSI6ImN3IiwicmVtZW1iZXJlZE1vZGVzIjp7IngiOiJwZW5kdWx1bSIsInkiOiJwZW5kdWx1bSJ9LCJjb21iaW5hdGlvbiI6Im92ZXJsYXkiLCJmbGlwU2Vjb25kIjpmYWxzZSwicGF0dGVybkFyZWEiOiJzaWRlcyIsInBhdHRlcm5QYWxldHRlIjpbIiNlMmRhZGEiLCIjZDMwZDBkIl0sImFsbG93UmVkdWNlZFpvb20iOmZhbHNlLCJnaWZGdWxsQ3ljbGUiOmZhbHNlLCJnaWZSYW5nZSI6WzAsNTYxXSwiZ2lmQ3JvcCI6eyJlbmFibGVkIjp0cnVlLCJhcmVhIjp7ImxlZnQiOjUxMCwidG9wIjowLCJyaWdodCI6MTUyOCwiYm90dG9tIjo1MTB9fSwiY29pbkdpZkNyb3AiOnsiZW5hYmxlZCI6ZmFsc2UsImFyZWEiOm51bGx9LCJ3cmFwIjpmYWxzZSwid3JhcFkiOmZhbHNlLCJqb2luTGVmdCI6ZmFsc2UsImpvaW5SaWdodCI6ZmFsc2UsInJldmVyc2VBdENvbnRhY3QiOnRydWUsIm1hcmtSZXBlYXRzIjpmYWxzZSwicGF0dGVybkNvbG9ycyI6dHJ1ZSwicGF0dGVybk9ubHkiOnRydWUsImNvdW50ZXJTdGVwIjpmYWxzZSwic3F1YXJlIjpmYWxzZSwiY29pblNxdWFyZSI6ZmFsc2UsImJ1aWxkQW5kIjpmYWxzZX0sImZyYW1lIjoyMzkyLCJsYXAiOjAsInJvdXRlcyI6W1tbMCxmYWxzZV1dLFtbMCxmYWxzZV1dLFtbMCx0cnVlXV1dLCJjYW1lcmFzIjpbeyJ4Ijo5MzEuOTk5OTM2MTAzODIwOCwieSI6NTEyLjMwNDY4NzUsInNjYWxlIjoxfSx7IngiOjUxMS41LCJ5Ijo1MTIsInNjYWxlIjpudWxsfV0sInNjcm9sbFRvcCI6MjM1LjAxNjM4NzkzOTQ1MzEyLCJwaGFzZSI6eyJmYWN0b3IiOjAsInBhZ2UiOjF9fQ">Откройте исходную ссылку владельца</a>. Она восстанавливает поле на кадре 2392, рамку записи и шаг. Масштаб в этой ссылке — 1:1.</li>
+      <li>Для файла в исходном разрешении выставьте 2:1 или <a href="../../mayatnik/romb.html#romb=eyJ2ZXJzaW9uIjoyLCJzZXR0aW5ncyI6eyJyb3dzIjoxMDI0LCJmYWN0b3IiOjIsInN0ZXAiOjIsInNwZWVkIjoyMiwidmVydGljYWxNb3Rpb24iOiJvZmYiLCJoYWx2ZXMiOnsieCI6ImFwYXJ0IiwieSI6InRvZ2V0aGVyIn0sImhvcml6b250YWxNb3Rpb24iOiJwZW5kdWx1bSIsImhlaWdodEZhY3RvciI6Miwiam9pbnRSb3V0ZSI6ImN3IiwicmVtZW1iZXJlZE1vZGVzIjp7IngiOiJwZW5kdWx1bSIsInkiOiJwZW5kdWx1bSJ9LCJjb21iaW5hdGlvbiI6Im92ZXJsYXkiLCJmbGlwU2Vjb25kIjpmYWxzZSwicGF0dGVybkFyZWEiOiJzaWRlcyIsInBhdHRlcm5QYWxldHRlIjpbIiNlMmRhZGEiLCIjZDMwZDBkIl0sImFsbG93UmVkdWNlZFpvb20iOmZhbHNlLCJnaWZGdWxsQ3ljbGUiOmZhbHNlLCJnaWZSYW5nZSI6WzAsNTYxXSwiZ2lmQ3JvcCI6eyJlbmFibGVkIjp0cnVlLCJhcmVhIjp7ImxlZnQiOjUxMCwidG9wIjowLCJyaWdodCI6MTUyOCwiYm90dG9tIjo1MTB9fSwiY29pbkdpZkNyb3AiOnsiZW5hYmxlZCI6ZmFsc2UsImFyZWEiOm51bGx9LCJ3cmFwIjpmYWxzZSwid3JhcFkiOmZhbHNlLCJqb2luTGVmdCI6ZmFsc2UsImpvaW5SaWdodCI6ZmFsc2UsInJldmVyc2VBdENvbnRhY3QiOnRydWUsIm1hcmtSZXBlYXRzIjpmYWxzZSwicGF0dGVybkNvbG9ycyI6dHJ1ZSwicGF0dGVybk9ubHkiOnRydWUsImNvdW50ZXJTdGVwIjpmYWxzZSwic3F1YXJlIjpmYWxzZSwiY29pblNxdWFyZSI6ZmFsc2UsImJ1aWxkQW5kIjpmYWxzZX0sImZyYW1lIjoyMzkyLCJsYXAiOjAsInJvdXRlcyI6W1tbMCxmYWxzZV1dLFtbMCxmYWxzZV1dLFtbMCx0cnVlXV1dLCJjYW1lcmFzIjpbeyJ4Ijo5MzEuOTk5OTM2MTAzODIwOCwieSI6NTEyLjMwNDY4NzUsInNjYWxlIjoyfSx7IngiOjUxMS41LCJ5Ijo1MTIsInNjYWxlIjpudWxsfV0sInNjcm9sbFRvcCI6MjM1LjAxNjM4NzkzOTQ1MzEyLCJwaGFzZSI6eyJmYWN0b3IiOjAsInBhZ2UiOjF9fQ">откройте те же настройки в масштабе 2:1</a>. Размер переданного GIF соответствует именно 2:1.</li>
+      <li>Оставьте «Весь цикл» выключенным. В «Область GIF» сохранены границы слева 510, справа 1528, сверху 0 и снизу 510. Рамка покрывает 1018 × 510 клеток. При 2:1 получается 2036 × 1020 пикселей.</li>
+      <li>Задайте диапазон 0–561 и «Проходов за шаг» = 2. Экспорт строит кадры 0, 2, 4, …, 560 и добавляет конечный кадр 561. Кадр 0 пустой. Всего получается 282 изображения.</li>
+      <li>Нажмите «Собрать GIF». Значение регулятора скорости равно 22, что соответствует примерно 543 мс в интерфейсе. В готовом GIF 281 задержка по 540 мс и одна 270 мс. Длительность одного прохода — 152,01 с. В файле включён бесконечный повтор.</li>
+    </ol>
+  </section>
+  <section>
+    <h2>Исходник и видео</h2>
+    <p>Оригинальный GIF сохранён побайтно. Для MP4 использованы его кадры в том же размере 2036 × 1020. FFmpeg 7.1.5 раскладывает время GIF на сетку 50 кадров в секунду и кодирует H.264 с форматом пикселей YUV 4:2:0. Длительность MP4 — 152,02 с. Видео без звуковой дорожки.</p>
+    <details>
+      <summary>Команда сборки MP4</summary>
+      <pre><code>ffmpeg -ignore_loop 1 -i romb-1024-only-color-0-561.gif -map 0:v:0 -an \
+  -vf fps=50,format=yuv420p,setsar=1 -c:v libx264 -threads 2 \
+  -preset veryfast -crf 16 -movflags +faststart romb-1024-only-color-0-561.mp4</code></pre>
+    </details>
+    <p class="hash">SHA‑256 GIF <code>18b6e4ba290206ea7e0a74cb7400ef03e71286b58d3eb833e475f7af2f443d79</code>.</p>
+    <p><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-1024-only-color-0-561">Архив выпуска на GitHub</a></p>
+  </section>
+</main></body>
+</html>
