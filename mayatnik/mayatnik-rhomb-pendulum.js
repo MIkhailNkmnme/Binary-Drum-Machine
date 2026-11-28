@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.049 */
+/* Ромбовый Маятник v0.050 */
 (() => {
   "use strict";
 
@@ -79,10 +79,11 @@
     reverseAtContact: byId("romb-reverse-contact"),
     markRepeats: byId("romb-mark-repeats"),
     patternColors: byId("romb-pattern-colors"),
+    patternOnly: byId("romb-pattern-only"),
     counterStep: byId("romb-counter-step")
   };
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
-    markRepeats: false, patternColors: false, counterStep: false, square: false, coinSquare: false, buildAnd: false};
+    markRepeats: false, patternColors: false, patternOnly: false, counterStep: false, square: false, coinSquare: false, buildAnd: false};
   const storageKey = "zerk_mayatnik_rhomb";
   const inline = root.hasAttribute("data-romb-inline");
   const hubFour = !inline && new URLSearchParams(location.search).get("hub") === "four";
@@ -186,6 +187,7 @@
     }
     updateSpeed();
     for (const key of Object.keys(options)) if (typeof saved[key] === "boolean") options[key] = saved[key];
+    if (typeof saved.patternOnly !== "boolean") options.patternOnly = false;
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
     allowReducedZoom = saved.allowReducedZoom === true;
     view.scale = limitPixelScale(view.scale, view);
@@ -1190,8 +1192,12 @@
     return equalBlock(ya * W + a, yb * W + b);
   }
 
-  function bitTone(row, col, marks, index) {
-    if (patternAt(marks, index)) return 8;
+  function onlyPatternCells() {
+    return options.patternColors && options.patternOnly;
+  }
+
+  function bitTone(row, col, marked) {
+    if (marked) return 8;
     return options.markRepeats ? repeatTone(row, col) : 0;
   }
 
@@ -1208,6 +1214,7 @@
     const top = Math.max(0, Math.floor(y + bounds.top * scale));
     const bottom = Math.min(h, Math.ceil(y + bounds.bottom * scale));
     const step = Math.SQRT1_2 / scale;
+    const only = onlyPatternCells();
     for (let py = top; py < bottom; py++) {
       const v = (py + .5 - y) * step;
       for (let px = left; px < right; px++) {
@@ -1217,8 +1224,9 @@
         if (row < 0 || row >= H || displayed < start || displayed >= end) continue;
         const col = sourceColumn(displayed + origin, W);
         const bit = val[row * W + col];
-        const patternIndex = row * displayWidth + displayed - start;
-        if (bit >= 0) output[py * w + px] = colorWords[bit + bitTone(row, col, marks, patternIndex)];
+        if (bit < 0) continue;
+        const marked = patternAt(marks, row * displayWidth + displayed - start);
+        if (!only || marked) output[py * w + px] = colorWords[bit + bitTone(row, col, marked)];
       }
     }
   }
@@ -1479,6 +1487,7 @@
     const firstY = Math.max(0, Math.ceil(y + top * scale - 0.5));
     const lastY = Math.min(h, Math.ceil(y + bottom * scale - 0.5));
     const searchPixel = marks && scale < 1;
+    const only = onlyPatternCells();
     for (let px = firstX; px < lastX; px++) {
       const displayed = clamp(Math.floor((px + 0.5 - x) / scale), left, right - 1);
       const col = sourceColumn(displayed + origin, W);
@@ -1504,16 +1513,17 @@
           bit = val[sourceRow + ++col];
         }
         // Keep a thin marked line visible when the field is fitted to the canvas.
-        if (searchPixel && !patternAt(marks, patternRow + displayed)) {
+        let marked = patternAt(marks, patternRow + displayed);
+        if (searchPixel && !marked) {
           for (let candidate = sampleStart[px]; candidate < sampleEnd[px]; candidate++) {
             if (!patternAt(marks, patternRow + candidate)) continue;
-            displayed = candidate;
-            col = sourceColumn(displayed + origin, W);
+            col = sourceColumn(candidate + origin, W);
             bit = val[sourceRow + col];
+            marked = true;
             break;
           }
         }
-        if (bit >= 0) output[out + px] = colorWords[bit + bitTone(row, col, marks, patternRow + displayed)];
+        if (bit >= 0 && (!only || marked)) output[out + px] = colorWords[bit + bitTone(row, col, marked)];
       }
     }
   }
@@ -2377,10 +2387,12 @@
       stroke: rhomb.center < middleColumn ? leftStroke : rightStroke
     }));
     const overlaps = [];
-    for (let i = 0; i < outlines.length; i++) {
-      for (let j = i + 1; j < outlines.length; j++) {
-        const overlap = intersectOutlines(outlines[i].points, outlines[j].points);
-        if (overlap.length >= 3) overlaps.push(overlap);
+    if (!onlyPatternCells()) {
+      for (let i = 0; i < outlines.length; i++) {
+        for (let j = i + 1; j < outlines.length; j++) {
+          const overlap = intersectOutlines(outlines[i].points, outlines[j].points);
+          if (overlap.length >= 3) overlaps.push(overlap);
+        }
       }
     }
     const fill = styles.getPropertyValue("--romb-overlap").trim();
