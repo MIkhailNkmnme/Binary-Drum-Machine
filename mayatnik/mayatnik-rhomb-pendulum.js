@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.052 */
+/* Ромбовый Маятник v0.055 */
 (() => {
   "use strict";
 
@@ -291,7 +291,7 @@
     cycle = null;
     configureCycle();
     initializeRun();
-    fit(!inline && !hubFour && !phaseList ? 1 : null);
+    fit(inline || hubFour ? null : 1);
     fitCoin();
     if (shared) {
       seek(shared.frame, shared.lap);
