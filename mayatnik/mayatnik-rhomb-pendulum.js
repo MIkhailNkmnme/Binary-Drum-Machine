@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.048 */
+/* Ромбовый Маятник v0.049 */
 (() => {
   "use strict";
 
@@ -149,7 +149,7 @@
   function restore(saved) {
     if (!saved) return;
     if (Array.from(size.options).some(option => Number(option.value) === saved.rows)) size.value = saved.rows;
-    if ([2, 4, 8, "unlimited"].includes(saved.factor)) width.value = saved.factor;
+    if ([1, 2, 4, 8, "unlimited"].includes(saved.factor)) width.value = saved.factor;
     for (const [key, select, name] of [["y", verticalMotion, "verticalMotion"], ["x", horizontalMotion, "horizontalMotion"]]) {
       if (!select) continue;
       const previous = saved[name] ?? (key === "x" ? (isVertical() ? "off" : saved.counterStep ? "outward" : "pendulum") : "off");
@@ -266,7 +266,7 @@
     openFieldWidth = width.value === "unlimited" && isHorizontal();
     const widthFactor = Number(width.value) || 2;
     const length = widthFactor * rows - 1;
-    const height = isVertical() ? (Number(heightFactor?.value) || widthFactor) * rows - 1 : rows;
+    const height = isVertical() ? (Number(heightFactor?.value) || Math.max(2, widthFactor)) * rows - 1 : rows;
     const columns = isHorizontal() ? length : rows - 1;
     if (field?.W === columns && field.H === height) field.val.fill(-1);
     else {
@@ -376,7 +376,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if ((!legacyHorizontalEdges && !reverse) || openFieldWidth || width.value === "8" ||
+    if ((!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
         isVertical() || horizontalMode() !== "pendulum" || splitAxis("x") ||
         [...reversalChanges].some(([at, value]) => at > 1 && value !== reverse) ||
         [...routeChanges].some(([at, value]) => at > 1 && value !== wrap)) {
@@ -472,7 +472,7 @@
   }
 
   function moveBranch(branch, positions, first, wrap) {
-    if (!frame) return false;
+    if (!frame || positions === 1) return false;
     const previous = branch.column;
     const next = previous + branch.direction;
     branch.column = positions === null ? next : first + MayatnikEdgeFlow.mapColumn(next - first, positions, !wrap);
@@ -1858,7 +1858,7 @@
 
   function knownGifCycle(wrap, reverse) {
     // Reversing at contact turns both branches before either reaches a side.
-    if ((legacyHorizontalEdges || reverse) && !openFieldWidth && width.value !== "8" &&
+    if ((legacyHorizontalEdges || reverse) && ["2", "4"].includes(width.value) &&
         !isVertical() && horizontalMode() === "pendulum" && !splitAxis("x")) {
       return horizontalCycle(wrap, reverse);
     }
