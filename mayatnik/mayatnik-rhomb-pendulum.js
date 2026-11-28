@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.057 */
+/* Ромбовый Маятник v0.058 */
 (() => {
   "use strict";
 
@@ -2628,13 +2628,20 @@
   function paintOutlines(context, x, y, scale, ratio, styles) {
     const {W, H} = field;
     const {start, end, origin} = fieldColumns();
-    const centers = renderRhombs.map(({center}) => center);
-    const middleColumn = (Math.min(...centers) + Math.max(...centers)) / 2;
+    const vertical = isVertical() && !isHorizontal();
+    let sources = vertical || options.markRepeats || currentReverse() ? renderRhombs : sourceRhombs(false);
+    if (vertical) {
+      sources = sources.filter((rhomb, index) => sources.findIndex(other =>
+        other.top === rhomb.top && other.center === rhomb.center && other.half === rhomb.half) === index);
+    }
+    const positionOnAxis = rhomb => vertical ? rhomb.top : rhomb.center;
+    const positions = renderRhombs.map(positionOnAxis);
+    const middle = (Math.min(...positions) + Math.max(...positions)) / 2;
     const leftStroke = styles.getPropertyValue("--romb-outline-left").trim();
     const rightStroke = styles.getPropertyValue("--romb-outline").trim();
-    const outlines = sourceRhombs(options.markRepeats || currentReverse()).map(rhomb => ({
+    const outlines = sources.map(rhomb => ({
       points: outlinePolygon(rhomb),
-      stroke: rhomb.center < middleColumn ? leftStroke : rightStroke
+      stroke: positionOnAxis(rhomb) < middle ? leftStroke : rightStroke
     }));
     const overlaps = [];
     if (!onlyPatternCells()) {
