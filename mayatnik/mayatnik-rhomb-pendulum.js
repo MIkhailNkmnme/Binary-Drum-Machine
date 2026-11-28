@@ -108,6 +108,7 @@
   let field, depth, frame, column, branches, routeWrap;
   let narrowPassField;
   let openFieldWidth = false;
+  let openFieldHeight = false;
   let legacyHorizontalEdges = hubFour;
   let routeWrapY, verticalRouteChanges, jointPoints, spiral;
   let routeChanges, reversalChanges, routeReverse, checkpoints, checkpointLimit, checkpointInterval, seekTarget;
@@ -163,7 +164,7 @@
         halves[key].value = saved.halves?.[key] ?? (["outward", "inward"].includes(legacy) ? "apart" : "together");
       }
     }
-    if (heightFactor) heightFactor.value = [2, 4].includes(saved.heightFactor) ? saved.heightFactor
+    if (heightFactor) heightFactor.value = [1, 2, 4, 8, "unlimited"].includes(saved.heightFactor) ? saved.heightFactor
       : isVertical() && [2, 4].includes(saved.factor) ? saved.factor : 2;
     if (jointRoute && Object.hasOwn(routeNames, saved.jointRoute)) jointRoute.value = saved.jointRoute;
     for (const key of ["x", "y"]) {
@@ -208,7 +209,8 @@
       rows: Number(size.value), factor: width.value === "unlimited" ? width.value : Number(width.value),
       step: stepCount(), speed: Number(speed.value),
       verticalMotion: verticalMotion.value, halves: {x: halves.x?.value, y: halves.y?.value},
-      horizontalMotion: horizontalMode(), heightFactor: Number(heightFactor?.value || width.value),
+      horizontalMotion: horizontalMode(),
+      heightFactor: heightFactor?.value === "unlimited" ? "unlimited" : Number(heightFactor?.value || width.value),
       jointRoute: jointRoute?.value || "cw", rememberedModes: {...rememberedModes},
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
@@ -269,9 +271,10 @@
     legacyHorizontalEdges = legacyEdges;
     narrowPassField = null;
     openFieldWidth = width.value === "unlimited" && isHorizontal();
+    openFieldHeight = heightFactor?.value === "unlimited" && isVertical();
     const widthFactor = Number(width.value) || 2;
     const length = widthFactor * rows - 1;
-    const height = isVertical() ? (Number(heightFactor?.value) || Math.max(2, widthFactor)) * rows - 1 : rows;
+    const height = isVertical() ? (Number(heightFactor?.value) || (openFieldHeight ? 2 : Math.max(2, widthFactor))) * rows - 1 : rows;
     const columns = isHorizontal() ? length : rows - 1;
     if (field?.W === columns && field.H === height) field.val.fill(-1);
     else {
@@ -288,7 +291,7 @@
     cycle = null;
     configureCycle();
     initializeRun();
-    fit();
+    fit(!inline && !hubFour && !phaseList ? 1 : null);
     fitCoin();
     if (shared) {
       seek(shared.frame, shared.lap);
@@ -309,12 +312,28 @@
     return legacyHorizontalEdges || openFieldWidth || narrowHorizontal() ? 0 : depth - 1;
   }
 
+  function narrowVertical() {
+    return isVertical() && heightFactor?.value === "1";
+  }
+
+  function verticalFirst() {
+    return narrowVertical() ? 1 - depth : 0;
+  }
+
+  function verticalPositions() {
+    return narrowVertical() ? field.H : field.H - 2 * depth + 1;
+  }
+
+  function verticalCenter() {
+    return verticalFirst() + Math.floor((verticalPositions() - 1) / 2);
+  }
+
   function initializeRun() {
     firstPaintedRow = field.H;
     endPaintedRow = 0;
     initializeMotion();
     const centerX = (field.W - 1) / 2;
-    const centerY = Math.floor((field.H - 2 * depth) / 2);
+    const centerY = verticalCenter();
     jointPoints = [{center: centerX, top: centerY}, {center: centerX, top: centerY}];
     spiral = {x: 0, y: 0, leg: 0, walked: 0, length: 1};
     routeWrapY = verticalRouteChanges.get(0);
@@ -325,11 +344,12 @@
       branches[0] = {column: centerX + reach, direction: -1};
     }
     if (!isVertical()) return;
-    const end = field.H - 2 * depth;
-    const center = Math.floor(end / 2);
+    const center = verticalCenter();
     if (verticalMotion.value === "inward") {
-      branches[1] = {column: 0, direction: 1};
-      branches[0] = {column: end, direction: -1};
+      const first = openFieldHeight ? center - depth + 1 : verticalFirst();
+      const last = openFieldHeight ? center + depth : verticalFirst() + verticalPositions() - 1;
+      branches[1] = {column: first, direction: 1};
+      branches[0] = {column: last, direction: -1};
     } else {
       branches[0].column = branches[1].column = center;
     }
@@ -460,8 +480,8 @@
     }
     if (byId("romb-route-group")) byId("romb-route-group").hidden = !both;
     syncRoutePickers(both);
-    verticalWrapButton?.setAttribute("aria-pressed", String(currentWrapY()));
-    if (verticalWrapButton) verticalWrapButton.disabled = !isVertical();
+    verticalWrapButton?.setAttribute("aria-pressed", String(!openFieldHeight && currentWrapY()));
+    if (verticalWrapButton) verticalWrapButton.disabled = !isVertical() || openFieldHeight;
     const openWidth = openFieldWidth;
     edgeButtons.wrap.disabled = !isHorizontal() || openWidth;
     edgeButtons.joinLeft.disabled = edgeButtons.joinRight.disabled = openWidth;
@@ -490,52 +510,64 @@
   }
 
   function buildPass(upperColumn, lowerColumn, and, upperTop = 0, lowerTop = 0) {
-    firstPaintedRow = Math.min(firstPaintedRow, upperTop, lowerTop + depth);
-    endPaintedRow = Math.max(endPaintedRow, upperTop + depth, lowerTop + 2 * depth);
     const radius = depth - 1;
-    if (narrowHorizontal() && (Math.min(upperColumn, lowerColumn) < radius ||
-        Math.max(upperColumn, lowerColumn) + radius >= field.W)) {
-      drawNarrowPass(upperColumn, lowerColumn, and, upperTop, lowerTop);
+    const foldX = narrowHorizontal() && (Math.min(upperColumn, lowerColumn) < radius ||
+      Math.max(upperColumn, lowerColumn) + radius >= field.W);
+    const foldY = narrowVertical() && (upperTop < 0 || lowerTop + 2 * depth > field.H);
+    firstPaintedRow = foldY ? 0 : Math.min(firstPaintedRow, upperTop, lowerTop + depth);
+    endPaintedRow = foldY ? field.H : Math.max(endPaintedRow, upperTop + depth, lowerTop + 2 * depth);
+    if (foldX || foldY) {
+      drawNarrowPass(upperColumn, lowerColumn, and, upperTop, lowerTop, foldX);
     } else {
       drawPass(field, depth, upperColumn, lowerColumn, and, upperTop, lowerTop);
     }
   }
 
-  function drawNarrowPass(upperColumn, lowerColumn, and, upperTop, lowerTop) {
-    const {W, val} = field;
+  function drawNarrowPass(upperColumn, lowerColumn, and, upperTop, lowerTop, foldX) {
+    const {W, H, val} = field;
     const rows = 2 * depth;
-    const padding = depth - 1;
+    const padding = foldX ? depth - 1 : 0;
     const wide = W + 2 * padding;
-    if (narrowPassField?.W !== wide) narrowPassField = MAYATNIK.field(wide, rows, "empty");
+    if (narrowPassField?.W !== wide || narrowPassField.H !== rows) {
+      narrowPassField = MAYATNIK.field(wide, rows, "empty");
+    }
     const working = narrowPassField.val;
     working.fill(-1);
     for (let row = 0; row < rows; row++) {
-      const top = row < depth ? upperTop : lowerTop;
-      const start = (top + row) * W;
-      working.set(val.subarray(start, start + W), row * wide + padding);
+      const from = (row < depth ? upperTop : lowerTop) + row;
+      if (from >= 0 && from < H) {
+        working.set(val.subarray(from * W, (from + 1) * W), row * wide + padding);
+      }
     }
     // Compute the complete pass before folding its overflow back into the field.
     drawPass(narrowPassField, depth, upperColumn + padding, lowerColumn + padding, and, 0, 0);
 
-    const bounce = !routeWrap;
-    for (let row = 0; row < rows; row++) {
-      const upper = row < depth;
-      const center = upper ? upperColumn : lowerColumn;
-      const radius = upper ? row : rows - 1 - row;
-      const left = center - radius;
-      const right = center + radius;
-      const world = ((upper ? upperTop : lowerTop) + row) * W;
-      const source = row * wide + padding;
-      for (let c = left < 0 ? left & 1 : left; c <= right && c < W; c += 2) {
-        val[world + c] = working[source + c];
-      }
-      for (let c = left; c < 0; c += 2) {
-        const i = world + MayatnikEdgeFlow.mapColumn(c, W, bounce);
-        val[i] = MAYATNIK.accumulateBit(val[i], working[source + c], and);
-      }
-      for (let c = right; c >= W; c -= 2) {
-        const i = world + MayatnikEdgeFlow.mapColumn(c, W, bounce);
-        val[i] = MAYATNIK.accumulateBit(val[i], working[source + c], and);
+    for (const fold of [false, true]) {
+      for (let row = 0; row < rows; row++) {
+        const upper = row < depth;
+        const center = upper ? upperColumn : lowerColumn;
+        const radius = upper ? row : rows - 1 - row;
+        const left = center - radius, right = center + radius;
+        const first = left < 0 ? left & 1 : left;
+        const destinationRow = (upper ? upperTop : lowerTop) + row;
+        const outside = destinationRow < 0 || destinationRow >= H;
+        const source = row * wide + padding;
+        if (!fold) {
+          if (!outside) {
+            const world = destinationRow * W;
+            for (let c = first; c <= right && c < W; c += 2) val[world + c] = working[source + c];
+          }
+          continue;
+        }
+        if (!outside && (!foldX || (left >= 0 && right < W))) continue;
+        const world = MayatnikEdgeFlow.mapColumn(destinationRow, H, !routeWrapY) * W;
+        const start = foldX ? left : first;
+        const end = foldX ? right : Math.min(right, W - 1);
+        for (let c = start; c <= end; c += 2) {
+          if (!outside && c >= 0 && c < W) continue;
+          const i = world + MayatnikEdgeFlow.mapColumn(c, W, !routeWrap);
+          val[i] = MAYATNIK.accumulateBit(val[i], working[source + c], and);
+        }
       }
     }
   }
@@ -652,49 +684,69 @@
     while (checkpoints.size > checkpointLimit) checkpoints.delete(checkpoints.keys().next().value);
   }
 
-  function copyCenteredField(bits, columns, target) {
-    const offset = (target.W - columns) / 2;
-    for (let row = 0; row < target.H; row++) {
-      target.val.set(bits.subarray(row * columns, (row + 1) * columns), row * target.W + offset);
+  function copyCenteredField(bits, columns, rows, target) {
+    const x = (target.W - columns) / 2, y = (target.H - rows) / 2;
+    if (!x) {
+      target.val.set(bits, y * target.W);
+      return;
+    }
+    for (let row = 0; row < rows; row++) {
+      target.val.set(bits.subarray(row * columns, (row + 1) * columns), (row + y) * target.W + x);
     }
   }
 
-  function unlimitedWidthLimit() {
-    const maxCells = Math.max(MayatnikEdgeFlow.MAX_CELLS, (8 * depth - 1) * field.H);
-    const maxColumns = Math.floor(maxCells / field.H);
-    return maxColumns % 2 ? maxColumns : maxColumns - 1;
+  function unlimitedSizeLimit(otherSize) {
+    const maxCells = openFieldWidth && openFieldHeight ? MayatnikEdgeFlow.MAX_CELLS
+      : Math.max(MayatnikEdgeFlow.MAX_CELLS, (8 * depth - 1) * otherSize);
+    const maximum = Math.floor(maxCells / otherSize);
+    return maximum % 2 ? maximum : maximum - 1;
   }
 
-  function growFieldToReach(reach) {
-    const required = 2 * (reach + depth - 1) + 1;
-    if (required <= field.W) return;
-    const limit = unlimitedWidthLimit();
-    const message = "Достигнут предел памяти для ширины этого поля. Уменьшите высоту ромба или поля.";
-    if (required > limit) throw new RangeError(message);
-    const columns = Math.min(limit, Math.max(required, 2 * field.W + 1));
+  function growFieldToReach(xReach, yReach) {
+    const {W, H, val} = field;
+    const needWidth = xReach == null ? W : 2 * (xReach + depth - 1) + 1;
+    const needHeight = yReach == null ? H : 2 * (yReach + depth) + 1;
+    if (needWidth <= W && needHeight <= H) return;
+    const message = "Достигнут предел памяти для растущего поля. Уменьшите высоту ромба или размер поля.";
+    const widthLimit = unlimitedSizeLimit(Math.max(H, needHeight));
+    if (needWidth > widthLimit && needWidth > W) throw new RangeError(message);
+    const columns = needWidth > W ? Math.min(widthLimit, Math.max(needWidth, 2 * W + 1)) : W;
+    const heightLimit = unlimitedSizeLimit(columns);
+    if (needHeight > heightLimit && needHeight > H) throw new RangeError(message);
+    const rows = needHeight > H ? Math.min(heightLimit, Math.max(needHeight, 2 * H + 1)) : H;
     let expanded;
     try {
-      expanded = MAYATNIK.field(columns, field.H, "empty");
+      expanded = MAYATNIK.field(columns, rows, "empty");
     } catch (error) {
       if (error instanceof RangeError) throw new RangeError(message);
       throw error;
     }
-    copyCenteredField(field.val, field.W, expanded);
-    const offset = (columns - field.W) / 2;
+    copyCenteredField(val, W, H, expanded);
+    const x = (columns - W) / 2, y = (rows - H) / 2;
     field = expanded;
-    column += offset;
-    for (const branch of branches) branch.column += offset;
-    for (const point of jointPoints) point.center += offset;
+    column += x;
+    for (const branch of branches) branch.column += isVertical() ? y : x;
+    for (const point of jointPoints) {
+      point.center += x;
+      point.top += y;
+    }
+    if (endPaintedRow > firstPaintedRow) {
+      firstPaintedRow += y;
+      endPaintedRow += y;
+    } else firstPaintedRow = rows;
   }
 
   function advanceFrame() {
     patternMarks = null;
     const previous = field;
     advancePass();
-    if (field !== previous) updateCheckpointBudget();
+    if (field !== previous) {
+      patternPainter = null;
+      updateCheckpointBudget();
+    }
     if (checkpointLimit && frame % checkpointInterval === 0 && !checkpoints.has(frame)) {
       if (checkpoints.size === checkpointLimit) checkpoints.delete(checkpoints.keys().next().value);
-      checkpoints.set(frame, {bits: field.val.slice(), width: field.W, firstPaintedRow, endPaintedRow, branches: branches.map(item => ({...item})),
+      checkpoints.set(frame, {bits: field.val.slice(), width: field.W, height: field.H, firstPaintedRow, endPaintedRow, branches: branches.map(item => ({...item})),
         jointPoints: jointPoints.map(point => ({...point})), spiral: {...spiral}, column, routeWrap, routeWrapY, routeReverse});
     }
     observeCycle();
@@ -705,12 +757,12 @@
   }
 
   function lowerPoint(upper) {
-    const end = field.H - 2 * depth;
-    return {
-      center: isHorizontal() && splitAxis("x") ? field.W - 1 - upper.center : upper.center,
-      top: isVertical() && splitAxis("y")
-        ? MayatnikEdgeFlow.mapColumn(2 * Math.floor(end / 2) - upper.top, end + 1, !routeWrapY) : upper.top
-    };
+    const center = isHorizontal() && splitAxis("x") ? field.W - 1 - upper.center : upper.center;
+    if (!isVertical() || !splitAxis("y")) return {center, top: upper.top};
+    const first = verticalFirst();
+    const mirror = 2 * verticalCenter() - upper.top;
+    const top = openFieldHeight ? mirror : first + MayatnikEdgeFlow.mapColumn(mirror - first, verticalPositions(), !routeWrapY);
+    return {center, top};
   }
 
   function passAt(upper, lower = lowerPoint(upper)) {
@@ -729,8 +781,9 @@
     const top = Math.min(first.top, lower.top + depth);
     const bottom = Math.max(first.top + depth, lower.top + 2 * depth);
     const narrow = narrowHorizontal();
-    const saved = [];
-    for (let row = top; row < bottom; row++) {
+    const narrowHeight = narrowVertical();
+    const saved = narrowHeight ? [{start: 0, data: val.slice()}] : [];
+    for (let row = top; !narrowHeight && row < bottom; row++) {
       const upperRow = row - first.top;
       const lowerRow = row - lower.top;
       let left = W, right = -1;
@@ -778,15 +831,18 @@
     const split = splitAxis(vertical ? "y" : "x");
     const upper = mode === "pendulum" ? branches[frame % 2] : branches[1];
     const twoTracks = mode === "double" || mode === "inward" || (mode === "sync" && split);
-    const openWidth = !vertical && openFieldWidth;
-    if (openWidth) {
-      const center = (field.W - 1) / 2;
-      const nextReach = branch => Math.abs(branch.column + (frame ? branch.direction : 0) - center);
+    const openAxis = vertical ? openFieldHeight : openFieldWidth;
+    if (openAxis) {
+      const center = vertical ? verticalCenter() : (field.W - 1) / 2;
+      const nextReach = branch => {
+        const delta = branch.column + (frame ? branch.direction : 0) - center;
+        return vertical && (twoTracks || !split) ? Math.max(-delta, delta - 1) : Math.abs(delta);
+      };
       const reach = twoTracks ? Math.max(nextReach(upper), nextReach(branches[0])) : nextReach(upper);
-      growFieldToReach(reach);
+      growFieldToReach(vertical ? null : reach, vertical ? reach : null);
     }
-    const first = vertical ? 0 : horizontalMargin();
-    const positions = openWidth ? null : vertical ? field.H - 2 * depth + 1 : field.W - 2 * first;
+    const first = vertical ? verticalFirst() : horizontalMargin();
+    const positions = openAxis ? null : vertical ? verticalPositions() : field.W - 2 * first;
     const moved = mode !== "off" && moveBranch(upper, positions, first, wrap);
     const otherMoved = twoTracks && moveBranch(branches[0], positions, first, wrap);
     if (!twoTracks && mode !== "pendulum") branches[0] = {...upper};
@@ -811,20 +867,13 @@
     const mode = jointRoute?.value || "cw";
     const openWidth = openFieldWidth;
     let dx = 0, dy = 0;
-    if (frame && mode.startsWith("spiral")) {
+    const spiralStep = frame && mode.startsWith("spiral");
+    if (spiralStep) {
       const directions = mode === "spiral-ccw" ? [[0, -1], [-1, 0], [0, 1], [1, 0]]
         : [[0, -1], [1, 0], [0, 1], [-1, 0]];
       const [x, y] = directions[spiral.leg % 4];
       dx = spiral.x + x;
       dy = spiral.y + y;
-      if (openWidth) growFieldToReach(Math.abs(dx));
-      spiral.x = dx;
-      spiral.y = dy;
-      if (++spiral.walked === spiral.length) {
-        spiral.walked = 0;
-        spiral.leg++;
-        if (spiral.leg % 2 === 0) spiral.length++;
-      }
     } else if (frame) {
       const directions = mode === "cross" ? [[-1, 0], [1, 0], [0, -1], [0, 1]]
         : mode === "ccw" ? [[0, -1], [-1, 0], [0, 1], [1, 0]]
@@ -833,13 +882,26 @@
       const [x, y] = directions[(frame - 1) % 4];
       dx = x * radius;
       dy = y * radius;
-      if (openWidth) growFieldToReach(Math.abs(dx));
+    }
+    if (openWidth || openFieldHeight) {
+      growFieldToReach(openWidth ? Math.abs(dx) : null, openFieldHeight ? Math.abs(dy) : null);
+    }
+    if (spiralStep) {
+      spiral.x = dx;
+      spiral.y = dy;
+      if (++spiral.walked === spiral.length) {
+        spiral.walked = 0;
+        spiral.leg++;
+        if (spiral.leg % 2 === 0) spiral.length++;
+      }
     }
     const center = (field.W - 1) / 2 + dx;
     const first = horizontalMargin();
+    const top = verticalCenter() + dy;
+    const firstRow = verticalFirst();
     const point = {
       center: openWidth ? center : first + MayatnikEdgeFlow.mapColumn(center - first, field.W - 2 * first, !routeWrap),
-      top: MayatnikEdgeFlow.mapColumn(Math.floor((field.H - 2 * depth) / 2) + dy, field.H - 2 * depth + 1, !routeWrapY)
+      top: openFieldHeight ? top : firstRow + MayatnikEdgeFlow.mapColumn(top - firstRow, verticalPositions(), !routeWrapY)
     };
     jointPoints[frame % 2] = point;
     column = point.center;
@@ -904,18 +966,21 @@
   }
 
   function restoreCheckpoint(at, checkpoint) {
-    const offset = (field.W - checkpoint.width) / 2;
-    if (offset) {
+    const x = (field.W - checkpoint.width) / 2;
+    const y = (field.H - checkpoint.height) / 2;
+    if (x || y) {
       field.val.fill(-1);
-      copyCenteredField(checkpoint.bits, checkpoint.width, field);
+      copyCenteredField(checkpoint.bits, checkpoint.width, checkpoint.height, field);
     } else field.val.set(checkpoint.bits);
-    firstPaintedRow = checkpoint.firstPaintedRow;
-    endPaintedRow = checkpoint.endPaintedRow;
-    branches = checkpoint.branches.map(item => ({...item, column: item.column + offset}));
-    column = checkpoint.column + offset;
+    const hasPaintedRows = checkpoint.endPaintedRow > checkpoint.firstPaintedRow;
+    firstPaintedRow = hasPaintedRows ? checkpoint.firstPaintedRow + y : field.H;
+    endPaintedRow = hasPaintedRows ? checkpoint.endPaintedRow + y : 0;
+    const branchOffset = isVertical() ? y : x;
+    branches = checkpoint.branches.map(item => ({...item, column: item.column + branchOffset}));
+    column = checkpoint.column + x;
     routeWrap = checkpoint.routeWrap;
     routeWrapY = checkpoint.routeWrapY;
-    jointPoints = checkpoint.jointPoints.map(point => ({...point, center: point.center + offset}));
+    jointPoints = checkpoint.jointPoints.map(point => ({center: point.center + x, top: point.top + y}));
     spiral = {...checkpoint.spiral};
     routeReverse = checkpoint.routeReverse;
     frame = at;
@@ -980,17 +1045,35 @@
     return {start: options.joinLeft ? -half : 0, end: columns + (options.joinRight ? half : 0), origin: 0};
   }
 
-  function fullFieldBounds(columns = field.W) {
+  function fieldRowOrigin(rows = field.H) {
+    return openFieldHeight ? (rows - (4 * depth - 1)) / 2 : 0;
+  }
+
+  function fullFieldBounds(columns = field.W, rows = field.H) {
     const {start, end} = fieldColumns(columns);
-    return projectBox(start, end, field.H, options.square);
+    const origin = fieldRowOrigin(rows);
+    return projectBox(start, end, rows - origin, options.square, -origin);
   }
 
   function projectedBounds() {
-    if (!pageField()) return fullFieldBounds();
+    if (!pageField() || narrowVertical()) return fullFieldBounds();
     const {start, end} = fieldColumns();
-    if (endPaintedRow > firstPaintedRow) return projectBox(start, end, endPaintedRow, options.square, firstPaintedRow);
-    const top = Math.floor((field.H - 2 * depth) / 2);
+    const origin = fieldRowOrigin();
+    if (endPaintedRow > firstPaintedRow) {
+      return projectBox(start, end, endPaintedRow - origin, options.square, firstPaintedRow - origin);
+    }
+    const top = verticalCenter() - origin;
     return projectBox(start, end, top + 2 * depth, options.square, top);
+  }
+
+  // Render from the allocated array while the viewport and crop keep stable coordinates.
+  function fieldRaster(x, y, scale, bounds) {
+    const origin = fieldRowOrigin();
+    if (!origin) return {x, y, bounds};
+    const dx = options.square ? origin * Math.SQRT1_2 : 0;
+    const dy = options.square ? dx : origin;
+    return {x: x - dx * scale, y: y - dy * scale,
+      bounds: {left: bounds.left + dx, right: bounds.right + dx, top: bounds.top + dy, bottom: bounds.bottom + dy}};
   }
 
   function coinBounds() {
@@ -1108,19 +1191,19 @@
     return scale >= 1 ? scale + "/1" : "1/" + Math.round(1 / scale);
   }
 
-  function updateViewBounds() {
+  function updateViewBounds(center = false) {
     patternPainter = null;
     patternMarks = null;
-    if (view.scale === null) {
+    if (center || view.scale === null) {
       const {left, top, right, bottom} = projectedBounds();
       view.x = (left + right) / 2;
       view.y = (top + bottom) / 2;
     }
   }
 
-  function fit() {
-    view.scale = null;
-    updateViewBounds();
+  function fit(scale = null) {
+    view.scale = scale;
+    updateViewBounds(true);
   }
 
   function fitCoin() {
@@ -1479,11 +1562,12 @@
     const y = Math.round(h / 2 - view.y * scale);
     const marks = livePatternMarks();
     words.fill(0);
-    if (options.square) paintSquareBits(x, y, scale, w, h, bounds, marks);
-    else paintFlatBits(x, y, scale, w, h, marks);
+    const raster = fieldRaster(x, y, scale, bounds);
+    if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks);
+    else paintFlatBits(raster.x, raster.y, scale, w, h, marks);
     if (compare) paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
     context.putImageData(pixels, 0, 0);
-    paintFieldGuides(context, x, y, scale, ratio, styles);
+    paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
     if (!zen) paintCombined();
 
@@ -1636,16 +1720,18 @@
   function positionText() {
     if (!frame) return "";
     const columnOffset = openFieldWidth ? -fieldColumns().origin : 1;
+    const rowOffset = 1 - fieldRowOrigin();
+    const formatRow = row => formatter.format(rowOffset +
+      (narrowVertical() ? MayatnikEdgeFlow.mapColumn(row, field.H, !routeWrapY) : row));
     if (isJoint()) {
       const point = jointPoints[(frame - 1) % 2];
       return " · " + routeNames[jointRoute?.value || "cw"] + " · вершина: столбец " +
-        formatter.format(point.center + columnOffset) + ", строка " + formatter.format(point.top + 1);
+        formatter.format(point.center + columnOffset) + ", строка " + formatRow(point.top);
     }
     const vertical = isVertical();
     const points = sourceRhombs(false);
-    const position = point => formatter.format(vertical
-      ? 1 + point.top + (point.half === "lower" ? depth : 0)
-      : point.center + columnOffset);
+    const position = point => vertical ? formatRow(point.top + (point.half === "lower" ? depth : 0))
+      : formatter.format(point.center + columnOffset);
     if (points.length === 1) return (vertical ? " · вершина, строка " : " · столбец ") + position(points[0]);
     if (!points[0].half) return (vertical ? " · вершины, строки " : " · вершины, столбцы ") + points.map(position).join(", ");
     return " · верх " + points.filter(p => p.half === "upper").map(position).join(", ") +
@@ -1729,6 +1815,7 @@
     const y0 = Math.max(0, Math.floor(originY + top * scale));
     const y1 = Math.min(height, Math.ceil(originY + bottom * scale));
     const sources = sourceRhombs();
+    const foldRows = narrowVertical();
     const flip = flipSecond.checked ? -1 : 1;
     const s = Math.SQRT1_2;
     for (let py = y0; py < y1; py++) {
@@ -1744,8 +1831,8 @@
         const first = sources[piece], second = sources.length === 4 ? sources[piece + 2] : sources[1] || first;
         const a = first.center + offset;
         const b = second.center + flip * offset;
-        const rowA = row + first.top;
-        const rowB = row + second.top;
+        const rowA = foldRows ? MayatnikEdgeFlow.mapColumn(row + first.top, field.H, !routeWrapY) : row + first.top;
+        const rowB = foldRows ? MayatnikEdgeFlow.mapColumn(row + second.top, field.H, !routeWrapY) : row + second.top;
         const left = a >= 0 && a < W && rowA >= 0 && rowA < field.H ? val[rowA * W + a] : -1;
         const right = b >= 0 && b < W && rowB >= 0 && rowB < field.H ? val[rowB * W + b] : -1;
         if (left < 0 && right < 0) continue;
@@ -1937,7 +2024,7 @@
     const range = gifFullCycle ? null : gifRange;
     const period = range ? null : knownGifCycle(currentWrap(), currentReverse())?.knownPeriod;
     const count = gifFrameCount(range, stepCount(), period);
-    const text = !range && openFieldWidth ? "Для растущего поля выберите диапазон кадров"
+    const text = !range && (openFieldWidth || openFieldHeight) ? "Для растущего поля выберите диапазон кадров"
       : "Кадров в GIF · " + (count === null ? "после расчёта цикла" : formatter.format(count));
     if (gifCountLabel.textContent !== text) gifCountLabel.textContent = text;
   }
@@ -2010,7 +2097,7 @@
     }
     const radius = Math.floor((frame - 1) / 4) + 1;
     const columns = field.W - 2 * horizontalMargin();
-    const rows = field.H - 2 * depth + 1;
+    const rows = verticalPositions();
     const px = routeWrap ? columns : Math.max(1, 2 * (columns - 1));
     const py = routeWrapY ? rows : Math.max(1, 2 * (rows - 1));
     return [frame % 4, radius % px, radius % py].join("/");
@@ -2055,12 +2142,15 @@
 
   function gifOpenFieldBounds(endFrame) {
     const steps = Math.max(0, endFrame - 1);
+    const mode = isVertical() ? verticalMotion.value : horizontalMode();
     let reach = steps;
     if (isJoint()) reach = jointRoute.value.startsWith("spiral") ? Math.ceil(Math.sqrt(steps)) : Math.ceil(steps / 4);
-    else if (horizontalMode() === "pendulum") reach = Math.ceil(steps / 2);
-    else if (horizontalMode() === "inward") reach += 2 * depth - 1;
-    const columns = Math.max(field.W, Math.min(unlimitedWidthLimit(), 2 * (reach + depth - 1) + 1));
-    return fullFieldBounds(columns);
+    else if (mode === "pendulum") reach = Math.ceil(steps / 2);
+    else if (mode === "inward") reach += isVertical() ? depth : 2 * depth - 1;
+    const {W, H} = field;
+    const columns = openFieldWidth ? Math.max(W, Math.min(unlimitedSizeLimit(H), 2 * (reach + depth - 1) + 1)) : W;
+    const rows = openFieldHeight ? Math.max(H, Math.min(unlimitedSizeLimit(W), 2 * (reach + depth) + 1)) : H;
+    return fullFieldBounds(columns, rows);
   }
 
   function frameExportGeometry(coin, {area = null, minimumScale = 1} = {}) {
@@ -2089,14 +2179,16 @@
       paintCoinBits(output, width, height, x, y, scale, bounds);
     } else {
       renderRhombs = sourceRhombs();
-      if (job.patterns && job.patternWidth !== field.W) {
+      if (job.patterns && (job.patternWidth !== field.W || job.patternHeight !== field.H)) {
         job.painter = createPatternPainter();
         job.patternWidth = field.W;
+        job.patternHeight = field.H;
       }
       const marks = job.painter?.update(field.val, patternArea?.value) ?? job.marks;
-      if (options.square) paintSquareBits(x, y, scale, width, height, bounds, marks, output);
-      else paintFlatBits(x, y, scale, width, height, marks, output,
-        job.flatSamples ?? createFlatSamples(width, marks && scale < 1), bounds);
+      const raster = fieldRaster(x, y, scale, bounds);
+      if (options.square) paintSquareBits(raster.x, raster.y, scale, width, height, raster.bounds, marks, output);
+      else paintFlatBits(raster.x, raster.y, scale, width, height, marks, output,
+        job.flatSamples ?? createFlatSamples(width, marks && scale < 1), raster.bounds);
     }
     return new Uint8ClampedArray(output.buffer);
   }
@@ -2178,6 +2270,7 @@
       if (!saved || ![saved.x, saved.y].every(value => Number.isFinite(value) && Math.abs(value) <= maxFrame)) continue;
       camera.x = saved.x;
       camera.y = saved.y;
+      if (saved.scale === null) camera.scale = null;
       if (Number.isFinite(saved.scale) && saved.scale >= 1 / maxFrame && saved.scale <= maxFrame) {
         camera.scale = limitPixelScale(saved.scale, camera);
       }
@@ -2290,7 +2383,7 @@
     const checkpoint = wholeCycle ? null : findCheckpoint(first, useLive ? live.frame : 0);
     withGifRun(job, () => {
       if (checkpoint) restoreCheckpoint(checkpoint.at, checkpoint.saved);
-      else if (useLive) restoreCheckpoint(live.frame, {...live, bits: live.field.val, width: live.field.W});
+      else if (useLive) restoreCheckpoint(live.frame, {...live, bits: live.field.val, width: live.field.W, height: live.field.H});
       else initializeRun();
     });
   }
@@ -2303,7 +2396,8 @@
     const status = coin ? byId("romb-record-status-coin") : gifStatus;
     status.hidden = false;
     const range = gifFullCycle ? null : [...gifRange];
-    if (!range && openFieldWidth) {
+    const growing = openFieldWidth || openFieldHeight;
+    if (!range && growing) {
       status.textContent = "Для растущего поля выберите диапазон кадров GIF.";
       return;
     }
@@ -2314,14 +2408,14 @@
     const camera = coin ? coinView : view;
     const element = coin ? combinedCanvas : canvas;
     const area = camera.gifCrop.enabled ? gifCropArea(camera, element)
-      : !coin && openFieldWidth ? gifOpenFieldBounds(range[1]) : null;
+      : !coin && growing ? gifOpenFieldBounds(range[1]) : null;
     const geometry = frameExportGeometry(coin, {area, minimumScale: 0});
     const {width, height, scale} = geometry;
     if (width > 65535 || height > 65535) {
       status.textContent = "Для GIF сторона кадра должна быть до 65 535 пикселей. Уменьшите масштаб или выберите область GIF.";
       return;
     }
-    if (openFieldWidth && width * height > MayatnikEdgeFlow.MAX_CELLS) {
+    if (growing && width * height > MayatnikEdgeFlow.MAX_CELLS) {
       status.textContent = "Кадр GIF слишком велик для этого поля. Уменьшите масштаб или выберите область GIF.";
       return;
     }
@@ -2561,7 +2655,7 @@
             advanceFrame();
             pending--;
           } catch (error) {
-            if (!(error instanceof RangeError) || !openFieldWidth) throw error;
+            if (!(error instanceof RangeError) || !(openFieldWidth || openFieldHeight)) throw error;
             fieldError = error.message;
             stop();
           }
