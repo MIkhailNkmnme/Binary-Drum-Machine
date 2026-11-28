@@ -69,12 +69,12 @@
     <p><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-1024-only-color-0-561/romb-1024-only-color-0-561-bits.mp4">Скачать MP4 со звуком</a> · <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-1024-only-color-0-561/romb-1024-only-color-0-561-bits.wav">Скачать WAV</a> · <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/tools/youtube/sonify-rhomb-gif.py">Исходник генератора</a></p>
     <details>
       <summary>Команды синтеза и сборки</summary>
-      <p>Зависимости генератора — NumPy 2.3.5 и Pillow 13.0.0. Для совпадения с длиной MP4 к 152,01 с рисунка добавлены 10 мс. WAV — стерео PCM, 48 кГц, 16 бит. В итоговом MP4 видеопоток скопирован, звук закодирован в AAC 192 кбит/с.</p>
+      <p>Зависимости генератора — NumPy 2.3.5 и Pillow 13.0.0. Для совпадения с длиной MP4 к 152,01 с рисунка добавлены 10 мс. WAV — стерео PCM, 48 кГц, 16 бит. В итоговом MP4 видеопоток скопирован, а звук закодирован в AAC 192 кбит/с с уменьшением уровня на 1,6 дБ перед кодированием. Измеренный пик AAC — −2,3 dBTP.</p>
       <pre><code>python3 tools/youtube/sonify-rhomb-gif.py \
   romb-1024-only-color-0-561.gif romb-1024-only-color-0-561-bits.wav \
   --cell-scale 2 --axis-column 513 --one-color d30d0d --zero-color e2dada --tail-ms 10
 ffmpeg -i romb-1024-only-color-0-561.mp4 -i romb-1024-only-color-0-561-bits.wav \
-  -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -movflags +faststart \
+  -map 0:v:0 -map 1:a:0 -c:v copy -af volume=-1.6dB -c:a aac -b:a 192k -movflags +faststart \
   romb-1024-only-color-0-561-bits.mp4</code></pre>
     </details>
   </section>
