@@ -78,5 +78,22 @@ ffmpeg -i romb-1024-only-color-0-561.mp4 -i romb-1024-only-color-0-561-bits.wav 
   romb-1024-only-color-0-561-bits.mp4</code></pre>
     </details>
   </section>
+  <section id="turquoise-amber">
+    <h2>Бирюза и янтарь · кадры 0–2049</h2>
+    <p>Тот же горизонтальный маятник на 1024 строки, половины врозь, XOR и раскраска по сторонам. Шаг 2, рамка 1018 × 510 клеток, масштаб 2:1. В длинной версии 1026 состояний поля. Единицы бирюзовые <code>#39D9D0</code>, нули янтарные <code>#FFCB70</code>.</p>
+    <figure>
+      <img src="romb-1024-0-2049-turquoise-amber.png" width="1018" height="510" loading="lazy" alt="Бирюзовые единицы и янтарные нули в последнем кадре Ромбового Маятника">
+      <figcaption>Кадр 2049.</figcaption>
+    </figure>
+    <p>В новой дорожке две партии. У каждой своя полоса из шести, и они движутся по полю навстречу друг другу. Бирюзовая партия вступает при смене кадра, янтарная — через треть его длительности. Изменившиеся клетки задают ноты ля-минорной пентатоники и положение звука в стерео. Тембр рассчитывается частотной модуляцией двух синусоид, эхо задержано на 160 и 300 мс.</p>
+    <p>Длительность видео и звука 553,77 с. Видимые биты первых 281 общих кадров побитно совпали с исходным GIF. Для сохранения длительности последнего кадра MP4 повторяет его в последних 10 мс.</p>
+    <p><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-1024-0-2049-turquoise-amber/romb-1024-0-2049-turquoise-amber.mp4">Скачать MP4</a> · <a href="../../mayatnik/romb.html#romb=eyJ2ZXJzaW9uIjoyLCJzZXR0aW5ncyI6eyJyb3dzIjoxMDI0LCJmYWN0b3IiOjIsInN0ZXAiOjIsInNwZWVkIjoyMiwidmVydGljYWxNb3Rpb24iOiJvZmYiLCJoYWx2ZXMiOnsieCI6ImFwYXJ0IiwieSI6InRvZ2V0aGVyIn0sImhvcml6b250YWxNb3Rpb24iOiJwZW5kdWx1bSIsImhlaWdodEZhY3RvciI6Miwiam9pbnRSb3V0ZSI6ImN3IiwicmVtZW1iZXJlZE1vZGVzIjp7IngiOiJwZW5kdWx1bSIsInkiOiJwZW5kdWx1bSJ9LCJjb21iaW5hdGlvbiI6Im92ZXJsYXkiLCJmbGlwU2Vjb25kIjpmYWxzZSwicGF0dGVybkFyZWEiOiJzaWRlcyIsInBhdHRlcm5QYWxldHRlIjpbIiNmZmNiNzAiLCIjMzlkOWQwIl0sImFsbG93UmVkdWNlZFpvb20iOmZhbHNlLCJnaWZGdWxsQ3ljbGUiOmZhbHNlLCJnaWZSYW5nZSI6WzAsMjA0OV0sImdpZkNyb3AiOnsiZW5hYmxlZCI6dHJ1ZSwiYXJlYSI6eyJsZWZ0Ijo1MTAsInRvcCI6MCwicmlnaHQiOjE1MjgsImJvdHRvbSI6NTEwfX0sImNvaW5HaWZDcm9wIjp7ImVuYWJsZWQiOmZhbHNlLCJhcmVhIjpudWxsfSwid3JhcCI6ZmFsc2UsIndyYXBZIjpmYWxzZSwiam9pbkxlZnQiOmZhbHNlLCJqb2luUmlnaHQiOmZhbHNlLCJyZXZlcnNlQXRDb250YWN0Ijp0cnVlLCJtYXJrUmVwZWF0cyI6ZmFsc2UsInBhdHRlcm5Db2xvcnMiOnRydWUsInBhdHRlcm5Pbmx5Ijp0cnVlLCJjb3VudGVyU3RlcCI6ZmFsc2UsInNxdWFyZSI6ZmFsc2UsImNvaW5TcXVhcmUiOmZhbHNlLCJidWlsZEFuZCI6ZmFsc2V9LCJmcmFtZSI6MjA0OSwibGFwIjowLCJyb3V0ZXMiOltbWzAsZmFsc2VdXSxbWzAsZmFsc2VdXSxbWzAsdHJ1ZV1dXSwiY2FtZXJhcyI6W3sieCI6OTMxLjk5OTkzNjEwMzgyMDgsInkiOjUxMi4zMDQ2ODc1LCJzY2FsZSI6Mn0seyJ4Ijo1MTEuNSwieSI6NTEyLCJzY2FsZSI6bnVsbH1dLCJzY3JvbGxUb3AiOjIzNS4wMTYzODc5Mzk0NTMxMiwicGhhc2UiOnsiZmFjdG9yIjowLCJwYWdlIjoxfX0">Открыть параметры поля</a></p>
+    <details>
+      <summary>Команды сборки</summary>
+      <pre><code>node tools/youtube/export-rhomb-visible-bits.cjs field.cells 2049
+python3 tools/youtube/build-rhomb-long-score.py field.cells romb-1024-0-2049-turquoise-amber</code></pre>
+      <p>NumPy 2.3.5, Pillow 13.0.0, FFmpeg 7.1.5. Вход звукового генератора — маски видимых клеток.</p>
+    </details>
+  </section>
 </main></body>
 </html>
