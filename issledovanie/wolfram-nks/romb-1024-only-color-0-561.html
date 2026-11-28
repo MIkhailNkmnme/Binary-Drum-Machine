@@ -52,7 +52,7 @@
   </section>
   <section>
     <h2>Исходник и видео</h2>
-    <p>Оригинальный GIF сохранён побайтно. Для MP4 использованы его кадры в том же размере 2036 × 1020. FFmpeg 7.1.5 раскладывает время GIF на сетку 50 кадров в секунду и кодирует H.264 с форматом пикселей YUV 4:2:0. Длительность MP4 — 152,02 с. Видео без звуковой дорожки.</p>
+    <p>Оригинальный GIF сохранён побайтно. Для MP4 использованы его кадры в том же размере 2036 × 1020. FFmpeg 7.1.5 раскладывает время GIF на сетку 50 кадров в секунду и кодирует H.264 с форматом пикселей YUV 4:2:0. Длительность MP4 — 152,02 с. На YouTube опубликован <a href="https://youtu.be/mOjOfdBmsLA">выпуск без звука</a>.</p>
     <details>
       <summary>Команда сборки MP4</summary>
       <pre><code>ffmpeg -ignore_loop 1 -i romb-1024-only-color-0-561.gif -map 0:v:0 -an \
@@ -61,6 +61,22 @@
     </details>
     <p class="hash">SHA‑256 GIF <code>18b6e4ba290206ea7e0a74cb7400ef03e71286b58d3eb833e475f7af2f443d79</code>.</p>
     <p><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-1024-only-color-0-561">Архив выпуска на GitHub</a></p>
+  </section>
+  <section id="bit-sound">
+    <h2>Звук из видимых битов</h2>
+    <p>Генератор считывает каждый квадрат 2 × 2 исходного GIF как одну клетку. Красный <code>#D30D0D</code> означает единицу, светлый <code>#E2DADA</code> — ноль, чёрный фон даёт тишину. В первом кадре поле пустое, поэтому первые 0,54 с проходят в тишине.</p>
+    <p>Кадр читается сверху вниз полосами, по одной каждые 135 мс. В каждой полосе положение красных клеток относительно оси определяет высоту ноты в ре-дорийском ладу и положение в стерео. Сначала берутся единицы, появившиеся с предыдущего кадра. Их положение по вертикали определяет басовую ноту, а число задаёт громкость баса и низкого удара. Светлые нули управляют щелчками. Тембры рассчитываются из синусоид и псевдослучайного шума с семенем 1024. Вход генератора — только GIF.</p>
+    <p><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-1024-only-color-0-561/romb-1024-only-color-0-561-bits.mp4">Скачать MP4 со звуком</a> · <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-1024-only-color-0-561/romb-1024-only-color-0-561-bits.wav">Скачать WAV</a> · <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/tools/youtube/sonify-rhomb-gif.py">Исходник генератора</a></p>
+    <details>
+      <summary>Команды синтеза и сборки</summary>
+      <p>Зависимости генератора — NumPy 2.3.5 и Pillow 13.0.0. Для совпадения с длиной MP4 к 152,01 с рисунка добавлены 10 мс. WAV — стерео PCM, 48 кГц, 16 бит. В итоговом MP4 видеопоток скопирован, звук закодирован в AAC 192 кбит/с.</p>
+      <pre><code>python3 tools/youtube/sonify-rhomb-gif.py \
+  romb-1024-only-color-0-561.gif romb-1024-only-color-0-561-bits.wav \
+  --cell-scale 2 --axis-column 513 --one-color d30d0d --zero-color e2dada --tail-ms 10
+ffmpeg -i romb-1024-only-color-0-561.mp4 -i romb-1024-only-color-0-561-bits.wav \
+  -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -movflags +faststart \
+  romb-1024-only-color-0-561-bits.mp4</code></pre>
+    </details>
   </section>
 </main></body>
 </html>
