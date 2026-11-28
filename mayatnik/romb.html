@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.061</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.062</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <script defer src="../_js/hub-button-text.js"></script>
@@ -14,7 +14,7 @@
   <script defer src="mayatnik-gif.js"></script>
   <script defer src="mayatnik-cell-area.js?v=658"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=008"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=058"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=059"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -122,6 +122,11 @@
     .romb-route-picker.romb-route-left > .romb-route-options { inset-inline: auto calc(100% + 2px); }
     .romb-route-picker:not([open]) > .romb-route-options { display: none; }
     .romb-zen-motion .romb-route-options { position: static; margin-top: 2px; }
+    [data-romb-height-picker] > .romb-route-options { position: static; margin-top: 2px; }
+    .romb-height-fraction { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; width: 120px; }
+    .romb-height-fraction label { display: grid; gap: 2px; }
+    .romb-height-fraction input { width: 100%; min-width: 0; }
+    .romb-height-fraction [role="status"]:empty { display: none; }
     @media (max-width: 420px) {
       .romb-route-options { position: static; margin-top: 2px; }
     }
@@ -348,7 +353,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.061</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.062</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -517,12 +522,23 @@
           <select id="romb-height" hidden>
             <option value="1">N−1</option><option value="1.5">1,5N</option><option value="2" selected>2N−1</option><option value="4">4N−1</option>
             <option value="8">8N−1</option><option value="unlimited">Без ограничения</option>
+            <option value="fraction">Дробь</option>
           </select>
           <details class="romb-route-picker" data-romb-height-picker>
             <summary class="gz-hx" aria-label="Высота поля · 2N−1">
               <span class="gz-nm">2N−1</span><span class="gz-ic" aria-hidden="true">⌄</span>
             </summary>
-            <div class="romb-route-options" role="group" aria-label="Варианты высоты поля"></div>
+            <div class="romb-route-options" role="group" aria-label="Варианты высоты поля">
+              <form class="romb-height-fraction" data-romb-height-fraction hidden novalidate>
+                <label>Числитель<input type="number" name="numerator" min="1" step="1" value="3"></label>
+                <label>Знаменатель<input type="number" name="denominator" min="1" step="1" value="2"></label>
+                <button class="gz-hx" type="button" data-subtract-one aria-pressed="false" aria-label="Вычесть одну строку">
+                  <span class="gz-nm">−1</span>
+                </button>
+                <button class="gz-hx" type="submit"><span class="gz-nm">Применить</span></button>
+                <span role="status"></span>
+              </form>
+            </div>
           </details>
         </div>
         <button type="button" class="gz-hx" id="romb-wrap-y" aria-pressed="false" title="Перескок по вертикали на противоположный край в том же направлении. В выключенном состоянии действует отскок." aria-label="Перескок через вертикальный край">

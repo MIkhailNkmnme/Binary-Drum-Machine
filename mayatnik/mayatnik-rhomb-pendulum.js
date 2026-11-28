@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.058 */
+/* Ромбовый Маятник v0.059 */
 (() => {
   "use strict";
 
@@ -29,6 +29,7 @@
   const jointRoute = byId("romb-route");
   const verticalWrapButton = byId("romb-wrap-y");
   const fieldSizeOptions = [1, 1.5, 2, 4, 8, "unlimited"];
+  const defaultHeightFraction = {numerator: 3, denominator: 2, subtractOne: false};
   const halves = {x: byId("romb-horizontal-halves"), y: byId("romb-vertical-halves")};
   const motionModes = ["off", "double", "inward", "sync", "pendulum"];
   const routeNames = {cw: "по часовой", ccw: "против часовой", cross: "крестом",
@@ -109,6 +110,7 @@
   let field, depth, frame, column, branches, routeWrap;
   let narrowPassField;
   let heightChange, appliedHeight;
+  let heightFraction = defaultHeightFraction;
   let openFieldWidth = false;
   let openFieldHeight = false;
   let legacyHorizontalEdges = hubFour;
@@ -166,8 +168,9 @@
         halves[key].value = saved.halves?.[key] ?? (["outward", "inward"].includes(legacy) ? "apart" : "together");
       }
     }
-    if (heightFactor) heightFactor.value = fieldSizeOptions.includes(saved.heightFactor) ? saved.heightFactor
-      : isVertical() && [2, 4].includes(saved.factor) ? saved.factor : 2;
+    heightFraction = validHeightFraction(saved.heightFraction) ? saved.heightFraction : defaultHeightFraction;
+    if (heightFactor) heightFactor.value = saved.heightFactor === "fraction" || fieldSizeOptions.includes(saved.heightFactor)
+      ? saved.heightFactor : isVertical() && [2, 4].includes(saved.factor) ? saved.factor : 2;
     if (jointRoute && Object.hasOwn(routeNames, saved.jointRoute)) jointRoute.value = saved.jointRoute;
     for (const key of ["x", "y"]) {
       const previous = saved.rememberedModes?.[key];
@@ -207,12 +210,14 @@
   }
 
   function currentSettings() {
+    const heightChoice = heightFactor?.value || width.value;
     return {
       rows: Number(size.value), factor: width.value === "unlimited" ? width.value : Number(width.value),
       step: stepCount(), speed: Number(speed.value),
       verticalMotion: verticalMotion.value, halves: {x: halves.x?.value, y: halves.y?.value},
       horizontalMotion: horizontalMode(),
-      heightFactor: heightFactor?.value === "unlimited" ? "unlimited" : Number(heightFactor?.value || width.value),
+      heightFactor: ["unlimited", "fraction"].includes(heightChoice) ? heightChoice : Number(heightChoice),
+      heightFraction,
       jointRoute: jointRoute?.value || "cw", rememberedModes: {...rememberedModes},
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
@@ -260,7 +265,8 @@
   }
 
   function motionKey() {
-    return [size.value, width.value, heightFactor?.value, horizontalMode(), verticalMotion.value,
+    return [size.value, width.value, heightFactor?.value, heightFactor?.value === "fraction" ? heightFractionLabel() : "",
+      horizontalMode(), verticalMotion.value,
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges].join("|");
   }
 
@@ -268,15 +274,33 @@
     return factor === 1.5 ? 3 * rows / 2 : factor * rows - 1;
   }
 
-  function fieldSize(heightChoice = heightFactor?.value) {
+  function validHeightFraction(fraction) {
+    return fraction && [fraction.numerator, fraction.denominator].every(value => Number.isSafeInteger(value) && value > 0) &&
+      typeof fraction.subtractOne === "boolean";
+  }
+
+  function heightFractionLabel() {
+    const {numerator, denominator, subtractOne} = heightFraction;
+    return "(" + numerator + "/" + denominator + ")N" + (subtractOne ? "−1" : "");
+  }
+
+  function fieldSize(heightChoice = heightFactor?.value, fraction = heightFraction) {
     const rows = Number(size.value);
     const widthFactor = Number(width.value) || 2;
     const horizontal = isHorizontal(), vertical = isVertical();
     const openWidth = horizontal && width.value === "unlimited";
     const openHeight = vertical && heightChoice === "unlimited";
     const heightMultiplier = Number(heightChoice) || (openHeight ? 2 : Math.max(2, widthFactor));
-    return {rows, columns: fieldLength(rows, horizontal ? widthFactor : 1),
-      height: vertical ? fieldLength(rows, heightMultiplier) : rows, openWidth, openHeight};
+    const columns = fieldLength(rows, horizontal ? widthFactor : 1);
+    let height = vertical ? fieldLength(rows, heightMultiplier) : rows;
+    let heightError = "";
+    if (heightChoice === "fraction") {
+      const requested = Number(BigInt(rows) * BigInt(fraction.numerator) / BigInt(fraction.denominator)) - Number(fraction.subtractOne);
+      const limit = Math.min(maxFrame, Math.max(8 * rows - 1, Math.floor(MayatnikEdgeFlow.MAX_CELLS / columns)));
+      if (requested < 1 || requested > limit) heightError = "Дробь должна давать от 1 до " + formatter.format(limit) + " строк.";
+      if (vertical) height = clamp(requested, 1, limit);
+    }
+    return {rows, columns, height, openWidth, openHeight, heightError};
   }
 
   function reset(shared, legacyEdges = hubFour || shared?.version === 1, preparedField) {
@@ -285,7 +309,8 @@
     stop();
     fieldError = "";
     patternMarks = null;
-    const {rows, columns, height, openWidth, openHeight} = fieldSize();
+    const {rows, columns, height, openWidth, openHeight, heightError} = fieldSize();
+    fieldError = heightError;
     appliedHeight = heightFactor?.value;
     legacyHorizontalEdges = legacyEdges;
     narrowPassField = null;
@@ -322,11 +347,12 @@
     redraw();
   }
 
-  async function chooseFieldHeight(value) {
+  async function chooseFieldHeight(value, fraction = heightFraction) {
     heightChange = null;
     fieldError = "";
     stop();
-    if (!isVertical() || heightFactor.value === value) {
+    if (!isVertical() || (heightFactor.value === value && fraction === heightFraction)) {
+      heightFraction = fraction;
       heightFactor.value = value;
       appliedHeight = value;
       syncEdgeButtons();
@@ -338,7 +364,7 @@
     const choice = {};
     heightChange = choice;
     if (recording) recording.cancelled = true;
-    const {columns, height} = fieldSize(value);
+    const {columns, height} = fieldSize(value, fraction);
     cycleNote.textContent = "Подготовка поля " + formatter.format(columns) + " × " + formatter.format(height) + "…";
     cycleNote.hidden = false;
     syncTransport();
@@ -368,6 +394,7 @@
       redraw();
       return;
     }
+    heightFraction = fraction;
     heightFactor.value = value;
     reset(undefined, undefined, {W: columns, H: height, val});
     save();
@@ -386,7 +413,7 @@
   }
 
   function narrowVertical() {
-    return isVertical() && heightFactor?.value === "1";
+    return isVertical() && field.H < 2 * depth;
   }
 
   function verticalFirst() {
@@ -1945,14 +1972,58 @@
       const option = select.selectedOptions[0];
       if (!option) continue;
       if (select === jointRoute && !active && picker.open) picker.open = false;
-      if (entry.value === option.value) continue;
-      entry.value = option.value;
-      summary.querySelector(".gz-nm").textContent = option.textContent;
-      const name = title + " · " + option.textContent;
+      const label = select === heightFactor && option.value === "fraction" ? heightFractionLabel() : option.textContent;
+      const name = title + " · " + label;
+      if (entry.name === name) continue;
+      entry.name = name;
+      summary.querySelector(".gz-nm").textContent = label;
       summary.title = name;
       summary.setAttribute("aria-label", name);
       for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.value === option.value));
     }
+  }
+
+  function mountHeightFractionEditor(picker, summary) {
+    const form = picker.querySelector("[data-romb-height-fraction]");
+    if (!form) return null;
+    const numerator = form.elements.numerator;
+    const denominator = form.elements.denominator;
+    const minus = form.querySelector("[data-subtract-one]");
+    const status = form.querySelector("[role=status]");
+    let choice;
+    function hide() {
+      form.hidden = true;
+      choice?.setAttribute("aria-expanded", "false");
+    }
+    picker.addEventListener("toggle", () => {
+      if (!picker.open) hide();
+    });
+    minus.addEventListener("click", () => minus.setAttribute("aria-pressed", String(minus.getAttribute("aria-pressed") !== "true")));
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const fraction = {numerator: numerator.valueAsNumber, denominator: denominator.valueAsNumber,
+        subtractOne: minus.getAttribute("aria-pressed") === "true"};
+      status.textContent = validHeightFraction(fraction) ? fieldSize("fraction", fraction).heightError
+        : "Введите два положительных целых числа.";
+      if (status.textContent) return;
+      picker.open = false;
+      summary.focus({preventScroll: true});
+      chooseFieldHeight("fraction", fraction);
+    });
+    return button => {
+      choice = button;
+      if (!form.hidden) {
+        hide();
+        return;
+      }
+      numerator.value = heightFraction.numerator;
+      denominator.value = heightFraction.denominator;
+      minus.setAttribute("aria-pressed", String(heightFraction.subtractOne));
+      status.textContent = "";
+      form.hidden = false;
+      button.setAttribute("aria-expanded", "true");
+      numerator.focus();
+    };
   }
 
   function mountSelectPicker(container, selector, select, title, change) {
@@ -1960,6 +2031,7 @@
     if (!picker || !select) return;
     const summary = picker.querySelector("summary");
     const list = picker.querySelector(".romb-route-options");
+    const editFraction = mountHeightFractionEditor(picker, summary);
     const choices = Array.from(select.options, option => {
       const button = document.createElement("button");
       button.type = "button";
@@ -1970,7 +2042,12 @@
       label.className = "gz-nm";
       label.textContent = option.textContent;
       button.append(label);
+      if (editFraction && option.value === "fraction") button.setAttribute("aria-expanded", "false");
       button.addEventListener("click", () => {
+        if (editFraction && button.value === "fraction") {
+          editFraction(button);
+          return;
+        }
         picker.open = false;
         summary.focus({preventScroll: true});
         if (change) {
@@ -1982,7 +2059,7 @@
       });
       return button;
     });
-    list.replaceChildren(...choices);
+    list.prepend(...choices);
     selectPickers.push({picker, summary, choices, select, title});
     const pause = () => {
       if (select !== heightFactor || (!playing && !pending)) return;
@@ -2012,6 +2089,7 @@
         summary.focus({preventScroll: true});
         return;
       }
+      if (event.target.closest("[data-romb-height-fraction]")) return;
       const direction = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
       if (!direction) return;
       event.preventDefault();
