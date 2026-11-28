@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.055 */
+/* Ромбовый Маятник v0.056 */
 (() => {
   "use strict";
 
@@ -103,10 +103,11 @@
   let gifControlsDirty = true;
   const gifRange = [0, 64];
   const mirrors = [];
-  const routePickers = [];
+  const selectPickers = [];
   let coinFrameInfo, recording;
   let field, depth, frame, column, branches, routeWrap;
   let narrowPassField;
+  let heightChange, appliedHeight;
   let openFieldWidth = false;
   let openFieldHeight = false;
   let legacyHorizontalEdges = hubFour;
@@ -262,21 +263,33 @@
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges].join("|");
   }
 
-  function reset(shared, legacyEdges = hubFour || shared?.version === 1) {
+  function fieldSize(heightChoice = heightFactor?.value) {
+    const rows = Number(size.value);
+    const widthFactor = Number(width.value) || 2;
+    const horizontal = isHorizontal(), vertical = isVertical();
+    const openWidth = horizontal && width.value === "unlimited";
+    const openHeight = vertical && heightChoice === "unlimited";
+    const heightMultiplier = Number(heightChoice) || (openHeight ? 2 : Math.max(2, widthFactor));
+    return {rows, columns: (horizontal ? widthFactor : 1) * rows - 1,
+      height: vertical ? heightMultiplier * rows - 1 : rows, openWidth, openHeight};
+  }
+
+  function reset(shared, legacyEdges = hubFour || shared?.version === 1, preparedField) {
     pendingSharedView = shared ?? null;
+    heightChange = null;
     stop();
     fieldError = "";
     patternMarks = null;
-    const rows = Number(size.value);
+    const {rows, columns, height, openWidth, openHeight} = fieldSize();
+    appliedHeight = heightFactor?.value;
     legacyHorizontalEdges = legacyEdges;
     narrowPassField = null;
-    openFieldWidth = width.value === "unlimited" && isHorizontal();
-    openFieldHeight = heightFactor?.value === "unlimited" && isVertical();
-    const widthFactor = Number(width.value) || 2;
-    const length = widthFactor * rows - 1;
-    const height = isVertical() ? (Number(heightFactor?.value) || (openFieldHeight ? 2 : Math.max(2, widthFactor))) * rows - 1 : rows;
-    const columns = isHorizontal() ? length : rows - 1;
-    if (field?.W === columns && field.H === height) field.val.fill(-1);
+    openFieldWidth = openWidth;
+    openFieldHeight = openHeight;
+    if (preparedField) {
+      field = preparedField;
+      patternPainter = null;
+    } else if (field?.W === columns && field.H === height) field.val.fill(-1);
     else {
       field = MAYATNIK.field(columns, height, "empty");
       patternPainter = null;
@@ -302,6 +315,57 @@
     syncEdgeButtons();
     announcePosition();
     redraw();
+  }
+
+  async function chooseFieldHeight(value) {
+    heightChange = null;
+    fieldError = "";
+    stop();
+    if (!isVertical() || heightFactor.value === value) {
+      heightFactor.value = value;
+      appliedHeight = value;
+      syncEdgeButtons();
+      save();
+      redraw();
+      return;
+    }
+
+    const choice = {};
+    heightChange = choice;
+    if (recording) recording.cancelled = true;
+    const {columns, height} = fieldSize(value);
+    cycleNote.textContent = "Подготовка поля " + formatter.format(columns) + " × " + formatter.format(height) + "…";
+    cycleNote.hidden = false;
+    syncTransport();
+
+    // Let the picker close before allocating; fill large arrays between UI tasks.
+    const yieldToPage = () => new Promise(resolve => setTimeout(resolve, 0));
+    await yieldToPage();
+    if (heightChange !== choice) return;
+    checkpoints.clear();
+    narrowPassField = patternMarks = patternPainter = null;
+    let val;
+    try {
+      val = new Int8Array(columns * height);
+      const chunk = 8 * 1024 * 1024;
+      for (let start = 0; start < val.length; start += chunk) {
+        val.fill(-1, start, Math.min(val.length, start + chunk));
+        if (start + chunk < val.length) {
+          await yieldToPage();
+          if (heightChange !== choice) return;
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      heightChange = null;
+      fieldError = "Браузеру не хватило памяти для этой высоты. Поле сохранено.";
+      syncTransport();
+      redraw();
+      return;
+    }
+    heightFactor.value = value;
+    reset(undefined, undefined, {W: columns, H: height, val});
+    save();
   }
 
   function narrowHorizontal() {
@@ -479,7 +543,7 @@
         : key === "x" ? "Горизонтальный ход половин или целого ромба" : "Вертикальный ход половин или целого ромба";
     }
     if (byId("romb-route-group")) byId("romb-route-group").hidden = !both;
-    syncRoutePickers(both);
+    syncSelectPickers(both);
     verticalWrapButton?.setAttribute("aria-pressed", String(!openFieldHeight && currentWrapY()));
     if (verticalWrapButton) verticalWrapButton.disabled = !isVertical() || openFieldHeight;
     const openWidth = openFieldWidth;
@@ -1866,28 +1930,28 @@
     }
   }
 
-  function syncRoutePickers(active) {
-    const option = jointRoute?.selectedOptions[0];
-    if (!option) return;
-    for (const entry of routePickers) {
-      const {picker, summary, choices} = entry;
-      if (!active && picker.open) picker.open = false;
+  function syncSelectPickers(active) {
+    for (const entry of selectPickers) {
+      const {picker, summary, choices, select, title} = entry;
+      const option = select.selectedOptions[0];
+      if (!option) continue;
+      if (select === jointRoute && !active && picker.open) picker.open = false;
       if (entry.value === option.value) continue;
       entry.value = option.value;
       summary.querySelector(".gz-nm").textContent = option.textContent;
-      const name = "Общий маршрут · " + option.textContent;
+      const name = title + " · " + option.textContent;
       summary.title = name;
       summary.setAttribute("aria-label", name);
       for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.value === option.value));
     }
   }
 
-  function mountRoutePicker(container) {
-    const picker = container.querySelector(".romb-route-picker");
-    if (!picker || !jointRoute) return;
+  function mountSelectPicker(container, selector, select, title, change) {
+    const picker = container.querySelector(selector);
+    if (!picker || !select) return;
     const summary = picker.querySelector("summary");
     const list = picker.querySelector(".romb-route-options");
-    const choices = Array.from(jointRoute.options, option => {
+    const choices = Array.from(select.options, option => {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "gz-hx";
@@ -1900,16 +1964,34 @@
       button.addEventListener("click", () => {
         picker.open = false;
         summary.focus({preventScroll: true});
-        if (jointRoute.value === button.value) return;
-        jointRoute.value = button.value;
-        jointRoute.dispatchEvent(new Event("change", {bubbles: true}));
+        if (change) {
+          change(button.value);
+        } else if (select.value !== button.value) {
+          select.value = button.value;
+          select.dispatchEvent(new Event("change", {bubbles: true}));
+        }
       });
       return button;
     });
     list.replaceChildren(...choices);
-    routePickers.push({picker, summary, choices});
+    selectPickers.push({picker, summary, choices, select, title});
+    const pause = () => {
+      if (select !== heightFactor || (!playing && !pending)) return;
+      stop();
+      announcePosition();
+    };
+    if (select === heightFactor) {
+      summary.addEventListener("pointerdown", event => {
+        if (event.button === 0) pause();
+      }, true);
+      summary.addEventListener("click", pause, true);
+      summary.addEventListener("keydown", event => {
+        if (["Enter", " ", "ArrowDown", "ArrowUp"].includes(event.key)) pause();
+      }, true);
+    }
     picker.addEventListener("toggle", () => {
       if (!picker.open) return;
+      pause();
       const {left, right, width} = summary.getBoundingClientRect();
       picker.classList.toggle("romb-route-left", right + width + 2 > innerWidth && left >= width + 2);
     });
@@ -1926,10 +2008,15 @@
       event.preventDefault();
       if (!picker.open) picker.open = true;
       const index = choices.indexOf(document.activeElement);
-      const next = index < 0 ? choices.find(choice => choice.value === jointRoute.value)
+      const next = index < 0 ? choices.find(choice => choice.value === select.value)
         : choices[(index + direction + choices.length) % choices.length];
       next?.focus();
     });
+  }
+
+  function mountSelectPickers(container) {
+    mountSelectPicker(container, ".romb-route-picker:not([data-romb-height-picker])", jointRoute, "Общий маршрут");
+    mountSelectPicker(container, "[data-romb-height-picker]", heightFactor, "Высота поля", chooseFieldHeight);
   }
 
   function mountCoinControls() {
@@ -1938,7 +2025,8 @@
     const controls = byId("romb-controls").cloneNode(true);
     (controls.querySelector("#romb-zen-pair") || controls.querySelector("#romb-zen"))?.remove();
     controls.querySelector("#romb-pattern-colors").setAttribute("aria-controls", "romb-pattern-palette-coin");
-    controls.querySelector(".romb-route-picker summary")?.setAttribute("aria-describedby", "romb-route-help-coin");
+    controls.querySelector(".romb-route-picker:not([data-romb-height-picker]) summary")
+      ?.setAttribute("aria-describedby", "romb-route-help-coin");
     controls.id = "romb-coin-toolbar";
     controls.setAttribute("aria-label", "Общие команды Маятника в Ромбе-монете");
     const timeline = frameControl.cloneNode(true);
@@ -1965,7 +2053,7 @@
       mirrors.push([source, copy]);
     }
     holder.append(controls);
-    mountRoutePicker(controls);
+    mountSelectPickers(controls);
     coinFrameInfo = document.createElement("p");
     coinFrameInfo.className = "progress";
     byId("romb-coin-frames").append(coinFrameInfo, timeline, repeat);
@@ -2393,6 +2481,7 @@
       recording.cancelled = true;
       return;
     }
+    if (heightChange) return;
     const status = coin ? byId("romb-record-status-coin") : gifStatus;
     status.hidden = false;
     const range = gifFullCycle ? null : [...gifRange];
@@ -2599,9 +2688,11 @@
     if (playIcon) playIcon.textContent = moving ? "⏸" : "▶";
     if (playLabel) playLabel.textContent = moving ? "Пауза" : "Пуск";
     const noMotion = !isHorizontal() && !isVertical();
-    stepButton.disabled = noMotion || (hubFour ? seekTarget ?? frame : frame) === maxFrame;
-    backButton.disabled = (seekTarget ?? frame) === 0;
-    play.disabled = noMotion || (!moving && frame === (hubFour && playDirection < 0 ? 0 : maxFrame));
+    const resizing = !!heightChange;
+    stepButton.disabled = resizing || noMotion || (hubFour ? seekTarget ?? frame : frame) === maxFrame;
+    backButton.disabled = resizing || (seekTarget ?? frame) === 0;
+    play.disabled = resizing || noMotion || (!moving && frame === (hubFour && playDirection < 0 ? 0 : maxFrame));
+    frameSlider.disabled = resizing;
     for (const [direction, button] of hubPlayButtons) {
       const active = playing && playDirection === direction;
       const glyph = active ? "Ⅱ" : direction < 0 ? "◀" : "▶";
@@ -2677,7 +2768,7 @@
         nextPaintAt = now + 80;
       }
     }
-    if (dirty && !(hubFour && playing && pending)) {
+    if (!heightChange && dirty && !(hubFour && playing && pending)) {
       dirty = false;
       paint();
     }
@@ -3007,6 +3098,7 @@
   }
 
   function togglePlay() {
+    if (heightChange) return;
     if (hubFour) return toggleHubPlayback(playDirection);
     if (!isHorizontal() && !isVertical()) return;
     if (frame === maxFrame) return;
@@ -3102,7 +3194,12 @@
       redraw();
     });
   }
-  for (const select of [size, width, heightFactor, horizontalMotion, verticalMotion, jointRoute, halves.x, halves.y].filter(Boolean)) {
+  heightFactor?.addEventListener("change", () => {
+    const value = heightFactor.value;
+    heightFactor.value = appliedHeight;
+    chooseFieldHeight(value);
+  });
+  for (const select of [size, width, horizontalMotion, verticalMotion, jointRoute, halves.x, halves.y].filter(Boolean)) {
     select.addEventListener("change", () => {
       if (horizontalMotion?.value !== "off") rememberedModes.x = horizontalMode();
       if (verticalMotion.value !== "off") rememberedModes.y = verticalMotion.value;
@@ -3236,12 +3333,12 @@
   }
 
   if (!hubFour) {
-    mountRoutePicker(root);
+    mountSelectPickers(root);
     mountCoinControls();
     mountZen();
     mountScaleExample();
     document.addEventListener("pointerdown", event => {
-      for (const {picker} of routePickers) {
+      for (const {picker} of selectPickers) {
         if (picker.open && !picker.contains(event.target)) picker.open = false;
       }
     });

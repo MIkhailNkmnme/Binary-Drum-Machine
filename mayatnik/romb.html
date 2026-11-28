@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.058</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.059</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <script defer src="../_js/hub-button-text.js"></script>
@@ -14,7 +14,7 @@
   <script defer src="mayatnik-gif.js"></script>
   <script defer src="mayatnik-cell-area.js?v=658"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=008"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=055"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=056"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -348,7 +348,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.058</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.059</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -512,14 +512,19 @@
             </select>
           </span>
         </label>
-        <label class="romb-setting">Высота поля
-          <span class="gz-hx value-control">
-            <select id="romb-height" title="Высота поля по вертикали">
-              <option value="1">N−1</option><option value="2" selected>2N−1</option><option value="4">4N−1</option>
-              <option value="8">8N−1</option><option value="unlimited">Без ограничения</option>
-            </select>
-          </span>
-        </label>
+        <div class="romb-setting">
+          <span>Высота поля</span>
+          <select id="romb-height" hidden>
+            <option value="1">N−1</option><option value="2" selected>2N−1</option><option value="4">4N−1</option>
+            <option value="8">8N−1</option><option value="unlimited">Без ограничения</option>
+          </select>
+          <details class="romb-route-picker" data-romb-height-picker>
+            <summary class="gz-hx" aria-label="Высота поля · 2N−1">
+              <span class="gz-nm">2N−1</span><span class="gz-ic" aria-hidden="true">⌄</span>
+            </summary>
+            <div class="romb-route-options" role="group" aria-label="Варианты высоты поля"></div>
+          </details>
+        </div>
         <button type="button" class="gz-hx" id="romb-wrap-y" aria-pressed="false" title="Перескок по вертикали на противоположный край в том же направлении. В выключенном состоянии действует отскок." aria-label="Перескок через вертикальный край">
           <span class="gz-ic" aria-hidden="true">↥</span><span class="gz-nm">Перескок</span>
         </button>
