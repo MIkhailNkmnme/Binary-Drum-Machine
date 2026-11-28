@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.059 */
+/* Ромбовый Маятник v0.060 */
 (() => {
   "use strict";
 
@@ -1971,7 +1971,12 @@
       const {picker, summary, choices, select, title} = entry;
       const option = select.selectedOptions[0];
       if (!option) continue;
-      if (select === jointRoute && !active && picker.open) picker.open = false;
+      const disabled = select.disabled || (select === jointRoute && !active);
+      if (disabled && picker.open) picker.open = false;
+      if (summary.getAttribute("aria-disabled") !== String(disabled)) {
+        summary.setAttribute("aria-disabled", String(disabled));
+        summary.tabIndex = disabled ? -1 : 0;
+      }
       const label = select === heightFactor && option.value === "fraction" ? heightFractionLabel() : option.textContent;
       const name = title + " · " + label;
       if (entry.name === name) continue;
@@ -2022,7 +2027,7 @@
       status.textContent = "";
       form.hidden = false;
       button.setAttribute("aria-expanded", "true");
-      numerator.focus();
+      numerator.focus({preventScroll: true});
     };
   }
 
@@ -2031,6 +2036,26 @@
     if (!picker || !select) return;
     const summary = picker.querySelector("summary");
     const list = picker.querySelector(".romb-route-options");
+    const form = list.querySelector("[data-romb-height-fraction]");
+    const canPopover = typeof list.showPopover === "function";
+    if (canPopover) list.popover = "manual";
+    function position() {
+      const anchor = summary.getBoundingClientRect();
+      const fieldTop = (container === root ? fieldStage : combinedCanvas).getBoundingClientRect().top;
+      const startsAtField = fieldTop >= anchor.bottom && fieldTop < Math.min(innerHeight * .7, anchor.bottom + 240);
+      const top = (startsAtField ? fieldTop : anchor.bottom) + 4;
+      list.style.maxHeight = "";
+      const {width, height} = list.getBoundingClientRect();
+      const above = anchor.top - 4;
+      if (height > innerHeight - top - 4 && above > innerHeight - top - 4 && !startsAtField) {
+        list.style.maxHeight = Math.max(0, above - 4) + "px";
+        list.style.top = Math.max(4, above - height) + "px";
+      } else {
+        list.style.maxHeight = Math.max(0, innerHeight - top - 4) + "px";
+        list.style.top = top + "px";
+      }
+      list.style.left = clamp(anchor.left, 4, Math.max(4, innerWidth - width - 4)) + "px";
+    }
     const editFraction = mountHeightFractionEditor(picker, summary);
     const choices = Array.from(select.options, option => {
       const button = document.createElement("button");
@@ -2059,28 +2084,34 @@
       });
       return button;
     });
-    list.prepend(...choices);
+    list.replaceChildren(...choices);
+    if (form) list.append(form);
     selectPickers.push({picker, summary, choices, select, title});
     const pause = () => {
-      if (select !== heightFactor || (!playing && !pending)) return;
+      if (!playing && !pending) return;
       stop();
       announcePosition();
     };
-    if (select === heightFactor) {
-      summary.addEventListener("pointerdown", event => {
-        if (event.button === 0) pause();
-      }, true);
-      summary.addEventListener("click", pause, true);
-      summary.addEventListener("keydown", event => {
-        if (["Enter", " ", "ArrowDown", "ArrowUp"].includes(event.key)) pause();
-      }, true);
-    }
+    summary.addEventListener("pointerdown", event => {
+      if (event.button === 0 && !select.disabled) pause();
+    }, true);
+    summary.addEventListener("click", event => {
+      if (select.disabled) event.preventDefault();
+      else pause();
+    }, true);
     picker.addEventListener("toggle", () => {
-      if (!picker.open) return;
+      if (!picker.open) {
+        if (canPopover) list.hidePopover();
+        else delete list.dataset.popupVisible;
+        return;
+      }
       pause();
-      const {left, right, width} = summary.getBoundingClientRect();
-      picker.classList.toggle("romb-route-left", right + width + 2 > innerWidth && left >= width + 2);
+      if (canPopover) list.showPopover();
+      else list.dataset.popupVisible = "";
+      position();
     });
+    window.addEventListener("resize", () => { if (picker.open) position(); });
+    window.addEventListener("scroll", () => { if (picker.open) position(); });
     picker.addEventListener("keydown", event => {
       if (event.key === "Escape" && picker.open) {
         event.preventDefault();
@@ -2090,10 +2121,18 @@
         return;
       }
       if (event.target.closest("[data-romb-height-fraction]")) return;
+      if (select.disabled) return;
       const direction = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
       if (!direction) return;
       event.preventDefault();
-      if (!picker.open) picker.open = true;
+      if (!picker.open) {
+        pause();
+        picker.open = true;
+        picker.addEventListener("toggle", () => {
+          choices.find(choice => choice.value === select.value)?.focus({preventScroll: true});
+        }, {once: true});
+        return;
+      }
       const index = choices.indexOf(document.activeElement);
       const next = index < 0 ? choices.find(choice => choice.value === select.value)
         : choices[(index + direction + choices.length) % choices.length];
@@ -2102,8 +2141,13 @@
   }
 
   function mountSelectPickers(container) {
-    mountSelectPicker(container, ".romb-route-picker:not([data-romb-height-picker])", jointRoute, "Общий маршрут");
-    mountSelectPicker(container, "[data-romb-height-picker]", heightFactor, "Высота поля", chooseFieldHeight);
+    for (const [select, title, change] of [
+      [size, "Высота ромба, N"], [horizontalMotion, "Ход по горизонтали"], [verticalMotion, "Ход по вертикали"],
+      [halves.x, "Половины ромба по горизонтали"], [halves.y, "Половины ромба по вертикали"], [width, "Ширина поля"],
+      [jointRoute, "Общий маршрут"], [heightFactor, "Высота поля", chooseFieldHeight],
+    ]) {
+      if (select) mountSelectPicker(container, '[data-romb-picker="' + select.id + '"]', select, title, change);
+    }
   }
 
   function mountCoinControls() {
@@ -2112,7 +2156,7 @@
     const controls = byId("romb-controls").cloneNode(true);
     (controls.querySelector("#romb-zen-pair") || controls.querySelector("#romb-zen"))?.remove();
     controls.querySelector("#romb-pattern-colors").setAttribute("aria-controls", "romb-pattern-palette-coin");
-    controls.querySelector(".romb-route-picker:not([data-romb-height-picker]) summary")
+    controls.querySelector('[data-romb-picker="romb-route"] summary')
       ?.setAttribute("aria-describedby", "romb-route-help-coin");
     controls.id = "romb-coin-toolbar";
     controls.setAttribute("aria-label", "Общие команды Маятника в Ромбе-монете");
@@ -2130,7 +2174,7 @@
         else if (source === gifCropButton) toggleGifCrop(coinView, combinedCanvas);
         else source.click();
       });
-      if (patternColors.includes(source)) bindPaletteActivation(copy);
+      if (patternColors.includes(source) || source === patternArea) bindNativePickerPause(copy);
       if (source.matches("input, select")) for (const type of ["input", "change"]) {
         copy.addEventListener(type, () => {
           source.value = copy.value;
@@ -2808,7 +2852,7 @@
     syncTransport();
   }
 
-  function bindPaletteActivation(input) {
+  function bindNativePickerPause(input) {
     const pause = () => {
       if (!playing && !pending) return;
       stop();
@@ -2819,7 +2863,7 @@
       if (event.button === 0) pause();
     }, true);
     input.addEventListener("keydown", event => {
-      if (event.key === "Enter" || event.key === " ") pause();
+      if (["Enter", " ", "ArrowDown", "ArrowUp"].includes(event.key)) pause();
     }, true);
     input.addEventListener("click", pause, true);
   }
@@ -3275,6 +3319,8 @@
       redraw();
     });
   }
+  if (patternArea) bindNativePickerPause(patternArea);
+  bindNativePickerPause(combineMode);
   patternArea?.addEventListener("change", () => {
     patternMarks = null;
     syncMirrors();
@@ -3282,7 +3328,7 @@
     redraw();
   });
   for (const input of patternColors) {
-    bindPaletteActivation(input);
+    bindNativePickerPause(input);
     input.addEventListener("change", () => {
       save();
       redraw();
