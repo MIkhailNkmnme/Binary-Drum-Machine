@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.056 */
+/* Ромбовый Маятник v0.057 */
 (() => {
   "use strict";
 
@@ -28,6 +28,7 @@
   const verticalMotion = byId("romb-vertical-motion");
   const jointRoute = byId("romb-route");
   const verticalWrapButton = byId("romb-wrap-y");
+  const fieldSizeOptions = [1, 1.5, 2, 4, 8, "unlimited"];
   const halves = {x: byId("romb-horizontal-halves"), y: byId("romb-vertical-halves")};
   const motionModes = ["off", "double", "inward", "sync", "pendulum"];
   const routeNames = {cw: "по часовой", ccw: "против часовой", cross: "крестом",
@@ -154,7 +155,7 @@
   function restore(saved) {
     if (!saved) return;
     if (Array.from(size.options).some(option => Number(option.value) === saved.rows)) size.value = saved.rows;
-    if ([1, 2, 4, 8, "unlimited"].includes(saved.factor)) width.value = saved.factor;
+    if (fieldSizeOptions.includes(saved.factor)) width.value = saved.factor;
     for (const [key, select, name] of [["y", verticalMotion, "verticalMotion"], ["x", horizontalMotion, "horizontalMotion"]]) {
       if (!select) continue;
       const previous = saved[name] ?? (key === "x" ? (isVertical() ? "off" : saved.counterStep ? "outward" : "pendulum") : "off");
@@ -165,7 +166,7 @@
         halves[key].value = saved.halves?.[key] ?? (["outward", "inward"].includes(legacy) ? "apart" : "together");
       }
     }
-    if (heightFactor) heightFactor.value = [1, 2, 4, 8, "unlimited"].includes(saved.heightFactor) ? saved.heightFactor
+    if (heightFactor) heightFactor.value = fieldSizeOptions.includes(saved.heightFactor) ? saved.heightFactor
       : isVertical() && [2, 4].includes(saved.factor) ? saved.factor : 2;
     if (jointRoute && Object.hasOwn(routeNames, saved.jointRoute)) jointRoute.value = saved.jointRoute;
     for (const key of ["x", "y"]) {
@@ -263,6 +264,10 @@
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges].join("|");
   }
 
+  function fieldLength(rows, factor) {
+    return factor === 1.5 ? 3 * rows / 2 : factor * rows - 1;
+  }
+
   function fieldSize(heightChoice = heightFactor?.value) {
     const rows = Number(size.value);
     const widthFactor = Number(width.value) || 2;
@@ -270,8 +275,8 @@
     const openWidth = horizontal && width.value === "unlimited";
     const openHeight = vertical && heightChoice === "unlimited";
     const heightMultiplier = Number(heightChoice) || (openHeight ? 2 : Math.max(2, widthFactor));
-    return {rows, columns: (horizontal ? widthFactor : 1) * rows - 1,
-      height: vertical ? heightMultiplier * rows - 1 : rows, openWidth, openHeight};
+    return {rows, columns: fieldLength(rows, horizontal ? widthFactor : 1),
+      height: vertical ? fieldLength(rows, heightMultiplier) : rows, openWidth, openHeight};
   }
 
   function reset(shared, legacyEdges = hubFour || shared?.version === 1, preparedField) {
@@ -376,6 +381,10 @@
     return legacyHorizontalEdges || openFieldWidth || narrowHorizontal() ? 0 : depth - 1;
   }
 
+  function horizontalCenter() {
+    return Math.floor((field.W - 1) / 2);
+  }
+
   function narrowVertical() {
     return isVertical() && heightFactor?.value === "1";
   }
@@ -396,16 +405,16 @@
     firstPaintedRow = field.H;
     endPaintedRow = 0;
     initializeMotion();
-    const centerX = (field.W - 1) / 2;
+    const centerX = horizontalCenter();
     const centerY = verticalCenter();
     jointPoints = [{center: centerX, top: centerY}, {center: centerX, top: centerY}];
     spiral = {x: 0, y: 0, leg: 0, walked: 0, length: 1};
     routeWrapY = verticalRouteChanges.get(0);
     if (isJoint()) return;
     if (horizontalMode() === "inward") {
-      const reach = openFieldWidth ? 2 * depth - 1 : centerX - horizontalMargin();
-      branches[1] = {column: centerX - reach, direction: 1};
-      branches[0] = {column: centerX + reach, direction: -1};
+      const first = openFieldWidth ? centerX - 2 * depth + 1 : horizontalMargin();
+      branches[1] = {column: first, direction: 1};
+      branches[0] = {column: field.W - 1 - first, direction: -1};
     }
     if (!isVertical()) return;
     const center = verticalCenter();
@@ -420,7 +429,7 @@
   }
 
   function initializeMotion() {
-    const anchor = (field.W - 1) / 2;
+    const anchor = horizontalCenter();
     column = anchor;
     branches = [{column: anchor, direction: 1}, {column: anchor, direction: -1}];
     routeWrap = routeChanges.get(0);
@@ -817,7 +826,7 @@
   }
 
   function axisPoint(branch) {
-    return isVertical() ? {center: (field.W - 1) / 2, top: branch.column} : {center: branch.column, top: 0};
+    return isVertical() ? {center: horizontalCenter(), top: branch.column} : {center: branch.column, top: 0};
   }
 
   function lowerPoint(upper) {
@@ -897,7 +906,7 @@
     const twoTracks = mode === "double" || mode === "inward" || (mode === "sync" && split);
     const openAxis = vertical ? openFieldHeight : openFieldWidth;
     if (openAxis) {
-      const center = vertical ? verticalCenter() : (field.W - 1) / 2;
+      const center = vertical ? verticalCenter() : horizontalCenter();
       const nextReach = branch => {
         const delta = branch.column + (frame ? branch.direction : 0) - center;
         return vertical && (twoTracks || !split) ? Math.max(-delta, delta - 1) : Math.abs(delta);
@@ -959,7 +968,7 @@
         if (spiral.leg % 2 === 0) spiral.length++;
       }
     }
-    const center = (field.W - 1) / 2 + dx;
+    const center = horizontalCenter() + dx;
     const first = horizontalMargin();
     const top = verticalCenter() + dy;
     const firstRow = verticalFirst();
