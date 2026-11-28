@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.050 */
+/* Ромбовый Маятник v0.051 */
 (() => {
   "use strict";
 
@@ -7,6 +7,7 @@
   const canvas = byId("romb-field");
   const fieldBoard = byId("romb-board");
   const fieldStage = byId("romb-field-stage");
+  const wheelZoomZone = byId("romb-wheel-zone");
   const comparison = byId("romb-comparison");
   const phaseList = byId("romb-phase-list");
   const phasePage = byId("romb-phase-page");
@@ -2601,10 +2602,22 @@
 
     let wheelDistance = 0;
     element.addEventListener("wheel", event => {
-      event.preventDefault();
       const rect = element.getBoundingClientRect();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
       const delta = event.deltaY * unit;
+      if (element === canvas && wheelZoomZone) {
+        const {left, right} = wheelZoomZone.getBoundingClientRect();
+        if (event.clientX < left || event.clientX >= right) {
+          wheelDistance = 0;
+          if (zen) {
+            event.preventDefault();
+            camera.y += delta / scaleFor(rect, camera, bounds());
+            redraw();
+          }
+          return;
+        }
+      }
+      event.preventDefault();
       if (Math.sign(wheelDistance) !== Math.sign(delta)) wheelDistance = 0;
       wheelDistance += delta;
       if (Math.abs(wheelDistance) < 24 && event.deltaMode === 0) return;
