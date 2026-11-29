@@ -7,6 +7,9 @@
   const canvas = byId("romb-field");
   const fieldBoard = byId("romb-board");
   const fieldStage = byId("romb-field-stage");
+  const overview = byId("romb-overview");
+  const overviewCanvas = byId("romb-overview-canvas");
+  const overviewButton = byId("romb-overview-toggle");
   const wheelZoomZone = byId("romb-wheel-zone");
   const comparison = byId("romb-comparison");
   const phaseList = byId("romb-phase-list");
@@ -104,6 +107,7 @@
   const hubMode = new URLSearchParams(location.search).get("hub");
   const hubFour = !inline && hubMode === "four";
   const hubScene = !inline && window.parent !== window && hubMode === "scene";
+  const overviewContext = !hubScene && !hubFour ? overviewCanvas?.getContext("2d") : null;
   const storageKey = hubScene ? "zerk_hub_rhomb_scene_settings" : "zerk_mayatnik_rhomb";
   const hubStepKey = "zerk_hub_four_step";
   const hubPlayButtons = hubFour ? [[-1, byId("romb-hub-play-back")], [1, byId("romb-hub-play-forward")]] : [];
@@ -117,6 +121,7 @@
   const view = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, locked: false, area: null}};
   const coinView = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, locked: false, area: null}};
   let zoomMode = "fixed";
+  let showOverview = true, overviewImage, overviewWords, overviewSamples;
   let gifFullCycle = false;
   let gifControlsDirty = true;
   const gifRange = [0, 64];
@@ -223,6 +228,7 @@
     patternPainter = patternMarks = null;
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
     zoomMode = saved.plainReducedZoom === true ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
+    showOverview = saved.showOverview !== false;
     gifFullCycle = saved.gifFullCycle === true;
     view.gifCrop = restoreGifCrop(saved.gifCrop);
     coinView.gifCrop = restoreGifCrop(saved.coinGifCrop);
@@ -247,7 +253,7 @@
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
       patternSkipRows,
-      allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain",
+      allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview,
       gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options
     };
   }
@@ -604,6 +610,7 @@
     squareButton?.setAttribute("aria-pressed", String(options.square));
     reducedZoomButton?.setAttribute("aria-pressed", String(zoomMode === "compare"));
     plainZoomButton?.setAttribute("aria-pressed", String(zoomMode === "plain"));
+    overviewButton?.setAttribute("aria-pressed", String(showOverview));
     gifCropButton?.setAttribute("aria-pressed", String(view.gifCrop.enabled));
     syncGifCropLockButton(gifCropLockButton, view);
     andButton?.setAttribute("aria-pressed", String(options.buildAnd));
@@ -1710,6 +1717,46 @@
     return {area, transitions: painter.symmetricTransitions(field.val, firstRow, repeatMarked)};
   }
 
+  function overviewGeometry() {
+    if (!overviewContext) return;
+    overview.hidden = !showOverview;
+    if (!showOverview) {
+      fieldStage.style.removeProperty("--romb-overview-height");
+      return;
+    }
+    const width = overviewCanvas.clientWidth;
+    if (!width) return;
+    const bounds = fullFieldBounds();
+    const spanX = bounds.right - bounds.left, spanY = bounds.bottom - bounds.top;
+    const displayHeight = Math.max(1, Math.round(width * spanY / spanX)) + "px";
+    if (fieldStage.style.getPropertyValue("--romb-overview-height") !== displayHeight) {
+      fieldStage.style.setProperty("--romb-overview-height", displayHeight);
+    }
+    // Keep the backing canvas small even with a very tall custom field.
+    const scale = Math.min(width / spanX, 2048 / spanY);
+    const w = Math.max(1, Math.round(spanX * scale)), h = Math.max(1, Math.round(spanY * scale));
+    return {bounds, scale, w, h, x: (w - spanX * scale) / 2 - bounds.left * scale,
+      y: (h - spanY * scale) / 2 - bounds.top * scale};
+  }
+
+  function paintOverview(geometry, marks, styles) {
+    if (!geometry) return;
+    const {bounds, scale, w, h, x, y} = geometry;
+    if (!overviewImage || overviewImage.width !== w || overviewImage.height !== h) {
+      overviewCanvas.width = w;
+      overviewCanvas.height = h;
+      overviewImage = overviewContext.createImageData(w, h);
+      overviewWords = new Uint32Array(overviewImage.data.buffer);
+      overviewSamples = createFlatSamples(w, true);
+    }
+    overviewWords.fill(0);
+    const raster = fieldRaster(x, y, scale, bounds);
+    if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, overviewWords);
+    else paintFlatBits(raster.x, raster.y, scale, w, h, marks, overviewWords, overviewSamples, raster.bounds);
+    overviewContext.putImageData(overviewImage, 0, 0);
+    paintFieldGuides(overviewContext, raster.x, raster.y, scale, 0.65, styles);
+  }
+
   function paint() {
     if (hubFour) {
       hubRenderer?.render(field, branches[1].column, branches[0].column, hubAxes && frame > 0, hubVertical);
@@ -1729,6 +1776,7 @@
     const selectedScale = selectedFieldScale(bounds);
     const compare = selectedScale < 1 && canCompareScale();
     if (comparison) comparison.hidden = !compare;
+    const overviewFrame = overviewGeometry();
     const fullHeight = layoutFieldHeight(bounds);
     if (shared && Number.isFinite(shared.scrollTop) && shared.scrollTop >= 0) window.scrollTo(0, shared.scrollTop);
     const rect = canvas.getBoundingClientRect();
@@ -1768,6 +1816,7 @@
     context.putImageData(pixels, 0, 0);
     paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
+    paintOverview(overviewFrame, marks, styles);
     if (!zen && !hubScene) paintCombined();
 
     updateLabels(scale, compare ? selectedScale : null);
@@ -3300,6 +3349,17 @@
     return {left, top, right, bottom};
   }
 
+  function scrollSideAt(x) {
+    if (!wheelZoomZone) return "";
+    const {left, right} = wheelZoomZone.getBoundingClientRect();
+    return x < left ? "left" : x >= right ? "right" : "";
+  }
+
+  function paintScrollSide(event) {
+    const side = event.pointerType === "touch" ? "" : scrollSideAt(event.clientX);
+    if (fieldStage.dataset.scrollSide !== side) fieldStage.dataset.scrollSide = side;
+  }
+
   function bindViewport(element, camera, bounds, fitCamera) {
     let drag;
     function zoomTo(physicalScale, px = 0, py = 0, anchorPointer = false) {
@@ -3344,17 +3404,14 @@
       const rect = element.getBoundingClientRect();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
       const delta = event.deltaY * unit;
-      if (element === canvas && wheelZoomZone) {
-        const {left, right} = wheelZoomZone.getBoundingClientRect();
-        if (event.clientX < left || event.clientX >= right) {
-          wheelDistance = 0;
-          if (zen) {
-            event.preventDefault();
-            camera.y += delta / scaleFor(rect, camera, bounds());
-            redraw();
-          }
-          return;
+      if (element === canvas && scrollSideAt(event.clientX)) {
+        wheelDistance = 0;
+        if (zen) {
+          event.preventDefault();
+          camera.y += delta / scaleFor(rect, camera, bounds());
+          redraw();
         }
+        return;
       }
       event.preventDefault();
       if (Math.sign(wheelDistance) !== Math.sign(delta)) wheelDistance = 0;
@@ -3550,6 +3607,11 @@
   }
 
   const {zoomTo, zoomBy, fitView} = bindViewport(canvas, view, projectedBounds, fit);
+  canvas.addEventListener("pointerenter", paintScrollSide);
+  canvas.addEventListener("pointermove", paintScrollSide);
+  for (const type of ["pointerleave", "pointercancel"]) {
+    canvas.addEventListener(type, () => { delete fieldStage.dataset.scrollSide; });
+  }
   window.addEventListener("scroll", () => {
     if (fieldBoard.classList.contains("romb-full-height")) redraw();
   }, {passive: true});
@@ -3629,6 +3691,11 @@
     zoomMode = "plain";
     save();
     zoomBy(0.5);
+    redraw();
+  });
+  overviewButton?.addEventListener("click", () => {
+    showOverview = !showOverview;
+    save();
     redraw();
   });
   squareButton?.addEventListener("click", () => toggleSquare());
