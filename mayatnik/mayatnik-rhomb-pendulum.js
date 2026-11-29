@@ -13,6 +13,9 @@
   const phasePage = byId("romb-phase-page");
   let phaseFactor = 0, phaseKey = "", phaseTiles = [], averageTile;
   const frameLabel = byId("romb-frame");
+  const framePrefix = byId("romb-frame-prefix");
+  const frameScale = byId("romb-frame-scale");
+  const frameSuffix = byId("romb-frame-suffix");
   const announcement = byId("romb-announcement");
   const context = canvas.getContext("2d");
   if (!context) {
@@ -53,6 +56,7 @@
   const flipSecond = byId("romb-flip");
   const squareButton = byId("romb-square");
   const reducedZoomButton = byId("romb-reduced-zoom");
+  const plainZoomButton = byId("romb-plain-zoom");
   const andButton = byId("romb-build-and");
   const coinSquareButton = byId("romb-coin-square");
   const patternPalette = byId("romb-pattern-palette");
@@ -112,7 +116,7 @@
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const view = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, locked: false, area: null}};
   const coinView = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, locked: false, area: null}};
-  let allowReducedZoom = false;
+  let zoomMode = "fixed";
   let gifFullCycle = false;
   let gifControlsDirty = true;
   const gifRange = [0, 64];
@@ -218,7 +222,7 @@
     if (patternSkipRowsInput) patternSkipRowsInput.value = patternSkipRows;
     patternPainter = patternMarks = null;
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
-    allowReducedZoom = saved.allowReducedZoom === true;
+    zoomMode = saved.plainReducedZoom === true ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
     gifFullCycle = saved.gifFullCycle === true;
     view.gifCrop = restoreGifCrop(saved.gifCrop);
     coinView.gifCrop = restoreGifCrop(saved.coinGifCrop);
@@ -243,7 +247,8 @@
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
       patternSkipRows,
-      allowReducedZoom, gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options
+      allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain",
+      gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options
     };
   }
 
@@ -597,7 +602,8 @@
     const label = byId("romb-width-label");
     if (label.textContent !== lengthLabel) label.textContent = lengthLabel;
     squareButton?.setAttribute("aria-pressed", String(options.square));
-    reducedZoomButton?.setAttribute("aria-pressed", String(allowReducedZoom));
+    reducedZoomButton?.setAttribute("aria-pressed", String(zoomMode === "compare"));
+    plainZoomButton?.setAttribute("aria-pressed", String(zoomMode === "plain"));
     gifCropButton?.setAttribute("aria-pressed", String(view.gifCrop.enabled));
     syncGifCropLockButton(gifCropLockButton, view);
     andButton?.setAttribute("aria-pressed", String(options.buildAnd));
@@ -1326,7 +1332,11 @@
   }
 
   function limitPixelScale(scale, camera) {
-    return scale !== null && camera === view && !allowReducedZoom && !camera.gifCrop.enabled ? Math.max(1, scale) : scale;
+    return scale !== null && camera === view && zoomMode === "fixed" && !camera.gifCrop.enabled ? Math.max(1, scale) : scale;
+  }
+
+  function canCompareScale() {
+    return zoomMode === "compare" && !hubScene && !view.gifCrop.enabled && !!comparison;
   }
 
   function fittedPixelScale(rect, camera, bounds) {
@@ -1346,8 +1356,12 @@
   }
 
   function scaleFor(rect, camera = view, bounds = projectedBounds()) {
-    const selected = camera.scale ?? fittedPixelScale(camera === view && phaseList ? fieldFitRect() : rect, camera, bounds);
-    return (camera === view && phaseList && !camera.gifCrop.enabled ? Math.max(1, selected) : selected) / (devicePixelRatio || 1);
+    const selected = camera === view ? selectedFieldScale(bounds, rect) : camera.scale ?? fittedPixelScale(rect, camera, bounds);
+    return (camera === view && canCompareScale() ? Math.max(1, selected) : selected) / (devicePixelRatio || 1);
+  }
+
+  function selectedFieldScale(bounds, rect) {
+    return view.scale ?? fittedPixelScale(phaseList ? fieldFitRect() : rect ?? canvas.getBoundingClientRect(), view, bounds);
   }
 
   function scaleLabel(scale) {
@@ -1712,8 +1726,8 @@
       pendingSharedView = null;
     }
     const ratio = devicePixelRatio || 1;
-    const selectedScale = view.scale ?? fittedPixelScale(phaseList ? fieldFitRect() : canvas.getBoundingClientRect(), view, bounds);
-    const compare = !hubScene && !view.gifCrop.enabled && !!comparison && selectedScale < 1;
+    const selectedScale = selectedFieldScale(bounds);
+    const compare = selectedScale < 1 && canCompareScale();
     if (comparison) comparison.hidden = !compare;
     const fullHeight = layoutFieldHeight(bounds);
     if (shared && Number.isFinite(shared.scrollTop) && shared.scrollTop >= 0) window.scrollTo(0, shared.scrollTop);
@@ -1948,10 +1962,12 @@
     const target = seekTarget === null ? "" : " → " + formatter.format(seekTarget);
     const contact = contactText();
     const zoom = comparisonScale ? "поле 1/1 · внизу " + scaleLabel(comparisonScale) : scaleLabel(scale);
-    const label = "Кадр " + formatter.format(frame) + target + position +
-      dimensions + " · " + zoom + contact + (options.square ? " · квадрат" : "") +
-      (options.buildAnd ? " · AND" : "");
-    if (frameLabel.textContent !== label) frameLabel.textContent = label;
+    const prefix = "Кадр " + formatter.format(frame) + target + position + dimensions + " · ";
+    const suffix = contact + (options.square ? " · квадрат" : "") + (options.buildAnd ? " · AND" : "");
+    if (framePrefix.textContent !== prefix) framePrefix.textContent = prefix;
+    if (frameScale.textContent !== zoom) frameScale.textContent = zoom;
+    if (frameSuffix.textContent !== suffix) frameSuffix.textContent = suffix;
+    frameScale.classList.toggle("romb-plain-scale", zoomMode === "plain");
     const period = cycle?.period;
     const end = syncFrameSlider();
     const cycleText = fieldError || (period
@@ -2330,7 +2346,7 @@
     const holder = byId("romb-coin-controls");
     if (!holder) return;
     const controls = byId("romb-controls").cloneNode(true);
-    (controls.querySelector("#romb-zen-pair") || controls.querySelector("#romb-zen"))?.remove();
+    (controls.querySelector("#romb-view-group") || controls.querySelector("#romb-zen"))?.remove();
     controls.querySelector("#romb-pattern-colors").setAttribute("aria-controls", "romb-pattern-palette-coin");
     controls.querySelector('[data-romb-picker="romb-route"] summary')
       ?.setAttribute("aria-describedby", "romb-route-help-coin");
@@ -3435,11 +3451,10 @@
     }
 
     place(top, frameLabel, size.closest(".romb-setting"),
-      speed.closest(".romb-setting"), byId("romb-zen-pair") || enter, exit, pngStatus, cycleNote);
+      speed.closest(".romb-setting"), byId("romb-view-group") || enter, exit, pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
-      byId("romb-route-group"), byId("romb-counter-step"), byId("romb-reverse-contact"));
-    place(display, byId("romb-join-left"), byId("romb-join-right"), byId("romb-mark-repeats"), andButton,
-      byId("romb-pattern-colors"), patternPalette, squareButton?.closest(".commands"), byId("romb-gif-controls"));
+      byId("romb-route-group"), byId("romb-edge-group"));
+    place(display, byId("romb-paint-group"), squareButton?.closest(".commands"), byId("romb-gif-controls"));
     place(playback, play.closest(".romb-run-steps"));
     place(timeline, frameControl);
     let previousView, previousFocus, nativeZen = false, mode = 0;
@@ -3578,12 +3593,26 @@
   backButton.addEventListener("click", stepBack);
   byId("romb-reset").addEventListener("click", () => reset());
   byId("romb-fit").addEventListener("click", fitView);
-  byId("romb-exact").addEventListener("click", () => zoomTo(1));
+  byId("romb-exact").addEventListener("click", () => {
+    if (zoomMode === "plain") {
+      zoomMode = "fixed";
+      save();
+    }
+    zoomTo(1);
+  });
   reducedZoomButton?.addEventListener("click", () => {
-    allowReducedZoom = !allowReducedZoom;
+    zoomMode = zoomMode === "compare" ? "fixed" : "compare";
     view.scale = limitPixelScale(view.scale, view);
     syncEdgeButtons();
     save();
+    redraw();
+  });
+  plainZoomButton?.addEventListener("click", () => {
+    const selected = selectedFieldScale(projectedBounds());
+    view.scale = canCompareScale() ? Math.max(1, selected) : selected;
+    zoomMode = "plain";
+    save();
+    zoomBy(0.5);
     redraw();
   });
   squareButton?.addEventListener("click", () => toggleSquare());
