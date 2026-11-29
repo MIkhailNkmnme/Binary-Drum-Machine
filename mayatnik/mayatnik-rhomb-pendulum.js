@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.111 */
+/* Ромбовый Маятник v0.112 */
 (() => {
   "use strict";
 
@@ -94,6 +94,7 @@
   const plainZoomButton = byId("romb-plain-zoom");
   const buildModeButtons = root.querySelectorAll("[data-romb-build-mode]");
   const coinSquareButton = byId("romb-coin-square");
+  const singleMiddleRowButton = byId("romb-single-middle-row");
   const patternPalette = byId("romb-pattern-palette");
   const patternArea = byId("romb-pattern-area");
   const patternExcludeTopButton = byId("romb-pattern-exclude-top");
@@ -137,7 +138,7 @@
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false,
     patternExcludeTop: false, patternSideColumns: false,
-    counterStep: false, square: false, coinSquare: false, buildMode: "xor"};
+    counterStep: false, square: false, coinSquare: false, singleMiddleRow: false, buildMode: "xor"};
   const inline = root.hasAttribute("data-romb-inline");
   const hubMode = new URLSearchParams(location.search).get("hub");
   const hubFour = !inline && hubMode === "four";
@@ -333,6 +334,7 @@
     for (const key of Object.keys(options)) if (typeof saved[key] === "boolean") options[key] = saved[key];
     options.buildMode = ["xor", "xnor", "or", "and"].includes(saved.buildMode) ? saved.buildMode
       : saved.buildAnd === true ? "and" : "xor";
+    options.singleMiddleRow = !hubFour && saved.singleMiddleRow === true;
     if (typeof saved.patternOnly !== "boolean") options.patternOnly = false;
     if (typeof saved.patternTransitions !== "boolean") options.patternTransitions = false;
     if (typeof saved.patternExcludeTop !== "boolean") options.patternExcludeTop = false;
@@ -432,7 +434,7 @@
     return [size.value, width.value, width.value === "fraction" ? fractionLabel("x") : "",
       heightFactor?.value, heightFactor?.value === "fraction" ? fractionLabel("y") : "",
       horizontalMode(), verticalMotion.value,
-      splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges].join("|");
+      splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges, options.singleMiddleRow].join("|");
   }
 
   function fieldLength(rows, factor) {
@@ -468,7 +470,7 @@
     const requestedHeight = customHeight ? fractionLength(rows, axis === "y" ? fraction : fractions.y)
       : fieldLength(rows, heightMultiplier);
     const rawColumns = horizontal ? requestedWidth : rows - 1;
-    const rawHeight = vertical ? requestedHeight : rows;
+    const rawHeight = vertical ? requestedHeight : rows - Number(options.singleMiddleRow);
     const cells = MayatnikEdgeFlow.MAX_CELLS;
     const widthLimit = clamp(Math.floor(cells / Math.max(1, rawHeight)), 1, maxFrame);
     const heightLimit = clamp(Math.floor(cells / Math.max(1, rawColumns)),
@@ -600,8 +602,12 @@
     return Math.floor((field.W - 1) / 2);
   }
 
+  function rhombRows() {
+    return 2 * depth - Number(options.singleMiddleRow);
+  }
+
   function narrowVertical() {
-    return isVertical() && field.H < 2 * depth;
+    return isVertical() && field.H < rhombRows();
   }
 
   function verticalFirst() {
@@ -609,7 +615,7 @@
   }
 
   function verticalPositions() {
-    return narrowVertical() ? field.H : field.H - 2 * depth + 1;
+    return narrowVertical() ? field.H : field.H - rhombRows() + 1;
   }
 
   function verticalCenter() {
@@ -636,7 +642,7 @@
     const center = verticalCenter();
     if (verticalMotion.value === "inward") {
       const first = openFieldHeight ? center - depth + 1 : verticalFirst();
-      const last = openFieldHeight ? center + depth : verticalFirst() + verticalPositions() - 1;
+      const last = openFieldHeight ? center + rhombRows() - depth : verticalFirst() + verticalPositions() - 1;
       branches[1] = {column: first, direction: 1};
       branches[0] = {column: last, direction: -1};
     } else {
@@ -695,7 +701,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (!["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
+    if (options.singleMiddleRow || !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
         isVertical() || horizontalMode() !== "pendulum" || splitAxis("x") ||
         [...reversalChanges].some(([at, value]) => at > 1 && value !== reverse) ||
         [...routeChanges].some(([at, value]) => at > 1 && value !== wrap)) {
@@ -804,6 +810,7 @@
       button.setAttribute("aria-pressed", String(button.dataset.rombBuildMode === options.buildMode));
     }
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
+    singleMiddleRowButton.setAttribute("aria-pressed", String(options.singleMiddleRow));
     const both = isJoint();
     for (const [key, select, id] of [["x", horizontalMotion, "romb-horizontal-enabled"], ["y", verticalMotion, "romb-vertical-enabled"]]) {
       if (!select) continue;
@@ -855,19 +862,20 @@
     const radius = depth - 1;
     const foldX = narrowHorizontal() && (Math.min(upperColumn, lowerColumn) < radius ||
       Math.max(upperColumn, lowerColumn) + radius >= field.W);
-    const foldY = narrowVertical() && (upperTop < 0 || lowerTop + 2 * depth > field.H);
+    const rows = rhombRows();
+    const foldY = narrowVertical() && (upperTop < 0 || lowerTop + rows > field.H);
     firstPaintedRow = foldY ? 0 : Math.min(firstPaintedRow, upperTop, lowerTop + depth);
-    endPaintedRow = foldY ? field.H : Math.max(endPaintedRow, upperTop + depth, lowerTop + 2 * depth);
+    endPaintedRow = foldY ? field.H : Math.max(endPaintedRow, upperTop + depth, lowerTop + rows);
     if (foldX || foldY) {
       drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX);
     } else {
-      drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop);
+      drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, options.singleMiddleRow);
     }
   }
 
   function drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX) {
     const {W, H, val} = field;
-    const rows = 2 * depth;
+    const rows = rhombRows();
     const padding = foldX ? depth - 1 : 0;
     const wide = W + 2 * padding;
     if (narrowPassField?.W !== wide || narrowPassField.H !== rows) {
@@ -882,7 +890,7 @@
       }
     }
     // Compute the complete pass before folding its overflow back into the field.
-    drawPass(narrowPassField, depth, upperColumn + padding, lowerColumn + padding, mode, 0, 0);
+    drawPass(narrowPassField, depth, upperColumn + padding, lowerColumn + padding, mode, 0, 0, options.singleMiddleRow);
 
     for (const fold of [false, true]) {
       for (let row = 0; row < rows; row++) {
@@ -914,30 +922,47 @@
     }
   }
 
-  function drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop) {
+  function drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, singleMiddleRow = false) {
     const {W, H, val} = field;
-    const rows = 2 * depth;
+    const rows = 2 * depth - Number(singleMiddleRow);
     const upperField = H === rows ? field : {W, H: depth, val: val.subarray(upperTop * W, (upperTop + depth) * W)};
     MAYATNIK.cone(upperField, upperColumn, depth, null, undefined, null, undefined, mode);
 
-    // Move the widest row from the upper lattice to the lower one's axis.
     const shift = upperColumn - lowerColumn;
     const topRow = (upperTop + depth - 1) * W;
     const lowerRow = (lowerTop + depth) * W;
-    let left = lowerColumn - depth + 1;
-    let right = Math.min(lowerColumn + depth - 1, W - 1);
-    for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
-      const i = lowerRow + c;
-      const source = c + shift;
-      const bit = Number(source >= 0 && source < W && val[topRow + source] === 1);
-      val[i] = MAYATNIK.accumulateBit(val[i], bit, mode);
+    if (singleMiddleRow) {
+      // Read the upper wide row directly. Split halves can write back into that same row.
+      const parents = lowerRow === topRow ? val.slice(topRow, topRow + W) : val;
+      const parentRow = parents === val ? topRow : 0;
+      const radius = depth - 2;
+      const left = lowerColumn - radius;
+      const right = Math.min(lowerColumn + radius, W - 1);
+      let prefix = 0;
+      for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
+        const source = c - 1 + shift;
+        prefix ^= c > 0 && source >= 0 && source < W && parents[parentRow + source] === 1;
+        const i = lowerRow + c;
+        val[i] = MAYATNIK.accumulateBit(val[i], prefix, mode);
+      }
+    } else {
+      // Copy the widest row onto the lower axis before narrowing.
+      const left = lowerColumn - depth + 1;
+      const right = Math.min(lowerColumn + depth - 1, W - 1);
+      for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
+        const i = lowerRow + c;
+        const source = c + shift;
+        const bit = Number(source >= 0 && source < W && val[topRow + source] === 1);
+        val[i] = MAYATNIK.accumulateBit(val[i], bit, mode);
+      }
     }
 
     // XOR prefixes reverse the growing rule. Missing cells to the left
     // contribute zero, including the left parent of column zero.
     for (let r = depth + 1; r < rows; r++) {
-      left++;
-      right = Math.min(lowerColumn + rows - 1 - r, W - 1);
+      const radius = rows - 1 - r;
+      const left = lowerColumn - radius;
+      const right = Math.min(lowerColumn + radius, W - 1);
       let prefix = 0;
       const row = (lowerTop + r) * W;
       for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
@@ -1150,7 +1175,8 @@
     const parity = mode === "xor" || mode === "xnor";
     const inversion = Number(mode === "xnor");
     const top = Math.min(first.top, lower.top + depth);
-    const bottom = Math.max(first.top + depth, lower.top + 2 * depth);
+    const rows = rhombRows();
+    const bottom = Math.max(first.top + depth, lower.top + rows);
     const narrow = narrowHorizontal();
     const narrowHeight = narrowVertical();
     const saved = narrowHeight ? [{start: 0, data: val.slice()}] : [];
@@ -1162,8 +1188,8 @@
         left = first.center - upperRow;
         right = first.center + upperRow;
       }
-      if (lowerRow >= depth && lowerRow < 2 * depth) {
-        const radius = 2 * depth - lowerRow - 1;
+      if (lowerRow >= depth && lowerRow < rows) {
+        const radius = rows - lowerRow - 1;
         left = Math.min(left, lower.center - radius);
         right = Math.max(right, lower.center + radius);
       }
@@ -1227,7 +1253,7 @@
     const after = branches[0].column - branches[1].column;
     if (vertical && twoTracks && split && mode !== "double")
       return before !== 0 && (after === 0 || Math.sign(after) !== Math.sign(before));
-    const contact = 2 * depth - 1;
+    const contact = (vertical ? rhombRows() : 2 * depth) - 1;
     return mode === "inward" ? Math.abs(before) > contact && Math.abs(after) <= contact
       : Math.abs(before) < contact && Math.abs(after) >= contact;
   }
@@ -1436,7 +1462,7 @@
       return projectBox(start, end, endPaintedRow - origin, options.square, firstPaintedRow - origin);
     }
     const top = verticalCenter() - origin;
-    return projectBox(start, end, top + 2 * depth, options.square, top);
+    return projectBox(start, end, top + rhombRows(), options.square, top);
   }
 
   // Render from the allocated array while the viewport and crop keep stable coordinates.
@@ -1450,7 +1476,7 @@
   }
 
   function coinBounds() {
-    return projectBox(0, 2 * depth - 1, 2 * depth, options.coinSquare);
+    return projectBox(0, 2 * depth - 1, rhombRows(), options.coinSquare);
   }
 
   function restoreGifCrop(saved) {
@@ -1665,7 +1691,7 @@
     const {W} = field;
     const localRow = row - firstTop;
     const top = localRow - (localRow & 1);
-    const radius = Math.min(top, 2 * depth - 2 - top);
+    const radius = Math.min(top, rhombRows() - 2 - top);
     const center = depth - 1;
     const offset = col - center;
     const left = offset - (offset & 1);
@@ -1737,8 +1763,8 @@
     const {W, H} = field;
     const localRow = row - first.top;
     const top = localRow - (localRow & 1);
-    if (top < 0 || top + 1 >= 2 * depth) return false;
-    const radius = Math.min(top, 2 * depth - 2 - top);
+    if (top < 0 || top + 1 >= rhombRows()) return false;
+    const radius = Math.min(top, rhombRows() - 2 - top);
     const offset = col - first.center;
     const left = offset - (offset & 1);
     const a = first.center + left, b = second.center + left;
@@ -2809,8 +2835,9 @@
     const distance = separation();
     if (isVertical() && splitAxis("y") && ["sync", "inward"].includes(verticalMotion.value))
       return distance <= 1 ? " · касание" : "";
-    if (distance === 2 * depth - 1) return " · касание";
-    return distance === 2 * depth ? " · порог касания" : "";
+    const span = isVertical() ? rhombRows() : 2 * depth;
+    if (distance === span - 1) return " · касание";
+    return distance === span ? " · порог касания" : "";
   }
 
   function updateLabels(scale, comparisonScale, fillOnly) {
@@ -2879,7 +2906,7 @@
 
   function paintCoinBits(output, width, height, originX, originY, scale, {left, top, right, bottom}) {
     const {W, val} = field;
-    const H = 2 * depth;
+    const H = rhombRows(), columns = 2 * depth - 1;
     const mode = combineMode.value;
     const x0 = Math.max(0, Math.floor(originX + left * scale));
     const x1 = Math.min(width, Math.ceil(originX + right * scale));
@@ -2895,7 +2922,7 @@
         const u = (px + .5 - originX) / scale;
         const row = Math.floor(options.coinSquare ? (u + v) * s : v);
         const col = Math.floor(options.coinSquare ? (u - v) * s : u);
-        if (row < 0 || row >= H || col < 0 || col >= H - 1) continue;
+        if (row < 0 || row >= H || col < 0 || col >= columns) continue;
         const offset = col - (depth - 1);
         if (Math.abs(offset) > Math.min(row, H - 1 - row)) continue;
         const piece = sources.length === 4 && row >= depth ? 1 : 0;
@@ -3972,10 +3999,12 @@
 
   function outlinePolygon({center, top, half}) {
     const tip = center + 0.5;
-    const middle = top + depth;
-    const radius = depth - 0.5;
+    const trimmed = options.singleMiddleRow;
+    const lowerCut = trimmed && half === "lower" ? 0.5 : 0;
+    const middle = top + depth - (trimmed ? 0.5 : 0) + lowerCut;
+    const radius = depth - 0.5 - lowerCut;
     const left = [tip - radius, middle], right = [tip + radius, middle];
-    const upper = [tip, top], lower = [tip, middle + depth];
+    const upper = [tip, top], lower = [tip, top + rhombRows()];
     if (half === "upper") return [upper, right, left];
     if (half === "lower") return [right, lower, left];
     return [upper, right, lower, left];
@@ -4635,6 +4664,11 @@
   });
   for (const input of [...diagonalPalette, ...contourPalette]) input.addEventListener("change", updateContourView);
   squareButton?.addEventListener("click", () => toggleSquare());
+  singleMiddleRowButton.addEventListener("click", () => {
+    options.singleMiddleRow = !options.singleMiddleRow;
+    save();
+    reset();
+  });
   for (const button of buildModeButtons) {
     button.addEventListener("click", () => chooseBuildMode(button.dataset.rombBuildMode));
   }
