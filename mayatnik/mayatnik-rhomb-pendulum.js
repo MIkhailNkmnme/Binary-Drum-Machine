@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.067 */
+/* Ромбовый Маятник v0.068 */
 (() => {
   "use strict";
 
@@ -71,6 +71,7 @@
   const gifCountLabel = byId("romb-gif-count");
   const gifStatus = byId("romb-record-status");
   const gifCropButton = byId("romb-gif-crop");
+  const gifCropLockButton = byId("romb-gif-crop-lock");
   const gifCycleButton = byId("romb-gif-cycle");
   const gifTrack = byId("romb-gif-track");
   const gifSliders = [byId("romb-gif-first"), byId("romb-gif-last")];
@@ -105,8 +106,8 @@
   const formatter = new Intl.NumberFormat("ru", {maximumFractionDigits: 2});
   const swatch = document.createElement("canvas").getContext("2d", {willReadFrequently: true});
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-  const view = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, area: null}};
-  const coinView = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, area: null}};
+  const view = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, locked: false, area: null}};
+  const coinView = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, locked: false, area: null}};
   let allowReducedZoom = false;
   let gifFullCycle = false;
   let gifControlsDirty = true;
@@ -213,10 +214,10 @@
     patternPainter = patternMarks = null;
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
     allowReducedZoom = saved.allowReducedZoom === true;
-    view.scale = limitPixelScale(view.scale, view);
     gifFullCycle = saved.gifFullCycle === true;
     view.gifCrop = restoreGifCrop(saved.gifCrop);
     coinView.gifCrop = restoreGifCrop(saved.coinGifCrop);
+    view.scale = limitPixelScale(view.scale, view);
     gifControlsDirty = true;
     if (Array.isArray(saved.gifRange) && Number.isSafeInteger(saved.gifRange[0]) && Number.isSafeInteger(saved.gifRange[1])) {
       gifRange[0] = Math.max(0, saved.gifRange[0]);
@@ -593,6 +594,7 @@
     squareButton?.setAttribute("aria-pressed", String(options.square));
     reducedZoomButton?.setAttribute("aria-pressed", String(allowReducedZoom));
     gifCropButton?.setAttribute("aria-pressed", String(view.gifCrop.enabled));
+    syncGifCropLockButton(gifCropLockButton, view);
     andButton?.setAttribute("aria-pressed", String(options.buildAnd));
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
     const both = isJoint();
@@ -1184,7 +1186,7 @@
   }
 
   function projectedBounds() {
-    if (!pageField() || narrowVertical()) return fullFieldBounds();
+    if (!pageField() || view.gifCrop.enabled || narrowVertical()) return fullFieldBounds();
     const {start, end} = fieldColumns();
     const origin = fieldRowOrigin();
     if (endPaintedRow > firstPaintedRow) {
@@ -1212,7 +1214,7 @@
     const area = saved?.area;
     const valid = area && [area.left, area.top, area.right, area.bottom].every(Number.isSafeInteger) &&
       area.left < area.right && area.top < area.bottom;
-    return {enabled: saved?.enabled === true, area: valid ? {...area} : null};
+    return {enabled: saved?.enabled === true, locked: !!valid && saved?.locked === true, area: valid ? {...area} : null};
   }
 
   function gifCropLimits(camera) {
@@ -1250,22 +1252,45 @@
 
   function gifCropArea(camera, element) {
     const limits = gifCropLimits(camera);
-    const area = camera.gifCrop.area ?? initialGifCrop(camera, element, limits);
-    camera.gifCrop.area = confineGifCrop(area, limits);
-    return camera.gifCrop.area;
+    const {gifCrop} = camera;
+    const area = confineGifCrop(gifCrop.area ?? initialGifCrop(camera, element, limits), limits);
+    if (!gifCrop.locked || !gifCrop.area) gifCrop.area = area;
+    return area;
   }
 
   function toggleGifCrop(camera, element) {
     camera.gifCrop.enabled = !camera.gifCrop.enabled;
     if (camera.gifCrop.enabled) gifCropArea(camera, element);
+    camera.scale = limitPixelScale(camera.scale, camera);
     syncEdgeButtons();
     save();
     redraw();
   }
 
+  function syncGifCropLockButton(button, camera) {
+    button.hidden = !camera.gifCrop.enabled;
+    const pressed = String(camera.gifCrop.locked);
+    if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
+  }
+
+  function toggleGifCropLock(camera, element) {
+    if (!camera.gifCrop.enabled) return;
+    if (!camera.gifCrop.locked) gifCropArea(camera, element);
+    camera.gifCrop.locked = !camera.gifCrop.locked;
+    syncEdgeButtons();
+    syncMirrors();
+    save();
+    redraw();
+  }
+
+  function canEditGifCrop(camera) {
+    return camera.gifCrop.enabled && !camera.gifCrop.locked;
+  }
+
   function paintGifCrop(context, element, camera, x, y, scale, ratio) {
     camera.raster = {x, y, scale};
-    element.classList.toggle("romb-crop-mode", camera.gifCrop.enabled);
+    const editing = canEditGifCrop(camera);
+    element.classList.toggle("romb-crop-mode", editing);
     if (!camera.gifCrop.enabled) return;
     const area = gifCropArea(camera, element);
     const left = x + area.left * scale, top = y + area.top * scale;
@@ -1276,8 +1301,12 @@
     context.strokeRect(left, top, right - left, bottom - top);
     context.strokeStyle = "#fff";
     context.lineWidth = ratio;
-    context.setLineDash([5 * ratio, 4 * ratio]);
+    context.setLineDash(editing ? [5 * ratio, 4 * ratio] : []);
     context.strokeRect(left, top, right - left, bottom - top);
+    if (!editing) {
+      context.restore();
+      return;
+    }
     context.setLineDash([]);
     context.fillStyle = "#fff";
     context.strokeStyle = "#0b1620";
@@ -1292,14 +1321,15 @@
   }
 
   function limitPixelScale(scale, camera) {
-    return scale !== null && camera === view && !allowReducedZoom ? Math.max(1, scale) : scale;
+    return scale !== null && camera === view && !allowReducedZoom && !camera.gifCrop.enabled ? Math.max(1, scale) : scale;
   }
 
   function fittedPixelScale(rect, camera, bounds) {
     const dpr = devicePixelRatio || 1;
     const across = Math.round(rect.width * dpr) / (bounds.right - bounds.left);
-    const available = camera === view && pageField() ? across
-      : Math.min(across, Math.round(rect.height * dpr) / (bounds.bottom - bounds.top));
+    const page = camera === view && pageField();
+    const available = page && !camera.gifCrop.enabled ? across
+      : Math.min(across, Math.round((page ? innerHeight : rect.height) * dpr) / (bounds.bottom - bounds.top));
     if (available <= 0) return 1;
     const scale = available >= 1 ? Math.floor(available) : 1 / Math.ceil(1 / available);
     return limitPixelScale(scale, camera);
@@ -1312,7 +1342,7 @@
 
   function scaleFor(rect, camera = view, bounds = projectedBounds()) {
     const selected = camera.scale ?? fittedPixelScale(camera === view && phaseList ? fieldFitRect() : rect, camera, bounds);
-    return (camera === view && phaseList ? Math.max(1, selected) : selected) / (devicePixelRatio || 1);
+    return (camera === view && phaseList && !camera.gifCrop.enabled ? Math.max(1, selected) : selected) / (devicePixelRatio || 1);
   }
 
   function scaleLabel(scale) {
@@ -1347,7 +1377,7 @@
     const {x, y} = camera;
     const s = Math.SQRT1_2;
     options[key] = !options[key];
-    camera.gifCrop.area = null;
+    if (!camera.gifCrop.locked) camera.gifCrop.area = null;
     if (options[key]) {
       camera.x = (x + y) * s;
       camera.y = (y - x) * s;
@@ -1676,7 +1706,7 @@
     }
     const ratio = devicePixelRatio || 1;
     const selectedScale = view.scale ?? fittedPixelScale(phaseList ? fieldFitRect() : canvas.getBoundingClientRect(), view, bounds);
-    const compare = !hubScene && !!comparison && selectedScale < 1;
+    const compare = !hubScene && !view.gifCrop.enabled && !!comparison && selectedScale < 1;
     if (comparison) comparison.hidden = !compare;
     const fullHeight = layoutFieldHeight(bounds);
     if (shared && Number.isFinite(shared.scrollTop) && shared.scrollTop >= 0) window.scrollTo(0, shared.scrollTop);
@@ -2002,6 +2032,10 @@
 
   function syncMirrors() {
     for (const [source, copy] of mirrors) {
+      if (source === gifCropLockButton) {
+        syncGifCropLockButton(copy, coinView);
+        continue;
+      }
       copy.hidden = source.hidden;
       if (source.matches("button, input, select")) {
         copy.disabled = source.disabled;
@@ -2306,6 +2340,7 @@
         if (source === recordButton) toggleRecording(true);
         else if (source === pngButton) saveFramePng(true);
         else if (source === gifCropButton) toggleGifCrop(coinView, combinedCanvas);
+        else if (source === gifCropLockButton) toggleGifCropLock(coinView, combinedCanvas);
         else source.click();
       });
       if (source === patternArea) bindNativePickerPause(copy);
@@ -3127,7 +3162,7 @@
       zoomBy(factor, event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2, true);
     }, {passive: false});
     element.addEventListener("keydown", event => {
-      if (camera.gifCrop.enabled) {
+      if (canEditGifCrop(camera)) {
         const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
         const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
         if (dx || dy) {
@@ -3147,7 +3182,7 @@
     });
     element.addEventListener("pointerdown", event => {
       if (event.button !== 0 || drag) return;
-      if (camera.gifCrop.enabled && camera.raster && !event.shiftKey) {
+      if (canEditGifCrop(camera) && camera.raster && !event.shiftKey) {
         event.preventDefault();
         element.focus({preventScroll: true});
         element.setPointerCapture(event.pointerId);
@@ -3161,7 +3196,7 @@
     element.addEventListener("pointermove", event => {
       if (drag?.id !== event.pointerId) return;
       if (drag.crop) {
-        if (!camera.gifCrop.enabled) return;
+        if (!canEditGifCrop(camera)) return;
         const point = gifCropPoint(event, element, camera);
         const {point: start, area, move, corner, changed} = drag.crop;
         const dx = Math.round(point.x - start.x), dy = Math.round(point.y - start.y);
@@ -3385,6 +3420,7 @@
   pngButton.addEventListener("click", () => saveFramePng());
   shareButton.addEventListener("click", createShareLink);
   gifCropButton.addEventListener("click", () => toggleGifCrop(view, canvas));
+  gifCropLockButton.addEventListener("click", () => toggleGifCropLock(view, canvas));
   recordButton?.addEventListener("click", () => toggleRecording());
   gifCycleButton.addEventListener("click", () => {
     gifFullCycle = !gifFullCycle;
