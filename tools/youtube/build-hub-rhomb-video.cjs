@@ -3,28 +3,41 @@
 // Use the Hub's scene and export rasterizer with a local Canvas implementation.
 const {readFileSync, openSync, closeSync, fstatSync, readSync, writeSync, writeFileSync} = require('node:fs');
 const {resolve} = require('node:path');
+const {parseArgs} = require('node:util');
 const {createCanvas, ImageData} = require('@napi-rs/canvas');
 const MAYATNIK = require('../../mayatnik/mayatnik-core.js');
 const MayatnikEdgeFlow = require('../../mayatnik/mayatnik-edge-flow.js');
 
 const root = resolve(__dirname, '../..');
-const [prefix, mode] = process.argv.slice(2);
-const resume = mode === '--resume';
+const {positionals: [prefix, extra], values: {resume, scene: scenePath}} = parseArgs({
+  allowPositionals: true,
+  options: {resume: {type: 'boolean'}, scene: {type: 'string'}},
+});
 const end = 3968;
 const stride = 4;
-const width = 2048;
-const height = 1024;
+if (!prefix || extra) throw Error('Укажите префикс выходных файлов, затем при необходимости --scene <JSON> и --resume.');
+const hub = readFileSync(resolve(root, 'index.html'), 'utf8');
+const sceneCode = hub.match(/href="mayatnik\/romb\.html#romb=([A-Za-z0-9_-]+)"[^>]+id="hubRhombSceneLink"/)?.[1];
+if (!scenePath && !sceneCode) throw Error('В меню Хаба отсутствует сцена.');
+const scene = JSON.parse(scenePath ? readFileSync(scenePath, 'utf8') : Buffer.from(sceneCode, 'base64url'));
+const crop = scenePath ? scene.settings.gifCrop?.area : null;
+if (scenePath) {
+  if (!scene.settings.gifCrop?.enabled || scene.settings.square || scene.lap !== 0 || !crop ||
+      ![crop.left, crop.top, crop.right, crop.bottom].every(Number.isSafeInteger) ||
+      crop.left < 0 || crop.top < 0 || crop.right <= crop.left || crop.bottom <= crop.top) {
+    throw Error('Для записи из JSON нужна плоская сцена первого цикла с включённой рамкой внутри поля.');
+  }
+} else {
+  scene.settings.patternArea = 'sides';
+  scene.settings.step = stride;
+  if (scene.frame !== 1) throw Error('Ожидается сцена с первым кадром.');
+}
+if (!Number.isSafeInteger(scene.frame) || scene.frame < 0 || scene.frame > end) throw Error('Начальный кадр вне диапазона записи.');
+const width = crop ? crop.right - crop.left : 2048;
+const height = crop ? crop.bottom - crop.top : 1024;
 const frameBytes = width * height * 4;
 const enginePath = resolve(root, 'mayatnik/mayatnik-rhomb-pendulum.js');
 
-if (!prefix || (mode && !resume)) throw Error('Укажите префикс выходных файлов и при необходимости --resume.');
-const hub = readFileSync(resolve(root, 'index.html'), 'utf8');
-const sceneCode = hub.match(/href="mayatnik\/romb\.html#romb=([A-Za-z0-9_-]+)"[^>]+id="hubRhombSceneLink"/)?.[1];
-if (!sceneCode) throw Error('В меню Хаба отсутствует сцена.');
-const scene = JSON.parse(Buffer.from(sceneCode, 'base64url'));
-scene.settings.patternArea = 'sides';
-scene.settings.step = stride;
-if (scene.frame !== 1) throw Error('Ожидается сцена с первым кадром.');
 const targets = [];
 for (let frame = scene.frame; frame < end; frame += stride) targets.push(frame);
 targets.push(end);
@@ -34,52 +47,68 @@ const capture = String.raw`
   const noop = () => {};
   stop = fit = fitCoin = syncTransport = syncEdgeButtons = announcePosition = redraw = configureCycle = noop;
   restore(scene.settings);
-  reset(undefined, scene.version === 1);
+  const shared = crop ? {...scene, frame: 0, routes: scene.routes.map(entries => new Map(entries))} : undefined;
+  reset(shared, scene.version === 1);
+  const bounds = crop ?? fullFieldBounds();
+  if (crop && (crop.right > field.W || crop.bottom > field.H || fieldRowOrigin() !== 0 || fieldColumns().origin !== 0)) {
+    throw Error("Рамка записи должна находиться внутри прямоугольного поля.");
+  }
   const source = document.createElement("canvas");
-  source.width = 2048;
-  source.height = 1024;
+  source.width = filmWidth;
+  source.height = filmHeight;
   const film = source.getContext("2d", {willReadFrequently: true});
-  const previous = new Int8Array(2047 * 1024).fill(-1);
+  const previous = new Int8Array(field.val.length).fill(-1);
   const styles = getComputedStyle(root);
 
   function features() {
     const bands = Array.from({length: 16}, () => [0, 0, 0]);
+    const outside = crop ? Array.from({length: 16}, () => [0, 0, 0]) : null;
     const {W, H, val} = field;
+    const {left, top, right, bottom} = crop ?? {left: 0, top: 0, right: W, bottom: H};
     for (let row = 0; row < H; row++) {
-      const strip = Math.floor(row * 8 / H);
+      const wholeStrip = Math.floor(row * 8 / H);
+      const visibleStrip = Math.floor((row - top) * 8 / (bottom - top));
       for (let column = row % 4; column < W; column += 4) {
         const index = row * W + column;
         const bit = val[index];
         if (bit === previous[index]) continue;
         previous[index] = bit;
         if (bit < 0) continue;
-        const band = bands[strip * 2 + Number(column >= W / 2)];
+        const visible = row >= top && row < bottom && column >= left && column < right;
+        const band = visible ? bands[visibleStrip * 2 + Number(column >= (left + right) / 2)] :
+          outside[wholeStrip * 2 + Number(column >= W / 2)];
         band[bit]++;
-        band[2] += column;
+        band[2] += visible ? column - left : column;
       }
     }
-    return bands;
+    return outside ? {bands, outside, fieldWidth: W} : {bands};
   }
 
   return (target, draw) => {
-    if (pending || frame < 1 || target < frame) throw Error("Сцена не готова к записи кадра.");
+    if (pending || target < frame) throw Error("Сцена не готова к записи кадра.");
     while (frame < target) {
       const previousFrame = frame;
       advanceFrame();
       if (frame <= previousFrame) throw Error("Достигнут повтор до требуемого кадра.");
     }
     const {W, H} = field;
-    if (W !== 2047 || H !== 1024) throw Error("Ожидалось поле 2047 × 1024.");
-    const info = {frame, vertices: sourceRhombs(false).map(rhomb => rhomb.center + 1), bands: features()};
+    if ((!crop && (W !== 2047 || H !== 1024)) || field.val.length !== previous.length) {
+      throw Error("Во время записи изменился размер поля.");
+    }
+    const rhombs = sourceRhombs(false);
+    const info = {frame, vertices: rhombs.map(rhomb => rhomb.center + 1), ...features()};
+    if (crop) info.vertexRows = rhombs.map(rhomb => rhomb.top + 1);
     if (!draw) return info;
     syncPalette(styles);
     const marks = livePatternMarks();
+    const x = crop ? -crop.left : 0, y = crop ? -crop.top : 0;
+    const rasterWidth = crop ? filmWidth : W, rasterHeight = crop ? filmHeight : H;
     const pixels = exportFramePixels({
-      width: W, height: H, x: 0, y: 0, scale: 1, bounds: fullFieldBounds(), marks
+      width: rasterWidth, height: rasterHeight, x, y, scale: 1, bounds, marks
     });
     film.clearRect(0, 0, source.width, source.height);
-    film.putImageData(new ImageData(pixels, W, H), 0, 0);
-    paintFieldGuides(film, 0, 0, 1, 1, styles);
+    film.putImageData(new ImageData(pixels, rasterWidth, rasterHeight), 0, 0);
+    paintFieldGuides(film, x, y, 1, 1, styles);
     film.save();
     film.globalCompositeOperation = "destination-over";
     film.scale(source.width, source.height);
@@ -130,7 +159,8 @@ try {
   const cut = script.indexOf('  const {zoomTo, zoomBy, fitView} = bindViewport(canvas, view, projectedBounds, fit);');
   if (cut === -1) throw Error('Не найдена граница между движком и интерфейсом.');
   const scope = {
-    MAYATNIK, MayatnikEdgeFlow, ImageData, URLSearchParams, window, scene,
+    MAYATNIK, MayatnikEdgeFlow, ImageData, URLSearchParams, window, scene, crop,
+    filmWidth: width, filmHeight: height,
     document: {getElementById: () => documentRoot, createElement: () => createCanvas(300, 150)},
     location: {search: ''},
     getComputedStyle: () => ({getPropertyValue: name => styles[name]}),
@@ -158,7 +188,9 @@ try {
     if (frames.length % 16 === 0) global.gc?.();
   }
   const last = frames.at(-1);
-  if (last.vertices.join(',') !== '644,1404') throw Error('Позиции вершин в финале отличаются от снимка: ' + last.vertices.join(', '));
+  if (!crop && last.vertices.join(',') !== '644,1404') {
+    throw Error('Позиции вершин в финале отличаются от снимка: ' + last.vertices.join(', '));
+  }
   writeFileSync(prefix + '.json', JSON.stringify({width, height, stride, scene, frames}), {flag: 'wx'});
 } finally {
   closeSync(file);

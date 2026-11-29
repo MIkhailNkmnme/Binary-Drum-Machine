@@ -1,0 +1,108 @@
+{
+  "version": 2,
+  "settings": {
+    "rows": 1024,
+    "factor": 2,
+    "step": 1,
+    "speed": 116,
+    "verticalMotion": "inward",
+    "halves": {
+      "x": "together",
+      "y": "apart"
+    },
+    "horizontalMotion": "off",
+    "heightFactor": 2,
+    "heightFraction": {
+      "numerator": 3,
+      "denominator": 2,
+      "subtractOne": false
+    },
+    "jointRoute": "cw",
+    "rememberedModes": {
+      "x": "inward",
+      "y": "inward"
+    },
+    "combination": "overlay",
+    "flipSecond": false,
+    "patternArea": "sides",
+    "patternPalette": [
+      "#ff0000",
+      "#111814"
+    ],
+    "patternSkipRows": 2,
+    "allowReducedZoom": false,
+    "gifFullCycle": false,
+    "gifRange": [
+      0,
+      1201
+    ],
+    "gifCrop": {
+      "enabled": true,
+      "locked": false,
+      "area": {
+        "left": 0,
+        "top": 0,
+        "right": 1023,
+        "bottom": 516
+      }
+    },
+    "coinGifCrop": {
+      "enabled": false,
+      "locked": false,
+      "area": null
+    },
+    "wrap": true,
+    "wrapY": true,
+    "joinLeft": false,
+    "joinRight": false,
+    "reverseAtContact": false,
+    "markRepeats": false,
+    "patternColors": true,
+    "patternOnly": false,
+    "patternExcludeTop": false,
+    "patternSideColumns": true,
+    "counterStep": false,
+    "square": false,
+    "coinSquare": false,
+    "buildAnd": false
+  },
+  "frame": 1024,
+  "lap": 0,
+  "routes": [
+    [
+      [
+        0,
+        true
+      ]
+    ],
+    [
+      [
+        0,
+        true
+      ]
+    ],
+    [
+      [
+        0,
+        false
+      ]
+    ]
+  ],
+  "cameras": [
+    {
+      "x": 511.5,
+      "y": 571.8749418258667,
+      "scale": 1
+    },
+    {
+      "x": 511.5,
+      "y": 512,
+      "scale": null
+    }
+  ],
+  "scrollTop": 0,
+  "phase": {
+    "factor": 0,
+    "page": 1
+  }
+}
