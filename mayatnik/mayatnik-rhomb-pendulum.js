@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.108 */
+/* Ромбовый Маятник v0.109 */
 (() => {
   "use strict";
 
@@ -6,6 +6,7 @@
   const byId = id => root.querySelector("#" + id);
   const canvas = byId("romb-field");
   const fieldBoard = byId("romb-board");
+  const fieldBackgroundButtons = byId("romb-field-background").querySelectorAll("[data-romb-background]");
   const fieldStage = byId("romb-field-stage");
   const overview = byId("romb-overview");
   const overviewMap = byId("romb-overview-map");
@@ -166,6 +167,7 @@
   const view = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, locked: false, area: null}};
   const coinView = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, locked: false, area: null}};
   let zoomMode = "fixed";
+  let fieldBackground = "default";
   let showOverview = true, overviewImage, overviewWords, overviewSamples;
   let showBitDigits = false;
   let showBitContours = false, showCellContours = false, showContourFill = false;
@@ -336,6 +338,8 @@
     patternPainter = patternMarks = null;
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
     zoomMode = saved.plainReducedZoom === true ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
+    fieldBackground = saved.fieldBackground === "white" || saved.fieldBackground === "black"
+      ? saved.fieldBackground : "default";
     showOverview = saved.showOverview !== false;
     showBitDigits = saved.showBitDigits === true;
     showDiagonalFill = saved.showDiagonalFill === true;
@@ -373,6 +377,7 @@
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
+      fieldBackground,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
@@ -755,6 +760,10 @@
     exactZoomButton?.setAttribute("aria-pressed", String(zoomMode === "fixed"));
     reducedZoomButton?.setAttribute("aria-pressed", String(zoomMode === "compare"));
     plainZoomButton?.setAttribute("aria-pressed", String(zoomMode === "plain"));
+    if (fieldBoard.dataset.fieldBackground !== fieldBackground) fieldBoard.dataset.fieldBackground = fieldBackground;
+    for (const button of fieldBackgroundButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.rombBackground === fieldBackground));
+    }
     overviewButton?.setAttribute("aria-pressed", String(showOverview));
     bitDigitsButton?.setAttribute("aria-pressed", String(showBitDigits));
     bitContoursButton?.setAttribute("aria-pressed", String(showBitContours));
@@ -3224,6 +3233,7 @@
     if (!holder) return;
     const controls = byId("romb-controls").cloneNode(true);
     controls.querySelector(".romb-zoom-group")?.remove();
+    controls.querySelector("#romb-field-view-group")?.remove();
     controls.querySelector("#romb-cell-contours")?.remove();
     controls.querySelector("#romb-cell-contour-filter")?.remove();
     controls.querySelector("#romb-contour-fill")?.remove();
@@ -4340,7 +4350,7 @@
     }
 
     place(top, size.closest(".romb-size-group"), byId("romb-view-group") || enter,
-      squareButton?.closest(".romb-zoom-group"), exit, pngStatus, cycleNote);
+      byId("romb-field-view-group"), squareButton?.closest(".romb-zoom-group"), exit, pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-route-group"), byId("romb-edge-group"));
     place(display, byId("romb-paint-group"), byId("romb-gif-controls"));
@@ -4533,6 +4543,14 @@
     zoomBy(0.5);
     redraw();
   });
+  for (const button of fieldBackgroundButtons) {
+    button.addEventListener("click", () => {
+      const tone = button.dataset.rombBackground;
+      fieldBackground = fieldBackground === tone ? "default" : tone;
+      syncEdgeButtons();
+      save();
+    });
+  }
   overviewButton?.addEventListener("click", () => {
     showOverview = !showOverview;
     save();

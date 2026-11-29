@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.108</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.109</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
@@ -20,7 +20,7 @@
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=088"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=108"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=109"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -319,7 +319,14 @@
     .romb-skip-rows input::-webkit-inner-spin-button,
     .romb-skip-rows input::-webkit-outer-spin-button { appearance: none; margin: 0; }
     .romb-setting input[type=range] { width: 100%; margin: 0; accent-color: var(--cyan); cursor: pointer; }
-    .romb-board { background: radial-gradient(ellipse at center, #094051, #0b1620 90%); margin: 10px 0; }
+    .romb-board {
+      background: var(--romb-field-background, radial-gradient(ellipse at center, #094051, #0b1620 90%));
+      margin: 10px 0;
+    }
+    #romb-board[data-field-background="white"] { --romb-field-background: #fff; }
+    #romb-board[data-field-background="black"] { --romb-field-background: #000; }
+    #romb-field-background [data-romb-background="white"] .romb-color-swatch { background-color: #fff; }
+    #romb-field-background [data-romb-background="black"] .romb-color-swatch { background-color: #000; }
     html:not(.romb-hub-four, .romb-hub-scene) main:not(.romb-zen, [data-romb-inline]) {
       display: grid; padding-inline: 0;
       grid-template-columns: 1fr minmax(0, var(--romb-center-width)) 1fr;
@@ -371,7 +378,7 @@
     #romb-overview[hidden] { display: none; }
     #romb-overview-map {
       position: sticky; top: 8px; height: var(--romb-overview-height, 1px); overflow: hidden;
-      margin-block: 8px; background: #0b1620; pointer-events: auto; cursor: pointer;
+      margin-block: 8px; background: var(--romb-field-background, #0b1620); pointer-events: auto; cursor: pointer;
     }
     #romb-overview-map:has(#romb-overview-window[data-dragging]) {
       position: fixed; top: var(--romb-overview-drag-top); right: var(--page-gutter);
@@ -667,7 +674,7 @@
   <main id="rhomb-pendulum">
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=079">Инструкция</a>
+      <a href="romb-instruction.html?v=080">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -676,7 +683,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.108</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.109</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -867,6 +874,19 @@
               <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет нулей"></div>
             </details>
           </div>
+        </div>
+      </div>
+      <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">
+        <div class="romb-group-title" data-icon="◇">Вид</div>
+        <div id="romb-field-background" class="gz-hx gz-pair gz-split romb-step-pair romb-exclusive-pair" role="group" aria-label="Фон поля">
+          <button type="button" class="gz-half gz-h0" data-romb-background="white" aria-pressed="false" aria-controls="romb-board"
+            title="Белый фон поля. Повторное нажатие возвращает исходный фон." aria-label="Белый фон поля">
+            <span class="romb-color-swatch" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="gz-half gz-h1" data-romb-background="black" aria-pressed="false" aria-controls="romb-board"
+            title="Чёрный фон поля. Повторное нажатие возвращает исходный фон." aria-label="Чёрный фон поля">
+            <span class="romb-color-swatch" aria-hidden="true"></span>
+          </button>
         </div>
       </div>
       <div class="romb-control-group romb-zoom-group" data-romb-group="zoom" role="group" aria-label="Масштаб поля">
