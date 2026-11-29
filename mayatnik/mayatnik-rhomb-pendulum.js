@@ -2422,13 +2422,12 @@
   }
 
   function formatVideoDuration(seconds) {
-    const ms = Math.round(seconds * 1000);
-    const hours = Math.floor(ms / 3600000);
-    const minutes = Math.floor(ms / 60000) % 60;
-    const wholeSeconds = Math.floor(ms / 1000) % 60;
+    const totalSeconds = Math.round(seconds);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor(totalSeconds / 60) % 60;
+    const wholeSeconds = totalSeconds % 60;
     const twoDigits = value => String(value).padStart(2, "0");
-    const clock = (hours ? hours + ":" + twoDigits(minutes) : minutes) + ":" + twoDigits(wholeSeconds);
-    return ms % 1000 ? clock + "," + String(ms % 1000).padStart(3, "0").replace(/0+$/, "") : clock;
+    return (hours ? hours + ":" + twoDigits(minutes) : minutes) + ":" + twoDigits(wholeSeconds);
   }
 
   function knownGifCycle(wrap, reverse) {
