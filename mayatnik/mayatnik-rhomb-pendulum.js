@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.113 */
+/* Ромбовый Маятник v0.114 */
 (() => {
   "use strict";
 
@@ -3202,6 +3202,7 @@
   function mountPatternColorPickers(container) {
     const template = byId("romb-color-editor");
     if (!template) return;
+    const {hexToHsv, hsvToHex} = window.MayatnikFillPalette;
     const bindings = [
       ["data-romb-contour-color", contourPalette, () => showContourFill && contourPaletteOpen],
       ["data-romb-diagonal-color", diagonalPalette, () => showDiagonalFill],
@@ -3215,18 +3216,43 @@
       const panel = picker.querySelector(".romb-color-options");
       panel.append(template.content.cloneNode(true));
       const form = panel.querySelector("form");
-      const channels = Array.from(form.querySelectorAll('input[type="range"]'));
-      const hex = form.elements.hex;
+      const plane = form.querySelector(".romb-color-plane");
+      const marker = plane.querySelector("[data-marker]");
+      const {hex, hue} = form.elements;
+      let hsv, pointer = null;
       const preview = form.querySelector(".romb-color-swatch");
       const status = form.querySelector("[role=status]");
       colorPickers.push({picker, input, swatch: summary.querySelector(".romb-color-swatch"), isEnabled});
 
-      function showDraft(tone) {
-        channels.forEach((channel, index) => {
-          const start = 1 + index * 2;
-          channel.value = parseInt(tone.slice(start, start + 2), 16);
-        });
+      function renderDraft(tone) {
+        plane.style.setProperty("--romb-picker-hue", hsv.h + "deg");
+        marker.style.left = hsv.s + "%";
+        marker.style.top = (100 - hsv.v) + "%";
+        plane.setAttribute("aria-valuenow", String(Math.round(hsv.s)));
+        plane.setAttribute("aria-valuetext", "Насыщенность " + Math.round(hsv.s) +
+          "%, яркость " + Math.round(hsv.v) + "%");
+        hue.value = String(Math.round(hsv.h));
         preview.style.backgroundColor = tone;
+      }
+
+      function showDraft(tone) {
+        hsv = hexToHsv(tone);
+        renderDraft(tone);
+      }
+
+      function updateDraft() {
+        const tone = hsvToHex(hsv.h, hsv.s, hsv.v);
+        hex.value = tone;
+        renderDraft(tone);
+        clearError();
+      }
+
+      function pickAt(event) {
+        const {left, top, width, height} = plane.getBoundingClientRect();
+        if (!width || !height) return;
+        hsv.s = clamp(100 * (event.clientX - left) / width, 0, 100);
+        hsv.v = clamp(100 * (1 - (event.clientY - top) / height), 0, 100);
+        updateDraft();
       }
 
       function readHex() {
@@ -3240,6 +3266,7 @@
         status.textContent = "";
       }
       function prepare() {
+        pointer = null;
         hex.value = input.value;
         showDraft(input.value);
         clearError();
@@ -3253,14 +3280,41 @@
       picker.addEventListener("focusout", event => {
         if (picker.open && event.relatedTarget && !picker.contains(event.relatedTarget)) picker.open = false;
       });
-      for (const channel of channels) {
-        channel.addEventListener("input", () => {
-          const tone = "#" + channels.map(slider => slider.valueAsNumber.toString(16).padStart(2, "0")).join("");
-          hex.value = tone;
-          preview.style.backgroundColor = tone;
-          clearError();
-        });
-      }
+      plane.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || pointer !== null) return;
+        event.preventDefault();
+        plane.focus({preventScroll: true});
+        pointer = event.pointerId;
+        plane.setPointerCapture(pointer);
+        pickAt(event);
+      });
+      plane.addEventListener("pointermove", event => {
+        if (event.pointerId === pointer) pickAt(event);
+      });
+      plane.addEventListener("lostpointercapture", event => {
+        if (event.pointerId === pointer) pointer = null;
+      });
+      plane.addEventListener("keydown", event => {
+        const step = event.shiftKey ? 10 : 1;
+        switch (event.key) {
+          case "ArrowLeft": hsv.s -= step; break;
+          case "ArrowRight": hsv.s += step; break;
+          case "ArrowDown": hsv.v -= step; break;
+          case "ArrowUp": hsv.v += step; break;
+          case "Home": hsv.s = 0; break;
+          case "End": hsv.s = 100; break;
+          default: return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        hsv.s = clamp(hsv.s, 0, 100);
+        hsv.v = clamp(hsv.v, 0, 100);
+        updateDraft();
+      });
+      hue.addEventListener("input", () => {
+        hsv.h = hue.valueAsNumber;
+        updateDraft();
+      });
       hex.addEventListener("input", () => {
         const tone = readHex();
         if (tone) showDraft(tone);
