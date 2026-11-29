@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.086</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.087</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
@@ -213,8 +213,24 @@
     .romb-pattern-palette label:has(select) { flex-wrap: wrap; }
     .romb-pattern-palette[hidden] { display: none; }
     .romb-pattern-palette label { display: flex; align-items: center; gap: 3px; cursor: pointer; }
-    .romb-color-picker > summary.gz-hx { width: 56px; min-width: 0; justify-content: center; gap: 4px; }
-    .romb-color-swatch { display: inline-block; width: 14px; height: 12px; border: 1px solid var(--muted); }
+    .romb-pattern-pair { --gz-r0: var(--line); --gz-r1: var(--line); cursor: default; }
+    .romb-pattern-pair .gz-half { position: relative; isolation: isolate; border: 0; }
+    .romb-pattern-pair.gz-pair.gz-split .gz-half { font-size: 11px; }
+    .romb-pattern-pair .gz-half:is(button:enabled:hover, :focus-visible, :focus-within),
+    .romb-color-picker > summary:hover { background: var(--cyan); outline: none; }
+    .romb-pattern-pair .gz-half[aria-pressed="true"], .romb-color-picker[open] > summary { background: var(--cyan); }
+    .romb-pattern-pair .gz-half[aria-pressed="true"]::before,
+    .romb-color-picker[open] > summary::before { inset: 2px; }
+    .gz-hx.gz-pair.romb-color-pair { clip-path: none; background: transparent !important; }
+    .romb-color-pair > .romb-color-picker { align-self: stretch; flex: 0 0 calc(50% + 4px); min-width: 0; }
+    .romb-color-pair > .romb-color-picker + .romb-color-picker { flex-basis: calc(50% + 3px); margin-left: -7px; }
+    .romb-color-pair.gz-split .romb-color-picker > summary {
+      width: 100%; height: 100%; margin: 0; list-style: none; justify-content: center;
+    }
+    .romb-color-swatch {
+      display: inline-block; flex: 0 0 11px; width: 11px; height: 11px; box-sizing: border-box;
+      border: 1px solid var(--muted); border-radius: 50%;
+    }
     .romb-color-options { width: min(200px, calc(100vw - 8px)); padding: 8px; box-sizing: border-box; }
     .romb-color-editor { display: grid; gap: 6px; }
     .romb-color-editor label { display: flex; align-items: center; gap: 6px; }
@@ -223,10 +239,14 @@
     .romb-color-editor input[aria-invalid="true"] { border-color: var(--text); }
     .romb-color-editor [role="status"] { margin: 0; }
     .romb-color-editor [role="status"]:empty { display: none; }
-    .romb-pattern-palette input[type="number"] {
-      width: 5ch; height: 24px; padding: 0 3px; font: inherit; color: inherit;
-      background: var(--gz-bg); border: 1px solid var(--line);
+    .romb-skip-rows label.gz-half { cursor: text; }
+    .romb-skip-rows input {
+      width: 100%; min-width: 0; height: 18px; margin: 0; padding: 0 3px; border: 0; outline: 0;
+      appearance: textfield; color: inherit; font: inherit; text-align: center; background: transparent;
     }
+    .romb-skip-rows input:disabled { opacity: .5; }
+    .romb-skip-rows input::-webkit-inner-spin-button,
+    .romb-skip-rows input::-webkit-outer-spin-button { appearance: none; margin: 0; }
     .romb-setting input[type=range] { width: 100%; margin: 0; accent-color: var(--cyan); cursor: pointer; }
     .romb-board { background: radial-gradient(ellipse at center, #094051, #0b1620 90%); margin: 10px 0; }
     html:not(.romb-hub-four, .romb-hub-scene) main:not(.romb-zen, [data-romb-inline]) {
@@ -473,7 +493,7 @@
   <main id="rhomb-pendulum">
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=057">Инструкция</a>
+      <a href="romb-instruction.html?v=058">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -482,7 +502,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.086</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.087</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -534,23 +554,33 @@
             aria-label="Красить от ближайших столбцов слева и справа от центра">
             <span class="gz-nm">По бокам от центра</span>
           </button>
-          <button type="button" class="gz-hx" id="romb-pattern-exclude-top" aria-pressed="false"
-            title="Исключить заданное число верхних строк построения из раскраски"
-            aria-label="Исключить первые строки из раскраски">
-            <span class="gz-nm">Исключить первые</span>
-          </button>
-          <label><input type="number" id="romb-pattern-skip-rows" value="1" min="1" step="1" disabled
-            aria-label="Число исключённых верхних строк">строк</label>
+          <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-skip-rows" role="group" aria-label="Исключение первых строк из раскраски">
+            <button type="button" class="gz-half gz-h0" id="romb-pattern-exclude-top" aria-pressed="false"
+              title="Исключить заданное число верхних строк построения из раскраски"
+              aria-label="Исключить первые строки из раскраски">
+              <span class="gz-nm">Искл.</span>
+            </button>
+            <label class="gz-half gz-h1" title="Число исключённых верхних строк">
+              <input type="number" id="romb-pattern-skip-rows" value="1" min="1" step="1" disabled
+                aria-label="Число исключённых верхних строк">
+            </label>
+          </div>
           <input id="romb-pattern-one" type="hidden" value="#ffe184">
           <input id="romb-pattern-zero" type="hidden" value="#a55383">
-          <details class="romb-route-picker romb-color-picker" data-romb-color="1">
-            <summary class="gz-hx" title="Цвет единиц" aria-label="Цвет единиц"><span>1</span><span class="romb-color-swatch" aria-hidden="true"></span></summary>
-            <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет единиц"></div>
-          </details>
-          <details class="romb-route-picker romb-color-picker" data-romb-color="0">
-            <summary class="gz-hx" title="Цвет нулей" aria-label="Цвет нулей"><span>0</span><span class="romb-color-swatch" aria-hidden="true"></span></summary>
-            <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет нулей"></div>
-          </details>
+          <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair" role="group" aria-label="Цвета битов">
+            <details class="romb-route-picker romb-color-picker" data-romb-color="1">
+              <summary class="gz-half gz-h0" title="Цвет единиц" aria-label="Цвет единиц">
+                <span>1</span><span class="romb-color-swatch" aria-hidden="true"></span>
+              </summary>
+              <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет единиц"></div>
+            </details>
+            <details class="romb-route-picker romb-color-picker" data-romb-color="0">
+              <summary class="gz-half gz-h1" title="Цвет нулей" aria-label="Цвет нулей">
+                <span>0</span><span class="romb-color-swatch" aria-hidden="true"></span>
+              </summary>
+              <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет нулей"></div>
+            </details>
+          </div>
         </div>
       </div>
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-view-group" role="group" aria-label="Вид">
