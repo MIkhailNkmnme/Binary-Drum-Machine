@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.099 */
+/* Ромбовый Маятник v0.100 */
 (() => {
   "use strict";
 
@@ -136,8 +136,8 @@
     [0b111, 0b101, 0b101, 0b101, 0b111],
     [0b010, 0b110, 0b010, 0b010, 0b111]
   ];
-  const [darkDigit, lightDigit, contourInk] = new Uint32Array(new Uint8Array([
-    7, 19, 30, 255, 255, 255, 255, 255, 255, 204, 100, 255
+  const [darkDigit, lightDigit, contourInk, secondContourInk] = new Uint32Array(new Uint8Array([
+    7, 19, 30, 255, 255, 255, 255, 255, 255, 204, 100, 255, 119, 221, 255, 255
   ]).buffer);
   const swatch = document.createElement("canvas").getContext("2d", {willReadFrequently: true});
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -2084,7 +2084,7 @@
       return patternColor(marks, row * displayWidth + displayed, displayed, index, displayWidth, W) >= 0 ? bit : -1;
     }
 
-    function drawBoundary(c0, r0, c1, r1) {
+    function drawBoundary(c0, r0, c1, r1, ink = contourInk) {
       let x0 = Math.floor(x + axisScale * (square ? c0 + r0 : c0));
       let y0 = Math.floor(y + axisScale * (square ? r0 - c0 : r0));
       const x1 = Math.floor(x + axisScale * (square ? c1 + r1 : c1));
@@ -2093,7 +2093,7 @@
       const sx = Math.sign(x1 - x0), sy = Math.sign(y1 - y0);
       let error = dx - dy;
       for (;;) {
-        if (x0 >= 0 && x0 < width && y0 >= 0 && y0 < height) words[y0 * width + x0] = contourInk;
+        if (x0 >= 0 && x0 < width && y0 >= 0 && y0 < height) words[y0 * width + x0] = ink;
         if (x0 === x1 && y0 === y1) return;
         const twice = 2 * error;
         if (twice > -dy) {
@@ -2107,14 +2107,64 @@
       }
     }
 
-    for (let row = Math.max(0, firstRow - 1); row < Math.min(H, lastRow + 1); row++) {
-      for (let column = Math.max(start, firstColumn - 1); column < Math.min(end, lastColumn + 1); column++) {
+    const columnFrom = Math.max(start, firstColumn - 1), columnTo = Math.min(end, lastColumn + 1);
+    const rowFrom = Math.max(0, firstRow - 1), rowTo = Math.min(H, lastRow + 1);
+    if (columnFrom >= columnTo || rowFrom >= rowTo) return;
+    let upperCorners = new Uint8Array(columnTo - columnFrom + 1);
+    let lowerCorners = new Uint8Array(upperCorners.length);
+    const cornerReach = 0.5, cornerInset = Math.min(0.25, 0.75 / scale);
+
+    function readCorners(corners, row) {
+      let nw = bitAt(columnFrom - 1, row - 1), sw = bitAt(columnFrom - 1, row);
+      for (let column = columnFrom; column <= columnTo; column++) {
+        const ne = bitAt(column, row - 1), se = bitAt(column, row);
+        const forward = nw >= 0 && nw === se && nw !== ne && nw !== sw;
+        const backward = ne >= 0 && ne === sw && ne !== nw && ne !== se;
+        corners[column - columnFrom] = Number(forward) | (Number(backward) << 1);
+        nw = ne;
+        sw = se;
+      }
+    }
+
+    function drawCorner(column, row, dx, dy, ink) {
+      drawBoundary(column + dx * cornerReach, row + dy * cornerInset,
+        column + dx * cornerInset, row + dy * cornerReach, ink);
+    }
+
+    function drawContacts(corners, row) {
+      for (let offset = 0; offset < corners.length; offset++) {
+        const contact = corners[offset], column = columnFrom + offset;
+        if (contact & 1) {
+          drawCorner(column, row, -1, -1, contourInk);
+          drawCorner(column, row, 1, 1, secondContourInk);
+        }
+        if (contact & 2) {
+          drawCorner(column, row, 1, -1, contourInk);
+          drawCorner(column, row, -1, 1, secondContourInk);
+        }
+      }
+    }
+
+    readCorners(upperCorners, rowFrom);
+    for (let row = rowFrom; row < rowTo; row++) {
+      readCorners(lowerCorners, row + 1);
+      for (let column = columnFrom; column < columnTo; column++) {
+        const leftCorner = column - columnFrom, rightCorner = leftCorner + 1;
+        const contact = lowerCorners[rightCorner];
         const bit = bitAt(column, row);
         if (bit < 0) continue;
         const opposite = 1 - bit;
         const east = bitAt(column + 1, row), south = bitAt(column, row + 1);
-        if (east === opposite) drawBoundary(column + 1, row, column + 1, row + 1);
-        if (south === opposite) drawBoundary(column, row + 1, column + 1, row + 1);
+        if (east === opposite) {
+          const from = row + (upperCorners[rightCorner] ? cornerReach : 0);
+          const to = row + 1 - (contact ? cornerReach : 0);
+          drawBoundary(column + 1, from, column + 1, to);
+        }
+        if (south === opposite) {
+          const from = column + (lowerCorners[leftCorner] ? cornerReach : 0);
+          const to = column + 1 - (contact ? cornerReach : 0);
+          drawBoundary(from, row + 1, to, row + 1);
+        }
         if (south >= 0) continue;
         // The two empty corners of a staggered pair lie along its separating edge.
         if (east < 0 && bitAt(column + 1, row + 1) === opposite) {
@@ -2124,7 +2174,10 @@
           drawBoundary(column - 0.5, row + 0.5, column + 0.5, row + 1.5);
         }
       }
+      drawContacts(upperCorners, row);
+      [upperCorners, lowerCorners] = [lowerCorners, upperCorners];
     }
+    drawContacts(upperCorners, rowTo);
   }
 
   function paintFieldDigits(raster, scale) {
