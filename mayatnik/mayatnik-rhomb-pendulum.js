@@ -2821,17 +2821,34 @@
     }
     const job = {...geometry, status, nextUpdate: 0, settings: gifSettings()};
     const stride = stepCount(), duration = Math.max(1, Math.round(delay / 10));
-    let writer, sink;
+    const gif = window.MayatnikGif;
+    const prefix = coin ? "romb-moneta-" : "romb-mayatnik-";
+    const suggestedName = prefix + (range ? range.join("-") : "cycle") + ".gif";
+    let writer, sink, stream;
     try {
       recording = job;
       const estimate = gifFrameCount(range, stride, range ? null : knownGifCycle(currentWrap(), currentReverse())?.knownPeriod);
       const preparation = range ? "Кадры " + range.map(value => formatter.format(value)).join("–") : "Подготовка цикла";
       const total = estimate === null ? "" : " · 0 из " + formatter.format(estimate);
-      gifProgress(job, preparation + total, true);
       recordLabel.textContent = "Отмена GIF";
       recordButton.setAttribute("aria-label", "Отменить сборку GIF");
       recordButton.setAttribute("aria-pressed", "true");
       syncMirrors();
+      let destination;
+      // The picker must open during the click, before calculating the cycle.
+      if (typeof window.showSaveFilePicker === "function" && gif.mayExceedMemory(width, height, estimate)) {
+        gifProgress(job, "Выберите файл для GIF", true);
+        try {
+          destination = await window.showSaveFilePicker({
+            suggestedName, types: [{description: "GIF", accept: {"image/gif": [".gif"]}}]
+          });
+        } catch (error) {
+          if (error.name === "AbortError") job.cancelled = true;
+          if (error.name !== "SecurityError") throw error;
+        }
+        checkGifJob(job);
+      }
+      gifProgress(job, preparation + total, true);
       if (!colorWords) paint();
       prepareGifRun(job, range?.[0] ?? null);
       job.patterns = !coin && options.patternColors;
@@ -2844,8 +2861,10 @@
       const count = gifFrameCount(range, stride, period);
       const totalFrames = formatter.format(count);
       gifProgress(job, "Сборка GIF · 0 % · 0 из " + totalFrames, true);
-      writer = await window.MayatnikGif.batch([{width, height}], {stream: true});
-      sink = await window.MayatnikGif.squareSink([width]);
+      if (destination) stream = await destination.createWritable();
+      else sink = await gif.squareSink([width]);
+      const append = stream ? ([blob]) => stream.write(blob) : sink.append;
+      writer = await gif.batch([{width, height}], {stream: true});
       for (let i = 0; i < count; i++) {
         checkGifJob(job);
         const target = Math.min(start + i * stride, end);
@@ -2855,23 +2874,33 @@
         const time = Math.max(1, Math.round(duration * passes / stride));
         const {blobs} = await writer.add([pixels], time);
         checkGifJob(job);
-        await sink.append(blobs);
+        await append(blobs);
         const written = i + 1;
         const percent = Math.min(99, Math.floor(written * 100 / count));
         gifProgress(job, "Сборка GIF · " + percent + " % · " + formatter.format(written) + " из " + totalFrames);
       }
       gifProgress(job, "Подготовка файла GIF · 99 % · " + totalFrames + " из " + totalFrames, true);
-      await sink.append(await writer.finish());
-      const [file] = await sink.finish();
+      await append(await writer.finish());
       checkGifJob(job);
-      const prefix = coin ? "romb-moneta-" : "romb-mayatnik-";
-      const url = downloadFrameFile(file, prefix + start + (range ? "-" + end : "-cycle-" + period) + ".gif");
-      const downloaded = sink;
-      sink = null;
-      setTimeout(() => { URL.revokeObjectURL(url); downloaded.dispose(); }, 60000);
-      status.textContent = "GIF готов · 100 % · " + totalFrames + " кадров · " + scaleLabel(scale) + " · " + width + " × " + height;
+      if (stream) {
+        await stream.close();
+        stream = null;
+      } else {
+        const [file] = await sink.finish();
+        checkGifJob(job);
+        const name = range ? suggestedName : prefix + start + "-cycle-" + period + ".gif";
+        const url = downloadFrameFile(file, name);
+        const downloaded = sink;
+        sink = null;
+        setTimeout(() => { URL.revokeObjectURL(url); downloaded.dispose(); }, 60000);
+      }
+      status.textContent = (destination ? "GIF сохранён" : "GIF готов") + " · 100 % · " +
+        totalFrames + " кадров · " + scaleLabel(scale) + " · " + width + " × " + height;
     } catch (error) {
-      status.textContent = job.cancelled ? "Сборка GIF отменена." : "GIF не собран · " + (error.message || String(error));
+      const hint = error.code === "GIF_STORAGE_LIMIT"
+        ? " Для большого GIF откройте полную страницу Ромбомаятника в Chrome и укажите файл при начале сборки."
+        : "";
+      status.textContent = job.cancelled ? "Сборка GIF отменена." : "GIF не собран · " + (error.message || String(error)) + hint;
     } finally {
       writer?.cancel();
       recording = null;
@@ -2879,6 +2908,7 @@
       recordButton.setAttribute("aria-label", "Собрать GIF");
       recordButton.setAttribute("aria-pressed", "false");
       syncMirrors();
+      await stream?.abort().catch(() => {});
       await sink?.dispose();
     }
   }

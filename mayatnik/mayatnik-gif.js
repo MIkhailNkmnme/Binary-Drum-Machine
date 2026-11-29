@@ -2,6 +2,12 @@
    Encoding runs in a Worker, one frame in flight. Equal frames extend delay. */
 (function(root){
   'use strict';
+  const memoryLimit=256*1048576;
+  function mayExceedMemory(width,height,frames){
+    // Bound the stream size conservatively: 9-bit LZW codes, block headers
+    // and the local palette and descriptor in every frame.
+    return frames===null || 33+frames*(2*width*height+1024)>memoryLimit;
+  }
   function encoder(width,height,{trim=false,mergeEqual=true}={}){
     if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>65535||height>65535)throw Error('Некорректный размер GIF.');
     const chunks=[],word=n=>[n&255,n>>8&255];
@@ -177,7 +183,9 @@
         async append(blobs){
           for(let i=0;i<blobs.length;i++){
             bytes+=blobs[i].size;
-            if(bytes>256*1048576)throw Error('Браузер не предоставил временное хранилище, а GIF заняли больше 256 МиБ.');
+            if(bytes>memoryLimit)throw Object.assign(
+              Error('Браузер не предоставил временное хранилище, а GIF заняли больше 256 МиБ.'),
+              {code:'GIF_STORAGE_LIMIT'});
             chunks[i].push(blobs[i]);
           }
         },
@@ -186,5 +194,5 @@
       };
     }
   }
-  const api={encoder,record,batch,squareSink};if(typeof module==='object'&&module.exports)module.exports=api;else root.MayatnikGif=api;
+  const api={encoder,record,batch,squareSink,mayExceedMemory};if(typeof module==='object'&&module.exports)module.exports=api;else root.MayatnikGif=api;
 })(typeof globalThis==='object'?globalThis:this);
