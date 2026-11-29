@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.097 */
+/* Ромбовый Маятник v0.098 */
 (() => {
   "use strict";
 
@@ -11,6 +11,7 @@
   const overviewCanvas = byId("romb-overview-canvas");
   const overviewWindow = byId("romb-overview-window");
   const overviewButton = byId("romb-overview-toggle");
+  const bitDigitsButton = byId("romb-bit-digits");
   const wheelZoomZone = byId("romb-wheel-zone");
   const comparison = byId("romb-comparison");
   const averagePanel = byId("romb-average-panel");
@@ -128,12 +129,19 @@
   const maxFrame = MayatnikEdgeFlow.MAX_FRAME;
   const shareCodeLimit = 400000;
   const formatter = new Intl.NumberFormat("ru", {maximumFractionDigits: 2});
+  const digitMinScale = 8;
+  const digitRows = [
+    [0b111, 0b101, 0b101, 0b101, 0b111],
+    [0b010, 0b110, 0b010, 0b010, 0b111]
+  ];
+  const digitColors = new Uint32Array(new Uint8Array([7, 19, 30, 255, 255, 255, 255, 255]).buffer);
   const swatch = document.createElement("canvas").getContext("2d", {willReadFrequently: true});
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const view = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, locked: false, area: null}};
   const coinView = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, locked: false, area: null}};
   let zoomMode = "fixed";
   let showOverview = true, overviewImage, overviewWords, overviewSamples;
+  let showBitDigits = false;
   let overviewNavigation;
   let gifFullCycle = false;
   let gifControlsDirty = true;
@@ -284,6 +292,7 @@
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
     zoomMode = saved.plainReducedZoom === true ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
     showOverview = saved.showOverview !== false;
+    showBitDigits = saved.showBitDigits === true;
     gifFullCycle = saved.gifFullCycle === true;
     view.gifCrop = restoreGifCrop(saved.gifCrop);
     coinView.gifCrop = restoreGifCrop(saved.coinGifCrop);
@@ -308,7 +317,7 @@
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
       patternSkipRows,
-      allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview,
+      allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits,
       gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
     };
@@ -690,6 +699,7 @@
     reducedZoomButton?.setAttribute("aria-pressed", String(zoomMode === "compare"));
     plainZoomButton?.setAttribute("aria-pressed", String(zoomMode === "plain"));
     overviewButton?.setAttribute("aria-pressed", String(showOverview));
+    bitDigitsButton?.setAttribute("aria-pressed", String(showBitDigits));
     gifCropButton?.setAttribute("aria-pressed", String(view.gifCrop.enabled));
     syncGifCropLockButton(gifCropLockButton, view);
     for (const button of buildModeButtons) {
@@ -2020,6 +2030,7 @@
     if (compare && (averagePanel?.open || phasePanel?.open)) {
       paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
     }
+    if (showBitDigits && scale >= digitMinScale) paintFieldDigits(raster, scale);
     context.putImageData(pixels, 0, 0);
     paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
@@ -2028,6 +2039,52 @@
     if (!zen && !hubScene) paintCombined();
 
     updateLabels(scale, compare ? selectedScale : null);
+  }
+
+  function paintFieldDigits({x, y, bounds}, scale) {
+    const {width, height, data} = pixels;
+    const {W, H, val} = field;
+    const {start, end, origin} = fieldColumns();
+    const square = options.square, diagonal = Math.SQRT1_2;
+    const left = Math.max(bounds.left, -x / scale);
+    const right = Math.min(bounds.right, (width - x) / scale);
+    const top = Math.max(bounds.top, -y / scale);
+    const bottom = Math.min(bounds.bottom, (height - y) / scale);
+    if (left >= right || top >= bottom) return;
+    const firstRow = Math.max(0, Math.floor(square ? (left + top) * diagonal : top));
+    const lastRow = Math.min(H, Math.ceil(square ? (right + bottom) * diagonal : bottom));
+    const firstColumn = Math.max(start, Math.floor(square ? (left - bottom) * diagonal : left));
+    const lastColumn = Math.min(end, Math.ceil(square ? (right - top) * diagonal : right));
+    const glyphPixel = Math.floor(scale / 7);
+
+    for (let row = firstRow; row < lastRow; row++) {
+      for (let column = firstColumn; column < lastColumn; column++) {
+        const bit = val[row * W + sourceColumn(column + origin, W)];
+        if (bit < 0) continue;
+        const centerX = x + scale * (square ? (column + row + 1) * diagonal : column + 0.5);
+        const centerY = y + scale * (square ? (row - column) * diagonal : row + 0.5);
+        const px = Math.floor(centerX), py = Math.floor(centerY);
+        if (px < 0 || px >= width || py < 0 || py >= height) continue;
+        const sample = 4 * (py * width + px);
+        if (!data[sample + 3]) continue;
+        const brightness = 299 * data[sample] + 587 * data[sample + 1] + 114 * data[sample + 2];
+        const ink = digitColors[Number(brightness < 128000)];
+        const glyph = digitRows[bit];
+        const glyphLeft = Math.round(centerX - 1.5 * glyphPixel);
+        const glyphTop = Math.round(centerY - 2.5 * glyphPixel);
+        for (let line = 0; line < glyph.length; line++) {
+          const y0 = Math.max(0, glyphTop + line * glyphPixel);
+          const y1 = Math.min(height, glyphTop + (line + 1) * glyphPixel);
+          for (let dot = 0; dot < 3; dot++) {
+            if (!(glyph[line] & (4 >> dot))) continue;
+            const x0 = Math.max(0, glyphLeft + dot * glyphPixel);
+            const x1 = Math.min(width, glyphLeft + (dot + 1) * glyphPixel);
+            if (x0 >= x1) continue;
+            for (let gy = y0; gy < y1; gy++) words.fill(ink, gy * width + x0, gy * width + x1);
+          }
+        }
+      }
+    }
   }
 
   function paintFieldGuides(context, x, y, scale, ratio, styles) {
@@ -2221,7 +2278,8 @@
     const zoom = comparisonScale ? "поле 1/1 · внизу " + scaleLabel(comparisonScale) : scaleLabel(scale);
     const prefix = "Кадр " + formatter.format(frame) + target + position + dimensions + " · ";
     const suffix = contact + (options.square ? " · квадрат" : "") +
-      (options.buildMode === "xor" ? "" : " · " + options.buildMode.toUpperCase());
+      (options.buildMode === "xor" ? "" : " · " + options.buildMode.toUpperCase()) +
+      (showBitDigits && scale < digitMinScale ? " · цифры от " + scaleLabel(digitMinScale) : "");
     if (framePrefix.textContent !== prefix) framePrefix.textContent = prefix;
     if (frameScale.textContent !== zoom) frameScale.textContent = zoom;
     if (frameSuffix.textContent !== suffix) frameSuffix.textContent = suffix;
@@ -3935,6 +3993,11 @@
   });
   overviewButton?.addEventListener("click", () => {
     showOverview = !showOverview;
+    save();
+    redraw();
+  });
+  bitDigitsButton?.addEventListener("click", () => {
+    showBitDigits = !showBitDigits;
     save();
     redraw();
   });
