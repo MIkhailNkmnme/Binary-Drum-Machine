@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.091 */
+/* Ромбовый Маятник v0.092 */
 (() => {
   "use strict";
 
@@ -33,13 +33,20 @@
   const size = byId("romb-size");
   const width = byId("romb-width");
   const heightFactor = byId("romb-height");
+  const fieldSizeSelects = {x: width, y: heightFactor};
   const horizontalMotion = byId("romb-horizontal-motion");
   const verticalMotion = byId("romb-vertical-motion");
   const jointRoute = byId("romb-route");
   const verticalWrapButton = byId("romb-wrap-y");
-  const fieldSizeOptions = [1, 1.5, 2, 4, 8, "unlimited"];
-  const defaultHeightFraction = {numerator: 3, denominator: 2, subtractOne: false};
+  const fieldSizeOptions = [1, 1.5, 2, 4, 8, "unlimited", "fraction"];
+  const defaultFraction = {numerator: 3, denominator: 2, subtractOne: false};
+  const fractions = {x: defaultFraction, y: defaultFraction};
+  const appliedSizes = {};
   const halves = {x: byId("romb-horizontal-halves"), y: byId("romb-vertical-halves")};
+  const halfButtons = {
+    x: root.querySelectorAll('[data-romb-halves="x"] button'),
+    y: root.querySelectorAll('[data-romb-halves="y"] button')
+  };
   const motionModes = ["off", "double", "inward", "sync", "pendulum"];
   const routeNames = {cw: "по часовой", ccw: "против часовой", cross: "крестом",
     "spiral-cw": "спираль по часовой", "spiral-ccw": "спираль против часовой"};
@@ -62,6 +69,7 @@
   const combineMode = byId("romb-combine");
   const flipSecond = byId("romb-flip");
   const squareButton = byId("romb-square");
+  const exactZoomButton = byId("romb-exact");
   const reducedZoomButton = byId("romb-reduced-zoom");
   const plainZoomButton = byId("romb-plain-zoom");
   const andButton = byId("romb-build-and");
@@ -137,8 +145,7 @@
   let coinFrameInfo, recording;
   let field, depth, frame, column, branches, routeWrap;
   let narrowPassField;
-  let heightChange, appliedHeight;
-  let heightFraction = defaultHeightFraction;
+  let fieldResize;
   let openFieldWidth = false;
   let openFieldHeight = false;
   let legacyHorizontalEdges = hubFour;
@@ -237,8 +244,9 @@
         halves[key].value = saved.halves?.[key] ?? (["outward", "inward"].includes(legacy) ? "apart" : "together");
       }
     }
-    heightFraction = validHeightFraction(saved.heightFraction) ? saved.heightFraction : defaultHeightFraction;
-    if (heightFactor) heightFactor.value = saved.heightFactor === "fraction" || fieldSizeOptions.includes(saved.heightFactor)
+    fractions.x = validFraction(saved.widthFraction) ? saved.widthFraction : defaultFraction;
+    fractions.y = validFraction(saved.heightFraction) ? saved.heightFraction : defaultFraction;
+    if (heightFactor) heightFactor.value = fieldSizeOptions.includes(saved.heightFactor)
       ? saved.heightFactor : isVertical() && [2, 4].includes(saved.factor) ? saved.factor : 2;
     if (jointRoute && Object.hasOwn(routeNames, saved.jointRoute)) jointRoute.value = saved.jointRoute;
     for (const key of ["x", "y"]) {
@@ -288,12 +296,12 @@
   function currentSettings() {
     const heightChoice = heightFactor?.value || width.value;
     return {
-      rows: Number(size.value), factor: width.value === "unlimited" ? width.value : Number(width.value),
+      rows: Number(size.value), factor: ["unlimited", "fraction"].includes(width.value) ? width.value : Number(width.value),
       step: stepCount(), speed: Number(speed.value),
       verticalMotion: verticalMotion.value, halves: {x: halves.x?.value, y: halves.y?.value},
       horizontalMotion: horizontalMode(),
       heightFactor: ["unlimited", "fraction"].includes(heightChoice) ? heightChoice : Number(heightChoice),
-      heightFraction,
+      widthFraction: fractions.x, heightFraction: fractions.y,
       jointRoute: jointRoute?.value || "cw", rememberedModes: {...rememberedModes},
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
@@ -343,7 +351,8 @@
   }
 
   function motionKey() {
-    return [size.value, width.value, heightFactor?.value, heightFactor?.value === "fraction" ? heightFractionLabel() : "",
+    return [size.value, width.value, width.value === "fraction" ? fractionLabel("x") : "",
+      heightFactor?.value, heightFactor?.value === "fraction" ? fractionLabel("y") : "",
       horizontalMode(), verticalMotion.value,
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges].join("|");
   }
@@ -352,44 +361,60 @@
     return factor === 1.5 ? 3 * rows / 2 : factor * rows - 1;
   }
 
-  function validHeightFraction(fraction) {
+  function validFraction(fraction) {
     return fraction && [fraction.numerator, fraction.denominator].every(value => Number.isSafeInteger(value) && value > 0) &&
       typeof fraction.subtractOne === "boolean";
   }
 
-  function heightFractionLabel() {
-    const {numerator, denominator, subtractOne} = heightFraction;
+  function fractionLabel(axis) {
+    const {numerator, denominator, subtractOne} = fractions[axis];
     return "(" + numerator + "/" + denominator + ")N" + (subtractOne ? "−1" : "");
   }
 
-  function fieldSize(heightChoice = heightFactor?.value, fraction = heightFraction) {
+  function fractionLength(rows, {numerator, denominator, subtractOne}) {
+    return Number(BigInt(rows) * BigInt(numerator) / BigInt(denominator)) - Number(subtractOne);
+  }
+
+  function fieldSize(axis, choice, fraction) {
     const rows = Number(size.value);
-    const widthFactor = Number(width.value) || 2;
+    const widthChoice = axis === "x" ? choice : width.value;
+    const heightChoice = axis === "y" ? choice : heightFactor?.value;
+    const widthFactor = Number(widthChoice) || 2;
     const horizontal = isHorizontal(), vertical = isVertical();
-    const openWidth = horizontal && width.value === "unlimited";
+    const openWidth = horizontal && widthChoice === "unlimited";
     const openHeight = vertical && heightChoice === "unlimited";
     const heightMultiplier = Number(heightChoice) || (openHeight ? 2 : Math.max(2, widthFactor));
-    const columns = fieldLength(rows, horizontal ? widthFactor : 1);
-    let height = vertical ? fieldLength(rows, heightMultiplier) : rows;
-    let heightError = "";
-    if (heightChoice === "fraction") {
-      const requested = Number(BigInt(rows) * BigInt(fraction.numerator) / BigInt(fraction.denominator)) - Number(fraction.subtractOne);
-      const limit = Math.min(maxFrame, Math.max(8 * rows - 1, Math.floor(MayatnikEdgeFlow.MAX_CELLS / columns)));
-      if (requested < 1 || requested > limit) heightError = "Дробь должна давать от 1 до " + formatter.format(limit) + " строк.";
-      if (vertical) height = clamp(requested, 1, limit);
-    }
-    return {rows, columns, height, openWidth, openHeight, heightError};
+    const customWidth = widthChoice === "fraction", customHeight = heightChoice === "fraction";
+    const requestedWidth = customWidth ? fractionLength(rows, axis === "x" ? fraction : fractions.x)
+      : fieldLength(rows, widthFactor);
+    const requestedHeight = customHeight ? fractionLength(rows, axis === "y" ? fraction : fractions.y)
+      : fieldLength(rows, heightMultiplier);
+    const rawColumns = horizontal ? requestedWidth : rows - 1;
+    const rawHeight = vertical ? requestedHeight : rows;
+    const cells = MayatnikEdgeFlow.MAX_CELLS;
+    const widthLimit = clamp(Math.floor(cells / Math.max(1, rawHeight)), 1, maxFrame);
+    const heightLimit = clamp(Math.floor(cells / Math.max(1, rawColumns)),
+      horizontal && customWidth ? 1 : 8 * rows - 1, maxFrame);
+    const widthError = customWidth && (requestedWidth < 1 || requestedWidth > widthLimit)
+      ? "Дробь должна давать от 1 до " + formatter.format(widthLimit) + " столбцов." : "";
+    const heightError = customHeight && (requestedHeight < 1 || requestedHeight > heightLimit)
+      ? "Дробь должна давать от 1 до " + formatter.format(heightLimit) + " строк." : "";
+    const columns = horizontal && customWidth ? clamp(rawColumns, 1, widthLimit) : rawColumns;
+    const height = vertical && customHeight ? clamp(rawHeight, 1, heightLimit) : rawHeight;
+    const error = (horizontal && widthError) || (vertical && heightError) || "";
+    return {rows, columns, height, openWidth, openHeight, widthError, heightError, error};
   }
 
   function reset(shared, legacyEdges = hubFour || shared?.version === 1, preparedField) {
     pendingSharedView = shared ?? null;
-    heightChange = null;
+    fieldResize = null;
     stop();
     fieldError = "";
     patternMarks = null;
-    const {rows, columns, height, openWidth, openHeight, heightError} = fieldSize();
-    fieldError = heightError;
-    appliedHeight = heightFactor?.value;
+    const {rows, columns, height, openWidth, openHeight, error} = fieldSize();
+    fieldError = error;
+    appliedSizes.x = width.value;
+    appliedSizes.y = heightFactor?.value;
     legacyHorizontalEdges = legacyEdges;
     narrowPassField = null;
     openFieldWidth = openWidth;
@@ -425,14 +450,22 @@
     redraw();
   }
 
-  async function chooseFieldHeight(value, fraction = heightFraction) {
-    heightChange = null;
+  async function chooseFieldDimension(axis, value, fraction = fractions[axis]) {
+    fieldResize = null;
     fieldError = "";
     stop();
-    if (!isVertical() || (heightFactor.value === value && fraction === heightFraction)) {
-      heightFraction = fraction;
-      heightFactor.value = value;
-      appliedHeight = value;
+    const select = fieldSizeSelects[axis];
+    const {columns, height, error} = fieldSize(axis, value, fraction);
+    if (error) {
+      fieldError = error;
+      redraw();
+      return;
+    }
+    const active = axis === "x" ? isHorizontal() : isVertical();
+    if (!active || (select.value === value && fraction === fractions[axis])) {
+      fractions[axis] = fraction;
+      select.value = value;
+      appliedSizes[axis] = value;
       syncEdgeButtons();
       save();
       redraw();
@@ -440,9 +473,8 @@
     }
 
     const choice = {};
-    heightChange = choice;
+    fieldResize = choice;
     if (recording) recording.cancelled = true;
-    const {columns, height} = fieldSize(value, fraction);
     cycleNote.textContent = "Подготовка поля " + formatter.format(columns) + " × " + formatter.format(height) + "…";
     cycleNote.hidden = false;
     syncTransport();
@@ -450,7 +482,7 @@
     // Let the picker close before allocating; fill large arrays between UI tasks.
     const yieldToPage = () => new Promise(resolve => setTimeout(resolve, 0));
     await yieldToPage();
-    if (heightChange !== choice) return;
+    if (fieldResize !== choice) return;
     checkpoints.clear();
     narrowPassField = patternMarks = patternPainter = null;
     let val;
@@ -461,25 +493,25 @@
         val.fill(-1, start, Math.min(val.length, start + chunk));
         if (start + chunk < val.length) {
           await yieldToPage();
-          if (heightChange !== choice) return;
+          if (fieldResize !== choice) return;
         }
       }
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
-      heightChange = null;
-      fieldError = "Браузеру не хватило памяти для этой высоты. Поле сохранено.";
+      fieldResize = null;
+      fieldError = "Браузеру не хватило памяти для поля такого размера. Поле сохранено.";
       syncTransport();
       redraw();
       return;
     }
-    heightFraction = fraction;
-    heightFactor.value = value;
+    fractions[axis] = fraction;
+    select.value = value;
     reset(undefined, undefined, {W: columns, H: height, val});
     save();
   }
 
   function narrowHorizontal() {
-    return isHorizontal() && width.value === "1";
+    return isHorizontal() && field.W < 2 * depth;
   }
 
   function horizontalMargin() {
@@ -653,6 +685,7 @@
     const label = byId("romb-width-label");
     if (label.textContent !== lengthLabel) label.textContent = lengthLabel;
     squareButton?.setAttribute("aria-pressed", String(options.square));
+    exactZoomButton?.setAttribute("aria-pressed", String(zoomMode === "fixed"));
     reducedZoomButton?.setAttribute("aria-pressed", String(zoomMode === "compare"));
     plainZoomButton?.setAttribute("aria-pressed", String(zoomMode === "plain"));
     overviewButton?.setAttribute("aria-pressed", String(showOverview));
@@ -665,6 +698,10 @@
       if (!select) continue;
       const active = select.value !== "off";
       if (halves[key]) halves[key].disabled = !active;
+      for (const button of halfButtons[key]) {
+        button.disabled = !active;
+        button.setAttribute("aria-pressed", String(button.value === (halves[key]?.value || "together")));
+      }
       if (active) rememberedModes[key] = select.value;
       byId(id)?.setAttribute("aria-pressed", String(active));
       select.disabled = both;
@@ -2305,7 +2342,7 @@
         summary.setAttribute("aria-disabled", String(disabled));
         summary.tabIndex = disabled ? -1 : 0;
       }
-      const label = select === heightFactor && option.value === "fraction" ? heightFractionLabel() : option.textContent;
+      const label = option.value === "fraction" ? fractionLabel(select === width ? "x" : "y") : option.textContent;
       const name = title + " · " + label;
       if (entry.name === name) continue;
       entry.name = name;
@@ -2316,17 +2353,17 @@
     }
   }
 
-  function mountHeightFractionEditor(picker, summary) {
-    const form = picker.querySelector("[data-romb-height-fraction]");
-    if (!form) return null;
+  function mountFractionEditor(picker, summary, form, axis, position) {
     const numerator = form.elements.numerator;
     const denominator = form.elements.denominator;
     const minus = form.querySelector("[data-subtract-one]");
     const status = form.querySelector("[role=status]");
+    minus.setAttribute("aria-label", axis === "x" ? "Вычесть один столбец" : "Вычесть одну строку");
     let choice;
     function hide() {
       form.hidden = true;
       choice?.setAttribute("aria-expanded", "false");
+      if (picker.open) position();
     }
     picker.addEventListener("toggle", () => {
       if (!picker.open) hide();
@@ -2336,12 +2373,17 @@
       event.preventDefault();
       const fraction = {numerator: numerator.valueAsNumber, denominator: denominator.valueAsNumber,
         subtractOne: minus.getAttribute("aria-pressed") === "true"};
-      status.textContent = validHeightFraction(fraction) ? fieldSize("fraction", fraction).heightError
-        : "Введите два положительных целых числа.";
-      if (status.textContent) return;
+      if (validFraction(fraction)) {
+        const {widthError, heightError, error} = fieldSize(axis, "fraction", fraction);
+        status.textContent = (axis === "x" ? widthError : heightError) || error;
+      } else status.textContent = "Введите два положительных целых числа.";
+      if (status.textContent) {
+        position();
+        return;
+      }
       picker.open = false;
       summary.focus({preventScroll: true});
-      chooseFieldHeight("fraction", fraction);
+      chooseFieldDimension(axis, "fraction", fraction);
     });
     return button => {
       choice = button;
@@ -2349,12 +2391,13 @@
         hide();
         return;
       }
-      numerator.value = heightFraction.numerator;
-      denominator.value = heightFraction.denominator;
-      minus.setAttribute("aria-pressed", String(heightFraction.subtractOne));
+      numerator.value = fractions[axis].numerator;
+      denominator.value = fractions[axis].denominator;
+      minus.setAttribute("aria-pressed", String(fractions[axis].subtractOne));
       status.textContent = "";
       form.hidden = false;
       button.setAttribute("aria-expanded", "true");
+      position();
       numerator.focus({preventScroll: true});
     };
   }
@@ -2416,6 +2459,7 @@
       picker.open = false;
       summary.focus({preventScroll: true});
     });
+    return position;
   }
 
   function mountSelectPicker(container, selector, select, title, change) {
@@ -2423,9 +2467,10 @@
     if (!picker || !select) return;
     const summary = picker.querySelector("summary");
     const list = picker.querySelector(".romb-route-options");
-    const form = list.querySelector("[data-romb-height-fraction]");
-    mountPickerPopup(picker, summary, list, {fieldTarget: container === root ? fieldStage : combinedCanvas});
-    const editFraction = mountHeightFractionEditor(picker, summary);
+    const axis = select === width ? "x" : select === heightFactor ? "y" : null;
+    const form = axis && byId("romb-size-fraction")?.content.firstElementChild.cloneNode(true);
+    const position = mountPickerPopup(picker, summary, list, {fieldTarget: container === root ? fieldStage : combinedCanvas});
+    const editFraction = form ? mountFractionEditor(picker, summary, form, axis, position) : null;
     const choices = Array.from(select.options, option => {
       const button = document.createElement("button");
       button.type = "button";
@@ -2464,7 +2509,7 @@
       else pauseForPicker();
     }, true);
     picker.addEventListener("keydown", event => {
-      if (event.target.closest("[data-romb-height-fraction]")) return;
+      if (event.target.closest(".romb-size-fraction")) return;
       if (select.disabled) return;
       const direction = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
       if (!direction) return;
@@ -2487,8 +2532,8 @@
   function mountSelectPickers(container) {
     for (const [select, title, change] of [
       [size, "Высота ромба, N"], [horizontalMotion, "Ход по горизонтали"], [verticalMotion, "Ход по вертикали"],
-      [halves.x, "Половины ромба по горизонтали"], [halves.y, "Половины ромба по вертикали"], [width, "Ширина поля"],
-      [jointRoute, "Общий маршрут"], [heightFactor, "Высота поля", chooseFieldHeight],
+      [width, "Ширина поля", value => chooseFieldDimension("x", value)],
+      [jointRoute, "Общий маршрут"], [heightFactor, "Высота поля", value => chooseFieldDimension("y", value)],
     ]) {
       if (select) mountSelectPicker(container, '[data-romb-picker="' + select.id + '"]', select, title, change);
     }
@@ -2695,8 +2740,8 @@
     const count = gifFrameCount(range, stride, period);
     const text = !range && (openFieldWidth || openFieldHeight) ? "Для растущего поля выберите диапазон кадров"
       : count === null ? "Число кадров и длительность видео 4K появятся после расчёта цикла"
-      : "Кадров в GIF · " + formatter.format(count) +
-        " · Длительность видео 4K · " + formatVideoDuration(videoDuration(range, stride, period, delay));
+      : "GIF · " + formatter.format(count) + " кадр.\n" +
+        "4K · " + formatVideoDuration(videoDuration(range, stride, period, delay));
     if (gifCountLabel.textContent !== text) gifCountLabel.textContent = text;
   }
 
@@ -3125,7 +3170,7 @@
       recording.cancelled = true;
       return;
     }
-    if (heightChange) return;
+    if (fieldResize) return;
     const status = coin ? byId("romb-record-status-coin") : gifStatus;
     const formatName = video ? "видео 4K" : "GIF";
     status.hidden = false;
@@ -3374,7 +3419,7 @@
     if (playIcon) playIcon.textContent = moving ? "⏸" : "▶";
     if (playLabel) playLabel.textContent = moving ? "Пауза" : "Пуск";
     const noMotion = !isHorizontal() && !isVertical();
-    const resizing = !!heightChange;
+    const resizing = !!fieldResize;
     stepButton.disabled = resizing || noMotion || (hubFour ? seekTarget ?? frame : frame) === maxFrame;
     backButton.disabled = resizing || (seekTarget ?? frame) === 0;
     play.disabled = resizing || noMotion || (!moving && frame === (hubFour && playDirection < 0 ? 0 : maxFrame));
@@ -3461,7 +3506,7 @@
       }
     }
     const preparingHubScene = resumeHubScene && seekTarget !== null;
-    if (!heightChange && dirty && !preparingHubScene && !(hubFour && playing && pending) &&
+    if (!fieldResize && dirty && !preparingHubScene && !(hubFour && playing && pending) &&
         !colorPickers.some(({picker}) => picker.open)) {
       dirty = false;
       paint();
@@ -3602,7 +3647,10 @@
       if (!["+", "=", "-", "−", "0", "1"].includes(event.key)) return;
       event.preventDefault();
       if (event.key === "0") fitView();
-      else if (event.key === "1") zoomTo(1);
+      else if (event.key === "1") {
+        if (element === canvas && exactZoomButton) exactZoomButton.click();
+        else zoomTo(1);
+      }
       else zoomBy(event.key === "+" || event.key === "=" ? 1.3 : 1 / 1.3);
     });
     element.addEventListener("pointerdown", event => {
@@ -3802,7 +3850,7 @@
   }
 
   function togglePlay() {
-    if (heightChange) return;
+    if (fieldResize) return;
     if (hubFour) return toggleHubPlayback(playDirection);
     if (!isHorizontal() && !isVertical()) return;
     if (frame === maxFrame) return;
@@ -3833,16 +3881,14 @@
   backButton.addEventListener("click", stepBack);
   byId("romb-reset").addEventListener("click", () => reset());
   byId("romb-fit").addEventListener("click", fitView);
-  byId("romb-exact").addEventListener("click", () => {
-    if (zoomMode === "plain") {
-      zoomMode = "fixed";
-      save();
-    }
+  exactZoomButton?.addEventListener("click", () => {
+    zoomMode = "fixed";
+    syncEdgeButtons();
+    save();
     zoomTo(1);
   });
   reducedZoomButton?.addEventListener("click", () => {
-    zoomMode = zoomMode === "compare" ? "fixed" : "compare";
-    view.scale = limitPixelScale(view.scale, view);
+    zoomMode = "compare";
     syncEdgeButtons();
     save();
     redraw();
@@ -3938,17 +3984,28 @@
       redraw();
     });
   }
-  heightFactor?.addEventListener("change", () => {
-    const value = heightFactor.value;
-    heightFactor.value = appliedHeight;
-    chooseFieldHeight(value);
-  });
-  for (const select of [size, width, horizontalMotion, verticalMotion, jointRoute, halves.x, halves.y].filter(Boolean)) {
+  for (const [axis, select] of Object.entries(fieldSizeSelects)) {
+    select?.addEventListener("change", () => {
+      const value = select.value;
+      select.value = appliedSizes[axis];
+      chooseFieldDimension(axis, value);
+    });
+  }
+  for (const select of [size, horizontalMotion, verticalMotion, jointRoute, halves.x, halves.y].filter(Boolean)) {
     select.addEventListener("change", () => {
       if (horizontalMotion?.value !== "off") rememberedModes.x = horizontalMode();
       if (verticalMotion.value !== "off") rememberedModes.y = verticalMotion.value;
       save();
       reset();
+    });
+  }
+  for (const key of ["x", "y"]) for (const button of halfButtons[key]) {
+    button.addEventListener("click", () => {
+      const select = halves[key];
+      if (select.disabled || select.value === button.value) return;
+      pauseForPicker();
+      select.value = button.value;
+      select.dispatchEvent(new Event("change", {bubbles: true}));
     });
   }
   for (const [key, select, id] of [["x", horizontalMotion, "romb-horizontal-enabled"], ["y", verticalMotion, "romb-vertical-enabled"]]) {
