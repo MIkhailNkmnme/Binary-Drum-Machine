@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.064 */
+/* Ромбовый Маятник v0.065 */
 (() => {
   "use strict";
 
@@ -110,6 +110,8 @@
   const gifRange = [0, 64];
   const mirrors = [];
   const selectPickers = [];
+  const colorPickers = [];
+  const popupPickers = [];
   let coinFrameInfo, recording;
   let field, depth, frame, column, branches, routeWrap;
   let narrowPassField;
@@ -569,6 +571,12 @@
       if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
     }
     patternPalette.hidden = !options.patternColors;
+    for (const {picker, input, swatch} of colorPickers) {
+      if (!options.patternColors && picker.open) picker.open = false;
+      if (swatch.dataset.tone === input.value) continue;
+      swatch.dataset.tone = input.value;
+      swatch.style.backgroundColor = input.value;
+    }
     patternExcludeTopButton?.setAttribute("aria-pressed", String(options.patternExcludeTop));
     if (patternSkipRowsInput) patternSkipRowsInput.disabled = !options.patternExcludeTop;
     if (patternSideColumnsButton) {
@@ -2074,17 +2082,13 @@
     };
   }
 
-  function mountSelectPicker(container, selector, select, title, change) {
-    const picker = container.querySelector(selector);
-    if (!picker || !select) return;
-    const summary = picker.querySelector("summary");
-    const list = picker.querySelector(".romb-route-options");
-    const form = list.querySelector("[data-romb-height-fraction]");
+  function mountPickerPopup(picker, summary, list, {fieldTarget, prepare} = {}) {
     const canPopover = typeof list.showPopover === "function";
     if (canPopover) list.popover = "manual";
+    popupPickers.push(picker);
     function position() {
       const anchor = summary.getBoundingClientRect();
-      const fieldTop = (container === root ? fieldStage : combinedCanvas).getBoundingClientRect().top;
+      const fieldTop = fieldTarget?.getBoundingClientRect().top ?? Infinity;
       const startsAtField = fieldTop >= anchor.bottom && fieldTop < Math.min(innerHeight * .7, anchor.bottom + 240);
       const top = (startsAtField ? fieldTop : anchor.bottom) + 4;
       list.style.maxHeight = "";
@@ -2099,6 +2103,37 @@
       }
       list.style.left = clamp(anchor.left, 4, Math.max(4, innerWidth - width - 4)) + "px";
     }
+    picker.addEventListener("toggle", () => {
+      if (!picker.open) {
+        if (canPopover) list.hidePopover();
+        else delete list.dataset.popupVisible;
+        if (prepare && dirty) schedule();
+        return;
+      }
+      pauseForPicker();
+      prepare?.();
+      if (canPopover) list.showPopover();
+      else list.dataset.popupVisible = "";
+      position();
+    });
+    window.addEventListener("resize", () => { if (picker.open) position(); });
+    window.addEventListener("scroll", () => { if (picker.open) position(); });
+    picker.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !picker.open) return;
+      event.preventDefault();
+      event.stopPropagation();
+      picker.open = false;
+      summary.focus({preventScroll: true});
+    });
+  }
+
+  function mountSelectPicker(container, selector, select, title, change) {
+    const picker = container.querySelector(selector);
+    if (!picker || !select) return;
+    const summary = picker.querySelector("summary");
+    const list = picker.querySelector(".romb-route-options");
+    const form = list.querySelector("[data-romb-height-fraction]");
+    mountPickerPopup(picker, summary, list, {fieldTarget: container === root ? fieldStage : combinedCanvas});
     const editFraction = mountHeightFractionEditor(picker, summary);
     const choices = Array.from(select.options, option => {
       const button = document.createElement("button");
@@ -2130,46 +2165,21 @@
     list.replaceChildren(...choices);
     if (form) list.append(form);
     selectPickers.push({picker, summary, choices, select, title});
-    const pause = () => {
-      if (!playing && !pending) return;
-      stop();
-      announcePosition();
-    };
     summary.addEventListener("pointerdown", event => {
-      if (event.button === 0 && !select.disabled) pause();
+      if (event.button === 0 && !select.disabled) pauseForPicker();
     }, true);
     summary.addEventListener("click", event => {
       if (select.disabled) event.preventDefault();
-      else pause();
+      else pauseForPicker();
     }, true);
-    picker.addEventListener("toggle", () => {
-      if (!picker.open) {
-        if (canPopover) list.hidePopover();
-        else delete list.dataset.popupVisible;
-        return;
-      }
-      pause();
-      if (canPopover) list.showPopover();
-      else list.dataset.popupVisible = "";
-      position();
-    });
-    window.addEventListener("resize", () => { if (picker.open) position(); });
-    window.addEventListener("scroll", () => { if (picker.open) position(); });
     picker.addEventListener("keydown", event => {
-      if (event.key === "Escape" && picker.open) {
-        event.preventDefault();
-        event.stopPropagation();
-        picker.open = false;
-        summary.focus({preventScroll: true});
-        return;
-      }
       if (event.target.closest("[data-romb-height-fraction]")) return;
       if (select.disabled) return;
       const direction = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
       if (!direction) return;
       event.preventDefault();
       if (!picker.open) {
-        pause();
+        pauseForPicker();
         picker.open = true;
         picker.addEventListener("toggle", () => {
           choices.find(choice => choice.value === select.value)?.focus({preventScroll: true});
@@ -2190,6 +2200,84 @@
       [jointRoute, "Общий маршрут"], [heightFactor, "Высота поля", chooseFieldHeight],
     ]) {
       if (select) mountSelectPicker(container, '[data-romb-picker="' + select.id + '"]', select, title, change);
+    }
+  }
+
+  function mountPatternColorPickers(container) {
+    const template = byId("romb-color-editor");
+    if (!template) return;
+    for (const picker of container.querySelectorAll("[data-romb-color]")) {
+      const input = patternColors[Number(picker.dataset.rombColor)];
+      const summary = picker.querySelector("summary");
+      const panel = picker.querySelector(".romb-color-options");
+      panel.append(template.content.cloneNode(true));
+      const form = panel.querySelector("form");
+      const channels = Array.from(form.querySelectorAll('input[type="range"]'));
+      const hex = form.elements.hex;
+      const preview = form.querySelector(".romb-color-swatch");
+      const status = form.querySelector("[role=status]");
+      colorPickers.push({picker, input, swatch: summary.querySelector(".romb-color-swatch")});
+
+      function showDraft(tone) {
+        channels.forEach((channel, index) => {
+          const start = 1 + index * 2;
+          channel.value = parseInt(tone.slice(start, start + 2), 16);
+        });
+        preview.style.backgroundColor = tone;
+      }
+
+      function readHex() {
+        const value = hex.value.trim();
+        if (!/^#?[0-9a-f]{6}$/i.test(value)) return null;
+        return "#" + value.replace(/^#/, "").toLowerCase();
+      }
+
+      function clearError() {
+        hex.removeAttribute("aria-invalid");
+        status.textContent = "";
+      }
+      function prepare() {
+        hex.value = input.value;
+        showDraft(input.value);
+        clearError();
+      }
+
+      mountPickerPopup(picker, summary, panel, {prepare});
+      summary.addEventListener("pointerdown", event => {
+        if (event.button === 0) pauseForPicker();
+      });
+      summary.addEventListener("click", pauseForPicker);
+      picker.addEventListener("focusout", event => {
+        if (picker.open && event.relatedTarget && !picker.contains(event.relatedTarget)) picker.open = false;
+      });
+      for (const channel of channels) {
+        channel.addEventListener("input", () => {
+          const tone = "#" + channels.map(slider => slider.valueAsNumber.toString(16).padStart(2, "0")).join("");
+          hex.value = tone;
+          preview.style.backgroundColor = tone;
+          clearError();
+        });
+      }
+      hex.addEventListener("input", () => {
+        const tone = readHex();
+        if (tone) showDraft(tone);
+        clearError();
+      });
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+        const tone = readHex();
+        if (!tone) {
+          hex.setAttribute("aria-invalid", "true");
+          status.textContent = "Введите шестизначный HEX-код, например #FFE184.";
+          hex.focus({preventScroll: true});
+          return;
+        }
+        picker.open = false;
+        summary.focus({preventScroll: true});
+        if (tone === input.value) return;
+        input.value = tone;
+        input.dispatchEvent(new Event("change", {bubbles: true}));
+      });
     }
   }
 
@@ -2217,7 +2305,7 @@
         else if (source === gifCropButton) toggleGifCrop(coinView, combinedCanvas);
         else source.click();
       });
-      if (patternColors.includes(source) || source === patternArea) bindNativePickerPause(copy);
+      if (source === patternArea) bindNativePickerPause(copy);
       if (source.matches("input, select")) for (const type of ["input", "change"]) {
         copy.addEventListener(type, () => {
           source.value = copy.value;
@@ -2228,6 +2316,7 @@
     }
     holder.append(controls);
     mountSelectPickers(controls);
+    mountPatternColorPickers(controls);
     coinFrameInfo = document.createElement("p");
     coinFrameInfo.className = "progress";
     byId("romb-coin-frames").append(coinFrameInfo, timeline, repeat);
@@ -2851,6 +2940,12 @@
     syncTransport();
   }
 
+  function pauseForPicker() {
+    if (!playing && !pending) return;
+    stop();
+    announcePosition();
+  }
+
   function bindNativePickerPause(input) {
     const pause = () => {
       if (!playing && !pending) return;
@@ -2905,7 +3000,7 @@
         nextPaintAt = now + 80;
       }
     }
-    if (!heightChange && dirty && !(hubFour && playing && pending)) {
+    if (!heightChange && dirty && !(hubFour && playing && pending) && !colorPickers.some(({picker}) => picker.open)) {
       dirty = false;
       paint();
     }
@@ -3343,8 +3438,8 @@
     applyPatternSettings();
   });
   for (const input of patternColors) {
-    bindNativePickerPause(input);
     input.addEventListener("change", () => {
+      syncEdgeButtons();
       save();
       redraw();
     });
@@ -3490,10 +3585,11 @@
   if (!hubFour) {
     mountSelectPickers(root);
     mountCoinControls();
+    mountPatternColorPickers(byId("romb-controls"));
     mountZen();
     mountScaleExample();
     document.addEventListener("pointerdown", event => {
-      for (const {picker} of selectPickers) {
+      for (const picker of popupPickers) {
         if (picker.open && !picker.contains(event.target)) picker.open = false;
       }
     });

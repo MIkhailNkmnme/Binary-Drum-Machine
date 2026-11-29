@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.067</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.068</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <script defer src="../_js/hub-button-text.js"></script>
@@ -14,7 +14,7 @@
   <script defer src="mayatnik-gif.js"></script>
   <script defer src="mayatnik-cell-area.js?v=658"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=010"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=064"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=065"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -158,7 +158,16 @@
     .romb-pattern-palette label:has(select) { flex-wrap: wrap; }
     .romb-pattern-palette[hidden] { display: none; }
     .romb-pattern-palette label { display: flex; align-items: center; gap: 3px; cursor: pointer; }
-    .romb-pattern-palette input[type="color"] { width: 19px; height: 18px; padding: 0; border: 0; background: none; cursor: pointer; }
+    .romb-color-picker > summary.gz-hx { width: 56px; min-width: 0; justify-content: center; gap: 4px; }
+    .romb-color-swatch { display: inline-block; width: 14px; height: 12px; border: 1px solid var(--muted); }
+    .romb-color-options { width: min(200px, calc(100vw - 8px)); padding: 8px; box-sizing: border-box; }
+    .romb-color-editor { display: grid; gap: 6px; }
+    .romb-color-editor label { display: flex; align-items: center; gap: 6px; }
+    .romb-color-editor input[type="range"] { min-width: 0; flex: 1; margin: 0; accent-color: var(--cyan); }
+    .romb-color-editor input[type="text"] { width: 8ch; user-select: text; font: inherit; color: inherit; background: var(--gz-bg); border: 1px solid var(--line); }
+    .romb-color-editor input[aria-invalid="true"] { border-color: var(--text); }
+    .romb-color-editor [role="status"] { margin: 0; }
+    .romb-color-editor [role="status"]:empty { display: none; }
     .romb-pattern-palette input[type="number"] {
       width: 5ch; height: 24px; padding: 0 3px; font: inherit; color: inherit;
       background: var(--gz-bg); border: 1px solid var(--line);
@@ -353,7 +362,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.067</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.068</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -403,8 +412,16 @@
           </button>
           <label><input type="number" id="romb-pattern-skip-rows" value="1" min="1" step="1" disabled
             aria-label="Число исключённых верхних строк">строк</label>
-          <label title="Цвет единиц">1 <input id="romb-pattern-one" type="color" value="#ffe184" aria-label="Цвет единиц"></label>
-          <label title="Цвет нулей">0 <input id="romb-pattern-zero" type="color" value="#a55383" aria-label="Цвет нулей"></label>
+          <input id="romb-pattern-one" type="hidden" value="#ffe184">
+          <input id="romb-pattern-zero" type="hidden" value="#a55383">
+          <details class="romb-route-picker romb-color-picker" data-romb-color="1">
+            <summary class="gz-hx" title="Цвет единиц" aria-label="Цвет единиц"><span>1</span><span class="romb-color-swatch" aria-hidden="true"></span></summary>
+            <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет единиц"></div>
+          </details>
+          <details class="romb-route-picker romb-color-picker" data-romb-color="0">
+            <summary class="gz-hx" title="Цвет нулей" aria-label="Цвет нулей"><span>0</span><span class="romb-color-swatch" aria-hidden="true"></span></summary>
+            <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет нулей"></div>
+          </details>
         </div>
         <div class="gz-hx gz-pair gz-split romb-step-pair romb-zen-pair" id="romb-zen-pair" role="group" aria-label="Дзен без кнопок или с кнопками">
           <button type="button" class="gz-half gz-h0" id="romb-zen" aria-pressed="false" aria-controls="romb-board" aria-keyshortcuts="Q" title="Дзен без кнопок. Возврат: Esc, Q или нажатие колёсика." aria-label="Дзен без кнопок">◇ Дзен</button>
@@ -762,10 +779,22 @@
       <p>«Повторы» отмечают золотым одинаковые блоки 2 × 2 внутри двух ромбов. Фиолетовый связывает левую склейку с правой половиной поля, зелёный — правую склейку с левой. Оттенки сохраняют различие между 0 и 1.</p>
       <p>«Раскрасить» проводит центральную ось через середину поля. При нечётной ширине заливка начинается с клеток среднего столбца, при чётной — с клеток двух столбцов по обеим сторонам оси. Каждая включённая кнопка «Соединить» добавляет ось между соседними столбцами стыка и запускает заливку с обеих его сторон. Раскрашенная клетка сохраняет цвет в исходном поле и на его склейках. В списке «Область» выберите, как соединять одинаковые биты: по сторонам, по сторонам и углам или только по углам. «Шахматки 0» соединяет нулевые диагональные цепочки также боковыми касаниями. «Один бит» красит только заполненные клетки, которых касается ось. «Симметричные фигуры» красит целую одноцветную фигуру из четырёх и более клеток, связанных сторонами или углами, только если она совпадает со своим отражением относительно выбранной оси; отдельные затравочные клетки без совпадения не красятся. Фигуры, выходящие за полосу поиска, пропускаются. Цвета для 1 и 0 выбираются отдельно.</p>
       <p>При нечётной ширине кнопка «По бокам от центра» переносит начало заливки на два ближайших к центру столбца, по одному слева и справа. Для обеих сторон действуют те же отдельные цвета 0 и 1. Кнопка «Исключить первые» убирает из раскраски выбранное число верхних строк построения. По умолчанию задана одна строка. Заливка не начинается в исключённых строках и не проходит через них.</p>
-      <p>Открытие палитры ставит воспроизведение на паузу. Поле обновляется после подтверждения цвета. Для продолжения нажмите «Пуск».</p>
+      <p>Нажмите на цвет у 1 или 0, чтобы открыть палитру и поставить воспроизведение на паузу. Выберите цвет ползунками RGB или введите код HEX. Нажмите «OK», чтобы обновить поле, и «Пуск», чтобы продолжить воспроизведение.</p>
       <p>Кнопка «Только цвет» оставляет на основном поле раскрашенные ячейки. Она действует при включённой раскраске, в том числе при экспорте поля в PNG и GIF.</p>
       <p>Совмещение читает две вырезки по центрам и строит отдельный ромб. В наложении фиолетовый показывает единицу первой ветви, зелёный — второй, светлый — обеих. В XOR и AND пустая клетка даёт 0, а общей пустоте соответствует прозрачность.</p>
     </section>
+    <template id="romb-color-editor">
+      <form class="romb-color-editor">
+        <label>R <input type="range" min="0" max="255" aria-label="Красный"></label>
+        <label>G <input type="range" min="0" max="255" aria-label="Зелёный"></label>
+        <label>B <input type="range" min="0" max="255" aria-label="Синий"></label>
+        <label>HEX <input type="text" name="hex" maxlength="7" spellcheck="false" placeholder="#RRGGBB">
+          <span class="romb-color-swatch" aria-hidden="true"></span>
+        </label>
+        <p role="status"></p>
+        <button class="gz-hx" type="submit" title="Применить цвет" aria-label="Применить цвет"><span>OK</span></button>
+      </form>
+    </template>
   </main>
 </body>
 </html>
