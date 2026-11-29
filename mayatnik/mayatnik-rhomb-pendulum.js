@@ -2149,6 +2149,18 @@
     popupPickers.push(picker);
     function position() {
       const anchor = summary.getBoundingClientRect();
+      const column = summary.closest(".romb-group-panel")?.getBoundingClientRect();
+      if (column) {
+        const width = list.getBoundingClientRect().width;
+        const right = column.right + 2, left = column.left - width - 2;
+        if (right + width <= innerWidth - 4 || left >= 4) {
+          const top = clamp(anchor.top, 4, Math.max(4, innerHeight - list.scrollHeight - 4));
+          list.style.top = top + "px";
+          list.style.left = (right + width <= innerWidth - 4 ? right : left) + "px";
+          list.style.maxHeight = Math.max(0, innerHeight - top - 4) + "px";
+          return;
+        }
+      }
       const fieldTop = fieldTarget?.getBoundingClientRect().top ?? Infinity;
       const startsAtField = fieldTop >= anchor.bottom && fieldTop < Math.min(innerHeight * .7, anchor.bottom + 240);
       const top = (startsAtField ? fieldTop : anchor.bottom) + 4;
@@ -2178,7 +2190,9 @@
       position();
     });
     window.addEventListener("resize", () => { if (picker.open) position(); });
-    window.addEventListener("scroll", () => { if (picker.open) position(); });
+    window.addEventListener("scroll", event => {
+      if (picker.open && !(event.target instanceof Node && list.contains(event.target))) position();
+    }, {capture: true, passive: true});
     picker.addEventListener("keydown", event => {
       if (event.key !== "Escape" || !picker.open) return;
       event.preventDefault();
@@ -2380,6 +2394,7 @@
     holder.append(controls);
     mountSelectPickers(controls);
     mountPatternColorPickers(controls);
+    window.MayatnikRhombGroups?.mount([...controls.querySelectorAll("[data-romb-group]")], "romb-groups-coin");
     coinFrameInfo = document.createElement("p");
     coinFrameInfo.className = "progress";
     byId("romb-coin-frames").append(coinFrameInfo, timeline, repeat);
@@ -3450,8 +3465,7 @@
       }
     }
 
-    place(top, frameLabel, size.closest(".romb-setting"),
-      speed.closest(".romb-setting"), byId("romb-view-group") || enter, exit, pngStatus, cycleNote);
+    place(top, frameLabel, size.closest(".romb-size-group"), byId("romb-view-group") || enter, exit, pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-route-group"), byId("romb-edge-group"));
     place(display, byId("romb-paint-group"), squareButton?.closest(".commands"), byId("romb-gif-controls"));
@@ -3881,6 +3895,8 @@
     mountSelectPickers(root);
     mountCoinControls();
     mountPatternColorPickers(byId("romb-controls"));
+    const groups = root.querySelectorAll(":scope > #romb-controls > [data-romb-group], :scope > .romb-zoom-group");
+    window.MayatnikRhombGroups?.mount([...groups], "romb-groups-main");
     mountZen();
     mountScaleExample();
   }
