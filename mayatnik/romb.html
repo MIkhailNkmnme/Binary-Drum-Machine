@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.084</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.085</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
@@ -158,17 +158,6 @@
     .romb-motion-group { display: grid; grid-template-columns: repeat(2, 120px); align-items: end; }
     @media (max-width: 300px) {
       .romb-motion-group { grid-template-columns: 120px; }
-    }
-    .romb-motion-help { grid-column: 1 / -1; min-width: 0; color: var(--text); font-size: 12px; }
-    .romb-motion-help summary { color: var(--cyan); cursor: pointer; }
-    .romb-motion-help table { width: 100%; margin: 4px 0; border-collapse: collapse; font: inherit; }
-    .romb-motion-help :is(th, td) { padding: 3px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
-    .romb-motion-help p { margin: 4px 0; }
-    .romb-zen-motion:has(.romb-motion-help[open]) .romb-motion-group { max-width: 100%; }
-    @media (max-width: 1080px) {
-      .romb-zen-motion .romb-motion-help tr { display: grid; }
-      .romb-zen-motion .romb-motion-help thead { position: absolute; clip-path: inset(50%); }
-      .romb-zen-motion .romb-motion-help th[scope=row] { border-bottom: 0; }
     }
     .romb-motion-group > .gz-hx { align-self: end; }
     .romb-motion-group .romb-setting { min-width: 0; }
@@ -490,7 +479,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.084</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.085</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -697,21 +686,6 @@
         <button type="button" class="gz-hx" id="romb-wrap" aria-pressed="false" title="Перескок целого ромба к противоположному краю в том же направлении. В выключенном состоянии действует отскок." aria-label="Перескок через горизонтальный край">
           <span class="gz-ic" aria-hidden="true">⇥</span><span class="gz-nm">Перескок</span>
         </button>
-        <details class="romb-motion-help" data-user-label>
-          <summary>Как работает ход</summary>
-          <table aria-label="Ход по горизонтали">
-            <thead><tr><th scope="col">Режим</th><th scope="col">Движение</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">Выключен</th><td>Горизонтальная позиция сохраняется.</td></tr>
-              <tr><th scope="row">Вместе · маятник</th><td>Целый ромб чередует стороны: центр, ←1, →1, ←2, →2…</td></tr>
-              <tr><th scope="row">Вместе · подряд</th><td>Целый ромб идёт из центра влево по одному столбцу за проход.</td></tr>
-              <tr><th scope="row">Вместе · 2 подряд</th><td>Две вершины идут влево и вправо в одном кадре, по столбцу за проход.</td></tr>
-              <tr><th scope="row">Половины · Врозь</th><td>Для выбранного хода нижняя половина повторяет верхнюю зеркально по этой оси.</td></tr>
-              <tr><th scope="row">Навстречу</th><td>Ход начинается от краёв к центру.</td></tr>
-            </tbody>
-          </table>
-          <p>Числа у стрелок показывают расстояние от центра в столбцах. На краю действует отскок или включённый «Перескок». При двух включённых осях путь задаёт «Общий маршрут».</p>
-        </details>
       </div>
       <div class="romb-control-group romb-motion-group romb-vertical-group" data-romb-group="vertical" role="group" aria-label="Движение по вертикали">
         <div class="romb-group-title" data-icon="↕">Вертикаль</div>
@@ -771,21 +745,6 @@
         <button type="button" class="gz-hx" id="romb-wrap-y" aria-pressed="false" title="Перескок по вертикали на противоположный край в том же направлении. В выключенном состоянии действует отскок." aria-label="Перескок через вертикальный край">
           <span class="gz-ic" aria-hidden="true">↥</span><span class="gz-nm">Перескок</span>
         </button>
-        <details class="romb-motion-help" data-user-label>
-          <summary>Как работает ход</summary>
-          <table aria-label="Ход по вертикали">
-            <thead><tr><th scope="col">Режим</th><th scope="col">Движение</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">Выключен</th><td>Вертикальная позиция сохраняется.</td></tr>
-              <tr><th scope="row">Вместе · маятник</th><td>Целый ромб чередует стороны: центр, ↑1, ↓1, ↑2, ↓2…</td></tr>
-              <tr><th scope="row">Вместе · подряд</th><td>Целый ромб идёт из центра вверх по одной строке за проход.</td></tr>
-              <tr><th scope="row">Вместе · 2 подряд</th><td>Две вершины идут вверх и вниз в одном кадре, по строке за проход.</td></tr>
-              <tr><th scope="row">Половины · Врозь</th><td>Для выбранного хода нижняя половина повторяет верхнюю зеркально по этой оси.</td></tr>
-              <tr><th scope="row">Навстречу</th><td>Ход начинается от краёв к центру.</td></tr>
-            </tbody>
-          </table>
-          <p>Числа у стрелок показывают расстояние от центра в строках. На краю действует отскок или включённый «Перескок». При двух включённых осях путь задаёт «Общий маршрут».</p>
-        </details>
       </div>
       <div class="romb-control-group romb-route-group" data-romb-group="route" id="romb-route-group" role="group" aria-label="Общий маршрут по двум осям" hidden>
         <div class="romb-group-title" data-icon="↻">Маршрут</div>
