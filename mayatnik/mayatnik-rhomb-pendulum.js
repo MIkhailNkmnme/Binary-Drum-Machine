@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.120 */
+/* Ромбовый Маятник v0.121 */
 (() => {
   "use strict";
 
@@ -95,7 +95,6 @@
   const buildModeButtons = root.querySelectorAll("[data-romb-build-mode]");
   const coinSquareButton = byId("romb-coin-square");
   const singleMiddleRowButton = byId("romb-single-middle-row");
-  const lowerPairXorButton = byId("romb-lower-pair-xor");
   const alternateDirectionButton = byId("romb-alternate-xor");
   const patternPalette = byId("romb-pattern-palette");
   const patternArea = byId("romb-pattern-area");
@@ -135,11 +134,6 @@
     patternTransitions: byId("romb-pattern-transitions"),
     counterStep: byId("romb-counter-step")
   };
-  const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
-    markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false,
-    patternExcludeTop: false, patternSideColumns: false,
-    counterStep: false, square: false, coinSquare: false, singleMiddleRow: false,
-    lowerPairXor: false, zeroBottomTip: false, alternateXor: false, buildMode: "xor"};
   const inline = root.hasAttribute("data-romb-inline");
   const query = new URLSearchParams(location.search);
   const assemblyFormat = ["video", "gif"].includes(query.get("assemble")) ? query.get("assemble") : null;
@@ -148,6 +142,12 @@
   const hubMode = query.get("hub");
   const hubFour = !inline && hubMode === "four";
   const hubScene = !inline && window.parent !== window && hubMode === "scene";
+  const pairwiseLowerByDefault = !inline && !hubFour && !hubScene;
+  const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
+    markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false,
+    patternExcludeTop: false, patternSideColumns: false,
+    counterStep: false, square: false, coinSquare: false, singleMiddleRow: false,
+    lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor"};
   const overviewContext = !hubScene && !hubFour ? overviewCanvas?.getContext("2d") : null;
   const storageKey = hubScene ? "zerk_hub_rhomb_scene_settings" : "zerk_mayatnik_rhomb";
   const hubStepKey = "zerk_hub_four_step";
@@ -822,7 +822,6 @@
     }
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
     singleMiddleRowButton.setAttribute("aria-pressed", String(options.singleMiddleRow));
-    lowerPairXorButton.setAttribute("aria-pressed", String(options.lowerPairXor));
     alternateDirectionButton.disabled = !canAlternateDirection();
     alternateDirectionButton.setAttribute("aria-pressed", String(alternatesDirection()));
     const both = isJoint();
@@ -1089,7 +1088,7 @@
       const height = Number(figure.dataset.rows);
       const example = MAYATNIK.field(height - 1, height, "empty");
       const center = (example.W - 1) / 2;
-      drawPass(example, height / 2, center, center, false, 0, 0);
+      drawPass(example, height / 2, center, center, false, 0, 0, {lowerPairXor: true});
       const target = figure.querySelector("canvas");
       const ctx = target.getContext("2d");
       if (!ctx) continue;
@@ -3862,7 +3861,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "120");
+      url.searchParams.set("v", "121");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4227,7 +4226,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "120");
+      url.searchParams.set("v", "121");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground}));
       url.hash = hash.toString();
@@ -5112,11 +5111,9 @@
   });
   for (const input of [...diagonalPalette, ...contourPalette]) input.addEventListener("change", updateContourView);
   squareButton?.addEventListener("click", () => toggleSquare());
-  for (const [button, key] of [[singleMiddleRowButton, "singleMiddleRow"], [lowerPairXorButton, "lowerPairXor"],
-      [alternateDirectionButton, "alternateXor"]]) {
+  for (const [button, key] of [[singleMiddleRowButton, "singleMiddleRow"], [alternateDirectionButton, "alternateXor"]]) {
     button.addEventListener("click", () => {
       options[key] = !options[key];
-      if (key === "lowerPairXor") options.zeroBottomTip = false;
       save();
       reset();
     });
@@ -5345,9 +5342,10 @@
     sharedScene = loadShareScene();
     if (!sharedScene && !variantPane) {
       try {
-        const saved = JSON.parse(localStorage.getItem(storageKey));
-        restore(saved ? {...saved, lowerPairXor: saved.lowerPairXor ?? saved.zeroBottomTip}
-          : {rows: Number(localStorage.getItem("zerk_mayatnik_rhomb_depth")) * 2});
+        const saved = JSON.parse(localStorage.getItem(storageKey)) ??
+          {rows: Number(localStorage.getItem("zerk_mayatnik_rhomb_depth")) * 2};
+        // Preferences use the current rule. Shared scenes restore their recorded rule separately.
+        restore({...saved, lowerPairXor: pairwiseLowerByDefault || (saved.lowerPairXor ?? saved.zeroBottomTip) === true});
       } catch { /* Use default preferences. */ }
     }
     window.addEventListener("hashchange", () => {
