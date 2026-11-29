@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.103 */
+/* Ромбовый Маятник v0.104 */
 (() => {
   "use strict";
 
@@ -148,6 +148,7 @@
   ]).buffer);
   const regionInks = [null];
   const regionBaseInks = new Uint32Array(new Uint8Array([
+    // One uses red and green. Zero uses blue and black.
     255, 74, 74, 255, 160, 12, 24, 255,
     102, 245, 112, 255, 21, 119, 45, 255,
     111, 164, 255, 255, 23, 63, 172, 255,
@@ -166,7 +167,7 @@
   let showBitDigits = false;
   let showBitContours = false, showCellContours = false, showContourFill = false;
   let showDiagonalFill = false, diagonalColors;
-  let contourRegions, contourParents, contourShades, contourMembers;
+  let contourRegions, contourParents, contourShades, contourLinks;
   let overviewNavigation;
   let gifFullCycle = false;
   let gifControlsDirty = true;
@@ -2137,23 +2138,12 @@
     return {start, end, origin, firstRow, lastRow, firstColumn, lastColumn};
   }
 
-  function regionShadeByBit(row, col, bit) {
-    return bit === 1 ? 1 : 2;
+  function cellEdgeShadeByBit(bit) {
+    return bit === 1 ? 1 : 3;
   }
 
-  function addRegionInk(shade) {
-    if (regionInks[shade]) return;
-    // Keep extra shades in the red, green, blue and neutral families.
-    const family = (shade - 1) % 4;
-    const variation = Math.floor((shade - 1) / 4);
-    const lightness = 12 + (variation * 17 % 59);
-    const hue = [0, 130, 222, 0][family];
-    const saturation = family === 3 ? 0 : 67;
-    swatch.fillStyle = `hsl(${hue} ${saturation}% ${Math.min(93, lightness + 24)}%)`;
-    swatch.fillRect(0, 0, 1, 1);
-    swatch.fillStyle = `hsl(${hue} ${saturation}% ${lightness}%)`;
-    swatch.fillRect(1, 0, 1, 1);
-    regionInks[shade] = new Uint32Array(swatch.getImageData(0, 0, 2, 1).data.buffer);
+  function diagonalShadeByBit(bit) {
+    return bit === 1 ? 1 : 2;
   }
 
   function touchesAtCorner(a, b, c, d) {
@@ -2161,20 +2151,22 @@
   }
 
   function contourRegionShade(raster, scale, diagonal = false) {
+    const baseShade = diagonal ? diagonalShadeByBit : cellEdgeShadeByBit;
+    const fallbackShade = (_row, _col, bit) => baseShade(bit);
     const {start, end, origin} = fieldColumns();
     let left = start, right = end;
     let top = Math.max(0, firstPaintedRow), bottom = Math.min(field.H, endPaintedRow);
     if ((right - left) * (bottom - top) > contourCellBudget) {
       // Bound the memory used to label regions on very large fields.
       const visible = visibleFieldCells(raster, scale);
-      if (!visible) return regionShadeByBit;
+      if (!visible) return fallbackShade;
       left = Math.max(left, visible.firstColumn - 1);
       right = Math.min(right, visible.lastColumn + 1);
       top = Math.max(top, visible.firstRow - 1);
       bottom = Math.min(bottom, visible.lastRow + 1);
     }
     const count = (right - left) * (bottom - top);
-    if (right <= left || bottom <= top || count > contourCellBudget) return regionShadeByBit;
+    if (right <= left || bottom <= top || count > contourCellBudget) return fallbackShade;
     const key = [frame, start, end, left, right, top, bottom, origin, diagonal].join("/");
     if (contourRegions?.field === field && contourRegions.key === key) return contourRegions.shadeAt;
 
@@ -2183,17 +2175,17 @@
       const capacity = Math.min(contourCellBudget, Math.max(count, 2 * (contourParents?.length ?? 0)));
       try {
         const parents = new Int32Array(capacity);
-        const shades = new Uint16Array(capacity);
-        const members = new Int32Array(capacity);
+        const shades = new Uint8Array(capacity);
+        const links = new Int32Array(capacity);
         contourParents = parents;
         contourShades = shades;
-        contourMembers = members;
+        contourLinks = links;
       } catch (error) {
         if (!(error instanceof RangeError)) throw error;
-        return regionShadeByBit;
+        return fallbackShade;
       }
     }
-    const parents = contourParents, shades = contourShades, nextMember = contourMembers;
+    const parents = contourParents, shades = contourShades, links = contourLinks;
     shades.fill(0, 0, count);
     const {W, val} = field;
     const bitAt = (row, col) => val[row * W + sourceColumn(col + origin, W)];
@@ -2224,70 +2216,119 @@
       }
     }
 
-    // List the cells of each side-connected region so it can check all neighbors at once.
-    nextMember.fill(-1, 0, count);
     for (let index = 0; index < count; index++) {
-      if (parents[index] < 0) continue;
-      const root = find(index);
-      if (root === index) continue;
-      nextMember[index] = nextMember[root];
-      nextMember[root] = index;
+      if (parents[index] >= 0) find(index);
     }
-
     shades.fill(0, 0, count);
-    const seenShade = [], seenCorner = [];
-    function colorRegion(row, col) {
-      const root = parents[(row - top) * stride + col - left];
-      if (root < 0 || shades[root]) return;
-      const stamp = root + 1;
-      for (let member = root; member >= 0; member = nextMember[member]) {
-        const x = member % stride, y = (member - x) / stride;
-        const fromX = Math.max(0, x - 1), toX = Math.min(stride - 1, x + 1);
-        const fromY = Math.max(0, y - 1), toY = Math.min(bottom - top - 1, y + 1);
-        for (let neighborY = fromY; neighborY <= toY; neighborY++) {
-          for (let neighborX = fromX; neighborX <= toX; neighborX++) {
-            const other = parents[neighborY * stride + neighborX];
-            const color = other < 0 ? 0 : shades[other];
-            if (!color) continue;
-            if (diagonal && neighborX !== x && neighborY !== y) {
-              const first = bitAt(top + y, left + x);
-              const second = bitAt(top + neighborY, left + neighborX);
-              const sideX = bitAt(top + y, left + neighborX);
-              const sideY = bitAt(top + neighborY, left + x);
-              const sharedCorner = touchesAtCorner(first, sideX, sideY, second);
-              const separatedByDiagonal = first !== second && sideX < 0 && sideY < 0;
-              if (!sharedCorner && !separatedByDiagonal) continue;
-              seenCorner[color] = stamp;
-            }
-            seenShade[color] = stamp;
-          }
-        }
-      }
-      let shade = regionShadeByBit(row, col, bitAt(row, col));
-      if (diagonal) {
-        const other = 3 - shade;
-        const penalty = color => 2 * Number(seenCorner[color] === stamp) + Number(seenShade[color] === stamp);
-        if (penalty(other) < penalty(shade)) shade = other;
-      } else {
-        if (seenShade[shade] === stamp) {
-          shade = 1;
-          while (seenShade[shade] === stamp) shade++;
-        }
-        addRegionInk(shade);
-      }
-      shades[root] = shade;
-    }
+
     const center = clamp(Math.floor((start + end - 1) / 2), left, right - 1);
     const extra = Math.max(center - left, right - center - 1);
-    for (let row = top; row < bottom; row++) {
-      colorRegion(row, center);
-      for (let offset = 1; offset <= extra; offset++) {
-        if (center - offset >= left) colorRegion(row, center - offset);
-        if (center + offset < right) colorRegion(row, center + offset);
+    function visitFromCenter(firstRow, visit) {
+      for (let row = firstRow; row < bottom; row++) {
+        visit(row, center);
+        for (let offset = 1; offset <= extra; offset++) {
+          if (center - offset >= left) visit(row, center - offset);
+          if (center + offset < right) visit(row, center + offset);
+        }
       }
     }
+
+    function assignCellEdgeShades() {
+      for (let index = 0; index < count; index++) {
+        if (parents[index] === index) links[index] = index << 1;
+      }
+
+      // Bit zero in each link says whether the two regions use opposite colors of their pair.
+      function findLink(index) {
+        const link = links[index];
+        const parent = link >> 1;
+        if (index === parent) return link;
+        return links[index] = findLink(parent) ^ (link & 1);
+      }
+
+      function separate(firstRegion, secondRegion) {
+        const firstLink = findLink(firstRegion), secondLink = findLink(secondRegion);
+        const first = firstLink >> 1, second = secondLink >> 1;
+        // A contradictory contact would require a third color. Keep the earlier choices.
+        if (first === second) return;
+        const parity = (firstLink ^ secondLink ^ 1) & 1;
+        if (shades[first] < shades[second]) {
+          links[first] = (second << 1) | parity;
+        } else {
+          links[second] = (first << 1) | parity;
+          if (shades[first] === shades[second]) shades[first]++;
+        }
+      }
+
+      visitFromCenter(top + 1, (row, col) => {
+        const bit = bitAt(row, col);
+        if (bit < 0 || bitAt(row - 1, col) === bit) return;
+        const index = (row - top) * stride + col - left;
+        if (col > left && bitAt(row - 1, col - 1) === bit && bitAt(row, col - 1) !== bit) {
+          separate(parents[index], parents[index - stride - 1]);
+        }
+        if (col + 1 < right && bitAt(row - 1, col + 1) === bit && bitAt(row, col + 1) !== bit) {
+          separate(parents[index], parents[index - stride + 1]);
+        }
+      });
+
+      shades.fill(0, 0, count);
+      visitFromCenter(top, (row, col) => {
+        const root = parents[(row - top) * stride + col - left];
+        if (root < 0 || shades[root]) return;
+        const link = findLink(root), group = link >> 1, parity = link & 1;
+        if (!shades[group]) shades[group] = cellEdgeShadeByBit(bitAt(row, col)) + parity;
+        shades[root] = 1 + ((shades[group] - 1) ^ parity);
+      });
+    }
+
+    function assignDiagonalShades() {
+      // List the cells of each side-connected region to check all of its neighbors at once.
+      links.fill(-1, 0, count);
+      for (let index = 0; index < count; index++) {
+        const root = parents[index];
+        if (root < 0 || root === index) continue;
+        links[index] = links[root];
+        links[root] = index;
+      }
+      const seenShade = [], seenCorner = [];
+      visitFromCenter(top, (row, col) => {
+        const root = parents[(row - top) * stride + col - left];
+        if (root < 0 || shades[root]) return;
+        const stamp = root + 1;
+        for (let member = root; member >= 0; member = links[member]) {
+          const x = member % stride, y = (member - x) / stride;
+          const fromX = Math.max(0, x - 1), toX = Math.min(stride - 1, x + 1);
+          const fromY = Math.max(0, y - 1), toY = Math.min(bottom - top - 1, y + 1);
+          for (let neighborY = fromY; neighborY <= toY; neighborY++) {
+            for (let neighborX = fromX; neighborX <= toX; neighborX++) {
+              const other = parents[neighborY * stride + neighborX];
+              const color = other < 0 ? 0 : shades[other];
+              if (!color) continue;
+              if (neighborX !== x && neighborY !== y) {
+                const first = bitAt(top + y, left + x);
+                const second = bitAt(top + neighborY, left + neighborX);
+                const sideX = bitAt(top + y, left + neighborX);
+                const sideY = bitAt(top + neighborY, left + x);
+                const sharedCorner = touchesAtCorner(first, sideX, sideY, second);
+                const separatedByDiagonal = first !== second && sideX < 0 && sideY < 0;
+                if (!sharedCorner && !separatedByDiagonal) continue;
+                seenCorner[color] = stamp;
+              }
+              seenShade[color] = stamp;
+            }
+          }
+        }
+        const shade = diagonalShadeByBit(bitAt(row, col)), other = 3 - shade;
+        const penalty = color => 2 * Number(seenCorner[color] === stamp) + Number(seenShade[color] === stamp);
+        shades[root] = penalty(other) < penalty(shade) ? other : shade;
+      });
+    }
+
+    if (diagonal) assignDiagonalShades();
+    else assignCellEdgeShades();
     const shadeAt = (row, col, bit) => row < top || row >= bottom || col < left || col >= right
-      ? regionShadeByBit(row, col, bit) : shades[parents[(row - top) * stride + col - left]];
+      ? baseShade(bit) : shades[parents[(row - top) * stride + col - left]];
     contourRegions = {field, key, shadeAt};
     return shadeAt;
   }
@@ -4440,7 +4481,7 @@
     redraw();
   });
   function updateContourView() {
-    if (!showCellContours && !showDiagonalFill) contourRegions = contourParents = contourShades = contourMembers = null;
+    if (!showCellContours && !showDiagonalFill) contourRegions = contourParents = contourShades = contourLinks = null;
     syncEdgeButtons();
     save();
     redraw();
