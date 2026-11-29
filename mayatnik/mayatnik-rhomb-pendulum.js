@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.121 */
+/* Ромбовый Маятник v0.123 */
 (() => {
   "use strict";
 
@@ -985,6 +985,7 @@
       val[i] = MAYATNIK.accumulateBit(val[i], contribution, mode);
     }
 
+    const pairInversion = Number(mode === "xnor");
     for (let r = depth - 2; r >= 0; r--) {
       const row = (upperTop + r) * W;
       const left = upperColumn - r;
@@ -995,7 +996,7 @@
       const offset = fromLowerBase ? shift : 0;
       let prefix = 0;
       for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
-        const contribution = lowerPairXor ? neighboringXor(parents, parentRow, c + offset, W)
+        const contribution = lowerPairXor ? neighboringXor(parents, parentRow, c + offset, W) ^ pairInversion
           : (prefix ^= c > 0 && val[parentRow + c - 1] === 1);
         const i = row + c;
         val[i] = MAYATNIK.accumulateBit(val[i], contribution, mode);
@@ -1043,6 +1044,7 @@
     }
 
     if (lowerPairXor) {
+      const pairInversion = Number(mode === "xnor");
       for (let r = firstNarrow; r < rows; r++) {
         const first = r === firstNarrow;
         const row = (lowerTop + r) * W;
@@ -1054,7 +1056,8 @@
         const right = Math.min(lowerColumn + radius, W - 1);
         for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
           const i = row + c;
-          val[i] = MAYATNIK.accumulateBit(val[i], neighboringXor(parents, parentRow, c + offset, W), mode);
+          const contribution = neighboringXor(parents, parentRow, c + offset, W) ^ pairInversion;
+          val[i] = MAYATNIK.accumulateBit(val[i], contribution, mode);
         }
       }
       return;
@@ -3861,7 +3864,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "121");
+      url.searchParams.set("v", "123");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4226,7 +4229,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "121");
+      url.searchParams.set("v", "123");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground}));
       url.hash = hash.toString();
