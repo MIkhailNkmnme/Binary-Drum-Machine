@@ -1,4 +1,4 @@
-/* Раскраска Ромбового Маятника v0.011 */
+/* Раскраска Ромбового Маятника v0.012 */
 (() => {
   "use strict";
 
@@ -111,24 +111,23 @@
       }
     }
 
-    function update(values, mode = "patterns", firstRow = 0) {
-      marks.fill(0);
-      if (mode === "patterns") {
-        for (const axis of axes) markSymmetricPatterns(values, axis, firstRow);
-        return marks;
-      }
+    function regionPainter(values, mode, firstRow, claim, followCopies = false) {
       const pending = [];
       const move = (cell, dx, dy) => {
         const c = cell.c + dx, r = cell.r + dy;
         return c >= 0 && c < W && r >= firstRow && r < H ? {c, r} : null;
       };
-      // Reuse the same visited mask for every seed across the joined field.
       function flood({seed, match, neighbours}) {
         const enqueue = cell => {
-          const index = cell.r * W + cell.c;
-          if ((marks[index >> 3] & (1 << (index & 7))) || !match(cell)) return;
-          mark(index);
+          const {c, r} = cell;
+          if (!match(cell) || !claim(c, r)) return;
+          const index = r * W + c;
           pending.push(index);
+          // A colored source cell can also have neighbors at the displayed seams.
+          if (followCopies) {
+            if (c >= sourceWidth) pending.push(index - sourceWidth);
+            if (c + sourceWidth < W) pending.push(index + sourceWidth);
+          }
         };
         enqueue(seed);
         while (pending.length) {
@@ -136,47 +135,63 @@
           neighbours({c: index % W, r: Math.floor(index / W)}, enqueue);
         }
       }
+      if (mode === "bit") return claim;
+      return (column, r, bit) => window.MayatnikCellArea.select({
+        seed: {c: column, r}, bit, mode, topology: "square", move, flood,
+        match: cell => valueAt(values, cell.c, cell.r) === bit
+      });
+    }
+
+    function update(values, mode = "patterns", firstRow = 0) {
+      marks.fill(0);
+      if (mode === "patterns") {
+        for (const axis of axes) markSymmetricPatterns(values, axis, firstRow);
+        return marks;
+      }
+      const spread = regionPainter(values, mode, firstRow, (column, row) => {
+        const index = row * W + column;
+        if (hasMark(marks, index)) return false;
+        mark(index);
+        return true;
+      });
       for (const column of seedColumns) {
-        for (let r = firstRow; r < H; r++) {
-          const index = r * W + column;
-          const bit = valueAt(values, column, r);
-          if (bit < 0 || (marks[index >> 3] & (1 << (index & 7)))) continue;
-          if (mode === "bit") mark(index);
-          else window.MayatnikCellArea.select({
-            seed: {c: column, r}, bit, mode, topology: "square", move, flood,
-            match: cell => valueAt(values, cell.c, cell.r) === bit
-          });
+        for (let row = firstRow; row < H; row++) {
+          const bit = valueAt(values, column, row);
+          if (bit >= 0 && !hasMark(marks, row * W + column)) spread(column, row, bit);
         }
       }
       return marks;
     }
 
-    function symmetricTransitions(values, firstRow, repeatMarked) {
+    function symmetricTransitions(values, mode, firstRow, repeatMarked) {
       // Two bits per source cell are enough for unpainted and either palette color.
       transitionColors ??= new Uint8Array(Math.ceil(sourceWidth * H / 4));
       transitionColors.fill(0);
-      for (const {seeds} of axes) {
-        const leftSeed = seeds[0], rightSeed = seeds.at(-1);
+      function isUnpainted(column, row) {
+        const sourceColumn = columns[column];
+        return !transitionColor(transitionColors, row * sourceWidth + sourceColumn) &&
+          !areaMarked(marks, row * W + column, column, W, sourceWidth) &&
+          !repeatMarked?.(row, sourceColumn);
+      }
+      let color = 1;
+      const spread = regionPainter(values, mode === "patterns" ? "corners" : mode, firstRow, (column, row) => {
+        if (!isUnpainted(column, row)) return false;
+        const index = row * sourceWidth + columns[column];
+        transitionColors[index >> 2] |= color << ((index & 3) * 2);
+        return true;
+      }, true);
+
+      for (const {position} of axes) {
+        const firstLeft = Math.floor(position) - 1;
+        const firstRight = Math.ceil(position);
         for (let row = firstRow; row < H; row++) {
-          const sourceRow = row * sourceWidth;
-          const displayRow = row * W;
-          let previousLeft = values[sourceRow + columns[leftSeed]];
-          let previousRight = values[sourceRow + columns[rightSeed]];
-          let color = 1;
-          for (let left = leftSeed - 1, right = rightSeed + 1; left >= 0 && right < W; left--, right++) {
-            const sourceLeft = columns[left], sourceRight = columns[right];
-            const indexLeft = sourceRow + sourceLeft, indexRight = sourceRow + sourceRight;
-            const bitLeft = values[indexLeft], bitRight = values[indexRight];
-            const pair = bitLeft >= 0 && bitRight >= 0 && previousLeft >= 0 && previousRight >= 0 &&
-              bitLeft !== previousLeft && bitRight !== previousRight;
-            if (bitLeft >= 0) previousLeft = bitLeft;
-            if (bitRight >= 0) previousRight = bitRight;
-            if (!pair || transitionColor(transitionColors, indexLeft) || transitionColor(transitionColors, indexRight) ||
-                areaMarked(marks, displayRow + left, left, W, sourceWidth) ||
-                areaMarked(marks, displayRow + right, right, W, sourceWidth) ||
-                repeatMarked?.(row, sourceLeft) || repeatMarked?.(row, sourceRight)) continue;
-            transitionColors[indexLeft >> 2] |= color << ((indexLeft & 3) * 2);
-            transitionColors[indexRight >> 2] |= color << ((indexRight & 3) * 2);
+          color = 1;
+          for (let left = firstLeft, right = firstRight; left >= 0 && right < W; left--, right++) {
+            const bit = valueAt(values, left, row);
+            if (bit < 0 || valueAt(values, right, row) !== bit ||
+                !isUnpainted(left, row) || !isUnpainted(right, row)) continue;
+            spread(left, row, bit);
+            spread(right, row, bit);
             color = 3 - color;
           }
         }

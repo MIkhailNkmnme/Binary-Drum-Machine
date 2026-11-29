@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.109 */
+/* Ромбовый Маятник v0.110 */
 (() => {
   "use strict";
 
@@ -1938,14 +1938,15 @@
 
   function updatePatternMarks(painter) {
     const firstRow = options.patternExcludeTop ? Math.min(field.H, firstPaintedRow + patternSkipRows) : 0;
-    const area = painter.update(field.val, patternArea?.value, firstRow);
+    const mode = patternArea?.value ?? "patterns";
+    const area = painter.update(field.val, mode, firstRow);
     if (!options.patternTransitions) return {area, transitions: null};
     let repeatMarked;
     if (options.markRepeats) {
       renderRhombs = sourceRhombs();
       repeatMarked = (row, column) => repeatTone(row, column) !== 0;
     }
-    return {area, transitions: painter.symmetricTransitions(field.val, firstRow, repeatMarked)};
+    return {area, transitions: painter.symmetricTransitions(field.val, mode, firstRow, repeatMarked)};
   }
 
   function overviewGeometry() {
