@@ -2361,6 +2361,7 @@
     if (!holder) return;
     const controls = byId("romb-controls").cloneNode(true);
     (controls.querySelector("#romb-view-group") || controls.querySelector("#romb-zen"))?.remove();
+    controls.querySelector(".romb-zoom-group")?.remove();
     controls.querySelector("#romb-pattern-colors").setAttribute("aria-controls", "romb-pattern-palette-coin");
     controls.querySelector('[data-romb-picker="romb-route"] summary')
       ?.setAttribute("aria-describedby", "romb-route-help-coin");
@@ -3465,10 +3466,11 @@
       }
     }
 
-    place(top, frameLabel, size.closest(".romb-size-group"), byId("romb-view-group") || enter, exit, pngStatus, cycleNote);
+    place(top, frameLabel, size.closest(".romb-size-group"), byId("romb-view-group") || enter,
+      squareButton?.closest(".romb-zoom-group"), exit, pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-route-group"), byId("romb-edge-group"));
-    place(display, byId("romb-paint-group"), squareButton?.closest(".commands"), byId("romb-gif-controls"));
+    place(display, byId("romb-paint-group"), byId("romb-gif-controls"));
     place(playback, play.closest(".romb-run-steps"));
     place(timeline, frameControl);
     let previousView, previousFocus, nativeZen = false, mode = 0;
@@ -3895,7 +3897,7 @@
     mountSelectPickers(root);
     mountCoinControls();
     mountPatternColorPickers(byId("romb-controls"));
-    const groups = root.querySelectorAll(":scope > #romb-controls > [data-romb-group], :scope > .romb-zoom-group");
+    const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]");
     window.MayatnikRhombGroups?.mount([...groups], "romb-groups-main");
     mountZen();
     mountScaleExample();

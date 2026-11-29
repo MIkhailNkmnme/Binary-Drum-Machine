@@ -1,6 +1,8 @@
 (() => {
   "use strict";
 
+  const layoutVersion = 2;
+
   function mount(groups, key) {
     let stored;
     try { stored = JSON.parse(localStorage.getItem(key)); } catch { /* Optional preferences. */ }
@@ -8,6 +10,11 @@
     const ids = name => new Set(Array.isArray(stored?.[name]) ? stored[name].filter(id => byId.has(id)) : []);
     const pinned = ids("pinned"), shut = ids("shut"), mini = ids("mini");
     const order = [...new Set([...ids("order"), ...byId.keys()])];
+    // The old order included the separate zoom group at the bottom of the page.
+    if (stored && stored.version !== layoutVersion && byId.has("zoom") && byId.has("view")) {
+      order.splice(order.indexOf("zoom"), 1);
+      order.splice(order.indexOf("view") + 1, 0, "zoom");
+    }
     let active = byId.has(stored?.active) ? stored.active : null;
     let dragged;
     let layoutRequest = 0;
@@ -32,7 +39,7 @@
     function save() {
       try {
         localStorage.setItem(key, JSON.stringify({
-          active, pinned: [...pinned], shut: [...shut], mini: [...mini], order
+          version: layoutVersion, active, pinned: [...pinned], shut: [...shut], mini: [...mini], order
         }));
       } catch { /* Optional preferences. */ }
     }

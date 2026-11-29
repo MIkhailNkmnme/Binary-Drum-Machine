@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.081</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.082</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
@@ -18,8 +18,8 @@
   <script defer src="mayatnik-cell-area.js?v=658"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=011"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=081"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=081"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=082"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=082"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -469,7 +469,7 @@
   <main id="rhomb-pendulum">
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=053">Инструкция</a>
+      <a href="romb-instruction.html?v=054">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -478,7 +478,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.081</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.082</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -555,6 +555,25 @@
           <button type="button" class="gz-half gz-h0" id="romb-zen" aria-pressed="false" aria-controls="romb-board" aria-keyshortcuts="Q" title="Дзен без кнопок. Возврат: Esc, Q или нажатие колёсика." aria-label="Дзен без кнопок">◇ Дзен</button>
           <button type="button" class="gz-half gz-h1" id="romb-zen-controls" aria-pressed="false" aria-controls="romb-board" title="Дзен с кнопками управления. Повторное нажатие возвращает обычный вид." aria-label="Дзен с кнопками">▦ Кнопки</button>
         </div>
+      </div>
+      <div class="romb-control-group romb-zoom-group" data-romb-group="zoom" role="group" aria-label="Масштаб поля">
+        <div class="romb-group-title" data-icon="−">Масштаб</div>
+        <button type="button" class="gz-hx" id="romb-exact" title="Одна клетка на один физический пиксель" aria-label="Масштаб один к одному">
+          <span class="gz-nm">1/1</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-reduced-zoom" aria-pressed="false" title="Разрешить масштаб меньше 1:1 и сравнение под полем" aria-label="Разрешить масштаб меньше 1:1">
+          <span class="gz-nm">&lt; 1/1</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-plain-zoom" aria-pressed="false" aria-label="Уменьшить текущее поле без сравнения"
+          title="Уменьшить текущее поле на один шаг, в том числе ниже 1:1. Без построения сравнения. Масштаб указан красным.">
+          <span class="gz-ic" aria-hidden="true">−</span><span class="gz-nm">Уменьшить</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-fit" title="Подобрать масштаб по ширине страницы или размеру окна в Дзене" aria-label="Вписать рисунок">
+          <span class="gz-ic" aria-hidden="true">↔</span><span class="gz-nm">Вписать</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-square" aria-pressed="false" title="Повернуть поле на 45° влево. Вершина ромба станет верхним левым углом квадрата." aria-label="Повернуть ромб в квадрат">
+          <span class="gz-ic" aria-hidden="true">□</span><span class="gz-nm">Квадрат</span>
+        </button>
       </div>
       <div class="romb-control-group romb-gif-controls" data-romb-group="export" id="romb-gif-controls" role="group" aria-label="Сохранение PNG, GIF, видео 4K и ссылки">
         <div class="romb-group-title" data-icon="↗">Экспорт</div>
@@ -827,25 +846,6 @@
         <button id="romb-hub-field-background" type="button" class="gz-hx" aria-pressed="true" aria-controls="romb-board"
           title="Включить или выключить фон битового поля" aria-label="Фон битового поля"><span class="gz-nm">Фонъ</span></button>
       </div>
-    </div>
-    <div class="commands romb-control-group romb-zoom-group" data-romb-group="zoom" role="group" aria-label="Масштаб поля">
-      <div class="romb-group-title" data-icon="−">Масштаб</div>
-      <button type="button" class="gz-hx" id="romb-exact" title="Одна клетка на один физический пиксель" aria-label="Масштаб один к одному">
-        <span class="gz-nm">1/1</span>
-      </button>
-      <button type="button" class="gz-hx" id="romb-reduced-zoom" aria-pressed="false" title="Разрешить масштаб меньше 1:1 и сравнение под полем" aria-label="Разрешить масштаб меньше 1:1">
-        <span class="gz-nm">&lt; 1/1</span>
-      </button>
-      <button type="button" class="gz-hx" id="romb-plain-zoom" aria-pressed="false" aria-label="Уменьшить текущее поле без сравнения"
-        title="Уменьшить текущее поле на один шаг, в том числе ниже 1:1. Без построения сравнения. Масштаб указан красным.">
-        <span class="gz-ic" aria-hidden="true">−</span><span class="gz-nm">Уменьшить</span>
-      </button>
-      <button type="button" class="gz-hx" id="romb-fit" title="Подобрать масштаб по ширине страницы или размеру окна в Дзене" aria-label="Вписать рисунок">
-        <span class="gz-ic" aria-hidden="true">↔</span><span class="gz-nm">Вписать</span>
-      </button>
-      <button type="button" class="gz-hx" id="romb-square" aria-pressed="false" title="Повернуть поле на 45° влево. Вершина ромба станет верхним левым углом квадрата." aria-label="Повернуть ромб в квадрат">
-        <span class="gz-ic" aria-hidden="true">□</span><span class="gz-nm">Квадрат</span>
-      </button>
     </div>
     <p id="romb-png-status" class="progress" role="status" hidden></p>
     <div class="romb-combine-controls" role="group" aria-label="Совмещение ромбов">
