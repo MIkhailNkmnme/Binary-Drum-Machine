@@ -36,3 +36,5 @@ ffmpeg -f rawvideo -pixel_format rgba -video_size 2048x1024 -framerate 6 \
 Параметры сцены и измерения для синтеза сохранены в файле [frames.json](frames.json). SHA-256 итогового MP4 `aa6b64ae539cd23b51c61ba5b312607e6bac8618ebdbade7e7fdc31d2b7373f9`.
 
 [Мастер MP4, отдельная дорожка WAV и финальный кадр](https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-hub-3968-2026-11-29).
+
+2026-11-29 · МАЯ-789. [Ромбовый Маятник · До кадра 3968 | Музыка из битов · 4K](https://youtu.be/p6DduT6EyPA) опубликован в открытом доступе на Binary Drum Machine (Zerkalius). Studio завершила обработку и проверки без нарушений. Публичный YouTube oEmbed вернул HTTP 200, название и канал совпали.
