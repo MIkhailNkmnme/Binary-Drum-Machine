@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.090 */
+/* Ромбовый Маятник v0.091 */
 (() => {
   "use strict";
 
@@ -9,6 +9,7 @@
   const fieldStage = byId("romb-field-stage");
   const overview = byId("romb-overview");
   const overviewCanvas = byId("romb-overview-canvas");
+  const overviewWindow = byId("romb-overview-window");
   const overviewButton = byId("romb-overview-toggle");
   const wheelZoomZone = byId("romb-wheel-zone");
   const comparison = byId("romb-comparison");
@@ -125,6 +126,7 @@
   const coinView = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, locked: false, area: null}};
   let zoomMode = "fixed";
   let showOverview = true, overviewImage, overviewWords, overviewSamples;
+  let overviewNavigation;
   let gifFullCycle = false;
   let gifControlsDirty = true;
   const gifRange = [0, 64];
@@ -1826,6 +1828,96 @@
     paintFieldGuides(overviewContext, raster.x, raster.y, scale, 0.65, styles);
   }
 
+  function syncOverviewWindow(map, rect, bounds, x, y, w, h, scale, fullHeight) {
+    if (!map || !overviewWindow) {
+      overviewNavigation = null;
+      return;
+    }
+    const visible = {
+      left: Math.max(bounds.left, (Math.max(0, -rect.left) * w / rect.width - x) / scale),
+      right: Math.min(bounds.right, (Math.min(rect.width, document.documentElement.clientWidth - rect.left) * w / rect.width - x) / scale),
+      top: Math.max(bounds.top, (Math.max(0, -rect.top) * h / rect.height - y) / scale),
+      bottom: Math.min(bounds.bottom, (Math.min(rect.height, innerHeight - rect.top) * h / rect.height - y) / scale)
+    };
+    overviewWindow.hidden = visible.left >= visible.right || visible.top >= visible.bottom;
+    if (overviewWindow.hidden) {
+      overviewNavigation = null;
+      return;
+    }
+    const left = clamp((map.x + visible.left * map.scale) / map.w, 0, 1);
+    const right = clamp((map.x + visible.right * map.scale) / map.w, 0, 1);
+    const top = clamp((map.y + visible.top * map.scale) / map.h, 0, 1);
+    const bottom = clamp((map.y + visible.bottom * map.scale) / map.h, 0, 1);
+    const inset = [top, 1 - right, 1 - bottom, left].map(value => (100 * value).toFixed(4) + "%").join(" ");
+    if (overviewWindow.style.getPropertyValue("--romb-overview-inset") !== inset) {
+      overviewWindow.style.setProperty("--romb-overview-inset", inset);
+    }
+    overviewNavigation = {map, visible, bounds, fullHeight, cssScale: scale * rect.height / h,
+      visibleRows: Math.min(innerHeight, rect.height) * h / (scale * rect.height)};
+  }
+
+  function mountOverviewNavigation() {
+    if (!overviewWindow) return;
+    let drag;
+    function anchor() {
+      const navigation = overviewNavigation;
+      if (!navigation) return null;
+      const {bounds, visible, cssScale} = navigation;
+      const pageTop = scrollY + fieldBoard.getBoundingClientRect().top;
+      return {...navigation, x: view.x, y: view.y, pageTop, scrollTop: pageTop + (visible.top - bounds.top) * cssScale};
+    }
+    function pan(start, dx, dy) {
+      view.x = start.x + dx;
+      if (start.fullHeight) {
+        if (dy || start.scrolled) {
+          const rows = start.bounds.bottom - start.bounds.top;
+          const limit = start.pageTop + Math.max(0, rows - start.visibleRows) * start.cssScale;
+          const top = clamp(start.scrollTop + dy * start.cssScale, start.pageTop, limit);
+          if (scrollY >= start.pageTop || top > start.pageTop) {
+            if (Math.abs(top - scrollY) >= 0.5) window.scrollTo({top, behavior: "instant"});
+            start.scrolled = true;
+          }
+        }
+      } else view.y = start.y + dy;
+      redraw();
+    }
+
+    overviewWindow.addEventListener("pointerdown", event => {
+      if (event.button !== 0 || drag) return;
+      const start = anchor();
+      if (!start) return;
+      const rect = overviewCanvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const {w, h, scale} = start.map;
+      drag = {start, pointer: event.pointerId, x: event.clientX, y: event.clientY,
+        unitsX: w / (rect.width * scale), unitsY: h / (rect.height * scale)};
+      overviewWindow.setPointerCapture(event.pointerId);
+      overviewCanvas.parentElement.style.setProperty("--romb-overview-drag-top", rect.top + "px");
+      overviewWindow.dataset.dragging = "";
+      overviewWindow.focus({preventScroll: true});
+      event.preventDefault();
+    });
+    overviewWindow.addEventListener("pointermove", event => {
+      if (event.pointerId !== drag?.pointer) return;
+      pan(drag.start, (event.clientX - drag.x) * drag.unitsX, (event.clientY - drag.y) * drag.unitsY);
+    });
+    overviewWindow.addEventListener("lostpointercapture", event => {
+      if (event.pointerId !== drag?.pointer) return;
+      drag = null;
+      delete overviewWindow.dataset.dragging;
+    });
+    overviewWindow.addEventListener("keydown", event => {
+      const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
+      const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
+      if (!dx && !dy) return;
+      const start = anchor();
+      if (!start) return;
+      const {left, right, top, bottom} = start.visible;
+      pan(start, dx * (right - left) / 8, dy * (bottom - top) / 8);
+      event.preventDefault();
+    });
+  }
+
   function paint() {
     if (hubFour) {
       hubRenderer?.render(field, branches[1].column, branches[0].column, hubAxes && frame > 0, hubVertical);
@@ -1888,6 +1980,7 @@
     paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
     paintOverview(overviewFrame, marks, styles);
+    syncOverviewWindow(overviewFrame, rect, bounds, x, y, w, h, scale, fullHeight);
     if (!zen && !hubScene) paintCombined();
 
     updateLabels(scale, compare ? selectedScale : null);
@@ -3475,7 +3568,7 @@
     }
 
     let wheelDistance = 0;
-    element.addEventListener("wheel", event => {
+    function wheelZoom(event) {
       const rect = element.getBoundingClientRect();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
       const delta = event.deltaY * unit;
@@ -3490,7 +3583,9 @@
       const factor = wheelDistance < 0 ? 2 : wheelDistance > 0 ? 0.5 : 1;
       wheelDistance = 0;
       zoomBy(factor, event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2, true);
-    }, {passive: false});
+    }
+    element.addEventListener("wheel", wheelZoom, {passive: false});
+    if (element === canvas) overviewWindow?.addEventListener("wheel", wheelZoom, {passive: false});
     element.addEventListener("keydown", event => {
       if (canEditGifCrop(camera)) {
         const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
@@ -3673,6 +3768,7 @@
   }
 
   const {zoomTo, zoomBy, fitView} = bindViewport(canvas, view, projectedBounds, fit);
+  mountOverviewNavigation();
   canvas.addEventListener("pointerenter", paintScrollSide);
   canvas.addEventListener("pointermove", paintScrollSide);
   for (const type of ["pointerleave", "pointercancel"]) {

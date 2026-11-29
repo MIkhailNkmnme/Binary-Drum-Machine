@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.090</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.091</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
@@ -20,7 +20,7 @@
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=088"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=090"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=091"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -309,10 +309,22 @@
       width: var(--gz-w); z-index: 2; pointer-events: none;
     }
     #romb-overview[hidden] { display: none; }
-    .romb-board #romb-overview-canvas {
-      position: sticky; top: 8px; display: block; width: 100%; height: var(--romb-overview-height, 1px);
+    #romb-overview-map {
+      position: sticky; top: 8px; height: var(--romb-overview-height, 1px); overflow: hidden;
       margin-block: 8px; background: #0b1620;
     }
+    #romb-overview-map:has(#romb-overview-window[data-dragging]) {
+      position: fixed; top: var(--romb-overview-drag-top); right: var(--page-gutter);
+      width: var(--gz-w); margin: 0;
+    }
+    .romb-board #romb-overview-canvas { display: block; width: 100%; height: 100%; }
+    #romb-overview-window {
+      position: absolute; inset: var(--romb-overview-inset); min-width: 2px; min-height: 2px;
+      border: 1px solid #fff0b5; box-shadow: inset 0 0 0 1px #07131e, 0 0 0 1px #07131e;
+      background: #fff0b514; pointer-events: auto; touch-action: none; cursor: grab;
+    }
+    #romb-overview-window:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
+    #romb-overview-window[data-dragging] { cursor: grabbing; }
     #romb-wheel-zone {
       position: absolute; inset-inline: 0; top: 0; width: var(--romb-center-width);
       height: 0; margin-inline: auto; pointer-events: none;
@@ -562,7 +574,7 @@
   <main id="rhomb-pendulum">
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=061">Инструкция</a>
+      <a href="romb-instruction.html?v=062">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -571,7 +583,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.090</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.091</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -903,7 +915,11 @@
       <div id="romb-field-stage">
         <canvas id="romb-field" tabindex="0" role="img" aria-label="Битовое поле ромбового Маятника" aria-describedby="romb-frame romb-zoom-help"></canvas>
         <div id="romb-overview" hidden>
-          <canvas id="romb-overview-canvas" role="img" aria-label="Уменьшенная копия всего поля"></canvas>
+          <div id="romb-overview-map">
+            <canvas id="romb-overview-canvas" role="img" aria-label="Уменьшенная копия всего поля"></canvas>
+            <div id="romb-overview-window" role="group" tabindex="0" hidden
+              aria-label="Видимая область поля. Перетащите рамку или нажмите стрелки, чтобы переместить поле."></div>
+          </div>
         </div>
         <div id="romb-wheel-zone" aria-hidden="true"></div>
         <button type="button" class="gz-hx" id="romb-zen-exit" aria-keyshortcuts="Escape Q" title="Вернуть меню · Esc или Q" aria-label="Выйти из режима Дзен" hidden>
