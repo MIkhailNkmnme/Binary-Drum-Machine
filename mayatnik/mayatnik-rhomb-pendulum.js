@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.066 */
+/* Ромбовый Маятник v0.067 */
 (() => {
   "use strict";
 
@@ -2611,13 +2611,11 @@
   function loadShareScene() {
     try {
       const scene = readShareScene();
-      if (scene) {
+      if (scene && hubScene) {
         let preferences;
-        if (hubScene) {
-          try { preferences = JSON.parse(localStorage.getItem(storageKey)); } catch { /* Optional preferences. */ }
-        }
-        restore({...scene.settings, ...preferences});
-      }
+        try { preferences = JSON.parse(localStorage.getItem(storageKey)); } catch { /* Optional preferences. */ }
+        restore({...scene.settings, patternArea: "sides", ...preferences});
+      } else if (scene) restore(scene.settings);
       return scene;
     } catch (error) {
       showShareStatus("Ссылка не открыта · " + (error.message || String(error)));
@@ -3603,6 +3601,18 @@
     controls.firstElementChild.append(edgeButtons.patternColors, patternPalette);
     controls.append(frameLabel, frameControl);
     controls.hidden = false;
+    const fieldBackgroundButton = byId("romb-hub-field-background");
+    const fieldBackgroundKey = "zerk_hub_rhomb_field_background";
+    function setFieldBackground(enabled) {
+      fieldBoard.classList.toggle("romb-field-without-background", !enabled);
+      fieldBackgroundButton.setAttribute("aria-pressed", String(enabled));
+    }
+    try { setFieldBackground(localStorage.getItem(fieldBackgroundKey) !== "off"); } catch { /* Optional preferences. */ }
+    fieldBackgroundButton.addEventListener("click", () => {
+      const enabled = fieldBackgroundButton.getAttribute("aria-pressed") !== "true";
+      setFieldBackground(enabled);
+      try { localStorage.setItem(fieldBackgroundKey, enabled ? "on" : "off"); } catch { /* Optional preferences. */ }
+    });
     window.addEventListener("message", event => {
       if (event.source !== window.parent || event.origin !== location.origin || event.data?.type !== "zerk-hub-rhomb-scene") return;
       const active = event.data.active === true;
