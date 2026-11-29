@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.101 */
+/* Ромбовый Маятник v0.102 */
 (() => {
   "use strict";
 
@@ -14,6 +14,7 @@
   const overviewButton = byId("romb-overview-toggle");
   const bitDigitsButton = byId("romb-bit-digits");
   const bitContoursButton = byId("romb-bit-contours");
+  const contourFillButton = byId("romb-contour-fill");
   const wheelZoomZone = byId("romb-wheel-zone");
   const comparison = byId("romb-comparison");
   const averagePanel = byId("romb-average-panel");
@@ -140,6 +141,8 @@
   const [darkDigit, lightDigit, contourInk, secondContourInk] = new Uint32Array(new Uint8Array([
     7, 19, 30, 255, 255, 255, 255, 255, 255, 204, 100, 255, 119, 221, 255, 255
   ]).buffer);
+  const contourColors = [0, contourInk, secondContourInk];
+  const contourCellBudget = 4 * 1024 * 1024;
   const swatch = document.createElement("canvas").getContext("2d", {willReadFrequently: true});
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const view = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, locked: false, area: null}};
@@ -147,7 +150,8 @@
   let zoomMode = "fixed";
   let showOverview = true, overviewImage, overviewWords, overviewSamples;
   let showBitDigits = false;
-  let showBitContours = false;
+  let showBitContours = false, showContourFill = false;
+  let contourRegions, contourParents, contourShades;
   let overviewNavigation;
   let gifFullCycle = false;
   let gifControlsDirty = true;
@@ -300,6 +304,7 @@
     showOverview = saved.showOverview !== false;
     showBitDigits = saved.showBitDigits === true;
     showBitContours = saved.showBitContours === true;
+    showContourFill = saved.showContourFill === true;
     gifFullCycle = saved.gifFullCycle === true;
     view.gifCrop = restoreGifCrop(saved.gifCrop);
     coinView.gifCrop = restoreGifCrop(saved.coinGifCrop);
@@ -324,7 +329,7 @@
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
       patternSkipRows,
-      allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours,
+      allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
     };
@@ -558,6 +563,7 @@
   }
 
   function initializeRun() {
+    contourRegions = null;
     firstPaintedRow = field.H;
     endPaintedRow = 0;
     initializeMotion();
@@ -708,6 +714,7 @@
     overviewButton?.setAttribute("aria-pressed", String(showOverview));
     bitDigitsButton?.setAttribute("aria-pressed", String(showBitDigits));
     bitContoursButton?.setAttribute("aria-pressed", String(showBitContours));
+    contourFillButton?.setAttribute("aria-pressed", String(showContourFill));
     gifCropButton?.setAttribute("aria-pressed", String(view.gifCrop.enabled));
     syncGifCropLockButton(gifCropLockButton, view);
     for (const button of buildModeButtons) {
@@ -761,6 +768,7 @@
   }
 
   function buildPass(upperColumn, lowerColumn, mode, upperTop = 0, lowerTop = 0) {
+    contourRegions = null;
     const radius = depth - 1;
     const foldX = narrowHorizontal() && (Math.min(upperColumn, lowerColumn) < radius ||
       Math.max(upperColumn, lowerColumn) + radius >= field.W);
@@ -1246,6 +1254,7 @@
   }
 
   function restoreCheckpoint(at, checkpoint) {
+    contourRegions = null;
     const x = (field.W - checkpoint.width) / 2;
     const y = (field.H - checkpoint.height) / 2;
     if (x || y) {
@@ -1670,7 +1679,7 @@
     return displayed < 0 ? displayed + width : displayed >= width ? displayed - width : displayed;
   }
 
-  function paintSquareBits(x, y, scale, w, h, bounds, marks, output = words) {
+  function paintSquareBits(x, y, scale, w, h, bounds, marks, output = words, fillInk) {
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const displayWidth = end - start;
@@ -1679,7 +1688,7 @@
     const top = Math.max(0, Math.floor(y + bounds.top * scale));
     const bottom = Math.min(h, Math.ceil(y + bounds.bottom * scale));
     const step = Math.SQRT1_2 / scale;
-    const only = onlyPatternCells();
+    const only = !fillInk && onlyPatternCells();
     for (let py = top; py < bottom; py++) {
       const v = (py + .5 - y) * step;
       for (let px = left; px < right; px++) {
@@ -1691,6 +1700,10 @@
         const sourceIndex = row * W + col;
         const bit = val[sourceIndex];
         if (bit < 0) continue;
+        if (fillInk) {
+          output[py * w + px] = fillInk(row, displayed, bit);
+          continue;
+        }
         const displayColumn = displayed - start;
         const color = patternColor(marks, row * displayWidth + displayColumn, displayColumn, sourceIndex, displayWidth, W);
         if (!only || color >= 0) output[py * w + px] = colorWords[bitColor(bit, row, col, color)];
@@ -1872,7 +1885,7 @@
       y: (h - spanY * scale) / 2 - bounds.top * scale};
   }
 
-  function paintOverview(geometry, marks, styles) {
+  function paintOverview(geometry, marks, styles, fillInk) {
     if (!geometry) return;
     const {bounds, scale, w, h, x, y} = geometry;
     if (!overviewImage || overviewImage.width !== w || overviewImage.height !== h) {
@@ -1884,8 +1897,8 @@
     }
     overviewWords.fill(0);
     const raster = fieldRaster(x, y, scale, bounds);
-    if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, overviewWords);
-    else paintFlatBits(raster.x, raster.y, scale, w, h, marks, overviewWords, overviewSamples, raster.bounds);
+    if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, overviewWords, fillInk);
+    else paintFlatBits(raster.x, raster.y, scale, w, h, marks, overviewWords, overviewSamples, raster.bounds, fillInk);
     overviewContext.putImageData(overviewImage, 0, 0);
     paintFieldGuides(overviewContext, raster.x, raster.y, scale, 0.65, styles);
   }
@@ -2054,20 +2067,21 @@
 
     const x = Math.round(w / 2 - view.x * scale);
     const y = Math.round(h / 2 - view.y * scale);
-    const marks = livePatternMarks();
+    const marks = showContourFill ? null : livePatternMarks();
     words.fill(0);
     const raster = fieldRaster(x, y, scale, bounds);
-    if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks);
-    else paintFlatBits(raster.x, raster.y, scale, w, h, marks);
+    const fillInk = showContourFill ? contourFillInk(raster, scale) : null;
+    if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, words, fillInk);
+    else paintFlatBits(raster.x, raster.y, scale, w, h, marks, words, flatSamples, undefined, fillInk);
     if (compare && (averagePanel?.open || phasePanel?.open)) {
       paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
     }
-    if (showBitContours && scale >= contourMinScale) paintBitContours(raster, scale, marks);
+    if (showBitContours && scale >= contourMinScale) paintBitContours(raster, scale, marks, fillInk);
     if (showBitDigits && scale >= digitMinScale) paintFieldDigits(raster, scale);
     context.putImageData(pixels, 0, 0);
     paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
-    paintOverview(overviewFrame, marks, styles);
+    paintOverview(overviewFrame, marks, styles, fillInk);
     syncOverviewWindow(overviewFrame, rect, bounds, x, y, w, h, scale, fullHeight);
     if (!zen && !hubScene) paintCombined();
 
@@ -2090,14 +2104,132 @@
     return {start, end, origin, firstRow, lastRow, firstColumn, lastColumn};
   }
 
-  function paintBitContours(raster, scale, marks) {
+  function contourFillInk(raster, scale) {
+    const {start, end, origin} = fieldColumns();
+    let left = start, right = end;
+    let top = Math.max(0, firstPaintedRow), bottom = Math.min(field.H, endPaintedRow);
+    const defaultInk = (row, col, bit) => contourColors[2 - bit];
+    if ((right - left) * (bottom - top) > contourCellBudget) {
+      // Bound the memory used to label regions on very large fields.
+      const visible = visibleFieldCells(raster, scale);
+      if (!visible) return defaultInk;
+      left = Math.max(left, visible.firstColumn - 1);
+      right = Math.min(right, visible.lastColumn + 1);
+      top = Math.max(top, visible.firstRow - 1);
+      bottom = Math.min(bottom, visible.lastRow + 1);
+    }
+    const count = (right - left) * (bottom - top);
+    if (right <= left || bottom <= top || count > contourCellBudget) return defaultInk;
+    const key = [frame, start, end, left, right, top, bottom, origin].join("/");
+    if (contourRegions?.field === field && contourRegions.key === key) return contourRegions.ink;
+
+    const stride = right - left;
+    if (!contourParents || contourParents.length < count) {
+      contourParents = new Int32Array(count);
+      contourShades = new Uint8Array(count);
+    }
+    const parents = contourParents, shades = contourShades;
+    shades.fill(0, 0, count);
+    const {W, val} = field;
+    const bitAt = (row, col) => val[row * W + sourceColumn(col + origin, W)];
+
+    // The low bit records whether a region must use the opposite shade from its parent.
+    function find(index) {
+      const link = parents[index];
+      const parent = link >> 1;
+      if (index === parent) return link;
+      return parents[index] = find(parent) ^ (link & 1);
+    }
+
+    function join(a, b, opposite) {
+      const from = find(a), to = find(b);
+      const first = from >> 1, other = to >> 1;
+      if (first === other) return;
+      const parity = (from ^ to ^ opposite) & 1;
+      if (shades[first] < shades[other]) {
+        parents[first] = (other << 1) | parity;
+      } else {
+        parents[other] = (first << 1) | parity;
+        if (shades[first] === shades[other]) shades[first]++;
+      }
+    }
+
+    for (let row = top, index = 0; row < bottom; row++) {
+      for (let col = left; col < right; col++, index++) {
+        const bit = bitAt(row, col);
+        parents[index] = bit < 0 ? -1 : index << 1;
+        if (bit < 0) continue;
+        if (col > left && bitAt(row, col - 1) === bit) join(index, index - 1, 0);
+        if (row > top && bitAt(row - 1, col) === bit) join(index, index - stride, 0);
+      }
+    }
+
+    // Keep cells linked by sides in one region. Resolve diagonal contacts from the top and center first.
+    const center = clamp(Math.floor((start + end - 1) / 2), left, right - 1);
+    const extra = Math.max(center - left, right - center - 1);
+    function splitContact(row, col) {
+      const bit = bitAt(row, col);
+      if (bit < 0 || bitAt(row - 1, col) === bit) return;
+      const index = (row - top) * stride + col - left;
+      if (col > left && bitAt(row - 1, col - 1) === bit && bitAt(row, col - 1) !== bit) {
+        join(index, index - stride - 1, 1);
+      }
+      if (col + 1 < right && bitAt(row - 1, col + 1) === bit && bitAt(row, col + 1) !== bit) {
+        join(index, index - stride + 1, 1);
+      }
+    }
+    for (let row = top + 1; row < bottom; row++) {
+      splitContact(row, center);
+      for (let offset = 1; offset <= extra; offset++) {
+        if (center - offset >= left) splitContact(row, center - offset);
+        if (center + offset < right) splitContact(row, center + offset);
+      }
+    }
+
+    // Prefer different shades on a shared side whenever the diagonal constraints permit it.
+    for (let row = top, index = 0; row < bottom; row++) {
+      for (let col = left; col < right; col++, index++) {
+        const bit = bitAt(row, col);
+        if (bit < 0) continue;
+        if (col > left && bitAt(row, col - 1) === 1 - bit) join(index, index - 1, 1);
+        if (row > top && bitAt(row - 1, col) === 1 - bit) join(index, index - stride, 1);
+      }
+    }
+
+    // The unions are finished. Reuse the rank array for palette indices.
+    shades.fill(0, 0, count);
+    function seed(row, col) {
+      const index = (row - top) * stride + col - left;
+      if (parents[index] < 0) return;
+      const link = find(index);
+      const root = link >> 1;
+      if (!shades[root]) shades[root] = 1 + ((1 - bitAt(row, col)) ^ (link & 1));
+    }
+    for (let row = top; row < bottom; row++) {
+      seed(row, center);
+      for (let offset = 1; offset <= extra; offset++) {
+        if (center - offset >= left) seed(row, center - offset);
+        if (center + offset < right) seed(row, center + offset);
+      }
+    }
+    for (let index = 0; index < count; index++) {
+      const link = parents[index];
+      if (link >= 0) shades[index] = 1 + ((shades[link >> 1] - 1) ^ (link & 1));
+    }
+    const ink = (row, col, bit) => row < top || row >= bottom || col < left || col >= right
+      ? defaultInk(row, col, bit) : contourColors[shades[(row - top) * stride + col - left]];
+    contourRegions = {field, key, ink};
+    return ink;
+  }
+
+  function paintBitContours(raster, scale, marks, fillInk) {
     const visible = visibleFieldCells(raster, scale);
     if (!visible) return;
     const {width, height} = pixels;
     const {W, H, val} = field;
     const {x, y} = raster;
     const {start, end, origin, firstRow, lastRow, firstColumn, lastColumn} = visible;
-    const only = onlyPatternCells(), displayWidth = end - start;
+    const only = !fillInk && onlyPatternCells(), displayWidth = end - start;
     const square = options.square, axisScale = scale * (square ? Math.SQRT1_2 : 1);
 
     function bitAt(column, row) {
@@ -2156,17 +2288,20 @@
         column + dx * cornerInset, row + dy * cornerReach, ink);
     }
 
+    function drawContact(column, row, dx) {
+      const upper = column + (dx < 0 ? -1 : 0);
+      const lower = column + (dx > 0 ? -1 : 0);
+      const upperInk = fillInk ? fillInk(row - 1, upper, bitAt(upper, row - 1)) : contourInk;
+      const lowerInk = fillInk ? fillInk(row, lower, bitAt(lower, row)) : secondContourInk;
+      drawCorner(column, row, dx, -1, upperInk === lowerInk ? contourInk : upperInk);
+      drawCorner(column, row, -dx, 1, upperInk === lowerInk ? secondContourInk : lowerInk);
+    }
+
     function drawContacts(corners, row) {
       for (let offset = 0; offset < corners.length; offset++) {
         const contact = corners[offset], column = columnFrom + offset;
-        if (contact & 1) {
-          drawCorner(column, row, -1, -1, contourInk);
-          drawCorner(column, row, 1, 1, secondContourInk);
-        }
-        if (contact & 2) {
-          drawCorner(column, row, 1, -1, contourInk);
-          drawCorner(column, row, -1, 1, secondContourInk);
-        }
+        if (contact & 1) drawContact(column, row, -1);
+        if (contact & 2) drawContact(column, row, 1);
       }
     }
 
@@ -2293,7 +2428,7 @@
     return samples;
   }
 
-  function paintFlatBits(x, y, scale, w, h, marks, output = words, samples = flatSamples, area) {
+  function paintFlatBits(x, y, scale, w, h, marks, output = words, samples = flatSamples, area, fillInk) {
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const left = Math.max(start, area?.left ?? start), right = Math.min(end, area?.right ?? end);
@@ -2305,7 +2440,7 @@
     const firstY = Math.max(0, Math.ceil(y + top * scale - 0.5));
     const lastY = Math.min(h, Math.ceil(y + bottom * scale - 0.5));
     const searchPixel = marks && scale < 1;
-    const only = onlyPatternCells();
+    const only = !fillInk && onlyPatternCells();
     for (let px = firstX; px < lastX; px++) {
       const displayed = clamp(Math.floor((px + 0.5 - x) / scale), left, right - 1);
       const col = sourceColumn(displayed + origin, W);
@@ -2329,6 +2464,10 @@
         if (bit < 0 && pairs[px]) {
           displayed++;
           bit = val[sourceRow + ++col];
+        }
+        if (fillInk) {
+          if (bit >= 0) output[out + px] = fillInk(row, displayed, bit);
+          continue;
         }
         // Keep a thin marked line visible when the field is fitted to the canvas.
         let color = patternColor(marks, patternRow + displayed, displayed - start, sourceRow + col, displayWidth, W);
@@ -2847,6 +2986,7 @@
     if (!holder) return;
     const controls = byId("romb-controls").cloneNode(true);
     controls.querySelector(".romb-zoom-group")?.remove();
+    controls.querySelector("#romb-contour-fill")?.remove();
     controls.querySelector("#romb-pattern-colors").setAttribute("aria-controls", "romb-pattern-palette-coin");
     controls.querySelector('[data-romb-picker="romb-route"] summary')
       ?.setAttribute("aria-describedby", "romb-route-help-coin");
@@ -3829,7 +3969,7 @@
       const level = current >= 1 ? current : 2 - Math.round(1 / current);
       const next = level + direction;
       const maxDivisor = Math.ceil(Math.max(box.right - box.left, box.bottom - box.top));
-      const nextScale = next >= 1 ? Math.min(next, Math.max(16, fitScale)) : 1 / Math.min(2 - next, maxDivisor);
+      const nextScale = next >= 1 ? Math.min(next, Math.max(32, fitScale)) : 1 / Math.min(2 - next, maxDivisor);
       const scale = limitPixelScale(nextScale, camera);
       if (scale !== current) zoomTo(scale, px, py, anchorPointer);
     }
@@ -4162,6 +4302,12 @@
   });
   bitContoursButton?.addEventListener("click", () => {
     showBitContours = !showBitContours;
+    save();
+    redraw();
+  });
+  contourFillButton?.addEventListener("click", () => {
+    showContourFill = !showContourFill;
+    if (!showContourFill) contourRegions = contourParents = contourShades = null;
     save();
     redraw();
   });
