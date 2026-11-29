@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.072 */
+/* Ромбовый Маятник v0.089 */
 (() => {
   "use strict";
 
@@ -12,6 +12,8 @@
   const overviewButton = byId("romb-overview-toggle");
   const wheelZoomZone = byId("romb-wheel-zone");
   const comparison = byId("romb-comparison");
+  const averagePanel = byId("romb-average-panel");
+  const phasePanel = byId("romb-phase-panel");
   const phaseList = byId("romb-phase-list");
   const phasePage = byId("romb-phase-page");
   let phaseFactor = 0, phaseKey = "", phaseTiles = [], averageTile;
@@ -44,6 +46,7 @@
   const stepSize = byId("romb-step-size");
   const stepMinus = byId("romb-step-minus");
   const stepPlus = byId("romb-step-plus");
+  const maxStep = Number(stepSize.getAttribute("aria-valuemax"));
   const speed = byId("romb-speed");
   const speedValue = byId("romb-speed-value");
   const play = byId("romb-play");
@@ -159,13 +162,53 @@
   let delay = 115;
 
   function stepCount() {
-    return clamp(Math.round(stepSize.valueAsNumber) || 1, 1, Number(stepSize.max));
+    return clamp(Math.round(Number(stepSize.value)) || 1, 1, maxStep);
   }
 
   function syncStepArrows() {
     const count = stepCount();
-    stepMinus.disabled = count <= Number(stepSize.min);
-    stepPlus.disabled = count >= Number(stepSize.max);
+    stepMinus.disabled = count <= 1;
+    stepPlus.disabled = count >= maxStep;
+    if (stepSize.getAttribute("aria-valuenow") !== String(count)) stepSize.setAttribute("aria-valuenow", String(count));
+  }
+
+  function mountStepEditor(input, minus, plus) {
+    let place = 0;
+    function rememberPlace() {
+      place = clamp(input.value.length - input.selectionStart, 0, 3);
+    }
+    function adjust(direction) {
+      const value = clamp(stepCount() + direction * 10 ** place, 1, maxStep);
+      input.value = String(value);
+      input.dispatchEvent(new Event("change", {bubbles: true}));
+      const caret = Math.max(0, input.value.length - place);
+      input.setSelectionRange(caret, caret);
+    }
+    input.addEventListener("pointerup", rememberPlace);
+    input.addEventListener("keyup", event => {
+      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") rememberPlace();
+    });
+    input.addEventListener("input", () => {
+      const text = input.value;
+      const digits = text.replace(/[^0-9]/g, "");
+      if (text !== digits) {
+        const caret = text.slice(0, input.selectionStart).replace(/[^0-9]/g, "").length;
+        input.value = digits;
+        input.setSelectionRange(caret, caret);
+      }
+      rememberPlace();
+    }, true);
+    input.addEventListener("keydown", event => {
+      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+      event.preventDefault();
+      adjust(event.key === "ArrowUp" ? 1 : -1);
+    });
+    for (const [button, direction] of [[minus, -1], [plus, 1]]) {
+      button.addEventListener("pointerdown", event => {
+        if (event.button === 0 && document.activeElement === input) event.preventDefault();
+      });
+      button.addEventListener("click", () => adjust(direction));
+    }
   }
 
   function updateSpeed() {
@@ -203,7 +246,7 @@
         rememberedModes[key] = mode;
       }
     }
-    if (Number.isSafeInteger(saved.step)) stepSize.value = clamp(saved.step, 1, Number(stepSize.max));
+    if (Number.isSafeInteger(saved.step)) stepSize.value = clamp(saved.step, 1, maxStep);
     if (Number.isSafeInteger(saved.speed)) speed.value = clamp(saved.speed, 0, Number(speed.max));
     if (["off", "overlay", "xor", "and"].includes(saved.combination)) combineMode.value = saved.combination;
     if (typeof saved.flipSecond === "boolean") flipSecond.checked = saved.flipSecond;
@@ -815,6 +858,32 @@
       window.addEventListener("resize", sizeOnScreen);
       render();
     }
+  }
+
+  function mountSectionStrips() {
+    const key = "romb-sections-open";
+    const sections = [...root.querySelectorAll("details.romb-disclosure")];
+    let openIds;
+    try { openIds = JSON.parse(localStorage.getItem(key)); } catch { /* Optional preferences. */ }
+    if (Array.isArray(openIds)) {
+      for (const section of sections) section.open = openIds.includes(section.id);
+    }
+
+    for (const section of sections) section.addEventListener("toggle", () => {
+      const current = sections.filter(panel => panel.open).map(panel => panel.id);
+      try { localStorage.setItem(key, JSON.stringify(current)); } catch { /* Optional preferences. */ }
+      if (section === combinedView || section === averagePanel || section === phasePanel) redraw();
+    });
+
+    const scaleExample = byId("scale-example");
+    function openScaleExample() {
+      if (scaleExample && location.hash === "#scale-example") scaleExample.open = true;
+    }
+    openScaleExample();
+    window.addEventListener("hashchange", openScaleExample);
+    root.querySelector('a[href="#scale-example"]')?.addEventListener("click", () => {
+      if (scaleExample) scaleExample.open = true;
+    });
   }
 
   function advancePass() {
@@ -1812,7 +1881,9 @@
     const raster = fieldRaster(x, y, scale, bounds);
     if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks);
     else paintFlatBits(raster.x, raster.y, scale, w, h, marks);
-    if (compare) paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
+    if (compare && (averagePanel?.open || phasePanel?.open)) {
+      paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
+    }
     context.putImageData(pixels, 0, 0);
     paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
@@ -2033,7 +2104,7 @@
     const mode = combineMode.value;
     combinedView.hidden = mode === "off" || !combinedContext;
     flipSecond.disabled = mode === "off";
-    if (combinedView.hidden) return;
+    if (combinedView.hidden || !combinedView.open) return;
     const {left, top, right, bottom} = coinBounds();
     const rect = combinedCanvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -2118,6 +2189,9 @@
         const label = source.getAttribute("aria-label");
         if (label !== null && copy.getAttribute("aria-label") !== label) copy.setAttribute("aria-label", label);
         if (source.matches("input[type=range], input[type=number]") && copy.max !== source.max) copy.max = source.max;
+        if (source === stepSize && copy.getAttribute("aria-valuenow") !== source.getAttribute("aria-valuenow")) {
+          copy.setAttribute("aria-valuenow", source.getAttribute("aria-valuenow"));
+        }
         if (source.matches("input, select") && copy.value !== source.value) copy.value = source.value;
       } else if (source === gifTrack) {
         if (copy.style.cssText !== source.style.cssText) copy.style.cssText = source.style.cssText;
@@ -2424,7 +2498,7 @@
       const source = byId(copy.id);
       copy.id += "-coin";
       if (source === gifStatus) continue;
-      if (source.matches("button")) copy.addEventListener("click", () => {
+      if (source.matches("button") && source !== stepMinus && source !== stepPlus) copy.addEventListener("click", () => {
         if (source === recordButton) toggleRecording(true);
         else if (source === videoButton) toggleRecording(true, true);
         else if (source === pngButton) saveFramePng(true);
@@ -2448,6 +2522,7 @@
     coinFrameInfo = document.createElement("p");
     coinFrameInfo.className = "progress";
     byId("romb-coin-frames").append(coinFrameInfo, timeline, repeat);
+    mountStepEditor(byId("romb-step-size-coin"), byId("romb-step-minus-coin"), byId("romb-step-plus-coin"));
     const viewport = bindViewport(combinedCanvas, coinView, coinBounds, fitCoin);
     byId("romb-coin-exact").addEventListener("click", () => viewport.zoomTo(1));
     byId("romb-coin-fit").addEventListener("click", viewport.fitView);
@@ -3350,7 +3425,7 @@
   }
 
   function scrollSideAt(x) {
-    if (!wheelZoomZone) return "";
+    if (zen || !wheelZoomZone) return "";
     const {left, right} = wheelZoomZone.getBoundingClientRect();
     return x < left ? "left" : x >= right ? "right" : "";
   }
@@ -3406,11 +3481,6 @@
       const delta = event.deltaY * unit;
       if (element === canvas && scrollSideAt(event.clientX)) {
         wheelDistance = 0;
-        if (zen) {
-          event.preventDefault();
-          camera.y += delta / scaleFor(rect, camera, bounds());
-          redraw();
-        }
         return;
       }
       event.preventDefault();
@@ -3530,7 +3600,7 @@
     place(display, byId("romb-paint-group"), byId("romb-gif-controls"));
     place(playback, play.closest(".romb-run-steps"));
     place(timeline, frameControl);
-    let previousView, previousFocus, nativeZen = false, mode = 0;
+    let previousView, previousFocus, layout, nativeZen = false, mode = 0;
 
     function exitFullscreen() {
       if (document.fullscreenElement === board) document.exitFullscreen().catch(() => {});
@@ -3541,8 +3611,10 @@
       if (next === mode) return;
       const wasActive = mode !== 0;
       const active = next !== 0;
+      layout?.cancel();
       mode = next;
       zen = active;
+      delete fieldStage.dataset.scrollSide;
       root.classList.toggle("romb-zen", active);
       root.classList.toggle("romb-zen-controls", next === 1);
       document.documentElement.classList.toggle("romb-zen-open", active);
@@ -3554,6 +3626,7 @@
         previousView = {x: view.x, y: view.y, scale: view.scale};
         previousFocus = document.activeElement;
         placements.forEach(({element, holder}) => holder.append(element));
+        layout ??= window.MayatnikRhombZenLayout?.mount(grid, timeline);
         fit();
         canvas.focus({preventScroll: true});
         board.requestFullscreen?.()?.catch(() => {});
@@ -3597,7 +3670,7 @@
       if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
       if (zen && event.key === "Escape") {
         event.preventDefault();
-        setZen(0);
+        if (!layout?.cancel()) setZen(0);
       } else if ((event.code === "KeyQ" || event.key.toLowerCase() === "q") &&
           !event.target.closest?.("input, select, textarea, [contenteditable=true]")) {
         event.preventDefault();
@@ -3808,19 +3881,15 @@
     save();
     redraw();
   });
-  for (const [button, delta] of [[stepMinus, -1], [stepPlus, 1]]) {
-    button.addEventListener("click", () => {
-      stepSize.value = stepCount() + delta;
-      stepSize.dispatchEvent(new Event("change", {bubbles: true}));
-    });
-  }
+  mountStepEditor(stepSize, stepMinus, stepPlus);
   stepSize.addEventListener("input", () => {
     syncStepArrows();
     syncGifCount();
     syncMirrors();
   });
   stepSize.addEventListener("change", () => {
-    stepSize.value = stepCount();
+    const value = String(stepCount());
+    if (stepSize.value !== value) stepSize.value = value;
     syncStepArrows();
     syncGifCount();
     syncMirrors();
@@ -3859,6 +3928,7 @@
     try { stepSize.value = localStorage.getItem(hubStepKey) ?? "1"; } catch { /* Optional preferences. */ }
     stepSize.value = stepCount();
     options.wrap = true;
+    combinedView.open = true;
     combinedView.hidden = false;
     hubRenderer = window.MayatnikRhombFour.create(combinedCanvas, byId("romb-vertical"), 2047, 1024);
     combinedCanvas.addEventListener("dblclick", togglePlay);
@@ -3970,6 +4040,7 @@
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]");
     window.MayatnikRhombGroups?.mount([...groups], "romb-groups-main");
     mountZen();
+    mountSectionStrips();
     mountScaleExample();
   }
   if (!hubFour) {
