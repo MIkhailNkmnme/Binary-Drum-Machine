@@ -2,6 +2,7 @@
   "use strict";
 
   const layoutVersion = 2;
+  const canReorder = group => group.parentElement.matches(".romb-controls, .romb-hub-groups");
 
   function mount(groups, key) {
     let stored;
@@ -32,7 +33,7 @@
 
     for (const id of order) {
       const group = byId.get(id);
-      if (group.parentElement.matches(".romb-controls")) move(group, null);
+      if (canReorder(group)) move(group, null);
     }
 
     function save() {
@@ -125,7 +126,7 @@
       });
       view.head.draggable = true;
       view.head.addEventListener("dragstart", event => {
-        if (!group.parentElement.matches(".romb-controls") || event.target.closest(".zgh-pin")) {
+        if (!canReorder(group) || event.target.closest(".zgh-pin")) {
           event.preventDefault();
           return;
         }

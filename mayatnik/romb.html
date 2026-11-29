@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.087</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.088</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
@@ -18,8 +18,8 @@
   <script defer src="mayatnik-cell-area.js?v=658"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=011"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=083"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=084"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=088"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=088"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -72,7 +72,7 @@
     .romb-control-group.romb-foldable::before { content: none; }
     .romb-control-group.romb-foldable:has(.romb-route-picker[open]) { z-index: 14; }
     .romb-foldable .zgh-head { cursor: pointer; user-select: none; }
-    .romb-controls > .romb-foldable .zgh-head { cursor: grab; }
+    :is(.romb-controls, .romb-hub-groups) > .romb-foldable .zgh-head { cursor: grab; }
     .romb-foldable .zgh-head:focus-visible { background: color-mix(in srgb, var(--c) 30%, #1b2430); }
     .romb-foldable .zgh-head[aria-expanded="true"]::before {
       content: ""; position: absolute; inset: 0 0 50%; background: var(--c); pointer-events: none;
@@ -371,7 +371,7 @@
     .romb-hub-scene :is(#romb-field-stage, #romb-field) { height: 100%; }
     #romb-hub-scene-controls:not([hidden]) {
       position: absolute; inset: 0; display: grid; pointer-events: none;
-      grid-template: ". colors" auto ". ." 1fr "play frame" auto / minmax(0, 3fr) minmax(0, 2fr);
+      grid-template: "groups groups" minmax(0, 1fr) "play frame" auto / minmax(0, 3fr) minmax(0, 2fr);
       gap: 4px 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
                           max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     }
@@ -382,21 +382,20 @@
       grid-area: frame; justify-self: end; align-self: end; margin: 0; text-align: right;
       text-shadow: 0 1px 2px #050505;
     }
-    .romb-hub-color-controls {
-      grid-area: colors; justify-self: end; width: min(250px, 100%);
-      display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; justify-content: flex-end;
+    .romb-hub-groups {
+      grid-area: groups; justify-self: end; align-self: start;
+      max-width: 100%; max-height: 100%; overflow: auto; scrollbar-width: thin;
+      display: flex; flex-wrap: wrap; gap: 2px; align-items: flex-start; justify-content: flex-end;
     }
-    .romb-hub-color-controls > * { pointer-events: auto; }
-    .romb-hub-color-controls .romb-pattern-palette { flex-basis: 100%; justify-content: flex-end; }
-    .romb-hub-color-controls .romb-setting { width: 120px; text-align: center; color: var(--text); }
-    .romb-hub-color-controls > .gz-hx[aria-pressed="true"] { background: var(--cyan); }
-    .romb-hub-color-controls > .gz-hx[aria-pressed="true"]::before { inset: 2px; }
+    .romb-hub-groups > * { pointer-events: auto; }
+    .romb-hub-groups .romb-group-panel::before { content: none; }
+    .romb-hub-groups .romb-setting { width: var(--gz-w); text-align: center; color: var(--text); }
     @media (641px <= width < 800px) {
       #romb-hub-scene-controls:not([hidden]) { padding-top: calc(max(8px, env(safe-area-inset-top)) + 28px); }
     }
     @media (max-width: 640px) {
       #romb-hub-scene-controls:not([hidden]) {
-        grid-template: "colors" auto "." 1fr "frame" auto "play" auto / minmax(0, 1fr);
+        grid-template: "groups" minmax(0, 1fr) "frame" auto "play" auto / minmax(0, 1fr);
         padding-top: calc(max(8px, env(safe-area-inset-top)) + 74px);
       }
       #romb-hub-scene-controls .romb-frame-control { justify-self: start; }
@@ -493,7 +492,7 @@
   <main id="rhomb-pendulum">
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=058">Инструкция</a>
+      <a href="romb-instruction.html?v=059">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -502,7 +501,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.087</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.088</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -853,9 +852,18 @@
       </div>
     </div>
     <div id="romb-hub-scene-controls" role="group" aria-label="Управление сценой Ромбового Маятника" hidden>
-      <div class="romb-hub-color-controls">
-        <button id="romb-hub-field-background" type="button" class="gz-hx" aria-pressed="true" aria-controls="romb-board"
-          title="Включить или выключить фон битового поля" aria-label="Фон битового поля"><span class="gz-nm">Фонъ</span></button>
+      <div class="romb-hub-groups" id="romb-hub-groups">
+        <div class="romb-control-group romb-view-group" data-romb-group="view" role="group" aria-label="Вид сцены">
+          <div class="romb-group-title" data-icon="◇">Вид</div>
+          <button id="romb-hub-field-background" type="button" class="gz-hx" aria-pressed="true" aria-controls="romb-board"
+            title="Включить или выключить фон битового поля" aria-label="Фон битового поля"><span class="gz-nm">Фонъ</span></button>
+        </div>
+        <div class="romb-control-group romb-paint-group" data-romb-group="paint" role="group" aria-label="Раскраска">
+          <div class="romb-group-title" data-icon="◈">Раскраска</div>
+        </div>
+        <div class="romb-control-group romb-size-group" data-romb-group="delay" role="group" aria-label="Задержка между шагами">
+          <div class="romb-group-title" data-icon="↔">Задержка</div>
+        </div>
       </div>
     </div>
     <p id="romb-png-status" class="progress" role="status" hidden></p>

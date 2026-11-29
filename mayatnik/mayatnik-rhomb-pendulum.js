@@ -3925,11 +3925,14 @@
       sharedScene.frame = startFrame;
     }
     document.documentElement.classList.add("romb-hub-scene");
-    mountPatternColorPickers(byId("romb-controls"));
     const controls = byId("romb-hub-scene-controls");
+    const groups = byId("romb-hub-groups");
     byId("romb-speed-caption").textContent = "Задержка";
     speed.setAttribute("aria-label", "Задержка между шагами");
-    controls.firstElementChild.append(edgeButtons.patternColors, patternPalette, speed.closest(".romb-setting"));
+    groups.querySelector('[data-romb-group="paint"]').append(edgeButtons.patternColors, patternPalette);
+    groups.querySelector('[data-romb-group="delay"]').append(speed.closest(".romb-setting"));
+    mountPatternColorPickers(groups);
+    window.MayatnikRhombGroups?.mount([...groups.children], "romb-groups-hub");
     controls.append(frameLabel, frameControl);
     controls.hidden = false;
     const fieldBackgroundButton = byId("romb-hub-field-background");
