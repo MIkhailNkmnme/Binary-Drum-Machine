@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.063 */
+/* Ромбовый Маятник v0.064 */
 (() => {
   "use strict";
 
@@ -57,6 +57,9 @@
   const coinSquareButton = byId("romb-coin-square");
   const patternPalette = byId("romb-pattern-palette");
   const patternArea = byId("romb-pattern-area");
+  const patternExcludeTopButton = byId("romb-pattern-exclude-top");
+  const patternSkipRowsInput = byId("romb-pattern-skip-rows");
+  const patternSideColumnsButton = byId("romb-pattern-side-columns");
   const patternColors = [byId("romb-pattern-zero"), byId("romb-pattern-one")];
   const pngButton = byId("romb-save-png");
   const pngStatus = byId("romb-png-status");
@@ -86,7 +89,8 @@
     counterStep: byId("romb-counter-step")
   };
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
-    markRepeats: false, patternColors: false, patternOnly: false, counterStep: false, square: false, coinSquare: false, buildAnd: false};
+    markRepeats: false, patternColors: false, patternOnly: false, patternExcludeTop: false, patternSideColumns: false,
+    counterStep: false, square: false, coinSquare: false, buildAnd: false};
   const storageKey = "zerk_mayatnik_rhomb";
   const inline = root.hasAttribute("data-romb-inline");
   const hubFour = !inline && new URLSearchParams(location.search).get("hub") === "four";
@@ -119,6 +123,7 @@
   let cycle, reportedCycle, normalSliderMax, cycleMarkKey;
   let pixels, words, flatSamples, colorWords, colorKey;
   let patternPainter, patternPainterWidth, patternMarks;
+  let patternSkipRows = 1;
   let firstPaintedRow, endPaintedRow;
   let renderRhombs = [];
   let combinedPixels, combinedWords;
@@ -196,6 +201,11 @@
     updateSpeed();
     for (const key of Object.keys(options)) if (typeof saved[key] === "boolean") options[key] = saved[key];
     if (typeof saved.patternOnly !== "boolean") options.patternOnly = false;
+    if (typeof saved.patternExcludeTop !== "boolean") options.patternExcludeTop = false;
+    if (typeof saved.patternSideColumns !== "boolean") options.patternSideColumns = false;
+    patternSkipRows = Number.isSafeInteger(saved.patternSkipRows) ? clamp(saved.patternSkipRows, 1, maxFrame) : 1;
+    if (patternSkipRowsInput) patternSkipRowsInput.value = patternSkipRows;
+    patternPainter = patternMarks = null;
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
     allowReducedZoom = saved.allowReducedZoom === true;
     view.scale = limitPixelScale(view.scale, view);
@@ -221,6 +231,7 @@
       jointRoute: jointRoute?.value || "cw", rememberedModes: {...rememberedModes},
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
+      patternSkipRows,
       allowReducedZoom, gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options
     };
   }
@@ -558,6 +569,12 @@
       if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
     }
     patternPalette.hidden = !options.patternColors;
+    patternExcludeTopButton?.setAttribute("aria-pressed", String(options.patternExcludeTop));
+    if (patternSkipRowsInput) patternSkipRowsInput.disabled = !options.patternExcludeTop;
+    if (patternSideColumnsButton) {
+      patternSideColumnsButton.disabled = field.W % 2 === 0;
+      patternSideColumnsButton.setAttribute("aria-pressed", String(options.patternSideColumns && !patternSideColumnsButton.disabled));
+    }
     edgeButtons.counterStep.disabled = isVertical();
     const lengthLabel = !horizontalMotion && isVertical() ? "Высота поля" : "Ширина поля";
     const label = byId("romb-width-label");
@@ -1409,7 +1426,8 @@
   function createPatternPainter() {
     const {start, end, origin} = fieldColumns();
     return window.MayatnikRhombPatternColors.create(
-      field.W, field.H, start + origin, end + origin, {centerThroughCell: true}
+      field.W, field.H, start + origin, end + origin,
+      {centerThroughCell: true, centerSideColumns: options.patternSideColumns}
     );
   }
 
@@ -1620,9 +1638,14 @@
       patternMarks = null;
     }
     if (frame) {
-      patternMarks ??= patternPainter.update(field.val, patternArea?.value);
+      patternMarks ??= updatePatternMarks(patternPainter);
       return patternMarks;
     }
+  }
+
+  function updatePatternMarks(painter) {
+    const firstRow = options.patternExcludeTop ? Math.min(field.H, firstPaintedRow + patternSkipRows) : 0;
+    return painter.update(field.val, patternArea?.value, firstRow);
   }
 
   function paint() {
@@ -2242,7 +2265,7 @@
 
   function gifSettings() {
     return JSON.stringify([motionKey(), options, combineMode.value, flipSecond.checked,
-      patternArea?.value, patternColors.map(input => input.value)]);
+      patternArea?.value, patternColors.map(input => input.value), patternSkipRows]);
   }
 
   function gifFrameCount(range, stride, period) {
@@ -2423,7 +2446,7 @@
         job.patternWidth = field.W;
         job.patternHeight = field.H;
       }
-      const marks = job.painter?.update(field.val, patternArea?.value) ?? job.marks;
+      const marks = job.painter ? updatePatternMarks(job.painter) : job.marks;
       const raster = fieldRaster(x, y, scale, bounds);
       if (options.square) paintSquareBits(raster.x, raster.y, scale, width, height, raster.bounds, marks, output);
       else paintFlatBits(raster.x, raster.y, scale, width, height, marks, output,
@@ -3297,11 +3320,27 @@
   }
   if (patternArea) bindNativePickerPause(patternArea);
   bindNativePickerPause(combineMode);
-  patternArea?.addEventListener("change", () => {
+  function applyPatternSettings() {
     patternMarks = null;
-    syncMirrors();
+    syncEdgeButtons();
     save();
     redraw();
+  }
+  patternArea?.addEventListener("change", applyPatternSettings);
+  patternExcludeTopButton?.addEventListener("click", () => {
+    options.patternExcludeTop = !options.patternExcludeTop;
+    applyPatternSettings();
+  });
+  patternSideColumnsButton?.addEventListener("click", () => {
+    options.patternSideColumns = !options.patternSideColumns;
+    patternPainter = null;
+    applyPatternSettings();
+  });
+  patternSkipRowsInput?.addEventListener("change", () => {
+    const value = patternSkipRowsInput.valueAsNumber;
+    if (Number.isFinite(value)) patternSkipRows = clamp(Math.round(value), 1, maxFrame);
+    patternSkipRowsInput.value = patternSkipRows;
+    applyPatternSettings();
   });
   for (const input of patternColors) {
     bindNativePickerPause(input);

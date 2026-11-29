@@ -1,13 +1,14 @@
-/* Раскраска Ромбового Маятника v0.009 */
+/* Раскраска Ромбового Маятника v0.010 */
 (() => {
   "use strict";
 
   // Check neighbours in the full joined field so a shape crossing a search band's
   // boundary cannot be matched in part.
   const reach = 12;
-  const maxStride = 2 * reach + 2;
+  const maxStride = 2 * reach + 3;
 
-  function create(sourceWidth, H, start = 0, end = sourceWidth, {centerThroughCell = false} = {}) {
+  function create(sourceWidth, H, start = 0, end = sourceWidth,
+      {centerThroughCell = false, centerSideColumns = false} = {}) {
     const W = end - start;
     const marks = new Uint8Array(Math.ceil(W * H / 8));
     // Fractional positions pass through a cell. Integer positions lie on a seam.
@@ -19,7 +20,11 @@
       .map(position => {
         const local = position - start;
         const column = Math.floor(local);
-        return {position: local, seeds: Number.isInteger(local) ? [column - 1, column] : [column]};
+        let seeds;
+        if (Number.isInteger(local)) seeds = [column - 1, column];
+        else if (centerSideColumns && sourceWidth > 2) seeds = [column - 1, column + 1];
+        else seeds = [column];
+        return {position: local, seeds};
       });
     const seedColumns = axes.flatMap(axis => axis.seeds);
     const columns = Int32Array.from({length: W}, (_, x) => (x + start + sourceWidth) % sourceWidth);
@@ -44,12 +49,12 @@
       return true;
     }
 
-    function markSymmetricPatterns(values, {position, seeds}) {
+    function markSymmetricPatterns(values, {position, seeds}, firstRow) {
       const origin = seeds[0] - reach;
-      const stride = 2 * reach + seeds.length;
+      const stride = 2 * reach + seeds.at(-1) - seeds[0] + 1;
       labels.fill(0);
       let label = 0;
-      for (let row = 0; row < H; row++) {
+      for (let row = firstRow; row < H; row++) {
         for (const column of seeds) {
           const bit = valueAt(values, column, row);
           if (bit < 0) continue;
@@ -65,7 +70,7 @@
             const y = Math.floor(point / stride);
             const x = origin + point % stride;
 
-            for (let ny = Math.max(0, y - 1); ny <= Math.min(H - 1, y + 1); ny++) {
+            for (let ny = Math.max(firstRow, y - 1); ny <= Math.min(H - 1, y + 1); ny++) {
               for (let nx = Math.max(0, x - 1); nx <= Math.min(W - 1, x + 1); nx++) {
                 const local = nx - origin;
                 const next = ny * stride + local;
@@ -91,16 +96,16 @@
       }
     }
 
-    function update(values, mode = "patterns") {
+    function update(values, mode = "patterns", firstRow = 0) {
       marks.fill(0);
       if (mode === "patterns") {
-        for (const axis of axes) markSymmetricPatterns(values, axis);
+        for (const axis of axes) markSymmetricPatterns(values, axis, firstRow);
         return marks;
       }
       const pending = [];
       const move = (cell, dx, dy) => {
         const c = cell.c + dx, r = cell.r + dy;
-        return c >= 0 && c < W && r >= 0 && r < H ? {c, r} : null;
+        return c >= 0 && c < W && r >= firstRow && r < H ? {c, r} : null;
       };
       // Reuse the same visited mask for every seed across the joined field.
       function flood({seed, match, neighbours}) {
@@ -117,7 +122,7 @@
         }
       }
       for (const column of seedColumns) {
-        for (let r = 0; r < H; r++) {
+        for (let r = firstRow; r < H; r++) {
           const index = r * W + column;
           const bit = valueAt(values, column, r);
           if (bit < 0 || (marks[index >> 3] & (1 << (index & 7)))) continue;
