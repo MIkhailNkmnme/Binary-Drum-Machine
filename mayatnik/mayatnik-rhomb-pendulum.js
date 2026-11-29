@@ -2409,6 +2409,28 @@
     return period == null ? null : Math.ceil(period / stride);
   }
 
+  function videoFrameDuration(frameDelay, passes, stride) {
+    return Math.max(1 / 24, frameDelay * passes / stride / 1000);
+  }
+
+  function videoDuration(range, stride, period, frameDelay) {
+    const passes = range ? range[1] - range[0] : period;
+    const fullFrames = Math.floor(passes / stride) + Number(!!range);
+    const remainder = passes % stride;
+    return fullFrames * videoFrameDuration(frameDelay, stride, stride) +
+      (remainder ? videoFrameDuration(frameDelay, remainder, stride) : 0);
+  }
+
+  function formatVideoDuration(seconds) {
+    const ms = Math.round(seconds * 1000);
+    const hours = Math.floor(ms / 3600000);
+    const minutes = Math.floor(ms / 60000) % 60;
+    const wholeSeconds = Math.floor(ms / 1000) % 60;
+    const twoDigits = value => String(value).padStart(2, "0");
+    const clock = (hours ? hours + ":" + twoDigits(minutes) : minutes) + ":" + twoDigits(wholeSeconds);
+    return ms % 1000 ? clock + "," + String(ms % 1000).padStart(3, "0").replace(/0+$/, "") : clock;
+  }
+
   function knownGifCycle(wrap, reverse) {
     // Reversing at contact turns both branches before either reaches a side.
     if ((legacyHorizontalEdges || reverse) && ["2", "4"].includes(width.value) &&
@@ -2421,9 +2443,12 @@
   function syncGifCount() {
     const range = gifFullCycle ? null : gifRange;
     const period = range ? null : knownGifCycle(currentWrap(), currentReverse())?.knownPeriod;
-    const count = gifFrameCount(range, stepCount(), period);
+    const stride = stepCount();
+    const count = gifFrameCount(range, stride, period);
     const text = !range && (openFieldWidth || openFieldHeight) ? "Для растущего поля выберите диапазон кадров"
-      : "Кадров в GIF · " + (count === null ? "после расчёта цикла" : formatter.format(count));
+      : count === null ? "Число кадров и длительность видео 4K появятся после расчёта цикла"
+      : "Кадров в GIF · " + formatter.format(count) +
+        " · Длительность видео 4K · " + formatVideoDuration(videoDuration(range, stride, period, delay));
     if (gifCountLabel.textContent !== text) gifCountLabel.textContent = text;
   }
 
@@ -2842,7 +2867,7 @@
       ", шаг " + stride + ", всего " + formatter.format(count) + " состояний поля.\n" +
       (cropped ? "Выбранная рамка" : "Поле") + " · " + geometry.width + " × " + geometry.height +
       " пикселей при масштабе " + scaleLabel(geometry.scale) + ".\n" +
-      "Видео 4096 × 2160, " + formatter.format(Math.round(duration * 100) / 100) + " с, без звука.\n" +
+      "Видео 4096 × 2160, длительность " + formatVideoDuration(duration) + ", без звука.\n" +
       "Файл " + filename + "\n\nСцена и настройки\n" + source + "\n\nЗеркалиус\nhttps://1001100.online/\n"
     ], {type: "text/plain;charset=utf-8"});
   }
@@ -2936,7 +2961,9 @@
       const count = gifFrameCount(range, stride, period);
       const totalFrames = formatter.format(count);
       const phase = "Сборка " + formatName;
-      gifProgress(job, phase + " · 0 % · 0 из " + totalFrames, true);
+      const totalVideoTime = video ? videoDuration(range, stride, period, frameDelay) : 0;
+      const videoTimeLabel = video ? " · длительность " + formatVideoDuration(totalVideoTime) : "";
+      gifProgress(job, phase + " · 0 % · 0 из " + totalFrames + videoTimeLabel, true);
       if (destination) stream = await destination.createWritable();
       let append, film;
       if (video) {
@@ -2956,7 +2983,7 @@
         if (video) {
           checkGifJob(job);
           film.draw();
-          const seconds = Math.max(1 / 24, frameDelay * passes / stride / 1000);
+          const seconds = videoFrameDuration(frameDelay, passes, stride);
           await movie.add(elapsed, seconds);
           elapsed += seconds;
         } else {
@@ -2968,9 +2995,9 @@
         }
         const written = i + 1;
         const percent = Math.min(99, Math.floor(written * 100 / count));
-        gifProgress(job, phase + " · " + percent + " % · " + formatter.format(written) + " из " + totalFrames);
+        gifProgress(job, phase + " · " + percent + " % · " + formatter.format(written) + " из " + totalFrames + videoTimeLabel);
       }
-      gifProgress(job, "Подготовка файла · 99 % · " + totalFrames + " из " + totalFrames, true);
+      gifProgress(job, "Подготовка файла · 99 % · " + totalFrames + " из " + totalFrames + videoTimeLabel, true);
       let file;
       if (video) file = await movie.finish();
       else await append(await writer.finish());
@@ -2993,13 +3020,13 @@
       if (video) {
         if (!range) scene.routes = [job.run.routeChanges, job.run.verticalRouteChanges, job.run.reversalChanges]
           .map(changes => [...changes]);
-        const description = videoDescription(scene, start, end, stride, count, elapsed, geometry, name, cropped);
+        const description = videoDescription(scene, start, end, stride, count, totalVideoTime, geometry, name, cropped);
         const url = downloadFrameFile(description, name.replace(/\.[^.]+$/, "") + "-opisanie.txt");
         setTimeout(() => URL.revokeObjectURL(url), 60000);
       }
       status.textContent = (video ? (destination ? "Видео сохранено" : "Видео готово") :
         (destination ? "GIF сохранён" : "GIF готов")) + " · 100 % · " +
-        totalFrames + " кадров · " + (video ? "4096 × 2160" : scaleLabel(scale) + " · " + width + " × " + height);
+        totalFrames + " кадров · " + (video ? "4096 × 2160" + videoTimeLabel : scaleLabel(scale) + " · " + width + " × " + height);
     } catch (error) {
       const hint = error.code === "GIF_STORAGE_LIMIT"
         ? " Для большого GIF откройте полную страницу Ромбомаятника в Chrome и укажите файл при начале сборки."
@@ -3690,6 +3717,8 @@
   });
   speed.addEventListener("input", () => {
     updateSpeed();
+    syncGifCount();
+    syncMirrors();
     if (playing && !pending) nextBatchAt = performance.now() + delay;
   });
   speed.addEventListener("change", save);
