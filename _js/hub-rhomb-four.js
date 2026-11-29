@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  /* Сцены Хаба v0.031 */
+  /* Сцены Хаба v0.032 */
   const scenes = [...document.querySelectorAll('#hubSceneButtons [data-hub-scene]')];
   const rhomb = document.getElementById('hubRhombSceneFrame');
   const sceneLink = document.getElementById('hubRhombSceneLink');
@@ -10,6 +10,11 @@
   const frame = document.getElementById('hubFourFrame');
   const original = document.getElementById('hubXorBackground');
   const pause = document.getElementById('hubComparePause');
+  const compareZen = document.getElementById('hubCompareZen');
+  const toolsHandle = document.querySelector('#hubCompareViewDrawer > .hubCompareHandle');
+  const compareToolsTitle = toolsHandle?.title;
+  const compareToolsLabel = toolsHandle?.getAttribute('aria-label');
+  const fourToolsLabel = 'Четыре треугольника: цвет осей и движение';
   const fourKey = 'zerk_hub_four_triangles';
   const sceneKey = 'zerk_hub_active_scene';
   const query = new URLSearchParams(location.search);
@@ -46,16 +51,20 @@
       const active = button.dataset.hubScene === scene;
       button.setAttribute('aria-pressed', String(active));
     }
+    if (toolsHandle) {
+      toolsHandle.title = fourOpen ? fourToolsLabel : compareToolsTitle;
+      toolsHandle.setAttribute('aria-label', fourOpen ? fourToolsLabel : compareToolsLabel);
+    }
     mode.setAttribute('aria-pressed', String(fourOpen));
     mode.classList.toggle('gz-on', fourOpen);
     colours.setAttribute('aria-pressed', String(fourOpen && axes));
     direction.setAttribute('aria-pressed', String(fourOpen && vertical));
-    if (fourOpen && !frame.hasAttribute('src')) frame.src = 'mayatnik/romb.html?hub=four&v=090';
+    if (fourOpen && !frame.hasAttribute('src')) frame.src = 'mayatnik/romb.html?hub=four&v=122';
     if (rhombOpen && !rhomb.hasAttribute('src')) {
       const url = new URL(sceneLink.href);
       url.searchParams.set('hub', 'scene');
       url.searchParams.set('startFrame', '500');
-      url.searchParams.set('v', '090');
+      url.searchParams.set('v', '122');
       rhomb.src = url.href;
     }
     if (embedded && !pausedOriginal && !pause.disabled && original.dataset.paused === 'false') {
@@ -71,6 +80,7 @@
   }
 
   function choose(value) {
+    if (scene !== value) document.dispatchEvent(new Event('hubSceneChange'));
     scene = value;
     sync();
     try {
@@ -79,7 +89,11 @@
     } catch { /* Optional preferences. */ }
   }
 
-  for (const button of scenes) button.addEventListener('click', () => choose(button.dataset.hubScene));
+  for (const button of scenes) button.addEventListener('click', () => {
+    const next = button.dataset.hubScene;
+    if (next === 'compare' && document.body.classList.contains('hubCompareZen')) compareZen?.click();
+    choose(next);
+  });
   mode.addEventListener('click', () => choose(scene === 'four' ? 'compare' : 'four'));
   colours.addEventListener('click', () => {
     axes = scene !== 'four' || !axes;

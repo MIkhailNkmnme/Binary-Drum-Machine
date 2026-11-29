@@ -1,4 +1,4 @@
-/* v2 (Хаб v0.465). Правый треугольник — сравнение (вид, цвета, статистика).
+/* v3. Правый треугольник открывает команды текущей сцены.
    Левый треугольник — меню страниц: на компьютере оно выпадает из треугольника по наведению
    (с задержкой, чтобы не мигало), щелчок закрепляет, Esc и щелчок мимо закрывают; на телефоне
    треугольник прокручивает страницу к меню, потому что там меню стоит в потоке.
@@ -99,6 +99,7 @@
     if (menuOpen() && !event.target.closest?.('#hubSidebarMenu,#hubMenuHandle')) closeMenu();
   });
   document.getElementById('hubCompareZen')?.addEventListener('click', () => { closeDrawers(); closeMenu(); });
+  document.addEventListener('hubSceneChange', () => { closeDrawers(); closeMenu(); });
   window.addEventListener('blur', () => { closeDrawers(); if (!pinned) closeMenu(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) closeMenu(); });
   matchMedia(NARROW).addEventListener?.('change', event => { if (event.matches) closeMenu(); });
