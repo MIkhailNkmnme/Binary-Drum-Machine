@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.117 */
+/* Ромбовый Маятник v0.119 */
 (() => {
   "use strict";
 
@@ -96,6 +96,7 @@
   const coinSquareButton = byId("romb-coin-square");
   const singleMiddleRowButton = byId("romb-single-middle-row");
   const lowerPairXorButton = byId("romb-lower-pair-xor");
+  const alternateXorButton = byId("romb-alternate-xor");
   const patternPalette = byId("romb-pattern-palette");
   const patternArea = byId("romb-pattern-area");
   const patternExcludeTopButton = byId("romb-pattern-exclude-top");
@@ -138,7 +139,7 @@
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false,
     patternExcludeTop: false, patternSideColumns: false,
     counterStep: false, square: false, coinSquare: false, singleMiddleRow: false,
-    lowerPairXor: false, zeroBottomTip: false, buildMode: "xor"};
+    lowerPairXor: false, zeroBottomTip: false, alternateXor: false, buildMode: "xor"};
   const inline = root.hasAttribute("data-romb-inline");
   const query = new URLSearchParams(location.search);
   const assemblyFormat = ["video", "gif"].includes(query.get("assemble")) ? query.get("assemble") : null;
@@ -341,6 +342,7 @@
     options.singleMiddleRow = !hubFour && saved.singleMiddleRow === true;
     options.lowerPairXor = !hubFour && saved.lowerPairXor === true;
     options.zeroBottomTip = !hubFour && !options.lowerPairXor && saved.zeroBottomTip === true;
+    options.alternateXor = !hubFour && saved.alternateXor === true;
     if (typeof saved.patternOnly !== "boolean") options.patternOnly = false;
     if (typeof saved.patternTransitions !== "boolean") options.patternTransitions = false;
     if (typeof saved.patternExcludeTop !== "boolean") options.patternExcludeTop = false;
@@ -442,7 +444,7 @@
       heightFactor?.value, heightFactor?.value === "fraction" ? fractionLabel("y") : "",
       horizontalMode(), verticalMotion.value,
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges,
-      options.singleMiddleRow, options.lowerPairXor, options.zeroBottomTip].join("|");
+      options.singleMiddleRow, options.lowerPairXor, options.zeroBottomTip, options.alternateXor].join("|");
   }
 
   function fieldLength(rows, factor) {
@@ -709,7 +711,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
+    if (options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip || alternatingXor() ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
         isVertical() || horizontalMode() !== "pendulum" || splitAxis("x") ||
         [...reversalChanges].some(([at, value]) => at > 1 && value !== reverse) ||
@@ -821,6 +823,8 @@
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
     singleMiddleRowButton.setAttribute("aria-pressed", String(options.singleMiddleRow));
     lowerPairXorButton.setAttribute("aria-pressed", String(options.lowerPairXor));
+    alternateXorButton.disabled = options.buildMode !== "xor";
+    alternateXorButton.setAttribute("aria-pressed", String(alternatingXor()));
     const both = isJoint();
     for (const [key, select, id] of [["x", horizontalMotion, "romb-horizontal-enabled"], ["y", verticalMotion, "romb-vertical-enabled"]]) {
       if (!select) continue;
@@ -876,14 +880,19 @@
     const foldY = narrowVertical() && (upperTop < 0 || lowerTop + rows > field.H);
     firstPaintedRow = foldY ? 0 : Math.min(firstPaintedRow, upperTop, lowerTop + depth);
     endPaintedRow = foldY ? field.H : Math.max(endPaintedRow, upperTop + depth, lowerTop + rows);
+    const draw = alternatingXor() && frame % 2 === 1 ? drawUpwardPass : drawPass;
     if (foldX || foldY) {
-      drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX);
+      drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw);
     } else {
-      drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, options);
+      draw(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, options);
     }
   }
 
-  function drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX) {
+  function alternatingXor() {
+    return options.alternateXor && options.buildMode === "xor";
+  }
+
+  function drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw) {
     const {W, H, val} = field;
     const rows = rhombRows();
     const padding = foldX ? depth - 1 : 0;
@@ -900,7 +909,7 @@
       }
     }
     // Compute the complete pass before folding its overflow back into the field.
-    drawPass(narrowPassField, depth, upperColumn + padding, lowerColumn + padding, mode, 0, 0, options);
+    draw(narrowPassField, depth, upperColumn + padding, lowerColumn + padding, mode, 0, 0, options);
 
     for (const fold of [false, true]) {
       for (let row = 0; row < rows; row++) {
@@ -928,6 +937,65 @@
           const i = world + MayatnikEdgeFlow.mapColumn(c, W, !routeWrap);
           val[i] = MAYATNIK.accumulateBit(val[i], working[source + c], mode);
         }
+      }
+    }
+  }
+
+  function neighboringXor(bits, row, column, width) {
+    const left = column - 1, right = column + 1;
+    const leftBit = left >= 0 && left < width && bits[row + left] === 1;
+    const rightBit = right >= 0 && right < width && bits[row + right] === 1;
+    return leftBit ^ rightBit;
+  }
+
+  function drawUpwardPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop,
+      {singleMiddleRow, lowerPairXor}) {
+    const {W, val} = field;
+    const lowerLast = depth - 1 - Number(singleMiddleRow);
+    const bottomRow = (lowerTop + depth + lowerLast) * W;
+    const apex = bottomRow + lowerColumn;
+    if (val[apex] === -1) val[apex] = 1;
+    for (let r = 1; r <= lowerLast; r++) {
+      const row = bottomRow - r * W;
+      const left = lowerColumn - r;
+      const right = Math.min(lowerColumn + r, W - 1);
+      for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
+        const i = row + c;
+        val[i] = MAYATNIK.accumulateBit(val[i], neighboringXor(val, row + W, c, W), mode);
+      }
+    }
+
+    const lowerBase = (lowerTop + depth) * W;
+    const upperBase = (upperTop + depth - 1) * W;
+    const shift = lowerColumn - upperColumn;
+    // The two halves can occupy the same physical row while crossing.
+    const copyBase = lowerBase === upperBase || (lowerPairXor && !singleMiddleRow && lowerBase === upperBase - W);
+    const seed = copyBase ? val.slice(lowerBase, lowerBase + W) : val;
+    const seedRow = copyBase ? 0 : lowerBase;
+    const left = upperColumn - depth + 1;
+    const right = Math.min(upperColumn + depth - 1, W - 1);
+    for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
+      const source = c + shift;
+      const contribution = singleMiddleRow ? neighboringXor(seed, seedRow, source, W)
+        : Number(source >= 0 && source < W && seed[seedRow + source] === 1);
+      const i = upperBase + c;
+      val[i] = MAYATNIK.accumulateBit(val[i], contribution, mode);
+    }
+
+    for (let r = depth - 2; r >= 0; r--) {
+      const row = (upperTop + r) * W;
+      const left = upperColumn - r;
+      const right = Math.min(upperColumn + r, W - 1);
+      const fromLowerBase = lowerPairXor && !singleMiddleRow && r === depth - 2;
+      const parents = fromLowerBase ? seed : val;
+      const parentRow = fromLowerBase ? seedRow : row + W;
+      const offset = fromLowerBase ? shift : 0;
+      let prefix = 0;
+      for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
+        const contribution = lowerPairXor ? neighboringXor(parents, parentRow, c + offset, W)
+          : (prefix ^= c > 0 && val[parentRow + c - 1] === 1);
+        const i = row + c;
+        val[i] = MAYATNIK.accumulateBit(val[i], contribution, mode);
       }
     }
   }
@@ -982,11 +1050,8 @@
         const left = lowerColumn - radius;
         const right = Math.min(lowerColumn + radius, W - 1);
         for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
-          const a = c + offset - 1, b = c + offset + 1;
-          const leftBit = a >= 0 && a < W && parents[parentRow + a] === 1;
-          const rightBit = b >= 0 && b < W && parents[parentRow + b] === 1;
           const i = row + c;
-          val[i] = MAYATNIK.accumulateBit(val[i], Number(leftBit !== rightBit), mode);
+          val[i] = MAYATNIK.accumulateBit(val[i], neighboringXor(parents, parentRow, c + offset, W), mode);
         }
       }
       return;
@@ -3482,7 +3547,8 @@
 
   function knownGifCycle(wrap, reverse) {
     // Reversing at contact turns both branches before either reaches a side.
-    if (!options.singleMiddleRow && !options.lowerPairXor && !options.zeroBottomTip && ["xor", "and"].includes(options.buildMode) &&
+    if (!options.singleMiddleRow && !options.lowerPairXor && !options.zeroBottomTip && !alternatingXor() &&
+        ["xor", "and"].includes(options.buildMode) &&
         (legacyHorizontalEdges || reverse) && ["2", "4"].includes(width.value) &&
         !isVertical() && horizontalMode() === "pendulum" && !splitAxis("x")) {
       return horizontalCycle(wrap, reverse);
@@ -3578,7 +3644,7 @@
   function routePhase() {
     if (!isJoint()) {
       const mode = isVertical() ? verticalMotion.value : horizontalMode();
-      return mode === "pendulum" ? frame % 2 : 0;
+      return mode === "pendulum" || alternatingXor() ? frame % 2 : 0;
     }
     const radius = Math.floor((frame - 1) / 4) + 1;
     const columns = field.W - 2 * horizontalMargin();
@@ -3792,7 +3858,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "117");
+      url.searchParams.set("v", "119");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4157,7 +4223,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "117");
+      url.searchParams.set("v", "119");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground}));
       url.hash = hash.toString();
@@ -5042,7 +5108,8 @@
   });
   for (const input of [...diagonalPalette, ...contourPalette]) input.addEventListener("change", updateContourView);
   squareButton?.addEventListener("click", () => toggleSquare());
-  for (const [button, key] of [[singleMiddleRowButton, "singleMiddleRow"], [lowerPairXorButton, "lowerPairXor"]]) {
+  for (const [button, key] of [[singleMiddleRowButton, "singleMiddleRow"], [lowerPairXorButton, "lowerPairXor"],
+      [alternateXorButton, "alternateXor"]]) {
     button.addEventListener("click", () => {
       options[key] = !options[key];
       if (key === "lowerPairXor") options.zeroBottomTip = false;
