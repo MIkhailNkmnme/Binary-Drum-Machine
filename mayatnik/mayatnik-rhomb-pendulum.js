@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.106 */
+/* Ромбовый Маятник v0.107 */
 (() => {
   "use strict";
 
@@ -22,6 +22,7 @@
   const diagonalPalette = [byId("romb-diagonal-zero"), byId("romb-diagonal-one")];
   const diagonalPaletteDefaults = diagonalPalette.map(input => input.value);
   const contourFillButton = byId("romb-contour-fill");
+  const contourFillOnlyButton = byId("romb-contour-fill-only");
   const contourFillFilters = byId("romb-contour-fill-filters");
   const contourFillBitButtons = [byId("romb-contour-fill-zero"), byId("romb-contour-fill-one")];
   const contourFillColorButtons = contourFillFilters.querySelectorAll("[data-romb-fill-color]");
@@ -171,6 +172,7 @@
   let showOverview = true, overviewImage, overviewWords, overviewSamples;
   let showBitDigits = false;
   let showBitContours = false, showCellContours = false, showContourFill = false;
+  let contourFillOnly = false;
   let cellContourBits = 0b11, contourFillBits = 0b11, contourFillColors = 0b1111;
   let showDiagonalFill = false, diagonalColors;
   let contourRegions, contourParents, contourShades, contourLinks;
@@ -338,6 +340,7 @@
     showContourFill = !showBitContours && saved.showContourFill === true;
     showCellContours = !showBitContours && (saved.showCellContours === true || showContourFill);
     cellContourBits = restoreMask(saved.cellContourBits, 0b11);
+    contourFillOnly = saved.contourFillOnly === true;
     contourFillBits = restoreMask(saved.contourFillBits, 0b11);
     contourFillColors = restoreMask(saved.contourFillColors, 0b1111);
     gifFullCycle = saved.gifFullCycle === true;
@@ -364,7 +367,7 @@
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
       patternSkipRows,
-      cellContourBits, contourFillBits, contourFillColors, showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
+      cellContourBits, contourFillBits, contourFillColors, contourFillOnly, showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
@@ -760,6 +763,7 @@
     }
     contourFillButton?.setAttribute("aria-pressed", String(showContourFill));
     contourFillFilters.hidden = !showContourFill;
+    contourFillOnlyButton.setAttribute("aria-pressed", String(contourFillOnly));
     for (const button of contourFillColorButtons) {
       const shade = Number(button.dataset.rombFillColor);
       button.setAttribute("aria-pressed", String(Boolean(contourFillColors & (1 << (shade - 1)))));
@@ -1730,7 +1734,7 @@
     return displayed < 0 ? displayed + width : displayed >= width ? displayed - width : displayed;
   }
 
-  function paintSquareBits(x, y, scale, w, h, bounds, marks, output = words, fillInk) {
+  function paintSquareBits(x, y, scale, w, h, bounds, marks, output = words, fillInk, fillOnly = false) {
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const displayWidth = end - start;
@@ -1756,6 +1760,7 @@
           output[py * w + px] = ink;
           continue;
         }
+        if (fillOnly) continue;
         const displayColumn = displayed - start;
         const color = patternColor(marks, row * displayWidth + displayColumn, displayColumn, sourceIndex, displayWidth, W);
         if (!only || color >= 0) output[py * w + px] = colorWords[bitColor(bit, row, col, color)];
@@ -1938,7 +1943,7 @@
       y: (h - spanY * scale) / 2 - bounds.top * scale};
   }
 
-  function paintOverview(geometry, marks, styles, fillInk, diagonalShade) {
+  function paintOverview(geometry, marks, styles, fillInk, diagonalShade, fillOnly) {
     if (!geometry) return;
     const {bounds, scale, w, h, x, y} = geometry;
     if (!overviewImage || overviewImage.width !== w || overviewImage.height !== h) {
@@ -1951,10 +1956,10 @@
     overviewWords.fill(0);
     const raster = fieldRaster(x, y, scale, bounds);
     if (diagonalShade) paintDiagonalFill(raster, scale, w, h, diagonalShade, overviewWords);
-    else if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, overviewWords, fillInk);
-    else paintFlatBits(raster.x, raster.y, scale, w, h, marks, overviewWords, overviewSamples, raster.bounds, fillInk);
+    else if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, overviewWords, fillInk, fillOnly);
+    else paintFlatBits(raster.x, raster.y, scale, w, h, marks, overviewWords, overviewSamples, raster.bounds, fillInk, fillOnly);
     overviewContext.putImageData(overviewImage, 0, 0);
-    paintFieldGuides(overviewContext, raster.x, raster.y, scale, 0.65, styles);
+    if (!fillOnly) paintFieldGuides(overviewContext, raster.x, raster.y, scale, 0.65, styles);
   }
 
   function syncOverviewWindow(map, rect, bounds, x, y, w, h, scale, fullHeight) {
@@ -2124,7 +2129,8 @@
     const marks = showContourFill || showDiagonalFill ? null : livePatternMarks();
     words.fill(0);
     const raster = fieldRaster(x, y, scale, bounds);
-    const cellEdgesEnabled = showCellContours && cellContourBits !== 0;
+    const fillOnly = showContourFill && contourFillOnly;
+    const cellEdgesEnabled = !fillOnly && showCellContours && cellContourBits !== 0;
     const showEdges = cellEdgesEnabled && scale >= contourMinScale;
     const fillEnabled = showContourFill && contourFillBits !== 0 && contourFillColors !== 0;
     const regionShade = showEdges || fillEnabled ? contourRegionShade(raster, scale) : null;
@@ -2135,22 +2141,22 @@
     } : null;
     const diagonalShade = showDiagonalFill ? contourRegionShade(raster, scale, true) : null;
     if (diagonalShade) paintDiagonalFill(raster, scale, w, h, diagonalShade);
-    else if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, words, fillInk);
-    else paintFlatBits(raster.x, raster.y, scale, w, h, marks, words, flatSamples, undefined, fillInk);
+    else if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, words, fillInk, fillOnly);
+    else paintFlatBits(raster.x, raster.y, scale, w, h, marks, words, flatSamples, undefined, fillInk, fillOnly);
     if (compare && (averagePanel?.open || phasePanel?.open)) {
       paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
     }
     if (showEdges) paintBitContours(raster, scale, marks, regionShade);
     else if (showBitContours && scale >= contourMinScale) paintBitContours(raster, scale, marks);
-    if (showBitDigits && scale >= digitMinScale) paintFieldDigits(raster, scale);
+    if (!fillOnly && showBitDigits && scale >= digitMinScale) paintFieldDigits(raster, scale);
     context.putImageData(pixels, 0, 0);
-    paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
+    if (!fillOnly) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
-    paintOverview(overviewFrame, marks, styles, fillInk, diagonalShade);
+    paintOverview(overviewFrame, marks, styles, fillInk, diagonalShade, fillOnly);
     syncOverviewWindow(overviewFrame, rect, bounds, x, y, w, h, scale, fullHeight);
     if (!zen && !hubScene) paintCombined();
 
-    updateLabels(scale, compare ? selectedScale : null);
+    updateLabels(scale, compare ? selectedScale : null, fillOnly);
   }
 
   function visibleFieldCells({x, y, bounds}, scale) {
@@ -2635,7 +2641,7 @@
     return samples;
   }
 
-  function paintFlatBits(x, y, scale, w, h, marks, output = words, samples = flatSamples, area, fillInk) {
+  function paintFlatBits(x, y, scale, w, h, marks, output = words, samples = flatSamples, area, fillInk, fillOnly = false) {
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const left = Math.max(start, area?.left ?? start), right = Math.min(end, area?.right ?? end);
@@ -2677,6 +2683,7 @@
           output[out + px] = ink;
           continue;
         }
+        if (fillOnly) continue;
         // Keep a thin marked line visible when the field is fitted to the canvas.
         let color = patternColor(marks, patternRow + displayed, displayed - start, sourceRow + col, displayWidth, W);
         if (searchPixel && color < 0) {
@@ -2772,7 +2779,7 @@
     return distance === 2 * depth ? " · порог касания" : "";
   }
 
-  function updateLabels(scale, comparisonScale) {
+  function updateLabels(scale, comparisonScale, fillOnly) {
     const {W, H} = field;
     const vertical = isVertical();
     const position = positionText() + (frame && !vertical && !openFieldWidth && !splitAxis("x") &&
@@ -2784,8 +2791,8 @@
     const prefix = "Кадр " + formatter.format(frame) + target + position + dimensions + " · ";
     const suffix = contact + (options.square ? " · квадрат" : "") +
       (options.buildMode === "xor" ? "" : " · " + options.buildMode.toUpperCase()) +
-      ((showBitContours || (showCellContours && cellContourBits)) && scale < contourMinScale ? " · граница от " + scaleLabel(contourMinScale) : "") +
-      (showBitDigits && scale < digitMinScale ? " · цифры от " + scaleLabel(digitMinScale) : "");
+      (!fillOnly && (showBitContours || (showCellContours && cellContourBits)) && scale < contourMinScale ? " · граница от " + scaleLabel(contourMinScale) : "") +
+      (!fillOnly && showBitDigits && scale < digitMinScale ? " · цифры от " + scaleLabel(digitMinScale) : "");
     if (framePrefix.textContent !== prefix) framePrefix.textContent = prefix;
     if (frameScale.textContent !== zoom) frameScale.textContent = zoom;
     if (frameSuffix.textContent !== suffix) frameSuffix.textContent = suffix;
@@ -4545,6 +4552,10 @@
       showCellContours = true;
       showBitContours = showDiagonalFill = false;
     }
+    updateContourView();
+  });
+  contourFillOnlyButton.addEventListener("click", () => {
+    contourFillOnly = !contourFillOnly;
     updateContourView();
   });
   contourFillBitButtons.forEach((button, bit) => {
