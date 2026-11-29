@@ -1,76 +1,103 @@
 (() => {
   'use strict';
-  /* Пульт ромбов в Хабе v0.010 */
+  /* Сцены Хаба v0.011 */
+  const scenes = [...document.querySelectorAll('#hubSceneButtons [data-hub-scene]')];
+  const rhomb = document.getElementById('hubRhombSceneFrame');
+  const sceneLink = document.getElementById('hubRhombSceneLink');
   const mode = document.getElementById('hubFourTriangles');
   const colours = document.getElementById('hubFourAxisColour');
   const direction = document.getElementById('hubFourVertical');
   const frame = document.getElementById('hubFourFrame');
   const original = document.getElementById('hubXorBackground');
   const pause = document.getElementById('hubComparePause');
-  const key = 'zerk_hub_four_triangles';
+  const fourKey = 'zerk_hub_four_triangles';
+  const sceneKey = 'zerk_hub_active_scene';
   const query = new URLSearchParams(location.search);
-  let open = false, axes = false, vertical = false, pausedOriginal = false;
+  let scene = 'rhomb', axes = false, vertical = false, pausedOriginal = false;
 
   try {
-    const saved = JSON.parse(localStorage.getItem(key));
-    open = saved?.open === true && !query.has('scene');
+    const saved = JSON.parse(localStorage.getItem(fourKey));
     axes = saved?.axes === true;
     vertical = saved?.vertical === true;
-  } catch { /* Default to the Hub comparison. */ }
+    const chosen = localStorage.getItem(sceneKey);
+    if (scenes.some(button => button.dataset.hubScene === chosen)) scene = chosen;
+  } catch { /* Keep the default scene. */ }
 
-  if (query.get('four') === 'axes') open = axes = true;
-  if (query.get('four') === 'vertical') open = axes = vertical = true;
+  if (query.has('scene')) scene = 'compare';
+  if (query.get('four') === 'axes' || query.get('four') === 'vertical') {
+    scene = 'four';
+    axes = true;
+    if (query.get('four') === 'vertical') vertical = true;
+  }
 
-  function send() {
-    if (frame.hasAttribute('src')) {
-      frame.contentWindow?.postMessage({type: 'zerk-hub-four', active: open, axes, vertical}, location.origin === 'null' ? '*' : location.origin);
-    }
+  function send(view, message) {
+    if (view.hasAttribute('src')) view.contentWindow?.postMessage(message, location.origin === 'null' ? '*' : location.origin);
   }
 
   function sync() {
-    frame.hidden = !open;
-    document.body.classList.toggle('hub-four-active', open);
-    mode.setAttribute('aria-pressed', String(open));
-    mode.classList.toggle('gz-on', open);
-    colours.setAttribute('aria-pressed', String(open && axes));
-    colours.classList.toggle('gz-on', open && axes);
-    direction.setAttribute('aria-pressed', String(open && vertical));
-    direction.classList.toggle('gz-on', open && vertical);
-    if (open && !frame.hasAttribute('src')) frame.src = 'mayatnik/romb.html?hub=four&v=017';
-    if (open && !pausedOriginal && !pause.disabled && original.dataset.paused === 'false') {
+    const fourOpen = scene === 'four';
+    const rhombOpen = scene === 'rhomb';
+    const embedded = fourOpen || rhombOpen;
+    rhomb.hidden = !rhombOpen;
+    frame.hidden = !fourOpen;
+    document.body.classList.toggle('hub-four-active', fourOpen);
+    document.body.classList.toggle('hub-rhomb-active', rhombOpen);
+    for (const button of scenes) {
+      const active = button.dataset.hubScene === scene;
+      button.setAttribute('aria-pressed', String(active));
+      button.classList.toggle('gz-on', active);
+    }
+    mode.setAttribute('aria-pressed', String(fourOpen));
+    mode.classList.toggle('gz-on', fourOpen);
+    colours.setAttribute('aria-pressed', String(fourOpen && axes));
+    direction.setAttribute('aria-pressed', String(fourOpen && vertical));
+    if (fourOpen && !frame.hasAttribute('src')) frame.src = 'mayatnik/romb.html?hub=four&v=069';
+    if (rhombOpen && !rhomb.hasAttribute('src')) {
+      const url = new URL(sceneLink.href);
+      url.searchParams.set('hub', 'scene');
+      url.searchParams.set('v', '069');
+      rhomb.src = url.href;
+    }
+    if (embedded && !pausedOriginal && !pause.disabled && original.dataset.paused === 'false') {
       pause.click();
       pausedOriginal = true;
     }
-    if (!open && pausedOriginal) {
+    if (!embedded && pausedOriginal) {
       if (original.dataset.paused === 'true') pause.click();
       pausedOriginal = false;
     }
-    send();
+    send(frame, {type: 'zerk-hub-four', active: fourOpen, axes, vertical});
+    send(rhomb, {type: 'zerk-hub-rhomb-scene', active: rhombOpen});
   }
 
-  function setOpen(value) {
-    open = value;
+  function choose(value) {
+    scene = value;
     sync();
-    try {localStorage.setItem(key, JSON.stringify({open, axes, vertical}));} catch { /* Optional preferences. */ }
+    try {
+      localStorage.setItem(sceneKey, scene);
+      localStorage.setItem(fourKey, JSON.stringify({open: scene === 'four', axes, vertical}));
+    } catch { /* Optional preferences. */ }
   }
 
-  mode.addEventListener('click', () => setOpen(!open));
+  for (const button of scenes) button.addEventListener('click', () => choose(button.dataset.hubScene));
+  mode.addEventListener('click', () => choose(scene === 'four' ? 'compare' : 'four'));
   colours.addEventListener('click', () => {
-    axes = !open || !axes;
-    setOpen(true);
+    axes = scene !== 'four' || !axes;
+    choose('four');
   });
   direction.addEventListener('click', () => {
-    vertical = !open || !vertical;
-    setOpen(true);
+    vertical = scene !== 'four' || !vertical;
+    choose('four');
   });
-  frame.addEventListener('load', send);
+  frame.addEventListener('load', sync);
+  rhomb.addEventListener('load', sync);
   window.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && open) setOpen(false);
+    if (event.key === 'Escape' && !event.defaultPrevented && scene !== 'compare') choose('compare');
   });
   window.addEventListener('message', event => {
-    if (event.source === frame.contentWindow && event.origin === location.origin && event.data?.type === 'zerk-hub-four-close') {
-      setOpen(false);
-    }
+    if (event.origin !== location.origin) return;
+    if (scene === 'four' && event.source === frame.contentWindow && event.data?.type === 'zerk-hub-four-close') choose('compare');
+    if (scene === 'rhomb' && event.source === rhomb.contentWindow && event.data?.type === 'zerk-hub-rhomb-scene-close') choose('compare');
   });
   sync();
 })();

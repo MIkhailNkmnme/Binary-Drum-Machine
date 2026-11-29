@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.065 */
+/* Ромбовый Маятник v0.066 */
 (() => {
   "use strict";
 
@@ -91,12 +91,15 @@
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
     markRepeats: false, patternColors: false, patternOnly: false, patternExcludeTop: false, patternSideColumns: false,
     counterStep: false, square: false, coinSquare: false, buildAnd: false};
-  const storageKey = "zerk_mayatnik_rhomb";
   const inline = root.hasAttribute("data-romb-inline");
-  const hubFour = !inline && new URLSearchParams(location.search).get("hub") === "four";
+  const hubMode = new URLSearchParams(location.search).get("hub");
+  const hubFour = !inline && hubMode === "four";
+  const hubScene = !inline && window.parent !== window && hubMode === "scene";
+  const storageKey = hubScene ? "zerk_hub_rhomb_scene_settings" : "zerk_mayatnik_rhomb";
   const hubStepKey = "zerk_hub_four_step";
   const hubPlayButtons = hubFour ? [[-1, byId("romb-hub-play-back")], [1, byId("romb-hub-play-forward")]] : [];
   let hubRenderer, hubActive = false, hubAxes = false, hubVertical = false;
+  let resumeHubScene = hubScene;
   const maxFrame = MayatnikEdgeFlow.MAX_FRAME;
   const shareCodeLimit = 400000;
   const formatter = new Intl.NumberFormat("ru", {maximumFractionDigits: 2});
@@ -1161,7 +1164,7 @@
   }
 
   function pageField() {
-    return !zen && !hubFour && !inline;
+    return !zen && !hubFour && !hubScene && !inline;
   }
 
   function fieldColumns(columns = field.W) {
@@ -1673,7 +1676,7 @@
     }
     const ratio = devicePixelRatio || 1;
     const selectedScale = view.scale ?? fittedPixelScale(phaseList ? fieldFitRect() : canvas.getBoundingClientRect(), view, bounds);
-    const compare = !!comparison && selectedScale < 1;
+    const compare = !hubScene && !!comparison && selectedScale < 1;
     if (comparison) comparison.hidden = !compare;
     const fullHeight = layoutFieldHeight(bounds);
     if (shared && Number.isFinite(shared.scrollTop) && shared.scrollTop >= 0) window.scrollTo(0, shared.scrollTop);
@@ -1714,7 +1717,7 @@
     context.putImageData(pixels, 0, 0);
     paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
-    if (!zen) paintCombined();
+    if (!zen && !hubScene) paintCombined();
 
     updateLabels(scale, compare ? selectedScale : null);
   }
@@ -2608,7 +2611,13 @@
   function loadShareScene() {
     try {
       const scene = readShareScene();
-      if (scene) restore(scene.settings);
+      if (scene) {
+        let preferences;
+        if (hubScene) {
+          try { preferences = JSON.parse(localStorage.getItem(storageKey)); } catch { /* Optional preferences. */ }
+        }
+        restore({...scene.settings, ...preferences});
+      }
       return scene;
     } catch (error) {
       showShareStatus("Ссылка не открыта · " + (error.message || String(error)));
@@ -3003,6 +3012,10 @@
     if (!heightChange && dirty && !(hubFour && playing && pending) && !colorPickers.some(({picker}) => picker.open)) {
       dirty = false;
       paint();
+      if (hubActive && resumeHubScene && !pending && frame > 0) {
+        resumeHubScene = false;
+        if (!playing) togglePlay();
+      }
     }
     if (playing || pending) schedule();
   }
@@ -3507,6 +3520,7 @@
   let sharedScene;
   if (hubFour) {
     document.documentElement.classList.add("romb-hub-four");
+    if (window.parent !== window) document.documentElement.classList.add("romb-hub-four-embedded");
     const transport = byId("romb-hub-transport");
     const resetButton = byId("romb-reset");
     resetButton.className = "gz-hx";
@@ -3582,12 +3596,37 @@
     });
   }
 
-  if (!hubFour) {
+  if (hubScene) {
+    document.documentElement.classList.add("romb-hub-scene");
+    mountPatternColorPickers(byId("romb-controls"));
+    const controls = byId("romb-hub-scene-controls");
+    controls.firstElementChild.append(edgeButtons.patternColors, patternPalette);
+    controls.append(frameLabel, frameControl);
+    controls.hidden = false;
+    window.addEventListener("message", event => {
+      if (event.source !== window.parent || event.origin !== location.origin || event.data?.type !== "zerk-hub-rhomb-scene") return;
+      const active = event.data.active === true;
+      if (active === hubActive) return;
+      hubActive = active;
+      if (!active && playing) {
+        resumeHubScene = true;
+        stop();
+      }
+      redraw();
+    });
+    window.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        window.parent.postMessage({type: "zerk-hub-rhomb-scene-close"}, location.origin === "null" ? "*" : location.origin);
+      }
+    });
+  } else if (!hubFour) {
     mountSelectPickers(root);
     mountCoinControls();
     mountPatternColorPickers(byId("romb-controls"));
     mountZen();
     mountScaleExample();
+  }
+  if (!hubFour) {
     document.addEventListener("pointerdown", event => {
       for (const picker of popupPickers) {
         if (picker.open && !picker.contains(event.target)) picker.open = false;
@@ -3599,6 +3638,6 @@
   if (hubFour && window.parent === window) togglePlay();
   const observer = new ResizeObserver(redraw);
   observer.observe(canvas);
-  if (!hubFour && coinSquareButton) observer.observe(combinedCanvas);
+  if (!hubFour && !hubScene && coinSquareButton) observer.observe(combinedCanvas);
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
 })();
