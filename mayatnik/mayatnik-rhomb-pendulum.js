@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.068 */
+/* Ромбовый Маятник v0.069 */
 (() => {
   "use strict";
 
@@ -3631,6 +3631,8 @@
   }
 
   if (hubScene) {
+    // A visible Hub iframe can play before its window load event.
+    hubActive = window.frameElement?.hidden === false;
     document.documentElement.classList.add("romb-hub-scene");
     mountPatternColorPickers(byId("romb-controls"));
     const controls = byId("romb-hub-scene-controls");
