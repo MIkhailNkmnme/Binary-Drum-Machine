@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.110 */
+/* Ромбовый Маятник v0.111 */
 (() => {
   "use strict";
 
@@ -100,6 +100,9 @@
   const patternSkipRowsInput = byId("romb-pattern-skip-rows");
   const patternSideColumnsButton = byId("romb-pattern-side-columns");
   const patternColors = [byId("romb-pattern-zero"), byId("romb-pattern-one")];
+  const transitionPaletteBox = byId("romb-transition-palette");
+  const transitionPalette = [byId("romb-transition-a"), byId("romb-transition-b")];
+  const transitionPaletteDefaults = transitionPalette.map(input => input.value);
   const pngButton = byId("romb-save-png");
   const pngStatus = byId("romb-png-status");
   const shareButton = byId("romb-share");
@@ -316,6 +319,7 @@
       });
     }
     for (const [inputs, defaults, tones] of [
+      [transitionPalette, transitionPaletteDefaults, saved.transitionPalette ?? saved.patternPalette],
       [diagonalPalette, diagonalPaletteDefaults, saved.diagonalPalette],
       [contourPalette, contourPaletteDefaults, saved.contourPalette]
     ]) {
@@ -373,6 +377,7 @@
       jointRoute: jointRoute?.value || "cw", rememberedModes: {...rememberedModes},
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
+      transitionPalette: transitionPalette.map(input => input.value),
       patternSkipRows,
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
@@ -743,6 +748,7 @@
       if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
     }
     patternPalette.hidden = !options.patternColors;
+    transitionPaletteBox.hidden = !options.patternTransitions;
     for (const {picker, input, swatch, isEnabled} of colorPickers) {
       if (!isEnabled() && picker.open) picker.open = false;
       if (swatch.dataset.tone === input.value) continue;
@@ -1748,7 +1754,7 @@
 
   function bitColor(bit, row, col, pattern) {
     if (pattern === 2) return bit + 8;
-    if (pattern >= 0) return pattern + 8;
+    if (pattern >= 0) return pattern + 10;
     return bit + (options.markRepeats ? repeatTone(row, col) : 0);
   }
 
@@ -1905,7 +1911,7 @@
   function syncPalette(styles) {
     const tones = ["zero", "one", "match-zero", "match-one", "left-zero", "left-one", "right-zero", "right-one"]
       .map(name => styles.getPropertyValue("--romb-" + name).trim());
-    tones.push(...patternColors.map(input => input.value));
+    tones.push(...patternColors.map(input => input.value), ...transitionPalette.map(input => input.value));
     const diagonalStart = tones.length;
     tones.push(...diagonalPalette.map(input => input.value));
     const contourStart = tones.length;
@@ -3149,12 +3155,14 @@
   function mountPatternColorPickers(container) {
     const template = byId("romb-color-editor");
     if (!template) return;
+    const bindings = [
+      ["data-romb-contour-color", contourPalette, () => showContourFill && contourPaletteOpen],
+      ["data-romb-diagonal-color", diagonalPalette, () => showDiagonalFill],
+      ["data-romb-transition-color", transitionPalette, () => options.patternColors && options.patternTransitions]
+    ];
     for (const picker of container.querySelectorAll("[data-romb-color]")) {
-      const isContour = picker.hasAttribute("data-romb-contour-color");
-      const isDiagonal = picker.hasAttribute("data-romb-diagonal-color");
-      const palette = isContour ? contourPalette : isDiagonal ? diagonalPalette : patternColors;
-      const isEnabled = isContour ? () => showContourFill && contourPaletteOpen
-        : isDiagonal ? () => showDiagonalFill : () => options.patternColors;
+      const [, palette, isEnabled] = bindings.find(([attribute]) => picker.hasAttribute(attribute))
+        ?? [null, patternColors, () => options.patternColors];
       const input = palette[Number(picker.dataset.rombColor)];
       const summary = picker.querySelector("summary");
       const panel = picker.querySelector(".romb-color-options");
@@ -3242,6 +3250,7 @@
     controls.querySelector("#romb-diagonal-fill")?.remove();
     controls.querySelector("#romb-diagonal-palette")?.remove();
     controls.querySelector("#romb-pattern-colors").setAttribute("aria-controls", "romb-pattern-palette-coin");
+    controls.querySelector("#romb-pattern-transitions").setAttribute("aria-controls", "romb-transition-palette-coin");
     controls.querySelector('[data-romb-picker="romb-route"] summary')
       ?.setAttribute("aria-describedby", "romb-route-help-coin");
     controls.id = "romb-coin-toolbar";
@@ -3316,7 +3325,7 @@
 
   function gifSettings() {
     return JSON.stringify([motionKey(), options, combineMode.value, flipSecond.checked,
-      patternArea?.value, patternColors.map(input => input.value), patternSkipRows]);
+      patternArea?.value, patternColors.map(input => input.value), transitionPalette.map(input => input.value), patternSkipRows]);
   }
 
   function gifFrameCount(range, stride, period) {
@@ -4698,7 +4707,7 @@
     patternSkipRowsInput.value = patternSkipRows;
     applyPatternSettings();
   });
-  for (const input of patternColors) {
+  for (const input of [...patternColors, ...transitionPalette]) {
     input.addEventListener("change", () => {
       syncEdgeButtons();
       save();
