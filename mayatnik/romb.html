@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.121</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.122</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
@@ -477,21 +477,20 @@
     .romb-view-modes {
       --romb-mode-size: 44px;
       position: fixed; z-index: 4; right: max(8px, env(safe-area-inset-right));
-      top: calc(50% - var(--romb-mode-size) - 1px);
-      display: grid; grid-template: repeat(2, var(--romb-mode-size)) / repeat(2, var(--romb-mode-size)); gap: 2px;
+      top: max(8px, calc(50% - 2 * var(--romb-mode-size) - 3px));
+      display: flex; flex-direction: column; gap: 2px;
       pointer-events: none;
     }
     .romb-view-mode {
       --romb-mode-color: #ffd166;
-      position: relative; isolation: isolate; grid-area: 1 / 2;
+      position: relative; isolation: isolate;
       width: var(--romb-mode-size); height: var(--romb-mode-size); padding: 0; border: 0;
       clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
       background: var(--romb-mode-color); color: var(--romb-mode-color);
       font: 700 18px/1 "Segoe UI Symbol", sans-serif; cursor: pointer; pointer-events: auto;
     }
     #romb-zen-controls { --romb-mode-color: #91adff; }
-    .romb-view-mode[data-romb-zoom] { --romb-mode-color: var(--cyan); grid-column: 1; }
-    :is(#romb-zen-controls, #romb-zoom-out) { grid-row: 2; }
+    .romb-view-mode[data-romb-zoom] { --romb-mode-color: var(--cyan); }
     .romb-view-mode::before {
       content: ""; position: absolute; z-index: -1; inset: 1px; clip-path: inherit; background: var(--bg);
     }
@@ -738,7 +737,7 @@
     </section>
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=092">Инструкция</a>
+      <a href="romb-instruction.html?v=093">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -747,7 +746,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.121</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.122</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
