@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.123 */
+/* Ромбовый Маятник v0.124 */
 (() => {
   "use strict";
 
@@ -150,6 +150,8 @@
     lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor"};
   const overviewContext = !hubScene && !hubFour ? overviewCanvas?.getContext("2d") : null;
   const storageKey = hubScene ? "zerk_hub_rhomb_scene_settings" : "zerk_mayatnik_rhomb";
+  const reloadKey = "zerk_mayatnik_rhomb_reload";
+  const mainTab = pairwiseLowerByDefault && window.parent === window && !assemblyFormat;
   const hubStepKey = "zerk_hub_four_step";
   const hubPlayButtons = hubFour ? [[-1, byId("romb-hub-play-back")], [1, byId("romb-hub-play-forward")]] : [];
   let hubRenderer, hubActive = false, hubAxes = false, hubVertical = false;
@@ -3843,6 +3845,27 @@
     };
   }
 
+  function saveReloadScene() {
+    try {
+      const scene = captureShareScene();
+      scene.frame = seekTarget ?? scene.frame;
+      if (pendingSharedView) {
+        scene.cameras = pendingSharedView.cameras;
+        scene.scrollTop = pendingSharedView.scrollTop;
+        scene.phase = pendingSharedView.phase;
+      }
+      sessionStorage.setItem(reloadKey, JSON.stringify({url: location.href, scene}));
+    } catch { /* Local preferences and the original link remain available. */ }
+  }
+
+  function readReloadScene() {
+    if (performance.getEntriesByType("navigation")[0]?.type !== "reload") return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(reloadKey));
+      if (saved?.url === location.href) return validateSharedScene(saved.scene);
+    } catch { /* Ignore an unavailable or incomplete snapshot. */ }
+  }
+
   function mountVariantComparison() {
     const button = byId("romb-compare-variants");
     if (!button || !variantDialog) return;
@@ -3864,7 +3887,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "123");
+      url.searchParams.set("v", "124");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -3899,7 +3922,10 @@
     if (code.length > shareCodeLimit || !/^[A-Za-z0-9_-]+$/.test(code)) throw Error("Ссылка повреждена.");
     const binary = atob(code.replace(/-/g, "+").replace(/_/g, "/"));
     const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
-    const scene = JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes));
+    return validateSharedScene(JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes)));
+  }
+
+  function validateSharedScene(scene) {
     if (![1, 2].includes(scene?.version) || !scene.settings || typeof scene.settings !== "object" || Array.isArray(scene.settings) ||
         !Number.isSafeInteger(scene.frame) || scene.frame < 0 || scene.frame > maxFrame ||
         !Number.isSafeInteger(scene.lap) || scene.lap < 0 || !Array.isArray(scene.routes) || scene.routes.length !== 3) {
@@ -4229,7 +4255,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "123");
+      url.searchParams.set("v", "124");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground}));
       url.hash = hash.toString();
@@ -5342,7 +5368,11 @@
       }
     });
   } else {
-    sharedScene = loadShareScene();
+    const reloadScene = mainTab ? readReloadScene() : null;
+    if (reloadScene) {
+      sharedScene = reloadScene;
+      restore(sharedScene.settings);
+    } else sharedScene = loadShareScene();
     if (!sharedScene && !variantPane) {
       try {
         const saved = JSON.parse(localStorage.getItem(storageKey)) ??
@@ -5434,6 +5464,7 @@
   }
   updateSpeed();
   reset(sharedScene);
+  if (mainTab) window.addEventListener("pagehide", saveReloadScene);
   if (hubScene) syncFrameSlider();
   if (hubFour && window.parent === window) togglePlay();
   const observer = new ResizeObserver(redraw);
