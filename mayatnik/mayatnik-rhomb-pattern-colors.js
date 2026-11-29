@@ -1,4 +1,4 @@
-/* Раскраска Ромбового Маятника v0.010 */
+/* Раскраска Ромбового Маятника v0.011 */
 (() => {
   "use strict";
 
@@ -7,10 +7,25 @@
   const reach = 12;
   const maxStride = 2 * reach + 3;
 
+  function hasMark(marks, index) {
+    return !!(marks[index >> 3] & (1 << (index & 7)));
+  }
+
+  function areaMarked(marks, index, column, width, sourceWidth) {
+    return hasMark(marks, index) ||
+      (column >= sourceWidth && hasMark(marks, index - sourceWidth)) ||
+      (column + sourceWidth < width && hasMark(marks, index + sourceWidth));
+  }
+
+  function transitionColor(colors, index) {
+    return (colors[index >> 2] >> ((index & 3) * 2)) & 3;
+  }
+
   function create(sourceWidth, H, start = 0, end = sourceWidth,
       {centerThroughCell = false, centerSideColumns = false} = {}) {
     const W = end - start;
     const marks = new Uint8Array(Math.ceil(W * H / 8));
+    let transitionColors;
     // Fractional positions pass through a cell. Integer positions lie on a seam.
     const centralAxis = centerThroughCell ? sourceWidth / 2 : Math.floor(sourceWidth / 2);
     const positions = [centralAxis];
@@ -136,8 +151,41 @@
       return marks;
     }
 
-    return {update, centralAxis};
+    function symmetricTransitions(values, firstRow, repeatMarked) {
+      // Two bits per source cell are enough for unpainted and either palette color.
+      transitionColors ??= new Uint8Array(Math.ceil(sourceWidth * H / 4));
+      transitionColors.fill(0);
+      for (const {seeds} of axes) {
+        const leftSeed = seeds[0], rightSeed = seeds.at(-1);
+        for (let row = firstRow; row < H; row++) {
+          const sourceRow = row * sourceWidth;
+          const displayRow = row * W;
+          let previousLeft = values[sourceRow + columns[leftSeed]];
+          let previousRight = values[sourceRow + columns[rightSeed]];
+          let color = 1;
+          for (let left = leftSeed - 1, right = rightSeed + 1; left >= 0 && right < W; left--, right++) {
+            const sourceLeft = columns[left], sourceRight = columns[right];
+            const indexLeft = sourceRow + sourceLeft, indexRight = sourceRow + sourceRight;
+            const bitLeft = values[indexLeft], bitRight = values[indexRight];
+            const pair = bitLeft >= 0 && bitRight >= 0 && previousLeft >= 0 && previousRight >= 0 &&
+              bitLeft !== previousLeft && bitRight !== previousRight;
+            if (bitLeft >= 0) previousLeft = bitLeft;
+            if (bitRight >= 0) previousRight = bitRight;
+            if (!pair || transitionColor(transitionColors, indexLeft) || transitionColor(transitionColors, indexRight) ||
+                areaMarked(marks, displayRow + left, left, W, sourceWidth) ||
+                areaMarked(marks, displayRow + right, right, W, sourceWidth) ||
+                repeatMarked?.(row, sourceLeft) || repeatMarked?.(row, sourceRight)) continue;
+            transitionColors[indexLeft >> 2] |= color << ((indexLeft & 3) * 2);
+            transitionColors[indexRight >> 2] |= color << ((indexRight & 3) * 2);
+            color = 3 - color;
+          }
+        }
+      }
+      return transitionColors;
+    }
+
+    return {update, symmetricTransitions, centralAxis};
   }
 
-  window.MayatnikRhombPatternColors = {create};
+  window.MayatnikRhombPatternColors = {create, areaMarked, transitionColor};
 })();

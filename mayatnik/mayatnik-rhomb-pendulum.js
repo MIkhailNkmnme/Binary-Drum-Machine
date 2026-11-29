@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.071 */
+/* Ромбовый Маятник v0.072 */
 (() => {
   "use strict";
 
@@ -87,10 +87,12 @@
     markRepeats: byId("romb-mark-repeats"),
     patternColors: byId("romb-pattern-colors"),
     patternOnly: byId("romb-pattern-only"),
+    patternTransitions: byId("romb-pattern-transitions"),
     counterStep: byId("romb-counter-step")
   };
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
-    markRepeats: false, patternColors: false, patternOnly: false, patternExcludeTop: false, patternSideColumns: false,
+    markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false,
+    patternExcludeTop: false, patternSideColumns: false,
     counterStep: false, square: false, coinSquare: false, buildAnd: false};
   const inline = root.hasAttribute("data-romb-inline");
   const hubMode = new URLSearchParams(location.search).get("hub");
@@ -207,6 +209,7 @@
     updateSpeed();
     for (const key of Object.keys(options)) if (typeof saved[key] === "boolean") options[key] = saved[key];
     if (typeof saved.patternOnly !== "boolean") options.patternOnly = false;
+    if (typeof saved.patternTransitions !== "boolean") options.patternTransitions = false;
     if (typeof saved.patternExcludeTop !== "boolean") options.patternExcludeTop = false;
     if (typeof saved.patternSideColumns !== "boolean") options.patternSideColumns = false;
     patternSkipRows = Number.isSafeInteger(saved.patternSkipRows) ? clamp(saved.patternSkipRows, 1, maxFrame) : 1;
@@ -1448,20 +1451,12 @@
     return 0;
   }
 
-  function patternAt(marks, rowStart, column, start, end, sourceWidth) {
-    if (!marks) return false;
-    const index = rowStart + column;
-    if (marks[index >> 3] & (1 << (index & 7))) return true;
-    // A joined copy and its original display the same bit and its color.
-    if (column - sourceWidth >= start) {
-      const alias = index - sourceWidth;
-      if (marks[alias >> 3] & (1 << (alias & 7))) return true;
-    }
-    if (column + sourceWidth < end) {
-      const alias = index + sourceWidth;
-      return !!(marks[alias >> 3] & (1 << (alias & 7)));
-    }
-    return false;
+  function patternColor(layers, displayIndex, displayColumn, sourceIndex, displayWidth, sourceWidth) {
+    if (!layers) return -1;
+    const {areaMarked, transitionColor} = window.MayatnikRhombPatternColors;
+    // Area fills use the cell's bit. Both cells of a transition pair use the same palette slot.
+    if (areaMarked(layers.area, displayIndex, displayColumn, displayWidth, sourceWidth)) return 2;
+    return layers.transitions ? transitionColor(layers.transitions, sourceIndex) - 1 : -1;
   }
 
   function createPatternPainter() {
@@ -1509,9 +1504,10 @@
     return options.patternColors && options.patternOnly;
   }
 
-  function bitTone(row, col, marked) {
-    if (marked) return 8;
-    return options.markRepeats ? repeatTone(row, col) : 0;
+  function bitColor(bit, row, col, pattern) {
+    if (pattern === 2) return bit + 8;
+    if (pattern >= 0) return pattern + 8;
+    return bit + (options.markRepeats ? repeatTone(row, col) : 0);
   }
 
   function sourceColumn(displayed, width) {
@@ -1536,10 +1532,12 @@
         const displayed = Math.floor(u - v);
         if (row < 0 || row >= H || displayed < start || displayed >= end) continue;
         const col = sourceColumn(displayed + origin, W);
-        const bit = val[row * W + col];
+        const sourceIndex = row * W + col;
+        const bit = val[sourceIndex];
         if (bit < 0) continue;
-        const marked = patternAt(marks, row * displayWidth - start, displayed, start, end, W);
-        if (!only || marked) output[py * w + px] = colorWords[bit + bitTone(row, col, marked)];
+        const displayColumn = displayed - start;
+        const color = patternColor(marks, row * displayWidth + displayColumn, displayColumn, sourceIndex, displayWidth, W);
+        if (!only || color >= 0) output[py * w + px] = colorWords[bitColor(bit, row, col, color)];
       }
     }
   }
@@ -1686,7 +1684,14 @@
 
   function updatePatternMarks(painter) {
     const firstRow = options.patternExcludeTop ? Math.min(field.H, firstPaintedRow + patternSkipRows) : 0;
-    return painter.update(field.val, patternArea?.value, firstRow);
+    const area = painter.update(field.val, patternArea?.value, firstRow);
+    if (!options.patternTransitions) return {area, transitions: null};
+    let repeatMarked;
+    if (options.markRepeats) {
+      renderRhombs = sourceRhombs();
+      repeatMarked = (row, column) => repeatTone(row, column) !== 0;
+    }
+    return {area, transitions: painter.symmetricTransitions(field.val, firstRow, repeatMarked)};
   }
 
   function paint() {
@@ -1838,17 +1843,18 @@
           bit = val[sourceRow + ++col];
         }
         // Keep a thin marked line visible when the field is fitted to the canvas.
-        let marked = patternAt(marks, patternRow, displayed, start, end, W);
-        if (searchPixel && !marked) {
+        let color = patternColor(marks, patternRow + displayed, displayed - start, sourceRow + col, displayWidth, W);
+        if (searchPixel && color < 0) {
           for (let candidate = sampleStart[px]; candidate < sampleEnd[px]; candidate++) {
-            if (!patternAt(marks, patternRow, candidate, start, end, W)) continue;
-            col = sourceColumn(candidate + origin, W);
+            const source = sourceColumn(candidate + origin, W);
+            color = patternColor(marks, patternRow + candidate, candidate - start, sourceRow + source, displayWidth, W);
+            if (color < 0) continue;
+            col = source;
             bit = val[sourceRow + col];
-            marked = true;
             break;
           }
         }
-        if (bit >= 0 && (!only || marked)) output[out + px] = colorWords[bit + bitTone(row, col, marked)];
+        if (bit >= 0 && (!only || color >= 0)) output[out + px] = colorWords[bitColor(bit, row, col, color)];
       }
     }
   }
@@ -3457,6 +3463,7 @@
         changeMotion(reversalChanges, options.reverseAtContact);
       }
       if (key === "joinLeft" || key === "joinRight") updateViewBounds();
+      if (key === "markRepeats" || key === "patternTransitions") patternMarks = null;
       syncEdgeButtons();
       save();
       redraw();
