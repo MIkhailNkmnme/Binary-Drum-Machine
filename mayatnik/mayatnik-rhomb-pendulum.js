@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.112 */
+/* Ромбовый Маятник v0.113 */
 (() => {
   "use strict";
 
@@ -95,6 +95,7 @@
   const buildModeButtons = root.querySelectorAll("[data-romb-build-mode]");
   const coinSquareButton = byId("romb-coin-square");
   const singleMiddleRowButton = byId("romb-single-middle-row");
+  const zeroBottomTipButton = byId("romb-zero-bottom-tip");
   const patternPalette = byId("romb-pattern-palette");
   const patternArea = byId("romb-pattern-area");
   const patternExcludeTopButton = byId("romb-pattern-exclude-top");
@@ -138,7 +139,7 @@
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false,
     patternExcludeTop: false, patternSideColumns: false,
-    counterStep: false, square: false, coinSquare: false, singleMiddleRow: false, buildMode: "xor"};
+    counterStep: false, square: false, coinSquare: false, singleMiddleRow: false, zeroBottomTip: false, buildMode: "xor"};
   const inline = root.hasAttribute("data-romb-inline");
   const hubMode = new URLSearchParams(location.search).get("hub");
   const hubFour = !inline && hubMode === "four";
@@ -335,6 +336,7 @@
     options.buildMode = ["xor", "xnor", "or", "and"].includes(saved.buildMode) ? saved.buildMode
       : saved.buildAnd === true ? "and" : "xor";
     options.singleMiddleRow = !hubFour && saved.singleMiddleRow === true;
+    options.zeroBottomTip = !hubFour && saved.zeroBottomTip === true;
     if (typeof saved.patternOnly !== "boolean") options.patternOnly = false;
     if (typeof saved.patternTransitions !== "boolean") options.patternTransitions = false;
     if (typeof saved.patternExcludeTop !== "boolean") options.patternExcludeTop = false;
@@ -434,7 +436,8 @@
     return [size.value, width.value, width.value === "fraction" ? fractionLabel("x") : "",
       heightFactor?.value, heightFactor?.value === "fraction" ? fractionLabel("y") : "",
       horizontalMode(), verticalMotion.value,
-      splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges, options.singleMiddleRow].join("|");
+      splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges,
+      options.singleMiddleRow, options.zeroBottomTip].join("|");
   }
 
   function fieldLength(rows, factor) {
@@ -701,7 +704,8 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (options.singleMiddleRow || !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
+    if (options.singleMiddleRow || options.zeroBottomTip ||
+        !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
         isVertical() || horizontalMode() !== "pendulum" || splitAxis("x") ||
         [...reversalChanges].some(([at, value]) => at > 1 && value !== reverse) ||
         [...routeChanges].some(([at, value]) => at > 1 && value !== wrap)) {
@@ -811,6 +815,7 @@
     }
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
     singleMiddleRowButton.setAttribute("aria-pressed", String(options.singleMiddleRow));
+    zeroBottomTipButton.setAttribute("aria-pressed", String(options.zeroBottomTip));
     const both = isJoint();
     for (const [key, select, id] of [["x", horizontalMotion, "romb-horizontal-enabled"], ["y", verticalMotion, "romb-vertical-enabled"]]) {
       if (!select) continue;
@@ -869,7 +874,7 @@
     if (foldX || foldY) {
       drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX);
     } else {
-      drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, options.singleMiddleRow);
+      drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, options);
     }
   }
 
@@ -890,7 +895,7 @@
       }
     }
     // Compute the complete pass before folding its overflow back into the field.
-    drawPass(narrowPassField, depth, upperColumn + padding, lowerColumn + padding, mode, 0, 0, options.singleMiddleRow);
+    drawPass(narrowPassField, depth, upperColumn + padding, lowerColumn + padding, mode, 0, 0, options);
 
     for (const fold of [false, true]) {
       for (let row = 0; row < rows; row++) {
@@ -922,7 +927,8 @@
     }
   }
 
-  function drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, singleMiddleRow = false) {
+  function drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop,
+      {singleMiddleRow = false, zeroBottomTip = false} = {}) {
     const {W, H, val} = field;
     const rows = 2 * depth - Number(singleMiddleRow);
     const upperField = H === rows ? field : {W, H: depth, val: val.subarray(upperTop * W, (upperTop + depth) * W)};
@@ -968,7 +974,8 @@
       for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
         const i = row + c;
         prefix ^= c > 0 && val[i - W - 1] === 1;
-        val[i] = MAYATNIK.accumulateBit(val[i], prefix, mode);
+        const contribution = prefix ^ Number(zeroBottomTip && radius === 0);
+        val[i] = MAYATNIK.accumulateBit(val[i], contribution, mode);
       }
     }
   }
@@ -1981,6 +1988,14 @@
     return {area, transitions: painter.symmetricTransitions(field.val, mode, firstRow, repeatMarked)};
   }
 
+  function fitOverview(bounds, maxWidth, maxHeight) {
+    const spanX = bounds.right - bounds.left, spanY = bounds.bottom - bounds.top;
+    const scale = Math.min(maxWidth / spanX, maxHeight / spanY);
+    const w = Math.max(1, Math.round(spanX * scale)), h = Math.max(1, Math.round(spanY * scale));
+    return {bounds, scale, w, h, x: (w - spanX * scale) / 2 - bounds.left * scale,
+      y: (h - spanY * scale) / 2 - bounds.top * scale};
+  }
+
   function overviewGeometry() {
     if (!overviewContext) return;
     overview.hidden = !showOverview;
@@ -1997,15 +2012,21 @@
       fieldStage.style.setProperty("--romb-overview-height", displayHeight);
     }
     // Keep the backing canvas small even with a very tall custom field.
-    const scale = Math.min(width / spanX, 2048 / spanY);
-    const w = Math.max(1, Math.round(spanX * scale)), h = Math.max(1, Math.round(spanY * scale));
-    return {bounds, scale, w, h, x: (w - spanX * scale) / 2 - bounds.left * scale,
-      y: (h - spanY * scale) / 2 - bounds.top * scale};
+    return fitOverview(bounds, width, 2048);
+  }
+
+  function paintOverviewPixels({bounds, scale, w, h, x, y}, marks, output, samples, fillInk, diagonalShade, fillOnly) {
+    output.fill(0);
+    const raster = fieldRaster(x, y, scale, bounds);
+    if (diagonalShade) paintDiagonalFill(raster, scale, w, h, diagonalShade, output);
+    else if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, output, fillInk, fillOnly);
+    else paintFlatBits(raster.x, raster.y, scale, w, h, marks, output, samples, raster.bounds, fillInk, fillOnly);
+    return raster;
   }
 
   function paintOverview(geometry, marks, styles, fillInk, diagonalShade, fillOnly) {
     if (!geometry) return;
-    const {bounds, scale, w, h, x, y} = geometry;
+    const {scale, w, h} = geometry;
     if (!overviewImage || overviewImage.width !== w || overviewImage.height !== h) {
       overviewCanvas.width = w;
       overviewCanvas.height = h;
@@ -2013,11 +2034,7 @@
       overviewWords = new Uint32Array(overviewImage.data.buffer);
       overviewSamples = createFlatSamples(w, true);
     }
-    overviewWords.fill(0);
-    const raster = fieldRaster(x, y, scale, bounds);
-    if (diagonalShade) paintDiagonalFill(raster, scale, w, h, diagonalShade, overviewWords);
-    else if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, overviewWords, fillInk, fillOnly);
-    else paintFlatBits(raster.x, raster.y, scale, w, h, marks, overviewWords, overviewSamples, raster.bounds, fillInk, fillOnly);
+    const raster = paintOverviewPixels(geometry, marks, overviewWords, overviewSamples, fillInk, diagonalShade, fillOnly);
     overviewContext.putImageData(overviewImage, 0, 0);
     if (!fillOnly) paintFieldGuides(overviewContext, raster.x, raster.y, scale, 0.65, styles);
   }
@@ -2194,11 +2211,7 @@
     const showEdges = cellEdgesEnabled && scale >= contourMinScale;
     const fillEnabled = showContourFill && contourFillBits !== 0 && contourFillColors !== 0;
     const regionShade = showEdges || fillEnabled ? contourRegionShade(raster, scale) : null;
-    const fillInk = showContourFill ? (row, col, bit) => {
-      if (!fillEnabled || !(contourFillBits & (1 << bit))) return 0;
-      const shade = regionShade(row, col, bit);
-      return contourFillColors & (1 << (shade - 1)) ? contourPaletteInks[shade - 1] : 0;
-    } : null;
+    const fillInk = showContourFill ? contourFillInk(regionShade, fillEnabled) : null;
     const diagonalShade = showDiagonalFill ? contourRegionShade(raster, scale, true) : null;
     if (diagonalShade) paintDiagonalFill(raster, scale, w, h, diagonalShade);
     else if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, words, fillInk, fillOnly);
@@ -2219,8 +2232,15 @@
     updateLabels(scale, compare ? selectedScale : null, fillOnly);
   }
 
-  function visibleFieldCells({x, y, bounds}, scale) {
-    const {width, height} = pixels;
+  function contourFillInk(regionShade, enabled) {
+    return (row, col, bit) => {
+      if (!enabled || !(contourFillBits & (1 << bit))) return 0;
+      const shade = regionShade(row, col, bit);
+      return contourFillColors & (1 << (shade - 1)) ? contourPaletteInks[shade - 1] : 0;
+    };
+  }
+
+  function visibleFieldCells({x, y, bounds}, scale, {width, height} = pixels) {
     const {start, end, origin} = fieldColumns();
     const square = options.square, diagonal = Math.SQRT1_2;
     const left = Math.max(bounds.left, -x / scale);
@@ -2247,7 +2267,7 @@
     return a >= 0 && a === d && a !== b && a !== c;
   }
 
-  function contourRegionShade(raster, scale, diagonal = false) {
+  function contourRegionShade(raster, scale, diagonal = false, viewport) {
     const baseShade = diagonal ? diagonalShadeByBit : cellEdgeShadeByBit;
     const fallbackShade = (_row, _col, bit) => baseShade(bit);
     const {start, end, origin} = fieldColumns();
@@ -2255,7 +2275,7 @@
     let top = Math.max(0, firstPaintedRow), bottom = Math.min(field.H, endPaintedRow);
     if ((right - left) * (bottom - top) > contourCellBudget) {
       // Bound the memory used to label regions on very large fields.
-      const visible = visibleFieldCells(raster, scale);
+      const visible = visibleFieldCells(raster, scale, viewport);
       if (!visible) return fallbackShade;
       left = Math.max(left, visible.firstColumn - 1);
       right = Math.min(right, visible.lastColumn + 1);
@@ -2653,7 +2673,7 @@
     }
   }
 
-  function paintFieldGuides(context, x, y, scale, ratio, styles) {
+  function paintFieldGuides(context, x, y, scale, ratio, styles, painter = patternPainter) {
     const {W, H} = field;
     const {start, end, origin} = fieldColumns();
     context.save();
@@ -2665,7 +2685,7 @@
     context.lineWidth = ratio;
     context.strokeStyle = styles.getPropertyValue("--romb-border").trim();
     context.strokeRect(x + start * scale, y, (end - start) * scale, H * scale);
-    const axis = patternPainter?.centralAxis - origin;
+    const axis = painter?.centralAxis - origin;
     if (options.patternColors && axis > start && axis < end) {
       const axisX = x + axis * scale;
       context.save();
@@ -3350,9 +3370,12 @@
     }
   }
 
-  function gifSettings() {
+  function gifSettings(includeOverview) {
+    const overviewStyle = includeOverview && [showContourFill, showDiagonalFill, contourFillOnly,
+      contourFillBits, contourFillColors, contourPalette.map(input => input.value), diagonalPalette.map(input => input.value)];
     return JSON.stringify([motionKey(), options, combineMode.value, flipSecond.checked,
-      patternArea?.value, patternColors.map(input => input.value), transitionPalette.map(input => input.value), patternSkipRows]);
+      patternArea?.value, patternColors.map(input => input.value), transitionPalette.map(input => input.value),
+      patternSkipRows, overviewStyle]);
   }
 
   function gifFrameCount(range, stride, period) {
@@ -3383,7 +3406,7 @@
 
   function knownGifCycle(wrap, reverse) {
     // Reversing at contact turns both branches before either reaches a side.
-    if (["xor", "and"].includes(options.buildMode) && (legacyHorizontalEdges || reverse) && ["2", "4"].includes(width.value) &&
+    if (!options.singleMiddleRow && !options.zeroBottomTip && ["xor", "and"].includes(options.buildMode) && (legacyHorizontalEdges || reverse) && ["2", "4"].includes(width.value) &&
         !isVertical() && horizontalMode() === "pendulum" && !splitAxis("x")) {
       return horizontalCycle(wrap, reverse);
     }
@@ -3439,7 +3462,7 @@
 
   function checkGifJob(job) {
     if (job.cancelled) throw Error("Сборка отменена.");
-    if (gifSettings() !== job.settings) throw Error("Параметры поля изменились. Запустите сборку ещё раз.");
+    if (gifSettings(Boolean(job.overview)) !== job.settings) throw Error("Параметры поля изменились. Запустите сборку ещё раз.");
   }
 
   function gifProgress(job, message, immediate = false) {
@@ -3549,6 +3572,60 @@
     return {coin, bounds, scale, x, y, width, height};
   }
 
+  function paintRecordingOverview(job, marks) {
+    const overlay = job.overview;
+    const {width, height, background, styles} = overlay;
+    const maxWidth = Math.max(1, Math.min(512, Math.floor(width / 6)));
+    const maxHeight = Math.max(1, Math.min(2048, Math.floor(height * 0.75)));
+    const geometry = fitOverview(fullFieldBounds(), maxWidth, maxHeight);
+    const {w, h, scale, x, y} = geometry;
+    if (!overlay.canvas) {
+      overlay.canvas = document.createElement("canvas");
+      overlay.context = overlay.canvas.getContext("2d", {willReadFrequently: !overlay.video});
+      if (!overlay.context) throw Error("Браузер не смог создать миникарту для записи.");
+    }
+    const context = overlay.context;
+    if (overlay.image?.width !== w || overlay.image?.height !== h) {
+      overlay.canvas.width = w;
+      overlay.canvas.height = h;
+      overlay.image = context.createImageData(w, h);
+      overlay.words = new Uint32Array(overlay.image.data.buffer);
+      overlay.samples = createFlatSamples(w, true);
+    }
+    const fillOnly = showContourFill && contourFillOnly;
+    const fillEnabled = showContourFill && contourFillBits !== 0 && contourFillColors !== 0;
+    const viewport = {width: w, height: h};
+    const raster = fieldRaster(x, y, scale, geometry.bounds);
+    const regionShade = fillEnabled ? contourRegionShade(raster, scale, false, viewport) : null;
+    const fillInk = showContourFill ? contourFillInk(regionShade, fillEnabled) : null;
+    const diagonalShade = showDiagonalFill ? contourRegionShade(raster, scale, true, viewport) : null;
+    const mapMarks = showContourFill || showDiagonalFill ? null : marks;
+    paintOverviewPixels(geometry, mapMarks, overlay.words, overlay.samples, fillInk, diagonalShade, fillOnly);
+    context.putImageData(overlay.image, 0, 0);
+    context.save();
+    context.globalCompositeOperation = "destination-over";
+    context.fillStyle = background;
+    context.fillRect(0, 0, w, h);
+    context.restore();
+    if (!fillOnly) paintFieldGuides(context, raster.x, raster.y, scale, 0.65, styles, job.painter);
+
+    const left = clamp(x + job.bounds.left * scale, 0.5, w - 0.5);
+    const top = clamp(y + job.bounds.top * scale, 0.5, h - 0.5);
+    const right = clamp(x + job.bounds.right * scale, 0.5, w - 0.5);
+    const bottom = clamp(y + job.bounds.bottom * scale, 0.5, h - 0.5);
+    if (left < right && top < bottom) {
+      context.strokeStyle = "#07131e";
+      context.lineWidth = 3;
+      context.strokeRect(left, top, right - left, bottom - top);
+      context.strokeStyle = "#fff0b5";
+      context.lineWidth = 1;
+      context.strokeRect(left, top, right - left, bottom - top);
+    }
+    const margin = Math.min(16, Math.floor(Math.min(width, height) / 32));
+    overlay.left = width - w - margin;
+    overlay.top = Math.floor((height - h) / 2);
+  }
+
   function exportFramePixels(job) {
     const {width, height, scale, bounds, x, y} = job;
     const output = new Uint32Array(width * height);
@@ -3566,6 +3643,17 @@
       if (options.square) paintSquareBits(raster.x, raster.y, scale, width, height, raster.bounds, marks, output);
       else paintFlatBits(raster.x, raster.y, scale, width, height, marks, output,
         job.flatSamples ?? createFlatSamples(width, marks && scale < 1), raster.bounds);
+      const overlay = job.overview;
+      if (overlay) {
+        paintRecordingOverview(job, marks);
+        if (!overlay.video) {
+          const w = overlay.canvas.width, h = overlay.canvas.height;
+          const mini = new Uint32Array(overlay.context.getImageData(0, 0, w, h).data.buffer);
+          for (let row = 0; row < h; row++) {
+            output.set(mini.subarray(row * w, (row + 1) * w), (overlay.top + row) * width + overlay.left);
+          }
+        }
+      }
     }
     return new Uint8ClampedArray(output.buffer);
   }
@@ -3800,6 +3888,7 @@
         });
         context.fillRect(0, 0, canvas.width, canvas.height);
         context.drawImage(source, left, top, outWidth, outHeight);
+        if (job.overview) context.drawImage(job.overview.canvas, job.overview.left, job.overview.top);
       }
     };
   }
@@ -3856,7 +3945,13 @@
       status.textContent = "Кадр GIF слишком велик для этого поля. Уменьшите масштаб или выберите область GIF.";
       return;
     }
-    const job = {...geometry, status, nextUpdate: 0, settings: gifSettings()};
+    const includeOverview = !coin && Boolean(overviewContext) && showOverview;
+    const overview = includeOverview ? {
+      width: video ? videoSize.width : width, height: video ? videoSize.height : height, video,
+      background: getComputedStyle(overviewMap).backgroundColor,
+      styles: getComputedStyle(root)
+    } : null;
+    const job = {...geometry, overview, status, nextUpdate: 0, settings: gifSettings(includeOverview)};
     const stride = stepCount(), frameDelay = delay;
     const duration = Math.max(1, Math.round(frameDelay / 10));
     const gif = window.MayatnikGif;
@@ -3899,7 +3994,7 @@
         checkGifJob(job);
       }
       gifProgress(job, preparation + total, true);
-      if (!colorWords) paint();
+      syncPalette(getComputedStyle(root));
       prepareGifRun(job, range?.[0] ?? null);
       job.patterns = !coin && options.patternColors;
       if (!coin && !options.square) {
@@ -4664,11 +4759,13 @@
   });
   for (const input of [...diagonalPalette, ...contourPalette]) input.addEventListener("change", updateContourView);
   squareButton?.addEventListener("click", () => toggleSquare());
-  singleMiddleRowButton.addEventListener("click", () => {
-    options.singleMiddleRow = !options.singleMiddleRow;
-    save();
-    reset();
-  });
+  for (const [button, key] of [[singleMiddleRowButton, "singleMiddleRow"], [zeroBottomTipButton, "zeroBottomTip"]]) {
+    button.addEventListener("click", () => {
+      options[key] = !options[key];
+      save();
+      reset();
+    });
+  }
   for (const button of buildModeButtons) {
     button.addEventListener("click", () => chooseBuildMode(button.dataset.rombBuildMode));
   }
