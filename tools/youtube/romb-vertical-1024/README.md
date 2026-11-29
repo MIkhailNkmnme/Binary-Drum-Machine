@@ -33,3 +33,5 @@ ffmpeg -f rawvideo -pixel_format rgba -video_size 1023x516 -framerate 6 -i "$out
 [Мастер MP4, звуковая дорожка WAV и финальный кадр](https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-vertical-1024-3968-2026-11-29).
 
 SHA-256 мастера MP4 `1dec645bd6a6c7096c90f019b8f1cf5b2e69fa36294dce3ab8f0afb92661b7a2`.
+
+[Открытый выпуск на Mikhail Nikname](https://youtu.be/R9zr-kg9gkM). Публикация подтверждена Studio, проверки авторских прав и правил сообщества завершены без замечаний.
