@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.115 */
+/* Ромбовый Маятник v0.116 */
 (() => {
   "use strict";
 
@@ -141,6 +141,8 @@
   const inline = root.hasAttribute("data-romb-inline");
   const query = new URLSearchParams(location.search);
   const assemblyFormat = ["video", "gif"].includes(query.get("assemble")) ? query.get("assemble") : null;
+  const variantPane = !inline && window.parent !== window && query.get("compare-pane") === "1";
+  const variantDialog = document.getElementById("romb-variant-dialog");
   const hubMode = query.get("hub");
   const hubFour = !inline && hubMode === "four";
   const hubScene = !inline && window.parent !== window && hubMode === "scene";
@@ -394,7 +396,7 @@
   }
 
   function save() {
-    if (assemblyFormat) return;
+    if (assemblyFormat || variantPane) return;
     if (hubFour) {
       try { localStorage.setItem(hubStepKey, String(stepCount())); } catch { /* Optional preferences. */ }
       return;
@@ -521,7 +523,7 @@
     cycle = null;
     configureCycle();
     initializeRun();
-    fit(inline || hubFour ? null : 1);
+    fit(inline || hubFour || variantPane ? null : 1);
     fitCoin();
     if (shared) {
       seek(shared.frame, shared.lap);
@@ -1443,7 +1445,7 @@
   }
 
   function pageField() {
-    return !zen && !hubFour && !hubScene && !inline;
+    return !zen && !hubFour && !hubScene && !inline && !variantPane;
   }
 
   function fieldColumns(columns = field.W) {
@@ -2228,7 +2230,7 @@
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
     paintOverview(overviewFrame, marks, styles, fillInk, diagonalShade, fillOnly);
     syncOverviewWindow(overviewFrame, rect, bounds, x, y, w, h, scale, fullHeight);
-    if (!zen && !hubScene) paintCombined();
+    if (!zen && !hubScene && !variantPane) paintCombined();
 
     updateLabels(scale, compare ? selectedScale : null, fillOnly);
   }
@@ -3343,6 +3345,7 @@
     const holder = byId("romb-coin-controls");
     if (!holder) return;
     const controls = byId("romb-controls").cloneNode(true);
+    controls.querySelector("#romb-compare-variants")?.remove();
     controls.querySelector(".romb-zoom-group")?.remove();
     controls.querySelector("#romb-field-view-group")?.remove();
     controls.querySelector("#romb-cell-contours")?.remove();
@@ -3741,6 +3744,43 @@
     };
   }
 
+  function mountVariantComparison() {
+    const button = byId("romb-compare-variants");
+    if (!button || !variantDialog) return;
+    const panes = [...variantDialog.querySelectorAll("iframe")];
+    button.addEventListener("click", () => {
+      if (fieldResize || variantDialog.open) return;
+      const scene = captureShareScene();
+      scene.cameras = [];
+      scene.scrollTop = null;
+      scene.settings.plainReducedZoom = true;
+      scene.settings.allowReducedZoom = false;
+      scene.settings.gifCrop = {...scene.settings.gifCrop, enabled: false};
+      let url;
+      try {
+        url = new URL(sceneUrl(scene));
+      } catch (error) {
+        cycleNote.textContent = "Сравнение недоступно · " + error.message;
+        cycleNote.hidden = false;
+        return;
+      }
+      url.searchParams.set("compare-pane", "1");
+      url.searchParams.set("v", "116");
+      stop();
+      announcePosition();
+      variantDialog.showModal();
+      for (const pane of panes) pane.src = url.href;
+    });
+    variantDialog.addEventListener("close", () => {
+      if (variantDialog.open) return;
+      for (const pane of panes) pane.removeAttribute("src");
+    });
+    window.addEventListener("message", event => {
+      if (variantDialog.open && event.origin === location.origin && event.data === "romb-close-variant-comparison" &&
+          panes.some(pane => pane.contentWindow === event.source)) variantDialog.close();
+    });
+  }
+
   function sceneUrl(scene) {
     const bytes = new TextEncoder().encode(JSON.stringify(scene));
     let binary = "";
@@ -4090,7 +4130,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "115");
+      url.searchParams.set("v", "116");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground}));
       url.hash = hash.toString();
@@ -4773,7 +4813,7 @@
       }
     });
     document.addEventListener("keydown", event => {
-      if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+      if (variantDialog?.open || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
       if (zen && event.key === "Escape") {
         event.preventDefault();
         if (!layout?.cancel()) setZen(0);
@@ -4851,7 +4891,7 @@
   backButton.addEventListener("click", stepBack);
   document.addEventListener("keydown", event => {
     const target = event.target;
-    if (assemblyFormat || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+    if (assemblyFormat || variantDialog?.open || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
         event.shiftKey || target.isContentEditable ||
         target.closest?.("input, select, textarea, .romb-route-picker[open]")) return;
 
@@ -5204,7 +5244,7 @@
     });
   } else {
     sharedScene = loadShareScene();
-    if (!sharedScene) {
+    if (!sharedScene && !variantPane) {
       try {
         const saved = JSON.parse(localStorage.getItem(storageKey));
         restore(saved ?? {rows: Number(localStorage.getItem("zerk_mayatnik_rhomb_depth")) * 2});
@@ -5264,13 +5304,25 @@
     });
   } else if (!hubFour) {
     mountSelectPickers(root);
-    mountCoinControls();
+    if (!variantPane) mountCoinControls();
     mountPatternColorPickers(byId("romb-controls"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]");
-    window.MayatnikRhombGroups?.mount([...groups], "romb-groups-main");
-    mountZen();
-    mountSectionStrips();
-    mountScaleExample();
+    window.MayatnikRhombGroups?.mount([...groups], variantPane ? "romb-groups-variant" : "romb-groups-main");
+    if (variantPane) {
+      document.documentElement.classList.add("romb-variant-pane");
+      const parameters = byId("romb-controls").querySelector('[data-romb-group="size"] .zgh-head[aria-expanded="false"]');
+      parameters?.click();
+      window.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !event.defaultPrevented && location.origin !== "null") {
+          window.parent.postMessage("romb-close-variant-comparison", location.origin);
+        }
+      });
+    } else {
+      mountZen();
+      mountSectionStrips();
+      mountScaleExample();
+      mountVariantComparison();
+    }
   }
   if (!hubFour) {
     document.addEventListener("pointerdown", event => {
@@ -5285,6 +5337,6 @@
   if (hubFour && window.parent === window) togglePlay();
   const observer = new ResizeObserver(redraw);
   observer.observe(canvas);
-  if (!hubFour && !hubScene && coinSquareButton) observer.observe(combinedCanvas);
+  if (!hubFour && !hubScene && !variantPane && coinSquareButton) observer.observe(combinedCanvas);
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
 })();

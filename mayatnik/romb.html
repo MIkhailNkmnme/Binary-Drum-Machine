@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.115</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.116</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
@@ -21,7 +21,7 @@
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=088"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=115"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=116"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -41,6 +41,31 @@
     .romb-assembly-page #rhomb-pendulum { display: block; max-width: 620px; margin: auto; padding: 2rem 1rem; }
     .romb-assembly-page #rhomb-pendulum > :not(#romb-assembly) { display: none !important; }
     #romb-assembly-start { width: max-content; min-width: 120px; padding-inline: 18px; }
+    #romb-variant-dialog {
+      box-sizing: border-box; width: calc(100% - 24px); height: calc(100% - 24px);
+      max-width: none; max-height: none; padding: 12px; overflow: hidden;
+      color: var(--text); background: var(--bg); border: 1px solid var(--line);
+    }
+    #romb-variant-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+    #romb-variant-dialog::backdrop { background: #050a10d9; }
+    .romb-variant-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .romb-variant-header h2 { margin: 0; font-size: 16px; }
+    .romb-variant-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; overflow: auto; }
+    .romb-variant-grid > div {
+      display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 4px; min-height: 0;
+    }
+    .romb-variant-grid h3 { margin: 0; font-size: 13px; color: var(--muted); }
+    .romb-variant-grid iframe { display: block; width: 100%; height: 100%; border: 1px solid var(--line); }
+    @media (max-width: 700px) {
+      .romb-variant-grid { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max(360px, 78dvh); }
+    }
+    html.romb-variant-pane #rhomb-pendulum { display: flex; flex-direction: column; padding: 0; }
+    .romb-variant-pane #rhomb-pendulum > :not(#romb-board, #romb-controls, #romb-announcement, #romb-frame-control, #romb-cycle-note, #romb-png-status),
+    .romb-variant-pane #romb-compare-variants { display: none !important; }
+    .romb-variant-pane #romb-board { order: -2; margin: 0 0 8px; }
+    .romb-variant-pane #romb-field { height: clamp(200px, calc(100dvh - 210px), 720px); }
+    .romb-variant-pane #romb-frame-control { order: -1; }
+    .romb-variant-pane :is(#romb-controls, #romb-frame-control, #romb-cycle-note, #romb-png-status) { margin-inline: 8px; }
     .scale-comparison { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
     .scale-comparison figure { margin: 0; padding: 12px; background: #101c26; }
     .scale-comparison figcaption { font-weight: 600; }
@@ -711,7 +736,7 @@
     </section>
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=086">Инструкция</a>
+      <a href="romb-instruction.html?v=087">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -720,7 +745,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.115</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.116</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1029,6 +1054,10 @@
           aria-controls="romb-board" aria-label="Вариант с нулём в нижней вершине"
           title="На пустом поле нижняя вершина равна нулю. Переключение начинает построение с первого кадра.">
           <span class="gz-nm">Низъ · 0</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-compare-variants" data-user-label aria-haspopup="dialog"
+          aria-controls="romb-variant-dialog" aria-label="Сравнить два варианта" title="Сравнить два варианта рядом">
+          <span class="gz-nm">Сравнить</span>
         </button>
       </div>
       <div class="romb-control-group romb-motion-group romb-horizontal-group" data-romb-group="horizontal" role="group" aria-label="Движение по горизонтали">
@@ -1346,5 +1375,25 @@
       </form>
     </template>
   </main>
+  <dialog id="romb-variant-dialog" aria-labelledby="romb-variant-title">
+    <div class="romb-variant-header">
+      <h2 id="romb-variant-title">Сравнение вариантов</h2>
+      <form method="dialog">
+        <button type="submit" class="gz-hx" aria-label="Закрыть сравнение" title="Закрыть сравнение" autofocus>
+          <span class="gz-nm">Зкрыть</span>
+        </button>
+      </form>
+    </div>
+    <div class="romb-variant-grid">
+      <div>
+        <h3>Вариант А</h3>
+        <iframe title="Поле варианта А"></iframe>
+      </div>
+      <div>
+        <h3>Вариант Б</h3>
+        <iframe title="Поле варианта Б"></iframe>
+      </div>
+    </div>
+  </dialog>
 </body>
 </html>
