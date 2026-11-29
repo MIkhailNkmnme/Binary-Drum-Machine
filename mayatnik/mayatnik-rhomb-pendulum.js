@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.093 */
+/* Ромбовый Маятник v0.094 */
 (() => {
   "use strict";
 
@@ -2637,6 +2637,8 @@
     controls.id = "romb-coin-toolbar";
     controls.setAttribute("aria-label", "Общие команды Маятника в Ромбе-монете");
     const timeline = frameControl.cloneNode(true);
+    const coinScrubber = timeline.querySelector(".romb-frame-scrubber");
+    coinScrubber.querySelector("#romb-frame").remove();
     timeline.id += "-coin";
     frameControls.push(timeline);
     const repeat = cycleNote.cloneNode(true);
@@ -2667,7 +2669,8 @@
     window.MayatnikRhombGroups?.mount([...controls.querySelectorAll("[data-romb-group]")], "romb-groups-coin");
     coinFrameInfo = document.createElement("p");
     coinFrameInfo.className = "progress";
-    byId("romb-coin-frames").append(coinFrameInfo, timeline, repeat);
+    coinScrubber.append(coinFrameInfo);
+    byId("romb-coin-frames").append(timeline, repeat);
     mountStepEditor(byId("romb-step-size-coin"), byId("romb-step-minus-coin"), byId("romb-step-plus-coin"));
     const viewport = bindViewport(combinedCanvas, coinView, coinBounds, fitCoin);
     byId("romb-coin-exact").addEventListener("click", () => viewport.zoomTo(1));
@@ -2760,10 +2763,6 @@
     gifRange[0] = clamp(gifRange[0], 0, inputLimit);
     gifRange[1] = clamp(gifRange[1], gifRange[0], inputLimit);
     const limit = Math.max(normalSliderMax, cycleEnd, gifRange[1], 1);
-    const valueWidth = Math.max(2, String(limit).length) + "ch";
-    if (gifTrack.style.getPropertyValue("--gif-value-width") !== valueWidth) {
-      gifTrack.style.setProperty("--gif-value-width", valueWidth);
-    }
     const pressed = String(gifFullCycle);
     if (gifCycleButton.getAttribute("aria-pressed") !== pressed) gifCycleButton.setAttribute("aria-pressed", pressed);
     gifRange.forEach((value, index) => {
@@ -3747,7 +3746,7 @@
       byId("romb-route-group"), byId("romb-edge-group"));
     place(display, byId("romb-paint-group"), byId("romb-gif-controls"));
     place(playback, play.closest(".romb-run-steps"));
-    place(timeline, frameLabel, frameControl);
+    place(timeline, frameControl);
     let previousView, previousFocus, layout, nativeZen = false, mode = 0;
 
     function exitFullscreen() {
@@ -4071,6 +4070,7 @@
     document.documentElement.classList.add("romb-hub-four");
     if (window.parent !== window) document.documentElement.classList.add("romb-hub-four-embedded");
     const transport = byId("romb-hub-transport");
+    byId("romb-controls").append(speed.closest(".romb-setting"));
     const resetButton = byId("romb-reset");
     resetButton.className = "gz-hx";
     byId("romb-hub-play-forward").before(resetButton);
