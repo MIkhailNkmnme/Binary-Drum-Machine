@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.082</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.083</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
@@ -18,7 +18,7 @@
   <script defer src="mayatnik-cell-area.js?v=658"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=011"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=082"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=083"></script>
   <script defer src="mayatnik-rhomb-pendulum.js?v=082"></script>
   <style>
     main {
@@ -67,11 +67,9 @@
       font: 700 12px/18px "Trebuchet MS", "Segoe UI", sans-serif; letter-spacing: .2px; text-transform: uppercase;
     }
     .romb-control-group.romb-foldable {
-      display: block; flex: 0 0 120px; width: 120px; padding: 0; overflow: visible; z-index: 0;
+      display: block; flex: 0 0 var(--gz-w); width: var(--gz-w); padding: 0; align-self: start;
     }
     .romb-control-group.romb-foldable::before { content: none; }
-    .romb-control-group.romb-foldable:has(> .romb-group-panel:not([hidden])) { z-index: 12; }
-    .romb-control-group.romb-foldable.romb-group-active { z-index: 13; }
     .romb-control-group.romb-foldable:has(.romb-route-picker[open]) { z-index: 14; }
     .romb-foldable .zgh-head { cursor: pointer; user-select: none; }
     .romb-controls > .romb-foldable .zgh-head { cursor: grab; }
@@ -81,33 +79,30 @@
       clip-path: polygon(0 100%, 10% 0, 90% 0, 100% 100%, calc(100% - 2px) 100%,
         calc(90% - 1px) 1px, calc(10% + 1px) 1px, 2px 100%);
     }
-    .romb-control-group.romb-group-mini { width: 34px; flex-basis: 34px; }
+    .romb-control-group.romb-group-mini:not(:has(> .romb-group-panel:not([hidden]))) { width: 34px; flex-basis: 34px; }
     .romb-foldable .zgh-head.zgh-mini { width: 34px; padding: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
     .romb-foldable .zgh-head.zgh-mini::before { content: none; }
     .romb-group-panel {
-      position: absolute; inset: 100% auto auto -11px; width: 142px;
-      box-sizing: border-box; padding: 2px 3px 4px 11px; overflow: auto;
-      scrollbar-width: thin; overscroll-behavior: contain;
+      position: relative; isolation: isolate; width: var(--gz-w); padding-block: 2px 4px;
+    }
+    .romb-group-panel::before {
+      content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
       background: color-mix(in srgb, var(--c) 12%, #10151e);
+      clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 8px, 100% calc(100% - 8px),
+        calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 8px), 0 8px);
     }
-    @supports selector(:popover-open) {
-      .romb-group-panel {
-        clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 8px, 100% calc(100% - 8px),
-          calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 8px), 0 8px);
-      }
-    }
-    .romb-group-up > .romb-group-panel { inset: auto auto 100% -11px; }
     .romb-group-panel[hidden] { display: none; }
-    .romb-group-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; justify-items: start; }
+    .romb-group-content {
+      display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; justify-items: start; overflow-wrap: anywhere;
+    }
+    .romb-group-content > * { min-width: 0; max-width: 100%; }
     .romb-group-content::after {
-      content: ""; width: 120px; height: 10px; background: var(--c);
+      content: ""; width: var(--gz-w); height: 10px; background: var(--c);
       clip-path: polygon(0 0, 10% 100%, 90% 100%, 100% 0, calc(100% - 2px) 0,
         calc(90% - 1px) calc(100% - 1px), calc(10% + 1px) calc(100% - 1px), 2px 0);
     }
-    .romb-group-up .romb-group-content::after { order: -1; transform: scaleY(-1); }
-    .romb-group-content .romb-pattern-palette { display: grid; gap: 2px; width: 100%; }
+    .romb-group-content .romb-pattern-palette { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; width: 100%; }
     .romb-group-content .romb-gif-range, .romb-group-content .romb-gif-feedback { width: 100%; }
-    .romb-group-content .romb-gif-feedback { overflow-wrap: anywhere; }
     .romb-group-content .romb-share-url { box-sizing: border-box; }
     /* Accent colours match the corresponding controls in the main Pendulum. */
     .romb-edge-group { --romb-group-color: #78a8ec; }
@@ -309,9 +304,6 @@
     .romb-zen-motion .romb-route-group { display: grid; max-width: 252px; }
     .romb-zen-display > div { grid-template-columns: repeat(2, 120px); }
     .romb-zen-display .romb-control-group { grid-column: 1 / -1; }
-    .romb-zen-grid .romb-group-panel {
-      position: static; width: 120px; max-height: none !important; padding-inline: 0; clip-path: none;
-    }
     .romb-zen-play { grid-area: play; justify-self: start; align-self: end; }
     .romb-zen-timeline { grid-area: timeline; align-self: end; width: 100%; max-width: 840px; justify-self: center; }
     .romb-zen-timeline .romb-frame-control { margin: 0; padding: 4px 0; }
@@ -469,7 +461,7 @@
   <main id="rhomb-pendulum">
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=054">Инструкция</a>
+      <a href="romb-instruction.html?v=055">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -478,7 +470,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.082</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.083</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

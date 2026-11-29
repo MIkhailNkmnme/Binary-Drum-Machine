@@ -17,7 +17,6 @@
     }
     let active = byId.has(stored?.active) ? stored.active : null;
     let dragged;
-    let layoutRequest = 0;
 
     function move(group, before) {
       // Keep the Zen return marker next to its control group.
@@ -44,21 +43,6 @@
       } catch { /* Optional preferences. */ }
     }
 
-    function layout() {
-      if (layoutRequest) return;
-      layoutRequest = requestAnimationFrame(() => {
-        layoutRequest = 0;
-        for (const {view, group, body, content} of entries) {
-          if (body.hidden || !view.head.getClientRects().length) continue;
-          const rect = view.head.getBoundingClientRect();
-          const above = rect.top - 8, below = innerHeight - rect.bottom - 8;
-          const up = below < content.offsetHeight && above > below;
-          group.classList.toggle("romb-group-up", up);
-          body.style.maxHeight = Math.max(38, up ? above : below) + "px";
-        }
-      });
-    }
-
     function sync() {
       for (const {id, group, view, body} of entries) {
         const open = id === active || (pinned.has(id) && !shut.has(id));
@@ -67,11 +51,9 @@
           if (body.contains(document.activeElement)) view.head.focus({preventScroll: true});
         }
         body.hidden = !open;
-        group.classList.toggle("romb-group-active", id === active);
         group.classList.toggle("romb-group-mini", mini.has(id));
         view.sync({open, mini: mini.has(id), pinned: pinned.has(id)});
       }
-      layout();
     }
 
     function update() {
@@ -126,7 +108,7 @@
       view.head.setAttribute("aria-controls", body.id);
       view.head.title = group.getAttribute("aria-label") || heading.textContent;
       view.head.setAttribute("aria-label", view.head.title);
-      const entry = {id, group, view, body, content};
+      const entry = {id, group, view, body};
 
       view.head.addEventListener("contextmenu", event => {
         if (event.target.closest(".zgh-pin")) return;
@@ -172,10 +154,6 @@
       return entry;
     });
 
-    const observer = new ResizeObserver(layout);
-    for (const {content} of entries) observer.observe(content);
-    window.addEventListener("resize", layout);
-    window.addEventListener("scroll", layout, {passive: true});
     sync();
   }
 
