@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.119 */
+/* Ромбовый Маятник v0.120 */
 (() => {
   "use strict";
 
@@ -96,7 +96,7 @@
   const coinSquareButton = byId("romb-coin-square");
   const singleMiddleRowButton = byId("romb-single-middle-row");
   const lowerPairXorButton = byId("romb-lower-pair-xor");
-  const alternateXorButton = byId("romb-alternate-xor");
+  const alternateDirectionButton = byId("romb-alternate-xor");
   const patternPalette = byId("romb-pattern-palette");
   const patternArea = byId("romb-pattern-area");
   const patternExcludeTopButton = byId("romb-pattern-exclude-top");
@@ -711,7 +711,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip || alternatingXor() ||
+    if (options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip || alternatesDirection() ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
         isVertical() || horizontalMode() !== "pendulum" || splitAxis("x") ||
         [...reversalChanges].some(([at, value]) => at > 1 && value !== reverse) ||
@@ -823,8 +823,8 @@
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
     singleMiddleRowButton.setAttribute("aria-pressed", String(options.singleMiddleRow));
     lowerPairXorButton.setAttribute("aria-pressed", String(options.lowerPairXor));
-    alternateXorButton.disabled = options.buildMode !== "xor";
-    alternateXorButton.setAttribute("aria-pressed", String(alternatingXor()));
+    alternateDirectionButton.disabled = !canAlternateDirection();
+    alternateDirectionButton.setAttribute("aria-pressed", String(alternatesDirection()));
     const both = isJoint();
     for (const [key, select, id] of [["x", horizontalMotion, "romb-horizontal-enabled"], ["y", verticalMotion, "romb-vertical-enabled"]]) {
       if (!select) continue;
@@ -880,7 +880,7 @@
     const foldY = narrowVertical() && (upperTop < 0 || lowerTop + rows > field.H);
     firstPaintedRow = foldY ? 0 : Math.min(firstPaintedRow, upperTop, lowerTop + depth);
     endPaintedRow = foldY ? field.H : Math.max(endPaintedRow, upperTop + depth, lowerTop + rows);
-    const draw = alternatingXor() && frame % 2 === 1 ? drawUpwardPass : drawPass;
+    const draw = alternatesDirection() && frame % 2 === 1 ? drawUpwardPass : drawPass;
     if (foldX || foldY) {
       drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw);
     } else {
@@ -888,8 +888,12 @@
     }
   }
 
-  function alternatingXor() {
-    return options.alternateXor && options.buildMode === "xor";
+  function canAlternateDirection() {
+    return options.buildMode === "xor" || options.buildMode === "xnor";
+  }
+
+  function alternatesDirection() {
+    return options.alternateXor && canAlternateDirection();
   }
 
   function drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw) {
@@ -3547,7 +3551,7 @@
 
   function knownGifCycle(wrap, reverse) {
     // Reversing at contact turns both branches before either reaches a side.
-    if (!options.singleMiddleRow && !options.lowerPairXor && !options.zeroBottomTip && !alternatingXor() &&
+    if (!options.singleMiddleRow && !options.lowerPairXor && !options.zeroBottomTip && !alternatesDirection() &&
         ["xor", "and"].includes(options.buildMode) &&
         (legacyHorizontalEdges || reverse) && ["2", "4"].includes(width.value) &&
         !isVertical() && horizontalMode() === "pendulum" && !splitAxis("x")) {
@@ -3644,7 +3648,7 @@
   function routePhase() {
     if (!isJoint()) {
       const mode = isVertical() ? verticalMotion.value : horizontalMode();
-      return mode === "pendulum" || alternatingXor() ? frame % 2 : 0;
+      return mode === "pendulum" || alternatesDirection() ? frame % 2 : 0;
     }
     const radius = Math.floor((frame - 1) / 4) + 1;
     const columns = field.W - 2 * horizontalMargin();
@@ -3858,7 +3862,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "119");
+      url.searchParams.set("v", "120");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4223,7 +4227,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "119");
+      url.searchParams.set("v", "120");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground}));
       url.hash = hash.toString();
@@ -5109,7 +5113,7 @@
   for (const input of [...diagonalPalette, ...contourPalette]) input.addEventListener("change", updateContourView);
   squareButton?.addEventListener("click", () => toggleSquare());
   for (const [button, key] of [[singleMiddleRowButton, "singleMiddleRow"], [lowerPairXorButton, "lowerPairXor"],
-      [alternateXorButton, "alternateXor"]]) {
+      [alternateDirectionButton, "alternateXor"]]) {
     button.addEventListener("click", () => {
       options[key] = !options[key];
       if (key === "lowerPairXor") options.zeroBottomTip = false;

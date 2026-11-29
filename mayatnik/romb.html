@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.119</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.120</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
@@ -21,7 +21,7 @@
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=088"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=119"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=120"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -738,7 +738,7 @@
     </section>
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=090">Инструкция</a>
+      <a href="romb-instruction.html?v=091">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -747,7 +747,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.119</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.120</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1058,9 +1058,9 @@
           <span class="gz-nm">Низъ · XOR</span>
         </button>
         <button type="button" class="gz-hx" id="romb-alternate-xor" aria-pressed="false"
-          aria-controls="romb-board" aria-label="Чередовать направления построения XOR"
-          title="При XOR нечётные проходы идут сверху вниз, чётные снизу вверх. Переключение начинает построение с первого кадра.">
-          <span class="gz-nm">XOR ↓↑</span>
+          aria-controls="romb-board" aria-label="Чередовать направление построения вверх и вниз"
+          title="При XOR и XNOR нечётные проходы идут сверху вниз, чётные снизу вверх. Переключение начинает построение с первого кадра.">
+          <span class="gz-nm">↑↓</span>
         </button>
         <button type="button" class="gz-hx" id="romb-compare-variants" data-user-label aria-haspopup="dialog"
           aria-controls="romb-variant-dialog" aria-label="Сравнить два варианта" title="Сравнить два варианта рядом">
