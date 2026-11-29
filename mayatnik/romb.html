@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.117</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.118</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
@@ -478,18 +478,20 @@
       --romb-mode-size: 44px;
       position: fixed; z-index: 4; right: max(8px, env(safe-area-inset-right));
       top: calc(50% - var(--romb-mode-size) - 1px);
-      display: grid; grid-template-rows: repeat(2, var(--romb-mode-size)); gap: 2px;
+      display: grid; grid-template: repeat(2, var(--romb-mode-size)) / repeat(2, var(--romb-mode-size)); gap: 2px;
       pointer-events: none;
     }
     .romb-view-mode {
       --romb-mode-color: #ffd166;
-      position: relative; isolation: isolate; grid-row: 1;
+      position: relative; isolation: isolate; grid-area: 1 / 2;
       width: var(--romb-mode-size); height: var(--romb-mode-size); padding: 0; border: 0;
       clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
       background: var(--romb-mode-color); color: var(--romb-mode-color);
       font: 700 18px/1 "Segoe UI Symbol", sans-serif; cursor: pointer; pointer-events: auto;
     }
-    .romb-view-mode + .romb-view-mode { --romb-mode-color: #91adff; grid-row: 2; }
+    #romb-zen-controls { --romb-mode-color: #91adff; }
+    .romb-view-mode[data-romb-zoom] { --romb-mode-color: var(--cyan); grid-column: 1; }
+    :is(#romb-zen-controls, #romb-zoom-out) { grid-row: 2; }
     .romb-view-mode::before {
       content: ""; position: absolute; z-index: -1; inset: 1px; clip-path: inherit; background: var(--bg);
     }
@@ -736,7 +738,7 @@
     </section>
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=088">Инструкция</a>
+      <a href="romb-instruction.html?v=089">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -745,7 +747,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.117</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.118</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1172,11 +1174,15 @@
         <p class="romb-route-help" id="romb-route-help">Когда включены обе оси, действует общий маршрут; выбранные одноосевые ходы сохраняются. Радиальные точки идут от центра на расстояниях 1, 2, 3…; спираль проходит отрезки длиной 1, 1, 2, 2, 3, 3…</p>
       </div>
     </fieldset>
-    <div id="romb-view-group" class="romb-view-modes" role="group" aria-label="Режим просмотра">
+    <div id="romb-view-group" class="romb-view-modes" role="group" aria-label="Дзен и масштаб поля">
       <button type="button" class="romb-view-mode" id="romb-zen" aria-pressed="false" aria-controls="romb-board" aria-keyshortcuts="Q"
         title="Дзен без кнопок. Возврат: Esc, Q или нажатие колёсика." aria-label="Дзен без кнопок"><span aria-hidden="true">◇</span></button>
       <button type="button" class="romb-view-mode" id="romb-zen-controls" aria-pressed="false" aria-controls="romb-board"
         title="Дзен с кнопками. Повторное нажатие возвращает обычный вид." aria-label="Дзен с кнопками"><span aria-hidden="true">▦</span></button>
+      <button type="button" class="romb-view-mode" id="romb-zoom-in" data-romb-zoom="2" aria-controls="romb-field"
+        title="Увеличить масштаб на один шаг" aria-label="Увеличить масштаб на один шаг"><span aria-hidden="true">+</span></button>
+      <button type="button" class="romb-view-mode" id="romb-zoom-out" data-romb-zoom="0.5" aria-controls="romb-field"
+        title="Уменьшить масштаб на один шаг" aria-label="Уменьшить масштаб на один шаг"><span aria-hidden="true">−</span></button>
     </div>
     <p id="romb-announcement" class="romb-announcement" aria-live="polite"></p>
     <div class="romb-frame-control" id="romb-frame-control">
