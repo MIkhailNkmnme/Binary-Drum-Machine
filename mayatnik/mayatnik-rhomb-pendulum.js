@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.094 */
+/* Ромбовый Маятник v0.095 */
 (() => {
   "use strict";
 
@@ -2629,7 +2629,6 @@
     const holder = byId("romb-coin-controls");
     if (!holder) return;
     const controls = byId("romb-controls").cloneNode(true);
-    (controls.querySelector("#romb-view-group") || controls.querySelector("#romb-zen"))?.remove();
     controls.querySelector(".romb-zoom-group")?.remove();
     controls.querySelector("#romb-pattern-colors").setAttribute("aria-controls", "romb-pattern-palette-coin");
     controls.querySelector('[data-romb-picker="romb-route"] summary')
