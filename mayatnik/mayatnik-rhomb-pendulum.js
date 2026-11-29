@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.069 */
+/* Ромбовый Маятник v0.070 */
 (() => {
   "use strict";
 
@@ -3636,7 +3636,9 @@
     document.documentElement.classList.add("romb-hub-scene");
     mountPatternColorPickers(byId("romb-controls"));
     const controls = byId("romb-hub-scene-controls");
-    controls.firstElementChild.append(edgeButtons.patternColors, patternPalette);
+    byId("romb-speed-caption").textContent = "Задержка";
+    speed.setAttribute("aria-label", "Задержка между шагами");
+    controls.firstElementChild.append(edgeButtons.patternColors, patternPalette, speed.closest(".romb-setting"));
     controls.append(frameLabel, frameControl);
     controls.hidden = false;
     const fieldBackgroundButton = byId("romb-hub-field-background");

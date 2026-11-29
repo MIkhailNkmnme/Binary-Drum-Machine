@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.072</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.073</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <script defer src="../_js/hub-button-text.js"></script>
@@ -14,7 +14,7 @@
   <script defer src="mayatnik-gif.js"></script>
   <script defer src="mayatnik-cell-area.js?v=658"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=010"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=069"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=070"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -291,6 +291,7 @@
     }
     .romb-hub-color-controls > * { pointer-events: auto; }
     .romb-hub-color-controls .romb-pattern-palette { flex-basis: 100%; justify-content: flex-end; }
+    .romb-hub-color-controls .romb-setting { width: 120px; text-align: center; color: var(--text); }
     .romb-hub-color-controls > .gz-hx[aria-pressed="true"] { background: var(--cyan); }
     .romb-hub-color-controls > .gz-hx[aria-pressed="true"]::before { inset: 2px; }
     @media (641px <= width < 800px) {
@@ -403,7 +404,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.072</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.073</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -676,7 +677,7 @@
         </div>
         <p class="romb-route-help" id="romb-route-help">Когда включены обе оси, действует общий маршрут; выбранные одноосевые ходы сохраняются. Радиальные точки идут от центра на расстояниях 1, 2, 3…; спираль проходит отрезки длиной 1, 1, 2, 2, 3, 3…</p>
       </div>
-      <label class="romb-setting"><span>Скорость · <span id="romb-speed-value">115 мс</span></span>
+      <label class="romb-setting"><span><span id="romb-speed-caption">Скорость</span> · <span id="romb-speed-value">115 мс</span></span>
         <span class="gz-hx value-control">
           <input id="romb-speed" type="range" min="0" max="116" value="50" aria-label="Скорость анимации">
         </span>
