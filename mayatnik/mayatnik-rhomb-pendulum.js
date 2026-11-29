@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.105 */
+/* Ромбовый Маятник v0.106 */
 (() => {
   "use strict";
 
@@ -22,6 +22,9 @@
   const diagonalPalette = [byId("romb-diagonal-zero"), byId("romb-diagonal-one")];
   const diagonalPaletteDefaults = diagonalPalette.map(input => input.value);
   const contourFillButton = byId("romb-contour-fill");
+  const contourFillFilters = byId("romb-contour-fill-filters");
+  const contourFillBitButtons = [byId("romb-contour-fill-zero"), byId("romb-contour-fill-one")];
+  const contourFillColorButtons = contourFillFilters.querySelectorAll("[data-romb-fill-color]");
   const wheelZoomZone = byId("romb-wheel-zone");
   const comparison = byId("romb-comparison");
   const averagePanel = byId("romb-average-panel");
@@ -168,7 +171,7 @@
   let showOverview = true, overviewImage, overviewWords, overviewSamples;
   let showBitDigits = false;
   let showBitContours = false, showCellContours = false, showContourFill = false;
-  let cellContourBits = 0b11;
+  let cellContourBits = 0b11, contourFillBits = 0b11, contourFillColors = 0b1111;
   let showDiagonalFill = false, diagonalColors;
   let contourRegions, contourParents, contourShades, contourLinks;
   let overviewNavigation;
@@ -267,6 +270,10 @@
     speed.setAttribute("aria-valuetext", delay + " миллисекунд между шагами");
   }
 
+  function restoreMask(value, all) {
+    return Number.isInteger(value) && value >= 0 && value <= all ? value : all;
+  }
+
   function restore(saved) {
     if (!saved) return;
     if (Array.from(size.options).some(option => Number(option.value) === saved.rows)) size.value = saved.rows;
@@ -330,8 +337,9 @@
     showBitContours = saved.showBitContours === true || showDiagonalFill;
     showContourFill = !showBitContours && saved.showContourFill === true;
     showCellContours = !showBitContours && (saved.showCellContours === true || showContourFill);
-    cellContourBits = Number.isInteger(saved.cellContourBits) && saved.cellContourBits >= 0 && saved.cellContourBits <= 0b11
-      ? saved.cellContourBits : 0b11;
+    cellContourBits = restoreMask(saved.cellContourBits, 0b11);
+    contourFillBits = restoreMask(saved.contourFillBits, 0b11);
+    contourFillColors = restoreMask(saved.contourFillColors, 0b1111);
     gifFullCycle = saved.gifFullCycle === true;
     view.gifCrop = restoreGifCrop(saved.gifCrop);
     coinView.gifCrop = restoreGifCrop(saved.coinGifCrop);
@@ -356,7 +364,7 @@
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
       patternSkipRows,
-      cellContourBits, showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
+      cellContourBits, contourFillBits, contourFillColors, showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
@@ -745,10 +753,17 @@
     bitContoursButton?.setAttribute("aria-pressed", String(showBitContours));
     cellContoursButton?.setAttribute("aria-pressed", String(showCellContours));
     cellContourFilter.hidden = !showCellContours;
-    cellContourButtons.forEach((button, bit) => {
-      button.setAttribute("aria-pressed", String(Boolean(cellContourBits & (1 << bit))));
-    });
+    for (const [buttons, mask] of [[cellContourButtons, cellContourBits], [contourFillBitButtons, contourFillBits]]) {
+      buttons.forEach((button, bit) => {
+        button.setAttribute("aria-pressed", String(Boolean(mask & (1 << bit))));
+      });
+    }
     contourFillButton?.setAttribute("aria-pressed", String(showContourFill));
+    contourFillFilters.hidden = !showContourFill;
+    for (const button of contourFillColorButtons) {
+      const shade = Number(button.dataset.rombFillColor);
+      button.setAttribute("aria-pressed", String(Boolean(contourFillColors & (1 << (shade - 1)))));
+    }
     diagonalFillButton?.setAttribute("aria-pressed", String(showDiagonalFill));
     diagonalPaletteBox.hidden = !showDiagonalFill;
     gifCropButton?.setAttribute("aria-pressed", String(view.gifCrop.enabled));
@@ -1736,8 +1751,9 @@
         const sourceIndex = row * W + col;
         const bit = val[sourceIndex];
         if (bit < 0) continue;
-        if (fillInk) {
-          output[py * w + px] = fillInk(row, displayed, bit);
+        const ink = fillInk?.(row, displayed, bit);
+        if (ink) {
+          output[py * w + px] = ink;
           continue;
         }
         const displayColumn = displayed - start;
@@ -2110,8 +2126,13 @@
     const raster = fieldRaster(x, y, scale, bounds);
     const cellEdgesEnabled = showCellContours && cellContourBits !== 0;
     const showEdges = cellEdgesEnabled && scale >= contourMinScale;
-    const regionShade = showEdges || showContourFill ? contourRegionShade(raster, scale) : null;
-    const fillInk = showContourFill ? (row, col, bit) => regionInks[regionShade(row, col, bit)][1] : null;
+    const fillEnabled = showContourFill && contourFillBits !== 0 && contourFillColors !== 0;
+    const regionShade = showEdges || fillEnabled ? contourRegionShade(raster, scale) : null;
+    const fillInk = showContourFill ? (row, col, bit) => {
+      if (!fillEnabled || !(contourFillBits & (1 << bit))) return 0;
+      const shade = regionShade(row, col, bit);
+      return contourFillColors & (1 << (shade - 1)) ? regionInks[shade][1] : 0;
+    } : null;
     const diagonalShade = showDiagonalFill ? contourRegionShade(raster, scale, true) : null;
     if (diagonalShade) paintDiagonalFill(raster, scale, w, h, diagonalShade);
     else if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, words, fillInk);
@@ -2651,8 +2672,9 @@
           displayed++;
           bit = val[sourceRow + ++col];
         }
-        if (fillInk) {
-          if (bit >= 0) output[out + px] = fillInk(row, displayed, bit);
+        const ink = bit >= 0 ? fillInk?.(row, displayed, bit) : 0;
+        if (ink) {
+          output[out + px] = ink;
           continue;
         }
         // Keep a thin marked line visible when the field is fitted to the canvas.
@@ -3176,6 +3198,7 @@
     controls.querySelector("#romb-cell-contours")?.remove();
     controls.querySelector("#romb-cell-contour-filter")?.remove();
     controls.querySelector("#romb-contour-fill")?.remove();
+    controls.querySelector("#romb-contour-fill-filters")?.remove();
     controls.querySelector("#romb-diagonal-fill")?.remove();
     controls.querySelector("#romb-diagonal-palette")?.remove();
     controls.querySelector("#romb-pattern-colors").setAttribute("aria-controls", "romb-pattern-palette-coin");
@@ -4524,6 +4547,21 @@
     }
     updateContourView();
   });
+  contourFillBitButtons.forEach((button, bit) => {
+    button.addEventListener("click", () => {
+      contourFillBits ^= 1 << bit;
+      updateContourView();
+    });
+  });
+  for (const button of contourFillColorButtons) {
+    const index = Number(button.dataset.rombFillColor) - 1;
+    const color = new Uint8Array(regionBaseInks.buffer, (index * 2 + 1) * 4, 3);
+    button.firstElementChild.style.backgroundColor = `rgb(${color.join(" ")})`;
+    button.addEventListener("click", () => {
+      contourFillColors ^= 1 << index;
+      updateContourView();
+    });
+  }
   diagonalFillButton?.addEventListener("click", () => {
     showDiagonalFill = !showDiagonalFill;
     if (showDiagonalFill) {

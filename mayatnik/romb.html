@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.105</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.106</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
@@ -20,7 +20,7 @@
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=088"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=105"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=106"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -197,7 +197,9 @@
     }
     .romb-gif-range:has(input:disabled) { opacity: .45; }
     .romb-gif-sliders input:disabled { cursor: default; }
-    #romb-cell-contour-filter[hidden] { display: none; }
+    .romb-contour-filters { display: grid; gap: 2px; }
+    :is(#romb-cell-contour-filter, .romb-contour-filters)[hidden] { display: none; }
+    .romb-contour-filters [aria-pressed="false"] .romb-color-swatch { opacity: .5; }
     .romb-step-pair { --gz-r0: var(--line); --gz-r1: var(--line); cursor: default; }
     .romb-step-pair .gz-half { border: 0; text-shadow: none; }
     .romb-step-pair .gz-half:enabled:hover,
@@ -665,7 +667,7 @@
   <main id="rhomb-pendulum">
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=076">Инструкция</a>
+      <a href="romb-instruction.html?v=077">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -674,7 +676,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.105</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.106</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -735,15 +737,43 @@
           title="Обвести области по сторонам клеток. Для 1 доступны красный и зелёный, для 0 синий и чёрный." aria-label="Обводка по краям клеток">
           <span class="gz-nm">Края</span>
         </button>
-        <button type="button" class="gz-hx" id="romb-contour-fill" aria-pressed="false" aria-controls="romb-field"
-          title="Включить обводку по краям клеток и залить её области" aria-label="Заливка областей по краям клеток">
-          <span class="gz-nm">Зливк</span>
-        </button>
         <div id="romb-cell-contour-filter" class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Какие биты обводить" hidden>
           <button type="button" id="romb-cell-contour-zero" class="gz-half gz-h0" aria-pressed="true"
             title="Показывать обводку нулей" aria-label="Показывать обводку нулей" aria-controls="romb-field">0</button>
           <button type="button" id="romb-cell-contour-one" class="gz-half gz-h1" aria-pressed="true"
             title="Показывать обводку единиц" aria-label="Показывать обводку единиц" aria-controls="romb-field">1</button>
+        </div>
+        <button type="button" class="gz-hx" id="romb-contour-fill" aria-pressed="false" aria-controls="romb-field romb-contour-fill-filters"
+          title="Включить обводку по краям клеток и залить её области" aria-label="Заливка областей по краям клеток">
+          <span class="gz-nm">Зливк</span>
+        </button>
+        <div id="romb-contour-fill-filters" class="romb-contour-filters" role="group" aria-label="Фильтры заливки по краям" hidden>
+          <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Какие биты заливать">
+            <button type="button" id="romb-contour-fill-zero" class="gz-half gz-h0" aria-pressed="true"
+              title="Показывать заливку нулей" aria-label="Показывать заливку нулей" aria-controls="romb-field">0</button>
+            <button type="button" id="romb-contour-fill-one" class="gz-half gz-h1" aria-pressed="true"
+              title="Показывать заливку единиц" aria-label="Показывать заливку единиц" aria-controls="romb-field">1</button>
+          </div>
+          <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Цвета заливки нулей">
+            <button type="button" class="gz-half gz-h0" data-romb-fill-color="3" aria-pressed="true"
+              title="Показывать синюю заливку" aria-label="Показывать синюю заливку" aria-controls="romb-field">
+              <span class="romb-color-swatch" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="gz-half gz-h1" data-romb-fill-color="4" aria-pressed="true"
+              title="Показывать чёрную заливку" aria-label="Показывать чёрную заливку" aria-controls="romb-field">
+              <span class="romb-color-swatch" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Цвета заливки единиц">
+            <button type="button" class="gz-half gz-h0" data-romb-fill-color="1" aria-pressed="true"
+              title="Показывать красную заливку" aria-label="Показывать красную заливку" aria-controls="romb-field">
+              <span class="romb-color-swatch" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="gz-half gz-h1" data-romb-fill-color="2" aria-pressed="true"
+              title="Показывать зелёную заливку" aria-label="Показывать зелёную заливку" aria-controls="romb-field">
+              <span class="romb-color-swatch" aria-hidden="true"></span>
+            </button>
+          </div>
         </div>
         <div class="romb-pattern-palette" id="romb-pattern-palette" role="group" aria-label="Настройки раскраски" hidden>
           <button type="button" class="gz-hx" id="romb-pattern-only" aria-pressed="false" title="Показывать только ячейки, выделенные режимом «Раскрасить»" aria-label="Показывать только раскрашенные ячейки">
