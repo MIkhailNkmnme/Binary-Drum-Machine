@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.095</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.096</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
@@ -206,11 +206,11 @@
     .romb-step-pair .gz-half:disabled { color: var(--muted); cursor: default; }
     .romb-step-pair .gz-half[aria-pressed="true"] { background: var(--cyan); }
     .romb-step-pair .gz-half[aria-pressed="true"]::before { inset: 2px; }
-    .romb-halves-switch .gz-half:disabled { opacity: .55; }
-    .gz-pair.gz-split.romb-halves-switch:has(> .gz-h0[aria-pressed="true"]) > .gz-h0 {
+    .romb-exclusive-pair .gz-half:disabled { opacity: .55; }
+    .gz-pair.gz-split.romb-exclusive-pair:has(> .gz-h0[aria-pressed="true"]) > .gz-h0 {
       clip-path: polygon(0 50%, var(--gz-n) 0, calc(100% - 8px) 0, 100% 100%, var(--gz-n) 100%);
     }
-    .gz-pair.gz-split.romb-halves-switch:has(> .gz-h0[aria-pressed="true"]) > .gz-h1 {
+    .gz-pair.gz-split.romb-exclusive-pair:has(> .gz-h0[aria-pressed="true"]) > .gz-h1 {
       clip-path: polygon(1px 0, calc(100% - var(--gz-n)) 0, 100% 50%, calc(100% - var(--gz-n)) 100%, 9px 100%);
     }
     .romb-setting { display: grid; color: var(--muted); font-size: 12px; }
@@ -663,7 +663,7 @@
   <main id="rhomb-pendulum">
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=066">Инструкция</a>
+      <a href="romb-instruction.html?v=067">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -672,7 +672,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.095</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.096</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -688,9 +688,12 @@
         <button type="button" class="gz-hx" id="romb-counter-step" aria-pressed="false" title="Встречный шаг · верх начинает влево, низ вправо. Переключение начинает новое поле." aria-label="Встречный шаг" hidden>
           <span class="gz-ic" aria-hidden="true">↔</span><span class="gz-nm">Встречный шаг</span>
         </button>
-        <button type="button" class="gz-hx" id="romb-build-xor" data-romb-build-mode="xor" aria-pressed="true" title="XOR. Единица, если прежний бит и вклад различаются" aria-label="Накопление XOR"><span class="gz-nm">XOR</span></button>
-        <button type="button" class="gz-hx" id="romb-build-xnor" data-romb-build-mode="xnor" aria-pressed="false" title="XNOR. Единица, если прежний бит и вклад совпадают" aria-label="Накопление XNOR"><span class="gz-nm">XNOR</span></button>
-        <button type="button" class="gz-hx" id="romb-build-or" data-romb-build-mode="or" aria-pressed="false" title="OR. Единица, если хотя бы один из битов равен единице" aria-label="Накопление OR"><span class="gz-nm">OR</span></button>
+        <div class="gz-hx gz-pair gz-split romb-step-pair romb-exclusive-pair" role="group" aria-label="Режим накопления">
+          <button type="button" class="gz-half gz-h0" id="romb-build-xor" data-romb-build-mode="xor" aria-pressed="true"
+            title="XOR. Единица, если прежний бит и вклад различаются" aria-label="Накопление XOR">XOR</button>
+          <button type="button" class="gz-half gz-h1" id="romb-build-xnor" data-romb-build-mode="xnor" aria-pressed="false"
+            title="XNOR. Единица, если прежний бит и вклад совпадают" aria-label="Накопление XNOR">XNOR</button>
+        </div>
       </div>
       <div class="romb-control-group romb-paint-group" data-romb-group="paint" id="romb-paint-group" role="group" aria-label="Раскраска">
         <div class="romb-group-title" data-icon="◈">Раскраска</div>
@@ -794,8 +797,8 @@
         </button>
         <div class="romb-gif-range" role="group" aria-label="Диапазон кадров GIF и видео">
           <div class="romb-gif-track" id="romb-gif-track">
-            <input class="romb-gif-value" type="number" id="romb-gif-last-value" min="0" step="1" value="64" aria-label="Конечный кадр GIF и видео" title="Конечный кадр">
             <input class="romb-gif-value" type="number" id="romb-gif-first-value" min="0" step="1" value="0" aria-label="Начальный кадр GIF и видео" title="Начальный кадр">
+            <input class="romb-gif-value" type="number" id="romb-gif-last-value" min="0" step="1" value="64" aria-label="Конечный кадр GIF и видео" title="Конечный кадр">
             <div class="romb-gif-sliders">
               <input type="range" id="romb-gif-first" min="0" max="2047" step="1" value="0" aria-label="Первый кадр GIF">
               <input type="range" id="romb-gif-last" min="0" max="2047" step="1" value="64" aria-label="Последний кадр GIF">
@@ -848,7 +851,7 @@
           <select id="romb-horizontal-halves" hidden>
               <option value="together">Вместе</option><option value="apart">Врозь</option>
             </select>
-          <div class="gz-hx gz-pair gz-split romb-step-pair romb-halves-switch" data-romb-halves="x" role="group" aria-label="Половины ромба по горизонтали">
+          <div class="gz-hx gz-pair gz-split romb-step-pair romb-exclusive-pair" data-romb-halves="x" role="group" aria-label="Половины ромба по горизонтали">
             <button type="button" class="gz-half gz-h0" id="romb-horizontal-together" value="together" aria-pressed="true">Вместе</button>
             <button type="button" class="gz-half gz-h1" id="romb-horizontal-apart" value="apart" aria-pressed="false">Врозь</button>
           </div>
@@ -893,7 +896,7 @@
           <select id="romb-vertical-halves" hidden>
               <option value="together">Вместе</option><option value="apart">Врозь</option>
             </select>
-          <div class="gz-hx gz-pair gz-split romb-step-pair romb-halves-switch" data-romb-halves="y" role="group" aria-label="Половины ромба по вертикали">
+          <div class="gz-hx gz-pair gz-split romb-step-pair romb-exclusive-pair" data-romb-halves="y" role="group" aria-label="Половины ромба по вертикали">
             <button type="button" class="gz-half gz-h0" id="romb-vertical-together" value="together" aria-pressed="true" disabled>Вместе</button>
             <button type="button" class="gz-half gz-h1" id="romb-vertical-apart" value="apart" aria-pressed="false" disabled>Врозь</button>
           </div>
