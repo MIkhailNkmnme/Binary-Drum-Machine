@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.098 */
+/* Ромбовый Маятник v0.099 */
 (() => {
   "use strict";
 
@@ -12,6 +12,7 @@
   const overviewWindow = byId("romb-overview-window");
   const overviewButton = byId("romb-overview-toggle");
   const bitDigitsButton = byId("romb-bit-digits");
+  const bitContoursButton = byId("romb-bit-contours");
   const wheelZoomZone = byId("romb-wheel-zone");
   const comparison = byId("romb-comparison");
   const averagePanel = byId("romb-average-panel");
@@ -130,11 +131,14 @@
   const shareCodeLimit = 400000;
   const formatter = new Intl.NumberFormat("ru", {maximumFractionDigits: 2});
   const digitMinScale = 8;
+  const contourMinScale = 2;
   const digitRows = [
     [0b111, 0b101, 0b101, 0b101, 0b111],
     [0b010, 0b110, 0b010, 0b010, 0b111]
   ];
-  const digitColors = new Uint32Array(new Uint8Array([7, 19, 30, 255, 255, 255, 255, 255]).buffer);
+  const [darkDigit, lightDigit, contourInk] = new Uint32Array(new Uint8Array([
+    7, 19, 30, 255, 255, 255, 255, 255, 255, 204, 100, 255
+  ]).buffer);
   const swatch = document.createElement("canvas").getContext("2d", {willReadFrequently: true});
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const view = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, locked: false, area: null}};
@@ -142,6 +146,7 @@
   let zoomMode = "fixed";
   let showOverview = true, overviewImage, overviewWords, overviewSamples;
   let showBitDigits = false;
+  let showBitContours = false;
   let overviewNavigation;
   let gifFullCycle = false;
   let gifControlsDirty = true;
@@ -293,6 +298,7 @@
     zoomMode = saved.plainReducedZoom === true ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
     showOverview = saved.showOverview !== false;
     showBitDigits = saved.showBitDigits === true;
+    showBitContours = saved.showBitContours === true;
     gifFullCycle = saved.gifFullCycle === true;
     view.gifCrop = restoreGifCrop(saved.gifCrop);
     coinView.gifCrop = restoreGifCrop(saved.coinGifCrop);
@@ -317,7 +323,7 @@
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
       patternSkipRows,
-      allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits,
+      allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours,
       gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
     };
@@ -700,6 +706,7 @@
     plainZoomButton?.setAttribute("aria-pressed", String(zoomMode === "plain"));
     overviewButton?.setAttribute("aria-pressed", String(showOverview));
     bitDigitsButton?.setAttribute("aria-pressed", String(showBitDigits));
+    bitContoursButton?.setAttribute("aria-pressed", String(showBitContours));
     gifCropButton?.setAttribute("aria-pressed", String(view.gifCrop.enabled));
     syncGifCropLockButton(gifCropLockButton, view);
     for (const button of buildModeButtons) {
@@ -2030,6 +2037,7 @@
     if (compare && (averagePanel?.open || phasePanel?.open)) {
       paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
     }
+    if (showBitContours && scale >= contourMinScale) paintBitContours(raster, scale, marks);
     if (showBitDigits && scale >= digitMinScale) paintFieldDigits(raster, scale);
     context.putImageData(pixels, 0, 0);
     paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
@@ -2041,9 +2049,8 @@
     updateLabels(scale, compare ? selectedScale : null);
   }
 
-  function paintFieldDigits({x, y, bounds}, scale) {
-    const {width, height, data} = pixels;
-    const {W, H, val} = field;
+  function visibleFieldCells({x, y, bounds}, scale) {
+    const {width, height} = pixels;
     const {start, end, origin} = fieldColumns();
     const square = options.square, diagonal = Math.SQRT1_2;
     const left = Math.max(bounds.left, -x / scale);
@@ -2052,9 +2059,82 @@
     const bottom = Math.min(bounds.bottom, (height - y) / scale);
     if (left >= right || top >= bottom) return;
     const firstRow = Math.max(0, Math.floor(square ? (left + top) * diagonal : top));
-    const lastRow = Math.min(H, Math.ceil(square ? (right + bottom) * diagonal : bottom));
+    const lastRow = Math.min(field.H, Math.ceil(square ? (right + bottom) * diagonal : bottom));
     const firstColumn = Math.max(start, Math.floor(square ? (left - bottom) * diagonal : left));
     const lastColumn = Math.min(end, Math.ceil(square ? (right - top) * diagonal : right));
+    return {start, end, origin, firstRow, lastRow, firstColumn, lastColumn};
+  }
+
+  function paintBitContours(raster, scale, marks) {
+    const visible = visibleFieldCells(raster, scale);
+    if (!visible) return;
+    const {width, height} = pixels;
+    const {W, H, val} = field;
+    const {x, y} = raster;
+    const {start, end, origin, firstRow, lastRow, firstColumn, lastColumn} = visible;
+    const only = onlyPatternCells(), displayWidth = end - start;
+    const square = options.square, axisScale = scale * (square ? Math.SQRT1_2 : 1);
+
+    function bitAt(column, row) {
+      if (column < start || column >= end || row < 0 || row >= H) return -1;
+      const displayed = column - start;
+      const index = row * W + sourceColumn(column + origin, W);
+      const bit = val[index];
+      if (bit < 0 || !only) return bit;
+      return patternColor(marks, row * displayWidth + displayed, displayed, index, displayWidth, W) >= 0 ? bit : -1;
+    }
+
+    function drawBoundary(c0, r0, c1, r1) {
+      let x0 = Math.floor(x + axisScale * (square ? c0 + r0 : c0));
+      let y0 = Math.floor(y + axisScale * (square ? r0 - c0 : r0));
+      const x1 = Math.floor(x + axisScale * (square ? c1 + r1 : c1));
+      const y1 = Math.floor(y + axisScale * (square ? r1 - c1 : r1));
+      const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+      const sx = Math.sign(x1 - x0), sy = Math.sign(y1 - y0);
+      let error = dx - dy;
+      for (;;) {
+        if (x0 >= 0 && x0 < width && y0 >= 0 && y0 < height) words[y0 * width + x0] = contourInk;
+        if (x0 === x1 && y0 === y1) return;
+        const twice = 2 * error;
+        if (twice > -dy) {
+          error -= dy;
+          x0 += sx;
+        }
+        if (twice < dx) {
+          error += dx;
+          y0 += sy;
+        }
+      }
+    }
+
+    for (let row = Math.max(0, firstRow - 1); row < Math.min(H, lastRow + 1); row++) {
+      for (let column = Math.max(start, firstColumn - 1); column < Math.min(end, lastColumn + 1); column++) {
+        const bit = bitAt(column, row);
+        if (bit < 0) continue;
+        const opposite = 1 - bit;
+        const east = bitAt(column + 1, row), south = bitAt(column, row + 1);
+        if (east === opposite) drawBoundary(column + 1, row, column + 1, row + 1);
+        if (south === opposite) drawBoundary(column, row + 1, column + 1, row + 1);
+        if (south >= 0) continue;
+        // The two empty corners of a staggered pair lie along its separating edge.
+        if (east < 0 && bitAt(column + 1, row + 1) === opposite) {
+          drawBoundary(column + 1.5, row + 0.5, column + 0.5, row + 1.5);
+        }
+        if (bitAt(column - 1, row) < 0 && bitAt(column - 1, row + 1) === opposite) {
+          drawBoundary(column - 0.5, row + 0.5, column + 0.5, row + 1.5);
+        }
+      }
+    }
+  }
+
+  function paintFieldDigits(raster, scale) {
+    const visible = visibleFieldCells(raster, scale);
+    if (!visible) return;
+    const {x, y} = raster;
+    const {width, height, data} = pixels;
+    const {W, val} = field;
+    const {origin, firstRow, lastRow, firstColumn, lastColumn} = visible;
+    const square = options.square, diagonal = Math.SQRT1_2;
     const glyphPixel = Math.floor(scale / 7);
 
     for (let row = firstRow; row < lastRow; row++) {
@@ -2068,7 +2148,7 @@
         const sample = 4 * (py * width + px);
         if (!data[sample + 3]) continue;
         const brightness = 299 * data[sample] + 587 * data[sample + 1] + 114 * data[sample + 2];
-        const ink = digitColors[Number(brightness < 128000)];
+        const ink = brightness < 128000 ? lightDigit : darkDigit;
         const glyph = digitRows[bit];
         const glyphLeft = Math.round(centerX - 1.5 * glyphPixel);
         const glyphTop = Math.round(centerY - 2.5 * glyphPixel);
@@ -2279,6 +2359,7 @@
     const prefix = "Кадр " + formatter.format(frame) + target + position + dimensions + " · ";
     const suffix = contact + (options.square ? " · квадрат" : "") +
       (options.buildMode === "xor" ? "" : " · " + options.buildMode.toUpperCase()) +
+      (showBitContours && scale < contourMinScale ? " · граница от " + scaleLabel(contourMinScale) : "") +
       (showBitDigits && scale < digitMinScale ? " · цифры от " + scaleLabel(digitMinScale) : "");
     if (framePrefix.textContent !== prefix) framePrefix.textContent = prefix;
     if (frameScale.textContent !== zoom) frameScale.textContent = zoom;
@@ -3998,6 +4079,11 @@
   });
   bitDigitsButton?.addEventListener("click", () => {
     showBitDigits = !showBitDigits;
+    save();
+    redraw();
+  });
+  bitContoursButton?.addEventListener("click", () => {
+    showBitContours = !showBitContours;
     save();
     redraw();
   });
