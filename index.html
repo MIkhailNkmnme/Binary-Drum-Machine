@@ -1,3 +1,4 @@
+<!-- ХАБ-038 · Хаб v0.538. Ромбовые переключатели сцен. -->
 <!-- МАЯ-805–808 · Хаб v0.537. Обновление до Ромбомаятника v0.089. -->
 <!-- МАЯ-804 · Хаб v0.536. Цветные группы встроенного Ромбомаятника. -->
 <!-- МАЯ-803 · Хаб v0.535. Составные кнопки раскраски Ромбомаятника. -->
@@ -160,7 +161,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">   <!-- v0.061: без неё телефон рисовал хаб шириной 980 px, уменьшенным — ноты мелкие, правила узкого экрана не срабатывали -->
     <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Зерклъ — Центр управления — v0.537</title>
+<title>Зерклъ — Центр управления — v0.538</title>
     <!-- v0.275: «исправь при загрузке, вот вначале что показывает» — пока скрипты не собрали рейку, прежние кнопки поля не видны (hub-grozd.js снимает hubBoot; запас — 8 с) -->
     <script>try{const r=sessionStorage.getItem('zerk_hub_reset');if(r){for(const k of JSON.parse(r))localStorage.removeItem(k);sessionStorage.removeItem('zerk_hub_reset');}}catch(_){}</script>   <!-- v0.379: «↺ Сброс» — стереть настройки до того, как их прочтут модули -->
     <script>document.documentElement.classList.add('hubBoot');setTimeout(function(){document.documentElement.classList.remove('hubBoot');},8000);</script>
@@ -835,14 +836,21 @@
         :is(#hubFourFrame,#hubRhombSceneFrame)[hidden],:is(.hub-four-active,.hub-rhomb-active) #hubComparePause{display:none!important}
         .hub-rhomb-active :is(#hubCompareViewDrawer,#hubCompareZen,#hubComparePanel,#hubRecordControls:not([data-active])){display:none!important}
         .hub-rhomb-active #hubXorBackground{visibility:hidden}
-        #hubSceneButtons{--gz-w:120px;--gz-h:24px;--gz-n:12px;--gz-bg:#1b2430;--c:#bd72b4;position:fixed;
+        #hubSceneButtons{--scene-width:96px;position:fixed;
           top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:71;
-          display:grid;grid-template-columns:repeat(3,minmax(0,120px));gap:2px;width:min(364px,calc(100% - 16px));
-          color:#dfe6f5;font:12px/1.2 "Segoe UI",sans-serif;user-select:none}
-        #hubSceneButtons .gz-hx{min-width:0;justify-content:center}
+          display:grid;grid-template-columns:repeat(3,var(--scene-width));gap:2px;user-select:none}
+        .hubSceneButton{display:grid;justify-items:center;gap:1px;padding:0;border:0;background:transparent;
+          color:#9ac9dd;font:11px/14px "Segoe UI",sans-serif;white-space:nowrap;cursor:pointer}
+        .hubSceneButton svg{display:block;width:100%;aspect-ratio:2/1;pointer-events:none;fill:none;
+          stroke:currentColor;stroke-width:1;clip-path:polygon(0 0,100% 0,50% 100%);background:#191c26}
+        .hubSceneButton .hubHandleTip{fill:currentColor;fill-opacity:.12}
+        .hubSceneButton[aria-pressed="true"]{color:#d4efff}
+        .hubSceneButton[aria-pressed="true"] .hubHandleTip{fill-opacity:.7}
+        .hubSceneButton:is(:hover,:focus-visible) svg{stroke-width:1.8}
+        .hubSceneButton:focus-visible{outline:1px solid currentColor;outline-offset:1px}
         .hubCompareZen:not(.hub-four-active,.hub-rhomb-active) #hubSceneButtons{display:none}
         @media(min-width:641px){.hub-rhomb-active #hubSceneButtons{left:132px;transform:none}}
-        @media(max-width:640px){#hubSceneButtons{top:calc(max(8px,env(safe-area-inset-top)) + 46px)}}
+        @media(max-width:640px){#hubSceneButtons{--scene-width:54px;top:calc(max(8px,env(safe-area-inset-top)) + 46px)}}
         #hubXorBackground:not([data-mode="split"]) .hubXorSplit{display:none}
         #hubXorBackground:not([data-mode="split"]) .hubXorOverlay{display:block}
         .hubXorLabel,#hubCompareLegend{display:none!important}
@@ -990,6 +998,8 @@ try { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototy
         <path class="hubShardMark" d="M147 5h7l-6 11Z"/>
       </symbol>
       <symbol id="hubShardDiamond" viewBox="0 0 40 40"><path class="hubShardWall" d="M20 1 39 20 20 39 1 20Z"/><path class="hubShardMark" d="m15 33 5 1.5 5-1.5-5 5Z"/></symbol>
+      <path id="hubEmblemLines" d="M1 .5H95L48 47.5Z M24 24H72 M24 0L60 36 M72 0L36 36 M48 0L24 24 M48 0L72 24"/>
+      <path id="hubEmblemTip" d="M36 36 48 24 60 36 48 47.5Z"/>
     </defs></svg>
     <!-- Живой фон: обои Zerkalius (папка oboi\, заведено 2026-09-21) -->
     <!-- v0.038: живой фон — конус Zazerkalius (3D, зеркало вниз, свет, крутится); прежние обои — кнопка «Обои» -->
@@ -1008,17 +1018,26 @@ try { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototy
     <iframe id="hubFourFrame" title="Четыре треугольника из двух ромбов" hidden></iframe>
     <iframe id="hubRhombSceneFrame" title="Сцена Ромбового Маятника" hidden></iframe>
     <div id="hubSceneButtons" role="group" aria-label="Сцены Хаба">
-      <button type="button" class="gz-hx" data-hub-scene="rhomb" aria-pressed="false" aria-controls="hubRhombSceneFrame" title="Сцена Ромбового Маятника" aria-label="Сцена Ромбового Маятника"><span class="gz-nm">Ромбъ</span></button>
-      <button type="button" class="gz-hx" data-hub-scene="four" aria-pressed="false" aria-controls="hubFourFrame" title="Четыре треугольника из двух ромбов" aria-label="Четыре треугольника"><span class="gz-nm">4 треуг.</span></button>
-      <button type="button" class="gz-hx" data-hub-scene="compare" aria-pressed="false" title="Сравнение трёх полей XOR" aria-label="Сравнение трёх полей XOR"><span class="gz-nm">Сравн.</span></button>
+      <button type="button" class="hubSceneButton" data-hub-scene="rhomb" aria-pressed="false" aria-controls="hubRhombSceneFrame" title="Сцена Ромбового Маятника" aria-label="Сцена Ромбового Маятника">
+        <svg viewBox="0 0 96 48" aria-hidden="true"><use href="#hubEmblemLines"/><use href="#hubEmblemTip" class="hubHandleTip"/></svg>
+        <span>Ромбъ</span>
+      </button>
+      <button type="button" class="hubSceneButton" data-hub-scene="four" aria-pressed="false" aria-controls="hubFourFrame" title="Четыре треугольника из двух ромбов" aria-label="Четыре треугольника">
+        <svg viewBox="0 0 96 48" aria-hidden="true"><use href="#hubEmblemLines"/><use href="#hubEmblemTip" class="hubHandleTip"/></svg>
+        <span>4 треуг.</span>
+      </button>
+      <button type="button" class="hubSceneButton" data-hub-scene="compare" aria-pressed="false" title="Сравнение трёх полей XOR" aria-label="Сравнение трёх полей XOR">
+        <svg viewBox="0 0 96 48" aria-hidden="true"><use href="#hubEmblemLines"/><use href="#hubEmblemTip" class="hubHandleTip"/></svg>
+        <span>Сравн.</span>
+      </button>
     </div>
     <div id="hubCompareTools" role="group" aria-label="Меню страниц и сравнение маятников">
       <!-- v0.465: левый треугольник — меню страниц; сравнение целиком в правом -->
       <div class="hubCompareDrawer" id="hubMenuDrawer">
-      <button class="hubCompareHandle" id="hubMenuHandle" type="button" aria-label="Меню страниц" title="Меню страниц — наведите или нажмите" aria-expanded="false" aria-controls="hubSidebarMenu"><svg viewBox="0 0 96 48" aria-hidden="true"><path d="M1 .5H95L48 47.5Z M24 24H72 M24 0L60 36 M72 0L36 36 M48 0L24 24 M48 0L72 24"/><path class="hubHandleTip" d="M36 36 48 24 60 36 48 47.5Z"/></svg></button>
+      <button class="hubCompareHandle" id="hubMenuHandle" type="button" aria-label="Меню страниц" title="Меню страниц — наведите или нажмите" aria-expanded="false" aria-controls="hubSidebarMenu"><svg viewBox="0 0 96 48" aria-hidden="true"><use href="#hubEmblemLines"/><use href="#hubEmblemTip" class="hubHandleTip"/></svg></button>
       </div>
       <div class="hubCompareDrawer" id="hubCompareViewDrawer">
-      <button class="hubCompareHandle" type="button" aria-label="Сравнение: вид, цвета и статистика" title="Сравнение — наведите, чтобы раскрыть вниз" aria-expanded="false" aria-controls="hubCompareViewMenu"><svg viewBox="0 0 96 48" aria-hidden="true"><path d="M1 .5H95L48 47.5Z M24 24H72 M24 0L60 36 M72 0L36 36 M48 0L24 24 M48 0L72 24"/><path class="hubHandleTip" d="M36 36 48 24 60 36 48 47.5Z"/></svg></button>
+      <button class="hubCompareHandle" type="button" aria-label="Сравнение: вид, цвета и статистика" title="Сравнение — наведите, чтобы раскрыть вниз" aria-expanded="false" aria-controls="hubCompareViewMenu"><svg viewBox="0 0 96 48" aria-hidden="true"><use href="#hubEmblemLines"/><use href="#hubEmblemTip" class="hubHandleTip"/></svg></button>
       <div id="hubCompareViewMenu" class="hubCompareDrawerBody" inert>
       <button id="hubFourTriangles" class="gz-hx" type="button" aria-pressed="false" aria-controls="hubFourFrame" title="Четыре треугольные половины двух ромбов на поле 2047 × 1024"><span class="gz-ic" aria-hidden="true">◈</span><span class="gz-nm">4 треугольника</span></button>
       <button id="hubFourAxisColour" class="gz-hx" type="button" aria-pressed="false" aria-controls="hubFourFrame" aria-label="Цвет центральных осей двух ромбов" title="Открыть четыре треугольника с цветными осями или переключить окраску"><span class="gz-ic" aria-hidden="true">✦</span><span class="gz-nm">Цвет осей</span></button>
@@ -1067,7 +1086,7 @@ try { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototy
     <script src="_js/hub-compare-panel.js?v=2"></script>
     <script src="_js/hub-xor-kernel.js?v=476"></script>
     <script src="_js/hub-xor-background.js?v=506"></script>
-    <script defer src="_js/hub-rhomb-four.js?v=30"></script>
+    <script defer src="_js/hub-rhomb-four.js?v=31"></script>
     <!-- v0.081: одна кнопка «все 7 нот» — ромб в центральной дырке треугольника; её цветные ромбы — на холсте #hubFly (идёт сразу за кнопкой: наведение подсвечивает его) -->
     <button id="hubAll" type="button" aria-label="Все семь нот" title="Все семь нот: щелчок — звучат все (ромбы разлетаются), ещё щелчок — тишина (ромбы слетаются назад)"></button><canvas id="hubFly" aria-hidden="true"></canvas>
     <button id="hubDown" type="button" title="Вниз — к кнопкам">⌄<br>⌄</button>
@@ -1094,7 +1113,7 @@ try { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototy
 
     <div class="hub" id="hubSidebarMenu">
         <h1>Зерклъ</h1>
-        <div class="ver">v0.537</div>
+        <div class="ver">v0.538</div>
 
         <!-- v0.030: Треугольник — вторая главная кнопка, под Code (слово пользователя «треугольник в хаб»);
              v0.033: Code ушёл в Черновики — Треугольник первый (слово пользователя «перенеси в черновики первым») -->

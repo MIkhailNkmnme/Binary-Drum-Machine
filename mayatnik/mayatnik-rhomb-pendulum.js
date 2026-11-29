@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.089 */
+/* Ромбовый Маятник v0.090 */
 (() => {
   "use strict";
 
@@ -3564,23 +3564,16 @@
     grid.hidden = true;
     fieldStage.append(grid);
 
-    function panel(name, title) {
-      const section = document.createElement(title ? "details" : "div");
+    function panel(name) {
+      const section = document.createElement("div");
       section.className = "romb-zen-" + name;
       grid.append(section);
-      if (!title) return section;
-      section.classList.add("romb-zen-side");
-      section.open = !window.matchMedia("(max-width: 640px)").matches;
-      const heading = document.createElement("summary");
-      heading.textContent = title;
-      const body = document.createElement("div");
-      section.append(heading, body);
-      return body;
+      return section;
     }
 
     const top = panel("top");
-    const motion = panel("motion", "Движение");
-    const display = panel("display", "Рисунок и вид");
+    const motion = panel("motion");
+    const display = panel("display");
     const playback = panel("play");
     const timeline = panel("timeline");
     const placements = [];
@@ -3593,13 +3586,13 @@
       }
     }
 
-    place(top, frameLabel, size.closest(".romb-size-group"), byId("romb-view-group") || enter,
+    place(top, size.closest(".romb-size-group"), byId("romb-view-group") || enter,
       squareButton?.closest(".romb-zoom-group"), exit, pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-route-group"), byId("romb-edge-group"));
     place(display, byId("romb-paint-group"), byId("romb-gif-controls"));
     place(playback, play.closest(".romb-run-steps"));
-    place(timeline, frameControl);
+    place(timeline, frameLabel, frameControl);
     let previousView, previousFocus, layout, nativeZen = false, mode = 0;
 
     function exitFullscreen() {
