@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.060 */
+/* Ромбовый Маятник v0.061 */
 (() => {
   "use strict";
 
@@ -1390,8 +1390,20 @@
     return 0;
   }
 
-  function patternAt(marks, index) {
-    return marks && (marks[index >> 3] & (1 << (index & 7)));
+  function patternAt(marks, rowStart, column, start, end, sourceWidth) {
+    if (!marks) return false;
+    const index = rowStart + column;
+    if (marks[index >> 3] & (1 << (index & 7))) return true;
+    // A joined copy and its original display the same bit and its color.
+    if (column - sourceWidth >= start) {
+      const alias = index - sourceWidth;
+      if (marks[alias >> 3] & (1 << (alias & 7))) return true;
+    }
+    if (column + sourceWidth < end) {
+      const alias = index + sourceWidth;
+      return !!(marks[alias >> 3] & (1 << (alias & 7)));
+    }
+    return false;
   }
 
   function createPatternPainter() {
@@ -1465,7 +1477,7 @@
         const col = sourceColumn(displayed + origin, W);
         const bit = val[row * W + col];
         if (bit < 0) continue;
-        const marked = patternAt(marks, row * displayWidth + displayed - start);
+        const marked = patternAt(marks, row * displayWidth - start, displayed, start, end, W);
         if (!only || marked) output[py * w + px] = colorWords[bit + bitTone(row, col, marked)];
       }
     }
@@ -1754,10 +1766,10 @@
           bit = val[sourceRow + ++col];
         }
         // Keep a thin marked line visible when the field is fitted to the canvas.
-        let marked = patternAt(marks, patternRow + displayed);
+        let marked = patternAt(marks, patternRow, displayed, start, end, W);
         if (searchPixel && !marked) {
           for (let candidate = sampleStart[px]; candidate < sampleEnd[px]; candidate++) {
-            if (!patternAt(marks, patternRow + candidate)) continue;
+            if (!patternAt(marks, patternRow, candidate, start, end, W)) continue;
             col = sourceColumn(candidate + origin, W);
             bit = val[sourceRow + col];
             marked = true;
