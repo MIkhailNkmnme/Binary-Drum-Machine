@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.092 */
+/* Ромбовый Маятник v0.093 */
 (() => {
   "use strict";
 
@@ -72,7 +72,7 @@
   const exactZoomButton = byId("romb-exact");
   const reducedZoomButton = byId("romb-reduced-zoom");
   const plainZoomButton = byId("romb-plain-zoom");
-  const andButton = byId("romb-build-and");
+  const buildModeButtons = root.querySelectorAll("[data-romb-build-mode]");
   const coinSquareButton = byId("romb-coin-square");
   const patternPalette = byId("romb-pattern-palette");
   const patternArea = byId("romb-pattern-area");
@@ -114,7 +114,7 @@
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false,
     patternExcludeTop: false, patternSideColumns: false,
-    counterStep: false, square: false, coinSquare: false, buildAnd: false};
+    counterStep: false, square: false, coinSquare: false, buildMode: "xor"};
   const inline = root.hasAttribute("data-romb-inline");
   const hubMode = new URLSearchParams(location.search).get("hub");
   const hubFour = !inline && hubMode === "four";
@@ -272,6 +272,8 @@
     }
     updateSpeed();
     for (const key of Object.keys(options)) if (typeof saved[key] === "boolean") options[key] = saved[key];
+    options.buildMode = ["xor", "xnor", "or", "and"].includes(saved.buildMode) ? saved.buildMode
+      : saved.buildAnd === true ? "and" : "xor";
     if (typeof saved.patternOnly !== "boolean") options.patternOnly = false;
     if (typeof saved.patternTransitions !== "boolean") options.patternTransitions = false;
     if (typeof saved.patternExcludeTop !== "boolean") options.patternExcludeTop = false;
@@ -307,7 +309,8 @@
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
       patternSkipRows,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview,
-      gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options
+      gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
+      buildAnd: options.buildMode === "and"
     };
   }
 
@@ -602,10 +605,11 @@
     const {W, H} = field;
     // Same fixed routes and starts as the published 160-variant calculation.
     const routePeriod = reverse ? 4 * (H - 1) : wrap ? 2 * W : 4 * (W - 1);
-    const start = options.buildAnd
+    const and = options.buildMode === "and";
+    const start = and
       ? reverse ? 2 * (H - 1) : wrap ? 2 * W : 2 * (W - 1)
       : reverse ? H : W;
-    const knownPeriod = options.buildAnd ? routePeriod : routePeriod * H / 2;
+    const knownPeriod = and ? routePeriod : routePeriod * H / 2;
     return {start, routePeriod, knownPeriod};
   }
 
@@ -615,7 +619,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if ((!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
+    if (!["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
         isVertical() || horizontalMode() !== "pendulum" || splitAxis("x") ||
         [...reversalChanges].some(([at, value]) => at > 1 && value !== reverse) ||
         [...routeChanges].some(([at, value]) => at > 1 && value !== wrap)) {
@@ -624,7 +628,7 @@
     }
     const {start, routePeriod, knownPeriod} = horizontalCycle(wrap, reverse);
     reportedCycle = {start, returned: start + knownPeriod};
-    if (options.buildAnd || reverse) {
+    if (options.buildMode === "and" || reverse) {
       cycle = null;
       return;
     }
@@ -681,9 +685,6 @@
       patternSideColumnsButton.setAttribute("aria-pressed", String(options.patternSideColumns && !patternSideColumnsButton.disabled));
     }
     edgeButtons.counterStep.disabled = isVertical();
-    const lengthLabel = !horizontalMotion && isVertical() ? "Высота поля" : "Ширина поля";
-    const label = byId("romb-width-label");
-    if (label.textContent !== lengthLabel) label.textContent = lengthLabel;
     squareButton?.setAttribute("aria-pressed", String(options.square));
     exactZoomButton?.setAttribute("aria-pressed", String(zoomMode === "fixed"));
     reducedZoomButton?.setAttribute("aria-pressed", String(zoomMode === "compare"));
@@ -691,7 +692,9 @@
     overviewButton?.setAttribute("aria-pressed", String(showOverview));
     gifCropButton?.setAttribute("aria-pressed", String(view.gifCrop.enabled));
     syncGifCropLockButton(gifCropLockButton, view);
-    andButton?.setAttribute("aria-pressed", String(options.buildAnd));
+    for (const button of buildModeButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.rombBuildMode === options.buildMode));
+    }
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
     const both = isJoint();
     for (const [key, select, id] of [["x", horizontalMotion, "romb-horizontal-enabled"], ["y", verticalMotion, "romb-vertical-enabled"]]) {
@@ -739,7 +742,7 @@
     return Math.abs(branch.column - previous) === 1;
   }
 
-  function buildPass(upperColumn, lowerColumn, and, upperTop = 0, lowerTop = 0) {
+  function buildPass(upperColumn, lowerColumn, mode, upperTop = 0, lowerTop = 0) {
     const radius = depth - 1;
     const foldX = narrowHorizontal() && (Math.min(upperColumn, lowerColumn) < radius ||
       Math.max(upperColumn, lowerColumn) + radius >= field.W);
@@ -747,13 +750,13 @@
     firstPaintedRow = foldY ? 0 : Math.min(firstPaintedRow, upperTop, lowerTop + depth);
     endPaintedRow = foldY ? field.H : Math.max(endPaintedRow, upperTop + depth, lowerTop + 2 * depth);
     if (foldX || foldY) {
-      drawNarrowPass(upperColumn, lowerColumn, and, upperTop, lowerTop, foldX);
+      drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX);
     } else {
-      drawPass(field, depth, upperColumn, lowerColumn, and, upperTop, lowerTop);
+      drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop);
     }
   }
 
-  function drawNarrowPass(upperColumn, lowerColumn, and, upperTop, lowerTop, foldX) {
+  function drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX) {
     const {W, H, val} = field;
     const rows = 2 * depth;
     const padding = foldX ? depth - 1 : 0;
@@ -770,7 +773,7 @@
       }
     }
     // Compute the complete pass before folding its overflow back into the field.
-    drawPass(narrowPassField, depth, upperColumn + padding, lowerColumn + padding, and, 0, 0);
+    drawPass(narrowPassField, depth, upperColumn + padding, lowerColumn + padding, mode, 0, 0);
 
     for (const fold of [false, true]) {
       for (let row = 0; row < rows; row++) {
@@ -796,17 +799,17 @@
         for (let c = start; c <= end; c += 2) {
           if (!outside && c >= 0 && c < W) continue;
           const i = world + MayatnikEdgeFlow.mapColumn(c, W, !routeWrap);
-          val[i] = MAYATNIK.accumulateBit(val[i], working[source + c], and);
+          val[i] = MAYATNIK.accumulateBit(val[i], working[source + c], mode);
         }
       }
     }
   }
 
-  function drawPass(field, depth, upperColumn, lowerColumn, and, upperTop, lowerTop) {
+  function drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop) {
     const {W, H, val} = field;
     const rows = 2 * depth;
     const upperField = H === rows ? field : {W, H: depth, val: val.subarray(upperTop * W, (upperTop + depth) * W)};
-    MAYATNIK.cone(upperField, upperColumn, depth, null, undefined, null, undefined, and);
+    MAYATNIK.cone(upperField, upperColumn, depth, null, undefined, null, undefined, mode);
 
     // Move the widest row from the upper lattice to the lower one's axis.
     const shift = upperColumn - lowerColumn;
@@ -818,7 +821,7 @@
       const i = lowerRow + c;
       const source = c + shift;
       const bit = Number(source >= 0 && source < W && val[topRow + source] === 1);
-      val[i] = MAYATNIK.accumulateBit(val[i], bit, and);
+      val[i] = MAYATNIK.accumulateBit(val[i], bit, mode);
     }
 
     // XOR prefixes reverse the growing rule. Missing cells to the left
@@ -831,7 +834,7 @@
       for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
         const i = row + c;
         prefix ^= c > 0 && val[i - W - 1] === 1;
-        val[i] = MAYATNIK.accumulateBit(val[i], prefix, and);
+        val[i] = MAYATNIK.accumulateBit(val[i], prefix, mode);
       }
     }
   }
@@ -1022,7 +1025,7 @@
   }
 
   function passAt(upper, lower = lowerPoint(upper)) {
-    buildPass(upper.center, lower.center, options.buildAnd, upper.top, lower.top);
+    buildPass(upper.center, lower.center, options.buildMode, upper.top, lower.top);
   }
 
   // Both tips read the same pre-frame field. Save the rows touched by the
@@ -1034,6 +1037,9 @@
       return;
     }
     const {W, val} = field;
+    const mode = options.buildMode;
+    const parity = mode === "xor" || mode === "xnor";
+    const inversion = Number(mode === "xnor");
     const top = Math.min(first.top, lower.top + depth);
     const bottom = Math.max(first.top + depth, lower.top + 2 * depth);
     const narrow = narrowHorizontal();
@@ -1066,13 +1072,13 @@
         const old = data[i], next = val[start + i];
         val[start + i] = old;
         if (next === old) data[i] = -1;
-        else data[i] = old < 0 || options.buildAnd ? next : old ^ next;
+        else data[i] = old >= 0 && parity ? old ^ next ^ inversion : next;
       }
     }
     passAt(second);
     for (const {start, data} of saved) {
       for (let i = 0; i < data.length; i++) {
-        if (data[i] >= 0) val[start + i] = MAYATNIK.accumulateBit(val[start + i], data[i], options.buildAnd);
+        if (data[i] >= 0) val[start + i] = MAYATNIK.accumulateBit(val[start + i], data[i], mode);
       }
     }
   }
@@ -1273,9 +1279,10 @@
     seek(target - (cycle?.period || 0) * lap, lap);
   }
 
-  function toggleBuildAnd() {
+  function chooseBuildMode(mode) {
+    if (mode === options.buildMode) return;
     const target = seekTarget ?? frame;
-    options.buildAnd = !options.buildAnd;
+    options.buildMode = mode;
     fieldError = "";
     field.val.fill(-1);
     checkpoints.clear();
@@ -2213,7 +2220,8 @@
     const contact = contactText();
     const zoom = comparisonScale ? "поле 1/1 · внизу " + scaleLabel(comparisonScale) : scaleLabel(scale);
     const prefix = "Кадр " + formatter.format(frame) + target + position + dimensions + " · ";
-    const suffix = contact + (options.square ? " · квадрат" : "") + (options.buildAnd ? " · AND" : "");
+    const suffix = contact + (options.square ? " · квадрат" : "") +
+      (options.buildMode === "xor" ? "" : " · " + options.buildMode.toUpperCase());
     if (framePrefix.textContent !== prefix) framePrefix.textContent = prefix;
     if (frameScale.textContent !== zoom) frameScale.textContent = zoom;
     if (frameSuffix.textContent !== suffix) frameSuffix.textContent = suffix;
@@ -2726,7 +2734,7 @@
 
   function knownGifCycle(wrap, reverse) {
     // Reversing at contact turns both branches before either reaches a side.
-    if ((legacyHorizontalEdges || reverse) && ["2", "4"].includes(width.value) &&
+    if (["xor", "and"].includes(options.buildMode) && (legacyHorizontalEdges || reverse) && ["2", "4"].includes(width.value) &&
         !isVertical() && horizontalMode() === "pendulum" && !splitAxis("x")) {
       return horizontalCycle(wrap, reverse);
     }
@@ -2752,6 +2760,10 @@
     gifRange[0] = clamp(gifRange[0], 0, inputLimit);
     gifRange[1] = clamp(gifRange[1], gifRange[0], inputLimit);
     const limit = Math.max(normalSliderMax, cycleEnd, gifRange[1], 1);
+    const valueWidth = Math.max(2, String(limit).length) + "ch";
+    if (gifTrack.style.getPropertyValue("--gif-value-width") !== valueWidth) {
+      gifTrack.style.setProperty("--gif-value-width", valueWidth);
+    }
     const pressed = String(gifFullCycle);
     if (gifCycleButton.getAttribute("aria-pressed") !== pressed) gifCycleButton.setAttribute("aria-pressed", pressed);
     gifRange.forEach((value, index) => {
@@ -3815,7 +3827,7 @@
     });
   }
 
-  const {zoomTo, zoomBy, fitView} = bindViewport(canvas, view, projectedBounds, fit);
+  const {zoomTo, zoomBy} = bindViewport(canvas, view, projectedBounds, fit);
   mountOverviewNavigation();
   canvas.addEventListener("pointerenter", paintScrollSide);
   canvas.addEventListener("pointermove", paintScrollSide);
@@ -3880,7 +3892,6 @@
   });
   backButton.addEventListener("click", stepBack);
   byId("romb-reset").addEventListener("click", () => reset());
-  byId("romb-fit").addEventListener("click", fitView);
   exactZoomButton?.addEventListener("click", () => {
     zoomMode = "fixed";
     syncEdgeButtons();
@@ -3907,7 +3918,9 @@
     redraw();
   });
   squareButton?.addEventListener("click", () => toggleSquare());
-  andButton?.addEventListener("click", toggleBuildAnd);
+  for (const button of buildModeButtons) {
+    button.addEventListener("click", () => chooseBuildMode(button.dataset.rombBuildMode));
+  }
   pngButton.addEventListener("click", () => saveFramePng());
   shareButton.addEventListener("click", createShareLink);
   gifCropButton.addEventListener("click", () => toggleGifCrop(view, canvas));
@@ -4100,7 +4113,7 @@
       const previous = {...options};
       restore(event.detail?.globals?.widgetState?.modelContent);
       if (before !== motionKey() ||
-          previous.counterStep !== options.counterStep || previous.buildAnd !== options.buildAnd) reset();
+          previous.counterStep !== options.counterStep || previous.buildMode !== options.buildMode) reset();
       else {
         if (previous.wrap !== options.wrap) {
           if (seekTarget !== null) stop();

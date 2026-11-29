@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.092</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.093</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
   <script defer src="../_js/hub-button-text.js"></script>
-  <script defer src="mayatnik-core.js?v=1106"></script>
+  <script defer src="mayatnik-core.js?v=1107"></script>
   <script defer src="mayatnik-edge-flow.js"></script>
   <script defer src="mayatnik-rhomb-four.js?v=2"></script>
   <script defer src="mayatnik-gif.js?v=076"></script>
@@ -20,7 +20,7 @@
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=088"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=092"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=093"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -142,7 +142,8 @@
         calc(100% - var(--gz-n)) 100%, calc(9px - var(--right-bottom)) 100%);
     }
     .romb-zoom-switch > .gz-half::before { inset: 1px; background: var(--gz-bg); }
-    .romb-zoom-switch > .gz-half:is(:hover, :focus-visible, [aria-pressed="true"]) { background: var(--cyan); }
+    .gz-hx.gz-pair.romb-zoom-switch > .gz-half:is(:hover, :focus-visible) { background: var(--cyan); }
+    .gz-hx.gz-pair.romb-zoom-switch > .gz-half[aria-pressed="true"] { background: #a0ffe9; color: #fff; }
     .romb-zoom-switch > .gz-half:is(:focus-visible, [aria-pressed="true"])::before { inset: 2px; }
     .romb-gif-feedback { flex: 1 0 100%; min-width: 0; }
     .romb-gif-feedback .progress { margin: 2px 0 0; }
@@ -162,30 +163,41 @@
       text-align: center; color: var(--text); background: transparent; font: 10px/1.4 Consolas, monospace;
       appearance: textfield;
     }
-    .romb-number-pair input::-webkit-inner-spin-button,
-    .romb-number-pair input::-webkit-outer-spin-button { appearance: none; margin: 0; }
-    .romb-gif-track { position: relative; display: grid; }
-    .romb-gif-track::before {
+    :is(.romb-number-pair input, .romb-gif-value)::-webkit-inner-spin-button,
+    :is(.romb-number-pair input, .romb-gif-value)::-webkit-outer-spin-button { appearance: none; margin: 0; }
+    .romb-gif-track {
+      display: grid; grid-template-columns: var(--gif-value-width, 4ch) minmax(0, 1fr) var(--gif-value-width, 4ch);
+      column-gap: 2px; font: 10px/1.4 Consolas, monospace;
+    }
+    .romb-gif-value {
+      width: 100%; min-width: 0; height: 18px; padding: 0; border: 0;
+      color: inherit; background: transparent; font: inherit; appearance: textfield;
+    }
+    .romb-gif-value:first-child { align-self: start; text-align: right; }
+    .romb-gif-value:last-child { align-self: end; }
+    .romb-gif-value:focus-visible { outline: 1px solid var(--cyan); outline-offset: -1px; }
+    .romb-gif-sliders { position: relative; display: grid; min-width: 0; }
+    .romb-gif-sliders::before {
       content: ""; position: absolute; inset: calc(50% - 1px) 7px auto; height: 2px; pointer-events: none;
       background:
         linear-gradient(to right, transparent var(--gif-first, 0%), var(--cyan) var(--gif-first, 0%),
           var(--cyan) var(--gif-last, 100%), transparent var(--gif-last, 100%)),
         repeating-linear-gradient(to right, var(--muted) 0 3px, transparent 3px 6px);
     }
-    .romb-gif-track input { appearance: none; position: relative; width: 100%; height: 18px; margin: 0; background: transparent; cursor: ew-resize; }
-    .romb-gif-track input:focus-visible { outline: 1px solid var(--cyan); outline-offset: -1px; }
-    .romb-gif-track input::-webkit-slider-runnable-track { height: 2px; background: transparent; }
-    .romb-gif-track input::-webkit-slider-thumb {
+    .romb-gif-sliders input { appearance: none; position: relative; width: 100%; min-width: 0; height: 18px; margin: 0; background: transparent; cursor: ew-resize; }
+    .romb-gif-sliders input:focus-visible { outline: 1px solid var(--cyan); outline-offset: -1px; }
+    .romb-gif-sliders input::-webkit-slider-runnable-track { height: 2px; background: transparent; }
+    .romb-gif-sliders input::-webkit-slider-thumb {
       appearance: none; width: 14px; height: 14px; margin-top: -6px; background: var(--cyan);
       clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
     }
-    .romb-gif-track input::-moz-range-track { height: 2px; background: transparent; }
-    .romb-gif-track input::-moz-range-thumb {
+    .romb-gif-sliders input::-moz-range-track { height: 2px; background: transparent; }
+    .romb-gif-sliders input::-moz-range-thumb {
       width: 14px; height: 14px; border: 0; background: var(--cyan);
       clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
     }
     .romb-gif-range:has(input:disabled) { opacity: .45; }
-    .romb-gif-track input:disabled { cursor: default; }
+    .romb-gif-sliders input:disabled { cursor: default; }
     .romb-step-pair { --gz-r0: var(--line); --gz-r1: var(--line); cursor: default; }
     .romb-step-pair .gz-half { border: 0; text-shadow: none; }
     .romb-step-pair .gz-half:enabled:hover,
@@ -253,9 +265,8 @@
     .romb-step-count input:focus-visible { color: var(--cyan); text-decoration: underline; }
     .romb-pattern-palette { display: flex; flex-basis: 100%; min-width: 0; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--text); font-size: 12px; }
     .romb-paint-group:not(.romb-foldable):has(.romb-pattern-palette:not([hidden])) { flex-basis: 100%; }
-    .romb-pattern-palette select { max-width: 100%; min-width: 0; height: 24px; font: inherit; color: inherit; background: var(--gz-bg); border: 1px solid var(--line); }
+    .romb-pattern-palette select { width: 100%; min-width: 0; height: 24px; font: inherit; color: inherit; background: var(--gz-bg); border: 1px solid var(--line); }
     .romb-zen-display .romb-pattern-palette { grid-column: 1 / -1; }
-    .romb-pattern-palette label:has(select) { flex-wrap: wrap; }
     .romb-pattern-palette[hidden] { display: none; }
     .romb-pattern-palette label { display: flex; align-items: center; gap: 3px; cursor: pointer; }
     .romb-pattern-pair { --gz-r0: var(--line); --gz-r1: var(--line); cursor: default; }
@@ -619,7 +630,7 @@
   <main id="rhomb-pendulum">
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=063">Инструкция</a>
+      <a href="romb-instruction.html?v=064">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -628,48 +639,46 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.092</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.093</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
       <div class="romb-control-group romb-edge-group" data-romb-group="edge" id="romb-edge-group" role="group" aria-label="Край и построение поля">
         <div class="romb-group-title" data-icon="↶">Край</div>
-        <button type="button" class="gz-hx" id="romb-join-left" aria-pressed="false" title="Присоединить слева копию правой половины поля" aria-label="Соединить влево">
-          <span class="gz-ic" aria-hidden="true">←</span><span class="gz-nm">Соединить</span>
-        </button>
-        <button type="button" class="gz-hx" id="romb-join-right" aria-pressed="false" title="Присоединить справа копию левой половины поля" aria-label="Соединить вправо">
-          <span class="gz-ic" aria-hidden="true">→</span><span class="gz-nm">Соединить</span>
-        </button>
+        <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Соединение краёв">
+          <button type="button" class="gz-half gz-h0" id="romb-join-left" aria-pressed="false" title="Присоединить слева копию правой половины поля" aria-label="Соединить влево">← Стык</button>
+          <button type="button" class="gz-half gz-h1" id="romb-join-right" aria-pressed="false" title="Присоединить справа копию левой половины поля" aria-label="Соединить вправо">Стык →</button>
+        </div>
         <button type="button" class="gz-hx" id="romb-reverse-contact" aria-pressed="false" title="Развернуть обе ветви при последнем касании" aria-label="Разворот при касании">
           <span class="gz-ic" aria-hidden="true">↶</span><span class="gz-nm">Разворот</span>
         </button>
         <button type="button" class="gz-hx" id="romb-counter-step" aria-pressed="false" title="Встречный шаг · верх начинает влево, низ вправо. Переключение начинает новое поле." aria-label="Встречный шаг" hidden>
           <span class="gz-ic" aria-hidden="true">↔</span><span class="gz-nm">Встречный шаг</span>
         </button>
-        <button type="button" class="gz-hx" id="romb-build-and" aria-pressed="false" title="Совмещать прежний бит и вклад нового прохода по AND" aria-label="Накопление AND">
-          <span class="gz-nm">AND</span>
-        </button>
+        <button type="button" class="gz-hx" id="romb-build-xor" data-romb-build-mode="xor" aria-pressed="true" title="XOR. Единица, если прежний бит и вклад различаются" aria-label="Накопление XOR"><span class="gz-nm">XOR</span></button>
+        <button type="button" class="gz-hx" id="romb-build-xnor" data-romb-build-mode="xnor" aria-pressed="false" title="XNOR. Единица, если прежний бит и вклад совпадают" aria-label="Накопление XNOR"><span class="gz-nm">XNOR</span></button>
+        <button type="button" class="gz-hx" id="romb-build-or" data-romb-build-mode="or" aria-pressed="false" title="OR. Единица, если хотя бы один из битов равен единице" aria-label="Накопление OR"><span class="gz-nm">OR</span></button>
       </div>
       <div class="romb-control-group romb-paint-group" data-romb-group="paint" id="romb-paint-group" role="group" aria-label="Раскраска">
         <div class="romb-group-title" data-icon="◈">Раскраска</div>
         <button type="button" class="gz-hx" id="romb-mark-repeats" aria-pressed="false" title="Отметить совпадающие блоки в ромбах и копии при склейке" aria-label="Выделить повторы">
           <span class="gz-ic" aria-hidden="true">▦</span><span class="gz-nm">Повторы</span>
         </button>
-        <button type="button" class="gz-hx" id="romb-pattern-colors" aria-pressed="false" aria-controls="romb-pattern-palette" title="Раскрасить узоры по центральной оси и включённым стыкам «Соединить»" aria-label="Раскрасить узоры по осям">
+        <button type="button" class="gz-hx" id="romb-pattern-colors" aria-pressed="false" aria-controls="romb-pattern-palette" title="Раскрасить узоры по центральной оси и включённым стыкам" aria-label="Раскрасить узоры по осям">
           <span class="gz-ic" aria-hidden="true">◈</span><span class="gz-nm">Раскрасить</span>
         </button>
         <div class="romb-pattern-palette" id="romb-pattern-palette" role="group" aria-label="Настройки раскраски" hidden>
           <button type="button" class="gz-hx" id="romb-pattern-only" aria-pressed="false" title="Показывать только ячейки, выделенные режимом «Раскрасить»" aria-label="Показывать только раскрашенные ячейки">
             <span class="gz-ic" aria-hidden="true">◆</span><span class="gz-nm">Только цвет</span>
           </button>
-          <label>Область <select id="romb-pattern-area">
+          <select id="romb-pattern-area" aria-label="Область раскраски" title="Область раскраски">
             <option value="sides">По сторонам</option>
             <option value="corners">Стороны + углы</option>
             <option value="diagonal">Только углы</option>
             <option value="chess0">Шахматки 0</option>
             <option value="bit">Один бит</option>
             <option value="patterns">Симметричные фигуры</option>
-          </select></label>
+          </select>
           <button type="button" class="gz-hx" id="romb-pattern-transitions" aria-pressed="false"
             title="Чередовать цвета на симметричных парах переходов бита от оси"
             aria-label="Раскрасить симметричные переходы битов">
@@ -726,9 +735,6 @@
           <button type="button" class="gz-half" id="romb-plain-zoom" aria-pressed="false" aria-label="Уменьшить текущее поле без сравнения"
             title="Уменьшить текущее поле на один шаг, в том числе ниже 1:1. Масштаб указан красным.">−</button>
         </div>
-        <button type="button" class="gz-hx" id="romb-fit" title="Подобрать масштаб по ширине страницы или размеру окна в Дзене" aria-label="Вписать рисунок">
-          <span class="gz-ic" aria-hidden="true">↔</span><span class="gz-nm">Вписать</span>
-        </button>
         <button type="button" class="gz-hx" id="romb-overview-toggle" aria-pressed="true" aria-controls="romb-overview"
           title="Показывать справа уменьшенную копию всего поля" aria-label="Показывать справа уменьшенную копию всего поля">
           <span class="gz-ic" aria-hidden="true">▥</span><span class="gz-nm">Миниатюра</span>
@@ -761,17 +767,13 @@
           <span class="gz-ic" aria-hidden="true">↗</span><span class="gz-nm">Ссылка</span>
         </button>
         <div class="romb-gif-range" role="group" aria-label="Диапазон кадров GIF и видео">
-          <div class="gz-hx gz-pair gz-split romb-number-pair">
-            <label class="gz-half gz-h0" title="Начальный кадр"><span aria-hidden="true">Н</span>
-              <input type="number" id="romb-gif-first-value" min="0" step="1" value="0" aria-label="Начальный кадр GIF и видео">
-            </label>
-            <label class="gz-half gz-h1" title="Конечный кадр"><span aria-hidden="true">К</span>
-              <input type="number" id="romb-gif-last-value" min="0" step="1" value="64" aria-label="Конечный кадр GIF и видео">
-            </label>
-          </div>
           <div class="romb-gif-track" id="romb-gif-track">
-            <input type="range" id="romb-gif-first" min="0" max="2047" step="1" value="0" aria-label="Первый кадр GIF">
-            <input type="range" id="romb-gif-last" min="0" max="2047" step="1" value="64" aria-label="Последний кадр GIF">
+            <input class="romb-gif-value" type="number" id="romb-gif-first-value" min="0" step="1" value="0" aria-label="Начальный кадр GIF и видео" title="Начальный кадр">
+            <div class="romb-gif-sliders">
+              <input type="range" id="romb-gif-first" min="0" max="2047" step="1" value="0" aria-label="Первый кадр GIF">
+              <input type="range" id="romb-gif-last" min="0" max="2047" step="1" value="64" aria-label="Последний кадр GIF">
+            </div>
+            <input class="romb-gif-value" type="number" id="romb-gif-last-value" min="0" step="1" value="64" aria-label="Конечный кадр GIF и видео" title="Конечный кадр">
           </div>
         </div>
         <div class="romb-gif-feedback">
@@ -806,7 +808,7 @@
         <button type="button" class="gz-hx" id="romb-horizontal-enabled" aria-pressed="true" title="Включить или выключить движение по горизонтали" aria-label="Движение по горизонтали">
           <span class="gz-ic" aria-hidden="true">↔</span><span class="gz-nm">Горизонталь</span>
         </button>
-        <div class="romb-setting"><span>Ход по горизонтали</span>
+        <div class="romb-setting">
           <select id="romb-horizontal-motion" hidden>
               <option value="off">Выключен</option>
               <option value="pendulum" selected>Вместе · маятник</option>
@@ -830,7 +832,7 @@
             <button type="button" class="gz-half gz-h1" id="romb-horizontal-apart" value="apart" aria-pressed="false">Врозь</button>
           </div>
         </div>
-        <div class="romb-setting"><span id="romb-width-label">Ширина поля</span>
+        <div class="romb-setting">
           <select id="romb-width" hidden>
             <option value="1">N−1</option><option value="1.5">1,5N</option><option value="2" selected>2N−1</option><option value="4">4N−1</option>
             <option value="8">8N−1</option><option value="unlimited">Без ограничения</option><option value="fraction">Дробь</option>
@@ -851,7 +853,7 @@
         <button type="button" class="gz-hx" id="romb-vertical-enabled" aria-pressed="false" title="Включить или выключить движение по вертикали" aria-label="Движение по вертикали">
           <span class="gz-ic" aria-hidden="true">↕</span><span class="gz-nm">Вертикаль</span>
         </button>
-        <div class="romb-setting"><span>Ход по вертикали</span>
+        <div class="romb-setting">
           <select id="romb-vertical-motion" hidden>
               <option value="off" selected>Выключен</option>
               <option value="pendulum">Вместе · маятник</option>
@@ -876,7 +878,6 @@
           </div>
         </div>
         <div class="romb-setting">
-          <span>Высота поля</span>
           <select id="romb-height" hidden>
             <option value="1">N−1</option><option value="1.5">1,5N</option><option value="2" selected>2N−1</option><option value="4">4N−1</option>
             <option value="8">8N−1</option><option value="unlimited">Без ограничения</option>
@@ -1066,7 +1067,7 @@
       <p>«Разворот» меняет направление обеих ветвей на последнем касании.</p>
       <p>Если сменить режим края в ходе опыта, расчёт продолжится по новому маршруту. Для записи «Весь цикл» проверяется совпадение битов и состояния движения. <a href="../issledovanie/wolfram-nks/romb-period.html#sizes">Периоды для прежних горизонтальных границ</a>.</p>
       <p>«Повторы» отмечают золотым одинаковые блоки 2 × 2 внутри двух ромбов. Фиолетовый связывает левую склейку с правой половиной поля, зелёный — правую склейку с левой. Оттенки сохраняют различие между 0 и 1.</p>
-      <p>«Раскрасить» проводит центральную ось через середину поля. При нечётной ширине заливка начинается с клеток среднего столбца, при чётной — с клеток двух столбцов по обеим сторонам оси. Каждая включённая кнопка «Соединить» добавляет ось между соседними столбцами стыка и запускает заливку с обеих его сторон. Раскрашенная клетка сохраняет цвет в исходном поле и на его склейках. В списке «Область» выберите, как соединять одинаковые биты: по сторонам, по сторонам и углам или только по углам. «Шахматки 0» соединяет нулевые диагональные цепочки также боковыми касаниями. «Один бит» красит только заполненные клетки, которых касается ось. «Симметричные фигуры» красит целую одноцветную фигуру из четырёх и более клеток, связанных сторонами или углами, только если она совпадает со своим отражением относительно выбранной оси; отдельные затравочные клетки без совпадения не красятся. Фигуры, выходящие за полосу поиска, пропускаются. Цвета для 1 и 0 выбираются отдельно.</p>
+      <p>«Раскрасить» проводит центральную ось через середину поля. При нечётной ширине заливка начинается с клеток среднего столбца, при чётной — с клеток двух столбцов по обеим сторонам оси. Каждая включённая половина кнопки стыка добавляет ось между соседними столбцами стыка и запускает заливку с обеих его сторон. Раскрашенная клетка сохраняет цвет в исходном поле и на его склейках. В списке «Область» выберите, как соединять одинаковые биты: по сторонам, по сторонам и углам или только по углам. «Шахматки 0» соединяет нулевые диагональные цепочки также боковыми касаниями. «Один бит» красит только заполненные клетки, которых касается ось. «Симметричные фигуры» красит целую одноцветную фигуру из четырёх и более клеток, связанных сторонами или углами, только если она совпадает со своим отражением относительно выбранной оси; отдельные затравочные клетки без совпадения не красятся. Фигуры, выходящие за полосу поиска, пропускаются. Цвета для 1 и 0 выбираются отдельно.</p>
       <p>При нечётной ширине кнопка «По бокам от центра» переносит начало заливки на два ближайших к центру столбца, по одному слева и справа. Для обеих сторон действуют те же отдельные цвета 0 и 1. Кнопка «Исключить первые» убирает из раскраски выбранное число верхних строк построения. По умолчанию задана одна строка. Заливка не начинается в исключённых строках и не проходит через них.</p>
       <p>Нажмите на цвет у 1 или 0, чтобы открыть палитру и поставить воспроизведение на паузу. Выберите цвет ползунками RGB или введите код HEX. Нажмите «OK», чтобы обновить поле, и «Пуск», чтобы продолжить воспроизведение.</p>
       <p>Кнопка «Только цвет» оставляет на основном поле раскрашенные ячейки. Она действует при включённой раскраске, в том числе при экспорте поля в PNG и GIF.</p>

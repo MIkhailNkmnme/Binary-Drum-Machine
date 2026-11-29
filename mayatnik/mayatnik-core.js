@@ -32,17 +32,19 @@ const MAYATNIK = (() => {
   }
   // В конусе одной вершины XOR даёт нечётность коэффициента C(row, column).
   const seedConeBit = (row, column) => Number((row & column) === column);
-  function accumulateBit(old, contribution, and = false) {
-    if (and) return (old < 0 ? 1 : old) & contribution;
-    return Number(old === 1) ^ contribution;
+  function accumulateBit(old, contribution, mode = false) {
+    if (!mode || mode === "xor") return Number(old === 1) ^ contribution;
+    if (mode === "xnor") return old < 0 ? contribution : 1 ^ old ^ contribution;
+    if (mode === "or") return Number(old === 1) | contribution;
+    return (old < 0 ? 1 : old) & contribution;
   }
   // CoreBuilder(startCell, buildDown=True, buildUp=False) — вершина в строке 0, глубина D строк
-  function cone(f, a, D, lastAt, stamp, mark, markValue, and = false) {
-    for (const row of coneRows(f, a, D, lastAt, stamp, mark, markValue, and)) { /* полный проход */ }
+  function cone(f, a, D, lastAt, stamp, mark, markValue, mode = false) {
+    for (const row of coneRows(f, a, D, lastAt, stamp, mark, markValue, mode)) { /* полный проход */ }
   }
   // Тот же проход можно остановить после каждой строки. Между шагами
   // временная единица родительской вершины не остаётся в видимом поле.
-  function* coneRows(f, a, D, lastAt, stamp, mark, markValue, and = false) {
+  function* coneRows(f, a, D, lastAt, stamp, mark, markValue, mode = false) {
     const { W, H, val } = f;
     if (a < 0 || a >= W) return;
     if (val[a] === -1) { val[a] = 1; if (lastAt) lastAt[a] = stamp; }
@@ -59,7 +61,7 @@ const MAYATNIK = (() => {
       for (; c <= end && c < W; c += 2) {
         const L = c > 0 ? val[up + c - 1] : 0, R = c + 1 < W ? val[up + c + 1] : 0;
         const i = row + c, old = val[i];
-        const nv = accumulateBit(old, (L === 1) ^ (R === 1), and);
+        const nv = accumulateBit(old, (L === 1) ^ (R === 1), mode);
         if (lastAt && nv !== old) lastAt[i] = stamp;
         if (mark) mark[i] = markValue;
         val[i] = nv;
