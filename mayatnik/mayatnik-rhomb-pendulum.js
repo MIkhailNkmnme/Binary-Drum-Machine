@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.102 */
+/* Ромбовый Маятник v0.103 */
 (() => {
   "use strict";
 
@@ -14,6 +14,11 @@
   const overviewButton = byId("romb-overview-toggle");
   const bitDigitsButton = byId("romb-bit-digits");
   const bitContoursButton = byId("romb-bit-contours");
+  const cellContoursButton = byId("romb-cell-contours");
+  const diagonalFillButton = byId("romb-diagonal-fill");
+  const diagonalPaletteBox = byId("romb-diagonal-palette");
+  const diagonalPalette = [byId("romb-diagonal-zero"), byId("romb-diagonal-one")];
+  const diagonalPaletteDefaults = diagonalPalette.map(input => input.value);
   const contourFillButton = byId("romb-contour-fill");
   const wheelZoomZone = byId("romb-wheel-zone");
   const comparison = byId("romb-comparison");
@@ -141,7 +146,16 @@
   const [darkDigit, lightDigit, contourInk, secondContourInk] = new Uint32Array(new Uint8Array([
     7, 19, 30, 255, 255, 255, 255, 255, 255, 204, 100, 255, 119, 221, 255, 255
   ]).buffer);
-  const contourColors = [0, contourInk, secondContourInk];
+  const regionInks = [null];
+  const regionBaseInks = new Uint32Array(new Uint8Array([
+    255, 74, 74, 255, 160, 12, 24, 255,
+    102, 245, 112, 255, 21, 119, 45, 255,
+    111, 164, 255, 255, 23, 63, 172, 255,
+    0, 0, 0, 255, 41, 41, 41, 255
+  ]).buffer);
+  for (let i = 0; i < regionBaseInks.length; i += 2) {
+    regionInks.push([regionBaseInks[i], regionBaseInks[i + 1]]);
+  }
   const contourCellBudget = 4 * 1024 * 1024;
   const swatch = document.createElement("canvas").getContext("2d", {willReadFrequently: true});
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -150,8 +164,9 @@
   let zoomMode = "fixed";
   let showOverview = true, overviewImage, overviewWords, overviewSamples;
   let showBitDigits = false;
-  let showBitContours = false, showContourFill = false;
-  let contourRegions, contourParents, contourShades;
+  let showBitContours = false, showCellContours = false, showContourFill = false;
+  let showDiagonalFill = false, diagonalColors;
+  let contourRegions, contourParents, contourShades, contourMembers;
   let overviewNavigation;
   let gifFullCycle = false;
   let gifControlsDirty = true;
@@ -288,6 +303,10 @@
         if (typeof tone === "string" && /^#[0-9a-f]{6}$/i.test(tone)) input.value = tone;
       });
     }
+    diagonalPalette.forEach((input, bit) => {
+      const tone = saved.diagonalPalette?.[bit];
+      input.value = typeof tone === "string" && /^#[0-9a-f]{6}$/i.test(tone) ? tone : diagonalPaletteDefaults[bit];
+    });
     updateSpeed();
     for (const key of Object.keys(options)) if (typeof saved[key] === "boolean") options[key] = saved[key];
     options.buildMode = ["xor", "xnor", "or", "and"].includes(saved.buildMode) ? saved.buildMode
@@ -303,8 +322,10 @@
     zoomMode = saved.plainReducedZoom === true ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
     showOverview = saved.showOverview !== false;
     showBitDigits = saved.showBitDigits === true;
-    showBitContours = saved.showBitContours === true;
-    showContourFill = saved.showContourFill === true;
+    showDiagonalFill = saved.showDiagonalFill === true;
+    showBitContours = saved.showBitContours === true || showDiagonalFill;
+    showContourFill = !showBitContours && saved.showContourFill === true;
+    showCellContours = !showBitContours && (saved.showCellContours === true || showContourFill);
     gifFullCycle = saved.gifFullCycle === true;
     view.gifCrop = restoreGifCrop(saved.gifCrop);
     coinView.gifCrop = restoreGifCrop(saved.coinGifCrop);
@@ -329,7 +350,8 @@
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
       patternSkipRows,
-      allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showContourFill,
+      showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
+      allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
     };
@@ -695,7 +717,8 @@
     }
     patternPalette.hidden = !options.patternColors;
     for (const {picker, input, swatch} of colorPickers) {
-      if (!options.patternColors && picker.open) picker.open = false;
+      const enabled = picker.hasAttribute("data-romb-diagonal-color") ? showDiagonalFill : options.patternColors;
+      if (!enabled && picker.open) picker.open = false;
       if (swatch.dataset.tone === input.value) continue;
       swatch.dataset.tone = input.value;
       swatch.style.backgroundColor = input.value;
@@ -714,7 +737,10 @@
     overviewButton?.setAttribute("aria-pressed", String(showOverview));
     bitDigitsButton?.setAttribute("aria-pressed", String(showBitDigits));
     bitContoursButton?.setAttribute("aria-pressed", String(showBitContours));
+    cellContoursButton?.setAttribute("aria-pressed", String(showCellContours));
     contourFillButton?.setAttribute("aria-pressed", String(showContourFill));
+    diagonalFillButton?.setAttribute("aria-pressed", String(showDiagonalFill));
+    diagonalPaletteBox.hidden = !showDiagonalFill;
     gifCropButton?.setAttribute("aria-pressed", String(view.gifCrop.enabled));
     syncGifCropLockButton(gifCropLockButton, view);
     for (const button of buildModeButtons) {
@@ -1826,7 +1852,7 @@
   function syncPalette(styles) {
     const tones = ["zero", "one", "match-zero", "match-one", "left-zero", "left-one", "right-zero", "right-one"]
       .map(name => styles.getPropertyValue("--romb-" + name).trim());
-    tones.push(...patternColors.map(input => input.value));
+    tones.push(...patternColors.map(input => input.value), ...diagonalPalette.map(input => input.value));
     const key = tones.join("|");
     if (colorKey === key) return;
     swatch.clearRect(0, 0, tones.length, 1);
@@ -1835,6 +1861,7 @@
       swatch.fillRect(i, 0, 1, 1);
     });
     colorWords = new Uint32Array(swatch.getImageData(0, 0, tones.length, 1).data.buffer);
+    diagonalColors = colorWords.subarray(tones.length - 2);
     colorKey = key;
   }
 
@@ -1885,7 +1912,7 @@
       y: (h - spanY * scale) / 2 - bounds.top * scale};
   }
 
-  function paintOverview(geometry, marks, styles, fillInk) {
+  function paintOverview(geometry, marks, styles, fillInk, diagonalShade) {
     if (!geometry) return;
     const {bounds, scale, w, h, x, y} = geometry;
     if (!overviewImage || overviewImage.width !== w || overviewImage.height !== h) {
@@ -1897,7 +1924,8 @@
     }
     overviewWords.fill(0);
     const raster = fieldRaster(x, y, scale, bounds);
-    if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, overviewWords, fillInk);
+    if (diagonalShade) paintDiagonalFill(raster, scale, w, h, diagonalShade, overviewWords);
+    else if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, overviewWords, fillInk);
     else paintFlatBits(raster.x, raster.y, scale, w, h, marks, overviewWords, overviewSamples, raster.bounds, fillInk);
     overviewContext.putImageData(overviewImage, 0, 0);
     paintFieldGuides(overviewContext, raster.x, raster.y, scale, 0.65, styles);
@@ -2067,21 +2095,26 @@
 
     const x = Math.round(w / 2 - view.x * scale);
     const y = Math.round(h / 2 - view.y * scale);
-    const marks = showContourFill ? null : livePatternMarks();
+    const marks = showContourFill || showDiagonalFill ? null : livePatternMarks();
     words.fill(0);
     const raster = fieldRaster(x, y, scale, bounds);
-    const fillInk = showContourFill ? contourFillInk(raster, scale) : null;
-    if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, words, fillInk);
+    const showEdges = showCellContours && scale >= contourMinScale;
+    const regionShade = showEdges || showContourFill ? contourRegionShade(raster, scale) : null;
+    const fillInk = showContourFill ? (row, col, bit) => regionInks[regionShade(row, col, bit)][1] : null;
+    const diagonalShade = showDiagonalFill ? contourRegionShade(raster, scale, true) : null;
+    if (diagonalShade) paintDiagonalFill(raster, scale, w, h, diagonalShade);
+    else if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, words, fillInk);
     else paintFlatBits(raster.x, raster.y, scale, w, h, marks, words, flatSamples, undefined, fillInk);
     if (compare && (averagePanel?.open || phasePanel?.open)) {
       paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
     }
-    if (showBitContours && scale >= contourMinScale) paintBitContours(raster, scale, marks, fillInk);
+    if (showEdges) paintBitContours(raster, scale, marks, regionShade);
+    else if (showBitContours && scale >= contourMinScale) paintBitContours(raster, scale, marks);
     if (showBitDigits && scale >= digitMinScale) paintFieldDigits(raster, scale);
     context.putImageData(pixels, 0, 0);
     paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
-    paintOverview(overviewFrame, marks, styles, fillInk);
+    paintOverview(overviewFrame, marks, styles, fillInk, diagonalShade);
     syncOverviewWindow(overviewFrame, rect, bounds, x, y, w, h, scale, fullHeight);
     if (!zen && !hubScene) paintCombined();
 
@@ -2104,132 +2137,214 @@
     return {start, end, origin, firstRow, lastRow, firstColumn, lastColumn};
   }
 
-  function contourFillInk(raster, scale) {
+  function regionShadeByBit(row, col, bit) {
+    return bit === 1 ? 1 : 2;
+  }
+
+  function addRegionInk(shade) {
+    if (regionInks[shade]) return;
+    // Keep extra shades in the red, green, blue and neutral families.
+    const family = (shade - 1) % 4;
+    const variation = Math.floor((shade - 1) / 4);
+    const lightness = 12 + (variation * 17 % 59);
+    const hue = [0, 130, 222, 0][family];
+    const saturation = family === 3 ? 0 : 67;
+    swatch.fillStyle = `hsl(${hue} ${saturation}% ${Math.min(93, lightness + 24)}%)`;
+    swatch.fillRect(0, 0, 1, 1);
+    swatch.fillStyle = `hsl(${hue} ${saturation}% ${lightness}%)`;
+    swatch.fillRect(1, 0, 1, 1);
+    regionInks[shade] = new Uint32Array(swatch.getImageData(0, 0, 2, 1).data.buffer);
+  }
+
+  function touchesAtCorner(a, b, c, d) {
+    return a >= 0 && a === d && a !== b && a !== c;
+  }
+
+  function contourRegionShade(raster, scale, diagonal = false) {
     const {start, end, origin} = fieldColumns();
     let left = start, right = end;
     let top = Math.max(0, firstPaintedRow), bottom = Math.min(field.H, endPaintedRow);
-    const defaultInk = (row, col, bit) => contourColors[2 - bit];
     if ((right - left) * (bottom - top) > contourCellBudget) {
       // Bound the memory used to label regions on very large fields.
       const visible = visibleFieldCells(raster, scale);
-      if (!visible) return defaultInk;
+      if (!visible) return regionShadeByBit;
       left = Math.max(left, visible.firstColumn - 1);
       right = Math.min(right, visible.lastColumn + 1);
       top = Math.max(top, visible.firstRow - 1);
       bottom = Math.min(bottom, visible.lastRow + 1);
     }
     const count = (right - left) * (bottom - top);
-    if (right <= left || bottom <= top || count > contourCellBudget) return defaultInk;
-    const key = [frame, start, end, left, right, top, bottom, origin].join("/");
-    if (contourRegions?.field === field && contourRegions.key === key) return contourRegions.ink;
+    if (right <= left || bottom <= top || count > contourCellBudget) return regionShadeByBit;
+    const key = [frame, start, end, left, right, top, bottom, origin, diagonal].join("/");
+    if (contourRegions?.field === field && contourRegions.key === key) return contourRegions.shadeAt;
 
     const stride = right - left;
     if (!contourParents || contourParents.length < count) {
-      contourParents = new Int32Array(count);
-      contourShades = new Uint8Array(count);
+      const capacity = Math.min(contourCellBudget, Math.max(count, 2 * (contourParents?.length ?? 0)));
+      try {
+        const parents = new Int32Array(capacity);
+        const shades = new Uint16Array(capacity);
+        const members = new Int32Array(capacity);
+        contourParents = parents;
+        contourShades = shades;
+        contourMembers = members;
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        return regionShadeByBit;
+      }
     }
-    const parents = contourParents, shades = contourShades;
+    const parents = contourParents, shades = contourShades, nextMember = contourMembers;
     shades.fill(0, 0, count);
     const {W, val} = field;
     const bitAt = (row, col) => val[row * W + sourceColumn(col + origin, W)];
 
-    // The low bit records whether a region must use the opposite shade from its parent.
     function find(index) {
-      const link = parents[index];
-      const parent = link >> 1;
-      if (index === parent) return link;
-      return parents[index] = find(parent) ^ (link & 1);
+      const parent = parents[index];
+      return parent === index ? index : (parents[index] = find(parent));
     }
 
-    function join(a, b, opposite) {
-      const from = find(a), to = find(b);
-      const first = from >> 1, other = to >> 1;
-      if (first === other) return;
-      const parity = (from ^ to ^ opposite) & 1;
-      if (shades[first] < shades[other]) {
-        parents[first] = (other << 1) | parity;
+    function join(a, b) {
+      const first = find(a), second = find(b);
+      if (first === second) return;
+      if (shades[first] < shades[second]) {
+        parents[first] = second;
       } else {
-        parents[other] = (first << 1) | parity;
-        if (shades[first] === shades[other]) shades[first]++;
+        parents[second] = first;
+        if (shades[first] === shades[second]) shades[first]++;
       }
     }
 
     for (let row = top, index = 0; row < bottom; row++) {
       for (let col = left; col < right; col++, index++) {
         const bit = bitAt(row, col);
-        parents[index] = bit < 0 ? -1 : index << 1;
+        parents[index] = bit < 0 ? -1 : index;
         if (bit < 0) continue;
-        if (col > left && bitAt(row, col - 1) === bit) join(index, index - 1, 0);
-        if (row > top && bitAt(row - 1, col) === bit) join(index, index - stride, 0);
+        if (col > left && bitAt(row, col - 1) === bit) join(index, index - 1);
+        if (row > top && bitAt(row - 1, col) === bit) join(index, index - stride);
       }
     }
 
-    // Keep cells linked by sides in one region. Resolve diagonal contacts from the top and center first.
+    // List the cells of each side-connected region so it can check all neighbors at once.
+    nextMember.fill(-1, 0, count);
+    for (let index = 0; index < count; index++) {
+      if (parents[index] < 0) continue;
+      const root = find(index);
+      if (root === index) continue;
+      nextMember[index] = nextMember[root];
+      nextMember[root] = index;
+    }
+
+    shades.fill(0, 0, count);
+    const seenShade = [], seenCorner = [];
+    function colorRegion(row, col) {
+      const root = parents[(row - top) * stride + col - left];
+      if (root < 0 || shades[root]) return;
+      const stamp = root + 1;
+      for (let member = root; member >= 0; member = nextMember[member]) {
+        const x = member % stride, y = (member - x) / stride;
+        const fromX = Math.max(0, x - 1), toX = Math.min(stride - 1, x + 1);
+        const fromY = Math.max(0, y - 1), toY = Math.min(bottom - top - 1, y + 1);
+        for (let neighborY = fromY; neighborY <= toY; neighborY++) {
+          for (let neighborX = fromX; neighborX <= toX; neighborX++) {
+            const other = parents[neighborY * stride + neighborX];
+            const color = other < 0 ? 0 : shades[other];
+            if (!color) continue;
+            if (diagonal && neighborX !== x && neighborY !== y) {
+              const first = bitAt(top + y, left + x);
+              const second = bitAt(top + neighborY, left + neighborX);
+              const sideX = bitAt(top + y, left + neighborX);
+              const sideY = bitAt(top + neighborY, left + x);
+              const sharedCorner = touchesAtCorner(first, sideX, sideY, second);
+              const separatedByDiagonal = first !== second && sideX < 0 && sideY < 0;
+              if (!sharedCorner && !separatedByDiagonal) continue;
+              seenCorner[color] = stamp;
+            }
+            seenShade[color] = stamp;
+          }
+        }
+      }
+      let shade = regionShadeByBit(row, col, bitAt(row, col));
+      if (diagonal) {
+        const other = 3 - shade;
+        const penalty = color => 2 * Number(seenCorner[color] === stamp) + Number(seenShade[color] === stamp);
+        if (penalty(other) < penalty(shade)) shade = other;
+      } else {
+        if (seenShade[shade] === stamp) {
+          shade = 1;
+          while (seenShade[shade] === stamp) shade++;
+        }
+        addRegionInk(shade);
+      }
+      shades[root] = shade;
+    }
     const center = clamp(Math.floor((start + end - 1) / 2), left, right - 1);
     const extra = Math.max(center - left, right - center - 1);
-    function splitContact(row, col) {
-      const bit = bitAt(row, col);
-      if (bit < 0 || bitAt(row - 1, col) === bit) return;
-      const index = (row - top) * stride + col - left;
-      if (col > left && bitAt(row - 1, col - 1) === bit && bitAt(row, col - 1) !== bit) {
-        join(index, index - stride - 1, 1);
-      }
-      if (col + 1 < right && bitAt(row - 1, col + 1) === bit && bitAt(row, col + 1) !== bit) {
-        join(index, index - stride + 1, 1);
-      }
-    }
-    for (let row = top + 1; row < bottom; row++) {
-      splitContact(row, center);
-      for (let offset = 1; offset <= extra; offset++) {
-        if (center - offset >= left) splitContact(row, center - offset);
-        if (center + offset < right) splitContact(row, center + offset);
-      }
-    }
-
-    // Prefer different shades on a shared side whenever the diagonal constraints permit it.
-    for (let row = top, index = 0; row < bottom; row++) {
-      for (let col = left; col < right; col++, index++) {
-        const bit = bitAt(row, col);
-        if (bit < 0) continue;
-        if (col > left && bitAt(row, col - 1) === 1 - bit) join(index, index - 1, 1);
-        if (row > top && bitAt(row - 1, col) === 1 - bit) join(index, index - stride, 1);
-      }
-    }
-
-    // The unions are finished. Reuse the rank array for palette indices.
-    shades.fill(0, 0, count);
-    function seed(row, col) {
-      const index = (row - top) * stride + col - left;
-      if (parents[index] < 0) return;
-      const link = find(index);
-      const root = link >> 1;
-      if (!shades[root]) shades[root] = 1 + ((1 - bitAt(row, col)) ^ (link & 1));
-    }
     for (let row = top; row < bottom; row++) {
-      seed(row, center);
+      colorRegion(row, center);
       for (let offset = 1; offset <= extra; offset++) {
-        if (center - offset >= left) seed(row, center - offset);
-        if (center + offset < right) seed(row, center + offset);
+        if (center - offset >= left) colorRegion(row, center - offset);
+        if (center + offset < right) colorRegion(row, center + offset);
       }
     }
-    for (let index = 0; index < count; index++) {
-      const link = parents[index];
-      if (link >= 0) shades[index] = 1 + ((shades[link >> 1] - 1) ^ (link & 1));
-    }
-    const ink = (row, col, bit) => row < top || row >= bottom || col < left || col >= right
-      ? defaultInk(row, col, bit) : contourColors[shades[(row - top) * stride + col - left]];
-    contourRegions = {field, key, ink};
-    return ink;
+    const shadeAt = (row, col, bit) => row < top || row >= bottom || col < left || col >= right
+      ? regionShadeByBit(row, col, bit) : shades[parents[(row - top) * stride + col - left]];
+    contourRegions = {field, key, shadeAt};
+    return shadeAt;
   }
 
-  function paintBitContours(raster, scale, marks, fillInk) {
+  function paintDiagonalFill({x, y, bounds}, scale, width, height, shadeAt, output = words) {
+    const {W, H, val} = field;
+    const {start, end, origin} = fieldColumns();
+    const square = options.square;
+    const cornerInset = Math.min(0.25, 0.75 / scale);
+    const left = Math.max(0, Math.floor(x + bounds.left * scale));
+    const right = Math.min(width, Math.ceil(x + bounds.right * scale));
+    const top = Math.max(0, Math.floor(y + bounds.top * scale));
+    const bottom = Math.min(height, Math.ceil(y + bounds.bottom * scale));
+
+    function bitAt(row, col) {
+      if (row < 0 || row >= H || col < start || col >= end) return -1;
+      return val[row * W + sourceColumn(col + origin, W)];
+    }
+
+    // Use the tile between four cell centers, the same geometry as the diagonal strokes.
+    for (let py = top; py < bottom; py++) {
+      const v = (py + 0.5 - y) / scale;
+      for (let px = left; px < right; px++) {
+        const u = (px + 0.5 - x) / scale;
+        const col = square ? (u - v) * Math.SQRT1_2 : u;
+        const row = square ? (u + v) * Math.SQRT1_2 : v;
+        const c = Math.floor(col - 0.5), r = Math.floor(row - 0.5);
+        const a = col - c - 0.5, b = row - r - 0.5;
+        const nw = bitAt(r, c), ne = bitAt(r, c + 1);
+        const sw = bitAt(r + 1, c), se = bitAt(r + 1, c + 1);
+        let east = a >= 0.5, south = b >= 0.5;
+        if (nw >= 0 && se === 1 - nw && ne < 0 && sw < 0) {
+          east = south = a + b > 1;
+        } else if (ne >= 0 && sw === 1 - ne && nw < 0 && se < 0) {
+          south = b > a;
+          east = !south;
+        } else if (east === south ? touchesAtCorner(nw, ne, sw, se) : touchesAtCorner(ne, nw, se, sw)) {
+          const edgeDistance = east === south ? Math.abs(a + b - 1) : Math.abs(a - b);
+          if (edgeDistance < 0.5 + cornerInset) continue;
+        }
+        const bit = south ? (east ? se : sw) : (east ? ne : nw);
+        if (bit >= 0) {
+          const shade = shadeAt(r + Number(south), c + Number(east), bit);
+          output[py * width + px] = diagonalColors[2 - shade];
+        }
+      }
+    }
+  }
+
+  function paintBitContours(raster, scale, marks, regionShade) {
     const visible = visibleFieldCells(raster, scale);
     if (!visible) return;
     const {width, height} = pixels;
     const {W, H, val} = field;
     const {x, y} = raster;
     const {start, end, origin, firstRow, lastRow, firstColumn, lastColumn} = visible;
-    const only = !fillInk && onlyPatternCells(), displayWidth = end - start;
+    const only = !showContourFill && !showDiagonalFill && onlyPatternCells(), displayWidth = end - start;
     const square = options.square, axisScale = scale * (square ? Math.SQRT1_2 : 1);
 
     function bitAt(column, row) {
@@ -2267,6 +2382,29 @@
     const columnFrom = Math.max(start, firstColumn - 1), columnTo = Math.min(end, lastColumn + 1);
     const rowFrom = Math.max(0, firstRow - 1), rowTo = Math.min(H, lastRow + 1);
     if (columnFrom >= columnTo || rowFrom >= rowTo) return;
+    if (regionShade) {
+      // Keep a separate stroke on each occupied side of the grid edge.
+      const inset = Math.min(0.25, 0.6 / scale);
+      for (let row = rowFrom; row < rowTo; row++) {
+        let west = bitAt(columnFrom - 1, row), bit = bitAt(columnFrom, row);
+        for (let column = columnFrom; column < columnTo; column++) {
+          const east = bitAt(column + 1, row);
+          if (bit >= 0) {
+            const ink = regionInks[regionShade(row, column, bit)][0];
+            const left = column + inset, right = column + 1 - inset;
+            const top = row + inset, bottom = row + 1 - inset;
+            if (west !== bit) drawBoundary(left, top, left, bottom, ink);
+            if (east !== bit) drawBoundary(right, top, right, bottom, ink);
+            if (bitAt(column, row - 1) !== bit) drawBoundary(left, top, right, top, ink);
+            if (bitAt(column, row + 1) !== bit) drawBoundary(left, bottom, right, bottom, ink);
+          }
+          west = bit;
+          bit = east;
+        }
+      }
+      return;
+    }
+
     let upperCorners = new Uint8Array(columnTo - columnFrom + 1);
     let lowerCorners = new Uint8Array(upperCorners.length);
     const cornerReach = 0.5, cornerInset = Math.min(0.25, 0.75 / scale);
@@ -2275,8 +2413,8 @@
       let nw = bitAt(columnFrom - 1, row - 1), sw = bitAt(columnFrom - 1, row);
       for (let column = columnFrom; column <= columnTo; column++) {
         const ne = bitAt(column, row - 1), se = bitAt(column, row);
-        const forward = nw >= 0 && nw === se && nw !== ne && nw !== sw;
-        const backward = ne >= 0 && ne === sw && ne !== nw && ne !== se;
+        const forward = touchesAtCorner(nw, ne, sw, se);
+        const backward = touchesAtCorner(ne, nw, se, sw);
         corners[column - columnFrom] = Number(forward) | (Number(backward) << 1);
         nw = ne;
         sw = se;
@@ -2288,20 +2426,17 @@
         column + dx * cornerInset, row + dy * cornerReach, ink);
     }
 
-    function drawContact(column, row, dx) {
-      const upper = column + (dx < 0 ? -1 : 0);
-      const lower = column + (dx > 0 ? -1 : 0);
-      const upperInk = fillInk ? fillInk(row - 1, upper, bitAt(upper, row - 1)) : contourInk;
-      const lowerInk = fillInk ? fillInk(row, lower, bitAt(lower, row)) : secondContourInk;
-      drawCorner(column, row, dx, -1, upperInk === lowerInk ? contourInk : upperInk);
-      drawCorner(column, row, -dx, 1, upperInk === lowerInk ? secondContourInk : lowerInk);
-    }
-
     function drawContacts(corners, row) {
       for (let offset = 0; offset < corners.length; offset++) {
         const contact = corners[offset], column = columnFrom + offset;
-        if (contact & 1) drawContact(column, row, -1);
-        if (contact & 2) drawContact(column, row, 1);
+        if (contact & 1) {
+          drawCorner(column, row, -1, -1, contourInk);
+          drawCorner(column, row, 1, 1, secondContourInk);
+        }
+        if (contact & 2) {
+          drawCorner(column, row, 1, -1, contourInk);
+          drawCorner(column, row, -1, 1, secondContourInk);
+        }
       }
     }
 
@@ -2576,7 +2711,7 @@
     const prefix = "Кадр " + formatter.format(frame) + target + position + dimensions + " · ";
     const suffix = contact + (options.square ? " · квадрат" : "") +
       (options.buildMode === "xor" ? "" : " · " + options.buildMode.toUpperCase()) +
-      (showBitContours && scale < contourMinScale ? " · граница от " + scaleLabel(contourMinScale) : "") +
+      ((showBitContours || showCellContours) && scale < contourMinScale ? " · граница от " + scaleLabel(contourMinScale) : "") +
       (showBitDigits && scale < digitMinScale ? " · цифры от " + scaleLabel(digitMinScale) : "");
     if (framePrefix.textContent !== prefix) framePrefix.textContent = prefix;
     if (frameScale.textContent !== zoom) frameScale.textContent = zoom;
@@ -2907,7 +3042,8 @@
     const template = byId("romb-color-editor");
     if (!template) return;
     for (const picker of container.querySelectorAll("[data-romb-color]")) {
-      const input = patternColors[Number(picker.dataset.rombColor)];
+      const palette = picker.hasAttribute("data-romb-diagonal-color") ? diagonalPalette : patternColors;
+      const input = palette[Number(picker.dataset.rombColor)];
       const summary = picker.querySelector("summary");
       const panel = picker.querySelector(".romb-color-options");
       panel.append(template.content.cloneNode(true));
@@ -2986,7 +3122,10 @@
     if (!holder) return;
     const controls = byId("romb-controls").cloneNode(true);
     controls.querySelector(".romb-zoom-group")?.remove();
+    controls.querySelector("#romb-cell-contours")?.remove();
     controls.querySelector("#romb-contour-fill")?.remove();
+    controls.querySelector("#romb-diagonal-fill")?.remove();
+    controls.querySelector("#romb-diagonal-palette")?.remove();
     controls.querySelector("#romb-pattern-colors").setAttribute("aria-controls", "romb-pattern-palette-coin");
     controls.querySelector('[data-romb-picker="romb-route"] summary')
       ?.setAttribute("aria-describedby", "romb-route-help-coin");
@@ -4300,17 +4439,42 @@
     save();
     redraw();
   });
-  bitContoursButton?.addEventListener("click", () => {
-    showBitContours = !showBitContours;
+  function updateContourView() {
+    if (!showCellContours && !showDiagonalFill) contourRegions = contourParents = contourShades = contourMembers = null;
+    syncEdgeButtons();
     save();
     redraw();
+  }
+
+  bitContoursButton?.addEventListener("click", () => {
+    showBitContours = !showBitContours;
+    if (showBitContours) showCellContours = showContourFill = false;
+    else showDiagonalFill = false;
+    updateContourView();
+  });
+  cellContoursButton?.addEventListener("click", () => {
+    showCellContours = !showCellContours;
+    if (showCellContours) showBitContours = showDiagonalFill = false;
+    else showContourFill = false;
+    updateContourView();
   });
   contourFillButton?.addEventListener("click", () => {
     showContourFill = !showContourFill;
-    if (!showContourFill) contourRegions = contourParents = contourShades = null;
-    save();
-    redraw();
+    if (showContourFill) {
+      showCellContours = true;
+      showBitContours = showDiagonalFill = false;
+    }
+    updateContourView();
   });
+  diagonalFillButton?.addEventListener("click", () => {
+    showDiagonalFill = !showDiagonalFill;
+    if (showDiagonalFill) {
+      showBitContours = true;
+      showCellContours = showContourFill = false;
+    }
+    updateContourView();
+  });
+  for (const input of diagonalPalette) input.addEventListener("change", updateContourView);
   squareButton?.addEventListener("click", () => toggleSquare());
   for (const button of buildModeButtons) {
     button.addEventListener("click", () => chooseBuildMode(button.dataset.rombBuildMode));

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.102</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.103</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
@@ -20,7 +20,7 @@
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=088"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=102"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=103"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -247,6 +247,7 @@
       position: relative; isolation: isolate; display: grid; place-items: center; height: 24px; padding: 0;
       border: 0; background: transparent; color: var(--text); cursor: pointer; font: 16px/1 monospace;
     }
+    .romb-step-count .romb-frame-step { height: 36px; font-size: 24px; }
     .romb-step-count button::before, .romb-step-count button::after {
       content: ""; position: absolute; z-index: -1; inset: 0;
       clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: var(--line);
@@ -567,7 +568,7 @@
     .romb-frame-row > .romb-frame-speed { --cyan: #88db72; align-self: start; font-size: 10px; }
     .romb-frame-row > .romb-frame-speed > :first-child { order: 1; display: block; margin-top: 2px; line-height: 1.4; }
     .romb-run-steps { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-    .romb-run-steps > .romb-step-count { width: 140px; flex: 0 0 140px; }
+    .romb-run-steps > .romb-step-count { width: 164px; flex: 0 0 164px; }
     .romb-run-steps > .romb-play-reset { width: 136px; flex-basis: 136px; }
     .romb-play-reset .gz-half[aria-pressed="true"] { background: var(--cyan); }
     .romb-frame-track { position: relative; min-width: 0; }
@@ -663,7 +664,7 @@
   <main id="rhomb-pendulum">
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=073">Инструкция</a>
+      <a href="romb-instruction.html?v=074">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -672,7 +673,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.102</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.103</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -707,8 +708,34 @@
           title="Границы битов от 2/1. В шахматном касании ветвь верхней строки жёлтая, нижней голубая." aria-label="Границы битов и шахматные касания">
           <span class="gz-nm">Граница 0/1</span>
         </button>
+        <button type="button" class="gz-hx" id="romb-diagonal-fill" aria-pressed="false" aria-controls="romb-diagonal-palette"
+          title="Залить области по диагональной границе 0/1" aria-label="Диагональная заливка по границе 0/1">
+          <span class="gz-nm">Зливк 0/1</span>
+        </button>
+        <div id="romb-diagonal-palette" hidden>
+          <input id="romb-diagonal-one" type="hidden" value="#99601b">
+          <input id="romb-diagonal-zero" type="hidden" value="#246482">
+          <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair" role="group" aria-label="Цвета диагональной заливки">
+            <details class="romb-route-picker romb-color-picker" data-romb-color="1" data-romb-diagonal-color>
+              <summary class="gz-half gz-h0" title="Первый цвет диагональной заливки" aria-label="Первый цвет диагональной заливки">
+                <span>A</span><span class="romb-color-swatch" aria-hidden="true"></span>
+              </summary>
+              <div class="romb-route-options romb-color-options" role="group" aria-label="Первый цвет диагональной заливки"></div>
+            </details>
+            <details class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-diagonal-color>
+              <summary class="gz-half gz-h1" title="Второй цвет диагональной заливки" aria-label="Второй цвет диагональной заливки">
+                <span>B</span><span class="romb-color-swatch" aria-hidden="true"></span>
+              </summary>
+              <div class="romb-route-options romb-color-options" role="group" aria-label="Второй цвет диагональной заливки"></div>
+            </details>
+          </div>
+        </div>
+        <button type="button" class="gz-hx" id="romb-cell-contours" aria-pressed="false" aria-controls="romb-field"
+          title="Обвести области по сторонам клеток. Касание только углами разделяет области." aria-label="Обводка по краям клеток">
+          <span class="gz-nm">Края</span>
+        </button>
         <button type="button" class="gz-hx" id="romb-contour-fill" aria-pressed="false" aria-controls="romb-field"
-          title="Залить все области битов жёлтым и голубым цветами обводки" aria-label="Заливка областей цветами обводки">
+          title="Включить обводку по краям клеток и залить её области" aria-label="Заливка областей по краям клеток">
           <span class="gz-nm">Зливк</span>
         </button>
         <div class="romb-pattern-palette" id="romb-pattern-palette" role="group" aria-label="Настройки раскраски" hidden>
@@ -968,12 +995,12 @@
             <button type="button" class="gz-half gz-h1" id="romb-reset"><span aria-hidden="true">↺</span><span>Сброс</span></button>
           </div>
           <div class="romb-step-count" role="group" aria-label="Шаги">
-            <button type="button" id="romb-step-back" aria-label="Шаг назад" aria-keyshortcuts="ArrowLeft">◂</button>
+            <button type="button" class="romb-frame-step" id="romb-step-back" aria-label="Шаг назад" aria-keyshortcuts="ArrowLeft">◂</button>
             <button type="button" id="romb-step-minus" aria-label="Уменьшить число проходов по выбранному разряду" disabled>‹</button>
             <input id="romb-step-size" aria-label="Проходов за шаг" type="text" inputmode="numeric" maxlength="5"
               role="spinbutton" aria-valuemin="1" aria-valuemax="16384" aria-valuenow="1" value="1">
             <button type="button" id="romb-step-plus" aria-label="Увеличить число проходов по выбранному разряду">›</button>
-            <button type="button" id="romb-step" aria-label="Шаг вперёд" aria-keyshortcuts="ArrowRight">▸</button>
+            <button type="button" class="romb-frame-step" id="romb-step" aria-label="Шаг вперёд" aria-keyshortcuts="ArrowRight">▸</button>
           </div>
         </div>
         <div class="romb-frame-scrubber">
