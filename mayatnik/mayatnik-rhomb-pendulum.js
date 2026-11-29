@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.100 */
+/* Ромбовый Маятник v0.101 */
 (() => {
   "use strict";
 
@@ -8,6 +8,7 @@
   const fieldBoard = byId("romb-board");
   const fieldStage = byId("romb-field-stage");
   const overview = byId("romb-overview");
+  const overviewMap = byId("romb-overview-map");
   const overviewCanvas = byId("romb-overview-canvas");
   const overviewWindow = byId("romb-overview-window");
   const overviewButton = byId("romb-overview-toggle");
@@ -1918,7 +1919,8 @@
   }
 
   function mountOverviewNavigation() {
-    if (!overviewWindow) return;
+    if (!overviewWindow || !overviewMap) return;
+    const dragThreshold = 4;
     let drag;
     function anchor() {
       const navigation = overviewNavigation;
@@ -1927,14 +1929,14 @@
       const pageTop = scrollY + fieldBoard.getBoundingClientRect().top;
       return {...navigation, x: view.x, y: view.y, pageTop, scrollTop: pageTop + (visible.top - bounds.top) * cssScale};
     }
-    function pan(start, dx, dy) {
+    function pan(start, dx, dy, revealField = false) {
       view.x = start.x + dx;
       if (start.fullHeight) {
-        if (dy || start.scrolled) {
+        if (dy || start.scrolled || revealField) {
           const rows = start.bounds.bottom - start.bounds.top;
           const limit = start.pageTop + Math.max(0, rows - start.visibleRows) * start.cssScale;
           const top = clamp(start.scrollTop + dy * start.cssScale, start.pageTop, limit);
-          if (scrollY >= start.pageTop || top > start.pageTop) {
+          if (revealField || scrollY >= start.pageTop || top > start.pageTop) {
             if (Math.abs(top - scrollY) >= 0.5) window.scrollTo({top, behavior: "instant"});
             start.scrolled = true;
           }
@@ -1943,6 +1945,20 @@
       redraw();
     }
 
+    function jumpToPoint(event) {
+      const start = anchor();
+      if (!start) return;
+      const rect = overviewCanvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const {map} = start;
+      const x = ((event.clientX - rect.left) * map.w / rect.width - map.x) / map.scale;
+      const y = ((event.clientY - rect.top) * map.h / rect.height - map.y) / map.scale;
+      const centerY = start.fullHeight ? start.visible.top + start.visibleRows / 2 : start.y;
+      overviewWindow.focus({preventScroll: true});
+      pan(start, x - start.x, y - centerY, true);
+    }
+
+    overviewCanvas.addEventListener("click", jumpToPoint);
     overviewWindow.addEventListener("pointerdown", event => {
       if (event.button !== 0 || drag) return;
       const start = anchor();
@@ -1950,17 +1966,26 @@
       const rect = overviewCanvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const {w, h, scale} = start.map;
-      drag = {start, pointer: event.pointerId, x: event.clientX, y: event.clientY,
+      drag = {start, pointer: event.pointerId, x: event.clientX, y: event.clientY, mapTop: rect.top, moved: false,
         unitsX: w / (rect.width * scale), unitsY: h / (rect.height * scale)};
       overviewWindow.setPointerCapture(event.pointerId);
-      overviewCanvas.parentElement.style.setProperty("--romb-overview-drag-top", rect.top + "px");
-      overviewWindow.dataset.dragging = "";
       overviewWindow.focus({preventScroll: true});
       event.preventDefault();
     });
     overviewWindow.addEventListener("pointermove", event => {
       if (event.pointerId !== drag?.pointer) return;
-      pan(drag.start, (event.clientX - drag.x) * drag.unitsX, (event.clientY - drag.y) * drag.unitsY);
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (!drag.moved) {
+        if (Math.hypot(dx, dy) < dragThreshold) return;
+        drag.moved = true;
+        overviewMap.style.setProperty("--romb-overview-drag-top", drag.mapTop + "px");
+        overviewWindow.dataset.dragging = "";
+      }
+      pan(drag.start, dx * drag.unitsX, dy * drag.unitsY);
+    });
+    overviewWindow.addEventListener("pointerup", event => {
+      if (event.pointerId === drag?.pointer && !drag.moved &&
+          Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < dragThreshold) jumpToPoint(event);
     });
     overviewWindow.addEventListener("lostpointercapture", event => {
       if (event.pointerId !== drag?.pointer) return;
@@ -3832,7 +3857,7 @@
       zoomBy(factor, event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2, true);
     }
     element.addEventListener("wheel", wheelZoom, {passive: false});
-    if (element === canvas) overviewWindow?.addEventListener("wheel", wheelZoom, {passive: false});
+    if (element === canvas) overviewMap?.addEventListener("wheel", wheelZoom, {passive: false});
     element.addEventListener("keydown", event => {
       if (canEditGifCrop(camera)) {
         const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
