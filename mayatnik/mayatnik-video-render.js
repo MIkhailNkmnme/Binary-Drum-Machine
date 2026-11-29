@@ -5,6 +5,7 @@
   const RATE = 48000;
   const CHANNELS = 2;
   const BLOCK = 4096;
+  const CANVAS_BITRATE = 32e6;
   const metadata = new WeakMap();
 
   function library() {
@@ -40,9 +41,9 @@
     return { ...metadata.get(blob) };
   }
 
-  async function codecs(mb, width, height, hasAudio) {
+  async function codecs(mb, width, height, hasAudio, videoOptions = { quality: mb.QUALITY_HIGH }) {
     for (const [video, audio, extension] of [['avc', 'aac', 'mp4'], ['vp9', 'opus', 'webm'], ['vp8', 'opus', 'webm']]) {
-      if (await mb.canEncodeVideo(video, { width, height, quality: mb.QUALITY_HIGH }) &&
+      if (await mb.canEncodeVideo(video, { width, height, ...videoOptions }) &&
           (!hasAudio || await mb.canEncodeAudio(audio, { numberOfChannels: CHANNELS, sampleRate: RATE, bitrate: 160000 }))) {
         return { video, audio, extension, mime: 'video/' + extension };
       }
@@ -52,11 +53,14 @@
   }
 
   // Muxers seek back to update headers. Keep compressed pages as immutable Blobs, including late patches.
-  function fileTarget(mb) {
+  function fileTarget(mb, limit = Infinity) {
     const pageSize = 1024 * 1024;
     const pages = [];
     const target = new mb.StreamTarget(new WritableStream({
       write({ position, data }) {
+        if (position + data.length > limit) {
+          throw new Error('Видео превысило 256 МиБ в памяти. Откройте полную страницу в Chrome и выберите файл при записи.');
+        }
         for (let i = 0; i < data.length;) {
           const page = Math.floor(position / pageSize);
           const offset = position % pageSize;
@@ -70,6 +74,40 @@
       }
     }), { chunked: true, chunkSize: pageSize });
     return { target, blob: type => new Blob(pages, { type }) };
+  }
+
+  function canvasCodec(width, height) {
+    return codecs(library(), width, height, false, { bitrate: CANVAS_BITRATE });
+  }
+
+  async function recordCanvas(canvas, codec, stream) {
+    const mb = library();
+    const file = stream ? null : fileTarget(mb, 256 * 1024 * 1024);
+    const target = file?.target ?? new mb.StreamTarget(new WritableStream({
+      write({ position, data }) { return stream.write({ type: 'write', position, data }); }
+    }), { chunked: true, chunkSize: 1024 * 1024 });
+    const format = codec.extension === 'mp4' ? new mb.Mp4OutputFormat({ fastStart: false }) : new mb.WebMOutputFormat();
+    const output = new mb.Output({ format, target });
+    const source = new mb.CanvasSource(canvas, { codec: codec.video, bitrate: CANVAS_BITRATE });
+    async function cancel() {
+      if (output.state !== 'finalized') await output.cancel().catch(() => {});
+    }
+    try {
+      output.addVideoTrack(source);
+      await output.start();
+      return {
+        add: (time, duration) => source.add(time, duration),
+        async finish() {
+          source.close();
+          await output.finalize();
+          return file?.blob(codec.mime);
+        },
+        cancel
+      };
+    } catch (error) {
+      await cancel();
+      throw error;
+    }
   }
 
   function check(signal) {
@@ -276,7 +314,7 @@
     } finally { signal?.removeEventListener('abort', abort); }
   }
 
-  const api = { inspect, render, cropRect };
+  const api = { inspect, render, cropRect, canvasCodec, recordCanvas };
   root.MayatnikVideoRender = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(globalThis);

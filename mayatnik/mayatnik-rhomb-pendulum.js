@@ -67,6 +67,8 @@
   const shareStatus = byId("romb-share-status");
   const shareUrlInput = byId("romb-share-url");
   const recordButton = byId("romb-record");
+  const videoButton = byId("romb-record-video");
+  const videoLabel = byId("romb-record-video-label");
   const recordLabel = byId("romb-record-label");
   const gifCountLabel = byId("romb-gif-count");
   const gifStatus = byId("romb-record-status");
@@ -2344,6 +2346,7 @@
       if (source === gifStatus) continue;
       if (source.matches("button")) copy.addEventListener("click", () => {
         if (source === recordButton) toggleRecording(true);
+        else if (source === videoButton) toggleRecording(true, true);
         else if (source === pngButton) saveFramePng(true);
         else if (source === gifCropButton) toggleGifCrop(coinView, combinedCanvas);
         else if (source === gifCropLockButton) toggleGifCropLock(coinView, combinedCanvas);
@@ -2548,11 +2551,15 @@
     return fullFieldBounds(columns, rows);
   }
 
-  function frameExportGeometry(coin, {area = null, minimumScale = 1} = {}) {
+  function frameExportGeometry(coin, {area = null, minimumScale = 1, limit = null} = {}) {
     const camera = coin ? coinView : view;
     const rect = coin ? combinedCanvas.getBoundingClientRect() : fieldFitRect();
     const bounds = area ?? (coin ? coinBounds() : fullFieldBounds());
-    const scale = Math.max(minimumScale, camera.scale ?? fittedPixelScale(rect, camera, coin ? coinBounds() : projectedBounds()));
+    let scale = Math.max(minimumScale, camera.scale ?? fittedPixelScale(rect, camera, coin ? coinBounds() : projectedBounds()));
+    if (limit) {
+      const fit = Math.min(limit.width / (bounds.right - bounds.left), limit.height / (bounds.bottom - bounds.top));
+      if (scale > fit) scale = fit < 1 ? 1 / Math.ceil(1 / fit) : fit;
+    }
     if (scale < 1) {
       const divisor = Math.round(1 / scale);
       const spanX = (bounds.right - bounds.left) / divisor, spanY = (bounds.bottom - bounds.top) / divisor;
@@ -2787,18 +2794,72 @@
     });
   }
 
-  async function toggleRecording(coin = false) {
+  const videoSize = {width: 4096, height: 2160};
+
+  function videoFrameCanvas(job) {
+    const {width, height, x, y, scale, coin} = job;
+    const source = document.createElement("canvas");
+    source.width = width;
+    source.height = height;
+    const raster = source.getContext("2d");
+    const canvas = document.createElement("canvas");
+    canvas.width = videoSize.width;
+    canvas.height = videoSize.height;
+    const context = canvas.getContext("2d", {alpha: false});
+    if (!raster || !context) throw Error("Браузер не смог создать холст видео 4K.");
+    const fit = Math.min(canvas.width / width, canvas.height / height);
+    const zoom = fit >= 1 ? Math.floor(fit) : fit;
+    const outWidth = Math.max(1, Math.round(width * zoom));
+    const outHeight = Math.max(1, Math.round(height * zoom));
+    const left = Math.floor((canvas.width - outWidth) / 2);
+    const top = Math.floor((canvas.height - outHeight) / 2);
+    context.imageSmoothingEnabled = false;
+    context.fillStyle = "#0b1620";
+    const styles = getComputedStyle(root);
+    return {
+      canvas,
+      draw() {
+        withGifRun(job, () => {
+          raster.putImageData(new ImageData(exportFramePixels(job), width, height), 0, 0);
+          if (!coin) paintFieldGuides(raster, x, y, scale, 1, styles);
+        });
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(source, left, top, outWidth, outHeight);
+      }
+    };
+  }
+
+  function videoDescription(scene, start, end, stride, count, duration, geometry, filename, cropped) {
+    scene.frame = start;
+    scene.lap = 0;
+    let source;
+    try { source = sceneUrl(scene); }
+    catch { source = JSON.stringify(scene); }
+    const title = "Ромбовый Маятник · " + formatter.format(start) + "–" + formatter.format(end) + " · 4K";
+    return new Blob([
+      title + "\n\n" +
+      "N = " + formatter.format(scene.settings.rows) + ". Кадры " + start + "–" + end +
+      ", шаг " + stride + ", всего " + formatter.format(count) + " состояний поля.\n" +
+      (cropped ? "Выбранная рамка" : "Поле") + " · " + geometry.width + " × " + geometry.height +
+      " пикселей при масштабе " + scaleLabel(geometry.scale) + ".\n" +
+      "Видео 4096 × 2160, " + formatter.format(Math.round(duration * 100) / 100) + " с, без звука.\n" +
+      "Файл " + filename + "\n\nСцена и настройки\n" + source + "\n\nЗеркалиус\nhttps://1001100.online/\n"
+    ], {type: "text/plain;charset=utf-8"});
+  }
+
+  async function toggleRecording(coin = false, video = false) {
     if (recording) {
       recording.cancelled = true;
       return;
     }
     if (heightChange) return;
     const status = coin ? byId("romb-record-status-coin") : gifStatus;
+    const formatName = video ? "видео 4K" : "GIF";
     status.hidden = false;
     const range = gifFullCycle ? null : [...gifRange];
     const growing = openFieldWidth || openFieldHeight;
     if (!range && growing) {
-      status.textContent = "Для растущего поля выберите диапазон кадров GIF.";
+      status.textContent = "Для растущего поля выберите диапазон кадров.";
       return;
     }
     if (!range && isJoint() && jointRoute.value.startsWith("spiral")) {
@@ -2807,9 +2868,10 @@
     }
     const camera = coin ? coinView : view;
     const element = coin ? combinedCanvas : canvas;
-    const area = camera.gifCrop.enabled ? gifCropArea(camera, element)
+    const cropped = camera.gifCrop.enabled;
+    const area = cropped ? gifCropArea(camera, element)
       : !coin && growing ? gifOpenFieldBounds(range[1]) : null;
-    const geometry = frameExportGeometry(coin, {area, minimumScale: 0});
+    const geometry = frameExportGeometry(coin, {area, minimumScale: 0, limit: video ? videoSize : null});
     const {width, height, scale} = geometry;
     if (width > 65535 || height > 65535) {
       status.textContent = "Для GIF сторона кадра должна быть до 65 535 пикселей. Уменьшите масштаб или выберите область GIF.";
@@ -2820,27 +2882,40 @@
       return;
     }
     const job = {...geometry, status, nextUpdate: 0, settings: gifSettings()};
-    const stride = stepCount(), duration = Math.max(1, Math.round(delay / 10));
+    const stride = stepCount(), frameDelay = delay;
+    const duration = Math.max(1, Math.round(frameDelay / 10));
     const gif = window.MayatnikGif;
+    const videoOutput = window.MayatnikVideoRender;
     const prefix = coin ? "romb-moneta-" : "romb-mayatnik-";
-    const suggestedName = prefix + (range ? range.join("-") : "cycle") + ".gif";
-    let writer, sink, stream;
+    const nameBase = prefix + (range ? range.join("-") : "cycle");
+    const button = video ? videoButton : recordButton;
+    const label = video ? videoLabel : recordLabel;
+    const otherButton = video ? recordButton : videoButton;
+    const defaultLabel = video ? "Видео 4K" : "Собрать GIF";
+    const action = video ? "Записать видео 4K" : "Собрать GIF";
+    let writer, sink, stream, movie;
     try {
       recording = job;
       const estimate = gifFrameCount(range, stride, range ? null : knownGifCycle(currentWrap(), currentReverse())?.knownPeriod);
       const preparation = range ? "Кадры " + range.map(value => formatter.format(value)).join("–") : "Подготовка цикла";
       const total = estimate === null ? "" : " · 0 из " + formatter.format(estimate);
-      recordLabel.textContent = "Отмена GIF";
-      recordButton.setAttribute("aria-label", "Отменить сборку GIF");
-      recordButton.setAttribute("aria-pressed", "true");
+      label.textContent = video ? "Отмена 4K" : "Отмена GIF";
+      button.setAttribute("aria-label", "Отменить сборку " + formatName);
+      button.setAttribute("aria-pressed", "true");
+      otherButton.disabled = true;
       syncMirrors();
+      const scene = video ? structuredClone(captureShareScene()) : null;
+      const codec = video ? await videoOutput.canvasCodec(videoSize.width, videoSize.height) : null;
+      checkGifJob(job);
+      const extension = codec?.extension ?? "gif";
+      const suggestedName = nameBase + (video ? "-4k" : "") + "." + extension;
       let destination;
       // The picker must open during the click, before calculating the cycle.
-      if (typeof window.showSaveFilePicker === "function" && gif.mayExceedMemory(width, height, estimate)) {
-        gifProgress(job, "Выберите файл для GIF", true);
+      if (typeof window.showSaveFilePicker === "function" && (video || gif.mayExceedMemory(width, height, estimate))) {
+        gifProgress(job, "Выберите файл для " + formatName, true);
         try {
           destination = await window.showSaveFilePicker({
-            suggestedName, types: [{description: "GIF", accept: {"image/gif": [".gif"]}}]
+            suggestedName, types: [{description: formatName, accept: {[codec?.mime ?? "image/gif"]: ["." + extension]}}]
           });
         } catch (error) {
           if (error.name === "AbortError") job.cancelled = true;
@@ -2860,54 +2935,86 @@
       const end = range?.[1] ?? start + period - 1;
       const count = gifFrameCount(range, stride, period);
       const totalFrames = formatter.format(count);
-      gifProgress(job, "Сборка GIF · 0 % · 0 из " + totalFrames, true);
+      const phase = "Сборка " + formatName;
+      gifProgress(job, phase + " · 0 % · 0 из " + totalFrames, true);
       if (destination) stream = await destination.createWritable();
-      else sink = await gif.squareSink([width]);
-      const append = stream ? ([blob]) => stream.write(blob) : sink.append;
-      writer = await gif.batch([{width, height}], {stream: true});
+      let append, film;
+      if (video) {
+        film = videoFrameCanvas(job);
+        movie = await videoOutput.recordCanvas(film.canvas, codec, stream);
+      } else {
+        if (!stream) sink = await gif.squareSink([width]);
+        append = stream ? ([blob]) => stream.write(blob) : sink.append;
+        writer = await gif.batch([{width, height}], {stream: true});
+      }
+      let elapsed = 0;
       for (let i = 0; i < count; i++) {
         checkGifJob(job);
         const target = Math.min(start + i * stride, end);
         await advanceGif(job, target, false);
-        const pixels = withGifRun(job, () => exportFramePixels(job));
         const passes = Math.min(stride, end - target + (range ? 0 : 1)) || stride;
-        const time = Math.max(1, Math.round(duration * passes / stride));
-        const {blobs} = await writer.add([pixels], time);
-        checkGifJob(job);
-        await append(blobs);
+        if (video) {
+          checkGifJob(job);
+          film.draw();
+          const seconds = Math.max(1 / 24, frameDelay * passes / stride / 1000);
+          await movie.add(elapsed, seconds);
+          elapsed += seconds;
+        } else {
+          const pixels = withGifRun(job, () => exportFramePixels(job));
+          const time = Math.max(1, Math.round(duration * passes / stride));
+          const {blobs} = await writer.add([pixels], time);
+          checkGifJob(job);
+          await append(blobs);
+        }
         const written = i + 1;
         const percent = Math.min(99, Math.floor(written * 100 / count));
-        gifProgress(job, "Сборка GIF · " + percent + " % · " + formatter.format(written) + " из " + totalFrames);
+        gifProgress(job, phase + " · " + percent + " % · " + formatter.format(written) + " из " + totalFrames);
       }
-      gifProgress(job, "Подготовка файла GIF · 99 % · " + totalFrames + " из " + totalFrames, true);
-      await append(await writer.finish());
+      gifProgress(job, "Подготовка файла · 99 % · " + totalFrames + " из " + totalFrames, true);
+      let file;
+      if (video) file = await movie.finish();
+      else await append(await writer.finish());
       checkGifJob(job);
+      const name = destination?.name ?? (range ? suggestedName
+        : prefix + start + "-cycle-" + period + (video ? "-4k" : "") + "." + extension);
       if (stream) {
         await stream.close();
         stream = null;
       } else {
-        const [file] = await sink.finish();
-        checkGifJob(job);
-        const name = range ? suggestedName : prefix + start + "-cycle-" + period + ".gif";
+        if (sink) {
+          [file] = await sink.finish();
+          checkGifJob(job);
+        }
         const url = downloadFrameFile(file, name);
         const downloaded = sink;
         sink = null;
-        setTimeout(() => { URL.revokeObjectURL(url); downloaded.dispose(); }, 60000);
+        setTimeout(() => { URL.revokeObjectURL(url); downloaded?.dispose(); }, 60000);
       }
-      status.textContent = (destination ? "GIF сохранён" : "GIF готов") + " · 100 % · " +
-        totalFrames + " кадров · " + scaleLabel(scale) + " · " + width + " × " + height;
+      if (video) {
+        if (!range) scene.routes = [job.run.routeChanges, job.run.verticalRouteChanges, job.run.reversalChanges]
+          .map(changes => [...changes]);
+        const description = videoDescription(scene, start, end, stride, count, elapsed, geometry, name, cropped);
+        const url = downloadFrameFile(description, name.replace(/\.[^.]+$/, "") + "-opisanie.txt");
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }
+      status.textContent = (video ? (destination ? "Видео сохранено" : "Видео готово") :
+        (destination ? "GIF сохранён" : "GIF готов")) + " · 100 % · " +
+        totalFrames + " кадров · " + (video ? "4096 × 2160" : scaleLabel(scale) + " · " + width + " × " + height);
     } catch (error) {
       const hint = error.code === "GIF_STORAGE_LIMIT"
         ? " Для большого GIF откройте полную страницу Ромбомаятника в Chrome и укажите файл при начале сборки."
         : "";
-      status.textContent = job.cancelled ? "Сборка GIF отменена." : "GIF не собран · " + (error.message || String(error)) + hint;
+      const failed = video ? "Видео не собрано" : "GIF не собран";
+      status.textContent = job.cancelled ? "Сборка отменена." : failed + " · " + (error.message || String(error)) + hint;
     } finally {
       writer?.cancel();
       recording = null;
-      recordLabel.textContent = "Собрать GIF";
-      recordButton.setAttribute("aria-label", "Собрать GIF");
-      recordButton.setAttribute("aria-pressed", "false");
+      label.textContent = defaultLabel;
+      button.setAttribute("aria-label", action);
+      button.setAttribute("aria-pressed", "false");
+      otherButton.disabled = false;
       syncMirrors();
+      await movie?.cancel();
       await stream?.abort().catch(() => {});
       await sink?.dispose();
     }
@@ -3460,6 +3567,7 @@
   gifCropButton.addEventListener("click", () => toggleGifCrop(view, canvas));
   gifCropLockButton.addEventListener("click", () => toggleGifCropLock(view, canvas));
   recordButton?.addEventListener("click", () => toggleRecording());
+  videoButton?.addEventListener("click", () => toggleRecording(false, true));
   gifCycleButton.addEventListener("click", () => {
     gifFullCycle = !gifFullCycle;
     syncGifControls();
