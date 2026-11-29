@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.104 */
+/* Ромбовый Маятник v0.105 */
 (() => {
   "use strict";
 
@@ -15,6 +15,8 @@
   const bitDigitsButton = byId("romb-bit-digits");
   const bitContoursButton = byId("romb-bit-contours");
   const cellContoursButton = byId("romb-cell-contours");
+  const cellContourFilter = byId("romb-cell-contour-filter");
+  const cellContourButtons = [byId("romb-cell-contour-zero"), byId("romb-cell-contour-one")];
   const diagonalFillButton = byId("romb-diagonal-fill");
   const diagonalPaletteBox = byId("romb-diagonal-palette");
   const diagonalPalette = [byId("romb-diagonal-zero"), byId("romb-diagonal-one")];
@@ -166,6 +168,7 @@
   let showOverview = true, overviewImage, overviewWords, overviewSamples;
   let showBitDigits = false;
   let showBitContours = false, showCellContours = false, showContourFill = false;
+  let cellContourBits = 0b11;
   let showDiagonalFill = false, diagonalColors;
   let contourRegions, contourParents, contourShades, contourLinks;
   let overviewNavigation;
@@ -327,6 +330,8 @@
     showBitContours = saved.showBitContours === true || showDiagonalFill;
     showContourFill = !showBitContours && saved.showContourFill === true;
     showCellContours = !showBitContours && (saved.showCellContours === true || showContourFill);
+    cellContourBits = Number.isInteger(saved.cellContourBits) && saved.cellContourBits >= 0 && saved.cellContourBits <= 0b11
+      ? saved.cellContourBits : 0b11;
     gifFullCycle = saved.gifFullCycle === true;
     view.gifCrop = restoreGifCrop(saved.gifCrop);
     coinView.gifCrop = restoreGifCrop(saved.coinGifCrop);
@@ -351,7 +356,7 @@
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
       patternSkipRows,
-      showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
+      cellContourBits, showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
@@ -739,6 +744,10 @@
     bitDigitsButton?.setAttribute("aria-pressed", String(showBitDigits));
     bitContoursButton?.setAttribute("aria-pressed", String(showBitContours));
     cellContoursButton?.setAttribute("aria-pressed", String(showCellContours));
+    cellContourFilter.hidden = !showCellContours;
+    cellContourButtons.forEach((button, bit) => {
+      button.setAttribute("aria-pressed", String(Boolean(cellContourBits & (1 << bit))));
+    });
     contourFillButton?.setAttribute("aria-pressed", String(showContourFill));
     diagonalFillButton?.setAttribute("aria-pressed", String(showDiagonalFill));
     diagonalPaletteBox.hidden = !showDiagonalFill;
@@ -2099,7 +2108,8 @@
     const marks = showContourFill || showDiagonalFill ? null : livePatternMarks();
     words.fill(0);
     const raster = fieldRaster(x, y, scale, bounds);
-    const showEdges = showCellContours && scale >= contourMinScale;
+    const cellEdgesEnabled = showCellContours && cellContourBits !== 0;
+    const showEdges = cellEdgesEnabled && scale >= contourMinScale;
     const regionShade = showEdges || showContourFill ? contourRegionShade(raster, scale) : null;
     const fillInk = showContourFill ? (row, col, bit) => regionInks[regionShade(row, col, bit)][1] : null;
     const diagonalShade = showDiagonalFill ? contourRegionShade(raster, scale, true) : null;
@@ -2430,7 +2440,7 @@
         let west = bitAt(columnFrom - 1, row), bit = bitAt(columnFrom, row);
         for (let column = columnFrom; column < columnTo; column++) {
           const east = bitAt(column + 1, row);
-          if (bit >= 0) {
+          if (bit >= 0 && (cellContourBits & (1 << bit))) {
             const ink = regionInks[regionShade(row, column, bit)][0];
             const left = column + inset, right = column + 1 - inset;
             const top = row + inset, bottom = row + 1 - inset;
@@ -2752,7 +2762,7 @@
     const prefix = "Кадр " + formatter.format(frame) + target + position + dimensions + " · ";
     const suffix = contact + (options.square ? " · квадрат" : "") +
       (options.buildMode === "xor" ? "" : " · " + options.buildMode.toUpperCase()) +
-      ((showBitContours || showCellContours) && scale < contourMinScale ? " · граница от " + scaleLabel(contourMinScale) : "") +
+      ((showBitContours || (showCellContours && cellContourBits)) && scale < contourMinScale ? " · граница от " + scaleLabel(contourMinScale) : "") +
       (showBitDigits && scale < digitMinScale ? " · цифры от " + scaleLabel(digitMinScale) : "");
     if (framePrefix.textContent !== prefix) framePrefix.textContent = prefix;
     if (frameScale.textContent !== zoom) frameScale.textContent = zoom;
@@ -3164,6 +3174,7 @@
     const controls = byId("romb-controls").cloneNode(true);
     controls.querySelector(".romb-zoom-group")?.remove();
     controls.querySelector("#romb-cell-contours")?.remove();
+    controls.querySelector("#romb-cell-contour-filter")?.remove();
     controls.querySelector("#romb-contour-fill")?.remove();
     controls.querySelector("#romb-diagonal-fill")?.remove();
     controls.querySelector("#romb-diagonal-palette")?.remove();
@@ -4498,6 +4509,12 @@
     if (showCellContours) showBitContours = showDiagonalFill = false;
     else showContourFill = false;
     updateContourView();
+  });
+  cellContourButtons.forEach((button, bit) => {
+    button.addEventListener("click", () => {
+      cellContourBits ^= 1 << bit;
+      updateContourView();
+    });
   });
   contourFillButton?.addEventListener("click", () => {
     showContourFill = !showContourFill;

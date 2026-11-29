@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.104</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.105</title>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
@@ -20,7 +20,7 @@
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=088"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=104"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=105"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -197,6 +197,7 @@
     }
     .romb-gif-range:has(input:disabled) { opacity: .45; }
     .romb-gif-sliders input:disabled { cursor: default; }
+    #romb-cell-contour-filter[hidden] { display: none; }
     .romb-step-pair { --gz-r0: var(--line); --gz-r1: var(--line); cursor: default; }
     .romb-step-pair .gz-half { border: 0; text-shadow: none; }
     .romb-step-pair .gz-half:enabled:hover,
@@ -664,7 +665,7 @@
   <main id="rhomb-pendulum">
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=075">Инструкция</a>
+      <a href="romb-instruction.html?v=076">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -673,7 +674,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.104</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.105</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -730,7 +731,7 @@
             </details>
           </div>
         </div>
-        <button type="button" class="gz-hx" id="romb-cell-contours" aria-pressed="false" aria-controls="romb-field"
+        <button type="button" class="gz-hx" id="romb-cell-contours" aria-pressed="false" aria-controls="romb-field romb-cell-contour-filter"
           title="Обвести области по сторонам клеток. Для 1 доступны красный и зелёный, для 0 синий и чёрный." aria-label="Обводка по краям клеток">
           <span class="gz-nm">Края</span>
         </button>
@@ -738,6 +739,12 @@
           title="Включить обводку по краям клеток и залить её области" aria-label="Заливка областей по краям клеток">
           <span class="gz-nm">Зливк</span>
         </button>
+        <div id="romb-cell-contour-filter" class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Какие биты обводить" hidden>
+          <button type="button" id="romb-cell-contour-zero" class="gz-half gz-h0" aria-pressed="true"
+            title="Показывать обводку нулей" aria-label="Показывать обводку нулей" aria-controls="romb-field">0</button>
+          <button type="button" id="romb-cell-contour-one" class="gz-half gz-h1" aria-pressed="true"
+            title="Показывать обводку единиц" aria-label="Показывать обводку единиц" aria-controls="romb-field">1</button>
+        </div>
         <div class="romb-pattern-palette" id="romb-pattern-palette" role="group" aria-label="Настройки раскраски" hidden>
           <button type="button" class="gz-hx" id="romb-pattern-only" aria-pressed="false" title="Показывать только ячейки, выделенные режимом «Раскрасить»" aria-label="Показывать только раскрашенные ячейки">
             <span class="gz-ic" aria-hidden="true">◆</span><span class="gz-nm">Только цвет</span>
