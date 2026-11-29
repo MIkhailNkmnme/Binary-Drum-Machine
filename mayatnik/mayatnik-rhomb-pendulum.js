@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.095 */
+/* Ромбовый Маятник v0.097 */
 (() => {
   "use strict";
 
@@ -3889,6 +3889,29 @@
     schedule();
   });
   backButton.addEventListener("click", stepBack);
+  document.addEventListener("keydown", event => {
+    const target = event.target;
+    if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+        event.shiftKey || target.isContentEditable ||
+        target.closest?.("input, select, textarea, .romb-route-picker[open]")) return;
+
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      (event.key === "ArrowLeft" ? backButton : stepButton).click();
+    } else if (event.key === " ") {
+      if (target.closest?.('button, summary, a[href], [role="button"]')) return;
+      event.preventDefault();
+      if (!event.repeat) togglePlay();
+    } else if (zen && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      const rect = canvas.getBoundingClientRect();
+      const bounds = projectedBounds();
+      const scale = scaleFor(rect, view, bounds);
+      if (!rect.height || (bounds.bottom - bounds.top) * scale <= rect.height) return;
+      event.preventDefault();
+      view.y += (event.key === "ArrowUp" ? -40 : 40) / scale;
+      redraw();
+    }
+  });
   byId("romb-reset").addEventListener("click", () => reset());
   exactZoomButton?.addEventListener("click", () => {
     zoomMode = "fixed";
