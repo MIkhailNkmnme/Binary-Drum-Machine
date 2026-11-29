@@ -1,4 +1,4 @@
-/* Раскраска Ромбового Маятника v0.008 */
+/* Раскраска Ромбового Маятника v0.009 */
 (() => {
   "use strict";
 
@@ -7,16 +7,20 @@
   const reach = 12;
   const maxStride = 2 * reach + 2;
 
-  function create(sourceWidth, H, start = 0, end = sourceWidth) {
+  function create(sourceWidth, H, start = 0, end = sourceWidth, {centerThroughCell = false} = {}) {
     const W = end - start;
     const marks = new Uint8Array(Math.ceil(W * H / 8));
-    // Boundaries use field coordinates; each axis seeds its two adjacent cells.
-    const centralAxis = Math.floor(sourceWidth / 2);
-    const boundaries = [centralAxis];
-    if (start < 0) boundaries.push(0);
-    if (end > sourceWidth) boundaries.push(sourceWidth);
-    const axes = boundaries.filter(boundary => boundary > start && boundary < end)
-      .map(boundary => ({boundary: boundary - start, seeds: [boundary - 1 - start, boundary - start]}));
+    // Fractional positions pass through a cell. Integer positions lie on a seam.
+    const centralAxis = centerThroughCell ? sourceWidth / 2 : Math.floor(sourceWidth / 2);
+    const positions = [centralAxis];
+    if (start < 0) positions.push(0);
+    if (end > sourceWidth) positions.push(sourceWidth);
+    const axes = positions.filter(position => position > start && position < end)
+      .map(position => {
+        const local = position - start;
+        const column = Math.floor(local);
+        return {position: local, seeds: Number.isInteger(local) ? [column - 1, column] : [column]};
+      });
     const seedColumns = axes.flatMap(axis => axis.seeds);
     const columns = Int32Array.from({length: W}, (_, x) => (x + start + sourceWidth) % sourceWidth);
     const labels = new Uint32Array(H * maxStride);
@@ -27,12 +31,12 @@
       marks[index >> 3] |= 1 << (index & 7);
     }
 
-    function hasReflection(count, label, origin, stride, boundary) {
+    function hasReflection(count, label, origin, stride, axis) {
       for (let i = 0; i < count; i++) {
         const index = queue[i];
         const y = Math.floor(index / stride);
         const x = origin + index % stride;
-        const reflected = 2 * boundary - 1 - x;
+        const reflected = 2 * axis - 1 - x;
         const local = reflected - origin;
         if (reflected < 0 || reflected >= W || local < 0 || local >= stride ||
             labels[y * stride + local] !== label) return false;
@@ -40,7 +44,7 @@
       return true;
     }
 
-    function markSymmetricPatterns(values, {boundary, seeds}) {
+    function markSymmetricPatterns(values, {position, seeds}) {
       const origin = seeds[0] - reach;
       const stride = 2 * reach + seeds.length;
       labels.fill(0);
@@ -77,7 +81,7 @@
             }
           }
 
-          if (!complete || count < 4 || !hasReflection(count, label, origin, stride, boundary)) continue;
+          if (!complete || count < 4 || !hasReflection(count, label, origin, stride, position)) continue;
           for (let i = 0; i < count; i++) {
             const point = queue[i];
             const y = Math.floor(point / stride);

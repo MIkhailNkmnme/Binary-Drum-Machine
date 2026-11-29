@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.062 */
+/* Ромбовый Маятник v0.063 */
 (() => {
   "use strict";
 
@@ -1408,7 +1408,9 @@
 
   function createPatternPainter() {
     const {start, end, origin} = fieldColumns();
-    return window.MayatnikRhombPatternColors.create(field.W, field.H, start + origin, end + origin);
+    return window.MayatnikRhombPatternColors.create(
+      field.W, field.H, start + origin, end + origin, {centerThroughCell: true}
+    );
   }
 
   // Geometry of the two current source passes. Half modes keep the original
@@ -1698,13 +1700,19 @@
     context.lineWidth = ratio;
     context.strokeStyle = styles.getPropertyValue("--romb-border").trim();
     context.strokeRect(x + start * scale, y, (end - start) * scale, H * scale);
-    context.beginPath();
     const axis = patternPainter?.centralAxis - origin;
     if (options.patternColors && axis > start && axis < end) {
       const axisX = x + axis * scale;
+      context.save();
+      // Keep the color of the bit visible under a centered guide at 1:1.
+      if (!Number.isInteger(axis)) context.globalAlpha = 0.28;
+      context.beginPath();
       context.moveTo(axisX, y);
       context.lineTo(axisX, y + H * scale);
+      context.stroke();
+      context.restore();
     }
+    context.beginPath();
     if (start < -origin) {
       context.moveTo(x - origin * scale, y);
       context.lineTo(x - origin * scale, y + H * scale);
