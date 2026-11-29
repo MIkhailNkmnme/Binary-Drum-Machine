@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.070 */
+/* Ромбовый Маятник v0.071 */
 (() => {
   "use strict";
 
@@ -3042,7 +3042,9 @@
         nextPaintAt = now + 80;
       }
     }
-    if (!heightChange && dirty && !(hubFour && playing && pending) && !colorPickers.some(({picker}) => picker.open)) {
+    const preparingHubScene = resumeHubScene && seekTarget !== null;
+    if (!heightChange && dirty && !preparingHubScene && !(hubFour && playing && pending) &&
+        !colorPickers.some(({picker}) => picker.open)) {
       dirty = false;
       paint();
       if (hubActive && resumeHubScene && !pending && frame > 0) {
@@ -3633,6 +3635,10 @@
   if (hubScene) {
     // A visible Hub iframe can play before its window load event.
     hubActive = window.frameElement?.hidden === false;
+    const startFrame = Number(new URLSearchParams(location.search).get("startFrame"));
+    if (sharedScene && Number.isSafeInteger(startFrame) && startFrame > 0 && startFrame <= maxFrame) {
+      sharedScene.frame = startFrame;
+    }
     document.documentElement.classList.add("romb-hub-scene");
     mountPatternColorPickers(byId("romb-controls"));
     const controls = byId("romb-hub-scene-controls");
@@ -3685,6 +3691,7 @@
   }
   updateSpeed();
   reset(sharedScene);
+  if (hubScene) syncFrameSlider();
   if (hubFour && window.parent === window) togglePlay();
   const observer = new ResizeObserver(redraw);
   observer.observe(canvas);
