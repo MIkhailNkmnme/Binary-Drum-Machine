@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.061 */
+/* Ромбовый Маятник v0.062 */
 (() => {
   "use strict";
 
@@ -2726,33 +2726,6 @@
     return [upper, right, lower, left];
   }
 
-  function intersectOutlines(points, outline) {
-    // The vertices follow the same winding. Clip against the inside of each edge.
-    for (let i = 0; i < outline.length && points.length >= 3; i++) {
-      const [ax, ay] = outline[i];
-      const [bx, by] = outline[(i + 1) % outline.length];
-      const side = ([x, y]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
-      const clipped = [];
-      let previous = points.at(-1);
-      let before = side(previous);
-      for (const point of points) {
-        const after = side(point);
-        if ((before >= 0) !== (after >= 0)) {
-          const t = before / (before - after);
-          clipped.push([
-            previous[0] + t * (point[0] - previous[0]),
-            previous[1] + t * (point[1] - previous[1])
-          ]);
-        }
-        if (after >= 0) clipped.push(point);
-        previous = point;
-        before = after;
-      }
-      points = clipped;
-    }
-    return points;
-  }
-
   function traceOutline(context, points) {
     context.moveTo(...points[0]);
     for (let i = 1; i < points.length; i++) context.lineTo(...points[i]);
@@ -2777,16 +2750,6 @@
       points: outlinePolygon(rhomb),
       stroke: positionOnAxis(rhomb) < middle ? leftStroke : rightStroke
     }));
-    const overlaps = [];
-    if (!onlyPatternCells()) {
-      for (let i = 0; i < outlines.length; i++) {
-        for (let j = i + 1; j < outlines.length; j++) {
-          const overlap = intersectOutlines(outlines[i].points, outlines[j].points);
-          if (overlap.length >= 3) overlaps.push(overlap);
-        }
-      }
-    }
-    const fill = styles.getPropertyValue("--romb-overlap").trim();
     for (const offset of [-W, 0, W]) {
       const position = offset - origin;
       const left = Math.max(start, position);
@@ -2798,13 +2761,6 @@
       context.clip();
       context.translate(x + position * scale, y);
       context.scale(scale, scale);
-      if (overlaps.length) {
-        // Fill all intersections together to keep a uniform tint where several overlap.
-        context.fillStyle = fill;
-        context.beginPath();
-        for (const overlap of overlaps) traceOutline(context, overlap);
-        context.fill();
-      }
       if (options.patternColors) context.globalAlpha = 0.35;
       context.lineWidth = 1.25 * ratio / scale;
       for (const {points, stroke} of outlines) {
