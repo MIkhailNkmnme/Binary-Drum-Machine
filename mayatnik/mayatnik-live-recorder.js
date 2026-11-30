@@ -1,4 +1,4 @@
-/* Живая запись Ромбового Маятника v0.003 */
+/* Живая запись Маятника и Ромба v0.004 */
 (() => {
   "use strict";
 
@@ -10,6 +10,7 @@
 
     function sync() {
       label.textContent = mode === "ready" ? "Начать запись" : active() ? "Стоп записи" : "Запись";
+      button.dataset.miShort = label.textContent;
       button.disabled = mode === "stopping";
       button.setAttribute("aria-pressed", String(active()));
       button.setAttribute("aria-label", mode === "ready" ? "Начать запись выбранной области"
@@ -34,7 +35,7 @@
           const inset = insetArea();
           if (inset) {
             const insetWidth = Math.max(1, Math.round(job.width / 4));
-            const insetJob = job.inset ??= {coin: false, width: insetWidth, height: job.height};
+            const insetJob = job.inset ??= {coin: false, isInset: true, width: insetWidth, height: job.height};
             insetJob.bounds = {...inset};
             insetJob.scale = Math.min(insetWidth / (inset.right - inset.left), job.height / (inset.bottom - inset.top));
             insetJob.x = (insetWidth - (inset.right - inset.left) * insetJob.scale) / 2 - inset.left * insetJob.scale;

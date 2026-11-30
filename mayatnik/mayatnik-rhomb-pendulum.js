@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.129 */
+/* Ромбовый Маятник v0.130 */
 (() => {
   "use strict";
 
@@ -1860,7 +1860,7 @@
     return {left, top, right: left + width, bottom: top + height};
   }
 
-  function initialGifCrop(camera, element, limits) {
+  function initialGifCrop(camera, element, limits, fraction = .5) {
     let {left, top, right, bottom} = limits;
     const rect = element.getBoundingClientRect();
     if (camera.raster && rect.width && rect.height) {
@@ -1874,8 +1874,8 @@
         ({left, top, right, bottom} = {left: visibleLeft, top: visibleTop, right: visibleRight, bottom: visibleBottom});
       }
     }
-    const width = Math.max(1, Math.floor((right - left) / 2));
-    const height = Math.max(1, Math.floor((bottom - top) / 2));
+    const width = Math.max(1, Math.floor((right - left) * fraction));
+    const height = Math.max(1, Math.floor((bottom - top) * fraction));
     const start = Math.round((left + right - width) / 2), from = Math.round((top + bottom - height) / 2);
     return {left: start, top: from, right: start + width, bottom: from + height};
   }
@@ -4253,7 +4253,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "131");
+      url.searchParams.set("v", "133");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4624,7 +4624,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "131");
+      url.searchParams.set("v", "133");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground}));
       url.hash = hash.toString();
@@ -5644,7 +5644,18 @@
       paintOutlines(context, raster.x, raster.y, job.scale, 1, getComputedStyle(root));
       context.restore();
     },
-    changed() { syncEdgeButtons(); redraw(); }
+    changed() {
+      byId("romb-live-full").disabled = !!liveRecorder?.active;
+      syncEdgeButtons(); redraw();
+    }
+  });
+  byId("romb-live-full")?.addEventListener("click", () => {
+    if (liveRecorder?.active) return;
+    view.gifCrop.enabled = true;
+    view.gifCrop.locked = false;
+    view.gifCrop.area = initialGifCrop(view, canvas, gifCropLimits(view), 1);
+    liveInsetBounds();
+    syncEdgeButtons(); save(); redraw();
   });
   byId("romb-live-inset")?.addEventListener("click", event => {
     liveInsetEnabled = !liveInsetEnabled;

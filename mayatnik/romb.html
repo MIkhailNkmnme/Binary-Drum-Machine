@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.132</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.133</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -29,8 +29,8 @@
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=088"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
-  <script defer src="mayatnik-live-recorder.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=131"></script>
+  <script defer src="mayatnik-live-recorder.js?v=004"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=133"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -622,6 +622,12 @@
       grid-area: frame; justify-self: end; align-self: end; margin: 0; text-align: right;
       text-shadow: 0 1px 2px #050505;
     }
+    #romb-frame {
+      color: #fff; background: rgba(0, 0, 0, .82); padding: 4px 7px;
+      border: 1px solid rgba(255, 255, 255, .5); border-radius: 3px;
+      text-shadow: 0 1px 2px #000; max-width: 100%; box-sizing: border-box;
+      overflow-wrap: anywhere;
+    }
     .romb-hub-groups {
       grid-area: groups; justify-self: end; align-self: start;
       max-width: 100%; max-height: 100%; overflow: auto; scrollbar-width: thin;
@@ -762,7 +768,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.132</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.133</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1022,6 +1028,11 @@
           title="Показать ручную рамку, затем начать запись. Во время записи перетаскивайте рамку по полю: её размер сохраняется. Повторное нажатие останавливает и сохраняет видео без звука."
           aria-label="Показать рамку для записи видео">
           <span class="gz-ic" aria-hidden="true">●</span><span class="gz-nm">Запись</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-live-full"
+          title="Автоматически растянуть рамку на всё видимое поле. Размер задаётся до начала записи."
+          aria-label="Рамка на всё видимое поле">
+          <span class="gz-ic" aria-hidden="true">⛶</span><span class="gz-nm">Весь экран</span>
         </button>
         <button type="button" class="gz-hx" id="romb-live-inset" aria-pressed="false"
           title="Вторая рамка той же высоты и шириной четверть первой. Включается и выключается во время записи; её изображение накладывается справа поверх большого кадра."

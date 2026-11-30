@@ -1,3 +1,4 @@
+/* v0.940: отдельная группа живой записи с двумя рамками. */
 /* v0.939: копии текущего рисунка / двоичного образца во впадинах. */
 /* v0.936: живая окраска пустот по четырём одинаковым соседям. */
 /* v0.669: варианты решётки и инверсии для обычного Маятника. */
@@ -207,6 +208,9 @@
     { id: 'template', title: 'Шаблон', color: GROUP_COLOURS['rail:template'], items: [button('bAutoTpl','grid4'),button('bTemplateTake','colour'),button('bTemplateShow','eye'),button('bTemplateClone','copy'),button('bTemplateRemove','cross'),...(document.body.hasAttribute('data-may-template-axis-actions')?[]:[(()=>{const a=tgl('bTemplateFlipH'),b=tgl('bTemplateFlipV');return pair(a,b,'⇆ Отраз.','⇅ Отраз.',{dis:both(a,b),tip:'Отразить шаблон ↔ · ↕'});})()]),button('bMirrorLine','line'),button('bMirrorByLine','mirror'),button('bXor2','down'),(()=>{const u=tgl('bFillUndo'),r=tgl('bFillRedo');return pair(u,r,'↶ Отмена','↷ Повтор',{dis:both(u,r)});})(),(()=>{const a=tgl('bTemplateTaller'),b=tgl('bTemplateShorter');return pair(a,b,'+ Выше','− Ниже',{dis:both(a,b),tip:'Шаблон выше · ниже'});})(),button('bTemplateReturn','swap'),button('bTemplateReset','reset'),button('bTemplateTransfer','move'),button('bTemplateFall','down'),withColour('bTemplatePaint','fillColour','Прокрасть'),check('templateTrail','half'),check('templateProportional','corners'),/* v0.472: «Застыло — цвет» (templateLock) снята — замки выключены (LOCK_OFF в странице) */check('templateMask','corners'),num('xorStep',{name:'Шаг k',fmt:v=>'шаг k '+v}),num('templateHeight',{name:'Высота %',log:true,fmt:v=>'высота '+v+' %',zero:100}),num('templateDown',{name:'Вниз, строк',zero:0}),num('templateAlpha',{name:'Видимость %',fmt:v=>'видимость '+v+' %',zero:50}),...($('templatePickMode')?[{...selectSegments('templatePickMode'),src:'templatePickMode'}]:[]),button('bTemplateDrag','move'),button('bTemplateTrayPick','down'),button('bTemplateTrayAll','grid4')] },
     {id:'gifscale',title:'Гиф-Масштаб',color:GROUP_COLOURS['rail:gifscale'],items:[button('bGifScaleView','eye'),button('bGifScaleRecord','record'),button('bGifScaleStack','grid4')]},
     { id:'library',title:'Шаблоны',color:GROUP_COLOURS['rail:library'],items:[control('templateLibraryChoices'),button('bLibPage','grid4'),button('bTemplateImport','folder'),button('bTemplateExport','save')] },
+    ...($('bLiveRec') ? [{ id: 'recording', title: 'Запись', color: GROUP_COLOURS['rail:export'], items: [
+      button('bLiveRec', 'record'), button('bLiveFull', 'field'), button('bLiveInset', 'grid4'), control('liveRecordStatus')
+    ] }] : []),
     { id: 'export', title: 'Экспорт', color: GROUP_COLOURS['rail:export'], items: [
       button('bShareLink','link'),button('bPaintSave','save'),button('bPaintOpen','load'),button('bFrameWindow','corners'),
       button('bPng', 'image'), button('bPngJournal','image'), button('bRec', 'record'), button('bGif','record'), button('bTxt', 'save'), button('bDiag', 'steps') ] }
