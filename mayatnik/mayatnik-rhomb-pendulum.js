@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.196 */
+/* Ромбовый Маятник v0.197 */
 (() => {
   "use strict";
 
@@ -1607,10 +1607,15 @@
       elapsed - Number(elapsed % 2 !== side)));
   }
 
-  function fractalPassPolygon(center, top, height, displacement) {
+  function fractalPassPolygon(center, top, height, displacement, clipToTile = false) {
     const tip = center + 0.5, radius = height - 0.5;
-    // Intersection of the moving cone and its own fixed tile: the engine trims
-    // writes to that tile too. Never let a frame enter another tile's field.
+    // Outlines show the whole moving triangle, with constant size.
+    if (!clipToTile) return [
+      [tip + displacement, top],
+      [tip + displacement + radius, top + height],
+      [tip + displacement - radius, top + height]
+    ];
+    // Only the filled flash follows the area actually written inside its own tile.
     return [
       [tip + displacement / 2, top + height * Math.abs(displacement) / (2 * radius)],
       [tip + radius + Math.min(0, displacement), top + height],
@@ -3409,7 +3414,10 @@
         const displacement = fractalPassOffsets(layout)[side];
         shapes = [];
         for (let i = 0; i < positions.length; i += 2) {
-          shapes.push({points:normalize(fractalPassPolygon(positions[i], positions[i + 1], height, displacement)), side});
+          shapes.push({
+            points:normalize(fractalPassPolygon(positions[i], positions[i + 1], height, displacement, true)),
+            outlinePoints:normalize(fractalPassPolygon(positions[i], positions[i + 1], height, displacement)), side
+          });
         }
       } else shapes = sourceRhombs(false).map((point, index) => ({
         points:normalize(outlinePolygon(point)),
@@ -3444,7 +3452,7 @@
         for (const item of vertexFlashes) {
           g.globalAlpha = (outline ? 1 : .45) * Math.max(0, 1 - (now-item.time)/1300);
           for (const shape of item.shapes) {
-            g.beginPath(); traceOutline(g,shape.points);
+            g.beginPath(); traceOutline(g,outline ? (shape.outlinePoints ?? shape.points) : shape.points);
             if (!outline) {
               g.fillStyle = shape.side ? "rgb(91,211,255)" : "rgb(255,211,91)";
               g.fill();
@@ -3471,19 +3479,22 @@
     vertexFlashRaf = requestAnimationFrame(drawVertexFlash);
   }
 
-  function fractalPaths(layout) {
+  function fractalPaths(layout, clipToTile = false) {
     const {positions, height} = layout;
     const offsets = fractalPassOffsets(layout), key = offsets.join("/");
-    if (layout.pathsKey !== key) {
-      layout.paths = [new Path2D(), new Path2D()];
+    const cache = layout.pathsCache ??= [];
+    const slot = Number(clipToTile);
+    if (cache[slot]?.key !== key) {
+      const paths = [new Path2D(), new Path2D()];
       for (let i = 0; i < positions.length; i += 2) {
         for (let side = 0; side < 2; side++) {
-          traceOutline(layout.paths[side], fractalPassPolygon(positions[i], positions[i + 1], height, offsets[side]));
+          traceOutline(paths[side], fractalPassPolygon(positions[i], positions[i + 1], height, offsets[side], clipToTile));
         }
       }
-      layout.pathsKey = key;
+      cache[slot] = {key, paths};
     }
-    return layout.paths;
+    layout.pathsKey = key;
+    return cache[slot].paths;
   }
 
   function paintFractalFrames({x, y}, scale, ratio) {
@@ -3532,7 +3543,7 @@
     fractalOverlay.style.top = (rect.top - fieldStage.getBoundingClientRect().top) + "px";
     fractalOverlay.style.height = rect.height + "px";
     const layout = fractalLayout();
-    const paths = fractalPaths(layout);
+    const paths = fractalPaths(layout, true);
     const key = [x, y, scale, width, height, options.square, layout.pathsKey].join("/");
     if (layout.flashGeometry !== key) {
       layout.flashGeometry = key;
@@ -5878,7 +5889,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "196");
+      url.searchParams.set("v", "197");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, lossless:video && exact?.lossless === true, videoInset:exact?.inset ?? null, watermark:hubScene}));
