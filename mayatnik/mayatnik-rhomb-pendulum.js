@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.195 */
+/* Ромбовый Маятник v0.196 */
 (() => {
   "use strict";
 
@@ -1592,6 +1592,32 @@
     frame++;
   }
 
+  function fractalPassOffset(height, elapsed) {
+    if (height <= 1 || elapsed <= 0) return 0;
+    const span = 2 * (height - 1);
+    const distance = Math.ceil(elapsed / 2) % span;
+    return Math.min(distance, span - distance) * (elapsed % 2 ? 1 : -1);
+  }
+
+  function fractalPassOffsets(layout) {
+    // The displayed frame includes the pass made before frame++ in advanceFractal.
+    // Each branch retains its own latest position until its next turn.
+    const elapsed = Math.max(0, frame - 2);
+    return [0, 1].map(side => fractalPassOffset(layout.height,
+      elapsed - Number(elapsed % 2 !== side)));
+  }
+
+  function fractalPassPolygon(center, top, height, displacement) {
+    const tip = center + 0.5, radius = height - 0.5;
+    // Intersection of the moving cone and its own fixed tile: the engine trims
+    // writes to that tile too. Never let a frame enter another tile's field.
+    return [
+      [tip + displacement / 2, top + height * Math.abs(displacement) / (2 * radius)],
+      [tip + radius + Math.min(0, displacement), top + height],
+      [tip - radius + Math.max(0, displacement), top + height]
+    ];
+  }
+
   function advanceFractalTiles(layout, mode) {
     const {height, positions} = layout;
     const {W, val} = field;
@@ -1599,9 +1625,7 @@
     const center = 2 * reach;
     const scratch = layout.scratch ??= MAYATNIK.field(4 * reach + 1, height, "empty");
     const work = scratch.val;
-    const elapsed = frame - 1;
-    const distance = Math.ceil(elapsed / 2) % center;
-    const displacement = Math.min(distance, center - distance) * (elapsed % 2 ? 1 : -1);
+    const displacement = fractalPassOffset(height, frame - 1);
     for (let i = 0; i < positions.length; i += 2) {
       const x = positions[i], y = positions[i + 1];
       work.fill(-1);
@@ -3380,11 +3404,12 @@
       const normalize = points => points.map(([col, row]) => [col - origin, row - rowOrigin]);
       let shapes;
       if (options.fractalUpper) {
-        const {positions, height:side} = fractalLayout();
+        const layout = fractalLayout(), {positions, height} = layout;
+        const side = Math.max(0, frame - 2) % 2;
+        const displacement = fractalPassOffsets(layout)[side];
         shapes = [];
         for (let i = 0; i < positions.length; i += 2) {
-          const center = positions[i] + .5, top = positions[i + 1], radius = side - .5;
-          shapes.push({points:normalize([[center,top],[center+radius,top+side],[center-radius,top+side]]), side:(i / 2) % 2});
+          shapes.push({points:normalize(fractalPassPolygon(positions[i], positions[i + 1], height, displacement)), side});
         }
       } else shapes = sourceRhombs(false).map((point, index) => ({
         points:normalize(outlinePolygon(point)),
@@ -3447,18 +3472,16 @@
   }
 
   function fractalPaths(layout) {
-    const {positions, height: side} = layout;
-    if (!layout.paths) {
+    const {positions, height} = layout;
+    const offsets = fractalPassOffsets(layout), key = offsets.join("/");
+    if (layout.pathsKey !== key) {
       layout.paths = [new Path2D(), new Path2D()];
-      const radius = side - 0.5;
       for (let i = 0; i < positions.length; i += 2) {
-        const center = positions[i] + 0.5, top = positions[i + 1];
-        const path = layout.paths[(i / 2) % 2];
-        path.moveTo(center, top);
-        path.lineTo(center + radius, top + side);
-        path.lineTo(center - radius, top + side);
-        path.closePath();
+        for (let side = 0; side < 2; side++) {
+          traceOutline(layout.paths[side], fractalPassPolygon(positions[i], positions[i + 1], height, offsets[side]));
+        }
       }
+      layout.pathsKey = key;
     }
     return layout.paths;
   }
@@ -3466,10 +3489,10 @@
   function paintFractalFrames({x, y}, scale, ratio) {
     const layout = fractalLayout();
     const {width, height} = canvas;
-    const geometry = [x, y, scale, ratio, width, height, options.square].join("/");
-    // Tile boundaries stay fixed while the bits evolve.
+    const paths = fractalPaths(layout);
+    const geometry = [x, y, scale, ratio, width, height, options.square, layout.pathsKey].join("/");
+    // Each tile has its own two moving pass boundaries, also when paused/rewound.
     if (layout.framesGeometry !== geometry) {
-      const paths = fractalPaths(layout);
       fractalFramesCanvas ??= document.createElement("canvas");
       if (fractalFramesCanvas.width !== width) fractalFramesCanvas.width = width;
       if (fractalFramesCanvas.height !== height) fractalFramesCanvas.height = height;
@@ -3509,9 +3532,9 @@
     fractalOverlay.style.top = (rect.top - fieldStage.getBoundingClientRect().top) + "px";
     fractalOverlay.style.height = rect.height + "px";
     const layout = fractalLayout();
-    const key = [x, y, scale, width, height, options.square].join("/");
+    const paths = fractalPaths(layout);
+    const key = [x, y, scale, width, height, options.square, layout.pathsKey].join("/");
     if (layout.flashGeometry !== key) {
-      const paths = fractalPaths(layout);
       layout.flashGeometry = key;
       fractalOverlay.width = width;
       fractalOverlay.height = height;
@@ -5855,7 +5878,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "195");
+      url.searchParams.set("v", "196");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, lossless:video && exact?.lossless === true, videoInset:exact?.inset ?? null, watermark:hubScene}));
