@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.203 */
+/* Ромбовый Маятник v0.204 */
 (() => {
   "use strict";
 
@@ -5974,7 +5974,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "203");
+      url.searchParams.set("v", "204");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, lossless:video && exact?.lossless === true, videoInset:exact?.inset ?? null, watermark:hubScene}));

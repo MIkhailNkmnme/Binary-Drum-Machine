@@ -1,4 +1,4 @@
-/* Раскраска Ромбового Маятника v0.020 */
+/* Раскраска Ромбового Маятника v0.021 */
 (() => {
   "use strict";
 
@@ -111,7 +111,7 @@
       }
     }
 
-    function regionPainter(values, mode, firstRow, claim, followCopies = false) {
+    function regionPainter(values, mode, firstRow, claim, followCopies = false, downwardOnly = false) {
       const pending = [];
       const move = (cell, dx, dy) => {
         const c = cell.c + dx, r = cell.r + dy;
@@ -132,7 +132,9 @@
         enqueue(seed);
         while (pending.length) {
           const index = pending.pop();
-          neighbours({c: index % W, r: Math.floor(index / W)}, enqueue);
+          const cell = {c: index % W, r: Math.floor(index / W)};
+          // Keep topology checks intact, but never propagate an accent up an edge.
+          neighbours(cell, next => { if (!downwardOnly || next.r >= cell.r) enqueue(next); });
         }
       }
       if (mode === "bit") return claim;
@@ -168,8 +170,8 @@
       contactMarks.fill(0);
       // The accent can cover a whole large field; store one bit per cell.
       const contactBits = {size: 0, has: index => hasMark(contactMarks, index)};
-      // Accent seeds use exactly the same connectivity as the base paint. Keep
-      // propagation inside its marked regions and preserve displayed seam copies.
+      // Triggers compare side cells in the same row. The selected connectivity
+      // controls only the subsequent spread: sideways/downward, never upward.
       const spread = regionPainter(values, mode === "patterns" ? "corners" : mode, firstRow, (column, row) => {
         const index = row * W + column;
         if (contactBits.has(index) || !areaMarked(marks, index, column, W, sourceWidth)) return false;
@@ -181,13 +183,7 @@
           }
         }
         return true;
-      }, true);
-      const contactMode = mode === "patterns" ? "corners" : mode === "bit" ? "sides" : mode;
-      const move = (cell, dx, dy) => {
-        const c = cell.c + dx, r = cell.r + dy;
-        return c >= 0 && c < W && r >= firstRow && r < H ? {c, r} : null;
-      };
-      const contacts = [];
+      }, true, true);
       for (const {seeds} of axes) {
         const axisColumns = seeds.filter(column => column >= 0 && column < W);
         const onAxis = new Set(axisColumns);
@@ -202,21 +198,10 @@
               const bit = valueAt(values, column, row);
               // Empty lattice slots are not bits and must not restart alternation.
               if (bit < 0) continue;
-              contacts.length = 0;
-              let hasNeighbour = false;
-              window.MayatnikCellArea.select({
-                seed: {c: column, r: row}, bit, mode: contactMode, topology: "square", move,
-                match: cell => valueAt(values, cell.c, cell.r) === bit,
-                flood: ({seed, neighbours}) => neighbours(seed, cell => {
-                  if (cell.c !== neighbour) return;
-                  const next = valueAt(values, cell.c, cell.r);
-                  if (next < 0) return;
-                  hasNeighbour = true;
-                  if (next === bit) contacts.push(cell.r);
-                })
-              });
-              if (!contacts.length) {
-                if (hasNeighbour) afterMismatch = true;
+              const next = valueAt(values, neighbour, row);
+              if (next < 0) continue;
+              if (next !== bit) {
+                afterMismatch = true;
                 continue;
               }
               if (afterMismatch) {
@@ -225,11 +210,11 @@
               }
               if (!alternate[bit] ||
                   !areaMarked(marks, row * W + column, column, W, sourceWidth) ||
-                  !contacts.some(r => areaMarked(marks, r * W + neighbour, neighbour, W, sourceWidth))) continue;
-              // Seed the axis and actual touching cells, including diagonal contacts.
-              // The shared flood then continues through the full marked region.
+                  !areaMarked(marks, row * W + neighbour, neighbour, W, sourceWidth)) continue;
+              // Both the axis and its matching side cell start in this row.
+              // Their accent can travel down or sideways, never back into earlier rows.
               spread(column, row, bit);
-              for (const r of contacts) spread(neighbour, r, bit);
+              spread(neighbour, row, bit);
             }
           }
         }

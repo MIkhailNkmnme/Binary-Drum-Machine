@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.203</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.204</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -29,14 +29,14 @@
   <script defer src="mayatnik-cell-area.js?v=658"></script>
   <script defer src="mayatnik-rhomb-area-fill.js?v=005"></script>
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
-  <script defer src="mayatnik-rhomb-pattern-colors.js?v=020"></script>
+  <script defer src="mayatnik-rhomb-pattern-colors.js?v=021"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=092"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
   <script defer src="../_js/zerkalius-watermark.js?v=009"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=203"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=204"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -1290,7 +1290,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.203</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.204</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1337,7 +1337,7 @@
             <div class="romb-route-options romb-color-options" role="group" aria-label="Общий третий цвет"></div>
           </details>
           <button type="button" class="gz-half" id="romb-pattern-colors-three" aria-pressed="false" aria-controls="romb-pattern-palette"
-            title="Чередовать основной цвет каждого бита с общим третьим цветом; от контакта с осью окрашивать всю связанную область по выбранному правилу соприкосновения"
+            title="После несовпадения боковых битов следующую совпавшую строку и ось красить третьим цветом; распространять вбок и вниз по выбранным соприкосновениям, не вверх"
             aria-label="Чередование участков в три цвета"><span class="gz-nm">3 цв.</span></button>
           <details class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-axis-color>
             <summary class="gz-half gz-h1" title="Общий третий цвет" aria-label="Общий третий цвет"><span class="romb-color-swatch" aria-hidden="true"></span></summary>
@@ -1350,7 +1350,7 @@
             <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет 3 для нулей"></div>
           </details>
           <button type="button" class="gz-half" id="romb-pattern-colors-four" aria-pressed="false" aria-controls="romb-pattern-palette"
-            title="Чередовать связанные области: для 0 основной цвет и Цвет 3, для 1 основной цвет и Цвет 4; учитывать выбранное правило соприкосновения"
+            title="Чередовать участки по строкам: для 0 основной цвет и Цвет 3, для 1 основной цвет и Цвет 4; дополнительный цвет передавать вбок и вниз, не вверх"
             aria-label="Чередование участков в четыре цвета"><span class="gz-nm">4 цв.</span></button>
           <details id="romb-pattern-fourth-picker" class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-fourth-color>
             <summary class="gz-half gz-h1" title="Цвет 4 для единиц" aria-label="Цвет 4 для единиц"><span class="romb-color-swatch" aria-hidden="true"></span></summary>
