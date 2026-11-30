@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.198</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.199</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -36,7 +36,7 @@
   <script defer src="../_js/zerkalius-watermark.js?v=009"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=198"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=199"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -155,7 +155,7 @@
     }
     .romb-group-panel::before {
       content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-      background: color-mix(in srgb, var(--c) 12%, #10151e);
+      background: #0e1116;
       clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 8px, 100% calc(100% - 8px),
         calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 8px), 0 8px);
     }
@@ -183,8 +183,6 @@
     .romb-route-group { --romb-group-color: #c29bff; }
     .romb-pendulum-route-group { --romb-group-color: #efbd83; }
     .romb-fractal-group { --romb-group-color: #78d9c7; }
-    .romb-fractal-level { display: flex; align-items: center; justify-content: space-between; }
-    .romb-fractal-level input { width: 4ch; font: inherit; color: var(--text); background: var(--gz-bg); }
     .romb-zoom-group { --romb-group-color: #41d6bd; }
     .gz-hx.gz-pair.romb-zoom-switch {
       --left-top: 0px; --left-bottom: 8px; --right-top: 0px; --right-bottom: 8px;
@@ -807,20 +805,20 @@
       text-shadow: 0 1px 2px #000; max-width: 100%; box-sizing: border-box;
       overflow-wrap: anywhere;
     }
-    .romb-hub-scene .romb-frame-speed .value-control {
+    .romb-shared-transport .romb-frame-speed .value-control {
       display: flex; align-items: center; width: 100%; height: var(--gz-h);
       border: 0; background: transparent !important; box-shadow: none; padding: 0;
     }
-    .romb-hub-scene .romb-frame-speed .value-control input { width: 100%; margin: 0; accent-color: #88db72; }
-    .romb-hub-scene #romb-speed {
+    .romb-shared-transport .romb-frame-speed .value-control input { width: 100%; margin: 0; accent-color: #88db72; }
+    .romb-shared-transport #romb-speed {
       -webkit-appearance:none!important; appearance:none!important; box-shadow:none!important;
       background:transparent!important;
     }
-    .romb-hub-scene #romb-speed::-webkit-slider-runnable-track {
+    .romb-shared-transport #romb-speed::-webkit-slider-runnable-track {
       -webkit-appearance:none; height:6px!important; border:0!important; background:transparent!important; box-shadow:none!important;
     }
-    .romb-hub-scene #romb-speed::-moz-range-track,
-    .romb-hub-scene #romb-speed::-moz-range-progress { height:6px!important; border:0!important; background:transparent!important; box-shadow:none!important; }
+    .romb-shared-transport #romb-speed::-moz-range-track,
+    .romb-shared-transport #romb-speed::-moz-range-progress { height:6px!important; border:0!important; background:transparent!important; box-shadow:none!important; }
     .romb-hub-scene .romb-frame-speed > :first-child { color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
     .romb-hub-groups {
       grid-area: groups; justify-self: end; align-self: start;
@@ -865,7 +863,7 @@
     .romb-frame-track { position: relative; min-width: 0; }
     .romb-library-marks { position:absolute; inset:0; z-index:2; pointer-events:none; overflow:hidden; }
     .romb-library-mark { position:absolute; top:50%; height:28px; transform:translate(-.5px,-50%); border-left:1px dashed #ffe184; }
-    .romb-hub-scene .romb-library-jump {
+    .romb-shared-transport .romb-library-jump {
       position:absolute; bottom:calc(50% + 8px); transform:translateX(-50%); z-index:6;
       width:28px; height:28px; margin:0; padding:0; border:0; background:transparent;
       color:#ffe184; box-shadow:none; cursor:pointer; pointer-events:auto;
@@ -907,78 +905,78 @@
     .romb-hub-scene .romb-run-steps > .romb-play-reset {
       display: flex; gap: 2px; width: auto; flex: 0 0 auto; padding: 0; border: 0; background: transparent;
     }
-    .romb-hub-scene .romb-transport-diamond {
+    .romb-shared-transport .romb-transport-diamond {
       position: relative; isolation: isolate; display: grid; place-items: center;
       width: 36px; height: 36px; flex:0 0 36px; padding: 0;
       border: 0; background: transparent; color: var(--text); font: 18px/1 monospace; cursor: pointer;
     }
-    .romb-hub-scene .romb-transport-diamond::before,
-    .romb-hub-scene .romb-transport-diamond::after {
+    .romb-shared-transport .romb-transport-diamond::before,
+    .romb-shared-transport .romb-transport-diamond::after {
       content: ""; position: absolute; z-index: -1; inset: 0;
       clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: var(--line);
     }
-    .romb-hub-scene .romb-transport-diamond::after { inset: 2px; background: var(--gz-bg); }
-    .romb-hub-scene .romb-transport-diamond:is(:hover, :focus-visible, [aria-pressed="true"])::before { background: var(--cyan); }
-    .romb-hub-scene #romb-reset { --line: #c74950; --cyan: #ff7378; color: #ff7378; }
-    .romb-hub-scene #romb-adjacent-manual > span { width:calc(100% - 4px); height:1px; background:#fff; }
-    .romb-hub-scene #romb-adjacent-loop[aria-pressed="true"] { --cyan:#fff4ad; }
-    .romb-hub-scene .romb-adjacent-menu { position:relative; flex:0 0 36px; width:36px; height:36px; }
-    .romb-hub-scene .romb-adjacent-menu > button { clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); }
-    .romb-hub-scene #romb-adjacent-loop {
+    .romb-shared-transport .romb-transport-diamond::after { inset: 2px; background: var(--gz-bg); }
+    .romb-shared-transport .romb-transport-diamond:is(:hover, :focus-visible, [aria-pressed="true"])::before { background: var(--cyan); }
+    .romb-shared-transport #romb-reset { --line: #c74950; --cyan: #ff7378; color: #ff7378; }
+    .romb-shared-transport #romb-adjacent-manual > span { width:calc(100% - 4px); height:1px; background:#fff; }
+    .romb-shared-transport #romb-adjacent-loop[aria-pressed="true"] { --cyan:#fff4ad; }
+    .romb-shared-transport .romb-adjacent-menu { position:relative; flex:0 0 36px; width:36px; height:36px; }
+    .romb-shared-transport .romb-adjacent-menu > button { clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); }
+    .romb-shared-transport #romb-adjacent-loop {
       /* A 2px gap measured perpendicular to the two parallel diamond edges. */
       position:absolute; left:calc(50% + 1.414214px); bottom:calc(50% + 1.414214px); z-index:4;
       visibility:hidden; pointer-events:none;
     }
-    .romb-hub-scene .romb-adjacent-menu:is(:hover,:has(:focus-visible)) #romb-adjacent-loop {
+    .romb-shared-transport .romb-adjacent-menu:is(:hover,:has(:focus-visible)) #romb-adjacent-loop {
       visibility:visible; pointer-events:auto;
     }
-    .romb-hub-scene #romb-adjacent-loop > span { width:1px; height:calc(100% - 4px); background:#fff; }
-    .romb-hub-scene #romb-adjacent-manual:disabled { opacity:.5; cursor:default; }
-    .romb-hub-scene :is(#romb-play-label, #romb-reset > :last-child) { display: none; }
-    .romb-hub-scene .romb-step-count {
+    .romb-shared-transport #romb-adjacent-loop > span { width:1px; height:calc(100% - 4px); background:#fff; }
+    .romb-shared-transport #romb-adjacent-manual:disabled { opacity:.5; cursor:default; }
+    .romb-shared-transport :is(#romb-play-label, #romb-reset > :last-child) { display: none; }
+    .romb-shared-transport .romb-step-count {
       width: 48px; flex: 0 0 48px;
       grid-template-columns: minmax(0,1fr); grid-template-rows:10px 20px 10px;
       gap:0; justify-items:center;
     }
-    .romb-hub-scene .romb-double-diamond::before { display: none; }
-    .romb-hub-scene .romb-double-diamond::after { inset: 0; z-index: -2; background: #101820; }
-    .romb-hub-scene .romb-double-diamond .romb-diamond-outlines {
+    .romb-shared-transport .romb-double-diamond::before { display: none; }
+    .romb-shared-transport .romb-double-diamond::after { inset: 0; z-index: -2; background: #101820; }
+    .romb-shared-transport .romb-double-diamond .romb-diamond-outlines {
       position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none;
       fill: none; stroke: #eef9ff; stroke-width: 1;
     }
-    .romb-hub-scene .romb-double-diamond:enabled:is(:hover,:focus-visible,[aria-pressed="true"]) .romb-diamond-outlines { stroke: #78e9f5; }
-    .romb-hub-scene #romb-reset .romb-diamond-outlines { stroke: #ff7378; }
-    .romb-hub-scene .romb-diamond-outlines > .romb-outline-underlay { stroke:#000; stroke-width:3; }
-    .romb-hub-scene .romb-step-count { background:#0b1117; border-radius:2px; }
-    .romb-hub-scene .romb-slider-outline .romb-slider-underlay { fill:#0b1117; stroke:#000; stroke-width:3; stroke-linejoin:round; }
-    .romb-hub-scene .romb-slider-outline .romb-slider-edge { fill:none; stroke:#eef9ff; stroke-width:1; stroke-linejoin:round; }
-    .romb-hub-scene :is(#romb-step-minus,#romb-step-plus) {
+    .romb-shared-transport .romb-double-diamond:enabled:is(:hover,:focus-visible,[aria-pressed="true"]) .romb-diamond-outlines { stroke: #78e9f5; }
+    .romb-shared-transport #romb-reset .romb-diamond-outlines { stroke: #ff7378; }
+    .romb-shared-transport .romb-diamond-outlines > .romb-outline-underlay { stroke:#000; stroke-width:3; }
+    .romb-shared-transport .romb-step-count { background:#0b1117; border-radius:2px; }
+    .romb-shared-transport .romb-slider-outline .romb-slider-underlay { fill:#0b1117; stroke:#000; stroke-width:3; stroke-linejoin:round; }
+    .romb-shared-transport .romb-slider-outline .romb-slider-edge { fill:none; stroke:#eef9ff; stroke-width:1; stroke-linejoin:round; }
+    .romb-shared-transport :is(#romb-step-minus,#romb-step-plus) {
       grid-column:1; width:48px; height:20px; color:#ffe45e; font-size:0;
       background:transparent; clip-path:none; overflow:visible;
     }
-    .romb-hub-scene #romb-step-plus { grid-row:1; align-self:end; --step-lift:-4px; }
-    .romb-hub-scene #romb-step-minus { grid-row:3; align-self:start; --step-lift:4px; }
-    .romb-hub-scene :is(#romb-step-minus,#romb-step-plus)::before {
+    .romb-shared-transport #romb-step-plus { grid-row:1; align-self:end; --step-lift:-4px; }
+    .romb-shared-transport #romb-step-minus { grid-row:3; align-self:start; --step-lift:4px; }
+    .romb-shared-transport :is(#romb-step-minus,#romb-step-plus)::before {
       display:block; inset:auto; left:calc(50% - 11px); width:22px; height:10px;
       background:currentColor; pointer-events:none; transition:transform 120ms ease;
     }
-    .romb-hub-scene #romb-step-plus::before { bottom:0; clip-path:polygon(50% 0,100% 100%,0 100%); }
-    .romb-hub-scene #romb-step-minus::before { top:0; clip-path:polygon(0 0,100% 0,50% 100%); }
-    .romb-hub-scene :is(#romb-step-minus,#romb-step-plus)::after { display:none; }
-    .romb-hub-scene :is(#romb-step-minus,#romb-step-plus):enabled:is(:hover,:focus-visible) { color:#fff4ad; }
-    .romb-hub-scene :is(#romb-step-minus,#romb-step-plus):enabled:is(:hover,:focus-visible)::before { transform:translateY(var(--step-lift)); }
-    .romb-hub-scene .romb-step-count .romb-frame-step { color: #fff; font-size: 26px; }
-    .romb-hub-scene .romb-step-count input {
+    .romb-shared-transport #romb-step-plus::before { bottom:0; clip-path:polygon(50% 0,100% 100%,0 100%); }
+    .romb-shared-transport #romb-step-minus::before { top:0; clip-path:polygon(0 0,100% 0,50% 100%); }
+    .romb-shared-transport :is(#romb-step-minus,#romb-step-plus)::after { display:none; }
+    .romb-shared-transport :is(#romb-step-minus,#romb-step-plus):enabled:is(:hover,:focus-visible) { color:#fff4ad; }
+    .romb-shared-transport :is(#romb-step-minus,#romb-step-plus):enabled:is(:hover,:focus-visible)::before { transform:translateY(var(--step-lift)); }
+    .romb-shared-transport .romb-step-count .romb-frame-step { color: #fff; font-size: 26px; }
+    .romb-shared-transport .romb-step-count input {
       grid-column:1; grid-row:2; width: 100%; height: 20px; padding: 1px 2px; color: #fff; background: #000;
       border: 1px solid #eef9ff; box-shadow:0 0 0 1px #000; border-radius: 2px; font-weight: 700;
     }
-    .romb-hub-scene .romb-frame-scrubber {
+    .romb-shared-transport .romb-frame-scrubber {
       flex: 1 1 0; min-width: 116px; display:grid;
       grid-template-columns:minmax(40px,1fr); gap:0; align-items:center;
     }
-    .romb-hub-scene .romb-frame-scrubber > .romb-frame-track { grid-column:1; grid-row:1; min-width:0; }
-    .romb-hub-scene :is(#romb-step-back,#romb-step) { display:none!important; }
-    .romb-hub-scene .romb-slider-outline {
+    .romb-shared-transport .romb-frame-scrubber > .romb-frame-track { grid-column:1; grid-row:1; min-width:0; }
+    .romb-shared-transport :is(#romb-step-back,#romb-step) { display:none!important; }
+    .romb-shared-transport .romb-slider-outline {
       position:absolute; left:0; top:50%; transform:translateY(-50%); width:100%; height:28px;
       z-index:1; pointer-events:none; overflow:visible; fill:none; stroke-width:1;
     }
@@ -991,42 +989,51 @@
     .romb-slider-track:has(#romb-speed:enabled:is(:active,:focus-visible)) .romb-slider-fill-grip {
       fill:var(--slider-zone-fill);
     }
-    .romb-hub-scene .romb-frame-zone {
+    .romb-shared-transport .romb-frame-zone {
       position:absolute; top:50%; transform:translateY(-50%); height:28px; z-index:3;
       margin:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; clip-path:none;
       cursor:pointer; touch-action:manipulation;
     }
-    .romb-hub-scene .romb-frame-zone::before,.romb-hub-scene .romb-frame-zone::after { content:none; }
-    .romb-hub-scene .romb-frame-zone[data-direction="back"] { left:0; width:max(0px,calc(var(--slider-thumb-x) - var(--slider-thumb-half))); }
-    .romb-hub-scene .romb-frame-zone[data-direction="forward"] { right:0; width:max(0px,calc(100% - var(--slider-thumb-x) - var(--slider-thumb-half))); }
-    .romb-hub-scene .romb-frame-zone:focus-visible { outline:1px solid #ffe45e; outline-offset:-1px; }
-    .romb-hub-scene .romb-frame-zone:disabled { cursor:default; }
-    .romb-hub-scene .romb-frame-scrubber > button:disabled { opacity:.5; cursor:default; }
-    .romb-hub-scene .romb-frame-row > .romb-frame-speed {
+    .romb-shared-transport .romb-frame-zone::before,.romb-shared-transport .romb-frame-zone::after { content:none; }
+    .romb-shared-transport .romb-frame-zone[data-direction="back"] { left:0; width:max(0px,calc(var(--slider-thumb-x) - var(--slider-thumb-half))); }
+    .romb-shared-transport .romb-frame-zone[data-direction="forward"] { right:0; width:max(0px,calc(100% - var(--slider-thumb-x) - var(--slider-thumb-half))); }
+    .romb-shared-transport .romb-frame-zone:focus-visible { outline:1px solid #ffe45e; outline-offset:-1px; }
+    .romb-shared-transport .romb-frame-zone:disabled { cursor:default; }
+    .romb-shared-transport .romb-frame-scrubber > button:disabled { opacity:.5; cursor:default; }
+    .romb-shared-transport .romb-frame-row > .romb-frame-speed {
       flex: 0 0 clamp(96px, 24vw, 128px); min-width: 0; align-self: center; margin: 0;
     }
-    .romb-hub-scene .romb-frame-speed > :first-child { display: none; }
-    .romb-hub-scene :is(.romb-frame-track, .romb-frame-speed .value-control) {
+    .romb-shared-transport .romb-frame-speed > :first-child { display: none; }
+    .romb-shared-transport :is(.romb-frame-track, .romb-frame-speed .value-control) {
       position: relative; display: grid; align-items: center; height: 24px; min-height: 24px;
     }
-    .romb-hub-scene .romb-frame-track > input[type="range"],
-    .romb-hub-scene .romb-frame-speed .value-control > input[type="range"] {
+    .romb-shared-transport .romb-frame-track > input[type="range"],
+    .romb-shared-transport .romb-frame-speed .value-control > input[type="range"] {
       position:absolute!important; left:0; right:0; top:50%; transform:translateY(-50%);
       box-sizing:border-box; width:100%; height:28px!important; min-height:28px;
       margin:0!important; padding:0!important; border:0!important;
     }
-    .romb-hub-scene .romb-cycle-values { display: none; }
-    .romb-hub-scene .romb-slider-value {
+    .romb-shared-transport .romb-cycle-values { display: none; }
+    .romb-shared-transport .romb-slider-value {
       position: absolute; left: 0; right: 0; top: calc(50% + 5px); transform: translateY(-50%);
       width: max-content; max-width: 100%; margin: auto; padding: 1px 3px; box-sizing: border-box;
       color: #fff; background: #000; border:1px solid #eef9ff; box-shadow:0 0 0 1px #000; font: 600 11px/16px "Segoe UI", sans-serif;
       white-space: nowrap; text-align: center; pointer-events: none; user-select: none;
     }
-    .romb-hub-scene .romb-slider-value-lower { top:calc(50% - 23px); }
-    .romb-hub-scene .romb-frame-row:has(:is(#romb-frame-inline-value,#romb-speed-value).romb-slider-value-lower)
+    .romb-shared-transport .romb-slider-value-lower { top:calc(50% - 23px); }
+    .romb-shared-transport .romb-frame-row:has(:is(#romb-frame-inline-value,#romb-speed-value).romb-slider-value-lower)
       :is(#romb-frame-inline-value,#romb-speed-value) { top:calc(50% - 23px); }
-    .romb-hub-scene .romb-frame-row:has(:is(#romb-frame-inline-value,#romb-speed-value).romb-slider-value-lower)
+    .romb-shared-transport .romb-frame-row:has(:is(#romb-frame-inline-value,#romb-speed-value).romb-slider-value-lower)
       #romb-frame-target-value.romb-slider-value-lower { top:calc(50% - 41px); }
+    .romb-shared-transport.romb-frame-control > .romb-frame-row { display:flex; gap:8px; align-items:center; }
+    .romb-shared-transport .romb-run-steps { flex:none; flex-wrap:nowrap; gap:6px; }
+    .romb-shared-transport .romb-run-steps > .romb-play-reset { display:flex; width:74px; flex:0 0 74px; gap:2px; }
+    .romb-shared-transport .romb-run-steps > .romb-step-count { width:48px; flex:0 0 48px; }
+    .romb-shared-transport.romb-frame-control .romb-frame-scrubber { flex:1 1 160px; min-width:100px; }
+    @media (max-width:520px) {
+      .romb-shared-transport.romb-frame-control > .romb-frame-row { flex-wrap:wrap; }
+      .romb-shared-transport.romb-frame-control .romb-frame-scrubber { flex-basis:calc(100% - 8px); order:2; }
+    }
     .romb-frame-slider { display: block; width: 100%; margin: 0; accent-color: var(--cyan); }
     .romb-frame-track:has(.romb-cycle-values:not([hidden])) {
       --track-height: 22px;
@@ -1090,34 +1097,34 @@
     .rhomb-library__details { white-space:pre-wrap; overflow-wrap:anywhere; margin:6px 0; font-size:.85rem; }
     .rhomb-library__details:empty,.rhomb-library__status:empty { display:none; }
     .rhomb-library__footer { justify-content:flex-end; margin-top:8px; }
-    #romb-hub-scene-controls .romb-frame-track {
+    .romb-shared-transport .romb-frame-track {
       background: transparent; box-shadow: none; border-radius: 0;
       --slider-thumb-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 28'%3E%3Cpath d='M5 0 10 14 5 28 0 14Z' fill='%2365d8e1'/%3E%3Cpath d='M5 9 10 14 5 19 0 14Z' fill='%230d2530' stroke='%23efffff' stroke-width='.7'/%3E%3C/svg%3E");
       --slider-zone-fill:rgba(101,216,225,.32);
     }
-    #romb-hub-scene-controls .romb-frame-speed .value-control {
+    .romb-shared-transport .romb-frame-speed .value-control {
       --slider-thumb-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 28'%3E%3Cpath d='M5 0 10 14 5 28 0 14Z' fill='%2388db72'/%3E%3Cpath d='M5 9 10 14 5 19 0 14Z' fill='%230d2530' stroke='%23efffff' stroke-width='.7'/%3E%3C/svg%3E");
       --slider-zone-fill:rgba(136,219,114,.32);
     }
-    .romb-hub-scene .romb-slider-track {
+    .romb-shared-transport .romb-slider-track {
       --slider-thumb-half:calc(var(--slider-thumb-width) / 2);
       --slider-thumb-x:var(--slider-thumb-half);
     }
-    .romb-hub-scene .romb-slider-track > input { z-index:1; }
-    #romb-hub-scene-controls .romb-frame-slider {
+    .romb-shared-transport .romb-slider-track > input { z-index:1; }
+    .romb-shared-transport .romb-frame-slider {
       appearance: none; height: 24px; background: transparent; position: relative; z-index: 1;
     }
-    #romb-hub-scene-controls .romb-frame-slider:enabled { cursor:ew-resize; }
-    .romb-hub-scene .romb-slider-track[data-slider-hover="grip"] #romb-speed:enabled,
-    .romb-hub-scene #romb-speed:enabled:active { cursor:ew-resize; }
-    #romb-hub-scene-controls .romb-frame-slider::-webkit-slider-runnable-track { height: 6px; background: transparent; }
-    #romb-hub-scene-controls .romb-frame-slider::-moz-range-track { height: 6px; background: transparent; }
-    #romb-hub-scene-controls .romb-frame-slider::-moz-range-progress { background: transparent; }
-    #romb-hub-scene-controls .romb-slider-track > input::-webkit-slider-thumb {
+    .romb-shared-transport .romb-frame-slider:enabled { cursor:ew-resize; }
+    .romb-shared-transport .romb-slider-track[data-slider-hover="grip"] #romb-speed:enabled,
+    .romb-shared-transport #romb-speed:enabled:active { cursor:ew-resize; }
+    .romb-shared-transport .romb-frame-slider::-webkit-slider-runnable-track { height: 6px; background: transparent; }
+    .romb-shared-transport .romb-frame-slider::-moz-range-track { height: 6px; background: transparent; }
+    .romb-shared-transport .romb-frame-slider::-moz-range-progress { background: transparent; }
+    .romb-shared-transport .romb-slider-track > input::-webkit-slider-thumb {
       width:var(--slider-thumb-width)!important; clip-path:none!important;
       background:var(--slider-thumb-art) center / 10px 28px no-repeat transparent!important;
     }
-    #romb-hub-scene-controls .romb-slider-track > input::-moz-range-thumb {
+    .romb-shared-transport .romb-slider-track > input::-moz-range-thumb {
       width:var(--slider-thumb-width)!important; clip-path:none!important;
       background:var(--slider-thumb-art) center / 10px 28px no-repeat transparent!important;
     }
@@ -1136,18 +1143,18 @@
       content: ""; position: absolute; left: var(--frame-actual, 0%); top: -4px; width: 2px; height: 14px;
       transform: translateX(-1px); background: #ffe45e; box-shadow: 0 0 0 1px #111;
     }
-    #romb-frame-inline-value, #romb-frame-target-value, .romb-hub-scene #romb-speed-value {
+    #romb-frame-inline-value, #romb-frame-target-value, .romb-shared-transport #romb-speed-value {
       right:auto; transform:translateY(-50%); z-index:2; margin:0;
     }
     #romb-frame-target-value[hidden] { display:none; }
-    .romb-hub-scene .romb-filled-arrow { font-size:0!important; }
-    .romb-hub-scene .romb-filled-arrow > span { display:none!important; }
-    .romb-hub-scene .romb-filled-arrow .romb-arrow-fill { fill:#77ed91; stroke:none; }
-    .romb-hub-scene #romb-play .romb-arrow-fill { fill:#fff; }
-    .romb-hub-scene #romb-play .romb-pause-bars { display:none; fill:#fff; stroke:none; }
-    .romb-hub-scene #romb-play[aria-pressed="true"] .romb-arrow-fill { display:none; }
-    .romb-hub-scene #romb-play[aria-pressed="true"] .romb-pause-bars { display:block; }
-    .romb-hub-scene .romb-filled-arrow:not(#romb-play) .romb-diamond-outlines { stroke:#77ed91; }
+    .romb-shared-transport .romb-filled-arrow { font-size:0!important; }
+    .romb-shared-transport .romb-filled-arrow > span { display:none!important; }
+    .romb-shared-transport .romb-filled-arrow .romb-arrow-fill { fill:#77ed91; stroke:none; }
+    .romb-shared-transport #romb-play .romb-arrow-fill { fill:#fff; }
+    .romb-shared-transport #romb-play .romb-pause-bars { display:none; fill:#fff; stroke:none; }
+    .romb-shared-transport #romb-play[aria-pressed="true"] .romb-arrow-fill { display:none; }
+    .romb-shared-transport #romb-play[aria-pressed="true"] .romb-pause-bars { display:block; }
+    .romb-shared-transport .romb-filled-arrow:not(#romb-play) .romb-diamond-outlines { stroke:#77ed91; }
     .romb-cycle-start { color: var(--cyan); }
     .romb-cycle-return { color: var(--romb-outline); }
     #romb-hub-transport .romb-frame-control { margin: 0; }
@@ -1269,7 +1276,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=125">Инструкция</a>
+      <a href="romb-instruction.html?v=126">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1278,7 +1285,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.198</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.199</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1908,25 +1915,27 @@
         role="group" aria-label="Фрактальный Маятник">
         <div class="romb-group-title" data-icon="△" title="Фрактальный Маятник">Фрактал</div>
         <button type="button" class="gz-hx" id="romb-fractal-upper" aria-pressed="false"
-          aria-label="Верхние треугольники" title="Отдельный Маятник в каждом треугольнике вершиной вверх">
+          aria-label="Верхние треугольники" title="Отдельный Маятник в каждом верхнем треугольнике, с достроенной нижней половиной собственного ромба">
           <span class="gz-nm">△ Верхние</span>
         </button>
         <button type="button" class="gz-hx" disabled aria-label="Нижние треугольники"
           title="Ход по треугольникам вершиной вниз пока недоступен">
           <span class="gz-nm">▽ Нижние</span>
         </button>
-        <label class="romb-setting romb-fractal-level" id="romb-fractal-level-label">
-          Уровень
-          <input id="romb-fractal-level" type="number" min="1" max="10" step="1" value="1" disabled
-            title="Уровень вложенности. Максимум зависит от высоты исходного треугольника.">
-        </label>
+        <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-skip-rows" id="romb-fractal-level-label" role="group" aria-label="Уровень фрактала">
+          <span class="gz-half gz-h0"><span class="gz-nm">Уровень</span></span>
+          <label class="gz-half gz-h1">
+            <input id="romb-fractal-level" type="number" min="1" max="10" step="1" value="1" disabled
+              aria-label="Уровень фрактала" title="Уровень вложенности. Максимум зависит от высоты исходного треугольника.">
+          </label>
+        </div>
         <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Подсветка и рамки треугольников">
           <button type="button" class="gz-half gz-h0" id="romb-fractal-flash" aria-pressed="false" disabled
             aria-label="Подсветка треугольников" title="Подсвечивать левый и правый проход каждого треугольника синим и жёлтым">
             <span class="gz-nm">Подсветка</span>
           </button>
           <button type="button" class="gz-half gz-h1" id="romb-fractal-frames" aria-pressed="false" disabled
-            aria-label="Рамки треугольников" title="Показывать две полные движущиеся рамки каждого треугольника: размер сохраняется, рамки выходят за исходный треугольник">
+            aria-label="Рамки треугольников" title="Показывать две полные движущиеся рамки каждого фрактального маятника, включая нижнюю половину ромба">
             <span class="gz-nm">Рамки</span>
           </button>
         </div>

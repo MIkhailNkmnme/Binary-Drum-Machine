@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.198 */
+/* Ромбовый Маятник v0.199 */
 (() => {
   "use strict";
 
@@ -206,7 +206,7 @@
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: false,
     lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
-    fractalUpper: false, fractalLevel: 1, fractalFlash: false};
+    fractalUpper: false, fractalRhombs: true, fractalLevel: 1, fractalFlash: false};
   const overviewContext = !hubFour ? overviewCanvas?.getContext("2d") : null;
   const storageKey = hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? "zerk_hub_rhomb_scene_settings" : "zerk_mayatnik_rhomb";
   const reloadKey = "zerk_mayatnik_rhomb_reload";
@@ -547,6 +547,7 @@
     options.vertexAntistep = !hubFour && saved.vertexAntistep === true;
     options.vertexBothSides = !hubFour && saved.vertexBothSides === true;
     options.fractalUpper = !hubFour && saved.fractalUpper === true;
+    options.fractalRhombs = saved.fractalRhombs !== false;
     options.fractalLevel = Number.isInteger(saved.fractalLevel) ? clamp(saved.fractalLevel, 1, 10) : 1;
     if (typeof saved.patternOnly !== "boolean") options.patternOnly = false;
     if (typeof saved.patternTransitions !== "boolean") options.patternTransitions = false;
@@ -855,7 +856,12 @@
     return options.fractalUpper || options.triangleOnly;
   }
 
+  function fractalTileHeight(radius, level = options.fractalLevel) {
+    return radius / 2 ** Math.min(level, 10, Math.floor(Math.log2(radius)));
+  }
+
   function rhombRows(radius = depth) {
+    if (options.fractalUpper) return radius + (options.fractalRhombs ? fractalTileHeight(radius) : 0);
     return upperTriangleOnly() ? radius : 2 * radius - Number(options.singleMiddleRow);
   }
 
@@ -1379,6 +1385,14 @@
     }
     if (triangleOnly) return;
 
+    drawLowerPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop,
+      {singleMiddleRow, lowerPairXor, zeroBottomTip});
+  }
+
+  function drawLowerPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop,
+      {singleMiddleRow = false, lowerPairXor = false, zeroBottomTip = false} = {}) {
+    const {W, val} = field;
+    const rows = 2 * depth - Number(singleMiddleRow);
     const shift = upperColumn - lowerColumn;
     const topRow = (upperTop + depth - 1) * W;
     const lowerRow = (lowerTop + depth) * W;
@@ -1560,7 +1574,7 @@
 
   function fractalLayout() {
     const level = fractalLevel();
-    if (fractalTiles?.depth === depth && fractalTiles.level === level) return fractalTiles;
+    if (fractalTiles?.depth === depth && fractalTiles.level === level && fractalTiles.rhombs === options.fractalRhombs) return fractalTiles;
     const positions = new Int16Array(2 * 3 ** level);
     let index = 0;
     function subdivide(center, top, height, remaining) {
@@ -1575,7 +1589,7 @@
       subdivide(center + half, top + half, half, remaining - 1);
     }
     subdivide(depth - 1, 0, depth, level);
-    fractalTiles = {depth, level, height: depth / 2 ** level, positions};
+    fractalTiles = {depth, level, rhombs: options.fractalRhombs, height: depth / 2 ** level, positions};
     return fractalTiles;
   }
 
@@ -1584,7 +1598,14 @@
     if (frame === 0) {
       MAYATNIK.cone(field, depth - 1, depth, null, undefined, null, undefined, mode);
       firstPaintedRow = 0;
-      endPaintedRow = depth;
+      endPaintedRow = field.H;
+      if (options.fractalRhombs) {
+        const {positions, height} = fractalLayout();
+        for (let i = 0; i < positions.length; i += 2) {
+          drawLowerPass(field, height, positions[i], positions[i], mode, positions[i + 1], positions[i + 1],
+            {lowerPairXor: options.lowerPairXor});
+        }
+      }
     } else {
       const layout = fractalLayout();
       if (layout.height > 1) advanceFractalTiles(layout, mode);
@@ -1610,6 +1631,13 @@
 
   function fractalPassPolygon(center, top, height, displacement, clipToTile = false) {
     const tip = center + 0.5, radius = height - 0.5;
+    if (options.fractalRhombs) {
+      if (!clipToTile) return [[tip + displacement, top], [tip + displacement + radius, top + height],
+        [tip + displacement, top + 2 * height], [tip + displacement - radius, top + height]];
+      const inset = height * Math.abs(displacement) / (2 * radius);
+      return [[tip + displacement / 2, top + inset], [tip + radius + Math.min(0, displacement), top + height],
+        [tip + displacement / 2, top + 2 * height - inset], [tip - radius + Math.max(0, displacement), top + height]];
+    }
     // Outlines show the whole moving triangle, with constant size.
     if (!clipToTile) return [
       [tip + displacement, top],
@@ -1629,23 +1657,27 @@
     const {W, val} = field;
     const reach = height - 1;
     const center = 2 * reach;
-    const scratch = layout.scratch ??= MAYATNIK.field(4 * reach + 1, height, "empty");
+    const rows = options.fractalRhombs ? 2 * height : height;
+    const scratch = layout.scratch ??= MAYATNIK.field(4 * reach + 1, rows, "empty");
     const work = scratch.val;
     const displacement = fractalPassOffset(height, frame - 1);
     for (let i = 0; i < positions.length; i += 2) {
       const x = positions[i], y = positions[i + 1];
       work.fill(-1);
-      // A tile reads its own previous bits. Trim the shifted pass when copying it back.
-      for (let row = 0; row < height; row++) {
-        const from = (y + row) * W + x - row;
-        const to = row * scratch.W + center - row;
-        for (let cell = 0; cell <= 2 * row; cell++) work[to + cell] = val[from + cell];
+      // Each tile owns the full diamond, including its narrowing lower half.
+      for (let row = 0; row < rows; row++) {
+        const radius = row < height ? row : rows - 1 - row;
+        const from = (y + row) * W + x - radius;
+        const to = row * scratch.W + center - radius;
+        for (let cell = 0; cell <= 2 * radius; cell++) work[to + cell] = val[from + cell];
       }
-      MAYATNIK.cone(scratch, center + displacement, height, null, undefined, null, undefined, mode);
-      for (let row = 0; row < height; row++) {
-        const left = Math.max(-row, displacement - row);
-        const right = Math.min(row, displacement + row);
-        const start = left + ((left - displacement + row) & 1);
+      drawPass(scratch, height, center + displacement, center + displacement, mode, 0, 0,
+        {triangleOnly: !options.fractalRhombs, lowerPairXor: options.lowerPairXor});
+      for (let row = 0; row < rows; row++) {
+        const radius = row < height ? row : rows - 1 - row;
+        const left = Math.max(-radius, displacement - radius);
+        const right = Math.min(radius, displacement + radius);
+        const start = left + ((left - displacement + radius) & 1);
         const origin = (y + row) * W + x;
         const sample = row * scratch.W + center;
         for (let cell = start; cell <= right; cell += 2) val[origin + cell] = work[sample + cell];
@@ -5420,6 +5452,7 @@
   }
 
   function validateFrameSettings(settings) {
+    if (settings) settings = {fractalRhombs: false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !validFraction(settings.widthFraction) || !validFraction(settings.heightFraction) ||
@@ -5432,8 +5465,9 @@
       throw new Error("Повреждены настройки поля опорного кадра.");
     }
     const vertex = !settings.fractalUpper && settings.vertexRoute !== "ordinary";
-    const rhombHeight = settings.triangleOnly || settings.fractalUpper ? settings.rows / 2
-      : settings.rows - Number(settings.singleMiddleRow);
+    const rhombHeight = settings.fractalUpper
+      ? settings.rows / 2 + (settings.fractalRhombs ? fractalTileHeight(settings.rows / 2, settings.fractalLevel) : 0)
+      : settings.triangleOnly ? settings.rows / 2 : settings.rows - Number(settings.singleMiddleRow);
     const dimensions = measureField({
       rows: settings.rows, widthChoice: settings.factor, heightChoice: settings.heightFactor,
       widthFraction: settings.widthFraction, heightFraction: settings.heightFraction,
@@ -5446,7 +5480,9 @@
   }
 
   function validateLibraryFrame(metadata) {
-    const scene = validateSharedScene({...metadata.scene});
+    const scene = validateSharedScene({...metadata.scene, settings: {...metadata.scene?.settings}});
+    // Older saved frames contain only the upper tiles; preserve their original dimensions.
+    scene.settings.fractalRhombs ??= false;
     const {width, height, motion, sliderMax, referenceLength, source, hub} = metadata;
     const dimensions = validateFrameSettings(scene.settings);
     function fitsAxis(actual, initial, open) {
@@ -5906,7 +5942,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "198");
+      url.searchParams.set("v", "199");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, lossless:video && exact?.lossless === true, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -6987,6 +7023,7 @@
   });
   fractalUpperButton?.addEventListener("click", () => {
     options.fractalUpper = !options.fractalUpper;
+    if (options.fractalUpper) options.fractalRhombs = true;
     save();
     reset();
   });
@@ -7531,56 +7568,8 @@
     horizontalMotion.value = "pendulum"; verticalMotion.value = "off";
   }
 
-  function publishTriangleSettings() {
-    const settings = JSON.parse(JSON.stringify(currentSettings()));
-    window.parent.postMessage({type:"zerk-hub-frame-library-triangle-settings", settings}, hubTargetOrigin);
-  }
-
-  if (hubScene) {
-    if (hubTriangleFeed) {
-      configureTriangleFeed();
-      sharedScene = null;
-    }
-    // A visible Hub iframe can play before its window load event.
-    hubActive = window.frameElement?.hidden === false;
-    const startFrame = Number(new URLSearchParams(location.search).get("startFrame"));
-    if (sharedScene && Number.isSafeInteger(startFrame) && startFrame > 0 && startFrame <= maxFrame) {
-      sharedScene.frame = startFrame;
-    }
-    document.documentElement.classList.add("romb-hub-scene");
-    const controls = byId("romb-hub-scene-controls");
-    const groups = byId("romb-hub-groups");
-    const hubSizePicker = root.querySelector('[data-romb-picker="romb-size"]');
-    groups.querySelector('[data-romb-group="view"] .romb-group-title').after(hubSizePicker);
-    mountSelectPicker(groups, '[data-romb-picker="romb-size"]', size, "Размер поля, N", value => {
-      if (recording || liveRecorder?.active || fieldResize || size.value === value) return;
-      resumeHubScene = false;
-      size.value = value;
-      size.dispatchEvent(new Event("change", {bubbles:true}));
-    });
-    moveZoomToView(groups.querySelector('[data-romb-group="view"]'));
-    groups.querySelector('[data-romb-group="view"]').append(byId("romb-vertex-flash-controls"));
-    const triangleToggle = document.createElement("button");
-    triangleToggle.type = "button";
-    triangleToggle.className = "gz-hx";
-    triangleToggle.id = "romb-triangle-overlay";
-    triangleToggle.setAttribute("aria-pressed", "false");
-    triangleToggle.title = "Добавить треугольники. Режим, поля 1–3, зеркало и палитра — в «Наложении» над полем. Пуск и пауза общие.";
-    const triangleLabel = document.createElement("span");
-    triangleLabel.className = "gz-nm"; triangleLabel.textContent = "Треугъ";
-    triangleToggle.append(triangleLabel);
-    groups.querySelector('[data-romb-group="view"]').append(triangleToggle);
-    triangleToggle.addEventListener("click", () => {
-      window.parent.postMessage({type: "zerk-hub-triangle-toggle"}, location.origin === "null" ? "*" : location.origin);
-    });
-    byId("romb-speed-caption").textContent = "Задержка";
-    speed.setAttribute("aria-label", "Задержка между шагами");
-    const hubPaint = groups.querySelector('[data-romb-group="paint"]');
-    hubPaint.append(...byId("romb-paint-group").querySelectorAll(":scope > :not(.romb-group-title)"), byId("romb-area-fill-controls"));
-    splitPaintPalette(groups);
-    mountSelectPicker(groups, '[data-romb-picker="romb-pattern-area"]', patternArea, "Область раскраски");
-    mountSelectPicker(groups, '[data-romb-picker="romb-area-fill-palette"]', areaFillPalette, "Палитра областей");
-    groups.querySelector('[data-romb-group="delay"]')?.remove();
+  function mountRhombTransport() {
+    frameControl.classList.add("romb-shared-transport");
     const speedTrack = speed.parentElement;
     speedTrack.classList.remove("gz-hx");
     speedTrack.append(speedValue);
@@ -7711,6 +7700,61 @@
     loopMenu.className = "romb-adjacent-menu";
     loopMenu.append(manualButton, loopButton);
     const footerSpeed = speed.closest(".romb-frame-speed");
+    return {transport, loopMenu, footerSpeed};
+  }
+
+  function publishTriangleSettings() {
+    const settings = JSON.parse(JSON.stringify(currentSettings()));
+    window.parent.postMessage({type:"zerk-hub-frame-library-triangle-settings", settings}, hubTargetOrigin);
+  }
+
+  if (hubScene) {
+    if (hubTriangleFeed) {
+      configureTriangleFeed();
+      sharedScene = null;
+    }
+    // A visible Hub iframe can play before its window load event.
+    hubActive = window.frameElement?.hidden === false;
+    const startFrame = Number(new URLSearchParams(location.search).get("startFrame"));
+    if (sharedScene && Number.isSafeInteger(startFrame) && startFrame > 0 && startFrame <= maxFrame) {
+      sharedScene.frame = startFrame;
+    }
+    document.documentElement.classList.add("romb-hub-scene");
+    const controls = byId("romb-hub-scene-controls");
+    const groups = byId("romb-hub-groups");
+    const hubSizePicker = root.querySelector('[data-romb-picker="romb-size"]');
+    groups.querySelector('[data-romb-group="view"] .romb-group-title').after(hubSizePicker);
+    mountSelectPicker(groups, '[data-romb-picker="romb-size"]', size, "Размер поля, N", value => {
+      if (recording || liveRecorder?.active || fieldResize || size.value === value) return;
+      resumeHubScene = false;
+      size.value = value;
+      size.dispatchEvent(new Event("change", {bubbles:true}));
+    });
+    moveZoomToView(groups.querySelector('[data-romb-group="view"]'));
+    groups.querySelector('[data-romb-group="view"]').append(byId("romb-vertex-flash-controls"));
+    const triangleToggle = document.createElement("button");
+    triangleToggle.type = "button";
+    triangleToggle.className = "gz-hx";
+    triangleToggle.id = "romb-triangle-overlay";
+    triangleToggle.setAttribute("aria-pressed", "false");
+    triangleToggle.title = "Добавить треугольники. Режим, поля 1–3, зеркало и палитра — в «Наложении» над полем. Пуск и пауза общие.";
+    const triangleLabel = document.createElement("span");
+    triangleLabel.className = "gz-nm"; triangleLabel.textContent = "Треугъ";
+    triangleToggle.append(triangleLabel);
+    groups.querySelector('[data-romb-group="view"]').append(triangleToggle);
+    triangleToggle.addEventListener("click", () => {
+      window.parent.postMessage({type: "zerk-hub-triangle-toggle"}, location.origin === "null" ? "*" : location.origin);
+    });
+    byId("romb-speed-caption").textContent = "Задержка";
+    speed.setAttribute("aria-label", "Задержка между шагами");
+    const hubPaint = groups.querySelector('[data-romb-group="paint"]');
+    hubPaint.append(...byId("romb-paint-group").querySelectorAll(":scope > :not(.romb-group-title)"), byId("romb-area-fill-controls"));
+    splitPaintPalette(groups);
+    mountSelectPicker(groups, '[data-romb-picker="romb-pattern-area"]', patternArea, "Область раскраски");
+    mountSelectPicker(groups, '[data-romb-picker="romb-area-fill-palette"]', areaFillPalette, "Палитра областей");
+    groups.querySelector('[data-romb-group="delay"]')?.remove();
+    controls.classList.add("romb-shared-transport");
+    const {transport, loopMenu, footerSpeed} = mountRhombTransport();
     const recordingGroup = byId("romb-live-controls");
     recordingGroup.dataset.rombExclusive = "true";
     recordingGroup.addEventListener("romb-group-open", () => {
@@ -7872,6 +7916,8 @@
     mountSelectPickers(root);
     byId("romb-paint-group").append(byId("romb-area-fill-controls"));
     if (!variantPane) mountCoinControls();
+    const {loopMenu} = mountRhombTransport();
+    frameControl.querySelector(".romb-frame-row").append(loopMenu);
     splitPaintPalette(byId("romb-controls"));
     mountPatternColorPickers(byId("romb-controls"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]");
