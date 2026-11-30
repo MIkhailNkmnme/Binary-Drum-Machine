@@ -1,4 +1,4 @@
-/* Раскраска Ромбового Маятника v0.017 */
+/* Раскраска Ромбового Маятника v0.018 */
 (() => {
   "use strict";
 
@@ -25,7 +25,7 @@
       {centerThroughCell = false, centerSideColumns = false} = {}) {
     const W = end - start;
     const marks = new Uint8Array(Math.ceil(W * H / 8));
-    let transitionColors;
+    let transitionColors, contactMarks;
     // Fractional positions pass through a cell. Integer positions lie on a seam.
     const centralAxis = centerThroughCell ? sourceWidth / 2 : Math.floor(sourceWidth / 2);
     const positions = [centralAxis];
@@ -163,8 +163,25 @@
       return marks;
     }
 
-    function axisContactsAfterGaps(values, firstRow = 0) {
-      const contactBits = new Set();
+    function axisContactsAfterGaps(values, firstRow = 0, mode = "patterns") {
+      contactMarks ??= new Uint8Array(marks.length);
+      contactMarks.fill(0);
+      // The accent can cover a whole large field; store one bit per cell.
+      const contactBits = {size: 0, has: index => hasMark(contactMarks, index)};
+      // Accent seeds use exactly the same connectivity as the base paint. Keep
+      // propagation inside its marked regions and preserve displayed seam copies.
+      const spread = regionPainter(values, mode === "patterns" ? "corners" : mode, firstRow, (column, row) => {
+        const index = row * W + column;
+        if (contactBits.has(index) || !areaMarked(marks, index, column, W, sourceWidth)) return false;
+        for (let copy = column % sourceWidth; copy < W; copy += sourceWidth) {
+          const copyIndex = row * W + copy;
+          if (!hasMark(contactMarks, copyIndex)) {
+            contactMarks[copyIndex >> 3] |= 1 << (copyIndex & 7);
+            contactBits.size++;
+          }
+        }
+        return true;
+      }, true);
       for (const {seeds} of axes) {
         const axisColumns = seeds.filter(column => column >= 0 && column < W);
         const onAxis = new Set(axisColumns);
@@ -194,13 +211,10 @@
               if (!alternate[bit] ||
                   !areaMarked(marks, row * W + column, column, W, sourceWidth) ||
                   !areaMarked(marks, row * W + neighbour, neighbour, W, sourceWidth)) continue;
-              // Color both the axis seed and its matching neighbour in this row.
-              // Keep all displayed copies of both source cells consistent.
-              for (const coloredColumn of [column, neighbour]) {
-                for (let copy = coloredColumn % sourceWidth; copy < W; copy += sourceWidth) {
-                  contactBits.add(row * W + copy);
-                }
-              }
+              // Continue from both contact cells through the full connected region,
+              // including matching cells farther down, not just the axis columns.
+              spread(column, row, bit);
+              spread(neighbour, row, bit);
             }
           }
         }

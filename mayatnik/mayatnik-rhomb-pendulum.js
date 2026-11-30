@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.194 */
+/* Ромбовый Маятник v0.195 */
 (() => {
   "use strict";
 
@@ -2879,7 +2879,7 @@
     const firstRow = options.patternExcludeTop ? Math.min(field.H, firstPaintedRow + patternSkipRows) : 0;
     const mode = patternArea?.value ?? "patterns";
     const area = painter.update(field.val, mode, firstRow);
-    const axis = patternThirdMode ? painter.axisContactsAfterGaps(field.val, firstRow) : null;
+    const axis = patternThirdMode ? painter.axisContactsAfterGaps(field.val, firstRow, mode) : null;
     if (!options.patternTransitions) return {area, axis, transitions: null};
     let repeatMarked;
     if (options.markRepeats) {
@@ -5697,7 +5697,7 @@
   }
 
   async function recordVideoInWorker(canvas, codec, destination) {
-    const worker = new Worker(new URL("mayatnik-rhomb-video-worker.js?v=116", location.href));
+    const worker = new Worker(new URL("mayatnik-rhomb-video-worker.js?v=117", location.href));
     let pending, closed = false;
     function close(error) {
       if (closed) return;
@@ -5738,7 +5738,7 @@
     }
     return {
       async add(time, duration) {
-        const picture = await createImageBitmap(canvas);
+        const picture = await createImageBitmap(canvas, codec.lossless ? {colorSpaceConversion:"none",premultiplyAlpha:"none"} : {});
         try { await request({type: "frame", picture, time, duration}, [picture]); }
         finally { picture.close(); }
       },
@@ -5763,7 +5763,9 @@
     let stream;
     try {
       if (destination) stream = await destination.createWritable();
-      const movie = await window.MayatnikVideoRender.recordCanvas(canvas, codec, stream);
+      const movie = codec.lossless
+        ? await window.MayatnikLosslessVideo.create(canvas,stream)
+        : await window.MayatnikVideoRender.recordCanvas(canvas, codec, stream);
       return {
         add: movie.add,
         async finish() {
@@ -5783,7 +5785,7 @@
     }
   }
 
-  function videoDescription(scene, start, end, stride, count, duration, geometry, filename, cropped) {
+  function videoDescription(scene, start, end, stride, count, duration, geometry, filename, cropped, lossless = false) {
     scene.frame = start;
     scene.lap = 0;
     let source;
@@ -5797,6 +5799,7 @@
       (cropped ? "Выбранная рамка" : "Поле") + " · " + geometry.width + " × " + geometry.height +
       " пикселей при масштабе 1/1." + (geometry.clipped ? " В кадре центральная часть области." : "") + "\n" +
       "Видео " + geometry.width + " × " + geometry.height + ", без добавленных полей, длительность " + formatVideoDuration(duration) + ", без звука.\n" +
+      (lossless ? "Без потерь: PNG-кадры RGB в MOV; без YUV 4:2:0. Нужен плеер с поддержкой PNG/MOV.\n" : "Видео с потерями: обычный браузерный кодек.\n") +
       "Файл " + filename + "\n\nСцена и настройки\n" + source + "\n\nЗеркалиус\nhttps://1001100.online/\n"
     ], {type: "text/plain;charset=utf-8"});
   }
@@ -5852,10 +5855,10 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "194");
+      url.searchParams.set("v", "195");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
-        exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
+        exact:!!exact, lossless:video && exact?.lossless === true, videoInset:exact?.inset ?? null, watermark:hubScene}));
       url.hash = hash.toString();
       const link = document.createElement("a");
       link.href = url.href;
@@ -5937,7 +5940,7 @@
     const button = byId("romb-assembly-start");
     const label = button.firstElementChild;
     const video = assemblyFormat === "video";
-    const formatName = video ? "видео 1/1" : "GIF";
+    let formatName = video ? "видео 1/1" : "GIF";
     document.documentElement.classList.add("romb-assembly-page");
     title.textContent = video ? "Сборка видео 1/1" : "Сборка GIF";
     document.title = title.textContent + " · Ромбовый Маятник";
@@ -5959,6 +5962,11 @@
       status.textContent = "Сборка недоступна · " + (error.message || String(error));
       return;
     }
+    if (video && plan.lossless === true) {
+      formatName = "видео без потерь";
+      title.textContent = "Сборка без потерь · MOV · 1/1";
+      document.title = title.textContent + " · Ромбовый Маятник";
+    }
     const rangeLabel = plan.range ? "Кадры " + plan.range.map(value => formatter.format(value)).join("–") : "Весь цикл";
     const {width, height, clipped} = plan.geometry;
     if (video) mountVideoFrameDiagram(width, height);
@@ -5977,16 +5985,18 @@
         ? "Длительность " + formatVideoDuration(videoDuration(plan.range, timing.stride, period, timing.frameDelay, timing.minimumVideoDuration))
         : "Длительность появится после расчёта цикла.";
     }
-    label.textContent = video ? "Собрать видео 1/1" : "Собрать GIF";
+    label.textContent = video ? (plan.lossless === true ? "Без потерь · MOV" : "Собрать видео 1/1") : "Собрать GIF";
     let codec;
     function ready(selectedCodec) {
       codec = selectedCodec;
-      status.textContent = "Готово к сборке.";
+      status.textContent = selectedCodec?.lossless
+        ? "PNG-кадры RGB без потерь в MOV. Файл может быть значительно больше MP4; нужен плеер с поддержкой PNG/MOV."
+        : "Готово к сборке.";
       button.disabled = false;
     }
     if (video) {
       status.textContent = "Проверка кодека…";
-      Promise.resolve().then(() => window.MayatnikVideoRender.canvasCodec(width, height)).then(ready).catch(error => {
+      Promise.resolve().then(() => plan.lossless === true ? window.MayatnikLosslessVideo.codec(width,height) : window.MayatnikVideoRender.canvasCodec(width, height)).then(ready).catch(error => {
         status.textContent = "Видео " + width + " × " + height + " в масштабе 1/1 недоступно · " +
           (error.message || String(error)) + ". Измените границы рамки; разрешение автоматически не меняется.";
       });
@@ -6012,7 +6022,7 @@
     const duration = Math.max(1, Math.round(frameDelay / 10));
     const gif = window.MayatnikGif;
     const prefix = coin ? "romb-moneta-" : "romb-mayatnik-";
-    const nameBase = prefix + (range ? range.join("-") : "cycle");
+    const nameBase = prefix + (range ? range.join("-") : "cycle") + (video && codec?.lossless ? "-lossless" : "");
     const defaultLabel = label.textContent;
     let writer, sink, stream, movie;
     try {
@@ -6114,7 +6124,7 @@
       if (video) {
         if (!range) scene.routes = [job.run.routeChanges, job.run.verticalRouteChanges, job.run.reversalChanges]
           .map(changes => [...changes]);
-        const description = videoDescription(scene, start, end, stride, count, totalVideoTime, geometry, name, cropped);
+        const description = videoDescription(scene, start, end, stride, count, totalVideoTime, geometry, name, cropped, codec?.lossless === true);
         const url = downloadFrameFile(description, name.replace(/\.[^.]+$/, "") + "-opisanie.txt");
         setTimeout(() => URL.revokeObjectURL(url), 60000);
       }
@@ -7091,6 +7101,7 @@
       byId("romb-live-wide").disabled = !!liveRecorder?.active;
       byId("romb-live-hide").disabled = !!liveRecorder?.active;
       byId("romb-record-exact").disabled = !!liveRecorder?.active;
+      byId("romb-record-lossless").disabled = !!liveRecorder?.active;
       syncEdgeButtons(); redraw();
     }
   });
@@ -7159,7 +7170,7 @@
     return true;
   }
   byId("romb-live-hide")?.addEventListener("click", hideLiveFrames);
-  byId("romb-record-exact")?.addEventListener("click", () => {
+  function startExactRecording(lossless = false) {
     if (liveRecorder?.active) return;
     const first = byId("romb-exact-first"), last = byId("romb-exact-last");
     const range = [first.valueAsNumber, last.valueAsNumber];
@@ -7169,8 +7180,10 @@
       return;
     }
     const inset = liveInsetBounds();
-    toggleRecording(false, true, {range, inset:inset ? {...inset} : null});
-  });
+    toggleRecording(false, true, {range, inset:inset ? {...inset} : null, lossless});
+  }
+  byId("romb-record-exact")?.addEventListener("click", () => startExactRecording());
+  byId("romb-record-lossless")?.addEventListener("click", () => startExactRecording(true));
   window.addEventListener("keydown", event => {
     if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
     if (hideLiveFrames()) { event.preventDefault(); event.stopImmediatePropagation(); }

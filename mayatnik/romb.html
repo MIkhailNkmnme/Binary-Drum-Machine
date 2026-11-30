@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.194</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.195</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -25,17 +25,18 @@
   <script defer src="mayatnik-gif.js?v=076"></script>
   <script defer src="vendor/mediabunny-1.65.0.min.js"></script>
   <script defer src="mayatnik-video-render.js?v=078"></script>
+  <script defer src="mayatnik-lossless-video.js?v=001"></script>
   <script defer src="mayatnik-cell-area.js?v=658"></script>
   <script defer src="mayatnik-rhomb-area-fill.js?v=005"></script>
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
-  <script defer src="mayatnik-rhomb-pattern-colors.js?v=017"></script>
+  <script defer src="mayatnik-rhomb-pattern-colors.js?v=018"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=092"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
   <script defer src="../_js/zerkalius-watermark.js?v=009"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=194"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=195"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -1247,6 +1248,7 @@
     .romb-strobe-frequency .gz-half:has([data-strobe-toggle]:active)::before { inset:3px; }
     .romb-strobe-selection { --cyan:var(--romb-group-color); }
     .romb-strobe-paint-inverted :is(#romb-vertex-overlay,#romb-fractal-overlay) { filter:invert(1); }
+    .romb-control-group :is(.gz-hx,.gz-half,.gz-nm,.gz-ic,.zgh-head,.zgh-title,input,select,summary,label) { font-size:11px!important; }
   </style>
 </head>
 <body>
@@ -1267,7 +1269,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=121">Инструкция</a>
+      <a href="romb-instruction.html?v=122">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1276,7 +1278,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.194</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.195</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1323,7 +1325,7 @@
             <div class="romb-route-options romb-color-options" role="group" aria-label="Общий третий цвет"></div>
           </details>
           <button type="button" class="gz-half" id="romb-pattern-colors-three" aria-pressed="false" aria-controls="romb-pattern-palette"
-            title="Чередовать основной цвет каждого бита с общим третьим цветом по участкам после разрывов"
+            title="Чередовать основной цвет каждого бита с общим третьим цветом; от контакта с осью окрашивать всю связанную область по выбранному правилу соприкосновения"
             aria-label="Чередование участков в три цвета"><span class="gz-nm">3 цв.</span></button>
           <details class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-axis-color>
             <summary class="gz-half gz-h1" title="Общий третий цвет" aria-label="Общий третий цвет"><span class="romb-color-swatch" aria-hidden="true"></span></summary>
@@ -1336,7 +1338,7 @@
             <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет 3 для нулей"></div>
           </details>
           <button type="button" class="gz-half" id="romb-pattern-colors-four" aria-pressed="false" aria-controls="romb-pattern-palette"
-            title="Чередовать участки: для 0 основной цвет и Цвет 3, для 1 основной цвет и Цвет 4"
+            title="Чередовать связанные области: для 0 основной цвет и Цвет 3, для 1 основной цвет и Цвет 4; учитывать выбранное правило соприкосновения"
             aria-label="Чередование участков в четыре цвета"><span class="gz-nm">4 цв.</span></button>
           <details id="romb-pattern-fourth-picker" class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-fourth-color>
             <summary class="gz-half gz-h1" title="Цвет 4 для единиц" aria-label="Цвет 4 для единиц"><span class="romb-color-swatch" aria-hidden="true"></span></summary>
@@ -1670,6 +1672,9 @@
           aria-label="Точная покадровая сборка видео 1/1">
           <span class="gz-ic" aria-hidden="true">▣</span><span class="gz-nm">Точно 1/1</span>
         </button>
+        <button type="button" class="gz-hx" id="romb-record-lossless"
+          title="Точная сборка 1/1 без потерь: PNG-кадры RGB в MOV. Нужен плеер с поддержкой PNG/MOV; размер файла больше MP4."
+          aria-label="Записать видео без потерь PNG/MOV"><span class="gz-ic" aria-hidden="true">▣</span><span class="gz-nm">Без потерь</span></button>
         <p id="romb-live-status" class="progress" role="status" style="max-width:240px;white-space:normal" hidden></p>
       </div>
       <div class="romb-control-group romb-gif-controls" data-romb-group="export" id="romb-gif-controls" role="group" aria-label="Сохранение PNG, GIF, видео 1/1 и ссылки">
