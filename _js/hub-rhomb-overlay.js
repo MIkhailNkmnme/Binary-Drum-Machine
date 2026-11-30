@@ -1,4 +1,4 @@
-/* Слой треугольников для Ромба v0.001 */
+/* Слой треугольников для Ромба v0.002 */
 (() => {
   'use strict';
   const frame = document.getElementById('hubRhombSceneFrame');
@@ -22,7 +22,7 @@
       layer.height = Math.max(1, Math.round(innerHeight * ratio));
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       context.imageSmoothingEnabled = false;
-      context.globalAlpha = .55;
+      context.globalAlpha = 1;
       const split = source.dataset.mode === 'split';
       const ids = split ? ['hubCones', 'hubPair', 'hubXor'] : ['hubBlend'];
       for (let i = 0; i < ids.length; i++) {

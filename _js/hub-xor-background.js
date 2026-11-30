@@ -1,4 +1,4 @@
-/* v21 · Ромб: общий пуск и публикация слоя треугольников. */
+/* v22 · Ромб: общий пуск и публикация слоя треугольников. */
 /* v19 (Хаб v0.478). Пинг-понг показывает и кадры ниже стартовых 8 — отскок
    доходит до центра, а не стоит на кадре 8.
    v18 (Хаб v0.477). Кнопка «Цикл / Край / Пинг»: старый сброс на 2047,
@@ -187,7 +187,10 @@
     } else measureSnapshot();
   }
   if (pauseButton) pauseButton.addEventListener('click', togglePause);
-  window.HubTrianglePlayback = {setPlaying(value) {
+  window.HubTrianglePlayback = {zoomBy(factor) {
+    view.zoom = Math.max(1, Math.min(64, view.zoom * factor));
+    changeView();
+  }, setPlaying(value) {
     if (!failed && paused === Boolean(value)) togglePause();
   }};
   syncPlayback();

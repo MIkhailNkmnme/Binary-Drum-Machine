@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.136 */
+/* Ромбовый Маятник v0.137 */
 (() => {
   "use strict";
 
@@ -14,6 +14,7 @@
   const overviewWindow = byId("romb-overview-window");
   const overviewButton = byId("romb-overview-toggle");
   const bitDigitsButton = byId("romb-bit-digits");
+  const bitPalette = [byId("romb-bit-zero"), byId("romb-bit-one")];
   const bitContoursButton = byId("romb-bit-contours");
   const cellContoursButton = byId("romb-cell-contours");
   const cellContourFilter = byId("romb-cell-contour-filter");
@@ -157,6 +158,7 @@
   const hubMode = query.get("hub");
   const hubFour = !inline && hubMode === "four";
   const hubScene = !inline && window.parent !== window && hubMode === "scene";
+  const hubTriangleFeed = hubScene && query.get("triangleLayer") === "1";
   const hubVisualDefaults = {patternColors: true, patternOnly: true, patternTransitions: true,
     patternArea: "sides", transitionLevels: 4, patternSideColumns: true,
     patternExcludeTop: false, patternSkipRows: 1, speed: 80,
@@ -170,13 +172,17 @@
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
     fractalUpper: false, fractalLevel: 1, fractalFlash: false};
   const overviewContext = !hubFour ? overviewCanvas?.getContext("2d") : null;
-  const storageKey = hubScene ? "zerk_hub_rhomb_scene_settings" : "zerk_mayatnik_rhomb";
+  const storageKey = hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? "zerk_hub_rhomb_scene_settings" : "zerk_mayatnik_rhomb";
   const reloadKey = "zerk_mayatnik_rhomb_reload";
   const mainTab = pairwiseLowerByDefault && window.parent === window && !assemblyFormat;
   const hubStepKey = "zerk_hub_four_step";
   const hubPlayButtons = hubFour ? [[-1, byId("romb-hub-play-back")], [1, byId("romb-hub-play-forward")]] : [];
   let hubRenderer, hubActive = false, hubAxes = false, hubVertical = false;
   let hubTriangles = false, triangleBitmap = null, triangleViewport = null, sentHubPlaying = null;
+  let rhombTriangleBitmap = null, feedBusy = false, feedDirty = false, feedPlaying = false;
+  let hubLayers = {rhomb:{enabled:true,alpha:1},triangle:{enabled:false,alpha:.55},compare:{enabled:false,alpha:.55}};
+  let hubLayerOrder = ["rhomb", "triangle", "compare"];
+  const layerBases = new WeakMap();
   let resumeHubScene = hubScene;
   const maxFrame = MayatnikEdgeFlow.MAX_FRAME;
   const shareCodeLimit = 400000;
@@ -310,6 +316,16 @@
       ? delay > 0 ? "≈ " + (1000 / delay).toLocaleString("ru-RU", {maximumFractionDigits: 1}) + " кадр/с" : "макс. кадр/с"
       : formatter.format(delay) + " мс";
     speed.setAttribute("aria-valuetext", delay + " миллисекунд между шагами");
+    positionSpeedLabel();
+  }
+
+  function positionSpeedLabel() {
+    if (!hubScene) return;
+    const width = speed.clientWidth, labelWidth = speedValue.offsetWidth;
+    const thumb = 5 + Math.max(0, width - 10) * (speed.valueAsNumber - Number(speed.min)) / Math.max(1, Number(speed.max) - Number(speed.min));
+    const left = thumb + 10 + labelWidth <= width ? thumb + 10 : thumb - 10 - labelWidth >= 0 ? thumb - 10 - labelWidth : null;
+    speedValue.style.left = (left ?? Math.max(0, (width - labelWidth) / 2)) + "px";
+    speedValue.style.top = left === null ? "-18px" : "50%";
   }
 
   function restoreMask(value, all) {
@@ -358,6 +374,11 @@
         if (typeof tone === "string" && /^#[0-9a-f]{6}$/i.test(tone)) input.value = tone;
       });
     }
+    bitPalette.forEach((input, bit) => {
+      const tone = saved.bitPalette?.[bit];
+      input.value = typeof tone === "string" && /^#[0-9a-f]{6}$/i.test(tone) ? tone : input.defaultValue;
+      root.style.setProperty(bit ? "--romb-one" : "--romb-zero", input.value);
+    });
     for (const [inputs, defaults, tones] of [
       [transitionPalette, transitionPaletteDefaults, saved.transitionPalette ?? saved.patternPalette],
       [diagonalPalette, diagonalPaletteDefaults, saved.diagonalPalette],
@@ -433,6 +454,7 @@
       jointRoute: jointRoute?.value || "cw", rememberedModes: {...rememberedModes},
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
+      bitPalette: bitPalette.map(input => input.value),
       areaFillThreshold, areaFillPalette: areaFillPalette?.value,
       transitionPalette: transitionPalette.map(input => input.value),
       patternSkipRows, transitionLevels,
@@ -2664,6 +2686,7 @@
     context.putImageData(pixels, 0, 0);
     if (!fillOnly) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
     triangleViewport = {x, y, scale, width: w, height: h};
+    if (hubTriangleFeed) publishTriangleLayer();
     paintTriangleLayer(context);
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
     paintFractalFlash(raster, scale, w, h, rect);
@@ -2675,14 +2698,42 @@
   }
 
   function paintTriangleLayer(target, job = null) {
-    if (!hubTriangles || !triangleBitmap || !triangleViewport) return;
-    target.save(); target.imageSmoothingEnabled = false;
+    if (!hubScene || hubTriangleFeed || !triangleViewport) return;
+    if (hubLayers.rhomb.enabled && hubLayers.rhomb.alpha === 1 && !hubLayers.triangle.enabled && !hubLayers.compare.enabled) return;
+    let base = layerBases.get(target);
+    if (!base) { base = document.createElement("canvas"); layerBases.set(target, base); }
+    if (base.width !== target.canvas.width) base.width = target.canvas.width;
+    if (base.height !== target.canvas.height) base.height = target.canvas.height;
+    const baseContext = base.getContext("2d");
+    baseContext.clearRect(0, 0, base.width, base.height); baseContext.drawImage(target.canvas, 0, 0);
+    target.save(); target.setTransform(1, 0, 0, 1, 0, 0); target.imageSmoothingEnabled = false;
+    target.clearRect(0, 0, target.canvas.width, target.canvas.height);
     const box = triangleViewport;
     const factor = job ? job.scale / box.scale : 1;
     const x = job ? job.x - box.x * factor : 0;
     const y = job ? job.y - box.y * factor : 0;
-    target.drawImage(triangleBitmap, x, y, box.width * factor, box.height * factor);
+    for (const id of hubLayerOrder) {
+      const layer = hubLayers[id];
+      if (!layer?.enabled) continue;
+      target.globalAlpha = layer.alpha;
+      if (id === "rhomb") target.drawImage(base, 0, 0);
+      else {
+        const bitmap = id === "triangle" ? rhombTriangleBitmap : triangleBitmap;
+        if (bitmap) target.drawImage(bitmap, x, y, box.width * factor, box.height * factor);
+      }
+    }
     target.restore();
+  }
+
+  async function publishTriangleLayer() {
+    feedDirty = true;
+    if (feedBusy || !hubActive) return;
+    feedDirty = false; feedBusy = true;
+    try {
+      const bitmap = await createImageBitmap(canvas);
+      if (hubActive) window.parent.postMessage({type:"zerk-hub-layer-frame",bitmap}, location.origin === "null" ? "*" : location.origin, [bitmap]);
+      else bitmap.close();
+    } finally { feedBusy = false; if (feedDirty && hubActive) redraw(); }
   }
 
   function paintFractalFlash({x, y}, scale, width, height, rect) {
@@ -3317,6 +3368,18 @@
       const left = candidates.find(fits);
       inlineValue.style.left = (left ?? clamp(actualX - labelWidth / 2, 0, Math.max(0, width - labelWidth))) + "px";
       inlineValue.style.setProperty("--frame-label-top", left === undefined ? "-20px" : "50%");
+      const targetValue = byId("romb-frame-target-value");
+      targetValue.hidden = seekTarget === null || seekTarget === frame;
+      if (!targetValue.hidden) {
+        targetValue.textContent = formatter.format(seekTarget);
+        const targetWidth = targetValue.textContent.length * 8 + 8;
+        const targetLeft = targetX + 10 + targetWidth <= width ? targetX + 10 : Math.max(0, targetX - 10 - targetWidth);
+        targetValue.style.left = targetLeft + "px";
+        const labelLeft = left ?? clamp(actualX - labelWidth / 2, 0, Math.max(0, width - labelWidth));
+        const overlaps = left !== undefined && targetLeft < labelLeft + labelWidth + 4 && targetLeft + targetWidth > labelLeft - 4;
+        targetValue.style.top = overlaps ? "-18px" : "50%";
+      }
+      positionSpeedLabel();
       track.style.setProperty("--frame-actual", actual + "%");
       track.style.setProperty("--frame-pending-from", Math.min(actual, target) + "%");
       track.style.setProperty("--frame-pending-to", Math.max(actual, target) + "%");
@@ -3944,6 +4007,7 @@
     }
     const info = byId("romb-frame-info-toggle");
     if (info && info.parentElement !== target) target.append(info);
+    target.append(byId("romb-bit-palette"));
   }
 
   // The exporter advances a private field in synchronous slices. The live run
@@ -4335,7 +4399,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "139");
+      url.searchParams.set("v", "140");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4700,7 +4764,7 @@
     if (fieldResize) return;
     const status = exact ? byId("romb-live-status") : coin ? byId("romb-record-status-coin") : gifStatus;
     status.hidden = false;
-    if (hubTriangles) {
+    if (hubTriangles || hubLayers.triangle.enabled || !hubLayers.rhomb.enabled || hubLayers.rhomb.alpha !== 1) {
       status.textContent = "Треугольники доступны в живой записи. Для точной сборки отключите «Треугъ» в «Вид».";
       return;
     }
@@ -4734,7 +4798,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "139");
+      url.searchParams.set("v", "140");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -5666,6 +5730,10 @@
   });
   for (const input of [...diagonalPalette, ...contourPalette]) input.addEventListener("change", updateContourView);
   squareButton?.addEventListener("click", () => toggleSquare());
+  bitPalette.forEach((input, bit) => input.addEventListener("input", () => {
+    root.style.setProperty(bit ? "--romb-one" : "--romb-zero", input.value);
+    save(); redraw();
+  }));
   fractalUpperButton?.addEventListener("click", () => {
     options.fractalUpper = !options.fractalUpper;
     save();
@@ -6090,6 +6158,12 @@
   }
 
   if (hubScene) {
+    if (hubTriangleFeed) {
+      options.triangleOnly = true; options.triangleSide = "both"; options.fractalUpper = false;
+      options.square = false; options.vertexRoute = "ordinary";
+      horizontalMotion.value = "pendulum"; verticalMotion.value = "off";
+      sharedScene = null;
+    }
     // A visible Hub iframe can play before its window load event.
     hubActive = window.frameElement?.hidden === false;
     const startFrame = Number(new URLSearchParams(location.search).get("startFrame"));
@@ -6105,7 +6179,7 @@
     triangleToggle.className = "gz-hx";
     triangleToggle.id = "romb-triangle-overlay";
     triangleToggle.setAttribute("aria-pressed", "false");
-    triangleToggle.title = "Наложить треугольники: режим, поля 1–3, зеркало и палитра — в меню справа вверху. Пуск и пауза общие с Ромбом.";
+    triangleToggle.title = "Добавить треугольники. Режим, поля 1–3, зеркало и палитра — в «Наложении» над полем. Пуск и пауза общие.";
     const triangleLabel = document.createElement("span");
     triangleLabel.className = "gz-nm"; triangleLabel.textContent = "Треугъ";
     triangleToggle.append(triangleLabel);
@@ -6129,6 +6203,10 @@
     frameProgress.setAttribute("aria-hidden", "true");
     frameSlider.before(frameProgress);
     frameSlider.parentElement.append(inlineFrame);
+    const targetFrame = document.createElement("span");
+    targetFrame.id = "romb-frame-target-value"; targetFrame.className = "romb-slider-value"; targetFrame.hidden = true;
+    targetFrame.title = "Заданный кадр"; targetFrame.setAttribute("aria-hidden", "true");
+    frameSlider.parentElement.append(targetFrame);
     const transport = play.closest(".romb-play-reset");
     transport.classList.remove("gz-hx", "gz-pair", "gz-split", "romb-step-pair");
     for (const button of [play, byId("romb-reset")]) {
@@ -6143,6 +6221,12 @@
       for (const points of ["18,1 35,18 18,35 1,18", "18,5 31,18 18,31 5,18"]) {
         const polygon = document.createElementNS(ns, "polygon");
         polygon.setAttribute("points", points); polygon.setAttribute("vector-effect", "non-scaling-stroke"); svg.append(polygon);
+      }
+      if (button !== byId("romb-reset")) {
+        button.classList.add("romb-filled-arrow");
+        const fill = document.createElementNS(ns, "polygon");
+        fill.setAttribute("points", button === backButton || button === stepMinus ? "18,7 18,29 7,18" : "18,7 29,18 18,29");
+        fill.setAttribute("class", "romb-arrow-fill"); svg.append(fill);
       }
       button.prepend(svg);
     }
@@ -6170,6 +6254,24 @@
     });
     window.addEventListener("message", event => {
       if (event.source !== window.parent || event.origin !== location.origin) return;
+      if (event.data?.type === "zerk-hub-view") {
+        if (typeof event.data.zen === "boolean") document.documentElement.classList.toggle("romb-hub-zen", event.data.zen);
+        if ([1.3, 1 / 1.3].includes(event.data.factor)) {
+          zoomMode = "plain"; zoomBy(event.data.factor); save();
+        }
+        redraw(); return;
+      }
+      if (hubTriangleFeed && event.data?.type === "zerk-hub-triangle-layer") {
+        hubActive = event.data.active === true; feedPlaying = event.data.playing === true;
+        const length = event.data.length;
+        if (["1", "1.5", "2", "4", "8", "unlimited"].includes(length) && width.value !== length) {
+          chooseFieldDimension("x", length).then(() => { if (playing !== (feedPlaying && hubActive)) togglePlay(); redraw(); });
+        } else if (playing !== (feedPlaying && hubActive)) togglePlay();
+        redraw(); return;
+      }
+      if (event.data?.type === "zerk-hub-rhomb-layer-frame") {
+        rhombTriangleBitmap?.close(); rhombTriangleBitmap = event.data.bitmap; redraw(); return;
+      }
       if (event.data?.type === "zerk-hub-triangle-frame") {
         if (!hubTriangles) { event.data.bitmap?.close(); return; }
         triangleBitmap?.close(); triangleBitmap = event.data.bitmap;
@@ -6181,6 +6283,9 @@
         return;
       }
       if (event.data?.type !== "zerk-hub-rhomb-scene") return;
+      if (event.data.layers) hubLayers = event.data.layers;
+      if (event.data.order) hubLayerOrder = event.data.order;
+      if (!hubLayers.triangle.enabled) { rhombTriangleBitmap?.close(); rhombTriangleBitmap = null; }
       hubTriangles = event.data.triangles === true;
       triangleToggle.setAttribute("aria-pressed", String(hubTriangles));
       if (!hubTriangles) { triangleBitmap?.close(); triangleBitmap = null; }
@@ -6199,6 +6304,12 @@
       if (event.key === "Escape" && !event.defaultPrevented) {
         window.parent.postMessage({type: "zerk-hub-rhomb-scene-close"}, location.origin === "null" ? "*" : location.origin);
       }
+    });
+    root.addEventListener("mousedown", event => { if (event.button === 1) event.preventDefault(); });
+    root.addEventListener("auxclick", event => {
+      if (event.button !== 1) return;
+      event.preventDefault();
+      window.parent.postMessage({type:"zerk-hub-zen-toggle"}, location.origin === "null" ? "*" : location.origin);
     });
   } else if (!hubFour) {
     moveZoomToView(byId("romb-field-view-group"));

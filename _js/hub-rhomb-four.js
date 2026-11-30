@@ -1,132 +1,117 @@
 (() => {
   'use strict';
-  /* Сцены Хаба v0.042 */
-  const scenes = [...document.querySelectorAll('#hubSceneButtons [data-hub-scene]')];
+  /* Слои Хаба v0.043 */
   const rhomb = document.getElementById('hubRhombSceneFrame');
+  const triangle = document.getElementById('hubTriangleLayerFrame');
   const sceneLink = document.getElementById('hubRhombSceneLink');
-  const mode = document.getElementById('hubFourTriangles');
-  const colours = document.getElementById('hubFourAxisColour');
-  const direction = document.getElementById('hubFourVertical');
-  const frame = document.getElementById('hubFourFrame');
-  const original = document.getElementById('hubXorBackground');
-  const pause = document.getElementById('hubComparePause');
-  const compareZen = document.getElementById('hubCompareZen');
-  const toolsHandle = document.querySelector('#hubCompareViewDrawer > .hubCompareHandle');
-  const compareToolsTitle = toolsHandle?.title;
-  const compareToolsLabel = toolsHandle?.getAttribute('aria-label');
-  const fourToolsLabel = 'Четыре треугольника: цвет осей и движение';
-  const fourKey = 'zerk_hub_four_triangles';
-  const sceneKey = 'zerk_hub_active_scene';
-  const query = new URLSearchParams(location.search);
-  let scene = 'rhomb', axes = false, vertical = false, pausedOriginal = false;
-  let triangles = false, rhombPlaying = false;
-  let wasEmbedded = false;
-
+  const buttons = [...document.querySelectorAll('#hubSceneButtons [data-hub-scene]')];
+  const panel = document.getElementById('hubLayersPanel'), toggle = document.getElementById('hubLayersToggle');
+  const rows = document.getElementById('hubLayerRows'), lengths = document.getElementById('hubTriangleLengths');
+  const names = {rhomb:'Ромб', triangle:'Треуг-Р', compare:'Треугъ'};
+  const key = 'zerk_hub_layers_v1', targetOrigin = location.origin === 'null' ? '*' : location.origin;
+  const state = {order:['rhomb','triangle','compare'], layers:{rhomb:{enabled:true,alpha:1},triangle:{enabled:false,alpha:.55},compare:{enabled:false,alpha:.55}}, length:'2'};
+  let playing = false, zen = false;
   try {
-    const saved = JSON.parse(localStorage.getItem(fourKey));
-    axes = saved?.axes === true;
-    vertical = saved?.vertical === true;
-    const chosen = localStorage.getItem(sceneKey);
-    triangles = localStorage.getItem('zerk_hub_rhomb_triangles') === 'on';
-    if (scenes.some(button => button.dataset.hubScene === chosen)) scene = chosen;
-  } catch { /* Keep the default scene. */ }
-
-  if (query.has('scene')) scene = 'compare';
-  if (query.get('four') === 'axes' || query.get('four') === 'vertical') {
-    scene = 'four';
-    axes = true;
-    if (query.get('four') === 'vertical') vertical = true;
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (saved) {
+      for (const id of Object.keys(names)) {
+        state.layers[id].enabled = saved.layers?.[id]?.enabled === true;
+        const alpha = saved.layers?.[id]?.alpha;
+        if (Number.isFinite(alpha)) state.layers[id].alpha = Math.max(0,Math.min(1,alpha));
+      }
+      if (saved.order?.length === 3 && new Set(saved.order).size === 3 && saved.order.every(id => Object.hasOwn(names,id))) state.order = saved.order;
+      if (['1','1.5','2','4','8','unlimited'].includes(saved.length)) state.length = saved.length;
+    } else state.layers.compare.enabled = localStorage.getItem('zerk_hub_rhomb_triangles') === 'on';
+  } catch { /* Optional preferences. */ }
+  if (new URLSearchParams(location.search).has('scene')) {state.layers.rhomb.enabled=false;state.layers.compare.enabled=true;}
+  function save() { try { localStorage.setItem(key,JSON.stringify(state)); } catch { /* Optional preferences. */ } }
+  function send(view,message,transfer=[]) { if(view.hasAttribute('src')) view.contentWindow?.postMessage(message,targetOrigin,transfer); }
+  function sourceUrl(feed=false) {
+    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','140');
+    if(feed) url.searchParams.set('triangleLayer','1'); else url.searchParams.set('startFrame','500');
+    return url.href;
   }
-
-  function send(view, message) {
-    if (view.hasAttribute('src')) view.contentWindow?.postMessage(message, location.origin === 'null' ? '*' : location.origin);
+  const rowElements = new Map();
+  for (const id of Object.keys(names)) {
+    const row=document.createElement('div');row.className='hubLayerRow';
+    const enabled=document.createElement('button');enabled.type='button';enabled.textContent=names[id];enabled.title='Включить или выключить слой';
+    enabled.addEventListener('click',()=>changeLayer(id));
+    const alpha=document.createElement('input');alpha.type='range';alpha.min='0';alpha.max='100';alpha.step='1';alpha.setAttribute('aria-label','Непрозрачность: '+names[id]);
+    const number=document.createElement('output');
+    alpha.addEventListener('input',()=>{state.layers[id].alpha=Number(alpha.value)/100;sync();save();});
+    row.append(enabled,alpha,number);
+    for(const [delta,glyph,label] of [[-1,'↓','Опустить слой'],[1,'↑','Поднять слой']]) {
+      const button=document.createElement('button');button.type='button';button.textContent=glyph;button.title=label;
+      button.addEventListener('click',()=>{const from=state.order.indexOf(id),to=from+delta;if(to<0||to>=3)return;[state.order[from],state.order[to]]=[state.order[to],state.order[from]];sync();save();});
+      row.append(button);
+    }
+    rowElements.set(id,{row,enabled,alpha,number}); rows.append(row);
   }
-
-  function sync() {
-    const fourOpen = scene === 'four';
-    const rhombOpen = scene === 'rhomb';
-    const embedded = fourOpen || rhombOpen;
-    rhomb.hidden = !rhombOpen;
-    frame.hidden = !fourOpen;
-    document.body.classList.toggle('hub-four-active', fourOpen);
-    document.body.classList.toggle('hub-rhomb-active', rhombOpen);
-    window.ZerkaliusWatermark.mount(document.getElementById('hubWatermark'), rhombOpen ? 'РОМБ-МАЯТНКЪ' : '');
-    for (const button of scenes) {
-      const active = button.dataset.hubScene === scene;
-      button.setAttribute('aria-pressed', String(active));
-    }
-    if (toolsHandle) {
-      toolsHandle.title = fourOpen ? fourToolsLabel : compareToolsTitle;
-      toolsHandle.setAttribute('aria-label', fourOpen ? fourToolsLabel : compareToolsLabel);
-    }
-    mode.setAttribute('aria-pressed', String(fourOpen));
-    mode.classList.toggle('gz-on', fourOpen);
-    colours.setAttribute('aria-pressed', String(fourOpen && axes));
-    direction.setAttribute('aria-pressed', String(fourOpen && vertical));
-    if (fourOpen && !frame.hasAttribute('src')) frame.src = 'mayatnik/romb.html?hub=four&v=139';
-    if (rhombOpen && !rhomb.hasAttribute('src')) {
-      const url = new URL(sceneLink.href);
-      url.searchParams.set('hub', 'scene');
-      url.searchParams.set('startFrame', '500');
-      url.searchParams.set('v', '139');
-      rhomb.src = url.href;
-    }
-    if (embedded && !wasEmbedded) pausedOriginal = original.dataset.paused === 'false';
-    window.HubRhombTriangles?.setActive(rhombOpen && triangles, rhombPlaying);
-    if (embedded && !(rhombOpen && triangles) && !pause.disabled && original.dataset.paused === 'false') {
-      pause.click();
-    }
-    if (!embedded && pausedOriginal) {
-      if (original.dataset.paused === 'true') pause.click();
-      pausedOriginal = false;
-    }
-    wasEmbedded = embedded;
-    send(frame, {type: 'zerk-hub-four', active: fourOpen, axes, vertical});
-    send(rhomb, {type: 'zerk-hub-rhomb-scene', active: rhombOpen, triangles});
+  for(const [value,label] of [['1','N−1'],['1.5','1,5N'],['2','2N−1'],['4','4N−1'],['8','8N−1'],['unlimited','∞']]) {
+    const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.length=value;
+    button.title='Длина горизонтального поля и хода треугольника: '+label;
+    button.addEventListener('click',()=>{state.length=value;sync();save();});lengths.append(button);
   }
-
-  function choose(value) {
-    if (scene !== value) document.dispatchEvent(new Event('hubSceneChange'));
-    scene = value;
-    sync();
-    try {
-      localStorage.setItem(sceneKey, scene);
-      localStorage.setItem(fourKey, JSON.stringify({open: scene === 'four', axes, vertical}));
-    } catch { /* Optional preferences. */ }
+  // Keep the original controls and listeners; only place them in the common layer menu.
+  const settings=document.getElementById('hubTriangleSettings');
+  for(const child of [...document.getElementById('hubCompareViewMenu').children]) {
+    if(child.id.startsWith('hubFour') || ['hubCompareCounts','hubCompareAreas','hubCompareEvents'].includes(child.id)) continue;
+    settings.append(child);
   }
-
-  for (const button of scenes) button.addEventListener('click', () => {
-    const next = button.dataset.hubScene;
-    if (next === 'compare' && document.body.classList.contains('hubCompareZen')) compareZen?.click();
-    choose(next);
-  });
-  mode.addEventListener('click', () => choose(scene === 'four' ? 'compare' : 'four'));
-  colours.addEventListener('click', () => {
-    axes = scene !== 'four' || !axes;
-    choose('four');
-  });
-  direction.addEventListener('click', () => {
-    vertical = scene !== 'four' || !vertical;
-    choose('four');
-  });
-  frame.addEventListener('load', sync);
-  rhomb.addEventListener('load', () => { sync(); window.HubRhombTriangles?.update(); });
-  window.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !event.defaultPrevented && scene !== 'compare') choose('compare');
-  });
-  window.addEventListener('message', event => {
-    if (event.origin !== location.origin) return;
-    if (event.source === rhomb.contentWindow && event.data?.type === 'zerk-hub-triangle-toggle') {
-      triangles = !triangles;
-      try { localStorage.setItem('zerk_hub_rhomb_triangles', triangles ? 'on' : 'off'); } catch { /* Optional preference. */ }
-      sync();
+  function changeLayer(id){state.layers[id].enabled=!state.layers[id].enabled;sync();save();}
+  function syncPlayback(){
+    window.HubRhombTriangles?.setActive(state.layers.compare.enabled,playing);
+    window.HubTrianglePlayback?.setPlaying(playing&&state.layers.compare.enabled);
+    send(triangle,{type:'zerk-hub-triangle-layer',active:state.layers.triangle.enabled,playing:playing&&state.layers.triangle.enabled,length:state.length});
+  }
+  function sync(){
+    document.body.classList.add('hub-rhomb-active');rhomb.hidden=false;
+    document.getElementById('hubFourFrame').hidden=true;
+    if(!rhomb.hasAttribute('src'))rhomb.src=sourceUrl();
+    if(state.layers.triangle.enabled&&!triangle.hasAttribute('src'))triangle.src=sourceUrl(true);
+    for(const button of buttons)button.setAttribute('aria-pressed',String(state.layers[button.dataset.hubScene].enabled));
+    for(const id of state.order){
+      const item=rowElements.get(id),layer=state.layers[id];
+      item.enabled.setAttribute('aria-pressed',String(layer.enabled));item.alpha.value=String(Math.round(layer.alpha*100));item.number.textContent=item.alpha.value+'%';
+      item.row.style.order=String(state.order.indexOf(id));
+      item.row.children[3].disabled=state.order.indexOf(id)===0;item.row.children[4].disabled=state.order.indexOf(id)===2;
     }
-    if (event.source === rhomb.contentWindow && event.data?.type === 'zerk-hub-rhomb-transport') {
-      rhombPlaying = event.data.playing === true;
-      window.HubRhombTriangles?.setActive(scene === 'rhomb' && triangles, rhombPlaying);
+    for(const button of lengths.children)button.setAttribute('aria-pressed',String(button.dataset.length===state.length));
+    send(rhomb,{type:'zerk-hub-rhomb-scene',active:true,triangles:state.layers.compare.enabled,layers:state.layers,order:state.order});
+    syncPlayback();
+  }
+  for(const button of buttons)button.addEventListener('click',()=>changeLayer(button.dataset.hubScene));
+  toggle.addEventListener('click',()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));});
+  function setZen(value){
+    zen=value;document.body.classList.toggle('hubLayerZen',zen);
+    document.dispatchEvent(new Event('hubSceneChange'));
+    const button=document.querySelector('[data-hub-view="zen"]');button.setAttribute('aria-pressed',String(zen));button.title=zen?'Выйти из дзена':'Включить дзен';button.setAttribute('aria-label',button.title);
+    send(rhomb,{type:'zerk-hub-view',zen});
+  }
+  for(const button of document.querySelectorAll('#hubSceneViewButtons button')) {
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 44 44');svg.setAttribute('aria-hidden','true');
+    for(const points of ['22,1 43,22 22,43 1,22','22,5 39,22 22,39 5,22']){const p=document.createElementNS(svg.namespaceURI,'polygon');p.setAttribute('points',points);svg.append(p);}button.prepend(svg);
+    button.addEventListener('click',()=>{
+      if(button.dataset.hubView==='zen'){setZen(!zen);return;}
+      const factor=button.dataset.hubView==='plus'?1.3:1/1.3;
+      send(rhomb,{type:'zerk-hub-view',factor});send(triangle,{type:'zerk-hub-view',factor});
+      if(state.layers.compare.enabled)window.HubTrianglePlayback?.zoomBy(factor);
+    });
+  }
+  window.addEventListener('keydown',event=>{if(event.key==='Escape'){setZen(false);panel.hidden=true;toggle.setAttribute('aria-expanded','false');}});
+  window.addEventListener('message',event=>{
+    if(event.origin!==location.origin)return;
+    if(event.source===triangle.contentWindow&&event.data?.type==='zerk-hub-layer-frame') {
+      if(state.layers.triangle.enabled)send(rhomb,{type:'zerk-hub-rhomb-layer-frame',bitmap:event.data.bitmap},[event.data.bitmap]);else event.data.bitmap?.close();
+      return;
     }
-    if (scene === 'four' && event.source === frame.contentWindow && event.data?.type === 'zerk-hub-four-close') choose('compare');
-    if (scene === 'rhomb' && event.source === rhomb.contentWindow && event.data?.type === 'zerk-hub-rhomb-scene-close') choose('compare');
+    if(event.source!==rhomb.contentWindow)return;
+    if(event.data?.type==='zerk-hub-triangle-toggle')changeLayer('compare');
+    if(event.data?.type==='zerk-hub-zen-toggle')setZen(!zen);
+    if(event.data?.type==='zerk-hub-rhomb-scene-close')setZen(false);
+    if(event.data?.type==='zerk-hub-rhomb-transport'){playing=event.data.playing===true;syncPlayback();}
   });
+  rhomb.addEventListener('load',()=>{sync();setZen(zen);window.HubRhombTriangles?.update();});
+  triangle.addEventListener('load',syncPlayback);
   sync();
 })();

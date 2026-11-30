@@ -1,4 +1,4 @@
-/* Хаб и Ромб · 8-bit Operator и ромбовые бегунки v0.001 */
+/* Хаб и Ромб · 8-bit Operator и ромбовые бегунки v0.002 */
 @font-face{font-family:"BitByte Operator";src:url("../bit-byte/fonts/bitbyte-operator-regular.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap}
 @font-face{font-family:"BitByte Operator";src:url("../bit-byte/fonts/bitbyte-operator-bold.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap}
 html body,html body *{font-family:"BitByte Operator",monospace!important}
@@ -17,3 +17,9 @@ input[type="range"]::-moz-range-thumb{
 .hubAutoTrack input[type="range"]::-webkit-slider-thumb{width:24px!important;background:transparent!important;clip-path:none!important}
 .hubAutoTrack input[type="range"]::-moz-range-thumb{width:24px!important;background:transparent!important;clip-path:none!important}
 #hubZoom .hub-auto-turn{width:10px;height:28px;top:8px;font-size:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+
+/* The small square diamond shares the horizontal centre of the rail. */
+input[type="range"]::-webkit-slider-thumb{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 28'%3E%3Cpath d='M5 9 10 14 5 19 0 14Z' fill='%230d2530' stroke='%23efffff' stroke-width='.7'/%3E%3C/svg%3E")!important;background-size:100% 100%!important;background-position:center!important}
+input[type="range"]::-moz-range-thumb{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 28'%3E%3Cpath d='M5 9 10 14 5 19 0 14Z' fill='%230d2530' stroke='%23efffff' stroke-width='.7'/%3E%3C/svg%3E")!important;background-size:100% 100%!important;background-position:center!important}
+.hubAutoTrack input[type="range"]::-webkit-slider-thumb{background-image:none!important}
+.hubAutoTrack input[type="range"]::-moz-range-thumb{background-image:none!important}
