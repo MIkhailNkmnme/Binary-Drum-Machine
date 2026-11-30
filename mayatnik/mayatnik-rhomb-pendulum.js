@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.185 */
+/* Ромбовый Маятник v0.186 */
 (() => {
   "use strict";
 
@@ -372,7 +372,6 @@
 
   function mountSliderOutline(slider) {
     const track = slider.parentElement;
-    const gradient = slider.id + "-outline-gradient";
     const clip = slider.id + "-grip-clip";
     track.classList.add("romb-slider-track");
     track.style.setProperty("--slider-thumb-width", `${hubSliderThumbWidth}px`);
@@ -381,22 +380,18 @@
     svg.setAttribute("aria-hidden", "true");
     svg.innerHTML = `
       <defs>
-        <linearGradient id="${gradient}">
-          <stop offset="0%" stop-color="#000"/>
-          <stop offset="50%" stop-color="#fff"/>
-          <stop offset="100%" stop-color="#000"/>
-        </linearGradient>
         <clipPath id="${clip}">
           <rect y="0" width="${hubSliderThumbWidth}" height="28"/>
         </clipPath>
       </defs>
+      <path class="romb-slider-underlay"/>
       <path class="romb-slider-fill-back"/>
       <path class="romb-slider-fill-forward"/>
       <path class="romb-slider-fill-grip" clip-path="url(#${clip})"/>
-      <path stroke="url(#${gradient})"/>`;
-    const [back, forward, grip, stroke] = svg.querySelectorAll("path");
+      <path class="romb-slider-edge"/>`;
+    const [underlay, back, forward, grip, stroke] = svg.querySelectorAll("path");
     slider.before(svg);
-    return {track, svg, gradientCenter:svg.querySelector('stop[offset="50%"]'),
+    return {track, svg, underlay,
       back, forward, grip, gripWindow:svg.querySelector("rect"), stroke, thumbX:hubSliderThumbHalf};
   }
 
@@ -406,7 +401,7 @@
 
   function syncSliderOutline(decoration, width, percent) {
     if (decoration.width === width && decoration.percent === percent) return decoration.thumbX;
-    const {track, svg, gradientCenter, back, forward, grip, gripWindow, stroke} = decoration;
+    const {track, svg, underlay, back, forward, grip, gripWindow, stroke} = decoration;
     const left = hubSliderThumbHalf;
     const center = sliderThumbX(width, percent);
     decoration.width = width;
@@ -417,7 +412,7 @@
       const right = sliderThumbX(width, 100);
       const outline = `M${left} 14 L${center} 1 L${right} 14 L${center} 27 Z`;
       svg.setAttribute("viewBox", `0 0 ${width} 28`);
-      gradientCenter.setAttribute("offset", `${percent}%`);
+      underlay.setAttribute("d", outline);
       back.setAttribute("d", `M${left} 14 L${center} 1 V27 Z`);
       forward.setAttribute("d", `M${right} 14 L${center} 1 V27 Z`);
       gripWindow.setAttribute("x", center - left);
@@ -5570,7 +5565,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "185");
+      url.searchParams.set("v", "186");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -7236,7 +7231,9 @@
         : ["18,1 35,18 18,35 1,18", "18,5 31,18 18,31 5,18"];
       for (const points of outlines) {
         const polygon = document.createElementNS(ns, "polygon");
-        polygon.setAttribute("points", points); polygon.setAttribute("vector-effect", "non-scaling-stroke"); svg.append(polygon);
+        polygon.setAttribute("points", points); polygon.setAttribute("vector-effect", "non-scaling-stroke");
+        const underlay = polygon.cloneNode(); underlay.classList.add("romb-outline-underlay");
+        svg.append(underlay, polygon);
       }
       if (button !== byId("romb-reset")) {
         button.classList.add("romb-filled-arrow");
@@ -7292,6 +7289,14 @@
       seek(target - period * lap, lap);
       manualAdjacentBase = base;
     });
+    for (const button of [manualButton, loopButton]) {
+      button.classList.add("romb-double-diamond");
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 36 36"); svg.setAttribute("aria-hidden", "true");
+      svg.classList.add("romb-diamond-outlines");
+      svg.innerHTML = '<polygon class="romb-outline-underlay" points="18,1 35,18 18,35 1,18"/><polygon points="18,1 35,18 18,35 1,18"/>';
+      button.prepend(svg);
+    }
     const loopMenu = document.createElement("div");
     loopMenu.className = "romb-adjacent-menu";
     loopMenu.append(manualButton, loopButton);
