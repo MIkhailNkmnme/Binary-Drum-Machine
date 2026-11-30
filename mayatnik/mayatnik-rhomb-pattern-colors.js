@@ -1,4 +1,4 @@
-/* Раскраска Ромбового Маятника v0.018 */
+/* Раскраска Ромбового Маятника v0.019 */
 (() => {
   "use strict";
 
@@ -182,6 +182,12 @@
         }
         return true;
       }, true);
+      const contactMode = mode === "patterns" ? "corners" : mode === "bit" ? "sides" : mode;
+      const move = (cell, dx, dy) => {
+        const c = cell.c + dx, r = cell.r + dy;
+        return c >= 0 && c < W && r >= firstRow && r < H ? {c, r} : null;
+      };
+      const contacts = [];
       for (const {seeds} of axes) {
         const axisColumns = seeds.filter(column => column >= 0 && column < W);
         const onAxis = new Set(axisColumns);
@@ -194,14 +200,23 @@
             const alternate = [false, false];
             for (let row = Math.max(0, firstRow); row < H; row++) {
               const bit = valueAt(values, column, row);
-              const next = valueAt(values, neighbour, row);
-              if (bit < 0 || next < 0) {
-                afterMismatch = false;
-                alternate.fill(false);
-                continue;
-              }
-              if (next !== bit) {
-                afterMismatch = true;
+              // Empty lattice slots are not bits and must not restart alternation.
+              if (bit < 0) continue;
+              contacts.length = 0;
+              let hasNeighbour = false;
+              window.MayatnikCellArea.select({
+                seed: {c: column, r: row}, bit, mode: contactMode, topology: "square", move,
+                match: cell => valueAt(values, cell.c, cell.r) === bit,
+                flood: ({seed, neighbours}) => neighbours(seed, cell => {
+                  if (cell.c !== neighbour) return;
+                  const next = valueAt(values, cell.c, cell.r);
+                  if (next < 0) return;
+                  hasNeighbour = true;
+                  if (next === bit) contacts.push(cell.r);
+                })
+              });
+              if (!contacts.length) {
+                if (hasNeighbour) afterMismatch = true;
                 continue;
               }
               if (afterMismatch) {
@@ -210,11 +225,11 @@
               }
               if (!alternate[bit] ||
                   !areaMarked(marks, row * W + column, column, W, sourceWidth) ||
-                  !areaMarked(marks, row * W + neighbour, neighbour, W, sourceWidth)) continue;
-              // Continue from both contact cells through the full connected region,
-              // including matching cells farther down, not just the axis columns.
+                  !contacts.some(r => areaMarked(marks, r * W + neighbour, neighbour, W, sourceWidth))) continue;
+              // Seed the axis and actual touching cells, including diagonal contacts.
+              // The shared flood then continues through the full marked region.
               spread(column, row, bit);
-              spread(neighbour, row, bit);
+              for (const r of contacts) spread(neighbour, r, bit);
             }
           }
         }
