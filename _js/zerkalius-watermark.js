@@ -1,4 +1,4 @@
-/* Водяной знак 8-bit Operator v0.004 · экран и видео. */
+/* Водяной знак BitByte Operator v0.005 · экран и видео. */
 (() => {
   'use strict';
   const brand = 'Zerkalius · 1001100.online';
@@ -6,6 +6,57 @@
   const advance = () => 1;
   const lineWidth = line => [...line].reduce((width,ch) => width + advance(ch), 0);
   const linesFor = (scene, inline) => scene ? inline ? [scene + ' · ' + brand] : [scene, brand] : [brand];
+  // Regular masks from azbuk/fonts/operator-masks.js (Grand Chaos Productions, OFL-1.1).
+  const screenGlyphs = {
+    '.':['1'],
+    '0':['01110','10001','10001','10011','10101','11001','10001','10001','01110'],
+    '1':['010','110','010','010','010','010','010','010','111'],
+    Z:['11111','00001','00001','00010','00100','01000','10000','10000','11111'],
+    a:['01110','10001','00001','01111','10001','10001','01111'],
+    e:['01110','10001','10001','11111','10000','10001','01110'],
+    i:['010','000','110','010','010','010','010','010','111'],
+    k:['10000','10000','10001','10010','10100','11000','10100','10010','10001'],
+    l:['110','010','010','010','010','010','010','010','111'],
+    n:['11110','10001','10001','10001','10001','10001','10001'],
+    o:['01110','10001','10001','10001','10001','10001','01110'],
+    r:['11110','10001','10001','10000','10000','10000','10000'],
+    s:['01110','10001','10000','01110','00001','10001','01110'],
+    u:['10001','10001','10001','10001','10001','10001','01111'],
+    '·':['1','0','0','0','0']
+  };
+  const glyphAdvance = 7;
+  const emInBits = 11.52;
+  const screenLineHeight = emInBits * 1.3;
+  const screenStroke = .22;
+
+  function outlinedLine(line) {
+    const characters = [...line];
+    if (characters.some(char => char !== ' ' && !Object.hasOwn(screenGlyphs, char))) return null;
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    const width = characters.length * glyphAdvance;
+    svg.setAttribute('viewBox', `0 -11 ${width} ${screenLineHeight}`);
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.cssText = `display:block;width:${width / emInBits}em;max-width:100%;height:1.3em;margin:auto`;
+    const bits = document.createElementNS(ns, 'path');
+    const cells = [];
+    characters.forEach((char, index) => {
+      const rows = screenGlyphs[char];
+      if (!rows) return;
+      rows.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) {
+          if (row[x] === '1') cells.push(`M${index * glyphAdvance + 1 + x} ${y - rows.length}h1v1h-1Z`);
+        }
+      });
+    });
+    bits.setAttribute('d', cells.join(''));
+    bits.setAttribute('fill', 'currentColor');
+    bits.setAttribute('stroke', '#000');
+    bits.setAttribute('stroke-width', String(screenStroke));
+    svg.append(bits);
+    return svg;
+  }
+
   function ready() { return document.fonts.load('16px "BitByte Operator"', brand + 'РОМБ-МАЯТНКЪ'); }
   function mount(element, scene = '', inline = false) {
     const key = scene + '/' + inline;
@@ -13,6 +64,11 @@
     const lines = linesFor(scene, inline), rows = [];
     element.style.fontFamily = family;
     for (const line of lines) {
+      const bitmap = outlinedLine(line);
+      if (bitmap) {
+        rows.push(bitmap);
+        continue;
+      }
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;justify-content:center;white-space:nowrap;line-height:1.3';
       for (const ch of line) {
@@ -24,6 +80,7 @@
       rows.push(row);
     }
     element.replaceChildren(...rows);
+    element.setAttribute('role', 'img');
     element.setAttribute('aria-label', lines.join(' · '));
     element.dataset.watermarkScene = key;
   }
@@ -53,4 +110,5 @@
     context.restore();
   }
   window.ZerkaliusWatermark = {mount,paint,ready};
+  mount(document.getElementById('hubWatermark'));
 })();

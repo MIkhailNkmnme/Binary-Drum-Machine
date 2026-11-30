@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.156 */
+/* Ромбовый Маятник v0.157 */
 (() => {
   "use strict";
 
@@ -85,6 +85,8 @@
   const backButton = byId("romb-step-back");
   const frameSlider = byId("romb-frame-slider");
   const hubFrameThumbWidth = 24;
+  const hubSpeedThumbWidth = 10;
+  const hubSliderLabelGap = 4;
   let frameDecoration;
   const frameControl = byId("romb-frame-control");
   const frameControls = [frameControl];
@@ -329,10 +331,16 @@
     // Keep existing slider settings; the extra 16 positions count down to zero.
     delay = speedStep > 100 ? 16 - (speedStep - 100)
       : Math.round(115 * (position <= 0 ? 16 ** -position : (16 / 115) ** position));
-    speedValue.textContent = hubScene
-      ? delay > 0 ? "≈ " + (1000 / delay).toLocaleString("ru-RU", {maximumFractionDigits: 1}) + " кадр/с" : "макс. кадр/с"
-      : formatter.format(delay) + " мс";
-    speed.setAttribute("aria-valuetext", delay + " миллисекунд между шагами");
+    const delayText = delay + " миллисекунд между шагами";
+    if (hubScene) {
+      const rate = delay > 0 ? (1000 / delay).toLocaleString("ru-RU", {maximumFractionDigits: 1}) : "макс.";
+      speedValue.textContent = rate;
+      speed.title = delay > 0 ? "Около " + rate + " кадр/с" : "Максимальная скорость";
+      speed.setAttribute("aria-valuetext", speed.title + " · " + delayText);
+    } else {
+      speedValue.textContent = formatter.format(delay) + " мс";
+      speed.setAttribute("aria-valuetext", delayText);
+    }
     speed.style.setProperty("--speed-progress", 100 * (speedStep - Number(speed.min)) / Math.max(1, Number(speed.max) - Number(speed.min)) + "%");
     positionSpeedLabel();
   }
@@ -340,10 +348,13 @@
   function positionSpeedLabel() {
     if (!hubScene) return;
     const width = speed.clientWidth, labelWidth = speedValue.offsetWidth;
-    const thumb = 5 + Math.max(0, width - 10) * (speed.valueAsNumber - Number(speed.min)) / Math.max(1, Number(speed.max) - Number(speed.min));
-    const left = thumb + 10 + labelWidth <= width ? thumb + 10 : thumb - 10 - labelWidth >= 0 ? thumb - 10 - labelWidth : null;
-    speedValue.style.left = (left ?? Math.max(0, (width - labelWidth) / 2)) + "px";
-    speedValue.classList.toggle("romb-slider-value-lower", left === null);
+    const half = hubSpeedThumbWidth / 2;
+    const progress = (speed.valueAsNumber - Number(speed.min)) / Math.max(1, Number(speed.max) - Number(speed.min));
+    const thumb = half + Math.max(0, width - hubSpeedThumbWidth) * progress;
+    const gap = half + hubSliderLabelGap;
+    const left = [thumb + gap, thumb - gap - labelWidth].find(x => x >= 0 && x + labelWidth <= width);
+    speedValue.style.left = (left ?? clamp(thumb - labelWidth / 2, 0, Math.max(0, width - labelWidth))) + "px";
+    speedValue.classList.toggle("romb-slider-value-lower", left === undefined);
   }
 
   function restoreMask(value, all) {
@@ -3468,7 +3479,7 @@
         grip.setAttribute("d", outline);
         stroke.setAttribute("d", outline);
       }
-      const labelGap = thumbHalf + 4;
+      const labelGap = thumbHalf + hubSliderLabelGap;
       const candidates = [actualX + labelGap, actualX - labelGap - labelWidth, targetX + labelGap, targetX - labelGap - labelWidth];
       const fits = left => left >= 0 && left + labelWidth <= width &&
         (left >= targetX + labelGap || left + labelWidth <= targetX - labelGap) &&
