@@ -1,4 +1,4 @@
-/* Живая запись Маятника и Ромба v0.006 */
+/* Живая запись Маятника и Ромба v0.007 */
 (() => {
   "use strict";
 
@@ -133,7 +133,7 @@
       draw(started);
     }
 
-    button.addEventListener("click", () => {
+    button.addEventListener("click", async () => {
       status.hidden = false;
       if (active()) { stop(); return; }
       try {
@@ -145,7 +145,10 @@
           mode = "ready";
           status.textContent = "Задайте рамку: внутри — перенос, углы — размер. Затем нажмите «Начать запись». «Рамка 2» накладывает справа четверть кадра. Во время записи рамки только перемещаются. Видео без звука.";
           sync();
-        } else start();
+        } else {
+          if (watermark) await window.ZerkaliusWatermark.ready();
+          if (mode === "ready") start();
+        }
       } catch (error) {
         stream?.getTracks().forEach(track => track.stop());
         mode = "idle";

@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.134 */
+/* Ромбовый Маятник v0.135 */
 (() => {
   "use strict";
 
@@ -163,13 +163,13 @@
     transitionPalette: ["#ffe900", "#121414"], patternPalette: ["#ff0000", "#1a1e1b"]};
   const pairwiseLowerByDefault = !inline && !hubFour && !hubScene;
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
-    markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false,
+    markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, showFrameInfo: false,
     patternExcludeTop: false, patternSideColumns: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: false,
     lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
     fractalUpper: false, fractalLevel: 1, fractalFlash: false};
-  const overviewContext = !hubScene && !hubFour ? overviewCanvas?.getContext("2d") : null;
+  const overviewContext = !hubFour ? overviewCanvas?.getContext("2d") : null;
   const storageKey = hubScene ? "zerk_hub_rhomb_scene_settings" : "zerk_mayatnik_rhomb";
   const reloadKey = "zerk_mayatnik_rhomb_reload";
   const mainTab = pairwiseLowerByDefault && window.parent === window && !assemblyFormat;
@@ -817,6 +817,8 @@
   }
 
   function syncEdgeButtons() {
+    frameLabel.hidden = !options.showFrameInfo;
+    byId("romb-frame-info-toggle")?.setAttribute("aria-pressed", String(options.showFrameInfo));
     areaFillButton?.setAttribute("aria-pressed", String(options.largeAreaFill));
     for (const [key, button] of Object.entries(edgeButtons)) {
       const pressed = String(optionEnabled(key));
@@ -3286,7 +3288,26 @@
     const sliderValue = String(seekTarget ?? frame);
     if (frameSlider.value !== sliderValue) frameSlider.value = sliderValue;
     const inlineValue = byId("romb-frame-inline-value");
-    if (inlineValue) inlineValue.textContent = formatter.format(seekTarget ?? frame);
+    if (inlineValue) {
+      inlineValue.textContent = formatter.format(frame);
+      const first = Number(frameSlider.min) || 0;
+      const position = value => 100 * clamp((value - first) / Math.max(1, end - first), 0, 1);
+      const actual = position(frame), target = position(seekTarget ?? frame);
+      const track = frameSlider.parentElement;
+      const width = frameSlider.clientWidth, labelWidth = Math.min(width, inlineValue.textContent.length * 8 + 8);
+      const actualX = 5 + Math.max(0, width - 10) * actual / 100, targetX = 5 + Math.max(0, width - 10) * target / 100;
+      const candidates = [actualX + 10, actualX - 10 - labelWidth, targetX + 10, targetX - 10 - labelWidth];
+      const fits = left => left >= 0 && left + labelWidth <= width &&
+        (left >= targetX + 8 || left + labelWidth <= targetX - 8) &&
+        (left >= actualX + 4 || left + labelWidth <= actualX - 4);
+      const left = candidates.find(fits);
+      inlineValue.style.left = (left ?? clamp(actualX - labelWidth / 2, 0, Math.max(0, width - labelWidth))) + "px";
+      inlineValue.style.setProperty("--frame-label-top", left === undefined ? "-20px" : "50%");
+      track.style.setProperty("--frame-actual", actual + "%");
+      track.style.setProperty("--frame-pending-from", Math.min(actual, target) + "%");
+      track.style.setProperty("--frame-pending-to", Math.max(actual, target) + "%");
+      frameSlider.setAttribute("aria-valuetext", seekTarget === null ? "Кадр " + frame : "Показан кадр " + frame + ", намечен " + seekTarget);
+    }
     if (reportedCycle) {
       const progress = (frameSlider.valueAsNumber / end * 100) + "%";
       if (root.style.getPropertyValue("--frame-progress") !== progress) root.style.setProperty("--frame-progress", progress);
@@ -3901,6 +3922,16 @@
     });
   }
 
+  function moveZoomToView(target) {
+    const zoom = byId("romb-controls").querySelector(".romb-zoom-group");
+    if (zoom) {
+      for (const element of [...zoom.children]) if (!element.classList.contains("romb-group-title")) target.append(element);
+      zoom.remove();
+    }
+    const info = byId("romb-frame-info-toggle");
+    if (info && info.parentElement !== target) target.append(info);
+  }
+
   // The exporter advances a private field in synchronous slices. The live run
   // is back in place before any browser event or animation tick can run.
   function runState() {
@@ -4290,7 +4321,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "137");
+      url.searchParams.set("v", "138");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4685,7 +4716,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "137");
+      url.searchParams.set("v", "138");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -4830,6 +4861,7 @@
       gifProgress(job, phase + " · 0 % · 0 из " + totalFrames + videoTimeLabel, true);
       let append, film;
       if (video) {
+        if (job.watermark) await window.ZerkaliusWatermark.ready();
         film = videoFrameCanvas(job);
         movie = await recordVideo(film.canvas, codec, destination);
       } else {
@@ -5337,7 +5369,7 @@
     }
 
     place(top, size.closest(".romb-size-group"), byId("romb-view-group") || enter,
-      byId("romb-field-view-group"), squareButton?.closest(".romb-zoom-group"), exit, pngStatus, cycleNote);
+      byId("romb-field-view-group"), exit, pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup);
     place(display, byId("romb-paint-group"), byId("romb-gif-controls"));
@@ -5831,6 +5863,10 @@
     redraw();
   }
   patternArea?.addEventListener("change", applyPatternSettings);
+  byId("romb-frame-info-toggle")?.addEventListener("click", () => {
+    options.showFrameInfo = !options.showFrameInfo;
+    syncEdgeButtons(); save(); redraw();
+  });
   areaFillButton?.addEventListener("click", () => {
     options.largeAreaFill = !options.largeAreaFill;
     byId("romb-area-fill-status").hidden = true;
@@ -6040,6 +6076,7 @@
     document.documentElement.classList.add("romb-hub-scene");
     const controls = byId("romb-hub-scene-controls");
     const groups = byId("romb-hub-groups");
+    moveZoomToView(groups.querySelector('[data-romb-group="view"]'));
     byId("romb-speed-caption").textContent = "Задержка";
     speed.setAttribute("aria-label", "Задержка между шагами");
     groups.querySelector('[data-romb-group="paint"]').append(edgeButtons.patternColors, patternPalette, byId("romb-area-fill-controls"));
@@ -6051,12 +6088,27 @@
     inlineFrame.id = "romb-frame-inline-value";
     inlineFrame.className = "romb-slider-value";
     inlineFrame.setAttribute("aria-hidden", "true");
+    const frameProgress = document.createElement("span");
+    frameProgress.className = "romb-frame-progress";
+    frameProgress.setAttribute("aria-hidden", "true");
+    frameSlider.before(frameProgress);
     frameSlider.parentElement.append(inlineFrame);
     const transport = play.closest(".romb-play-reset");
     transport.classList.remove("gz-hx", "gz-pair", "gz-split", "romb-step-pair");
     for (const button of [play, byId("romb-reset")]) {
       button.classList.remove("gz-half", "gz-h0", "gz-h1");
       button.classList.add("romb-transport-diamond");
+    }
+    for (const button of [play, byId("romb-reset"), backButton, stepButton, stepMinus, stepPlus]) {
+      button.classList.add("romb-double-diamond");
+      const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", "0 0 36 36"); svg.setAttribute("preserveAspectRatio", "none");
+      svg.setAttribute("aria-hidden", "true"); svg.classList.add("romb-diamond-outlines");
+      for (const points of ["18,1 35,18 18,35 1,18", "18,5 31,18 18,31 5,18"]) {
+        const polygon = document.createElementNS(ns, "polygon");
+        polygon.setAttribute("points", points); polygon.setAttribute("vector-effect", "non-scaling-stroke"); svg.append(polygon);
+      }
+      button.prepend(svg);
     }
     byId("romb-reset").setAttribute("aria-label", "Сброс");
     byId("romb-reset").title = "Сброс";
@@ -6098,6 +6150,7 @@
       }
     });
   } else if (!hubFour) {
+    moveZoomToView(byId("romb-field-view-group"));
     mountSelectPickers(root);
     byId("romb-paint-group").append(byId("romb-area-fill-controls"));
     if (!variantPane) mountCoinControls();

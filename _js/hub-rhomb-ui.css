@@ -1,0 +1,19 @@
+/* Хаб и Ромб · 8-bit Operator и ромбовые бегунки v0.001 */
+@font-face{font-family:"BitByte Operator";src:url("../bit-byte/fonts/bitbyte-operator-regular.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"BitByte Operator";src:url("../bit-byte/fonts/bitbyte-operator-bold.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap}
+html body,html body *{font-family:"BitByte Operator",monospace!important}
+input[type="range"]{appearance:none!important;min-height:28px;background:transparent}
+input[type="range"]::-webkit-slider-runnable-track{height:6px!important}
+input[type="range"]::-moz-range-track{height:6px!important}
+input[type="range"]::-webkit-slider-thumb{
+  appearance:none!important;width:10px!important;height:28px!important;margin-top:-11px!important;
+  border:0!important;border-radius:0!important;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)!important;
+  background:var(--cyan,var(--c,#65d8e1))!important;box-shadow:none!important;
+}
+input[type="range"]::-moz-range-thumb{
+  width:10px!important;height:28px!important;border:0!important;border-radius:0!important;
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)!important;background:var(--cyan,var(--c,#65d8e1))!important;
+}
+.hubAutoTrack input[type="range"]::-webkit-slider-thumb{width:24px!important;background:transparent!important;clip-path:none!important}
+.hubAutoTrack input[type="range"]::-moz-range-thumb{width:24px!important;background:transparent!important;clip-path:none!important}
+#hubZoom .hub-auto-turn{width:10px;height:28px;top:8px;font-size:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
