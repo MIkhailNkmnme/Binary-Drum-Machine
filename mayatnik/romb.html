@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.135</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.136</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -24,6 +24,7 @@
   <script defer src="vendor/mediabunny-1.65.0.min.js"></script>
   <script defer src="mayatnik-video-render.js?v=077"></script>
   <script defer src="mayatnik-cell-area.js?v=658"></script>
+  <script defer src="mayatnik-rhomb-area-fill.js?v=001"></script>
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=013"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
@@ -32,7 +33,7 @@
   <script defer src="../azbuk/fonts/kraftwerk-segment.js?v=068"></script>
   <script defer src="../_js/zerkalius-watermark.js?v=001"></script>
   <script defer src="mayatnik-live-recorder.js?v=006"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=135"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=136"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -641,6 +642,11 @@
       max-width: 100%; max-height: 100%; overflow: auto; scrollbar-width: thin;
       display: flex; flex-wrap: wrap; gap: 2px; align-items: flex-start; justify-content: flex-end;
     }
+    .romb-hub-groups { scrollbar-width: none; }
+    .romb-hub-groups::-webkit-scrollbar { display: none; }
+    .romb-hub-groups .romb-group-content { scrollbar-width: none; }
+    .romb-hub-groups .romb-group-content::-webkit-scrollbar { display: none; }
+    .romb-area-fill-tools { display: contents; }
     .romb-hub-groups > * { pointer-events: auto; }
     .romb-hub-groups .romb-group-panel::before { content: none; }
     .romb-hub-groups .romb-setting { width: var(--gz-w); text-align: center; color: var(--text); }
@@ -819,7 +825,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.135</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.136</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1072,6 +1078,20 @@
         <button type="button" class="gz-hx" id="romb-square" aria-pressed="false" title="Повернуть поле на 45° влево. Вершина ромба станет верхним левым углом квадрата." aria-label="Повернуть ромб в квадрат">
           <span class="gz-ic" aria-hidden="true">□</span><span class="gz-nm">Квадрат</span>
         </button>
+      </div>
+      <div class="romb-area-fill-tools" id="romb-area-fill-controls" role="group" aria-label="Заливка крупных областей одинаковых битов">
+        <button type="button" class="gz-hx" id="romb-area-fill" aria-pressed="false"
+          title="Закрашивать области одинаковых битов, соединённых по сторонам, если клеток строго больше порога. Повторное нажатие убирает заливку."
+          aria-label="Закрасить крупные области одинаковых битов"><span class="gz-ic" aria-hidden="true">▧</span><span class="gz-nm">Закрасить</span></button>
+        <label class="romb-setting"><span>Больше битов</span><span class="gz-hx value-control">
+          <input type="number" id="romb-area-fill-min" min="0" step="1" value="16" aria-label="Закрашивать области больше указанного числа битов">
+        </span></label>
+        <label class="romb-setting"><span>Палитра</span><span class="gz-hx value-control">
+          <select id="romb-area-fill-palette" aria-label="Палитра крупных областей">
+            <option value="rainbow">Радуга</option><option value="warm">Тёплая</option><option value="cold">Холодная</option><option value="mono">Чёрно-белая</option>
+          </select>
+        </span></label>
+        <p id="romb-area-fill-status" class="progress" role="status" hidden></p>
       </div>
       <div class="romb-control-group" data-romb-group="live-video" id="romb-live-controls" role="group" aria-label="Живая запись видео с подвижной рамкой">
         <div class="romb-group-title" data-icon="●">Запись</div>

@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.132 */
+/* Ромбовый Маятник v0.133 */
 (() => {
   "use strict";
 
@@ -163,7 +163,7 @@
     transitionPalette: ["#ffe900", "#121414"], patternPalette: ["#ff0000", "#1a1e1b"]};
   const pairwiseLowerByDefault = !inline && !hubFour && !hubScene;
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
-    markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false,
+    markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false,
     patternExcludeTop: false, patternSideColumns: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: false,
     lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
@@ -195,6 +195,9 @@
   ]).buffer);
   const contourCellBudget = 4 * 1024 * 1024;
   const swatch = document.createElement("canvas").getContext("2d", {willReadFrequently: true});
+  const areaFillButton = byId("romb-area-fill"), areaFillMin = byId("romb-area-fill-min"), areaFillPalette = byId("romb-area-fill-palette");
+  const areaFillPainter = window.MayatnikRhombAreaFill?.create();
+  let areaFillThreshold = 16, areaFillPaletteKey, areaFillInks;
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const view = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, locked: false, area: null}};
   const coinView = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, locked: false, area: null}};
@@ -365,6 +368,9 @@
       });
     }
     contourPaletteOpen = saved.contourPaletteOpen === true;
+    areaFillThreshold = Number.isSafeInteger(saved.areaFillThreshold) ? Math.max(0, saved.areaFillThreshold) : 16;
+    if (areaFillMin) areaFillMin.value = areaFillThreshold;
+    if (areaFillPalette && Object.hasOwn(window.MayatnikRhombAreaFill?.palettes ?? {}, saved.areaFillPalette ?? "")) areaFillPalette.value = saved.areaFillPalette;
     updateSpeed();
     for (const key of Object.keys(options)) if (typeof saved[key] === "boolean") options[key] = saved[key];
     options.buildMode = ["xor", "xnor", "or", "and"].includes(saved.buildMode) ? saved.buildMode
@@ -426,6 +432,7 @@
       jointRoute: jointRoute?.value || "cw", rememberedModes: {...rememberedModes},
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
+      areaFillThreshold, areaFillPalette: areaFillPalette?.value,
       transitionPalette: transitionPalette.map(input => input.value),
       patternSkipRows, transitionLevels,
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
@@ -809,6 +816,7 @@
   }
 
   function syncEdgeButtons() {
+    areaFillButton?.setAttribute("aria-pressed", String(options.largeAreaFill));
     for (const [key, button] of Object.entries(edgeButtons)) {
       const pressed = String(optionEnabled(key));
       if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
@@ -2200,7 +2208,29 @@
     return displayed < 0 ? displayed + width : displayed >= width ? displayed - width : displayed;
   }
 
+  function largeAreaInk() {
+    if (!options.largeAreaFill || !areaFillPainter) return null;
+    try {
+      const name = areaFillPalette?.value || "rainbow";
+      if (name !== areaFillPaletteKey) {
+        areaFillInks = window.MayatnikRhombAreaFill.inks(name);
+        areaFillPaletteKey = name;
+      }
+      const map = areaFillPainter.update(field, frame, fieldColumns(), areaFillThreshold, areaFillInks.length);
+      return (row, column) => areaFillInks[map.at(row, column) - 1] || 0;
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      if (assemblyFormat || liveRecorder?.active) throw error;
+      options.largeAreaFill = false;
+      areaFillButton?.setAttribute("aria-pressed", "false");
+      const status = byId("romb-area-fill-status");
+      if (status) { status.hidden = false; status.textContent = "Не хватает памяти для разметки этого поля. Уменьшите размер поля."; }
+      return null;
+    }
+  }
+
   function paintSquareBits(x, y, scale, w, h, bounds, marks, output = words, fillInk, fillOnly = false) {
+    const areaInk = largeAreaInk();
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const displayWidth = end - start;
@@ -2221,7 +2251,7 @@
         const sourceIndex = row * W + col;
         const bit = val[sourceIndex];
         if (bit < 0) continue;
-        const ink = fillInk?.(row, displayed, bit);
+        const ink = areaInk?.(row, displayed) || fillInk?.(row, displayed, bit);
         if (ink) {
           output[py * w + px] = ink;
           continue;
@@ -3177,6 +3207,7 @@
   }
 
   function paintFlatBits(x, y, scale, w, h, marks, output = words, samples = flatSamples, area, fillInk, fillOnly = false) {
+    const areaInk = largeAreaInk();
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const left = Math.max(start, area?.left ?? start), right = Math.min(end, area?.right ?? end);
@@ -3213,7 +3244,7 @@
           displayed++;
           bit = val[sourceRow + ++col];
         }
-        const ink = bit >= 0 ? fillInk?.(row, displayed, bit) : 0;
+        const ink = bit >= 0 ? areaInk?.(row, displayed) || fillInk?.(row, displayed, bit) : 0;
         if (ink) {
           output[out + px] = ink;
           continue;
@@ -3807,6 +3838,7 @@
     const holder = byId("romb-coin-controls");
     if (!holder) return;
     const controls = byId("romb-controls").cloneNode(true);
+    controls.querySelector("#romb-area-fill-controls")?.remove();
     controls.querySelector("#romb-compare-variants")?.remove();
     controls.querySelector(".romb-zoom-group")?.remove();
     controls.querySelector("#romb-field-view-group")?.remove();
@@ -4257,7 +4289,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "135");
+      url.searchParams.set("v", "136");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4652,7 +4684,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "135");
+      url.searchParams.set("v", "136");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -5798,6 +5830,17 @@
     redraw();
   }
   patternArea?.addEventListener("change", applyPatternSettings);
+  areaFillButton?.addEventListener("click", () => {
+    options.largeAreaFill = !options.largeAreaFill;
+    byId("romb-area-fill-status").hidden = true;
+    syncEdgeButtons(); save(); redraw();
+  });
+  areaFillMin?.addEventListener("change", () => {
+    if (Number.isSafeInteger(areaFillMin.valueAsNumber) && areaFillMin.valueAsNumber >= 0) areaFillThreshold = areaFillMin.valueAsNumber;
+    areaFillMin.value = areaFillThreshold;
+    save(); redraw();
+  });
+  areaFillPalette?.addEventListener("change", () => { save(); redraw(); });
   transitionLevelsInput?.addEventListener("change", () => {
     const value = transitionLevelsInput.valueAsNumber;
     if (Number.isFinite(value)) transitionLevels = clamp(Math.round(value), 0, maxFrame);
@@ -5998,7 +6041,7 @@
     const groups = byId("romb-hub-groups");
     byId("romb-speed-caption").textContent = "Задержка";
     speed.setAttribute("aria-label", "Задержка между шагами");
-    groups.querySelector('[data-romb-group="paint"]').append(edgeButtons.patternColors, patternPalette);
+    groups.querySelector('[data-romb-group="paint"]').append(edgeButtons.patternColors, patternPalette, byId("romb-area-fill-controls"));
     groups.querySelector('[data-romb-group="delay"]')?.remove();
     speed.closest(".value-control").classList.remove("gz-hx");
     speed.closest(".value-control").append(speedValue);
@@ -6052,6 +6095,7 @@
     });
   } else if (!hubFour) {
     mountSelectPickers(root);
+    byId("romb-paint-group").append(byId("romb-area-fill-controls"));
     if (!variantPane) mountCoinControls();
     mountPatternColorPickers(byId("romb-controls"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]");
