@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.190 */
+/* Ромбовый Маятник v0.191 */
 (() => {
   "use strict";
 
@@ -39,6 +39,7 @@
   const phaseList = byId("romb-phase-list");
   const phasePage = byId("romb-phase-page");
   let phaseFactor = 0, phaseKey = "", phaseTiles = [], averageTile;
+  let phaseDialog, phaseViewerCanvas, phaseViewerTitle, phaseViewerTile, phaseReturnButton;
   const frameLabel = byId("romb-frame");
   const framePrefix = byId("romb-frame-prefix");
   const frameScale = byId("romb-frame-scale");
@@ -2316,7 +2317,7 @@
   }
 
   function limitPixelScale(scale, camera) {
-    if (scale !== null && camera === view && hubScene && !hubTriangleFeed && !fixedVideoFormat(camera)) return Math.max(.5,scale);
+    if (scale !== null && camera === view && hubScene && !hubTriangleFeed && !fixedVideoFormat(camera)) return Math.max(1/3,scale);
     return scale !== null && camera === view && zoomMode === "fixed" && !camera.gifCrop.enabled ? Math.max(1, scale) : scale;
   }
 
@@ -2614,6 +2615,46 @@
     }
   }
 
+  function paintPhaseViewer() {
+    if (!phaseDialog?.open || !phaseViewerTile?.image) return;
+    const tile = phaseViewerTile, box = tile.displayBox, factor = phaseFactor;
+    const width = box.width, height = box.height, ratio = devicePixelRatio || 1;
+    if (phaseViewerCanvas.width !== width || phaseViewerCanvas.height !== height) {
+      phaseViewerCanvas.width = width; phaseViewerCanvas.height = height;
+    }
+    phaseViewerCanvas.style.width = width/ratio + "px";
+    phaseViewerCanvas.style.height = height/ratio + "px";
+    const context = phaseViewerCanvas.getContext("2d");
+    context.clearRect(0,0,width,height); context.imageSmoothingEnabled = false;
+    context.drawImage(tile.canvas,box.offsetX,box.offsetY,tile.canvas.width*factor,tile.canvas.height*factor);
+  }
+
+  function openPhaseViewer(tile, opener) {
+    if (!tile.image || !tile.displayBox) return;
+    if (!phaseDialog) {
+      phaseDialog = document.createElement("dialog");
+      phaseDialog.id = "romb-phase-viewer";
+      phaseDialog.setAttribute("aria-labelledby","romb-phase-view-title");
+      phaseDialog.innerHTML = '<header><span id="romb-phase-view-title"></span><button type="button" class="gz-hx" autofocus title="Вернуться к вариантам · Esc"><span class="gz-nm">Закрыть</span></button></header><div class="romb-phase-view-scroll" tabindex="0" aria-label="Изображение выбранной фазы, прокрутка"><canvas></canvas></div>';
+      document.body.append(phaseDialog);
+      phaseViewerCanvas = phaseDialog.querySelector("canvas");
+      phaseViewerTitle = phaseDialog.querySelector("header span");
+      phaseDialog.querySelector("button").addEventListener("click", () => phaseDialog.close());
+      phaseDialog.addEventListener("keydown", event => event.stopPropagation());
+      phaseDialog.addEventListener("cancel", event => { event.preventDefault(); event.stopPropagation(); phaseDialog.close(); });
+      phaseDialog.addEventListener("close", () => {
+        window.parent.postMessage({type:"zerk-hub-phase-view",open:false},hubTargetOrigin);
+        phaseViewerTile = null;
+        if (phaseReturnButton?.isConnected) phaseReturnButton.focus({preventScroll:true});
+      });
+    }
+    phaseViewerTile = tile; phaseReturnButton = opener;
+    phaseViewerTitle.textContent = "Фаза ("+tile.dx+", "+tile.dy+") · 1/"+phaseFactor+" · пиксель "+phaseFactor+"×"+phaseFactor;
+    phaseDialog.showModal();
+    window.parent.postMessage({type:"zerk-hub-phase-view",open:true},hubTargetOrigin);
+    paintPhaseViewer();
+  }
+
   function tileBuffer(tile, width, height, ratio) {
     if (!tile.image || tile.image.width !== width || tile.image.height !== height) {
       tile.canvas.width = width;
@@ -2635,6 +2676,8 @@
     const page = clamp(Math.round(phasePage.valueAsNumber) || 1, 1, pages);
     const key = factor + "/" + page;
     if (phaseKey !== key) {
+      if (phaseDialog?.open) phaseDialog.close();
+      phaseList.style.setProperty("--phase-columns",String(factor));
       phasePage.max = String(pages);
       phasePage.value = String(page);
       byId("romb-phase-pages").hidden = pages === 1;
@@ -2647,9 +2690,23 @@
         const label = document.createElement("figcaption");
         label.textContent = "(" + dx + ", " + dy + ")";
         const tile = document.createElement("canvas");
-        figure.append(label, tile);
+        const entry = {dx,dy,canvas:tile,ctx:tile.getContext("2d")};
+        if (hubScene) {
+          const open = document.createElement("button");
+          open.type = "button"; open.className = "gz-hx";
+          open.innerHTML = '<span class="gz-nm">Открыть</span>';
+          open.title = "Открыть фазу ("+dx+", "+dy+") на всё окно, пиксель "+factor+"×"+factor;
+          open.setAttribute("aria-label",open.title);
+          open.addEventListener("click", () => openPhaseViewer(entry,open));
+          label.append(open);
+          const viewport = document.createElement("div"), image = document.createElement("div");
+          viewport.className = "romb-phase-viewport"; viewport.tabIndex = 0;
+          viewport.setAttribute("aria-label","Фаза ("+dx+", "+dy+"), прокрутка изображения");
+          image.className = "romb-phase-image"; image.append(tile); viewport.append(image);
+          entry.display = image; figure.append(label,viewport);
+        } else figure.append(label,tile);
         fragment.append(figure);
-        phaseTiles.push({dx, dy, canvas: tile, ctx: tile.getContext("2d")});
+        phaseTiles.push(entry);
       }
       phaseList.replaceChildren(fragment);
       phaseKey = key;
@@ -2710,7 +2767,18 @@
         }
       }
       tile.ctx.putImageData(tile.image, 0, 0);
+      if (hubScene) {
+        // Keep the original visible extent; crop partial edge blocks, never stretch them.
+        tile.displayBox = {width:Math.max(1,right-left),height:Math.max(1,bottom-top),offsetX:startX-left,offsetY:startY-top};
+        tile.display.style.width = tile.displayBox.width/ratio + "px";
+        tile.display.style.height = tile.displayBox.height/ratio + "px";
+        tile.canvas.style.width = width*factor/ratio + "px";
+        tile.canvas.style.height = height*factor/ratio + "px";
+        tile.canvas.style.left = tile.displayBox.offsetX/ratio + "px";
+        tile.canvas.style.top = tile.displayBox.offsetY/ratio + "px";
+      }
     }
+    if (hubScene) paintPhaseViewer();
   }
 
   phasePage?.addEventListener("change", () => {
@@ -2961,6 +3029,7 @@
     const selectedScale = selectedFieldScale(bounds);
     const compare = selectedScale < 1 && canCompareScale();
     if (comparison) comparison.hidden = !compare;
+    if (!compare && phaseDialog?.open) phaseDialog.close();
     fieldBoard.classList.toggle("romb-four-phases",hubScene && compare);
     if (hubScene && compare) {
       if (phasePanel && !phasePanel.open) phasePanel.open = true;
@@ -3039,7 +3108,7 @@
     triangleViewport = {x, y, scale, width: w, height: h};
     if (hubTriangleFeed) publishTriangleLayer();
     paintTriangleLayer(context);
-    if (compare && hubScene) paintSamples(2,x,y,bounds,ratio,context.getImageData(0,0,w,h));
+    if (compare && hubScene) paintSamples(Math.round(1/selectedScale),x,y,bounds,ratio,context.getImageData(0,0,w,h));
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
     paintFractalFlash(raster, scale, w, h, rect);
     paintVertexFlash({x, y, scale, width:w, height:h}, rect);
@@ -5712,7 +5781,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "190");
+      url.searchParams.set("v", "191");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
