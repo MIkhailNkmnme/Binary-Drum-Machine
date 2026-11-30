@@ -27,6 +27,7 @@
       shut.clear();
       for (const id of byId.keys()) pinned.add(id);
     }
+    for (const id of byId.keys()) if (!ids("order").has(id)) pinned.add(id);
     let active = byId.has(stored?.active) ? stored.active : null;
     let dragged;
 
@@ -187,7 +188,14 @@
     let layoutFrame = 0;
     function compact() {
       layoutFrame = 0;
-      const columns = getComputedStyle(grid).gridTemplateColumns.split(/\s+/).filter(Boolean).length;
+      // Fieldsets may expose an unresolved repeat(...) here, not a list of tracks.
+      // Derive the count from available pixels and set explicit tracks instead.
+      const style = getComputedStyle(grid);
+      const trackWidth = parseFloat(style.getPropertyValue("--gz-w")) || 120;
+      const gap = parseFloat(style.columnGap) || 0;
+      const available = grid.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+      const columns = Math.max(1, Math.floor((available + gap) / (trackWidth + gap)));
+      grid.style.gridTemplateColumns = `repeat(${columns}, ${trackWidth}px)`;
       const bottoms = Array(Math.max(1, columns)).fill(1);
       for (const group of byGroup.keys()) {
         if (group.parentElement !== grid) {

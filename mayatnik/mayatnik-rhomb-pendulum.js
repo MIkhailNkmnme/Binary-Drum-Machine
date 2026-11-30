@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.173 */
+/* Ромбовый Маятник v0.174 */
 (() => {
   "use strict";
 
@@ -107,6 +107,10 @@
   const fractalFlashButton = byId("romb-fractal-flash");
   const vertexFlashButton = byId("romb-vertex-flash");
   const vertexOutlineButton = byId("romb-vertex-outline");
+  const strobeButton = byId("romb-strobe-invert");
+  const strobeNumeratorInput = byId("romb-strobe-numerator"), strobeDenominatorInput = byId("romb-strobe-denominator");
+  let strobeEnabled = false, strobeNumerator = 1, strobeDenominator = 1;
+  const strobe = {phase:0, progress:0, lastTime:0, frame:null};
   const vertexOverlay = byId("romb-vertex-overlay");
   let showVertexFlash = false, showVertexOutline = false, vertexFlashFrame = -1, vertexFlashRaf = 0, vertexFlashView = null;
   let vertexFlashes = [], libraryMarkers = [], libraryMarkerKey = "";
@@ -504,6 +508,10 @@
         input.value = typeof tone === "string" && /^#[0-9a-f]{6}$/i.test(tone) ? tone : defaults[index];
       });
     }
+    strobeEnabled = saved.strobeEnabled === true;
+    strobeNumerator = validStrobePart(saved.strobeNumerator) ? saved.strobeNumerator : 1;
+    strobeDenominator = validStrobePart(saved.strobeDenominator) ? saved.strobeDenominator : 1;
+    resetStrobe();
     showVertexFlash = saved.showVertexFlash === true;
     showVertexOutline = saved.showVertexOutline === true;
     contourPaletteOpen = saved.contourPaletteOpen === true;
@@ -579,7 +587,7 @@
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
-      fieldBackground, showVertexFlash, showVertexOutline,
+      fieldBackground, showVertexFlash, showVertexOutline, strobeEnabled, strobeNumerator, strobeDenominator,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
@@ -697,6 +705,7 @@
 
   function reset(shared, legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun) {
     clearVertexFlash();
+    resetStrobe();
     areaFillPainter?.clear();
     pendingSharedView = shared ?? null;
     fieldResize = null;
@@ -1065,6 +1074,9 @@
     for (const button of buildModeButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.rombBuildMode === options.buildMode));
     }
+    strobeButton?.setAttribute("aria-pressed", String(strobeEnabled));
+    if (document.activeElement !== strobeNumeratorInput && strobeNumeratorInput.valueAsNumber !== strobeNumerator) strobeNumeratorInput.value = strobeNumerator;
+    if (document.activeElement !== strobeDenominatorInput && strobeDenominatorInput.valueAsNumber !== strobeDenominator) strobeDenominatorInput.value = strobeDenominator;
     vertexFlashButton?.setAttribute("aria-pressed", String(showVertexFlash));
     vertexOutlineButton?.setAttribute("aria-pressed", String(showVertexOutline));
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
@@ -2884,6 +2896,7 @@
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
     paintFractalFlash(raster, scale, w, h, rect);
     paintVertexFlash({x, y, scale, width:w, height:h}, rect);
+    beginStrobeFrame(performance.now());
     paintOverview(overviewFrame, marks, styles, fillInk, diagonalShade, fillOnly);
     syncOverviewWindow(overviewFrame, rect, bounds, x, y, w, h, scale, fullHeight);
     if (!zen && !hubScene && !variantPane) paintCombined();
@@ -2976,6 +2989,49 @@
       feedRequest = null;
       window.parent.postMessage({type:"zerk-hub-layer-error",request:request.request,message:error.message || String(error)}, location.origin === "null" ? "*" : location.origin);
     }
+  }
+
+  function validStrobePart(value) {
+    return Number.isSafeInteger(value) && value >= 1 && value <= 9999;
+  }
+
+  function resetStrobe() {
+    strobe.phase = strobe.progress = strobe.lastTime = 0;
+    strobe.frame = null;
+    root.classList.remove("romb-strobe-inverted");
+  }
+
+  function strobeActive() {
+    return strobeEnabled && !assemblyFormat && !hubTriangleFeed && !hubFour;
+  }
+
+  function beginStrobeFrame(now) {
+    if (!strobeActive()) return;
+    const key = frame + "/" + (cycle?.lap || 0);
+    if (key === strobe.frame) return;
+    // Count displayed frames only: seeking/reconstruction does not emit flashes.
+    // Complete the previous frame's fractional quota even if it rendered early.
+    if (strobe.frame !== null) strobe.phase = (strobe.phase + (1-strobe.progress) * strobeNumerator/strobeDenominator) % 2;
+    strobe.frame = key;
+    strobe.progress = 0;
+    strobe.lastTime = playing ? now : 0;
+    updateStrobe(now);
+  }
+
+  function updateStrobe(now) {
+    if (!strobeActive()) {
+      root.classList.remove("romb-strobe-inverted");
+      strobe.lastTime = 0;
+      return;
+    }
+    if (playing && strobe.frame !== null) {
+      const elapsed = strobe.lastTime ? Math.max(0, now-strobe.lastTime) : 0;
+      const advance = Math.min(1-strobe.progress, elapsed/Math.max(delay, 1000/60));
+      strobe.phase = (strobe.phase + advance * strobeNumerator/strobeDenominator) % 2;
+      strobe.progress += advance;
+      strobe.lastTime = now;
+    } else strobe.lastTime = 0;
+    root.classList.toggle("romb-strobe-inverted", (Math.floor(strobe.phase + 1e-9) % 2) === 1);
   }
 
   // Port of Zerkalius-mayatnik.html flashDraw/flashDrawRhombus:
@@ -5768,6 +5824,8 @@
   }
 
   function stop() {
+    updateStrobe(performance.now());
+    strobe.lastTime = 0;
     if (layerWaiting || layerCommit) invalidateLayerFrame();
     playing = false;
     adjacentLoop = null;
@@ -5801,6 +5859,7 @@
 
   function tick(now) {
     frameRequest = 0;
+    updateStrobe(now);
     if (layerWaiting) return;
     const committingLayers = layerCommit;
     layerCommit = false;
@@ -6103,7 +6162,7 @@
       byId("romb-field-view-group"), exit, pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup);
-    place(display, byId("romb-paint-group"), byId("romb-palette-group"), byId("romb-gif-controls"));
+    place(display, byId("romb-paint-group"), byId("romb-palette-group"), byId("romb-strobe-group"), byId("romb-gif-controls"));
     place(playback, play.closest(".romb-run-steps"));
     place(timeline, frameControl);
     let previousView, previousFocus, layout, nativeZen = false, mode = 0;
@@ -6400,6 +6459,21 @@
       options.fractalLevel = Number.isFinite(level) ? clamp(Math.round(level), 1, fractalLevelLimit()) : fractalLevel();
       save();
       reset();
+    });
+  }
+  strobeButton.addEventListener("click", () => {
+    strobeEnabled = !strobeEnabled;
+    resetStrobe(); syncEdgeButtons(); save(); redraw();
+  });
+  for (const input of [strobeNumeratorInput, strobeDenominatorInput]) {
+    input.addEventListener("change", () => {
+      const value = input.valueAsNumber;
+      if (validStrobePart(value)) {
+        if (input === strobeNumeratorInput) strobeNumerator = value;
+        else strobeDenominator = value;
+        resetStrobe(); save(); redraw();
+      }
+      input.value = input === strobeNumeratorInput ? strobeNumerator : strobeDenominator;
     });
   }
   vertexFlashButton?.addEventListener("click", () => {
@@ -7011,7 +7085,7 @@
     loopMenu.className = "romb-adjacent-menu";
     loopMenu.append(manualButton, loopButton);
     const footerSpeed = speed.closest(".romb-frame-speed");
-    groups.append(byId("romb-live-controls"));
+    groups.append(byId("romb-strobe-group"), byId("romb-live-controls"));
     if (hasFrameLibrary) groups.append(frameLibraryControls);
     mountPatternColorPickers(groups);
     window.MayatnikRhombGroups?.mount([...groups.children], "romb-groups-hub");

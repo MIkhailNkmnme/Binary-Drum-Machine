@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.173</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.174</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -30,12 +30,12 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=017"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=090"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=091"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
   <script defer src="../_js/zerkalius-watermark.js?v=006"></script>
   <script defer src="mayatnik-live-recorder.js?v=007"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=173"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=174"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -89,7 +89,7 @@
     .scale-comparison button[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); }
     .scale-comparison output { display: block; margin-top: 6px; color: var(--muted); }
     .romb-controls { border: 0; margin: 0; padding: 0; align-items: start; gap: 4px 2px; }
-    .romb-controls.romb-tab-grid { display:grid; grid-template-columns:repeat(auto-fill, var(--gz-w)); justify-content:start; grid-auto-rows:1px; row-gap:0; }
+    .romb-controls.romb-tab-grid { display:grid; width:100%; min-width:0; box-sizing:border-box; grid-template-columns:repeat(auto-fill, var(--gz-w)); justify-content:start; grid-auto-rows:1px; row-gap:0; }
     .romb-exact-range { width:var(--gz-w); }
     .romb-exact-range > .gz-half { min-width:0; display:flex; align-items:center; justify-content:center; padding:0 5px; }
     .romb-exact-range input { width:100%; min-width:0; height:100%; box-sizing:border-box; padding:0; border:0; border-radius:0; background:transparent; color:inherit; font:inherit; text-align:center; appearance:textfield; }
@@ -1150,6 +1150,10 @@
     .romb-diagonal-control .romb-color-pair > .romb-color-picker:first-child > summary {
       clip-path:polygon(0 0,calc(100% - 8px) 0,100% 100%,8px 100%);
     }
+    .romb-strobe-group { --romb-group-color:#c5e882; }
+    #romb-strobe-invert[aria-pressed="true"] { background:var(--c); }
+    #romb-strobe-invert[aria-pressed="true"]::before { inset:2px; }
+    .romb-strobe-inverted :is(#romb-field,#romb-combined,#romb-vertex-overlay,#romb-fractal-overlay) { filter:invert(1); }
   </style>
 </head>
 <body>
@@ -1172,7 +1176,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.173</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.174</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1416,6 +1420,17 @@
               <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет нулей"></div>
             </details>
           </div>
+        </div>
+      </div>
+      <div class="romb-control-group romb-strobe-group" data-romb-group="strobe" id="romb-strobe-group" role="group" aria-label="Стробоскоп">
+        <div class="romb-group-title" data-icon="ϟ">Стробоскоп</div>
+        <button type="button" class="gz-hx" id="romb-strobe-invert" aria-pressed="false" aria-controls="romb-field"
+          title="Чередовать исходные и инвертированные цвета поля с заданным числом смен на кадр" aria-label="Инвертировать цвета стробоскопом">
+          <span class="gz-nm">Инверт</span>
+        </button>
+        <div class="gz-hx gz-pair gz-split romb-exact-range" role="group" aria-label="Частота инверсии: число смен на число кадров">
+          <label class="gz-half gz-h0" title="Число смен инверсии — числитель"><input id="romb-strobe-numerator" type="number" min="1" max="9999" step="1" value="1" aria-label="Число смен инверсии"></label>
+          <label class="gz-half gz-h1" title="Число кадров — знаменатель"><input id="romb-strobe-denominator" type="number" min="1" max="9999" step="1" value="1" aria-label="Число кадров для заданного числа смен"></label>
         </div>
       </div>
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">
