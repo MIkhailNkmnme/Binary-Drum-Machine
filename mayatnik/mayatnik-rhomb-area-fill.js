@@ -1,4 +1,4 @@
-/* Ромб · области одинаковых битов v0.003 */
+/* Ромб · области одинаковых битов v0.004 */
 (() => {
   'use strict';
   const palettes = {
@@ -15,11 +15,18 @@
   }
   function create() {
     let parents = new Int32Array(0), partners = new Int32Array(0), shades = new Uint8Array(0), open = new Uint8Array(0), previous, result;
-    function update(field, frame, bounds, threshold, colours) {
+    let histories = new WeakMap();
+    function clear() { histories = new WeakMap(); previous = null; }
+    function inherit(source, target) {
+      const history = histories.get(source);
+      if (history) { histories.set(target, history); histories.delete(source); }
+    }
+    function update(field, frame, bounds, threshold, colours, palette = colours) {
       const {start, end, origin} = bounds, {W, H, val} = field;
       const axis = bounds.axis ?? (start + end - 1) / 2;
+      const rowOrigin = bounds.rowOrigin ?? 0;
       const stride = end - start, count = stride * H;
-      const key = [frame,start,end,origin,axis,W,H,threshold,colours].join('/');
+      const key = [frame,start,end,origin,axis,rowOrigin,W,H,threshold,colours,palette].join('/');
       if (previous?.field === field && previous.val === val && previous.key === key) return result;
       if (!Number.isSafeInteger(count) || count < 0 || count > 0x7fffffff) throw new RangeError('Область слишком велика для разметки.');
       previous = null;
@@ -81,6 +88,26 @@
           partners[root] = partner;
         }
       }
+      const last = histories.get(field);
+      const history = last && last.axis === axis && last.palette === palette && last.colours === colours ? last : null;
+      const retained = new Map();
+      if (history) {
+        for (let row=0,index=0; row<H; row++) {
+          const oldRow = row - rowOrigin + history.rowOrigin;
+          for (let col=0; col<stride; col++,index++) {
+            if (!parents[index]) continue;
+            const root = find(index);
+            if (open[root] || partners[root] < 0 || retained.get(root) === 0) continue;
+            const oldCol = col + start - history.start;
+            const id = Number.isInteger(oldRow) && oldRow >= 0 && oldRow < history.height && oldCol >= 0 && oldCol < history.stride
+              ? history.labels[oldRow*history.stride+oldCol] : 0;
+            const area = history.areas.get(id);
+            if (!area || area.size !== -parents[root] || area.bit !== val[row*W+columns[col]] ||
+                (retained.has(root) && retained.get(root) !== id)) retained.set(root, 0);
+            else retained.set(root, id);
+          }
+        }
+      }
       // Choose one colour per mirrored pair, working from the field axis out.
       // A component crossing the axis is allowed only when it mirrors itself.
       let regions = 0, pairs = 0;
@@ -91,7 +118,9 @@
           if (!parents[index]) continue;
           const root = find(index), partner = partners[root];
           if (shades[root] || open[root] || partner < 0 || open[partner] || partners[partner] !== root) continue;
-          shades[root] = shades[partner] = pairs++ % colours + 1;
+          const oldLeft = history?.areas.get(retained.get(root)), oldRight = history?.areas.get(retained.get(partner));
+          const fresh = pairs++ % colours + 1;
+          shades[root] = shades[partner] = oldLeft && oldRight && oldLeft.shade === oldRight.shade ? oldLeft.shade : fresh;
           regions += root === partner ? 1 : 2;
         }
       }
@@ -100,16 +129,27 @@
         if (left >= 0 && (right >= stride || axis-start-left <= right-(axis-start))) colourColumn(left--);
         else colourColumn(right++);
       }
+      // All comparisons are finished, so reuse the previous label buffer.
+      const labels = last?.labels.length >= count ? last.labels : new Int32Array(count);
+      const areas = new Map();
       for (let index=0; index<count; index++) {
-        if (parents[index]) shades[index] = shades[find(index)];
+        const root = parents[index] ? find(index) : -1;
+        const shade = root < 0 ? 0 : shades[root];
+        shades[index] = shade;
+        labels[index] = shade ? root + 1 : 0;
+        if (shade && !areas.has(root + 1)) {
+          const row = Math.floor(index / stride), col = index % stride;
+          areas.set(root + 1, {size:-parents[root], bit:val[row*W+columns[col]], shade});
+        }
       }
+      histories.set(field, {frame,axis,rowOrigin,start,stride,height:H,palette,colours,labels,areas});
       previous = {field,val,key};
       result = {regions, at(row,col) {
         return row >= 0 && row < H && col >= start && col < end ? shades[row * stride + col - start] : 0;
       }};
       return result;
     }
-    return {update};
+    return {update,clear,inherit};
   }
   window.MayatnikRhombAreaFill = {create, inks, palettes};
 })();

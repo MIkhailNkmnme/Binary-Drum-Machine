@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.146</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.147</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -25,7 +25,7 @@
   <script defer src="vendor/mediabunny-1.65.0.min.js"></script>
   <script defer src="mayatnik-video-render.js?v=077"></script>
   <script defer src="mayatnik-cell-area.js?v=658"></script>
-  <script defer src="mayatnik-rhomb-area-fill.js?v=003"></script>
+  <script defer src="mayatnik-rhomb-area-fill.js?v=004"></script>
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=013"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
@@ -33,7 +33,7 @@
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
   <script defer src="../_js/zerkalius-watermark.js?v=003"></script>
   <script defer src="mayatnik-live-recorder.js?v=007"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=146"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=147"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -965,7 +965,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.146</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.147</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1227,7 +1227,7 @@
       </div>
       <div class="romb-area-fill-tools" id="romb-area-fill-controls" role="group" aria-label="Заливка крупных областей одинаковых битов">
         <button type="button" class="gz-hx" id="romb-area-fill" aria-pressed="false"
-          title="Только замкнутые области больше порога с точным зеркальным совпадением относительно центральной оси поля. Обе стороны пары — одним цветом, палитра от центра наружу. Пустота и край исключают область; другие раскраски имеют приоритет."
+          title="Только замкнутые области больше порога с точным зеркальным совпадением относительно центральной оси поля. Обе стороны пары — одним цветом, палитра от центра наружу. Неизменные области сохраняют прежний цвет. Пустота и край исключают область; другие раскраски имеют приоритет."
           aria-label="Закрасить симметричные пары замкнутых областей"><span class="gz-ic" aria-hidden="true">▧</span><span class="gz-nm">Закрасить</span></button>
         <label class="gz-hx value-control romb-area-bit-count" title="Закрашивать области, в которых битов больше указанного числа"><span>Биты:</span>
           <input type="number" id="romb-area-fill-min" min="0" step="1" value="16" aria-label="Закрашивать области больше указанного числа битов">

@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.143 */
+/* Ромбовый Маятник v0.144 */
 (() => {
   "use strict";
 
@@ -574,6 +574,7 @@
   }
 
   function reset(shared, legacyEdges = hubFour || shared?.version === 1, preparedField) {
+    areaFillPainter?.clear();
     pendingSharedView = shared ?? null;
     fieldResize = null;
     stop();
@@ -1479,6 +1480,7 @@
     }
     copyCenteredField(val, W, H, expanded);
     const x = (columns - W) / 2, y = (rows - H) / 2;
+    areaFillPainter?.inherit(field, expanded);
     field = expanded;
     column += x;
     for (const branch of branches) branch.column += isVertical() ? y : x;
@@ -2248,7 +2250,8 @@
       }
       const bounds = fieldColumns();
       bounds.axis = horizontalCenter() - bounds.origin;
-      const map = areaFillPainter.update(field, frame, bounds, areaFillThreshold, areaFillInks.length);
+      bounds.rowOrigin = fieldRowOrigin();
+      const map = areaFillPainter.update(field, frame, bounds, areaFillThreshold, areaFillInks.length, name);
       return (row, column) => areaFillInks[map.at(row, column) - 1] || 0;
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
@@ -4462,7 +4465,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "146");
+      url.searchParams.set("v", "147");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4861,7 +4864,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "146");
+      url.searchParams.set("v", "147");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -6032,6 +6035,7 @@
   });
   areaFillButton?.addEventListener("click", () => {
     options.largeAreaFill = !options.largeAreaFill;
+    areaFillPainter?.clear();
     byId("romb-area-fill-status").hidden = true;
     syncEdgeButtons(); save(); redraw();
   });
