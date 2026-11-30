@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.160 */
+/* Ромбовый Маятник v0.161 */
 (() => {
   "use strict";
 
@@ -4247,12 +4247,15 @@
   }
 
   function formatVideoDuration(seconds) {
-    const totalSeconds = Math.round(seconds);
+    const milliseconds = Math.round(seconds * 1000);
+    const totalSeconds = Math.floor(milliseconds / 1000);
     const hours = Math.floor(totalSeconds / 3600);
     const minutes = Math.floor(totalSeconds / 60) % 60;
     const wholeSeconds = totalSeconds % 60;
     const twoDigits = value => String(value).padStart(2, "0");
-    return (hours ? hours + ":" + twoDigits(minutes) : minutes) + ":" + twoDigits(wholeSeconds);
+    const fraction = String(milliseconds % 1000).padStart(3, "0").replace(/0+$/, "");
+    return (hours ? hours + ":" + twoDigits(minutes) : minutes) + ":" + twoDigits(wholeSeconds) +
+      (fraction ? "," + fraction : "");
   }
 
   function knownGifCycle(wrap, reverse) {
@@ -4341,7 +4344,7 @@
   function gifProgress(job, message, immediate = false) {
     const now = performance.now();
     if (!immediate && now < job.nextUpdate) return;
-    job.status.textContent = message + " · масштаб " + scaleLabel(job.scale);
+    job.status.textContent = job.video ? message : message + " · масштаб " + scaleLabel(job.scale);
     job.nextUpdate = now + 200;
   }
 
@@ -4427,15 +4430,11 @@
     return fullFieldBounds(columns, rows);
   }
 
-  function frameExportGeometry(coin, {area = null, minimumScale = 1, limit = null} = {}) {
+  function frameExportGeometry(coin, {area = null, minimumScale = 1} = {}) {
     const camera = coin ? coinView : view;
     const rect = coin ? combinedCanvas.getBoundingClientRect() : fieldFitRect();
     const bounds = area ?? (coin ? coinBounds() : fullFieldBounds());
-    let scale = Math.max(minimumScale, camera.scale ?? fittedPixelScale(rect, camera, coin ? coinBounds() : projectedBounds()));
-    if (limit) {
-      const fit = Math.min(limit.width / (bounds.right - bounds.left), limit.height / (bounds.bottom - bounds.top));
-      if (scale > fit) scale = fit < 1 ? 1 / Math.ceil(1 / fit) : fit;
-    }
+    const scale = Math.max(minimumScale, camera.scale ?? fittedPixelScale(rect, camera, coin ? coinBounds() : projectedBounds()));
     if (scale < 1) {
       const divisor = Math.round(1 / scale);
       const spanX = (bounds.right - bounds.left) / divisor, spanY = (bounds.bottom - bounds.top) / divisor;
@@ -4947,6 +4946,19 @@
   }
 
   const videoSize = {width: 4096, height: 2160};
+  const videoInsetSize = {width: videoSize.width / 4, height: videoSize.height};
+
+  function videoGeometry(coin, area, limit = videoSize) {
+    const left = Math.floor(area.left), top = Math.floor(area.top);
+    const areaWidth = Math.ceil(area.right) - left, areaHeight = Math.ceil(area.bottom) - top;
+    if (![left, top, areaWidth, areaHeight].every(Number.isSafeInteger) || areaWidth < 1 || areaHeight < 1) {
+      throw Error("Недопустимые границы видеокадра.");
+    }
+    const width = Math.min(areaWidth, limit.width), height = Math.min(areaHeight, limit.height);
+    const x = left + Math.floor((areaWidth - width) / 2), y = top + Math.floor((areaHeight - height) / 2);
+    return {coin, width, height, scale:1, x:-x, y:-y, bounds:{left:x, top:y, right:x + width, bottom:y + height},
+      clipped: width < areaWidth || height < areaHeight};
+  }
 
   function paintVideoWatermark(context, width, height) {
     window.ZerkaliusWatermark.paint(context, width, height, "РОМБ-МАЯТНКЪ");
@@ -4963,24 +4975,19 @@
     canvas.height = videoSize.height;
     const context = canvas.getContext("2d", {alpha: false});
     if (!raster || !context) throw Error("Браузер не смог создать холст видео 4K.");
-    const fit = Math.min(canvas.width / width, canvas.height / height);
-    const zoom = fit >= 1 ? Math.floor(fit) : fit;
-    const outWidth = Math.max(1, Math.round(width * zoom));
-    const outHeight = Math.max(1, Math.round(height * zoom));
-    const left = Math.floor((canvas.width - outWidth) / 2);
-    const top = Math.floor((canvas.height - outHeight) / 2);
+    const left = Math.floor((canvas.width - width) / 2);
+    const top = Math.floor((canvas.height - height) / 2);
     context.imageSmoothingEnabled = false;
     context.fillStyle = "#0b1620";
     const styles = getComputedStyle(root);
     let insetJob, insetCanvas, insetContext;
     if (job.videoInset) {
-      const bounds = job.videoInset, width = videoSize.width / 4, height = videoSize.height;
-      const scale = Math.min(width / (bounds.right - bounds.left), height / (bounds.bottom - bounds.top));
-      insetJob = {coin:false, bounds, width, height, scale, patterns:job.patterns,
-        x:(width - (bounds.right - bounds.left) * scale) / 2 - bounds.left * scale,
-        y:(height - (bounds.bottom - bounds.top) * scale) / 2 - bounds.top * scale};
-      insetCanvas = document.createElement("canvas"); insetCanvas.width = width; insetCanvas.height = height;
+      insetJob = {...job.videoInset, patterns:job.patterns};
+      insetCanvas = document.createElement("canvas");
+      insetCanvas.width = insetJob.width;
+      insetCanvas.height = insetJob.height;
       insetContext = insetCanvas.getContext("2d");
+      if (!insetContext) throw Error("Браузер не смог создать холст второй рамки.");
     }
     return {
       canvas,
@@ -4994,11 +5001,13 @@
           }
         });
         context.fillRect(0, 0, canvas.width, canvas.height);
-        context.drawImage(source, left, top, outWidth, outHeight);
+        context.drawImage(source, left, top);
         if (job.overview) context.drawImage(job.overview.canvas, job.overview.left, job.overview.top);
         if (insetCanvas) {
-          context.fillRect(canvas.width - insetCanvas.width, 0, insetCanvas.width, canvas.height);
-          context.drawImage(insetCanvas, canvas.width - insetCanvas.width, 0);
+          const insetLeft = canvas.width - videoInsetSize.width;
+          context.fillRect(insetLeft, 0, videoInsetSize.width, canvas.height);
+          context.drawImage(insetCanvas, insetLeft + Math.floor((videoInsetSize.width - insetCanvas.width) / 2),
+            Math.floor((videoInsetSize.height - insetCanvas.height) / 2));
         }
         if (job.watermark) paintVideoWatermark(context, canvas.width, canvas.height);
       }
@@ -5104,7 +5113,7 @@
       "N = " + formatter.format(scene.settings.rows) + ". Кадры " + start + "–" + end +
       ", шаг " + stride + ", всего " + formatter.format(count) + " состояний поля.\n" +
       (cropped ? "Выбранная рамка" : "Поле") + " · " + geometry.width + " × " + geometry.height +
-      " пикселей при масштабе " + scaleLabel(geometry.scale) + ".\n" +
+      " пикселей при масштабе 1:1." + (geometry.clipped ? " В кадре центральная часть области." : "") + "\n" +
       "Видео 4096 × 2160, длительность " + formatVideoDuration(duration) + ", без звука.\n" +
       "Файл " + filename + "\n\nСцена и настройки\n" + source + "\n\nЗеркалиус\nhttps://1001100.online/\n"
     ], {type: "text/plain;charset=utf-8"});
@@ -5132,23 +5141,23 @@
     const cropped = camera.gifCrop.enabled;
     const area = cropped ? gifCropArea(camera, coin ? combinedCanvas : canvas)
       : !coin && growing ? gifOpenFieldBounds(range[1]) : null;
-    const minimumScale = exact && area ? Math.min(videoSize.width / (area.right - area.left), videoSize.height / (area.bottom - area.top)) : 0;
-    const geometry = frameExportGeometry(coin, {area, minimumScale, limit: video ? videoSize : null});
-    const {width, height} = geometry;
-    if (width > 65535 || height > 65535) {
-      status.textContent = "Сторона записи должна быть до 65 535 пикселей. Уменьшите масштаб или выберите область GIF.";
-      return;
-    }
-    if (growing && width * height > MayatnikEdgeFlow.MAX_CELLS) {
-      status.textContent = "Кадр слишком велик для этого поля. Уменьшите масштаб или выберите область GIF.";
-      return;
-    }
-    const overviewBackground = !coin && overviewContext && showOverview ? getComputedStyle(overviewMap).backgroundColor : null;
     try {
+      const geometry = video ? videoGeometry(coin, area ?? (coin ? coinBounds() : fullFieldBounds()))
+        : frameExportGeometry(coin, {area, minimumScale:0});
+      const {width, height} = geometry;
+      if (width > 65535 || height > 65535) {
+        status.textContent = "Сторона записи должна быть до 65 535 пикселей. Уменьшите масштаб или выберите область GIF.";
+        return;
+      }
+      if (growing && width * height > MayatnikEdgeFlow.MAX_CELLS) {
+        status.textContent = "Кадр слишком велик для этого поля. Уменьшите масштаб или выберите область GIF.";
+        return;
+      }
+      const overviewBackground = !coin && overviewContext && showOverview ? getComputedStyle(overviewMap).backgroundColor : null;
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "153");
+      url.searchParams.set("v", "161");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -5188,6 +5197,7 @@
     const section = byId("romb-assembly");
     const title = byId("romb-assembly-title");
     const summary = byId("romb-assembly-summary");
+    const durationDisplay = byId("romb-assembly-duration");
     const status = byId("romb-assembly-status");
     const button = byId("romb-assembly-start");
     const label = button.firstElementChild;
@@ -5202,6 +5212,13 @@
       plan = readRecordingPlan();
       sourceScene = readShareScene();
       if (!sourceScene) throw Error("В ссылке отсутствует снимок сцены.");
+      if (video) {
+        // Older assembly links store camera zoom; use their original bounds at 1:1.
+        const geometry = videoGeometry(plan.geometry.coin, plan.geometry.bounds);
+        geometry.clipped ||= plan.geometry.clipped === true;
+        plan.geometry = geometry;
+        if (plan.videoInset) plan.insetGeometry = videoGeometry(false, plan.videoInset, videoInsetSize);
+      }
       restore(sourceScene.settings);
       reset({...sourceScene, frame: 0, lap: 0});
     } catch (error) {
@@ -5209,10 +5226,20 @@
       return;
     }
     const rangeLabel = plan.range ? "Кадры " + plan.range.map(value => formatter.format(value)).join("–") : "Весь цикл";
-    const {width, height} = plan.geometry;
-    summary.textContent = rangeLabel + " · шаг " + formatter.format(stepCount()) +
-      " · область " + width + " × " + height + (plan.exact ? " · точно по кадрам · задержка " + delay + " мс" : "") +
-      (plan.videoInset ? " · две рамки" : "");
+    const {width, height, clipped} = plan.geometry;
+    const timing = {stride:stepCount(), frameDelay:delay, minimumVideoDuration:plan.exact ? .001 : 1 / 24};
+    const clipLabel = video && clipped ? " · центральная часть области" : "";
+    const insetLabel = plan.insetGeometry?.clipped ? " · центральная часть второй рамки" : plan.videoInset ? " · две рамки" : "";
+    summary.textContent = rangeLabel + " · шаг " + formatter.format(timing.stride) +
+      " · область " + width + " × " + height + (video ? " · масштаб 1:1" : "") + clipLabel + insetLabel +
+      (plan.exact ? " · точно по кадрам · задержка " + timing.frameDelay + " мс" : "");
+    if (video) {
+      const period = plan.range ? null : knownGifCycle(currentWrap(), currentReverse())?.knownPeriod;
+      durationDisplay.hidden = false;
+      durationDisplay.textContent = plan.range || period
+        ? "Длительность " + formatVideoDuration(videoDuration(plan.range, timing.stride, period, timing.frameDelay, timing.minimumVideoDuration))
+        : "Длительность появится после расчёта цикла.";
+    }
     label.textContent = video ? "Собрать видео 4K" : "Собрать GIF";
     let codec;
     function ready(selectedCodec) {
@@ -5231,20 +5258,19 @@
         recording.cancelled = true;
         button.disabled = true;
         status.textContent = "Отмена сборки…";
-      } else assembleRecording(plan, sourceScene, {video, codec, status, button, label, formatName});
+      } else assembleRecording(plan, sourceScene, {video, codec, status, button, label, formatName, timing, durationDisplay});
     });
   }
 
-  async function assembleRecording(plan, sourceScene, {video, codec, status, button, label, formatName}) {
+  async function assembleRecording(plan, sourceScene, {video, codec, status, button, label, formatName, timing, durationDisplay}) {
     const {geometry, range, cropped, overviewBackground} = plan;
     const {width, height, scale, coin} = geometry;
     const overview = !coin && typeof overviewBackground === "string" ? {
       width: video ? videoSize.width : width, height: video ? videoSize.height : height, video,
       background: overviewBackground, styles: getComputedStyle(root)
     } : null;
-    const job = {...geometry, overview, status, nextUpdate: 0, videoInset:plan.videoInset, watermark:plan.watermark};
-    const stride = stepCount(), frameDelay = delay;
-    const minimumVideoDuration = plan.exact ? .001 : 1 / 24;
+    const job = {...geometry, overview, status, nextUpdate:0, video, videoInset:plan.insetGeometry, watermark:plan.watermark};
+    const {stride, frameDelay, minimumVideoDuration} = timing;
     const duration = Math.max(1, Math.round(frameDelay / 10));
     const gif = window.MayatnikGif;
     const prefix = coin ? "romb-moneta-" : "romb-mayatnik-";
@@ -5289,8 +5315,8 @@
       const totalFrames = formatter.format(count);
       const phase = "Сборка " + formatName;
       const totalVideoTime = video ? videoDuration(range, stride, period, frameDelay, minimumVideoDuration) : 0;
-      const videoTimeLabel = video ? " · длительность " + formatVideoDuration(totalVideoTime) : "";
-      gifProgress(job, phase + " · 0 % · 0 из " + totalFrames + videoTimeLabel, true);
+      if (video) durationDisplay.textContent = "Длительность " + formatVideoDuration(totalVideoTime);
+      gifProgress(job, phase + " · 0 % · 0 из " + totalFrames, true);
       let append, film;
       if (video) {
         if (job.watermark) await window.ZerkaliusWatermark.ready();
@@ -5323,10 +5349,10 @@
         }
         const written = i + 1;
         const percent = Math.min(99, Math.floor(written * 100 / count));
-        gifProgress(job, phase + " · " + percent + " % · " + formatter.format(written) + " из " + totalFrames + videoTimeLabel);
+        gifProgress(job, phase + " · " + percent + " % · " + formatter.format(written) + " из " + totalFrames);
       }
       button.disabled = true;
-      gifProgress(job, "Подготовка файла · 99 % · " + totalFrames + " из " + totalFrames + videoTimeLabel, true);
+      gifProgress(job, "Подготовка файла · 99 % · " + totalFrames + " из " + totalFrames, true);
       let file;
       if (video) file = await movie.finish();
       else await append(await writer.finish());
@@ -5355,7 +5381,7 @@
       }
       status.textContent = (video ? (destination ? "Видео сохранено" : "Видео готово") :
         (destination ? "GIF сохранён" : "GIF готов")) + " · 100 % · " +
-        totalFrames + " кадров · " + (video ? "4096 × 2160" + videoTimeLabel : scaleLabel(scale) + " · " + width + " × " + height);
+        totalFrames + " кадров · " + (video ? "4096 × 2160" : scaleLabel(scale) + " · " + width + " × " + height);
     } catch (error) {
       const hint = error.code === "GIF_STORAGE_LIMIT"
         ? " Для большого GIF выберите конечный файл при запуске сборки в Chrome."
@@ -6861,7 +6887,7 @@
     if (!variantPane) mountCoinControls();
     mountPatternColorPickers(byId("romb-controls"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]");
-    window.MayatnikRhombGroups?.mount([...groups], variantPane ? "romb-groups-variant" : "romb-groups-main");
+    window.MayatnikRhombGroups?.mount([...groups], variantPane ? "romb-groups-variant" : "romb-groups-main", {tabGrid:mainTab});
     placeGifCount(gifCountLabel);
     if (variantPane) {
       document.documentElement.classList.add("romb-variant-pane");

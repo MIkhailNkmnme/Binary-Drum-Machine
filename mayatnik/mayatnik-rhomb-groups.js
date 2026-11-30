@@ -4,7 +4,9 @@
   const layoutVersion = 2;
   const canReorder = group => group.parentElement.matches(".romb-controls, .romb-hub-groups");
 
-  function mount(groups, key) {
+  function mount(groups, key, {tabGrid = false} = {}) {
+    const grid = tabGrid ? groups[0]?.parentElement : null;
+    grid?.classList.add("romb-tab-grid");
     let stored;
     try { stored = JSON.parse(localStorage.getItem(key)); } catch { /* Optional preferences. */ }
     const byId = new Map(groups.map(group => [group.dataset.rombGroup, group]));
@@ -46,7 +48,7 @@
 
     function sync() {
       for (const {id, group, view, body} of entries) {
-        const open = id === active || (pinned.has(id) && !shut.has(id));
+        const open = tabGrid ? !shut.has(id) : id === active || (pinned.has(id) && !shut.has(id));
         if (!open && !body.hidden) {
           for (const picker of body.querySelectorAll("details[open]")) picker.open = false;
           if (body.contains(document.activeElement)) view.head.focus({preventScroll: true});
@@ -64,6 +66,11 @@
 
     function toggle(entry) {
       const {id, body} = entry;
+      if (tabGrid) {
+        if (!shut.delete(id)) shut.add(id);
+        update();
+        return;
+      }
       if (body.hidden) {
         active = id;
         shut.delete(id);
@@ -77,11 +84,20 @@
     function pin(id) {
       if (pinned.has(id)) {
         pinned.delete(id);
-        shut.delete(id);
+        if (!tabGrid) shut.delete(id);
       } else {
         pinned.add(id);
         shut.delete(id);
       }
+      update();
+    }
+
+    function moveToTab(entry, target) {
+      const sibling = entry.group, group = target.group;
+      const follows = Boolean(sibling.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING);
+      move(sibling, follows ? group.nextElementSibling : group);
+      order.splice(order.indexOf(entry.id), 1);
+      order.splice(order.indexOf(target.id) + Number(follows), 0, entry.id);
       update();
     }
 
@@ -110,6 +126,7 @@
       view.head.title = group.getAttribute("aria-label") || heading.textContent;
       view.head.setAttribute("aria-label", view.head.title);
       const entry = {id, group, view, body};
+      if (tabGrid) view.head.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown");
 
       view.head.addEventListener("contextmenu", event => {
         if (event.target.closest(".zgh-pin")) return;
@@ -124,6 +141,7 @@
         toggle(entry);
         view.head.focus({preventScroll: true});
       });
+      if (tabGrid) return entry;
       view.head.draggable = true;
       view.head.addEventListener("dragstart", event => {
         if (!canReorder(group) || event.target.closest(".zgh-pin")) {
@@ -144,18 +162,141 @@
       view.head.addEventListener("drop", event => {
         if (!dragged || dragged === entry || dragged.group.parentNode !== group.parentNode) return;
         event.preventDefault();
-        const sibling = dragged.group;
-        const follows = Boolean(sibling.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING);
-        move(sibling, follows ? group.nextElementSibling : group);
-        order.splice(order.indexOf(dragged.id), 1);
-        order.splice(order.indexOf(id) + Number(follows), 0, dragged.id);
+        moveToTab(dragged, entry);
         dragged = null;
-        update();
       });
       return entry;
     });
 
+    if (grid) mountTabGrid(grid, entries, moveToTab);
     sync();
+  }
+
+  function mountTabGrid(grid, entries, moveToTab) {
+    const byGroup = new Map(entries.map(entry => [entry.group, entry]));
+    let drag = null, suppressClick = false;
+
+    function cells() {
+      return [...grid.children].flatMap(group => {
+        const entry = byGroup.get(group);
+        if (!entry || group.hidden) return [];
+        const rect = group.getBoundingClientRect();
+        return rect.width && rect.height ? [{entry, rect}] : [];
+      });
+    }
+
+    function closestCell(x, y) {
+      const bounds = grid.getBoundingClientRect();
+      if (x < bounds.left || x >= bounds.right || y < bounds.top || y >= bounds.bottom) return null;
+      const visible = cells();
+      if (!visible.length) return null;
+      let row = visible[0].rect.top;
+      for (const {rect} of visible) if (rect.top <= y && rect.top > row) row = rect.top;
+      let closest = null, distance = Infinity;
+      for (const {entry, rect} of visible) {
+        if (rect.top !== row) continue;
+        const dx = Math.max(rect.left - x, 0, x - rect.right);
+        if (dx < distance) {
+          closest = entry;
+          distance = dx;
+        }
+      }
+      return closest;
+    }
+
+    function setTarget(target) {
+      if (target === drag.entry) target = null;
+      if (target === drag.target) return;
+      drag.target?.group.classList.remove("romb-tab-drop-before", "romb-tab-drop-after");
+      drag.target = target;
+      if (target) {
+        const follows = drag.entry.group.compareDocumentPosition(target.group) & Node.DOCUMENT_POSITION_FOLLOWING;
+        target.group.classList.add(follows ? "romb-tab-drop-after" : "romb-tab-drop-before");
+      }
+    }
+
+    function finish(commit) {
+      const {entry, target, pointer, active} = drag;
+      drag = null;
+      if (!active) return;
+      entry.group.classList.remove("romb-tab-dragging");
+      target?.group.classList.remove("romb-tab-drop-before", "romb-tab-drop-after");
+      if (grid.hasPointerCapture(pointer)) grid.releasePointerCapture(pointer);
+      suppressClick = true;
+      if (commit && target && entry.group.parentElement === grid && target.group.parentElement === grid) {
+        moveToTab(entry, target);
+      }
+    }
+
+    grid.addEventListener("pointerdown", event => {
+      if (!event.isPrimary || event.button !== 0 || drag) return;
+      suppressClick = false;
+      const head = event.target.closest(".zgh-head");
+      const entry = byGroup.get(head?.parentElement);
+      if (!entry || entry.group.parentElement !== grid || event.target.closest(".zgh-pin")) return;
+      drag = {entry, pointer:event.pointerId, x:event.clientX, y:event.clientY, active:false, target:null};
+    });
+    window.addEventListener("pointermove", event => {
+      if (event.pointerId !== drag?.pointer) return;
+      if (!(event.buttons & 1) || drag.entry.group.parentElement !== grid) { finish(false); return; }
+      if (!drag.active) {
+        if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) return;
+        grid.setPointerCapture(event.pointerId);
+        drag.active = true;
+        drag.entry.group.classList.add("romb-tab-dragging");
+      }
+      setTarget(closestCell(event.clientX, event.clientY));
+      event.preventDefault();
+    }, {passive:false});
+    window.addEventListener("pointerup", event => {
+      if (event.pointerId !== drag?.pointer) return;
+      if (drag.active) setTarget(closestCell(event.clientX, event.clientY));
+      finish(true);
+    });
+    for (const type of ["pointercancel", "lostpointercapture"]) grid.addEventListener(type, event => {
+      if (event.pointerId === drag?.pointer) finish(false);
+    });
+    grid.addEventListener("click", event => {
+      if (!suppressClick || !event.detail) return;
+      suppressClick = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+
+    grid.addEventListener("keydown", event => {
+      if (event.key === "Escape" && drag?.active) {
+        finish(false);
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (!event.altKey || !event.target.matches(".zgh-head")) return;
+      const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
+      const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
+      if (!dx && !dy) return;
+      const entry = byGroup.get(event.target.parentElement);
+      const visible = cells();
+      const index = visible.findIndex(cell => cell.entry === entry);
+      if (index < 0) return;
+      event.preventDefault();
+      let target = dx ? visible[index + dx] : null;
+      if (dy) {
+        const rect = visible[index].rect;
+        let bestRow = Infinity, bestColumn = Infinity;
+        for (const cell of visible) {
+          const row = dy * (cell.rect.top - rect.top);
+          const column = Math.abs(cell.rect.left - rect.left);
+          if (row <= 0 || row > bestRow || (row === bestRow && column >= bestColumn)) continue;
+          bestRow = row;
+          bestColumn = column;
+          target = cell;
+        }
+      }
+      if (target) {
+        moveToTab(entry, target.entry);
+        entry.view.head.focus({preventScroll:true});
+      }
+    }, true);
   }
 
   window.MayatnikRhombGroups = {mount};
