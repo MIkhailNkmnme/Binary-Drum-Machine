@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.181 */
+/* Ромбовый Маятник v0.182 */
 (() => {
   "use strict";
 
@@ -224,7 +224,8 @@
   let layerGridKey = "", requestedGridKey = "", feedGrid = null;
   let hubLayers = {rhomb:{enabled:true,alpha:1},triangle:{enabled:false,alpha:.55},compare:{enabled:false,alpha:.55}};
   let hubLayerOrder = ["rhomb", "triangle", "compare"];
-  const layerBases = new WeakMap();
+  let hubLayerBlend = "transparent";
+  const layerBases = new WeakMap(), layerMixers = new WeakMap();
   let resumeHubScene = hubScene && !hubTriangleFeed && !referenceFrame;
   const maxFrame = MayatnikEdgeFlow.MAX_FRAME;
   const shareCodeLimit = 400000;
@@ -2974,16 +2975,48 @@
     const factor = job ? job.scale / box.scale : 1;
     const x = job ? job.x - box.x * factor : 0;
     const y = job ? job.y - box.y * factor : 0;
+    const logical = hubLayerBlend !== "transparent" && Object.values(hubLayers).filter(layer => layer.enabled).length > 1;
+    let mixer, pixels;
+    if (logical) {
+      let surface = layerMixers.get(target);
+      if (!surface) { surface = document.createElement("canvas"); layerMixers.set(target, surface); }
+      if (surface.width !== base.width) surface.width = base.width;
+      if (surface.height !== base.height) surface.height = base.height;
+      mixer = surface.getContext("2d", {willReadFrequently:true});
+      mixer.imageSmoothingEnabled = false;
+    }
     for (const id of hubLayerOrder) {
       const layer = hubLayers[id];
       if (!layer?.enabled) continue;
-      target.globalAlpha = layer.alpha;
-      if (id === "rhomb") target.drawImage(base, 0, 0);
-      else {
-        const bitmap = id === "triangle" ? rhombTriangleBitmap : triangleBitmap;
-        if (bitmap) target.drawImage(bitmap, x, y, bitmap.width * factor, bitmap.height * factor);
+      const bitmap = id === "rhomb" ? base : id === "triangle" ? rhombTriangleBitmap : triangleBitmap;
+      if (!bitmap) continue;
+      const painter = logical ? mixer : target;
+      painter.globalAlpha = logical ? 1 : layer.alpha;
+      if (logical) painter.clearRect(0, 0, base.width, base.height);
+      if (id === "rhomb") painter.drawImage(bitmap, 0, 0);
+      else painter.drawImage(bitmap, x, y, bitmap.width * factor, bitmap.height * factor);
+      if (logical) {
+        const incoming = mixer.getImageData(0, 0, base.width, base.height);
+        if (!pixels) { pixels = incoming; continue; }
+        const a = pixels.data, b = incoming.data;
+        for (let i = 0; i < a.length; i += 4) {
+          if (!b[i + 3]) continue;
+          if (!a[i + 3]) {
+            a[i] = b[i]; a[i + 1] = b[i + 1]; a[i + 2] = b[i + 2]; a[i + 3] = b[i + 3];
+            continue;
+          }
+          // Boolean operations on RGB bytes; empty pixels are not zero-bit layers.
+          for (let c = i; c < i + 3; c++) {
+            if (hubLayerBlend === "xor") a[c] ^= b[c];
+            else if (hubLayerBlend === "xnor") a[c] = 255 ^ (a[c] ^ b[c]);
+            else if (hubLayerBlend === "and") a[c] &= b[c];
+            else a[c] |= b[c];
+          }
+          a[i + 3] = Math.max(a[i + 3], b[i + 3]);
+        }
       }
     }
+    if (pixels) target.putImageData(pixels, 0, 0);
     target.restore();
   }
 
@@ -7298,6 +7331,7 @@
       invalidateLayerFrame();
       if (event.data.layers) hubLayers = event.data.layers;
       if (event.data.order) hubLayerOrder = event.data.order;
+      hubLayerBlend = ["transparent","xor","xnor","and","or"].includes(event.data.blend) ? event.data.blend : "transparent";
       if (!hubLayers.triangle.enabled) { rhombTriangleBitmap?.close(); rhombTriangleBitmap = null; }
       hubTriangles = event.data.triangles === true;
       triangleToggle.setAttribute("aria-pressed", String(hubTriangles));

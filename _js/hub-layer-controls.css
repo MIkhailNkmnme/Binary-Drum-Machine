@@ -1,4 +1,4 @@
-/* Стандартные группы наложения Хаба v0.001 */
+/* Стандартные группы наложения Хаба v0.002 */
 #hubLayersToggle{grid-column:auto;justify-self:auto;width:var(--scene-width);color:#9ac9dd;background:transparent}
 #hubLayersToggle[aria-expanded=true]{color:#d4efff}
 #hubLayersPanel{top:64px;left:132px;width:max-content;max-width:calc(100vw - 144px);padding:0 2px 8px;background:none;border:0;overflow:auto;user-select:none}
@@ -26,3 +26,16 @@
 #hubLayersPanel #hubComparePairs .gz-hx{width:39px;padding:0 4px}
 #hubLayersPanel #hubComparePaletteMenu{z-index:5}
 @media(max-width:640px){#hubLayersPanel{left:8px;max-width:calc(100vw - 16px)}}
+
+#hubLayerBlend{position:relative;grid-column:1/-1;justify-self:center;width:120px;--gz-w:120px;--gz-h:24px;--c:#9dceef;color:#dfe6f5}
+#hubLayerBlend[hidden]{display:none}
+#hubLayerBlend summary{list-style:none;cursor:pointer}
+#hubLayerBlend summary::-webkit-details-marker{display:none}
+#hubLayerBlend .gz-hx{box-sizing:border-box;width:120px;height:24px;padding:0 12px;border:0;background:#496272;color:#dfe6f5;font-size:12px;text-shadow:none;box-shadow:none;--stroke:1px}
+#hubLayerBlend .gz-hx::before{inset:var(--stroke);background:linear-gradient(#32404c,#15202b 48%,#15202b 58%,#32404c)!important}
+#hubLayerBlend .gz-hx:is([aria-pressed=true],:focus-visible){--stroke:2px;background:#78e9f5}
+#hubLayerBlend .gz-hx:hover{background:#78e9f5}
+#hubLayerBlend .hubLayerBlendOptions{position:absolute;top:calc(100% + 2px);left:0;display:flex;flex-direction:column;gap:2px;z-index:80}
+#hubSceneButtons:has(#hubLayerBlend:not([hidden])) ~ #hubLayersPanel{top:92px}
+
+#hubLayerBlend:not([open]) .hubLayerBlendOptions{display:none}

@@ -1,3 +1,4 @@
+<!-- ХАБ-РЕЖИМЫ-НАЛОЖЕНИЯ-20261130 · v0.592. Прозрачное, XOR, XNOR, AND, OR при двух и более слоях; видео по умолчанию 0–2048. -->
 <!-- РОМБ-ВИДЕО-БЕЗ-ПОЛЕЙ-20261130 · v0.591. Запись выбранной области строго 1/1, предпросмотр границ и разрешения. -->
 <!-- ХАБ-НИЗ-ЦЕНТР-20261130 · v0.590. Нижние элементы собраны у центрального ромба; шаг сразу после домена. -->
 <!-- РОМБ-ССЫЛКА-ХАБ-20261130 · v0.589. Прямая ссылка в Хаб в навигации Ромбового Маятника. -->
@@ -1037,7 +1038,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
 @media(max-width:640px){#hubLayersPanel{left:12px}}
 </style>
 <link rel="stylesheet" href="_js/group-header.css?v=2">
-<link rel="stylesheet" href="_js/hub-layer-controls.css?v=001">
+<link rel="stylesheet" href="_js/hub-layer-controls.css?v=002">
 <script defer src="_js/group-header.js?v=2"></script>
 </head>
 <body class="hubShardUI">
@@ -1113,6 +1114,16 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
       <button id="hubLayersToggle" type="button" class="hubSceneButton" aria-expanded="false" aria-controls="hubLayersPanel" title="Настройки наложения рисунков">
         <svg viewBox="0 8 96 40" aria-hidden="true"><use href="#hubEmblemLines"/><use href="#hubEmblemTip" class="hubHandleTip"/></svg><span>Наложение</span>
       </button>
+      <details id="hubLayerBlend" hidden>
+        <summary class="gz-hx" title="Способ наложения включённых слоёв"><span class="gz-nm" id="hubLayerBlendLabel">Прозрачное</span><span aria-hidden="true"> ▾</span></summary>
+        <div class="hubLayerBlendOptions" role="group" aria-label="Способ наложения">
+          <button type="button" class="gz-hx" data-layer-blend="transparent" aria-pressed="true" title="Смешивание цветов с выбранной непрозрачностью каждого слоя"><span class="gz-nm">Прозрачное</span></button>
+          <button type="button" class="gz-hx" data-layer-blend="xor" aria-pressed="false" title="Побитовое XOR цветов совпадающих пикселей"><span class="gz-nm">XOR</span></button>
+          <button type="button" class="gz-hx" data-layer-blend="xnor" aria-pressed="false" title="Инверсия XOR цветов при последовательном наложении слоёв"><span class="gz-nm">XNOR</span></button>
+          <button type="button" class="gz-hx" data-layer-blend="and" aria-pressed="false" title="Побитовое AND цветов совпадающих пикселей"><span class="gz-nm">AND</span></button>
+          <button type="button" class="gz-hx" data-layer-blend="or" aria-pressed="false" title="Побитовое OR цветов совпадающих пикселей"><span class="gz-nm">OR</span></button>
+        </div>
+      </details>
     </div>
     <section id="hubLayersPanel" hidden aria-label="Настройки наложения">
       <div id="hubLayerGroups"></div><div id="hubLayerSources" hidden><div id="hubLayerRows"></div>
@@ -1183,7 +1194,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
     <script src="_js/hub-xor-background.js?v=25"></script>
     <script defer src="_js/zerkalius-watermark.js?v=007"></script>
     <script defer src="_js/hub-rhomb-overlay.js?v=004"></script>
-    <script defer src="_js/hub-rhomb-four.js?v=84"></script>
+    <script defer src="_js/hub-rhomb-four.js?v=85"></script>
     <!-- v0.081: одна кнопка «все 7 нот» — ромб в центральной дырке треугольника; её цветные ромбы — на холсте #hubFly (идёт сразу за кнопкой: наведение подсвечивает его) -->
     <button id="hubAll" type="button" aria-label="Все семь нот" title="Все семь нот: щелчок — звучат все (ромбы разлетаются), ещё щелчок — тишина (ромбы слетаются назад)"></button><canvas id="hubFly" aria-hidden="true"></canvas>
     <button id="hubDown" type="button" title="Вниз — к кнопкам">⌄<br>⌄</button>

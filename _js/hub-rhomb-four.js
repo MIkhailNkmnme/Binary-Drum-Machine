@@ -9,15 +9,19 @@
   const rows = document.getElementById('hubLayerRows'), lengths = document.getElementById('hubTriangleLengths');
   const names = {rhomb:'Ромб', triangle:'Треуг-Р', compare:'Треугъ'};
   const key = 'zerk_hub_layers_v1';
+  const blendMenu = document.getElementById('hubLayerBlend');
+  const blendLabel = document.getElementById('hubLayerBlendLabel');
+  const blendModes = {transparent:'Прозрачное',xor:'XOR',xnor:'XNOR',and:'AND',or:'OR'};
   const messageOrigin = location.protocol === 'file:' ? 'null' : location.origin;
   const targetOrigin = messageOrigin === 'null' ? '*' : messageOrigin;
-  const state = {order:['rhomb','triangle','compare'], layers:{rhomb:{enabled:true,alpha:1},triangle:{enabled:false,alpha:.55},compare:{enabled:false,alpha:.55}}, length:'2'};
+  const state = {order:['rhomb','triangle','compare'], layers:{rhomb:{enabled:true,alpha:1},triangle:{enabled:false,alpha:.55},compare:{enabled:false,alpha:.55}}, length:'2', blend:'transparent'};
   let playing = false, zen = false;
   let cropShortcutAvailable = false;
   let bundle = null, triangleReady = false, compareQueue = Promise.resolve(), triangleSettings = null;
   try {
     const saved = JSON.parse(localStorage.getItem(key));
     if (saved) {
+      if (Object.hasOwn(blendModes,saved.blend)) state.blend = saved.blend;
       for (const id of Object.keys(names)) {
         state.layers[id].enabled = saved.layers?.[id]?.enabled === true;
         const alpha = saved.layers?.[id]?.alpha;
@@ -31,7 +35,7 @@
   function save() { try { localStorage.setItem(key,JSON.stringify(state)); } catch { /* Optional preferences. */ } }
   function send(view,message,transfer=[]) { if(view.hasAttribute('src')) view.contentWindow?.postMessage(message,targetOrigin,transfer); }
   function sourceUrl(feed=false) {
-    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','181');
+    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','182');
     if(feed) url.searchParams.set('triangleLayer','1');
     else {
       url.searchParams.set('startFrame','500');
@@ -69,7 +73,7 @@
     } catch { return null; }
   }
   function captureScene() {
-    const scene = {version:1, order:state.order.slice(), layers:{}, length:state.length,
+    const scene = {version:1, order:state.order.slice(), layers:{}, length:state.length, blend:state.blend,
       compareSettings:window.HubTrianglePlayback.captureSettings()};
     for (const id of Object.keys(names)) scene.layers[id] = {...state.layers[id]};
     const settings = storedTriangleSettings();
@@ -87,7 +91,8 @@
           layer.alpha < 0 || layer.alpha > 1) throw new Error('Повреждён слой Хаба: '+names[id]);
       layers[id] = {enabled:layer.enabled, alpha:layer.alpha};
     }
-    const restored = {version:1, order:scene.order.slice(), layers, length:scene.length,
+    if (scene.blend !== undefined && !Object.hasOwn(blendModes,scene.blend)) throw new Error("Неизвестный способ наложения Хаба");
+    const restored = {version:1, order:scene.order.slice(), layers, length:scene.length, blend:scene.blend ?? "transparent",
       compareSettings:window.HubTrianglePlayback.validateSettings(scene.compareSettings)};
     if (Object.hasOwn(scene,'triangleSettings')) restored.triangleSettings = cloneTriangleSettings(scene.triangleSettings);
     return restored;
@@ -96,7 +101,7 @@
     // Validate the entire parent payload before changing controls or persistence.
     const restored = validateScene(scene);
     cancelBundle();
-    state.order = restored.order; state.layers = restored.layers; state.length = restored.length;
+    state.order = restored.order; state.layers = restored.layers; state.length = restored.length; state.blend = restored.blend;
     if (restored.triangleSettings) {
       triangleSettings = restored.triangleSettings;
       try { localStorage.setItem('zerk_hub_triangle_scene_settings',JSON.stringify(triangleSettings)); } catch {}
@@ -234,17 +239,30 @@
     if(!rhomb.hasAttribute('src'))rhomb.src=sourceUrl();
     if(state.layers.triangle.enabled&&!triangle.hasAttribute('src'))triangle.src=sourceUrl(true);
     for(const button of buttons)button.setAttribute('aria-pressed',String(state.layers[button.dataset.hubScene].enabled));
+    const multiple = Object.values(state.layers).filter(layer=>layer.enabled).length > 1;
+    blendMenu.hidden = !multiple;
+    if (!multiple) blendMenu.open = false;
+    blendLabel.textContent = blendModes[state.blend];
+    for (const button of blendMenu.querySelectorAll('[data-layer-blend]')) button.setAttribute('aria-pressed',String(button.dataset.layerBlend===state.blend));
     for(const id of state.order){
       const item=rowElements.get(id),layer=state.layers[id];
+      item.alpha.disabled = multiple && state.blend !== 'transparent';
+      item.alpha.title = item.alpha.disabled ? 'Непрозрачность применяется в режиме Прозрачное' : 'Непрозрачность: '+names[id];
       item.enabled.setAttribute('aria-pressed',String(layer.enabled));item.alpha.value=String(Math.round(layer.alpha*100));item.number.textContent=item.alpha.value+'%';
       item.row.style.order=String(state.order.indexOf(id));
       item.down.disabled=state.order.indexOf(id)===0;item.up.disabled=state.order.indexOf(id)===2;
     }
     for(const button of panel.querySelectorAll('[data-length]'))button.setAttribute('aria-pressed',String(button.dataset.length===state.length));
-    send(rhomb,{type:'zerk-hub-rhomb-scene',active:true,triangles:state.layers.compare.enabled,layers:state.layers,order:state.order});
+    send(rhomb,{type:'zerk-hub-rhomb-scene',active:true,triangles:state.layers.compare.enabled,layers:state.layers,order:state.order,blend:state.blend});
     syncPlayback();
   }
   for(const button of buttons)button.addEventListener('click',()=>changeLayer(button.dataset.hubScene));
+  for (const button of blendMenu.querySelectorAll('[data-layer-blend]')) button.addEventListener('click',()=>{
+    state.blend=button.dataset.layerBlend; blendMenu.open=false; sync(); save(); blendMenu.querySelector('summary').focus();
+  });
+  document.addEventListener('pointerdown',event=>{if(!blendMenu.contains(event.target))blendMenu.open=false;});
+  blendMenu.addEventListener('toggle',()=>{if(blendMenu.open){panel.hidden=true;toggle.setAttribute('aria-expanded','false');}});
+  blendMenu.addEventListener('keydown',event=>{if(event.key==='Escape'){blendMenu.open=false;event.stopPropagation();blendMenu.querySelector('summary').focus();}});
   toggle.addEventListener('click',()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));});
   function setZen(value){
     zen=value;document.body.classList.toggle('hubLayerZen',zen);
