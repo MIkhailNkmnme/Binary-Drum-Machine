@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.145</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.146</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -33,7 +33,7 @@
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
   <script defer src="../_js/zerkalius-watermark.js?v=003"></script>
   <script defer src="mayatnik-live-recorder.js?v=007"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=145"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=146"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -678,6 +678,20 @@
       border: 0; background: transparent; box-shadow: none; padding: 0;
     }
     .romb-hub-scene .romb-frame-speed .value-control input { width: 100%; margin: 0; accent-color: #88db72; }
+    .romb-hub-scene #romb-speed {
+      -webkit-appearance:none!important; appearance:none!important; box-shadow:none!important;
+      background:linear-gradient(to right,#88db72 var(--speed-progress,0%),#53646d 0) center/100% 6px no-repeat!important;
+    }
+    .romb-hub-scene #romb-speed::-webkit-slider-runnable-track {
+      -webkit-appearance:none; height:6px!important; border:0!important; background:transparent!important; box-shadow:none!important;
+    }
+    .romb-hub-scene #romb-speed::-moz-range-track,
+    .romb-hub-scene #romb-speed::-moz-range-progress { height:6px!important; border:0!important; background:transparent!important; box-shadow:none!important; }
+    .romb-hub-scene #romb-speed::-webkit-slider-thumb {
+      -webkit-appearance:none!important; width:10px!important; height:28px!important;
+      background-color:#88db72!important; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)!important;
+    }
+    .romb-hub-scene #romb-speed::-moz-range-thumb { width:10px!important; height:28px!important; background-color:#88db72!important; }
     .romb-hub-scene .romb-frame-speed > :first-child { color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
     .romb-hub-groups {
       grid-area: groups; justify-self: end; align-self: start;
@@ -689,6 +703,10 @@
     .romb-hub-groups .romb-group-content { scrollbar-width: none; }
     .romb-hub-groups .romb-group-content::-webkit-scrollbar { display: none; }
     .romb-area-fill-tools { display: contents; }
+    .romb-area-bit-count { width:var(--gz-w); gap:4px; }
+    .romb-area-bit-count > span { flex:none; }
+    .romb-area-bit-count > input { flex:1; width:0; text-align:right; }
+    .romb-area-fill-tools > select[hidden] { display:none!important; }
     .romb-hub-groups > * { pointer-events: auto; }
     .romb-hub-groups .romb-group-panel::before { content: none; }
     .romb-hub-groups .romb-setting { width: var(--gz-w); text-align: center; color: var(--text); }
@@ -753,7 +771,7 @@
     }
     .romb-hub-scene .romb-transport-diamond {
       position: relative; isolation: isolate; display: grid; place-items: center;
-      width: 36px; height: 36px; padding: 0;
+      width: 36px; height: 36px; flex:0 0 36px; padding: 0;
       border: 0; background: transparent; color: var(--text); font: 18px/1 monospace; cursor: pointer;
     }
     .romb-hub-scene .romb-transport-diamond::before,
@@ -768,7 +786,7 @@
     .romb-hub-scene .romb-run-steps > .romb-step-count {
       width: 48px; flex: 0 0 48px;
       grid-template-columns: minmax(0,1fr); grid-template-rows:10px 20px 10px;
-      gap:2px; justify-items:center;
+      gap:0; justify-items:center;
     }
     .romb-hub-scene .romb-double-diamond::before { display: none; }
     .romb-hub-scene .romb-double-diamond::after { inset: 0; z-index: -2; background: var(--gz-bg); }
@@ -892,6 +910,9 @@
     .romb-hub-scene .romb-filled-arrow > span { display:none!important; }
     .romb-hub-scene .romb-filled-arrow .romb-arrow-fill { fill:#77ed91; stroke:none; }
     .romb-hub-scene #romb-play .romb-arrow-fill { fill:#fff; }
+    .romb-hub-scene #romb-play .romb-pause-bars { display:none; fill:#fff; stroke:none; }
+    .romb-hub-scene #romb-play[aria-pressed="true"] .romb-arrow-fill { display:none; }
+    .romb-hub-scene #romb-play[aria-pressed="true"] .romb-pause-bars { display:block; }
     .romb-hub-scene .romb-filled-arrow:not(#romb-play) .romb-diamond-outlines { stroke:#77ed91; }
     .romb-cycle-start { color: var(--cyan); }
     .romb-cycle-return { color: var(--romb-outline); }
@@ -944,7 +965,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.145</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.146</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1208,14 +1229,16 @@
         <button type="button" class="gz-hx" id="romb-area-fill" aria-pressed="false"
           title="Только замкнутые области больше порога с точным зеркальным совпадением относительно центральной оси поля. Обе стороны пары — одним цветом, палитра от центра наружу. Пустота и край исключают область; другие раскраски имеют приоритет."
           aria-label="Закрасить симметричные пары замкнутых областей"><span class="gz-ic" aria-hidden="true">▧</span><span class="gz-nm">Закрасить</span></button>
-        <label class="romb-setting"><span>Больше битов</span><span class="gz-hx value-control">
+        <label class="gz-hx value-control romb-area-bit-count" title="Закрашивать области, в которых битов больше указанного числа"><span>Биты:</span>
           <input type="number" id="romb-area-fill-min" min="0" step="1" value="16" aria-label="Закрашивать области больше указанного числа битов">
-        </span></label>
-        <label class="romb-setting"><span>Палитра</span><span class="gz-hx value-control">
-          <select id="romb-area-fill-palette" aria-label="Палитра крупных областей">
+        </label>
+          <select id="romb-area-fill-palette" aria-label="Палитра крупных областей" hidden>
             <option value="rainbow">Радуга</option><option value="warm">Тёплая</option><option value="cold">Холодная</option><option value="mono">Чёрно-белая</option>
           </select>
-        </span></label>
+        <details class="romb-route-picker" data-romb-picker="romb-area-fill-palette" data-fixed-label="Палитра">
+          <summary class="gz-hx" aria-label="Выбрать палитру областей"><span class="gz-nm">Палитра</span><span class="gz-ic" aria-hidden="true">⌄</span></summary>
+          <div class="romb-route-options" role="group" aria-label="Палитра областей"></div>
+        </details>
         <p id="romb-area-fill-status" class="progress" role="status" hidden></p>
       </div>
       <div class="romb-control-group" data-romb-group="live-video" id="romb-live-controls" role="group" aria-label="Живая запись видео с подвижной рамкой">

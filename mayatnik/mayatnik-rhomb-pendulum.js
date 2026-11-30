@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.142 */
+/* Ромбовый Маятник v0.143 */
 (() => {
   "use strict";
 
@@ -319,6 +319,7 @@
       ? delay > 0 ? "≈ " + (1000 / delay).toLocaleString("ru-RU", {maximumFractionDigits: 1}) + " кадр/с" : "макс. кадр/с"
       : formatter.format(delay) + " мс";
     speed.setAttribute("aria-valuetext", delay + " миллисекунд между шагами");
+    speed.style.setProperty("--speed-progress", 100 * (speedStep - Number(speed.min)) / Math.max(1, Number(speed.max) - Number(speed.min)) + "%");
     positionSpeedLabel();
   }
 
@@ -3654,7 +3655,7 @@
       const name = title + " · " + label;
       if (entry.name === name) continue;
       entry.name = name;
-      summary.querySelector(".gz-nm").textContent = label;
+      summary.querySelector(".gz-nm").textContent = picker.dataset.fixedLabel || label;
       summary.title = name;
       summary.setAttribute("aria-label", name);
       for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.value === option.value));
@@ -3842,6 +3843,7 @@
       [size, "Высота ромба, N"], [horizontalMotion, "Ход по горизонтали"], [verticalMotion, "Ход по вертикали"],
       [width, "Ширина поля", value => chooseFieldDimension("x", value)],
       [jointRoute, "Общий маршрут"], [heightFactor, "Высота поля", value => chooseFieldDimension("y", value)],
+      [areaFillPalette, "Палитра областей"],
     ]) {
       if (select) mountSelectPicker(container, '[data-romb-picker="' + select.id + '"]', select, title, change);
     }
@@ -4460,7 +4462,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "145");
+      url.searchParams.set("v", "146");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4859,7 +4861,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "145");
+      url.searchParams.set("v", "146");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -6038,7 +6040,7 @@
     areaFillMin.value = areaFillThreshold;
     save(); redraw();
   });
-  areaFillPalette?.addEventListener("change", () => { save(); redraw(); });
+  areaFillPalette?.addEventListener("change", () => { syncEdgeButtons(); save(); redraw(); });
   transitionLevelsInput?.addEventListener("change", () => {
     const value = transitionLevelsInput.valueAsNumber;
     if (Number.isFinite(value)) transitionLevels = clamp(Math.round(value), 0, maxFrame);
@@ -6260,6 +6262,7 @@
     byId("romb-speed-caption").textContent = "Задержка";
     speed.setAttribute("aria-label", "Задержка между шагами");
     groups.querySelector('[data-romb-group="paint"]').append(edgeButtons.patternColors, patternPalette, byId("romb-area-fill-controls"));
+    mountSelectPicker(groups, '[data-romb-picker="romb-area-fill-palette"]', areaFillPalette, "Палитра областей");
     groups.querySelector('[data-romb-group="delay"]')?.remove();
     speed.closest(".value-control").classList.remove("gz-hx");
     speed.closest(".value-control").append(speedValue);
@@ -6292,7 +6295,9 @@
       const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
       svg.setAttribute("viewBox", "0 0 36 36"); svg.setAttribute("preserveAspectRatio", "none");
       svg.setAttribute("aria-hidden", "true"); svg.classList.add("romb-diamond-outlines");
-      for (const points of ["18,1 35,18 18,35 1,18", "18,5 31,18 18,31 5,18"]) {
+      const outlines = button === play ? ["18,1 35,18 18,35 1,18"]
+        : ["18,1 35,18 18,35 1,18", "18,5 31,18 18,31 5,18"];
+      for (const points of outlines) {
         const polygon = document.createElementNS(ns, "polygon");
         polygon.setAttribute("points", points); polygon.setAttribute("vector-effect", "non-scaling-stroke"); svg.append(polygon);
       }
@@ -6302,10 +6307,16 @@
         fill.setAttribute("points", button === backButton || button === stepMinus ? "18,7 18,29 7,18" : "18,7 29,18 18,29");
         fill.setAttribute("class", "romb-arrow-fill"); svg.append(fill);
       }
+      if (button === play) {
+        const pause = document.createElementNS(ns, "path");
+        pause.setAttribute("d", "M9 20 19 10 22 13 12 23Z M14 25 24 15 27 18 17 28Z");
+        pause.setAttribute("class", "romb-pause-bars"); svg.append(pause);
+      }
       button.prepend(svg);
     }
     byId("romb-reset").setAttribute("aria-label", "Сброс");
     byId("romb-reset").title = "Сброс";
+    speed.closest(".romb-frame-speed").after(byId("romb-reset"));
     groups.append(byId("romb-live-controls"));
     mountPatternColorPickers(groups);
     window.MayatnikRhombGroups?.mount([...groups.children], "romb-groups-hub");
