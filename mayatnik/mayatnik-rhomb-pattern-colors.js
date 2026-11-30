@@ -1,4 +1,4 @@
-/* Раскраска Ромбового Маятника v0.016 */
+/* Раскраска Ромбового Маятника v0.017 */
 (() => {
   "use strict";
 
@@ -171,21 +171,27 @@
         for (const column of axisColumns) {
           for (const neighbour of [column - 1, column + 1]) {
             if (neighbour < 0 || neighbour >= W || onAxis.has(neighbour)) continue;
-            // Each side follows its own vertical sequence. The initial matching
-            // run keeps the ordinary color; a real 0/1 mismatch enables later runs.
+            // Each side alternates whole contact runs independently for bits 0/1.
+            // Consecutive mismatching rows form one gap, not repeated toggles.
             let afterMismatch = false;
+            const alternate = [false, false];
             for (let row = Math.max(0, firstRow); row < H; row++) {
               const bit = valueAt(values, column, row);
               const next = valueAt(values, neighbour, row);
               if (bit < 0 || next < 0) {
                 afterMismatch = false;
+                alternate.fill(false);
                 continue;
               }
               if (next !== bit) {
                 afterMismatch = true;
                 continue;
               }
-              if (!afterMismatch ||
+              if (afterMismatch) {
+                alternate[bit] = !alternate[bit];
+                afterMismatch = false;
+              }
+              if (!alternate[bit] ||
                   !areaMarked(marks, row * W + column, column, W, sourceWidth) ||
                   !areaMarked(marks, row * W + neighbour, neighbour, W, sourceWidth)) continue;
               // Color both the axis seed and its matching neighbour in this row.

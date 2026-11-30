@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.169 */
+/* Ромбовый Маятник v0.170 */
 (() => {
   "use strict";
 
@@ -119,10 +119,13 @@
   const patternMode = byId("romb-pattern-mode");
   const patternBasicButton = byId("romb-pattern-colors");
   const patternThirdButton = byId("romb-pattern-colors-three");
+  const patternFourthButton = byId("romb-pattern-colors-four");
   const patternAxisColor = byId("romb-pattern-axis-color");
   const patternAxisPicker = byId("romb-pattern-axis-picker");
+  const patternFourthColor = byId("romb-pattern-fourth-color");
+  const patternFourthPicker = byId("romb-pattern-fourth-picker");
   const axisPattern = 3;
-  let patternThirdMode = false;
+  let patternThirdMode = false, patternFourthMode = false;
   const patternArea = byId("romb-pattern-area");
   const patternExcludeTopButton = byId("romb-pattern-exclude-top");
   const patternSkipRowsInput = byId("romb-pattern-skip-rows");
@@ -471,9 +474,12 @@
         if (typeof tone === "string" && /^#[0-9a-f]{6}$/i.test(tone)) input.value = tone;
       });
     }
-    patternThirdMode = saved.patternThirdMode === true;
+    patternFourthMode = saved.patternFourthMode === true;
+    patternThirdMode = patternFourthMode || saved.patternThirdMode === true;
     patternAxisColor.value = typeof saved.patternAxisColor === "string" && /^#[0-9a-f]{6}$/i.test(saved.patternAxisColor)
       ? saved.patternAxisColor : patternAxisColor.defaultValue;
+    patternFourthColor.value = typeof saved.patternFourthColor === "string" && /^#[0-9a-f]{6}$/i.test(saved.patternFourthColor)
+      ? saved.patternFourthColor : patternFourthColor.defaultValue;
     bitPalette.forEach((input, bit) => {
       const tone = saved.bitPalette?.[bit];
       input.value = typeof tone === "string" && /^#[0-9a-f]{6}$/i.test(tone) ? tone : input.defaultValue;
@@ -554,7 +560,7 @@
       jointRoute: jointRoute?.value || "cw", rememberedModes: {...rememberedModes},
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
-      patternThirdMode, patternAxisColor: patternAxisColor.value,
+      patternThirdMode, patternFourthMode, patternAxisColor: patternAxisColor.value, patternFourthColor: patternFourthColor.value,
       bitPalette: bitPalette.map(input => input.value),
       areaFillThreshold, areaFillPalette: areaFillPalette?.value,
       transitionPalette: transitionPalette.map(input => input.value),
@@ -970,8 +976,10 @@
     }
     patternPalette.hidden = !options.patternColors;
     patternBasicButton.setAttribute("aria-pressed", String(options.patternColors && !patternThirdMode));
-    patternThirdButton.setAttribute("aria-pressed", String(options.patternColors && patternThirdMode));
+    patternThirdButton.setAttribute("aria-pressed", String(options.patternColors && patternThirdMode && !patternFourthMode));
+    patternFourthButton.setAttribute("aria-pressed", String(options.patternColors && patternFourthMode));
     patternAxisPicker.hidden = !options.patternColors || !patternThirdMode;
+    patternFourthPicker.hidden = !options.patternColors || !patternFourthMode;
     transitionPaletteBox.hidden = !options.patternTransitions;
     if (transitionLevelsInput) transitionLevelsInput.disabled = !options.patternTransitions;
     for (const {picker, input, swatch, isEnabled} of colorPickers) {
@@ -2364,7 +2372,7 @@
 
   function bitColor(bit, row, col, pattern) {
     if (pattern === 2) return bit + 8;
-    if (pattern === axisPattern) return 12;
+    if (pattern === axisPattern) return 12 + (patternFourthMode ? bit : 0);
     if (pattern >= 0) return pattern + 10;
     return bit + (options.markRepeats ? repeatTone(row, col) : 0);
   }
@@ -2550,7 +2558,7 @@
   function syncPalette(styles) {
     const tones = ["zero", "one", "match-zero", "match-one", "left-zero", "left-one", "right-zero", "right-one"]
       .map(name => styles.getPropertyValue("--romb-" + name).trim());
-    tones.push(...patternColors.map(input => input.value), ...transitionPalette.map(input => input.value), patternAxisColor.value);
+    tones.push(...patternColors.map(input => input.value), ...transitionPalette.map(input => input.value), patternAxisColor.value, patternFourthColor.value);
     const diagonalStart = tones.length;
     tones.push(...diagonalPalette.map(input => input.value));
     const contourStart = tones.length;
@@ -4019,6 +4027,7 @@
       ["data-romb-contour-color", contourPalette, () => showContourFill && contourPaletteOpen],
       ["data-romb-diagonal-color", diagonalPalette, () => showDiagonalFill],
       ["data-romb-axis-color", [patternAxisColor], () => options.patternColors && patternThirdMode],
+      ["data-romb-fourth-color", [patternFourthColor], () => options.patternColors && patternFourthMode],
       ["data-romb-transition-color", transitionPalette, () => options.patternColors && options.patternTransitions]
     ];
     for (const picker of container.querySelectorAll("[data-romb-color]")) {
@@ -6439,13 +6448,16 @@
     save();
     redraw();
   }
-  function togglePatternMode(third) {
-    options.patternColors = !options.patternColors || patternThirdMode !== third;
-    patternThirdMode = options.patternColors && third;
+  function togglePatternMode(count) {
+    const current = patternFourthMode ? 4 : patternThirdMode ? 3 : 2;
+    options.patternColors = !options.patternColors || current !== count;
+    patternThirdMode = options.patternColors && count >= 3;
+    patternFourthMode = options.patternColors && count === 4;
     applyPatternSettings();
   }
-  patternBasicButton.addEventListener("click", () => togglePatternMode(false));
-  patternThirdButton.addEventListener("click", () => togglePatternMode(true));
+  patternBasicButton.addEventListener("click", () => togglePatternMode(2));
+  patternThirdButton.addEventListener("click", () => togglePatternMode(3));
+  patternFourthButton.addEventListener("click", () => togglePatternMode(4));
   patternArea?.addEventListener("change", applyPatternSettings);
   byId("romb-frame-info-toggle")?.addEventListener("click", () => {
     options.showFrameInfo = !options.showFrameInfo;
@@ -6484,7 +6496,7 @@
     patternSkipRowsInput.value = patternSkipRows;
     applyPatternSettings();
   });
-  for (const input of [...patternColors, ...transitionPalette, patternAxisColor]) {
+  for (const input of [...patternColors, ...transitionPalette, patternAxisColor, patternFourthColor]) {
     input.addEventListener("change", () => {
       syncEdgeButtons();
       save();

@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.169</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.170</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -28,14 +28,14 @@
   <script defer src="mayatnik-cell-area.js?v=658"></script>
   <script defer src="mayatnik-rhomb-area-fill.js?v=005"></script>
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
-  <script defer src="mayatnik-rhomb-pattern-colors.js?v=016"></script>
+  <script defer src="mayatnik-rhomb-pattern-colors.js?v=017"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=089"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
   <script defer src="../_js/zerkalius-watermark.js?v=006"></script>
   <script defer src="mayatnik-live-recorder.js?v=007"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=169"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=170"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -1115,7 +1115,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.169</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.170</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1143,12 +1143,15 @@
         <button type="button" class="gz-hx" id="romb-mark-repeats" aria-pressed="false" title="Отметить совпадающие блоки в ромбах и копии при склейке" aria-label="Выделить повторы">
           <span class="gz-ic" aria-hidden="true">▦</span><span class="gz-nm">Повторы</span>
         </button>
-        <div id="romb-pattern-mode" class="gz-hx gz-pair gz-split romb-step-pair romb-exclusive-pair" role="group" aria-label="Раскрасить узоры по осям">
-          <button type="button" class="gz-half gz-h0" id="romb-pattern-colors" aria-pressed="false" aria-controls="romb-pattern-palette"
-            title="Раскрасить узоры по оси в два цвета" aria-label="Раскрасить в два цвета"><span class="gz-nm">Раскр.</span></button>
-          <button type="button" class="gz-half gz-h1" id="romb-pattern-colors-three" aria-pressed="false" aria-controls="romb-pattern-palette"
-            title="Третий цвет для битов оси и совпадающих соседей на всём участке после несовпадения"
-            aria-label="Третий цвет оси и соседних битов после разрыва совпадений"><span class="gz-nm">3 цв.</span></button>
+        <div id="romb-pattern-mode" class="gz-hx gz-pair romb-zoom-switch" role="group" aria-label="Раскрасить узоры по осям">
+          <button type="button" class="gz-half" id="romb-pattern-colors" aria-pressed="false" aria-controls="romb-pattern-palette"
+            title="Раскрасить узоры по оси в два цвета" aria-label="Раскрасить в два цвета"><span class="gz-nm">2 цв.</span></button>
+          <button type="button" class="gz-half" id="romb-pattern-colors-three" aria-pressed="false" aria-controls="romb-pattern-palette"
+            title="Чередовать основной цвет каждого бита с общим третьим цветом по участкам после разрывов"
+            aria-label="Чередование участков в три цвета"><span class="gz-nm">3 цв.</span></button>
+          <button type="button" class="gz-half" id="romb-pattern-colors-four" aria-pressed="false" aria-controls="romb-pattern-palette"
+            title="Чередовать участки: для 0 основной цвет и Цвет 3, для 1 основной цвет и Цвет 4"
+            aria-label="Чередование участков в четыре цвета"><span class="gz-nm">4 цв.</span></button>
         </div>
         <button type="button" class="gz-hx" id="romb-bit-contours" aria-pressed="false" aria-controls="romb-field"
           title="Границы битов от 2/1. В шахматном касании ветвь верхней строки жёлтая, нижней голубая." aria-label="Границы битов и шахматные касания">
@@ -1322,10 +1325,17 @@
           </div>
           <input id="romb-pattern-axis-color" type="hidden" value="#65d8e1">
           <details id="romb-pattern-axis-picker" class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-axis-color hidden>
-            <summary class="gz-hx" title="Третий цвет бита оси" aria-label="Третий цвет бита оси">
+            <summary class="gz-hx" title="Цвет 3: общий в режиме трёх цветов, для нулей в режиме четырёх" aria-label="Цвет 3: общий в режиме трёх цветов, для нулей в режиме четырёх">
               <span class="gz-nm">Цвет 3</span><span class="romb-color-swatch" aria-hidden="true"></span>
             </summary>
-            <div class="romb-route-options romb-color-options" role="group" aria-label="Третий цвет бита оси"></div>
+            <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет 3: общий в режиме трёх цветов, для нулей в режиме четырёх"></div>
+          </details>
+          <input id="romb-pattern-fourth-color" type="hidden" value="#ff8c80">
+          <details id="romb-pattern-fourth-picker" class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-fourth-color hidden>
+            <summary class="gz-hx" title="Цвет 4 для единиц в режиме четырёх цветов" aria-label="Цвет 4 для единиц">
+              <span class="gz-nm">Цвет 4</span><span class="romb-color-swatch" aria-hidden="true"></span>
+            </summary>
+            <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет 4 для единиц"></div>
           </details>
           <input id="romb-pattern-one" type="hidden" value="#ffe184">
           <input id="romb-pattern-zero" type="hidden" value="#a55383">
