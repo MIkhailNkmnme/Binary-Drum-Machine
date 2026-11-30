@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.130</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.131</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -29,7 +29,8 @@
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=088"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=130"></script>
+  <script defer src="mayatnik-live-recorder.js?v=002"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=131"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -761,7 +762,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.130</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.131</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1014,6 +1015,20 @@
         <button type="button" class="gz-hx" id="romb-square" aria-pressed="false" title="Повернуть поле на 45° влево. Вершина ромба станет верхним левым углом квадрата." aria-label="Повернуть ромб в квадрат">
           <span class="gz-ic" aria-hidden="true">□</span><span class="gz-nm">Квадрат</span>
         </button>
+      </div>
+      <div class="romb-control-group" data-romb-group="live-video" id="romb-live-controls" role="group" aria-label="Живая запись видео с подвижной рамкой">
+        <div class="romb-group-title" data-icon="●">Запись</div>
+        <button type="button" class="gz-hx" id="romb-record-live" aria-pressed="false"
+          title="Показать ручную рамку, затем начать запись. Во время записи перетаскивайте рамку по полю: её размер сохраняется. Повторное нажатие останавливает и сохраняет видео без звука."
+          aria-label="Показать рамку для записи видео">
+          <span class="gz-ic" aria-hidden="true">●</span><span class="gz-nm">Запись</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-live-inset" aria-pressed="false"
+          title="Вторая рамка той же высоты и шириной четверть первой. Включается и выключается во время записи; её изображение накладывается справа поверх большого кадра."
+          aria-label="Включить вторую рамку поверх правой четверти видео">
+          <span class="gz-ic" aria-hidden="true">▯</span><span class="gz-nm">Рамка 2</span>
+        </button>
+        <p id="romb-live-status" class="progress" role="status" style="max-width:240px;white-space:normal" hidden></p>
       </div>
       <div class="romb-control-group romb-gif-controls" data-romb-group="export" id="romb-gif-controls" role="group" aria-label="Сохранение PNG, GIF, видео 4K и ссылки">
         <div class="romb-group-title" data-icon="↗">Экспорт</div>

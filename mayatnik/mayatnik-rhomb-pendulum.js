@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.128 */
+/* Ромбовый Маятник v0.129 */
 (() => {
   "use strict";
 
@@ -157,6 +157,10 @@
   const hubMode = query.get("hub");
   const hubFour = !inline && hubMode === "four";
   const hubScene = !inline && window.parent !== window && hubMode === "scene";
+  const hubVisualDefaults = {patternColors: true, patternOnly: true, patternTransitions: true,
+    patternArea: "sides", transitionLevels: 4, patternSideColumns: true,
+    patternExcludeTop: false, patternSkipRows: 1, speed: 80,
+    transitionPalette: ["#ffe900", "#121414"], patternPalette: ["#ff0000", "#1a1e1b"]};
   const pairwiseLowerByDefault = !inline && !hubFour && !hubScene;
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false,
@@ -212,6 +216,8 @@
   const colorPickers = [];
   const popupPickers = [];
   let coinFrameInfo, recording;
+  let liveRecorder;
+  let liveInsetEnabled = false, liveInsetArea = null, liveCropSelected = 1;
   let field, depth, frame, column, branches, routeWrap;
   let narrowPassField;
   let fieldResize;
@@ -306,6 +312,7 @@
 
   function restore(saved) {
     if (!saved) return;
+    if (hubScene) saved = {...hubVisualDefaults, ...saved};
     options.fractalUpper = false;
     if (Array.from(size.options).some(option => Number(option.value) === saved.rows)) size.value = saved.rows;
     if (fieldSizeOptions.includes(saved.factor)) width.value = saved.factor;
@@ -857,6 +864,7 @@
     diagonalFillButton?.setAttribute("aria-pressed", String(showDiagonalFill));
     diagonalPaletteBox.hidden = !showDiagonalFill;
     gifCropButton?.setAttribute("aria-pressed", String(view.gifCrop.enabled));
+    if (gifCropButton) gifCropButton.disabled = !!liveRecorder?.active;
     syncGifCropLockButton(gifCropLockButton, view);
     for (const button of buildModeButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.rombBuildMode === options.buildMode));
@@ -1881,6 +1889,7 @@
   }
 
   function toggleGifCrop(camera, element) {
+    if (camera === view && liveRecorder?.active) return;
     camera.gifCrop.enabled = !camera.gifCrop.enabled;
     if (camera.gifCrop.enabled) gifCropArea(camera, element);
     camera.scale = limitPixelScale(camera.scale, camera);
@@ -1890,12 +1899,14 @@
   }
 
   function syncGifCropLockButton(button, camera) {
+    button.disabled = camera === view && liveRecorder?.active;
     button.hidden = !camera.gifCrop.enabled;
     const pressed = String(camera.gifCrop.locked);
     if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
   }
 
   function toggleGifCropLock(camera, element) {
+    if (camera === view && liveRecorder?.active) return;
     if (!camera.gifCrop.enabled) return;
     if (!camera.gifCrop.locked) gifCropArea(camera, element);
     camera.gifCrop.locked = !camera.gifCrop.locked;
@@ -1907,6 +1918,38 @@
 
   function canEditGifCrop(camera) {
     return camera.gifCrop.enabled && !camera.gifCrop.locked;
+  }
+
+  function liveInsetBounds() {
+    if (!liveInsetEnabled || !view.gifCrop.enabled) return null;
+    const main = gifCropArea(view, canvas);
+    const width = (main.right - main.left) / 4, height = main.bottom - main.top;
+    const left = liveInsetArea?.left ?? main.right - width;
+    const top = liveInsetArea?.top ?? main.top;
+    liveInsetArea = confineGifCrop({left, top, right: left + width, bottom: top + height}, gifCropLimits(view));
+    return liveInsetArea;
+  }
+
+  function paintLiveInset(context, camera, x, y, scale, ratio) {
+    if (camera !== view) return;
+    const area = liveInsetBounds();
+    if (!area) return;
+    context.save();
+    context.strokeStyle = "#0b1620";
+    context.lineWidth = 3 * ratio;
+    const left = x + area.left * scale, top = y + area.top * scale;
+    const width = (area.right - area.left) * scale, height = (area.bottom - area.top) * scale;
+    context.strokeRect(left, top, width, height);
+    context.strokeStyle = "#ffe900";
+    context.lineWidth = ratio;
+    context.setLineDash([5 * ratio, 4 * ratio]);
+    context.strokeRect(left, top, width, height);
+    context.fillStyle = "#ffe900";
+    context.font = 14 * ratio + "px sans-serif";
+    context.shadowColor = "#000";
+    context.shadowBlur = 3 * ratio;
+    context.fillText("2", left + 5 * ratio, top + 18 * ratio);
+    context.restore();
   }
 
   function paintGifCrop(context, element, camera, x, y, scale, ratio) {
@@ -1925,8 +1968,9 @@
     context.lineWidth = ratio;
     context.setLineDash(editing ? [5 * ratio, 4 * ratio] : []);
     context.strokeRect(left, top, right - left, bottom - top);
-    if (!editing) {
+    if (!editing || camera === view && liveRecorder?.active) {
       context.restore();
+      paintLiveInset(context, camera, x, y, scale, ratio);
       return;
     }
     context.setLineDash([]);
@@ -1940,6 +1984,7 @@
       }
     }
     context.restore();
+    paintLiveInset(context, camera, x, y, scale, ratio);
   }
 
   function limitPixelScale(scale, camera) {
@@ -3766,6 +3811,7 @@
     controls.querySelector("#romb-contour-fill")?.remove();
     controls.querySelector("#romb-contour-fill-filters")?.remove();
     controls.querySelector("#romb-diagonal-fill")?.remove();
+    controls.querySelector("#romb-live-controls")?.remove();
     controls.querySelector("#romb-diagonal-palette")?.remove();
     controls.querySelector("#romb-pattern-colors").setAttribute("aria-controls", "romb-pattern-palette-coin");
     controls.querySelector("#romb-pattern-transitions").setAttribute("aria-controls", "romb-transition-palette-coin");
@@ -4207,7 +4253,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "130");
+      url.searchParams.set("v", "131");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4270,7 +4316,7 @@
         let preferences;
         try { preferences = JSON.parse(localStorage.getItem(storageKey)); } catch { /* Optional preferences. */ }
         restore({
-          ...scene.settings, patternArea: "sides", ...preferences,
+          ...scene.settings, ...hubVisualDefaults, ...preferences,
           lowerPairXor: scene.settings.lowerPairXor ?? preferences?.lowerPairXor
         });
       } else if (scene) restore(scene.settings);
@@ -4578,7 +4624,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "130");
+      url.searchParams.set("v", "131");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground}));
       url.hash = hash.toString();
@@ -4830,15 +4876,7 @@
       sources = sources.filter((rhomb, index) => sources.findIndex(other =>
         other.top === rhomb.top && other.center === rhomb.center && other.half === rhomb.half) === index);
     }
-    const positionOnAxis = rhomb => vertical ? rhomb.top : rhomb.center;
-    const positions = renderRhombs.map(positionOnAxis);
-    const middle = (Math.min(...positions) + Math.max(...positions)) / 2;
-    const leftStroke = styles.getPropertyValue("--romb-outline-left").trim();
-    const rightStroke = styles.getPropertyValue("--romb-outline").trim();
-    const outlines = sources.map(rhomb => ({
-      points: outlinePolygon(rhomb),
-      stroke: positionOnAxis(rhomb) < middle ? leftStroke : rightStroke
-    }));
+    const outlines = sources.map(outlinePolygon);
     for (const offset of [-W, 0, W]) {
       const position = offset - origin;
       const left = Math.max(start, position);
@@ -4850,13 +4888,24 @@
       context.clip();
       context.translate(x + position * scale, y);
       context.scale(scale, scale);
-      if (options.patternColors) context.globalAlpha = 0.35;
-      context.lineWidth = 1.25 * ratio / scale;
-      for (const {points, stroke} of outlines) {
-        context.strokeStyle = stroke;
-        context.beginPath();
-        traceOutline(context, points);
-        context.stroke();
+      context.fillStyle = "#000";
+      context.globalAlpha = 1;
+      for (const points of outlines) {
+        for (let edge = 0; edge < points.length; edge++) {
+          const [ax, ay] = points[edge], [bx, by] = points[(edge + 1) % points.length];
+          const steps = Math.max(1, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * 2));
+          let lastColumn = -1, lastRow = -1;
+          for (let step = 0; step <= steps; step++) {
+            const column = Math.floor(ax + (bx - ax) * step / steps);
+            const row = Math.floor(ay + (by - ay) * step / steps);
+            if (column === lastColumn && row === lastRow) continue;
+            lastColumn = column;
+            lastRow = row;
+            if (column < 0 || column >= W || row < 0 || row >= H) continue;
+            // Extend the edge through empty cells; keep the existing bits and their colors.
+            if (field.val[row * W + column] < 0) context.fillRect(column, row, 1, 1);
+          }
+        }
       }
       context.restore();
     }
@@ -4997,6 +5046,19 @@
   function startGifCropDrag(event, element, camera) {
     const point = gifCropPoint(event, element, camera);
     const area = gifCropArea(camera, element);
+    if (camera === view) {
+      const inset = liveInsetBounds();
+      if (inset && point.x >= inset.left && point.x <= inset.right && point.y >= inset.top && point.y <= inset.bottom) {
+        liveCropSelected = 2;
+        return {point, area: inset, corner: null, move: true, inset: true, changed: false};
+      }
+      liveCropSelected = 1;
+    }
+    if (camera === view && liveRecorder?.active) {
+      const inside = point.x >= area.left - point.tolerance && point.x <= area.right + point.tolerance &&
+        point.y >= area.top - point.tolerance && point.y <= area.bottom + point.tolerance;
+      return inside ? {point, area, corner: null, move: true, changed: false} : null;
+    }
     const side = point.x < (area.left + area.right) / 2 ? "left" : "right";
     const edge = point.y < (area.top + area.bottom) / 2 ? "top" : "bottom";
     const corner = Math.abs(point.x - area[side]) <= point.tolerance &&
@@ -5102,8 +5164,12 @@
         const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
         if (dx || dy) {
           event.preventDefault();
-          const area = gifCropArea(camera, element);
-          camera.gifCrop.area = adjustGifCrop(area, dx, dy, gifCropLimits(camera), event.shiftKey ? ["right", "bottom"] : null);
+          const inset = camera === view && !liveRecorder?.active && liveCropSelected === 2 && liveInsetBounds();
+          const area = inset || gifCropArea(camera, element);
+          const moved = adjustGifCrop(area, dx, dy, gifCropLimits(camera),
+            event.shiftKey && !inset && !(camera === view && liveRecorder?.active) ? ["right", "bottom"] : null);
+          if (inset) liveInsetArea = moved;
+          else camera.gifCrop.area = moved;
           save();
           redraw();
           return;
@@ -5121,10 +5187,12 @@
     element.addEventListener("pointerdown", event => {
       if (event.button !== 0 || drag) return;
       if (canEditGifCrop(camera) && camera.raster && !event.shiftKey) {
+        const crop = startGifCropDrag(event, element, camera);
+        if (!crop) return;
         event.preventDefault();
         element.focus({preventScroll: true});
         element.setPointerCapture(event.pointerId);
-        drag = {id: event.pointerId, crop: startGifCropDrag(event, element, camera)};
+        drag = {id: event.pointerId, crop};
         return;
       }
       if (!element.classList.contains("romb-zoomed")) return;
@@ -5140,8 +5208,10 @@
         const dx = Math.round(point.x - start.x), dy = Math.round(point.y - start.y);
         if (!changed && !dx && !dy) return;
         const limits = gifCropLimits(camera);
-        camera.gifCrop.area = move || corner ? adjustGifCrop(area, dx, dy, limits, corner)
+        const moved = move || corner ? adjustGifCrop(area, dx, dy, limits, corner)
           : drawGifCropFromPoints(start, point, limits);
+        if (drag.crop.inset) liveInsetArea = moved;
+        else camera.gifCrop.area = moved;
         drag.crop.changed = true;
         redraw();
         return;
@@ -5544,6 +5614,62 @@
   gifCropLockButton.addEventListener("click", () => toggleGifCropLock(view, canvas));
   recordButton?.addEventListener("click", () => toggleRecording());
   videoButton?.addEventListener("click", () => toggleRecording(false, true));
+  if (!hubFour && !assemblyFormat) liveRecorder = window.MayatnikLiveRecorder?.create({
+    button: byId("romb-record-live"), status: byId("romb-live-status"), watermark: hubScene,
+    prepare() {
+      view.gifCrop.enabled = true;
+      view.gifCrop.locked = false;
+      gifCropArea(view, canvas);
+      syncEdgeButtons();
+      save();
+      redraw();
+    },
+    area: () => gifCropArea(view, canvas),
+    insetArea: liveInsetBounds,
+    render(job) {
+      syncPalette(getComputedStyle(root));
+      job.marks = livePatternMarks();
+      job.flatSamples ??= createFlatSamples(job.width, true);
+      return exportFramePixels(job);
+    },
+    decorate(context, job) {
+      if (!frame) return;
+      const raster = fieldRaster(job.x, job.y, job.scale, job.bounds);
+      context.save();
+      if (options.square) {
+        context.translate(raster.x, raster.y);
+        context.rotate(-Math.PI / 4);
+        context.translate(-raster.x, -raster.y);
+      }
+      paintOutlines(context, raster.x, raster.y, job.scale, 1, getComputedStyle(root));
+      context.restore();
+    },
+    changed() { syncEdgeButtons(); redraw(); }
+  });
+  byId("romb-live-inset")?.addEventListener("click", event => {
+    liveInsetEnabled = !liveInsetEnabled;
+    event.currentTarget.setAttribute("aria-pressed", String(liveInsetEnabled));
+    if (liveInsetEnabled) {
+      view.gifCrop.enabled = true;
+      view.gifCrop.locked = false;
+      liveInsetBounds();
+    } else liveCropSelected = 1;
+    syncEdgeButtons();
+    redraw();
+  });
+  window.addEventListener("keydown", event => {
+    if (!liveRecorder?.active || event.target === canvas || event.ctrlKey || event.altKey || event.metaKey ||
+        event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable=true]")) return;
+    const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
+    const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
+    if (!dx && !dy) return;
+    event.preventDefault();
+    event.stopPropagation();
+    view.gifCrop.area = adjustGifCrop(gifCropArea(view, canvas), dx, dy, gifCropLimits(view), null);
+    liveCropSelected = 1;
+    save();
+    redraw();
+  }, true);
   gifCycleButton.addEventListener("click", () => {
     gifFullCycle = !gifFullCycle;
     syncGifControls();
@@ -5794,6 +5920,7 @@
     speed.setAttribute("aria-label", "Задержка между шагами");
     groups.querySelector('[data-romb-group="paint"]').append(edgeButtons.patternColors, patternPalette);
     groups.querySelector('[data-romb-group="delay"]').append(speed.closest(".romb-setting"));
+    groups.append(byId("romb-live-controls"));
     mountPatternColorPickers(groups);
     window.MayatnikRhombGroups?.mount([...groups.children], "romb-groups-hub");
     controls.append(frameLabel, frameControl);
@@ -5804,7 +5931,7 @@
       fieldBoard.classList.toggle("romb-field-without-background", !enabled);
       fieldBackgroundButton.setAttribute("aria-pressed", String(enabled));
     }
-    try { setFieldBackground(localStorage.getItem(fieldBackgroundKey) !== "off"); } catch { /* Optional preferences. */ }
+    try { setFieldBackground(localStorage.getItem(fieldBackgroundKey) === "on"); } catch { setFieldBackground(false); }
     fieldBackgroundButton.addEventListener("click", () => {
       const enabled = fieldBackgroundButton.getAttribute("aria-pressed") !== "true";
       setFieldBackground(enabled);
@@ -5815,6 +5942,7 @@
       const active = event.data.active === true;
       if (active === hubActive) return;
       hubActive = active;
+      if (!active) liveRecorder?.stop();
       if (!active && playing) {
         resumeHubScene = true;
         stop();
