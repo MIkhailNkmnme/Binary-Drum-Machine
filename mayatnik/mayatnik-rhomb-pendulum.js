@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.177 */
+/* Ромбовый Маятник v0.178 */
 (() => {
   "use strict";
 
@@ -106,6 +106,7 @@
   const fractalLevelInput = byId("romb-fractal-level");
   const fractalFlashButton = byId("romb-fractal-flash");
   let shownScaleLabel = "1/1", sentScaleLabel = "";
+  const fractalFramesButton = byId("romb-fractal-frames");
   const vertexFlashButton = byId("romb-vertex-flash");
   const vertexOutlineButton = byId("romb-vertex-outline");
   const strobeButton = byId("romb-strobe-invert");
@@ -120,7 +121,7 @@
   libraryMarks.setAttribute("aria-hidden", "true");
   frameSlider.parentElement.append(libraryMarks);
   const fractalOverlay = byId("romb-fractal-overlay");
-  let fractalTiles, fractalAnimation, fractalFlashFrame = -1;
+  let fractalTiles, fractalFramesCanvas, fractalAnimation, fractalFlashFrame = -1, showFractalFrames = true;
   const singleMiddleRowButton = byId("romb-single-middle-row");
   const reflectedLowerButton = byId("romb-reflected-lower");
   const alternateDirectionButton = byId("romb-alternate-xor");
@@ -515,6 +516,7 @@
     resetStrobe();
     showVertexFlash = saved.showVertexFlash === true;
     showVertexOutline = saved.showVertexOutline === true;
+    showFractalFrames = saved.showFractalFrames !== false;
     contourPaletteOpen = saved.contourPaletteOpen === true;
     areaFillThreshold = Number.isSafeInteger(saved.areaFillThreshold) ? Math.max(0, saved.areaFillThreshold) : 16;
     if (areaFillMin) areaFillMin.value = areaFillThreshold;
@@ -588,7 +590,7 @@
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
-      fieldBackground, showVertexFlash, showVertexOutline, strobeEnabled, strobeNumerator, strobeDenominator,
+      fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, strobeEnabled, strobeNumerator, strobeDenominator,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
@@ -1084,7 +1086,8 @@
     if (fractalGroup) {
       fractalUpperButton.setAttribute("aria-pressed", String(options.fractalUpper));
       fractalFlashButton.setAttribute("aria-pressed", String(options.fractalUpper && options.fractalFlash));
-      fractalFlashButton.disabled = fractalLevelInput.disabled = !options.fractalUpper;
+      fractalFramesButton.setAttribute("aria-pressed", String(options.fractalUpper && showFractalFrames));
+      fractalFlashButton.disabled = fractalFramesButton.disabled = fractalLevelInput.disabled = !options.fractalUpper;
       fractalLevelInput.max = fractalLevelLimit();
       if (fractalLevelInput.valueAsNumber !== fractalLevel()) fractalLevelInput.value = fractalLevel();
     }
@@ -2914,6 +2917,7 @@
     if (!fillOnly && showBitDigits && scale >= digitMinScale) paintFieldDigits(raster, scale);
     context.putImageData(pixels, 0, 0);
     if (!fillOnly) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
+    if (!fillOnly && options.fractalUpper && showFractalFrames && frame) paintFractalFrames(raster, scale, ratio);
     triangleViewport = {x, y, scale, width: w, height: h};
     if (hubTriangleFeed) publishTriangleLayer();
     paintTriangleLayer(context);
@@ -3150,6 +3154,55 @@
     vertexFlashRaf = requestAnimationFrame(drawVertexFlash);
   }
 
+  function fractalPaths(layout) {
+    const {positions, height: side} = layout;
+    if (!layout.paths) {
+      layout.paths = [new Path2D(), new Path2D()];
+      const radius = side - 0.5;
+      for (let i = 0; i < positions.length; i += 2) {
+        const center = positions[i] + 0.5, top = positions[i + 1];
+        const path = layout.paths[(i / 2) % 2];
+        path.moveTo(center, top);
+        path.lineTo(center + radius, top + side);
+        path.lineTo(center - radius, top + side);
+        path.closePath();
+      }
+    }
+    return layout.paths;
+  }
+
+  function paintFractalFrames({x, y}, scale, ratio) {
+    const layout = fractalLayout();
+    const {width, height} = canvas;
+    const geometry = [x, y, scale, ratio, width, height, options.square].join("/");
+    // Tile boundaries stay fixed while the bits evolve.
+    if (layout.framesGeometry !== geometry) {
+      const paths = fractalPaths(layout);
+      fractalFramesCanvas ??= document.createElement("canvas");
+      if (fractalFramesCanvas.width !== width) fractalFramesCanvas.width = width;
+      if (fractalFramesCanvas.height !== height) fractalFramesCanvas.height = height;
+      const frames = fractalFramesCanvas.getContext("2d");
+      frames.resetTransform();
+      frames.clearRect(0, 0, width, height);
+      frames.setTransform(scale, 0, 0, scale, x, y);
+      if (options.square) frames.rotate(-Math.PI / 4);
+      // Reserve the interior of tiny triangles for the field bits.
+      frames.lineWidth = 2 * Math.min(ratio / scale, layout.height / 8);
+      frames.lineJoin = "miter";
+      frames.strokeStyle = "#000";
+      for (const path of paths) frames.stroke(path);
+      for (const path of paths) {
+        frames.save();
+        frames.clip(path);
+        frames.strokeStyle = "#fff";
+        frames.stroke(path);
+        frames.restore();
+      }
+      layout.framesGeometry = geometry;
+    }
+    context.drawImage(fractalFramesCanvas, 0, 0);
+  }
+
   function paintFractalFlash({x, y}, scale, width, height, rect) {
     if (!fractalOverlay) return;
     if (!options.fractalUpper || !options.fractalFlash || !frame) {
@@ -3164,21 +3217,9 @@
     fractalOverlay.style.top = (rect.top - fieldStage.getBoundingClientRect().top) + "px";
     fractalOverlay.style.height = rect.height + "px";
     const layout = fractalLayout();
-    const {positions, height: side} = layout;
-    if (!layout.paths) {
-      layout.paths = [new Path2D(), new Path2D()];
-      for (let i = 0; i < positions.length; i += 2) {
-        const center = positions[i] + 0.5, top = positions[i + 1];
-        const radius = side - 0.5;
-        const path = layout.paths[(i / 2) % 2];
-        path.moveTo(center, top);
-        path.lineTo(center + radius, top + side);
-        path.lineTo(center - radius, top + side);
-        path.closePath();
-      }
-    }
     const key = [x, y, scale, width, height, options.square].join("/");
     if (layout.flashGeometry !== key) {
+      const paths = fractalPaths(layout);
       layout.flashGeometry = key;
       fractalOverlay.width = width;
       fractalOverlay.height = height;
@@ -3186,9 +3227,9 @@
       overlay.setTransform(scale, 0, 0, scale, x, y);
       if (options.square) overlay.rotate(-Math.PI / 4);
       overlay.fillStyle = "rgba(40, 129, 255, .34)";
-      overlay.fill(layout.paths[0]);
+      overlay.fill(paths[0]);
       overlay.fillStyle = "rgba(255, 211, 62, .34)";
-      overlay.fill(layout.paths[1]);
+      overlay.fill(paths[1]);
     }
     if (flash) {
       fractalFlashFrame = frame;
@@ -6530,6 +6571,12 @@
   fractalFlashButton?.addEventListener("click", () => {
     options.fractalFlash = !options.fractalFlash;
     fractalFlashFrame = -1;
+    syncEdgeButtons();
+    save();
+    redraw();
+  });
+  fractalFramesButton?.addEventListener("click", () => {
+    showFractalFrames = !showFractalFrames;
     syncEdgeButtons();
     save();
     redraw();
