@@ -1,4 +1,4 @@
-/* Ромб · области одинаковых битов v0.004 */
+/* Ромб · области одинаковых битов v0.005 */
 (() => {
   'use strict';
   const palettes = {
@@ -92,19 +92,29 @@
       const history = last && last.axis === axis && last.palette === palette && last.colours === colours ? last : null;
       const retained = new Map();
       if (history) {
+        const overlaps = new Map();
         for (let row=0,index=0; row<H; row++) {
           const oldRow = row - rowOrigin + history.rowOrigin;
           for (let col=0; col<stride; col++,index++) {
             if (!parents[index]) continue;
             const root = find(index);
-            if (open[root] || partners[root] < 0 || retained.get(root) === 0) continue;
+            if (open[root] || partners[root] < 0) continue;
             const oldCol = col + start - history.start;
             const id = Number.isInteger(oldRow) && oldRow >= 0 && oldRow < history.height && oldCol >= 0 && oldCol < history.stride
               ? history.labels[oldRow*history.stride+oldCol] : 0;
             const area = history.areas.get(id);
-            if (!area || area.size !== -parents[root] || area.bit !== val[row*W+columns[col]] ||
-                (retained.has(root) && retained.get(root) !== id)) retained.set(root, 0);
-            else retained.set(root, id);
+            if (!area || area.bit !== val[row*W+columns[col]]) continue;
+            let counts = overlaps.get(root);
+            if (!counts) overlaps.set(root, counts = new Map());
+            counts.set(id, (counts.get(id) || 0) + 1);
+          }
+        }
+        // A strict majority of this component must come from one coloured
+        // predecessor. Splits may independently inherit the same old colour.
+        // New/uncoloured cells still count towards the component's full size.
+        for (const [root, counts] of overlaps) {
+          for (const [id, count] of counts) {
+            if (count > -parents[root] / 2) { retained.set(root, id); break; }
           }
         }
       }

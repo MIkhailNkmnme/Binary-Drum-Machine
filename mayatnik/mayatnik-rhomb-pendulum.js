@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.145 */
+/* Ромбовый Маятник v0.146 */
 (() => {
   "use strict";
 
@@ -4466,7 +4466,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "148");
+      url.searchParams.set("v", "149");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4865,7 +4865,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "148");
+      url.searchParams.set("v", "149");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
