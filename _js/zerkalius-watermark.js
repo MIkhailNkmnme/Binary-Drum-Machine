@@ -1,27 +1,33 @@
-/* Водяной знак АзъБукъ v0.001 · общие полигоны для экрана и видео. */
+/* Водяной знак АзъБукъ v0.002 · общие полигоны для экрана и видео. */
 (() => {
   'use strict';
   const brand = 'Zerkalius · 1001100.online';
   const pitch = 36, lineHeight = 58;
   const glyphs = () => window.AzbukKraftwerkSegment.polygons;
   const glyph = ch => ch === '·' ? [[[13,22],[18,22],[18,27],[13,27]]] : glyphs()[ch] || glyphs()['?'];
-  function layout(scene) {
-    const lines = scene ? [scene, brand] : [brand];
-    return {lines, width:Math.max(...lines.map(line => [...line].length * pitch)), height:(lines.length - 1) * lineHeight + 48};
+  const advance = ch => ch === '1' || ch === ' ' ? pitch / 2 : pitch;
+  const lineWidth = line => [...line].reduce((width,ch) => width + advance(ch), 0);
+  function layout(scene, inline = false) {
+    const lines = scene ? inline ? [scene + ' · ' + brand] : [scene, brand] : [brand];
+    return {lines, width:Math.max(...lines.map(lineWidth)), height:(lines.length - 1) * lineHeight + 48};
   }
-  function polygons(scene, visit) {
-    const box = layout(scene);
+  function polygons(scene, visit, inline = false) {
+    const box = layout(scene, inline);
     box.lines.forEach((line, row) => {
-      const left = (box.width - [...line].length * pitch) / 2;
-      [...line].forEach((ch, col) => {
-        for (const points of glyph(ch)) visit(points.map(([x,y]) => [x + left + col * pitch, y + row * lineHeight]));
+      let left = (box.width - lineWidth(line)) / 2;
+      [...line].forEach(ch => {
+        const parts = glyph(ch);
+        const inset = ch === '1' ? 3 - Math.min(...parts.flat().map(point => point[0])) : 0;
+        for (const points of parts) visit(points.map(([x,y]) => [x + left + inset, y + row * lineHeight]));
+        left += advance(ch);
       });
     });
     return box;
   }
-  function mount(element, scene = '') {
-    if (!element || element.dataset.watermarkScene === scene) return;
-    const box = layout(scene), ns = 'http://www.w3.org/2000/svg';
+  function mount(element, scene = '', inline = false) {
+    const key = scene + '/' + inline;
+    if (!element || element.dataset.watermarkScene === key) return;
+    const box = layout(scene, inline), ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 ' + box.width + ' ' + box.height);
     svg.setAttribute('aria-hidden', 'true');
@@ -30,10 +36,10 @@
       const polygon = document.createElementNS(ns, 'polygon');
       polygon.setAttribute('points', points.map(point => point.join(',')).join(' '));
       svg.append(polygon);
-    });
+    }, inline);
     element.replaceChildren(svg);
     element.setAttribute('aria-label', box.lines.join(' · '));
-    element.dataset.watermarkScene = scene;
+    element.dataset.watermarkScene = key;
   }
   function paint(context, width, height, scene = '') {
     const box = layout(scene);

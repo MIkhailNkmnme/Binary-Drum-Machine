@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  /* Сцены Хаба v0.039 */
+  /* Сцены Хаба v0.040 */
   const scenes = [...document.querySelectorAll('#hubSceneButtons [data-hub-scene]')];
   const rhomb = document.getElementById('hubRhombSceneFrame');
   const sceneLink = document.getElementById('hubRhombSceneLink');
@@ -60,12 +60,12 @@
     mode.classList.toggle('gz-on', fourOpen);
     colours.setAttribute('aria-pressed', String(fourOpen && axes));
     direction.setAttribute('aria-pressed', String(fourOpen && vertical));
-    if (fourOpen && !frame.hasAttribute('src')) frame.src = 'mayatnik/romb.html?hub=four&v=136';
+    if (fourOpen && !frame.hasAttribute('src')) frame.src = 'mayatnik/romb.html?hub=four&v=137';
     if (rhombOpen && !rhomb.hasAttribute('src')) {
       const url = new URL(sceneLink.href);
       url.searchParams.set('hub', 'scene');
       url.searchParams.set('startFrame', '500');
-      url.searchParams.set('v', '136');
+      url.searchParams.set('v', '137');
       rhomb.src = url.href;
     }
     if (embedded && !pausedOriginal && !pause.disabled && original.dataset.paused === 'false') {

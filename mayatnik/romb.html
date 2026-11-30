@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.136</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.137</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -31,9 +31,9 @@
   <script defer src="mayatnik-rhomb-groups.js?v=088"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
   <script defer src="../azbuk/fonts/kraftwerk-segment.js?v=068"></script>
-  <script defer src="../_js/zerkalius-watermark.js?v=001"></script>
+  <script defer src="../_js/zerkalius-watermark.js?v=002"></script>
   <script defer src="mayatnik-live-recorder.js?v=006"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=136"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=137"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -614,16 +614,22 @@
     .romb-hub-scene :is(#romb-field-stage, #romb-field) { height: 100%; }
     #romb-hub-scene-controls:not([hidden]) {
       position: absolute; inset: 0; display: grid; pointer-events: none;
-      grid-template: "groups groups" minmax(0, 1fr) "frame frame" auto "play play" auto / minmax(0, 3fr) minmax(0, 2fr);
+      grid-template: "groups groups groups" minmax(0, 1fr) "play brand frame" auto / minmax(0, 1fr) auto minmax(0, 1fr);
       gap: 4px 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
                           max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     }
     #romb-hub-scene-controls .romb-frame-control {
-      grid-area: play; align-self: end; width: min(760px, 100%); margin: 0; pointer-events: auto;
+      grid-area: play; align-self: center; width: min(760px, 100%); margin: 0; pointer-events: auto;
     }
     #romb-hub-scene-controls #romb-frame {
-      grid-area: frame; justify-self: end; align-self: end; margin: 0; text-align: right;
+      grid-area: frame; justify-self: end; align-self: center; margin: 0; text-align: right;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       text-shadow: 0 1px 2px #050505;
+    }
+    #romb-hub-watermark {
+      grid-area: brand; align-self: center; color: #fff; background: rgba(0,0,0,.82);
+      padding: 4px 7px; border: 1px solid rgba(255,255,255,.5); border-radius: 3px;
+      font-size: clamp(7px, 1vw, 14px); pointer-events: none; user-select: none;
     }
     #romb-frame {
       color: #fff; background: rgba(0, 0, 0, .82); padding: 4px 7px;
@@ -655,7 +661,6 @@
     }
     @media (max-width: 640px) {
       #romb-hub-scene-controls:not([hidden]) {
-        grid-template: "groups" minmax(0, 1fr) "frame" auto "play" auto / minmax(0, 1fr);
         padding-top: calc(max(8px, env(safe-area-inset-top)) + 92px);
       }
       #romb-hub-scene-controls .romb-frame-control { justify-self: start; }
@@ -695,7 +700,17 @@
     .romb-hub-scene .romb-frame-row {
       display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0;
     }
-    #romb-hub-scene-controls:not([hidden]) { padding-bottom: max(64px, calc(env(safe-area-inset-bottom) + 56px)); }
+    @media (max-width: 900px) {
+      #romb-hub-scene-controls .romb-frame-control {
+        width: calc(100% / .65); max-width: none; transform: scale(.65); transform-origin: left center;
+      }
+      #romb-hub-scene-controls #romb-frame { font-size: 9px; }
+    }
+    @media (max-width: 600px) {
+      #romb-hub-scene-controls .romb-frame-control { width: 200%; transform: scale(.5); }
+      #romb-hub-scene-controls:not([hidden]) { column-gap: 3px; }
+      #romb-hub-scene-controls #romb-frame { font-size: 8px; padding-inline: 2px; }
+    }
     .romb-hub-scene .romb-run-steps { display: contents; }
     .romb-hub-scene .romb-run-steps > .romb-play-reset {
       display: flex; gap: 2px; width: auto; flex: 0 0 auto; padding: 0; border: 0; background: transparent;
@@ -825,7 +840,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.136</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.137</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

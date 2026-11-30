@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.133 */
+/* Ромбовый Маятник v0.134 */
 (() => {
   "use strict";
 
@@ -520,7 +520,8 @@
     const widthChoice = axis === "x" ? choice : width.value;
     const heightChoice = axis === "y" ? choice : heightFactor?.value;
     const widthFactor = Number(widthChoice) || 2;
-    const horizontal = isHorizontal(), vertical = isVertical();
+    // Vertex routes need the chosen field extent on both axes, independently of translation mode.
+    const horizontal = isHorizontal() || usesVertexRoute(), vertical = isVertical() || usesVertexRoute();
     const openWidth = horizontal && widthChoice === "unlimited";
     const openHeight = vertical && heightChoice === "unlimited";
     const heightMultiplier = Number(heightChoice) || (openHeight ? 2 : Math.max(2, widthFactor));
@@ -602,7 +603,7 @@
       redraw();
       return;
     }
-    const active = axis === "x" ? isHorizontal() : isVertical();
+    const active = usesVertexRoute() || (axis === "x" ? isHorizontal() : isVertical());
     if (!active || (select.value === value && fraction === fractions[axis])) {
       fractions[axis] = fraction;
       select.value = value;
@@ -4289,7 +4290,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "136");
+      url.searchParams.set("v", "137");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4684,7 +4685,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "136");
+      url.searchParams.set("v", "137");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -6062,7 +6063,10 @@
     groups.append(byId("romb-live-controls"));
     mountPatternColorPickers(groups);
     window.MayatnikRhombGroups?.mount([...groups.children], "romb-groups-hub");
-    controls.append(frameLabel, frameControl);
+    const footerBrand = document.createElement("div");
+    footerBrand.id = "romb-hub-watermark";
+    window.ZerkaliusWatermark.mount(footerBrand, "РОМБ-МАЯТНКЪ", true);
+    controls.append(frameLabel, frameControl, footerBrand);
     controls.hidden = false;
     const fieldBackgroundButton = byId("romb-hub-field-background");
     const fieldBackgroundKey = "zerk_hub_rhomb_field_background";
