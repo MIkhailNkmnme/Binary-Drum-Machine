@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.176 */
+/* Ромбовый Маятник v0.177 */
 (() => {
   "use strict";
 
@@ -105,6 +105,7 @@
   const fractalUpperButton = byId("romb-fractal-upper");
   const fractalLevelInput = byId("romb-fractal-level");
   const fractalFlashButton = byId("romb-fractal-flash");
+  let shownScaleLabel = "1/1", sentScaleLabel = "";
   const vertexFlashButton = byId("romb-vertex-flash");
   const vertexOutlineButton = byId("romb-vertex-outline");
   const strobeButton = byId("romb-strobe-invert");
@@ -1475,7 +1476,7 @@
         for (const button of buttons) button.setAttribute("aria-pressed", String(button === selected));
         const cell = scale < 1 ? block : scale;
         const difference = target.height - referenceHeight;
-        const comparison = difference === 0 ? " · высота как при 1:1" :
+        const comparison = difference === 0 ? " · высота как при 1/1" :
           " · на " + Math.abs(difference) + " пикс. " + (difference < 0 ? "ниже" : "выше");
         figure.querySelector("output").textContent = (scale < 1 ? rows : height) + " × " +
           cell + " = " + target.height + " пикс." + comparison;
@@ -2238,7 +2239,30 @@
   }
 
   function scaleLabel(scale) {
-    return scale >= 1 ? scale + "/1" : "1/" + Math.round(1 / scale);
+    if (!Number.isFinite(scale) || scale <= 0) return "—";
+    if (Math.abs(scale - Math.round(scale)) < 1e-9 && scale >= 1) return Math.round(scale) + "/1";
+    const inverse = 1 / scale;
+    if (scale < 1 && Math.abs(inverse - Math.round(inverse)) < 1e-9) return "1/" + Math.round(inverse);
+    // Continued fractions also handle arbitrary zoom values restored from old links.
+    let n0 = 0, n1 = 1, d0 = 1, d1 = 0, rest = scale;
+    for (let i = 0; i < 32; i++) {
+      const whole = Math.floor(rest), n = whole*n1+n0, d = whole*d1+d0;
+      if (!Number.isSafeInteger(n) || d > 1000000000) break;
+      [n0,n1,d0,d1] = [n1,n,d1,d];
+      if (Math.abs(n/d-scale) < 1e-9 || rest === whole) break;
+      rest = 1/(rest-whole);
+    }
+    return n1 > 0 && d1 > 0 ? n1 + "/" + d1 : "1/" + Math.round(inverse);
+  }
+
+  function updateZoomReadout(scale) {
+    shownScaleLabel = scaleLabel(scale);
+    const readout = byId("romb-zoom-readout");
+    if (readout && readout.textContent !== shownScaleLabel) readout.textContent = shownScaleLabel;
+    if (hubScene && !hubTriangleFeed && sentScaleLabel !== shownScaleLabel) {
+      sentScaleLabel = shownScaleLabel;
+      window.parent.postMessage({type:"zerk-hub-zoom-value", label:shownScaleLabel}, hubTargetOrigin);
+    }
   }
 
   function updateViewBounds(center = false) {
@@ -2528,7 +2552,7 @@
   }
 
   function paintSamples(factor, x, y, bounds, ratio) {
-    // Align blocks to the 1:1 raster. Panning clips edge blocks without changing their phase.
+    // Align blocks to the 1/1 raster. Panning clips edge blocks without changing their phase.
     const originX = x + Math.floor(bounds.left), originY = y + Math.floor(bounds.top);
     const left = Math.max(0, originX), top = Math.max(0, originY);
     const right = Math.min(pixels.width, x + Math.ceil(bounds.right));
@@ -3632,7 +3656,7 @@
     if (options.patternColors && axis > start && axis < end) {
       const axisX = x + axis * scale;
       context.save();
-      // Keep the color of the bit visible under a centered guide at 1:1.
+      // Keep the color of the bit visible under a centered guide at 1/1.
       if (!Number.isInteger(axis)) context.globalAlpha = 0.28;
       context.beginPath();
       context.moveTo(axisX, y);
@@ -3683,7 +3707,7 @@
       const displayed = clamp(Math.floor((px + 0.5 - x) / scale), left, right - 1);
       const col = sourceColumn(displayed + origin, W);
       columns[px] = displayed;
-      // Below 1:1, keep a staggered bit when its neighbor shares this pixel.
+      // Below 1/1, keep a staggered bit when its neighbor shares this pixel.
       pairs[px] = col + 1 < W && displayed + 1 < right && (displayed + 1.5) * scale + x < px + 1;
       if (searchPixel) {
         sampleStart[px] = Math.max(left, Math.ceil((px - x) / scale - 0.5));
@@ -3873,6 +3897,7 @@
   }
 
   function updateLabels(scale, comparisonScale, fillOnly) {
+    updateZoomReadout(comparisonScale ?? scale);
     const {W, H} = field;
     const vertical = isVertical();
     const position = positionText() + (frame && !vertical && !openFieldWidth && !splitAxis("x") &&
@@ -5405,7 +5430,7 @@
       "N = " + formatter.format(scene.settings.rows) + ". Кадры " + start + "–" + end +
       ", шаг " + stride + ", всего " + formatter.format(count) + " состояний поля.\n" +
       (cropped ? "Выбранная рамка" : "Поле") + " · " + geometry.width + " × " + geometry.height +
-      " пикселей при масштабе 1:1." + (geometry.clipped ? " В кадре центральная часть области." : "") + "\n" +
+      " пикселей при масштабе 1/1." + (geometry.clipped ? " В кадре центральная часть области." : "") + "\n" +
       "Видео 4096 × 2160, длительность " + formatVideoDuration(duration) + ", без звука.\n" +
       "Файл " + filename + "\n\nСцена и настройки\n" + source + "\n\nЗеркалиус\nhttps://1001100.online/\n"
     ], {type: "text/plain;charset=utf-8"});
@@ -5505,7 +5530,7 @@
       sourceScene = readShareScene();
       if (!sourceScene) throw Error("В ссылке отсутствует снимок сцены.");
       if (video) {
-        // Older assembly links store camera zoom; use their original bounds at 1:1.
+        // Older assembly links store camera zoom; use their original bounds at 1/1.
         const geometry = videoGeometry(plan.geometry.coin, plan.geometry.bounds);
         geometry.clipped ||= plan.geometry.clipped === true;
         plan.geometry = geometry;
@@ -5523,7 +5548,7 @@
     const clipLabel = video && clipped ? " · центральная часть области" : "";
     const insetLabel = plan.insetGeometry?.clipped ? " · центральная часть второй рамки" : plan.videoInset ? " · две рамки" : "";
     summary.textContent = rangeLabel + " · шаг " + formatter.format(timing.stride) +
-      " · область " + width + " × " + height + (video ? " · масштаб 1:1" : "") + clipLabel + insetLabel +
+      " · область " + width + " × " + height + (video ? " · масштаб 1/1" : "") + clipLabel + insetLabel +
       (plan.exact ? " · точно по кадрам" : "") + (video ? " · скорость " +
         (1 / videoFrameDuration(timing.frameDelay, timing.stride, timing.stride, timing.minimumVideoDuration))
           .toLocaleString("ru-RU", {maximumFractionDigits:2}) + " кадр/с" : "");
@@ -6257,7 +6282,21 @@
     if (fieldBoard.classList.contains("romb-full-height")) redraw();
   }, {passive: true});
 
+  const zoomReadout = byId("romb-zoom-readout");
   root.querySelectorAll("[data-romb-zoom]").forEach(button => {
+    button.setAttribute("aria-describedby", "romb-zoom-readout");
+    const show = () => {
+      zoomReadout.textContent = shownScaleLabel;
+      zoomReadout.style.top = (button.offsetTop + button.offsetHeight/2) + "px";
+      zoomReadout.hidden = false;
+    };
+    const hide = () => {
+      if (!button.matches(":hover, :focus-visible")) zoomReadout.hidden = true;
+    };
+    button.addEventListener("pointerenter", show);
+    button.addEventListener("pointerleave", hide);
+    button.addEventListener("focus", show);
+    button.addEventListener("blur", hide);
     button.addEventListener("click", () => zoomBy(Number(button.dataset.rombZoom)));
   });
 
@@ -7146,6 +7185,10 @@
       }
       if (event.data?.type === "zerk-hub-watermark") {
         footerBrand.classList.toggle("romb-watermark-hidden", event.data.hidden === true);
+        return;
+      }
+      if (event.data?.type === "zerk-hub-zoom-request") {
+        window.parent.postMessage({type:"zerk-hub-zoom-value", label:shownScaleLabel}, hubTargetOrigin);
         return;
       }
       if (event.data?.type === "zerk-hub-view") {
