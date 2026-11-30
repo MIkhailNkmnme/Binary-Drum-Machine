@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.179</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.180</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -35,7 +35,7 @@
   <script defer src="../_js/zerkalius-watermark.js?v=007"></script>
   <script defer src="mayatnik-live-recorder.js?v=007"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=179"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=180"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -715,8 +715,15 @@
       display: flex; align-items: center; width: max-content; height: 25.2px;
       box-sizing: content-box; background: #000; white-space: nowrap;
     }
-    #romb-hub-brand-anchor > .romb-brand-label {
-      position: absolute; right: 18px; top: 50%; transform: translateY(-50%);
+    #romb-hub-brand-left {
+      position: absolute; right: 18px; top: 0; height: 36px;
+      display: flex; align-items: center; gap: 2px; width: max-content;
+    }
+    #romb-hub-brand-left > .romb-frame-control {
+      flex: 0 0 auto; width: clamp(72px, calc(50vw - 170px), 320px);
+      margin: 0; transform: none; pointer-events: auto;
+    }
+    #romb-hub-brand-left > .romb-brand-label {
       padding: 0 22px 0 17px;
       clip-path: polygon(12.6px 0,100% 0,100% 100%,12.6px 100%,0 50%);
     }
@@ -738,13 +745,12 @@
       top: calc(50% - 18px);
     }
     #romb-hub-watermark.romb-watermark-hidden .romb-brand-label { visibility: hidden; }
+    .romb-hub-zen #romb-hub-brand-left > .romb-frame-control,
     .romb-hub-zen #romb-hub-brand-anchor > #romb-play,
     .romb-hub-zen #romb-hub-brand-right > :not(.romb-brand-label) { visibility: hidden; }
-    #romb-hub-after-brand {
-      grid-area:frame; align-self:center; display:flex; align-items:center; gap:8px; min-width:0;
+    #romb-hub-brand-right > #romb-frame {
+      flex: 0 1 auto; min-width: 0; max-width: clamp(80px, 14vw, 220px); margin: 0;
     }
-    #romb-hub-after-brand > #romb-reset { pointer-events:auto; }
-    #romb-hub-after-brand > #romb-frame { min-width:0; margin-left:auto; }
     #romb-frame {
       color: #fff; background: rgba(0, 0, 0, .82); padding: 4px 7px;
       border: 1px solid rgba(255, 255, 255, .5); border-radius: 3px;
@@ -830,13 +836,9 @@
       display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0;
     }
     @media (max-width: 900px) {
-      #romb-hub-scene-controls .romb-frame-control {
-        width: calc(100% / .65); max-width: none; transform: scale(.65); transform-origin: left center;
-      }
       #romb-hub-scene-controls #romb-frame { font-size: 9px; }
     }
     @media (max-width: 600px) {
-      #romb-hub-scene-controls .romb-frame-control { width: 200%; transform: scale(.5); }
       #romb-hub-scene-controls:not([hidden]) { column-gap: 3px; }
       #romb-hub-scene-controls #romb-frame { font-size: 8px; padding-inline: 2px; }
     }
@@ -872,7 +874,7 @@
     .romb-hub-scene #romb-adjacent-loop > span { width:1px; height:calc(100% - 4px); background:#fff; }
     .romb-hub-scene #romb-adjacent-manual:disabled { opacity:.5; cursor:default; }
     .romb-hub-scene :is(#romb-play-label, #romb-reset > :last-child) { display: none; }
-    .romb-hub-scene .romb-run-steps > .romb-step-count {
+    .romb-hub-scene .romb-step-count {
       width: 48px; flex: 0 0 48px;
       grid-template-columns: minmax(0,1fr); grid-template-rows:10px 20px 10px;
       gap:0; justify-items:center;
@@ -1184,7 +1186,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.179</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.180</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

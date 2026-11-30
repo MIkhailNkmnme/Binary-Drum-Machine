@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.179 */
+/* Ромбовый Маятник v0.180 */
 (() => {
   "use strict";
 
@@ -7184,16 +7184,17 @@
     window.ZerkaliusWatermark.mountPixelBrand(brandName, "Зеркалиус");
     window.ZerkaliusWatermark.mountPixelBrand(brandDomain, "1001100.online");
     const brandAnchor = document.createElement("div"), brandRight = document.createElement("div");
+    const brandLeft = document.createElement("div");
+    brandLeft.id = "romb-hub-brand-left";
     brandAnchor.id = "romb-hub-brand-anchor";
     brandRight.id = "romb-hub-brand-right";
-    brandRight.append(brandDomain, footerSpeed, loopMenu, byId("romb-reset"));
-    brandAnchor.append(brandName, play, brandRight);
+    brandRight.append(brandDomain, stepSize.closest(".romb-step-count"), footerSpeed, loopMenu, byId("romb-reset"), frameLabel);
+    brandLeft.append(frameControl, brandName);
+    brandAnchor.append(brandLeft, play, brandRight);
+    frameControl.querySelector(".romb-run-steps").remove();
     footerBrand.append(brandAnchor);
-    const afterBrand = document.createElement("div");
-    afterBrand.id = "romb-hub-after-brand";
-    afterBrand.append(frameLabel);
     transport.remove();
-    controls.append(frameControl, footerBrand, afterBrand);
+    controls.append(footerBrand);
     syncTransport();
     controls.hidden = false;
     const fieldBackgroundButton = byId("romb-hub-field-background");
