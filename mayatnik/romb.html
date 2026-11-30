@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.180</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.181</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -33,9 +33,9 @@
   <script defer src="mayatnik-rhomb-groups.js?v=091"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
   <script defer src="../_js/zerkalius-watermark.js?v=007"></script>
-  <script defer src="mayatnik-live-recorder.js?v=007"></script>
+  <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=180"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=181"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -1177,7 +1177,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=110">Инструкция</a>
+      <a href="romb-instruction.html?v=111">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1186,7 +1186,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.180</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.181</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1544,13 +1544,13 @@
           <label class="gz-half gz-h1" title="Конечный кадр видео"><input id="romb-exact-last" type="number" min="0" step="1" value="300" aria-label="Последний кадр точной записи"></label>
         </div>
         <button type="button" class="gz-hx" id="romb-record-exact"
-          title="Собрать видео 4K по кадрам без пропусков из-за скорости компьютера. Настройки, рамки и задержка фиксируются перед сборкой. Откроется отдельная вкладка."
-          aria-label="Точная покадровая сборка видео 4K">
-          <span class="gz-ic" aria-hidden="true">▣</span><span class="gz-nm">Точно 4K</span>
+          title="Показать границы видео; повторное нажатие открывает точную сборку. Разрешение равно выбранной области, масштаб 1/1, без добавленных полей."
+          aria-label="Точная покадровая сборка видео 1/1">
+          <span class="gz-ic" aria-hidden="true">▣</span><span class="gz-nm">Точно 1/1</span>
         </button>
         <p id="romb-live-status" class="progress" role="status" style="max-width:240px;white-space:normal" hidden></p>
       </div>
-      <div class="romb-control-group romb-gif-controls" data-romb-group="export" id="romb-gif-controls" role="group" aria-label="Сохранение PNG, GIF, видео 4K и ссылки">
+      <div class="romb-control-group romb-gif-controls" data-romb-group="export" id="romb-gif-controls" role="group" aria-label="Сохранение PNG, GIF, видео 1/1 и ссылки">
         <div class="romb-group-title" data-icon="↗">Экспорт</div>
         <button type="button" class="gz-hx" id="romb-save-png" title="Сохранить текущий кадр в PNG" aria-label="Сохранить текущий кадр в PNG">
           <span class="gz-ic" aria-hidden="true">▣</span><span class="gz-nm">PNG</span>
@@ -1558,8 +1558,8 @@
         <button type="button" class="gz-hx" id="romb-record" aria-pressed="false" aria-label="Собрать GIF">
           <span class="gz-ic" aria-hidden="true">●</span><span class="gz-nm" id="romb-record-label">Собрать GIF</span>
         </button>
-        <button type="button" class="gz-hx" id="romb-record-video" aria-pressed="false" aria-label="Записать видео 4K" title="Записать видео 4K с выбранной областью и диапазоном кадров. Описание сохраняется отдельным TXT.">
-          <span class="gz-ic" aria-hidden="true">▶</span><span class="gz-nm" id="romb-record-video-label">Видео 4K</span>
+        <button type="button" class="gz-hx" id="romb-record-video" aria-pressed="false" aria-label="Записать видео 1/1" title="Записать видео 1/1 с выбранной областью и диапазоном кадров. Описание сохраняется отдельным TXT.">
+          <span class="gz-ic" aria-hidden="true">▶</span><span class="gz-nm" id="romb-record-video-label">Видео 1/1</span>
         </button>
         <button type="button" class="gz-hx" id="romb-gif-crop" aria-pressed="false" title="Выбрать прямоугольную область для GIF и видео. Потяните рамку изнутри или за угол." aria-label="Выбрать область GIF и видео">
           <span class="gz-ic" aria-hidden="true">▭</span><span class="gz-nm">Область GIF</span>

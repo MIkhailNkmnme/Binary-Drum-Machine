@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.180 */
+/* Ромбовый Маятник v0.181 */
 (() => {
   "use strict";
 
@@ -2144,9 +2144,9 @@
   function liveInsetBounds() {
     if (!liveInsetEnabled || !view.gifCrop.enabled) return null;
     const main = gifCropArea(view, canvas);
-    const width = (main.right - main.left) / 4, height = main.bottom - main.top;
-    const left = liveInsetArea?.left ?? main.right - width;
-    const top = liveInsetArea?.top ?? main.top;
+    const width = Math.max(1, Math.floor((main.right - main.left) / 4)), height = main.bottom - main.top;
+    const left = Math.round(liveInsetArea?.left ?? main.right - width);
+    const top = Math.round(liveInsetArea?.top ?? main.top);
     liveInsetArea = confineGifCrop({left, top, right: left + width, bottom: top + height}, gifCropLimits(view));
     return liveInsetArea;
   }
@@ -2189,6 +2189,18 @@
     context.lineWidth = ratio;
     context.setLineDash(editing ? [5 * ratio, 4 * ratio] : []);
     context.strokeRect(left, top, right - left, bottom - top);
+    if (camera === view) {
+      const label = (area.right - area.left) + " × " + (area.bottom - area.top) + " · видео 1/1";
+      context.font = 12 * ratio + "px sans-serif";
+      context.textBaseline = "top";
+      const pad = 4 * ratio, labelWidth = context.measureText(label).width + 2 * pad;
+      const labelX = clamp(left + pad, pad, Math.max(pad, element.width - labelWidth - pad));
+      const labelY = clamp(top + pad, pad, Math.max(pad, element.height - 22 * ratio));
+      context.fillStyle = "rgba(0,0,0,.85)";
+      context.fillRect(labelX, labelY, labelWidth, 20 * ratio);
+      context.fillStyle = "#fff";
+      context.fillText(label, labelX + pad, labelY + pad);
+    }
     if (!editing || camera === view && liveRecorder?.active) {
       context.restore();
       paintLiveInset(context, camera, x, y, scale, ratio);
@@ -5303,19 +5315,14 @@
     });
   }
 
-  const videoSize = {width: 4096, height: 2160};
-  const videoInsetSize = {width: videoSize.width / 4, height: videoSize.height};
-
-  function videoGeometry(coin, area, limit = videoSize) {
+  function videoGeometry(coin, area) {
     const left = Math.floor(area.left), top = Math.floor(area.top);
-    const areaWidth = Math.ceil(area.right) - left, areaHeight = Math.ceil(area.bottom) - top;
-    if (![left, top, areaWidth, areaHeight].every(Number.isSafeInteger) || areaWidth < 1 || areaHeight < 1) {
+    const width = Math.ceil(area.right) - left, height = Math.ceil(area.bottom) - top;
+    if (![left, top, width, height].every(Number.isSafeInteger) || width < 1 || height < 1) {
       throw Error("Недопустимые границы видеокадра.");
     }
-    const width = Math.min(areaWidth, limit.width), height = Math.min(areaHeight, limit.height);
-    const x = left + Math.floor((areaWidth - width) / 2), y = top + Math.floor((areaHeight - height) / 2);
-    return {coin, width, height, scale:1, x:-x, y:-y, bounds:{left:x, top:y, right:x + width, bottom:y + height},
-      clipped: width < areaWidth || height < areaHeight};
+    return {coin, width, height, scale:1, x:-left, y:-top,
+      bounds:{left, top, right:left + width, bottom:top + height}, clipped:false};
   }
 
   function paintVideoWatermark(context, width, height) {
@@ -5329,12 +5336,10 @@
     source.height = height;
     const raster = source.getContext("2d");
     const canvas = document.createElement("canvas");
-    canvas.width = videoSize.width;
-    canvas.height = videoSize.height;
+    canvas.width = width;
+    canvas.height = height;
     const context = canvas.getContext("2d", {alpha: false});
-    if (!raster || !context) throw Error("Браузер не смог создать холст видео 4K.");
-    const left = Math.floor((canvas.width - width) / 2);
-    const top = Math.floor((canvas.height - height) / 2);
+    if (!raster || !context) throw Error("Браузер не смог создать холст видео выбранного размера.");
     context.imageSmoothingEnabled = false;
     context.fillStyle = "#0b1620";
     const styles = getComputedStyle(root);
@@ -5359,13 +5364,12 @@
           }
         });
         context.fillRect(0, 0, canvas.width, canvas.height);
-        context.drawImage(source, left, top);
+        context.drawImage(source, 0, 0);
         if (job.overview) context.drawImage(job.overview.canvas, job.overview.left, job.overview.top);
         if (insetCanvas) {
-          const insetLeft = canvas.width - videoInsetSize.width;
-          context.fillRect(insetLeft, 0, videoInsetSize.width, canvas.height);
-          context.drawImage(insetCanvas, insetLeft + Math.floor((videoInsetSize.width - insetCanvas.width) / 2),
-            Math.floor((videoInsetSize.height - insetCanvas.height) / 2));
+          const insetLeft = canvas.width - insetCanvas.width;
+          context.fillRect(insetLeft, 0, insetCanvas.width, insetCanvas.height);
+          context.drawImage(insetCanvas, insetLeft, 0);
         }
         if (job.watermark) paintVideoWatermark(context, canvas.width, canvas.height);
       }
@@ -5465,14 +5469,14 @@
     let source;
     try { source = sceneUrl(scene); }
     catch { source = JSON.stringify(scene); }
-    const title = "Ромбовый Маятник · " + formatter.format(start) + "–" + formatter.format(end) + " · 4K";
+    const title = "Ромбовый Маятник · " + formatter.format(start) + "–" + formatter.format(end) + " · " + geometry.width + " × " + geometry.height;
     return new Blob([
       title + "\n\n" +
       "N = " + formatter.format(scene.settings.rows) + ". Кадры " + start + "–" + end +
       ", шаг " + stride + ", всего " + formatter.format(count) + " состояний поля.\n" +
       (cropped ? "Выбранная рамка" : "Поле") + " · " + geometry.width + " × " + geometry.height +
       " пикселей при масштабе 1/1." + (geometry.clipped ? " В кадре центральная часть области." : "") + "\n" +
-      "Видео 4096 × 2160, длительность " + formatVideoDuration(duration) + ", без звука.\n" +
+      "Видео " + geometry.width + " × " + geometry.height + ", без добавленных полей, длительность " + formatVideoDuration(duration) + ", без звука.\n" +
       "Файл " + filename + "\n\nСцена и настройки\n" + source + "\n\nЗеркалиус\nhttps://1001100.online/\n"
     ], {type: "text/plain;charset=utf-8"});
   }
@@ -5496,6 +5500,17 @@
       return;
     }
     const camera = coin ? coinView : view;
+    if (video && !camera.gifCrop.enabled) {
+      const element = coin ? combinedCanvas : canvas;
+      camera.gifCrop.enabled = true;
+      camera.gifCrop.locked = false;
+      camera.gifCrop.area = initialGifCrop(camera, element, gifCropLimits(camera), 1);
+      const box = gifCropArea(camera, element);
+      status.textContent = "Границы видео показаны на поле: " + (box.right - box.left) + " × " +
+        (box.bottom - box.top) + " · 1/1. Углы меняют размер, внутри — перенос. Нажмите кнопку сборки ещё раз.";
+      syncEdgeButtons(); save(); redraw();
+      return;
+    }
     const cropped = camera.gifCrop.enabled;
     const area = cropped ? gifCropArea(camera, coin ? combinedCanvas : canvas)
       : !coin && growing ? gifOpenFieldBounds(range[1]) : null;
@@ -5504,18 +5519,20 @@
         : frameExportGeometry(coin, {area, minimumScale:0});
       const {width, height} = geometry;
       if (width > 65535 || height > 65535) {
-        status.textContent = "Сторона записи должна быть до 65 535 пикселей. Уменьшите масштаб или выберите область GIF.";
+        status.textContent = "Сторона записи должна быть до 65 535 пикселей. " +
+          (video ? "Уменьшите рамку видео; масштаб остаётся 1/1." : "Уменьшите масштаб или выберите область GIF.");
         return;
       }
       if (growing && width * height > MayatnikEdgeFlow.MAX_CELLS) {
-        status.textContent = "Кадр слишком велик для этого поля. Уменьшите масштаб или выберите область GIF.";
+        status.textContent = "Кадр слишком велик для этого поля. " +
+          (video ? "Уменьшите рамку видео; масштаб остаётся 1/1." : "Уменьшите масштаб или выберите область GIF.");
         return;
       }
       const overviewBackground = !coin && overviewContext && showOverview ? getComputedStyle(overviewMap).backgroundColor : null;
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "162");
+      url.searchParams.set("v", "181");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -5560,9 +5577,9 @@
     const button = byId("romb-assembly-start");
     const label = button.firstElementChild;
     const video = assemblyFormat === "video";
-    const formatName = video ? "видео 4K" : "GIF";
+    const formatName = video ? "видео 1/1" : "GIF";
     document.documentElement.classList.add("romb-assembly-page");
-    title.textContent = video ? "Сборка видео 4K" : "Сборка GIF";
+    title.textContent = video ? "Сборка видео 1/1" : "Сборка GIF";
     document.title = title.textContent + " · Ромбовый Маятник";
     section.hidden = false;
     let plan, sourceScene;
@@ -5573,9 +5590,8 @@
       if (video) {
         // Older assembly links store camera zoom; use their original bounds at 1/1.
         const geometry = videoGeometry(plan.geometry.coin, plan.geometry.bounds);
-        geometry.clipped ||= plan.geometry.clipped === true;
         plan.geometry = geometry;
-        if (plan.videoInset) plan.insetGeometry = videoGeometry(false, plan.videoInset, videoInsetSize);
+        if (plan.videoInset) plan.insetGeometry = videoGeometry(false, plan.videoInset);
       }
       restore(sourceScene.settings);
       reset({...sourceScene, frame: 0, lap: 0});
@@ -5600,7 +5616,7 @@
         ? "Длительность " + formatVideoDuration(videoDuration(plan.range, timing.stride, period, timing.frameDelay, timing.minimumVideoDuration))
         : "Длительность появится после расчёта цикла.";
     }
-    label.textContent = video ? "Собрать видео 4K" : "Собрать GIF";
+    label.textContent = video ? "Собрать видео 1/1" : "Собрать GIF";
     let codec;
     function ready(selectedCodec) {
       codec = selectedCodec;
@@ -5609,8 +5625,9 @@
     }
     if (video) {
       status.textContent = "Проверка кодека…";
-      Promise.resolve().then(() => window.MayatnikVideoRender.canvasCodec(videoSize.width, videoSize.height)).then(ready).catch(error => {
-        status.textContent = "Видео недоступно · " + (error.message || String(error));
+      Promise.resolve().then(() => window.MayatnikVideoRender.canvasCodec(width, height)).then(ready).catch(error => {
+        status.textContent = "Видео " + width + " × " + height + " в масштабе 1/1 недоступно · " +
+          (error.message || String(error)) + ". Измените границы рамки; разрешение автоматически не меняется.";
       });
     } else ready(null);
     button.addEventListener("click", () => {
@@ -5626,7 +5643,7 @@
     const {geometry, range, cropped, overviewBackground} = plan;
     const {width, height, scale, coin} = geometry;
     const overview = !coin && typeof overviewBackground === "string" ? {
-      width: video ? videoSize.width : width, height: video ? videoSize.height : height, video,
+      width, height, video,
       background: overviewBackground, styles: getComputedStyle(root)
     } : null;
     const job = {...geometry, overview, status, nextUpdate:0, video, videoInset:plan.insetGeometry, watermark:plan.watermark};
@@ -5646,7 +5663,7 @@
       const scene = video ? {...sourceScene, routes: sourceScene.routes.map(changes => [...changes])} : null;
       checkGifJob(job);
       const extension = codec?.extension ?? "gif";
-      const suggestedName = nameBase + (video ? "-4k" : "") + "." + extension;
+      const suggestedName = nameBase + (video ? "-" + width + "x" + height : "") + "." + extension;
       let destination;
       // Videos use normal browser downloads, like their description files.
       // Large GIFs still open the picker during the click, before calculating the cycle.
@@ -5719,7 +5736,7 @@
       else await append(await writer.finish());
       checkGifJob(job);
       const name = destination?.name ?? (range ? suggestedName
-        : prefix + start + "-cycle-" + period + (video ? "-4k" : "") + "." + extension);
+        : prefix + start + "-cycle-" + period + (video ? "-" + width + "x" + height : "") + "." + extension);
       if (stream) {
         await stream.close();
         stream = null;
@@ -5742,7 +5759,7 @@
       }
       status.textContent = (video ? "Видео передано в загрузки" :
         (destination ? "GIF сохранён" : "GIF готов")) + " · 100 % · " +
-        totalFrames + " кадров · " + (video ? "4096 × 2160" : scaleLabel(scale) + " · " + width + " × " + height);
+        totalFrames + " кадров · " + (video ? width + " × " + height + " · 1/1" : scaleLabel(scale) + " · " + width + " × " + height);
     } catch (error) {
       const hint = error.code === "GIF_STORAGE_LIMIT"
         ? " Для большого GIF выберите конечный файл при запуске сборки в Chrome."
@@ -6635,8 +6652,9 @@
   recordButton?.addEventListener("click", () => toggleRecording());
   videoButton?.addEventListener("click", () => toggleRecording(false, true));
   if (!hubFour && !assemblyFormat) liveRecorder = window.MayatnikLiveRecorder?.create({
-    button: byId("romb-record-live"), status: byId("romb-live-status"), watermark: hubScene,
+    button: byId("romb-record-live"), status: byId("romb-live-status"), watermark: hubScene, nativePixels: true,
     prepare() {
+      if (!view.gifCrop.enabled) view.gifCrop.area = initialGifCrop(view, canvas, gifCropLimits(view), 1);
       view.gifCrop.enabled = true;
       view.gifCrop.locked = false;
       gifCropArea(view, canvas);
@@ -6700,11 +6718,6 @@
       status.textContent = "Укажите целые кадры от 0; конец должен быть не раньше начала.";
       return;
     }
-    if (!view.gifCrop.enabled) {
-      view.gifCrop.enabled = true; view.gifCrop.locked = false;
-      view.gifCrop.area = initialGifCrop(view, canvas, gifCropLimits(view), 1);
-    }
-    syncEdgeButtons(); save(); redraw();
     const inset = liveInsetBounds();
     toggleRecording(false, true, {range, inset:inset ? {...inset} : null});
   });

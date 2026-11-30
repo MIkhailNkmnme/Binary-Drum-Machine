@@ -1,8 +1,8 @@
-/* Живая запись Маятника и Ромба v0.007 */
+/* Живая запись Маятника и Ромба v0.008 */
 (() => {
   "use strict";
 
-  function create({button, status, prepare, area, insetArea, render, decorate, changed, watermark}) {
+  function create({button, status, prepare, area, insetArea, render, decorate, changed, watermark, nativePixels = false}) {
     let mode = "idle", recorder, stream, animation, output, context, job, chunks;
     let started = 0, lastFrame = 0, failure = "";
     const label = button.querySelector(".gz-nm");
@@ -34,10 +34,10 @@
           decorate(context, job);
           const inset = insetArea();
           if (inset) {
-            const insetWidth = Math.max(1, Math.round(job.width / 4));
+            const insetWidth = Math.max(1, nativePixels ? Math.floor(job.width / 4) : Math.round(job.width / 4));
             const insetJob = job.inset ??= {coin: false, isInset: true, width: insetWidth, height: job.height};
             insetJob.bounds = {...inset};
-            insetJob.scale = Math.min(insetWidth / (inset.right - inset.left), job.height / (inset.bottom - inset.top));
+            insetJob.scale = nativePixels ? 1 : Math.min(insetWidth / (inset.right - inset.left), job.height / (inset.bottom - inset.top));
             insetJob.x = (insetWidth - (inset.right - inset.left) * insetJob.scale) / 2 - inset.left * insetJob.scale;
             insetJob.y = (job.height - (inset.bottom - inset.top) * insetJob.scale) / 2 - inset.top * insetJob.scale;
             if (!insetJob.canvas) {
@@ -86,9 +86,12 @@
       if (!mimeType) throw Error("Браузер не поддерживает запись видео с холста.");
       const box = area();
       const spanX = box.right - box.left, spanY = box.bottom - box.top;
-      const scale = Math.min(1920 / spanX, 1080 / spanY);
-      const width = Math.max(2, 2 * Math.floor(spanX * scale / 2));
-      const height = Math.max(2, 2 * Math.floor(spanY * scale / 2));
+      if (nativePixels && ![spanX, spanY].every(value => Number.isSafeInteger(value) && value > 0 && value <= 65535)) {
+        throw Error("Для записи 1/1 выберите рамку с целыми размерами от 1 до 65535 пикселей.");
+      }
+      const scale = nativePixels ? 1 : Math.min(1920 / spanX, 1080 / spanY);
+      const width = nativePixels ? spanX : Math.max(2, 2 * Math.floor(spanX * scale / 2));
+      const height = nativePixels ? spanY : Math.max(2, 2 * Math.floor(spanY * scale / 2));
       job = {coin: false, spanX, spanY, width, height, scale: Math.min(width / spanX, height / spanY)};
       output = document.createElement("canvas");
       output.width = width;
@@ -118,9 +121,9 @@
         const link = document.createElement("a");
         const url = URL.createObjectURL(file);
         link.href = url;
-        link.download = "Zerkalius-live-" + new Date().toISOString().replace(/[:.]/g, "-") + "." + extension;
+        link.download = "Zerkalius-live-" + (nativePixels ? width + "x" + height + "-" : "") + new Date().toISOString().replace(/[:.]/g, "-") + "." + extension;
         link.textContent = "Скачать видео";
-        status.replaceChildren(failure ? failure + " " : "Видео готово. ", link);
+        status.replaceChildren(failure ? failure + " " : nativePixels ? "Видео " + width + " × " + height + " · 1/1 готово. " : "Видео готово. ", link);
         link.click();
         // Retain the fallback link until the next recording or page close.
         button.addEventListener("click", () => URL.revokeObjectURL(url), {once: true});
@@ -144,6 +147,10 @@
         if (mode !== "ready") {
           mode = "ready";
           status.textContent = "Задайте рамку: внутри — перенос, углы — размер. Затем нажмите «Начать запись». «Рамка 2» накладывает справа четверть кадра. Во время записи рамки только перемещаются. Видео без звука.";
+          if (nativePixels) {
+            const box = area();
+            status.textContent += " Размер видео " + (box.right - box.left) + " × " + (box.bottom - box.top) + " · 1/1, без добавленных полей.";
+          }
           sync();
         } else {
           if (watermark) await window.ZerkaliusWatermark.ready();
