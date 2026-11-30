@@ -1,0 +1,162 @@
+diff --git a/_js/hub-rhomb-overlay.js b/_js/hub-rhomb-overlay.js
+index 00263ec7..a12ae594 100644
+--- a/_js/hub-rhomb-overlay.js
++++ b/_js/hub-rhomb-overlay.js
+@@ -51,7 +51,7 @@
+         context.restore();
+       }
+       const bitmap = await createImageBitmap(layer);
+-      if (active && ticket === generation) frame.contentWindow?.postMessage({type: 'zerk-hub-triangle-frame', bitmap}, targetOrigin, [bitmap]);
++      if (active && ticket === generation) frame.contentWindow?.postMessage({type: 'zerk-hub-triangle-frame', bitmap, snapshot:{...window.HubTrianglePlayback.snapshot(), layout:exportLayout(), screenWidth:innerWidth}}, targetOrigin, [bitmap]);
+       else bitmap.close();
+     } catch (error) {
+       if (active) frame.contentWindow?.postMessage({type: 'zerk-hub-triangle-error', message: error.message || String(error)}, targetOrigin);
+@@ -75,4 +75,12 @@
+   };
+   document.addEventListener('hubTriangleFrame', () => { if (active) update(); });
+   window.addEventListener('resize', () => { if (active) update(); });
++
++  function exportLayout() {
++    return ['hubCones', 'hubPair', 'hubXor', 'hubBlend'].map(id => {
++      const canvas = document.getElementById(id);
++      const rect = element => { const r = element.getBoundingClientRect(); return {left:r.left, top:r.top, width:r.width, height:r.height}; };
++      return {id, pane:rect(canvas.parentElement), box:rect(canvas)};
++    });
++  }
+ })();
+diff --git a/_js/hub-xor-background.js b/_js/hub-xor-background.js
+index 84382f9d..197cf8ee 100644
+--- a/_js/hub-xor-background.js
++++ b/_js/hub-xor-background.js
+@@ -187,7 +187,7 @@
+     } else measureSnapshot();
+   }
+   if (pauseButton) pauseButton.addEventListener('click', togglePause);
+-  window.HubTrianglePlayback = {setPlaying(value) {
++  window.HubTrianglePlayback = {snapshot: () => JSON.parse(JSON.stringify({settings:view, palette:PALETTES[view.palette]})), setPlaying(value) {
+     if (!failed && paused === Boolean(value)) togglePause();
+   }};
+   syncPlayback();
+@@ -666,6 +666,7 @@
+     if (middle && pairStep) kernel.sweep(pairGrid, 1, FH);
+     row = FH;
+   }
++
+   function schedule(delay) {
+     if (!timer && !document.hidden && !awaitingStats && !failed && !paused) timer = setTimeout(tick, delay);
+   }
+diff --git a/mayatnik/mayatnik-rhomb-pendulum.js b/mayatnik/mayatnik-rhomb-pendulum.js
+index 543a9e2f..fbc2245b 100644
+--- a/mayatnik/mayatnik-rhomb-pendulum.js
++++ b/mayatnik/mayatnik-rhomb-pendulum.js
+@@ -176,7 +176,7 @@
+   const hubStepKey = "zerk_hub_four_step";
+   const hubPlayButtons = hubFour ? [[-1, byId("romb-hub-play-back")], [1, byId("romb-hub-play-forward")]] : [];
+   let hubRenderer, hubActive = false, hubAxes = false, hubVertical = false;
+-  let hubTriangles = false, triangleBitmap = null, triangleViewport = null, sentHubPlaying = null;
++  let hubTriangles = false, triangleBitmap = null, triangleSnapshot = null, triangleViewport = null, sentHubPlaying = null;
+   let resumeHubScene = hubScene;
+   const maxFrame = MayatnikEdgeFlow.MAX_FRAME;
+   const shareCodeLimit = 400000;
+@@ -4574,9 +4574,11 @@
+         withGifRun(job, () => {
+           raster.putImageData(new ImageData(exportFramePixels(job), width, height), 0, 0);
+           if (!coin) paintFieldGuides(raster, x, y, scale, 1, styles);
++          if (job.triangleSources) window.HubTriangleExport.paint(raster, job.triangleSources, job, job.triangles);
+           if (insetJob) {
+             insetContext.putImageData(new ImageData(exportFramePixels(insetJob), insetJob.width, insetJob.height), 0, 0);
+             paintFieldGuides(insetContext, insetJob.x, insetJob.y, insetJob.scale, 1, styles);
++            if (job.triangleSources) window.HubTriangleExport.paint(insetContext, job.triangleSources, insetJob, job.triangles);
+           }
+         });
+         context.fillRect(0, 0, canvas.width, canvas.height);
+@@ -4700,8 +4702,9 @@
+     if (fieldResize) return;
+     const status = exact ? byId("romb-live-status") : coin ? byId("romb-record-status-coin") : gifStatus;
+     status.hidden = false;
+-    if (hubTriangles) {
+-      status.textContent = "Треугольники доступны в живой записи. Для точной сборки отключите «Треугъ» в «Вид».";
++    if (hubTriangles && (!video || !triangleSnapshot || !triangleViewport)) {
++      status.textContent = !video ? "Для записи с треугольниками выберите живое видео или точное видео 4K."
++        : "Дождитесь появления слоя треугольников и повторите запись.";
+       return;
+     }
+     const range = exact ? exact.range : gifFullCycle ? null : [...gifRange];
+@@ -4737,7 +4740,8 @@
+       url.searchParams.set("v", "139");
+       const hash = new URLSearchParams(url.hash.slice(1));
+       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
+-        exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
++        exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene,
++        triangles:hubTriangles ? {...triangleSnapshot, viewport:{...triangleViewport}} : null}));
+       url.hash = hash.toString();
+       const link = document.createElement("a");
+       link.href = url.href;
+@@ -4798,7 +4802,7 @@
+     const {width, height} = plan.geometry;
+     summary.textContent = rangeLabel + " · шаг " + formatter.format(stepCount()) +
+       " · область " + width + " × " + height + (plan.exact ? " · точно по кадрам · задержка " + delay + " мс" : "") +
+-      (plan.videoInset ? " · две рамки" : "");
++      (plan.videoInset ? " · две рамки" : "") + (plan.triangles ? " · Ромб + Треугъ, общий номер кадра" : "");
+     label.textContent = video ? "Собрать видео 4K" : "Собрать GIF";
+     let codec;
+     function ready(selectedCodec) {
+@@ -4828,7 +4832,7 @@
+       width: video ? videoSize.width : width, height: video ? videoSize.height : height, video,
+       background: overviewBackground, styles: getComputedStyle(root)
+     } : null;
+-    const job = {...geometry, overview, status, nextUpdate: 0, videoInset:plan.videoInset, watermark:plan.watermark};
++    const job = {...geometry, overview, status, nextUpdate: 0, videoInset:plan.videoInset, watermark:plan.watermark, triangles:plan.triangles};
+     const stride = stepCount(), frameDelay = delay;
+     const minimumVideoDuration = plan.exact ? .001 : 1 / 24;
+     const duration = Math.max(1, Math.round(frameDelay / 10));
+@@ -4878,6 +4882,7 @@
+       const videoTimeLabel = video ? " · длительность " + formatVideoDuration(totalVideoTime) : "";
+       gifProgress(job, phase + " · 0 % · 0 из " + totalFrames + videoTimeLabel, true);
+       let append, film;
++      const triangleExport = video && job.triangles ? window.HubTriangleExport.create(job.triangles) : null;
+       if (video) {
+         if (job.watermark) await window.ZerkaliusWatermark.ready();
+         film = videoFrameCanvas(job);
+@@ -4896,6 +4901,11 @@
+         const passes = Math.min(stride, end - target + (range ? 0 : 1)) || stride;
+         if (video) {
+           checkGifJob(job);
++          if (triangleExport) {
++            gifProgress(job, "Треугольники · кадр " + formatter.format(target), true);
++            job.triangleSources = await triangleExport.frame(target, () => job.cancelled);
++            checkGifJob(job);
++          }
+           film.draw();
+           const seconds = videoFrameDuration(frameDelay, passes, stride, minimumVideoDuration);
+           await movie.add(elapsed, seconds);
+@@ -6173,6 +6183,7 @@
+       if (event.data?.type === "zerk-hub-triangle-frame") {
+         if (!hubTriangles) { event.data.bitmap?.close(); return; }
+         triangleBitmap?.close(); triangleBitmap = event.data.bitmap;
++        triangleSnapshot = event.data.snapshot;
+         redraw(); return;
+       }
+       if (event.data?.type === "zerk-hub-triangle-error") {
+@@ -6183,7 +6194,7 @@
+       if (event.data?.type !== "zerk-hub-rhomb-scene") return;
+       hubTriangles = event.data.triangles === true;
+       triangleToggle.setAttribute("aria-pressed", String(hubTriangles));
+-      if (!hubTriangles) { triangleBitmap?.close(); triangleBitmap = null; }
++      if (!hubTriangles) { triangleBitmap?.close(); triangleBitmap = null; triangleSnapshot = null; }
+       sentHubPlaying = null; syncTransport(); redraw();
+       const active = event.data.active === true;
+       if (active === hubActive) return;
+diff --git a/mayatnik/romb.html b/mayatnik/romb.html
+index 301cfe69..7711c080 100644
+--- a/mayatnik/romb.html
++++ b/mayatnik/romb.html
+@@ -32,6 +32,8 @@
+   <script defer src="mayatnik-rhomb-groups.js?v=088"></script>
+   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
+   <script defer src="../_js/zerkalius-watermark.js?v=003"></script>
++  <script defer src="../_js/hub-xor-kernel.js?v=476"></script>
++  <script defer src="../_js/hub-triangle-export.js?v=001"></script>
+   <script defer src="mayatnik-live-recorder.js?v=007"></script>
+   <script defer src="mayatnik-rhomb-pendulum.js?v=139"></script>
+   <style>
