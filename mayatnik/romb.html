@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.129</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.130</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -29,7 +29,7 @@
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=088"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=129"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=130"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -152,6 +152,9 @@
     .romb-vertical-group { --romb-group-color: #eb92e9; }
     .romb-route-group { --romb-group-color: #c29bff; }
     .romb-pendulum-route-group { --romb-group-color: #efbd83; }
+    .romb-fractal-group { --romb-group-color: #78d9c7; }
+    .romb-fractal-level { display: flex; align-items: center; justify-content: space-between; }
+    .romb-fractal-level input { width: 4ch; font: inherit; color: var(--text); background: var(--gz-bg); }
     .romb-zoom-group { --romb-group-color: #41d6bd; }
     .gz-hx.gz-pair.romb-zoom-switch {
       --left-top: 0px; --left-bottom: 8px; --right-top: 0px; --right-bottom: 8px;
@@ -428,6 +431,9 @@
     #romb-zen-exit[hidden] { display: none; }
     .romb-board canvas { width: 100%; height: clamp(240px, 56vh, 560px); }
     #romb-field-stage { position: relative; }
+    .romb-board #romb-fractal-overlay {
+      position: absolute; left: 0; width: 100%; pointer-events: none; opacity: 0;
+    }
     #romb-field-stage::before, #romb-field-stage::after {
       content: ""; position: absolute; inset-block: 0; z-index: 1; pointer-events: none;
       width: calc((100% - var(--romb-center-width)) / 2); background: #0005; opacity: 0;
@@ -746,7 +752,7 @@
     </section>
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=098">Инструкция</a>
+      <a href="romb-instruction.html?v=099">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -755,7 +761,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.129</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.130</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1221,6 +1227,27 @@
         </div>
         <p class="romb-route-help" id="romb-route-help">Когда включены обе оси, действует общий маршрут; выбранные одноосевые ходы сохраняются. Радиальные точки идут от центра на расстояниях 1, 2, 3…; спираль проходит отрезки длиной 1, 1, 2, 2, 3, 3…</p>
       </div>
+      <div class="romb-control-group romb-fractal-group" data-romb-group="fractal" id="romb-fractal-group"
+        role="group" aria-label="Фрактальный Маятник">
+        <div class="romb-group-title" data-icon="△" title="Фрактальный Маятник">Фрактал</div>
+        <button type="button" class="gz-hx" id="romb-fractal-upper" aria-pressed="false"
+          aria-label="Верхние треугольники" title="Отдельный Маятник в каждом треугольнике вершиной вверх">
+          <span class="gz-nm">△ Верхние</span>
+        </button>
+        <button type="button" class="gz-hx" disabled aria-label="Нижние треугольники"
+          title="Ход по треугольникам вершиной вниз пока недоступен">
+          <span class="gz-nm">▽ Нижние</span>
+        </button>
+        <label class="romb-setting romb-fractal-level" id="romb-fractal-level-label">
+          Уровень
+          <input id="romb-fractal-level" type="number" min="1" max="10" step="1" value="1" disabled
+            title="Уровень вложенности. Максимум зависит от высоты исходного треугольника.">
+        </label>
+        <button type="button" class="gz-hx" id="romb-fractal-flash" aria-pressed="false" disabled
+          aria-label="Подсветка треугольников" title="Подсвечивать треугольники синим и жёлтым на каждом шаге">
+          <span class="gz-nm">Подсветка</span>
+        </button>
+      </div>
     </fieldset>
     <div id="romb-view-group" class="romb-view-modes" role="group" aria-label="Дзен и масштаб поля">
       <button type="button" class="romb-view-mode" id="romb-zen" aria-pressed="false" aria-controls="romb-board" aria-keyshortcuts="Q"
@@ -1272,6 +1299,7 @@
     <div class="romb-board" id="romb-board">
       <div id="romb-field-stage">
         <canvas id="romb-field" tabindex="0" role="img" aria-label="Битовое поле ромбового Маятника" aria-describedby="romb-frame romb-zoom-help"></canvas>
+        <canvas id="romb-fractal-overlay" aria-hidden="true" hidden></canvas>
         <div id="romb-overview" hidden>
           <div id="romb-overview-map">
             <canvas id="romb-overview-canvas" role="img" aria-label="Миникарта поля. Нажмите на точку, чтобы перейти к ней."></canvas>

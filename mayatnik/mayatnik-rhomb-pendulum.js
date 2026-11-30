@@ -96,6 +96,12 @@
   const coinSquareButton = byId("romb-coin-square");
   const triangleButton = byId("romb-triangle");
   const triangleSideButtons = root.querySelectorAll("[data-romb-triangle-side]");
+  const fractalGroup = byId("romb-fractal-group");
+  const fractalUpperButton = byId("romb-fractal-upper");
+  const fractalLevelInput = byId("romb-fractal-level");
+  const fractalFlashButton = byId("romb-fractal-flash");
+  const fractalOverlay = byId("romb-fractal-overlay");
+  let fractalTiles, fractalAnimation, fractalFlashFrame = -1;
   const singleMiddleRowButton = byId("romb-single-middle-row");
   const reflectedLowerButton = byId("romb-reflected-lower");
   const alternateDirectionButton = byId("romb-alternate-xor");
@@ -157,7 +163,8 @@
     patternExcludeTop: false, patternSideColumns: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: false,
     lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
-    vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false};
+    vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
+    fractalUpper: false, fractalLevel: 1, fractalFlash: false};
   const overviewContext = !hubScene && !hubFour ? overviewCanvas?.getContext("2d") : null;
   const storageKey = hubScene ? "zerk_hub_rhomb_scene_settings" : "zerk_mayatnik_rhomb";
   const reloadKey = "zerk_mayatnik_rhomb_reload";
@@ -299,6 +306,7 @@
 
   function restore(saved) {
     if (!saved) return;
+    options.fractalUpper = false;
     if (Array.from(size.options).some(option => Number(option.value) === saved.rows)) size.value = saved.rows;
     if (fieldSizeOptions.includes(saved.factor)) width.value = saved.factor;
     for (const [key, select, name] of [["y", verticalMotion, "verticalMotion"], ["x", horizontalMotion, "horizontalMotion"]]) {
@@ -361,6 +369,8 @@
     options.vertexRoute = !hubFour && Object.hasOwn(vertexOrders, saved.vertexRoute) ? saved.vertexRoute : "ordinary";
     options.vertexAntistep = !hubFour && saved.vertexAntistep === true;
     options.vertexBothSides = !hubFour && saved.vertexBothSides === true;
+    options.fractalUpper = !hubFour && saved.fractalUpper === true;
+    options.fractalLevel = Number.isInteger(saved.fractalLevel) ? clamp(saved.fractalLevel, 1, 10) : 1;
     if (typeof saved.patternOnly !== "boolean") options.patternOnly = false;
     if (typeof saved.patternTransitions !== "boolean") options.patternTransitions = false;
     if (typeof saved.patternExcludeTop !== "boolean") options.patternExcludeTop = false;
@@ -434,7 +444,7 @@
   }
 
   function isVertical() {
-    return !hubFour && verticalMotion.value !== "off";
+    return !hubFour && !options.fractalUpper && verticalMotion.value !== "off";
   }
 
   function horizontalMode() {
@@ -442,7 +452,7 @@
   }
 
   function isHorizontal() {
-    return horizontalMode() !== "off";
+    return !options.fractalUpper && horizontalMode() !== "off";
   }
 
   function isJoint() {
@@ -450,10 +460,12 @@
   }
 
   function splitAxis(key) {
-    return !hubFour && (halves[key]?.value === "apart" || (key === "x" && !horizontalMotion && options.counterStep));
+    return !hubFour && !options.fractalUpper &&
+      (halves[key]?.value === "apart" || (key === "x" && !horizontalMotion && options.counterStep));
   }
 
   function pairedMotion() {
+    if (options.fractalUpper) return false;
     const mode = isVertical() ? verticalMotion.value : horizontalMode();
     return !isJoint() && (["pendulum", "double", "inward"].includes(mode) ||
       (mode === "sync" && splitAxis(isVertical() ? "y" : "x")));
@@ -465,7 +477,8 @@
       horizontalMode(), verticalMotion.value,
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges,
       options.triangleOnly, options.triangleSide, options.singleMiddleRow, options.lowerPairXor, options.zeroBottomTip, options.alternateXor,
-      options.vertexRoute, options.vertexAntistep, options.vertexBothSides].join("|");
+      options.vertexRoute, options.vertexAntistep, options.vertexBothSides,
+      options.fractalUpper, options.fractalLevel].join("|");
   }
 
   function fieldLength(rows, factor) {
@@ -539,6 +552,7 @@
       patternPainter = null;
     }
     depth = rows / 2;
+    fractalFlashFrame = -1;
     routeChanges = shared?.routes[0] ?? new Map([[0, options.wrap]]);
     verticalRouteChanges = shared?.routes[1] ?? new Map([[0, options.wrapY]]);
     reversalChanges = shared?.routes[2] ?? new Map([[0, options.reverseAtContact]]);
@@ -633,8 +647,12 @@
     return Math.floor((field.W - 1) / 2);
   }
 
+  function upperTriangleOnly() {
+    return options.fractalUpper || options.triangleOnly;
+  }
+
   function rhombRows(radius = depth) {
-    return options.triangleOnly ? radius : 2 * radius - Number(options.singleMiddleRow);
+    return upperTriangleOnly() ? radius : 2 * radius - Number(options.singleMiddleRow);
   }
 
   function narrowVertical() {
@@ -732,7 +750,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
+    if (options.fractalUpper || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
         alternatesDirection() || usesVertexRoute() ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
         isVertical() || horizontalMode() !== "pendulum" || splitAxis("x") ||
@@ -801,7 +819,7 @@
       patternSideColumnsButton.disabled = field.W % 2 === 0;
       patternSideColumnsButton.setAttribute("aria-pressed", String(options.patternSideColumns && !patternSideColumnsButton.disabled));
     }
-    edgeButtons.counterStep.disabled = isVertical();
+    edgeButtons.counterStep.disabled = isVertical() || options.fractalUpper;
     squareButton?.setAttribute("aria-pressed", String(options.square));
     exactZoomButton?.setAttribute("aria-pressed", String(zoomMode === "fixed"));
     reducedZoomButton?.setAttribute("aria-pressed", String(zoomMode === "compare"));
@@ -844,34 +862,49 @@
       button.setAttribute("aria-pressed", String(button.dataset.rombBuildMode === options.buildMode));
     }
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
+    if (fractalGroup) {
+      fractalUpperButton.setAttribute("aria-pressed", String(options.fractalUpper));
+      fractalFlashButton.setAttribute("aria-pressed", String(options.fractalUpper && options.fractalFlash));
+      fractalFlashButton.disabled = fractalLevelInput.disabled = !options.fractalUpper;
+      fractalLevelInput.max = fractalLevelLimit();
+      if (fractalLevelInput.valueAsNumber !== fractalLevel()) fractalLevelInput.value = fractalLevel();
+    }
+    triangleButton.disabled = options.fractalUpper;
     triangleButton.setAttribute("aria-pressed", String(options.triangleOnly && triangleSide() === "both"));
     for (const button of triangleSideButtons) {
+      button.disabled = options.fractalUpper;
       button.setAttribute("aria-pressed", String(triangleSide() === button.dataset.rombTriangleSide));
     }
-    singleMiddleRowButton.disabled = reflectedLowerButton.disabled = options.triangleOnly;
+    singleMiddleRowButton.disabled = reflectedLowerButton.disabled = options.fractalUpper || options.triangleOnly;
     singleMiddleRowButton.setAttribute("aria-pressed", String(options.singleMiddleRow));
     reflectedLowerButton.setAttribute("aria-pressed", String(!options.lowerPairXor));
     alternateDirectionButton.disabled = !canAlternateDirection();
     alternateDirectionButton.setAttribute("aria-pressed", String(alternatesDirection()));
     for (const button of vertexRouteButtons) {
+      button.disabled = options.fractalUpper;
       button.setAttribute("aria-pressed", String(button.dataset.rombVertexRoute === options.vertexRoute));
     }
     for (const [button, key] of [[vertexAntistepButton, "vertexAntistep"], [vertexBothSidesButton, "vertexBothSides"]]) {
-      button.disabled = !usesVertexRoute();
+      button.disabled = options.fractalUpper || !usesVertexRoute();
       button.setAttribute("aria-pressed", String(usesVertexRoute() && options[key]));
     }
     const both = isJoint();
     for (const [key, select, id] of [["x", horizontalMotion, "romb-horizontal-enabled"], ["y", verticalMotion, "romb-vertical-enabled"]]) {
       if (!select) continue;
-      const active = select.value !== "off";
+      const active = !options.fractalUpper && select.value !== "off";
       if (halves[key]) halves[key].disabled = !active;
       for (const button of halfButtons[key]) {
         button.disabled = !active;
         button.setAttribute("aria-pressed", String(button.value === (halves[key]?.value || "together")));
       }
       if (active) rememberedModes[key] = select.value;
-      byId(id)?.setAttribute("aria-pressed", String(active));
-      select.disabled = both;
+      const toggle = byId(id);
+      if (toggle) {
+        toggle.disabled = options.fractalUpper;
+        toggle.setAttribute("aria-pressed", String(active));
+      }
+      if (fieldSizeSelects[key]) fieldSizeSelects[key].disabled = options.fractalUpper;
+      select.disabled = both || options.fractalUpper;
       select.title = both ? "При двух включённых осях движение задаёт общий маршрут. Этот одноосевой вариант сохранён."
         : key === "x" ? "Горизонтальный ход половин или целого ромба" : "Вертикальный ход половин или целого ромба";
     }
@@ -881,14 +914,14 @@
     if (verticalWrapButton) verticalWrapButton.disabled = !isVertical() || openFieldHeight;
     const openWidth = openFieldWidth;
     edgeButtons.wrap.disabled = !isHorizontal() || openWidth;
-    edgeButtons.joinLeft.disabled = edgeButtons.joinRight.disabled = openWidth;
+    edgeButtons.joinLeft.disabled = edgeButtons.joinRight.disabled = openWidth || options.fractalUpper;
     edgeButtons.reverseAtContact.disabled = !pairedMotion();
     syncMirrors();
   }
 
   function optionEnabled(key) {
     if (key === "wrap") return !openFieldWidth && currentWrap();
-    if (key === "joinLeft" || key === "joinRight") return !openFieldWidth && options[key];
+    if (key === "joinLeft" || key === "joinRight") return !options.fractalUpper && !openFieldWidth && options[key];
     if (key === "reverseAtContact") return currentReverse();
     return options[key];
   }
@@ -928,7 +961,8 @@
   }
 
   function canAlternateDirection() {
-    return !options.triangleOnly && !usesVertexRoute() && (options.buildMode === "xor" || options.buildMode === "xnor");
+    return !upperTriangleOnly() && !usesVertexRoute() &&
+      (options.buildMode === "xor" || options.buildMode === "xnor");
   }
 
   function alternatesDirection() {
@@ -936,7 +970,7 @@
   }
 
   function usesVertexRoute() {
-    return options.vertexRoute !== "ordinary";
+    return !options.fractalUpper && options.vertexRoute !== "ordinary";
   }
 
   function usesVertexSides() {
@@ -953,7 +987,7 @@
   }
 
   function triangleSide() {
-    return options.triangleOnly ? options.triangleSide : "both";
+    return options.triangleOnly && !options.fractalUpper ? options.triangleSide : "both";
   }
 
   function drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw) {
@@ -1266,11 +1300,89 @@
   }
 
   function advancePass() {
+    if (options.fractalUpper) {
+      advanceFractal();
+      return;
+    }
     routeReverse = currentReverse();
     const watchContact = pairedMotion() && routeReverse;
     const contact = isJoint() ? advanceJoint() : advanceAxis(watchContact);
     if (contact) {
       for (const branch of branches) branch.direction *= -1;
+    }
+  }
+
+  function fractalLevelLimit() {
+    return Math.min(10, Math.floor(Math.log2(depth)));
+  }
+
+  function fractalLevel() {
+    return Math.min(fractalLevelLimit(), options.fractalLevel);
+  }
+
+  function fractalLayout() {
+    const level = fractalLevel();
+    if (fractalTiles?.depth === depth && fractalTiles.level === level) return fractalTiles;
+    const positions = new Int16Array(2 * 3 ** level);
+    let index = 0;
+    function subdivide(center, top, height, remaining) {
+      if (!remaining) {
+        positions[index++] = center;
+        positions[index++] = top;
+        return;
+      }
+      const half = height / 2;
+      subdivide(center, top, half, remaining - 1);
+      subdivide(center - half, top + half, half, remaining - 1);
+      subdivide(center + half, top + half, half, remaining - 1);
+    }
+    subdivide(depth - 1, 0, depth, level);
+    fractalTiles = {depth, level, height: depth / 2 ** level, positions};
+    return fractalTiles;
+  }
+
+  function advanceFractal() {
+    const mode = options.buildMode;
+    if (frame === 0) {
+      MAYATNIK.cone(field, depth - 1, depth, null, undefined, null, undefined, mode);
+      firstPaintedRow = 0;
+      endPaintedRow = depth;
+    } else {
+      const layout = fractalLayout();
+      if (layout.height > 1) advanceFractalTiles(layout, mode);
+    }
+    contourRegions = null;
+    frame++;
+  }
+
+  function advanceFractalTiles(layout, mode) {
+    const {height, positions} = layout;
+    const {W, val} = field;
+    const reach = height - 1;
+    const center = 2 * reach;
+    const scratch = layout.scratch ??= MAYATNIK.field(4 * reach + 1, height, "empty");
+    const work = scratch.val;
+    const elapsed = frame - 1;
+    const distance = Math.ceil(elapsed / 2) % center;
+    const displacement = Math.min(distance, center - distance) * (elapsed % 2 ? 1 : -1);
+    for (let i = 0; i < positions.length; i += 2) {
+      const x = positions[i], y = positions[i + 1];
+      work.fill(-1);
+      // A tile reads its own previous bits. Trim the shifted pass when copying it back.
+      for (let row = 0; row < height; row++) {
+        const from = (y + row) * W + x - row;
+        const to = row * scratch.W + center - row;
+        for (let cell = 0; cell <= 2 * row; cell++) work[to + cell] = val[from + cell];
+      }
+      MAYATNIK.cone(scratch, center + displacement, height, null, undefined, null, undefined, mode);
+      for (let row = 0; row < height; row++) {
+        const left = Math.max(-row, displacement - row);
+        const right = Math.min(row, displacement + row);
+        const start = left + ((left - displacement + row) & 1);
+        const origin = (y + row) * W + x;
+        const sample = row * scratch.W + center;
+        for (let cell = start; cell <= right; cell += 2) val[origin + cell] = work[sample + cell];
+      }
     }
   }
 
@@ -1678,6 +1790,7 @@
   function fieldColumns(columns = field.W) {
     const half = Math.floor(columns / 2);
     if (openFieldWidth) return {start: -half, end: half + 1, origin: half};
+    if (options.fractalUpper) return {start: 0, end: columns, origin: 0};
     return {start: options.joinLeft ? -half : 0, end: columns + (options.joinRight ? half : 0), origin: 0};
   }
 
@@ -1920,8 +2033,8 @@
     const top = row - (row & 1);
     const offset = col - firstCenter;
     const left = offset - (offset & 1);
-    if (options.triangleOnly && (top < 0 || top + 1 >= H)) return false;
-    const radius = options.triangleOnly ? top : Math.min(top, H - 2 - top);
+    if (upperTriangleOnly() && (top < 0 || top + 1 >= H)) return false;
+    const radius = upperTriangleOnly() ? top : Math.min(top, H - 2 - top);
     const a = firstCenter + left;
     const b = secondCenter + left;
     if (left < -radius || left + 1 > radius || a < 0 || b < 0 || a + 1 >= W || b + 1 >= W) return false;
@@ -1932,8 +2045,8 @@
     const {W} = field;
     const localRow = row - firstTop;
     const top = localRow - (localRow & 1);
-    if (options.triangleOnly && (top < 0 || top + 1 >= rhombRows())) return false;
-    const radius = options.triangleOnly ? top : Math.min(top, rhombRows() - 2 - top);
+    if (upperTriangleOnly() && (top < 0 || top + 1 >= rhombRows())) return false;
+    const radius = upperTriangleOnly() ? top : Math.min(top, rhombRows() - 2 - top);
     const center = depth - 1;
     const offset = col - center;
     const left = offset - (offset & 1);
@@ -1986,6 +2099,7 @@
   // Geometry of the two current source passes. Half modes keep the original
   // upper/lower pieces; joint routes retain the two most recent whole rhombs.
   function sourceRhombs(all = true) {
+    if (options.fractalUpper) return [{center: depth - 1, top: 0}];
     const vertical = isVertical();
     const mode = vertical ? verticalMotion.value : horizontalMode();
     const split = (isHorizontal() && splitAxis("x")) || (vertical && splitAxis("y"));
@@ -2015,7 +2129,7 @@
     const localRow = row - first.top;
     const top = localRow - (localRow & 1);
     if (top < 0 || top + 1 >= rhombRows()) return false;
-    const radius = options.triangleOnly ? top : Math.min(top, rhombRows() - 2 - top);
+    const radius = upperTriangleOnly() ? top : Math.min(top, rhombRows() - 2 - top);
     const offset = col - first.center;
     const left = offset - (offset & 1);
     const a = first.center + left, b = second.center + left;
@@ -2469,11 +2583,61 @@
     context.putImageData(pixels, 0, 0);
     if (!fillOnly) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
+    paintFractalFlash(raster, scale, w, h, rect);
     paintOverview(overviewFrame, marks, styles, fillInk, diagonalShade, fillOnly);
     syncOverviewWindow(overviewFrame, rect, bounds, x, y, w, h, scale, fullHeight);
     if (!zen && !hubScene && !variantPane) paintCombined();
 
     updateLabels(scale, compare ? selectedScale : null, fillOnly);
+  }
+
+  function paintFractalFlash({x, y}, scale, width, height, rect) {
+    if (!fractalOverlay) return;
+    if (!options.fractalUpper || !options.fractalFlash || !frame) {
+      fractalAnimation?.cancel();
+      fractalAnimation = null;
+      fractalFlashFrame = -1;
+      fractalOverlay.hidden = true;
+      return;
+    }
+    const flash = frame !== fractalFlashFrame;
+    if (!flash && fractalAnimation?.playState !== "running") return;
+    fractalOverlay.style.top = (rect.top - fieldStage.getBoundingClientRect().top) + "px";
+    fractalOverlay.style.height = rect.height + "px";
+    const layout = fractalLayout();
+    const {positions, height: side} = layout;
+    if (!layout.paths) {
+      layout.paths = [new Path2D(), new Path2D()];
+      for (let i = 0; i < positions.length; i += 2) {
+        const center = positions[i] + 0.5, top = positions[i + 1];
+        const radius = side - 0.5;
+        const path = layout.paths[(i / 2) % 2];
+        path.moveTo(center, top);
+        path.lineTo(center + radius, top + side);
+        path.lineTo(center - radius, top + side);
+        path.closePath();
+      }
+    }
+    const key = [x, y, scale, width, height, options.square].join("/");
+    if (layout.flashGeometry !== key) {
+      layout.flashGeometry = key;
+      fractalOverlay.width = width;
+      fractalOverlay.height = height;
+      const overlay = fractalOverlay.getContext("2d");
+      overlay.setTransform(scale, 0, 0, scale, x, y);
+      if (options.square) overlay.rotate(-Math.PI / 4);
+      overlay.fillStyle = "rgba(40, 129, 255, .34)";
+      overlay.fill(layout.paths[0]);
+      overlay.fillStyle = "rgba(255, 211, 62, .34)";
+      overlay.fill(layout.paths[1]);
+    }
+    if (flash) {
+      fractalFlashFrame = frame;
+      fractalOverlay.hidden = false;
+      fractalAnimation?.cancel();
+      const duration = clamp(delay || 300, 160, 600);
+      fractalAnimation = fractalOverlay.animate([{opacity: 1}, {opacity: 0}], {duration, easing: "ease-out"});
+    }
   }
 
   function contourFillInk(regionShade, enabled) {
@@ -3075,6 +3239,10 @@
 
   function positionText() {
     if (!frame) return "";
+    if (options.fractalUpper) {
+      const {level, positions} = fractalLayout();
+      return " · уровень " + level + " · треугольников " + formatter.format(positions.length / 2);
+    }
     const columnOffset = openFieldWidth ? -fieldColumns().origin : 1;
     const rowOffset = 1 - fieldRowOrigin();
     const formatRow = row => formatter.format(rowOffset +
@@ -3177,7 +3345,8 @@
     const y0 = Math.max(0, Math.floor(originY + top * scale));
     const y1 = Math.min(height, Math.ceil(originY + bottom * scale));
     const sources = sourceRhombs();
-    const splitSources = !options.triangleOnly && sources.length === 4;
+    const upperOnly = upperTriangleOnly();
+    const splitSources = !upperOnly && sources.length === 4;
     const side = triangleSide();
     const foldRows = narrowVertical();
     const flip = flipSecond.checked ? -1 : 1;
@@ -3190,7 +3359,7 @@
         const col = Math.floor(options.coinSquare ? (u - v) * s : u);
         if (row < 0 || row >= H || col < 0 || col >= columns) continue;
         const offset = col - (depth - 1);
-        const radius = options.triangleOnly ? row : Math.min(row, H - 1 - row);
+        const radius = upperOnly ? row : Math.min(row, H - 1 - row);
         if (Math.abs(offset) > radius || (side === "left" && offset > 0) || (side === "right" && offset < 0)) continue;
         const piece = splitSources && row >= depth ? 1 : 0;
         const first = sources[piece], second = splitSources ? sources[piece + 2] : sources[1] || first;
@@ -3700,7 +3869,7 @@
 
   function knownGifCycle(wrap, reverse) {
     // Reversing at contact turns both branches before either reaches a side.
-    if (!options.triangleOnly && !options.singleMiddleRow && !options.lowerPairXor && !options.zeroBottomTip &&
+    if (!options.fractalUpper && !options.triangleOnly && !options.singleMiddleRow && !options.lowerPairXor && !options.zeroBottomTip &&
         !alternatesDirection() && !usesVertexRoute() &&
         ["xor", "and"].includes(options.buildMode) &&
         (legacyHorizontalEdges || reverse) && ["2", "4"].includes(width.value) &&
@@ -3796,6 +3965,10 @@
   }
 
   function routePhase() {
+    if (options.fractalUpper) {
+      const period = Math.max(1, 4 * (fractalLayout().height - 1));
+      return frame ? (frame - 1) % period : -1;
+    }
     if (!isJoint()) {
       const mode = isVertical() ? verticalMotion.value : horizontalMode();
       const parity = mode === "pendulum" || alternatesDirection() || (usesVertexRoute() && options.vertexAntistep) ? frame % 2 : 0;
@@ -4034,7 +4207,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "129");
+      url.searchParams.set("v", "130");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4405,7 +4578,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "129");
+      url.searchParams.set("v", "130");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground}));
       url.hash = hash.toString();
@@ -4624,13 +4797,13 @@
 
   function outlinePolygon({center, top, half}) {
     const tip = center + 0.5;
-    const trimmed = !options.triangleOnly && options.singleMiddleRow;
+    const trimmed = !upperTriangleOnly() && options.singleMiddleRow;
     const lowerCut = trimmed && half === "lower" ? 0.5 : 0;
     const middle = top + depth - (trimmed ? 0.5 : 0) + lowerCut;
     const radius = depth - 0.5 - lowerCut;
     const left = [tip - radius, middle], right = [tip + radius, middle];
     const upper = [tip, top], lower = [tip, top + rhombRows()];
-    if (options.triangleOnly) {
+    if (upperTriangleOnly()) {
       const side = triangleSide();
       const axis = [tip, middle];
       if (side === "left") return [upper, axis, left];
@@ -5024,7 +5197,7 @@
     place(top, size.closest(".romb-size-group"), byId("romb-view-group") || enter,
       byId("romb-field-view-group"), squareButton?.closest(".romb-zoom-group"), exit, pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
-      byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"));
+      byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup);
     place(display, byId("romb-paint-group"), byId("romb-gif-controls"));
     place(playback, play.closest(".romb-run-steps"));
     place(timeline, frameControl);
@@ -5297,6 +5470,27 @@
   });
   for (const input of [...diagonalPalette, ...contourPalette]) input.addEventListener("change", updateContourView);
   squareButton?.addEventListener("click", () => toggleSquare());
+  fractalUpperButton?.addEventListener("click", () => {
+    options.fractalUpper = !options.fractalUpper;
+    save();
+    reset();
+  });
+  if (fractalLevelInput) {
+    bindNativePickerPause(fractalLevelInput);
+    fractalLevelInput.addEventListener("change", () => {
+      const level = fractalLevelInput.valueAsNumber;
+      options.fractalLevel = Number.isFinite(level) ? clamp(Math.round(level), 1, fractalLevelLimit()) : fractalLevel();
+      save();
+      reset();
+    });
+  }
+  fractalFlashButton?.addEventListener("click", () => {
+    options.fractalFlash = !options.fractalFlash;
+    fractalFlashFrame = -1;
+    syncEdgeButtons();
+    save();
+    redraw();
+  });
   reflectedLowerButton.addEventListener("click", () => {
     options.lowerPairXor = !options.lowerPairXor;
     options.zeroBottomTip = false;
