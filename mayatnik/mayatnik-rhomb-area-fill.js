@@ -1,4 +1,4 @@
-/* Ромб · области одинаковых битов v0.001 */
+/* Ромб · области одинаковых битов v0.002 */
 (() => {
   'use strict';
   const palettes = {
@@ -14,7 +14,7 @@
     return new Uint32Array(bytes.buffer);
   }
   function create() {
-    let parents = new Int32Array(0), shades = new Uint8Array(0), previous, result;
+    let parents = new Int32Array(0), shades = new Uint8Array(0), open = new Uint8Array(0), previous, result;
     function update(field, frame, bounds, threshold, colours) {
       const {start, end, origin} = bounds, {W, H, val} = field;
       const stride = end - start, count = stride * H;
@@ -23,10 +23,10 @@
       if (!Number.isSafeInteger(count) || count < 0 || count > 0x7fffffff) throw new RangeError('Область слишком велика для разметки.');
       previous = null;
       if (parents.length < count) {
-        const nextParents = new Int32Array(count), nextShades = new Uint8Array(count);
-        parents = nextParents; shades = nextShades;
+        const nextParents = new Int32Array(count), nextShades = new Uint8Array(count), nextOpen = new Uint8Array(count);
+        parents = nextParents; shades = nextShades; open = nextOpen;
       }
-      parents.fill(0,0,count); shades.fill(0,0,count);
+      parents.fill(0,0,count); shades.fill(0,0,count); open.fill(0,0,count);
       function find(index) {
         let root = index;
         while (parents[root] > 0) root = parents[root] - 1;
@@ -37,6 +37,7 @@
         a = find(a); b = find(b);
         if (a === b) return;
         if (parents[a] > parents[b]) [a,b] = [b,a];
+        open[a] |= open[b];
         parents[a] += parents[b]; parents[b] = a + 1;
       }
       const columns = new Int32Array(stride);
@@ -47,6 +48,11 @@
           const source = row * W + columns[col], bit = val[source];
           if (bit >= 0) {
             parents[index] = -1;
+            // A component touching empty space or the field boundary is not
+            // completely surrounded by the opposite bit, regardless of size.
+            open[index] = Number(!row || row === H-1 || !col || col === stride-1 ||
+              val[source-W] < 0 || val[source+W] < 0 ||
+              val[row*W+columns[col-1]] < 0 || val[row*W+columns[col+1]] < 0);
             if (col && leftBit === bit) join(index,index-1);
             if (row && val[source-W] === bit) join(index,index-stride);
           }
@@ -57,7 +63,7 @@
       for (let index=0; index<count; index++) {
         if (!parents[index]) continue;
         const root = find(index);
-        if (-parents[root] <= threshold) continue;
+        if (open[root] || -parents[root] <= threshold) continue;
         if (!shades[root]) shades[root] = regions++ % colours + 1;
         shades[index] = shades[root];
       }

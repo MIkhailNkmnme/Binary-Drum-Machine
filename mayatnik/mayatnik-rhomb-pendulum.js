@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.138 */
+/* Ромбовый Маятник v0.139 */
 (() => {
   "use strict";
 
@@ -2278,7 +2278,7 @@
         const sourceIndex = row * W + col;
         const bit = val[sourceIndex];
         if (bit < 0) continue;
-        const ink = areaInk?.(row, displayed) || fillInk?.(row, displayed, bit);
+        const ink = fillInk?.(row, displayed, bit);
         if (ink) {
           output[py * w + px] = ink;
           continue;
@@ -2286,7 +2286,10 @@
         if (fillOnly) continue;
         const displayColumn = displayed - start;
         const color = patternColor(marks, row * displayWidth + displayColumn, displayColumn, sourceIndex, displayWidth, W);
-        if (!only || color >= 0) output[py * w + px] = colorWords[bitColor(bit, row, col, color)];
+        const tone = bitColor(bit, row, col, color);
+        const regionInk = color < 0 && tone === bit ? areaInk?.(row, displayed) : 0;
+        if (regionInk) output[py * w + px] = regionInk;
+        else if (!only || color >= 0) output[py * w + px] = colorWords[tone];
       }
     }
   }
@@ -3313,7 +3316,7 @@
           displayed++;
           bit = val[sourceRow + ++col];
         }
-        const ink = bit >= 0 ? areaInk?.(row, displayed) || fillInk?.(row, displayed, bit) : 0;
+        const ink = bit >= 0 ? fillInk?.(row, displayed, bit) : 0;
         if (ink) {
           output[out + px] = ink;
           continue;
@@ -3331,7 +3334,12 @@
             break;
           }
         }
-        if (bit >= 0 && (!only || color >= 0)) output[out + px] = colorWords[bitColor(bit, row, col, color)];
+        if (bit >= 0) {
+          const tone = bitColor(bit, row, col, color);
+          const regionInk = color < 0 && tone === bit ? areaInk?.(row, displayed) : 0;
+          if (regionInk) output[out + px] = regionInk;
+          else if (!only || color >= 0) output[out + px] = colorWords[tone];
+        }
       }
     }
   }
@@ -4418,7 +4426,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "141");
+      url.searchParams.set("v", "142");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4817,7 +4825,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "141");
+      url.searchParams.set("v", "142");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
