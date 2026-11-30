@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.167</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.168</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -35,7 +35,7 @@
   <script defer src="../_js/zerkalius-watermark.js?v=006"></script>
   <script defer src="mayatnik-live-recorder.js?v=007"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=167"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=168"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -658,6 +658,8 @@
     .romb-hub-scene main { position: relative; width: 100%; max-width: none; height: 100dvh; padding: 0; }
     .romb-hub-scene main > :not(#romb-board, #romb-announcement, #romb-hub-scene-controls) { display: none !important; }
     .romb-hub-scene #romb-board { height: 100%; margin: 0; }
+    .romb-hub-scene #romb-field-stage::before,
+    .romb-hub-scene #romb-field-stage::after { content: none; }
     .romb-hub-scene #romb-board.romb-field-without-background { background: transparent; }
     .romb-hub-scene :is(#romb-field-stage, #romb-field) { height: 100%; }
     .romb-hub-scene #romb-overview { inset:auto max(8px,env(safe-area-inset-right)) 56px auto; }
@@ -1113,7 +1115,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.167</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.168</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

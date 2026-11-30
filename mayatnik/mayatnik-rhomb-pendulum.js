@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.167 */
+/* Ромбовый Маятник v0.168 */
 (() => {
   "use strict";
 
@@ -5744,7 +5744,7 @@
   }
 
   function scrollSideAt(x) {
-    if (zen || !wheelZoomZone) return "";
+    if (hubScene || zen || !wheelZoomZone) return "";
     const {left, right} = wheelZoomZone.getBoundingClientRect();
     return x < left ? "left" : x >= right ? "right" : "";
   }
