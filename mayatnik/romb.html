@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.193</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.194</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -35,7 +35,7 @@
   <script defer src="../_js/zerkalius-watermark.js?v=009"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=193"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=194"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -836,7 +836,7 @@
     .romb-area-bit-count > input { flex:1; width:0; text-align:right; }
     .romb-area-fill-tools > select[hidden] { display:none!important; }
     .romb-hub-groups > * { pointer-events: auto; }
-    .romb-hub-groups .romb-group-panel::before { content: none; }
+    .romb-hub-groups .romb-group-panel::before { content: ""; background: #0e1116; }
     .romb-hub-groups .romb-setting { width: var(--gz-w); text-align: center; color: var(--text); }
     @media (641px <= width < 800px) {
       #romb-hub-scene-controls:not([hidden]) { padding-top: calc(max(8px, env(safe-area-inset-top)) + 66px); }
@@ -1276,7 +1276,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.193</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.194</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
