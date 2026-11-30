@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.154 */
+/* Ромбовый Маятник v0.155 */
 (() => {
   "use strict";
 
@@ -162,6 +162,11 @@
   const hubFour = !inline && hubMode === "four";
   const hubScene = !inline && window.parent !== window && hubMode === "scene";
   const hubTriangleFeed = hubScene && query.get("triangleLayer") === "1";
+  const referenceFrame = hubScene && !hubTriangleFeed ? query.get("referenceFrame") : null;
+  const hubMessageOrigin = location.protocol === "file:" ? "null" : location.origin;
+  const hubTargetOrigin = hubMessageOrigin === "null" ? "*" : hubMessageOrigin;
+  const frameLibraryRequests = new Map();
+  let nextFrameLibraryRequest = 0;
   const hubVisualDefaults = {patternColors: true, patternOnly: true, patternTransitions: true,
     patternArea: "sides", transitionLevels: 4, patternSideColumns: true,
     patternExcludeTop: false, patternSkipRows: 1, speed: 80,
@@ -178,6 +183,10 @@
   const storageKey = hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? "zerk_hub_rhomb_scene_settings" : "zerk_mayatnik_rhomb";
   const reloadKey = "zerk_mayatnik_rhomb_reload";
   const mainTab = pairwiseLowerByDefault && window.parent === window && !assemblyFormat;
+  const frameLibraryControls = byId("romb-frame-library-controls");
+  const hasFrameLibrary = frameLibraryControls && (mainTab || (hubScene && !hubTriangleFeed)) &&
+    window.MayatnikRhombFrameLibrary;
+  if (hasFrameLibrary) frameLibraryControls.hidden = false;
   const hubStepKey = "zerk_hub_four_step";
   const hubPlayButtons = hubFour ? [[-1, byId("romb-hub-play-back")], [1, byId("romb-hub-play-forward")]] : [];
   let hubRenderer, hubActive = false, hubAxes = false, hubVertical = false;
@@ -189,7 +198,7 @@
   let hubLayers = {rhomb:{enabled:true,alpha:1},triangle:{enabled:false,alpha:.55},compare:{enabled:false,alpha:.55}};
   let hubLayerOrder = ["rhomb", "triangle", "compare"];
   const layerBases = new WeakMap();
-  let resumeHubScene = hubScene && !hubTriangleFeed;
+  let resumeHubScene = hubScene && !hubTriangleFeed && !referenceFrame;
   const maxFrame = MayatnikEdgeFlow.MAX_FRAME;
   const shareCodeLimit = 400000;
   const formatter = new Intl.NumberFormat("ru", {maximumFractionDigits: 2});
@@ -254,6 +263,7 @@
   let pendingSharedView = null;
   let playing = false;
   let adjacentLoop = null;
+  let manualAdjacentBase = null;
   let playDirection = 1;
   let pending = 0;
   let nextBatchAt = 0;
@@ -548,21 +558,25 @@
 
   function fieldSize(axis, choice, fraction) {
     const rows = Number(size.value);
-    const widthChoice = axis === "x" ? choice : width.value;
-    const heightChoice = axis === "y" ? choice : heightFactor?.value;
+    return measureField({
+      rows, widthChoice: axis === "x" ? choice : width.value, heightChoice: axis === "y" ? choice : heightFactor?.value,
+      widthFraction: axis === "x" ? fraction : fractions.x, heightFraction: axis === "y" ? fraction : fractions.y,
+      horizontal: isHorizontal() || usesVertexRoute(), vertical: isVertical() || usesVertexRoute(), rhombHeight: rhombRows(rows / 2)
+    });
+  }
+
+  function measureField({rows, widthChoice, heightChoice, widthFraction, heightFraction, horizontal, vertical, rhombHeight}) {
     const widthFactor = Number(widthChoice) || 2;
-    // Vertex routes need the chosen field extent on both axes, independently of translation mode.
-    const horizontal = isHorizontal() || usesVertexRoute(), vertical = isVertical() || usesVertexRoute();
     const openWidth = horizontal && widthChoice === "unlimited";
     const openHeight = vertical && heightChoice === "unlimited";
     const heightMultiplier = Number(heightChoice) || (openHeight ? 2 : Math.max(2, widthFactor));
     const customWidth = widthChoice === "fraction", customHeight = heightChoice === "fraction";
-    const requestedWidth = customWidth ? fractionLength(rows, axis === "x" ? fraction : fractions.x)
+    const requestedWidth = customWidth ? fractionLength(rows, widthFraction)
       : fieldLength(rows, widthFactor);
-    const requestedHeight = customHeight ? fractionLength(rows, axis === "y" ? fraction : fractions.y)
+    const requestedHeight = customHeight ? fractionLength(rows, heightFraction)
       : fieldLength(rows, heightMultiplier);
     const rawColumns = horizontal ? requestedWidth : rows - 1;
-    const rawHeight = vertical ? requestedHeight : rhombRows(rows / 2);
+    const rawHeight = vertical ? requestedHeight : rhombHeight;
     const cells = MayatnikEdgeFlow.MAX_CELLS;
     const widthLimit = clamp(Math.floor(cells / Math.max(1, rawHeight)), 1, maxFrame);
     const heightLimit = clamp(Math.floor(cells / Math.max(1, rawColumns)),
@@ -577,7 +591,7 @@
     return {rows, columns, height, openWidth, openHeight, widthError, heightError, error};
   }
 
-  function reset(shared, legacyEdges = hubFour || shared?.version === 1, preparedField) {
+  function reset(shared, legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun) {
     areaFillPainter?.clear();
     pendingSharedView = shared ?? null;
     fieldResize = null;
@@ -607,12 +621,23 @@
     reversalChanges = shared?.routes[2] ?? new Map([[0, options.reverseAtContact]]);
     checkpoints = new Map();
     updateCheckpointBudget();
-    normalSliderMax = Math.min(maxFrame, (isJoint() ? 4 : 2) * Math.max(columns, height) + 1);
+    normalSliderMax = savedRun?.sliderMax ?? Math.min(maxFrame, (isJoint() ? 4 : 2) * Math.max(columns, height) + 1);
     cycle = null;
     configureCycle();
     initializeRun();
+    if (savedRun) {
+      restoreCheckpoint(shared.frame, {...savedRun, width: field.W, height: field.H, bits: field.val});
+      if (cycle && savedRun.cycle) Object.assign(cycle, savedRun.cycle, {lap: shared.lap});
+    }
     fit(inline || hubFour || variantPane ? null : 1);
     fitCoin();
+    if (savedRun) {
+      syncTransport();
+      syncEdgeButtons();
+      announcePosition();
+      redraw();
+      return;
+    }
     if (shared) {
       seek(shared.frame, shared.lap);
       return;
@@ -1508,8 +1533,7 @@
     }
     if (checkpointLimit && (adjacentLoop || frame % checkpointInterval === 0) && !checkpoints.has(frame)) {
       if (checkpoints.size === checkpointLimit) checkpoints.delete(checkpoints.keys().next().value);
-      checkpoints.set(frame, {bits: field.val.slice(), width: field.W, height: field.H, firstPaintedRow, endPaintedRow, branches: branches.map(item => ({...item})),
-        jointPoints: jointPoints.map(point => ({...point})), spiral: {...spiral}, column, routeWrap, routeWrapY, routeReverse});
+      checkpoints.set(frame, {...captureMotionState(), bits: field.val.slice(), width: field.W, height: field.H});
     }
     observeCycle();
   }
@@ -1772,7 +1796,7 @@
     if (x || y) {
       field.val.fill(-1);
       copyCenteredField(checkpoint.bits, checkpoint.width, checkpoint.height, field);
-    } else field.val.set(checkpoint.bits);
+    } else if (field.val !== checkpoint.bits) field.val.set(checkpoint.bits);
     const hasPaintedRows = checkpoint.endPaintedRow > checkpoint.firstPaintedRow;
     firstPaintedRow = hasPaintedRows ? checkpoint.firstPaintedRow + y : field.H;
     endPaintedRow = hasPaintedRows ? checkpoint.endPaintedRow + y : 0;
@@ -4447,6 +4471,11 @@
     };
   }
 
+  function captureMotionState() {
+    return {firstPaintedRow, endPaintedRow, branches: branches.map(item => ({...item})),
+      jointPoints: jointPoints.map(point => ({...point})), spiral: {...spiral}, column, routeWrap, routeWrapY, routeReverse};
+  }
+
   function saveReloadScene() {
     try {
       const scene = captureShareScene();
@@ -4543,6 +4572,148 @@
       return changes;
     });
     return scene;
+  }
+
+  function hubFrameLibraryRequest(action, scene) {
+    return new Promise((resolve, reject) => {
+      const request = ++nextFrameLibraryRequest;
+      const timer = setTimeout(() => {
+        frameLibraryRequests.delete(request);
+        reject(new Error("Хаб не ответил на запрос библиотеки кадров."));
+      }, 5000);
+      frameLibraryRequests.set(request, result => {
+        clearTimeout(timer);
+        if (result.error) reject(new Error(result.error));
+        else resolve(result.scene);
+      });
+      window.parent.postMessage({type:"zerk-hub-frame-library-request", request, action, scene}, hubTargetOrigin);
+    });
+  }
+
+  function validateFrameSettings(settings) {
+    if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
+        !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
+        !validFraction(settings.widthFraction) || !validFraction(settings.heightFraction) ||
+        !motionModes.includes(settings.horizontalMotion) || !motionModes.includes(settings.verticalMotion) ||
+        !["together", "apart"].includes(settings.halves?.x) || !["together", "apart"].includes(settings.halves?.y) ||
+        !Object.hasOwn(routeNames, settings.jointRoute) || !Object.hasOwn(vertexOrders, settings.vertexRoute) ||
+        !["both", "left", "right"].includes(settings.triangleSide) || !["xor", "xnor", "or", "and"].includes(settings.buildMode) ||
+        !Number.isSafeInteger(settings.fractalLevel) || settings.fractalLevel < 1 || settings.fractalLevel > 10 ||
+        Object.keys(options).some(key => typeof options[key] === "boolean" && typeof settings[key] !== "boolean")) {
+      throw new Error("Повреждены настройки поля опорного кадра.");
+    }
+    const vertex = !settings.fractalUpper && settings.vertexRoute !== "ordinary";
+    const rhombHeight = settings.triangleOnly || settings.fractalUpper ? settings.rows / 2
+      : settings.rows - Number(settings.singleMiddleRow);
+    const dimensions = measureField({
+      rows: settings.rows, widthChoice: settings.factor, heightChoice: settings.heightFactor,
+      widthFraction: settings.widthFraction, heightFraction: settings.heightFraction,
+      horizontal: vertex || (!settings.fractalUpper && settings.horizontalMotion !== "off"),
+      vertical: vertex || (!settings.fractalUpper && settings.verticalMotion !== "off"),
+      rhombHeight
+    });
+    if (dimensions.error) throw new Error(dimensions.error);
+    return dimensions;
+  }
+
+  function validateLibraryFrame(metadata) {
+    const scene = validateSharedScene({...metadata.scene});
+    const {width, height, motion, sliderMax, referenceLength, source, hub} = metadata;
+    const dimensions = validateFrameSettings(scene.settings);
+    function fitsAxis(actual, initial, open) {
+      return Number.isSafeInteger(actual) && (actual === initial || (open && actual > initial && (actual - initial) % 2 === 0));
+    }
+    const inRange = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
+    const validBranch = branch => Number.isSafeInteger(branch?.column) && [1, -1].includes(branch.direction);
+    const pair = (items, check) => Array.isArray(items) && items.length === 2 && items.every(check);
+    if (!fitsAxis(width, dimensions.columns, dimensions.openWidth) || !fitsAxis(height, dimensions.height, dimensions.openHeight) ||
+        !inRange(sliderMax, 0, maxFrame) || !motion || !inRange(motion.firstPaintedRow, -maxFrame, height) ||
+        !inRange(motion.endPaintedRow, 0, height + maxFrame) || !Number.isSafeInteger(motion.column) ||
+        !pair(motion.branches, validBranch) ||
+        !pair(motion.jointPoints, point => Number.isSafeInteger(point?.center) && Number.isSafeInteger(point.top)) ||
+        !motion.spiral || !["x", "y", "leg", "walked", "length"].every(key => Number.isSafeInteger(motion.spiral[key])) ||
+        !inRange(motion.spiral.leg, 0, maxFrame) || !inRange(motion.spiral.length, 1, maxFrame) ||
+        !inRange(motion.spiral.walked, 0, motion.spiral.length - 1) ||
+        !["routeWrap", "routeWrapY", "routeReverse"].every(key => typeof motion[key] === "boolean")) {
+      throw new Error("Размеры и состояние движения в файле кадра не совпадают с настройками.");
+    }
+    const savedCycle = metadata.cycle;
+    const reference = savedCycle?.reference;
+    if ((savedCycle && !inRange(savedCycle.period, 0, maxFrame)) || (!savedCycle && scene.lap !== 0) ||
+        (reference && (!Number.isSafeInteger(reference.column) || !pair(reference.branches, validBranch))) ||
+        referenceLength !== (reference ? Math.ceil(width * height / 8) : 0)) {
+      throw new Error("Повреждены сведения о повторе в файле кадра.");
+    }
+    if (source === "hub" ? (!hub || hub.version !== 1 || typeof metadata.hubBackground !== "boolean") : hub !== null) {
+      throw new Error("Источник кадра не совпадает с настройками сцены.");
+    }
+    if (hub?.triangleSettings) validateFrameSettings(hub.triangleSettings);
+    return scene;
+  }
+
+  async function captureLibraryFrame() {
+    if (fieldResize || recording || liveRecorder?.active) throw new Error("Дождитесь завершения подготовки поля или записи.");
+    stop();
+    resumeHubScene = false;
+    redraw();
+    const hub = hubScene ? await hubFrameLibraryRequest("capture") : null;
+    if (fieldResize) throw new Error("Дождитесь подготовки поля.");
+    const scene = captureShareScene();
+    const {rows, buildMode, wrap, wrapY, reverseAtContact, joinLeft, joinRight} = scene.settings;
+    const source = hubScene ? "hub" : "rhomb";
+    const overlays = hub ? [["triangle", "Треуг-Р"], ["compare", "Треугъ"]]
+      .filter(([id]) => hub.layers[id].enabled).map(([, label]) => label) : [];
+    const extentLabel = (value, axis) => value === "fraction" ? fractionLabel(axis)
+      : value === "unlimited" ? "∞" : value === "1.5" ? "1,5N" : value + "N−1";
+    const fieldLabel = [hubScene ? "Хаб" : "Ромбовый Маятник", "N=" + rows,
+      "гор. " + extentLabel(width.value, "x"), "верт. " + extentLabel(heightFactor.value, "y"),
+      buildMode.toUpperCase(), ...overlays].join(" · ");
+    const comparison = hub?.compareSettings;
+    const fieldKey = JSON.stringify([source, motionKey(), buildMode, wrap, wrapY, reverseAtContact, joinLeft, joinRight,
+      hub?.length, hub?.layers, hub?.order, comparison?.mode, comparison?.fields, comparison?.mirror, comparison?.cycleMode]);
+    const reference = cycle?.reference?.bits;
+    const savedCycle = cycle ? {period: cycle.period, reference: cycle.reference
+      ? {column: cycle.reference.column, branches: cycle.reference.branches} : null} : null;
+    return {
+      metadata: {source, fieldKey, fieldLabel, scene, hub, width: field.W, height: field.H, motion: captureMotionState(),
+        hubBackground: !fieldBoard.classList.contains("romb-field-without-background"),
+        sliderMax: normalSliderMax, cycle: savedCycle, referenceLength: reference?.byteLength ?? 0},
+      bits: field.val, reference
+    };
+  }
+
+  async function openLibraryFrame(metadata, bits, entry, reference) {
+    const scene = validateLibraryFrame(metadata);
+    if (metadata.source === "hub" && !hubScene) {
+      if (!entry.persisted) throw new Error("Этот файл относится к Хабу. Импортируйте его в Хабе, чтобы открыть все слои.");
+      const url = new URL("../index.html", location.href);
+      url.searchParams.set("referenceFrame", entry.id);
+      location.assign(url.href);
+      return;
+    }
+    if (fieldResize || recording || liveRecorder?.active) throw new Error("Дождитесь завершения подготовки поля или записи.");
+    if ((reference?.byteLength ?? 0) !== metadata.referenceLength) throw new Error("Файл кадра обрезан.");
+    stop();
+    resumeHubScene = false;
+    if (hubScene) {
+      const hub = metadata.hub ?? await hubFrameLibraryRequest("capture");
+      if (!metadata.hub) {
+        hub.layers.rhomb.enabled = true;
+        hub.layers.rhomb.alpha = 1;
+        hub.layers.triangle.enabled = hub.layers.compare.enabled = false;
+      }
+      await hubFrameLibraryRequest("restore", hub);
+      if (metadata.hub) {
+        setHubFieldBackground(metadata.hubBackground);
+        try { localStorage.setItem("zerk_hub_rhomb_field_background", metadata.hubBackground ? "on" : "off"); } catch {}
+      }
+    }
+    const savedCycle = metadata.cycle ? {...metadata.cycle, reference: metadata.cycle.reference
+      ? {...metadata.cycle.reference, bits: reference} : null} : null;
+    restore(scene.settings);
+    reset(scene, undefined, {W:metadata.width, H:metadata.height, val:bits},
+      {...metadata.motion, sliderMax:metadata.sliderMax, cycle:savedCycle});
+    save();
   }
 
   function loadShareScene() {
@@ -5221,6 +5392,8 @@
       loopButton.title = adjacentLoop ? "Остановить переключение соседних кадров" : "Туда-сюда: кадр +1, затем −1 по кругу";
       loopButton.setAttribute("aria-label", loopButton.title);
     }
+    const manualButton = byId("romb-adjacent-manual");
+    if (manualButton) manualButton.disabled = resizing || noMotion;
     stepButton.disabled = resizing || noMotion || (hubFour ? seekTarget ?? frame : frame) === maxFrame;
     backButton.disabled = resizing || (seekTarget ?? frame) === 0;
     for (const zone of document.querySelectorAll(".romb-frame-zone")) {
@@ -5246,6 +5419,7 @@
     if (layerWaiting || layerCommit) invalidateLayerFrame();
     playing = false;
     adjacentLoop = null;
+    manualAdjacentBase = null;
     pending = 0;
     seekTarget = null;
     syncTransport();
@@ -5676,6 +5850,7 @@
 
   function beginPlayback(direction) {
     adjacentLoop = null;
+    manualAdjacentBase = null;
     playDirection = direction;
     playing = true;
     nextBatchAt = 0;
@@ -6281,11 +6456,25 @@
     });
   }
 
+  function setHubFieldBackground(enabled) {
+    fieldBoard.classList.toggle("romb-field-without-background", !enabled);
+    byId("romb-hub-field-background").setAttribute("aria-pressed", String(enabled));
+  }
+
+  function configureTriangleFeed() {
+    options.triangleOnly = true; options.triangleSide = "both"; options.fractalUpper = false;
+    options.square = false; options.vertexRoute = "ordinary";
+    horizontalMotion.value = "pendulum"; verticalMotion.value = "off";
+  }
+
+  function publishTriangleSettings() {
+    const settings = JSON.parse(JSON.stringify(currentSettings()));
+    window.parent.postMessage({type:"zerk-hub-frame-library-triangle-settings", settings}, hubTargetOrigin);
+  }
+
   if (hubScene) {
     if (hubTriangleFeed) {
-      options.triangleOnly = true; options.triangleSide = "both"; options.fractalUpper = false;
-      options.square = false; options.vertexRoute = "ordinary";
-      horizontalMotion.value = "pendulum"; verticalMotion.value = "off";
+      configureTriangleFeed();
       sharedScene = null;
     }
     // A visible Hub iframe can play before its window load event.
@@ -6411,8 +6600,30 @@
       playDirection = 1; playing = true; nextBatchAt = 0;
       syncTransport(); schedule();
     });
-    speed.closest(".romb-frame-speed").after(loopButton);
+    const manualButton = document.createElement("button");
+    manualButton.type = "button";
+    manualButton.id = "romb-adjacent-manual";
+    manualButton.className = "romb-transport-diamond";
+    manualButton.title = "Переключать два соседних кадра вручную";
+    manualButton.setAttribute("aria-label", manualButton.title);
+    manualButton.innerHTML = '<span aria-hidden="true"></span>';
+    manualButton.addEventListener("click", () => {
+      const period = cycle?.period || 0;
+      const position = (seekTarget ?? frame) + (period ? cycle.lap * period : 0);
+      const previousBase = manualAdjacentBase ?? adjacentLoop?.lower;
+      const samePair = position === previousBase || position === previousBase + 1;
+      const base = samePair ? previousBase : period ? position : Math.min(position, maxFrame - 1);
+      const target = position === base ? base + 1 : base;
+      const lap = period ? Math.max(0, Math.floor((target - cycle.start) / period)) : 0;
+      seek(target - period * lap, lap);
+      manualAdjacentBase = base;
+    });
+    const loopMenu = document.createElement("div");
+    loopMenu.className = "romb-adjacent-menu";
+    loopMenu.append(loopButton, manualButton);
+    speed.closest(".romb-frame-speed").after(loopMenu);
     groups.append(byId("romb-live-controls"));
+    if (hasFrameLibrary) groups.append(frameLibraryControls);
     mountPatternColorPickers(groups);
     window.MayatnikRhombGroups?.mount([...groups.children], "romb-groups-hub");
     const footerBrand = document.createElement("div");
@@ -6426,19 +6637,34 @@
     controls.hidden = false;
     const fieldBackgroundButton = byId("romb-hub-field-background");
     const fieldBackgroundKey = "zerk_hub_rhomb_field_background";
-    function setFieldBackground(enabled) {
-      fieldBoard.classList.toggle("romb-field-without-background", !enabled);
-      fieldBackgroundButton.setAttribute("aria-pressed", String(enabled));
-    }
-    try { setFieldBackground(localStorage.getItem(fieldBackgroundKey) === "on"); } catch { setFieldBackground(false); }
+    try { setHubFieldBackground(localStorage.getItem(fieldBackgroundKey) === "on"); } catch { setHubFieldBackground(false); }
     fieldBackgroundButton.addEventListener("click", () => {
       const enabled = fieldBackgroundButton.getAttribute("aria-pressed") !== "true";
-      setFieldBackground(enabled);
+      setHubFieldBackground(enabled);
       try { localStorage.setItem(fieldBackgroundKey, enabled ? "on" : "off"); } catch { /* Optional preferences. */ }
     });
-    const hubMessageOrigin = location.protocol === "file:" ? "null" : location.origin;
     window.addEventListener("message", event => {
       if (event.source !== window.parent || event.origin !== hubMessageOrigin) return;
+      if (event.data?.type === "zerk-hub-frame-library-result") {
+        const reply = frameLibraryRequests.get(event.data.request);
+        frameLibraryRequests.delete(event.data.request);
+        reply?.(event.data);
+        return;
+      }
+      if (hubTriangleFeed && event.data?.type === "zerk-hub-frame-library-triangle-capture") {
+        publishTriangleSettings();
+        return;
+      }
+      if (hubTriangleFeed && event.data?.type === "zerk-hub-frame-library-triangle-settings") {
+        const settings = event.data.settings;
+        feedWanted = feedRequest = null;
+        feedGrid = null;
+        restore(settings);
+        configureTriangleFeed();
+        reset();
+        publishTriangleSettings();
+        return;
+      }
       if (event.data?.type === "zerk-hub-watermark") {
         footerBrand.style.visibility = event.data.hidden === true ? "hidden" : "";
         return;
@@ -6512,7 +6738,7 @@
           event.isComposing || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
           event.target.isContentEditable || event.target.closest?.('input:not([type="range"]), textarea, select')) return;
       event.preventDefault();
-      window.parent.postMessage({type: "zerk-hub-watermark-prompt"}, hubMessageOrigin === "null" ? "*" : hubMessageOrigin);
+      window.parent.postMessage({type: "zerk-hub-watermark-prompt"}, hubTargetOrigin);
     });
     root.addEventListener("mousedown", event => { if (event.button === 1) event.preventDefault(); });
     root.addEventListener("auxclick", event => {
@@ -6553,7 +6779,16 @@
     });
   }
   updateSpeed();
-  reset(sharedScene);
+  reset(referenceFrame ? undefined : sharedScene);
+  if (hasFrameLibrary) {
+    const library = window.MayatnikRhombFrameLibrary.mount({
+      saveButton: byId("romb-frame-library-save"), loadButton: byId("romb-frame-library-load"),
+      capture: captureLibraryFrame, validate: validateLibraryFrame, restore: openLibraryFrame
+    });
+    if (referenceFrame) library.open(referenceFrame);
+    byId("romb-frame-library-save").disabled = false;
+    byId("romb-frame-library-load").disabled = false;
+  }
   if (mainTab) window.addEventListener("pagehide", saveReloadScene);
   if (hubScene) syncFrameSlider();
   if (hubFour && window.parent === window) togglePlay();

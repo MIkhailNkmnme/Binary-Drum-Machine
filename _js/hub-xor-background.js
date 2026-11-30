@@ -1,4 +1,4 @@
-/* v24 · Ромб: общий шаг и ожидание готовности всех слоёв. */
+/* v25 · Перенос настроек Треугъ в общую библиотеку кадров. */
 /* v19 (Хаб v0.478). Пинг-понг показывает и кадры ниже стартовых 8 — отскок
    доходит до центра, а не стоит на кадре 8.
    v18 (Хаб v0.477). Кнопка «Цикл / Край / Пинг»: старый сброс на 2047,
@@ -195,7 +195,7 @@
   }, setPlaying(value) {
     if (!value) { paused = true; clearTimeout(timer); timer = 0; syncPlayback(); }
     else if (!failed && !externalClock && paused) togglePause();
-  }, seekFrame, readLayerCells};
+  }, seekFrame, readLayerCells, captureSettings, validateSettings, restoreSettings};
   syncPlayback();
 
   // Дзен: в нём кнопок «Пауза» и «Меню» нет, поэтому выход — удержание на поле.
@@ -209,6 +209,37 @@
       if (!inZen()) return;
       document.getElementById('hubCompareZen')?.click();
     }, 700);
+  }
+
+  // Portable view settings; the field is regenerated at the common Rhomb step.
+  function captureSettings() {
+    return JSON.parse(JSON.stringify(view));
+  }
+  function validateSettings(settings) {
+    const invalid = () => { throw new Error('Повреждены настройки слоя Треугъ'); };
+    if (!settings || typeof settings !== 'object' || Array.isArray(settings) ||
+        !MODES.includes(settings.mode) || typeof settings.mirror !== 'boolean' ||
+        !Object.hasOwn(PALETTES, settings.palette) || !SPEEDS.includes(settings.speed) ||
+        !CYCLE_MODES.includes(settings.cycleMode) || !Number.isFinite(settings.zoom) ||
+        settings.zoom < 1 || settings.zoom > 64 || !Array.isArray(settings.fields) ||
+        !settings.fields.length || settings.fields.length > 3 ||
+        new Set(settings.fields).size !== settings.fields.length ||
+        settings.fields.some(field => !FIELDS.includes(field))) invalid();
+    const pan = {};
+    for (const key of ['left', 'right', 'blend', 'pair']) {
+      const point = settings.pan?.[key];
+      if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) invalid();
+      pan[key] = {x:point.x, y:point.y};
+    }
+    return {mode:settings.mode, mirror:settings.mirror, palette:settings.palette,
+      speed:settings.speed, cycleMode:settings.cycleMode, zoom:settings.zoom,
+      fields:settings.fields.slice(), pan};
+  }
+  function restoreSettings(settings) {
+    const restored = validateSettings(settings);
+    Object.assign(view, restored);
+    closePalette();
+    changeView();
   }
 
   function saveView() {

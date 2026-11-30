@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  /* Слои Хаба v0.057 */
+  /* Слои Хаба v0.058 · общая библиотека кадров */
   const rhomb = document.getElementById('hubRhombSceneFrame');
   const triangle = document.getElementById('hubTriangleLayerFrame');
   const sceneLink = document.getElementById('hubRhombSceneLink');
@@ -13,7 +13,7 @@
   const targetOrigin = messageOrigin === 'null' ? '*' : messageOrigin;
   const state = {order:['rhomb','triangle','compare'], layers:{rhomb:{enabled:true,alpha:1},triangle:{enabled:false,alpha:.55},compare:{enabled:false,alpha:.55}}, length:'2'};
   let playing = false, zen = false;
-  let bundle = null, triangleReady = false, compareQueue = Promise.resolve();
+  let bundle = null, triangleReady = false, compareQueue = Promise.resolve(), triangleSettings = null;
   try {
     const saved = JSON.parse(localStorage.getItem(key));
     if (saved) {
@@ -30,9 +30,80 @@
   function save() { try { localStorage.setItem(key,JSON.stringify(state)); } catch { /* Optional preferences. */ } }
   function send(view,message,transfer=[]) { if(view.hasAttribute('src')) view.contentWindow?.postMessage(message,targetOrigin,transfer); }
   function sourceUrl(feed=false) {
-    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','154');
-    if(feed) url.searchParams.set('triangleLayer','1'); else url.searchParams.set('startFrame','500');
+    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','155');
+    if(feed) url.searchParams.set('triangleLayer','1');
+    else {
+      url.searchParams.set('startFrame','500');
+      const reference = new URLSearchParams(location.search).get('referenceFrame');
+      if(reference) url.searchParams.set('referenceFrame',reference);
+    }
     return url.href;
+  }
+  function cloneTriangleSettings(settings) {
+    let remaining = 10000;
+    function copy(value, depth) {
+      if (--remaining < 0 || depth > 16) throw new Error('Слишком большие настройки Треуг-Р');
+      if (value === null || typeof value === 'boolean') return value;
+      if (typeof value === 'number' && Number.isFinite(value)) return value;
+      if (typeof value === 'string' && value.length <= 100000) return value;
+      if (Array.isArray(value)) return value.map(item => copy(item, depth + 1));
+      if (value && typeof value === 'object') {
+        const result = {};
+        for (const [name, item] of Object.entries(value)) {
+          if (['__proto__','prototype','constructor'].includes(name)) throw new Error('Повреждены настройки Треуг-Р');
+          result[name] = copy(item, depth + 1);
+        }
+        return result;
+      }
+      throw new Error('Повреждены настройки Треуг-Р');
+    }
+    if (!settings || typeof settings !== 'object' || Array.isArray(settings)) throw new Error('Нет настроек Треуг-Р');
+    return copy(settings, 0);
+  }
+  function storedTriangleSettings() {
+    if (triangleSettings) return cloneTriangleSettings(triangleSettings);
+    try {
+      const saved = JSON.parse(localStorage.getItem('zerk_hub_triangle_scene_settings'));
+      return saved ? cloneTriangleSettings(saved) : null;
+    } catch { return null; }
+  }
+  function captureScene() {
+    const scene = {version:1, order:state.order.slice(), layers:{}, length:state.length,
+      compareSettings:window.HubTrianglePlayback.captureSettings()};
+    for (const id of Object.keys(names)) scene.layers[id] = {...state.layers[id]};
+    const settings = storedTriangleSettings();
+    if (settings) scene.triangleSettings = settings;
+    return scene;
+  }
+  function validateScene(scene) {
+    if (!scene || scene.version !== 1 || !Array.isArray(scene.order) || scene.order.length !== 3 ||
+        new Set(scene.order).size !== 3 || scene.order.some(id => !Object.hasOwn(names,id)) ||
+        !['1','1.5','2','4','8','unlimited'].includes(scene.length)) throw new Error('Повреждены настройки слоёв Хаба');
+    const layers = {};
+    for (const id of Object.keys(names)) {
+      const layer = scene.layers?.[id];
+      if (!layer || typeof layer.enabled !== 'boolean' || !Number.isFinite(layer.alpha) ||
+          layer.alpha < 0 || layer.alpha > 1) throw new Error('Повреждён слой Хаба: '+names[id]);
+      layers[id] = {enabled:layer.enabled, alpha:layer.alpha};
+    }
+    const restored = {version:1, order:scene.order.slice(), layers, length:scene.length,
+      compareSettings:window.HubTrianglePlayback.validateSettings(scene.compareSettings)};
+    if (Object.hasOwn(scene,'triangleSettings')) restored.triangleSettings = cloneTriangleSettings(scene.triangleSettings);
+    return restored;
+  }
+  function restoreScene(scene) {
+    // Validate the entire parent payload before changing controls or persistence.
+    const restored = validateScene(scene);
+    cancelBundle();
+    state.order = restored.order; state.layers = restored.layers; state.length = restored.length;
+    if (restored.triangleSettings) {
+      triangleSettings = restored.triangleSettings;
+      try { localStorage.setItem('zerk_hub_triangle_scene_settings',JSON.stringify(triangleSettings)); } catch {}
+      send(triangle,{type:'zerk-hub-frame-library-triangle-settings',settings:triangleSettings});
+    }
+    window.HubTrianglePlayback.restoreSettings(restored.compareSettings);
+    sync(); save();
+    return captureScene();
   }
   const rowElements = new Map();
   for (const id of Object.keys(names)) {
@@ -255,6 +326,10 @@
   });
   window.addEventListener('message',event=>{
     if(event.origin!==messageOrigin)return;
+    if(event.source===triangle.contentWindow&&event.data?.type==='zerk-hub-frame-library-triangle-settings') {
+      try { triangleSettings=cloneTriangleSettings(event.data.settings); } catch { /* Ignore an invalid feed snapshot. */ }
+      return;
+    }
     if(event.source===triangle.contentWindow&&event.data?.type==='zerk-hub-layer-frame') {
       if(bundle&&bundle.request===event.data.request&&bundle.frame===event.data.frame){bundle.triangle=event.data.bitmap;finishBundle(bundle);}
       else event.data.bitmap?.close();
@@ -264,6 +339,18 @@
       if(bundle?.request===event.data.request)failBundle(bundle,new Error(event.data.message));return;
     }
     if(event.source!==rhomb.contentWindow)return;
+    if(event.data?.type==='zerk-hub-frame-library-request') {
+      const {request,action,scene}=event.data;
+      if (!(typeof request==='string' && request.length<=200) && !Number.isSafeInteger(request)) return;
+      try {
+        if(action!=='capture'&&action!=='restore')throw new Error('Неизвестная операция библиотеки кадров');
+        const result=action==='restore'?restoreScene(scene):captureScene();
+        send(rhomb,{type:'zerk-hub-frame-library-result',request,scene:result});
+      } catch(error) {
+        send(rhomb,{type:'zerk-hub-frame-library-result',request,error:error.message||String(error)});
+      }
+      return;
+    }
     if(event.data?.type==='zerk-hub-watermark-prompt'){openWatermarkDialog();return;}
     if(event.data?.type==='zerk-hub-reset-settings'){window.ZerkHubRhombSettings.resetAll();return;}
     if(event.data?.type==='zerk-hub-layer-request')requestBundle(event.data);
@@ -273,7 +360,12 @@
     if(event.data?.type==='zerk-hub-rhomb-transport'){playing=event.data.playing===true;syncPlayback();}
   });
   rhomb.addEventListener('load',()=>{sync();setZen(zen);syncWatermark();window.HubRhombTriangles?.update();});
-  triangle.addEventListener('load',()=>{triangleReady=true;syncPlayback();if(bundle)dispatchTriangle(bundle);});
+  triangle.addEventListener('load',()=>{
+    triangleReady=true;
+    if(triangleSettings)send(triangle,{type:'zerk-hub-frame-library-triangle-settings',settings:triangleSettings});
+    else send(triangle,{type:'zerk-hub-frame-library-triangle-capture'});
+    syncPlayback();if(bundle)dispatchTriangle(bundle);
+  });
   document.addEventListener('hubLayerViewChanged',invalidate);
   window.addEventListener('resize',invalidate);
   sync();

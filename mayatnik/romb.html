@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.154</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.155</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -34,7 +34,8 @@
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
   <script defer src="../_js/zerkalius-watermark.js?v=004"></script>
   <script defer src="mayatnik-live-recorder.js?v=007"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=154"></script>
+  <script defer src="mayatnik-rhomb-frame-library.js?v=001"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=155"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -792,6 +793,16 @@
     .romb-hub-scene #romb-reset { --line: #c74950; --cyan: #ff7378; color: #ff7378; }
     .romb-hub-scene #romb-adjacent-loop > span { width:calc(100% - 4px); height:1px; background:#fff; }
     .romb-hub-scene #romb-adjacent-loop[aria-pressed="true"] { --cyan:#fff4ad; }
+    .romb-hub-scene .romb-adjacent-menu { position:relative; flex:0 0 36px; }
+    .romb-hub-scene #romb-adjacent-manual {
+      position:absolute; left:calc(100% - 8px); bottom:calc(100% - 8px); z-index:4;
+      visibility:hidden; pointer-events:none;
+    }
+    .romb-hub-scene .romb-adjacent-menu:is(:hover,:has(:focus-visible)) #romb-adjacent-manual {
+      visibility:visible; pointer-events:auto;
+    }
+    .romb-hub-scene #romb-adjacent-manual > span { width:1px; height:calc(100% - 4px); background:#fff; }
+    .romb-hub-scene #romb-adjacent-manual:disabled { opacity:.5; cursor:default; }
     .romb-hub-scene :is(#romb-play-label, #romb-reset > :last-child) { display: none; }
     .romb-hub-scene .romb-run-steps > .romb-step-count {
       width: 48px; flex: 0 0 48px;
@@ -911,6 +922,28 @@
       .romb-cycle-return { align-self: end; }
     }
     .romb-cycle-risks[hidden], .romb-cycle-values[hidden] { display: none; }
+    #romb-frame-library-controls[hidden] { display:none; }
+    .rhomb-library {
+      color:#e8f2f8; background:#121e29; border:1px solid #648198; padding:16px;
+      box-sizing:border-box; width:min(640px, calc(100% - 20px)); max-height:calc(100dvh - 20px); overflow:auto;
+      --gz-bg:#1a2d3d; --line:#68869d; --c:#9dd9ef;
+    }
+    .rhomb-library::backdrop { background:rgba(0,0,0,.68); }
+    .rhomb-library__head,.rhomb-library__actions,.rhomb-library__footer,.rhomb-library__entry {
+      display:flex; align-items:center; flex-wrap:wrap; gap:6px;
+    }
+    .rhomb-library__head { justify-content:space-between; margin-bottom:8px; }
+    .rhomb-library__title { margin:0; font-size:1.1rem; }
+    .rhomb-library__status { font-size:.85rem; color:#b3cee0; }
+    .rhomb-library__list { max-height:40dvh; overflow:auto; }
+    .rhomb-library__group { border-top:1px solid #364e62; padding:8px 0; }
+    .rhomb-library__group-title { margin:0 0 5px; font-size:.9rem; overflow-wrap:anywhere; }
+    .rhomb-library__entry { flex-wrap:nowrap; margin-bottom:2px; }
+    .rhomb-library__caption { overflow-wrap:anywhere; min-width:0; font-size:.8rem; }
+    .rhomb-library__row.is-selected { background:#285266; }
+    .rhomb-library__details { white-space:pre-wrap; overflow-wrap:anywhere; margin:6px 0; font-size:.85rem; }
+    .rhomb-library__details:empty,.rhomb-library__status:empty { display:none; }
+    .rhomb-library__footer { justify-content:flex-end; margin-top:8px; }
     #romb-hub-scene-controls .romb-frame-track {
       background: transparent; box-shadow: none; border-radius: 0;
       --frame-thumb-half:calc(var(--frame-thumb-width) / 2);
@@ -1005,7 +1038,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.154</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.155</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1359,6 +1392,15 @@
           <input type="url" class="romb-share-url" id="romb-share-url" aria-label="Ссылка на кадр и настройки" readonly hidden>
         </div>
         <p id="romb-gif-count" class="progress romb-gif-count" role="status" aria-atomic="true" hidden></p>
+      </div>
+      <div class="romb-control-group" id="romb-frame-library-controls" data-romb-group="frame-library" role="group" aria-label="Библиотека опорных кадров" hidden>
+        <div class="romb-group-title" data-icon="▦">Опорные кадры</div>
+        <button type="button" class="gz-hx" id="romb-frame-library-save" aria-label="Сохранить кадр в файл" title="Сохранить кадр с настройками поля в файл" disabled>
+          <span class="gz-ic" aria-hidden="true">↓</span><span class="gz-nm">Схранть</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-frame-library-load" aria-label="Загрузить опорные кадры" title="Открыть библиотеку и загрузить опорные кадры из файлов" disabled>
+          <span class="gz-ic" aria-hidden="true">↑</span><span class="gz-nm">Загрзть</span>
+        </button>
       </div>
       <div class="romb-control-group romb-size-group" data-romb-group="size" role="group" aria-label="Размер и скорость">
         <div class="romb-group-title" data-icon="N">Параметры</div>
