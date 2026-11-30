@@ -1,5 +1,6 @@
+<!-- ИСС-БИТ-ВИДЕО-20261130 · v0.030. Ромбовый Маятник Вертикальный XOR, части 1 и 2 на YouTube. -->
 <!-- ЗВК-001 · 2026-11-18: заимствованный звук снят с пяти роликов; видеопоток скопирован без перекодирования. -->
-<!-- Zerkalius Битмультфильмы — v0.029 (до v0.004 — «Результаты»). Витрина: что получилось у треугольника Аниматрицы, готовым к просмотру — анимации и
+<!-- Zerkalius Битмультфильмы — v0.030 (до v0.004 — «Результаты»). Витрина: что получилось у треугольника Аниматрицы, готовым к просмотру — анимации и
      картинки с короткой подписью, у каждой ссылка на разбор в «Исследовании». Считается не здесь: всё собрано заранее
      (Python по тем же правилам, что в Треугольнике), страница только показывает.
      v0.001: заведена 2026-09-25 по слову пользователя («это в методичку, может и в хаб? все результаты — очень интересное
@@ -38,7 +39,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Битмультфильмы — v0.029</title>
+<title>Zerkalius Битмультфильмы — v0.030</title>
 <style>
   :root{ --bg:#12141a; --panel:#1a1d26; --line:#2b3040; --fg:#d8dce6; --dim:#7d8598;
     --up:#7cd4ff; --gold:#ffcc00; }
@@ -81,6 +82,7 @@
   figcaption{ font-size:12px; color:var(--dim); margin-top:5px; }
   .film{ max-width:960px; margin:12px auto 0; }
   .film video{ display:block; width:100%; height:auto; background:#000; }
+  .film iframe.youtube-film{ display:block; width:100%; height:auto; aspect-ratio:16 / 9; border:0; background:#000; }
   .film figcaption{ display:flex; flex-wrap:wrap; gap:8px 20px; line-height:1.6; }
   #viewer{ position:fixed; inset:0; z-index:50; display:none; background:rgba(5,7,11,.94); overflow:auto; }
   #viewer.on{ display:block; }
@@ -112,6 +114,19 @@
 Разбор каждого пункта — в <a href="../issledovanie/Zerkalius-issledovanie.html">«Исследовании»</a>, сделать то же самому — в
 <a href="../Zerkalius-treugolnik.html">«Треугольнике»</a>. У каждого случая — <b>▶ в Треугольнике</b>: откроет Треугольник
 с этой заготовкой и уже запущенной Аниматрицей (твоё состояние Треугольника при этом не трогается).</p>
+
+<section id="rhomb-vertical-xor">
+<h2>Ромбовый Маятник · Вертикальный XOR</h2>
+<p class="lead">Две части видеозаписи. <a href="../issledovanie/Zerkalius-issledovanie.html#rhomb-vertical-xor">В Исследованиях</a> · <a href="../mayatnik/romb.html">Открыть Ромбовый Маятник</a>.</p>
+<figure class="film">
+  <iframe class="youtube-film" src="https://www.youtube-nocookie.com/embed/EouYfaIQ6jk" title="Ромбовый Маятник Вертикальный XOR. Часть 1" width="960" height="540" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+  <figcaption><a href="https://www.youtube.com/watch?v=EouYfaIQ6jk">Часть 1 · Смотреть на YouTube</a></figcaption>
+</figure>
+<figure class="film">
+  <iframe class="youtube-film" src="https://www.youtube-nocookie.com/embed/XkdaO6AsdrI" title="Ромбовый Маятник Вертикальный XOR. Часть 2" width="960" height="540" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+  <figcaption><a href="https://www.youtube.com/watch?v=XkdaO6AsdrI">Часть 2 · Смотреть на YouTube</a></figcaption>
+</figure>
+</section>
 
 <section id="rhomb-axes">
 <h2>Ромбовый Маятник · 1024 строки</h2>
