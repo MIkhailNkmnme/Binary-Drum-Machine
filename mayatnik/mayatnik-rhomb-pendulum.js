@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.155 */
+/* Ромбовый Маятник v0.156 */
 (() => {
   "use strict";
 
@@ -3457,13 +3457,16 @@
       const actualX = thumbHalf + travel * actual / 100, targetX = thumbHalf + travel * target / 100;
       track.style.setProperty("--frame-thumb-x", targetX + "px");
       if (width > 0) {
-        const {svg, center, back, forward, stroke} = frameDecoration;
+        const {svg, center, back, forward, grip, gripWindow, stroke} = frameDecoration;
         const endX = thumbHalf + travel;
+        const outline = `M${thumbHalf} 14 L${targetX} 1 L${endX} 14 L${targetX} 27 Z`;
         svg.setAttribute("viewBox", `0 0 ${width} 28`);
         center.setAttribute("offset", `${target}%`);
         back.setAttribute("d", `M${thumbHalf} 14 L${targetX} 1 V27 Z`);
         forward.setAttribute("d", `M${endX} 14 L${targetX} 1 V27 Z`);
-        stroke.setAttribute("d", `M${thumbHalf} 14 L${targetX} 1 L${endX} 14 L${targetX} 27 Z`);
+        gripWindow.setAttribute("x", targetX - thumbHalf);
+        grip.setAttribute("d", outline);
+        stroke.setAttribute("d", outline);
       }
       const labelGap = thumbHalf + 4;
       const candidates = [actualX + labelGap, actualX - labelGap - labelWidth, targetX + labelGap, targetX - labelGap - labelWidth];
@@ -6528,14 +6531,19 @@
           <stop offset="50%" stop-color="#fff"/>
           <stop offset="100%" stop-color="#000"/>
         </linearGradient>
+        <clipPath id="romb-frame-grip-clip">
+          <rect class="romb-frame-grip-window" y="0" width="${hubFrameThumbWidth}" height="28"/>
+        </clipPath>
       </defs>
       <path class="romb-frame-fill-back"/>
       <path class="romb-frame-fill-forward"/>
+      <path class="romb-frame-fill-grip" clip-path="url(#romb-frame-grip-clip)"/>
       <path stroke="url(#romb-frame-outline-gradient)"/>`;
-    const [backFill, forwardFill, diagonalStroke] = frameOutline.querySelectorAll("path");
+    const [backFill, forwardFill, gripFill, diagonalStroke] = frameOutline.querySelectorAll("path");
     frameDecoration = {svg:frameOutline, center:frameOutline.querySelector('stop[offset="50%"]'),
-      back:backFill, forward:forwardFill, stroke:diagonalStroke};
-    frameTrack.append(frameOutline);
+      back:backFill, forward:forwardFill, grip:gripFill, gripWindow:frameOutline.querySelector(".romb-frame-grip-window"),
+      stroke:diagonalStroke};
+    frameSlider.before(frameOutline);
     for (const [direction, sourceButton, label] of [["back",backButton,"Шаг назад"],["forward",stepButton,"Шаг вперёд"]]) {
       const zone = document.createElement("button");
       zone.type = "button"; zone.className = "romb-frame-zone"; zone.dataset.direction = direction;
