@@ -1,4 +1,4 @@
-/* Водяной знак BitByte Operator v0.005 · экран и видео. */
+/* Водяной знак BitByte Operator v0.006 · экран и видео. */
 (() => {
   'use strict';
   const brand = 'Zerkalius · 1001100.online';
@@ -58,10 +58,10 @@
   }
 
   function ready() { return document.fonts.load('16px "BitByte Operator"', brand + 'РОМБ-МАЯТНКЪ'); }
-  function mount(element, scene = '', inline = false) {
-    const key = scene + '/' + inline;
+  function mount(element, scene = '', inline = false, label = null) {
+    const key = scene + '/' + inline + '/' + label;
     if (!element || element.dataset.watermarkScene === key) return;
-    const lines = linesFor(scene, inline), rows = [];
+    const lines = label === null ? linesFor(scene, inline) : [label], rows = [];
     element.style.fontFamily = family;
     for (const line of lines) {
       const bitmap = outlinedLine(line);

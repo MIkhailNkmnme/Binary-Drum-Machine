@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.163 */
+/* Ромбовый Маятник v0.164 */
 (() => {
   "use strict";
 
@@ -4082,8 +4082,17 @@
       plane.addEventListener("pointermove", event => {
         if (event.pointerId === pointer) pickAt(event);
       });
+      plane.addEventListener("pointerup", event => {
+        if (event.pointerId !== pointer) return;
+        pickAt(event);
+        pointer = null;
+        applyDraft();
+      });
+      plane.addEventListener("pointercancel", event => {
+        if (event.pointerId === pointer) prepare();
+      });
       plane.addEventListener("lostpointercapture", event => {
-        if (event.pointerId === pointer) pointer = null;
+        if (event.pointerId === pointer) prepare();
       });
       plane.addEventListener("keydown", event => {
         const step = event.shiftKey ? 10 : 1;
@@ -4102,17 +4111,43 @@
         hsv.v = clamp(hsv.v, 0, 100);
         updateDraft();
       });
+      plane.addEventListener("keyup", event => {
+        if (["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+          event.preventDefault();
+          event.stopPropagation();
+          applyDraft();
+        }
+      });
       hue.addEventListener("input", () => {
         hsv.h = hue.valueAsNumber;
         updateDraft();
+      });
+      let hueKeyDown = false;
+      const toneKeys = ["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Home", "End", "PageUp", "PageDown"];
+      hue.addEventListener("keydown", event => {
+        if (toneKeys.includes(event.key)) { hueKeyDown = true; event.stopPropagation(); }
+      });
+      hue.addEventListener("keyup", event => {
+        if (!toneKeys.includes(event.key)) return;
+        hueKeyDown = false;
+        event.stopPropagation();
+        applyDraft();
+      });
+      hue.addEventListener("change", () => { if (!hueKeyDown) applyDraft(); });
+      hue.addEventListener("blur", () => {
+        if (hueKeyDown) { hueKeyDown = false; applyDraft(); }
       });
       hex.addEventListener("input", () => {
         const tone = readHex();
         if (tone) showDraft(tone);
         clearError();
       });
+      hex.addEventListener("change", applyDraft);
       form.addEventListener("submit", event => {
         event.preventDefault();
+        applyDraft();
+      });
+      function applyDraft() {
         const tone = readHex();
         if (!tone) {
           hex.setAttribute("aria-invalid", "true");
@@ -4120,12 +4155,12 @@
           hex.focus({preventScroll: true});
           return;
         }
-        picker.open = false;
-        summary.focus({preventScroll: true});
+        clearError();
+        hex.value = tone;
         if (tone === input.value) return;
         input.value = tone;
         input.dispatchEvent(new Event("change", {bubbles: true}));
-      });
+      }
     }
   }
 
@@ -6755,7 +6790,7 @@
     });
     const loopMenu = document.createElement("div");
     loopMenu.className = "romb-adjacent-menu";
-    loopMenu.append(loopButton, manualButton);
+    loopMenu.append(manualButton, loopButton);
     speed.closest(".romb-frame-speed").after(loopMenu);
     groups.append(byId("romb-live-controls"));
     if (hasFrameLibrary) groups.append(frameLibraryControls);
@@ -6763,10 +6798,15 @@
     window.MayatnikRhombGroups?.mount([...groups.children], "romb-groups-hub");
     const footerBrand = document.createElement("div");
     footerBrand.id = "romb-hub-watermark";
-    window.ZerkaliusWatermark.mount(footerBrand);
+    const brandName = document.createElement("span"), brandDomain = document.createElement("span");
+    brandName.className = brandDomain.className = "romb-brand-label";
+    window.ZerkaliusWatermark.mount(brandName, "", false, "Зеркалиус");
+    window.ZerkaliusWatermark.mount(brandDomain, "", false, "1001100.online");
+    footerBrand.append(brandName, play, brandDomain);
     const afterBrand = document.createElement("div");
     afterBrand.id = "romb-hub-after-brand";
     afterBrand.append(byId("romb-reset"), frameLabel);
+    transport.remove();
     controls.append(frameControl, footerBrand, afterBrand);
     syncTransport();
     controls.hidden = false;
@@ -6805,7 +6845,7 @@
         return;
       }
       if (event.data?.type === "zerk-hub-watermark") {
-        footerBrand.style.visibility = event.data.hidden === true ? "hidden" : "";
+        footerBrand.classList.toggle("romb-watermark-hidden", event.data.hidden === true);
         return;
       }
       if (event.data?.type === "zerk-hub-view") {

@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.163</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.164</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -32,10 +32,10 @@
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=089"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
-  <script defer src="../_js/zerkalius-watermark.js?v=005"></script>
+  <script defer src="../_js/zerkalius-watermark.js?v=006"></script>
   <script defer src="mayatnik-live-recorder.js?v=007"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=163"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=164"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -400,11 +400,21 @@
       width: 9px; height: 9px; border: 2px solid #fff; border-radius: 50%;
       box-shadow: 0 0 0 1px #000;
     }
-    .romb-color-hue {
-      appearance: none; min-width: 0; flex: 1; height: 14px; margin: 0; border-radius: 2px;
-      background: linear-gradient(to right, red, yellow, lime, cyan, blue, magenta, red);
-      cursor: pointer;
+    .romb-color-editor .romb-color-hue {
+      --hue-spectrum: linear-gradient(to right, red, yellow, lime, cyan, blue, magenta, red);
+      appearance: none; min-width: 0; flex: 1; height: 28px; margin: 0;
+      padding: 0; border: 0; background: transparent; cursor: pointer;
     }
+    .romb-color-editor .romb-color-hue::-webkit-slider-runnable-track {
+      height: 14px !important; border: 0; border-radius: 0; background: var(--hue-spectrum);
+      box-shadow: 0 0 0 1px #80949c;
+    }
+    .romb-color-editor .romb-color-hue::-moz-range-track {
+      height: 14px !important; border: 0; border-radius: 0; background: var(--hue-spectrum);
+      box-shadow: 0 0 0 1px #80949c;
+    }
+    .romb-color-editor .romb-color-hue::-webkit-slider-thumb { margin-top: -7px !important; }
+    .romb-color-editor .romb-color-hue::-moz-range-progress { background: transparent; }
     .romb-color-hue::-webkit-slider-thumb {
       appearance: none; box-sizing: border-box; width: 8px; height: 18px;
       border: 2px solid #fff; border-radius: 2px; background: transparent; box-shadow: 0 0 0 1px #000;
@@ -678,10 +688,19 @@
       text-shadow: 0 1px 2px #050505;
     }
     #romb-hub-watermark {
-      grid-area: brand; align-self: center; color: #fff; background: rgba(0,0,0,.82);
-      padding: 4px 7px; border: 0; border-radius: 3px;
+      grid-area: brand; align-self: center; justify-self: center; color: #fff;
+      display: grid; grid-template-columns: minmax(0,1fr) 36px minmax(0,1fr);
+      align-items: center; gap: 4px; width: calc(18em + 80px); height: 36px;
+      padding: 0 18px; box-sizing: border-box; border: 0; border-radius: 0;
+      background: rgba(0,0,0,.82);
+      clip-path: polygon(18px 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,18px 100%,0 50%);
       font-size: clamp(7px, 1vw, 14px); pointer-events: none; user-select: none;
     }
+    #romb-hub-watermark > .romb-brand-label { min-width: 0; }
+    #romb-hub-watermark > #romb-play { pointer-events: auto; }
+    #romb-hub-watermark.romb-watermark-hidden { background: transparent; }
+    #romb-hub-watermark.romb-watermark-hidden > .romb-brand-label { visibility: hidden; }
+    .romb-hub-zen #romb-hub-watermark > #romb-play { visibility: hidden; }
     #romb-hub-after-brand {
       grid-area:frame; align-self:center; display:flex; align-items:center; gap:8px; min-width:0;
     }
@@ -797,17 +816,19 @@
     .romb-hub-scene .romb-transport-diamond::after { inset: 2px; background: var(--gz-bg); }
     .romb-hub-scene .romb-transport-diamond:is(:hover, :focus-visible, [aria-pressed="true"])::before { background: var(--cyan); }
     .romb-hub-scene #romb-reset { --line: #c74950; --cyan: #ff7378; color: #ff7378; }
-    .romb-hub-scene #romb-adjacent-loop > span { width:calc(100% - 4px); height:1px; background:#fff; }
+    .romb-hub-scene #romb-adjacent-manual > span { width:calc(100% - 4px); height:1px; background:#fff; }
     .romb-hub-scene #romb-adjacent-loop[aria-pressed="true"] { --cyan:#fff4ad; }
-    .romb-hub-scene .romb-adjacent-menu { position:relative; flex:0 0 36px; }
-    .romb-hub-scene #romb-adjacent-manual {
-      position:absolute; left:calc(100% - 8px); bottom:calc(100% - 8px); z-index:4;
+    .romb-hub-scene .romb-adjacent-menu { position:relative; flex:0 0 36px; width:36px; height:36px; }
+    .romb-hub-scene .romb-adjacent-menu > button { clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); }
+    .romb-hub-scene #romb-adjacent-loop {
+      /* A 2px gap measured perpendicular to the two parallel diamond edges. */
+      position:absolute; left:calc(50% + 1.414214px); bottom:calc(50% + 1.414214px); z-index:4;
       visibility:hidden; pointer-events:none;
     }
-    .romb-hub-scene .romb-adjacent-menu:is(:hover,:has(:focus-visible)) #romb-adjacent-manual {
+    .romb-hub-scene .romb-adjacent-menu:is(:hover,:has(:focus-visible)) #romb-adjacent-loop {
       visibility:visible; pointer-events:auto;
     }
-    .romb-hub-scene #romb-adjacent-manual > span { width:1px; height:calc(100% - 4px); background:#fff; }
+    .romb-hub-scene #romb-adjacent-loop > span { width:1px; height:calc(100% - 4px); background:#fff; }
     .romb-hub-scene #romb-adjacent-manual:disabled { opacity:.5; cursor:default; }
     .romb-hub-scene :is(#romb-play-label, #romb-reset > :last-child) { display: none; }
     .romb-hub-scene .romb-run-steps > .romb-step-count {
@@ -1069,7 +1090,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.163</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.164</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1816,7 +1837,7 @@
       <p>«Повторы» отмечают золотым одинаковые блоки 2 × 2 внутри двух ромбов. Фиолетовый связывает левую склейку с правой половиной поля, зелёный — правую склейку с левой. Оттенки сохраняют различие между 0 и 1.</p>
       <p>«Раскрасить» проводит центральную ось через середину поля. При нечётной ширине заливка начинается с клеток среднего столбца, при чётной — с клеток двух столбцов по обеим сторонам оси. Каждая включённая половина кнопки стыка добавляет ось между соседними столбцами стыка и запускает заливку с обеих его сторон. Раскрашенная клетка сохраняет цвет в исходном поле и на его склейках. В списке «Область» выберите, как соединять одинаковые биты: по сторонам, по сторонам и углам или только по углам. «Шахматки 0» соединяет нулевые диагональные цепочки также боковыми касаниями. «Один бит» красит только заполненные клетки, которых касается ось. «Симметричные фигуры» красит целую одноцветную фигуру из четырёх и более клеток, связанных сторонами или углами, только если она совпадает со своим отражением относительно выбранной оси; отдельные затравочные клетки без совпадения не красятся. Фигуры, выходящие за полосу поиска, пропускаются. Цвета для 1 и 0 выбираются отдельно.</p>
       <p>При нечётной ширине кнопка «По бокам от центра» переносит начало заливки на два ближайших к центру столбца, по одному слева и справа. Для обеих сторон действуют те же отдельные цвета 0 и 1. Кнопка «Исключить первые» убирает из раскраски выбранное число верхних строк построения. По умолчанию задана одна строка. Заливка не начинается в исключённых строках и не проходит через них.</p>
-      <p>Нажмите на цвет у 1 или 0, чтобы открыть палитру и поставить воспроизведение на паузу. Выберите тон на цветной полосе и оттенок на поле или введите код HEX. Нажмите «OK», чтобы обновить поле, и «Пуск», чтобы продолжить воспроизведение.</p>
+      <p>Нажмите на цвет у 1 или 0, чтобы открыть палитру и поставить воспроизведение на паузу. Выберите тон на цветной полосе и оттенок на поле или введите код HEX. Цвет применяется после отпускания мыши или клавиши; HEX — по Enter или завершению ввода. Во время протяжки меняется только образец. Нажмите «Пуск», чтобы продолжить воспроизведение.</p>
       <p>Кнопка «Только цвет» оставляет на основном поле раскрашенные ячейки. Она действует при включённой раскраске, в том числе при экспорте поля в PNG и GIF.</p>
       <p>Совмещение читает две вырезки по центрам и строит отдельный ромб. В наложении фиолетовый показывает единицу первой ветви, зелёный — второй, светлый — обеих. В XOR и AND пустая клетка даёт 0, а общей пустоте соответствует прозрачность.</p>
     </details>
@@ -1848,7 +1869,6 @@
           <span class="romb-color-swatch" aria-hidden="true"></span>
         </label>
         <p role="status"></p>
-        <button class="gz-hx" type="submit" title="Применить цвет" aria-label="Применить цвет"><span>OK</span></button>
       </form>
     </template>
   </main>
