@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  /* Сцены Хаба v0.037 */
+  /* Сцены Хаба v0.038 */
   const scenes = [...document.querySelectorAll('#hubSceneButtons [data-hub-scene]')];
   const rhomb = document.getElementById('hubRhombSceneFrame');
   const sceneLink = document.getElementById('hubRhombSceneLink');
@@ -47,6 +47,7 @@
     frame.hidden = !fourOpen;
     document.body.classList.toggle('hub-four-active', fourOpen);
     document.body.classList.toggle('hub-rhomb-active', rhombOpen);
+    window.ZerkaliusWatermark.mount(document.getElementById('hubWatermark'), rhombOpen ? 'РОМБ-МАЯТНКЪ' : '');
     for (const button of scenes) {
       const active = button.dataset.hubScene === scene;
       button.setAttribute('aria-pressed', String(active));
@@ -59,12 +60,12 @@
     mode.classList.toggle('gz-on', fourOpen);
     colours.setAttribute('aria-pressed', String(fourOpen && axes));
     direction.setAttribute('aria-pressed', String(fourOpen && vertical));
-    if (fourOpen && !frame.hasAttribute('src')) frame.src = 'mayatnik/romb.html?hub=four&v=134';
+    if (fourOpen && !frame.hasAttribute('src')) frame.src = 'mayatnik/romb.html?hub=four&v=135';
     if (rhombOpen && !rhomb.hasAttribute('src')) {
       const url = new URL(sceneLink.href);
       url.searchParams.set('hub', 'scene');
       url.searchParams.set('startFrame', '500');
-      url.searchParams.set('v', '134');
+      url.searchParams.set('v', '135');
       rhomb.src = url.href;
     }
     if (embedded && !pausedOriginal && !pause.disabled && original.dataset.paused === 'false') {

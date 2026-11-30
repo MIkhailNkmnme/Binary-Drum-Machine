@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.131 */
+/* Ромбовый Маятник v0.132 */
 (() => {
   "use strict";
 
@@ -302,7 +302,9 @@
     // Keep existing slider settings; the extra 16 positions count down to zero.
     delay = speedStep > 100 ? 16 - (speedStep - 100)
       : Math.round(115 * (position <= 0 ? 16 ** -position : (16 / 115) ** position));
-    speedValue.textContent = formatter.format(delay) + " мс";
+    speedValue.textContent = hubScene
+      ? delay > 0 ? "≈ " + (1000 / delay).toLocaleString("ru-RU", {maximumFractionDigits: 1}) + " кадр/с" : "макс. кадр/с"
+      : formatter.format(delay) + " мс";
     speed.setAttribute("aria-valuetext", delay + " миллисекунд между шагами");
   }
 
@@ -3251,6 +3253,8 @@
     if (frameSlider.max !== limit) frameSlider.max = limit;
     const sliderValue = String(seekTarget ?? frame);
     if (frameSlider.value !== sliderValue) frameSlider.value = sliderValue;
+    const inlineValue = byId("romb-frame-inline-value");
+    if (inlineValue) inlineValue.textContent = formatter.format(seekTarget ?? frame);
     if (reportedCycle) {
       const progress = (frameSlider.valueAsNumber / end * 100) + "%";
       if (root.style.getPropertyValue("--frame-progress") !== progress) root.style.setProperty("--frame-progress", progress);
@@ -4253,7 +4257,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "134");
+      url.searchParams.set("v", "135");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4453,19 +4457,7 @@
   const videoSize = {width: 4096, height: 2160};
 
   function paintVideoWatermark(context, width, height) {
-    context.save();
-    const font = Math.max(10, Math.round(Math.min(width, height) / 28)), padding = Math.round(font / 3);
-    const text = "Zerkalius · 1001100.online";
-    context.font = "600 " + font + "px sans-serif";
-    context.textAlign = "center"; context.textBaseline = "bottom";
-    const textWidth = context.measureText(text).width, bottom = height - Math.round(font / 2);
-    const left = (width - textWidth) / 2 - padding, top = bottom - font - 2 * padding;
-    context.fillStyle = "rgba(0,0,0,.82)";
-    context.fillRect(left, top, textWidth + 2 * padding, font + 2 * padding);
-    context.strokeStyle = "rgba(255,255,255,.5)"; context.lineWidth = 1;
-    context.strokeRect(left, top, textWidth + 2 * padding, font + 2 * padding);
-    context.fillStyle = "#fff"; context.fillText(text, width / 2, bottom - padding);
-    context.restore();
+    window.ZerkaliusWatermark.paint(context, width, height, "РОМБ-МАЯТНКЪ");
   }
 
   function videoFrameCanvas(job) {
@@ -4660,7 +4652,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "134");
+      url.searchParams.set("v", "135");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -4975,6 +4967,10 @@
     play.setAttribute("aria-pressed", String(moving));
     if (playIcon) playIcon.textContent = moving ? "⏸" : "▶";
     if (playLabel) playLabel.textContent = moving ? "Пауза" : "Пуск";
+    if (hubScene) {
+      play.setAttribute("aria-label", moving ? "Пауза" : "Пуск");
+      play.title = moving ? "Пауза" : "Пуск";
+    }
     const noMotion = !isHorizontal() && !isVertical() && !usesVertexRoute();
     const resizing = !!fieldResize;
     stepButton.disabled = resizing || noMotion || (hubFour ? seekTarget ?? frame : frame) === maxFrame;
@@ -6005,6 +6001,21 @@
     groups.querySelector('[data-romb-group="paint"]').append(edgeButtons.patternColors, patternPalette);
     groups.querySelector('[data-romb-group="delay"]')?.remove();
     speed.closest(".value-control").classList.remove("gz-hx");
+    speed.closest(".value-control").append(speedValue);
+    speedValue.classList.add("romb-slider-value");
+    const inlineFrame = document.createElement("span");
+    inlineFrame.id = "romb-frame-inline-value";
+    inlineFrame.className = "romb-slider-value";
+    inlineFrame.setAttribute("aria-hidden", "true");
+    frameSlider.parentElement.append(inlineFrame);
+    const transport = play.closest(".romb-play-reset");
+    transport.classList.remove("gz-hx", "gz-pair", "gz-split", "romb-step-pair");
+    for (const button of [play, byId("romb-reset")]) {
+      button.classList.remove("gz-half", "gz-h0", "gz-h1");
+      button.classList.add("romb-transport-diamond");
+    }
+    byId("romb-reset").setAttribute("aria-label", "Сброс");
+    byId("romb-reset").title = "Сброс";
     groups.append(byId("romb-live-controls"));
     mountPatternColorPickers(groups);
     window.MayatnikRhombGroups?.mount([...groups.children], "romb-groups-hub");

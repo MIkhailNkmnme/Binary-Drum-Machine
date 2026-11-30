@@ -1,4 +1,4 @@
-/* Живая запись Маятника и Ромба v0.005 */
+/* Живая запись Маятника и Ромба v0.006 */
 (() => {
   "use strict";
 
@@ -57,31 +57,7 @@
           context.fillRect(0, 0, job.width, job.height);
           context.globalCompositeOperation = "source-over";
           if (watermark) {
-            context.save();
-            const font = Math.max(10, Math.round(Math.min(job.width / 28, job.height / 28)));
-            context.font = "600 " + font + "px sans-serif";
-            context.textAlign = "center";
-            context.textBaseline = "bottom";
-            const text = "Zerkalius · 1001100.online";
-            const padding = Math.max(3, Math.round(font / 3));
-            const margin = Math.max(4, Math.round(font / 2));
-            const maxWidth = Math.max(1, job.width - 2 * (margin + padding));
-            const textWidth = Math.min(context.measureText(text).width, maxWidth);
-            const baseline = job.height - margin - padding;
-            const left = (job.width - textWidth) / 2 - padding;
-            const top = baseline - font - padding;
-            context.fillStyle = "rgba(0,0,0,.8)";
-            context.fillRect(left, top, textWidth + 2 * padding, font + 2 * padding);
-            context.strokeStyle = "rgba(255,255,255,.5)";
-            context.lineWidth = 1;
-            context.strokeRect(left, top, textWidth + 2 * padding, font + 2 * padding);
-            context.strokeStyle = "#000";
-            context.lineWidth = Math.max(1.5, font / 12);
-            context.lineJoin = "round";
-            context.strokeText(text, job.width / 2, baseline, maxWidth);
-            context.fillStyle = "#fff";
-            context.fillText(text, job.width / 2, baseline, maxWidth);
-            context.restore();
+            window.ZerkaliusWatermark.paint(context, job.width, job.height, "РОМБ-МАЯТНКЪ");
           }
           lastFrame = now;
           status.textContent = "Запись · " + Math.floor((now - started) / 1000) + " с · " + job.width + " × " + job.height +
