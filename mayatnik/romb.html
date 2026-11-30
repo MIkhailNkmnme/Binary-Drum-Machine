@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.171</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.172</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -35,7 +35,7 @@
   <script defer src="../_js/zerkalius-watermark.js?v=006"></script>
   <script defer src="mayatnik-live-recorder.js?v=007"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=171"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=172"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -1132,6 +1132,24 @@
     :is(.romb-paint-group,.romb-palette-group) :is(button:disabled,summary[aria-disabled="true"],input:disabled) { opacity:.45; cursor:default; }
     .romb-palette-group :is(#romb-diagonal-palette,#romb-contour-palette,#romb-transition-palette) { display:grid; gap:2px; width:var(--gz-w); }
     .romb-palette-group [hidden] { display:none!important; }
+
+    .gz-hx.gz-pair.romb-diagonal-control {
+      display:grid; grid-template-columns:3fr 1fr 1fr; width:var(--gz-w); height:var(--gz-h);
+      gap:0; padding:0; clip-path:none; background:transparent!important;
+    }
+    .romb-diagonal-control::before { content:none; }
+    .romb-diagonal-control #romb-diagonal-palette,
+    .romb-diagonal-control #romb-diagonal-palette > .romb-color-pair { display:contents; }
+    .romb-diagonal-control #romb-diagonal-palette > .romb-color-pair::before { content:none; }
+    .gz-pair.romb-diagonal-control > #romb-diagonal-fill {
+      width:calc(100% + 4px); min-width:0; margin:0; padding:0 4px 0 8px; border:0; font-size:11px;
+      clip-path:polygon(0 50%,var(--gz-n) 0,calc(100% - 8px) 0,100% 100%,var(--gz-n) 100%);
+    }
+    .romb-diagonal-control .romb-color-pair > .romb-color-picker { width:calc(100% + 8px); justify-self:center; }
+    .romb-diagonal-control .romb-color-pair > .romb-color-picker:last-child { width:calc(100% + 4px); justify-self:end; }
+    .romb-diagonal-control .romb-color-pair > .romb-color-picker:first-child > summary {
+      clip-path:polygon(0 0,calc(100% - 8px) 0,100% 100%,8px 100%);
+    }
   </style>
 </head>
 <body>
@@ -1154,7 +1172,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.171</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.172</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1196,26 +1214,28 @@
           title="Границы битов от 2/1. В шахматном касании ветвь верхней строки жёлтая, нижней голубая." aria-label="Границы битов и шахматные касания">
           <span class="gz-nm">Граница 0/1</span>
         </button>
-        <button type="button" class="gz-hx" id="romb-diagonal-fill" aria-pressed="false" aria-controls="romb-diagonal-palette"
-          title="Залить области по диагональной границе 0/1" aria-label="Диагональная заливка по границе 0/1">
-          <span class="gz-nm">Зливк 0/1</span>
-        </button>
-        <div id="romb-diagonal-palette" hidden>
-          <input id="romb-diagonal-one" type="hidden" value="#99601b">
-          <input id="romb-diagonal-zero" type="hidden" value="#246482">
-          <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair" role="group" aria-label="Цвета диагональной заливки">
-            <details class="romb-route-picker romb-color-picker" data-romb-color="1" data-romb-diagonal-color>
-              <summary class="gz-half gz-h0" title="Первый цвет диагональной заливки" aria-label="Первый цвет диагональной заливки">
-                <span>A</span><span class="romb-color-swatch" aria-hidden="true"></span>
-              </summary>
-              <div class="romb-route-options romb-color-options" role="group" aria-label="Первый цвет диагональной заливки"></div>
-            </details>
-            <details class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-diagonal-color>
-              <summary class="gz-half gz-h1" title="Второй цвет диагональной заливки" aria-label="Второй цвет диагональной заливки">
-                <span>B</span><span class="romb-color-swatch" aria-hidden="true"></span>
-              </summary>
-              <div class="romb-route-options romb-color-options" role="group" aria-label="Второй цвет диагональной заливки"></div>
-            </details>
+        <div class="gz-hx gz-pair gz-split romb-diagonal-control" id="romb-diagonal-control" role="group" aria-label="Диагональная заливка 0/1 и два её цвета">
+          <button type="button" class="gz-half gz-h0" id="romb-diagonal-fill" aria-pressed="false" aria-controls="romb-diagonal-palette"
+            title="Залить области по диагональной границе 0/1" aria-label="Диагональная заливка по границе 0/1">
+            <span class="gz-nm">Зливк 0/1</span>
+          </button>
+          <div id="romb-diagonal-palette">
+            <input id="romb-diagonal-one" type="hidden" value="#99601b">
+            <input id="romb-diagonal-zero" type="hidden" value="#246482">
+            <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair" role="group" aria-label="Цвета диагональной заливки">
+              <details class="romb-route-picker romb-color-picker" data-romb-color="1" data-romb-diagonal-color>
+                <summary class="gz-half gz-h0" title="Первый цвет диагональной заливки" aria-label="Первый цвет диагональной заливки">
+                  <span class="romb-color-swatch" aria-hidden="true"></span>
+                </summary>
+                <div class="romb-route-options romb-color-options" role="group" aria-label="Первый цвет диагональной заливки"></div>
+              </details>
+              <details class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-diagonal-color>
+                <summary class="gz-half gz-h1" title="Второй цвет диагональной заливки" aria-label="Второй цвет диагональной заливки">
+                  <span class="romb-color-swatch" aria-hidden="true"></span>
+                </summary>
+                <div class="romb-route-options romb-color-options" role="group" aria-label="Второй цвет диагональной заливки"></div>
+              </details>
+            </div>
           </div>
         </div>
         <button type="button" class="gz-hx" id="romb-cell-contours" aria-pressed="false" aria-controls="romb-field romb-cell-contour-filter"

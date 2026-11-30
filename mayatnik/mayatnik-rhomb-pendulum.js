@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.171 */
+/* Ромбовый Маятник v0.172 */
 (() => {
   "use strict";
 
@@ -4140,7 +4140,7 @@
     palette.append(title);
     const basePair = patternPalette.querySelector(':scope > .romb-color-pair');
     if (basePair) palette.append(basePair);
-    palette.append(patternAxisPicker, patternFourthPicker, transitionPaletteBox, diagonalPaletteBox,
+    palette.append(patternAxisPicker, patternFourthPicker, transitionPaletteBox,
       contourPaletteButton, contourPalettePanel);
     const areaPicker = paint.querySelector('[data-romb-picker="romb-area-fill-palette"]');
     if (areaPicker) palette.append(areaPicker);
@@ -4349,6 +4349,7 @@
     controls.querySelector("#romb-cell-contour-filter")?.remove();
     controls.querySelector("#romb-contour-fill")?.remove();
     controls.querySelector("#romb-contour-fill-filters")?.remove();
+    controls.querySelector("#romb-diagonal-control")?.remove();
     controls.querySelector("#romb-diagonal-fill")?.remove();
     controls.querySelector("#romb-live-controls")?.remove();
     controls.querySelector("#romb-diagonal-palette")?.remove();
