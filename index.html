@@ -1,4 +1,4 @@
-<!-- РОМБ-РАЗМЕРЫ-НИЗ-20261130 · v0.557. Размеры по двум осям, общий нижний ряд, компактный знак. -->
+<!-- РОМБ-РАЗМЕРЫ-НИЗ-20261130 · v0.558. Размеры по двум осям, общий нижний ряд, компактный знак. -->
 <!-- ХАБ-ОБЛАСТИ-20261130 · v0.546. Палитры крупных битовых областей и скрытые полосы прокрутки меню. -->
 <!-- ХАБ-ПУЛЬТ-20261130 · v0.545. Однострочный пульт, обрезанные сцены и знак АзъБукъ. -->
 <!-- ХАБ-ТОЧНАЯ-20261130 · v0.544. Точная запись 4K, выход из рамок и задержка рядом с кадрами. -->
@@ -168,9 +168,10 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
+    <script src="_js/hub-rhomb-settings.js?v=001"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1">   <!-- v0.061: без неё телефон рисовал хаб шириной 980 px, уменьшенным — ноты мелкие, правила узкого экрана не срабатывали -->
     <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Зерклъ — Центр управления — v0.557</title>
+<title>Зерклъ — Центр управления — v0.558</title>
 <link rel="stylesheet" href="_js/hub-rhomb-ui.css?v=002">
     <!-- v0.275: «исправь при загрузке, вот вначале что показывает» — пока скрипты не собрали рейку, прежние кнопки поля не видны (hub-grozd.js снимает hubBoot; запас — 8 с) -->
     <script>try{const r=sessionStorage.getItem('zerk_hub_reset');if(r){for(const k of JSON.parse(r))localStorage.removeItem(k);sessionStorage.removeItem('zerk_hub_reset');}}catch(_){}</script>   <!-- v0.379: «↺ Сброс» — стереть настройки до того, как их прочтут модули -->
@@ -986,7 +987,7 @@
 <script src="_js/hub-romb-grid.js?v=324"></script>
 <link rel="stylesheet" href="_js/hub-icons.css?v=209">
 <script src="_js/hub-icons.js?v=407"></script>
-<script src="_js/hub-pages.js?v=507"></script>
+<script src="_js/hub-pages.js?v=508"></script>
 <link rel="stylesheet" href="_js/hub-sliders.css?v=431">
 <script src="_js/hub-sliders.js?v=431"></script>
 <link rel="stylesheet" href="_js/hub-tips.css?v=272">
@@ -996,7 +997,7 @@
 <link rel="stylesheet" href="_js/hub-hover.css?v=266">
 <link rel="stylesheet" href="_js/hub-noglow.css?v=255">
 <link rel="stylesheet" href="_js/hub-button-standard.css?v=496">
-<link rel="stylesheet" href="_js/hub-shard-buttons.css?v=507">
+<link rel="stylesheet" href="_js/hub-shard-buttons.css?v=001">
 <script>/* v0.254: «и свечения все убери» — на холстах хаба ореолов нет: shadowBlur всегда 0 (свечение звучащих бит, нот, света, оси, значка хаба) */
 try { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'shadowBlur'); if (d && d.set) Object.defineProperty(CanvasRenderingContext2D.prototype, 'shadowBlur', { configurable: true, get() { return 0; }, set() { d.set.call(this, 0); } }); } catch (e) {}</script>
 <script src="_js/hub-tips.js?v=272"></script>
@@ -1041,6 +1042,11 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
         <path class="hubShardMark" d="M147 5h7l-6 11Z"/>
       </symbol>
       <symbol id="hubShardDiamond" viewBox="0 0 40 40"><path class="hubShardWall" d="M20 1 39 20 20 39 1 20Z"/><path class="hubShardMark" d="m15 33 5 1.5 5-1.5-5 5Z"/></symbol>
+      <symbol id="hubShardNavFace" viewBox="0 0 160 40" preserveAspectRatio="none">
+        <path class="hubShardWall" d="M29 3H158L140 37H11Z"/>
+        <path class="hubShardCrease" d="m143 9-12 22"/><path class="hubShardMark" d="M147 5h7l-6 11Z"/>
+      </symbol>
+      <symbol id="hubShardNavDiamond" viewBox="0 0 40 40"><path class="hubShardBay" d="M20 1 39 20 20 39 1 20Z"/></symbol>
       <path id="hubEmblemLines" d="M1 .5H95L48 47.5Z M24 24H72 M24 0L60 36 M72 0L36 36 M48 0L24 24 M48 0L72 24"/>
       <path id="hubEmblemTip" d="M36 36 48 24 60 36 48 47.5Z"/>
     </defs></svg>
@@ -1145,7 +1151,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
     <script src="_js/hub-xor-background.js?v=23"></script>
     <script defer src="_js/zerkalius-watermark.js?v=003"></script>
     <script defer src="_js/hub-rhomb-overlay.js?v=003"></script>
-    <script defer src="_js/hub-rhomb-four.js?v=50"></script>
+    <script defer src="_js/hub-rhomb-four.js?v=51"></script>
     <!-- v0.081: одна кнопка «все 7 нот» — ромб в центральной дырке треугольника; её цветные ромбы — на холсте #hubFly (идёт сразу за кнопкой: наведение подсвечивает его) -->
     <button id="hubAll" type="button" aria-label="Все семь нот" title="Все семь нот: щелчок — звучат все (ромбы разлетаются), ещё щелчок — тишина (ромбы слетаются назад)"></button><canvas id="hubFly" aria-hidden="true"></canvas>
     <button id="hubDown" type="button" title="Вниз — к кнопкам">⌄<br>⌄</button>
@@ -1172,7 +1178,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
 
     <div class="hub" id="hubSidebarMenu">
         <h1>Зерклъ</h1>
-        <div class="ver">v0.557</div>
+        <div class="ver">v0.558</div>
 
         <!-- v0.030: Треугольник — вторая главная кнопка, под Code (слово пользователя «треугольник в хаб»);
              v0.033: Code ушёл в Черновики — Треугольник первый (слово пользователя «перенеси в черновики первым») -->

@@ -1,7 +1,7 @@
-/* ХАБ-025 · «Ромб и грань». Только экран сравнения в index.html. */
+/* v0.001 · ХАБ-025 · «Ромб и грань». Только экран сравнения в index.html. */
 .hubShardUI {
   --shard-rail: 152px;
-  --shard-nav: 172px;
+  --shard-nav: 129px;
   --shard-row: 33px;
   --shard-gap: 2px;
   --shard-extra-row: 0px;
@@ -83,6 +83,21 @@ body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hu
 }
 .hubShardUI #hubSidebarMenu { --shard-width: var(--shard-nav); --c: #9ac9dd; }
 .hubShardUI #hubSidebarMenu .hubPgIcon { stroke: var(--hub-theme-accent,#e7a96c); }
+body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu {
+  left:0!important; right:auto!important; width:var(--shard-nav)!important;
+  box-sizing:border-box; padding-inline:0!important; margin-left:0!important;
+}
+body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu :is(.mainrow,.grid,.row,.panel) {
+  width:100%; padding-inline:0!important; margin-inline:0!important;
+  grid-template-columns:minmax(0,1fr)!important; justify-items:start; align-items:start;
+}
+body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu a.menu-btn.hubPg.hubShardControl { text-align:left; justify-content:flex-start!important; }
+body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hubPgIcon { left:calc(var(--shard-row) / 2); }
+body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hubPgText {
+  left:calc(var(--shard-row) + 2px); right:12px; text-align:left; text-wrap:wrap;
+}
+.hubShardUI #hubSidebarMenu .hubShardNavDiamond { width:var(--shard-row); height:100%; overflow:visible; }
+.hubShardUI #hubSidebarMenu :is(.panel-title,.ver) { margin-left:0!important; text-align:left; }
 .hubShardUI #hubSidebarMenu > details > summary {
   width: fit-content; max-width: 100%; cursor: pointer; list-style-position: inside;
   color: #a7d3e5; font-weight: 600;

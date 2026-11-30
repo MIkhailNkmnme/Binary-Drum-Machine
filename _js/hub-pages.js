@@ -1,4 +1,4 @@
-/* Hub v0.507: оформление «Ромб и грань» и ссылка в журнал картинок.
+/* Hub v0.508: оформление «Ромб и грань» и ссылка в журнал картинок.
    Hub v0.231: кнопки страниц слева — вариант А витрины knopki/hub-stranicy.html («F вариант» = «А»): компактные полосы
    со значком и подписью, главные — по одной в ряд, разделы — в два столбца. Полное имя — в подсказке. */
 (() => {
@@ -25,6 +25,7 @@
     for (const control of controls) {
       if (control.querySelector(':scope > .hubShardSurface')) continue;
       const diamond = control.id === 'hubComparePause' || control.hasAttribute('data-hub-field');
+      const navigation = control.matches('#hubSidebarMenu .hubPg');
       const surface = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       const use = document.createElementNS(surface.namespaceURI, 'use');
       surface.classList.add('hubShardSurface');
@@ -32,8 +33,15 @@
       surface.setAttribute('focusable', 'false');
       use.setAttribute('width', '100%');
       use.setAttribute('height', '100%');
-      use.setAttribute('href', diamond ? '#hubShardDiamond' : '#hubShardFace');
+      use.setAttribute('href', navigation ? '#hubShardNavFace' : diamond ? '#hubShardDiamond' : '#hubShardFace');
       surface.append(use);
+      if (navigation) {
+        const bay = document.createElementNS(surface.namespaceURI, 'svg');
+        const face = document.createElementNS(surface.namespaceURI, 'use');
+        bay.classList.add('hubShardNavDiamond');bay.setAttribute('viewBox','0 0 40 40');
+        bay.setAttribute('width','33');bay.setAttribute('height','100%');
+        face.setAttribute('href','#hubShardNavDiamond');face.setAttribute('width','100%');face.setAttribute('height','100%');bay.append(face);surface.append(bay);
+      }
       control.append(surface);
       control.classList.add('hubShardControl');
     }

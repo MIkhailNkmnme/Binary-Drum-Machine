@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  /* Слои Хаба v0.050 */
+  /* Слои Хаба v0.051 */
   const rhomb = document.getElementById('hubRhombSceneFrame');
   const triangle = document.getElementById('hubTriangleLayerFrame');
   const sceneLink = document.getElementById('hubRhombSceneLink');
@@ -28,7 +28,7 @@
   function save() { try { localStorage.setItem(key,JSON.stringify(state)); } catch { /* Optional preferences. */ } }
   function send(view,message,transfer=[]) { if(view.hasAttribute('src')) view.contentWindow?.postMessage(message,targetOrigin,transfer); }
   function sourceUrl(feed=false) {
-    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','147');
+    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','148');
     if(feed) url.searchParams.set('triangleLayer','1'); else url.searchParams.set('startFrame','500');
     return url.href;
   }
@@ -201,6 +201,7 @@
       if(bundle?.request===event.data.request)failBundle(bundle,new Error(event.data.message));return;
     }
     if(event.source!==rhomb.contentWindow)return;
+    if(event.data?.type==='zerk-hub-reset-settings'){window.ZerkHubRhombSettings.resetAll();return;}
     if(event.data?.type==='zerk-hub-layer-request')requestBundle(event.data);
     if(event.data?.type==='zerk-hub-triangle-toggle')changeLayer('compare');
     if(event.data?.type==='zerk-hub-zen-toggle')setZen(!zen);

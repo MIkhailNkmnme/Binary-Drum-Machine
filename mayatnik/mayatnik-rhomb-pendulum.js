@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.144 */
+/* Ромбовый Маятник v0.145 */
 (() => {
   "use strict";
 
@@ -4067,6 +4067,7 @@
     const info = byId("romb-frame-info-toggle");
     if (info && info.parentElement !== target) target.append(info);
     target.append(byId("romb-bit-palette"));
+    target.append(byId("romb-settings-reset"));
   }
 
   // The exporter advances a private field in synchronous slices. The live run
@@ -4465,7 +4466,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "147");
+      url.searchParams.set("v", "148");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4864,7 +4865,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "147");
+      url.searchParams.set("v", "148");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));

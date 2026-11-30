@@ -2,9 +2,10 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
+  <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.147</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.148</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -33,7 +34,7 @@
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
   <script defer src="../_js/zerkalius-watermark.js?v=003"></script>
   <script defer src="mayatnik-live-recorder.js?v=007"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=147"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=148"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -965,7 +966,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.147</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.148</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1186,6 +1187,9 @@
       </div>
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">
         <div class="romb-group-title" data-icon="◇">Вид</div>
+        <button type="button" class="gz-hx" id="romb-settings-reset" data-reset-all-settings
+          title="Вернуть все настройки Хаба и Ромбового Маятника к умолчаниям: параметры, цвета, слои и расположение кнопок. Сохранить резервную копию и перезагрузить страницу."
+          aria-label="Сброс всех настроек"><span class="gz-ic" aria-hidden="true">↺</span><span class="gz-nm">Сброс всё</span></button>
         <div id="romb-bit-palette" class="gz-hx gz-pair" role="group" aria-label="Цвета битов">
           <label class="gz-half" title="Цвет бита 0">0 <input id="romb-bit-zero" type="color" value="#21627e" aria-label="Цвет бита 0"></label>
           <label class="gz-half" title="Цвет бита 1">1 <input id="romb-bit-one" type="color" value="#e1f2ec" aria-label="Цвет бита 1"></label>
