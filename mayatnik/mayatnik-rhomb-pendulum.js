@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.191 */
+/* Ромбовый Маятник v0.192 */
 (() => {
   "use strict";
 
@@ -2317,12 +2317,12 @@
   }
 
   function limitPixelScale(scale, camera) {
-    if (scale !== null && camera === view && hubScene && !hubTriangleFeed && !fixedVideoFormat(camera)) return Math.max(1/3,scale);
+    if (scale !== null && camera === view && hubScene && !hubTriangleFeed && !fixedVideoFormat(camera)) return Math.max(zoomMode === "fixed" ? 1 : 1/3,scale);
     return scale !== null && camera === view && zoomMode === "fixed" && !camera.gifCrop.enabled ? Math.max(1, scale) : scale;
   }
 
   function canCompareScale() {
-    return (hubScene ? !hubTriangleFeed : zoomMode === "compare") && !view.gifCrop.enabled && !!comparison;
+    return zoomMode === "compare" && !hubTriangleFeed && !view.gifCrop.enabled && !!comparison;
   }
 
   function fittedPixelScale(rect, camera, bounds) {
@@ -5781,7 +5781,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "191");
+      url.searchParams.set("v", "192");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -7647,7 +7647,7 @@
       if (event.data?.type === "zerk-hub-view") {
         if (typeof event.data.zen === "boolean") document.documentElement.classList.toggle("romb-hub-zen", event.data.zen);
         if ([1.3, 1 / 1.3].includes(event.data.factor)) {
-          zoomMode = "plain"; zoomBy(event.data.factor); save();
+          zoomBy(event.data.factor); save();
         }
         redraw(); return;
       }
