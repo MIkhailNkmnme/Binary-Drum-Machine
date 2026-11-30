@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.184 */
+/* Ромбовый Маятник v0.185 */
 (() => {
   "use strict";
 
@@ -5545,7 +5545,7 @@
       camera.gifCrop.area = initialGifCrop(camera, element, gifCropLimits(camera), 1);
       const box = gifCropArea(camera, element);
       status.textContent = "Границы видео показаны на поле: " + (box.right - box.left) + " × " +
-        (box.bottom - box.top) + " · 1/1. Углы меняют размер, внутри — перенос. Нажмите кнопку сборки ещё раз.";
+        (box.bottom - box.top) + " · 1/1. Края и углы меняют размер, внутри — перенос. Нажмите кнопку сборки ещё раз.";
       syncEdgeButtons(); save(); redraw();
       return;
     }
@@ -5570,7 +5570,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "184");
+      url.searchParams.set("v", "185");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -6107,28 +6107,32 @@
     };
   }
 
-  function startGifCropDrag(event, element, camera) {
+  function startGifCropDrag(event, element, camera, select = true) {
     const point = gifCropPoint(event, element, camera);
     const area = gifCropArea(camera, element);
+    const inside = box => point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom;
+    const side = point.x < (area.left + area.right)/2 ? "left" : "right";
+    const edge = point.y < (area.top + area.bottom)/2 ? "top" : "bottom";
+    const nearSide = Math.abs(point.x-area[side]) <= point.tolerance &&
+      point.y >= area.top-point.tolerance && point.y <= area.bottom+point.tolerance;
+    const nearEdge = Math.abs(point.y-area[edge]) <= point.tolerance &&
+      point.x >= area.left-point.tolerance && point.x <= area.right+point.tolerance;
+    if (!(camera === view && liveRecorder?.active) && (nearSide || nearEdge)) {
+      if (select && camera === view) liveCropSelected = 1;
+      const cursor = nearSide && nearEdge ? (side === "left") === (edge === "top") ? "nwse-resize" : "nesw-resize"
+        : nearSide ? "ew-resize" : "ns-resize";
+      return {point, area, corner:[nearSide ? side : null, nearEdge ? edge : null], move:false, cursor, changed:false};
+    }
     if (camera === view) {
       const inset = liveInsetBounds();
-      if (inset && point.x >= inset.left && point.x <= inset.right && point.y >= inset.top && point.y <= inset.bottom) {
-        liveCropSelected = 2;
-        return {point, area: inset, corner: null, move: true, inset: true, changed: false};
+      if (inset && inside(inset)) {
+        if (select) liveCropSelected = 2;
+        return {point, area:inset, corner:null, move:true, inset:true, cursor:"move", changed:false};
       }
-      liveCropSelected = 1;
     }
-    if (camera === view && liveRecorder?.active) {
-      const inside = point.x >= area.left - point.tolerance && point.x <= area.right + point.tolerance &&
-        point.y >= area.top - point.tolerance && point.y <= area.bottom + point.tolerance;
-      return inside ? {point, area, corner: null, move: true, changed: false} : null;
-    }
-    const side = point.x < (area.left + area.right) / 2 ? "left" : "right";
-    const edge = point.y < (area.top + area.bottom) / 2 ? "top" : "bottom";
-    const corner = Math.abs(point.x - area[side]) <= point.tolerance &&
-      Math.abs(point.y - area[edge]) <= point.tolerance ? [side, edge] : null;
-    const move = point.x >= area.left && point.x <= area.right && point.y >= area.top && point.y <= area.bottom;
-    return {point, area, corner, move, changed: false};
+    if (!inside(area)) return null;
+    if (select && camera === view) liveCropSelected = 1;
+    return {point, area, corner:null, move:true, cursor:"move", changed:false};
   }
 
   function adjustGifCrop(area, dx, dy, limits, corner) {
@@ -6143,14 +6147,6 @@
       top: edge === "top" ? clamp(top + dy, limits.top, bottom - 1) : top,
       bottom: edge === "bottom" ? clamp(bottom + dy, top + 1, limits.bottom) : bottom
     };
-  }
-
-  function drawGifCropFromPoints(first, last, limits) {
-    const left = clamp(Math.round(Math.min(first.x, last.x)), limits.left, limits.right - 1);
-    const top = clamp(Math.round(Math.min(first.y, last.y)), limits.top, limits.bottom - 1);
-    const right = clamp(Math.round(Math.max(first.x, last.x)), left + 1, limits.right);
-    const bottom = clamp(Math.round(Math.max(first.y, last.y)), top + 1, limits.bottom);
-    return {left, top, right, bottom};
   }
 
   function scrollSideAt(x) {
@@ -6248,32 +6244,44 @@
       }
       else zoomBy(event.key === "+" || event.key === "=" ? 1.3 : 1 / 1.3);
     });
+    function updateCropCursor(event) {
+      if (!canEditGifCrop(camera) || !camera.raster) {
+        element.style.removeProperty("--romb-crop-cursor");
+        return;
+      }
+      const crop = drag ? drag.crop : !event.shiftKey && startGifCropDrag(event, element, camera, false);
+      const cursor = crop ? crop.cursor : element.classList.contains("romb-zoomed") ? drag ? "grabbing" : "grab" : "default";
+      element.style.setProperty("--romb-crop-cursor",cursor);
+    }
+    element.addEventListener("pointerleave", () => { if (!drag) element.style.removeProperty("--romb-crop-cursor"); });
     element.addEventListener("pointerdown", event => {
       if (event.button !== 0 || drag) return;
       if (canEditGifCrop(camera) && camera.raster && !event.shiftKey) {
         const crop = startGifCropDrag(event, element, camera);
-        if (!crop) return;
-        event.preventDefault();
-        element.focus({preventScroll: true});
-        element.setPointerCapture(event.pointerId);
-        drag = {id: event.pointerId, crop};
-        return;
+        if (crop) {
+          event.preventDefault();
+          element.focus({preventScroll: true});
+          element.setPointerCapture(event.pointerId);
+          drag = {id: event.pointerId, crop};
+          updateCropCursor(event);
+          return;
+        }
       }
       if (!element.classList.contains("romb-zoomed")) return;
       element.setPointerCapture(event.pointerId);
       drag = {id: event.pointerId, x: event.clientX, y: event.clientY};
     });
     element.addEventListener("pointermove", event => {
+      updateCropCursor(event);
       if (drag?.id !== event.pointerId) return;
       if (drag.crop) {
         if (!canEditGifCrop(camera)) return;
         const point = gifCropPoint(event, element, camera);
-        const {point: start, area, move, corner, changed} = drag.crop;
+        const {point: start, area, corner, changed} = drag.crop;
         const dx = Math.round(point.x - start.x), dy = Math.round(point.y - start.y);
         if (!changed && !dx && !dy) return;
         const limits = gifCropLimits(camera);
-        const moved = move || corner ? adjustGifCrop(area, dx, dy, limits, corner)
-          : drawGifCropFromPoints(start, point, limits);
+        const moved = adjustGifCrop(area, dx, dy, limits, corner);
         if (drag.crop.inset) liveInsetArea = moved;
         else camera.gifCrop.area = moved;
         drag.crop.changed = true;
@@ -6292,6 +6300,7 @@
       if (drag?.id !== event.pointerId) return;
       if (drag.crop?.changed) save();
       drag = null;
+      updateCropCursor(event);
     });
     return {zoomTo, zoomBy, fitView};
   }

@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.184</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.185</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -35,7 +35,7 @@
   <script defer src="../_js/zerkalius-watermark.js?v=007"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=184"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=185"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -407,7 +407,7 @@
     .romb-color-editor label { display: flex; align-items: center; gap: 6px; }
     .romb-color-plane {
       --romb-picker-hue: 0deg;
-      position: relative; height: 112px; overflow: hidden; cursor: crosshair; touch-action: none;
+      position: relative; height: 112px; overflow: hidden; cursor: var(--romb-crop-cursor, default); touch-action: none;
       border: 1px solid var(--line); border-radius: 2px;
       background: linear-gradient(to top, #000, transparent),
         linear-gradient(to right, #fff, hsl(var(--romb-picker-hue) 100% 50%));
@@ -556,7 +556,7 @@
     .romb-board canvas:focus-visible { outline: 1px solid var(--cyan); outline-offset: 2px; }
     .romb-board .romb-zoomed { cursor: grab; touch-action: none; }
     .romb-board .romb-zoomed:active { cursor: grabbing; }
-    .romb-board canvas.romb-crop-mode, .romb-board canvas.romb-crop-mode:active { cursor: crosshair; touch-action: none; }
+    .romb-board canvas.romb-crop-mode, .romb-board canvas.romb-crop-mode:active { cursor: var(--romb-crop-cursor, default); touch-action: none; }
     .romb-zen-open { overflow: hidden; }
     .romb-zen > :not(#romb-board, #romb-announcement) { visibility: hidden; }
     .romb-view-modes {
@@ -1194,7 +1194,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=114">Инструкция</a>
+      <a href="romb-instruction.html?v=115">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1203,7 +1203,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.184</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.185</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1583,7 +1583,7 @@
         <button type="button" class="gz-hx" id="romb-record-video" aria-pressed="false" aria-label="Записать видео 1/1" title="Записать видео 1/1 с выбранной областью и диапазоном кадров. Описание сохраняется отдельным TXT.">
           <span class="gz-ic" aria-hidden="true">▶</span><span class="gz-nm" id="romb-record-video-label">Видео 1/1</span>
         </button>
-        <button type="button" class="gz-hx" id="romb-gif-crop" aria-pressed="false" title="Выбрать прямоугольную область для GIF и видео. Потяните рамку изнутри или за угол." aria-label="Выбрать область GIF и видео">
+        <button type="button" class="gz-hx" id="romb-gif-crop" aria-pressed="false" title="Выбрать прямоугольную область для GIF и видео. Внутри рамки — перенос; края и углы — размер. Снаружи — управление полем." aria-label="Выбрать область GIF и видео">
           <span class="gz-ic" aria-hidden="true">▭</span><span class="gz-nm">Область GIF</span>
         </button>
         <button type="button" class="gz-hx" id="romb-gif-crop-lock" aria-pressed="false" title="Закрепить рамку GIF или снова разрешить её перемещение" aria-label="Закрепить рамку GIF" hidden>
