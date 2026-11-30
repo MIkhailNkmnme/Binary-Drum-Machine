@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.183 */
+/* Ромбовый Маятник v0.184 */
 (() => {
   "use strict";
 
@@ -2178,8 +2178,13 @@
     camera.raster = {x, y, scale};
     const editing = canEditGifCrop(camera);
     element.classList.toggle("romb-crop-mode", editing);
-    if (!camera.gifCrop.enabled) return;
-    const area = gifCropArea(camera, element);
+    const area = camera.gifCrop.enabled ? gifCropArea(camera, element) : null;
+    if (camera === view) {
+      const button = byId("romb-live-wide");
+      const pressed = String(!!area && (area.right-area.left)*9 === (area.bottom-area.top)*16);
+      if (button && button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed",pressed);
+    }
+    if (!area) return;
     const left = x + area.left * scale, top = y + area.top * scale;
     const right = x + area.right * scale, bottom = y + area.bottom * scale;
     context.save();
@@ -5565,7 +5570,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "183");
+      url.searchParams.set("v", "184");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -5616,13 +5621,12 @@
     svg.setAttribute("viewBox", [-margin,-margin,outerWidth+2*margin,outerHeight+2*margin].join(" "));
     svg.replaceChildren(); legend.replaceChildren();
     const rectangles = new Map(), controls = new Map();
-    function select(id) {
-      const selected = formats.find(item => item.id === id);
-      for (const [key, rect] of rectangles) rect.toggleAttribute("data-dimmed", id !== "actual" && key !== id && key !== "actual");
-      for (const [key, button] of controls) button.setAttribute("aria-pressed", String(key === id));
-      detail.textContent = id === "actual" ? "Видео: " + width + " × " + height + " · 1/1. В файл попадёт только область белой рамки."
-        : selected.label + ": " + selected.width + " × " + selected.height + ". Видео: " + width + " × " + height + " · 1/1.";
+    const visible = new Set(["actual"]);
+    function updateFrames() {
+      for (const [id, rect] of rectangles) rect.toggleAttribute("hidden", !visible.has(id));
+      for (const [id, button] of controls) button.setAttribute("aria-pressed", String(visible.has(id)));
     }
+    detail.textContent = "Видео: " + width + " × " + height + " · 1/1. Каждая кнопка включает или выключает свою рамку.";
     for (const format of formats) {
       const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
       rect.dataset.videoFrame = format.id;
@@ -5636,13 +5640,16 @@
       button.style.setProperty("--frame-color",format.color);
       button.title = title.textContent; button.setAttribute("aria-label",title.textContent);
       const label = document.createElement("span"); label.className = "gz-nm"; label.textContent = format.label;
-      button.append(label); button.addEventListener("click",()=>select(format.id));
+      button.append(label); button.addEventListener("click",()=>{
+        if (visible.has(format.id)) visible.delete(format.id); else visible.add(format.id);
+        updateFrames();
+      });
       const item = document.createElement("div"), size = document.createElement("span");
       item.className = "romb-video-frame-key";
       size.textContent = format.width + " × " + format.height;
       item.append(button,size); legend.append(item); controls.set(format.id,button);
     }
-    select("actual"); figure.hidden = false;
+    updateFrames(); figure.hidden = false;
   }
 
   function mountAssembly() {

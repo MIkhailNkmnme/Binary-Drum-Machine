@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.183</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.184</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -35,7 +35,7 @@
   <script defer src="../_js/zerkalius-watermark.js?v=007"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=183"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=184"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -59,10 +59,10 @@
     #romb-video-frames svg { display: block; width: 100%; height: auto; max-height: 420px; background: #111a23; }
     #romb-video-frames rect { fill: none; stroke: var(--frame-color); stroke-width: 2; vector-effect: non-scaling-stroke; }
     #romb-video-frames rect[data-video-frame="actual"] { fill: #ffffff0d; stroke-width: 3; }
-    #romb-video-frames rect[data-dimmed] { opacity: .2; }
+    #romb-video-frames rect[hidden] { display: none; }
     #romb-video-frame-legend { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 6px; }
     .romb-video-frame-key { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; }
-    #romb-video-frame-legend button { --gz-w:120px; width:120px; height:24px; color:var(--frame-color); }
+    #romb-video-frame-legend button { --gz-w:120px; --gz-h:24px; --cyan:var(--frame-color); flex:none; width:120px; height:24px; min-height:24px; max-height:24px; justify-content:center; color:var(--frame-color); }
     #romb-video-frames figcaption { margin-top: 6px; font-size: 12px; }
     #romb-video-frame-detail { min-height: 2.6em; margin: 6px 0; font-size: 12px; }
     #romb-assembly-start { width: max-content; min-width: 120px; padding-inline: 18px; }
@@ -1184,9 +1184,9 @@
       <p id="romb-assembly-duration" aria-live="polite" hidden></p>
       <figure id="romb-video-frames" hidden aria-label="Сравнение границ видео и стандартных разрешений">
         <svg id="romb-video-frame-diagram" role="img" aria-label="Рамки стандартных разрешений и фактического видео в общем масштабе"></svg>
-        <div id="romb-video-frame-legend" role="group" aria-label="Выделить рамку разрешения"></div>
+        <div id="romb-video-frame-legend" role="group" aria-label="Включить или выключить рамки разрешений"></div>
         <p id="romb-video-frame-detail" aria-live="polite"></p>
-        <figcaption>Белая рамка — сохраняемое видео. Цветные рамки — сравнение размеров; они не добавляют полей в файл.</figcaption>
+        <figcaption>Белая рамка — видео, цветные — форматы для сравнения. Рамки включаются независимо и не меняют размер файла.</figcaption>
       </figure>
       <button type="button" class="gz-hx" id="romb-assembly-start" disabled><span>Собрать</span></button>
       <p class="progress" id="romb-assembly-status" role="status"></p>
@@ -1194,7 +1194,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=113">Инструкция</a>
+      <a href="romb-instruction.html?v=114">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1203,7 +1203,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.183</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.184</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1548,7 +1548,7 @@
           aria-label="Рамка на всё видимое поле">
           <span class="gz-ic" aria-hidden="true">⛶</span><span class="gz-nm">Весь экран</span>
         </button>
-        <button type="button" class="gz-hx" id="romb-live-wide"
+        <button type="button" class="gz-hx" id="romb-live-wide" aria-pressed="false"
           title="Обрезать выбранную область до 16/9 с чётными размерами, без увеличения и пустых полей. Рамку можно сдвинуть перед записью."
           aria-label="Обрезать рамку видео до пропорций 16/9">
           <span class="gz-ic" aria-hidden="true">▭</span><span class="gz-nm">16/9</span>
