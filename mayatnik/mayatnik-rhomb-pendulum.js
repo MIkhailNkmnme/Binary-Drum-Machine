@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.197 */
+/* Ромбовый Маятник v0.198 */
 (() => {
   "use strict";
 
@@ -295,6 +295,7 @@
   let cycle, reportedCycle, normalSliderMax, cycleMarkKey;
   let pixels, words, flatSamples, colorWords, colorKey;
   let patternPainter, patternPainterWidth, patternMarks;
+  const paintPriorities = new WeakMap();
   let patternSkipRows = 1;
   let transitionLevels = 0;
   let firstPaintedRow, endPaintedRow;
@@ -563,9 +564,9 @@
     showOverview = saved.showOverview !== false;
     showBitDigits = saved.showBitDigits === true;
     showDiagonalFill = saved.showDiagonalFill === true;
-    showBitContours = saved.showBitContours === true || showDiagonalFill;
-    showContourFill = !showBitContours && saved.showContourFill === true;
-    showCellContours = !showBitContours && (saved.showCellContours === true || showContourFill);
+    showBitContours = saved.showBitContours === true;
+    showContourFill = saved.showContourFill === true;
+    showCellContours = saved.showCellContours === true;
     cellContourBits = restoreMask(saved.cellContourBits, 0b11);
     contourFillOnly = saved.contourFillOnly === true;
     contourFillBits = restoreMask(saved.contourFillBits, 0b11);
@@ -2610,6 +2611,59 @@
     }
   }
 
+  // Smaller rank wins: the order of coloring controls from top to bottom.
+  // Ownership is independent of RGB, so equal palette colors remain separate layers.
+  function putPaintPixel(output, priority, index, ink, rank) {
+    if (priority[index] && priority[index] < rank) return;
+    output[index] = ink;
+    priority[index] = rank;
+  }
+
+  function paintCell(output, priority, index, row, displayed, col, bit, color, fillInk, fillOnly, areaInk) {
+    const repeat = options.markRepeats ? repeatTone(row, col) : 0;
+    if (repeat) {
+      putPaintPixel(output, priority, index, screenInk(colorWords[bit + repeat], true), 1);
+      return;
+    }
+    if (color >= 2) {
+      putPaintPixel(output, priority, index, screenInk(colorWords[bitColor(bit, row, col, color)], true), 2);
+      return;
+    }
+    const ink = fillInk?.(row, displayed, bit);
+    if (ink) {
+      putPaintPixel(output, priority, index, screenInk(ink, true), 6);
+      return;
+    }
+    if (fillOnly) return;
+    if (color >= 0) {
+      putPaintPixel(output, priority, index, screenInk(colorWords[bitColor(bit, row, col, color)], true), 7);
+      return;
+    }
+    const regionInk = areaInk?.(row, displayed);
+    if (regionInk) putPaintPixel(output, priority, index, screenInk(regionInk, true), 8);
+    else if (!onlyPatternCells()) putPaintPixel(output, priority, index, screenInk(colorWords[bit], false, bit), 9);
+  }
+
+  function paintFieldColors(raster, scale, width, height, marks, output, samples) {
+    output.fill(0);
+    let priority = paintPriorities.get(output);
+    if (!priority) { priority = new Uint8Array(output.length); paintPriorities.set(output, priority); }
+    else priority.fill(0);
+    const viewport = {width, height};
+    const fillOnly = showContourFill && contourFillOnly;
+    const cellEdges = showCellContours && cellContourBits !== 0 && scale >= contourMinScale;
+    const fillEnabled = showContourFill && contourFillBits !== 0 && contourFillColors !== 0;
+    const regionShade = cellEdges || fillEnabled ? contourRegionShade(raster, scale, false, viewport) : null;
+    const fillInk = fillEnabled ? contourFillInk(regionShade, true) : null;
+    if (options.square) paintSquareBits(raster.x, raster.y, scale, width, height, raster.bounds, marks, output, fillInk, fillOnly);
+    else paintFlatBits(raster.x, raster.y, scale, width, height, marks, output, samples, raster.bounds, fillInk, fillOnly);
+    // Consume cell-region shades before diagonal labeling reuses its scratch arrays.
+    if (cellEdges) paintBitContours(raster, scale, marks, regionShade, output, viewport);
+    if (showDiagonalFill) paintDiagonalFill(raster, scale, width, height,
+      contourRegionShade(raster, scale, true, viewport), output);
+    if (showBitContours && scale >= contourMinScale) paintBitContours(raster, scale, marks, null, output, viewport);
+  }
+
   function paintSquareBits(x, y, scale, w, h, bounds, marks, output = words, fillInk, fillOnly = false) {
     const areaInk = largeAreaInk();
     const {W, H, val} = field;
@@ -2620,7 +2674,7 @@
     const top = Math.max(0, Math.floor(y + bounds.top * scale));
     const bottom = Math.min(h, Math.ceil(y + bounds.bottom * scale));
     const step = Math.SQRT1_2 / scale;
-    const only = !fillInk && onlyPatternCells();
+    const priority = paintPriorities.get(output);
     for (let py = top; py < bottom; py++) {
       const v = (py + .5 - y) * step;
       for (let px = left; px < right; px++) {
@@ -2632,18 +2686,9 @@
         const sourceIndex = row * W + col;
         const bit = val[sourceIndex];
         if (bit < 0) continue;
-        const ink = fillInk?.(row, displayed, bit);
-        if (ink) {
-          output[py * w + px] = screenInk(ink, true);
-          continue;
-        }
-        if (fillOnly) continue;
         const displayColumn = displayed - start;
         const color = patternColor(marks, row * displayWidth + displayColumn, displayColumn, sourceIndex, displayWidth, W);
-        const tone = bitColor(bit, row, col, color);
-        const regionInk = color < 0 && tone === bit ? areaInk?.(row, displayed) : 0;
-        if (regionInk) output[py * w + px] = screenInk(regionInk, true);
-        else if (!only || color >= 0) output[py * w + px] = screenInk(colorWords[tone], color >= 0 || tone !== bit, bit);
+        paintCell(output, priority, py * w + px, row, displayed, col, bit, color, fillInk, fillOnly, areaInk);
       }
     }
   }
@@ -2945,16 +2990,14 @@
     return fitOverview(bounds, width, 2048);
   }
 
-  function paintOverviewPixels({bounds, scale, w, h, x, y}, marks, output, samples, fillInk, diagonalShade, fillOnly) {
-    output.fill(0);
+  function paintOverviewPixels({bounds, scale, w, h, x, y}, marks, output, samples) {
     const raster = fieldRaster(x, y, scale, bounds);
-    if (diagonalShade) paintDiagonalFill(raster, scale, w, h, diagonalShade, output);
-    else if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, output, fillInk, fillOnly);
-    else paintFlatBits(raster.x, raster.y, scale, w, h, marks, output, samples, raster.bounds, fillInk, fillOnly);
+    paintFieldColors(raster, scale, w, h, marks, output, samples);
     return raster;
   }
 
-  function paintOverview(geometry, marks, styles, fillInk, diagonalShade, fillOnly) {
+  function paintOverview(geometry, marks, styles) {
+    const fillOnly = showContourFill && contourFillOnly;
     if (!geometry) return;
     const {scale, w, h} = geometry;
     if (!overviewImage || overviewImage.width !== w || overviewImage.height !== h) {
@@ -2964,7 +3007,7 @@
       overviewWords = new Uint32Array(overviewImage.data.buffer);
       overviewSamples = createFlatSamples(w, true);
     }
-    const raster = paintOverviewPixels(geometry, marks, overviewWords, overviewSamples, fillInk, diagonalShade, fillOnly);
+    const raster = paintOverviewPixels(geometry, marks, overviewWords, overviewSamples);
     overviewContext.putImageData(overviewImage, 0, 0);
     if (!fillOnly) paintFieldGuides(overviewContext, raster.x, raster.y, scale, 0.65, styles);
   }
@@ -3168,25 +3211,14 @@
     const styles = getComputedStyle(root);
     syncPalette(styles);
 
-    const marks = showContourFill || showDiagonalFill ? null : livePatternMarks();
-    words.fill(0);
+    const marks = livePatternMarks();
     const raster = fieldRaster(x, y, scale, bounds);
     positionHubBrand(raster, scale, rect, w, h);
     const fillOnly = showContourFill && contourFillOnly;
-    const cellEdgesEnabled = !fillOnly && showCellContours && cellContourBits !== 0;
-    const showEdges = cellEdgesEnabled && scale >= contourMinScale;
-    const fillEnabled = showContourFill && contourFillBits !== 0 && contourFillColors !== 0;
-    const regionShade = showEdges || fillEnabled ? contourRegionShade(raster, scale) : null;
-    const fillInk = showContourFill ? contourFillInk(regionShade, fillEnabled) : null;
-    const diagonalShade = showDiagonalFill ? contourRegionShade(raster, scale, true) : null;
-    if (diagonalShade) paintDiagonalFill(raster, scale, w, h, diagonalShade);
-    else if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, marks, words, fillInk, fillOnly);
-    else paintFlatBits(raster.x, raster.y, scale, w, h, marks, words, flatSamples, undefined, fillInk, fillOnly);
+    paintFieldColors(raster, scale, w, h, marks, words, flatSamples);
     if (compare && !hubScene && (averagePanel?.open || phasePanel?.open)) {
       paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
     }
-    if (showEdges) paintBitContours(raster, scale, marks, regionShade);
-    else if (showBitContours && scale >= contourMinScale) paintBitContours(raster, scale, marks);
     if (!fillOnly && showBitDigits && scale >= digitMinScale) paintFieldDigits(raster, scale);
     context.putImageData(pixels, 0, 0);
     if (!fillOnly) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
@@ -3199,7 +3231,7 @@
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
     paintFractalFlash(raster, scale, w, h, rect);
     paintVertexFlash({x, y, scale, width:w, height:h}, rect);
-    paintOverview(overviewFrame, marks, styles, fillInk, diagonalShade, fillOnly);
+    paintOverview(overviewFrame, marks, styles);
     syncOverviewWindow(overviewFrame, rect, bounds, x, y, w, h, scale, fullHeight);
     strobeRendering = strobeActive() && strobe.inverted;
     if (!zen && !hubScene && !variantPane) paintCombined();
@@ -3785,6 +3817,7 @@
   }
 
   function paintDiagonalFill({x, y, bounds}, scale, width, height, shadeAt, output = words) {
+    const priority = paintPriorities.get(output);
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const square = options.square;
@@ -3823,16 +3856,17 @@
         const bit = south ? (east ? se : sw) : (east ? ne : nw);
         if (bit >= 0) {
           const shade = shadeAt(r + Number(south), c + Number(east), bit);
-          output[py * width + px] = screenInk(diagonalColors[2 - shade], true);
+          putPaintPixel(output, priority, py * width + px, screenInk(diagonalColors[2 - shade], true), 4);
         }
       }
     }
   }
 
-  function paintBitContours(raster, scale, marks, regionShade) {
-    const visible = visibleFieldCells(raster, scale);
+  function paintBitContours(raster, scale, marks, regionShade, output = words, viewport = pixels) {
+    const visible = visibleFieldCells(raster, scale, viewport);
     if (!visible) return;
-    const {width, height} = pixels;
+    const {width, height} = viewport;
+    const priority = paintPriorities.get(output), rank = regionShade ? 5 : 3;
     const {W, H, val} = field;
     const {x, y} = raster;
     const {start, end, origin, firstRow, lastRow, firstColumn, lastColumn} = visible;
@@ -3858,7 +3892,7 @@
       const sx = Math.sign(x1 - x0), sy = Math.sign(y1 - y0);
       let error = dx - dy;
       for (;;) {
-        if (x0 >= 0 && x0 < width && y0 >= 0 && y0 < height) words[y0 * width + x0] = ink;
+        if (x0 >= 0 && x0 < width && y0 >= 0 && y0 < height) putPaintPixel(output, priority, y0 * width + x0, ink, rank);
         if (x0 === x1 && y0 === y1) return;
         const twice = 2 * error;
         if (twice > -dy) {
@@ -4070,7 +4104,7 @@
     const lastY = Math.min(h, Math.ceil(y + bottom * scale - 0.5));
     const searchPixel = marks && scale < 1;
     const preferAxis = searchPixel && marks.axis?.size;
-    const only = !fillInk && onlyPatternCells();
+    const priority = paintPriorities.get(output);
     for (let px = firstX; px < lastX; px++) {
       const displayed = clamp(Math.floor((px + 0.5 - x) / scale), left, right - 1);
       const col = sourceColumn(displayed + origin, W);
@@ -4095,31 +4129,22 @@
           displayed++;
           bit = val[sourceRow + ++col];
         }
-        const ink = bit >= 0 ? fillInk?.(row, displayed, bit) : 0;
-        if (ink) {
-          output[out + px] = screenInk(ink, true);
-          continue;
-        }
-        if (fillOnly) continue;
         // Keep a thin marked line visible when the field is fitted to the canvas.
         let color = patternColor(marks, patternRow + displayed, displayed - start, sourceRow + col, displayWidth, W);
-        if (searchPixel && (color < 0 || (preferAxis && color !== axisPattern))) {
+        if (searchPixel && !(options.markRepeats && bit >= 0 && repeatTone(row, col)) &&
+            (color < 0 || (preferAxis && color !== axisPattern))) {
           for (let candidate = sampleStart[px]; candidate < sampleEnd[px]; candidate++) {
             const source = sourceColumn(candidate + origin, W);
             const candidateColor = patternColor(marks, patternRow + candidate, candidate - start, sourceRow + source, displayWidth, W);
             if (candidateColor < 0 || (color >= 0 && candidateColor !== axisPattern)) continue;
             color = candidateColor;
+            displayed = candidate;
             col = source;
             bit = val[sourceRow + col];
             if (!preferAxis || color === axisPattern) break;
           }
         }
-        if (bit >= 0) {
-          const tone = bitColor(bit, row, col, color);
-          const regionInk = color < 0 && tone === bit ? areaInk?.(row, displayed) : 0;
-          if (regionInk) output[out + px] = screenInk(regionInk, true);
-          else if (!only || color >= 0) output[out + px] = screenInk(colorWords[tone], color >= 0 || tone !== bit, bit);
-        }
+        if (bit >= 0) paintCell(output, priority, out + px, row, displayed, col, bit, color, fillInk, fillOnly, areaInk);
       }
     }
   }
@@ -5194,14 +5219,7 @@
       overlay.samples = createFlatSamples(w, true);
     }
     const fillOnly = showContourFill && contourFillOnly;
-    const fillEnabled = showContourFill && contourFillBits !== 0 && contourFillColors !== 0;
-    const viewport = {width: w, height: h};
-    const raster = fieldRaster(x, y, scale, geometry.bounds);
-    const regionShade = fillEnabled ? contourRegionShade(raster, scale, false, viewport) : null;
-    const fillInk = showContourFill ? contourFillInk(regionShade, fillEnabled) : null;
-    const diagonalShade = showDiagonalFill ? contourRegionShade(raster, scale, true, viewport) : null;
-    const mapMarks = showContourFill || showDiagonalFill ? null : marks;
-    paintOverviewPixels(geometry, mapMarks, overlay.words, overlay.samples, fillInk, diagonalShade, fillOnly);
+    const raster = paintOverviewPixels(geometry, marks, overlay.words, overlay.samples);
     context.putImageData(overlay.image, 0, 0);
     context.save();
     context.globalCompositeOperation = "destination-over";
@@ -5241,9 +5259,8 @@
       }
       const marks = job.painter ? updatePatternMarks(job.painter) : job.marks;
       const raster = fieldRaster(x, y, scale, bounds);
-      if (options.square) paintSquareBits(raster.x, raster.y, scale, width, height, raster.bounds, marks, output);
-      else paintFlatBits(raster.x, raster.y, scale, width, height, marks, output,
-        job.flatSamples ?? createFlatSamples(width, marks && scale < 1), raster.bounds);
+      paintFieldColors(raster, scale, width, height, marks, output,
+        job.flatSamples ?? createFlatSamples(width, marks && scale < 1));
       const overlay = job.overview;
       if (overlay) {
         paintRecordingOverview(job, marks);
@@ -5889,7 +5906,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "197");
+      url.searchParams.set("v", "198");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, lossless:video && exact?.lossless === true, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -6906,7 +6923,7 @@
     redraw();
   });
   function updateContourView() {
-    if (!showCellContours && !showDiagonalFill) contourRegions = contourParents = contourShades = contourLinks = null;
+    if (!showCellContours && !showContourFill && !showDiagonalFill) contourRegions = contourParents = contourShades = contourLinks = null;
     syncEdgeButtons();
     save();
     redraw();
@@ -6914,14 +6931,10 @@
 
   bitContoursButton?.addEventListener("click", () => {
     showBitContours = !showBitContours;
-    if (showBitContours) showCellContours = showContourFill = false;
-    else showDiagonalFill = false;
     updateContourView();
   });
   cellContoursButton?.addEventListener("click", () => {
     showCellContours = !showCellContours;
-    if (showCellContours) showBitContours = showDiagonalFill = false;
-    else showContourFill = false;
     updateContourView();
   });
   cellContourButtons.forEach((button, bit) => {
@@ -6932,10 +6945,6 @@
   });
   contourFillButton?.addEventListener("click", () => {
     showContourFill = !showContourFill;
-    if (showContourFill) {
-      showCellContours = true;
-      showBitContours = showDiagonalFill = false;
-    }
     updateContourView();
   });
   contourFillOnlyButton.addEventListener("click", () => {
@@ -6957,10 +6966,6 @@
   }
   diagonalFillButton?.addEventListener("click", () => {
     showDiagonalFill = !showDiagonalFill;
-    if (showDiagonalFill) {
-      showBitContours = true;
-      showCellContours = showContourFill = false;
-    }
     updateContourView();
   });
   contourPaletteButton.addEventListener("click", () => {

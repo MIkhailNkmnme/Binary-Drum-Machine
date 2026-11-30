@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.197</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.198</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -36,7 +36,7 @@
   <script defer src="../_js/zerkalius-watermark.js?v=009"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=197"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=198"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -1269,7 +1269,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=124">Инструкция</a>
+      <a href="romb-instruction.html?v=125">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1278,7 +1278,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.197</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.198</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1346,6 +1346,11 @@
           </details>
         </div>
         </div>
+          <button type="button" class="gz-hx" id="romb-pattern-side-columns" aria-pressed="false"
+            title="При нечётной ширине начать раскраску с первого столбца слева и первого справа от среднего"
+            aria-label="Красить от ближайших столбцов слева и справа от центра">
+            <span class="gz-nm">По бокам от центра</span>
+          </button>
         <button type="button" class="gz-hx" id="romb-bit-contours" aria-pressed="false" aria-controls="romb-field"
           title="Границы битов от 2/1. В шахматном касании ветвь верхней строки жёлтая, нижней голубая." aria-label="Границы битов и шахматные касания">
           <span class="gz-nm">Граница 0/1</span>
@@ -1386,7 +1391,7 @@
         </div>
         <div id="romb-contour-fill-pair" class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Заливка и только заливка">
         <button type="button" class="gz-half gz-h0" id="romb-contour-fill" aria-pressed="false" aria-controls="romb-field romb-contour-fill-filters"
-          title="Включить обводку по краям клеток и залить её области" aria-label="Заливка областей по краям клеток">
+          title="Залить области по краям клеток, сохранив окраску вышестоящих режимов" aria-label="Заливка областей по краям клеток">
           <span class="gz-nm">Зливк</span>
         </button>
           <button type="button" class="gz-half gz-h1" id="romb-contour-fill-only" aria-pressed="false"
@@ -1508,11 +1513,6 @@
               </details>
             </div>
           </div>
-          <button type="button" class="gz-hx" id="romb-pattern-side-columns" aria-pressed="false"
-            title="При нечётной ширине начать раскраску с первого столбца слева и первого справа от среднего"
-            aria-label="Красить от ближайших столбцов слева и справа от центра">
-            <span class="gz-nm">По бокам от центра</span>
-          </button>
           <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-skip-rows" role="group" aria-label="Исключение первых строк из раскраски">
             <button type="button" class="gz-half gz-h0" id="romb-pattern-exclude-top" aria-pressed="false"
               title="Исключить заданное число верхних строк построения из раскраски"
@@ -1604,12 +1604,11 @@
         </button>
       </div>
       <div class="romb-area-fill-tools" id="romb-area-fill-controls" role="group" aria-label="Заливка крупных областей одинаковых битов">
-        <button type="button" class="gz-hx" id="romb-area-fill" aria-pressed="false"
+        <div class="gz-hx gz-pair gz-split gz-wl romb-pattern-pair romb-skip-rows" role="group" aria-label="Закрасить и минимальный размер области">
+        <button type="button" class="gz-half gz-h0" id="romb-area-fill" aria-pressed="false"
           title="Только замкнутые области больше порога с точным зеркальным совпадением относительно центральной оси поля. Обе стороны пары — одним цветом, палитра от центра наружу. Неизменные области сохраняют прежний цвет. Пустота и край исключают область; другие раскраски имеют приоритет."
-          aria-label="Закрасить симметричные пары замкнутых областей"><span class="gz-ic" aria-hidden="true">▧</span><span class="gz-nm">Закрасить</span></button>
-        <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-skip-rows" role="group" title="Закрашивать области, в которых битов больше указанного числа" aria-label="Минимальный размер области">
-          <span class="gz-half gz-h0"><span class="gz-nm">Биты</span></span>
-          <label class="gz-half gz-h1"><input type="number" id="romb-area-fill-min" min="0" step="1" value="16" aria-label="Закрашивать области больше указанного числа битов"></label>
+          aria-label="Закрасить симметричные пары замкнутых областей"><span class="gz-nm">Закрасить</span></button>
+          <label class="gz-half gz-h1" title="Закрашивать области больше указанного числа битов"><input type="number" id="romb-area-fill-min" min="0" step="1" value="16" aria-label="Закрашивать области больше указанного числа битов"></label>
         </div>
           <select id="romb-area-fill-palette" aria-label="Палитра крупных областей" hidden>
             <option value="rainbow">Радуга</option><option value="warm">Тёплая</option><option value="cold">Холодная</option><option value="mono">Чёрно-белая</option>
