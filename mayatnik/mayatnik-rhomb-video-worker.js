@@ -1,5 +1,5 @@
 // The recording tab renders one frame at a time. This worker encodes and writes it.
-importScripts("vendor/mediabunny-1.65.0.min.js", "mayatnik-video-render.js?v=077");
+importScripts("vendor/mediabunny-1.65.0.min.js", "mayatnik-video-render.js?v=078");
 
 let context, movie, stream;
 

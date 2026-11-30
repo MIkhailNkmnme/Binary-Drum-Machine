@@ -53,14 +53,11 @@
   }
 
   // Muxers seek back to update headers. Keep compressed pages as immutable Blobs, including late patches.
-  function fileTarget(mb, limit = Infinity) {
+  function fileTarget(mb) {
     const pageSize = 1024 * 1024;
     const pages = [];
     const target = new mb.StreamTarget(new WritableStream({
       write({ position, data }) {
-        if (position + data.length > limit) {
-          throw new Error('Видео превысило 256 МиБ в памяти. Откройте полную страницу в Chrome и выберите файл при записи.');
-        }
         for (let i = 0; i < data.length;) {
           const page = Math.floor(position / pageSize);
           const offset = position % pageSize;
@@ -82,7 +79,7 @@
 
   async function recordCanvas(canvas, codec, stream) {
     const mb = library();
-    const file = stream ? null : fileTarget(mb, 256 * 1024 * 1024);
+    const file = stream ? null : fileTarget(mb);
     const target = file?.target ?? new mb.StreamTarget(new WritableStream({
       write({ position, data }) { return stream.write({ type: 'write', position, data }); }
     }), { chunked: true, chunkSize: 1024 * 1024 });

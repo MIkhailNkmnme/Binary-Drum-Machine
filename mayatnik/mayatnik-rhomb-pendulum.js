@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.162 */
+/* Ромбовый Маятник v0.163 */
 (() => {
   "use strict";
 
@@ -5019,7 +5019,7 @@
   }
 
   async function recordVideoInWorker(canvas, codec, destination) {
-    const worker = new Worker(new URL("mayatnik-rhomb-video-worker.js?v=115", location.href));
+    const worker = new Worker(new URL("mayatnik-rhomb-video-worker.js?v=116", location.href));
     let pending, closed = false;
     function close(error) {
       if (closed) return;
@@ -5292,8 +5292,9 @@
       const extension = codec?.extension ?? "gif";
       const suggestedName = nameBase + (video ? "-4k" : "") + "." + extension;
       let destination;
-      // The picker must open during the click, before calculating the cycle.
-      if (typeof window.showSaveFilePicker === "function" && (video || gif.mayExceedMemory(width, height, estimate))) {
+      // Videos use normal browser downloads, like their description files.
+      // Large GIFs still open the picker during the click, before calculating the cycle.
+      if (!video && typeof window.showSaveFilePicker === "function" && gif.mayExceedMemory(width, height, estimate)) {
         gifProgress(job, "Выберите файл для " + formatName, true);
         try {
           destination = await window.showSaveFilePicker({
@@ -5383,7 +5384,7 @@
         const url = downloadFrameFile(description, name.replace(/\.[^.]+$/, "") + "-opisanie.txt");
         setTimeout(() => URL.revokeObjectURL(url), 60000);
       }
-      status.textContent = (video ? (destination ? "Видео сохранено" : "Видео готово") :
+      status.textContent = (video ? "Видео передано в загрузки" :
         (destination ? "GIF сохранён" : "GIF готов")) + " · 100 % · " +
         totalFrames + " кадров · " + (video ? "4096 × 2160" : scaleLabel(scale) + " · " + width + " × " + height);
     } catch (error) {
