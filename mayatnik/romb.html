@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.151</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.152</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -34,7 +34,7 @@
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
   <script defer src="../_js/zerkalius-watermark.js?v=003"></script>
   <script defer src="mayatnik-live-recorder.js?v=007"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=151"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=152"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -664,7 +664,7 @@
     }
     #romb-hub-watermark {
       grid-area: brand; align-self: center; color: #fff; background: rgba(0,0,0,.82);
-      padding: 4px 7px; border: 1px solid rgba(255,255,255,.5); border-radius: 3px;
+      padding: 4px 7px; border: 0; border-radius: 3px;
       font-size: clamp(7px, 1vw, 14px); pointer-events: none; user-select: none;
     }
     #romb-hub-after-brand {
@@ -978,7 +978,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.151</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.152</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
