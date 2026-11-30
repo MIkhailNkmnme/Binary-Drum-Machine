@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.141 */
+/* Ромбовый Маятник v0.142 */
 (() => {
   "use strict";
 
@@ -129,7 +129,7 @@
   const recordButton = byId("romb-record");
   const videoButton = byId("romb-record-video");
   const gifCountLabel = byId("romb-gif-count");
-  let gifCountUpdatedDuringClick = false;
+  const gifDifference = byId("romb-gif-difference");
   const gifStatus = byId("romb-record-status");
   const gifCropButton = byId("romb-gif-crop");
   const gifCropLockButton = byId("romb-gif-crop-lock");
@@ -4126,25 +4126,13 @@
   }
 
   function placeGifCount(label) {
-    label?.closest(".romb-group-panel")?.after(label);
+    if (label) label.hidden = true;
   }
 
   function syncGifCount() {
-    const range = gifFullCycle ? null : gifRange;
-    const period = range ? null : knownGifCycle(currentWrap(), currentReverse())?.knownPeriod;
-    const stride = stepCount();
-    const count = gifFrameCount(range, stride, period);
-    const text = !range && (openFieldWidth || openFieldHeight) ? "Для растущего поля выберите диапазон кадров"
-      : count === null ? "Число кадров и длительность видео 4K появятся после расчёта цикла"
-      : "GIF · " + formatter.format(count) + " кадр.\n" +
-        "4K · " + formatVideoDuration(videoDuration(range, stride, period, delay));
-    const previous = gifCountLabel.textContent;
-    if (previous === text) return;
-    gifCountLabel.textContent = text;
-    if (previous) {
-      gifCountLabel.hidden = false;
-      gifCountUpdatedDuringClick = true;
-    }
+    const text = formatter.format(gifRange[1] - gifRange[0]);
+    if (gifDifference.textContent !== text) gifDifference.textContent = text;
+    gifCountLabel.hidden = true;
   }
 
   function syncGifControls() {
@@ -4176,6 +4164,8 @@
         if (gifTrack.style.getPropertyValue(key) !== value) gifTrack.style.setProperty(key, value);
       }
     }
+    const middle = 50 * (gifRange[0] + gifRange[1]) / limit + "%";
+    if (gifTrack.style.getPropertyValue("--gif-middle") !== middle) gifTrack.style.setProperty("--gif-middle", middle);
     syncGifCount();
   }
 
@@ -4470,7 +4460,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "144");
+      url.searchParams.set("v", "145");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4869,7 +4859,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "144");
+      url.searchParams.set("v", "145");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -6001,15 +5991,6 @@
       save();
     });
   });
-  document.addEventListener("pointerdown", () => { gifCountUpdatedDuringClick = false; }, true);
-  document.addEventListener("click", event => {
-    if (!event.isTrusted) return;
-    const keepChangedCount = event.detail > 0 && gifCountUpdatedDuringClick;
-    gifCountUpdatedDuringClick = false;
-    if (gifCountLabel.hidden || keepChangedCount) return;
-    gifCountLabel.hidden = true;
-    syncMirrors();
-  }, true);
   frameSlider.addEventListener("input", () => seek(Number(frameSlider.value)));
   for (const [key, button] of Object.entries(edgeButtons)) {
     button.addEventListener("click", () => {

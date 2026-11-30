@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.144</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.145</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -33,7 +33,7 @@
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
   <script defer src="../_js/zerkalius-watermark.js?v=003"></script>
   <script defer src="mayatnik-live-recorder.js?v=007"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=144"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=145"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -191,6 +191,9 @@
     .gz-hx.gz-pair.romb-zoom-switch > .gz-half[aria-pressed="true"] { background: #a0ffe9; color: #fff; }
     .romb-zoom-switch > .gz-half:is(:focus-visible, [aria-pressed="true"])::before { inset: 2px; }
     .romb-gif-feedback { flex: 1 0 100%; min-width: 0; }
+    .romb-gif-feedback:not(:has(> :not([hidden]))) { display: none; }
+    .romb-gif-controls > .romb-group-panel { padding-bottom: 0; }
+    .romb-gif-controls > .romb-group-panel > .romb-group-content::after { height: 8px; }
     .romb-gif-feedback .progress { margin: 2px 0 0; }
     .romb-gif-feedback p[role="status"] { color: var(--cyan); }
     .romb-gif-count { margin: 3px 0 0; white-space: pre-line; font-size: 11px; }
@@ -216,7 +219,7 @@
       position: relative; display: grid; min-width: 0; font: 9px/1.4 Consolas, monospace;
     }
     .romb-gif-endpoint {
-      position: relative; display: grid; min-width: 0;
+      position: relative; display: grid; min-width: 0; height: 24px;
       --gif-position: var(--gif-first, 0%);
       --gif-number-shift: var(--gif-first-number-shift, 9px);
       --gif-number-align: var(--gif-first-number-align, left);
@@ -230,13 +233,20 @@
       position: absolute; inset: 0 var(--gif-thumb-inset); pointer-events: none;
     }
     .romb-gif-value {
-      position: absolute; left: var(--gif-position); top: 1px;
-      transform: translateX(var(--gif-number-shift)); pointer-events: auto;
+      position: absolute; left: var(--gif-position); top: 50%;
+      transform: translate(var(--gif-number-shift), -50%); pointer-events: auto;
       width: min(9ch, calc(50% - 3px)); height: 16px; padding: 0; border: 0;
       color: inherit; background: transparent; font: inherit; appearance: textfield;
       text-align: var(--gif-number-align);
     }
     .romb-gif-value:focus-visible { outline: 1px solid var(--cyan); outline-offset: -1px; }
+    .romb-gif-difference-position { position: absolute; inset: 0 var(--gif-thumb-inset); pointer-events: none; }
+    .romb-gif-difference {
+      position: absolute; top: 50%; left: clamp(24px,var(--gif-middle,50%),calc(100% - 24px));
+      transform: translate(-50%,-50%); z-index: 2; max-width: 100%; box-sizing: border-box;
+      padding: 0 2px; color: #65e6ff; background: #10151e; font: 700 10px/12px monospace;
+      white-space: nowrap; text-align: center;
+    }
     .romb-gif-track::before {
       content: ""; position: absolute; inset: calc(50% - 1px) var(--gif-thumb-inset) auto; height: 2px; pointer-events: none;
       background:
@@ -244,7 +254,11 @@
           var(--cyan) var(--gif-last, 100%), transparent var(--gif-last, 100%)),
         repeating-linear-gradient(to right, var(--muted) 0 3px, transparent 3px 6px);
     }
-    .romb-gif-endpoint input[type="range"] { appearance: none; width: 100%; min-width: 0; height: 18px; margin: 0; background: transparent; cursor: ew-resize; }
+    .romb-gif-endpoint input[type="range"] {
+      appearance: none; position: absolute; top: 50%; left: 0; transform: translateY(-50%);
+      width: 100%; min-width: 0; height: 28px; margin: 0; padding: 0; border: 0;
+      background: transparent; cursor: ew-resize;
+    }
     .romb-gif-endpoint input[type="range"]:focus-visible { outline: 1px solid var(--cyan); outline-offset: -1px; }
     .romb-gif-endpoint input::-webkit-slider-runnable-track { height: 2px; background: transparent; }
     .romb-gif-endpoint input::-webkit-slider-thumb {
@@ -930,7 +944,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.144</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.145</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1258,6 +1272,7 @@
         </button>
         <div class="romb-gif-range" role="group" aria-label="Диапазон кадров GIF и видео">
           <div class="romb-gif-track" id="romb-gif-track">
+            <span class="romb-gif-difference-position"><output id="romb-gif-difference" class="romb-gif-difference" aria-label="Разность конечного и начального кадра" title="Конечный кадр минус начальный">64</output></span>
             <div class="romb-gif-endpoint">
               <input type="range" id="romb-gif-first" min="0" max="2047" step="1" value="0" aria-label="Первый кадр GIF">
               <span class="romb-gif-number-position">
