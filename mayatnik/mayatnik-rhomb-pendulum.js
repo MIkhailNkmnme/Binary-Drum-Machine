@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.182 */
+/* Ромбовый Маятник v0.183 */
 (() => {
   "use strict";
 
@@ -5565,7 +5565,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "181");
+      url.searchParams.set("v", "183");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -5601,6 +5601,50 @@
     return plan;
   }
 
+  function mountVideoFrameDiagram(width, height) {
+    const figure = byId("romb-video-frames"), svg = byId("romb-video-frame-diagram");
+    const legend = byId("romb-video-frame-legend"), detail = byId("romb-video-frame-detail");
+    const formats = [
+      {id:"fhd", label:"Full HD", width:1920, height:1080, color:"#77dcb0"},
+      {id:"qhd", label:"QHD", width:2560, height:1440, color:"#72c8ff"},
+      {id:"uhd", label:"4К UHD", width:3840, height:2160, color:"#ffce70"},
+      {id:"dci", label:"4К DCI", width:4096, height:2160, color:"#d8a4ff"},
+      {id:"actual", label:"Видео", width, height, color:"#ffffff"}
+    ];
+    const outerWidth = Math.max(width, 4096), outerHeight = Math.max(height, 2160);
+    const margin = Math.max(outerWidth, outerHeight) * .025;
+    svg.setAttribute("viewBox", [-margin,-margin,outerWidth+2*margin,outerHeight+2*margin].join(" "));
+    svg.replaceChildren(); legend.replaceChildren();
+    const rectangles = new Map(), controls = new Map();
+    function select(id) {
+      const selected = formats.find(item => item.id === id);
+      for (const [key, rect] of rectangles) rect.toggleAttribute("data-dimmed", id !== "actual" && key !== id && key !== "actual");
+      for (const [key, button] of controls) button.setAttribute("aria-pressed", String(key === id));
+      detail.textContent = id === "actual" ? "Видео: " + width + " × " + height + " · 1/1. В файл попадёт только область белой рамки."
+        : selected.label + ": " + selected.width + " × " + selected.height + ". Видео: " + width + " × " + height + " · 1/1.";
+    }
+    for (const format of formats) {
+      const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.dataset.videoFrame = format.id;
+      rect.style.setProperty("--frame-color", format.color);
+      for (const [key, value] of Object.entries({x:(outerWidth-format.width)/2,y:(outerHeight-format.height)/2,width:format.width,height:format.height})) rect.setAttribute(key,String(value));
+      const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+      title.textContent = format.label + " · " + format.width + " × " + format.height;
+      rect.append(title); svg.append(rect); rectangles.set(format.id,rect);
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "gz-hx";
+      button.style.setProperty("--frame-color",format.color);
+      button.title = title.textContent; button.setAttribute("aria-label",title.textContent);
+      const label = document.createElement("span"); label.className = "gz-nm"; label.textContent = format.label;
+      button.append(label); button.addEventListener("click",()=>select(format.id));
+      const item = document.createElement("div"), size = document.createElement("span");
+      item.className = "romb-video-frame-key";
+      size.textContent = format.width + " × " + format.height;
+      item.append(button,size); legend.append(item); controls.set(format.id,button);
+    }
+    select("actual"); figure.hidden = false;
+  }
+
   function mountAssembly() {
     const section = byId("romb-assembly");
     const title = byId("romb-assembly-title");
@@ -5634,6 +5678,7 @@
     }
     const rangeLabel = plan.range ? "Кадры " + plan.range.map(value => formatter.format(value)).join("–") : "Весь цикл";
     const {width, height, clipped} = plan.geometry;
+    if (video) mountVideoFrameDiagram(width, height);
     const timing = {stride:stepCount(), frameDelay:delay, minimumVideoDuration:plan.exact ? .001 : 1 / 24};
     const clipLabel = video && clipped ? " · центральная часть области" : "";
     const insetLabel = plan.insetGeometry?.clipped ? " · центральная часть второй рамки" : plan.videoInset ? " · две рамки" : "";
@@ -6718,6 +6763,7 @@
     },
     changed() {
       byId("romb-live-full").disabled = !!liveRecorder?.active;
+      byId("romb-live-wide").disabled = !!liveRecorder?.active;
       byId("romb-live-hide").disabled = !!liveRecorder?.active;
       byId("romb-record-exact").disabled = !!liveRecorder?.active;
       syncEdgeButtons(); redraw();
@@ -6730,6 +6776,21 @@
     view.gifCrop.area = initialGifCrop(view, canvas, gifCropLimits(view), 1);
     liveInsetBounds();
     syncEdgeButtons(); save(); redraw();
+  });
+  byId("romb-live-wide")?.addEventListener("click", () => {
+    if (liveRecorder?.active) return;
+    const area = view.gifCrop.enabled ? gifCropArea(view, canvas) : initialGifCrop(view, canvas, gifCropLimits(view), 1);
+    // 32 by 18 keeps 16/9 exact and both output dimensions even.
+    const unit = Math.floor(Math.min((area.right-area.left)/32,(area.bottom-area.top)/18));
+    const status = byId("romb-live-status"); status.hidden = false;
+    if (unit < 1) { status.textContent = "Для рамки 16/9 нужна область не меньше 32 × 18 пикселей."; return; }
+    const width = 32*unit, height = 18*unit;
+    const left = area.left + Math.floor((area.right-area.left-width)/2);
+    const top = area.top + Math.floor((area.bottom-area.top-height)/2);
+    view.gifCrop.enabled = true; view.gifCrop.locked = false;
+    view.gifCrop.area = {left,top,right:left+width,bottom:top+height};
+    liveInsetBounds(); syncEdgeButtons(); save(); redraw();
+    status.textContent = "Рамка 16/9: " + width + " × " + height + " · 1/1. Перетащите её внутри, чтобы выбрать участок.";
   });
   function canHideLiveFrames() {
     return view.gifCrop.enabled && !liveRecorder?.active;
