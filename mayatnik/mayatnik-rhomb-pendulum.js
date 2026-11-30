@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.189 */
+/* Ромбовый Маятник v0.190 */
 (() => {
   "use strict";
 
@@ -259,6 +259,7 @@
     {id:"dci", label:"4К DCI", width:4096, height:2160, color:"#d8a4ff"}
   ];
   let videoGuides = new Set();
+  const recordingPreview = {};
   function fixedVideoFormat(camera = view) {
     return camera.gifCrop.enabled && videoFormats.find(format => format.id === camera.gifCrop.format);
   }
@@ -2226,6 +2227,37 @@
     context.restore();
   }
 
+  function syncRecordingOverview(job) {
+    if (!showOverview || !overviewContext || job.isInset) { job.overview = null; return; }
+    job.overview ??= {};
+    Object.assign(job.overview, {width:job.width, height:job.height, video:true,
+      background:getComputedStyle(overviewMap).backgroundColor, styles:getComputedStyle(root)});
+  }
+
+  function paintRecordingPreview(context, area, x, y, scale) {
+    const width = area.right-area.left, height = area.bottom-area.top;
+    Object.assign(recordingPreview, {width,height,bounds:area});
+    syncRecordingOverview(recordingPreview);
+    const overlay = recordingPreview.overview;
+    if (overlay) paintRecordingOverview(recordingPreview,livePatternMarks());
+    context.save();
+    context.translate(x+area.left*scale,y+area.top*scale);
+    context.scale(scale,scale);
+    context.beginPath(); context.rect(0,0,width,height); context.clip();
+    context.imageSmoothingEnabled = false;
+    if (overlay) {
+      context.save();
+      // A second recording area replaces the right quarter before the watermark.
+      if (liveInsetEnabled) {
+        context.beginPath(); context.rect(0,0,width-Math.floor(width/4),height); context.clip();
+      }
+      context.drawImage(overlay.canvas,overlay.left,overlay.top);
+      context.restore();
+    }
+    if (hubScene && !hubTriangleFeed) paintVideoWatermark(context,width,height);
+    context.restore();
+  }
+
   function paintGifCrop(context, element, camera, x, y, scale, ratio) {
     camera.raster = {x, y, scale};
     const editing = canEditGifCrop(camera);
@@ -2238,7 +2270,10 @@
       if (button && button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed",pressed);
     }
     if (!area) return;
-    if (camera === view) paintVideoGuides(context,area,x,y,scale,ratio);
+    if (camera === view) {
+      paintVideoGuides(context,area,x,y,scale,ratio);
+      paintRecordingPreview(context,area,x,y,scale);
+    }
     const left = x + area.left * scale, top = y + area.top * scale;
     const right = x + area.right * scale, bottom = y + area.bottom * scale;
     context.save();
@@ -5677,7 +5712,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "189");
+      url.searchParams.set("v", "190");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -6883,20 +6918,23 @@
       syncPalette(getComputedStyle(root));
       job.marks = livePatternMarks();
       job.flatSamples ??= createFlatSamples(job.width, true);
+      syncRecordingOverview(job);
       return exportFramePixels(job);
     },
     decorate(context, job) {
-      if (!frame) { paintTriangleLayer(context, job); return; }
-      const raster = fieldRaster(job.x, job.y, job.scale, job.bounds);
-      context.save();
-      if (options.square) {
-        context.translate(raster.x, raster.y);
-        context.rotate(-Math.PI / 4);
-        context.translate(-raster.x, -raster.y);
+      if (frame) {
+        const raster = fieldRaster(job.x, job.y, job.scale, job.bounds);
+        context.save();
+        if (options.square) {
+          context.translate(raster.x, raster.y);
+          context.rotate(-Math.PI / 4);
+          context.translate(-raster.x, -raster.y);
+        }
+        paintOutlines(context, raster.x, raster.y, job.scale, 1, getComputedStyle(root));
+        context.restore();
       }
-      paintOutlines(context, raster.x, raster.y, job.scale, 1, getComputedStyle(root));
-      context.restore();
       paintTriangleLayer(context, job);
+      if (job.overview) context.drawImage(job.overview.canvas,job.overview.left,job.overview.top);
     },
     changed() {
       byId("romb-live-full").disabled = !!liveRecorder?.active;
