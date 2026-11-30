@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.168 */
+/* Ромбовый Маятник v0.169 */
 (() => {
   "use strict";
 
@@ -1906,6 +1906,12 @@
     spiral = {...checkpoint.spiral};
     routeReverse = checkpoint.routeReverse;
     frame = at;
+  }
+
+  function rememberAdjacentFrame() {
+    if (!checkpointLimit || checkpoints.has(frame)) return;
+    if (checkpoints.size >= checkpointLimit) checkpoints.delete(checkpoints.keys().next().value);
+    checkpoints.set(frame, {...captureMotionState(), bits: field.val.slice(), width: field.W, height: field.H});
   }
 
   function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false) {
@@ -5674,7 +5680,7 @@
       }
     }
     const preparingHubScene = resumeHubScene && seekTarget !== null;
-    if (!fieldResize && dirty && !preparingHubScene && !(hubFour && playing && pending) && !(adjacentLoop && pending) &&
+    if (!fieldResize && dirty && !preparingHubScene && !(hubFour && playing && pending) && !((adjacentLoop || manualAdjacentBase !== null) && pending) &&
         !colorPickers.some(({picker}) => picker.open)) {
       dirty = false;
       paint();
@@ -6779,7 +6785,9 @@
       if (fieldResize) return;
       if (adjacentLoop) { stop(); announcePosition(); redraw(); return; }
       if (!canAdvanceFrames()) return;
+      resumeHubScene = false;
       stop();
+      rememberAdjacentFrame();
       const current = frame + (cycle?.period ? cycle.lap * cycle.period : 0);
       const lower = frame === maxFrame ? Math.max(0, current - 1) : current;
       adjacentLoop = {lower, next:current === lower ? lower + 1 : lower};
@@ -6794,6 +6802,9 @@
     manualButton.setAttribute("aria-label", manualButton.title);
     manualButton.innerHTML = '<span aria-hidden="true"></span>';
     manualButton.addEventListener("click", () => {
+      if (fieldResize || !canAdvanceFrames()) return;
+      resumeHubScene = false;
+      rememberAdjacentFrame();
       const period = cycle?.period || 0;
       const position = (seekTarget ?? frame) + (period ? cycle.lap * period : 0);
       const previousBase = manualAdjacentBase ?? adjacentLoop?.lower;
