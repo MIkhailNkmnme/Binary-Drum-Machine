@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.161 */
+/* Ромбовый Маятник v0.162 */
 (() => {
   "use strict";
 
@@ -593,6 +593,10 @@
 
   function isHorizontal() {
     return !options.fractalUpper && horizontalMode() !== "off";
+  }
+
+  function canAdvanceFrames() {
+    return options.fractalUpper || isHorizontal() || isVertical() || usesVertexRoute();
   }
 
   function isJoint() {
@@ -5157,7 +5161,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "161");
+      url.searchParams.set("v", "162");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -5498,7 +5502,7 @@
       play.setAttribute("aria-label", moving ? "Пауза" : "Пуск");
       play.title = moving ? "Пауза" : "Пуск";
     }
-    const noMotion = !isHorizontal() && !isVertical() && !usesVertexRoute();
+    const noMotion = !canAdvanceFrames();
     const resizing = !!fieldResize;
     const loopButton = byId("romb-adjacent-loop");
     if (loopButton) {
@@ -5987,7 +5991,7 @@
   function togglePlay() {
     if (fieldResize) return;
     if (hubFour) return toggleHubPlayback(playDirection);
-    if (!isHorizontal() && !isVertical() && !usesVertexRoute()) return;
+    if (!canAdvanceFrames()) return;
     if (frame === maxFrame && !playing && !pending) return;
     if (playing || pending) {
       stop();
@@ -6722,7 +6726,7 @@
     loopButton.addEventListener("click", () => {
       if (fieldResize) return;
       if (adjacentLoop) { stop(); announcePosition(); redraw(); return; }
-      if (!isHorizontal() && !isVertical() && !usesVertexRoute()) return;
+      if (!canAdvanceFrames()) return;
       stop();
       const current = frame + (cycle?.period ? cycle.lap * cycle.period : 0);
       const lower = frame === maxFrame ? Math.max(0, current - 1) : current;
