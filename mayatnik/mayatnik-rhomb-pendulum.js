@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.170 */
+/* Ромбовый Маятник v0.171 */
 (() => {
   "use strict";
 
@@ -105,6 +105,14 @@
   const fractalUpperButton = byId("romb-fractal-upper");
   const fractalLevelInput = byId("romb-fractal-level");
   const fractalFlashButton = byId("romb-fractal-flash");
+  const vertexFlashButton = byId("romb-vertex-flash");
+  const vertexOverlay = byId("romb-vertex-overlay");
+  let showVertexFlash = false, vertexFlashFrame = -1, vertexFlashRaf = 0, vertexFlashView = null;
+  let vertexFlashes = [], libraryMarkers = [], libraryMarkerKey = "";
+  const libraryMarks = document.createElement("span");
+  libraryMarks.className = "romb-library-marks";
+  libraryMarks.setAttribute("aria-hidden", "true");
+  frameSlider.parentElement.append(libraryMarks);
   const fractalOverlay = byId("romb-fractal-overlay");
   let fractalTiles, fractalAnimation, fractalFlashFrame = -1;
   const singleMiddleRowButton = byId("romb-single-middle-row");
@@ -495,6 +503,7 @@
         input.value = typeof tone === "string" && /^#[0-9a-f]{6}$/i.test(tone) ? tone : defaults[index];
       });
     }
+    showVertexFlash = saved.showVertexFlash === true;
     contourPaletteOpen = saved.contourPaletteOpen === true;
     areaFillThreshold = Number.isSafeInteger(saved.areaFillThreshold) ? Math.max(0, saved.areaFillThreshold) : 16;
     if (areaFillMin) areaFillMin.value = areaFillThreshold;
@@ -568,7 +577,7 @@
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
-      fieldBackground,
+      fieldBackground, showVertexFlash,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
@@ -685,6 +694,7 @@
   }
 
   function reset(shared, legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun) {
+    clearVertexFlash();
     areaFillPainter?.clear();
     pendingSharedView = shared ?? null;
     fieldResize = null;
@@ -974,24 +984,31 @@
       const pressed = String(optionEnabled(key));
       if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
     }
-    patternPalette.hidden = !options.patternColors;
+    patternPalette.hidden = false;
     patternBasicButton.setAttribute("aria-pressed", String(options.patternColors && !patternThirdMode));
     patternThirdButton.setAttribute("aria-pressed", String(options.patternColors && patternThirdMode && !patternFourthMode));
     patternFourthButton.setAttribute("aria-pressed", String(options.patternColors && patternFourthMode));
-    patternAxisPicker.hidden = !options.patternColors || !patternThirdMode;
-    patternFourthPicker.hidden = !options.patternColors || !patternFourthMode;
-    transitionPaletteBox.hidden = !options.patternTransitions;
-    if (transitionLevelsInput) transitionLevelsInput.disabled = !options.patternTransitions;
+    patternAxisPicker.hidden = false;
+    patternFourthPicker.hidden = false;
+    transitionPaletteBox.hidden = false;
+    if (transitionLevelsInput) transitionLevelsInput.disabled = !options.patternColors || !options.patternTransitions;
+    patternArea.disabled = !options.patternColors;
+    edgeButtons.patternOnly.disabled = !options.patternColors;
+    edgeButtons.patternTransitions.disabled = !options.patternColors;
+    patternExcludeTopButton.disabled = !options.patternColors;
     for (const {picker, input, swatch, isEnabled} of colorPickers) {
-      if (!isEnabled() && picker.open) picker.open = false;
+      const enabled = isEnabled(), summary = picker.querySelector("summary");
+      summary.setAttribute("aria-disabled", String(!enabled));
+      summary.tabIndex = enabled ? 0 : -1;
+      if (!enabled && picker.open) picker.open = false;
       if (swatch.dataset.tone === input.value) continue;
       swatch.dataset.tone = input.value;
       swatch.style.backgroundColor = input.value;
     }
     patternExcludeTopButton?.setAttribute("aria-pressed", String(options.patternExcludeTop));
-    if (patternSkipRowsInput) patternSkipRowsInput.disabled = !options.patternExcludeTop;
+    if (patternSkipRowsInput) patternSkipRowsInput.disabled = !options.patternColors || !options.patternExcludeTop;
     if (patternSideColumnsButton) {
-      patternSideColumnsButton.disabled = field.W % 2 === 0;
+      patternSideColumnsButton.disabled = !options.patternColors || field.W % 2 === 0;
       patternSideColumnsButton.setAttribute("aria-pressed", String(options.patternSideColumns && !patternSideColumnsButton.disabled));
     }
     edgeButtons.counterStep.disabled = isVertical() || options.fractalUpper;
@@ -1007,14 +1024,16 @@
     bitDigitsButton?.setAttribute("aria-pressed", String(showBitDigits));
     bitContoursButton?.setAttribute("aria-pressed", String(showBitContours));
     cellContoursButton?.setAttribute("aria-pressed", String(showCellContours));
-    cellContourFilter.hidden = !showCellContours;
+    cellContourFilter.hidden = false;
+    for (const button of cellContourButtons) button.disabled = !showCellContours;
     for (const [buttons, mask] of [[cellContourButtons, cellContourBits], [contourFillBitButtons, contourFillBits]]) {
       buttons.forEach((button, bit) => {
         button.setAttribute("aria-pressed", String(Boolean(mask & (1 << bit))));
       });
     }
     contourFillButton?.setAttribute("aria-pressed", String(showContourFill));
-    contourFillFilters.hidden = !showContourFill;
+    contourFillFilters.hidden = false;
+    for (const button of contourFillFilters.querySelectorAll("button")) button.disabled = !showContourFill;
     contourFillOnlyButton.setAttribute("aria-pressed", String(contourFillOnly));
     contourPalettePanel.hidden = !contourPaletteOpen;
     contourPaletteButton.setAttribute("aria-expanded", String(contourPaletteOpen));
@@ -1030,7 +1049,7 @@
       }
     }
     diagonalFillButton?.setAttribute("aria-pressed", String(showDiagonalFill));
-    diagonalPaletteBox.hidden = !showDiagonalFill;
+    diagonalPaletteBox.hidden = false;
     gifCropButton?.setAttribute("aria-pressed", String(view.gifCrop.enabled));
     if (gifCropButton) gifCropButton.disabled = !!liveRecorder?.active;
     if (hubScene && !hubTriangleFeed) {
@@ -1044,6 +1063,7 @@
     for (const button of buildModeButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.rombBuildMode === options.buildMode));
     }
+    vertexFlashButton?.setAttribute("aria-pressed", String(showVertexFlash));
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
     if (fractalGroup) {
       fractalUpperButton.setAttribute("aria-pressed", String(options.fractalUpper));
@@ -1924,6 +1944,7 @@
 
   function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false) {
     if (!keepPlayback) stop();
+    clearVertexFlash();
     fieldError = "";
     patternMarks = null;
     if (cycle) cycle.lap = lap;
@@ -2859,6 +2880,7 @@
     paintTriangleLayer(context);
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
     paintFractalFlash(raster, scale, w, h, rect);
+    paintVertexFlash({x, y, scale, width:w, height:h}, rect);
     paintOverview(overviewFrame, marks, styles, fillInk, diagonalShade, fillOnly);
     syncOverviewWindow(overviewFrame, rect, bounds, x, y, w, h, scale, fullHeight);
     if (!zen && !hubScene && !variantPane) paintCombined();
@@ -2951,6 +2973,78 @@
       feedRequest = null;
       window.parent.postMessage({type:"zerk-hub-layer-error",request:request.request,message:error.message || String(error)}, location.origin === "null" ? "*" : location.origin);
     }
+  }
+
+  // Port of Zerkalius-mayatnik.html flashDraw/flashDrawRhombus:
+  // the same gold/cyan fill, 0.45 starting opacity and 1300 ms linear fade.
+  // Geometry follows this engine's rhombs; fading never recalculates field bits.
+  function clearVertexFlash() {
+    cancelAnimationFrame(vertexFlashRaf);
+    vertexFlashRaf = 0; vertexFlashFrame = -1; vertexFlashes = [];
+    if (vertexOverlay) vertexOverlay.hidden = true;
+  }
+
+  function paintVertexFlash(camera, rect) {
+    if (!vertexOverlay || !showVertexFlash || assemblyFormat || hubTriangleFeed) {
+      clearVertexFlash();
+      return;
+    }
+    vertexFlashView = camera;
+    vertexOverlay.style.top = (rect.top - fieldStage.getBoundingClientRect().top) + "px";
+    vertexOverlay.style.height = rect.height + "px";
+    if (vertexOverlay.width !== camera.width) vertexOverlay.width = camera.width;
+    if (vertexOverlay.height !== camera.height) vertexOverlay.height = camera.height;
+    if (!pending && frame && vertexFlashFrame !== frame) {
+      if (frame < vertexFlashFrame) vertexFlashes = [];
+      vertexFlashFrame = frame;
+      const origin = fieldColumns().origin, rowOrigin = fieldRowOrigin();
+      const normalize = points => points.map(([col, row]) => [col - origin, row - rowOrigin]);
+      let shapes;
+      if (options.fractalUpper) {
+        const {positions, height:side} = fractalLayout();
+        shapes = [];
+        for (let i = 0; i < positions.length; i += 2) {
+          const center = positions[i] + .5, top = positions[i + 1], radius = side - .5;
+          shapes.push({points:normalize([[center,top],[center+radius,top+side],[center-radius,top+side]]), side:(i / 2) % 2});
+        }
+      } else shapes = sourceRhombs(false).map((point, index) => ({
+        points:normalize(outlinePolygon(point)),
+        side:point.center === horizontalCenter() ? (index + frame) % 2 : Number(point.center > horizontalCenter())
+      }));
+      vertexFlashes.push({time:performance.now(), shapes});
+      vertexFlashes = vertexFlashes.slice(-64);
+    }
+    cancelAnimationFrame(vertexFlashRaf);
+    drawVertexFlash(performance.now());
+  }
+
+  function drawVertexFlash(now) {
+    vertexFlashRaf = 0;
+    vertexFlashes = vertexFlashes.filter(item => now - item.time < 1300);
+    vertexOverlay.hidden = !vertexFlashes.length;
+    if (!vertexFlashes.length || !vertexFlashView) return;
+    const g = vertexOverlay.getContext("2d"), {x,y,scale,width,height} = vertexFlashView;
+    g.setTransform(1,0,0,1,0,0);
+    g.clearRect(0,0,width,height);
+    g.setTransform(scale,0,0,scale,x,y);
+    if (options.square) g.rotate(-Math.PI / 4);
+    const {start,end,origin} = fieldColumns(), rowOrigin = fieldRowOrigin();
+    for (const offset of [-field.W,0,field.W]) {
+      const left = Math.max(start, offset-origin), right = Math.min(end, offset-origin+field.W);
+      if (right <= left) continue;
+      g.save(); g.beginPath(); g.rect(left,-rowOrigin,right-left,field.H); g.clip();
+      g.translate(offset,0);
+      for (const item of vertexFlashes) {
+        g.globalAlpha = .45 * Math.max(0, 1 - (now-item.time)/1300);
+        for (const shape of item.shapes) {
+          g.fillStyle = shape.side ? "rgb(91,211,255)" : "rgb(255,211,91)";
+          g.beginPath(); traceOutline(g,shape.points); g.fill();
+        }
+      }
+      g.restore();
+    }
+    g.setTransform(1,0,0,1,0,0); g.globalAlpha = 1;
+    vertexFlashRaf = requestAnimationFrame(drawVertexFlash);
   }
 
   function paintFractalFlash({x, y}, scale, width, height, rect) {
@@ -3559,6 +3653,28 @@
     }
   }
 
+  function syncLibraryMarkers() {
+    const first = Number(frameSlider.min), last = Number(frameSlider.max);
+    const tracks = frameControls.map(control => control.querySelector(".romb-frame-track")).filter(Boolean);
+    const key = JSON.stringify([first,last,tracks.map(track => track.clientWidth),libraryMarkers.map(item => item.frame)]);
+    if (key === libraryMarkerKey) return;
+    libraryMarkerKey = key;
+    const marks = [...new Set(libraryMarkers.map(item => item.frame))].filter(n => n >= first && n <= last);
+    for (const track of tracks) {
+      const holder = track.querySelector(".romb-library-marks");
+      if (!holder) continue;
+      const width = track.querySelector('input[type="range"]').clientWidth;
+      const half = hubScene ? hubSliderThumbHalf : 5;
+      holder.replaceChildren(...marks.map(n => {
+        const mark = document.createElement("i");
+        mark.className = "romb-library-mark";
+        const position = (n-first)/Math.max(1,last-first);
+        mark.style.left = (half + Math.max(0,width-2*half)*position) + "px";
+        return mark;
+      }));
+    }
+  }
+
   function syncFrameSlider() {
     if (frame > normalSliderMax) {
       const span = 2 * (isVertical() ? field.H : field.W) + 1;
@@ -3570,10 +3686,12 @@
     }
     if (gifControlsDirty) syncGifControls();
     const expectedEnd = reportedCycle?.returned ?? 0;
-    const end = cycle?.period ? cycle.start + cycle.period - 1
-      : Math.max(normalSliderMax, expectedEnd <= maxFrame ? expectedEnd : 0);
+    const savedEnd = libraryMarkers.reduce((end, item) => Math.max(end, item.frame), 0);
+    const end = Math.max(savedEnd, cycle?.period ? cycle.start + cycle.period - 1
+      : Math.max(normalSliderMax, expectedEnd <= maxFrame ? expectedEnd : 0));
     const limit = String(end);
     if (frameSlider.max !== limit) frameSlider.max = limit;
+    syncLibraryMarkers();
     const sliderValue = String(seekTarget ?? frame);
     if (frameSlider.value !== sliderValue) frameSlider.value = sliderValue;
     const inlineValue = byId("romb-frame-inline-value");
@@ -4008,12 +4126,33 @@
     });
   }
 
+  function splitPaintPalette(container) {
+    const paint = container.querySelector('[data-romb-group="paint"]');
+    if (!paint || container.querySelector('[data-romb-group="palette"]')) return;
+    const palette = document.createElement("div");
+    palette.className = "romb-control-group romb-palette-group";
+    palette.dataset.rombGroup = "palette";
+    palette.id = "romb-palette-group";
+    palette.setAttribute("role", "group");
+    palette.setAttribute("aria-label", "Палитра");
+    const title = document.createElement("div");
+    title.className = "romb-group-title"; title.dataset.icon = "◈"; title.textContent = "Палитра";
+    palette.append(title);
+    const basePair = patternPalette.querySelector(':scope > .romb-color-pair');
+    if (basePair) palette.append(basePair);
+    palette.append(patternAxisPicker, patternFourthPicker, transitionPaletteBox, diagonalPaletteBox,
+      contourPaletteButton, contourPalettePanel);
+    const areaPicker = paint.querySelector('[data-romb-picker="romb-area-fill-palette"]');
+    if (areaPicker) palette.append(areaPicker);
+    paint.after(palette);
+  }
+
   function mountSelectPickers(container) {
     for (const [select, title, change] of [
       [size, "Высота ромба, N"], [horizontalMotion, "Ход по горизонтали"], [verticalMotion, "Ход по вертикали"],
       [width, "Ширина поля", value => chooseFieldDimension("x", value)],
       [jointRoute, "Общий маршрут"], [heightFactor, "Высота поля", value => chooseFieldDimension("y", value)],
-      [areaFillPalette, "Палитра областей"],
+      [areaFillPalette, "Палитра областей"], [patternArea, "Область раскраски"],
     ]) {
       if (select) mountSelectPicker(container, '[data-romb-picker="' + select.id + '"]', select, title, change);
     }
@@ -4096,9 +4235,12 @@
 
       mountPickerPopup(picker, summary, panel, {prepare});
       summary.addEventListener("pointerdown", event => {
-        if (event.button === 0) pauseForPicker();
+        if (event.button === 0 && isEnabled()) pauseForPicker();
       });
-      summary.addEventListener("click", pauseForPicker);
+      summary.addEventListener("click", event => {
+        if (!isEnabled()) event.preventDefault();
+        else pauseForPicker();
+      });
       picker.addEventListener("focusout", event => {
         if (picker.open && event.relatedTarget && !picker.contains(event.relatedTarget)) picker.open = false;
       });
@@ -5937,7 +6079,7 @@
       byId("romb-field-view-group"), exit, pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup);
-    place(display, byId("romb-paint-group"), byId("romb-gif-controls"));
+    place(display, byId("romb-paint-group"), byId("romb-palette-group"), byId("romb-gif-controls"));
     place(playback, play.closest(".romb-run-steps"));
     place(timeline, frameControl);
     let previousView, previousFocus, layout, nativeZen = false, mode = 0;
@@ -6236,6 +6378,11 @@
       reset();
     });
   }
+  vertexFlashButton?.addEventListener("click", () => {
+    showVertexFlash = !showVertexFlash;
+    clearVertexFlash();
+    syncEdgeButtons(); save(); redraw();
+  });
   fractalFlashButton?.addEventListener("click", () => {
     options.fractalFlash = !options.fractalFlash;
     fractalFlashFrame = -1;
@@ -6694,6 +6841,7 @@
     const controls = byId("romb-hub-scene-controls");
     const groups = byId("romb-hub-groups");
     moveZoomToView(groups.querySelector('[data-romb-group="view"]'));
+    groups.querySelector('[data-romb-group="view"]').append(vertexFlashButton);
     const triangleToggle = document.createElement("button");
     triangleToggle.type = "button";
     triangleToggle.className = "gz-hx";
@@ -6709,7 +6857,10 @@
     });
     byId("romb-speed-caption").textContent = "Задержка";
     speed.setAttribute("aria-label", "Задержка между шагами");
-    groups.querySelector('[data-romb-group="paint"]').append(patternMode, patternPalette, byId("romb-area-fill-controls"));
+    const hubPaint = groups.querySelector('[data-romb-group="paint"]');
+    hubPaint.append(...byId("romb-paint-group").querySelectorAll(":scope > :not(.romb-group-title)"), byId("romb-area-fill-controls"));
+    splitPaintPalette(groups);
+    mountSelectPicker(groups, '[data-romb-picker="romb-pattern-area"]', patternArea, "Область раскраски");
     mountSelectPicker(groups, '[data-romb-picker="romb-area-fill-palette"]', areaFillPalette, "Палитра областей");
     groups.querySelector('[data-romb-group="delay"]')?.remove();
     const speedTrack = speed.parentElement;
@@ -6974,6 +7125,7 @@
     mountSelectPickers(root);
     byId("romb-paint-group").append(byId("romb-area-fill-controls"));
     if (!variantPane) mountCoinControls();
+    splitPaintPalette(byId("romb-controls"));
     mountPatternColorPickers(byId("romb-controls"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]");
     window.MayatnikRhombGroups?.mount([...groups], variantPane ? "romb-groups-variant" : "romb-groups-main", {tabGrid:mainTab});
@@ -7006,7 +7158,13 @@
   if (hasFrameLibrary) {
     const library = window.MayatnikRhombFrameLibrary.mount({
       saveButton: byId("romb-frame-library-save"), loadButton: byId("romb-frame-library-load"),
-      capture: captureLibraryFrame, validate: validateLibraryFrame, restore: openLibraryFrame
+      capture: captureLibraryFrame, validate: validateLibraryFrame, restore: openLibraryFrame,
+      onChange: metadata => {
+        libraryMarkers = metadata.filter(item => item.source === (hubScene ? "hub" : "rhomb"))
+          .map(item => ({frame:item.scene.frame})).filter(item => item.frame <= maxFrame);
+        libraryMarkerKey = "";
+        syncFrameSlider();
+      }
     });
     if (referenceFrame) library.open(referenceFrame);
     byId("romb-frame-library-save").disabled = false;

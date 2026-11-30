@@ -185,7 +185,7 @@
     return lines.join('\n');
   }
 
-  function mount({ saveButton, loadButton, capture, validate, restore }) {
+  function mount({ saveButton, loadButton, capture, validate, restore, onChange = () => {} }) {
     if (!saveButton || !loadButton || typeof capture !== 'function' || typeof validate !== 'function' || typeof restore !== 'function') {
       throw new Error('Не заданы команды библиотеки кадров.');
     }
@@ -303,7 +303,10 @@
         caption.textContent = `${m.width} × ${m.height}${m.scene.lap ? ' · круг ' + m.scene.lap : ''} · ${record.name}`;
         const entry = document.createElement('div');
         entry.className = 'rhomb-library__entry';
-        entry.append(row, caption);
+        const remove = button('', `Удалить кадр ${m.scene.frame} из библиотеки`, '×');
+        remove.classList.add('rhomb-library__delete');
+        remove.addEventListener('click', () => removeRecord(record));
+        entry.append(row, caption, remove);
         groups.get(key).append(entry);
         if (record.id === selectedId) select(record, row);
       }
@@ -329,6 +332,22 @@
       fallback.forEach((record, id) => merged.set(id, record));
       records = [...merged.values()].sort((a, b) => b.savedAt - a.savedAt);
       render();
+      onChange(records.flatMap(record => {
+        try { checkMetadata(record.metadata, validate); return [record.metadata]; } catch (_) { return []; }
+      }));
+    }
+    async function removeRecord(record) {
+      if (busy || destroyed) return;
+      setBusy(true);
+      try {
+        if (record.persisted) await transaction('readwrite', store => store.delete(record.id));
+        fallback.delete(record.id);
+        if (selected?.id === record.id) selected = null;
+        try { channel?.postMessage('changed'); } catch (_) { /* Local deletion succeeded. */ }
+        await refresh();
+        report(`Кадр ${record.metadata.scene.frame} удалён из библиотеки. Скачанный файл сохранён.`);
+      } catch (error) { report(`Не удалось удалить кадр: ${message(error)}`); }
+      finally { if (!destroyed) setBusy(false); }
     }
     async function remember(metadata, blob, name) {
       const id = window.crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -436,7 +455,7 @@
     }
     function onKeydown(event) { event.stopPropagation(); }
     async function onFocus() {
-      if (dialog.open && !busy) { await refresh(); report('Выберите кадр и нажмите «Открыть».'); }
+      if (!busy) { await refresh(); if (dialog.open) report('Выберите кадр и нажмите «Открыть».'); }
     }
     function onVisibility() { if (!document.hidden) onFocus(); }
     if (channel) channel.onmessage = onFocus;
@@ -452,6 +471,7 @@
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);
     setBusy(false);
+    refresh();
     return {
       open,
       destroy() {

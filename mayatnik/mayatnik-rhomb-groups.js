@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const layoutVersion = 2;
+  const layoutVersion = 3;
   const canReorder = group => group.parentElement.matches(".romb-controls, .romb-hub-groups");
 
   function mount(groups, key, {tabGrid = false} = {}) {
@@ -14,9 +14,18 @@
     const pinned = ids("pinned"), shut = ids("shut"), mini = ids("mini");
     const order = [...new Set([...ids("order"), ...byId.keys()])];
     // The old order included the separate zoom group at the bottom of the page.
-    if (stored && stored.version !== layoutVersion && byId.has("zoom") && byId.has("view")) {
+    if (stored && (stored.version || 0) < 2 && byId.has("zoom") && byId.has("view")) {
       order.splice(order.indexOf("zoom"), 1);
       order.splice(order.indexOf("view") + 1, 0, "zoom");
+    }
+    if (byId.has("palette") && byId.has("paint") && !ids("order").has("palette")) {
+      order.splice(order.indexOf("palette"), 1);
+      order.splice(order.indexOf("paint") + 1, 0, "palette");
+    }
+    // New layout opens every group once, preserving later deliberate collapses.
+    if (stored?.version !== layoutVersion) {
+      shut.clear();
+      for (const id of byId.keys()) pinned.add(id);
     }
     let active = byId.has(stored?.active) ? stored.active : null;
     let dragged;
@@ -175,6 +184,36 @@
   function mountTabGrid(grid, entries, moveToTab) {
     const byGroup = new Map(entries.map(entry => [entry.group, entry]));
     let drag = null, suppressClick = false;
+    let layoutFrame = 0;
+    function compact() {
+      layoutFrame = 0;
+      const columns = getComputedStyle(grid).gridTemplateColumns.split(/\s+/).filter(Boolean).length;
+      const bottoms = Array(Math.max(1, columns)).fill(1);
+      for (const group of byGroup.keys()) {
+        if (group.parentElement !== grid) {
+          group.style.removeProperty("grid-column");
+          group.style.removeProperty("grid-row");
+        }
+      }
+      for (const group of grid.children) {
+        if (!byGroup.has(group) || group.hidden) continue;
+        const height = group.getBoundingClientRect().height;
+        if (!height) continue;
+        const column = bottoms.indexOf(Math.min(...bottoms));
+        const span = Math.ceil(height);
+        group.style.gridColumn = String(column + 1);
+        group.style.gridRow = `${bottoms[column]} / span ${span}`;
+        bottoms[column] += span + 2;
+      }
+    }
+    function queueLayout() {
+      if (!layoutFrame) layoutFrame = requestAnimationFrame(compact);
+    }
+    const sizes = new ResizeObserver(queueLayout);
+    sizes.observe(grid);
+    for (const group of byGroup.keys()) sizes.observe(group);
+    new MutationObserver(queueLayout).observe(grid, {childList:true});
+    queueLayout();
 
     function cells() {
       return [...grid.children].flatMap(group => {
