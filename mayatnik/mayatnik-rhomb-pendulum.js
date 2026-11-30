@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.201 */
+/* Ромбовый Маятник v0.202 */
 (() => {
   "use strict";
 
@@ -5942,7 +5942,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "201");
+      url.searchParams.set("v", "202");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, lossless:video && exact?.lossless === true, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -7769,6 +7769,9 @@
     });
     groups.append(byId("romb-strobe-group"), recordingGroup);
     if (hasFrameLibrary) groups.append(frameLibraryControls);
+    const shareGroup = hasFrameLibrary ? frameLibraryControls : groups.querySelector('[data-romb-group="view"]');
+    shareGroup.append(shareButton, shareStatus, shareUrlInput);
+    shareButton.title = "Скопировать и скачать ссылку на кадр и настройки ромба. Открывается отдельный Маятник.";
     mountPatternColorPickers(groups);
     window.MayatnikRhombGroups?.mount([...groups.children], "romb-groups-hub");
     const footerBrand = document.createElement("div");
