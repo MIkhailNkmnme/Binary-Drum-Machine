@@ -76,6 +76,15 @@
 
     function toggle(entry) {
       const {id, body} = entry;
+      if (body.hidden && entry.group.dataset.rombExclusive === "true") {
+        active = id;
+        for (const other of entries) {
+          if (other === entry) shut.delete(other.id); else shut.add(other.id);
+        }
+        update();
+        entry.group.dispatchEvent(new CustomEvent("romb-group-open", {bubbles:true}));
+        return;
+      }
       if (tabGrid) {
         if (!shut.delete(id)) shut.add(id);
         update();

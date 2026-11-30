@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.192</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.193</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -30,12 +30,12 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=017"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=091"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=092"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
   <script defer src="../_js/zerkalius-watermark.js?v=009"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=192"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=193"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -722,8 +722,9 @@
     #romb-phase-viewer[open] { display:flex; flex-direction:column; }
     #romb-phase-viewer > header { display:flex; align-items:center; justify-content:space-between; gap:4px; flex:none; margin:0; padding:4px; background:#0b1620; font:12px/1.3 monospace; }
     #romb-phase-viewer > header .gz-hx { flex:0 0 120px; width:120px; height:24px; margin:0; }
-    #romb-phase-viewer .romb-phase-view-scroll { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; }
-    #romb-phase-viewer canvas { display:block; max-width:none; image-rendering:pixelated; }
+    #romb-phase-viewer .romb-phase-view-scroll { position:relative; flex:1; min-height:0; overflow:hidden; touch-action:none; user-select:none; cursor:grab; }
+    #romb-phase-viewer .romb-phase-view-scroll.is-dragging { cursor:grabbing; }
+    #romb-phase-viewer canvas { display:block; position:absolute; left:0; top:0; max-width:none; image-rendering:pixelated; transform:translate(var(--phase-pan-x, 0px),var(--phase-pan-y, 0px)); }
 
     .romb-hub-scene #romb-overview { inset:auto max(8px,env(safe-area-inset-right)) 56px auto; }
     .romb-hub-scene #romb-overview-map:not(:has(#romb-overview-window[data-dragging])) { position:relative; top:auto; margin:0; }
@@ -1222,10 +1223,30 @@
     .romb-diagonal-control .romb-color-pair > .romb-color-picker:first-child > summary {
       clip-path:polygon(0 0,calc(100% - 8px) 0,100% 100%,8px 100%);
     }
+    .romb-pattern-modes { display:grid; gap:2px; width:var(--gz-w); }
+    .gz-hx.gz-pair.romb-mode-colors { display:grid; grid-template-columns:28px minmax(0,1fr) 28px; gap:0; width:var(--gz-w); height:var(--gz-h); padding:0; clip-path:none; background:transparent!important; }
+    .romb-mode-colors::before { content:none; }
+    .romb-mode-colors > .romb-color-picker { width:32px; min-width:0; }
+    .romb-mode-colors > .romb-color-picker:last-child { justify-self:end; }
+    .romb-mode-colors .romb-color-picker > summary { width:100%; height:var(--gz-h); padding:0; display:flex; align-items:center; justify-content:center; }
+    .romb-mode-colors > button.gz-half { position:relative; isolation:isolate; width:calc(100% + 8px); justify-self:center; padding:0; border:0; font-size:11px; background:var(--line); clip-path:polygon(0 0,calc(100% - 8px) 0,100% 100%,8px 100%); }
+    .romb-mode-colors .gz-half { position:relative; isolation:isolate; text-shadow:none!important; }
+    .romb-mode-colors > button.gz-half::before { inset:1px; background:var(--gz-bg); }
+    .romb-mode-colors > button.gz-half:is(:hover,:focus-visible,[aria-pressed="true"]) { background:var(--romb-group-color); }
+    .romb-mode-colors > button.gz-half[aria-pressed="true"]::before { inset:2px; }
+    .romb-mode-colors > button.gz-half:active::before { inset:3px; }
+    .romb-mode-colors .gz-h0 { clip-path:polygon(0 50%,var(--gz-n) 0,calc(100% - 8px) 0,100% 100%,var(--gz-n) 100%); }
+    .romb-mode-colors .gz-h1 { clip-path:polygon(0 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,8px 100%); }
     .romb-strobe-group { --romb-group-color:#c5e882; }
-    #romb-strobe-invert[aria-pressed="true"] { background:var(--c); }
-    #romb-strobe-invert[aria-pressed="true"]::before { inset:2px; }
-    .romb-strobe-inverted :is(#romb-field,#romb-combined,#romb-vertex-overlay,#romb-fractal-overlay) { filter:invert(1); }
+    .romb-strobe-frequency .gz-half { position:relative; isolation:isolate; display:flex; align-items:center; justify-content:center; }
+    .romb-strobe-frequency [data-strobe-toggle] { position:absolute; inset:0; z-index:1; width:100%; height:100%; margin:0; padding:0; border:0; background:transparent; cursor:pointer; }
+    .romb-strobe-frequency input { position:relative; z-index:2; width:38px; padding:0; }
+    .romb-strobe-frequency .gz-half:has([data-strobe-toggle][aria-pressed="true"]) { background:var(--romb-group-color); }
+    .romb-strobe-frequency .gz-half:has([data-strobe-toggle][aria-pressed="true"])::before { inset:2px; }
+    .romb-strobe-frequency .gz-half:has([data-strobe-toggle]:focus-visible) { background:var(--romb-group-color); }
+    .romb-strobe-frequency .gz-half:has([data-strobe-toggle]:active)::before { inset:3px; }
+    .romb-strobe-selection { --cyan:var(--romb-group-color); }
+    .romb-strobe-paint-inverted :is(#romb-vertex-overlay,#romb-fractal-overlay) { filter:invert(1); }
   </style>
 </head>
 <body>
@@ -1246,7 +1267,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=120">Инструкция</a>
+      <a href="romb-instruction.html?v=121">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1255,7 +1276,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.192</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.193</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1283,15 +1304,45 @@
         <button type="button" class="gz-hx" id="romb-mark-repeats" aria-pressed="false" title="Отметить совпадающие блоки в ромбах и копии при склейке" aria-label="Выделить повторы">
           <span class="gz-ic" aria-hidden="true">▦</span><span class="gz-nm">Повторы</span>
         </button>
-        <div id="romb-pattern-mode" class="gz-hx gz-pair romb-zoom-switch" role="group" aria-label="Раскрасить узоры по осям">
+        <div id="romb-pattern-mode" class="romb-pattern-modes" role="group" aria-label="Раскрасить узоры по осям">
+        <div class="gz-hx gz-pair romb-mode-colors" role="group" aria-label="2 цвета и палитра">
+          <details class="romb-route-picker romb-color-picker" data-romb-color="0">
+            <summary class="gz-half gz-h0" title="Цвет нулей" aria-label="Цвет нулей"><span class="romb-color-swatch" aria-hidden="true"></span></summary>
+            <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет нулей"></div>
+          </details>
           <button type="button" class="gz-half" id="romb-pattern-colors" aria-pressed="false" aria-controls="romb-pattern-palette"
             title="Раскрасить узоры по оси в два цвета" aria-label="Раскрасить в два цвета"><span class="gz-nm">2 цв.</span></button>
+          <details class="romb-route-picker romb-color-picker" data-romb-color="1">
+            <summary class="gz-half gz-h1" title="Цвет единиц" aria-label="Цвет единиц"><span class="romb-color-swatch" aria-hidden="true"></span></summary>
+            <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет единиц"></div>
+          </details>
+        </div>
+        <div class="gz-hx gz-pair romb-mode-colors" role="group" aria-label="3 цвета и палитра">
+          <details class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-axis-color>
+            <summary class="gz-half gz-h0" title="Общий третий цвет" aria-label="Общий третий цвет"><span class="romb-color-swatch" aria-hidden="true"></span></summary>
+            <div class="romb-route-options romb-color-options" role="group" aria-label="Общий третий цвет"></div>
+          </details>
           <button type="button" class="gz-half" id="romb-pattern-colors-three" aria-pressed="false" aria-controls="romb-pattern-palette"
             title="Чередовать основной цвет каждого бита с общим третьим цветом по участкам после разрывов"
             aria-label="Чередование участков в три цвета"><span class="gz-nm">3 цв.</span></button>
+          <details class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-axis-color>
+            <summary class="gz-half gz-h1" title="Общий третий цвет" aria-label="Общий третий цвет"><span class="romb-color-swatch" aria-hidden="true"></span></summary>
+            <div class="romb-route-options romb-color-options" role="group" aria-label="Общий третий цвет"></div>
+          </details>
+        </div>
+        <div class="gz-hx gz-pair romb-mode-colors" role="group" aria-label="4 цвета и палитра">
+          <details id="romb-pattern-axis-picker" class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-axis-color>
+            <summary class="gz-half gz-h0" title="Цвет 3 для нулей" aria-label="Цвет 3 для нулей"><span class="romb-color-swatch" aria-hidden="true"></span></summary>
+            <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет 3 для нулей"></div>
+          </details>
           <button type="button" class="gz-half" id="romb-pattern-colors-four" aria-pressed="false" aria-controls="romb-pattern-palette"
             title="Чередовать участки: для 0 основной цвет и Цвет 3, для 1 основной цвет и Цвет 4"
             aria-label="Чередование участков в четыре цвета"><span class="gz-nm">4 цв.</span></button>
+          <details id="romb-pattern-fourth-picker" class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-fourth-color>
+            <summary class="gz-half gz-h1" title="Цвет 4 для единиц" aria-label="Цвет 4 для единиц"><span class="romb-color-swatch" aria-hidden="true"></span></summary>
+            <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет 4 для единиц"></div>
+          </details>
+        </div>
         </div>
         <button type="button" class="gz-hx" id="romb-bit-contours" aria-pressed="false" aria-controls="romb-field"
           title="Границы битов от 2/1. В шахматном касании ветвь верхней строки жёлтая, нижней голубая." aria-label="Границы битов и шахматные касания">
@@ -1331,16 +1382,18 @@
           <button type="button" id="romb-cell-contour-one" class="gz-half gz-h1" aria-pressed="true"
             title="Показывать обводку единиц" aria-label="Показывать обводку единиц" aria-controls="romb-field">1</button>
         </div>
-        <button type="button" class="gz-hx" id="romb-contour-fill" aria-pressed="false" aria-controls="romb-field romb-contour-fill-filters"
+        <div id="romb-contour-fill-pair" class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Заливка и только заливка">
+        <button type="button" class="gz-half gz-h0" id="romb-contour-fill" aria-pressed="false" aria-controls="romb-field romb-contour-fill-filters"
           title="Включить обводку по краям клеток и залить её области" aria-label="Заливка областей по краям клеток">
           <span class="gz-nm">Зливк</span>
         </button>
-        <div id="romb-contour-fill-filters" class="romb-contour-filters" role="group" aria-label="Фильтры заливки по краям" hidden>
-          <button type="button" class="gz-hx" id="romb-contour-fill-only" aria-pressed="false"
+          <button type="button" class="gz-half gz-h1" id="romb-contour-fill-only" aria-pressed="false"
             aria-controls="romb-field" aria-label="Показывать только выбранную заливку"
             title="Оставить только выбранные цвета заливки на фоне поля">
-            <span class="gz-nm">Только заливка</span>
+            <span class="gz-nm">Только</span>
           </button>
+        </div>
+        <div id="romb-contour-fill-filters" class="romb-contour-filters" role="group" aria-label="Фильтры заливки по краям" hidden>
           <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Какие биты заливать">
             <button type="button" id="romb-contour-fill-zero" class="gz-half gz-h0" aria-pressed="true"
               title="Показывать заливку нулей" aria-label="Показывать заливку нулей" aria-controls="romb-field">0</button>
@@ -1470,46 +1523,23 @@
             </label>
           </div>
           <input id="romb-pattern-axis-color" type="hidden" value="#65d8e1">
-          <details id="romb-pattern-axis-picker" class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-axis-color hidden>
-            <summary class="gz-hx" title="Цвет 3: общий в режиме трёх цветов, для нулей в режиме четырёх" aria-label="Цвет 3: общий в режиме трёх цветов, для нулей в режиме четырёх">
-              <span class="gz-nm">Цвет 3</span><span class="romb-color-swatch" aria-hidden="true"></span>
-            </summary>
-            <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет 3: общий в режиме трёх цветов, для нулей в режиме четырёх"></div>
-          </details>
           <input id="romb-pattern-fourth-color" type="hidden" value="#ff8c80">
-          <details id="romb-pattern-fourth-picker" class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-fourth-color hidden>
-            <summary class="gz-hx" title="Цвет 4 для единиц в режиме четырёх цветов" aria-label="Цвет 4 для единиц">
-              <span class="gz-nm">Цвет 4</span><span class="romb-color-swatch" aria-hidden="true"></span>
-            </summary>
-            <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет 4 для единиц"></div>
-          </details>
           <input id="romb-pattern-one" type="hidden" value="#ffe184">
           <input id="romb-pattern-zero" type="hidden" value="#a55383">
-          <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair" role="group" aria-label="Цвета битов">
-            <details class="romb-route-picker romb-color-picker" data-romb-color="1">
-              <summary class="gz-half gz-h0" title="Цвет единиц" aria-label="Цвет единиц">
-                <span>1</span><span class="romb-color-swatch" aria-hidden="true"></span>
-              </summary>
-              <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет единиц"></div>
-            </details>
-            <details class="romb-route-picker romb-color-picker" data-romb-color="0">
-              <summary class="gz-half gz-h1" title="Цвет нулей" aria-label="Цвет нулей">
-                <span>0</span><span class="romb-color-swatch" aria-hidden="true"></span>
-              </summary>
-              <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет нулей"></div>
-            </details>
-          </div>
+
         </div>
       </div>
       <div class="romb-control-group romb-strobe-group" data-romb-group="strobe" id="romb-strobe-group" role="group" aria-label="Стробоскоп">
         <div class="romb-group-title" data-icon="ϟ">Стробоскоп</div>
-        <button type="button" class="gz-hx" id="romb-strobe-invert" aria-pressed="false" aria-controls="romb-field"
-          title="Чередовать исходные и инвертированные цвета поля с заданным числом смен на кадр" aria-label="Инвертировать цвета стробоскопом">
-          <span class="gz-nm">Инверт</span>
-        </button>
-        <div class="gz-hx gz-pair gz-split romb-exact-range" role="group" aria-label="Частота инверсии: число смен на число кадров">
-          <label class="gz-half gz-h0" title="Число смен инверсии — числитель"><input id="romb-strobe-numerator" type="number" min="1" max="9999" step="1" value="1" aria-label="Число смен инверсии"></label>
-          <label class="gz-half gz-h1" title="Число кадров — знаменатель"><input id="romb-strobe-denominator" type="number" min="1" max="9999" step="1" value="1" aria-label="Число кадров для заданного числа смен"></label>
+        <div class="gz-hx gz-pair gz-split romb-step-pair romb-strobe-selection" id="romb-strobe-invert" role="group" aria-label="Инверсия: исходные биты и раскраска">
+          <button type="button" class="gz-half gz-h0" id="romb-strobe-bits" aria-pressed="false" aria-controls="romb-field"
+            title="Инвертировать исходные биты 0/1, не затрагивая раскраску" aria-label="Инверсия исходных битов 0/1"><span class="gz-nm">ЧБ</span></button>
+          <button type="button" class="gz-half gz-h1" id="romb-strobe-paint" aria-pressed="false" aria-controls="romb-field"
+            title="Инвертировать только раскраску и заливки" aria-label="Инверсия раскраски"><span class="gz-nm">Цвет</span></button>
+        </div>
+        <div id="romb-strobe-frequency" class="romb-strobe-frequency gz-hx gz-pair gz-split romb-exact-range" role="group" aria-label="Инверт: число смен на число кадров">
+          <div class="gz-half gz-h0"><button type="button" id="romb-strobe-toggle-a" data-strobe-toggle aria-pressed="false" title="Включить или выключить инверсию; число в центре редактируется отдельно" aria-label="Включить или выключить стробоскоп"></button><input id="romb-strobe-numerator" type="number" min="1" max="9999" step="1" value="1" title="Число смен инверсии" aria-label="Число смен инверсии"></div>
+          <div class="gz-half gz-h1"><button type="button" id="romb-strobe-toggle-b" data-strobe-toggle aria-pressed="false" title="Включить или выключить инверсию; при 1 кадре мигает также на паузе" aria-label="Включить или выключить стробоскоп"></button><input id="romb-strobe-denominator" type="number" min="1" max="9999" step="1" value="1" title="Число кадров; 1 — мигать также на паузе" aria-label="Число кадров для заданного числа смен"></div>
         </div>
       </div>
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">

@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.192 */
+/* Ромбовый Маятник v0.193 */
 (() => {
   "use strict";
 
@@ -110,10 +110,10 @@
   const fractalFramesButton = byId("romb-fractal-frames");
   const vertexFlashButton = byId("romb-vertex-flash");
   const vertexOutlineButton = byId("romb-vertex-outline");
-  const strobeButton = byId("romb-strobe-invert");
+  const strobeBitsButton = byId("romb-strobe-bits"), strobePaintButton = byId("romb-strobe-paint");
   const strobeNumeratorInput = byId("romb-strobe-numerator"), strobeDenominatorInput = byId("romb-strobe-denominator");
-  let strobeEnabled = false, strobeNumerator = 1, strobeDenominator = 1;
-  const strobe = {phase:0, progress:0, lastTime:0, frame:null};
+  let strobeEnabled = false, strobeBits = true, strobePaint = true, strobeRendering = false, strobeNumerator = 1, strobeDenominator = 1;
+  const strobe = {phase:0, progress:0, lastTime:0, frame:null, inverted:false};
   const vertexOverlay = byId("romb-vertex-overlay");
   let showVertexFlash = false, showVertexOutline = false, vertexFlashFrame = -1, vertexFlashRaf = 0, vertexFlashView = null;
   let vertexFlashes = [], libraryMarkers = [], libraryMarkerKey = "";
@@ -520,6 +520,8 @@
       });
     }
     strobeEnabled = saved.strobeEnabled === true;
+    strobeBits = typeof saved.strobeBits === "boolean" ? saved.strobeBits : true;
+    strobePaint = typeof saved.strobePaint === "boolean" ? saved.strobePaint : true;
     strobeNumerator = validStrobePart(saved.strobeNumerator) ? saved.strobeNumerator : 1;
     strobeDenominator = validStrobePart(saved.strobeDenominator) ? saved.strobeDenominator : 1;
     resetStrobe();
@@ -600,7 +602,7 @@
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
-      fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, strobeEnabled, strobeNumerator, strobeDenominator,
+      fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, strobeEnabled, strobeBits, strobePaint, strobeNumerator, strobeDenominator,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
@@ -1087,7 +1089,9 @@
     for (const button of buildModeButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.rombBuildMode === options.buildMode));
     }
-    strobeButton?.setAttribute("aria-pressed", String(strobeEnabled));
+    for (const button of root.querySelectorAll("[data-strobe-toggle]")) button.setAttribute("aria-pressed", String(strobeEnabled));
+    strobeBitsButton?.setAttribute("aria-pressed", String(strobeBits));
+    strobePaintButton?.setAttribute("aria-pressed", String(strobePaint));
     if (document.activeElement !== strobeNumeratorInput && strobeNumeratorInput.valueAsNumber !== strobeNumerator) strobeNumeratorInput.value = strobeNumerator;
     if (document.activeElement !== strobeDenominatorInput && strobeDenominatorInput.valueAsNumber !== strobeDenominator) strobeDenominatorInput.value = strobeDenominator;
     vertexFlashButton?.setAttribute("aria-pressed", String(showVertexFlash));
@@ -2317,7 +2321,7 @@
   }
 
   function limitPixelScale(scale, camera) {
-    if (scale !== null && camera === view && hubScene && !hubTriangleFeed && !fixedVideoFormat(camera)) return Math.max(zoomMode === "fixed" ? 1 : 1/3,scale);
+    if (scale !== null && camera === view && hubScene && !hubTriangleFeed && !camera.gifCrop.enabled) return Math.max(zoomMode === "fixed" ? 1 : 1/4,scale);
     return scale !== null && camera === view && zoomMode === "fixed" && !camera.gifCrop.enabled ? Math.max(1, scale) : scale;
   }
 
@@ -2601,7 +2605,7 @@
         if (bit < 0) continue;
         const ink = fillInk?.(row, displayed, bit);
         if (ink) {
-          output[py * w + px] = ink;
+          output[py * w + px] = screenInk(ink, true);
           continue;
         }
         if (fillOnly) continue;
@@ -2609,8 +2613,8 @@
         const color = patternColor(marks, row * displayWidth + displayColumn, displayColumn, sourceIndex, displayWidth, W);
         const tone = bitColor(bit, row, col, color);
         const regionInk = color < 0 && tone === bit ? areaInk?.(row, displayed) : 0;
-        if (regionInk) output[py * w + px] = regionInk;
-        else if (!only || color >= 0) output[py * w + px] = colorWords[tone];
+        if (regionInk) output[py * w + px] = screenInk(regionInk, true);
+        else if (!only || color >= 0) output[py * w + px] = screenInk(colorWords[tone], color >= 0 || tone !== bit, bit);
       }
     }
   }
@@ -2627,6 +2631,44 @@
     const context = phaseViewerCanvas.getContext("2d");
     context.clearRect(0,0,width,height); context.imageSmoothingEnabled = false;
     context.drawImage(tile.canvas,box.offsetX,box.offsetY,tile.canvas.width*factor,tile.canvas.height*factor);
+    phaseDialog.querySelector(".romb-phase-view-scroll").positionImage();
+  }
+
+  function installPhasePanning(viewport) {
+    let x = 0, y = 0, drag = null;
+    const apply = () => {
+      const ratio = devicePixelRatio || 1;
+      // Keep the enlarged sample grid on physical pixels, including while dragging.
+      const left = Math.round((viewport.clientWidth*ratio-phaseViewerCanvas.width)/2+x*ratio)/ratio;
+      const top = Math.round((viewport.clientHeight*ratio-phaseViewerCanvas.height)/2+y*ratio)/ratio;
+      viewport.style.setProperty("--phase-pan-x", left + "px");
+      viewport.style.setProperty("--phase-pan-y", top + "px");
+    };
+    viewport.positionImage = apply;
+    viewport.resetPan = () => { x = y = 0; apply(); };
+    viewport.addEventListener("pointerdown", event => {
+      if (event.button !== 0 || drag) return;
+      drag = {id:event.pointerId, x:event.clientX, y:event.clientY, left:x, top:y};
+      viewport.setPointerCapture(event.pointerId);
+      viewport.classList.add("is-dragging");
+      viewport.focus({preventScroll:true}); event.preventDefault();
+    });
+    viewport.addEventListener("pointermove", event => {
+      if (!drag || event.pointerId !== drag.id) return;
+      x = drag.left + event.clientX - drag.x; y = drag.top + event.clientY - drag.y; apply();
+    });
+    const finish = event => {
+      if (!drag || event.pointerId !== drag.id) return;
+      drag = null; viewport.classList.remove("is-dragging");
+      if (viewport.hasPointerCapture(event.pointerId)) viewport.releasePointerCapture(event.pointerId);
+    };
+    for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) viewport.addEventListener(name, finish);
+    viewport.addEventListener("keydown", event => {
+      const delta = {ArrowLeft:[32,0],ArrowRight:[-32,0],ArrowUp:[0,32],ArrowDown:[0,-32]}[event.key];
+      if (!delta) return;
+      x += delta[0]; y += delta[1]; apply(); event.preventDefault();
+    });
+    viewport.addEventListener("wheel", event => { event.preventDefault(); event.stopPropagation(); }, {passive:false});
   }
 
   function openPhaseViewer(tile, opener) {
@@ -2635,9 +2677,10 @@
       phaseDialog = document.createElement("dialog");
       phaseDialog.id = "romb-phase-viewer";
       phaseDialog.setAttribute("aria-labelledby","romb-phase-view-title");
-      phaseDialog.innerHTML = '<header><span id="romb-phase-view-title"></span><button type="button" class="gz-hx" autofocus title="Вернуться к вариантам · Esc"><span class="gz-nm">Закрыть</span></button></header><div class="romb-phase-view-scroll" tabindex="0" aria-label="Изображение выбранной фазы, прокрутка"><canvas></canvas></div>';
+      phaseDialog.innerHTML = '<header><span id="romb-phase-view-title"></span><button type="button" class="gz-hx" autofocus title="Вернуться к вариантам · Esc"><span class="gz-nm">Закрыть</span></button></header><div class="romb-phase-view-scroll" tabindex="0" aria-label="Изображение выбранной фазы: перетащите мышью или используйте стрелки"><canvas></canvas></div>';
       document.body.append(phaseDialog);
       phaseViewerCanvas = phaseDialog.querySelector("canvas");
+      installPhasePanning(phaseDialog.querySelector(".romb-phase-view-scroll"));
       phaseViewerTitle = phaseDialog.querySelector("header span");
       phaseDialog.querySelector("button").addEventListener("click", () => phaseDialog.close());
       phaseDialog.addEventListener("keydown", event => event.stopPropagation());
@@ -2649,7 +2692,8 @@
       });
     }
     phaseViewerTile = tile; phaseReturnButton = opener;
-    phaseViewerTitle.textContent = "Фаза ("+tile.dx+", "+tile.dy+") · 1/"+phaseFactor+" · пиксель "+phaseFactor+"×"+phaseFactor;
+    phaseDialog.querySelector(".romb-phase-view-scroll").resetPan();
+    phaseViewerTitle.textContent = "Фаза ("+tile.dx+", "+tile.dy+") · 1/"+phaseFactor+" · пиксель "+phaseFactor+"×"+phaseFactor+" · двигайте мышью";
     phaseDialog.showModal();
     window.parent.postMessage({type:"zerk-hub-phase-view",open:true},hubTargetOrigin);
     paintPhaseViewer();
@@ -2694,8 +2738,8 @@
         if (hubScene) {
           const open = document.createElement("button");
           open.type = "button"; open.className = "gz-hx";
-          open.innerHTML = '<span class="gz-nm">Открыть</span>';
-          open.title = "Открыть фазу ("+dx+", "+dy+") на всё окно, пиксель "+factor+"×"+factor;
+          open.innerHTML = '<span class="gz-nm">Увеличить</span>';
+          open.title = "Увеличить фазу ("+dx+", "+dy+") до исходного размера, пиксель "+factor+"×"+factor;
           open.setAttribute("aria-label",open.title);
           open.addEventListener("click", () => openPhaseViewer(entry,open));
           label.append(open);
@@ -2770,12 +2814,12 @@
       if (hubScene) {
         // Keep the original visible extent; crop partial edge blocks, never stretch them.
         tile.displayBox = {width:Math.max(1,right-left),height:Math.max(1,bottom-top),offsetX:startX-left,offsetY:startY-top};
-        tile.display.style.width = tile.displayBox.width/ratio + "px";
-        tile.display.style.height = tile.displayBox.height/ratio + "px";
-        tile.canvas.style.width = width*factor/ratio + "px";
-        tile.canvas.style.height = height*factor/ratio + "px";
-        tile.canvas.style.left = tile.displayBox.offsetX/ratio + "px";
-        tile.canvas.style.top = tile.displayBox.offsetY/ratio + "px";
+        tile.display.style.width = tile.displayBox.width/factor/ratio + "px";
+        tile.display.style.height = tile.displayBox.height/factor/ratio + "px";
+        tile.canvas.style.width = width/ratio + "px";
+        tile.canvas.style.height = height/ratio + "px";
+        tile.canvas.style.left = tile.displayBox.offsetX/factor/ratio + "px";
+        tile.canvas.style.top = tile.displayBox.offsetY/factor/ratio + "px";
       }
     }
     if (hubScene) paintPhaseViewer();
@@ -3010,7 +3054,20 @@
     });
   }
 
+  // Strobe applies only to screen rasters; exporters use the original palette.
   function paint() {
+    beginStrobeFrame(performance.now());
+    strobeRendering = strobeActive() && strobe.inverted;
+    try { paintScene(); } finally { strobeRendering = false; }
+  }
+
+  function screenInk(ink, painted, bit = 0) {
+    if (!strobeRendering) return ink;
+    if (painted) return strobePaint ? (ink ^ 0x00ffffff) >>> 0 : ink;
+    return strobeBits ? colorWords[1-bit] : ink;
+  }
+
+  function paintScene() {
     if (hubFour) {
       hubRenderer?.render(field, branches[1].column, branches[0].column, hubAxes && frame > 0, hubVertical);
       const target = seekTarget === null ? "" : " → " + formatter.format(seekTarget);
@@ -3109,12 +3166,13 @@
     if (hubTriangleFeed) publishTriangleLayer();
     paintTriangleLayer(context);
     if (compare && hubScene) paintSamples(Math.round(1/selectedScale),x,y,bounds,ratio,context.getImageData(0,0,w,h));
+    strobeRendering = false;
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
     paintFractalFlash(raster, scale, w, h, rect);
     paintVertexFlash({x, y, scale, width:w, height:h}, rect);
-    beginStrobeFrame(performance.now());
     paintOverview(overviewFrame, marks, styles, fillInk, diagonalShade, fillOnly);
     syncOverviewWindow(overviewFrame, rect, bounds, x, y, w, h, scale, fullHeight);
+    strobeRendering = strobeActive() && strobe.inverted;
     if (!zen && !hubScene && !variantPane) paintCombined();
 
     updateLabels(scale, compare ? selectedScale : null, fillOnly);
@@ -3246,11 +3304,16 @@
   function resetStrobe() {
     strobe.phase = strobe.progress = strobe.lastTime = 0;
     strobe.frame = null;
-    root.classList.remove("romb-strobe-inverted");
+    strobe.inverted = false;
+    root.classList.remove("romb-strobe-paint-inverted");
   }
 
   function strobeActive() {
-    return strobeEnabled && !assemblyFormat && !hubTriangleFeed && !hubFour;
+    return strobeEnabled && (strobeBits || strobePaint) && !assemblyFormat && !hubTriangleFeed && !hubFour && (!hubScene || hubActive);
+  }
+
+  function strobeOnPause() {
+    return strobeActive() && !playing && !pending && strobeDenominator === 1;
   }
 
   function beginStrobeFrame(now) {
@@ -3268,18 +3331,27 @@
 
   function updateStrobe(now) {
     if (!strobeActive()) {
-      root.classList.remove("romb-strobe-inverted");
+      if (strobe.inverted) dirty = true;
+      strobe.inverted = false;
+      root.classList.remove("romb-strobe-paint-inverted");
       strobe.lastTime = 0;
       return;
     }
-    if (playing && strobe.frame !== null) {
+    if (strobeOnPause()) {
+      const elapsed = strobe.lastTime ? Math.max(0, now-strobe.lastTime) : 0;
+      // A paused frame keeps its frame-rate duration; no field steps are emitted.
+      strobe.phase = (strobe.phase + elapsed/Math.max(delay,1000/60)*strobeNumerator) % 2;
+      strobe.lastTime = now;
+    } else if (playing && strobe.frame !== null) {
       const elapsed = strobe.lastTime ? Math.max(0, now-strobe.lastTime) : 0;
       const advance = Math.min(1-strobe.progress, elapsed/Math.max(delay, 1000/60));
       strobe.phase = (strobe.phase + advance * strobeNumerator/strobeDenominator) % 2;
       strobe.progress += advance;
       strobe.lastTime = now;
     } else strobe.lastTime = 0;
-    root.classList.toggle("romb-strobe-inverted", (Math.floor(strobe.phase + 1e-9) % 2) === 1);
+    const inverted = (Math.floor(strobe.phase + 1e-9) % 2) === 1;
+    if (inverted !== strobe.inverted) { strobe.inverted = inverted; dirty = true; }
+    root.classList.toggle("romb-strobe-paint-inverted", inverted && strobePaint);
   }
 
   // Port of Zerkalius-mayatnik.html flashDraw/flashDrawRhombus:
@@ -3717,7 +3789,7 @@
         const bit = south ? (east ? se : sw) : (east ? ne : nw);
         if (bit >= 0) {
           const shade = shadeAt(r + Number(south), c + Number(east), bit);
-          output[py * width + px] = diagonalColors[2 - shade];
+          output[py * width + px] = screenInk(diagonalColors[2 - shade], true);
         }
       }
     }
@@ -3743,6 +3815,7 @@
     }
 
     function drawBoundary(c0, r0, c1, r1, ink = contourInk) {
+      ink = screenInk(ink, true);
       let x0 = Math.floor(x + axisScale * (square ? c0 + r0 : c0));
       let y0 = Math.floor(y + axisScale * (square ? r0 - c0 : r0));
       const x1 = Math.floor(x + axisScale * (square ? c1 + r1 : c1));
@@ -3990,7 +4063,7 @@
         }
         const ink = bit >= 0 ? fillInk?.(row, displayed, bit) : 0;
         if (ink) {
-          output[out + px] = ink;
+          output[out + px] = screenInk(ink, true);
           continue;
         }
         if (fillOnly) continue;
@@ -4010,8 +4083,8 @@
         if (bit >= 0) {
           const tone = bitColor(bit, row, col, color);
           const regionInk = color < 0 && tone === bit ? areaInk?.(row, displayed) : 0;
-          if (regionInk) output[out + px] = regionInk;
-          else if (!only || color >= 0) output[out + px] = colorWords[tone];
+          if (regionInk) output[out + px] = screenInk(regionInk, true);
+          else if (!only || color >= 0) output[out + px] = screenInk(colorWords[tone], color >= 0 || tone !== bit, bit);
         }
       }
     }
@@ -4254,6 +4327,7 @@
     const originY = Math.round(height / 2 - coinView.y * scale);
     paintCoinBits(combinedWords, width, height, originX, originY, scale, {left, top, right, bottom});
     combinedContext.putImageData(combinedPixels, 0, 0);
+    strobeRendering = false;
     paintGifCrop(combinedContext, combinedCanvas, coinView, originX, originY, scale, ratio);
     if (coinFrameInfo) {
       const zoom = scaleLabel(scale);
@@ -4300,7 +4374,7 @@
         const color = mode === "xor" ? Number(firstOn !== secondOn)
           : mode === "and" ? Number(firstOn && secondOn)
             : firstOn && !secondOn ? 5 : secondOn && !firstOn ? 7 : Number(firstOn && secondOn);
-        output[py * width + px] = colorWords[color];
+        output[py * width + px] = screenInk(colorWords[color], color > 1, color);
       }
     }
   }
@@ -4544,10 +4618,7 @@
     const title = document.createElement("div");
     title.className = "romb-group-title"; title.dataset.icon = "◈"; title.textContent = "Палитра";
     palette.append(title);
-    const basePair = patternPalette.querySelector(':scope > .romb-color-pair');
-    if (basePair) palette.append(basePair);
-    palette.append(patternAxisPicker, patternFourthPicker, transitionPaletteBox,
-      contourPaletteButton, contourPalettePanel);
+    palette.append(transitionPaletteBox, contourPaletteButton, contourPalettePanel);
     const areaPicker = paint.querySelector('[data-romb-picker="romb-area-fill-palette"]');
     if (areaPicker) palette.append(areaPicker);
     paint.after(palette);
@@ -4753,7 +4824,7 @@
     controls.querySelector("#romb-field-view-group")?.remove();
     controls.querySelector("#romb-cell-contours")?.remove();
     controls.querySelector("#romb-cell-contour-filter")?.remove();
-    controls.querySelector("#romb-contour-fill")?.remove();
+    controls.querySelector("#romb-contour-fill-pair")?.remove();
     controls.querySelector("#romb-contour-fill-filters")?.remove();
     controls.querySelector("#romb-diagonal-control")?.remove();
     controls.querySelector("#romb-diagonal-fill")?.remove();
@@ -5781,7 +5852,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "192");
+      url.searchParams.set("v", "193");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -6298,7 +6369,7 @@
         if (!playing) togglePlay();
       }
     }
-    if (playing || pending) schedule();
+    if (playing || pending || strobeOnPause()) schedule();
   }
 
   function gifCropPoint(event, element, camera) {
@@ -6879,8 +6950,18 @@
       reset();
     });
   }
-  strobeButton.addEventListener("click", () => {
-    strobeEnabled = !strobeEnabled;
+  for (const button of root.querySelectorAll("[data-strobe-toggle]")) {
+    button.addEventListener("click", () => {
+      strobeEnabled = !strobeEnabled;
+      resetStrobe(); syncEdgeButtons(); syncMirrors(); save(); redraw();
+    });
+  }
+  strobeBitsButton.addEventListener("click", () => {
+    strobeBits = !strobeBits;
+    resetStrobe(); syncEdgeButtons(); save(); redraw();
+  });
+  strobePaintButton.addEventListener("click", () => {
+    strobePaint = !strobePaint;
     resetStrobe(); syncEdgeButtons(); save(); redraw();
   });
   for (const input of [strobeNumeratorInput, strobeDenominatorInput]) {
@@ -7578,7 +7659,19 @@
     loopMenu.className = "romb-adjacent-menu";
     loopMenu.append(manualButton, loopButton);
     const footerSpeed = speed.closest(".romb-frame-speed");
-    groups.append(byId("romb-strobe-group"), byId("romb-live-controls"));
+    const recordingGroup = byId("romb-live-controls");
+    recordingGroup.dataset.rombExclusive = "true";
+    recordingGroup.addEventListener("romb-group-open", () => {
+      if (liveRecorder?.active || recording) return;
+      if (!view.gifCrop.area && !view.gifCrop.format) view.gifCrop.area = gifCropLimits(view);
+      view.gifCrop.enabled = true; view.gifCrop.locked = false;
+      const area = gifCropArea(view,canvas);
+      view.x = (area.left+area.right)/2; view.y = (area.top+area.bottom)/2;
+      const rect = canvas.getBoundingClientRect();
+      view.scale = fittedPixelScale({width:Math.max(1,rect.width-40),height:Math.max(1,Math.min(rect.height,innerHeight)-80)},view,area);
+      liveInsetBounds(); syncEdgeButtons(); syncVideoFormatControls(); save(); redraw();
+    });
+    groups.append(byId("romb-strobe-group"), recordingGroup);
     if (hasFrameLibrary) groups.append(frameLibraryControls);
     mountPatternColorPickers(groups);
     window.MayatnikRhombGroups?.mount([...groups.children], "romb-groups-hub");
