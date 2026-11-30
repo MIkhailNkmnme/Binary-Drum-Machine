@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.157 */
+/* Ромбовый Маятник v0.158 */
 (() => {
   "use strict";
 
@@ -84,10 +84,10 @@
   const stepButton = byId("romb-step");
   const backButton = byId("romb-step-back");
   const frameSlider = byId("romb-frame-slider");
-  const hubFrameThumbWidth = 24;
-  const hubSpeedThumbWidth = 10;
+  const hubSliderThumbWidth = 24;
+  const hubSliderThumbHalf = hubSliderThumbWidth / 2;
   const hubSliderLabelGap = 4;
-  let frameDecoration;
+  let frameDecoration, speedDecoration;
   const frameControl = byId("romb-frame-control");
   const frameControls = [frameControl];
   const cycleNote = byId("romb-cycle-note");
@@ -341,17 +341,73 @@
       speedValue.textContent = formatter.format(delay) + " мс";
       speed.setAttribute("aria-valuetext", delayText);
     }
-    speed.style.setProperty("--speed-progress", 100 * (speedStep - Number(speed.min)) / Math.max(1, Number(speed.max) - Number(speed.min)) + "%");
     positionSpeedLabel();
   }
 
+  function mountSliderOutline(slider) {
+    const track = slider.parentElement;
+    const gradient = slider.id + "-outline-gradient";
+    const clip = slider.id + "-grip-clip";
+    track.classList.add("romb-slider-track");
+    track.style.setProperty("--slider-thumb-width", `${hubSliderThumbWidth}px`);
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.classList.add("romb-slider-outline");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = `
+      <defs>
+        <linearGradient id="${gradient}">
+          <stop offset="0%" stop-color="#000"/>
+          <stop offset="50%" stop-color="#fff"/>
+          <stop offset="100%" stop-color="#000"/>
+        </linearGradient>
+        <clipPath id="${clip}">
+          <rect y="0" width="${hubSliderThumbWidth}" height="28"/>
+        </clipPath>
+      </defs>
+      <path class="romb-slider-fill-back"/>
+      <path class="romb-slider-fill-forward"/>
+      <path class="romb-slider-fill-grip" clip-path="url(#${clip})"/>
+      <path stroke="url(#${gradient})"/>`;
+    const [back, forward, grip, stroke] = svg.querySelectorAll("path");
+    slider.before(svg);
+    return {track, svg, gradientCenter:svg.querySelector('stop[offset="50%"]'),
+      back, forward, grip, gripWindow:svg.querySelector("rect"), stroke, thumbX:hubSliderThumbHalf};
+  }
+
+  function sliderThumbX(width, percent) {
+    return hubSliderThumbHalf + Math.max(0, width - hubSliderThumbWidth) * percent / 100;
+  }
+
+  function syncSliderOutline(decoration, width, percent) {
+    if (decoration.width === width && decoration.percent === percent) return decoration.thumbX;
+    const {track, svg, gradientCenter, back, forward, grip, gripWindow, stroke} = decoration;
+    const left = hubSliderThumbHalf;
+    const center = sliderThumbX(width, percent);
+    decoration.width = width;
+    decoration.percent = percent;
+    decoration.thumbX = center;
+    track.style.setProperty("--slider-thumb-x", center + "px");
+    if (width > 0) {
+      const right = sliderThumbX(width, 100);
+      const outline = `M${left} 14 L${center} 1 L${right} 14 L${center} 27 Z`;
+      svg.setAttribute("viewBox", `0 0 ${width} 28`);
+      gradientCenter.setAttribute("offset", `${percent}%`);
+      back.setAttribute("d", `M${left} 14 L${center} 1 V27 Z`);
+      forward.setAttribute("d", `M${right} 14 L${center} 1 V27 Z`);
+      gripWindow.setAttribute("x", center - left);
+      grip.setAttribute("d", outline);
+      stroke.setAttribute("d", outline);
+    }
+    return center;
+  }
+
   function positionSpeedLabel() {
-    if (!hubScene) return;
+    if (!speedDecoration) return;
     const width = speed.clientWidth, labelWidth = speedValue.offsetWidth;
-    const half = hubSpeedThumbWidth / 2;
-    const progress = (speed.valueAsNumber - Number(speed.min)) / Math.max(1, Number(speed.max) - Number(speed.min));
-    const thumb = half + Math.max(0, width - hubSpeedThumbWidth) * progress;
-    const gap = half + hubSliderLabelGap;
+    const progress = 100 * (speed.valueAsNumber - Number(speed.min)) / Math.max(1, Number(speed.max) - Number(speed.min));
+    const thumb = syncSliderOutline(speedDecoration, width, progress);
+    speedDecoration.track.style.setProperty("--speed-progress", progress + "%");
+    const gap = hubSliderThumbHalf + hubSliderLabelGap;
     const left = [thumb + gap, thumb - gap - labelWidth].find(x => x >= 0 && x + labelWidth <= width);
     speedValue.style.left = (left ?? clamp(thumb - labelWidth / 2, 0, Math.max(0, width - labelWidth))) + "px";
     speedValue.classList.toggle("romb-slider-value-lower", left === undefined);
@@ -359,6 +415,11 @@
 
   function restoreMask(value, all) {
     return Number.isInteger(value) && value >= 0 && value <= all ? value : all;
+  }
+
+  function syncBitColors() {
+    root.style.setProperty("--romb-zero", bitPalette[0].value);
+    root.style.setProperty("--romb-one", bitPalette[1].value);
   }
 
   function restore(saved) {
@@ -406,8 +467,8 @@
     bitPalette.forEach((input, bit) => {
       const tone = saved.bitPalette?.[bit];
       input.value = typeof tone === "string" && /^#[0-9a-f]{6}$/i.test(tone) ? tone : input.defaultValue;
-      root.style.setProperty(bit ? "--romb-one" : "--romb-zero", input.value);
     });
+    syncBitColors();
     for (const [inputs, defaults, tones] of [
       [transitionPalette, transitionPaletteDefaults, saved.transitionPalette ?? saved.patternPalette],
       [diagonalPalette, diagonalPaletteDefaults, saved.diagonalPalette],
@@ -3463,23 +3524,8 @@
       const actual = position(frame), target = position(seekTarget ?? frame);
       const track = frameSlider.parentElement;
       const width = frameSlider.clientWidth, labelWidth = Math.min(width, inlineValue.textContent.length * 8 + 8);
-      const thumbHalf = hubFrameThumbWidth / 2;
-      const travel = Math.max(0, width - hubFrameThumbWidth);
-      const actualX = thumbHalf + travel * actual / 100, targetX = thumbHalf + travel * target / 100;
-      track.style.setProperty("--frame-thumb-x", targetX + "px");
-      if (width > 0) {
-        const {svg, center, back, forward, grip, gripWindow, stroke} = frameDecoration;
-        const endX = thumbHalf + travel;
-        const outline = `M${thumbHalf} 14 L${targetX} 1 L${endX} 14 L${targetX} 27 Z`;
-        svg.setAttribute("viewBox", `0 0 ${width} 28`);
-        center.setAttribute("offset", `${target}%`);
-        back.setAttribute("d", `M${thumbHalf} 14 L${targetX} 1 V27 Z`);
-        forward.setAttribute("d", `M${endX} 14 L${targetX} 1 V27 Z`);
-        gripWindow.setAttribute("x", targetX - thumbHalf);
-        grip.setAttribute("d", outline);
-        stroke.setAttribute("d", outline);
-      }
-      const labelGap = thumbHalf + hubSliderLabelGap;
+      const actualX = sliderThumbX(width, actual), targetX = syncSliderOutline(frameDecoration, width, target);
+      const labelGap = hubSliderThumbHalf + hubSliderLabelGap;
       const candidates = [actualX + labelGap, actualX - labelGap - labelWidth, targetX + labelGap, targetX - labelGap - labelWidth];
       const fits = left => left >= 0 && left + labelWidth <= width &&
         (left >= targetX + labelGap || left + labelWidth <= targetX - labelGap) &&
@@ -6039,10 +6085,17 @@
   });
   for (const input of [...diagonalPalette, ...contourPalette]) input.addEventListener("change", updateContourView);
   squareButton?.addEventListener("click", () => toggleSquare());
-  bitPalette.forEach((input, bit) => input.addEventListener("input", () => {
-    root.style.setProperty(bit ? "--romb-one" : "--romb-zero", input.value);
-    save(); redraw();
-  }));
+  function updateBitColors() {
+    syncBitColors();
+    save();
+    redraw();
+  }
+  for (const input of bitPalette) input.addEventListener("input", updateBitColors);
+  byId("romb-bit-palette-swap")?.addEventListener("click", () => {
+    const [zero, one] = bitPalette;
+    [zero.value, one.value] = [one.value, zero.value];
+    updateBitColors();
+  });
   fractalUpperButton?.addEventListener("click", () => {
     options.fractalUpper = !options.fractalUpper;
     save();
@@ -6519,9 +6572,24 @@
     groups.querySelector('[data-romb-group="paint"]').append(edgeButtons.patternColors, patternPalette, byId("romb-area-fill-controls"));
     mountSelectPicker(groups, '[data-romb-picker="romb-area-fill-palette"]', areaFillPalette, "Палитра областей");
     groups.querySelector('[data-romb-group="delay"]')?.remove();
-    speed.closest(".value-control").classList.remove("gz-hx");
-    speed.closest(".value-control").append(speedValue);
+    const speedTrack = speed.parentElement;
+    speedTrack.classList.remove("gz-hx");
+    speedTrack.append(speedValue);
     speedValue.classList.add("romb-slider-value");
+    const speedProgress = document.createElement("span");
+    speedProgress.className = "romb-speed-progress";
+    speedProgress.setAttribute("aria-hidden", "true");
+    speed.before(speedProgress);
+    speedDecoration = mountSliderOutline(speed);
+    function updateSpeedHover(event) {
+      const bounds = speed.getBoundingClientRect();
+      if (!bounds.width) return;
+      const offset = (event.clientX - bounds.left) * speed.clientWidth / bounds.width - speedDecoration.thumbX;
+      speedTrack.dataset.sliderHover = offset < -hubSliderThumbHalf ? "back" : offset > hubSliderThumbHalf ? "forward" : "grip";
+    }
+    for (const type of ["pointerenter", "pointermove", "pointerup"]) speed.addEventListener(type, updateSpeedHover);
+    speed.addEventListener("pointerleave", () => { delete speedTrack.dataset.sliderHover; });
+    speed.addEventListener("pointercancel", () => { delete speedTrack.dataset.sliderHover; });
     const inlineFrame = document.createElement("span");
     inlineFrame.id = "romb-frame-inline-value";
     inlineFrame.className = "romb-slider-value";
@@ -6531,30 +6599,7 @@
     frameProgress.setAttribute("aria-hidden", "true");
     frameSlider.before(frameProgress);
     const frameTrack = frameSlider.parentElement;
-    frameTrack.style.setProperty("--frame-thumb-width", `${hubFrameThumbWidth}px`);
-    const frameOutline = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    frameOutline.classList.add("romb-frame-outline");
-    frameOutline.setAttribute("aria-hidden", "true");
-    frameOutline.innerHTML = `
-      <defs>
-        <linearGradient id="romb-frame-outline-gradient">
-          <stop offset="0%" stop-color="#000"/>
-          <stop offset="50%" stop-color="#fff"/>
-          <stop offset="100%" stop-color="#000"/>
-        </linearGradient>
-        <clipPath id="romb-frame-grip-clip">
-          <rect class="romb-frame-grip-window" y="0" width="${hubFrameThumbWidth}" height="28"/>
-        </clipPath>
-      </defs>
-      <path class="romb-frame-fill-back"/>
-      <path class="romb-frame-fill-forward"/>
-      <path class="romb-frame-fill-grip" clip-path="url(#romb-frame-grip-clip)"/>
-      <path stroke="url(#romb-frame-outline-gradient)"/>`;
-    const [backFill, forwardFill, gripFill, diagonalStroke] = frameOutline.querySelectorAll("path");
-    frameDecoration = {svg:frameOutline, center:frameOutline.querySelector('stop[offset="50%"]'),
-      back:backFill, forward:forwardFill, grip:gripFill, gripWindow:frameOutline.querySelector(".romb-frame-grip-window"),
-      stroke:diagonalStroke};
-    frameSlider.before(frameOutline);
+    frameDecoration = mountSliderOutline(frameSlider);
     for (const [direction, sourceButton, label] of [["back",backButton,"Шаг назад"],["forward",stepButton,"Шаг вперёд"]]) {
       const zone = document.createElement("button");
       zone.type = "button"; zone.className = "romb-frame-zone"; zone.dataset.direction = direction;
