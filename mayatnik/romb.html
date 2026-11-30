@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.125</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.126</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -29,11 +29,11 @@
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=088"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=125"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=126"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
-      --romb-center-width: min(980px, calc(100% - 2 * var(--page-gutter)));
+      --romb-center-width: min(calc(9 * var(--gz-w) + 16px), calc(100% - 2 * var(--page-gutter)));
       width: 100%; max-width: none;
       --romb-zero: #21627e; --romb-one: #e1f2ec; --romb-border: #476773; --romb-outline: #e9bd74;
       --romb-outline-left: #52e8b7;
@@ -151,6 +151,7 @@
     .romb-horizontal-group { --romb-group-color: #76d4ff; }
     .romb-vertical-group { --romb-group-color: #eb92e9; }
     .romb-route-group { --romb-group-color: #c29bff; }
+    .romb-pendulum-route-group { --romb-group-color: #efbd83; }
     .romb-zoom-group { --romb-group-color: #41d6bd; }
     .gz-hx.gz-pair.romb-zoom-switch {
       --left-top: 0px; --left-bottom: 8px; --right-top: 0px; --right-bottom: 8px;
@@ -396,7 +397,7 @@
       grid-template-columns: 1fr minmax(0, var(--romb-center-width)) 1fr;
     }
     html:not(.romb-hub-four, .romb-hub-scene) main:not(.romb-zen, [data-romb-inline]):has(#romb-route-group:not([hidden])) {
-      --romb-center-width: min(calc(9 * var(--gz-w) + 16px), calc(100% - 2 * var(--page-gutter)));
+      --romb-center-width: min(calc(10 * var(--gz-w) + 18px), calc(100% - 2 * var(--page-gutter)));
     }
     html:not(.romb-hub-four, .romb-hub-scene) main:not(.romb-zen, [data-romb-inline]) > * { grid-column: 2; min-width: 0; }
     html:not(.romb-hub-four, .romb-hub-scene) main:not(.romb-zen, [data-romb-inline]) > :is(#romb-board, .romb-disclosure) {
@@ -745,7 +746,7 @@
     </section>
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=095">Инструкция</a>
+      <a href="romb-instruction.html?v=096">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -754,7 +755,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.125</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.126</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1061,7 +1062,7 @@
         </button>
         <button type="button" class="gz-hx" id="romb-alternate-xor" aria-pressed="false"
           aria-controls="romb-board" aria-label="Чередовать направление построения вверх и вниз"
-          title="При XOR и XNOR нечётные проходы идут сверху вниз, чётные снизу вверх. Переключение начинает построение с первого кадра.">
+          title="Для обычного хода при XOR и XNOR. Нечётные проходы идут сверху вниз, чётные снизу вверх. Переключение начинает построение с первого кадра.">
           <span class="gz-nm">↑↓</span>
         </button>
         <button type="button" class="gz-hx" id="romb-compare-variants" data-user-label aria-haspopup="dialog"
@@ -1159,6 +1160,22 @@
         <button type="button" class="gz-hx" id="romb-wrap-y" aria-pressed="false" title="Перескок по вертикали на противоположный край в том же направлении. В выключенном состоянии действует отскок." aria-label="Перескок через вертикальный край">
           <span class="gz-ic" aria-hidden="true">↥</span><span class="gz-nm">Перескок</span>
         </button>
+      </div>
+      <div class="romb-control-group romb-pendulum-route-group" data-romb-group="pendulum-route" id="romb-pendulum-route-group"
+        role="group" aria-label="Ход маятника">
+        <div class="romb-group-title" data-icon="△">Ход маятника</div>
+        <button type="button" class="gz-hx" id="romb-vertex-ordinary" data-romb-vertex-route="ordinary" aria-pressed="true"
+          title="Обычный ход маятника" aria-label="Обычный ход"><span class="gz-nm">Обычн.</span></button>
+        <button type="button" class="gz-hx" id="romb-vertex-clockwise" data-romb-vertex-route="cw" aria-pressed="false"
+          title="Верхняя, правая, левая вершины по кругу" aria-label="По часовой стрелке"><span class="gz-nm">↻ По час.</span></button>
+        <button type="button" class="gz-hx" id="romb-vertex-counterclockwise" data-romb-vertex-route="ccw" aria-pressed="false"
+          title="Верхняя, левая, правая вершины по кругу" aria-label="Против часовой стрелки"><span class="gz-nm">↺ Противъ</span></button>
+        <button type="button" class="gz-hx" id="romb-vertex-lower" data-romb-vertex-route="lower" aria-pressed="false"
+          title="Чередовать правую и левую нижние вершины" aria-label="Только две нижние вершины"><span class="gz-nm">Нижние</span></button>
+        <button type="button" class="gz-hx" id="romb-vertex-antistep" aria-pressed="false" disabled
+          title="Смещать ход от очередной вершины на клетку вправо и влево попеременно" aria-label="Антиход"><span class="gz-nm">↔ Антиходъ</span></button>
+        <button type="button" class="gz-hx" id="romb-vertex-both-sides" aria-pressed="false" disabled
+          title="Считать два хода от каждой вершины, на клетку влево и вправо" aria-label="Обе стороны"><span class="gz-nm">Обе стор.</span></button>
       </div>
       <div class="romb-control-group romb-route-group" data-romb-group="route" id="romb-route-group" role="group" aria-label="Общий маршрут по двум осям" hidden>
         <div class="romb-group-title" data-icon="↻">Маршрут</div>

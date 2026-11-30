@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.125 */
+/* Ромбовый Маятник v0.126 */
 (() => {
   "use strict";
 
@@ -96,6 +96,10 @@
   const coinSquareButton = byId("romb-coin-square");
   const singleMiddleRowButton = byId("romb-single-middle-row");
   const alternateDirectionButton = byId("romb-alternate-xor");
+  const vertexRouteButtons = root.querySelectorAll("[data-romb-vertex-route]");
+  const vertexAntistepButton = byId("romb-vertex-antistep");
+  const vertexBothSidesButton = byId("romb-vertex-both-sides");
+  const vertexOrders = {ordinary: [0], cw: [0, 1, 2], ccw: [0, 2, 1], lower: [1, 2]};
   const patternPalette = byId("romb-pattern-palette");
   const patternArea = byId("romb-pattern-area");
   const patternExcludeTopButton = byId("romb-pattern-exclude-top");
@@ -147,7 +151,8 @@
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false,
     patternExcludeTop: false, patternSideColumns: false,
     counterStep: false, square: false, coinSquare: false, singleMiddleRow: false,
-    lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor"};
+    lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
+    vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false};
   const overviewContext = !hubScene && !hubFour ? overviewCanvas?.getContext("2d") : null;
   const storageKey = hubScene ? "zerk_hub_rhomb_scene_settings" : "zerk_mayatnik_rhomb";
   const reloadKey = "zerk_mayatnik_rhomb_reload";
@@ -345,6 +350,9 @@
     options.lowerPairXor = !hubFour && saved.lowerPairXor === true;
     options.zeroBottomTip = !hubFour && !options.lowerPairXor && saved.zeroBottomTip === true;
     options.alternateXor = !hubFour && saved.alternateXor === true;
+    options.vertexRoute = !hubFour && Object.hasOwn(vertexOrders, saved.vertexRoute) ? saved.vertexRoute : "ordinary";
+    options.vertexAntistep = !hubFour && saved.vertexAntistep === true;
+    options.vertexBothSides = !hubFour && saved.vertexBothSides === true;
     if (typeof saved.patternOnly !== "boolean") options.patternOnly = false;
     if (typeof saved.patternTransitions !== "boolean") options.patternTransitions = false;
     if (typeof saved.patternExcludeTop !== "boolean") options.patternExcludeTop = false;
@@ -446,7 +454,8 @@
       heightFactor?.value, heightFactor?.value === "fraction" ? fractionLabel("y") : "",
       horizontalMode(), verticalMotion.value,
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges,
-      options.singleMiddleRow, options.lowerPairXor, options.zeroBottomTip, options.alternateXor].join("|");
+      options.singleMiddleRow, options.lowerPairXor, options.zeroBottomTip, options.alternateXor,
+      options.vertexRoute, options.vertexAntistep, options.vertexBothSides].join("|");
   }
 
   function fieldLength(rows, factor) {
@@ -713,7 +722,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip || alternatesDirection() ||
+    if (options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip || alternatesDirection() || usesVertexRoute() ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
         isVertical() || horizontalMode() !== "pendulum" || splitAxis("x") ||
         [...reversalChanges].some(([at, value]) => at > 1 && value !== reverse) ||
@@ -826,6 +835,13 @@
     singleMiddleRowButton.setAttribute("aria-pressed", String(options.singleMiddleRow));
     alternateDirectionButton.disabled = !canAlternateDirection();
     alternateDirectionButton.setAttribute("aria-pressed", String(alternatesDirection()));
+    for (const button of vertexRouteButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.rombVertexRoute === options.vertexRoute));
+    }
+    for (const [button, key] of [[vertexAntistepButton, "vertexAntistep"], [vertexBothSidesButton, "vertexBothSides"]]) {
+      button.disabled = !usesVertexRoute();
+      button.setAttribute("aria-pressed", String(usesVertexRoute() && options[key]));
+    }
     const both = isJoint();
     for (const [key, select, id] of [["x", horizontalMotion, "romb-horizontal-enabled"], ["y", verticalMotion, "romb-vertical-enabled"]]) {
       if (!select) continue;
@@ -875,7 +891,7 @@
   function buildPass(upperColumn, lowerColumn, mode, upperTop = 0, lowerTop = 0) {
     contourRegions = null;
     const radius = depth - 1;
-    const foldX = narrowHorizontal() && (Math.min(upperColumn, lowerColumn) < radius ||
+    const foldX = foldsPassHorizontally() && (Math.min(upperColumn, lowerColumn) < radius ||
       Math.max(upperColumn, lowerColumn) + radius >= field.W);
     const rows = rhombRows();
     const foldY = narrowVertical() && (upperTop < 0 || lowerTop + rows > field.H);
@@ -890,11 +906,28 @@
   }
 
   function canAlternateDirection() {
-    return options.buildMode === "xor" || options.buildMode === "xnor";
+    return !usesVertexRoute() && (options.buildMode === "xor" || options.buildMode === "xnor");
   }
 
   function alternatesDirection() {
     return options.alternateXor && canAlternateDirection();
+  }
+
+  function usesVertexRoute() {
+    return options.vertexRoute !== "ordinary";
+  }
+
+  function usesVertexSides() {
+    return usesVertexRoute() && options.vertexBothSides;
+  }
+
+  function foldsPassHorizontally() {
+    return narrowHorizontal() || (usesVertexRoute() && !openFieldWidth);
+  }
+
+  function vertexCorner(order, at = 0) {
+    const corners = vertexOrders[order];
+    return corners[at % corners.length];
   }
 
   function drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw) {
@@ -953,6 +986,31 @@
     return leftBit ^ rightBit;
   }
 
+  function drawCornerCone(field, center, tipRow, length, corner, mode) {
+    const {W, H, val} = field;
+    const sign = corner === 1 ? 1 : -1;
+    const apexX = center + sign * (length - 1);
+    const apexY = tipRow + length - 1;
+    const apex = apexY * W + apexX;
+    if (apexX < 0 || apexX >= W || apexY < 0 || apexY >= H) return;
+    if (val[apex] === -1) val[apex] = 1;
+    // Follow the triangular lattice from the chosen corner to the opposite side.
+    // One edge is horizontal and the other leads toward the original tip.
+    for (let row = 1; row < length; row++) {
+      let x = apexX - 2 * sign * row;
+      let y = apexY;
+      for (let step = 0; step <= row; step++, x += sign, y--) {
+        if (x < 0 || x >= W || y < 0 || y >= H) continue;
+        const across = x + 2 * sign, towardTip = x + sign, parentY = y + 1;
+        const a = (row === 1 && step === 0) || (across >= 0 && across < W && val[y * W + across] === 1);
+        const b = (row === 1 && step === 1) ||
+          (towardTip >= 0 && towardTip < W && parentY < H && val[parentY * W + towardTip] === 1);
+        const i = y * W + x;
+        val[i] = MAYATNIK.accumulateBit(val[i], a ^ b, mode);
+      }
+    }
+  }
+
   function drawUpwardPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop,
       {singleMiddleRow, lowerPairXor}) {
     const {W, val} = field;
@@ -1007,11 +1065,15 @@
   }
 
   function drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop,
-      {singleMiddleRow = false, lowerPairXor, zeroBottomTip} = {}) {
+      {singleMiddleRow = false, lowerPairXor, zeroBottomTip, vertexRoute = "ordinary"} = {}) {
     const {W, H, val} = field;
     const rows = 2 * depth - Number(singleMiddleRow);
-    const upperField = H === rows ? field : {W, H: depth, val: val.subarray(upperTop * W, (upperTop + depth) * W)};
-    MAYATNIK.cone(upperField, upperColumn, depth, null, undefined, null, undefined, mode);
+    const corner = vertexCorner(vertexRoute, frame);
+    if (corner) drawCornerCone(field, upperColumn, upperTop, depth, corner, mode);
+    else {
+      const upperField = H === rows ? field : {W, H: depth, val: val.subarray(upperTop * W, (upperTop + depth) * W)};
+      MAYATNIK.cone(upperField, upperColumn, depth, null, undefined, null, undefined, mode);
+    }
 
     const shift = upperColumn - lowerColumn;
     const topRow = (upperTop + depth - 1) * W;
@@ -1254,8 +1316,25 @@
     observeCycle();
   }
 
-  function axisPoint(branch) {
-    return isVertical() ? {center: horizontalCenter(), top: branch.column} : {center: branch.column, top: 0};
+  function offsetPass(point, offset) {
+    if (!offset) return point;
+    const column = point.center + offset;
+    const center = openFieldWidth ? column : MayatnikEdgeFlow.mapColumn(column, field.W, !routeWrap);
+    return {...point, center};
+  }
+
+  function vertexStepPoint(point, at) {
+    return usesVertexRoute() && options.vertexAntistep && at > 0
+      ? offsetPass(point, at % 2 === 1 ? 1 : -1) : point;
+  }
+
+  function vertexSideReach() {
+    return Number(usesVertexRoute() && options.vertexAntistep) + Number(usesVertexSides());
+  }
+
+  function axisPoint(branch, at = frame) {
+    const point = isVertical() ? {center: horizontalCenter(), top: branch.column} : {center: branch.column, top: 0};
+    return vertexStepPoint(point, at);
   }
 
   function lowerPoint(upper) {
@@ -1267,16 +1346,25 @@
     return {center, top};
   }
 
-  function passAt(upper, lower = lowerPoint(upper)) {
+  function drawRhomb(upper, lower) {
     buildPass(upper.center, lower.center, options.buildMode, upper.top, lower.top);
+  }
+
+  function passAt(upper, lower = lowerPoint(upper)) {
+    if (!usesVertexSides()) {
+      drawRhomb(upper, lower);
+      return;
+    }
+    simultaneousPasses(offsetPass(upper, -1), offsetPass(upper, 1),
+      offsetPass(lower, -1), offsetPass(lower, 1), drawRhomb);
   }
 
   // Both tips read the same pre-frame field. Save the rows touched by the
   // first pass, then combine its XOR or AND contribution with the second.
-  function simultaneousPasses(first, second) {
-    const lower = lowerPoint(first);
-    if (first.center === second.center && first.top === second.top) {
-      passAt(first, lower);
+  function simultaneousPasses(first, second, lower = lowerPoint(first), secondLower = lowerPoint(second), draw = passAt) {
+    if (first.center === second.center && first.top === second.top &&
+        lower.center === secondLower.center && lower.top === secondLower.top) {
+      draw(first, lower);
       return;
     }
     const {W, val} = field;
@@ -1286,8 +1374,9 @@
     const top = Math.min(first.top, lower.top + depth);
     const rows = rhombRows();
     const bottom = Math.max(first.top + depth, lower.top + rows);
-    const narrow = narrowHorizontal();
+    const narrow = foldsPassHorizontally();
     const narrowHeight = narrowVertical();
+    const sidePadding = draw === passAt && usesVertexSides() ? 1 : 0;
     const saved = narrowHeight ? [{start: 0, data: val.slice()}] : [];
     for (let row = top; !narrowHeight && row < bottom; row++) {
       const upperRow = row - first.top;
@@ -1303,6 +1392,8 @@
         right = Math.max(right, lower.center + radius);
       }
       if (left > right) continue;
+      left -= sidePadding;
+      right += sidePadding;
       if (narrow && (left < 0 || right >= W)) {
         left = 0;
         right = W - 1;
@@ -1310,7 +1401,7 @@
       const start = row * W + Math.max(0, left);
       saved.push({start, data: val.slice(start, row * W + Math.min(W, right + 1))});
     }
-    passAt(first, lower);
+    draw(first, lower);
     for (const {start, data} of saved) {
       for (let i = 0; i < data.length; i++) {
         const old = data[i], next = val[start + i];
@@ -1319,7 +1410,7 @@
         else data[i] = old >= 0 && parity ? old ^ next ^ inversion : next;
       }
     }
-    passAt(second);
+    draw(second, secondLower);
     for (const {start, data} of saved) {
       for (let i = 0; i < data.length; i++) {
         if (data[i] >= 0) val[start + i] = MAYATNIK.accumulateBit(val[start + i], data[i], mode);
@@ -1345,7 +1436,7 @@
         return vertical && (twoTracks || !split) ? Math.max(-delta, delta - 1) : Math.abs(delta);
       };
       const reach = twoTracks ? Math.max(nextReach(upper), nextReach(branches[0])) : nextReach(upper);
-      growFieldToReach(vertical ? null : reach, vertical ? reach : null);
+      growFieldToReach(vertical ? null : reach + vertexSideReach(), vertical ? reach : null);
     }
     const first = vertical ? verticalFirst() : horizontalMargin();
     const positions = openAxis ? null : vertical ? verticalPositions() : field.W - 2 * first;
@@ -1390,7 +1481,7 @@
       dy = y * radius;
     }
     if (openWidth || openFieldHeight) {
-      growFieldToReach(openWidth ? Math.abs(dx) : null, openFieldHeight ? Math.abs(dy) : null);
+      growFieldToReach(openWidth ? Math.abs(dx) + vertexSideReach() : null, openFieldHeight ? Math.abs(dy) : null);
     }
     if (spiralStep) {
       spiral.x = dx;
@@ -1410,8 +1501,9 @@
       top: openFieldHeight ? top : firstRow + MayatnikEdgeFlow.mapColumn(top - firstRow, verticalPositions(), !routeWrapY)
     };
     jointPoints[frame % 2] = point;
-    column = point.center;
-    passAt(point);
+    const placed = vertexStepPoint(point, frame);
+    column = placed.center;
+    passAt(placed);
     frame++;
     return false;
   }
@@ -1856,16 +1948,22 @@
     const vertical = isVertical();
     const mode = vertical ? verticalMotion.value : horizontalMode();
     const split = (isHorizontal() && splitAxis("x")) || (vertical && splitAxis("y"));
-    const active = frame ? (frame - 1) % 2 : 0;
+    const last = Math.max(0, frame - 1);
+    const active = last % 2;
+    const lastForBranch = i => Math.max(0, last - Number(i !== active));
+    const sides = points => usesVertexSides()
+      ? points.flatMap(point => [offsetPass(point, -1), offsetPass(point, 1)]) : points;
     if (!isJoint() && split && (mode === "sync" || mode === "inward")) {
-      return [{...axisPoint(branches[1]), half: "upper"}, {...axisPoint(branches[0]), half: "lower"}];
+      return sides([{...axisPoint(branches[1], last), half: "upper"}, {...axisPoint(branches[0], last), half: "lower"}]);
     }
     let points;
-    if (isJoint()) points = all ? jointPoints : [jointPoints[active]];
-    else if (mode === "double" || mode === "inward") points = branches.map(axisPoint);
-    else if (mode === "pendulum") points = (all ? branches : [branches[active]]).map(axisPoint);
-    else points = [axisPoint(branches[1])];
-    return split ? points.flatMap(point => [{...point, half: "upper"}, {...lowerPoint(point), half: "lower"}]) : points;
+    if (isJoint()) points = all ? jointPoints.map((point, i) => vertexStepPoint(point, lastForBranch(i)))
+      : [vertexStepPoint(jointPoints[active], last)];
+    else if (mode === "double" || mode === "inward") points = branches.map(branch => axisPoint(branch, last));
+    else if (mode === "pendulum") points = all ? branches.map((branch, i) => axisPoint(branch, lastForBranch(i)))
+      : [axisPoint(branches[active], last)];
+    else points = [axisPoint(branches[1], last)];
+    return sides(split ? points.flatMap(point => [{...point, half: "upper"}, {...lowerPoint(point), half: "lower"}]) : points);
   }
 
   function matchingPositionBlock(row, col, first, second) {
@@ -2938,7 +3036,7 @@
     const formatRow = row => formatter.format(rowOffset +
       (narrowVertical() ? MayatnikEdgeFlow.mapColumn(row, field.H, !routeWrapY) : row));
     if (isJoint()) {
-      const point = jointPoints[(frame - 1) % 2];
+      const point = vertexStepPoint(jointPoints[(frame - 1) % 2], frame - 1);
       return " · " + routeNames[jointRoute?.value || "cw"] + " · вершина: столбец " +
         formatter.format(point.center + columnOffset) + ", строка " + formatRow(point.top);
     }
@@ -3555,7 +3653,7 @@
 
   function knownGifCycle(wrap, reverse) {
     // Reversing at contact turns both branches before either reaches a side.
-    if (!options.singleMiddleRow && !options.lowerPairXor && !options.zeroBottomTip && !alternatesDirection() &&
+    if (!options.singleMiddleRow && !options.lowerPairXor && !options.zeroBottomTip && !alternatesDirection() && !usesVertexRoute() &&
         ["xor", "and"].includes(options.buildMode) &&
         (legacyHorizontalEdges || reverse) && ["2", "4"].includes(width.value) &&
         !isVertical() && horizontalMode() === "pendulum" && !splitAxis("x")) {
@@ -3652,14 +3750,15 @@
   function routePhase() {
     if (!isJoint()) {
       const mode = isVertical() ? verticalMotion.value : horizontalMode();
-      return mode === "pendulum" || alternatesDirection() ? frame % 2 : 0;
+      const parity = mode === "pendulum" || alternatesDirection() || (usesVertexRoute() && options.vertexAntistep) ? frame % 2 : 0;
+      return usesVertexRoute() ? parity + "/" + vertexCorner(options.vertexRoute, frame) : parity;
     }
     const radius = Math.floor((frame - 1) / 4) + 1;
     const columns = field.W - 2 * horizontalMargin();
     const rows = verticalPositions();
     const px = routeWrap ? columns : Math.max(1, 2 * (columns - 1));
     const py = routeWrapY ? rows : Math.max(1, 2 * (rows - 1));
-    return [frame % 4, radius % px, radius % py].join("/");
+    return [frame % 4, radius % px, radius % py, vertexCorner(options.vertexRoute, frame)].join("/");
   }
 
   async function findGifCycle(job) {
@@ -3707,7 +3806,7 @@
     else if (mode === "pendulum") reach = Math.ceil(steps / 2);
     else if (mode === "inward") reach += isVertical() ? depth : 2 * depth - 1;
     const {W, H} = field;
-    const columns = openFieldWidth ? Math.max(W, Math.min(unlimitedSizeLimit(H), 2 * (reach + depth - 1) + 1)) : W;
+    const columns = openFieldWidth ? Math.max(W, Math.min(unlimitedSizeLimit(H), 2 * (reach + depth - 1 + vertexSideReach()) + 1)) : W;
     const rows = openFieldHeight ? Math.max(H, Math.min(unlimitedSizeLimit(W), 2 * (reach + depth) + 1)) : H;
     return fullFieldBounds(columns, rows);
   }
@@ -3887,7 +3986,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "125");
+      url.searchParams.set("v", "126");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4258,7 +4357,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "125");
+      url.searchParams.set("v", "126");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground}));
       url.hash = hash.toString();
@@ -4556,7 +4655,7 @@
     play.setAttribute("aria-pressed", String(moving));
     if (playIcon) playIcon.textContent = moving ? "⏸" : "▶";
     if (playLabel) playLabel.textContent = moving ? "Пауза" : "Пуск";
-    const noMotion = !isHorizontal() && !isVertical();
+    const noMotion = !isHorizontal() && !isVertical() && !usesVertexRoute();
     const resizing = !!fieldResize;
     stepButton.disabled = resizing || noMotion || (hubFour ? seekTarget ?? frame : frame) === maxFrame;
     backButton.disabled = resizing || (seekTarget ?? frame) === 0;
@@ -4870,7 +4969,7 @@
     place(top, size.closest(".romb-size-group"), byId("romb-view-group") || enter,
       byId("romb-field-view-group"), squareButton?.closest(".romb-zoom-group"), exit, pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
-      byId("romb-route-group"), byId("romb-edge-group"));
+      byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"));
     place(display, byId("romb-paint-group"), byId("romb-gif-controls"));
     place(playback, play.closest(".romb-run-steps"));
     place(timeline, frameControl);
@@ -4990,7 +5089,7 @@
   function togglePlay() {
     if (fieldResize) return;
     if (hubFour) return toggleHubPlayback(playDirection);
-    if (!isHorizontal() && !isVertical()) return;
+    if (!isHorizontal() && !isVertical() && !usesVertexRoute()) return;
     if (frame === maxFrame) return;
     if (playing || pending) {
       stop();
@@ -5144,6 +5243,22 @@
   for (const input of [...diagonalPalette, ...contourPalette]) input.addEventListener("change", updateContourView);
   squareButton?.addEventListener("click", () => toggleSquare());
   for (const [button, key] of [[singleMiddleRowButton, "singleMiddleRow"], [alternateDirectionButton, "alternateXor"]]) {
+    button.addEventListener("click", () => {
+      options[key] = !options[key];
+      save();
+      reset();
+    });
+  }
+  for (const button of vertexRouteButtons) {
+    button.addEventListener("click", () => {
+      const route = button.dataset.rombVertexRoute;
+      if (route === options.vertexRoute) return;
+      options.vertexRoute = route;
+      save();
+      reset();
+    });
+  }
+  for (const [button, key] of [[vertexAntistepButton, "vertexAntistep"], [vertexBothSidesButton, "vertexBothSides"]]) {
     button.addEventListener("click", () => {
       options[key] = !options[key];
       save();
