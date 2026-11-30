@@ -35,7 +35,7 @@
   function save() { try { localStorage.setItem(key,JSON.stringify(state)); } catch { /* Optional preferences. */ } }
   function send(view,message,transfer=[]) { if(view.hasAttribute('src')) view.contentWindow?.postMessage(message,targetOrigin,transfer); }
   function sourceUrl(feed=false) {
-    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','188');
+    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','189');
     if(feed) url.searchParams.set('triangleLayer','1');
     else {
       url.searchParams.set('startFrame','500');
@@ -271,26 +271,17 @@
     send(rhomb,{type:'zerk-hub-view',zen});
   }
   const zoomReadout = document.getElementById('hubSceneZoomValue');
-  let zoomLabel = '', zoomButton = null;
-  function showZoom(button) {
-    zoomButton = button;
+  let zoomLabel = '';
+  function updateZoomReadout() {
     zoomReadout.textContent = zoomLabel;
-    zoomReadout.style.top = (button.offsetTop + button.offsetHeight/2) + 'px';
+    const [numerator,denominator] = zoomLabel.split('/').map(Number);
+    zoomReadout.dataset.reduced = String(numerator < denominator);
     zoomReadout.hidden = !zoomLabel;
-    send(rhomb, {type:'zerk-hub-zoom-request'});
-  }
-  function hideZoom(button) {
-    if (button.matches(':hover, :focus-visible')) return;
-    zoomButton = null;
-    zoomReadout.hidden = true;
+    zoomReadout.setAttribute('aria-label', 'Масштаб ' + zoomLabel);
   }
   for(const button of document.querySelectorAll('#hubSceneViewButtons button')) {
     if (button.dataset.hubView !== 'zen') {
       button.setAttribute('aria-describedby', 'hubSceneZoomValue');
-      button.addEventListener('pointerenter', () => showZoom(button));
-      button.addEventListener('pointerleave', () => hideZoom(button));
-      button.addEventListener('focus', () => showZoom(button));
-      button.addEventListener('blur', () => hideZoom(button));
     }
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 44 44');svg.setAttribute('aria-hidden','true');
     for(const points of ['22,1 43,22 22,43 1,22','22,5 39,22 22,39 5,22']){const p=document.createElementNS(svg.namespaceURI,'polygon');p.setAttribute('points',points);svg.append(p);}button.prepend(svg);
@@ -389,8 +380,7 @@
     if(event.data?.type==='zerk-hub-zoom-value') {
       if (typeof event.data.label !== 'string' || !/^\d+\/[1-9]\d*$/.test(event.data.label)) return;
       zoomLabel = event.data.label;
-      zoomReadout.textContent = zoomLabel;
-      zoomReadout.hidden = !zoomButton;
+      updateZoomReadout();
       return;
     }
     if(event.data?.type==='zerk-hub-crop-shortcut'){cropShortcutAvailable=event.data.available===true;return;}

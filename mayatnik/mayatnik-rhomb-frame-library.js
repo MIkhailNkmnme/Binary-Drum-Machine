@@ -333,7 +333,7 @@
       records = [...merged.values()].sort((a, b) => b.savedAt - a.savedAt);
       render();
       onChange(records.flatMap(record => {
-        try { checkMetadata(record.metadata, validate); return [record.metadata]; } catch (_) { return []; }
+        try { checkMetadata(record.metadata, validate); return [{...record.metadata, libraryId:record.id}]; } catch (_) { return []; }
       }));
     }
     async function removeRecord(record) {

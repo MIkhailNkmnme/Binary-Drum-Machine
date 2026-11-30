@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.188 */
+/* Ромбовый Маятник v0.189 */
 (() => {
   "use strict";
 
@@ -116,6 +116,7 @@
   const vertexOverlay = byId("romb-vertex-overlay");
   let showVertexFlash = false, showVertexOutline = false, vertexFlashFrame = -1, vertexFlashRaf = 0, vertexFlashView = null;
   let vertexFlashes = [], libraryMarkers = [], libraryMarkerKey = "";
+  let frameLibrary, libraryJump;
   const libraryMarks = document.createElement("span");
   libraryMarks.className = "romb-library-marks";
   libraryMarks.setAttribute("aria-hidden", "true");
@@ -1138,6 +1139,7 @@
         : key === "x" ? "Горизонтальный ход половин или целого ромба" : "Вертикальный ход половин или целого ромба";
     }
     if (byId("romb-route-group")) byId("romb-route-group").hidden = !both;
+    if (hubScene) size.disabled = !!recording || !!liveRecorder?.active || !!fieldResize;
     syncSelectPickers(both);
     verticalWrapButton?.setAttribute("aria-pressed", String(!openFieldHeight && currentWrapY()));
     if (verticalWrapButton) verticalWrapButton.disabled = !isVertical() || openFieldHeight;
@@ -3911,12 +3913,51 @@
     }
   }
 
+  function mountLibraryMarkerJump(track) {
+    const button = document.createElement("button");
+    button.type = "button"; button.className = "romb-library-jump"; button.hidden = true;
+    button.innerHTML = '<svg viewBox="0 0 28 28" aria-hidden="true"><path class="romb-library-jump-back" d="M14 1 27 14 14 27 1 14Z"/><path d="M14 1 27 14 14 27 1 14Z M14 5 23 14 14 23 5 14Z"/></svg>';
+    track.append(button); libraryJump = button;
+    track.addEventListener("pointermove", event => {
+      if (button.contains(event.target) || document.activeElement === button) return;
+      if (event.buttons || recording || liveRecorder?.active || fieldResize) { button.hidden = true; return; }
+      const rect = frameSlider.getBoundingClientRect();
+      const first = Number(frameSlider.min), last = Number(frameSlider.max);
+      const width = frameSlider.clientWidth, localX = (event.clientX-rect.left)*width/Math.max(1,rect.width);
+      let nearest, nearestX, distance = 9;
+      for (const item of libraryMarkers) {
+        if (!item.id || item.frame < first || item.frame > last) continue;
+        const x = sliderThumbX(width,100*(item.frame-first)/Math.max(1,last-first));
+        const delta = Math.abs(x-localX);
+        if (delta < distance) { nearest = item; nearestX = x; distance = delta; }
+      }
+      button.hidden = !nearest;
+      if (!nearest) return;
+      button.dataset.libraryId = nearest.id;
+      button.style.left = nearestX + "px";
+      button.title = "Открыть сохранённый кадр " + formatter.format(nearest.frame);
+      button.setAttribute("aria-label",button.title);
+    });
+    track.addEventListener("pointerleave", () => { if (document.activeElement !== button) button.hidden = true; });
+    button.addEventListener("blur", () => { if (!track.matches(":hover")) button.hidden = true; });
+    button.addEventListener("pointerdown", event => event.stopPropagation());
+    button.addEventListener("click", async event => {
+      event.stopPropagation();
+      const id = button.dataset.libraryId;
+      if (!id || !frameLibrary || recording || liveRecorder?.active || fieldResize) return;
+      button.disabled = true;
+      try { await frameLibrary.open(id); }
+      finally { button.disabled = false; button.hidden = true; frameSlider.focus({preventScroll:true}); }
+    });
+  }
+
   function syncLibraryMarkers() {
     const first = Number(frameSlider.min), last = Number(frameSlider.max);
     const tracks = frameControls.map(control => control.querySelector(".romb-frame-track")).filter(Boolean);
-    const key = JSON.stringify([first,last,tracks.map(track => track.clientWidth),libraryMarkers.map(item => item.frame)]);
+    const key = JSON.stringify([first,last,tracks.map(track => track.clientWidth),libraryMarkers.map(item => [item.id,item.frame])]);
     if (key === libraryMarkerKey) return;
     libraryMarkerKey = key;
+    if (libraryJump) libraryJump.hidden = true;
     const marks = [...new Set(libraryMarkers.map(item => item.frame))].filter(n => n >= first && n <= last);
     for (const track of tracks) {
       const holder = track.querySelector(".romb-library-marks");
@@ -4202,7 +4243,7 @@
       const name = title + " · " + label;
       if (entry.name === name) continue;
       entry.name = name;
-      summary.querySelector(".gz-nm").textContent = picker.dataset.fixedLabel || label;
+      summary.querySelector(".gz-nm").textContent = picker.dataset.fixedLabel || ((hubScene && select === size ? "Поле · " : "") + label);
       summary.title = name;
       summary.setAttribute("aria-label", name);
       for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.value === option.value));
@@ -4327,7 +4368,9 @@
     const form = axis && byId("romb-size-fraction")?.content.firstElementChild.cloneNode(true);
     const position = mountPickerPopup(picker, summary, list, {fieldTarget: container === root ? fieldStage : combinedCanvas});
     const editFraction = form ? mountFractionEditor(picker, summary, form, axis, position) : null;
-    const choices = Array.from(select.options, option => {
+    const availableOptions = Array.from(select.options).filter(option =>
+      !(hubScene && select === size) || [1024,2048,4096].includes(Number(option.value)));
+    const choices = availableOptions.map(option => {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "gz-hx";
@@ -5634,7 +5677,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "188");
+      url.searchParams.set("v", "189");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -7267,6 +7310,14 @@
     document.documentElement.classList.add("romb-hub-scene");
     const controls = byId("romb-hub-scene-controls");
     const groups = byId("romb-hub-groups");
+    const hubSizePicker = root.querySelector('[data-romb-picker="romb-size"]');
+    groups.querySelector('[data-romb-group="view"] .romb-group-title').after(hubSizePicker);
+    mountSelectPicker(groups, '[data-romb-picker="romb-size"]', size, "Размер поля, N", value => {
+      if (recording || liveRecorder?.active || fieldResize || size.value === value) return;
+      resumeHubScene = false;
+      size.value = value;
+      size.dispatchEvent(new Event("change", {bubbles:true}));
+    });
     moveZoomToView(groups.querySelector('[data-romb-group="view"]'));
     groups.querySelector('[data-romb-group="view"]').append(byId("romb-vertex-flash-controls"));
     const triangleToggle = document.createElement("button");
@@ -7318,6 +7369,7 @@
     frameSlider.before(frameProgress);
     const frameTrack = frameSlider.parentElement;
     frameDecoration = mountSliderOutline(frameSlider);
+    mountLibraryMarkerJump(frameTrack);
     for (const [direction, sourceButton, label] of [["back",backButton,"Шаг назад"],["forward",stepButton,"Шаг вперёд"]]) {
       const zone = document.createElement("button");
       zone.type = "button"; zone.className = "romb-frame-zone"; zone.dataset.direction = direction;
@@ -7599,17 +7651,17 @@
   updateSpeed();
   reset(referenceFrame ? undefined : sharedScene);
   if (hasFrameLibrary) {
-    const library = window.MayatnikRhombFrameLibrary.mount({
+    frameLibrary = window.MayatnikRhombFrameLibrary.mount({
       saveButton: byId("romb-frame-library-save"), loadButton: byId("romb-frame-library-load"),
       capture: captureLibraryFrame, validate: validateLibraryFrame, restore: openLibraryFrame,
       onChange: metadata => {
         libraryMarkers = metadata.filter(item => item.source === (hubScene ? "hub" : "rhomb"))
-          .map(item => ({frame:item.scene.frame})).filter(item => item.frame <= maxFrame);
+          .map(item => ({id:item.libraryId, frame:item.scene.frame})).filter(item => item.frame <= maxFrame);
         libraryMarkerKey = "";
         syncFrameSlider();
       }
     });
-    if (referenceFrame) library.open(referenceFrame);
+    if (referenceFrame) frameLibrary.open(referenceFrame);
     byId("romb-frame-library-save").disabled = false;
     byId("romb-frame-library-load").disabled = false;
   }
