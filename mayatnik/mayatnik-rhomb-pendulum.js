@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.147 */
+/* Ромбовый Маятник v0.148 */
 (() => {
   "use strict";
 
@@ -250,6 +250,7 @@
   let frameRequest = 0;
   let pendingSharedView = null;
   let playing = false;
+  let adjacentLoop = null;
   let playDirection = 1;
   let pending = 0;
   let nextBatchAt = 0;
@@ -1502,7 +1503,7 @@
       patternPainter = null;
       updateCheckpointBudget();
     }
-    if (checkpointLimit && frame % checkpointInterval === 0 && !checkpoints.has(frame)) {
+    if (checkpointLimit && (adjacentLoop || frame % checkpointInterval === 0) && !checkpoints.has(frame)) {
       if (checkpoints.size === checkpointLimit) checkpoints.delete(checkpoints.keys().next().value);
       checkpoints.set(frame, {bits: field.val.slice(), width: field.W, height: field.H, firstPaintedRow, endPaintedRow, branches: branches.map(item => ({...item})),
         jointPoints: jointPoints.map(point => ({...point})), spiral: {...spiral}, column, routeWrap, routeWrapY, routeReverse});
@@ -1783,8 +1784,8 @@
     frame = at;
   }
 
-  function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0) {
-    stop();
+  function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false) {
+    if (!keepPlayback) stop();
     fieldError = "";
     patternMarks = null;
     if (cycle) cycle.lap = lap;
@@ -4466,7 +4467,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "150");
+      url.searchParams.set("v", "151");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4865,7 +4866,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "150");
+      url.searchParams.set("v", "151");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -5191,6 +5192,13 @@
     }
     const noMotion = !isHorizontal() && !isVertical() && !usesVertexRoute();
     const resizing = !!fieldResize;
+    const loopButton = byId("romb-adjacent-loop");
+    if (loopButton) {
+      loopButton.disabled = resizing || noMotion;
+      loopButton.setAttribute("aria-pressed", String(!!adjacentLoop));
+      loopButton.title = adjacentLoop ? "Остановить переключение соседних кадров" : "Туда-сюда: кадр +1, затем −1 по кругу";
+      loopButton.setAttribute("aria-label", loopButton.title);
+    }
     stepButton.disabled = resizing || noMotion || (hubFour ? seekTarget ?? frame : frame) === maxFrame;
     backButton.disabled = resizing || (seekTarget ?? frame) === 0;
     play.disabled = resizing || noMotion || (!moving && frame === (hubFour && playDirection < 0 ? 0 : maxFrame));
@@ -5212,6 +5220,7 @@
   function stop() {
     if (layerWaiting || layerCommit) invalidateLayerFrame();
     playing = false;
+    adjacentLoop = null;
     pending = 0;
     seekTarget = null;
     syncTransport();
@@ -5245,7 +5254,16 @@
     const committingLayers = layerCommit;
     layerCommit = false;
     if (committingLayers) nextBatchAt = now + delay;
-    if (!committingLayers && playing && !pending && now >= nextBatchAt) pending = playDirection < 0 ? -Math.min(frame, stepCount()) : stepCount();
+    if (!committingLayers && playing && !pending && now >= nextBatchAt) {
+      if (adjacentLoop) {
+        const target = adjacentLoop.next;
+        adjacentLoop.next = target === adjacentLoop.lower ? adjacentLoop.lower + 1 : adjacentLoop.lower;
+        const period = cycle?.period || 0;
+        const lap = period ? Math.max(0, Math.floor((target - cycle.start) / period)) : 0;
+        seek(target - period * lap, lap, true);
+        nextBatchAt = now + delay;
+      } else pending = playDirection < 0 ? -Math.min(frame, stepCount()) : stepCount();
+    }
     if (!committingLayers && pending) {
       const deadline = performance.now() + 10;
       const reversing = pending < 0;
@@ -5273,7 +5291,7 @@
         seekTarget = null;
         nextBatchAt = now + delay;
       }
-      if (frame === boundary) {
+      if (frame === boundary && !adjacentLoop) {
         stop();
         announcePosition();
       } else if (!playing && !pending) {
@@ -5286,7 +5304,7 @@
       }
     }
     const preparingHubScene = resumeHubScene && seekTarget !== null;
-    if (!fieldResize && dirty && !preparingHubScene && !(hubFour && playing && pending) &&
+    if (!fieldResize && dirty && !preparingHubScene && !(hubFour && playing && pending) && !(adjacentLoop && pending) &&
         !colorPickers.some(({picker}) => picker.open)) {
       dirty = false;
       paint();
@@ -5632,6 +5650,7 @@
   });
 
   function beginPlayback(direction) {
+    adjacentLoop = null;
     playDirection = direction;
     playing = true;
     nextBatchAt = 0;
@@ -5654,7 +5673,7 @@
     if (fieldResize) return;
     if (hubFour) return toggleHubPlayback(playDirection);
     if (!isHorizontal() && !isVertical() && !usesVertexRoute()) return;
-    if (frame === maxFrame) return;
+    if (frame === maxFrame && !playing && !pending) return;
     if (playing || pending) {
       stop();
       announcePosition();
@@ -6321,14 +6340,34 @@
     }
     byId("romb-reset").setAttribute("aria-label", "Сброс");
     byId("romb-reset").title = "Сброс";
-    speed.closest(".romb-frame-speed").after(byId("romb-reset"));
+    const loopButton = document.createElement("button");
+    loopButton.type = "button";
+    loopButton.id = "romb-adjacent-loop";
+    loopButton.className = "romb-transport-diamond";
+    loopButton.innerHTML = '<span aria-hidden="true">↔</span>';
+    loopButton.addEventListener("click", () => {
+      if (fieldResize) return;
+      if (adjacentLoop) { stop(); announcePosition(); redraw(); return; }
+      if (!isHorizontal() && !isVertical() && !usesVertexRoute()) return;
+      stop();
+      const current = frame + (cycle?.period ? cycle.lap * cycle.period : 0);
+      const lower = frame === maxFrame ? Math.max(0, current - 1) : current;
+      adjacentLoop = {lower, next:current === lower ? lower + 1 : lower};
+      playDirection = 1; playing = true; nextBatchAt = 0;
+      syncTransport(); schedule();
+    });
+    speed.closest(".romb-frame-speed").after(loopButton);
     groups.append(byId("romb-live-controls"));
     mountPatternColorPickers(groups);
     window.MayatnikRhombGroups?.mount([...groups.children], "romb-groups-hub");
     const footerBrand = document.createElement("div");
     footerBrand.id = "romb-hub-watermark";
     window.ZerkaliusWatermark.mount(footerBrand, "РОМБ-МАЯТНКЪ", true);
-    controls.append(frameLabel, frameControl, footerBrand);
+    const afterBrand = document.createElement("div");
+    afterBrand.id = "romb-hub-after-brand";
+    afterBrand.append(byId("romb-reset"), frameLabel);
+    controls.append(frameControl, footerBrand, afterBrand);
+    syncTransport();
     controls.hidden = false;
     const fieldBackgroundButton = byId("romb-hub-field-background");
     const fieldBackgroundKey = "zerk_hub_rhomb_field_background";
