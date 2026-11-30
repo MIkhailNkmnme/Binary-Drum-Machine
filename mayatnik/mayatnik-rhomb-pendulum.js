@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.187 */
+/* Ромбовый Маятник v0.188 */
 (() => {
   "use strict";
 
@@ -2197,7 +2197,13 @@
       button.disabled = !!liveRecorder?.active;
     }
     for (const button of document.querySelectorAll("[data-video-guide]")) {
-      button.setAttribute("aria-pressed",String(view.gifCrop.enabled && videoGuides.has(button.dataset.videoGuide)));
+      const format = videoFormats.find(item => item.id === button.dataset.videoGuide);
+      const enabled = view.gifCrop.enabled && videoGuides.has(format.id);
+      button.setAttribute("aria-pressed",String(enabled));
+      button.style.setProperty("--guide-color",format.color);
+      const label = format.label + " · " + format.width + " × " + format.height + " — рамка " + (enabled ? "включена; нажмите, чтобы скрыть" : "выключена; нажмите, чтобы показать");
+      button.title = label;
+      button.setAttribute("aria-label",label);
     }
   }
 
@@ -5628,7 +5634,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "187");
+      url.searchParams.set("v", "188");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
