@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.202</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.203</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -29,14 +29,14 @@
   <script defer src="mayatnik-cell-area.js?v=658"></script>
   <script defer src="mayatnik-rhomb-area-fill.js?v=005"></script>
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
-  <script defer src="mayatnik-rhomb-pattern-colors.js?v=019"></script>
+  <script defer src="mayatnik-rhomb-pattern-colors.js?v=020"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=092"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
   <script defer src="../_js/zerkalius-watermark.js?v=009"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=202"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=203"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -410,6 +410,11 @@
     .romb-color-pair .romb-color-picker > .gz-half.gz-h1 {
       clip-path: polygon(1px 0, calc(100% - var(--gz-n)) 0, 100% 50%, calc(100% - var(--gz-n)) 100%, 9px 100%);
     }
+    #romb-adjacent-fill-controls > button {
+      width:calc(100% + 4px); height:var(--gz-h);
+      clip-path:polygon(0 50%,var(--gz-n) 0,calc(100% - 8px) 0,100% 100%,var(--gz-n) 100%);
+    }
+    #romb-adjacent-fill-controls > .romb-color-picker { justify-self:end; }
     .romb-color-swatch {
       display: inline-block; flex: 0 0 11px; width: 11px; height: 11px; box-sizing: border-box;
       border: 1px solid var(--muted); border-radius: 50%;
@@ -1285,7 +1290,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.202</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.203</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1536,6 +1541,16 @@
           <input id="romb-pattern-one" type="hidden" value="#ffe184">
           <input id="romb-pattern-zero" type="hidden" value="#a55383">
 
+        </div>
+        <div id="romb-adjacent-fill-controls" class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair" role="group" aria-label="Заливка неокрашенных соседей">
+          <button type="button" id="romb-adjacent-fill" class="gz-half gz-h0" aria-pressed="false"
+            title="Залить неокрашенные области одинаковых битов, прилегающие к уже раскрашенным. Правило соприкосновения — в списке Область."
+            aria-label="Заливка неокрашенных соседей"><span class="gz-nm">Соседи</span></button>
+          <details class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-adjacent-color>
+            <summary class="gz-half gz-h1" title="Цвет заливки соседей" aria-label="Цвет заливки соседей"><span class="romb-color-swatch" aria-hidden="true"></span></summary>
+            <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет заливки соседей"></div>
+          </details>
+          <input id="romb-adjacent-fill-color" type="hidden" value="#000000">
         </div>
       </div>
       <div class="romb-control-group romb-strobe-group" data-romb-group="strobe" id="romb-strobe-group" role="group" aria-label="Стробоскоп">

@@ -1,4 +1,4 @@
-/* Раскраска Ромбового Маятника v0.019 */
+/* Раскраска Ромбового Маятника v0.020 */
 (() => {
   "use strict";
 
@@ -307,7 +307,50 @@
       return transitionColors;
     }
 
-    return {update, axisContactsAfterGaps, symmetricTransitions, centralAxis};
+    function unpaintedNeighbours(values, mode, firstRow, paintedAt) {
+      const painted = new Uint8Array(marks.length);
+      const filled = new Uint8Array(marks.length);
+      const contains = (bits, c, r) => areaMarked(bits, r * W + c, c, W, sourceWidth);
+      const setCopies = (bits, c, r) => {
+        for (let copy = c % sourceWidth; copy < W; copy += sourceWidth) {
+          const index = r * W + copy;
+          bits[index >> 3] |= 1 << (index & 7);
+        }
+      };
+      // Freeze the source mask: this fill cannot seed a second wave into another bit.
+      let anyPainted = false;
+      for (let r = firstRow; r < H; r++) for (let c = 0; c < W; c++) {
+        const bit = valueAt(values, c, r);
+        if (bit >= 0 && paintedAt(c, r, bit)) { setCopies(painted, c, r); anyPainted = true; }
+      }
+      if (!anyPainted) return {has: () => false};
+      const connectivity = mode === "patterns" ? "corners" : mode;
+      const spread = regionPainter(values, connectivity, firstRow, (c, r) => {
+        if (contains(painted, c, r) || contains(filled, c, r)) return false;
+        setCopies(filled, c, r);
+        return true;
+      }, true);
+      const move = (cell, dx, dy) => {
+        const c = cell.c + dx, r = cell.r + dy;
+        return c >= 0 && c < W && r >= firstRow && r < H ? {c, r} : null;
+      };
+      for (let r = firstRow; r < H; r++) for (let c = 0; c < W; c++) {
+        const bit = valueAt(values, c, r);
+        if (bit < 0 || contains(painted, c, r) || contains(filled, c, r)) continue;
+        let touching = false;
+        window.MayatnikCellArea.select({
+          seed: {c, r}, bit, mode: connectivity === "bit" ? "sides" : connectivity,
+          topology: "square", move, match: cell => valueAt(values, cell.c, cell.r) === bit,
+          flood: ({seed, neighbours}) => neighbours(seed, cell => {
+            if (contains(painted, cell.c, cell.r)) touching = true;
+          })
+        });
+        if (touching) spread(c, r, bit);
+      }
+      return {has: index => hasMark(filled, index)};
+    }
+
+    return {update, axisContactsAfterGaps, symmetricTransitions, unpaintedNeighbours, centralAxis};
   }
 
   window.MayatnikRhombPatternColors = {create, areaMarked, transitionColor};
