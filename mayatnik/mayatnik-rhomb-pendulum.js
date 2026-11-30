@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.159 */
+/* Ромбовый Маятник v0.160 */
 (() => {
   "use strict";
 
@@ -116,6 +116,13 @@
   const vertexOrders = {ordinary: [0], cw: [0, 1, 3, 2], ccw: [0, 2, 3, 1], lower: [1, 2]};
   const triangleVertexOrders = {cw: [0, 1, 2], ccw: [0, 2, 1]};
   const patternPalette = byId("romb-pattern-palette");
+  const patternMode = byId("romb-pattern-mode");
+  const patternBasicButton = byId("romb-pattern-colors");
+  const patternThirdButton = byId("romb-pattern-colors-three");
+  const patternAxisColor = byId("romb-pattern-axis-color");
+  const patternAxisPicker = byId("romb-pattern-axis-picker");
+  const axisPattern = 3;
+  let patternThirdMode = false;
   const patternArea = byId("romb-pattern-area");
   const patternExcludeTopButton = byId("romb-pattern-exclude-top");
   const patternSkipRowsInput = byId("romb-pattern-skip-rows");
@@ -150,7 +157,6 @@
     joinRight: byId("romb-join-right"),
     reverseAtContact: byId("romb-reverse-contact"),
     markRepeats: byId("romb-mark-repeats"),
-    patternColors: byId("romb-pattern-colors"),
     patternOnly: byId("romb-pattern-only"),
     patternTransitions: byId("romb-pattern-transitions"),
     counterStep: byId("romb-counter-step")
@@ -465,6 +471,9 @@
         if (typeof tone === "string" && /^#[0-9a-f]{6}$/i.test(tone)) input.value = tone;
       });
     }
+    patternThirdMode = saved.patternThirdMode === true;
+    patternAxisColor.value = typeof saved.patternAxisColor === "string" && /^#[0-9a-f]{6}$/i.test(saved.patternAxisColor)
+      ? saved.patternAxisColor : patternAxisColor.defaultValue;
     bitPalette.forEach((input, bit) => {
       const tone = saved.bitPalette?.[bit];
       input.value = typeof tone === "string" && /^#[0-9a-f]{6}$/i.test(tone) ? tone : input.defaultValue;
@@ -545,6 +554,7 @@
       jointRoute: jointRoute?.value || "cw", rememberedModes: {...rememberedModes},
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
+      patternThirdMode, patternAxisColor: patternAxisColor.value,
       bitPalette: bitPalette.map(input => input.value),
       areaFillThreshold, areaFillPalette: areaFillPalette?.value,
       transitionPalette: transitionPalette.map(input => input.value),
@@ -955,6 +965,9 @@
       if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
     }
     patternPalette.hidden = !options.patternColors;
+    patternBasicButton.setAttribute("aria-pressed", String(options.patternColors && !patternThirdMode));
+    patternThirdButton.setAttribute("aria-pressed", String(options.patternColors && patternThirdMode));
+    patternAxisPicker.hidden = !options.patternColors || !patternThirdMode;
     transitionPaletteBox.hidden = !options.patternTransitions;
     if (transitionLevelsInput) transitionLevelsInput.disabled = !options.patternTransitions;
     for (const {picker, input, swatch, isEnabled} of colorPickers) {
@@ -2277,6 +2290,7 @@
 
   function patternColor(layers, displayIndex, displayColumn, sourceIndex, displayWidth, sourceWidth) {
     if (!layers) return -1;
+    if (layers.axis?.has(displayIndex)) return axisPattern;
     const {areaMarked, transitionColor} = window.MayatnikRhombPatternColors;
     // Area fills use the cell's bit. Both cells of a transition pair use the same palette slot.
     if (areaMarked(layers.area, displayIndex, displayColumn, displayWidth, sourceWidth)) return 2;
@@ -2340,6 +2354,7 @@
 
   function bitColor(bit, row, col, pattern) {
     if (pattern === 2) return bit + 8;
+    if (pattern === axisPattern) return 12;
     if (pattern >= 0) return pattern + 10;
     return bit + (options.markRepeats ? repeatTone(row, col) : 0);
   }
@@ -2525,7 +2540,7 @@
   function syncPalette(styles) {
     const tones = ["zero", "one", "match-zero", "match-one", "left-zero", "left-one", "right-zero", "right-one"]
       .map(name => styles.getPropertyValue("--romb-" + name).trim());
-    tones.push(...patternColors.map(input => input.value), ...transitionPalette.map(input => input.value));
+    tones.push(...patternColors.map(input => input.value), ...transitionPalette.map(input => input.value), patternAxisColor.value);
     const diagonalStart = tones.length;
     tones.push(...diagonalPalette.map(input => input.value));
     const contourStart = tones.length;
@@ -2560,13 +2575,14 @@
     const firstRow = options.patternExcludeTop ? Math.min(field.H, firstPaintedRow + patternSkipRows) : 0;
     const mode = patternArea?.value ?? "patterns";
     const area = painter.update(field.val, mode, firstRow);
-    if (!options.patternTransitions) return {area, transitions: null};
+    const axis = patternThirdMode ? painter.alternatingAxis(firstRow) : null;
+    if (!options.patternTransitions) return {area, axis, transitions: null};
     let repeatMarked;
     if (options.markRepeats) {
       renderRhombs = sourceRhombs();
       repeatMarked = (row, column) => repeatTone(row, column) !== 0;
     }
-    return {area, transitions: painter.symmetricTransitions(field.val, mode, firstRow, repeatMarked, transitionLevels)};
+    return {area, axis, transitions: painter.symmetricTransitions(field.val, mode, firstRow, repeatMarked, transitionLevels)};
   }
 
   function fitOverview(bounds, maxWidth, maxHeight) {
@@ -3454,6 +3470,7 @@
     const firstY = Math.max(0, Math.ceil(y + top * scale - 0.5));
     const lastY = Math.min(h, Math.ceil(y + bottom * scale - 0.5));
     const searchPixel = marks && scale < 1;
+    const preferAxis = searchPixel && marks.axis?.size;
     const only = !fillInk && onlyPatternCells();
     for (let px = firstX; px < lastX; px++) {
       const displayed = clamp(Math.floor((px + 0.5 - x) / scale), left, right - 1);
@@ -3487,14 +3504,15 @@
         if (fillOnly) continue;
         // Keep a thin marked line visible when the field is fitted to the canvas.
         let color = patternColor(marks, patternRow + displayed, displayed - start, sourceRow + col, displayWidth, W);
-        if (searchPixel && color < 0) {
+        if (searchPixel && (color < 0 || (preferAxis && color !== axisPattern))) {
           for (let candidate = sampleStart[px]; candidate < sampleEnd[px]; candidate++) {
             const source = sourceColumn(candidate + origin, W);
-            color = patternColor(marks, patternRow + candidate, candidate - start, sourceRow + source, displayWidth, W);
-            if (color < 0) continue;
+            const candidateColor = patternColor(marks, patternRow + candidate, candidate - start, sourceRow + source, displayWidth, W);
+            if (candidateColor < 0 || (color >= 0 && candidateColor !== axisPattern)) continue;
+            color = candidateColor;
             col = source;
             bit = val[sourceRow + col];
-            break;
+            if (!preferAxis || color === axisPattern) break;
           }
         }
         if (bit >= 0) {
@@ -3974,6 +3992,7 @@
     const bindings = [
       ["data-romb-contour-color", contourPalette, () => showContourFill && contourPaletteOpen],
       ["data-romb-diagonal-color", diagonalPalette, () => showDiagonalFill],
+      ["data-romb-axis-color", [patternAxisColor], () => options.patternColors && patternThirdMode],
       ["data-romb-transition-color", transitionPalette, () => options.patternColors && options.patternTransitions]
     ];
     for (const picker of container.querySelectorAll("[data-romb-color]")) {
@@ -4121,7 +4140,9 @@
     controls.querySelector("#romb-diagonal-fill")?.remove();
     controls.querySelector("#romb-live-controls")?.remove();
     controls.querySelector("#romb-diagonal-palette")?.remove();
-    controls.querySelector("#romb-pattern-colors").setAttribute("aria-controls", "romb-pattern-palette-coin");
+    for (const button of controls.querySelectorAll("#romb-pattern-mode button")) {
+      button.setAttribute("aria-controls", "romb-pattern-palette-coin");
+    }
     controls.querySelector("#romb-pattern-transitions").setAttribute("aria-controls", "romb-transition-palette-coin");
     controls.querySelector('[data-romb-picker="romb-route"] summary')
       ?.setAttribute("aria-describedby", "romb-route-help-coin");
@@ -6330,6 +6351,13 @@
     save();
     redraw();
   }
+  function togglePatternMode(third) {
+    options.patternColors = !options.patternColors || patternThirdMode !== third;
+    patternThirdMode = options.patternColors && third;
+    applyPatternSettings();
+  }
+  patternBasicButton.addEventListener("click", () => togglePatternMode(false));
+  patternThirdButton.addEventListener("click", () => togglePatternMode(true));
   patternArea?.addEventListener("change", applyPatternSettings);
   byId("romb-frame-info-toggle")?.addEventListener("click", () => {
     options.showFrameInfo = !options.showFrameInfo;
@@ -6368,7 +6396,7 @@
     patternSkipRowsInput.value = patternSkipRows;
     applyPatternSettings();
   });
-  for (const input of [...patternColors, ...transitionPalette]) {
+  for (const input of [...patternColors, ...transitionPalette, patternAxisColor]) {
     input.addEventListener("change", () => {
       syncEdgeButtons();
       save();
@@ -6581,7 +6609,7 @@
     });
     byId("romb-speed-caption").textContent = "Задержка";
     speed.setAttribute("aria-label", "Задержка между шагами");
-    groups.querySelector('[data-romb-group="paint"]').append(edgeButtons.patternColors, patternPalette, byId("romb-area-fill-controls"));
+    groups.querySelector('[data-romb-group="paint"]').append(patternMode, patternPalette, byId("romb-area-fill-controls"));
     mountSelectPicker(groups, '[data-romb-picker="romb-area-fill-palette"]', areaFillPalette, "Палитра областей");
     groups.querySelector('[data-romb-group="delay"]')?.remove();
     const speedTrack = speed.parentElement;

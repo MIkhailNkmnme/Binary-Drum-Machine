@@ -1,4 +1,4 @@
-/* Раскраска Ромбового Маятника v0.013 */
+/* Раскраска Ромбового Маятника v0.014 */
 (() => {
   "use strict";
 
@@ -163,6 +163,26 @@
       return marks;
     }
 
+    function alternatingAxis(firstRow = 0) {
+      const alternateBits = new Set();
+      for (const {seeds} of axes) {
+        const axisColumns = seeds.filter(column => column >= 0 && column < W);
+        let useAlternate = false;
+        for (let row = Math.max(0, firstRow); row < H; row++) {
+          let painted = false;
+          for (const column of axisColumns) {
+            const index = row * W + column;
+            if (!areaMarked(marks, index, column, W, sourceWidth)) continue;
+            painted = true;
+            if (useAlternate) alternateBits.add(index);
+          }
+          // Both sides of a seam advance together. Gaps do not use a color.
+          if (painted) useAlternate = !useAlternate;
+        }
+      }
+      return alternateBits;
+    }
+
     function symmetricTransitions(values, mode, firstRow, repeatMarked, levelLimit = 0) {
       // Two bits per source cell are enough for unpainted and either palette color.
       transitionColors ??= new Uint8Array(Math.ceil(sourceWidth * H / 4));
@@ -233,7 +253,7 @@
       return transitionColors;
     }
 
-    return {update, symmetricTransitions, centralAxis};
+    return {update, alternatingAxis, symmetricTransitions, centralAxis};
   }
 
   window.MayatnikRhombPatternColors = {create, areaMarked, transitionColor};
