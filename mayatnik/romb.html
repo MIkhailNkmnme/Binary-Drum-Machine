@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.186</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.187</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -32,10 +32,10 @@
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=091"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
-  <script defer src="../_js/zerkalius-watermark.js?v=007"></script>
+  <script defer src="../_js/zerkalius-watermark.js?v=008"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=186"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=187"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -687,6 +687,13 @@
     .romb-hub-scene #romb-field-stage::after { content: none; }
     .romb-hub-scene #romb-board.romb-field-without-background { background: transparent; }
     .romb-hub-scene :is(#romb-field-stage, #romb-field) { height: 100%; }
+    .romb-hub-scene #romb-board.romb-four-phases { display:grid; grid-template-rows:minmax(0,45fr) minmax(0,55fr); padding-bottom:40px; box-sizing:border-box; }
+    .romb-hub-scene .romb-four-phases #romb-field-stage { min-height:0; }
+    .romb-hub-scene .romb-four-phases #romb-comparison { min-height:0; max-height:none; overflow:auto; background:#0b1117; }
+    .romb-hub-scene #romb-average-panel { display:none!important; }
+    .romb-hub-scene .romb-four-phases #romb-phase-panel > summary { display:none; }
+    .romb-hub-scene .romb-four-phases .romb-phase-list { display:grid; grid-template-columns:repeat(2,max-content); gap:2px 0; justify-content:safe center; }
+    .romb-hub-scene .romb-four-phases .romb-phase-list canvas { display:block; max-width:none; image-rendering:pixelated; }
     .romb-hub-scene #romb-overview { inset:auto max(8px,env(safe-area-inset-right)) 56px auto; }
     .romb-hub-scene #romb-overview-map:not(:has(#romb-overview-window[data-dragging])) { position:relative; top:auto; margin:0; }
     .romb-hub-zen #romb-hub-scene-controls > :not(#romb-hub-watermark) { display: none !important; }
@@ -756,6 +763,10 @@
       top: calc(50% - 18px);
     }
     #romb-hub-watermark.romb-watermark-hidden .romb-brand-label { visibility: hidden; }
+    .romb-hub-zen #romb-hub-brand-left > .romb-brand-label { padding-right:7px; }
+    .romb-hub-zen #romb-hub-brand-right > .romb-brand-label { padding-left:7px; }
+    .romb-hub-zen #romb-hub-brand-anchor::before { content:""; position:absolute; left:17px; top:17px; width:2px; height:2px; background:#fff; z-index:2; }
+    .romb-hub-zen #romb-hub-watermark.romb-watermark-hidden #romb-hub-brand-anchor::before { visibility:hidden; }
     .romb-hub-zen #romb-hub-brand-left > .romb-frame-control,
     .romb-hub-zen #romb-hub-brand-anchor > #romb-play,
     .romb-hub-zen #romb-hub-brand-right > :not(.romb-brand-label) { visibility: hidden; }
@@ -1198,7 +1209,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=115">Инструкция</a>
+      <a href="romb-instruction.html?v=116">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1207,7 +1218,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.186</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.187</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1547,6 +1558,24 @@
           aria-label="Показать рамку для записи видео">
           <span class="gz-ic" aria-hidden="true">●</span><span class="gz-nm">Запись</span>
         </button>
+        <details class="romb-route-picker" id="romb-video-format-picker">
+          <summary class="gz-hx" title="Разрешение сохраняемого видео"><span class="gz-nm" id="romb-video-format-label">Область</span><span aria-hidden="true">⌄</span></summary>
+          <div class="romb-route-options" role="group" aria-label="Формат сохраняемого видео">
+            <button type="button" class="gz-hx" data-video-format=""><span class="gz-nm">Область</span></button>
+            <button type="button" class="gz-hx" data-video-format="fhd" title="1920 × 1080"><span class="gz-nm">Full HD</span></button>
+            <button type="button" class="gz-hx" data-video-format="qhd" title="2560 × 1440"><span class="gz-nm">QHD</span></button>
+            <button type="button" class="gz-hx" data-video-format="uhd" title="3840 × 2160"><span class="gz-nm">4К UHD</span></button>
+            <button type="button" class="gz-hx" data-video-format="dci" title="4096 × 2160"><span class="gz-nm">4К DCI</span></button>
+          </div>
+        </details>
+        <div class="gz-hx gz-pair gz-split" role="group" aria-label="Рамки сравнения Full HD и QHD">
+          <button type="button" class="gz-half gz-h0" data-video-guide="fhd" aria-pressed="false" title="Показать рамку сравнения 1920 × 1080">FHD</button>
+          <button type="button" class="gz-half gz-h1" data-video-guide="qhd" aria-pressed="false" title="Показать рамку сравнения 2560 × 1440">QHD</button>
+        </div>
+        <div class="gz-hx gz-pair gz-split" role="group" aria-label="Рамки сравнения 4К UHD и DCI">
+          <button type="button" class="gz-half gz-h0" data-video-guide="uhd" aria-pressed="false" title="Показать рамку сравнения 3840 × 2160">UHD</button>
+          <button type="button" class="gz-half gz-h1" data-video-guide="dci" aria-pressed="false" title="Показать рамку сравнения 4096 × 2160">DCI</button>
+        </div>
         <button type="button" class="gz-hx" id="romb-live-full"
           title="Автоматически растянуть рамку на всё видимое поле. Размер задаётся до начала записи."
           aria-label="Рамка на всё видимое поле">
@@ -1570,7 +1599,7 @@
           <label class="gz-half gz-h1" title="Конечный кадр видео"><input id="romb-exact-last" type="number" min="0" step="1" value="2048" aria-label="Последний кадр точной записи"></label>
         </div>
         <button type="button" class="gz-hx" id="romb-record-exact"
-          title="Показать границы видео; повторное нажатие открывает точную сборку. Разрешение равно выбранной области, масштаб 1/1, без добавленных полей."
+          title="Показать границы видео; повторное нажатие открывает точную сборку. Разрешение равно выбранной рамке, масштаб 1/1. Пустые участки внутри рамки попадут в видео."
           aria-label="Точная покадровая сборка видео 1/1">
           <span class="gz-ic" aria-hidden="true">▣</span><span class="gz-nm">Точно 1/1</span>
         </button>

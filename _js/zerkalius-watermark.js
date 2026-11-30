@@ -1,4 +1,4 @@
-/* Водяной знак BitByte Operator v0.007 · экран и видео. */
+/* Водяной знак BitByte Operator v0.008 · экран и видео. */
 (() => {
   'use strict';
   const brand = 'Zerkalius · 1001100.online';
@@ -85,6 +85,7 @@
     element.dataset.watermarkScene = key;
   }
   function paint(context, width, height, scene = '') {
+    if (scene === 'РОМБ-МАЯТНКЪ') { paintCompactBrand(context,width,height); return; }
     const lines = linesFor(scene, false), columns = Math.max(...lines.map(lineWidth));
     let font = Math.max(10, Math.round(Math.min(width / 30, height / 36)));
     const padding = Math.max(3, Math.round(font / 3)), margin = Math.max(4, Math.round(font / 2));
@@ -110,7 +111,7 @@
     context.restore();
   }
   // Original 5-by-7 lettering for the Hub signature, drawn on a 2 CSS-pixel
-  // grid. Separate from the Operator masks above and from video watermarks.
+  // grid. Shared with the compact Rhomb video signature; separate from Operator masks.
   const brandGlyphs = {
     'З':['11110','00001','00001','01110','00001','00001','11110'],
     'Е':['11111','10000','10000','11110','10000','10000','11111'],
@@ -166,6 +167,32 @@
     element.setAttribute('role', 'img');
     element.setAttribute('aria-label', label);
     element.dataset.watermarkScene = 'pixel/' + label;
+  }
+
+  function paintCompactBrand(context,width,height) {
+    const parts = ['ЗЕРКАЛИУС','1001100.online'];
+    const span = text => [...text].reduce((sum,ch)=>sum+brandGlyphs[ch][0].length+1,0)-1;
+    const widths = parts.map(span), gap = 7, padding = 9;
+    const units = widths[0]+gap+widths[1]+padding*2;
+    const pixel = Math.max(1,Math.min(Math.round(height/540),Math.floor(width/units)));
+    const bandWidth = units*pixel, bandHeight = 13*pixel, tip = Math.floor(bandHeight/2);
+    const left = Math.floor((width-bandWidth)/2), top = height-bandHeight-Math.max(1,pixel);
+    context.save(); context.fillStyle = '#000';
+    context.beginPath(); context.moveTo(left+tip,top); context.lineTo(left+bandWidth-tip,top);
+    context.lineTo(left+bandWidth,top+bandHeight/2); context.lineTo(left+bandWidth-tip,top+bandHeight);
+    context.lineTo(left+tip,top+bandHeight); context.lineTo(left,top+bandHeight/2); context.closePath(); context.fill();
+    context.fillStyle = '#fff';
+    let cursor = left+padding*pixel;
+    for (let index=0;index<parts.length;index++) {
+      for (const ch of parts[index]) {
+        const rows = brandGlyphs[ch];
+        rows.forEach((row,y)=>{for(let x=0;x<row.length;x++)if(row[x]==='1')context.fillRect(cursor+x*pixel,top+(3+y)*pixel,pixel,pixel);});
+        cursor += (rows[0].length+1)*pixel;
+      }
+      cursor -= pixel;
+      if (index===0) { context.fillRect(cursor+3*pixel,top+6*pixel,pixel,pixel); cursor += gap*pixel; }
+    }
+    context.restore();
   }
 
   window.ZerkaliusWatermark = {mount,mountPixelBrand,paint,ready};
