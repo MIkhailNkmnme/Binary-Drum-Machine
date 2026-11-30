@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.137 */
+/* Ромбовый Маятник v0.138 */
 (() => {
   "use strict";
 
@@ -129,6 +129,7 @@
   const recordButton = byId("romb-record");
   const videoButton = byId("romb-record-video");
   const gifCountLabel = byId("romb-gif-count");
+  let gifCountUpdatedDuringClick = false;
   const gifStatus = byId("romb-record-status");
   const gifCropButton = byId("romb-gif-crop");
   const gifCropLockButton = byId("romb-gif-crop-lock");
@@ -3985,6 +3986,7 @@
     mountSelectPickers(controls);
     mountPatternColorPickers(controls);
     window.MayatnikRhombGroups?.mount([...controls.querySelectorAll("[data-romb-group]")], "romb-groups-coin");
+    placeGifCount(byId("romb-gif-count-coin"));
     coinFrameInfo = document.createElement("p");
     coinFrameInfo.className = "progress";
     coinScrubber.append(coinFrameInfo);
@@ -4071,6 +4073,10 @@
     return null;
   }
 
+  function placeGifCount(label) {
+    label?.closest(".romb-group-panel")?.after(label);
+  }
+
   function syncGifCount() {
     const range = gifFullCycle ? null : gifRange;
     const period = range ? null : knownGifCycle(currentWrap(), currentReverse())?.knownPeriod;
@@ -4080,7 +4086,13 @@
       : count === null ? "Число кадров и длительность видео 4K появятся после расчёта цикла"
       : "GIF · " + formatter.format(count) + " кадр.\n" +
         "4K · " + formatVideoDuration(videoDuration(range, stride, period, delay));
-    if (gifCountLabel.textContent !== text) gifCountLabel.textContent = text;
+    const previous = gifCountLabel.textContent;
+    if (previous === text) return;
+    gifCountLabel.textContent = text;
+    if (previous) {
+      gifCountLabel.hidden = false;
+      gifCountUpdatedDuringClick = true;
+    }
   }
 
   function syncGifControls() {
@@ -4102,8 +4114,15 @@
       }
     });
     for (const [index, property] of ["--gif-first", "--gif-last"].entries()) {
-      const position = 100 * gifRange[index] / limit + "%";
-      if (gifTrack.style.getPropertyValue(property) !== position) gifTrack.style.setProperty(property, position);
+      const percent = 100 * gifRange[index] / limit;
+      const roomOnRight = percent <= 50;
+      for (const [key, value] of [
+        [property, percent + "%"],
+        [property + "-number-shift", roomOnRight ? "9px" : "calc(-100% - 9px)"],
+        [property + "-number-align", roomOnRight ? "left" : "right"]
+      ]) {
+        if (gifTrack.style.getPropertyValue(key) !== value) gifTrack.style.setProperty(key, value);
+      }
     }
     syncGifCount();
   }
@@ -4399,7 +4418,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "140");
+      url.searchParams.set("v", "141");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4798,7 +4817,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "140");
+      url.searchParams.set("v", "141");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -5921,6 +5940,15 @@
       save();
     });
   });
+  document.addEventListener("pointerdown", () => { gifCountUpdatedDuringClick = false; }, true);
+  document.addEventListener("click", event => {
+    if (!event.isTrusted) return;
+    const keepChangedCount = event.detail > 0 && gifCountUpdatedDuringClick;
+    gifCountUpdatedDuringClick = false;
+    if (gifCountLabel.hidden || keepChangedCount) return;
+    gifCountLabel.hidden = true;
+    syncMirrors();
+  }, true);
   frameSlider.addEventListener("input", () => seek(Number(frameSlider.value)));
   for (const [key, button] of Object.entries(edgeButtons)) {
     button.addEventListener("click", () => {
@@ -6319,6 +6347,7 @@
     mountPatternColorPickers(byId("romb-controls"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]");
     window.MayatnikRhombGroups?.mount([...groups], variantPane ? "romb-groups-variant" : "romb-groups-main");
+    placeGifCount(gifCountLabel);
     if (variantPane) {
       document.documentElement.classList.add("romb-variant-pane");
       const parameters = byId("romb-controls").querySelector('[data-romb-group="size"] .zgh-head[aria-expanded="false"]');

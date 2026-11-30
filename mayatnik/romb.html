@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.140</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.141</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -33,7 +33,7 @@
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
   <script defer src="../_js/zerkalius-watermark.js?v=003"></script>
   <script defer src="mayatnik-live-recorder.js?v=007"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=140"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=141"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -193,7 +193,8 @@
     .romb-gif-feedback { flex: 1 0 100%; min-width: 0; }
     .romb-gif-feedback .progress { margin: 2px 0 0; }
     .romb-gif-feedback p[role="status"] { color: var(--cyan); }
-    .romb-gif-count { white-space: pre-line; font-size: 11px; }
+    .romb-gif-count { margin: 3px 0 0; white-space: pre-line; font-size: 11px; }
+    .romb-gif-count[hidden] { display: none; }
     .romb-share-url { width: 100%; margin-top: 2px; font: 12px/1.4 monospace; color: var(--text); background: var(--gz-bg); border: 1px solid var(--line); }
     .romb-gif-range { flex: 1 1 246px; min-width: 0; max-width: 360px; }
     .gz-hx.gz-pair.romb-number-pair {
@@ -211,37 +212,52 @@
     :is(.romb-number-pair input, .romb-gif-value)::-webkit-inner-spin-button,
     :is(.romb-number-pair input, .romb-gif-value)::-webkit-outer-spin-button { appearance: none; margin: 0; }
     .romb-gif-track {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: 2px; font: 10px/1.4 Consolas, monospace;
+      --gif-thumb-inset: 7px;
+      position: relative; display: grid; min-width: 0; font: 9px/1.4 Consolas, monospace;
+    }
+    .romb-gif-endpoint {
+      position: relative; display: grid; min-width: 0;
+      --gif-position: var(--gif-first, 0%);
+      --gif-number-shift: var(--gif-first-number-shift, 9px);
+      --gif-number-align: var(--gif-first-number-align, left);
+    }
+    .romb-gif-endpoint + .romb-gif-endpoint {
+      --gif-position: var(--gif-last, 100%);
+      --gif-number-shift: var(--gif-last-number-shift, calc(-100% - 9px));
+      --gif-number-align: var(--gif-last-number-align, right);
+    }
+    .romb-gif-number-position {
+      position: absolute; inset: 0 var(--gif-thumb-inset); pointer-events: none;
     }
     .romb-gif-value {
-      width: 100%; min-width: 0; height: 14px; padding: 0; border: 0;
+      position: absolute; left: var(--gif-position); top: 1px;
+      transform: translateX(var(--gif-number-shift)); pointer-events: auto;
+      width: min(9ch, calc(50% - 3px)); height: 16px; padding: 0; border: 0;
       color: inherit; background: transparent; font: inherit; appearance: textfield;
+      text-align: var(--gif-number-align);
     }
-    .romb-gif-value:nth-child(2) { text-align: right; }
     .romb-gif-value:focus-visible { outline: 1px solid var(--cyan); outline-offset: -1px; }
-    .romb-gif-sliders { position: relative; display: grid; grid-column: 1 / -1; min-width: 0; }
-    .romb-gif-sliders::before {
-      content: ""; position: absolute; inset: calc(50% - 1px) 7px auto; height: 2px; pointer-events: none;
+    .romb-gif-track::before {
+      content: ""; position: absolute; inset: calc(50% - 1px) var(--gif-thumb-inset) auto; height: 2px; pointer-events: none;
       background:
         linear-gradient(to right, transparent var(--gif-first, 0%), var(--cyan) var(--gif-first, 0%),
           var(--cyan) var(--gif-last, 100%), transparent var(--gif-last, 100%)),
         repeating-linear-gradient(to right, var(--muted) 0 3px, transparent 3px 6px);
     }
-    .romb-gif-sliders input { appearance: none; position: relative; width: 100%; min-width: 0; height: 18px; margin: 0; background: transparent; cursor: ew-resize; }
-    .romb-gif-sliders input:focus-visible { outline: 1px solid var(--cyan); outline-offset: -1px; }
-    .romb-gif-sliders input::-webkit-slider-runnable-track { height: 2px; background: transparent; }
-    .romb-gif-sliders input::-webkit-slider-thumb {
+    .romb-gif-endpoint input[type="range"] { appearance: none; width: 100%; min-width: 0; height: 18px; margin: 0; background: transparent; cursor: ew-resize; }
+    .romb-gif-endpoint input[type="range"]:focus-visible { outline: 1px solid var(--cyan); outline-offset: -1px; }
+    .romb-gif-endpoint input::-webkit-slider-runnable-track { height: 2px; background: transparent; }
+    .romb-gif-endpoint input::-webkit-slider-thumb {
       appearance: none; width: 14px; height: 14px; margin-top: -6px; background: var(--cyan);
       clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
     }
-    .romb-gif-sliders input::-moz-range-track { height: 2px; background: transparent; }
-    .romb-gif-sliders input::-moz-range-thumb {
+    .romb-gif-endpoint input::-moz-range-track { height: 2px; background: transparent; }
+    .romb-gif-endpoint input::-moz-range-thumb {
       width: 14px; height: 14px; border: 0; background: var(--cyan);
       clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
     }
     .romb-gif-range:has(input:disabled) { opacity: .45; }
-    .romb-gif-sliders input:disabled { cursor: default; }
+    .romb-gif-endpoint input:disabled { cursor: default; }
     .romb-contour-filters { display: grid; gap: 2px; }
     :is(#romb-cell-contour-filter, .romb-contour-filters)[hidden] { display: none; }
     .romb-contour-filters [aria-pressed="false"] .romb-color-swatch { opacity: .5; }
@@ -891,7 +907,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.140</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.141</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1219,20 +1235,26 @@
         </button>
         <div class="romb-gif-range" role="group" aria-label="Диапазон кадров GIF и видео">
           <div class="romb-gif-track" id="romb-gif-track">
-            <input class="romb-gif-value" type="number" id="romb-gif-first-value" min="0" step="1" value="0" aria-label="Начальный кадр GIF и видео" title="Начальный кадр">
-            <input class="romb-gif-value" type="number" id="romb-gif-last-value" min="0" step="1" value="64" aria-label="Конечный кадр GIF и видео" title="Конечный кадр">
-            <div class="romb-gif-sliders">
+            <div class="romb-gif-endpoint">
               <input type="range" id="romb-gif-first" min="0" max="2047" step="1" value="0" aria-label="Первый кадр GIF">
+              <span class="romb-gif-number-position">
+                <input class="romb-gif-value" type="number" id="romb-gif-first-value" min="0" step="1" value="0" aria-label="Начальный кадр GIF и видео" title="Начальный кадр">
+              </span>
+            </div>
+            <div class="romb-gif-endpoint">
               <input type="range" id="romb-gif-last" min="0" max="2047" step="1" value="64" aria-label="Последний кадр GIF">
+              <span class="romb-gif-number-position">
+                <input class="romb-gif-value" type="number" id="romb-gif-last-value" min="0" step="1" value="64" aria-label="Конечный кадр GIF и видео" title="Конечный кадр">
+              </span>
             </div>
           </div>
         </div>
         <div class="romb-gif-feedback">
-          <p id="romb-gif-count" class="progress romb-gif-count"></p>
           <p id="romb-record-status" class="progress" role="status" hidden></p>
           <p id="romb-share-status" class="progress" role="status" hidden></p>
           <input type="url" class="romb-share-url" id="romb-share-url" aria-label="Ссылка на кадр и настройки" readonly hidden>
         </div>
+        <p id="romb-gif-count" class="progress romb-gif-count" role="status" aria-atomic="true" hidden></p>
       </div>
       <div class="romb-control-group romb-size-group" data-romb-group="size" role="group" aria-label="Размер и скорость">
         <div class="romb-group-title" data-icon="N">Параметры</div>
