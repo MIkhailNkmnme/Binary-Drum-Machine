@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.166 */
+/* Ромбовый Маятник v0.167 */
 (() => {
   "use strict";
 
@@ -2821,6 +2821,7 @@
     const marks = showContourFill || showDiagonalFill ? null : livePatternMarks();
     words.fill(0);
     const raster = fieldRaster(x, y, scale, bounds);
+    positionHubBrand(raster, scale, rect, w, h);
     const fillOnly = showContourFill && contourFillOnly;
     const cellEdgesEnabled = !fillOnly && showCellContours && cellContourBits !== 0;
     const showEdges = cellEdgesEnabled && scale >= contourMinScale;
@@ -2849,6 +2850,21 @@
     if (!zen && !hubScene && !variantPane) paintCombined();
 
     updateLabels(scale, compare ? selectedScale : null, fillOnly);
+  }
+
+  function positionHubBrand(raster, scale, rect, width, height) {
+    if (!hubScene || hubTriangleFeed) return;
+    const anchor = byId("romb-hub-brand-anchor");
+    if (!anchor) return;
+    const axis = field.W / 2 - fieldColumns().origin;
+    // Fixed 36px play diamond, 1px above the viewport bottom. Intersect the
+    // rendered axis with its center, including the 45-degree square view.
+    const targetY = (innerHeight - 19 - rect.top) * height / rect.height;
+    const axisX = options.square
+      ? raster.x + targetY - raster.y + Math.SQRT2 * axis * scale
+      : raster.x + axis * scale;
+    const left = (rect.left + axisX * rect.width / width) + "px";
+    if (anchor.style.left !== left) anchor.style.left = left;
   }
 
   function paintTriangleLayer(target, job = null) {
@@ -6791,7 +6807,7 @@
     const loopMenu = document.createElement("div");
     loopMenu.className = "romb-adjacent-menu";
     loopMenu.append(manualButton, loopButton);
-    speed.closest(".romb-frame-speed").after(loopMenu);
+    const footerSpeed = speed.closest(".romb-frame-speed");
     groups.append(byId("romb-live-controls"));
     if (hasFrameLibrary) groups.append(frameLibraryControls);
     mountPatternColorPickers(groups);
@@ -6802,10 +6818,15 @@
     brandName.className = brandDomain.className = "romb-brand-label";
     window.ZerkaliusWatermark.mount(brandName, "", false, "Зеркалиус");
     window.ZerkaliusWatermark.mount(brandDomain, "", false, "1001100.online");
-    footerBrand.append(brandName, play, brandDomain);
+    const brandAnchor = document.createElement("div"), brandRight = document.createElement("div");
+    brandAnchor.id = "romb-hub-brand-anchor";
+    brandRight.id = "romb-hub-brand-right";
+    brandRight.append(brandDomain, footerSpeed, loopMenu, byId("romb-reset"));
+    brandAnchor.append(brandName, play, brandRight);
+    footerBrand.append(brandAnchor);
     const afterBrand = document.createElement("div");
     afterBrand.id = "romb-hub-after-brand";
-    afterBrand.append(byId("romb-reset"), frameLabel);
+    afterBrand.append(frameLabel);
     transport.remove();
     controls.append(frameControl, footerBrand, afterBrand);
     syncTransport();
