@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.199 */
+/* Ромбовый Маятник v0.200 */
 (() => {
   "use strict";
 
@@ -5942,7 +5942,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "199");
+      url.searchParams.set("v", "200");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, lossless:video && exact?.lossless === true, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -6457,8 +6457,8 @@
       }
     }
     const preparingHubScene = resumeHubScene && seekTarget !== null;
-    if (!fieldResize && dirty && !preparingHubScene && !(hubFour && playing && pending) && !((adjacentLoop || manualAdjacentBase !== null) && pending) &&
-        !colorPickers.some(({picker}) => picker.open)) {
+    // The picker commits on release; an open panel must not defer that repaint.
+    if (!fieldResize && dirty && !preparingHubScene && !(hubFour && playing && pending) && !((adjacentLoop || manualAdjacentBase !== null) && pending)) {
       dirty = false;
       paint();
       if (hubActive && resumeHubScene && !pending && frame > 0) {
