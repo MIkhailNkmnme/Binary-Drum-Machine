@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.175 */
+/* Ромбовый Маятник v0.176 */
 (() => {
   "use strict";
 
@@ -7095,8 +7095,8 @@
     footerBrand.id = "romb-hub-watermark";
     const brandName = document.createElement("span"), brandDomain = document.createElement("span");
     brandName.className = brandDomain.className = "romb-brand-label";
-    window.ZerkaliusWatermark.mount(brandName, "", false, "Зеркалиус");
-    window.ZerkaliusWatermark.mount(brandDomain, "", false, "1001100.online");
+    window.ZerkaliusWatermark.mountPixelBrand(brandName, "Зеркалиус");
+    window.ZerkaliusWatermark.mountPixelBrand(brandDomain, "1001100.online");
     const brandAnchor = document.createElement("div"), brandRight = document.createElement("div");
     brandAnchor.id = "romb-hub-brand-anchor";
     brandRight.id = "romb-hub-brand-right";

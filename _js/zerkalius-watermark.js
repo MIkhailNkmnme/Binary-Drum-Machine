@@ -1,4 +1,4 @@
-/* Водяной знак BitByte Operator v0.006 · экран и видео. */
+/* Водяной знак BitByte Operator v0.007 · экран и видео. */
 (() => {
   'use strict';
   const brand = 'Zerkalius · 1001100.online';
@@ -109,6 +109,65 @@
     });
     context.restore();
   }
-  window.ZerkaliusWatermark = {mount,paint,ready};
+  // Original 5-by-7 lettering for the Hub signature, drawn on a 2 CSS-pixel
+  // grid. Separate from the Operator masks above and from video watermarks.
+  const brandGlyphs = {
+    'З':['11110','00001','00001','01110','00001','00001','11110'],
+    'Е':['11111','10000','10000','11110','10000','10000','11111'],
+    'Р':['11110','10001','10001','11110','10000','10000','10000'],
+    'К':['10001','10010','10100','11000','10100','10010','10001'],
+    'А':['01110','10001','10001','11111','10001','10001','10001'],
+    'Л':['00111','01001','01001','01001','01001','01001','11001'],
+    'И':['10001','10001','10011','10101','11001','10001','10001'],
+    'У':['10001','10001','01010','00100','00100','01000','10000'],
+    'С':['01111','10000','10000','10000','10000','10000','01111'],
+    '0':['01110','10001','10001','10001','10001','10001','01110'],
+    '1':['010','110','010','010','010','010','111'],
+    '.':['0','0','0','0','0','0','1'],
+    o:['00000','00000','01110','10001','10001','10001','01110'],
+    n:['00000','00000','11110','10001','10001','10001','10001'],
+    l:['110','010','010','010','010','010','111'],
+    i:['010','000','110','010','010','010','111'],
+    e:['00000','00000','01110','10001','11111','10000','01110']
+  };
+
+  function mountPixelBrand(element, label) {
+    if (!element) return;
+    const text = label === 'Зеркалиус' ? label.toUpperCase() : label;
+    const letters = [...text];
+    if (!letters.length || letters.some(char => !brandGlyphs[char])) {
+      mount(element, '', false, label);
+      return;
+    }
+    const ns = 'http://www.w3.org/2000/svg', cells = [];
+    let cursor = 0;
+    for (const letter of letters) {
+      const rows = brandGlyphs[letter];
+      rows.forEach((row,y) => {
+        for (let x = 0; x < row.length; x++) {
+          if (row[x] === '1') cells.push(`M${cursor+x} ${y}h1v1h-1Z`);
+        }
+      });
+      cursor += rows[0].length + 1;
+    }
+    const width = cursor-1;
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${width} 7`);
+    svg.setAttribute('width', String(width*2));
+    svg.setAttribute('height', '14');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('shape-rendering', 'crispEdges');
+    svg.style.cssText = `display:block;flex:none;width:${width*2}px;height:14px;max-width:none`;
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', cells.join(''));
+    path.setAttribute('fill', '#fff');
+    svg.append(path);
+    element.replaceChildren(svg);
+    element.setAttribute('role', 'img');
+    element.setAttribute('aria-label', label);
+    element.dataset.watermarkScene = 'pixel/' + label;
+  }
+
+  window.ZerkaliusWatermark = {mount,mountPixelBrand,paint,ready};
   mount(document.getElementById('hubWatermark'));
 })();
