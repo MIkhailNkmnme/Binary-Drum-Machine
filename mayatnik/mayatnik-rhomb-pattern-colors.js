@@ -1,4 +1,4 @@
-/* Раскраска Ромбового Маятника v0.012 */
+/* Раскраска Ромбового Маятника v0.013 */
 (() => {
   "use strict";
 
@@ -163,7 +163,7 @@
       return marks;
     }
 
-    function symmetricTransitions(values, mode, firstRow, repeatMarked) {
+    function symmetricTransitions(values, mode, firstRow, repeatMarked, levelLimit = 0) {
       // Two bits per source cell are enough for unpainted and either palette color.
       transitionColors ??= new Uint8Array(Math.ceil(sourceWidth * H / 4));
       transitionColors.fill(0);
@@ -180,6 +180,40 @@
         transitionColors[index >> 2] |= color << ((index & 3) * 2);
         return true;
       }, true);
+
+      if (levelLimit > 0) {
+        // Pick the nearest available pair in every row before filling this wave.
+        // Otherwise a fill in an earlier row could advance later rows to the next level.
+        const cursors = axes.map(() => new Uint32Array(H));
+        const seeds = [];
+        for (let level = 0; level < levelLimit; level++) {
+          seeds.length = 0;
+          for (let axis = 0; axis < axes.length; axis++) {
+            const firstLeft = Math.floor(axes[axis].position) - 1;
+            const firstRight = Math.ceil(axes[axis].position);
+            for (let row = firstRow; row < H; row++) {
+              let offset = cursors[axis][row];
+              for (; firstLeft - offset >= 0 && firstRight + offset < W; offset++) {
+                const left = firstLeft - offset, right = firstRight + offset;
+                const bit = valueAt(values, left, row);
+                if (bit < 0 || valueAt(values, right, row) !== bit ||
+                    !isUnpainted(left, row) || !isUnpainted(right, row)) continue;
+                seeds.push(left, right, row, bit);
+                offset++;
+                break;
+              }
+              cursors[axis][row] = offset;
+            }
+          }
+          if (!seeds.length) break;
+          color = 1 + level % 2;
+          for (let i = 0; i < seeds.length; i += 4) {
+            spread(seeds[i], seeds[i + 2], seeds[i + 3]);
+            spread(seeds[i + 1], seeds[i + 2], seeds[i + 3]);
+          }
+        }
+        return transitionColors;
+      }
 
       for (const {position} of axes) {
         const firstLeft = Math.floor(position) - 1;

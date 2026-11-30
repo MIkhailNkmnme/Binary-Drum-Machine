@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.127 */
+/* Ромбовый Маятник v0.128 */
 (() => {
   "use strict";
 
@@ -108,6 +108,7 @@
   const patternSideColumnsButton = byId("romb-pattern-side-columns");
   const patternColors = [byId("romb-pattern-zero"), byId("romb-pattern-one")];
   const transitionPaletteBox = byId("romb-transition-palette");
+  const transitionLevelsInput = byId("romb-transition-levels");
   const transitionPalette = [byId("romb-transition-a"), byId("romb-transition-b")];
   const transitionPaletteDefaults = transitionPalette.map(input => input.value);
   const pngButton = byId("romb-save-png");
@@ -213,6 +214,7 @@
   let pixels, words, flatSamples, colorWords, colorKey;
   let patternPainter, patternPainterWidth, patternMarks;
   let patternSkipRows = 1;
+  let transitionLevels = 0;
   let firstPaintedRow, endPaintedRow;
   let renderRhombs = [];
   let combinedPixels, combinedWords;
@@ -360,6 +362,8 @@
     if (typeof saved.patternSideColumns !== "boolean") options.patternSideColumns = false;
     patternSkipRows = Number.isSafeInteger(saved.patternSkipRows) ? clamp(saved.patternSkipRows, 1, maxFrame) : 1;
     if (patternSkipRowsInput) patternSkipRowsInput.value = patternSkipRows;
+    transitionLevels = Number.isSafeInteger(saved.transitionLevels) ? clamp(saved.transitionLevels, 0, maxFrame) : 0;
+    if (transitionLevelsInput) transitionLevelsInput.value = transitionLevels;
     patternPainter = patternMarks = null;
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
     zoomMode = saved.plainReducedZoom === true ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
@@ -399,7 +403,7 @@
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
       transitionPalette: transitionPalette.map(input => input.value),
-      patternSkipRows,
+      patternSkipRows, transitionLevels,
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
@@ -778,6 +782,7 @@
     }
     patternPalette.hidden = !options.patternColors;
     transitionPaletteBox.hidden = !options.patternTransitions;
+    if (transitionLevelsInput) transitionLevelsInput.disabled = !options.patternTransitions;
     for (const {picker, input, swatch, isEnabled} of colorPickers) {
       if (!isEnabled() && picker.open) picker.open = false;
       if (swatch.dataset.tone === input.value) continue;
@@ -2187,7 +2192,7 @@
       renderRhombs = sourceRhombs();
       repeatMarked = (row, column) => repeatTone(row, column) !== 0;
     }
-    return {area, transitions: painter.symmetricTransitions(field.val, mode, firstRow, repeatMarked)};
+    return {area, transitions: painter.symmetricTransitions(field.val, mode, firstRow, repeatMarked, transitionLevels)};
   }
 
   function fitOverview(bounds, maxWidth, maxHeight) {
@@ -5330,6 +5335,12 @@
     redraw();
   }
   patternArea?.addEventListener("change", applyPatternSettings);
+  transitionLevelsInput?.addEventListener("change", () => {
+    const value = transitionLevelsInput.valueAsNumber;
+    if (Number.isFinite(value)) transitionLevels = clamp(Math.round(value), 0, maxFrame);
+    transitionLevelsInput.value = transitionLevels;
+    applyPatternSettings();
+  });
   patternExcludeTopButton?.addEventListener("click", () => {
     options.patternExcludeTop = !options.patternExcludeTop;
     applyPatternSettings();
