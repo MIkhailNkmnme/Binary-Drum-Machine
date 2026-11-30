@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.135 */
+/* Ромбовый Маятник v0.136 */
 (() => {
   "use strict";
 
@@ -176,6 +176,7 @@
   const hubStepKey = "zerk_hub_four_step";
   const hubPlayButtons = hubFour ? [[-1, byId("romb-hub-play-back")], [1, byId("romb-hub-play-forward")]] : [];
   let hubRenderer, hubActive = false, hubAxes = false, hubVertical = false;
+  let hubTriangles = false, triangleBitmap = null, triangleViewport = null, sentHubPlaying = null;
   let resumeHubScene = hubScene;
   const maxFrame = MayatnikEdgeFlow.MAX_FRAME;
   const shareCodeLimit = 400000;
@@ -2662,6 +2663,8 @@
     if (!fillOnly && showBitDigits && scale >= digitMinScale) paintFieldDigits(raster, scale);
     context.putImageData(pixels, 0, 0);
     if (!fillOnly) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
+    triangleViewport = {x, y, scale, width: w, height: h};
+    paintTriangleLayer(context);
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
     paintFractalFlash(raster, scale, w, h, rect);
     paintOverview(overviewFrame, marks, styles, fillInk, diagonalShade, fillOnly);
@@ -2669,6 +2672,17 @@
     if (!zen && !hubScene && !variantPane) paintCombined();
 
     updateLabels(scale, compare ? selectedScale : null, fillOnly);
+  }
+
+  function paintTriangleLayer(target, job = null) {
+    if (!hubTriangles || !triangleBitmap || !triangleViewport) return;
+    target.save(); target.imageSmoothingEnabled = false;
+    const box = triangleViewport;
+    const factor = job ? job.scale / box.scale : 1;
+    const x = job ? job.x - box.x * factor : 0;
+    const y = job ? job.y - box.y * factor : 0;
+    target.drawImage(triangleBitmap, x, y, box.width * factor, box.height * factor);
+    target.restore();
   }
 
   function paintFractalFlash({x, y}, scale, width, height, rect) {
@@ -4321,7 +4335,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "138");
+      url.searchParams.set("v", "139");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4686,6 +4700,10 @@
     if (fieldResize) return;
     const status = exact ? byId("romb-live-status") : coin ? byId("romb-record-status-coin") : gifStatus;
     status.hidden = false;
+    if (hubTriangles) {
+      status.textContent = "Треугольники доступны в живой записи. Для точной сборки отключите «Треугъ» в «Вид».";
+      return;
+    }
     const range = exact ? exact.range : gifFullCycle ? null : [...gifRange];
     const growing = openFieldWidth || openFieldHeight;
     if (!range && growing) {
@@ -4716,7 +4734,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "138");
+      url.searchParams.set("v", "139");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -5029,6 +5047,10 @@
   function syncTransport() {
     syncStepArrows();
     const moving = playing || pending !== 0;
+    if (hubScene && sentHubPlaying !== moving) {
+      sentHubPlaying = moving;
+      window.parent.postMessage({type: "zerk-hub-rhomb-transport", playing: moving}, location.origin === "null" ? "*" : location.origin);
+    }
     play.setAttribute("aria-pressed", String(moving));
     if (playIcon) playIcon.textContent = moving ? "⏸" : "▶";
     if (playLabel) playLabel.textContent = moving ? "Пауза" : "Пуск";
@@ -5737,7 +5759,7 @@
       return exportFramePixels(job);
     },
     decorate(context, job) {
-      if (!frame) return;
+      if (!frame) { paintTriangleLayer(context, job); return; }
       const raster = fieldRaster(job.x, job.y, job.scale, job.bounds);
       context.save();
       if (options.square) {
@@ -5747,6 +5769,7 @@
       }
       paintOutlines(context, raster.x, raster.y, job.scale, 1, getComputedStyle(root));
       context.restore();
+      paintTriangleLayer(context, job);
     },
     changed() {
       byId("romb-live-full").disabled = !!liveRecorder?.active;
@@ -6077,6 +6100,19 @@
     const controls = byId("romb-hub-scene-controls");
     const groups = byId("romb-hub-groups");
     moveZoomToView(groups.querySelector('[data-romb-group="view"]'));
+    const triangleToggle = document.createElement("button");
+    triangleToggle.type = "button";
+    triangleToggle.className = "gz-hx";
+    triangleToggle.id = "romb-triangle-overlay";
+    triangleToggle.setAttribute("aria-pressed", "false");
+    triangleToggle.title = "Наложить треугольники: режим, поля 1–3, зеркало и палитра — в меню справа вверху. Пуск и пауза общие с Ромбом.";
+    const triangleLabel = document.createElement("span");
+    triangleLabel.className = "gz-nm"; triangleLabel.textContent = "Треугъ";
+    triangleToggle.append(triangleLabel);
+    groups.querySelector('[data-romb-group="view"]').append(triangleToggle);
+    triangleToggle.addEventListener("click", () => {
+      window.parent.postMessage({type: "zerk-hub-triangle-toggle"}, location.origin === "null" ? "*" : location.origin);
+    });
     byId("romb-speed-caption").textContent = "Задержка";
     speed.setAttribute("aria-label", "Задержка между шагами");
     groups.querySelector('[data-romb-group="paint"]').append(edgeButtons.patternColors, patternPalette, byId("romb-area-fill-controls"));
@@ -6133,7 +6169,22 @@
       try { localStorage.setItem(fieldBackgroundKey, enabled ? "on" : "off"); } catch { /* Optional preferences. */ }
     });
     window.addEventListener("message", event => {
-      if (event.source !== window.parent || event.origin !== location.origin || event.data?.type !== "zerk-hub-rhomb-scene") return;
+      if (event.source !== window.parent || event.origin !== location.origin) return;
+      if (event.data?.type === "zerk-hub-triangle-frame") {
+        if (!hubTriangles) { event.data.bitmap?.close(); return; }
+        triangleBitmap?.close(); triangleBitmap = event.data.bitmap;
+        redraw(); return;
+      }
+      if (event.data?.type === "zerk-hub-triangle-error") {
+        const status = byId("romb-live-status");
+        status.hidden = false; status.textContent = "Наложение треугольников: " + event.data.message;
+        return;
+      }
+      if (event.data?.type !== "zerk-hub-rhomb-scene") return;
+      hubTriangles = event.data.triangles === true;
+      triangleToggle.setAttribute("aria-pressed", String(hubTriangles));
+      if (!hubTriangles) { triangleBitmap?.close(); triangleBitmap = null; }
+      sentHubPlaying = null; syncTransport(); redraw();
       const active = event.data.active === true;
       if (active === hubActive) return;
       hubActive = active;

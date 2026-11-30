@@ -1,3 +1,4 @@
+/* v21 · Ромб: общий пуск и публикация слоя треугольников. */
 /* v19 (Хаб v0.478). Пинг-понг показывает и кадры ниже стартовых 8 — отскок
    доходит до центра, а не стоит на кадре 8.
    v18 (Хаб v0.477). Кнопка «Цикл / Край / Пинг»: старый сброс на 2047,
@@ -186,6 +187,9 @@
     } else measureSnapshot();
   }
   if (pauseButton) pauseButton.addEventListener('click', togglePause);
+  window.HubTrianglePlayback = {setPlaying(value) {
+    if (!failed && paused === Boolean(value)) togglePause();
+  }};
   syncPlayback();
 
   // Дзен: в нём кнопок «Пауза» и «Меню» нет, поэтому выход — удержание на поле.
@@ -587,6 +591,7 @@
     }
     renderBlend();
     paintConeFlash();
+    document.dispatchEvent(new Event('hubTriangleFrame'));
   }
   function frameInterval() { return INTERVAL / view.speed; }
   // v0.473: после 16× плеер упирается в расчёт одного кадра. Чтобы кнопка

@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  /* Сцены Хаба v0.041 */
+  /* Сцены Хаба v0.042 */
   const scenes = [...document.querySelectorAll('#hubSceneButtons [data-hub-scene]')];
   const rhomb = document.getElementById('hubRhombSceneFrame');
   const sceneLink = document.getElementById('hubRhombSceneLink');
@@ -19,12 +19,15 @@
   const sceneKey = 'zerk_hub_active_scene';
   const query = new URLSearchParams(location.search);
   let scene = 'rhomb', axes = false, vertical = false, pausedOriginal = false;
+  let triangles = false, rhombPlaying = false;
+  let wasEmbedded = false;
 
   try {
     const saved = JSON.parse(localStorage.getItem(fourKey));
     axes = saved?.axes === true;
     vertical = saved?.vertical === true;
     const chosen = localStorage.getItem(sceneKey);
+    triangles = localStorage.getItem('zerk_hub_rhomb_triangles') === 'on';
     if (scenes.some(button => button.dataset.hubScene === chosen)) scene = chosen;
   } catch { /* Keep the default scene. */ }
 
@@ -60,24 +63,26 @@
     mode.classList.toggle('gz-on', fourOpen);
     colours.setAttribute('aria-pressed', String(fourOpen && axes));
     direction.setAttribute('aria-pressed', String(fourOpen && vertical));
-    if (fourOpen && !frame.hasAttribute('src')) frame.src = 'mayatnik/romb.html?hub=four&v=138';
+    if (fourOpen && !frame.hasAttribute('src')) frame.src = 'mayatnik/romb.html?hub=four&v=139';
     if (rhombOpen && !rhomb.hasAttribute('src')) {
       const url = new URL(sceneLink.href);
       url.searchParams.set('hub', 'scene');
       url.searchParams.set('startFrame', '500');
-      url.searchParams.set('v', '138');
+      url.searchParams.set('v', '139');
       rhomb.src = url.href;
     }
-    if (embedded && !pausedOriginal && !pause.disabled && original.dataset.paused === 'false') {
+    if (embedded && !wasEmbedded) pausedOriginal = original.dataset.paused === 'false';
+    window.HubRhombTriangles?.setActive(rhombOpen && triangles, rhombPlaying);
+    if (embedded && !(rhombOpen && triangles) && !pause.disabled && original.dataset.paused === 'false') {
       pause.click();
-      pausedOriginal = true;
     }
     if (!embedded && pausedOriginal) {
       if (original.dataset.paused === 'true') pause.click();
       pausedOriginal = false;
     }
+    wasEmbedded = embedded;
     send(frame, {type: 'zerk-hub-four', active: fourOpen, axes, vertical});
-    send(rhomb, {type: 'zerk-hub-rhomb-scene', active: rhombOpen});
+    send(rhomb, {type: 'zerk-hub-rhomb-scene', active: rhombOpen, triangles});
   }
 
   function choose(value) {
@@ -105,12 +110,21 @@
     choose('four');
   });
   frame.addEventListener('load', sync);
-  rhomb.addEventListener('load', sync);
+  rhomb.addEventListener('load', () => { sync(); window.HubRhombTriangles?.update(); });
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !event.defaultPrevented && scene !== 'compare') choose('compare');
   });
   window.addEventListener('message', event => {
     if (event.origin !== location.origin) return;
+    if (event.source === rhomb.contentWindow && event.data?.type === 'zerk-hub-triangle-toggle') {
+      triangles = !triangles;
+      try { localStorage.setItem('zerk_hub_rhomb_triangles', triangles ? 'on' : 'off'); } catch { /* Optional preference. */ }
+      sync();
+    }
+    if (event.source === rhomb.contentWindow && event.data?.type === 'zerk-hub-rhomb-transport') {
+      rhombPlaying = event.data.playing === true;
+      window.HubRhombTriangles?.setActive(scene === 'rhomb' && triangles, rhombPlaying);
+    }
     if (scene === 'four' && event.source === frame.contentWindow && event.data?.type === 'zerk-hub-four-close') choose('compare');
     if (scene === 'rhomb' && event.source === rhomb.contentWindow && event.data?.type === 'zerk-hub-rhomb-scene-close') choose('compare');
   });
