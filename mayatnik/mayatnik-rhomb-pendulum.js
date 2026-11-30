@@ -94,13 +94,16 @@
   const plainZoomButton = byId("romb-plain-zoom");
   const buildModeButtons = root.querySelectorAll("[data-romb-build-mode]");
   const coinSquareButton = byId("romb-coin-square");
+  const triangleButton = byId("romb-triangle");
+  const triangleSideButtons = root.querySelectorAll("[data-romb-triangle-side]");
   const singleMiddleRowButton = byId("romb-single-middle-row");
   const reflectedLowerButton = byId("romb-reflected-lower");
   const alternateDirectionButton = byId("romb-alternate-xor");
   const vertexRouteButtons = root.querySelectorAll("[data-romb-vertex-route]");
   const vertexAntistepButton = byId("romb-vertex-antistep");
   const vertexBothSidesButton = byId("romb-vertex-both-sides");
-  const vertexOrders = {ordinary: [0], cw: [0, 1, 2], ccw: [0, 2, 1], lower: [1, 2]};
+  const vertexOrders = {ordinary: [0], cw: [0, 1, 3, 2], ccw: [0, 2, 3, 1], lower: [1, 2]};
+  const triangleVertexOrders = {cw: [0, 1, 2], ccw: [0, 2, 1]};
   const patternPalette = byId("romb-pattern-palette");
   const patternArea = byId("romb-pattern-area");
   const patternExcludeTopButton = byId("romb-pattern-exclude-top");
@@ -152,7 +155,7 @@
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false,
     patternExcludeTop: false, patternSideColumns: false,
-    counterStep: false, square: false, coinSquare: false, singleMiddleRow: false,
+    counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: false,
     lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false};
   const overviewContext = !hubScene && !hubFour ? overviewCanvas?.getContext("2d") : null;
@@ -349,6 +352,8 @@
     for (const key of Object.keys(options)) if (typeof saved[key] === "boolean") options[key] = saved[key];
     options.buildMode = ["xor", "xnor", "or", "and"].includes(saved.buildMode) ? saved.buildMode
       : saved.buildAnd === true ? "and" : "xor";
+    options.triangleOnly = !hubFour && saved.triangleOnly === true;
+    options.triangleSide = !hubFour && ["left", "right"].includes(saved.triangleSide) ? saved.triangleSide : "both";
     options.singleMiddleRow = !hubFour && saved.singleMiddleRow === true;
     options.lowerPairXor = !hubFour && saved.lowerPairXor === true;
     options.zeroBottomTip = !hubFour && !options.lowerPairXor && saved.zeroBottomTip === true;
@@ -459,7 +464,7 @@
       heightFactor?.value, heightFactor?.value === "fraction" ? fractionLabel("y") : "",
       horizontalMode(), verticalMotion.value,
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges,
-      options.singleMiddleRow, options.lowerPairXor, options.zeroBottomTip, options.alternateXor,
+      options.triangleOnly, options.triangleSide, options.singleMiddleRow, options.lowerPairXor, options.zeroBottomTip, options.alternateXor,
       options.vertexRoute, options.vertexAntistep, options.vertexBothSides].join("|");
   }
 
@@ -496,7 +501,7 @@
     const requestedHeight = customHeight ? fractionLength(rows, axis === "y" ? fraction : fractions.y)
       : fieldLength(rows, heightMultiplier);
     const rawColumns = horizontal ? requestedWidth : rows - 1;
-    const rawHeight = vertical ? requestedHeight : rows - Number(options.singleMiddleRow);
+    const rawHeight = vertical ? requestedHeight : rhombRows(rows / 2);
     const cells = MayatnikEdgeFlow.MAX_CELLS;
     const widthLimit = clamp(Math.floor(cells / Math.max(1, rawHeight)), 1, maxFrame);
     const heightLimit = clamp(Math.floor(cells / Math.max(1, rawColumns)),
@@ -628,8 +633,8 @@
     return Math.floor((field.W - 1) / 2);
   }
 
-  function rhombRows() {
-    return 2 * depth - Number(options.singleMiddleRow);
+  function rhombRows(radius = depth) {
+    return options.triangleOnly ? radius : 2 * radius - Number(options.singleMiddleRow);
   }
 
   function narrowVertical() {
@@ -727,7 +732,8 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip || alternatesDirection() || usesVertexRoute() ||
+    if (options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
+        alternatesDirection() || usesVertexRoute() ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
         isVertical() || horizontalMode() !== "pendulum" || splitAxis("x") ||
         [...reversalChanges].some(([at, value]) => at > 1 && value !== reverse) ||
@@ -838,6 +844,11 @@
       button.setAttribute("aria-pressed", String(button.dataset.rombBuildMode === options.buildMode));
     }
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
+    triangleButton.setAttribute("aria-pressed", String(options.triangleOnly && triangleSide() === "both"));
+    for (const button of triangleSideButtons) {
+      button.setAttribute("aria-pressed", String(triangleSide() === button.dataset.rombTriangleSide));
+    }
+    singleMiddleRowButton.disabled = reflectedLowerButton.disabled = options.triangleOnly;
     singleMiddleRowButton.setAttribute("aria-pressed", String(options.singleMiddleRow));
     reflectedLowerButton.setAttribute("aria-pressed", String(!options.lowerPairXor));
     alternateDirectionButton.disabled = !canAlternateDirection();
@@ -901,11 +912,15 @@
     const foldX = foldsPassHorizontally() && (Math.min(upperColumn, lowerColumn) < radius ||
       Math.max(upperColumn, lowerColumn) + radius >= field.W);
     const rows = rhombRows();
-    const foldY = narrowVertical() && (upperTop < 0 || lowerTop + rows > field.H);
-    firstPaintedRow = foldY ? 0 : Math.min(firstPaintedRow, upperTop, lowerTop + depth);
-    endPaintedRow = foldY ? field.H : Math.max(endPaintedRow, upperTop + depth, lowerTop + rows);
-    const draw = alternatesDirection() && frame % 2 === 1 ? drawUpwardPass : drawPass;
-    if (foldX || foldY) {
+    const top = options.triangleOnly ? upperTop : Math.min(upperTop, lowerTop + depth);
+    const bottom = options.triangleOnly ? upperTop + rows : Math.max(upperTop + depth, lowerTop + rows);
+    const foldY = narrowVertical() && (top < 0 || bottom > field.H);
+    firstPaintedRow = foldY ? 0 : Math.min(firstPaintedRow, top);
+    endPaintedRow = foldY ? field.H : Math.max(endPaintedRow, bottom);
+    const fromBottom = vertexCorner(options.vertexRoute, options.triangleOnly, frame) === 3 ||
+      (alternatesDirection() && frame % 2 === 1);
+    const draw = fromBottom ? drawUpwardPass : drawPass;
+    if (foldX || foldY || triangleSide() !== "both") {
       drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw);
     } else {
       draw(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, options);
@@ -913,7 +928,7 @@
   }
 
   function canAlternateDirection() {
-    return !usesVertexRoute() && (options.buildMode === "xor" || options.buildMode === "xnor");
+    return !options.triangleOnly && !usesVertexRoute() && (options.buildMode === "xor" || options.buildMode === "xnor");
   }
 
   function alternatesDirection() {
@@ -932,16 +947,24 @@
     return narrowHorizontal() || (usesVertexRoute() && !openFieldWidth);
   }
 
-  function vertexCorner(order, at = 0) {
-    const corners = vertexOrders[order];
+  function vertexCorner(order, triangleOnly, at) {
+    const corners = (triangleOnly && triangleVertexOrders[order]) || vertexOrders[order];
     return corners[at % corners.length];
+  }
+
+  function triangleSide() {
+    return options.triangleOnly ? options.triangleSide : "both";
   }
 
   function drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw) {
     const {W, H, val} = field;
     const rows = rhombRows();
     const padding = foldX ? depth - 1 : 0;
-    const wide = W + 2 * padding;
+    const side = triangleSide();
+    const startColumn = side === "both" ? -padding : Math.max(-padding, upperColumn - depth + 1);
+    const endColumn = side === "both" ? W + padding : Math.min(W + padding, upperColumn + depth);
+    const wide = endColumn - startColumn;
+    const copyLeft = Math.max(0, startColumn), copyRight = Math.min(W, endColumn);
     if (narrowPassField?.W !== wide || narrowPassField.H !== rows) {
       narrowPassField = MAYATNIK.field(wide, rows, "empty");
     }
@@ -950,22 +973,23 @@
     for (let row = 0; row < rows; row++) {
       const from = (row < depth ? upperTop : lowerTop) + row;
       if (from >= 0 && from < H) {
-        working.set(val.subarray(from * W, (from + 1) * W), row * wide + padding);
+        working.set(val.subarray(from * W + copyLeft, from * W + copyRight), row * wide + copyLeft - startColumn);
       }
     }
-    // Compute the complete pass before folding its overflow back into the field.
-    draw(narrowPassField, depth, upperColumn + padding, lowerColumn + padding, mode, 0, 0, options);
+    // Use the usual neighbors across the center during this pass, then write only the selected half.
+    draw(narrowPassField, depth, upperColumn - startColumn, lowerColumn - startColumn, mode, 0, 0, options);
 
     for (const fold of [false, true]) {
       for (let row = 0; row < rows; row++) {
         const upper = row < depth;
         const center = upper ? upperColumn : lowerColumn;
         const radius = upper ? row : rows - 1 - row;
-        const left = center - radius, right = center + radius;
+        const left = side === "right" ? center + (radius & 1) : center - radius;
+        const right = side === "left" ? center - (radius & 1) : center + radius;
         const first = left < 0 ? left & 1 : left;
         const destinationRow = (upper ? upperTop : lowerTop) + row;
         const outside = destinationRow < 0 || destinationRow >= H;
-        const source = row * wide + padding;
+        const source = row * wide - startColumn;
         if (!fold) {
           if (!outside) {
             const world = destinationRow * W;
@@ -1072,15 +1096,16 @@
   }
 
   function drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop,
-      {singleMiddleRow = false, lowerPairXor, zeroBottomTip, vertexRoute = "ordinary"} = {}) {
+      {singleMiddleRow = false, lowerPairXor, zeroBottomTip, triangleOnly, vertexRoute = "ordinary"} = {}) {
     const {W, H, val} = field;
     const rows = 2 * depth - Number(singleMiddleRow);
-    const corner = vertexCorner(vertexRoute, frame);
+    const corner = vertexCorner(vertexRoute, triangleOnly, frame);
     if (corner) drawCornerCone(field, upperColumn, upperTop, depth, corner, mode);
     else {
       const upperField = H === rows ? field : {W, H: depth, val: val.subarray(upperTop * W, (upperTop + depth) * W)};
       MAYATNIK.cone(upperField, upperColumn, depth, null, undefined, null, undefined, mode);
     }
+    if (triangleOnly) return;
 
     const shift = upperColumn - lowerColumn;
     const topRow = (upperTop + depth - 1) * W;
@@ -1354,6 +1379,10 @@
   }
 
   function drawRhomb(upper, lower) {
+    if (options.triangleOnly) {
+      buildPass(upper.center, upper.center, options.buildMode, upper.top, upper.top);
+      return;
+    }
     buildPass(upper.center, lower.center, options.buildMode, upper.top, lower.top);
   }
 
@@ -1378,9 +1407,9 @@
     const mode = options.buildMode;
     const parity = mode === "xor" || mode === "xnor";
     const inversion = Number(mode === "xnor");
-    const top = Math.min(first.top, lower.top + depth);
+    const top = options.triangleOnly ? first.top : Math.min(first.top, lower.top + depth);
     const rows = rhombRows();
-    const bottom = Math.max(first.top + depth, lower.top + rows);
+    const bottom = options.triangleOnly ? first.top + rows : Math.max(first.top + depth, lower.top + rows);
     const narrow = foldsPassHorizontally();
     const narrowHeight = narrowVertical();
     const sidePadding = draw === passAt && usesVertexSides() ? 1 : 0;
@@ -1684,7 +1713,10 @@
   }
 
   function coinBounds() {
-    return projectBox(0, 2 * depth - 1, rhombRows(), options.coinSquare);
+    const side = triangleSide();
+    const left = side === "right" ? depth - 1 : 0;
+    const right = side === "left" ? depth : 2 * depth - 1;
+    return projectBox(left, right, rhombRows(), options.coinSquare);
   }
 
   function restoreGifCrop(saved) {
@@ -1888,7 +1920,8 @@
     const top = row - (row & 1);
     const offset = col - firstCenter;
     const left = offset - (offset & 1);
-    const radius = Math.min(top, H - 2 - top);
+    if (options.triangleOnly && (top < 0 || top + 1 >= H)) return false;
+    const radius = options.triangleOnly ? top : Math.min(top, H - 2 - top);
     const a = firstCenter + left;
     const b = secondCenter + left;
     if (left < -radius || left + 1 > radius || a < 0 || b < 0 || a + 1 >= W || b + 1 >= W) return false;
@@ -1899,7 +1932,8 @@
     const {W} = field;
     const localRow = row - firstTop;
     const top = localRow - (localRow & 1);
-    const radius = Math.min(top, rhombRows() - 2 - top);
+    if (options.triangleOnly && (top < 0 || top + 1 >= rhombRows())) return false;
+    const radius = options.triangleOnly ? top : Math.min(top, rhombRows() - 2 - top);
     const center = depth - 1;
     const offset = col - center;
     const left = offset - (offset & 1);
@@ -1961,7 +1995,9 @@
     const sides = points => usesVertexSides()
       ? points.flatMap(point => [offsetPass(point, -1), offsetPass(point, 1)]) : points;
     if (!isJoint() && split && (mode === "sync" || mode === "inward")) {
-      return sides([{...axisPoint(branches[1], last), half: "upper"}, {...axisPoint(branches[0], last), half: "lower"}]);
+      const upper = axisPoint(branches[1], last);
+      if (options.triangleOnly) return sides([upper]);
+      return sides([{...upper, half: "upper"}, {...axisPoint(branches[0], last), half: "lower"}]);
     }
     let points;
     if (isJoint()) points = all ? jointPoints.map((point, i) => vertexStepPoint(point, lastForBranch(i)))
@@ -1970,7 +2006,8 @@
     else if (mode === "pendulum") points = all ? branches.map((branch, i) => axisPoint(branch, lastForBranch(i)))
       : [axisPoint(branches[active], last)];
     else points = [axisPoint(branches[1], last)];
-    return sides(split ? points.flatMap(point => [{...point, half: "upper"}, {...lowerPoint(point), half: "lower"}]) : points);
+    return sides(split && !options.triangleOnly
+      ? points.flatMap(point => [{...point, half: "upper"}, {...lowerPoint(point), half: "lower"}]) : points);
   }
 
   function matchingPositionBlock(row, col, first, second) {
@@ -1978,7 +2015,7 @@
     const localRow = row - first.top;
     const top = localRow - (localRow & 1);
     if (top < 0 || top + 1 >= rhombRows()) return false;
-    const radius = Math.min(top, rhombRows() - 2 - top);
+    const radius = options.triangleOnly ? top : Math.min(top, rhombRows() - 2 - top);
     const offset = col - first.center;
     const left = offset - (offset & 1);
     const a = first.center + left, b = second.center + left;
@@ -3140,6 +3177,8 @@
     const y0 = Math.max(0, Math.floor(originY + top * scale));
     const y1 = Math.min(height, Math.ceil(originY + bottom * scale));
     const sources = sourceRhombs();
+    const splitSources = !options.triangleOnly && sources.length === 4;
+    const side = triangleSide();
     const foldRows = narrowVertical();
     const flip = flipSecond.checked ? -1 : 1;
     const s = Math.SQRT1_2;
@@ -3151,9 +3190,10 @@
         const col = Math.floor(options.coinSquare ? (u - v) * s : u);
         if (row < 0 || row >= H || col < 0 || col >= columns) continue;
         const offset = col - (depth - 1);
-        if (Math.abs(offset) > Math.min(row, H - 1 - row)) continue;
-        const piece = sources.length === 4 && row >= depth ? 1 : 0;
-        const first = sources[piece], second = sources.length === 4 ? sources[piece + 2] : sources[1] || first;
+        const radius = options.triangleOnly ? row : Math.min(row, H - 1 - row);
+        if (Math.abs(offset) > radius || (side === "left" && offset > 0) || (side === "right" && offset < 0)) continue;
+        const piece = splitSources && row >= depth ? 1 : 0;
+        const first = sources[piece], second = splitSources ? sources[piece + 2] : sources[1] || first;
         const a = first.center + offset;
         const b = second.center + flip * offset;
         const rowA = foldRows ? MayatnikEdgeFlow.mapColumn(row + first.top, field.H, !routeWrapY) : row + first.top;
@@ -3660,7 +3700,8 @@
 
   function knownGifCycle(wrap, reverse) {
     // Reversing at contact turns both branches before either reaches a side.
-    if (!options.singleMiddleRow && !options.lowerPairXor && !options.zeroBottomTip && !alternatesDirection() && !usesVertexRoute() &&
+    if (!options.triangleOnly && !options.singleMiddleRow && !options.lowerPairXor && !options.zeroBottomTip &&
+        !alternatesDirection() && !usesVertexRoute() &&
         ["xor", "and"].includes(options.buildMode) &&
         (legacyHorizontalEdges || reverse) && ["2", "4"].includes(width.value) &&
         !isVertical() && horizontalMode() === "pendulum" && !splitAxis("x")) {
@@ -3758,14 +3799,14 @@
     if (!isJoint()) {
       const mode = isVertical() ? verticalMotion.value : horizontalMode();
       const parity = mode === "pendulum" || alternatesDirection() || (usesVertexRoute() && options.vertexAntistep) ? frame % 2 : 0;
-      return usesVertexRoute() ? parity + "/" + vertexCorner(options.vertexRoute, frame) : parity;
+      return usesVertexRoute() ? parity + "/" + vertexCorner(options.vertexRoute, options.triangleOnly, frame) : parity;
     }
     const radius = Math.floor((frame - 1) / 4) + 1;
     const columns = field.W - 2 * horizontalMargin();
     const rows = verticalPositions();
     const px = routeWrap ? columns : Math.max(1, 2 * (columns - 1));
     const py = routeWrapY ? rows : Math.max(1, 2 * (rows - 1));
-    return [frame % 4, radius % px, radius % py, vertexCorner(options.vertexRoute, frame)].join("/");
+    return [frame % 4, radius % px, radius % py, vertexCorner(options.vertexRoute, options.triangleOnly, frame)].join("/");
   }
 
   async function findGifCycle(job) {
@@ -3993,7 +4034,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "127");
+      url.searchParams.set("v", "129");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4364,7 +4405,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "127");
+      url.searchParams.set("v", "129");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground}));
       url.hash = hash.toString();
@@ -4583,12 +4624,19 @@
 
   function outlinePolygon({center, top, half}) {
     const tip = center + 0.5;
-    const trimmed = options.singleMiddleRow;
+    const trimmed = !options.triangleOnly && options.singleMiddleRow;
     const lowerCut = trimmed && half === "lower" ? 0.5 : 0;
     const middle = top + depth - (trimmed ? 0.5 : 0) + lowerCut;
     const radius = depth - 0.5 - lowerCut;
     const left = [tip - radius, middle], right = [tip + radius, middle];
     const upper = [tip, top], lower = [tip, top + rhombRows()];
+    if (options.triangleOnly) {
+      const side = triangleSide();
+      const axis = [tip, middle];
+      if (side === "left") return [upper, axis, left];
+      if (side === "right") return [upper, right, axis];
+      return [upper, right, left];
+    }
     if (half === "upper") return [upper, right, left];
     if (half === "lower") return [right, lower, left];
     return [upper, right, lower, left];
@@ -5255,6 +5303,21 @@
     save();
     reset();
   });
+  triangleButton.addEventListener("click", () => {
+    if (triangleSide() !== "both") options.triangleSide = "both";
+    else options.triangleOnly = !options.triangleOnly;
+    save();
+    reset();
+  });
+  for (const button of triangleSideButtons) {
+    button.addEventListener("click", () => {
+      const side = button.dataset.rombTriangleSide;
+      options.triangleSide = triangleSide() === side ? "both" : side;
+      options.triangleOnly = true;
+      save();
+      reset();
+    });
+  }
   for (const [button, key] of [[singleMiddleRowButton, "singleMiddleRow"], [alternateDirectionButton, "alternateXor"]]) {
     button.addEventListener("click", () => {
       options[key] = !options[key];
