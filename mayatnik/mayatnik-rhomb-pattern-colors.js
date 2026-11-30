@@ -1,4 +1,4 @@
-/* Раскраска Ромбового Маятника v0.014 */
+/* Раскраска Ромбового Маятника v0.015 */
 (() => {
   "use strict";
 
@@ -163,24 +163,41 @@
       return marks;
     }
 
-    function alternatingAxis(firstRow = 0) {
-      const alternateBits = new Set();
+    function axisContactsAfterGaps(values, firstRow = 0) {
+      const contactBits = new Set();
       for (const {seeds} of axes) {
         const axisColumns = seeds.filter(column => column >= 0 && column < W);
-        let useAlternate = false;
-        for (let row = Math.max(0, firstRow); row < H; row++) {
-          let painted = false;
-          for (const column of axisColumns) {
-            const index = row * W + column;
-            if (!areaMarked(marks, index, column, W, sourceWidth)) continue;
-            painted = true;
-            if (useAlternate) alternateBits.add(index);
+        const onAxis = new Set(axisColumns);
+        for (const column of axisColumns) {
+          for (const neighbour of [column - 1, column + 1]) {
+            if (neighbour < 0 || neighbour >= W || onAxis.has(neighbour)) continue;
+            // Each side follows its own vertical sequence. The initial matching
+            // run keeps the ordinary color; a real 0/1 mismatch enables later runs.
+            let afterMismatch = false;
+            for (let row = Math.max(0, firstRow); row < H; row++) {
+              const bit = valueAt(values, column, row);
+              const next = valueAt(values, neighbour, row);
+              if (bit < 0 || next < 0) {
+                afterMismatch = false;
+                continue;
+              }
+              if (next !== bit) {
+                afterMismatch = true;
+                continue;
+              }
+              if (!afterMismatch ||
+                  !areaMarked(marks, row * W + column, column, W, sourceWidth) ||
+                  !areaMarked(marks, row * W + neighbour, neighbour, W, sourceWidth)) continue;
+              // Only the touching neighbour changes color, never the axis seed.
+              // Keep all displayed copies of the same source cell consistent.
+              for (let copy = neighbour % sourceWidth; copy < W; copy += sourceWidth) {
+                contactBits.add(row * W + copy);
+              }
+            }
           }
-          // Both sides of a seam advance together. Gaps do not use a color.
-          if (painted) useAlternate = !useAlternate;
         }
       }
-      return alternateBits;
+      return contactBits;
     }
 
     function symmetricTransitions(values, mode, firstRow, repeatMarked, levelLimit = 0) {
@@ -253,7 +270,7 @@
       return transitionColors;
     }
 
-    return {update, alternatingAxis, symmetricTransitions, centralAxis};
+    return {update, axisContactsAfterGaps, symmetricTransitions, centralAxis};
   }
 
   window.MayatnikRhombPatternColors = {create, areaMarked, transitionColor};

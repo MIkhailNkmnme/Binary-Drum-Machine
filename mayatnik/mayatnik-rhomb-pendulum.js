@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.164 */
+/* Ромбовый Маятник v0.165 */
 (() => {
   "use strict";
 
@@ -2579,7 +2579,7 @@
     const firstRow = options.patternExcludeTop ? Math.min(field.H, firstPaintedRow + patternSkipRows) : 0;
     const mode = patternArea?.value ?? "patterns";
     const area = painter.update(field.val, mode, firstRow);
-    const axis = patternThirdMode ? painter.alternatingAxis(firstRow) : null;
+    const axis = patternThirdMode ? painter.axisContactsAfterGaps(field.val, firstRow) : null;
     if (!options.patternTransitions) return {area, axis, transitions: null};
     let repeatMarked;
     if (options.markRepeats) {
