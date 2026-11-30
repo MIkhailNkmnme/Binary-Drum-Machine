@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.140 */
+/* Ромбовый Маятник v0.141 */
 (() => {
   "use strict";
 
@@ -2245,7 +2245,9 @@
         areaFillInks = window.MayatnikRhombAreaFill.inks(name);
         areaFillPaletteKey = name;
       }
-      const map = areaFillPainter.update(field, frame, fieldColumns(), areaFillThreshold, areaFillInks.length);
+      const bounds = fieldColumns();
+      bounds.axis = horizontalCenter() - bounds.origin;
+      const map = areaFillPainter.update(field, frame, bounds, areaFillThreshold, areaFillInks.length);
       return (row, column) => areaFillInks[map.at(row, column) - 1] || 0;
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
@@ -4468,7 +4470,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "143");
+      url.searchParams.set("v", "144");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4867,7 +4869,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "143");
+      url.searchParams.set("v", "144");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));

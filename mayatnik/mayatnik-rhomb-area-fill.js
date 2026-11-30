@@ -1,4 +1,4 @@
-/* Ромб · области одинаковых битов v0.002 */
+/* Ромб · области одинаковых битов v0.003 */
 (() => {
   'use strict';
   const palettes = {
@@ -14,19 +14,20 @@
     return new Uint32Array(bytes.buffer);
   }
   function create() {
-    let parents = new Int32Array(0), shades = new Uint8Array(0), open = new Uint8Array(0), previous, result;
+    let parents = new Int32Array(0), partners = new Int32Array(0), shades = new Uint8Array(0), open = new Uint8Array(0), previous, result;
     function update(field, frame, bounds, threshold, colours) {
       const {start, end, origin} = bounds, {W, H, val} = field;
+      const axis = bounds.axis ?? (start + end - 1) / 2;
       const stride = end - start, count = stride * H;
-      const key = [frame,start,end,origin,W,H,threshold,colours].join('/');
+      const key = [frame,start,end,origin,axis,W,H,threshold,colours].join('/');
       if (previous?.field === field && previous.val === val && previous.key === key) return result;
       if (!Number.isSafeInteger(count) || count < 0 || count > 0x7fffffff) throw new RangeError('Область слишком велика для разметки.');
       previous = null;
       if (parents.length < count) {
-        const nextParents = new Int32Array(count), nextShades = new Uint8Array(count), nextOpen = new Uint8Array(count);
-        parents = nextParents; shades = nextShades; open = nextOpen;
+        const nextParents = new Int32Array(count), nextPartners = new Int32Array(count), nextShades = new Uint8Array(count), nextOpen = new Uint8Array(count);
+        parents = nextParents; partners = nextPartners; shades = nextShades; open = nextOpen;
       }
-      parents.fill(0,0,count); shades.fill(0,0,count); open.fill(0,0,count);
+      parents.fill(0,0,count); partners.fill(-1,0,count); shades.fill(0,0,count); open.fill(0,0,count);
       function find(index) {
         let root = index;
         while (parents[root] > 0) root = parents[root] - 1;
@@ -59,13 +60,48 @@
           leftBit = bit;
         }
       }
-      let regions = 0;
+      // Reflection must map every cell onto one complete component of the same
+      // bit, with the same size. A matching centre or bounding box is not enough.
+      const mirrorSum = 2 * (axis - start);
+      for (let row=0,index=0; row<H; row++) {
+        for (let col=0; col<stride; col++,index++) {
+          if (!parents[index]) continue;
+          const root = find(index);
+          if (open[root] || -parents[root] <= threshold) continue;
+          const mirror = mirrorSum - col;
+          if (!Number.isInteger(mirror) || mirror < 0 || mirror >= stride ||
+              val[row*W+columns[col]] !== val[row*W+columns[mirror]]) {
+            open[root] = 2; continue;
+          }
+          const partner = find(row*stride+mirror);
+          if (open[partner] || parents[root] !== parents[partner] ||
+              (partners[root] !== -1 && partners[root] !== partner)) {
+            open[root] = 2; continue;
+          }
+          partners[root] = partner;
+        }
+      }
+      // Choose one colour per mirrored pair, working from the field axis out.
+      // A component crossing the axis is allowed only when it mirrors itself.
+      let regions = 0, pairs = 0;
+      function colourColumn(col) {
+        if (col < 0 || col >= stride) return;
+        for (let row=0; row<H; row++) {
+          const index = row*stride+col;
+          if (!parents[index]) continue;
+          const root = find(index), partner = partners[root];
+          if (shades[root] || open[root] || partner < 0 || open[partner] || partners[partner] !== root) continue;
+          shades[root] = shades[partner] = pairs++ % colours + 1;
+          regions += root === partner ? 1 : 2;
+        }
+      }
+      let left = Math.min(stride-1, Math.floor(axis-start)), right = Math.max(0, left+1);
+      while (left >= 0 || right < stride) {
+        if (left >= 0 && (right >= stride || axis-start-left <= right-(axis-start))) colourColumn(left--);
+        else colourColumn(right++);
+      }
       for (let index=0; index<count; index++) {
-        if (!parents[index]) continue;
-        const root = find(index);
-        if (open[root] || -parents[root] <= threshold) continue;
-        if (!shades[root]) shades[root] = regions++ % colours + 1;
-        shades[index] = shades[root];
+        if (parents[index]) shades[index] = shades[find(index)];
       }
       previous = {field,val,key};
       result = {regions, at(row,col) {
