@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.133</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.134</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -29,8 +29,8 @@
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=088"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
-  <script defer src="mayatnik-live-recorder.js?v=004"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=133"></script>
+  <script defer src="mayatnik-live-recorder.js?v=005"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=134"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -628,6 +628,12 @@
       text-shadow: 0 1px 2px #000; max-width: 100%; box-sizing: border-box;
       overflow-wrap: anywhere;
     }
+    .romb-hub-scene .romb-frame-speed .value-control {
+      display: flex; align-items: center; width: 100%; height: var(--gz-h);
+      border: 0; background: transparent; box-shadow: none; padding: 0;
+    }
+    .romb-hub-scene .romb-frame-speed .value-control input { width: 100%; margin: 0; accent-color: #88db72; }
+    .romb-hub-scene .romb-frame-speed > :first-child { color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
     .romb-hub-groups {
       grid-area: groups; justify-self: end; align-self: start;
       max-width: 100%; max-height: 100%; overflow: auto; scrollbar-width: thin;
@@ -768,7 +774,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.133</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.134</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1038,6 +1044,16 @@
           title="Вторая рамка той же высоты и шириной четверть первой. Включается и выключается во время записи; её изображение накладывается справа поверх большого кадра."
           aria-label="Включить вторую рамку поверх правой четверти видео">
           <span class="gz-ic" aria-hidden="true">▯</span><span class="gz-nm">Рамка 2</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-live-hide" title="Убрать рамки после остановки записи · Esc" aria-label="Убрать рамки записи">
+          <span class="gz-ic" aria-hidden="true">×</span><span class="gz-nm">Убрать рамки</span>
+        </button>
+        <label class="romb-setting"><span>Кадры от</span><input id="romb-exact-first" type="number" min="0" step="1" value="0" aria-label="Первый кадр точной записи"></label>
+        <label class="romb-setting"><span>До кадра</span><input id="romb-exact-last" type="number" min="0" step="1" value="300" aria-label="Последний кадр точной записи"></label>
+        <button type="button" class="gz-hx" id="romb-record-exact"
+          title="Собрать видео 4K по кадрам без пропусков из-за скорости компьютера. Настройки, рамки и задержка фиксируются перед сборкой. Откроется отдельная вкладка."
+          aria-label="Точная покадровая сборка видео 4K">
+          <span class="gz-ic" aria-hidden="true">▣</span><span class="gz-nm">Точно 4K</span>
         </button>
         <p id="romb-live-status" class="progress" role="status" style="max-width:240px;white-space:normal" hidden></p>
       </div>

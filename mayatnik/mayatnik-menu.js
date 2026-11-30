@@ -1,3 +1,4 @@
+/* v0.941: выход из рамок записи. */
 /* v0.940: отдельная группа живой записи с двумя рамками. */
 /* v0.939: копии текущего рисунка / двоичного образца во впадинах. */
 /* v0.936: живая окраска пустот по четырём одинаковым соседям. */
@@ -209,7 +210,7 @@
     {id:'gifscale',title:'Гиф-Масштаб',color:GROUP_COLOURS['rail:gifscale'],items:[button('bGifScaleView','eye'),button('bGifScaleRecord','record'),button('bGifScaleStack','grid4')]},
     { id:'library',title:'Шаблоны',color:GROUP_COLOURS['rail:library'],items:[control('templateLibraryChoices'),button('bLibPage','grid4'),button('bTemplateImport','folder'),button('bTemplateExport','save')] },
     ...($('bLiveRec') ? [{ id: 'recording', title: 'Запись', color: GROUP_COLOURS['rail:export'], items: [
-      button('bLiveRec', 'record'), button('bLiveFull', 'field'), button('bLiveInset', 'grid4'), control('liveRecordStatus')
+      button('bLiveRec', 'record'), button('bLiveFull', 'field'), button('bLiveInset', 'grid4'), button('bLiveHide', 'cross'), control('liveRecordStatus')
     ] }] : []),
     { id: 'export', title: 'Экспорт', color: GROUP_COLOURS['rail:export'], items: [
       button('bShareLink','link'),button('bPaintSave','save'),button('bPaintOpen','load'),button('bFrameWindow','corners'),

@@ -1,4 +1,4 @@
-/* Живая запись Маятника и Ромба v0.004 */
+/* Живая запись Маятника и Ромба v0.005 */
 (() => {
   "use strict";
 
@@ -178,7 +178,16 @@
       }
     });
     window.addEventListener("pagehide", stop);
-    return {get active() { return active(); }, stop};
+    return {
+      get active() { return active(); }, stop,
+      dismiss() {
+        if (active()) return false;
+        if (mode === "ready") status.hidden = true;
+        mode = "idle";
+        sync();
+        return true;
+      }
+    };
   }
 
   window.MayatnikLiveRecorder = {create};

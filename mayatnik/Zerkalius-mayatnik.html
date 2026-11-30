@@ -1,3 +1,4 @@
+<!-- ХАБ-ТОЧНАЯ-20261130 · v1.108 · Выход из рамок записи кнопкой и Esc. -->
 <!-- ЗАПИСЬ-МЕНЮ-20261130 · v1.107 · Живая запись с двумя подвижными рамками и авторамкой. -->
 <!-- МАЯ-735 · v1.106 · Переключатель накопления AND. -->
 <!-- МАЯ-720 · v1.104 · Кадр сохранения шаблона для каталога. -->
@@ -104,7 +105,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/svg+xml" href="logo-horrohorius-circle.svg?v=137">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Маятнкъ — v1.107</title>
+<title>Zerkalius Маятнкъ — v1.108</title>
 <!--
   ═══ МАЯТНИК (заведён 2026-10-11) ═════════════════════════════════════
   Перенос макросов ТРЕУГСЖАТИЯ из _pzl.xlsm (кнопки «Вниз», «вправо», «лево», «лево-право», «Анимация»
@@ -261,7 +262,7 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
 <body data-mi-scope="mayatnik" data-may-number-standard="229" data-may-template-axis-actions data-may-frame-zoom>
 <header>
   <button id="mayMenu" class="gz-hx" aria-expanded="true" aria-controls="mayatnikRail"><span>☰ Меню</span></button>
-  <div class="may-brand"><div id="mayBrandHubSlot"></div><div class="may-brand-title"><h1 id="appTitle">Маятнкъ</h1><span class="ver">1.107</span></div><canvas class="may-logo" width="78" height="78" role="img" aria-label="Хоррохориус: бипирамида со сквозными вырезами" title="Хоррохориус · бипирамида со сквозными вырезами" data-no-rec></canvas></div>
+  <div class="may-brand"><div id="mayBrandHubSlot"></div><div class="may-brand-title"><h1 id="appTitle">Маятнкъ</h1><span class="ver">1.108</span></div><canvas class="may-logo" width="78" height="78" role="img" aria-label="Хоррохориус: бипирамида со сквозными вырезами" title="Хоррохориус · бипирамида со сквозными вырезами" data-no-rec></canvas></div>
   <a id="mayRhombLab" class="gz-hx" href="romb.html" target="_blank" rel="noopener" title="Открыть Ромбовый Маятник в новой вкладке" aria-label="Открыть Ромбовый Маятник">
     <span class="gz-ic" aria-hidden="true">◇</span><span class="gz-nm">Ромбовый</span>
   </a>
@@ -435,6 +436,7 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
     <button id="bLiveRec" aria-pressed="false" data-mi-short="Запись" title="Показать ручную рамку, затем начать запись видео без звука. Во время записи рамку можно перемещать мышью и стрелками."><span class="gz-nm">Запись</span></button>
     <button id="bLiveFull" data-mi-short="Весь экран" title="Растянуть рамку на всё видимое поле до начала записи">Весь экран</button>
     <button id="bLiveInset" aria-pressed="false" data-mi-short="Рамка 2" title="Вторая рамка: та же высота, четверть ширины. Включается и выключается во время записи, накладывается справа">Рамка 2</button>
+    <button id="bLiveHide" data-mi-short="Убрать рамки" title="Убрать рамки после остановки записи · Esc">Убрать рамки</button>
     <span id="liveRecordStatus" role="status" style="max-width:120px;white-space:normal;overflow-wrap:anywhere" hidden></span>
     <button id="bTxt" title="Строки поля текстом: 0 и 1, пустые клетки — точка">Строки .txt</button>
     <button id="bDiag" title="Ромбы построчно: у каждой решётки (чётная — вершины 0, ±2…, нечётная — ±1, ±3…) ромбы стоят рядами по диагоналям. В файле — правые диагонали ↘ и левые ↙ обеих решёток; строка — одна диагональ сверху вниз, диагонали слева направо. Текущий кадр, окно показа">Диагонали .txt</button>
@@ -15574,9 +15576,9 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
 <script src="mayatnik-animatrix-controls.js?v=1036"></script>
 <script src="mayatnik-axes-panel.js?v=1055"></script>
 <script src="mayatnik-heat-period-control.js?v=984"></script>
-<script src="mayatnik-live-recorder.js?v=004"></script>
-<script src="mayatnik-live-crop.js?v=001"></script>
-<script src="mayatnik-menu.js?v=1107"></script>
+<script src="mayatnik-live-recorder.js?v=005"></script>
+<script src="mayatnik-live-crop.js?v=002"></script>
+<script src="mayatnik-menu.js?v=1108"></script>
 <link rel="stylesheet" href="mayatnik-button-standard.css?v=1044">
 <script src="mayatnik-button-standard.js?v=1044"></script>
 <link rel="stylesheet" href="../_js/group-header.css?v=2">

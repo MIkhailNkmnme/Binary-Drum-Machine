@@ -1,4 +1,4 @@
-/* Живые рамки обычного Маятника v0.001 */
+/* Живые рамки обычного Маятника v0.002 */
 (() => {
   'use strict';
   const source = window.MayatnikLiveSource;
@@ -6,6 +6,7 @@
   if (!source || !button || !window.MayatnikLiveRecorder) return;
   const full = document.getElementById('bLiveFull');
   const insetButton = document.getElementById('bLiveInset');
+  const hideButton = document.getElementById('bLiveHide');
   let shown = false, main = null, inset = null, insetOn = false, selected = 1, drag = null, recorder;
   let snapshot;
   const capture = document.createElement('canvas');
@@ -65,6 +66,7 @@
     return inset = confine({left, top, right:left + width, bottom:top + height});
   }
   function layout() {
+    hideButton.disabled = full.disabled = !!recorder?.active;
     overlay.style.display = shown ? 'block' : 'none';
     if (!shown) return;
     const rect = source.element.getBoundingClientRect(), bounds = limits();
@@ -113,7 +115,16 @@
     if (!insetOn) selected = 1;
     insetButton.setAttribute('aria-pressed', String(insetOn)); layout();
   });
+  function hideFrames() {
+    if (recorder.active || !shown) return false;
+    shown = insetOn = false; selected = 1; drag = null;
+    insetButton.setAttribute('aria-pressed', 'false');
+    recorder.dismiss(); layout();
+    return true;
+  }
+  hideButton.addEventListener('click', hideFrames);
   window.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && hideFrames()) { event.preventDefault(); event.stopImmediatePropagation(); return; }
     if (!shown || event.ctrlKey || event.metaKey || event.altKey ||
       event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable=true]')) return;
     const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft');

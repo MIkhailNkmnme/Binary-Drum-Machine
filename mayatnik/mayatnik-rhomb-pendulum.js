@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.130 */
+/* Ромбовый Маятник v0.131 */
 (() => {
   "use strict";
 
@@ -3892,16 +3892,16 @@
     return period == null ? null : Math.ceil(period / stride);
   }
 
-  function videoFrameDuration(frameDelay, passes, stride) {
-    return Math.max(1 / 24, frameDelay * passes / stride / 1000);
+  function videoFrameDuration(frameDelay, passes, stride, minimum = 1 / 24) {
+    return Math.max(minimum, frameDelay * passes / stride / 1000);
   }
 
-  function videoDuration(range, stride, period, frameDelay) {
+  function videoDuration(range, stride, period, frameDelay, minimum = 1 / 24) {
     const passes = range ? range[1] - range[0] : period;
     const fullFrames = Math.floor(passes / stride) + Number(!!range);
     const remainder = passes % stride;
-    return fullFrames * videoFrameDuration(frameDelay, stride, stride) +
-      (remainder ? videoFrameDuration(frameDelay, remainder, stride) : 0);
+    return fullFrames * videoFrameDuration(frameDelay, stride, stride, minimum) +
+      (remainder ? videoFrameDuration(frameDelay, remainder, stride, minimum) : 0);
   }
 
   function formatVideoDuration(seconds) {
@@ -4253,7 +4253,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "133");
+      url.searchParams.set("v", "134");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4452,6 +4452,22 @@
 
   const videoSize = {width: 4096, height: 2160};
 
+  function paintVideoWatermark(context, width, height) {
+    context.save();
+    const font = Math.max(10, Math.round(Math.min(width, height) / 28)), padding = Math.round(font / 3);
+    const text = "Zerkalius · 1001100.online";
+    context.font = "600 " + font + "px sans-serif";
+    context.textAlign = "center"; context.textBaseline = "bottom";
+    const textWidth = context.measureText(text).width, bottom = height - Math.round(font / 2);
+    const left = (width - textWidth) / 2 - padding, top = bottom - font - 2 * padding;
+    context.fillStyle = "rgba(0,0,0,.82)";
+    context.fillRect(left, top, textWidth + 2 * padding, font + 2 * padding);
+    context.strokeStyle = "rgba(255,255,255,.5)"; context.lineWidth = 1;
+    context.strokeRect(left, top, textWidth + 2 * padding, font + 2 * padding);
+    context.fillStyle = "#fff"; context.fillText(text, width / 2, bottom - padding);
+    context.restore();
+  }
+
   function videoFrameCanvas(job) {
     const {width, height, x, y, scale, coin} = job;
     const source = document.createElement("canvas");
@@ -4472,16 +4488,35 @@
     context.imageSmoothingEnabled = false;
     context.fillStyle = "#0b1620";
     const styles = getComputedStyle(root);
+    let insetJob, insetCanvas, insetContext;
+    if (job.videoInset) {
+      const bounds = job.videoInset, width = videoSize.width / 4, height = videoSize.height;
+      const scale = Math.min(width / (bounds.right - bounds.left), height / (bounds.bottom - bounds.top));
+      insetJob = {coin:false, bounds, width, height, scale, patterns:job.patterns,
+        x:(width - (bounds.right - bounds.left) * scale) / 2 - bounds.left * scale,
+        y:(height - (bounds.bottom - bounds.top) * scale) / 2 - bounds.top * scale};
+      insetCanvas = document.createElement("canvas"); insetCanvas.width = width; insetCanvas.height = height;
+      insetContext = insetCanvas.getContext("2d");
+    }
     return {
       canvas,
       draw() {
         withGifRun(job, () => {
           raster.putImageData(new ImageData(exportFramePixels(job), width, height), 0, 0);
           if (!coin) paintFieldGuides(raster, x, y, scale, 1, styles);
+          if (insetJob) {
+            insetContext.putImageData(new ImageData(exportFramePixels(insetJob), insetJob.width, insetJob.height), 0, 0);
+            paintFieldGuides(insetContext, insetJob.x, insetJob.y, insetJob.scale, 1, styles);
+          }
         });
         context.fillRect(0, 0, canvas.width, canvas.height);
         context.drawImage(source, left, top, outWidth, outHeight);
         if (job.overview) context.drawImage(job.overview.canvas, job.overview.left, job.overview.top);
+        if (insetCanvas) {
+          context.fillRect(canvas.width - insetCanvas.width, 0, insetCanvas.width, canvas.height);
+          context.drawImage(insetCanvas, canvas.width - insetCanvas.width, 0);
+        }
+        if (job.watermark) paintVideoWatermark(context, canvas.width, canvas.height);
       }
     };
   }
@@ -4591,11 +4626,11 @@
     ], {type: "text/plain;charset=utf-8"});
   }
 
-  function toggleRecording(coin = false, video = false) {
+  function toggleRecording(coin = false, video = false, exact = null) {
     if (fieldResize) return;
-    const status = coin ? byId("romb-record-status-coin") : gifStatus;
+    const status = exact ? byId("romb-live-status") : coin ? byId("romb-record-status-coin") : gifStatus;
     status.hidden = false;
-    const range = gifFullCycle ? null : [...gifRange];
+    const range = exact ? exact.range : gifFullCycle ? null : [...gifRange];
     const growing = openFieldWidth || openFieldHeight;
     if (!range && growing) {
       status.textContent = "Для растущего поля выберите диапазон кадров.";
@@ -4609,7 +4644,8 @@
     const cropped = camera.gifCrop.enabled;
     const area = cropped ? gifCropArea(camera, coin ? combinedCanvas : canvas)
       : !coin && growing ? gifOpenFieldBounds(range[1]) : null;
-    const geometry = frameExportGeometry(coin, {area, minimumScale: 0, limit: video ? videoSize : null});
+    const minimumScale = exact && area ? Math.min(videoSize.width / (area.right - area.left), videoSize.height / (area.bottom - area.top)) : 0;
+    const geometry = frameExportGeometry(coin, {area, minimumScale, limit: video ? videoSize : null});
     const {width, height} = geometry;
     if (width > 65535 || height > 65535) {
       status.textContent = "Сторона записи должна быть до 65 535 пикселей. Уменьшите масштаб или выберите область GIF.";
@@ -4624,9 +4660,10 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "133");
+      url.searchParams.set("v", "134");
       const hash = new URLSearchParams(url.hash.slice(1));
-      hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground}));
+      hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
+        exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
       url.hash = hash.toString();
       const link = document.createElement("a");
       link.href = url.href;
@@ -4651,6 +4688,10 @@
         (plan.range !== null && (!Array.isArray(plan.range) || plan.range.length !== 2 ||
           !plan.range.every(value => Number.isSafeInteger(value) && value >= 0) || plan.range[0] > plan.range[1]))) {
       throw Error("В ссылке повреждены параметры записи.");
+    }
+    if (plan.videoInset && (geometry.coin || ![plan.videoInset.left, plan.videoInset.top, plan.videoInset.right, plan.videoInset.bottom].every(Number.isFinite) ||
+        plan.videoInset.left >= plan.videoInset.right || plan.videoInset.top >= plan.videoInset.bottom)) {
+      throw Error("В ссылке повреждена вторая рамка.");
     }
     return plan;
   }
@@ -4682,7 +4723,8 @@
     const rangeLabel = plan.range ? "Кадры " + plan.range.map(value => formatter.format(value)).join("–") : "Весь цикл";
     const {width, height} = plan.geometry;
     summary.textContent = rangeLabel + " · шаг " + formatter.format(stepCount()) +
-      " · область " + width + " × " + height;
+      " · область " + width + " × " + height + (plan.exact ? " · точно по кадрам · задержка " + delay + " мс" : "") +
+      (plan.videoInset ? " · две рамки" : "");
     label.textContent = video ? "Собрать видео 4K" : "Собрать GIF";
     let codec;
     function ready(selectedCodec) {
@@ -4712,8 +4754,9 @@
       width: video ? videoSize.width : width, height: video ? videoSize.height : height, video,
       background: overviewBackground, styles: getComputedStyle(root)
     } : null;
-    const job = {...geometry, overview, status, nextUpdate: 0};
+    const job = {...geometry, overview, status, nextUpdate: 0, videoInset:plan.videoInset, watermark:plan.watermark};
     const stride = stepCount(), frameDelay = delay;
+    const minimumVideoDuration = plan.exact ? .001 : 1 / 24;
     const duration = Math.max(1, Math.round(frameDelay / 10));
     const gif = window.MayatnikGif;
     const prefix = coin ? "romb-moneta-" : "romb-mayatnik-";
@@ -4757,7 +4800,7 @@
       const count = gifFrameCount(range, stride, period);
       const totalFrames = formatter.format(count);
       const phase = "Сборка " + formatName;
-      const totalVideoTime = video ? videoDuration(range, stride, period, frameDelay) : 0;
+      const totalVideoTime = video ? videoDuration(range, stride, period, frameDelay, minimumVideoDuration) : 0;
       const videoTimeLabel = video ? " · длительность " + formatVideoDuration(totalVideoTime) : "";
       gifProgress(job, phase + " · 0 % · 0 из " + totalFrames + videoTimeLabel, true);
       let append, film;
@@ -4779,7 +4822,7 @@
         if (video) {
           checkGifJob(job);
           film.draw();
-          const seconds = videoFrameDuration(frameDelay, passes, stride);
+          const seconds = videoFrameDuration(frameDelay, passes, stride, minimumVideoDuration);
           await movie.add(elapsed, seconds);
           elapsed += seconds;
         } else {
@@ -5646,6 +5689,8 @@
     },
     changed() {
       byId("romb-live-full").disabled = !!liveRecorder?.active;
+      byId("romb-live-hide").disabled = !!liveRecorder?.active;
+      byId("romb-record-exact").disabled = !!liveRecorder?.active;
       syncEdgeButtons(); redraw();
     }
   });
@@ -5657,6 +5702,34 @@
     liveInsetBounds();
     syncEdgeButtons(); save(); redraw();
   });
+  function hideLiveFrames() {
+    if (liveRecorder?.active || !view.gifCrop.enabled) return false;
+    view.gifCrop.enabled = false; liveInsetEnabled = false; liveCropSelected = 1;
+    byId("romb-live-inset").setAttribute("aria-pressed", "false");
+    liveRecorder?.dismiss(); syncEdgeButtons(); save(); redraw();
+    return true;
+  }
+  byId("romb-live-hide")?.addEventListener("click", hideLiveFrames);
+  byId("romb-record-exact")?.addEventListener("click", () => {
+    if (liveRecorder?.active) return;
+    const first = byId("romb-exact-first"), last = byId("romb-exact-last");
+    const range = [first.valueAsNumber, last.valueAsNumber];
+    if (!range.every(value => Number.isSafeInteger(value) && value >= 0) || range[0] > range[1]) {
+      const status = byId("romb-live-status"); status.hidden = false;
+      status.textContent = "Укажите целые кадры от 0; конец должен быть не раньше начала.";
+      return;
+    }
+    if (!view.gifCrop.enabled) {
+      view.gifCrop.enabled = true; view.gifCrop.locked = false;
+      view.gifCrop.area = initialGifCrop(view, canvas, gifCropLimits(view), 1);
+    }
+    syncEdgeButtons(); save(); redraw();
+    const inset = liveInsetBounds();
+    toggleRecording(false, true, {range, inset:inset ? {...inset} : null});
+  });
+  window.addEventListener("keydown", event => {
+    if (event.key === "Escape" && hideLiveFrames()) { event.preventDefault(); event.stopImmediatePropagation(); }
+  }, true);
   byId("romb-live-inset")?.addEventListener("click", event => {
     liveInsetEnabled = !liveInsetEnabled;
     event.currentTarget.setAttribute("aria-pressed", String(liveInsetEnabled));
@@ -5930,7 +6003,8 @@
     byId("romb-speed-caption").textContent = "Задержка";
     speed.setAttribute("aria-label", "Задержка между шагами");
     groups.querySelector('[data-romb-group="paint"]').append(edgeButtons.patternColors, patternPalette);
-    groups.querySelector('[data-romb-group="delay"]').append(speed.closest(".romb-setting"));
+    groups.querySelector('[data-romb-group="delay"]')?.remove();
+    speed.closest(".value-control").classList.remove("gz-hx");
     groups.append(byId("romb-live-controls"));
     mountPatternColorPickers(groups);
     window.MayatnikRhombGroups?.mount([...groups.children], "romb-groups-hub");
