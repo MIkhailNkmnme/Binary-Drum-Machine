@@ -4,7 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.124</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.125</title>
+  <script>
+    // Apply the embedded layout before the first paint, while deferred scripts load.
+    (() => {
+      const hub = new URLSearchParams(location.search).get("hub");
+      if (hub === "four") document.documentElement.classList.add("romb-hub-four");
+      else if (hub === "scene" && window.parent !== window) document.documentElement.classList.add("romb-hub-scene");
+    })();
+  </script>
   <link rel="stylesheet" href="../_js/grozd.css">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
@@ -21,7 +29,7 @@
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=088"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=124"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=125"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -746,7 +754,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.124</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.125</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

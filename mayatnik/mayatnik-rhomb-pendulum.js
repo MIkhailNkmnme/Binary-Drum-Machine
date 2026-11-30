@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.124 */
+/* Ромбовый Маятник v0.125 */
 (() => {
   "use strict";
 
@@ -3887,7 +3887,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "124");
+      url.searchParams.set("v", "125");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -3949,7 +3949,10 @@
       if (scene && hubScene) {
         let preferences;
         try { preferences = JSON.parse(localStorage.getItem(storageKey)); } catch { /* Optional preferences. */ }
-        restore({...scene.settings, patternArea: "sides", ...preferences});
+        restore({
+          ...scene.settings, patternArea: "sides", ...preferences,
+          lowerPairXor: scene.settings.lowerPairXor ?? preferences?.lowerPairXor
+        });
       } else if (scene) restore(scene.settings);
       return scene;
     } catch (error) {
@@ -4255,7 +4258,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "124");
+      url.searchParams.set("v", "125");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground}));
       url.hash = hash.toString();
