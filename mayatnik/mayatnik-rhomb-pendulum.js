@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.139 */
+/* Ромбовый Маятник v0.140 */
 (() => {
   "use strict";
 
@@ -180,11 +180,13 @@
   const hubPlayButtons = hubFour ? [[-1, byId("romb-hub-play-back")], [1, byId("romb-hub-play-forward")]] : [];
   let hubRenderer, hubActive = false, hubAxes = false, hubVertical = false;
   let hubTriangles = false, triangleBitmap = null, triangleViewport = null, sentHubPlaying = null;
-  let rhombTriangleBitmap = null, feedBusy = false, feedDirty = false, feedPlaying = false;
+  let rhombTriangleBitmap = null, feedBusy = false, feedDirty = false, feedRequest = null;
+  let feedPreparation = Promise.resolve(), feedWanted = null;
+  let layerWaiting = false, layerCommit = false, layerFrame = -1, layerRequest = 0;
   let hubLayers = {rhomb:{enabled:true,alpha:1},triangle:{enabled:false,alpha:.55},compare:{enabled:false,alpha:.55}};
   let hubLayerOrder = ["rhomb", "triangle", "compare"];
   const layerBases = new WeakMap();
-  let resumeHubScene = hubScene;
+  let resumeHubScene = hubScene && !hubTriangleFeed;
   const maxFrame = MayatnikEdgeFlow.MAX_FRAME;
   const shareCodeLimit = 400000;
   const formatter = new Intl.NumberFormat("ru", {maximumFractionDigits: 2});
@@ -2619,6 +2621,15 @@
   }
 
   function paint() {
+    // Keep the previous composite visible until every enabled layer has this step.
+    if (hubScene && !hubTriangleFeed && (hubLayers.triangle.enabled || hubLayers.compare.enabled) && layerFrame !== frame) {
+      if (!layerWaiting) {
+        layerWaiting = true;
+        window.parent.postMessage({type:"zerk-hub-layer-request", request:++layerRequest, frame,
+          step:frame + (cycle?.period ? cycle.lap * cycle.period : 0)}, location.origin === "null" ? "*" : location.origin);
+      }
+      return;
+    }
     if (hubFour) {
       hubRenderer?.render(field, branches[1].column, branches[0].column, hubAxes && frame > 0, hubVertical);
       const target = seekTarget === null ? "" : " → " + formatter.format(seekTarget);
@@ -2731,13 +2742,44 @@
 
   async function publishTriangleLayer() {
     feedDirty = true;
-    if (feedBusy || !hubActive) return;
+    if (feedBusy || !hubActive || !feedRequest || pending || fieldResize || frame !== feedRequest.target) return;
+    const request = feedRequest;
     feedDirty = false; feedBusy = true;
     try {
       const bitmap = await createImageBitmap(canvas);
-      if (hubActive) window.parent.postMessage({type:"zerk-hub-layer-frame",bitmap}, location.origin === "null" ? "*" : location.origin, [bitmap]);
+      if (hubActive && feedRequest === request) {
+        feedRequest = null;
+        window.parent.postMessage({type:"zerk-hub-layer-frame",request:request.request,frame:request.frame,bitmap}, location.origin === "null" ? "*" : location.origin, [bitmap]);
+      }
       else bitmap.close();
+    } catch (error) {
+      if (feedRequest === request) {
+        feedRequest = null;
+        window.parent.postMessage({type:"zerk-hub-layer-error",request:request.request,message:error.message || String(error)}, location.origin === "null" ? "*" : location.origin);
+      }
     } finally { feedBusy = false; if (feedDirty && hubActive) redraw(); }
+  }
+
+  function invalidateLayerFrame() {
+    layerRequest++; layerFrame = -1; layerWaiting = false; layerCommit = false;
+  }
+
+  async function prepareTriangleLayer(data) {
+    const request = {request:data.request,frame:data.frame,target:0};
+    feedRequest = request; hubActive = true; resumeHubScene = false; stop();
+    try {
+      if (["1", "1.5", "2", "4", "8", "unlimited"].includes(data.length) && width.value !== data.length) {
+        await chooseFieldDimension("x", data.length);
+      }
+      if (feedRequest !== request) return;
+      if (fieldError) throw new Error(fieldError);
+      request.target = Math.min(maxFrame, Math.max(0, Math.floor(data.step)));
+      seek(request.target, 0);
+    } catch (error) {
+      if (feedRequest !== request) return;
+      feedRequest = null;
+      window.parent.postMessage({type:"zerk-hub-layer-error",request:request.request,message:error.message || String(error)}, location.origin === "null" ? "*" : location.origin);
+    }
   }
 
   function paintFractalFlash({x, y}, scale, width, height, rect) {
@@ -4426,7 +4468,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "142");
+      url.searchParams.set("v", "143");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4825,7 +4867,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "142");
+      url.searchParams.set("v", "143");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -5170,6 +5212,7 @@
   }
 
   function stop() {
+    if (layerWaiting || layerCommit) invalidateLayerFrame();
     playing = false;
     pending = 0;
     seekTarget = null;
@@ -5200,8 +5243,12 @@
 
   function tick(now) {
     frameRequest = 0;
-    if (playing && !pending && now >= nextBatchAt) pending = playDirection < 0 ? -Math.min(frame, stepCount()) : stepCount();
-    if (pending) {
+    if (layerWaiting) return;
+    const committingLayers = layerCommit;
+    layerCommit = false;
+    if (committingLayers) nextBatchAt = now + delay;
+    if (!committingLayers && playing && !pending && now >= nextBatchAt) pending = playDirection < 0 ? -Math.min(frame, stepCount()) : stepCount();
+    if (!committingLayers && pending) {
       const deadline = performance.now() + 10;
       const reversing = pending < 0;
       const boundary = reversing ? 0 : maxFrame;
@@ -5216,6 +5263,10 @@
           } catch (error) {
             if (!(error instanceof RangeError) || !(openFieldWidth || openFieldHeight)) throw error;
             fieldError = error.message;
+            if (hubTriangleFeed && feedRequest) {
+              window.parent.postMessage({type:"zerk-hub-layer-error",request:feedRequest.request,message:fieldError}, location.origin === "null" ? "*" : location.origin);
+              feedRequest = null;
+            }
             stop();
           }
         }
@@ -6249,7 +6300,11 @@
       button.classList.remove("gz-half", "gz-h0", "gz-h1");
       button.classList.add("romb-transport-diamond");
     }
-    for (const button of [play, byId("romb-reset"), backButton, stepButton, stepMinus, stepPlus]) {
+    const scrubber = frameSlider.closest(".romb-frame-scrubber");
+    scrubber.prepend(backButton); scrubber.append(stepButton);
+    for (const button of [backButton, stepButton]) button.classList.add("romb-transport-diamond");
+    stepMinus.textContent = ""; stepPlus.textContent = "";
+    for (const button of [play, byId("romb-reset"), backButton, stepButton]) {
       button.classList.add("romb-double-diamond");
       const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
       svg.setAttribute("viewBox", "0 0 36 36"); svg.setAttribute("preserveAspectRatio", "none");
@@ -6298,20 +6353,34 @@
         redraw(); return;
       }
       if (hubTriangleFeed && event.data?.type === "zerk-hub-triangle-layer") {
-        hubActive = event.data.active === true; feedPlaying = event.data.playing === true;
-        const length = event.data.length;
-        if (["1", "1.5", "2", "4", "8", "unlimited"].includes(length) && width.value !== length) {
-          chooseFieldDimension("x", length).then(() => { if (playing !== (feedPlaying && hubActive)) togglePlay(); redraw(); });
-        } else if (playing !== (feedPlaying && hubActive)) togglePlay();
-        redraw(); return;
+        hubActive = event.data.active === true; resumeHubScene = false;
+        if (!hubActive) { feedWanted = null; feedRequest = null; stop(); }
+        return;
       }
-      if (event.data?.type === "zerk-hub-rhomb-layer-frame") {
-        rhombTriangleBitmap?.close(); rhombTriangleBitmap = event.data.bitmap; redraw(); return;
+      if (hubTriangleFeed && event.data?.type === "zerk-hub-layer-seek") {
+        const data = event.data;
+        feedWanted = data; feedRequest = null;
+        feedPreparation = feedPreparation.then(() => { if (feedWanted === data) return prepareTriangleLayer(data); });
+        return;
       }
-      if (event.data?.type === "zerk-hub-triangle-frame") {
-        if (!hubTriangles) { event.data.bitmap?.close(); return; }
-        triangleBitmap?.close(); triangleBitmap = event.data.bitmap;
-        redraw(); return;
+      if (!hubTriangleFeed && event.data?.type === "zerk-hub-layers-invalidate") {
+        invalidateLayerFrame(); redraw(); return;
+      }
+      if (!hubTriangleFeed && event.data?.type === "zerk-hub-layer-bundle") {
+        const data = event.data;
+        if (data.request !== layerRequest || data.frame !== frame) {
+          data.triangle?.close(); data.compare?.close(); return;
+        }
+        rhombTriangleBitmap?.close(); triangleBitmap?.close();
+        rhombTriangleBitmap = data.triangle || null; triangleBitmap = data.compare || null;
+        layerFrame = frame; layerWaiting = false; layerCommit = true; redraw(); return;
+      }
+      if (!hubTriangleFeed && event.data?.type === "zerk-hub-layer-error") {
+        if (event.data.request !== layerRequest) return;
+        stop();
+        const status = byId("romb-live-status");
+        status.hidden = false; status.textContent = "Синхронный шаг остановлен: " + event.data.message;
+        return;
       }
       if (event.data?.type === "zerk-hub-triangle-error") {
         const status = byId("romb-live-status");
@@ -6319,6 +6388,7 @@
         return;
       }
       if (event.data?.type !== "zerk-hub-rhomb-scene") return;
+      invalidateLayerFrame();
       if (event.data.layers) hubLayers = event.data.layers;
       if (event.data.order) hubLayerOrder = event.data.order;
       if (!hubLayers.triangle.enabled) { rhombTriangleBitmap?.close(); rhombTriangleBitmap = null; }

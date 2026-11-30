@@ -1,0 +1,28 @@
+/* Стандартные группы наложения Хаба v0.001 */
+#hubLayersToggle{grid-column:auto;justify-self:auto;width:var(--scene-width);color:#9ac9dd;background:transparent}
+#hubLayersToggle[aria-expanded=true]{color:#d4efff}
+#hubLayersPanel{top:64px;left:132px;width:max-content;max-width:calc(100vw - 144px);padding:0 2px 8px;background:none;border:0;overflow:auto;user-select:none}
+#hubLayersPanel .gz-rail{display:flex;flex-direction:row;align-items:flex-start;gap:2px;width:max-content;--gz-w:120px;--gz-h:24px;--gz-n:12px;--gz-bg:#1b2430}
+#hubLayersPanel .gz-group{box-sizing:border-box;position:relative;isolation:isolate;flex:none;width:124px;padding:12px 2px;color:var(--c)}
+#hubLayersPanel .hubLayerBacking{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;overflow:visible}
+#hubLayersPanel .gz-hx{--stroke:1px;flex:none;box-sizing:border-box;width:120px;height:24px;min-width:0;padding:0 12px;border:0;background:color-mix(in srgb,var(--c) 30%,#131b24);color:#dfe6f5;filter:none;box-shadow:none;text-shadow:none;font-size:12px}
+#hubLayersPanel .gz-hx::before{inset:var(--stroke);background:linear-gradient(#32404c,#15202b 48%,#15202b 58%,#32404c)!important}
+#hubLayersPanel button.gz-hx:is(:hover,:focus-visible):not([aria-pressed=true]):not(.gz-on):not(.hubLayerOffHover):not(:disabled){background:linear-gradient(90deg,var(--c) 0 12px,transparent 12px calc(100% - 12px),var(--c) calc(100% - 12px));outline:none}
+#hubLayersPanel .gz-hx:is([aria-pressed=true],.gz-on){--stroke:2px;background:var(--c)}
+#hubLayersPanel .gz-hx:is(:active,.gz-press){--stroke:3px;background:var(--c)!important}
+#hubLayersPanel .gz-hx:disabled{opacity:.45;cursor:default}
+#hubLayersPanel .gz-head{color:var(--c);background:#1b2430}
+#hubLayersPanel .gz-head.zgh-mini{width:24px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+#hubLayersPanel .gz-wide{display:flex;flex-direction:column;gap:2px;margin-top:2px}
+#hubLayersPanel .gz-group:not(.gz-open) .gz-wide{display:none}
+#hubLayersPanel .gz-control{justify-content:center}
+#hubLayersPanel .gz-control:has(> .gz-hx),#hubLayersPanel .gz-control:has(> .hubComparePaletteWrap),#hubLayersPanel .gz-control:has(> #hubComparePairs){padding:0;background:transparent;clip-path:none}
+#hubLayersPanel .gz-control:has(> .gz-hx)::before,#hubLayersPanel .gz-control:has(> .hubComparePaletteWrap)::before,#hubLayersPanel .gz-control:has(> #hubComparePairs)::before{display:none}
+#hubLayersPanel .gz-hx>.gz-nm{width:100%;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hubLayersPanel .hubLayerOpacity{display:flex;align-items:center;gap:3px;width:100%}
+#hubLayersPanel .hubLayerOpacity input{min-width:0;width:62px;flex:1;padding:0;margin:0}
+#hubLayersPanel .hubLayerOpacity output{flex:none;width:32px;font-size:10px;color:#fff}
+#hubLayersPanel #hubComparePairs{display:flex;width:120px;gap:2px}
+#hubLayersPanel #hubComparePairs .gz-hx{width:39px;padding:0 4px}
+#hubLayersPanel #hubComparePaletteMenu{z-index:5}
+@media(max-width:640px){#hubLayersPanel{left:8px;max-width:calc(100vw - 16px)}}

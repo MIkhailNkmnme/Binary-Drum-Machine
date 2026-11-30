@@ -1,4 +1,4 @@
-/* v22 · Ромб: общий пуск и публикация слоя треугольников. */
+/* v23 · Ромб: общий шаг и ожидание готовности всех слоёв. */
 /* v19 (Хаб v0.478). Пинг-понг показывает и кадры ниже стартовых 8 — отскок
    доходит до центра, а не стоит на кадре 8.
    v18 (Хаб v0.477). Кнопка «Цикл / Край / Пинг»: старый сброс на 2047,
@@ -149,6 +149,7 @@
   let publishedFrame = -1, publishedCycle = 0, statsFrame = -1;
   let pairStep = false;   // текущий кадр — шаг пары для 5.9 (переживает разбивку на куски строк)
   let cycle = 0, awaitingStats = false, failed = false, paused = false, controller = null;
+  let externalClock = false, externalMode = null;
   let drag = null, middle1 = null, swallowClick = false, holdTimer = 0, hold = null;
   try {
     if (typeof window !== 'undefined' && window.HubComparePanel?.create) controller = window.HubComparePanel.create({ W, H });
@@ -174,6 +175,7 @@
     text('hubComparePauseIcon', paused ? '▶' : 'Ⅱ');
   }
   function togglePause() {
+    if (externalClock) return;
     if (failed || openingStep !== null) return;
     paused = !paused;
     clearTimeout(timer); timer = 0;
@@ -191,8 +193,9 @@
     view.zoom = Math.max(1, Math.min(64, view.zoom * factor));
     changeView();
   }, setPlaying(value) {
-    if (!failed && paused === Boolean(value)) togglePause();
-  }};
+    if (!value) { paused = true; clearTimeout(timer); timer = 0; syncPlayback(); }
+    else if (!failed && !externalClock && paused) togglePause();
+  }, seekFrame};
   syncPlayback();
 
   // Дзен: в нём кнопок «Пауза» и «Меню» нет, поэтому выход — удержание на поле.
@@ -370,6 +373,7 @@
   function changeView() {
     syncView(); saveView();
     if (published) renderPublished(true);
+    if (externalClock) document.dispatchEvent(new Event('hubLayerViewChanged'));
   }
   function closePalette() {
     if (paletteMenu) paletteMenu.hidden = true;
@@ -685,6 +689,33 @@
     resetFields();
     published = false;
     if (!paused) schedule(0);
+  }
+  // The Hub supplies one common step. Time spent calculating never advances it.
+  async function seekFrame(commonStep, current = () => true) {
+    if (failed) throw new Error('Движок треугольников остановлен');
+    paused = true; clearTimeout(timer); timer = 0;
+    if (!externalClock || externalMode !== view.cycleMode) {
+      externalClock = true; externalMode = view.cycleMode; resetAnimation();
+    }
+    syncPlayback();
+    // Romb starts with an empty frame 0; this engine numbers its first apex 0.
+    let target = Math.max(-1, Math.floor(commonStep) - 1);
+    if (view.cycleMode === 'cycle' && target >= 0) target %= W;
+    if (view.cycleMode === 'pingpong' && target >= 0) {
+      const phase = target % (2 * (W - 1));
+      target = phase <= W - 1 ? phase : 2 * (W - 1) - phase;
+    }
+    if (target < step) resetAnimation();
+    while (step < target) {
+      if (!current()) return;
+      const deadline = performance.now() + 12;
+      do {
+        if (view.cycleMode === 'pingpong') { step++; pingApply(step); }
+        else advanceWholeFrame();
+      } while (step < target && performance.now() < deadline);
+      if (step < target) await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    if (current()) { pairPainted = false; publishFrame(); }
   }
   function pingApply(k) {
     frame = k; row = 1;

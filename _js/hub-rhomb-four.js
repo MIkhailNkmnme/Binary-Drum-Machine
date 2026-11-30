@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  /* Слои Хаба v0.045 */
+  /* Слои Хаба v0.046 */
   const rhomb = document.getElementById('hubRhombSceneFrame');
   const triangle = document.getElementById('hubTriangleLayerFrame');
   const sceneLink = document.getElementById('hubRhombSceneLink');
@@ -11,6 +11,7 @@
   const key = 'zerk_hub_layers_v1', targetOrigin = location.origin === 'null' ? '*' : location.origin;
   const state = {order:['rhomb','triangle','compare'], layers:{rhomb:{enabled:true,alpha:1},triangle:{enabled:false,alpha:.55},compare:{enabled:false,alpha:.55}}, length:'2'};
   let playing = false, zen = false;
+  let bundle = null, triangleReady = false, compareQueue = Promise.resolve();
   try {
     const saved = JSON.parse(localStorage.getItem(key));
     if (saved) {
@@ -27,7 +28,7 @@
   function save() { try { localStorage.setItem(key,JSON.stringify(state)); } catch { /* Optional preferences. */ } }
   function send(view,message,transfer=[]) { if(view.hasAttribute('src')) view.contentWindow?.postMessage(message,targetOrigin,transfer); }
   function sourceUrl(feed=false) {
-    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','142');
+    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','143');
     if(feed) url.searchParams.set('triangleLayer','1'); else url.searchParams.set('startFrame','500');
     return url.href;
   }
@@ -45,7 +46,7 @@
       button.addEventListener('click',()=>{const from=state.order.indexOf(id),to=from+delta;if(to<0||to>=3)return;[state.order[from],state.order[to]]=[state.order[to],state.order[from]];sync();save();});
       row.append(button);
     }
-    rowElements.set(id,{row,enabled,alpha,number}); rows.append(row);
+    rowElements.set(id,{row,enabled,alpha,number,down:row.children[3],up:row.children[4]}); rows.append(row);
   }
   for(const [value,label] of [['1','N−1'],['1.5','1,5N'],['2','2N−1'],['4','4N−1'],['8','8N−1'],['unlimited','∞']]) {
     const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.length=value;
@@ -55,16 +56,105 @@
   // Keep the original controls and listeners; only place them in the common layer menu.
   const settings=document.getElementById('hubTriangleSettings');
   for(const child of [...document.getElementById('hubCompareViewMenu').children]) {
-    if(child.id.startsWith('hubFour') || ['hubCompareCounts','hubCompareAreas','hubCompareEvents'].includes(child.id)) continue;
+    if(child.id.startsWith('hubFour') || ['hubCompareCounts','hubCompareAreas','hubCompareEvents','hubCompareSpeed'].includes(child.id)) continue;
     settings.append(child);
   }
+  function standardButton(button) {
+    button.classList.add('gz-hx');
+    if (!button.querySelector('.gz-nm')) {
+      const label=document.createElement('span');label.className='gz-nm';label.textContent=button.textContent;button.replaceChildren(label);
+    }
+    return {type:'control',node:button};
+  }
+  const groupDefinitions=Object.keys(names).map((id,index)=>{
+    const item=rowElements.get(id), opacity=document.createElement('label');
+    opacity.className='hubLayerOpacity';opacity.title='Непрозрачность: '+names[id];opacity.append(item.alpha,item.number);
+    item.down.textContent='Опустить';item.up.textContent='Поднять';
+    return {id,title:names[id],color:['#9dceef','#91db80','#dda0d2'][index],open:index===0,
+      items:[standardButton(item.enabled),{type:'control',node:opacity},standardButton(item.up),standardButton(item.down)]};
+  });
+  groupDefinitions.push({id:'length',title:'Ход',tip:'Длина горизонтального хода Треуг-Р',color:'#edbd76',items:[...lengths.children].map(standardButton)});
+  groupDefinitions.push({id:'triangle-settings',title:'Треугъ',tip:'Режим и палитра треугольников',color:'#bf94e8',items:[...settings.children].map(node=>({type:'control',node}))});
+  const groupRail=window.ZerkGrozd.rail(document.getElementById('hubLayerGroups'),{
+    key:'hub-layer-controls',oneCol:true,groups:groupDefinitions,
+    headerFactory:group=>window.ZerkGroupHeader.create({title:group.title,className:'gz-hx gz-head',titleClass:'gz-nm',pinClass:'gz-pin',iconClass:'gz-mico',arrowClass:'gz-ar',dualPins:true})
+  });
+  function groupBacking(group) {
+    const height=group.offsetHeight;if(!height)return;
+    const ns='http://www.w3.org/2000/svg';let svg=group.querySelector(':scope > .hubLayerBacking');
+    if(!svg){svg=document.createElementNS(ns,'svg');svg.classList.add('hubLayerBacking');svg.setAttribute('aria-hidden','true');group.prepend(svg);}
+    svg.setAttribute('viewBox','0 0 124 '+height);
+    const cells=[...group.querySelectorAll('.gz-head,.gz-wide > .gz-hx')].filter(node=>node.getClientRects().length);
+    const ys=cells.map(node=>node.getBoundingClientRect().top-group.getBoundingClientRect().top+12);
+    const left=['8,0',...ys.flatMap(y=>['6,'+(y-13),'0,'+y,'6,'+(y+13)]),'8,'+height];
+    const right=['116,'+height,...ys.slice().reverse().flatMap(y=>['118,'+(y+13),'124,'+y,'118,'+(y-13)]),'116,0'];
+    const shape=document.createElementNS(ns,'polygon');shape.setAttribute('points',left.concat(right).join(' '));shape.setAttribute('fill','#0e1116');
+    const caps=document.createElementNS(ns,'path');caps.setAttribute('d','M12 9 22 1 H102 L112 9 M12 '+(height-9)+' 22 '+(height-1)+' H102 L112 '+(height-9));caps.setAttribute('fill','none');caps.setAttribute('stroke','currentColor');
+    svg.replaceChildren(shape,caps);
+  }
+  const backingObserver=new ResizeObserver(entries=>entries.forEach(({target})=>groupBacking(target)));
+  let miniHeaders={};try{miniHeaders=JSON.parse(localStorage.getItem('zerk_hub_layer_minis'))||{};}catch{}
+  for(const group of groupRail.el.children){
+    backingObserver.observe(group);
+    const head=group.querySelector('.gz-head'),view=window.ZerkGroupHeader.parts(head);
+    view.sync({mini:!!miniHeaders[group.dataset.id]});
+    head.addEventListener('contextmenu',event=>{
+      event.preventDefault();event.stopPropagation();
+      miniHeaders[group.dataset.id]=!miniHeaders[group.dataset.id];view.sync({mini:miniHeaders[group.dataset.id]});
+      try{localStorage.setItem('zerk_hub_layer_minis',JSON.stringify(miniHeaders));}catch{}
+    });
+  }
+  panel.addEventListener('click',event=>{
+    const button=event.target.closest('button.gz-hx');if(!button)return;
+    button.classList.toggle('hubLayerOffHover',button.getAttribute('aria-pressed')==='false');
+  });
+  panel.addEventListener('pointerout',event=>{
+    const button=event.target.closest('button.gz-hx');
+    if(button&&!button.contains(event.relatedTarget))button.classList.remove('hubLayerOffHover');
+  });
+  groupRail.el.addEventListener('click',()=>requestAnimationFrame(()=>[...groupRail.el.children].forEach(groupBacking)));
   function changeLayer(id){state.layers[id].enabled=!state.layers[id].enabled;sync();save();}
   function syncPlayback(){
-    window.HubRhombTriangles?.setActive(state.layers.compare.enabled,playing);
-    window.HubTrianglePlayback?.setPlaying(playing&&state.layers.compare.enabled);
-    send(triangle,{type:'zerk-hub-triangle-layer',active:state.layers.triangle.enabled,playing:playing&&state.layers.triangle.enabled,length:state.length});
+    window.HubRhombTriangles?.setActive(state.layers.compare.enabled);
+    window.HubTrianglePlayback?.setPlaying(false);
+    send(triangle,{type:'zerk-hub-triangle-layer',active:state.layers.triangle.enabled});
+  }
+  function cancelBundle(){
+    if(bundle){bundle.triangle?.close();bundle.compare?.close();bundle=null;}
+  }
+  function invalidate(){
+    cancelBundle();send(rhomb,{type:'zerk-hub-layers-invalidate'});
+  }
+  function dispatchTriangle(job){
+    if(triangleReady && job.needTriangle)send(triangle,{type:'zerk-hub-layer-seek',request:job.request,frame:job.frame,step:job.step,length:state.length});
+  }
+  function finishBundle(job){
+    if(bundle!==job || (job.needTriangle&&!job.triangle) || (job.needCompare&&!job.compare))return;
+    bundle=null;
+    send(rhomb,{type:'zerk-hub-layer-bundle',request:job.request,frame:job.frame,triangle:job.triangle,compare:job.compare},[job.triangle,job.compare].filter(Boolean));
+  }
+  function failBundle(job,error){
+    if(bundle!==job)return;
+    cancelBundle();send(rhomb,{type:'zerk-hub-layer-error',request:job.request,message:error.message || String(error)});
+  }
+  function requestBundle(data){
+    cancelBundle();
+    const job=bundle={request:data.request,frame:data.frame,step:data.step,needTriangle:state.layers.triangle.enabled,needCompare:state.layers.compare.enabled,triangle:null,compare:null};
+    dispatchTriangle(job);
+    if(job.needCompare){
+      compareQueue=compareQueue.then(async()=>{
+        if(bundle!==job)return;
+        try{
+          const bitmap=await window.HubRhombTriangles.captureFrame(job.step,()=>bundle===job);
+          if(bundle!==job){bitmap?.close();return;}
+          job.compare=bitmap;finishBundle(job);
+        }catch(error){failBundle(job,error);}
+      });
+    }
+    finishBundle(job);
   }
   function sync(){
+    cancelBundle();
     document.body.classList.add('hub-rhomb-active');rhomb.hidden=false;
     document.getElementById('hubFourFrame').hidden=true;
     if(!rhomb.hasAttribute('src'))rhomb.src=sourceUrl();
@@ -74,9 +164,9 @@
       const item=rowElements.get(id),layer=state.layers[id];
       item.enabled.setAttribute('aria-pressed',String(layer.enabled));item.alpha.value=String(Math.round(layer.alpha*100));item.number.textContent=item.alpha.value+'%';
       item.row.style.order=String(state.order.indexOf(id));
-      item.row.children[3].disabled=state.order.indexOf(id)===0;item.row.children[4].disabled=state.order.indexOf(id)===2;
+      item.down.disabled=state.order.indexOf(id)===0;item.up.disabled=state.order.indexOf(id)===2;
     }
-    for(const button of lengths.children)button.setAttribute('aria-pressed',String(button.dataset.length===state.length));
+    for(const button of panel.querySelectorAll('[data-length]'))button.setAttribute('aria-pressed',String(button.dataset.length===state.length));
     send(rhomb,{type:'zerk-hub-rhomb-scene',active:true,triangles:state.layers.compare.enabled,layers:state.layers,order:state.order});
     syncPlayback();
   }
@@ -96,22 +186,30 @@
       const factor=button.dataset.hubView==='plus'?1.3:1/1.3;
       send(rhomb,{type:'zerk-hub-view',factor});send(triangle,{type:'zerk-hub-view',factor});
       if(state.layers.compare.enabled)window.HubTrianglePlayback?.zoomBy(factor);
+      invalidate();
     });
   }
   window.addEventListener('keydown',event=>{if(event.key==='Escape'){setZen(false);panel.hidden=true;toggle.setAttribute('aria-expanded','false');}});
   window.addEventListener('message',event=>{
     if(event.origin!==location.origin)return;
     if(event.source===triangle.contentWindow&&event.data?.type==='zerk-hub-layer-frame') {
-      if(state.layers.triangle.enabled)send(rhomb,{type:'zerk-hub-rhomb-layer-frame',bitmap:event.data.bitmap},[event.data.bitmap]);else event.data.bitmap?.close();
+      if(bundle&&bundle.request===event.data.request&&bundle.frame===event.data.frame){bundle.triangle=event.data.bitmap;finishBundle(bundle);}
+      else event.data.bitmap?.close();
       return;
     }
+    if(event.source===triangle.contentWindow&&event.data?.type==='zerk-hub-layer-error'){
+      if(bundle?.request===event.data.request)failBundle(bundle,new Error(event.data.message));return;
+    }
     if(event.source!==rhomb.contentWindow)return;
+    if(event.data?.type==='zerk-hub-layer-request')requestBundle(event.data);
     if(event.data?.type==='zerk-hub-triangle-toggle')changeLayer('compare');
     if(event.data?.type==='zerk-hub-zen-toggle')setZen(!zen);
     if(event.data?.type==='zerk-hub-rhomb-scene-close')setZen(false);
     if(event.data?.type==='zerk-hub-rhomb-transport'){playing=event.data.playing===true;syncPlayback();}
   });
   rhomb.addEventListener('load',()=>{sync();setZen(zen);window.HubRhombTriangles?.update();});
-  triangle.addEventListener('load',syncPlayback);
+  triangle.addEventListener('load',()=>{triangleReady=true;syncPlayback();if(bundle)dispatchTriangle(bundle);});
+  document.addEventListener('hubLayerViewChanged',invalidate);
+  window.addEventListener('resize',invalidate);
   sync();
 })();

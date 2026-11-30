@@ -1,22 +1,21 @@
-/* Слой треугольников для Ромба v0.002 */
+/* Слой треугольников для Ромба v0.003 */
 (() => {
   'use strict';
-  const frame = document.getElementById('hubRhombSceneFrame');
   const source = document.getElementById('hubXorBackground');
   const layer = document.createElement('canvas');
   const context = layer.getContext('2d');
-  let active = false, busy = false, requested = false, generation = 0;
-  const targetOrigin = location.origin === 'null' ? '*' : location.origin;
+  let active = false, calculating = false;
 
   // Read the same canvases and layout as the triangle scene, including its
   // selected fields, palette, zoom, XOR/AND result and inverted middle pane.
-  async function update() {
-    requested = true;
-    if (!active || busy) return;
-    busy = true;
-    requested = false;
-    const ticket = generation;
+  function update() {
+    if(active && !calculating) document.dispatchEvent(new Event('hubLayerViewChanged'));
+  }
+  async function captureFrame(step, current) {
+    calculating = true;
     try {
+      await window.HubTrianglePlayback.seekFrame(step, current);
+      if (!current()) return null;
       const ratio = devicePixelRatio || 1;
       layer.width = Math.max(1, Math.round(innerWidth * ratio));
       layer.height = Math.max(1, Math.round(innerHeight * ratio));
@@ -50,28 +49,20 @@
         } else context.drawImage(canvas, x, y, width, height);
         context.restore();
       }
-      const bitmap = await createImageBitmap(layer);
-      if (active && ticket === generation) frame.contentWindow?.postMessage({type: 'zerk-hub-triangle-frame', bitmap}, targetOrigin, [bitmap]);
-      else bitmap.close();
-    } catch (error) {
-      if (active) frame.contentWindow?.postMessage({type: 'zerk-hub-triangle-error', message: error.message || String(error)}, targetOrigin);
+      return await createImageBitmap(layer);
     } finally {
-      busy = false;
-      if (active && requested) requestAnimationFrame(update);
+      calculating = false;
     }
   }
   window.HubRhombTriangles = {
-    setActive(value, playing) {
+    setActive(value) {
       const changed = active !== value;
       active = value;
-      if (changed) generation++;
       document.body.classList.toggle('hub-rhomb-triangles', active);
-      if (active) {
-        window.HubTrianglePlayback?.setPlaying(playing);
-        if (changed) update();
-      } else if (changed) window.HubTrianglePlayback?.setPlaying(false);
+      window.HubTrianglePlayback?.setPlaying(false);
+      if (changed) update();
     },
-    update
+    update, captureFrame
   };
   document.addEventListener('hubTriangleFrame', () => { if (active) update(); });
   window.addEventListener('resize', () => { if (active) update(); });
