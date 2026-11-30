@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  /* Слои Хаба v0.055 */
+  /* Слои Хаба v0.056 */
   const rhomb = document.getElementById('hubRhombSceneFrame');
   const triangle = document.getElementById('hubTriangleLayerFrame');
   const sceneLink = document.getElementById('hubRhombSceneLink');
@@ -28,7 +28,7 @@
   function save() { try { localStorage.setItem(key,JSON.stringify(state)); } catch { /* Optional preferences. */ } }
   function send(view,message,transfer=[]) { if(view.hasAttribute('src')) view.contentWindow?.postMessage(message,targetOrigin,transfer); }
   function sourceUrl(feed=false) {
-    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','152');
+    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','153');
     if(feed) url.searchParams.set('triangleLayer','1'); else url.searchParams.set('startFrame','500');
     return url.href;
   }
@@ -126,7 +126,7 @@
     cancelBundle();send(rhomb,{type:'zerk-hub-layers-invalidate'});
   }
   function dispatchTriangle(job){
-    if(triangleReady && job.needTriangle)send(triangle,{type:'zerk-hub-layer-seek',request:job.request,frame:job.frame,step:job.step,length:state.length});
+    if(triangleReady && job.needTriangle)send(triangle,{type:'zerk-hub-layer-seek',request:job.request,frame:job.frame,step:job.step,length:state.length,grid:job.grid});
   }
   function finishBundle(job){
     if(bundle!==job || (job.needTriangle&&!job.triangle) || (job.needCompare&&!job.compare))return;
@@ -139,13 +139,13 @@
   }
   function requestBundle(data){
     cancelBundle();
-    const job=bundle={request:data.request,frame:data.frame,step:data.step,needTriangle:state.layers.triangle.enabled,needCompare:state.layers.compare.enabled,triangle:null,compare:null};
+    const job=bundle={request:data.request,frame:data.frame,step:data.step,grid:data.grid,needTriangle:state.layers.triangle.enabled,needCompare:state.layers.compare.enabled,triangle:null,compare:null};
     dispatchTriangle(job);
     if(job.needCompare){
       compareQueue=compareQueue.then(async()=>{
         if(bundle!==job)return;
         try{
-          const bitmap=await window.HubRhombTriangles.captureFrame(job.step,()=>bundle===job);
+          const bitmap=await window.HubRhombTriangles.captureFrame(job.step,job.grid,()=>bundle===job);
           if(bundle!==job){bitmap?.close();return;}
           job.compare=bitmap;finishBundle(job);
         }catch(error){failBundle(job,error);}

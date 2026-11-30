@@ -1,54 +1,47 @@
-/* Слой треугольников для Ромба v0.003 */
+/* Слой треугольников для Ромба v0.004 */
 (() => {
   'use strict';
-  const source = document.getElementById('hubXorBackground');
   const layer = document.createElement('canvas');
   const context = layer.getContext('2d');
   let active = false, calculating = false;
+  let image = null, pixels = null;
 
-  // Read the same canvases and layout as the triangle scene, including its
-  // selected fields, palette, zoom, XOR/AND result and inverted middle pane.
+  // All scene layers use the Rhomb camera, never the independent panel CSS zoom.
   function update() {
     if(active && !calculating) document.dispatchEvent(new Event('hubLayerViewChanged'));
   }
-  async function captureFrame(step, current) {
+  async function captureFrame(step, grid, current) {
     calculating = true;
     try {
       await window.HubTrianglePlayback.seekFrame(step, current);
       if (!current()) return null;
-      const ratio = devicePixelRatio || 1;
-      layer.width = Math.max(1, Math.round(innerWidth * ratio));
-      layer.height = Math.max(1, Math.round(innerHeight * ratio));
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      context.imageSmoothingEnabled = false;
-      context.globalAlpha = 1;
-      const split = source.dataset.mode === 'split';
-      const ids = split ? ['hubCones', 'hubPair', 'hubXor'] : ['hubBlend'];
-      for (let i = 0; i < ids.length; i++) {
-        if (split && document.querySelector('[data-hub-field="' + (i + 1) + '"]')?.getAttribute('aria-pressed') === 'false') continue;
-        const canvas = document.getElementById(ids[i]);
-        const pane = canvas.parentElement.getBoundingClientRect();
-        const box = canvas.getBoundingClientRect();
-        if (!box.width || !box.height) continue;
-        const scale = Math.min(box.width / canvas.width, box.height / canvas.height);
-        const width = canvas.width * scale, height = canvas.height * scale;
-        const x = box.left + (box.width - width) / 2, y = box.top + (box.height - height) / 2;
-        context.save();
-        context.beginPath();
-        if (split) {
-          const down = ids[i] === 'hubPair';
-          context.moveTo(pane.left, down ? pane.top : pane.bottom);
-          context.lineTo(pane.left + pane.width / 2, down ? pane.bottom : pane.top);
-          context.lineTo(pane.right, down ? pane.top : pane.bottom);
-          context.closePath();
-        } else context.rect(pane.left, pane.top, pane.width, pane.height);
-        context.clip();
-        if (ids[i] === 'hubPair') {
-          context.translate(x, y + height); context.scale(1, -1);
-          context.drawImage(canvas, 0, 0, width, height);
-        } else context.drawImage(canvas, x, y, width, height);
-        context.restore();
+      const cells = window.HubTrianglePlayback.readLayerCells();
+      const {width, height, scale, x, y, center, square} = grid;
+      if (!image || layer.width !== width || layer.height !== height) {
+        layer.width = width; layer.height = height;
+        image = context.createImageData(width, height); pixels = new Uint32Array(image.data.buffer);
       }
+      pixels.fill(0);
+      const nativeCenter = (cells.width - 1) / 2;
+      const diagonalStep = Math.SQRT1_2 / scale;
+      for (let py = 0; py < height; py++) {
+        const v = square ? (py + .5 - y) * diagonalStep : (py + .5 - y) / scale;
+        for (let px = 0; px < width; px++) {
+          const u = square ? (px + .5 - x) * diagonalStep : (px + .5 - x) / scale;
+          const row = Math.floor(square ? u + v : v);
+          if (row < 0 || row >= cells.height) continue;
+          const col = Math.floor(square ? u - v : u) - center + nativeCenter;
+          let ink = 0;
+          for (const field of cells.fields) {
+            const c = col - field.offset, r = field.flip ? cells.height - 1 - row : row;
+            if (c < 0 || c >= cells.width || (cells.split && Math.abs(c - nativeCenter) > r)) continue;
+            const colour = field.pixels[r * cells.width + c];
+            if (colour) ink = colour;
+          }
+          pixels[py * width + px] = ink;
+        }
+      }
+      context.putImageData(image, 0, 0);
       return await createImageBitmap(layer);
     } finally {
       calculating = false;

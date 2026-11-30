@@ -1,4 +1,4 @@
-/* v23 · Ромб: общий шаг и ожидание готовности всех слоёв. */
+/* v24 · Ромб: общий шаг и ожидание готовности всех слоёв. */
 /* v19 (Хаб v0.478). Пинг-понг показывает и кадры ниже стартовых 8 — отскок
    доходит до центра, а не стоит на кадре 8.
    v18 (Хаб v0.477). Кнопка «Цикл / Край / Пинг»: старый сброс на 2047,
@@ -195,7 +195,7 @@
   }, setPlaying(value) {
     if (!value) { paused = true; clearTimeout(timer); timer = 0; syncPlayback(); }
     else if (!failed && !externalClock && paused) togglePause();
-  }, seekFrame};
+  }, seekFrame, readLayerCells};
   syncPlayback();
 
   // Дзен: в нём кнопок «Пауза» и «Меню» нет, поэтому выход — удержание на поле.
@@ -341,6 +341,29 @@
   const FIELD_COLOUR = { left: 'left', pair: 'middle', right: 'right' };
   function selectedFields() { return view.fields.map(field => FIELD_KEYS[field]); }
   function colour32(colour) { return ((255 << 24) | (colour[2] << 16) | (colour[1] << 8) | colour[0]) >>> 0; }
+  const layerCellBuffers = new Map();
+  function readLayerCells() {
+    const palette = PALETTES[view.palette], selected = selectedFields();
+    const packed = {left:packedLeft, pair:packedPair, right:packedRight};
+    const take = key => {
+      let pixels = layerCellBuffers.get(key);
+      if (!pixels || pixels.length !== FW * FH) {
+        pixels = new Uint32Array(FW * FH); layerCellBuffers.set(key, pixels);
+      }
+      return pixels;
+    };
+    // Full-resolution published bit fields, including Grow: no panel downsampling.
+    if (view.mode === 'split') return {width:FW,height:FH,split:true,fields:selected.map(key => {
+      const pixels = take(key);
+      kernel.paint(packed[key], pixels, colour32(palette[FIELD_COLOUR[key]]));
+      return {pixels,offset:key === 'left' ? -(FH - 1) : key === 'right' ? FH - 1 : 0,flip:key === 'pair'};
+    })};
+    const pixels = take('blend');
+    if (!selected.length) pixels.fill(0);
+    else kernel.blend(selected.map(key => ({data:packed[key],mirror:key !== 'left'})), pixels,
+      view.mode === 'and', view.mirror, selected.map(key => colour32(palette[FIELD_COLOUR[key]])), colour32(palette.common));
+    return {width:FW,height:FH,split:false,fields:[{pixels,offset:0,flip:false}]};
+  }
   function renderBlend() {
     if (!blendImage || view.mode === 'split') return;
     const palette = PALETTES[view.palette];

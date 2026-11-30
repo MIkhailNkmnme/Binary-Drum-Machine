@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.149 */
+/* Ромбовый Маятник v0.150 */
 (() => {
   "use strict";
 
@@ -183,6 +183,7 @@
   let rhombTriangleBitmap = null, feedBusy = false, feedDirty = false, feedRequest = null;
   let feedPreparation = Promise.resolve(), feedWanted = null;
   let layerWaiting = false, layerCommit = false, layerFrame = -1, layerRequest = 0;
+  let layerGridKey = "", requestedGridKey = "", feedGrid = null;
   let hubLayers = {rhomb:{enabled:true,alpha:1},triangle:{enabled:false,alpha:.55},compare:{enabled:false,alpha:.55}};
   let hubLayerOrder = ["rhomb", "triangle", "compare"];
   const layerBases = new WeakMap();
@@ -2628,15 +2629,6 @@
   }
 
   function paint() {
-    // Keep the previous composite visible until every enabled layer has this step.
-    if (hubScene && !hubTriangleFeed && (hubLayers.triangle.enabled || hubLayers.compare.enabled) && layerFrame !== frame) {
-      if (!layerWaiting) {
-        layerWaiting = true;
-        window.parent.postMessage({type:"zerk-hub-layer-request", request:++layerRequest, frame,
-          step:frame + (cycle?.period ? cycle.lap * cycle.period : 0)}, location.origin === "null" ? "*" : location.origin);
-      }
-      return;
-    }
     if (hubFour) {
       hubRenderer?.render(field, branches[1].column, branches[0].column, hubAxes && frame > 0, hubVertical);
       const target = seekTarget === null ? "" : " → " + formatter.format(seekTarget);
@@ -2663,7 +2655,7 @@
     renderRhombs = sourceRhombs();
     const viewWidth = bounds.right - bounds.left;
     const viewHeight = bounds.bottom - bounds.top;
-    const scale = compare ? 1 : selectedScale;
+    const scale = hubTriangleFeed && feedGrid ? feedGrid.scale : compare ? 1 : selectedScale;
     const cssScale = scale / ratio;
     view.x = bounds.left + boundCenter(view.x - bounds.left, viewWidth, rect.width / cssScale);
     view.y = fullHeight
@@ -2672,8 +2664,24 @@
     canvas.classList.toggle("romb-zoomed", viewWidth * cssScale > rect.width + 0.5 ||
       viewHeight * cssScale > (fullHeight ? Math.min(innerHeight, rect.height) : rect.height) + 0.5);
 
-    const w = Math.max(1, Math.round(rect.width * ratio));
-    const h = Math.max(1, Math.round(rect.height * ratio));
+    const w = hubTriangleFeed && feedGrid ? feedGrid.width : Math.max(1, Math.round(rect.width * ratio));
+    const h = hubTriangleFeed && feedGrid ? feedGrid.height : Math.max(1, Math.round(rect.height * ratio));
+    const center = horizontalCenter() - fieldColumns().origin;
+    const offset = hubTriangleFeed && feedGrid ? (feedGrid.center - center) * scale * (options.square ? Math.SQRT1_2 : 1) : 0;
+    const x = hubTriangleFeed && feedGrid ? feedGrid.x + offset : Math.round(w / 2 - view.x * scale);
+    const y = hubTriangleFeed && feedGrid ? feedGrid.y - (options.square ? offset : 0) : Math.round(h / 2 - view.y * scale);
+    const grid = {x,y,scale,width:w,height:h,center,square:options.square};
+    const gridKey = JSON.stringify(grid);
+    // Keep the previous composite until all layers share both this step and camera.
+    if (hubScene && !hubTriangleFeed && (hubLayers.triangle.enabled || hubLayers.compare.enabled) &&
+        (layerFrame !== frame || layerGridKey !== gridKey)) {
+      if (!layerWaiting) {
+        layerWaiting = true; requestedGridKey = gridKey;
+        window.parent.postMessage({type:"zerk-hub-layer-request", request:++layerRequest, frame, grid,
+          step:frame + (cycle?.period ? cycle.lap * cycle.period : 0)}, location.origin === "null" ? "*" : location.origin);
+      }
+      return;
+    }
     if (!pixels || canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -2684,8 +2692,6 @@
     const styles = getComputedStyle(root);
     syncPalette(styles);
 
-    const x = Math.round(w / 2 - view.x * scale);
-    const y = Math.round(h / 2 - view.y * scale);
     const marks = showContourFill || showDiagonalFill ? null : livePatternMarks();
     words.fill(0);
     const raster = fieldRaster(x, y, scale, bounds);
@@ -2741,7 +2747,7 @@
       if (id === "rhomb") target.drawImage(base, 0, 0);
       else {
         const bitmap = id === "triangle" ? rhombTriangleBitmap : triangleBitmap;
-        if (bitmap) target.drawImage(bitmap, x, y, box.width * factor, box.height * factor);
+        if (bitmap) target.drawImage(bitmap, x, y, bitmap.width * factor, bitmap.height * factor);
       }
     }
     target.restore();
@@ -2775,6 +2781,8 @@
     const request = {request:data.request,frame:data.frame,target:0};
     feedRequest = request; hubActive = true; resumeHubScene = false; stop();
     try {
+      feedGrid = data.grid;
+      options.square = feedGrid.square;
       if (["1", "1.5", "2", "4", "8", "unlimited"].includes(data.length) && width.value !== data.length) {
         await chooseFieldDimension("x", data.length);
       }
@@ -3419,6 +3427,12 @@
       const track = frameSlider.parentElement;
       const width = frameSlider.clientWidth, labelWidth = Math.min(width, inlineValue.textContent.length * 8 + 8);
       const actualX = 5 + Math.max(0, width - 10) * actual / 100, targetX = 5 + Math.max(0, width - 10) * target / 100;
+      track.style.setProperty("--frame-thumb-x", targetX + "px");
+      const outline = track.querySelector(".romb-frame-outline");
+      if (outline && width > 0) {
+        outline.setAttribute("viewBox", "0 0 " + width + " 28");
+        outline.firstElementChild.setAttribute("d", "M5 14 L" + targetX + " 1 L" + Math.max(5,width-5) + " 14 L" + targetX + " 27 Z");
+      }
       const candidates = [actualX + 10, actualX - 10 - labelWidth, targetX + 10, targetX - 10 - labelWidth];
       const fits = left => left >= 0 && left + labelWidth <= width &&
         (left >= targetX + 8 || left + labelWidth <= targetX - 8) &&
@@ -4467,7 +4481,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "152");
+      url.searchParams.set("v", "153");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4866,7 +4880,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "152");
+      url.searchParams.set("v", "153");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -5201,6 +5215,9 @@
     }
     stepButton.disabled = resizing || noMotion || (hubFour ? seekTarget ?? frame : frame) === maxFrame;
     backButton.disabled = resizing || (seekTarget ?? frame) === 0;
+    for (const zone of document.querySelectorAll(".romb-frame-zone")) {
+      zone.disabled = zone.dataset.direction === "back" ? backButton.disabled : stepButton.disabled;
+    }
     play.disabled = resizing || noMotion || (!moving && frame === (hubFour && playDirection < 0 ? 0 : maxFrame));
     frameSlider.disabled = resizing;
     for (const [direction, button] of hubPlayButtons) {
@@ -6016,7 +6033,10 @@
       save();
     });
   });
-  frameSlider.addEventListener("input", () => seek(Number(frameSlider.value)));
+  frameSlider.addEventListener("input", () => {
+    seek(Number(frameSlider.value));
+    if (hubScene) syncFrameSlider();
+  });
   for (const [key, button] of Object.entries(edgeButtons)) {
     button.addEventListener("click", () => {
       options[key] = !optionEnabled(key);
@@ -6299,6 +6319,19 @@
     frameProgress.className = "romb-frame-progress";
     frameProgress.setAttribute("aria-hidden", "true");
     frameSlider.before(frameProgress);
+    const frameTrack = frameSlider.parentElement;
+    const frameOutline = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    frameOutline.classList.add("romb-frame-outline");
+    frameOutline.setAttribute("aria-hidden", "true");
+    frameOutline.append(document.createElementNS(frameOutline.namespaceURI, "path"));
+    frameTrack.append(frameOutline);
+    for (const [direction, sourceButton, label] of [["back",backButton,"Шаг назад"],["forward",stepButton,"Шаг вперёд"]]) {
+      const zone = document.createElement("button");
+      zone.type = "button"; zone.className = "romb-frame-zone"; zone.dataset.direction = direction;
+      zone.setAttribute("aria-label",label); zone.title = label;
+      zone.addEventListener("click", event => { event.stopPropagation(); sourceButton.click(); });
+      frameTrack.append(zone);
+    }
     frameSlider.parentElement.append(inlineFrame);
     const targetFrame = document.createElement("span");
     targetFrame.id = "romb-frame-target-value"; targetFrame.className = "romb-slider-value"; targetFrame.hidden = true;
@@ -6411,7 +6444,7 @@
         }
         rhombTriangleBitmap?.close(); triangleBitmap?.close();
         rhombTriangleBitmap = data.triangle || null; triangleBitmap = data.compare || null;
-        layerFrame = frame; layerWaiting = false; layerCommit = true; redraw(); return;
+        layerFrame = frame; layerGridKey = requestedGridKey; layerWaiting = false; layerCommit = true; redraw(); return;
       }
       if (!hubTriangleFeed && event.data?.type === "zerk-hub-layer-error") {
         if (event.data.request !== layerRequest) return;

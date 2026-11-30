@@ -1,9 +1,9 @@
-/* Водяной знак 8-bit Operator v0.003 · экран и видео. */
+/* Водяной знак 8-bit Operator v0.004 · экран и видео. */
 (() => {
   'use strict';
   const brand = 'Zerkalius · 1001100.online';
   const family = '"BitByte Operator", monospace';
-  const advance = ch => ch === '1' || ch === ' ' ? .5 : 1;
+  const advance = () => 1;
   const lineWidth = line => [...line].reduce((width,ch) => width + advance(ch), 0);
   const linesFor = (scene, inline) => scene ? inline ? [scene + ' · ' + brand] : [scene, brand] : [brand];
   function ready() { return document.fonts.load('16px "BitByte Operator"', brand + 'РОМБ-МАЯТНКЪ'); }
@@ -19,7 +19,6 @@
         const cell = document.createElement('span');
         cell.style.cssText = 'display:inline-block;flex:none;width:' + advance(ch) + 'ch;text-align:left';
         const ink = document.createElement('span'); ink.textContent = ch;
-        if (ch === '1') ink.style.cssText = 'display:inline-block;transform:scaleX(.65);transform-origin:left center';
         cell.append(ink); row.append(cell);
       }
       rows.push(row);
@@ -48,7 +47,6 @@
       const y = top + row * font * 1.3;
       for (const ch of line) {
         context.save(); context.translate(x,y);
-        if (ch === '1') context.scale(.65,1);
         context.fillText(ch,0,0); context.restore(); x += advance(ch) * unit;
       }
     });
