@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.172 */
+/* Ромбовый Маятник v0.173 */
 (() => {
   "use strict";
 
@@ -106,8 +106,9 @@
   const fractalLevelInput = byId("romb-fractal-level");
   const fractalFlashButton = byId("romb-fractal-flash");
   const vertexFlashButton = byId("romb-vertex-flash");
+  const vertexOutlineButton = byId("romb-vertex-outline");
   const vertexOverlay = byId("romb-vertex-overlay");
-  let showVertexFlash = false, vertexFlashFrame = -1, vertexFlashRaf = 0, vertexFlashView = null;
+  let showVertexFlash = false, showVertexOutline = false, vertexFlashFrame = -1, vertexFlashRaf = 0, vertexFlashView = null;
   let vertexFlashes = [], libraryMarkers = [], libraryMarkerKey = "";
   const libraryMarks = document.createElement("span");
   libraryMarks.className = "romb-library-marks";
@@ -504,6 +505,7 @@
       });
     }
     showVertexFlash = saved.showVertexFlash === true;
+    showVertexOutline = saved.showVertexOutline === true;
     contourPaletteOpen = saved.contourPaletteOpen === true;
     areaFillThreshold = Number.isSafeInteger(saved.areaFillThreshold) ? Math.max(0, saved.areaFillThreshold) : 16;
     if (areaFillMin) areaFillMin.value = areaFillThreshold;
@@ -577,7 +579,7 @@
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
-      fieldBackground, showVertexFlash,
+      fieldBackground, showVertexFlash, showVertexOutline,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
@@ -1064,6 +1066,7 @@
       button.setAttribute("aria-pressed", String(button.dataset.rombBuildMode === options.buildMode));
     }
     vertexFlashButton?.setAttribute("aria-pressed", String(showVertexFlash));
+    vertexOutlineButton?.setAttribute("aria-pressed", String(showVertexOutline));
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
     if (fractalGroup) {
       fractalUpperButton.setAttribute("aria-pressed", String(options.fractalUpper));
@@ -2985,11 +2988,11 @@
   }
 
   function paintVertexFlash(camera, rect) {
-    if (!vertexOverlay || !showVertexFlash || assemblyFormat || hubTriangleFeed) {
+    if (!vertexOverlay || (!showVertexFlash && !showVertexOutline) || assemblyFormat || hubTriangleFeed) {
       clearVertexFlash();
       return;
     }
-    vertexFlashView = camera;
+    vertexFlashView = {...camera, pixelRatio:camera.width / rect.width};
     vertexOverlay.style.top = (rect.top - fieldStage.getBoundingClientRect().top) + "px";
     vertexOverlay.style.height = rect.height + "px";
     if (vertexOverlay.width !== camera.width) vertexOverlay.width = camera.width;
@@ -3023,7 +3026,7 @@
     vertexFlashes = vertexFlashes.filter(item => now - item.time < 1300);
     vertexOverlay.hidden = !vertexFlashes.length;
     if (!vertexFlashes.length || !vertexFlashView) return;
-    const g = vertexOverlay.getContext("2d"), {x,y,scale,width,height} = vertexFlashView;
+    const g = vertexOverlay.getContext("2d"), {x,y,scale,width,height,pixelRatio} = vertexFlashView;
     g.setTransform(1,0,0,1,0,0);
     g.clearRect(0,0,width,height);
     g.setTransform(scale,0,0,scale,x,y);
@@ -3034,11 +3037,31 @@
       if (right <= left) continue;
       g.save(); g.beginPath(); g.rect(left,-rowOrigin,right-left,field.H); g.clip();
       g.translate(offset,0);
-      for (const item of vertexFlashes) {
-        g.globalAlpha = .45 * Math.max(0, 1 - (now-item.time)/1300);
-        for (const shape of item.shapes) {
-          g.fillStyle = shape.side ? "rgb(91,211,255)" : "rgb(255,211,91)";
-          g.beginPath(); traceOutline(g,shape.points); g.fill();
+      // Paint fills first so overlapping translucent shapes do not cover the outlines.
+      for (const outline of [false, true]) {
+        if (outline ? !showVertexOutline : !showVertexFlash) continue;
+        for (const item of vertexFlashes) {
+          g.globalAlpha = (outline ? 1 : .45) * Math.max(0, 1 - (now-item.time)/1300);
+          for (const shape of item.shapes) {
+            g.beginPath(); traceOutline(g,shape.points);
+            if (!outline) {
+              g.fillStyle = shape.side ? "rgb(91,211,255)" : "rgb(255,211,91)";
+              g.fill();
+              continue;
+            }
+            // A 2 CSS-pixel stroke straddles the boundary. Clipping the white
+            // stroke inside leaves 1 px black outside and 1 px white inside.
+            // Device pixel ratio and zoom must not change this screen thickness.
+            g.lineWidth = 2 * pixelRatio / scale;
+            g.lineJoin = "miter";
+            g.strokeStyle = "#000";
+            g.stroke();
+            g.save();
+            g.clip();
+            g.strokeStyle = "#fff";
+            g.stroke();
+            g.restore();
+          }
         }
       }
       g.restore();
@@ -6384,6 +6407,11 @@
     clearVertexFlash();
     syncEdgeButtons(); save(); redraw();
   });
+  vertexOutlineButton?.addEventListener("click", () => {
+    showVertexOutline = !showVertexOutline;
+    clearVertexFlash();
+    syncEdgeButtons(); save(); redraw();
+  });
   fractalFlashButton?.addEventListener("click", () => {
     options.fractalFlash = !options.fractalFlash;
     fractalFlashFrame = -1;
@@ -6842,7 +6870,7 @@
     const controls = byId("romb-hub-scene-controls");
     const groups = byId("romb-hub-groups");
     moveZoomToView(groups.querySelector('[data-romb-group="view"]'));
-    groups.querySelector('[data-romb-group="view"]').append(vertexFlashButton);
+    groups.querySelector('[data-romb-group="view"]').append(byId("romb-vertex-flash-controls"));
     const triangleToggle = document.createElement("button");
     triangleToggle.type = "button";
     triangleToggle.className = "gz-hx";
