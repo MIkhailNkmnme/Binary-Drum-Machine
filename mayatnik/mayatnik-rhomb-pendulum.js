@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.150 */
+/* Ромбовый Маятник v0.154 */
 (() => {
   "use strict";
 
@@ -84,6 +84,8 @@
   const stepButton = byId("romb-step");
   const backButton = byId("romb-step-back");
   const frameSlider = byId("romb-frame-slider");
+  const hubFrameThumbWidth = 24;
+  let frameDecoration;
   const frameControl = byId("romb-frame-control");
   const frameControls = [frameControl];
   const cycleNote = byId("romb-cycle-note");
@@ -331,7 +333,7 @@
     const thumb = 5 + Math.max(0, width - 10) * (speed.valueAsNumber - Number(speed.min)) / Math.max(1, Number(speed.max) - Number(speed.min));
     const left = thumb + 10 + labelWidth <= width ? thumb + 10 : thumb - 10 - labelWidth >= 0 ? thumb - 10 - labelWidth : null;
     speedValue.style.left = (left ?? Math.max(0, (width - labelWidth) / 2)) + "px";
-    speedValue.style.top = left === null ? "-18px" : "50%";
+    speedValue.classList.toggle("romb-slider-value-lower", left === null);
   }
 
   function restoreMask(value, all) {
@@ -3426,30 +3428,36 @@
       const actual = position(frame), target = position(seekTarget ?? frame);
       const track = frameSlider.parentElement;
       const width = frameSlider.clientWidth, labelWidth = Math.min(width, inlineValue.textContent.length * 8 + 8);
-      const actualX = 5 + Math.max(0, width - 10) * actual / 100, targetX = 5 + Math.max(0, width - 10) * target / 100;
+      const thumbHalf = hubFrameThumbWidth / 2;
+      const travel = Math.max(0, width - hubFrameThumbWidth);
+      const actualX = thumbHalf + travel * actual / 100, targetX = thumbHalf + travel * target / 100;
       track.style.setProperty("--frame-thumb-x", targetX + "px");
-      const outline = track.querySelector(".romb-frame-outline");
-      if (outline && width > 0) {
-        outline.setAttribute("viewBox", "0 0 " + width + " 28");
-        outline.firstElementChild.setAttribute("d", "M5 14 L" + targetX + " 1 L" + Math.max(5,width-5) + " 14 L" + targetX + " 27 Z");
+      if (width > 0) {
+        const {svg, center, back, forward, stroke} = frameDecoration;
+        const endX = thumbHalf + travel;
+        svg.setAttribute("viewBox", `0 0 ${width} 28`);
+        center.setAttribute("offset", `${target}%`);
+        back.setAttribute("d", `M${thumbHalf} 14 L${targetX} 1 V27 Z`);
+        forward.setAttribute("d", `M${endX} 14 L${targetX} 1 V27 Z`);
+        stroke.setAttribute("d", `M${thumbHalf} 14 L${targetX} 1 L${endX} 14 L${targetX} 27 Z`);
       }
-      const candidates = [actualX + 10, actualX - 10 - labelWidth, targetX + 10, targetX - 10 - labelWidth];
+      const labelGap = thumbHalf + 4;
+      const candidates = [actualX + labelGap, actualX - labelGap - labelWidth, targetX + labelGap, targetX - labelGap - labelWidth];
       const fits = left => left >= 0 && left + labelWidth <= width &&
-        (left >= targetX + 8 || left + labelWidth <= targetX - 8) &&
+        (left >= targetX + labelGap || left + labelWidth <= targetX - labelGap) &&
         (left >= actualX + 4 || left + labelWidth <= actualX - 4);
       const left = candidates.find(fits);
       inlineValue.style.left = (left ?? clamp(actualX - labelWidth / 2, 0, Math.max(0, width - labelWidth))) + "px";
-      inlineValue.style.setProperty("--frame-label-top", left === undefined ? "-20px" : "50%");
+      inlineValue.classList.toggle("romb-slider-value-lower", left === undefined);
       const targetValue = byId("romb-frame-target-value");
       targetValue.hidden = seekTarget === null || seekTarget === frame;
       if (!targetValue.hidden) {
         targetValue.textContent = formatter.format(seekTarget);
         const targetWidth = targetValue.textContent.length * 8 + 8;
-        const targetLeft = targetX + 10 + targetWidth <= width ? targetX + 10 : Math.max(0, targetX - 10 - targetWidth);
+        const targetLeft = targetX + labelGap + targetWidth <= width ? targetX + labelGap : Math.max(0, targetX - labelGap - targetWidth);
         targetValue.style.left = targetLeft + "px";
-        const labelLeft = left ?? clamp(actualX - labelWidth / 2, 0, Math.max(0, width - labelWidth));
-        const overlaps = left !== undefined && targetLeft < labelLeft + labelWidth + 4 && targetLeft + targetWidth > labelLeft - 4;
-        targetValue.style.top = overlaps ? "-18px" : "50%";
+        const overlaps = left !== undefined && targetLeft < left + labelWidth + 4 && targetLeft + targetWidth > left - 4;
+        targetValue.classList.toggle("romb-slider-value-lower", overlaps);
       }
       positionSpeedLabel();
       track.style.setProperty("--frame-actual", actual + "%");
@@ -6320,10 +6328,24 @@
     frameProgress.setAttribute("aria-hidden", "true");
     frameSlider.before(frameProgress);
     const frameTrack = frameSlider.parentElement;
+    frameTrack.style.setProperty("--frame-thumb-width", `${hubFrameThumbWidth}px`);
     const frameOutline = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     frameOutline.classList.add("romb-frame-outline");
     frameOutline.setAttribute("aria-hidden", "true");
-    frameOutline.append(document.createElementNS(frameOutline.namespaceURI, "path"));
+    frameOutline.innerHTML = `
+      <defs>
+        <linearGradient id="romb-frame-outline-gradient">
+          <stop offset="0%" stop-color="#000"/>
+          <stop offset="50%" stop-color="#fff"/>
+          <stop offset="100%" stop-color="#000"/>
+        </linearGradient>
+      </defs>
+      <path class="romb-frame-fill-back"/>
+      <path class="romb-frame-fill-forward"/>
+      <path stroke="url(#romb-frame-outline-gradient)"/>`;
+    const [backFill, forwardFill, diagonalStroke] = frameOutline.querySelectorAll("path");
+    frameDecoration = {svg:frameOutline, center:frameOutline.querySelector('stop[offset="50%"]'),
+      back:backFill, forward:forwardFill, stroke:diagonalStroke};
     frameTrack.append(frameOutline);
     for (const [direction, sourceButton, label] of [["back",backButton,"Шаг назад"],["forward",stepButton,"Шаг вперёд"]]) {
       const zone = document.createElement("button");
@@ -6377,7 +6399,7 @@
     loopButton.type = "button";
     loopButton.id = "romb-adjacent-loop";
     loopButton.className = "romb-transport-diamond";
-    loopButton.innerHTML = '<span aria-hidden="true">↔</span>';
+    loopButton.innerHTML = '<span aria-hidden="true"></span>';
     loopButton.addEventListener("click", () => {
       if (fieldResize) return;
       if (adjacentLoop) { stop(); announcePosition(); redraw(); return; }
@@ -6395,7 +6417,7 @@
     window.MayatnikRhombGroups?.mount([...groups.children], "romb-groups-hub");
     const footerBrand = document.createElement("div");
     footerBrand.id = "romb-hub-watermark";
-    window.ZerkaliusWatermark.mount(footerBrand, "РОМБ-МАЯТНКЪ", true);
+    window.ZerkaliusWatermark.mount(footerBrand);
     const afterBrand = document.createElement("div");
     afterBrand.id = "romb-hub-after-brand";
     afterBrand.append(byId("romb-reset"), frameLabel);
@@ -6414,8 +6436,13 @@
       setFieldBackground(enabled);
       try { localStorage.setItem(fieldBackgroundKey, enabled ? "on" : "off"); } catch { /* Optional preferences. */ }
     });
+    const hubMessageOrigin = location.protocol === "file:" ? "null" : location.origin;
     window.addEventListener("message", event => {
-      if (event.source !== window.parent || event.origin !== location.origin) return;
+      if (event.source !== window.parent || event.origin !== hubMessageOrigin) return;
+      if (event.data?.type === "zerk-hub-watermark") {
+        footerBrand.style.visibility = event.data.hidden === true ? "hidden" : "";
+        return;
+      }
       if (event.data?.type === "zerk-hub-view") {
         if (typeof event.data.zen === "boolean") document.documentElement.classList.toggle("romb-hub-zen", event.data.zen);
         if ([1.3, 1 / 1.3].includes(event.data.factor)) {
@@ -6481,6 +6508,11 @@
       if (event.key === "Escape" && !event.defaultPrevented) {
         window.parent.postMessage({type: "zerk-hub-rhomb-scene-close"}, location.origin === "null" ? "*" : location.origin);
       }
+      if (hubTriangleFeed || event.code !== "KeyP" || event.repeat ||
+          event.isComposing || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+          event.target.isContentEditable || event.target.closest?.('input:not([type="range"]), textarea, select')) return;
+      event.preventDefault();
+      window.parent.postMessage({type: "zerk-hub-watermark-prompt"}, hubMessageOrigin === "null" ? "*" : hubMessageOrigin);
     });
     root.addEventListener("mousedown", event => { if (event.button === 1) event.preventDefault(); });
     root.addEventListener("auxclick", event => {

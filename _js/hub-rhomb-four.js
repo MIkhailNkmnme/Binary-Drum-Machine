@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  /* Слои Хаба v0.056 */
+  /* Слои Хаба v0.057 */
   const rhomb = document.getElementById('hubRhombSceneFrame');
   const triangle = document.getElementById('hubTriangleLayerFrame');
   const sceneLink = document.getElementById('hubRhombSceneLink');
@@ -8,7 +8,9 @@
   const panel = document.getElementById('hubLayersPanel'), toggle = document.getElementById('hubLayersToggle');
   const rows = document.getElementById('hubLayerRows'), lengths = document.getElementById('hubTriangleLengths');
   const names = {rhomb:'Ромб', triangle:'Треуг-Р', compare:'Треугъ'};
-  const key = 'zerk_hub_layers_v1', targetOrigin = location.origin === 'null' ? '*' : location.origin;
+  const key = 'zerk_hub_layers_v1';
+  const messageOrigin = location.protocol === 'file:' ? 'null' : location.origin;
+  const targetOrigin = messageOrigin === 'null' ? '*' : messageOrigin;
   const state = {order:['rhomb','triangle','compare'], layers:{rhomb:{enabled:true,alpha:1},triangle:{enabled:false,alpha:.55},compare:{enabled:false,alpha:.55}}, length:'2'};
   let playing = false, zen = false;
   let bundle = null, triangleReady = false, compareQueue = Promise.resolve();
@@ -28,7 +30,7 @@
   function save() { try { localStorage.setItem(key,JSON.stringify(state)); } catch { /* Optional preferences. */ } }
   function send(view,message,transfer=[]) { if(view.hasAttribute('src')) view.contentWindow?.postMessage(message,targetOrigin,transfer); }
   function sourceUrl(feed=false) {
-    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','153');
+    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','154');
     if(feed) url.searchParams.set('triangleLayer','1'); else url.searchParams.set('startFrame','500');
     return url.href;
   }
@@ -189,9 +191,70 @@
       invalidate();
     });
   }
-  window.addEventListener('keydown',event=>{if(event.key==='Escape'){setZen(false);panel.hidden=true;toggle.setAttribute('aria-expanded','false');}});
+  const watermark = document.getElementById('hubWatermark');
+  const passwordDialog = document.getElementById('hubWatermarkDialog');
+  const passwordInput = document.getElementById('hubWatermarkPassword');
+  const passwordError = document.getElementById('hubWatermarkError');
+  const submitPassword = passwordDialog.querySelector('button[type="submit"]');
+  const passwordSalt = Uint8Array.from(atob('sco0JKIcdJbyYMWy5ZdWfA=='), char => char.charCodeAt(0));
+  const passwordVerifier = 'wD/edV2WOyA7x8MbEORG/pt/y6gZwpkCDdGsUvMvFVo=';
+  let passwordDialogVersion = 0;
+
+  function openWatermarkDialog() {
+    if (watermark.hidden || passwordDialog.open) return;
+    passwordDialogVersion += 1;
+    passwordError.textContent = '';
+    passwordInput.removeAttribute('aria-invalid');
+    submitPassword.disabled = false;
+    passwordDialog.showModal();
+  }
+
+  function syncWatermark() {
+    send(rhomb, {type:'zerk-hub-watermark', hidden:watermark.hidden});
+  }
+
+  passwordDialog.addEventListener('keydown', event => event.stopPropagation());
+  passwordDialog.querySelector('button[type="button"]').addEventListener('click', () => passwordDialog.close());
+  passwordDialog.addEventListener('close', () => { if (!passwordDialog.open) passwordInput.value = ''; });
+  passwordDialog.querySelector('form').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (submitPassword.disabled) return;
+    const version = passwordDialogVersion;
+    const password = new TextEncoder().encode(passwordInput.value.trim());
+    passwordInput.value = '';
+    submitPassword.disabled = true;
+    let error = '';
+    try {
+      const key = await crypto.subtle.importKey('raw', password, 'PBKDF2', false, ['deriveBits']);
+      const bits = await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt:passwordSalt, iterations:600000}, key, 256);
+      const verifier = btoa(String.fromCharCode(...new Uint8Array(bits)));
+      if (verifier !== passwordVerifier) error = 'Неверный пароль';
+    } catch {
+      error = 'Проверка пароля недоступна';
+    }
+    if (!passwordDialog.open || version !== passwordDialogVersion) return;
+    submitPassword.disabled = false;
+    if (error) {
+      passwordError.textContent = error;
+      passwordInput.setAttribute('aria-invalid', 'true');
+      passwordInput.focus();
+      return;
+    }
+    watermark.hidden = true;
+    syncWatermark();
+    passwordDialog.close();
+  });
+
+  window.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { setZen(false); panel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); }
+    if (event.code !== 'KeyP' || event.repeat || event.isComposing || event.defaultPrevented ||
+        event.altKey || event.ctrlKey || event.metaKey || event.target.isContentEditable ||
+        event.target.closest?.('input:not([type="range"]), textarea, select')) return;
+    event.preventDefault();
+    openWatermarkDialog();
+  });
   window.addEventListener('message',event=>{
-    if(event.origin!==location.origin)return;
+    if(event.origin!==messageOrigin)return;
     if(event.source===triangle.contentWindow&&event.data?.type==='zerk-hub-layer-frame') {
       if(bundle&&bundle.request===event.data.request&&bundle.frame===event.data.frame){bundle.triangle=event.data.bitmap;finishBundle(bundle);}
       else event.data.bitmap?.close();
@@ -201,6 +264,7 @@
       if(bundle?.request===event.data.request)failBundle(bundle,new Error(event.data.message));return;
     }
     if(event.source!==rhomb.contentWindow)return;
+    if(event.data?.type==='zerk-hub-watermark-prompt'){openWatermarkDialog();return;}
     if(event.data?.type==='zerk-hub-reset-settings'){window.ZerkHubRhombSettings.resetAll();return;}
     if(event.data?.type==='zerk-hub-layer-request')requestBundle(event.data);
     if(event.data?.type==='zerk-hub-triangle-toggle')changeLayer('compare');
@@ -208,7 +272,7 @@
     if(event.data?.type==='zerk-hub-rhomb-scene-close')setZen(false);
     if(event.data?.type==='zerk-hub-rhomb-transport'){playing=event.data.playing===true;syncPlayback();}
   });
-  rhomb.addEventListener('load',()=>{sync();setZen(zen);window.HubRhombTriangles?.update();});
+  rhomb.addEventListener('load',()=>{sync();setZen(zen);syncWatermark();window.HubRhombTriangles?.update();});
   triangle.addEventListener('load',()=>{triangleReady=true;syncPlayback();if(bundle)dispatchTriangle(bundle);});
   document.addEventListener('hubLayerViewChanged',invalidate);
   window.addEventListener('resize',invalidate);
