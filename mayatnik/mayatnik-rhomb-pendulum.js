@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.174 */
+/* Ромбовый Маятник v0.175 */
 (() => {
   "use strict";
 
@@ -5524,7 +5524,9 @@
     const insetLabel = plan.insetGeometry?.clipped ? " · центральная часть второй рамки" : plan.videoInset ? " · две рамки" : "";
     summary.textContent = rangeLabel + " · шаг " + formatter.format(timing.stride) +
       " · область " + width + " × " + height + (video ? " · масштаб 1:1" : "") + clipLabel + insetLabel +
-      (plan.exact ? " · точно по кадрам · задержка " + timing.frameDelay + " мс" : "");
+      (plan.exact ? " · точно по кадрам" : "") + (video ? " · скорость " +
+        (1 / videoFrameDuration(timing.frameDelay, timing.stride, timing.stride, timing.minimumVideoDuration))
+          .toLocaleString("ru-RU", {maximumFractionDigits:2}) + " кадр/с" : "");
     if (video) {
       const period = plan.range ? null : knownGifCycle(currentWrap(), currentReverse())?.knownPeriod;
       durationDisplay.hidden = false;
