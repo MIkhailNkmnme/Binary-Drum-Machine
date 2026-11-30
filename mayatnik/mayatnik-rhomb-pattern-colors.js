@@ -1,4 +1,4 @@
-/* Раскраска Ромбового Маятника v0.015 */
+/* Раскраска Ромбового Маятника v0.016 */
 (() => {
   "use strict";
 
@@ -188,10 +188,12 @@
               if (!afterMismatch ||
                   !areaMarked(marks, row * W + column, column, W, sourceWidth) ||
                   !areaMarked(marks, row * W + neighbour, neighbour, W, sourceWidth)) continue;
-              // Only the touching neighbour changes color, never the axis seed.
-              // Keep all displayed copies of the same source cell consistent.
-              for (let copy = neighbour % sourceWidth; copy < W; copy += sourceWidth) {
-                contactBits.add(row * W + copy);
+              // Color both the axis seed and its matching neighbour in this row.
+              // Keep all displayed copies of both source cells consistent.
+              for (const coloredColumn of [column, neighbour]) {
+                for (let copy = coloredColumn % sourceWidth; copy < W; copy += sourceWidth) {
+                  contactBits.add(row * W + copy);
+                }
               }
             }
           }
