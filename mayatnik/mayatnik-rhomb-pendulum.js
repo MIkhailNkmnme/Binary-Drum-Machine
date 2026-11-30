@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.126 */
+/* Ромбовый Маятник v0.127 */
 (() => {
   "use strict";
 
@@ -95,6 +95,7 @@
   const buildModeButtons = root.querySelectorAll("[data-romb-build-mode]");
   const coinSquareButton = byId("romb-coin-square");
   const singleMiddleRowButton = byId("romb-single-middle-row");
+  const reflectedLowerButton = byId("romb-reflected-lower");
   const alternateDirectionButton = byId("romb-alternate-xor");
   const vertexRouteButtons = root.querySelectorAll("[data-romb-vertex-route]");
   const vertexAntistepButton = byId("romb-vertex-antistep");
@@ -833,6 +834,7 @@
     }
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
     singleMiddleRowButton.setAttribute("aria-pressed", String(options.singleMiddleRow));
+    reflectedLowerButton.setAttribute("aria-pressed", String(!options.lowerPairXor));
     alternateDirectionButton.disabled = !canAlternateDirection();
     alternateDirectionButton.setAttribute("aria-pressed", String(alternatesDirection()));
     for (const button of vertexRouteButtons) {
@@ -3986,7 +3988,7 @@
         return;
       }
       url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "126");
+      url.searchParams.set("v", "127");
       stop();
       announcePosition();
       variantDialog.showModal();
@@ -4357,7 +4359,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "126");
+      url.searchParams.set("v", "127");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground}));
       url.hash = hash.toString();
@@ -5242,6 +5244,12 @@
   });
   for (const input of [...diagonalPalette, ...contourPalette]) input.addEventListener("change", updateContourView);
   squareButton?.addEventListener("click", () => toggleSquare());
+  reflectedLowerButton.addEventListener("click", () => {
+    options.lowerPairXor = !options.lowerPairXor;
+    options.zeroBottomTip = false;
+    save();
+    reset();
+  });
   for (const [button, key] of [[singleMiddleRowButton, "singleMiddleRow"], [alternateDirectionButton, "alternateXor"]]) {
     button.addEventListener("click", () => {
       options[key] = !options[key];
@@ -5495,8 +5503,7 @@
       try {
         const saved = JSON.parse(localStorage.getItem(storageKey)) ??
           {rows: Number(localStorage.getItem("zerk_mayatnik_rhomb_depth")) * 2};
-        // Preferences use the current rule. Shared scenes restore their recorded rule separately.
-        restore({...saved, lowerPairXor: pairwiseLowerByDefault || (saved.lowerPairXor ?? saved.zeroBottomTip) === true});
+        restore({...saved, lowerPairXor: saved.lowerPairXor ?? (pairwiseLowerByDefault || saved.zeroBottomTip === true)});
       } catch { /* Use default preferences. */ }
     }
     window.addEventListener("hashchange", () => {
