@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.158 */
+/* Ромбовый Маятник v0.159 */
 (() => {
   "use strict";
 
@@ -193,6 +193,7 @@
   const hubPlayButtons = hubFour ? [[-1, byId("romb-hub-play-back")], [1, byId("romb-hub-play-forward")]] : [];
   let hubRenderer, hubActive = false, hubAxes = false, hubVertical = false;
   let hubTriangles = false, triangleBitmap = null, triangleViewport = null, sentHubPlaying = null;
+  let sentCropShortcut = null;
   let rhombTriangleBitmap = null, feedBusy = false, feedDirty = false, feedRequest = null;
   let feedPreparation = Promise.resolve(), feedWanted = null;
   let layerWaiting = false, layerCommit = false, layerFrame = -1, layerRequest = 0;
@@ -1007,6 +1008,13 @@
     diagonalPaletteBox.hidden = !showDiagonalFill;
     gifCropButton?.setAttribute("aria-pressed", String(view.gifCrop.enabled));
     if (gifCropButton) gifCropButton.disabled = !!liveRecorder?.active;
+    if (hubScene && !hubTriangleFeed) {
+      const available = canHideLiveFrames();
+      if (available !== sentCropShortcut) {
+        sentCropShortcut = available;
+        window.parent.postMessage({type:"zerk-hub-crop-shortcut", available}, hubTargetOrigin);
+      }
+    }
     syncGifCropLockButton(gifCropLockButton, view);
     for (const button of buildModeButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.rombBuildMode === options.buildMode));
@@ -6216,8 +6224,11 @@
     liveInsetBounds();
     syncEdgeButtons(); save(); redraw();
   });
+  function canHideLiveFrames() {
+    return view.gifCrop.enabled && !liveRecorder?.active;
+  }
   function hideLiveFrames() {
-    if (liveRecorder?.active || !view.gifCrop.enabled) return false;
+    if (!canHideLiveFrames()) return false;
     view.gifCrop.enabled = false; liveInsetEnabled = false; liveCropSelected = 1;
     byId("romb-live-inset").setAttribute("aria-pressed", "false");
     liveRecorder?.dismiss(); syncEdgeButtons(); save(); redraw();
@@ -6242,7 +6253,8 @@
     toggleRecording(false, true, {range, inset:inset ? {...inset} : null});
   });
   window.addEventListener("keydown", event => {
-    if (event.key === "Escape" && hideLiveFrames()) { event.preventDefault(); event.stopImmediatePropagation(); }
+    if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+    if (hideLiveFrames()) { event.preventDefault(); event.stopImmediatePropagation(); }
   }, true);
   byId("romb-live-inset")?.addEventListener("click", event => {
     liveInsetEnabled = !liveInsetEnabled;
@@ -6709,6 +6721,10 @@
     });
     window.addEventListener("message", event => {
       if (event.source !== window.parent || event.origin !== hubMessageOrigin) return;
+      if (event.data?.type === "zerk-hub-hide-crop") {
+        if (!hubTriangleFeed && !document.querySelector("dialog[open]")) hideLiveFrames();
+        return;
+      }
       if (event.data?.type === "zerk-hub-frame-library-result") {
         const reply = frameLibraryRequests.get(event.data.request);
         frameLibraryRequests.delete(event.data.request);
@@ -6795,7 +6811,7 @@
       redraw();
     });
     window.addEventListener("keydown", event => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
+      if (event.key === "Escape" && !event.defaultPrevented && !event.repeat && !document.querySelector("dialog[open]")) {
         window.parent.postMessage({type: "zerk-hub-rhomb-scene-close"}, location.origin === "null" ? "*" : location.origin);
       }
       if (hubTriangleFeed || event.code !== "KeyP" || event.repeat ||

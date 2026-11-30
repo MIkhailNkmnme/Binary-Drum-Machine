@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  /* Слои Хаба v0.061 · общая библиотека кадров */
+  /* Слои Хаба v0.062 · общая библиотека кадров */
   const rhomb = document.getElementById('hubRhombSceneFrame');
   const triangle = document.getElementById('hubTriangleLayerFrame');
   const sceneLink = document.getElementById('hubRhombSceneLink');
@@ -13,6 +13,7 @@
   const targetOrigin = messageOrigin === 'null' ? '*' : messageOrigin;
   const state = {order:['rhomb','triangle','compare'], layers:{rhomb:{enabled:true,alpha:1},triangle:{enabled:false,alpha:.55},compare:{enabled:false,alpha:.55}}, length:'2'};
   let playing = false, zen = false;
+  let cropShortcutAvailable = false;
   let bundle = null, triangleReady = false, compareQueue = Promise.resolve(), triangleSettings = null;
   try {
     const saved = JSON.parse(localStorage.getItem(key));
@@ -30,7 +31,7 @@
   function save() { try { localStorage.setItem(key,JSON.stringify(state)); } catch { /* Optional preferences. */ } }
   function send(view,message,transfer=[]) { if(view.hasAttribute('src')) view.contentWindow?.postMessage(message,targetOrigin,transfer); }
   function sourceUrl(feed=false) {
-    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','158');
+    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','159');
     if(feed) url.searchParams.set('triangleLayer','1');
     else {
       url.searchParams.set('startFrame','500');
@@ -317,7 +318,14 @@
   });
 
   window.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { setZen(false); panel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); }
+    if (event.key === 'Escape' && !event.defaultPrevented && !event.repeat) {
+      if (cropShortcutAvailable) {
+        event.preventDefault();
+        send(rhomb, {type:'zerk-hub-hide-crop'});
+        return;
+      }
+      setZen(false); panel.hidden = true; toggle.setAttribute('aria-expanded', 'false');
+    }
     if (event.code !== 'KeyP' || event.repeat || event.isComposing || event.defaultPrevented ||
         event.altKey || event.ctrlKey || event.metaKey || event.target.isContentEditable ||
         event.target.closest?.('input:not([type="range"]), textarea, select')) return;
@@ -339,6 +347,7 @@
       if(bundle?.request===event.data.request)failBundle(bundle,new Error(event.data.message));return;
     }
     if(event.source!==rhomb.contentWindow)return;
+    if(event.data?.type==='zerk-hub-crop-shortcut'){cropShortcutAvailable=event.data.available===true;return;}
     if(event.data?.type==='zerk-hub-frame-library-request') {
       const {request,action,scene}=event.data;
       if (!(typeof request==='string' && request.length<=200) && !Number.isSafeInteger(request)) return;

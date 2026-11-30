@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.158</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.159</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -35,7 +35,7 @@
   <script defer src="../_js/zerkalius-watermark.js?v=005"></script>
   <script defer src="mayatnik-live-recorder.js?v=007"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=158"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=159"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -1062,7 +1062,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.158</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.159</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1363,7 +1363,7 @@
           aria-label="Включить вторую рамку поверх правой четверти видео">
           <span class="gz-ic" aria-hidden="true">▯</span><span class="gz-nm">Рамка 2</span>
         </button>
-        <button type="button" class="gz-hx" id="romb-live-hide" title="Убрать рамки после остановки записи · Esc" aria-label="Убрать рамки записи">
+        <button type="button" class="gz-hx" id="romb-live-hide" title="Убрать рамки после остановки записи · Esc" aria-label="Убрать рамки записи" aria-keyshortcuts="Escape">
           <span class="gz-ic" aria-hidden="true">×</span><span class="gz-nm">Убрать рамки</span>
         </button>
         <label class="romb-setting"><span>Кадры от</span><input id="romb-exact-first" type="number" min="0" step="1" value="0" aria-label="Первый кадр точной записи"></label>
