@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.212 */
+/* Ромбовый Маятник v0.213 */
 (() => {
   "use strict";
 
@@ -112,7 +112,7 @@
   const vertexOutlineButton = byId("romb-vertex-outline");
   const strobeBitsButton = byId("romb-strobe-bits"), strobePaintButton = byId("romb-strobe-paint");
   const strobeNumeratorInput = byId("romb-strobe-numerator"), strobeDenominatorInput = byId("romb-strobe-denominator");
-  let strobeEnabled = false, strobeBits = true, strobePaint = true, strobeRendering = false, strobeNumerator = 1, strobeDenominator = 1;
+  let strobeBits = false, strobePaint = false, strobeRendering = false, strobeNumerator = 1, strobeDenominator = 1;
   const strobe = {phase:0, progress:0, lastTime:0, frame:null, inverted:false};
   const vertexOverlay = byId("romb-vertex-overlay");
   let showVertexFlash = false, showVertexOutline = false, vertexFlashFrame = -1, vertexFlashRaf = 0, vertexFlashView = null;
@@ -550,9 +550,10 @@
     };
     options.adjacentFill = saved.adjacentFill === true;
     adjacentFillColor.value = /^#[0-9a-f]{6}$/i.test(saved.adjacentFillColor ?? "") ? saved.adjacentFillColor : "#000000";
-    strobeEnabled = saved.strobeEnabled === true;
-    strobeBits = typeof saved.strobeBits === "boolean" ? saved.strobeBits : true;
-    strobePaint = typeof saved.strobePaint === "boolean" ? saved.strobePaint : true;
+    // The old master switch could be off while its channels were selected.
+    const legacyStrobe = saved.strobeEnabled;
+    strobeBits = legacyStrobe !== false && (saved.strobeBits ?? legacyStrobe) === true;
+    strobePaint = legacyStrobe !== false && (saved.strobePaint ?? legacyStrobe) === true;
     strobeNumerator = validStrobePart(saved.strobeNumerator) ? saved.strobeNumerator : 1;
     strobeDenominator = validStrobePart(saved.strobeDenominator) ? saved.strobeDenominator : 1;
     resetStrobe();
@@ -636,7 +637,7 @@
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
-      fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, strobeEnabled, strobeBits, strobePaint, strobeNumerator, strobeDenominator,
+      fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, strobeBits, strobePaint, strobeNumerator, strobeDenominator,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
@@ -1142,7 +1143,6 @@
     for (const button of buildModeButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.rombBuildMode === options.buildMode));
     }
-    for (const button of root.querySelectorAll("[data-strobe-toggle]")) button.setAttribute("aria-pressed", String(strobeEnabled));
     strobeBitsButton?.setAttribute("aria-pressed", String(strobeBits));
     strobePaintButton?.setAttribute("aria-pressed", String(strobePaint));
     if (document.activeElement !== strobeNumeratorInput && strobeNumeratorInput.valueAsNumber !== strobeNumerator) strobeNumeratorInput.value = strobeNumerator;
@@ -3482,7 +3482,7 @@
   }
 
   function strobeActive() {
-    return strobeEnabled && (strobeBits || strobePaint) && !assemblyFormat && !hubTriangleFeed && !hubFour && (!hubScene || hubActive);
+    return (strobeBits || strobePaint) && !assemblyFormat && !hubTriangleFeed && !hubFour && (!hubScene || hubActive);
   }
 
   function strobeOnPause() {
@@ -7154,12 +7154,6 @@
       options.fractalLevel = Number.isFinite(level) ? clamp(Math.round(level), 1, fractalLevelLimit()) : fractalLevel();
       save();
       reset();
-    });
-  }
-  for (const button of root.querySelectorAll("[data-strobe-toggle]")) {
-    button.addEventListener("click", () => {
-      strobeEnabled = !strobeEnabled;
-      resetStrobe(); syncEdgeButtons(); syncMirrors(); save(); redraw();
     });
   }
   strobeBitsButton.addEventListener("click", () => {

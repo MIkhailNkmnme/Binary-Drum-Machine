@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.212</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.213</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -40,7 +40,7 @@
   <script defer src="../_js/zerkalius-watermark.js?v=009"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=212"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=213"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -1264,13 +1264,6 @@
     .romb-mode-colors .gz-h0 { clip-path:polygon(0 50%,var(--gz-n) 0,calc(100% - 8px) 0,100% 100%,var(--gz-n) 100%); }
     .romb-mode-colors .gz-h1 { clip-path:polygon(0 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,8px 100%); }
     .romb-strobe-group { --romb-group-color:#c5e882; }
-    .romb-strobe-frequency .gz-half { position:relative; isolation:isolate; display:flex; align-items:center; justify-content:center; }
-    .romb-strobe-frequency [data-strobe-toggle] { position:absolute; inset:0; z-index:1; width:100%; height:100%; margin:0; padding:0; border:0; background:transparent; cursor:pointer; }
-    .romb-strobe-frequency input { position:relative; z-index:2; width:38px; padding:0; }
-    .romb-strobe-frequency .gz-half:has([data-strobe-toggle][aria-pressed="true"]) { background:var(--romb-group-color); }
-    .romb-strobe-frequency .gz-half:has([data-strobe-toggle][aria-pressed="true"])::before { inset:2px; }
-    .romb-strobe-frequency .gz-half:has([data-strobe-toggle]:focus-visible) { background:var(--romb-group-color); }
-    .romb-strobe-frequency .gz-half:has([data-strobe-toggle]:active)::before { inset:3px; }
     .romb-strobe-selection { --cyan:var(--romb-group-color); }
     .romb-strobe-paint-inverted :is(#romb-vertex-overlay,#romb-fractal-overlay) { filter:invert(1); }
     .romb-control-group :is(.gz-hx,.gz-half,.gz-nm,.gz-ic,.zgh-head,.zgh-title,input,select,summary,label) { font-size:11px!important; font-weight:400!important; font-synthesis:none; }
@@ -1294,7 +1287,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=138">Инструкция</a>
+      <a href="romb-instruction.html?v=139">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1303,7 +1296,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.212</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.213</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1639,13 +1632,17 @@
         <div class="romb-group-title" data-icon="ϟ">Стробоскоп</div>
         <div class="gz-hx gz-pair gz-split romb-step-pair romb-strobe-selection" id="romb-strobe-invert" role="group" aria-label="Инверсия: исходные биты и раскраска">
           <button type="button" class="gz-half gz-h0" id="romb-strobe-bits" aria-pressed="false" aria-controls="romb-field"
-            title="Инвертировать исходные биты 0/1, не затрагивая раскраску" aria-label="Инверсия исходных битов 0/1"><span class="gz-nm">ЧБ</span></button>
+            title="Включить или выключить стробоскоп для базовых цветов битов 0 и 1" aria-label="Стробоскоп для базовых цветов битов 0 и 1"><span class="gz-nm">ЧБ</span></button>
           <button type="button" class="gz-half gz-h1" id="romb-strobe-paint" aria-pressed="false" aria-controls="romb-field"
-            title="Инвертировать только раскраску и заливки" aria-label="Инверсия раскраски"><span class="gz-nm">Цвет</span></button>
+            title="Включить или выключить стробоскоп для раскраски, заливок и цветных контуров" aria-label="Стробоскоп для раскраски"><span class="gz-nm">Цвет</span></button>
         </div>
-        <div id="romb-strobe-frequency" class="romb-strobe-frequency gz-hx gz-pair gz-split romb-exact-range" role="group" aria-label="Инверт: число смен на число кадров">
-          <div class="gz-half gz-h0"><button type="button" id="romb-strobe-toggle-a" data-strobe-toggle aria-pressed="false" title="Включить или выключить инверсию; число в центре редактируется отдельно" aria-label="Включить или выключить стробоскоп"></button><input id="romb-strobe-numerator" type="number" min="1" max="9999" step="1" value="1" title="Число смен инверсии" aria-label="Число смен инверсии"></div>
-          <div class="gz-half gz-h1"><button type="button" id="romb-strobe-toggle-b" data-strobe-toggle aria-pressed="false" title="Включить или выключить инверсию; при 1 кадре мигает также на паузе" aria-label="Включить или выключить стробоскоп"></button><input id="romb-strobe-denominator" type="number" min="1" max="9999" step="1" value="1" title="Число кадров; 1 — мигать также на паузе" aria-label="Число кадров для заданного числа смен"></div>
+        <div id="romb-strobe-frequency" class="gz-hx gz-pair gz-split romb-exact-range" role="group" aria-label="Частота стробоскопа">
+          <label class="gz-half gz-h0" title="Число смен инверсии">
+            <input id="romb-strobe-numerator" type="number" min="1" max="9999" step="1" value="1" aria-label="Число смен инверсии">
+          </label>
+          <label class="gz-half gz-h1" title="Число кадров. При значении 1 стробоскоп работает и на паузе.">
+            <input id="romb-strobe-denominator" type="number" min="1" max="9999" step="1" value="1" aria-label="Число кадров для заданного числа смен">
+          </label>
         </div>
       </div>
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">
