@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.215 */
+/* Ромбовый Маятник v0.216 */
 (() => {
   "use strict";
 
@@ -241,6 +241,7 @@
   let sentCropShortcut = null;
   let rhombTriangleBitmap = null, feedBusy = false, feedDirty = false, feedRequest = null;
   let feedPreparation = Promise.resolve(), feedWanted = null;
+  let trianglePairTile;
   let layerWaiting = false, layerCommit = false, layerFrame = -1, layerRequest = 0;
   let layerGridKey = "", requestedGridKey = "", feedGrid = null;
   let hubLayers = {rhomb:{enabled:true,alpha:1},triangle:{enabled:false,alpha:.55},compare:{enabled:false,alpha:.55}};
@@ -3266,6 +3267,10 @@
       syncTransport();
       return;
     }
+    if (hubTriangleFeed) {
+      publishTriangleLayer();
+      return;
+    }
     const bounds = projectedBounds();
     const shared = seekTarget === null ? pendingSharedView : null;
     if (shared) {
@@ -3290,7 +3295,7 @@
     renderRhombs = sourceRhombs();
     const viewWidth = bounds.right - bounds.left;
     const viewHeight = bounds.bottom - bounds.top;
-    const scale = hubTriangleFeed && feedGrid ? feedGrid.scale : compare ? 1 : selectedScale;
+    const scale = compare ? 1 : selectedScale;
     const cssScale = scale / ratio;
     if (!fixedVideoFormat()) {
       view.x = bounds.left + boundCenter(view.x - bounds.left, viewWidth, rect.width / cssScale);
@@ -3301,16 +3306,15 @@
     canvas.classList.toggle("romb-zoomed", viewWidth * cssScale > rect.width + 0.5 ||
       viewHeight * cssScale > (fullHeight ? Math.min(innerHeight, rect.height) : rect.height) + 0.5);
 
-    const w = hubTriangleFeed && feedGrid ? feedGrid.width : Math.max(1, Math.round(rect.width * ratio));
-    const h = hubTriangleFeed && feedGrid ? feedGrid.height : Math.max(1, Math.round(rect.height * ratio));
+    const w = Math.max(1, Math.round(rect.width * ratio));
+    const h = Math.max(1, Math.round(rect.height * ratio));
     const center = horizontalCenter() - fieldColumns().origin;
-    const offset = hubTriangleFeed && feedGrid ? (feedGrid.center - center) * scale * (options.square ? Math.SQRT1_2 : 1) : 0;
-    const x = hubTriangleFeed && feedGrid ? feedGrid.x + offset : Math.round(w / 2 - view.x * scale);
-    const y = hubTriangleFeed && feedGrid ? feedGrid.y - (options.square ? offset : 0) : Math.round(h / 2 - view.y * scale);
+    const x = Math.round(w / 2 - view.x * scale);
+    const y = Math.round(h / 2 - view.y * scale);
     const grid = {x,y,scale,width:w,height:h,center,square:options.square};
     const gridKey = JSON.stringify(grid);
     // Keep the previous composite until all layers share both this step and camera.
-    if (hubScene && !hubTriangleFeed && (hubLayers.triangle.enabled || hubLayers.compare.enabled) &&
+    if (hubScene && (hubLayers.triangle.enabled || hubLayers.compare.enabled) &&
         (layerFrame !== frame || layerGridKey !== gridKey)) {
       if (!layerWaiting) {
         layerWaiting = true; requestedGridKey = gridKey;
@@ -3342,9 +3346,8 @@
     if (!fillOnly) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
     if (!fillOnly && options.fractalUpper && showFractalFrames && frame) paintFractalFrames(raster, scale, ratio);
     triangleViewport = {x, y, scale, width: w, height: h};
-    if (hubTriangleFeed) publishTriangleLayer();
     paintTriangleLayer(context);
-    if(options.cornerPhases && !hubTriangleFeed && !view.gifCrop.enabled) {
+    if(options.cornerPhases && !view.gifCrop.enabled) {
       const display=context.getImageData(0,0,w,h);
       composeCornerPhases(new Uint32Array(display.data.buffer),{width:w,height:h,scale,bounds,x,y},marks,words);
       context.putImageData(display,0,0);
@@ -3437,12 +3440,53 @@
     target.restore();
   }
 
+  function paintTrianglePair({width, height, scale: requestedScale}) {
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    context.clearRect(0, 0, width, height);
+
+    const ratio = devicePixelRatio || 1;
+    const rim = Math.ceil(ratio), gap = 2 * rim;
+    const tileLimit = Math.floor((width - gap) / 2);
+    if (tileLimit <= 2 * rim || height <= 2 * rim) return;
+    const bounds = fullFieldBounds();
+    const fieldWidth = bounds.right - bounds.left, fieldHeight = bounds.bottom - bounds.top;
+    const scale = Math.min(requestedScale, (tileLimit - 2 * rim) / fieldWidth, (height - 2 * rim) / fieldHeight);
+    const tileWidth = Math.min(tileLimit, Math.ceil(fieldWidth * scale) + 2 * rim);
+    const tileHeight = Math.min(height, Math.ceil(fieldHeight * scale) + 2 * rim);
+
+    if (!trianglePairTile || trianglePairTile.image.width !== tileWidth || trianglePairTile.image.height !== tileHeight) {
+      const tile = trianglePairTile?.tile ?? document.createElement("canvas");
+      tile.width = tileWidth;
+      tile.height = tileHeight;
+      const painter = tile.getContext("2d");
+      const image = painter.createImageData(tileWidth, tileHeight);
+      trianglePairTile = {tile, painter, image, ink: new Uint32Array(image.data.buffer), samples: createFlatSamples(tileWidth, true)};
+    }
+    const {tile, painter, image, ink, samples} = trianglePairTile;
+    const styles = getComputedStyle(root);
+    syncPalette(styles);
+    renderRhombs = sourceRhombs();
+    const raster = fieldRaster(rim - bounds.left * scale, rim - bounds.top * scale, scale, bounds);
+    const fillOnly = showContourFill && contourFillOnly;
+    paintFieldColors(raster, scale, tileWidth, tileHeight, livePatternMarks(), ink, samples);
+    if (!fillOnly && showBitDigits && scale >= digitMinScale) paintFieldDigits(raster, scale, image, ink);
+    painter.putImageData(image, 0, 0);
+    if (!fillOnly) paintFieldGuides(painter, raster.x, raster.y, scale, ratio, styles);
+
+    const left = Math.floor((width - 2 * tileWidth - gap) / 2);
+    const top = Math.floor((height - tileHeight) / 2);
+    context.drawImage(tile, left, top);
+    context.drawImage(tile, left + tileWidth + gap, top);
+  }
+
   async function publishTriangleLayer() {
     feedDirty = true;
-    if (feedBusy || !hubActive || !feedRequest || pending || fieldResize || frame !== feedRequest.target) return;
+    if (feedBusy || !hubActive || !feedGrid || !feedRequest || pending || fieldResize || frame !== feedRequest.target) return;
     const request = feedRequest;
     feedDirty = false; feedBusy = true;
     try {
+      paintTrianglePair(feedGrid);
       const bitmap = await createImageBitmap(canvas);
       if (hubActive && feedRequest === request) {
         feedRequest = null;
@@ -4119,11 +4163,11 @@
     drawContacts(upperCorners, rowTo);
   }
 
-  function paintFieldDigits(raster, scale) {
-    const visible = visibleFieldCells(raster, scale);
+  function paintFieldDigits(raster, scale, image = pixels, output = words) {
+    const visible = visibleFieldCells(raster, scale, image);
     if (!visible) return;
     const {x, y} = raster;
-    const {width, height, data} = pixels;
+    const {width, height, data} = image;
     const {W, val} = field;
     const {origin, firstRow, lastRow, firstColumn, lastColumn} = visible;
     const square = options.square, diagonal = Math.SQRT1_2;
@@ -4152,7 +4196,7 @@
             const x0 = Math.max(0, glyphLeft + dot * glyphPixel);
             const x1 = Math.min(width, glyphLeft + (dot + 1) * glyphPixel);
             if (x0 >= x1) continue;
-            for (let gy = y0; gy < y1; gy++) words.fill(ink, gy * width + x0, gy * width + x1);
+            for (let gy = y0; gy < y1; gy++) output.fill(ink, gy * width + x0, gy * width + x1);
           }
         }
       }
@@ -7755,6 +7799,7 @@
   }
 
   function configureTriangleFeed() {
+    size.value = "2048"; // The upper half of this rhomb is 1024 rows.
     options.triangleOnly = true; options.triangleSide = "both"; options.fractalUpper = false;
     options.square = false; options.vertexRoute = "ordinary";
     horizontalMotion.value = "pendulum"; verticalMotion.value = "off";

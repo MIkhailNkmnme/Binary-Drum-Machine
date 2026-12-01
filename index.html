@@ -1,3 +1,4 @@
+<!-- ХАБ-ТРЕУГ-Р-ПАРА / ЖЁЛТЫЙ-РОМБ · v0.627. Два треугольника по 1024 строки и связанный регулятор шага. -->
 <!-- ХАБ-ПЛАШКИ-ШАГИ · v0.626. Стрелки соседних кадров и нижняя разметка треугольников. -->
 <!-- ХАБ-ТЕКСТ-В-ТРЕУГОЛЬНИКАХ · v0.625. Подписи внутри верхних треугольников. -->
 <!-- ХАБ-ТРЕУГ-МЧБ · v0.624. Ромбы М, Ч и Б под «Треугъ», одна ось и 1024 строки. -->
@@ -217,7 +218,7 @@
     <script src="_js/hub-rhomb-settings.js?v=001"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1">   <!-- v0.061: без неё телефон рисовал хаб шириной 980 px, уменьшенным — ноты мелкие, правила узкого экрана не срабатывали -->
     <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Зерклъ — Центр управления — v0.626</title>
+<title>Зерклъ — Центр управления — v0.627</title>
 <link rel="stylesheet" href="_js/hub-rhomb-ui.css?v=002">
     <!-- v0.275: «исправь при загрузке, вот вначале что показывает» — пока скрипты не собрали рейку, прежние кнопки поля не видны (hub-grozd.js снимает hubBoot; запас — 8 с) -->
     <script>try{const r=sessionStorage.getItem('zerk_hub_reset');if(r){for(const k of JSON.parse(r))localStorage.removeItem(k);sessionStorage.removeItem('zerk_hub_reset');}}catch(_){}</script>   <!-- v0.379: «↺ Сброс» — стереть настройки до того, как их прочтут модули -->
@@ -1141,7 +1142,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
     </div>
     <iframe id="hubFourFrame" title="Четыре треугольника из двух ромбов" hidden></iframe>
     <iframe id="hubRhombSceneFrame" title="Сцена Ромбового Маятника" hidden></iframe>
-    <iframe id="hubTriangleLayerFrame" title="Треугольник из Ромба" aria-hidden="true" tabindex="-1" style="position:fixed;inset:0;width:100%;height:100%;border:0;visibility:hidden;pointer-events:none"></iframe>
+    <iframe id="hubTriangleLayerFrame" title="Два треугольника из Ромба по 1024 строки" aria-hidden="true" tabindex="-1" style="position:fixed;inset:0;width:100%;height:100%;border:0;visibility:hidden;pointer-events:none"></iframe>
     <div id="hubSceneButtons" role="group" aria-label="Сцены Хаба">
       <button type="button" class="hubSceneButton" data-hub-scene="rhomb" aria-pressed="false" aria-controls="hubRhombSceneFrame" title="Сцена Ромбового Маятника" aria-label="Сцена Ромбового Маятника">
         <svg viewBox="0 0 96 40" aria-hidden="true"><use href="#hubSceneTriangle"/></svg>
@@ -1158,7 +1159,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
           <button type="button" data-hub-aligned-field="2" aria-pressed="false" title="Белый треугольник 5.9" aria-label="Белый треугольник 5.9"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#hubTriangleSwitchOutline"/></svg>Б</button>
         </div>
       </details>
-      <button type="button" class="hubSceneButton" data-hub-scene="triangle" aria-pressed="false" title="Добавить или убрать треугольник из Ромба" aria-label="Треугольник из Ромба">
+      <button type="button" class="hubSceneButton" data-hub-scene="triangle" aria-pressed="false" title="Показать или скрыть два треугольника из Ромба рядом, по 1024 строки" aria-label="Два треугольника из Ромба по 1024 строки">
         <svg viewBox="0 0 96 40" aria-hidden="true"><use href="#hubSceneTriangle"/></svg><span>Треуг-Р</span>
       </button>
       <button id="hubFractalPreset" type="button" class="hubSceneButton" aria-pressed="false" aria-controls="hubRhombSceneFrame" title="Фрактальный Маятник: уровень 3, N2048, кадр 1205 и цвета из сохранённой сцены" aria-label="Фрактальный Маятник">
@@ -1244,7 +1245,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
     <script src="_js/hub-xor-background.js?v=26"></script>
     <script defer src="_js/zerkalius-watermark.js?v=009"></script>
     <script defer src="_js/hub-rhomb-overlay.js?v=004"></script>
-    <script defer src="_js/hub-rhomb-four.js?v=118"></script>
+    <script defer src="_js/hub-rhomb-four.js?v=119"></script>
     <!-- v0.081: одна кнопка «все 7 нот» — ромб в центральной дырке треугольника; её цветные ромбы — на холсте #hubFly (идёт сразу за кнопкой: наведение подсвечивает его) -->
     <button id="hubAll" type="button" aria-label="Все семь нот" title="Все семь нот: щелчок — звучат все (ромбы разлетаются), ещё щелчок — тишина (ромбы слетаются назад)"></button><canvas id="hubFly" aria-hidden="true"></canvas>
     <button id="hubDown" type="button" title="Вниз — к кнопкам">⌄<br>⌄</button>
@@ -1271,7 +1272,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
 
     <div class="hub" id="hubSidebarMenu">
         <h1>Зерклъ</h1>
-        <div class="ver">v0.626</div>
+        <div class="ver">v0.627</div>
 
         <!-- v0.030: Треугольник — вторая главная кнопка, под Code (слово пользователя «треугольник в хаб»);
              v0.033: Code ушёл в Черновики — Треугольник первый (слово пользователя «перенеси в черновики первым») -->
