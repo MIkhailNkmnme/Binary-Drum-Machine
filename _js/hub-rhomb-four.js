@@ -47,7 +47,7 @@
   function send(view,message,transfer=[]) { if(view.hasAttribute('src')) view.contentWindow?.postMessage(message,targetOrigin,transfer); }
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','227');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','232');
     if(fractal) url.searchParams.set('preset','fractal');
     if(feed) url.searchParams.set('triangleLayer','1');
     else {
@@ -372,57 +372,15 @@
     });
   }
   const watermark = document.getElementById('hubWatermark');
-  const passwordDialog = document.getElementById('hubWatermarkDialog');
-  const passwordInput = document.getElementById('hubWatermarkPassword');
-  const passwordError = document.getElementById('hubWatermarkError');
-  const submitPassword = passwordDialog.querySelector('button[type="submit"]');
-  const passwordSalt = Uint8Array.from(atob('sco0JKIcdJbyYMWy5ZdWfA=='), char => char.charCodeAt(0));
-  const passwordVerifier = 'wD/edV2WOyA7x8MbEORG/pt/y6gZwpkCDdGsUvMvFVo=';
-  let passwordDialogVersion = 0;
-
-  function openWatermarkDialog() {
-    if (watermark.hidden || passwordDialog.open) return;
-    passwordDialogVersion += 1;
-    passwordError.textContent = '';
-    passwordInput.removeAttribute('aria-invalid');
-    submitPassword.disabled = false;
-    passwordDialog.showModal();
-  }
+  const watermarkTools = window.ZerkaliusWatermark;
 
   function syncWatermark() {
     send(rhomb, {type:'zerk-hub-watermark', hidden:watermark.hidden});
   }
 
-  passwordDialog.addEventListener('keydown', event => event.stopPropagation());
-  passwordDialog.querySelector('button[type="button"]').addEventListener('click', () => passwordDialog.close());
-  passwordDialog.addEventListener('close', () => { if (!passwordDialog.open) passwordInput.value = ''; });
-  passwordDialog.querySelector('form').addEventListener('submit', async event => {
-    event.preventDefault();
-    if (submitPassword.disabled) return;
-    const version = passwordDialogVersion;
-    const password = new TextEncoder().encode(passwordInput.value.trim());
-    passwordInput.value = '';
-    submitPassword.disabled = true;
-    let error = '';
-    try {
-      const key = await crypto.subtle.importKey('raw', password, 'PBKDF2', false, ['deriveBits']);
-      const bits = await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt:passwordSalt, iterations:600000}, key, 256);
-      const verifier = btoa(String.fromCharCode(...new Uint8Array(bits)));
-      if (verifier !== passwordVerifier) error = 'Неверный пароль';
-    } catch {
-      error = 'Проверка пароля недоступна';
-    }
-    if (!passwordDialog.open || version !== passwordDialogVersion) return;
-    submitPassword.disabled = false;
-    if (error) {
-      passwordError.textContent = error;
-      passwordInput.setAttribute('aria-invalid', 'true');
-      passwordInput.focus();
-      return;
-    }
+  const openWatermarkDialog = watermarkTools.mountCodeDialog(document.body, () => watermark.hidden, () => {
     watermark.hidden = true;
     syncWatermark();
-    passwordDialog.close();
   });
 
   window.addEventListener('keydown', event => {
@@ -434,9 +392,7 @@
       }
       setZen(false); panel.hidden = true; toggle.setAttribute('aria-expanded', 'false');
     }
-    if (event.code !== 'KeyP' || event.repeat || event.isComposing || event.defaultPrevented ||
-        event.altKey || event.ctrlKey || event.metaKey || event.target.isContentEditable ||
-        event.target.closest?.('input:not([type="range"]), textarea, select')) return;
+    if (!watermarkTools.isCodeShortcut(event)) return;
     event.preventDefault();
     openWatermarkDialog();
   });

@@ -1,8 +1,15 @@
-/* Ромбовый Маятник v0.231 */
+/* Ромбовый Маятник v0.232 */
 (() => {
   "use strict";
 
   const root = document.getElementById("rhomb-pendulum");
+  const watermark = window.ZerkaliusWatermark;
+  let watermarkHidden = false;
+
+  function hideWatermark(hidden = true) {
+    watermarkHidden = hidden;
+    root.classList.toggle("romb-watermark-hidden", hidden);
+  }
   const byId = id => root.querySelector("#" + id);
   const canvas = byId("romb-field");
   const fieldBoard = byId("romb-board");
@@ -6605,10 +6612,10 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "211");
+      url.searchParams.set("v", "232");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
-        exact:!!exact, lossless:video && exact?.lossless === true, videoInset:exact?.inset ?? null, watermark:hubScene}));
+        exact:!!exact, lossless:video && exact?.lossless === true, videoInset:exact?.inset ?? null, watermark:hubScene, gifWatermark:!watermarkHidden}));
       url.hash = hash.toString();
       const link = document.createElement("a");
       link.href = url.href;
@@ -6816,7 +6823,7 @@
       const totalVideoTime = video ? videoDuration(range, stride, period, frameDelay, minimumVideoDuration) : 0;
       if (video) durationDisplay.textContent = "Длительность " + formatVideoDuration(totalVideoTime);
       gifProgress(job, phase + " · 0 % · 0 из " + totalFrames, true);
-      let append, film;
+      let append, film, stamp;
       if (video) {
         if (job.watermark) await window.ZerkaliusWatermark.ready();
         film = videoFrameCanvas(job);
@@ -6826,6 +6833,7 @@
         if (!stream) sink = await gif.squareSink([width]);
         append = stream ? ([blob]) => stream.write(blob) : sink.append;
         writer = await gif.batch([{width, height}], {stream: true});
+        if (plan.gifWatermark !== false) stamp = watermark.gifStamp(width, height);
       }
       let elapsed = 0;
       for (let i = 0; i < count; i++) {
@@ -6841,6 +6849,7 @@
           elapsed += seconds;
         } else {
           const pixels = withGifRun(job, () => exportFramePixels(job));
+          stamp?.(pixels);
           const time = Math.max(1, Math.round(duration * passes / stride));
           const {blobs} = await writer.add([pixels], time);
           checkGifJob(job);
@@ -7372,6 +7381,17 @@
 
   function mountZen() {
     const board = byId("romb-board");
+    const signature = document.createElement("div");
+    signature.className = "zerk-watermark-signature romb-zen-watermark";
+    signature.toggleAttribute("data-branded-transport", mainTab);
+    watermark.mountSignature(signature);
+    board.append(signature);
+    const openWatermarkDialog = watermark.mountCodeDialog(board, () => watermarkHidden, hideWatermark);
+    window.addEventListener("keydown", event => {
+      if (!watermark.isCodeShortcut(event) || document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      openWatermarkDialog();
+    });
     const enter = byId("romb-zen");
     const withControls = byId("romb-zen-controls");
     const exit = byId("romb-zen-exit");
@@ -8537,7 +8557,7 @@
     mountSelectPicker(groups, '[data-romb-picker="romb-area-fill-palette"]', areaFillPalette, "Палитра областей");
     groups.querySelector('[data-romb-group="delay"]')?.remove();
     controls.classList.add("romb-shared-transport");
-    const footerBrand = mountBrandedTransport(controls);
+    mountBrandedTransport(controls);
     const recordingGroup = byId("romb-live-controls");
     recordingGroup.dataset.rombExclusive = "true";
     recordingGroup.addEventListener("romb-group-open", () => {
@@ -8595,7 +8615,7 @@
         return;
       }
       if (event.data?.type === "zerk-hub-watermark") {
-        footerBrand.classList.toggle("romb-watermark-hidden", event.data.hidden === true);
+        hideWatermark(event.data.hidden === true);
         return;
       }
       if (event.data?.type === "zerk-hub-zoom-request") {
@@ -8674,9 +8694,7 @@
       if (event.key === "Escape" && !event.defaultPrevented && !event.repeat && !document.querySelector("dialog[open]")) {
         window.parent.postMessage({type: "zerk-hub-rhomb-scene-close"}, location.origin === "null" ? "*" : location.origin);
       }
-      if (hubTriangleFeed || event.code !== "KeyP" || event.repeat ||
-          event.isComposing || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
-          event.target.isContentEditable || event.target.closest?.('input:not([type="range"]), textarea, select')) return;
+      if (hubTriangleFeed || !watermark.isCodeShortcut(event)) return;
       event.preventDefault();
       window.parent.postMessage({type: "zerk-hub-watermark-prompt"}, hubTargetOrigin);
     });

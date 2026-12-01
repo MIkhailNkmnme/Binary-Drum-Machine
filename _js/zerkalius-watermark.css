@@ -1,0 +1,20 @@
+.zerk-watermark-signature {
+  position: absolute; left: 50%; bottom: max(1px, env(safe-area-inset-bottom));
+  transform: translateX(-50%); max-width: calc(100% - 12px);
+  pointer-events: none; user-select: none;
+}
+.zerk-watermark-signature canvas { display: block; max-width: 100%; height: auto; }
+.zerk-watermark-dialog {
+  max-width: calc(100vw - 32px); box-sizing: border-box; padding: 16px;
+  border: 1px solid #657e95; background: #141e29; color: #fff;
+  font: 14px "BitByte Operator", monospace;
+}
+.zerk-watermark-dialog::backdrop { background: rgba(0,0,0,.6); }
+.zerk-watermark-dialog form { display: grid; gap: 10px; }
+.zerk-watermark-dialog input {
+  min-width: 0; padding: 6px; background: #08131d; color: #fff;
+  border: 1px solid #657e95; font: inherit;
+}
+.zerk-watermark-dialog output { color: #ffb4ad; }
+.zerk-watermark-dialog output:empty { display: none; }
+.zerk-watermark-dialog form > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
