@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.225 */
+/* Ромбовый Маятник v0.227 */
 (() => {
   "use strict";
 
@@ -307,6 +307,8 @@
   let showDiagonalFill = false, diagonalColors;
   let contourRegions, contourParents, contourShades, contourLinks;
   let overviewNavigation, overviewPlacement;
+  let cornerCopyImage;
+  const cornerCopies = [];
   let gifFullCycle = false;
   let gifControlsDirty = true;
   const gifRange = [0, 64];
@@ -405,7 +407,7 @@
     delay = speedStep > 100 ? 16 - (speedStep - 100)
       : Math.round(115 * (position <= 0 ? 16 ** -position : (16 / 115) ** position));
     const delayText = delay + " миллисекунд между шагами";
-    if (hubScene) {
+    if (hubScene || mainTab) {
       const rate = delay > 0 ? (1000 / delay).toLocaleString("ru-RU", {maximumFractionDigits: 1}) : "макс.";
       speedValue.textContent = rate;
       speed.title = delay > 0 ? "Около " + rate + " кадр/с" : "Максимальная скорость";
@@ -3235,17 +3237,21 @@
     if (!fillOnly) paintFieldGuides(overviewContext, raster.x, raster.y, scale, 0.65, styles);
   }
 
+  function fieldScreenRect(rect, x, y, w, h, scale) {
+    const field = fullFieldBounds();
+    const screenX = column => rect.left + (x + column * scale) * rect.width / w;
+    const screenY = row => rect.top + (y + row * scale) * rect.height / h;
+    return {left: screenX(field.left), right: screenX(field.right),
+      top: screenY(field.top), bottom: screenY(field.bottom)};
+  }
+
   function syncOverviewWindow(map, rect, bounds, x, y, w, h, scale, fullHeight) {
     if (!map || !overviewWindow) {
       overviewNavigation = null;
       return;
     }
     if (overviewPlacement) {
-      const screenX = column => rect.left + (x + column * scale) * rect.width / w;
-      const screenY = row => rect.top + (y + row * scale) * rect.height / h;
-      const field = map.bounds;
-      overviewPlacement.update({left: screenX(field.left), right: screenX(field.right),
-        top: screenY(field.top), bottom: screenY(field.bottom)});
+      overviewPlacement.update(fieldScreenRect(rect, x, y, w, h, scale));
     }
     const visible = {
       left: Math.max(bounds.left, (Math.max(0, -rect.left) * w / rect.width - x) / scale),
@@ -3273,7 +3279,7 @@
   function mountOverviewNavigation() {
     if (!overviewWindow || !overviewMap) return;
     const grip = byId("romb-overview-grip");
-    if (grip && overviewContext) overviewPlacement = window.MayatnikRhombZenLayout?.mountOverview?.(fieldBoard, overviewMap, grip);
+    if (grip && overviewContext) overviewPlacement = window.MayatnikRhombZenLayout?.mountFloating?.(fieldBoard, overviewMap, grip, "romb-overview-position");
     const dragThreshold = 4;
     let drag;
     function anchor() {
@@ -3357,6 +3363,51 @@
       pan(start, dx * (right - left) / 8, dy * (bottom - top) / 8);
       event.preventDefault();
     });
+  }
+
+  function paintCornerCopies(geometry, marks, rect) {
+    const {width, height, scale, x, y} = geometry;
+    if (cornerCopyImage?.width !== width || cornerCopyImage?.height !== height) cornerCopyImage = new ImageData(width, height);
+    const rectangles = composeCornerPhases(new Uint32Array(cornerCopyImage.data.buffer), geometry, marks, words);
+    const frameRect = fieldScreenRect(rect, x, y, width, height, scale);
+    const stage = fieldStage.getBoundingClientRect();
+    const cssX = rect.width / width, cssY = rect.height / height;
+    for (const [index, box] of rectangles.entries()) {
+      let item = cornerCopies[index];
+      if (!item) {
+        const button = document.createElement("button"), preview = document.createElement("canvas");
+        button.type = "button";
+        button.className = "romb-corner-copy";
+        button.setAttribute("aria-label", `Переместить уменьшенную копию ${index + 1}`);
+        button.title = "Перетащить копию к углу рамки или по сетке. Alt + стрелки — перемещение, Alt + Home — исходное место.";
+        preview.setAttribute("aria-hidden", "true");
+        button.append(preview);
+        fieldStage.append(button);
+        item = {button, preview, context: preview.getContext("2d"),
+          placement: window.MayatnikRhombZenLayout.mountFloating(fieldBoard, button, button, `romb-corner-copy-position-${index}`)};
+        cornerCopies[index] = item;
+      }
+      const {button, preview} = item;
+      button.hidden = false;
+      button.style.setProperty("--romb-copy-left", rect.left - stage.left + box.x * cssX + "px");
+      button.style.setProperty("--romb-copy-top", rect.top - stage.top + box.y * cssY + "px");
+      button.style.width = box.width * cssX + "px";
+      button.style.height = box.height * cssY + "px";
+      if (preview.width !== box.width) preview.width = box.width;
+      if (preview.height !== box.height) preview.height = box.height;
+      item.context.putImageData(cornerCopyImage, -box.x, -box.y, box.x, box.y, box.width, box.height);
+      item.placement.update(frameRect);
+    }
+    hideCornerCopies(rectangles.length);
+  }
+
+  function hideCornerCopies(start = 0) {
+    for (let index = start; index < cornerCopies.length; index++) {
+      const {button, placement} = cornerCopies[index];
+      if (button.hidden) continue;
+      placement.cancel();
+      button.hidden = true;
+    }
   }
 
   // Strobe applies only to screen rasters; exporters use the original palette.
@@ -3595,7 +3646,7 @@
 
     const marks = livePatternMarks();
     const raster = fieldRaster(x, y, scale, bounds);
-    positionHubBrand(raster, scale, rect, w, h);
+    positionTransport(raster, scale, rect, w, h);
     const fillOnly = showContourFill && contourFillOnly;
     paintFieldColors(raster, scale, w, h, marks, words, flatSamples);
     if (compare && !hubScene && (averagePanel?.open || phasePanel?.open)) {
@@ -3607,10 +3658,17 @@
     if (!fillOnly && options.fractalUpper && showFractalFrames && frame) paintFractalFrames(raster, scale, ratio);
     triangleViewport = {x, y, scale, width: w, height: h};
     paintTriangleLayer(context);
-    if(options.cornerPhases && !view.gifCrop.enabled) {
-      const display=context.getImageData(0,0,w,h);
-      composeCornerPhases(new Uint32Array(display.data.buffer),{width:w,height:h,scale,bounds,x,y},marks,words);
-      context.putImageData(display,0,0);
+    const phases = options.cornerPhases && !view.gifCrop.enabled;
+    const phaseGeometry = {width:w, height:h, scale, bounds, x, y};
+    if (phases && !options.cornerGrid && window.MayatnikRhombZenLayout?.mountFloating) {
+      paintCornerCopies(phaseGeometry, marks, rect);
+    } else {
+      hideCornerCopies();
+      if (phases) {
+        const display = context.getImageData(0, 0, w, h);
+        composeCornerPhases(new Uint32Array(display.data.buffer), phaseGeometry, marks, words);
+        context.putImageData(display, 0, 0);
+      }
     }
     if (compare && hubScene) paintSamples(Math.round(1/selectedScale),x,y,bounds,ratio,context.getImageData(0,0,w,h));
     strobeRendering = false;
@@ -3626,8 +3684,8 @@
     updateLabels(scale, compare ? selectedScale : null, fillOnly);
   }
 
-  function positionHubBrand(raster, scale, rect, width, height) {
-    if (!hubScene || hubTriangleFeed) return;
+  function positionTransport(raster, scale, rect, width, height) {
+    if ((!hubScene && !mainTab) || hubTriangleFeed) return;
     const anchor = byId("romb-hub-brand-anchor");
     if (!anchor) return;
     const axis = field.W / 2 - fieldColumns().origin;
@@ -3637,7 +3695,13 @@
     const axisX = options.square
       ? raster.x + targetY - raster.y + Math.SQRT2 * axis * scale
       : raster.x + axis * scale;
-    const left = (rect.left + axisX * rect.width / width) + "px";
+    let screenX = rect.left + axisX * rect.width / width;
+    if (mainTab && innerWidth > 900) {
+      const min = anchor.firstElementChild.offsetWidth - 14;
+      const max = document.documentElement.clientWidth - anchor.lastElementChild.offsetWidth + 14;
+      screenX = max >= min ? clamp(screenX, min, max) : innerWidth / 2;
+    }
+    const left = screenX + "px";
     if (anchor.style.left !== left) anchor.style.left = left;
   }
 
@@ -6756,7 +6820,7 @@
     play.setAttribute("aria-pressed", String(moving));
     if (playIcon) playIcon.textContent = moving ? "⏸" : "▶";
     if (playLabel) playLabel.textContent = moving ? "Пауза" : "Пуск";
-    if (hubScene) {
+    if (hubScene || mainTab) {
       play.setAttribute("aria-label", moving ? "Пауза" : "Пуск");
       play.title = moving ? "Пауза" : "Пуск";
     }
@@ -7170,8 +7234,10 @@
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup);
     place(display, byId("romb-paint-group"), byId("romb-palette-group"), byId("romb-strobe-group"), byId("romb-gif-controls"));
-    place(playback, play.closest(".romb-run-steps"));
-    place(timeline, frameControl);
+    if (!mainTab) {
+      place(playback, play.closest(".romb-run-steps"));
+      place(timeline, frameControl);
+    }
     let previousView, previousFocus, layout, nativeZen = false, mode = 0;
 
     function exitFullscreen() {
@@ -7198,7 +7264,7 @@
         previousView = {x: view.x, y: view.y, scale: view.scale};
         previousFocus = document.activeElement;
         placements.forEach(({element, holder}) => holder.append(element));
-        layout ??= window.MayatnikRhombZenLayout?.mount(grid, timeline);
+        layout ??= window.MayatnikRhombZenLayout?.mount(grid, mainTab ? null : timeline);
         fit();
         canvas.focus({preventScroll: true});
         board.requestFullscreen?.()?.catch(() => {});
@@ -8200,6 +8266,46 @@
     return {transport, loopMenu, footerSpeed};
   }
 
+  function mountBrandedTransport(host) {
+    const {transport, loopMenu, footerSpeed} = mountRhombTransport();
+    const footer = document.createElement("div");
+    footer.id = "romb-hub-watermark";
+    footer.className = "romb-shared-transport";
+    footer.classList.toggle("romb-standalone-transport", mainTab);
+    footer.setAttribute("role", "group");
+    footer.setAttribute("aria-label", "Кадры и воспроизведение");
+    byId("romb-speed-caption").textContent = "Скорость";
+    speed.setAttribute("aria-label", "Скорость воспроизведения");
+    function brandArrow(name, direction, action, step) {
+      const button = document.createElement("button"), label = document.createElement("span");
+      button.type = "button";
+      button.className = "romb-brand-label";
+      button.dataset.direction = direction;
+      button.title = action;
+      button.setAttribute("aria-label", name + " — " + action.toLowerCase());
+      window.ZerkaliusWatermark.mountPixelBrand(label, name);
+      label.setAttribute("aria-hidden", "true");
+      button.append(label);
+      button.addEventListener("click", step);
+      return button;
+    }
+    const brandName = brandArrow("Зеркалиус", "back", "Предыдущий кадр", () => stepBack(1));
+    const brandDomain = brandArrow("1001100.online", "forward", "Следующий кадр", () => stepForward(1));
+    const brandAnchor = document.createElement("div"), brandRight = document.createElement("div");
+    const brandLeft = document.createElement("div");
+    brandLeft.id = "romb-hub-brand-left";
+    brandAnchor.id = "romb-hub-brand-anchor";
+    brandRight.id = "romb-hub-brand-right";
+    brandRight.append(brandDomain, stepSize.closest(".romb-step-count"), footerSpeed, loopMenu, byId("romb-reset"), frameLabel);
+    brandLeft.append(frameControl, brandName);
+    brandAnchor.append(brandLeft, play, brandRight);
+    frameControl.querySelector(".romb-run-steps").remove();
+    transport.remove();
+    footer.append(brandAnchor);
+    host.append(footer);
+    return footer;
+  }
+
   function publishTriangleSettings() {
     const settings = JSON.parse(JSON.stringify(currentSettings()));
     window.parent.postMessage({type:"zerk-hub-frame-library-triangle-settings", settings}, hubTargetOrigin);
@@ -8242,8 +8348,6 @@
     triangleToggle.addEventListener("click", () => {
       window.parent.postMessage({type: "zerk-hub-triangle-toggle"}, location.origin === "null" ? "*" : location.origin);
     });
-    byId("romb-speed-caption").textContent = "Задержка";
-    speed.setAttribute("aria-label", "Задержка между шагами");
     const hubPaint = groups.querySelector('[data-romb-group="paint"]');
     hubPaint.append(...byId("romb-paint-group").querySelectorAll(":scope > :not(.romb-group-title)"), byId("romb-area-fill-controls"), byId("romb-adjacent-fill-controls"));
     splitPaintGroups(groups);
@@ -8252,7 +8356,7 @@
     mountSelectPicker(groups, '[data-romb-picker="romb-area-fill-palette"]', areaFillPalette, "Палитра областей");
     groups.querySelector('[data-romb-group="delay"]')?.remove();
     controls.classList.add("romb-shared-transport");
-    const {transport, loopMenu, footerSpeed} = mountRhombTransport();
+    const footerBrand = mountBrandedTransport(controls);
     const recordingGroup = byId("romb-live-controls");
     recordingGroup.dataset.rombExclusive = "true";
     recordingGroup.addEventListener("romb-group-open", () => {
@@ -8273,35 +8377,6 @@
     shareButton.title = "Скопировать и скачать ссылку на кадр и настройки ромба. Открывается отдельный Маятник.";
     mountPatternColorPickers(groups);
     window.MayatnikRhombGroups?.mount([...groups.children], "romb-groups-hub", {startCollapsed:true});
-    const footerBrand = document.createElement("div");
-    footerBrand.id = "romb-hub-watermark";
-    function brandArrow(name, direction, action, step) {
-      const button = document.createElement("button"), label = document.createElement("span");
-      button.type = "button";
-      button.className = "romb-brand-label";
-      button.dataset.direction = direction;
-      button.title = action;
-      button.setAttribute("aria-label", name + " — " + action.toLowerCase());
-      window.ZerkaliusWatermark.mountPixelBrand(label, name);
-      label.setAttribute("aria-hidden", "true");
-      button.append(label);
-      button.addEventListener("click", step);
-      return button;
-    }
-    const brandName = brandArrow("Зеркалиус", "back", "Предыдущий кадр", () => stepBack(1));
-    const brandDomain = brandArrow("1001100.online", "forward", "Следующий кадр", () => stepForward(1));
-    const brandAnchor = document.createElement("div"), brandRight = document.createElement("div");
-    const brandLeft = document.createElement("div");
-    brandLeft.id = "romb-hub-brand-left";
-    brandAnchor.id = "romb-hub-brand-anchor";
-    brandRight.id = "romb-hub-brand-right";
-    brandRight.append(brandDomain, stepSize.closest(".romb-step-count"), footerSpeed, loopMenu, byId("romb-reset"), frameLabel);
-    brandLeft.append(frameControl, brandName);
-    brandAnchor.append(brandLeft, play, brandRight);
-    frameControl.querySelector(".romb-run-steps").remove();
-    footerBrand.append(brandAnchor);
-    transport.remove();
-    controls.append(footerBrand);
     syncTransport();
     controls.hidden = false;
     const fieldBackgroundButton = byId("romb-hub-field-background");
@@ -8461,8 +8536,11 @@
     mountSelectPickers(root);
     byId("romb-paint-group").append(byId("romb-area-fill-controls"), byId("romb-adjacent-fill-controls"));
     if (!variantPane) mountCoinControls();
-    const {loopMenu} = mountRhombTransport();
-    frameControl.querySelector(".romb-frame-row").append(loopMenu);
+    if (mainTab) mountBrandedTransport(fieldStage);
+    else {
+      const {loopMenu} = mountRhombTransport();
+      frameControl.querySelector(".romb-frame-row").append(loopMenu);
+    }
     splitPaintGroups(byId("romb-controls"));
     mountPatternColorPickers(byId("romb-controls"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");

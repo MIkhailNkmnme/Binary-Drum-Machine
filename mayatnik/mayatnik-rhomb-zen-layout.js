@@ -54,14 +54,16 @@
       const control = summary.closest(".gz-pair, .romb-setting") || picker;
       register(summary, control, control.classList.contains("romb-color-pair") ? "pattern-palette" : picker.dataset.rombPicker);
     }
-    const timelineGrip = document.createElement("button");
-    timelineGrip.type = "button";
-    timelineGrip.className = "romb-zen-timeline-grip";
-    timelineGrip.textContent = "✥";
-    timelineGrip.title = "Переместить ползунок кадров";
-    timelineGrip.setAttribute("aria-label", timelineGrip.title);
-    timeline.prepend(timelineGrip);
-    register(timelineGrip, timeline, "timeline");
+    if (timeline) {
+      const timelineGrip = document.createElement("button");
+      timelineGrip.type = "button";
+      timelineGrip.className = "romb-zen-timeline-grip";
+      timelineGrip.textContent = "✥";
+      timelineGrip.title = "Переместить ползунок кадров";
+      timelineGrip.setAttribute("aria-label", timelineGrip.title);
+      timeline.prepend(timelineGrip);
+      register(timelineGrip, timeline, "timeline");
+    }
 
     const highlight = document.createElement("div");
     highlight.className = "romb-zen-drop-cell";
@@ -194,16 +196,26 @@
     return {cancel: () => finish()};
   }
 
-  function mountOverview(board, map, grip) {
-    const key = "romb-overview-position";
+  const placementGrids = new WeakMap();
+
+  function placementGrid(board) {
+    if (placementGrids.has(board)) return placementGrids.get(board);
     const grid = document.createElement("div");
-    grid.className = "romb-zen-grid romb-overview-placement-grid";
+    grid.className = "romb-zen-grid romb-placement-grid";
     grid.hidden = true;
     grid.setAttribute("aria-hidden", "true");
     const highlight = document.createElement("div");
     highlight.className = "romb-zen-drop-cell";
     grid.append(highlight);
     board.append(grid);
+    const placement = {grid, highlight, active: null};
+    placementGrids.set(board, placement);
+    return placement;
+  }
+
+  function mountFloating(board, element, grip, key) {
+    const placement = placementGrid(board);
+    const {grid, highlight} = placement;
     let saved, frame, drag;
     try {
       const item = JSON.parse(localStorage.getItem(key));
@@ -225,13 +237,13 @@
 
     function position(item, box, rect) {
       if (!item || (!item.cell && !frame)) {
-        delete map.dataset.positioned;
+        delete element.dataset.positioned;
         return null;
       }
       const point = item.cell ? cellPoint(item.cell, box, rect) : cornerPoint(item.corner, box, rect);
-      map.style.setProperty("--romb-overview-left", point.left + "px");
-      map.style.setProperty("--romb-overview-top", point.top + "px");
-      map.dataset.positioned = "";
+      element.style.setProperty("--romb-placement-left", point.left + "px");
+      element.style.setProperty("--romb-placement-top", point.top + "px");
+      element.dataset.positioned = "";
       return point;
     }
 
@@ -252,19 +264,21 @@
       if (!drag) return false;
       const {pointer, target, rect} = drag;
       drag = null;
+      placement.active = null;
       if (grip.hasPointerCapture(pointer)) grip.releasePointerCapture(pointer);
       if (!target) return false;
       grid.hidden = true;
       delete grid.dataset.dragging;
-      delete map.dataset.moving;
+      delete element.dataset.moving;
       if (commit) save(target);
       position(saved, geometry(), rect);
       return true;
     }
 
     grip.addEventListener("pointerdown", event => {
-      if (event.button !== 0 || !event.isPrimary || drag) return;
-      drag = {pointer: event.pointerId, x: event.clientX, y: event.clientY, rect: map.getBoundingClientRect(), box: geometry()};
+      if (event.button !== 0 || !event.isPrimary || placement.active) return;
+      placement.active = element;
+      drag = {pointer: event.pointerId, x: event.clientX, y: event.clientY, rect: element.getBoundingClientRect(), box: geometry()};
       grip.setPointerCapture(event.pointerId);
     });
     grip.addEventListener("pointermove", event => {
@@ -288,7 +302,7 @@
       grid.hidden = false;
       grid.dataset.dragging = "";
       grid.dataset.corner = String(corner !== undefined);
-      map.dataset.moving = "";
+      element.dataset.moving = "";
       highlight.style.left = point.left + "px";
       highlight.style.top = point.top + "px";
       highlight.style.width = corner === undefined ? "" : rect.width + "px";
@@ -304,8 +318,8 @@
       event.stopPropagation();
     }, true);
     grip.addEventListener("keydown", event => {
-      if (!event.altKey || drag) return;
-      const box = geometry(), rect = map.getBoundingClientRect();
+      if (!event.altKey || placement.active) return;
+      const box = geometry(), rect = element.getBoundingClientRect();
       if (event.key === "Home") save(null);
       else {
         const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
@@ -321,9 +335,9 @@
 
     return {update(rect) {
       frame = rect;
-      if (saved && !drag) position(saved, geometry(), map.getBoundingClientRect());
+      if (saved && !drag) position(saved, geometry(), element.getBoundingClientRect());
     }, cancel() { finish(false); }};
   }
 
-  window.MayatnikRhombZenLayout = {mount, mountOverview};
+  window.MayatnikRhombZenLayout = {mount, mountFloating};
 })();
