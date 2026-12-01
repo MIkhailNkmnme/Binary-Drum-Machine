@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.234 */
+/* Ромбовый Маятник v0.235 */
 (() => {
   "use strict";
 
@@ -34,6 +34,7 @@
   const assemblyCanvas = byId("romb-assembly-canvas");
   const assemblyLeftCanvas = byId("romb-assembly-left-canvas");
   let selectedAssembly = "", assemblyPixels, squareSeedCache;
+  let centerAssemblyPath, centerAssemblyPointer = null;
   const overview = byId("romb-overview");
   const overviewMap = byId("romb-overview-map");
   const overviewCanvas = byId("romb-overview-canvas");
@@ -3681,18 +3682,21 @@
     paintPriorities.set(pixels, priority);
     priority.fill(0);
     const unit = scale / 3;
-    const originX = width / 2 - (view.x - (bounds.left + bounds.right) / 2) * unit;
-    const originY = (height - depth * unit) / 2 - (view.y - (bounds.top + bounds.bottom) / 2) * unit;
+    const d = depth * unit;
+    const travel = (bounds.right - bounds.left - canvas.width / scale) / 2;
+    const pan = travel > 0 ? clamp((view.x - (bounds.left + bounds.right) / 2) / travel, 0, 1) : 0;
+    const originX = d - Math.max(0, 2 * d - width) * pan;
+    const originY = (height - d) / 2 - (view.y - (bounds.top + bounds.bottom) / 2) * unit;
     const active = sourceRhombs(false)[0];
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const displayWidth = end - start, rowOrigin = fieldRowOrigin();
     const foldColumns = foldsPassHorizontally(), foldRows = narrowVertical();
     const forcedInks = {zero: screenInk(colorWords[0], false, 0), one: screenInk(colorWords[1], false, 1)};
-    const left = Math.max(0, Math.floor(originX - depth * unit));
-    const right = Math.min(width, Math.ceil(originX + depth * unit));
-    const top = Math.max(0, Math.floor(originY - depth * unit));
-    const bottom = Math.min(height, Math.ceil(originY + 2 * depth * unit));
+    const left = Math.max(0, Math.floor(originX - d));
+    const right = Math.min(width, Math.ceil(originX + d));
+    const top = Math.max(0, Math.floor(originY - d));
+    const bottom = Math.min(height, Math.ceil(originY + 2 * d));
     for (let py = top; py < bottom; py++) {
       const y = (py + .5 - originY) / unit;
       for (let px = left; px < right; px++) {
@@ -3732,18 +3736,43 @@
       }
     }
     context.putImageData(image, 0, 0);
-    const d = depth * unit;
-    context.beginPath();
-    for (const [part, , [[ax, ay], [bx, by], [cx, cy]]] of centerPositions) {
+    centerAssemblyPath = new Path2D();
+    for (const [part, , points] of centerPositions) {
       if (centerPieces[part] === "none") continue;
-      context.moveTo(originX + ax * d, originY + ay * d);
-      context.lineTo(originX + bx * d, originY + by * d);
-      context.lineTo(originX + cx * d, originY + cy * d);
-      context.closePath();
+      traceOutline(centerAssemblyPath, points.map(([x, y]) => [originX + x * d, originY + y * d]));
     }
     context.strokeStyle = "#7895a5";
     context.lineWidth = ratio;
-    context.stroke();
+    context.stroke(centerAssemblyPath);
+    return active;
+  }
+
+  function centerAssemblyContains(pointer) {
+    if (!pointer || !centerAssemblyPath || selectedAssembly !== "center") return false;
+    const rect = assemblyCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height || pointer.x < rect.left || pointer.x >= rect.right ||
+        pointer.y < rect.top || pointer.y >= rect.bottom) return false;
+    const x = (pointer.x - rect.left) * assemblyCanvas.width / rect.width;
+    const y = (pointer.y - rect.top) * assemblyCanvas.height / rect.height;
+    return assemblyCanvas.getContext("2d").isPointInPath(centerAssemblyPath, x, y);
+  }
+
+  function paintCenterSourceOutline({x, y}, scale, ratio, source) {
+    context.save();
+    context.setTransform(scale, 0, 0, scale, x, y);
+    if (options.square) context.rotate(-Math.PI / 4);
+    context.translate(-fieldColumns().origin, 0);
+    const path = new Path2D();
+    const points = options.fractalUpper ? fractalPassPolygon(source.center, source.top, depth) : outlinePolygon(source);
+    traceOutline(path, points);
+    context.lineJoin = "round";
+    context.strokeStyle = "#07131e";
+    context.lineWidth = 4 * ratio / scale;
+    context.stroke(path);
+    context.strokeStyle = "#86efff";
+    context.lineWidth = 2 * ratio / scale;
+    context.stroke(path);
+    context.restore();
   }
 
   function paintSideAssemblies(ratio, scale, x, y, marks) {
@@ -3872,7 +3901,7 @@
     const styles = getComputedStyle(root);
     syncPalette(styles);
     const marks = livePatternMarks();
-    if (assembly === "center") paintCenterAssembly(ratio, scale, bounds, marks);
+    const centerSource = assembly === "center" ? paintCenterAssembly(ratio, scale, bounds, marks) : null;
     const raster = fieldRaster(x, y, scale, bounds);
     positionTransport(raster, scale, rect, w, h);
     const fillOnly = showContourFill && contourFillOnly;
@@ -3902,6 +3931,9 @@
     }
     if (compare && hubScene) paintSamples(Math.round(1/selectedScale),x,y,bounds,ratio,context.getImageData(0,0,w,h));
     strobeRendering = false;
+    if (centerSource && frame && centerAssemblyContains(centerAssemblyPointer)) {
+      paintCenterSourceOutline(raster, scale, ratio, centerSource);
+    }
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
     paintFractalFlash(raster, scale, w, h, rect);
     paintVertexFlash({x, y, scale, width:w, height:h}, rect);
@@ -8846,6 +8878,19 @@
     if (mainTab && assemblyGroup) {
       assemblyGroup.hidden = false;
       mountCenterPickers();
+      assemblyCanvas.addEventListener("pointermove", event => {
+        if (selectedAssembly !== "center" || event.pointerType === "touch") return;
+        const previous = centerAssemblyContains(centerAssemblyPointer);
+        centerAssemblyPointer = {x:event.clientX, y:event.clientY};
+        if (previous !== centerAssemblyContains(centerAssemblyPointer)) redraw();
+      });
+      for (const type of ["pointerleave", "pointercancel"]) {
+        assemblyCanvas.addEventListener(type, () => {
+          if (!centerAssemblyPointer) return;
+          centerAssemblyPointer = null;
+          if (selectedAssembly === "center") redraw();
+        });
+      }
       for (const copy of [assemblyLeftCanvas, assemblyCanvas]) {
         bindViewport(copy, view, projectedBounds, fit, {fieldCopy:true});
         copy.addEventListener("dblclick", event => {
