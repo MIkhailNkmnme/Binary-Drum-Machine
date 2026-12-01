@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.222 */
+/* Ромбовый Маятник v0.223 */
 (() => {
   "use strict";
 
@@ -11,8 +11,10 @@
   const assemblyGroup = byId("romb-assembly-group");
   const assemblyButtons = [["sides", byId("romb-assembly-sides")], ["square", byId("romb-assembly-square")]];
   const assemblyField = byId("romb-assembly-field"), assemblyDivider = byId("romb-assembly-divider");
+  const assemblyLeft = byId("romb-assembly-left"), assemblyLeftDivider = byId("romb-assembly-left-divider");
   const assemblyCanvas = byId("romb-assembly-canvas");
-  let selectedAssembly = "", assemblyPixels, squareSeedCache;
+  const assemblyLeftCanvas = byId("romb-assembly-left-canvas");
+  let selectedAssembly = "", assemblyPixels, squareSeedCache, assemblyFlashRaf = 0;
   const overview = byId("romb-overview");
   const overviewMap = byId("romb-overview-map");
   const overviewCanvas = byId("romb-overview-canvas");
@@ -593,6 +595,7 @@
     options.vertexAntistep = !hubFour && saved.vertexAntistep === true;
     options.vertexBothSides = !hubFour && saved.vertexBothSides === true;
     options.fractalUpper = !hubFour && saved.fractalUpper === true;
+    if (selectedAssembly === "sides" && !upperTriangleOnly()) selectedAssembly = "";
     options.fractalRhombs = saved.fractalRhombs !== false;
     options.fractalLevel = Number.isInteger(saved.fractalLevel) ? clamp(saved.fractalLevel, 1, 10) : 1;
     if (typeof saved.patternOnly !== "boolean") options.patternOnly = false;
@@ -775,6 +778,7 @@
   }
 
   function reset(shared, legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun) {
+    const initialScale = mainTab && selectedAssembly ? view.scale : inline || hubFour || variantPane ? null : 1;
     sequenceSearch?.invalidate();
     clearVertexFlash();
     resetStrobe();
@@ -815,7 +819,7 @@
       restoreCheckpoint(shared.frame, {...savedRun, width: field.W, height: field.H, bits: field.val});
       if (cycle && savedRun.cycle) Object.assign(cycle, savedRun.cycle, {lap: shared.lap});
     }
-    fit(inline || hubFour || variantPane ? null : 1);
+    fit(initialScale);
     fitCoin();
     if (savedRun) {
       syncTransport();
@@ -2514,8 +2518,7 @@
 
   function fieldFitRect() {
     // In Zen, the comparison takes space from the canvas after the scale is chosen.
-    const stage = zen && assemblyField?.hidden !== false ? fieldBoard : fieldStage;
-    return stage.getBoundingClientRect();
+    return (zen && !fieldBoard.dataset.assembly ? fieldBoard : fieldStage).getBoundingClientRect();
   }
 
   function scaleFor(rect, camera = view, bounds = projectedBounds()) {
@@ -3352,6 +3355,7 @@
   }
 
   function assemblyUnavailable(id) {
+    if (id === "sides") return "";
     if (upperTriangleOnly()) return "Для сборки нужен целый ромб";
     const side = 2 * depth - 1;
     if (id === "square" && (!field || field.W < side || field.H < side)) return "Начальный квадрат не помещается в поле";
@@ -3386,8 +3390,8 @@
 
   function seedSquareField() {
     const {side, bits} = squareAssemblySeed();
-    const {W, H, val} = field;
-    const left = horizontalCenter() - (side - 1) / 2, top = Math.floor((H - side) / 2);
+    const {W, val} = field;
+    const {left, top} = squareSeedPosition(side);
     val.fill(-1);
     for (let row = 0; row < side; row++) {
       const start = row * side;
@@ -3397,100 +3401,106 @@
     endPaintedRow = top + side;
   }
 
-  function layoutAssembly(ratio) {
-    if (!mainTab || !assemblyField) return false;
-    const visible = !!selectedAssembly && !assemblyUnavailable(selectedAssembly);
-    const pixel = `${1 / ratio}px`;
-    if (visible && fieldBoard.style.getPropertyValue("--romb-assembly-pixel") !== pixel) {
-      fieldBoard.style.setProperty("--romb-assembly-pixel", pixel);
-    }
-    fieldBoard.classList.toggle("romb-show-assembly", visible);
-    assemblyField.hidden = assemblyDivider.hidden = !visible;
-    if (visible) assemblyCanvas.setAttribute("aria-label", selectedAssembly === "square"
-      ? "РомбоКвадрат. Начальный квадрат из четырёх зеркально достроенных четвертей."
-      : "СтороныЧерёд. Два ромба, собранные из левой и правой половин.");
-    return visible;
+  function squareSeedPosition(side) {
+    return {left: horizontalCenter() - (side - 1) / 2, top: Math.floor((field.H - side) / 2)};
   }
 
-  function paintAssembly(ratio) {
-    const context = assemblyCanvas.getContext("2d");
-    const rect = assemblyCanvas.getBoundingClientRect();
-    const width = Math.round(rect.width * ratio), height = Math.round(rect.height * ratio);
-    if (width < 3 || !height) return;
-    if (assemblyCanvas.width !== width) assemblyCanvas.width = width;
-    if (assemblyCanvas.height !== height) assemblyCanvas.height = height;
-    const step = frame + (cycle?.period || 0) * (cycle?.lap || 0);
-    if (selectedAssembly === "sides" && step % 2 === 0) {
-      context.clearRect(0, 0, width, height);
-      return;
+  function layoutAssembly(ratio) {
+    if (!mainTab || !assemblyField) return "";
+    const mode = selectedAssembly && !assemblyUnavailable(selectedAssembly) ? selectedAssembly : "";
+    if (mode) {
+      const pixel = `${1 / ratio}px`;
+      if (fieldBoard.style.getPropertyValue("--romb-assembly-pixel") !== pixel) {
+        fieldBoard.style.setProperty("--romb-assembly-pixel", pixel);
+      }
+      if (fieldBoard.dataset.assembly !== mode) {
+        fieldBoard.dataset.assembly = mode;
+        assemblyCanvas.setAttribute("aria-label", mode === "square"
+          ? "РомбоКвадрат. Начальный квадрат из четырёх четвертей."
+          : "Правая копия треугольного поля");
+      }
+      delete fieldStage.dataset.scrollSide;
+    } else if (fieldBoard.dataset.assembly) {
+      delete fieldBoard.dataset.assembly;
     }
+    assemblyField.hidden = assemblyDivider.hidden = !mode;
+    assemblyLeft.hidden = assemblyLeftDivider.hidden = mode !== "sides";
+    return mode;
+  }
 
+  function resizeAssemblyCanvas(element, ratio) {
+    const rect = element.getBoundingClientRect();
+    const width = Math.round(rect.width * ratio), height = Math.round(rect.height * ratio);
+    if (!width || !height) return false;
+    if (element.width !== width) element.width = width;
+    if (element.height !== height) element.height = height;
+    element.classList.toggle("romb-zoomed", canvas.classList.contains("romb-zoomed"));
+    return true;
+  }
+
+  function paintSquareAssembly(ratio, scale) {
+    if (!resizeAssemblyCanvas(assemblyCanvas, ratio)) return;
+    const context = assemblyCanvas.getContext("2d");
+    const {width, height} = assemblyCanvas;
     if (assemblyPixels?.image.width !== width || assemblyPixels.image.height !== height) {
       const image = context.createImageData(width, height);
       assemblyPixels = {image, pixels: new Uint32Array(image.data.buffer)};
     }
     const {image, pixels} = assemblyPixels;
     pixels.fill(0);
-    if (selectedAssembly === "square") paintSquareAssembly(pixels, width, height);
-    else paintSideAssembly(pixels, width, height);
+    const {side, bits} = squareAssemblySeed();
+    const {left, top} = squareSeedPosition(side);
+    const columnOrigin = fieldColumns().origin, rowOrigin = fieldRowOrigin();
+    const start = left - columnOrigin, firstRow = top - rowOrigin;
+    const x = Math.round(width / 2 - view.x * scale), y = Math.round(height / 2 - view.y * scale);
+    const bounds = projectBox(start, start + side, firstRow + side, options.square, firstRow);
+    const minX = Math.max(0, Math.floor(x + bounds.left * scale));
+    const maxX = Math.min(width, Math.ceil(x + bounds.right * scale));
+    const minY = Math.max(0, Math.floor(y + bounds.top * scale));
+    const maxY = Math.min(height, Math.ceil(y + bounds.bottom * scale));
+    for (let py = minY; py < maxY; py++) {
+      const v = (py + .5 - y) / scale;
+      for (let px = minX; px < maxX; px++) {
+        const u = (px + .5 - x) / scale;
+        const col = Math.floor(options.square ? (u - v) * Math.SQRT1_2 : u) - start;
+        const row = Math.floor(options.square ? (u + v) * Math.SQRT1_2 : v) - firstRow;
+        if (row < 0 || row >= side || col < 0 || col >= side) continue;
+        let bit = bits[row * side + col];
+        if (bit < 0 && scale < 1 && col + 1 < side) bit = bits[row * side + col + 1];
+        const invert = alternateRowColors && ((row + firstRow) & 1) ? 0x00ffffff : 0;
+        if (bit >= 0) pixels[py * width + px] = screenInk(colorWords[bit], false, bit) ^ invert;
+      }
+    }
     context.putImageData(image, 0, 0);
   }
 
-  function paintSquareAssembly(pixels, width, height) {
-    const {side, bits} = squareAssemblySeed();
-    const extent = Math.min(side, width, height);
-    const left = Math.floor((width - extent) / 2), top = Math.floor((height - extent) / 2);
-    for (let py = 0; py < extent; py++) {
-      const row = Math.floor((py + .5) * side / extent);
-      const invert = alternateRowColors && (row & 1) ? 0x00ffffff : 0;
-      for (let px = 0; px < extent; px++) {
-        const col = Math.floor((px + .5) * side / extent);
-        let bit = bits[row * side + col];
-        if (bit < 0 && extent < side && col + 1 < side) bit = bits[row * side + col + 1];
-        if (bit >= 0) pixels[(top + py) * width + left + px] = screenInk(colorWords[bit], false, bit) ^ invert;
-      }
-    }
-  }
-
-  function paintSideAssembly(pixels, width, height) {
-    const [upper, other] = sourceRhombs(false);
-    const lower = upper.half === "upper" ? other : upper;
-    const rows = rhombRows(), radius = depth - 1, span = 2 * radius + 1;
-    const scale = Math.min(1, width / (2 * span + 3), height / rows);
-    const half = Math.max(0, Math.floor((span * scale - 1) / 2));
-    const diameter = 2 * half + 1, gap = Math.max(1, Math.floor(3 * scale));
-    const left = Math.floor((width - 2 * diameter - gap) / 2);
-    const top = (height - rows * scale) / 2;
-    const {W, H, val} = field;
-    const foldColumns = foldsPassHorizontally(), foldRows = narrowVertical();
-    const rowOrigin = fieldRowOrigin();
-    for (let py = Math.max(0, Math.ceil(top - .5)); py < height - top - .5; py++) {
-      const row = Math.floor((py + .5 - top) / scale);
-      const point = row < depth ? upper : lower;
-      const rowRadius = row < depth ? row : rows - 1 - row;
-      const worldRow = point.top + row;
-      const sourceRow = foldRows ? MayatnikEdgeFlow.mapColumn(worldRow, H, !routeWrapY) : worldRow;
-      if (sourceRow < 0 || sourceRow >= H) continue;
-      const inverted = alternateRowColors && ((sourceRow - rowOrigin) & 1) !== 0;
-      const inkMask = inverted ? 0x00ffffff : 0;
-      for (const side of [-1, 1]) {
-        const start = left + (side === 1 ? diameter + gap : 0);
-        for (let px = 0; px < diameter; px++) {
-          const distance = Math.round(Math.abs(px - half) * span / diameter);
-          if (distance > rowRadius) continue;
-          const column = point.center + side * distance;
-          const sourceColumn = foldColumns ? MayatnikEdgeFlow.mapColumn(column, W, !routeWrap) : column;
-          if (sourceColumn < 0 || sourceColumn >= W) continue;
-          let bit = val[sourceRow * W + sourceColumn];
-          // When fitting below 1:1, keep a staggered bit if both cells share a pixel.
-          if (bit < 0 && scale < 1 && distance > 0) {
-            const neighbor = foldColumns ? MayatnikEdgeFlow.mapColumn(column - side, W, !routeWrap) : column - side;
-            if (neighbor >= 0 && neighbor < W) bit = val[sourceRow * W + neighbor];
-          }
-          if (bit >= 0) pixels[py * width + start + px] = screenInk(colorWords[bit], false, bit) ^ inkMask;
+  function paintTriangleCopies() {
+    cancelAnimationFrame(assemblyFlashRaf);
+    assemblyFlashRaf = 0;
+    if (fieldBoard.dataset.assembly !== "sides") return;
+    const ratio = devicePixelRatio || 1;
+    const vertexFlash = vertexOverlay && !vertexOverlay.hidden;
+    const fractalFlash = fractalOverlay && !fractalOverlay.hidden && fractalAnimation?.playState === "running";
+    const opacity = fractalFlash ? Number(getComputedStyle(fractalOverlay).opacity) : 0;
+    const invert = root.classList.contains("romb-strobe-paint-inverted");
+    for (const copy of [assemblyLeftCanvas, assemblyCanvas]) {
+      if (!resizeAssemblyCanvas(copy, ratio)) continue;
+      const target = copy.getContext("2d");
+      const x = Math.round((copy.width - canvas.width) / 2);
+      target.clearRect(0, 0, copy.width, copy.height);
+      target.drawImage(canvas, x, 0);
+      if (vertexFlash || fractalFlash) {
+        target.save();
+        if (invert) target.filter = "invert(1)";
+        if (vertexFlash) target.drawImage(vertexOverlay, x, 0);
+        if (fractalFlash) {
+          target.globalAlpha = opacity;
+          target.drawImage(fractalOverlay, x, 0);
         }
+        target.restore();
       }
     }
+    if (vertexFlash || fractalFlash) assemblyFlashRaf = requestAnimationFrame(paintTriangleCopies);
   }
 
   function paintScene() {
@@ -3508,7 +3518,7 @@
       return;
     }
     const ratio = devicePixelRatio || 1;
-    const showAssembly = layoutAssembly(ratio);
+    const assembly = layoutAssembly(ratio);
     const bounds = projectedBounds();
     const shared = seekTarget === null ? pendingSharedView : null;
     if (shared) {
@@ -3563,7 +3573,7 @@
     resizeFieldRaster(w, h);
     const styles = getComputedStyle(root);
     syncPalette(styles);
-    if (showAssembly) paintAssembly(ratio);
+    if (assembly === "square") paintSquareAssembly(ratio, scale);
 
     const marks = livePatternMarks();
     const raster = fieldRaster(x, y, scale, bounds);
@@ -3589,6 +3599,7 @@
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
     paintFractalFlash(raster, scale, w, h, rect);
     paintVertexFlash({x, y, scale, width:w, height:h}, rect);
+    if (assembly === "sides") paintTriangleCopies();
     paintOverview(overviewFrame, marks, styles);
     syncOverviewWindow(overviewFrame, rect, bounds, x, y, w, h, scale, fullHeight);
     strobeRendering = strobeActive() && strobe.inverted;
@@ -6928,7 +6939,7 @@
   }
 
   function scrollSideAt(x) {
-    if (hubScene || zen || !wheelZoomZone) return "";
+    if (hubScene || zen || fieldBoard.dataset.assembly || !wheelZoomZone) return "";
     const {left, right} = wheelZoomZone.getBoundingClientRect();
     return x < left ? "left" : x >= right ? "right" : "";
   }
@@ -6938,7 +6949,9 @@
     if (fieldStage.dataset.scrollSide !== side) fieldStage.dataset.scrollSide = side;
   }
 
-  function bindViewport(element, camera, bounds, fitCamera) {
+  function bindViewport(element, camera, bounds, fitCamera, {fieldCopy = false} = {}) {
+    const mainView = element === canvas || fieldCopy;
+    const canEditCrop = () => !fieldCopy && canEditGifCrop(camera);
     let drag;
     function zoomTo(physicalScale, px = 0, py = 0, anchorPointer = false) {
       const rect = element.getBoundingClientRect();
@@ -6950,7 +6963,7 @@
       const shift = 1 / old - 1 / scaleFor(rect, camera, box);
       camera.x += px * shift;
       camera.y += py * shift;
-      if (anchorPointer && element === canvas && layoutFieldHeight(box)) {
+      if (anchorPointer && mainView && layoutFieldHeight(box)) {
         const projectedY = fieldBoard.getBoundingClientRect().top + (pointerRow - box.top) * scaleFor(rect, camera, box);
         window.scrollBy(0, projectedY - (rect.top + rect.height / 2 + py));
       }
@@ -6959,9 +6972,14 @@
 
     function zoomBy(factor, px = 0, py = 0, anchorPointer = false) {
       const box = bounds();
-      const fitScale = fittedPixelScale(element === canvas && phaseList ? fieldFitRect() : element.getBoundingClientRect(), camera, box);
+      const fitScale = fittedPixelScale(mainView && phaseList ? fieldFitRect() : element.getBoundingClientRect(), camera, box);
       const current = camera.scale ?? fitScale;
       if (factor === 1) return;
+      if (mainView && fieldBoard.dataset.assembly && factor < 1 && current <= 1 && zoomMode === "fixed") {
+        zoomMode = "plain";
+        syncEdgeButtons();
+        save();
+      }
       // Adjacent steps: … 1/3, 1/2, 1/1, 2/1, 3/1 …
       const direction = factor > 1 ? 1 : -1;
       const level = current >= 1 ? current : 2 - Math.round(1 / current);
@@ -6997,7 +7015,7 @@
     element.addEventListener("wheel", wheelZoom, {passive: false});
     if (element === canvas) overviewMap?.addEventListener("wheel", wheelZoom, {passive: false});
     element.addEventListener("keydown", event => {
-      if (canEditGifCrop(camera)) {
+      if (canEditCrop()) {
         const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
         const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
         if (dx || dy) {
@@ -7022,13 +7040,13 @@
       event.preventDefault();
       if (event.key === "0") fitView();
       else if (event.key === "1") {
-        if (element === canvas && exactZoomButton) exactZoomButton.click();
+        if (mainView && exactZoomButton) exactZoomButton.click();
         else zoomTo(1);
       }
       else zoomBy(event.key === "+" || event.key === "=" ? 1.3 : 1 / 1.3);
     });
     function updateCropCursor(event) {
-      if (!canEditGifCrop(camera) || !camera.raster) {
+      if (!canEditCrop() || !camera.raster) {
         element.style.removeProperty("--romb-crop-cursor");
         return;
       }
@@ -7039,7 +7057,7 @@
     element.addEventListener("pointerleave", () => { if (!drag) element.style.removeProperty("--romb-crop-cursor"); });
     element.addEventListener("pointerdown", event => {
       if (event.button !== 0 || drag) return;
-      if (canEditGifCrop(camera) && camera.raster && !event.shiftKey) {
+      if (canEditCrop() && camera.raster && !event.shiftKey) {
         const crop = startGifCropDrag(event, element, camera);
         if (crop) {
           event.preventDefault();
@@ -7058,7 +7076,7 @@
       updateCropCursor(event);
       if (drag?.id !== event.pointerId) return;
       if (drag.crop) {
-        if (!canEditGifCrop(camera)) return;
+        if (!canEditCrop()) return;
         if (drag.crop.picture) {
           const start = drag.crop, area = start.area;
           const dx = Math.round((event.clientX-start.clientX)*start.unitX);
@@ -7082,7 +7100,7 @@
       }
       const scale = scaleFor(element.getBoundingClientRect(), camera, bounds());
       camera.x -= (event.clientX - drag.x) / scale;
-      if (element === canvas && fieldBoard.classList.contains("romb-full-height")) window.scrollBy(0, drag.y - event.clientY);
+      if (mainView && fieldBoard.classList.contains("romb-full-height")) window.scrollBy(0, drag.y - event.clientY);
       else camera.y -= (event.clientY - drag.y) / scale;
       drag.x = event.clientX;
       drag.y = event.clientY;
@@ -7414,6 +7432,7 @@
   fractalUpperButton?.addEventListener("click", () => {
     options.fractalUpper = !options.fractalUpper;
     if (options.fractalUpper) options.fractalRhombs = false;
+    else if (selectedAssembly === "sides") options.triangleOnly = true;
     save();
     reset();
   });
@@ -7489,6 +7508,7 @@
   triangleButton.addEventListener("click", () => {
     if (triangleSide() !== "both") options.triangleSide = "both";
     else options.triangleOnly = !options.triangleOnly;
+    if (selectedAssembly === "sides" && !upperTriangleOnly()) selectedAssembly = "";
     save();
     reset();
   });
@@ -8409,12 +8429,23 @@
   } else if (!hubFour) {
     if (mainTab && assemblyGroup) {
       assemblyGroup.hidden = false;
+      for (const copy of [assemblyLeftCanvas, assemblyCanvas]) {
+        bindViewport(copy, view, projectedBounds, fit, {fieldCopy:true});
+        copy.addEventListener("dblclick", event => {
+          event.preventDefault();
+          if (!view.gifCrop.enabled) togglePlay();
+        });
+      }
       for (const [id, button] of assemblyButtons) {
         button.addEventListener("click", () => {
           const previous = selectedAssembly;
           selectedAssembly = previous === id ? "" : id;
+          const needsTriangle = selectedAssembly === "sides" && !upperTriangleOnly();
+          if (needsTriangle) options.triangleOnly = true;
+          if (selectedAssembly && zoomMode === "fixed") zoomMode = "plain";
+          if (selectedAssembly) fit(null);
           save();
-          if (previous === "square" || selectedAssembly === "square") reset();
+          if (needsTriangle || previous === "square" || selectedAssembly === "square") reset();
           else {
             syncEdgeButtons();
             redraw();

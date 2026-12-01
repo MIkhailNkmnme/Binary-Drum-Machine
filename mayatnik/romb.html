@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.222</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.223</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -41,7 +41,7 @@
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=222"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=223"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -629,7 +629,7 @@
     }
     .romb-zen #romb-field-stage { flex: 1; min-height: 0; }
     .romb-zen #romb-field { width: 100%; height: 100%; }
-    #romb-board.romb-show-assembly {
+    #romb-board[data-assembly] {
       --romb-assembly-pixel: 1px;
       --romb-assembly-divider: calc(2 * var(--romb-assembly-pixel));
       display: grid;
@@ -637,18 +637,28 @@
       grid-template-columns: round(down, calc((100% - var(--romb-assembly-divider)) / 2), var(--romb-assembly-pixel))
         var(--romb-assembly-divider) minmax(0, 1fr);
     }
-    .romb-zen #romb-board.romb-show-assembly { grid-template-rows: minmax(0, 1fr) auto; }
-    .romb-show-assembly #romb-field-stage { grid-area: 1 / 1; min-width: 0; }
-    .romb-show-assembly #romb-wheel-zone { width: min(100%, var(--romb-center-width)); }
-    .romb-show-assembly #romb-assembly-divider {
-      grid-area: 1 / 2;
+    #romb-board[data-assembly="sides"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr) var(--romb-assembly-divider)) minmax(0, 1fr);
+      --romb-assembly-width: round(down, calc((100% - 2 * var(--romb-assembly-divider)) / 3), var(--romb-assembly-pixel));
+      grid-template-columns: repeat(2, var(--romb-assembly-width) var(--romb-assembly-divider)) minmax(0, 1fr);
+    }
+    .romb-zen #romb-board[data-assembly] { grid-template-rows: minmax(0, 1fr) auto; }
+    [data-assembly] #romb-field-stage { grid-area: 1 / 1; min-width: 0; }
+    [data-assembly="sides"] #romb-field-stage { grid-column: 3; }
+    [data-assembly] #romb-wheel-zone { width: 100%; }
+    [data-assembly] .romb-assembly-divider {
       background: linear-gradient(to right, #fff 0 var(--romb-assembly-pixel), #000 var(--romb-assembly-pixel) 100%);
     }
-    .romb-show-assembly #romb-assembly-field { grid-area: 1 / 3; min-width: 0; }
-    .romb-show-assembly #romb-comparison { grid-column: 1 / -1; }
-    #romb-assembly-canvas { display: block; }
-    .romb-full-height #romb-assembly-canvas { position: sticky; top: 0; height: min(var(--field-height), max(100vh, 1200px)); }
-    .romb-zen #romb-assembly-canvas { height: 100%; }
+    #romb-assembly-left { grid-area: 1 / 1; }
+    #romb-assembly-left-divider, #romb-assembly-divider { grid-area: 1 / 2; }
+    #romb-assembly-field { grid-area: 1 / 3; }
+    [data-assembly="sides"] #romb-assembly-divider { grid-column: 4; }
+    [data-assembly="sides"] #romb-assembly-field { grid-column: 5; }
+    [data-assembly] #romb-comparison { grid-column: 1 / -1; }
+    .romb-assembly-field { min-width: 0; min-height: 0; }
+    .romb-assembly-field canvas { display: block; touch-action: pan-y; }
+    .romb-full-height .romb-assembly-field canvas { position: sticky; top: 0; height: min(var(--field-height), max(100vh, 1200px)); }
+    .romb-zen .romb-assembly-field canvas { height: 100%; }
     .romb-zen .romb-comparison { flex: none; max-height: 36dvh; overflow: auto; }
     .romb-zen-grid {
       --romb-zen-top: max(8px, env(safe-area-inset-top));
@@ -1322,7 +1332,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=148">Инструкция</a>
+      <a href="romb-instruction.html?v=149">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1331,7 +1341,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.222</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.223</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2081,8 +2091,8 @@
       </div>
       <div class="romb-control-group romb-assembly-group" id="romb-assembly-group" data-romb-group="assemblies" role="group" aria-label="Сборки" hidden>
         <div class="romb-group-title" data-icon="◇">Сборки</div>
-        <button type="button" class="gz-hx" id="romb-assembly-sides" aria-pressed="false" aria-controls="romb-assembly-field"
-          aria-label="Сборка 1 — СтороныЧерёд" data-assembly-help="На нечётном шаге достроить два ромба зеркально: один из левой половины, другой из правой">
+        <button type="button" class="gz-hx" id="romb-assembly-sides" aria-pressed="false" aria-controls="romb-assembly-left romb-assembly-field"
+          aria-label="Сборка 1 — СтороныЧерёд" data-assembly-help="Показать две синхронные копии треугольного поля слева и справа от основного">
           <span class="gz-nm">СтороныЧерёд</span>
         </button>
         <button type="button" class="gz-hx" id="romb-assembly-square" aria-pressed="false" aria-controls="romb-assembly-field"
@@ -2140,6 +2150,10 @@
     </div>
     <p id="romb-cycle-note" class="progress" hidden></p>
     <div class="romb-board" id="romb-board">
+      <div class="romb-assembly-field" id="romb-assembly-left" hidden>
+        <canvas id="romb-assembly-left-canvas" tabindex="0" role="img" aria-label="Левая копия треугольного поля" aria-describedby="romb-zoom-help"></canvas>
+      </div>
+      <div class="romb-assembly-divider" id="romb-assembly-left-divider" aria-hidden="true" hidden></div>
       <div id="romb-field-stage">
         <canvas id="romb-field" tabindex="0" role="img" aria-label="Битовое поле ромбового Маятника" aria-describedby="romb-frame romb-zoom-help"></canvas>
         <canvas id="romb-vertex-overlay" aria-hidden="true" hidden></canvas>
@@ -2156,9 +2170,9 @@
           <span class="gz-ic" aria-hidden="true">↙</span><span class="gz-nm">Меню</span>
         </button>
       </div>
-      <div id="romb-assembly-divider" aria-hidden="true" hidden></div>
-      <div id="romb-assembly-field" hidden>
-        <canvas id="romb-assembly-canvas" role="img" aria-label="СтороныЧерёд. Два ромба, собранные из левой и правой половин."></canvas>
+      <div class="romb-assembly-divider" id="romb-assembly-divider" aria-hidden="true" hidden></div>
+      <div class="romb-assembly-field" id="romb-assembly-field" hidden>
+        <canvas id="romb-assembly-canvas" tabindex="0" role="img" aria-label="Поле сборки" aria-describedby="romb-zoom-help"></canvas>
       </div>
       <div class="romb-comparison" id="romb-comparison" hidden>
         <details class="romb-samples romb-disclosure" id="romb-average-panel">
