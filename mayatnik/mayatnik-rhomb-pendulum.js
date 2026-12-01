@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.224 */
+/* Ромбовый Маятник v0.225 */
 (() => {
   "use strict";
 
@@ -306,7 +306,7 @@
   let cellContourBits = 0b11, contourFillBits = 0b11, contourFillColors = 0b1111;
   let showDiagonalFill = false, diagonalColors;
   let contourRegions, contourParents, contourShades, contourLinks;
-  let overviewNavigation;
+  let overviewNavigation, overviewPlacement;
   let gifFullCycle = false;
   let gifControlsDirty = true;
   const gifRange = [0, 64];
@@ -3194,19 +3194,23 @@
     if (!overviewContext) return;
     overview.hidden = !showOverview;
     if (!showOverview) {
+      overviewPlacement?.cancel();
       fieldStage.style.removeProperty("--romb-overview-height");
+      fieldStage.style.removeProperty("--romb-overview-width");
       return;
     }
-    const width = overviewCanvas.clientWidth;
+    const width = Math.min(overview.clientWidth, document.documentElement.clientWidth);
     if (!width) return;
-    const bounds = fullFieldBounds();
-    const spanX = bounds.right - bounds.left, spanY = bounds.bottom - bounds.top;
-    const displayHeight = Math.max(1, Math.round(width * spanY / spanX)) + "px";
+    const height = Math.max(1, Math.min(2048, document.documentElement.clientHeight - 16));
+    const geometry = fitOverview(fullFieldBounds(), width, height);
+    const displayHeight = geometry.h + "px", displayWidth = geometry.w + "px";
     if (fieldStage.style.getPropertyValue("--romb-overview-height") !== displayHeight) {
       fieldStage.style.setProperty("--romb-overview-height", displayHeight);
     }
-    // Keep the backing canvas small even with a very tall custom field.
-    return fitOverview(bounds, width, 2048);
+    if (fieldStage.style.getPropertyValue("--romb-overview-width") !== displayWidth) {
+      fieldStage.style.setProperty("--romb-overview-width", displayWidth);
+    }
+    return geometry;
   }
 
   function paintOverviewPixels({bounds, scale, w, h, x, y}, marks, output, samples) {
@@ -3236,6 +3240,13 @@
       overviewNavigation = null;
       return;
     }
+    if (overviewPlacement) {
+      const screenX = column => rect.left + (x + column * scale) * rect.width / w;
+      const screenY = row => rect.top + (y + row * scale) * rect.height / h;
+      const field = map.bounds;
+      overviewPlacement.update({left: screenX(field.left), right: screenX(field.right),
+        top: screenY(field.top), bottom: screenY(field.bottom)});
+    }
     const visible = {
       left: Math.max(bounds.left, (Math.max(0, -rect.left) * w / rect.width - x) / scale),
       right: Math.min(bounds.right, (Math.min(rect.width, document.documentElement.clientWidth - rect.left) * w / rect.width - x) / scale),
@@ -3261,6 +3272,8 @@
 
   function mountOverviewNavigation() {
     if (!overviewWindow || !overviewMap) return;
+    const grip = byId("romb-overview-grip");
+    if (grip && overviewContext) overviewPlacement = window.MayatnikRhombZenLayout?.mountOverview?.(fieldBoard, overviewMap, grip);
     const dragThreshold = 4;
     let drag;
     function anchor() {
@@ -3307,7 +3320,7 @@
       const rect = overviewCanvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const {w, h, scale} = start.map;
-      drag = {start, pointer: event.pointerId, x: event.clientX, y: event.clientY, mapTop: rect.top, moved: false,
+      drag = {start, pointer: event.pointerId, x: event.clientX, y: event.clientY, mapTop: rect.top, mapLeft: rect.left, moved: false,
         unitsX: w / (rect.width * scale), unitsY: h / (rect.height * scale)};
       overviewWindow.setPointerCapture(event.pointerId);
       overviewWindow.focus({preventScroll: true});
@@ -3320,6 +3333,7 @@
         if (Math.hypot(dx, dy) < dragThreshold) return;
         drag.moved = true;
         overviewMap.style.setProperty("--romb-overview-drag-top", drag.mapTop + "px");
+        overviewMap.style.setProperty("--romb-overview-drag-left", drag.mapLeft + "px");
         overviewWindow.dataset.dragging = "";
       }
       pan(drag.start, dx * drag.unitsX, dy * drag.unitsY);

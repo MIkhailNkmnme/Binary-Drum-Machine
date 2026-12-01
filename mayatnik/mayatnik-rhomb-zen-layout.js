@@ -1,6 +1,21 @@
 (() => {
   "use strict";
 
+  function gridGeometry(grid, rect = grid.getBoundingClientRect()) {
+    const style = getComputedStyle(grid);
+    const number = name => parseFloat(style.getPropertyValue(name)) || 0;
+    const left = rect.left + number("padding-left");
+    const top = rect.top + number("padding-top");
+    return {left, top, width: Math.max(0, rect.right - number("padding-right") - left),
+      height: Math.max(0, rect.bottom - number("padding-bottom") - top),
+      column: number("--gz-w") + 2, row: number("--gz-h") + 2};
+  }
+
+  function gridCell(col, row, box, rect) {
+    const limit = (value, space, step) => Math.max(0, Math.min(value, Math.floor(space / step)));
+    return [limit(col, box.width - rect.width, box.column), limit(row, box.height - rect.height, box.row)];
+  }
+
   function mount(grid, timeline) {
     const key = "romb-zen-button-positions";
     const handles = new WeakMap();
@@ -54,24 +69,11 @@
     grid.prepend(highlight);
 
     function geometry() {
-      const rect = grid.getBoundingClientRect();
-      const style = getComputedStyle(grid);
-      const number = name => parseFloat(style.getPropertyValue(name)) || 0;
-      const left = rect.left + number("padding-left");
-      const top = rect.top + number("padding-top");
-      return {
-        left, top,
-        width: rect.right - number("padding-right") - left,
-        height: rect.bottom - number("padding-bottom") - top,
-        column: number("--gz-w") + 2,
-        row: number("--gz-h") + 2
-      };
+      return gridGeometry(grid);
     }
 
     function position(element, col, row, box, rect = element.getBoundingClientRect()) {
-      const limit = (value, space, step) => Math.max(0, Math.min(value, Math.floor(space / step)));
-      const x = limit(col, box.width - rect.width, box.column);
-      const y = limit(row, box.height - rect.height, box.row);
+      const [x, y] = gridCell(col, row, box, rect);
       element.style.setProperty("--romb-position-left", box.left + x * box.column + "px");
       element.style.setProperty("--romb-position-top", box.top + y * box.row + "px");
       element.classList.add("romb-zen-positioned");
@@ -192,5 +194,136 @@
     return {cancel: () => finish()};
   }
 
-  window.MayatnikRhombZenLayout = {mount};
+  function mountOverview(board, map, grip) {
+    const key = "romb-overview-position";
+    const grid = document.createElement("div");
+    grid.className = "romb-zen-grid romb-overview-placement-grid";
+    grid.hidden = true;
+    grid.setAttribute("aria-hidden", "true");
+    const highlight = document.createElement("div");
+    highlight.className = "romb-zen-drop-cell";
+    grid.append(highlight);
+    board.append(grid);
+    let saved, frame, drag;
+    try {
+      const item = JSON.parse(localStorage.getItem(key));
+      if ((Number.isInteger(item?.corner) && item.corner >= 0 && item.corner < 4) ||
+          (Array.isArray(item?.cell) && item.cell.length === 2 && item.cell.every(Number.isInteger))) saved = item;
+    } catch { /* Optional preferences. */ }
+
+    function geometry() {
+      const {clientWidth: right, clientHeight: bottom} = document.documentElement;
+      return gridGeometry(grid, {left: 0, top: 0, right, bottom});
+    }
+
+    function cornerPoint(corner, box, rect) {
+      const left = corner % 2 ? frame.right - rect.width : frame.left;
+      const top = corner >= 2 ? frame.bottom - rect.height : frame.top;
+      return {left: Math.max(box.left, Math.min(left, box.left + box.width - rect.width)),
+        top: Math.max(box.top, Math.min(top, box.top + box.height - rect.height))};
+    }
+
+    function position(item, box, rect) {
+      if (!item || (!item.cell && !frame)) {
+        delete map.dataset.positioned;
+        return null;
+      }
+      const point = item.cell ? cellPoint(item.cell, box, rect) : cornerPoint(item.corner, box, rect);
+      map.style.setProperty("--romb-overview-left", point.left + "px");
+      map.style.setProperty("--romb-overview-top", point.top + "px");
+      map.dataset.positioned = "";
+      return point;
+    }
+
+    function cellPoint(cell, box, rect) {
+      const [col, row] = gridCell(...cell, box, rect);
+      return {left: box.left + col * box.column, top: box.top + row * box.row};
+    }
+
+    function save(item) {
+      saved = item;
+      try {
+        if (saved) localStorage.setItem(key, JSON.stringify(saved));
+        else localStorage.removeItem(key);
+      } catch { /* Optional preferences. */ }
+    }
+
+    function finish(commit) {
+      if (!drag) return false;
+      const {pointer, target, rect} = drag;
+      drag = null;
+      if (grip.hasPointerCapture(pointer)) grip.releasePointerCapture(pointer);
+      if (!target) return false;
+      grid.hidden = true;
+      delete grid.dataset.dragging;
+      delete map.dataset.moving;
+      if (commit) save(target);
+      position(saved, geometry(), rect);
+      return true;
+    }
+
+    grip.addEventListener("pointerdown", event => {
+      if (event.button !== 0 || !event.isPrimary || drag) return;
+      drag = {pointer: event.pointerId, x: event.clientX, y: event.clientY, rect: map.getBoundingClientRect(), box: geometry()};
+      grip.setPointerCapture(event.pointerId);
+    });
+    grip.addEventListener("pointermove", event => {
+      if (event.pointerId !== drag?.pointer) return;
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (!drag.target && Math.hypot(dx, dy) < 5) return;
+      const {box, rect} = drag, left = rect.left + dx, top = rect.top + dy;
+      let corner, distance = 24;
+      if (frame) {
+        for (let i = 0; i < 4; i++) {
+          const point = cornerPoint(i, box, rect);
+          const delta = Math.hypot(point.left - left, point.top - top);
+          if (delta >= distance) continue;
+          distance = delta;
+          corner = i;
+        }
+      }
+      const cell = [Math.round((left - box.left) / box.column), Math.round((top - box.top) / box.row)];
+      drag.target = corner === undefined ? {cell: gridCell(...cell, box, rect)} : {corner};
+      const point = position(drag.target, box, rect);
+      grid.hidden = false;
+      grid.dataset.dragging = "";
+      grid.dataset.corner = String(corner !== undefined);
+      map.dataset.moving = "";
+      highlight.style.left = point.left + "px";
+      highlight.style.top = point.top + "px";
+      highlight.style.width = corner === undefined ? "" : rect.width + "px";
+      highlight.style.height = corner === undefined ? "" : rect.height + "px";
+    });
+    grip.addEventListener("pointerup", event => { if (event.pointerId === drag?.pointer) finish(true); });
+    for (const type of ["pointercancel", "lostpointercapture"]) {
+      grip.addEventListener(type, event => { if (event.pointerId === drag?.pointer) finish(false); });
+    }
+    document.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !finish(false)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+    grip.addEventListener("keydown", event => {
+      if (!event.altKey || drag) return;
+      const box = geometry(), rect = map.getBoundingClientRect();
+      if (event.key === "Home") save(null);
+      else {
+        const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
+        const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
+        if (!dx && !dy) return;
+        const col = Math.round((rect.left - box.left) / box.column);
+        const row = Math.round((rect.top - box.top) / box.row);
+        save({cell: gridCell(col + dx, row + dy, box, rect)});
+      }
+      event.preventDefault();
+      position(saved, box, rect);
+    });
+
+    return {update(rect) {
+      frame = rect;
+      if (saved && !drag) position(saved, geometry(), map.getBoundingClientRect());
+    }, cancel() { finish(false); }};
+  }
+
+  window.MayatnikRhombZenLayout = {mount, mountOverview};
 })();
