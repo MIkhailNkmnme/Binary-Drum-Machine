@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.208 */
+/* Ромбовый Маятник v0.209 */
 (() => {
   "use strict";
 
@@ -155,6 +155,8 @@
   const axisSearchFilters = [...root.querySelectorAll("[data-axis-search-filter]")];
   const cornerPhasesButton = byId("romb-corner-phases");
   const phaseGridButton = byId("romb-phase-grid");
+  let sequenceSearch;
+  const sequenceInks = new Uint32Array(new Uint8Array([128,84,32,255,255,225,148,255,80,210,255,255]).buffer);
   let axisSearch = {minimum:16,kinds:7,directions:7};
   let cornerSourceImage, cornerSourceWords, cornerSourceSamples;
   const axisPattern = 3, adjacentPattern = 4;
@@ -537,6 +539,7 @@
         input.value = typeof tone === "string" && /^#[0-9a-f]{6}$/i.test(tone) ? tone : defaults[index];
       });
     }
+    sequenceSearch?.restore(saved.sequenceSearch);
     options.searchAxes = saved.searchAxes === true;
     options.cornerPhases = saved.cornerPhases === true;
     options.cornerGrid = saved.cornerGrid === true;
@@ -623,7 +626,7 @@
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
       patternThirdMode, patternFourthMode, patternAxisColor: patternAxisColor.value, patternFourthColor: patternFourthColor.value,
-      axisSearch:{...axisSearch},
+      axisSearch:{...axisSearch}, sequenceSearch:sequenceSearch?.capture(),
       adjacentFillColor: adjacentFillColor.value,
       bitPalette: bitPalette.map(input => input.value),
       areaFillThreshold, areaFillPalette: areaFillPalette?.value,
@@ -749,6 +752,7 @@
   }
 
   function reset(shared, legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun) {
+    sequenceSearch?.invalidate();
     clearVertexFlash();
     resetStrobe();
     areaFillPainter?.clear();
@@ -910,6 +914,7 @@
   }
 
   function initializeRun() {
+    sequenceSearch?.invalidate();
     contourRegions = null;
     firstPaintedRow = field.H;
     endPaintedRow = 0;
@@ -2047,6 +2052,7 @@
   }
 
   function restoreCheckpoint(at, checkpoint) {
+    sequenceSearch?.invalidate();
     contourRegions = null;
     const x = (field.W - checkpoint.width) / 2;
     const y = (field.H - checkpoint.height) / 2;
@@ -2075,6 +2081,7 @@
   }
 
   function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false) {
+    sequenceSearch?.invalidate();
     if (!keepPlayback) stop();
     clearVertexFlash();
     fieldError = "";
@@ -2706,12 +2713,18 @@
   // Smaller rank wins: the order of coloring controls from top to bottom.
   // Ownership is independent of RGB, so equal palette colors remain separate layers.
   function putPaintPixel(output, priority, index, ink, rank) {
-    if (priority[index] && priority[index] < rank) return;
+    // Zero means unowned, including when the search uses the highest rank 0.
+    if (priority[index] && priority[index] < rank + 1) return;
     output[index] = ink;
-    priority[index] = rank;
+    priority[index] = rank + 1;
   }
 
   function paintCell(output, priority, index, row, displayed, col, bit, color, fillInk, fillOnly, areaInk) {
+    const cell = row * field.W + col;
+    if (sequenceSearch?.has(field, frame, cell)) {
+      putPaintPixel(output, priority, index, sequenceInks[sequenceSearch.selected(cell) ? 2 : bit], 0);
+      return;
+    }
     const repeat = options.markRepeats ? repeatTone(row, col) : 0;
     if (repeat) {
       putPaintPixel(output, priority, index, screenInk(colorWords[bit + repeat], true), 1);
@@ -3257,6 +3270,7 @@
   }
 
   function paintScene() {
+    sequenceSearch?.update(field, frame, playing || pending !== 0 || seekTarget !== null);
     if (hubFour) {
       hubRenderer?.render(field, branches[1].column, branches[0].column, hubAxes && frame > 0, hubVertical);
       const target = seekTarget === null ? "" : " → " + formatter.format(seekTarget);
@@ -4842,6 +4856,7 @@
       [jointRoute, "Общий маршрут"], [heightFactor, "Высота поля", value => chooseFieldDimension("y", value)],
       [areaFillPalette, "Палитра областей"], [patternArea, "Область раскраски"],
       [colorPreset, "Пресеты раскраски", applyColorPreset],
+      [byId("romb-sequence-mode"), "Направление поиска"],
     ]) {
       if (select) mountSelectPicker(container, '[data-romb-picker="' + select.id + '"]', select, title, change);
     }
@@ -5034,6 +5049,7 @@
     controls.querySelector("#romb-area-fill-controls")?.remove();
     controls.querySelector("#romb-adjacent-fill-controls")?.remove();
     controls.querySelector("#romb-axis-search-controls")?.remove();
+    controls.querySelector("#romb-sequence-controls")?.remove();
     controls.querySelector("#romb-color-presets")?.remove();
     controls.querySelector("#romb-compare-variants")?.remove();
     controls.querySelector(".romb-zoom-group")?.remove();
@@ -6073,7 +6089,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "208");
+      url.searchParams.set("v", "209");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, lossless:video && exact?.lossless === true, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -7657,6 +7673,26 @@
     return;
   }
 
+  if (!hubFour && !hubTriangleFeed && !assemblyFormat) sequenceSearch = window.MayatnikRhombSequenceSearch?.mount(root, {
+    pause: stop,
+    change(persist = true) { if (persist) save(); redraw(); },
+    focus(hit, cells) {
+      stop();
+      const middle = cells[Math.floor(cells.length / 2)];
+      const c = middle % field.W + 0.5 - fieldColumns().origin;
+      const r = Math.floor(middle / field.W) + 0.5 - fieldRowOrigin();
+      view.x = options.square ? (c + r) * Math.SQRT1_2 : c;
+      view.y = options.square ? (r - c) * Math.SQRT1_2 : r;
+      view.scale = limitPixelScale(Math.max(view.scale || 0, 4), view);
+      const bounds = projectedBounds();
+      if (layoutFieldHeight(bounds)) {
+        const top = scrollY + fieldBoard.getBoundingClientRect().top;
+        window.scrollTo({top:Math.max(0, top + (view.y - bounds.top) * view.scale / (devicePixelRatio || 1) - innerHeight / 2), behavior:"instant"});
+      }
+      save(); redraw();
+    }
+  });
+
   if (hubFour) {
     document.documentElement.classList.add("romb-hub-four");
     if (window.parent !== window) document.documentElement.classList.add("romb-hub-four-embedded");
@@ -7953,7 +7989,8 @@
       view.scale = fittedPixelScale({width:Math.max(1,rect.width-40),height:Math.max(1,Math.min(rect.height,innerHeight)-80)},view,area);
       liveInsetBounds(); syncEdgeButtons(); syncVideoFormatControls(); save(); redraw();
     });
-    groups.append(byId("romb-axis-search-controls"),byId("romb-strobe-group"), recordingGroup);
+    groups.append(byId("romb-axis-search-controls"),byId("romb-sequence-controls"),byId("romb-strobe-group"), recordingGroup);
+    mountSelectPicker(groups, '[data-romb-picker="romb-sequence-mode"]', byId("romb-sequence-mode"), "Направление поиска");
     if (hasFrameLibrary) groups.append(frameLibraryControls);
     const shareGroup = hasFrameLibrary ? frameLibraryControls : groups.querySelector('[data-romb-group="view"]');
     shareGroup.append(shareButton, shareStatus, shareUrlInput);
