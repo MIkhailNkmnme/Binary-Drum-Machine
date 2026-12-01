@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.214 */
+/* Ромбовый Маятник v0.215 */
 (() => {
   "use strict";
 
@@ -2080,10 +2080,21 @@
     redraw();
   }
 
-  function stepBack() {
+  function stepForward(count = stepCount()) {
+    if (hubFour) {
+      seek(Math.min(maxFrame, (seekTarget ?? frame) + count));
+      return;
+    }
+    stop();
+    pending = count;
+    syncTransport();
+    schedule();
+  }
+
+  function stepBack(count = stepCount()) {
     const position = seekTarget ?? frame;
     const completed = cycle?.period ? cycle.lap * cycle.period : 0;
-    const target = Math.max(0, position + completed - stepCount());
+    const target = Math.max(0, position + completed - count);
     const lap = cycle?.period ? Math.max(0, Math.floor((target - cycle.start) / cycle.period)) : 0;
     seek(target - (cycle?.period || 0) * lap, lap);
   }
@@ -6467,8 +6478,10 @@
     if (manualButton) manualButton.disabled = resizing || noMotion;
     stepButton.disabled = resizing || noMotion || (hubFour ? seekTarget ?? frame : frame) === maxFrame;
     backButton.disabled = resizing || (seekTarget ?? frame) === 0;
-    for (const zone of document.querySelectorAll(".romb-frame-zone")) {
-      zone.disabled = zone.dataset.direction === "back" ? backButton.disabled : stepButton.disabled;
+    const hubZen = document.documentElement.classList.contains("romb-hub-zen");
+    for (const zone of root.querySelectorAll(".romb-frame-zone, .romb-brand-label")) {
+      const blocked = zone.dataset.direction === "back" ? backButton.disabled : stepButton.disabled;
+      zone.disabled = blocked || (hubZen && zone.classList.contains("romb-brand-label"));
     }
     play.disabled = resizing || noMotion || (!moving && frame === (hubFour && playDirection < 0 ? 0 : maxFrame));
     frameSlider.disabled = resizing;
@@ -7005,17 +7018,8 @@
     event.preventDefault();
     if (!view.gifCrop.enabled) togglePlay();
   });
-  stepButton.addEventListener("click", () => {
-    if (hubFour) {
-      seek(Math.min(maxFrame, (seekTarget ?? frame) + stepCount()));
-      return;
-    }
-    stop();
-    pending = stepCount();
-    syncTransport();
-    schedule();
-  });
-  backButton.addEventListener("click", stepBack);
+  stepButton.addEventListener("click", () => stepForward());
+  backButton.addEventListener("click", () => stepBack());
   document.addEventListener("keydown", event => {
     const target = event.target;
     if (assemblyFormat || variantDialog?.open || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
@@ -7966,10 +7970,21 @@
     window.MayatnikRhombGroups?.mount([...groups.children], "romb-groups-hub", {startCollapsed:true});
     const footerBrand = document.createElement("div");
     footerBrand.id = "romb-hub-watermark";
-    const brandName = document.createElement("span"), brandDomain = document.createElement("span");
-    brandName.className = brandDomain.className = "romb-brand-label";
-    window.ZerkaliusWatermark.mountPixelBrand(brandName, "Зеркалиус");
-    window.ZerkaliusWatermark.mountPixelBrand(brandDomain, "1001100.online");
+    function brandArrow(name, direction, action, step) {
+      const button = document.createElement("button"), label = document.createElement("span");
+      button.type = "button";
+      button.className = "romb-brand-label";
+      button.dataset.direction = direction;
+      button.title = action;
+      button.setAttribute("aria-label", name + " — " + action.toLowerCase());
+      window.ZerkaliusWatermark.mountPixelBrand(label, name);
+      label.setAttribute("aria-hidden", "true");
+      button.append(label);
+      button.addEventListener("click", step);
+      return button;
+    }
+    const brandName = brandArrow("Зеркалиус", "back", "Предыдущий кадр", () => stepBack(1));
+    const brandDomain = brandArrow("1001100.online", "forward", "Следующий кадр", () => stepForward(1));
     const brandAnchor = document.createElement("div"), brandRight = document.createElement("div");
     const brandLeft = document.createElement("div");
     brandLeft.id = "romb-hub-brand-left";
@@ -8027,7 +8042,10 @@
         return;
       }
       if (event.data?.type === "zerk-hub-view") {
-        if (typeof event.data.zen === "boolean") document.documentElement.classList.toggle("romb-hub-zen", event.data.zen);
+        if (typeof event.data.zen === "boolean") {
+          document.documentElement.classList.toggle("romb-hub-zen", event.data.zen);
+          syncTransport();
+        }
         if ([1.3, 1 / 1.3].includes(event.data.factor)) {
           zoomBy(event.data.factor); save();
         }
