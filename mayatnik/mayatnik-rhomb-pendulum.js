@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.206 */
+/* Ромбовый Маятник v0.207 */
 (() => {
   "use strict";
 
@@ -271,6 +271,7 @@
   ];
   let videoGuides = new Set();
   const recordingPreview = {};
+  let recordingPhasePreview;
   function fixedVideoFormat(camera = view) {
     return camera.gifCrop.enabled && videoFormats.find(format => format.id === camera.gifCrop.format);
   }
@@ -2330,11 +2331,32 @@
       background:getComputedStyle(overviewMap).backgroundColor, styles:getComputedStyle(root)});
   }
 
+  function paintRecordingPhases(context, area) {
+    const width=area.right-area.left,height=area.bottom-area.top;
+    if(!recordingPhasePreview || recordingPhasePreview.image.width!==width || recordingPhasePreview.image.height!==height) {
+      const surface=document.createElement("canvas");surface.width=width;surface.height=height;
+      const image=new ImageData(width,height);
+      recordingPhasePreview={surface,context:surface.getContext("2d"),image,
+        words:new Uint32Array(image.data.buffer),samples:createFlatSamples(width,true)};
+    }
+    const preview=recordingPhasePreview,marks=livePatternMarks();
+    const geometry={width,height,scale:1,bounds:area,x:-area.left,y:-area.top};
+    const savedStrobe=strobeRendering;
+    let rectangles;
+    try {
+      strobeRendering=strobeActive() && strobe.inverted;
+      paintFieldColors(fieldRaster(geometry.x,geometry.y,1,area),1,width,height,marks,preview.words,preview.samples);
+      rectangles=composeCornerPhases(preview.words,geometry,marks);
+    } finally {strobeRendering=savedStrobe;}
+    preview.context.putImageData(preview.image,0,0);
+    for(const box of rectangles) context.drawImage(preview.surface,box.x,box.y,box.width,box.height,box.x,box.y,box.width,box.height);
+  }
+
   function paintRecordingPreview(context, area, x, y, scale) {
     const width = area.right-area.left, height = area.bottom-area.top;
     Object.assign(recordingPreview, {width,height,bounds:area});
     syncRecordingOverview(recordingPreview);
-    const overlay = recordingPreview.overview;
+    const overlay = options.cornerPhases && options.cornerGrid ? null : recordingPreview.overview;
     if (overlay) paintRecordingOverview(recordingPreview,livePatternMarks());
     context.save();
     context.translate(x+area.left*scale,y+area.top*scale);
@@ -2350,6 +2372,7 @@
       context.drawImage(overlay.canvas,overlay.left,overlay.top);
       context.restore();
     }
+    if(options.cornerPhases && !hubTriangleFeed) paintRecordingPhases(context,area);
     if (hubScene && !hubTriangleFeed) paintVideoWatermark(context,width,height);
     context.restore();
   }
@@ -2386,7 +2409,7 @@
       context.textBaseline = "top";
       const pad = 4 * ratio, labelWidth = context.measureText(label).width + 2 * pad;
       const labelX = clamp(left + pad, pad, Math.max(pad, element.width - labelWidth - pad));
-      const labelY = clamp(top + pad, pad, Math.max(pad, element.height - 22 * ratio));
+      const labelY = clamp(camera===view && options.cornerPhases ? top-24*ratio : top+pad, pad, Math.max(pad, element.height - 22 * ratio));
       context.fillStyle = "rgba(0,0,0,.85)";
       context.fillRect(labelX, labelY, labelWidth, 20 * ratio);
       context.fillStyle = "#fff";
@@ -3314,7 +3337,7 @@
     triangleViewport = {x, y, scale, width: w, height: h};
     if (hubTriangleFeed) publishTriangleLayer();
     paintTriangleLayer(context);
-    if(options.cornerPhases && !hubTriangleFeed) {
+    if(options.cornerPhases && !hubTriangleFeed && !view.gifCrop.enabled) {
       const display=context.getImageData(0,0,w,h);
       composeCornerPhases(new Uint32Array(display.data.buffer),{width:w,height:h,scale,bounds,x,y},marks,words);
       context.putImageData(display,0,0);
@@ -6038,7 +6061,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "206");
+      url.searchParams.set("v", "207");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, lossless:video && exact?.lossless === true, videoInset:exact?.inset ?? null, watermark:hubScene}));

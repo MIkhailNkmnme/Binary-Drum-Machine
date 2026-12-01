@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.206</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.207</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -38,7 +38,7 @@
   <script defer src="../_js/zerkalius-watermark.js?v=009"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=206"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=207"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -1292,7 +1292,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.206</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.207</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1590,7 +1590,7 @@
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">
         <div class="romb-group-title" data-icon="◇">Вид</div>
         <div id="romb-phase-layout" class="gz-hx gz-pair gz-split romb-pattern-pair" role="group" aria-label="Четыре выборки 1/2: углы или сетка 2×2">
-          <button type="button" id="romb-corner-phases" class="gz-half gz-h0" aria-pressed="false" title="Четыре разные выборки 1/2: миниатюры по углам поля и видео"><span class="gz-nm">Углы</span></button>
+          <button type="button" id="romb-corner-phases" class="gz-half gz-h0" aria-pressed="false" title="Четыре разные выборки 1/2: автоматически по углам рамки записи; без рамки — по углам поля"><span class="gz-nm">Углы</span></button>
           <button type="button" id="romb-phase-grid" class="gz-half gz-h1" aria-pressed="false" title="Четыре разные выборки 1/2 вместе сеткой 2×2 на всё поле и в видео, без усреднения"><span class="gz-nm">2×2</span></button>
         </div>
         <div class="gz-hx gz-pair gz-split romb-step-pair" id="romb-vertex-flash-controls" role="group" aria-label="Вспышка: заливка и рамки">
