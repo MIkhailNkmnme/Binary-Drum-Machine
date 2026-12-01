@@ -1,3 +1,4 @@
+<!-- ХАБ-ФРАКТАЛ-ССЫЛКА · v0.621. Отдельная сцена Фрактал по ссылке пользователя, уровень3, кадр1205. -->
 <!-- ФРАКТАЛ-ОБЩИЙ-ТРЕУГОЛЬНИК / РАСКРАСКА-ГРАНИЦЫ-ПАЛИТРА · v0.620. Встречный ход всех фигур уровня и отдельная группа границ. -->
 <!-- РОМБ-ПОИСК-ПОСЛЕДОВАТЕЛЬНОСТЕЙ · v0.619. Поиск строк в Ромбовом Маятнике. -->
 <!-- ВОСЕМЬ-ПРЕСЕТОВ-РАСКРАСКИ · v0.618. Пресеты в Раскраске Хаба и Маятника. -->
@@ -211,7 +212,7 @@
     <script src="_js/hub-rhomb-settings.js?v=001"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1">   <!-- v0.061: без неё телефон рисовал хаб шириной 980 px, уменьшенным — ноты мелкие, правила узкого экрана не срабатывали -->
     <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Зерклъ — Центр управления — v0.620</title>
+<title>Зерклъ — Центр управления — v0.621</title>
 <link rel="stylesheet" href="_js/hub-rhomb-ui.css?v=002">
     <!-- v0.275: «исправь при загрузке, вот вначале что показывает» — пока скрипты не собрали рейку, прежние кнопки поля не видны (hub-grozd.js снимает hubBoot; запас — 8 с) -->
     <script>try{const r=sessionStorage.getItem('zerk_hub_reset');if(r){for(const k of JSON.parse(r))localStorage.removeItem(k);sessionStorage.removeItem('zerk_hub_reset');}}catch(_){}</script>   <!-- v0.379: «↺ Сброс» — стереть настройки до того, как их прочтут модули -->
@@ -893,7 +894,7 @@
         :is(.hub-four-active,.hub-rhomb-active) #hubXorBackground{visibility:hidden}
         #hubSceneButtons{--scene-width:96px;position:fixed;
           top:env(safe-area-inset-top,0px);left:132px;z-index:71;
-          display:grid;grid-template-columns:repeat(4,var(--scene-width));gap:2px;user-select:none}
+          display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:min(calc(5 * var(--scene-width) + 8px),calc(100vw - 136px));gap:2px;user-select:none}
         .hubSceneButton{display:grid;justify-items:center;gap:1px;width:100%;min-width:0;padding:0;border:0;background:transparent;
           color:#9ac9dd;font:11px/14px "Segoe UI",sans-serif;white-space:nowrap;cursor:pointer}
         .hubSceneButton svg{display:block;width:100%;aspect-ratio:12/5;pointer-events:none;fill:none;
@@ -1141,6 +1142,9 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
       <button type="button" class="hubSceneButton" data-hub-scene="triangle" aria-pressed="false" title="Добавить или убрать треугольник из Ромба" aria-label="Треугольник из Ромба">
         <svg viewBox="0 8 96 40" aria-hidden="true"><use href="#hubEmblemLines"/><use href="#hubEmblemTip" class="hubHandleTip"/></svg><span>Треуг-Р</span>
       </button>
+      <button id="hubFractalPreset" type="button" class="hubSceneButton" aria-pressed="false" aria-controls="hubRhombSceneFrame" title="Фрактальный Маятник: уровень 3, N2048, кадр 1205 и цвета из сохранённой сцены" aria-label="Фрактальный Маятник">
+        <svg viewBox="0 8 96 40" aria-hidden="true"><use href="#hubEmblemLines"/><use href="#hubEmblemTip" class="hubHandleTip"/></svg><span>Фрактал</span>
+      </button>
       <button id="hubLayersToggle" type="button" class="hubSceneButton" aria-expanded="false" aria-controls="hubLayersPanel" title="Настройки наложения рисунков">
         <svg viewBox="0 8 96 40" aria-hidden="true"><use href="#hubEmblemLines"/><use href="#hubEmblemTip" class="hubHandleTip"/></svg><span>Наложение</span>
       </button>
@@ -1224,7 +1228,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
     <script src="_js/hub-xor-background.js?v=25"></script>
     <script defer src="_js/zerkalius-watermark.js?v=009"></script>
     <script defer src="_js/hub-rhomb-overlay.js?v=004"></script>
-    <script defer src="_js/hub-rhomb-four.js?v=113"></script>
+    <script defer src="_js/hub-rhomb-four.js?v=114"></script>
     <!-- v0.081: одна кнопка «все 7 нот» — ромб в центральной дырке треугольника; её цветные ромбы — на холсте #hubFly (идёт сразу за кнопкой: наведение подсвечивает его) -->
     <button id="hubAll" type="button" aria-label="Все семь нот" title="Все семь нот: щелчок — звучат все (ромбы разлетаются), ещё щелчок — тишина (ромбы слетаются назад)"></button><canvas id="hubFly" aria-hidden="true"></canvas>
     <button id="hubDown" type="button" title="Вниз — к кнопкам">⌄<br>⌄</button>
@@ -1251,7 +1255,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
 
     <div class="hub" id="hubSidebarMenu">
         <h1>Зерклъ</h1>
-        <div class="ver">v0.620</div>
+        <div class="ver">v0.621</div>
 
         <!-- v0.030: Треугольник — вторая главная кнопка, под Code (слово пользователя «треугольник в хаб»);
              v0.033: Code ушёл в Черновики — Треугольник первый (слово пользователя «перенеси в черновики первым») -->
@@ -1259,6 +1263,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
         <div class="mainrow">
         <a href="mayatnik/romb.html#romb=eyJ2ZXJzaW9uIjoyLCJzZXR0aW5ncyI6eyJyb3dzIjoxMDI0LCJmYWN0b3IiOjIsInN0ZXAiOjE2LCJzcGVlZCI6MTE2LCJ2ZXJ0aWNhbE1vdGlvbiI6Im9mZiIsImhhbHZlcyI6eyJ4IjoidG9nZXRoZXIiLCJ5IjoidG9nZXRoZXIifSwiaG9yaXpvbnRhbE1vdGlvbiI6Imlud2FyZCIsImhlaWdodEZhY3RvciI6MSwiaGVpZ2h0RnJhY3Rpb24iOnsibnVtZXJhdG9yIjozLCJkZW5vbWluYXRvciI6Miwic3VidHJhY3RPbmUiOmZhbHNlfSwiam9pbnRSb3V0ZSI6ImN3IiwicmVtZW1iZXJlZE1vZGVzIjp7IngiOiJpbndhcmQiLCJ5IjoicGVuZHVsdW0ifSwiY29tYmluYXRpb24iOiJvdmVybGF5IiwiZmxpcFNlY29uZCI6ZmFsc2UsInBhdHRlcm5BcmVhIjoiY29ybmVycyIsInBhdHRlcm5QYWxldHRlIjpbIiNmZjAwMDAiLCIjMTExODE0Il0sInBhdHRlcm5Ta2lwUm93cyI6MiwiYWxsb3dSZWR1Y2VkWm9vbSI6ZmFsc2UsImdpZkZ1bGxDeWNsZSI6ZmFsc2UsImdpZlJhbmdlIjpbMCwxMjAxXSwiZ2lmQ3JvcCI6eyJlbmFibGVkIjpmYWxzZSwiYXJlYSI6eyJsZWZ0Ijo1MTAsInRvcCI6MCwicmlnaHQiOjE1MjgsImJvdHRvbSI6NTEwfX0sImNvaW5HaWZDcm9wIjp7ImVuYWJsZWQiOmZhbHNlLCJhcmVhIjpudWxsfSwid3JhcCI6dHJ1ZSwid3JhcFkiOmZhbHNlLCJqb2luTGVmdCI6ZmFsc2UsImpvaW5SaWdodCI6ZmFsc2UsInJldmVyc2VBdENvbnRhY3QiOmZhbHNlLCJtYXJrUmVwZWF0cyI6ZmFsc2UsInBhdHRlcm5Db2xvcnMiOnRydWUsInBhdHRlcm5Pbmx5IjpmYWxzZSwicGF0dGVybkV4Y2x1ZGVUb3AiOnRydWUsInBhdHRlcm5TaWRlQ29sdW1ucyI6dHJ1ZSwiY291bnRlclN0ZXAiOmZhbHNlLCJzcXVhcmUiOmZhbHNlLCJjb2luU3F1YXJlIjpmYWxzZSwiYnVpbGRBbmQiOmZhbHNlLCJsb3dlclBhaXJYb3IiOnRydWV9LCJmcmFtZSI6MSwibGFwIjowLCJyb3V0ZXMiOltbWzAsdHJ1ZV1dLFtbMCxmYWxzZV1dLFtbMCxmYWxzZV1dXSwiY2FtZXJhcyI6W3sieCI6OTk0LjMzNTkxMDc5NzExOTEsInkiOjUxMi4zMDQ2ODc1LCJzY2FsZSI6MX0seyJ4Ijo1MTEuNSwieSI6NTEyLCJzY2FsZSI6bnVsbH1dLCJzY3JvbGxUb3AiOjU2LjY1NTczODgzMDU2NjQwNiwicGhhc2UiOnsiZmFjdG9yIjowLCJwYWdlIjoxfX0"
            class="menu-btn main-engine" id="hubRhombSceneLink" data-en="Rhomb Pendulum" data-ru="Ромбовый Маятник" title="Открыть Ромбовый Маятник">Ромбовый Маятник</a>
+        <a href="mayatnik/romb.html#romb=eyJ2ZXJzaW9uIjoyLCJzZXR0aW5ncyI6eyJyb3dzIjoyMDQ4LCJmYWN0b3IiOjIsInN0ZXAiOjEsInNwZWVkIjo0MCwidmVydGljYWxNb3Rpb24iOiJvZmYiLCJoYWx2ZXMiOnsieCI6InRvZ2V0aGVyIiwieSI6InRvZ2V0aGVyIn0sImhvcml6b250YWxNb3Rpb24iOiJzeW5jIiwiaGVpZ2h0RmFjdG9yIjoyLCJ3aWR0aEZyYWN0aW9uIjp7Im51bWVyYXRvciI6MywiZGVub21pbmF0b3IiOjIsInN1YnRyYWN0T25lIjpmYWxzZX0sImhlaWdodEZyYWN0aW9uIjp7Im51bWVyYXRvciI6MywiZGVub21pbmF0b3IiOjIsInN1YnRyYWN0T25lIjpmYWxzZX0sImpvaW50Um91dGUiOiJjdyIsInJlbWVtYmVyZWRNb2RlcyI6eyJ4Ijoic3luYyIsInkiOiJwZW5kdWx1bSJ9LCJjb21iaW5hdGlvbiI6Im9mZiIsImZsaXBTZWNvbmQiOmZhbHNlLCJwYXR0ZXJuQXJlYSI6InNpZGVzIiwicGF0dGVyblBhbGV0dGUiOlsiI2ZmMDAwMCIsIiMzNjM1MmQiXSwicGF0dGVyblRoaXJkTW9kZSI6ZmFsc2UsInBhdHRlcm5Gb3VydGhNb2RlIjpmYWxzZSwicGF0dGVybkF4aXNDb2xvciI6IiNjM2IxMDYiLCJwYXR0ZXJuRm91cnRoQ29sb3IiOiIjZmY4YzgwIiwiYXhpc1NlYXJjaCI6eyJtaW5pbXVtIjoxNiwia2luZHMiOjcsImRpcmVjdGlvbnMiOjd9LCJzZXF1ZW5jZVNlYXJjaCI6eyJlbmFibGVkIjpmYWxzZSwibW9kZSI6ImFsbCIsImludmVyc2UiOmZhbHNlLCJyZXZlcnNlIjpmYWxzZSwiaGFsZiI6ZmFsc2UsInJvd1JldmVyc2VNYXNrIjpmYWxzZSwic2tpcFNwYWNlcyI6ZmFsc2UsImRlbnNlIjpmYWxzZSwiZXZlcnlGcmFtZSI6ZmFsc2UsInJvd3MiOm51bGx9LCJhZGphY2VudEZpbGxDb2xvciI6IiMwMDAwMDAiLCJiaXRQYWxldHRlIjpbIiMyMTYyN2UiLCIjZTFmMmVjIl0sImFyZWFGaWxsVGhyZXNob2xkIjoxMSwiYXJlYUZpbGxQYWxldHRlIjoibW9ubyIsInRyYW5zaXRpb25QYWxldHRlIjpbIiNhNTUzODMiLCIjZmZlMTg0Il0sInBhdHRlcm5Ta2lwUm93cyI6OSwidHJhbnNpdGlvbkxldmVscyI6MiwiY2VsbENvbnRvdXJCaXRzIjozLCJjb250b3VyRmlsbEJpdHMiOjMsImNvbnRvdXJGaWxsQ29sb3JzIjoxNSwiY29udG91ckZpbGxPbmx5IjpmYWxzZSwiY29udG91clBhbGV0dGVPcGVuIjpmYWxzZSwiY29udG91clBhbGV0dGUiOlsiI2EwMGMxOCIsIiMxNTc3MmQiLCIjMTczZmFjIiwiIzI5MjkyOSJdLCJzaG93RGlhZ29uYWxGaWxsIjpmYWxzZSwiZGlhZ29uYWxQYWxldHRlIjpbIiMyNDY0ODIiLCIjOTk2MDFiIl0sImZpZWxkQmFja2dyb3VuZCI6ImJsYWNrIiwic2hvd1ZlcnRleEZsYXNoIjpmYWxzZSwic2hvd1ZlcnRleE91dGxpbmUiOmZhbHNlLCJzaG93RnJhY3RhbEZyYW1lcyI6ZmFsc2UsInN0cm9iZUVuYWJsZWQiOmZhbHNlLCJzdHJvYmVCaXRzIjp0cnVlLCJzdHJvYmVQYWludCI6dHJ1ZSwic3Ryb2JlTnVtZXJhdG9yIjoxLCJzdHJvYmVEZW5vbWluYXRvciI6MSwiYWxsb3dSZWR1Y2VkWm9vbSI6ZmFsc2UsInBsYWluUmVkdWNlZFpvb20iOmZhbHNlLCJzaG93T3ZlcnZpZXciOmZhbHNlLCJzaG93Qml0RGlnaXRzIjpmYWxzZSwic2hvd0JpdENvbnRvdXJzIjpmYWxzZSwic2hvd0NlbGxDb250b3VycyI6ZmFsc2UsInNob3dDb250b3VyRmlsbCI6ZmFsc2UsImdpZkZ1bGxDeWNsZSI6ZmFsc2UsImdpZlJhbmdlIjpbMCw0MDk1XSwidmlkZW9HdWlkZXMiOltdLCJnaWZDcm9wIjp7ImVuYWJsZWQiOmZhbHNlLCJsb2NrZWQiOmZhbHNlLCJhcmVhIjpudWxsLCJmb3JtYXQiOiIifSwiY29pbkdpZkNyb3AiOnsiZW5hYmxlZCI6ZmFsc2UsImxvY2tlZCI6ZmFsc2UsImFyZWEiOm51bGwsImZvcm1hdCI6IiJ9LCJ3cmFwIjpmYWxzZSwid3JhcFkiOmZhbHNlLCJqb2luTGVmdCI6ZmFsc2UsImpvaW5SaWdodCI6ZmFsc2UsInJldmVyc2VBdENvbnRhY3QiOmZhbHNlLCJtYXJrUmVwZWF0cyI6ZmFsc2UsInBhdHRlcm5Db2xvcnMiOnRydWUsInBhdHRlcm5Pbmx5IjpmYWxzZSwicGF0dGVyblRyYW5zaXRpb25zIjpmYWxzZSwibGFyZ2VBcmVhRmlsbCI6ZmFsc2UsInNob3dGcmFtZUluZm8iOmZhbHNlLCJwYXR0ZXJuRXhjbHVkZVRvcCI6ZmFsc2UsInBhdHRlcm5TaWRlQ29sdW1ucyI6ZmFsc2UsImFkamFjZW50RmlsbCI6ZmFsc2UsInNlYXJjaEF4ZXMiOmZhbHNlLCJjb3JuZXJQaGFzZXMiOmZhbHNlLCJjb3JuZXJHcmlkIjpmYWxzZSwiY291bnRlclN0ZXAiOmZhbHNlLCJzcXVhcmUiOmZhbHNlLCJjb2luU3F1YXJlIjpmYWxzZSwidHJpYW5nbGVPbmx5IjpmYWxzZSwidHJpYW5nbGVTaWRlIjoiYm90aCIsInNpbmdsZU1pZGRsZVJvdyI6ZmFsc2UsImxvd2VyUGFpclhvciI6dHJ1ZSwiemVyb0JvdHRvbVRpcCI6ZmFsc2UsImFsdGVybmF0ZVhvciI6ZmFsc2UsImJ1aWxkTW9kZSI6InhvciIsInZlcnRleFJvdXRlIjoibG93ZXIiLCJ2ZXJ0ZXhBbnRpc3RlcCI6ZmFsc2UsInZlcnRleEJvdGhTaWRlcyI6ZmFsc2UsImZyYWN0YWxVcHBlciI6dHJ1ZSwiZnJhY3RhbFJob21icyI6dHJ1ZSwiZnJhY3RhbExldmVsIjozLCJmcmFjdGFsRmxhc2giOmZhbHNlLCJidWlsZEFuZCI6ZmFsc2V9LCJmcmFtZSI6MTIwNSwibGFwIjowLCJyb3V0ZXMiOltbWzAsZmFsc2VdXSxbWzAsZmFsc2VdXSxbWzAsZmFsc2VdXV0sImNhbWVyYXMiOlt7IngiOjEwODgsInkiOjUxMiwic2NhbGUiOjF9LHsieCI6MTAyMy41LCJ5Ijo1NzYsInNjYWxlIjpudWxsfV0sInNjcm9sbFRvcCI6MjE0LCJwaGFzZSI6eyJmYWN0b3IiOjAsInBhZ2UiOjF9fQ" id="hubFractalSceneLink" data-frame="1205" class="menu-btn main-engine" data-en="Fractal Pendulum" data-ru="Фрактальный Маятник" title="Открыть в Хабе: фрактальный Маятник уровня 3, кадр 1205">Фрактальный Маятник</a>
         <a href="Zerkalius-treugolnik.html" class="menu-btn main-engine" data-en="Triangle" data-ru="Треугольник">Треугольник</a>
         <!-- v0.042: Зазеркалиус — вторая главная кнопка, под Треугольником (слово пользователя «под треугольник»); прежде — в Черновиках -->
         <a href="zazerkalius/Zerkalius-zazerkalius.html" class="menu-btn main-engine" data-en="Zazerkalius" data-ru="Зазеркалиус">Зазеркалиус</a>

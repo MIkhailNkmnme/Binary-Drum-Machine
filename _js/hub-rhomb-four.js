@@ -1,9 +1,12 @@
 (() => {
   'use strict';
-  /* Слои Хаба v0.067 · общая библиотека кадров */
+  /* Слои Хаба v0.068 · общая библиотека кадров */
   const rhomb = document.getElementById('hubRhombSceneFrame');
   const triangle = document.getElementById('hubTriangleLayerFrame');
   const sceneLink = document.getElementById('hubRhombSceneLink');
+  const fractalLink = document.getElementById('hubFractalSceneLink');
+  const fractalButton = document.getElementById('hubFractalPreset');
+  let fractalActive = false;
   const buttons = [...document.querySelectorAll('#hubSceneButtons [data-hub-scene]')];
   const panel = document.getElementById('hubLayersPanel'), toggle = document.getElementById('hubLayersToggle');
   const rows = document.getElementById('hubLayerRows'), lengths = document.getElementById('hubTriangleLengths');
@@ -14,13 +17,14 @@
   const blendModes = {transparent:'Прозрачное',xor:'XOR',xnor:'XNOR',and:'AND',or:'OR'};
   const messageOrigin = location.protocol === 'file:' ? 'null' : location.origin;
   const targetOrigin = messageOrigin === 'null' ? '*' : messageOrigin;
-  const state = {order:['rhomb','triangle','compare'], layers:{rhomb:{enabled:true,alpha:1},triangle:{enabled:false,alpha:.55},compare:{enabled:false,alpha:.55}}, length:'2', blend:'transparent'};
+  const state = {order:['rhomb','triangle','compare'], layers:{rhomb:{enabled:true,alpha:1},triangle:{enabled:false,alpha:.55},compare:{enabled:false,alpha:.55}}, length:'2', blend:'transparent', preset:''};
   let playing = false, zen = false;
   let cropShortcutAvailable = false;
   let bundle = null, triangleReady = false, compareQueue = Promise.resolve(), triangleSettings = null;
   try {
     const saved = JSON.parse(localStorage.getItem(key));
     if (saved) {
+      if (saved.preset === 'fractal') state.preset = 'fractal';
       if (Object.hasOwn(blendModes,saved.blend)) state.blend = saved.blend;
       for (const id of Object.keys(names)) {
         state.layers[id].enabled = saved.layers?.[id]?.enabled === true;
@@ -31,16 +35,20 @@
       if (['1','1.5','2','4','8','unlimited'].includes(saved.length)) state.length = saved.length;
     } else state.layers.compare.enabled = localStorage.getItem('zerk_hub_rhomb_triangles') === 'on';
   } catch { /* Optional preferences. */ }
-  if (new URLSearchParams(location.search).has('scene')) {state.layers.rhomb.enabled=false;state.layers.compare.enabled=true;}
+  if (new URLSearchParams(location.search).has('scene')) {state.preset='';state.layers.rhomb.enabled=false;state.layers.compare.enabled=true;}
+  if (new URLSearchParams(location.search).get('preset') === 'fractal') {state.preset='fractal';state.layers.rhomb.enabled=true;state.layers.triangle.enabled=state.layers.compare.enabled=false;}
+  fractalActive = state.preset === 'fractal';
   function save() { try { localStorage.setItem(key,JSON.stringify(state)); } catch { /* Optional preferences. */ } }
   function send(view,message,transfer=[]) { if(view.hasAttribute('src')) view.contentWindow?.postMessage(message,targetOrigin,transfer); }
   function sourceUrl(feed=false) {
-    const url=new URL(sceneLink.href); url.searchParams.set('hub','scene'); url.searchParams.set('v','210');
+    const fractal = !feed && state.preset === 'fractal';
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','211');
+    if(fractal) url.searchParams.set('preset','fractal');
     if(feed) url.searchParams.set('triangleLayer','1');
     else {
-      url.searchParams.set('startFrame','500');
+      url.searchParams.set('startFrame',fractal ? fractalLink.dataset.frame : '500');
       const reference = new URLSearchParams(location.search).get('referenceFrame');
-      if(reference) url.searchParams.set('referenceFrame',reference);
+      if(reference && !fractal) url.searchParams.set('referenceFrame',reference);
     }
     return url.href;
   }
@@ -73,7 +81,7 @@
     } catch { return null; }
   }
   function captureScene() {
-    const scene = {version:1, order:state.order.slice(), layers:{}, length:state.length, blend:state.blend,
+    const scene = {version:1, order:state.order.slice(), layers:{}, length:state.length, blend:state.blend, preset:state.preset,
       compareSettings:window.HubTrianglePlayback.captureSettings()};
     for (const id of Object.keys(names)) scene.layers[id] = {...state.layers[id]};
     const settings = storedTriangleSettings();
@@ -92,7 +100,7 @@
       layers[id] = {enabled:layer.enabled, alpha:layer.alpha};
     }
     if (scene.blend !== undefined && !Object.hasOwn(blendModes,scene.blend)) throw new Error("Неизвестный способ наложения Хаба");
-    const restored = {version:1, order:scene.order.slice(), layers, length:scene.length, blend:scene.blend ?? "transparent",
+    const restored = {version:1, order:scene.order.slice(), layers, length:scene.length, blend:scene.blend ?? "transparent", preset:scene.preset === 'fractal' ? 'fractal' : '',
       compareSettings:window.HubTrianglePlayback.validateSettings(scene.compareSettings)};
     if (Object.hasOwn(scene,'triangleSettings')) restored.triangleSettings = cloneTriangleSettings(scene.triangleSettings);
     return restored;
@@ -101,7 +109,7 @@
     // Validate the entire parent payload before changing controls or persistence.
     const restored = validateScene(scene);
     cancelBundle();
-    state.order = restored.order; state.layers = restored.layers; state.length = restored.length; state.blend = restored.blend;
+    state.order = restored.order; state.layers = restored.layers; state.length = restored.length; state.blend = restored.blend; state.preset = restored.preset; fractalActive = state.preset === 'fractal';
     if (restored.triangleSettings) {
       triangleSettings = restored.triangleSettings;
       try { localStorage.setItem('zerk_hub_triangle_scene_settings',JSON.stringify(triangleSettings)); } catch {}
@@ -238,7 +246,8 @@
     document.getElementById('hubFourFrame').hidden=true;
     if(!rhomb.hasAttribute('src'))rhomb.src=sourceUrl();
     if(state.layers.triangle.enabled&&!triangle.hasAttribute('src'))triangle.src=sourceUrl(true);
-    for(const button of buttons)button.setAttribute('aria-pressed',String(state.layers[button.dataset.hubScene].enabled));
+    for(const button of buttons)button.setAttribute('aria-pressed',String(state.layers[button.dataset.hubScene].enabled && (button.dataset.hubScene !== 'rhomb' || !fractalActive)));
+    fractalButton.setAttribute('aria-pressed',String(state.layers.rhomb.enabled && fractalActive));
     const multiple = Object.values(state.layers).filter(layer=>layer.enabled).length > 1;
     blendMenu.hidden = !multiple;
     if (!multiple) blendMenu.open = false;
@@ -256,7 +265,20 @@
     send(rhomb,{type:'zerk-hub-rhomb-scene',active:true,triangles:state.layers.compare.enabled,layers:state.layers,order:state.order,blend:state.blend});
     syncPlayback();
   }
-  for(const button of buttons)button.addEventListener('click',()=>changeLayer(button.dataset.hubScene));
+  function selectPreset(preset) {
+    if (state.preset === preset) { changeLayer('rhomb'); return; }
+    cancelBundle(); state.preset=preset; fractalActive=preset==='fractal';
+    state.layers.rhomb.enabled=true; state.layers.triangle.enabled=state.layers.compare.enabled=false;
+    rhomb.src=sourceUrl(); sync(); save();
+  }
+  for(const button of buttons)button.addEventListener('click',()=>button.dataset.hubScene==='rhomb' && state.preset ? selectPreset('') : changeLayer(button.dataset.hubScene));
+  fractalButton.addEventListener('click',()=>selectPreset('fractal'));
+  fractalLink.addEventListener('click',event=>{
+    if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
+    event.preventDefault();
+    if(state.preset==='fractal'){state.layers.rhomb.enabled=true;sync();save();}
+    else selectPreset('fractal');
+  });
   for (const button of blendMenu.querySelectorAll('[data-layer-blend]')) button.addEventListener('click',()=>{
     state.blend=button.dataset.layerBlend; blendMenu.open=false; sync(); save(); blendMenu.querySelector('summary').focus();
   });
@@ -378,6 +400,7 @@
       if(bundle?.request===event.data.request)failBundle(bundle,new Error(event.data.message));return;
     }
     if(event.source!==rhomb.contentWindow)return;
+    if(event.data?.type==='zerk-hub-fractal-state'){fractalActive=event.data.active===true;fractalButton.setAttribute('aria-pressed',String(state.layers.rhomb.enabled&&fractalActive));buttons.find(button=>button.dataset.hubScene==='rhomb')?.setAttribute('aria-pressed',String(state.layers.rhomb.enabled&&!fractalActive));return;}
     if(event.data?.type==='zerk-hub-phase-view') { document.body.classList.toggle('hubPhaseView',event.data.open===true); return; }
     if(event.data?.type==='zerk-hub-zoom-value') {
       if (typeof event.data.label !== 'string' || !/^\d+\/[1-9]\d*$/.test(event.data.label)) return;

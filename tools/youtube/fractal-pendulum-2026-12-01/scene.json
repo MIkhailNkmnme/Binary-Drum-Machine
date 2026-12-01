@@ -1,0 +1,196 @@
+{
+  "version": 2,
+  "settings": {
+    "rows": 2048,
+    "factor": 2,
+    "step": 1,
+    "speed": 40,
+    "verticalMotion": "off",
+    "halves": {
+      "x": "together",
+      "y": "together"
+    },
+    "horizontalMotion": "sync",
+    "heightFactor": 2,
+    "widthFraction": {
+      "numerator": 3,
+      "denominator": 2,
+      "subtractOne": false
+    },
+    "heightFraction": {
+      "numerator": 3,
+      "denominator": 2,
+      "subtractOne": false
+    },
+    "jointRoute": "cw",
+    "rememberedModes": {
+      "x": "sync",
+      "y": "pendulum"
+    },
+    "combination": "off",
+    "flipSecond": false,
+    "patternArea": "sides",
+    "patternPalette": [
+      "#ff0000",
+      "#36352d"
+    ],
+    "patternThirdMode": false,
+    "patternFourthMode": false,
+    "patternAxisColor": "#c3b106",
+    "patternFourthColor": "#ff8c80",
+    "axisSearch": {
+      "minimum": 16,
+      "kinds": 7,
+      "directions": 7
+    },
+    "sequenceSearch": {
+      "enabled": false,
+      "mode": "all",
+      "inverse": false,
+      "reverse": false,
+      "half": false,
+      "rowReverseMask": false,
+      "skipSpaces": false,
+      "dense": false,
+      "everyFrame": false,
+      "rows": null
+    },
+    "adjacentFillColor": "#000000",
+    "bitPalette": [
+      "#21627e",
+      "#e1f2ec"
+    ],
+    "areaFillThreshold": 11,
+    "areaFillPalette": "mono",
+    "transitionPalette": [
+      "#a55383",
+      "#ffe184"
+    ],
+    "patternSkipRows": 9,
+    "transitionLevels": 2,
+    "cellContourBits": 3,
+    "contourFillBits": 3,
+    "contourFillColors": 15,
+    "contourFillOnly": false,
+    "contourPaletteOpen": false,
+    "contourPalette": [
+      "#a00c18",
+      "#15772d",
+      "#173fac",
+      "#292929"
+    ],
+    "showDiagonalFill": false,
+    "diagonalPalette": [
+      "#246482",
+      "#99601b"
+    ],
+    "fieldBackground": "black",
+    "showVertexFlash": false,
+    "showVertexOutline": false,
+    "showFractalFrames": false,
+    "strobeEnabled": false,
+    "strobeBits": true,
+    "strobePaint": true,
+    "strobeNumerator": 1,
+    "strobeDenominator": 1,
+    "allowReducedZoom": false,
+    "plainReducedZoom": false,
+    "showOverview": false,
+    "showBitDigits": false,
+    "showBitContours": false,
+    "showCellContours": false,
+    "showContourFill": false,
+    "gifFullCycle": false,
+    "gifRange": [
+      0,
+      4095
+    ],
+    "videoGuides": [],
+    "gifCrop": {
+      "enabled": false,
+      "locked": false,
+      "area": null,
+      "format": ""
+    },
+    "coinGifCrop": {
+      "enabled": false,
+      "locked": false,
+      "area": null,
+      "format": ""
+    },
+    "wrap": false,
+    "wrapY": false,
+    "joinLeft": false,
+    "joinRight": false,
+    "reverseAtContact": false,
+    "markRepeats": false,
+    "patternColors": true,
+    "patternOnly": false,
+    "patternTransitions": false,
+    "largeAreaFill": false,
+    "showFrameInfo": false,
+    "patternExcludeTop": false,
+    "patternSideColumns": false,
+    "adjacentFill": false,
+    "searchAxes": false,
+    "cornerPhases": false,
+    "cornerGrid": false,
+    "counterStep": false,
+    "square": false,
+    "coinSquare": false,
+    "triangleOnly": false,
+    "triangleSide": "both",
+    "singleMiddleRow": false,
+    "lowerPairXor": true,
+    "zeroBottomTip": false,
+    "alternateXor": false,
+    "buildMode": "xor",
+    "vertexRoute": "lower",
+    "vertexAntistep": false,
+    "vertexBothSides": false,
+    "fractalUpper": true,
+    "fractalRhombs": true,
+    "fractalLevel": 3,
+    "fractalFlash": false,
+    "buildAnd": false
+  },
+  "frame": 1205,
+  "lap": 0,
+  "routes": [
+    [
+      [
+        0,
+        false
+      ]
+    ],
+    [
+      [
+        0,
+        false
+      ]
+    ],
+    [
+      [
+        0,
+        false
+      ]
+    ]
+  ],
+  "cameras": [
+    {
+      "x": 1088,
+      "y": 512,
+      "scale": 1
+    },
+    {
+      "x": 1023.5,
+      "y": 576,
+      "scale": null
+    }
+  ],
+  "scrollTop": 214,
+  "phase": {
+    "factor": 0,
+    "page": 1
+  }
+}

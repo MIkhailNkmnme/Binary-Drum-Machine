@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.210 */
+/* Ромбовый Маятник v0.211 */
 (() => {
   "use strict";
 
@@ -226,7 +226,7 @@
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
     fractalUpper: false, fractalRhombs: false, fractalLevel: 1, fractalFlash: false};
   const overviewContext = !hubFour ? overviewCanvas?.getContext("2d") : null;
-  const storageKey = hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? "zerk_hub_rhomb_scene_settings" : "zerk_mayatnik_rhomb";
+  const storageKey = hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
   const reloadKey = "zerk_mayatnik_rhomb_reload";
   const mainTab = pairwiseLowerByDefault && window.parent === window && !assemblyFormat;
   const frameLibraryControls = byId("romb-frame-library-controls");
@@ -236,6 +236,7 @@
   const hubStepKey = "zerk_hub_four_step";
   const hubPlayButtons = hubFour ? [[-1, byId("romb-hub-play-back")], [1, byId("romb-hub-play-forward")]] : [];
   let hubRenderer, hubActive = false, hubAxes = false, hubVertical = false;
+  let sentFractalState = null;
   let hubTriangles = false, triangleBitmap = null, triangleViewport = null, sentHubPlaying = null;
   let sentCropShortcut = null;
   let rhombTriangleBitmap = null, feedBusy = false, feedDirty = false, feedRequest = null;
@@ -1043,6 +1044,10 @@
   }
 
   function syncEdgeButtons() {
+    if (hubScene && !hubTriangleFeed && sentFractalState !== options.fractalUpper) {
+      sentFractalState=options.fractalUpper;
+      window.parent.postMessage({type:"zerk-hub-fractal-state",active:options.fractalUpper},hubTargetOrigin);
+    }
     frameLabel.hidden = !options.showFrameInfo;
     byId("romb-frame-info-toggle")?.setAttribute("aria-pressed", String(options.showFrameInfo));
     areaFillButton?.setAttribute("aria-pressed", String(options.largeAreaFill));
@@ -6057,7 +6062,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "210");
+      url.searchParams.set("v", "211");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, lossless:video && exact?.lossless === true, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -7957,7 +7962,7 @@
       view.scale = fittedPixelScale({width:Math.max(1,rect.width-40),height:Math.max(1,Math.min(rect.height,innerHeight)-80)},view,area);
       liveInsetBounds(); syncEdgeButtons(); syncVideoFormatControls(); save(); redraw();
     });
-    groups.append(byId("romb-axis-search-controls"),byId("romb-sequence-controls"),byId("romb-strobe-group"), recordingGroup);
+    groups.append(byId("romb-axis-search-controls"),byId("romb-sequence-controls"),byId("romb-strobe-group"), fractalGroup, recordingGroup);
     mountSelectPicker(groups, '[data-romb-picker="romb-sequence-mode"]', byId("romb-sequence-mode"), "Направление поиска");
     if (hasFrameLibrary) groups.append(frameLibraryControls);
     const shareGroup = hasFrameLibrary ? frameLibraryControls : groups.querySelector('[data-romb-group="view"]');
