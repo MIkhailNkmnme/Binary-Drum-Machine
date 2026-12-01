@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.232 */
+/* Ромбовый Маятник v0.233 */
 (() => {
   "use strict";
 
@@ -135,8 +135,11 @@
   let shownScaleLabel = "1/1", sentScaleLabel = "";
   const fractalFramesButton = byId("romb-fractal-frames");
   const fractalTierColorsButton = byId("romb-fractal-tier-colors");
-  const fractalMirrorButton = byId("romb-fractal-mirror-down");
-  let fractalMirrorDown = false;
+  const fractalMirrorFixedButton = byId("romb-fractal-mirror-fixed");
+  const fractalMirrorLiveButton = byId("romb-fractal-mirror-down");
+  const fractalMirrorRuleButton = byId("romb-fractal-mirror-rule");
+  const fractalMirrorRules = {copy: "Копия", xor: "XOR", xnor: "XNOR", and: "AND"};
+  let fractalMirrorMode = "off", fractalMirrorRule = "copy";
   const rowColorsButton = byId("romb-row-colors");
   const vertexFlashButton = byId("romb-vertex-flash");
   const vertexOutlineButton = byId("romb-vertex-outline");
@@ -598,7 +601,9 @@
     showFractalFrames = saved.showFractalFrames !== false;
     alternateRowColors = (saved.alternateRowColors ?? saved.alternateFractalRows) === true;
     alternateFractalTiers = saved.alternateFractalTiers === true;
-    fractalMirrorDown = saved.fractalMirrorDown === true;
+    fractalMirrorMode = ["off", "fixed", "live"].includes(saved.fractalMirrorMode) ? saved.fractalMirrorMode
+      : saved.fractalMirrorDown === true ? "live" : "off";
+    fractalMirrorRule = Object.hasOwn(fractalMirrorRules, saved.fractalMirrorRule) ? saved.fractalMirrorRule : "copy";
     const assembly = saved.selectedAssembly ?? (saved.showSideAssembly === true ? "sides" : "");
     selectedAssembly = !inline && !hubScene && !hubFour && !variantPane && assemblyButtons.some(([id]) => id === assembly) ? assembly : "";
     centerPieces = {...centerDefaults};
@@ -684,7 +689,8 @@
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
-      fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, alternateRowColors, alternateFractalTiers, fractalMirrorDown,
+      fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, alternateRowColors, alternateFractalTiers,
+      fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, centerPieces: {...centerPieces},
       strobeBits, strobePaint, strobeNumerator, strobeDenominator,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
@@ -1228,9 +1234,17 @@
       fractalFlashButton.disabled = fractalFramesButton.disabled = fractalLevelInput.disabled = !options.fractalUpper;
       fractalTierColorsButton.setAttribute("aria-pressed", String(options.fractalUpper && alternateFractalTiers));
       fractalTierColorsButton.disabled = !options.fractalUpper;
-      if (fractalMirrorButton) {
-        fractalMirrorButton.disabled = !options.fractalUpper;
-        fractalMirrorButton.setAttribute("aria-pressed", String(options.fractalUpper && fractalMirrorDown));
+      if (fractalMirrorFixedButton && fractalMirrorLiveButton && fractalMirrorRuleButton) {
+        fractalMirrorFixedButton.disabled = fractalMirrorLiveButton.disabled = !options.fractalUpper;
+        fractalMirrorFixedButton.setAttribute("aria-pressed", String(options.fractalUpper && fractalMirrorMode === "fixed"));
+        fractalMirrorLiveButton.setAttribute("aria-pressed", String(options.fractalUpper && fractalMirrorMode === "live"));
+        fractalMirrorRuleButton.disabled = !options.fractalUpper || fractalMirrorMode !== "live";
+        const name = fractalMirrorRules[fractalMirrorRule];
+        const label = "Операция живого зеркала — " + name;
+        if (fractalMirrorRuleButton.getAttribute("aria-label") !== label) {
+          fractalMirrorRuleButton.querySelector(".gz-nm").textContent = name;
+          fractalMirrorRuleButton.setAttribute("aria-label", label);
+        }
       }
       fractalLevelInput.max = fractalLevelLimit();
       if (fractalLevelInput.valueAsNumber !== fractalLevel()) fractalLevelInput.value = fractalLevel();
@@ -2226,7 +2240,7 @@
   }
 
   function fullFieldBounds(columns = field.W, rows = field.H) {
-    if (options.fractalUpper) rows = fractalMirrorDown ? depth + fractalTileHeight(depth) : Math.min(rows, depth);
+    if (options.fractalUpper) rows = fractalMirrorMode !== "off" ? depth + fractalTileHeight(depth) : Math.min(rows, depth);
     const {start, end} = fieldColumns(columns);
     const origin = fieldRowOrigin(rows);
     return projectBox(start, end, rows - origin, options.square, -origin);
@@ -2712,10 +2726,10 @@
     return transition >= 0 ? transition : layers.adjacent?.has(displayIndex) ? adjacentPattern : -1;
   }
 
-  function createPatternPainter() {
-    const {start, end, origin} = fieldColumns();
+  function createPatternPainter(source = field) {
+    const {start, end, origin} = fieldColumns(source.W);
     return window.MayatnikRhombPatternColors.create(
-      field.W, field.H, start + origin, end + origin,
+      source.W, source.H, start + origin, end + origin,
       {centerThroughCell: true, centerSideColumns: options.patternSideColumns}
     );
   }
@@ -2821,13 +2835,13 @@
     priority[index] = rank + 1;
   }
 
-  function paintCell(output, priority, index, row, displayed, col, bit, color, fillInk, fillOnly, areaInk) {
+  function paintCell(output, priority, index, row, displayed, col, bit, color, fillInk, fillOnly, areaInk, live = true) {
     const cell = row * field.W + col;
-    if (sequenceSearch?.has(field, frame, cell)) {
+    if (live && sequenceSearch?.has(field, frame, cell)) {
       putPaintPixel(output, priority, index, sequenceInks[sequenceSearch.selected(cell) ? 2 : bit], 0);
       return;
     }
-    const repeat = options.markRepeats ? repeatTone(row, col) : 0;
+    const repeat = live && options.markRepeats ? repeatTone(row, col) : 0;
     if (repeat) {
       putPaintPixel(output, priority, index, screenInk(colorWords[bit + repeat], true), 1);
       return;
@@ -2893,20 +2907,21 @@
     if (showBitContours && scale >= contourMinScale) paintBitContours(raster, scale, marks, null, output, viewport);
     const tierHeight = options.fractalUpper && alternateFractalTiers ? fractalTileHeight(depth) : 0;
     if (alternateRowColors || tierHeight) invertRowColors(raster, scale, width, height, output, tierHeight);
-    if (options.fractalUpper && fractalMirrorDown && frame) {
+    if (options.fractalUpper && (fractalMirrorMode === "fixed" || (fractalMirrorMode === "live" && frame))) {
       paintFractalMirrors(raster, scale, width, height, output, priority, marks, fillInk, fillOnly);
     }
   }
 
-  function fractalMirrorDistances(layout) {
+  function fractalMirrorDistances(layout, fixed) {
     const {W, val} = field;
-    const cache = layout.mirrorDistances;
-    if (cache?.frame === frame && cache.field === val) return cache.values;
+    const cacheName = fixed ? "fixedMirrorDistances" : "mirrorDistances";
+    const cache = layout[cacheName];
+    if (cache?.width === W && (fixed || (cache.frame === frame && cache.field === val))) return cache.values;
     const values = cache?.values.length === W * depth / layout.height ? cache.values : new Int16Array(W * depth / layout.height);
     values.fill(W);
     for (let i = 0; i < layout.positions.length; i += 2) {
       const band = layout.positions[i + 1] / layout.height;
-      values[band * W + fractalTileCenter(layout, i)] = 0;
+      values[band * W + (fixed ? layout.positions[i] : fractalTileCenter(layout, i))] = 0;
     }
     // Reflections from one band sample the same source row. The nearest vertex gives their union.
     for (let start = 0; start < values.length; start += W) {
@@ -2914,13 +2929,34 @@
       for (let i = start + 1; i < end; i++) values[i] = Math.min(values[i], values[i - 1] + 1);
       for (let i = end - 2; i >= start; i--) values[i] = Math.min(values[i], values[i + 1] + 1);
     }
-    layout.mirrorDistances = {frame, field: val, values};
+    layout[cacheName] = {width: W, frame, field: fixed ? null : val, values};
     return values;
+  }
+
+  function fixedFractalMirror(layout) {
+    if (layout.fixedMirror?.seed.W !== field.W) {
+      const seed = MAYATNIK.field(field.W, depth, "empty");
+      MAYATNIK.cone(seed, depth - 1, depth);
+      layout.fixedMirror = {seed};
+    }
+    const mirror = layout.fixedMirror;
+    const key = JSON.stringify([options.patternColors, patternArea.value, options.patternSideColumns,
+      options.patternExcludeTop, patternSkipRows, patternThirdMode, options.patternTransitions, transitionLevels]);
+    if (mirror.key !== key) {
+      mirror.marks = options.patternColors ? updatePatternMarks(createPatternPainter(mirror.seed), mirror.seed, 0) : null;
+      mirror.key = key;
+    }
+    return mirror;
   }
 
   function paintFractalMirrors({x, y, bounds}, scale, width, height, output, priority, marks, fillInk, fillOnly) {
     const layout = fractalLayout(), tileHeight = layout.height, {W, val} = field;
-    const distances = fractalMirrorDistances(layout);
+    const fixed = fractalMirrorMode === "fixed";
+    const distances = fractalMirrorDistances(layout, fixed);
+    const reference = fixed ? fixedFractalMirror(layout) : null;
+    const source = reference?.seed.val ?? val;
+    const sourceMarks = fixed ? reference.marks : marks;
+    const sourceFill = fixed && fillInk ? contourFillInk((_row, _column, bit) => cellEdgeShadeByBit(bit), true) : fillInk;
     const left = Math.max(0, Math.floor(x + bounds.left * scale));
     const right = Math.min(width, Math.ceil(x + bounds.right * scale));
     const top = Math.max(0, Math.floor(y + (options.square ? bounds.top : Math.max(bounds.top, tileHeight)) * scale));
@@ -2938,15 +2974,19 @@
         let column = Math.floor(options.square ? (u - v) * diagonal : u);
         if (column < 0 || column >= W) continue;
         let cell = row * W + column;
-        if (scale < 1 && val[cell] < 0 && column + 1 < W && distances[band * W + column + 1] <= localRow) {
+        if (scale < 1 && source[cell] < 0 && column + 1 < W && distances[band * W + column + 1] <= localRow) {
           column++;
           cell++;
         }
-        const bit = val[cell];
+        let bit = source[cell];
         if (bit < 0 || distances[band * W + column] > localRow) continue;
+        if (!fixed && fractalMirrorRule !== "copy") {
+          bit = MAYATNIK.accumulateBit(val[targetRow * W + column] ?? -1, bit, fractalMirrorRule);
+        }
         const index = py * width + px, previous = output[index], rank = priority[index];
         output[index] = priority[index] = 0;
-        paintCell(output, priority, index, row, column, column, bit, patternColor(marks, cell, column, cell, W, W), fillInk, fillOnly);
+        paintCell(output, priority, index, row, column, column, bit,
+          patternColor(sourceMarks, cell, column, cell, W, W), sourceFill, fillOnly, null, !fixed);
         if (output[index]) {
           if ((alternateRowColors && (row & 1) !== 0) !== (alternateFractalTiers && (band & 1) !== 0)) output[index] ^= 0x00ffffff;
         } else {
@@ -3268,20 +3308,21 @@
     if(options.searchAxes) axisSearchCount.textContent="Найдено: 0";
   }
 
-  function updatePatternMarks(painter) {
-    const firstRow = options.patternExcludeTop ? Math.min(field.H, firstPaintedRow + patternSkipRows) : 0;
+  function updatePatternMarks(painter, source = field, paintedTop = firstPaintedRow) {
+    const live = source === field;
+    const firstRow = options.patternExcludeTop ? Math.min(source.H, paintedTop + patternSkipRows) : 0;
     const mode = patternArea?.value ?? "patterns";
-    const area = painter.update(field.val, mode, firstRow, {...axisSearch,enabled:options.searchAxes});
+    const area = painter.update(source.val, mode, firstRow, {...axisSearch,enabled:live && options.searchAxes});
     if(painter===patternPainter && options.searchAxes) axisSearchCount.textContent="Найдено: "+formatter.format(painter.foundAxes.length);
     if(!options.patternColors) return {area:null,axis:null,transitions:null};
-    const axis = patternThirdMode ? painter.axisContactsAfterGaps(field.val, firstRow, mode) : null;
+    const axis = patternThirdMode ? painter.axisContactsAfterGaps(source.val, firstRow, mode) : null;
     if (!options.patternTransitions) return {area, axis, transitions: null};
     let repeatMarked;
-    if (options.markRepeats) {
+    if (live && options.markRepeats) {
       renderRhombs = sourceRhombs();
       repeatMarked = (row, column) => repeatTone(row, column) !== 0;
     }
-    return {area, axis, transitions: painter.symmetricTransitions(field.val, mode, firstRow, repeatMarked, transitionLevels)};
+    return {area, axis, transitions: painter.symmetricTransitions(source.val, mode, firstRow, repeatMarked, transitionLevels)};
   }
 
   function fitOverview(bounds, maxWidth, maxHeight) {
@@ -3804,7 +3845,9 @@
     if (!fillOnly && showBitDigits && scale >= digitMinScale) paintFieldDigits(raster, scale);
     context.putImageData(pixels, 0, 0);
     if (!fillOnly) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
-    if (!fillOnly && options.fractalUpper && showFractalFrames && frame) paintFractalFrames(raster, scale, ratio);
+    if (!fillOnly && options.fractalUpper && showFractalFrames && (frame || fractalMirrorMode === "fixed")) {
+      paintFractalFrames(raster, scale, ratio);
+    }
     triangleViewport = {x, y, scale, width: w, height: h};
     paintTriangleLayer(context);
     const phases = options.cornerPhases && !view.gifCrop.enabled;
@@ -4141,7 +4184,8 @@
 
   function fractalPaths(layout) {
     const {positions, height} = layout;
-    const key = `${Math.max(0, frame - 1)}/${fractalMirrorDown}`;
+    const liveMirror = fractalMirrorMode === "live";
+    const key = `${Math.max(0, frame - 1)}/${liveMirror}`;
     if (layout.pathsCache?.key !== key) {
       const paths = [new Path2D(), new Path2D(), new Path2D()];
       for (let i = 0; i < positions.length; i += 2) {
@@ -4149,7 +4193,7 @@
         const top = positions[i + 1];
         const polygon = fractalPassPolygon(fractalTileCenter(layout, i), top, height);
         traceOutline(paths[side], polygon);
-        if (fractalMirrorDown) traceOutline(paths[side], polygon.map(([x, y]) => [x, 2 * (top + height) - y]));
+        if (liveMirror) traceFractalReflection(paths[side], polygon, top + height);
       }
       layout.pathsCache = {key, paths};
     }
@@ -4157,11 +4201,29 @@
     return layout.pathsCache.paths;
   }
 
+  function traceFractalReflection(path, polygon, base) {
+    traceOutline(path, polygon.map(([x, y]) => [x, 2 * base - y]));
+  }
+
+  function fixedFractalPath(layout) {
+    if (!layout.fixedMirrorPath) {
+      const path = new Path2D();
+      const {positions, height} = layout;
+      for (let i = 0; i < positions.length; i += 2) {
+        const top = positions[i + 1];
+        traceFractalReflection(path, fractalPassPolygon(positions[i], top, height), top + height);
+      }
+      layout.fixedMirrorPath = path;
+    }
+    return layout.fixedMirrorPath;
+  }
+
   function paintFractalFrames({x, y}, scale, ratio) {
     const layout = fractalLayout();
     const {width, height} = canvas;
-    const paths = fractalPaths(layout);
-    const geometry = [x, y, scale, ratio, width, height, options.square, layout.pathsKey].join("/");
+    const upperPaths = frame ? fractalPaths(layout) : [];
+    const paths = fractalMirrorMode === "fixed" ? [...upperPaths, fixedFractalPath(layout)] : upperPaths;
+    const geometry = [x, y, scale, ratio, width, height, options.square, frame ? layout.pathsKey : "initial", fractalMirrorMode].join("/");
     // One boundary per peer; the uppermost boundary stays fixed, including on rewind.
     if (layout.framesGeometry !== geometry) {
       fractalFramesCanvas ??= document.createElement("canvas");
@@ -4699,7 +4761,7 @@
     }
     context.lineWidth = ratio;
     context.strokeStyle = styles.getPropertyValue("--romb-border").trim();
-    const rows = options.fractalUpper && fractalMirrorDown ? depth + fractalTileHeight(depth) : H;
+    const rows = options.fractalUpper && fractalMirrorMode !== "off" ? depth + fractalTileHeight(depth) : H;
     context.strokeRect(x + start * scale, y, (end - start) * scale, rows * scale);
     if(options.searchAxes && painter?.foundAxes.length) {
       context.save();context.globalAlpha=.35;context.setLineDash([3*ratio,3*ratio]);context.beginPath();
@@ -7425,8 +7487,12 @@
     place(top, size.closest(".romb-size-group"), byId("romb-view-group") || enter,
       byId("romb-field-view-group"), exit, pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
-      byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup);
-    place(display, byId("romb-paint-group"), byId("romb-palette-group"), byId("romb-strobe-group"), byId("romb-gif-controls"));
+      byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup,
+      byId("romb-assembly-group"), byId("romb-live-controls"));
+    const placed = new Set(placements.map(({element}) => element));
+    for (const group of byId("romb-controls").querySelectorAll(":scope > [data-romb-group]")) {
+      if (!placed.has(group)) place(display, group);
+    }
     if (!mainTab) {
       place(playback, play.closest(".romb-run-steps"));
       place(timeline, frameControl);
@@ -7762,10 +7828,20 @@
     save();
     redraw();
   });
-  fractalMirrorButton?.addEventListener("click", () => {
-    fractalMirrorDown = !fractalMirrorDown;
-    if (!view.gifCrop.locked) view.gifCrop.area = null;
-    updateViewBounds();
+  for (const [button, mode] of [[fractalMirrorFixedButton, "fixed"], [fractalMirrorLiveButton, "live"]]) {
+    button?.addEventListener("click", () => {
+      fractalMirrorMode = fractalMirrorMode === mode ? "off" : mode;
+      fractalFlashFrame = -1;
+      if (!view.gifCrop.locked) view.gifCrop.area = null;
+      updateViewBounds();
+      syncEdgeButtons();
+      save();
+      redraw();
+    });
+  }
+  fractalMirrorRuleButton?.addEventListener("click", () => {
+    const rules = Object.keys(fractalMirrorRules);
+    fractalMirrorRule = rules[(rules.indexOf(fractalMirrorRule) + 1) % rules.length];
     syncEdgeButtons();
     save();
     redraw();
