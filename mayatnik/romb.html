@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.207</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.208</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -32,13 +32,14 @@
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=002"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=022"></script>
+  <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=092"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
   <script defer src="../_js/zerkalius-watermark.js?v=009"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=207"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=208"></script>
   <style>
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
@@ -1292,7 +1293,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.207</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.208</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1317,6 +1318,13 @@
       </div>
       <div class="romb-control-group romb-paint-group" data-romb-group="paint" id="romb-paint-group" role="group" aria-label="Раскраска">
         <div class="romb-group-title" data-icon="◈">Раскраска</div>
+        <div id="romb-color-presets">
+          <select id="romb-color-preset" aria-label="Пресет раскраски" hidden><option value="" disabled selected>Своя раскраска</option></select>
+          <details class="romb-route-picker" data-romb-picker="romb-color-preset" data-fixed-label="Пресеты">
+            <summary class="gz-hx" title="Восемь пресетов раскраски" aria-label="Пресеты раскраски"><span class="gz-nm">Пресеты</span><span class="gz-ic" aria-hidden="true">⌄</span></summary>
+            <div class="romb-route-options" role="group" aria-label="Восемь пресетов раскраски"></div>
+          </details>
+        </div>
         <button type="button" class="gz-hx" id="romb-mark-repeats" aria-pressed="false" title="Отметить совпадающие блоки в ромбах и копии при склейке" aria-label="Выделить повторы">
           <span class="gz-ic" aria-hidden="true">▦</span><span class="gz-nm">Повторы</span>
         </button>

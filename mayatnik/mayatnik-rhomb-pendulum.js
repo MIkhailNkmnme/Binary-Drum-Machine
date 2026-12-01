@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.207 */
+/* Ромбовый Маятник v0.208 */
 (() => {
   "use strict";
 
@@ -133,6 +133,12 @@
   const vertexOrders = {ordinary: [0], cw: [0, 1, 3, 2], ccw: [0, 2, 3, 1], lower: [1, 2]};
   const triangleVertexOrders = {cw: [0, 1, 2], ccw: [0, 2, 1]};
   const patternPalette = byId("romb-pattern-palette");
+  const colorPreset = byId("romb-color-preset");
+  const colorPresets = window.MayatnikRhombColorPresets;
+  for(const preset of colorPresets) {
+    const option=document.createElement("option");option.value=preset.id;option.textContent=preset.name;
+    option.title=preset.description;colorPreset.append(option);
+  }
   const patternMode = byId("romb-pattern-mode");
   const patternBasicButton = byId("romb-pattern-colors");
   const patternThirdButton = byId("romb-pattern-colors-three");
@@ -4608,6 +4614,9 @@
   }
 
   function syncSelectPickers(active) {
+    const coloring=currentSettings();
+    colorPreset.value=colorPresets.find(preset=>Object.entries(preset.settings).every(
+      ([key,value])=>JSON.stringify(coloring[key])===JSON.stringify(value)))?.id ?? "";
     for (const entry of selectPickers) {
       const {picker, summary, choices, select, title} = entry;
       const option = select.selectedOptions[0];
@@ -4748,13 +4757,14 @@
     const position = mountPickerPopup(picker, summary, list, {fieldTarget: container === root ? fieldStage : combinedCanvas});
     const editFraction = form ? mountFractionEditor(picker, summary, form, axis, position) : null;
     const availableOptions = Array.from(select.options).filter(option =>
-      !(hubScene && select === size) || [1024,2048,4096].includes(Number(option.value)));
+      (select!==colorPreset || option.value!=="") &&
+      (!(hubScene && select === size) || [1024,2048,4096].includes(Number(option.value))));
     const choices = availableOptions.map(option => {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "gz-hx";
       button.value = option.value;
-      button.title = option.textContent;
+      button.title = option.title || option.textContent;
       const label = document.createElement("span");
       label.className = "gz-nm";
       label.textContent = option.textContent;
@@ -4796,12 +4806,12 @@
         pauseForPicker();
         picker.open = true;
         picker.addEventListener("toggle", () => {
-          choices.find(choice => choice.value === select.value)?.focus({preventScroll: true});
+          (choices.find(choice => choice.value === select.value) ?? choices[0])?.focus({preventScroll: true});
         }, {once: true});
         return;
       }
       const index = choices.indexOf(document.activeElement);
-      const next = index < 0 ? choices.find(choice => choice.value === select.value)
+      const next = index < 0 ? (choices.find(choice => choice.value === select.value) ?? choices[0])
         : choices[(index + direction + choices.length) % choices.length];
       next?.focus();
     });
@@ -4831,6 +4841,7 @@
       [width, "Ширина поля", value => chooseFieldDimension("x", value)],
       [jointRoute, "Общий маршрут"], [heightFactor, "Высота поля", value => chooseFieldDimension("y", value)],
       [areaFillPalette, "Палитра областей"], [patternArea, "Область раскраски"],
+      [colorPreset, "Пресеты раскраски", applyColorPreset],
     ]) {
       if (select) mountSelectPicker(container, '[data-romb-picker="' + select.id + '"]', select, title, change);
     }
@@ -5023,6 +5034,7 @@
     controls.querySelector("#romb-area-fill-controls")?.remove();
     controls.querySelector("#romb-adjacent-fill-controls")?.remove();
     controls.querySelector("#romb-axis-search-controls")?.remove();
+    controls.querySelector("#romb-color-presets")?.remove();
     controls.querySelector("#romb-compare-variants")?.remove();
     controls.querySelector(".romb-zoom-group")?.remove();
     controls.querySelector("#romb-field-view-group")?.remove();
@@ -6061,7 +6073,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "207");
+      url.searchParams.set("v", "208");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, lossless:video && exact?.lossless === true, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -7456,6 +7468,34 @@
   }
   if (patternArea) bindNativePickerPause(patternArea);
   bindNativePickerPause(combineMode);
+  function applyColorPreset(id) {
+    const preset=colorPresets.find(item=>item.id===id);
+    if(!preset) return;
+    const settings=preset.settings;
+    for(const [key,value] of Object.entries(settings)) {
+      if(Object.hasOwn(options,key) && typeof value==="boolean") options[key]=value;
+    }
+    patternArea.value=settings.patternArea;
+    patternThirdMode=settings.patternThirdMode;patternFourthMode=settings.patternFourthMode;
+    for(const [inputs,tones] of [[patternColors,settings.patternPalette],[bitPalette,settings.bitPalette],
+      [transitionPalette,settings.transitionPalette],[diagonalPalette,settings.diagonalPalette],[contourPalette,settings.contourPalette]]) {
+      inputs.forEach((input,index)=>{input.value=tones[index];});
+    }
+    patternAxisColor.value=settings.patternAxisColor;patternFourthColor.value=settings.patternFourthColor;
+    adjacentFillColor.value=settings.adjacentFillColor;
+    showBitContours=settings.showBitContours;showCellContours=settings.showCellContours;
+    showContourFill=settings.showContourFill;showDiagonalFill=settings.showDiagonalFill;
+    cellContourBits=settings.cellContourBits;contourFillBits=settings.contourFillBits;
+    contourFillColors=settings.contourFillColors;contourFillOnly=settings.contourFillOnly;
+    patternSkipRows=settings.patternSkipRows;patternSkipRowsInput.value=patternSkipRows;
+    transitionLevels=settings.transitionLevels;transitionLevelsInput.value=transitionLevels;
+    areaFillThreshold=settings.areaFillThreshold;areaFillMin.value=areaFillThreshold;
+    areaFillPalette.value=settings.areaFillPalette;
+    patternPainter=patternMarks=null;areaFillPainter?.clear();colorKey=null;
+    syncBitColors();applyPatternSettings();
+  }
+  colorPreset.addEventListener("change",()=>applyColorPreset(colorPreset.value));
+
   function applyPatternSettings() {
     patternMarks = null;
     syncEdgeButtons();
@@ -7511,7 +7551,7 @@
   areaFillMin?.addEventListener("change", () => {
     if (Number.isSafeInteger(areaFillMin.valueAsNumber) && areaFillMin.valueAsNumber >= 0) areaFillThreshold = areaFillMin.valueAsNumber;
     areaFillMin.value = areaFillThreshold;
-    save(); redraw();
+    syncEdgeButtons(); save(); redraw();
   });
   areaFillPalette?.addEventListener("change", () => { syncEdgeButtons(); save(); redraw(); });
   transitionLevelsInput?.addEventListener("change", () => {
@@ -7896,6 +7936,7 @@
     hubPaint.append(...byId("romb-paint-group").querySelectorAll(":scope > :not(.romb-group-title)"), byId("romb-area-fill-controls"), byId("romb-adjacent-fill-controls"));
     splitPaintPalette(groups);
     mountSelectPicker(groups, '[data-romb-picker="romb-pattern-area"]', patternArea, "Область раскраски");
+    mountSelectPicker(groups, '[data-romb-picker="romb-color-preset"]', colorPreset, "Пресеты раскраски", applyColorPreset);
     mountSelectPicker(groups, '[data-romb-picker="romb-area-fill-palette"]', areaFillPalette, "Палитра областей");
     groups.querySelector('[data-romb-group="delay"]')?.remove();
     controls.classList.add("romb-shared-transport");
