@@ -1,14 +1,16 @@
-/* Группы слоёв и переключатели Треугъ v0.003 */
-#hubTriangleMenu{min-width:0}
-#hubTriangleMenu summary{list-style:none}
-#hubTriangleMenu summary::-webkit-details-marker{display:none}
-.hubTriangleChoices{display:flex;justify-content:center;gap:2px;padding-top:2px}
-#hubTriangleMenu:not([open]) .hubTriangleChoices{display:none}
-.hubTriangleChoices button{position:relative;isolation:isolate;flex:none;width:38px;height:38px;padding:0;border:0;
-  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:#101a24;color:#b8dff1;font:14px/1 "Segoe UI",sans-serif;cursor:pointer}
-.hubTriangleChoices svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:currentColor;z-index:-1;pointer-events:none}
-.hubTriangleChoices button:is(:hover,:focus-visible,[aria-pressed=true]){background:#203844;color:#8ef0f6}
-.hubTriangleChoices button[aria-pressed=true] svg{stroke-width:1.8}
+/* Поле 2M и цветные переключатели Треугъ v0.004 */
+#hubTriangleMenu{position:relative;min-width:0;container-type:inline-size}
+#hubTriangleMenu .hubSceneButton{cursor:default}
+.hubTriangleChoices{position:absolute;inset:39% 0 0;display:grid;grid-template-columns:38% 24% 38%}
+.hubTriangleChoices button{position:relative;appearance:none;min-width:0;padding:0;border:0;background:transparent;cursor:pointer}
+.hubTriangleChoices button::before{content:"";position:absolute;left:var(--mark-x,50%);top:var(--mark-y,20%);z-index:1;
+  width:clamp(5px,9cqi,9px);aspect-ratio:1;box-sizing:border-box;transform:translate(-50%,-50%) rotate(45deg);
+  background:var(--field-color);border:1px solid #7597ab;opacity:.74}
+.hubTriangleChoices [data-hub-aligned-field="1"]{--field-color:#58b7ff;--mark-x:95%}
+.hubTriangleChoices [data-hub-aligned-field="3"]{--field-color:#030406;--mark-y:60%}
+.hubTriangleChoices [data-hub-aligned-field="2"]{--field-color:#fff;--mark-x:5%}
+.hubTriangleChoices button[aria-pressed=true]::before{opacity:1;border-color:#edffff;box-shadow:0 0 0 1px #4aa8bc}
+.hubTriangleChoices button:is(:hover,:focus-visible)::before{opacity:1;outline:1px solid #8ef0f6}
 #hubLayersPanel{top:64px;left:132px;width:max-content;max-width:calc(100vw - 144px);padding:0 2px 8px;background:none;border:0;overflow:auto;user-select:none}
 #hubLayersPanel .gz-rail{display:flex;flex-direction:row;align-items:flex-start;gap:2px;width:max-content;--gz-w:120px;--gz-h:24px;--gz-n:12px;--gz-bg:#1b2430}
 #hubLayersPanel .gz-group{box-sizing:border-box;position:relative;isolation:isolate;flex:none;width:124px;padding:12px 2px;color:var(--c)}
@@ -30,6 +32,10 @@
 #hubLayersPanel .hubLayerOpacity{display:flex;align-items:center;gap:3px;width:100%}
 #hubLayersPanel .hubLayerOpacity input{min-width:0;width:62px;flex:1;padding:0;margin:0}
 #hubLayersPanel .hubLayerOpacity output{flex:none;width:32px;font-size:10px;color:#fff}
+#hubLayersPanel .hubPairValue{display:flex;align-items:center;justify-content:space-between;gap:3px;width:100%;cursor:text}
+#hubLayersPanel .hubPairValue input{box-sizing:border-box;width:46px;min-width:0;padding:0 2px;border:1px solid #526979;
+  background:#101923;color:inherit;font:inherit;text-align:center;appearance:textfield}
+#hubLayersPanel .hubPairValue input::-webkit-inner-spin-button{appearance:none}
 #hubLayersPanel #hubComparePairs{display:flex;width:120px;gap:2px}
 #hubLayersPanel #hubComparePairs .gz-hx{width:39px;padding:0 4px}
 #hubLayersPanel #hubComparePaletteMenu{z-index:5}

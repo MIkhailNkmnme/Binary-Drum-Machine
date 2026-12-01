@@ -1,3 +1,4 @@
+<!-- ХАБ-2M · v0.628. Два Маятника на общем поле. Цветные переключатели внутри «Треугъ». -->
 <!-- ХАБ-ТРЕУГ-Р-ПАРА / ЖЁЛТЫЙ-РОМБ · v0.627. Два треугольника по 1024 строки и связанный регулятор шага. -->
 <!-- ХАБ-ПЛАШКИ-ШАГИ · v0.626. Стрелки соседних кадров и нижняя разметка треугольников. -->
 <!-- ХАБ-ТЕКСТ-В-ТРЕУГОЛЬНИКАХ · v0.625. Подписи внутри верхних треугольников. -->
@@ -218,7 +219,7 @@
     <script src="_js/hub-rhomb-settings.js?v=001"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1">   <!-- v0.061: без неё телефон рисовал хаб шириной 980 px, уменьшенным — ноты мелкие, правила узкого экрана не срабатывали -->
     <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Зерклъ — Центр управления — v0.627</title>
+<title>Зерклъ — Центр управления — v0.628</title>
 <link rel="stylesheet" href="_js/hub-rhomb-ui.css?v=002">
     <!-- v0.275: «исправь при загрузке, вот вначале что показывает» — пока скрипты не собрали рейку, прежние кнопки поля не видны (hub-grozd.js снимает hubBoot; запас — 8 с) -->
     <script>try{const r=sessionStorage.getItem('zerk_hub_reset');if(r){for(const k of JSON.parse(r))localStorage.removeItem(k);sessionStorage.removeItem('zerk_hub_reset');}}catch(_){}</script>   <!-- v0.379: «↺ Сброс» — стереть настройки до того, как их прочтут модули -->
@@ -1078,7 +1079,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
 @media(max-width:640px){#hubLayersPanel{left:12px}}
 </style>
 <link rel="stylesheet" href="_js/group-header.css?v=2">
-<link rel="stylesheet" href="_js/hub-layer-controls.css?v=003">
+<link rel="stylesheet" href="_js/hub-layer-controls.css?v=004">
 <script defer src="_js/group-header.js?v=2"></script>
 </head>
 <body class="hubShardUI">
@@ -1124,7 +1125,6 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
         <path class="hubSceneTriangleTip" d="M36 28 48 16 60 28 48 39Z"/>
         <path d="M24 16H72 M36 28 48 16 60 28" fill="none"/>
       </g>
-      <path id="hubTriangleSwitchOutline" d="M22 1 43 22 22 43 1 22Z M22 5 39 22 22 39 5 22Z"/>
     </defs></svg>
     <!-- Живой фон: обои Zerkalius (папка oboi\, заведено 2026-09-21) -->
     <!-- v0.038: живой фон — конус Zazerkalius (3D, зеркало вниз, свет, крутится); прежние обои — кнопка «Обои» -->
@@ -1142,25 +1142,25 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
     </div>
     <iframe id="hubFourFrame" title="Четыре треугольника из двух ромбов" hidden></iframe>
     <iframe id="hubRhombSceneFrame" title="Сцена Ромбового Маятника" hidden></iframe>
-    <iframe id="hubTriangleLayerFrame" title="Два треугольника из Ромба по 1024 строки" aria-hidden="true" tabindex="-1" style="position:fixed;inset:0;width:100%;height:100%;border:0;visibility:hidden;pointer-events:none"></iframe>
+    <iframe id="hubTriangleLayerFrame" title="2M — два Маятника на общем поле" aria-hidden="true" tabindex="-1" style="position:fixed;inset:0;width:100%;height:100%;border:0;visibility:hidden;pointer-events:none"></iframe>
     <div id="hubSceneButtons" role="group" aria-label="Сцены Хаба">
       <button type="button" class="hubSceneButton" data-hub-scene="rhomb" aria-pressed="false" aria-controls="hubRhombSceneFrame" title="Сцена Ромбового Маятника" aria-label="Сцена Ромбового Маятника">
         <svg viewBox="0 0 96 40" aria-hidden="true"><use href="#hubSceneTriangle"/></svg>
         <span>Ромбъ</span>
       </button>
-      <details id="hubTriangleMenu">
-        <summary class="hubSceneButton" title="Три построения на общей оси, по 1024 строки" aria-label="Треугольники: три построения на общей оси">
+      <div id="hubTriangleMenu">
+        <div class="hubSceneButton" aria-hidden="true">
           <svg viewBox="0 0 96 40" aria-hidden="true"><use href="#hubSceneTriangle"/></svg>
           <span>Треугъ</span>
-        </summary>
-        <div class="hubTriangleChoices" role="group" aria-label="Треугольники на общей оси">
-          <button type="button" data-hub-aligned-field="1" aria-pressed="false" title="Маятник 5.7" aria-label="Маятник 5.7"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#hubTriangleSwitchOutline"/></svg>М</button>
-          <button type="button" data-hub-aligned-field="3" aria-pressed="false" title="Чёрный треугольник 5.8" aria-label="Чёрный треугольник 5.8"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#hubTriangleSwitchOutline"/></svg>Ч</button>
-          <button type="button" data-hub-aligned-field="2" aria-pressed="false" title="Белый треугольник 5.9" aria-label="Белый треугольник 5.9"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#hubTriangleSwitchOutline"/></svg>Б</button>
         </div>
-      </details>
-      <button type="button" class="hubSceneButton" data-hub-scene="triangle" aria-pressed="false" title="Показать или скрыть два треугольника из Ромба рядом, по 1024 строки" aria-label="Два треугольника из Ромба по 1024 строки">
-        <svg viewBox="0 0 96 40" aria-hidden="true"><use href="#hubSceneTriangle"/></svg><span>Треуг-Р</span>
+        <div class="hubTriangleChoices" role="group" aria-label="Треугольники на общей оси">
+          <button type="button" data-hub-aligned-field="1" aria-pressed="false" title="Маятник 5.7" aria-label="Маятник 5.7"></button>
+          <button type="button" data-hub-aligned-field="3" aria-pressed="false" title="Чёрный треугольник 5.8" aria-label="Чёрный треугольник 5.8"></button>
+          <button type="button" data-hub-aligned-field="2" aria-pressed="false" title="Белый треугольник 5.9" aria-label="Белый треугольник 5.9"></button>
+        </div>
+      </div>
+      <button type="button" class="hubSceneButton" data-hub-scene="triangle" aria-pressed="false" title="2M — два Маятника по 1024 строки на общем поле" aria-label="2M — два Маятника на общем поле">
+        <svg viewBox="0 0 96 40" aria-hidden="true"><use href="#hubSceneTriangle"/></svg><span>2M</span>
       </button>
       <button id="hubFractalPreset" type="button" class="hubSceneButton" aria-pressed="false" aria-controls="hubRhombSceneFrame" title="Фрактальный Маятник: уровень 3, N2048, кадр 1205 и цвета из сохранённой сцены" aria-label="Фрактальный Маятник">
         <svg viewBox="0 0 96 40" aria-hidden="true"><use href="#hubSceneTriangle"/></svg><span>Фрактал</span>
@@ -1178,7 +1178,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
     </div>
     <section id="hubLayersPanel" hidden aria-label="Настройки наложения">
       <div id="hubLayerGroups"></div><div id="hubLayerSources" hidden><div id="hubLayerRows"></div>
-      <fieldset><legend>Треуг-Р · горизонтальный ход</legend><div id="hubTriangleLengths"></div></fieldset>
+      <fieldset><legend>2M · ширина поля</legend><div id="hubTriangleLengths"></div></fieldset>
       <details><summary>Треугъ · режим и палитра</summary><div id="hubTriangleSettings"></div></details>
       </div>
     </section>
@@ -1245,7 +1245,8 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
     <script src="_js/hub-xor-background.js?v=26"></script>
     <script defer src="_js/zerkalius-watermark.js?v=009"></script>
     <script defer src="_js/hub-rhomb-overlay.js?v=004"></script>
-    <script defer src="_js/hub-rhomb-four.js?v=119"></script>
+    <script defer src="mayatnik/mayatnik-rhomb-triangle-pair.js?v=001"></script>
+    <script defer src="_js/hub-rhomb-four.js?v=120"></script>
     <!-- v0.081: одна кнопка «все 7 нот» — ромб в центральной дырке треугольника; её цветные ромбы — на холсте #hubFly (идёт сразу за кнопкой: наведение подсвечивает его) -->
     <button id="hubAll" type="button" aria-label="Все семь нот" title="Все семь нот: щелчок — звучат все (ромбы разлетаются), ещё щелчок — тишина (ромбы слетаются назад)"></button><canvas id="hubFly" aria-hidden="true"></canvas>
     <button id="hubDown" type="button" title="Вниз — к кнопкам">⌄<br>⌄</button>
@@ -1272,7 +1273,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
 
     <div class="hub" id="hubSidebarMenu">
         <h1>Зерклъ</h1>
-        <div class="ver">v0.627</div>
+        <div class="ver">v0.628</div>
 
         <!-- v0.030: Треугольник — вторая главная кнопка, под Code (слово пользователя «треугольник в хаб»);
              v0.033: Code ушёл в Черновики — Треугольник первый (слово пользователя «перенеси в черновики первым») -->
