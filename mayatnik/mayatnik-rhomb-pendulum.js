@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.219 */
+/* Ромбовый Маятник v0.220 */
 (() => {
   "use strict";
 
@@ -108,7 +108,8 @@
   const fractalFlashButton = byId("romb-fractal-flash");
   let shownScaleLabel = "1/1", sentScaleLabel = "";
   const fractalFramesButton = byId("romb-fractal-frames");
-  const fractalRowColorsButton = byId("romb-fractal-row-colors");
+  const fractalTierColorsButton = byId("romb-fractal-tier-colors");
+  const rowColorsButton = byId("romb-row-colors");
   const vertexFlashButton = byId("romb-vertex-flash");
   const vertexOutlineButton = byId("romb-vertex-outline");
   const strobeBitsButton = byId("romb-strobe-bits"), strobePaintButton = byId("romb-strobe-paint");
@@ -125,7 +126,7 @@
   frameSlider.parentElement.append(libraryMarks);
   const fractalOverlay = byId("romb-fractal-overlay");
   let fractalTiles, fractalFramesCanvas, fractalAnimation, fractalFlashFrame = -1, showFractalFrames = true;
-  let alternateFractalRows = false;
+  let alternateRowColors = false, alternateFractalTiers = false;
   const singleMiddleRowButton = byId("romb-single-middle-row");
   const reflectedLowerButton = byId("romb-reflected-lower");
   const alternateDirectionButton = byId("romb-alternate-xor");
@@ -565,7 +566,8 @@
     showVertexFlash = saved.showVertexFlash === true;
     showVertexOutline = saved.showVertexOutline === true;
     showFractalFrames = saved.showFractalFrames !== false;
-    alternateFractalRows = saved.alternateFractalRows === true;
+    alternateRowColors = (saved.alternateRowColors ?? saved.alternateFractalRows) === true;
+    alternateFractalTiers = saved.alternateFractalTiers === true;
     contourPaletteOpen = saved.contourPaletteOpen === true;
     areaFillThreshold = Number.isSafeInteger(saved.areaFillThreshold) ? Math.max(0, saved.areaFillThreshold) : 16;
     if (areaFillMin) areaFillMin.value = areaFillThreshold;
@@ -643,7 +645,7 @@
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
-      fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, alternateFractalRows,
+      fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, alternateRowColors, alternateFractalTiers,
       strobeBits, strobePaint, strobeNumerator, strobeDenominator,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
@@ -1161,13 +1163,14 @@
     vertexFlashButton?.setAttribute("aria-pressed", String(showVertexFlash));
     vertexOutlineButton?.setAttribute("aria-pressed", String(showVertexOutline));
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
+    rowColorsButton?.setAttribute("aria-pressed", String(alternateRowColors));
     if (fractalGroup) {
       fractalUpperButton.setAttribute("aria-pressed", String(options.fractalUpper));
       fractalFlashButton.setAttribute("aria-pressed", String(options.fractalUpper && options.fractalFlash));
       fractalFramesButton.setAttribute("aria-pressed", String(options.fractalUpper && showFractalFrames));
       fractalFlashButton.disabled = fractalFramesButton.disabled = fractalLevelInput.disabled = !options.fractalUpper;
-      fractalRowColorsButton.setAttribute("aria-pressed", String(options.fractalUpper && alternateFractalRows));
-      fractalRowColorsButton.disabled = !options.fractalUpper;
+      fractalTierColorsButton.setAttribute("aria-pressed", String(options.fractalUpper && alternateFractalTiers));
+      fractalTierColorsButton.disabled = !options.fractalUpper;
       fractalLevelInput.max = fractalLevelLimit();
       if (fractalLevelInput.valueAsNumber !== fractalLevel()) fractalLevelInput.value = fractalLevel();
     }
@@ -2822,23 +2825,30 @@
     if (showDiagonalFill) paintDiagonalFill(raster, scale, width, height,
       contourRegionShade(raster, scale, true, viewport), output);
     if (showBitContours && scale >= contourMinScale) paintBitContours(raster, scale, marks, null, output, viewport);
-    if (options.fractalUpper && alternateFractalRows) invertFractalRows(raster, scale, width, height, output);
+    const tierHeight = options.fractalUpper && alternateFractalTiers ? fractalTileHeight(depth) : 0;
+    if (alternateRowColors || tierHeight) invertRowColors(raster, scale, width, height, output, tierHeight);
   }
 
-  function invertFractalRows({x, y, bounds}, scale, width, height, output) {
+  function invertRowColors({x, y, bounds}, scale, width, height, output, tierHeight) {
     const left = Math.max(0, Math.floor(x + bounds.left * scale));
     const right = Math.min(width, Math.ceil(x + bounds.right * scale));
     const top = Math.max(0, Math.floor(y + bounds.top * scale));
     const bottom = Math.min(height, Math.ceil(y + bounds.bottom * scale));
     const diagonalStep = options.square ? Math.SQRT1_2 / scale : 0;
+    const rowOrigin = fieldRowOrigin();
+    function inverted(row) {
+      const oddRow = alternateRowColors && ((row - rowOrigin) & 1) !== 0;
+      const oddTier = tierHeight > 0 && row >= 0 && row < depth && (Math.floor(row / tierHeight) & 1) !== 0;
+      return oddRow !== oddTier;
+    }
     for (let py = top; py < bottom; py++) {
       const dy = py + 0.5 - y;
-      if (!diagonalStep && !(Math.floor(dy / scale) & 1)) continue;
+      if (!diagonalStep && !inverted(Math.floor(dy / scale))) continue;
       const v = dy * diagonalStep;
       for (let px = left; px < right; px++) {
         const index = py * width + px;
         if (!(output[index] >>> 24)) continue;
-        if (diagonalStep && !(Math.floor((px + 0.5 - x) * diagonalStep + v) & 1)) continue;
+        if (diagonalStep && !inverted(Math.floor((px + 0.5 - x) * diagonalStep + v))) continue;
         output[index] ^= 0x00ffffff;
       }
     }
@@ -7295,8 +7305,14 @@
     save();
     redraw();
   });
-  fractalRowColorsButton?.addEventListener("click", () => {
-    alternateFractalRows = !alternateFractalRows;
+  rowColorsButton?.addEventListener("click", () => {
+    alternateRowColors = !alternateRowColors;
+    syncEdgeButtons();
+    save();
+    redraw();
+  });
+  fractalTierColorsButton?.addEventListener("click", () => {
+    alternateFractalTiers = !alternateFractalTiers;
     syncEdgeButtons();
     save();
     redraw();
