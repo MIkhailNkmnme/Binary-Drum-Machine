@@ -3567,7 +3567,7 @@
 
   function layoutAssembly(ratio) {
     if (!mainTab || !assemblyField) return "";
-    const mode = selectedAssembly && !assemblyUnavailable(selectedAssembly) ? selectedAssembly : "";
+    const mode = usesTriangleAssembly() ? selectedAssembly : "";
     if (mode) {
       const pixel = `${1 / ratio}px`;
       if (fieldBoard.style.getPropertyValue("--romb-assembly-pixel") !== pixel) {
@@ -3575,8 +3575,7 @@
       }
       if (fieldBoard.dataset.assembly !== mode) {
         fieldBoard.dataset.assembly = mode;
-        const labels = {square: "РомбоКвадрат. Начальный квадрат из четырёх четвертей.",
-          sides: "Правая копия треугольного поля", center: "Сборка Центр из четырёх треугольников"};
+        const labels = {sides: "Правая копия треугольного поля", center: "Сборка Центр из четырёх треугольников"};
         assemblyCanvas.setAttribute("aria-label", labels[mode]);
       }
       delete fieldStage.dataset.scrollSide;
@@ -3607,35 +3606,6 @@
     }
     assemblyPixels.pixels.fill(0);
     return {...assemblyPixels, context, width, height};
-  }
-
-  function paintSquareAssembly(ratio, scale) {
-    if (!resizeAssemblyCanvas(assemblyCanvas, ratio)) return;
-    const {image, pixels, context, width, height} = assemblyRaster();
-    const {side, bits} = squareAssemblySeed();
-    const {left, top} = squareSeedPosition(side);
-    const columnOrigin = fieldColumns().origin, rowOrigin = fieldRowOrigin();
-    const start = left - columnOrigin, firstRow = top - rowOrigin;
-    const x = Math.round(width / 2 - view.x * scale), y = Math.round(height / 2 - view.y * scale);
-    const bounds = projectBox(start, start + side, firstRow + side, options.square, firstRow);
-    const minX = Math.max(0, Math.floor(x + bounds.left * scale));
-    const maxX = Math.min(width, Math.ceil(x + bounds.right * scale));
-    const minY = Math.max(0, Math.floor(y + bounds.top * scale));
-    const maxY = Math.min(height, Math.ceil(y + bounds.bottom * scale));
-    for (let py = minY; py < maxY; py++) {
-      const v = (py + .5 - y) / scale;
-      for (let px = minX; px < maxX; px++) {
-        const u = (px + .5 - x) / scale;
-        const col = Math.floor(options.square ? (u - v) * Math.SQRT1_2 : u) - start;
-        const row = Math.floor(options.square ? (u + v) * Math.SQRT1_2 : v) - firstRow;
-        if (row < 0 || row >= side || col < 0 || col >= side) continue;
-        let bit = bits[row * side + col];
-        if (bit < 0 && scale < 1 && col + 1 < side) bit = bits[row * side + col + 1];
-        const invert = alternateRowColors && ((row + firstRow) & 1) ? 0x00ffffff : 0;
-        if (bit >= 0) pixels[py * width + px] = screenInk(colorWords[bit], false, bit) ^ invert;
-      }
-    }
-    context.putImageData(image, 0, 0);
   }
 
   function paintCenterAssembly(ratio, scale, bounds, marks) {
@@ -3804,8 +3774,6 @@
     resizeFieldRaster(w, h);
     const styles = getComputedStyle(root);
     syncPalette(styles);
-    if (assembly === "square") paintSquareAssembly(ratio, scale);
-
     const marks = livePatternMarks();
     if (assembly === "center") paintCenterAssembly(ratio, scale, bounds, marks);
     const raster = fieldRaster(x, y, scale, bounds);
