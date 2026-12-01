@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.205 */
+/* Ромбовый Маятник v0.206 */
 (() => {
   "use strict";
 
@@ -148,6 +148,7 @@
   const axisSearchCount = byId("romb-axis-search-count");
   const axisSearchFilters = [...root.querySelectorAll("[data-axis-search-filter]")];
   const cornerPhasesButton = byId("romb-corner-phases");
+  const phaseGridButton = byId("romb-phase-grid");
   let axisSearch = {minimum:16,kinds:7,directions:7};
   let cornerSourceImage, cornerSourceWords, cornerSourceSamples;
   const axisPattern = 3, adjacentPattern = 4;
@@ -211,7 +212,7 @@
   const pairwiseLowerByDefault = !inline && !hubFour && !hubScene;
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, showFrameInfo: false,
-    patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, searchAxes: false, cornerPhases: false,
+    patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, searchAxes: false, cornerPhases: false, cornerGrid: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: false,
     lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
@@ -531,6 +532,7 @@
     }
     options.searchAxes = saved.searchAxes === true;
     options.cornerPhases = saved.cornerPhases === true;
+    options.cornerGrid = saved.cornerGrid === true;
     axisSearch = {
       minimum:Number.isSafeInteger(saved.axisSearch?.minimum) ? clamp(saved.axisSearch.minimum,2,16384) : 16,
       kinds:restoreMask(saved.axisSearch?.kinds,7), directions:restoreMask(saved.axisSearch?.directions,7)
@@ -1046,7 +1048,8 @@
     if (transitionLevelsInput) transitionLevelsInput.disabled = !options.patternColors || !options.patternTransitions;
     axisSearchButton.setAttribute("aria-pressed",String(options.searchAxes));
     axisSearchMinimum.value=String(axisSearch.minimum);
-    cornerPhasesButton.setAttribute("aria-pressed",String(options.cornerPhases));
+    cornerPhasesButton.setAttribute("aria-pressed",String(options.cornerPhases && !options.cornerGrid));
+    phaseGridButton.setAttribute("aria-pressed",String(options.cornerPhases && options.cornerGrid));
     for(const button of axisSearchFilters) button.setAttribute("aria-pressed",
       String(!!(axisSearch[button.dataset.axisSearchFilter] & Number(button.dataset.axisSearchBit))));
     if(!options.searchAxes) axisSearchCount.textContent="Найдено: 0";
@@ -4135,7 +4138,7 @@
   function composeCornerPhases(output, geometry, marks, source = output) {
     const {width,height,scale,bounds,x,y}=geometry;
     if(scale===1 && Number.isInteger(x) && Number.isInteger(y)) {
-      return window.MayatnikRhombCornerPhases.compose(output,width,height,source,width,height,-x,-y);
+      return window.MayatnikRhombCornerPhases.compose(output,width,height,source,width,height,-x,-y,options.cornerGrid);
     }
     const left=Math.max(Math.floor(bounds.left),Math.floor(-x/scale)),top=Math.max(Math.floor(bounds.top),Math.floor(-y/scale));
     const right=Math.min(Math.ceil(bounds.right),Math.ceil((width-x)/scale)),bottom=Math.min(Math.ceil(bounds.bottom),Math.ceil((height-y)/scale));
@@ -4147,7 +4150,7 @@
     }
     const box={left,top,right,bottom},raster=fieldRaster(-left,-top,1,box);
     paintFieldColors(raster,1,sw,sh,marks,cornerSourceWords,cornerSourceSamples);
-    return window.MayatnikRhombCornerPhases.compose(output,width,height,cornerSourceWords,sw,sh,left,top);
+    return window.MayatnikRhombCornerPhases.compose(output,width,height,cornerSourceWords,sw,sh,left,top,options.cornerGrid);
   }
 
   function paintFieldGuides(context, x, y, scale, ratio, styles, painter = patternPainter) {
@@ -5544,7 +5547,7 @@
   }
 
   function validateFrameSettings(settings) {
-    if (settings) settings = {fractalRhombs: false, adjacentFill: false, searchAxes:false, cornerPhases:false, ...settings};
+    if (settings) settings = {fractalRhombs: false, adjacentFill: false, searchAxes:false, cornerPhases:false, cornerGrid:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !validFraction(settings.widthFraction) || !validFraction(settings.heightFraction) ||
@@ -5843,7 +5846,7 @@
     context.fillStyle = "#0b1620";
     const styles = getComputedStyle(root);
     let insetJob, insetCanvas, insetContext;
-    if (job.videoInset) {
+    if (job.videoInset && !(options.cornerPhases && options.cornerGrid)) {
       insetJob = {...job.videoInset, patterns:job.patterns, skipCornerPhases:true};
       insetCanvas = document.createElement("canvas");
       insetCanvas.width = insetJob.width;
@@ -5856,7 +5859,7 @@
       draw() {
         withGifRun(job, () => {
           raster.putImageData(new ImageData(exportFramePixels(job), width, height), 0, 0);
-          if (!coin) paintFieldGuides(raster, x, y, scale, 1, styles, job.painter);
+          if (!coin && !(options.cornerPhases && options.cornerGrid)) paintFieldGuides(raster, x, y, scale, 1, styles, job.painter);
           if (insetJob) {
             insetContext.putImageData(new ImageData(exportFramePixels(insetJob), insetJob.width, insetJob.height), 0, 0);
             paintFieldGuides(insetContext, insetJob.x, insetJob.y, insetJob.scale, 1, styles, insetJob.painter);
@@ -6035,7 +6038,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "205");
+      url.searchParams.set("v", "206");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, lossless:video && exact?.lossless === true, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -7242,7 +7245,7 @@
       redraw();
     },
     area: () => gifCropArea(view, canvas),
-    insetArea: liveInsetBounds,
+    insetArea: () => options.cornerPhases && options.cornerGrid ? null : liveInsetBounds(),
     render(job) {
       syncPalette(getComputedStyle(root));
       job.marks = livePatternMarks();
@@ -7251,6 +7254,7 @@
       return exportFramePixels(job);
     },
     decorate(context, job) {
+      if(options.cornerPhases && options.cornerGrid) return;
       if (frame) {
         const raster = fieldRaster(job.x, job.y, job.scale, job.bounds);
         context.save();
@@ -7456,7 +7460,13 @@
     axisSearch[button.dataset.axisSearchFilter]^=Number(button.dataset.axisSearchBit);
     applyPatternSettings();
   });
-  cornerPhasesButton.addEventListener("click",()=>{options.cornerPhases=!options.cornerPhases;syncEdgeButtons();save();redraw();});
+  function selectPhaseLayout(grid) {
+    options.cornerPhases=!options.cornerPhases || options.cornerGrid!==grid;
+    options.cornerGrid=grid;
+    syncEdgeButtons();save();redraw();
+  }
+  cornerPhasesButton.addEventListener("click",()=>selectPhaseLayout(false));
+  phaseGridButton.addEventListener("click",()=>selectPhaseLayout(true));
   adjacentFillButton.addEventListener("click", () => {
     options.adjacentFill = !options.adjacentFill;
     applyPatternSettings();
@@ -7843,7 +7853,7 @@
       size.dispatchEvent(new Event("change", {bubbles:true}));
     });
     moveZoomToView(groups.querySelector('[data-romb-group="view"]'));
-    groups.querySelector('[data-romb-group="view"]').append(byId("romb-vertex-flash-controls"),cornerPhasesButton);
+    groups.querySelector('[data-romb-group="view"]').append(byId("romb-vertex-flash-controls"),byId("romb-phase-layout"));
     const triangleToggle = document.createElement("button");
     triangleToggle.type = "button";
     triangleToggle.className = "gz-hx";
