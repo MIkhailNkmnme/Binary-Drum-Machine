@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.220</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.222</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -41,7 +41,7 @@
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=220"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=222"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -197,6 +197,7 @@
     .romb-route-group { --romb-group-color: #c29bff; }
     .romb-pendulum-route-group { --romb-group-color: #efbd83; }
     .romb-fractal-group { --romb-group-color: #78d9c7; }
+    .romb-assembly-group { --romb-group-color: #a8d7ee; }
     .romb-zoom-group { --romb-group-color: #41d6bd; }
     .gz-hx.gz-pair.romb-zoom-switch {
       --left-top: 0px; --left-bottom: 8px; --right-top: 0px; --right-bottom: 8px;
@@ -628,6 +629,26 @@
     }
     .romb-zen #romb-field-stage { flex: 1; min-height: 0; }
     .romb-zen #romb-field { width: 100%; height: 100%; }
+    #romb-board.romb-show-assembly {
+      --romb-assembly-pixel: 1px;
+      --romb-assembly-divider: calc(2 * var(--romb-assembly-pixel));
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--romb-assembly-divider) minmax(0, 1fr);
+      grid-template-columns: round(down, calc((100% - var(--romb-assembly-divider)) / 2), var(--romb-assembly-pixel))
+        var(--romb-assembly-divider) minmax(0, 1fr);
+    }
+    .romb-zen #romb-board.romb-show-assembly { grid-template-rows: minmax(0, 1fr) auto; }
+    .romb-show-assembly #romb-field-stage { grid-area: 1 / 1; min-width: 0; }
+    .romb-show-assembly #romb-wheel-zone { width: min(100%, var(--romb-center-width)); }
+    .romb-show-assembly #romb-assembly-divider {
+      grid-area: 1 / 2;
+      background: linear-gradient(to right, #fff 0 var(--romb-assembly-pixel), #000 var(--romb-assembly-pixel) 100%);
+    }
+    .romb-show-assembly #romb-assembly-field { grid-area: 1 / 3; min-width: 0; }
+    .romb-show-assembly #romb-comparison { grid-column: 1 / -1; }
+    #romb-assembly-canvas { display: block; }
+    .romb-full-height #romb-assembly-canvas { position: sticky; top: 0; height: min(var(--field-height), max(100vh, 1200px)); }
+    .romb-zen #romb-assembly-canvas { height: 100%; }
     .romb-zen .romb-comparison { flex: none; max-height: 36dvh; overflow: auto; }
     .romb-zen-grid {
       --romb-zen-top: max(8px, env(safe-area-inset-top));
@@ -1301,7 +1322,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=146">Инструкция</a>
+      <a href="romb-instruction.html?v=148">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1310,7 +1331,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.220</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.222</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2058,6 +2079,17 @@
           <span class="gz-nm">Цвет ярусов</span>
         </button>
       </div>
+      <div class="romb-control-group romb-assembly-group" id="romb-assembly-group" data-romb-group="assemblies" role="group" aria-label="Сборки" hidden>
+        <div class="romb-group-title" data-icon="◇">Сборки</div>
+        <button type="button" class="gz-hx" id="romb-assembly-sides" aria-pressed="false" aria-controls="romb-assembly-field"
+          aria-label="Сборка 1 — СтороныЧерёд" data-assembly-help="На нечётном шаге достроить два ромба зеркально: один из левой половины, другой из правой">
+          <span class="gz-nm">СтороныЧерёд</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-assembly-square" aria-pressed="false" aria-controls="romb-assembly-field"
+          aria-label="Сборка 2 — РомбоКвадрат" data-assembly-help="Отразить каждую четверть ромба через её центр и начать ход Маятника с получившегося квадрата">
+          <span class="gz-nm">РомбоКвадрат</span>
+        </button>
+      </div>
     </fieldset>
     <div id="romb-view-group" class="romb-view-modes" role="group" aria-label="Дзен и масштаб поля">
       <output id="romb-zoom-readout" role="tooltip" aria-label="Текущий масштаб" hidden></output>
@@ -2123,6 +2155,10 @@
         <button type="button" class="gz-hx" id="romb-zen-exit" aria-keyshortcuts="Escape Q" title="Вернуть меню · Esc или Q" aria-label="Выйти из режима Дзен" hidden>
           <span class="gz-ic" aria-hidden="true">↙</span><span class="gz-nm">Меню</span>
         </button>
+      </div>
+      <div id="romb-assembly-divider" aria-hidden="true" hidden></div>
+      <div id="romb-assembly-field" hidden>
+        <canvas id="romb-assembly-canvas" role="img" aria-label="СтороныЧерёд. Два ромба, собранные из левой и правой половин."></canvas>
       </div>
       <div class="romb-comparison" id="romb-comparison" hidden>
         <details class="romb-samples romb-disclosure" id="romb-average-panel">

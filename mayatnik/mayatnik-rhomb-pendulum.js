@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.220 */
+/* Ромбовый Маятник v0.222 */
 (() => {
   "use strict";
 
@@ -8,6 +8,11 @@
   const fieldBoard = byId("romb-board");
   const fieldBackgroundButtons = byId("romb-field-background").querySelectorAll("[data-romb-background]");
   const fieldStage = byId("romb-field-stage");
+  const assemblyGroup = byId("romb-assembly-group");
+  const assemblyButtons = [["sides", byId("romb-assembly-sides")], ["square", byId("romb-assembly-square")]];
+  const assemblyField = byId("romb-assembly-field"), assemblyDivider = byId("romb-assembly-divider");
+  const assemblyCanvas = byId("romb-assembly-canvas");
+  let selectedAssembly = "", assemblyPixels, squareSeedCache;
   const overview = byId("romb-overview");
   const overviewMap = byId("romb-overview-map");
   const overviewCanvas = byId("romb-overview-canvas");
@@ -568,6 +573,8 @@
     showFractalFrames = saved.showFractalFrames !== false;
     alternateRowColors = (saved.alternateRowColors ?? saved.alternateFractalRows) === true;
     alternateFractalTiers = saved.alternateFractalTiers === true;
+    const assembly = saved.selectedAssembly ?? (saved.showSideAssembly === true ? "sides" : "");
+    selectedAssembly = !inline && !hubScene && !hubFour && !variantPane && ["sides", "square"].includes(assembly) ? assembly : "";
     contourPaletteOpen = saved.contourPaletteOpen === true;
     areaFillThreshold = Number.isSafeInteger(saved.areaFillThreshold) ? Math.max(0, saved.areaFillThreshold) : 16;
     if (areaFillMin) areaFillMin.value = areaFillThreshold;
@@ -646,6 +653,7 @@
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, alternateRowColors, alternateFractalTiers,
+      selectedAssembly,
       strobeBits, strobePaint, strobeNumerator, strobeDenominator,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
@@ -1008,7 +1016,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (options.fractalUpper || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
+    if (selectedAssembly === "square" || options.fractalUpper || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
         alternatesDirection() || usesVertexRoute() ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
         isVertical() || horizontalMode() !== "pendulum" || splitAxis("x") ||
@@ -1058,6 +1066,15 @@
   }
 
   function syncEdgeButtons() {
+    if (mainTab) {
+      for (const [id, button] of assemblyButtons) {
+        if (!button) continue;
+        const unavailable = assemblyUnavailable(id);
+        button.disabled = !!unavailable;
+        button.title = unavailable || button.dataset.assemblyHelp;
+        button.setAttribute("aria-pressed", String(selectedAssembly === id && !unavailable));
+      }
+    }
     if (hubScene && !hubTriangleFeed && sentFractalState !== options.fractalUpper) {
       sentFractalState=options.fractalUpper;
       window.parent.postMessage({type:"zerk-hub-fractal-state",active:options.fractalUpper},hubTargetOrigin);
@@ -1638,6 +1655,7 @@
     if (contact) {
       for (const branch of branches) branch.direction *= -1;
     }
+    if (frame === 1 && selectedAssembly === "square" && !assemblyUnavailable("square")) seedSquareField();
   }
 
   function fractalLevelLimit() {
@@ -2496,7 +2514,8 @@
 
   function fieldFitRect() {
     // In Zen, the comparison takes space from the canvas after the scale is chosen.
-    return (zen ? fieldBoard : fieldStage).getBoundingClientRect();
+    const stage = zen && assemblyField?.hidden !== false ? fieldBoard : fieldStage;
+    return stage.getBoundingClientRect();
   }
 
   function scaleFor(rect, camera = view, bounds = projectedBounds()) {
@@ -3332,6 +3351,148 @@
     return strobeBits ? colorWords[1-bit] : ink;
   }
 
+  function assemblyUnavailable(id) {
+    if (upperTriangleOnly()) return "Для сборки нужен целый ромб";
+    const side = 2 * depth - 1;
+    if (id === "square" && (!field || field.W < side || field.H < side)) return "Начальный квадрат не помещается в поле";
+    return "";
+  }
+
+  function squareAssemblySeed() {
+    const radius = depth - 1, side = 2 * radius + 1;
+    const {singleMiddleRow, lowerPairXor, zeroBottomTip, buildMode} = options;
+    const key = [side, singleMiddleRow, lowerPairXor, zeroBottomTip, buildMode].join("/");
+    if (squareSeedCache?.key === key) return squareSeedCache;
+    const source = MAYATNIK.field(side, rhombRows(), "empty");
+    drawPass(source, depth, radius, radius, buildMode, 0, 0, {singleMiddleRow, lowerPairXor, zeroBottomTip});
+    const bits = new Int8Array(side * side);
+    for (let row = 0; row < side; row++) {
+      const dy = row - radius;
+      for (let col = 0; col < side; col++) {
+        const dx = col - radius;
+        let sx = col, sy = row;
+        if (Math.abs(dx) + Math.abs(dy) > radius) {
+          // The half-turn about a quadrant's center maps its outer triangle to the source quarter.
+          sx = radius + Math.sign(dx) * (radius - Math.abs(dx));
+          sy = radius + Math.sign(dy) * (radius - Math.abs(dy));
+        }
+        const sourceRow = sy + Number(!singleMiddleRow && sy > radius);
+        bits[row * side + col] = source.val[sourceRow * side + sx];
+      }
+    }
+    squareSeedCache = {key, side, bits};
+    return squareSeedCache;
+  }
+
+  function seedSquareField() {
+    const {side, bits} = squareAssemblySeed();
+    const {W, H, val} = field;
+    const left = horizontalCenter() - (side - 1) / 2, top = Math.floor((H - side) / 2);
+    val.fill(-1);
+    for (let row = 0; row < side; row++) {
+      const start = row * side;
+      val.set(bits.subarray(start, start + side), (top + row) * W + left);
+    }
+    firstPaintedRow = top;
+    endPaintedRow = top + side;
+  }
+
+  function layoutAssembly(ratio) {
+    if (!mainTab || !assemblyField) return false;
+    const visible = !!selectedAssembly && !assemblyUnavailable(selectedAssembly);
+    const pixel = `${1 / ratio}px`;
+    if (visible && fieldBoard.style.getPropertyValue("--romb-assembly-pixel") !== pixel) {
+      fieldBoard.style.setProperty("--romb-assembly-pixel", pixel);
+    }
+    fieldBoard.classList.toggle("romb-show-assembly", visible);
+    assemblyField.hidden = assemblyDivider.hidden = !visible;
+    if (visible) assemblyCanvas.setAttribute("aria-label", selectedAssembly === "square"
+      ? "РомбоКвадрат. Начальный квадрат из четырёх зеркально достроенных четвертей."
+      : "СтороныЧерёд. Два ромба, собранные из левой и правой половин.");
+    return visible;
+  }
+
+  function paintAssembly(ratio) {
+    const context = assemblyCanvas.getContext("2d");
+    const rect = assemblyCanvas.getBoundingClientRect();
+    const width = Math.round(rect.width * ratio), height = Math.round(rect.height * ratio);
+    if (width < 3 || !height) return;
+    if (assemblyCanvas.width !== width) assemblyCanvas.width = width;
+    if (assemblyCanvas.height !== height) assemblyCanvas.height = height;
+    const step = frame + (cycle?.period || 0) * (cycle?.lap || 0);
+    if (selectedAssembly === "sides" && step % 2 === 0) {
+      context.clearRect(0, 0, width, height);
+      return;
+    }
+
+    if (assemblyPixels?.image.width !== width || assemblyPixels.image.height !== height) {
+      const image = context.createImageData(width, height);
+      assemblyPixels = {image, pixels: new Uint32Array(image.data.buffer)};
+    }
+    const {image, pixels} = assemblyPixels;
+    pixels.fill(0);
+    if (selectedAssembly === "square") paintSquareAssembly(pixels, width, height);
+    else paintSideAssembly(pixels, width, height);
+    context.putImageData(image, 0, 0);
+  }
+
+  function paintSquareAssembly(pixels, width, height) {
+    const {side, bits} = squareAssemblySeed();
+    const extent = Math.min(side, width, height);
+    const left = Math.floor((width - extent) / 2), top = Math.floor((height - extent) / 2);
+    for (let py = 0; py < extent; py++) {
+      const row = Math.floor((py + .5) * side / extent);
+      const invert = alternateRowColors && (row & 1) ? 0x00ffffff : 0;
+      for (let px = 0; px < extent; px++) {
+        const col = Math.floor((px + .5) * side / extent);
+        let bit = bits[row * side + col];
+        if (bit < 0 && extent < side && col + 1 < side) bit = bits[row * side + col + 1];
+        if (bit >= 0) pixels[(top + py) * width + left + px] = screenInk(colorWords[bit], false, bit) ^ invert;
+      }
+    }
+  }
+
+  function paintSideAssembly(pixels, width, height) {
+    const [upper, other] = sourceRhombs(false);
+    const lower = upper.half === "upper" ? other : upper;
+    const rows = rhombRows(), radius = depth - 1, span = 2 * radius + 1;
+    const scale = Math.min(1, width / (2 * span + 3), height / rows);
+    const half = Math.max(0, Math.floor((span * scale - 1) / 2));
+    const diameter = 2 * half + 1, gap = Math.max(1, Math.floor(3 * scale));
+    const left = Math.floor((width - 2 * diameter - gap) / 2);
+    const top = (height - rows * scale) / 2;
+    const {W, H, val} = field;
+    const foldColumns = foldsPassHorizontally(), foldRows = narrowVertical();
+    const rowOrigin = fieldRowOrigin();
+    for (let py = Math.max(0, Math.ceil(top - .5)); py < height - top - .5; py++) {
+      const row = Math.floor((py + .5 - top) / scale);
+      const point = row < depth ? upper : lower;
+      const rowRadius = row < depth ? row : rows - 1 - row;
+      const worldRow = point.top + row;
+      const sourceRow = foldRows ? MayatnikEdgeFlow.mapColumn(worldRow, H, !routeWrapY) : worldRow;
+      if (sourceRow < 0 || sourceRow >= H) continue;
+      const inverted = alternateRowColors && ((sourceRow - rowOrigin) & 1) !== 0;
+      const inkMask = inverted ? 0x00ffffff : 0;
+      for (const side of [-1, 1]) {
+        const start = left + (side === 1 ? diameter + gap : 0);
+        for (let px = 0; px < diameter; px++) {
+          const distance = Math.round(Math.abs(px - half) * span / diameter);
+          if (distance > rowRadius) continue;
+          const column = point.center + side * distance;
+          const sourceColumn = foldColumns ? MayatnikEdgeFlow.mapColumn(column, W, !routeWrap) : column;
+          if (sourceColumn < 0 || sourceColumn >= W) continue;
+          let bit = val[sourceRow * W + sourceColumn];
+          // When fitting below 1:1, keep a staggered bit if both cells share a pixel.
+          if (bit < 0 && scale < 1 && distance > 0) {
+            const neighbor = foldColumns ? MayatnikEdgeFlow.mapColumn(column - side, W, !routeWrap) : column - side;
+            if (neighbor >= 0 && neighbor < W) bit = val[sourceRow * W + neighbor];
+          }
+          if (bit >= 0) pixels[py * width + start + px] = screenInk(colorWords[bit], false, bit) ^ inkMask;
+        }
+      }
+    }
+  }
+
   function paintScene() {
     sequenceSearch?.update(field, frame, playing || pending !== 0 || seekTarget !== null);
     if (hubFour) {
@@ -3346,13 +3507,14 @@
       publishTriangleLayer();
       return;
     }
+    const ratio = devicePixelRatio || 1;
+    const showAssembly = layoutAssembly(ratio);
     const bounds = projectedBounds();
     const shared = seekTarget === null ? pendingSharedView : null;
     if (shared) {
       restoreSharedView(shared);
       pendingSharedView = null;
     }
-    const ratio = devicePixelRatio || 1;
     const selectedScale = selectedFieldScale(bounds);
     const compare = selectedScale < 1 && canCompareScale() && !options.cornerPhases;
     if (comparison) comparison.hidden = !compare;
@@ -3401,6 +3563,7 @@
     resizeFieldRaster(w, h);
     const styles = getComputedStyle(root);
     syncPalette(styles);
+    if (showAssembly) paintAssembly(ratio);
 
     const marks = livePatternMarks();
     const raster = fieldRaster(x, y, scale, bounds);
@@ -8244,6 +8407,21 @@
       window.parent.postMessage({type:"zerk-hub-zen-toggle"}, location.origin === "null" ? "*" : location.origin);
     });
   } else if (!hubFour) {
+    if (mainTab && assemblyGroup) {
+      assemblyGroup.hidden = false;
+      for (const [id, button] of assemblyButtons) {
+        button.addEventListener("click", () => {
+          const previous = selectedAssembly;
+          selectedAssembly = previous === id ? "" : id;
+          save();
+          if (previous === "square" || selectedAssembly === "square") reset();
+          else {
+            syncEdgeButtons();
+            redraw();
+          }
+        });
+      }
+    }
     moveZoomToView(byId("romb-field-view-group"));
     mountSelectPickers(root);
     byId("romb-paint-group").append(byId("romb-area-fill-controls"), byId("romb-adjacent-fill-controls"));
@@ -8252,7 +8430,7 @@
     frameControl.querySelector(".romb-frame-row").append(loopMenu);
     splitPaintGroups(byId("romb-controls"));
     mountPatternColorPickers(byId("romb-controls"));
-    const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]");
+    const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     window.MayatnikRhombGroups?.mount([...groups], variantPane ? "romb-groups-variant" : "romb-groups-main", {tabGrid:mainTab});
     placeGifCount(gifCountLabel);
     if (variantPane) {
