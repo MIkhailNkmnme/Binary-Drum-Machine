@@ -1,0 +1,196 @@
+{
+  "source": "romb-mayatnik-0-2048-lossless-1920x1080-opisanie (2).txt",
+  "evidence": "Описание и параметры из TXT; видео не просмотрено. Частота 5 кадров/с рассчитана как 2049 / 409.8.",
+  "export": {
+    "from": 0,
+    "to": 2048,
+    "step": 1,
+    "frames": 2049,
+    "width": 1920,
+    "height": 1080,
+    "seconds": 409.8,
+    "fps": 5,
+    "audio": false,
+    "codec": "PNG RGB",
+    "container": "MOV"
+  },
+  "scene": {
+    "version": 2,
+    "settings": {
+      "rows": 1024,
+      "factor": 2,
+      "step": 1,
+      "speed": 40,
+      "verticalMotion": "off",
+      "halves": {
+        "x": "together",
+        "y": "together"
+      },
+      "horizontalMotion": "inward",
+      "heightFactor": 1,
+      "widthFraction": {
+        "numerator": 3,
+        "denominator": 2,
+        "subtractOne": false
+      },
+      "heightFraction": {
+        "numerator": 3,
+        "denominator": 2,
+        "subtractOne": false
+      },
+      "jointRoute": "cw",
+      "rememberedModes": {
+        "x": "inward",
+        "y": "pendulum"
+      },
+      "combination": "overlay",
+      "flipSecond": false,
+      "patternArea": "sides",
+      "patternPalette": [
+        "#ff0000",
+        "#242926"
+      ],
+      "patternThirdMode": false,
+      "patternFourthMode": false,
+      "patternAxisColor": "#ff0000",
+      "patternFourthColor": "#073cfd",
+      "bitPalette": [
+        "#21627e",
+        "#e1f2ec"
+      ],
+      "areaFillThreshold": 128,
+      "areaFillPalette": "mono",
+      "transitionPalette": [
+        "#0f3232",
+        "#0b9494"
+      ],
+      "patternSkipRows": 1,
+      "transitionLevels": 3,
+      "cellContourBits": 3,
+      "contourFillBits": 3,
+      "contourFillColors": 15,
+      "contourFillOnly": false,
+      "contourPaletteOpen": false,
+      "contourPalette": [
+        "#a00c18",
+        "#15772d",
+        "#173fac",
+        "#292929"
+      ],
+      "showDiagonalFill": false,
+      "diagonalPalette": [
+        "#246482",
+        "#99601b"
+      ],
+      "fieldBackground": "default",
+      "showVertexFlash": false,
+      "showVertexOutline": true,
+      "showFractalFrames": true,
+      "strobeEnabled": false,
+      "strobeBits": false,
+      "strobePaint": false,
+      "strobeNumerator": 1,
+      "strobeDenominator": 1,
+      "allowReducedZoom": false,
+      "plainReducedZoom": false,
+      "showOverview": false,
+      "showBitDigits": false,
+      "showBitContours": false,
+      "showCellContours": false,
+      "showContourFill": false,
+      "gifFullCycle": false,
+      "gifRange": [
+        0,
+        1201
+      ],
+      "videoGuides": [],
+      "gifCrop": {
+        "enabled": true,
+        "locked": false,
+        "area": {
+          "left": 59,
+          "top": -27,
+          "right": 1979,
+          "bottom": 1053
+        },
+        "format": "fhd"
+      },
+      "coinGifCrop": {
+        "enabled": false,
+        "locked": false,
+        "area": null,
+        "format": ""
+      },
+      "wrap": true,
+      "wrapY": false,
+      "joinLeft": false,
+      "joinRight": false,
+      "reverseAtContact": false,
+      "markRepeats": false,
+      "patternColors": true,
+      "patternOnly": false,
+      "patternTransitions": true,
+      "largeAreaFill": true,
+      "showFrameInfo": false,
+      "patternExcludeTop": false,
+      "patternSideColumns": false,
+      "counterStep": false,
+      "square": false,
+      "coinSquare": false,
+      "triangleOnly": false,
+      "triangleSide": "both",
+      "singleMiddleRow": false,
+      "lowerPairXor": true,
+      "zeroBottomTip": false,
+      "alternateXor": false,
+      "buildMode": "xor",
+      "vertexRoute": "ordinary",
+      "vertexAntistep": false,
+      "vertexBothSides": false,
+      "fractalUpper": false,
+      "fractalRhombs": true,
+      "fractalLevel": 1,
+      "fractalFlash": false,
+      "buildAnd": false
+    },
+    "frame": 0,
+    "lap": 0,
+    "routes": [
+      [
+        [
+          0,
+          true
+        ]
+      ],
+      [
+        [
+          0,
+          false
+        ]
+      ],
+      [
+        [
+          0,
+          false
+        ]
+      ]
+    ],
+    "cameras": [
+      {
+        "x": 1019,
+        "y": 513,
+        "scale": 0.5
+      },
+      {
+        "x": 511.5,
+        "y": 512,
+        "scale": null
+      }
+    ],
+    "scrollTop": 0,
+    "phase": {
+      "factor": 0,
+      "page": 1
+    }
+  }
+}
