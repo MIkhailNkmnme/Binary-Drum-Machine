@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.223 */
+/* Ромбовый Маятник v0.224 */
 (() => {
   "use strict";
 
@@ -2550,7 +2550,11 @@
   function updateZoomReadout(scale) {
     shownScaleLabel = scaleLabel(scale);
     const readout = byId("romb-zoom-readout");
-    if (readout && readout.textContent !== shownScaleLabel) readout.textContent = shownScaleLabel;
+    if (readout) {
+      if (readout.textContent !== shownScaleLabel) readout.textContent = shownScaleLabel;
+      const reduced = String(scale < 1);
+      if (readout.dataset.reduced !== reduced) readout.dataset.reduced = reduced;
+    }
     if (hubScene && !hubTriangleFeed && sentScaleLabel !== shownScaleLabel) {
       sentScaleLabel = shownScaleLabel;
       window.parent.postMessage({type:"zerk-hub-zoom-value", label:shownScaleLabel}, hubTargetOrigin);
@@ -7244,21 +7248,7 @@
     if (fieldBoard.classList.contains("romb-full-height")) redraw();
   }, {passive: true});
 
-  const zoomReadout = byId("romb-zoom-readout");
   root.querySelectorAll("[data-romb-zoom]").forEach(button => {
-    button.setAttribute("aria-describedby", "romb-zoom-readout");
-    const show = () => {
-      zoomReadout.textContent = shownScaleLabel;
-      zoomReadout.style.top = (button.offsetTop + button.offsetHeight/2) + "px";
-      zoomReadout.hidden = false;
-    };
-    const hide = () => {
-      if (!button.matches(":hover, :focus-visible")) zoomReadout.hidden = true;
-    };
-    button.addEventListener("pointerenter", show);
-    button.addEventListener("pointerleave", hide);
-    button.addEventListener("focus", show);
-    button.addEventListener("blur", hide);
     button.addEventListener("click", () => zoomBy(Number(button.dataset.rombZoom)));
   });
 
