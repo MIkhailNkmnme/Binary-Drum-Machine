@@ -119,5 +119,17 @@
     1205,
     4095
   ],
-  "sourceCommit": "1d5c440617769e4c28bdc4459f9eac42ab2d9778"
+  "sourceCommit": "1d5c440617769e4c28bdc4459f9eac42ab2d9778",
+  "publication": {
+    "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/fractal-pendulum-4096-2026-12-01",
+    "download": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/fractal-pendulum-4096-2026-12-01/fractal-pendulum-level3-0000-4095-4094x2048-5fps-lossless.mov",
+    "serverState": "uploaded",
+    "serverSha256": "bc652d000607e854ceee34e6c577d0d15ba0e807595a2bac50462bee2310f1c9"
+  },
+  "ffmpegVersion": "ffmpeg version 2026-07-30-git-2ae2413488-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+  "youtube": {
+    "status": "not_uploaded",
+    "reason": "Computer Use stopped: browser URL could not be verified; API/OAuth not configured.",
+    "details": "youtube-status.json"
+  }
 }
