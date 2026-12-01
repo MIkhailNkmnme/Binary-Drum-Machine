@@ -47,7 +47,7 @@
   function send(view,message,transfer=[]) { if(view.hasAttribute('src')) view.contentWindow?.postMessage(message,targetOrigin,transfer); }
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','233');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','234');
     if(fractal) url.searchParams.set('preset','fractal');
     if(feed) url.searchParams.set('triangleLayer','1');
     else {
@@ -396,6 +396,7 @@
     event.preventDefault();
     openWatermarkDialog();
   });
+  document.addEventListener('click', () => send(rhomb, {type:'zerk-hub-dismiss-vertex-outline'}), {capture:true});
   window.addEventListener('message',event=>{
     if(event.origin!==messageOrigin)return;
     if(event.source===triangle.contentWindow&&event.data?.type==='zerk-hub-frame-library-triangle-settings') {

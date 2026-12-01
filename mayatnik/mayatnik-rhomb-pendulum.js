@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.233 */
+/* Ромбовый Маятник v0.234 */
 (() => {
   "use strict";
 
@@ -33,7 +33,7 @@
   const assemblyLeft = byId("romb-assembly-left"), assemblyLeftDivider = byId("romb-assembly-left-divider");
   const assemblyCanvas = byId("romb-assembly-canvas");
   const assemblyLeftCanvas = byId("romb-assembly-left-canvas");
-  let selectedAssembly = "", assemblyPixels, squareSeedCache, assemblyFlashRaf = 0;
+  let selectedAssembly = "", assemblyPixels, squareSeedCache;
   const overview = byId("romb-overview");
   const overviewMap = byId("romb-overview-map");
   const overviewCanvas = byId("romb-overview-canvas");
@@ -149,7 +149,8 @@
   const strobe = {phase:0, progress:0, lastTime:0, frame:null, inverted:false};
   const vertexOverlay = byId("romb-vertex-overlay");
   let showVertexFlash = false, showVertexOutline = false, vertexFlashFrame = -1, vertexFlashRaf = 0, vertexFlashView = null;
-  let vertexFlashes = [], libraryMarkers = [], libraryMarkerKey = "";
+  let vertexFlashes = [], vertexOutlineFrame = -1, vertexOutlineShapes = null;
+  let libraryMarkers = [], libraryMarkerKey = "";
   let frameLibrary, libraryJump;
   const libraryMarks = document.createElement("span");
   libraryMarks.className = "romb-library-marks";
@@ -629,6 +630,13 @@
     options.vertexAntistep = !hubFour && saved.vertexAntistep === true;
     options.vertexBothSides = !hubFour && saved.vertexBothSides === true;
     options.fractalUpper = !hubFour && saved.fractalUpper === true;
+    if (selectedAssembly === "sides") {
+      if (options.fractalUpper) selectedAssembly = "";
+      else {
+        options.triangleOnly = false;
+        options.triangleSide = "both";
+      }
+    }
     if (usesTriangleAssembly() && !upperTriangleOnly()) selectedAssembly = "";
     options.fractalRhombs = saved.fractalRhombs !== false;
     options.fractalLevel = Number.isInteger(saved.fractalLevel) ? clamp(saved.fractalLevel, 1, 10) : 1;
@@ -3565,10 +3573,11 @@
   }
 
   function usesTriangleAssembly() {
-    return selectedAssembly === "sides" || selectedAssembly === "center";
+    return selectedAssembly === "center";
   }
 
   function assemblyUnavailable(id) {
+    if (id === "sides") return options.fractalUpper ? "Для сборки нужен целый ромб" : "";
     if (id !== "square") return "";
     if (upperTriangleOnly()) return "Для сборки нужен целый ромб";
     const side = 2 * depth - 1;
@@ -3621,7 +3630,7 @@
 
   function layoutAssembly(ratio) {
     if (!mainTab || !assemblyField) return "";
-    const mode = usesTriangleAssembly() ? selectedAssembly : "";
+    const mode = selectedAssembly === "sides" || usesTriangleAssembly() ? selectedAssembly : "";
     if (mode) {
       const pixel = `${1 / ratio}px`;
       if (fieldBoard.style.getPropertyValue("--romb-assembly-pixel") !== pixel) {
@@ -3629,7 +3638,7 @@
       }
       if (fieldBoard.dataset.assembly !== mode) {
         fieldBoard.dataset.assembly = mode;
-        const labels = {sides: "Правая копия треугольного поля", center: "Сборка Центр"};
+        const labels = {sides: "Ромб из правой половины", center: "Сборка Центр"};
         assemblyCanvas.setAttribute("aria-label", labels[mode]);
       }
       delete fieldStage.dataset.scrollSide;
@@ -3651,15 +3660,18 @@
     return true;
   }
 
-  function assemblyRaster() {
-    const context = assemblyCanvas.getContext("2d");
-    const {width, height} = assemblyCanvas;
-    if (assemblyPixels?.image.width !== width || assemblyPixels.image.height !== height) {
+  function assemblyRaster(element = assemblyCanvas) {
+    const {width, height} = element;
+    const context = element.getContext("2d");
+    assemblyPixels ??= new WeakMap();
+    let raster = assemblyPixels.get(element);
+    if (raster?.image.width !== width || raster.image.height !== height) {
       const image = context.createImageData(width, height);
-      assemblyPixels = {image, pixels: new Uint32Array(image.data.buffer)};
+      raster = {image, pixels: new Uint32Array(image.data.buffer), context, width, height};
+      assemblyPixels.set(element, raster);
     }
-    assemblyPixels.pixels.fill(0);
-    return {...assemblyPixels, context, width, height};
+    raster.pixels.fill(0);
+    return raster;
   }
 
   function paintCenterAssembly(ratio, scale, bounds, marks) {
@@ -3734,33 +3746,59 @@
     context.stroke();
   }
 
-  function paintTriangleCopies() {
-    cancelAnimationFrame(assemblyFlashRaf);
-    assemblyFlashRaf = 0;
-    if (fieldBoard.dataset.assembly !== "sides") return;
-    const ratio = devicePixelRatio || 1;
-    const vertexFlash = vertexOverlay && !vertexOverlay.hidden;
-    const fractalFlash = fractalOverlay && !fractalOverlay.hidden && fractalAnimation?.playState === "running";
-    const opacity = fractalFlash ? Number(getComputedStyle(fractalOverlay).opacity) : 0;
-    const invert = root.classList.contains("romb-strobe-paint-inverted");
-    for (const copy of [assemblyLeftCanvas, assemblyCanvas]) {
-      if (!resizeAssemblyCanvas(copy, ratio)) continue;
-      const target = copy.getContext("2d");
-      const x = Math.round((copy.width - canvas.width) / 2);
-      target.clearRect(0, 0, copy.width, copy.height);
-      target.drawImage(canvas, x, 0);
-      if (vertexFlash || fractalFlash) {
-        target.save();
-        if (invert) target.filter = "invert(1)";
-        if (vertexFlash) target.drawImage(vertexOverlay, x, 0);
-        if (fractalFlash) {
-          target.globalAlpha = opacity;
-          target.drawImage(fractalOverlay, x, 0);
+  function paintSideAssemblies(ratio, scale, x, y, marks) {
+    const step = frame + (cycle?.period || 0) * (cycle?.lap || 0);
+    const points = sourceRhombs(false);
+    const upper = points.find(point => point.half === "upper") ?? points[0];
+    const lower = points.find(point => point.half === "lower") ?? upper;
+    const rows = rhombRows(), {W, H, val} = field;
+    const {start, end, origin} = fieldColumns();
+    const displayWidth = end - start, rowOrigin = fieldRowOrigin();
+    const foldColumns = foldsPassHorizontally(), foldRows = narrowVertical();
+    for (const [element, side] of [[assemblyLeftCanvas, -1], [assemblyCanvas, 1]]) {
+      if (!resizeAssemblyCanvas(element, ratio)) continue;
+      const {image, pixels, context, width, height} = assemblyRaster(element);
+      if (step % 2 === 1) {
+        const priority = paintPriorities.get(pixels) ?? new Uint8Array(pixels.length);
+        paintPriorities.set(pixels, priority);
+        priority.fill(0);
+        const originX = x + (width - canvas.width) / 2;
+        for (let py = 0; py < height; py++) {
+          const v = (py + .5 - y) / scale;
+          for (let px = 0; px < width; px++) {
+            const u = (px + .5 - originX) / scale;
+            const worldRow = Math.floor(options.square ? (u + v) * Math.SQRT1_2 : v) + rowOrigin;
+            const point = worldRow < upper.top + depth ? upper : lower;
+            const localRow = worldRow - point.top;
+            if (localRow < 0 || localRow >= rows) continue;
+            const radius = Math.min(localRow, rows - 1 - localRow);
+            const displayed = Math.floor(options.square ? (u - v) * Math.SQRT1_2 : u);
+            const distance = Math.abs(displayed + origin - point.center);
+            if (distance > radius) continue;
+            const row = foldRows ? MayatnikEdgeFlow.mapColumn(worldRow, H, !routeWrapY) : worldRow;
+            if (row < 0 || row >= H) continue;
+            const source = point.center + side * distance;
+            let column = foldColumns ? MayatnikEdgeFlow.mapColumn(source, W, !routeWrap) : source;
+            if (column < 0 || column >= W) continue;
+            let cell = row * W + column;
+            if (val[cell] < 0 && scale < 1 && distance > 0) {
+              const neighbour = foldColumns ? MayatnikEdgeFlow.mapColumn(source - side, W, !routeWrap) : source - side;
+              if (neighbour >= 0 && neighbour < W) {
+                column = neighbour;
+                cell = row * W + column;
+              }
+            }
+            const bit = val[cell];
+            if (bit < 0) continue;
+            const index = py * width + px, displayColumn = column - origin - start;
+            const color = patternColor(marks, row * displayWidth + displayColumn, displayColumn, cell, displayWidth, W);
+            paintCell(pixels, priority, index, row, column - origin, column, bit, color);
+            if (pixels[index] && alternateRowColors && ((row - rowOrigin) & 1)) pixels[index] ^= 0x00ffffff;
+          }
         }
-        target.restore();
       }
+      context.putImageData(image, 0, 0);
     }
-    if (vertexFlash || fractalFlash) assemblyFlashRaf = requestAnimationFrame(paintTriangleCopies);
   }
 
   function paintScene() {
@@ -3867,7 +3905,7 @@
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
     paintFractalFlash(raster, scale, w, h, rect);
     paintVertexFlash({x, y, scale, width:w, height:h}, rect);
-    if (assembly === "sides") paintTriangleCopies();
+    if (assembly === "sides") paintSideAssemblies(ratio, scale, x, y, marks);
     paintOverview(overviewFrame, marks, styles);
     syncOverviewWindow(overviewFrame, rect, bounds, x, y, w, h, scale, fullHeight);
     strobeRendering = strobeActive() && strobe.inverted;
@@ -4095,7 +4133,14 @@
   function clearVertexFlash() {
     cancelAnimationFrame(vertexFlashRaf);
     vertexFlashRaf = 0; vertexFlashFrame = -1; vertexFlashes = [];
+    vertexOutlineFrame = -1; vertexOutlineShapes = null;
     if (vertexOverlay) vertexOverlay.hidden = true;
+  }
+
+  function dismissVertexOutline() {
+    if (!vertexOutlineShapes) return;
+    vertexOutlineShapes = null;
+    redraw();
   }
 
   function paintVertexFlash(camera, rect) {
@@ -4108,9 +4153,9 @@
     vertexOverlay.style.height = rect.height + "px";
     if (vertexOverlay.width !== camera.width) vertexOverlay.width = camera.width;
     if (vertexOverlay.height !== camera.height) vertexOverlay.height = camera.height;
-    if (!pending && frame && vertexFlashFrame !== frame) {
-      if (frame < vertexFlashFrame) vertexFlashes = [];
-      vertexFlashFrame = frame;
+    const flash = showVertexFlash && vertexFlashFrame !== frame;
+    const outline = showVertexOutline && vertexOutlineFrame !== frame;
+    if (!pending && frame && (flash || outline)) {
       const origin = fieldColumns().origin, rowOrigin = fieldRowOrigin();
       const normalize = points => points.map(([col, row]) => [col - origin, row - rowOrigin]);
       let shapes;
@@ -4126,8 +4171,16 @@
         points:normalize(outlinePolygon(point)),
         side:point.center === horizontalCenter() ? (index + frame) % 2 : Number(point.center > horizontalCenter())
       }));
-      vertexFlashes.push({time:performance.now(), shapes});
-      vertexFlashes = vertexFlashes.slice(-64);
+      if (outline) {
+        vertexOutlineFrame = frame;
+        vertexOutlineShapes = shapes;
+      }
+      if (flash) {
+        if (frame < vertexFlashFrame) vertexFlashes = [];
+        vertexFlashFrame = frame;
+        vertexFlashes.push({time:performance.now(), shapes});
+        vertexFlashes = vertexFlashes.slice(-64);
+      }
     }
     cancelAnimationFrame(vertexFlashRaf);
     drawVertexFlash(performance.now());
@@ -4136,8 +4189,8 @@
   function drawVertexFlash(now) {
     vertexFlashRaf = 0;
     vertexFlashes = vertexFlashes.filter(item => now - item.time < 1300);
-    vertexOverlay.hidden = !vertexFlashes.length;
-    if (!vertexFlashes.length || !vertexFlashView) return;
+    vertexOverlay.hidden = !vertexFlashes.length && !vertexOutlineShapes;
+    if (vertexOverlay.hidden || !vertexFlashView) return;
     const g = vertexOverlay.getContext("2d"), {x,y,scale,width,height,pixelRatio} = vertexFlashView;
     g.setTransform(1,0,0,1,0,0);
     g.clearRect(0,0,width,height);
@@ -4151,9 +4204,9 @@
       g.translate(offset,0);
       // Paint fills first so overlapping translucent shapes do not cover the outlines.
       for (const outline of [false, true]) {
-        if (outline ? !showVertexOutline : !showVertexFlash) continue;
-        for (const item of vertexFlashes) {
-          g.globalAlpha = (outline ? 1 : .45) * Math.max(0, 1 - (now-item.time)/1300);
+        const items = outline ? (vertexOutlineShapes ? [{shapes:vertexOutlineShapes}] : []) : vertexFlashes;
+        for (const item of items) {
+          g.globalAlpha = outline ? 1 : .45 * Math.max(0, 1 - (now-item.time)/1300);
           for (const shape of item.shapes) {
             g.beginPath(); traceOutline(g,outline ? (shape.outlinePoints ?? shape.points) : shape.points);
             if (!outline) {
@@ -4179,7 +4232,7 @@
       g.restore();
     }
     g.setTransform(1,0,0,1,0,0); g.globalAlpha = 1;
-    vertexFlashRaf = requestAnimationFrame(drawVertexFlash);
+    if (vertexFlashes.length) vertexFlashRaf = requestAnimationFrame(drawVertexFlash);
   }
 
   function fractalPaths(layout) {
@@ -7760,6 +7813,7 @@
   });
   fractalUpperButton?.addEventListener("click", () => {
     options.fractalUpper = !options.fractalUpper;
+    if (options.fractalUpper && selectedAssembly === "sides") selectedAssembly = "";
     if (options.fractalUpper) options.fractalRhombs = false;
     else if (usesTriangleAssembly()) options.triangleOnly = true;
     save();
@@ -7795,14 +7849,17 @@
   }
   vertexFlashButton?.addEventListener("click", () => {
     showVertexFlash = !showVertexFlash;
-    clearVertexFlash();
+    vertexFlashFrame = -1;
+    vertexFlashes = [];
     syncEdgeButtons(); save(); redraw();
   });
   vertexOutlineButton?.addEventListener("click", () => {
     showVertexOutline = !showVertexOutline;
-    clearVertexFlash();
+    vertexOutlineFrame = -1;
+    vertexOutlineShapes = null;
     syncEdgeButtons(); save(); redraw();
   });
+  if (vertexOutlineButton) document.addEventListener("click", dismissVertexOutline, {capture:true});
   fractalFlashButton?.addEventListener("click", () => {
     options.fractalFlash = !options.fractalFlash;
     fractalFlashFrame = -1;
@@ -7855,7 +7912,7 @@
   triangleButton.addEventListener("click", () => {
     if (triangleSide() !== "both") options.triangleSide = "both";
     else options.triangleOnly = !options.triangleOnly;
-    if (usesTriangleAssembly() && !upperTriangleOnly()) selectedAssembly = "";
+    if ((usesTriangleAssembly() && !upperTriangleOnly()) || (selectedAssembly === "sides" && upperTriangleOnly())) selectedAssembly = "";
     save();
     reset();
   });
@@ -7864,6 +7921,7 @@
       const side = button.dataset.rombTriangleSide;
       options.triangleSide = triangleSide() === side ? "both" : side;
       options.triangleOnly = true;
+      if (selectedAssembly === "sides") selectedAssembly = "";
       save();
       reset();
     });
@@ -8666,6 +8724,10 @@
     });
     window.addEventListener("message", event => {
       if (event.source !== window.parent || event.origin !== hubMessageOrigin) return;
+      if (event.data?.type === "zerk-hub-dismiss-vertex-outline") {
+        if (!hubTriangleFeed) dismissVertexOutline();
+        return;
+      }
       if (event.data?.type === "zerk-hub-hide-crop") {
         if (!hubTriangleFeed && !document.querySelector("dialog[open]")) hideLiveFrames();
         return;
@@ -8796,11 +8858,16 @@
           const previous = selectedAssembly;
           selectedAssembly = previous === id ? "" : id;
           const needsTriangle = usesTriangleAssembly() && !upperTriangleOnly();
+          const needsRhomb = selectedAssembly === "sides" && upperTriangleOnly();
           if (needsTriangle) options.triangleOnly = true;
+          if (needsRhomb) {
+            options.triangleOnly = false;
+            options.triangleSide = "both";
+          }
           if (selectedAssembly && zoomMode === "fixed") zoomMode = "plain";
           if (selectedAssembly) fit(null);
           save();
-          if (needsTriangle || previous === "square" || selectedAssembly === "square") reset();
+          if (needsTriangle || needsRhomb || previous === "square" || selectedAssembly === "square") reset();
           else {
             syncEdgeButtons();
             redraw();
