@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.235 */
+/* Ромбовый Маятник v0.236 */
 (() => {
   "use strict";
 
@@ -18,6 +18,7 @@
   const assemblyGroup = byId("romb-assembly-group");
   const assemblyButtons = [["sides", byId("romb-assembly-sides")], ["square", byId("romb-assembly-square")], ["center", byId("romb-assembly-center")]];
   const centerOptions = byId("romb-assembly-center-options");
+  const centerExtendButton = byId("romb-center-extend");
   const centerPositions = [
     ["center", "Центръ", [[-1, 0], [1, 0], [0, 1]]],
     ["top", "Верхъ", [[-1, 0], [0, -1], [1, 0]]],
@@ -27,8 +28,13 @@
   ];
   const centerChoices = {copy:"Копия", mirror:"Отражение", zero:"0", one:"1", empty:"Пусто", none:"Нет"};
   const centerDefaults = {center:"copy", top:"mirror", left:"mirror", right:"mirror", bottom:"mirror"};
+  const centerReflections = {
+    left: ([x, y]) => [-2 - x, y],
+    right: ([x, y]) => [2 - x, y],
+    bottom: ([x, y]) => [x, 4 - y]
+  };
   const centerPickers = [];
-  let centerPieces = {...centerDefaults};
+  let centerPieces = {...centerDefaults}, centerExtended = false;
   const assemblyField = byId("romb-assembly-field"), assemblyDivider = byId("romb-assembly-divider");
   const assemblyLeft = byId("romb-assembly-left"), assemblyLeftDivider = byId("romb-assembly-left-divider");
   const assemblyCanvas = byId("romb-assembly-canvas");
@@ -609,6 +615,7 @@
     const assembly = saved.selectedAssembly ?? (saved.showSideAssembly === true ? "sides" : "");
     selectedAssembly = !inline && !hubScene && !hubFour && !variantPane && assemblyButtons.some(([id]) => id === assembly) ? assembly : "";
     centerPieces = {...centerDefaults};
+    centerExtended = saved.centerExtended === true;
     for (const [id] of centerPositions) {
       const choice = saved.centerPieces?.[id];
       if (Object.hasOwn(centerChoices, choice)) centerPieces[id] = choice;
@@ -700,7 +707,7 @@
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, alternateRowColors, alternateFractalTiers,
       fractalMirrorMode, fractalMirrorRule,
-      selectedAssembly, centerPieces: {...centerPieces},
+      selectedAssembly, centerPieces: {...centerPieces}, centerExtended,
       strobeBits, strobePaint, strobeNumerator, strobeDenominator,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
@@ -1123,6 +1130,7 @@
         button.setAttribute("aria-pressed", String(selectedAssembly === id && !unavailable));
       }
       if (centerOptions) centerOptions.hidden = selectedAssembly !== "center";
+      centerExtendButton?.setAttribute("aria-pressed", String(centerExtended));
       for (const {id, label, select, picker} of centerPickers) {
         select.value = centerPieces[id];
         select.disabled = selectedAssembly !== "center";
@@ -3681,26 +3689,33 @@
     const priority = paintPriorities.get(pixels) ?? new Uint8Array(pixels.length);
     paintPriorities.set(pixels, priority);
     priority.fill(0);
-    const unit = scale / 3;
+    const unit = centerExtended && view.scale === null
+      ? Math.min(scale / 3, width / (4 * depth), height / (4 * depth)) : scale / 3;
     const d = depth * unit;
+    const halfWidth = (centerExtended ? 2 : 1) * d;
     const travel = (bounds.right - bounds.left - canvas.width / scale) / 2;
     const pan = travel > 0 ? clamp((view.x - (bounds.left + bounds.right) / 2) / travel, 0, 1) : 0;
-    const originX = d - Math.max(0, 2 * d - width) * pan;
-    const originY = (height - d) / 2 - (view.y - (bounds.top + bounds.bottom) / 2) * unit;
+    const originX = halfWidth - Math.max(0, 2 * halfWidth - width) * pan;
+    const originY = (height - halfWidth) / 2 - (view.y - (bounds.top + bounds.bottom) / 2) * unit;
     const active = sourceRhombs(false)[0];
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const displayWidth = end - start, rowOrigin = fieldRowOrigin();
     const foldColumns = foldsPassHorizontally(), foldRows = narrowVertical();
     const forcedInks = {zero: screenInk(colorWords[0], false, 0), one: screenInk(colorWords[1], false, 1)};
-    const left = Math.max(0, Math.floor(originX - d));
-    const right = Math.min(width, Math.ceil(originX + d));
+    const left = Math.max(0, Math.floor(originX - halfWidth));
+    const right = Math.min(width, Math.ceil(originX + halfWidth));
     const top = Math.max(0, Math.floor(originY - d));
-    const bottom = Math.min(height, Math.ceil(originY + 2 * d));
+    const bottom = Math.min(height, Math.ceil(originY + (centerExtended ? 3 : 2) * d));
     for (let py = top; py < bottom; py++) {
-      const y = (py + .5 - originY) / unit;
+      const outputY = (py + .5 - originY) / unit;
+      const y = centerExtended && outputY > 2 * depth ? 4 * depth - outputY : outputY;
       for (let px = left; px < right; px++) {
-        const x = (px + .5 - originX) / unit;
+        let x = (px + .5 - originX) / unit;
+        if (centerExtended) {
+          if (Math.abs(x) + Math.abs(outputY - depth) > 2 * depth) continue;
+          if (Math.abs(x) > depth) x = Math.sign(x) * (2 * depth - Math.abs(x));
+        }
         let part = "center", u = x, v = y;
         // Map each surrounding triangle back to the central triangle.
         if (y < 0) { part = "top"; v = -y; }
@@ -3737,9 +3752,11 @@
     }
     context.putImageData(image, 0, 0);
     centerAssemblyPath = new Path2D();
+    const tracePart = points => traceOutline(centerAssemblyPath, points.map(([x, y]) => [originX + x * d, originY + y * d]));
     for (const [part, , points] of centerPositions) {
       if (centerPieces[part] === "none") continue;
-      traceOutline(centerAssemblyPath, points.map(([x, y]) => [originX + x * d, originY + y * d]));
+      tracePart(points);
+      if (centerExtended && centerReflections[part]) tracePart(points.map(centerReflections[part]));
     }
     context.strokeStyle = "#7895a5";
     context.lineWidth = ratio;
@@ -8878,6 +8895,12 @@
     if (mainTab && assemblyGroup) {
       assemblyGroup.hidden = false;
       mountCenterPickers();
+      centerExtendButton?.addEventListener("click", () => {
+        centerExtended = !centerExtended;
+        syncEdgeButtons();
+        save();
+        redraw();
+      });
       assemblyCanvas.addEventListener("pointermove", event => {
         if (selectedAssembly !== "center" || event.pointerType === "touch") return;
         const previous = centerAssemblyContains(centerAssemblyPointer);

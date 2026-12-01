@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.235</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.236</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -42,7 +42,7 @@
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=235"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=236"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -1382,7 +1382,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=161">Инструкция</a>
+      <a href="romb-instruction.html?v=162">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1391,7 +1391,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.235</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.236</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2167,7 +2167,13 @@
           aria-label="Сборка 3 — Центр" data-assembly-help="Собрать пять треугольников и выбрать содержимое каждого">
           <span class="gz-nm">Центръ</span>
         </button>
-        <div id="romb-assembly-center-options" role="group" aria-label="Треугольники сборки Центр" hidden></div>
+        <div id="romb-assembly-center-options" role="group" aria-label="Треугольники сборки Центр" hidden>
+          <button type="button" class="gz-hx" id="romb-center-extend" aria-pressed="false" aria-controls="romb-assembly-field"
+            aria-label="Достроить Центр до большого ромба"
+            title="Достроить большой ромб отражением левого, правого и нижнего треугольников через внешние грани">
+            <span class="gz-nm">Большой ромб</span>
+          </button>
+        </div>
       </div>
     </fieldset>
     <div id="romb-view-group" class="romb-view-modes" role="group" aria-label="Дзен и масштаб поля">
