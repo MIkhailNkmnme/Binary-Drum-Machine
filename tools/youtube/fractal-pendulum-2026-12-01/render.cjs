@@ -1,6 +1,6 @@
 'use strict';
 
-// Offline production rendering: the site's actual engine and exportFramePixels.
+// Renderer v0.001. Offline production rendering: the site's actual engine and exportFramePixels.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');

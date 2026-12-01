@@ -1,0 +1,123 @@
+{
+  "source": "source-url.txt",
+  "scene": "scene.json",
+  "engineCommit": "fcea5c3e57a51e423865c2252cc7543f81196ab5",
+  "engineSha256": "a5a7e5b651b1f742aaa6249437973529daf8d2c04c4d48123d19f56c97b84f2a",
+  "firstFrame": 0,
+  "lastFrame": 4095,
+  "frames": 4096,
+  "fps": 5,
+  "durationSeconds": 819.2,
+  "nativeWidth": 2047,
+  "nativeHeight": 1024,
+  "width": 4094,
+  "height": 2048,
+  "scale": 2,
+  "interpolation": "nearest neighbour, integer scale",
+  "codec": "PNG RGB in MOV",
+  "audio": false,
+  "fieldWidth": 2047,
+  "fieldHeight": 1152,
+  "samples": [
+    {
+      "frame": 0,
+      "file": "frame-0000.png",
+      "rgbaSha256": "9e2ae70e3d4b705a88b2472ec92ca0e3c6e5c3228eceebc88ff3a39f25849318"
+    },
+    {
+      "frame": 1,
+      "file": "frame-0001.png",
+      "rgbaSha256": "e9cd9f4bc28260491f9fb59d9f517341bb0e36a26676f7c1169cef19633dfa5f"
+    },
+    {
+      "frame": 128,
+      "file": "frame-0128.png",
+      "rgbaSha256": "f40f49be25ed1b76c995a47cd0fedb781bf810e15d98c038d2e1e1131cfae91e"
+    },
+    {
+      "frame": 512,
+      "file": "frame-0512.png",
+      "rgbaSha256": "471135f220da64edffedeea7c3e172c6aa2fb954be54d196ae26275c8e5af5a3"
+    },
+    {
+      "frame": 1205,
+      "file": "frame-1205.png",
+      "rgbaSha256": "171fda81d58d13c8ca532e4e44c791e6d5ebf6a0a7bcee52635fabaf0c0daafd"
+    },
+    {
+      "frame": 2048,
+      "file": "frame-2048.png",
+      "rgbaSha256": "a4319776ecf00b10632d65d113599b79f530e5da1872f71d919b2e8148fce585"
+    },
+    {
+      "frame": 4095,
+      "file": "frame-4095.png",
+      "rgbaSha256": "f4201796955d09f4c9cfaa154d1d19eb85a6f1314e93b9d29ca09e1f7494f4e3"
+    }
+  ],
+  "dependencies": {
+    "jsdom": "26.1.0",
+    "@napi-rs/canvas": "0.1.81"
+  },
+  "ffmpegArguments": [
+    "-hide_banner",
+    "-loglevel",
+    "warning",
+    "-n",
+    "-f",
+    "rawvideo",
+    "-pixel_format",
+    "rgba",
+    "-video_size",
+    "2047x1024",
+    "-framerate",
+    "5",
+    "-i",
+    "pipe:0",
+    "-an",
+    "-vf",
+    "scale=iw*2:ih*2:flags=neighbor,format=rgb24",
+    "-c:v",
+    "png",
+    "-compression_level",
+    "6",
+    "-threads",
+    "4",
+    "-movflags",
+    "+faststart",
+    "-metadata",
+    "title=Fractal Pendulum · Level 3 · Zerkalius",
+    "-metadata",
+    "comment=Exact field frames 0-4095; 5fps; integer 2x; no audio",
+    "fractal-pendulum-level3-0000-4095-4094x2048-5fps-lossless.mov"
+  ],
+  "file": "fractal-pendulum-level3-0000-4095-4094x2048-5fps-lossless.mov",
+  "bytes": 1180144757,
+  "renderSeconds": 1624.062,
+  "sha256": "bc652d000607e854ceee34e6c577d0d15ba0e807595a2bac50462bee2310f1c9",
+  "probe": {
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "codec_name": "png",
+        "width": 4094,
+        "height": 2048,
+        "pix_fmt": "rgb24",
+        "r_frame_rate": "5/1",
+        "nb_frames": "4096"
+      }
+    ],
+    "format": {
+      "duration": "819.200000",
+      "size": "1180144757"
+    }
+  },
+  "fullDecode": true,
+  "exactSourceFrames": [
+    0,
+    1205,
+    4095
+  ],
+  "sourceCommit": "1d5c440617769e4c28bdc4459f9eac42ab2d9778"
+}

@@ -1,6 +1,5 @@
-"""Verify the requested movie and optionally publish its lossless master."""
+"""v0.002: verify the requested movie and publish its lossless master."""
 import argparse
-import base64
 import hashlib
 import http.client
 import json
@@ -64,6 +63,8 @@ def release(file, manifest):
                 raise RuntimeError("An existing release asset has a different size")
             return {"release": item["html_url"], "download": asset["browser_download_url"]}
     url = urllib.parse.urlsplit(item["upload_url"].split("{")[0] + "?" + urllib.parse.urlencode({"name": file.name}))
+    if url.scheme != "https" or url.hostname != "uploads.github.com":
+        raise RuntimeError("Unexpected GitHub asset upload destination")
     connection = http.client.HTTPSConnection(url.hostname, timeout=60)
     connection.putrequest("POST", url.path + "?" + url.query)
     for name, value in {"Authorization": auth, "User-Agent": "Zerkalius-video-publication",
