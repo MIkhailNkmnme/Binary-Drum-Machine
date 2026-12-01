@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.229 */
+/* Ромбовый Маятник v0.231 */
 (() => {
   "use strict";
 
@@ -11,9 +11,15 @@
   const assemblyGroup = byId("romb-assembly-group");
   const assemblyButtons = [["sides", byId("romb-assembly-sides")], ["square", byId("romb-assembly-square")], ["center", byId("romb-assembly-center")]];
   const centerOptions = byId("romb-assembly-center-options");
-  const centerPositions = [["center", "Центръ"], ["top", "Верхъ"], ["left", "Лево"], ["right", "Право"]];
-  const centerChoices = {copy:"Копия", mirror:"Отражение", zero:"0", one:"1", empty:"Пусто"};
-  const centerDefaults = {center:"copy", top:"mirror", left:"mirror", right:"mirror"};
+  const centerPositions = [
+    ["center", "Центръ", [[-1, 0], [1, 0], [0, 1]]],
+    ["top", "Верхъ", [[-1, 0], [0, -1], [1, 0]]],
+    ["left", "Лево", [[-1, 0], [0, 1], [-1, 2]]],
+    ["right", "Право", [[1, 0], [1, 2], [0, 1]]],
+    ["bottom", "Низъ", [[0, 1], [1, 2], [-1, 2]]]
+  ];
+  const centerChoices = {copy:"Копия", mirror:"Отражение", zero:"0", one:"1", empty:"Пусто", none:"Нет"};
+  const centerDefaults = {center:"copy", top:"mirror", left:"mirror", right:"mirror", bottom:"mirror"};
   const centerPickers = [];
   let centerPieces = {...centerDefaults};
   const assemblyField = byId("romb-assembly-field"), assemblyDivider = byId("romb-assembly-divider");
@@ -3575,7 +3581,7 @@
       }
       if (fieldBoard.dataset.assembly !== mode) {
         fieldBoard.dataset.assembly = mode;
-        const labels = {sides: "Правая копия треугольного поля", center: "Сборка Центр из четырёх треугольников"};
+        const labels = {sides: "Правая копия треугольного поля", center: "Сборка Центр"};
         assemblyCanvas.setAttribute("aria-label", labels[mode]);
       }
       delete fieldStage.dataset.scrollSide;
@@ -3632,13 +3638,14 @@
       for (let px = left; px < right; px++) {
         const x = (px + .5 - originX) / unit;
         let part = "center", u = x, v = y;
-        // Inverse reflections across y=0, y=x+depth, and y=depth-x.
+        // Map each surrounding triangle back to the central triangle.
         if (y < 0) { part = "top"; v = -y; }
+        else if (y > depth && Math.abs(x) <= y - depth) { part = "bottom"; v = 2 * depth - y; }
         else if (x < y - depth) { part = "left"; u = y - depth; v = x + depth; }
         else if (x > depth - y) { part = "right"; u = depth - y; v = depth - x; }
         if (v < 0 || v > depth || Math.abs(u) > depth - v) continue;
         const mode = centerPieces[part], output = py * width + px;
-        if (mode === "empty") continue;
+        if (mode === "empty" || mode === "none") continue;
         if (mode === "zero" || mode === "one") {
           pixels[output] = forcedInks[mode];
           continue;
@@ -3665,11 +3672,15 @@
       }
     }
     context.putImageData(image, 0, 0);
-    const d = depth * unit, x = originX, y = originY;
+    const d = depth * unit;
     context.beginPath();
-    context.moveTo(x, y - d); context.lineTo(x + d, y); context.lineTo(x + d, y + 2 * d);
-    context.lineTo(x, y + d); context.lineTo(x - d, y + 2 * d); context.lineTo(x - d, y); context.closePath();
-    context.moveTo(x - d, y); context.lineTo(x + d, y); context.lineTo(x, y + d); context.lineTo(x - d, y);
+    for (const [part, , [[ax, ay], [bx, by], [cx, cy]]] of centerPositions) {
+      if (centerPieces[part] === "none") continue;
+      context.moveTo(originX + ax * d, originY + ay * d);
+      context.lineTo(originX + bx * d, originY + by * d);
+      context.lineTo(originX + cx * d, originY + cy * d);
+      context.closePath();
+    }
     context.strokeStyle = "#7895a5";
     context.lineWidth = ratio;
     context.stroke();
@@ -5346,6 +5357,8 @@
       for (const [value, name] of Object.entries(centerChoices)) {
         const option = new Option(name, value);
         if (value === "zero" || value === "one") option.title = `Залить цветом бита ${name}`;
+        if (value === "empty") option.title = "Оставить только контур треугольника";
+        if (value === "none") option.title = "Исключить треугольник из сборки";
         select.add(option);
       }
       picker.className = "romb-route-picker";
