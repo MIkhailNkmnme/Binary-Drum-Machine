@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.209</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.210</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -35,12 +35,12 @@
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=022"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=092"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=093"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
   <script defer src="../_js/zerkalius-watermark.js?v=009"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=209"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=210"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -1229,8 +1229,8 @@
     :is(.romb-paint-group,.romb-palette-group) input::-webkit-inner-spin-button,
     :is(.romb-paint-group,.romb-palette-group) input::-webkit-outer-spin-button { appearance:none; margin:0; }
     :is(.romb-paint-group,.romb-palette-group) :is(button:disabled,summary[aria-disabled="true"],input:disabled) { opacity:.45; cursor:default; }
-    .romb-palette-group :is(#romb-diagonal-palette,#romb-contour-palette,#romb-transition-palette) { display:grid; gap:2px; width:var(--gz-w); }
-    .romb-palette-group [hidden] { display:none!important; }
+    .romb-paint-group :is(#romb-contour-palette,#romb-transition-palette) { display:grid; gap:2px; width:var(--gz-w); }
+    .romb-paint-group [hidden] { display:none!important; }
 
     .gz-hx.gz-pair.romb-diagonal-control {
       display:grid; grid-template-columns:3fr 1fr 1fr; width:var(--gz-w); height:var(--gz-h);
@@ -1294,7 +1294,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=136">Инструкция</a>
+      <a href="romb-instruction.html?v=137">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1303,7 +1303,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.209</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.210</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2016,7 +2016,7 @@
         role="group" aria-label="Фрактальный Маятник">
         <div class="romb-group-title" data-icon="△" title="Фрактальный Маятник">Фрактал</div>
         <button type="button" class="gz-hx" id="romb-fractal-upper" aria-pressed="false"
-          aria-label="Верхние треугольники" title="Отдельный Маятник в каждом верхнем треугольнике, с достроенной нижней половиной собственного ромба">
+          aria-label="Верхние треугольники" title="Все треугольники выбранного уровня ходят навстречу внутри общего треугольника; самый верхний неподвижен">
           <span class="gz-nm">△ Верхние</span>
         </button>
         <button type="button" class="gz-hx" disabled aria-label="Нижние треугольники"
@@ -2032,11 +2032,11 @@
         </div>
         <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Подсветка и рамки треугольников">
           <button type="button" class="gz-half gz-h0" id="romb-fractal-flash" aria-pressed="false" disabled
-            aria-label="Подсветка треугольников" title="Подсвечивать левый и правый проход каждого треугольника синим и жёлтым">
+            aria-label="Подсветка треугольников" title="Подсвечивать движущиеся треугольники синим и жёлтым по исходной стороне; верхний неподвижный не мигает">
             <span class="gz-nm">Подсветка</span>
           </button>
           <button type="button" class="gz-half gz-h1" id="romb-fractal-frames" aria-pressed="false" disabled
-            aria-label="Рамки треугольников" title="Показывать две полные движущиеся рамки каждого фрактального маятника, включая нижнюю половину ромба">
+            aria-label="Рамки треугольников" title="Показывать рамку каждого треугольника выбранного уровня внутри общего треугольника; верхняя рамка неподвижна">
             <span class="gz-nm">Рамки</span>
           </button>
         </div>

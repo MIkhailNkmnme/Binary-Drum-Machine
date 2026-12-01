@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.209 */
+/* Ромбовый Маятник v0.210 */
 (() => {
   "use strict";
 
@@ -224,7 +224,7 @@
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: false,
     lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
-    fractalUpper: false, fractalRhombs: true, fractalLevel: 1, fractalFlash: false};
+    fractalUpper: false, fractalRhombs: false, fractalLevel: 1, fractalFlash: false};
   const overviewContext = !hubFour ? overviewCanvas?.getContext("2d") : null;
   const storageKey = hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? "zerk_hub_rhomb_scene_settings" : "zerk_mayatnik_rhomb";
   const reloadKey = "zerk_mayatnik_rhomb_reload";
@@ -1635,93 +1635,63 @@
   }
 
   function advanceFractal() {
-    const mode = options.buildMode;
     if (frame === 0) {
-      MAYATNIK.cone(field, depth - 1, depth, null, undefined, null, undefined, mode);
+      MAYATNIK.cone(field, depth - 1, depth, null, undefined, null, undefined, options.buildMode);
       firstPaintedRow = 0;
-      endPaintedRow = field.H;
-      if (options.fractalRhombs) {
-        const {positions, height} = fractalLayout();
-        for (let i = 0; i < positions.length; i += 2) {
-          drawLowerPass(field, height, positions[i], positions[i], mode, positions[i + 1], positions[i + 1],
-            {lowerPairXor: options.lowerPairXor});
-        }
-      }
-    } else {
-      const layout = fractalLayout();
-      if (layout.height > 1) advanceFractalTiles(layout, mode);
-    }
+      endPaintedRow = depth;
+    } else advanceFractalTiles(fractalLayout(), options.buildMode);
     contourRegions = null;
     frame++;
   }
 
-  function fractalPassOffset(height, elapsed) {
-    if (height <= 1 || elapsed <= 0) return 0;
-    const span = 2 * (height - 1);
-    const distance = Math.ceil(elapsed / 2) % span;
-    return Math.min(distance, span - distance) * (elapsed % 2 ? 1 : -1);
+  function fractalTileCenter(layout, index, elapsed = Math.max(0, frame - 1)) {
+    const start = layout.positions[index], top = layout.positions[index + 1];
+    if (!top) return start; // The one uppermost triangle never moves.
+    const anchor = depth - 1, direction = start < anchor ? 1 : -1;
+    // All peers at this height share anchor-top ... anchor+top as their limits.
+    return anchor - top + MayatnikEdgeFlow.mapColumn(start - anchor + top + elapsed * direction, 2 * top + 1, true);
   }
 
-  function fractalPassOffsets(layout) {
-    // The displayed frame includes the pass made before frame++ in advanceFractal.
-    // Each branch retains its own latest position until its next turn.
-    const elapsed = Math.max(0, frame - 2);
-    return [0, 1].map(side => fractalPassOffset(layout.height,
-      elapsed - Number(elapsed % 2 !== side)));
-  }
-
-  function fractalPassPolygon(center, top, height, displacement, clipToTile = false) {
+  function fractalPassPolygon(center, top, height) {
     const tip = center + 0.5, radius = height - 0.5;
-    if (options.fractalRhombs) {
-      if (!clipToTile) return [[tip + displacement, top], [tip + displacement + radius, top + height],
-        [tip + displacement, top + 2 * height], [tip + displacement - radius, top + height]];
-      const inset = height * Math.abs(displacement) / (2 * radius);
-      return [[tip + displacement / 2, top + inset], [tip + radius + Math.min(0, displacement), top + height],
-        [tip + displacement / 2, top + 2 * height - inset], [tip - radius + Math.max(0, displacement), top + height]];
+    let polygon = [[tip, top], [tip + radius, top + height], [tip - radius, top + height]];
+    const parentTip = depth - 0.5, slope = parentTip / depth;
+    // Outlines and flashes also stay within the common triangle.
+    for (const [a, b, c] of [[0,1,0], [0,-1,depth], [1,slope,-parentTip], [-1,slope,parentTip]]) {
+      const clipped = [];
+      for (let i = 0; i < polygon.length; i++) {
+        const previous = polygon[(i + polygon.length - 1) % polygon.length], point = polygon[i];
+        const before = a * previous[0] + b * previous[1] + c, after = a * point[0] + b * point[1] + c;
+        const wasInside = before >= 0, isInside = after >= 0;
+        if (wasInside !== isInside) {
+          const t = before / (before - after);
+          clipped.push([previous[0] + t * (point[0] - previous[0]), previous[1] + t * (point[1] - previous[1])]);
+        }
+        if (isInside) clipped.push(point);
+      }
+      polygon = clipped;
     }
-    // Outlines show the whole moving triangle, with constant size.
-    if (!clipToTile) return [
-      [tip + displacement, top],
-      [tip + displacement + radius, top + height],
-      [tip + displacement - radius, top + height]
-    ];
-    // Only the filled flash follows the area actually written inside its own tile.
-    return [
-      [tip + displacement / 2, top + height * Math.abs(displacement) / (2 * radius)],
-      [tip + radius + Math.min(0, displacement), top + height],
-      [tip - radius + Math.max(0, displacement), top + height]
-    ];
+    return polygon;
   }
 
   function advanceFractalTiles(layout, mode) {
-    const {height, positions} = layout;
-    const {W, val} = field;
-    const reach = height - 1;
-    const center = 2 * reach;
-    const rows = options.fractalRhombs ? 2 * height : height;
-    const scratch = layout.scratch ??= MAYATNIK.field(4 * reach + 1, rows, "empty");
+    const {height, positions} = layout, {W, val} = field;
+    const center = height - 1;
+    const scratch = layout.scratch ??= MAYATNIK.field(2 * height - 1, height, "empty");
     const work = scratch.val;
-    const displacement = fractalPassOffset(height, frame - 1);
     for (let i = 0; i < positions.length; i += 2) {
-      const x = positions[i], y = positions[i + 1];
+      const y = positions[i + 1];
+      if (!y) continue;
+      const x = fractalTileCenter(layout, i, frame);
       work.fill(-1);
-      // Each tile owns the full diamond, including its narrowing lower half.
-      for (let row = 0; row < rows; row++) {
-        const radius = row < height ? row : rows - 1 - row;
-        const from = (y + row) * W + x - radius;
-        const to = row * scratch.W + center - radius;
-        for (let cell = 0; cell <= 2 * radius; cell++) work[to + cell] = val[from + cell];
+      for (let row = 0; row < height; row++) {
+        const from = (y + row) * W + x - row;
+        work.set(val.subarray(from, from + 2 * row + 1), row * scratch.W + center - row);
       }
-      drawPass(scratch, height, center + displacement, center + displacement, mode, 0, 0,
-        {triangleOnly: !options.fractalRhombs, lowerPairXor: options.lowerPairXor});
-      for (let row = 0; row < rows; row++) {
-        const radius = row < height ? row : rows - 1 - row;
-        const left = Math.max(-radius, displacement - radius);
-        const right = Math.min(radius, displacement + radius);
-        const start = left + ((left - displacement + radius) & 1);
-        const origin = (y + row) * W + x;
-        const sample = row * scratch.W + center;
-        for (let cell = start; cell <= right; cell += 2) val[origin + cell] = work[sample + cell];
+      drawPass(scratch, height, center, center, mode, 0, 0, {triangleOnly:true});
+      for (let row = 0; row < height; row++) {
+        const origin = (y + row) * W + x, sample = row * scratch.W + center;
+        for (let cell = -row; cell <= row; cell += 2) val[origin + cell] = work[sample + cell];
       }
     }
   }
@@ -2148,6 +2118,7 @@
   }
 
   function fullFieldBounds(columns = field.W, rows = field.H) {
+    if (options.fractalUpper) rows = Math.min(rows, depth);
     const {start, end} = fieldColumns(columns);
     const origin = fieldRowOrigin(rows);
     return projectBox(start, end, rows - origin, options.square, -origin);
@@ -3578,14 +3549,11 @@
       let shapes;
       if (options.fractalUpper) {
         const layout = fractalLayout(), {positions, height} = layout;
-        const side = Math.max(0, frame - 2) % 2;
-        const displacement = fractalPassOffsets(layout)[side];
         shapes = [];
         for (let i = 0; i < positions.length; i += 2) {
-          shapes.push({
-            points:normalize(fractalPassPolygon(positions[i], positions[i + 1], height, displacement, true)),
-            outlinePoints:normalize(fractalPassPolygon(positions[i], positions[i + 1], height, displacement)), side
-          });
+          if (!positions[i + 1]) continue;
+          const points = normalize(fractalPassPolygon(fractalTileCenter(layout, i), positions[i + 1], height));
+          shapes.push({points, outlinePoints:points, side:Number(positions[i] > depth - 1)});
         }
       } else shapes = sourceRhombs(false).map((point, index) => ({
         points:normalize(outlinePolygon(point)),
@@ -3647,22 +3615,19 @@
     vertexFlashRaf = requestAnimationFrame(drawVertexFlash);
   }
 
-  function fractalPaths(layout, clipToTile = false) {
+  function fractalPaths(layout) {
     const {positions, height} = layout;
-    const offsets = fractalPassOffsets(layout), key = offsets.join("/");
-    const cache = layout.pathsCache ??= [];
-    const slot = Number(clipToTile);
-    if (cache[slot]?.key !== key) {
-      const paths = [new Path2D(), new Path2D()];
+    const key = Math.max(0, frame - 1);
+    if (layout.pathsCache?.key !== key) {
+      const paths = [new Path2D(), new Path2D(), new Path2D()];
       for (let i = 0; i < positions.length; i += 2) {
-        for (let side = 0; side < 2; side++) {
-          traceOutline(paths[side], fractalPassPolygon(positions[i], positions[i + 1], height, offsets[side], clipToTile));
-        }
+        const side = positions[i + 1] ? Number(positions[i] > depth - 1) : 2;
+        traceOutline(paths[side], fractalPassPolygon(fractalTileCenter(layout, i), positions[i + 1], height));
       }
-      cache[slot] = {key, paths};
+      layout.pathsCache = {key, paths};
     }
     layout.pathsKey = key;
-    return cache[slot].paths;
+    return layout.pathsCache.paths;
   }
 
   function paintFractalFrames({x, y}, scale, ratio) {
@@ -3670,7 +3635,7 @@
     const {width, height} = canvas;
     const paths = fractalPaths(layout);
     const geometry = [x, y, scale, ratio, width, height, options.square, layout.pathsKey].join("/");
-    // Each tile has its own two moving pass boundaries, also when paused/rewound.
+    // One boundary per peer; the uppermost boundary stays fixed, including on rewind.
     if (layout.framesGeometry !== geometry) {
       fractalFramesCanvas ??= document.createElement("canvas");
       if (fractalFramesCanvas.width !== width) fractalFramesCanvas.width = width;
@@ -3711,7 +3676,7 @@
     fractalOverlay.style.top = (rect.top - fieldStage.getBoundingClientRect().top) + "px";
     fractalOverlay.style.height = rect.height + "px";
     const layout = fractalLayout();
-    const paths = fractalPaths(layout, true);
+    const paths = fractalPaths(layout);
     const key = [x, y, scale, width, height, options.square, layout.pathsKey].join("/");
     if (layout.flashGeometry !== key) {
       layout.flashGeometry = key;
@@ -4831,22 +4796,22 @@
     });
   }
 
-  function splitPaintPalette(container) {
+  function splitPaintGroups(container) {
     const paint = container.querySelector('[data-romb-group="paint"]');
-    if (!paint || container.querySelector('[data-romb-group="palette"]')) return;
-    const palette = document.createElement("div");
-    palette.className = "romb-control-group romb-palette-group";
-    palette.dataset.rombGroup = "palette";
-    palette.id = "romb-palette-group";
-    palette.setAttribute("role", "group");
-    palette.setAttribute("aria-label", "Палитра");
+    if (!paint || container.querySelector('[data-romb-group="boundaries"]')) return;
+    const boundaries = document.createElement("div");
+    boundaries.className = "romb-control-group romb-paint-group romb-boundary-group";
+    boundaries.dataset.rombGroup = "boundaries";
+    boundaries.id = "romb-boundary-group";
+    boundaries.setAttribute("role", "group");
+    boundaries.setAttribute("aria-label", "Границы и заливка по границам");
     const title = document.createElement("div");
-    title.className = "romb-group-title"; title.dataset.icon = "◈"; title.textContent = "Палитра";
-    palette.append(title);
-    palette.append(transitionPaletteBox, contourPaletteButton, contourPalettePanel);
-    const areaPicker = paint.querySelector('[data-romb-picker="romb-area-fill-palette"]');
-    if (areaPicker) palette.append(areaPicker);
-    paint.after(palette);
+    title.className = "romb-group-title"; title.dataset.icon = "▱"; title.textContent = "Границы";
+    boundaries.append(title, bitContoursButton, byId("romb-diagonal-control"), cellContoursButton,
+      cellContourFilter, byId("romb-contour-fill-pair"), contourFillFilters);
+    // Palettes stay in Coloring, using the original controls and handlers.
+    paint.append(transitionPaletteBox, contourPaletteButton, contourPalettePanel);
+    paint.after(boundaries);
   }
 
   function mountSelectPickers(container) {
@@ -5286,8 +5251,11 @@
 
   function routePhase() {
     if (options.fractalUpper) {
-      const period = Math.max(1, 4 * (fractalLayout().height - 1));
-      return frame ? (frame - 1) % period : -1;
+      const layout = fractalLayout();
+      layout.rowTops ??= [...new Set(Array.from(layout.positions).filter((_, index) => index % 2))].filter(Boolean);
+      // Rows have different bounce periods; retain every phase without an
+      // overflowing least common multiple or a premature video cycle match.
+      return frame ? layout.rowTops.map(top => (frame - 1) % (4 * top)).join("/") : -1;
     }
     if (!isJoint()) {
       const mode = isVertical() ? verticalMotion.value : horizontalMode();
@@ -6089,7 +6057,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "209");
+      url.searchParams.set("v", "210");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
         exact:!!exact, lossless:video && exact?.lossless === true, videoInset:exact?.inset ?? null, watermark:hubScene}));
@@ -7170,7 +7138,7 @@
   });
   fractalUpperButton?.addEventListener("click", () => {
     options.fractalUpper = !options.fractalUpper;
-    if (options.fractalUpper) options.fractalRhombs = true;
+    if (options.fractalUpper) options.fractalRhombs = false;
     save();
     reset();
   });
@@ -7970,7 +7938,7 @@
     speed.setAttribute("aria-label", "Задержка между шагами");
     const hubPaint = groups.querySelector('[data-romb-group="paint"]');
     hubPaint.append(...byId("romb-paint-group").querySelectorAll(":scope > :not(.romb-group-title)"), byId("romb-area-fill-controls"), byId("romb-adjacent-fill-controls"));
-    splitPaintPalette(groups);
+    splitPaintGroups(groups);
     mountSelectPicker(groups, '[data-romb-picker="romb-pattern-area"]', patternArea, "Область раскраски");
     mountSelectPicker(groups, '[data-romb-picker="romb-color-preset"]', colorPreset, "Пресеты раскраски", applyColorPreset);
     mountSelectPicker(groups, '[data-romb-picker="romb-area-fill-palette"]', areaFillPalette, "Палитра областей");
@@ -8144,7 +8112,7 @@
     if (!variantPane) mountCoinControls();
     const {loopMenu} = mountRhombTransport();
     frameControl.querySelector(".romb-frame-row").append(loopMenu);
-    splitPaintPalette(byId("romb-controls"));
+    splitPaintGroups(byId("romb-controls"));
     mountPatternColorPickers(byId("romb-controls"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]");
     window.MayatnikRhombGroups?.mount([...groups], variantPane ? "romb-groups-variant" : "romb-groups-main", {tabGrid:mainTab});

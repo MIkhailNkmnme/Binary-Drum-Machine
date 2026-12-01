@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  /* Group layout v0.093: boundaries beside Coloring; palettes inside Coloring. */
 
   const layoutVersion = 3;
   const canReorder = group => group.parentElement.matches(".romb-controls, .romb-hub-groups");
@@ -18,9 +19,9 @@
       order.splice(order.indexOf("zoom"), 1);
       order.splice(order.indexOf("view") + 1, 0, "zoom");
     }
-    if (byId.has("palette") && byId.has("paint") && !ids("order").has("palette")) {
-      order.splice(order.indexOf("palette"), 1);
-      order.splice(order.indexOf("paint") + 1, 0, "palette");
+    if (byId.has("boundaries") && byId.has("paint") && !ids("order").has("boundaries")) {
+      order.splice(order.indexOf("boundaries"), 1);
+      order.splice(order.indexOf("paint") + 1, 0, "boundaries");
     }
     // New layout opens every group once, preserving later deliberate collapses.
     if (stored?.version !== layoutVersion) {
