@@ -1,11 +1,11 @@
 (() => {
   "use strict";
-  /* Group layout v0.093: boundaries beside Coloring; palettes inside Coloring. */
+  /* Group layout v0.094: new Hub groups start collapsed. */
 
   const layoutVersion = 3;
   const canReorder = group => group.parentElement.matches(".romb-controls, .romb-hub-groups");
 
-  function mount(groups, key, {tabGrid = false} = {}) {
+  function mount(groups, key, {tabGrid = false, startCollapsed = false} = {}) {
     const grid = tabGrid ? groups[0]?.parentElement : null;
     grid?.classList.add("romb-tab-grid");
     let stored;
@@ -13,22 +13,27 @@
     const byId = new Map(groups.map(group => [group.dataset.rombGroup, group]));
     const ids = name => new Set(Array.isArray(stored?.[name]) ? stored[name].filter(id => byId.has(id)) : []);
     const pinned = ids("pinned"), shut = ids("shut"), mini = ids("mini");
-    const order = [...new Set([...ids("order"), ...byId.keys()])];
+    const savedOrder = ids("order");
+    const order = [...new Set([...savedOrder, ...byId.keys()])];
     // The old order included the separate zoom group at the bottom of the page.
     if (stored && (stored.version || 0) < 2 && byId.has("zoom") && byId.has("view")) {
       order.splice(order.indexOf("zoom"), 1);
       order.splice(order.indexOf("view") + 1, 0, "zoom");
     }
-    if (byId.has("boundaries") && byId.has("paint") && !ids("order").has("boundaries")) {
+    if (byId.has("boundaries") && byId.has("paint") && !savedOrder.has("boundaries")) {
       order.splice(order.indexOf("boundaries"), 1);
       order.splice(order.indexOf("paint") + 1, 0, "boundaries");
     }
-    // New layout opens every group once, preserving later deliberate collapses.
-    if (stored?.version !== layoutVersion) {
+    // Keep the standalone layout migration that initially opens every group.
+    if (!startCollapsed && stored?.version !== layoutVersion) {
       shut.clear();
       for (const id of byId.keys()) pinned.add(id);
     }
-    for (const id of byId.keys()) if (!ids("order").has(id)) pinned.add(id);
+    for (const id of byId.keys()) {
+      if (savedOrder.has(id)) continue;
+      pinned.add(id);
+      if (startCollapsed) shut.add(id);
+    }
     let active = byId.has(stored?.active) ? stored.active : null;
     let dragged;
 

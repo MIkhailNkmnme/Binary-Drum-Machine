@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.211 */
+/* Ромбовый Маятник v0.212 */
 (() => {
   "use strict";
 
@@ -7969,7 +7969,7 @@
     shareGroup.append(shareButton, shareStatus, shareUrlInput);
     shareButton.title = "Скопировать и скачать ссылку на кадр и настройки ромба. Открывается отдельный Маятник.";
     mountPatternColorPickers(groups);
-    window.MayatnikRhombGroups?.mount([...groups.children], "romb-groups-hub");
+    window.MayatnikRhombGroups?.mount([...groups.children], "romb-groups-hub", {startCollapsed:true});
     const footerBrand = document.createElement("div");
     footerBrand.id = "romb-hub-watermark";
     const brandName = document.createElement("span"), brandDomain = document.createElement("span");
