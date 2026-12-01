@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.213 */
+/* Ромбовый Маятник v0.214 */
 (() => {
   "use strict";
 
@@ -7925,7 +7925,7 @@
     triangleToggle.className = "gz-hx";
     triangleToggle.id = "romb-triangle-overlay";
     triangleToggle.setAttribute("aria-pressed", "false");
-    triangleToggle.title = "Добавить треугольники. Режим, поля 1–3, зеркало и палитра — в «Наложении» над полем. Пуск и пауза общие.";
+    triangleToggle.title = "Добавить треугольники. Поля М, Ч и Б — под «Треугъ» в Хабе. Дополнительные параметры — в меню Хаба, «Слои». Пуск и пауза общие.";
     const triangleLabel = document.createElement("span");
     triangleLabel.className = "gz-nm"; triangleLabel.textContent = "Треугъ";
     triangleToggle.append(triangleLabel);

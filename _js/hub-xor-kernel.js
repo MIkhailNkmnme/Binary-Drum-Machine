@@ -107,7 +107,6 @@
     return reverse32(v);
   }
   function blend(fields, pixels, and, mirror, colours, common) {
-    const f = fields[0].data, { W, H, stride } = f;
     // Each bit pattern selects exactly the old first-contributing-field colour.
     const lut = new Uint32Array(8);
     for (let mask = 1; mask < 1 << fields.length; mask++) {
@@ -115,6 +114,27 @@
       for (let k = 0; k < fields.length; k++) if (mask & 1 << k) { count++; if (first < 0) first = k; }
       if (and ? count === fields.length : count % 2) lut[mask] = and ? common : colours[first];
     }
+    paintCombined(fields, pixels, mirror, lut);
+  }
+  function overlay(fields, pixels, colours) {
+    const lut = new Uint32Array(8);
+    for (let mask = 1; mask < 1 << fields.length; mask++) {
+      let count = 0, red = 0, green = 0, blue = 0;
+      for (let index = 0; index < fields.length; index++) {
+        if (!(mask & (1 << index))) continue;
+        const colour = colours[index];
+        count++;
+        red += colour & 255;
+        green += (colour >>> 8) & 255;
+        blue += (colour >>> 16) & 255;
+      }
+      // Give each selected drawing equal weight where their filled cells coincide.
+      lut[mask] = 0xff000000 | Math.round(blue / count) << 16 | Math.round(green / count) << 8 | Math.round(red / count);
+    }
+    paintCombined(fields, pixels, false, lut);
+  }
+  function paintCombined(fields, pixels, mirror, lut) {
+    const { W, H, stride } = fields[0].data;
     for (let r = 0; r < H; r++) {
       let i = r * W;
       for (let w = 0; w < stride; w++) {
@@ -128,5 +148,5 @@
       }
     }
   }
-  return { create, reset, apex, copy, sweep, cone, unpack, paint, blend };
+  return { create, reset, apex, copy, sweep, cone, unpack, paint, blend, overlay };
 });

@@ -8,6 +8,9 @@
   const fractalButton = document.getElementById('hubFractalPreset');
   let fractalActive = false;
   const buttons = [...document.querySelectorAll('#hubSceneButtons [data-hub-scene]')];
+  const triangleMenu = document.getElementById('hubTriangleMenu');
+  const triangleMenuTitle = triangleMenu.querySelector('summary');
+  const alignedFieldButtons = [...triangleMenu.querySelectorAll('[data-hub-aligned-field]')];
   const panel = document.getElementById('hubLayersPanel'), toggle = document.getElementById('hubLayersToggle');
   const rows = document.getElementById('hubLayerRows'), lengths = document.getElementById('hubTriangleLengths');
   const names = {rhomb:'Ромб', triangle:'Треуг-Р', compare:'Треугъ'};
@@ -42,7 +45,7 @@
   function send(view,message,transfer=[]) { if(view.hasAttribute('src')) view.contentWindow?.postMessage(message,targetOrigin,transfer); }
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','213');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','214');
     if(fractal) url.searchParams.set('preset','fractal');
     if(feed) url.searchParams.set('triangleLayer','1');
     else {
@@ -240,6 +243,14 @@
     }
     finishBundle(job);
   }
+  function syncAlignedFields(){
+    const active = state.layers.compare.enabled;
+    const fields = active ? window.HubTrianglePlayback.alignedFields() : [];
+    triangleMenuTitle.toggleAttribute('data-layer-active', active);
+    for (const button of alignedFieldButtons) {
+      button.setAttribute('aria-pressed', String(fields.includes(Number(button.dataset.hubAlignedField))));
+    }
+  }
   function sync(){
     cancelBundle();
     document.body.classList.add('hub-rhomb-active');rhomb.hidden=false;
@@ -247,6 +258,7 @@
     if(!rhomb.hasAttribute('src'))rhomb.src=sourceUrl();
     if(state.layers.triangle.enabled&&!triangle.hasAttribute('src'))triangle.src=sourceUrl(true);
     for(const button of buttons)button.setAttribute('aria-pressed',String(state.layers[button.dataset.hubScene].enabled && (button.dataset.hubScene !== 'rhomb' || !fractalActive)));
+    syncAlignedFields();
     fractalButton.setAttribute('aria-pressed',String(state.layers.rhomb.enabled && fractalActive));
     const multiple = Object.values(state.layers).filter(layer=>layer.enabled).length > 1;
     blendMenu.hidden = !multiple;
@@ -272,6 +284,10 @@
     rhomb.src=sourceUrl(); sync(); save();
   }
   for(const button of buttons)button.addEventListener('click',()=>button.dataset.hubScene==='rhomb' && state.preset ? selectPreset('') : changeLayer(button.dataset.hubScene));
+  for (const button of alignedFieldButtons) button.addEventListener('click', () => {
+    state.layers.compare.enabled = window.HubTrianglePlayback.toggleAlignedField(Number(button.dataset.hubAlignedField), state.layers.compare.enabled);
+    sync(); save();
+  });
   fractalButton.addEventListener('click',()=>selectPreset('fractal'));
   fractalLink.addEventListener('click',event=>{
     if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
@@ -282,7 +298,10 @@
   for (const button of blendMenu.querySelectorAll('[data-layer-blend]')) button.addEventListener('click',()=>{
     state.blend=button.dataset.layerBlend; blendMenu.open=false; sync(); save(); blendMenu.querySelector('summary').focus();
   });
-  document.addEventListener('pointerdown',event=>{if(!blendMenu.contains(event.target))blendMenu.open=false;});
+  document.addEventListener('pointerdown',event=>{
+    if(!blendMenu.contains(event.target))blendMenu.open=false;
+    if(!triangleMenu.contains(event.target))triangleMenu.open=false;
+  });
   blendMenu.addEventListener('toggle',()=>{if(blendMenu.open){panel.hidden=true;toggle.setAttribute('aria-expanded','false');}});
   blendMenu.addEventListener('keydown',event=>{if(event.key==='Escape'){blendMenu.open=false;event.stopPropagation();blendMenu.querySelector('summary').focus();}});
   toggle.addEventListener('click',()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));});
@@ -372,6 +391,12 @@
 
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !event.defaultPrevented && !event.repeat) {
+      if (triangleMenu.open) {
+        event.preventDefault();
+        triangleMenu.open = false;
+        triangleMenuTitle.focus();
+        return;
+      }
       if (cropShortcutAvailable) {
         event.preventDefault();
         send(rhomb, {type:'zerk-hub-hide-crop'});
@@ -436,7 +461,7 @@
     else send(triangle,{type:'zerk-hub-frame-library-triangle-capture'});
     syncPlayback();if(bundle)dispatchTriangle(bundle);
   });
-  document.addEventListener('hubLayerViewChanged',invalidate);
+  document.addEventListener('hubLayerViewChanged',()=>{syncAlignedFields();invalidate();});
   window.addEventListener('resize',invalidate);
   sync();
 })();

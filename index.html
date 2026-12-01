@@ -1,3 +1,4 @@
+<!-- ХАБ-ТРЕУГ-МЧБ · v0.624. Ромбы М, Ч и Б под «Треугъ», одна ось и 1024 строки. -->
 <!-- РОМБ-СТРОБОСКОП-ПРЯМОЕ-ВКЛЮЧЕНИЕ · v0.623. ЧБ и Цвет включают стробоскоп независимо. -->
 <!-- ХАБ-СВЁРНУТЫЕ-ГРУППЫ · v0.622. При первом открытии Хаба группы свёрнуты. -->
 <!-- ХАБ-ФРАКТАЛ-ССЫЛКА · v0.621. Отдельная сцена Фрактал по ссылке пользователя, уровень3, кадр1205. -->
@@ -214,7 +215,7 @@
     <script src="_js/hub-rhomb-settings.js?v=001"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1">   <!-- v0.061: без неё телефон рисовал хаб шириной 980 px, уменьшенным — ноты мелкие, правила узкого экрана не срабатывали -->
     <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Зерклъ — Центр управления — v0.623</title>
+<title>Зерклъ — Центр управления — v0.624</title>
 <link rel="stylesheet" href="_js/hub-rhomb-ui.css?v=002">
     <!-- v0.275: «исправь при загрузке, вот вначале что показывает» — пока скрипты не собрали рейку, прежние кнопки поля не видны (hub-grozd.js снимает hubBoot; запас — 8 с) -->
     <script>try{const r=sessionStorage.getItem('zerk_hub_reset');if(r){for(const k of JSON.parse(r))localStorage.removeItem(k);sessionStorage.removeItem('zerk_hub_reset');}}catch(_){}</script>   <!-- v0.379: «↺ Сброс» — стереть настройки до того, как их прочтут модули -->
@@ -896,14 +897,14 @@
         :is(.hub-four-active,.hub-rhomb-active) #hubXorBackground{visibility:hidden}
         #hubSceneButtons{--scene-width:96px;position:fixed;
           top:env(safe-area-inset-top,0px);left:132px;z-index:71;
-          display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:min(calc(5 * var(--scene-width) + 8px),calc(100vw - 136px));gap:2px;user-select:none}
+          display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;width:min(calc(4 * var(--scene-width) + 6px),calc(100vw - 136px));gap:2px;user-select:none}
         .hubSceneButton{display:grid;justify-items:center;gap:1px;width:100%;min-width:0;padding:0;border:0;background:transparent;
           color:#9ac9dd;font:11px/14px "Segoe UI",sans-serif;white-space:nowrap;cursor:pointer}
         .hubSceneButton svg{display:block;width:100%;aspect-ratio:12/5;pointer-events:none;fill:none;
           stroke:currentColor;stroke-width:1;clip-path:polygon(8.333% 0,91.667% 0,50% 100%);background:#191c26}
         .hubSceneButton .hubHandleTip{fill:currentColor;fill-opacity:.12}
-        .hubSceneButton[aria-pressed="true"]{color:#d4efff}
-        .hubSceneButton[aria-pressed="true"] .hubHandleTip{fill-opacity:.7}
+        .hubSceneButton:is([aria-pressed="true"],[data-layer-active]){color:#d4efff}
+        .hubSceneButton:is([aria-pressed="true"],[data-layer-active]) .hubHandleTip{fill-opacity:.7}
         .hubSceneButton:is(:hover,:focus-visible) svg{stroke-width:1.8}
         .hubSceneButton:focus-visible{outline:1px solid currentColor;outline-offset:1px}
         .hubCompareZen:not(.hub-four-active,.hub-rhomb-active) #hubSceneButtons{display:none}
@@ -1046,7 +1047,6 @@ try { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototy
 <script src="_js/hub-tips.js?v=272"></script>
 <script src="_js/hub-mobile-view.js?v=258"></script>
 <style>
-#hubLayersToggle{grid-column:1/-1;justify-self:center;width:150px;color:#d4efff;background:#19242e}
 #hubLayersPanel{position:fixed;top:80px;left:132px;z-index:75;width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 100px);overflow:auto;scrollbar-width:none;padding:10px;background:#101922f5;border:1px solid #b7d8e5;color:#fff;font-size:12px}
 #hubLayersPanel[hidden]{display:none}#hubLayersPanel::-webkit-scrollbar{display:none}
 #hubLayersPanel fieldset{margin:8px 0;border:1px solid #526575;padding:6px}
@@ -1071,7 +1071,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
 @media(max-width:640px){#hubLayersPanel{left:12px}}
 </style>
 <link rel="stylesheet" href="_js/group-header.css?v=2">
-<link rel="stylesheet" href="_js/hub-layer-controls.css?v=002">
+<link rel="stylesheet" href="_js/hub-layer-controls.css?v=003">
 <script defer src="_js/group-header.js?v=2"></script>
 </head>
 <body class="hubShardUI">
@@ -1114,6 +1114,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
       <symbol id="hubShardNavDiamond" viewBox="0 0 40 40"><path class="hubShardBay" d="M20 1 39 20 20 39 1 20Z"/></symbol>
       <path id="hubEmblemLines" d="M1 .5H95L48 47.5Z M24 24H72 M24 0L60 36 M72 0L36 36 M48 0L24 24 M48 0L72 24"/>
       <path id="hubEmblemTip" d="M36 36 48 24 60 36 48 47.5Z"/>
+      <path id="hubTriangleSwitchOutline" d="M22 1 43 22 22 43 1 22Z M22 5 39 22 22 39 5 22Z"/>
     </defs></svg>
     <!-- Живой фон: обои Zerkalius (папка oboi\, заведено 2026-09-21) -->
     <!-- v0.038: живой фон — конус Zazerkalius (3D, зеркало вниз, свет, крутится); прежние обои — кнопка «Обои» -->
@@ -1137,18 +1138,22 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
         <svg viewBox="0 8 96 40" aria-hidden="true"><use href="#hubEmblemLines"/><use href="#hubEmblemTip" class="hubHandleTip"/></svg>
         <span>Ромбъ</span>
       </button>
-      <button type="button" class="hubSceneButton" data-hub-scene="compare" aria-pressed="false" title="Треугольники: три построения" aria-label="Треугольники: три построения">
-        <svg viewBox="0 8 96 40" aria-hidden="true"><use href="#hubEmblemLines"/><use href="#hubEmblemTip" class="hubHandleTip"/></svg>
-        <span>Треугъ</span>
-      </button>
+      <details id="hubTriangleMenu">
+        <summary class="hubSceneButton" title="Три построения на общей оси, по 1024 строки" aria-label="Треугольники: три построения на общей оси">
+          <svg viewBox="0 8 96 40" aria-hidden="true"><use href="#hubEmblemLines"/><use href="#hubEmblemTip" class="hubHandleTip"/></svg>
+          <span>Треугъ</span>
+        </summary>
+        <div class="hubTriangleChoices" role="group" aria-label="Треугольники на общей оси">
+          <button type="button" data-hub-aligned-field="1" aria-pressed="false" title="Маятник 5.7" aria-label="Маятник 5.7"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#hubTriangleSwitchOutline"/></svg>М</button>
+          <button type="button" data-hub-aligned-field="3" aria-pressed="false" title="Чёрный треугольник 5.8" aria-label="Чёрный треугольник 5.8"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#hubTriangleSwitchOutline"/></svg>Ч</button>
+          <button type="button" data-hub-aligned-field="2" aria-pressed="false" title="Белый треугольник 5.9" aria-label="Белый треугольник 5.9"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#hubTriangleSwitchOutline"/></svg>Б</button>
+        </div>
+      </details>
       <button type="button" class="hubSceneButton" data-hub-scene="triangle" aria-pressed="false" title="Добавить или убрать треугольник из Ромба" aria-label="Треугольник из Ромба">
         <svg viewBox="0 8 96 40" aria-hidden="true"><use href="#hubEmblemLines"/><use href="#hubEmblemTip" class="hubHandleTip"/></svg><span>Треуг-Р</span>
       </button>
       <button id="hubFractalPreset" type="button" class="hubSceneButton" aria-pressed="false" aria-controls="hubRhombSceneFrame" title="Фрактальный Маятник: уровень 3, N2048, кадр 1205 и цвета из сохранённой сцены" aria-label="Фрактальный Маятник">
         <svg viewBox="0 8 96 40" aria-hidden="true"><use href="#hubEmblemLines"/><use href="#hubEmblemTip" class="hubHandleTip"/></svg><span>Фрактал</span>
-      </button>
-      <button id="hubLayersToggle" type="button" class="hubSceneButton" aria-expanded="false" aria-controls="hubLayersPanel" title="Настройки наложения рисунков">
-        <svg viewBox="0 8 96 40" aria-hidden="true"><use href="#hubEmblemLines"/><use href="#hubEmblemTip" class="hubHandleTip"/></svg><span>Наложение</span>
       </button>
       <details id="hubLayerBlend" hidden>
         <summary class="gz-hx" title="Способ наложения включённых слоёв"><span class="gz-nm" id="hubLayerBlendLabel">Прозрачное</span><span aria-hidden="true"> ▾</span></summary>
@@ -1226,11 +1231,11 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
     <script src="_js/hub-compare-areas.js?v=2"></script>
     <script src="_js/hub-compare-stats.js?v=2"></script>
     <script src="_js/hub-compare-panel.js?v=2"></script>
-    <script src="_js/hub-xor-kernel.js?v=476"></script>
-    <script src="_js/hub-xor-background.js?v=25"></script>
+    <script src="_js/hub-xor-kernel.js?v=477"></script>
+    <script src="_js/hub-xor-background.js?v=26"></script>
     <script defer src="_js/zerkalius-watermark.js?v=009"></script>
     <script defer src="_js/hub-rhomb-overlay.js?v=004"></script>
-    <script defer src="_js/hub-rhomb-four.js?v=116"></script>
+    <script defer src="_js/hub-rhomb-four.js?v=117"></script>
     <!-- v0.081: одна кнопка «все 7 нот» — ромб в центральной дырке треугольника; её цветные ромбы — на холсте #hubFly (идёт сразу за кнопкой: наведение подсвечивает его) -->
     <button id="hubAll" type="button" aria-label="Все семь нот" title="Все семь нот: щелчок — звучат все (ромбы разлетаются), ещё щелчок — тишина (ромбы слетаются назад)"></button><canvas id="hubFly" aria-hidden="true"></canvas>
     <button id="hubDown" type="button" title="Вниз — к кнопкам">⌄<br>⌄</button>
@@ -1257,7 +1262,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
 
     <div class="hub" id="hubSidebarMenu">
         <h1>Зерклъ</h1>
-        <div class="ver">v0.623</div>
+        <div class="ver">v0.624</div>
 
         <!-- v0.030: Треугольник — вторая главная кнопка, под Code (слово пользователя «треугольник в хаб»);
              v0.033: Code ушёл в Черновики — Треугольник первый (слово пользователя «перенеси в черновики первым») -->
@@ -1271,6 +1276,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
         <a href="zazerkalius/Zerkalius-zazerkalius.html" class="menu-btn main-engine" data-en="Zazerkalius" data-ru="Зазеркалиус">Зазеркалиус</a>
         <a href="music/" class="menu-btn main-engine" data-en="Music and voices" data-ru="Музыка и голоса">Музыка и голоса</a>
         <a href="voice/" class="menu-btn main-engine" data-en="Voice" data-ru="Глсъ">Глсъ</a>
+        <button id="hubLayersToggle" type="button" class="menu-btn main-engine" aria-expanded="false" aria-controls="hubLayersPanel" title="Настройки наложения рисунков" data-en="Layers" data-ru="Слои">Слои</button>
         </div>
 
         <!-- Знак и записи (папка oktaedr\), заведено 2026-09-20; обои — 2026-09-21 -->

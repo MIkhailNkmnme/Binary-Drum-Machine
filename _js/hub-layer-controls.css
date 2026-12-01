@@ -1,6 +1,14 @@
-/* Стандартные группы наложения Хаба v0.002 */
-#hubLayersToggle{grid-column:auto;justify-self:auto;width:var(--scene-width);color:#9ac9dd;background:transparent}
-#hubLayersToggle[aria-expanded=true]{color:#d4efff}
+/* Группы слоёв и переключатели Треугъ v0.003 */
+#hubTriangleMenu{min-width:0}
+#hubTriangleMenu summary{list-style:none}
+#hubTriangleMenu summary::-webkit-details-marker{display:none}
+.hubTriangleChoices{display:flex;justify-content:center;gap:2px;padding-top:2px}
+#hubTriangleMenu:not([open]) .hubTriangleChoices{display:none}
+.hubTriangleChoices button{position:relative;isolation:isolate;flex:none;width:38px;height:38px;padding:0;border:0;
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:#101a24;color:#b8dff1;font:14px/1 "Segoe UI",sans-serif;cursor:pointer}
+.hubTriangleChoices svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:currentColor;z-index:-1;pointer-events:none}
+.hubTriangleChoices button:is(:hover,:focus-visible,[aria-pressed=true]){background:#203844;color:#8ef0f6}
+.hubTriangleChoices button[aria-pressed=true] svg{stroke-width:1.8}
 #hubLayersPanel{top:64px;left:132px;width:max-content;max-width:calc(100vw - 144px);padding:0 2px 8px;background:none;border:0;overflow:auto;user-select:none}
 #hubLayersPanel .gz-rail{display:flex;flex-direction:row;align-items:flex-start;gap:2px;width:max-content;--gz-w:120px;--gz-h:24px;--gz-n:12px;--gz-bg:#1b2430}
 #hubLayersPanel .gz-group{box-sizing:border-box;position:relative;isolation:isolate;flex:none;width:124px;padding:12px 2px;color:var(--c)}
