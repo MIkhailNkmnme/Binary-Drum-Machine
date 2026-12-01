@@ -47,7 +47,7 @@
   function send(view,message,transfer=[]) { if(view.hasAttribute('src')) view.contentWindow?.postMessage(message,targetOrigin,transfer); }
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','218');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','219');
     if(fractal) url.searchParams.set('preset','fractal');
     if(feed) url.searchParams.set('triangleLayer','1');
     else {
