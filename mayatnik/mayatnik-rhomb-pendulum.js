@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.227 */
+/* Ромбовый Маятник v0.229 */
 (() => {
   "use strict";
 
@@ -9,7 +9,13 @@
   const fieldBackgroundButtons = byId("romb-field-background").querySelectorAll("[data-romb-background]");
   const fieldStage = byId("romb-field-stage");
   const assemblyGroup = byId("romb-assembly-group");
-  const assemblyButtons = [["sides", byId("romb-assembly-sides")], ["square", byId("romb-assembly-square")]];
+  const assemblyButtons = [["sides", byId("romb-assembly-sides")], ["square", byId("romb-assembly-square")], ["center", byId("romb-assembly-center")]];
+  const centerOptions = byId("romb-assembly-center-options");
+  const centerPositions = [["center", "Центръ"], ["top", "Верхъ"], ["left", "Лево"], ["right", "Право"]];
+  const centerChoices = {copy:"Копия", mirror:"Отражение", zero:"0", one:"1", empty:"Пусто"};
+  const centerDefaults = {center:"copy", top:"mirror", left:"mirror", right:"mirror"};
+  const centerPickers = [];
+  let centerPieces = {...centerDefaults};
   const assemblyField = byId("romb-assembly-field"), assemblyDivider = byId("romb-assembly-divider");
   const assemblyLeft = byId("romb-assembly-left"), assemblyLeftDivider = byId("romb-assembly-left-divider");
   const assemblyCanvas = byId("romb-assembly-canvas");
@@ -116,6 +122,8 @@
   let shownScaleLabel = "1/1", sentScaleLabel = "";
   const fractalFramesButton = byId("romb-fractal-frames");
   const fractalTierColorsButton = byId("romb-fractal-tier-colors");
+  const fractalMirrorButton = byId("romb-fractal-mirror-down");
+  let fractalMirrorDown = false;
   const rowColorsButton = byId("romb-row-colors");
   const vertexFlashButton = byId("romb-vertex-flash");
   const vertexOutlineButton = byId("romb-vertex-outline");
@@ -577,8 +585,14 @@
     showFractalFrames = saved.showFractalFrames !== false;
     alternateRowColors = (saved.alternateRowColors ?? saved.alternateFractalRows) === true;
     alternateFractalTiers = saved.alternateFractalTiers === true;
+    fractalMirrorDown = saved.fractalMirrorDown === true;
     const assembly = saved.selectedAssembly ?? (saved.showSideAssembly === true ? "sides" : "");
-    selectedAssembly = !inline && !hubScene && !hubFour && !variantPane && ["sides", "square"].includes(assembly) ? assembly : "";
+    selectedAssembly = !inline && !hubScene && !hubFour && !variantPane && assemblyButtons.some(([id]) => id === assembly) ? assembly : "";
+    centerPieces = {...centerDefaults};
+    for (const [id] of centerPositions) {
+      const choice = saved.centerPieces?.[id];
+      if (Object.hasOwn(centerChoices, choice)) centerPieces[id] = choice;
+    }
     contourPaletteOpen = saved.contourPaletteOpen === true;
     areaFillThreshold = Number.isSafeInteger(saved.areaFillThreshold) ? Math.max(0, saved.areaFillThreshold) : 16;
     if (areaFillMin) areaFillMin.value = areaFillThreshold;
@@ -597,7 +611,7 @@
     options.vertexAntistep = !hubFour && saved.vertexAntistep === true;
     options.vertexBothSides = !hubFour && saved.vertexBothSides === true;
     options.fractalUpper = !hubFour && saved.fractalUpper === true;
-    if (selectedAssembly === "sides" && !upperTriangleOnly()) selectedAssembly = "";
+    if (usesTriangleAssembly() && !upperTriangleOnly()) selectedAssembly = "";
     options.fractalRhombs = saved.fractalRhombs !== false;
     options.fractalLevel = Number.isInteger(saved.fractalLevel) ? clamp(saved.fractalLevel, 1, 10) : 1;
     if (typeof saved.patternOnly !== "boolean") options.patternOnly = false;
@@ -657,8 +671,8 @@
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
-      fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, alternateRowColors, alternateFractalTiers,
-      selectedAssembly,
+      fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, alternateRowColors, alternateFractalTiers, fractalMirrorDown,
+      selectedAssembly, centerPieces: {...centerPieces},
       strobeBits, strobePaint, strobeNumerator, strobeDenominator,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
@@ -1080,6 +1094,13 @@
         button.title = unavailable || button.dataset.assemblyHelp;
         button.setAttribute("aria-pressed", String(selectedAssembly === id && !unavailable));
       }
+      if (centerOptions) centerOptions.hidden = selectedAssembly !== "center";
+      for (const {id, label, select, picker} of centerPickers) {
+        select.value = centerPieces[id];
+        select.disabled = selectedAssembly !== "center";
+        const choice = centerChoices[select.value];
+        picker.dataset.fixedLabel = `${label} · ${choice === "Отражение" ? "Отраж." : choice}`;
+      }
     }
     if (hubScene && !hubTriangleFeed && sentFractalState !== options.fractalUpper) {
       sentFractalState=options.fractalUpper;
@@ -1194,6 +1215,10 @@
       fractalFlashButton.disabled = fractalFramesButton.disabled = fractalLevelInput.disabled = !options.fractalUpper;
       fractalTierColorsButton.setAttribute("aria-pressed", String(options.fractalUpper && alternateFractalTiers));
       fractalTierColorsButton.disabled = !options.fractalUpper;
+      if (fractalMirrorButton) {
+        fractalMirrorButton.disabled = !options.fractalUpper;
+        fractalMirrorButton.setAttribute("aria-pressed", String(options.fractalUpper && fractalMirrorDown));
+      }
       fractalLevelInput.max = fractalLevelLimit();
       if (fractalLevelInput.valueAsNumber !== fractalLevel()) fractalLevelInput.value = fractalLevel();
     }
@@ -2188,7 +2213,7 @@
   }
 
   function fullFieldBounds(columns = field.W, rows = field.H) {
-    if (options.fractalUpper) rows = Math.min(rows, depth);
+    if (options.fractalUpper) rows = fractalMirrorDown ? depth + fractalTileHeight(depth) : Math.min(rows, depth);
     const {start, end} = fieldColumns(columns);
     const origin = fieldRowOrigin(rows);
     return projectBox(start, end, rows - origin, options.square, -origin);
@@ -2205,7 +2230,7 @@
       return {left: Math.min(host.left, pair.left), right: Math.max(host.right, pair.right),
         top: Math.min(host.top, pair.top), bottom: Math.max(host.bottom, pair.bottom)};
     }
-    if (!pageField() || view.gifCrop.enabled || narrowVertical()) return fullFieldBounds();
+    if (options.fractalUpper || !pageField() || view.gifCrop.enabled || narrowVertical()) return fullFieldBounds();
     const {start, end} = fieldColumns();
     const origin = fieldRowOrigin();
     if (endPaintedRow > firstPaintedRow) {
@@ -2855,6 +2880,68 @@
     if (showBitContours && scale >= contourMinScale) paintBitContours(raster, scale, marks, null, output, viewport);
     const tierHeight = options.fractalUpper && alternateFractalTiers ? fractalTileHeight(depth) : 0;
     if (alternateRowColors || tierHeight) invertRowColors(raster, scale, width, height, output, tierHeight);
+    if (options.fractalUpper && fractalMirrorDown && frame) {
+      paintFractalMirrors(raster, scale, width, height, output, priority, marks, fillInk, fillOnly);
+    }
+  }
+
+  function fractalMirrorDistances(layout) {
+    const {W, val} = field;
+    const cache = layout.mirrorDistances;
+    if (cache?.frame === frame && cache.field === val) return cache.values;
+    const values = cache?.values.length === W * depth / layout.height ? cache.values : new Int16Array(W * depth / layout.height);
+    values.fill(W);
+    for (let i = 0; i < layout.positions.length; i += 2) {
+      const band = layout.positions[i + 1] / layout.height;
+      values[band * W + fractalTileCenter(layout, i)] = 0;
+    }
+    // Reflections from one band sample the same source row. The nearest vertex gives their union.
+    for (let start = 0; start < values.length; start += W) {
+      const end = start + W;
+      for (let i = start + 1; i < end; i++) values[i] = Math.min(values[i], values[i - 1] + 1);
+      for (let i = end - 2; i >= start; i--) values[i] = Math.min(values[i], values[i + 1] + 1);
+    }
+    layout.mirrorDistances = {frame, field: val, values};
+    return values;
+  }
+
+  function paintFractalMirrors({x, y, bounds}, scale, width, height, output, priority, marks, fillInk, fillOnly) {
+    const layout = fractalLayout(), tileHeight = layout.height, {W, val} = field;
+    const distances = fractalMirrorDistances(layout);
+    const left = Math.max(0, Math.floor(x + bounds.left * scale));
+    const right = Math.min(width, Math.ceil(x + bounds.right * scale));
+    const top = Math.max(0, Math.floor(y + (options.square ? bounds.top : Math.max(bounds.top, tileHeight)) * scale));
+    const bottom = Math.min(height, Math.ceil(y + bounds.bottom * scale));
+    const diagonal = Math.SQRT1_2;
+    for (let py = top; py < bottom; py++) {
+      const v = (py + .5 - y) / scale;
+      for (let px = left; px < right; px++) {
+        const u = (px + .5 - x) / scale;
+        const targetRow = Math.floor(options.square ? (u + v) * diagonal : v);
+        const band = Math.floor(targetRow / tileHeight) - 1;
+        if (band < 0 || band >= depth / tileHeight) continue;
+        const localRow = (band + 2) * tileHeight - 1 - targetRow;
+        const row = band * tileHeight + localRow;
+        let column = Math.floor(options.square ? (u - v) * diagonal : u);
+        if (column < 0 || column >= W) continue;
+        let cell = row * W + column;
+        if (scale < 1 && val[cell] < 0 && column + 1 < W && distances[band * W + column + 1] <= localRow) {
+          column++;
+          cell++;
+        }
+        const bit = val[cell];
+        if (bit < 0 || distances[band * W + column] > localRow) continue;
+        const index = py * width + px, previous = output[index], rank = priority[index];
+        output[index] = priority[index] = 0;
+        paintCell(output, priority, index, row, column, column, bit, patternColor(marks, cell, column, cell, W, W), fillInk, fillOnly);
+        if (output[index]) {
+          if ((alternateRowColors && (row & 1) !== 0) !== (alternateFractalTiers && (band & 1) !== 0)) output[index] ^= 0x00ffffff;
+        } else {
+          output[index] = previous;
+          priority[index] = rank;
+        }
+      }
+    }
   }
 
   function invertRowColors({x, y, bounds}, scale, width, height, output, tierHeight) {
@@ -3423,11 +3510,15 @@
     return strobeBits ? colorWords[1-bit] : ink;
   }
 
+  function usesTriangleAssembly() {
+    return selectedAssembly === "sides" || selectedAssembly === "center";
+  }
+
   function assemblyUnavailable(id) {
-    if (id === "sides") return "";
+    if (id !== "square") return "";
     if (upperTriangleOnly()) return "Для сборки нужен целый ромб";
     const side = 2 * depth - 1;
-    if (id === "square" && (!field || field.W < side || field.H < side)) return "Начальный квадрат не помещается в поле";
+    if (!field || field.W < side || field.H < side) return "Начальный квадрат не помещается в поле";
     return "";
   }
 
@@ -3484,9 +3575,9 @@
       }
       if (fieldBoard.dataset.assembly !== mode) {
         fieldBoard.dataset.assembly = mode;
-        assemblyCanvas.setAttribute("aria-label", mode === "square"
-          ? "РомбоКвадрат. Начальный квадрат из четырёх четвертей."
-          : "Правая копия треугольного поля");
+        const labels = {square: "РомбоКвадрат. Начальный квадрат из четырёх четвертей.",
+          sides: "Правая копия треугольного поля", center: "Сборка Центр из четырёх треугольников"};
+        assemblyCanvas.setAttribute("aria-label", labels[mode]);
       }
       delete fieldStage.dataset.scrollSide;
     } else if (fieldBoard.dataset.assembly) {
@@ -3507,16 +3598,20 @@
     return true;
   }
 
-  function paintSquareAssembly(ratio, scale) {
-    if (!resizeAssemblyCanvas(assemblyCanvas, ratio)) return;
+  function assemblyRaster() {
     const context = assemblyCanvas.getContext("2d");
     const {width, height} = assemblyCanvas;
     if (assemblyPixels?.image.width !== width || assemblyPixels.image.height !== height) {
       const image = context.createImageData(width, height);
       assemblyPixels = {image, pixels: new Uint32Array(image.data.buffer)};
     }
-    const {image, pixels} = assemblyPixels;
-    pixels.fill(0);
+    assemblyPixels.pixels.fill(0);
+    return {...assemblyPixels, context, width, height};
+  }
+
+  function paintSquareAssembly(ratio, scale) {
+    if (!resizeAssemblyCanvas(assemblyCanvas, ratio)) return;
+    const {image, pixels, context, width, height} = assemblyRaster();
     const {side, bits} = squareAssemblySeed();
     const {left, top} = squareSeedPosition(side);
     const columnOrigin = fieldColumns().origin, rowOrigin = fieldRowOrigin();
@@ -3541,6 +3636,73 @@
       }
     }
     context.putImageData(image, 0, 0);
+  }
+
+  function paintCenterAssembly(ratio, scale, bounds, marks) {
+    if (!resizeAssemblyCanvas(assemblyCanvas, ratio)) return;
+    const {image, pixels, context, width, height} = assemblyRaster();
+    const priority = paintPriorities.get(pixels) ?? new Uint8Array(pixels.length);
+    paintPriorities.set(pixels, priority);
+    priority.fill(0);
+    const unit = scale / 3;
+    const originX = width / 2 - (view.x - (bounds.left + bounds.right) / 2) * unit;
+    const originY = (height - depth * unit) / 2 - (view.y - (bounds.top + bounds.bottom) / 2) * unit;
+    const active = sourceRhombs(false)[0];
+    const {W, H, val} = field;
+    const {start, end, origin} = fieldColumns();
+    const displayWidth = end - start, rowOrigin = fieldRowOrigin();
+    const foldColumns = foldsPassHorizontally(), foldRows = narrowVertical();
+    const forcedInks = {zero: screenInk(colorWords[0], false, 0), one: screenInk(colorWords[1], false, 1)};
+    const left = Math.max(0, Math.floor(originX - depth * unit));
+    const right = Math.min(width, Math.ceil(originX + depth * unit));
+    const top = Math.max(0, Math.floor(originY - depth * unit));
+    const bottom = Math.min(height, Math.ceil(originY + 2 * depth * unit));
+    for (let py = top; py < bottom; py++) {
+      const y = (py + .5 - originY) / unit;
+      for (let px = left; px < right; px++) {
+        const x = (px + .5 - originX) / unit;
+        let part = "center", u = x, v = y;
+        // Inverse reflections across y=0, y=x+depth, and y=depth-x.
+        if (y < 0) { part = "top"; v = -y; }
+        else if (x < y - depth) { part = "left"; u = y - depth; v = x + depth; }
+        else if (x > depth - y) { part = "right"; u = depth - y; v = depth - x; }
+        if (v < 0 || v > depth || Math.abs(u) > depth - v) continue;
+        const mode = centerPieces[part], output = py * width + px;
+        if (mode === "empty") continue;
+        if (mode === "zero" || mode === "one") {
+          pixels[output] = forcedInks[mode];
+          continue;
+        }
+        if ((part === "center") === (mode === "mirror")) u = -u;
+        const localRow = Math.min(depth - 1, Math.floor(depth - v));
+        const worldRow = active.top + localRow;
+        const row = foldRows ? MayatnikEdgeFlow.mapColumn(worldRow, H, !routeWrapY) : worldRow;
+        if (row < 0 || row >= H) continue;
+        const offset = clamp(Math.round(u), -localRow, localRow);
+        let column = active.center + offset;
+        if (foldColumns) column = MayatnikEdgeFlow.mapColumn(column, W, !routeWrap);
+        if (column < 0 || column >= W) continue;
+        let bit = val[row * W + column];
+        if (bit < 0 && unit < 1 && offset && column - Math.sign(offset) >= 0 && column - Math.sign(offset) < W) {
+          column -= Math.sign(offset);
+          bit = val[row * W + column];
+        }
+        if (bit < 0) continue;
+        const displayed = column - origin, displayColumn = displayed - start;
+        const color = patternColor(marks, row * displayWidth + displayColumn, displayColumn, row * W + column, displayWidth, W);
+        paintCell(pixels, priority, output, row, displayed, column, bit, color);
+        if (pixels[output] && alternateRowColors && ((row - rowOrigin) & 1)) pixels[output] ^= 0x00ffffff;
+      }
+    }
+    context.putImageData(image, 0, 0);
+    const d = depth * unit, x = originX, y = originY;
+    context.beginPath();
+    context.moveTo(x, y - d); context.lineTo(x + d, y); context.lineTo(x + d, y + 2 * d);
+    context.lineTo(x, y + d); context.lineTo(x - d, y + 2 * d); context.lineTo(x - d, y); context.closePath();
+    context.moveTo(x - d, y); context.lineTo(x + d, y); context.lineTo(x, y + d); context.lineTo(x - d, y);
+    context.strokeStyle = "#7895a5";
+    context.lineWidth = ratio;
+    context.stroke();
   }
 
   function paintTriangleCopies() {
@@ -3645,6 +3807,7 @@
     if (assembly === "square") paintSquareAssembly(ratio, scale);
 
     const marks = livePatternMarks();
+    if (assembly === "center") paintCenterAssembly(ratio, scale, bounds, marks);
     const raster = fieldRaster(x, y, scale, bounds);
     positionTransport(raster, scale, rect, w, h);
     const fillOnly = showContourFill && contourFillOnly;
@@ -3992,12 +4155,15 @@
 
   function fractalPaths(layout) {
     const {positions, height} = layout;
-    const key = Math.max(0, frame - 1);
+    const key = `${Math.max(0, frame - 1)}/${fractalMirrorDown}`;
     if (layout.pathsCache?.key !== key) {
       const paths = [new Path2D(), new Path2D(), new Path2D()];
       for (let i = 0; i < positions.length; i += 2) {
         const side = positions[i + 1] ? Number(positions[i] > depth - 1) : 2;
-        traceOutline(paths[side], fractalPassPolygon(fractalTileCenter(layout, i), positions[i + 1], height));
+        const top = positions[i + 1];
+        const polygon = fractalPassPolygon(fractalTileCenter(layout, i), top, height);
+        traceOutline(paths[side], polygon);
+        if (fractalMirrorDown) traceOutline(paths[side], polygon.map(([x, y]) => [x, 2 * (top + height) - y]));
       }
       layout.pathsCache = {key, paths};
     }
@@ -4547,7 +4713,8 @@
     }
     context.lineWidth = ratio;
     context.strokeStyle = styles.getPropertyValue("--romb-border").trim();
-    context.strokeRect(x + start * scale, y, (end - start) * scale, H * scale);
+    const rows = options.fractalUpper && fractalMirrorDown ? depth + fractalTileHeight(depth) : H;
+    context.strokeRect(x + start * scale, y, (end - start) * scale, rows * scale);
     if(options.searchAxes && painter?.foundAxes.length) {
       context.save();context.globalAlpha=.35;context.setLineDash([3*ratio,3*ratio]);context.beginPath();
       for(const found of painter.foundAxes) {
@@ -4597,7 +4764,7 @@
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const left = Math.max(start, area?.left ?? start), right = Math.min(end, area?.right ?? end);
-    const top = area?.top ?? 0, bottom = area?.bottom ?? H;
+    const top = Math.max(0, area?.top ?? 0), bottom = Math.min(H, area?.bottom ?? H);
     const {columns, pairs, sampleStart, sampleEnd} = samples;
     const displayWidth = end - start;
     const firstX = Math.max(0, Math.ceil(x + left * scale - 0.5));
@@ -5199,6 +5366,31 @@
       [byId("romb-sequence-mode"), "Направление поиска"],
     ]) {
       if (select) mountSelectPicker(container, '[data-romb-picker="' + select.id + '"]', select, title, change);
+    }
+  }
+
+  function mountCenterPickers() {
+    if (!centerOptions) return;
+    for (const [id, label] of centerPositions) {
+      const select = document.createElement("select"), picker = document.createElement("details");
+      select.id = `romb-center-${id}`;
+      select.hidden = true;
+      for (const [value, name] of Object.entries(centerChoices)) {
+        const option = new Option(name, value);
+        if (value === "zero" || value === "one") option.title = `Залить цветом бита ${name}`;
+        select.add(option);
+      }
+      picker.className = "romb-route-picker";
+      picker.dataset.rombPicker = select.id;
+      picker.innerHTML = '<summary class="gz-hx"><span class="gz-nm"></span><span class="gz-ic" aria-hidden="true">⌄</span></summary><div class="romb-route-options" role="group"></div>';
+      centerOptions.append(select, picker);
+      centerPickers.push({id, label, select, picker});
+      mountSelectPicker(root, `[data-romb-picker="${select.id}"]`, select, label, choice => {
+        centerPieces[id] = choice;
+        syncEdgeButtons();
+        save();
+        redraw();
+      });
     }
   }
 
@@ -7502,7 +7694,7 @@
   fractalUpperButton?.addEventListener("click", () => {
     options.fractalUpper = !options.fractalUpper;
     if (options.fractalUpper) options.fractalRhombs = false;
-    else if (selectedAssembly === "sides") options.triangleOnly = true;
+    else if (usesTriangleAssembly()) options.triangleOnly = true;
     save();
     reset();
   });
@@ -7569,6 +7761,14 @@
     save();
     redraw();
   });
+  fractalMirrorButton?.addEventListener("click", () => {
+    fractalMirrorDown = !fractalMirrorDown;
+    if (!view.gifCrop.locked) view.gifCrop.area = null;
+    updateViewBounds();
+    syncEdgeButtons();
+    save();
+    redraw();
+  });
   reflectedLowerButton.addEventListener("click", () => {
     options.lowerPairXor = !options.lowerPairXor;
     options.zeroBottomTip = false;
@@ -7578,7 +7778,7 @@
   triangleButton.addEventListener("click", () => {
     if (triangleSide() !== "both") options.triangleSide = "both";
     else options.triangleOnly = !options.triangleOnly;
-    if (selectedAssembly === "sides" && !upperTriangleOnly()) selectedAssembly = "";
+    if (usesTriangleAssembly() && !upperTriangleOnly()) selectedAssembly = "";
     save();
     reset();
   });
@@ -8508,6 +8708,7 @@
   } else if (!hubFour) {
     if (mainTab && assemblyGroup) {
       assemblyGroup.hidden = false;
+      mountCenterPickers();
       for (const copy of [assemblyLeftCanvas, assemblyCanvas]) {
         bindViewport(copy, view, projectedBounds, fit, {fieldCopy:true});
         copy.addEventListener("dblclick", event => {
@@ -8519,7 +8720,7 @@
         button.addEventListener("click", () => {
           const previous = selectedAssembly;
           selectedAssembly = previous === id ? "" : id;
-          const needsTriangle = selectedAssembly === "sides" && !upperTriangleOnly();
+          const needsTriangle = usesTriangleAssembly() && !upperTriangleOnly();
           if (needsTriangle) options.triangleOnly = true;
           if (selectedAssembly && zoomMode === "fixed") zoomMode = "plain";
           if (selectedAssembly) fit(null);

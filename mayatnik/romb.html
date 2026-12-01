@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.227</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.229</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -41,7 +41,7 @@
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=227"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=229"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -198,6 +198,8 @@
     .romb-pendulum-route-group { --romb-group-color: #efbd83; }
     .romb-fractal-group { --romb-group-color: #78d9c7; }
     .romb-assembly-group { --romb-group-color: #a8d7ee; }
+    #romb-assembly-center-options { display:grid; width:var(--gz-w); gap:2px; }
+    #romb-assembly-center-options[hidden] { display:none; }
     .romb-zoom-group { --romb-group-color: #41d6bd; }
     .gz-hx.gz-pair.romb-zoom-switch {
       --left-top: 0px; --left-bottom: 8px; --right-top: 0px; --right-bottom: 8px;
@@ -1372,7 +1374,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=153">Инструкция</a>
+      <a href="romb-instruction.html?v=155">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1381,7 +1383,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.227</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.229</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2128,6 +2130,10 @@
           aria-label="Чередовать цвета ярусов фрактала" title="Инвертировать цвета в каждом втором ярусе. Высота яруса равна высоте треугольника выбранного уровня.">
           <span class="gz-nm">Цвет ярусов</span>
         </button>
+        <button type="button" class="gz-hx" id="romb-fractal-mirror-down" aria-pressed="false" disabled
+          aria-label="Отразить треугольники выбранного уровня вниз" title="Зеркально отразить каждый треугольник выбранного уровня под его основанием">
+          <span class="gz-nm">Зеркло вниз</span>
+        </button>
       </div>
       <div class="romb-control-group romb-assembly-group" id="romb-assembly-group" data-romb-group="assemblies" role="group" aria-label="Сборки" hidden>
         <div class="romb-group-title" data-icon="◇">Сборки</div>
@@ -2139,6 +2145,11 @@
           aria-label="Сборка 2 — РомбоКвадрат" data-assembly-help="Отразить каждую четверть ромба через её центр и начать ход Маятника с получившегося квадрата">
           <span class="gz-nm">РомбоКвадрат</span>
         </button>
+        <button type="button" class="gz-hx" id="romb-assembly-center" aria-pressed="false" aria-controls="romb-assembly-center-options romb-assembly-field"
+          aria-label="Сборка 3 — Центр" data-assembly-help="Собрать четыре треугольника и выбрать содержимое каждого">
+          <span class="gz-nm">Центръ</span>
+        </button>
+        <div id="romb-assembly-center-options" role="group" aria-label="Треугольники сборки Центр" hidden></div>
       </div>
     </fieldset>
     <div id="romb-view-group" class="romb-view-modes" role="group" aria-label="Дзен и масштаб поля">
