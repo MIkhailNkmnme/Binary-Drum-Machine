@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.240 */
+/* Ромбовый Маятник v0.241 */
 (() => {
   "use strict";
 
@@ -23,6 +23,7 @@
   const centerExtendButton = byId("romb-center-extend");
   const centerLevelInput = byId("romb-center-level");
   const centerCornersButton = byId("romb-center-corners");
+  const centerSeamsButton = byId("romb-center-seams");
   const maxCenterLevel = 8;
   const centerPositions = [
     ["center", "Центръ", [[-1, 0], [1, 0], [0, 1]]],
@@ -40,6 +41,7 @@
   };
   const centerPickers = [];
   let centerPieces = {...centerDefaults}, centerExtended = false, centerLevel = 1, centerCorners = false;
+  let centerSeamColors = false, centerSeamCache;
   const centerOutlineLevels = [];
   const assemblyField = byId("romb-assembly-field"), assemblyDivider = byId("romb-assembly-divider");
   const assemblyLeft = byId("romb-assembly-left"), assemblyLeftDivider = byId("romb-assembly-left-divider");
@@ -625,6 +627,7 @@
     centerExtended = saved.centerExtended === true;
     centerLevel = Number.isSafeInteger(saved.centerLevel) ? clamp(saved.centerLevel, 1, maxCenterLevel) : 1;
     centerCorners = saved.centerCorners === true;
+    centerSeamColors = saved.centerSeamColors === true;
     for (const [id] of centerPositions) {
       const choice = saved.centerPieces?.[id];
       if (Object.hasOwn(centerChoices, choice)) centerPieces[id] = choice;
@@ -716,7 +719,7 @@
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, alternateRowColors, alternateFractalTiers,
       fractalMirrorMode, fractalMirrorRule,
-      selectedAssembly, showAssemblyOnly, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners,
+      selectedAssembly, showAssemblyOnly, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors,
       strobeBits, strobePaint, strobeNumerator, strobeDenominator,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
@@ -1156,6 +1159,7 @@
         centerCornersButton.disabled = recordingLive;
         centerCornersButton.setAttribute("aria-pressed", String(centerCorners));
       }
+      centerSeamsButton?.setAttribute("aria-pressed", String(centerSeamColors));
       for (const {id, label, select, picker} of centerPickers) {
         select.value = centerPieces[id];
         select.disabled = selectedAssembly !== "center";
@@ -3747,10 +3751,11 @@
       tierHeight:options.fractalUpper && alternateFractalTiers ? fractalTileHeight(depth) : 0};
   }
 
-  function paintAssemblyCell(pixels, priority, index, row, column, bit, paint) {
+  function paintAssemblyCell(pixels, priority, index, row, column, bit, paint, pattern) {
     const displayed = column - paint.origin, displayColumn = displayed - paint.start;
     const {W} = field;
-    const color = patternColor(paint.marks, row * paint.displayWidth + displayColumn, displayColumn, row * W + column, paint.displayWidth, W);
+    const color = pattern ?? patternColor(paint.marks, row * paint.displayWidth + displayColumn,
+      displayColumn, row * W + column, paint.displayWidth, W);
     paintCell(pixels, priority, index, row, displayed, column, bit, color, paint.fillInk, paint.fillOnly, paint.areaInk);
     if (paint.diagonalShade) {
       const shade = paint.diagonalShade(row, displayed, bit);
@@ -3851,6 +3856,70 @@
     return centerOutlineLevels[level] = pieces;
   }
 
+  function centerSeamGeometry(level) {
+    const visible = Object.keys(centerPieces).filter(part => centerPieces[part] !== "none");
+    const key = [level, depth, ...visible].join("/");
+    if (centerSeamCache?.key === key) return centerSeamCache.lines;
+    const axes = Array.from({length:4}, () => new Map());
+    for (const {part, points} of centerOutlines(level)) {
+      if (!visible.includes(part)) continue;
+      for (let i = 0; i < points.length; i++) {
+        const [x, y] = points[i];
+        const [nextX, nextY] = points[(i + 1) % points.length];
+        const dx = nextX - x, dy = nextY - y;
+        if (!dx && !dy) continue;
+        const direction = !dy ? 0 : !dx ? 1 : dx === dy ? 2 : 3;
+        const offset = [y, x, y - x, y + x][direction] * depth;
+        const start = (direction === 1 ? y : x) * depth;
+        const end = (direction === 1 ? nextY : nextX) * depth;
+        const events = axes[direction].get(offset) ?? [];
+        events.push([Math.min(start, end), 1], [Math.max(start, end), -1]);
+        axes[direction].set(offset, events);
+      }
+    }
+    const lines = axes.map(axis => {
+      const shared = [];
+      for (const [offset, events] of axis) {
+        const spans = [];
+        events.sort((a, b) => a[0] - b[0]);
+        let count = 0, previous = events[0][0];
+        for (const [at, change] of events) {
+          // Only a length common to at least two edges is an internal seam.
+          if (count >= 2 && at > previous) {
+            const last = spans.at(-1);
+            if (last?.[1] === previous) last[1] = at;
+            else spans.push([previous, at]);
+          }
+          previous = at;
+          count += change;
+        }
+        if (spans.length) shared.push({offset, spans});
+      }
+      return shared.sort((a, b) => a.offset - b.offset);
+    });
+    centerSeamCache = {key, lines};
+    return lines;
+  }
+
+  function centerSeamAxisContains(axis, across, along, tolerance) {
+    let lo = 0, hi = axis.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (axis[mid].offset < across - tolerance) lo = mid + 1;
+      else hi = mid;
+    }
+    for (let i = lo; i < axis.length && axis[i].offset <= across + tolerance; i++) {
+      if (axis[i].spans.some(([start, end]) => along >= start && along <= end)) return true;
+    }
+    return false;
+  }
+
+  function centerSeamContains(lines, x, y, radius) {
+    const diagonal = radius * Math.SQRT2;
+    return centerSeamAxisContains(lines[0], y, x, radius) || centerSeamAxisContains(lines[1], x, y, radius) ||
+      centerSeamAxisContains(lines[2], y - x, x, diagonal) || centerSeamAxisContains(lines[3], y + x, x, diagonal);
+  }
+
   function drawCenterAssembly(element, unit, originX, originY, ratio, marks, level) {
     return drawCenterPlacements(element, [{unit, originX, originY}], ratio, marks, level);
   }
@@ -3885,7 +3954,8 @@
     const path = new Path2D();
     const active = sourceRhombs(false)[0];
     const paint = prepareAssemblyPaint(marks);
-    for (const placement of placements) paintCenterPlacement(raster, priority, path, placement, paint, active, level);
+    const seams = centerSeamColors ? centerSeamGeometry(level) : null;
+    for (const placement of placements) paintCenterPlacement(raster, priority, path, placement, paint, active, level, seams);
     const {context, image} = raster;
     context.putImageData(image, 0, 0);
     context.save();
@@ -3896,10 +3966,11 @@
     return {active, path};
   }
 
-  function paintCenterPlacement({pixels, width, height}, priority, path, {unit, originX, originY, phase}, paint, active, level) {
+  function paintCenterPlacement({pixels, width, height}, priority, path, {unit, originX, originY, phase}, paint, active, level, seams) {
     const d = depth * unit;
     const extent = centerExtent(level) * depth, halfWidth = extent * unit;
     const topOffset = level ? extent : 2 * depth;
+    const seamRadius = Math.min(depth / 2, Math.max(.5, .6 / unit));
     const {W, H, val} = field;
     const foldColumns = foldsPassHorizontally(), foldRows = narrowVertical();
     const forcedInks = {zero: screenInk(colorWords[0], false, 0), one: screenInk(colorWords[1], false, 1)};
@@ -3913,6 +3984,7 @@
       for (let px = left; px < right; px++) {
         let x = (px + .5 - originX) / unit, y = outputY;
         if (phase) x = 2 * Math.floor((x + extent) / 2) + phase[0] + .5 - extent;
+        const placementX = x, placementY = y;
         if (level) {
           const distance = level % 2 ? Math.abs(x) + Math.abs(y) : Math.max(Math.abs(x), Math.abs(y));
           if (distance > extent) continue;
@@ -3961,7 +4033,8 @@
           bit = val[row * W + column];
         }
         if (bit < 0) continue;
-        paintAssemblyCell(pixels, priority, output, row, column, bit, paint);
+        const pattern = seams && centerSeamContains(seams, placementX, placementY, seamRadius) ? 2 : undefined;
+        paintAssemblyCell(pixels, priority, output, row, column, bit, paint, pattern);
       }
     }
     for (const {part, points} of centerOutlines(level)) {
@@ -7066,7 +7139,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "240");
+      url.searchParams.set("v", "241");
       const hash = new URLSearchParams(url.hash.slice(1));
       const lossless = video && exact?.lossless === true;
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
@@ -9229,6 +9302,10 @@
       centerCornersButton?.addEventListener("click", () => {
         centerCorners = !centerCorners;
         updateCenterView();
+      });
+      centerSeamsButton?.addEventListener("click", () => {
+        centerSeamColors = !centerSeamColors;
+        updateCenterView(false);
       });
       assemblyCanvas.addEventListener("pointermove", event => {
         if (selectedAssembly !== "center" || event.pointerType === "touch") return;
