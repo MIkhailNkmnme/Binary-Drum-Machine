@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.245</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.246</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -42,7 +42,7 @@
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=245"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=246"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -694,7 +694,7 @@
     }
     .romb-side-phases #romb-field-stage { grid-area: 1 / 1; min-width: 0; }
     .romb-side-phases[data-assembly="sides"] #romb-field-stage { grid-column: 3; }
-    .romb-side-phases #romb-wheel-zone { max-width: 100%; }
+    :is(.romb-side-phases, .romb-around-phases) #romb-wheel-zone { max-width: 100%; }
     #romb-board.romb-side-phases #romb-comparison {
       grid-area: 1 / 2 / 2 / 3; position: sticky; top: 0; align-self: start;
       display: flex; flex-direction: column; min-width: 0; min-height: 0;
@@ -707,8 +707,8 @@
     .romb-side-phases .romb-samples { overflow: visible; }
     .romb-side-phases .romb-samples > :not(summary) { width: auto; }
     .romb-side-phases #romb-phase-panel { order: -1; }
-    .romb-side-phases #romb-phase-panel > summary { display: none; }
-    .romb-side-phases #romb-phase-panel > header {
+    :is(.romb-side-phases, .romb-around-phases) #romb-phase-panel > summary { display: none; }
+    :is(.romb-side-phases, .romb-around-phases) #romb-phase-panel > header {
       position: sticky; z-index: 1; top: 0; inset-inline-start: 0;
       display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px;
       padding: 2px; background: var(--gz-bg);
@@ -722,9 +722,34 @@
       gap: 2px; justify-content: start; align-items: start;
     }
     .romb-side-phases .romb-phase-full-size { grid-template-columns: max-content; }
-    .romb-side-phases .romb-phase-image canvas {
+    :is(.romb-side-phases, .romb-around-phases) .romb-phase-image canvas {
       display: block; position: absolute; max-width: none; image-rendering: pixelated;
     }
+    #romb-board.romb-around-phases {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+    .romb-around-phases #romb-field-stage { grid-area: 2 / 2; min-width: 0; }
+    .romb-zen .romb-around-phases .romb-zen-grid { position: fixed; }
+    .romb-around-phases #romb-comparison {
+      grid-area: 1 / 1 / 2 / -1; position: sticky; top: 0; z-index: 2; background: var(--gz-bg);
+    }
+    .romb-around-phases #romb-phase-panel > header { width: auto; justify-content: center; }
+    .romb-around-phases #romb-phase-list { display: none; }
+    .romb-assembly-phase-column[hidden] { display: none; }
+    .romb-around-phases .romb-assembly-phase-column {
+      grid-row: 2; position: sticky; top: 0; align-self: start;
+      display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 2px;
+      height: 100%; max-height: 100dvh; min-width: 0; contain: size;
+    }
+    .romb-around-phases #romb-assembly-phases-left { grid-column: 1; }
+    .romb-around-phases #romb-assembly-phases-right { grid-column: 3; }
+    .romb-assembly-phase-slot {
+      display: flex; flex-direction: column; align-items: safe center; justify-content: safe center;
+      gap: 2px; overflow: auto; color: var(--muted); text-align: center; font: 12px/1.3 monospace;
+    }
+    .romb-assembly-phase-slot figure { flex: none; margin: 0; }
+    .romb-assembly-phase-slot:focus-visible { outline: 1px solid var(--cyan); outline-offset: -1px; }
     .romb-zen-grid {
       --romb-zen-top: max(8px, env(safe-area-inset-top));
       --romb-zen-right: max(8px, env(safe-area-inset-right));
@@ -1427,7 +1452,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=171">Инструкция</a>
+      <a href="romb-instruction.html?v=172">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1436,7 +1461,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.245</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.246</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2344,6 +2369,14 @@
           </header>
           <div class="romb-phase-list" id="romb-phase-list"></div>
         </details>
+      </div>
+      <div class="romb-assembly-phase-column" id="romb-assembly-phases-left" hidden>
+        <div class="romb-assembly-phase-slot" role="group" tabindex="0" aria-label="Фазы сборки слева вверху"></div>
+        <div class="romb-assembly-phase-slot" role="group" tabindex="0" aria-label="Фазы сборки слева внизу"></div>
+      </div>
+      <div class="romb-assembly-phase-column" id="romb-assembly-phases-right" hidden>
+        <div class="romb-assembly-phase-slot" role="group" tabindex="0" aria-label="Фазы сборки справа вверху"></div>
+        <div class="romb-assembly-phase-slot" role="group" tabindex="0" aria-label="Фазы сборки справа внизу"></div>
       </div>
     </div>
     <div id="romb-hub-scene-controls" role="group" aria-label="Управление сценой Ромбового Маятника" hidden>

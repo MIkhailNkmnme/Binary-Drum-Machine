@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.245 */
+/* Ромбовый Маятник v0.246 */
 (() => {
   "use strict";
 
@@ -82,6 +82,10 @@
   const phaseList = byId("romb-phase-list");
   const phasePage = byId("romb-phase-page");
   const phaseSizeButton = byId("romb-phase-size");
+  const leftPhaseColumn = byId("romb-assembly-phases-left");
+  const rightPhaseColumn = byId("romb-assembly-phases-right");
+  const assemblyPhaseSlots = leftPhaseColumn && rightPhaseColumn ? [leftPhaseColumn.firstElementChild,
+    rightPhaseColumn.firstElementChild, leftPhaseColumn.lastElementChild, rightPhaseColumn.lastElementChild] : [];
   let phaseFullSize = false;
   let phaseFactor = 0, phaseKey = "", phaseTiles = [], averageTile;
   let phaseDialog, phaseViewerCanvas, phaseViewerTitle, phaseViewerTile, phaseReturnButton;
@@ -2615,7 +2619,7 @@
   }
 
   function canCompareScale() {
-    if (isolatedAssembly()) return false;
+    if (isolatedAssembly() && !assemblyPhaseSlots.length) return false;
     return zoomMode === "compare" && !hubTriangleFeed && !view.gifCrop.enabled && !!comparison;
   }
 
@@ -3214,7 +3218,7 @@
     }
   }
 
-  function sampleTiles(factor, width, height, ratio) {
+  function sampleTiles(factor, width, height, ratio, aroundAssembly) {
     if (phaseFactor !== factor) {
       phaseFactor = factor;
       phasePage.value = "1";
@@ -3222,7 +3226,7 @@
     const total = factor * factor;
     const pages = Math.ceil(total / 64);
     const page = clamp(Math.round(phasePage.valueAsNumber) || 1, 1, pages);
-    const key = factor + "/" + page;
+    const key = factor + "/" + page + "/" + aroundAssembly;
     if (phaseKey !== key) {
       if (phaseDialog?.open) phaseDialog.close();
       phaseList.style.setProperty("--phase-columns", String(sidePhaseLayout ? Math.min(8, factor) : factor));
@@ -3230,7 +3234,8 @@
       phasePage.value = String(page);
       byId("romb-phase-pages").hidden = pages === 1;
       byId("romb-phase-count").textContent = "· " + formatter.format(total);
-      const fragment = document.createDocumentFragment();
+      const destinations = aroundAssembly ? assemblyPhaseSlots : [phaseList];
+      const fragments = destinations.map(() => document.createDocumentFragment());
       phaseTiles = [];
       for (let i = (page - 1) * 64; i < Math.min(page * 64, total); i++) {
         const dx = i % factor, dy = Math.floor(i / factor);
@@ -3263,10 +3268,13 @@
             figure.append(viewport);
           } else figure.append(image);
         } else figure.append(tile);
-        fragment.append(figure);
+        const slot = aroundAssembly ? (dy % 2) * 2 + dx % 2 : 0;
+        fragments[slot].append(figure);
         phaseTiles.push(entry);
       }
-      phaseList.replaceChildren(fragment);
+      destinations.forEach((element, index) => element.replaceChildren(fragments[index]));
+      if (aroundAssembly) phaseList.replaceChildren();
+      else for (const slot of assemblyPhaseSlots) slot.replaceChildren();
       phaseKey = key;
     }
     if (!hubScene && !averageTile) {
@@ -3277,7 +3285,7 @@
     for (const tile of phaseTiles) tileBuffer(tile, width, height, ratio);
   }
 
-  function paintSamples(factor, x, y, bounds, ratio, sourcePixels = pixels) {
+  function paintSamples(factor, x, y, bounds, ratio, sourcePixels = pixels, aroundAssembly = false) {
     // Align blocks to the 1/1 raster. Panning clips edge blocks without changing their phase.
     const originX = x + Math.floor(bounds.left), originY = y + Math.floor(bounds.top);
     const left = Math.max(0, originX), top = Math.max(0, originY);
@@ -3287,10 +3295,10 @@
     const startY = originY + Math.floor((top - originY) / factor) * factor;
     const width = Math.max(1, Math.ceil((right - startX) / factor));
     const height = Math.max(1, Math.ceil((bottom - startY) / factor));
-    sampleTiles(factor, width, height, ratio);
+    sampleTiles(factor, width, height, ratio, aroundAssembly);
     const source = sourcePixels.data, stride = sourcePixels.width;
     const sourceWords = new Uint32Array(source.buffer,source.byteOffset,source.byteLength/4);
-    if (!hubScene && averagePanel?.open) {
+    if (!hubScene && averagePanel?.open && !averagePanel.hidden) {
     const average = averageTile.image.data;
     for (let row = 0; row < height; row++) {
       const by = startY + row * factor, y0 = Math.max(top, by), y1 = Math.min(bottom, by + factor);
@@ -4214,14 +4222,22 @@
       pendingSharedView = null;
     }
     const selectedScale = selectedFieldScale(bounds);
-    const compare = !isolated && selectedScale < 1 && canCompareScale() && !options.cornerPhases;
+    const compare = selectedScale < 1 && canCompareScale() && (!!isolated || !options.cornerPhases);
+    const aroundAssembly = Boolean(compare && isolated);
     if (comparison) comparison.hidden = !compare;
     if (!compare && phaseDialog?.open) phaseDialog.close();
     fieldBoard.classList.toggle("romb-four-phases",hubScene && compare);
     if (sidePhaseLayout) {
-      fieldBoard.classList.toggle("romb-side-phases", compare);
+      fieldBoard.classList.toggle("romb-side-phases", compare && !aroundAssembly);
+      fieldBoard.classList.toggle("romb-around-phases", aroundAssembly);
+      if (assemblyPhaseSlots.length) {
+        leftPhaseColumn.hidden = rightPhaseColumn.hidden = !aroundAssembly;
+      }
+      if (averagePanel) averagePanel.hidden = aroundAssembly;
       phaseSizeButton.hidden = !compare;
       phaseSizeButton.setAttribute("aria-pressed", String(phaseFullSize));
+      phaseSizeButton.setAttribute("aria-controls", aroundAssembly
+        ? "romb-assembly-phases-left romb-assembly-phases-right" : phaseList.id);
       phaseList.classList.toggle("romb-phase-full-size", phaseFullSize);
     }
     if ((hubScene || sidePhaseLayout) && compare) {
@@ -4242,7 +4258,7 @@
     if (!fixedVideoFormat()) {
       view.x = bounds.left + boundCenter(view.x - bounds.left, viewWidth, rect.width / cssScale);
       view.y = fullHeight
-        ? bounds.top + (rect.top - fieldBoard.getBoundingClientRect().top + rect.height / 2) / cssScale
+        ? bounds.top + (rect.top - fieldStage.getBoundingClientRect().top + rect.height / 2) / cssScale
         : bounds.top + boundCenter(view.y - bounds.top, viewHeight, rect.height / cssScale);
     }
     canvas.classList.toggle("romb-zoomed", viewWidth * cssScale > rect.width + 0.5 ||
@@ -4282,12 +4298,16 @@
       } else {
         paintIsolatedAssembly(canvas, isolated, {x, y, scale}, ratio, marks);
       }
+      if (aroundAssembly) {
+        const source = isolated === "square" ? pixels : context.getImageData(0, 0, w, h);
+        paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio, source, true);
+      }
       hideCornerCopies();
       clearVertexFlash();
       if (fractalOverlay) fractalOverlay.hidden = true;
       strobeRendering = false;
       paintGifCrop(context, canvas, view, x, y, scale, ratio);
-      updateLabels(scale, null, fillOnly);
+      updateLabels(scale, aroundAssembly ? selectedScale : null, fillOnly);
       return;
     }
     paintFieldColors(raster, scale, w, h, marks, words, flatSamples);
@@ -7188,7 +7208,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "245");
+      url.searchParams.set("v", "246");
       const hash = new URLSearchParams(url.hash.slice(1));
       const lossless = video && exact?.lossless === true;
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
