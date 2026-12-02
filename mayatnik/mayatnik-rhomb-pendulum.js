@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.239 */
+/* Ромбовый Маятник v0.240 */
 (() => {
   "use strict";
 
@@ -22,6 +22,7 @@
   const centerOptions = byId("romb-assembly-center-options");
   const centerExtendButton = byId("romb-center-extend");
   const centerLevelInput = byId("romb-center-level");
+  const centerCornersButton = byId("romb-center-corners");
   const maxCenterLevel = 8;
   const centerPositions = [
     ["center", "Центръ", [[-1, 0], [1, 0], [0, 1]]],
@@ -38,7 +39,7 @@
     bottom: ([x, y]) => [x, 4 - y]
   };
   const centerPickers = [];
-  let centerPieces = {...centerDefaults}, centerExtended = false, centerLevel = 1;
+  let centerPieces = {...centerDefaults}, centerExtended = false, centerLevel = 1, centerCorners = false;
   const centerOutlineLevels = [];
   const assemblyField = byId("romb-assembly-field"), assemblyDivider = byId("romb-assembly-divider");
   const assemblyLeft = byId("romb-assembly-left"), assemblyLeftDivider = byId("romb-assembly-left-divider");
@@ -623,6 +624,7 @@
     centerPieces = {...centerDefaults};
     centerExtended = saved.centerExtended === true;
     centerLevel = Number.isSafeInteger(saved.centerLevel) ? clamp(saved.centerLevel, 1, maxCenterLevel) : 1;
+    centerCorners = saved.centerCorners === true;
     for (const [id] of centerPositions) {
       const choice = saved.centerPieces?.[id];
       if (Object.hasOwn(centerChoices, choice)) centerPieces[id] = choice;
@@ -714,7 +716,7 @@
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, alternateRowColors, alternateFractalTiers,
       fractalMirrorMode, fractalMirrorRule,
-      selectedAssembly, showAssemblyOnly, centerPieces: {...centerPieces}, centerExtended, centerLevel,
+      selectedAssembly, showAssemblyOnly, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners,
       strobeBits, strobePaint, strobeNumerator, strobeDenominator,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
@@ -1149,6 +1151,10 @@
       if (centerLevelInput) {
         centerLevelInput.disabled = recordingLive;
         centerLevelInput.value = centerLevel;
+      }
+      if (centerCornersButton) {
+        centerCornersButton.disabled = recordingLive;
+        centerCornersButton.setAttribute("aria-pressed", String(centerCorners));
       }
       for (const {id, label, select, picker} of centerPickers) {
         select.value = centerPieces[id];
@@ -3619,10 +3625,23 @@
     return 2 ** Math.ceil(level / 2);
   }
 
+  function centerShapeSize(level) {
+    const width = 2 * depth * centerExtent(level);
+    return {width, height:level ? width : 3 * depth};
+  }
+
+  function centerComposition(level) {
+    const shape = centerShapeSize(level);
+    // Leave space around the main shape, with the proportions of the video frame.
+    const gridUnit = Math.ceil(2 * Math.max(shape.width, shape.height) / 15);
+    return {shape, width:16 * gridUnit, height:9 * gridUnit};
+  }
+
   function assemblyResultBounds(mode) {
     if (mode === "center") {
-      const span = 2 * depth * centerExtent(centerExtended ? centerLevel : 0);
-      return {left:0, top:0, right:span, bottom:centerExtended ? span : 3 * depth};
+      const level = centerExtended ? centerLevel : 0;
+      const {width, height} = centerCorners ? centerComposition(level) : centerShapeSize(level);
+      return {left:0, top:0, right:width, bottom:height};
     }
     if (mode === "sides") return {left:0, top:0, right:4 * depth, bottom:rhombRows()};
     return null;
@@ -3760,6 +3779,14 @@
     if (!resizeAssemblyCanvas(assemblyCanvas, ratio)) return;
     const level = centerExtended ? centerLevel : 0;
     const {width, height} = assemblyCanvas;
+    if (centerCorners) {
+      const {width:compositionWidth, height:compositionHeight} = centerComposition(level);
+      const unit = Math.min(width / compositionWidth, height / compositionHeight);
+      const result = drawCenterComposition(assemblyCanvas, unit,
+        (width - compositionWidth * unit) / 2, (height - compositionHeight * unit) / 2, ratio, marks, level);
+      centerAssemblyPath = result.path;
+      return result.active;
+    }
     const span = 2 * depth * centerExtent(level);
     const unit = level && view.scale === null ? Math.min(scale / 3, width / span, height / span) : scale / 3;
     const halfWidth = span * unit / 2;
@@ -3825,15 +3852,55 @@
   }
 
   function drawCenterAssembly(element, unit, originX, originY, ratio, marks, level) {
-    const {image, pixels, context, width, height} = assemblyRaster(element);
-    const priority = paintPriorities.get(pixels) ?? new Uint8Array(pixels.length);
-    paintPriorities.set(pixels, priority);
+    return drawCenterPlacements(element, [{unit, originX, originY}], ratio, marks, level);
+  }
+
+  function drawCenterComposition(element, scale, x, y, ratio, marks, level) {
+    const {shape, width, height} = centerComposition(level);
+    const radius = shape.width / 2;
+    const fromTop = level ? radius - depth : depth;
+    const at = (left, top, fraction, phase) => ({
+      unit:scale * fraction,
+      originX:x + (left + radius * fraction) * scale,
+      originY:y + (top + fromTop * fraction) * scale,
+      phase
+    });
+    const placements = [at((width - shape.width) / 2, (height - shape.height) / 2, 1)];
+    const margin = Math.max(1, Math.floor(Math.min(shape.width, shape.height) / 56));
+    for (const dy of [0, 1]) {
+      for (const dx of [0, 1]) {
+        const left = dx ? width - shape.width / 2 - margin : margin;
+        const top = dy ? height - shape.height / 2 - margin : margin;
+        placements.push(at(left, top, .5, [dx, dy]));
+      }
+    }
+    return drawCenterPlacements(element, placements, ratio, marks, level);
+  }
+
+  function drawCenterPlacements(element, placements, ratio, marks, level) {
+    const raster = assemblyRaster(element);
+    const priority = paintPriorities.get(raster.pixels) ?? new Uint8Array(raster.pixels.length);
+    paintPriorities.set(raster.pixels, priority);
     priority.fill(0);
+    const path = new Path2D();
+    const active = sourceRhombs(false)[0];
+    const paint = prepareAssemblyPaint(marks);
+    for (const placement of placements) paintCenterPlacement(raster, priority, path, placement, paint, active, level);
+    const {context, image} = raster;
+    context.putImageData(image, 0, 0);
+    context.save();
+    context.strokeStyle = "#7895a5";
+    context.lineWidth = ratio;
+    context.stroke(path);
+    context.restore();
+    return {active, path};
+  }
+
+  function paintCenterPlacement({pixels, width, height}, priority, path, {unit, originX, originY, phase}, paint, active, level) {
     const d = depth * unit;
     const extent = centerExtent(level) * depth, halfWidth = extent * unit;
-    const active = sourceRhombs(false)[0];
+    const topOffset = level ? extent : 2 * depth;
     const {W, H, val} = field;
-    const paint = prepareAssemblyPaint(marks);
     const foldColumns = foldsPassHorizontally(), foldRows = narrowVertical();
     const forcedInks = {zero: screenInk(colorWords[0], false, 0), one: screenInk(colorWords[1], false, 1)};
     const left = Math.max(0, Math.floor(originX - halfWidth));
@@ -3841,9 +3908,11 @@
     const top = Math.max(0, Math.floor(originY + (level ? d - halfWidth : -d)));
     const bottom = Math.min(height, Math.ceil(originY + (level ? d + halfWidth : 2 * d)));
     for (let py = top; py < bottom; py++) {
-      const outputY = (py + .5 - originY) / unit - depth;
+      let outputY = (py + .5 - originY) / unit - depth;
+      if (phase) outputY = 2 * Math.floor((outputY + topOffset) / 2) + phase[1] + .5 - topOffset;
       for (let px = left; px < right; px++) {
         let x = (px + .5 - originX) / unit, y = outputY;
+        if (phase) x = 2 * Math.floor((x + extent) / 2) + phase[0] + .5 - extent;
         if (level) {
           const distance = level % 2 ? Math.abs(x) + Math.abs(y) : Math.max(Math.abs(x), Math.abs(y));
           if (distance > extent) continue;
@@ -3887,7 +3956,7 @@
         if (foldColumns) column = MayatnikEdgeFlow.mapColumn(column, W, !routeWrap);
         if (column < 0 || column >= W) continue;
         let bit = val[row * W + column];
-        if (bit < 0 && unit < 1 && offset && column - Math.sign(offset) >= 0 && column - Math.sign(offset) < W) {
+        if (!phase && bit < 0 && unit < 1 && offset && column - Math.sign(offset) >= 0 && column - Math.sign(offset) < W) {
           column -= Math.sign(offset);
           bit = val[row * W + column];
         }
@@ -3895,19 +3964,11 @@
         paintAssemblyCell(pixels, priority, output, row, column, bit, paint);
       }
     }
-    context.putImageData(image, 0, 0);
-    const path = new Path2D();
     for (const {part, points} of centerOutlines(level)) {
       if (centerPieces[part] !== "none") {
         traceOutline(path, points.map(([x, y]) => [originX + x * d, originY + (y + 1) * d]));
       }
     }
-    context.save();
-    context.strokeStyle = "#7895a5";
-    context.lineWidth = ratio;
-    context.stroke(path);
-    context.restore();
-    return {active, path};
   }
 
   function centerAssemblyContains(pointer) {
@@ -4002,9 +4063,12 @@
   function paintIsolatedAssembly(element, mode, {x, y, scale}, ratio, marks) {
     if (mode === "center") {
       const level = centerExtended ? centerLevel : 0;
-      const radius = centerExtent(level) * depth;
-      drawCenterAssembly(element, scale, x + radius * scale, y + (radius - (level ? depth : 0)) * scale,
-        ratio, marks, level);
+      if (centerCorners) drawCenterComposition(element, scale, x, y, ratio, marks, level);
+      else {
+        const radius = centerExtent(level) * depth;
+        drawCenterAssembly(element, scale, x + radius * scale, y + (radius - (level ? depth : 0)) * scale,
+          ratio, marks, level);
+      }
     } else {
       const raster = assemblyRaster(element);
       const paint = prepareAssemblyPaint(marks);
@@ -7002,7 +7066,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "239");
+      url.searchParams.set("v", "240");
       const hash = new URLSearchParams(url.hash.slice(1));
       const lossless = video && exact?.lossless === true;
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
@@ -9161,6 +9225,10 @@
           centerLevel = clamp(Math.round(centerLevelInput.valueAsNumber), 1, maxCenterLevel);
         }
         updateCenterView(centerExtended);
+      });
+      centerCornersButton?.addEventListener("click", () => {
+        centerCorners = !centerCorners;
+        updateCenterView();
       });
       assemblyCanvas.addEventListener("pointermove", event => {
         if (selectedAssembly !== "center" || event.pointerType === "touch") return;
