@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.241 */
+/* Ромбовый Маятник v0.242 */
 (() => {
   "use strict";
 
@@ -24,6 +24,7 @@
   const centerLevelInput = byId("romb-center-level");
   const centerCornersButton = byId("romb-center-corners");
   const centerSeamsButton = byId("romb-center-seams");
+  const centerFramesButton = byId("romb-center-frames");
   const maxCenterLevel = 8;
   const centerPositions = [
     ["center", "Центръ", [[-1, 0], [1, 0], [0, 1]]],
@@ -42,6 +43,7 @@
   const centerPickers = [];
   let centerPieces = {...centerDefaults}, centerExtended = false, centerLevel = 1, centerCorners = false;
   let centerSeamColors = false, centerSeamCache;
+  let showCenterFrames = true;
   const centerOutlineLevels = [];
   const assemblyField = byId("romb-assembly-field"), assemblyDivider = byId("romb-assembly-divider");
   const assemblyLeft = byId("romb-assembly-left"), assemblyLeftDivider = byId("romb-assembly-left-divider");
@@ -628,6 +630,7 @@
     centerLevel = Number.isSafeInteger(saved.centerLevel) ? clamp(saved.centerLevel, 1, maxCenterLevel) : 1;
     centerCorners = saved.centerCorners === true;
     centerSeamColors = saved.centerSeamColors === true;
+    showCenterFrames = saved.showCenterFrames !== false;
     for (const [id] of centerPositions) {
       const choice = saved.centerPieces?.[id];
       if (Object.hasOwn(centerChoices, choice)) centerPieces[id] = choice;
@@ -719,7 +722,7 @@
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, alternateRowColors, alternateFractalTiers,
       fractalMirrorMode, fractalMirrorRule,
-      selectedAssembly, showAssemblyOnly, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors,
+      selectedAssembly, showAssemblyOnly, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeNumerator, strobeDenominator,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
@@ -1160,6 +1163,7 @@
         centerCornersButton.setAttribute("aria-pressed", String(centerCorners));
       }
       centerSeamsButton?.setAttribute("aria-pressed", String(centerSeamColors));
+      centerFramesButton?.setAttribute("aria-pressed", String(showCenterFrames));
       for (const {id, label, select, picker} of centerPickers) {
         select.value = centerPieces[id];
         select.disabled = selectedAssembly !== "center";
@@ -3958,11 +3962,13 @@
     for (const placement of placements) paintCenterPlacement(raster, priority, path, placement, paint, active, level, seams);
     const {context, image} = raster;
     context.putImageData(image, 0, 0);
-    context.save();
-    context.strokeStyle = "#7895a5";
-    context.lineWidth = ratio;
-    context.stroke(path);
-    context.restore();
+    if (showCenterFrames) {
+      context.save();
+      context.strokeStyle = "#7895a5";
+      context.lineWidth = ratio;
+      context.stroke(path);
+      context.restore();
+    }
     return {active, path};
   }
 
@@ -7139,7 +7145,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "241");
+      url.searchParams.set("v", "242");
       const hash = new URLSearchParams(url.hash.slice(1));
       const lossless = video && exact?.lossless === true;
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
@@ -9305,6 +9311,10 @@
       });
       centerSeamsButton?.addEventListener("click", () => {
         centerSeamColors = !centerSeamColors;
+        updateCenterView(false);
+      });
+      centerFramesButton?.addEventListener("click", () => {
+        showCenterFrames = !showCenterFrames;
         updateCenterView(false);
       });
       assemblyCanvas.addEventListener("pointermove", event => {
