@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.246 */
+/* Ромбовый Маятник v0.247 */
 (() => {
   "use strict";
 
@@ -16,8 +16,10 @@
   const fieldBackgroundButtons = byId("romb-field-background").querySelectorAll("[data-romb-background]");
   const fieldStage = byId("romb-field-stage");
   const assemblyGroup = byId("romb-assembly-group");
-  const assemblyButtons = [["sides", byId("romb-assembly-sides")], ["square", byId("romb-assembly-square")], ["center", byId("romb-assembly-center")]];
-  const assemblyNames = {sides:"СтороныЧерёд", square:"РомбоКвадрат", center:"Центр"};
+  const fourPendulums = window.MayatnikFourPendulums;
+  const assemblyButtons = [["sides", byId("romb-assembly-sides")], ["square", byId("romb-assembly-square")],
+    ["center", byId("romb-assembly-center")], ["four", byId("romb-assembly-four")]];
+  const assemblyNames = {sides:"СтороныЧерёд", square:"РомбоКвадрат", center:"Центр", four:"Маятник"};
   const assemblyOnlyButton = byId("romb-assembly-only");
   const centerOptions = byId("romb-assembly-center-options");
   const centerExtendButton = byId("romb-center-extend");
@@ -50,6 +52,7 @@
   const assemblyCanvas = byId("romb-assembly-canvas");
   const assemblyLeftCanvas = byId("romb-assembly-left-canvas");
   let selectedAssembly = "", showAssemblyOnly = false, assemblyPixels, squareSeedCache;
+  let showFourFrames = true;
   let centerAssemblyPath, centerAssemblyPointer = null;
   const overview = byId("romb-overview");
   const overviewMap = byId("romb-overview-map");
@@ -630,8 +633,10 @@
       : saved.fractalMirrorDown === true ? "live" : "off";
     fractalMirrorRule = Object.hasOwn(fractalMirrorRules, saved.fractalMirrorRule) ? saved.fractalMirrorRule : "copy";
     const assembly = saved.selectedAssembly ?? (saved.showSideAssembly === true ? "sides" : "");
-    selectedAssembly = !inline && !hubScene && !hubFour && !variantPane && assemblyButtons.some(([id]) => id === assembly) ? assembly : "";
+    selectedAssembly = !inline && !hubScene && !hubFour && !variantPane && assemblyButtons.some(([id, button]) =>
+      button && id === assembly && (id !== "four" || fourPendulums)) ? assembly : "";
     showAssemblyOnly = saved.showAssemblyOnly === true;
+    showFourFrames = saved.showFourFrames !== false;
     centerPieces = {...centerDefaults};
     centerExtended = saved.centerExtended === true;
     centerLevel = Number.isSafeInteger(saved.centerLevel) ? clamp(saved.centerLevel, 1, maxCenterLevel) : 1;
@@ -730,7 +735,7 @@
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, alternateRowColors, alternateFractalTiers,
       fractalMirrorMode, fractalMirrorRule,
-      selectedAssembly, showAssemblyOnly, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
+      selectedAssembly, showAssemblyOnly, showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeNumerator, strobeDenominator,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", phaseFullSize,
       showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
@@ -766,7 +771,7 @@
   }
 
   function canAdvanceFrames() {
-    return options.fractalUpper || isHorizontal() || isVertical() || usesVertexRoute();
+    return selectedAssembly === "four" || options.fractalUpper || isHorizontal() || isVertical() || usesVertexRoute();
   }
 
   function isJoint() {
@@ -819,6 +824,7 @@
       return {rows: 2 * height, columns, height, openWidth: false, openHeight: false, widthError: "", heightError: "", error: ""};
     }
     const rows = Number(size.value);
+    if (selectedAssembly === "four") return fourPendulums.dimensions(rows);
     return measureField({
       rows, widthChoice: axis === "x" ? choice : width.value, heightChoice: axis === "y" ? choice : heightFactor?.value,
       widthFraction: axis === "x" ? fraction : fractions.x, heightFraction: axis === "y" ? fraction : fractions.y,
@@ -926,7 +932,7 @@
       return;
     }
     const active = usesVertexRoute() || (axis === "x" ? isHorizontal() : isVertical());
-    if (!active || (select.value === value && fraction === fractions[axis])) {
+    if (selectedAssembly === "four" || !active || (select.value === value && fraction === fractions[axis])) {
       fractions[axis] = fraction;
       select.value = value;
       appliedSizes[axis] = value;
@@ -1095,7 +1101,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (selectedAssembly === "square" || options.fractalUpper || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
+    if (selectedAssembly === "square" || selectedAssembly === "four" || options.fractalUpper || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
         alternatesDirection() || usesVertexRoute() ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
         isVertical() || horizontalMode() !== "pendulum" || splitAxis("x") ||
@@ -1283,7 +1289,7 @@
     if (document.activeElement !== strobeNumeratorInput && strobeNumeratorInput.valueAsNumber !== strobeNumerator) strobeNumeratorInput.value = strobeNumerator;
     if (document.activeElement !== strobeDenominatorInput && strobeDenominatorInput.valueAsNumber !== strobeDenominator) strobeDenominatorInput.value = strobeDenominator;
     vertexFlashButton?.setAttribute("aria-pressed", String(showVertexFlash));
-    vertexOutlineButton?.setAttribute("aria-pressed", String(showVertexOutline));
+    vertexOutlineButton?.setAttribute("aria-pressed", String(selectedAssembly === "four" ? showFourFrames : showVertexOutline));
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
     rowColorsButton?.setAttribute("aria-pressed", String(alternateRowColors));
     if (fractalGroup) {
@@ -1748,6 +1754,13 @@
   }
 
   function advancePass() {
+    if (selectedAssembly === "four") {
+      fourPendulums.advance(field, frame, (tile, radius, apex, top) => {
+        drawPass(tile, radius, apex, apex, options.buildMode, top, top, {singleMiddleRow: true, lowerPairXor: true});
+      });
+      frame++;
+      return;
+    }
     if (hubTriangleFeed) {
       const [left, right] = trianglePairPoints(frame);
       const distance = Math.abs(right.center - left.center);
@@ -2299,6 +2312,7 @@
   }
 
   function fullFieldBounds(columns = field.W, rows = field.H) {
+    if (selectedAssembly === "four") return fourPendulums.bounds(field, !showAssemblyOnly);
     if (options.fractalUpper) rows = fractalMirrorMode !== "off" ? depth + fractalTileHeight(depth) : Math.min(rows, depth);
     const {start, end} = fieldColumns(columns);
     const origin = fieldRowOrigin(rows);
@@ -2308,6 +2322,7 @@
   function projectedBounds() {
     const assemblyBounds = assemblyResultBounds(isolatedAssembly());
     if (assemblyBounds) return assemblyBounds;
+    if (selectedAssembly === "four") return fullFieldBounds();
     if (hubScene && !hubTriangleFeed && hubLayers.triangle.enabled) {
       const {width, height} = trianglePairGeometry;
       const center = horizontalCenter() - fieldColumns().origin;
@@ -2434,7 +2449,7 @@
   }
 
   function liveInsetBounds() {
-    if (isolatedAssembly()) return null;
+    if (isolatedAssembly() || selectedAssembly === "four") return null;
     if (!liveInsetEnabled || !view.gifCrop.enabled) return null;
     const main = gifCropArea(view, canvas);
     const width = Math.max(1, Math.floor((main.right - main.left) / 4)), height = main.bottom - main.top;
@@ -2504,7 +2519,7 @@
   }
 
   function syncRecordingOverview(job) {
-    if (!showOverview || !overviewContext || job.isInset) { job.overview = null; return; }
+    if (selectedAssembly === "four" || !showOverview || !overviewContext || job.isInset) { job.overview = null; return; }
     job.overview ??= {};
     Object.assign(job.overview, {width:job.width, height:job.height, video:true,
       background:getComputedStyle(overviewMap).backgroundColor, styles:getComputedStyle(root)});
@@ -2551,7 +2566,7 @@
       context.drawImage(overlay.canvas,overlay.left,overlay.top);
       context.restore();
     }
-    if(options.cornerPhases && !hubTriangleFeed) paintRecordingPhases(context,area);
+    if (selectedAssembly !== "four" && options.cornerPhases && !hubTriangleFeed) paintRecordingPhases(context,area);
     if (hubScene && !hubTriangleFeed) paintVideoWatermark(context,width,height);
     context.restore();
   }
@@ -2627,7 +2642,7 @@
     const dpr = devicePixelRatio || 1;
     const across = Math.round(rect.width * dpr) / (bounds.right - bounds.left);
     const page = camera === view && pageField();
-    const available = page && !camera.gifCrop.enabled && !isolatedAssembly() ? across
+    const available = page && !camera.gifCrop.enabled && !isolatedAssembly() && selectedAssembly !== "four" ? across
       : Math.min(across, Math.round((page ? innerHeight : rect.height) * dpr) / (bounds.bottom - bounds.top));
     if (available <= 0) return 1;
     const scale = available >= 1 ? Math.floor(available) : 1 / Math.ceil(1 / available);
@@ -3687,6 +3702,7 @@
   }
 
   function assemblyResultBounds(mode) {
+    if (mode === "four") return fourPendulums.bounds(field, false);
     if (mode === "center") {
       const level = centerExtended ? centerLevel : 0;
       const {width, height} = centerCorners ? centerComposition(level) : centerShapeSize(level);
@@ -3697,6 +3713,7 @@
   }
 
   function assemblyUnavailable(id) {
+    if (id === "four") return fourPendulums ? "" : "Не удалось загрузить сборку «Маятник»";
     if (id === "sides") return options.fractalUpper ? "Для сборки нужен целый ромб" : "";
     if (id !== "square") return "";
     if (upperTriangleOnly()) return "Для сборки нужен целый ромб";
@@ -3750,7 +3767,7 @@
 
   function layoutAssembly(ratio) {
     if (!mainTab || !assemblyField) return "";
-    const mode = !isolatedAssembly() && (selectedAssembly === "sides" || usesTriangleAssembly()) ? selectedAssembly : "";
+    const mode = !isolatedAssembly() && (selectedAssembly === "sides" || selectedAssembly === "four" || usesTriangleAssembly()) ? selectedAssembly : "";
     if (mode) {
       const pixel = `${1 / ratio}px`;
       if (fieldBoard.style.getPropertyValue("--romb-assembly-pixel") !== pixel) {
@@ -3758,7 +3775,7 @@
       }
       if (fieldBoard.dataset.assembly !== mode) {
         fieldBoard.dataset.assembly = mode;
-        const labels = {sides: "Ромб из правой половины", center: "Сборка Центр"};
+        const labels = {sides: "Ромб из правой половины", center: "Сборка Центр", four: "Сборка Маятник с XOR на стыках"};
         assemblyCanvas.setAttribute("aria-label", labels[mode]);
       }
       delete fieldStage.dataset.scrollSide;
@@ -4181,7 +4198,9 @@
   }
 
   function paintIsolatedAssembly(element, mode, {x, y, scale}, ratio, marks) {
-    if (mode === "center") {
+    if (mode === "four") {
+      paintFourPendulums(element, {x, y, scale}, ratio, false);
+    } else if (mode === "center") {
       const level = centerExtended ? centerLevel : 0;
       if (centerCorners) drawCenterComposition(element, scale, x, y, ratio, marks, level);
       else {
@@ -4198,8 +4217,27 @@
     }
   }
 
+  function paintFourPendulums(element, geometry, ratio, separated) {
+    const raster = assemblyRaster(element);
+    const palette = [screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)];
+    fourPendulums.paint(raster.pixels, field, {...geometry, width: raster.width, height: raster.height}, palette, separated);
+    raster.context.putImageData(raster.image, 0, 0);
+    if (showFourFrames) fourPendulums.outline(raster.context, field, geometry, ratio, separated);
+  }
+
+  function paintFourPendulumsPreview(ratio, scale) {
+    if (!resizeAssemblyCanvas(assemblyCanvas, ratio)) return;
+    const {width, height} = assemblyCanvas;
+    const {right: span} = fourPendulums.bounds(field, false);
+    const displayScale = Math.min(scale, width / span, height / span);
+    const x = Math.round((width - span * displayScale) / 2);
+    const y = Math.round((height - span * displayScale) / 2);
+    paintFourPendulums(assemblyCanvas, {x, y, scale: displayScale}, ratio, false);
+  }
+
   function paintScene() {
-    sequenceSearch?.update(field, frame, playing || pending !== 0 || seekTarget !== null);
+    const four = selectedAssembly === "four";
+    if (!four) sequenceSearch?.update(field, frame, playing || pending !== 0 || seekTarget !== null);
     if (hubFour) {
       hubRenderer?.render(field, branches[1].column, branches[0].column, hubAxes && frame > 0, hubVertical);
       const target = seekTarget === null ? "" : " → " + formatter.format(seekTarget);
@@ -4222,7 +4260,7 @@
       pendingSharedView = null;
     }
     const selectedScale = selectedFieldScale(bounds);
-    const compare = selectedScale < 1 && canCompareScale() && (!!isolated || !options.cornerPhases);
+    const compare = selectedScale < 1 && canCompareScale() && (!!isolated || four || !options.cornerPhases);
     const aroundAssembly = Boolean(compare && isolated);
     if (comparison) comparison.hidden = !compare;
     if (!compare && phaseDialog?.open) phaseDialog.close();
@@ -4244,13 +4282,13 @@
       if (phasePanel && !phasePanel.open) phasePanel.open = true;
       if (hubScene && averagePanel) averagePanel.hidden = true;
     }
-    if (isolated && overview) overview.hidden = true;
-    const overviewFrame = isolated ? null : overviewGeometry();
+    if ((isolated || four) && overview) overview.hidden = true;
+    const overviewFrame = isolated || four ? null : overviewGeometry();
     const fullHeight = layoutFieldHeight(bounds);
     if (shared && Number.isFinite(shared.scrollTop) && shared.scrollTop >= 0) window.scrollTo(0, shared.scrollTop);
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    renderRhombs = sourceRhombs();
+    renderRhombs = four ? [] : sourceRhombs();
     const viewWidth = bounds.right - bounds.left;
     const viewHeight = bounds.bottom - bounds.top;
     const scale = compare ? 1 : selectedScale;
@@ -4284,30 +4322,33 @@
     resizeFieldRaster(w, h);
     const styles = getComputedStyle(root);
     syncPalette(styles);
-    const marks = livePatternMarks();
+    const marks = four ? null : livePatternMarks();
     const centerSource = assembly === "center" ? paintCenterAssembly(ratio, scale, bounds, marks) : null;
     const raster = fieldRaster(x, y, scale, bounds);
     positionTransport(raster, scale, rect, w, h);
     const fillOnly = showContourFill && contourFillOnly;
-    if (isolated) {
+    if (isolated || four) {
       combinedView.hidden = true;
-      if (isolated === "square") {
+      if (four && !isolated) {
+        paintFourPendulums(canvas, {x, y, scale}, ratio, true);
+        paintFourPendulumsPreview(ratio, scale);
+      } else if (isolated === "square") {
         paintFieldColors(raster, scale, w, h, marks, words, flatSamples);
         if (!fillOnly && showBitDigits && scale >= digitMinScale) paintFieldDigits(raster, scale);
         context.putImageData(pixels, 0, 0);
       } else {
         paintIsolatedAssembly(canvas, isolated, {x, y, scale}, ratio, marks);
       }
-      if (aroundAssembly) {
+      if (compare) {
         const source = isolated === "square" ? pixels : context.getImageData(0, 0, w, h);
-        paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio, source, true);
+        paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio, source, aroundAssembly);
       }
       hideCornerCopies();
       clearVertexFlash();
       if (fractalOverlay) fractalOverlay.hidden = true;
       strobeRendering = false;
       paintGifCrop(context, canvas, view, x, y, scale, ratio);
-      updateLabels(scale, aroundAssembly ? selectedScale : null, fillOnly);
+      updateLabels(scale, compare ? selectedScale : null, fillOnly);
       return;
     }
     paintFieldColors(raster, scale, w, h, marks, words, flatSamples);
@@ -4355,11 +4396,12 @@
     if ((!hubScene && !mainTab) || hubTriangleFeed) return;
     const anchor = byId("romb-hub-brand-anchor");
     if (!anchor) return;
-    const axis = field.W / 2 - fieldColumns().origin;
+    const four = selectedAssembly === "four";
+    const axis = four ? (raster.bounds.left + raster.bounds.right) / 2 : field.W / 2 - fieldColumns().origin;
     // Fixed 36px play diamond, 1px above the viewport bottom. Intersect the
     // rendered axis with its center, including the 45-degree square view.
     const targetY = (innerHeight - 19 - rect.top) * height / rect.height;
-    const axisX = options.square
+    const axisX = !four && options.square
       ? raster.x + targetY - raster.y + Math.SQRT2 * axis * scale
       : raster.x + axis * scale;
     let screenX = rect.left + axisX * rect.width / width;
@@ -5248,6 +5290,7 @@
   }
 
   function paintFieldGuides(context, x, y, scale, ratio, styles, painter = patternPainter) {
+    if (selectedAssembly === "four") return;
     const {W, H} = field;
     const {start, end, origin} = fieldColumns();
     context.save();
@@ -5507,6 +5550,7 @@
   }
 
   function positionText() {
+    if (selectedAssembly === "four") return " · четыре ромба · XOR стыков";
     if (!frame) return "";
     if (options.fractalUpper) {
       const {level, positions} = fractalLayout();
@@ -5532,6 +5576,7 @@
   }
 
   function contactText() {
+    if (selectedAssembly === "four") return "";
     if (!pairedMotion() || !currentReverse()) return "";
     const distance = separation();
     if (isVertical() && splitAxis("y") && ["sync", "inward"].includes(verticalMotion.value))
@@ -5545,9 +5590,10 @@
     updateZoomReadout(comparisonScale ?? scale);
     const {W, H} = field;
     const vertical = isVertical();
-    const position = positionText() + (frame && !vertical && !openFieldWidth && !splitAxis("x") &&
+    const four = selectedAssembly === "four";
+    const position = positionText() + (!four && frame && !vertical && !openFieldWidth && !splitAxis("x") &&
       !["double", "inward"].includes(horizontalMode()) ? " из " + formatter.format(W) : "");
-    const dimensions = vertical || openFieldWidth ? " · поле " + formatter.format(W) + " × " + formatter.format(H) : " · " + formatter.format(H) + " строк";
+    const dimensions = four ? "" : vertical || openFieldWidth ? " · поле " + formatter.format(W) + " × " + formatter.format(H) : " · " + formatter.format(H) + " строк";
     const target = seekTarget === null ? "" : " → " + formatter.format(seekTarget);
     const contact = contactText();
     let zoom = scaleLabel(scale);
@@ -5556,7 +5602,7 @@
       zoom = "поле 1/1 · " + label + scaleLabel(phaseFullSize ? 1 : comparisonScale);
     }
     const prefix = "Кадр " + formatter.format(frame) + target + position + dimensions + " · ";
-    const suffix = contact + (options.square ? " · квадрат" : "") +
+    const suffix = contact + (!four && options.square ? " · квадрат" : "") +
       (options.buildMode === "xor" ? "" : " · " + options.buildMode.toUpperCase()) +
       (!fillOnly && (showBitContours || (showCellContours && cellContourBits)) && scale < contourMinScale ? " · граница от " + scaleLabel(contourMinScale) : "") +
       (!fillOnly && showBitDigits && scale < digitMinScale ? " · цифры от " + scaleLabel(digitMinScale) : "");
@@ -6263,6 +6309,7 @@
   }
 
   function knownGifCycle(wrap, reverse) {
+    if (selectedAssembly === "four") return null;
     // Reversing at contact turns both branches before either reaches a side.
     if (!options.fractalUpper && !options.triangleOnly && !options.singleMiddleRow && !options.lowerPairXor && !options.zeroBottomTip &&
         !alternatesDirection() && !usesVertexRoute() &&
@@ -6367,6 +6414,7 @@
   }
 
   function routePhase() {
+    if (selectedAssembly === "four") return fourPendulums.phase(field, frame);
     if (options.fractalUpper) {
       const layout = fractalLayout();
       layout.rowTops ??= [...new Set(Array.from(layout.positions).filter((_, index) => index % 2))].filter(Boolean);
@@ -6506,20 +6554,21 @@
 
   function exportFramePixels(job) {
     const {width, height, scale, bounds, x, y, assemblyOnly} = job;
-    const drawAssembly = assemblyOnly === "center" || assemblyOnly === "sides";
+    const four = !job.coin && selectedAssembly === "four";
+    const drawAssembly = four || assemblyOnly === "center" || assemblyOnly === "sides";
     const output = drawAssembly ? null : new Uint32Array(width * height);
     let exportMarks, cornerSource;
     job.cornerRects=[];
     if (job.coin) {
       paintCoinBits(output, width, height, x, y, scale, bounds);
     } else {
-      renderRhombs = sourceRhombs();
-      if (job.patterns && (job.patternWidth !== field.W || job.patternHeight !== field.H)) {
+      renderRhombs = four ? [] : sourceRhombs();
+      if (!four && job.patterns && (job.patternWidth !== field.W || job.patternHeight !== field.H)) {
         job.painter = createPatternPainter();
         job.patternWidth = field.W;
         job.patternHeight = field.H;
       }
-      const marks = job.painter ? updatePatternMarks(job.painter) : job.marks;
+      const marks = four ? null : job.painter ? updatePatternMarks(job.painter) : job.marks;
       if (drawAssembly) {
         if (!job.assemblyCanvas) {
           const target = document.createElement("canvas");
@@ -6528,7 +6577,8 @@
           target.getContext("2d", {willReadFrequently:true});
           job.assemblyCanvas = target;
         }
-        paintIsolatedAssembly(job.assemblyCanvas, assemblyOnly, job, 1, marks);
+        if (four) paintFourPendulums(job.assemblyCanvas, job, 1, !assemblyOnly);
+        else paintIsolatedAssembly(job.assemblyCanvas, assemblyOnly, job, 1, marks);
         return job.assemblyCanvas.getContext("2d").getImageData(0, 0, width, height).data;
       }
       exportMarks=marks;
@@ -6709,6 +6759,7 @@
       throw new Error("Повреждены настройки поля опорного кадра.");
     }
     const vertex = !settings.fractalUpper && settings.vertexRoute !== "ordinary";
+    if (settings.selectedAssembly === "four" && fourPendulums) return fourPendulums.dimensions(settings.rows);
     const rhombHeight = settings.fractalUpper
       ? settings.rows / 2 + (settings.fractalRhombs ? fractalTileHeight(settings.rows / 2, settings.fractalLevel) : 0)
       : settings.triangleOnly ? settings.rows / 2 : settings.rows - Number(settings.singleMiddleRow);
@@ -6774,11 +6825,11 @@
       .filter(([id]) => hub.layers[id].enabled).map(([, label]) => label) : [];
     const extentLabel = (value, axis) => value === "fraction" ? fractionLabel(axis)
       : value === "unlimited" ? "∞" : value === "1.5" ? "1,5N" : value + "N−1";
-    const fieldLabel = [hubScene ? "Хаб" : "Ромбовый Маятник", "N=" + rows,
+    const fieldLabel = selectedAssembly === "four" ? "Маятник · четыре ромба · N=" + rows : [hubScene ? "Хаб" : "Ромбовый Маятник", "N=" + rows,
       "гор. " + extentLabel(width.value, "x"), "верт. " + extentLabel(heightFactor.value, "y"),
       buildMode.toUpperCase(), ...overlays].join(" · ");
     const comparison = hub?.compareSettings;
-    const fieldKey = JSON.stringify([source, motionKey(), buildMode, wrap, wrapY, reverseAtContact, joinLeft, joinRight,
+    const fieldKey = JSON.stringify([selectedAssembly === "four" ? "four-rhombs" : source, motionKey(), buildMode, wrap, wrapY, reverseAtContact, joinLeft, joinRight,
       hub?.length, hub?.layers, hub?.order, comparison?.mode, comparison?.fields, comparison?.mirror, comparison?.cycleMode]);
     const reference = cycle?.reference?.bits;
     const savedCycle = cycle ? {period: cycle.period, reference: cycle.reference
@@ -7204,11 +7255,12 @@
           (video ? "Уменьшите рамку видео; масштаб остаётся 1/1." : "Уменьшите масштаб или выберите область GIF.");
         return;
       }
-      const overviewBackground = !coin && !assemblyOnly && overviewContext && showOverview ? getComputedStyle(overviewMap).backgroundColor : null;
+      const overviewBackground = selectedAssembly !== "four" && !coin && !assemblyOnly && overviewContext && showOverview
+        ? getComputedStyle(overviewMap).backgroundColor : null;
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "246");
+      url.searchParams.set("v", "247");
       const hash = new URLSearchParams(url.hash.slice(1));
       const lossless = video && exact?.lossless === true;
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
@@ -8339,7 +8391,8 @@
     syncEdgeButtons(); save(); redraw();
   });
   vertexOutlineButton?.addEventListener("click", () => {
-    showVertexOutline = !showVertexOutline;
+    if (selectedAssembly === "four") showFourFrames = !showFourFrames;
+    else showVertexOutline = !showVertexOutline;
     vertexOutlineFrame = -1;
     vertexOutlineShapes = null;
     syncEdgeButtons(); save(); redraw();
@@ -8461,13 +8514,13 @@
     render(job) {
       syncPalette(getComputedStyle(root));
       job.assemblyOnly ??= isolatedAssembly();
-      job.marks = livePatternMarks();
+      job.marks = selectedAssembly === "four" ? null : livePatternMarks();
       job.flatSamples ??= createFlatSamples(job.width, true);
       if (!job.assemblyOnly) syncRecordingOverview(job);
       return exportFramePixels(job);
     },
     decorate(context, job) {
-      if (job.assemblyOnly || (options.cornerPhases && options.cornerGrid)) return;
+      if (selectedAssembly === "four" || job.assemblyOnly || (options.cornerPhases && options.cornerGrid)) return;
       if (frame) {
         const raster = fieldRaster(job.x, job.y, job.scale, job.bounds);
         context.save();
@@ -9396,6 +9449,7 @@
         });
       }
       for (const [id, button] of assemblyButtons) {
+        if (!button) continue;
         button.addEventListener("click", () => {
           const previous = selectedAssembly;
           selectedAssembly = previous === id ? "" : id;
@@ -9405,6 +9459,15 @@
           if (needsRhomb) {
             options.triangleOnly = false;
             options.triangleSide = "both";
+          }
+          if (previous === "four" || selectedAssembly === "four") {
+            view.raster = null;
+            view.gifCrop.area = null;
+            view.gifCrop.locked = false;
+            view.scale = null;
+            reset();
+            save();
+            return;
           }
           if (showAssemblyOnly) resetAssemblyView();
           else if (selectedAssembly) fit(null);
