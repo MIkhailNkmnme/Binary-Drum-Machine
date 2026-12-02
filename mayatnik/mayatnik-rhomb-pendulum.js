@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.237 */
+/* Ромбовый Маятник v0.238 */
 (() => {
   "use strict";
 
@@ -6756,6 +6756,18 @@
     context.imageSmoothingEnabled = false;
     context.fillStyle = "#0b1620";
     const styles = getComputedStyle(root);
+    let signature;
+    if (job.videoSignature) {
+      const holder = document.createElement("div");
+      watermark.mountSignature(holder);
+      const image = holder.firstElementChild;
+      const scale = Math.min(1, width / image.width, height / image.height);
+      const stampWidth = Math.max(1, Math.round(image.width * scale));
+      const stampHeight = Math.max(1, Math.round(image.height * scale));
+      const left = Math.floor((width - stampWidth) / 2);
+      const top = Math.max(0, height - stampHeight - 1);
+      signature = {image, left, top, width:stampWidth, height:stampHeight};
+    }
     let insetJob, insetCanvas, insetContext;
     if (job.videoInset && !(options.cornerPhases && options.cornerGrid)) {
       insetJob = {...job.videoInset, patterns:job.patterns, skipCornerPhases:true};
@@ -6787,7 +6799,9 @@
           context.drawImage(insetCanvas, insetLeft, 0);
         }
         for(const box of job.cornerRects ?? []) context.drawImage(source,box.x,box.y,box.width,box.height,box.x,box.y,box.width,box.height);
-        if (job.watermark) paintVideoWatermark(context, canvas.width, canvas.height);
+        if (signature) {
+          context.drawImage(signature.image, signature.left, signature.top, signature.width, signature.height);
+        } else if (job.watermark) paintVideoWatermark(context, canvas.width, canvas.height);
       }
     };
   }
@@ -6956,11 +6970,12 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "237");
+      url.searchParams.set("v", "238");
       const hash = new URLSearchParams(url.hash.slice(1));
+      const lossless = video && exact?.lossless === true;
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
-        exact:!!exact, lossless:video && exact?.lossless === true, videoInset:assemblyOnly ? null : exact?.inset ?? null,
-        watermark:hubScene, gifWatermark:!watermarkHidden}));
+        exact:!!exact, lossless, videoInset:assemblyOnly ? null : exact?.inset ?? null,
+        watermark:hubScene, gifWatermark:!watermarkHidden, videoSignature:lossless && mainTab && !watermarkHidden}));
       url.hash = hash.toString();
       const link = document.createElement("a");
       link.href = url.href;
@@ -7082,6 +7097,7 @@
     summary.textContent = rangeLabel + " · шаг " + formatter.format(timing.stride) +
       " · область " + width + " × " + height + (video ? " · масштаб 1/1" : "") + clipLabel + insetLabel +
       (plan.geometry.assemblyOnly ? " · только «" + assemblyNames[plan.geometry.assemblyOnly] + "»" : "") +
+      (video && plan.lossless === true && plan.videoSignature === true ? " · с подписью Зеркалиуса" : "") +
       (plan.exact ? " · точно по кадрам" : "") + (video ? " · скорость " +
         (1 / videoFrameDuration(timing.frameDelay, timing.stride, timing.stride, timing.minimumVideoDuration))
           .toLocaleString("ru-RU", {maximumFractionDigits:2}) + " кадр/с" : "");
@@ -7124,7 +7140,8 @@
       width, height, video,
       background: overviewBackground, styles: getComputedStyle(root)
     } : null;
-    const job = {...geometry, overview, status, nextUpdate:0, video, videoInset:plan.insetGeometry, watermark:plan.watermark};
+    const job = {...geometry, overview, status, nextUpdate:0, video, videoInset:plan.insetGeometry,
+      watermark:plan.watermark, videoSignature:video && plan.lossless === true && plan.videoSignature === true};
     const {stride, frameDelay, minimumVideoDuration} = timing;
     const duration = Math.max(1, Math.round(frameDelay / 10));
     const gif = window.MayatnikGif;
