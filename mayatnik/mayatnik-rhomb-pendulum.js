@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.244 */
+/* Ромбовый Маятник v0.245 */
 (() => {
   "use strict";
 
@@ -81,6 +81,8 @@
   const phasePanel = byId("romb-phase-panel");
   const phaseList = byId("romb-phase-list");
   const phasePage = byId("romb-phase-page");
+  const phaseSizeButton = byId("romb-phase-size");
+  let phaseFullSize = false;
   let phaseFactor = 0, phaseKey = "", phaseTiles = [], averageTile;
   let phaseDialog, phaseViewerCanvas, phaseViewerTitle, phaseViewerTile, phaseReturnButton;
   const frameLabel = byId("romb-frame");
@@ -260,6 +262,7 @@
   const hubFour = !inline && hubMode === "four";
   const hubScene = !inline && window.parent !== window && hubMode === "scene";
   const hubTriangleFeed = hubScene && query.get("triangleLayer") === "1";
+  const sidePhaseLayout = !!phaseSizeButton && !inline && !variantPane && !hubFour && !hubScene;
   const trianglePair = window.MayatnikRhombTrianglePair;
   const referenceFrame = hubScene && !hubTriangleFeed ? query.get("referenceFrame") : null;
   const hubMessageOrigin = location.protocol === "file:" ? "null" : location.origin;
@@ -674,6 +677,7 @@
     patternPainter = patternMarks = null;
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
     zoomMode = saved.plainReducedZoom === true ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
+    phaseFullSize = sidePhaseLayout && saved.phaseFullSize === true;
     fieldBackground = saved.fieldBackground === "white" || saved.fieldBackground === "black"
       ? saved.fieldBackground : "default";
     showOverview = saved.showOverview !== false;
@@ -724,7 +728,8 @@
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeNumerator, strobeDenominator,
-      allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
+      allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", phaseFullSize,
+      showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
     };
@@ -2626,8 +2631,16 @@
   }
 
   function fieldFitRect() {
-    // In Zen, the comparison takes space from the canvas after the scale is chosen.
-    return (zen && !fieldBoard.dataset.assembly ? fieldBoard : fieldStage).getBoundingClientRect();
+    // The comparison takes space from the canvas after the scale is chosen.
+    const assembly = fieldBoard.dataset.assembly;
+    if (!assembly && (zen || sidePhaseLayout)) return fieldBoard.getBoundingClientRect();
+    const rect = fieldStage.getBoundingClientRect();
+    if (!sidePhaseLayout || !assembly || zoomMode !== "compare") return rect;
+    // Fit against the assembly layout before adding the phase column.
+    const ratio = devicePixelRatio || 1;
+    const panes = assembly === "sides" ? 3 : 2;
+    const width = fieldBoard.getBoundingClientRect().width;
+    return {width: Math.floor((width * ratio - 2 * (panes - 1)) / panes) / ratio, height: rect.height};
   }
 
   function scaleFor(rect, camera = view, bounds = projectedBounds()) {
@@ -3195,8 +3208,10 @@
       tile.image = tile.ctx.createImageData(width, height);
       tile.words = new Uint32Array(tile.image.data.buffer);
     }
-    tile.canvas.style.width = width / ratio + "px";
-    tile.canvas.style.height = height / ratio + "px";
+    if (!tile.display) {
+      tile.canvas.style.width = width / ratio + "px";
+      tile.canvas.style.height = height / ratio + "px";
+    }
   }
 
   function sampleTiles(factor, width, height, ratio) {
@@ -3210,7 +3225,7 @@
     const key = factor + "/" + page;
     if (phaseKey !== key) {
       if (phaseDialog?.open) phaseDialog.close();
-      phaseList.style.setProperty("--phase-columns",String(factor));
+      phaseList.style.setProperty("--phase-columns", String(sidePhaseLayout ? Math.min(8, factor) : factor));
       phasePage.max = String(pages);
       phasePage.value = String(page);
       byId("romb-phase-pages").hidden = pages === 1;
@@ -3232,12 +3247,22 @@
           open.setAttribute("aria-label",open.title);
           open.addEventListener("click", () => openPhaseViewer(entry,open));
           label.append(open);
-          const viewport = document.createElement("div"), image = document.createElement("div");
-          viewport.className = "romb-phase-viewport"; viewport.tabIndex = 0;
-          viewport.setAttribute("aria-label","Фаза ("+dx+", "+dy+"), прокрутка изображения");
-          image.className = "romb-phase-image"; image.append(tile); viewport.append(image);
-          entry.display = image; figure.append(label,viewport);
-        } else figure.append(label,tile);
+        }
+        figure.append(label);
+        if (hubScene || sidePhaseLayout) {
+          const image = document.createElement("div");
+          image.className = "romb-phase-image";
+          image.append(tile);
+          entry.display = image;
+          if (hubScene) {
+            const viewport = document.createElement("div");
+            viewport.className = "romb-phase-viewport";
+            viewport.tabIndex = 0;
+            viewport.setAttribute("aria-label", "Фаза (" + dx + ", " + dy + "), прокрутка изображения");
+            viewport.append(image);
+            figure.append(viewport);
+          } else figure.append(image);
+        } else figure.append(tile);
         fragment.append(figure);
         phaseTiles.push(entry);
       }
@@ -3291,6 +3316,9 @@
     }
     averageTile.ctx.putImageData(averageTile.image, 0, 0);
     }
+    const displayBox = {width: Math.max(1, right - left), height: Math.max(1, bottom - top),
+      offsetX: startX - left, offsetY: startY - top};
+    const cellSize = (sidePhaseLayout && phaseFullSize ? factor : 1) / ratio;
     for (const tile of phaseTiles) {
       for (let row = 0; row < height; row++) {
         const sy = startY + row * factor + tile.dy;
@@ -3300,15 +3328,15 @@
         }
       }
       tile.ctx.putImageData(tile.image, 0, 0);
-      if (hubScene) {
+      if (tile.display) {
         // Keep the original visible extent; crop partial edge blocks, never stretch them.
-        tile.displayBox = {width:Math.max(1,right-left),height:Math.max(1,bottom-top),offsetX:startX-left,offsetY:startY-top};
-        tile.display.style.width = tile.displayBox.width/factor/ratio + "px";
-        tile.display.style.height = tile.displayBox.height/factor/ratio + "px";
-        tile.canvas.style.width = width/ratio + "px";
-        tile.canvas.style.height = height/ratio + "px";
-        tile.canvas.style.left = tile.displayBox.offsetX/factor/ratio + "px";
-        tile.canvas.style.top = tile.displayBox.offsetY/factor/ratio + "px";
+        tile.displayBox = displayBox;
+        tile.display.style.width = displayBox.width / factor * cellSize + "px";
+        tile.display.style.height = displayBox.height / factor * cellSize + "px";
+        tile.canvas.style.width = width * cellSize + "px";
+        tile.canvas.style.height = height * cellSize + "px";
+        tile.canvas.style.left = displayBox.offsetX / factor * cellSize + "px";
+        tile.canvas.style.top = displayBox.offsetY / factor * cellSize + "px";
       }
     }
     if (hubScene) paintPhaseViewer();
@@ -3316,6 +3344,11 @@
 
   phasePage?.addEventListener("change", () => {
     phasePage.value = String(clamp(Math.round(phasePage.valueAsNumber) || 1, 1, Number(phasePage.max)));
+    redraw();
+  });
+  phaseSizeButton?.addEventListener("click", () => {
+    phaseFullSize = !phaseFullSize;
+    save();
     redraw();
   });
 
@@ -4185,9 +4218,15 @@
     if (comparison) comparison.hidden = !compare;
     if (!compare && phaseDialog?.open) phaseDialog.close();
     fieldBoard.classList.toggle("romb-four-phases",hubScene && compare);
-    if (hubScene && compare) {
+    if (sidePhaseLayout) {
+      fieldBoard.classList.toggle("romb-side-phases", compare);
+      phaseSizeButton.hidden = !compare;
+      phaseSizeButton.setAttribute("aria-pressed", String(phaseFullSize));
+      phaseList.classList.toggle("romb-phase-full-size", phaseFullSize);
+    }
+    if ((hubScene || sidePhaseLayout) && compare) {
       if (phasePanel && !phasePanel.open) phasePanel.open = true;
-      if (averagePanel) averagePanel.hidden = true;
+      if (hubScene && averagePanel) averagePanel.hidden = true;
     }
     if (isolated && overview) overview.hidden = true;
     const overviewFrame = isolated ? null : overviewGeometry();
@@ -5491,7 +5530,11 @@
     const dimensions = vertical || openFieldWidth ? " · поле " + formatter.format(W) + " × " + formatter.format(H) : " · " + formatter.format(H) + " строк";
     const target = seekTarget === null ? "" : " → " + formatter.format(seekTarget);
     const contact = contactText();
-    const zoom = comparisonScale ? "поле 1/1 · внизу " + scaleLabel(comparisonScale) : scaleLabel(scale);
+    let zoom = scaleLabel(scale);
+    if (comparisonScale) {
+      const label = sidePhaseLayout ? "фазы " : "внизу ";
+      zoom = "поле 1/1 · " + label + scaleLabel(phaseFullSize ? 1 : comparisonScale);
+    }
     const prefix = "Кадр " + formatter.format(frame) + target + position + dimensions + " · ";
     const suffix = contact + (options.square ? " · квадрат" : "") +
       (options.buildMode === "xor" ? "" : " · " + options.buildMode.toUpperCase()) +
@@ -7145,7 +7188,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "244");
+      url.searchParams.set("v", "245");
       const hash = new URLSearchParams(url.hash.slice(1));
       const lossless = video && exact?.lossless === true;
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
