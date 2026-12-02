@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.238 */
+/* Ромбовый Маятник v0.239 */
 (() => {
   "use strict";
 
@@ -342,7 +342,7 @@
   let contourFillOnly = false, contourPaletteOpen = false, contourPaletteInks;
   let cellContourBits = 0b11, contourFillBits = 0b11, contourFillColors = 0b1111;
   let showDiagonalFill = false, diagonalColors;
-  let contourRegions, contourParents, contourShades, contourLinks;
+  let contourScratch = [{}, {}];
   let overviewNavigation, overviewPlacement;
   let cornerCopyImage;
   const cornerCopies = [];
@@ -1000,7 +1000,7 @@
 
   function initializeRun() {
     sequenceSearch?.invalidate();
-    contourRegions = null;
+    invalidateContourRegions();
     firstPaintedRow = field.H;
     endPaintedRow = 0;
     initializeMotion();
@@ -1357,7 +1357,7 @@
   }
 
   function buildPass(upperColumn, lowerColumn, mode, upperTop = 0, lowerTop = 0) {
-    contourRegions = null;
+    invalidateContourRegions();
     const radius = depth - 1;
     const foldX = foldsPassHorizontally() && (Math.min(upperColumn, lowerColumn) < radius ||
       Math.max(upperColumn, lowerColumn) + radius >= field.W);
@@ -1787,7 +1787,7 @@
       firstPaintedRow = 0;
       endPaintedRow = depth;
     } else advanceFractalTiles(fractalLayout(), options.buildMode);
-    contourRegions = null;
+    invalidateContourRegions();
     frame++;
   }
 
@@ -2170,7 +2170,7 @@
 
   function restoreCheckpoint(at, checkpoint) {
     sequenceSearch?.invalidate();
-    contourRegions = null;
+    invalidateContourRegions();
     const x = (field.W - checkpoint.width) / 2;
     const y = (field.H - checkpoint.height) / 2;
     if (x || y) {
@@ -2911,21 +2911,13 @@
     else if (!onlyPatternCells()) putPaintPixel(output, priority, index, screenInk(colorWords[bit], false, bit), 10);
   }
 
-  function paintFieldColors(raster, scale, width, height, marks, output, samples) {
-    output.fill(0);
-    let priority = paintPriorities.get(output);
-    if (!priority) { priority = new Uint8Array(output.length); paintPriorities.set(output, priority); }
-    else priority.fill(0);
-    const viewport = {width, height};
+  function prepareCellPaint(marks, regionShade) {
     const fillOnly = showContourFill && contourFillOnly;
-    const cellEdges = showCellContours && cellContourBits !== 0 && scale >= contourMinScale;
-    const fillEnabled = showContourFill && contourFillBits !== 0 && contourFillColors !== 0;
-    const regionShade = cellEdges || fillEnabled ? contourRegionShade(raster, scale, false, viewport) : null;
-    const fillInk = fillEnabled ? contourFillInk(regionShade, true) : null;
+    const fillInk = contourFillEnabled() && regionShade ? contourFillInk(regionShade, true) : null;
+    const areaInk = largeAreaInk();
     if (options.adjacentFill) {
       const {start, end, origin} = fieldColumns();
       const displayWidth = end - start;
-      const areaInk = largeAreaInk();
       if (!patternPainter || patternPainterWidth !== field.W) {
         patternPainter = createPatternPainter(); patternPainterWidth = field.W;
       }
@@ -2939,17 +2931,28 @@
       });
       marks = {...marks, adjacent};
     }
-    if (options.square) paintSquareBits(raster.x, raster.y, scale, width, height, raster.bounds, marks, output, fillInk, fillOnly);
-    else paintFlatBits(raster.x, raster.y, scale, width, height, marks, output, samples, raster.bounds, fillInk, fillOnly);
-    // Consume cell-region shades before diagonal labeling reuses its scratch arrays.
-    if (cellEdges) paintBitContours(raster, scale, marks, regionShade, output, viewport);
+    return {marks, fillInk, fillOnly, areaInk};
+  }
+
+  function paintFieldColors(raster, scale, width, height, marks, output, samples) {
+    output.fill(0);
+    let priority = paintPriorities.get(output);
+    if (!priority) { priority = new Uint8Array(output.length); paintPriorities.set(output, priority); }
+    else priority.fill(0);
+    const viewport = {width, height};
+    const cellEdges = showCellContours && cellContourBits !== 0 && scale >= contourMinScale;
+    const regionShade = cellEdges || contourFillEnabled() ? contourRegionShade(raster, scale, false, viewport) : null;
+    const paint = prepareCellPaint(marks, regionShade);
+    if (options.square) paintSquareBits(raster.x, raster.y, scale, width, height, raster.bounds, output, paint);
+    else paintFlatBits(raster.x, raster.y, scale, width, height, output, samples, raster.bounds, paint);
+    if (cellEdges) paintBitContours(raster, scale, paint.marks, regionShade, output, viewport);
     if (showDiagonalFill) paintDiagonalFill(raster, scale, width, height,
       contourRegionShade(raster, scale, true, viewport), output);
-    if (showBitContours && scale >= contourMinScale) paintBitContours(raster, scale, marks, null, output, viewport);
+    if (showBitContours && scale >= contourMinScale) paintBitContours(raster, scale, paint.marks, null, output, viewport);
     const tierHeight = options.fractalUpper && alternateFractalTiers ? fractalTileHeight(depth) : 0;
     if (alternateRowColors || tierHeight) invertRowColors(raster, scale, width, height, output, tierHeight);
     if (options.fractalUpper && (fractalMirrorMode === "fixed" || (fractalMirrorMode === "live" && frame))) {
-      paintFractalMirrors(raster, scale, width, height, output, priority, marks, fillInk, fillOnly);
+      paintFractalMirrors(raster, scale, width, height, output, priority, paint.marks, paint.fillInk, paint.fillOnly);
     }
   }
 
@@ -3063,8 +3066,7 @@
     }
   }
 
-  function paintSquareBits(x, y, scale, w, h, bounds, marks, output = words, fillInk, fillOnly = false) {
-    const areaInk = largeAreaInk();
+  function paintSquareBits(x, y, scale, w, h, bounds, output, {marks, fillInk, fillOnly, areaInk}) {
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const displayWidth = end - start;
@@ -3710,6 +3712,36 @@
     return true;
   }
 
+  function prepareAssemblyPaint(marks) {
+    const {start, end, origin} = fieldColumns();
+    const fill = contourFillEnabled();
+    let regionShade, diagonalShade;
+    if (fill || showDiagonalFill) {
+      const bounds = projectBox(start, end, field.H, options.square);
+      const raster = {x:-bounds.left, y:-bounds.top, bounds};
+      const viewport = {width:Math.ceil(bounds.right - bounds.left), height:Math.ceil(bounds.bottom - bounds.top)};
+      if (fill) regionShade = contourRegionShade(raster, 1, false, viewport);
+      if (showDiagonalFill) diagonalShade = contourRegionShade(raster, 1, true, viewport);
+    }
+    return {...prepareCellPaint(marks, regionShade), start, origin, displayWidth:end - start,
+      rowOrigin:fieldRowOrigin(), diagonalShade,
+      tierHeight:options.fractalUpper && alternateFractalTiers ? fractalTileHeight(depth) : 0};
+  }
+
+  function paintAssemblyCell(pixels, priority, index, row, column, bit, paint) {
+    const displayed = column - paint.origin, displayColumn = displayed - paint.start;
+    const {W} = field;
+    const color = patternColor(paint.marks, row * paint.displayWidth + displayColumn, displayColumn, row * W + column, paint.displayWidth, W);
+    paintCell(pixels, priority, index, row, displayed, column, bit, color, paint.fillInk, paint.fillOnly, paint.areaInk);
+    if (paint.diagonalShade) {
+      const shade = paint.diagonalShade(row, displayed, bit);
+      if (shade) putPaintPixel(pixels, priority, index, screenInk(diagonalColors[2 - shade], true), 4);
+    }
+    const oddRow = alternateRowColors && ((row - paint.rowOrigin) & 1) !== 0;
+    const oddTier = paint.tierHeight > 0 && row < depth && (Math.floor(row / paint.tierHeight) & 1) !== 0;
+    if (pixels[index] && oddRow !== oddTier) pixels[index] ^= 0x00ffffff;
+  }
+
   function assemblyRaster(element = assemblyCanvas) {
     const {width, height} = element;
     const context = element.getContext("2d");
@@ -3801,8 +3833,7 @@
     const extent = centerExtent(level) * depth, halfWidth = extent * unit;
     const active = sourceRhombs(false)[0];
     const {W, H, val} = field;
-    const {start, end, origin} = fieldColumns();
-    const displayWidth = end - start, rowOrigin = fieldRowOrigin();
+    const paint = prepareAssemblyPaint(marks);
     const foldColumns = foldsPassHorizontally(), foldRows = narrowVertical();
     const forcedInks = {zero: screenInk(colorWords[0], false, 0), one: screenInk(colorWords[1], false, 1)};
     const left = Math.max(0, Math.floor(originX - halfWidth));
@@ -3861,10 +3892,7 @@
           bit = val[row * W + column];
         }
         if (bit < 0) continue;
-        const displayed = column - origin, displayColumn = displayed - start;
-        const color = patternColor(marks, row * displayWidth + displayColumn, displayColumn, row * W + column, displayWidth, W);
-        paintCell(pixels, priority, output, row, displayed, column, bit, color);
-        if (pixels[output] && alternateRowColors && ((row - rowOrigin) & 1)) pixels[output] ^= 0x00ffffff;
+        paintAssemblyCell(pixels, priority, output, row, column, bit, paint);
       }
     }
     context.putImageData(image, 0, 0);
@@ -3911,23 +3939,23 @@
   }
 
   function paintSideAssemblies(ratio, scale, x, y, marks) {
+    const paint = prepareAssemblyPaint(marks);
     for (const [element, side] of [[assemblyLeftCanvas, -1], [assemblyCanvas, 1]]) {
       if (!resizeAssemblyCanvas(element, ratio)) continue;
       const raster = assemblyRaster(element);
-      paintSideAssemblyPixels(raster, side, scale, x + (raster.width - canvas.width) / 2, y, marks);
+      paintSideAssemblyPixels(raster, side, scale, x + (raster.width - canvas.width) / 2, y, paint);
       raster.context.putImageData(raster.image, 0, 0);
     }
   }
 
-  function paintSideAssemblyPixels({pixels, width, height}, side, scale, x, y, marks, isolated = false) {
+  function paintSideAssemblyPixels({pixels, width, height}, side, scale, x, y, paint, isolated = false) {
     const step = frame + (cycle?.period || 0) * (cycle?.lap || 0);
     if (step % 2 !== 1) return;
     const points = sourceRhombs(false);
     const upper = points.find(point => point.half === "upper") ?? points[0];
     const lower = points.find(point => point.half === "lower") ?? upper;
     const rows = rhombRows(), {W, H, val} = field;
-    const {start, end, origin} = fieldColumns();
-    const displayWidth = end - start, rowOrigin = fieldRowOrigin();
+    const {origin, rowOrigin} = paint;
     const foldColumns = foldsPassHorizontally(), foldRows = narrowVertical();
     const priority = paintPriorities.get(pixels) ?? new Uint8Array(pixels.length);
     paintPriorities.set(pixels, priority);
@@ -3966,10 +3994,7 @@
         }
         const bit = val[cell];
         if (bit < 0) continue;
-        const index = py * width + px, displayColumn = column - origin - start;
-        const color = patternColor(marks, row * displayWidth + displayColumn, displayColumn, cell, displayWidth, W);
-        paintCell(pixels, priority, index, row, column - origin, column, bit, color);
-        if (pixels[index] && alternateRowColors && ((row - rowOrigin) & 1)) pixels[index] ^= 0x00ffffff;
+        paintAssemblyCell(pixels, priority, py * width + px, row, column, bit, paint);
       }
     }
   }
@@ -3982,8 +4007,9 @@
         ratio, marks, level);
     } else {
       const raster = assemblyRaster(element);
-      paintSideAssemblyPixels(raster, -1, scale, x + (depth - 1) * scale, y, marks, true);
-      paintSideAssemblyPixels(raster, 1, scale, x + 3 * depth * scale, y, marks, true);
+      const paint = prepareAssemblyPaint(marks);
+      paintSideAssemblyPixels(raster, -1, scale, x + (depth - 1) * scale, y, paint, true);
+      paintSideAssemblyPixels(raster, 1, scale, x + 3 * depth * scale, y, paint, true);
       raster.context.putImageData(raster.image, 0, 0);
     }
   }
@@ -4558,6 +4584,14 @@
     };
   }
 
+  function contourFillEnabled() {
+    return showContourFill && contourFillBits !== 0 && contourFillColors !== 0;
+  }
+
+  function invalidateContourRegions() {
+    for (const scratch of contourScratch) scratch.region = null;
+  }
+
   function visibleFieldCells({x, y, bounds}, scale, {width, height} = pixels) {
     const {start, end, origin} = fieldColumns();
     const square = options.square, diagonal = Math.SQRT1_2;
@@ -4586,6 +4620,7 @@
   }
 
   function contourRegionShade(raster, scale, diagonal = false, viewport) {
+    const scratch = contourScratch[Number(diagonal)];
     const baseShade = diagonal ? diagonalShadeByBit : cellEdgeShadeByBit;
     const fallbackShade = (_row, _col, bit) => baseShade(bit);
     const {start, end, origin} = fieldColumns();
@@ -4603,24 +4638,22 @@
     const count = (right - left) * (bottom - top);
     if (right <= left || bottom <= top || count > contourCellBudget) return fallbackShade;
     const key = [frame, start, end, left, right, top, bottom, origin, diagonal].join("/");
-    if (contourRegions?.field === field && contourRegions.key === key) return contourRegions.shadeAt;
+    if (scratch.region?.field === field && scratch.region.key === key) return scratch.region.shadeAt;
 
     const stride = right - left;
-    if (!contourParents || contourParents.length < count) {
-      const capacity = Math.min(contourCellBudget, Math.max(count, 2 * (contourParents?.length ?? 0)));
+    if (!scratch.parents || scratch.parents.length < count) {
+      const capacity = Math.min(contourCellBudget, Math.max(count, 2 * (scratch.parents?.length ?? 0)));
       try {
         const parents = new Int32Array(capacity);
         const shades = new Uint8Array(capacity);
         const links = new Int32Array(capacity);
-        contourParents = parents;
-        contourShades = shades;
-        contourLinks = links;
+        Object.assign(scratch, {parents, shades, links});
       } catch (error) {
         if (!(error instanceof RangeError)) throw error;
         return fallbackShade;
       }
     }
-    const parents = contourParents, shades = contourShades, links = contourLinks;
+    const {parents, shades, links} = scratch;
     shades.fill(0, 0, count);
     const {W, val} = field;
     const bitAt = (row, col) => val[row * W + sourceColumn(col + origin, W)];
@@ -4764,7 +4797,7 @@
     else assignCellEdgeShades();
     const shadeAt = (row, col, bit) => row < top || row >= bottom || col < left || col >= right
       ? baseShade(bit) : shades[parents[(row - top) * stride + col - left]];
-    contourRegions = {field, key, shadeAt};
+    scratch.region = {field, key, shadeAt};
     return shadeAt;
   }
 
@@ -5069,8 +5102,7 @@
     return samples;
   }
 
-  function paintFlatBits(x, y, scale, w, h, marks, output = words, samples = flatSamples, area, fillInk, fillOnly = false) {
-    const areaInk = largeAreaInk();
+  function paintFlatBits(x, y, scale, w, h, output, samples, area, {marks, fillInk, fillOnly, areaInk}) {
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const left = Math.max(start, area?.left ?? start), right = Math.min(end, area?.right ?? end);
@@ -6970,7 +7002,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "238");
+      url.searchParams.set("v", "239");
       const hash = new URLSearchParams(url.hash.slice(1));
       const lossless = video && exact?.lossless === true;
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
@@ -8001,7 +8033,7 @@
     redraw();
   });
   function updateContourView() {
-    if (!showCellContours && !showContourFill && !showDiagonalFill) contourRegions = contourParents = contourShades = contourLinks = null;
+    if (!showCellContours && !showContourFill && !showDiagonalFill) contourScratch = [{}, {}];
     syncEdgeButtons();
     save();
     redraw();
