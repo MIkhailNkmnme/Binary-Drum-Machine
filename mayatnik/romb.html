@@ -142,7 +142,8 @@
     }
     .romb-control-group:has(.romb-route-picker[open]) { z-index: 2; }
     .romb-control-group .gz-hx::before,
-    .romb-control-group .gz-hx:hover::before {
+    .romb-control-group .gz-hx:hover::before,
+    #romb-phase-size::before {
       background: radial-gradient(ellipse at 50% 50%, #10151e 0%, #17202c 42%, #344351 100%);
     }
     .romb-group-title {
@@ -712,7 +713,10 @@
       display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px;
       padding: 2px; background: var(--gz-bg);
     }
+    #romb-phase-size { --c: var(--cyan); flex: 0 0 var(--gz-w); color: var(--text); }
     #romb-phase-size[hidden] { display: none; }
+    #romb-phase-size:is(:hover, :focus-visible, [aria-pressed="true"]) { background: var(--c); }
+    #romb-phase-size:is(:focus-visible, [aria-pressed="true"])::before { inset: 2px; }
     .romb-side-phases .romb-phase-list {
       display: grid; grid-template-columns: repeat(var(--phase-columns, 2), max-content);
       gap: 2px; justify-content: start; align-items: start;
