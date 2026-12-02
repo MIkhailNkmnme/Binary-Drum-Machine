@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.242</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.243</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -36,7 +36,7 @@
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
   <script defer src="mayatnik-rhomb-groups.js?v=094"></script>
-  <script defer src="mayatnik-rhomb-zen-layout.js?v=092"></script>
+  <script defer src="mayatnik-rhomb-zen-layout.js?v=093"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=010"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
@@ -1382,7 +1382,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=168">Инструкция</a>
+      <a href="romb-instruction.html?v=169">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1391,7 +1391,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.242</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.243</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2153,7 +2153,8 @@
           <span class="gz-nm">Копия</span>
         </button>
       </div>
-      <div class="romb-control-group romb-assembly-group" id="romb-assembly-group" data-romb-group="assemblies" role="group" aria-label="Сборки" hidden>
+      <div class="romb-control-group romb-assembly-group" id="romb-assembly-group" data-romb-group="assemblies"
+        data-romb-zen-move-together role="group" aria-label="Сборки" hidden>
         <div class="romb-group-title" data-icon="◇">Сборки</div>
         <button type="button" class="gz-hx" id="romb-assembly-only" aria-pressed="false" disabled aria-controls="romb-field"
           title="Показывать и записывать только результат выбранной сборки" aria-label="Только сборка">

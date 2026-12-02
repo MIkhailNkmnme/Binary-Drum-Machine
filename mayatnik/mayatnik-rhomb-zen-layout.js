@@ -35,6 +35,8 @@
 
     function register(handle, element, id) {
       if (!handle || !id) return;
+      const group = handle.closest("[data-romb-zen-move-together]");
+      if (group && element !== group) return;
       items.set(id, element);
       handles.set(handle, {element, id});
       handle.classList.add("romb-zen-grab");
