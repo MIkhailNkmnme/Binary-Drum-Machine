@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.236 */
+/* Ромбовый Маятник v0.237 */
 (() => {
   "use strict";
 
@@ -17,8 +17,12 @@
   const fieldStage = byId("romb-field-stage");
   const assemblyGroup = byId("romb-assembly-group");
   const assemblyButtons = [["sides", byId("romb-assembly-sides")], ["square", byId("romb-assembly-square")], ["center", byId("romb-assembly-center")]];
+  const assemblyNames = {sides:"СтороныЧерёд", square:"РомбоКвадрат", center:"Центр"};
+  const assemblyOnlyButton = byId("romb-assembly-only");
   const centerOptions = byId("romb-assembly-center-options");
   const centerExtendButton = byId("romb-center-extend");
+  const centerLevelInput = byId("romb-center-level");
+  const maxCenterLevel = 8;
   const centerPositions = [
     ["center", "Центръ", [[-1, 0], [1, 0], [0, 1]]],
     ["top", "Верхъ", [[-1, 0], [0, -1], [1, 0]]],
@@ -34,12 +38,13 @@
     bottom: ([x, y]) => [x, 4 - y]
   };
   const centerPickers = [];
-  let centerPieces = {...centerDefaults}, centerExtended = false;
+  let centerPieces = {...centerDefaults}, centerExtended = false, centerLevel = 1;
+  const centerOutlineLevels = [];
   const assemblyField = byId("romb-assembly-field"), assemblyDivider = byId("romb-assembly-divider");
   const assemblyLeft = byId("romb-assembly-left"), assemblyLeftDivider = byId("romb-assembly-left-divider");
   const assemblyCanvas = byId("romb-assembly-canvas");
   const assemblyLeftCanvas = byId("romb-assembly-left-canvas");
-  let selectedAssembly = "", assemblyPixels, squareSeedCache;
+  let selectedAssembly = "", showAssemblyOnly = false, assemblyPixels, squareSeedCache;
   let centerAssemblyPath, centerAssemblyPointer = null;
   const overview = byId("romb-overview");
   const overviewMap = byId("romb-overview-map");
@@ -614,8 +619,10 @@
     fractalMirrorRule = Object.hasOwn(fractalMirrorRules, saved.fractalMirrorRule) ? saved.fractalMirrorRule : "copy";
     const assembly = saved.selectedAssembly ?? (saved.showSideAssembly === true ? "sides" : "");
     selectedAssembly = !inline && !hubScene && !hubFour && !variantPane && assemblyButtons.some(([id]) => id === assembly) ? assembly : "";
+    showAssemblyOnly = saved.showAssemblyOnly === true;
     centerPieces = {...centerDefaults};
     centerExtended = saved.centerExtended === true;
+    centerLevel = Number.isSafeInteger(saved.centerLevel) ? clamp(saved.centerLevel, 1, maxCenterLevel) : 1;
     for (const [id] of centerPositions) {
       const choice = saved.centerPieces?.[id];
       if (Object.hasOwn(centerChoices, choice)) centerPieces[id] = choice;
@@ -707,7 +714,7 @@
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, alternateRowColors, alternateFractalTiers,
       fractalMirrorMode, fractalMirrorRule,
-      selectedAssembly, centerPieces: {...centerPieces}, centerExtended,
+      selectedAssembly, showAssemblyOnly, centerPieces: {...centerPieces}, centerExtended, centerLevel,
       strobeBits, strobePaint, strobeNumerator, strobeDenominator,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
@@ -1122,15 +1129,27 @@
 
   function syncEdgeButtons() {
     if (mainTab) {
+      const recordingLive = !!liveRecorder?.active;
       for (const [id, button] of assemblyButtons) {
         if (!button) continue;
         const unavailable = assemblyUnavailable(id);
-        button.disabled = !!unavailable;
+        button.disabled = !!unavailable || recordingLive;
         button.title = unavailable || button.dataset.assemblyHelp;
         button.setAttribute("aria-pressed", String(selectedAssembly === id && !unavailable));
       }
+      if (assemblyOnlyButton) {
+        assemblyOnlyButton.disabled = !selectedAssembly || recordingLive;
+        assemblyOnlyButton.setAttribute("aria-pressed", String(!!isolatedAssembly()));
+      }
       if (centerOptions) centerOptions.hidden = selectedAssembly !== "center";
-      centerExtendButton?.setAttribute("aria-pressed", String(centerExtended));
+      if (centerExtendButton) {
+        centerExtendButton.disabled = recordingLive;
+        centerExtendButton.setAttribute("aria-pressed", String(centerExtended));
+      }
+      if (centerLevelInput) {
+        centerLevelInput.disabled = recordingLive;
+        centerLevelInput.value = centerLevel;
+      }
       for (const {id, label, select, picker} of centerPickers) {
         select.value = centerPieces[id];
         select.disabled = selectedAssembly !== "center";
@@ -2264,6 +2283,8 @@
   }
 
   function projectedBounds() {
+    const assemblyBounds = assemblyResultBounds(isolatedAssembly());
+    if (assemblyBounds) return assemblyBounds;
     if (hubScene && !hubTriangleFeed && hubLayers.triangle.enabled) {
       const {width, height} = trianglePairGeometry;
       const center = horizontalCenter() - fieldColumns().origin;
@@ -2310,7 +2331,8 @@
   }
 
   function gifCropLimits(camera) {
-    const {left, top, right, bottom} = camera === view ? fullFieldBounds() : coinBounds();
+    const bounds = camera === view ? assemblyResultBounds(isolatedAssembly()) ?? fullFieldBounds() : coinBounds();
+    const {left, top, right, bottom} = bounds;
     return {left: Math.floor(left), top: Math.floor(top), right: Math.ceil(right), bottom: Math.ceil(bottom)};
   }
 
@@ -2389,6 +2411,7 @@
   }
 
   function liveInsetBounds() {
+    if (isolatedAssembly()) return null;
     if (!liveInsetEnabled || !view.gifCrop.enabled) return null;
     const main = gifCropArea(view, canvas);
     const width = Math.max(1, Math.floor((main.right - main.left) / 4)), height = main.bottom - main.top;
@@ -2524,7 +2547,7 @@
     if (!area) return;
     if (camera === view) {
       paintVideoGuides(context,area,x,y,scale,ratio);
-      paintRecordingPreview(context,area,x,y,scale);
+      if (!isolatedAssembly()) paintRecordingPreview(context,area,x,y,scale);
     }
     const left = x + area.left * scale, top = y + area.top * scale;
     const right = x + area.right * scale, bottom = y + area.bottom * scale;
@@ -2573,6 +2596,7 @@
   }
 
   function canCompareScale() {
+    if (isolatedAssembly()) return false;
     return zoomMode === "compare" && !hubTriangleFeed && !view.gifCrop.enabled && !!comparison;
   }
 
@@ -2580,7 +2604,7 @@
     const dpr = devicePixelRatio || 1;
     const across = Math.round(rect.width * dpr) / (bounds.right - bounds.left);
     const page = camera === view && pageField();
-    const available = page && !camera.gifCrop.enabled ? across
+    const available = page && !camera.gifCrop.enabled && !isolatedAssembly() ? across
       : Math.min(across, Math.round((page ? innerHeight : rect.height) * dpr) / (bounds.bottom - bounds.top));
     if (available <= 0) return 1;
     const scale = available >= 1 ? Math.floor(available) : 1 / Math.ceil(1 / available);
@@ -3585,6 +3609,23 @@
     return selectedAssembly === "center";
   }
 
+  function isolatedAssembly() {
+    return showAssemblyOnly ? selectedAssembly : "";
+  }
+
+  function centerExtent(level) {
+    return 2 ** Math.ceil(level / 2);
+  }
+
+  function assemblyResultBounds(mode) {
+    if (mode === "center") {
+      const span = 2 * depth * centerExtent(centerExtended ? centerLevel : 0);
+      return {left:0, top:0, right:span, bottom:centerExtended ? span : 3 * depth};
+    }
+    if (mode === "sides") return {left:0, top:0, right:4 * depth, bottom:rhombRows()};
+    return null;
+  }
+
   function assemblyUnavailable(id) {
     if (id === "sides") return options.fractalUpper ? "Для сборки нужен целый ромб" : "";
     if (id !== "square") return "";
@@ -3639,7 +3680,7 @@
 
   function layoutAssembly(ratio) {
     if (!mainTab || !assemblyField) return "";
-    const mode = selectedAssembly === "sides" || usesTriangleAssembly() ? selectedAssembly : "";
+    const mode = !isolatedAssembly() && (selectedAssembly === "sides" || usesTriangleAssembly()) ? selectedAssembly : "";
     if (mode) {
       const pixel = `${1 / ratio}px`;
       if (fieldBoard.style.getPropertyValue("--romb-assembly-pixel") !== pixel) {
@@ -3685,18 +3726,79 @@
 
   function paintCenterAssembly(ratio, scale, bounds, marks) {
     if (!resizeAssemblyCanvas(assemblyCanvas, ratio)) return;
-    const {image, pixels, context, width, height} = assemblyRaster();
-    const priority = paintPriorities.get(pixels) ?? new Uint8Array(pixels.length);
-    paintPriorities.set(pixels, priority);
-    priority.fill(0);
-    const unit = centerExtended && view.scale === null
-      ? Math.min(scale / 3, width / (4 * depth), height / (4 * depth)) : scale / 3;
-    const d = depth * unit;
-    const halfWidth = (centerExtended ? 2 : 1) * d;
+    const level = centerExtended ? centerLevel : 0;
+    const {width, height} = assemblyCanvas;
+    const span = 2 * depth * centerExtent(level);
+    const unit = level && view.scale === null ? Math.min(scale / 3, width / span, height / span) : scale / 3;
+    const halfWidth = span * unit / 2;
     const travel = (bounds.right - bounds.left - canvas.width / scale) / 2;
     const pan = travel > 0 ? clamp((view.x - (bounds.left + bounds.right) / 2) / travel, 0, 1) : 0;
     const originX = halfWidth - Math.max(0, 2 * halfWidth - width) * pan;
-    const originY = (height - halfWidth) / 2 - (view.y - (bounds.top + bounds.bottom) / 2) * unit;
+    const originY = height / 2 - depth * unit * (level ? 1 : .5) - (view.y - (bounds.top + bounds.bottom) / 2) * unit;
+    const result = drawCenterAssembly(assemblyCanvas, unit, originX, originY, ratio, marks, level);
+    centerAssemblyPath = result.path;
+    return result.active;
+  }
+
+  function clipCenterPolygon(points, a, b) {
+    const clipped = [];
+    for (let i = 0; i < points.length; i++) {
+      const [x, y] = points[i], [previousX, previousY] = points[(i + points.length - 1) % points.length];
+      const to = a * x + b * y, from = a * previousX + b * previousY;
+      if ((from < 0) !== (to < 0)) {
+        const fraction = from / (from - to);
+        clipped.push([previousX + (x - previousX) * fraction, previousY + (y - previousY) * fraction]);
+      }
+      if (to >= 0) clipped.push(points[i]);
+    }
+    return clipped;
+  }
+
+  function centerOutlines(level) {
+    if (centerOutlineLevels[level]) return centerOutlineLevels[level];
+    if (level < 2) {
+      const pieces = [];
+      for (const [part, , points] of centerPositions) {
+        pieces.push({part, points:points.map(([x, y]) => [x, y - 1])});
+        if (level && centerReflections[part]) {
+          pieces.push({part, points:points.map(centerReflections[part]).map(([x, y]) => [x, y - 1])});
+        }
+      }
+      return centerOutlineLevels[level] = pieces;
+    }
+    const previous = centerOutlines(level - 1);
+    const pieces = [...previous], extent = centerExtent(level);
+    const mirror = (a, b, c, d, reflect) => {
+      for (const {part, points} of previous) {
+        const clipped = clipCenterPolygon(clipCenterPolygon(points, a, b), c, d);
+        if (clipped.length < 3) continue;
+        const area = clipped.reduce((sum, [x, y], i) => {
+          const [nextX, nextY] = clipped[(i + 1) % clipped.length];
+          return sum + x * nextY - y * nextX;
+        }, 0);
+        if (area) pieces.push({part, points:clipped.map(reflect)});
+      }
+    };
+    for (const side of [-1, 1]) {
+      if (level % 2) {
+        mirror(side, 1, side, -1, ([x, y]) => [side * extent - x, y]);
+        mirror(1, side, -1, side, ([x, y]) => [x, side * extent - y]);
+      } else {
+        for (const vertical of [-1, 1]) {
+          mirror(side, 0, 0, vertical, ([x, y]) => [side * (extent - vertical * y), vertical * (extent - side * x)]);
+        }
+      }
+    }
+    return centerOutlineLevels[level] = pieces;
+  }
+
+  function drawCenterAssembly(element, unit, originX, originY, ratio, marks, level) {
+    const {image, pixels, context, width, height} = assemblyRaster(element);
+    const priority = paintPriorities.get(pixels) ?? new Uint8Array(pixels.length);
+    paintPriorities.set(pixels, priority);
+    priority.fill(0);
+    const d = depth * unit;
+    const extent = centerExtent(level) * depth, halfWidth = extent * unit;
     const active = sourceRhombs(false)[0];
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
@@ -3705,17 +3807,32 @@
     const forcedInks = {zero: screenInk(colorWords[0], false, 0), one: screenInk(colorWords[1], false, 1)};
     const left = Math.max(0, Math.floor(originX - halfWidth));
     const right = Math.min(width, Math.ceil(originX + halfWidth));
-    const top = Math.max(0, Math.floor(originY - d));
-    const bottom = Math.min(height, Math.ceil(originY + (centerExtended ? 3 : 2) * d));
+    const top = Math.max(0, Math.floor(originY + (level ? d - halfWidth : -d)));
+    const bottom = Math.min(height, Math.ceil(originY + (level ? d + halfWidth : 2 * d)));
     for (let py = top; py < bottom; py++) {
-      const outputY = (py + .5 - originY) / unit;
-      const y = centerExtended && outputY > 2 * depth ? 4 * depth - outputY : outputY;
+      const outputY = (py + .5 - originY) / unit - depth;
       for (let px = left; px < right; px++) {
-        let x = (px + .5 - originX) / unit;
-        if (centerExtended) {
-          if (Math.abs(x) + Math.abs(outputY - depth) > 2 * depth) continue;
+        let x = (px + .5 - originX) / unit, y = outputY;
+        if (level) {
+          const distance = level % 2 ? Math.abs(x) + Math.abs(y) : Math.max(Math.abs(x), Math.abs(y));
+          if (distance > extent) continue;
+          // Fold the added part of each level back into the preceding shape.
+          let boundary = extent;
+          for (let step = level; step > 1; step--) {
+            if (step % 2) {
+              if (Math.abs(x) > boundary / 2) x = Math.sign(x) * (boundary - Math.abs(x));
+              if (Math.abs(y) > boundary / 2) y = Math.sign(y) * (boundary - Math.abs(y));
+              boundary /= 2;
+            } else if (Math.abs(x) + Math.abs(y) > boundary) {
+              const previousX = x;
+              x = Math.sign(x) * (boundary - Math.abs(y));
+              y = Math.sign(y) * (boundary - Math.abs(previousX));
+            }
+          }
           if (Math.abs(x) > depth) x = Math.sign(x) * (2 * depth - Math.abs(x));
+          if (y > depth) y = 2 * depth - y;
         }
+        y += depth;
         let part = "center", u = x, v = y;
         // Map each surrounding triangle back to the central triangle.
         if (y < 0) { part = "top"; v = -y; }
@@ -3751,17 +3868,18 @@
       }
     }
     context.putImageData(image, 0, 0);
-    centerAssemblyPath = new Path2D();
-    const tracePart = points => traceOutline(centerAssemblyPath, points.map(([x, y]) => [originX + x * d, originY + y * d]));
-    for (const [part, , points] of centerPositions) {
-      if (centerPieces[part] === "none") continue;
-      tracePart(points);
-      if (centerExtended && centerReflections[part]) tracePart(points.map(centerReflections[part]));
+    const path = new Path2D();
+    for (const {part, points} of centerOutlines(level)) {
+      if (centerPieces[part] !== "none") {
+        traceOutline(path, points.map(([x, y]) => [originX + x * d, originY + (y + 1) * d]));
+      }
     }
+    context.save();
     context.strokeStyle = "#7895a5";
     context.lineWidth = ratio;
-    context.stroke(centerAssemblyPath);
-    return active;
+    context.stroke(path);
+    context.restore();
+    return {active, path};
   }
 
   function centerAssemblyContains(pointer) {
@@ -3793,7 +3911,17 @@
   }
 
   function paintSideAssemblies(ratio, scale, x, y, marks) {
+    for (const [element, side] of [[assemblyLeftCanvas, -1], [assemblyCanvas, 1]]) {
+      if (!resizeAssemblyCanvas(element, ratio)) continue;
+      const raster = assemblyRaster(element);
+      paintSideAssemblyPixels(raster, side, scale, x + (raster.width - canvas.width) / 2, y, marks);
+      raster.context.putImageData(raster.image, 0, 0);
+    }
+  }
+
+  function paintSideAssemblyPixels({pixels, width, height}, side, scale, x, y, marks, isolated = false) {
     const step = frame + (cycle?.period || 0) * (cycle?.lap || 0);
+    if (step % 2 !== 1) return;
     const points = sourceRhombs(false);
     const upper = points.find(point => point.half === "upper") ?? points[0];
     const lower = points.find(point => point.half === "lower") ?? upper;
@@ -3801,49 +3929,62 @@
     const {start, end, origin} = fieldColumns();
     const displayWidth = end - start, rowOrigin = fieldRowOrigin();
     const foldColumns = foldsPassHorizontally(), foldRows = narrowVertical();
-    for (const [element, side] of [[assemblyLeftCanvas, -1], [assemblyCanvas, 1]]) {
-      if (!resizeAssemblyCanvas(element, ratio)) continue;
-      const {image, pixels, context, width, height} = assemblyRaster(element);
-      if (step % 2 === 1) {
-        const priority = paintPriorities.get(pixels) ?? new Uint8Array(pixels.length);
-        paintPriorities.set(pixels, priority);
-        priority.fill(0);
-        const originX = x + (width - canvas.width) / 2;
-        for (let py = 0; py < height; py++) {
-          const v = (py + .5 - y) / scale;
-          for (let px = 0; px < width; px++) {
-            const u = (px + .5 - originX) / scale;
-            const worldRow = Math.floor(options.square ? (u + v) * Math.SQRT1_2 : v) + rowOrigin;
-            const point = worldRow < upper.top + depth ? upper : lower;
-            const localRow = worldRow - point.top;
-            if (localRow < 0 || localRow >= rows) continue;
-            const radius = Math.min(localRow, rows - 1 - localRow);
-            const displayed = Math.floor(options.square ? (u - v) * Math.SQRT1_2 : u);
-            const distance = Math.abs(displayed + origin - point.center);
-            if (distance > radius) continue;
-            const row = foldRows ? MayatnikEdgeFlow.mapColumn(worldRow, H, !routeWrapY) : worldRow;
-            if (row < 0 || row >= H) continue;
-            const source = point.center + side * distance;
-            let column = foldColumns ? MayatnikEdgeFlow.mapColumn(source, W, !routeWrap) : source;
-            if (column < 0 || column >= W) continue;
-            let cell = row * W + column;
-            if (val[cell] < 0 && scale < 1 && distance > 0) {
-              const neighbour = foldColumns ? MayatnikEdgeFlow.mapColumn(source - side, W, !routeWrap) : source - side;
-              if (neighbour >= 0 && neighbour < W) {
-                column = neighbour;
-                cell = row * W + column;
-              }
-            }
-            const bit = val[cell];
-            if (bit < 0) continue;
-            const index = py * width + px, displayColumn = column - origin - start;
-            const color = patternColor(marks, row * displayWidth + displayColumn, displayColumn, cell, displayWidth, W);
-            paintCell(pixels, priority, index, row, column - origin, column, bit, color);
-            if (pixels[index] && alternateRowColors && ((row - rowOrigin) & 1)) pixels[index] ^= 0x00ffffff;
+    const priority = paintPriorities.get(pixels) ?? new Uint8Array(pixels.length);
+    paintPriorities.set(pixels, priority);
+    priority.fill(0);
+    const square = !isolated && options.square;
+    const left = isolated ? Math.max(0, Math.floor(x - (depth - 1) * scale)) : 0;
+    const right = isolated ? Math.min(width, Math.ceil(x + depth * scale)) : width;
+    const top = isolated ? Math.max(0, Math.floor(y)) : 0;
+    const bottom = isolated ? Math.min(height, Math.ceil(y + rows * scale)) : height;
+    for (let py = top; py < bottom; py++) {
+      const v = (py + .5 - y) / scale;
+      for (let px = left; px < right; px++) {
+        const u = (px + .5 - x) / scale;
+        const outputRow = Math.floor(square ? (u + v) * Math.SQRT1_2 : v);
+        const sampleRow = isolated ? outputRow : outputRow + rowOrigin;
+        const point = sampleRow < (isolated ? depth : upper.top + depth) ? upper : lower;
+        const worldRow = isolated ? point.top + sampleRow : sampleRow;
+        const localRow = worldRow - point.top;
+        if (localRow < 0 || localRow >= rows) continue;
+        const radius = Math.min(localRow, rows - 1 - localRow);
+        const displayed = Math.floor(square ? (u - v) * Math.SQRT1_2 : u);
+        const distance = Math.abs(isolated ? displayed : displayed + origin - point.center);
+        if (distance > radius) continue;
+        const row = foldRows ? MayatnikEdgeFlow.mapColumn(worldRow, H, !routeWrapY) : worldRow;
+        if (row < 0 || row >= H) continue;
+        const source = point.center + side * distance;
+        let column = foldColumns ? MayatnikEdgeFlow.mapColumn(source, W, !routeWrap) : source;
+        if (column < 0 || column >= W) continue;
+        let cell = row * W + column;
+        if (val[cell] < 0 && scale < 1 && distance > 0) {
+          const neighbour = foldColumns ? MayatnikEdgeFlow.mapColumn(source - side, W, !routeWrap) : source - side;
+          if (neighbour >= 0 && neighbour < W) {
+            column = neighbour;
+            cell = row * W + column;
           }
         }
+        const bit = val[cell];
+        if (bit < 0) continue;
+        const index = py * width + px, displayColumn = column - origin - start;
+        const color = patternColor(marks, row * displayWidth + displayColumn, displayColumn, cell, displayWidth, W);
+        paintCell(pixels, priority, index, row, column - origin, column, bit, color);
+        if (pixels[index] && alternateRowColors && ((row - rowOrigin) & 1)) pixels[index] ^= 0x00ffffff;
       }
-      context.putImageData(image, 0, 0);
+    }
+  }
+
+  function paintIsolatedAssembly(element, mode, {x, y, scale}, ratio, marks) {
+    if (mode === "center") {
+      const level = centerExtended ? centerLevel : 0;
+      const radius = centerExtent(level) * depth;
+      drawCenterAssembly(element, scale, x + radius * scale, y + (radius - (level ? depth : 0)) * scale,
+        ratio, marks, level);
+    } else {
+      const raster = assemblyRaster(element);
+      paintSideAssemblyPixels(raster, -1, scale, x + (depth - 1) * scale, y, marks, true);
+      paintSideAssemblyPixels(raster, 1, scale, x + 3 * depth * scale, y, marks, true);
+      raster.context.putImageData(raster.image, 0, 0);
     }
   }
 
@@ -3863,6 +4004,7 @@
     }
     const ratio = devicePixelRatio || 1;
     const assembly = layoutAssembly(ratio);
+    const isolated = isolatedAssembly();
     const bounds = projectedBounds();
     const shared = seekTarget === null ? pendingSharedView : null;
     if (shared) {
@@ -3870,7 +4012,7 @@
       pendingSharedView = null;
     }
     const selectedScale = selectedFieldScale(bounds);
-    const compare = selectedScale < 1 && canCompareScale() && !options.cornerPhases;
+    const compare = !isolated && selectedScale < 1 && canCompareScale() && !options.cornerPhases;
     if (comparison) comparison.hidden = !compare;
     if (!compare && phaseDialog?.open) phaseDialog.close();
     fieldBoard.classList.toggle("romb-four-phases",hubScene && compare);
@@ -3878,7 +4020,8 @@
       if (phasePanel && !phasePanel.open) phasePanel.open = true;
       if (averagePanel) averagePanel.hidden = true;
     }
-    const overviewFrame = overviewGeometry();
+    if (isolated && overview) overview.hidden = true;
+    const overviewFrame = isolated ? null : overviewGeometry();
     const fullHeight = layoutFieldHeight(bounds);
     if (shared && Number.isFinite(shared.scrollTop) && shared.scrollTop >= 0) window.scrollTo(0, shared.scrollTop);
     const rect = canvas.getBoundingClientRect();
@@ -3922,6 +4065,23 @@
     const raster = fieldRaster(x, y, scale, bounds);
     positionTransport(raster, scale, rect, w, h);
     const fillOnly = showContourFill && contourFillOnly;
+    if (isolated) {
+      combinedView.hidden = true;
+      if (isolated === "square") {
+        paintFieldColors(raster, scale, w, h, marks, words, flatSamples);
+        if (!fillOnly && showBitDigits && scale >= digitMinScale) paintFieldDigits(raster, scale);
+        context.putImageData(pixels, 0, 0);
+      } else {
+        paintIsolatedAssembly(canvas, isolated, {x, y, scale}, ratio, marks);
+      }
+      hideCornerCopies();
+      clearVertexFlash();
+      if (fractalOverlay) fractalOverlay.hidden = true;
+      strobeRendering = false;
+      paintGifCrop(context, canvas, view, x, y, scale, ratio);
+      updateLabels(scale, null, fillOnly);
+      return;
+    }
     paintFieldColors(raster, scale, w, h, marks, words, flatSamples);
     if (compare && !hubScene && (averagePanel?.open || phasePanel?.open)) {
       paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
@@ -6042,7 +6202,8 @@
   function frameExportGeometry(coin, {area = null, minimumScale = 1} = {}) {
     const camera = coin ? coinView : view;
     const rect = coin ? combinedCanvas.getBoundingClientRect() : fieldFitRect();
-    const bounds = area ?? (coin ? coinBounds() : fullFieldBounds());
+    const assemblyOnly = coin ? "" : isolatedAssembly();
+    const bounds = area ?? (coin ? coinBounds() : assemblyResultBounds(assemblyOnly) ?? fullFieldBounds());
     const scale = Math.max(minimumScale, camera.scale ?? fittedPixelScale(rect, camera, coin ? coinBounds() : projectedBounds()));
     if (scale < 1) {
       const divisor = Math.round(1 / scale);
@@ -6051,11 +6212,11 @@
       // Keep the centers of the first and last pixels inside the selected area.
       const x = (width - spanX) / 2 - bounds.left * scale;
       const y = (height - spanY) / 2 - bounds.top * scale;
-      return {coin, bounds, scale, x, y, width, height};
+      return {coin, assemblyOnly, bounds, scale, x, y, width, height};
     }
     const x = -Math.floor(bounds.left * scale), y = -Math.floor(bounds.top * scale);
     const width = Math.ceil(bounds.right * scale) + x, height = Math.ceil(bounds.bottom * scale) + y;
-    return {coin, bounds, scale, x, y, width, height};
+    return {coin, assemblyOnly, bounds, scale, x, y, width, height};
   }
 
   function paintRecordingOverview(job, marks) {
@@ -6106,8 +6267,9 @@
   }
 
   function exportFramePixels(job) {
-    const {width, height, scale, bounds, x, y} = job;
-    const output = new Uint32Array(width * height);
+    const {width, height, scale, bounds, x, y, assemblyOnly} = job;
+    const drawAssembly = assemblyOnly === "center" || assemblyOnly === "sides";
+    const output = drawAssembly ? null : new Uint32Array(width * height);
     let exportMarks, cornerSource;
     job.cornerRects=[];
     if (job.coin) {
@@ -6120,11 +6282,22 @@
         job.patternHeight = field.H;
       }
       const marks = job.painter ? updatePatternMarks(job.painter) : job.marks;
+      if (drawAssembly) {
+        if (!job.assemblyCanvas) {
+          const target = document.createElement("canvas");
+          target.width = width;
+          target.height = height;
+          target.getContext("2d", {willReadFrequently:true});
+          job.assemblyCanvas = target;
+        }
+        paintIsolatedAssembly(job.assemblyCanvas, assemblyOnly, job, 1, marks);
+        return job.assemblyCanvas.getContext("2d").getImageData(0, 0, width, height).data;
+      }
       exportMarks=marks;
       const raster = fieldRaster(x, y, scale, bounds);
       paintFieldColors(raster, scale, width, height, marks, output,
         job.flatSamples ?? createFlatSamples(width, marks && scale < 1));
-      if(options.cornerPhases && !job.skipCornerPhases) cornerSource=output.slice();
+      if(options.cornerPhases && !job.skipCornerPhases && !assemblyOnly) cornerSource=output.slice();
       const overlay = job.overview;
       if (overlay) {
         paintRecordingOverview(job, marks);
@@ -6137,7 +6310,7 @@
         }
       }
     }
-    if(options.cornerPhases && !job.coin && !job.skipCornerPhases) job.cornerRects=composeCornerPhases(output,job,exportMarks,cornerSource);
+    if(cornerSource) job.cornerRects=composeCornerPhases(output,job,exportMarks,cornerSource);
     return new Uint8ClampedArray(output.buffer);
   }
 
@@ -6525,7 +6698,7 @@
       const marks = coin ? undefined : livePatternMarks();
       const data = exportFramePixels({...geometry, marks});
       targetContext.putImageData(new ImageData(data, width, height), 0, 0);
-      if (!coin) paintFieldGuides(targetContext, x, y, scale, devicePixelRatio || 1, styles);
+      if (!coin && !geometry.assemblyOnly) paintFieldGuides(targetContext, x, y, scale, devicePixelRatio || 1, styles);
       const file = await new Promise(resolve => target.toBlob(resolve, "image/png"));
       if (!file?.size) throw Error("Браузер не смог создать PNG.");
       const url = downloadFrameFile(file, (coin ? "romb-moneta-" : "romb-mayatnik-") + number + ".png");
@@ -6555,13 +6728,13 @@
     });
   }
 
-  function videoGeometry(coin, area) {
+  function videoGeometry(coin, area, assemblyOnly = "") {
     const left = Math.floor(area.left), top = Math.floor(area.top);
     const width = Math.ceil(area.right) - left, height = Math.ceil(area.bottom) - top;
     if (![left, top, width, height].every(Number.isSafeInteger) || width < 1 || height < 1) {
       throw Error("Недопустимые границы видеокадра.");
     }
-    return {coin, width, height, scale:1, x:-left, y:-top,
+    return {coin, assemblyOnly, width, height, scale:1, x:-left, y:-top,
       bounds:{left, top, right:left + width, bottom:top + height}, clipped:false};
   }
 
@@ -6597,7 +6770,9 @@
       draw() {
         withGifRun(job, () => {
           raster.putImageData(new ImageData(exportFramePixels(job), width, height), 0, 0);
-          if (!coin && !(options.cornerPhases && options.cornerGrid)) paintFieldGuides(raster, x, y, scale, 1, styles, job.painter);
+          if (!coin && !job.assemblyOnly && !(options.cornerPhases && options.cornerGrid)) {
+            paintFieldGuides(raster, x, y, scale, 1, styles, job.painter);
+          }
           if (insetJob) {
             insetContext.putImageData(new ImageData(exportFramePixels(insetJob), insetJob.width, insetJob.height), 0, 0);
             paintFieldGuides(insetContext, insetJob.x, insetJob.y, insetJob.scale, 1, styles, insetJob.painter);
@@ -6712,11 +6887,14 @@
     let source;
     try { source = sceneUrl(scene); }
     catch { source = JSON.stringify(scene); }
-    const title = "Ромбовый Маятник · " + formatter.format(start) + "–" + formatter.format(end) + " · " + geometry.width + " × " + geometry.height;
+    const assembly = assemblyNames[geometry.assemblyOnly];
+    const title = "Ромбовый Маятник" + (assembly ? " · " + assembly : "") + " · " +
+      formatter.format(start) + "–" + formatter.format(end) + " · " + geometry.width + " × " + geometry.height;
     return new Blob([
       title + "\n\n" +
       "N = " + formatter.format(scene.settings.rows) + ". Кадры " + start + "–" + end +
       ", шаг " + stride + ", всего " + formatter.format(count) + " состояний поля.\n" +
+      (assembly ? "Только сборка «" + assembly + "».\n" : "") +
       (cropped ? "Выбранная рамка" : "Поле") + " · " + geometry.width + " × " + geometry.height +
       " пикселей при масштабе 1/1." + (geometry.clipped ? " В кадре центральная часть области." : "") + "\n" +
       "Видео " + geometry.width + " × " + geometry.height + ", без добавленных полей, длительность " + formatVideoDuration(duration) + ", без звука.\n" +
@@ -6744,11 +6922,13 @@
       return;
     }
     const camera = coin ? coinView : view;
+    const assemblyOnly = coin ? "" : isolatedAssembly();
+    const resultBounds = assemblyResultBounds(assemblyOnly);
     if (video && !camera.gifCrop.enabled) {
       const element = coin ? combinedCanvas : canvas;
       camera.gifCrop.enabled = true;
       camera.gifCrop.locked = false;
-      if (!camera.gifCrop.format) camera.gifCrop.area = initialGifCrop(camera, element, gifCropLimits(camera), 1);
+      if (!camera.gifCrop.format) camera.gifCrop.area = resultBounds ?? initialGifCrop(camera, element, gifCropLimits(camera), 1);
       const box = gifCropArea(camera, element);
       status.textContent = "Границы видео показаны на поле: " + (box.right - box.left) + " × " +
         (box.bottom - box.top) + " · 1/1. Края и углы меняют размер, внутри — перенос. Нажмите кнопку сборки ещё раз.";
@@ -6757,9 +6937,9 @@
     }
     const cropped = camera.gifCrop.enabled;
     const area = cropped ? gifCropArea(camera, coin ? combinedCanvas : canvas)
-      : !coin && growing ? gifOpenFieldBounds(range[1]) : null;
+      : !coin ? resultBounds ?? (growing ? gifOpenFieldBounds(range[1]) : null) : null;
     try {
-      const geometry = video ? videoGeometry(coin, area ?? (coin ? coinBounds() : fullFieldBounds()))
+      const geometry = video ? videoGeometry(coin, area ?? (coin ? coinBounds() : fullFieldBounds()), assemblyOnly)
         : frameExportGeometry(coin, {area, minimumScale:0});
       const {width, height} = geometry;
       if (width > 65535 || height > 65535) {
@@ -6772,14 +6952,15 @@
           (video ? "Уменьшите рамку видео; масштаб остаётся 1/1." : "Уменьшите масштаб или выберите область GIF.");
         return;
       }
-      const overviewBackground = !coin && overviewContext && showOverview ? getComputedStyle(overviewMap).backgroundColor : null;
+      const overviewBackground = !coin && !assemblyOnly && overviewContext && showOverview ? getComputedStyle(overviewMap).backgroundColor : null;
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "232");
+      url.searchParams.set("v", "237");
       const hash = new URLSearchParams(url.hash.slice(1));
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
-        exact:!!exact, lossless:video && exact?.lossless === true, videoInset:exact?.inset ?? null, watermark:hubScene, gifWatermark:!watermarkHidden}));
+        exact:!!exact, lossless:video && exact?.lossless === true, videoInset:assemblyOnly ? null : exact?.inset ?? null,
+        watermark:hubScene, gifWatermark:!watermarkHidden}));
       url.hash = hash.toString();
       const link = document.createElement("a");
       link.href = url.href;
@@ -6801,6 +6982,7 @@
         box.left >= box.right || box.top >= box.bottom || geometry.scale <= 0 ||
         !dimensions.every(value => Number.isSafeInteger(value) && value > 0 && value <= 65535) ||
         typeof geometry.coin !== "boolean" || typeof plan.cropped !== "boolean" ||
+        (geometry.assemblyOnly && (geometry.coin || !assemblyButtons.some(([id]) => id === geometry.assemblyOnly))) ||
         (plan.range !== null && (!Array.isArray(plan.range) || plan.range.length !== 2 ||
           !plan.range.every(value => Number.isSafeInteger(value) && value >= 0) || plan.range[0] > plan.range[1]))) {
       throw Error("В ссылке повреждены параметры записи.");
@@ -6873,11 +7055,14 @@
       if (!sourceScene) throw Error("В ссылке отсутствует снимок сцены.");
       if (video) {
         // Older assembly links store camera zoom; use their original bounds at 1/1.
-        const geometry = videoGeometry(plan.geometry.coin, plan.geometry.bounds);
+        const geometry = videoGeometry(plan.geometry.coin, plan.geometry.bounds, plan.geometry.assemblyOnly);
         plan.geometry = geometry;
         if (plan.videoInset) plan.insetGeometry = videoGeometry(false, plan.videoInset);
       }
       restore(sourceScene.settings);
+      if (plan.geometry.assemblyOnly && plan.geometry.assemblyOnly !== isolatedAssembly()) {
+        throw Error("В снимке отсутствуют настройки выбранной сборки.");
+      }
       reset({...sourceScene, frame: 0, lap: 0});
     } catch (error) {
       status.textContent = "Сборка недоступна · " + (error.message || String(error));
@@ -6896,6 +7081,7 @@
     const insetLabel = plan.insetGeometry?.clipped ? " · центральная часть второй рамки" : plan.videoInset ? " · две рамки" : "";
     summary.textContent = rangeLabel + " · шаг " + formatter.format(timing.stride) +
       " · область " + width + " × " + height + (video ? " · масштаб 1/1" : "") + clipLabel + insetLabel +
+      (plan.geometry.assemblyOnly ? " · только «" + assemblyNames[plan.geometry.assemblyOnly] + "»" : "") +
       (plan.exact ? " · точно по кадрам" : "") + (video ? " · скорость " +
         (1 / videoFrameDuration(timing.frameDelay, timing.stride, timing.stride, timing.minimumVideoDuration))
           .toLocaleString("ru-RU", {maximumFractionDigits:2}) + " кадр/с" : "");
@@ -8010,7 +8196,9 @@
   if (!hubFour && !assemblyFormat) liveRecorder = window.MayatnikLiveRecorder?.create({
     button: byId("romb-record-live"), status: byId("romb-live-status"), watermark: hubScene, nativePixels: true,
     prepare() {
-      if (!view.gifCrop.enabled && !view.gifCrop.format) view.gifCrop.area = initialGifCrop(view, canvas, gifCropLimits(view), 1);
+      if (!view.gifCrop.enabled && !view.gifCrop.format) {
+        view.gifCrop.area = assemblyResultBounds(isolatedAssembly()) ?? initialGifCrop(view, canvas, gifCropLimits(view), 1);
+      }
       view.gifCrop.enabled = true;
       view.gifCrop.locked = false;
       gifCropArea(view, canvas);
@@ -8022,13 +8210,14 @@
     insetArea: () => options.cornerPhases && options.cornerGrid ? null : liveInsetBounds(),
     render(job) {
       syncPalette(getComputedStyle(root));
+      job.assemblyOnly ??= isolatedAssembly();
       job.marks = livePatternMarks();
       job.flatSamples ??= createFlatSamples(job.width, true);
-      syncRecordingOverview(job);
+      if (!job.assemblyOnly) syncRecordingOverview(job);
       return exportFramePixels(job);
     },
     decorate(context, job) {
-      if(options.cornerPhases && options.cornerGrid) return;
+      if (job.assemblyOnly || (options.cornerPhases && options.cornerGrid)) return;
       if (frame) {
         const raster = fieldRaster(job.x, job.y, job.scale, job.bounds);
         context.save();
@@ -8895,11 +9084,34 @@
     if (mainTab && assemblyGroup) {
       assemblyGroup.hidden = false;
       mountCenterPickers();
-      centerExtendButton?.addEventListener("click", () => {
-        centerExtended = !centerExtended;
+      function resetAssemblyView() {
+        view.raster = null;
+        view.gifCrop.area = view.gifCrop.enabled && !view.gifCrop.format ? assemblyResultBounds(isolatedAssembly()) : null;
+        view.gifCrop.locked = false;
+        fit(null);
+      }
+      function updateCenterView(geometryChanged = true) {
+        if (geometryChanged && isolatedAssembly()) resetAssemblyView();
         syncEdgeButtons();
         save();
         redraw();
+      }
+      assemblyOnlyButton?.addEventListener("click", () => {
+        showAssemblyOnly = !showAssemblyOnly;
+        resetAssemblyView();
+        syncEdgeButtons();
+        save();
+        redraw();
+      });
+      centerExtendButton?.addEventListener("click", () => {
+        centerExtended = !centerExtended;
+        updateCenterView();
+      });
+      centerLevelInput?.addEventListener("change", () => {
+        if (Number.isFinite(centerLevelInput.valueAsNumber)) {
+          centerLevel = clamp(Math.round(centerLevelInput.valueAsNumber), 1, maxCenterLevel);
+        }
+        updateCenterView(centerExtended);
       });
       assemblyCanvas.addEventListener("pointermove", event => {
         if (selectedAssembly !== "center" || event.pointerType === "touch") return;
@@ -8933,7 +9145,8 @@
             options.triangleSide = "both";
           }
           if (selectedAssembly && zoomMode === "fixed") zoomMode = "plain";
-          if (selectedAssembly) fit(null);
+          if (showAssemblyOnly) resetAssemblyView();
+          else if (selectedAssembly) fit(null);
           save();
           if (needsTriangle || needsRhomb || previous === "square" || selectedAssembly === "square") reset();
           else {
