@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.242 */
+/* Ромбовый Маятник v0.244 */
 (() => {
   "use strict";
 
@@ -7145,7 +7145,7 @@
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
       url.searchParams.set("assemble", video ? "video" : "gif");
-      url.searchParams.set("v", "242");
+      url.searchParams.set("v", "244");
       const hash = new URLSearchParams(url.hash.slice(1));
       const lossless = video && exact?.lossless === true;
       hash.set("record", JSON.stringify({geometry, range, cropped, overviewBackground,
@@ -7781,11 +7781,6 @@
       const fitScale = fittedPixelScale(mainView && phaseList ? fieldFitRect() : element.getBoundingClientRect(), camera, box);
       const current = camera.scale ?? fitScale;
       if (factor === 1) return;
-      if (mainView && fieldBoard.dataset.assembly && factor < 1 && current <= 1 && zoomMode === "fixed") {
-        zoomMode = "plain";
-        syncEdgeButtons();
-        save();
-      }
       // Adjacent steps: … 1/3, 1/2, 1/1, 2/1, 3/1 …
       const direction = factor > 1 ? 1 : -1;
       const level = current >= 1 ? current : 2 - Math.round(1 / current);
@@ -9348,7 +9343,6 @@
             options.triangleOnly = false;
             options.triangleSide = "both";
           }
-          if (selectedAssembly && zoomMode === "fixed") zoomMode = "plain";
           if (showAssemblyOnly) resetAssemblyView();
           else if (selectedAssembly) fit(null);
           save();
