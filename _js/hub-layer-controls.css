@@ -1,6 +1,21 @@
-/* Стандартные группы наложения Хаба v0.002 */
-#hubLayersToggle{grid-column:auto;justify-self:auto;width:var(--scene-width);color:#9ac9dd;background:transparent}
-#hubLayersToggle[aria-expanded=true]{color:#d4efff}
+/* Поле 2M и цветные переключатели Треугъ v0.005 */
+#hubTriangleMenu{position:relative;min-width:0}
+#hubTriangleMenu .hubSceneButton{cursor:default}
+#hubTriangleMenu .hubSceneButton > span{z-index:2}
+.hubTriangleChoices{position:absolute;inset:0;pointer-events:none}
+/* Размер ромба 24×23 в координатах сцены 96×40. */
+.hubTriangleChoices button{position:absolute;left:var(--diamond-left);top:var(--diamond-top,21.25%);
+  width:25%;height:57.5%;appearance:none;padding:0;border:0;background:transparent;cursor:pointer}
+.hubTriangleChoices svg{display:block;width:100%;height:100%;overflow:visible;
+  fill:var(--field-color);stroke:#7597ab;stroke-width:1;stroke-linejoin:round}
+.hubTriangleChoices svg use{pointer-events:visiblePainted}
+.hubTriangleChoices [data-hub-aligned-field="1"]{--field-color:#58b7ff;--diamond-left:20.8333%}
+.hubTriangleChoices [data-hub-aligned-field="3"]{--field-color:#030406;--diamond-left:37.5%;--diamond-top:40%}
+.hubTriangleChoices [data-hub-aligned-field="2"]{--field-color:#fff;--diamond-left:54.1667%}
+.hubTriangleChoices button:focus-visible{outline:none}
+.hubTriangleChoices button:is(:hover,:focus-visible) svg{stroke:#8ef0f6}
+.hubTriangleChoices button[aria-pressed=true] svg{stroke:#9ef5ff;stroke-width:2;filter:drop-shadow(0 0 2px #55d5ff)}
+.hubTriangleChoices button:active svg{stroke:#d8fcff;stroke-width:3;filter:drop-shadow(0 0 2px #55d5ff)}
 #hubLayersPanel{top:64px;left:132px;width:max-content;max-width:calc(100vw - 144px);padding:0 2px 8px;background:none;border:0;overflow:auto;user-select:none}
 #hubLayersPanel .gz-rail{display:flex;flex-direction:row;align-items:flex-start;gap:2px;width:max-content;--gz-w:120px;--gz-h:24px;--gz-n:12px;--gz-bg:#1b2430}
 #hubLayersPanel .gz-group{box-sizing:border-box;position:relative;isolation:isolate;flex:none;width:124px;padding:12px 2px;color:var(--c)}
@@ -22,6 +37,10 @@
 #hubLayersPanel .hubLayerOpacity{display:flex;align-items:center;gap:3px;width:100%}
 #hubLayersPanel .hubLayerOpacity input{min-width:0;width:62px;flex:1;padding:0;margin:0}
 #hubLayersPanel .hubLayerOpacity output{flex:none;width:32px;font-size:10px;color:#fff}
+#hubLayersPanel .hubPairValue{display:flex;align-items:center;justify-content:space-between;gap:3px;width:100%;cursor:text}
+#hubLayersPanel .hubPairValue input{box-sizing:border-box;width:46px;min-width:0;padding:0 2px;border:1px solid #526979;
+  background:#101923;color:inherit;font:inherit;text-align:center;appearance:textfield}
+#hubLayersPanel .hubPairValue input::-webkit-inner-spin-button{appearance:none}
 #hubLayersPanel #hubComparePairs{display:flex;width:120px;gap:2px}
 #hubLayersPanel #hubComparePairs .gz-hx{width:39px;padding:0 4px}
 #hubLayersPanel #hubComparePaletteMenu{z-index:5}

@@ -1,4 +1,4 @@
-/* v25 · Перенос настроек Треугъ в общую библиотеку кадров. */
+/* v26 · М, Ч и Б на общей оси в слое Треугъ. */
 /* v19 (Хаб v0.478). Пинг-понг показывает и кадры ниже стартовых 8 — отскок
    доходит до центра, а не стоит на кадре 8.
    v18 (Хаб v0.477). Кнопка «Цикл / Край / Пинг»: старый сброс на 2047,
@@ -79,6 +79,7 @@
     green: { label: 'Зелёный', left: [51,122,52], middle: [51,122,52], right: [51,122,52], common: [51,122,52], legend: 'Конусы, обе стороны, всё поле и общие — зелёный' }
   };
   const STORAGE = 'zerk_hub_compare_v1', MODES = ['split', 'xor', 'and'];
+  const validMode = mode => mode === 'aligned' || MODES.includes(mode);
   const goldenXor = new URLSearchParams(window.location?.search).get('scene') === 'golden-xor';
   const openingStatus = document.getElementById('hubCompareOpening');
   let openingStep = goldenXor ? 4511 : null;
@@ -97,17 +98,17 @@
   try {
     const saved = !goldenXor && JSON.parse(localStorage.getItem(STORAGE));
     if (saved && typeof saved === 'object') {
-      if (MODES.includes(saved.mode)) view.mode = saved.mode;
+      if (validMode(saved.mode)) view.mode = saved.mode;
       if (typeof saved.mirror === 'boolean') view.mirror = saved.mirror;
       if (Object.prototype.hasOwnProperty.call(PALETTES, saved.palette)) view.palette = saved.palette;
       if (Array.isArray(saved.fields)) {
         const fields = [...new Set(saved.fields.map(Number).filter(field => FIELDS.includes(field)))].sort((a, b) => a - b);
         // v0.481: прежняя пара по умолчанию 1–2 поднимается до 1–2–3 (все поля включены)
-        if (fields.length) view.fields = (fields.length === 2 && fields[0] === 1 && fields[1] === 2) ? [1, 2, 3] : fields;
+        if (fields.length) view.fields = (view.mode !== 'aligned' && fields.length === 2 && fields[0] === 1 && fields[1] === 2) ? [1, 2, 3] : fields;
       } else if (LEGACY_PAIRS[saved.pair]) view.fields = LEGACY_PAIRS[saved.pair].slice();   // прежняя пара 1–2 / 2–3 / 3–1 / 1–2–3
       if (typeof saved.zoom === 'number' && Number.isFinite(saved.zoom)) view.zoom = Math.max(1, Math.min(64, saved.zoom));
       if (SPEEDS.includes(saved.speed)) view.speed = saved.speed;
-      if (CYCLE_MODES.includes(saved.cycleMode)) view.cycleMode = saved.cycleMode;
+      if (CYCLE_MODES.includes(saved.cycleMode) && !(view.mode === 'aligned' && saved.cycleMode === 'grow')) view.cycleMode = saved.cycleMode;
       for (const key of ['left', 'right', 'blend', 'pair']) for (const axis of ['x', 'y']) {
         const value = saved.pan?.[key]?.[axis];
         if (typeof value === 'number' && Number.isFinite(value)) view.pan[key][axis] = value;
@@ -195,7 +196,8 @@
   }, setPlaying(value) {
     if (!value) { paused = true; clearTimeout(timer); timer = 0; syncPlayback(); }
     else if (!failed && !externalClock && paused) togglePause();
-  }, seekFrame, readLayerCells, captureSettings, validateSettings, restoreSettings};
+  }, seekFrame, readLayerCells, captureSettings, validateSettings, restoreSettings, toggleAlignedField,
+  alignedFields: () => view.mode === 'aligned' ? view.fields.slice() : []};
   syncPlayback();
 
   // Дзен: в нём кнопок «Пауза» и «Меню» нет, поэтому выход — удержание на поле.
@@ -218,7 +220,7 @@
   function validateSettings(settings) {
     const invalid = () => { throw new Error('Повреждены настройки слоя Треугъ'); };
     if (!settings || typeof settings !== 'object' || Array.isArray(settings) ||
-        !MODES.includes(settings.mode) || typeof settings.mirror !== 'boolean' ||
+        !validMode(settings.mode) || typeof settings.mirror !== 'boolean' ||
         !Object.hasOwn(PALETTES, settings.palette) || !SPEEDS.includes(settings.speed) ||
         !CYCLE_MODES.includes(settings.cycleMode) || !Number.isFinite(settings.zoom) ||
         settings.zoom < 1 || settings.zoom > 64 || !Array.isArray(settings.fields) ||
@@ -231,8 +233,9 @@
       if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) invalid();
       pan[key] = {x:point.x, y:point.y};
     }
+    const cycleMode = settings.mode === 'aligned' && settings.cycleMode === 'grow' ? 'wrap' : settings.cycleMode;
     return {mode:settings.mode, mirror:settings.mirror, palette:settings.palette,
-      speed:settings.speed, cycleMode:settings.cycleMode, zoom:settings.zoom,
+      speed:settings.speed, cycleMode, zoom:settings.zoom,
       fields:settings.fields.slice(), pan};
   }
   function restoreSettings(settings) {
@@ -306,7 +309,8 @@
     saveView();
   }
   function syncView() {
-    const modeLabel = { split: 'Рядом', xor: 'XOR', and: 'AND' }[view.mode];
+    const modeLabel = { split: 'Рядом', xor: 'XOR', and: 'AND', aligned: 'По оси' }[view.mode];
+    const canMirror = view.mode === 'xor' || view.mode === 'and';
     const mirrorLabel = view.mirror ? 'Зеркально' : 'Прямо';
     const fieldsLabel = view.fields.length ? view.fields.join('–') : 'без полей';
     const palette = PALETTES[view.palette], css = colour => 'rgb(' + colour.join(',') + ')';
@@ -318,7 +322,7 @@
     if (drag && (view.mode === 'split' ? drag.key === 'blend' : drag.key !== 'blend')) finishDrag();
     applyPan(true);
     text('hubCompareModeLabel', modeLabel);
-    text('hubCompareModeIcon', { split: '↔', xor: '⊕', and: '∧' }[view.mode]);
+    text('hubCompareModeIcon', { split: '↔', xor: '⊕', and: '∧', aligned: '│' }[view.mode]);
     text('hubCompareMirrorLabel', mirrorLabel); text('hubCompareMirrorIcon', view.mirror ? 'Ƨ1' : '11');
     text('hubCompareOverlayLabel', modeLabel + ' ' + fieldsLabel + ' · ' + mirrorLabel);
     text('hubComparePaletteLabel', palette.label); text('hubComparePaletteIcon', '◐');
@@ -347,11 +351,11 @@
       modeButton.classList.toggle('gz-on', view.mode !== 'split');
     }
     if (mirrorButton) {
-      mirrorButton.disabled = view.mode === 'split';
+      mirrorButton.disabled = !canMirror;
       mirrorButton.title = 'Зеркало: ' + mirrorLabel + '. Поля 2 и 3 читаются отражёнными по горизонтали перед XOR или AND, поле 1 — прямое';
       mirrorButton.setAttribute('aria-label', 'Зеркало: ' + mirrorLabel);
       mirrorButton.setAttribute('aria-pressed', String(view.mirror));
-      mirrorButton.classList.toggle('gz-on', view.mode !== 'split' && view.mirror);
+      mirrorButton.classList.toggle('gz-on', canMirror && view.mirror);
     }
     if (speedButton) {
       const label = speedLabel(view.speed);
@@ -390,13 +394,16 @@
       return {pixels,offset:key === 'left' ? -(FH - 1) : key === 'right' ? FH - 1 : 0,flip:key === 'pair'};
     })};
     const pixels = take('blend');
-    if (!selected.length) pixels.fill(0);
+    if (view.mode === 'aligned') {
+      const colours = {left:colour32(palette.left), pair:0xffffffff, right:0xff000000};
+      kernel.overlay(selected.map(key => ({data:packed[key]})), pixels, selected.map(key => colours[key]));
+    } else if (!selected.length) pixels.fill(0);
     else kernel.blend(selected.map(key => ({data:packed[key],mirror:key !== 'left'})), pixels,
       view.mode === 'and', view.mirror, selected.map(key => colour32(palette[FIELD_COLOUR[key]])), colour32(palette.common));
     return {width:FW,height:FH,split:false,fields:[{pixels,offset:0,flip:false}]};
   }
   function renderBlend() {
-    if (!blendImage || view.mode === 'split') return;
+    if (!blendImage || view.mode === 'split' || view.mode === 'aligned') return;
     const palette = PALETTES[view.palette];
     const fields = selectedFields().map(key => ({ key, colour: palette[FIELD_COLOUR[key]],
       colour32: colour32(palette[FIELD_COLOUR[key]]), data: key === 'pair' ? publishedPair : key === 'right' ? publishedRight : publishedLeft }));
@@ -425,9 +432,20 @@
     blend.dataset.frame = left.dataset.frame;
   }
   function changeView() {
+    if (view.mode === 'aligned' && grown) resetAnimation();
     syncView(); saveView();
     if (published) renderPublished(true);
-    if (externalClock) document.dispatchEvent(new Event('hubLayerViewChanged'));
+    document.dispatchEvent(new Event('hubLayerViewChanged'));
+  }
+  function toggleAlignedField(field, active) {
+    const selected = active && view.mode === 'aligned' ? view.fields : [];
+    const next = selected.includes(field) ? selected.filter(value => value !== field) : [...selected, field].sort((a, b) => a - b);
+    if (!next.length) return false;
+    view.mode = 'aligned';
+    if (view.cycleMode === 'grow') view.cycleMode = 'wrap';
+    view.fields = next;
+    changeView();
+    return true;
   }
   function closePalette() {
     if (paletteMenu) paletteMenu.hidden = true;
@@ -453,7 +471,7 @@
     view.mode = MODES[(MODES.indexOf(view.mode) + 1) % MODES.length]; changeView();
   });
   if (mirrorButton) mirrorButton.addEventListener('click', () => {
-    if (view.mode === 'split') return;
+    if (view.mode === 'split' || view.mode === 'aligned') return;
     view.mirror = !view.mirror; changeView();
   });
   if (speedButton) speedButton.addEventListener('click', () => {
@@ -483,7 +501,8 @@
   const coneFlashButton = document.getElementById('hubVtxFlash');
   if (coneFlashButton) coneFlashButton.addEventListener('click', () => { coneFlashOn = !coneFlashOn; coneFlashButton.setAttribute('aria-pressed', String(coneFlashOn)); coneFlashButton.classList.toggle('gz-on', coneFlashOn); if (!coneFlashOn) coneFlash.length = 0; });
   if (cycleButton) cycleButton.addEventListener('click', () => {
-    view.cycleMode = CYCLE_MODES[(CYCLE_MODES.indexOf(view.cycleMode) + 1) % CYCLE_MODES.length];
+    const modes = view.mode === 'aligned' ? CYCLE_MODES.filter(mode => mode !== 'grow') : CYCLE_MODES;
+    view.cycleMode = modes[(modes.indexOf(view.cycleMode) + 1) % modes.length];
     resetAnimation();
     changeView();
   });

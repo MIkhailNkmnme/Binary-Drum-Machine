@@ -1,4 +1,4 @@
-/* Водяной знак BitByte Operator v0.009 · экран и видео. */
+/* Водяной знак BitByte Operator v0.010 · экран, GIF и видео. */
 (() => {
   'use strict';
   const brand = 'Zerkalius · 1001100.online';
@@ -195,6 +195,160 @@
     context.restore();
   }
 
-  window.ZerkaliusWatermark = {mount,mountPixelBrand,paint,ready};
-  mount(document.getElementById('hubWatermark'));
+  const signatureParts = ['ЗЕРКАЛИУС', '1001100.online'];
+  const wordWidth = text => [...text].reduce((sum, ch) => sum + 2 * (brandGlyphs[ch][0].length + 1), -2);
+  const signatureCenter = wordWidth(signatureParts[0]) + 39;
+  const signatureWidth = signatureCenter + wordWidth(signatureParts[1]) + 39;
+  const signatureHeight = 36;
+
+  function signaturePath(context, points, fill) {
+    context.beginPath();
+    context.moveTo(...points[0]);
+    for (const point of points.slice(1)) context.lineTo(...point);
+    context.closePath();
+    context.fillStyle = fill;
+    context.fill();
+  }
+
+  function paintSignature(context) {
+    const center = signatureCenter, right = signatureWidth;
+    signaturePath(context, [[0,18],[13,5],[center,5],[center,31],[13,31]], '#000');
+    signaturePath(context, [[center,5],[right-13,5],[right,18],[right-13,31],[center,31]], '#000');
+    signaturePath(context, [[center,1],[center+17,18],[center,35],[center-17,18]], '#101820');
+    context.strokeStyle = '#000';
+    context.lineWidth = 3;
+    context.stroke();
+    context.strokeStyle = '#78e9f5';
+    context.lineWidth = 1;
+    context.stroke();
+    signaturePath(context, [[center,7],[center+11,18],[center,29]], '#fff');
+    let cursor = 17;
+    for (const text of signatureParts) {
+      context.fillStyle = '#fff';
+      for (const ch of text) {
+        const rows = brandGlyphs[ch];
+        rows.forEach((row, y) => {
+          for (let x = 0; x < row.length; x++) {
+            if (row[x] === '1') context.fillRect(cursor + x * 2, 11 + y * 2, 2, 2);
+          }
+        });
+        cursor += 2 * (rows[0].length + 1);
+      }
+      cursor = center + 22;
+    }
+  }
+
+  function signatureCanvas(width, height, scale) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    context.scale(scale, scale);
+    context.translate((width / scale - signatureWidth) / 2, (height / scale - signatureHeight) / 2);
+    paintSignature(context);
+    return canvas;
+  }
+
+  function mountSignature(element) {
+    if (!element) return;
+    const canvas = signatureCanvas(signatureWidth, signatureHeight, 1);
+    canvas.setAttribute('aria-hidden', 'true');
+    element.replaceChildren(canvas);
+    element.setAttribute('role', 'img');
+    element.setAttribute('aria-label', signatureParts.join(' · '));
+  }
+
+  function gifStamp(width, height) {
+    const scale = Math.min(width / signatureWidth, height / signatureHeight,
+      Math.max(.5, Math.round(height / 720) * .5));
+    const stampWidth = Math.min(width, Math.ceil(signatureWidth * scale));
+    const stampHeight = Math.min(height, Math.ceil(signatureHeight * scale));
+    const left = Math.floor((width - stampWidth) / 2), top = Math.max(0, height - stampHeight - 1);
+    const band = signatureCanvas(stampWidth, stampHeight, scale);
+    const stamp = band.getContext('2d').getImageData(0, 0, stampWidth, stampHeight).data;
+    return pixels => {
+      for (let y = 0; y < stampHeight; y++) {
+        let dest = ((top + y) * width + left) * 4;
+        let source = y * stampWidth * 4;
+        for (let x = 0; x < stampWidth; x++, dest += 4, source += 4) {
+          if (stamp[source + 3] < 128) continue;
+          pixels[dest] = stamp[source];
+          pixels[dest + 1] = stamp[source + 1];
+          pixels[dest + 2] = stamp[source + 2];
+          pixels[dest + 3] = 255;
+        }
+      }
+    };
+  }
+
+  function isCodeShortcut(event) {
+    return event.code === 'KeyP' && !event.repeat && !event.isComposing && !event.defaultPrevented &&
+      !event.altKey && !event.ctrlKey && !event.metaKey && !event.target.isContentEditable &&
+      !event.target.closest?.('input:not([type="range"]), textarea, select');
+  }
+
+  function mountCodeDialog(host, isHidden, hide) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'zerk-watermark-dialog';
+    dialog.dataset.noRec = '';
+    dialog.setAttribute('aria-labelledby', 'zerk-watermark-code-label');
+    dialog.innerHTML = `<form>
+      <label id="zerk-watermark-code-label" for="zerk-watermark-code">Код для скрытия знака</label>
+      <input id="zerk-watermark-code" type="password" autocomplete="off" aria-describedby="zerk-watermark-code-error" required autofocus>
+      <output id="zerk-watermark-code-error" role="alert"></output>
+      <div>
+        <button class="gz-hx" type="button" aria-label="Отмена"><span class="gz-nm">Отмн</span></button>
+        <button class="gz-hx" type="submit" aria-label="Скрыть знак"><span class="gz-nm">Скрыть</span></button>
+      </div>
+    </form>`;
+    host.append(dialog);
+    const form = dialog.querySelector('form'), input = form.querySelector('input');
+    const error = form.querySelector('output'), submit = form.querySelector('[type="submit"]');
+    const salt = Uint8Array.from(atob('sco0JKIcdJbyYMWy5ZdWfA=='), char => char.charCodeAt(0));
+    const expected = 'wD/edV2WOyA7x8MbEORG/pt/y6gZwpkCDdGsUvMvFVo=';
+    let attempt = 0;
+
+    dialog.addEventListener('keydown', event => event.stopPropagation());
+    form.querySelector('[type="button"]').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => { if (!dialog.open) input.value = ''; });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      const version = attempt;
+      const code = new TextEncoder().encode(input.value.trim());
+      input.value = '';
+      submit.disabled = true;
+      let message = '';
+      try {
+        const key = await crypto.subtle.importKey('raw', code, 'PBKDF2', false, ['deriveBits']);
+        const bits = await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt, iterations:600000}, key, 256);
+        if (btoa(String.fromCharCode(...new Uint8Array(bits))) !== expected) message = 'Неверный код';
+      } catch {
+        message = 'Проверка кода недоступна';
+      }
+      if (!dialog.open || version !== attempt) return;
+      submit.disabled = false;
+      if (message) {
+        error.textContent = message;
+        input.setAttribute('aria-invalid', 'true');
+        input.focus();
+        return;
+      }
+      hide();
+      dialog.close();
+    });
+
+    return () => {
+      if (isHidden() || dialog.open) return;
+      attempt += 1;
+      input.value = '';
+      error.textContent = '';
+      input.removeAttribute('aria-invalid');
+      submit.disabled = false;
+      dialog.showModal();
+    };
+  }
+
+  window.ZerkaliusWatermark = {mount,mountPixelBrand,paint,ready,mountSignature,gifStamp,isCodeShortcut,mountCodeDialog};
+  mountSignature(document.getElementById('hubWatermark'));
 })();

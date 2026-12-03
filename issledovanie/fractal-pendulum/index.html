@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Фрактальный Ромбомаятник XOR. Кадр 301, геометрия всех десяти уровней и расчёт периодов по ярусам.">
+  <title>Фрактальный Маятник · Кадр 301 и периоды уровней</title>
+  <style>
+    :root { color-scheme:dark; --page:#0c1015; --ink:#edf4f6; --muted:#afc0c9; --line:#32444e; --accent:#9bddde; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--page); color:var(--ink); font:16px/1.65 system-ui,sans-serif; }
+    main { width:min(1080px,calc(100% - 36px)); margin:0 auto 44px; }
+    nav { display:flex; flex-wrap:wrap; gap:8px 22px; padding:20px 0; font-size:.9rem; }
+    a { color:var(--accent); text-underline-offset:3px; }
+    h1 { margin:.3em 0; font-size:clamp(1.9rem,5vw,3.2rem); line-height:1.12; }
+    h2 { margin:1.75em 0 .4em; font-size:1.45rem; line-height:1.22; }
+    p { margin:.75em 0; }
+    .lead, figcaption, .note { color:var(--muted); }
+    figure { margin:24px 0; }
+    figure img { display:block; width:100%; height:auto; background:#000; border:1px solid var(--line); image-rendering:pixelated; }
+    figcaption { margin-top:8px; font-size:.9rem; }
+    .table { overflow-x:auto; border:1px solid var(--line); }
+    table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:.92rem; }
+    th, td { padding:7px 9px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+    thead th { background:#192731; color:var(--accent); }
+    tbody tr:last-child > * { border-bottom:0; }
+    tr[data-scene] { background:#22333a; }
+    code { background:#18242c; padding:1px 4px; }
+    .note { border-left:2px solid var(--accent); padding-left:12px; }
+    .break { overflow-wrap:anywhere; }
+  </style>
+</head>
+<body>
+<main>
+  <nav aria-label="Навигация">
+    <a href="../Zerkalius-issledovanie.html#fractal-pendulum">← Исследования</a>
+    <a href="../../mayatnik/romb.html#romb=eyJ2ZXJzaW9uIjoyLCJzZXR0aW5ncyI6eyJyb3dzIjoyMDQ4LCJmYWN0b3IiOjIsInN0ZXAiOjIsInNwZWVkIjo0MCwidmVydGljYWxNb3Rpb24iOiJvZmYiLCJoYWx2ZXMiOnsieCI6InRvZ2V0aGVyIiwieSI6InRvZ2V0aGVyIn0sImhvcml6b250YWxNb3Rpb24iOiJzeW5jIiwiaGVpZ2h0RmFjdG9yIjoyLCJ3aWR0aEZyYWN0aW9uIjp7Im51bWVyYXRvciI6MywiZGVub21pbmF0b3IiOjIsInN1YnRyYWN0T25lIjpmYWxzZX0sImhlaWdodEZyYWN0aW9uIjp7Im51bWVyYXRvciI6MywiZGVub21pbmF0b3IiOjIsInN1YnRyYWN0T25lIjpmYWxzZX0sImpvaW50Um91dGUiOiJjdyIsInJlbWVtYmVyZWRNb2RlcyI6eyJ4Ijoic3luYyIsInkiOiJwZW5kdWx1bSJ9LCJjb21iaW5hdGlvbiI6Im9mZiIsImZsaXBTZWNvbmQiOmZhbHNlLCJwYXR0ZXJuQXJlYSI6InNpZGVzIiwicGF0dGVyblBhbGV0dGUiOlsiI2ZmMDAwMCIsIiMxYTFlMWIiXSwicGF0dGVyblRoaXJkTW9kZSI6ZmFsc2UsInBhdHRlcm5Gb3VydGhNb2RlIjpmYWxzZSwicGF0dGVybkF4aXNDb2xvciI6IiMwMDAwMDAiLCJwYXR0ZXJuRm91cnRoQ29sb3IiOiIjZmY4YzgwIiwiYXhpc1NlYXJjaCI6eyJtaW5pbXVtIjoxNiwia2luZHMiOjcsImRpcmVjdGlvbnMiOjd9LCJzZXF1ZW5jZVNlYXJjaCI6eyJlbmFibGVkIjpmYWxzZSwibW9kZSI6ImFsbCIsImludmVyc2UiOmZhbHNlLCJyZXZlcnNlIjpmYWxzZSwiaGFsZiI6ZmFsc2UsInJvd1JldmVyc2VNYXNrIjpmYWxzZSwic2tpcFNwYWNlcyI6ZmFsc2UsImRlbnNlIjpmYWxzZSwiZXZlcnlGcmFtZSI6ZmFsc2UsInJvd3MiOm51bGx9LCJhZGphY2VudEZpbGxDb2xvciI6IiMwMDAwMDAiLCJiaXRQYWxldHRlIjpbIiMyODQ1NTIiLCIjZTFmMmVjIl0sImFyZWFGaWxsVGhyZXNob2xkIjoxMSwiYXJlYUZpbGxQYWxldHRlIjoibW9ubyIsInRyYW5zaXRpb25QYWxldHRlIjpbIiNmZmU5MDAiLCIjMTIxNDE0Il0sInBhdHRlcm5Ta2lwUm93cyI6MSwidHJhbnNpdGlvbkxldmVscyI6NCwiY2VsbENvbnRvdXJCaXRzIjozLCJjb250b3VyRmlsbEJpdHMiOjMsImNvbnRvdXJGaWxsQ29sb3JzIjoxNSwiY29udG91ckZpbGxPbmx5IjpmYWxzZSwiY29udG91clBhbGV0dGVPcGVuIjpmYWxzZSwiY29udG91clBhbGV0dGUiOlsiI2EwMGMxOCIsIiMxNTc3MmQiLCIjMTczZmFjIiwiIzI5MjkyOSJdLCJzaG93RGlhZ29uYWxGaWxsIjpmYWxzZSwiZGlhZ29uYWxQYWxldHRlIjpbIiMyNDY0ODIiLCIjOTk2MDFiIl0sImZpZWxkQmFja2dyb3VuZCI6ImJsYWNrIiwic2hvd1ZlcnRleEZsYXNoIjpmYWxzZSwic2hvd1ZlcnRleE91dGxpbmUiOmZhbHNlLCJzaG93RnJhY3RhbEZyYW1lcyI6ZmFsc2UsImFsdGVybmF0ZVJvd0NvbG9ycyI6ZmFsc2UsImFsdGVybmF0ZUZyYWN0YWxUaWVycyI6dHJ1ZSwic2VsZWN0ZWRBc3NlbWJseSI6IiIsInN0cm9iZUJpdHMiOmZhbHNlLCJzdHJvYmVQYWludCI6ZmFsc2UsInN0cm9iZU51bWVyYXRvciI6MSwic3Ryb2JlRGVub21pbmF0b3IiOjEsImFsbG93UmVkdWNlZFpvb20iOmZhbHNlLCJwbGFpblJlZHVjZWRab29tIjpmYWxzZSwic2hvd092ZXJ2aWV3IjpmYWxzZSwic2hvd0JpdERpZ2l0cyI6ZmFsc2UsInNob3dCaXRDb250b3VycyI6ZmFsc2UsInNob3dDZWxsQ29udG91cnMiOmZhbHNlLCJzaG93Q29udG91ckZpbGwiOmZhbHNlLCJnaWZGdWxsQ3ljbGUiOmZhbHNlLCJnaWZSYW5nZSI6WzAsNDA5NV0sInZpZGVvR3VpZGVzIjpbXSwiZ2lmQ3JvcCI6eyJlbmFibGVkIjpmYWxzZSwibG9ja2VkIjpmYWxzZSwiYXJlYSI6bnVsbCwiZm9ybWF0IjoiIn0sImNvaW5HaWZDcm9wIjp7ImVuYWJsZWQiOmZhbHNlLCJsb2NrZWQiOmZhbHNlLCJhcmVhIjpudWxsLCJmb3JtYXQiOiIifSwid3JhcCI6ZmFsc2UsIndyYXBZIjpmYWxzZSwiam9pbkxlZnQiOmZhbHNlLCJqb2luUmlnaHQiOmZhbHNlLCJyZXZlcnNlQXRDb250YWN0IjpmYWxzZSwibWFya1JlcGVhdHMiOmZhbHNlLCJwYXR0ZXJuQ29sb3JzIjpmYWxzZSwicGF0dGVybk9ubHkiOmZhbHNlLCJwYXR0ZXJuVHJhbnNpdGlvbnMiOmZhbHNlLCJsYXJnZUFyZWFGaWxsIjpmYWxzZSwic2hvd0ZyYW1lSW5mbyI6ZmFsc2UsInBhdHRlcm5FeGNsdWRlVG9wIjpmYWxzZSwicGF0dGVyblNpZGVDb2x1bW5zIjpmYWxzZSwiYWRqYWNlbnRGaWxsIjpmYWxzZSwic2VhcmNoQXhlcyI6ZmFsc2UsImNvcm5lclBoYXNlcyI6ZmFsc2UsImNvcm5lckdyaWQiOmZhbHNlLCJjb3VudGVyU3RlcCI6ZmFsc2UsInNxdWFyZSI6ZmFsc2UsImNvaW5TcXVhcmUiOmZhbHNlLCJ0cmlhbmdsZU9ubHkiOmZhbHNlLCJ0cmlhbmdsZVNpZGUiOiJib3RoIiwic2luZ2xlTWlkZGxlUm93IjpmYWxzZSwibG93ZXJQYWlyWG9yIjp0cnVlLCJ6ZXJvQm90dG9tVGlwIjpmYWxzZSwiYWx0ZXJuYXRlWG9yIjpmYWxzZSwiYnVpbGRNb2RlIjoieG9yIiwidmVydGV4Um91dGUiOiJsb3dlciIsInZlcnRleEFudGlzdGVwIjpmYWxzZSwidmVydGV4Qm90aFNpZGVzIjpmYWxzZSwiZnJhY3RhbFVwcGVyIjp0cnVlLCJmcmFjdGFsUmhvbWJzIjp0cnVlLCJmcmFjdGFsTGV2ZWwiOjQsImZyYWN0YWxGbGFzaCI6ZmFsc2UsImJ1aWxkQW5kIjpmYWxzZX0sImZyYW1lIjozMDEsImxhcCI6MCwicm91dGVzIjpbW1swLGZhbHNlXV0sW1swLGZhbHNlXV0sW1swLGZhbHNlXV1dLCJjYW1lcmFzIjpbeyJ4IjoxMDYxLjk1ODM0MzUwNTg1OTQsInkiOjQ4Mi45OTk5NjIzMjk4NjQ1LCJzY2FsZSI6MX0seyJ4IjoxMDIzLjUsInkiOjU0NCwic2NhbGUiOm51bGx9XSwic2Nyb2xsVG9wIjowLCJwaGFzZSI6eyJmYWN0b3IiOjAsInBhZ2UiOjF9fQ">Открыть исходную сцену</a>
+    <a href="frame-0301.png">PNG 1/1</a>
+    <a href="data.json">Точные данные</a>
+  </nav>
+  <h1>Фрактальный Маятник</h1>
+  <p class="note">На уровне 4 все подписанные вершины возвращаются через <strong>92 252 160</strong> шагов, а вместе с битовой маской — через <strong>2 952 069 120</strong>. Периоды рассчитаны для всех десяти уровней.</p>
+  <p class="lead">Кадр 301 · XOR · N = 2048 · уровень 4. Как движутся треугольники, через сколько шагов возвращаются их вершины и что при этом происходит с битами.</p>
+  <figure>
+    <a href="frame-0301.png"><img src="frame-0301.png" width="2047" height="1024" alt="Фрактальный Маятник на кадре 301: большой треугольник из шестнадцати чередующихся тёмных и светлых горизонтальных ярусов"></a>
+    <figcaption>Полное поле размером 2047 × 1024 в исходной палитре. На кадре 301 выполнен 300-й шаг движения после первого построения. Сохранённый на странице сдвиг камеры в иллюстрацию не переносился.</figcaption>
+  </figure>
+
+  <h2>Что строится на уровне 4</h2>
+  <p>Исходный треугольник имеет <strong>1024 строки</strong>. Каждое деление оставляет верхнюю, левую нижнюю и правую нижнюю части. После четырёх делений получается <strong>81 треугольник по 64 строки</strong> на 16 ярусах. Верхняя фигура стоит на месте и после первого построения больше не пересчитывается.</p>
+  <p>Ярус <code>k</code> начинается в строке <code>t = k·h</code>, где <code>h</code> — высота одного треугольника. Число фигур на ярусе равно <code>2^popcount(k)</code>: каждая единица в двоичной записи номера даёт выбор левой или правой ветви. Например, на ярусе 7 стоят 8 фигур, на ярусе 8 снова 2, а на ярусе 15 — 16.</p>
+  <p>«Цвет ярусов» инвертирует RGB через один ярус. В этой сцене полосы по 64 строки чередуют <code>#284552</code> / <code>#e1f2ec</code> с <code>#d7baad</code> / <code>#1e0d13</code>. Это свойство изображения. Оно не изменяет биты и периоды движения.</p>
+
+  <h2>Периоды всех уровней</h2>
+  <p>На уровне <code>L</code> треугольник имеет высоту <code>h = 1024 / 2^L</code>. Вершина яруса <code>t &gt; 0</code> ходит по горизонтали от <code>A − t</code> до <code>A + t</code>, где <code>A = 1023</code>. Ход туда и обратно занимает <code>4t</code> шагов. Период всех отмеченных вершин сразу — <code>4h·НОК(1, …, 2^L−1)</code>.</p>
+  <p>Без индивидуальных меток вершины могут вернуться раньше: левая и правая фигуры меняются местами. Для точного периода набора вершин каждой полосы берутся циклические промежутки между фазами развёрнутого хода. Проверка достаточна: число вершин на левом краю за полный ход последовательно читает все фазы. В таблице приведены оба периода.</p>
+  <div class="table" tabindex="0" role="region" aria-label="Периоды десяти уровней">
+    <table>
+      <thead><tr><th scope="col">Уровень</th><th scope="col">Строк в фигуре</th><th scope="col">Фигур</th><th scope="col">Положения без меток</th><th scope="col">Все траектории</th><th scope="col">Биты + траектории</th></tr></thead>
+      <tbody>
+<tr><th scope="row">1</th><td>512</td><td>3</td><td>1 024</td><td>2 048</td><td>524 288</td></tr>
+<tr><th scope="row">2</th><td>256</td><td>9</td><td>3 072</td><td>6 144</td><td>786 432</td></tr>
+<tr><th scope="row">3</th><td>128</td><td>27</td><td>107 520</td><td>215 040</td><td>13 762 560</td></tr>
+<tr data-scene><th scope="row">4</th><td>64</td><td>81</td><td>46 126 080</td><td>92 252 160</td><td>2 952 069 120</td></tr>
+<tr><th scope="row">5</th><td>32</td><td>243</td><td>4 620 913 692 595 200</td><td>9 241 827 385 190 400</td><td>147 869 238 163 046 400</td></tr>
+<tr><th scope="row">6</th><td>16</td><td>729</td><td><span title="18916270145645156280181785600">≈ 1,891 × 10<sup>28</sup></span></td><td><span title="37832540291290312560363571200">≈ 3,783 × 10<sup>28</sup></span></td><td><span title="302660322330322500482908569600">≈ 3,026 × 10<sup>29</sup></span></td></tr>
+<tr><th scope="row">7</th><td>8</td><td>2 187</td><td><span title="106830048727979292635229993635521892340310981504392576000">≈ 1,068 × 10<sup>56</sup></span></td><td><span title="213660097455958585270459987271043784680621963008785152000">≈ 2,136 × 10<sup>56</sup></span></td><td><span title="854640389823834341081839949084175138722487852035140608000">≈ 8,546 × 10<sup>56</sup></span></td></tr>
+<tr><th scope="row">8</th><td>4</td><td>6 561</td><td><span title="66697963227583370686636035007105541401081298035638607399821814766155557503720131741566666258716032341358464000">≈ 6,669 × 10<sup>109</sup></span></td><td><span title="133395926455166741373272070014211082802162596071277214799643629532311115007440263483133332517432064682716928000">≈ 1,333 × 10<sup>110</sup></span></td><td><span title="266791852910333482746544140028422165604325192142554429599287259064622230014880526966266665034864129365433856000">≈ 2,667 × 10<sup>110</sup></span></td></tr>
+<tr><th scope="row">9</th><td>2</td><td>19 683</td><td><span title="75005283133818161819548744805947370569949224593851340503438576307950355200104449316838213453629267096229161086969488716889010587546588168504982124983179313891272912167298911058862141054396520085624230560384465387993961344000">≈ 7,500 × 10<sup>223</sup></span></td><td><span title="150010566267636323639097489611894741139898449187702681006877152615900710400208898633676426907258534192458322173938977433778021175093176337009964249966358627782545824334597822117724282108793040171248461120768930775987922688000">≈ 1,500 × 10<sup>224</sup></span></td><td><span title="150010566267636323639097489611894741139898449187702681006877152615900710400208898633676426907258534192458322173938977433778021175093176337009964249966358627782545824334597822117724282108793040171248461120768930775987922688000">≈ 1,500 × 10<sup>224</sup></span></td></tr>
+<tr><th scope="row">10</th><td>1</td><td>59 049</td><td><span title="15161806181366890704755537519628428221282838501257142250824360639698299050776571382489681778825684381429314058890905101687022024744606800532531764952734582389201393752832486383043169059475949454418063248428056646723694341952991408637386677631205400831455008554143754794994126167401137152222379676492247471515691285702536834646805381995650206229354446213284302569283840180834930263739794772017863585682362821412785936104792844891075228278568320000">≈ 1,516 × 10<sup>445</sup></span></td><td><span title="30323612362733781409511075039256856442565677002514284501648721279396598101553142764979363557651368762858628117781810203374044049489213601065063529905469164778402787505664972766086338118951898908836126496856113293447388683905982817274773355262410801662910017108287509589988252334802274304444759352984494943031382571405073669293610763991300412458708892426568605138567680361669860527479589544035727171364725642825571872209585689782150456557136640000">≈ 3,032 × 10<sup>445</sup></span></td><td><span title="30323612362733781409511075039256856442565677002514284501648721279396598101553142764979363557651368762858628117781810203374044049489213601065063529905469164778402787505664972766086338118951898908836126496856113293447388683905982817274773355262410801662910017108287509589988252334802274304444759352984494943031382571405073669293610763991300412458708892426568605138567680361669860527479589544035727171364725642825571872209585689782150456557136640000">≈ 3,032 × 10<sup>445</sup></span></td></tr>
+</tbody>
+    </table>
+  </div>
+  <p class="note">В таблице минимальные периоды в шагах. Длинные числа показаны округлённо; точные целые значения приведены в <a href="data.json">данных расчёта</a>.</p>
+
+  <h2>Шестнадцать ярусов исходного кадра</h2>
+  <div class="table" tabindex="0" role="region" aria-label="Ярусы четвёртого уровня">
+    <table>
+      <thead><tr><th scope="col">Ярус</th><th scope="col">Верхняя строка, с 0</th><th scope="col">Фигур</th><th scope="col">Положения без меток</th><th scope="col">Одна траектория</th><th scope="col">Биты + траектория</th><th scope="col">Нулей</th><th scope="col">Единиц</th></tr></thead>
+      <tbody>
+<tr><th scope="row">0</th><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1 351</td><td>729</td></tr>
+<tr><th scope="row">1</th><td>64</td><td>2</td><td>128</td><td>256</td><td>8 192</td><td>7 938</td><td>4 350</td></tr>
+<tr><th scope="row">2</th><td>128</td><td>2</td><td>256</td><td>512</td><td>16 384</td><td>16 146</td><td>4 334</td></tr>
+<tr><th scope="row">3</th><td>192</td><td>4</td><td>384</td><td>768</td><td>24 576</td><td>20 650</td><td>8 022</td></tr>
+<tr><th scope="row">4</th><td>256</td><td>2</td><td>512</td><td>1 024</td><td>32 768</td><td>33 308</td><td>3 556</td></tr>
+<tr><th scope="row">5</th><td>320</td><td>4</td><td>640</td><td>1 280</td><td>40 960</td><td>36 402</td><td>8 654</td></tr>
+<tr><th scope="row">6</th><td>384</td><td>4</td><td>768</td><td>1 536</td><td>49 152</td><td>45 694</td><td>7 554</td></tr>
+<tr><th scope="row">7</th><td>448</td><td>8</td><td>896</td><td>1 792</td><td>57 344</td><td>46 316</td><td>15 124</td></tr>
+<tr><th scope="row">8</th><td>512</td><td>2</td><td>1 024</td><td>2 048</td><td>65 536</td><td>56 242</td><td>1 838</td></tr>
+<tr><th scope="row">9</th><td>576</td><td>4</td><td>1 152</td><td>2 304</td><td>73 728</td><td>66 088</td><td>4 280</td></tr>
+<tr><th scope="row">10</th><td>640</td><td>4</td><td>1 280</td><td>2 560</td><td>81 920</td><td>78 248</td><td>4 408</td></tr>
+<tr><th scope="row">11</th><td>704</td><td>8</td><td>1 408</td><td>2 816</td><td>90 112</td><td>83 176</td><td>10 822</td></tr>
+<tr><th scope="row">12</th><td>768</td><td>4</td><td>1 536</td><td>3 072</td><td>98 304</td><td>87 470</td><td>5 394</td></tr>
+<tr><th scope="row">13</th><td>832</td><td>8</td><td>1 664</td><td>3 328</td><td>106 496</td><td>96 048</td><td>12 738</td></tr>
+<tr><th scope="row">14</th><td>896</td><td>8</td><td>1 792</td><td>3 584</td><td>114 688</td><td>106 090</td><td>12 694</td></tr>
+<tr><th scope="row">15</th><td>960</td><td>16</td><td>1 920</td><td>3 840</td><td>122 880</td><td>98 972</td><td>28 004</td></tr>
+</tbody>
+    </table>
+  </div>
+  <p>В кадре 301 880 139 нулей и 132 501 единиц.</p>
+
+  <h2>Почему геометрический возврат не гарантирует тот же рисунок</h2>
+  <p>Ярусы независимы: треугольник пишет только в свои <code>h</code> строк. Движущаяся вершина задаёт родительскую единицу, дальше новая строка вычисляется XOR двух соседей уже обновлённой строки и накапливается XOR в старых битах. Если треугольники одного яруса перекрываются, важен порядок обработки.</p>
+  <p>За первый полный обход заполняются все доступные позиции яруса, и далее маска занятых клеток постоянна. Для битов развёрнутый обход с периодом <code>4t</code> задаёт аффинное преобразование <code>I + D</code> над GF(2). В состоянии учитывается постоянная единица. За обход каждая внутренняя вершина посещается дважды каждой фигурой, крайняя — один раз. На ненулевом ярусе фигур чётное число, поэтому каждый вклад в соседнюю строку сокращается попарно. <code>D</code> сдвигает вклад вниз минимум на две строки. Для высоты <code>h ≥ 2</code> это даёт <code>D^(h/2) = 0</code> и верхнюю границу битового периода <code>4t·h/2</code>.</p>
+  <p>Для степени двойки <code>q</code> имеем <code>(I + D)^q = I + D^q</code>. Скрипт ищет строку, в которой <code>D^q</code> меняет исходное состояние. Такая строка исключает возврат за <code>q</code> обходов. Для всех 16 ярусов уровня 4 проверены их минимальные периоды. На других уровнях достаточно яруса <code>k = 2^(L−1)</code>: его траектория уже несёт наибольший множитель — степень двойки — а его битовый возврат достигает верхней границы. НОК с остальными траекториями даёт точный совместный период уровня. На уровнях 9 и 10 биты возвращаются за один обход. Проверенные строки и границы для прочих отдельных ярусов записаны в <a href="data.json">данные</a>.</p>
+  <p>«Зеркало вниз» отражает рисунок под основанием движущегося треугольника на экране. В состоянии сцены по исходной ссылке зеркала выключены. Включение зеркала меняет вид, а расчёт исходного верхнего поля остаётся тем же.</p>
+
+  <h2>Как воспроизвести</h2>
+  <p>Кадр рассчитан из <a href="scene-url.txt">исходной ссылки</a>. Нижние строки и палитра сверены на том же начальном состоянии. В <a href="study.py">скрипте Python</a> маски строк ускоряют тот же XOR-проход, что и <a href="../../mayatnik/mayatnik-core.js">ядро Маятника</a>. Правила размещения и отражения границ взяты из <a href="../../mayatnik/mayatnik-rhomb-pendulum.js">Ромбомаятника</a>.</p>
+  <p class="break">Сверка кадра с JS-ядром: поярусные количества 0 и 1 и отпечаток FNV-1a <code>5a2c290e</code>. Точный бинарный отпечаток SHA-256 и хеш PNG сохранены в <a href="data.json">данных</a>.</p>
+</main>
+</body>
+</html>

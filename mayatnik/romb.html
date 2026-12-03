@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.211</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.247</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -35,12 +35,15 @@
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=022"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=093"></script>
-  <script defer src="mayatnik-rhomb-zen-layout.js?v=089"></script>
-  <script defer src="../_js/zerkalius-watermark.js?v=009"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=094"></script>
+  <script defer src="mayatnik-rhomb-zen-layout.js?v=093"></script>
+  <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
+  <script defer src="../_js/zerkalius-watermark.js?v=010"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=211"></script>
+  <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
+  <script defer src="mayatnik-rhomb-four-pendulums.js?v=001"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=247"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -140,7 +143,8 @@
     }
     .romb-control-group:has(.romb-route-picker[open]) { z-index: 2; }
     .romb-control-group .gz-hx::before,
-    .romb-control-group .gz-hx:hover::before {
+    .romb-control-group .gz-hx:hover::before,
+    #romb-phase-size::before {
       background: radial-gradient(ellipse at 50% 50%, #10151e 0%, #17202c 42%, #344351 100%);
     }
     .romb-group-title {
@@ -196,6 +200,9 @@
     .romb-route-group { --romb-group-color: #c29bff; }
     .romb-pendulum-route-group { --romb-group-color: #efbd83; }
     .romb-fractal-group { --romb-group-color: #78d9c7; }
+    .romb-assembly-group { --romb-group-color: #a8d7ee; }
+    #romb-assembly-center-options { display:grid; width:var(--gz-w); gap:2px; }
+    #romb-assembly-center-options[hidden] { display:none; }
     .romb-zoom-group { --romb-group-color: #41d6bd; }
     .gz-hx.gz-pair.romb-zoom-switch {
       --left-top: 0px; --left-bottom: 8px; --right-top: 0px; --right-bottom: 8px;
@@ -549,12 +556,33 @@
     #romb-overview[hidden] { display: none; }
     #romb-overview-map {
       position: sticky; top: 8px; height: var(--romb-overview-height, 1px); overflow: hidden;
-      margin-block: 8px; background: var(--romb-field-background, #0b1620); pointer-events: auto; cursor: pointer;
+      width: var(--romb-overview-width, var(--gz-w)); margin-block: 8px; margin-inline-start:auto;
+      background: var(--romb-field-background, #0b1620); pointer-events: auto; cursor: pointer;
+    }
+    #romb-overview:has(#romb-overview-map[data-positioned]) { z-index: 5; }
+    :is(#romb-overview-map, .romb-corner-copy)[data-positioned] {
+      position: fixed; top: var(--romb-placement-top); left: var(--romb-placement-left); margin: 0;
     }
     #romb-overview-map:has(#romb-overview-window[data-dragging]) {
-      position: fixed; top: var(--romb-overview-drag-top); right: var(--page-gutter);
-      width: var(--gz-w); margin: 0;
+      position: fixed; top: var(--romb-overview-drag-top); left: var(--romb-overview-drag-left); margin: 0;
     }
+    #romb-overview-grip {
+      position:absolute; z-index:1; top:0; left:0; max-width:100%; width:20px; height:18px;
+      padding:0; border:1px solid #526979; background:#0b1620; color:#b8e5f1;
+      font:14px/1 "Segoe UI Symbol",sans-serif; cursor:grab; touch-action:none; user-select:none;
+    }
+    #romb-overview-grip:focus-visible { outline:1px solid var(--cyan); outline-offset:-2px; }
+    #romb-overview-map[data-moving] #romb-overview-grip { cursor:grabbing; }
+    .romb-corner-copy {
+      position:absolute; left:var(--romb-copy-left); top:var(--romb-copy-top); z-index:1;
+      box-sizing:border-box; padding:0; border:0; background:transparent;
+      cursor:grab; touch-action:none; user-select:none;
+    }
+    .romb-corner-copy[hidden] { display:none; }
+    .romb-corner-copy[data-positioned] { z-index:3; }
+    .romb-corner-copy[data-moving] { z-index:6; cursor:grabbing; }
+    .romb-corner-copy:focus-visible { z-index:6; outline:2px solid var(--cyan); outline-offset:-2px; }
+    .romb-board .romb-corner-copy canvas { display:block; width:100%; height:100%; image-rendering:pixelated; pointer-events:none; }
     .romb-board #romb-overview-canvas { display: block; width: 100%; height: 100%; }
     #romb-overview-window {
       position: absolute; inset: var(--romb-overview-inset); min-width: 2px; min-height: 2px;
@@ -592,42 +620,137 @@
     .romb-view-modes {
       --romb-mode-size: 44px;
       position: fixed; z-index: 4; right: max(8px, env(safe-area-inset-right));
-      top: max(8px, calc(50% - 2 * var(--romb-mode-size) - 3px));
-      display: flex; flex-direction: column; gap: 2px;
+      top: 50%; transform: translateY(-50%);
+      display: flex; flex-direction: column; gap: 4px;
       pointer-events: none;
     }
     #romb-zoom-readout {
-      position:absolute; right:calc(100% + 6px); transform:translateY(-50%);
-      padding:4px 10px 4px 7px; background:#000; color:#fff; font-size:14px; line-height:18px;
+      position:absolute; right:0; bottom:calc(100% + 4px); min-width:var(--romb-mode-size);
+      box-sizing:border-box; padding:2px 4px; background:#000; color:#83e78f;
+      text-align:center; font-size:14px; line-height:18px; font-variant-numeric:tabular-nums;
       white-space:nowrap; pointer-events:none; user-select:none;
-      clip-path:polygon(0 0,calc(100% - 6px) 0,100% 50%,calc(100% - 6px) 100%,0 100%);
     }
-    #romb-zoom-readout[hidden] { display:none; }
+    #romb-zoom-readout[data-reduced="true"] { top:calc(100% + 4px); bottom:auto; color:#ff7272; }
+    .romb-view-frame-defs { position:absolute; width:0; height:0; }
     .romb-view-mode {
-      --romb-mode-color: #ffd166;
       position: relative; isolation: isolate;
       width: var(--romb-mode-size); height: var(--romb-mode-size); padding: 0; border: 0;
       clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-      background: var(--romb-mode-color); color: var(--romb-mode-color);
-      font: 700 18px/1 "Segoe UI Symbol", sans-serif; cursor: pointer; pointer-events: auto;
+      background: #101a24ed; color: #d4efff;
+      font: 24px/1 system-ui, sans-serif; cursor: pointer; pointer-events: auto;
     }
-    #romb-zen-controls { --romb-mode-color: #91adff; }
-    .romb-view-mode[data-romb-zoom] { --romb-mode-color: var(--cyan); }
-    .romb-view-mode::before {
-      content: ""; position: absolute; z-index: -1; inset: 1px; clip-path: inherit; background: var(--bg);
+    .romb-view-mode[aria-pressed] { font-size:10px; }
+    .romb-view-mode svg {
+      position:absolute; inset:0; width:100%; height:100%; fill:none; stroke:currentColor;
+      stroke-width:1; z-index:-1; pointer-events:none;
     }
-    .romb-view-mode:is(:hover, :focus-visible, [aria-pressed="true"])::before { inset: 2px; }
-    .romb-view-mode[aria-pressed="true"] { color: #fff; }
-    .romb-view-mode[aria-pressed="true"]::before {
-      background: color-mix(in srgb, var(--romb-mode-color) 44%, var(--bg));
-    }
+    .romb-view-mode:is(:hover, :focus-visible, [aria-pressed="true"]) { color:#65d8e1; background:#203844; }
     .romb-zen #romb-board {
       position: fixed; inset: 0; z-index: 100; width: 100%; height: 100%; margin: 0; overflow: hidden;
       display: flex; flex-direction: column;
     }
     .romb-zen #romb-field-stage { flex: 1; min-height: 0; }
     .romb-zen #romb-field { width: 100%; height: 100%; }
+    #romb-board[data-assembly] {
+      --romb-assembly-pixel: 1px;
+      --romb-assembly-divider: calc(2 * var(--romb-assembly-pixel));
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--romb-assembly-divider) minmax(0, 1fr);
+      grid-template-columns: round(down, calc((100% - var(--romb-assembly-divider)) / 2), var(--romb-assembly-pixel))
+        var(--romb-assembly-divider) minmax(0, 1fr);
+    }
+    #romb-board[data-assembly="sides"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr) var(--romb-assembly-divider)) minmax(0, 1fr);
+      --romb-assembly-width: round(down, calc((100% - 2 * var(--romb-assembly-divider)) / 3), var(--romb-assembly-pixel));
+      grid-template-columns: repeat(2, var(--romb-assembly-width) var(--romb-assembly-divider)) minmax(0, 1fr);
+    }
+    .romb-zen #romb-board[data-assembly] { grid-template-rows: minmax(0, 1fr) auto; }
+    [data-assembly] #romb-field-stage { grid-area: 1 / 1; min-width: 0; }
+    [data-assembly="sides"] #romb-field-stage { grid-column: 3; }
+    [data-assembly] #romb-wheel-zone { width: 100%; }
+    [data-assembly] .romb-assembly-divider {
+      background: linear-gradient(to right, #fff 0 var(--romb-assembly-pixel), #000 var(--romb-assembly-pixel) 100%);
+    }
+    #romb-assembly-left { grid-area: 1 / 1; }
+    #romb-assembly-left-divider, #romb-assembly-divider { grid-area: 1 / 2; }
+    #romb-assembly-field { grid-area: 1 / 3; }
+    [data-assembly="sides"] #romb-assembly-divider { grid-column: 4; }
+    [data-assembly="sides"] #romb-assembly-field { grid-column: 5; }
+    [data-assembly] #romb-comparison { grid-column: 1 / -1; }
+    .romb-assembly-field { min-width: 0; min-height: 0; }
+    .romb-assembly-field canvas { display: block; touch-action: pan-y; }
+    .romb-full-height .romb-assembly-field canvas { position: sticky; top: 0; height: min(var(--field-height), max(100vh, 1200px)); }
+    .romb-zen .romb-assembly-field canvas { height: 100%; }
     .romb-zen .romb-comparison { flex: none; max-height: 36dvh; overflow: auto; }
+    #romb-board.romb-side-phases {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: minmax(0, 1fr);
+    }
+    #romb-board.romb-side-phases[data-assembly] {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) var(--romb-assembly-divider) minmax(0, 1fr);
+    }
+    #romb-board.romb-side-phases[data-assembly="sides"] {
+      grid-template-columns: minmax(0, 1fr) var(--romb-assembly-divider) repeat(2, minmax(0, 1fr))
+        var(--romb-assembly-divider) minmax(0, 1fr);
+    }
+    .romb-side-phases #romb-field-stage { grid-area: 1 / 1; min-width: 0; }
+    .romb-side-phases[data-assembly="sides"] #romb-field-stage { grid-column: 3; }
+    :is(.romb-side-phases, .romb-around-phases) #romb-wheel-zone { max-width: 100%; }
+    #romb-board.romb-side-phases #romb-comparison {
+      grid-area: 1 / 2 / 2 / 3; position: sticky; top: 0; align-self: start;
+      display: flex; flex-direction: column; min-width: 0; min-height: 0;
+      height: 100%; max-height: 100dvh; box-sizing: border-box;
+      contain: size; overflow: auto; border-inline-start: 2px solid var(--line);
+    }
+    #romb-board.romb-side-phases[data-assembly="sides"] #romb-comparison { grid-column: 4; }
+    .romb-side-phases[data-assembly] #romb-assembly-divider { grid-column: -3; }
+    .romb-side-phases[data-assembly] #romb-assembly-field { grid-column: -2; }
+    .romb-side-phases .romb-samples { overflow: visible; }
+    .romb-side-phases .romb-samples > :not(summary) { width: auto; }
+    .romb-side-phases #romb-phase-panel { order: -1; }
+    :is(.romb-side-phases, .romb-around-phases) #romb-phase-panel > summary { display: none; }
+    :is(.romb-side-phases, .romb-around-phases) #romb-phase-panel > header {
+      position: sticky; z-index: 1; top: 0; inset-inline-start: 0;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px;
+      padding: 2px; background: var(--gz-bg);
+    }
+    #romb-phase-size { --c: var(--cyan); flex: 0 0 var(--gz-w); color: var(--text); }
+    #romb-phase-size[hidden] { display: none; }
+    #romb-phase-size:is(:hover, :focus-visible, [aria-pressed="true"]) { background: var(--c); }
+    #romb-phase-size:is(:focus-visible, [aria-pressed="true"])::before { inset: 2px; }
+    .romb-side-phases .romb-phase-list {
+      display: grid; grid-template-columns: repeat(var(--phase-columns, 2), max-content);
+      gap: 2px; justify-content: start; align-items: start;
+    }
+    .romb-side-phases .romb-phase-full-size { grid-template-columns: max-content; }
+    :is(.romb-side-phases, .romb-around-phases) .romb-phase-image canvas {
+      display: block; position: absolute; max-width: none; image-rendering: pixelated;
+    }
+    #romb-board.romb-around-phases {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+    .romb-around-phases #romb-field-stage { grid-area: 2 / 2; min-width: 0; }
+    .romb-zen .romb-around-phases .romb-zen-grid { position: fixed; }
+    .romb-around-phases #romb-comparison {
+      grid-area: 1 / 1 / 2 / -1; position: sticky; top: 0; z-index: 2; background: var(--gz-bg);
+    }
+    .romb-around-phases #romb-phase-panel > header { width: auto; justify-content: center; }
+    .romb-around-phases #romb-phase-list { display: none; }
+    .romb-assembly-phase-column[hidden] { display: none; }
+    .romb-around-phases .romb-assembly-phase-column {
+      grid-row: 2; position: sticky; top: 0; align-self: start;
+      display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 2px;
+      height: 100%; max-height: 100dvh; min-width: 0; contain: size;
+    }
+    .romb-around-phases #romb-assembly-phases-left { grid-column: 1; }
+    .romb-around-phases #romb-assembly-phases-right { grid-column: 3; }
+    .romb-assembly-phase-slot {
+      display: flex; flex-direction: column; align-items: safe center; justify-content: safe center;
+      gap: 2px; overflow: auto; color: var(--muted); text-align: center; font: 12px/1.3 monospace;
+    }
+    .romb-assembly-phase-slot figure { flex: none; margin: 0; }
+    .romb-assembly-phase-slot:focus-visible { outline: 1px solid var(--cyan); outline-offset: -1px; }
     .romb-zen-grid {
       --romb-zen-top: max(8px, env(safe-area-inset-top));
       --romb-zen-right: max(8px, env(safe-area-inset-right));
@@ -652,6 +775,8 @@
       position: fixed; display: block; width: var(--gz-w); height: var(--gz-h);
       background: #73deec26; outline: 1px solid var(--cyan); pointer-events: none;
     }
+    .romb-placement-grid { position:fixed; z-index:4; }
+    .romb-placement-grid[data-corner="true"] .romb-zen-drop-cell { outline:2px solid #ffd166; }
     .romb-zen-grid .romb-zen-grab { cursor: grab; touch-action: none; }
     .romb-zen-grid[data-dragging] .romb-zen-grab { cursor: grabbing; }
     .romb-zen-grid .romb-zen-positioned {
@@ -679,7 +804,9 @@
     .romb-zen-top .romb-setting { background: var(--bg); }
     :is(.romb-zen-motion, .romb-zen-display) {
       display: grid; align-self: start; align-content: start; gap: 4px;
-      width: var(--gz-w); max-width: 100%; max-height: 100%; overflow: auto; scrollbar-width: none;
+      width: calc(var(--gz-w) + 10px); max-width: 100%; max-height: 100%;
+      grid-template-columns: minmax(0, var(--gz-w));
+      overflow: auto; scrollbar-width: thin; pointer-events: auto;
     }
     :is(.romb-zen-motion, .romb-zen-display) > * { pointer-events: auto; }
     .romb-zen-motion { grid-area: motion; justify-self: start; }
@@ -744,7 +871,7 @@
     #romb-phase-viewer canvas { display:block; position:absolute; left:0; top:0; max-width:none; image-rendering:pixelated; transform:translate(var(--phase-pan-x, 0px),var(--phase-pan-y, 0px)); }
 
     .romb-hub-scene #romb-overview { inset:auto max(8px,env(safe-area-inset-right)) 56px auto; }
-    .romb-hub-scene #romb-overview-map:not(:has(#romb-overview-window[data-dragging])) { position:relative; top:auto; margin:0; }
+    .romb-hub-scene #romb-overview-map:not([data-positioned], :has(#romb-overview-window[data-dragging])) { position:relative; top:auto; margin-block:0; }
     .romb-hub-zen #romb-hub-scene-controls > :not(#romb-hub-watermark) { display: none !important; }
     #romb-bit-palette { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
     #romb-bit-palette > .gz-half { width:auto; min-width:0; height:100%; gap:2px; text-shadow:none; }
@@ -780,7 +907,17 @@
     }
     #romb-hub-brand-anchor .romb-brand-label {
       display: flex; align-items: center; width: max-content; height: 25.2px;
-      box-sizing: content-box; background: #000; white-space: nowrap;
+      appearance: none; box-sizing: content-box; margin: 0; border: 0;
+      background: #000; color: inherit; font: inherit; white-space: nowrap;
+    }
+    #romb-hub-brand-anchor .romb-brand-label:enabled {
+      cursor: pointer; pointer-events: auto;
+    }
+    #romb-hub-brand-anchor .romb-brand-label:enabled:is(:hover,:focus-visible) {
+      background: #244b60;
+    }
+    #romb-hub-brand-anchor .romb-brand-label:enabled:active {
+      background: #386a7d;
     }
     #romb-hub-brand-left {
       position: absolute; right: 18px; top: 0; height: 36px;
@@ -811,11 +948,37 @@
     #romb-hub-brand-right #romb-speed-value.romb-slider-value-lower {
       top: calc(50% - 18px);
     }
-    #romb-hub-watermark.romb-watermark-hidden .romb-brand-label { visibility: hidden; }
+    .romb-watermark-hidden #romb-hub-watermark .romb-brand-label,
+    .romb-hub-zen .romb-watermark-hidden #romb-hub-watermark { visibility: hidden; }
     .romb-hub-zen #romb-hub-brand-left > .romb-frame-control,
     .romb-hub-zen #romb-hub-brand-right > :not(.romb-brand-label) { visibility: hidden; }
     #romb-hub-brand-right > #romb-frame {
       flex: 0 1 auto; min-width: 0; max-width: clamp(80px, 14vw, 220px); margin: 0;
+    }
+    #romb-hub-watermark.romb-standalone-transport { position:absolute; inset:0; width:auto; height:auto; z-index:6; }
+    .romb-zen:not(.romb-zen-controls) .romb-standalone-transport { display:none; }
+    .romb-zen-watermark { display: none; z-index: 7; }
+    .romb-board .romb-zen-watermark canvas { width: auto; height: auto; }
+    .romb-zen:not(.romb-watermark-hidden) .romb-zen-watermark { display: block; }
+    .romb-zen-controls .romb-zen-watermark[data-branded-transport] { display: none; }
+    @media (max-width:900px) {
+      .romb-standalone-transport #romb-hub-brand-anchor {
+        left:50%!important; bottom:max(1px,env(safe-area-inset-bottom));
+        width:min(680px,calc(100% - 12px)); height:auto; display:grid; align-items:center; gap:2px;
+        grid-template-columns:48px minmax(0,1fr) 36px minmax(0,1fr) 36px 36px;
+        grid-template-areas:"name name play site site site" "frame frame frame frame frame frame"
+                            "step speed speed speed adjacent reset" "info info info info info info";
+      }
+      .romb-standalone-transport :is(#romb-hub-brand-left,#romb-hub-brand-right) { display:contents; }
+      .romb-standalone-transport #romb-hub-brand-left > .romb-frame-control { grid-area:frame; width:100%; }
+      .romb-standalone-transport #romb-hub-brand-left > .romb-brand-label { grid-area:name; justify-self:end; }
+      .romb-standalone-transport #romb-hub-brand-right > .romb-brand-label { grid-area:site; justify-self:start; }
+      .romb-standalone-transport #romb-play { grid-area:play; }
+      .romb-standalone-transport .romb-step-count { grid-area:step; }
+      .romb-standalone-transport #romb-hub-brand-right > .romb-frame-speed { grid-area:speed; width:100%; }
+      .romb-standalone-transport .romb-adjacent-menu { grid-area:adjacent; }
+      .romb-standalone-transport #romb-reset { grid-area:reset; }
+      .romb-standalone-transport #romb-hub-brand-right > #romb-frame { grid-area:info; max-width:none; }
     }
     #romb-frame {
       color: #fff; background: rgba(0, 0, 0, .82); padding: 4px 7px;
@@ -972,21 +1135,24 @@
       grid-column:1; width:48px; height:20px; color:#ffe45e; font-size:0;
       background:transparent; clip-path:none; overflow:visible;
     }
-    .romb-shared-transport #romb-step-plus { grid-row:1; align-self:end; --step-lift:-4px; }
-    .romb-shared-transport #romb-step-minus { grid-row:3; align-self:start; --step-lift:4px; }
+    .romb-shared-transport #romb-step-plus { grid-row:1; align-self:end; }
+    .romb-shared-transport #romb-step-minus { grid-row:3; align-self:start; }
     .romb-shared-transport :is(#romb-step-minus,#romb-step-plus)::before {
-      display:block; inset:auto; left:calc(50% - 11px); width:22px; height:10px;
-      background:currentColor; pointer-events:none; transition:transform 120ms ease;
+      display:block; inset:auto; left:0; width:100%; height:10px;
+      background:currentColor; pointer-events:none; transform:translateY(var(--step-lift,0px)); transition:transform 120ms ease;
     }
     .romb-shared-transport #romb-step-plus::before { bottom:0; clip-path:polygon(50% 0,100% 100%,0 100%); }
     .romb-shared-transport #romb-step-minus::before { top:0; clip-path:polygon(0 0,100% 0,50% 100%); }
     .romb-shared-transport :is(#romb-step-minus,#romb-step-plus)::after { display:none; }
-    .romb-shared-transport :is(#romb-step-minus,#romb-step-plus):enabled:is(:hover,:focus-visible) { color:#fff4ad; }
-    .romb-shared-transport :is(#romb-step-minus,#romb-step-plus):enabled:is(:hover,:focus-visible)::before { transform:translateY(var(--step-lift)); }
+    .romb-shared-transport .romb-step-count:has(#romb-step-plus:enabled:focus-visible) { --step-lift:-4px; }
+    .romb-shared-transport .romb-step-count:has(#romb-step-minus:enabled:focus-visible) { --step-lift:4px; }
+    .romb-shared-transport .romb-step-count:has(#romb-step-plus:enabled:is(:hover,:active)) { --step-lift:-4px; }
+    .romb-shared-transport .romb-step-count:has(#romb-step-minus:enabled:is(:hover,:active)) { --step-lift:4px; }
+    .romb-shared-transport .romb-step-count:has(:is(#romb-step-minus,#romb-step-plus):enabled:is(:hover,:active,:focus-visible)) :is(#romb-step-minus,#romb-step-plus) { color:#fff4ad; }
     .romb-shared-transport .romb-step-count .romb-frame-step { color: #fff; font-size: 26px; }
     .romb-shared-transport .romb-step-count input {
       grid-column:1; grid-row:2; width: 100%; height: 20px; padding: 1px 2px; color: #fff; background: #000;
-      border: 1px solid #eef9ff; box-shadow:0 0 0 1px #000; border-radius: 2px; font-weight: 700;
+      border: 1px solid #eef9ff; box-shadow:0 0 0 1px #000; border-radius: 2px; font-weight: 700; z-index:1;
     }
     .romb-shared-transport .romb-frame-scrubber {
       flex: 1 1 0; min-width: 116px; display:grid;
@@ -1264,13 +1430,6 @@
     .romb-mode-colors .gz-h0 { clip-path:polygon(0 50%,var(--gz-n) 0,calc(100% - 8px) 0,100% 100%,var(--gz-n) 100%); }
     .romb-mode-colors .gz-h1 { clip-path:polygon(0 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,8px 100%); }
     .romb-strobe-group { --romb-group-color:#c5e882; }
-    .romb-strobe-frequency .gz-half { position:relative; isolation:isolate; display:flex; align-items:center; justify-content:center; }
-    .romb-strobe-frequency [data-strobe-toggle] { position:absolute; inset:0; z-index:1; width:100%; height:100%; margin:0; padding:0; border:0; background:transparent; cursor:pointer; }
-    .romb-strobe-frequency input { position:relative; z-index:2; width:38px; padding:0; }
-    .romb-strobe-frequency .gz-half:has([data-strobe-toggle][aria-pressed="true"]) { background:var(--romb-group-color); }
-    .romb-strobe-frequency .gz-half:has([data-strobe-toggle][aria-pressed="true"])::before { inset:2px; }
-    .romb-strobe-frequency .gz-half:has([data-strobe-toggle]:focus-visible) { background:var(--romb-group-color); }
-    .romb-strobe-frequency .gz-half:has([data-strobe-toggle]:active)::before { inset:3px; }
     .romb-strobe-selection { --cyan:var(--romb-group-color); }
     .romb-strobe-paint-inverted :is(#romb-vertex-overlay,#romb-fractal-overlay) { filter:invert(1); }
     .romb-control-group :is(.gz-hx,.gz-half,.gz-nm,.gz-ic,.zgh-head,.zgh-title,input,select,summary,label) { font-size:11px!important; font-weight:400!important; font-synthesis:none; }
@@ -1294,7 +1453,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=138">Инструкция</a>
+      <a href="romb-instruction.html?v=173">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1303,7 +1462,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.211</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.247</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1335,6 +1494,10 @@
             <div class="romb-route-options" role="group" aria-label="Восемь пресетов раскраски"></div>
           </details>
         </div>
+        <button type="button" class="gz-hx" id="romb-row-colors" aria-pressed="false"
+          aria-label="Чередовать цвета по рядам битов" title="Инвертировать цвета в каждом втором ряду битов, начиная со второго">
+          <span class="gz-nm">Цвет рядов</span>
+        </button>
         <button type="button" class="gz-hx" id="romb-mark-repeats" aria-pressed="false" title="Отметить совпадающие блоки в ромбах и копии при склейке" aria-label="Выделить повторы">
           <span class="gz-ic" aria-hidden="true">▦</span><span class="gz-nm">Повторы</span>
         </button>
@@ -1514,15 +1677,13 @@
             <summary class="gz-hx" title="Область раскраски" aria-label="Область раскраски"><span class="gz-nm">По сторонам</span><span class="gz-ic" aria-hidden="true">⌄</span></summary>
             <div class="romb-route-options" role="group" aria-label="Область раскраски"></div>
           </details>
-          <button type="button" class="gz-hx" id="romb-pattern-transitions" aria-pressed="false"
-            aria-controls="romb-transition-palette" title="После основной раскраски находить одинаковые незакрашенные биты зеркально от оси и заливать соседние клетки"
-            aria-label="Раскрасить зеркальные пары после основной раскраски">
-            <span class="gz-nm">Переходы</span>
-          </button>
-          <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-skip-rows" role="group" aria-label="Уровни переходов от центра"
-            title="Число уровней раскраски от центра: 1 — первый, 2 — первые два; 0 — все уровни">
-            <span class="gz-half gz-h0"><span class="gz-nm">Уровни</span></span>
-            <label class="gz-half gz-h1">
+          <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-skip-rows" role="group" aria-label="Переходы и число уровней от центра">
+            <button type="button" class="gz-half gz-h0" id="romb-pattern-transitions" aria-pressed="false"
+              aria-controls="romb-transition-palette" title="После основной раскраски находить одинаковые незакрашенные биты зеркально от оси и заливать соседние клетки"
+              aria-label="Раскрасить зеркальные пары после основной раскраски">
+              <span class="gz-nm">Переходы</span>
+            </button>
+            <label class="gz-half gz-h1" title="Число уровней от центра. 1 — первый, 2 — первые два, 0 — все уровни.">
               <input type="number" id="romb-transition-levels" value="0" min="0" step="1" disabled
                 aria-label="Число уровней раскраски от центра, 0 — все уровни">
             </label>
@@ -1639,13 +1800,17 @@
         <div class="romb-group-title" data-icon="ϟ">Стробоскоп</div>
         <div class="gz-hx gz-pair gz-split romb-step-pair romb-strobe-selection" id="romb-strobe-invert" role="group" aria-label="Инверсия: исходные биты и раскраска">
           <button type="button" class="gz-half gz-h0" id="romb-strobe-bits" aria-pressed="false" aria-controls="romb-field"
-            title="Инвертировать исходные биты 0/1, не затрагивая раскраску" aria-label="Инверсия исходных битов 0/1"><span class="gz-nm">ЧБ</span></button>
+            title="Включить или выключить стробоскоп для базовых цветов битов 0 и 1" aria-label="Стробоскоп для базовых цветов битов 0 и 1"><span class="gz-nm">ЧБ</span></button>
           <button type="button" class="gz-half gz-h1" id="romb-strobe-paint" aria-pressed="false" aria-controls="romb-field"
-            title="Инвертировать только раскраску и заливки" aria-label="Инверсия раскраски"><span class="gz-nm">Цвет</span></button>
+            title="Включить или выключить стробоскоп для раскраски, заливок и цветных контуров" aria-label="Стробоскоп для раскраски"><span class="gz-nm">Цвет</span></button>
         </div>
-        <div id="romb-strobe-frequency" class="romb-strobe-frequency gz-hx gz-pair gz-split romb-exact-range" role="group" aria-label="Инверт: число смен на число кадров">
-          <div class="gz-half gz-h0"><button type="button" id="romb-strobe-toggle-a" data-strobe-toggle aria-pressed="false" title="Включить или выключить инверсию; число в центре редактируется отдельно" aria-label="Включить или выключить стробоскоп"></button><input id="romb-strobe-numerator" type="number" min="1" max="9999" step="1" value="1" title="Число смен инверсии" aria-label="Число смен инверсии"></div>
-          <div class="gz-half gz-h1"><button type="button" id="romb-strobe-toggle-b" data-strobe-toggle aria-pressed="false" title="Включить или выключить инверсию; при 1 кадре мигает также на паузе" aria-label="Включить или выключить стробоскоп"></button><input id="romb-strobe-denominator" type="number" min="1" max="9999" step="1" value="1" title="Число кадров; 1 — мигать также на паузе" aria-label="Число кадров для заданного числа смен"></div>
+        <div id="romb-strobe-frequency" class="gz-hx gz-pair gz-split romb-exact-range" role="group" aria-label="Частота стробоскопа">
+          <label class="gz-half gz-h0" title="Число смен инверсии">
+            <input id="romb-strobe-numerator" type="number" min="1" max="9999" step="1" value="1" aria-label="Число смен инверсии">
+          </label>
+          <label class="gz-half gz-h1" title="Число кадров. При значении 1 стробоскоп работает и на паузе.">
+            <input id="romb-strobe-denominator" type="number" min="1" max="9999" step="1" value="1" aria-label="Число кадров для заданного числа смен">
+          </label>
         </div>
       </div>
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">
@@ -1660,7 +1825,7 @@
             <span class="gz-nm">Вспышка</span>
           </button>
           <button type="button" class="gz-half gz-h1" id="romb-vertex-outline" aria-pressed="false"
-            title="Вспышка рамки: чёрная и белая линии по 1 пикселю, затухание за 1,3 секунды. Можно включить вместе с заливкой." aria-label="Вспышка чёрно-белых рамок">
+            title="Чёрно-белые рамки текущего хода. Держатся до щелчка. Можно включить вместе с цветной вспышкой." aria-label="Чёрно-белые рамки текущего хода">
             <span class="gz-nm">Рамки</span>
           </button>
         </div>
@@ -2040,18 +2205,93 @@
             <span class="gz-nm">Рамки</span>
           </button>
         </div>
+        <button type="button" class="gz-hx" id="romb-fractal-tier-colors" aria-pressed="false" disabled
+          aria-label="Чередовать цвета ярусов фрактала" title="Инвертировать цвета в каждом втором ярусе. Высота яруса равна высоте треугольника выбранного уровня.">
+          <span class="gz-nm">Цвет ярусов</span>
+        </button>
+        <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Зеркало вниз">
+          <button type="button" class="gz-half gz-h0" id="romb-fractal-mirror-fixed" aria-pressed="false" disabled
+            aria-label="Зеркало вниз из кадра 0" title="Показывать неподвижное отражение начальных треугольников кадра 0">
+            <span class="gz-nm">Кадр 0</span>
+          </button>
+          <button type="button" class="gz-half gz-h1" id="romb-fractal-mirror-down" aria-pressed="false" disabled
+            aria-label="Живое зеркало вниз" title="Зеркально отразить треугольники текущего кадра вниз">
+            <span class="gz-nm">Живое</span>
+          </button>
+        </div>
+        <button type="button" class="gz-hx" id="romb-fractal-mirror-rule" disabled aria-label="Операция живого зеркала — Копия"
+          title="Операция живого зеркала между отражённым битом и битом поля под ним на каждом кадре. Нажмите для смены: Копия, XOR, XNOR, AND">
+          <span class="gz-nm">Копия</span>
+        </button>
+      </div>
+      <div class="romb-control-group romb-assembly-group" id="romb-assembly-group" data-romb-group="assemblies"
+        data-romb-zen-move-together role="group" aria-label="Сборки" hidden>
+        <div class="romb-group-title" data-icon="◇">Сборки</div>
+        <button type="button" class="gz-hx" id="romb-assembly-only" aria-pressed="false" disabled aria-controls="romb-field"
+          title="Показывать и записывать только результат выбранной сборки" aria-label="Только сборка">
+          <span class="gz-nm">Только сборка</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-assembly-sides" aria-pressed="false" aria-controls="romb-assembly-left romb-assembly-field"
+          aria-label="Сборка 1 — СтороныЧерёд" data-assembly-help="На нечётных шагах достроить из каждой половины свой ромб. На чётных шагах боковые поля пусты.">
+          <span class="gz-nm">СтороныЧерёд</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-assembly-square" aria-pressed="false" aria-controls="romb-field"
+          aria-label="Сборка 2 — РомбоКвадрат" data-assembly-help="Отразить каждую четверть ромба через её центр и начать ход Маятника с получившегося квадрата">
+          <span class="gz-nm">РомбоКвадрат</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-assembly-center" aria-pressed="false" aria-controls="romb-assembly-center-options romb-assembly-field"
+          aria-label="Сборка 3 — Центр" data-assembly-help="Собрать пять треугольников и выбрать содержимое каждого">
+          <span class="gz-nm">Центръ</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-assembly-four" aria-pressed="false" aria-controls="romb-field romb-assembly-field"
+          aria-label="Маятник из четырёх ромбов" data-assembly-help="Четыре ромба вершинами к центру. У каждого свой ход, общие клетки складываются по XOR.">
+          <span class="gz-nm">Маятникъ</span>
+        </button>
+        <div id="romb-assembly-center-options" role="group" aria-label="Треугольники сборки Центр" hidden>
+          <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-skip-rows" role="group" aria-label="Большой ромб и число уровней">
+            <button type="button" class="gz-half gz-h0" id="romb-center-extend" aria-pressed="false"
+              aria-controls="romb-field romb-assembly-field" aria-label="Достроить Центр до большого ромба"
+              title="Достроить Центр отражениями. Первый уровень — ромб, второй — квадрат, затем формы чередуются.">
+              <span class="gz-nm">Ромб ×</span>
+            </button>
+            <label class="gz-half gz-h1">
+              <input id="romb-center-level" type="number" min="1" max="8" step="1" value="1"
+                aria-label="Число уровней достройки" title="Число уровней достройки от 1 до 8">
+            </label>
+          </div>
+          <button type="button" class="gz-hx" id="romb-center-corners" aria-pressed="false"
+            aria-controls="romb-field romb-assembly-field" aria-label="Четыре угловые выборки сборки Центр"
+            title="Вокруг сборки показать четыре угловые выборки того же кадра вдвое меньшего размера">
+            <span class="gz-nm">4 угла</span>
+          </button>
+          <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Стыки и рамки сборки Центр">
+            <button type="button" class="gz-half gz-h0" id="romb-center-seams" aria-pressed="false"
+              aria-controls="romb-field romb-assembly-field" aria-label="Раскраска стыков треугольников"
+              title="Окрасить биты копий и отражений вдоль общих граней треугольников цветами 0 и 1 из Раскраски">
+              <span class="gz-nm">Стыки</span>
+            </button>
+            <button type="button" class="gz-half gz-h1" id="romb-center-frames" aria-pressed="true"
+              aria-controls="romb-field romb-assembly-field" aria-label="Рамки треугольников сборки Центр"
+              title="Показывать внешние и внутренние контуры сборки и угловых выборок">
+              <span class="gz-nm">Рамки</span>
+            </button>
+          </div>
+        </div>
       </div>
     </fieldset>
     <div id="romb-view-group" class="romb-view-modes" role="group" aria-label="Дзен и масштаб поля">
-      <output id="romb-zoom-readout" role="tooltip" aria-label="Текущий масштаб" hidden></output>
+      <svg class="romb-view-frame-defs" aria-hidden="true"><defs>
+        <path id="romb-view-frame" d="M22 1 43 22 22 43 1 22Z M22 5 39 22 22 39 5 22Z"/>
+      </defs></svg>
+      <output id="romb-zoom-readout" aria-live="off" aria-label="Текущий масштаб">1/1</output>
+      <button type="button" class="romb-view-mode" id="romb-zoom-in" data-romb-zoom="2" aria-controls="romb-field" aria-describedby="romb-zoom-readout"
+        title="Увеличить масштаб на один шаг" aria-label="Увеличить масштаб на один шаг"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">+</span></button>
       <button type="button" class="romb-view-mode" id="romb-zen" aria-pressed="false" aria-controls="romb-board" aria-keyshortcuts="Q"
-        title="Дзен без кнопок. Возврат: Esc, Q или нажатие колёсика." aria-label="Дзен без кнопок"><span aria-hidden="true">◇</span></button>
+        title="Дзен без кнопок. Возврат: Esc, Q или нажатие колёсика." aria-label="Дзен без кнопок"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">Дзен</span></button>
       <button type="button" class="romb-view-mode" id="romb-zen-controls" aria-pressed="false" aria-controls="romb-board"
-        title="Дзен с кнопками. Повторное нажатие возвращает обычный вид." aria-label="Дзен с кнопками"><span aria-hidden="true">▦</span></button>
-      <button type="button" class="romb-view-mode" id="romb-zoom-in" data-romb-zoom="2" aria-controls="romb-field"
-        title="Увеличить масштаб на один шаг" aria-label="Увеличить масштаб на один шаг"><span aria-hidden="true">+</span></button>
-      <button type="button" class="romb-view-mode" id="romb-zoom-out" data-romb-zoom="0.5" aria-controls="romb-field"
-        title="Уменьшить масштаб на один шаг" aria-label="Уменьшить масштаб на один шаг"><span aria-hidden="true">−</span></button>
+        title="Дзен с кнопками. Повторное нажатие возвращает обычный вид." aria-label="Дзен с кнопками"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">▦</span></button>
+      <button type="button" class="romb-view-mode" id="romb-zoom-out" data-romb-zoom="0.5" aria-controls="romb-field" aria-describedby="romb-zoom-readout"
+        title="Уменьшить масштаб на один шаг" aria-label="Уменьшить масштаб на один шаг"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">−</span></button>
     </div>
     <p id="romb-announcement" class="romb-announcement" aria-live="polite"></p>
     <div class="romb-frame-control" id="romb-frame-control">
@@ -2091,6 +2331,10 @@
     </div>
     <p id="romb-cycle-note" class="progress" hidden></p>
     <div class="romb-board" id="romb-board">
+      <div class="romb-assembly-field" id="romb-assembly-left" hidden>
+        <canvas id="romb-assembly-left-canvas" tabindex="0" role="img" aria-label="Ромб из левой половины" aria-describedby="romb-zoom-help"></canvas>
+      </div>
+      <div class="romb-assembly-divider" id="romb-assembly-left-divider" aria-hidden="true" hidden></div>
       <div id="romb-field-stage">
         <canvas id="romb-field" tabindex="0" role="img" aria-label="Битовое поле ромбового Маятника" aria-describedby="romb-frame romb-zoom-help"></canvas>
         <canvas id="romb-vertex-overlay" aria-hidden="true" hidden></canvas>
@@ -2100,12 +2344,18 @@
             <canvas id="romb-overview-canvas" role="img" aria-label="Миникарта поля. Нажмите на точку, чтобы перейти к ней."></canvas>
             <div id="romb-overview-window" role="group" tabindex="0" hidden
               aria-label="Видимая область поля. Перетащите рамку или нажмите стрелки, чтобы переместить поле."></div>
+            <button type="button" id="romb-overview-grip" aria-label="Переместить миникарту"
+              title="Перетащить миникарту по сетке или к углу поля. Alt + стрелки — перемещение, Alt + Home — исходное место."><span aria-hidden="true">✥</span></button>
           </div>
         </div>
         <div id="romb-wheel-zone" aria-hidden="true"></div>
         <button type="button" class="gz-hx" id="romb-zen-exit" aria-keyshortcuts="Escape Q" title="Вернуть меню · Esc или Q" aria-label="Выйти из режима Дзен" hidden>
           <span class="gz-ic" aria-hidden="true">↙</span><span class="gz-nm">Меню</span>
         </button>
+      </div>
+      <div class="romb-assembly-divider" id="romb-assembly-divider" aria-hidden="true" hidden></div>
+      <div class="romb-assembly-field" id="romb-assembly-field" hidden>
+        <canvas id="romb-assembly-canvas" tabindex="0" role="img" aria-label="Поле сборки" aria-describedby="romb-zoom-help"></canvas>
       </div>
       <div class="romb-comparison" id="romb-comparison" hidden>
         <details class="romb-samples romb-disclosure" id="romb-average-panel">
@@ -2114,11 +2364,24 @@
         </details>
         <details class="romb-samples romb-disclosure" id="romb-phase-panel">
           <summary>Все фазы</summary>
-          <header>Фаз <span id="romb-phase-count"></span>
+          <header><span>Фаз <span id="romb-phase-count"></span></span>
+            <button type="button" class="gz-hx" id="romb-phase-size" aria-pressed="false" aria-controls="romb-phase-list"
+              aria-label="Показывать все фазы в размере оригинала 1/1"
+              title="Сразу увеличить все фазы до размера оригинала 1/1. Повторное нажатие возвращает малый масштаб." hidden>
+              <span class="gz-nm">Фазы 1/1</span>
+            </button>
             <label id="romb-phase-pages" hidden>Стр. <input id="romb-phase-page" type="number" min="1" step="1" value="1"></label>
           </header>
           <div class="romb-phase-list" id="romb-phase-list"></div>
         </details>
+      </div>
+      <div class="romb-assembly-phase-column" id="romb-assembly-phases-left" hidden>
+        <div class="romb-assembly-phase-slot" role="group" tabindex="0" aria-label="Фазы сборки слева вверху"></div>
+        <div class="romb-assembly-phase-slot" role="group" tabindex="0" aria-label="Фазы сборки слева внизу"></div>
+      </div>
+      <div class="romb-assembly-phase-column" id="romb-assembly-phases-right" hidden>
+        <div class="romb-assembly-phase-slot" role="group" tabindex="0" aria-label="Фазы сборки справа вверху"></div>
+        <div class="romb-assembly-phase-slot" role="group" tabindex="0" aria-label="Фазы сборки справа внизу"></div>
       </div>
     </div>
     <div id="romb-hub-scene-controls" role="group" aria-label="Управление сценой Ромбового Маятника" hidden>
@@ -2173,7 +2436,7 @@
       </div>
     </div>
     <noscript><p>Для построения поля нужен JavaScript.</p></noscript>
-    <p id="romb-zoom-help" class="hint">Двойной щелчок запускает и приостанавливает анимацию. По умолчанию уменьшение основного поля останавливается на 1/1. Секция «&lt;1/1» разрешает уменьшение дальше. В этом режиме под полем 1/1 появляются полосы «Средний цвет» и «Все фазы». Секция «−» уменьшает само поле на один шаг и показывает масштаб красным. Координаты фаз отсчитываются от нуля. Над полем колесо меняет масштаб в центральной полосе под пультом. По бокам оно прокручивает страницу. В Дзене колесо меняет масштаб по всей ширине поля. Увеличенное поле можно перетаскивать. С клавиатуры работают +, −, 1 для масштаба 1/1 и 0 для вписывания. Q открывает Дзен без кнопок, Esc возвращает меню. Нажатие колёсика переключает виды по циклу от Дзена с кнопками через Дзен без кнопок к обычному виду.</p>
+    <p id="romb-zoom-help" class="hint">Двойной щелчок запускает и приостанавливает анимацию. По умолчанию уменьшение основного поля останавливается на 1/1. Секция «&lt;1/1» показывает малые фазы рядом с оригиналом. Кнопка «Фазы 1/1» сразу увеличивает их до размера оригинала, повторное нажатие возвращает малый масштаб. Секция «−» уменьшает само поле на один шаг и показывает масштаб красным. Координаты фаз отсчитываются от нуля. Над полем колесо меняет масштаб в центральной полосе под пультом. По бокам оно прокручивает страницу. В Дзене колесо меняет масштаб по всей ширине поля. Увеличенное поле можно перетаскивать. С клавиатуры работают +, −, 1 для масштаба 1/1 и 0 для вписывания. Q открывает Дзен без кнопок, Esc возвращает меню. Нажатие колёсика переключает виды по циклу от Дзена с кнопками через Дзен без кнопок к обычному виду.</p>
     <div class="legend" aria-label="Цвета поля">
       <span><i class="one" aria-hidden="true"></i>1</span>
       <span><i class="zero" aria-hidden="true"></i>0</span>
