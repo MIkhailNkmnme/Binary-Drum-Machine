@@ -1,0 +1,192 @@
+"""YouTube API CLI v0.001. Credentials: Windows current-user DPAPI, outside Git."""
+import argparse
+import ctypes
+from ctypes import wintypes
+import hashlib
+import json
+import mimetypes
+import os
+from pathlib import Path
+import sys
+import time
+
+CHANNEL = "UCfSuKG2l-kwR5faL9TsStyg"
+SCOPES = ["https://www.googleapis.com/auth/youtube.upload",
+          "https://www.googleapis.com/auth/youtube.readonly"]
+ROOT = Path(os.environ.get("APPDATA", Path.home())) / "Zerkalius" / "connections" / "youtube"
+
+
+class Blob(ctypes.Structure):
+    _fields_ = [("size", wintypes.DWORD), ("data", ctypes.POINTER(ctypes.c_ubyte))]
+
+
+def protect(data, decrypt=False):
+    if os.name != "nt":
+        raise RuntimeError("This profile requires Windows DPAPI.")
+    buf = ctypes.create_string_buffer(data)
+    source = Blob(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_ubyte)))
+    target = Blob()
+    crypt = ctypes.WinDLL("crypt32", use_last_error=True)
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel.LocalFree.restype = ctypes.c_void_p
+    func = crypt.CryptUnprotectData if decrypt else crypt.CryptProtectData
+    func.argtypes = [ctypes.POINTER(Blob), ctypes.c_void_p, ctypes.c_void_p,
+                     ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(Blob)]
+    func.restype = wintypes.BOOL
+    if not func(ctypes.byref(source), None, None, None, None, 1, ctypes.byref(target)):
+        raise RuntimeError("DPAPI failed; use the original Windows account.")
+    try:
+        return ctypes.string_at(target.data, target.size)
+    finally:
+        kernel.LocalFree(target.data)
+
+
+def save(name, obj):
+    ROOT.mkdir(parents=True, exist_ok=True)
+    path = ROOT / (name + ".dpapi")
+    tmp = path.with_suffix(".tmp")
+    tmp.write_bytes(protect(json.dumps(obj).encode("utf-8")))
+    tmp.replace(path)
+
+
+def load(name):
+    return json.loads(protect((ROOT / (name + ".dpapi")).read_bytes(), True))
+
+
+def credentials():
+    from google.oauth2.credentials import Credentials
+    from google.auth.transport.requests import Request
+    if not (ROOT / "token.dpapi").exists():
+        raise RuntimeError("Google authorization is missing. Run auth.")
+    creds = Credentials.from_authorized_user_info(load("token"), SCOPES)
+    if not creds.has_scopes(SCOPES):
+        raise RuntimeError("Missing scopes. Authorize again.")
+    if not creds.valid:
+        if not creds.refresh_token:
+            raise RuntimeError("Refresh token missing. Authorize again.")
+        creds.refresh(Request())
+        save("token", json.loads(creds.to_json()))
+    return creds
+
+
+def service():
+    from googleapiclient.discovery import build
+    return build("youtube", "v3", credentials=credentials(), cache_discovery=False)
+
+
+def verify_channel(api):
+    items = api.channels().list(part="id,snippet", mine=True).execute().get("items", [])
+    if len(items) != 1 or items[0]["id"] != CHANNEL:
+        raise RuntimeError("Wrong YouTube channel. Authorize the Binary Drum Machine channel.")
+    print("Verified channel:", items[0]["snippet"]["title"], CHANNEL, flush=True)
+
+
+def auth():
+    from google_auth_oauthlib.flow import InstalledAppFlow
+    if not (ROOT / "client.dpapi").exists():
+        raise RuntimeError("Desktop OAuth JSON missing. Run import-client with its local path.")
+    flow = InstalledAppFlow.from_client_config(load("client"), SCOPES,
+                                               autogenerate_code_verifier=True)
+    creds = flow.run_local_server(
+        host="127.0.0.1", port=0, open_browser=False, timeout_seconds=600,
+        authorization_prompt_message="Open this Google authorization URL:\n{url}",
+        success_message="Authorization received. Return to Codex to verify the YouTube channel.",
+        access_type="offline", prompt="consent select_account")
+    if not creds.refresh_token:
+        raise RuntimeError("Google did not return offline access. Authorize again.")
+    # Persist before the channel request, so a disabled API can be enabled and retried.
+    save("token", json.loads(creds.to_json()))
+    verify_channel(service())
+    print("OAuth connected; encrypted credentials saved.")
+
+
+def upload(args):
+    from googleapiclient.http import MediaFileUpload
+    from googleapiclient.errors import HttpError
+    video = args.file.resolve(strict=True)
+    title = args.title.read_text(encoding="utf-8-sig").strip()
+    description = args.description.read_text(encoding="utf-8-sig").strip()
+    if not 1 <= len(title) <= 100 or len(description.encode("utf-8")) > 5000:
+        raise RuntimeError("Invalid title or description length.")
+    with video.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    receipt = "upload-" + digest
+    if (ROOT / (receipt + ".dpapi")).exists():
+        previous = load(receipt)
+        if previous.get("id"):
+            print("Already uploaded: https://youtu.be/" + previous["id"])
+            return
+        raise RuntimeError("An earlier upload was interrupted. Check Studio before retrying; do not duplicate it.")
+    api = service()
+    verify_channel(api)
+    body = {"snippet": {"title": title, "description": description, "categoryId": "28"},
+            "status": {"privacyStatus": args.privacy, "selfDeclaredMadeForKids": False}}
+    request = api.videos().insert(part="snippet,status", body=body,
+        media_body=MediaFileUpload(str(video), mimetype=mimetypes.guess_type(video)[0] or "video/quicktime",
+                                  chunksize=8 * 1024 * 1024, resumable=True))
+    save(receipt, {"state": "started", "sha256": digest, "channel": CHANNEL})
+    result = None
+    failures = 0
+    while result is None:
+        try:
+            progress, result = request.next_chunk(num_retries=3)
+            failures = 0
+            if progress:
+                print(f"Uploaded {progress.progress():.0%}", flush=True)
+        except HttpError as error:
+            if error.resp.status not in (429, 500, 502, 503, 504) or failures >= 6:
+                raise
+            failures += 1
+            time.sleep(min(2 ** failures, 30))
+    save(receipt, {"id": result["id"], "sha256": digest, "channel": CHANNEL,
+                   "privacy": result.get("status", {}).get("privacyStatus")})
+    print("Uploaded: https://youtu.be/" + result["id"])
+    print("Returned visibility:", result.get("status", {}).get("privacyStatus", "unknown"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("status")
+    imp = sub.add_parser("import-client")
+    imp.add_argument("file", type=Path)
+    sub.add_parser("auth")
+    up = sub.add_parser("upload")
+    up.add_argument("--file", type=Path, required=True)
+    up.add_argument("--title", type=Path, required=True)
+    up.add_argument("--description", type=Path, required=True)
+    up.add_argument("--privacy", choices=["public", "unlisted", "private"], default="public")
+    args = parser.parse_args()
+    if args.command == "status":
+        print("Desktop client:", (ROOT / "client.dpapi").exists())
+        print("Google authorization:", (ROOT / "token.dpapi").exists())
+        if (ROOT / "token.dpapi").exists():
+            verify_channel(service())
+    elif args.command == "import-client":
+        config = json.loads(args.file.read_text(encoding="utf-8-sig"))
+        client = config.get("installed", {})
+        if (not client.get("client_id", "").endswith(".apps.googleusercontent.com")
+            or not client.get("client_secret")
+            or client.get("auth_uri") != "https://accounts.google.com/o/oauth2/auth"
+            or client.get("token_uri") != "https://oauth2.googleapis.com/token"):
+            raise RuntimeError("Expected official Google OAuth Desktop JSON.")
+        save("client", config)
+        print("Desktop client imported and encrypted. Original JSON remains at its source.")
+    elif args.command == "auth":
+        auth()
+    else:
+        upload(args)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit("Stopped. No credentials printed.")
+    except Exception as error:
+        # Third-party exception strings may include credential-bearing URLs.
+        print("Operation failed:", type(error).__name__, file=sys.stderr)
+        if isinstance(error, (RuntimeError, FileNotFoundError)):
+            print(str(error) if isinstance(error, RuntimeError) else "Required local file is missing.", file=sys.stderr)
+        sys.exit(1)
