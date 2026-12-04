@@ -1,6 +1,6 @@
 # Фрактальный Маятник · 4096 кадров
 
-Запрос владельца от 1 декабря 2026. Статус: мастер готов и проверен. GitHub Release опубликован; YouTube не загружен: Computer Use остановил управление Chrome, поскольку адрес страницы нельзя было надёжно проверить. Авторизация API отсутствует. Название и описание подготовлены.
+Запрос владельца от 1 декабря 2026. Статус проверен 4 декабря: мастер готов, GitHub Release опубликован. Владелец уже загрузил [ролик на YouTube](https://youtu.be/l5vXlTNBIa4) 1 декабря; API подтвердил открытый доступ и успешную обработку. OAuth канала Binary Drum Machine (Zerkalius) подключён.
 
 - Точная входная ссылка: `source-url.txt`, декодированное состояние: `scene.json`.
 - Сцена Хаба сохраняет кадр1205 из ссылки, N2048, уровень3 и все параметры/цвета. Вход: [Хаб → Фрактал](https://1001100.online/?preset=fractal).
@@ -26,4 +26,8 @@ FFprobe: PNG RGB24,4094×2048,5/1fps,4096кадров,819.200000с,1180144757б�
 
 [PNG RGB MOV без потерь,4094×2048,5fps,4096кадров,1.18GB](https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/fractal-pendulum-4096-2026-12-01/fractal-pendulum-level3-0000-4095-4094x2048-5fps-lossless.mov). GitHub подтвердил uploaded,размер1180144757байт и тот же SHA256.
 
-YouTube **не загружен**: защита Computer Use остановила управление Chrome из-за невозможности надёжно проверить адрес страницы. API/OAuth YouTube не настроен. Для продолжения уже готовы файл, youtube-title.txt и youtube-description.txt; см. youtube-status.json.
+YouTube: [готовая публикация владельца](https://youtu.be/l5vXlTNBIa4), 1 декабря 2026.
+Проверка API 4 декабря: public, processed / succeeded, PT13M40S; имя и размер исходного
+MOV совпадают, PNG4094×2048/5fps. Повторная отправка остановлена. Отдельная попытка
+`MJhd2CuGgDM` осталась незавершённой после ошибки HTTP308; не удалялась.
+Актуальное состояние: youtube-status.json; подключение: [API.md](../API.md).

@@ -1,4 +1,4 @@
-"""YouTube API CLI v0.001. Credentials: Windows current-user DPAPI, outside Git."""
+"""YouTube API CLI v0.002. Per-channel Windows DPAPI profiles, outside Git."""
 import argparse
 import ctypes
 from ctypes import wintypes
@@ -10,10 +10,26 @@ from pathlib import Path
 import sys
 import time
 
-CHANNEL = "UCfSuKG2l-kwR5faL9TsStyg"
+CHANNELS = {
+    "mikhail": {"id": "UClRqXH-ow5WtTR8WXqZwE6w", "title": "Mikhail Nikname", "role": "primary"},
+    "binary": {"id": "UCfSuKG2l-kwR5faL9TsStyg", "title": "Binary Drum Machine (Zerkalius)", "role": "reserve"},
+}
+PROFILE = "binary"
+CHANNEL = CHANNELS[PROFILE]["id"]
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload",
           "https://www.googleapis.com/auth/youtube.readonly"]
 ROOT = Path(os.environ.get("APPDATA", Path.home())) / "Zerkalius" / "connections" / "youtube"
+
+
+def profile_path(name):
+    directory = ROOT if name == "client" else ROOT / "profiles" / PROFILE
+    return directory / (name + ".dpapi")
+
+
+def select_channel(profile):
+    global PROFILE, CHANNEL
+    PROFILE = profile
+    CHANNEL = CHANNELS[profile]["id"]
 
 
 class Blob(ctypes.Structure):
@@ -43,22 +59,22 @@ def protect(data, decrypt=False):
 
 
 def save(name, obj):
-    ROOT.mkdir(parents=True, exist_ok=True)
-    path = ROOT / (name + ".dpapi")
+    path = profile_path(name)
+    path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_bytes(protect(json.dumps(obj).encode("utf-8")))
     tmp.replace(path)
 
 
 def load(name):
-    return json.loads(protect((ROOT / (name + ".dpapi")).read_bytes(), True))
+    return json.loads(protect(profile_path(name).read_bytes(), True))
 
 
 def credentials():
     from google.oauth2.credentials import Credentials
     from google.auth.transport.requests import Request
-    if not (ROOT / "token.dpapi").exists():
-        raise RuntimeError("Google authorization is missing. Run auth.")
+    if not profile_path("token").exists():
+        raise RuntimeError(f"Google authorization is missing. Run auth --channel {PROFILE}.")
     creds = Credentials.from_authorized_user_info(load("token"), SCOPES)
     if not creds.has_scopes(SCOPES):
         raise RuntimeError("Missing scopes. Authorize again.")
@@ -70,15 +86,24 @@ def credentials():
     return creds
 
 
-def service():
-    from googleapiclient.discovery import build
-    return build("youtube", "v3", credentials=credentials(), cache_discovery=False)
+def service(creds=None):
+    from google_auth_httplib2 import AuthorizedHttp
+    from googleapiclient.discovery import build_from_document
+    from googleapiclient.discovery_cache import get_static_doc
+    from googleapiclient.http import build_http
+    document = json.loads(get_static_doc("youtube", "v3"))
+    # Official endpoint; youtube.googleapis.com is unreachable on this network.
+    document["rootUrl"] = "https://www.googleapis.com/"
+    # Keep HTTP 308 available as Resume Incomplete, not an HTTP redirect.
+    transport = build_http()
+    transport.timeout = 60
+    return build_from_document(document, http=AuthorizedHttp(creds or credentials(), http=transport))
 
 
 def verify_channel(api):
     items = api.channels().list(part="id,snippet", mine=True).execute().get("items", [])
     if len(items) != 1 or items[0]["id"] != CHANNEL:
-        raise RuntimeError("Wrong YouTube channel. Authorize the Binary Drum Machine channel.")
+        raise RuntimeError(f"Wrong YouTube channel. Expected {CHANNELS[PROFILE]['title']} ({CHANNEL}). Active profile was not replaced.")
     print("Verified channel:", items[0]["snippet"]["title"], CHANNEL, flush=True)
 
 
@@ -95,10 +120,11 @@ def auth():
         access_type="offline", prompt="consent select_account")
     if not creds.refresh_token:
         raise RuntimeError("Google did not return offline access. Authorize again.")
-    # Persist before the channel request, so a disabled API can be enabled and retried.
+    # Preserve a candidate if the API is disabled, without replacing active access.
+    save("pending-token", json.loads(creds.to_json()))
+    verify_channel(service(creds))
     save("token", json.loads(creds.to_json()))
-    verify_channel(service())
-    print("OAuth connected; encrypted credentials saved.")
+    print(f"OAuth connected for {PROFILE}; encrypted credentials saved.")
 
 
 def upload(args):
@@ -112,7 +138,7 @@ def upload(args):
     with video.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     receipt = "upload-" + digest
-    if (ROOT / (receipt + ".dpapi")).exists():
+    if profile_path(receipt).exists():
         previous = load(receipt)
         if previous.get("id"):
             print("Already uploaded: https://youtu.be/" + previous["id"])
@@ -148,21 +174,29 @@ def upload(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("status")
+    status = sub.add_parser("status")
+    status.add_argument("--channel", choices=CHANNELS)
     imp = sub.add_parser("import-client")
     imp.add_argument("file", type=Path)
-    sub.add_parser("auth")
+    auth_parser = sub.add_parser("auth")
+    auth_parser.add_argument("--channel", choices=CHANNELS, required=True)
     up = sub.add_parser("upload")
+    up.add_argument("--channel", choices=CHANNELS, required=True)
     up.add_argument("--file", type=Path, required=True)
     up.add_argument("--title", type=Path, required=True)
     up.add_argument("--description", type=Path, required=True)
     up.add_argument("--privacy", choices=["public", "unlisted", "private"], default="public")
     args = parser.parse_args()
+    if getattr(args, "channel", None):
+        select_channel(args.channel)
     if args.command == "status":
-        print("Desktop client:", (ROOT / "client.dpapi").exists())
-        print("Google authorization:", (ROOT / "token.dpapi").exists())
-        if (ROOT / "token.dpapi").exists():
-            verify_channel(service())
+        print("Desktop client:", profile_path("client").exists())
+        for profile in [args.channel] if args.channel else CHANNELS:
+            select_channel(profile)
+            print(f"Profile: {profile} ({CHANNELS[profile]['role']})")
+            print("Google authorization:", profile_path("token").exists())
+            if profile_path("token").exists():
+                verify_channel(service())
     elif args.command == "import-client":
         config = json.loads(args.file.read_text(encoding="utf-8-sig"))
         client = config.get("installed", {})

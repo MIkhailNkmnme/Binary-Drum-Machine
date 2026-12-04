@@ -2,6 +2,9 @@
 
 Прямой доступ через YouTube Data API: [настройка OAuth и загрузчик](API.md).
 Локальный профиль шифруется DPAPI вне Git; подключение Google требует подтверждения владельца.
+Две учётки: `mikhail` — основной @MikhailNikname, `binary` — резервный
+@BinaryDrumMachineZerkalius. Для `auth` и `upload` обязателен явный `--channel`;
+токены и квитанции каналов хранятся раздельно.
 Ниже сохранено описание прежнего браузерного способа.
 
 Три скрипта, которыми сделаны публикации 17 ноября 2026. Работают через Selenium и копию профиля
@@ -53,5 +56,6 @@ python tools/youtube/upload_batch.py
 
 ## Каналы
 
-Куда публикуем — см. `../../КАНАЛЫ.md`. Рабочий канал: Binary Drum Machine (Zerkalius),
-`UCfSuKG2l-kwR5faL9TsStyg`.
+Куда публикуем — см. `../../КАНАЛЫ.md`. Основной: Mikhail Nikname,
+`UClRqXH-ow5WtTR8WXqZwE6w`; резервный: Binary Drum Machine (Zerkalius),
+`UCfSuKG2l-kwR5faL9TsStyg`. Перед каждой загрузкой выбирать профиль явно.
