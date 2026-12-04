@@ -1,7 +1,8 @@
 # Инструментарий YouTube
 
 Прямой доступ через YouTube Data API: [настройка OAuth и загрузчик](API.md).
-Локальный профиль шифруется DPAPI вне Git; подключение Google требует подтверждения владельца.
+Учётные данные хранятся вне Git в DPAPI на Windows или Secret Service на Linux.
+Подключение Google требует подтверждения владельца.
 Две учётки: `mikhail` — основной @MikhailNikname, публикации владельцем вручную;
 `binary` — резервный @BinaryDrumMachineZerkalius для ИИ. `auth` и `upload`
 принимают только `--channel binary`; основной аккаунт ИИ не подключает.

@@ -1,4 +1,4 @@
-"""YouTube API CLI v0.003. AI uploads only to the reserve channel; DPAPI outside Git."""
+"""YouTube API CLI v0.004. Reserve channel only; Windows DPAPI or Linux Secret Service."""
 import argparse
 import ctypes
 from ctypes import wintypes
@@ -7,6 +7,7 @@ import json
 import mimetypes
 import os
 from pathlib import Path
+import subprocess
 import sys
 import time
 
@@ -44,7 +45,7 @@ class Blob(ctypes.Structure):
 
 def protect(data, decrypt=False):
     if os.name != "nt":
-        raise RuntimeError("This profile requires Windows DPAPI.")
+        raise RuntimeError("Credential storage is supported on Windows and Linux.")
     buf = ctypes.create_string_buffer(data)
     source = Blob(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_ubyte)))
     target = Blob()
@@ -64,25 +65,57 @@ def protect(data, decrypt=False):
         kernel.LocalFree(target.data)
 
 
+def linux_keyring(operation, name, value=None):
+    profile = "shared" if name == "client" else PROFILE
+    command = ["secret-tool", operation]
+    if operation == "store":
+        command.extend(["--label", f"Zerkalius YouTube ({profile}): {name}"])
+    command.extend(["service", "zerkalius-youtube", "profile", profile, "entry", name])
+    try:
+        result = subprocess.run(command, input=value, capture_output=True)
+    except FileNotFoundError:
+        raise RuntimeError("Install libsecret-tools and use a desktop session with Secret Service.") from None
+    if result.returncode == 0:
+        return result.stdout
+    if operation == "lookup" and result.returncode == 1 and not result.stderr:
+        return None
+    raise RuntimeError("Cannot access the Linux keyring. Run from the desktop session and unlock its keyring.")
+
+
 def save(name, obj):
+    payload = json.dumps(obj).encode("utf-8")
+    if sys.platform.startswith("linux"):
+        linux_keyring("store", name, payload)
+        return
+    encrypted = protect(payload)
     path = profile_path(name)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_bytes(protect(json.dumps(obj).encode("utf-8")))
+    tmp.write_bytes(encrypted)
     tmp.replace(path)
 
 
 def load(name):
-    return json.loads(protect(profile_path(name).read_bytes(), True))
+    if sys.platform.startswith("linux"):
+        payload = linux_keyring("lookup", name)
+        return None if payload is None else json.loads(payload)
+    if os.name != "nt":
+        raise RuntimeError("Credential storage is supported on Windows and Linux.")
+    try:
+        encrypted = profile_path(name).read_bytes()
+    except FileNotFoundError:
+        return None
+    return json.loads(protect(encrypted, True))
 
 
 def credentials():
     require_automation_channel()
     from google.oauth2.credentials import Credentials
     from google.auth.transport.requests import Request
-    if not profile_path("token").exists():
+    token = load("token")
+    if token is None:
         raise RuntimeError(f"Google authorization is missing. Run auth --channel {PROFILE}.")
-    creds = Credentials.from_authorized_user_info(load("token"), SCOPES)
+    creds = Credentials.from_authorized_user_info(token, SCOPES)
     if not creds.has_scopes(SCOPES):
         raise RuntimeError("Missing scopes. Authorize again.")
     if not creds.valid:
@@ -115,22 +148,20 @@ def verify_channel(api):
     print("Verified channel:", items[0]["snippet"]["title"], CHANNEL, flush=True)
 
 
-def auth():
+def auth(open_browser=False):
     require_automation_channel()
-    from google_auth_oauthlib.flow import InstalledAppFlow
-    if not (ROOT / "client.dpapi").exists():
+    client = load("client")
+    if client is None:
         raise RuntimeError("Desktop OAuth JSON missing. Run import-client with its local path.")
-    flow = InstalledAppFlow.from_client_config(load("client"), SCOPES,
-                                               autogenerate_code_verifier=True)
+    from google_auth_oauthlib.flow import InstalledAppFlow
+    flow = InstalledAppFlow.from_client_config(client, SCOPES, autogenerate_code_verifier=True)
     creds = flow.run_local_server(
-        host="127.0.0.1", port=0, open_browser=False, timeout_seconds=600,
+        host="127.0.0.1", port=0, open_browser=open_browser, timeout_seconds=600,
         authorization_prompt_message="Open this Google authorization URL:\n{url}",
         success_message="Authorization received. Return to Codex to verify the YouTube channel.",
         access_type="offline", prompt="consent select_account")
     if not creds.refresh_token:
         raise RuntimeError("Google did not return offline access. Authorize again.")
-    # Preserve a candidate if the API is disabled, without replacing active access.
-    save("pending-token", json.loads(creds.to_json()))
     verify_channel(service(creds))
     save("token", json.loads(creds.to_json()))
     print(f"OAuth connected for {PROFILE}; encrypted credentials saved.")
@@ -148,8 +179,8 @@ def upload(args):
     with video.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     receipt = "upload-" + digest
-    if profile_path(receipt).exists():
-        previous = load(receipt)
+    previous = load(receipt)
+    if previous is not None:
         if previous.get("id"):
             print("Already uploaded: https://youtu.be/" + previous["id"])
             return
@@ -190,6 +221,7 @@ def main():
     imp.add_argument("file", type=Path)
     auth_parser = sub.add_parser("auth")
     auth_parser.add_argument("--channel", choices=[AUTOMATED_PROFILE], required=True)
+    auth_parser.add_argument("--open-browser", action="store_true")
     up = sub.add_parser("upload")
     up.add_argument("--channel", choices=[AUTOMATED_PROFILE], required=True)
     up.add_argument("--file", type=Path, required=True)
@@ -200,15 +232,16 @@ def main():
     if getattr(args, "channel", None):
         select_channel(args.channel)
     if args.command == "status":
-        print("Desktop client:", profile_path("client").exists())
+        print("Desktop client:", load("client") is not None)
         for profile in [args.channel] if args.channel else CHANNELS:
             select_channel(profile)
             print(f"Profile: {profile} ({CHANNELS[profile]['role']})")
             if profile != AUTOMATED_PROFILE:
                 print("Manual publication by owner; AI connection disabled.")
                 continue
-            print("Google authorization:", profile_path("token").exists())
-            if profile_path("token").exists():
+            authorized = load("token") is not None
+            print("Google authorization:", authorized)
+            if authorized:
                 verify_channel(service())
     elif args.command == "import-client":
         config = json.loads(args.file.read_text(encoding="utf-8-sig"))
@@ -221,7 +254,7 @@ def main():
         save("client", config)
         print("Desktop client imported and encrypted. Original JSON remains at its source.")
     elif args.command == "auth":
-        auth()
+        auth(open_browser=args.open_browser)
     else:
         upload(args)
 

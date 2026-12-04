@@ -1,8 +1,8 @@
-# Прямое подключение YouTube API · 0.003
+# Прямое подключение YouTube API · 0.004
 
 Подготовлено 3 декабря 2026. Локальный загрузчик `api.py` работает через официальные
 библиотеки Google, OAuth Desktop с PKCE и loopback `127.0.0.1`, без браузерных cookies.
-Обновлено 4 декабря 2026. Два канала Зеркалиуса принадлежат разным учётным записям:
+Обновлено 4 декабря 2026. Поддерживаются Windows и Linux. У Зеркалиуса два канала:
 
 | Профиль CLI | Роль | Канал | ID |
 |---|---|---|---|
@@ -10,7 +10,7 @@
 | `binary` | Резервный | [@BinaryDrumMachineZerkalius](https://www.youtube.com/@BinaryDrumMachineZerkalius) | `UCfSuKG2l-kwR5faL9TsStyg` |
 
 Уточнение владельца 4 декабря: **ИИ загружает только на резервный `binary`;
-основной `mikhail` владелец ведёт вручную.** Доступ `binary` подтверждён API.
+основной `mikhail` владелец ведёт вручную.** Доступ `binary` на Windows подтверждён API.
 Ожидающий вход `mikhail` отменён, активного токена этого профиля нет.
 Команды `auth` и `upload` принимают только `--channel binary`; прямой вызов
 API/авторизации/загрузки с профилем `mikhail` также блокируется.
@@ -42,6 +42,33 @@ Resume Incomplete; таймаут60с. Автотесты не запускал�
 
 ## Локальная настройка
 
+### Linux
+
+Открой терминал графической сессии. Нужны Python 3.11 или новее, служба
+Secret Service (например GNOME Keyring) и `secret-tool`. На Debian или Ubuntu
+недостающие пакеты можно установить командой:
+
+```bash
+sudo apt install python3-venv libsecret-tools gnome-keyring
+```
+
+Из корня репозитория укажи путь к скачанному JSON существующего Desktop-клиента.
+
+```bash
+youtube_runtime="${XDG_DATA_HOME:-$HOME/.local/share}/Zerkalius/youtube-api-runtime"
+python3 -m venv "$youtube_runtime"
+"$youtube_runtime/bin/python" -m pip install -r tools/youtube/api-requirements.txt
+"$youtube_runtime/bin/python" tools/youtube/api.py import-client "/путь/к/OAuth-клиенту.json"
+"$youtube_runtime/bin/python" -u tools/youtube/api.py auth --channel binary --open-browser
+"$youtube_runtime/bin/python" tools/youtube/api.py status --channel binary
+```
+
+Если хранилище попросит разблокировку, выполни её в диалоге рабочего стола.
+В браузере выбери резервный канал и подтверди доступ. Команда `status` должна
+показать `Verified channel` с ID `UCfSuKG2l-kwR5faL9TsStyg`.
+
+### Windows
+
 В PowerShell из корня репозитория:
 
 ```powershell
@@ -70,18 +97,17 @@ python -m venv "$env:LOCALAPPDATA\Zerkalius\youtube-api-runtime"
 
 ## Где доступ
 
-OAuth-клиент, токены и квитанции отправок зашифрованы Windows DPAPI для текущего
-пользователя: общий OAuth-клиент в `%APPDATA%\Zerkalius\connections\youtube\client.dpapi`,
-токен и квитанции ИИ в `youtube\profiles\binary\`. Пространство `mikhail` зарезервировано,
-подключение и использование его credentials текущим CLI запрещены.
-В Git их нет. Кандидат нового входа сохраняется как pending-token; активный token
-заменяется только после сверки ID. Старые файлы из корня youtube не удаляются и
-после переноса не используются автоматически.
-Профиль доступен другим локальным чатам того же пользователя Windows; на другом ПК
-нужна отдельная авторизация. Исходный скачанный JSON остаётся в Downloads; скрипт
-не удаляет его автоматически. Доступ отзывается в настройках подключений Google.
+На Windows OAuth-клиент, токен и квитанции зашифрованы DPAPI текущего пользователя
+в `%APPDATA%\Zerkalius\connections\youtube`. На Linux они хранятся в Secret Service
+пользователя с атрибутом `service=zerkalius-youtube`. OAuth-клиент общий для CLI,
+токен и квитанции принадлежат профилю `binary`. Новый токен сохраняется только
+после сверки ID канала. Секретов в Git нет.
 
-## Загрузка подготовленного фрактального видео
+На каждом ПК требуется отдельная авторизация. Квитанции загрузок тоже локальны,
+поэтому перед повторной отправкой ролика с другого ПК сверяй его наличие в Studio.
+Скачанный JSON остаётся в исходной папке. Доступ отзывается в настройках подключений Google.
+
+## Загрузка видео
 
 Видимость по правилу канала — public. До запроса отправки сверяется канал. Загрузка
 идёт блоками 8 MiB с повтором временных ошибок и возобновлением в рамках работающего
@@ -90,11 +116,15 @@ OAuth-клиент, токены и квитанции отправок заши
 Печатаются итоговый video ID и возвращённая API видимость; обработка качества YouTube
 может продолжаться после успешной отправки.
 
-```powershell
-& "$env:LOCALAPPDATA\Zerkalius\youtube-api-runtime\Scripts\python.exe" -u tools/youtube/api.py upload --channel binary --file "C:\Users\Mhl\Downloads\fractal-pendulum-4096-5fps\fractal-pendulum-level3-0000-4095-4094x2048-5fps-lossless.mov" --title tools/youtube/fractal-pendulum-2026-12-01/youtube-title.txt --description tools/youtube/fractal-pendulum-2026-12-01/youtube-description.txt --privacy public
+Пример для Linux. В Windows используй Python из окружения PowerShell выше.
+
+```bash
+"$youtube_runtime/bin/python" -u tools/youtube/api.py upload --channel binary \
+  --file "/путь/к/новому-видео.mp4" --title title.txt --description description.txt --privacy public
 ```
 
 Официальные источники:
 [Desktop OAuth](https://developers.google.com/identity/protocols/oauth2/native-app),
 [загрузка видео](https://developers.google.com/youtube/data/guides/uploading_a_video),
-[возобновляемая загрузка](https://developers.google.com/youtube/data/guides/using_resumable_upload_protocol).
+[возобновляемая загрузка](https://developers.google.com/youtube/data/guides/using_resumable_upload_protocol),
+[хранилище Linux](https://manpages.debian.org/trixie/libsecret-tools/secret-tool.1.en.html).
