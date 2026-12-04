@@ -1,4 +1,4 @@
-# Прямое подключение YouTube API · 0.002
+# Прямое подключение YouTube API · 0.003
 
 Подготовлено 3 декабря 2026. Локальный загрузчик `api.py` работает через официальные
 библиотеки Google, OAuth Desktop с PKCE и loopback `127.0.0.1`, без браузерных cookies.
@@ -9,9 +9,12 @@
 | `mikhail` | Основной | [@MikhailNikname](https://www.youtube.com/@MikhailNikname) | `UClRqXH-ow5WtTR8WXqZwE6w` |
 | `binary` | Резервный | [@BinaryDrumMachineZerkalius](https://www.youtube.com/@BinaryDrumMachineZerkalius) | `UCfSuKG2l-kwR5faL9TsStyg` |
 
-Роли подтверждены владельцем 4 декабря. Доступ `binary` подтверждён API; `mikhail`
-подключается отдельно. Команды `auth` и `upload` требуют явный `--channel`.
-Ошибочный выбор Google-канала не заменяет действующий токен другого профиля.
+Уточнение владельца 4 декабря: **ИИ загружает только на резервный `binary`;
+основной `mikhail` владелец ведёт вручную.** Доступ `binary` подтверждён API.
+Ожидающий вход `mikhail` отменён, активного токена этого профиля нет.
+Команды `auth` и `upload` принимают только `--channel binary`; прямой вызов
+API/авторизации/загрузки с профилем `mikhail` также блокируется.
+Ошибочный выбор Google-канала не заменяет действующий токен.
 
 Фрактальный мастер уже опубликован владельцем 1 декабря: [готовое видео](https://youtu.be/l5vXlTNBIa4).
 API подтвердил public, processed / succeeded, длительность PT13M40S, MOV1180144757байт,
@@ -45,8 +48,6 @@ Resume Incomplete; таймаут60с. Автотесты не запускал�
 python -m venv "$env:LOCALAPPDATA\Zerkalius\youtube-api-runtime"
 & "$env:LOCALAPPDATA\Zerkalius\youtube-api-runtime\Scripts\python.exe" -m pip install -r tools/youtube/api-requirements.txt
 & "$env:LOCALAPPDATA\Zerkalius\youtube-api-runtime\Scripts\python.exe" tools/youtube/api.py import-client "C:\Users\Mhl\Downloads\ИМЯ_СКАЧАННОГО_JSON.json"
-& "$env:LOCALAPPDATA\Zerkalius\youtube-api-runtime\Scripts\python.exe" -u tools/youtube/api.py auth --channel mikhail
-# Для другой учётки — отдельный вход:
 & "$env:LOCALAPPDATA\Zerkalius\youtube-api-runtime\Scripts\python.exe" -u tools/youtube/api.py auth --channel binary
 ```
 
@@ -54,15 +55,16 @@ python -m venv "$env:LOCALAPPDATA\Zerkalius\youtube-api-runtime"
 канал выбранного профиля и подтверждает права. Локальный обработчик ждёт 10 минут.
 Запрашиваются `youtube.upload` (загрузка видео) и `youtube.readonly` (чтение данных канала
 для проверки адресата). При другом канале загрузка блокируется. После callback команда
-проверяет точный ID из таблицы. Оба Google-аккаунта должны быть добавлены владельцем
-в Test users проекта `zazerkalius`, если приложение AiLio в Testing.
+проверяет ID резервного канала. Его Google-аккаунт должен быть добавлен владельцем
+в Test users проекта `zazerkalius`, если приложение AiLio в Testing. Основной
+аккаунт для работы ИИ подключать не требуется.
 
 ```powershell
 & "$env:LOCALAPPDATA\Zerkalius\youtube-api-runtime\Scripts\python.exe" tools/youtube/api.py status
 ```
 
 Успех — проверенный ID канала, а не просто наличие файла токена.
-`status` без параметров проверяет оба профиля; `status --channel mikhail` — только основной.
+`status` проверяет резервный и показывает основной как ручной, без обращения к его OAuth.
 В Testing у Google возможен ограниченный срок refresh token; при `invalid_grant`
 повторить авторизацию, не обходить требования Google.
 
@@ -70,7 +72,8 @@ python -m venv "$env:LOCALAPPDATA\Zerkalius\youtube-api-runtime"
 
 OAuth-клиент, токены и квитанции отправок зашифрованы Windows DPAPI для текущего
 пользователя: общий OAuth-клиент в `%APPDATA%\Zerkalius\connections\youtube\client.dpapi`,
-токены и квитанции отдельно в `youtube\profiles\mikhail\` и `youtube\profiles\binary\`.
+токен и квитанции ИИ в `youtube\profiles\binary\`. Пространство `mikhail` зарезервировано,
+подключение и использование его credentials текущим CLI запрещены.
 В Git их нет. Кандидат нового входа сохраняется как pending-token; активный token
 заменяется только после сверки ID. Старые файлы из корня youtube не удаляются и
 после переноса не используются автоматически.

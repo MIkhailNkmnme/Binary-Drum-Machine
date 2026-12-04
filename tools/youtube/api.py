@@ -1,4 +1,4 @@
-"""YouTube API CLI v0.002. Per-channel Windows DPAPI profiles, outside Git."""
+"""YouTube API CLI v0.003. AI uploads only to the reserve channel; DPAPI outside Git."""
 import argparse
 import ctypes
 from ctypes import wintypes
@@ -14,7 +14,8 @@ CHANNELS = {
     "mikhail": {"id": "UClRqXH-ow5WtTR8WXqZwE6w", "title": "Mikhail Nikname", "role": "primary"},
     "binary": {"id": "UCfSuKG2l-kwR5faL9TsStyg", "title": "Binary Drum Machine (Zerkalius)", "role": "reserve"},
 }
-PROFILE = "binary"
+AUTOMATED_PROFILE = "binary"
+PROFILE = AUTOMATED_PROFILE
 CHANNEL = CHANNELS[PROFILE]["id"]
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload",
           "https://www.googleapis.com/auth/youtube.readonly"]
@@ -30,6 +31,11 @@ def select_channel(profile):
     global PROFILE, CHANNEL
     PROFILE = profile
     CHANNEL = CHANNELS[profile]["id"]
+
+
+def require_automation_channel():
+    if PROFILE != AUTOMATED_PROFILE:
+        raise RuntimeError("Mikhail Nikname is managed manually by the owner. AI access is limited to the binary reserve channel.")
 
 
 class Blob(ctypes.Structure):
@@ -71,6 +77,7 @@ def load(name):
 
 
 def credentials():
+    require_automation_channel()
     from google.oauth2.credentials import Credentials
     from google.auth.transport.requests import Request
     if not profile_path("token").exists():
@@ -87,6 +94,7 @@ def credentials():
 
 
 def service(creds=None):
+    require_automation_channel()
     from google_auth_httplib2 import AuthorizedHttp
     from googleapiclient.discovery import build_from_document
     from googleapiclient.discovery_cache import get_static_doc
@@ -108,6 +116,7 @@ def verify_channel(api):
 
 
 def auth():
+    require_automation_channel()
     from google_auth_oauthlib.flow import InstalledAppFlow
     if not (ROOT / "client.dpapi").exists():
         raise RuntimeError("Desktop OAuth JSON missing. Run import-client with its local path.")
@@ -128,6 +137,7 @@ def auth():
 
 
 def upload(args):
+    require_automation_channel()
     from googleapiclient.http import MediaFileUpload
     from googleapiclient.errors import HttpError
     video = args.file.resolve(strict=True)
@@ -179,9 +189,9 @@ def main():
     imp = sub.add_parser("import-client")
     imp.add_argument("file", type=Path)
     auth_parser = sub.add_parser("auth")
-    auth_parser.add_argument("--channel", choices=CHANNELS, required=True)
+    auth_parser.add_argument("--channel", choices=[AUTOMATED_PROFILE], required=True)
     up = sub.add_parser("upload")
-    up.add_argument("--channel", choices=CHANNELS, required=True)
+    up.add_argument("--channel", choices=[AUTOMATED_PROFILE], required=True)
     up.add_argument("--file", type=Path, required=True)
     up.add_argument("--title", type=Path, required=True)
     up.add_argument("--description", type=Path, required=True)
@@ -194,6 +204,9 @@ def main():
         for profile in [args.channel] if args.channel else CHANNELS:
             select_channel(profile)
             print(f"Profile: {profile} ({CHANNELS[profile]['role']})")
+            if profile != AUTOMATED_PROFILE:
+                print("Manual publication by owner; AI connection disabled.")
+                continue
             print("Google authorization:", profile_path("token").exists())
             if profile_path("token").exists():
                 verify_channel(service())
