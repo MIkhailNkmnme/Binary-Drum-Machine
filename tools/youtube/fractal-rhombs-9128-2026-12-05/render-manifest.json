@@ -1,0 +1,108 @@
+{
+  "source": "source-url.txt",
+  "scene": "scene.json",
+  "engineCommit": "e9c18186e6fe2294afb624441547f9064192ad01",
+  "engineSha256": "598f6d834ae94ca1d30f93056f98ca44f7a86f4b764f7eb8c6eae36aaa792121",
+  "firstFrame": 0,
+  "lastFrame": 9128,
+  "frames": 9129,
+  "fps": 7.575757575757576,
+  "durationSeconds": 1205.028,
+  "nativeWidth": 1540,
+  "nativeHeight": 528,
+  "width": 1540,
+  "height": 528,
+  "scale": 1,
+  "interpolation": "nearest neighbour, integer scale",
+  "codec": "lossless H.264 RGB in Matroska",
+  "audio": false,
+  "fieldWidth": 1023,
+  "fieldHeight": 512,
+  "samples": [
+    {
+      "frame": 0,
+      "file": "frame-0000.png",
+      "rgbaSha256": "d927859e85aa0174f4de5c889d775c03e1ee7a1f0e3764ffdfccd7f545aa6e32"
+    },
+    {
+      "frame": 1,
+      "file": "frame-0001.png",
+      "rgbaSha256": "5412e684ea8d1940a912fee3baa7e70ef3da7c4b87bfaf4d2454efaf3ba81a0b"
+    },
+    {
+      "frame": 128,
+      "file": "frame-0128.png",
+      "rgbaSha256": "9976e8dfe011fff98b943611456eb71ac739d2a21761d972a0e0903db366a1f0"
+    },
+    {
+      "frame": 512,
+      "file": "frame-0512.png",
+      "rgbaSha256": "16c45f4c20c74960270876dae2bcb6af3138d189c58107419bfcbff24a43262a"
+    },
+    {
+      "frame": 1364,
+      "file": "frame-1364.png",
+      "rgbaSha256": "b3a576d4624f5bfb134b862795e65decd36a6d3664b6633839df93838f152798"
+    },
+    {
+      "frame": 2048,
+      "file": "frame-2048.png",
+      "rgbaSha256": "1034cce58cd557d08b4bc704eb3a237f66809acf8a67be1444d393c4787f69da"
+    },
+    {
+      "frame": 4096,
+      "file": "frame-4096.png",
+      "rgbaSha256": "e1e19535be2d5b7b0def4b4d08b6e035b17e75c09672f83a145ed12464c5bbf0"
+    },
+    {
+      "frame": 8192,
+      "file": "frame-8192.png",
+      "rgbaSha256": "5cee8b06b52349c0ff1bcaed8a71a27a214326cd69b18e9db8137dcc34cb6df5"
+    },
+    {
+      "frame": 9128,
+      "file": "frame-9128.png",
+      "rgbaSha256": "1d528bd5f7fd162dfb1c61a6917344fe5d354d456bb9a824242cf3933db551d5"
+    }
+  ],
+  "strobeSampling": "State starts; phase floor(frame*numerator/denominator) mod 2. Even 4/1 has no between-frame inversion.",
+  "dependencies": {
+    "jsdom": "26.1.0",
+    "@napi-rs/canvas": "0.1.81"
+  },
+  "ffmpegArguments": [
+    "-hide_banner",
+    "-loglevel",
+    "warning",
+    "-n",
+    "-f",
+    "rawvideo",
+    "-pixel_format",
+    "rgba",
+    "-video_size",
+    "1540x528",
+    "-framerate",
+    "250/33",
+    "-i",
+    "pipe:0",
+    "-an",
+    "-vf",
+    "scale=iw*1:ih*1:flags=neighbor,format=rgb24",
+    "-c:v",
+    "libx264rgb",
+    "-crf",
+    "0",
+    "-preset",
+    "fast",
+    "-threads",
+    "4",
+    "-metadata",
+    "title=Fractal Pendulum · Level 5 Rhombs · Frames 0-9128 · Zerkalius",
+    "-metadata",
+    "comment=Exact field frames 0-9128; 7.575757575757576fps; integer 1x; no audio",
+    "C:\\Users\\Mhl\\Downloads\\fractal-rhombs-9128-2026-12-05\\fractal-rhombs-level5-0000-9128-lossless.mkv"
+  ],
+  "file": "fractal-rhombs-level5-0000-9128-lossless.mkv",
+  "bytes": 2171203399,
+  "renderSeconds": 2870.666
+}

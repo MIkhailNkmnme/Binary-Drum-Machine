@@ -1,0 +1,16 @@
+{
+  "file": "fractal-level8-0000-9128-with-music.mp4",
+  "bytes": 2688639199,
+  "sha256": "d135f148814b621192691366f1ce45f0f4945692734c64b4becbbcca6bb91b57",
+  "frames": 9129,
+  "firstFrame": 0,
+  "lastFrame": 9128,
+  "width": 4094,
+  "height": 2048,
+  "fps": "250/33",
+  "durationSeconds": 1205.028,
+  "audioCodec": "aac",
+  "audioSampleRate": "48000",
+  "audioChannels": 2,
+  "fullDecode": "success"
+}
