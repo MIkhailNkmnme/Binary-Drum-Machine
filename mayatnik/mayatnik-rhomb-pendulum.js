@@ -9412,7 +9412,7 @@
     manualButton.type = "button";
     manualButton.id = "romb-adjacent-manual";
     manualButton.className = "romb-transport-diamond";
-    manualButton.title = "Переключать два соседних кадра вручную";
+    manualButton.title = "Переключать два кадра вручную с выбранным шагом";
     manualButton.setAttribute("aria-label", manualButton.title);
     manualButton.innerHTML = '<span aria-hidden="true"></span>';
     manualButton.addEventListener("click", () => {
@@ -9421,10 +9421,14 @@
       rememberAdjacentFrame();
       const period = cycle?.period || 0;
       const position = (seekTarget ?? frame) + (period ? cycle.lap * period : 0);
-      const previousBase = manualAdjacentBase ?? adjacentLoop?.lower;
-      const samePair = position === previousBase || position === previousBase + 1;
-      const base = samePair ? previousBase : period ? position : Math.min(position, maxFrame - 1);
-      const target = position === base ? base + 1 : base;
+      const count = stepCount();
+      const nextFrame = base => period ? base + count : Math.min(base + count, maxFrame);
+      const previousBase = manualAdjacentBase ?? (count === 1 ? adjacentLoop?.lower : undefined);
+      const samePair = previousBase !== undefined && (position === previousBase || position === nextFrame(previousBase));
+      const atEnd = !period && position === maxFrame;
+      const start = atEnd ? Math.max(0, position - count) : position;
+      const base = samePair ? previousBase : start;
+      const target = position === base ? nextFrame(base) : base;
       const lap = period ? Math.max(0, Math.floor((target - cycle.start) / period)) : 0;
       seek(target - period * lap, lap);
       manualAdjacentBase = base;
