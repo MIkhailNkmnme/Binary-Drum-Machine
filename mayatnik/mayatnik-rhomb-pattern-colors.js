@@ -1,4 +1,4 @@
-/* Раскраска Ромбового Маятника v0.022 */
+/* Раскраска Ромбового Маятника v0.023 */
 (() => {
   "use strict";
 
@@ -21,26 +21,61 @@
     return (colors[index >> 2] >> ((index & 3) * 2)) & 3;
   }
 
-  function create(sourceWidth, H, start = 0, end = sourceWidth,
-      {centerThroughCell = false, centerSideColumns = false} = {}) {
+  function rowAxes(values, width, firstRow = 0, endRow = values.length / width, mask = null) {
+    const axes = [];
+    let found = 0;
+    for (let row = firstRow; row < endRow; row++) {
+      const start = row * width;
+      let count = 0;
+      for (let col = 0; col < width; col++) if (values[start + col] >= 0) count++;
+      if (!count) continue;
+      const kind = count % 2 ? 2 : 1;
+      if (found & kind) continue;
+
+      const upper = Math.floor(count / 2), lower = Math.floor((count - 1) / 2);
+      let occupied = 0, left;
+      for (let col = 0; col < width; col++) {
+        if (values[start + col] < 0) continue;
+        if (occupied === lower) left = col;
+        if (occupied === upper) {
+          axes.push({kind, position: (left + col + 1) / 2, middleBits: [left, col]});
+          break;
+        }
+        occupied++;
+      }
+
+      found |= kind;
+      if (mask === null || (found & mask) === mask) break;
+    }
+    return {primary: axes[0], selected: mask === null ? axes : axes.filter(axis => axis.kind & mask)};
+  }
+
+  function create(sourceWidth, H, start = 0, end = sourceWidth, {centerSideColumns = false} = {}) {
     const W = end - start;
     const marks = new Uint8Array(Math.ceil(W * H / 8));
     let transitionColors, contactMarks, foundAxes = [];
-    // Fractional positions pass through a cell. Integer positions lie on a seam.
-    const centralAxis = centerThroughCell ? sourceWidth / 2 : Math.floor(sourceWidth / 2);
-    const positions = [centralAxis];
-    if (start < 0) positions.push(0);
-    if (end > sourceWidth) positions.push(sourceWidth);
-    const axes = positions.filter(position => position > start && position < end)
-      .map(position => {
+    let axes = [], guideAxes = [];
+    const seams = [];
+    if (start < 0) seams.push({position: 0, kind: 1});
+    if (end > sourceWidth) seams.push({position: sourceWidth, kind: 1});
+
+    function setAxes({primary, selected}) {
+      guideAxes = [...new Set((selected.length ? selected : primary ? [primary] : []).map(axis => axis.position))];
+      axes = selected.concat(seams).map(({position, kind, middleBits}) => {
         const local = position - start;
         const column = Math.floor(local);
-        let seeds;
-        if (Number.isInteger(local)) seeds = [column - 1, column];
-        else if (centerSideColumns && sourceWidth > 2) seeds = [column - 1, column + 1];
-        else seeds = [column];
-        return {position: local, seeds};
-      });
+        const betweenCells = Number.isInteger(local);
+        const seeds = betweenCells ? [column - 1, column]
+          : kind === 1 || (centerSideColumns && sourceWidth > 2) ? [column - 1, column + 1]
+          : [column];
+        // Pattern matching still examines a narrow strip around each axis. The
+        // general fill can also start from the actual pair across a wider gap.
+        const inBounds = seed => seed >= 0 && seed < W;
+        const paintSeeds = kind === 1 && middleBits ? middleBits.map(seed => seed - start) : seeds;
+        return {position: local, seeds:seeds.filter(inBounds), paintSeeds:paintSeeds.filter(inBounds)};
+      }).filter(axis => axis.seeds.length);
+    }
+
     const columns = Int32Array.from({length: W}, (_, x) => (x + start + sourceWidth) % sourceWidth);
     const labels = new Uint32Array(H * maxStride);
     const queue = new Int32Array(labels.length);
@@ -48,7 +83,7 @@
 
     function paintAxes(firstRow) {
       return axes.map(axis => ({x:axis.position-.5, y:firstRow, dx:0, dy:1, nx:1, ny:0,
-        length:H-firstRow, offsets:axis.seeds.map(c => c-axis.position+.5), gap:Number.isInteger(axis.position) ? .5 : 1}))
+        length:H-firstRow, offsets:axis.paintSeeds.map(c => c-axis.position+.5), gap:Number.isInteger(axis.position) ? .5 : 1}))
         .concat(foundAxes.map(axis => ({...axis, nx:axis.dy, ny:-axis.dx,
           offsets:centerSideColumns ? [-1,1] : [0], gap:1})));
     }
@@ -178,7 +213,8 @@
       }
     }
 
-    function update(values, mode = "patterns", firstRow = 0, search = null) {
+    function update(values, mode = "patterns", firstRow = 0, search = null, geometry = rowAxes(values, sourceWidth)) {
+      setAxes(geometry);
       foundAxes = search?.enabled ? window.MayatnikRhombAxisSearch.find(W,H,
         (c,r)=>r<firstRow ? -1 : valueAt(values,c,r),search) : [];
       marks.fill(0);
@@ -362,8 +398,9 @@
       return {has: index => hasMark(filled, index)};
     }
 
-    return {update, axisContactsAfterGaps, symmetricTransitions, unpaintedNeighbours, centralAxis, get foundAxes() {return foundAxes;}};
+    return {update, axisContactsAfterGaps, symmetricTransitions, unpaintedNeighbours,
+      get guideAxes() {return guideAxes;}, get foundAxes() {return foundAxes;}};
   }
 
-  window.MayatnikRhombPatternColors = {create, areaMarked, transitionColor};
+  window.MayatnikRhombPatternColors = {create, rowAxes, areaMarked, transitionColor};
 })();

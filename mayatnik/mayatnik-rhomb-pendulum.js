@@ -240,6 +240,8 @@
   const patternExcludeTopButton = byId("romb-pattern-exclude-top");
   const patternSkipRowsInput = byId("romb-pattern-skip-rows");
   const patternSideColumnsButton = byId("romb-pattern-side-columns");
+  const patternAxisButtons = root.querySelectorAll("[data-romb-color-axis]");
+  let patternAxisMask = null;
   const patternColors = [byId("romb-pattern-zero"), byId("romb-pattern-one")];
   const transitionPaletteBox = byId("romb-transition-palette");
   const transitionLevelsInput = byId("romb-transition-levels");
@@ -726,6 +728,7 @@
     if (typeof saved.patternTransitions !== "boolean") options.patternTransitions = false;
     if (typeof saved.patternExcludeTop !== "boolean") options.patternExcludeTop = false;
     if (typeof saved.patternSideColumns !== "boolean") options.patternSideColumns = false;
+    patternAxisMask = [0, 1, 2, 3].includes(saved.patternAxisMask) ? saved.patternAxisMask : null;
     patternSkipRows = Number.isSafeInteger(saved.patternSkipRows) ? clamp(saved.patternSkipRows, 1, maxFrame) : 1;
     if (patternSkipRowsInput) patternSkipRowsInput.value = patternSkipRows;
     transitionLevels = Number.isSafeInteger(saved.transitionLevels) ? clamp(saved.transitionLevels, 0, maxFrame) : 0;
@@ -769,7 +772,7 @@
       widthFraction: fractions.x, heightFraction: fractions.y,
       jointRoute: jointRoute?.value || "cw", rememberedModes: {...rememberedModes},
       combination: combineMode.value, flipSecond: flipSecond.checked,
-      patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value),
+      patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value), patternAxisMask,
       patternThirdMode, patternFourthMode, patternAxisColor: patternAxisColor.value, patternFourthColor: patternFourthColor.value,
       axisSearch:{...axisSearch}, sequenceSearch:sequenceSearch?.capture(),
       adjacentFillColor: adjacentFillColor.value,
@@ -1288,8 +1291,13 @@
     }
     patternExcludeTopButton?.setAttribute("aria-pressed", String(options.patternExcludeTop));
     if (patternSkipRowsInput) patternSkipRowsInput.disabled = !options.patternColors || !options.patternExcludeTop;
+    const axesMask = patternAxisMask ?? (frame ? rowAxisGeometry().primary?.kind : null) ?? 2;
+    for (const button of patternAxisButtons) {
+      const active = options.patternColors && (axesMask & Number(button.dataset.rombColorAxis));
+      button.setAttribute("aria-pressed", String(Boolean(active)));
+    }
     if (patternSideColumnsButton) {
-      patternSideColumnsButton.disabled = !options.patternColors || field.W % 2 === 0;
+      patternSideColumnsButton.disabled = !options.patternColors || !(axesMask & 2);
       patternSideColumnsButton.setAttribute("aria-pressed", String(options.patternSideColumns && !patternSideColumnsButton.disabled));
     }
     edgeButtons.counterStep.disabled = isVertical() || fractalActive();
@@ -2999,11 +3007,18 @@
     return transition >= 0 ? transition : layers.adjacent?.has(displayIndex) ? adjacentPattern : -1;
   }
 
+  function rowAxisGeometry(source = field, mask = null) {
+    const hasBounds = source === field && firstPaintedRow < endPaintedRow;
+    const first = hasBounds ? Math.max(0, firstPaintedRow) : 0;
+    const end = hasBounds ? Math.min(source.H, endPaintedRow) : source.H;
+    return window.MayatnikRhombPatternColors.rowAxes(source.val, source.W, first, end, mask);
+  }
+
   function createPatternPainter(source = field) {
     const {start, end, origin} = fieldColumns(source.W);
     return window.MayatnikRhombPatternColors.create(
       source.W, source.H, start + origin, end + origin,
-      {centerThroughCell: true, centerSideColumns: options.patternSideColumns}
+      {centerSideColumns: options.patternSideColumns}
     );
   }
 
@@ -3231,7 +3246,7 @@
       layout.fixedMirror = {seed};
     }
     const mirror = layout.fixedMirror;
-    const key = JSON.stringify([options.patternColors, patternArea.value, options.patternSideColumns,
+    const key = JSON.stringify([options.patternColors, patternArea.value, options.patternSideColumns, patternAxisMask,
       options.patternExcludeTop, patternSkipRows, patternThirdMode, options.patternTransitions, transitionLevels]);
     if (mirror.key !== key) {
       mirror.marks = options.patternColors ? updatePatternMarks(createPatternPainter(mirror.seed), mirror.seed, 0) : null;
@@ -3626,7 +3641,8 @@
     const live = source === field;
     const firstRow = options.patternExcludeTop ? Math.min(source.H, paintedTop + patternSkipRows) : 0;
     const mode = patternArea?.value ?? "patterns";
-    const area = painter.update(source.val, mode, firstRow, {...axisSearch,enabled:live && options.searchAxes});
+    const geometry = rowAxisGeometry(source, patternAxisMask);
+    const area = painter.update(source.val, mode, firstRow, {...axisSearch,enabled:live && options.searchAxes}, geometry);
     if(painter===patternPainter && options.searchAxes) axisSearchCount.textContent="Найдено: "+formatter.format(painter.foundAxes.length);
     if(!options.patternColors) return {area:null,axis:null,transitions:null};
     const axis = patternThirdMode ? painter.axisContactsAfterGaps(source.val, firstRow, mode) : null;
@@ -5467,17 +5483,22 @@
       }
       context.stroke();context.restore();
     }
-    const axis = painter?.centralAxis - origin;
-    if (options.patternColors && axis > start && axis < end) {
-      const axisX = x + axis * scale;
-      context.save();
-      // Keep the color of the bit visible under a centered guide at 1/1.
-      if (!Number.isInteger(axis)) context.globalAlpha = 0.28;
-      context.beginPath();
-      context.moveTo(axisX, y);
-      context.lineTo(axisX, y + H * scale);
-      context.stroke();
-      context.restore();
+    if (frame) {
+      const guideAxes = options.patternColors ? painter?.guideAxes : null;
+      const axisPositions = guideAxes?.length ? guideAxes : [rowAxisGeometry().primary?.position];
+      for (const position of axisPositions) {
+        const axis = position - origin;
+        if (!(axis > start && axis < end)) continue;
+        const axisX = x + axis * scale;
+        context.save();
+        // Preserve the bit under an axis that passes through a cell.
+        context.globalAlpha = Number.isInteger(axis) ? 0.72 : 0.36;
+        context.beginPath();
+        context.moveTo(axisX, y);
+        context.lineTo(axisX, y + H * scale);
+        context.stroke();
+        context.restore();
+      }
     }
     context.beginPath();
     if (start < -origin) {
@@ -9038,6 +9059,17 @@
   });
   patternExcludeTopButton?.addEventListener("click", () => {
     options.patternExcludeTop = !options.patternExcludeTop;
+    applyPatternSettings();
+  });
+  for (const button of patternAxisButtons) button.addEventListener("click", () => {
+    const flag = Number(button.dataset.rombColorAxis);
+    if (!options.patternColors) {
+      patternAxisMask = flag;
+      options.patternColors = true;
+    } else {
+      const enabled = patternAxisMask ?? rowAxisGeometry().primary?.kind ?? 2;
+      patternAxisMask = enabled ^ flag;
+    }
     applyPatternSettings();
   });
   patternSideColumnsButton?.addEventListener("click", () => {
