@@ -49,6 +49,13 @@ def finish(folder, ffmpeg, ffprobe):
     assert audio["channels"] == 2 and int(audio["sample_rate"]) == 48000
     assert abs(Fraction(audio["time_base"]) * audio["duration_ts"] - seconds) <= Fraction(1, 48000)
     assert abs(Fraction(probe["format"]["duration"]) - seconds) <= Fraction(1, 1000)
+    packet_data = json.loads(subprocess.check_output([
+        ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries",
+        "packet=pts,duration", "-of", "json", str(movie)
+    ]))
+    timestamps = sorted((packet["pts"], packet["duration"]) for packet in packet_data["packets"])
+    frame_ticks = 1 / (rate * Fraction(video["time_base"]))
+    assert timestamps == [(index * frame_ticks, frame_ticks) for index in range(2048)]
     subprocess.run([
         ffmpeg, "-hide_banner", "-loglevel", "error", "-xerror", "-i", str(movie),
         "-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-"
@@ -62,7 +69,7 @@ def finish(folder, ffmpeg, ffprobe):
         "audio": {"codec": audio["codec_name"], "channels": 2, "sampleRate": 48000,
                   "sourceSamples": score["samples"]},
         "bytes": movie.stat().st_size, "sha256": digest,
-        "fullDecode": "success"
+        "presentationTimeline": "contiguous 224 ms frames", "fullDecode": "success"
     }
     (folder / "verified-manifest.json").write_text(
         json.dumps(verified, indent=2) + "\n", encoding="utf-8")

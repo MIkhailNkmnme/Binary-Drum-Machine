@@ -9,12 +9,13 @@ const {parseArgs} = require('node:util');
 
 const {values: args} = parseArgs({options: {
   runtime: {type: 'string'}, output: {type: 'string'}, ffmpeg: {type: 'string', default: 'ffmpeg'},
-  mode: {type: 'string', default: 'xor'}, count: {type: 'string', default: '2048'}
+  mode: {type: 'string', default: 'xor'}, count: {type: 'string', default: '2048'},
+  prefix: {type: 'string'}, ffprobe: {type: 'string', default: 'ffprobe'}
 }});
 const count = Number(args.count);
 if (!args.runtime || !args.output || !['xor', 'xnor'].includes(args.mode) ||
     !Number.isInteger(count) || count < 1 || count > 2048) {
-  throw new Error('Use --runtime DIRECTORY --output FILE.mp4 [--mode xor|xnor] [--count 1–2048].');
+  throw new Error('Use --runtime DIRECTORY --output FILE.mp4 [--mode xor|xnor] [--count 1–2048] [--prefix FILE.mp4].');
 }
 
 const root = path.resolve(__dirname, '../../..');
@@ -173,7 +174,7 @@ const filmModel = String.raw`
     syncPalette(styles);
     return {
       width, height: depth, bounds, delay, step: stepCount(), field: [field.W, field.H],
-      render(target) {
+      render(target, draw) {
         while (frame < target) advanceFrame();
         if (frame !== target) throw new Error('Unexpected frame ' + frame + ' instead of ' + target);
         const bands = Array.from({length: 8}, () => ({
@@ -192,9 +193,8 @@ const filmModel = String.raw`
           }
           point.previous = bit;
         }
-        job.marks = diagonalMarks();
-        const pixels = exportFramePixels(job);
-        return {pixels, features: {frame, bands}};
+        if (draw) job.marks = diagonalMarks();
+        return {pixels: draw ? exportFramePixels(job) : null, features: {frame, bands}};
       }
     };
   }
@@ -276,12 +276,31 @@ function compose(pixels) {
   }
 }
 
+let prefixFrames = 0;
+let tail = output;
+if (args.prefix) {
+  const prefix = JSON.parse(execFileSync(args.ffprobe, [
+    '-v', 'error', '-show_streams', '-show_format', '-of', 'json', args.prefix
+  ], {encoding: 'utf8'}));
+  const [stream] = prefix.streams;
+  prefixFrames = Number(stream.nb_frames);
+  const expectedTitle = 'Zerkalius · Central triangle · ' + args.mode.toUpperCase();
+  if (prefix.streams.length !== 1 || stream.codec_name !== 'h264' || stream.width !== width ||
+      stream.height !== height || stream.avg_frame_rate !== fpsRational ||
+      prefix.format.tags.title !== expectedTitle ||
+      !Number.isInteger(prefixFrames) || prefixFrames < 1 || prefixFrames >= count) {
+    throw new Error('The partial video does not match the requested output.');
+  }
+  tail = path.join(folder, 'tail-' + path.basename(output));
+  console.log(JSON.stringify({mode: args.mode, prefixFrames, count}));
+}
+
 const ffargs = ['-hide_banner', '-loglevel', 'warning', '-n', '-f', 'rawvideo', '-pixel_format', 'rgba',
   '-video_size', width + 'x' + height, '-framerate', fpsRational, '-i', 'pipe:0', '-an',
   '-vf', 'scale=in_range=full:out_range=limited:out_color_matrix=bt709,format=yuv420p',
   '-colorspace', 'bt709', '-color_trc', 'bt709', '-color_primaries', 'bt709', '-color_range', 'tv',
   '-c:v', 'libx264', '-crf', '14', '-preset', 'veryfast', '-threads', '2', '-movflags', '+faststart',
-  '-metadata', 'title=Zerkalius · Central triangle · ' + args.mode.toUpperCase(), output];
+  '-metadata', 'title=Zerkalius · Central triangle · ' + args.mode.toUpperCase(), tail];
 const encoder = spawn(args.ffmpeg, ffargs, {stdio: ['pipe', 'ignore', 'inherit']});
 const completion = new Promise((resolve, reject) => {
   encoder.on('error', reject);
@@ -300,23 +319,34 @@ const buffer = Buffer.from(outputPixels.buffer);
   try {
     for (let index = 1; index <= count; index++) {
       const frame = index * model.step;
-      const {pixels, features} = model.render(frame);
+      const encoding = index > prefixFrames;
+      const sample = sampleFrames.has(frame);
+      const {pixels, features} = model.render(frame, encoding || sample);
       featureFrames.push(features);
-      compose(pixels);
-      if (sampleFrames.has(frame)) {
+      if (pixels) compose(pixels);
+      if (sample) {
         previewCanvas.getContext('2d').putImageData(new ImageData(rgba, width, height), 0, 0);
         const file = 'frame-' + String(frame).padStart(4, '0') + '.png';
         fs.writeFileSync(path.join(folder, file), previewCanvas.toBuffer('image/png'));
         samples.push({frame, file, rgbaSha256: crypto.createHash('sha256').update(buffer).digest('hex')});
       }
       // Wait until FFmpeg has consumed this buffer before writing the next frame into it.
-      await new Promise((resolve, reject) => encoder.stdin.write(buffer, error => error ? reject(error) : resolve()));
+      if (encoding) {
+        await new Promise((resolve, reject) => encoder.stdin.write(buffer, error => error ? reject(error) : resolve()));
+      }
       if (index <= 2 || index % 128 === 0 || index === count) {
         console.log(JSON.stringify({mode: args.mode, index, frame, count, elapsed: Math.round((Date.now() - started) / 1000)}));
       }
     }
     encoder.stdin.end();
     await completion;
+    if (args.prefix) {
+      const concat = path.join(folder, 'prefix-and-tail.ffconcat');
+      const entries = [path.resolve(args.prefix), tail].map(file => "file '" + file.replaceAll("'", "'\\''") + "'");
+      fs.writeFileSync(concat, entries.join('\n') + '\n');
+      execFileSync(args.ffmpeg, ['-hide_banner', '-loglevel', 'error', '-n', '-f', 'concat', '-safe', '0',
+        '-i', concat, '-c', 'copy', '-movflags', '+faststart', output], {stdio: 'inherit'});
+    }
     fs.writeFileSync(path.join(folder, 'score-features.json'), JSON.stringify({fpsRational, frames: featureFrames}) + '\n');
     const manifest = {
       mode: args.mode, engineCommit, engineSha256: crypto.createHash('sha256').update(engine).digest('hex'),
@@ -326,7 +356,7 @@ const buffer = Buffer.from(outputPixels.buffer);
       mask: 'For row y keep columns center-y through center+y at 1:1',
       sampling: '1024 fixed points inside the native triangle, in eight height bands',
       codec: 'H.264 yuv420p BT.709', samples, sizeBytes: fs.statSync(output).size,
-      secondsElapsed: (Date.now() - started) / 1000,
+      secondsElapsed: (Date.now() - started) / 1000, resumedPrefixFrames: prefixFrames,
     };
     fs.writeFileSync(path.join(folder, 'render-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
     console.log(JSON.stringify({phase: 'complete', mode: args.mode, count, output}));
