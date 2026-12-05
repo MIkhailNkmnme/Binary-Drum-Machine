@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.250 */
+/* Ромбовый Маятник v0.251 */
 (() => {
   "use strict";
 
@@ -158,6 +158,8 @@
   const fractalGroup = byId("romb-fractal-group");
   const fractalUpperButton = byId("romb-fractal-upper");
   const fractalLowerButton = byId("romb-fractal-lower");
+  const fractalLowerRateInput = byId("romb-fractal-lower-rate");
+  let fractalLowerRate = {numerator:1, denominator:1};
   const fractalLevelInput = byId("romb-fractal-level");
   let shownScaleLabel = "1/1", sentScaleLabel = "";
   const fractalTierColorsButton = byId("romb-fractal-tier-colors");
@@ -665,6 +667,7 @@
     options.vertexBothSides = !hubFour && saved.vertexBothSides === true;
     options.fractalUpper = !hubFour && saved.fractalUpper === true;
     options.fractalLower = !hubFour && !hubTriangleFeed && saved.fractalLower === true;
+    fractalLowerRate = normalizeFractalLowerRate(saved.fractalLowerRate) ?? {numerator:1, denominator:1};
     if (options.fractalLower && ["four", "square"].includes(selectedAssembly)) selectedAssembly = "";
     if (selectedAssembly === "sides") {
       if (fractalActive()) selectedAssembly = "";
@@ -734,7 +737,7 @@
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
-      fieldBackground, showVertexFlash, showVertexOutline, alternateRowColors, alternateFractalTiers,
+      fieldBackground, showVertexFlash, showVertexOutline, alternateRowColors, alternateFractalTiers, fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeNumerator, strobeDenominator,
@@ -802,7 +805,7 @@
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges,
       options.triangleOnly, options.triangleSide, options.singleMiddleRow, options.lowerPairXor, options.zeroBottomTip, options.alternateXor,
       options.vertexRoute, options.vertexAntistep, options.vertexBothSides,
-      options.fractalUpper, options.fractalLevel, ...(options.fractalLower ? ["lower"] : [])].join("|");
+      options.fractalUpper, options.fractalLevel, ...(options.fractalLower ? ["lower", fractalLowerRate.numerator, fractalLowerRate.denominator] : [])].join("|");
   }
 
   function fieldLength(rows, factor) {
@@ -1300,6 +1303,7 @@
     if (fractalGroup) {
       fractalUpperButton.setAttribute("aria-pressed", String(options.fractalUpper));
       fractalLowerButton?.setAttribute("aria-pressed", String(options.fractalLower));
+      if (fractalLowerRateInput && document.activeElement !== fractalLowerRateInput) fractalLowerRateInput.value = fractalLowerRateLabel();
       fractalLevelInput.disabled = !fractalActive();
       fractalTierColorsButton.setAttribute("aria-pressed", String(fractalActive() && alternateFractalTiers));
       fractalTierColorsButton.disabled = !fractalActive();
@@ -1891,33 +1895,63 @@
     }
   }
 
+  function normalizeFractalLowerRate(rate) {
+    if (!rate || ![rate.numerator, rate.denominator].every(value => Number.isSafeInteger(value) && value > 0 && value <= 1000000) ||
+        rate.numerator > 64 * rate.denominator) return null;
+    let a = rate.numerator, b = rate.denominator;
+    while (b) [a, b] = [b, a % b];
+    return {numerator:rate.numerator / a, denominator:rate.denominator / a};
+  }
+
+  function parseFractalLowerRate(text) {
+    const value = text.trim().replace(/\s/g, "").replace(",", ".");
+    if (/^\d+\/\d+$/.test(value)) {
+      const [numerator, denominator] = value.split("/").map(Number);
+      return normalizeFractalLowerRate({numerator, denominator});
+    }
+    if (!/^\d+(?:\.\d{1,4})?$/.test(value)) return null;
+    const denominator = 10 ** (value.split(".")[1]?.length ?? 0);
+    return normalizeFractalLowerRate({numerator:Math.round(Number(value) * denominator), denominator});
+  }
+
+  function fractalLowerRateLabel() {
+    return String(fractalLowerRate.numerator) + (fractalLowerRate.denominator === 1 ? "" : "/" + fractalLowerRate.denominator);
+  }
+
+  function fractalLowerSteps(elapsed) {
+    return Math.floor(Math.max(0, elapsed) * fractalLowerRate.numerator / fractalLowerRate.denominator);
+  }
+
   function fractalGapRadius(height, elapsed) {
     // Two rows per step keep the tip on the same checkerboard lattice.
     return height - 1 - 2 * MayatnikEdgeFlow.mapColumn(elapsed, (height + 1) / 2, true);
   }
 
   function fractalGapPolygon({center, top, height}, elapsed) {
-    const count = fractalGapRadius(height, elapsed) + 1;
+    const count = fractalGapRadius(height, fractalLowerSteps(elapsed)) + 1;
     const tip = center + 0.5, radius = count - 0.5;
     return [[tip - radius, top], [tip + radius, top], [tip, top + count]];
   }
 
   function advanceFractalGaps({gaps}, mode) {
     const {W, val} = field;
-    for (const {center, top, height} of gaps) {
-      const radius = fractalGapRadius(height, frame);
-      const tip = top + radius;
-      const apex = tip * W + center;
-      if (val[apex] < 0) val[apex] = 1;
-      for (let distance = 1; distance <= radius; distance++) {
-        const row = (tip - distance) * W, parent = row + W;
-        const left = center - distance, right = center + distance;
-        for (let col = left; col <= right; col += 2) {
-          // Use the unit seed at the tip and read only parents inside this pass.
-          const bit = distance === 1 ? 1
-            : (col > left && val[parent + col - 1] === 1) ^ (col < right && val[parent + col + 1] === 1);
-          const index = row + col;
-          val[index] = MAYATNIK.accumulateBit(val[index], bit, mode);
+    // Held frames neither move the lower figures nor accumulate XOR again.
+    for (let step = fractalLowerSteps(frame - 1) + 1, last = fractalLowerSteps(frame); step <= last; step++) {
+      for (const {center, top, height} of gaps) {
+        const radius = fractalGapRadius(height, step);
+        const tip = top + radius;
+        const apex = tip * W + center;
+        if (val[apex] < 0) val[apex] = 1;
+        for (let distance = 1; distance <= radius; distance++) {
+          const row = (tip - distance) * W, parent = row + W;
+          const left = center - distance, right = center + distance;
+          for (let col = left; col <= right; col += 2) {
+            // Use the unit seed at the tip and read only parents inside this pass.
+            const bit = distance === 1 ? 1
+              : (col > left && val[parent + col - 1] === 1) ^ (col < right && val[parent + col + 1] === 1);
+            const index = row + col;
+            val[index] = MAYATNIK.accumulateBit(val[index], bit, mode);
+          }
         }
       }
     }
@@ -4694,7 +4728,8 @@
         }
         for (const gap of gaps) {
           const points = normalize(fractalGapPolygon(gap, frame - 1));
-          shapes.push({points, outlinePoints:points, side:Number(gap.center >= depth - 1)});
+          const moved = frame === 1 || fractalLowerSteps(frame - 1) !== fractalLowerSteps(frame - 2);
+          shapes.push({points, outlinePoints:points, side:Number(gap.center >= depth - 1), flash:moved});
         }
       } else shapes = sourceRhombs(false).map((point, index) => ({
         points:normalize(outlinePolygon(point)),
@@ -4707,7 +4742,8 @@
       if (flash) {
         if (frame < vertexFlashFrame) vertexFlashes = [];
         vertexFlashFrame = frame;
-        vertexFlashes.push({time:performance.now(), shapes});
+        const flashShapes = shapes.filter(shape => shape.flash !== false);
+        if (flashShapes.length) vertexFlashes.push({time:performance.now(), shapes:flashShapes});
         vertexFlashes = vertexFlashes.slice(-64);
       }
     }
@@ -6371,7 +6407,8 @@
       }
       if (options.fractalLower) {
         layout.gapHeights ??= [...new Set(layout.gaps.map(gap => gap.height))];
-        for (const height of layout.gapHeights) phases.push(elapsed % Math.max(1, height - 1));
+        phases.push((elapsed * fractalLowerRate.numerator) % fractalLowerRate.denominator);
+        for (const height of layout.gapHeights) phases.push(fractalLowerSteps(elapsed) % Math.max(1, height - 1));
       }
       // Each band or gap size has its own bounce period.
       return phases.join("/");
@@ -6700,7 +6737,7 @@
   }
 
   function validateFrameSettings(settings) {
-    if (settings) settings = {fractalRhombs: false, fractalLower: false, adjacentFill: false, searchAxes:false, cornerPhases:false, cornerGrid:false, ...settings};
+    if (settings) settings = {fractalRhombs: false, fractalLower: false, fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, searchAxes:false, cornerPhases:false, cornerGrid:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !validFraction(settings.widthFraction) || !validFraction(settings.heightFraction) ||
@@ -6709,6 +6746,7 @@
         !Object.hasOwn(routeNames, settings.jointRoute) || !Object.hasOwn(vertexOrders, settings.vertexRoute) ||
         !["both", "left", "right"].includes(settings.triangleSide) || !["xor", "xnor", "or", "and"].includes(settings.buildMode) ||
         !Number.isSafeInteger(settings.fractalLevel) || settings.fractalLevel < 1 || settings.fractalLevel > 10 ||
+        !normalizeFractalLowerRate(settings.fractalLowerRate) ||
         Object.keys(options).some(key => typeof options[key] === "boolean" && typeof settings[key] !== "boolean")) {
       throw new Error("Повреждены настройки поля опорного кадра.");
     }
@@ -8321,6 +8359,32 @@
       } else if (!fractalActive() && usesTriangleAssembly()) options.triangleOnly = true;
       save();
       reset();
+    });
+  }
+  if (fractalLowerRateInput) {
+    bindNativePickerPause(fractalLowerRateInput);
+    fractalLowerRateInput.addEventListener("input", () => fractalLowerRateInput.setCustomValidity(""));
+    fractalLowerRateInput.addEventListener("change", () => {
+      const rate = parseFractalLowerRate(fractalLowerRateInput.value);
+      if (!rate) {
+        fractalLowerRateInput.setCustomValidity("Введите положительное число или дробь, например 1, 1/2, 1/3. Максимум 64 шага за кадр.");
+        fractalLowerRateInput.reportValidity();
+        return;
+      }
+      fractalLowerRateInput.setCustomValidity("");
+      const changed = rate.numerator !== fractalLowerRate.numerator || rate.denominator !== fractalLowerRate.denominator;
+      fractalLowerRate = rate;
+      fractalLowerRateInput.value = fractalLowerRateLabel();
+      if (changed) { save(); if (options.fractalLower) reset(); else syncEdgeButtons(); }
+    });
+    fractalLowerRateInput.addEventListener("keydown", event => {
+      if (event.key === "Enter") { event.preventDefault(); fractalLowerRateInput.blur(); }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        fractalLowerRateInput.value = fractalLowerRateLabel();
+        fractalLowerRateInput.setCustomValidity("");
+        fractalLowerRateInput.blur();
+      }
     });
   }
   if (fractalLevelInput) {
