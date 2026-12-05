@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.256</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.257</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -30,7 +30,8 @@
   <script defer src="mayatnik-rhomb-area-fill.js?v=005"></script>
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=001"></script>
+  <script defer src="../_js/initial-rows.js"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=002"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=004"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=022"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
@@ -43,15 +44,19 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=256"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=257"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
     .romb-sequence-dialog p { max-width:65ch; font-size:16px; }
-    #romb-sequence-text { box-sizing:border-box; width:100%; resize:vertical; background:#080f16; color:#e1f2ec; font:16px/1.4 monospace; }
+    .romb-sequence-input { position:relative; background:#080f16; }
+    #romb-sequence-text, #romb-sequence-highlight { box-sizing:border-box; margin:0; padding:6px; border:1px solid transparent; font:16px/1.4 monospace; white-space:pre; tab-size:8; }
+    #romb-sequence-text { display:block; position:relative; width:100%; resize:vertical; background:transparent; border-color:var(--romb-border); color:#e1f2ec; }
+    #romb-sequence-highlight { position:absolute; inset:0; overflow:hidden; scrollbar-gutter:stable; color:transparent; pointer-events:none; }
+    .romb-sequence-found-source { background:#6b5011; box-shadow:-2px 0 #ffdf3a; }
     .romb-sequence-actions { display:flex; flex-wrap:wrap; gap:2px; }
     .romb-sequence-hit { display:flex; align-items:center; gap:10px; margin-top:2px; }
-    .romb-sequence-hit code { min-width:0; overflow-wrap:anywhere; font-size:16px; }
+    .romb-sequence-hit code { min-width:0; overflow-wrap:anywhere; font-size:16px; color:#ffdf3a; }
     #rhomb-pendulum .romb-sequence-dialog button { flex:0 0 var(--gz-w); width:var(--gz-w); height:var(--gz-h); }
     #romb-sequence-error { color:#ffb6a1; }
     main {
@@ -1456,7 +1461,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=182">Инструкция</a>
+      <a href="romb-instruction.html?v=183">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1465,7 +1470,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.256</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.257</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1777,8 +1782,8 @@
         <button type="button" class="gz-hx" data-sequence-option="rowReverseMask" aria-pressed="false" title="Различия строки с её реверсом подходят к любому биту; пустая клетка совпадением не считается"><span class="gz-nm">Пустоты реверса</span></button>
         <button type="button" class="gz-hx" data-sequence-option="skipSpaces" aria-pressed="false" title="Пропускать пустые клетки внутри одной прямой линии, без соединения разных линий и краёв"><span class="gz-nm">Без пробелов</span></button>
         <button type="button" class="gz-hx" data-sequence-option="dense" aria-pressed="false" title="Читать соседние клетки рядов и столбцов. Выключено — две шахматные решётки с шагом через клетку, как в обычном Маятнике; диагонали всегда идут по соседним диагональным клеткам"><span class="gz-nm">Соседние клетки</span></button>
-        <button type="button" class="gz-hx" data-sequence-option="everyFrame" aria-pressed="false" title="Искать также во время воспроизведения. При быстром ходе промежуточные кадры могут быть пропущены; находки относятся только к указанному кадру"><span class="gz-nm">Каждый кадр</span></button>
-        <button type="button" class="gz-hx" id="romb-sequence-again" title="Остановить воспроизведение и заново искать все строки на текущем кадре"><span class="gz-ic" aria-hidden="true">↻</span><span class="gz-nm">Заново</span></button>
+        <button type="button" class="gz-hx" data-sequence-option="everyFrame" aria-pressed="false" title="Продолжать поиск во время воспроизведения. При быстром ходе промежуточные кадры могут пропускаться"><span class="gz-nm">Каждый кадр</span></button>
+        <button type="button" class="gz-hx" id="romb-sequence-again" title="Начать новый заход с текущего кадра и снова искать все строки"><span class="gz-ic" aria-hidden="true">↻</span><span class="gz-nm">Заново</span></button>
         <button type="button" class="gz-hx" id="romb-sequence-findings" disabled title="Открыть найденные строки, их длины, направление и координаты"><span class="gz-ic" aria-hidden="true">≡</span><span class="gz-nm">Находки</span></button>
         <p class="progress" id="romb-sequence-status" role="status" aria-live="polite">Поиск выключен</p>
         <dialog id="romb-sequence-dialog" class="romb-sequence-dialog romb-paint-group" aria-labelledby="romb-sequence-title">
@@ -1790,7 +1795,10 @@
         <dialog id="romb-sequence-editor" class="romb-sequence-dialog romb-paint-group" aria-labelledby="romb-sequence-editor-title">
           <h2 id="romb-sequence-editor-title">Последовательности для поиска</h2>
           <p>По умолчанию используется начальная последовательность обычного Маятника. Для своего списка вставьте по одной строке из 0 и 1 на строку текста.</p>
-          <textarea id="romb-sequence-text" rows="12" spellcheck="false" aria-label="Свой список двоичных строк" placeholder="1001100&#10;10101"></textarea>
+          <div class="romb-sequence-input">
+            <pre id="romb-sequence-highlight" aria-hidden="true"></pre>
+            <textarea id="romb-sequence-text" rows="12" wrap="off" spellcheck="false" aria-label="Свой список двоичных строк" placeholder="1001100&#10;10101"></textarea>
+          </div>
           <p id="romb-sequence-error" role="alert"></p>
           <div class="romb-sequence-actions">
             <button type="button" class="gz-hx" id="romb-sequence-apply" title="Применить свой список"><span class="gz-nm">Применить</span></button>

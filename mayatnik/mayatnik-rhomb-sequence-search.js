@@ -1,35 +1,60 @@
-/* Sequence search for the Rhomb Pendulum, v0.001.
- * The worker uses the ordinary Pendulum's exact matcher and variants. */
+/* Sequence search for the Rhomb Pendulum, v0.002. */
 (() => {
   "use strict";
+
+  const matchScripts = ["mayatnik-variants.js?v=902", "mayatnik-large-search.js?v=1001"];
+  function search({width, height, values, settings, skip}, progress) {
+    const stride = Math.ceil(width / 32);
+    const bits = new Uint32Array(stride * height), present = new Uint32Array(bits.length);
+    for (let r = 0; r < height; r++) for (let c = 0; c < width; c++) {
+      const bit = values[r * width + c];
+      if (bit < 0) continue;
+      const at = r * stride + (c >>> 5), mask = 1 << (c & 31);
+      present[at] |= mask;
+      if (bit) bits[at] |= mask;
+    }
+    const alreadyFound = new Set(skip);
+    const vsets = (settings.rows || ZZ_INITIAL_ROWS).map((word, i) => alreadyFound.has(i) ? []
+      : MayatnikVariants.generate(word, settings).map(variant => [variant.word, variant.vn, variant]));
+    const result = MayatnikLargeSearch.search({width, height, stride, bits, present}, {
+      mode: settings.mode, latticeStride: settings.dense ? 1 : 2, parity: -1, compact: true,
+      skipSpaces: settings.skipSpaces, skip, vsets
+    }, progress);
+    for (const hit of result.found) hit.text = cellsOf(hit).map(cell => values[cell]).join("");
+    return result;
+  }
+
+  function cellsOf(hit) {
+    return hit.cells || Array.from({length: hit.n}, (_, i) => hit.start + i * hit.step);
+  }
+
   if (typeof document === "undefined") {
-    importScripts("../_js/initial-rows.js", "mayatnik-variants.js?v=902", "mayatnik-large-search.js?v=1001");
+    importScripts("../_js/initial-rows.js", ...matchScripts);
     onmessage = ({data}) => {
-      try {
-        const {width, height, values, settings} = data;
-        const stride = Math.ceil(width / 32);
-        const bits = new Uint32Array(stride * height), present = new Uint32Array(bits.length);
-        for (let r = 0; r < height; r++) for (let c = 0; c < width; c++) {
-          const bit = values[r * width + c];
-          if (bit < 0) continue;
-          const at = r * stride + (c >>> 5), mask = 1 << (c & 31);
-          present[at] |= mask;
-          if (bit) bits[at] |= mask;
-        }
-        const rows = settings.rows || Array.from(ZZ_INITIAL_ROWS);
-        const vsets = rows.map(word => MayatnikVariants.generate(word, settings)
-          .map(variant => [variant.word, variant.vn, variant]));
-        const result = MayatnikLargeSearch.search({width, height, stride, bits, present}, {
-          mode: settings.mode, latticeStride: settings.dense ? 1 : 2, parity: -1, compact: true,
-          skipSpaces: settings.skipSpaces, vsets
-        }, progress => postMessage({progress}));
-        postMessage({result});
-      } catch (error) { postMessage({error: error.message || String(error)}); }
+      try { postMessage({result: search(data, progress => postMessage({progress}))}); }
+      catch (error) { postMessage({error: error.message || String(error)}); }
     };
     return;
   }
 
   const workerUrl = new URL(document.currentScript.src);
+  let localScripts;
+  function loadLocalScripts() {
+    if (!localScripts) {
+      localScripts = Promise.all(matchScripts.map((path, i) => {
+        if (i === 0 ? window.MayatnikVariants : window.MayatnikLargeSearch) return;
+        return new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = new URL(path, workerUrl).href;
+          script.onload = resolve;
+          script.onerror = () => { script.remove(); reject(Error("Не удалось загрузить модуль поиска.")); };
+          document.head.append(script);
+        });
+      })).catch(error => { localScripts = null; throw error; });
+    }
+    return localScripts;
+  }
+
   const defaults = {enabled: false, mode: "all", inverse: false, reverse: false,
     half: false, rowReverseMask: false, skipSpaces: false, dense: false, everyFrame: false, rows: null};
   const directions = {row: "По рядам", col: "По столбцам", diag: "Диагональ", antidiag: "Противодиагональ", all: "Все направления"};
@@ -40,105 +65,183 @@
       throw Error("Нужны строки из 0 и 1: до 4096 строк, до 4096 битов в строке и до 1 000 000 битов всего.");
     return rows;
   }
+
   function mount(root, host) {
     const byId = id => root.querySelector("#romb-sequence-" + id);
     const group = byId("controls"), toggle = byId("toggle"), mode = byId("mode"), status = byId("status");
-    const findings = byId("findings"), list = byId("list"), summary = byId("summary");
-    const editor = byId("editor"), text = byId("text"), error = byId("error");
+    const findings = byId("findings"), list = byId("list"), summary = byId("summary"), dialog = byId("dialog");
+    const editor = byId("editor"), text = byId("text"), highlight = byId("highlight"), error = byId("error");
     const switches = [...group.querySelectorAll("[data-sequence-option]")];
-    // Keep modal widths independent of the 120px group and its collapsed panel.
-    root.append(byId("dialog"), editor);
-    let settings = {...defaults}, owner = null, frame = -1, moving = false;
-    let worker = null, timer = 0, revision = 0, attempted = null, result = null;
-    let matched = new Set(), selected = new Set(), resultOwner = null, resultFrame = -1;
+    // Keep modal widths independent of the collapsed 120px group.
+    root.append(dialog, editor);
+    let settings = {...defaults}, owner = null, frame = -1, lap = 0, moving = false;
+    let worker = null, timer = 0, revision = 0, active = false, attempted = "", failure = "";
+    const found = new Map(), hitsByFrame = new Map(), checked = new Set();
+    const matched = new Set(), selected = new Set();
+    let chosen = null, focusPending = false;
+    const frameKey = (at, round) => round + "/" + at;
+    const rows = () => settings.rows || ZZ_INITIAL_ROWS;
+    const progressText = () => "Найдено " + found.size + " из " + rows().length + " за заход";
+
     function sync() {
       toggle.setAttribute("aria-pressed", String(settings.enabled));
       mode.value = settings.mode;
       for (const button of switches) button.setAttribute("aria-pressed", String(settings[button.dataset.sequenceOption]));
       byId("source").title = settings.rows ? "Свой список: " + settings.rows.length + " строк. Открыть редактор" : "Начальная последовательность обычного Маятника. Открыть редактор";
-      findings.disabled = !result;
+      findings.disabled = !checked.size;
     }
-    function cancel() {
+
+    function invalidate() {
       clearTimeout(timer); timer = 0;
       worker?.terminate(); worker = null;
+      active = false; attempted = ""; failure = "";
       revision++;
     }
-    function clear() {
-      result = null; resultOwner = null; resultFrame = -1;
-      matched.clear(); selected.clear(); list.replaceChildren(); findings.disabled = true;
+
+    function restart() {
+      invalidate();
+      found.clear(); hitsByFrame.clear(); checked.clear();
+      matched.clear(); selected.clear(); chosen = null; focusPending = false;
+      list.replaceChildren();
       summary.textContent = "Находок нет";
+      sync();
     }
-    function invalidate() { cancel(); attempted = null; clear(); }
-    function change() {
-      invalidate(); sync(); host.change();
+
+    function change(newRun = true) {
+      if (newRun) restart();
+      else invalidate();
+      sync(); host.change();
     }
-    function cellsOf(hit) {
-      if (hit.cells) return hit.cells;
-      return Array.from({length: hit.n}, (_, i) => hit.start + i * hit.step);
+
+    function currentCells(hit) {
+      // A growing field inserts the same number of rows/columns on both sides.
+      const x = (owner.W - hit.width) / 2, y = (owner.H - hit.height) / 2;
+      return cellsOf(hit).map(cell => (Math.floor(cell / hit.width) + y) * owner.W + cell % hit.width + x);
     }
-    function showResult(value, source, atFrame) {
-      clear(); result = value; resultOwner = source; resultFrame = atFrame;
-      for (const hit of value.found) for (const cell of cellsOf(hit)) matched.add(cell);
-      summary.textContent = "Кадр " + atFrame + ": найдено " + value.found.length + " из " + value.total;
-      for (const hit of value.found) {
-        const row = document.createElement("div"), button = document.createElement("button"), description = document.createElement("code");
-        row.className = "romb-sequence-hit";
-        button.type = "button"; button.className = "gz-hx";
-        button.textContent = "№" + (hit.i + 1) + " · " + hit.n + " · " + arrows[hit.dir];
-        button.setAttribute("aria-pressed", "false");
-        button.title = "Строка списка " + (hit.i + 1) + ", " + hit.n + " битов. На поле: ряд " + (hit.r + 1) + ", столбец " + (hit.c + 1) + ". " + (hit.variantLabel || "Исходная") + ". Показать на поле";
-        description.textContent = cellsOf(hit).map(cell => source.val[cell]).join("");
-        description.title = button.title;
-        button.addEventListener("click", () => {
-          if (source !== owner || atFrame !== frame) return;
-          selected = new Set(cellsOf(hit));
-          for (const other of list.querySelectorAll("button")) other.setAttribute("aria-pressed", String(other === button));
-          byId("dialog").close();
-          host.focus(hit, cellsOf(hit)); host.change(false);
-        });
-        row.append(button, description); list.append(row);
+
+    function refreshMarks() {
+      matched.clear();
+      selected.clear();
+      for (const hit of hitsByFrame.get(frameKey(frame, lap)) || []) {
+        for (const cell of currentCells(hit)) matched.add(cell);
+        if (hit === chosen) for (const cell of currentCells(hit)) selected.add(cell);
       }
-      status.textContent = summary.textContent;
+    }
+
+    function syncHighlightScroll() {
+      highlight.scrollTop = text.scrollTop;
+      highlight.scrollLeft = text.scrollLeft;
+    }
+
+    function highlightSource() {
+      highlight.replaceChildren();
+      let index = 0;
+      for (const line of text.value.split("\n")) {
+        const word = line.replace(/\s/g, "");
+        const span = document.createElement("span");
+        if (word) {
+          if (found.has(index) && word === rows()[index]) span.className = "romb-sequence-found-source";
+          index++;
+        }
+        span.textContent = line + "\n";
+        highlight.append(span);
+      }
+      syncHighlightScroll();
+    }
+
+    function appendHit(hit) {
+      const row = document.createElement("div"), button = document.createElement("button"), description = document.createElement("code");
+      row.className = "romb-sequence-hit";
+      button.type = "button"; button.className = "gz-hx";
+      button.textContent = "№" + (hit.i + 1) + " · " + hit.n + " · " + arrows[hit.dir];
+      button.setAttribute("aria-pressed", "false");
+      const at = "Кадр " + hit.frame + (hit.lap ? ", круг " + (hit.lap + 1) : "");
+      button.title = at + ". Строка списка " + (hit.i + 1) + ", " + hit.n + " битов. На поле: ряд " +
+        (hit.r + 1) + ", столбец " + (hit.c + 1) + ". " + (hit.variantLabel || "Исходная") + ". Показать на поле";
+      description.textContent = hit.text;
+      description.title = button.title;
+      const label = document.createElement("span");
+      label.textContent = at;
+      button.addEventListener("click", () => {
+        chosen = hit;
+        focusPending = true;
+        for (const other of list.querySelectorAll("button")) other.setAttribute("aria-pressed", String(other === button));
+        dialog.close();
+        host.go(hit.frame, hit.lap);
+      });
+      row.append(button, description, label);
+      list.append(row);
+    }
+
+    function showResult(value, atFrame, atLap, width, height) {
+      const key = frameKey(atFrame, atLap);
+      checked.add(key);
+      const hits = [];
+      for (const item of value.found) {
+        if (found.has(item.i)) continue;
+        const hit = {...item, frame: atFrame, lap: atLap, width, height};
+        hits.push(hit);
+        found.set(hit.i, hit);
+        appendHit(hit);
+      }
+      hitsByFrame.set(key, hits);
+      refreshMarks();
+      if (editor.open) highlightSource();
+      summary.textContent = progressText();
+      status.textContent = progressText();
       sync(); host.change(false);
     }
+
     function start() {
       timer = 0;
-      if (!settings.enabled || !owner || worker || (moving && !settings.everyFrame)) return;
-      const source = owner, atFrame = frame, token = revision;
-      attempted = {source, frame: atFrame};
+      if (!settings.enabled || !owner || active || (moving && !settings.everyFrame)) return;
+      const atFrame = frame, atLap = lap, token = revision;
+      attempted = frameKey(atFrame, atLap);
+      const {W: width, H: height, val} = owner;
+      const payload = {width, height, values: val.slice(), settings, skip: [...found.keys()]};
+      active = true;
       status.textContent = "Поиск · кадр " + atFrame;
+      function receive(data) {
+        if (token !== revision) return;
+        if (data.progress) {
+          status.textContent = "Поиск · кадр " + atFrame + " · " + Math.round(100 * data.progress.done / Math.max(1, data.progress.total)) + "%";
+          return;
+        }
+        worker?.terminate(); worker = null; active = false;
+        if (data.error) {
+          failure = "Поиск не завершён: " + data.error;
+          queue();
+        } else showResult(data.result, atFrame, atLap, width, height);
+      }
+
+      if (workerUrl.protocol === "file:") {
+        // Chromium blocks workers from file URLs. Classic scripts can still load beside the HTML.
+        loadLocalScripts().then(() => {
+          if (token === revision) receive({result: search(payload)});
+        }).catch(error => receive({error: error.message || String(error)}));
+        return;
+      }
+
       try {
         worker = new Worker(workerUrl);
-        worker.onmessage = ({data}) => {
-          if (token !== revision) return;
-          if (data.progress) {
-            if (source === owner && atFrame === frame) status.textContent = "Поиск · кадр " + atFrame + " · " + Math.round(100 * data.progress.done / Math.max(1, data.progress.total)) + "%";
-            return;
-          }
-          worker.terminate(); worker = null;
-          if (source !== owner || atFrame !== frame) { queue(); return; }
-          if (data.error) { status.textContent = "Поиск не завершён: " + data.error; return; }
-          showResult(data.result, source, atFrame);
-        };
-        worker.onerror = event => {
-          if (token !== revision) return;
-          worker?.terminate(); worker = null;
-          if (source !== owner || atFrame !== frame) { queue(); return; }
-          status.textContent = "Поиск не завершён: " + (event.message || "не удалось запустить фоновый поиск");
-        };
-        const values = source.val.slice();
-        worker.postMessage({width: source.W, height: source.H, values, settings}, [values.buffer]);
-      } catch (failure) {
-        worker?.terminate(); worker = null;
-        status.textContent = "Поиск не завершён: " + failure.message;
-      }
+        worker.onmessage = ({data}) => receive(data);
+        worker.onerror = event => receive({error: event.message || "не удалось запустить фоновый поиск"});
+        worker.postMessage(payload, [payload.values.buffer]);
+      } catch (error) { receive({error: error.message || String(error)}); }
     }
+
     function queue() {
       if (!settings.enabled || !owner) { status.textContent = "Поиск выключен"; return; }
-      if (moving && !settings.everyFrame) { status.textContent = "Поставьте кадр на паузу для поиска"; return; }
-      if (worker || timer || (attempted?.source === owner && attempted.frame === frame)) return;
+      if (active || timer) return;
+      if (found.size === rows().length) { status.textContent = progressText(); return; }
+      if (moving && !settings.everyFrame) { status.textContent = "Поиск на паузе до остановки кадра"; return; }
+      const key = frameKey(frame, lap);
+      if (checked.has(key)) { status.textContent = progressText(); return; }
+      if (attempted === key) { if (failure) status.textContent = failure; return; }
+      failure = "";
       timer = setTimeout(start, moving ? 150 : 60);
     }
+
     toggle.addEventListener("click", () => {
       settings.enabled = !settings.enabled;
       if (settings.enabled) host.pause();
@@ -146,24 +249,28 @@
     });
     mode.addEventListener("change", () => { settings.mode = mode.value; change(); });
     for (const button of switches) button.addEventListener("click", () => {
-      const key = button.dataset.sequenceOption; settings[key] = !settings[key]; change();
+      const key = button.dataset.sequenceOption; settings[key] = !settings[key]; change(key !== "everyFrame");
     });
     byId("again").addEventListener("click", () => {
       host.pause(); settings.enabled = true; change();
     });
-    findings.addEventListener("click", () => { host.pause(); host.change(false); byId("dialog").showModal(); });
-    byId("close").addEventListener("click", () => byId("dialog").close());
+    findings.addEventListener("click", () => { host.pause(); host.change(false); dialog.showModal(); });
+    byId("close").addEventListener("click", () => dialog.close());
     byId("source").addEventListener("click", () => {
       host.pause(); host.change(false); error.textContent = "";
-      text.value = settings.rows?.join("\n") || ""; editor.showModal();
+      text.value = rows().join("\n");
+      editor.showModal();
+      highlightSource();
     });
+    text.addEventListener("input", highlightSource);
+    text.addEventListener("scroll", syncHighlightScroll);
     byId("apply").addEventListener("click", () => {
       try { settings.rows = parseRows(text.value); editor.close(); change(); }
       catch (failure) { error.textContent = failure.message; }
     });
     byId("initial").addEventListener("click", () => { settings.rows = null; editor.close(); change(); });
     byId("cancel").addEventListener("click", () => editor.close());
-    window.addEventListener("pagehide", cancel);
+    window.addEventListener("pagehide", invalidate);
     sync();
     return {
       capture: () => ({...settings, rows: settings.rows?.slice() || null}),
@@ -174,18 +281,24 @@
           if (Object.hasOwn(directions, saved.mode)) settings.mode = saved.mode;
           if (Array.isArray(saved.rows)) try { settings.rows = parseRows(saved.rows.join("\n")); } catch { /* Use the initial sequence for invalid old settings. */ }
         }
-        invalidate(); sync();
+        restart();
       },
-      update(source, atFrame, isMoving) {
-        if (source !== owner || atFrame !== frame) {
-          owner = source; frame = atFrame; clear();
-          if (!settings.everyFrame) cancel();
+      update(source, atFrame, isMoving, atLap) {
+        if (source !== owner || atFrame !== frame || atLap !== lap) {
+          owner = source; frame = atFrame; lap = atLap;
+          refreshMarks();
         }
-        moving = isMoving; queue();
+        moving = isMoving;
+        if (focusPending && !moving && chosen.frame === frame && chosen.lap === lap) {
+          focusPending = false;
+          refreshMarks();
+          host.focus(currentCells(chosen));
+        }
+        queue();
       },
-      has(source, atFrame, cell) { return settings.enabled && resultOwner === source && resultFrame === atFrame && matched.has(cell); },
+      has(source, atFrame, cell) { return settings.enabled && owner === source && frame === atFrame && matched.has(cell); },
       selected: cell => selected.has(cell),
-      invalidate
+      invalidate, restart
     };
   }
   window.MayatnikRhombSequenceSearch = {mount};

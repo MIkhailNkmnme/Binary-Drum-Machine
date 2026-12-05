@@ -221,7 +221,7 @@
   const phaseRhombsButton = byId("romb-phase-rhombs");
   const phaseRhombBlendButtons = root.querySelectorAll("[data-romb-phase-blend]");
   let sequenceSearch;
-  const sequenceInks = new Uint32Array(new Uint8Array([128,84,32,255,255,225,148,255,80,210,255,255]).buffer);
+  const sequenceInks = new Uint32Array(new Uint8Array([188,140,0,255,255,223,58,255,229,183,22,255,255,245,157,255]).buffer);
   let axisSearch = {minimum:16,kinds:7,directions:7};
   let cornerSourceImage, cornerSourceWords, cornerSourceSamples;
   const axisPattern = 3, adjacentPattern = 4;
@@ -876,7 +876,7 @@
 
   function reset(shared, legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun) {
     const initialScale = mainTab && selectedAssembly ? view.scale : inline || hubFour || variantPane ? null : 1;
-    sequenceSearch?.invalidate();
+    sequenceSearch?.restart();
     clearVertexFlash();
     resetStrobe();
     areaFillPainter?.clear();
@@ -1091,6 +1091,7 @@
   }
 
   function changeMotion(changes, value) {
+    sequenceSearch?.restart();
     // A new choice at a rewound frame replaces the route from that point on.
     for (const at of changes.keys()) if (at >= frame) changes.delete(at);
     changes.set(frame, value);
@@ -2392,6 +2393,7 @@
     if (mode === options.buildMode) return;
     const target = seekTarget ?? frame;
     options.buildMode = mode;
+    sequenceSearch?.restart();
     fieldError = "";
     field.val.fill(-1);
     checkpoints.clear();
@@ -3039,7 +3041,7 @@
   function paintCell(output, priority, index, row, displayed, col, bit, color, fillInk, fillOnly, areaInk, live = true) {
     const cell = row * field.W + col;
     if (live && sequenceSearch?.has(field, frame, cell)) {
-      putPaintPixel(output, priority, index, sequenceInks[sequenceSearch.selected(cell) ? 2 : bit], 0, bit);
+      putPaintPixel(output, priority, index, sequenceInks[bit + (sequenceSearch.selected(cell) ? 2 : 0)], 0, bit);
       return;
     }
     const repeat = live && options.markRepeats ? repeatTone(row, col) : 0;
@@ -4366,7 +4368,7 @@
 
   function paintScene() {
     const four = selectedAssembly === "four";
-    if (!four) sequenceSearch?.update(field, frame, playing || pending !== 0 || seekTarget !== null);
+    if (!four) sequenceSearch?.update(field, frame, playing || pending !== 0 || seekTarget !== null, cycle?.lap ?? 0);
     if (hubFour) {
       hubRenderer?.render(field, branches[1].column, branches[0].column, hubAxes && frame > 0, hubVertical);
       const target = seekTarget === null ? "" : " → " + formatter.format(seekTarget);
@@ -9011,7 +9013,8 @@
   if (!hubFour && !hubTriangleFeed && !assemblyFormat) sequenceSearch = window.MayatnikRhombSequenceSearch?.mount(root, {
     pause: stop,
     change(persist = true) { if (persist) save(); redraw(); },
-    focus(hit, cells) {
+    go(at, lap) { seek(at, lap); },
+    focus(cells) {
       stop();
       const middle = cells[Math.floor(cells.length / 2)];
       const c = middle % field.W + 0.5 - fieldColumns().origin;
