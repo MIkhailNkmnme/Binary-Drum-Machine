@@ -18,3 +18,13 @@ python tools/youtube/fractal-9128-2026-12-05/score.py <score-features.json> <н�
 ```
 
 Описание публикации: [youtube-description.txt](youtube-description.txt). OAuth/ключи и квитанции с URL сессии загрузки в Git не включаются.
+
+## Промежуточные кадры
+
+Просмотрены при изготовлении: кадры512 и2048. Это вычисленные состояния видео, не проверка браузерного интерфейса. Рендер полного интервала продолжается.
+
+![Кадр512](previews/frame-0512.png)
+
+![Кадр2048](previews/frame-2048.png)
+
+API5декабря подтвердил reserve binary UCfSuKG2l-kwR5faL9TsStyg и longUploadsStatus=allowed: ролик длиной20:05 разрешён. Окончательные проверки MP4 и YouTube будут добавлены после завершения.
