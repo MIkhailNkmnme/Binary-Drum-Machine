@@ -63,6 +63,13 @@
   const overviewButton = byId("romb-overview-toggle");
   const bitDigitsButton = byId("romb-bit-digits");
   const bitPalette = [byId("romb-bit-zero"), byId("romb-bit-one")];
+  const bitPaletteGroup = byId("romb-bit-palette");
+  const sidePaletteTarget = byId("romb-side-palette-target");
+  const sidePaletteSelect = byId("romb-side-palette-rhomb");
+  const sidePaletteGroup = byId("romb-side-bit-palette");
+  const sidePaletteInputs = [byId("romb-side-bit-zero"), byId("romb-side-bit-one")];
+  const sidePaletteReset = byId("romb-side-bit-reset");
+  let sideBitPalettes = [null, null];
   const bitContoursButton = byId("romb-bit-contours");
   const cellContoursButton = byId("romb-cell-contours");
   const cellContourFilter = byId("romb-cell-contour-filter");
@@ -552,6 +559,23 @@
     root.style.setProperty("--romb-one", bitPalette[1].value);
   }
 
+  function syncSidePaletteControls() {
+    if (!sidePaletteSelect) return;
+    const active = selectedAssembly === "sides";
+    const side = Number(sidePaletteSelect.value) - 1;
+    const custom = active && side >= 0;
+    sidePaletteTarget.hidden = !active;
+    bitPaletteGroup.hidden = custom;
+    sidePaletteGroup.hidden = !custom;
+    if (!custom) return;
+    const tones = sideBitPalettes[side];
+    sidePaletteReset.disabled = !tones;
+    sidePaletteInputs.forEach((input, bit) => {
+      const value = tones?.[bit] ?? bitPalette[bit].value;
+      if (input.value !== value) input.value = value;
+    });
+  }
+
   function restore(saved) {
     if (!saved) return;
     if (hubScene) saved = {...hubVisualDefaults, ...saved};
@@ -647,6 +671,13 @@
       button && id === assembly && (id !== "four" || fourPendulums)) ? assembly : "";
     showAssemblyOnly = saved.showAssemblyOnly === true;
     sideAssemblyColumn = saved.sideAssemblyColumn !== false;
+    sideBitPalettes = [0, 1].map(side => {
+      const tones = saved.sideBitPalettes?.[side];
+      return Array.isArray(tones) && tones.length === 2 &&
+        tones.every(tone => typeof tone === "string" && /^#[0-9a-f]{6}$/i.test(tone))
+        ? tones.map(tone => tone.toLowerCase()) : null;
+    });
+    if (sidePaletteSelect) sidePaletteSelect.value = "0";
     showFourFrames = saved.showFourFrames !== false;
     centerPieces = {...centerDefaults};
     centerExtended = saved.centerExtended === true;
@@ -742,6 +773,7 @@
       axisSearch:{...axisSearch}, sequenceSearch:sequenceSearch?.capture(),
       adjacentFillColor: adjacentFillColor.value,
       bitPalette: bitPalette.map(input => input.value),
+      sideBitPalettes: sideBitPalettes.map(tones => tones?.slice() ?? null),
       areaFillThreshold, areaFillPalette: areaFillPalette?.value,
       transitionPalette: transitionPalette.map(input => input.value),
       patternSkipRows, transitionLevels,
@@ -1188,6 +1220,7 @@
         sideColumnButton.disabled = recordingLive;
         sideColumnButton.setAttribute("aria-pressed", String(sideAssemblyColumn));
       }
+      syncSidePaletteControls();
       if (centerOptions) centerOptions.hidden = selectedAssembly !== "center";
       if (centerExtendButton) {
         centerExtendButton.disabled = recordingLive;
@@ -4309,6 +4342,11 @@
     const lower = points.find(point => point.half === "lower") ?? upper;
     const rows = rhombRows(), {W, H, val} = field;
     const {origin, rowOrigin} = paint;
+    const sideInks = sideBitPalettes[side < 0 ? 0 : 1]?.map(tone => {
+      const [red, green, blue] = window.MayatnikFillPalette.rgb(tone);
+      return (0xff000000 | (blue << 16) | (green << 8) | red) >>> 0;
+    });
+    const invert = Number(strobeRendering && strobeBits);
     const foldColumns = foldsPassHorizontally(), foldRows = narrowVertical();
     const priority = paintPriorities.get(pixels) ?? new Uint8Array(pixels.length);
     paintPriorities.set(pixels, priority);
@@ -4347,7 +4385,9 @@
         }
         const bit = val[cell];
         if (bit < 0) continue;
-        paintAssemblyCell(pixels, priority, py * width + px, row, column, bit, paint);
+        const index = py * width + px;
+        if (sideInks && !sequenceSearch?.has(field, frame, cell)) pixels[index] = sideInks[bit ^ invert];
+        else paintAssemblyCell(pixels, priority, index, row, column, bit, paint);
       }
     }
   }
@@ -6042,6 +6082,7 @@
       [jointRoute, "Общий маршрут"], [heightFactor, "Высота поля", value => chooseFieldDimension("y", value)],
       [areaFillPalette, "Палитра областей"], [patternArea, "Область раскраски"],
       [colorPreset, "Пресеты раскраски", applyColorPreset],
+      [sidePaletteSelect, "Палитра ромба"],
       [byId("romb-sequence-mode"), "Направление поиска"],
     ]) {
       if (select) mountSelectPicker(container, '[data-romb-picker="' + select.id + '"]', select, title, change);
@@ -8456,6 +8497,29 @@
     redraw();
   }
   for (const input of bitPalette) input.addEventListener("input", updateBitColors);
+  sidePaletteSelect?.addEventListener("change", () => {
+    syncSidePaletteControls();
+    redraw();
+  });
+  for (const input of sidePaletteInputs.filter(Boolean)) {
+    bindNativePickerPause(input);
+    input.addEventListener("input", () => {
+      const side = Number(sidePaletteSelect.value) - 1;
+      if (side < 0 || selectedAssembly !== "sides") return;
+      sideBitPalettes[side] = sidePaletteInputs.map(control => control.value);
+      syncSidePaletteControls();
+      save();
+      redraw();
+    });
+  }
+  sidePaletteReset?.addEventListener("click", () => {
+    const side = Number(sidePaletteSelect.value) - 1;
+    if (side < 0 || selectedAssembly !== "sides") return;
+    sideBitPalettes[side] = null;
+    syncSidePaletteControls();
+    save();
+    redraw();
+  });
   byId("romb-bit-palette-swap")?.addEventListener("click", () => {
     const [zero, one] = bitPalette;
     [zero.value, one.value] = [one.value, zero.value];

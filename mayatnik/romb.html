@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.258</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.259</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -44,7 +44,7 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=258"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=259"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -905,13 +905,15 @@
     .romb-hub-scene #romb-overview { inset:auto max(8px,env(safe-area-inset-right)) 56px auto; }
     .romb-hub-scene #romb-overview-map:not([data-positioned], :has(#romb-overview-window[data-dragging])) { position:relative; top:auto; margin-block:0; }
     .romb-hub-zen #romb-hub-scene-controls > :not(#romb-hub-watermark) { display: none !important; }
-    #romb-bit-palette { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
-    #romb-bit-palette > .gz-half { width:auto; min-width:0; height:100%; gap:2px; text-shadow:none; }
-    #romb-bit-palette > :not(:first-child) { border-inline-start:1px solid color-mix(in srgb,var(--c) 55%,transparent); }
-    #romb-bit-palette label { display:flex; align-items:center; justify-content:center; cursor:pointer; }
-    #romb-bit-palette input { width:min(24px,60%); height:18px; padding:0; border:0; background:transparent; cursor:pointer; }
-    #romb-bit-palette-swap { border:0; border-radius:0; background:transparent; padding:0; }
-    #romb-bit-palette-swap:focus-visible { outline:1px solid var(--c); outline-offset:-2px; }
+    .romb-bit-palette { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .romb-bit-palette[hidden] { display:none; }
+    .romb-bit-palette > .gz-half { width:auto; min-width:0; height:100%; gap:2px; text-shadow:none; }
+    .romb-bit-palette > :not(:first-child) { border-inline-start:1px solid color-mix(in srgb,var(--c) 55%,transparent); }
+    .romb-bit-palette label { display:flex; align-items:center; justify-content:center; cursor:pointer; }
+    .romb-bit-palette input { width:min(24px,60%); height:18px; padding:0; border:0; background:transparent; cursor:pointer; }
+    .romb-bit-palette button { border:0; border-radius:0; background:transparent; padding:0; }
+    .romb-bit-palette button:focus-visible { outline:1px solid var(--c); outline-offset:-2px; }
+    #romb-side-palette-target[hidden] { display:none; }
     #romb-hub-scene-controls:not([hidden]) {
       position: absolute; inset: 0; display: grid; pointer-events: none;
       grid-template: "groups groups groups" minmax(0, 1fr) "play brand frame" 36px / minmax(0, 1fr) auto minmax(0, 1fr);
@@ -1485,7 +1487,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=184">Инструкция</a>
+      <a href="romb-instruction.html?v=185">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1494,7 +1496,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.258</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.259</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1877,7 +1879,18 @@
         <button type="button" class="gz-hx" id="romb-settings-reset" data-reset-all-settings
           title="Вернуть все настройки Хаба и Ромбового Маятника к умолчаниям: параметры, цвета, слои и расположение кнопок. Сохранить резервную копию и перезагрузить страницу."
           aria-label="Сброс всех настроек"><span class="gz-ic" aria-hidden="true">↺</span><span class="gz-nm">Сброс всё</span></button>
-        <div id="romb-bit-palette" class="gz-hx gz-pair" role="group" aria-label="Цвета битов">
+        <div id="romb-side-palette-target" class="romb-select-control" hidden>
+          <select id="romb-side-palette-rhomb" aria-label="Палитра ромба" hidden>
+            <option value="0" title="Исходный ромб">Оснва</option>
+            <option value="1" title="Ромб из левой половины">Лево</option>
+            <option value="2" title="Ромб из правой половины">Право</option>
+          </select>
+          <details class="romb-route-picker" data-romb-picker="romb-side-palette-rhomb">
+            <summary class="gz-hx" title="Палитра ромба" aria-label="Палитра ромба"><span class="gz-nm">Оснва</span><span class="gz-ic" aria-hidden="true">⌄</span></summary>
+            <div class="romb-route-options" role="group" aria-label="Палитра ромба"></div>
+          </details>
+        </div>
+        <div id="romb-bit-palette" class="gz-hx gz-pair romb-bit-palette" role="group" aria-label="Цвета битов">
           <label class="gz-half" title="Цвет бита 0">0 <input id="romb-bit-zero" type="color" value="#21627e" aria-label="Цвет бита 0"></label>
           <button id="romb-bit-palette-swap" class="gz-half" type="button" title="Поменять цвета битов 0 и 1" aria-label="Поменять цвета битов 0 и 1">
             <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
@@ -1885,6 +1898,11 @@
             </svg>
           </button>
           <label class="gz-half" title="Цвет бита 1">1 <input id="romb-bit-one" type="color" value="#e1f2ec" aria-label="Цвет бита 1"></label>
+        </div>
+        <div id="romb-side-bit-palette" class="gz-hx gz-pair romb-bit-palette" role="group" aria-label="Цвета битов выбранной достройки" hidden>
+          <label class="gz-half" title="Цвет бита 0 в выбранной достройке">0 <input id="romb-side-bit-zero" type="color" value="#21627e" aria-label="Цвет бита 0 в выбранной достройке"></label>
+          <button id="romb-side-bit-reset" class="gz-half" type="button" title="Вернуть достройке раскраску исходного ромба" aria-label="Вернуть достройке раскраску исходного ромба">↺</button>
+          <label class="gz-half" title="Цвет бита 1 в выбранной достройке">1 <input id="romb-side-bit-one" type="color" value="#e1f2ec" aria-label="Цвет бита 1 в выбранной достройке"></label>
         </div>
         <button type="button" class="gz-hx" id="romb-frame-info-toggle" aria-pressed="false" aria-controls="romb-frame"
           title="Показать или скрыть сведения о кадре, вершинах, размере поля и масштабе"><span class="gz-nm">Сведения</span></button>
