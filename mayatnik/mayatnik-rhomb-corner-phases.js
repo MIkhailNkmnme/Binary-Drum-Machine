@@ -1,9 +1,10 @@
-/* Four parity phases of a native raster; nearest-neighbor fit, no averaging. v0.002 */
+/* Four parity phases of a native raster; nearest-neighbor fit, no averaging. v0.003 */
 (() => {
   "use strict";
   function compose(output, width, height, source, sourceWidth, sourceHeight, originX=0, originY=0, grid=false) {
     if(sourceWidth<2 || sourceHeight<2 || width<24 || height<24) return [];
     if(output.buffer===source.buffer) source=source.slice();
+    if(grid === "rhombs") return composeRhombs(output,width,height,source,sourceWidth,sourceHeight,originX,originY);
     if(grid) output.fill(0xff16110e);
     const margin=4, border=grid ? 0 : 2, maxW=Math.max(1,Math.floor(width/4)-2*border), maxH=Math.max(1,Math.floor(height/4)-2*border);
     const rectangles=[];
@@ -30,6 +31,30 @@
       }
     }
     return grid ? [{x:0,y:0,width,height}] : rectangles;
+  }
+  function composeRhombs(output,width,height,source,sourceWidth,sourceHeight,originX,originY) {
+    const background=0xff16110e;
+    output.fill(background);
+    // The same virtual tile bounds keep all four phases on one sampling lattice.
+    // Missing pixels in odd-sized phases remain empty instead of stretching an edge.
+    const tileWidth=Math.ceil(sourceWidth/2),tileHeight=Math.ceil(sourceHeight/2),gap=2;
+    const fit=Math.min((width-gap)/(2*tileWidth),height/(2*tileHeight));
+    const w=Math.max(1,Math.floor(tileWidth*fit)),h=Math.max(1,Math.floor(tileHeight*fit));
+    const startX=Math.floor((width-2*w-gap)/2),top=Math.floor((height-2*h)/2);
+    for(let pair=0;pair<2;pair++) for(let half=0;half<2;half++) {
+      // Diagonals of the old 2x2: 00+11, then 10+01.
+      const phaseX=half ? 1-pair : pair,phaseY=half;
+      const dx=((phaseX-originX)%2+2)%2,dy=((phaseY-originY)%2+2)%2;
+      const left=startX+pair*(w+gap);
+      for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+        const sx=dx+2*Math.floor((x+.5)*tileWidth/w),sy=dy+2*Math.floor((y+.5)*tileHeight/h);
+        const ink=sx<sourceWidth && sy<sourceHeight ? source[sy*sourceWidth+sx] || background : background;
+        // Bottom partners rotate 180 degrees and meet the upper base directly.
+        const tx=half ? left+w-1-x : left+x,ty=half ? top+2*h-1-y : top+y;
+        output[ty*width+tx]=ink;
+      }
+    }
+    return [{x:0,y:0,width,height}];
   }
   window.MayatnikRhombCornerPhases={compose};
 })();
