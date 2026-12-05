@@ -1,23 +1,18 @@
 (() => {
   "use strict";
 
-  const directions = [
-    {dx: 0, dy: -1, vertical: false, mirror: 1, direction: -1},
-    {dx: 0, dy: 1, vertical: false, mirror: -1, direction: 1},
-    {dx: -1, dy: 0, vertical: true, mirror: 1, direction: 1},
-    {dx: 1, dy: 0, vertical: true, mirror: -1, direction: -1}
-  ];
-  const localFields = new WeakMap();
-  const outside = -2;
+  // Each pass grows outward along (x, y) and moves along the tangent (y, -x).
+  const directions = [{x: 0, y: -1}, {x: 1, y: 0}, {x: 0, y: 1}, {x: -1, y: 0}];
+  const passFields = new WeakMap();
 
   function dimensions(rows) {
-    const length = 4 * Math.floor(rows / 4) + 2;
+    const length = 4 * Math.floor(rows / 4) + 1;
     return {rows, columns: length, height: length, openWidth: false, openHeight: false,
       widthError: "", heightError: "", error: ""};
   }
 
   function radiusOf(field) {
-    return (field.W - 2) / 4;
+    return (field.W - 1) / 4;
   }
 
   function layout(field, separated) {
@@ -32,71 +27,104 @@
     return {left: 0, top: 0, right: span, bottom: span};
   }
 
-  function parts(field) {
-    let tiles = localFields.get(field.val);
-    if (!tiles) {
-      const side = field.W / 2;
-      const cells = side * side;
-      // Each tile has its own bit history. Packing allows the transport and
-      // frame library to snapshot all four with their existing field buffer.
-      tiles = directions.map((tile, index) => ({...tile, W: side, H: side,
-        val: field.val.subarray(index * cells, (index + 1) * cells)}));
-      localFields.set(field.val, tiles);
-    }
-    return tiles;
-  }
-
-  function movement(field, frame) {
-    const radius = radiusOf(field);
-    const stamp = Math.max(1, Math.floor(radius / 2));
-    const travel = 2 * (radius - stamp);
-    const phase = frame % (2 * travel || 1);
-    return {radius, stamp, travel, phase};
-  }
-
   function phase(field, frame) {
-    return movement(field, frame).phase;
+    // The empty field and the four seeds each have their own phase.
+    return frame < 2 ? frame - 2 : (frame - 2) % (4 * radiusOf(field));
+  }
+
+  function rowAddress(width, direction, depth, column) {
+    const {x, y} = direction;
+    const center = (width - 1) / 2;
+    return (center + y * depth - x * column) * width + center + x * depth + y * column;
+  }
+
+  function seed({W, val}, radius) {
+    for (const direction of directions) {
+      const stride = direction.y - direction.x * W;
+      for (let row = 0; row <= radius; row++) {
+        let index = rowAddress(W, direction, row, -row);
+        // The two seeds meeting on a seam both give its edge cell the same bit.
+        for (let col = 0; col <= row; col++, index += 2 * stride) {
+          val[index] = MAYATNIK.seedConeBit(row, col);
+        }
+      }
+    }
   }
 
   function advance(field, frame, draw) {
-    const {radius, stamp, travel, phase} = movement(field, frame);
-    const offset = Math.min(phase, 2 * travel - phase);
-    for (const tile of parts(field)) {
-      const column = stamp + (tile.direction > 0 ? offset : travel - offset);
-      draw(tile, stamp + 1, column, radius - stamp);
+    const radius = radiusOf(field);
+    if (frame === 0) {
+      seed(field, radius);
+      return;
     }
-  }
+    const stamp = Math.floor(radius / 2);
+    const advancePhase = phase(field, frame + 1);
+    const column = radius - Math.abs((advancePhase + radius) % (4 * radius) - 2 * radius);
+    const top = radius - stamp;
+    const firstColumn = column - stamp - 1;
+    const {W, val} = field;
+    let passes = passFields.get(val);
+    if (!passes) {
+      passes = directions.map(() => MAYATNIK.field(2 * stamp + 3, 2 * stamp + 1, "empty"));
+      passFields.set(val, passes);
+    }
 
-  function sample(tile, x, y, radius, offset) {
-    const dx = x - tile.dx * offset, dy = y - tile.dy * offset;
-    if (Math.abs(dx) + Math.abs(dy) > radius) return outside;
-    const along = tile.vertical ? dy : dx;
-    const across = tile.vertical ? dx : dy;
-    return tile.val[(radius + across * tile.mirror) * tile.W + radius + along];
-  }
+    // Load every rotated pass from the same field state before any pass writes back.
+    for (const [i, direction] of directions.entries()) {
+      const pass = passes[i];
+      const stride = direction.y - direction.x * W;
+      pass.val.fill(-1);
+      for (let row = 0; row < pass.H; row++) {
+        const along = top + row;
+        const limit = 2 * radius - along;
+        const left = Math.max(firstColumn, -limit);
+        const right = Math.min(firstColumn + pass.W - 1, limit);
+        let index = rowAddress(W, direction, along, left);
+        let target = row * pass.W + left - firstColumn;
+        for (let col = left; col <= right; col++, index += stride, target++) pass.val[target] = val[index];
+      }
+      draw(pass, stamp + 1);
+    }
 
-  function intersect(a, b) {
-    return a < 0 || b < 0 ? Math.max(a, b) : a ^ b;
+    // A pass may cross an internal seam. Only the outside edges of the whole field clip it.
+    for (const [i, direction] of directions.entries()) {
+      const pass = passes[i];
+      const stride = direction.y - direction.x * W;
+      for (let row = 0; row < pass.H; row++) {
+        const along = top + row;
+        const limit = 2 * radius - along;
+        const reach = stamp - Math.abs(stamp - row);
+        const first = column - reach;
+        const left = Math.max(first, -limit);
+        const right = Math.min(column + reach, limit);
+        const start = left + ((left - first) & 1);
+        let index = rowAddress(W, direction, along, start);
+        let source = row * pass.W + start - firstColumn;
+        for (let col = start; col <= right; col += 2, index += 2 * stride, source += 2) val[index] = pass.val[source];
+      }
+    }
   }
 
   function paint(output, field, geometry, palette, separated) {
     const {width, height, x, y, scale} = geometry;
     const {radius, offset, center, span} = layout(field, separated);
-    const [top, bottom, left, right] = parts(field);
+    const fieldCenter = 2 * radius;
+    const gap = offset - radius;
     const startX = Math.max(0, Math.ceil(x - 0.5));
     const endX = Math.min(width, Math.ceil(x + span * scale - 0.5));
     const startY = Math.max(0, Math.ceil(y - 0.5));
     const endY = Math.min(height, Math.ceil(y + span * scale - 0.5));
     for (let py = startY; py < endY; py++) {
       const row = Math.floor((py + 0.5 - y) / scale) - center;
-      const yt = Math.abs(row), vertical = row < 0 ? top : bottom;
+      const yt = Math.abs(row);
       for (let px = startX; px < endX; px++) {
         const col = Math.floor((px + 0.5 - x) / scale) - center;
-        const xt = Math.abs(col), horizontal = col < 0 ? left : right;
-        let bit = xt > yt ? sample(horizontal, col, row, radius, offset) : sample(vertical, col, row, radius, offset);
-        if (xt === yt) bit = intersect(bit, sample(horizontal, col, row, radius, offset));
-        if (!xt && !yt) bit = intersect(bit, intersect(sample(top, col, row, radius, offset), sample(left, col, row, radius, offset)));
-        if (bit !== outside) output[py * width + px] = bit < 0 ? 0xff000000 : palette[bit];
+        const horizontal = Math.abs(col) > yt;
+        const dx = horizontal ? Math.sign(col) : 0;
+        const dy = horizontal ? 0 : row < 0 ? -1 : 1;
+        if (Math.abs(col - dx * offset) + Math.abs(row - dy * offset) > radius) continue;
+        const bit = field.val[(fieldCenter + row - dy * gap) * field.W + fieldCenter + col - dx * gap];
+        output[py * width + px] = bit < 0 ? 0xff000000 : palette[bit];
       }
     }
   }
@@ -108,15 +136,15 @@
     context.lineWidth = ratio;
     context.beginPath();
     for (const tile of directions) {
-      const cx = x + (center + tile.dx * offset + 0.5) * scale;
-      const cy = y + (center + tile.dy * offset + 0.5) * scale;
+      const cx = x + (center + tile.x * offset + 0.5) * scale;
+      const cy = y + (center + tile.y * offset + 0.5) * scale;
       const distance = radius * scale;
       context.moveTo(cx, cy - distance);
       context.lineTo(cx + distance, cy);
       context.lineTo(cx, cy + distance);
       context.lineTo(cx - distance, cy);
       context.closePath();
-      if (tile.vertical) {
+      if (tile.x) {
         context.moveTo(cx, cy - distance);
         context.lineTo(cx, cy + distance);
       } else {

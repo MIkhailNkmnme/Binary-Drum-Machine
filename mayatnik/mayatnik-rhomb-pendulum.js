@@ -1774,8 +1774,8 @@
 
   function advancePass() {
     if (selectedAssembly === "four") {
-      fourPendulums.advance(field, frame, (tile, radius, apex, top) => {
-        drawPass(tile, radius, apex, apex, options.buildMode, top, top, {singleMiddleRow: true, lowerPairXor: true});
+      fourPendulums.advance(field, frame, (pass, extent) => {
+        drawPass(pass, extent, extent, extent, options.buildMode, 0, 0, {singleMiddleRow: true, lowerPairXor: true});
       });
       frame++;
       return;
@@ -3904,7 +3904,7 @@
       }
       if (fieldBoard.dataset.assembly !== mode) {
         fieldBoard.dataset.assembly = mode;
-        const labels = {sides: "Ромб из правой половины", center: "Сборка Центр", four: "Сборка Маятник с XOR на стыках"};
+        const labels = {sides: "Ромб из правой половины", center: "Сборка Центр", four: "Совмещённое поле сборки Маятник"};
         assemblyCanvas.setAttribute("aria-label", labels[mode]);
       }
       delete fieldStage.dataset.scrollSide;
@@ -5607,7 +5607,7 @@
   }
 
   function positionText() {
-    if (selectedAssembly === "four") return " · четыре ромба · XOR стыков";
+    if (selectedAssembly === "four") return " · четыре ромба";
     if (!frame) return "";
     if (fractalActive()) {
       const {level, positions, gaps} = fractalLayout();
@@ -5661,7 +5661,7 @@
     }
     const prefix = "Кадр " + formatter.format(frame) + target + position + dimensions + " · ";
     const suffix = contact + (!four && options.square ? " · квадрат" : "") +
-      (options.buildMode === "xor" ? "" : " · " + options.buildMode.toUpperCase()) +
+      (options.buildMode === "xor" && !four ? "" : " · " + options.buildMode.toUpperCase()) +
       (!fillOnly && (showBitContours || (showCellContours && cellContourBits)) && scale < contourMinScale ? " · граница от " + scaleLabel(contourMinScale) : "") +
       (!fillOnly && showBitDigits && scale < digitMinScale ? " · цифры от " + scaleLabel(digitMinScale) : "");
     if (framePrefix.textContent !== prefix) framePrefix.textContent = prefix;
@@ -6852,13 +6852,17 @@
     scene.settings.fractalRhombs ??= false;
     const {width, height, motion, sliderMax, referenceLength, source, hub} = metadata;
     const dimensions = validateFrameSettings(scene.settings);
+    // Earlier builds packed four independent buffers into a square one cell wider.
+    const legacyFour = scene.settings.selectedAssembly === "four" && fourPendulums &&
+      width === dimensions.columns + 1 && height === dimensions.height + 1;
     function fitsAxis(actual, initial, open) {
       return Number.isSafeInteger(actual) && (actual === initial || (open && actual > initial && (actual - initial) % 2 === 0));
     }
     const inRange = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
     const validBranch = branch => Number.isSafeInteger(branch?.column) && [1, -1].includes(branch.direction);
     const pair = (items, check) => Array.isArray(items) && items.length === 2 && items.every(check);
-    if (!fitsAxis(width, dimensions.columns, dimensions.openWidth) || !fitsAxis(height, dimensions.height, dimensions.openHeight) ||
+    if ((!legacyFour && (!fitsAxis(width, dimensions.columns, dimensions.openWidth) ||
+        !fitsAxis(height, dimensions.height, dimensions.openHeight))) ||
         !inRange(sliderMax, 0, maxFrame) || !motion || !inRange(motion.firstPaintedRow, -maxFrame, height) ||
         !inRange(motion.endPaintedRow, 0, height + maxFrame) || !Number.isSafeInteger(motion.column) ||
         !pair(motion.branches, validBranch) ||
@@ -6880,7 +6884,7 @@
       throw new Error("Источник кадра не совпадает с настройками сцены.");
     }
     if (hub?.triangleSettings) validateFrameSettings(hub.triangleSettings);
-    return scene;
+    return {scene, legacyFour};
   }
 
   async function captureLibraryFrame() {
@@ -6897,11 +6901,11 @@
       .filter(([id]) => hub.layers[id].enabled).map(([, label]) => label) : [];
     const extentLabel = (value, axis) => value === "fraction" ? fractionLabel(axis)
       : value === "unlimited" ? "∞" : value === "1.5" ? "1,5N" : value + "N−1";
-    const fieldLabel = selectedAssembly === "four" ? "Маятник · четыре ромба · N=" + rows : [hubScene ? "Хаб" : "Ромбовый Маятник", "N=" + rows,
+    const fieldLabel = selectedAssembly === "four" ? "Маятник · четыре ромба · N=" + rows + " · " + buildMode.toUpperCase() : [hubScene ? "Хаб" : "Ромбовый Маятник", "N=" + rows,
       "гор. " + extentLabel(width.value, "x"), "верт. " + extentLabel(heightFactor.value, "y"),
       buildMode.toUpperCase(), ...overlays].join(" · ");
     const comparison = hub?.compareSettings;
-    const fieldKey = JSON.stringify([selectedAssembly === "four" ? "four-rhombs" : source, motionKey(), buildMode, wrap, wrapY, reverseAtContact, joinLeft, joinRight,
+    const fieldKey = JSON.stringify([selectedAssembly === "four" ? "four-rhombs-shared" : source, motionKey(), buildMode, wrap, wrapY, reverseAtContact, joinLeft, joinRight,
       hub?.length, hub?.layers, hub?.order, comparison?.mode, comparison?.fields, comparison?.mirror, comparison?.cycleMode]);
     const reference = cycle?.reference?.bits;
     const savedCycle = cycle ? {period: cycle.period, reference: cycle.reference
@@ -6915,7 +6919,7 @@
   }
 
   async function openLibraryFrame(metadata, bits, entry, reference) {
-    const scene = validateLibraryFrame(metadata);
+    const {scene, legacyFour} = validateLibraryFrame(metadata);
     if (metadata.source === "hub" && !hubScene) {
       if (!entry.persisted) throw new Error("Этот файл относится к Хабу. Импортируйте его в Хабе, чтобы открыть все слои.");
       const url = new URL("../index.html", location.href);
@@ -6943,7 +6947,8 @@
     const savedCycle = metadata.cycle ? {...metadata.cycle, reference: metadata.cycle.reference
       ? {...metadata.cycle.reference, bits: reference} : null} : null;
     restore(scene.settings);
-    reset(scene, undefined, {W:metadata.width, H:metadata.height, val:bits},
+    if (legacyFour) reset(scene);
+    else reset(scene, undefined, {W:metadata.width, H:metadata.height, val:bits},
       {...metadata.motion, sliderMax:metadata.sliderMax, cycle:savedCycle});
     save();
   }
