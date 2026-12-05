@@ -1,4 +1,4 @@
-/* Раскраска Ромбового Маятника v0.023 */
+/* Раскраска Ромбового Маятника v0.024 */
 (() => {
   "use strict";
 
@@ -60,7 +60,7 @@
     if (end > sourceWidth) seams.push({position: sourceWidth, kind: 1});
 
     function setAxes({primary, selected}) {
-      guideAxes = [...new Set((selected.length ? selected : primary ? [primary] : []).map(axis => axis.position))];
+      guideAxes = [...new Set([primary, ...selected].filter(Boolean).map(axis => axis.position))];
       axes = selected.concat(seams).map(({position, kind, middleBits}) => {
         const local = position - start;
         const column = Math.floor(local);

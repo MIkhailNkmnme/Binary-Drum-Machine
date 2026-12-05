@@ -5486,13 +5486,14 @@
     if (frame) {
       const guideAxes = options.patternColors ? painter?.guideAxes : null;
       const axisPositions = guideAxes?.length ? guideAxes : [rowAxisGeometry().primary?.position];
-      for (const position of axisPositions) {
+      for (const [index, position] of axisPositions.entries()) {
         const axis = position - origin;
         if (!(axis > start && axis < end)) continue;
         const axisX = x + axis * scale;
         context.save();
         // Preserve the bit under an axis that passes through a cell.
         context.globalAlpha = Number.isInteger(axis) ? 0.72 : 0.36;
+        if (index) context.setLineDash([3 * ratio, 3 * ratio]);
         context.beginPath();
         context.moveTo(axisX, y);
         context.lineTo(axisX, y + H * scale);
