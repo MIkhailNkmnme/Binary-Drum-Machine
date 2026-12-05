@@ -1,0 +1,26 @@
+{
+  "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/fractal-rhombs-9128-music-2026-12-05",
+  "checkedUtc": "2026-12-05T19:35:15.085081+00:00",
+  "provider": "Unauthenticated GitHub REST API",
+  "status": "success",
+  "assets": [
+    {
+      "name": "archive-manifest.json",
+      "size": 1180,
+      "state": "uploaded",
+      "digest": "sha256:a99cfca3c043f008b6cee368c9cd16fa6df844a53998f0affbed33895270b154"
+    },
+    {
+      "name": "fractal-rhombs-level5-0000-9128-with-music.mp4.part001",
+      "size": 1992294400,
+      "state": "uploaded",
+      "digest": "sha256:0bfcaedf83814583650d3946fb17df66b5bd42acc7f2a84171fceaf7b5f6dae4"
+    },
+    {
+      "name": "fractal-rhombs-level5-0000-9128-with-music.mp4.part002",
+      "size": 532613328,
+      "state": "uploaded",
+      "digest": "sha256:0af8df80e261e02d835005aa589e34feaef5976201366fad4c02fc0bf80c76c7"
+    }
+  ]
+}
