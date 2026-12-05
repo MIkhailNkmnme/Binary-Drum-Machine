@@ -1,0 +1,17 @@
+{
+  "id": "wN1xyspZ8Xc",
+  "url": "https://youtu.be/wN1xyspZ8Xc",
+  "checkedUtc": "2026-12-05T19:53:15.087872+00:00",
+  "mediaDownloaded": false,
+  "cookiesUsed": false,
+  "authenticatedApiUsed": false,
+  "ytDlpVersion": "2026.11.23",
+  "ytDlpStatus": "failed",
+  "ytDlpErrorType": "RuntimeError",
+  "provider": "YouTube oEmbed",
+  "status": "success",
+  "HTTP": 200,
+  "title": "Три ромба · Центральный XOR · 0–9128 | Фрактальный Маятник Зеркалиуса",
+  "author": "Binary Drum Machine (Zerkalius)",
+  "authorUrl": "https://www.youtube.com/@BinaryDrumMachineZerkalius"
+}

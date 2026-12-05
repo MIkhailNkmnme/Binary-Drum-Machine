@@ -1,0 +1,28 @@
+{
+  "checkedUtc": "2026-12-05T19:54:44.288284+00:00",
+  "videoId": "wN1xyspZ8Xc",
+  "url": "https://youtu.be/wN1xyspZ8Xc",
+  "originalProduction": {
+    "stage": "failed",
+    "pipelinePid": 9168,
+    "utc": "2026-12-05T19:51:31Z",
+    "failedStage": "youtube-uploaded",
+    "errorType": "CalledProcessError"
+  },
+  "originalQueue": {
+    "stage": "failed",
+    "queuePid": 4764,
+    "utc": "2026-12-05T19:51:31Z",
+    "errorType": "RuntimeError"
+  },
+  "cause": "Local queue.py shadowed standard-library queue, causing urllib3 AttributeError: LifoQueue",
+  "fix": "Renamed queue.py to run_queue.py",
+  "repeatedOperations": [
+    "read-only owner API verification",
+    "independent public oEmbed verification"
+  ],
+  "uploadRepeated": false,
+  "renderRepeated": false,
+  "encodeRepeated": false,
+  "result": "public; processing succeeded; independent metadata success"
+}

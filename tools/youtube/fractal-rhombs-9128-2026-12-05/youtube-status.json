@@ -1,0 +1,23 @@
+{
+  "id": "wN1xyspZ8Xc",
+  "url": "https://youtu.be/wN1xyspZ8Xc",
+  "channelId": "UCfSuKG2l-kwR5faL9TsStyg",
+  "title": "Три ромба · Центральный XOR · 0–9128 | Фрактальный Маятник Зеркалиуса",
+  "privacy": "public",
+  "uploadStatus": "processed",
+  "processingStatus": "succeeded",
+  "duration": "PT20M6S",
+  "fileName": null,
+  "fileSize": "2524907728",
+  "videoStreams": [
+    {
+      "widthPixels": 3080,
+      "heightPixels": 1056,
+      "frameRateFps": 7.575757575757576,
+      "aspectRatio": 2.9166666666666665,
+      "codec": "h264",
+      "bitrateBps": "13431160"
+    }
+  ],
+  "checkedUtc": "2026-12-05T19:53:20Z"
+}
