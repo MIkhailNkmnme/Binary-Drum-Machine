@@ -13,3 +13,35 @@
 - После изготовления:9129кадров, частота/длительность/размер/стереозвук, полное декодирование, APIpublic/processing=succeeded/channelbinary и независимая проверка ссылки. Тесты сайта, синтаксические проверки и браузерная приёмка не запускаются. Итоги добавляются по факту.
 
 Вывод и логи: `Downloads/fractal-rhombs-9128-2026-12-05/`. Основные состояния: `queue-status.json`, `production-status.json`, `render.log`, `pipeline.log`, `pipeline-error.log`. OAuth/секреты остаются в защищённом профиле внеGit. Промежуточные/готовые результаты не объявлять завершёнными по одному факту наличия процесса.
+## Архив готового MP4
+
+`archive_release.py <папка-вывода>` принимает только файл из verified-manifest с успешным полным декодированием, сверяет SHA-256 и сохраняет его в GitHub Release. Каждый файл ограничен 1900 MiB: большой MP4 передаётся последовательными сырыми частями `.part001`, `.part002` и далее. Это точные байты исходного MP4, без дополнительного кодирования. GitHub подтверждает размер и SHA-256 каждой части; `archive-manifest.json` содержит порядок, ссылки и SHA-256 целого. `release-proof.json` появляется только после успешной отправки всех частей. Существующие отличающиеся файлы не заменяются автоматически.
+
+Для сборки большого файла скачать все части и manifest в одну пустую папку и выполнить там Python:
+
+```python
+import hashlib
+import json
+from pathlib import Path
+
+base = Path('.')
+manifest = json.loads((base / 'archive-manifest.json').read_text(encoding='utf-8'))
+destination = base / manifest['file']
+with destination.open('xb') as output:
+    for part in manifest['parts']:
+        digest = hashlib.sha256()
+        size = 0
+        with (base / part['file']).open('rb') as source:
+            while block := source.read(2 * 1024 * 1024):
+                output.write(block)
+                digest.update(block)
+                size += len(block)
+        if size != part['bytes'] or 'sha256:' + digest.hexdigest() != part['digest']:
+            raise RuntimeError('Часть архива не совпала: ' + part['file'])
+with destination.open('rb') as source:
+    digest = hashlib.file_digest(source, 'sha256').hexdigest()
+if destination.stat().st_size != manifest['bytes'] or 'sha256:' + digest != manifest['digest']:
+    raise RuntimeError('SHA-256 собранного MP4 не совпал')
+print(destination, 'SHA-256 подтверждён')
+```
+

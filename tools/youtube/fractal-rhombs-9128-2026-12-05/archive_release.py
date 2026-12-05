@@ -54,39 +54,83 @@ def main(folder):
                                    "https://github.com/" + REPOSITORY + "/tree/main/tools/youtube/fractal-rhombs-9128-2026-12-05",
                            "draft": False, "prerelease": False})
     assets = request("/releases/" + str(release["id"]) + "/assets")
-    asset = next((item for item in assets if item["name"] == file.name), None)
-    if asset:
-        if asset.get("size") != file.stat().st_size or asset.get("digest") != "sha256:" + digest:
-            raise RuntimeError("An existing archive asset differs; do not replace it silently.")
-    else:
+    def upload(source, name, offset, size, expected_digest):
+        asset = next((item for item in assets if item["name"] == name), None)
+        if asset:
+            if asset.get("size") != size or asset.get("digest") != "sha256:" + expected_digest:
+                raise RuntimeError("An existing archive asset differs; do not replace it silently.")
+            return asset
         target = urllib.parse.urlsplit(release["upload_url"].split("{", 1)[0])
         if target.hostname != "uploads.github.com" or target.scheme != "https":
             raise RuntimeError("Unexpected GitHub upload host.")
         connection = http.client.HTTPSConnection(target.hostname, timeout=180)
-        path = target.path + "?" + urllib.parse.urlencode({"name": file.name})
+        path = target.path + "?" + urllib.parse.urlencode({"name": name})
         connection.putrequest("POST", path)
         connection.putheader("Authorization", "Bearer " + token)
         connection.putheader("User-Agent", "Zerkalius-film-archive")
-        connection.putheader("Content-Type", "video/mp4")
-        connection.putheader("Content-Length", str(file.stat().st_size))
+        connection.putheader("Content-Type", "application/octet-stream")
+        connection.putheader("Content-Length", str(size))
         connection.endheaders()
         sent, reported = 0, -1
-        with file.open("rb") as stream:
-            while chunk := stream.read(2 * 1024 * 1024):
+        with source.open("rb") as stream:
+            stream.seek(offset)
+            while sent < size:
+                chunk = stream.read(min(2 * 1024 * 1024, size - sent))
+                if not chunk:
+                    raise RuntimeError("Archive source ended prematurely.")
                 connection.send(chunk)
                 sent += len(chunk)
-                progress = int(sent / file.stat().st_size * 10)
+                progress = int(sent / size * 10)
                 if progress != reported:
-                    print("Archive upload", progress * 10, "%", flush=True)
+                    print(name, progress * 10, "%", flush=True)
                     reported = progress
         response = connection.getresponse()
         asset = json.loads(response.read())
+        connection.close()
         if response.status != 201:
             raise RuntimeError("GitHub rejected the archive upload: HTTP " + str(response.status))
-        if asset.get("size") != file.stat().st_size or asset.get("digest") != "sha256:" + digest:
+        if asset.get("size") != size or asset.get("digest") != "sha256:" + expected_digest:
             raise RuntimeError("GitHub has not confirmed the archive digest.")
-    proof = {"release": release["html_url"], "assetId": asset["id"], "file": asset["name"],
-             "bytes": asset["size"], "digest": asset.get("digest"), "download": asset["browser_download_url"]}
+        return asset
+
+    # GitHub limits each release asset to 2 GiB. Preserve the exact MP4 bytes in
+    # ordered raw parts when necessary; joining parts restores the verified file.
+    limit = 1900 * 1024 * 1024
+    file_size = file.stat().st_size
+    multipart = file_size > limit
+    plans = []
+    with file.open("rb") as stream:
+        for number, offset in enumerate(range(0, file_size, limit), start=1):
+            size = min(limit, file_size - offset)
+            if multipart:
+                part_hash = hashlib.sha256()
+                remaining = size
+                while remaining:
+                    block = stream.read(min(2 * 1024 * 1024, remaining))
+                    if not block:
+                        raise RuntimeError("Archive source ended while hashing.")
+                    part_hash.update(block)
+                    remaining -= len(block)
+                part_digest = part_hash.hexdigest()
+            else:
+                part_digest = digest
+            name = file.name + f".part{number:03d}" if multipart else file.name
+            plans.append((name, offset, size, part_digest))
+    uploaded = []
+    for name, offset, size, part_digest in plans:
+        asset = upload(file, name, offset, size, part_digest)
+        uploaded.append({"assetId": asset["id"], "file": name, "bytes": size,
+                         "digest": asset["digest"], "download": asset["browser_download_url"]})
+    proof = {"release": release["html_url"], "file": file.name, "bytes": file_size,
+             "digest": "sha256:" + digest, "multipart": multipart, "parts": uploaded}
+    if multipart:
+        manifest = folder / "archive-manifest.json"
+        manifest.write_text(json.dumps(proof, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        manifest_digest = hashlib.sha256(manifest.read_bytes()).hexdigest()
+        asset = upload(manifest, manifest.name, 0, manifest.stat().st_size, manifest_digest)
+        proof["manifest"] = asset["browser_download_url"]
+    else:
+        proof["download"] = uploaded[0]["download"]
     (folder / "release-proof.json").write_text(json.dumps(proof, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(proof), flush=True)
 
