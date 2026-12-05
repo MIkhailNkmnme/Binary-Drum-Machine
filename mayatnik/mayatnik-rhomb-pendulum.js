@@ -21,6 +21,7 @@
     ["center", byId("romb-assembly-center")], ["four", byId("romb-assembly-four")]];
   const assemblyNames = {sides:"СтороныЧерёд", square:"РомбоКвадрат", center:"Центр", four:"Маятник"};
   const assemblyOnlyButton = byId("romb-assembly-only");
+  const sideColumnButton = byId("romb-assembly-side-column");
   const centerOptions = byId("romb-assembly-center-options");
   const centerExtendButton = byId("romb-center-extend");
   const centerLevelInput = byId("romb-center-level");
@@ -52,6 +53,7 @@
   const assemblyCanvas = byId("romb-assembly-canvas");
   const assemblyLeftCanvas = byId("romb-assembly-left-canvas");
   let selectedAssembly = "", showAssemblyOnly = false, assemblyPixels, squareSeedCache;
+  let sideAssemblyColumn = true;
   let showFourFrames = true;
   let centerAssemblyPath, centerAssemblyPointer = null;
   const overview = byId("romb-overview");
@@ -644,6 +646,7 @@
     selectedAssembly = !inline && !hubScene && !hubFour && !variantPane && assemblyButtons.some(([id, button]) =>
       button && id === assembly && (id !== "four" || fourPendulums)) ? assembly : "";
     showAssemblyOnly = saved.showAssemblyOnly === true;
+    sideAssemblyColumn = saved.sideAssemblyColumn !== false;
     showFourFrames = saved.showFourFrames !== false;
     centerPieces = {...centerDefaults};
     centerExtended = saved.centerExtended === true;
@@ -747,7 +750,7 @@
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       fieldBackground, showVertexFlash, showVertexOutline, alternateRowColors, alternateFractalTiers, fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
-      selectedAssembly, showAssemblyOnly, showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
+      selectedAssembly, showAssemblyOnly, sideAssemblyColumn, showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeNumerator, strobeDenominator,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize,
       showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
@@ -1179,6 +1182,11 @@
       if (assemblyOnlyButton) {
         assemblyOnlyButton.disabled = !selectedAssembly || recordingLive;
         assemblyOnlyButton.setAttribute("aria-pressed", String(!!isolatedAssembly()));
+      }
+      if (sideColumnButton) {
+        sideColumnButton.hidden = selectedAssembly !== "sides" || showAssemblyOnly;
+        sideColumnButton.disabled = recordingLive;
+        sideColumnButton.setAttribute("aria-pressed", String(sideAssemblyColumn));
       }
       if (centerOptions) centerOptions.hidden = selectedAssembly !== "center";
       if (centerExtendButton) {
@@ -2769,7 +2777,7 @@
     const assembly = fieldBoard.dataset.assembly;
     if (!assembly && (zen || sidePhaseLayout)) return fieldBoard.getBoundingClientRect();
     const rect = fieldStage.getBoundingClientRect();
-    if (!sidePhaseLayout || !assembly || zoomMode !== "compare") return rect;
+    if (!sidePhaseLayout || !assembly || zoomMode !== "compare" || fieldBoard.hasAttribute("data-assembly-stack")) return rect;
     // Fit against the assembly layout before adding the phase column.
     const ratio = devicePixelRatio || 1;
     const panes = assembly === "sides" ? 3 : 2;
@@ -3913,6 +3921,7 @@
     } else if (fieldBoard.dataset.assembly) {
       delete fieldBoard.dataset.assembly;
     }
+    fieldBoard.toggleAttribute("data-assembly-stack", mode === "sides" && sideAssemblyColumn);
     assemblyField.hidden = assemblyDivider.hidden = !mode;
     assemblyLeft.hidden = assemblyLeftDivider.hidden = mode !== "sides";
     return mode;
@@ -4269,10 +4278,25 @@
 
   function paintSideAssemblies(ratio, scale, x, y, marks) {
     const paint = prepareAssemblyPaint(marks);
+    const rows = rhombRows();
+    if (sideAssemblyColumn) {
+      const height = Math.max(1, Math.ceil(rows * scale / ratio)) + "px";
+      if (fieldBoard.style.getPropertyValue("--romb-side-copy-height") !== height) {
+        fieldBoard.style.setProperty("--romb-side-copy-height", height);
+      }
+    }
     for (const [element, side] of [[assemblyLeftCanvas, -1], [assemblyCanvas, 1]]) {
       if (!resizeAssemblyCanvas(element, ratio)) continue;
       const raster = assemblyRaster(element);
-      paintSideAssemblyPixels(raster, side, scale, x + (raster.width - canvas.width) / 2, y, paint);
+      if (sideAssemblyColumn) {
+        const copyScale = zoomMode === "locked" ? scale
+          : Math.min(scale, raster.width / (2 * depth - 1), raster.height / rows);
+        const centerX = (raster.width - copyScale) / 2;
+        const top = (raster.height - rows * copyScale) / 2;
+        paintSideAssemblyPixels(raster, side, copyScale, centerX, top, paint, true);
+      } else {
+        paintSideAssemblyPixels(raster, side, scale, x + (raster.width - canvas.width) / 2, y, paint);
+      }
       raster.context.putImageData(raster.image, 0, 0);
     }
   }
@@ -4397,7 +4421,8 @@
     if (!compare && phaseDialog?.open) phaseDialog.close();
     fieldBoard.classList.toggle("romb-four-phases",hubScene && compare);
     if (sidePhaseLayout) {
-      fieldBoard.classList.toggle("romb-side-phases", compare && !aroundAssembly);
+      const stackedSides = assembly === "sides" && sideAssemblyColumn;
+      fieldBoard.classList.toggle("romb-side-phases", compare && !aroundAssembly && !stackedSides);
       fieldBoard.classList.toggle("romb-around-phases", aroundAssembly);
       if (assemblyPhaseSlots.length) {
         leftPhaseColumn.hidden = rightPhaseColumn.hidden = !aroundAssembly;
@@ -9525,6 +9550,13 @@
       assemblyOnlyButton?.addEventListener("click", () => {
         showAssemblyOnly = !showAssemblyOnly;
         resetAssemblyView();
+        syncEdgeButtons();
+        save();
+        redraw();
+      });
+      sideColumnButton?.addEventListener("click", () => {
+        sideAssemblyColumn = !sideAssemblyColumn;
+        fit(null);
         syncEdgeButtons();
         save();
         redraw();
