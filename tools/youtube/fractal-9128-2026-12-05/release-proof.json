@@ -1,0 +1,24 @@
+{
+  "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/fractal-9128-music-2026-12-05",
+  "file": "fractal-level8-0000-9128-with-music.mp4",
+  "bytes": 2688639199,
+  "digest": "sha256:d135f148814b621192691366f1ce45f0f4945692734c64b4becbbcca6bb91b57",
+  "multipart": true,
+  "parts": [
+    {
+      "assetId": 837908666,
+      "file": "fractal-level8-0000-9128-with-music.mp4.part001",
+      "bytes": 1992294400,
+      "digest": "sha256:69d353ade1be5e5189111760438141e7bfebc5d2afed0cb5bb3c7c09fed0d970",
+      "download": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/fractal-9128-music-2026-12-05/fractal-level8-0000-9128-with-music.mp4.part001"
+    },
+    {
+      "assetId": 837924517,
+      "file": "fractal-level8-0000-9128-with-music.mp4.part002",
+      "bytes": 696344799,
+      "digest": "sha256:4b07981bcb6de02f503af4e3ddc2708d7a2429d44c2f316fd0b7ba9581256be9",
+      "download": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/fractal-9128-music-2026-12-05/fractal-level8-0000-9128-with-music.mp4.part002"
+    }
+  ],
+  "manifest": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/fractal-9128-music-2026-12-05/archive-manifest.json"
+}
