@@ -1,0 +1,26 @@
+{
+  "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-center-4096-2026-12-06",
+  "releaseId": 470740265,
+  "target": "62091c0399bce49698fefb040f503590f56579b8",
+  "public": true,
+  "assets": [
+    {
+      "file": "romb-center-xor-even-0002-4096.mp4",
+      "bytes": 648873477,
+      "digest": "sha256:b9fee86a8a31fc8e062ff4eb65b11d29cf03d74367bf0ad2d43b6defc9451c64",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-center-4096-2026-12-06/romb-center-xor-even-0002-4096.mp4"
+    },
+    {
+      "file": "romb-center-xnor-even-0002-4096.mp4",
+      "bytes": 655235374,
+      "digest": "sha256:68bab11f381971d44e6abb9ca44a3fd1b52debd1a773a5d72c94196edd993c9b",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-center-4096-2026-12-06/romb-center-xnor-even-0002-4096.mp4"
+    },
+    {
+      "file": "romb-center-xor-0001-0512.mp4",
+      "bytes": 201867718,
+      "digest": "sha256:f46e9f78592793de549685b5d1b90694e25b3b83f43680f4c24c63f94a0b4cfe",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-center-4096-2026-12-06/romb-center-xor-0001-0512.mp4"
+    }
+  ]
+}
