@@ -13,11 +13,12 @@
   "frames": 9129,
   "fps": "250/33",
   "durationSeconds": 1205.028,
-  "outputScale": 4,
+  "outputScale": 2,
   "previousFolder": "fractal-9128-2026-12-05",
   "channel": "binary",
   "privacy": "public",
   "music": "new procedural score from this scene's bits",
   "instruction": "User confirmed three rhombs with central XOR. Then make this second video with frames and speed like the first.",
-  "layoutConfirmed": true
+  "layoutConfirmed": true,
+  "nativeLayout": "Expand width for all three rhombs at native sampled resolution; no extra resampling beyond the four parity phases."
 }

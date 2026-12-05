@@ -30,7 +30,7 @@ def main(folder, render_pid):
 
     def command(args, log_name):
         with (folder / log_name).open("w", encoding="utf-8") as log:
-            subprocess.run([str(value) for value in args], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True)
+            subprocess.run([str(value) for value in args], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True, creationflags=subprocess.CREATE_NO_WINDOW)
 
     # Release this temporary system-sleep inhibition on every exit path.
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -69,7 +69,7 @@ def main(folder, render_pid):
                  "-t", "1205.028", "-movflags", "+faststart", "-metadata", "title=" + (HERE / "youtube-title.txt").read_text(encoding="utf-8").strip(),
                  "-stats_period", "10", "-progress", folder / "encode-progress.txt", video], "encode.log")
         status("verifying-local-video")
-        probe = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(video)], text=True))
+        probe = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(video)], text=True, creationflags=subprocess.CREATE_NO_WINDOW))
         v = next(item for item in probe["streams"] if item["codec_type"] == "video")
         a = next(item for item in probe["streams"] if item["codec_type"] == "audio")
         if (int(v["nb_frames"]) != 9129 or (v["width"], v["height"]) != (4094, 2048)
@@ -89,7 +89,7 @@ def main(folder, render_pid):
         python_api = Path(os.environ["LOCALAPPDATA"]) / "Zerkalius/youtube-api-runtime/Scripts/python.exe"
         args = [python_api, "-u", API, "upload", "--channel", "binary", "--file", video,
                 "--title", HERE / "youtube-title.txt", "--description", HERE / "youtube-description.txt", "--privacy", "public"]
-        result = subprocess.run([str(value) for value in args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+        result = subprocess.run([str(value) for value in args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", creationflags=subprocess.CREATE_NO_WINDOW)
         (folder / "upload.log").write_text(result.stdout + result.stderr, encoding="utf-8")
         result.check_returncode()
         match = re.search(r"https://youtu\.be/([A-Za-z0-9_-]{11})", result.stdout)

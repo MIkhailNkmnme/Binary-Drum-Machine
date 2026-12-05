@@ -58,12 +58,13 @@ def main(folder, render_pid):
         native = folder / manifest["file"]
         wav = folder / "fractal-rhombs-level5-score.wav"
         video = folder / "fractal-rhombs-level5-0000-9128-with-music.mp4"
-        expected_width, expected_height = manifest["nativeWidth"] * 4, manifest["nativeHeight"] * 4
+        output_scale = int(json.loads((folder / "queue-effective.json").read_text(encoding="utf-8"))["outputScale"])
+        expected_width, expected_height = manifest["nativeWidth"] * output_scale, manifest["nativeHeight"] * output_scale
         status("synthesising-music")
         command([sys.executable, HERE / "score.py", folder / "score-features.json", wav], "score.log")
         status("encoding-mp4", width=expected_width, height=expected_height, frames=9129, durationSeconds=1205.028)
         command(["ffmpeg", "-hide_banner", "-n", "-i", native, "-i", wav,
-                 "-map", "0:v:0", "-map", "1:a:0", "-vf", "scale=iw*4:ih*4:flags=neighbor:out_color_matrix=bt709,format=yuv420p",
+                 "-map", "0:v:0", "-map", "1:a:0", "-vf", f"scale=iw*{output_scale}:ih*{output_scale}:flags=neighbor:out_color_matrix=bt709,format=yuv420p",
                  "-r", "250/33", "-fps_mode", "cfr", "-c:v", "libx264", "-preset", "fast", "-crf", "14",
                  "-threads", "2", "-g", "16", "-keyint_min", "16", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
                  "-af", "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json", "-c:a", "aac", "-b:a", "256k", "-ar", "48000",

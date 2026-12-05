@@ -70,7 +70,9 @@ const capture=String.raw`
   restore(scene.settings);
   reset({...scene,frame:0,routes:scene.routes.map(entries=>new Map(entries))},scene.version===1);
   const bounds=fullFieldBounds();
-  const width=Math.ceil(bounds.right-bounds.left),height=Math.ceil(bounds.bottom-bounds.top);
+  const sourceWidth=Math.ceil(bounds.right-bounds.left),height=Math.ceil(bounds.bottom-bounds.top);
+  const phaseColumns=options.cornerRhombBlend && options.cornerRhombBlend!=="off" ? 3 : 2;
+  const width=options.cornerPhases && options.cornerRhombs ? phaseColumns*Math.ceil(sourceWidth/2)+(phaseColumns-1)*2 : sourceWidth;
   const film=document.createElement('canvas');film.width=width;film.height=height;
   const filmContext=film.getContext('2d');
   const styles=getComputedStyle(root);
