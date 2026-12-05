@@ -131,6 +131,7 @@
     y: root.querySelectorAll('[data-romb-halves="y"] button')
   };
   const motionModes = ["off", "double", "inward", "sync", "pendulum"];
+  const horizontalModes = [...motionModes, "recenter"];
   const routeNames = {cw: "по часовой", ccw: "против часовой", cross: "крестом",
     "spiral-cw": "спираль по часовой", "spiral-ccw": "спираль против часовой"};
   const rememberedModes = {x: "pendulum", y: "pendulum"};
@@ -586,7 +587,7 @@
       if (!select) continue;
       const previous = saved[name] ?? (key === "x" ? (isVertical() ? "off" : saved.counterStep ? "outward" : "pendulum") : "off");
       const mode = previous === "outward" ? "sync" : previous;
-      if (motionModes.includes(mode)) select.value = mode;
+      if ((key === "x" ? horizontalModes : motionModes).includes(mode)) select.value = mode;
       if (halves[key]) {
         const legacy = previous === "off" ? saved.rememberedModes?.[key] : previous;
         halves[key].value = saved.halves?.[key] ?? (["outward", "inward"].includes(legacy) ? "apart" : "together");
@@ -600,7 +601,7 @@
     for (const key of ["x", "y"]) {
       const previous = saved.rememberedModes?.[key];
       const mode = previous === "outward" ? "sync" : previous;
-      if (motionModes.includes(mode) && mode !== "off") {
+      if ((key === "x" ? horizontalModes : motionModes).includes(mode) && mode !== "off") {
         rememberedModes[key] = mode;
       }
     }
@@ -2212,11 +2213,40 @@
     }
   }
 
+  function recenterReach() {
+    const figureWidth = triangleSide() === "both" ? 2 * depth - 1 : depth;
+    if (openFieldWidth) return figureWidth;
+    // On fixed fields both branches must reach the same distance.
+    const available = horizontalCenter() - horizontalMargin();
+    return Math.min(figureWidth, Math.max(0, available));
+  }
+
+  function recenterPhase(at) {
+    return at % (2 * recenterReach() + 1);
+  }
+
+  function advanceCenteredSweep() {
+    const phase = recenterPhase(frame);
+    const left = Math.ceil(phase / 2);
+    if (openFieldWidth) growFieldToReach(left + vertexSideReach(), null);
+    const center = horizontalCenter();
+    branches[0].column = center + Math.floor(phase / 2);
+    branches[1].column = center - left;
+    const point = axisPoint(branches[phase % 2]);
+    column = point.center;
+    passAt(point);
+    frame++;
+  }
+
   function advanceAxis(watchContact) {
     const vertical = isVertical();
     const mode = vertical ? verticalMotion.value : horizontalMode();
     routeWrap = currentWrap();
     routeWrapY = currentWrapY();
+    if (mode === "recenter") {
+      advanceCenteredSweep();
+      return false;
+    }
     const wrap = vertical ? routeWrapY : routeWrap;
     const before = branches[0].column - branches[1].column;
     const split = splitAxis(vertical ? "y" : "x");
@@ -2986,8 +3016,10 @@
     const mode = vertical ? verticalMotion.value : horizontalMode();
     const split = (isHorizontal() && splitAxis("x")) || (vertical && splitAxis("y"));
     const last = Math.max(0, frame - 1);
-    const active = last % 2;
-    const lastForBranch = i => Math.max(0, last - Number(i !== active));
+    const recenter = !isJoint() && mode === "recenter";
+    const phase = recenter ? recenterPhase(last) : last;
+    const active = phase % 2;
+    const lastForBranch = i => Math.max(0, last - Number(i !== active && !(recenter && !phase)));
     const sides = points => usesVertexSides()
       ? points.flatMap(point => [offsetPass(point, -1), offsetPass(point, 1)]) : points;
     if (!isJoint() && split && (mode === "sync" || mode === "inward")) {
@@ -2999,7 +3031,7 @@
     if (isJoint()) points = all ? jointPoints.map((point, i) => vertexStepPoint(point, lastForBranch(i)))
       : [vertexStepPoint(jointPoints[active], last)];
     else if (mode === "double" || mode === "inward") points = branches.map(branch => axisPoint(branch, last));
-    else if (mode === "pendulum") points = all ? branches.map((branch, i) => axisPoint(branch, lastForBranch(i)))
+    else if (mode === "pendulum" || recenter) points = all ? branches.map((branch, i) => axisPoint(branch, lastForBranch(i)))
       : [axisPoint(branches[active], last)];
     else points = [axisPoint(branches[1], last)];
     return sides(split && !options.triangleOnly
@@ -6561,7 +6593,8 @@
     if (!isJoint()) {
       const mode = isVertical() ? verticalMotion.value : horizontalMode();
       const parity = mode === "pendulum" || alternatesDirection() || (usesVertexRoute() && options.vertexAntistep) ? frame % 2 : 0;
-      return usesVertexRoute() ? parity + "/" + vertexCorner(options.vertexRoute, options.triangleOnly, frame) : parity;
+      const motionPhase = mode === "recenter" ? recenterPhase(frame) + "/" + parity : parity;
+      return usesVertexRoute() ? motionPhase + "/" + vertexCorner(options.vertexRoute, options.triangleOnly, frame) : motionPhase;
     }
     const radius = Math.floor((frame - 1) / 4) + 1;
     const columns = field.W - 2 * horizontalMargin();
@@ -6613,11 +6646,12 @@
     const mode = isVertical() ? verticalMotion.value : horizontalMode();
     let reach = steps;
     if (isJoint()) reach = jointRoute.value.startsWith("spiral") ? Math.ceil(Math.sqrt(steps)) : Math.ceil(steps / 4);
+    else if (mode === "recenter") reach = Math.min(recenterReach(), Math.ceil(steps / 2));
     else if (mode === "pendulum") reach = Math.ceil(steps / 2);
     else if (mode === "inward") reach += isVertical() ? depth : 2 * depth - 1;
     const {W, H} = field;
     const columns = openFieldWidth ? Math.max(W, Math.min(unlimitedSizeLimit(H), 2 * (reach + depth - 1 + vertexSideReach()) + 1)) : W;
-    const rows = openFieldHeight ? Math.max(H, Math.min(unlimitedSizeLimit(W), 2 * (reach + depth) + 1)) : H;
+    const rows = openFieldHeight && mode !== "recenter" ? Math.max(H, Math.min(unlimitedSizeLimit(W), 2 * (reach + depth) + 1)) : H;
     return fullFieldBounds(columns, rows);
   }
 
@@ -6886,7 +6920,7 @@
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !validFraction(settings.widthFraction) || !validFraction(settings.heightFraction) ||
-        !motionModes.includes(settings.horizontalMotion) || !motionModes.includes(settings.verticalMotion) ||
+        !horizontalModes.includes(settings.horizontalMotion) || !motionModes.includes(settings.verticalMotion) ||
         !["together", "apart"].includes(settings.halves?.x) || !["together", "apart"].includes(settings.halves?.y) ||
         !Object.hasOwn(routeNames, settings.jointRoute) || !Object.hasOwn(vertexOrders, settings.vertexRoute) ||
         !["both", "left", "right"].includes(settings.triangleSide) || !["xor", "xnor", "or", "and"].includes(settings.buildMode) ||
