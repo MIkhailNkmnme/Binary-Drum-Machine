@@ -1,0 +1,107 @@
+{
+  "source": "source-url.txt",
+  "scene": "scene.json",
+  "engineCommit": "2e2fb1856445a9fde101fb3481e6fe6aae2da0d4",
+  "engineSha256": "1133b27e7bc0ea3a001090e9bca1ae907ea6ce684e0c5371abe0eeb51331e3c6",
+  "firstFrame": 0,
+  "lastFrame": 9128,
+  "frames": 9129,
+  "fps": 7.575757575757576,
+  "durationSeconds": 1205.028,
+  "nativeWidth": 2047,
+  "nativeHeight": 1024,
+  "width": 2047,
+  "height": 1024,
+  "scale": 1,
+  "interpolation": "nearest neighbour, integer scale",
+  "codec": "lossless H.264 RGB in Matroska",
+  "audio": false,
+  "fieldWidth": 2047,
+  "fieldHeight": 1024,
+  "samples": [
+    {
+      "frame": 0,
+      "file": "frame-0000.png",
+      "rgbaSha256": "9e2ae70e3d4b705a88b2472ec92ca0e3c6e5c3228eceebc88ff3a39f25849318"
+    },
+    {
+      "frame": 1,
+      "file": "frame-0001.png",
+      "rgbaSha256": "f9120b8358c4025e7e1378568bb2efa60776e6fefe03b385f6ae0ffb442bd8b1"
+    },
+    {
+      "frame": 3,
+      "file": "frame-0003.png",
+      "rgbaSha256": "83df29ba706024a6a1ad924765c5f0e1adc17679c3384d35bf3fac1cb47978da"
+    },
+    {
+      "frame": 128,
+      "file": "frame-0128.png",
+      "rgbaSha256": "e39713bc939863ab027c5b580c098b82d519e80f8a71fc1eea8ae8497d811cfd"
+    },
+    {
+      "frame": 512,
+      "file": "frame-0512.png",
+      "rgbaSha256": "20bb361ae921f7c60609f04ddc6fc9c712f2d5f3c3c5bedcfc6071053b61712c"
+    },
+    {
+      "frame": 2048,
+      "file": "frame-2048.png",
+      "rgbaSha256": "ca3df6c68b1161d0119b491ba7835d2a4b75f6b291eb9ab31ed08f89826c7335"
+    },
+    {
+      "frame": 4096,
+      "file": "frame-4096.png",
+      "rgbaSha256": "60d6bc6c38701a7842683a405487f3e3c18e5f4d03f20b80b7039a6640ef2126"
+    },
+    {
+      "frame": 8192,
+      "file": "frame-8192.png",
+      "rgbaSha256": "e5cd05f25f4a8e870e187a2aebfa9588dbd9473dcb34b2e0830356402e4d51e9"
+    },
+    {
+      "frame": 9128,
+      "file": "frame-9128.png",
+      "rgbaSha256": "05286f5fde728d78f4bda210bb754e4d6c018744bb8d7dc5c2f520ca873afc08"
+    }
+  ],
+  "dependencies": {
+    "jsdom": "26.1.0",
+    "@napi-rs/canvas": "0.1.81"
+  },
+  "ffmpegArguments": [
+    "-hide_banner",
+    "-loglevel",
+    "warning",
+    "-n",
+    "-f",
+    "rawvideo",
+    "-pixel_format",
+    "rgba",
+    "-video_size",
+    "2047x1024",
+    "-framerate",
+    "250/33",
+    "-i",
+    "pipe:0",
+    "-an",
+    "-vf",
+    "scale=iw*1:ih*1:flags=neighbor,format=rgb24",
+    "-c:v",
+    "libx264rgb",
+    "-crf",
+    "0",
+    "-preset",
+    "fast",
+    "-threads",
+    "4",
+    "-metadata",
+    "title=Fractal Pendulum · Level 8 · Frames 0-9128 · Zerkalius",
+    "-metadata",
+    "comment=Exact field frames 0-9128; 7.575757575757576fps; integer 1x; no audio",
+    "C:\\Users\\Mhl\\Downloads\\fractal-9128-2026-12-05\\fractal-level8-0000-9128-lossless.mkv"
+  ],
+  "file": "fractal-level8-0000-9128-lossless.mkv",
+  "bytes": 1679221718,
+  "renderSeconds": 6870.663
+}
