@@ -20,7 +20,6 @@ synth = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(synth)
 
 RATE = synth.RATE
-BEAT_FRAMES = 4
 BEATS_PER_BAR = 4
 BAND_COUNT = 8
 FEATURES = ("ones", "zeros", "changed", "x", "leftChanged", "rightChanged")
@@ -50,8 +49,8 @@ def ratio(numerator, denominator, default=0.5):
     return float(numerator / denominator) if denominator else default
 
 
-def arrange(values, samples_per_frame):
-    beat_samples = BEAT_FRAMES * samples_per_frame
+def arrange(values, samples_per_frame, beat_frames):
+    beat_samples = beat_frames * samples_per_frame
     deltas = values[:, :, CHANGED].sum(axis=1)
     active_deltas = deltas[1:][deltas[1:] > 0]
     if not active_deltas.size:
@@ -64,22 +63,22 @@ def arrange(values, samples_per_frame):
         levels = np.array([math.sqrt((1 - pan) / 2), math.sqrt((1 + pan) / 2)], dtype=np.float32)
         events.append(Event(start, voice, gain * levels))
 
-    for index in range(0, len(values), BEAT_FRAMES):
-        beat = index // BEAT_FRAMES
+    for index in range(0, len(values), beat_frames):
+        beat = index // beat_frames
         bar, pulse = divmod(beat, BEATS_PER_BAR)
         start = index * samples_per_frame
-        group = values[index:index + BEAT_FRAMES].sum(axis=0)
+        group = values[index:index + beat_frames].sum(axis=0)
         totals = group.sum(axis=0)
         occupied = totals[ONES] + totals[ZEROS]
         if not occupied:
             continue
 
-        activity = min(1.38, math.sqrt(totals[CHANGED] / (BEAT_FRAMES * reference)))
+        activity = min(1.38, math.sqrt(totals[CHANGED] / (beat_frames * reference)))
         movement = totals[LEFT] + totals[RIGHT]
         imbalance = ratio(totals[RIGHT] - totals[LEFT], movement, 0)
         density = ratio(totals[ONES], occupied)
-        section_start = index - (pulse + bar % 2 * BEATS_PER_BAR) * BEAT_FRAMES
-        section = values[section_start:section_start + 2 * BEATS_PER_BAR * BEAT_FRAMES].sum(axis=0)
+        section_start = index - (pulse + bar % 2 * BEATS_PER_BAR) * beat_frames
+        section = values[section_start:section_start + 2 * BEATS_PER_BAR * beat_frames].sum(axis=0)
         section_totals = section.sum(axis=0)
         section_occupied = section_totals[ONES] + section_totals[ZEROS]
         light = ratio(section_totals[ONES], section_occupied)
@@ -113,9 +112,9 @@ def arrange(values, samples_per_frame):
             band_index = 2 * pulse + response
             if bar % 2:
                 band_index = BAND_COUNT - 1 - band_index
-            # Use the two frames in this half-beat, so both phases affect their own attack.
-            local_start = index + response * BEAT_FRAMES // 2
-            bands = values[local_start:local_start + BEAT_FRAMES // 2].sum(axis=0)
+            half_frames = max(1, beat_frames // 2)
+            local_start = index + (response * half_frames if beat_frames > 1 else 0)
+            bands = values[local_start:local_start + half_frames].sum(axis=0)
             band = bands[band_index]
             if not band[ONES] + band[ZEROS] or not band[side_column]:
                 continue
@@ -128,7 +127,7 @@ def arrange(values, samples_per_frame):
             gain = (0.093 + 0.080 * exchange) * drive
             pan = (-0.67 if side == 0 else 0.67) + 0.14 * (2 * centroid - 1)
             add(start + offset, note, gain, pan)
-            add(start + offset + 3 * samples_per_frame // 2, note, gain * 0.16, -pan)
+            add(start + offset + 3 * beat_samples // 8, note, gain * 0.16, -pan)
 
     return sorted(events, key=lambda event: event.start)
 
@@ -179,7 +178,8 @@ def main():
         raise ValueError("Each video frame must correspond to a positive integral sample count.")
     samples_per_frame = samples_per_frame.numerator
     values = sampled_values(source["frames"])
-    events = arrange(values, samples_per_frame)
+    beat_frames = 4 if rate >= 3 else 1
+    events = arrange(values, samples_per_frame, beat_frames)
     total = len(values) * samples_per_frame
     peak, rms = write_wave(args.output, events, total, samples_per_frame)
     with args.output.open("rb") as wav:
@@ -198,8 +198,8 @@ def main():
         "samplesPerFrame": samples_per_frame,
         "seconds": total / RATE,
         "events": len(events),
-        "beatFrames": BEAT_FRAMES,
-        "tempoBpm": float(rate * 60 / BEAT_FRAMES),
+        "beatFrames": beat_frames,
+        "tempoBpm": float(rate * 60 / beat_frames),
         "scale": "D Phrygian",
         "peak": peak,
         "rms": rms,

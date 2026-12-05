@@ -18,10 +18,13 @@ def finish(folder, ffmpeg, ffprobe):
     source_frames = read_json(folder / "score-features.json")["frames"]
     mode = render["mode"]
     rate = Fraction(render["fpsRational"])
-    seconds = Fraction(2048, rate)
-    assert rate == Fraction(125, 28)
-    assert render["frames"] == 2048 and render["output"] == [2048, 1080]
-    assert [item["frame"] for item in source_frames] == list(range(2, 4097, 2))
+    count = render["frames"]
+    step = render["step"]
+    first, last = render["firstFrame"], render["lastFrame"]
+    seconds = Fraction(count, rate)
+    assert render["output"] == [2048, 1080]
+    assert len(source_frames) == count and step > 0
+    assert [item["frame"] for item in source_frames] == list(range(first, last + 1, step))
 
     wave_path = folder / score["file"]
     with wave.open(str(wave_path), "rb") as audio:
@@ -30,7 +33,8 @@ def finish(folder, ffmpeg, ffprobe):
     assert 0 < score["rms"] < score["peak"] < 1
     print(f"{mode}: источник, чётные кадры и музыкальная дорожка готовы", flush=True)
 
-    movie = folder / f"romb-center-{mode}-even-0002-4096.mp4"
+    stride = "-even" if step == 2 else ""
+    movie = folder / f"romb-center-{mode}{stride}-{first:04d}-{last:04d}.mp4"
     subprocess.run([
         ffmpeg, "-hide_banner", "-loglevel", "error", "-n",
         "-i", str(folder / f"center-{mode}-video.mp4"), "-i", str(wave_path),
@@ -44,7 +48,7 @@ def finish(folder, ffmpeg, ffprobe):
     video, audio = probe["streams"]
     assert video["codec_name"] == "h264" and audio["codec_name"] == "aac"
     assert [video["width"], video["height"]] == render["output"]
-    assert int(video["nb_frames"]) == 2048 and Fraction(video["avg_frame_rate"]) == rate
+    assert int(video["nb_frames"]) == count and Fraction(video["avg_frame_rate"]) == rate
     assert Fraction(video["time_base"]) * video["duration_ts"] == seconds
     assert audio["channels"] == 2 and int(audio["sample_rate"]) == 48000
     assert abs(Fraction(audio["time_base"]) * audio["duration_ts"] - seconds) <= Fraction(1, 48000)
@@ -55,7 +59,7 @@ def finish(folder, ffmpeg, ffprobe):
     ]))
     timestamps = sorted((packet["pts"], packet["duration"]) for packet in packet_data["packets"])
     frame_ticks = 1 / (rate * Fraction(video["time_base"]))
-    assert timestamps == [(index * frame_ticks, frame_ticks) for index in range(2048)]
+    assert timestamps == [(index * frame_ticks, frame_ticks) for index in range(count)]
     subprocess.run([
         ffmpeg, "-hide_banner", "-loglevel", "error", "-xerror", "-i", str(movie),
         "-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-"
@@ -64,12 +68,12 @@ def finish(folder, ffmpeg, ffprobe):
     with movie.open("rb") as handle:
         digest = hashlib.file_digest(handle, "sha256").hexdigest()
     verified = {
-        "mode": mode, "file": movie.name, "frames": 2048, "sourceFrameRange": [2, 4096, 2],
+        "mode": mode, "file": movie.name, "frames": count, "sourceFrameRange": [first, last, step],
         "seconds": float(seconds), "fpsRational": str(rate), "dimensions": render["output"],
         "audio": {"codec": audio["codec_name"], "channels": 2, "sampleRate": 48000,
                   "sourceSamples": score["samples"]},
         "bytes": movie.stat().st_size, "sha256": digest,
-        "presentationTimeline": "contiguous 224 ms frames", "fullDecode": "success"
+        "presentationTimeline": f"contiguous {int(1000 / rate)} ms frames", "fullDecode": "success"
     }
     (folder / "verified-manifest.json").write_text(
         json.dumps(verified, indent=2) + "\n", encoding="utf-8")

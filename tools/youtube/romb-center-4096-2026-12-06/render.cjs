@@ -10,12 +10,15 @@ const {parseArgs} = require('node:util');
 const {values: args} = parseArgs({options: {
   runtime: {type: 'string'}, output: {type: 'string'}, ffmpeg: {type: 'string', default: 'ffmpeg'},
   mode: {type: 'string', default: 'xor'}, count: {type: 'string', default: '2048'},
-  prefix: {type: 'string'}, ffprobe: {type: 'string', default: 'ffprobe'}
+  prefix: {type: 'string'}, ffprobe: {type: 'string', default: 'ffprobe'},
+  scene: {type: 'string', default: path.join(__dirname, 'scene.json')},
+  slow: {type: 'string', default: '1'}
 }});
 const count = Number(args.count);
+const slowdown = Number(args.slow);
 if (!args.runtime || !args.output || !['xor', 'xnor'].includes(args.mode) ||
-    !Number.isInteger(count) || count < 1 || count > 2048) {
-  throw new Error('Use --runtime DIRECTORY --output FILE.mp4 [--mode xor|xnor] [--count 1–2048] [--prefix FILE.mp4].');
+    !Number.isInteger(count) || count < 1 || count > 2048 || ![1, 2].includes(slowdown)) {
+  throw new Error('Use --runtime DIRECTORY --output FILE.mp4 [--mode xor|xnor] [--count 1–2048] [--prefix FILE.mp4] [--scene FILE.json] [--slow 1|2].');
 }
 
 const root = path.resolve(__dirname, '../../..');
@@ -27,7 +30,7 @@ if (fs.existsSync(output)) throw new Error('Choose a new video file.');
 const deps = createRequire(path.join(path.resolve(args.runtime), 'package.json'));
 const {JSDOM, VirtualConsole} = deps('jsdom');
 const {createCanvas, ImageData, Path2D} = deps('@napi-rs/canvas');
-const scene = JSON.parse(fs.readFileSync(path.join(__dirname, 'scene.json'), 'utf8'));
+const scene = JSON.parse(fs.readFileSync(args.scene, 'utf8'));
 if (args.mode === 'xnor') {
   Object.assign(scene.settings, {
     buildMode: 'xnor',
@@ -99,7 +102,7 @@ const filmModel = String.raw`
     stop = fit = fitCoin = syncTransport = syncEdgeButtons = announcePosition = redraw = configureCycle = save = noop;
     restore(scene.settings);
     reset({...scene, frame: 0, routes: scene.routes.map(entries => new Map(entries))}, scene.version === 1);
-    if (!options.triangleOnly || !isHorizontal() || isVertical() || fractalActive() || options.square) {
+    if (!upperTriangleOnly() || (!isHorizontal() && !fractalActive()) || isVertical() || options.square) {
       throw new Error('The source must be an unrotated horizontal triangle.');
     }
     const center = horizontalCenter();
@@ -107,14 +110,12 @@ const filmModel = String.raw`
     const bounds = {left: center - depth + 1, right: center + depth, top: 0, bottom: depth};
     const job = {width, height: depth, x: -bounds.left, y: 0, scale: 1, bounds,
       flatSamples: createFlatSamples(width)};
-    if (openFieldWidth || options.joinLeft || options.joinRight || patternArea.value !== "diagonal" ||
-        !options.patternColors || options.patternTransitions || patternThirdMode || options.searchAxes ||
-        options.patternSideColumns) {
-      throw new Error('The renderer expects the original diagonal coloring without joined edges.');
-    }
+    const fastDiagonal = !fractalActive() && !openFieldWidth && !options.joinLeft && !options.joinRight &&
+      patternArea.value === "diagonal" && options.patternColors && !options.patternTransitions &&
+      !patternThirdMode && !options.searchAxes && !options.patternSideColumns;
     const columns = field.W;
-    const marks = new Uint8Array(Math.ceil(columns * depth / 8));
-    const pending = new Int32Array(columns * depth);
+    const marks = fastDiagonal ? new Uint8Array(Math.ceil(columns * depth / 8)) : null;
+    const pending = fastDiagonal ? new Int32Array(columns * depth) : null;
     function diagonalMarks() {
       if (field.W !== columns || endPaintedRow > depth) throw new Error('Unexpected painted field dimensions.');
       marks.fill(0);
@@ -193,7 +194,7 @@ const filmModel = String.raw`
           }
           point.previous = bit;
         }
-        if (draw) job.marks = diagonalMarks();
+        if (draw) job.marks = fastDiagonal ? diagonalMarks() : livePatternMarks();
         return {pixels: draw ? exportFramePixels(job) : null, features: {frame, bands}};
       }
     };
@@ -201,12 +202,17 @@ const filmModel = String.raw`
 `;
 const model = new Function(...Object.keys(scope),
   'return (\n' + engine.slice(0, boundary) + filmModel + '\n})());')(...Object.values(scope));
-if (model.delay !== 224 || model.step !== 2) throw new Error('The source playback tempo changed.');
+if (!model.delay || !model.step) throw new Error('The source must have a positive playback interval.');
 
 const width = model.width + model.width % 2;
 const height = model.height + 56;
 const center = (model.width - 1) / 2;
-const fpsRational = '125/28';
+const millisecondsPerFrame = model.delay * slowdown;
+function gcd(a, b) {
+  return b ? gcd(b, a % b) : a;
+}
+const divisor = gcd(1000, millisecondsPerFrame);
+const fpsRational = [1000 / divisor, millisecondsPerFrame / divisor].join('/');
 const axisColor = scene.settings.patternAxisColor;
 const axisInk = 0xff000000 | Number.parseInt(axisColor.slice(1, 3), 16)
   | Number.parseInt(axisColor.slice(3, 5), 16) << 8 | Number.parseInt(axisColor.slice(5, 7), 16) << 16;
@@ -309,7 +315,7 @@ const completion = new Promise((resolve, reject) => {
 });
 completion.catch(noop);
 
-const sampleFrames = new Set([2, 4, 26, 2048, 4096, 2 * count]);
+const sampleFrames = new Set([model.step, 2 * model.step, 26, 2048, count * model.step]);
 const featureFrames = [];
 const samples = [];
 const started = Date.now();
@@ -334,7 +340,7 @@ const buffer = Buffer.from(outputPixels.buffer);
       if (encoding) {
         await new Promise((resolve, reject) => encoder.stdin.write(buffer, error => error ? reject(error) : resolve()));
       }
-      if (index <= 2 || index % 128 === 0 || index === count) {
+      if (index <= 2 || index % Math.min(128, Math.max(16, count / 16)) === 0 || index === count) {
         console.log(JSON.stringify({mode: args.mode, index, frame, count, elapsed: Math.round((Date.now() - started) / 1000)}));
       }
     }
@@ -350,7 +356,9 @@ const buffer = Buffer.from(outputPixels.buffer);
     fs.writeFileSync(path.join(folder, 'score-features.json'), JSON.stringify({fpsRational, frames: featureFrames}) + '\n');
     const manifest = {
       mode: args.mode, engineCommit, engineSha256: crypto.createHash('sha256').update(engine).digest('hex'),
-      firstFrame: model.step, lastFrame: count * model.step, step: model.step, frames: count, fpsRational, seconds: count * 28 / 125,
+      firstFrame: model.step, lastFrame: count * model.step, step: model.step, frames: count,
+      fpsRational, millisecondsPerFrame, seconds: (count * millisecondsPerFrame) / 1000,
+      source: path.basename(args.scene), slowdown,
       native: [model.width, model.height], output: [width, height], crop: model.bounds, field: model.field,
       bitPalette: scene.settings.bitPalette, patternPalette: scene.settings.patternPalette, axisColor,
       mask: 'For row y keep columns center-y through center+y at 1:1',
