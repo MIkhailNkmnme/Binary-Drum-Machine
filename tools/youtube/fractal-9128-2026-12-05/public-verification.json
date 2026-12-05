@@ -1,0 +1,17 @@
+{
+  "id": "KN4IB3T5lg4",
+  "url": "https://youtu.be/KN4IB3T5lg4",
+  "checkedUtc": "2026-12-05T19:18:06.210472+00:00",
+  "mediaDownloaded": false,
+  "cookiesUsed": false,
+  "authenticatedApiUsed": false,
+  "ytDlpVersion": "2026.11.23",
+  "ytDlpStatus": "failed",
+  "ytDlpErrorType": "RuntimeError",
+  "provider": "YouTube oEmbed",
+  "status": "success",
+  "HTTP": 200,
+  "title": "Фрактальный Маятник · 6561 треугольник · XOR · 0–9128 | Зеркалиус",
+  "author": "Binary Drum Machine (Zerkalius)",
+  "authorUrl": "https://www.youtube.com/@BinaryDrumMachineZerkalius"
+}

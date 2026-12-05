@@ -1,0 +1,23 @@
+{
+  "id": "KN4IB3T5lg4",
+  "url": "https://youtu.be/KN4IB3T5lg4",
+  "channelId": "UCfSuKG2l-kwR5faL9TsStyg",
+  "title": "Фрактальный Маятник · 6561 треугольник · XOR · 0–9128 | Зеркалиус",
+  "privacy": "public",
+  "uploadStatus": "processed",
+  "processingStatus": "succeeded",
+  "duration": "PT20M6S",
+  "fileName": null,
+  "fileSize": "2688639199",
+  "videoStreams": [
+    {
+      "widthPixels": 4094,
+      "heightPixels": 2048,
+      "frameRateFps": 7.575757575757576,
+      "aspectRatio": 1.9990234375,
+      "codec": "h264",
+      "bitrateBps": "42843696"
+    }
+  ],
+  "checkedUtc": "2026-12-05T19:16:40Z"
+}
