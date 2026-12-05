@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.251 */
+/* Ромбовый Маятник v0.252 */
 (() => {
   "use strict";
 
@@ -159,6 +159,7 @@
   const fractalUpperButton = byId("romb-fractal-upper");
   const fractalLowerButton = byId("romb-fractal-lower");
   const fractalLowerRateInput = byId("romb-fractal-lower-rate");
+  const fractalDownButtons = root.querySelectorAll("[data-romb-fractal-down]");
   let fractalLowerRate = {numerator:1, denominator:1};
   const fractalLevelInput = byId("romb-fractal-level");
   let shownScaleLabel = "1/1", sentScaleLabel = "";
@@ -288,7 +289,7 @@
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: false,
     lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
-    fractalUpper: false, fractalLower: false, fractalRhombs: false, fractalLevel: 1};
+    fractalUpper: false, fractalLower: false, fractalRhombs: false, fractalLevel: 1, fractalDownMode: "off"};
   const overviewContext = !hubFour ? overviewCanvas?.getContext("2d") : null;
   const storageKey = hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
   const reloadKey = "zerk_mayatnik_rhomb_reload";
@@ -667,6 +668,7 @@
     options.vertexBothSides = !hubFour && saved.vertexBothSides === true;
     options.fractalUpper = !hubFour && saved.fractalUpper === true;
     options.fractalLower = !hubFour && !hubTriangleFeed && saved.fractalLower === true;
+    options.fractalDownMode = !hubFour && !hubTriangleFeed && ["parallel", "cascade"].includes(saved.fractalDownMode) ? saved.fractalDownMode : "off";
     fractalLowerRate = normalizeFractalLowerRate(saved.fractalLowerRate) ?? {numerator:1, denominator:1};
     if (options.fractalLower && ["four", "square"].includes(selectedAssembly)) selectedAssembly = "";
     if (selectedAssembly === "sides") {
@@ -763,7 +765,7 @@
   }
 
   function fractalActive() {
-    return options.fractalUpper || options.fractalLower;
+    return options.fractalUpper || options.fractalLower || options.fractalDownMode !== "off";
   }
 
   function isVertical() {
@@ -805,7 +807,7 @@
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges,
       options.triangleOnly, options.triangleSide, options.singleMiddleRow, options.lowerPairXor, options.zeroBottomTip, options.alternateXor,
       options.vertexRoute, options.vertexAntistep, options.vertexBothSides,
-      options.fractalUpper, options.fractalLevel, ...(options.fractalLower ? ["lower", fractalLowerRate.numerator, fractalLowerRate.denominator] : [])].join("|");
+      options.fractalUpper, options.fractalLevel, options.fractalDownMode, ...(options.fractalLower ? ["lower", fractalLowerRate.numerator, fractalLowerRate.denominator] : [])].join("|");
   }
 
   function fieldLength(rows, factor) {
@@ -1303,6 +1305,7 @@
     if (fractalGroup) {
       fractalUpperButton.setAttribute("aria-pressed", String(options.fractalUpper));
       fractalLowerButton?.setAttribute("aria-pressed", String(options.fractalLower));
+      for (const button of fractalDownButtons) button.setAttribute("aria-pressed", String(button.dataset.rombFractalDown === options.fractalDownMode));
       if (fractalLowerRateInput && document.activeElement !== fractalLowerRateInput) fractalLowerRateInput.value = fractalLowerRateLabel();
       fractalLevelInput.disabled = !fractalActive();
       fractalTierColorsButton.setAttribute("aria-pressed", String(fractalActive() && alternateFractalTiers));
@@ -1836,6 +1839,7 @@
       endPaintedRow = depth;
     } else {
       const layout = fractalLayout();
+      if (options.fractalDownMode !== "off") advanceFractalWhole(options.fractalDownMode, options.buildMode);
       if (options.fractalUpper) advanceFractalTiles(layout, options.buildMode);
       if (options.fractalLower) advanceFractalGaps(layout, options.buildMode);
     }
@@ -1849,6 +1853,27 @@
     const anchor = depth - 1, direction = start < anchor ? 1 : -1;
     // All peers at this height share anchor-top ... anchor+top as their limits.
     return anchor - top + MayatnikEdgeFlow.mapColumn(start - anchor + top + elapsed * direction, 2 * top + 1, true);
+  }
+
+  function advanceFractalWhole(kind, rule) {
+    const {W, H, val} = field, anchor = depth - 1, bottom = Math.min(depth, H) - 1;
+    // Descending writes read untouched parents: mathematically one simultaneous step.
+    // Ascending writes intentionally use the newly calculated row above.
+    const start = kind === "parallel" ? bottom : 1, end = kind === "parallel" ? 0 : bottom + 1;
+    const direction = kind === "parallel" ? -1 : 1;
+    for (let row = start; row !== end; row += direction) {
+      const parent = (row - 1) * W, offset = row * W;
+      const left = Math.max(0, anchor - row), right = Math.min(W - 1, anchor + row);
+      for (let col = left; col <= right; col += 2) {
+        const a = col > anchor - row ? val[parent + col - 1] : -1;
+        const b = col < anchor + row ? val[parent + col + 1] : -1;
+        if (a < 0 && b < 0) { val[offset + col] = -1; continue; }
+        const x = Number(a === 1), y = Number(b === 1);
+        val[offset + col] = rule === "xnor" ? 1 ^ x ^ y : rule === "or" ? x | y : rule === "and" ? x & y : x ^ y;
+      }
+    }
+    firstPaintedRow = 0;
+    endPaintedRow = Math.min(depth, H);
   }
 
   function fractalPassPolygon(center, top, height) {
@@ -6737,7 +6762,7 @@
   }
 
   function validateFrameSettings(settings) {
-    if (settings) settings = {fractalRhombs: false, fractalLower: false, fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, searchAxes:false, cornerPhases:false, cornerGrid:false, ...settings};
+    if (settings) settings = {fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, searchAxes:false, cornerPhases:false, cornerGrid:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !validFraction(settings.widthFraction) || !validFraction(settings.heightFraction) ||
@@ -6747,10 +6772,11 @@
         !["both", "left", "right"].includes(settings.triangleSide) || !["xor", "xnor", "or", "and"].includes(settings.buildMode) ||
         !Number.isSafeInteger(settings.fractalLevel) || settings.fractalLevel < 1 || settings.fractalLevel > 10 ||
         !normalizeFractalLowerRate(settings.fractalLowerRate) ||
+        !["off", "parallel", "cascade"].includes(settings.fractalDownMode) ||
         Object.keys(options).some(key => typeof options[key] === "boolean" && typeof settings[key] !== "boolean")) {
       throw new Error("Повреждены настройки поля опорного кадра.");
     }
-    const fractal = settings.fractalUpper || settings.fractalLower;
+    const fractal = settings.fractalUpper || settings.fractalLower || settings.fractalDownMode !== "off";
     const vertex = !fractal && settings.vertexRoute !== "ordinary";
     if (settings.selectedAssembly === "four" && fourPendulums) return fourPendulums.dimensions(settings.rows);
     const rhombHeight = fractal
@@ -8361,6 +8387,16 @@
       reset();
     });
   }
+  for (const button of fractalDownButtons) button.addEventListener("click", () => {
+    const mode = button.dataset.rombFractalDown;
+    options.fractalDownMode = options.fractalDownMode === mode ? "off" : mode;
+    if (options.fractalDownMode !== "off") {
+      if (["sides", "square", "four"].includes(selectedAssembly)) selectedAssembly = "";
+      options.fractalRhombs = false;
+    } else if (!fractalActive() && usesTriangleAssembly()) options.triangleOnly = true;
+    save();
+    reset();
+  });
   if (fractalLowerRateInput) {
     bindNativePickerPause(fractalLowerRateInput);
     fractalLowerRateInput.addEventListener("input", () => fractalLowerRateInput.setCustomValidity(""));
@@ -9018,7 +9054,7 @@
   function configureTriangleFeed() {
     size.value = String(2 * trianglePair.height);
     width.value = trianglePairLength;
-    options.triangleOnly = true; options.triangleSide = "both"; options.fractalUpper = options.fractalLower = false;
+    options.triangleOnly = true; options.triangleSide = "both"; options.fractalUpper = options.fractalLower = false; options.fractalDownMode = "off";
     options.square = false; options.vertexRoute = "ordinary";
     options.joinLeft = options.joinRight = false;
     horizontalMotion.value = "pendulum"; verticalMotion.value = "off";
