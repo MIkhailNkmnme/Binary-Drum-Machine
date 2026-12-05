@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import sys
 from pathlib import Path
 import wave
 
@@ -97,7 +98,7 @@ def compose(source, output):
             wav.writeframes(np.rint(track * 32767).astype("<i2").tobytes())
     manifest = {"source": "score-features.json", "synthSource": str(SYNTH.name),
                 "audioInputs": [], "noiseSeed": synth.SEED, "sampleRate": RATE,
-                "channels": 2, "samples": total, "seconds": total / RATE,
+                "channels": 2, "numpyVersion": np.__version__, "pythonVersion": sys.version.split()[0], "samples": total, "seconds": total / RATE,
                 "samplesPerFrame": samples_per_frame, "events": len(events),
                 "beatFrames": 4, "tempoBpm": 60 * fps_n / fps_d / 4,
                 "scale": "D Phrygian; procedural original arrangement",

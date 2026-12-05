@@ -1,0 +1,7 @@
+{
+  "python": "3.12.10",
+  "numpy": "2.4.6",
+  "ffmpeg": "ffmpeg version 2026-07-30-git-2ae2413488-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+  "jsdom": "26.1.0",
+  "@napi-rs/canvas": "0.1.81"
+}
