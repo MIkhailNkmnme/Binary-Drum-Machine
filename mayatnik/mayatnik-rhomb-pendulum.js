@@ -413,6 +413,7 @@
   let manualAdjacentBase = null;
   let playDirection = 1;
   let pending = 0;
+  let manualStepPending = false;
   let nextBatchAt = 0;
   let nextPaintAt = 0;
   let dirty = false;
@@ -2449,23 +2450,27 @@
     redraw();
   }
 
-  function stepForward(count = stepCount()) {
+  function stepForward() {
+    const count = stepCount();
     if (hubFour) {
       seek(Math.min(maxFrame, (seekTarget ?? frame) + count));
+      manualStepPending = pending !== 0;
       return;
     }
     stop();
     pending = count;
+    manualStepPending = true;
     syncTransport();
     schedule();
   }
 
-  function stepBack(count = stepCount()) {
+  function stepBack() {
     const position = seekTarget ?? frame;
     const completed = cycle?.period ? cycle.lap * cycle.period : 0;
-    const target = Math.max(0, position + completed - count);
+    const target = Math.max(0, position + completed - stepCount());
     const lap = cycle?.period ? Math.max(0, Math.floor((target - cycle.start) / cycle.period)) : 0;
     seek(target - (cycle?.period || 0) * lap, lap);
+    manualStepPending = pending !== 0;
   }
 
   function chooseBuildMode(mode) {
@@ -7929,6 +7934,7 @@
     adjacentLoop = null;
     manualAdjacentBase = null;
     pending = 0;
+    manualStepPending = false;
     seekTarget = null;
     syncTransport();
   }
@@ -7996,6 +8002,7 @@
         }
       } while (pending && frame !== boundary && performance.now() < deadline);
       if (!pending) {
+        manualStepPending = false;
         seekTarget = null;
         nextBatchAt = now + delay;
       }
@@ -8012,8 +8019,9 @@
       }
     }
     const preparingHubScene = resumeHubScene && seekTarget !== null;
+    const waitingForStep = pending && (manualStepPending || adjacentLoop || manualAdjacentBase !== null || (hubFour && playing));
     // The picker commits on release; an open panel must not defer that repaint.
-    if (!fieldResize && dirty && !preparingHubScene && !(hubFour && playing && pending) && !((adjacentLoop || manualAdjacentBase !== null) && pending)) {
+    if (!fieldResize && dirty && !preparingHubScene && !waitingForStep) {
       dirty = false;
       paint();
       if (hubActive && resumeHubScene && !pending && frame > 0) {
@@ -9471,8 +9479,8 @@
       button.addEventListener("click", step);
       return button;
     }
-    const brandName = brandArrow("Зеркалиус", "back", "Предыдущий кадр", () => stepBack(1));
-    const brandDomain = brandArrow("1001100.online", "forward", "Следующий кадр", () => stepForward(1));
+    const brandName = brandArrow("Зеркалиус", "back", "Шаг назад", () => backButton.click());
+    const brandDomain = brandArrow("1001100.online", "forward", "Шаг вперёд", () => stepButton.click());
     const brandAnchor = document.createElement("div"), brandRight = document.createElement("div");
     const brandLeft = document.createElement("div");
     brandLeft.id = "romb-hub-brand-left";
