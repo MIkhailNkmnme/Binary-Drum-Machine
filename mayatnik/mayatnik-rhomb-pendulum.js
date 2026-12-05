@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.248 */
+/* Ромбовый Маятник v0.249 */
 (() => {
   "use strict";
 
@@ -150,6 +150,7 @@
   const exactZoomButton = byId("romb-exact");
   const reducedZoomButton = byId("romb-reduced-zoom");
   const plainZoomButton = byId("romb-plain-zoom");
+  const fixedExactZoomButton = byId("romb-fixed-exact-zoom");
   const buildModeButtons = root.querySelectorAll("[data-romb-build-mode]");
   const coinSquareButton = byId("romb-coin-square");
   const triangleButton = byId("romb-triangle");
@@ -688,7 +689,7 @@
     if (transitionLevelsInput) transitionLevelsInput.value = transitionLevels;
     patternPainter = patternMarks = null;
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
-    zoomMode = saved.plainReducedZoom === true ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
+    zoomMode = saved.fixedExactZoom === true ? "locked" : saved.plainReducedZoom === true ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
     phaseFullSize = sidePhaseLayout && saved.phaseFullSize === true;
     fieldBackground = saved.fieldBackground === "white" || saved.fieldBackground === "black"
       ? saved.fieldBackground : "default";
@@ -740,7 +741,7 @@
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeNumerator, strobeDenominator,
-      allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", phaseFullSize,
+      allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize,
       showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
@@ -1244,6 +1245,7 @@
     exactZoomButton?.setAttribute("aria-pressed", String(zoomMode === "fixed"));
     reducedZoomButton?.setAttribute("aria-pressed", String(zoomMode === "compare"));
     plainZoomButton?.setAttribute("aria-pressed", String(zoomMode === "plain"));
+    fixedExactZoomButton?.setAttribute("aria-pressed", String(zoomMode === "locked"));
     if (fieldBoard.dataset.fieldBackground !== fieldBackground) fieldBoard.dataset.fieldBackground = fieldBackground;
     for (const button of fieldBackgroundButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.rombBackground === fieldBackground));
@@ -2677,6 +2679,8 @@
   }
 
   function limitPixelScale(scale, camera) {
+    // Lock the physical raster even when fitting, restoring a scene or framing video.
+    if (camera === view && zoomMode === "locked") return 1;
     if (scale !== null && camera === view && hubScene && !hubTriangleFeed && !camera.gifCrop.enabled) return Math.max(zoomMode === "fixed" ? 1 : 1/4,scale);
     return scale !== null && camera === view && zoomMode === "fixed" && !camera.gifCrop.enabled ? Math.max(1, scale) : scale;
   }
@@ -2761,7 +2765,7 @@
   }
 
   function fit(scale = null) {
-    view.scale = scale;
+    view.scale = limitPixelScale(scale, view);
     updateViewBounds(true);
   }
 
@@ -8339,6 +8343,15 @@
     zoomMode = "plain";
     save();
     zoomBy(0.5);
+    redraw();
+  });
+  fixedExactZoomButton?.addEventListener("click", () => {
+    zoomMode = zoomMode === "locked" ? "fixed" : "locked";
+    zoomTo(1);
+    // Also keep 1/1 if the canvas is temporarily hidden and zoomTo cannot run.
+    view.scale = 1;
+    syncEdgeButtons();
+    save();
     redraw();
   });
   for (const button of fieldBackgroundButtons) {
