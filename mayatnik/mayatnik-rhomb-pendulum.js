@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.254 */
+/* Ромбовый Маятник v0.255 */
 (() => {
   "use strict";
 
@@ -219,6 +219,7 @@
   const cornerPhasesButton = byId("romb-corner-phases");
   const phaseGridButton = byId("romb-phase-grid");
   const phaseRhombsButton = byId("romb-phase-rhombs");
+  const phaseRhombBlendButtons = root.querySelectorAll("[data-romb-phase-blend]");
   let sequenceSearch;
   const sequenceInks = new Uint32Array(new Uint8Array([128,84,32,255,255,225,148,255,80,210,255,255]).buffer);
   let axisSearch = {minimum:16,kinds:7,directions:7};
@@ -286,7 +287,7 @@
   const pairwiseLowerByDefault = !inline && !hubFour && !hubScene;
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, showFrameInfo: false,
-    patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, searchAxes: false, cornerPhases: false, cornerGrid: false, cornerRhombs: false,
+    patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, searchAxes: false, cornerPhases: false, cornerGrid: false, cornerRhombs: false, cornerRhombBlend: "xor",
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: false,
     lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
@@ -386,6 +387,8 @@
   let pixels, words, flatSamples, colorWords, colorKey;
   let patternPainter, patternPainterWidth, patternMarks;
   const paintPriorities = new WeakMap();
+  const paintBitPlanes = new WeakMap();
+  let paintBitTarget = null;
   let patternSkipRows = 1;
   let transitionLevels = 0;
   let firstPaintedRow, endPaintedRow;
@@ -614,6 +617,7 @@
     options.searchAxes = saved.searchAxes === true;
     options.cornerPhases = saved.cornerPhases === true;
     options.cornerRhombs = saved.cornerRhombs === true;
+    options.cornerRhombBlend = ["off", "xor", "xnor"].includes(saved.cornerRhombBlend) ? saved.cornerRhombBlend : "xor";
     options.cornerGrid = saved.cornerGrid === true && !options.cornerRhombs;
     axisSearch = {
       minimum:Number.isSafeInteger(saved.axisSearch?.minimum) ? clamp(saved.axisSearch.minimum,2,16384) : 16,
@@ -1221,6 +1225,7 @@
     cornerPhasesButton.setAttribute("aria-pressed",String(options.cornerPhases && !options.cornerGrid && !options.cornerRhombs));
     phaseGridButton.setAttribute("aria-pressed",String(options.cornerPhases && options.cornerGrid));
     phaseRhombsButton?.setAttribute("aria-pressed",String(options.cornerPhases && options.cornerRhombs));
+    for (const button of phaseRhombBlendButtons) button.setAttribute("aria-pressed",String(options.cornerPhases && options.cornerRhombs && options.cornerRhombBlend===button.dataset.rombPhaseBlend));
     for(const button of axisSearchFilters) button.setAttribute("aria-pressed",
       String(!!(axisSearch[button.dataset.axisSearchFilter] & Number(button.dataset.axisSearchBit))));
     if(!options.searchAxes) axisSearchCount.textContent="Найдено: 0";
@@ -3023,46 +3028,47 @@
 
   // Smaller rank wins: the order of coloring controls from top to bottom.
   // Ownership is independent of RGB, so equal palette colors remain separate layers.
-  function putPaintPixel(output, priority, index, ink, rank) {
+  function putPaintPixel(output, priority, index, ink, rank, bit = -1) {
     // Zero means unowned, including when the search uses the highest rank 0.
     if (priority[index] && priority[index] < rank + 1) return;
     output[index] = ink;
     priority[index] = rank + 1;
+    if (paintBitTarget?.output === output && bit >= 0) paintBitTarget.bits[index] = bit;
   }
 
   function paintCell(output, priority, index, row, displayed, col, bit, color, fillInk, fillOnly, areaInk, live = true) {
     const cell = row * field.W + col;
     if (live && sequenceSearch?.has(field, frame, cell)) {
-      putPaintPixel(output, priority, index, sequenceInks[sequenceSearch.selected(cell) ? 2 : bit], 0);
+      putPaintPixel(output, priority, index, sequenceInks[sequenceSearch.selected(cell) ? 2 : bit], 0, bit);
       return;
     }
     const repeat = live && options.markRepeats ? repeatTone(row, col) : 0;
     if (repeat) {
-      putPaintPixel(output, priority, index, screenInk(colorWords[bit + repeat], true), 1);
+      putPaintPixel(output, priority, index, screenInk(colorWords[bit + repeat], true), 1, bit);
       return;
     }
     if (color >= 2 && color !== adjacentPattern) {
-      putPaintPixel(output, priority, index, screenInk(colorWords[bitColor(bit, row, col, color)], true), 2);
+      putPaintPixel(output, priority, index, screenInk(colorWords[bitColor(bit, row, col, color)], true), 2, bit);
       return;
     }
     const ink = fillInk?.(row, displayed, bit);
     if (ink) {
-      putPaintPixel(output, priority, index, screenInk(ink, true), 6);
+      putPaintPixel(output, priority, index, screenInk(ink, true), 6, bit);
       return;
     }
     if (color === adjacentPattern) {
       const area = !fillOnly && areaInk?.(row, displayed);
-      putPaintPixel(output, priority, index, area ? screenInk(area, true) : screenInk(colorWords[14], true), area ? 8 : 9);
+      putPaintPixel(output, priority, index, area ? screenInk(area, true) : screenInk(colorWords[14], true), area ? 8 : 9, bit);
       return;
     }
     if (fillOnly) return;
     if (color >= 0) {
-      putPaintPixel(output, priority, index, screenInk(colorWords[bitColor(bit, row, col, color)], true), 7);
+      putPaintPixel(output, priority, index, screenInk(colorWords[bitColor(bit, row, col, color)], true), 7, bit);
       return;
     }
     const regionInk = areaInk?.(row, displayed);
-    if (regionInk) putPaintPixel(output, priority, index, screenInk(regionInk, true), 8);
-    else if (!onlyPatternCells()) putPaintPixel(output, priority, index, screenInk(colorWords[bit], false, bit), 10);
+    if (regionInk) putPaintPixel(output, priority, index, screenInk(regionInk, true), 8, bit);
+    else if (!onlyPatternCells()) putPaintPixel(output, priority, index, screenInk(colorWords[bit], false, bit), 10, bit);
   }
 
   function prepareCellPaint(marks, regionShade) {
@@ -3089,24 +3095,36 @@
   }
 
   function paintFieldColors(raster, scale, width, height, marks, output, samples) {
-    output.fill(0);
-    let priority = paintPriorities.get(output);
-    if (!priority) { priority = new Uint8Array(output.length); paintPriorities.set(output, priority); }
-    else priority.fill(0);
-    const viewport = {width, height};
-    const cellEdges = showCellContours && cellContourBits !== 0 && scale >= contourMinScale;
-    const regionShade = cellEdges || contourFillEnabled() ? contourRegionShade(raster, scale, false, viewport) : null;
-    const paint = prepareCellPaint(marks, regionShade);
-    if (options.square) paintSquareBits(raster.x, raster.y, scale, width, height, raster.bounds, output, paint);
-    else paintFlatBits(raster.x, raster.y, scale, width, height, output, samples, raster.bounds, paint);
-    if (cellEdges) paintBitContours(raster, scale, paint.marks, regionShade, output, viewport);
-    if (showDiagonalFill) paintDiagonalFill(raster, scale, width, height,
-      contourRegionShade(raster, scale, true, viewport), output);
-    if (showBitContours && scale >= contourMinScale) paintBitContours(raster, scale, paint.marks, null, output, viewport);
-    const tierHeight = fractalActive() && alternateFractalTiers ? fractalTileHeight(depth) : 0;
-    if (alternateRowColors || tierHeight) invertRowColors(raster, scale, width, height, output, tierHeight);
-    if (options.fractalUpper && (fractalMirrorMode === "fixed" || (fractalMirrorMode === "live" && frame))) {
-      paintFractalMirrors(raster, scale, width, height, output, priority, paint.marks, paint.fillInk, paint.fillOnly);
+    const previousBitTarget=paintBitTarget;
+    let bits=null;
+    if (rhombBlendActive()) {
+      bits=paintBitPlanes.get(output);
+      if (!bits) { bits=new Int8Array(output.length); paintBitPlanes.set(output,bits); }
+      bits.fill(-1);
+    }
+    paintBitTarget=bits ? {output,bits} : null;
+    try {
+      output.fill(0);
+      let priority = paintPriorities.get(output);
+      if (!priority) { priority = new Uint8Array(output.length); paintPriorities.set(output, priority); }
+      else priority.fill(0);
+      const viewport = {width, height};
+      const cellEdges = showCellContours && cellContourBits !== 0 && scale >= contourMinScale;
+      const regionShade = cellEdges || contourFillEnabled() ? contourRegionShade(raster, scale, false, viewport) : null;
+      const paint = prepareCellPaint(marks, regionShade);
+      if (options.square) paintSquareBits(raster.x, raster.y, scale, width, height, raster.bounds, output, paint);
+      else paintFlatBits(raster.x, raster.y, scale, width, height, output, samples, raster.bounds, paint);
+      if (cellEdges) paintBitContours(raster, scale, paint.marks, regionShade, output, viewport);
+      if (showDiagonalFill) paintDiagonalFill(raster, scale, width, height,
+        contourRegionShade(raster, scale, true, viewport), output);
+      if (showBitContours && scale >= contourMinScale) paintBitContours(raster, scale, paint.marks, null, output, viewport);
+      const tierHeight = fractalActive() && alternateFractalTiers ? fractalTileHeight(depth) : 0;
+      if (alternateRowColors || tierHeight) invertRowColors(raster, scale, width, height, output, tierHeight);
+      if (options.fractalUpper && (fractalMirrorMode === "fixed" || (fractalMirrorMode === "live" && frame))) {
+        paintFractalMirrors(raster, scale, width, height, output, priority, paint.marks, paint.fillInk, paint.fillOnly);
+      }
+    } finally {
+      paintBitTarget=previousBitTarget;
     }
   }
 
@@ -5094,7 +5112,7 @@
         const bit = south ? (east ? se : sw) : (east ? ne : nw);
         if (bit >= 0) {
           const shade = shadeAt(r + Number(south), c + Number(east), bit);
-          putPaintPixel(output, priority, py * width + px, screenInk(diagonalColors[2 - shade], true), 4);
+          putPaintPixel(output, priority, py * width + px, screenInk(diagonalColors[2 - shade], true), 4, bit);
         }
       }
     }
@@ -5280,6 +5298,10 @@
     }
   }
 
+  function rhombBlendActive() {
+    return options.cornerPhases && options.cornerRhombs && options.cornerRhombBlend!=="off";
+  }
+
   function fullPhaseLayout() {
     return options.cornerPhases && (options.cornerGrid || options.cornerRhombs);
   }
@@ -5287,6 +5309,8 @@
   function composeCornerPhases(output, geometry, marks, source = output) {
     const {width,height,scale,bounds,x,y}=geometry;
     const native=scale===1 && Number.isInteger(x) && Number.isInteger(y);
+    const mixed=rhombBlendActive(),inputBits=mixed ? paintBitPlanes.get(source) ?? paintBitPlanes.get(output) : null;
+    let sourceBits=null;
     if(native && !options.cornerRhombs) {
       return window.MayatnikRhombCornerPhases.compose(output,width,height,source,width,height,-x,-y,options.cornerRhombs ? "rhombs" : options.cornerGrid);
     }
@@ -5303,16 +5327,23 @@
       cornerSourceImage=new ImageData(sw,sh);cornerSourceWords=new Uint32Array(cornerSourceImage.data.buffer);
       cornerSourceSamples=createFlatSamples(sw,true);
     }
-    if(native) {
+    if(native && (!mixed || inputBits)) {
+      if(mixed) {
+        sourceBits=paintBitPlanes.get(cornerSourceWords);
+        if(!sourceBits) { sourceBits=new Int8Array(sw*sh); paintBitPlanes.set(cornerSourceWords,sourceBits); }
+      }
       for(let row=0;row<sh;row++) {
         const at=(top+y+row)*width+left+x;
         cornerSourceWords.set(source.subarray(at,at+sw),row*sw);
+        if(sourceBits) sourceBits.set(inputBits.subarray(at,at+sw),row*sw);
       }
     } else {
       const box={left,top,right,bottom},raster=fieldRaster(-left,-top,1,box);
       paintFieldColors(raster,1,sw,sh,marks,cornerSourceWords,cornerSourceSamples);
+      if(mixed) sourceBits=paintBitPlanes.get(cornerSourceWords);
     }
-    return window.MayatnikRhombCornerPhases.compose(output,width,height,cornerSourceWords,sw,sh,left,top,options.cornerRhombs ? "rhombs" : options.cornerGrid);
+    const blend=mixed && sourceBits ? {mode:options.cornerRhombBlend,bits:sourceBits,zero:screenInk(colorWords[0],false,0),one:screenInk(colorWords[1],false,1)} : null;
+    return window.MayatnikRhombCornerPhases.compose(output,width,height,cornerSourceWords,sw,sh,left,top,options.cornerRhombs ? "rhombs" : options.cornerGrid,blend);
   }
 
   function paintFieldGuides(context, x, y, scale, ratio, styles, painter = patternPainter) {
@@ -6783,7 +6814,7 @@
   }
 
   function validateFrameSettings(settings) {
-    if (settings) settings = {fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, ...settings};
+    if (settings) settings = {fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !validFraction(settings.widthFraction) || !validFraction(settings.heightFraction) ||
@@ -6794,6 +6825,7 @@
         !Number.isSafeInteger(settings.fractalLevel) || settings.fractalLevel < 1 || settings.fractalLevel > 10 ||
         !normalizeFractalLowerRate(settings.fractalLowerRate) ||
         !["off", "parallel", "cascade"].includes(settings.fractalDownMode) ||
+        !["off", "xor", "xnor"].includes(settings.cornerRhombBlend) ||
         Object.keys(options).some(key => typeof options[key] === "boolean" && typeof settings[key] !== "boolean")) {
       throw new Error("Повреждены настройки поля опорного кадра.");
     }
@@ -8838,6 +8870,12 @@
   cornerPhasesButton.addEventListener("click",()=>selectPhaseLayout("corners"));
   phaseGridButton.addEventListener("click",()=>selectPhaseLayout("grid"));
   phaseRhombsButton?.addEventListener("click",()=>selectPhaseLayout("rhombs"));
+  for(const button of phaseRhombBlendButtons) button.addEventListener("click",()=>{
+    const mode=button.dataset.rombPhaseBlend;
+    if(options.cornerPhases && options.cornerRhombs && options.cornerRhombBlend===mode) options.cornerRhombBlend="off";
+    else { options.cornerPhases=true; options.cornerGrid=false; options.cornerRhombs=true; options.cornerRhombBlend=mode; }
+    syncEdgeButtons();save();redraw();
+  });
   adjacentFillButton.addEventListener("click", () => {
     options.adjacentFill = !options.adjacentFill;
     applyPatternSettings();
