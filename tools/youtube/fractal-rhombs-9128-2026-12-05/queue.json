@@ -1,0 +1,23 @@
+{
+  "state": "queued",
+  "layoutChoice": "xor",
+  "allowedChoices": [
+    "two",
+    "xor",
+    "xnor"
+  ],
+  "engineForTwo": "f3f8654168946ccdac0e13a488f71910b5881130",
+  "engineForThree": "e9c18186e6fe2294afb624441547f9064192ad01",
+  "firstFrame": 0,
+  "lastFrame": 9128,
+  "frames": 9129,
+  "fps": "250/33",
+  "durationSeconds": 1205.028,
+  "outputScale": 4,
+  "previousFolder": "fractal-9128-2026-12-05",
+  "channel": "binary",
+  "privacy": "public",
+  "music": "new procedural score from this scene's bits",
+  "instruction": "User confirmed three rhombs with central XOR. Then make this second video with frames and speed like the first.",
+  "layoutConfirmed": true
+}
