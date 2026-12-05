@@ -1,0 +1,16 @@
+{
+  "file": "fractal-rhombs-level5-0000-9128-with-music.mp4",
+  "bytes": 2524907728,
+  "sha256": "cc52b6519e488919ea5b35eb3c41854a16066361f65b2c353fedc6a7279bd3c4",
+  "frames": 9129,
+  "firstFrame": 0,
+  "lastFrame": 9128,
+  "width": 3080,
+  "height": 1056,
+  "fps": "250/33",
+  "durationSeconds": 1205.028,
+  "audioCodec": "aac",
+  "audioSampleRate": "48000",
+  "audioChannels": 2,
+  "fullDecode": "success"
+}
