@@ -2717,7 +2717,7 @@
       background:getComputedStyle(overviewMap).backgroundColor, styles:getComputedStyle(root)});
   }
 
-  function paintRecordingPhases(context, area) {
+  function paintRecordingPhases(context, area, displayScale) {
     const width=area.right-area.left,height=area.bottom-area.top;
     if(!recordingPhasePreview || recordingPhasePreview.image.width!==width || recordingPhasePreview.image.height!==height) {
       const surface=document.createElement("canvas");surface.width=width;surface.height=height;
@@ -2735,7 +2735,28 @@
       rectangles=composeCornerPhases(preview.words,geometry,marks);
     } finally {strobeRendering=savedStrobe;}
     preview.context.putImageData(preview.image,0,0);
-    for(const box of rectangles) context.drawImage(preview.surface,box.x,box.y,box.width,box.height,box.x,box.y,box.width,box.height);
+    if (fullPhaseLayout()) {
+      for (const box of rectangles) context.drawImage(preview.surface, box.x, box.y, box.width, box.height,
+        box.x, box.y, box.width, box.height);
+      return;
+    }
+    const screenWidth = Math.floor(width * displayScale), screenHeight = Math.floor(height * displayScale);
+    const {cornerSize} = window.MayatnikRhombCornerPhases;
+    context.save();
+    context.scale(1 / displayScale, 1 / displayScale);
+    const {e, f} = context.getTransform();
+    context.translate(Math.round(e) - e, Math.round(f) - f);
+    for (const [index, box] of rectangles.entries()) {
+      const right = index % 2, bottom = index >= 2;
+      const w = cornerSize(box.width, screenWidth, right, width > screenWidth);
+      const h = cornerSize(box.height, screenHeight, bottom, height > screenHeight);
+      if (!w || !h) continue;
+      const srcX = box.x + (right ? box.width - w : 0);
+      const srcY = box.y + (bottom ? box.height - h : 0);
+      context.drawImage(preview.surface, srcX, srcY, w, h,
+        right ? screenWidth - w : 0, bottom ? screenHeight - h : 0, w, h);
+    }
+    context.restore();
   }
 
   function paintRecordingPreview(context, area, x, y, scale) {
@@ -2758,7 +2779,7 @@
       context.drawImage(overlay.canvas,overlay.left,overlay.top);
       context.restore();
     }
-    if (selectedAssembly !== "four" && options.cornerPhases && !hubTriangleFeed) paintRecordingPhases(context,area);
+    if (selectedAssembly !== "four" && options.cornerPhases && !hubTriangleFeed) paintRecordingPhases(context,area,scale);
     if (hubScene && !hubTriangleFeed) paintVideoWatermark(context,width,height);
     context.restore();
   }
@@ -3842,14 +3863,14 @@
     const rectangles = composeCornerPhases(new Uint32Array(cornerCopyImage.data.buffer), geometry, marks, words);
     const frameRect = fieldScreenRect(rect, x, y, width, height, scale);
     const stage = fieldStage.getBoundingClientRect();
-    const cssX = rect.width / width, cssY = rect.height / height;
+    const ratio = devicePixelRatio || 1;
     for (const [index, box] of rectangles.entries()) {
       let item = cornerCopies[index];
       if (!item) {
         const button = document.createElement("button"), preview = document.createElement("canvas");
         button.type = "button";
         button.className = "romb-corner-copy";
-        button.setAttribute("aria-label", `Переместить уменьшенную копию ${index + 1}`);
+        button.setAttribute("aria-label", `Переместить угловую выборку ${index + 1} в масштабе 1/1`);
         button.title = "Перетащить копию к углу рамки или по сетке. Alt + стрелки — перемещение, Alt + Home — исходное место.";
         preview.setAttribute("aria-hidden", "true");
         button.append(preview);
@@ -3860,10 +3881,12 @@
       }
       const {button, preview} = item;
       button.hidden = false;
-      button.style.setProperty("--romb-copy-left", rect.left - stage.left + box.x * cssX + "px");
-      button.style.setProperty("--romb-copy-top", rect.top - stage.top + box.y * cssY + "px");
-      button.style.width = box.width * cssX + "px";
-      button.style.height = box.height * cssY + "px";
+      const left = (Math.round(rect.left * ratio) + box.x) / ratio - stage.left;
+      const top = (Math.round(rect.top * ratio) + box.y) / ratio - stage.top;
+      button.style.setProperty("--romb-copy-left", left + "px");
+      button.style.setProperty("--romb-copy-top", top + "px");
+      button.style.width = box.width / ratio + "px";
+      button.style.height = box.height / ratio + "px";
       if (preview.width !== box.width) preview.width = box.width;
       if (preview.height !== box.height) preview.height = box.height;
       item.context.putImageData(cornerCopyImage, -box.x, -box.y, box.x, box.y, box.width, box.height);
@@ -5426,7 +5449,7 @@
     const native=scale===1 && Number.isInteger(x) && Number.isInteger(y);
     const mixed=rhombBlendActive(),inputBits=mixed ? paintBitPlanes.get(source) ?? paintBitPlanes.get(output) : null;
     let sourceBits=null;
-    if(native && !options.cornerRhombs) {
+    if(native && options.cornerGrid && !options.cornerRhombs) {
       return window.MayatnikRhombCornerPhases.compose(output,width,height,source,width,height,-x,-y,options.cornerRhombs ? "rhombs" : options.cornerGrid);
     }
     // Join the triangles themselves, without copying viewport letterboxing into
