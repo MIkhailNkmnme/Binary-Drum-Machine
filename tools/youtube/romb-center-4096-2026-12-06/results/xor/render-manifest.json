@@ -1,0 +1,71 @@
+{
+  "mode": "xor",
+  "engineCommit": "74bf857c7c42365cb15fd944266aa5d4e5a085e3",
+  "engineSha256": "fd7e4b99803bfb404cedbfb1a80dee41a13f0894c34fbf745e6455dbbcb1bc5e",
+  "firstFrame": 2,
+  "lastFrame": 4096,
+  "step": 2,
+  "frames": 2048,
+  "fpsRational": "125/28",
+  "seconds": 458.752,
+  "native": [
+    2047,
+    1024
+  ],
+  "output": [
+    2048,
+    1080
+  ],
+  "crop": {
+    "left": 2048,
+    "right": 4095,
+    "top": 0,
+    "bottom": 1024
+  },
+  "field": [
+    6143,
+    4095
+  ],
+  "bitPalette": [
+    "#21627e",
+    "#e1f2ec"
+  ],
+  "patternPalette": [
+    "#320c35",
+    "#edbb20"
+  ],
+  "axisColor": "#32888f",
+  "mask": "For row y keep columns center-y through center+y at 1:1",
+  "sampling": "1024 fixed points inside the native triangle, in eight height bands",
+  "codec": "H.264 yuv420p BT.709",
+  "samples": [
+    {
+      "frame": 2,
+      "file": "frame-0002.png",
+      "rgbaSha256": "ed8418ca26a66821ed74ea5d0a49f739eed420b1c7d937cfe607558e30f3cc0b"
+    },
+    {
+      "frame": 4,
+      "file": "frame-0004.png",
+      "rgbaSha256": "2fe2ab9d8b81ead29e40cb26c516e7632c468130ebb5c51e8a5f0021e843dbe3"
+    },
+    {
+      "frame": 26,
+      "file": "frame-0026.png",
+      "rgbaSha256": "ba8326c60de8cbb7451ed0202e39e65047ff947942e0f74b0afb2f77d366531f"
+    },
+    {
+      "frame": 2048,
+      "file": "frame-2048.png",
+      "rgbaSha256": "f14a597d6105b59ba22d3ed44067fc22fe11aed6c262868795ce153f8345ee53"
+    },
+    {
+      "frame": 4096,
+      "file": "frame-4096.png",
+      "rgbaSha256": "a0a0a0c64387683b8bc316539ec18aa1b3cb2c7ffb0083f2b847ca685eac8e4f"
+    }
+  ],
+  "sizeBytes": 635758967,
+  "secondsElapsed": 262.714,
+  "resumedPrefixFrames": 974
+}

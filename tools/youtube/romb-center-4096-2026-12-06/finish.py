@@ -31,7 +31,7 @@ def finish(folder, ffmpeg, ffprobe):
         assert audio.getframerate() == 48000 and audio.getnchannels() == 2
         assert Fraction(audio.getnframes(), audio.getframerate()) == seconds
     assert 0 < score["rms"] < score["peak"] < 1
-    print(f"{mode}: источник, чётные кадры и музыкальная дорожка готовы", flush=True)
+    print(f"{mode}: кадры и музыкальная дорожка готовы", flush=True)
 
     stride = "-even" if step == 2 else ""
     movie = folder / f"romb-center-{mode}{stride}-{first:04d}-{last:04d}.mp4"

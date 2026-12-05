@@ -1,0 +1,21 @@
+{
+  "source": "score-features.json",
+  "synthSource": "../hub-rhomb-dark-score.py",
+  "audioInputs": [],
+  "noiseSeed": 10243968,
+  "pythonVersion": "3.13.5",
+  "numpyVersion": "2.2.4",
+  "file": "score.wav",
+  "sampleRate": 48000,
+  "channels": 2,
+  "samples": 22020096,
+  "samplesPerFrame": 10752,
+  "seconds": 458.752,
+  "events": 2850,
+  "beatFrames": 4,
+  "tempoBpm": 66.96428571428571,
+  "scale": "D Phrygian",
+  "peak": 0.5276133418083191,
+  "rms": 0.0488063034123618,
+  "sha256": "3f0242d954b7d0159ecb361393d968d8177974b2f8db20f896f6638a0b1b2c0d"
+}

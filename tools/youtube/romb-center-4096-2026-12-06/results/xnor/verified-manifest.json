@@ -1,0 +1,26 @@
+{
+  "mode": "xnor",
+  "file": "romb-center-xnor-even-0002-4096.mp4",
+  "frames": 2048,
+  "sourceFrameRange": [
+    2,
+    4096,
+    2
+  ],
+  "seconds": 458.752,
+  "fpsRational": "125/28",
+  "dimensions": [
+    2048,
+    1080
+  ],
+  "audio": {
+    "codec": "aac",
+    "channels": 2,
+    "sampleRate": 48000,
+    "sourceSamples": 22020096
+  },
+  "bytes": 655235374,
+  "sha256": "68bab11f381971d44e6abb9ca44a3fd1b52debd1a773a5d72c94196edd993c9b",
+  "presentationTimeline": "contiguous 224 ms frames",
+  "fullDecode": "success"
+}

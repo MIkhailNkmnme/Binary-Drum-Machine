@@ -1,0 +1,26 @@
+{
+  "mode": "xor",
+  "file": "romb-center-xor-even-0002-4096.mp4",
+  "frames": 2048,
+  "sourceFrameRange": [
+    2,
+    4096,
+    2
+  ],
+  "seconds": 458.752,
+  "fpsRational": "125/28",
+  "dimensions": [
+    2048,
+    1080
+  ],
+  "audio": {
+    "codec": "aac",
+    "channels": 2,
+    "sampleRate": 48000,
+    "sourceSamples": 22020096
+  },
+  "bytes": 648873477,
+  "sha256": "b9fee86a8a31fc8e062ff4eb65b11d29cf03d74367bf0ad2d43b6defc9451c64",
+  "presentationTimeline": "contiguous 224 ms frames",
+  "fullDecode": "success"
+}

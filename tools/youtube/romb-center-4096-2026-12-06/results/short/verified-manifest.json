@@ -1,0 +1,26 @@
+{
+  "mode": "xor",
+  "file": "romb-center-xor-0001-0512.mp4",
+  "frames": 512,
+  "sourceFrameRange": [
+    1,
+    512,
+    1
+  ],
+  "seconds": 376.832,
+  "fpsRational": "125/92",
+  "dimensions": [
+    2048,
+    1080
+  ],
+  "audio": {
+    "codec": "aac",
+    "channels": 2,
+    "sampleRate": 48000,
+    "sourceSamples": 18087936
+  },
+  "bytes": 201867718,
+  "sha256": "f46e9f78592793de549685b5d1b90694e25b3b83f43680f4c24c63f94a0b4cfe",
+  "presentationTimeline": "contiguous 736 ms frames",
+  "fullDecode": "success"
+}

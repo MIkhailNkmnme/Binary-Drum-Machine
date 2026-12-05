@@ -1,0 +1,69 @@
+{
+  "mode": "xor",
+  "engineCommit": "74bf857c7c42365cb15fd944266aa5d4e5a085e3",
+  "engineSha256": "fd7e4b99803bfb404cedbfb1a80dee41a13f0894c34fbf745e6455dbbcb1bc5e",
+  "firstFrame": 1,
+  "lastFrame": 512,
+  "step": 1,
+  "frames": 512,
+  "fpsRational": "125/92",
+  "millisecondsPerFrame": 736,
+  "seconds": 376.832,
+  "source": "scene-512.json",
+  "slowdown": 2,
+  "native": [
+    2047,
+    1024
+  ],
+  "output": [
+    2048,
+    1080
+  ],
+  "crop": {
+    "left": 0,
+    "right": 2047,
+    "top": 0,
+    "bottom": 1024
+  },
+  "field": [
+    2047,
+    1024
+  ],
+  "bitPalette": [
+    "#21627e",
+    "#e1f2ec"
+  ],
+  "patternPalette": [
+    "#320c35",
+    "#edbb20"
+  ],
+  "axisColor": "#32888f",
+  "mask": "For row y keep columns center-y through center+y at 1:1",
+  "sampling": "1024 fixed points inside the native triangle, in eight height bands",
+  "codec": "H.264 yuv420p BT.709",
+  "samples": [
+    {
+      "frame": 1,
+      "file": "frame-0001.png",
+      "rgbaSha256": "ff5c32755e14b61f51576bd2e08ba686c5bccad0a3bbf1c596ac0d3b0ef762e3"
+    },
+    {
+      "frame": 2,
+      "file": "frame-0002.png",
+      "rgbaSha256": "d431472c00051c4dcdac0f91ee80860e2a9c090ad224da61a20b76da319901bc"
+    },
+    {
+      "frame": 26,
+      "file": "frame-0026.png",
+      "rgbaSha256": "29db22212ceef9a7934408298bdc9edff1abb4ef5c369f7fb678e00b53b92ab0"
+    },
+    {
+      "frame": 512,
+      "file": "frame-0512.png",
+      "rgbaSha256": "278f3e906aa273ab44f1c33f0572f69f1c5a02a41b16ce7f7912bc34c664e411"
+    }
+  ],
+  "sizeBytes": 190499685,
+  "secondsElapsed": 126.516,
+  "resumedPrefixFrames": 0
+}
