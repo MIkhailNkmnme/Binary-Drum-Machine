@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.249 */
+/* Ромбовый Маятник v0.250 */
 (() => {
   "use strict";
 
@@ -159,9 +159,7 @@
   const fractalUpperButton = byId("romb-fractal-upper");
   const fractalLowerButton = byId("romb-fractal-lower");
   const fractalLevelInput = byId("romb-fractal-level");
-  const fractalFlashButton = byId("romb-fractal-flash");
   let shownScaleLabel = "1/1", sentScaleLabel = "";
-  const fractalFramesButton = byId("romb-fractal-frames");
   const fractalTierColorsButton = byId("romb-fractal-tier-colors");
   const fractalMirrorFixedButton = byId("romb-fractal-mirror-fixed");
   const fractalMirrorLiveButton = byId("romb-fractal-mirror-down");
@@ -184,8 +182,7 @@
   libraryMarks.className = "romb-library-marks";
   libraryMarks.setAttribute("aria-hidden", "true");
   frameSlider.parentElement.append(libraryMarks);
-  const fractalOverlay = byId("romb-fractal-overlay");
-  let fractalTiles, fractalFramesCanvas, fractalAnimation, fractalFlashFrame = -1, showFractalFrames = true;
+  let fractalTiles;
   let alternateRowColors = false, alternateFractalTiers = false;
   const singleMiddleRowButton = byId("romb-single-middle-row");
   const reflectedLowerButton = byId("romb-reflected-lower");
@@ -289,7 +286,7 @@
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: false,
     lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
-    fractalUpper: false, fractalLower: false, fractalRhombs: false, fractalLevel: 1, fractalFlash: false};
+    fractalUpper: false, fractalLower: false, fractalRhombs: false, fractalLevel: 1};
   const overviewContext = !hubFour ? overviewCanvas?.getContext("2d") : null;
   const storageKey = hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
   const reloadKey = "zerk_mayatnik_rhomb_reload";
@@ -626,9 +623,9 @@
     strobeNumerator = validStrobePart(saved.strobeNumerator) ? saved.strobeNumerator : 1;
     strobeDenominator = validStrobePart(saved.strobeDenominator) ? saved.strobeDenominator : 1;
     resetStrobe();
-    showVertexFlash = saved.showVertexFlash === true;
-    showVertexOutline = saved.showVertexOutline === true;
-    showFractalFrames = saved.showFractalFrames !== false;
+    // Older scenes may contain only the retired fractal-specific switches.
+    showVertexFlash = (saved.showVertexFlash ?? saved.fractalFlash) === true;
+    showVertexOutline = (saved.showVertexOutline ?? saved.showFractalFrames) === true;
     alternateRowColors = (saved.alternateRowColors ?? saved.alternateFractalRows) === true;
     alternateFractalTiers = saved.alternateFractalTiers === true;
     fractalMirrorMode = ["off", "fixed", "live"].includes(saved.fractalMirrorMode) ? saved.fractalMirrorMode
@@ -737,7 +734,7 @@
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
-      fieldBackground, showVertexFlash, showVertexOutline, showFractalFrames, alternateRowColors, alternateFractalTiers,
+      fieldBackground, showVertexFlash, showVertexOutline, alternateRowColors, alternateFractalTiers,
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeNumerator, strobeDenominator,
@@ -894,7 +891,6 @@
       patternPainter = null;
     }
     depth = rows / 2;
-    fractalFlashFrame = -1;
     routeChanges = shared?.routes[0] ?? new Map([[0, options.wrap]]);
     verticalRouteChanges = shared?.routes[1] ?? new Map([[0, options.wrapY]]);
     reversalChanges = shared?.routes[2] ?? new Map([[0, options.reverseAtContact]]);
@@ -1304,9 +1300,7 @@
     if (fractalGroup) {
       fractalUpperButton.setAttribute("aria-pressed", String(options.fractalUpper));
       fractalLowerButton?.setAttribute("aria-pressed", String(options.fractalLower));
-      fractalFlashButton.setAttribute("aria-pressed", String(fractalActive() && options.fractalFlash));
-      fractalFramesButton.setAttribute("aria-pressed", String(fractalActive() && showFractalFrames));
-      fractalFlashButton.disabled = fractalFramesButton.disabled = fractalLevelInput.disabled = !fractalActive();
+      fractalLevelInput.disabled = !fractalActive();
       fractalTierColorsButton.setAttribute("aria-pressed", String(fractalActive() && alternateFractalTiers));
       fractalTierColorsButton.disabled = !fractalActive();
       if (fractalMirrorFixedButton && fractalMirrorLiveButton && fractalMirrorRuleButton) {
@@ -4400,7 +4394,6 @@
       }
       hideCornerCopies();
       clearVertexFlash();
-      if (fractalOverlay) fractalOverlay.hidden = true;
       strobeRendering = false;
       paintGifCrop(context, canvas, view, x, y, scale, ratio);
       updateLabels(scale, compare ? selectedScale : null, fillOnly);
@@ -4413,9 +4406,6 @@
     if (!fillOnly && showBitDigits && scale >= digitMinScale) paintFieldDigits(raster, scale);
     context.putImageData(pixels, 0, 0);
     if (!fillOnly) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
-    if (!fillOnly && fractalActive() && showFractalFrames && (frame || (options.fractalUpper && fractalMirrorMode === "fixed"))) {
-      paintFractalFrames(raster, scale, ratio);
-    }
     triangleViewport = {x, y, scale, width: w, height: h};
     paintTriangleLayer(context);
     const phases = options.cornerPhases && !view.gifCrop.enabled;
@@ -4436,7 +4426,6 @@
       paintCenterSourceOutline(raster, scale, ratio, centerSource);
     }
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
-    paintFractalFlash(raster, scale, w, h, rect);
     paintVertexFlash({x, y, scale, width:w, height:h}, rect);
     if (assembly === "sides") paintSideAssemblies(ratio, scale, x, y, marks);
     paintOverview(overviewFrame, marks, styles);
@@ -4773,118 +4762,6 @@
     }
     g.setTransform(1,0,0,1,0,0); g.globalAlpha = 1;
     if (vertexFlashes.length) vertexFlashRaf = requestAnimationFrame(drawVertexFlash);
-  }
-
-  function fractalPaths(layout) {
-    const {positions, height, gaps} = layout;
-    const liveMirror = options.fractalUpper && fractalMirrorMode === "live";
-    const elapsed = Math.max(0, frame - 1);
-    const key = `${elapsed}/${options.fractalUpper}/${liveMirror}`;
-    if (layout.pathsCache?.key !== key) {
-      const paths = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
-      if (options.fractalUpper) {
-        for (let i = 0; i < positions.length; i += 2) {
-          const side = positions[i + 1] ? Number(positions[i] > depth - 1) : 2;
-          const top = positions[i + 1];
-          const polygon = fractalPassPolygon(fractalTileCenter(layout, i, elapsed), top, height);
-          traceOutline(paths[side], polygon);
-          if (liveMirror) traceFractalReflection(paths[side], polygon, top + height);
-        }
-      }
-      for (const gap of gaps) traceOutline(paths[3], fractalGapPolygon(gap, elapsed));
-      layout.pathsCache = {key, paths};
-    }
-    layout.pathsKey = key;
-    return layout.pathsCache.paths;
-  }
-
-  function traceFractalReflection(path, polygon, base) {
-    traceOutline(path, polygon.map(([x, y]) => [x, 2 * base - y]));
-  }
-
-  function fixedFractalPath(layout) {
-    if (!layout.fixedMirrorPath) {
-      const path = new Path2D();
-      const {positions, height} = layout;
-      for (let i = 0; i < positions.length; i += 2) {
-        const top = positions[i + 1];
-        traceFractalReflection(path, fractalPassPolygon(positions[i], top, height), top + height);
-      }
-      layout.fixedMirrorPath = path;
-    }
-    return layout.fixedMirrorPath;
-  }
-
-  function paintFractalFrames({x, y}, scale, ratio) {
-    const layout = fractalLayout();
-    const {width, height} = canvas;
-    const activePaths = frame ? fractalPaths(layout) : [];
-    const paths = options.fractalUpper && fractalMirrorMode === "fixed" ? [...activePaths, fixedFractalPath(layout)] : activePaths;
-    const geometry = [x, y, scale, ratio, width, height, options.square, frame ? layout.pathsKey : "initial", fractalMirrorMode].join("/");
-    // One boundary per peer; the uppermost boundary stays fixed, including on rewind.
-    if (layout.framesGeometry !== geometry) {
-      fractalFramesCanvas ??= document.createElement("canvas");
-      if (fractalFramesCanvas.width !== width) fractalFramesCanvas.width = width;
-      if (fractalFramesCanvas.height !== height) fractalFramesCanvas.height = height;
-      const frames = fractalFramesCanvas.getContext("2d");
-      frames.resetTransform();
-      frames.clearRect(0, 0, width, height);
-      frames.setTransform(scale, 0, 0, scale, x, y);
-      if (options.square) frames.rotate(-Math.PI / 4);
-      // Reserve the interior of tiny triangles for the field bits.
-      frames.lineWidth = 2 * Math.min(ratio / scale, layout.height / 8);
-      frames.lineJoin = "miter";
-      frames.strokeStyle = "#000";
-      for (const path of paths) frames.stroke(path);
-      for (const path of paths) {
-        frames.save();
-        frames.clip(path);
-        frames.strokeStyle = "#fff";
-        frames.stroke(path);
-        frames.restore();
-      }
-      layout.framesGeometry = geometry;
-    }
-    context.drawImage(fractalFramesCanvas, 0, 0);
-  }
-
-  function paintFractalFlash({x, y}, scale, width, height, rect) {
-    if (!fractalOverlay) return;
-    if (!fractalActive() || !options.fractalFlash || !frame) {
-      fractalAnimation?.cancel();
-      fractalAnimation = null;
-      fractalFlashFrame = -1;
-      fractalOverlay.hidden = true;
-      return;
-    }
-    const flash = frame !== fractalFlashFrame;
-    if (!flash && fractalAnimation?.playState !== "running") return;
-    fractalOverlay.style.top = (rect.top - fieldStage.getBoundingClientRect().top) + "px";
-    fractalOverlay.style.height = rect.height + "px";
-    const layout = fractalLayout();
-    const paths = fractalPaths(layout);
-    const key = [x, y, scale, width, height, options.square, layout.pathsKey].join("/");
-    if (layout.flashGeometry !== key) {
-      layout.flashGeometry = key;
-      fractalOverlay.width = width;
-      fractalOverlay.height = height;
-      const overlay = fractalOverlay.getContext("2d");
-      overlay.setTransform(scale, 0, 0, scale, x, y);
-      if (options.square) overlay.rotate(-Math.PI / 4);
-      overlay.fillStyle = "rgba(40, 129, 255, .34)";
-      overlay.fill(paths[0]);
-      overlay.fillStyle = "rgba(255, 211, 62, .34)";
-      overlay.fill(paths[1]);
-      overlay.fillStyle = "rgba(120, 217, 199, .34)";
-      overlay.fill(paths[3]);
-    }
-    if (flash) {
-      fractalFlashFrame = frame;
-      fractalOverlay.hidden = false;
-      fractalAnimation?.cancel();
-      const duration = clamp(delay || 300, 160, 600);
-      fractalAnimation = fractalOverlay.animate([{opacity: 1}, {opacity: 0}], {duration, easing: "ease-out"});
-    }
   }
 
   function contourFillInk(regionShade, enabled) {
@@ -8488,19 +8365,6 @@
     syncEdgeButtons(); save(); redraw();
   });
   if (vertexOutlineButton) document.addEventListener("click", dismissVertexOutline, {capture:true});
-  fractalFlashButton?.addEventListener("click", () => {
-    options.fractalFlash = !options.fractalFlash;
-    fractalFlashFrame = -1;
-    syncEdgeButtons();
-    save();
-    redraw();
-  });
-  fractalFramesButton?.addEventListener("click", () => {
-    showFractalFrames = !showFractalFrames;
-    syncEdgeButtons();
-    save();
-    redraw();
-  });
   rowColorsButton?.addEventListener("click", () => {
     alternateRowColors = !alternateRowColors;
     syncEdgeButtons();
@@ -8516,7 +8380,6 @@
   for (const [button, mode] of [[fractalMirrorFixedButton, "fixed"], [fractalMirrorLiveButton, "live"]]) {
     button?.addEventListener("click", () => {
       fractalMirrorMode = fractalMirrorMode === mode ? "off" : mode;
-      fractalFlashFrame = -1;
       if (!view.gifCrop.locked) view.gifCrop.area = null;
       updateViewBounds();
       syncEdgeButtons();
