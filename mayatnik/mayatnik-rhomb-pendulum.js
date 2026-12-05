@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.253 */
+/* Ромбовый Маятник v0.254 */
 (() => {
   "use strict";
 
@@ -5286,19 +5286,32 @@
 
   function composeCornerPhases(output, geometry, marks, source = output) {
     const {width,height,scale,bounds,x,y}=geometry;
-    if(scale===1 && Number.isInteger(x) && Number.isInteger(y)) {
+    const native=scale===1 && Number.isInteger(x) && Number.isInteger(y);
+    if(native && !options.cornerRhombs) {
       return window.MayatnikRhombCornerPhases.compose(output,width,height,source,width,height,-x,-y,options.cornerRhombs ? "rhombs" : options.cornerGrid);
     }
-    const left=Math.max(Math.floor(bounds.left),Math.floor(-x/scale)),top=Math.max(Math.floor(bounds.top),Math.floor(-y/scale));
-    const right=Math.min(Math.ceil(bounds.right),Math.ceil((width-x)/scale)),bottom=Math.min(Math.ceil(bounds.bottom),Math.ceil((height-y)/scale));
+    // Join the triangles themselves, without copying viewport letterboxing into
+    // each half; recording crops and the visible field intersection still apply.
+    const fieldBounds=options.cornerRhombs ? fullFieldBounds() : bounds;
+    const left=Math.max(Math.floor(bounds.left),Math.floor(fieldBounds.left),Math.floor(-x/scale));
+    const top=Math.max(Math.floor(bounds.top),Math.floor(fieldBounds.top),Math.floor(-y/scale));
+    const right=Math.min(Math.ceil(bounds.right),Math.ceil(fieldBounds.right),Math.ceil((width-x)/scale));
+    const bottom=Math.min(Math.ceil(bounds.bottom),Math.ceil(fieldBounds.bottom),Math.ceil((height-y)/scale));
     const sw=right-left,sh=bottom-top;
     if(sw<2 || sh<2) return [];
     if(!cornerSourceImage || cornerSourceImage.width!==sw || cornerSourceImage.height!==sh) {
       cornerSourceImage=new ImageData(sw,sh);cornerSourceWords=new Uint32Array(cornerSourceImage.data.buffer);
       cornerSourceSamples=createFlatSamples(sw,true);
     }
-    const box={left,top,right,bottom},raster=fieldRaster(-left,-top,1,box);
-    paintFieldColors(raster,1,sw,sh,marks,cornerSourceWords,cornerSourceSamples);
+    if(native) {
+      for(let row=0;row<sh;row++) {
+        const at=(top+y+row)*width+left+x;
+        cornerSourceWords.set(source.subarray(at,at+sw),row*sw);
+      }
+    } else {
+      const box={left,top,right,bottom},raster=fieldRaster(-left,-top,1,box);
+      paintFieldColors(raster,1,sw,sh,marks,cornerSourceWords,cornerSourceSamples);
+    }
     return window.MayatnikRhombCornerPhases.compose(output,width,height,cornerSourceWords,sw,sh,left,top,options.cornerRhombs ? "rhombs" : options.cornerGrid);
   }
 
