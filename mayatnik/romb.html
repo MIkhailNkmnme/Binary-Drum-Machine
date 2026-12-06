@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.296</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.297</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -871,7 +871,7 @@
       --romb-zen-right: max(8px, env(safe-area-inset-right));
       --romb-zen-bottom: max(8px, env(safe-area-inset-bottom));
       --romb-zen-left: max(8px, env(safe-area-inset-left));
-      position: absolute; inset: 0; z-index: 3; display: grid; pointer-events: none;
+      position: absolute; inset: 0; z-index: 7; display: grid; pointer-events: none;
       grid-template-columns: minmax(168px, 1fr) minmax(0, 2fr) minmax(168px, 1fr);
       grid-template-rows: auto minmax(0, 1fr) auto;
       grid-template-areas: "top top top" "motion . display" "play timeline .";
@@ -1661,7 +1661,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.296</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.297</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

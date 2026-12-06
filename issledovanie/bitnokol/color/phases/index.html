@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Четыре и шестнадцать угловых фаз цветного XOR-бинокля. Два видео в 4K с музыкой из битов.">
+  <title>Цветной XOR-бинокль · 4 и 16 фаз</title>
+  <style>
+    :root { color-scheme:dark; --paper:#edf5f9; --sub:#b2c7d4; --blue:#93d0ea; --line:#31485c; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--paper); background:radial-gradient(ellipse at 50% 15%,#142a3e,#080e17 64%); font:1rem/1.58 system-ui,sans-serif; }
+    main { max-width:1320px; width:calc(100% - 36px); margin:0 auto 48px; }
+    nav,.links { display:flex; flex-wrap:wrap; gap:8px 24px; }
+    nav { padding:20px 0 12px; }
+    a { color:var(--blue); text-underline-offset:.2em; }
+    h1 { margin:.34em 0 .2em; font-size:clamp(2.3rem,6vw,4.9rem); line-height:1; letter-spacing:-.035em; }
+    h2 { font-size:clamp(1.35rem,3vw,2.05rem); margin:0 0 .25em; }
+    p { max-width:78ch; }
+    .lead,.note { color:var(--sub); }
+    .stages { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:28px; margin:36px 0; }
+    video { display:block; width:100%; aspect-ratio:4096/2160; object-fit:contain; border:1px solid var(--line); background:#05090f; }
+    .rule { border-block:1px solid var(--line); padding:20px 0; }
+    .rule p:last-child { margin-bottom:0; }
+    .example { display:inline-block; margin:.25rem 0; padding:.55rem .8rem; border:1px solid var(--line); font-size:1rem; line-height:1.25; }
+    table { border-collapse:collapse; }
+    th,td { padding:.25rem .65rem; border-bottom:1px solid var(--line); text-align:left; }
+    .swatch { display:inline-block; width:.9em; height:.9em; margin-inline-end:.4em; border:1px solid var(--line); background:var(--ink); }
+    @media(max-width:800px) { .stages { grid-template-columns:minmax(0,1fr); } }
+  </style>
+</head>
+<body>
+<main>
+  <nav aria-label="Навигация">
+    <a href="../../../Zerkalius-issledovanie.html#xor-binokl-color">← Исследования</a>
+    <a href="../">Исходный цветной XOR-бинокль</a>
+  </nav>
+  <h1>Четыре угла и шестнадцать фаз</h1>
+  <p class="lead">Две раскладки одного цветного XOR-бинокля. В каждой одновременно видны все фазы поля. Оба ролика длятся 4:58 и используют одну и ту же музыку из битов.</p>
+
+  <div class="stages">
+    <section aria-labelledby="four">
+      <h2 id="four">Четыре угла · 2×2</h2>
+      <video controls preload="none" poster="frame-512-2x2.png" aria-label="Четыре фазы цветного XOR-бинокля">
+        <source src="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-binokl-color-phases-2026-12-06/xor-binokl-2x2-4k.mp4" type="video/mp4">
+      </video>
+      <p class="links">
+        <a href="https://youtu.be/mFCSld9m_eY">YouTube · 4K</a>
+        <a href="frame-512-2x2.png">Кадр 512 в PNG</a>
+        <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-binokl-color-phases-2026-12-06/xor-binokl-2x2-rgb.mov">RGB-мастер</a>
+      </p>
+      <p class="note">Четыре плитки по 512 × 256 пикселей в RGB-мастере.</p>
+    </section>
+    <section aria-labelledby="sixteen">
+      <h2 id="sixteen">Шестнадцать фаз · 4×4</h2>
+      <video controls preload="none" poster="frame-512-4x4.png" aria-label="Шестнадцать фаз цветного XOR-бинокля">
+        <source src="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-binokl-color-phases-2026-12-06/xor-binokl-4x4-4k.mp4" type="video/mp4">
+      </video>
+      <p class="links">
+        <a href="https://youtu.be/Wg3_Q95Yjwo">YouTube · 4K</a>
+        <a href="frame-512-4x4.png">Кадр 512 в PNG</a>
+        <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-binokl-color-phases-2026-12-06/xor-binokl-4x4-rgb.mov">RGB-мастер</a>
+      </p>
+      <p class="note">Шестнадцать плиток по 256 × 128 пикселей в RGB-мастере.</p>
+    </section>
+  </div>
+
+  <section class="rule" aria-labelledby="rule">
+    <h2 id="rule">Какие пиксели попадают в плитку</h2>
+    <p>Для сетки со стороной <var>s</var> делим координаты пикселя <var>x</var> и <var>y</var> на <var>s</var>. Остатки определяют колонку и строку плитки, целые части — положение внутри неё. Так каждый пиксель исходного окна попадает в одну плитку и сохраняет цвет в RGB-мастере.</p>
+    <p>В начале показаны исходное поле и устройство стыка. Раскладка нижней части начинается на 00:33, верхней — после титра на 03:24. На 04:52 поле снова показано целиком.</p>
+    <p class="links">
+      <a href="verification-2x2.json">Проверка 2×2</a>
+      <a href="verification-4x4.json">Проверка 4×4</a>
+      <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/xor-binokl-color-phases-2026-12-06">Все файлы выпуска</a>
+    </p>
+  </section>
+  <section class="rule" aria-labelledby="holes">
+    <h2 id="holes">Почему на снимке слились 0 и 1</h2>
+    <p>На этих кадрах «Дырки» использовали общую палитру для нулей и единиц.</p>
+    <ol>
+      <li>Маятник отдельно собирает области нулей и единиц. В каждой области биты соединены общими сторонами клеток.</li>
+      <li>У каждой области он обходит внешний контур. Если весь контур касается одной и той же области противоположного бита, внутренняя область засчитывается как одна дырка внешней. Выход к пустой клетке или краю прерывает такой контур.</li>
+      <li>Целая область получает цвет по числу её дырок. В общей палитре одинаковое число дырок даёт одинаковый цвет обоим битам. При нуле дырок или превышении выбранного предела эта кнопка цвет области оставляет прежним.</li>
+    </ol>
+    <pre class="example" aria-label="Кольцо из единиц внутри нулей и отдельный ноль в его центре">00000
+01110
+01010
+01110
+00000</pre>
+    <p>У внешних нулей одна дырка — кольцо из единиц. У кольца тоже одна дырка — центральный ноль. Обе области станут красными. Центральный ноль сохранит основной цвет, так как у него нет дырок. Биты каждого кольца сохраняют свои значения.</p>
+    <p>В паре цветного и чёрно-белого снимков совпали все 626 видимых чёрных и белых клеток после совмещения сеток. На красном участке совмещённой выборки 93 клетки с битом 0 и 109 с битом 1. Найдено 25 общих сторон между красными клетками с разными битами.</p>
+    <p>В Маятнике v0.296 нули получают тёплые цвета, единицы — холодные. У внешнего кольца с одной дыркой цвет красный, у кольца единиц с одной дыркой — голубой.</p>
+    <table aria-label="Первые три цвета каждой палитры">
+      <thead><tr><th scope="col">Дырок</th><th scope="col">Область 0</th><th scope="col">Область 1</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">1</th><td><span class="swatch" style="--ink:#ff4040" aria-hidden="true"></span>#ff4040</td><td><span class="swatch" style="--ink:#37c9ff" aria-hidden="true"></span>#37c9ff</td></tr>
+        <tr><th scope="row">2</th><td><span class="swatch" style="--ink:#ff9400" aria-hidden="true"></span>#ff9400</td><td><span class="swatch" style="--ink:#6f7cff" aria-hidden="true"></span>#6f7cff</td></tr>
+        <tr><th scope="row">3</th><td><span class="swatch" style="--ink:#ffe900" aria-hidden="true"></span>#ffe900</td><td><span class="swatch" style="--ink:#b875dc" aria-hidden="true"></span>#b875dc</td></tr>
+      </tbody>
+    </table>
+    <p class="links"><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/55e04ee590524c9c45e94186dfef80f064ba6498/mayatnik/mayatnik-rhomb-area-fill.js#L254">Алгоритм подсчёта в исходной версии</a></p>
+  </section>
+</main>
+</body>
+</html>

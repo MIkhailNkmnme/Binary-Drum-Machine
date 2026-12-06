@@ -1,0 +1,66 @@
+{
+  "phase_stride": 4,
+  "tile": [
+    256,
+    128
+  ],
+  "frame_count": 3577,
+  "fps": 12,
+  "source_master_sha256": "b752fb661a1e58eb7c24222ba048ae43f215b3fef019459da2f07fed8d8511b7",
+  "mapped_video_frames": [
+    [
+      396,
+      2444
+    ],
+    [
+      2480,
+      3505
+    ]
+  ],
+  "replaced_title_frames": [
+    348,
+    396
+  ],
+  "frame_ranges": "zero-based, end exclusive",
+  "reconstructed_source_rgb_sha256": "8a3780eb28629e5a71dd53ac353628b7366f42d01999d922844a981cbdf05659",
+  "native_rgb_sha256": "e3abea769d510693c41d5a3c4dddedfe66c95ee2084995bee0f2800eb49ef082",
+  "source_pcm_sha256": "90523acf40c967b394fa8c2ed0be2346260c9bb9051cf7088f0e35312455cd66",
+  "native": {
+    "codec_name": "png",
+    "pix_fmt": "rgb24",
+    "width": 1024,
+    "height": 512,
+    "avg_frame_rate": "12/1",
+    "nb_read_packets": "3577",
+    "duration": "298.083333",
+    "color_space": "gbr",
+    "audio": {
+      "codec_name": "pcm_s16le",
+      "sample_rate": "48000",
+      "channels": 2,
+      "duration": "298.083333"
+    },
+    "bytes": 1065186445,
+    "sha256": "fd80c006a08c0f23ad3d5830d265321eb59c94c986405cdd3828e346084cf80f"
+  },
+  "delivery_4k": {
+    "codec_name": "h264",
+    "pix_fmt": "yuv420p",
+    "width": 4096,
+    "height": 2160,
+    "avg_frame_rate": "12/1",
+    "nb_read_packets": "3577",
+    "duration": "298.083333",
+    "color_space": "bt709",
+    "color_transfer": "bt709",
+    "color_primaries": "bt709",
+    "audio": {
+      "codec_name": "aac",
+      "sample_rate": "48000",
+      "channels": 2,
+      "duration": "298.083000"
+    },
+    "bytes": 1400699640,
+    "sha256": "ccb9a679819992fa614b49d36d52666dce2483f84fe30a58331429ad9a42f9fa"
+  }
+}

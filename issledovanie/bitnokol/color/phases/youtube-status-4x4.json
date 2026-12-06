@@ -1,0 +1,23 @@
+{
+  "id": "Wg3_Q95Yjwo",
+  "url": "https://youtu.be/Wg3_Q95Yjwo",
+  "channelId": "UCfSuKG2l-kwR5faL9TsStyg",
+  "title": "Цветной XOR-бинокль · 16 фаз · 4×4 · 4K",
+  "privacy": "public",
+  "uploadStatus": "processed",
+  "processingStatus": "succeeded",
+  "duration": "PT4M59S",
+  "fileName": null,
+  "fileSize": "1400699640",
+  "videoStreams": [
+    {
+      "widthPixels": 4096,
+      "heightPixels": 2160,
+      "frameRateFps": 12,
+      "aspectRatio": 1.8962962962962964,
+      "codec": "h264",
+      "bitrateBps": "764920"
+    }
+  ],
+  "checkedUtc": "2026-12-06T19:56:51Z"
+}

@@ -1,0 +1,23 @@
+{
+  "id": "mFCSld9m_eY",
+  "url": "https://youtu.be/mFCSld9m_eY",
+  "channelId": "UCfSuKG2l-kwR5faL9TsStyg",
+  "title": "Цветной XOR-бинокль · 4 угла · 2×2 · 4K",
+  "privacy": "public",
+  "uploadStatus": "processed",
+  "processingStatus": "succeeded",
+  "duration": "PT4M59S",
+  "fileName": null,
+  "fileSize": "1370863155",
+  "videoStreams": [
+    {
+      "widthPixels": 4096,
+      "heightPixels": 2160,
+      "frameRateFps": 12,
+      "aspectRatio": 1.8962962962962964,
+      "codec": "h264",
+      "bitrateBps": "764920"
+    }
+  ],
+  "checkedUtc": "2026-12-06T19:46:34Z"
+}
