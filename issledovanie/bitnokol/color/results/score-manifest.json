@@ -1,0 +1,20 @@
+{
+  "source": "bit-features.json",
+  "featureExtractor": "bit-features.cjs",
+  "synthSource": "tools/youtube/hub-rhomb-dark-score.py",
+  "arrangementSource": "tools/youtube/romb-center-4096-2026-12-06/score.py",
+  "audioInputs": [],
+  "noiseSeed": 10243968,
+  "pythonVersion": "3.13.5",
+  "numpyVersion": "2.5.5",
+  "channels": 2,
+  "sampleRate": 48000,
+  "samples": 14308000,
+  "seconds": 298.0833333333333,
+  "events": 4408,
+  "tempoBpm": 120.0,
+  "scale": "D Phrygian",
+  "peak": 0.5511109232902527,
+  "rms": 0.0710988356044237,
+  "sha256": "b848e159b0fce82e91d963effb12695af8d48f074a7f58a4fcaf87b25d464178"
+}

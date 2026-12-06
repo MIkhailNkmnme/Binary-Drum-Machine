@@ -1,0 +1,148 @@
+{
+  "intro_frames": 396,
+  "part_two_title_frames": 36,
+  "total_frames": 3577,
+  "fps": 12,
+  "chapters": [
+    [
+      0,
+      "Всё поле и правило XOR"
+    ],
+    [
+      396,
+      "Низ · кадры 1–1024"
+    ],
+    [
+      1420,
+      "Низ · кадры 1025–2048"
+    ],
+    [
+      2444,
+      "Врата битпространства · кадры 1024–2048"
+    ],
+    [
+      3505,
+      "Верх и низ вместе"
+    ]
+  ],
+  "crop": {
+    "x": [
+      512,
+      1535
+    ],
+    "lower_y": [
+      512,
+      1023
+    ],
+    "upper_y": [
+      0,
+      512
+    ],
+    "right_padding": 1,
+    "lower_bottom_padding": 1,
+    "endpoints": "exclusive"
+  },
+  "exact_rgb_checks": {
+    "lower-200": "3e5000dcea547acbdb4610aebae2bbc6ba77bf419cf225dc613255e6adc7cb2d",
+    "lower-1024": "7bd1ed6c336cc45020b97b3dab6ac2ed133ff816c4245c5b210f1188309d8e17",
+    "lower-2048": "dd54305052c020afdc3af868c143626d5e41c8ee430829831ac7a98b29c63bab",
+    "upper-1024": "de8cce0411bf66ac2424a531c2ffadfa449835a5906e24029dcf89e414fcc78b",
+    "upper-2048": "2b805c20c0cd517b4e94c586dbb81b4d58433c34b2e2f1d941105ec5be2b4a17",
+    "together-1569": "23714b45a8d9bb09be7f26df3e7bc2002197a39c0df82d53d61aa73f449fecfe"
+  },
+  "master": {
+    "codec_name": "png",
+    "width": 1024,
+    "height": 512,
+    "pix_fmt": "rgb24",
+    "color_space": "gbr",
+    "color_transfer": "iec61966-2-1",
+    "color_primaries": "bt709",
+    "avg_frame_rate": "12/1",
+    "duration": "298.083333",
+    "nb_read_packets": "3577",
+    "sha256": "b752fb661a1e58eb7c24222ba048ae43f215b3fef019459da2f07fed8d8511b7",
+    "bytes": 799707693,
+    "audio": {
+      "codec_name": "pcm_s16le",
+      "sample_rate": "48000",
+      "channels": 2,
+      "duration": "298.083333"
+    }
+  },
+  "upper": {
+    "codec_name": "png",
+    "width": 1024,
+    "height": 512,
+    "pix_fmt": "rgb24",
+    "color_space": "gbr",
+    "avg_frame_rate": "12/1",
+    "duration": "85.416667",
+    "nb_read_packets": "1025",
+    "sha256": "fa843c2b11ff8e2c577f2f2d35fb590496d4ff58d4d5af3c91c85ab7c148e535",
+    "bytes": 132624938
+  },
+  "watch": {
+    "codec_name": "h264",
+    "width": 1024,
+    "height": 512,
+    "pix_fmt": "yuv420p",
+    "color_space": "bt709",
+    "color_transfer": "bt709",
+    "color_primaries": "bt709",
+    "avg_frame_rate": "12/1",
+    "duration": "298.083333",
+    "nb_read_packets": "3577",
+    "sha256": "0434501dc12e3dbd8a1dca71b93fa2a9ef73f36745ea75902e5944b3e6cd6365",
+    "bytes": 325695104,
+    "audio": {
+      "codec_name": "aac",
+      "sample_rate": "48000",
+      "channels": 2,
+      "duration": "298.083000"
+    }
+  },
+  "audio": {
+    "source": "bit-features.json",
+    "featureExtractor": "bit-features.cjs",
+    "synthSource": "tools/youtube/hub-rhomb-dark-score.py",
+    "arrangementSource": "tools/youtube/romb-center-4096-2026-12-06/score.py",
+    "audioInputs": [],
+    "noiseSeed": 10243968,
+    "pythonVersion": "3.13.5",
+    "numpyVersion": "2.5.5",
+    "channels": 2,
+    "sampleRate": 48000,
+    "samples": 14308000,
+    "seconds": 298.0833333333333,
+    "events": 4408,
+    "tempoBpm": 120.0,
+    "scale": "D Phrygian",
+    "peak": 0.5511109232902527,
+    "rms": 0.0710988356044237,
+    "sha256": "b848e159b0fce82e91d963effb12695af8d48f074a7f58a4fcaf87b25d464178"
+  },
+  "delivery_4k": {
+    "codec_name": "h264",
+    "width": 4096,
+    "height": 2160,
+    "pix_fmt": "yuv420p",
+    "color_space": "bt709",
+    "color_transfer": "bt709",
+    "color_primaries": "bt709",
+    "avg_frame_rate": "12/1",
+    "duration": "298.083333",
+    "nb_read_packets": "3577",
+    "sha256": "4768450000616b7cc98a69a57ea41149b384dd7ebfc580b73afdbda2646fc68e",
+    "bytes": 1338881815,
+    "audio": {
+      "codec_name": "aac",
+      "sample_rate": "48000",
+      "channels": 2,
+      "duration": "298.083000"
+    },
+    "integer_scale": 4,
+    "pad_top_bottom": 56,
+    "color_matrix": "BT.709"
+  }
+}
