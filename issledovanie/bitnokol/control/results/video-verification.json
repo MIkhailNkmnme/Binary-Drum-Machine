@@ -1,0 +1,87 @@
+{
+  "intro_frames": 396,
+  "part_two_title_frames": 36,
+  "total_frames": 3577,
+  "fps": 12,
+  "chapters": [
+    [
+      0,
+      "Всё поле и правило XOR"
+    ],
+    [
+      396,
+      "Низ · кадры 1–1024"
+    ],
+    [
+      1420,
+      "Низ · кадры 1025–2048"
+    ],
+    [
+      2444,
+      "Врата битпространства · кадры 1024–2048"
+    ],
+    [
+      3505,
+      "Верх и низ вместе"
+    ]
+  ],
+  "crop": {
+    "x": [
+      1024,
+      3071
+    ],
+    "lower_y": [
+      1024,
+      2047
+    ],
+    "upper_y": [
+      0,
+      1024
+    ],
+    "right_padding": 1,
+    "lower_bottom_padding": 1,
+    "endpoints": "exclusive"
+  },
+  "exact_rgb_checks": {
+    "lower-200": "8eecbb87765ca129b7a27e13fa31a6c39a19ccabc02aec4fd9761266de71ce5f",
+    "lower-1024": "6eb0322b8ecdbb498fcc4ae87f21dd27927b12d88b54b037134b43f786da8a09",
+    "lower-2048": "5100f4fddd563b0be0be6995e8ba5d029ee95fd42e0840bba7f2a56fac305011",
+    "upper-1024": "9fb4e3bc6ec51bf55f10ddfeae2eb886d924b748b0931d6a0e9a4a19bb603e71",
+    "upper-2048": "98a8193692cad336f2c267963bc34beff145b8f17e6023d168e7fe1f0cbca8b5",
+    "together-1024": "169e71ae733f5b7e26fc2f09d89f2c23e49dcda2159dee2de885efad247faac4"
+  },
+  "master": {
+    "codec_name": "png",
+    "width": 2048,
+    "height": 1024,
+    "pix_fmt": "rgb24",
+    "avg_frame_rate": "12/1",
+    "duration": "298.083333",
+    "nb_read_packets": "3577",
+    "sha256": "7fe6a81c7bdce820efafcba75572adfc75469d644306b8fc8fd278faf652d71b",
+    "bytes": 1205017282
+  },
+  "upper": {
+    "codec_name": "png",
+    "width": 2048,
+    "height": 1024,
+    "pix_fmt": "rgb24",
+    "avg_frame_rate": "12/1",
+    "duration": "85.416667",
+    "nb_read_packets": "1025",
+    "sha256": "ee3e3660e2730bb9f0d90c2d6354c3aa6abd98badd8ff69b6c087951c953cba0",
+    "bytes": 123486768
+  },
+  "watch": {
+    "codec_name": "h264",
+    "width": 2048,
+    "height": 1024,
+    "pix_fmt": "yuv420p",
+    "avg_frame_rate": "12/1",
+    "duration": "298.083333",
+    "nb_read_packets": "3577",
+    "sha256": "47575ec46952bbffdd28ac89e64e9c953ea975c9bea0dbb926c5f11c627d2834",
+    "bytes": 313462547
+  },
+  "audio": "none"
+}
