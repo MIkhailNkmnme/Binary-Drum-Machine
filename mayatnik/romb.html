@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.289</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.290</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -39,7 +39,7 @@
   <script defer src="mayatnik-rhomb-groups.js?v=094"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=093"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
-  <script defer src="../_js/zerkalius-watermark.js?v=010"></script>
+  <script defer src="../_js/zerkalius-watermark.js?v=011"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
@@ -1023,18 +1023,22 @@
       transform: translateX(-50%); color: #fff; z-index: 5; pointer-events: none;
     }
     #romb-hub-brand-anchor .romb-brand-label {
+      --romb-brand-glow: #164c6d;
       display: flex; align-items: center; width: max-content; height: 25.2px;
       appearance: none; box-sizing: content-box; margin: 0; border: 0;
-      background: #000; color: inherit; font: inherit; white-space: nowrap;
+      background:
+        linear-gradient(#000 0%, transparent 43% 57%, #000 100%),
+        linear-gradient(var(--romb-brand-gradient, 90deg), #000, #092234 58%, var(--romb-brand-glow));
+      color: inherit; font: inherit; white-space: nowrap;
     }
     #romb-hub-brand-anchor .romb-brand-label:enabled {
       cursor: pointer; pointer-events: auto;
     }
     #romb-hub-brand-anchor .romb-brand-label:enabled:is(:hover,:focus-visible) {
-      background: #244b60;
+      --romb-brand-glow: #31769c;
     }
     #romb-hub-brand-anchor .romb-brand-label:enabled:active {
-      background: #386a7d;
+      --romb-brand-glow: #458aa9;
     }
     #romb-hub-brand-left {
       position: absolute; right: 18px; top: 0; height: 36px;
@@ -1053,6 +1057,7 @@
       display: flex; align-items: center; gap: 2px; width: max-content;
     }
     #romb-hub-brand-right > .romb-brand-label {
+      --romb-brand-gradient: 270deg;
       padding: 0 17px 0 22px;
       clip-path: polygon(0 0,calc(100% - 12.6px) 0,100% 50%,calc(100% - 12.6px) 100%,0 100%);
     }
@@ -1638,7 +1643,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.289</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.290</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
