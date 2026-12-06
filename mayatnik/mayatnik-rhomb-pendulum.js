@@ -63,6 +63,7 @@
   const overviewButton = byId("romb-overview-toggle");
   const bitDigitsButton = byId("romb-bit-digits");
   const bitPalette = [byId("romb-bit-zero"), byId("romb-bit-one")];
+  const bitPaletteDefaults = bitPalette.map(input => input.value);
   const bitPaletteGroup = byId("romb-bit-palette");
   const sidePaletteTarget = byId("romb-side-palette-target");
   const sidePaletteSelect = byId("romb-side-palette-rhomb");
@@ -650,7 +651,7 @@
       ? saved.patternFourthColor : patternFourthColor.defaultValue;
     bitPalette.forEach((input, bit) => {
       const tone = saved.bitPalette?.[bit];
-      input.value = typeof tone === "string" && /^#[0-9a-f]{6}$/i.test(tone) ? tone : input.defaultValue;
+      input.value = typeof tone === "string" && /^#[0-9a-f]{6}$/i.test(tone) ? tone.toLowerCase() : bitPaletteDefaults[bit];
     });
     syncBitColors();
     for (const [inputs, defaults, tones] of [
@@ -1330,15 +1331,7 @@
     edgeButtons.patternOnly.disabled = !options.patternColors;
     edgeButtons.patternTransitions.disabled = !options.patternColors;
     patternExcludeTopButton.disabled = !options.patternColors;
-    for (const {picker, input, swatch, isEnabled} of colorPickers) {
-      const enabled = isEnabled(), summary = picker.querySelector("summary");
-      summary.setAttribute("aria-disabled", String(!enabled));
-      summary.tabIndex = enabled ? 0 : -1;
-      if (!enabled && picker.open) picker.open = false;
-      if (swatch.dataset.tone === input.value) continue;
-      swatch.dataset.tone = input.value;
-      swatch.style.backgroundColor = input.value;
-    }
+    syncColorPickers();
     patternExcludeTopButton?.setAttribute("aria-pressed", String(options.patternExcludeTop));
     if (patternSkipRowsInput) patternSkipRowsInput.disabled = !options.patternColors || !options.patternExcludeTop;
     const axesMask = patternAxisMask ?? (frame ? rowAxisGeometry().primary?.kind : null) ?? 2;
@@ -5158,7 +5151,8 @@
   }
 
   function strobeOnPause() {
-    return strobeAuto && strobeActive() && !playing && !pending && strobeDenominator === 1;
+    return strobeAuto && strobeActive() && !playing && !pending && strobeDenominator === 1 &&
+      !colorPickers.some(({picker, bitEditor}) => bitEditor && picker.open);
   }
 
   function beginStrobeFrame(now) {
@@ -6588,11 +6582,25 @@
     }
   }
 
+  function syncColorPickers() {
+    for (const {picker, input, swatch, isEnabled} of colorPickers) {
+      const enabled = isEnabled(), summary = picker.querySelector("summary");
+      summary.setAttribute("aria-disabled", String(!enabled));
+      summary.tabIndex = enabled ? 0 : -1;
+      if (!enabled && picker.open) picker.open = false;
+      if (swatch.dataset.tone === input.value) continue;
+      swatch.dataset.tone = input.value;
+      swatch.style.backgroundColor = input.value;
+    }
+  }
+
   function mountPatternColorPickers(container) {
     const template = byId("romb-color-editor");
     if (!template) return;
     const {hexToHsv, hsvToHex} = window.MayatnikFillPalette;
     const bindings = [
+      ["data-romb-bit-color", bitPalette, () => !bitPaletteGroup.hidden],
+      ["data-romb-side-bit-color", sidePaletteInputs, () => !sidePaletteGroup.hidden],
       ["data-romb-adjacent-color", [adjacentFillColor], () => options.adjacentFill],
       ["data-romb-apex-color", [apexPaintColor], () => options.apexPaint],
       ["data-romb-contour-color", contourPalette, () => showContourFill && contourPaletteOpen],
@@ -6615,7 +6623,8 @@
       let hsv, pointer = null;
       const preview = form.querySelector(".romb-color-swatch");
       const status = form.querySelector("[role=status]");
-      colorPickers.push({picker, input, swatch: summary.querySelector(".romb-color-swatch"), isEnabled});
+      const bitEditor = bitPalette.includes(input) || sidePaletteInputs.includes(input);
+      colorPickers.push({picker, input, swatch: summary.querySelector(".romb-color-swatch"), isEnabled, bitEditor});
 
       function renderDraft(tone) {
         plane.style.setProperty("--romb-picker-hue", hsv.h + "deg");
@@ -6666,6 +6675,10 @@
       }
 
       mountPickerPopup(picker, summary, panel, {prepare});
+      if (bitEditor) picker.addEventListener("toggle", () => {
+        strobe.lastTime = 0;
+        if (!picker.open && strobeOnPause()) schedule();
+      });
       summary.addEventListener("pointerdown", event => {
         if (event.button === 0 && isEnabled()) pauseForPicker();
       });
@@ -8997,21 +9010,23 @@
   squareButton?.addEventListener("click", () => toggleSquare());
   function updateBitColors() {
     syncBitColors();
+    syncColorPickers();
     save();
     redraw();
   }
-  for (const input of bitPalette) input.addEventListener("input", updateBitColors);
+  for (const input of bitPalette) input.addEventListener("change", updateBitColors);
   sidePaletteSelect?.addEventListener("change", () => {
     syncSidePaletteControls();
+    syncColorPickers();
     redraw();
   });
   for (const input of sidePaletteInputs.filter(Boolean)) {
-    bindNativePickerPause(input);
-    input.addEventListener("input", () => {
+    input.addEventListener("change", () => {
       const side = Number(sidePaletteSelect.value) - 1;
       if (side < 0 || selectedAssembly !== "sides") return;
       sideBitPalettes[side] = sidePaletteInputs.map(control => control.value);
       syncSidePaletteControls();
+      syncColorPickers();
       save();
       redraw();
     });
@@ -9021,6 +9036,7 @@
     if (side < 0 || selectedAssembly !== "sides") return;
     sideBitPalettes[side] = null;
     syncSidePaletteControls();
+    syncColorPickers();
     save();
     redraw();
   });
