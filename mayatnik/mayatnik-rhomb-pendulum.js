@@ -1151,6 +1151,7 @@
   function initializeRun() {
     holeCountPainter?.clear();
     apexWave = null;
+    statisticsState = null;
     for (const {painter} of emptyFills) painter?.clear();
     sequenceSearch?.invalidate();
     invalidateContourRegions();
@@ -5993,6 +5994,59 @@
     context.restore();
   }
 
+  function statisticsContourRows() {
+    const {W, H} = field;
+    const four = selectedAssembly === "four";
+    const triangle = !four && upperTriangleOnly();
+    const height = four ? H : triangle ? depth : rhombRows();
+    const upperHeight = four ? Math.ceil(H / 2) : depth;
+    const sources = four ? [{center: horizontalCenter(), top: 0}] : sourceRhombs();
+    const side = four ? "both" : triangleSide();
+    const foldX = !four && foldsPassHorizontally();
+    const foldY = !four && narrowVertical();
+    const map = MayatnikEdgeFlow.mapColumn;
+    const ranges = new Map();
+
+    function addRange(row, left, right) {
+      if (left > right) return;
+      if (!ranges.has(row)) ranges.set(row, []);
+      ranges.get(row).push([left, right]);
+    }
+
+    for (const {center, top, half} of sources) {
+      const start = half === "lower" ? upperHeight : 0;
+      const end = half === "upper" ? upperHeight : height;
+      for (let offset = start; offset < end; offset++) {
+        const row = foldY ? map(top + offset, H, !routeWrapY) : top + offset;
+        if (row < 0 || row >= H) continue;
+        const radius = offset < upperHeight ? offset : height - 1 - offset;
+        const left = center - (side === "right" ? 0 : radius);
+        const right = center + (side === "left" ? 0 : radius);
+        if (!foldX || (left >= 0 && right < W)) {
+          addRange(row, Math.max(0, left), Math.min(W - 1, right));
+        } else if (W === 1 || (routeWrap && right - left + 1 >= W)) {
+          addRange(row, 0, W - 1);
+        } else if (routeWrap) {
+          const wrappedLeft = map(left, W), wrappedRight = map(right, W);
+          if (wrappedLeft <= wrappedRight) addRange(row, wrappedLeft, wrappedRight);
+          else {
+            addRange(row, 0, wrappedRight);
+            addRange(row, wrappedLeft, W - 1);
+          }
+        } else {
+          // Reflection maps a contiguous segment to a contiguous segment, with
+          // possible extrema where it touches either edge of the field.
+          const edge = W - 1, period = 2 * edge;
+          const a = map(left, W, true), b = map(right, W, true);
+          const touchesLeft = Math.ceil(left / period) * period <= right;
+          const touchesRight = Math.ceil((left - edge) / period) * period + edge <= right;
+          addRange(row, touchesLeft ? 0 : Math.min(a, b), touchesRight ? edge : Math.max(a, b));
+        }
+      }
+    }
+    return ranges;
+  }
+
   function updateStatistics() {
     if (!statisticsPanel) return;
     const visible = showStatistics && !hubScene;
@@ -6006,24 +6060,35 @@
     if (statisticsState?.field === field && statisticsState.frame === frame && statisticsState.lap === lap) return;
     statisticsState = {field, frame, lap};
     const {W, H, val} = field;
-    let zero = 0, one = 0, left = W, right = -1, top = H, bottom = -1;
+    const footprint = statisticsContourRows();
+    let zero = 0, one = 0, cells = 0, fieldLeft = W, fieldRight = -1;
+    let left = W, right = -1, top = H, bottom = -1;
     let shortest = W, longest = 0;
-    for (let row = 0; row < H; row++) {
+    for (const [row, ranges] of footprint) {
       const base = row * W;
-      let first = W, last = -1;
-      for (let col = 0; col < W; col++) {
-        const bit = val[base + col];
-        if (bit < 0) continue;
-        if (bit === 0) zero++;
-        else one++;
-        if (first === W) first = col;
-        last = col;
+      let first = W, last = -1, countedThrough = -1;
+      ranges.sort((a, b) => a[0] - b[0]);
+      for (const [leftEdge, rightEdge] of ranges) {
+        const start = Math.max(leftEdge, countedThrough + 1);
+        if (rightEdge < start) continue;
+        countedThrough = rightEdge;
+        cells += rightEdge - start + 1;
+        fieldLeft = Math.min(fieldLeft, start);
+        fieldRight = Math.max(fieldRight, rightEdge);
+        for (let col = start; col <= rightEdge; col++) {
+          const bit = val[base + col];
+          if (bit < 0) continue;
+          if (bit === 0) zero++;
+          else one++;
+          if (first === W) first = col;
+          last = col;
+        }
       }
       if (last < 0) continue;
       left = Math.min(left, first);
       right = Math.max(right, last);
       top = Math.min(top, row);
-      bottom = row;
+      bottom = Math.max(bottom, row);
       const span = last - first + 1;
       shortest = Math.min(shortest, span);
       longest = Math.max(longest, span);
@@ -6033,8 +6098,9 @@
     const share = count => format(count) + (total ? " · " + bitShareFormat.format(count / total) : "");
     const dimensions = (width, height) => format(width) + " × " + format(height);
     const values = {
-      frame: format(frame), zero: share(zero), one: share(one), empty: format(W * H - total),
-      rows: format(H), columns: format(W), filled: total ? dimensions(right - left + 1, bottom - top + 1) : "—",
+      frame: format(frame), zero: share(zero), one: share(one), empty: format(cells - total),
+      rows: format(footprint.size), columns: format(cells ? fieldRight - fieldLeft + 1 : 0),
+      filled: total ? dimensions(right - left + 1, bottom - top + 1) : "—",
       span: !total ? "—" : shortest === longest ? format(longest) : format(shortest) + "–" + format(longest)
     };
     for (const [key, element] of statisticsValues) element.textContent = values[key];
