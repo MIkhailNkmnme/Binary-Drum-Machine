@@ -234,6 +234,7 @@
   const adjacentFillButton = byId("romb-adjacent-fill");
   const adjacentFillColor = byId("romb-adjacent-fill-color");
   const apexPaintButton = byId("romb-apex-paint");
+  const previousApexPaintButton = byId("romb-apex-paint-previous");
   const apexPaintColor = byId("romb-apex-paint-color");
   const defaultApexColor = "#ff0000";
   const axisSearchButton = byId("romb-axis-search");
@@ -314,7 +315,8 @@
   const pairwiseLowerByDefault = !inline && !hubFour && !hubScene;
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, colorHoleCounts: false, fillHoles: false, fillBetween: false, fillBetweenFour: false, showFrameInfo: false,
-    patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, apexPaint: false, searchAxes: false, cornerPhases: false, cornerGrid: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
+    patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, apexPaint: false, apexPaintPrevious: false,
+    searchAxes: false, cornerPhases: false, cornerGrid: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: false,
     lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
@@ -737,6 +739,7 @@
     if (areaFillPalette && Object.hasOwn(window.MayatnikRhombAreaFill?.palettes ?? {}, saved.areaFillPalette ?? "")) areaFillPalette.value = saved.areaFillPalette;
     updateSpeed();
     for (const key of Object.keys(options)) if (typeof saved[key] === "boolean") options[key] = saved[key];
+    options.apexPaintPrevious = options.apexPaint && saved.apexPaintPrevious === true;
     options.colorHoleCounts = saved.colorHoleCounts === true;
     holeCountLimit = validHoleCount(saved.holeCountLimit) ? saved.holeCountLimit : 3;
     if (holeCountInput) holeCountInput.value = holeCountLimit;
@@ -1362,7 +1365,8 @@
       String(!!(axisSearch[button.dataset.axisSearchFilter] & Number(button.dataset.axisSearchBit))));
     if(!options.searchAxes) axisSearchCount.textContent="Найдено: 0";
     adjacentFillButton.setAttribute("aria-pressed", String(options.adjacentFill));
-    apexPaintButton?.setAttribute("aria-pressed", String(options.apexPaint));
+    apexPaintButton?.setAttribute("aria-pressed", String(options.apexPaint && !options.apexPaintPrevious));
+    previousApexPaintButton?.setAttribute("aria-pressed", String(options.apexPaint && options.apexPaintPrevious));
     patternArea.disabled = !options.patternColors && !options.adjacentFill && !options.apexPaint && !options.searchAxes;
     edgeButtons.patternOnly.disabled = !options.patternColors;
     edgeButtons.patternTransitions.disabled = !options.patternColors;
@@ -1980,7 +1984,8 @@
       fresh.add(i);
     });
     for (const i of front) {
-      if (val[i] !== bit) continue;
+      // The source matched the seed when it joined the front on the previous frame.
+      if (!options.apexPaintPrevious && val[i] !== bit) continue;
       window.MayatnikCellArea.select({
         seed: {c:i % W, r:Math.floor(i / W)}, bit, mode, topology:"square", move, match, flood:spread
       });
@@ -7624,7 +7629,7 @@
   }
 
   function validateFrameSettings(settings) {
-    if (settings) settings = {fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, colorHoleCounts:false, ...settings};
+    if (settings) settings = {fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, colorHoleCounts:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !validFraction(settings.widthFraction) || !validFraction(settings.heightFraction) ||
@@ -9831,8 +9836,10 @@
     seek(target, 0);
   }
 
-  apexPaintButton?.addEventListener("click", () => {
-    options.apexPaint = !options.apexPaint;
+  function toggleApexPaint(previous) {
+    const active = options.apexPaint && options.apexPaintPrevious === previous;
+    options.apexPaint = !active;
+    options.apexPaintPrevious = !active && previous;
     if (options.apexPaint) replayApexPaint();
     else {
       apexWave = null;
@@ -9841,7 +9848,9 @@
       updateCheckpointBudget();
     }
     applyPatternSettings();
-  });
+  }
+  apexPaintButton?.addEventListener("click", () => toggleApexPaint(false));
+  previousApexPaintButton?.addEventListener("click", () => toggleApexPaint(true));
   patternArea?.addEventListener("change", () => {
     if (options.apexPaint) replayApexPaint();
     applyPatternSettings();

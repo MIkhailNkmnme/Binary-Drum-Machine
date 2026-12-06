@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.293</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.294</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -44,7 +44,7 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=293"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=294"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -465,8 +465,11 @@
     .romb-color-pair .romb-color-picker > .gz-half.gz-h1 {
       clip-path: polygon(1px 0, calc(100% - var(--gz-n)) 0, 100% 50%, calc(100% - var(--gz-n)) 100%, 9px 100%);
     }
-    .romb-toggle-color-pair > button {
-      width:calc(100% + 4px); height:var(--gz-h);
+    .gz-hx.gz-pair.romb-toggle-color-pair {
+      grid-template-columns:minmax(0, 1fr) 28%;
+    }
+    .romb-toggle-color-pair.gz-split > button.gz-half {
+      width:calc(100% + 4px); min-width:0; height:var(--gz-h);
       clip-path:polygon(0 50%,var(--gz-n) 0,calc(100% - 8px) 0,100% 100%,var(--gz-n) 100%);
     }
     .romb-toggle-color-pair > .romb-color-picker { justify-self:end; }
@@ -1649,7 +1652,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=216">Инструкция</a>
+      <a href="romb-instruction.html?v=217">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1658,7 +1661,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.293</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.294</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1931,7 +1934,7 @@
         </div>
         <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair romb-toggle-color-pair" role="group" aria-label="Раскраска от верхнего бита">
           <button type="button" id="romb-apex-paint" class="gz-half gz-h0" aria-pressed="false"
-            title="Передавать цвет от первого верхнего бита на один слой одинаковых соседей за кадр. Соприкосновение задаёт список «Область»."
+            title="Передавать цвет от первого верхнего бита на один слой за кадр. Окрашенная клетка передаёт цвет, если её бит сохранился."
             aria-label="Покадровая раскраска от верхнего бита"><span class="gz-nm">От врха</span></button>
           <details class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-apex-color>
             <summary class="gz-half gz-h1" title="Цвет раскраски от верхнего бита" aria-label="Цвет раскраски от верхнего бита"><span class="romb-color-swatch" aria-hidden="true" style="background-color:#ff0000"></span></summary>
@@ -1939,6 +1942,9 @@
           </details>
           <input id="romb-apex-paint-color" type="hidden" value="#ff0000">
         </div>
+        <button type="button" class="gz-hx" id="romb-apex-paint-previous" data-user-label aria-pressed="false"
+          title="Передавать цвет соседям текущего кадра по прежнему значению окрашенной клетки, даже если она изменилась."
+          aria-label="Раскраска от верхнего бита по значению предыдущего кадра"><span class="gz-nm">Съ пред. кадра</span></button>
         <div id="romb-adjacent-fill-controls" class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair romb-toggle-color-pair" role="group" aria-label="Заливка неокрашенных соседей">
           <button type="button" id="romb-adjacent-fill" class="gz-half gz-h0" aria-pressed="false"
             title="Залить неокрашенные области одинаковых битов, прилегающие к уже раскрашенным. Правило соприкосновения — в списке Область."
