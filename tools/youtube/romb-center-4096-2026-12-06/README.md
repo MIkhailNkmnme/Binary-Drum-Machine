@@ -33,3 +33,11 @@ python3 tools/youtube/romb-center-4096-2026-12-06/finish.py /path/to/xor
 - [XOR, 2048 кадров](results/xor/verified-manifest.json)
 - [XNOR, 2048 кадров](results/xnor/verified-manifest.json)
 - [Параллельный ход, 512 кадров при половинной частоте](results/short/verified-manifest.json)
+
+## YouTube
+
+Все три ролика опубликованы на резервном канале Binary Drum Machine (Zerkalius). API подтвердил открытый доступ и успешное завершение обработки, публичный oEmbed подтвердил названия и канал. [Подтверждение и SHA-256](youtube/public-proof.json).
+
+- [XOR · кадры 2–4096](https://youtu.be/hCs0qLkz6so)
+- [XNOR · кадры 2–4096](https://youtu.be/jKTJVJFHalg)
+- [Параллельный ход · кадры 1–512](https://youtu.be/LFMvklm2oKc)

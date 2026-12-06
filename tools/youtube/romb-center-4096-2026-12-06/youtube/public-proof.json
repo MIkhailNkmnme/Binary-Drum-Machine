@@ -1,0 +1,53 @@
+{
+  "xor": {
+    "videoId": "hCs0qLkz6so",
+    "url": "https://www.youtube.com/watch?v=hCs0qLkz6so",
+    "sha256": "b9fee86a8a31fc8e062ff4eb65b11d29cf03d74367bf0ad2d43b6defc9451c64",
+    "frames": 2048,
+    "fileDuration": 458.752,
+    "channel": "UCfSuKG2l-kwR5faL9TsStyg",
+    "title": "Ромбовый Маятник · XOR · Чётные кадры 2–4096 | Зеркалиус",
+    "privacy": "public",
+    "uploadStatus": "processed",
+    "processing": "succeeded",
+    "duration": "PT7M39S",
+    "oEmbed": {
+      "status": 200,
+      "author": "Binary Drum Machine (Zerkalius)"
+    }
+  },
+  "xnor": {
+    "videoId": "jKTJVJFHalg",
+    "url": "https://www.youtube.com/watch?v=jKTJVJFHalg",
+    "sha256": "68bab11f381971d44e6abb9ca44a3fd1b52debd1a773a5d72c94196edd993c9b",
+    "frames": 2048,
+    "fileDuration": 458.752,
+    "channel": "UCfSuKG2l-kwR5faL9TsStyg",
+    "title": "Ромбовый Маятник · XNOR · Чётные кадры 2–4096 | Зеркалиус",
+    "privacy": "public",
+    "uploadStatus": "processed",
+    "processing": "succeeded",
+    "duration": "PT7M39S",
+    "oEmbed": {
+      "status": 200,
+      "author": "Binary Drum Machine (Zerkalius)"
+    }
+  },
+  "short": {
+    "videoId": "LFMvklm2oKc",
+    "url": "https://www.youtube.com/watch?v=LFMvklm2oKc",
+    "sha256": "f46e9f78592793de549685b5d1b90694e25b3b83f43680f4c24c63f94a0b4cfe",
+    "frames": 512,
+    "fileDuration": 376.832,
+    "channel": "UCfSuKG2l-kwR5faL9TsStyg",
+    "title": "Фрактальный Маятник · Параллельный ход · Кадры 1–512 | Зеркалиус",
+    "privacy": "public",
+    "uploadStatus": "processed",
+    "processing": "succeeded",
+    "duration": "PT6M17S",
+    "oEmbed": {
+      "status": 200,
+      "author": "Binary Drum Machine (Zerkalius)"
+    }
+  }
+}
