@@ -184,8 +184,10 @@
   const vertexOutlineButton = byId("romb-vertex-outline");
   const strobeBitsButton = byId("romb-strobe-bits"), strobePaintButton = byId("romb-strobe-paint");
   const strobeNumeratorInput = byId("romb-strobe-numerator"), strobeDenominatorInput = byId("romb-strobe-denominator");
-  let strobeBits = false, strobePaint = false, strobeRendering = false, strobeNumerator = 1, strobeDenominator = 1;
-  const strobe = {phase:0, progress:0, lastTime:0, frame:null, inverted:false};
+  let strobeBits = false, strobePaint = false, strobeAuto = true, strobeRendering = false;
+  let strobeNumerator = 1, strobeDenominator = 1;
+  let strobeAutoButton, strobeManualButton;
+  const strobe = {phase:0, progress:0, lastTime:0, frame:null, inverted:false, manual:false};
   const vertexOverlay = byId("romb-vertex-overlay");
   let showVertexFlash = false, showVertexOutline = false, vertexFlashFrame = -1, vertexFlashRaf = 0, vertexFlashView = null;
   let vertexFlashes = [], vertexOutlineFrame = -1, vertexOutlineShapes = null;
@@ -660,6 +662,7 @@
     adjacentFillColor.value = /^#[0-9a-f]{6}$/i.test(saved.adjacentFillColor ?? "") ? saved.adjacentFillColor : "#000000";
     // The old master switch could be off while its channels were selected.
     const legacyStrobe = saved.strobeEnabled;
+    strobeAuto = saved.strobeAuto !== false;
     strobeBits = legacyStrobe !== false && (saved.strobeBits ?? legacyStrobe) === true;
     strobePaint = legacyStrobe !== false && (saved.strobePaint ?? legacyStrobe) === true;
     strobeNumerator = validStrobePart(saved.strobeNumerator) ? saved.strobeNumerator : 1;
@@ -791,7 +794,7 @@
       fieldBackground, showVertexFlash, showVertexOutline, alternateRowColors, alternateFractalTiers, fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, sideAssemblyColumn, showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
-      strobeBits, strobePaint, strobeNumerator, strobeDenominator,
+      strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize,
       showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
@@ -1366,6 +1369,8 @@
     }
     strobeBitsButton?.setAttribute("aria-pressed", String(strobeBits));
     strobePaintButton?.setAttribute("aria-pressed", String(strobePaint));
+    strobeAutoButton?.setAttribute("aria-pressed", String(strobeAuto && (strobeBits || strobePaint)));
+    strobeManualButton?.setAttribute("aria-pressed", String(!strobeAuto && strobe.manual && (strobeBits || strobePaint)));
     if (document.activeElement !== strobeNumeratorInput && strobeNumeratorInput.valueAsNumber !== strobeNumerator) strobeNumeratorInput.value = strobeNumerator;
     if (document.activeElement !== strobeDenominatorInput && strobeDenominatorInput.valueAsNumber !== strobeDenominator) strobeDenominatorInput.value = strobeDenominator;
     vertexFlashButton?.setAttribute("aria-pressed", String(showVertexFlash));
@@ -4957,7 +4962,7 @@
   function resetStrobe() {
     strobe.phase = strobe.progress = strobe.lastTime = 0;
     strobe.frame = null;
-    strobe.inverted = false;
+    strobe.inverted = strobe.manual = false;
     root.classList.remove("romb-strobe-paint-inverted");
   }
 
@@ -4966,11 +4971,11 @@
   }
 
   function strobeOnPause() {
-    return strobeActive() && !playing && !pending && strobeDenominator === 1;
+    return strobeAuto && strobeActive() && !playing && !pending && strobeDenominator === 1;
   }
 
   function beginStrobeFrame(now) {
-    if (!strobeActive()) return;
+    if (!strobeAuto || !strobeActive()) return;
     const key = frame + "/" + (cycle?.lap || 0);
     if (key === strobe.frame) return;
     // Count displayed frames only: seeking/reconstruction does not emit flashes.
@@ -4982,11 +4987,16 @@
     updateStrobe(now);
   }
 
+  function applyStrobePhase(inverted) {
+    if (inverted !== strobe.inverted) dirty = true;
+    strobe.inverted = inverted;
+    root.classList.toggle("romb-strobe-paint-inverted", inverted && strobePaint);
+  }
+
   function updateStrobe(now) {
-    if (!strobeActive()) {
-      if (strobe.inverted) dirty = true;
-      strobe.inverted = false;
-      root.classList.remove("romb-strobe-paint-inverted");
+    const active = strobeActive();
+    if (!active || !strobeAuto) {
+      applyStrobePhase(active && strobe.manual);
       strobe.lastTime = 0;
       return;
     }
@@ -5002,9 +5012,7 @@
       strobe.progress += advance;
       strobe.lastTime = now;
     } else strobe.lastTime = 0;
-    const inverted = (Math.floor(strobe.phase + 1e-9) % 2) === 1;
-    if (inverted !== strobe.inverted) { strobe.inverted = inverted; dirty = true; }
-    root.classList.toggle("romb-strobe-paint-inverted", inverted && strobePaint);
+    applyStrobePhase(Math.floor(strobe.phase + 1e-9) % 2 === 1);
   }
 
   // Port of Zerkalius-mayatnik.html flashDraw/flashDrawRhombus:
@@ -8855,13 +8863,21 @@
       reset();
     });
   }
+  function changeStrobeChannels() {
+    if (!mainTab) strobeAuto = true;
+    if (strobeAuto || (!strobeBits && !strobePaint)) resetStrobe();
+    syncEdgeButtons();
+    save();
+    redraw();
+  }
+
   strobeBitsButton.addEventListener("click", () => {
     strobeBits = !strobeBits;
-    resetStrobe(); syncEdgeButtons(); save(); redraw();
+    changeStrobeChannels();
   });
   strobePaintButton.addEventListener("click", () => {
     strobePaint = !strobePaint;
-    resetStrobe(); syncEdgeButtons(); save(); redraw();
+    changeStrobeChannels();
   });
   for (const input of [strobeNumeratorInput, strobeDenominatorInput]) {
     input.addEventListener("change", () => {
@@ -8869,7 +8885,8 @@
       if (validStrobePart(value)) {
         if (input === strobeNumeratorInput) strobeNumerator = value;
         else strobeDenominator = value;
-        resetStrobe(); save(); redraw();
+        if (strobeAuto) resetStrobe();
+        save(); redraw();
       }
       input.value = input === strobeNumeratorInput ? strobeNumerator : strobeDenominator;
     });
@@ -9647,6 +9664,45 @@
     return {transport, loopMenu, footerSpeed};
   }
 
+  function mountStrobeShortcuts() {
+    const controls = document.createElement("div");
+    controls.className = "romb-strobe-shortcuts";
+    controls.setAttribute("role", "group");
+    controls.setAttribute("aria-label", "Стробоскоп");
+
+    function button(label, description, action) {
+      const control = document.createElement("button");
+      control.type = "button";
+      control.className = "romb-transport-diamond";
+      control.textContent = label;
+      control.title = description;
+      control.setAttribute("aria-label", description);
+      control.setAttribute("aria-controls", "romb-field");
+      control.setAttribute("aria-pressed", "false");
+      control.addEventListener("click", action);
+      controls.append(control);
+      return control;
+    }
+
+    function setMode(auto, manual = false) {
+      if (!strobeBits && !strobePaint) strobeBits = true;
+      strobeAuto = auto;
+      resetStrobe();
+      strobe.manual = manual;
+      syncEdgeButtons();
+      save();
+      redraw();
+    }
+
+    strobeAutoButton = button("Авто", "Включить или выключить автоматический стробоскоп", () => {
+      setMode(!(strobeAuto && (strobeBits || strobePaint)));
+    });
+    strobeManualButton = button("ϟ", "Вручную сменить фазу стробоскопа", () => {
+      setMode(false, !(strobeAuto ? strobe.inverted : strobe.manual));
+    });
+    return controls;
+  }
+
   function mountBrandedTransport(host) {
     const {transport, loopMenu, footerSpeed} = mountRhombTransport();
     const footer = document.createElement("div");
@@ -9678,6 +9734,7 @@
     brandAnchor.id = "romb-hub-brand-anchor";
     brandRight.id = "romb-hub-brand-right";
     brandRight.append(brandDomain, stepSize.closest(".romb-step-count"), footerSpeed, loopMenu, byId("romb-reset"), frameLabel);
+    if (mainTab) brandLeft.append(mountStrobeShortcuts());
     brandLeft.append(frameControl, brandName);
     brandAnchor.append(brandLeft, play, brandRight);
     frameControl.querySelector(".romb-run-steps").remove();
