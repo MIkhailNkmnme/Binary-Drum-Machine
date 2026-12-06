@@ -8750,9 +8750,8 @@
       event.preventDefault();
       openWatermarkDialog();
     });
-    const enter = byId("romb-zen");
-    const withControls = byId("romb-zen-controls");
-    const exit = byId("romb-zen-exit");
+    const zenButton = byId("romb-zen");
+    const zenActions = ["Открыть Дзен с кнопками", "Скрыть панели", "Вернуть обычный вид"];
     const grid = document.createElement("div");
     grid.className = "romb-zen-grid";
     grid.hidden = true;
@@ -8780,8 +8779,8 @@
       }
     }
 
-    place(top, size.closest(".romb-size-group"), byId("romb-view-group") || enter,
-      byId("romb-field-view-group"), exit, pngStatus, cycleNote);
+    place(board, byId("romb-view-group"));
+    place(top, size.closest(".romb-size-group"), byId("romb-field-view-group"), pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup,
       byId("romb-assembly-group"), byId("romb-live-controls"));
@@ -8802,6 +8801,7 @@
     // 0: normal page; 1: fullscreen field with controls; 2: field alone.
     function setZen(next) {
       if (next === mode) return;
+      const focused = document.activeElement;
       const wasActive = mode !== 0;
       const active = next !== 0;
       layout?.cancel();
@@ -8811,17 +8811,17 @@
       root.classList.toggle("romb-zen", active);
       root.classList.toggle("romb-zen-controls", next === 1);
       document.documentElement.classList.toggle("romb-zen-open", active);
-      enter.setAttribute("aria-pressed", String(next === 2));
-      withControls?.setAttribute("aria-pressed", String(next === 1));
+      zenButton.setAttribute("aria-pressed", String(active));
+      zenButton.setAttribute("aria-description", zenActions[next]);
+      zenButton.title = zenActions[next];
       grid.hidden = next !== 1;
-      exit.hidden = next !== 1;
       if (active && !wasActive) {
         previousView = {x: view.x, y: view.y, scale: view.scale};
-        previousFocus = document.activeElement;
+        previousFocus = focused;
         placements.forEach(({element, holder}) => holder.append(element));
         layout ??= window.MayatnikRhombZenLayout?.mount(grid, mainTab ? null : timeline);
         fit();
-        canvas.focus({preventScroll: true});
+        (focused === zenButton ? zenButton : canvas).focus({preventScroll: true});
         board.requestFullscreen?.()?.catch(() => {});
       } else if (!active) {
         nativeZen = false;
@@ -8829,18 +8829,17 @@
         Object.assign(view, previousView);
         view.scale = limitPixelScale(view.scale, view);
         exitFullscreen();
-        const target = previousFocus?.isConnected && previousFocus !== document.body ? previousFocus : enter;
+        const target = previousFocus?.isConnected && previousFocus !== document.body ? previousFocus : zenButton;
         target.focus({preventScroll: true});
       } else {
         // Focus must not remain inside the controls when they become hidden.
-        canvas.focus({preventScroll: true});
+        (focused === zenButton ? zenButton : canvas).focus({preventScroll: true});
       }
       redraw();
     }
 
-    enter.addEventListener("click", () => setZen(mode === 2 ? 0 : 2));
-    withControls?.addEventListener("click", () => setZen(mode === 1 ? 0 : 1));
-    exit.addEventListener("click", () => setZen(0));
+    const cycleZen = () => setZen((mode + 1) % 3);
+    zenButton.addEventListener("click", cycleZen);
     // Cancel native middle-button autoscroll on press; switch once on release.
     root.addEventListener("mousedown", event => {
       if (event.button === 1) event.preventDefault();
@@ -8848,7 +8847,7 @@
     root.addEventListener("auxclick", event => {
       if (event.button !== 1) return;
       event.preventDefault();
-      setZen((mode + 1) % 3);
+      cycleZen();
     });
     document.addEventListener("fullscreenchange", () => {
       if (document.fullscreenElement === board) {

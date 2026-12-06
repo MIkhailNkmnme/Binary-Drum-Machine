@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.287</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.288</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -44,7 +44,7 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=286"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=288"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -554,7 +554,6 @@
     .romb-disclosure > summary h2 { margin: 0; color: inherit; font: 600 16px/1.4 "Segoe UI", sans-serif; }
     .romb-disclosure > :not(summary) { width: var(--romb-center-width); margin-inline: auto; }
     .romb-disclosure > .scale-comparison { margin-top: 8px; }
-    #romb-zen-exit[hidden] { display: none; }
     .romb-board canvas { width: 100%; height: clamp(240px, 56vh, 560px); }
     #romb-field-stage { position: relative; }
     .romb-board #romb-vertex-overlay { position:absolute; left:0; width:100%; pointer-events:none; }
@@ -670,6 +669,10 @@
       stroke-width:1; z-index:-1; pointer-events:none;
     }
     .romb-view-mode:is(:hover, :focus-visible, [aria-pressed="true"]) { color:#65d8e1; background:#203844; }
+    #romb-zoom-in { color:#83e78f; }
+    #romb-zoom-out { color:#ffc57d; }
+    .romb-zen .romb-view-modes { z-index:8; }
+    .romb-zen:not(.romb-zen-controls) .romb-view-modes > :not(.romb-view-frame-defs, #romb-zen) { display:none; }
     .romb-zen #romb-board {
       position: fixed; inset: 0; z-index: 100; width: 100%; height: 100%; margin: 0; overflow: hidden;
       display: flex; flex-direction: column;
@@ -848,7 +851,6 @@
     .romb-zen-top { grid-area: top; justify-self: center; max-width: 100%; max-height: 28dvh; overflow: auto;
       display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: 3px 8px; }
     .romb-zen-top > *, .romb-zen-play > *, .romb-zen-timeline > * { pointer-events: auto; }
-    .romb-zen-top > .romb-view-modes { pointer-events: none; }
     .romb-zen-top > .progress { margin: 0; padding: 3px 6px; background: var(--bg); }
     .romb-zen-top .romb-setting { background: var(--bg); }
     :is(.romb-zen-motion, .romb-zen-display) {
@@ -1582,7 +1584,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=211">Инструкция</a>
+      <a href="romb-instruction.html?v=212">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1591,7 +1593,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.287</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.288</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2534,10 +2536,8 @@
       <output id="romb-zoom-readout" aria-live="off" aria-label="Текущий масштаб">1/1</output>
       <button type="button" class="romb-view-mode" id="romb-zoom-in" data-romb-zoom="2" aria-controls="romb-field" aria-describedby="romb-zoom-readout"
         title="Увеличить масштаб на один шаг" aria-label="Увеличить масштаб на один шаг"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">+</span></button>
-      <button type="button" class="romb-view-mode" id="romb-zen" aria-pressed="false" aria-controls="romb-board" aria-keyshortcuts="Q"
-        title="Дзен без кнопок. Возврат: Esc, Q или нажатие колёсика." aria-label="Дзен без кнопок"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">Дзен</span></button>
-      <button type="button" class="romb-view-mode" id="romb-zen-controls" aria-pressed="false" aria-controls="romb-board"
-        title="Дзен с кнопками. Повторное нажатие возвращает обычный вид." aria-label="Дзен с кнопками"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">▦</span></button>
+      <button type="button" class="romb-view-mode" id="romb-zen" aria-pressed="false" aria-controls="romb-board"
+        title="Открыть Дзен с кнопками" aria-label="Режим Дзен" aria-description="Открыть Дзен с кнопками"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">Дзнъ</span></button>
       <button type="button" class="romb-view-mode" id="romb-zoom-out" data-romb-zoom="0.5" aria-controls="romb-field" aria-describedby="romb-zoom-readout"
         title="Уменьшить масштаб на один шаг" aria-label="Уменьшить масштаб на один шаг"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">−</span></button>
     </div>
@@ -2596,9 +2596,6 @@
           </div>
         </div>
         <div id="romb-wheel-zone" aria-hidden="true"></div>
-        <button type="button" class="gz-hx" id="romb-zen-exit" aria-keyshortcuts="Escape Q" title="Вернуть меню · Esc или Q" aria-label="Выйти из режима Дзен" hidden>
-          <span class="gz-ic" aria-hidden="true">↙</span><span class="gz-nm">Меню</span>
-        </button>
       </div>
       <div class="romb-assembly-divider" id="romb-assembly-divider" aria-hidden="true" hidden></div>
       <div class="romb-assembly-field" id="romb-assembly-field" hidden>
