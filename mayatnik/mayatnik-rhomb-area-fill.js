@@ -1,4 +1,4 @@
-/* Ромб · области одинаковых битов и пустоты v0.009 */
+/* Ромб · области одинаковых битов и пустоты v0.010 */
 (() => {
   'use strict';
   const palettes = {
@@ -243,12 +243,20 @@
 
   const maxHoleColors = 255;
   function holeCountInks(count) {
-    const tones = new Set(['#ff4040', '#58dc58', '#37c9ff']);
     const {hsvToHex} = window.MayatnikFillPalette;
-    for (let i = 0; tones.size < count; i++) {
-      tones.add(hsvToHex((36 + i * 137.508) % 360, 55 + 10 * (i % 5), 65 + 10 * (i % 4)));
+    function palette(baseHue, hueRange, seeds) {
+      const tones = new Set(seeds);
+      for (let i = 0; tones.size < count; i++) {
+        const hue = baseHue + ((i * 137.508) % 360) / 360 * hueRange;
+        tones.add(hsvToHex(hue, 55 + 10 * (i % 5), 65 + 10 * (i % 4)));
+      }
+      return rgbaInks([...tones].slice(0, count));
     }
-    return rgbaInks([...tones].slice(0, count));
+    // A warm color has red > blue, a cool color has blue > red.
+    return [
+      palette(0, 58, ['#ff4040', '#ff9400', '#ffe900']),
+      palette(168, 110, ['#37c9ff', '#6f7cff', '#b875dc'])
+    ];
   }
 
   function createHoleCounts() {

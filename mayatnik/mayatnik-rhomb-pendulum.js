@@ -3372,11 +3372,11 @@
     bounds.top = hasRows ? Math.max(0, firstPaintedRow) : 0;
     bounds.bottom = hasRows ? Math.min(field.H, endPaintedRow) : field.H;
     try {
-      if (holeCountInks?.length !== holeCountLimit) {
+      if (holeCountInks?.[0].length !== holeCountLimit) {
         holeCountInks = window.MayatnikRhombAreaFill.holeCountInks(holeCountLimit);
       }
       const count = holeCountPainter.update(field, frame, bounds, holeCountLimit, cycle?.lap ?? 0);
-      return (row, col) => holeCountInks[count(row, col) - 1] || 0;
+      return (row, col, bit) => holeCountInks[bit]?.[count(row, col) - 1] || 0;
     } catch (error) {
       if (!(error instanceof RangeError) || assemblyFormat || liveRecorder?.active) throw error;
       options.colorHoleCounts = false;
@@ -3441,7 +3441,7 @@
       putPaintPixel(output, priority, index, screenInk(apexPaintInk, true), 0, bit);
       return;
     }
-    const hole = holeInk?.(row, displayed);
+    const hole = holeInk?.(row, displayed, bit);
     if (hole) {
       putPaintPixel(output, priority, index, screenInk(hole, true), 1, bit);
       return;
@@ -3489,7 +3489,7 @@
       const firstRow = options.patternExcludeTop ? Math.min(field.H, firstPaintedRow + patternSkipRows) : 0;
       const adjacent = patternPainter.unpaintedNeighbours(field.val, patternArea.value, firstRow, (c, row, bit) => {
         const displayed = start + c, column = sourceColumn(displayed + origin, field.W);
-        if (holeInk?.(row, displayed) || showDiagonalFill || (options.markRepeats && repeatTone(row, column))) return true;
+        if (holeInk?.(row, displayed, bit) || showDiagonalFill || (options.markRepeats && repeatTone(row, column))) return true;
         const color = patternColor(marks, row * displayWidth + c, c, row * field.W + column, displayWidth, field.W);
         return color >= 2 || !!fillInk?.(row, displayed, bit) ||
           (!fillOnly && (color >= 0 || !!areaInk?.(row, displayed)));
