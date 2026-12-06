@@ -1,0 +1,87 @@
+{
+  "intro_frames": 396,
+  "part_two_title_frames": 36,
+  "total_frames": 3577,
+  "fps": 12,
+  "chapters": [
+    [
+      0,
+      "Всё поле и правило XOR"
+    ],
+    [
+      396,
+      "Низ · кадры 1–1024"
+    ],
+    [
+      1420,
+      "Низ · кадры 1025–2048"
+    ],
+    [
+      2444,
+      "Врата битпространства · кадры 1024–2048"
+    ],
+    [
+      3505,
+      "Верх и низ вместе"
+    ]
+  ],
+  "crop": {
+    "x": [
+      1024,
+      3071
+    ],
+    "lower_y": [
+      1024,
+      2048
+    ],
+    "upper_y": [
+      0,
+      1024
+    ],
+    "right_padding": 1,
+    "endpoints": "exclusive"
+  },
+  "exact_rgb_checks": {
+    "lower-200": "dc6a494351143c8a57abf6694097f77ef968cb964d81ff3010329b293a44f148",
+    "lower-1024": "54291e011350194605aec0231ffbf8d0129144c80de573df29ea2a3d9254d993",
+    "lower-2048": "e512d66a971e9fda3885b15e38263a0dbeda77209267708b86856a42d2440040",
+    "upper-1024": "9fb4e3bc6ec51bf55f10ddfeae2eb886d924b748b0931d6a0e9a4a19bb603e71",
+    "upper-2048": "98a8193692cad336f2c267963bc34beff145b8f17e6023d168e7fe1f0cbca8b5"
+  },
+  "master": {
+    "codec_name": "png",
+    "width": 2048,
+    "height": 1024,
+    "pix_fmt": "rgb24",
+    "avg_frame_rate": "12/1",
+    "duration": "298.083333",
+    "nb_read_packets": "3577",
+    "sha256": "7814be80c974f0d1f9f13923ae0c36d25c309f8f9890b5f0a1aaca6ec4fc6792",
+    "bytes": 1320929764
+  },
+  "upper": {
+    "codec_name": "png",
+    "width": 2048,
+    "height": 1024,
+    "pix_fmt": "rgb24",
+    "avg_frame_rate": "12/1",
+    "duration": "85.416667",
+    "nb_read_packets": "1025",
+    "sha256": "af95c4ecb78afc76c191f2003f02321da8ccfc7dca96ea7605f7efb90a48d508",
+    "bytes": 150554432
+  },
+  "watch": {
+    "codec_name": "h264",
+    "width": 2048,
+    "height": 1024,
+    "pix_fmt": "yuv420p",
+    "avg_frame_rate": "12/1",
+    "duration": "298.083333",
+    "nb_read_packets": "3577",
+    "sha256": "08a7124b6af9cfb29393bd243ceef2299f47ffea55ac334395fa31f090d9424a",
+    "bytes": 312082970
+  },
+  "audio": "none",
+  "overview_frames": 72,
+  "overview_rgb_sha256": "90af74a0eaafc997da156521beaa4ea8073c343a6082e7d703c50a224a3cacca"
+}

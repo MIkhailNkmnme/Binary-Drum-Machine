@@ -69,6 +69,44 @@ async function overview(frame, name) {
   write(name);
 }
 
+async function labeledField() {
+  background();
+  text('Верх и низ вместе', 72, 105, 71);
+  ctx.textAlign = 'right';
+  text('Кадр 1024', 1952, 101, 40, muted);
+  ctx.textAlign = 'left';
+
+  const image = await loadImage(path.join(folder, 'full-1024.png'));
+  const x = 72, y = 145, pictureWidth = 1504, pictureHeight = 752;
+  const right = x + pictureWidth, seam = y + pictureHeight / 2;
+  ctx.drawImage(image, (image.width - 2048) / 2, 0, 2048, 1024, x, y, pictureWidth, pictureHeight);
+  ctx.strokeStyle = '#40617b';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, pictureWidth, pictureHeight);
+
+  const labelX = 1636;
+  line(right, 319, labelX - 14, 319);
+  text('Верхняя часть', labelX, 324, 39);
+  text('Строки 0–1023', labelX, 379, 31, muted);
+  text('Врата битпространства', labelX, 439, 27, muted);
+
+  line(right, seam, labelX - 14, seam);
+  text('Стык · 1023 / 1024', labelX, seam + 9, 28, blue);
+
+  line(right, 698, labelX - 14, 698);
+  text('Нижняя часть', labelX, 703, 39);
+  text('Строки 1024–2047', labelX, 758, 31, muted);
+
+  const leftWindow = x + pictureWidth / 4, rightWindow = right - pictureWidth / 4;
+  ctx.setLineDash([10, 9]);
+  for (const column of [leftWindow, rightWindow]) {
+    line(column, y, column, y + pictureHeight, '#84b8d6', 2);
+  }
+  ctx.setLineDash([]);
+  center('Пунктир отмечает центральное окно ролика', x + pictureWidth / 2, 964, 35, muted);
+  write('together-1024.png');
+}
+
 async function render() {
   const scenes = [];
   for (const [frame, count] of [[1,36],[32,18],[512,18],[1024,24]]) {
@@ -138,6 +176,7 @@ async function render() {
   const upper = await loadImage(path.join(folder, 'upper-center-1024.png'));
   ctx.drawImage(upper, 360, 264, 1328, 664);
   write('part-two.png');
+  await labeledField();
 }
 
 render().catch(error => { console.error(error); process.exitCode = 1; });
