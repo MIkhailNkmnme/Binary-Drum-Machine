@@ -1,0 +1,250 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const {execFileSync, spawn} = require('node:child_process');
+const {createRequire} = require('node:module');
+const {once} = require('node:events');
+const {createHash} = require('node:crypto');
+
+const [, , runtime, outputDirectory, mode = 'probe', ffmpeg = 'ffmpeg'] = process.argv;
+if (!runtime || !outputDirectory || !['preview', 'probe', 'film'].includes(mode)) {
+  throw Error('Usage: node render.cjs RUNTIME OUTPUT preview|probe|film [FFMPEG]');
+}
+const output = path.resolve(outputDirectory);
+fs.mkdirSync(output, {recursive:true});
+const root = path.resolve(__dirname, '../..');
+const scene = JSON.parse(fs.readFileSync(path.join(__dirname, 'scene.json'), 'utf8'));
+const engineCommit = '55e04ee590524c9c45e94186dfef80f064ba6498';
+const read = name => execFileSync('git', ['show', engineCommit + ':' + name],
+  {cwd:root, encoding:'utf8', maxBuffer:16 * 1024 * 1024});
+const deps = createRequire(path.resolve(runtime, 'package.json'));
+const {JSDOM, VirtualConsole} = deps('jsdom');
+const {createCanvas, ImageData, Path2D} = deps('@napi-rs/canvas');
+
+function readModule(name) {
+  const file = 'mayatnik/' + name;
+  const module = {exports:{}};
+  new Function('module', 'exports', 'require', read(file))(module, module.exports, createRequire(path.join(root, file)));
+  return module.exports;
+}
+
+const html = read('mayatnik/romb.html');
+const cssColors = Object.fromEntries(Array.from(html.matchAll(/(--romb-[\w-]+):\s*(#[0-9a-f]{6})/gi), ([, k, v]) => [k, v]));
+const {window} = new JSDOM(html, {url:'https://1001100.online/mayatnik/romb.html', virtualConsole:new VirtualConsole()});
+const {document} = window;
+const surfaces = new WeakMap();
+window.HTMLCanvasElement.prototype.getContext = function(kind) {
+  if (kind !== '2d') return null;
+  let canvas = surfaces.get(this);
+  if (!canvas) {
+    canvas = createCanvas(this.width, this.height);
+    surfaces.set(this, canvas);
+  }
+  return canvas.getContext(kind);
+};
+new Function('window', 'document', read('_js/zerkalius-watermark.js'))(window, document);
+window.MayatnikCellArea = readModule('mayatnik-cell-area.js');
+for (const name of ['mayatnik-rhomb-color-presets.js', 'mayatnik-rhomb-area-fill.js',
+  'mayatnik-rhomb-pattern-colors.js', 'mayatnik-rhomb-corner-phases.js',
+  'mayatnik-rhomb-triangle-pair.js', 'mayatnik-rhomb-four-pendulums.js']) {
+  new Function('window', read('mayatnik/' + name))(window);
+}
+const noop = () => {};
+const scope = {
+  window, document, scene, ImageData, Path2D, URL, URLSearchParams,
+  MAYATNIK:readModule('mayatnik-core.js'), MayatnikEdgeFlow:readModule('mayatnik-edge-flow.js'),
+  location:window.location, localStorage:window.localStorage, sessionStorage:window.sessionStorage,
+  getComputedStyle:element => ({getPropertyValue:name => element.style.getPropertyValue(name) || cssColors[name] || ''}),
+  devicePixelRatio:1, requestAnimationFrame:() => 0, cancelAnimationFrame:noop, addEventListener:noop,
+  ResizeObserver:class {observe() {} disconnect() {}}, innerWidth:4096, innerHeight:2048, scrollY:0
+};
+const engine = read('mayatnik/mayatnik-rhomb-pendulum.js');
+const boundary = engine.indexOf('  const {zoomTo, zoomBy} = bindViewport(canvas');
+if (boundary < 0) throw Error('Missing render boundary in the pinned engine.');
+const model = new Function(...Object.keys(scope), 'return (\n' + engine.slice(0, boundary) + `
+{
+  stop = fit = fitCoin = syncTransport = syncEdgeButtons = announcePosition = redraw = configureCycle = save = () => {};
+  scene.settings.sequenceSearch.enabled = false;
+  restore(scene.settings);
+  reset({...scene, frame:0, routes:scene.routes.map(entries => new Map(entries))}, scene.version === 1);
+  if (!isHorizontal() || horizontalMode() !== "inward" || isVertical() || upperTriangleOnly() ||
+      options.buildMode !== "xor" || !options.lowerPairXor || options.singleMiddleRow ||
+      options.square || options.joinLeft || options.joinRight || splitAxis("x") || usesVertexSides()) {
+    throw Error("The scene is not a pair of complete inward-moving XOR rhombs.");
+  }
+  const bounds = fullFieldBounds();
+  const width = bounds.right - bounds.left;
+  const height = bounds.bottom - bounds.top;
+  syncPalette(getComputedStyle(root));
+  function raster(top, bottom) {
+    const width = field.W;
+    const crop = {...bounds, top, bottom};
+    return exportFramePixels({width, height:bottom-top, x:-crop.left, y:-crop.top, scale:1,
+      bounds:crop, flatSamples:createFlatSamples(width)});
+  }
+  return {bounds, width, height, depth, frameAt(target) {
+    while (frame < target) advanceFrame();
+    if (frame !== target) throw Error("Frames must be advanced in order.");
+    return {frame, branches:branches.map(({column,direction}) => ({column,direction})).reverse(),
+      upper:() => raster(0, depth), lower:() => raster(depth, height), full:() => raster(0, height),
+      bits:field.val};
+  }};
+}
+})());`)(...Object.values(scope));
+
+const width = model.width + model.width % 2;
+const height = model.depth + 112;
+const fps = 12;
+const cream = '#f3ece1';
+const gold = '#b68c4f';
+const outputCanvas = createCanvas(width, height);
+const ctx = outputCanvas.getContext('2d');
+const inputCanvas = createCanvas(model.width, model.height);
+const inputContext = inputCanvas.getContext('2d');
+
+function writeJson(filename, value) {
+  fs.writeFileSync(path.join(output, filename), JSON.stringify(value, null, 2) + '\n');
+}
+function writePng(filename, canvas = outputCanvas) {
+  fs.writeFileSync(path.join(output, filename), canvas.toBuffer('image/png'));
+}
+function rasterImage(pixels, rows) {
+  inputContext.putImageData(new ImageData(pixels, model.width, rows), 0, 0);
+}
+function paintBack(context = ctx, pictureHeight = model.depth) {
+  const centerX = width / 2;
+  const centerY = pictureHeight / 2;
+  const shadow = context.createRadialGradient(centerX, centerY, 0, centerX, centerY, width * .48);
+  shadow.addColorStop(0, '#3b2915');
+  shadow.addColorStop(.3, '#26190d');
+  shadow.addColorStop(.68, '#100a05');
+  shadow.addColorStop(1, '#000000');
+  context.fillStyle = shadow;
+  context.fillRect(0, 0, width, pictureHeight);
+}
+function footer(title, line) {
+  ctx.fillStyle = '#0c0905';
+  ctx.fillRect(0, model.depth, width, height - model.depth);
+  ctx.fillStyle = gold;
+  ctx.fillRect(0, model.depth, width, 3);
+  ctx.fillStyle = cream;
+  ctx.font = '600 42px DejaVu Sans';
+  ctx.fillText(title, 46, model.depth + 71);
+  ctx.textAlign = 'right';
+  ctx.fillText(line, width - 46, model.depth + 71);
+  ctx.textAlign = 'left';
+}
+function fullFrame(state) {
+  paintBack();
+  rasterImage(state.full(), model.height);
+  const scale = model.depth / model.height;
+  const imageWidth = Math.round(model.width * scale);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(inputCanvas, 0, 0, model.width, model.height, Math.floor((width-imageWidth)/2), 0, imageWidth, model.depth);
+  footer('Битноколь · всё поле', 'Кадр ' + state.frame);
+}
+function halfFrame(state, half) {
+  paintBack();
+  rasterImage(state[half](), model.depth);
+  ctx.drawImage(inputCanvas, 0, 0, model.width, model.depth, 0, 0, model.width, model.depth);
+  const title = half === 'upper' ? 'Верх · 1024–2048' : state.frame <= 1024 ? 'Низ · 1–1024' : 'Низ · 1025–2048';
+  footer(title, 'Кадр ' + state.frame);
+}
+function countBits(bits) {
+  const counts = [0, 0, 0];
+  for (const bit of bits) counts[bit + 1]++;
+  return {empty:counts[0], zero:counts[1], one:counts[2]};
+}
+const stills = [1, 2, 3, 32, 512, 1024, 1025, 1026, 2048];
+const timeline = [];
+function capture(state) {
+  timeline.push({frame:state.frame, branches:state.branches, bits:countBits(state.bits),
+    sha256:createHash('sha256').update(state.bits).digest('hex')});
+}
+function report() {
+  writeJson('field-data.json', {engineCommit, startFrameInLink:scene.frame, bounds:model.bounds, depth:model.depth,
+    media:{width, height, fps, upper:[1024,2048], lower:[1,2048]}, timeline});
+}
+
+const ffmpegArgs = ['-hide_banner','-loglevel','error','-n','-f','rawvideo','-pixel_format','rgba',
+  '-video_size',width + 'x' + height,'-framerate',String(fps),'-i','pipe:0',
+  '-an','-c:v','png','-pix_fmt','rgb24','-compression_level','2','-threads','2','-movflags','+faststart'];
+function encoder(filename) {
+  const process = spawn(ffmpeg, [...ffmpegArgs, path.join(output, filename)], {stdio:['pipe','ignore','inherit']});
+  const completed = once(process, 'close').then(([code]) => {
+    if (code !== 0) throw Error(filename + ' exited with code ' + code);
+  });
+  completed.catch(noop);
+  return {async frame() {
+    const bytes = Buffer.from(ctx.getImageData(0, 0, width, height).data.buffer);
+    await new Promise((resolve, reject) => process.stdin.write(bytes, error => error ? reject(error) : resolve()));
+  }, async finish() {
+    process.stdin.end();
+    await completed;
+  }, abort() {process.kill();}};
+}
+
+async function render() {
+  if (mode === 'preview') {
+    const state = model.frameAt(1);
+    const native = createCanvas(width, model.height);
+    const context = native.getContext('2d');
+    paintBack(context, model.height);
+    rasterImage(state.full(), model.height);
+    context.drawImage(inputCanvas, 0, 0);
+    writePng('preview-full-1.png', native);
+    halfFrame(state, 'lower');
+    writePng('preview-lower-1.png');
+    capture(state);
+    report();
+    return;
+  }
+  if (mode === 'probe') {
+    for (const frame of stills) {
+      const state = model.frameAt(frame);
+      capture(state);
+      fullFrame(state);
+      writePng('full-' + frame + '.png');
+      if ([1,1024,2048].includes(frame)) {
+        for (const half of ['upper', 'lower']) {
+          halfFrame(state, half);
+          writePng(half + '-' + frame + '.png');
+        }
+      }
+      console.log(frame, state.branches.map(branch => branch.column).join(' '));
+    }
+    report();
+    return;
+  }
+  const lower = encoder('lower-0001-2048.mov');
+  const upper = encoder('upper-1024-2048.mov');
+  try {
+    for (let frame = 1; frame <= 2048; frame++) {
+      const state = model.frameAt(frame);
+      if (stills.includes(frame)) {
+        capture(state);
+        fullFrame(state);
+        writePng('full-' + frame + '.png');
+      }
+      halfFrame(state, 'lower');
+      await lower.frame();
+      if (frame >= 1024) {
+        halfFrame(state, 'upper');
+        await upper.frame();
+      }
+      if (frame % 128 === 0) console.log('Rendered', frame, '/', 2048);
+    }
+    await Promise.all([lower.finish(), upper.finish()]);
+    report();
+  } catch (error) {
+    lower.abort();
+    upper.abort();
+    throw error;
+  }
+}
+
+render().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

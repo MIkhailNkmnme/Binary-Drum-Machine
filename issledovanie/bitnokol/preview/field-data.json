@@ -1,0 +1,45 @@
+{
+  "engineCommit": "55e04ee590524c9c45e94186dfef80f064ba6498",
+  "startFrameInLink": 786,
+  "bounds": {
+    "left": 0,
+    "top": 0,
+    "right": 4095,
+    "bottom": 2048
+  },
+  "depth": 1024,
+  "media": {
+    "width": 4096,
+    "height": 1136,
+    "fps": 12,
+    "upper": [
+      1024,
+      2048
+    ],
+    "lower": [
+      1,
+      2048
+    ]
+  },
+  "timeline": [
+    {
+      "frame": 1,
+      "branches": [
+        {
+          "column": 1023,
+          "direction": 1
+        },
+        {
+          "column": 3071,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 6287360,
+        "zero": 1979054,
+        "one": 120146
+      },
+      "sha256": "86d7cdcbc91884066e0004fa585599b08f813eaf16233bc760d7c1ec33cee642"
+    }
+  ]
+}
