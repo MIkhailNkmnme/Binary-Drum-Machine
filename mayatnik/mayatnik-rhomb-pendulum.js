@@ -123,7 +123,7 @@
   const jointRoute = byId("romb-route");
   const verticalWrapButton = byId("romb-wrap-y");
   const fieldSizeOptions = [1, 1.5, 2, 4, 8, "unlimited", "fraction"];
-  const defaultFraction = {numerator: 3, denominator: 2, subtractOne: false};
+  const defaultFraction = {numerator: 3, denominator: 2, adjustment: -1};
   const fractions = {x: defaultFraction, y: defaultFraction};
   const appliedSizes = {};
   const halves = {x: byId("romb-horizontal-halves"), y: byId("romb-vertical-halves")};
@@ -201,6 +201,8 @@
   let fractalTiles;
   let alternateRowColors = false, alternateFractalTiers = false;
   const singleMiddleRowButton = byId("romb-single-middle-row");
+  const middleRowGuideButton = byId("romb-middle-row-guide");
+  let showMiddleRowGuide = false;
   const reflectedLowerButton = byId("romb-reflected-lower");
   const alternateDirectionButton = byId("romb-alternate-xor");
   const vertexRouteButtons = root.querySelectorAll("[data-romb-vertex-route]");
@@ -392,6 +394,12 @@
   let zoomMode = "fixed";
   let fieldBackground = "default";
   let showOverview = true, overviewImage, overviewWords, overviewSamples;
+  const statisticsButton = byId("romb-statistics-toggle");
+  const statisticsPanel = byId("romb-statistics");
+  const statisticsValues = new Map(Array.from(statisticsPanel?.querySelectorAll("[data-statistic]") ?? [],
+    element => [element.dataset.statistic, element]));
+  let showStatistics = false, statisticsPlacement, statisticsState;
+  const bitShareFormat = new Intl.NumberFormat("ru", {style:"percent", maximumFractionDigits:1});
   let showBitDigits = false;
   let showBitContours = false, showCellContours = false, showContourFill = false;
   let contourFillOnly = false, contourPaletteOpen = false, contourPaletteInks;
@@ -622,8 +630,8 @@
         halves[key].value = saved.halves?.[key] ?? (["outward", "inward"].includes(legacy) ? "apart" : "together");
       }
     }
-    fractions.x = validFraction(saved.widthFraction) ? saved.widthFraction : defaultFraction;
-    fractions.y = validFraction(saved.heightFraction) ? saved.heightFraction : defaultFraction;
+    fractions.x = restoreFraction(saved.widthFraction);
+    fractions.y = restoreFraction(saved.heightFraction);
     if (heightFactor) heightFactor.value = fieldSizeOptions.includes(saved.heightFactor)
       ? saved.heightFactor : isVertical() && [2, 4].includes(saved.factor) ? saved.factor : 2;
     if (jointRoute && Object.hasOwn(routeNames, saved.jointRoute)) jointRoute.value = saved.jointRoute;
@@ -787,6 +795,8 @@
     fieldBackground = saved.fieldBackground === "white" || saved.fieldBackground === "black"
       ? saved.fieldBackground : "default";
     showOverview = saved.showOverview !== false;
+    showStatistics = saved.showStatistics === true;
+    showMiddleRowGuide = saved.showMiddleRowGuide === true;
     showBitDigits = saved.showBitDigits === true;
     showDiagonalFill = saved.showDiagonalFill === true;
     showBitContours = saved.showBitContours === true;
@@ -837,7 +847,7 @@
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize,
-      showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
+      showOverview, showStatistics, showMiddleRowGuide, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
     };
@@ -907,18 +917,33 @@
     return factor === 1.5 ? 3 * rows / 2 : factor * rows - 1;
   }
 
+  function fractionAdjustment(fraction) {
+    return fraction.adjustment ?? -Number(fraction.subtractOne);
+  }
+
   function validFraction(fraction) {
     return fraction && [fraction.numerator, fraction.denominator].every(value => Number.isSafeInteger(value) && value > 0) &&
-      typeof fraction.subtractOne === "boolean";
+      (Number.isSafeInteger(fraction.adjustment) ||
+        (fraction.adjustment === undefined && typeof fraction.subtractOne === "boolean"));
+  }
+
+  function restoreFraction(saved) {
+    if (!validFraction(saved)) return defaultFraction;
+    return {numerator: saved.numerator, denominator: saved.denominator, adjustment: fractionAdjustment(saved)};
+  }
+
+  function signedAdjustment(value) {
+    return value < 0 ? "−" + Math.abs(value) : value > 0 ? "+" + value : "0";
   }
 
   function fractionLabel(axis) {
-    const {numerator, denominator, subtractOne} = fractions[axis];
-    return "(" + numerator + "/" + denominator + ")N" + (subtractOne ? "−1" : "");
+    const {numerator, denominator, adjustment} = fractions[axis];
+    return "(" + numerator + "/" + denominator + ")N" + (adjustment ? signedAdjustment(adjustment) : "");
   }
 
-  function fractionLength(rows, {numerator, denominator, subtractOne}) {
-    return Number(BigInt(rows) * BigInt(numerator) / BigInt(denominator)) - Number(subtractOne);
+  function fractionLength(rows, fraction) {
+    const {numerator, denominator} = fraction;
+    return Number(BigInt(rows) * BigInt(numerator) / BigInt(denominator) + BigInt(fractionAdjustment(fraction)));
   }
 
   function fieldSize(axis, choice, fraction) {
@@ -1364,6 +1389,7 @@
       button.setAttribute("aria-pressed", String(button.dataset.rombBackground === fieldBackground));
     }
     overviewButton?.setAttribute("aria-pressed", String(showOverview));
+    statisticsButton?.setAttribute("aria-pressed", String(showStatistics));
     bitDigitsButton?.setAttribute("aria-pressed", String(showBitDigits));
     bitContoursButton?.setAttribute("aria-pressed", String(showBitContours));
     cellContoursButton?.setAttribute("aria-pressed", String(showCellContours));
@@ -1447,6 +1473,11 @@
     }
     singleMiddleRowButton.disabled = reflectedLowerButton.disabled = fractalActive() || options.triangleOnly;
     singleMiddleRowButton.setAttribute("aria-pressed", String(options.singleMiddleRow));
+    if (middleRowGuideButton) {
+      const available = middleRowGuideAvailable();
+      middleRowGuideButton.disabled = !available;
+      middleRowGuideButton.setAttribute("aria-pressed", String(available && showMiddleRowGuide));
+    }
     reflectedLowerButton.setAttribute("aria-pressed", String(!options.lowerPairXor));
     alternateDirectionButton.disabled = !canAlternateDirection();
     alternateDirectionButton.setAttribute("aria-pressed", String(alternatesDirection()));
@@ -4878,6 +4909,7 @@
       publishTriangleLayer();
       return;
     }
+    updateStatistics();
     const ratio = devicePixelRatio || 1;
     const assembly = layoutAssembly(ratio);
     const isolated = isolatedAssembly();
@@ -5006,6 +5038,7 @@
         context.putImageData(display, 0, 0);
       }
     }
+    paintMiddleRowGuide(raster.x, raster.y, scale, ratio);
     if (compare && hubScene) paintSamples(Math.round(1/selectedScale),x,y,bounds,ratio,context.getImageData(0,0,w,h));
     strobeRendering = false;
     if (!cornersStudy && centerSource && frame && centerAssemblyContains(centerAssemblyPointer)) {
@@ -5921,6 +5954,92 @@
     return window.MayatnikRhombCornerPhases.compose(output,width,height,cornerSourceWords,sw,sh,left,top,layout,blend,reflected);
   }
 
+  function middleRowGuideAvailable() {
+    return !options.singleMiddleRow && !options.triangleOnly && !fractalActive() &&
+      selectedAssembly !== "four" && !isolatedAssembly();
+  }
+
+  function paintMiddleRowGuide(x, y, scale, ratio) {
+    if (!showMiddleRowGuide || !frame || !middleRowGuideAvailable()) return;
+    const {W, H, val} = field;
+    const {start, end, origin} = fieldColumns();
+    const rows = new Set();
+    for (const {top, half} of renderRhombs) {
+      if (half === "upper") continue;
+      const seam = top + depth;
+      const row = narrowVertical() ? MayatnikEdgeFlow.mapColumn(seam, H, !routeWrapY) : seam;
+      if (row >= 0 && row < H) rows.add(row);
+    }
+    context.save();
+    if (options.square) {
+      context.translate(x, y);
+      context.rotate(-Math.PI / 4);
+      context.translate(-x, -y);
+    }
+    context.fillStyle = "rgba(255, 42, 52, .64)";
+    const thickness = Math.max(ratio, scale);
+    for (const row of rows) {
+      const base = row * W;
+      let left = 0, right = W;
+      while (left < right && val[base + left] < 0) left++;
+      while (right > left && val[base + right - 1] < 0) right--;
+      for (const shift of [-W, 0, W]) {
+        const from = Math.max(start, left - origin + shift);
+        const to = Math.min(end, right - origin + shift);
+        if (from < to) context.fillRect(x + from * scale, y + (row + .5) * scale - thickness / 2,
+          (to - from) * scale, thickness);
+      }
+    }
+    context.restore();
+  }
+
+  function updateStatistics() {
+    if (!statisticsPanel) return;
+    const visible = showStatistics && !hubScene;
+    statisticsPanel.hidden = !visible;
+    if (!visible) {
+      statisticsState = null;
+      return;
+    }
+    statisticsPlacement?.update(fieldBoard.getBoundingClientRect());
+    const lap = cycle?.lap ?? 0;
+    if (statisticsState?.field === field && statisticsState.frame === frame && statisticsState.lap === lap) return;
+    statisticsState = {field, frame, lap};
+    const {W, H, val} = field;
+    let zero = 0, one = 0, left = W, right = -1, top = H, bottom = -1;
+    let shortest = W, longest = 0;
+    for (let row = 0; row < H; row++) {
+      const base = row * W;
+      let first = W, last = -1;
+      for (let col = 0; col < W; col++) {
+        const bit = val[base + col];
+        if (bit < 0) continue;
+        if (bit === 0) zero++;
+        else one++;
+        if (first === W) first = col;
+        last = col;
+      }
+      if (last < 0) continue;
+      left = Math.min(left, first);
+      right = Math.max(right, last);
+      top = Math.min(top, row);
+      bottom = row;
+      const span = last - first + 1;
+      shortest = Math.min(shortest, span);
+      longest = Math.max(longest, span);
+    }
+    const total = zero + one;
+    const format = value => formatter.format(value);
+    const share = count => format(count) + (total ? " · " + bitShareFormat.format(count / total) : "");
+    const dimensions = (width, height) => format(width) + " × " + format(height);
+    const values = {
+      frame: format(frame), zero: share(zero), one: share(one), empty: format(W * H - total),
+      rows: format(H), columns: format(W), filled: total ? dimensions(right - left + 1, bottom - top + 1) : "—",
+      span: !total ? "—" : shortest === longest ? format(longest) : format(shortest) + "–" + format(longest)
+    };
+    for (const [key, element] of statisticsValues) element.textContent = values[key];
+  }
+
   function paintFieldGuides(context, x, y, scale, ratio, styles, painter = patternPainter) {
     if (selectedAssembly === "four") return;
     const {W, H} = field;
@@ -6397,9 +6516,9 @@
   function mountFractionEditor(picker, summary, form, axis, position) {
     const numerator = form.elements.numerator;
     const denominator = form.elements.denominator;
-    const minus = form.querySelector("[data-subtract-one]");
+    const adjustment = form.elements.adjustment;
     const status = form.querySelector("[role=status]");
-    minus.setAttribute("aria-label", axis === "x" ? "Вычесть один столбец" : "Вычесть одну строку");
+    adjustment.setAttribute("aria-label", axis === "x" ? "Поправка к числу столбцов" : "Поправка к числу строк");
     let choice;
     function hide() {
       form.hidden = true;
@@ -6409,15 +6528,15 @@
     picker.addEventListener("toggle", () => {
       if (!picker.open) hide();
     });
-    minus.addEventListener("click", () => minus.setAttribute("aria-pressed", String(minus.getAttribute("aria-pressed") !== "true")));
     form.addEventListener("submit", event => {
       event.preventDefault();
+      const signed = adjustment.value.trim().replace(/^−/, "-");
       const fraction = {numerator: numerator.valueAsNumber, denominator: denominator.valueAsNumber,
-        subtractOne: minus.getAttribute("aria-pressed") === "true"};
+        adjustment: /^[+-]?\d+$/.test(signed) ? Number(signed) : NaN};
       if (validFraction(fraction)) {
         const {widthError, heightError, error} = fieldSize(axis, "fraction", fraction);
         status.textContent = (axis === "x" ? widthError : heightError) || error;
-      } else status.textContent = "Введите два положительных целых числа.";
+      } else status.textContent = "Введите два положительных целых числа и целую поправку.";
       if (status.textContent) {
         position();
         return;
@@ -6434,7 +6553,7 @@
       }
       numerator.value = fractions[axis].numerator;
       denominator.value = fractions[axis].denominator;
-      minus.setAttribute("aria-pressed", String(fractions[axis].subtractOne));
+      adjustment.value = signedAdjustment(fractions[axis].adjustment);
       status.textContent = "";
       form.hidden = false;
       button.setAttribute("aria-expanded", "true");
@@ -8876,6 +8995,20 @@
 
   const {zoomTo, zoomBy} = bindViewport(canvas, view, projectedBounds, fit);
   mountOverviewNavigation();
+  if (statisticsPanel && statisticsButton) {
+    const grip = byId("romb-statistics-grip");
+    statisticsPlacement = window.MayatnikRhombZenLayout?.mountFloating?.(fieldBoard, statisticsPanel, grip, "romb-statistics-position");
+    statisticsButton.addEventListener("click", () => {
+      showStatistics = !showStatistics;
+      syncEdgeButtons();
+      save();
+      redraw();
+    });
+    byId("romb-statistics-close").addEventListener("click", () => {
+      statisticsButton.click();
+      statisticsButton.focus({preventScroll: true});
+    });
+  }
   canvas.addEventListener("pointerenter", paintScrollSide);
   canvas.addEventListener("pointermove", paintScrollSide);
   for (const type of ["pointerleave", "pointercancel"]) {
@@ -9256,6 +9389,12 @@
       reset();
     });
   }
+  middleRowGuideButton?.addEventListener("click", () => {
+    showMiddleRowGuide = !showMiddleRowGuide;
+    syncEdgeButtons();
+    save();
+    redraw();
+  });
   for (const [button, key] of [[singleMiddleRowButton, "singleMiddleRow"], [alternateDirectionButton, "alternateXor"]]) {
     button.addEventListener("click", () => {
       options[key] = !options[key];

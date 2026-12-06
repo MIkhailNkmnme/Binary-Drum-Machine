@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.290</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.291</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -44,7 +44,7 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=289"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=291"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -381,6 +381,21 @@
     .romb-route-options:is(:popover-open, [data-popup-visible]) { display: grid; }
     .romb-size-fraction { display: grid; gap: 2px; width: var(--gz-w); }
     .romb-size-fraction[hidden], .romb-size-fraction [role="status"]:empty { display: none; }
+    .romb-statistics {
+      position: fixed; z-index: 12; inset: clamp(60px, 14vh, 116px) max(20px, 7vw) auto auto;
+      width: min(292px, calc(100vw - 24px)); box-sizing: border-box; padding: 8px 10px 10px;
+      color: var(--text); background: #14222d; border: 1px solid #476576;
+      box-shadow: 0 5px 18px #081019aa; font-variant-numeric: tabular-nums;
+    }
+    .romb-statistics[hidden] { display: none; }
+    .romb-statistics[data-positioned] { inset: var(--romb-placement-top) auto auto var(--romb-placement-left); }
+    .romb-statistics header { display: flex; align-items: stretch; gap: 2px; }
+    .romb-statistics-grip { flex: 1; width: auto; cursor: move; touch-action: none; }
+    .romb-statistics-close { width: 32px; flex: 0 0 32px; }
+    .romb-statistics dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 9px; margin: 8px 2px 0; font-size: 12px; }
+    .romb-statistics dt, .romb-statistics dd { margin: 0; }
+    .romb-statistics dd { text-align: right; white-space: nowrap; }
+
     .romb-step-count {
       display: grid; grid-template-columns: 1fr 24px auto 24px 1fr;
       align-items: center; column-gap: 2px;
@@ -1634,7 +1649,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=213">Инструкция</a>
+      <a href="romb-instruction.html?v=214">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1643,7 +1658,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.290</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.291</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2098,6 +2113,9 @@
         </div>
         <button type="button" class="gz-hx" id="romb-frame-info-toggle" aria-pressed="false" aria-controls="romb-frame"
           title="Показать или скрыть сведения о кадре, вершинах, размере поля и масштабе"><span class="gz-nm">Сведения</span></button>
+        <button type="button" class="gz-hx" id="romb-statistics-toggle" data-user-label
+          aria-pressed="false" aria-controls="romb-statistics" aria-label="Статистика кадра"
+          title="Открыть окно с балансом битов и размерами текущего поля"><span class="gz-nm">Статистика</span></button>
         <div id="romb-field-background" class="gz-hx gz-pair gz-split romb-step-pair romb-exclusive-pair" role="group" aria-label="Фон поля">
           <button type="button" class="gz-half gz-h0" data-romb-background="white" aria-pressed="false" aria-controls="romb-board"
             title="Белый фон поля. Повторное нажатие возвращает исходный фон." aria-label="Белый фон поля">
@@ -2312,6 +2330,11 @@
           aria-controls="romb-board" aria-label="Одна широкая строка на стыке"
           title="Стык из одной широкой строки. Высота N−1. Переключение начинает построение с первого кадра.">
           <span class="gz-nm">Стыкъ · 1 рядъ</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-middle-row-guide" aria-pressed="false"
+          aria-controls="romb-field" aria-label="Подсветка дополнительной строки стыка"
+          title="Подсветить красным второй широкий ряд. Доступно у ромба со стыком в два ряда.">
+          <span class="gz-nm">Рядъ · светъ</span>
         </button>
         <button type="button" class="gz-hx" id="romb-reflected-lower" aria-pressed="false"
           aria-controls="romb-board" aria-label="Зеркальное построение нижнего треугольника по XOR"
@@ -2667,6 +2690,23 @@
         </div>
         <div id="romb-wheel-zone" aria-hidden="true"></div>
       </div>
+      <section class="romb-statistics" id="romb-statistics" aria-labelledby="romb-statistics-grip" hidden>
+        <header>
+          <button type="button" class="gz-hx romb-statistics-grip" id="romb-statistics-grip" data-user-label
+            title="Перетащить статистику. Alt + стрелки — перемещение, Alt + Home — исходное место."><span class="gz-nm">Статистика кадра</span></button>
+          <button type="button" class="gz-hx romb-statistics-close" id="romb-statistics-close" aria-label="Закрыть статистику">×</button>
+        </header>
+        <dl>
+          <dt>Кадр</dt><dd data-statistic="frame"></dd>
+          <dt>Нули</dt><dd data-statistic="zero" title="Доля среди записанных битов"></dd>
+          <dt>Единицы</dt><dd data-statistic="one" title="Доля среди записанных битов"></dd>
+          <dt>Пустые клетки</dt><dd data-statistic="empty"></dd>
+          <dt>Строки</dt><dd data-statistic="rows"></dd>
+          <dt>Столбцы</dt><dd data-statistic="columns"></dd>
+          <dt>Область с битами</dt><dd data-statistic="filled" title="Ширина и высота в клетках"></dd>
+          <dt>Ширины строк</dt><dd data-statistic="span" title="От кратчайшей до самой широкой непустой строки в клетках"></dd>
+        </dl>
+      </section>
       <div class="romb-assembly-divider" id="romb-assembly-divider" aria-hidden="true" hidden></div>
       <div class="romb-assembly-field" id="romb-assembly-field" hidden>
         <canvas id="romb-assembly-canvas" tabindex="0" role="img" aria-label="Поле сборки" aria-describedby="romb-zoom-help"></canvas>
@@ -2808,8 +2848,10 @@
             <input type="number" name="denominator" min="1" step="1" value="2" aria-label="Знаменатель дроби">
           </label>
         </div>
-        <div class="gz-hx gz-pair gz-split romb-step-pair">
-          <button class="gz-half gz-h0" type="button" data-subtract-one aria-pressed="false" aria-label="Вычесть одну клетку">−1</button>
+        <div class="gz-hx gz-pair gz-split romb-number-pair">
+          <label class="gz-half gz-h0" title="Поправка к размеру. По умолчанию −1.">
+            <input type="text" name="adjustment" value="−1" aria-label="Знаковая поправка к размеру" autocomplete="off" spellcheck="false">
+          </label>
           <button class="gz-half gz-h1" type="submit">Готово</button>
         </div>
         <span role="status"></span>
