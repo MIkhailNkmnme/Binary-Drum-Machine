@@ -1,0 +1,84 @@
+{
+  "engineCommit": "a94fae4b0993d3751f6346054ec0eeed00006ab8",
+  "frame": 403,
+  "field": [
+    1023,
+    1023
+  ],
+  "sourceBounds": {
+    "left": 0,
+    "top": 0,
+    "right": 1023,
+    "bottom": 1023
+  },
+  "byPhase": {
+    "phase00": {
+      "size": [
+        512,
+        512
+      ],
+      "zeros": 0,
+      "ones": 0,
+      "empty": 262144
+    },
+    "phase10": {
+      "size": [
+        511,
+        512
+      ],
+      "zeros": 45284,
+      "ones": 20252,
+      "empty": 196096
+    },
+    "phase01": {
+      "size": [
+        512,
+        511
+      ],
+      "zeros": 35841,
+      "ones": 29951,
+      "empty": 195840
+    },
+    "phase11": {
+      "size": [
+        511,
+        511
+      ],
+      "zeros": 0,
+      "ones": 0,
+      "empty": 261121
+    }
+  },
+  "comparison": {
+    "tileSize": [
+      512,
+      1024
+    ],
+    "comparedPixels": 524288,
+    "differentCenterRight": 0,
+    "visibleLeft": 0,
+    "visibleRight": 131328,
+    "columnOffsets": [
+      0,
+      514,
+      1028
+    ]
+  },
+  "images": {
+    "source-field.png": {
+      "width": 1023,
+      "height": 1023,
+      "sha256": "1cd9271c3f24ae92a0464ef265386e841d4dafeab3803a3ed5b8d1bdeddf8f2f"
+    },
+    "phases.png": {
+      "width": 1024,
+      "height": 1024,
+      "sha256": "42babe596d343febfea91a583c470b33f97675969a339a0eb6922a05d78c8e0b"
+    },
+    "rhombs.png": {
+      "width": 1540,
+      "height": 1024,
+      "sha256": "b92d03703f2603be8df26fbc8924dd363e91313da7eb886646e5aa0c23413ab5"
+    }
+  }
+}

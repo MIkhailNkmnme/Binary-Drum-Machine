@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Ромбовый Маятник на кадре 403. Как из поля XNOR получаются четыре фазы и почему центральный XOR совпадает с правым ромбом.">
+  <title>Два одинаковых ромба · Кадр 403 · Исследования Зеркалиуса</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #0d171f;
+      --text: #e8f0f4;
+      --muted: #bacbd5;
+      --accent: #9bdef6;
+      --line: #354c5b;
+      --panel: #15242e;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--background); color: var(--text); font: 1rem/1.55 system-ui, sans-serif; }
+    main { width: min(1080px, calc(100% - 32px)); margin: 0 auto 48px; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 20px 0; }
+    a { color: var(--accent); text-underline-offset: .2em; }
+    h1 { max-width: 19ch; margin: .4em 0 .2em; font-size: clamp(2.25rem, 7vw, 4.2rem); line-height: 1.03; }
+    h2 { margin: 1.55em 0 .35em; font-size: clamp(1.4rem, 3.4vw, 2rem); line-height: 1.2; }
+    p, ol { max-width: 75ch; margin: .7em 0; }
+    li + li { margin-top: .5em; }
+    .facts, figcaption { color: var(--muted); font-size: .9rem; }
+    .lead { max-width: 68ch; font-size: 1.14rem; }
+    figure { margin: 18px 0 0; }
+    figure a { display: block; }
+    figure img { display: block; width: 100%; height: auto; background: #0e1116; image-rendering: pixelated; }
+    .source-field img { background: var(--panel); }
+    figcaption { margin-top: 7px; }
+    .framed { border: 1px solid var(--line); }
+    .columns, .phase-labels { display: grid; gap: 2px; text-align: center; }
+    .columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .phase-labels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .columns span, .phase-labels span { padding: .5em .2em; background: var(--panel); font-size: .88rem; }
+    .stages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+    .stages h2 { font-size: 1.45rem; }
+    code { padding: .1em .3em; background: var(--panel); }
+    .identity { margin: 1em 0; padding: .8em 1em; border-left: 3px solid var(--accent); background: var(--panel); }
+    footer { margin-top: 32px; padding-top: 14px; border-top: 1px solid var(--line); }
+    @media (max-width: 680px) {
+      .stages { grid-template-columns: minmax(0, 1fr); gap: 0; }
+      .columns span, .phase-labels span { font-size: .8rem; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <nav aria-label="Навигация">
+    <a href="../Zerkalius-issledovanie.html#romb-403-xor">← Исследования</a>
+    <a href="https://1001100.online/mayatnik/romb.html#romb=eyJ2ZXJzaW9uIjoyLCJzZXR0aW5ncyI6eyJyb3dzIjoxMDI0LCJmYWN0b3IiOjEsInN0ZXAiOjEsInNwZWVkIjoxMTYsInZlcnRpY2FsTW90aW9uIjoib2ZmIiwiaGFsdmVzIjp7IngiOiJ0b2dldGhlciIsInkiOiJ0b2dldGhlciJ9LCJob3Jpem9udGFsTW90aW9uIjoib2ZmIiwiaGVpZ2h0RmFjdG9yIjoxLCJ3aWR0aEZyYWN0aW9uIjp7Im51bWVyYXRvciI6NCwiZGVub21pbmF0b3IiOjIsInN1YnRyYWN0T25lIjpmYWxzZX0sImhlaWdodEZyYWN0aW9uIjp7Im51bWVyYXRvciI6MywiZGVub21pbmF0b3IiOjIsInN1YnRyYWN0T25lIjpmYWxzZX0sImpvaW50Um91dGUiOiJjdyIsInJlbWVtYmVyZWRNb2RlcyI6eyJ4IjoicGVuZHVsdW0iLCJ5IjoicGVuZHVsdW0ifSwiY29tYmluYXRpb24iOiJvZmYiLCJmbGlwU2Vjb25kIjpmYWxzZSwicGF0dGVybkFyZWEiOiJjb3JuZXJzIiwicGF0dGVyblBhbGV0dGUiOlsiI2ZmMDAwMCIsIiMxYTFlMWIiXSwicGF0dGVybkF4aXNNYXNrIjowLCJwYXR0ZXJuVGhpcmRNb2RlIjpmYWxzZSwicGF0dGVybkZvdXJ0aE1vZGUiOmZhbHNlLCJwYXR0ZXJuQXhpc0NvbG9yIjoiI2JhMTMxMCIsInBhdHRlcm5Gb3VydGhDb2xvciI6IiM1YTEzMGMiLCJheGlzU2VhcmNoIjp7Im1pbmltdW0iOjgsImtpbmRzIjo3LCJkaXJlY3Rpb25zIjo3fSwic2VxdWVuY2VTZWFyY2giOnsiZW5hYmxlZCI6dHJ1ZSwibW9kZSI6InJvdyIsImludmVyc2UiOmZhbHNlLCJyZXZlcnNlIjpmYWxzZSwiaGFsZiI6ZmFsc2UsInJvd1JldmVyc2VNYXNrIjpmYWxzZSwic2tpcEZpcnN0Qml0Ijp0cnVlLCJza2lwU3BhY2VzIjpmYWxzZSwiZGVuc2UiOmZhbHNlLCJldmVyeUZyYW1lIjp0cnVlLCJyb3dzIjpbIjEiLCIxIiwiMTEiLCIxMTEiLCIxMDAwIiwiMTAxMDEiLCIxMTAwMDEiLCIxMDAxMTAwIiwiMTExMDAwMDAiLCIxMTEwMTAwMTEiLCIxMDAwMDAwMDEwIiwiMTAwMTAwMDAwMTEiLCIxMDEwMDExMTEwMTEiLCIxMDEwMDAxMTAwMDAwIiwiMTAxMDAxMDAxMTAwMDAiLCIxMTAxMDAwMTExMTAwMTEiLCIxMTAwMTAwMTAwMTEwMTEwIiwiMTAxMTEwMTEwMDEwMDExMTEiLCIxMTAwMDAxMDAwMDAwMDExMDEiLCIxMDEwMTExMDEwMDEwMDExMTExIiwiMTEwMTAwMTAxMTAwMDEwMTAxMDEiLCIxMTAxMTEwMTAwMTAxMDAxMTAxMDAiLCIxMDExMDExMTEwMDEwMDAwMDAxMTExIiwiMTAxMDEwMTAxMTAxMTEwMDEwMTAwMTAiLCIxMTAxMTEwMDAwMTAxMDEwMDAwMDAxMDAiLCIxMTExMTEwMTAwMTAxMTExMDExMTAwMTAxIiwiMTEwMTAwMDAwMDAwMTEwMDEwMDExMDExMTAiLCIxMTAxMDEwMTEwMDAwMTExMDAwMDExMTAxMDEiLCIxMTAxMTAwMTAwMDEwMTEwMTEwMDExMTAxMDAwIiwiMTAxMTExMTEwMDAxMDAxMDEwMTAxMDAwMTExMTAiLCIxMTExMDExMDAxMDEwMDExMDAxMTAxMDExMDAxMDAiLCIxMTExMTAxMDEwMDExMTExMTEwMDExMTAxMDAwMTExIiwiMTAxMTEwMDAwMTEwMDAxMDEwMTAwMTEwMDAxMDExMTAiLCIxMTAxMDEwMDEwMTEwMTEwMDEwMTAxMDAwMTEwMTEwMDAiLCIxMTAxMDAxMDEwMDExMDAxMDExMDAxMDAwMTAwMDExMTAxIiwiMTAwMTAxMDExMTAxMTAxMDAxMDAwMDEwMDAxMDExMTAwMDAiLCIxMDAxMTEwMTExMTAxMDAwMDAxMDAwMDAxMDEwMDExMTExMDAiLCIxMDExMTAxMDEwMTExMDExMTAxMDEwMTEwMTAxMDEwMDEwMDExIiwiMTAwMDEwMDAxMTEwMDAwMDEwMTExMTEwMTAxMTAwMTEwMTAwMDAiLCIxMDAxMDExMDEwMTExMTExMDAwMDAxMTAwMDAwMDExMTExMDEwMDEiLCIxMTEwMTAwMTEwMTAxMTEwMDEwMDEwMDEwMDExMDAxMTExMDEwMTEwIiwiMTAxMDEwMDExMTAwMDAxMTAxMDAxMTAxMDExMDAxMTAwMDEwMTEwMTEiLCIxMDEwMTAwMDEwMDAxMDAwMDExMTAwMDEwMTEwMDAxMTAxMTAwMDExMTEiLCIxMTAxMDExMTEwMTAwMTExMDExMDAxMDAxMTExMTAwMDEwMTEwMDEwMDAxIiwiMTExMDAwMDAwMDEwMTAxMTAwMTEwMTAxMTAxMDAwMTEwMTAxMTAwMDExMTEiLCIxMDAxMDAwMTAxMTExMTEwMDEwMTAwMDAxMDEwMDAwMTExMTAwMDAwMDAxMDEiLCIxMDExMTAxMTAwMDAwMTEwMDAwMDExMTAwMDEwMDAxMTAxMDEwMTAxMDAwMTAwIiwiMTEwMTEwMDExMDEwMTEwMDAwMTAwMDAxMDExMDEwMTAwMTExMTAwMTAxMTEwMTAiLCIxMDEwMTEwMTExMTAwMTEwMTEwMTAxMTExMTAwMTExMDAwMTExMDExMTAwMTEwMTEiLCIxMDExMTAxMDAwMDAxMDExMTAxMTAxMDExMDAwMDAwMDEwMTAxMTExMTAxMDAxMTAxIiwiMTAwMDEwMTAxMTExMDEwMTAwMDAxMTExMDAwMDEwMTExMDEwMDEwMDExMDEwMTAxMDAiLCIxMTEwMTAxMDAwMDAxMTEwMDAwMTAxMDAwMDExMDEwMDAwMDAwMDAxMDAxMTEwMTAxMDAiLCIxMTEwMTExMTEwMTAxMTEwMDAwMTAxMTAwMTAwMTEwMDEwMTExMDAxMTExMDAwMTExMTAwIiwiMTEwMDAwMDAwMDExMTEwMDAxMDAwMTExMDAxMDAwMTExMTExMDAwMTEwMDEwMDExMDExMDAiLCIxMDAwMTEwMTEwMTExMTEwMTEwMTEwMTEwMTAxMDExMDEwMTEwMTAwMDExMTExMDEwMDAwMTEiLCIxMTAxMDEwMTAxMTExMTAwMDAxMTExMTEwMDExMDExMDExMDAxMTExMTEwMDAwMTAwMDEwMTAwIiwiMTAwMTExMDEwMDAxMTAwMDEwMTEwMTEwMDAxMTEwMTAxMTAwMDEwMDExMTExMTExMTEwMTExMTEiLCIxMTExMDEwMTEwMDEwMDEwMTExMDAxMDAxMDAwMDAxMTExMDAxMDEwMTExMDEwMTEwMDAwMTExMDAiLCIxMDExMDAwMTEwMDExMTAxMDExMDExMTAwMDAxMDEwMDEwMDAwMTEwMDAxMDAxMTAxMDAwMTAwMDAxIiwiMTExMDEwMDEwMDEwMTEwMTEwMDEwMTExMDExMTAwMDAxMTExMTAwMTAxMDEwMTEwMTAwMDEwMDExMTEiLCIxMTExMTEwMDAwMDAwMTExMTAxMDAwMDExMDAwMDAxMDAxMDEwMDExMDExMDAxMTExMDExMTAxMTExMTAiLCIxMDAxMTExMDAxMDAxMDExMDEwMTAwMDExMDExMTAxMDAwMDEwMTExMTAxMTAwMTAwMTAwMTAwMDAwMTEwIiwiMTEwMTEwMDAxMTExMDEwMTAxMDEwMDAwMDExMTEwMTAxMTAxMTAwMDAxMDAwMTEwMTAxMDExMTExMDExMTAiLCIxMTExMTAwMTEwMDExMTAwMTAxMTExMDExMTExMTAxMTAxMDExMDAxMTAwMTExMTAxMTAxMDAwMDAwMDEwMDAiLCIxMTExMDExMTAwMDAwMTAxMDAwMTExMTEwMDEwMDExMTEwMTEwMDAwMTAwMTAwMDEwMDAxMDAxMDExMDEwMTAwIiwiMTEwMTAxMDAwMDAxMTEwMDAxMDExMDAwMTAwMTEwMTAxMDAwMDAxMDExMDExMDAxMDAxMTAxMDAwMDExMDAxMTEiLCIxMDEwMDAwMDExMDAxMDExMTAxMTAxMDExMTAxMDAxMTExMDAxMDEwMTEwMTAxMTExMDAwMTEwMTAxMTExMDExMTAiLCIxMTEwMDExMDAwMDExMTExMTAwMDAxMDAwMTEwMTAxMTEwMDAwMDExMDAxMDEwMDAwMTAxMTAwMDAwMTEwMTAxMTEwIiwiMTAxMTExMTAxMDExMTAxMTAwMTExMDAxMDEwMDAwMDAxMTAwMTEwMTAwMDAxMTExMTEwMDAwMDEwMTAwMTAwMTAwMDEiLCIxMDAwMDAwMDExMTAxMTAwMDAwMTEwMDEwMDExMTAxMDExMTExMTAxMTAwMTAxMDExMTEwMDAxMTExMTEwMDAwMDExMDAiLCIxMTAxMDAxMDAxMTAxMTEwMDAwMTAwMTAxMTAxMTAwMTAwMDAxMTAwMDExMDEwMDExMDExMDAwMTAwMTExMDExMTEwMDAxIl19LCJhZGphY2VudEZpbGxDb2xvciI6IiMwNDFjMjkiLCJiaXRQYWxldHRlIjpbIiNmZmZmZmYiLCIjMDAwMDAwIl0sInNpZGVCaXRQYWxldHRlcyI6W251bGwsbnVsbF0sImFyZWFGaWxsVGhyZXNob2xkIjo2NSwiYXJlYUZpbGxQYWxldHRlIjoicmFpbmJvdyIsInRyYW5zaXRpb25QYWxldHRlIjpbIiNmMmUwMWEiLCIjYmRkM2QzIl0sInBhdHRlcm5Ta2lwUm93cyI6MSwidHJhbnNpdGlvbkxldmVscyI6MiwiY2VsbENvbnRvdXJCaXRzIjozLCJjb250b3VyRmlsbEJpdHMiOjMsImNvbnRvdXJGaWxsQ29sb3JzIjoxNSwiY29udG91ckZpbGxPbmx5IjpmYWxzZSwiY29udG91clBhbGV0dGVPcGVuIjpmYWxzZSwiY29udG91clBhbGV0dGUiOlsiI2EwMGMxOCIsIiMxNTc3MmQiLCIjMTczZmFjIiwiIzI5MjkyOSJdLCJzaG93RGlhZ29uYWxGaWxsIjpmYWxzZSwiZGlhZ29uYWxQYWxldHRlIjpbIiMyNDY0ODIiLCIjOTk2MDFiIl0sImZpZWxkQmFja2dyb3VuZCI6ImRlZmF1bHQiLCJzaG93VmVydGV4Rmxhc2giOmZhbHNlLCJzaG93VmVydGV4T3V0bGluZSI6dHJ1ZSwiYWx0ZXJuYXRlUm93Q29sb3JzIjpmYWxzZSwiYWx0ZXJuYXRlRnJhY3RhbFRpZXJzIjp0cnVlLCJmcmFjdGFsTG93ZXJSYXRlIjp7Im51bWVyYXRvciI6MSwiZGVub21pbmF0b3IiOjF9LCJmcmFjdGFsTWlycm9yTW9kZSI6ImxpdmUiLCJmcmFjdGFsTWlycm9yUnVsZSI6InhvciIsInNlbGVjdGVkQXNzZW1ibHkiOiIiLCJzaG93QXNzZW1ibHlPbmx5Ijp0cnVlLCJzaWRlQXNzZW1ibHlDb2x1bW4iOnRydWUsInNob3dGb3VyRnJhbWVzIjp0cnVlLCJjZW50ZXJQaWVjZXMiOnsiY2VudGVyIjoibWlycm9yIiwidG9wIjoibm9uZSIsImxlZnQiOiJtaXJyb3IiLCJyaWdodCI6Im1pcnJvciIsImJvdHRvbSI6Im1pcnJvciJ9LCJjZW50ZXJFeHRlbmRlZCI6ZmFsc2UsImNlbnRlckxldmVsIjoxLCJjZW50ZXJDb3JuZXJzIjpmYWxzZSwiY2VudGVyU2VhbUNvbG9ycyI6ZmFsc2UsInNob3dDZW50ZXJGcmFtZXMiOmZhbHNlLCJzdHJvYmVCaXRzIjpmYWxzZSwic3Ryb2JlUGFpbnQiOmZhbHNlLCJzdHJvYmVOdW1lcmF0b3IiOjEsInN0cm9iZURlbm9taW5hdG9yIjoxLCJhbGxvd1JlZHVjZWRab29tIjpmYWxzZSwicGxhaW5SZWR1Y2VkWm9vbSI6ZmFsc2UsImZpeGVkRXhhY3Rab29tIjpmYWxzZSwicGhhc2VGdWxsU2l6ZSI6ZmFsc2UsInNob3dPdmVydmlldyI6ZmFsc2UsInNob3dCaXREaWdpdHMiOmZhbHNlLCJzaG93Qml0Q29udG91cnMiOmZhbHNlLCJzaG93Q2VsbENvbnRvdXJzIjpmYWxzZSwic2hvd0NvbnRvdXJGaWxsIjpmYWxzZSwiZ2lmRnVsbEN5Y2xlIjpmYWxzZSwiZ2lmUmFuZ2UiOlsxMDk5LDEyMDFdLCJ2aWRlb0d1aWRlcyI6W10sImdpZkNyb3AiOnsiZW5hYmxlZCI6ZmFsc2UsImxvY2tlZCI6ZmFsc2UsImFyZWEiOnsibGVmdCI6MTA2MCwidG9wIjotMTgsInJpZ2h0IjoyOTgwLCJib3R0b20iOjEwNjJ9LCJmb3JtYXQiOiJmaGQifSwiY29pbkdpZkNyb3AiOnsiZW5hYmxlZCI6ZmFsc2UsImxvY2tlZCI6ZmFsc2UsImFyZWEiOm51bGwsImZvcm1hdCI6IiJ9LCJ3cmFwIjpmYWxzZSwid3JhcFkiOmZhbHNlLCJqb2luTGVmdCI6ZmFsc2UsImpvaW5SaWdodCI6ZmFsc2UsInJldmVyc2VBdENvbnRhY3QiOmZhbHNlLCJtYXJrUmVwZWF0cyI6ZmFsc2UsInBhdHRlcm5Db2xvcnMiOmZhbHNlLCJwYXR0ZXJuT25seSI6ZmFsc2UsInBhdHRlcm5UcmFuc2l0aW9ucyI6ZmFsc2UsImxhcmdlQXJlYUZpbGwiOmZhbHNlLCJzaG93RnJhbWVJbmZvIjpmYWxzZSwicGF0dGVybkV4Y2x1ZGVUb3AiOmZhbHNlLCJwYXR0ZXJuU2lkZUNvbHVtbnMiOmZhbHNlLCJhZGphY2VudEZpbGwiOmZhbHNlLCJzZWFyY2hBeGVzIjpmYWxzZSwiY29ybmVyUGhhc2VzIjp0cnVlLCJjb3JuZXJHcmlkIjpmYWxzZSwiY29ybmVyUmhvbWJzIjp0cnVlLCJjb3JuZXJSaG9tYkJsZW5kIjoieG9yIiwiY291bnRlclN0ZXAiOmZhbHNlLCJzcXVhcmUiOmZhbHNlLCJjb2luU3F1YXJlIjpmYWxzZSwidHJpYW5nbGVPbmx5Ijp0cnVlLCJ0cmlhbmdsZVNpZGUiOiJib3RoIiwic2luZ2xlTWlkZGxlUm93IjpmYWxzZSwibG93ZXJQYWlyWG9yIjp0cnVlLCJ6ZXJvQm90dG9tVGlwIjpmYWxzZSwiYWx0ZXJuYXRlWG9yIjpmYWxzZSwiYnVpbGRNb2RlIjoieG5vciIsInZlcnRleFJvdXRlIjoibG93ZXIiLCJ2ZXJ0ZXhBbnRpc3RlcCI6ZmFsc2UsInZlcnRleEJvdGhTaWRlcyI6ZmFsc2UsImZyYWN0YWxVcHBlciI6ZmFsc2UsImZyYWN0YWxMb3dlciI6ZmFsc2UsImZyYWN0YWxSaG9tYnMiOmZhbHNlLCJmcmFjdGFsTGV2ZWwiOjEsImZyYWN0YWxEb3duTW9kZSI6Im9mZiIsImJ1aWxkQW5kIjpmYWxzZX0sImZyYW1lIjo0MDMsImxhcCI6MCwicm91dGVzIjpbW1swLGZhbHNlXV0sW1swLGZhbHNlXV0sW1swLGZhbHNlXV1dLCJjYW1lcmFzIjpbeyJ4Ijo1MTEuNSwieSI6MjU2LjM5MDYyNSwic2NhbGUiOjF9LHsieCI6NTExLjUsInkiOjI1Niwic2NhbGUiOm51bGx9XSwic2Nyb2xsVG9wIjowLCJwaGFzZSI6eyJmYWN0b3IiOjAsInBhZ2UiOjF9fQ">Открыть кадр 403 в Маятнике</a>
+  </nav>
+
+  <header>
+    <p class="facts"><time datetime="2026-12-06">6 декабря 2026</time> · Ромбовый Маятник · N = 1024</p>
+    <h1>Два одинаковых ромба</h1>
+    <p class="lead">На кадре 403 в режиме «Ромбы» видны две одинаковые фигуры. Правую собирают из двух фаз исходного поля. Средняя получается из побитового XOR левой и правой сборок. Левая сборка пуста, поэтому средняя совпадает с правой.</p>
+  </header>
+
+  <figure>
+    <div class="framed">
+      <div class="columns"><span>Левый · пусто</span><span>Средний · XOR</span><span>Правый · фазы</span></div>
+      <a href="rhombs.png"><img src="rhombs.png" width="1540" height="1024" alt="Слева пустая область, в средней и правой колонках одинаковые чёрно-белые ромбы"></a>
+    </div>
+    <figcaption>Полная композиция кадра 403. Нажмите на изображение, чтобы открыть PNG в исходном размере.</figcaption>
+  </figure>
+
+  <div class="stages">
+    <section aria-labelledby="source">
+      <h2 id="source">Исходный треугольник</h2>
+      <p>В сцене включён «Треугольник» целиком. При N = 1024 он занимает 512 строк на поле 1023 × 1023. Горизонтальный и вертикальный ходы выключены. Режим «Лев. ↔ прав.» начинает справа и чередует углы основания. К кадру 403 выполнены 202 правых и 201 левый проход.</p>
+      <figure class="source-field">
+        <a class="framed" href="source-field.png"><img src="source-field.png" width="1023" height="1023" alt="Исходное поле 1023 на 1023. Треугольник занимает верхние 512 строк" loading="lazy"></a>
+        <figcaption>Поле кадра до отбора фаз. Белый пиксель означает 0, чёрный — 1. Сине-серый фон показывает пустые позиции. Под треугольником остаётся 511 пустых строк.</figcaption>
+      </figure>
+    </section>
+    <section aria-labelledby="phases">
+      <h2 id="phases">Четыре фазы</h2>
+      <p>Координаты считаются с нуля. Фаза <code>(a,b)</code> берёт клетки <code>(2i+a, 2j+b)</code>. Четыре значения <code>(a,b)</code> разбирают всё поле на отдельные выборки. Пиксели забираются через один, без усреднения.</p>
+      <figure>
+        <div class="framed">
+          <div class="phase-labels"><span>(0,0) · 0 битов</span><span>(1,0) · 65 536 битов</span></div>
+          <a href="phases.png"><img src="phases.png" width="1024" height="1024" alt="Четыре фазы. Сверху (0,0) и (1,0), снизу (0,1) и (1,1). Фазы (0,0) и (1,1) пусты" loading="lazy"></a>
+          <div class="phase-labels"><span>(0,1) · 65 792 бита</span><span>(1,1) · 0 битов</span></div>
+        </div>
+        <figcaption>Числа показывают записанные клетки, включая нули и единицы. У выборок общий размер 512 × 512. Недостающие позиции у нечётного края остаются пустыми.</figcaption>
+      </figure>
+    </section>
+  </div>
+
+  <section aria-labelledby="parity">
+    <h2 id="parity">Почему две фазы пусты</h2>
+    <p>Углы основания находятся в клетках <code>(0,511)</code> и <code>(1022,511)</code>. Сумма координат у обоих нечётная. При проходе шаг на две колонки вдоль строки или на одну клетку по диагонали сохраняет чётность суммы. Поэтому биты остаются в клетках с нечётным <code>x + y</code>, которые попадают в фазы <code>(1,0)</code> и <code>(0,1)</code>.</p>
+    <p>Проход ставит 1 в ещё пустом стартовом углу. Внутри треугольника вклад для клетки получается из XOR двух соседей в направлении этого угла. Один лежит в той же строке на две колонки ближе к углу, второй — на строку ниже и на одну колонку ближе. В пустую клетку вклад записывается сразу. Если клетка уже хранит бит, применяется <code>старый бит XNOR вклад</code>.</p>
+  </section>
+
+  <section aria-labelledby="assembly">
+    <h2 id="assembly">Как фазы складываются в ромбы</h2>
+    <ol>
+      <li>Для левого ромба сверху берётся <strong>(0,0)</strong>, снизу <strong>(1,1)</strong>. Обе выборки пусты.</li>
+      <li>Для правого ромба сверху берётся <strong>(1,0)</strong>, снизу <strong>(0,1)</strong>. Нижняя выборка поворачивается на 180° и ставится под верхней. То же правило поворота действует для левой пары.</li>
+      <li>Для среднего ромба движок сопоставляет позиции уже собранных боковых ромбов. Если в позиции есть бит только с одной стороны, пустая сторона в XOR даёт 0. Если обе стороны пусты, пустым остаётся и результат.</li>
+    </ol>
+    <p class="identity"><strong>В каждой занятой позиции среднего ромба</strong><br><code>0 XOR бит правого = бит правого</code></p>
+    <p>XNOR применяется при построении исходного поля. XOR применяется в режиме «Вид → Ромбы» для средней колонки.</p>
+  </section>
+
+  <section aria-labelledby="check">
+    <h2 id="check">Проверка кадра 403</h2>
+    <p>В левом слоте нет записанных битов. В правом есть <strong>131 328</strong> клеток с битами. В средней и правой колонках сверены все <strong>524 288</strong> пикселей, включая промежутки и фон. Различий — <strong>0</strong>.</p>
+    <p>Иллюстрации собраны из всего поля в натуральном масштабе. Положение камеры из ссылки влияет на видимую область в Маятнике.</p>
+  </section>
+
+  <footer>
+    <a href="scene.json">Настройки сцены</a> ·
+    <a href="verification.json">Данные проверки</a> ·
+    <a href="generate.cjs" download>Генератор PNG</a>
+  </footer>
+</main>
+</body>
+</html>
