@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+from urllib.parse import quote
 
 REPO = "MIkhailNkmnme/Binary-Drum-Machine"
 ASSET_LIMIT = 2 * 1024 ** 3
@@ -32,8 +33,9 @@ def upload_asset(tag, path, expected):
         if asset:
             if asset["size"] != path.stat().st_size or asset["digest"] != "sha256:" + expected:
                 raise RuntimeError(f"Existing asset differs: {path.name}")
+            download_url = f"https://github.com/{REPO}/releases/download/{quote(tag, safe='')}/{quote(path.name)}"
             return {"file": path.name, "bytes": asset["size"], "digest": asset["digest"],
-                    "url": asset["browser_download_url"]}
+                    "url": download_url}
         if attempt == 2:
             break
         subprocess.run(["gh", "release", "upload", tag, "--repo", REPO, str(path)], check=False)
