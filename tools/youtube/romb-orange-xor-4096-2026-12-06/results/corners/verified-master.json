@@ -1,0 +1,17 @@
+{
+  "file": "romb-orange-xor-corners-even-0002-4096-rgb-lossless.mov",
+  "dimensions": [
+    3076,
+    1080
+  ],
+  "codec": "png",
+  "pixelFormat": "rgb24",
+  "audio": {
+    "codec": "pcm_s16le",
+    "sampleRate": 48000,
+    "channels": 2
+  },
+  "bytes": 481237743,
+  "sha256": "93641f9383111b2cf2ac8d6ae347e1ced86716ce6565ac17c3d68ce3dfe93bc6",
+  "pixelVerification": "all decoded RGBA frame SHA-256 values match the source raster"
+}

@@ -1,0 +1,17 @@
+{
+  "file": "romb-orange-xor-even-0002-4096-rgb-lossless.mov",
+  "dimensions": [
+    2048,
+    1080
+  ],
+  "codec": "png",
+  "pixelFormat": "rgb24",
+  "audio": {
+    "codec": "pcm_s16le",
+    "sampleRate": 48000,
+    "channels": 2
+  },
+  "bytes": 597884345,
+  "sha256": "50a2654fd264d6f701cddab8035f29e4034d5448f518dfecb4cedfe69867c872",
+  "pixelVerification": "all decoded RGBA frame SHA-256 values match the source raster"
+}

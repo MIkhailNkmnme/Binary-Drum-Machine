@@ -1,0 +1,84 @@
+{
+  "mode": "xor",
+  "engineCommit": "a94fae4b0993d3751f6346054ec0eeed00006ab8",
+  "engineSha256": "af616ece274a0d14841900e9f08a17fc18e906014de837ec3276e92ab3ccc37c",
+  "firstFrame": 2,
+  "lastFrame": 4096,
+  "step": 2,
+  "frames": 2048,
+  "fpsRational": "2000/293",
+  "millisecondsPerFrame": 146.5,
+  "seconds": 300.032,
+  "source": "plain-scene.json",
+  "slowdown": 1,
+  "native": [
+    2047,
+    1024
+  ],
+  "output": [
+    2048,
+    1080
+  ],
+  "crop": {
+    "left": 1024,
+    "right": 3071,
+    "top": 0,
+    "bottom": 1024
+  },
+  "field": [
+    4096,
+    1024
+  ],
+  "bitPalette": [
+    "#ffffff",
+    "#000000"
+  ],
+  "patternPalette": [
+    "#fd8300",
+    "#1a1e1b"
+  ],
+  "axisColor": "#ba1310",
+  "mask": "For row y keep columns center-y through center+y at 1:1",
+  "sampling": "1024 fixed points inside the native triangle, in eight height bands",
+  "codec": "PNG RGB24 in MOV",
+  "samples": [
+    {
+      "frame": 2,
+      "file": "frame-0002.png",
+      "rgbaSha256": "0754a9d707718d4d4043822408917278c54dd68c9189f2734425524bdd6a9bbf"
+    },
+    {
+      "frame": 4,
+      "file": "frame-0004.png",
+      "rgbaSha256": "6994dd4bb34bc8b8f7c2bc51e01c9f8b3694cbf179da964ee1f3d5b931012dd7"
+    },
+    {
+      "frame": 26,
+      "file": "frame-0026.png",
+      "rgbaSha256": "ef56c462d07a01caade1f71a0cba3657207d367d86697a6be56f92d479c2beaf"
+    },
+    {
+      "frame": 36,
+      "file": "frame-0036.png",
+      "rgbaSha256": "1bd6568c16e3ad5c2556e732355d81ca12063b26c2766ece444723ecf34e740f"
+    },
+    {
+      "frame": 38,
+      "file": "frame-0038.png",
+      "rgbaSha256": "b27668bafe5d8f3c4dc9df6ee8c5c80c86870276bfd8403a3cc047590bc94156"
+    },
+    {
+      "frame": 2048,
+      "file": "frame-2048.png",
+      "rgbaSha256": "a6065c0bac0202283248a2c99a9c65e51957cd3be94297fe5fdbda396906e86e"
+    },
+    {
+      "frame": 4096,
+      "file": "frame-4096.png",
+      "rgbaSha256": "e45919a1268b2d24dc8c538a477b88386c522bd4d8bc2332e670bccf68630fc8"
+    }
+  ],
+  "sizeBytes": 540251134,
+  "secondsElapsed": 1565.831,
+  "resumedPrefixFrames": 0
+}

@@ -1,0 +1,84 @@
+{
+  "mode": "xor",
+  "engineCommit": "a94fae4b0993d3751f6346054ec0eeed00006ab8",
+  "engineSha256": "af616ece274a0d14841900e9f08a17fc18e906014de837ec3276e92ab3ccc37c",
+  "firstFrame": 2,
+  "lastFrame": 4096,
+  "step": 2,
+  "frames": 2048,
+  "fpsRational": "2000/293",
+  "millisecondsPerFrame": 146.5,
+  "seconds": 300.032,
+  "source": "corners-scene.json",
+  "slowdown": 1,
+  "native": [
+    3076,
+    1024
+  ],
+  "output": [
+    3076,
+    1080
+  ],
+  "crop": {
+    "left": 1024,
+    "right": 3071,
+    "top": 0,
+    "bottom": 1024
+  },
+  "field": [
+    4096,
+    1024
+  ],
+  "bitPalette": [
+    "#ffffff",
+    "#000000"
+  ],
+  "patternPalette": [
+    "#fd8300",
+    "#1a1e1b"
+  ],
+  "axisColor": "#ba1310",
+  "mask": "Native three-column mosaic from the initial central rectangle",
+  "sampling": "1024 fixed points inside the native triangle, in eight height bands",
+  "codec": "PNG RGB24 in MOV",
+  "samples": [
+    {
+      "frame": 2,
+      "file": "frame-0002.png",
+      "rgbaSha256": "c927eeb0ce92583af2779c1ac34bd19a4b8d3642d744c5d3038fb75d40813e98"
+    },
+    {
+      "frame": 4,
+      "file": "frame-0004.png",
+      "rgbaSha256": "2b603de92c8d4f09e936dbb05b968b3f2453d37c0b03232f28cf26a66a033061"
+    },
+    {
+      "frame": 26,
+      "file": "frame-0026.png",
+      "rgbaSha256": "c80bf8dd1c04a1c26f7be4c707e90cb40d024b78d5eb1e6b3bfd4d58fc505ac7"
+    },
+    {
+      "frame": 36,
+      "file": "frame-0036.png",
+      "rgbaSha256": "ff2001c01ecc9b9209e4be651c9c2f1abeb5cdca56e9aaa0ba5a78e03ffa26bf"
+    },
+    {
+      "frame": 38,
+      "file": "frame-0038.png",
+      "rgbaSha256": "ab145eb2c912fc9551bf18818ed45fa1d8d9cbfbe8913caaa5feac8dfcb7705d"
+    },
+    {
+      "frame": 2048,
+      "file": "frame-2048.png",
+      "rgbaSha256": "bc288392604ee1059884349448ce9ead0ef551daef9cf153aea6ee317c0d7f7e"
+    },
+    {
+      "frame": 4096,
+      "file": "frame-4096.png",
+      "rgbaSha256": "a6a90b0b7ca89f2fba7c69465917e7abf7647f9b58ead86690e634fa0ff746ce"
+    }
+  ],
+  "sizeBytes": 423603688,
+  "secondsElapsed": 1565.827,
+  "resumedPrefixFrames": 0
+}
