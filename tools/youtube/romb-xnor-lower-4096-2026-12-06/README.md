@@ -6,6 +6,18 @@
 
 Выбран один цикл, кадры 1–3072, 12 кадров/с, 4:16. Мастер PNG RGB24 в MOV. Запись показывает поле и две верхние фазы на неподвижном фоне.
 
+## Просмотр в браузере
+
+[Открыть плеер](https://1001100.online/tools/youtube/romb-xnor-lower-4096-2026-12-06/watch.html). Копия H.264 в MP4, 12 кадров/с, без аудио. К исходным 2057 столбцам добавлен один пиксель фона справа для чётной ширины. Кадр сохраняет масштаб, а кодирование YUV 4:2:0 меняет значения пикселей. Для побитовой сверки используется мастер MOV.
+
+```sh
+ffmpeg -i romb-xnor-0001-3072-rgb-lossless.mov -map 0:v:0 -an \
+  -vf "pad=2058:1024:0:0:color=0x0b1620,scale=out_color_matrix=bt709,format=yuv420p" \
+  -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
+  -c:v libx264 -preset veryfast -crf 18 -maxrate 8M -bufsize 16M \
+  -movflags +faststart romb-xnor-0001-3072-watch.mp4
+```
+
 ## Воспроизвести рендер
 
 Нужны Node.js, зависимости из [package-lock.json предыдущего выпуска](../romb-center-4096-2026-12-06/package-lock.json), Python, FFmpeg и ffprobe. Движок закреплён по коммиту `af12a835`.
