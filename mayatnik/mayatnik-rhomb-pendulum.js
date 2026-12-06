@@ -236,7 +236,7 @@
   let sequenceSearch;
   const sequenceInks = new Uint32Array(new Uint8Array([188,140,0,255,255,223,58,255,229,183,22,255,255,245,157,255]).buffer);
   let axisSearch = {minimum:16,kinds:7,directions:7};
-  let cornerSourceImage, cornerSourceWords, cornerSourceSamples;
+  let cornerSourceImage, cornerSourceWords, cornerSourceSamples, reflectedCornerRaster;
   const axisPattern = 3, adjacentPattern = 4;
   let patternThirdMode = false, patternFourthMode = false;
   const patternArea = byId("romb-pattern-area");
@@ -4753,6 +4753,7 @@
     const wholeSingle = liveRhombStudy(), cornersStudy = liveCornersDownStudy(selectedScale);
     const wholePair = !cornersStudy && liveTriangleCorners();
     const wholeStudy = wholeSingle || cornersStudy;
+    const rhombLayout = liveCornerRhombs();
     const fullHeight = layoutFieldHeight(bounds, selectedScale);
     if (shared && Number.isFinite(shared.scrollTop) && shared.scrollTop >= 0) window.scrollTo(0, shared.scrollTop);
     const rect = canvas.getBoundingClientRect();
@@ -4770,7 +4771,7 @@
     }
     canvas.classList.toggle("romb-zoomed", !wholeStudy && (viewWidth * cssScale > rect.width + 0.5 ||
       viewHeight * cssScale > (fullHeight ? Math.min(innerHeight, rect.height) : rect.height) + 0.5));
-    if (wholeStudy && fieldStage.dataset.scrollSide) delete fieldStage.dataset.scrollSide;
+    if ((wholeStudy || rhombLayout) && fieldStage.dataset.scrollSide) delete fieldStage.dataset.scrollSide;
 
     const w = Math.max(1, Math.round(rect.width * ratio));
     const h = Math.max(1, Math.round(rect.height * ratio));
@@ -4830,7 +4831,8 @@
     triangleViewport = {x, y, scale, width: w, height: h};
     paintTriangleLayer(context);
     const phases = options.cornerPhases && !view.gifCrop.enabled;
-    const phaseGeometry = {width:w, height:h, scale, bounds, x, y, wholeSingle, wholePair, cornersStudy};
+    const phaseGeometry = {width:w, height:h, scale, bounds, x, y, wholeSingle, wholePair, cornersStudy,
+      mirrorRhombCrop:rhombLayout && !wholeSingle};
     if (phases && !cornersStudy && !options.cornerGrid && !options.cornerRhombs && window.MayatnikRhombZenLayout?.mountFloating) {
       paintCornerCopies(phaseGeometry, marks, rect);
     } else {
@@ -5656,9 +5658,13 @@
     return fixedTriangleCornerPhases() && options.cornerRhombBlend!=="xnor";
   }
 
-  function liveRhombStudy() {
+  function liveCornerRhombs() {
     return options.cornerPhases && options.cornerRhombs && !view.gifCrop.enabled &&
-      selectedAssembly!=="four" && !isolatedAssembly() && singleCornerRhomb();
+      selectedAssembly!=="four" && !isolatedAssembly();
+  }
+
+  function liveRhombStudy() {
+    return liveCornerRhombs() && singleCornerRhomb();
   }
 
   function liveTriangleCorners() {
@@ -5726,7 +5732,25 @@
     const blend=mixed && sourceBits ? {mode:options.cornerRhombBlend,bits:sourceBits,zero:screenInk(colorWords[0],false,0),one:screenInk(colorWords[1],false,1)} : null;
     const layout=geometry.cornersStudy ? "corners-down-study" :
       wholeSingle ? "rhomb-study" : single ? "single-rhomb" : options.cornerRhombs ? "rhombs" : options.cornerGrid;
-    return window.MayatnikRhombCornerPhases.compose(output,width,height,cornerSourceWords,sw,sh,left,top,layout,blend);
+    let reflected = null;
+    if (geometry.mirrorRhombCrop) {
+      const fullLeft = Math.floor(fieldBounds.left);
+      const fullTileWidth = Math.ceil((Math.ceil(fieldBounds.right) - fullLeft) / 2);
+      const tileWidth = Math.ceil(sw / 2);
+      // Each phase pair rotates on the complete two-cell lattice. Reflect the
+      // sampling window on that lattice, keeping its column parity and width.
+      const reflectedLeft = 2 * (fullLeft + fullTileWidth - tileWidth) - left;
+      if (reflectedLeft !== left) {
+        if (reflectedCornerRaster?.width !== sw || reflectedCornerRaster.height !== sh) {
+          reflectedCornerRaster = {width:sw, height:sh, words:new Uint32Array(sw*sh), samples:createFlatSamples(sw,true)};
+        }
+        const reflectedBounds = {left:reflectedLeft, top, right:reflectedLeft+sw, bottom};
+        const {words, samples} = reflectedCornerRaster;
+        paintFieldColors(fieldRaster(-reflectedLeft,-top,1,reflectedBounds),1,sw,sh,marks,words,samples);
+        reflected = {words, bits:mixed ? paintBitPlanes.get(words) : null};
+      }
+    }
+    return window.MayatnikRhombCornerPhases.compose(output,width,height,cornerSourceWords,sw,sh,left,top,layout,blend,reflected);
   }
 
   function paintFieldGuides(context, x, y, scale, ratio, styles, painter = patternPainter) {
@@ -8350,7 +8374,7 @@
   }
 
   function paintScrollSide(event) {
-    const side = event.pointerType === "touch" ? "" : scrollSideAt(event.clientX);
+    const side = event.pointerType === "touch" || liveCornerRhombs() ? "" : scrollSideAt(event.clientX);
     if (fieldStage.dataset.scrollSide !== side) fieldStage.dataset.scrollSide = side;
   }
 

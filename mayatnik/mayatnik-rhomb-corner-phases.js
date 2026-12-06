@@ -1,4 +1,4 @@
-/* Four parity phases of a native raster; nearest-neighbor fit, no averaging. v0.008 */
+/* Four parity phases of a native raster; nearest-neighbor fit, no averaging. v0.009 */
 (() => {
   "use strict";
   let studyRaster, cornersDownRaster;
@@ -32,7 +32,7 @@
     return {x:left,y:top,width:croppedWidth,height:croppedHeight};
   }
 
-  function compose(output, width, height, source, sourceWidth, sourceHeight, originX=0, originY=0, grid=false, blend=null) {
+  function compose(output, width, height, source, sourceWidth, sourceHeight, originX=0, originY=0, grid=false, blend=null, reflected=null) {
     if (sourceWidth<2 || sourceHeight<2) return [];
     if (grid==="rhomb-study") {
       if (width<1 || height<2) return [];
@@ -46,7 +46,7 @@
     if (width<24 || height<24) return [];
     if(output.buffer===source.buffer) source=source.slice();
     if(grid === "rhombs" || grid === "single-rhomb") {
-      return composeRhombs(output,width,height,source,sourceWidth,sourceHeight,originX,originY,blend,grid==="single-rhomb");
+      return composeRhombs(output,width,height,source,sourceWidth,sourceHeight,originX,originY,blend,grid==="single-rhomb",reflected);
     }
     if(grid) output.fill(0xff16110e);
     const cellWidth = Math.floor(width / 2), cellHeight = Math.floor(height / 2);
@@ -74,7 +74,7 @@
     }
     return grid ? [{x:0,y:0,width,height}] : rectangles;
   }
-  function composeRhombs(output,width,height,source,sourceWidth,sourceHeight,originX,originY,blend,single) {
+  function composeRhombs(output,width,height,source,sourceWidth,sourceHeight,originX,originY,blend,single,reflected) {
     const background=single ? 0 : 0xff16110e;
     output.fill(background);
     // The same virtual tile bounds keep all four phases on one sampling lattice.
@@ -90,15 +90,17 @@
       // Diagonals of the old 2x2: 00+11, then 10+01.
       const phaseX=half ? 1-pair : pair,phaseY=half;
       const dx=((phaseX-originX)%2+2)%2,dy=((phaseY-originY)%2+2)%2;
+      const phaseSource=half && reflected ? reflected.words : source;
+      const phaseBits=half && reflected ? reflected.bits : blend?.bits;
       const left=single ? startX : startX+(pair && mixed ? 2 : pair)*(w+gap);
       for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
         const sx=dx+2*Math.floor((x+.5)*tileWidth/w),sy=dy+2*Math.floor((y+.5)*tileHeight/h);
-        const ink=sx<sourceWidth && sy<sourceHeight ? source[sy*sourceWidth+sx] || background : background;
+        const ink=sx<sourceWidth && sy<sourceHeight ? phaseSource[sy*sourceWidth+sx] || background : background;
         // Bottom partners rotate 180 degrees and meet the upper base directly.
         const tx=half ? left+w-1-x : left+x,ty=half ? top+2*h-1-y : top+y;
         output[ty*width+tx]=ink;
         if(masks && sx<sourceWidth && sy<sourceHeight) {
-          const bit=blend.bits[sy*sourceWidth+sx];
+          const bit=phaseBits?.[sy*sourceWidth+sx];
           masks[pair][(ty-top)*w+tx-left]=bit===0 || bit===1 ? bit : -1;
         }
       }
