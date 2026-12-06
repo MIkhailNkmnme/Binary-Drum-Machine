@@ -1,0 +1,44 @@
+{
+  "frames": 2048,
+  "sourceFrameRange": [
+    2,
+    4096,
+    2
+  ],
+  "fps": 6,
+  "seconds": 341.3333333333333,
+  "master": {
+    "file": "romb-red-xor-even-0002-4096-rgb-lossless.mov",
+    "dimensions": [
+      2048,
+      1080
+    ],
+    "codec": "png",
+    "pixelFormat": "rgb24",
+    "audio": {
+      "codec": "pcm_s16le",
+      "sampleRate": 48000,
+      "channels": 2
+    },
+    "bytes": 868450718,
+    "sha256": "6b788df191ab29110904930b867a392e96cf41a6f3e6617fdf798f64813b25f6",
+    "pixelVerification": "all decoded RGBA frame SHA-256 values match the source raster"
+  },
+  "youtube": {
+    "file": "romb-red-xor-even-0002-4096-4k.mp4",
+    "dimensions": [
+      4096,
+      2160
+    ],
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "audio": {
+      "codec": "aac",
+      "sampleRate": 48000,
+      "channels": 2
+    },
+    "bytes": 2250647747,
+    "sha256": "9f71eb4375d4c3a793ed492b80873fd1632c9249a62aaf10d9470567c3c1a5cb",
+    "fullDecode": "success"
+  }
+}
