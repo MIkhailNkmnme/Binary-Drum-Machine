@@ -301,7 +301,7 @@
     transitionPalette: ["#ffe900", "#121414"], patternPalette: ["#ff0000", "#1a1e1b"]};
   const pairwiseLowerByDefault = !inline && !hubFour && !hubScene;
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
-    markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, fillHoles: false, fillBetween: false, showFrameInfo: false,
+    markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, fillHoles: false, fillBetween: false, fillBetweenFour: false, showFrameInfo: false,
     patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, searchAxes: false, cornerPhases: false, cornerGrid: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: false,
     lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
@@ -352,9 +352,11 @@
   const swatch = document.createElement("canvas").getContext("2d", {willReadFrequently: true});
   const areaFillButton = byId("romb-area-fill"), areaFillMin = byId("romb-area-fill-min"), areaFillPalette = byId("romb-area-fill-palette");
   const areaFillPainter = window.MayatnikRhombAreaFill?.create();
+  const sideGapPainter = window.MayatnikRhombAreaFill?.createSideGaps?.();
   const emptyFills = [
     {key:"fillHoles", button:byId("romb-fill-holes"), painter:window.MayatnikRhombAreaFill?.createHoles?.()},
-    {key:"fillBetween", button:byId("romb-fill-between"), painter:window.MayatnikRhombAreaFill?.createSideGaps?.()}
+    {key:"fillBetween", button:byId("romb-fill-between"), painter:sideGapPainter, opposite:"fillBetweenFour"},
+    {key:"fillBetweenFour", button:byId("romb-fill-between-four"), painter:sideGapPainter, opposite:"fillBetween"}
   ];
   let areaFillThreshold = 16, areaFillPaletteKey, areaFillInks;
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -710,7 +712,8 @@
     updateSpeed();
     for (const key of Object.keys(options)) if (typeof saved[key] === "boolean") options[key] = saved[key];
     options.fillHoles = saved.fillHoles === true;
-    options.fillBetween = saved.fillBetween === true;
+    options.fillBetweenFour = saved.fillBetweenFour === true;
+    options.fillBetween = saved.fillBetween === true && !options.fillBetweenFour;
     options.buildMode = ["xor", "xnor", "or", "and"].includes(saved.buildMode) ? saved.buildMode
       : saved.buildAnd === true ? "and" : "xor";
     options.triangleOnly = !hubFour && saved.triangleOnly === true;
@@ -3195,12 +3198,12 @@
   }
 
   function emptyFillLayers() {
-    if (!options.fillHoles && !options.fillBetween) return null;
+    if (!options.fillHoles && !options.fillBetween && !options.fillBetweenFour) return null;
     const layers = [], bounds = fieldColumns();
     for (const {key, button, painter} of emptyFills) {
       if (!options[key] || !painter) continue;
       try {
-        layers.push(painter.update(field, frame, bounds, cycle?.lap ?? 0));
+        layers.push(painter.update(field, frame, bounds, cycle?.lap ?? 0, key === "fillBetweenFour"));
       } catch (error) {
         if (!(error instanceof RangeError) || assemblyFormat || liveRecorder?.active) throw error;
         options[key] = false;
@@ -7200,7 +7203,7 @@
   }
 
   function validateFrameSettings(settings) {
-    if (settings) settings = {fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, ...settings};
+    if (settings) settings = {fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !validFraction(settings.widthFraction) || !validFraction(settings.heightFraction) ||
@@ -9332,9 +9335,10 @@
     options.showFrameInfo = !options.showFrameInfo;
     syncEdgeButtons(); save(); redraw();
   });
-  for (const {key, button, painter} of emptyFills) {
+  for (const {key, button, painter, opposite} of emptyFills) {
     button?.addEventListener("click", () => {
       options[key] = !options[key];
+      if (opposite) options[opposite] = false;
       painter?.clear();
       byId("romb-empty-fill-status").hidden = true;
       syncEdgeButtons(); save(); redraw();

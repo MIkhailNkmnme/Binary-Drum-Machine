@@ -1,4 +1,4 @@
-/* Ромб · области одинаковых битов и пустоты v0.006 */
+/* Ромб · области одинаковых битов и пустоты v0.007 */
 (() => {
   'use strict';
   const palettes = {
@@ -164,10 +164,10 @@
   function emptyCellPainter(ArrayType, mark) {
     let labels = new ArrayType(0), columns = new Int32Array(0), previous, result;
     function clear() { previous = result = null; }
-    function update(field, frame, bounds, lap = 0) {
+    function update(field, frame, bounds, lap = 0, fourSides = false) {
       const {start, end, origin} = bounds, {W, H, val} = field;
       const stride = end - start, count = stride * H;
-      const key = [frame, lap, start, end, origin, bounds.rowOrigin ?? 0, W, H].join('/');
+      const key = [frame, lap, start, end, origin, bounds.rowOrigin ?? 0, W, H, fourSides].join('/');
       if (previous?.field === field && previous.val === val && previous.key === key) return result;
       if (!Number.isSafeInteger(count) || count < 0 || count > 0x7fffffff) throw new RangeError('Область слишком велика для разметки пустот.');
       clear();
@@ -179,7 +179,7 @@
         const row = Math.floor(index / stride);
         return val[row * W + columns[index - row * stride]];
       };
-      mark(labels, stride, H, bitAt);
+      mark(labels, stride, H, bitAt, fourSides);
       const plane = labels;
       result = {at(row, col) {
         if (row < 0 || row >= H || col < start || col >= end) return -1;
@@ -229,8 +229,15 @@
     }
   }
 
-  function markSideGaps(labels, stride, height, bitAt) {
-    function scan(first, step, length) {
+  function markSideGaps(labels, stride, height, bitAt, fourSides) {
+    // In four-sided mode a horizontal match is provisional (negative);
+    // only a matching vertical gap can turn it into a visible shade.
+    const markRow = fourSides ? (_, shade) => -shade : (_, shade) => shade;
+    const markColumn = fourSides
+      ? (row, shade) => row === -shade ? shade : 0
+      : (row, shade) => row && row !== shade ? -1 : shade;
+
+    function scan(first, step, length, match) {
       let previousBit = -1, gap = -1;
       for (let offset = 0; offset < length; offset++) {
         const index = first + offset * step, bit = bitAt(index);
@@ -241,15 +248,15 @@
         if (gap >= 0 && bit === previousBit) {
           const shade = bit + 1;
           for (let cell = gap; cell < index; cell += step) {
-            labels[cell] = labels[cell] && labels[cell] !== shade ? -1 : shade;
+            labels[cell] = match(labels[cell], shade);
           }
         }
         previousBit = bit;
         gap = -1;
       }
     }
-    for (let row = 0; row < height; row++) scan(row * stride, 1, stride);
-    for (let col = 0; col < stride; col++) scan(col, stride, height);
+    for (let row = 0; row < height; row++) scan(row * stride, 1, stride, markRow);
+    for (let col = 0; col < stride; col++) scan(col, stride, height, markColumn);
   }
 
   const createHoles = () => emptyCellPainter(Int32Array, markHoles);
