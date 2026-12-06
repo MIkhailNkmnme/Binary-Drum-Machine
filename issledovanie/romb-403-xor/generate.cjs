@@ -246,12 +246,22 @@ for (const [line, bits] of lineSamples) {
   construction.images[filename] = {...writePng(filename, pixels, enlargedWidth, enlargedHeight), line, cells: countCells(bits)};
 }
 
-const single = new Uint32Array(tileWidth * height);
 const slotX = 2 * tileStride;
-for (let y = 0; y < height; y++) {
-  const start = y * width + slotX;
-  single.set(words.subarray(start, start + tileWidth), y * tileWidth);
+// Keep the occupied envelopes of both halves in their original order and scale.
+const keptRowRanges = [[0, 256], [768, 1024]];
+const singleHeight = keptRowRanges.reduce((rows, [start, end]) => rows + end - start, 0);
+const single = new Uint32Array(tileWidth * singleHeight);
+let destinationRow = 0, shownBits = 0;
+for (const [top, bottom] of keptRowRanges) for (let y = top; y < bottom; y++, destinationRow++) {
+  for (let x = 0; x < tileWidth; x++) {
+    const pixel = words[y * width + slotX + x];
+    if (pixel === background) continue;
+    single[destinationRow * tileWidth + x] = pixel;
+    shownBits++;
+  }
 }
+if (shownBits !== visibleRight) throw new Error('The cropped rows removed occupied pixels from the right rhomb.');
 const singleFilename = 'construction/single-rhomb.png';
-construction.images[singleFilename] = {...writePng(singleFilename, single, tileWidth, height), frame: frame.frame, slotX};
+construction.images[singleFilename] = {...writePng(singleFilename, single, tileWidth, singleHeight),
+  frame: frame.frame, slotX, keptRowRanges, removedEmptyRows: height - singleHeight, shownBits, transparentBackground: true};
 fs.writeFileSync(path.join(output, 'construction.json'), JSON.stringify(construction, null, 2) + '\n');

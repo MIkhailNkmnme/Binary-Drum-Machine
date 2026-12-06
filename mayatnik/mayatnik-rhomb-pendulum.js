@@ -2732,15 +2732,23 @@
     }
     const preview=recordingPhasePreview,marks=livePatternMarks();
     const geometry={width,height,scale:1,bounds:area,x:-area.left,y:-area.top};
+    const fullLayout=fullPhaseLayout();
     const savedStrobe=strobeRendering;
     let rectangles;
     try {
       strobeRendering=strobeActive() && strobe.inverted;
       paintFieldColors(fieldRaster(geometry.x,geometry.y,1,area),1,width,height,marks,preview.words,preview.samples);
-      rectangles=composeCornerPhases(preview.words,geometry,marks);
+      let source=preview.words;
+      if (!fullLayout) {
+        preview.sourceWords ??= new Uint32Array(preview.words.length);
+        preview.sourceWords.set(preview.words);
+        preview.words.fill(0);
+        source=preview.sourceWords;
+      }
+      rectangles=composeCornerPhases(preview.words,geometry,marks,source);
     } finally {strobeRendering=savedStrobe;}
     preview.context.putImageData(preview.image,0,0);
-    if (fullPhaseLayout()) {
+    if (fullLayout) {
       for (const box of rectangles) context.drawImage(preview.surface, box.x, box.y, box.width, box.height,
         box.x, box.y, box.width, box.height);
       return;
@@ -3865,12 +3873,18 @@
   function paintCornerCopies(geometry, marks, rect) {
     const {width, height, scale, x, y} = geometry;
     if (cornerCopyImage?.width !== width || cornerCopyImage?.height !== height) cornerCopyImage = new ImageData(width, height);
-    const rectangles = composeCornerPhases(new Uint32Array(cornerCopyImage.data.buffer), geometry, marks, words);
+    const copies = new Uint32Array(cornerCopyImage.data.buffer);
+    copies.fill(0);
+    const rectangles = composeCornerPhases(copies, geometry, marks, words);
     const frameRect = fieldScreenRect(rect, x, y, width, height, scale);
     const stage = fieldStage.getBoundingClientRect();
     const ratio = devicePixelRatio || 1;
     for (const [index, box] of rectangles.entries()) {
       let item = cornerCopies[index];
+      if (!box.width || !box.height) {
+        hideCornerCopy(item);
+        continue;
+      }
       if (!item) {
         const button = document.createElement("button"), preview = document.createElement("canvas");
         button.type = "button";
@@ -3900,12 +3914,15 @@
     hideCornerCopies(rectangles.length);
   }
 
+  function hideCornerCopy(item) {
+    if (!item || item.button.hidden) return;
+    item.placement.cancel();
+    item.button.hidden = true;
+  }
+
   function hideCornerCopies(start = 0) {
     for (let index = start; index < cornerCopies.length; index++) {
-      const {button, placement} = cornerCopies[index];
-      if (button.hidden) continue;
-      placement.cancel();
-      button.hidden = true;
+      hideCornerCopy(cornerCopies[index]);
     }
   }
 
@@ -5441,8 +5458,19 @@
     }
   }
 
+  function singleCornerRhomb() {
+    // With a fixed base and even depth, both starting corners are on the odd
+    // checkerboard. Only phases (1,0) and (0,1) can contain triangle bits.
+    return !hubScene && !hubFour && !fractalActive() && !isHorizontal() && !isVertical() &&
+      options.triangleOnly && triangleSide()==="both" && !options.square &&
+      options.vertexRoute==="lower" && !options.vertexAntistep && !options.vertexBothSides &&
+      !openFieldWidth && !openFieldHeight && !options.joinLeft && !options.joinRight &&
+      depth%2===0 && field.W===2*depth-1 && field.H===field.W && options.buildMode==="xnor" &&
+      options.cornerRhombBlend!=="xnor";
+  }
+
   function rhombBlendActive() {
-    return options.cornerPhases && options.cornerRhombs && options.cornerRhombBlend!=="off";
+    return options.cornerPhases && options.cornerRhombs && options.cornerRhombBlend!=="off" && !singleCornerRhomb();
   }
 
   function fullPhaseLayout() {
@@ -5452,10 +5480,11 @@
   function composeCornerPhases(output, geometry, marks, source = output) {
     const {width,height,scale,bounds,x,y}=geometry;
     const native=scale===1 && Number.isInteger(x) && Number.isInteger(y);
+    const single=options.cornerRhombs && singleCornerRhomb();
     const mixed=rhombBlendActive(),inputBits=mixed ? paintBitPlanes.get(source) ?? paintBitPlanes.get(output) : null;
     let sourceBits=null;
     if(native && options.cornerGrid && !options.cornerRhombs) {
-      return window.MayatnikRhombCornerPhases.compose(output,width,height,source,width,height,-x,-y,options.cornerRhombs ? "rhombs" : options.cornerGrid);
+      return window.MayatnikRhombCornerPhases.compose(output,width,height,source,width,height,-x,-y,true);
     }
     // Join the triangles themselves, without copying viewport letterboxing into
     // each half; recording crops and the visible field intersection still apply.
@@ -5463,7 +5492,7 @@
     const left=Math.max(Math.floor(bounds.left),Math.floor(fieldBounds.left),Math.floor(-x/scale));
     const top=Math.max(Math.floor(bounds.top),Math.floor(fieldBounds.top),Math.floor(-y/scale));
     const right=Math.min(Math.ceil(bounds.right),Math.ceil(fieldBounds.right),Math.ceil((width-x)/scale));
-    const bottom=Math.min(Math.ceil(bounds.bottom),Math.ceil(fieldBounds.bottom),Math.ceil((height-y)/scale));
+    const bottom=Math.min(Math.ceil(bounds.bottom),single ? depth : Math.ceil(fieldBounds.bottom),Math.ceil((height-y)/scale));
     const sw=right-left,sh=bottom-top;
     if(sw<2 || sh<2) return [];
     if(!cornerSourceImage || cornerSourceImage.width!==sw || cornerSourceImage.height!==sh) {
@@ -5486,7 +5515,8 @@
       if(mixed) sourceBits=paintBitPlanes.get(cornerSourceWords);
     }
     const blend=mixed && sourceBits ? {mode:options.cornerRhombBlend,bits:sourceBits,zero:screenInk(colorWords[0],false,0),one:screenInk(colorWords[1],false,1)} : null;
-    return window.MayatnikRhombCornerPhases.compose(output,width,height,cornerSourceWords,sw,sh,left,top,options.cornerRhombs ? "rhombs" : options.cornerGrid,blend);
+    const layout=single ? "single-rhomb" : options.cornerRhombs ? "rhombs" : options.cornerGrid;
+    return window.MayatnikRhombCornerPhases.compose(output,width,height,cornerSourceWords,sw,sh,left,top,layout,blend);
   }
 
   function paintFieldGuides(context, x, y, scale, ratio, styles, painter = patternPainter) {

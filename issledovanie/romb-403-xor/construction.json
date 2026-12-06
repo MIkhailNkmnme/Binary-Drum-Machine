@@ -170,10 +170,23 @@
     },
     "construction/single-rhomb.png": {
       "width": 512,
-      "height": 1024,
-      "sha256": "c99b6eb9437ec5e23352202edff66abb092b15c366eb4d7aa31d3e366b0f09a3",
+      "height": 512,
+      "sha256": "fcb2085518582a0011680d7ad0d74224bbd6fe30507ef1ddfb2be43e07e2de99",
       "frame": 403,
-      "slotX": 1028
+      "slotX": 1028,
+      "keptRowRanges": [
+        [
+          0,
+          256
+        ],
+        [
+          768,
+          1024
+        ]
+      ],
+      "removedEmptyRows": 512,
+      "shownBits": 131328,
+      "transparentBackground": true
     }
   }
 }
