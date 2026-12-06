@@ -1,7 +1,7 @@
-/* Four parity phases of a native raster; nearest-neighbor fit, no averaging. v0.007 */
+/* Four parity phases of a native raster; nearest-neighbor fit, no averaging. v0.008 */
 (() => {
   "use strict";
-  let studyRaster;
+  let studyRaster, cornersDownRaster;
 
   function cornerSize(sampleSize, outputSize, far, clip) {
     return clip ? Math.min(sampleSize, Math.floor((outputSize + Number(!far)) / 2)) : sampleSize;
@@ -37,6 +37,11 @@
     if (grid==="rhomb-study") {
       if (width<1 || height<2) return [];
       return composeRhombStudy(output,width,height,source,sourceWidth,sourceHeight,originX,originY);
+    }
+    if (grid==="corners-down-study") {
+      if (width<1 || height<1) return [];
+      if (output.buffer===source.buffer) source=source.slice();
+      return composeCornersDownStudy(output,width,height,source,sourceWidth,sourceHeight);
     }
     if (width<24 || height<24) return [];
     if(output.buffer===source.buffer) source=source.slice();
@@ -160,5 +165,95 @@
     return [{x:0,y:0,width,height}];
   }
 
-  window.MayatnikRhombCornerPhases={compose,cornerSize,rhombStudyLayout};
+  function cornersDownStudyLayout(sourceWidth, sourceHeight) {
+    const gap=1, apex=Math.floor((sourceWidth-1)/2);
+    const parents=[[1,0],[0,1]].map(([phaseX,phaseY])=>({phaseX,phaseY,
+      width:Math.ceil((sourceWidth-phaseX)/2),height:Math.ceil((sourceHeight-phaseY)/2)}));
+    const children=parents.map(parent=>{
+      // Include the downward tip, even when its coordinates have odd parity.
+      const phaseX=Math.floor((parent.width-1)/2)%2, phaseY=(parent.height-1)%2;
+      return {phaseX,phaseY,width:Math.ceil((parent.width-phaseX)/2),height:Math.ceil((parent.height-phaseY)/2)};
+    });
+    const left=apex-gap-parents[0].width, right=apex+gap+1;
+    const start=Math.min(left,0), end=Math.max(sourceWidth,right+parents[1].width);
+    const childRows=Math.max(...children.map(child=>child.height));
+    const main={x:-start,y:childRows+gap,width:sourceWidth,height:sourceHeight};
+    for (const [index, x] of [left,right].entries()) {
+      const parent=parents[index], child=children[index];
+      parent.x=x-start;
+      parent.y=main.y;
+      child.x=parent.x+Math.floor((parent.width-child.width)/2);
+      child.y=childRows-child.height;
+    }
+    return {width:end-start,height:main.y+sourceHeight,main,parents,children};
+  }
+
+  function composeCornersDownStudy(output,width,height,source,sourceWidth,sourceHeight) {
+    const layout=cornersDownStudyLayout(sourceWidth,sourceHeight);
+    const {main,parents,children}=layout;
+    const stride=layout.width;
+    if (cornersDownRaster?.length!==stride*layout.height) cornersDownRaster=new Uint32Array(stride*layout.height);
+    cornersDownRaster.fill(0);
+    for (let y=0; y<main.height; y++) {
+      const row=source.subarray(y*sourceWidth,(y+1)*sourceWidth);
+      cornersDownRaster.set(row,(main.y+y)*stride+main.x);
+    }
+    function paintPhase(parent, slot, step, offsetX, offsetY) {
+      for (let y=0; y<slot.height; y++) {
+        const sy=2*(parent.height-1-offsetY-y*step)+parent.phaseY;
+        const destination=(slot.y+y)*stride+slot.x;
+        for (let x=0; x<slot.width; x++) {
+          const sx=2*(parent.width-1-offsetX-x*step)+parent.phaseX;
+          const ink=source[sy*sourceWidth+sx];
+          if (ink>>>24) cornersDownRaster[destination+x]=ink;
+        }
+      }
+    }
+    for (const [index,parent] of parents.entries()) {
+      paintPhase(parent,parent,1,0,0);
+      const child=children[index];
+      paintPhase(parent,child,2,child.phaseX,child.phaseY);
+    }
+
+    const fit=Math.min(width/stride,height/layout.height,1);
+    const w=Math.max(1,Math.floor(stride*fit)), h=Math.max(1,Math.floor(layout.height*fit));
+    const left=Math.floor((width-w)/2), top=Math.floor((height-h)/2);
+    output.fill(0);
+    if (fit===1) {
+      for (let y=0; y<h; y++) {
+        output.set(cornersDownRaster.subarray(y*stride,(y+1)*stride),(top+y)*width+left);
+      }
+    } else {
+      paintReducedCornersDown(output,width,w,h,left,top,layout,source);
+    }
+    return [{x:0,y:0,width,height}];
+  }
+
+  function paintReducedCornersDown(output,width,w,h,left,top,{width:stride,height,main},source) {
+    const stepX=stride/w, stepY=height/h;
+    for (let y=0; y<h; y++) {
+      const cy=(y+.5)*stepY, sy=Math.floor(cy);
+      const firstY=Math.max(main.y,Math.ceil(y*stepY-.5));
+      const endY=Math.min(main.y+main.height,Math.ceil((y+1)*stepY-.5));
+      const destination=(top+y)*width+left;
+      for (let x=0; x<w; x++) {
+        const cx=(x+.5)*stepX, sx=Math.floor(cx);
+        let ink=cornersDownRaster[sy*stride+sx];
+        // A nearest sample can hit the blank half of the original checkerboard.
+        if (!(ink>>>24) && firstY<endY) {
+          const firstX=Math.max(main.x,Math.ceil(x*stepX-.5));
+          const endX=Math.min(main.x+main.width,Math.ceil((x+1)*stepX-.5));
+          let distance=Infinity;
+          for (let yy=firstY; yy<endY; yy++) for (let xx=firstX; xx<endX; xx++) {
+            const sample=source[(yy-main.y)*main.width+xx-main.x];
+            const delta=(yy+.5-cy)**2+(xx+.5-cx)**2;
+            if ((sample>>>24) && delta<distance) {ink=sample; distance=delta;}
+          }
+        }
+        output[destination+x]=ink;
+      }
+    }
+  }
+
+  window.MayatnikRhombCornerPhases={compose,cornerSize,rhombStudyLayout,cornersDownStudyLayout};
 })();
