@@ -1,0 +1,17 @@
+{
+  "videoId": "FW4pphFbLU4",
+  "url": "https://youtu.be/FW4pphFbLU4",
+  "title": "Ромбовый Маятник · Углы вниз и стробоскоп 17/1 · Кадры 1–512 | Зеркалиус",
+  "channel": "UCfSuKG2l-kwR5faL9TsStyg",
+  "sha256": "7bd21f169cb0fc832a65c06b748fb6eaf3831537a428ef355dbae4106eb4e009",
+  "frames": 17408,
+  "fileDuration": 512,
+  "privacy": "public",
+  "uploadStatus": "processed",
+  "processing": "succeeded",
+  "duration": "PT8M32S",
+  "oEmbed": {
+    "status": 200,
+    "author": "Binary Drum Machine (Zerkalius)"
+  }
+}

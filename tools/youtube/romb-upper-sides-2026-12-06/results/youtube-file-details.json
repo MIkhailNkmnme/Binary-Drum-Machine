@@ -1,0 +1,13 @@
+{
+  "fileSize": "2803093824",
+  "videoStreams": [
+    {
+      "widthPixels": 2160,
+      "heightPixels": 1152,
+      "frameRateFps": 34,
+      "aspectRatio": 1.875,
+      "codec": "h264",
+      "bitrateBps": "43655744"
+    }
+  ]
+}

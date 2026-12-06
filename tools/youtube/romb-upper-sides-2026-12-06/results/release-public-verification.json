@@ -1,0 +1,53 @@
+{
+  "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-upper-sides-2026-12-06",
+  "target": "9668fdb33c181486ac553cba03e653bca4c79edd",
+  "tag": "romb-upper-sides-2026-12-06",
+  "media": {
+    "master": {
+      "file": "romb-upper-sides-0001-0512-rgb-lossless.mov",
+      "bytes": 1369257425,
+      "digest": "sha256:9ae1504c18417b66dcf6f317e6f1bb76d4e22c4ce24503c027bd43a757fdbf18",
+      "multipart": false,
+      "parts": [
+        {
+          "file": "romb-upper-sides-0001-0512-rgb-lossless.mov",
+          "bytes": 1369257425,
+          "digest": "sha256:9ae1504c18417b66dcf6f317e6f1bb76d4e22c4ce24503c027bd43a757fdbf18",
+          "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-upper-sides-2026-12-06/romb-upper-sides-0001-0512-rgb-lossless.mov"
+        }
+      ]
+    },
+    "youtube": {
+      "file": "romb-upper-sides-0001-0512-2x.mp4",
+      "bytes": 2803093824,
+      "digest": "sha256:7bd21f169cb0fc832a65c06b748fb6eaf3831537a428ef355dbae4106eb4e009",
+      "multipart": true,
+      "parts": [
+        {
+          "file": "romb-upper-sides-0001-0512-2x.mp4.part001",
+          "bytes": 1073741824,
+          "digest": "sha256:beb1f9c5ea6d416f61db59f2e7290f5330f196c57f9217c1404be76145a0ad03",
+          "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-upper-sides-2026-12-06/romb-upper-sides-0001-0512-2x.mp4.part001"
+        },
+        {
+          "file": "romb-upper-sides-0001-0512-2x.mp4.part002",
+          "bytes": 1073741824,
+          "digest": "sha256:f8b2fb46d3842cc15423130e3e013c4780f27d0d70d301cdf1f1cf8bc2a24e2b",
+          "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-upper-sides-2026-12-06/romb-upper-sides-0001-0512-2x.mp4.part002"
+        },
+        {
+          "file": "romb-upper-sides-0001-0512-2x.mp4.part003",
+          "bytes": 655610176,
+          "digest": "sha256:577a7c67c66fd9332e9aee17ed41460dd39074a5fd62602b49883404136f45fe",
+          "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-upper-sides-2026-12-06/romb-upper-sides-0001-0512-2x.mp4.part003"
+        }
+      ],
+      "manifest": {
+        "file": "romb-upper-sides-0001-0512-2x.mp4.parts.json",
+        "bytes": 1235,
+        "digest": "sha256:f5a738293318e493b0b7ea0115b7417c520de98d12211b276612c0ffcf8147d3",
+        "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-upper-sides-2026-12-06/romb-upper-sides-0001-0512-2x.mp4.parts.json"
+      }
+    }
+  }
+}

@@ -17,3 +17,9 @@ python3 "$render/finish.py" master /path/to/output --ffmpeg /path/to/ffmpeg --ff
 python3 "$render/finish.py" encode /path/to/output --ffmpeg /path/to/ffmpeg
 python3 "$render/finish.py" delivery /path/to/output --ffmpeg /path/to/ffmpeg --ffprobe /path/to/ffprobe
 ```
+
+## Готовый ролик
+
+[Смотреть на YouTube](https://youtu.be/FW4pphFbLU4) · [Скачать RGB-мастер и MP4](https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-upper-sides-2026-12-06).
+
+YouTube подтвердил открытый просмотр и входной файл H.264 2160×1152 при 34 кадрах/с. RGB-мастер доступен одним MOV. У MP4 три части и манифест сборки. Все контрольные суммы доступны в [results](results).
