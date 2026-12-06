@@ -12,8 +12,8 @@ def require(condition, message):
 
 
 def verify(folder, ffmpeg, ffprobe):
-    master = folder / 'romb-xnor-0001-4096-rgb-lossless.mov'
     manifest = json.loads((folder / 'render.json').read_text())
+    master = folder / f"romb-xnor-0001-{manifest['lastFrame']:04d}-rgb-lossless.mov"
     fps = manifest['fps']
     frames = manifest['lastFrame'] - manifest['firstFrame'] + 1
     expected_seconds = Fraction(frames, fps)

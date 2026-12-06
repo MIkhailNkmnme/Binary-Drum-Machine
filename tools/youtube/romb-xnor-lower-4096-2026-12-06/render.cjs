@@ -7,9 +7,11 @@ const {createHash} = require('node:crypto');
 const {createRequire} = require('node:module');
 const {pipeline} = require('node:stream/promises');
 
-const [, , runtime, output, mode = "preview", ffmpeg = "ffmpeg"] = process.argv;
-if (!runtime || !output || !["preview", "film", "scan"].includes(mode)) {
-  throw new Error("Use node render.cjs RUNTIME OUTPUT preview|film|scan [FFMPEG].");
+const [, , runtime, output, mode = "preview", ffmpeg = "ffmpeg", end = "4096"] = process.argv;
+const lastFrame = Number(end);
+if (!runtime || !output || !["preview", "film", "scan"].includes(mode) ||
+    !Number.isInteger(lastFrame) || lastFrame < 1 || lastFrame > 4096) {
+  throw new Error("Use node render.cjs RUNTIME OUTPUT preview|film|scan [FFMPEG] [LAST_FRAME].");
 }
 fs.mkdirSync(output, {recursive:true});
 const root = path.resolve(__dirname, "../../..");
@@ -198,7 +200,7 @@ function writePreview() {
 }
 
 async function writeFilm() {
-  const target = path.join(output, "romb-xnor-0001-4096-rgb-lossless.mov");
+  const target = path.join(output, "romb-xnor-0001-" + String(lastFrame).padStart(4,"0") + "-rgb-lossless.mov");
   if (fs.existsSync(target)) throw new Error("The film already exists. Choose a new output directory.");
   const partial = target.replace(".mov", ".partial.mov");
   const encoder = spawn(ffmpeg, ["-hide_banner", "-loglevel", "error", "-nostdin", "-n",
@@ -210,12 +212,12 @@ async function writeFilm() {
     encoder.once("close", code => code === 0 ? resolve() : reject(new Error("FFmpeg exited with " + code)));
   });
   const hashes = fs.openSync(path.join(output, "source-frame-sha256.txt"), "wx");
-  const referenceFrames = new Set([1, 15, 512, 1500, 2048, 3072, 4096]);
+  const referenceFrames = new Set([1, 15, 512, 1500, 2048, 3072, lastFrame].filter(at => at <= lastFrame));
   async function* frames() {
-    for (let at = 1; at <= 4096; at++) {
+    for (let at = 1; at <= lastFrame; at++) {
       const rgb = rgbFrame(at, referenceFrames.has(at));
       fs.writeSync(hashes, createHash("sha256").update(rgb).digest("hex") + "\n");
-      if (at === 1 || at % 128 === 0) console.error("Field " + at + "/4096");
+      if (at === 1 || at % 128 === 0) console.error("Field " + at + "/" + lastFrame);
       yield rgb;
     }
   }
@@ -226,7 +228,7 @@ async function writeFilm() {
   }
   fs.renameSync(partial, target);
   fs.writeFileSync(path.join(output, "render.json"), JSON.stringify({
-    engineCommit, firstFrame:1, lastFrame:4096, fps:12, width, height, bounds:fieldMovie.bounds, mainLeft,
+    engineCommit, firstFrame:1, lastFrame, fps:12, width, height, bounds:fieldMovie.bounds, mainLeft,
     phases:phases.map(({dx,dy,...phase}) => phase), stockReferenceFrames:[...referenceFrames],
     pixelFormat:"rgb24", codec:"png", background:"radial-gradient(ellipse at center, #094051, #0b1620 90%)"
   }, null, 2) + "\n");
