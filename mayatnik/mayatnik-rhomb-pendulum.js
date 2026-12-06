@@ -414,6 +414,7 @@
   let manualAdjacentBase = null;
   let playDirection = 1;
   let pending = 0;
+  let queuedSearchStep = null;
   let finishStepBeforePainting = false;
   let nextBatchAt = 0;
   let nextPaintAt = 0;
@@ -2459,7 +2460,26 @@
     redraw();
   }
 
+  function searchBlocksStep() {
+    return selectedAssembly !== "four" && sequenceSearch?.blocksStep(field, frame, cycle?.lap ?? 0);
+  }
+
+  function deferStepForSearch(step) {
+    if (selectedAssembly === "four" || !sequenceSearch?.waitsForFrames() || (!pending && !searchBlocksStep())) return false;
+    playing = false;
+    if (pending) finishStepBeforePainting = true;
+    queuedSearchStep = step;
+    syncTransport();
+    schedule();
+    return true;
+  }
+
   function stepForward() {
+    if (deferStepForSearch(stepForward)) return;
+    if (!pending && frame === maxFrame) {
+      syncTransport();
+      return;
+    }
     const count = stepCount();
     if (hubFour) {
       seek(Math.min(maxFrame, (seekTarget ?? frame) + count));
@@ -2474,6 +2494,7 @@
   }
 
   function stepBack() {
+    if (deferStepForSearch(stepBack)) return;
     const position = seekTarget ?? frame;
     const completed = cycle?.period ? cycle.lap * cycle.period : 0;
     const target = Math.max(0, position + completed - stepCount());
@@ -4616,7 +4637,7 @@
 
   function paintScene() {
     const four = selectedAssembly === "four";
-    if (!four) sequenceSearch?.update(field, frame, playing || pending !== 0 || seekTarget !== null, cycle?.lap ?? 0);
+    if (!four && !pending) sequenceSearch?.update(field, frame, playing, cycle?.lap ?? 0);
     if (hubFour) {
       hubRenderer?.render(field, branches[1].column, branches[0].column, hubAxes && frame > 0, hubVertical);
       const target = seekTarget === null ? "" : " → " + formatter.format(seekTarget);
@@ -8031,7 +8052,7 @@
 
   function syncTransport() {
     syncStepArrows();
-    const moving = playing || pending !== 0;
+    const moving = playing || pending !== 0 || queuedSearchStep !== null;
     if (hubScene && sentHubPlaying !== moving) {
       sentHubPlaying = moving;
       window.parent.postMessage({type: "zerk-hub-rhomb-transport", playing: moving}, location.origin === "null" ? "*" : location.origin);
@@ -8085,20 +8106,21 @@
     adjacentLoop = null;
     manualAdjacentBase = null;
     pending = 0;
+    queuedSearchStep = null;
     finishStepBeforePainting = false;
     seekTarget = null;
     syncTransport();
   }
 
   function pauseForPicker() {
-    if (!playing && !pending) return;
+    if (!playing && !pending && !queuedSearchStep) return;
     stop();
     announcePosition();
   }
 
   function bindNativePickerPause(input) {
     const pause = () => {
-      if (!playing && !pending) return;
+      if (!playing && !pending && !queuedSearchStep) return;
       stop();
       announcePosition();
       redraw();
@@ -8119,8 +8141,14 @@
     const committingLayers = layerCommit;
     layerCommit = false;
     if (committingLayers) nextBatchAt = now + delay;
-    if (!committingLayers && playing && !pending && now >= nextBatchAt) {
-      if (adjacentLoop) {
+    const readyForStep = !committingLayers && !pending && (queuedSearchStep !== null || (playing && now >= nextBatchAt));
+    const waitingForSearch = readyForStep && searchBlocksStep();
+    if (readyForStep && !waitingForSearch) {
+      if (queuedSearchStep) {
+        const step = queuedSearchStep;
+        queuedSearchStep = null;
+        step();
+      } else if (adjacentLoop) {
         const target = adjacentLoop.next;
         adjacentLoop.next = target === adjacentLoop.lower ? adjacentLoop.lower + 1 : adjacentLoop.lower;
         const period = cycle?.period || 0;
@@ -8157,7 +8185,7 @@
         seekTarget = null;
         nextBatchAt = now + delay;
       }
-      if (frame === boundary && !adjacentLoop) {
+      if (frame === boundary && !adjacentLoop && !queuedSearchStep) {
         stop();
         announcePosition();
       } else if (!playing && !pending) {
@@ -8172,7 +8200,8 @@
     const preparingHubScene = resumeHubScene && seekTarget !== null;
     const waitingForStep = pending && (playing || finishStepBeforePainting || manualAdjacentBase !== null);
     // The picker commits on release; an open panel must not defer that repaint.
-    if (!fieldResize && dirty && !preparingHubScene && !waitingForStep) {
+    const shouldPaint = !fieldResize && dirty && !preparingHubScene && !waitingForStep;
+    if (shouldPaint) {
       dirty = false;
       paint();
       if (hubActive && resumeHubScene && !pending && frame > 0) {
@@ -8180,7 +8209,8 @@
         if (!playing) togglePlay();
       }
     }
-    if (playing || pending || strobeOnPause()) schedule();
+    // A completed search requests a repaint; the transport resumes after it.
+    if (pending || strobeOnPause() || ((playing || queuedSearchStep) && (!waitingForSearch || shouldPaint))) schedule();
   }
 
   function gifCropPoint(event, element, camera) {
@@ -8589,14 +8619,14 @@
     if (fieldResize) return;
     if (hubFour) return toggleHubPlayback(playDirection);
     if (!canAdvanceFrames()) return;
-    if (frame === maxFrame && !playing && !pending) return;
+    if (frame === maxFrame && !playing && !pending && !queuedSearchStep) return;
     if (playing && pending && !adjacentLoop) {
       // Finish the current group of passes before presenting the paused frame.
       playing = false;
       finishStepBeforePainting = true;
       return;
     }
-    if (playing || pending) {
+    if (playing || pending || queuedSearchStep) {
       stop();
       announcePosition();
       redraw();
@@ -9583,8 +9613,8 @@
     manualButton.title = "Переключать два кадра вручную с выбранным шагом";
     manualButton.setAttribute("aria-label", manualButton.title);
     manualButton.innerHTML = '<span aria-hidden="true"></span>';
-    manualButton.addEventListener("click", () => {
-      if (fieldResize || !canAdvanceFrames()) return;
+    function stepAdjacent() {
+      if (fieldResize || !canAdvanceFrames() || deferStepForSearch(stepAdjacent)) return;
       resumeHubScene = false;
       rememberAdjacentFrame();
       const period = cycle?.period || 0;
@@ -9600,7 +9630,8 @@
       const lap = period ? Math.max(0, Math.floor((target - cycle.start) / period)) : 0;
       seek(target - period * lap, lap);
       manualAdjacentBase = base;
-    });
+    }
+    manualButton.addEventListener("click", stepAdjacent);
     for (const button of [manualButton, loopButton]) {
       button.classList.add("romb-double-diamond");
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

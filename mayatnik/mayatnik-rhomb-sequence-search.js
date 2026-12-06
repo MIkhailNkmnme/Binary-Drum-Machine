@@ -1,4 +1,4 @@
-/* Sequence search for the Rhomb Pendulum, v0.003. */
+/* Sequence search for the Rhomb Pendulum, v0.004. */
 (() => {
   "use strict";
 
@@ -82,7 +82,7 @@
     let worker = null, timer = 0, revision = 0, active = false, attempted = "", failure = "";
     const found = new Map(), hitsByFrame = new Map(), checked = new Set();
     const matched = new Set(), selected = new Set();
-    let chosen = null, focusPending = false, searchableCount = 0;
+    let chosen = null, focusPending = false, searchableCount = 0, awaitingPaint = false;
     const frameKey = (at, round) => round + "/" + at;
     const rows = () => settings.rows || ZZ_INITIAL_ROWS;
     const progressText = () => "Найдено " + found.size + " из " + searchableCount + " за заход";
@@ -98,7 +98,7 @@
     function invalidate() {
       clearTimeout(timer); timer = 0;
       worker?.terminate(); worker = null;
-      active = false; attempted = ""; failure = "";
+      active = false; attempted = ""; failure = ""; awaitingPaint = false;
       revision++;
     }
 
@@ -191,11 +191,25 @@
         appendHit(hit);
       }
       hitsByFrame.set(key, hits);
+      awaitingPaint = true;
       refreshMarks();
       if (editor.open) highlightSource();
       summary.textContent = progressText();
       status.textContent = progressText();
       sync(); host.change(false);
+    }
+
+    function useFrame(source, atFrame, atLap) {
+      if (source === owner && atFrame === frame && atLap === lap) return;
+      if (waitsForFrames() && (active || timer || attempted)) invalidate();
+      owner = source;
+      frame = atFrame;
+      lap = atLap;
+      refreshMarks();
+    }
+
+    function waitsForFrames() {
+      return settings.enabled && settings.everyFrame;
     }
 
     function start() {
@@ -204,7 +218,6 @@
       const atFrame = frame, atLap = lap, token = revision;
       attempted = frameKey(atFrame, atLap);
       const {W: width, H: height, val} = owner;
-      const payload = {width, height, values: val.slice(), settings, skip: [...found.keys()]};
       active = true;
       status.textContent = "Поиск · кадр " + atFrame;
       function receive(data) {
@@ -216,19 +229,20 @@
         worker?.terminate(); worker = null; active = false;
         if (data.error) {
           failure = "Поиск не завершён: " + data.error;
-          queue();
+          status.textContent = failure;
+          if (waitsForFrames()) host.pause();
         } else showResult(data.result, atFrame, atLap, width, height);
       }
 
-      if (workerUrl.protocol === "file:") {
-        // Chromium blocks workers from file URLs. Classic scripts can still load beside the HTML.
-        loadLocalScripts().then(() => {
-          if (token === revision) receive({result: search(payload)});
-        }).catch(error => receive({error: error.message || String(error)}));
-        return;
-      }
-
       try {
+        const payload = {width, height, values: val.slice(), settings, skip: [...found.keys()]};
+        if (workerUrl.protocol === "file:") {
+          // Chromium blocks workers from file URLs. Classic scripts can still load beside the HTML.
+          loadLocalScripts().then(() => {
+            if (token === revision) receive({result: search(payload)});
+          }).catch(error => receive({error: error.message || String(error)}));
+          return;
+        }
         worker = new Worker(workerUrl);
         worker.onmessage = ({data}) => receive(data);
         worker.onerror = event => receive({error: event.message || "не удалось запустить фоновый поиск"});
@@ -246,7 +260,7 @@
       if (checked.has(key)) { status.textContent = progressText(); return; }
       if (attempted === key) { if (failure) status.textContent = failure; return; }
       failure = "";
-      timer = setTimeout(start, moving ? 150 : 60);
+      timer = setTimeout(start, waitsForFrames() ? 0 : 60);
     }
 
     toggle.addEventListener("click", () => {
@@ -292,11 +306,19 @@
         }
         restart();
       },
+      waitsForFrames,
+      blocksStep(source, atFrame, atLap) {
+        if (!waitsForFrames()) return false;
+        useFrame(source, atFrame, atLap);
+        if (awaitingPaint) return true;
+        if (found.size === searchableCount || checked.has(frameKey(frame, lap))) return false;
+        if (failure) invalidate();
+        queue();
+        return true;
+      },
       update(source, atFrame, isMoving, atLap) {
-        if (source !== owner || atFrame !== frame || atLap !== lap) {
-          owner = source; frame = atFrame; lap = atLap;
-          refreshMarks();
-        }
+        useFrame(source, atFrame, atLap);
+        awaitingPaint = false;
         moving = isMoving;
         if (focusPending && !moving && chosen.frame === frame && chosen.lap === lap) {
           focusPending = false;
