@@ -205,8 +205,14 @@
   const vertexRouteButtons = root.querySelectorAll("[data-romb-vertex-route]");
   const vertexAntistepButton = byId("romb-vertex-antistep");
   const vertexBothSidesButton = byId("romb-vertex-both-sides");
-  const vertexOrders = {ordinary: [0], cw: [0, 1, 3, 2], ccw: [0, 2, 3, 1], lower: [1, 2], topSides: [0, 2, 0, 1]};
-  const triangleVertexOrders = {cw: [0, 1, 2], ccw: [0, 2, 1]};
+  const clockwiseVertices = [0, 1, 3, 2], clockwiseTriangle = [0, 1, 2];
+  const vertexOrders = {ordinary: [0], cw: clockwiseVertices, ccw: [0, 2, 3, 1],
+    lower: [1, 2], topSides: [0, 2, 0, 1], cwRhomb: clockwiseVertices, opposing: clockwiseVertices};
+  const triangleVertexOrders = {cw: clockwiseTriangle, ccw: [0, 2, 1], opposing: clockwiseTriangle};
+  const vertexCombinedControls = byId("romb-vertex-combined");
+  const vertexCombinedButtons = vertexCombinedControls?.querySelectorAll("[data-romb-vertex-combined]") ?? [];
+  const combinedVertexRoutes = ["cwRhomb", "opposing"];
+  let combinedVertexRoute = "cwRhomb", triangleBeforeClockwiseRhomb = null;
   const patternPalette = byId("romb-pattern-palette");
   const colorPreset = byId("romb-color-preset");
   const colorPresets = window.MayatnikRhombColorPresets;
@@ -723,6 +729,15 @@
     options.zeroBottomTip = !hubFour && !options.lowerPairXor && saved.zeroBottomTip === true;
     options.alternateXor = !hubFour && saved.alternateXor === true;
     options.vertexRoute = !hubFour && Object.hasOwn(vertexOrders, saved.vertexRoute) ? saved.vertexRoute : "ordinary";
+    combinedVertexRoute = combinedVertexRoutes.includes(options.vertexRoute) ? options.vertexRoute
+      : saved.combinedVertexRoute === "opposing" ? "opposing" : "cwRhomb";
+    triangleBeforeClockwiseRhomb = null;
+    if (options.vertexRoute === "cwRhomb") {
+      triangleBeforeClockwiseRhomb = ["both", "left", "right"].includes(saved.triangleBeforeClockwiseRhomb)
+        ? saved.triangleBeforeClockwiseRhomb : options.triangleOnly ? options.triangleSide : null;
+      options.triangleOnly = false;
+      options.triangleSide = "both";
+    }
     options.vertexAntistep = !hubFour && saved.vertexAntistep === true;
     options.vertexBothSides = !hubFour && saved.vertexBothSides === true;
     options.fractalUpper = !hubFour && saved.fractalUpper === true;
@@ -804,6 +819,7 @@
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, sideAssemblyColumn, showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator,
+      combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize,
       showOverview, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
@@ -1422,9 +1438,17 @@
     reflectedLowerButton.setAttribute("aria-pressed", String(!options.lowerPairXor));
     alternateDirectionButton.disabled = !canAlternateDirection();
     alternateDirectionButton.setAttribute("aria-pressed", String(alternatesDirection()));
+    const combinedVertices = combinedVertexRoutes.includes(options.vertexRoute);
     for (const button of vertexRouteButtons) {
       button.disabled = fractalActive();
-      button.setAttribute("aria-pressed", String(button.dataset.rombVertexRoute === options.vertexRoute));
+      const route = button.dataset.rombVertexRoute;
+      button.setAttribute("aria-pressed", String(route === options.vertexRoute ||
+        (combinedVertices && (route === "cw" || route === "ccw"))));
+    }
+    if (vertexCombinedControls) vertexCombinedControls.hidden = !combinedVertices;
+    for (const button of vertexCombinedButtons) {
+      button.disabled = fractalActive();
+      button.setAttribute("aria-pressed", String(button.dataset.rombVertexCombined === options.vertexRoute));
     }
     for (const [button, key] of [[vertexAntistepButton, "vertexAntistep"], [vertexBothSidesButton, "vertexBothSides"]]) {
       button.disabled = fractalActive() || !usesVertexRoute();
@@ -1482,7 +1506,8 @@
     return Math.abs(branch.column - previous) === 1;
   }
 
-  function buildPass(upperColumn, lowerColumn, mode, upperTop = 0, lowerTop = 0) {
+  function buildPass(upperColumn, lowerColumn, mode, upperTop = 0, lowerTop = 0,
+      corner = vertexCorner(options.vertexRoute, options.triangleOnly, frame)) {
     invalidateContourRegions();
     const radius = depth - 1;
     const foldX = foldsPassHorizontally() && (Math.min(upperColumn, lowerColumn) < radius ||
@@ -1493,13 +1518,13 @@
     const foldY = narrowVertical() && (top < 0 || bottom > field.H);
     firstPaintedRow = foldY ? 0 : Math.min(firstPaintedRow, top);
     endPaintedRow = foldY ? field.H : Math.max(endPaintedRow, bottom);
-    const fromBottom = vertexCorner(options.vertexRoute, options.triangleOnly, frame) === 3 ||
+    const fromBottom = corner === 3 ||
       (alternatesDirection() && frame % 2 === 1);
     const draw = fromBottom ? drawUpwardPass : drawPass;
     if (foldX || foldY || triangleSide() !== "both") {
-      drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw);
+      drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw, corner);
     } else {
-      draw(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, options);
+      draw(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, options, corner);
     }
   }
 
@@ -1537,7 +1562,7 @@
     return options.triangleOnly && !fractalActive() ? options.triangleSide : "both";
   }
 
-  function drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw) {
+  function drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw, corner) {
     const {W, H, val} = field;
     const rows = rhombRows();
     const padding = foldX ? depth - 1 : 0;
@@ -1558,7 +1583,7 @@
       }
     }
     // Use the usual neighbors across the center during this pass, then write only the selected half.
-    draw(narrowPassField, depth, upperColumn - startColumn, lowerColumn - startColumn, mode, 0, 0, options);
+    draw(narrowPassField, depth, upperColumn - startColumn, lowerColumn - startColumn, mode, 0, 0, options, corner);
 
     for (const fold of [false, true]) {
       for (let row = 0; row < rows; row++) {
@@ -1677,10 +1702,10 @@
   }
 
   function drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop,
-      {singleMiddleRow = false, lowerPairXor, zeroBottomTip, triangleOnly, vertexRoute = "ordinary"} = {}) {
+      {singleMiddleRow = false, lowerPairXor, zeroBottomTip, triangleOnly, vertexRoute = "ordinary"} = {},
+      corner = vertexCorner(vertexRoute, triangleOnly, frame)) {
     const {W, H, val} = field;
     const rows = 2 * depth - Number(singleMiddleRow);
-    const corner = vertexCorner(vertexRoute, triangleOnly, frame);
     if (corner) drawCornerCone(field, upperColumn, upperTop, depth, corner, mode);
     else {
       const upperField = H === rows ? field : {W, H: depth, val: val.subarray(upperTop * W, (upperTop + depth) * W)};
@@ -2177,11 +2202,18 @@
   }
 
   function drawRhomb(upper, lower) {
-    if (options.triangleOnly) {
-      buildPass(upper.center, upper.center, options.buildMode, upper.top, upper.top);
+    if (options.triangleOnly) lower = upper;
+    const corner = vertexCorner(options.vertexRoute, options.triangleOnly, frame);
+    const counterCorner = options.vertexRoute === "opposing"
+      ? vertexCorner("ccw", options.triangleOnly, frame) : corner;
+    if (corner === counterCorner) {
+      buildPass(upper.center, lower.center, options.buildMode, upper.top, lower.top, corner);
       return;
     }
-    buildPass(upper.center, lower.center, options.buildMode, upper.top, lower.top);
+    // Shared vertices make one pass. Opposite vertices read the same field.
+    simultaneousPasses(upper, upper, lower, lower,
+      (first, last) => buildPass(first.center, last.center, options.buildMode, first.top, last.top, corner),
+      (first, last) => buildPass(first.center, last.center, options.buildMode, first.top, last.top, counterCorner));
   }
 
   function passAt(upper, lower = lowerPoint(upper)) {
@@ -2195,8 +2227,9 @@
 
   // Both tips read the same pre-frame field. Save the rows touched by the
   // first pass, then combine its XOR or AND contribution with the second.
-  function simultaneousPasses(first, second, lower = lowerPoint(first), secondLower = lowerPoint(second), draw = passAt) {
-    if (first.center === second.center && first.top === second.top &&
+  function simultaneousPasses(first, second, lower = lowerPoint(first), secondLower = lowerPoint(second),
+      draw = passAt, drawSecond = draw) {
+    if (draw === drawSecond && first.center === second.center && first.top === second.top &&
         lower.center === secondLower.center && lower.top === secondLower.top) {
       draw(first, lower);
       return;
@@ -2244,7 +2277,7 @@
         else data[i] = old >= 0 && parity ? old ^ next ^ inversion : next;
       }
     }
-    draw(second, secondLower);
+    drawSecond(second, secondLower);
     for (const {start, data} of saved) {
       for (let i = 0; i < data.length; i++) {
         if (data[i] >= 0) val[start + i] = MAYATNIK.accumulateBit(val[start + i], data[i], mode);
@@ -7253,7 +7286,7 @@
     if (settings.selectedAssembly === "four" && fourPendulums) return fourPendulums.dimensions(settings.rows);
     const rhombHeight = fractal
       ? settings.rows / 2 + (settings.fractalRhombs ? fractalTileHeight(settings.rows / 2, settings.fractalLevel) : 0)
-      : settings.triangleOnly ? settings.rows / 2 : settings.rows - Number(settings.singleMiddleRow);
+      : settings.triangleOnly && settings.vertexRoute !== "cwRhomb" ? settings.rows / 2 : settings.rows - Number(settings.singleMiddleRow);
     const dimensions = measureField({
       rows: settings.rows, widthChoice: settings.factor, heightChoice: settings.heightFactor,
       widthFraction: settings.widthFraction, heightFraction: settings.heightFraction,
@@ -8900,7 +8933,7 @@
       if (options[key]) {
         if (selectedAssembly === "sides" || (options.fractalLower && ["four", "square"].includes(selectedAssembly))) selectedAssembly = "";
         options.fractalRhombs = false;
-      } else if (!fractalActive() && usesTriangleAssembly()) options.triangleOnly = true;
+      } else if (!fractalActive() && usesTriangleAssembly()) selectTriangleForAssembly();
       save();
       reset();
     });
@@ -8911,7 +8944,7 @@
     if (options.fractalDownMode !== "off") {
       if (["sides", "square", "four"].includes(selectedAssembly)) selectedAssembly = "";
       options.fractalRhombs = false;
-    } else if (!fractalActive() && usesTriangleAssembly()) options.triangleOnly = true;
+    } else if (!fractalActive() && usesTriangleAssembly()) selectTriangleForAssembly();
     save();
     reset();
   });
@@ -9028,7 +9061,11 @@
     reset();
   });
   triangleButton.addEventListener("click", () => {
-    if (triangleSide() !== "both") options.triangleSide = "both";
+    if (options.vertexRoute === "cwRhomb") {
+      setVertexRoute("cw");
+      options.triangleOnly = true;
+      options.triangleSide = "both";
+    } else if (triangleSide() !== "both") options.triangleSide = "both";
     else options.triangleOnly = !options.triangleOnly;
     if ((usesTriangleAssembly() && !upperTriangleOnly()) || (selectedAssembly === "sides" && upperTriangleOnly())) selectedAssembly = "";
     save();
@@ -9037,6 +9074,10 @@
   for (const button of triangleSideButtons) {
     button.addEventListener("click", () => {
       const side = button.dataset.rombTriangleSide;
+      if (options.vertexRoute === "cwRhomb") {
+        setVertexRoute("cw");
+        options.triangleSide = "both";
+      }
       options.triangleSide = triangleSide() === side ? "both" : side;
       options.triangleOnly = true;
       if (selectedAssembly === "sides") selectedAssembly = "";
@@ -9051,14 +9092,50 @@
       reset();
     });
   }
+  function setVertexRoute(route) {
+    if (options.vertexRoute === "cwRhomb" && triangleBeforeClockwiseRhomb) {
+      options.triangleOnly = true;
+      options.triangleSide = triangleBeforeClockwiseRhomb;
+    }
+    triangleBeforeClockwiseRhomb = null;
+    if (route === "cwRhomb") {
+      triangleBeforeClockwiseRhomb = options.triangleOnly ? options.triangleSide : null;
+      options.triangleOnly = false;
+      options.triangleSide = "both";
+    }
+    if (combinedVertexRoutes.includes(route)) combinedVertexRoute = route;
+    options.vertexRoute = route;
+  }
+
+  function selectTriangleForAssembly() {
+    if (options.vertexRoute === "cwRhomb") setVertexRoute("cw");
+    options.triangleOnly = true;
+  }
+
+  function chooseVertexRoute(route) {
+    if (route === options.vertexRoute) return;
+    setVertexRoute(route);
+    if ((usesTriangleAssembly() && !upperTriangleOnly()) || (selectedAssembly === "sides" && upperTriangleOnly())) selectedAssembly = "";
+    save();
+    reset();
+  }
+
   for (const button of vertexRouteButtons) {
     button.addEventListener("click", () => {
       const route = button.dataset.rombVertexRoute;
-      if (route === options.vertexRoute) return;
-      options.vertexRoute = route;
-      save();
-      reset();
+      if (route !== "cw" && route !== "ccw") {
+        chooseVertexRoute(route);
+        return;
+      }
+      const opposite = route === "cw" ? "ccw" : "cw";
+      const active = options.vertexRoute;
+      if (combinedVertexRoutes.includes(active)) chooseVertexRoute(opposite);
+      else if (active === opposite) chooseVertexRoute(combinedVertexRoute);
+      else chooseVertexRoute(active === route ? "ordinary" : route);
     });
+  }
+  for (const button of vertexCombinedButtons) {
+    button.addEventListener("click", () => chooseVertexRoute(button.dataset.rombVertexCombined));
   }
   for (const [button, key] of [[vertexAntistepButton, "vertexAntistep"], [vertexBothSidesButton, "vertexBothSides"]]) {
     button.addEventListener("click", () => {
@@ -10133,7 +10210,7 @@
           selectedAssembly = previous === id ? "" : id;
           const needsTriangle = usesTriangleAssembly() && !upperTriangleOnly();
           const needsRhomb = selectedAssembly === "sides" && upperTriangleOnly();
-          if (needsTriangle) options.triangleOnly = true;
+          if (needsTriangle) selectTriangleForAssembly();
           if (needsRhomb) {
             options.triangleOnly = false;
             options.triangleSide = "both";
