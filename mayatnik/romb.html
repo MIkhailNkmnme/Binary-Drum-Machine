@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.272</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.273</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -846,11 +846,15 @@
       display: grid; align-self: start; align-content: start; gap: 4px;
       width: calc(var(--gz-w) + 10px); max-width: 100%; max-height: 100%;
       grid-template-columns: minmax(0, var(--gz-w));
-      overflow: auto; scrollbar-width: thin; pointer-events: auto;
+      overflow: auto; pointer-events: auto;
     }
     :is(.romb-zen-motion, .romb-zen-display) > * { pointer-events: auto; }
     .romb-zen-motion { grid-area: motion; justify-self: start; }
     .romb-zen-display { grid-area: display; justify-self: end; }
+    .romb-zen :is(.romb-zen-top, .romb-zen-motion, .romb-zen-display, .romb-zen-positioned > .romb-group-panel,
+      .romb-comparison, .romb-samples, .romb-assembly-phase-slot) { scrollbar-width: none; }
+    .romb-zen :is(.romb-zen-top, .romb-zen-motion, .romb-zen-display, .romb-zen-positioned > .romb-group-panel,
+      .romb-comparison, .romb-samples, .romb-assembly-phase-slot)::-webkit-scrollbar { display: none; }
     .romb-zen-play { grid-area: play; justify-self: start; align-self: end; }
     .romb-zen-timeline {
       grid-area: timeline; align-self: end; width: 100%; max-width: 840px; justify-self: center;
@@ -1495,7 +1499,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=198">Инструкция</a>
+      <a href="romb-instruction.html?v=199">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1504,7 +1508,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.272</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.273</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
