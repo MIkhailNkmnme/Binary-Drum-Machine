@@ -1,4 +1,4 @@
-/* Sequence search for the Rhomb Pendulum, v0.002. */
+/* Sequence search for the Rhomb Pendulum, v0.003. */
 (() => {
   "use strict";
 
@@ -14,8 +14,12 @@
       if (bit) bits[at] |= mask;
     }
     const alreadyFound = new Set(skip);
-    const vsets = (settings.rows || ZZ_INITIAL_ROWS).map((word, i) => alreadyFound.has(i) ? []
-      : MayatnikVariants.generate(word, settings).map(variant => [variant.word, variant.vn, variant]));
+    const vsets = (settings.rows || ZZ_INITIAL_ROWS).map((word, i) => {
+      if (alreadyFound.has(i)) return [];
+      const query = settings.skipFirstBit ? word.slice(1) : word;
+      if (!query) return [];
+      return MayatnikVariants.generate(query, settings).map(variant => [variant.word, variant.vn, variant]);
+    });
     const result = MayatnikLargeSearch.search({width, height, stride, bits, present}, {
       mode: settings.mode, latticeStride: settings.dense ? 1 : 2, parity: -1, compact: true,
       skipSpaces: settings.skipSpaces, skip, vsets
@@ -56,7 +60,7 @@
   }
 
   const defaults = {enabled: false, mode: "all", inverse: false, reverse: false,
-    half: false, rowReverseMask: false, skipSpaces: false, dense: false, everyFrame: false, rows: null};
+    half: false, rowReverseMask: false, skipFirstBit: true, skipSpaces: false, dense: false, everyFrame: false, rows: null};
   const directions = {row: "По рядам", col: "По столбцам", diag: "Диагональ", antidiag: "Противодиагональ", all: "Все направления"};
   const arrows = {0: "→", 2: "↓", 1: "↘", "-1": "↙"};
   function parseRows(text) {
@@ -78,10 +82,10 @@
     let worker = null, timer = 0, revision = 0, active = false, attempted = "", failure = "";
     const found = new Map(), hitsByFrame = new Map(), checked = new Set();
     const matched = new Set(), selected = new Set();
-    let chosen = null, focusPending = false;
+    let chosen = null, focusPending = false, searchableCount = 0;
     const frameKey = (at, round) => round + "/" + at;
     const rows = () => settings.rows || ZZ_INITIAL_ROWS;
-    const progressText = () => "Найдено " + found.size + " из " + rows().length + " за заход";
+    const progressText = () => "Найдено " + found.size + " из " + searchableCount + " за заход";
 
     function sync() {
       toggle.setAttribute("aria-pressed", String(settings.enabled));
@@ -100,6 +104,8 @@
 
     function restart() {
       invalidate();
+      const sourceRows = rows();
+      searchableCount = settings.skipFirstBit ? sourceRows.filter(word => word.length > 1).length : sourceRows.length;
       found.clear(); hitsByFrame.clear(); checked.clear();
       matched.clear(); selected.clear(); chosen = null; focusPending = false;
       list.replaceChildren();
@@ -233,7 +239,8 @@
     function queue() {
       if (!settings.enabled || !owner) { status.textContent = "Поиск выключен"; return; }
       if (active || timer) return;
-      if (found.size === rows().length) { status.textContent = progressText(); return; }
+      if (!searchableCount) { status.textContent = "Нет строк для поиска"; return; }
+      if (found.size === searchableCount) { status.textContent = progressText(); return; }
       if (moving && !settings.everyFrame) { status.textContent = "Поиск на паузе до остановки кадра"; return; }
       const key = frameKey(frame, lap);
       if (checked.has(key)) { status.textContent = progressText(); return; }
@@ -271,13 +278,15 @@
     byId("initial").addEventListener("click", () => { settings.rows = null; editor.close(); change(); });
     byId("cancel").addEventListener("click", () => editor.close());
     window.addEventListener("pagehide", invalidate);
-    sync();
+    restart();
     return {
       capture: () => ({...settings, rows: settings.rows?.slice() || null}),
       restore(saved) {
         settings = {...defaults};
         if (saved && typeof saved === "object") {
-          for (const key of Object.keys(defaults)) if (typeof defaults[key] === "boolean") settings[key] = saved[key] === true;
+          for (const key of Object.keys(defaults)) {
+            if (typeof defaults[key] === "boolean" && typeof saved[key] === "boolean") settings[key] = saved[key];
+          }
           if (Object.hasOwn(directions, saved.mode)) settings.mode = saved.mode;
           if (Array.isArray(saved.rows)) try { settings.rows = parseRows(saved.rows.join("\n")); } catch { /* Use the initial sequence for invalid old settings. */ }
         }
