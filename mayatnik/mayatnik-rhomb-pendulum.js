@@ -8981,7 +8981,7 @@
     place(top, size.closest(".romb-size-group"), byId("romb-field-view-group"), pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup,
-      byId("romb-assembly-group"), byId("romb-live-controls"));
+      byId("romb-assembly-group"), mainTab ? null : byId("romb-live-controls"));
     const placed = new Set(placements.map(({element}) => element));
     for (const group of byId("romb-controls").querySelectorAll(":scope > [data-romb-group]")) {
       if (!placed.has(group)) place(display, group);
