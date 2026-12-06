@@ -207,7 +207,7 @@
   const vertexBothSidesButton = byId("romb-vertex-both-sides");
   const clockwiseVertices = [0, 1, 3, 2], clockwiseTriangle = [0, 1, 2];
   const vertexOrders = {ordinary: [0], cw: clockwiseVertices, ccw: [0, 2, 3, 1],
-    lower: [1, 2], topSides: [0, 2, 0, 1], cwRhomb: clockwiseVertices, opposing: clockwiseVertices};
+    lower: [1, 2], baseUp: [0], topSides: [0, 2, 0, 1], cwRhomb: clockwiseVertices, opposing: clockwiseVertices};
   const triangleVertexOrders = {cw: clockwiseTriangle, ccw: [0, 2, 1], opposing: clockwiseTriangle};
   const vertexCombinedControls = byId("romb-vertex-combined");
   const vertexCombinedButtons = vertexCombinedControls?.querySelectorAll("[data-romb-vertex-combined]") ?? [];
@@ -230,6 +230,9 @@
   const patternFourthPicker = byId("romb-pattern-fourth-picker");
   const adjacentFillButton = byId("romb-adjacent-fill");
   const adjacentFillColor = byId("romb-adjacent-fill-color");
+  const apexPaintButton = byId("romb-apex-paint");
+  const apexPaintColor = byId("romb-apex-paint-color");
+  const defaultApexColor = "#ff0000";
   const axisSearchButton = byId("romb-axis-search");
   const axisSearchMinimum = byId("romb-axis-search-minimum");
   const axisSearchCount = byId("romb-axis-search-count");
@@ -308,7 +311,7 @@
   const pairwiseLowerByDefault = !inline && !hubFour && !hubScene;
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, fillHoles: false, fillBetween: false, fillBetweenFour: false, showFrameInfo: false,
-    patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, searchAxes: false, cornerPhases: false, cornerGrid: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
+    patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, apexPaint: false, searchAxes: false, cornerPhases: false, cornerGrid: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: false,
     lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
@@ -403,6 +406,7 @@
   let liveRecorder;
   let liveInsetEnabled = false, liveInsetArea = null, liveCropSelected = 1;
   let field, depth, frame, column, branches, routeWrap;
+  let apexWave = null, apexPaintInk;
   let narrowPassField;
   let fieldResize;
   let openFieldWidth = false;
@@ -671,6 +675,8 @@
       kinds:restoreMask(saved.axisSearch?.kinds,7), directions:restoreMask(saved.axisSearch?.directions,7)
     };
     options.adjacentFill = saved.adjacentFill === true;
+    options.apexPaint = saved.apexPaint === true;
+    if (apexPaintColor) apexPaintColor.value = /^#[0-9a-f]{6}$/i.test(saved.apexPaintColor ?? "") ? saved.apexPaintColor : defaultApexColor;
     adjacentFillColor.value = /^#[0-9a-f]{6}$/i.test(saved.adjacentFillColor ?? "") ? saved.adjacentFillColor : "#000000";
     // The old master switch could be off while its channels were selected.
     const legacyStrobe = saved.strobeEnabled;
@@ -729,6 +735,7 @@
     options.zeroBottomTip = !hubFour && !options.lowerPairXor && saved.zeroBottomTip === true;
     options.alternateXor = !hubFour && saved.alternateXor === true;
     options.vertexRoute = !hubFour && Object.hasOwn(vertexOrders, saved.vertexRoute) ? saved.vertexRoute : "ordinary";
+    if (options.vertexRoute === "baseUp") options.triangleOnly = true;
     combinedVertexRoute = combinedVertexRoutes.includes(options.vertexRoute) ? options.vertexRoute
       : saved.combinedVertexRoute === "opposing" ? "opposing" : "cwRhomb";
     triangleBeforeClockwiseRhomb = null;
@@ -746,7 +753,7 @@
     fractalLowerRate = normalizeFractalLowerRate(saved.fractalLowerRate) ?? {numerator:1, denominator:1};
     if (options.fractalLower && ["four", "square"].includes(selectedAssembly)) selectedAssembly = "";
     if (selectedAssembly === "sides") {
-      if (fractalActive()) selectedAssembly = "";
+      if (fractalActive() || options.vertexRoute === "baseUp") selectedAssembly = "";
       else {
         options.triangleOnly = false;
         options.triangleSide = "both";
@@ -806,7 +813,7 @@
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value), patternAxisMask,
       patternThirdMode, patternFourthMode, patternAxisColor: patternAxisColor.value, patternFourthColor: patternFourthColor.value,
       axisSearch:{...axisSearch}, sequenceSearch:sequenceSearch?.capture(),
-      adjacentFillColor: adjacentFillColor.value,
+      adjacentFillColor: adjacentFillColor.value, apexPaintColor: apexPaintColor?.value ?? defaultApexColor,
       bitPalette: bitPalette.map(input => input.value),
       sideBitPalettes: sideBitPalettes.map(tones => tones?.slice() ?? null),
       areaFillThreshold, areaFillPalette: areaFillPalette?.value,
@@ -1108,6 +1115,7 @@
   }
 
   function initializeRun() {
+    apexWave = null;
     for (const {painter} of emptyFills) painter?.clear();
     sequenceSearch?.invalidate();
     invalidateContourRegions();
@@ -1200,7 +1208,7 @@
     }
     const {start, routePeriod, knownPeriod} = horizontalCycle(wrap, reverse);
     reportedCycle = {start, returned: start + knownPeriod};
-    if (options.buildMode === "and" || reverse) {
+    if (options.buildMode === "and" || reverse || options.apexPaint) {
       cycle = null;
       return;
     }
@@ -1317,7 +1325,8 @@
       String(!!(axisSearch[button.dataset.axisSearchFilter] & Number(button.dataset.axisSearchBit))));
     if(!options.searchAxes) axisSearchCount.textContent="Найдено: 0";
     adjacentFillButton.setAttribute("aria-pressed", String(options.adjacentFill));
-    patternArea.disabled = !options.patternColors && !options.adjacentFill && !options.searchAxes;
+    apexPaintButton?.setAttribute("aria-pressed", String(options.apexPaint));
+    patternArea.disabled = !options.patternColors && !options.adjacentFill && !options.apexPaint && !options.searchAxes;
     edgeButtons.patternOnly.disabled = !options.patternColors;
     edgeButtons.patternTransitions.disabled = !options.patternColors;
     patternExcludeTopButton.disabled = !options.patternColors;
@@ -1520,7 +1529,8 @@
     endPaintedRow = foldY ? field.H : Math.max(endPaintedRow, bottom);
     const fromBottom = corner === 3 ||
       (alternatesDirection() && frame % 2 === 1);
-    const draw = fromBottom ? drawUpwardPass : drawPass;
+    const draw = options.triangleOnly && options.vertexRoute === "baseUp" ? drawBaseUpTriangle
+      : fromBottom ? drawUpwardPass : drawPass;
     if (foldX || foldY || triangleSide() !== "both") {
       drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw, corner);
     } else {
@@ -1644,6 +1654,24 @@
           (towardTip >= 0 && towardTip < W && parentY < H && val[parentY * W + towardTip] === 1);
         const i = y * W + x;
         val[i] = MAYATNIK.accumulateBit(val[i], a ^ b, mode);
+      }
+    }
+  }
+
+  function drawBaseUpTriangle({W, val}, depth, center, _lowerColumn, mode, top) {
+    const radius = depth - 1;
+    const left = center - radius;
+    const base = (top + radius) * W;
+    for (let c = left < 0 ? left & 1 : left; c <= center + radius && c < W; c += 2) {
+      const i = base + c;
+      if (val[i] < 0) val[i] = MAYATNIK.seedConeBit(radius, (c - left) / 2);
+    }
+    for (let r = radius - 1; r >= 0; r--) {
+      const row = (top + r) * W;
+      const start = center - r;
+      for (let c = start < 0 ? start & 1 : start; c <= center + r && c < W; c += 2) {
+        const i = row + c;
+        val[i] = MAYATNIK.accumulateBit(val[i], neighboringXor(val, row + W, c, W), mode);
       }
     }
   }
@@ -1880,6 +1908,63 @@
   }
 
   function advancePass() {
+    advanceBits();
+    if (options.apexPaint) advanceApexPaint();
+  }
+
+  function advanceApexPaint() {
+    const {W, H, val} = field;
+    if (!apexWave) {
+      const first = Math.max(0, Math.min(firstPaintedRow, H - 1)) * W;
+      const earliest = endPaintedRow > firstPaintedRow ? first : 0;
+      for (let i = earliest; i < val.length; i++) {
+        if (val[i] < 0) continue;
+        const seed = new Set([i]);
+        apexWave = {bit: val[i], cells: seed, front: seed};
+        break;
+      }
+      return;
+    }
+    const {bit, cells, front} = apexWave;
+    if (!cells.size) return;
+    const next = new Set();
+    const fresh = new Set();
+    for (const i of cells) if (val[i] === bit) next.add(i);
+    const selected = patternArea.value;
+    const mode = selected === "patterns" ? "corners" : selected;
+    const move = ({c, r}, dx, dy) => {
+      c += dx;
+      r += dy;
+      return c >= 0 && c < W && r >= 0 && r < H ? {c, r} : null;
+    };
+    const match = ({c, r}) => val[r * W + c] === bit;
+    const spread = ({seed, neighbours}) => neighbours(seed, ({c, r}) => {
+      const i = r * W + c;
+      if (val[i] !== bit || next.has(i)) return;
+      next.add(i);
+      fresh.add(i);
+    });
+    for (const i of front) {
+      if (val[i] !== bit) continue;
+      window.MayatnikCellArea.select({
+        seed: {c:i % W, r:Math.floor(i / W)}, bit, mode, topology:"square", move, match, flood:spread
+      });
+    }
+    // A cell passes on its color once, on the frame after it is first colored.
+    apexWave = {bit, cells: next, front: fresh};
+  }
+
+  function offsetApexWave(wave, previousWidth, x, y) {
+    if (!wave || (!x && !y)) return wave;
+    const offset = source => {
+      const cells = new Set();
+      for (const i of source) cells.add((Math.floor(i / previousWidth) + y) * field.W + i % previousWidth + x);
+      return cells;
+    };
+    return {bit: wave.bit, cells: offset(wave.cells), front: offset(wave.front)};
+  }
+
+  function advanceBits() {
     if (selectedAssembly === "four") {
       fourPendulums.advance(field, frame, (pass, extent) => {
         drawPass(pass, extent, extent, extent, options.buildMode, 0, 0, {singleMiddleRow: true, lowerPairXor: true});
@@ -2098,7 +2183,8 @@
   }
 
   function updateCheckpointBudget() {
-    checkpointLimit = Math.min(12, Math.floor(96 * 1024 * 1024 / field.val.length));
+    const bytes = field.val.length + (apexWave ? (apexWave.cells.size + apexWave.front.size) * 32 : 0);
+    checkpointLimit = Math.min(12, Math.floor(96 * 1024 * 1024 / bytes));
     checkpointInterval = Math.max(16, Math.floor(field.W / (2 * Math.max(1, checkpointLimit))));
     while (checkpoints.size > checkpointLimit) checkpoints.delete(checkpoints.keys().next().value);
   }
@@ -2144,6 +2230,7 @@
     const x = (columns - W) / 2, y = (rows - H) / 2;
     areaFillPainter?.inherit(field, expanded);
     field = expanded;
+    apexWave = offsetApexWave(apexWave, W, x, y);
     column += x;
     for (const branch of branches) branch.column += isVertical() ? y : x;
     for (const point of jointPoints) {
@@ -2160,13 +2247,11 @@
     patternMarks = null;
     const previous = field;
     advancePass();
-    if (field !== previous) {
-      patternPainter = null;
-      updateCheckpointBudget();
-    }
+    if (field !== previous) patternPainter = null;
+    if (field !== previous || options.apexPaint) updateCheckpointBudget();
     if (checkpointLimit && (adjacentLoop || frame % checkpointInterval === 0) && !checkpoints.has(frame)) {
       if (checkpoints.size === checkpointLimit) checkpoints.delete(checkpoints.keys().next().value);
-      checkpoints.set(frame, {...captureMotionState(), bits: field.val.slice(), width: field.W, height: field.H});
+      checkpoints.set(frame, {...captureMotionState(), apexWave, bits: field.val.slice(), width: field.W, height: field.H});
     }
     observeCycle();
   }
@@ -2465,6 +2550,7 @@
     invalidateContourRegions();
     const x = (field.W - checkpoint.width) / 2;
     const y = (field.H - checkpoint.height) / 2;
+    apexWave = options.apexPaint ? offsetApexWave(checkpoint.apexWave ?? null, checkpoint.width, x, y) : null;
     if (x || y) {
       field.val.fill(-1);
       copyCenteredField(checkpoint.bits, checkpoint.width, checkpoint.height, field);
@@ -2486,7 +2572,7 @@
   function rememberAdjacentFrame() {
     if (!checkpointLimit || checkpoints.has(frame)) return;
     if (checkpoints.size >= checkpointLimit) checkpoints.delete(checkpoints.keys().next().value);
-    checkpoints.set(frame, {...captureMotionState(), bits: field.val.slice(), width: field.W, height: field.H});
+    checkpoints.set(frame, {...captureMotionState(), apexWave, bits: field.val.slice(), width: field.W, height: field.H});
   }
 
   function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false) {
@@ -3284,6 +3370,10 @@
       putPaintPixel(output, priority, index, sequenceInks[bit + (sequenceSearch.selected(cell) ? 2 : 0)], 0, bit);
       return;
     }
+    if (live && options.apexPaint && apexWave?.cells.has(cell)) {
+      putPaintPixel(output, priority, index, screenInk(apexPaintInk, true), 0, bit);
+      return;
+    }
     const repeat = live && options.markRepeats ? repeatTone(row, col) : 0;
     if (repeat) {
       putPaintPixel(output, priority, index, screenInk(colorWords[bit + repeat], true), 1, bit);
@@ -3781,6 +3871,7 @@
     tones.push(...diagonalPalette.map(input => input.value));
     const contourStart = tones.length;
     tones.push(...contourPalette.map(input => input.value));
+    const apexIndex = tones.push(apexPaintColor?.value ?? defaultApexColor) - 1;
     const key = tones.join("|");
     if (colorKey === key) return;
     swatch.clearRect(0, 0, tones.length, 1);
@@ -3790,7 +3881,8 @@
     });
     colorWords = new Uint32Array(swatch.getImageData(0, 0, tones.length, 1).data.buffer);
     diagonalColors = colorWords.subarray(diagonalStart, contourStart);
-    contourPaletteInks = colorWords.subarray(contourStart);
+    contourPaletteInks = colorWords.subarray(contourStart, apexIndex);
+    apexPaintInk = colorWords[apexIndex];
     colorKey = key;
   }
 
@@ -6502,6 +6594,7 @@
     const {hexToHsv, hsvToHex} = window.MayatnikFillPalette;
     const bindings = [
       ["data-romb-adjacent-color", [adjacentFillColor], () => options.adjacentFill],
+      ["data-romb-apex-color", [apexPaintColor], () => options.apexPaint],
       ["data-romb-contour-color", contourPalette, () => showContourFill && contourPaletteOpen],
       ["data-romb-diagonal-color", diagonalPalette, () => showDiagonalFill],
       ["data-romb-axis-color", [patternAxisColor], () => options.patternColors && patternThirdMode],
@@ -6766,12 +6859,12 @@
   // is back in place before any browser event or animation tick can run.
   function runState() {
     return {field, frame, column, branches, jointPoints, spiral, routeWrap, routeWrapY, routeReverse,
-      routeChanges, verticalRouteChanges, reversalChanges, firstPaintedRow, endPaintedRow, renderRhombs};
+      routeChanges, verticalRouteChanges, reversalChanges, firstPaintedRow, endPaintedRow, renderRhombs, apexWave};
   }
 
   function useRun(state) {
     ({field, frame, column, branches, jointPoints, spiral, routeWrap, routeWrapY, routeReverse,
-      routeChanges, verticalRouteChanges, reversalChanges, firstPaintedRow, endPaintedRow, renderRhombs} = state);
+      routeChanges, verticalRouteChanges, reversalChanges, firstPaintedRow, endPaintedRow, renderRhombs, apexWave} = state);
   }
 
   function withGifRun(job, action) {
@@ -6954,8 +7047,16 @@
     return [frame % 4, radius % px, radius % py, vertexPhase].join("/");
   }
 
+  function sameApexWave(a, b) {
+    if (a === b) return true;
+    if (!a || !b || a.bit !== b.bit || a.cells.size !== b.cells.size || a.front.size !== b.front.size) return false;
+    for (const i of a.cells) if (!b.cells.has(i)) return false;
+    for (const i of a.front) if (!b.front.has(i)) return false;
+    return true;
+  }
+
   async function findGifCycle(job) {
-    const knownCycle = knownGifCycle(job.run.routeWrap, job.run.routeReverse);
+    const knownCycle = options.apexPaint ? null : knownGifCycle(job.run.routeWrap, job.run.routeReverse);
     if (knownCycle) {
       const {start, knownPeriod} = knownCycle;
       await advanceGif(job, start);
@@ -6971,7 +7072,7 @@
         const until = performance.now() + 12;
         do {
           if (!reference || distance === windowSize) {
-            reference = {bits: field.val.slice(), phase: routePhase(), column,
+            reference = {bits: field.val.slice(), phase: routePhase(), column, apexWave,
               branches: branches.map(b => ({...b})), points: jointPoints.map(p => ({...p}))};
             if (distance) windowSize *= 2;
             distance = 0;
@@ -6981,6 +7082,7 @@
           if (column === reference.column && routePhase() === reference.phase &&
               branches.every((b, i) => b.column === reference.branches[i].column && b.direction === reference.branches[i].direction) &&
               jointPoints.every((p, i) => p.center === reference.points[i].center && p.top === reference.points[i].top) &&
+              sameApexWave(apexWave, reference.apexWave) &&
               field.val.every((bit, i) => bit === reference.bits[i])) return distance;
         } while (performance.now() < until);
         return 0;
@@ -7266,7 +7368,7 @@
   }
 
   function validateFrameSettings(settings) {
-    if (settings) settings = {fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, ...settings};
+    if (settings) settings = {fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !validFraction(settings.widthFraction) || !validFraction(settings.heightFraction) ||
@@ -7399,7 +7501,7 @@
     const savedCycle = metadata.cycle ? {...metadata.cycle, reference: metadata.cycle.reference
       ? {...metadata.cycle.reference, bits: reference} : null} : null;
     restore(scene.settings);
-    if (legacyFour) reset(scene);
+    if (legacyFour || options.apexPaint) reset(scene);
     else reset(scene, undefined, {W:metadata.width, H:metadata.height, val:bits},
       {...metadata.motion, sliderMax:metadata.sliderMax, cycle:savedCycle});
     save();
@@ -9067,6 +9169,7 @@
       options.triangleSide = "both";
     } else if (triangleSide() !== "both") options.triangleSide = "both";
     else options.triangleOnly = !options.triangleOnly;
+    if (!options.triangleOnly && options.vertexRoute === "baseUp") setVertexRoute("ordinary");
     if ((usesTriangleAssembly() && !upperTriangleOnly()) || (selectedAssembly === "sides" && upperTriangleOnly())) selectedAssembly = "";
     save();
     reset();
@@ -9103,6 +9206,7 @@
       options.triangleOnly = false;
       options.triangleSide = "both";
     }
+    if (route === "baseUp") options.triangleOnly = true;
     if (combinedVertexRoutes.includes(route)) combinedVertexRoute = route;
     options.vertexRoute = route;
   }
@@ -9363,6 +9467,7 @@
     for(const [key,value] of Object.entries(settings)) {
       if(Object.hasOwn(options,key) && typeof value==="boolean") options[key]=value;
     }
+    const previousArea = patternArea.value;
     patternArea.value=settings.patternArea;
     patternThirdMode=settings.patternThirdMode;patternFourthMode=settings.patternFourthMode;
     for(const [inputs,tones] of [[patternColors,settings.patternPalette],[bitPalette,settings.bitPalette],
@@ -9380,6 +9485,7 @@
     areaFillThreshold=settings.areaFillThreshold;areaFillMin.value=areaFillThreshold;
     areaFillPalette.value=settings.areaFillPalette;
     patternPainter=patternMarks=null;areaFillPainter?.clear();colorKey=null;
+    if (options.apexPaint && previousArea !== patternArea.value) replayApexPaint();
     syncBitColors();applyPatternSettings();
   }
   colorPreset.addEventListener("change",()=>applyColorPreset(colorPreset.value));
@@ -9437,7 +9543,31 @@
   patternBasicButton.addEventListener("click", () => togglePatternMode(2));
   patternThirdButton.addEventListener("click", () => togglePatternMode(3));
   patternFourthButton.addEventListener("click", () => togglePatternMode(4));
-  patternArea?.addEventListener("change", applyPatternSettings);
+  function replayApexPaint() {
+    const target = seekTarget ?? frame;
+    field.val.fill(-1);
+    checkpoints.clear();
+    initializeRun();
+    updateCheckpointBudget();
+    configureCycle();
+    seek(target, 0);
+  }
+
+  apexPaintButton?.addEventListener("click", () => {
+    options.apexPaint = !options.apexPaint;
+    if (options.apexPaint) replayApexPaint();
+    else {
+      apexWave = null;
+      checkpoints.clear();
+      configureCycle();
+      updateCheckpointBudget();
+    }
+    applyPatternSettings();
+  });
+  patternArea?.addEventListener("change", () => {
+    if (options.apexPaint) replayApexPaint();
+    applyPatternSettings();
+  });
   byId("romb-frame-info-toggle")?.addEventListener("click", () => {
     options.showFrameInfo = !options.showFrameInfo;
     syncEdgeButtons(); save(); redraw();
@@ -9495,7 +9625,7 @@
     patternSkipRowsInput.value = patternSkipRows;
     applyPatternSettings();
   });
-  for (const input of [...patternColors, ...transitionPalette, patternAxisColor, patternFourthColor, adjacentFillColor]) {
+  for (const input of [...patternColors, ...transitionPalette, patternAxisColor, patternFourthColor, adjacentFillColor, apexPaintColor].filter(Boolean)) {
     input.addEventListener("change", () => {
       syncEdgeButtons();
       save();
@@ -10212,6 +10342,7 @@
           const needsRhomb = selectedAssembly === "sides" && upperTriangleOnly();
           if (needsTriangle) selectTriangleForAssembly();
           if (needsRhomb) {
+            if (options.vertexRoute === "baseUp") setVertexRoute("ordinary");
             options.triangleOnly = false;
             options.triangleSide = "both";
           }

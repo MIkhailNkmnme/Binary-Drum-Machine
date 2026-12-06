@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.283</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.284</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -44,7 +44,7 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=282"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=284"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -1546,7 +1546,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.283</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.284</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1816,6 +1816,16 @@
           <input id="romb-pattern-one" type="hidden" value="#ffe184">
           <input id="romb-pattern-zero" type="hidden" value="#a55383">
 
+        </div>
+        <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair" role="group" aria-label="Раскраска от верхнего бита">
+          <button type="button" id="romb-apex-paint" class="gz-half gz-h0" aria-pressed="false"
+            title="Передавать цвет от первого верхнего бита на один слой одинаковых соседей за кадр. Соприкосновение задаёт список «Область»."
+            aria-label="Покадровая раскраска от верхнего бита"><span class="gz-nm">От врха</span></button>
+          <details class="romb-route-picker romb-color-picker" data-romb-color="0" data-romb-apex-color>
+            <summary class="gz-half gz-h1" title="Цвет раскраски от верхнего бита" aria-label="Цвет раскраски от верхнего бита"><span class="romb-color-swatch" aria-hidden="true" style="background-color:#ff0000"></span></summary>
+            <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет раскраски от верхнего бита"></div>
+          </details>
+          <input id="romb-apex-paint-color" type="hidden" value="#ff0000">
         </div>
         <div id="romb-adjacent-fill-controls" class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair" role="group" aria-label="Заливка неокрашенных соседей">
           <button type="button" id="romb-adjacent-fill" class="gz-half gz-h0" aria-pressed="false"
@@ -2307,6 +2317,8 @@
         </div>
         <button type="button" class="gz-hx" id="romb-vertex-lower" data-romb-vertex-route="lower" aria-pressed="false"
           title="Чередовать правую и левую вершины" aria-label="Правая и левая вершины"><span class="gz-nm">Лев. ↔ прав.</span></button>
+        <button type="button" class="gz-hx" id="romb-vertex-base-up" data-romb-vertex-route="baseUp" aria-pressed="false"
+          title="Начать треугольник с нижнего ряда обычного построения и пересчитывать ряды вверх" aria-label="Ход треугольника от нижней строки вверх"><span class="gz-nm">Снизу ↑</span></button>
         <button type="button" class="gz-hx" id="romb-vertex-top-sides" data-romb-vertex-route="topSides" aria-pressed="false"
           title="Повторять проходы от верхней, левой, верхней, правой вершины"
           aria-label="Верхняя, левая, верхняя, правая вершины по кругу"><span class="gz-nm">Верх ↔ бока</span></button>
