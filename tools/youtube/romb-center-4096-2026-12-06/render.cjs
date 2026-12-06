@@ -12,13 +12,17 @@ const {values: args} = parseArgs({options: {
   mode: {type: 'string', default: 'xor'}, count: {type: 'string', default: '2048'},
   prefix: {type: 'string'}, ffprobe: {type: 'string', default: 'ffprobe'},
   scene: {type: 'string', default: path.join(__dirname, 'scene.json')},
-  slow: {type: 'string', default: '1'}
+  slow: {type: 'string', default: '1'}, fps: {type: 'string'}, lossless: {type: 'boolean'},
+  engine: {type: 'string', default: '74bf857c'}, 'stock-coloring': {type: 'boolean'}
 }});
 const count = Number(args.count);
 const slowdown = Number(args.slow);
+const explicitFps = args.fps === undefined ? null : Number(args.fps);
 if (!args.runtime || !args.output || !['xor', 'xnor'].includes(args.mode) ||
-    !Number.isInteger(count) || count < 1 || count > 2048 || ![1, 2].includes(slowdown)) {
-  throw new Error('Use --runtime DIRECTORY --output FILE.mp4 [--mode xor|xnor] [--count 1–2048] [--prefix FILE.mp4] [--scene FILE.json] [--slow 1|2].');
+    !Number.isInteger(count) || count < 1 || count > 2048 || ![1, 2].includes(slowdown) ||
+    (explicitFps !== null && (!Number.isInteger(explicitFps) || explicitFps < 1 || explicitFps > 60)) ||
+    (args.lossless && (args.prefix || path.extname(args.output) !== '.mov'))) {
+  throw new Error('Use --runtime DIRECTORY --output FILE.mp4 [--mode xor|xnor] [--count 1–2048] [--prefix FILE.mp4] [--scene FILE.json] [--slow 1|2] [--fps 1–60] [--lossless for MOV].');
 }
 
 const root = path.resolve(__dirname, '../../..');
@@ -40,7 +44,7 @@ if (args.mode === 'xnor') {
   });
 }
 
-const engineCommit = execFileSync('git', ['rev-parse', '74bf857c'], {cwd: root, encoding: 'utf8'}).trim();
+const engineCommit = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', args.engine + '^{commit}'], {cwd: root, encoding: 'utf8'}).trim();
 const readSource = file => execFileSync('git', ['show', engineCommit + ':' + file],
   {cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024});
 function loadModule(file) {
@@ -82,7 +86,7 @@ for (const file of ['mayatnik-rhomb-color-presets.js', 'mayatnik-rhomb-area-fill
 }
 const noop = () => {};
 const scope = {
-  window, document, scene, ImageData, Path2D, URLSearchParams, URL,
+  window, document, scene, stockColoring: Boolean(args['stock-coloring']), ImageData, Path2D, URLSearchParams, URL,
   MAYATNIK: loadModule('mayatnik/mayatnik-core.js'),
   MayatnikEdgeFlow: loadModule('mayatnik/mayatnik-edge-flow.js'),
   location: window.location, localStorage: window.localStorage, sessionStorage: window.sessionStorage,
@@ -110,12 +114,15 @@ const filmModel = String.raw`
     const bounds = {left: center - depth + 1, right: center + depth, top: 0, bottom: depth};
     const job = {width, height: depth, x: -bounds.left, y: 0, scale: 1, bounds,
       flatSamples: createFlatSamples(width)};
-    const fastDiagonal = !fractalActive() && !openFieldWidth && !options.joinLeft && !options.joinRight &&
+    const fastDiagonal = !stockColoring && !fractalActive() && !openFieldWidth && !options.joinLeft && !options.joinRight &&
       patternArea.value === "diagonal" && options.patternColors && !options.patternTransitions &&
       !patternThirdMode && !options.searchAxes && !options.patternSideColumns;
+    const fastAdjacent = fastDiagonal && options.adjacentFill && !options.markRepeats &&
+      !options.largeAreaFill && !showDiagonalFill && !showContourFill;
     const columns = field.W;
     const marks = fastDiagonal ? new Uint8Array(Math.ceil(columns * depth / 8)) : null;
     const pending = fastDiagonal ? new Int32Array(columns * depth) : null;
+    const adjacentMarks = fastAdjacent ? new Uint8Array(marks.length) : null;
     function diagonalMarks() {
       if (field.W !== columns || endPaintedRow > depth) throw new Error('Unexpected painted field dimensions.');
       marks.fill(0);
@@ -159,6 +166,68 @@ const filmModel = String.raw`
       }
       return {area: marks};
     }
+    function diagonalNeighbours() {
+      const values = field.val;
+      const firstRow = options.patternExcludeTop ? firstPaintedRow + patternSkipRows : 0;
+      adjacentMarks.fill(0);
+      let end = 0;
+      function claim(index, bit) {
+        if (bit < 0 || values[index] !== bit) return;
+        const slot = index >> 3;
+        const mask = 1 << (index & 7);
+        if ((marks[slot] | adjacentMarks[slot]) & mask) return;
+        adjacentMarks[slot] |= mask;
+        pending[end++] = index;
+      }
+      // Seed each unpainted diagonal neighbor of the frozen painted mask. Grow
+      // through cells of that seed's bit, exactly as the stock adjacent fill.
+      for (let byte = (firstRow * columns) >> 3; byte < marks.length; byte++) {
+        for (let occupied = marks[byte]; occupied; occupied &= occupied - 1) {
+          const index = byte * 8 + 31 - Math.clz32(occupied & -occupied);
+          const row = Math.floor(index / columns);
+          const col = index - row * columns;
+          if (row > firstRow) {
+            const above = index - columns;
+            if (col > 0) claim(above - 1, values[above - 1]);
+            if (col + 1 < columns) claim(above + 1, values[above + 1]);
+          }
+          if (row + 1 < depth) {
+            const below = index + columns;
+            if (col > 0) claim(below - 1, values[below - 1]);
+            if (col + 1 < columns) claim(below + 1, values[below + 1]);
+          }
+        }
+      }
+      while (end) {
+        const index = pending[--end];
+        const row = Math.floor(index / columns);
+        const col = index - row * columns;
+        const bit = values[index];
+        if (row > firstRow) {
+          const above = index - columns;
+          if (col > 0) claim(above - 1, bit);
+          if (col + 1 < columns) claim(above + 1, bit);
+        }
+        if (row + 1 < depth) {
+          const below = index + columns;
+          if (col > 0) claim(below - 1, bit);
+          if (col + 1 < columns) claim(below + 1, bit);
+        }
+      }
+      return {has: index => Boolean(adjacentMarks[index >> 3] & (1 << (index & 7)))};
+    }
+
+    function drawFrame() {
+      job.marks = fastDiagonal ? diagonalMarks() : livePatternMarks();
+      if (!fastAdjacent) return exportFramePixels(job);
+      job.marks.adjacent = diagonalNeighbours();
+      options.adjacentFill = false;
+      try {
+        return exportFramePixels(job);
+      } finally {
+        options.adjacentFill = true;
+      }
+    }
     const points = [];
     for (let band = 0; band < 8; band++) {
       for (let row = 0; row < 8; row++) {
@@ -194,8 +263,7 @@ const filmModel = String.raw`
           }
           point.previous = bit;
         }
-        if (draw) job.marks = fastDiagonal ? diagonalMarks() : livePatternMarks();
-        return {pixels: draw ? exportFramePixels(job) : null, features: {frame, bands}};
+        return {pixels: draw ? drawFrame() : null, features: {frame, bands}};
       }
     };
   }
@@ -207,12 +275,14 @@ if (!model.delay || !model.step) throw new Error('The source must have a positiv
 const width = model.width + model.width % 2;
 const height = model.height + 56;
 const center = (model.width - 1) / 2;
-const millisecondsPerFrame = model.delay * slowdown;
+const delayMilliseconds = model.delay * slowdown;
 function gcd(a, b) {
   return b ? gcd(b, a % b) : a;
 }
-const divisor = gcd(1000, millisecondsPerFrame);
-const fpsRational = [1000 / divisor, millisecondsPerFrame / divisor].join('/');
+const divisor = gcd(1000, delayMilliseconds);
+const fpsRational = explicitFps === null
+  ? [1000 / divisor, delayMilliseconds / divisor].join('/') : explicitFps + '/1';
+const millisecondsPerFrame = explicitFps === null ? delayMilliseconds : 1000 / explicitFps;
 const axisColor = scene.settings.patternAxisColor;
 const axisInk = 0xff000000 | Number.parseInt(axisColor.slice(1, 3), 16)
   | Number.parseInt(axisColor.slice(3, 5), 16) << 8 | Number.parseInt(axisColor.slice(5, 7), 16) << 16;
@@ -274,9 +344,12 @@ function compose(pixels) {
       else if (alpha) outputPixels[dest + x] = blendPixel(outputPixels[dest + x], ink, alpha);
     }
     const axis = dest + center;
-    outputPixels[axis] = blendPixel(outputPixels[axis], axisInk, 45);
+    if (!args.lossless || !(words[from + center] >>> 24)) {
+      outputPixels[axis] = blendPixel(outputPixels[axis], axisInk, 45);
+    }
   }
   for (const {x, y, alpha} of edgePixels) {
+    if (args.lossless && Math.abs(x - center) <= y && words[y * model.width + x] >>> 24) continue;
     const i = y * width + x;
     outputPixels[i] = blendPixel(outputPixels[i], 0xffecf2e1, alpha);
   }
@@ -301,11 +374,14 @@ if (args.prefix) {
   console.log(JSON.stringify({mode: args.mode, prefixFrames, count}));
 }
 
+const videoEncoding = args.lossless
+  ? ['-c:v', 'png', '-pix_fmt', 'rgb24', '-compression_level', '3', '-threads', '3']
+  : ['-vf', 'scale=in_range=full:out_range=limited:out_color_matrix=bt709,format=yuv420p',
+    '-colorspace', 'bt709', '-color_trc', 'bt709', '-color_primaries', 'bt709', '-color_range', 'tv',
+    '-c:v', 'libx264', '-crf', '14', '-preset', 'veryfast', '-threads', '2'];
 const ffargs = ['-hide_banner', '-loglevel', 'warning', '-n', '-f', 'rawvideo', '-pixel_format', 'rgba',
   '-video_size', width + 'x' + height, '-framerate', fpsRational, '-i', 'pipe:0', '-an',
-  '-vf', 'scale=in_range=full:out_range=limited:out_color_matrix=bt709,format=yuv420p',
-  '-colorspace', 'bt709', '-color_trc', 'bt709', '-color_primaries', 'bt709', '-color_range', 'tv',
-  '-c:v', 'libx264', '-crf', '14', '-preset', 'veryfast', '-threads', '2', '-movflags', '+faststart',
+  ...videoEncoding, '-movflags', '+faststart',
   '-metadata', 'title=Zerkalius · Central triangle · ' + args.mode.toUpperCase(), tail];
 const encoder = spawn(args.ffmpeg, ffargs, {stdio: ['pipe', 'ignore', 'inherit']});
 const completion = new Promise((resolve, reject) => {
@@ -316,6 +392,12 @@ const completion = new Promise((resolve, reject) => {
 completion.catch(noop);
 
 const sampleFrames = new Set([model.step, 2 * model.step, 26, 2048, count * model.step]);
+if (args.lossless && scene.frame >= model.step) {
+  const before = Math.floor(scene.frame / model.step) * model.step;
+  sampleFrames.add(before);
+  sampleFrames.add(before + model.step);
+}
+const frameHashes = [];
 const featureFrames = [];
 const samples = [];
 const started = Date.now();
@@ -330,11 +412,13 @@ const buffer = Buffer.from(outputPixels.buffer);
       const {pixels, features} = model.render(frame, encoding || sample);
       featureFrames.push(features);
       if (pixels) compose(pixels);
+      const rasterHash = sample || args.lossless ? crypto.createHash('sha256').update(buffer).digest('hex') : null;
+      if (args.lossless) frameHashes.push(rasterHash);
       if (sample) {
         previewCanvas.getContext('2d').putImageData(new ImageData(rgba, width, height), 0, 0);
         const file = 'frame-' + String(frame).padStart(4, '0') + '.png';
         fs.writeFileSync(path.join(folder, file), previewCanvas.toBuffer('image/png'));
-        samples.push({frame, file, rgbaSha256: crypto.createHash('sha256').update(buffer).digest('hex')});
+        samples.push({frame, file, rgbaSha256: rasterHash});
       }
       // Wait until FFmpeg has consumed this buffer before writing the next frame into it.
       if (encoding) {
@@ -354,6 +438,7 @@ const buffer = Buffer.from(outputPixels.buffer);
         '-i', concat, '-c', 'copy', '-movflags', '+faststart', output], {stdio: 'inherit'});
     }
     fs.writeFileSync(path.join(folder, 'score-features.json'), JSON.stringify({fpsRational, frames: featureFrames}) + '\n');
+    if (args.lossless) fs.writeFileSync(path.join(folder, 'raster-sha256.txt'), frameHashes.join('\n') + '\n');
     const manifest = {
       mode: args.mode, engineCommit, engineSha256: crypto.createHash('sha256').update(engine).digest('hex'),
       firstFrame: model.step, lastFrame: count * model.step, step: model.step, frames: count,
@@ -363,7 +448,7 @@ const buffer = Buffer.from(outputPixels.buffer);
       bitPalette: scene.settings.bitPalette, patternPalette: scene.settings.patternPalette, axisColor,
       mask: 'For row y keep columns center-y through center+y at 1:1',
       sampling: '1024 fixed points inside the native triangle, in eight height bands',
-      codec: 'H.264 yuv420p BT.709', samples, sizeBytes: fs.statSync(output).size,
+      codec: args.lossless ? 'PNG RGB24 in MOV' : 'H.264 yuv420p BT.709', samples, sizeBytes: fs.statSync(output).size,
       secondsElapsed: (Date.now() - started) / 1000, resumedPrefixFrames: prefixFrames,
     };
     fs.writeFileSync(path.join(folder, 'render-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
