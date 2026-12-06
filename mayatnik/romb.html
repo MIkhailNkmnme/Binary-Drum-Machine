@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.285</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.286</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -27,7 +27,7 @@
   <script defer src="mayatnik-video-render.js?v=078"></script>
   <script defer src="mayatnik-lossless-video.js?v=001"></script>
   <script defer src="mayatnik-cell-area.js?v=658"></script>
-  <script defer src="mayatnik-rhomb-area-fill.js?v=008"></script>
+  <script defer src="mayatnik-rhomb-area-fill.js?v=009"></script>
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
@@ -44,7 +44,7 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=285"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=286"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -1163,19 +1163,19 @@
     .romb-hub-scene .romb-run-steps > .romb-play-reset {
       display: flex; gap: 2px; width: auto; flex: 0 0 auto; padding: 0; border: 0; background: transparent;
     }
-    .romb-shared-transport .romb-transport-diamond {
+    :is(.romb-shared-transport .romb-transport-diamond, .romb-strobe-frequency.romb-transport-diamond) {
       position: relative; isolation: isolate; display: grid; place-items: center;
       width: 36px; height: 36px; flex:0 0 36px; padding: 0;
       border: 0; background: transparent; color: var(--text); font: 18px/1 monospace; cursor: pointer;
     }
-    .romb-shared-transport .romb-transport-diamond::before,
-    .romb-shared-transport .romb-transport-diamond::after {
+    :is(.romb-shared-transport .romb-transport-diamond, .romb-strobe-frequency.romb-transport-diamond)::before,
+    :is(.romb-shared-transport .romb-transport-diamond, .romb-strobe-frequency.romb-transport-diamond)::after {
       content: ""; position: absolute; z-index: -1; inset: 0;
       clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: var(--line);
     }
-    .romb-shared-transport .romb-transport-diamond::after { inset: 2px; background: var(--gz-bg); }
+    :is(.romb-shared-transport .romb-transport-diamond, .romb-strobe-frequency.romb-transport-diamond)::after { inset: 2px; background: var(--gz-bg); }
     .romb-shared-transport .romb-transport-diamond:is(:hover, :focus-visible, [aria-pressed="true"])::before { background: var(--cyan); }
-    :is(.romb-strobe-shortcuts, .romb-strobe-auto-block, .romb-strobe-frequency, .romb-strobe-channels) {
+    :is(.romb-strobe-shortcuts, .romb-strobe-auto-block, .romb-strobe-channels) {
       display: flex; gap: 2px;
     }
     .romb-strobe-shortcuts { --line:#809b55; --cyan:#c5e882; pointer-events:auto; }
@@ -1188,15 +1188,32 @@
     .romb-strobe-shortcuts button[aria-pressed="true"]::after { inset:4px; }
     .romb-strobe-shortcuts button:active::before { background:var(--cyan); }
     .romb-strobe-shortcuts button:active::after { inset:5px; }
-    .romb-shared-transport .romb-strobe-number { width:44px; flex-basis:44px; cursor:text; }
-    .romb-strobe-number:focus-within::before { background:var(--cyan); }
-    .romb-strobe-number input {
-      appearance:textfield; box-sizing:border-box; width:30px; min-width:0; margin:0; padding:0;
-      background:transparent; border:0; border-radius:0; outline:0; color:inherit;
-      font:11px/1.2 monospace; text-align:center;
+    .romb-strobe-frequency.romb-transport-diamond {
+      width:108px; flex-basis:108px; grid-template-columns:30px 8px 30px;
+      justify-content:center; align-items:center; gap:0; font:11px/1.2 monospace; cursor:text;
     }
-    .romb-strobe-number input::-webkit-inner-spin-button,
-    .romb-strobe-number input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+    .romb-strobe-group .romb-strobe-frequency { --line:#809b55; --cyan:#c5e882; justify-self:center; }
+    .romb-strobe-frequency:focus-within::before { background:var(--cyan); }
+    .romb-strobe-frequency input {
+      appearance:textfield; box-sizing:border-box; width:100%; min-width:0; margin:0; padding:0;
+      background:transparent; border:0; border-radius:0; outline:0; color:inherit;
+      font:inherit; text-align:left;
+    }
+    .romb-strobe-frequency label:first-child input { text-align:right; }
+    .romb-strobe-frequency input:focus-visible { text-decoration:underline; }
+    .romb-strobe-frequency input::-webkit-inner-spin-button,
+    .romb-strobe-frequency input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+    #rhomb-pendulum[data-romb-strobe-active] { --strobe-face:#101010; --strobe-ink:#fff; }
+    #rhomb-pendulum[data-romb-strobe-inverted] { --strobe-face:#fff; --strobe-ink:#101010; }
+    #rhomb-pendulum[data-romb-strobe-active] :is(.romb-strobe-shortcuts .romb-transport-diamond, .romb-strobe-frequency, .romb-strobe-group .romb-strobe-selection .gz-half) {
+      color:var(--strobe-ink);
+    }
+    #rhomb-pendulum[data-romb-strobe-active] :is(.romb-strobe-shortcuts .romb-transport-diamond, .romb-strobe-frequency)::after {
+      background:var(--strobe-face);
+    }
+    #rhomb-pendulum[data-romb-strobe-active] .romb-strobe-group .romb-strobe-selection .gz-half::before {
+      background:var(--strobe-face) !important;
+    }
     .romb-shared-transport #romb-reset { --line: #c74950; --cyan: #ff7378; color: #ff7378; }
     .romb-shared-transport #romb-adjacent-manual > span { width:calc(100% - 4px); height:1px; background:#fff; }
     .romb-shared-transport #romb-adjacent-loop[aria-pressed="true"] { --cyan:#fff4ad; }
@@ -1552,7 +1569,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=209">Инструкция</a>
+      <a href="romb-instruction.html?v=210">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1561,7 +1578,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.285</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.286</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1932,11 +1949,12 @@
           <button type="button" class="gz-half gz-h1" id="romb-strobe-paint" aria-pressed="false" aria-controls="romb-field"
             title="Включить или выключить стробоскоп для раскраски, заливок и цветных контуров" aria-label="Стробоскоп для раскраски"><span class="gz-nm">Цвет</span></button>
         </div>
-        <div id="romb-strobe-frequency" class="gz-hx gz-pair gz-split romb-exact-range" role="group" aria-label="Частота стробоскопа">
-          <label class="gz-half gz-h0" title="Число смен инверсии">
+        <div id="romb-strobe-frequency" class="romb-transport-diamond romb-strobe-frequency" role="group" aria-label="Частота стробоскопа: число смен на заданное число кадров">
+          <label title="Число смен инверсии">
             <input id="romb-strobe-numerator" type="number" inputmode="numeric" min="1" max="9999" step="1" value="1" aria-label="Число смен инверсии">
           </label>
-          <label class="gz-half gz-h1" title="Число кадров. При значении 1 стробоскоп работает и на паузе.">
+          <span aria-hidden="true">/</span>
+          <label title="Число кадров. При значении 1 стробоскоп работает и на паузе.">
             <input id="romb-strobe-denominator" type="number" inputmode="numeric" min="1" max="9999" step="1" value="1" aria-label="Число кадров для заданного числа смен">
           </label>
         </div>
@@ -2063,6 +2081,15 @@
             aria-label="Закрасить пустоты между одинаковыми битами с четырёх сторон"><span class="gz-nm">4 стор.</span></button>
         </div>
         <p id="romb-empty-fill-status" class="progress" role="status" hidden></p>
+        <div class="gz-hx gz-pair gz-split gz-wl romb-pattern-pair romb-skip-rows" role="group" aria-label="Раскраска по числу дырок">
+          <button type="button" class="gz-half gz-h0" id="romb-hole-count" aria-pressed="false"
+            title="Раскрасить области одинаковых битов по количеству отдельных замкнутых включений противоположных битов"
+            aria-label="Раскрасить по количеству дырок"><span class="gz-nm">Дырки</span></button>
+          <label class="gz-half gz-h1" title="Максимальное число дырок для раскраски">
+            <input type="number" id="romb-hole-count-max" min="1" max="255" step="1" value="3" aria-label="Максимальное число дырок для раскраски">
+          </label>
+        </div>
+        <p id="romb-hole-count-status" class="progress" role="status" hidden></p>
         <div class="gz-hx gz-pair gz-split gz-wl romb-pattern-pair romb-skip-rows" role="group" aria-label="Симметричные пары и минимальный размер области">
         <button type="button" class="gz-half gz-h0" id="romb-area-fill" aria-pressed="false"
           title="Только замкнутые области больше порога с точным зеркальным совпадением относительно центральной оси поля. Обе стороны пары — одним цветом, палитра от центра наружу. Неизменные области сохраняют прежний цвет. Пустота и край исключают область; другие раскраски имеют приоритет."

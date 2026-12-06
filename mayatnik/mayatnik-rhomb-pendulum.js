@@ -311,7 +311,7 @@
     transitionPalette: ["#ffe900", "#121414"], patternPalette: ["#ff0000", "#1a1e1b"]};
   const pairwiseLowerByDefault = !inline && !hubFour && !hubScene;
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
-    markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, fillHoles: false, fillBetween: false, fillBetweenFour: false, showFrameInfo: false,
+    markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, colorHoleCounts: false, fillHoles: false, fillBetween: false, fillBetweenFour: false, showFrameInfo: false,
     patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, apexPaint: false, searchAxes: false, cornerPhases: false, cornerGrid: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: false,
     lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
@@ -362,6 +362,11 @@
   const swatch = document.createElement("canvas").getContext("2d", {willReadFrequently: true});
   const areaFillButton = byId("romb-area-fill"), areaFillMin = byId("romb-area-fill-min"), areaFillPalette = byId("romb-area-fill-palette");
   const areaFillPainter = window.MayatnikRhombAreaFill?.create();
+  const holeCountPainter = window.MayatnikRhombAreaFill?.createHoleCounts?.();
+  const maxHoleCount = window.MayatnikRhombAreaFill?.maxHoleColors ?? 255;
+  const holeCountButton = byId("romb-hole-count"), holeCountInput = byId("romb-hole-count-max");
+  const holeCountStatus = byId("romb-hole-count-status");
+  let holeCountLimit = 3, holeCountInks;
   const sideGapPainter = window.MayatnikRhombAreaFill?.createSideGaps?.();
   const emptyFills = [
     {key:"fillHoles", button:byId("romb-fill-holes"), painter:window.MayatnikRhombAreaFill?.createHoles?.()},
@@ -724,6 +729,9 @@
     if (areaFillPalette && Object.hasOwn(window.MayatnikRhombAreaFill?.palettes ?? {}, saved.areaFillPalette ?? "")) areaFillPalette.value = saved.areaFillPalette;
     updateSpeed();
     for (const key of Object.keys(options)) if (typeof saved[key] === "boolean") options[key] = saved[key];
+    options.colorHoleCounts = saved.colorHoleCounts === true;
+    holeCountLimit = validHoleCount(saved.holeCountLimit) ? saved.holeCountLimit : 3;
+    if (holeCountInput) holeCountInput.value = holeCountLimit;
     options.fillHoles = saved.fillHoles === true;
     options.fillBetweenFour = saved.fillBetweenFour === true;
     options.fillBetween = saved.fillBetween === true && !options.fillBetweenFour;
@@ -817,7 +825,7 @@
       adjacentFillColor: adjacentFillColor.value, apexPaintColor: apexPaintColor?.value ?? defaultApexColor,
       bitPalette: bitPalette.map(input => input.value),
       sideBitPalettes: sideBitPalettes.map(tones => tones?.slice() ?? null),
-      areaFillThreshold, areaFillPalette: areaFillPalette?.value,
+      areaFillThreshold, areaFillPalette: areaFillPalette?.value, holeCountLimit,
       transitionPalette: transitionPalette.map(input => input.value),
       patternSkipRows, transitionLevels,
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
@@ -1116,6 +1124,7 @@
   }
 
   function initializeRun() {
+    holeCountPainter?.clear();
     apexWave = null;
     for (const {painter} of emptyFills) painter?.clear();
     sequenceSearch?.invalidate();
@@ -1296,6 +1305,7 @@
     frameLabel.hidden = !options.showFrameInfo;
     byId("romb-frame-info-toggle")?.setAttribute("aria-pressed", String(options.showFrameInfo));
     areaFillButton?.setAttribute("aria-pressed", String(options.largeAreaFill));
+    holeCountButton?.setAttribute("aria-pressed", String(options.colorHoleCounts));
     for (const {key, button} of emptyFills) button?.setAttribute("aria-pressed", String(options[key]));
     for (const [key, button] of Object.entries(edgeButtons)) {
       const pressed = String(optionEnabled(key));
@@ -2538,6 +2548,7 @@
   }
 
   function restoreCheckpoint(at, checkpoint) {
+    holeCountPainter?.clear();
     sequenceSearch?.invalidate();
     for (const {painter} of emptyFills) painter?.clear();
     invalidateContourRegions();
@@ -3313,6 +3324,32 @@
     }
   }
 
+  function validHoleCount(value) {
+    return Number.isSafeInteger(value) && value >= 1 && value <= maxHoleCount;
+  }
+
+  function regionHoleInk() {
+    if (!frame || !options.colorHoleCounts || !holeCountPainter) return null;
+    const bounds = fieldColumns();
+    const hasRows = endPaintedRow > firstPaintedRow;
+    bounds.top = hasRows ? Math.max(0, firstPaintedRow) : 0;
+    bounds.bottom = hasRows ? Math.min(field.H, endPaintedRow) : field.H;
+    try {
+      if (holeCountInks?.length !== holeCountLimit) {
+        holeCountInks = window.MayatnikRhombAreaFill.holeCountInks(holeCountLimit);
+      }
+      const count = holeCountPainter.update(field, frame, bounds, holeCountLimit, cycle?.lap ?? 0);
+      return (row, col) => holeCountInks[count(row, col) - 1] || 0;
+    } catch (error) {
+      if (!(error instanceof RangeError) || assemblyFormat || liveRecorder?.active) throw error;
+      options.colorHoleCounts = false;
+      holeCountButton?.setAttribute("aria-pressed", "false");
+      holeCountStatus.hidden = false;
+      holeCountStatus.textContent = "Не хватает памяти для подсчёта дырок. Уменьшите поле.";
+      return null;
+    }
+  }
+
   function emptyFillLayers() {
     if (!options.fillHoles && !options.fillBetween && !options.fillBetweenFour) return null;
     const layers = [], bounds = fieldColumns();
@@ -3357,7 +3394,7 @@
     if (paintBitTarget?.output === output && bit >= 0) paintBitTarget.bits[index] = bit;
   }
 
-  function paintCell(output, priority, index, row, displayed, col, bit, color, fillInk, fillOnly, areaInk, live = true) {
+  function paintCell(output, priority, index, row, displayed, col, bit, color, {holeInk, fillInk, fillOnly, areaInk}, live = true) {
     const cell = row * field.W + col;
     if (live && sequenceSearch?.has(field, frame, cell)) {
       putPaintPixel(output, priority, index, sequenceInks[bit + (sequenceSearch.selected(cell) ? 2 : 0)], 0, bit);
@@ -3365,6 +3402,11 @@
     }
     if (live && options.apexPaint && apexWave?.cells.has(cell)) {
       putPaintPixel(output, priority, index, screenInk(apexPaintInk, true), 0, bit);
+      return;
+    }
+    const hole = holeInk?.(row, displayed);
+    if (hole) {
+      putPaintPixel(output, priority, index, screenInk(hole, true), 1, bit);
       return;
     }
     const repeat = live && options.markRepeats ? repeatTone(row, col) : 0;
@@ -3399,6 +3441,7 @@
   function prepareCellPaint(marks, regionShade) {
     const fillOnly = showContourFill && contourFillOnly;
     const fillInk = contourFillEnabled() && regionShade ? contourFillInk(regionShade, true) : null;
+    const holeInk = regionHoleInk();
     const areaInk = largeAreaInk();
     if (options.adjacentFill) {
       const {start, end, origin} = fieldColumns();
@@ -3409,14 +3452,14 @@
       const firstRow = options.patternExcludeTop ? Math.min(field.H, firstPaintedRow + patternSkipRows) : 0;
       const adjacent = patternPainter.unpaintedNeighbours(field.val, patternArea.value, firstRow, (c, row, bit) => {
         const displayed = start + c, column = sourceColumn(displayed + origin, field.W);
-        if (showDiagonalFill || (options.markRepeats && repeatTone(row, column))) return true;
+        if (holeInk?.(row, displayed) || showDiagonalFill || (options.markRepeats && repeatTone(row, column))) return true;
         const color = patternColor(marks, row * displayWidth + c, c, row * field.W + column, displayWidth, field.W);
         return color >= 2 || !!fillInk?.(row, displayed, bit) ||
           (!fillOnly && (color >= 0 || !!areaInk?.(row, displayed)));
       });
       marks = {...marks, adjacent};
     }
-    return {marks, fillInk, fillOnly, areaInk, emptyLayers:emptyFillLayers()};
+    return {marks, holeInk, fillInk, fillOnly, areaInk, emptyLayers:emptyFillLayers()};
   }
 
   function paintFieldColors(raster, scale, width, height, marks, output, samples) {
@@ -3446,7 +3489,7 @@
       const tierHeight = fractalActive() && alternateFractalTiers ? fractalTileHeight(depth) : 0;
       if (alternateRowColors || tierHeight) invertRowColors(raster, scale, width, height, output, tierHeight);
       if (options.fractalUpper && (fractalMirrorMode === "fixed" || (fractalMirrorMode === "live" && frame))) {
-        paintFractalMirrors(raster, scale, width, height, output, priority, paint.marks, paint.fillInk, paint.fillOnly);
+        paintFractalMirrors(raster, scale, width, height, output, priority, paint);
       }
     } finally {
       paintBitTarget=previousBitTarget;
@@ -3490,14 +3533,15 @@
     return mirror;
   }
 
-  function paintFractalMirrors({x, y, bounds}, scale, width, height, output, priority, marks, fillInk, fillOnly) {
+  function paintFractalMirrors({x, y, bounds}, scale, width, height, output, priority, {marks, holeInk, fillInk, fillOnly}) {
     const layout = fractalLayout(), tileHeight = layout.height, {W, val} = field;
     const fixed = fractalMirrorMode === "fixed";
     const distances = fractalMirrorDistances(layout, fixed);
     const reference = fixed ? fixedFractalMirror(layout) : null;
     const source = reference?.seed.val ?? val;
     const sourceMarks = fixed ? reference.marks : marks;
-    const sourceFill = fixed && fillInk ? contourFillInk((_row, _column, bit) => cellEdgeShadeByBit(bit), true) : fillInk;
+    const sourcePaint = {fillOnly, holeInk: fixed ? null : holeInk,
+      fillInk: fixed && fillInk ? contourFillInk((_row, _column, bit) => cellEdgeShadeByBit(bit), true) : fillInk};
     const left = Math.max(0, Math.floor(x + bounds.left * scale));
     const right = Math.min(width, Math.ceil(x + bounds.right * scale));
     const top = Math.max(0, Math.floor(y + (options.square ? bounds.top : Math.max(bounds.top, tileHeight)) * scale));
@@ -3527,7 +3571,7 @@
         const index = py * width + px, previous = output[index], rank = priority[index];
         output[index] = priority[index] = 0;
         paintCell(output, priority, index, row, column, column, bit,
-          patternColor(sourceMarks, cell, column, cell, W, W), sourceFill, fillOnly, null, !fixed);
+          patternColor(sourceMarks, cell, column, cell, W, W), sourcePaint, !fixed);
         if (output[index]) {
           if ((alternateRowColors && (row & 1) !== 0) !== (alternateFractalTiers && (band & 1) !== 0)) output[index] ^= 0x00ffffff;
         } else {
@@ -3563,7 +3607,8 @@
     }
   }
 
-  function paintSquareBits(x, y, scale, w, h, bounds, output, {marks, fillInk, fillOnly, areaInk, emptyLayers}) {
+  function paintSquareBits(x, y, scale, w, h, bounds, output, paint) {
+    const {marks, emptyLayers} = paint;
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const displayWidth = end - start;
@@ -3589,7 +3634,7 @@
         }
         const displayColumn = displayed - start;
         const color = patternColor(marks, row * displayWidth + displayColumn, displayColumn, sourceIndex, displayWidth, W);
-        paintCell(output, priority, py * w + px, row, displayed, col, bit, color, fillInk, fillOnly, areaInk);
+        paintCell(output, priority, py * w + px, row, displayed, col, bit, color, paint);
       }
     }
   }
@@ -4372,7 +4417,7 @@
     const {W} = field;
     const color = pattern ?? patternColor(paint.marks, row * paint.displayWidth + displayColumn,
       displayColumn, row * W + column, paint.displayWidth, W);
-    paintCell(pixels, priority, index, row, displayed, column, bit, color, paint.fillInk, paint.fillOnly, paint.areaInk);
+    paintCell(pixels, priority, index, row, displayed, column, bit, color, paint);
     if (paint.diagonalShade) {
       const shade = paint.diagonalShade(row, displayed, bit);
       if (shade) putPaintPixel(pixels, priority, index, screenInk(diagonalColors[2 - shade], true), 4);
@@ -5144,6 +5189,8 @@
     strobe.frame = null;
     strobe.inverted = strobe.manual = false;
     root.classList.remove("romb-strobe-paint-inverted");
+    root.removeAttribute("data-romb-strobe-active");
+    root.removeAttribute("data-romb-strobe-inverted");
   }
 
   function strobeActive() {
@@ -5168,16 +5215,18 @@
     updateStrobe(now);
   }
 
-  function applyStrobePhase(inverted) {
+  function applyStrobePhase(inverted, active) {
     if (inverted !== strobe.inverted) dirty = true;
     strobe.inverted = inverted;
     root.classList.toggle("romb-strobe-paint-inverted", inverted && strobePaint);
+    root.toggleAttribute("data-romb-strobe-active", active);
+    root.toggleAttribute("data-romb-strobe-inverted", active && inverted);
   }
 
   function updateStrobe(now) {
     const active = strobeActive();
     if (!active || !strobeAuto) {
-      applyStrobePhase(active && strobe.manual);
+      applyStrobePhase(active && strobe.manual, active);
       strobe.lastTime = 0;
       return;
     }
@@ -5193,7 +5242,7 @@
       strobe.progress += advance;
       strobe.lastTime = now;
     } else strobe.lastTime = 0;
-    applyStrobePhase(Math.floor(strobe.phase + 1e-9) % 2 === 1);
+    applyStrobePhase(Math.floor(strobe.phase + 1e-9) % 2 === 1, active);
   }
 
   // Port of Zerkalius-mayatnik.html flashDraw/flashDrawRhombus:
@@ -5936,7 +5985,8 @@
     return samples;
   }
 
-  function paintFlatBits(x, y, scale, w, h, output, samples, area, {marks, fillInk, fillOnly, areaInk, emptyLayers}) {
+  function paintFlatBits(x, y, scale, w, h, output, samples, area, paint) {
+    const {marks, emptyLayers} = paint;
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const left = Math.max(start, area?.left ?? start), right = Math.min(end, area?.right ?? end);
@@ -5989,7 +6039,7 @@
             if (!preferAxis || color === axisPattern) break;
           }
         }
-        if (bit >= 0) paintCell(output, priority, out + px, row, displayed, col, bit, color, fillInk, fillOnly, areaInk);
+        if (bit >= 0) paintCell(output, priority, out + px, row, displayed, col, bit, color, paint);
         else paintEmptyFill(output, priority, out + px, row, columns[px], emptyLayers);
       }
     }
@@ -7381,7 +7431,7 @@
   }
 
   function validateFrameSettings(settings) {
-    if (settings) settings = {fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, ...settings};
+    if (settings) settings = {fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, colorHoleCounts:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !validFraction(settings.widthFraction) || !validFraction(settings.heightFraction) ||
@@ -9597,6 +9647,17 @@
       syncEdgeButtons(); save(); redraw();
     });
   }
+  holeCountButton?.addEventListener("click", () => {
+    options.colorHoleCounts = !options.colorHoleCounts;
+    holeCountPainter?.clear();
+    holeCountStatus.hidden = true;
+    syncEdgeButtons(); save(); redraw();
+  });
+  holeCountInput?.addEventListener("change", () => {
+    if (validHoleCount(holeCountInput.valueAsNumber)) holeCountLimit = holeCountInput.valueAsNumber;
+    holeCountInput.value = holeCountLimit;
+    syncEdgeButtons(); save(); redraw();
+  });
   areaFillButton?.addEventListener("click", () => {
     options.largeAreaFill = !options.largeAreaFill;
     areaFillPainter?.clear();
@@ -10020,8 +10081,6 @@
     });
 
     const frequency = byId("romb-strobe-frequency");
-    frequency.className = "romb-strobe-frequency";
-    for (const label of frequency.children) label.className = "romb-transport-diamond romb-strobe-number";
 
     const channels = byId("romb-strobe-invert");
     channels.className = "romb-strobe-channels";

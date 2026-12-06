@@ -1,4 +1,4 @@
-/* Ромб · области одинаковых битов и пустоты v0.008 */
+/* Ромб · области одинаковых битов и пустоты v0.009 */
 (() => {
   'use strict';
   const palettes = {
@@ -8,7 +8,10 @@
     mono:['#ffffff','#111111']
   };
   function inks(name) {
-    const tones = palettes[name] || palettes.rainbow;
+    return rgbaInks(palettes[name] || palettes.rainbow);
+  }
+
+  function rgbaInks(tones) {
     const bytes = new Uint8Array(tones.length * 4);
     tones.forEach((tone,index) => bytes.set([parseInt(tone.slice(1,3),16),parseInt(tone.slice(3,5),16),parseInt(tone.slice(5,7),16),255],index*4));
     return new Uint32Array(bytes.buffer);
@@ -238,7 +241,121 @@
     for (let col = 0; col < stride; col++) scan(col, stride, height, markColumn);
   }
 
+  const maxHoleColors = 255;
+  function holeCountInks(count) {
+    const tones = new Set(['#ff4040', '#58dc58', '#37c9ff']);
+    const {hsvToHex} = window.MayatnikFillPalette;
+    for (let i = 0; tones.size < count; i++) {
+      tones.add(hsvToHex((36 + i * 137.508) % 360, 55 + 10 * (i % 5), 65 + 10 * (i % 4)));
+    }
+    return rgbaInks([...tones].slice(0, count));
+  }
+
+  function createHoleCounts() {
+    let labels = new Int32Array(0), holes = new Uint16Array(0), columns = new Int32Array(0);
+    let previous = null;
+    const seen = 0x8000;
+    function clear() { previous = null; }
+
+    function update(field, frame, bounds, maximum, lap = 0) {
+      const {start, end, origin, top, bottom} = bounds;
+      const {W, val} = field;
+      const stride = end - start + 2;
+      const length = stride * (bottom - top + 2);
+      const key = [frame, lap, start, end, origin, top, bottom, maximum].join('/');
+      if (previous?.field === field && previous.val === val && previous.key === key) return previous.get;
+      if (bottom <= top || end <= start) return () => 0;
+      if (!Number.isSafeInteger(length) || length > 16 * 1024 * 1024) {
+        throw new RangeError('Поле слишком велико для подсчёта дырок.');
+      }
+      if (labels.length < length) labels = new Int32Array(length);
+      if (holes.length < length) holes = new Uint16Array(length);
+      if (columns.length < stride) columns = new Int32Array(stride);
+      labels.fill(0, 0, length);
+      holes.fill(0, 0, length);
+      for (let x = 1; x < stride - 1; x++) columns[x] = ((start + x - 1 + origin) % W + W) % W;
+
+      function root(cell) {
+        let parent = cell;
+        while (labels[parent] > 0) parent = labels[parent];
+        while (cell !== parent) {
+          const next = labels[cell];
+          labels[cell] = parent;
+          cell = next;
+        }
+        return parent;
+      }
+
+      function join(a, b) {
+        a = root(a);
+        b = root(b);
+        if (a === b) return;
+        if (labels[a] > labels[b]) [a, b] = [b, a];
+        labels[a] += labels[b];
+        labels[b] = a;
+      }
+
+      for (let row = top; row < bottom; row++) {
+        const offset = (row - top + 1) * stride;
+        const source = row * W;
+        let leftBit = -1;
+        for (let x = 1; x < stride - 1; x++) {
+          const bit = val[source + columns[x]];
+          if (bit >= 0) {
+            const cell = offset + x;
+            labels[cell] = -1;
+            if (bit === leftBit) join(cell, cell - 1);
+            if (row > top && bit === val[source - W + columns[x]]) join(cell, cell - stride);
+          }
+          leftBit = bit;
+        }
+      }
+      for (let cell = stride + 1; cell < length - stride; cell++) {
+        if (labels[cell] > 0) labels[cell] = root(cell);
+      }
+      for (let cell = stride + 1; cell < length - stride; cell++) {
+        if (labels[cell] < 0) labels[cell] = cell;
+      }
+
+      const offsets = [-stride, 1, stride, -1];
+      function enclosed(seed, region, outer) {
+        let cell = seed, side = 0;
+        do {
+          if (labels[cell + offsets[side]] !== outer) return false;
+          const forward = cell + offsets[(side + 1) & 3];
+          // Follow the outside boundary clockwise, with the region on the right.
+          if (labels[forward] !== region) side = (side + 1) & 3;
+          else if (labels[forward + offsets[side]] === region) {
+            cell = forward + offsets[side];
+            side = (side + 3) & 3;
+          } else cell = forward;
+        } while (cell !== seed || side !== 0);
+        return true;
+      }
+
+      for (let cell = stride + 1; cell < length - stride; cell++) {
+        const region = labels[cell];
+        if (!region || (holes[region] & seen)) continue;
+        holes[region] |= seen;
+        // The first cell is on the outer contour, above all rows of this component.
+        const outer = labels[cell - stride];
+        if (!outer || (holes[outer] & ~seen) > maximum) continue;
+        if (enclosed(cell, region, outer)) holes[outer]++;
+      }
+
+      function get(row, col) {
+        if (row < top || row >= bottom || col < start || col >= end) return 0;
+        const region = labels[(row - top + 1) * stride + col - start + 1];
+        const count = holes[region] & ~seen;
+        return count <= maximum ? count : 0;
+      }
+      previous = {field, val, key, get};
+      return get;
+    }
+    return {update, clear};
+  }
+
   const createHoles = () => emptyCellPainter(markHoles);
   const createSideGaps = () => emptyCellPainter(markSideGaps);
-  window.MayatnikRhombAreaFill = {create, createHoles, createSideGaps, inks, palettes};
+  window.MayatnikRhombAreaFill = {create, createHoles, createSideGaps, createHoleCounts, holeCountInks, maxHoleColors, inks, palettes};
 })();
