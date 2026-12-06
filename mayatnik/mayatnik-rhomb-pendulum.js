@@ -9752,7 +9752,6 @@
       control.setAttribute("aria-controls", "romb-field");
       control.setAttribute("aria-pressed", "false");
       control.addEventListener("click", action);
-      controls.append(control);
       return control;
     }
 
@@ -9772,6 +9771,20 @@
     strobeManualButton = button("ϟ", "Вручную сменить фазу стробоскопа", () => {
       setMode(false, !(strobeAuto ? strobe.inverted : strobe.manual));
     });
+
+    const frequency = byId("romb-strobe-frequency");
+    frequency.className = "romb-strobe-frequency";
+    for (const label of frequency.children) label.className = "romb-transport-diamond romb-strobe-number";
+
+    const channels = byId("romb-strobe-invert");
+    channels.className = "romb-strobe-channels";
+    for (const control of channels.children) control.className = "romb-transport-diamond";
+
+    const automatic = document.createElement("div");
+    automatic.className = "romb-strobe-auto-block";
+    automatic.append(frequency, channels, strobeAutoButton);
+    controls.append(automatic, strobeManualButton);
+    byId("romb-strobe-group").remove();
     return controls;
   }
 
