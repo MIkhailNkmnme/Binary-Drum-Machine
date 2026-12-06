@@ -205,7 +205,7 @@
   const vertexRouteButtons = root.querySelectorAll("[data-romb-vertex-route]");
   const vertexAntistepButton = byId("romb-vertex-antistep");
   const vertexBothSidesButton = byId("romb-vertex-both-sides");
-  const vertexOrders = {ordinary: [0], cw: [0, 1, 3, 2], ccw: [0, 2, 3, 1], lower: [1, 2]};
+  const vertexOrders = {ordinary: [0], cw: [0, 1, 3, 2], ccw: [0, 2, 3, 1], lower: [1, 2], topSides: [0, 2, 0, 1]};
   const triangleVertexOrders = {cw: [0, 1, 2], ccw: [0, 2, 1]};
   const patternPalette = byId("romb-pattern-palette");
   const colorPreset = byId("romb-color-preset");
@@ -1524,8 +1524,12 @@
     return narrowHorizontal() || (usesVertexRoute() && !openFieldWidth);
   }
 
+  function vertexSequence(order, triangleOnly) {
+    return (triangleOnly && triangleVertexOrders[order]) || vertexOrders[order];
+  }
+
   function vertexCorner(order, triangleOnly, at) {
-    const corners = (triangleOnly && triangleVertexOrders[order]) || vertexOrders[order];
+    const corners = vertexSequence(order, triangleOnly);
     return corners[at % corners.length];
   }
 
@@ -6877,18 +6881,20 @@
       // Each band or gap size has its own bounce period.
       return phases.join("/");
     }
+    // The two upper passes of topSides have different successors.
+    const vertexPhase = frame % vertexSequence(options.vertexRoute, options.triangleOnly).length;
     if (!isJoint()) {
       const mode = isVertical() ? verticalMotion.value : horizontalMode();
       const parity = mode === "pendulum" || alternatesDirection() || (usesVertexRoute() && options.vertexAntistep) ? frame % 2 : 0;
       const motionPhase = mode === "recenter" ? recenterPhase(frame) + "/" + parity : parity;
-      return usesVertexRoute() ? motionPhase + "/" + vertexCorner(options.vertexRoute, options.triangleOnly, frame) : motionPhase;
+      return usesVertexRoute() ? motionPhase + "/" + vertexPhase : motionPhase;
     }
     const radius = Math.floor((frame - 1) / 4) + 1;
     const columns = field.W - 2 * horizontalMargin();
     const rows = verticalPositions();
     const px = routeWrap ? columns : Math.max(1, 2 * (columns - 1));
     const py = routeWrapY ? rows : Math.max(1, 2 * (rows - 1));
-    return [frame % 4, radius % px, radius % py, vertexCorner(options.vertexRoute, options.triangleOnly, frame)].join("/");
+    return [frame % 4, radius % px, radius % py, vertexPhase].join("/");
   }
 
   async function findGifCycle(job) {
