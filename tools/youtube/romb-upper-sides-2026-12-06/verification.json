@@ -1,0 +1,64 @@
+{
+  "frame": 416,
+  "engineCommit": "a94fae4b0993d3751f6346054ec0eeed00006ab8",
+  "sceneFile": "issledovanie/romb-403-xor/scene.json",
+  "sourceBounds": {
+    "left": 0,
+    "top": 0,
+    "right": 1023,
+    "bottom": 512
+  },
+  "image": {
+    "filename": "frame-0416.png",
+    "width": 1080,
+    "height": 576,
+    "sha256": "6579d902c4745c8dd0f62b8416eb8cee9122c68f51bd9eabea38eff5437fde1c"
+  },
+  "layout": {
+    "gapAtApex": 1,
+    "main": {
+      "left": 28,
+      "top": 32,
+      "width": 1023,
+      "height": 512,
+      "white": 56810,
+      "black": 74518,
+      "apex": [
+        539,
+        32
+      ]
+    },
+    "left": {
+      "left": 27,
+      "top": 32,
+      "width": 511,
+      "height": 256,
+      "white": 30645,
+      "black": 34891,
+      "phase": [
+        1,
+        0
+      ],
+      "rotation": 180
+    },
+    "right": {
+      "left": 541,
+      "top": 32,
+      "width": 512,
+      "height": 256,
+      "white": 26165,
+      "black": 39627,
+      "phase": [
+        0,
+        1
+      ],
+      "rotation": 180
+    }
+  },
+  "scale": 1,
+  "overlapPixels": 0,
+  "fieldBackground": [
+    "#094051",
+    "#0b1620"
+  ]
+}

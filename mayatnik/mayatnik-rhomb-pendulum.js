@@ -227,6 +227,7 @@
   const axisSearchCount = byId("romb-axis-search-count");
   const axisSearchFilters = [...root.querySelectorAll("[data-axis-search-filter]")];
   const cornerPhasesButton = byId("romb-corner-phases");
+  const cornerTipsDownButton = byId("romb-corner-tips-down");
   const phaseGridButton = byId("romb-phase-grid");
   const phaseRhombsButton = byId("romb-phase-rhombs");
   const phaseRhombBlendButtons = root.querySelectorAll("[data-romb-phase-blend]");
@@ -299,7 +300,7 @@
   const pairwiseLowerByDefault = !inline && !hubFour && !hubScene;
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false,
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, showFrameInfo: false,
-    patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, searchAxes: false, cornerPhases: false, cornerGrid: false, cornerRhombs: false, cornerRhombBlend: "xor",
+    patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, searchAxes: false, cornerPhases: false, cornerGrid: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: false,
     lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
@@ -649,6 +650,7 @@
     options.cornerRhombs = saved.cornerRhombs === true;
     options.cornerRhombBlend = ["off", "xor", "xnor"].includes(saved.cornerRhombBlend) ? saved.cornerRhombBlend : "xor";
     options.cornerGrid = saved.cornerGrid === true && !options.cornerRhombs;
+    options.cornerTipsDown = saved.cornerTipsDown === true && !options.cornerRhombs && !options.cornerGrid;
     axisSearch = {
       minimum:Number.isSafeInteger(saved.axisSearch?.minimum) ? clamp(saved.axisSearch.minimum,2,16384) : 16,
       kinds:restoreMask(saved.axisSearch?.kinds,7), directions:restoreMask(saved.axisSearch?.directions,7)
@@ -1269,7 +1271,14 @@
     if (transitionLevelsInput) transitionLevelsInput.disabled = !options.patternColors || !options.patternTransitions;
     axisSearchButton.setAttribute("aria-pressed",String(options.searchAxes));
     axisSearchMinimum.value=String(axisSearch.minimum);
-    cornerPhasesButton.setAttribute("aria-pressed",String(options.cornerPhases && !options.cornerGrid && !options.cornerRhombs));
+    const cornerView = options.cornerPhases && !options.cornerGrid && !options.cornerRhombs;
+    const tipsDownAvailable = fixedTriangleCornerPhases();
+    const tipsDown = tipsDownAvailable && options.cornerTipsDown;
+    cornerPhasesButton.setAttribute("aria-pressed", String(cornerView && !tipsDown));
+    if (cornerTipsDownButton) {
+      cornerTipsDownButton.disabled = !tipsDownAvailable;
+      cornerTipsDownButton.setAttribute("aria-pressed", String(cornerView && tipsDown));
+    }
     phaseGridButton.setAttribute("aria-pressed",String(options.cornerPhases && options.cornerGrid));
     phaseRhombsButton?.setAttribute("aria-pressed",String(options.cornerPhases && options.cornerRhombs));
     for (const button of phaseRhombBlendButtons) button.setAttribute("aria-pressed",String(options.cornerPhases && options.cornerRhombs && options.cornerRhombBlend===button.dataset.rombPhaseBlend));
@@ -3885,7 +3894,7 @@
   function triangleCornerLayout(width, scale) {
     const phaseWidth = Math.ceil(field.W / 2), phaseHeight = depth / 2;
     const fieldHeight = Math.ceil(depth * scale);
-    const reach = Math.min(phaseHeight - 1, Math.round((depth - 1) * scale));
+    const reach = options.cornerTipsDown ? 1 : Math.min(phaseHeight - 1, Math.round((depth - 1) * scale));
     const beside = width >= 2 * (phaseWidth + reach) + 1;
     const columns = width >= 2 * phaseWidth + 2 ? 2 : 1;
     const fit = Math.min(1, width / phaseWidth);
@@ -3908,8 +3917,14 @@
     const stage = fieldStage.getBoundingClientRect();
     const ratio = devicePixelRatio || 1;
     const pair = wholePair ? triangleCornerLayout(width, scale) : null;
+    const tipsDown = wholePair && options.cornerTipsDown;
+    const offset = tipsDown ? 4 : 0;
+    for (let index = 0; index < cornerCopies.length; index++) {
+      if (index < offset || index >= offset + rectangles.length) hideCornerCopy(cornerCopies[index]);
+    }
     for (const [index, box] of rectangles.entries()) {
-      let item = cornerCopies[index];
+      const slot = offset + index;
+      let item = cornerCopies[slot];
       if (!box.width || !box.height) {
         hideCornerCopy(item);
         continue;
@@ -3921,11 +3936,12 @@
         button.setAttribute("aria-label", `Переместить угловую выборку ${index + 1} в масштабе 1/1`);
         button.title = "Перетащить копию к углу рамки или по сетке. Alt + стрелки — перемещение, Alt + Home — исходное место.";
         preview.setAttribute("aria-hidden", "true");
+        if (tipsDown) preview.className = "romb-corner-inverted";
         button.append(preview);
         fieldStage.append(button);
         item = {button, preview, context: preview.getContext("2d"),
-          placement: window.MayatnikRhombZenLayout.mountFloating(fieldBoard, button, button, `romb-corner-copy-position-${index}`)};
-        cornerCopies[index] = item;
+          placement: window.MayatnikRhombZenLayout.mountFloating(fieldBoard, button, button, `romb-corner-copy-position-${slot}`)};
+        cornerCopies[slot] = item;
       }
       const {button, preview} = item;
       button.hidden = false;
@@ -3936,7 +3952,7 @@
         top = Math.round(rect.top * ratio) + y;
         if (pair.beside) {
           const center = Math.round(edge + x + (field.W - 1) * scale / 2);
-          const span = Math.round(Math.min(box.height - 1, (depth - 1) * scale));
+          const span = tipsDown ? 1 : Math.round(Math.min(box.height - 1, (depth - 1) * scale));
           left = index === 1 ? center - span - box.width : center + span + 1;
           left = clamp(left, edge, edge + width - box.width);
         } else {
@@ -3955,14 +3971,13 @@
       if (preview.width !== box.width) preview.width = box.width;
       if (preview.height !== box.height) preview.height = box.height;
       item.context.putImageData(cornerCopyImage, -box.x, -box.y, box.x, box.y, box.width, box.height);
-      if (wholePair && scale < 1) paintCornerDescendants(item, box, copies, copyWidth);
+      if (wholePair && scale < 1) paintCornerDescendants(item, box, copies, copyWidth, tipsDown);
       else if (item.descendants) item.descendants.canvas.hidden = true;
       item.placement.update(frameRect);
     }
-    hideCornerCopies(rectangles.length);
   }
 
-  function paintCornerDescendants(item, box, copies, stride) {
+  function paintCornerDescendants(item, box, copies, stride, tipsDown) {
     if (!item.descendants) {
       const canvas = document.createElement("canvas");
       canvas.className = "romb-corner-descendants";
@@ -3981,6 +3996,7 @@
       const start = (y + row) * stride + x;
       detail.source.set(copies.subarray(start, start + width), row * width);
     }
+    if (tipsDown) detail.source.reverse();
     const output = new Uint32Array(detail.image.data.buffer);
     output.fill(0);
     const phases = window.MayatnikRhombCornerPhases.compose(output, width, height, detail.source, width, height);
@@ -3994,10 +4010,8 @@
     item.button.hidden = true;
   }
 
-  function hideCornerCopies(start = 0) {
-    for (let index = start; index < cornerCopies.length; index++) {
-      hideCornerCopy(cornerCopies[index]);
-    }
+  function hideCornerCopies() {
+    for (const item of cornerCopies) hideCornerCopy(item);
   }
 
   // Strobe applies only to screen rasters; exporters use the original palette.
@@ -5541,7 +5555,7 @@
       options.triangleOnly && triangleSide()==="both" && !options.square &&
       options.vertexRoute==="lower" && !options.vertexAntistep && !options.vertexBothSides &&
       !openFieldWidth && !openFieldHeight && !options.joinLeft && !options.joinRight &&
-      depth%2===0 && field.W===2*depth-1 && field.H===field.W && options.buildMode==="xnor";
+      depth%2===0 && field?.W===2*depth-1 && field.H===field.W && options.buildMode==="xnor";
   }
 
   function singleCornerRhomb() {
@@ -7088,7 +7102,7 @@
   }
 
   function validateFrameSettings(settings) {
-    if (settings) settings = {fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", ...settings};
+    if (settings) settings = {fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !validFraction(settings.widthFraction) || !validFraction(settings.heightFraction) ||
@@ -9172,19 +9186,22 @@
     applyPatternSettings();
   });
   function selectPhaseLayout(kind) {
-    const selected=options.cornerRhombs ? "rhombs" : options.cornerGrid ? "grid" : "corners";
+    const selected=options.cornerRhombs ? "rhombs" : options.cornerGrid ? "grid" :
+      options.cornerTipsDown && fixedTriangleCornerPhases() ? "corners-down" : "corners";
     options.cornerPhases=!options.cornerPhases || selected!==kind;
     options.cornerGrid=kind==="grid";
     options.cornerRhombs=kind==="rhombs";
+    options.cornerTipsDown=kind==="corners-down";
     syncEdgeButtons();save();redraw();
   }
   cornerPhasesButton.addEventListener("click",()=>selectPhaseLayout("corners"));
+  cornerTipsDownButton?.addEventListener("click",()=>selectPhaseLayout("corners-down"));
   phaseGridButton.addEventListener("click",()=>selectPhaseLayout("grid"));
   phaseRhombsButton?.addEventListener("click",()=>selectPhaseLayout("rhombs"));
   for(const button of phaseRhombBlendButtons) button.addEventListener("click",()=>{
     const mode=button.dataset.rombPhaseBlend;
     if(options.cornerPhases && options.cornerRhombs && options.cornerRhombBlend===mode) options.cornerRhombBlend="off";
-    else { options.cornerPhases=true; options.cornerGrid=false; options.cornerRhombs=true; options.cornerRhombBlend=mode; }
+    else { options.cornerPhases=true; options.cornerGrid=false; options.cornerRhombs=true; options.cornerTipsDown=false; options.cornerRhombBlend=mode; }
     syncEdgeButtons();save();redraw();
   });
   adjacentFillButton.addEventListener("click", () => {
