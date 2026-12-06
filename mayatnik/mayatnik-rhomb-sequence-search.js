@@ -1,4 +1,4 @@
-/* Sequence search for the Rhomb Pendulum, v0.004. */
+/* Sequence search for the Rhomb Pendulum, v0.005. */
 (() => {
   "use strict";
 
@@ -72,7 +72,9 @@
 
   function mount(root, host) {
     const byId = id => root.querySelector("#romb-sequence-" + id);
-    const group = byId("controls"), toggle = byId("toggle"), mode = byId("mode"), status = byId("status");
+    const group = byId("controls"), toggle = byId("toggle"), mode = byId("mode");
+    const statusFrame = byId("status-frame"), statusState = byId("status-state");
+    const statusPercent = byId("status-percent"), statusCount = byId("status-count"), statusError = byId("status-error");
     const findings = byId("findings"), list = byId("list"), summary = byId("summary"), dialog = byId("dialog");
     const editor = byId("editor"), text = byId("text"), highlight = byId("highlight"), error = byId("error");
     const switches = [...group.querySelectorAll("[data-sequence-option]")];
@@ -86,6 +88,23 @@
     const frameKey = (at, round) => round + "/" + at;
     const rows = () => settings.rows || ZZ_INITIAL_ROWS;
     const progressText = () => "Найдено " + found.size + " из " + searchableCount + " за заход";
+
+    function setText(node, value) {
+      if (node.textContent !== value) node.textContent = value;
+    }
+
+    function showStatus(state, atFrame = -1, percent = null, message = "") {
+      setText(statusFrame, atFrame < 0 ? "—" : String(atFrame));
+      setText(statusState, state);
+      setText(statusPercent, percent === null ? "—" : percent + "%");
+      setText(statusCount, settings.enabled ? found.size + "/" + searchableCount : "—");
+      setText(statusError, message);
+      statusError.hidden = !message;
+    }
+
+    function showComplete(atFrame) {
+      showStatus(found.size === searchableCount ? "Готово" : "Поиск", atFrame, 100);
+    }
 
     function sync() {
       toggle.setAttribute("aria-pressed", String(settings.enabled));
@@ -195,7 +214,7 @@
       refreshMarks();
       if (editor.open) highlightSource();
       summary.textContent = progressText();
-      status.textContent = progressText();
+      showComplete(atFrame);
       sync(); host.change(false);
     }
 
@@ -219,17 +238,26 @@
       attempted = frameKey(atFrame, atLap);
       const {W: width, H: height, val} = owner;
       active = true;
-      status.textContent = "Поиск · кадр " + atFrame;
+      let percent = 0;
+      showStatus("Поиск", atFrame, percent);
       function receive(data) {
         if (token !== revision) return;
         if (data.progress) {
-          status.textContent = "Поиск · кадр " + atFrame + " · " + Math.round(100 * data.progress.done / Math.max(1, data.progress.total)) + "%";
+          const {phase, done, total} = data.progress;
+          // Preparation has its own counters. Show progress of the scan itself.
+          if (phase === "search") {
+            const next = Math.min(99, Math.floor(100 * done / Math.max(1, total)));
+            if (next > percent) {
+              percent = next;
+              setText(statusPercent, percent + "%");
+            }
+          }
           return;
         }
         worker?.terminate(); worker = null; active = false;
         if (data.error) {
           failure = "Поиск не завершён: " + data.error;
-          status.textContent = failure;
+          showStatus("Ошибка", atFrame, null, failure);
           if (waitsForFrames()) host.pause();
         } else showResult(data.result, atFrame, atLap, width, height);
       }
@@ -251,14 +279,17 @@
     }
 
     function queue() {
-      if (!settings.enabled || !owner) { status.textContent = "Поиск выключен"; return; }
+      if (!settings.enabled || !owner) { showStatus("Выключен"); return; }
       if (active || timer) return;
-      if (!searchableCount) { status.textContent = "Нет строк для поиска"; return; }
-      if (found.size === searchableCount) { status.textContent = progressText(); return; }
-      if (moving && !settings.everyFrame) { status.textContent = "Поиск на паузе до остановки кадра"; return; }
+      if (!searchableCount) { showStatus("Нет строк", frame); return; }
+      if (found.size === searchableCount) { showComplete(frame); return; }
+      if (moving && !settings.everyFrame) { showStatus("На паузе", frame); return; }
       const key = frameKey(frame, lap);
-      if (checked.has(key)) { status.textContent = progressText(); return; }
-      if (attempted === key) { if (failure) status.textContent = failure; return; }
+      if (checked.has(key)) { showComplete(frame); return; }
+      if (attempted === key) {
+        if (failure) showStatus("Ошибка", frame, null, failure);
+        return;
+      }
       failure = "";
       timer = setTimeout(start, waitsForFrames() ? 0 : 60);
     }

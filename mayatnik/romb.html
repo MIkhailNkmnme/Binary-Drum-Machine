@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.278</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.279</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -31,7 +31,7 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=004"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=005"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=008"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
@@ -58,7 +58,15 @@
     .romb-sequence-hit { display:flex; align-items:center; gap:10px; margin-top:2px; }
     .romb-sequence-hit code { min-width:0; overflow-wrap:anywhere; font-size:16px; color:#ffdf3a; }
     #rhomb-pendulum .romb-sequence-dialog button { flex:0 0 var(--gz-w); width:var(--gz-w); height:var(--gz-h); }
-    #romb-sequence-error { color:#ffb6a1; }
+    #romb-sequence-error, #romb-sequence-status-error { color:#ffb6a1; }
+    #romb-sequence-status {
+      width:100%; min-width:0; margin:4px 0 0; font-size:11px; line-height:16px;
+      font-variant-numeric:tabular-nums;
+    }
+    .romb-sequence-status-row {
+      display:grid; grid-template-columns:minmax(0,1fr) max-content; gap:4px; white-space:nowrap;
+    }
+    #romb-sequence-status-error { margin-top:4px; overflow-wrap:anywhere; }
     main {
       --page-gutter: clamp(12px, 3vw, 30px);
       --romb-center-width: min(calc(9 * var(--gz-w) + 16px), calc(100% - 2 * var(--page-gutter)));
@@ -1535,7 +1543,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.278</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.279</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1861,7 +1869,12 @@
         <button type="button" class="gz-hx" data-sequence-option="everyFrame" aria-pressed="false" title="Завершать поиск по текущему кадру перед следующим шагом"><span class="gz-nm">Каждый кадр</span></button>
         <button type="button" class="gz-hx" id="romb-sequence-again" title="Начать новый заход с текущего кадра и снова искать все строки"><span class="gz-ic" aria-hidden="true">↻</span><span class="gz-nm">Заново</span></button>
         <button type="button" class="gz-hx" id="romb-sequence-findings" disabled title="Открыть найденные строки, их длины, направление и координаты"><span class="gz-ic" aria-hidden="true">≡</span><span class="gz-nm">Находки</span></button>
-        <p class="progress" id="romb-sequence-status" role="status" aria-live="polite">Поиск выключен</p>
+        <div class="progress" id="romb-sequence-status">
+          <div class="romb-sequence-status-row"><span>Кадр</span><span id="romb-sequence-status-frame">—</span></div>
+          <div class="romb-sequence-status-row"><span id="romb-sequence-status-state">Выключен</span><span id="romb-sequence-status-percent">—</span></div>
+          <div class="romb-sequence-status-row" role="status"><span>Найдено</span><span id="romb-sequence-status-count">—</span></div>
+          <div id="romb-sequence-status-error" role="status" hidden></div>
+        </div>
         <dialog id="romb-sequence-dialog" class="romb-sequence-dialog romb-paint-group" aria-labelledby="romb-sequence-title">
           <h2 id="romb-sequence-title">Найденные последовательности</h2>
           <p id="romb-sequence-summary">Находок нет</p>
