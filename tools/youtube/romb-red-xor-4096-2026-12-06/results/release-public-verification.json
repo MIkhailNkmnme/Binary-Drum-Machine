@@ -1,0 +1,55 @@
+{
+  "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-red-xor-4096-2026-12-06",
+  "target": "1e937a3b7cbf098ead4405df8454615766422643",
+  "tag": "romb-red-xor-4096-2026-12-06",
+  "films": {
+    "romb-red-xor-4096-2026-12-06": {
+      "master": {
+        "file": "romb-red-xor-even-0002-4096-rgb-lossless.mov",
+        "bytes": 868450718,
+        "digest": "sha256:6b788df191ab29110904930b867a392e96cf41a6f3e6617fdf798f64813b25f6",
+        "multipart": false,
+        "parts": [
+          {
+            "file": "romb-red-xor-even-0002-4096-rgb-lossless.mov",
+            "bytes": 868450718,
+            "digest": "sha256:6b788df191ab29110904930b867a392e96cf41a6f3e6617fdf798f64813b25f6",
+            "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-red-xor-4096-2026-12-06/romb-red-xor-even-0002-4096-rgb-lossless.mov"
+          }
+        ]
+      },
+      "youtube": {
+        "file": "romb-red-xor-even-0002-4096-4k.mp4",
+        "bytes": 2250647747,
+        "digest": "sha256:9f71eb4375d4c3a793ed492b80873fd1632c9249a62aaf10d9470567c3c1a5cb",
+        "multipart": true,
+        "parts": [
+          {
+            "file": "romb-red-xor-even-0002-4096-4k.mp4.part001",
+            "bytes": 1073741824,
+            "digest": "sha256:5d124ae7eaa3a6d5bb14aa8bf4958a3d094d0e74aea41a2b5dd47fbab12ed6b2",
+            "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-red-xor-4096-2026-12-06/romb-red-xor-even-0002-4096-4k.mp4.part001"
+          },
+          {
+            "file": "romb-red-xor-even-0002-4096-4k.mp4.part002",
+            "bytes": 1073741824,
+            "digest": "sha256:ea4c863dda6e519b3802cdd2c4b4227851aa2916f11d01c493705f4f790b784f",
+            "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-red-xor-4096-2026-12-06/romb-red-xor-even-0002-4096-4k.mp4.part002"
+          },
+          {
+            "file": "romb-red-xor-even-0002-4096-4k.mp4.part003",
+            "bytes": 103164099,
+            "digest": "sha256:54b7600db78a5b1f317fcb6beb244cc1e49f89b5f862a991b3af27ee502ac923",
+            "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-red-xor-4096-2026-12-06/romb-red-xor-even-0002-4096-4k.mp4.part003"
+          }
+        ],
+        "manifest": {
+          "file": "romb-red-xor-even-0002-4096-4k.mp4.parts.json",
+          "bytes": 1245,
+          "digest": "sha256:bbe0820c7ff6e073b0a987d6c05d3cd396f87afe66e7d1232ca15fca17084ff3",
+          "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-red-xor-4096-2026-12-06/romb-red-xor-even-0002-4096-4k.mp4.parts.json"
+        }
+      }
+    }
+  }
+}

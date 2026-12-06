@@ -18,3 +18,7 @@ node tools/youtube/romb-center-4096-2026-12-06/render.cjs \
 python3 tools/youtube/romb-center-4096-2026-12-06/score.py /path/to/out/score-features.json /path/to/out/score.wav
 python3 tools/youtube/romb-red-xor-4096-2026-12-06/finish.py /path/to/out
 ```
+
+## Готовый ролик
+
+[YouTube](https://youtu.be/qzYcZxq4r_g) подтвердил открытый доступ на канале Binary Drum Machine (Zerkalius). [Релиз с RGB-мастером и копией 4K](https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-red-xor-4096-2026-12-06) содержит MOV целиком и MP4 в трёх частях с манифестом сборки. Контрольные суммы, исходные признаки партитуры и два последовательных кадра видео сохранены в [results](results).
