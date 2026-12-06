@@ -23,3 +23,5 @@ node tools/youtube/romb-center-4096-2026-12-06/render.cjs \
 ## Готовые файлы
 
 [Оба RGB-мастера и копии 2160p](https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-orange-xor-4096-2026-12-06) скачиваются целыми файлами. Контрольные суммы файлов подтверждены публичным API GitHub. В [results](results) находятся исходные признаки музыки, манифесты проверки и состояния 36 и 38 для обоих видов.
+
+На YouTube обе версии доступны на резервном канале Binary Drum Machine (Zerkalius). [Оранжевый XOR](https://youtu.be/w62rVaeDtI0) и [оранжевый XOR с угловыми ромбами](https://youtu.be/72fz93JK1Es).

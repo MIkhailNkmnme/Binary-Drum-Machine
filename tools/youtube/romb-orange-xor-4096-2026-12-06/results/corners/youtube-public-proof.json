@@ -1,0 +1,17 @@
+{
+  "videoId": "72fz93JK1Es",
+  "url": "https://youtu.be/72fz93JK1Es",
+  "sha256": "0fbdeb6e70946d76000c3c5a7d9510594f5877a032faf22dec4a6677c708e56f",
+  "frames": 2048,
+  "fileDuration": 300.032,
+  "channel": "UCfSuKG2l-kwR5faL9TsStyg",
+  "title": "Ромбовый Маятник · Оранжевый XOR и три угловых ромба · 2–4096 | Зеркалиус",
+  "privacy": "public",
+  "uploadStatus": "processed",
+  "processing": "succeeded",
+  "duration": "PT5M1S",
+  "oEmbed": {
+    "status": 200,
+    "author": "Binary Drum Machine (Zerkalius)"
+  }
+}

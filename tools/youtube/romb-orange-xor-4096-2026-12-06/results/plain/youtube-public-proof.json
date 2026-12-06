@@ -1,0 +1,17 @@
+{
+  "videoId": "w62rVaeDtI0",
+  "url": "https://youtu.be/w62rVaeDtI0",
+  "sha256": "488b96877d06508e6db1f6abc30cfc811bf830be3dfff0b6fa2b7299e1c95eb0",
+  "frames": 2048,
+  "fileDuration": 300.032,
+  "channel": "UCfSuKG2l-kwR5faL9TsStyg",
+  "title": "Ромбовый Маятник · Оранжевый XOR · Чётные кадры 2–4096 | Зеркалиус",
+  "privacy": "public",
+  "uploadStatus": "processed",
+  "processing": "succeeded",
+  "duration": "PT5M1S",
+  "oEmbed": {
+    "status": 200,
+    "author": "Binary Drum Machine (Zerkalius)"
+  }
+}
