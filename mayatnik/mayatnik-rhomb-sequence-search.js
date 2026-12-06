@@ -282,7 +282,7 @@
       if (!settings.enabled || !owner) { showStatus("Выключен"); return; }
       if (active || timer) return;
       if (!searchableCount) { showStatus("Нет строк", frame); return; }
-      if (found.size === searchableCount) { showComplete(frame); return; }
+      if (found.size === searchableCount) return;
       if (moving && !settings.everyFrame) { showStatus("На паузе", frame); return; }
       const key = frameKey(frame, lap);
       if (checked.has(key)) { showComplete(frame); return; }
