@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.288</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.289</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -44,7 +44,7 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=288"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=289"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -673,6 +673,51 @@
     #romb-zoom-out { color:#ffc57d; }
     .romb-zen .romb-view-modes { z-index:8; }
     .romb-zen:not(.romb-zen-controls) .romb-view-modes > :not(.romb-view-frame-defs, #romb-zen) { display:none; }
+    #romb-side-controls:not([hidden]) { display:contents; }
+    .romb-zen:not(.romb-zen-controls) #romb-side-controls { display:none; }
+    .romb-side-menu {
+      --side-accent: #a8d7ee;
+      --side-top: max(clamp(12px, 12dvh, 112px), env(safe-area-inset-top));
+      position:fixed; top:var(--side-top); left:max(4px, env(safe-area-inset-left)); z-index:9;
+    }
+    #romb-side-search {
+      --side-accent: #ffae70;
+      left:auto; right:max(4px, env(safe-area-inset-right));
+    }
+    .romb-side-menu > summary {
+      --side-triangle: polygon(1px 1px, 100% 50%, 1px calc(100% - 1px));
+      position:relative; isolation:isolate; display:grid; place-items:center;
+      width:44px; height:44px; padding-inline-end:13px; box-sizing:border-box;
+      color:var(--side-accent); font:700 20px/1 system-ui,sans-serif; cursor:pointer;
+    }
+    #romb-side-search > summary {
+      --side-triangle: polygon(calc(100% - 1px) 1px, calc(100% - 1px) calc(100% - 1px), 0 50%);
+      padding-inline:13px 0;
+    }
+    .romb-side-menu > summary::-webkit-details-marker { display:none; }
+    .romb-side-menu > summary::before, .romb-side-menu > summary::after {
+      content:""; position:absolute; inset:0; z-index:-1; clip-path:var(--side-triangle); background:var(--side-accent);
+    }
+    .romb-side-menu > summary::after { inset:2px; background:#101a24; }
+    .romb-side-menu[open] > summary::after, .romb-side-menu > summary:hover::after { background:#263746; }
+    .romb-side-menu > summary:focus-visible { outline:2px solid var(--side-accent); outline-offset:-2px; }
+    .romb-side-panel {
+      position:absolute; top:0; left:calc(100% + 2px); box-sizing:border-box;
+      width:min(276px, calc(100vw - 100px)); max-height:calc(100dvh - var(--side-top) - 52px);
+      padding:6px; overflow:auto; overscroll-behavior:contain;
+      color:var(--text); background:#101923; border:1px solid var(--side-accent);
+    }
+    #romb-side-search .romb-side-panel { left:auto; right:calc(100% + 2px); }
+    .romb-side-panel[hidden], .romb-side-panel [hidden] { display:none !important; }
+    .romb-side-panel h2 { margin:2px 6px 6px; color:var(--side-accent); font:600 14px/1.2 system-ui,sans-serif; }
+    .romb-side-panel .romb-control-group + .romb-control-group { margin-top:4px; }
+    .romb-side-panel .romb-control-group::before { clip-path:none; }
+    .romb-side-panel #romb-sequence-status { flex-basis:100%; }
+    .romb-library-video-mode { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px; align-items:center; width:100%; }
+    #romb-library-video-mode {
+      width:100%; min-width:0; color:var(--text); background:var(--gz-bg);
+      border:1px solid var(--line); padding:3px; font:inherit;
+    }
     .romb-zen #romb-board {
       position: fixed; inset: 0; z-index: 100; width: 100%; height: 100%; margin: 0; overflow: hidden;
       display: flex; flex-direction: column;
@@ -1453,16 +1498,16 @@
     .romb-shared-transport .romb-filled-arrow > span { display:none!important; }
     .romb-shared-transport .romb-filled-arrow .romb-arrow-fill { fill:#77ed91; stroke:none; }
     .romb-shared-transport #romb-play .romb-arrow-fill { fill:#fff; }
-    .romb-shared-transport #romb-play .romb-pause-bars { display:none; fill:#fff; stroke:none; }
+    .romb-shared-transport #romb-play .romb-pause-mark { display:none; fill:#fff; stroke:none; }
     .romb-shared-transport #romb-play[aria-pressed="true"] .romb-arrow-fill { display:none; }
-    .romb-shared-transport #romb-play[aria-pressed="true"] .romb-pause-bars { display:block; }
+    .romb-shared-transport #romb-play[aria-pressed="true"] .romb-pause-mark { display:block; }
     .romb-shared-transport #romb-play[aria-pressed="false"] .romb-outline-underlay + polygon {
       stroke:#8cf2ff;
       stroke-width:1.6;
       filter:drop-shadow(0 0 2px #4ce6f8);
     }
     @media (prefers-reduced-motion: no-preference) {
-      .romb-shared-transport #romb-play[aria-pressed="true"] .romb-pause-bars {
+      .romb-shared-transport #romb-play[aria-pressed="true"] .romb-pause-mark {
         animation:romb-pause-blink 1.4s step-end infinite;
       }
       @keyframes romb-pause-blink {
@@ -1584,7 +1629,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=212">Инструкция</a>
+      <a href="romb-instruction.html?v=213">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1593,7 +1638,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.288</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.289</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2579,6 +2624,26 @@
     </div>
     <p id="romb-cycle-note" class="progress" hidden></p>
     <div class="romb-board" id="romb-board">
+      <div id="romb-side-controls" hidden>
+        <details id="romb-side-library" class="romb-side-menu" name="romb-side-menu">
+          <summary aria-label="Библиотека" aria-controls="romb-library-side-panel" title="Библиотека"><span aria-hidden="true">▦</span></summary>
+          <div class="romb-side-panel" id="romb-library-side-panel">
+            <h2>Библиотека</h2>
+            <label class="romb-library-video-mode">Режим
+              <select id="romb-library-video-mode" aria-label="Режим записи видео">
+                <option value="romb-record-live">Живая запись</option>
+                <option value="romb-record-video">MP4 · диапазон GIF</option>
+                <option value="romb-record-exact">MP4 · свой диапазон</option>
+                <option value="romb-record-lossless">MOV · без потерь</option>
+              </select>
+            </label>
+          </div>
+        </details>
+        <details id="romb-side-search" class="romb-side-menu" name="romb-side-menu">
+          <summary aria-label="Поиск" aria-controls="romb-search-side-panel" title="Поиск"><span aria-hidden="true">⌕</span></summary>
+          <div class="romb-side-panel" id="romb-search-side-panel"><h2>Поиск</h2></div>
+        </details>
+      </div>
       <div class="romb-assembly-field" id="romb-assembly-left" hidden>
         <canvas id="romb-assembly-left-canvas" tabindex="0" role="img" aria-label="Ромб из левой половины" aria-describedby="romb-zoom-help"></canvas>
       </div>

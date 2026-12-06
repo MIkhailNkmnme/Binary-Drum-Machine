@@ -8811,6 +8811,9 @@
       root.classList.toggle("romb-zen", active);
       root.classList.toggle("romb-zen-controls", next === 1);
       document.documentElement.classList.toggle("romb-zen-open", active);
+      if (next === 2) {
+        for (const picker of root.querySelectorAll(".romb-side-panel .romb-route-picker[open]")) picker.open = false;
+      }
       zenButton.setAttribute("aria-pressed", String(active));
       zenButton.setAttribute("aria-description", zenActions[next]);
       zenButton.title = zenActions[next];
@@ -9322,6 +9325,7 @@
   gifCropLockButton.addEventListener("click", () => toggleGifCropLock(view, canvas));
   recordButton?.addEventListener("click", () => toggleRecording());
   videoButton?.addEventListener("click", () => toggleRecording(false, true));
+  const libraryVideoMode = byId("romb-library-video-mode");
   if (!hubFour && !assemblyFormat) liveRecorder = window.MayatnikLiveRecorder?.create({
     button: byId("romb-record-live"), status: byId("romb-live-status"), watermark: hubScene, nativePixels: true,
     prepare() {
@@ -9362,6 +9366,7 @@
       if (job.overview) context.drawImage(job.overview.canvas,job.overview.left,job.overview.top);
     },
     changed() {
+      if (libraryVideoMode) libraryVideoMode.disabled = !!liveRecorder?.active;
       byId("romb-live-full").disabled = !!liveRecorder?.active;
       byId("romb-live-wide").disabled = !!liveRecorder?.active;
       byId("romb-live-hide").disabled = !!liveRecorder?.active;
@@ -9977,8 +9982,8 @@
       }
       if (button === play) {
         const pause = document.createElementNS(ns, "path");
-        pause.setAttribute("d", "M9 20 19 10 22 13 12 23Z M14 25 24 15 27 18 17 28Z");
-        pause.setAttribute("class", "romb-pause-bars"); svg.append(pause);
+        pause.setAttribute("d", "M18 5 11.5 11.5 17 17Z M18 31 24.5 24.5 19 19Z");
+        pause.setAttribute("class", "romb-pause-mark"); svg.append(pause);
       }
       button.prepend(svg);
     }
@@ -10041,6 +10046,64 @@
     loopMenu.append(manualButton, loopButton);
     const footerSpeed = speed.closest(".romb-frame-speed");
     return {transport, loopMenu, footerSpeed};
+  }
+
+  function mountSideMenus() {
+    const sideControls = byId("romb-side-controls");
+    const library = byId("romb-library-side-panel");
+    const search = byId("romb-search-side-panel");
+    const sequence = byId("romb-sequence-controls");
+    const recordingGroup = byId("romb-live-controls");
+    const exportGroup = byId("romb-gif-controls");
+    const videoButtons = [...libraryVideoMode.options].map(option => byId(option.value));
+    const exactRange = byId("romb-exact-first").closest(".romb-exact-range");
+    const videoModeLabel = libraryVideoMode.closest("label");
+    recordingGroup.querySelector(".romb-group-title").after(videoModeLabel, ...videoButtons);
+    recordingGroup.setAttribute("aria-label", "Запись видео");
+    sequence.querySelector(".romb-group-title").textContent = "Последовательности";
+    library.append(recordingGroup, exportGroup, frameLibraryControls);
+    search.append(sequence, byId("romb-axis-search-controls"));
+
+    const menuKey = "romb-side-menu";
+    const modeKey = "romb-library-video-mode";
+    const menus = [...sideControls.querySelectorAll(".romb-side-menu")];
+    try {
+      const menu = menus.find(item => item.id === localStorage.getItem(menuKey));
+      if (menu) menu.open = true;
+      const mode = localStorage.getItem(modeKey);
+      if (videoButtons.some(button => button.id === mode)) libraryVideoMode.value = mode;
+    } catch { /* Optional preferences. */ }
+
+    function syncVideoMode() {
+      const selected = libraryVideoMode.value;
+      for (const button of videoButtons) button.hidden = button.id !== selected;
+      exactRange.hidden = selected !== "romb-record-exact" && selected !== "romb-record-lossless";
+    }
+    libraryVideoMode.addEventListener("change", () => {
+      syncVideoMode();
+      try { localStorage.setItem(modeKey, libraryVideoMode.value); } catch { /* Optional preferences. */ }
+    });
+    for (const menu of menus) {
+      menu.addEventListener("toggle", () => {
+        if (!menu.open) {
+          for (const picker of menu.querySelectorAll(".romb-route-picker[open]")) picker.open = false;
+        }
+        try {
+          const openMenu = menus.find(item => item.open);
+          if (openMenu) localStorage.setItem(menuKey, openMenu.id);
+          else localStorage.removeItem(menuKey);
+        } catch { /* Optional preferences. */ }
+      });
+      menu.addEventListener("keydown", event => {
+        if (event.key !== "Escape" || event.defaultPrevented || !menu.open || event.target.closest("dialog, .romb-route-picker[open]")) return;
+        event.preventDefault();
+        event.stopPropagation();
+        menu.open = false;
+        menu.querySelector("summary").focus({preventScroll: true});
+      });
+    }
+    syncVideoMode();
+    sideControls.hidden = false;
   }
 
   function mountStrobeShortcuts() {
@@ -10451,6 +10514,7 @@
     }
     splitPaintGroups(byId("romb-controls"));
     mountPatternColorPickers(byId("romb-controls"));
+    if (mainTab) mountSideMenus();
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     window.MayatnikRhombGroups?.mount([...groups], variantPane ? "romb-groups-variant" : "romb-groups-main", {tabGrid:mainTab});
     placeGifCount(gifCountLabel);
