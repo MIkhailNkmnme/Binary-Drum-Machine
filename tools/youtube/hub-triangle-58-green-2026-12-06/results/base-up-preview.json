@@ -1,0 +1,11 @@
+{
+  "engineCommit": "1dbf2989",
+  "sourceHubFrame": 0,
+  "direction": "baseUp",
+  "operation": "xor",
+  "width": 2047,
+  "height": 1024,
+  "baseOnes": 1024,
+  "onesAboveBase": 0,
+  "rgbSha256": "6fb84d4b745b3255b02bef936dc7e0932bec4c2890df3787a09e8f6468be6bb3"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "0cPIoqcshy8",
+  "url": "https://youtu.be/0cPIoqcshy8",
+  "checkedUtc": "2026-12-06T11:56:00.253213+00:00",
+  "mediaDownloaded": false,
+  "cookiesUsed": false,
+  "authenticatedApiUsed": false,
+  "ytDlpStatus": "failed",
+  "ytDlpErrorType": "ModuleNotFoundError",
+  "provider": "YouTube oEmbed",
+  "status": "success",
+  "HTTP": 200,
+  "title": "Маятниковые Пузыри",
+  "author": "Binary Drum Machine (Zerkalius)",
+  "authorUrl": "https://www.youtube.com/@BinaryDrumMachineZerkalius"
+}
