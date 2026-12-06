@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.282</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.283</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -1170,7 +1170,9 @@
       clip-path:polygon(0 50%, 22px 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 22px 100%);
     }
     .romb-strobe-auto-block button.romb-transport-diamond { font-size:10px; }
-    .romb-strobe-shortcuts button:active::after { inset:3px; }
+    .romb-strobe-shortcuts button[aria-pressed="true"]::after { inset:4px; }
+    .romb-strobe-shortcuts button:active::before { background:var(--cyan); }
+    .romb-strobe-shortcuts button:active::after { inset:5px; }
     .romb-shared-transport .romb-strobe-number { width:44px; flex-basis:44px; cursor:text; }
     .romb-strobe-number:focus-within::before { background:var(--cyan); }
     .romb-strobe-number input {
@@ -1544,7 +1546,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.282</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.283</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
