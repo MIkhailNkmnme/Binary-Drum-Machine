@@ -1,0 +1,387 @@
+{
+  "engineCommit": "55e04ee590524c9c45e94186dfef80f064ba6498",
+  "startFrameInLink": 786,
+  "bounds": {
+    "left": 0,
+    "top": 0,
+    "right": 4095,
+    "bottom": 2048
+  },
+  "depth": 1024,
+  "media": {
+    "width": 4096,
+    "height": 1136,
+    "fps": 12,
+    "upper": [
+      1024,
+      2048
+    ],
+    "lower": [
+      1,
+      2048
+    ]
+  },
+  "timeline": [
+    {
+      "frame": 1,
+      "branches": [
+        {
+          "column": 1023,
+          "direction": 1
+        },
+        {
+          "column": 3071,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 6287360,
+        "zero": 1979054,
+        "one": 120146
+      },
+      "sha256": "86d7cdcbc91884066e0004fa585599b08f813eaf16233bc760d7c1ec33cee642"
+    },
+    {
+      "frame": 2,
+      "branches": [
+        {
+          "column": 1024,
+          "direction": 1
+        },
+        {
+          "column": 3070,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 4188162,
+        "zero": 3958110,
+        "one": 240288
+      },
+      "sha256": "aaa75445356489c2008c45daa6ab2a7c618c2c7efb635c1bf089483fd9bbd06b"
+    },
+    {
+      "frame": 3,
+      "branches": [
+        {
+          "column": 1025,
+          "direction": 1
+        },
+        {
+          "column": 3069,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 4184072,
+        "zero": 3921814,
+        "one": 280674
+      },
+      "sha256": "bcf3f49d9fd105bbedec9a664bbb060927f28b3332f0965c84612be26d998f57"
+    },
+    {
+      "frame": 200,
+      "branches": [
+        {
+          "column": 1222,
+          "direction": 1
+        },
+        {
+          "column": 2872,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 3456354,
+        "zero": 2696336,
+        "one": 2233870
+      },
+      "sha256": "c6c19ecaccfee47dcbc257992fc9e902a867610d478a9c339924bb794e863805"
+    },
+    {
+      "frame": 511,
+      "branches": [
+        {
+          "column": 1533,
+          "direction": 1
+        },
+        {
+          "column": 2561,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 2623496,
+        "zero": 2179126,
+        "one": 3583938
+      },
+      "sha256": "1e2206d5fe6c0613f3d5d199aea85d7ddec8330ab45c19a57372af6d5a5c93d2"
+    },
+    {
+      "frame": 512,
+      "branches": [
+        {
+          "column": 1534,
+          "direction": 1
+        },
+        {
+          "column": 2560,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 2621442,
+        "zero": 2182316,
+        "one": 3582802
+      },
+      "sha256": "ea1652a9f43322cc2bcfe495c7d9653ee5722464af3820a88e322abfc9ee5b47"
+    },
+    {
+      "frame": 513,
+      "branches": [
+        {
+          "column": 1535,
+          "direction": 1
+        },
+        {
+          "column": 2559,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 2619392,
+        "zero": 2166298,
+        "one": 3600870
+      },
+      "sha256": "95fa663332ca52df647fc3f99658c1c6448309aeda3e52fc447ca6fab9a65b2e"
+    },
+    {
+      "frame": 1022,
+      "branches": [
+        {
+          "column": 2044,
+          "direction": 1
+        },
+        {
+          "column": 2050,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 2095122,
+        "zero": 1819504,
+        "one": 4471934
+      },
+      "sha256": "de039f90377b2e9b9b1e91ce2163154735ded9e392de6119993f831f49c4cc5a"
+    },
+    {
+      "frame": 1023,
+      "branches": [
+        {
+          "column": 2045,
+          "direction": 1
+        },
+        {
+          "column": 2049,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 2095112,
+        "zero": 1818916,
+        "one": 4472532
+      },
+      "sha256": "6a5cddd66d72e36d64caabdf900339c4e9ed02748806d7da3662ee2ea82fd5e4"
+    },
+    {
+      "frame": 1024,
+      "branches": [
+        {
+          "column": 2046,
+          "direction": 1
+        },
+        {
+          "column": 2048,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 2095106,
+        "zero": 1818894,
+        "one": 4472560
+      },
+      "sha256": "ff707e89e2814e7f2c5bfe4811db31d3b9eafdbbce5b454de295f2171d47550b"
+    },
+    {
+      "frame": 1025,
+      "branches": [
+        {
+          "column": 2047,
+          "direction": 1
+        },
+        {
+          "column": 2047,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 2095104,
+        "zero": 2152265,
+        "one": 4139191
+      },
+      "sha256": "59d3662c0a632cf22fcb40c64ee97ac3f963f6ac203139765bff3025daa1f7a1"
+    },
+    {
+      "frame": 1026,
+      "branches": [
+        {
+          "column": 2048,
+          "direction": 1
+        },
+        {
+          "column": 2046,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 2095104,
+        "zero": 2152273,
+        "one": 4139183
+      },
+      "sha256": "a50e229b42f95ff8b6364b939a0ceff60e4abf1d32324ecce4d2e910ade7dc81"
+    },
+    {
+      "frame": 2047,
+      "branches": [
+        {
+          "column": 3069,
+          "direction": 1
+        },
+        {
+          "column": 1025,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 2095104,
+        "zero": 2014553,
+        "one": 4276903
+      },
+      "sha256": "2d2ed54e373462bd3d70646cf143601eb3a20e24a1aa63b9de237d2c0f7a9bee"
+    },
+    {
+      "frame": 2048,
+      "branches": [
+        {
+          "column": 3070,
+          "direction": 1
+        },
+        {
+          "column": 1024,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 2095104,
+        "zero": 2111567,
+        "one": 4179889
+      },
+      "sha256": "2f854ed108954de4145fd6c1e5a8a11b1727b57a2b190769c5d75a6c227b4b45"
+    },
+    {
+      "frame": 2049,
+      "branches": [
+        {
+          "column": 3071,
+          "direction": 1
+        },
+        {
+          "column": 1023,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 2095104,
+        "zero": 2218581,
+        "one": 4072875
+      },
+      "sha256": "ad8ad32fa2465d10446987248ac562f40f8f0d3a6b3fa1d81d8886ae94544c21"
+    },
+    {
+      "frame": 2050,
+      "branches": [
+        {
+          "column": 3070,
+          "direction": -1
+        },
+        {
+          "column": 1024,
+          "direction": 1
+        }
+      ],
+      "bits": {
+        "empty": 2095104,
+        "zero": 2224957,
+        "one": 4066499
+      },
+      "sha256": "dc723cdec25668a94a65a8dcfe377e08b42d2068646a92d2babacd53992607e2"
+    },
+    {
+      "frame": 4096,
+      "branches": [
+        {
+          "column": 1024,
+          "direction": -1
+        },
+        {
+          "column": 3070,
+          "direction": 1
+        }
+      ],
+      "bits": {
+        "empty": 2095104,
+        "zero": 2783775,
+        "one": 3507681
+      },
+      "sha256": "50ecc44bbc7d22c5c39df96057f280d570d4106fab6e299568dea11496d51559"
+    },
+    {
+      "frame": 4097,
+      "branches": [
+        {
+          "column": 1023,
+          "direction": -1
+        },
+        {
+          "column": 3071,
+          "direction": 1
+        }
+      ],
+      "bits": {
+        "empty": 2095104,
+        "zero": 2782529,
+        "one": 3508927
+      },
+      "sha256": "39459e8ed49f9935fbaf5ad71f5370e0c5bbdf181f6b13c219477d056661ab9e"
+    },
+    {
+      "frame": 4098,
+      "branches": [
+        {
+          "column": 1024,
+          "direction": 1
+        },
+        {
+          "column": 3070,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 2095104,
+        "zero": 2783449,
+        "one": 3508007
+      },
+      "sha256": "487b75ad43048772f96e701059e2d1f5f0640002d0558331dd0b78f59ae00756"
+    }
+  ]
+}

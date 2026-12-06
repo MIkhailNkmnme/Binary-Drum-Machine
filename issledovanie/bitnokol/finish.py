@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Crop the native bit field, assemble the illustrated master and encode a web copy."""
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import file_digest, sha256
+import json
+from pathlib import Path
+import subprocess
+
+
+FPS = 12
+CROP = 'crop=2047:1024:1024:0:exact=1,format=rgb24,pad=2048:1024:0:0'
+MOV = ['-an', '-c:v', 'png', '-pix_fmt', 'rgb24', '-compression_level', '2',
+       '-threads', '2', '-movflags', '+faststart']
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('folder', type=Path)
+    parser.add_argument('--ffmpeg', default='ffmpeg')
+    parser.add_argument('--ffprobe', default='ffprobe')
+    parser.add_argument('--node', default='node')
+    parser.add_argument('--runtime', required=True)
+    args = parser.parse_args()
+    folder = args.folder.resolve()
+
+    def command(*items, capture=False):
+        return subprocess.run(items, cwd=folder, check=True, capture_output=capture).stdout
+
+    def ffmpeg(*items, capture=False):
+        return command(args.ffmpeg, '-nostdin', '-hide_banner', '-loglevel', 'error',
+                       *items, capture=capture)
+
+    def get_video(name):
+        fields = command(args.ffprobe, '-v', 'error', '-count_packets', '-select_streams', 'v:0',
+                         '-show_entries', 'stream=codec_name,pix_fmt,width,height,avg_frame_rate,nb_read_packets,duration',
+                         '-of', 'json', name, capture=True)
+        stream = json.loads(fields)['streams'][0]
+        with (folder / name).open('rb') as movie:
+            digest = file_digest(movie, 'sha256').hexdigest()
+        return {**stream, 'sha256': digest, 'bytes': (folder / name).stat().st_size}
+
+    def packet_count(name, frames):
+        result = get_video(name)
+        assert int(result['nb_read_packets']) == frames, (name, result)
+        assert result['width'] == 2048 and result['height'] == 1024, (name, result)
+        assert result['avg_frame_rate'] == '12/1', (name, result)
+        return result
+
+    def crop(source, destination, title):
+        ffmpeg('-n', '-threads', '2', '-i', source, '-vf', CROP, *MOV,
+               '-metadata', 'title=' + title, destination)
+
+    lower_source = 'lower-0001-2048.mov'
+    upper_source = 'upper-1024-2048.mov'
+    lower = 'xor-binokl-bw-lower-work.mov'
+    upper = 'vrata-bitprostranstva-1024-2048.mov'
+    master = 'xor-binokl-bw-rgb.mov'
+    watch = 'xor-binokl-bw-watch.mp4'
+
+    ffmpeg('-y', '-i', 'study/lower-1024.png', '-vf', CROP, '-frames:v', '1', 'lower-center-1024.png')
+    ffmpeg('-y', '-i', upper_source, '-vf', CROP, '-frames:v', '1', 'upper-center-1024.png')
+    command(args.node, str(Path(__file__).with_name('intro.cjs').resolve()), args.runtime, str(folder))
+    intro_items = json.loads((folder / 'intro.json').read_text())
+    intro_frames = sum(item['count'] for item in intro_items)
+    (folder / 'intro.ffconcat').write_text('ffconcat version 1.0\n' + ''.join(
+        f"file '{item['name']}'\n" * item['count'] for item in intro_items))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        cropped_lower = pool.submit(crop, lower_source, lower, 'XOR-бинокль ЧБ')
+        cropped_upper = pool.submit(crop, upper_source, upper, 'Врата битпространства')
+        cropped_lower.result()
+        cropped_upper.result()
+    print('Both native crops encoded.', flush=True)
+
+    ffmpeg('-n', '-r', str(FPS), '-f', 'concat', '-safe', '1', '-i', 'intro.ffconcat',
+           *MOV, 'intro.mov')
+    title_frames = 36
+    ffmpeg('-n', '-loop', '1', '-framerate', str(FPS), '-i', 'part-two.png',
+           '-frames:v', str(title_frames), *MOV, 'part-two-title.mov')
+    packet_count('intro.mov', intro_frames)
+    packet_count(lower, 2048)
+    upper_result = packet_count(upper, 1025)
+    if upper_result['codec_name'] != 'png' or upper_result['pix_fmt'] != 'rgb24':
+        raise ValueError(upper_result)
+
+    total = intro_frames + 2048 + title_frames + 1025
+    breaks = [(0, 'Всё поле и правило XOR'), (intro_frames, 'Низ · кадры 1–1024'),
+              (intro_frames + 1024, 'Низ · кадры 1025–2048'),
+              (intro_frames + 2048, 'Врата битпространства · кадры 1024–2048')]
+    ends = [start for start, _ in breaks[1:]] + [total]
+    meta = ';FFMETADATA1\ntitle=XOR-бинокль ЧБ\n' + ''.join(
+        f'[CHAPTER]\nTIMEBASE=1/{FPS}\nSTART={start}\nEND={end}\ntitle={title}\n'
+        for (start, title), end in zip(breaks, ends))
+    (folder / 'chapters.ffmetadata').write_text(meta)
+    (folder / 'master.ffconcat').write_text("ffconcat version 1.0\nfile 'intro.mov'\n"
+                                            f"file '{lower}'\nfile 'part-two-title.mov'\nfile '{upper}'\n")
+    ffmpeg('-n', '-f', 'concat', '-safe', '1', '-i', 'master.ffconcat', '-i', 'chapters.ffmetadata',
+           '-map_metadata', '1', '-map_chapters', '1', '-map', '0:v', '-c', 'copy',
+           '-movflags', '+faststart', master)
+    master_result = packet_count(master, total)
+    if master_result['codec_name'] != 'png' or master_result['pix_fmt'] != 'rgb24':
+        raise ValueError(master_result)
+    print('Lossless master assembled.', flush=True)
+
+    def pixel_hash(name, frame, crop_video=False):
+        seek = f'{max(0, frame / FPS - .002):.6f}'
+        filters = ['-vf', CROP] if crop_video else []
+        payload = ffmpeg('-ss', seek, '-i', name, *filters, '-map', '0:v:0',
+                         '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
+                         'pipe:1', capture=True)
+        assert len(payload) == 2048 * 1024 * 3, (name, frame, len(payload))
+        return sha256(payload).hexdigest()
+
+    comparisons = {}
+    for name, index, source, source_index in [
+        ('lower-200', intro_frames + 199, lower_source, 199),
+        ('lower-1024', intro_frames + 1023, lower_source, 1023),
+        ('lower-2048', intro_frames + 2047, lower_source, 2047),
+        ('upper-1024', intro_frames + 2048 + title_frames, upper_source, 0),
+        ('upper-2048', total - 1, upper_source, 1024),
+    ]:
+        digest = pixel_hash(master, index)
+        assert digest == pixel_hash(source, source_index, crop_video=True), name
+        comparisons[name] = digest
+
+    ffmpeg('-n', '-i', master, '-map', '0:v:0', '-map_chapters', '0', '-map_metadata', '0',
+           '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-maxrate', '10M',
+           '-bufsize', '20M', '-threads', '4', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', watch)
+    watch_result = packet_count(watch, total)
+    report = {'intro_frames': intro_frames, 'part_two_title_frames': title_frames,
+              'total_frames': total, 'fps': FPS, 'chapters': breaks,
+              'crop': {'x': [1024, 3071], 'lower_y': [1024, 2048], 'upper_y': [0, 1024],
+                       'right_padding': 1, 'endpoints': 'exclusive'},
+              'exact_rgb_checks': comparisons, 'master': master_result,
+              'upper': upper_result, 'watch': watch_result, 'audio': 'none'}
+    (folder / 'video-verification.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+    print(f'{total} frames, {total / FPS:.3f} seconds.', flush=True)
+
+
+if __name__ == '__main__':
+    main()

@@ -8,15 +8,17 @@ const {once} = require('node:events');
 const {createHash} = require('node:crypto');
 
 const [, , runtime, outputDirectory, mode = 'probe', argument, color = 'gold'] = process.argv;
-if (!runtime || !outputDirectory || !['preview', 'probe', 'film'].includes(mode)) {
-  throw Error('Usage: node render.cjs RUNTIME OUTPUT preview [FRAME] [gold|cold] | probe | film [FFMPEG] [gold|cold]');
+if (!runtime || !outputDirectory || !['preview', 'probe', 'film', 'study'].includes(mode)) {
+  throw Error('Usage: node render.cjs RUNTIME OUTPUT preview [FRAME] [gold|cold] | probe | study [LAST] [gold|cold] | film [FFMPEG] [gold|cold]');
 }
 if (!['gold', 'cold'].includes(color)) throw Error('Use the gold or cold background.');
 const ffmpeg = mode === 'film' ? argument || 'ffmpeg' : 'ffmpeg';
 const previewFrame = mode === 'preview' && argument !== undefined ? Number(argument) : 1;
+const studyEnd = mode === 'study' && argument !== undefined ? Number(argument) : 4098;
 if (!Number.isSafeInteger(previewFrame) || previewFrame < 1 || previewFrame > 2048) {
   throw Error('Preview frame must be between 1 and 2048.');
 }
+if (!Number.isSafeInteger(studyEnd) || studyEnd < 1 || studyEnd > 4098) throw Error('Study limit must be 1–4098.');
 const output = path.resolve(outputDirectory);
 fs.mkdirSync(output, {recursive:true});
 const root = path.resolve(__dirname, '../..');
@@ -147,7 +149,7 @@ function fullFrame(state) {
   const imageWidth = Math.round(model.width * scale);
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(inputCanvas, 0, 0, model.width, model.height, Math.floor((width-imageWidth)/2), 0, imageWidth, model.depth);
-  footer('Битноколь · всё поле', 'Кадр ' + state.frame);
+  footer('XOR-бинокль ЧБ · всё поле', 'Кадр ' + state.frame);
 }
 function halfFrame(state, half) {
   paintBack();
@@ -172,6 +174,40 @@ function report() {
     media:{width, height, fps, upper:[1024,2048], lower:[1,2048]}, timeline});
 }
 
+function studyLower(state) {
+  const {width: stride, depth} = model;
+  const left = depth, right = stride - depth;
+  const rows = new Uint32Array(depth);
+  const columns = new Uint32Array(stride);
+  let leftOnes = 0, rightOnes = 0, insideOnes = 0, mirrorMismatches = 0;
+  let minOne = stride, maxOne = -1;
+  const estimatedDyadicPeriods = [1,2,4,8,16,32,64,128,256,512,1024];
+  const rowPeriods = Object.fromEntries(estimatedDyadicPeriods.map(period => [period, 0]));
+  for (let r = 0; r < depth; r++) {
+    const start = (depth + r) * stride;
+    for (let x = 0; x < stride; x++) {
+      const bit = state.bits[start + x];
+      if (bit === 1) {
+        rows[r]++;
+        columns[x]++;
+        minOne = Math.min(minOne, x);
+        maxOne = Math.max(maxOne, x);
+        if (x < left) leftOnes++;
+        else if (x >= right) rightOnes++;
+        else insideOnes++;
+      }
+      if (x < (stride >> 1) && bit !== state.bits[start + stride - 1 - x]) mirrorMismatches++;
+    }
+    for (const period of estimatedDyadicPeriods) {
+      let x = left;
+      for (; x + period < right && state.bits[start + x] === state.bits[start + x + period]; x++);
+      if (x + period === right) rowPeriods[period]++;
+    }
+  }
+  return {frame:state.frame, left, right, leftOnes, insideOnes, rightOnes, mirrorMismatches,
+    minOne, maxOne, rowPeriods, rows:[...rows], columns:[...columns]};
+}
+
 const ffmpegArgs = ['-hide_banner','-loglevel','error','-n','-f','rawvideo','-pixel_format','rgba',
   '-video_size',width + 'x' + height,'-framerate',String(fps),'-i','pipe:0',
   '-an','-c:v','png','-pix_fmt','rgb24','-compression_level','2','-threads','2','-movflags','+faststart'];
@@ -191,6 +227,31 @@ function encoder(filename) {
 }
 
 async function render() {
+  if (mode === 'study') {
+    const probes = new Set([1,2,3,200,511,512,513,1022,1023,1024,1025,1026,2047,2048,2049,2050,4096,4097,4098]);
+    const lower = [];
+    const seen = new Map(), repeats = [];
+    for (let frame = 1; frame <= studyEnd; frame++) {
+      const state = model.frameAt(frame);
+      const hash = createHash('sha256').update(state.bits).digest('hex');
+      if (seen.has(hash)) repeats.push([seen.get(hash), frame]);
+      else seen.set(hash, frame);
+      if (probes.has(frame)) {
+        capture(state);
+        if (frame <= 2048) lower.push(studyLower(state));
+        if ([1023,1024,1025,1026,2048].includes(frame)) {
+          halfFrame(state, 'lower');
+          writePng('lower-' + frame + '.png');
+        }
+      }
+      if ((frame % 256) === 0 || frame === studyEnd) {
+        report();
+        writeJson('period-study.json', {lower, scanned:[1,frame], hash:'SHA-256 of the entire Int8 field', repeats});
+        console.log('Studied', frame, '/', studyEnd);
+      }
+    }
+    return;
+  }
   if (mode === 'preview') {
     const state = model.frameAt(previewFrame);
     const native = createCanvas(width, model.height);

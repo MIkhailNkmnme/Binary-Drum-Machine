@@ -1,0 +1,143 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const {createRequire} = require('node:module');
+const [, , runtime, folder] = process.argv;
+if (!runtime || !folder) throw Error('Usage: node intro.cjs RUNTIME RENDER_DIRECTORY');
+const {createCanvas, loadImage} = createRequire(path.resolve(runtime, 'package.json'))('@napi-rs/canvas');
+const width = 2048, height = 1024;
+const canvas = createCanvas(width, height), ctx = canvas.getContext('2d');
+const paper = '#eef7fa', muted = '#a1c1d4', blue = '#79bcd9';
+
+function background() {
+  const light = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, width * .65);
+  light.addColorStop(0, '#162f45');
+  light.addColorStop(1, '#04080e');
+  ctx.fillStyle = light;
+  ctx.fillRect(0, 0, width, height);
+}
+function write(name) { fs.writeFileSync(path.join(folder, name), canvas.toBuffer('image/png')); }
+function text(message, x, y, size, color = paper) {
+  ctx.fillStyle = color;
+  ctx.font = (size >= 68 ? '600 ' : '400 ') + size + 'px DejaVu Sans';
+  ctx.fillText(message, x, y);
+}
+function center(message, x, y, size, color) {
+  ctx.textAlign = 'center';
+  text(message, x, y, size, color);
+  ctx.textAlign = 'left';
+}
+function heading(title, caption) {
+  background();
+  text(title, 90, 126, 80);
+  text(caption, 94, 198, 40, muted);
+}
+function line(x1, y1, x2, y2, color = blue, thickness = 4) {
+  ctx.beginPath();
+  ctx.moveTo(x1,y1);
+  ctx.lineTo(x2,y2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = thickness;
+  ctx.stroke();
+}
+function bit(value, x, y, size = 66) {
+  ctx.fillStyle = value ? '#000' : '#fff';
+  ctx.fillRect(x - size/2, y - size/2, size, size);
+  ctx.strokeStyle = '#769bad';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x - size/2, y - size/2, size, size);
+  center(String(value), x, y + 14, 38, value ? paper : '#0a1015');
+}
+function capsule(title, x, y, size = 42) {
+  ctx.font = size + 'px DejaVu Sans';
+  const rectWidth = ctx.measureText(title).width + 52;
+  ctx.fillStyle = '#070e17';
+  ctx.fillRect(x, y - size - 12, rectWidth, size + 31);
+  text(title, x + 26, y, size);
+}
+
+async function overview(frame, name) {
+  const source = await loadImage(path.join(folder, 'full-' + frame + '.png'));
+  ctx.drawImage(source, (source.width - width) / 2, 0, width, height, 0, 0, width, height);
+  if (frame === 1) {
+    capsule('XOR-бинокль ЧБ', 52, 914, 72);
+    text('Кадр 1', 79, 978, 36, muted);
+  } else {
+    capsule('Всё поле · кадр ' + frame, 52, 965);
+  }
+  write(name);
+}
+
+async function render() {
+  const scenes = [];
+  for (const [frame, count] of [[1,36],[32,18],[512,18],[1024,24]]) {
+    const name = 'intro-field-' + frame + '.png';
+    await overview(frame, name);
+    scenes.push({name, count});
+  }
+
+  heading('Две вершины идут навстречу', 'За один кадр обе ветви сдвигаются на один столбец.');
+  const axes = [[280,1768], [530,1518], [841,1207], [1024,1024]];
+  [[1,'1023 и 3071'], [512,'1534 и 2560'], [1024,'2046 и 2048'], [1025,'2047']].forEach(([frame, columns], i) => {
+    const y = 335 + i*167;
+    line(245, y, 1803, y, '#395973');
+    line(1024, y - 36, 1024, y + 36, '#395973');
+    for (const x of new Set(axes[i])) {
+      ctx.fillStyle = blue;
+      ctx.fillRect(x - 9, y - 9, 18, 18);
+    }
+    text('Кадр ' + frame, 245, y - 23, 37);
+    center('x = ' + columns, 1024, y + 62, 35, muted);
+  });
+  write('01-motion.png');
+  scenes.push({name:'01-motion.png', count:72});
+
+  heading('Верх растёт от единицы', 'Каждая новая клетка читает двух соседей из строки выше.');
+  const rows = [[1],[1,1],[1,0,1],[1,1,1,1],[1,0,0,0,1]];
+  rows.forEach((values, row) => values.forEach((value, column) =>
+    bit(value, 548 + (2 * column - row) * 57, 324 + row * 124)));
+  text('1 ⊕ 1 = 0', 1130, 457, 79);
+  text('1 ⊕ 0 = 1', 1130, 602, 79);
+  text('Биты записываются на общей решётке.', 1130, 747, 37, muted);
+  write('02-upper.png');
+  scenes.push({name:'02-upper.png', count:72});
+
+  heading('Низ сужается от основания', 'Широкая строка копируется через середину. Дальше пары снова дают XOR.');
+  const seam = [1,1,1,1,1];
+  seam.forEach((value, i) => bit(value, 525 + i*245, 342));
+  line(110, 412, 1090, 412);
+  text('Основание верха', 114, 366, 31, muted);
+  text('Копия внизу', 114, 529, 31, muted);
+  seam.forEach((value, i) => bit(value, 525 + i*245, 512));
+  [0,0,0,0].forEach((value, i) => {
+    const x = 647.5 + i*245;
+    line(x - 122.5, 553, x, 650, '#4a7894');
+    line(x + 122.5, 553, x, 650, '#4a7894');
+    bit(value, x, 685);
+  });
+  [0,0,0].forEach((value, i) => bit(value, 770 + i*245, 856));
+  write('03-lower.png');
+  scenes.push({name:'03-lower.png', count:72});
+
+  heading('Кадр 1024 · центральное окно', '1024 = 2¹⁰. XOR по соседям создаёт рисунок на двоичных масштабах.');
+  const tile = await loadImage(path.join(folder, 'lower-center-1024.png'));
+  const plateWidth = 1366;
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(tile, 90, 259, plateWidth, 683);
+  text('2047 × 1024', 1500, 413, 65);
+  text('Биты в окне', 1505, 469, 36, muted);
+  text('Слева и справа', 1505, 615, 36, muted);
+  text('дальше не показываем', 1505, 670, 36, muted);
+  text('Встреча на кадре 1025', 1505, 805, 34, blue);
+  write('04-window.png');
+  scenes.push({name:'04-window.png', count:84});
+  fs.writeFileSync(path.join(folder, 'intro.json'), JSON.stringify(scenes, null, 2) + '\n');
+
+  heading('Врата битпространства', 'Часть 2 · верхняя половина · кадры 1024–2048');
+  const upper = await loadImage(path.join(folder, 'upper-center-1024.png'));
+  ctx.drawImage(upper, 360, 264, 1328, 664);
+  write('part-two.png');
+}
+
+render().catch(error => { console.error(error); process.exitCode = 1; });

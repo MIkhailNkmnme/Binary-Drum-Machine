@@ -1,0 +1,81 @@
+{
+  "intro_frames": 396,
+  "part_two_title_frames": 36,
+  "total_frames": 3505,
+  "fps": 12,
+  "chapters": [
+    [
+      0,
+      "Всё поле и правило XOR"
+    ],
+    [
+      396,
+      "Низ · кадры 1–1024"
+    ],
+    [
+      1420,
+      "Низ · кадры 1025–2048"
+    ],
+    [
+      2444,
+      "Врата битпространства · кадры 1024–2048"
+    ]
+  ],
+  "crop": {
+    "x": [
+      1024,
+      3071
+    ],
+    "lower_y": [
+      1024,
+      2048
+    ],
+    "upper_y": [
+      0,
+      1024
+    ],
+    "right_padding": 1,
+    "endpoints": "exclusive"
+  },
+  "exact_rgb_checks": {
+    "lower-200": "dc6a494351143c8a57abf6694097f77ef968cb964d81ff3010329b293a44f148",
+    "lower-1024": "54291e011350194605aec0231ffbf8d0129144c80de573df29ea2a3d9254d993",
+    "lower-2048": "e512d66a971e9fda3885b15e38263a0dbeda77209267708b86856a42d2440040",
+    "upper-1024": "9fb4e3bc6ec51bf55f10ddfeae2eb886d924b748b0931d6a0e9a4a19bb603e71",
+    "upper-2048": "98a8193692cad336f2c267963bc34beff145b8f17e6023d168e7fe1f0cbca8b5"
+  },
+  "master": {
+    "codec_name": "png",
+    "width": 2048,
+    "height": 1024,
+    "pix_fmt": "rgb24",
+    "avg_frame_rate": "12/1",
+    "duration": "292.083333",
+    "nb_read_packets": "3505",
+    "sha256": "2fab083d0d10838378027d6d90410c097b8065a5955b32d31ffa5c6f4080775b",
+    "bytes": 1281926231
+  },
+  "upper": {
+    "codec_name": "png",
+    "width": 2048,
+    "height": 1024,
+    "pix_fmt": "rgb24",
+    "avg_frame_rate": "12/1",
+    "duration": "85.416667",
+    "nb_read_packets": "1025",
+    "sha256": "af95c4ecb78afc76c191f2003f02321da8ccfc7dca96ea7605f7efb90a48d508",
+    "bytes": 150554432
+  },
+  "watch": {
+    "codec_name": "h264",
+    "width": 2048,
+    "height": 1024,
+    "pix_fmt": "yuv420p",
+    "avg_frame_rate": "12/1",
+    "duration": "292.083333",
+    "nb_read_packets": "3505",
+    "sha256": "a904f967048d09772718f051a8844e5a234742f3ff49ddbfc037c10547ac3f53",
+    "bytes": 311849778
+  },
+  "audio": "none"
+}
