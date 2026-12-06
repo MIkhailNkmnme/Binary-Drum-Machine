@@ -7,9 +7,15 @@ const {createRequire} = require('node:module');
 const {once} = require('node:events');
 const {createHash} = require('node:crypto');
 
-const [, , runtime, outputDirectory, mode = 'probe', ffmpeg = 'ffmpeg'] = process.argv;
+const [, , runtime, outputDirectory, mode = 'probe', argument, color = 'gold'] = process.argv;
 if (!runtime || !outputDirectory || !['preview', 'probe', 'film'].includes(mode)) {
-  throw Error('Usage: node render.cjs RUNTIME OUTPUT preview|probe|film [FFMPEG]');
+  throw Error('Usage: node render.cjs RUNTIME OUTPUT preview [FRAME] [gold|cold] | probe | film [FFMPEG] [gold|cold]');
+}
+if (!['gold', 'cold'].includes(color)) throw Error('Use the gold or cold background.');
+const ffmpeg = mode === 'film' ? argument || 'ffmpeg' : 'ffmpeg';
+const previewFrame = mode === 'preview' && argument !== undefined ? Number(argument) : 1;
+if (!Number.isSafeInteger(previewFrame) || previewFrame < 1 || previewFrame > 2048) {
+  throw Error('Preview frame must be between 1 and 2048.');
 }
 const output = path.resolve(outputDirectory);
 fs.mkdirSync(output, {recursive:true});
@@ -97,7 +103,9 @@ const width = model.width + model.width % 2;
 const height = model.depth + 112;
 const fps = 12;
 const cream = '#f3ece1';
-const gold = '#b68c4f';
+const light = color === 'cold'
+  ? {stops:['#19334b','#102339','#050e1a','#000000'], accent:'#80abc9', footer:'#070d15'}
+  : {stops:['#3b2915','#26190d','#100a05','#000000'], accent:'#b68c4f', footer:'#0c0905'};
 const outputCanvas = createCanvas(width, height);
 const ctx = outputCanvas.getContext('2d');
 const inputCanvas = createCanvas(model.width, model.height);
@@ -116,17 +124,14 @@ function paintBack(context = ctx, pictureHeight = model.depth) {
   const centerX = width / 2;
   const centerY = pictureHeight / 2;
   const shadow = context.createRadialGradient(centerX, centerY, 0, centerX, centerY, width * .48);
-  shadow.addColorStop(0, '#3b2915');
-  shadow.addColorStop(.3, '#26190d');
-  shadow.addColorStop(.68, '#100a05');
-  shadow.addColorStop(1, '#000000');
+  [0, .3, .68, 1].forEach((offset, index) => shadow.addColorStop(offset, light.stops[index]));
   context.fillStyle = shadow;
   context.fillRect(0, 0, width, pictureHeight);
 }
 function footer(title, line) {
-  ctx.fillStyle = '#0c0905';
+  ctx.fillStyle = light.footer;
   ctx.fillRect(0, model.depth, width, height - model.depth);
-  ctx.fillStyle = gold;
+  ctx.fillStyle = light.accent;
   ctx.fillRect(0, model.depth, width, 3);
   ctx.fillStyle = cream;
   ctx.font = '600 42px DejaVu Sans';
@@ -187,15 +192,16 @@ function encoder(filename) {
 
 async function render() {
   if (mode === 'preview') {
-    const state = model.frameAt(1);
+    const state = model.frameAt(previewFrame);
     const native = createCanvas(width, model.height);
     const context = native.getContext('2d');
     paintBack(context, model.height);
     rasterImage(state.full(), model.height);
     context.drawImage(inputCanvas, 0, 0);
-    writePng('preview-full-1.png', native);
+    const suffix = color === 'cold' ? '-cold-' : '-';
+    writePng('preview-full' + suffix + previewFrame + '.png', native);
     halfFrame(state, 'lower');
-    writePng('preview-lower-1.png');
+    writePng('preview-lower' + suffix + previewFrame + '.png');
     capture(state);
     report();
     return;
