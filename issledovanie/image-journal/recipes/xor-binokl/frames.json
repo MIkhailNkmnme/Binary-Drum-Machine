@@ -1,0 +1,18 @@
+[
+  {"version":"Черновой · 2N−1 · два ряда","frame":1,"view":"Всё поле","path":"figures/first-pass.png"},
+  {"version":"Черновой · 2N−1 · два ряда","frame":1023,"view":"Нижняя часть","path":"figures/lower-1023.png"},
+  {"version":"Черновой · 2N−1 · два ряда","frame":1024,"view":"Верх и низ вместе","path":"figures/together-1024.png"},
+  {"version":"Черновой · 2N−1 · два ряда","frame":1025,"view":"Встреча ветвей","path":"figures/lower-1025.png"},
+  {"version":"Чёрно-белый · 2N−1 · один ряд","frame":1,"view":"Всё поле","path":"control/figures/whole-1.png"},
+  {"version":"Чёрно-белый · 2N−1 · один ряд","frame":512,"view":"Всё поле","path":"control/figures/whole-512.png"},
+  {"version":"Чёрно-белый · 2N−1 · один ряд","frame":1024,"view":"Верх и низ вместе","path":"control/figures/together-1024.png"},
+  {"version":"Чёрно-белый · 2N−1 · один ряд","frame":1025,"view":"Встреча ветвей","path":"control/figures/lower-1025.png"},
+  {"version":"Чёрно-белый · 2N · один ряд","frame":1024,"view":"Нижняя часть","path":"wide/figures/lower-center-1024.png"},
+  {"version":"Чёрно-белый · 2N · один ряд","frame":1024,"view":"Верх и низ вместе","path":"wide/figures/together-1024.png"},
+  {"version":"Чёрно-белый · 2N · один ряд","frame":1025,"view":"Всё поле","path":"wide/figures/frame-1025-single-seam.png"},
+  {"version":"Чёрно-белый · 2N · два ряда","frame":1025,"view":"Сравнение стыков","path":"wide/figures/frame-1025-double-seam.png"},
+  {"version":"Цветной · N = 1024 · один ряд","frame":256,"view":"Всё поле","path":"color/figures/full-256.png","crop":[511,0,1025,512]},
+  {"version":"Цветной · N = 1024 · один ряд","frame":512,"view":"Нижняя часть перед встречей","path":"color/figures/lower-512.png"},
+  {"version":"Цветной · N = 1024 · один ряд","frame":1569,"view":"Верх и низ вместе","path":"color/figures/frame-1569.png"},
+  {"version":"Цветной · N = 1024 · один ряд","frame":1569,"view":"Нижняя часть в исходной сцене","path":"color/figures/lower-1569.png"}
+]

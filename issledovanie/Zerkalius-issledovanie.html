@@ -1,3 +1,4 @@
+<!-- ИСС-ОГЛАВЛЕНИЕ-ДАТЫ · v0.165. Тематический каталог и датированная лента публикаций. -->
 <!-- ИСС-ПОЛЕ-403-ПОШАГОВО · v0.164. Рост исходного поля, обновление клетки и один ромб. -->
 <!-- ИСС-РОМБЫ-403 · v0.163. Исходный треугольник, четыре фазы и два одинаковых ромба. -->
 <!-- ИСС-ФРАКТАЛ-МАЯТНИК-301 · v0.162. Кадр 301 и периоды десяти уровней Фрактального Маятника. -->
@@ -103,7 +104,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Исследования · v0.164</title>
+<title>Zerkalius Исследования · v0.165</title>
 <style>
   :root{ --bg:#12141a; --panel:#1a1d26; --line:#2b3040; --fg:#d8dce6; --dim:#7d8598;
     --up:#7cd4ff; --dn:#ffcf6b; --mem:#ff5d5d; --pink:#ff8a8a; --gold:#ffcc00; }
@@ -190,11 +191,18 @@
   /* v0.068: горизонтальная линия продолжается в прямоугольник на 5 px снаружи медиа. */
   .nv-connector{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; color:var(--up); }
   .nv-connector[hidden]{ display:none; }
-  .novoe .nv-h{ margin:0 0 4px; }
+  .novoe .nv-h{ margin:0 0 4px; border:0; padding:0; }
   .novoe ol{ list-style:none; margin:0; padding:0; }
   .novoe li{ font-size:13px; margin:0 0 4px; }
   .novoe li a{ color:var(--up); }
-  .novoe li span{ color:var(--dim); font-size:12px; white-space:nowrap; }
+  .novoe time, .tema time, .publication-groups time{ color:var(--dim); font-size:12px; white-space:nowrap; margin-inline-start:.4em; }
+  .research-jumps{ display:flex; flex-wrap:wrap; gap:6px 20px; margin:0 0 18px; }
+  .publication-groups{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); gap:8px; align-items:start; margin:10px 0 20px; }
+  .publication-groups details{ border:1px solid var(--line); border-radius:5px; padding:6px 10px; background:var(--panel); }
+  .publication-groups summary{ color:var(--gold); cursor:pointer; }
+  .publication-groups .key{ margin:8px 0 0; scroll-margin-top:12px; }
+  .toc-heading{ display:flex; flex-wrap:wrap; gap:8px 18px; align-items:baseline; }
+  .toc-heading p{ margin:0 0 10px; }
   .nv-pic img{ display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:4px; background:#000; }
   .nv-pic:hover img{ border-color:var(--gold); }
   @media (max-width:760px){ .novoe{ grid-template-columns:1fr; } }
@@ -260,39 +268,11 @@
 <body>
 <div class="wrap">
 <h1>zerkalius · исследование</h1>
-<aside class="key"><b><a href="image-journal/">Журнал картинок</a></b>. Кадры и иллюстрации с источниками и способами построения.<br><b><a href="image-journal/#central-axis-templates">Построение выделением шаблонов по центральной оси</a></b> · GIF из Маятника, 512 строк.</aside>
-<aside class="key"><b><a href="../mayatnik/scale-atlases/">Атласы масштабов Маятника</a></b>. Точные фазы уменьшения, выбор кадра и размера, сборка из разных кадров.</aside>
-<aside class="key"><b>Фигуры центральной оси</b> · <a href="../mayatnik/axis-1024/">1024</a> · <a href="../mayatnik/axis-2048/">2048</a> · <a href="../mayatnik/axis-4096/">4096</a>. Крупные фигуры, исходные кадры и архивы полных расчётов.</aside>
-<aside class="key" id="rhomb-release">
-  <b><a href="../mayatnik/romb.html">Ромбовый Маятник</a></b>. Поле от 8 до 4096 строк, две ветви и два режима края. Шаг в обе стороны, скорость, масштаб, переход к кадру и разворот при касании. «Повторы» окрашивают совпадающие области. Два ромба можно совместить по центрам, отразить вторую сторону и сравнить наложением, XOR или AND.<br>
-  <a href="wolfram-nks/romb-search.html"><b>Поиск повторов, симметрий и циклов · 8–4096</b></a> · <a href="wolfram-nks/romb-route-sequences.html">Строки 30–70 на новых маршрутах</a> · <a href="wolfram-nks/romb-period.html#sizes">Ранний расчёт периодов</a> · <a href="wolfram-nks/romb-atlas.html">Атлас симметричных фигур и центральных осей</a> · <a href="wolfram-nks/romb-contact.html">Точные циклы разворота</a> · <a href="wolfram-nks/romb-contact-atlas.html">GIF и атлас разворота 8–4096</a>.<br>
-  В <a href="../">Хабе</a>, в панели «Сравнение», отдельный вид из четырёх треугольных половин двух ромбов на поле 2047 × 1024. «Цвет осей» включает раскраску, «Вверх-вниз» показывает повёрнутые движущиеся ветви. <a href="../?four=axes">Хаб с цветными осями</a> · <a href="../?four=vertical">Хаб с вертикальным ходом</a>.<br>
-  <a href="wolfram-nks/romb-1024-only-color-0-561.html">Только цвет на 1024 строках · рецепт GIF 0–561</a><br>
-  <a href="image-journal/#rhomb-gifs">GIF от 8 до 4096 в Журнале</a> · <a href="../rezultaty/Zerkalius-rezultaty.html#rhomb-axes">Видео на 1024 строки в Битмультфильмах</a>.<br>
-  <span id="rhomb-vertical-xor"><b>Ромбовый Маятник · Вертикальный XOR:</b></span>
-  <a href="https://www.youtube.com/watch?v=EouYfaIQ6jk">Часть 1 на YouTube</a> ·
-  <a href="https://www.youtube.com/watch?v=XkdaO6AsdrI">Часть 2 на YouTube</a> ·
-  <a href="../rezultaty/Zerkalius-rezultaty.html#rhomb-vertical-xor">Обе части в Битмультфильмах</a>.
-</aside>
-<aside class="key" id="romb-403-xor"><b><a href="romb-403-xor/">Как строится поле Ромбового Маятника · кадр 403</a></b>. Первые линии из правого угла, запись бита по XNOR, шесть кадров поля и один ромб из двух непустых фаз.</aside>
-<aside class="key" id="xor-binokl-bw"><b><a href="bitnokol/">XOR-бинокль ЧБ</a></b>. Два встречных ромба, центральное окно на кадре 1024, двоичные масштабы и отдельная верхняя часть «Врата битпространства».</aside>
-<aside class="key" id="xor-binokl-bw-single"><b><a href="bitnokol/control/">XOR-бинокль ЧБ · Стык в один ряд</a></b>. Контрольное видео, кадр 1024 и сравнение двух вариантов стыка по клеткам.</aside>
-<aside class="key" id="fractal-pendulum"><b><a href="fractal-pendulum/">Фрактальный Маятник · кадр 301 и периоды уровней</a></b>. Сцена N2048, 81 треугольник на уровне 4, точные периоды движения и расчёт возврата битов по ярусам.</aside>
-<aside class="key"><b>Живые обои для компьютера.</b> <a href="desktop-wallpapers/">Маятники, Зеркалиусы и ромбы в 4K</a>. Девять широких работ с видео и PNG для рабочего стола.</aside>
-<aside class="key"><b>Стивен Вольфрам · Простые программы.</b> <a href="wolfram-nks/">Глава 2 по-русски и лаборатория правил 254, 250, 90, 30 и 110</a>. Полный перевод с оригинальными рисунками, примечаниями и PDF. Первые опыты: запуск, шаги и изменение таблицы правила.</aside>
-<aside class="key"><b>Зеркалиус · Вольфрам.</b> <a href="../wolfram/">Конусная лаборатория: правила 0–255, память XOR и порядок прохода</a>. Статьи: <a href="../wolfram/mayatnik.html">Маятник и его алгоритмы</a>, <a href="../wolfram/animatrix.html">Две Аниматрицы: Code и Маятник/Excel, отдельное сравнение с Вольфрамом</a>. <a href="wolfram-nks/xor-pendulum-comparison.html">Поиск XOR-маятника во всей книге</a>. <a href="wolfram-nks/experiments.html">Опыты Зеркалиуса по Вольфраму</a>. <a href="wolfram-nks/chapter-2-ru-print.pdf">Глава 2 для печати: только русский текст и рисунки</a>.</aside>
-<aside class="key"><b>Музыка, голоса и видео.</b> <a href="../redaktoram/#music">Все разделы и способы создания</a> · <a href="../redaktoram/#voices">Подробно о трёх голосовых движках</a> · <a href="../redaktoram/#sound">Правило: всё с нуля</a>.</aside>
-<aside class="key"><b>АвториФматор.</b> <a href="autorifmator/">Текущий курс и замороженные этапы</a>.</aside>
-<aside class="key"><a href="../bit-byte/">Bit-Byte: все 256 байтов и живая статистика исключений</a>.</aside><aside class="key"><b>Глифы Kraftwerk: чёткая заставка.</b> <a href="kraftwerk-glyph15/">15 наборов по четыре глифа на сетке 8×12</a>. 446 кадров, 45 разных форм, проверка одной нити, смены раз в секунду и ограничения гипотезы XOR квадратов. <a href="kraftwerk-glyph15/thread-variants/">Новое: видимая толщина, разрешённые повторы и нить с пустотами</a>.</aside><aside class="key"><b>Зеркалиус — тема на телефон.</b> <a href="phone-theme/">Четыре трека, версии на звонок, 20 коротких SMS, 20 музыкальных уведомлений и 27 живых видеообоев · версия 0.004</a>. Серпинский, Аниматрицы, маятники, ромбы и RGB. Цветные и чёрно-белые PNG, видеообои MP4, прослушивание, MP3/WAV/M4R и готовые архивы.</aside><aside class="key"><b>Новое исследование: битглифы Kraftwerk.</b> <a href="xor-bitglyphs/">Четыре исходные фигуры,24креста, числа0/1, симметрии и построение теней</a>. Обложка, ролик пользователя и разбор с интерактивными слоями.</aside>
-<aside class="key"><b>Karl Bartos — Numbers / Computer World: разбор референса.</b> <a href="bartos-numbers/">Темп 67 BPM, пульс счёта 0,894 с, 802 события и 245 голосовых, партитура счёта по пульсам</a>. Слова не распознавались: партитура описывает ритм, а не текст; на слух не проверялось. Источник — кавер, а не оригинал Kraftwerk.</aside>
-<aside class="key"><b>Исследовательский черновик: глифы Kraftwerk за первые 22 секунды.</b> <a href="kraftwerk-glyph22/">19 строк по четыре глифа, видеофрагмент, времена смен и черновые сравнения</a>. 17 устойчивых эпизодов и 19 опорных кадров; точный алгоритм следующего рисунка пока не установлен. PNG/SVG, исходники и архив доступны в Git.</aside>
-<aside class="key"><b>Глифы как идеальные кривые.</b> <a href="kraftwerk-glyph22/curve-analysis/">19 листов по четыре развёрнутые строки</a>: точки пересечения, повторные посещения, проверка единого штриха и минимальные разрывы. Точные свойства восстановленных графов отделены от неопределённости видеосъёмки. <a href="kraftwerk-glyph22/curve-analysis/thread-xor.html">Белая нить и XOR — пройти, погасить, вернуть</a>.</aside>
-<aside class="key"><b>AND, OR или XOR?</b> <a href="kraftwerk-glyph22/curve-analysis/boolean-thread.html">Присланный глиф одной нитью: 49 рёбер и два коротких повтора</a>. OR сохраняет белые наложения с двумя повторами. AND с готовой маской скрывает две дополнительные дуги и даёт одну нить без повторов. Схемы, маршруты и таблица булевых операций.</aside>
-<aside class="key"><b>Заполненные квадраты, одна нить и RGB.</b> <a href="kraftwerk-glyph22/curve-analysis/square-thread.html">56 найденных маршрутов, видео и 19 листов по четыре строки</a>; 18 пока неизвестны, 2 имеют барьер в выбранной модели. <a href="kraftwerk-glyph22/curve-analysis/pixel-borders.html">Увеличенная схема пикселей, субпикселей и цветной каймы</a>.</aside>
-<aside class="key"><b>Пунктирная нить: 1–0–1–0.</b> <a href="kraftwerk-glyph22/curve-analysis/dashed-thread.html">Квадратные шаги, диагонали и смена фазы</a>. Проверена петля, где второй круг заполняет пробелы первого. Продолжение с заполненными квадратами — по ссылке выше; генератор видео не установлен.</aside>
-<aside class="key"><b>Kraftwerk Revealed — интервью 1981 года, перевод.</b> <a href="kraftwerk-revealed/">Ральф Хюттер об истории Kling Klang, сцене, оборудовании, роботах и «Computer World»</a>. Полный русский перевод статьи Electronics &amp; Music Maker (сентябрь 1981); оригинал — на mu:zines.</aside>
-<p><a href="pixel-reduction/">Новое: уменьшение пикселей — методичка с картинками и лабораторией</a></p>
-<p><a href="cellular-visual-labs/">Клеточные и визуальные лаборатории: MCell, Golly, CelLab, Visions of Chaos, Hydra и NoteCraft</a> — обзор возможностей, действующие механизмы Синтеза и идеи следующих опытов.</p>
+<nav class="research-jumps" aria-label="Навигация по Исследованиям">
+  <a href="#recent">Новые публикации</a>
+  <a href="#toc">Оглавление</a>
+  <a href="image-journal/">Журнал картинок</a>
+</nav>
 <div class="intro">
 <p class="sub">Щелчок по картинке — в полный размер (и ×2, ×4). Цикл Аниматрицы в <a href="../Zerkalius-code.html">Zerkalius Code</a> на сцене «1» — что нашлось, 2026-09-24.
 Кратко то же — в <a href="../Zerkalius-dnevnik.html">борт-журнале</a> (v0.089, запись после Code 35.55, и словарь).
@@ -303,18 +283,96 @@
   <a class="pl" href="../Zerkalius-dnevnik.html"><b>Борт-журнал</b><span><img src="../oktaedr/zerkalius-logo.svg" alt="Знак Zerkalius" class="lg"></span></a>
 </div>
 </div>
-<div class="novoe">
-  <div><p class="sub nv-h">Новое:</p>
-  <ol><li><a href="pixel-reduction/#phases">Масштабы: все фазы и формула последовательных выборок</a> <span>01.12.2026</span></li><li><a href="#mayatnik-auto-axes-mask-152">Маятник: маска внизу поля на кадре 152</a> <span>21.11.2026</span></li><li><a href="#mayatnik-auto-axes-gif">Маятник: автооси и автоокраска в движении</a> <span>21.11.2026</span></li><li><a href="#kraftwerk-singles">Kraftwerk: отдельные выпуски, версии и продолжения</a> <span>21.11.2026</span></li><li><a href="#kraftwerk-albums">Kraftwerk: десять альбомов и все композиции</a> <span>21.11.2026</span></li><li><a href="#kraftwerk-man-machine">«Человек–машина»: все шесть композиций</a> <span>20.11.2026</span></li><li><a href="#kraftwerk-new-era">8.3. Kraftwerk: четыре вестника новой эры</a> <span>19.11.2026</span></li><li><a href="#zeros-new-frame">8.3. Из нулей — новый кадр</a> <span>17.11.2026</span></li><li><a href="#pendulum-scores">8.2. Маятники, мелодии и картины</a> <span>13.11.2026</span></li><li><a href="#excel-vstyk-2x2">7.14. Встык 2 × 2</a> <span>11.11.2026</span></li><li><a href="#excel-colours">7.13. Цвета клеток и совпадений из Excel</a> <span>11.11.2026</span></li><li><a href="#excel-animatrix">7.12. Аниматрица из Excel: девять построений</a> <span>10.11.2026</span></li><li><a href="#xorrom-music-carpet">8.1. Xorrom: от битового поля к музыке</a> <span>03.11.2026</span></li><li><a href="#zerkalno-dvoichny-ekran">7.10. Зеркально-двоичный экран: возникающие образы</a> <span>27.10.2026</span></li><li><a href="#mayatnik-1093-places">7.9. Маятник: найденная карта 1093 мест и сроки жизни</a> <span>27.10.2026</span></li><li><a href="#mayatnik-auto-axes">7.8. Маятник: автооси между нулевыми треугольниками</a> <span>27.10.2026</span></li><li><a href="#serpinski-pikseli">7.7. Серпинский: увеличение и наложение</a> <span>23.10.2026</span></li><li><a href="#tochka-os-1">7.6. Маятник: раскраска по Точке Оси — вариант 1</a> <span>21.10.2026</span></li><li><a href="#mayatnik-boka">7.5. Маятник: одинаковые узоры по бокам по всей длине</a> <span>20.10.2026</span></li><li><a href="#mayatnik-zerkala">7.4. Маятник: подсветка, зеркало в чёрных треугольниках и застывшая зона</a> <span>17.10.2026</span></li></ol></div>
+<section class="novoe" id="recent" aria-labelledby="recent-title">
+  <div><h2 class="sub nv-h" id="recent-title">Новые публикации</h2>
+  <ol>
+    <li><a href="bitnokol/color/" data-preview="bitnokol/color/figures/frame-1569.png">Цветной XOR-бинокль с музыкой</a> <time datetime="2026-12-06">06.12.2026</time></li>
+    <li><a href="image-journal/#xor-binokl-keyframes" data-preview="bitnokol/color/figures/frame-1569.png">XOR-бинокль в Журнале картинок</a> <time datetime="2026-12-06">06.12.2026</time></li>
+    <li><a href="bitnokol/control/" data-preview="bitnokol/control/figures/together-1024.png">XOR-бинокль ЧБ · Сравнение ширины и стыка</a> <time datetime="2026-12-06">06.12.2026</time></li>
+    <li><a href="bitnokol/" data-preview="bitnokol/figures/together-1024.png">XOR-бинокль ЧБ · Черновой расчёт</a> <time datetime="2026-12-06">06.12.2026</time></li>
+    <li><a href="romb-403-xor/">Один ромб из двух фаз · кадр 403</a> <time datetime="2026-12-06">06.12.2026</time></li>
+    <li><a href="fractal-pendulum/">Фрактальный Маятник · Кадр 301 и периоды</a> <time datetime="2026-12-02">02.12.2026</time></li>
+    <li><a href="pixel-reduction/#phases">Масштабы: все фазы и формула последовательных выборок</a> <time datetime="2026-12-01">01.12.2026</time></li>
+    <li><a href="#mayatnik-auto-axes-mask-152">Маятник: маска внизу поля на кадре 152</a> <time datetime="2026-11-21">21.11.2026</time></li>
+    <li><a href="#mayatnik-auto-axes-gif">Маятник: автооси и автоокраска в движении</a> <time datetime="2026-11-21">21.11.2026</time></li>
+    <li><a href="#kraftwerk-singles">Kraftwerk: отдельные выпуски, версии и продолжения</a> <time datetime="2026-11-21">21.11.2026</time></li>
+    <li><a href="#kraftwerk-albums">Kraftwerk: десять альбомов и все композиции</a> <time datetime="2026-11-21">21.11.2026</time></li>
+    <li><a href="#kraftwerk-man-machine">«Человек–машина»: все шесть композиций</a> <time datetime="2026-11-20">20.11.2026</time></li>
+    <li><a href="#kraftwerk-new-era">8.3. Kraftwerk: четыре вестника новой эры</a> <time datetime="2026-11-19">19.11.2026</time></li>
+    <li><a href="#zeros-new-frame">8.3. Из нулей — новый кадр</a> <time datetime="2026-11-17">17.11.2026</time></li>
+    <li><a href="#pendulum-scores">8.2. Маятники, мелодии и картины</a> <time datetime="2026-11-13">13.11.2026</time></li>
+    <li><a href="#excel-vstyk-2x2">7.14. Встык 2 × 2</a> <time datetime="2026-11-11">11.11.2026</time></li>
+    <li><a href="#excel-colours">7.13. Цвета клеток и совпадений из Excel</a> <time datetime="2026-11-11">11.11.2026</time></li>
+    <li><a href="#excel-animatrix">7.12. Аниматрица из Excel: девять построений</a> <time datetime="2026-11-10">10.11.2026</time></li>
+    <li><a href="#xorrom-music-carpet">8.1. Xorrom: от битового поля к музыке</a> <time datetime="2026-11-03">03.11.2026</time></li>
+    <li><a href="#zerkalno-dvoichny-ekran">7.10. Зеркально-двоичный экран: возникающие образы</a> <time datetime="2026-10-27">27.10.2026</time></li>
+    <li><a href="#mayatnik-1093-places">7.9. Маятник: найденная карта 1093 мест и сроки жизни</a> <time datetime="2026-10-27">27.10.2026</time></li>
+    <li><a href="#mayatnik-auto-axes">7.8. Маятник: автооси между нулевыми треугольниками</a> <time datetime="2026-10-27">27.10.2026</time></li>
+    <li><a href="#serpinski-pikseli">7.7. Серпинский: увеличение и наложение</a> <time datetime="2026-10-23">23.10.2026</time></li>
+    <li><a href="#tochka-os-1">7.6. Маятник: раскраска по Точке Оси — вариант 1</a> <time datetime="2026-10-21">21.10.2026</time></li>
+    <li><a href="#mayatnik-boka">7.5. Маятник: одинаковые узоры по бокам по всей длине</a> <time datetime="2026-10-20">20.10.2026</time></li>
+    <li><a href="#mayatnik-zerkala">7.4. Маятник: подсветка, зеркало в чёрных треугольниках и застывшая зона</a> <time datetime="2026-10-17">17.10.2026</time></li>
+  </ol></div>
   <div class="nv-pic"><a class="nv-image-link" href="#mayatnik-1093-places" title="7.9. Маятник: найденная карта 1093 мест и сроки жизни"><img src="mayatnik-1093-places/all-1093-places.svg" alt="Предоставленная пользователем карта всех 1093 исходных мест треугольных пустот"></a><video class="nv-video" controls playsinline muted loop preload="metadata" hidden></video></div>
-</div>
+</section>
 
-<nav id="toc">
-<p><a href="image-journal/">Журнал картинок</a></p>
-<p><a href="mayatnik-64/" target="_blank" rel="noopener">Маятник на 64 строках — Хорр, Аниматрица и Продолжение</a> · <a href="mayatnik-64/#animatrix" target="_blank" rel="noopener">Аниматрица с примерами</a></p>
-<p><a href="pixel-reduction/">Методичка: как уменьшается битовая картинка — площади, RGB, строки и столбцы</a><br><a href="pixel-reduction/#phases"><b>Все фазы масштаба: n² вариантов, таблица 1/1–1/10, последовательные и смешанные выборки</b></a></p>
-<h2 class="toc-h">Оглавление</h2>
-<p><a href="cellular-visual-labs/">Обзор аналогов: шесть клеточных и визуальных лабораторий</a> · <a href="../mayatnik/Zerkalius-mayatnik-synthesis.html">Маятник · Синтез</a></p>
+<nav id="toc" aria-labelledby="toc-title">
+<div class="toc-heading">
+  <h2 class="toc-h" id="toc-title">Оглавление</h2>
+  <p class="sub">Обновлено <time datetime="2026-12-06">06.12.2026</time></p>
+</div>
+<div class="publication-groups">
+  <details open>
+    <summary>Маятник и ромбы</summary>
+    <aside class="key"><b><a href="../mayatnik/scale-atlases/">Атласы масштабов Маятника</a></b>. Точные фазы уменьшения, выбор кадра и размера, сборка из разных кадров.</aside>
+    <aside class="key"><b>Фигуры центральной оси</b> · <a href="../mayatnik/axis-1024/">1024</a> · <a href="../mayatnik/axis-2048/">2048</a> · <a href="../mayatnik/axis-4096/">4096</a>. Крупные фигуры, исходные кадры и архивы полных расчётов.</aside>
+    <aside class="key" id="rhomb-release">
+  <b><a href="../mayatnik/romb.html">Ромбовый Маятник</a></b>. Поле от 8 до 4096 строк, две ветви и два режима края. Шаг в обе стороны, скорость, масштаб, переход к кадру и разворот при касании. «Повторы» окрашивают совпадающие области. Два ромба можно совместить по центрам, отразить вторую сторону и сравнить наложением, XOR или AND.<br>
+  <a href="wolfram-nks/romb-search.html"><b>Поиск повторов, симметрий и циклов · 8–4096</b></a> · <a href="wolfram-nks/romb-route-sequences.html">Строки 30–70 на новых маршрутах</a> · <a href="wolfram-nks/romb-period.html#sizes">Ранний расчёт периодов</a> · <a href="wolfram-nks/romb-atlas.html">Атлас симметричных фигур и центральных осей</a> · <a href="wolfram-nks/romb-contact.html">Точные циклы разворота</a> · <a href="wolfram-nks/romb-contact-atlas.html">GIF и атлас разворота 8–4096</a>.<br>
+  В <a href="../">Хабе</a>, в панели «Сравнение», отдельный вид из четырёх треугольных половин двух ромбов на поле 2047 × 1024. «Цвет осей» включает раскраску, «Вверх-вниз» показывает повёрнутые движущиеся ветви. <a href="../?four=axes">Хаб с цветными осями</a> · <a href="../?four=vertical">Хаб с вертикальным ходом</a>.<br>
+  <a href="wolfram-nks/romb-1024-only-color-0-561.html">Только цвет на 1024 строках · рецепт GIF 0–561</a><br>
+  <a href="image-journal/#rhomb-gifs">GIF от 8 до 4096 в Журнале</a> · <a href="../rezultaty/Zerkalius-rezultaty.html#rhomb-axes">Видео на 1024 строки в Битмультфильмах</a>.<br>
+  <span id="rhomb-vertical-xor"><b>Ромбовый Маятник · Вертикальный XOR:</b></span>
+  <a href="https://www.youtube.com/watch?v=EouYfaIQ6jk">Часть 1 на YouTube</a> ·
+  <a href="https://www.youtube.com/watch?v=XkdaO6AsdrI">Часть 2 на YouTube</a> ·
+  <a href="../rezultaty/Zerkalius-rezultaty.html#rhomb-vertical-xor">Обе части в Битмультфильмах</a>.
+</aside>
+    <aside class="key" id="romb-403-xor"><b><a href="romb-403-xor/">Как строится поле Ромбового Маятника · кадр 403</a></b> <time datetime="2026-12-06">06.12.2026</time>. Первые линии из правого угла, запись бита по XNOR, шесть кадров поля и один ромб из двух непустых фаз.</aside>
+    <aside class="key" id="xor-binokl-bw"><b><a href="bitnokol/">XOR-бинокль ЧБ</a></b> <time datetime="2026-12-06">06.12.2026</time>. Два встречных ромба, центральное окно на кадре 1024, двоичные масштабы и отдельная верхняя часть «Врата битпространства».</aside>
+    <aside class="key" id="xor-binokl-color"><b><a href="bitnokol/color/">Цветной XOR-бинокль</a></b> <time datetime="2026-12-06">06.12.2026</time>. Сцена N = 1024, цвет областей по дыркам, музыка из битов и копия 4K.</aside>
+    <aside class="key" id="xor-binokl-bw-single"><b><a href="bitnokol/control/">XOR-бинокль ЧБ · Стык в один ряд</a></b> <time datetime="2026-12-06">06.12.2026</time>. Контрольное видео, кадр 1024 и сравнение двух вариантов стыка по клеткам.</aside>
+    <aside class="key" id="fractal-pendulum"><b><a href="fractal-pendulum/">Фрактальный Маятник · кадр 301 и периоды уровней</a></b> <time datetime="2026-12-02">02.12.2026</time>. Сцена N2048, 81 треугольник на уровне 4, точные периоды движения и расчёт возврата битов по ярусам.</aside>
+  </details>
+  <details>
+    <summary>Клеточные правила и масштаб</summary>
+    <aside class="key"><b>Стивен Вольфрам · Простые программы.</b> <a href="wolfram-nks/">Глава 2 по-русски и лаборатория правил 254, 250, 90, 30 и 110</a>. Полный перевод с оригинальными рисунками, примечаниями и PDF. Первые опыты: запуск, шаги и изменение таблицы правила.</aside>
+    <aside class="key"><b>Зеркалиус · Вольфрам.</b> <a href="../wolfram/">Конусная лаборатория: правила 0–255, память XOR и порядок прохода</a>. Статьи: <a href="../wolfram/mayatnik.html">Маятник и его алгоритмы</a>, <a href="../wolfram/animatrix.html">Две Аниматрицы: Code и Маятник/Excel, отдельное сравнение с Вольфрамом</a>. <a href="wolfram-nks/xor-pendulum-comparison.html">Поиск XOR-маятника во всей книге</a>. <a href="wolfram-nks/experiments.html">Опыты Зеркалиуса по Вольфраму</a>. <a href="wolfram-nks/chapter-2-ru-print.pdf">Глава 2 для печати: только русский текст и рисунки</a>.</aside>
+    <aside class="key"><a href="../bit-byte/">Bit-Byte: все 256 байтов и живая статистика исключений</a>.</aside>
+    <aside class="key"><a href="pixel-reduction/">Новое: уменьшение пикселей — методичка с картинками и лабораторией</a></aside>
+    <aside class="key"><a href="cellular-visual-labs/">Клеточные и визуальные лаборатории: MCell, Golly, CelLab, Visions of Chaos, Hydra и NoteCraft</a> — обзор возможностей, действующие механизмы Синтеза и идеи следующих опытов.</aside>
+  </details>
+  <details>
+    <summary>Музыка и глифы</summary>
+    <aside class="key"><b>Музыка, голоса и видео.</b> <a href="../redaktoram/#music">Все разделы и способы создания</a> · <a href="../redaktoram/#voices">Подробно о трёх голосовых движках</a> · <a href="../redaktoram/#sound">Правило: всё с нуля</a>.</aside>
+    <aside class="key"><b>АвториФматор.</b> <a href="autorifmator/">Текущий курс и замороженные этапы</a>.</aside>
+    <aside class="key"><b>Глифы Kraftwerk: чёткая заставка.</b> <a href="kraftwerk-glyph15/">15 наборов по четыре глифа на сетке 8×12</a>. 446 кадров, 45 разных форм, проверка одной нити, смены раз в секунду и ограничения гипотезы XOR квадратов. <a href="kraftwerk-glyph15/thread-variants/">Новое: видимая толщина, разрешённые повторы и нить с пустотами</a>.</aside>
+    <aside class="key"><b>Новое исследование: битглифы Kraftwerk.</b> <a href="xor-bitglyphs/">Четыре исходные фигуры,24креста, числа0/1, симметрии и построение теней</a>. Обложка, ролик пользователя и разбор с интерактивными слоями.</aside>
+    <aside class="key"><b>Karl Bartos — Numbers / Computer World: разбор референса.</b> <a href="bartos-numbers/">Темп 67 BPM, пульс счёта 0,894 с, 802 события и 245 голосовых, партитура счёта по пульсам</a>. Слова не распознавались: партитура описывает ритм, а не текст; на слух не проверялось. Источник — кавер, а не оригинал Kraftwerk.</aside>
+    <aside class="key"><b>Исследовательский черновик: глифы Kraftwerk за первые 22 секунды.</b> <a href="kraftwerk-glyph22/">19 строк по четыре глифа, видеофрагмент, времена смен и черновые сравнения</a>. 17 устойчивых эпизодов и 19 опорных кадров; точный алгоритм следующего рисунка пока не установлен. PNG/SVG, исходники и архив доступны в Git.</aside>
+    <aside class="key"><b>Глифы как идеальные кривые.</b> <a href="kraftwerk-glyph22/curve-analysis/">19 листов по четыре развёрнутые строки</a>: точки пересечения, повторные посещения, проверка единого штриха и минимальные разрывы. Точные свойства восстановленных графов отделены от неопределённости видеосъёмки. <a href="kraftwerk-glyph22/curve-analysis/thread-xor.html">Белая нить и XOR — пройти, погасить, вернуть</a>.</aside>
+    <aside class="key"><b>AND, OR или XOR?</b> <a href="kraftwerk-glyph22/curve-analysis/boolean-thread.html">Присланный глиф одной нитью: 49 рёбер и два коротких повтора</a>. OR сохраняет белые наложения с двумя повторами. AND с готовой маской скрывает две дополнительные дуги и даёт одну нить без повторов. Схемы, маршруты и таблица булевых операций.</aside>
+    <aside class="key"><b>Заполненные квадраты, одна нить и RGB.</b> <a href="kraftwerk-glyph22/curve-analysis/square-thread.html">56 найденных маршрутов, видео и 19 листов по четыре строки</a>; 18 пока неизвестны, 2 имеют барьер в выбранной модели. <a href="kraftwerk-glyph22/curve-analysis/pixel-borders.html">Увеличенная схема пикселей, субпикселей и цветной каймы</a>.</aside>
+    <aside class="key"><b>Пунктирная нить: 1–0–1–0.</b> <a href="kraftwerk-glyph22/curve-analysis/dashed-thread.html">Квадратные шаги, диагонали и смена фазы</a>. Проверена петля, где второй круг заполняет пробелы первого. Продолжение с заполненными квадратами — по ссылке выше; генератор видео не установлен.</aside>
+    <aside class="key"><b>Kraftwerk Revealed — интервью 1981 года, перевод.</b> <a href="kraftwerk-revealed/">Ральф Хюттер об истории Kling Klang, сцене, оборудовании, роботах и «Computer World»</a>. Полный русский перевод статьи Electronics &amp; Music Maker (сентябрь 1981); оригинал — на mu:zines.</aside>
+  </details>
+  <details>
+    <summary>Журнал и оформление</summary>
+    <aside class="key"><b><a href="image-journal/">Журнал картинок</a></b>. Кадры и иллюстрации с источниками и способами построения.<br><b><a href="image-journal/#central-axis-templates">Построение выделением шаблонов по центральной оси</a></b> · GIF из Маятника, 512 строк.</aside>
+    <aside class="key"><b>Живые обои для компьютера.</b> <a href="desktop-wallpapers/">Маятники, Зеркалиусы и ромбы в 4K</a>. Девять широких работ с видео и PNG для рабочего стола.</aside>
+    <aside class="key"><b>Зеркалиус — тема на телефон.</b> <a href="phone-theme/">Четыре трека, версии на звонок, 20 коротких SMS, 20 музыкальных уведомлений и 27 живых видеообоев · версия 0.004</a>. Серпинский, Аниматрицы, маятники, ромбы и RGB. Цветные и чёрно-белые PNG, видеообои MP4, прослушивание, MP3/WAV/M4R и готовые архивы.</aside>
+  </details>
+</div>
+<p class="research-jumps"><a href="mayatnik-64/">Маятник на 64 строках</a> <a href="mayatnik-64/#animatrix">Аниматрица с примерами</a> <a href="pixel-reduction/#phases">Фазы масштаба</a> <a href="../mayatnik/Zerkalius-mayatnik-synthesis.html">Маятник · Синтез</a></p>
 <div class="toc">
 <section class="tema">
   <a class="tema-h" href="#tema-1"><b><i class="tn">1</i>Цикл Аниматрицы</b><span>XOR с накоплением, цикл 128, период каждой строки</span></a>
@@ -339,22 +397,22 @@
 <section class="tema">
   <a class="tema-h" href="#tema-5"><b><i class="tn">5</i>Маятник (Хоррориус): устройство</b><span>как строится, шум на краях, дыра N/3, период края, предел строк</span></a>
   <div class="tema-pics"><a href="#r14" title="5.1 Маятник (Хоррориус): как строится и куда деваются треугольники"><img src="oglavlenie/t-mayatnik-kadry.webp" alt="Маятник (Хоррориус): как строится и куда деваются треугольники" loading="lazy" width="320" height="200"></a><a href="#r14-75" title="5.3 Дыра: сверху вниз на ½, снизу вверх на 1 — отсюда N/3"><img src="oglavlenie/t-tri-vershiny.webp" alt="Дыра: сверху вниз на ½, снизу вверх на 1 — отсюда N/3" loading="lazy" width="320" height="200"></a><a href="#horrorius-period" title="5.5 Хоррориус: период края — степени двойки, а не всегда n/2"><img src="oglavlenie/t-period-kraya.webp" alt="Хоррориус: период края — степени двойки, а не всегда n/2" loading="lazy" width="320" height="200"></a><a href="#horrorius-para" title="5.7 Claude: как строится маятник — XOR трёх, две решётки и «пара сразу»"><img src="oglavlenie/t-para.webp" alt="Claude: как строится маятник — XOR трёх, две решётки и «пара сразу»" loading="lazy" width="320" height="200"></a></div>
-  <ol><li><a href="#r14"><i>5.1</i>Маятник (Хоррориус): как строится и куда деваются треугольники</a></li><li><a href="#r14-5"><i>5.2</i>Откуда шум: края конусов</a></li><li><a href="#r14-75"><i>5.3</i>Дыра: сверху вниз на ½, снизу вверх на 1 — отсюда N/3</a></li><li><a href="#r14-875"><i>5.4</i>Конец ленты: к 4N вершинам картинка застывает</a></li><li><a href="#horrorius-period"><i>5.5</i>Хоррориус: период края — степени двойки, а не всегда n/2</a></li><li><a href="#horrorius-hole-check"><i>5.6</i>Codex: проверка дыры и реального предела строк</a></li><li><a href="#horrorius-para"><i>5.7</i>Claude: как строится маятник — XOR трёх, две решётки и «пара сразу»</a></li><li><a href="#horrorius-square-test"><i>5.8</i>DSH / Codex: одно правило XOR — два способа применения, два маятника</a></li></ol>
+  <ol><li><a href="#r14"><i>5.1</i>Маятник (Хоррориус): как строится и куда деваются треугольники</a></li><li><a href="#r14-5"><i>5.2</i>Откуда шум: края конусов</a> <time datetime="2026-10-12">12.10.2026</time></li><li><a href="#r14-75"><i>5.3</i>Дыра: сверху вниз на ½, снизу вверх на 1 — отсюда N/3</a></li><li><a href="#r14-875"><i>5.4</i>Конец ленты: к 4N вершинам картинка застывает</a></li><li><a href="#horrorius-period"><i>5.5</i>Хоррориус: период края — степени двойки, а не всегда n/2</a> <time datetime="2026-10-12">12.10.2026</time></li><li><a href="#horrorius-hole-check"><i>5.6</i>Codex: проверка дыры и реального предела строк</a> <time datetime="2026-10-12">12.10.2026</time></li><li><a href="#horrorius-para"><i>5.7</i>Claude: как строится маятник — XOR трёх, две решётки и «пара сразу»</a> <time datetime="2026-10-13">13.10.2026</time></li><li><a href="#horrorius-square-test"><i>5.8</i>DSH / Codex: одно правило XOR — два способа применения, два маятника</a> <time datetime="2026-10-26">26.10.2026</time></li></ol>
 </section>
 <section class="tema">
   <a class="tema-h" href="#tema-6"><b><i class="tn">6</i>Масштаб и симметрия</b><span>новые рисунки при уменьшении, локальная симметрия, зеркальная двоичность</span></a>
   <div class="tema-pics"><a href="#scale-one-frame" title="6.2 Один неизменный кадр — разные рисунки при масштабе"><img src="oglavlenie/t-odin-kadr.webp" alt="Один неизменный кадр — разные рисунки при масштабе" loading="lazy" width="320" height="200"></a><a href="#local-symmetry" title="6.3 Локальная симметрия: внутри совпадает, за границей нарушается"><img src="oglavlenie/t-masshtab.webp" alt="Локальная симметрия: внутри совпадает, за границей нарушается" loading="lazy" width="320" height="200"></a><a href="#screen-symmetry" title="6.4 Симметрия уменьшенного кадра: исследую сами экранные биты"><img src="oglavlenie/t-simmetriya.webp" alt="Симметрия уменьшенного кадра: исследую сами экранные биты" loading="lazy" width="320" height="200"></a></div>
-  <ol><li><a href="#horrorius-scale"><i>6.1</i>Codex: масштаб как источник новых картинок</a></li><li><a href="#scale-one-frame"><i>6.2</i>Один неизменный кадр — разные рисунки при масштабе</a></li><li><a href="#local-symmetry"><i>6.3</i>Локальная симметрия: внутри совпадает, за границей нарушается</a></li><li><a href="#screen-symmetry"><i>6.4</i>Симметрия уменьшенного кадра: исследую сами экранные биты</a></li><li><a href="#slice-mirror"><i>6.5</i>Зеркальная двоичность: нарезка по встречам со своим следом</a><br><a href="#slice-through">Все кольца: одинаковая скорость и сквозной луч</a></li></ol>
+  <ol><li><a href="#horrorius-scale"><i>6.1</i>Codex: масштаб как источник новых картинок</a></li><li><a href="#scale-one-frame"><i>6.2</i>Один неизменный кадр — разные рисунки при масштабе</a> <time datetime="2026-10-12">12.10.2026</time></li><li><a href="#local-symmetry"><i>6.3</i>Локальная симметрия: внутри совпадает, за границей нарушается</a> <time datetime="2026-10-12">12.10.2026</time></li><li><a href="#screen-symmetry"><i>6.4</i>Симметрия уменьшенного кадра: исследую сами экранные биты</a> <time datetime="2026-10-12">12.10.2026</time></li><li><a href="#slice-mirror"><i>6.5</i>Зеркальная двоичность: нарезка по встречам со своим следом</a><br><a href="#slice-through">Все кольца: одинаковая скорость и сквозной луч</a> <time datetime="2026-10-15">15.10.2026</time></li></ol>
 </section>
 <section class="tema">
   <a class="tema-h" href="#tema-7"><b><i class="tn">7</i>Маятник на экране</b><span>оси и лица, баланс 0 и 1, неизменное при росте, зеркала, узоры по бокам, раскраска по Точке Оси</span></a>
   <div class="tema-pics"><a href="#mayatnik-ekran" title="7.1 Claude: что показывает экран — оси, лица A/B и баланс 0/1"><img src="oglavlenie/t-ekran.webp" alt="Claude: что показывает экран — оси, лица A/B и баланс 0/1" loading="lazy" width="320" height="200"></a><a href="#mayatnik-balans" title="7.2 Claude: баланс 0 и 1, заливка, красный треугольник и лужи на плечах"><img src="oglavlenie/t-balans.webp" alt="Claude: баланс 0 и 1, заливка, красный треугольник и лужи на плечах" loading="lazy" width="320" height="200"></a><a href="#mayatnik-zerkala" title="7.4 Маятник: подсветка, зеркало в чёрных треугольниках и застывшая зона"><img src="oglavlenie/t-zerkalo-treug.webp" alt="Маятник: подсветка, зеркало в чёрных треугольниках и застывшая зона" loading="lazy" width="320" height="200"></a><a href="#mayatnik-boka" title="7.5 Маятник: одинаковые узоры по бокам по всей длине"><img src="oglavlenie/t-boka.webp" alt="Маятник: одинаковые узоры по бокам по всей длине" loading="lazy" width="320" height="200"></a><a href="#tochka-os-1" title="7.6 Маятник: раскраска по Точке Оси — вариант 1"><img src="oglavlenie/t-tochka-os.webp" alt="Маятник: раскраска по Точке Оси — вариант 1" loading="lazy" width="320" height="200"></a></div>
-  <ol><li><a href="#mayatnik-ekran"><i>7.1</i>Claude: что показывает экран — оси, лица A/B и баланс 0/1</a></li><li><a href="#mayatnik-balans"><i>7.2</i>Claude: баланс 0 и 1, заливка, красный треугольник и лужи на плечах</a></li><li><a href="#horrorius-neizmennye"><i>7.3</i>Claude: что не меняется, когда Хоррориус растёт</a></li><li><a href="#mayatnik-zerkala"><i>7.4</i>Маятник: подсветка, зеркало в чёрных треугольниках и застывшая зона</a></li><li><a href="#mayatnik-boka"><i>7.5</i>Маятник: одинаковые узоры по бокам по всей длине</a></li><li><a href="#tochka-os-1"><i>7.6</i>Маятник: раскраска по Точке Оси — вариант 1</a></li><li><a href="#serpinski-pikseli"><i>7.7</i>Серпинский: увеличение и наложение</a></li><li><a href="#mayatnik-auto-axes"><i>7.8</i>Маятник: автооси между нулевыми треугольниками</a></li><li><a href="#mayatnik-1093-places"><i>7.9</i>Маятник: найденная карта 1093 мест и сроки жизни</a></li><li><a href="#zerkalno-dvoichny-ekran"><i>7.10</i>Зеркально-двоичный экран: возникающие образы</a></li><li><a href="#xor-walk-observations"><i>7.11</i>Ход XOR: треугольные структуры, записи и проход через0</a></li><li><a href="#excel-animatrix"><i>7.12</i>Аниматрица из Excel: девять построений</a></li><li><a href="#excel-colours"><i>7.13</i>Цвета клеток и совпадений из Excel</a></li><li><a href="#excel-vstyk-2x2"><i>7.14</i>Встык 2 × 2</a></li></ol>
+  <ol><li><a href="#mayatnik-ekran"><i>7.1</i>Claude: что показывает экран — оси, лица A/B и баланс 0/1</a></li><li><a href="#mayatnik-balans"><i>7.2</i>Claude: баланс 0 и 1, заливка, красный треугольник и лужи на плечах</a> <time datetime="2026-10-12">12.10.2026</time></li><li><a href="#horrorius-neizmennye"><i>7.3</i>Claude: что не меняется, когда Хоррориус растёт</a> <time datetime="2026-10-13">13.10.2026</time></li><li><a href="#mayatnik-zerkala"><i>7.4</i>Маятник: подсветка, зеркало в чёрных треугольниках и застывшая зона</a> <time datetime="2026-10-17">17.10.2026</time></li><li><a href="#mayatnik-boka"><i>7.5</i>Маятник: одинаковые узоры по бокам по всей длине</a> <time datetime="2026-10-20">20.10.2026</time></li><li><a href="#tochka-os-1"><i>7.6</i>Маятник: раскраска по Точке Оси — вариант 1</a> <time datetime="2026-10-21">21.10.2026</time></li><li><a href="#serpinski-pikseli"><i>7.7</i>Серпинский: увеличение и наложение</a> <time datetime="2026-10-23">23.10.2026</time></li><li><a href="#mayatnik-auto-axes"><i>7.8</i>Маятник: автооси между нулевыми треугольниками</a> <time datetime="2026-10-27">27.10.2026</time></li><li><a href="#mayatnik-1093-places"><i>7.9</i>Маятник: найденная карта 1093 мест и сроки жизни</a> <time datetime="2026-10-27">27.10.2026</time></li><li><a href="#zerkalno-dvoichny-ekran"><i>7.10</i>Зеркально-двоичный экран: возникающие образы</a> <time datetime="2026-10-27">27.10.2026</time></li><li><a href="#xor-walk-observations"><i>7.11</i>Ход XOR: треугольные структуры, записи и проход через0</a> <time datetime="2026-11-07">07.11.2026</time></li><li><a href="#excel-animatrix"><i>7.12</i>Аниматрица из Excel: девять построений</a> <time datetime="2026-11-10">10.11.2026</time></li><li><a href="#excel-colours"><i>7.13</i>Цвета клеток и совпадений из Excel</a> <time datetime="2026-11-11">11.11.2026</time></li><li><a href="#excel-vstyk-2x2"><i>7.14</i>Встык 2 × 2</a> <time datetime="2026-11-11">11.11.2026</time></li></ol>
 </section>
 <section class="tema">
   <a class="tema-h" href="#tema-8"><b><i class="tn">8</i>Музыка из битов</b><span>Xorrom и Синтез: партитуры, маятники A/B, музыкальная основа и синхронные видео</span></a>
   <div class="tema-pics"><a href="#xorrom-music-carpet" title="8.1 Xorrom и Музыкальный ковёр"><img src="../mayatnik/audio-examples/source-field.svg" alt="Исходное XOR-поле четырёх музыкальных примеров" width="285" height="128" loading="lazy"></a></div>
-  <ol><li><a href="#xorrom-music-carpet"><i>8.1</i>Xorrom: от битового поля к музыке</a></li><li><a href="#pendulum-scores"><i>8.2</i>Маятники, мелодии и картины: что зависит от битов</a></li><li><a href="#zeros-new-frame"><i>8.3</i>Из нулей — новый кадр: XOR, нули и следующий рисунок</a></li><li><a href="#kraftwerk-new-era"><i>8.3.1</i>Kraftwerk: четыре вестника новой эры</a></li><li><a href="#kraftwerk-cw-3"><i>8.3.2</i>«Числа»: первые слова робота-младенца</a></li><li><a href="#kraftwerk-man-machine"><i>8.3.3</i>«Человек–машина»: шесть шагов перехода</a></li><li><a href="#kraftwerk-albums">Десять альбомов: все 72 композиции</a></li><li><a href="#kraftwerk-other-albums">Подробные разборы остальных восьми альбомов</a></li><li><a href="#kraftwerk-all-albums-line">Общая линия: множество начал</a></li><li><a href="#kraftwerk-singles"><i>8.3.17</i>Между альбомами: восемь подробных разборов</a></li></ol>
+  <ol><li><a href="#xorrom-music-carpet"><i>8.1</i>Xorrom: от битового поля к музыке</a> <time datetime="2026-11-03">03.11.2026</time></li><li><a href="#pendulum-scores"><i>8.2</i>Маятники, мелодии и картины: что зависит от битов</a></li><li><a href="#zeros-new-frame"><i>8.3</i>Из нулей — новый кадр: XOR, нули и следующий рисунок</a> <time datetime="2026-11-19">19.11.2026</time></li><li><a href="#kraftwerk-new-era"><i>8.3.1</i>Kraftwerk: четыре вестника новой эры</a></li><li><a href="#kraftwerk-cw-3"><i>8.3.2</i>«Числа»: первые слова робота-младенца</a></li><li><a href="#kraftwerk-man-machine"><i>8.3.3</i>«Человек–машина»: шесть шагов перехода</a> <time datetime="2026-11-20">20.11.2026</time></li><li><a href="#kraftwerk-albums">Десять альбомов: все 72 композиции</a> <time datetime="2026-11-21">21.11.2026</time></li><li><a href="#kraftwerk-other-albums">Подробные разборы остальных восьми альбомов</a></li><li><a href="#kraftwerk-all-albums-line">Общая линия: множество начал</a></li><li><a href="#kraftwerk-singles"><i>8.3.17</i>Между альбомами: восемь подробных разборов</a> <time datetime="2026-11-21">21.11.2026</time></li></ol>
 </section>
 </div>
 </nav>
@@ -2973,7 +3031,7 @@ const result = A.analyze(f, {minHeight: 4});
 })();
 </script>
 <a id="toTop" href="#toc" title="К оглавлению">↑ Оглавление</a>
-<script src="research-news-preview.js?v=68"></script>
+<script src="research-news-preview.js?v=165"></script>
 <script src="../_js/hub-link.js?v=6"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {

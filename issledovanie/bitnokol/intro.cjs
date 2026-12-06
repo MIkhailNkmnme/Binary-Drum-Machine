@@ -7,9 +7,16 @@ const [, , runtime, folder, variant] = process.argv;
 if (!runtime || !folder) throw Error('Usage: node intro.cjs RUNTIME RENDER_DIRECTORY');
 const {createCanvas, loadImage} = createRequire(path.resolve(runtime, 'package.json'))('@napi-rs/canvas');
 const wide = variant === 'wide';
-const singleSeam = wide || variant === 'single';
+const colored = variant === 'color';
+const singleSeam = colored || wide || variant === 'single';
 const width = 2048, height = 1024;
 const canvas = createCanvas(width, height), ctx = canvas.getContext('2d');
+const native = colored ? createCanvas(width / 2, height / 2) : canvas;
+const nativeContext = native.getContext('2d');
+const sourceHeight = colored ? height / 2 : height;
+const sourceWidth = (colored ? width / 2 : width) + Number(singleSeam);
+const sampleFrame = colored ? 512 : 1024;
+const finalFrame = colored ? 1569 : 1024;
 const paper = '#eef7fa', muted = '#a1c1d4', blue = '#79bcd9';
 
 function background() {
@@ -19,7 +26,10 @@ function background() {
   ctx.fillStyle = light;
   ctx.fillRect(0, 0, width, height);
 }
-function write(name) { fs.writeFileSync(path.join(folder, name), canvas.toBuffer('image/png')); }
+function write(name) {
+  if (colored) nativeContext.drawImage(canvas, 0, 0, native.width, native.height);
+  fs.writeFileSync(path.join(folder, name), native.toBuffer('image/png'));
+}
 function text(message, x, y, size, color = paper) {
   ctx.fillStyle = color;
   ctx.font = (size >= 68 ? '600 ' : '400 ') + size + 'px DejaVu Sans';
@@ -61,11 +71,10 @@ function capsule(title, x, y, size = 42) {
 
 async function overview(frame, name) {
   const source = await loadImage(path.join(folder, 'full-' + frame + '.png'));
-  const fieldImageWidth = width + Number(singleSeam);
-  const fieldStart = Math.floor((source.width - fieldImageWidth) / 2);
-  ctx.drawImage(source, fieldStart, 0, fieldImageWidth, height, 0, 0, width, height);
+  const fieldStart = Math.floor((source.width - sourceWidth) / 2);
+  ctx.drawImage(source, fieldStart, 0, sourceWidth, sourceHeight, 0, 0, width, height);
   if (frame === 1) {
-    capsule('XOR-бинокль ЧБ', 52, 914, 72);
+    capsule(colored ? 'Цветной XOR-бинокль' : 'XOR-бинокль ЧБ', 52, 914, 72);
     text(wide ? '2N · стык в один ряд · кадр 1' : singleSeam ? 'Стык в один ряд · кадр 1' : 'Кадр 1', 79, 978, 36, muted);
   } else {
     capsule('Всё поле · кадр ' + frame, 52, 965);
@@ -77,15 +86,14 @@ async function labeledField() {
   background();
   text('Верх и низ вместе', 72, 105, 71);
   ctx.textAlign = 'right';
-  text('Кадр 1024', 1952, 101, 40, muted);
+  text('Кадр ' + finalFrame, 1952, 101, 40, muted);
   ctx.textAlign = 'left';
 
-  const image = await loadImage(path.join(folder, 'full-1024.png'));
+  const image = await loadImage(path.join(folder, 'full-' + finalFrame + '.png'));
   const x = 72, y = 145, pictureWidth = 1504, pictureHeight = 752;
   const right = x + pictureWidth, seam = y + pictureHeight / 2;
-  const fieldImageWidth = width + Number(singleSeam);
-  const fieldStart = Math.floor((image.width - fieldImageWidth) / 2);
-  ctx.drawImage(image, fieldStart, 0, fieldImageWidth, height, x, y, pictureWidth, pictureHeight);
+  const fieldStart = Math.floor((image.width - sourceWidth) / 2);
+  ctx.drawImage(image, fieldStart, 0, sourceWidth, sourceHeight, x, y, pictureWidth, pictureHeight);
   ctx.strokeStyle = '#40617b';
   ctx.lineWidth = 2;
   ctx.strokeRect(x, y, pictureWidth, pictureHeight);
@@ -93,15 +101,15 @@ async function labeledField() {
   const labelX = 1636;
   line(right, 319, labelX - 14, 319);
   text('Верхняя часть', labelX, 324, 39);
-  text('Строки 0–1023', labelX, 379, 31, muted);
+  text(colored ? 'Строки 0–511' : 'Строки 0–1023', labelX, 379, 31, muted);
   text('Врата битпространства', labelX, 439, 27, muted);
 
   line(right, seam, labelX - 14, seam);
-  text(singleSeam ? 'Стык · строка 1023' : 'Стык · 1023 / 1024', labelX, seam + 9, 28, blue);
+  text(colored ? 'Стык · строка 511' : singleSeam ? 'Стык · строка 1023' : 'Стык · 1023 / 1024', labelX, seam + 9, 28, blue);
 
   line(right, 698, labelX - 14, 698);
   text('Нижняя часть', labelX, 703, 39);
-  text(singleSeam ? 'Строки 1024–2046' : 'Строки 1024–2047', labelX, 758, 31, muted);
+  text(colored ? 'Строки 512–1022' : singleSeam ? 'Строки 1024–2046' : 'Строки 1024–2047', labelX, 758, 31, muted);
 
   const leftWindow = x + pictureWidth / 4, rightWindow = right - pictureWidth / 4;
   ctx.setLineDash([10, 9]);
@@ -110,12 +118,12 @@ async function labeledField() {
   }
   ctx.setLineDash([]);
   center('Пунктир отмечает центральное окно ролика', x + pictureWidth / 2, 964, 35, muted);
-  write('together-1024.png');
+  write('together-' + finalFrame + '.png');
 }
 
 async function render() {
   const scenes = [];
-  for (const [frame, count] of [[1,36],[32,18],[512,18],[1024,24]]) {
+  for (const [frame, count] of [[1,36],[32,18],[sampleFrame / 2,18],[sampleFrame,24]]) {
     const name = 'intro-field-' + frame + '.png';
     await overview(frame, name);
     scenes.push({name, count});
@@ -123,7 +131,9 @@ async function render() {
 
   heading('Две вершины идут навстречу', 'За один кадр обе ветви сдвигаются на один столбец.');
   const axes = [[280,1768], [530,1518], [841,1207], wide ? [1005,1043] : [1024,1024]];
-  const positions = wide
+  const positions = colored
+    ? [[1, '511 и 1535'], [256, '766 и 1280'], [512, '1022 и 1024'], [513, '1023']]
+    : wide
     ? [[1, '1023 и 3072'], [512, '1534 и 2561'], [1024, '2046 и 2049'], [1025, '2047 и 2048']]
     : [[1, '1023 и 3071'], [512, '1534 и 2560'], [1024, '2046 и 2048'], [1025, '2047']];
   positions.forEach(([frame, columns], i) => {
@@ -182,20 +192,21 @@ async function render() {
   write('03-lower.png');
   scenes.push({name:'03-lower.png', count:72});
 
-  heading('Кадр 1024 · центральное окно',
-    wide ? 'Вершины ещё по разные стороны оси. В самом низу остались две клетки.' :
+  heading('Кадр ' + sampleFrame + ' · центральное окно',
+    colored ? 'Золото и синеву задаёт палитра сцены. Оттенки областей зависят от дырок.' :
+      wide ? 'Вершины ещё по разные стороны оси. В самом низу остались две клетки.' :
       singleSeam ? 'Две ветви почти заполнили окно. Внизу осталась одна пустая клетка.' :
       '1024 = 2¹⁰. XOR по соседям создаёт рисунок на двоичных масштабах.');
-  const tile = await loadImage(path.join(folder, 'lower-center-1024.png'));
+  const tile = await loadImage(path.join(folder, 'lower-center-' + sampleFrame + '.png'));
   const plateWidth = 1366;
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(tile, 90, 259, plateWidth, 683);
-  const cropSize = `${wide ? 2048 : 2047} × ${singleSeam ? 1023 : 1024}`;
+  const cropSize = colored ? '1023 × 511' : `${wide ? 2048 : 2047} × ${singleSeam ? 1023 : 1024}`;
   text(cropSize, 1500, 413, 65);
   text('Биты в окне', 1505, 469, 36, muted);
-  text(wide ? 'Нижние клетки' : singleSeam ? 'Не записана клетка' : 'Слева и справа', 1505, 615, 36, muted);
-  text(wide ? 'x = 2047 и 2048' : singleSeam ? '(2047, 2046)' : 'дальше не показываем', 1505, 670, 36, muted);
-  text(wide ? 'Смена сторон · кадр 1026' : 'Встреча на кадре 1025', 1505, 805, 34, blue);
+  text(colored ? 'Общий столбец' : wide ? 'Нижние клетки' : singleSeam ? 'Не записана клетка' : 'Слева и справа', 1505, 615, 36, muted);
+  text(colored ? 'x = 1023' : wide ? 'x = 2047 и 2048' : singleSeam ? '(2047, 2046)' : 'дальше не показываем', 1505, 670, 36, muted);
+  text(colored ? 'Встреча на кадре 513' : wide ? 'Смена сторон · кадр 1026' : 'Встреча на кадре 1025', 1505, 805, 34, blue);
   write('04-window.png');
   scenes.push({name:'04-window.png', count:84});
   fs.writeFileSync(path.join(folder, 'intro.json'), JSON.stringify(scenes, null, 2) + '\n');

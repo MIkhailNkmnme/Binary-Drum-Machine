@@ -22,11 +22,17 @@ def main():
     parser.add_argument('--ffprobe', default='ffprobe')
     parser.add_argument('--node', default='node')
     parser.add_argument('--runtime', required=True)
+    parser.add_argument('--score-python', default='python3')
     variants = parser.add_mutually_exclusive_group()
     variants.add_argument('--single', action='store_true', help='Use a single seam at width 2N−1.')
     variants.add_argument('--wide', action='store_true', help='Use a single seam at width 2N.')
+    variants.add_argument('--color', action='store_true', help='Use the color scene at N = 1024 with music and 4K.')
     args = parser.parse_args()
-    single_seam = args.single or args.wide
+    single_seam = args.single or args.wide or args.color
+    depth = 512 if args.color else 1024
+    native_width, native_height = depth * 2, depth
+    final_frame = 1569 if args.color else 1024
+    overview_name = f'together-{final_frame}.png'
     folder = args.folder.resolve()
 
     def command(*items, capture=False):
@@ -38,7 +44,7 @@ def main():
 
     def get_video(name):
         fields = command(args.ffprobe, '-v', 'error', '-count_packets', '-select_streams', 'v:0',
-                         '-show_entries', 'stream=codec_name,pix_fmt,width,height,avg_frame_rate,nb_read_packets,duration',
+                         '-show_entries', 'stream=codec_name,pix_fmt,width,height,avg_frame_rate,nb_read_packets,duration,color_space,color_transfer,color_primaries',
                          '-of', 'json', name, capture=True)
         stream = json.loads(fields)['streams'][0]
         with (folder / name).open('rb') as movie:
@@ -48,7 +54,7 @@ def main():
     def packet_count(name, frames):
         result = get_video(name)
         assert int(result['nb_read_packets']) == frames, (name, result)
-        assert result['width'] == 2048 and result['height'] == 1024, (name, result)
+        assert (result['width'], result['height']) == (native_width, native_height), (name, result)
         assert result['avg_frame_rate'] == '12/1', (name, result)
         return result
 
@@ -61,7 +67,9 @@ def main():
     lower = lower_source if single_seam else 'xor-binokl-bw-lower-work.mov'
     upper = upper_source if single_seam else 'vrata-bitprostranstva-1024-2048.mov'
     stem = 'xor-binokl-bw'
-    if args.wide:
+    if args.color:
+        stem = 'xor-binokl-color'
+    elif args.wide:
         stem += '-2n'
     elif single_seam:
         stem += '-single'
@@ -71,7 +79,7 @@ def main():
     if not single_seam:
         ffmpeg('-y', '-i', 'study/lower-1024.png', '-vf', CROP, '-frames:v', '1', 'lower-center-1024.png')
         ffmpeg('-y', '-i', upper_source, '-vf', CROP, '-frames:v', '1', 'upper-center-1024.png')
-    variant = 'wide' if args.wide else 'single' if single_seam else None
+    variant = 'color' if args.color else 'wide' if args.wide else 'single' if single_seam else None
     command(args.node, str(Path(__file__).with_name('intro.cjs').resolve()), args.runtime, str(folder),
             *([variant] if variant else []))
     intro_items = json.loads((folder / 'intro.json').read_text())
@@ -86,6 +94,12 @@ def main():
             cropped_lower.result()
             cropped_upper.result()
     print('Both native crops encoded.', flush=True)
+    audio_inputs, audio_map = [], []
+    if args.color:
+        soundtrack = Path(__file__).with_name('color') / 'soundtrack.py'
+        command(args.score_python, str(soundtrack.resolve()), str(folder))
+        audio_inputs = ['-i', 'xor-binokl-color-score.wav']
+        audio_map = ['-map', '2:a:0']
 
     ffmpeg('-n', '-r', str(FPS), '-f', 'concat', '-safe', '1', '-i', 'intro.ffconcat',
            *MOV, 'intro.mov')
@@ -105,11 +119,11 @@ def main():
     if single_seam:
         breaks.append((total, 'Верх и низ вместе'))
         total += 72
-        ffmpeg('-n', '-loop', '1', '-framerate', str(FPS), '-i', 'together-1024.png',
+        ffmpeg('-n', '-loop', '1', '-framerate', str(FPS), '-i', overview_name,
                '-frames:v', '72', *MOV, 'together.mov')
         packet_count('together.mov', 72)
     ends = [start for start, _ in breaks[1:]] + [total]
-    title = 'XOR-бинокль ЧБ'
+    title = 'Цветной XOR-бинокль' if args.color else 'XOR-бинокль ЧБ'
     if single_seam:
         title += ' · Стык в один ряд'
     if args.wide:
@@ -122,7 +136,7 @@ def main():
                                             f"file '{lower}'\nfile 'part-two-title.mov'\nfile '{upper}'\n"
                                             + ("file 'together.mov'\n" if single_seam else ''))
     ffmpeg('-n', '-f', 'concat', '-safe', '1', '-i', 'master.ffconcat', '-i', 'chapters.ffmetadata',
-           '-map_metadata', '1', '-map_chapters', '1', '-map', '0:v', '-c', 'copy',
+           *audio_inputs, '-map_metadata', '1', '-map_chapters', '1', '-map', '0:v', *audio_map, '-c', 'copy',
            '-movflags', '+faststart', master)
     master_result = packet_count(master, total)
     if master_result['codec_name'] != 'png' or master_result['pix_fmt'] != 'rgb24':
@@ -135,7 +149,7 @@ def main():
         payload = ffmpeg('-ss', seek, '-i', name, *filters, '-map', '0:v:0',
                          '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
                          'pipe:1', capture=True)
-        assert len(payload) == 2048 * 1024 * 3, (name, frame, len(payload))
+        assert len(payload) == native_width * native_height * 3, (name, frame, len(payload))
         return sha256(payload).hexdigest()
 
     comparisons = {}
@@ -154,19 +168,53 @@ def main():
         comparisons[name] = digest
     if single_seam:
         overview_hash = pixel_hash(master, total - 1)
-        assert overview_hash == pixel_hash('together-1024.png', 0)
-        comparisons['together-1024'] = overview_hash
+        assert overview_hash == pixel_hash(overview_name, 0)
+        comparisons[f'together-{final_frame}'] = overview_hash
 
+    web_audio = ['-map', '0:a:0', '-c:a', 'aac', '-b:a', '256k'] if args.color else []
+    color_tags = ['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709']
+    to_709 = 'format=gbrp,zscale=transferin=iec61966-2-1:transfer=709:primariesin=709:primaries=709,format=gbrp'
+    native_color = ['-vf', to_709 + ',scale=out_color_matrix=bt709', *color_tags] if args.color else []
     ffmpeg('-n', '-i', master, '-map', '0:v:0', '-map_chapters', '0', '-map_metadata', '0',
-           '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-maxrate', '10M',
+           *web_audio, *native_color, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-maxrate', '10M',
            '-bufsize', '20M', '-threads', '4', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', watch)
     watch_result = packet_count(watch, total)
     report = {'intro_frames': intro_frames, 'part_two_title_frames': title_frames,
               'total_frames': total, 'fps': FPS, 'chapters': breaks,
-              'crop': {'x': [1024, 3072 if args.wide else 3071], 'lower_y': [1024, 2047 if single_seam else 2048], 'upper_y': [0, 1024],
+              'crop': {'x': [depth, 3 * depth - int(not args.wide)],
+                       'lower_y': [depth, 2 * depth - int(single_seam)], 'upper_y': [0, depth],
                        'right_padding': int(not args.wide), 'lower_bottom_padding': int(single_seam), 'endpoints': 'exclusive'},
               'exact_rgb_checks': comparisons, 'master': master_result,
               'upper': upper_result, 'watch': watch_result, 'audio': 'none'}
+    if args.color:
+        expected_audio = json.loads((folder / 'score-manifest.json').read_text())
+        assert expected_audio['samples'] * FPS == total * expected_audio['sampleRate']
+        def audio_info(name, codec):
+            result = json.loads(command(args.ffprobe, '-v', 'error', '-select_streams', 'a:0', '-show_entries',
+                                'stream=codec_name,sample_rate,channels,duration',
+                                '-of', 'json', name, capture=True))['streams'][0]
+            assert result['codec_name'] == codec and result['channels'] == 2, result
+            assert int(result['sample_rate']) == expected_audio['sampleRate'], result
+            assert abs(float(result['duration']) - total / FPS) < .05, result
+            return result
+
+        master_result['audio'] = audio_info(master, 'pcm_s16le')
+        watch_result['audio'] = audio_info(watch, 'aac')
+        report['audio'] = expected_audio
+        (folder / 'video-verification.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+        print('Native master and MP4 with music verified.', flush=True)
+        upload = stem + '-4k.mp4'
+        transform = to_709 + ',scale=4096:2048:flags=neighbor:out_color_matrix=bt709,format=yuv420p,pad=4096:2160:0:56'
+        ffmpeg('-n', '-i', master, '-map', '0:v:0', '-map_chapters', '0', '-map_metadata', '0',
+               *web_audio, '-vf', transform, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14',
+               '-maxrate', '44M', '-bufsize', '88M', '-threads', '4', *color_tags, '-movflags', '+faststart', upload)
+        delivery = get_video(upload)
+        assert (delivery['width'], delivery['height']) == (4096, 2160), delivery
+        assert int(delivery['nb_read_packets']) == total and delivery['avg_frame_rate'] == '12/1', delivery
+        for info in (watch_result, delivery):
+            assert all(info[key] == 'bt709' for key in ('color_space', 'color_transfer', 'color_primaries')), info
+        delivery['audio'] = audio_info(upload, 'aac')
+        report['delivery_4k'] = {**delivery, 'integer_scale': 4, 'pad_top_bottom': 56, 'color_matrix': 'BT.709'}
     (folder / 'video-verification.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
     print(f'{total} frames, {total / FPS:.3f} seconds.', flush=True)
 

@@ -9,12 +9,17 @@ const {createHash} = require('node:crypto');
 
 const [, , runtime, outputDirectory, mode = 'probe', argument, color = 'gold', variant] = process.argv;
 if (!runtime || !outputDirectory || !['preview', 'probe', 'film', 'study', 'compare'].includes(mode)) {
-  throw Error('Usage: node render.cjs RUNTIME OUTPUT preview [FRAME] [gold|cold] | probe | study [LAST] [gold|cold] | film [FFMPEG] [gold|cold] [single|wide] | compare [LAST]');
+  throw Error('Usage: node render.cjs RUNTIME OUTPUT preview [FRAME] [gold|cold] | probe | study [LAST] [gold|cold] | film [FFMPEG] [gold|cold] [single|wide|color] | compare [LAST]');
 }
 if (!['gold', 'cold'].includes(color)) throw Error('Use the gold or cold background.');
+const colored = variant === 'color';
 const wide = variant === 'wide' || variant === 'wide-double';
-const singleSeam = variant === 'wide' || variant === 'single';
+const singleSeam = colored || variant === 'wide' || variant === 'single';
 const ffmpeg = mode === 'film' ? argument || 'ffmpeg' : 'ffmpeg';
+const lowerPrefixFrames = colored && mode === 'film' ? Number(process.env.BITNOKOL_LOWER_PREFIX_FRAMES ?? 0) : 0;
+if (!Number.isSafeInteger(lowerPrefixFrames) || lowerPrefixFrames < 0 || lowerPrefixFrames >= 2048) {
+  throw Error('The recovered lower prefix must contain between 0 and 2047 frames.');
+}
 const previewFrame = mode === 'preview' && argument !== undefined ? Number(argument) : 1;
 const studyEnd = ['study', 'compare'].includes(mode) && argument !== undefined ? Number(argument) : 4098;
 if (!Number.isSafeInteger(previewFrame) || previewFrame < 1 || previewFrame > 2048) {
@@ -27,7 +32,7 @@ const root = path.resolve(__dirname, '../..');
 function readScene(single) {
   return JSON.parse(fs.readFileSync(path.join(__dirname, single ? 'control/scene.json' : 'scene.json'), 'utf8'));
 }
-const scene = wide
+const scene = colored ? JSON.parse(fs.readFileSync(path.join(__dirname, 'color/scene.json'), 'utf8')) : wide
   ? JSON.parse(fs.readFileSync(path.join(__dirname, singleSeam ? 'wide/scene.json' : 'scene-2n.json'), 'utf8'))
   : readScene(singleSeam);
 const engineCommit = '55e04ee590524c9c45e94186dfef80f064ba6498';
@@ -60,6 +65,7 @@ window.HTMLCanvasElement.prototype.getContext = function(kind) {
 };
 new Function('window', 'document', read('_js/zerkalius-watermark.js'))(window, document);
 window.MayatnikCellArea = readModule('mayatnik-cell-area.js');
+if (colored) window.MayatnikFillPalette = readModule('mayatnik-fill-palette.js');
 for (const name of ['mayatnik-rhomb-color-presets.js', 'mayatnik-rhomb-area-fill.js',
   'mayatnik-rhomb-pattern-colors.js', 'mayatnik-rhomb-corner-phases.js',
   'mayatnik-rhomb-triangle-pair.js', 'mayatnik-rhomb-four-pendulums.js']) {
@@ -67,7 +73,7 @@ for (const name of ['mayatnik-rhomb-color-presets.js', 'mayatnik-rhomb-area-fill
 }
 const noop = () => {};
 const scope = {
-  window, document, scene, ImageData, Path2D, URL, URLSearchParams,
+  window, document, scene, colored, ImageData, Path2D, URL, URLSearchParams,
   MAYATNIK:readModule('mayatnik-core.js'), MayatnikEdgeFlow:readModule('mayatnik-edge-flow.js'),
   location:window.location, localStorage:window.localStorage, sessionStorage:window.sessionStorage,
   getComputedStyle:element => ({getPropertyValue:name => element.style.getPropertyValue(name) || cssColors[name] || ''}),
@@ -96,7 +102,7 @@ const buildModel = new Function(...Object.keys(scope), 'return (\n' + engine.sli
     const width = right - left;
     const crop = {left, right, top, bottom};
     return exportFramePixels({width, height:bottom-top, x:-crop.left, y:-crop.top, scale:1,
-      bounds:crop, flatSamples:createFlatSamples(width)});
+      bounds:crop, marks:colored ? livePatternMarks() : undefined, flatSamples:createFlatSamples(width)});
   }
   return {bounds, width, height, depth, frameAt(target) {
     while (frame < target) advanceFrame();
@@ -157,7 +163,7 @@ function fullFrame(state) {
   const imageWidth = Math.round(model.width * scale);
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(inputCanvas, 0, 0, model.width, model.height, Math.floor((width-imageWidth)/2), 0, imageWidth, model.depth);
-  footer('XOR-бинокль ЧБ · всё поле', 'Кадр ' + state.frame);
+  footer((colored ? 'XOR-бинокль · цвет' : 'XOR-бинокль ЧБ') + ' · всё поле', 'Кадр ' + state.frame);
 }
 function halfFrame(state, half) {
   paintBack();
@@ -172,7 +178,8 @@ function countBits(bits) {
   for (const bit of bits) counts[bit + 1]++;
   return {empty:counts[0], zero:counts[1], one:counts[2]};
 }
-const stills = [1, 2, 3, 32, 512, 1024, 1025, 1026, 2048];
+const stills = new Set([1, 2, 3, 32, 512, 1024, 1025, 1026, 2048]);
+if (colored) for (const frame of [256, 513, scene.frame]) stills.add(frame);
 const timeline = [];
 function capture(state) {
   timeline.push({frame:state.frame, branches:state.branches, bits:countBits(state.bits),
@@ -362,7 +369,7 @@ async function render() {
     return;
   }
   if (mode === 'probe') {
-    for (const frame of stills) {
+    for (const frame of [...stills].sort((a, b) => a - b)) {
       const state = model.frameAt(frame);
       capture(state);
       fullFrame(state);
@@ -378,22 +385,33 @@ async function render() {
     report();
     return;
   }
-  const lower = encoder('lower-0001-2048.mov');
+  const audioFeatures = colored ? {lower:[], upper:[]} : null;
+  const sample = colored ? require('./color/bit-features.cjs')(model.width, model.depth) : null;
+  const lower = encoder(lowerPrefixFrames ? 'lower-tail.mov' : 'lower-0001-2048.mov');
   const upper = encoder('upper-1024-2048.mov');
   try {
     for (let frame = 1; frame <= 2048; frame++) {
       const state = model.frameAt(frame);
-      if (stills.includes(frame)) {
+      if (sample) {
+        audioFeatures.lower.push(sample.lower(state.bits));
+        if (frame >= 1024) audioFeatures.upper.push(sample.upper(state.bits));
+      }
+      if (stills.has(frame)) {
         capture(state);
         fullFrame(state);
         writePng('full-' + frame + '.png');
       }
-      if (singleSeam) nativeHalf(state, 'lower');
-      else halfFrame(state, 'lower');
-      if (singleSeam && [1023,1024,1025,1026].includes(frame)) {
-        writePng('lower-center-' + frame + '.png', filmCanvas);
+      const sampleLower = singleSeam && [200,1024,2048].includes(frame) ? 'lower-' + frame : undefined;
+      const saveLower = singleSeam && ([1023,1024,1025,1026].includes(frame) || (colored && [512, scene.frame].includes(frame)));
+      if (frame > lowerPrefixFrames || sampleLower || saveLower) {
+        if (singleSeam) nativeHalf(state, 'lower');
+        else halfFrame(state, 'lower');
+        if (saveLower) writePng('lower-center-' + frame + '.png', filmCanvas);
+        if (frame > lowerPrefixFrames) await lower.frame(sampleLower);
+        else if (sampleLower) {
+          sampleHashes[sampleLower] = rawRgbHash(filmContext.getImageData(0, 0, filmWidth, filmHeight).data);
+        }
       }
-      await lower.frame(singleSeam && [200,1024,2048].includes(frame) ? 'lower-' + frame : undefined);
       if (frame >= 1024) {
         if (singleSeam) nativeHalf(state, 'upper');
         else halfFrame(state, 'upper');
@@ -403,6 +421,7 @@ async function render() {
       if (frame % 128 === 0) console.log('Rendered', frame, '/', 2048);
     }
     await Promise.all([lower.finish(), upper.finish()]);
+    if (audioFeatures) writeJson('bit-features.json', {fpsRational:String(fps), ...audioFeatures});
     if (singleSeam) writeJson('native-frame-hashes.json', sampleHashes);
     report();
   } catch (error) {

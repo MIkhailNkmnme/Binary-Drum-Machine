@@ -7,7 +7,7 @@
   const image = preview?.querySelector('img');
   const video = preview?.querySelector('.nv-video');
   if (!preview || !imageLink || !image || !video) return;
-  const links = [...news.querySelectorAll('ol a[href^="#"]')];
+  const links = [...news.querySelectorAll('ol a[href^="#"], ol a[data-preview]')];
   const connector = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   const line = document.createElementNS(connector.namespaceURI, 'path');
   connector.classList.add('nv-connector');
@@ -57,6 +57,12 @@
     return null;
   }
   for (const link of links) {
+    if (link.dataset.preview) {
+      const cached = new Image();
+      cached.src = new URL(link.dataset.preview, document.baseURI).href;
+      entries.set(link, {kind:'image', src:cached.src, alt:link.textContent.trim(), cached});
+      continue;
+    }
     const source = firstMedia(link);
     if (!source) { entries.set(link, null); continue; }
     if (source.tagName === 'VIDEO') {

@@ -51,3 +51,30 @@ node issledovanie/bitnokol/render.cjs "$runtime" "$output" film ffmpeg cold wide
 node issledovanie/bitnokol/render.cjs "$runtime" "$output/study" study 1026 cold wide
 python3 issledovanie/bitnokol/finish.py "$output" --runtime "$runtime" --wide
 ```
+
+
+## Цветной XOR-бинокль
+
+`color/scene.json` содержит настройки из присланной ссылки на кадр 1569.
+Маятник рассчитывает поле 2047 × 1023 и применяет раскраску боковых узоров
+и областей по числу дырок. Входные переключатели стробоскопа сохраняются в
+сцене. При отключённом автозапуске фильм записан в обычной фазе цветов.
+
+```sh
+node issledovanie/bitnokol/render.cjs "$runtime" "$output" film ffmpeg cold color
+python3 issledovanie/bitnokol/finish.py "$output" --runtime "$runtime" --score-python "$python_with_numpy" --color
+```
+
+В RGB-мастере и веб-версии выходной размер 1024 × 512. Низ использует
+окно 1023 × 511, верх — 1023 × 512. Полный вид и подписи во вступлении
+и финале уменьшены до размера фильма. В копии 4K каждый пиксель видео
+увеличен до блока 4 × 4, сверху и снизу добавлены полосы по 56 пикселей.
+Для MP4 используется H.264 с переводом исходного sRGB в BT.709.
+
+`color/bit-features.cjs` измеряет баланс и изменения битов в восьми полосах
+окна. `color/soundtrack.py` привязывает измерения к монтажу и использует
+существующий [алгоритм аранжировки](../../tools/youtube/romb-center-4096-2026-12-06/score.py)
+и [синтез](../../tools/youtube/hub-rhomb-dark-score.py). Ударные получены
+из вычисляемого шума и осцилляторов, мелодия и стереопанорама — из измеренных
+битов. 120 ударов в минуту, ре фригийский, 48 кГц, стерео.
+Оригинальный WAV приложен к выпуску.
