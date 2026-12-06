@@ -10,6 +10,8 @@ import subprocess
 
 
 FPS = 12
+SRGB_TO_BT709 = ('format=gbrp,zscale=transferin=iec61966-2-1:transfer=709'
+                 ':primariesin=709:primaries=709,format=gbrp')
 CROP = 'crop=2047:1024:1024:0:exact=1,format=rgb24,pad=2048:1024:0:0'
 MOV = ['-an', '-c:v', 'png', '-pix_fmt', 'rgb24', '-compression_level', '2',
        '-threads', '2', '-movflags', '+faststart']
@@ -173,7 +175,7 @@ def main():
 
     web_audio = ['-map', '0:a:0', '-c:a', 'aac', '-b:a', '256k'] if args.color else []
     color_tags = ['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709']
-    to_709 = 'format=gbrp,zscale=transferin=iec61966-2-1:transfer=709:primariesin=709:primaries=709,format=gbrp'
+    to_709 = SRGB_TO_BT709
     native_color = ['-vf', to_709 + ',scale=out_color_matrix=bt709', *color_tags] if args.color else []
     ffmpeg('-n', '-i', master, '-map', '0:v:0', '-map_chapters', '0', '-map_metadata', '0',
            *web_audio, *native_color, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-maxrate', '10M',
