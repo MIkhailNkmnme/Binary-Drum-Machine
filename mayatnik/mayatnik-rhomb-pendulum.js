@@ -3627,10 +3627,22 @@
 
   function layoutFieldHeight(bounds) {
     const fullHeight = pageField() && !fixedVideoFormat();
+    const rhombStudy = fullHeight && liveRhombStudy();
     fieldBoard.classList.toggle("romb-full-height", fullHeight);
+    fieldBoard.classList.toggle("romb-rhomb-study", rhombStudy);
     if (fullHeight) {
-      const scale = scaleFor(fieldStage.getBoundingClientRect(), view, bounds);
-      const height = Math.max(1, Math.ceil((bounds.bottom - bounds.top) * scale)) + "px";
+      const rect = fieldStage.getBoundingClientRect(), ratio = devicePixelRatio || 1;
+      const scale = scaleFor(rect, view, bounds);
+      let cssHeight = (bounds.bottom - bounds.top) * scale;
+      if (rhombStudy) {
+        const width = Math.max(1, Math.round(rect.width * ratio));
+        const layout = window.MayatnikRhombCornerPhases.rhombStudyLayout(width, Math.ceil(field.W / 2), depth);
+        cssHeight = layout.height * Math.min(1, width / layout.width) / ratio;
+      } else if (liveTriangleCorners()) {
+        const layout = triangleCornerLayout(Math.round(rect.width * ratio), selectedFieldScale(bounds, rect));
+        cssHeight = Math.max(cssHeight, layout.height / ratio);
+      }
+      const height = Math.max(1, Math.ceil(cssHeight)) + "px";
       if (fieldBoard.style.getPropertyValue("--field-height") !== height) fieldBoard.style.setProperty("--field-height", height);
     }
     return fullHeight;
@@ -3870,15 +3882,32 @@
     });
   }
 
+  function triangleCornerLayout(width, scale) {
+    const phaseWidth = Math.ceil(field.W / 2), phaseHeight = depth / 2;
+    const fieldHeight = Math.ceil(depth * scale);
+    const reach = Math.min(phaseHeight - 1, Math.round((depth - 1) * scale));
+    const beside = width >= 2 * (phaseWidth + reach) + 1;
+    const columns = width >= 2 * phaseWidth + 2 ? 2 : 1;
+    const fit = Math.min(1, width / phaseWidth);
+    const cardHeight = (scale < 1 ? 2 * phaseHeight + 2 : phaseHeight) * fit;
+    const height = beside ? Math.max(fieldHeight, cardHeight) : fieldHeight + (2 / columns) * (cardHeight + 2);
+    return {beside, columns, fit, cardHeight, fieldHeight, phaseWidth, height};
+  }
+
   function paintCornerCopies(geometry, marks, rect) {
-    const {width, height, scale, x, y} = geometry;
-    if (cornerCopyImage?.width !== width || cornerCopyImage?.height !== height) cornerCopyImage = new ImageData(width, height);
+    const {width, height, scale, x, y, wholePair} = geometry;
+    const copyWidth = wholePair ? Math.max(width, field.W) : width;
+    const copyHeight = wholePair ? Math.max(height, depth) : height;
+    if (cornerCopyImage?.width !== copyWidth || cornerCopyImage?.height !== copyHeight) {
+      cornerCopyImage = new ImageData(copyWidth, copyHeight);
+    }
     const copies = new Uint32Array(cornerCopyImage.data.buffer);
     copies.fill(0);
-    const rectangles = composeCornerPhases(copies, geometry, marks, words);
+    const rectangles = composeCornerPhases(copies, {...geometry, width:copyWidth, height:copyHeight}, marks, words);
     const frameRect = fieldScreenRect(rect, x, y, width, height, scale);
     const stage = fieldStage.getBoundingClientRect();
     const ratio = devicePixelRatio || 1;
+    const pair = wholePair ? triangleCornerLayout(width, scale) : null;
     for (const [index, box] of rectangles.entries()) {
       let item = cornerCopies[index];
       if (!box.width || !box.height) {
@@ -3900,18 +3929,63 @@
       }
       const {button, preview} = item;
       button.hidden = false;
-      const left = (Math.round(rect.left * ratio) + box.x) / ratio - stage.left;
-      const top = (Math.round(rect.top * ratio) + box.y) / ratio - stage.top;
-      button.style.setProperty("--romb-copy-left", left + "px");
-      button.style.setProperty("--romb-copy-top", top + "px");
-      button.style.width = box.width / ratio + "px";
-      button.style.height = box.height / ratio + "px";
+      let left = Math.round(rect.left * ratio) + box.x;
+      let top = Math.round(rect.top * ratio) + box.y;
+      if (pair) {
+        const edge = Math.round(rect.left * ratio);
+        top = Math.round(rect.top * ratio) + y;
+        if (pair.beside) {
+          const center = Math.round(edge + x + (field.W - 1) * scale / 2);
+          const span = Math.round(Math.min(box.height - 1, (depth - 1) * scale));
+          left = index === 1 ? center - span - box.width : center + span + 1;
+          left = clamp(left, edge, edge + width - box.width);
+        } else {
+          const order = index === 1 ? 0 : 1;
+          const slot = pair.phaseWidth * pair.fit;
+          const groupWidth = pair.columns * slot + 2 * (pair.columns - 1);
+          left = edge + (width - groupWidth) / 2 + order % pair.columns * (slot + 2);
+          top += pair.fieldHeight + 2 + Math.floor(order / pair.columns) * (pair.cardHeight + 2);
+        }
+      }
+      button.style.setProperty("--romb-copy-left", left / ratio - stage.left + "px");
+      button.style.setProperty("--romb-copy-top", top / ratio - stage.top + "px");
+      const fit = pair?.fit ?? 1;
+      button.style.width = box.width * fit / ratio + "px";
+      button.style.height = box.height * fit / ratio + "px";
       if (preview.width !== box.width) preview.width = box.width;
       if (preview.height !== box.height) preview.height = box.height;
       item.context.putImageData(cornerCopyImage, -box.x, -box.y, box.x, box.y, box.width, box.height);
+      if (wholePair && scale < 1) paintCornerDescendants(item, box, copies, copyWidth);
+      else if (item.descendants) item.descendants.canvas.hidden = true;
       item.placement.update(frameRect);
     }
     hideCornerCopies(rectangles.length);
+  }
+
+  function paintCornerDescendants(item, box, copies, stride) {
+    if (!item.descendants) {
+      const canvas = document.createElement("canvas");
+      canvas.className = "romb-corner-descendants";
+      canvas.setAttribute("aria-hidden", "true");
+      item.button.append(canvas);
+      item.descendants = {canvas, context:canvas.getContext("2d")};
+    }
+    const detail = item.descendants, {x, y, width, height} = box;
+    if (detail.canvas.width !== width || detail.canvas.height !== height || !detail.image) {
+      detail.canvas.width = width;
+      detail.canvas.height = height;
+      detail.image = new ImageData(width, height);
+      detail.source = new Uint32Array(width * height);
+    }
+    for (let row = 0; row < height; row++) {
+      const start = (y + row) * stride + x;
+      detail.source.set(copies.subarray(start, start + width), row * width);
+    }
+    const output = new Uint32Array(detail.image.data.buffer);
+    output.fill(0);
+    const phases = window.MayatnikRhombCornerPhases.compose(output, width, height, detail.source, width, height);
+    detail.canvas.hidden = !phases.some(phase => phase.width && phase.height);
+    if (!detail.canvas.hidden) detail.context.putImageData(detail.image, 0, 0);
   }
 
   function hideCornerCopy(item) {
@@ -4573,6 +4647,7 @@
     }
     if ((isolated || four) && overview) overview.hidden = true;
     const overviewFrame = isolated || four ? null : overviewGeometry();
+    const wholeSingle = liveRhombStudy(), wholePair = liveTriangleCorners();
     const fullHeight = layoutFieldHeight(bounds);
     if (shared && Number.isFinite(shared.scrollTop) && shared.scrollTop >= 0) window.scrollTo(0, shared.scrollTop);
     const rect = canvas.getBoundingClientRect();
@@ -4588,8 +4663,9 @@
         ? bounds.top + (rect.top - fieldStage.getBoundingClientRect().top + rect.height / 2) / cssScale
         : bounds.top + boundCenter(view.y - bounds.top, viewHeight, rect.height / cssScale);
     }
-    canvas.classList.toggle("romb-zoomed", viewWidth * cssScale > rect.width + 0.5 ||
-      viewHeight * cssScale > (fullHeight ? Math.min(innerHeight, rect.height) : rect.height) + 0.5);
+    canvas.classList.toggle("romb-zoomed", !wholeSingle && (viewWidth * cssScale > rect.width + 0.5 ||
+      viewHeight * cssScale > (fullHeight ? Math.min(innerHeight, rect.height) : rect.height) + 0.5));
+    if (wholeSingle && fieldStage.dataset.scrollSide) delete fieldStage.dataset.scrollSide;
 
     const w = Math.max(1, Math.round(rect.width * ratio));
     const h = Math.max(1, Math.round(rect.height * ratio));
@@ -4614,7 +4690,7 @@
     const marks = four ? null : livePatternMarks();
     const centerSource = assembly === "center" ? paintCenterAssembly(ratio, scale, bounds, marks) : null;
     const raster = fieldRaster(x, y, scale, bounds);
-    positionTransport(raster, scale, rect, w, h);
+    positionTransport(raster, scale, rect, w, h, wholeSingle);
     const fillOnly = showContourFill && contourFillOnly;
     if (isolated || four) {
       combinedView.hidden = true;
@@ -4649,7 +4725,7 @@
     triangleViewport = {x, y, scale, width: w, height: h};
     paintTriangleLayer(context);
     const phases = options.cornerPhases && !view.gifCrop.enabled;
-    const phaseGeometry = {width:w, height:h, scale, bounds, x, y};
+    const phaseGeometry = {width:w, height:h, scale, bounds, x, y, wholeSingle, wholePair};
     if (phases && !options.cornerGrid && !options.cornerRhombs && window.MayatnikRhombZenLayout?.mountFloating) {
       paintCornerCopies(phaseGeometry, marks, rect);
     } else {
@@ -4677,7 +4753,7 @@
     updateLabels(scale, compare ? selectedScale : null, fillOnly);
   }
 
-  function positionTransport(raster, scale, rect, width, height) {
+  function positionTransport(raster, scale, rect, width, height, wholeSingle) {
     if ((!hubScene && !mainTab) || hubTriangleFeed) return;
     const anchor = byId("romb-hub-brand-anchor");
     if (!anchor) return;
@@ -4686,7 +4762,7 @@
     // Fixed 36px play diamond, 1px above the viewport bottom. Intersect the
     // rendered axis with its center, including the 45-degree square view.
     const targetY = (innerHeight - 19 - rect.top) * height / rect.height;
-    const axisX = !four && options.square
+    const axisX = wholeSingle ? width / 2 : !four && options.square
       ? raster.x + targetY - raster.y + Math.SQRT2 * axis * scale
       : raster.x + axis * scale;
     let screenX = rect.left + axisX * rect.width / width;
@@ -5458,15 +5534,28 @@
     }
   }
 
-  function singleCornerRhomb() {
+  function fixedTriangleCornerPhases() {
     // With a fixed base and even depth, both starting corners are on the odd
     // checkerboard. Only phases (1,0) and (0,1) can contain triangle bits.
     return !hubScene && !hubFour && !fractalActive() && !isHorizontal() && !isVertical() &&
       options.triangleOnly && triangleSide()==="both" && !options.square &&
       options.vertexRoute==="lower" && !options.vertexAntistep && !options.vertexBothSides &&
       !openFieldWidth && !openFieldHeight && !options.joinLeft && !options.joinRight &&
-      depth%2===0 && field.W===2*depth-1 && field.H===field.W && options.buildMode==="xnor" &&
-      options.cornerRhombBlend!=="xnor";
+      depth%2===0 && field.W===2*depth-1 && field.H===field.W && options.buildMode==="xnor";
+  }
+
+  function singleCornerRhomb() {
+    return fixedTriangleCornerPhases() && options.cornerRhombBlend!=="xnor";
+  }
+
+  function liveRhombStudy() {
+    return options.cornerPhases && options.cornerRhombs && !view.gifCrop.enabled &&
+      selectedAssembly!=="four" && !isolatedAssembly() && singleCornerRhomb();
+  }
+
+  function liveTriangleCorners() {
+    return options.cornerPhases && !options.cornerGrid && !options.cornerRhombs &&
+      !view.gifCrop.enabled && selectedAssembly!=="four" && !isolatedAssembly() && fixedTriangleCornerPhases();
   }
 
   function rhombBlendActive() {
@@ -5481,6 +5570,8 @@
     const {width,height,scale,bounds,x,y}=geometry;
     const native=scale===1 && Number.isInteger(x) && Number.isInteger(y);
     const single=options.cornerRhombs && singleCornerRhomb();
+    const wholeSingle=single && geometry.wholeSingle;
+    const wholeField=wholeSingle || geometry.wholePair;
     const mixed=rhombBlendActive(),inputBits=mixed ? paintBitPlanes.get(source) ?? paintBitPlanes.get(output) : null;
     let sourceBits=null;
     if(native && options.cornerGrid && !options.cornerRhombs) {
@@ -5488,18 +5579,19 @@
     }
     // Join the triangles themselves, without copying viewport letterboxing into
     // each half; recording crops and the visible field intersection still apply.
-    const fieldBounds=options.cornerRhombs ? fullFieldBounds() : bounds;
-    const left=Math.max(Math.floor(bounds.left),Math.floor(fieldBounds.left),Math.floor(-x/scale));
-    const top=Math.max(Math.floor(bounds.top),Math.floor(fieldBounds.top),Math.floor(-y/scale));
-    const right=Math.min(Math.ceil(bounds.right),Math.ceil(fieldBounds.right),Math.ceil((width-x)/scale));
-    const bottom=Math.min(Math.ceil(bounds.bottom),single ? depth : Math.ceil(fieldBounds.bottom),Math.ceil((height-y)/scale));
+    const fieldBounds=options.cornerRhombs || wholeField ? fullFieldBounds() : bounds;
+    const left=wholeField ? fieldBounds.left : Math.max(Math.floor(bounds.left),Math.floor(fieldBounds.left),Math.floor(-x/scale));
+    const top=wholeField ? fieldBounds.top : Math.max(Math.floor(bounds.top),Math.floor(fieldBounds.top),Math.floor(-y/scale));
+    const right=wholeField ? fieldBounds.right : Math.min(Math.ceil(bounds.right),Math.ceil(fieldBounds.right),Math.ceil((width-x)/scale));
+    const bottom=wholeField ? depth : Math.min(Math.ceil(bounds.bottom),single ? depth : Math.ceil(fieldBounds.bottom),Math.ceil((height-y)/scale));
     const sw=right-left,sh=bottom-top;
     if(sw<2 || sh<2) return [];
     if(!cornerSourceImage || cornerSourceImage.width!==sw || cornerSourceImage.height!==sh) {
       cornerSourceImage=new ImageData(sw,sh);cornerSourceWords=new Uint32Array(cornerSourceImage.data.buffer);
       cornerSourceSamples=createFlatSamples(sw,true);
     }
-    if(native && (!mixed || inputBits)) {
+    const sourceFits=left+x>=0 && top+y>=0 && right+x<=width && bottom+y<=height;
+    if(native && !geometry.wholePair && sourceFits && (!mixed || inputBits)) {
       if(mixed) {
         sourceBits=paintBitPlanes.get(cornerSourceWords);
         if(!sourceBits) { sourceBits=new Int8Array(sw*sh); paintBitPlanes.set(cornerSourceWords,sourceBits); }
@@ -5515,7 +5607,7 @@
       if(mixed) sourceBits=paintBitPlanes.get(cornerSourceWords);
     }
     const blend=mixed && sourceBits ? {mode:options.cornerRhombBlend,bits:sourceBits,zero:screenInk(colorWords[0],false,0),one:screenInk(colorWords[1],false,1)} : null;
-    const layout=single ? "single-rhomb" : options.cornerRhombs ? "rhombs" : options.cornerGrid;
+    const layout=wholeSingle ? "rhomb-study" : single ? "single-rhomb" : options.cornerRhombs ? "rhombs" : options.cornerGrid;
     return window.MayatnikRhombCornerPhases.compose(output,width,height,cornerSourceWords,sw,sh,left,top,layout,blend);
   }
 
@@ -8122,7 +8214,7 @@
   }
 
   function scrollSideAt(x) {
-    if (hubScene || zen || fieldBoard.dataset.assembly || !wheelZoomZone) return "";
+    if (hubScene || zen || fieldBoard.dataset.assembly || !wheelZoomZone || liveRhombStudy()) return "";
     const {left, right} = wheelZoomZone.getBoundingClientRect();
     return x < left ? "left" : x >= right ? "right" : "";
   }
@@ -8146,7 +8238,7 @@
       const shift = 1 / old - 1 / scaleFor(rect, camera, box);
       camera.x += px * shift;
       camera.y += py * shift;
-      if (anchorPointer && mainView && layoutFieldHeight(box)) {
+      if (anchorPointer && mainView && !liveRhombStudy() && layoutFieldHeight(box)) {
         const projectedY = fieldBoard.getBoundingClientRect().top + (pointerRow - box.top) * scaleFor(rect, camera, box);
         window.scrollBy(0, projectedY - (rect.top + rect.height / 2 + py));
       }
@@ -8178,7 +8270,7 @@
       const rect = element.getBoundingClientRect();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
       const delta = event.deltaY * unit;
-      if (element === canvas && scrollSideAt(event.clientX)) {
+      if (element === canvas && (liveRhombStudy() || scrollSideAt(event.clientX))) {
         wheelDistance = 0;
         return;
       }
@@ -9246,7 +9338,7 @@
       view.y = options.square ? (r - c) * Math.SQRT1_2 : r;
       view.scale = limitPixelScale(Math.max(view.scale || 0, 4), view);
       const bounds = projectedBounds();
-      if (layoutFieldHeight(bounds)) {
+      if (!liveRhombStudy() && layoutFieldHeight(bounds)) {
         const top = scrollY + fieldBoard.getBoundingClientRect().top;
         window.scrollTo({top:Math.max(0, top + (view.y - bounds.top) * view.scale / (devicePixelRatio || 1) - innerHeight / 2), behavior:"instant"});
       }

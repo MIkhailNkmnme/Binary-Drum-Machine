@@ -1,6 +1,8 @@
-/* Four parity phases of a native raster; nearest-neighbor fit, no averaging. v0.006 */
+/* Four parity phases of a native raster; nearest-neighbor fit, no averaging. v0.007 */
 (() => {
   "use strict";
+  let studyRaster;
+
   function cornerSize(sampleSize, outputSize, far, clip) {
     return clip ? Math.min(sampleSize, Math.floor((outputSize + Number(!far)) / 2)) : sampleSize;
   }
@@ -31,7 +33,12 @@
   }
 
   function compose(output, width, height, source, sourceWidth, sourceHeight, originX=0, originY=0, grid=false, blend=null) {
-    if(sourceWidth<2 || sourceHeight<2 || width<24 || height<24) return [];
+    if (sourceWidth<2 || sourceHeight<2) return [];
+    if (grid==="rhomb-study") {
+      if (width<1 || height<2) return [];
+      return composeRhombStudy(output,width,height,source,sourceWidth,sourceHeight,originX,originY);
+    }
+    if (width<24 || height<24) return [];
     if(output.buffer===source.buffer) source=source.slice();
     if(grid === "rhombs" || grid === "single-rhomb") {
       return composeRhombs(output,width,height,source,sourceWidth,sourceHeight,originX,originY,blend,grid==="single-rhomb");
@@ -102,5 +109,56 @@
     }
     return [{x:0,y:0,width,height}];
   }
-  window.MayatnikRhombCornerPhases={compose,cornerSize};
+
+  function rhombStudyLayout(viewWidth, mainWidth, mainHeight) {
+    const gap=2;
+    const smallWidth=Math.ceil(mainWidth/2), smallHeight=Math.ceil(mainHeight/2);
+    const sideWidth=mainWidth+2*(smallWidth+gap);
+    const smallRows=2*smallHeight+gap, smallColumns=2*smallWidth+gap;
+    const beside=viewWidth>=sideWidth;
+    const width=beside ? sideWidth : Math.max(mainWidth,smallColumns);
+    const height=beside ? Math.max(mainHeight,smallRows) : mainHeight+gap+smallRows;
+    const main={x:Math.floor((width-mainWidth)/2),y:beside ? Math.floor((height-mainHeight)/2) : 0,
+      width:mainWidth,height:mainHeight};
+    const phases=[];
+    const phaseLeft=beside ? 0 : Math.floor((width-smallColumns)/2);
+    const phaseRight=beside ? width-smallWidth : phaseLeft+smallWidth+gap;
+    const phaseTop=beside ? Math.floor((height-smallRows)/2) : mainHeight+gap;
+    for (let phaseY=0; phaseY<2; phaseY++) for (let phaseX=0; phaseX<2; phaseX++) {
+      phases.push({x:phaseX ? phaseRight : phaseLeft,y:phaseTop+phaseY*(smallHeight+gap),
+        width:smallWidth,height:smallHeight,phaseX,phaseY});
+    }
+    return {width,height,main,phases};
+  }
+
+  function composeRhombStudy(output,width,height,source,sourceWidth,sourceHeight,originX,originY) {
+    const mainWidth=Math.ceil(sourceWidth/2), mainHeight=2*Math.ceil(sourceHeight/2);
+    if (studyRaster?.length!==mainWidth*mainHeight) studyRaster=new Uint32Array(mainWidth*mainHeight);
+    composeRhombs(studyRaster,mainWidth,mainHeight,source,sourceWidth,sourceHeight,originX,originY,null,true);
+
+    const layout=rhombStudyLayout(width,mainWidth,mainHeight);
+    const fit=Math.min(width/layout.width,height/layout.height,1);
+    const left=Math.floor((width-Math.floor(layout.width*fit))/2);
+    const top=Math.floor((height-Math.floor(layout.height*fit))/2);
+    output.fill(0);
+    function paintSlot(slot, step=1, dx=0, dy=0) {
+      const x0=left+Math.floor(slot.x*fit), x1=left+Math.floor((slot.x+slot.width)*fit);
+      const y0=top+Math.floor(slot.y*fit), y1=top+Math.floor((slot.y+slot.height)*fit);
+      if (x0===x1 || y0===y1) return;
+      const stepX=slot.width/(x1-x0), stepY=slot.height/(y1-y0);
+      for (let y=y0; y<y1; y++) {
+        const sy=dy+step*Math.floor((y-y0+.5)*stepY);
+        if (sy>=mainHeight) continue;
+        for (let x=x0; x<x1; x++) {
+          const sx=dx+step*Math.floor((x-x0+.5)*stepX);
+          if (sx<mainWidth) output[y*width+x]=studyRaster[sy*mainWidth+sx];
+        }
+      }
+    }
+    paintSlot(layout.main);
+    for (const slot of layout.phases) paintSlot(slot,2,slot.phaseX,slot.phaseY);
+    return [{x:0,y:0,width,height}];
+  }
+
+  window.MayatnikRhombCornerPhases={compose,cornerSize,rhombStudyLayout};
 })();
