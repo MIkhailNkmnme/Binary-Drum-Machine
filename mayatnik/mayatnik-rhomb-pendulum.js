@@ -6047,6 +6047,14 @@
     return ranges;
   }
 
+  function setStatisticsVisible(visible) {
+    if (showStatistics === visible) return;
+    showStatistics = visible;
+    syncEdgeButtons();
+    save();
+    redraw();
+  }
+
   function updateStatistics() {
     if (!statisticsPanel) return;
     const visible = showStatistics && !hubScene;
@@ -9064,14 +9072,9 @@
   if (statisticsPanel && statisticsButton) {
     const grip = byId("romb-statistics-grip");
     statisticsPlacement = window.MayatnikRhombZenLayout?.mountFloating?.(fieldBoard, statisticsPanel, grip, "romb-statistics-position");
-    statisticsButton.addEventListener("click", () => {
-      showStatistics = !showStatistics;
-      syncEdgeButtons();
-      save();
-      redraw();
-    });
+    statisticsButton.addEventListener("click", () => setStatisticsVisible(!showStatistics));
     byId("romb-statistics-close").addEventListener("click", () => {
-      statisticsButton.click();
+      setStatisticsVisible(false);
       statisticsButton.focus({preventScroll: true});
     });
   }
@@ -10745,6 +10748,17 @@
         if (picker.open && !picker.contains(event.target)) picker.open = false;
       }
     });
+    const sideMenus = mainTab ? byId("romb-side-controls").querySelectorAll(".romb-side-menu") : [];
+    document.addEventListener("click", event => {
+      const path = event.composedPath();
+      for (const menu of sideMenus) {
+        if (menu.open && !path.includes(menu)) menu.open = false;
+      }
+      if (showStatistics && statisticsPanel && !statisticsPanel.hidden &&
+          !path.includes(statisticsPanel) && !path.includes(statisticsButton)) {
+        setStatisticsVisible(false);
+      }
+    }, {capture: true});
   }
   updateSpeed();
   reset(referenceFrame ? undefined : sharedScene);
