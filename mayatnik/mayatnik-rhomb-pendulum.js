@@ -1439,8 +1439,12 @@
     }
     strobeBitsButton?.setAttribute("aria-pressed", String(strobeBits));
     strobePaintButton?.setAttribute("aria-pressed", String(strobePaint));
-    strobeAutoButton?.setAttribute("aria-pressed", String(strobeAuto && (strobeBits || strobePaint)));
-    strobeManualButton?.setAttribute("aria-pressed", String(!strobeAuto && strobe.manual && (strobeBits || strobePaint)));
+    const hasStrobeChannel = strobeBits || strobePaint;
+    strobeAutoButton?.setAttribute("aria-pressed", String(strobeAuto && hasStrobeChannel));
+    if (strobeManualButton) {
+      strobeManualButton.disabled = !hasStrobeChannel;
+      strobeManualButton.setAttribute("aria-pressed", String(!strobeAuto && strobe.manual && hasStrobeChannel));
+    }
     if (document.activeElement !== strobeNumeratorInput && strobeNumeratorInput.valueAsNumber !== strobeNumerator) strobeNumeratorInput.value = strobeNumerator;
     if (document.activeElement !== strobeDenominatorInput && strobeDenominatorInput.valueAsNumber !== strobeDenominator) strobeDenominatorInput.value = strobeDenominator;
     vertexFlashButton?.setAttribute("aria-pressed", String(showVertexFlash));
@@ -10343,7 +10347,7 @@
     }
 
     function setMode(auto, manual = false) {
-      if (!strobeBits && !strobePaint) strobeBits = true;
+      if (auto && !strobeBits && !strobePaint) strobeBits = true;
       strobeAuto = auto;
       resetStrobe();
       strobe.manual = manual;
@@ -10355,8 +10359,8 @@
     strobeAutoButton = button("Авто", "Включить или выключить автоматический стробоскоп", () => {
       setMode(!(strobeAuto && (strobeBits || strobePaint)));
     });
-    strobeManualButton = button("ϟ", "Вручную сменить фазу стробоскопа", () => {
-      setMode(false, !(strobeAuto ? strobe.inverted : strobe.manual));
+    strobeManualButton = button("ϟ", "Вручную сменить фазу выбранных каналов стробоскопа", () => {
+      if (strobeBits || strobePaint) setMode(false, !(strobeAuto ? strobe.inverted : strobe.manual));
     });
 
     const frequency = byId("romb-strobe-frequency");
