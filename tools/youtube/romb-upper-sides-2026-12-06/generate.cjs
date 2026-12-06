@@ -2,14 +2,17 @@
 
 // Use the locked rendering dependencies from tools/youtube/romb-center-4096-2026-12-06.
 // Run: node tools/youtube/romb-upper-sides-2026-12-06/generate.cjs /path/to/runtime [output-directory]
+// Append --film /path/to/ffmpeg to render the RGB24 MOV and its frame manifest.
 const fs = require('node:fs');
 const path = require('node:path');
-const {execFileSync} = require('node:child_process');
+const {execFileSync, spawn} = require('node:child_process');
 const {createHash} = require('node:crypto');
 const {createRequire} = require('node:module');
+const {crc32, deflateSync} = require('node:zlib');
 
-const [, , runtime, output = __dirname] = process.argv;
+const [, , runtime, output = __dirname, mode, ffmpeg = 'ffmpeg'] = process.argv;
 if (!runtime) throw new Error('Supply the directory containing the locked rendering dependencies.');
+if (mode && mode !== '--film') throw new Error('The optional mode is --film.');
 const root = path.resolve(__dirname, '../../..');
 const sceneFile = 'issledovanie/romb-403-xor/scene.json';
 const scene = {...JSON.parse(fs.readFileSync(path.join(root, sceneFile), 'utf8')), frame: 416};
@@ -61,22 +64,23 @@ const draw = `{
   stop = fit = fitCoin = syncTransport = syncEdgeButtons = announcePosition = redraw = configureCycle = save = () => {};
   restore(scene.settings);
   reset({...scene, frame: 0, routes: scene.routes.map(entries => new Map(entries))}, scene.version === 1);
-  while (frame < scene.frame) advanceFrame();
   const bounds = fullFieldBounds();
   bounds.bottom = bounds.top + depth;
   const width = bounds.right - bounds.left, height = bounds.bottom - bounds.top;
   syncPalette(getComputedStyle(root));
-  const pixels = exportFramePixels({width, height, bounds, x: -bounds.left, y: -bounds.top,
-    scale: 1, skipCornerPhases: true, flatSamples: createFlatSamples(width)});
-  return {width, height, pixels, bounds};
+  const job = {width, height, bounds, x: -bounds.left, y: -bounds.top,
+    scale: 1, skipCornerPhases: true, flatSamples: createFlatSamples(width)};
+  return target => {
+    while (frame < target) advanceFrame();
+    if (frame !== target) throw new Error('Cannot move backward in the frame renderer.');
+    const pixels = exportFramePixels(job);
+    return {width, height, bounds, words: new Uint32Array(pixels.buffer, pixels.byteOffset, width * height)};
+  };
 }`;
-const source = new Function(...Object.keys(scope),
+const renderField = new Function(...Object.keys(scope),
   'return (\n' + engine.slice(0, bind) + draw + '\n})());')(...Object.values(scope));
-source.words = new Uint32Array(source.pixels.buffer, source.pixels.byteOffset, source.width * source.height);
-const apex = source.words.subarray(0, source.width).findIndex(pixel => pixel >>> 24);
-if (source.width !== 1023 || source.height !== 512 || apex !== 511) throw new Error('The source geometry changed.');
 
-function invertedPhase(phaseX, phaseY) {
+function invertedPhase(source, phaseX, phaseY) {
   const width = Math.ceil((source.width - phaseX) / 2), height = Math.ceil((source.height - phaseY) / 2);
   const words = new Uint32Array(width * height);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
@@ -97,11 +101,9 @@ gradient.addColorStop(.9, '#0b1620');
 context.fillStyle = gradient;
 context.fillRect(-1, -1, 2, 2);
 context.restore();
-const preview = context.getImageData(0, 0, width, height);
-const words = new Uint32Array(preview.data.buffer);
-const occupied = new Uint8Array(width * height);
+const background = context.getImageData(0, 0, width, height).data;
 
-function place(tile, left, top) {
+function place(tile, left, top, words, occupied) {
   let white = 0, black = 0;
   for (let y = 0; y < tile.height; y++) for (let x = 0; x < tile.width; x++) {
     const pixel = tile.words[y * tile.width + x];
@@ -117,24 +119,131 @@ function place(tile, left, top) {
   return {left, top, width: tile.width, height: tile.height, white, black};
 }
 
-const top = Math.floor((height - source.height) / 2), mainX = Math.floor((width - source.width) / 2);
-const apexX = mainX + apex;
-const left = invertedPhase(1, 0), right = invertedPhase(0, 1);
-const mainBox = place(source, mainX, top);
-const leftBox = place(left, apexX - gap - left.width, top);
-const rightBox = place(right, apexX + gap + 1, top);
-if (leftBox.white + rightBox.white !== mainBox.white || leftBox.black + rightBox.black !== mainBox.black) {
-  throw new Error('The two side phases do not partition the source bits.');
+function renderFrame(sourceIndex) {
+  const source = renderField(sourceIndex);
+  const apex = source.words.subarray(0, source.width).findIndex(pixel => pixel >>> 24);
+  if (source.width !== 1023 || source.height !== 512 || apex !== 511) throw new Error('The source geometry changed.');
+  const preview = new ImageData(new Uint8ClampedArray(background), width, height);
+  const words = new Uint32Array(preview.data.buffer);
+  const occupied = new Uint8Array(width * height);
+  const top = Math.floor((height - source.height) / 2), mainX = Math.floor((width - source.width) / 2);
+  const apexX = mainX + apex;
+  const left = invertedPhase(source, 1, 0), right = invertedPhase(source, 0, 1);
+  const mainBox = place(source, mainX, top, words, occupied);
+  const leftBox = place(left, apexX - gap - left.width, top, words, occupied);
+  const rightBox = place(right, apexX + gap + 1, top, words, occupied);
+  if (leftBox.white + rightBox.white !== mainBox.white || leftBox.black + rightBox.black !== mainBox.black) {
+    throw new Error('The two side phases do not partition the source bits.');
+  }
+  const layout = {gapAtApex: gap, main: {...mainBox, apex: [apexX, top]},
+    left: {...leftBox, phase: left.phase, rotation: 180}, right: {...rightBox, phase: right.phase, rotation: 180}};
+  return {preview, occupied, sourceBounds: source.bounds, layout};
 }
-context.putImageData(preview, 0, 0);
-const png = canvas.toBuffer('image/png'), filename = 'frame-0416.png';
-const sha256 = createHash('sha256').update(png).digest('hex');
+
+function digest(bytes) {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+function writeJson(name, data) {
+  fs.writeFileSync(path.join(output, name), JSON.stringify(data, null, 2) + '\n');
+}
+
+function writePreview() {
+  const {preview, layout, sourceBounds} = renderFrame(scene.frame);
+  context.putImageData(preview, 0, 0);
+  const png = canvas.toBuffer('image/png'), filename = 'frame-0416.png';
+  fs.writeFileSync(path.join(output, filename), png);
+  writeJson('verification.json', {frame: scene.frame, engineCommit, sceneFile, sourceBounds,
+    image: {filename, width, height, sha256: digest(png)}, layout,
+    scale: 1, overlapPixels: 0, fieldBackground: ['#094051', '#0b1620']});
+}
+
+function pngChunk(type, bytes) {
+  const chunk = Buffer.allocUnsafe(bytes.length + 12);
+  chunk.writeUInt32BE(bytes.length, 0);
+  chunk.write(type, 4, 'ascii');
+  bytes.copy(chunk, 8);
+  chunk.writeUInt32BE(crc32(chunk.subarray(4, 8 + bytes.length)), 8 + bytes.length);
+  return chunk;
+}
+
+function rgbPngEncoder(width, height) {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2; // PNG truecolor, three channels and no alpha.
+  const prefix = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), pngChunk('IHDR', header)]);
+  const suffix = pngChunk('IEND', Buffer.alloc(0));
+  const stride = width * 3, scanlines = Buffer.alloc((stride + 1) * height);
+  return rgb => {
+    for (let y = 0; y < height; y++) {
+      rgb.copy(scanlines, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
+    }
+    return Buffer.concat([prefix, pngChunk('IDAT', deflateSync(scanlines, {level: 6})), suffix]);
+  };
+}
+
+function rgbVariants({preview, occupied}) {
+  const pixels = preview.data;
+  const normal = Buffer.allocUnsafe(occupied.length * 3), inverse = Buffer.allocUnsafe(normal.length);
+  for (let i = 0; i < occupied.length; i++) {
+    const change = occupied[i] ? 255 : 0;
+    for (let channel = 0; channel < 3; channel++) {
+      const color = pixels[4 * i + channel];
+      normal[3 * i + channel] = color;
+      inverse[3 * i + channel] = color ^ change;
+    }
+  }
+  return [normal, inverse];
+}
+
+async function writeFilm() {
+  const last = 512, fps = 34, flips = 17;
+  const master = path.join(output, 'romb-upper-sides-0001-0512-rgb-lossless.mov');
+  const partial = path.join(output, '.rgb-lossless.in-progress.mov');
+  const manifest = path.join(output, 'state-manifest.json');
+  if ([master, partial, manifest].some(file => fs.existsSync(file))) {
+    throw new Error('A master, interrupted master, or manifest already exists. Use a fresh output directory.');
+  }
+  const encoder = rgbPngEncoder(width, height);
+  const muxer = spawn(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-xerror', '-f', 'image2pipe', '-framerate', String(fps),
+    '-c:v', 'png', '-i', 'pipe:0', '-map', '0:v:0', '-c:v', 'copy', '-an', '-video_track_timescale', '34000',
+    '-movflags', '+faststart', '-f', 'mov', partial], {stdio: ['pipe', 'inherit', 'inherit']});
+  const finished = new Promise((resolve, reject) => {
+    muxer.once('error', reject);
+    muxer.once('close', (code, signal) => code === 0 ? resolve() : reject(new Error('FFmpeg stopped: ' + (signal || code))));
+  });
+  finished.catch(() => {});
+  muxer.stdin.on('error', error => muxer.kill());
+  const write = packet => new Promise((resolve, reject) => muxer.stdin.write(packet, error => error ? reject(error) : resolve()));
+  const states = [];
+  try {
+    for (let sourceIndex = 1; sourceIndex <= last; sourceIndex++) {
+      const frame = renderFrame(sourceIndex);
+      const variants = rgbVariants(frame);
+      const packets = variants.map(encoder);
+      states.push({sourceIndex, rgbHashes: variants.map(digest), pngBytes: packets.map(packet => packet.length),
+        bitPixels: frame.layout.main.white + frame.layout.main.black + frame.layout.left.white + frame.layout.left.black +
+          frame.layout.right.white + frame.layout.right.black});
+      for (let subframe = 0; subframe < fps; subframe++) {
+        const phase = ((sourceIndex - 1) * flips + Math.floor(subframe / 2)) % 2;
+        await write(packets[phase]);
+      }
+      if (sourceIndex === 1 || sourceIndex % 16 === 0) console.log(JSON.stringify({stage: 'master', sourceIndex, last}));
+    }
+    muxer.stdin.end();
+    await finished;
+  } catch (error) {
+    muxer.kill();
+    await finished.catch(() => {});
+    throw error;
+  }
+  fs.renameSync(partial, master);
+  writeJson(path.basename(manifest), {engineCommit, sceneFile, frames: last * fps, width, height, fps, seconds: last,
+    firstSourceFrame: 1, lastSourceFrame: last, flipsPerSecond: flips, framesPerPhase: 2, states});
+}
+
 fs.mkdirSync(output, {recursive: true});
-fs.writeFileSync(path.join(output, filename), png);
-fs.writeFileSync(path.join(output, 'verification.json'), JSON.stringify({
-  frame: scene.frame, engineCommit, sceneFile, sourceBounds: source.bounds,
-  image: {filename, width, height, sha256},
-  layout: {gapAtApex: gap, main: {...mainBox, apex: [apexX, top]},
-    left: {...leftBox, phase: left.phase, rotation: 180}, right: {...rightBox, phase: right.phase, rotation: 180}},
-  scale: 1, overlapPixels: 0, fieldBackground: ['#094051', '#0b1620'],
-}, null, 2) + '\n');
+if (mode === '--film') writeFilm().catch(error => {console.error(error);process.exitCode=1;});
+else writePreview();
