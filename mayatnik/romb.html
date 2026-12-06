@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.274</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.275</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -27,7 +27,7 @@
   <script defer src="mayatnik-video-render.js?v=078"></script>
   <script defer src="mayatnik-lossless-video.js?v=001"></script>
   <script defer src="mayatnik-cell-area.js?v=658"></script>
-  <script defer src="mayatnik-rhomb-area-fill.js?v=005"></script>
+  <script defer src="mayatnik-rhomb-area-fill.js?v=006"></script>
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
@@ -44,7 +44,7 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=274"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=275"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -1507,7 +1507,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=200">Инструкция</a>
+      <a href="romb-instruction.html?v=201">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1516,7 +1516,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.274</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.275</small></h1>
       <p class="lead">На поле в 512 строк ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 512-й. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1974,11 +1974,18 @@
           <span class="gz-ic" aria-hidden="true">□</span><span class="gz-nm">Квадрат</span>
         </button>
       </div>
-      <div class="romb-area-fill-tools" id="romb-area-fill-controls" role="group" aria-label="Заливка крупных областей одинаковых битов">
-        <div class="gz-hx gz-pair gz-split gz-wl romb-pattern-pair romb-skip-rows" role="group" aria-label="Закрасить и минимальный размер области">
+      <div class="romb-area-fill-tools" id="romb-area-fill-controls" role="group" aria-label="Заливка пустот и симметричных областей">
+        <button type="button" class="gz-hx" id="romb-fill-holes" aria-pressed="false"
+          title="Закрасить замкнутые пустоты цветом границы, если вся граница — из нулей или из единиц"
+          aria-label="Закрасить замкнутые пустоты"><span class="gz-nm">Закрасить</span></button>
+        <button type="button" class="gz-hx" id="romb-fill-between" aria-pressed="false"
+          title="Закрасить пустые промежутки между одинаковыми битами в строке или столбце. При конфликте цветов оставить пусто."
+          aria-label="Закрасить пустоты между одинаковыми битами"><span class="gz-nm">Между</span></button>
+        <p id="romb-empty-fill-status" class="progress" role="status" hidden></p>
+        <div class="gz-hx gz-pair gz-split gz-wl romb-pattern-pair romb-skip-rows" role="group" aria-label="Симметричные пары и минимальный размер области">
         <button type="button" class="gz-half gz-h0" id="romb-area-fill" aria-pressed="false"
           title="Только замкнутые области больше порога с точным зеркальным совпадением относительно центральной оси поля. Обе стороны пары — одним цветом, палитра от центра наружу. Неизменные области сохраняют прежний цвет. Пустота и край исключают область; другие раскраски имеют приоритет."
-          aria-label="Закрасить симметричные пары замкнутых областей"><span class="gz-nm">Закрасить</span></button>
+          aria-label="Закрасить симметричные пары замкнутых областей"><span class="gz-nm">Пары</span></button>
           <label class="gz-half gz-h1" title="Закрашивать области больше указанного числа битов"><input type="number" id="romb-area-fill-min" min="0" step="1" value="16" aria-label="Закрашивать области больше указанного числа битов"></label>
         </div>
           <select id="romb-area-fill-palette" aria-label="Палитра крупных областей" hidden>

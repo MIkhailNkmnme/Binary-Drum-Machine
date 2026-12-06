@@ -1,4 +1,4 @@
-/* Ромб · области одинаковых битов v0.005 */
+/* Ромб · области одинаковых битов и пустоты v0.006 */
 (() => {
   'use strict';
   const palettes = {
@@ -161,5 +161,98 @@
     }
     return {update,clear,inherit};
   }
-  window.MayatnikRhombAreaFill = {create, inks, palettes};
+  function emptyCellPainter(ArrayType, mark) {
+    let labels = new ArrayType(0), columns = new Int32Array(0), previous, result;
+    function clear() { previous = result = null; }
+    function update(field, frame, bounds, lap = 0) {
+      const {start, end, origin} = bounds, {W, H, val} = field;
+      const stride = end - start, count = stride * H;
+      const key = [frame, lap, start, end, origin, bounds.rowOrigin ?? 0, W, H].join('/');
+      if (previous?.field === field && previous.val === val && previous.key === key) return result;
+      if (!Number.isSafeInteger(count) || count < 0 || count > 0x7fffffff) throw new RangeError('Область слишком велика для разметки пустот.');
+      clear();
+      if (labels.length < count) labels = new ArrayType(count);
+      else labels.fill(0, 0, count);
+      if (columns.length < stride) columns = new Int32Array(stride);
+      for (let col = 0; col < stride; col++) columns[col] = ((start + col + origin) % W + W) % W;
+      const bitAt = index => {
+        const row = Math.floor(index / stride);
+        return val[row * W + columns[index - row * stride]];
+      };
+      mark(labels, stride, H, bitAt);
+      const plane = labels;
+      result = {at(row, col) {
+        if (row < 0 || row >= H || col < start || col >= end) return -1;
+        const shade = plane[row * stride + col - start];
+        return shade === 1 || shade === 2 ? shade - 1 : -1;
+      }};
+      previous = {field, val, key};
+      return result;
+    }
+    return {update, clear};
+  }
+
+  function markHoles(labels, stride, height, bitAt) {
+    const count = stride * height;
+    // While exploring a component, each entry points to the next queued cell.
+    // Afterward the same entries hold its fill (1/2) or rejection (-1).
+    let tail, boundary;
+    function visit(index) {
+      if (labels[index]) return;
+      const bit = bitAt(index);
+      if (bit >= 0) {
+        boundary |= bit + 1;
+      } else {
+        labels[tail] = index + 1;
+        labels[index] = -1;
+        tail = index;
+      }
+    }
+    for (let head = 0; head < count; head++) {
+      if (labels[head] || bitAt(head) >= 0) continue;
+      labels[head] = -1;
+      tail = head;
+      boundary = 0;
+      for (let index = head; index >= 0; index = labels[index] - 1) {
+        const col = index % stride;
+        if (col > 0) visit(index - 1); else boundary |= 4;
+        if (col + 1 < stride) visit(index + 1); else boundary |= 4;
+        if (index >= stride) visit(index - stride); else boundary |= 4;
+        if (index + stride < count) visit(index + stride); else boundary |= 4;
+      }
+      const shade = boundary === 1 || boundary === 2 ? boundary : -1;
+      for (let index = head; index >= 0;) {
+        const next = labels[index] - 1;
+        labels[index] = shade;
+        index = next;
+      }
+    }
+  }
+
+  function markSideGaps(labels, stride, height, bitAt) {
+    function scan(first, step, length) {
+      let previousBit = -1, gap = -1;
+      for (let offset = 0; offset < length; offset++) {
+        const index = first + offset * step, bit = bitAt(index);
+        if (bit < 0) {
+          if (gap < 0) gap = index;
+          continue;
+        }
+        if (gap >= 0 && bit === previousBit) {
+          const shade = bit + 1;
+          for (let cell = gap; cell < index; cell += step) {
+            labels[cell] = labels[cell] && labels[cell] !== shade ? -1 : shade;
+          }
+        }
+        previousBit = bit;
+        gap = -1;
+      }
+    }
+    for (let row = 0; row < height; row++) scan(row * stride, 1, stride);
+    for (let col = 0; col < stride; col++) scan(col, stride, height);
+  }
+
+  const createHoles = () => emptyCellPainter(Int32Array, markHoles);
+  const createSideGaps = () => emptyCellPainter(Int8Array, markSideGaps);
+  window.MayatnikRhombAreaFill = {create, createHoles, createSideGaps, inks, palettes};
 })();
