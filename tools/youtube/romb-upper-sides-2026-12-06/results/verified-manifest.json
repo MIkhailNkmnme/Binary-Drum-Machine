@@ -1,0 +1,67 @@
+{
+  "frames": 17408,
+  "fps": 34,
+  "seconds": 512,
+  "sourceFrameRange": [
+    1,
+    512,
+    1
+  ],
+  "strobeFlipsPerSecond": 17,
+  "framesPerPhase": 2,
+  "master": {
+    "file": "romb-upper-sides-0001-0512-rgb-lossless.mov",
+    "dimensions": [
+      1080,
+      576
+    ],
+    "codec": "png",
+    "pixelFormat": "rgb24",
+    "frames": 17408,
+    "fps": 34,
+    "seconds": 512,
+    "audio": false,
+    "bytes": 1369257425,
+    "sha256": "9ae1504c18417b66dcf6f317e6f1bb76d4e22c4ce24503c027bd43a757fdbf18",
+    "pixelVerification": "all 17408 decoded RGB SHA-256 values match the exact source and strobe schedule",
+    "previewFrame416Sha256": "da82dd97a2d227bdd8267081f8ce912b7dce16ae13a4826f14f07b8327f0e9e3",
+    "strobeSamples": [
+      {
+        "sourceFrame": 1,
+        "invertedBitPixels": 262656,
+        "unchangedBackgroundPixels": 359424
+      },
+      {
+        "sourceFrame": 2,
+        "invertedBitPixels": 262656,
+        "unchangedBackgroundPixels": 359424
+      },
+      {
+        "sourceFrame": 416,
+        "invertedBitPixels": 262656,
+        "unchangedBackgroundPixels": 359424
+      },
+      {
+        "sourceFrame": 512,
+        "invertedBitPixels": 262656,
+        "unchangedBackgroundPixels": 359424
+      }
+    ]
+  },
+  "youtube": {
+    "file": "romb-upper-sides-0001-0512-2x.mp4",
+    "dimensions": [
+      2160,
+      1152
+    ],
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "frames": 17408,
+    "fps": 34,
+    "seconds": 512,
+    "audio": false,
+    "bytes": 2803093824,
+    "sha256": "7bd21f169cb0fc832a65c06b748fb6eaf3831537a428ef355dbae4106eb4e009",
+    "fullDecode": "success"
+  }
+}
