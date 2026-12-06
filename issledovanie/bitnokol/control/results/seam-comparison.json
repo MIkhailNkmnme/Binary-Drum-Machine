@@ -1,0 +1,96 @@
+{
+  "engineCommit": "55e04ee590524c9c45e94186dfef80f064ba6498",
+  "differences": [
+    "singleMiddleRow"
+  ],
+  "dimensions": {
+    "double": [
+      4095,
+      2048
+    ],
+    "single": [
+      4095,
+      2047
+    ]
+  },
+  "removedRow": 1024,
+  "compared": [
+    {
+      "frame": 1,
+      "upperIdentical": true,
+      "shiftedLowerIdentical": true,
+      "lowerDifferencesAtSameCoordinates": 2097150,
+      "sameBranches": true
+    },
+    {
+      "frame": 2,
+      "upperIdentical": true,
+      "shiftedLowerIdentical": true,
+      "lowerDifferencesAtSameCoordinates": 8183,
+      "sameBranches": true
+    },
+    {
+      "frame": 32,
+      "upperIdentical": true,
+      "shiftedLowerIdentical": true,
+      "lowerDifferencesAtSameCoordinates": 60085,
+      "sameBranches": true
+    },
+    {
+      "frame": 200,
+      "upperIdentical": true,
+      "shiftedLowerIdentical": true,
+      "lowerDifferencesAtSameCoordinates": 286061,
+      "sameBranches": true
+    },
+    {
+      "frame": 511,
+      "upperIdentical": true,
+      "shiftedLowerIdentical": true,
+      "lowerDifferencesAtSameCoordinates": 514733,
+      "sameBranches": true
+    },
+    {
+      "frame": 512,
+      "upperIdentical": true,
+      "shiftedLowerIdentical": true,
+      "lowerDifferencesAtSameCoordinates": 524377,
+      "sameBranches": true
+    },
+    {
+      "frame": 1023,
+      "upperIdentical": true,
+      "shiftedLowerIdentical": true,
+      "lowerDifferencesAtSameCoordinates": 594885,
+      "sameBranches": true
+    },
+    {
+      "frame": 1024,
+      "upperIdentical": true,
+      "shiftedLowerIdentical": true,
+      "lowerDifferencesAtSameCoordinates": 594941,
+      "sameBranches": true
+    },
+    {
+      "frame": 1025,
+      "upperIdentical": true,
+      "shiftedLowerIdentical": true,
+      "lowerDifferencesAtSameCoordinates": 694404,
+      "sameBranches": true
+    },
+    {
+      "frame": 1026,
+      "upperIdentical": true,
+      "shiftedLowerIdentical": true,
+      "lowerDifferencesAtSameCoordinates": 694408,
+      "sameBranches": true
+    },
+    {
+      "frame": 2048,
+      "upperIdentical": true,
+      "shiftedLowerIdentical": true,
+      "lowerDifferencesAtSameCoordinates": 1315558,
+      "sameBranches": true
+    }
+  ]
+}

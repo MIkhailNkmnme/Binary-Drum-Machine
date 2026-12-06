@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Контрольный расчёт XOR-бинокля ЧБ. Что происходит с верхом, низом и двоичными масштабами при стыке в один ряд.">
+  <title>XOR-бинокль ЧБ · Стык в один ряд · Исследования Зеркалиуса</title>
+  <style>
+    :root { color-scheme: dark; --paper:#edf5f9; --sub:#b2c7d4; --blue:#93d0ea; --line:#31485c; --panel:#102130; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--paper); background:radial-gradient(ellipse at 50% 15%,#142a3e,#080e17 60%); font:1rem/1.58 system-ui,sans-serif; }
+    main { max-width:1110px; width:calc(100% - 36px); margin:0 auto 48px; }
+    nav,.links { display:flex; flex-wrap:wrap; gap:8px 24px; }
+    nav { padding:20px 0 12px; }
+    a { color:var(--blue); text-underline-offset:.2em; }
+    h1 { margin:.34em 0 .12em; font-size:clamp(2.35rem,7vw,5.5rem); line-height:1; letter-spacing:-.036em; }
+    h2 { margin:1.6em 0 .4em; line-height:1.15; font-size:clamp(1.4rem,4vw,2.15rem); }
+    p,ul { max-width:78ch; }
+    .lead { color:var(--sub); font-size:1.16rem; }
+    figure { margin:1rem 0; }
+    img,video { display:block; width:100%; height:auto; }
+    figure img,video { border:1px solid var(--line); }
+    video { margin:18px 0 10px; background:#050b12; }
+    figcaption,.notes { color:var(--sub); font-size:.92rem; margin-top:8px; }
+    .stages { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .stages figure { margin:0; }
+    table { width:100%; max-width:760px; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+    th,td { text-align:left; padding:8px; border-bottom:1px solid var(--line); }
+    th { color:var(--blue); }
+    .law { padding:10px 18px; border-inline-start:3px solid var(--blue); background:var(--panel); }
+    footer { margin-top:40px; padding-top:12px; border-top:1px solid var(--line); }
+    @media(max-width:650px) { .stages { grid-template-columns:minmax(0,1fr); } }
+
+  </style>
+</head>
+<body>
+<main>
+  <nav aria-label="Навигация">
+    <a href="../../Zerkalius-issledovanie.html#xor-binokl-bw-single">← Исследования</a>
+    <a href="../">Версия со стыком в два ряда</a>
+    <a href="https://1001100.online/mayatnik/romb.html#romb=eyJ2ZXJzaW9uIjoyLCJzZXR0aW5ncyI6eyJyb3dzIjoyMDQ4LCJmYWN0b3IiOjIsInN0ZXAiOjIzLCJzcGVlZCI6MTE2LCJ2ZXJ0aWNhbE1vdGlvbiI6Im9mZiIsImhhbHZlcyI6eyJ4IjoidG9nZXRoZXIiLCJ5IjoidG9nZXRoZXIifSwiaG9yaXpvbnRhbE1vdGlvbiI6Imlud2FyZCIsImhlaWdodEZhY3RvciI6MSwid2lkdGhGcmFjdGlvbiI6eyJudW1lcmF0b3IiOjMsImRlbm9taW5hdG9yIjoyLCJzdWJ0cmFjdE9uZSI6ZmFsc2V9LCJoZWlnaHRGcmFjdGlvbiI6eyJudW1lcmF0b3IiOjMsImRlbm9taW5hdG9yIjoyLCJzdWJ0cmFjdE9uZSI6ZmFsc2V9LCJqb2ludFJvdXRlIjoiY3ciLCJyZW1lbWJlcmVkTW9kZXMiOnsieCI6Imlud2FyZCIsInkiOiJwZW5kdWx1bSJ9LCJjb21iaW5hdGlvbiI6Im92ZXJsYXkiLCJmbGlwU2Vjb25kIjpmYWxzZSwicGF0dGVybkFyZWEiOiJkaWFnb25hbCIsInBhdHRlcm5QYWxldHRlIjpbIiNmZmNiMTEiLCIjOTAxOTgyIl0sInBhdHRlcm5BeGlzTWFzayI6MCwicGF0dGVyblRoaXJkTW9kZSI6ZmFsc2UsInBhdHRlcm5Gb3VydGhNb2RlIjpmYWxzZSwicGF0dGVybkF4aXNDb2xvciI6IiMxNDk4YTIiLCJwYXR0ZXJuRm91cnRoQ29sb3IiOiIjZmY4YzgwIiwiYXhpc1NlYXJjaCI6eyJtaW5pbXVtIjoxNiwia2luZHMiOjcsImRpcmVjdGlvbnMiOjd9LCJzZXF1ZW5jZVNlYXJjaCI6eyJlbmFibGVkIjpmYWxzZSwibW9kZSI6InJvdyIsImludmVyc2UiOnRydWUsInJldmVyc2UiOnRydWUsImhhbGYiOmZhbHNlLCJyb3dSZXZlcnNlTWFzayI6ZmFsc2UsInNraXBGaXJzdEJpdCI6dHJ1ZSwic2tpcFNwYWNlcyI6ZmFsc2UsImRlbnNlIjpmYWxzZSwiZXZlcnlGcmFtZSI6dHJ1ZSwicm93cyI6bnVsbH0sImFkamFjZW50RmlsbENvbG9yIjoiIzAwMDAwMCIsImFwZXhQYWludENvbG9yIjoiI2ZmMDAwMCIsImJpdFBhbGV0dGUiOlsiI2ZmZmZmZiIsIiMwMDAwMDAiXSwic2lkZUJpdFBhbGV0dGVzIjpbbnVsbCxudWxsXSwiYXJlYUZpbGxUaHJlc2hvbGQiOjUsImFyZWFGaWxsUGFsZXR0ZSI6InJhaW5ib3ciLCJob2xlQ291bnRMaW1pdCI6MywidHJhbnNpdGlvblBhbGV0dGUiOlsiI2E1NTM4MyIsIiNmZmUxODQiXSwicGF0dGVyblNraXBSb3dzIjozLCJ0cmFuc2l0aW9uTGV2ZWxzIjoxLCJjZWxsQ29udG91ckJpdHMiOjMsImNvbnRvdXJGaWxsQml0cyI6MywiY29udG91ckZpbGxDb2xvcnMiOjE1LCJjb250b3VyRmlsbE9ubHkiOmZhbHNlLCJjb250b3VyUGFsZXR0ZU9wZW4iOmZhbHNlLCJjb250b3VyUGFsZXR0ZSI6WyIjYTAwYzE4IiwiIzE1NzcyZCIsIiMxNzNmYWMiLCIjMjkyOTI5Il0sInNob3dEaWFnb25hbEZpbGwiOmZhbHNlLCJkaWFnb25hbFBhbGV0dGUiOlsiIzI0NjQ4MiIsIiM5OTYwMWIiXSwiZmllbGRCYWNrZ3JvdW5kIjoiZGVmYXVsdCIsInNob3dWZXJ0ZXhGbGFzaCI6ZmFsc2UsInNob3dWZXJ0ZXhPdXRsaW5lIjpmYWxzZSwiYWx0ZXJuYXRlUm93Q29sb3JzIjpmYWxzZSwiYWx0ZXJuYXRlRnJhY3RhbFRpZXJzIjpmYWxzZSwiZnJhY3RhbExvd2VyUmF0ZSI6eyJudW1lcmF0b3IiOjEsImRlbm9taW5hdG9yIjoxfSwiZnJhY3RhbE1pcnJvck1vZGUiOiJvZmYiLCJmcmFjdGFsTWlycm9yUnVsZSI6ImNvcHkiLCJzZWxlY3RlZEFzc2VtYmx5IjoiIiwic2hvd0Fzc2VtYmx5T25seSI6ZmFsc2UsInNpZGVBc3NlbWJseUNvbHVtbiI6dHJ1ZSwic2hvd0ZvdXJGcmFtZXMiOnRydWUsImNlbnRlclBpZWNlcyI6eyJjZW50ZXIiOiJjb3B5IiwidG9wIjoibWlycm9yIiwibGVmdCI6Im1pcnJvciIsInJpZ2h0IjoibWlycm9yIiwiYm90dG9tIjoibWlycm9yIn0sImNlbnRlckV4dGVuZGVkIjpmYWxzZSwiY2VudGVyTGV2ZWwiOjEsImNlbnRlckNvcm5lcnMiOmZhbHNlLCJjZW50ZXJTZWFtQ29sb3JzIjpmYWxzZSwic2hvd0NlbnRlckZyYW1lcyI6dHJ1ZSwic3Ryb2JlQml0cyI6ZmFsc2UsInN0cm9iZVBhaW50IjpmYWxzZSwic3Ryb2JlQXV0byI6dHJ1ZSwic3Ryb2JlTnVtZXJhdG9yIjozLCJzdHJvYmVEZW5vbWluYXRvciI6MSwiY29tYmluZWRWZXJ0ZXhSb3V0ZSI6ImN3UmhvbWIiLCJ0cmlhbmdsZUJlZm9yZUNsb2Nrd2lzZVJob21iIjpudWxsLCJhbGxvd1JlZHVjZWRab29tIjpmYWxzZSwicGxhaW5SZWR1Y2VkWm9vbSI6ZmFsc2UsImZpeGVkRXhhY3Rab29tIjpmYWxzZSwicGhhc2VGdWxsU2l6ZSI6ZmFsc2UsInNob3dPdmVydmlldyI6ZmFsc2UsInNob3dCaXREaWdpdHMiOmZhbHNlLCJzaG93Qml0Q29udG91cnMiOmZhbHNlLCJzaG93Q2VsbENvbnRvdXJzIjpmYWxzZSwic2hvd0NvbnRvdXJGaWxsIjpmYWxzZSwiZ2lmRnVsbEN5Y2xlIjpmYWxzZSwiZ2lmUmFuZ2UiOlswLDY0XSwidmlkZW9HdWlkZXMiOltdLCJnaWZDcm9wIjp7ImVuYWJsZWQiOmZhbHNlLCJsb2NrZWQiOmZhbHNlLCJhcmVhIjpudWxsLCJmb3JtYXQiOiIifSwiY29pbkdpZkNyb3AiOnsiZW5hYmxlZCI6ZmFsc2UsImxvY2tlZCI6ZmFsc2UsImFyZWEiOm51bGwsImZvcm1hdCI6IiJ9LCJ3cmFwIjpmYWxzZSwid3JhcFkiOmZhbHNlLCJqb2luTGVmdCI6ZmFsc2UsImpvaW5SaWdodCI6ZmFsc2UsInJldmVyc2VBdENvbnRhY3QiOmZhbHNlLCJtYXJrUmVwZWF0cyI6ZmFsc2UsInBhdHRlcm5Db2xvcnMiOmZhbHNlLCJwYXR0ZXJuT25seSI6ZmFsc2UsInBhdHRlcm5UcmFuc2l0aW9ucyI6ZmFsc2UsImxhcmdlQXJlYUZpbGwiOmZhbHNlLCJjb2xvckhvbGVDb3VudHMiOmZhbHNlLCJmaWxsSG9sZXMiOmZhbHNlLCJmaWxsQmV0d2VlbiI6ZmFsc2UsImZpbGxCZXR3ZWVuRm91ciI6ZmFsc2UsInNob3dGcmFtZUluZm8iOmZhbHNlLCJwYXR0ZXJuRXhjbHVkZVRvcCI6ZmFsc2UsInBhdHRlcm5TaWRlQ29sdW1ucyI6ZmFsc2UsImFkamFjZW50RmlsbCI6ZmFsc2UsImFwZXhQYWludCI6ZmFsc2UsInNlYXJjaEF4ZXMiOmZhbHNlLCJjb3JuZXJQaGFzZXMiOmZhbHNlLCJjb3JuZXJHcmlkIjpmYWxzZSwiY29ybmVyUmhvbWJzIjpmYWxzZSwiY29ybmVyUmhvbWJCbGVuZCI6Im9mZiIsImNvcm5lclRpcHNEb3duIjpmYWxzZSwiY291bnRlclN0ZXAiOmZhbHNlLCJzcXVhcmUiOmZhbHNlLCJjb2luU3F1YXJlIjpmYWxzZSwidHJpYW5nbGVPbmx5IjpmYWxzZSwidHJpYW5nbGVTaWRlIjoiYm90aCIsInNpbmdsZU1pZGRsZVJvdyI6dHJ1ZSwibG93ZXJQYWlyWG9yIjp0cnVlLCJ6ZXJvQm90dG9tVGlwIjpmYWxzZSwiYWx0ZXJuYXRlWG9yIjpmYWxzZSwiYnVpbGRNb2RlIjoieG9yIiwidmVydGV4Um91dGUiOiJvcmRpbmFyeSIsInZlcnRleEFudGlzdGVwIjpmYWxzZSwidmVydGV4Qm90aFNpZGVzIjpmYWxzZSwiZnJhY3RhbFVwcGVyIjpmYWxzZSwiZnJhY3RhbExvd2VyIjpmYWxzZSwiZnJhY3RhbFJob21icyI6ZmFsc2UsImZyYWN0YWxMZXZlbCI6MSwiZnJhY3RhbERvd25Nb2RlIjoib2ZmIiwiYnVpbGRBbmQiOmZhbHNlfSwiZnJhbWUiOjEwMjQsImxhcCI6MCwicm91dGVzIjpbW1swLGZhbHNlXV0sW1swLGZhbHNlXV0sW1swLGZhbHNlXV1dLCJjYW1lcmFzIjpbeyJ4IjoyMDU3LjUwMDA3NTM0MDI3MSwieSI6MTUwNy41MDAwNTUzMTMxMTA0LCJzY2FsZSI6bnVsbH0seyJ4IjoxMDIzLjUsInkiOjEwMjQsInNjYWxlIjpudWxsfV0sInNjcm9sbFRvcCI6bnVsbCwicGhhc2UiOnsiZmFjdG9yIjowLCJwYWdlIjoxfX0">Кадр 1024 в Маятнике</a>
+  </nav>
+  <h1>XOR-бинокль ЧБ</h1>
+  <p class="lead">Стык в один ряд. Два ромба идут навстречу, а сужение низа начинается сразу после последней широкой строки верха.</p>
+  <video controls preload="none" poster="figures/together-1024.png" aria-label="XOR-бинокль ЧБ · Стык в один ряд">
+    <source src="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-binokl-bw-single-2026-12-06/xor-binokl-bw-single-watch.mp4" type="video/mp4">
+  </video>
+  <p class="links">
+    <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/xor-binokl-bw-single-2026-12-06">MOV без потерь и остальные файлы выпуска</a>
+  </p>
+  <p class="notes">00:00 — всё поле и устройство стыка. 00:33 — низ, кадры 1–1024. 01:58 — низ, кадры 1025–2048. 03:24 — «Врата битпространства», верх, кадры 1024–2048. 04:52 — верх и низ вместе. 12 кадров в секунду.</p>
+
+  <section aria-labelledby="start">
+    <h2 id="start">От первого прохода к середине</h2>
+    <p>На кадре 0 поле пустое. Первый проход начинается в столбцах 1023 и 3071. Каждый следующий кадр левая вершина проходит на столбец вправо, а правая на столбец влево. Вверху новый вклад даёт XOR соседей из предыдущей строки, начиная с единицы в вершине. На кадре 512 вершины уже в столбцах 1534 и 2560.</p>
+    <div class="stages">
+      <figure><a href="figures/whole-1.png"><img src="figures/whole-1.png" loading="lazy" alt="Первый проход двух встречных ромбов"></a><figcaption>Кадр 1. Два начальных прохода.</figcaption></figure>
+      <figure><a href="figures/whole-512.png"><img src="figures/whole-512.png" loading="lazy" alt="Всё поле после 512 проходов"></a><figcaption>Кадр 512. Области, пройденные ветвями, подходят к центру.</figcaption></figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="seam">
+    <h2 id="seam">Что меняет «Стыкъ · 1 рядъ»</h2>
+    <p>Поле сжимается с 4095 × 2048 до 4095 × 2047. Последняя широкая строка верха остаётся на высоте <code>y = 1023</code>. В старом варианте у низа была ещё одна широкая строка <code>y = 1024</code>. В новом варианте на этой высоте сразу расположен первый узкий ряд. В обоих вариантах горизонтальный ход идёт навстречу без переноса через боковые края.</p>
+    <div class="stages">
+      <figure><a href="../figures/lower-rule.png"><img src="../figures/lower-rule.png" alt="Две широкие строки в прежней схеме"></a><figcaption>Два ряда на стыке. Широкая строка повторяется перед сужением.</figcaption></figure>
+      <figure><a href="figures/lower-rule.png"><img src="figures/lower-rule.png" alt="Из общего ряда сразу вычисляется узкий ряд"></a><figcaption>Один ряд на стыке. Низ читает пары сразу из широкой строки верха.</figcaption></figure>
+    </div>
+    <p class="law">В узком ряду под клеткой <code>x</code> вычисляется <code>верх[x−1] ⊕ верх[x+1]</code>. Вклад складывается по XOR с уже накопленным битом. У следующих узких рядов тот же оператор.</p>
+    <p>На кадре 1024 при сравнении низа по прежним координатам различается 594 941 клетка. После совмещения узких рядов все три состояния — пустая клетка, ноль и единица — совпадают. Верх совпадает напрямую. Такой же результат получился во всех 11 опорных кадрах от 1 до 2048. Причина в порядке расчёта. Даже в версии с двумя рядами первый узкий ряд берёт пары из основания верха. Широкий ряд, который раньше был между ними, дальше в расчёте не участвует. Поскольку оба варианта начинают с пустого поля, одинаковые входы на каждом проходе дают одинаковый результат в совмещённых строках.</p>
+  </section>
+
+  <section aria-labelledby="frame">
+    <h2 id="frame">Кадр 1024</h2>
+    <figure>
+      <a href="figures/together-1024.png"><img src="figures/together-1024.png" loading="lazy" alt="Верх, нижняя часть и общий ряд на кадре 1024"></a>
+      <figcaption>Верх и низ на одном кадре. Пунктиром отмечены границы центрального окна.</figcaption>
+    </figure>
+    <p>Прямоугольное окно возникает из накопления проходов. Пока вершины сближаются, нижний ряд радиуса <code>r</code> достраивается от обеих сторон. После <code>t</code> кадров между ними остаётся <code>max(0, 2(1025−t)−1−2r)</code> пустых клеток. Это нечётные ширины 1, 3, 5… от края незаполненного треугольника к нижней вершине. В сумме в окне остаётся <strong>(1025−t)²</strong> незаписанных клеток для кадров 2–1025.</p>
+    <table>
+      <thead><tr><th scope="col">Кадр</th><th scope="col">Незаписанные клетки</th><th scope="col">Единицы в окне</th></tr></thead>
+      <tbody>
+        <tr><td>512</td><td>263 169</td><td>980 308</td></tr>
+        <tr><td>1023</td><td>4</td><td>1 344 214</td></tr>
+        <tr><td>1024</td><td>1</td><td>1 344 242</td></tr>
+        <tr><td>1025</td><td>0</td><td>1 311 976</td></tr>
+      </tbody>
+    </table>
+    <p>На кадре 1024 единственная пустая клетка в окне — нижняя вершина <code>(2047, 2046)</code>. На следующем кадре обе ветви доходят до её столбца. Все единицы низа на кадре 1024 лежат внутри окна, и нижнее поле отражается относительно <code>x = 2047</code>. В этой палитре нули белые, а единицы чёрные. Белые боковые треугольники заполнены нулями. Убранный широкий ряд содержал 2048 единиц, по 512 вне окна слева и справа и 1024 внутри.</p>
+    <div class="stages">
+      <figure><a href="figures/lower-1024.png"><img src="figures/lower-1024.png" loading="lazy" alt="Центральное окно низа на кадре 1024"></a><figcaption>Кадр 1024. Вершины пока в столбцах 2046 и 2048.</figcaption></figure>
+      <figure><a href="figures/lower-1025.png"><img src="figures/lower-1025.png" loading="lazy" alt="То же центральное окно на кадре 1025"></a><figcaption>Кадр 1025. Обе вершины в столбце 2047.</figcaption></figure>
+    </div>
+    <p>В самом окне между кадрами 1023 и 1024 меняется 157 пикселей, при встрече на кадре 1025 — 194 387, на следующем шаге — 84. Встреча сильно меняет рисунок, хотя от края к краю окна остаётся заполнить только одну клетку.</p>
+    <p>Нижнее окно содержит 2047 × 1023 клеток поля, верхнее — 2047 × 1024. В RGB-мастере один бит занимает один пиксель. Чёрный столбец справа и чёрная строка внизу нижнего фрагмента дополняют видео до 2048 × 1024.</p>
+  </section>
+
+  <section aria-labelledby="period">
+    <h2 id="period">Двоичные масштабы и повтор движения</h2>
+    <p>На бесконечной строке, а также вдали от краёв поля, для XOR соседей действует <code>(L ⊕ R)^(2^k) = L^(2^k) ⊕ R^(2^k)</code>, где <code>L</code> и <code>R</code> сдвигают строку влево и вправо. Поэтому сдвиги на 2, 4, 8 и следующие степени двойки проявляются как масштабы рисунка. Один проход от вершины даёт треугольник Паскаля по модулю 2. В его строке 1023 на всех 1024 активных позициях стоят единицы, а пары соседних единиц в первом узком ряду дают нули. Движущиеся ветви читают также биты от предыдущих проходов.</p>
+    <p>В центральном окне кадра 1024 ни одна нижняя строка целиком не повторилась при сдвигах на 1, 2, 4, …, 1024 клетки. Двоичные масштабы видны в рисунке, а точный горизонтальный повтор строки в этих проверках отсутствует.</p>
+    <p>Между крайними положениями вершины 2048 шагов. Столько же требуется на обратный ход, поэтому период её движения равен <strong>4096 кадрам</strong>. На кадрах 2 и 4098 совпадают позиции и направления обеих ветвей, а накопленные биты различаются. Среди кадров 1–4098 не найдено совпадений хешей полного поля. Период накопленного поля за пределами этого диапазона остаётся открытым.</p>
+  </section>
+
+  <footer class="links">
+    <a href="scene.json">Настройки сцены</a>
+    <a href="results/seam-comparison.json">Сравнение двух вариантов по клеткам</a>
+    <a href="results/field-data.json">Положения вершин и хеши</a>
+    <a href="results/period-study.json">Измерения низа и проверка повторов</a>
+    <a href="results/video-verification.json">Проверка видео</a>
+    <a href="../README.md">Исходники и сборка</a>
+  </footer>
+</main>
+</body>
+</html>

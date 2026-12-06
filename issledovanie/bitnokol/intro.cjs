@@ -3,9 +3,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {createRequire} = require('node:module');
-const [, , runtime, folder] = process.argv;
+const [, , runtime, folder, variant] = process.argv;
 if (!runtime || !folder) throw Error('Usage: node intro.cjs RUNTIME RENDER_DIRECTORY');
 const {createCanvas, loadImage} = createRequire(path.resolve(runtime, 'package.json'))('@napi-rs/canvas');
+const singleSeam = variant === 'single';
 const width = 2048, height = 1024;
 const canvas = createCanvas(width, height), ctx = canvas.getContext('2d');
 const paper = '#eef7fa', muted = '#a1c1d4', blue = '#79bcd9';
@@ -59,10 +60,12 @@ function capsule(title, x, y, size = 42) {
 
 async function overview(frame, name) {
   const source = await loadImage(path.join(folder, 'full-' + frame + '.png'));
-  ctx.drawImage(source, (source.width - width) / 2, 0, width, height, 0, 0, width, height);
+  const fieldImageWidth = width + Number(singleSeam);
+  const fieldStart = Math.floor((source.width - fieldImageWidth) / 2);
+  ctx.drawImage(source, fieldStart, 0, fieldImageWidth, height, 0, 0, width, height);
   if (frame === 1) {
     capsule('XOR-бинокль ЧБ', 52, 914, 72);
-    text('Кадр 1', 79, 978, 36, muted);
+    text(singleSeam ? 'Стык в один ряд · кадр 1' : 'Кадр 1', 79, 978, 36, muted);
   } else {
     capsule('Всё поле · кадр ' + frame, 52, 965);
   }
@@ -79,7 +82,9 @@ async function labeledField() {
   const image = await loadImage(path.join(folder, 'full-1024.png'));
   const x = 72, y = 145, pictureWidth = 1504, pictureHeight = 752;
   const right = x + pictureWidth, seam = y + pictureHeight / 2;
-  ctx.drawImage(image, (image.width - 2048) / 2, 0, 2048, 1024, x, y, pictureWidth, pictureHeight);
+  const fieldImageWidth = width + Number(singleSeam);
+  const fieldStart = Math.floor((image.width - fieldImageWidth) / 2);
+  ctx.drawImage(image, fieldStart, 0, fieldImageWidth, height, x, y, pictureWidth, pictureHeight);
   ctx.strokeStyle = '#40617b';
   ctx.lineWidth = 2;
   ctx.strokeRect(x, y, pictureWidth, pictureHeight);
@@ -91,11 +96,11 @@ async function labeledField() {
   text('Врата битпространства', labelX, 439, 27, muted);
 
   line(right, seam, labelX - 14, seam);
-  text('Стык · 1023 / 1024', labelX, seam + 9, 28, blue);
+  text(singleSeam ? 'Стык · строка 1023' : 'Стык · 1023 / 1024', labelX, seam + 9, 28, blue);
 
   line(right, 698, labelX - 14, 698);
   text('Нижняя часть', labelX, 703, 39);
-  text('Строки 1024–2047', labelX, 758, 31, muted);
+  text(singleSeam ? 'Строки 1024–2046' : 'Строки 1024–2047', labelX, 758, 31, muted);
 
   const leftWindow = x + pictureWidth / 4, rightWindow = right - pictureWidth / 4;
   ctx.setLineDash([10, 9]);
@@ -141,32 +146,49 @@ async function render() {
   write('02-upper.png');
   scenes.push({name:'02-upper.png', count:72});
 
-  heading('Низ сужается от основания', 'Широкая строка копируется через середину. Дальше пары снова дают XOR.');
+  heading(singleSeam ? 'Стык в один ряд' : 'Низ сужается от основания',
+    singleSeam ? 'Первый узкий ряд сразу вычисляется из общей строки.' :
+      'Широкая строка копируется через середину. Дальше пары снова дают XOR.');
   const seam = [1,1,1,1,1];
   seam.forEach((value, i) => bit(value, 525 + i*245, 342));
-  line(110, 412, 1090, 412);
-  text('Основание верха', 114, 366, 31, muted);
-  text('Копия внизу', 114, 529, 31, muted);
-  seam.forEach((value, i) => bit(value, 525 + i*245, 512));
+  if (!singleSeam) line(110, 412, 1090, 412);
+  text(singleSeam ? 'Общий ряд' : 'Основание верха', 114, 366, 31, muted);
+  if (!singleSeam) {
+    text('Копия внизу', 114, 529, 31, muted);
+    seam.forEach((value, i) => bit(value, 525 + i*245, 512));
+  } else {
+    text('Первый узкий ряд', 114, 699, 31, muted);
+  }
+  const start = singleSeam ? 383 : 553;
   [0,0,0,0].forEach((value, i) => {
     const x = 647.5 + i*245;
-    line(x - 122.5, 553, x, 650, '#4a7894');
-    line(x + 122.5, 553, x, 650, '#4a7894');
+    line(x - 122.5, start, x, 650, '#4a7894');
+    line(x + 122.5, start, x, 650, '#4a7894');
     bit(value, x, 685);
   });
-  [0,0,0].forEach((value, i) => bit(value, 770 + i*245, 856));
+  [0,0,0].forEach((value, i) => {
+    const x = 770 + i * 245;
+    if (singleSeam) {
+      line(x - 122.5, 725, x, 821, '#4a7894');
+      line(x + 122.5, 725, x, 821, '#4a7894');
+    }
+    bit(value, x, 856);
+  });
+
   write('03-lower.png');
   scenes.push({name:'03-lower.png', count:72});
 
-  heading('Кадр 1024 · центральное окно', '1024 = 2¹⁰. XOR по соседям создаёт рисунок на двоичных масштабах.');
+  heading('Кадр 1024 · центральное окно',
+    singleSeam ? 'Две ветви почти заполнили окно. Внизу осталась одна пустая клетка.' :
+      '1024 = 2¹⁰. XOR по соседям создаёт рисунок на двоичных масштабах.');
   const tile = await loadImage(path.join(folder, 'lower-center-1024.png'));
   const plateWidth = 1366;
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(tile, 90, 259, plateWidth, 683);
-  text('2047 × 1024', 1500, 413, 65);
+  text(singleSeam ? '2047 × 1023' : '2047 × 1024', 1500, 413, 65);
   text('Биты в окне', 1505, 469, 36, muted);
-  text('Слева и справа', 1505, 615, 36, muted);
-  text('дальше не показываем', 1505, 670, 36, muted);
+  text(singleSeam ? 'Не записана клетка' : 'Слева и справа', 1505, 615, 36, muted);
+  text(singleSeam ? '(2047, 2046)' : 'дальше не показываем', 1505, 670, 36, muted);
   text('Встреча на кадре 1025', 1505, 805, 34, blue);
   write('04-window.png');
   scenes.push({name:'04-window.png', count:84});

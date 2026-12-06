@@ -7,14 +7,15 @@ const {createRequire} = require('node:module');
 const {once} = require('node:events');
 const {createHash} = require('node:crypto');
 
-const [, , runtime, outputDirectory, mode = 'probe', argument, color = 'gold'] = process.argv;
-if (!runtime || !outputDirectory || !['preview', 'probe', 'film', 'study'].includes(mode)) {
-  throw Error('Usage: node render.cjs RUNTIME OUTPUT preview [FRAME] [gold|cold] | probe | study [LAST] [gold|cold] | film [FFMPEG] [gold|cold]');
+const [, , runtime, outputDirectory, mode = 'probe', argument, color = 'gold', variant] = process.argv;
+if (!runtime || !outputDirectory || !['preview', 'probe', 'film', 'study', 'compare'].includes(mode)) {
+  throw Error('Usage: node render.cjs RUNTIME OUTPUT preview [FRAME] [gold|cold] | probe | study [LAST] [gold|cold] | film [FFMPEG] [gold|cold] [single] | compare [LAST]');
 }
 if (!['gold', 'cold'].includes(color)) throw Error('Use the gold or cold background.');
+const singleSeam = variant === 'single';
 const ffmpeg = mode === 'film' ? argument || 'ffmpeg' : 'ffmpeg';
 const previewFrame = mode === 'preview' && argument !== undefined ? Number(argument) : 1;
-const studyEnd = mode === 'study' && argument !== undefined ? Number(argument) : 4098;
+const studyEnd = ['study', 'compare'].includes(mode) && argument !== undefined ? Number(argument) : 4098;
 if (!Number.isSafeInteger(previewFrame) || previewFrame < 1 || previewFrame > 2048) {
   throw Error('Preview frame must be between 1 and 2048.');
 }
@@ -22,7 +23,10 @@ if (!Number.isSafeInteger(studyEnd) || studyEnd < 1 || studyEnd > 4098) throw Er
 const output = path.resolve(outputDirectory);
 fs.mkdirSync(output, {recursive:true});
 const root = path.resolve(__dirname, '../..');
-const scene = JSON.parse(fs.readFileSync(path.join(__dirname, 'scene.json'), 'utf8'));
+function readScene(single) {
+  return JSON.parse(fs.readFileSync(path.join(__dirname, single ? 'control/scene.json' : 'scene.json'), 'utf8'));
+}
+const scene = readScene(singleSeam);
 const engineCommit = '55e04ee590524c9c45e94186dfef80f064ba6498';
 const read = name => execFileSync('git', ['show', engineCommit + ':' + name],
   {cwd:root, encoding:'utf8', maxBuffer:16 * 1024 * 1024});
@@ -70,24 +74,24 @@ const scope = {
 const engine = read('mayatnik/mayatnik-rhomb-pendulum.js');
 const boundary = engine.indexOf('  const {zoomTo, zoomBy} = bindViewport(canvas');
 if (boundary < 0) throw Error('Missing render boundary in the pinned engine.');
-const model = new Function(...Object.keys(scope), 'return (\n' + engine.slice(0, boundary) + `
+const buildModel = new Function(...Object.keys(scope), 'return (\n' + engine.slice(0, boundary) + `
 {
   stop = fit = fitCoin = syncTransport = syncEdgeButtons = announcePosition = redraw = configureCycle = save = () => {};
   scene.settings.sequenceSearch.enabled = false;
   restore(scene.settings);
   reset({...scene, frame:0, routes:scene.routes.map(entries => new Map(entries))}, scene.version === 1);
   if (!isHorizontal() || horizontalMode() !== "inward" || isVertical() || upperTriangleOnly() ||
-      options.buildMode !== "xor" || !options.lowerPairXor || options.singleMiddleRow ||
-      options.square || options.joinLeft || options.joinRight || splitAxis("x") || usesVertexSides()) {
+      options.buildMode !== "xor" || !options.lowerPairXor ||
+      options.square || options.wrap || options.joinLeft || options.joinRight || splitAxis("x") || usesVertexSides()) {
     throw Error("The scene is not a pair of complete inward-moving XOR rhombs.");
   }
   const bounds = fullFieldBounds();
   const width = bounds.right - bounds.left;
   const height = bounds.bottom - bounds.top;
   syncPalette(getComputedStyle(root));
-  function raster(top, bottom) {
-    const width = field.W;
-    const crop = {...bounds, top, bottom};
+  function raster(top, bottom, left = bounds.left, right = bounds.right) {
+    const width = right - left;
+    const crop = {left, right, top, bottom};
     return exportFramePixels({width, height:bottom-top, x:-crop.left, y:-crop.top, scale:1,
       bounds:crop, flatSamples:createFlatSamples(width)});
   }
@@ -95,11 +99,12 @@ const model = new Function(...Object.keys(scope), 'return (\n' + engine.slice(0,
     while (frame < target) advanceFrame();
     if (frame !== target) throw Error("Frames must be advanced in order.");
     return {frame, branches:branches.map(({column,direction}) => ({column,direction})).reverse(),
-      upper:() => raster(0, depth), lower:() => raster(depth, height), full:() => raster(0, height),
+      raster, upper:() => raster(0, depth), lower:() => raster(depth, height), full:() => raster(0, height),
       bits:field.val};
   }};
 }
-})());`)(...Object.values(scope));
+})());`);
+const model = buildModel(...Object.values(scope));
 
 const width = model.width + model.width % 2;
 const height = model.depth + 112;
@@ -153,8 +158,9 @@ function fullFrame(state) {
 }
 function halfFrame(state, half) {
   paintBack();
-  rasterImage(state[half](), model.depth);
-  ctx.drawImage(inputCanvas, 0, 0, model.width, model.depth, 0, 0, model.width, model.depth);
+  const rows = half === 'upper' ? model.depth : model.height - model.depth;
+  rasterImage(state[half](), rows);
+  ctx.drawImage(inputCanvas, 0, 0, model.width, rows, 0, 0, model.width, rows);
   const title = half === 'upper' ? 'Верх · 1024–2048' : state.frame <= 1024 ? 'Низ · 1–1024' : 'Низ · 1025–2048';
   footer(title, 'Кадр ' + state.frame);
 }
@@ -171,22 +177,24 @@ function capture(state) {
 }
 function report() {
   writeJson('field-data.json', {engineCommit, startFrameInLink:scene.frame, bounds:model.bounds, depth:model.depth,
-    media:{width, height, fps, upper:[1024,2048], lower:[1,2048]}, timeline});
+    media:{width:filmWidth, height:filmHeight, fps, upper:[1024,2048], lower:[1,2048]}, timeline});
 }
 
 function studyLower(state) {
   const {width: stride, depth} = model;
   const left = depth, right = stride - depth;
-  const rows = new Uint32Array(depth);
+  const rows = new Uint32Array(model.height - depth);
   const columns = new Uint32Array(stride);
   let leftOnes = 0, rightOnes = 0, insideOnes = 0, mirrorMismatches = 0;
   let minOne = stride, maxOne = -1;
+  let insideEmpty = 0;
   const estimatedDyadicPeriods = [1,2,4,8,16,32,64,128,256,512,1024];
   const rowPeriods = Object.fromEntries(estimatedDyadicPeriods.map(period => [period, 0]));
-  for (let r = 0; r < depth; r++) {
+  for (let r = 0; r < rows.length; r++) {
     const start = (depth + r) * stride;
     for (let x = 0; x < stride; x++) {
       const bit = state.bits[start + x];
+      if (x >= left && x < right && bit < 0) insideEmpty++;
       if (bit === 1) {
         rows[r]++;
         columns[x]++;
@@ -205,20 +213,60 @@ function studyLower(state) {
     }
   }
   return {frame:state.frame, left, right, leftOnes, insideOnes, rightOnes, mirrorMismatches,
-    minOne, maxOne, rowPeriods, rows:[...rows], columns:[...columns]};
+    minOne, maxOne, insideEmpty, rowPeriods, rows:[...rows], columns:[...columns]};
+}
+
+// Draw the same native center window directly for the one-row variant.
+const filmWidth = singleSeam ? width - 2 * model.depth : width;
+const filmHeight = singleSeam ? model.depth : height;
+if (singleSeam && (model.width % 2 !== 1 || model.height !== 2 * model.depth - 1)) {
+  throw Error('The native crop requires a centered odd-width field with one seam row.');
+}
+const filmCanvas = singleSeam ? createCanvas(filmWidth, filmHeight) : outputCanvas;
+const filmContext = filmCanvas.getContext('2d');
+const filmRaster = singleSeam ? createCanvas(filmWidth - 1, filmHeight) : inputCanvas;
+const filmRasterContext = filmRaster.getContext('2d');
+const sampleHashes = {};
+
+function nativeHalf(state, half) {
+  const top = half === 'upper' ? 0 : model.depth;
+  const bottom = half === 'upper' ? model.depth : model.height;
+  const left = model.depth;
+  const rows = bottom - top;
+  filmContext.save();
+  filmContext.translate(-left, 0);
+  paintBack(filmContext);
+  filmContext.restore();
+  const pixels = state.raster(top, bottom, left, left + filmWidth - 1);
+  filmRasterContext.putImageData(new ImageData(pixels, filmWidth - 1, rows), 0, 0);
+  filmContext.drawImage(filmRaster, 0, 0, filmWidth - 1, rows, 0, 0, filmWidth - 1, rows);
+  filmContext.fillStyle = '#000';
+  filmContext.fillRect(filmWidth - 1, 0, 1, filmHeight);
+  filmContext.fillRect(0, rows, filmWidth, filmHeight - rows);
+}
+
+function rawRgbHash(rgba) {
+  const rgb = Buffer.allocUnsafe(rgba.length / 4 * 3);
+  for (let p = 0, i = 0; p < rgba.length; p += 4) {
+    rgb[i++] = rgba[p];
+    rgb[i++] = rgba[p + 1];
+    rgb[i++] = rgba[p + 2];
+  }
+  return createHash('sha256').update(rgb).digest('hex');
 }
 
 const ffmpegArgs = ['-hide_banner','-loglevel','error','-n','-f','rawvideo','-pixel_format','rgba',
-  '-video_size',width + 'x' + height,'-framerate',String(fps),'-i','pipe:0',
-  '-an','-c:v','png','-pix_fmt','rgb24','-compression_level','2','-threads','2','-movflags','+faststart'];
+  '-video_size',filmWidth + 'x' + filmHeight,'-framerate',String(fps),'-i','pipe:0',
+  '-an','-c:v','png','-pix_fmt','rgb24','-compression_level',singleSeam ? '3' : '2','-threads','2','-movflags','+faststart'];
 function encoder(filename) {
   const process = spawn(ffmpeg, [...ffmpegArgs, path.join(output, filename)], {stdio:['pipe','ignore','inherit']});
   const completed = once(process, 'close').then(([code]) => {
     if (code !== 0) throw Error(filename + ' exited with code ' + code);
   });
   completed.catch(noop);
-  return {async frame() {
-    const bytes = Buffer.from(ctx.getImageData(0, 0, width, height).data.buffer);
+  return {async frame(sample) {
+    const bytes = Buffer.from(filmContext.getImageData(0, 0, filmWidth, filmHeight).data.buffer);
+    if (sample) sampleHashes[sample] = rawRgbHash(bytes);
     await new Promise((resolve, reject) => process.stdin.write(bytes, error => error ? reject(error) : resolve()));
   }, async finish() {
     process.stdin.end();
@@ -226,7 +274,48 @@ function encoder(filename) {
   }, abort() {process.kill();}};
 }
 
+function compareSeams() {
+  const first = readScene(false), second = readScene(true);
+  const keys = new Set([...Object.keys(first.settings), ...Object.keys(second.settings)]);
+  const differences = [...keys].filter(key =>
+    JSON.stringify(first.settings[key]) !== JSON.stringify(second.settings[key]));
+  if (differences.length !== 1 || differences[0] !== 'singleMiddleRow') {
+    throw Error('The two scenes must differ only in seam size.');
+  }
+  const a = singleSeam ? buildModel(...Object.values({...scope, scene:first})) : model;
+  const b = singleSeam ? model : buildModel(...Object.values({...scope, scene:second}));
+  const stride = a.width, split = stride * a.depth;
+  if (b.width !== stride || a.height - b.height !== 1 || a.depth !== b.depth) {
+    throw Error('Unexpected geometry in the seam comparison.');
+  }
+  const results = [];
+  const probes = new Set([1, 2, 32, 200, 511, 512, 1023, 1024, 1025, 1026, studyEnd]);
+  for (let frame = 1; frame <= studyEnd; frame++) {
+    const oldState = a.frameAt(frame), newState = b.frameAt(frame);
+    if (!probes.has(frame)) continue;
+    const oldBits = Buffer.from(oldState.bits.buffer, oldState.bits.byteOffset, oldState.bits.byteLength);
+    const newBits = Buffer.from(newState.bits.buffer, newState.bits.byteOffset, newState.bits.byteLength);
+    const upperIdentical = oldBits.subarray(0, split).equals(newBits.subarray(0, split));
+    const shiftedLowerIdentical = oldBits.subarray(split + stride).equals(newBits.subarray(split));
+    const sameCoordinates = oldBits.subarray(split, oldBits.length - stride);
+    let lowerDifferencesAtSameCoordinates = 0;
+    for (let i = 0, pos = split; i < sameCoordinates.length; i++, pos++) {
+      if (sameCoordinates[i] !== newBits[pos]) lowerDifferencesAtSameCoordinates++;
+    }
+    results.push({frame, upperIdentical, shiftedLowerIdentical, lowerDifferencesAtSameCoordinates,
+      sameBranches:JSON.stringify(oldState.branches) === JSON.stringify(newState.branches)});
+    console.log('Compared', frame, '/', studyEnd);
+    writeJson('seam-comparison.json', {engineCommit, differences,
+      dimensions:{double:[stride, a.height], single:[stride, b.height]},
+      removedRow:a.depth, compared:results});
+  }
+}
+
 async function render() {
+  if (mode === 'compare') {
+    compareSeams();
+    return;
+  }
   if (mode === 'study') {
     const probes = new Set([1,2,3,200,511,512,513,1022,1023,1024,1025,1026,2047,2048,2049,2050,4096,4097,4098]);
     const lower = [];
@@ -240,8 +329,9 @@ async function render() {
         capture(state);
         if (frame <= 2048) lower.push(studyLower(state));
         if ([1023,1024,1025,1026,2048].includes(frame)) {
-          halfFrame(state, 'lower');
-          writePng('lower-' + frame + '.png');
+          if (singleSeam) nativeHalf(state, 'lower');
+          else halfFrame(state, 'lower');
+          writePng('lower-' + frame + '.png', singleSeam ? filmCanvas : outputCanvas);
         }
       }
       if ((frame % 256) === 0 || frame === studyEnd) {
@@ -294,15 +384,22 @@ async function render() {
         fullFrame(state);
         writePng('full-' + frame + '.png');
       }
-      halfFrame(state, 'lower');
-      await lower.frame();
+      if (singleSeam) nativeHalf(state, 'lower');
+      else halfFrame(state, 'lower');
+      if (singleSeam && [1023,1024,1025,1026].includes(frame)) {
+        writePng('lower-center-' + frame + '.png', filmCanvas);
+      }
+      await lower.frame(singleSeam && [200,1024,2048].includes(frame) ? 'lower-' + frame : undefined);
       if (frame >= 1024) {
-        halfFrame(state, 'upper');
-        await upper.frame();
+        if (singleSeam) nativeHalf(state, 'upper');
+        else halfFrame(state, 'upper');
+        if (singleSeam && frame === 1024) writePng('upper-center-1024.png', filmCanvas);
+        await upper.frame(singleSeam && [1024,2048].includes(frame) ? 'upper-' + frame : undefined);
       }
       if (frame % 128 === 0) console.log('Rendered', frame, '/', 2048);
     }
     await Promise.all([lower.finish(), upper.finish()]);
+    if (singleSeam) writeJson('native-frame-hashes.json', sampleHashes);
     report();
   } catch (error) {
     lower.abort();
