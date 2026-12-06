@@ -1,4 +1,4 @@
-/* Ромб · области одинаковых битов и пустоты v0.007 */
+/* Ромб · области одинаковых битов и пустоты v0.008 */
 (() => {
   'use strict';
   const palettes = {
@@ -161,8 +161,8 @@
     }
     return {update,clear,inherit};
   }
-  function emptyCellPainter(ArrayType, mark) {
-    let labels = new ArrayType(0), columns = new Int32Array(0), previous, result;
+  function emptyCellPainter(mark) {
+    let labels = new Int8Array(0), columns = new Int32Array(0), previous, result;
     function clear() { previous = result = null; }
     function update(field, frame, bounds, lap = 0, fourSides = false) {
       const {start, end, origin} = bounds, {W, H, val} = field;
@@ -171,7 +171,7 @@
       if (previous?.field === field && previous.val === val && previous.key === key) return result;
       if (!Number.isSafeInteger(count) || count < 0 || count > 0x7fffffff) throw new RangeError('Область слишком велика для разметки пустот.');
       clear();
-      if (labels.length < count) labels = new ArrayType(count);
+      if (labels.length < count) labels = new Int8Array(count);
       else labels.fill(0, 0, count);
       if (columns.length < stride) columns = new Int32Array(stride);
       for (let col = 0; col < stride; col++) columns[col] = ((start + col + origin) % W + W) % W;
@@ -193,38 +193,17 @@
   }
 
   function markHoles(labels, stride, height, bitAt) {
-    const count = stride * height;
-    // While exploring a component, each entry points to the next queued cell.
-    // Afterward the same entries hold its fill (1/2) or rejection (-1).
-    let tail, boundary;
-    function visit(index) {
-      if (labels[index]) return;
-      const bit = bitAt(index);
-      if (bit >= 0) {
-        boundary |= bit + 1;
-      } else {
-        labels[tail] = index + 1;
-        labels[index] = -1;
-        tail = index;
-      }
-    }
-    for (let head = 0; head < count; head++) {
-      if (labels[head] || bitAt(head) >= 0) continue;
-      labels[head] = -1;
-      tail = head;
-      boundary = 0;
-      for (let index = head; index >= 0; index = labels[index] - 1) {
-        const col = index % stride;
-        if (col > 0) visit(index - 1); else boundary |= 4;
-        if (col + 1 < stride) visit(index + 1); else boundary |= 4;
-        if (index >= stride) visit(index - stride); else boundary |= 4;
-        if (index + stride < count) visit(index + stride); else boundary |= 4;
-      }
-      const shade = boundary === 1 || boundary === 2 ? boundary : -1;
-      for (let index = head; index >= 0;) {
-        const next = labels[index] - 1;
-        labels[index] = shade;
-        index = next;
+    for (let row = 1; row + 1 < height; row++) {
+      for (let col = 1; col + 1 < stride; col++) {
+        const cell = row * stride + col;
+        if (bitAt(cell) >= 0) continue;
+        const above = cell - stride, below = cell + stride;
+        const bit = bitAt(above);
+        if (bit !== 0 && bit !== 1) continue;
+        if (bitAt(above - 1) !== bit || bitAt(above + 1) !== bit ||
+            bitAt(cell - 1) !== bit || bitAt(cell + 1) !== bit ||
+            bitAt(below - 1) !== bit || bitAt(below) !== bit || bitAt(below + 1) !== bit) continue;
+        labels[cell] = bit + 1;
       }
     }
   }
@@ -259,7 +238,7 @@
     for (let col = 0; col < stride; col++) scan(col, stride, height, markColumn);
   }
 
-  const createHoles = () => emptyCellPainter(Int32Array, markHoles);
-  const createSideGaps = () => emptyCellPainter(Int8Array, markSideGaps);
+  const createHoles = () => emptyCellPainter(markHoles);
+  const createSideGaps = () => emptyCellPainter(markSideGaps);
   window.MayatnikRhombAreaFill = {create, createHoles, createSideGaps, inks, palettes};
 })();
