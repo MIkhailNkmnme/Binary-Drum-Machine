@@ -413,7 +413,7 @@
   let manualAdjacentBase = null;
   let playDirection = 1;
   let pending = 0;
-  let manualStepPending = false;
+  let finishStepBeforePainting = false;
   let nextBatchAt = 0;
   let nextPaintAt = 0;
   let dirty = false;
@@ -2454,12 +2454,12 @@
     const count = stepCount();
     if (hubFour) {
       seek(Math.min(maxFrame, (seekTarget ?? frame) + count));
-      manualStepPending = pending !== 0;
+      finishStepBeforePainting = pending !== 0;
       return;
     }
     stop();
     pending = count;
-    manualStepPending = true;
+    finishStepBeforePainting = true;
     syncTransport();
     schedule();
   }
@@ -2470,7 +2470,7 @@
     const target = Math.max(0, position + completed - stepCount());
     const lap = cycle?.period ? Math.max(0, Math.floor((target - cycle.start) / cycle.period)) : 0;
     seek(target - (cycle?.period || 0) * lap, lap);
-    manualStepPending = pending !== 0;
+    finishStepBeforePainting = pending !== 0;
   }
 
   function chooseBuildMode(mode) {
@@ -7934,7 +7934,7 @@
     adjacentLoop = null;
     manualAdjacentBase = null;
     pending = 0;
-    manualStepPending = false;
+    finishStepBeforePainting = false;
     seekTarget = null;
     syncTransport();
   }
@@ -8002,7 +8002,7 @@
         }
       } while (pending && frame !== boundary && performance.now() < deadline);
       if (!pending) {
-        manualStepPending = false;
+        finishStepBeforePainting = false;
         seekTarget = null;
         nextBatchAt = now + delay;
       }
@@ -8019,7 +8019,7 @@
       }
     }
     const preparingHubScene = resumeHubScene && seekTarget !== null;
-    const waitingForStep = pending && (manualStepPending || adjacentLoop || manualAdjacentBase !== null || (hubFour && playing));
+    const waitingForStep = pending && (playing || finishStepBeforePainting || manualAdjacentBase !== null);
     // The picker commits on release; an open panel must not defer that repaint.
     if (!fieldResize && dirty && !preparingHubScene && !waitingForStep) {
       dirty = false;
@@ -8439,6 +8439,12 @@
     if (hubFour) return toggleHubPlayback(playDirection);
     if (!canAdvanceFrames()) return;
     if (frame === maxFrame && !playing && !pending) return;
+    if (playing && pending && !adjacentLoop) {
+      // Finish the current group of passes before presenting the paused frame.
+      playing = false;
+      finishStepBeforePainting = true;
+      return;
+    }
     if (playing || pending) {
       stop();
       announcePosition();
