@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Ромбовый Маятник на кадре 403. Как из поля XNOR получаются четыре фазы и почему центральный XOR совпадает с правым ромбом.">
-  <title>Два одинаковых ромба · Кадр 403 · Исследования Зеркалиуса</title>
+  <meta name="description" content="Пошаговое построение поля Ромбового Маятника. Первые линии из правого угла, обновление клетки по XNOR и кадры до 403.">
+  <title>Как строится поле Ромбового Маятника · Кадр 403 · Исследования Зеркалиуса</title>
   <style>
     :root {
       color-scheme: dark;
@@ -32,18 +32,38 @@
     .source-field img { background: var(--panel); }
     figcaption { margin-top: 7px; }
     .framed { border: 1px solid var(--line); }
-    .columns, .phase-labels { display: grid; gap: 2px; text-align: center; }
-    .columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .phase-labels { display: grid; gap: 2px; text-align: center; }
     .phase-labels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .columns span, .phase-labels span { padding: .5em .2em; background: var(--panel); font-size: .88rem; }
+    .phase-labels span { padding: .5em .2em; background: var(--panel); font-size: .88rem; }
     .stages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
     .stages h2 { font-size: 1.45rem; }
+    .gallery { display: grid; gap: 12px; }
+    .lines { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .frames { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .gallery figure { margin: 0; background: var(--panel); }
+    .gallery figcaption { padding: 0 10px 9px; }
+    .gallery img { background: var(--panel); }
+    .frame-label { display: block; color: var(--text); }
+    .cell-example, .single-rhomb { max-width: 512px; }
+    .cell-example table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; }
+    .cell-example th, .cell-example td { padding: .45em .15em; border: 1px solid var(--line); }
+    .cell-example th { background: var(--panel); font-size: .85em; }
+    .cell-example td { height: 60px; }
+    .cell-example .parent-bits { box-shadow: inset 0 0 0 2px #efbe73; }
+    .cell-example .target-bit { box-shadow: inset 0 0 0 2px var(--accent); }
+    .bit {
+      display: inline-grid; place-items: center; width: 1.3em; height: 1.3em;
+      border: 1px solid #95a3ad; border-radius: 2px; font: 700 1rem/1 ui-monospace, monospace;
+    }
+    .bit-zero { background: #fff; color: #000; }
+    .bit-one { background: #000; color: #fff; }
     code { padding: .1em .3em; background: var(--panel); }
     .identity { margin: 1em 0; padding: .8em 1em; border-left: 3px solid var(--accent); background: var(--panel); }
     footer { margin-top: 32px; padding-top: 14px; border-top: 1px solid var(--line); }
     @media (max-width: 680px) {
       .stages { grid-template-columns: minmax(0, 1fr); gap: 0; }
-      .columns span, .phase-labels span { font-size: .8rem; }
+      .lines, .frames { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .phase-labels span { font-size: .8rem; }
     }
   </style>
 </head>
@@ -56,17 +76,103 @@
 
   <header>
     <p class="facts"><time datetime="2026-12-06">6 декабря 2026</time> · Ромбовый Маятник · N = 1024</p>
-    <h1>Два одинаковых ромба</h1>
-    <p class="lead">На кадре 403 в режиме «Ромбы» видны две одинаковые фигуры. Правую собирают из двух фаз исходного поля. Средняя получается из побитового XOR левой и правой сборок. Левая сборка пуста, поэтому средняя совпадает с правой.</p>
+    <h1>Как строится поле Ромбового Маятника</h1>
+    <p class="lead">Стартуем в правом нижнем углу треугольника. Первый проход заполняет всю его решётку. Дальше проходы чередуются слева и справа, пересчитывая биты вплоть до кадра 403.</p>
   </header>
 
-  <figure>
-    <div class="framed">
-      <div class="columns"><span>Левый · пусто</span><span>Средний · XOR</span><span>Правый · фазы</span></div>
-      <a href="rhombs.png"><img src="rhombs.png" width="1540" height="1024" alt="Слева пустая область, в средней и правой колонках одинаковые чёрно-белые ромбы"></a>
+  <section aria-labelledby="first-pass">
+    <h2 id="first-pass">Первые линии из правого угла</h2>
+    <p>На пустом поле ставим 1 в клетку <code>(1022, 511)</code>. У координаты <code>y</code> ноль сверху. Следующая линия состоит из двух клеток, третья — из трёх. Граница разворачивается кверху и влево.</p>
+    <div class="gallery lines" aria-label="Четыре момента внутри первого прохода">
+      <figure class="framed">
+        <a href="construction/start-01.png"><img src="construction/start-01.png" alt="В правом нижнем углу поставлен первый бит" width="360" height="192"></a>
+        <figcaption><strong class="frame-label">1 линия</strong> Стартовый бит 1.</figcaption>
+      </figure>
+      <figure class="framed">
+        <a href="construction/start-02.png"><img src="construction/start-02.png" alt="Вокруг стартового бита построена линия из двух клеток" width="360" height="192"></a>
+        <figcaption><strong class="frame-label">2 линии</strong> От угла открываются две стороны роста.</figcaption>
+      </figure>
+      <figure class="framed">
+        <a href="construction/start-04.png"><img src="construction/start-04.png" alt="Треугольник из первых четырёх линий с белыми нулями между чёрными единицами" width="360" height="192"></a>
+        <figcaption><strong class="frame-label">4 линии</strong> Появляется рисунок из нулей и единиц.</figcaption>
+      </figure>
+      <figure class="framed">
+        <a href="construction/start-08.png"><img src="construction/start-08.png" alt="Восемь линий первого прохода в правом конце основания" width="360" height="192"></a>
+        <figcaption><strong class="frame-label">8 линий</strong> Каждый следующий слой длиннее на клетку.</figcaption>
+      </figure>
     </div>
-    <figcaption>Полная композиция кадра 403. Нажмите на изображение, чтобы открыть PNG в исходном размере.</figcaption>
-  </figure>
+    <p class="facts">На всех четырёх снимках один участок правого угла. Чёрное — 1, белое — 0, сине-серое — пустое место. Это моменты внутри кадра 1.</p>
+  </section>
+
+  <section aria-labelledby="cell">
+    <h2 id="cell">Что происходит с одной клеткой</h2>
+    <p>На кадре 2 проход начинается снизу слева. Разберём клетку <code>(3, 510)</code>. Она читает два бита со стороны стартового угла. Один сосед на той же строке, на две колонки левее. Второй на одну колонку левее и на строку ниже.</p>
+    <figure class="cell-example">
+      <table aria-label="Соседи и обновление клетки 3, 510 во втором проходе">
+        <thead>
+          <tr><th scope="col">Строка</th><th scope="col">x = 1</th><th scope="col">x = 2</th><th scope="col">x = 3</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">y = 510</th>
+            <td class="parent-bits"><span class="bit bit-one">1</span></td>
+            <td></td>
+            <td class="target-bit"><span class="bit bit-zero">0</span> → <span class="bit bit-one">1</span></td>
+          </tr>
+          <tr>
+            <th scope="row">y = 511</th>
+            <td></td>
+            <td class="parent-bits"><span class="bit bit-one">1</span></td>
+            <td></td>
+          </tr>
+        </tbody>
+      </table>
+      <figcaption>Янтарным отмечены два читаемых бита, голубым — клетка, которую пересчитываем. Значения взяты в момент записи внутри второго прохода.</figcaption>
+    </figure>
+    <p class="identity"><strong>Вклад соседей</strong> <code>1 XOR 1 = 0</code><br><strong>Обновление клетки</strong> <code>старый 0 XNOR вклад 0 = 1</code></p>
+    <p>На заранее пустой клетке вклад сразу становится битом. На записанной клетке он объединяется со старым битом через XNOR. При проходе справа два соседа берутся зеркально, со стороны правого угла.</p>
+  </section>
+
+  <section aria-labelledby="frames">
+    <h2 id="frames">Как меняется поле от кадра к кадру</h2>
+    <p>В первом кадре готова вся треугольная решётка из 131 328 клеток. На втором кадре проход стартует слева, на третьем — снова справа. На снимках видны только 512 строк, в которых записаны биты.</p>
+    <div class="gallery frames" aria-label="Шесть кадров одного построения">
+      <figure class="framed">
+        <a href="construction/field-0001.png"><img src="construction/field-0001.png" width="1023" height="512" alt="Поле в кадре 1 после первого прохода от правого угла" loading="lazy"></a>
+        <figcaption><strong class="frame-label">Кадр 1 · справа</strong> Заполняется весь треугольник.</figcaption>
+      </figure>
+      <figure class="framed">
+        <a href="construction/field-0002.png"><img src="construction/field-0002.png" width="1023" height="512" alt="Поле в кадре 2 после прохода от левого угла" loading="lazy"></a>
+        <figcaption><strong class="frame-label">Кадр 2 · слева</strong> Меняются 106 105 записанных битов.</figcaption>
+      </figure>
+      <figure class="framed">
+        <a href="construction/field-0003.png"><img src="construction/field-0003.png" width="1023" height="512" alt="Поле в кадре 3 после возвращения к правому углу" loading="lazy"></a>
+        <figcaption><strong class="frame-label">Кадр 3 · справа</strong> Меняются ещё 100 055 битов.</figcaption>
+      </figure>
+      <figure class="framed">
+        <a href="construction/field-0004.png"><img src="construction/field-0004.png" width="1023" height="512" alt="Рисунок поля в кадре 4 после второго левого прохода" loading="lazy"></a>
+        <figcaption><strong class="frame-label">Кадр 4 · слева</strong> Меняются 98 377 битов.</figcaption>
+      </figure>
+      <figure class="framed">
+        <a href="construction/field-0032.png"><img src="construction/field-0032.png" width="1023" height="512" alt="Тот же треугольник после 32 проходов" loading="lazy"></a>
+        <figcaption><strong class="frame-label">Кадр 32 · слева</strong> На поле уже 16 проходов с каждого угла.</figcaption>
+      </figure>
+      <figure class="framed">
+        <a href="construction/field-0403.png"><img src="construction/field-0403.png" width="1023" height="512" alt="Треугольник из присланной сцены на кадре 403" loading="lazy"></a>
+        <figcaption><strong class="frame-label">Кадр 403 · справа</strong> Поле из присланной сцены.</figcaption>
+      </figure>
+    </div>
+    <p class="facts">Нажмите на снимок, чтобы открыть его в масштабе 1:1. <a href="construction.json">Данные построения и проверки PNG</a></p>
+  </section>
+
+  <section aria-labelledby="view-phases">
+    <h2 id="view-phases">Один ромб из готового поля</h2>
+    <p>На кадре 403 биты есть в двух фазах. Из <code>(1,0)</code> берётся верхняя часть ромба. Фаза <code>(0,1)</code> поворачивается на 180° и становится нижней.</p>
+    <figure class="single-rhomb">
+      <a class="framed" href="construction/single-rhomb.png"><img src="construction/single-rhomb.png" width="512" height="1024" alt="Один ромб кадра 403, составленный из двух непустых фаз" loading="lazy"></a>
+      <figcaption>Ромб из двух фаз в масштабе 1:1.</figcaption>
+    </figure>
+  </section>
 
   <div class="stages">
     <section aria-labelledby="source">
@@ -94,18 +200,11 @@
   <section aria-labelledby="parity">
     <h2 id="parity">Почему две фазы пусты</h2>
     <p>Углы основания находятся в клетках <code>(0,511)</code> и <code>(1022,511)</code>. Сумма координат у обоих нечётная. При проходе шаг на две колонки вдоль строки или на одну клетку по диагонали сохраняет чётность суммы. Поэтому биты остаются в клетках с нечётным <code>x + y</code>, которые попадают в фазы <code>(1,0)</code> и <code>(0,1)</code>.</p>
-    <p>Проход ставит 1 в ещё пустом стартовом углу. Внутри треугольника вклад для клетки получается из XOR двух соседей в направлении этого угла. Один лежит в той же строке на две колонки ближе к углу, второй — на строку ниже и на одну колонку ближе. В пустую клетку вклад записывается сразу. Если клетка уже хранит бит, применяется <code>старый бит XNOR вклад</code>.</p>
   </section>
 
   <section aria-labelledby="assembly">
-    <h2 id="assembly">Как фазы складываются в ромбы</h2>
-    <ol>
-      <li>Для левого ромба сверху берётся <strong>(0,0)</strong>, снизу <strong>(1,1)</strong>. Обе выборки пусты.</li>
-      <li>Для правого ромба сверху берётся <strong>(1,0)</strong>, снизу <strong>(0,1)</strong>. Нижняя выборка поворачивается на 180° и ставится под верхней. То же правило поворота действует для левой пары.</li>
-      <li>Для среднего ромба движок сопоставляет позиции уже собранных боковых ромбов. Если в позиции есть бит только с одной стороны, пустая сторона в XOR даёт 0. Если обе стороны пусты, пустым остаётся и результат.</li>
-    </ol>
-    <p class="identity"><strong>В каждой занятой позиции среднего ромба</strong><br><code>0 XOR бит правого = бит правого</code></p>
-    <p>XNOR применяется при построении исходного поля. XOR применяется в режиме «Вид → Ромбы» для средней колонки.</p>
+    <h2 id="assembly">Почему здесь достаточно одного ромба</h2>
+    <p>В раскладке с тремя колонками слева стоят фазы <code>(0,0)</code> и <code>(1,1)</code>. Они пусты. Средняя колонка берёт XOR пустой стороны с готовым ромбом, поэтому повторяет его по правилу <code>0 XOR бит = бит</code>. Для этого построения показываем один ромб из двух непустых фаз.</p>
   </section>
 
   <section aria-labelledby="check">

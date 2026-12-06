@@ -1,0 +1,179 @@
+{
+  "engineCommit": "a94fae4b0993d3751f6346054ec0eeed00006ab8",
+  "fieldBounds": {
+    "left": 0,
+    "top": 0,
+    "right": 1023,
+    "bottom": 512
+  },
+  "closeup": {
+    "left": 1008,
+    "top": 504,
+    "right": 1023,
+    "bottom": 512,
+    "zoom": 24
+  },
+  "secondPassExample": {
+    "pass": 2,
+    "line": 3,
+    "target": {
+      "x": 3,
+      "y": 510
+    },
+    "parents": [
+      {
+        "x": 1,
+        "y": 510,
+        "value": 1
+      },
+      {
+        "x": 2,
+        "y": 511,
+        "value": 1
+      }
+    ],
+    "previous": 0,
+    "contribution": 0,
+    "result": 1,
+    "mode": "xnor"
+  },
+  "images": {
+    "construction/field-0001.png": {
+      "width": 1023,
+      "height": 512,
+      "sha256": "287ce08e195e3f3da809571becb448e7993b3e64170e2e4983cdfb93da9ecabe",
+      "frame": 1,
+      "cells": {
+        "zeros": 111645,
+        "ones": 19683,
+        "empty": 392448
+      }
+    },
+    "construction/field-0002.png": {
+      "width": 1023,
+      "height": 512,
+      "sha256": "b5b27af5f4b69b8bd8710f2b9f6b48636ac430050a7cb78ea765c219cba28ad4",
+      "frame": 2,
+      "cells": {
+        "zeros": 18660,
+        "ones": 112668,
+        "empty": 392448
+      },
+      "changedSince": {
+        "frame": 1,
+        "cells": 106105
+      }
+    },
+    "construction/field-0003.png": {
+      "width": 1023,
+      "height": 512,
+      "sha256": "92a20d4e1c8a621a71374ea3ff15b1c6827ce2f65ea0436e939ffa05e0f86a60",
+      "frame": 3,
+      "cells": {
+        "zeros": 112155,
+        "ones": 19173,
+        "empty": 392448
+      },
+      "changedSince": {
+        "frame": 2,
+        "cells": 100055
+      }
+    },
+    "construction/field-0004.png": {
+      "width": 1023,
+      "height": 512,
+      "sha256": "a61ab727f3a03d7c990c490b82403b9ae9ba8147d24ea488489994dbb90bfecd",
+      "frame": 4,
+      "cells": {
+        "zeros": 24710,
+        "ones": 106618,
+        "empty": 392448
+      },
+      "changedSince": {
+        "frame": 3,
+        "cells": 98377
+      }
+    },
+    "construction/field-0032.png": {
+      "width": 1023,
+      "height": 512,
+      "sha256": "c1aaf3259fdf35fa948baae8344a5dae9a84d56ce3d4e3bcf8d3d1bb75161874",
+      "frame": 32,
+      "cells": {
+        "zeros": 43298,
+        "ones": 88030,
+        "empty": 392448
+      },
+      "changedSince": {
+        "frame": 4,
+        "cells": 35790
+      }
+    },
+    "construction/field-0403.png": {
+      "width": 1023,
+      "height": 512,
+      "sha256": "c0feff12b6d485978a9d724203d927b1bb38f4ab9a162eea6952a3cd9e85f4aa",
+      "frame": 403,
+      "cells": {
+        "zeros": 81125,
+        "ones": 50203,
+        "empty": 392448
+      },
+      "changedSince": {
+        "frame": 32,
+        "cells": 68055
+      }
+    },
+    "construction/start-01.png": {
+      "width": 360,
+      "height": 192,
+      "sha256": "1d52df0538d0f7fbcddeac7fa6a422647b8690f3cc53223d4abe3648a1ec091d",
+      "line": 1,
+      "cells": {
+        "zeros": 0,
+        "ones": 1,
+        "empty": 119
+      }
+    },
+    "construction/start-02.png": {
+      "width": 360,
+      "height": 192,
+      "sha256": "9e83832a8278e0f3ef783f1f9647abbee6798ded8698820de7579d52da0c03af",
+      "line": 2,
+      "cells": {
+        "zeros": 0,
+        "ones": 3,
+        "empty": 117
+      }
+    },
+    "construction/start-04.png": {
+      "width": 360,
+      "height": 192,
+      "sha256": "30b43dd7fc2faaaf962cbad4c24c0c10dfa6ca0c3ec238a4028c92990c79e357",
+      "line": 4,
+      "cells": {
+        "zeros": 1,
+        "ones": 9,
+        "empty": 110
+      }
+    },
+    "construction/start-08.png": {
+      "width": 360,
+      "height": 192,
+      "sha256": "f0394fe4b1b43d77e18c8acc45ce689d72b0aef8685afcd1d051955034713daa",
+      "line": 8,
+      "cells": {
+        "zeros": 9,
+        "ones": 27,
+        "empty": 84
+      }
+    },
+    "construction/single-rhomb.png": {
+      "width": 512,
+      "height": 1024,
+      "sha256": "c99b6eb9437ec5e23352202edff66abb092b15c366eb4d7aa31d3e366b0f09a3",
+      "frame": 403,
+      "slotX": 1028
+    }
+  }
+}
