@@ -19,3 +19,7 @@ node tools/youtube/romb-center-4096-2026-12-06/render.cjs \
 ```
 
 В каждой папке результата запустить [score.py](../romb-center-4096-2026-12-06/score.py) для `score-features.json` и `score.wav`. Затем использовать [finish.py](../romb-red-xor-4096-2026-12-06/finish.py) с `--fps 2000/293` и своим `--slug`. Для мастеров проверяются все RGB-кадры, для версий YouTube время показа и декодирование.
+
+## Готовые файлы
+
+[Оба RGB-мастера и копии 2160p](https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-orange-xor-4096-2026-12-06) скачиваются целыми файлами. Контрольные суммы файлов подтверждены публичным API GitHub. В [results](results) находятся исходные признаки музыки, манифесты проверки и состояния 36 и 38 для обоих видов.

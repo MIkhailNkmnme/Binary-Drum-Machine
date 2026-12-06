@@ -1,0 +1,67 @@
+{
+  "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-orange-xor-4096-2026-12-06",
+  "target": "ee5ad269269a3e617b91a48b0a02403be1b3a75a",
+  "tag": "romb-orange-xor-4096-2026-12-06",
+  "films": {
+    "plain": {
+      "master": {
+        "file": "romb-orange-xor-even-0002-4096-rgb-lossless.mov",
+        "bytes": 597884345,
+        "digest": "sha256:50a2654fd264d6f701cddab8035f29e4034d5448f518dfecb4cedfe69867c872",
+        "multipart": false,
+        "parts": [
+          {
+            "file": "romb-orange-xor-even-0002-4096-rgb-lossless.mov",
+            "bytes": 597884345,
+            "digest": "sha256:50a2654fd264d6f701cddab8035f29e4034d5448f518dfecb4cedfe69867c872",
+            "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-orange-xor-4096-2026-12-06/romb-orange-xor-even-0002-4096-rgb-lossless.mov"
+          }
+        ]
+      },
+      "youtube": {
+        "file": "romb-orange-xor-even-0002-4096-4k.mp4",
+        "bytes": 439958416,
+        "digest": "sha256:488b96877d06508e6db1f6abc30cfc811bf830be3dfff0b6fa2b7299e1c95eb0",
+        "multipart": false,
+        "parts": [
+          {
+            "file": "romb-orange-xor-even-0002-4096-4k.mp4",
+            "bytes": 439958416,
+            "digest": "sha256:488b96877d06508e6db1f6abc30cfc811bf830be3dfff0b6fa2b7299e1c95eb0",
+            "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-orange-xor-4096-2026-12-06/romb-orange-xor-even-0002-4096-4k.mp4"
+          }
+        ]
+      }
+    },
+    "corners": {
+      "master": {
+        "file": "romb-orange-xor-corners-even-0002-4096-rgb-lossless.mov",
+        "bytes": 481237743,
+        "digest": "sha256:93641f9383111b2cf2ac8d6ae347e1ced86716ce6565ac17c3d68ce3dfe93bc6",
+        "multipart": false,
+        "parts": [
+          {
+            "file": "romb-orange-xor-corners-even-0002-4096-rgb-lossless.mov",
+            "bytes": 481237743,
+            "digest": "sha256:93641f9383111b2cf2ac8d6ae347e1ced86716ce6565ac17c3d68ce3dfe93bc6",
+            "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-orange-xor-4096-2026-12-06/romb-orange-xor-corners-even-0002-4096-rgb-lossless.mov"
+          }
+        ]
+      },
+      "youtube": {
+        "file": "romb-orange-xor-corners-even-0002-4096-2160p.mp4",
+        "bytes": 535456169,
+        "digest": "sha256:0fbdeb6e70946d76000c3c5a7d9510594f5877a032faf22dec4a6677c708e56f",
+        "multipart": false,
+        "parts": [
+          {
+            "file": "romb-orange-xor-corners-even-0002-4096-2160p.mp4",
+            "bytes": 535456169,
+            "digest": "sha256:0fbdeb6e70946d76000c3c5a7d9510594f5877a032faf22dec4a6677c708e56f",
+            "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-orange-xor-4096-2026-12-06/romb-orange-xor-corners-even-0002-4096-2160p.mp4"
+          }
+        ]
+      }
+    }
+  }
+}
