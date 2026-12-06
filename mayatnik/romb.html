@@ -450,11 +450,11 @@
     .romb-color-pair .romb-color-picker > .gz-half.gz-h1 {
       clip-path: polygon(1px 0, calc(100% - var(--gz-n)) 0, 100% 50%, calc(100% - var(--gz-n)) 100%, 9px 100%);
     }
-    #romb-adjacent-fill-controls > button {
+    .romb-toggle-color-pair > button {
       width:calc(100% + 4px); height:var(--gz-h);
       clip-path:polygon(0 50%,var(--gz-n) 0,calc(100% - 8px) 0,100% 100%,var(--gz-n) 100%);
     }
-    #romb-adjacent-fill-controls > .romb-color-picker { justify-self:end; }
+    .romb-toggle-color-pair > .romb-color-picker { justify-self:end; }
     .romb-color-swatch {
       display: inline-block; flex: 0 0 11px; width: 11px; height: 11px; box-sizing: border-box;
       border: 1px solid var(--muted); border-radius: 50%;
@@ -1817,7 +1817,7 @@
           <input id="romb-pattern-zero" type="hidden" value="#a55383">
 
         </div>
-        <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair" role="group" aria-label="Раскраска от верхнего бита">
+        <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair romb-toggle-color-pair" role="group" aria-label="Раскраска от верхнего бита">
           <button type="button" id="romb-apex-paint" class="gz-half gz-h0" aria-pressed="false"
             title="Передавать цвет от первого верхнего бита на один слой одинаковых соседей за кадр. Соприкосновение задаёт список «Область»."
             aria-label="Покадровая раскраска от верхнего бита"><span class="gz-nm">От врха</span></button>
@@ -1827,7 +1827,7 @@
           </details>
           <input id="romb-apex-paint-color" type="hidden" value="#ff0000">
         </div>
-        <div id="romb-adjacent-fill-controls" class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair" role="group" aria-label="Заливка неокрашенных соседей">
+        <div id="romb-adjacent-fill-controls" class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair romb-toggle-color-pair" role="group" aria-label="Заливка неокрашенных соседей">
           <button type="button" id="romb-adjacent-fill" class="gz-half gz-h0" aria-pressed="false"
             title="Залить неокрашенные области одинаковых битов, прилегающие к уже раскрашенным. Правило соприкосновения — в списке Область."
             aria-label="Заливка неокрашенных соседей"><span class="gz-nm">Соседи</span></button>
