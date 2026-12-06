@@ -6,7 +6,8 @@ const {createRequire} = require('node:module');
 const [, , runtime, folder, variant] = process.argv;
 if (!runtime || !folder) throw Error('Usage: node intro.cjs RUNTIME RENDER_DIRECTORY');
 const {createCanvas, loadImage} = createRequire(path.resolve(runtime, 'package.json'))('@napi-rs/canvas');
-const singleSeam = variant === 'single';
+const wide = variant === 'wide';
+const singleSeam = wide || variant === 'single';
 const width = 2048, height = 1024;
 const canvas = createCanvas(width, height), ctx = canvas.getContext('2d');
 const paper = '#eef7fa', muted = '#a1c1d4', blue = '#79bcd9';
@@ -65,7 +66,7 @@ async function overview(frame, name) {
   ctx.drawImage(source, fieldStart, 0, fieldImageWidth, height, 0, 0, width, height);
   if (frame === 1) {
     capsule('XOR-бинокль ЧБ', 52, 914, 72);
-    text(singleSeam ? 'Стык в один ряд · кадр 1' : 'Кадр 1', 79, 978, 36, muted);
+    text(wide ? '2N · стык в один ряд · кадр 1' : singleSeam ? 'Стык в один ряд · кадр 1' : 'Кадр 1', 79, 978, 36, muted);
   } else {
     capsule('Всё поле · кадр ' + frame, 52, 965);
   }
@@ -121,8 +122,11 @@ async function render() {
   }
 
   heading('Две вершины идут навстречу', 'За один кадр обе ветви сдвигаются на один столбец.');
-  const axes = [[280,1768], [530,1518], [841,1207], [1024,1024]];
-  [[1,'1023 и 3071'], [512,'1534 и 2560'], [1024,'2046 и 2048'], [1025,'2047']].forEach(([frame, columns], i) => {
+  const axes = [[280,1768], [530,1518], [841,1207], wide ? [1005,1043] : [1024,1024]];
+  const positions = wide
+    ? [[1, '1023 и 3072'], [512, '1534 и 2561'], [1024, '2046 и 2049'], [1025, '2047 и 2048']]
+    : [[1, '1023 и 3071'], [512, '1534 и 2560'], [1024, '2046 и 2048'], [1025, '2047']];
+  positions.forEach(([frame, columns], i) => {
     const y = 335 + i*167;
     line(245, y, 1803, y, '#395973');
     line(1024, y - 36, 1024, y + 36, '#395973');
@@ -179,17 +183,19 @@ async function render() {
   scenes.push({name:'03-lower.png', count:72});
 
   heading('Кадр 1024 · центральное окно',
-    singleSeam ? 'Две ветви почти заполнили окно. Внизу осталась одна пустая клетка.' :
+    wide ? 'Вершины ещё по разные стороны оси. В самом низу остались две клетки.' :
+      singleSeam ? 'Две ветви почти заполнили окно. Внизу осталась одна пустая клетка.' :
       '1024 = 2¹⁰. XOR по соседям создаёт рисунок на двоичных масштабах.');
   const tile = await loadImage(path.join(folder, 'lower-center-1024.png'));
   const plateWidth = 1366;
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(tile, 90, 259, plateWidth, 683);
-  text(singleSeam ? '2047 × 1023' : '2047 × 1024', 1500, 413, 65);
+  const cropSize = `${wide ? 2048 : 2047} × ${singleSeam ? 1023 : 1024}`;
+  text(cropSize, 1500, 413, 65);
   text('Биты в окне', 1505, 469, 36, muted);
-  text(singleSeam ? 'Не записана клетка' : 'Слева и справа', 1505, 615, 36, muted);
-  text(singleSeam ? '(2047, 2046)' : 'дальше не показываем', 1505, 670, 36, muted);
-  text('Встреча на кадре 1025', 1505, 805, 34, blue);
+  text(wide ? 'Нижние клетки' : singleSeam ? 'Не записана клетка' : 'Слева и справа', 1505, 615, 36, muted);
+  text(wide ? 'x = 2047 и 2048' : singleSeam ? '(2047, 2046)' : 'дальше не показываем', 1505, 670, 36, muted);
+  text(wide ? 'Смена сторон · кадр 1026' : 'Встреча на кадре 1025', 1505, 805, 34, blue);
   write('04-window.png');
   scenes.push({name:'04-window.png', count:84});
   fs.writeFileSync(path.join(folder, 'intro.json'), JSON.stringify(scenes, null, 2) + '\n');

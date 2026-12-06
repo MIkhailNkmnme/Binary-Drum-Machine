@@ -9,10 +9,11 @@ const {createHash} = require('node:crypto');
 
 const [, , runtime, outputDirectory, mode = 'probe', argument, color = 'gold', variant] = process.argv;
 if (!runtime || !outputDirectory || !['preview', 'probe', 'film', 'study', 'compare'].includes(mode)) {
-  throw Error('Usage: node render.cjs RUNTIME OUTPUT preview [FRAME] [gold|cold] | probe | study [LAST] [gold|cold] | film [FFMPEG] [gold|cold] [single] | compare [LAST]');
+  throw Error('Usage: node render.cjs RUNTIME OUTPUT preview [FRAME] [gold|cold] | probe | study [LAST] [gold|cold] | film [FFMPEG] [gold|cold] [single|wide] | compare [LAST]');
 }
 if (!['gold', 'cold'].includes(color)) throw Error('Use the gold or cold background.');
-const singleSeam = variant === 'single';
+const wide = variant === 'wide' || variant === 'wide-double';
+const singleSeam = variant === 'wide' || variant === 'single';
 const ffmpeg = mode === 'film' ? argument || 'ffmpeg' : 'ffmpeg';
 const previewFrame = mode === 'preview' && argument !== undefined ? Number(argument) : 1;
 const studyEnd = ['study', 'compare'].includes(mode) && argument !== undefined ? Number(argument) : 4098;
@@ -26,7 +27,9 @@ const root = path.resolve(__dirname, '../..');
 function readScene(single) {
   return JSON.parse(fs.readFileSync(path.join(__dirname, single ? 'control/scene.json' : 'scene.json'), 'utf8'));
 }
-const scene = readScene(singleSeam);
+const scene = wide
+  ? JSON.parse(fs.readFileSync(path.join(__dirname, singleSeam ? 'wide/scene.json' : 'scene-2n.json'), 'utf8'))
+  : readScene(singleSeam);
 const engineCommit = '55e04ee590524c9c45e94186dfef80f064ba6498';
 const read = name => execFileSync('git', ['show', engineCommit + ':' + name],
   {cwd:root, encoding:'utf8', maxBuffer:16 * 1024 * 1024});
@@ -217,14 +220,15 @@ function studyLower(state) {
 }
 
 // Draw the same native center window directly for the one-row variant.
-const filmWidth = singleSeam ? width - 2 * model.depth : width;
+const filmCellWidth = model.width - 2 * model.depth;
+const filmWidth = singleSeam ? filmCellWidth + filmCellWidth % 2 : width;
 const filmHeight = singleSeam ? model.depth : height;
-if (singleSeam && (model.width % 2 !== 1 || model.height !== 2 * model.depth - 1)) {
-  throw Error('The native crop requires a centered odd-width field with one seam row.');
+if (singleSeam && (model.width !== 4 * model.depth - Number(!wide) || model.height !== 2 * model.depth - 1)) {
+  throw Error('The native crop requires the expected field width and one seam row.');
 }
 const filmCanvas = singleSeam ? createCanvas(filmWidth, filmHeight) : outputCanvas;
 const filmContext = filmCanvas.getContext('2d');
-const filmRaster = singleSeam ? createCanvas(filmWidth - 1, filmHeight) : inputCanvas;
+const filmRaster = singleSeam ? createCanvas(filmCellWidth, filmHeight) : inputCanvas;
 const filmRasterContext = filmRaster.getContext('2d');
 const sampleHashes = {};
 
@@ -237,11 +241,11 @@ function nativeHalf(state, half) {
   filmContext.translate(-left, 0);
   paintBack(filmContext);
   filmContext.restore();
-  const pixels = state.raster(top, bottom, left, left + filmWidth - 1);
-  filmRasterContext.putImageData(new ImageData(pixels, filmWidth - 1, rows), 0, 0);
-  filmContext.drawImage(filmRaster, 0, 0, filmWidth - 1, rows, 0, 0, filmWidth - 1, rows);
+  const pixels = state.raster(top, bottom, left, left + filmCellWidth);
+  filmRasterContext.putImageData(new ImageData(pixels, filmCellWidth, rows), 0, 0);
+  filmContext.drawImage(filmRaster, 0, 0, filmCellWidth, rows, 0, 0, filmCellWidth, rows);
   filmContext.fillStyle = '#000';
-  filmContext.fillRect(filmWidth - 1, 0, 1, filmHeight);
+  filmContext.fillRect(filmCellWidth, 0, filmWidth - filmCellWidth, filmHeight);
   filmContext.fillRect(0, rows, filmWidth, filmHeight - rows);
 }
 

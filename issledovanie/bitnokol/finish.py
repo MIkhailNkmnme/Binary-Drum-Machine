@@ -22,8 +22,11 @@ def main():
     parser.add_argument('--ffprobe', default='ffprobe')
     parser.add_argument('--node', default='node')
     parser.add_argument('--runtime', required=True)
-    parser.add_argument('--single', action='store_true', help='Use native clips with a single seam row.')
+    variants = parser.add_mutually_exclusive_group()
+    variants.add_argument('--single', action='store_true', help='Use a single seam at width 2N−1.')
+    variants.add_argument('--wide', action='store_true', help='Use a single seam at width 2N.')
     args = parser.parse_args()
+    single_seam = args.single or args.wide
     folder = args.folder.resolve()
 
     def command(*items, capture=False):
@@ -55,23 +58,28 @@ def main():
 
     lower_source = 'lower-0001-2048.mov'
     upper_source = 'upper-1024-2048.mov'
-    lower = lower_source if args.single else 'xor-binokl-bw-lower-work.mov'
-    upper = upper_source if args.single else 'vrata-bitprostranstva-1024-2048.mov'
-    stem = 'xor-binokl-bw-single' if args.single else 'xor-binokl-bw'
+    lower = lower_source if single_seam else 'xor-binokl-bw-lower-work.mov'
+    upper = upper_source if single_seam else 'vrata-bitprostranstva-1024-2048.mov'
+    stem = 'xor-binokl-bw'
+    if args.wide:
+        stem += '-2n'
+    elif single_seam:
+        stem += '-single'
     master = stem + '-rgb.mov'
     watch = stem + '-watch.mp4'
 
-    if not args.single:
+    if not single_seam:
         ffmpeg('-y', '-i', 'study/lower-1024.png', '-vf', CROP, '-frames:v', '1', 'lower-center-1024.png')
         ffmpeg('-y', '-i', upper_source, '-vf', CROP, '-frames:v', '1', 'upper-center-1024.png')
+    variant = 'wide' if args.wide else 'single' if single_seam else None
     command(args.node, str(Path(__file__).with_name('intro.cjs').resolve()), args.runtime, str(folder),
-            *(['single'] if args.single else []))
+            *([variant] if variant else []))
     intro_items = json.loads((folder / 'intro.json').read_text())
     intro_frames = sum(item['count'] for item in intro_items)
     (folder / 'intro.ffconcat').write_text('ffconcat version 1.0\n' + ''.join(
         f"file '{item['name']}'\n" * item['count'] for item in intro_items))
 
-    if not args.single:
+    if not single_seam:
         with ThreadPoolExecutor(max_workers=2) as pool:
             cropped_lower = pool.submit(crop, lower_source, lower, 'XOR-бинокль ЧБ')
             cropped_upper = pool.submit(crop, upper_source, upper, 'Врата битпространства')
@@ -94,21 +102,25 @@ def main():
     breaks = [(0, 'Всё поле и правило XOR'), (intro_frames, 'Низ · кадры 1–1024'),
               (intro_frames + 1024, 'Низ · кадры 1025–2048'),
               (intro_frames + 2048, 'Врата битпространства · кадры 1024–2048')]
-    if args.single:
+    if single_seam:
         breaks.append((total, 'Верх и низ вместе'))
         total += 72
         ffmpeg('-n', '-loop', '1', '-framerate', str(FPS), '-i', 'together-1024.png',
                '-frames:v', '72', *MOV, 'together.mov')
         packet_count('together.mov', 72)
     ends = [start for start, _ in breaks[1:]] + [total]
-    title = 'XOR-бинокль ЧБ · Стык в один ряд' if args.single else 'XOR-бинокль ЧБ'
+    title = 'XOR-бинокль ЧБ'
+    if single_seam:
+        title += ' · Стык в один ряд'
+    if args.wide:
+        title += ' · 2N'
     meta = f';FFMETADATA1\ntitle={title}\n' + ''.join(
         f'[CHAPTER]\nTIMEBASE=1/{FPS}\nSTART={start}\nEND={end}\ntitle={title}\n'
         for (start, title), end in zip(breaks, ends))
     (folder / 'chapters.ffmetadata').write_text(meta)
     (folder / 'master.ffconcat').write_text("ffconcat version 1.0\nfile 'intro.mov'\n"
                                             f"file '{lower}'\nfile 'part-two-title.mov'\nfile '{upper}'\n"
-                                            + ("file 'together.mov'\n" if args.single else ''))
+                                            + ("file 'together.mov'\n" if single_seam else ''))
     ffmpeg('-n', '-f', 'concat', '-safe', '1', '-i', 'master.ffconcat', '-i', 'chapters.ffmetadata',
            '-map_metadata', '1', '-map_chapters', '1', '-map', '0:v', '-c', 'copy',
            '-movflags', '+faststart', master)
@@ -127,7 +139,7 @@ def main():
         return sha256(payload).hexdigest()
 
     comparisons = {}
-    expected = json.loads((folder / 'native-frame-hashes.json').read_text()) if args.single else {}
+    expected = json.loads((folder / 'native-frame-hashes.json').read_text()) if single_seam else {}
     upper_start = intro_frames + 2048 + title_frames
     for name, index, source, source_index in [
         ('lower-200', intro_frames + 199, lower_source, 199),
@@ -137,10 +149,10 @@ def main():
         ('upper-2048', upper_start + 1024, upper_source, 1024),
     ]:
         digest = pixel_hash(master, index)
-        source_digest = expected[name] if args.single else pixel_hash(source, source_index, crop_video=True)
+        source_digest = expected[name] if single_seam else pixel_hash(source, source_index, crop_video=True)
         assert digest == source_digest, name
         comparisons[name] = digest
-    if args.single:
+    if single_seam:
         overview_hash = pixel_hash(master, total - 1)
         assert overview_hash == pixel_hash('together-1024.png', 0)
         comparisons['together-1024'] = overview_hash
@@ -151,8 +163,8 @@ def main():
     watch_result = packet_count(watch, total)
     report = {'intro_frames': intro_frames, 'part_two_title_frames': title_frames,
               'total_frames': total, 'fps': FPS, 'chapters': breaks,
-              'crop': {'x': [1024, 3071], 'lower_y': [1024, 2047 if args.single else 2048], 'upper_y': [0, 1024],
-                       'right_padding': 1, 'lower_bottom_padding': int(args.single), 'endpoints': 'exclusive'},
+              'crop': {'x': [1024, 3072 if args.wide else 3071], 'lower_y': [1024, 2047 if single_seam else 2048], 'upper_y': [0, 1024],
+                       'right_padding': int(not args.wide), 'lower_bottom_padding': int(single_seam), 'endpoints': 'exclusive'},
               'exact_rgb_checks': comparisons, 'master': master_result,
               'upper': upper_result, 'watch': watch_result, 'audio': 'none'}
     (folder / 'video-verification.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')

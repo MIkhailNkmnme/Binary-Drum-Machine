@@ -38,3 +38,16 @@ python3 issledovanie/bitnokol/finish.py "$output" --runtime "$runtime" --single
 в нижней части, включая пустые клетки, нули и единицы как три разных состояния.
 `finish.py --single` использует нативный кроп, проверяет RGB кадры, добавляет подписанное
 изображение обеих частей и собирает веб-версию. Ролик без звуковой дорожки.
+
+
+## Стык в один ряд, поле 2N
+
+Сценарий `wide/scene.json` увеличивает ширину до 4096. Стык по-прежнему состоит
+из одной общей строки. В движущихся частях используется вся ширина окна в
+2048 бит, а в нижнем фрагменте кадр дополняется одной чёрной строкой до высоты 1024. В остальном порядок глав и частота совпадают с предыдущим роликом.
+
+```sh
+node issledovanie/bitnokol/render.cjs "$runtime" "$output" film ffmpeg cold wide
+node issledovanie/bitnokol/render.cjs "$runtime" "$output/study" study 1026 cold wide
+python3 issledovanie/bitnokol/finish.py "$output" --runtime "$runtime" --wide
+```
