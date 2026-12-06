@@ -1,0 +1,23 @@
+{
+  "id": "QC0W_YN8WrM",
+  "url": "https://youtu.be/QC0W_YN8WrM",
+  "channelId": "UCfSuKG2l-kwR5faL9TsStyg",
+  "title": "XOR-бинокль ЧБ · 2N · Стык в один ряд",
+  "privacy": "public",
+  "uploadStatus": "processed",
+  "processingStatus": "succeeded",
+  "duration": "PT4M59S",
+  "fileName": null,
+  "fileSize": "319059412",
+  "videoStreams": [
+    {
+      "widthPixels": 2048,
+      "heightPixels": 1024,
+      "frameRateFps": 12,
+      "aspectRatio": 2,
+      "codec": "h264",
+      "bitrateBps": "456622"
+    }
+  ],
+  "checkedUtc": "2026-12-06T17:18:54Z"
+}
