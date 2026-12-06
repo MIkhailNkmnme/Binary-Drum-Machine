@@ -3,5 +3,5 @@
 В ролике 3072 кадра, 12 кадров/с, 4:16. Кадр 3073 повторяет кадр 1 по битам и следующему направлению. Запись без звука.
 
 Ромбовый Маятник: https://1001100.online/mayatnik/romb.html
-Исследования Зеркалиуса: https://1001100.online/issledovanie/
+Исследования Зеркалиуса: https://1001100.online/issledovanie/Zerkalius-issledovanie.html
 Исходный MOV с точными RGB-кадрами: https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-xnor-lower-3072-2026-12-06
