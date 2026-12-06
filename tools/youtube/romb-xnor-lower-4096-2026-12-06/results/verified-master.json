@@ -1,0 +1,59 @@
+{
+  "engineCommit": "af12a835a9058d026bdd6f68224b8c218f9111c4",
+  "firstFrame": 1,
+  "lastFrame": 3072,
+  "fps": 12,
+  "width": 2057,
+  "height": 1024,
+  "bounds": {
+    "left": 511,
+    "right": 2560,
+    "top": 0,
+    "bottom": 1024
+  },
+  "mainLeft": 4,
+  "phases": [
+    {
+      "phase": [
+        1,
+        0
+      ],
+      "left": 0,
+      "top": 0,
+      "width": 1025,
+      "height": 512,
+      "rotation": 180
+    },
+    {
+      "phase": [
+        0,
+        1
+      ],
+      "left": 1032,
+      "top": 0,
+      "width": 1024,
+      "height": 512,
+      "rotation": 180
+    }
+  ],
+  "stockReferenceFrames": [
+    1,
+    15,
+    512,
+    1500,
+    2048,
+    3072
+  ],
+  "pixelFormat": "rgb24",
+  "codec": "png",
+  "background": "radial-gradient(ellipse at center, #094051, #0b1620 90%)",
+  "frames": 3072,
+  "duration": "256",
+  "seconds": 256.0,
+  "audio": false,
+  "sha256": "762889fc0b562660088183f5269a56c3cd811f477d72df686c5164201ff4864e",
+  "bytes": 1633686829,
+  "rgbFramesVerified": 3072,
+  "previewFrame": 15,
+  "previewRgbSha256": "633a28da3df12ed57effc45d2fbb885894211290fd51b5c546c920e126089634"
+}

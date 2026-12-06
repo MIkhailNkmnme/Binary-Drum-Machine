@@ -9,13 +9,14 @@ const {pipeline} = require('node:stream/promises');
 
 const [, , runtime, output, mode = "preview", ffmpeg = "ffmpeg", end = "4096"] = process.argv;
 const lastFrame = Number(end);
-if (!runtime || !output || !["preview", "film", "scan"].includes(mode) ||
+if (!runtime || !output || !["preview", "film", "scan", "law"].includes(mode) ||
     !Number.isInteger(lastFrame) || lastFrame < 1 || lastFrame > 4096) {
-  throw new Error("Use node render.cjs RUNTIME OUTPUT preview|film|scan [FFMPEG] [LAST_FRAME].");
+  throw new Error("Use node render.cjs RUNTIME OUTPUT preview|film|scan|law [FFMPEG] [LAST_FRAME].");
 }
 fs.mkdirSync(output, {recursive:true});
 const root = path.resolve(__dirname, "../../..");
 const scene = JSON.parse(fs.readFileSync(path.join(__dirname, "scene.json"), "utf8"));
+const buildMode = scene.settings.buildMode;
 const deps = createRequire(path.resolve(runtime, 'package.json'));
 const {JSDOM, VirtualConsole} = deps('jsdom');
 const {createCanvas, ImageData, Path2D} = deps('@napi-rs/canvas');
@@ -50,7 +51,7 @@ for (const file of ['mayatnik-rhomb-color-presets.js', 'mayatnik-rhomb-area-fill
 
 const noop = () => {};
 const scope = {
-  window, document, scene, ImageData, Path2D, URLSearchParams, URL,
+  window, document, scene, buildMode, ImageData, Path2D, URLSearchParams, URL,
   MAYATNIK: moduleExports('mayatnik-core.js'), MayatnikEdgeFlow: moduleExports('mayatnik-edge-flow.js'),
   location: window.location, localStorage: window.localStorage, sessionStorage: window.sessionStorage,
   getComputedStyle: element => ({getPropertyValue: name => element.style.getPropertyValue(name) || cssColors[name] || ''}),
@@ -72,7 +73,7 @@ const movieModel = `
       options.fillHoles || options.fillBetweenFour || options.square || options.cornerPhases ||
       options.markRepeats || options.patternColors || options.largeAreaFill || options.adjacentFill ||
       showDiagonalFill || showContourFill || showBitContours || showCellContours || alternateRowColors ||
-      options.buildMode !== "xnor") {
+      options.buildMode !== buildMode) {
     throw new Error("The supplied scene no longer matches the fixed native video bounds.");
   }
   const center = horizontalCenter();
@@ -261,13 +262,92 @@ function scanRepeats() {
     }
   }
   fs.writeFileSync(path.join(output, "repeat-scan.json"), JSON.stringify({
-    engineCommit, firstFrame:0, lastFrame:4096, distinctFields:images.size, distinctStates:states.size,
+    engineCommit, buildMode, firstFrame:0, lastFrame:4096, distinctFields:images.size, distinctStates:states.size,
     identicalFrames, repeatedStates
   }, null, 2) + "\n");
   console.error("Repeat scan complete: " + images.size + " different fields; " +
     repeatedStates.length + " exact state repeats.");
 }
 
+function checkLaw() {
+  const reference = JSON.parse(fs.readFileSync(path.join(__dirname, "repeat-scan.json"), "utf8"));
+  const first = reference.repeatedStates[0];
+  if (reference.engineCommit !== engineCommit || first.first !== 1 || first.period !== 3072) {
+    throw new Error("The cycle report and model do not agree.");
+  }
+  const period = first.period / 2, factorPower = period / 3;
+  const initial = fieldMovie.state(1);
+  const initialHash = createHash("sha256").update(initial.bits).digest("hex");
+  const positions = [];
+  for (let index = 0; index < initial.bits.length; index++) {
+    if (initial.bits[index] >= 0) positions.push(index);
+  }
+  // One last bit equal to 1 turns the affine field operator into a linear one.
+  const words = Math.ceil((positions.length + 1) / 32);
+  const orbit = new Uint32Array(period * words);
+  for (let step = 0; step < period; step++) {
+    const {bits, phase} = fieldMovie.state(1 + 2 * step);
+    if (phase !== initial.phase) throw new Error("The next vertex has changed.");
+    let cell = 0;
+    for (let index = 0; index < bits.length; index++) {
+      const bit = bits[index];
+      if (bit < 0) continue;
+      if (positions[cell] !== index) throw new Error("The occupied lattice changed.");
+      if (bit === 1) orbit[step * words + (cell >>> 5)] |= 1 << (cell & 31);
+      cell++;
+    }
+    if (cell !== positions.length) throw new Error("The occupied lattice changed.");
+    orbit[step * words + (cell >>> 5)] |= 1 << (cell & 31);
+    if (step % 256 === 0) console.error("Operator states " + step + "/" + period);
+  }
+  const closed = fieldMovie.state(first.repeated);
+  if (closed.phase !== initial.phase || createHash("sha256").update(closed.bits).digest("hex") !== initialHash) {
+    throw new Error("The orbit failed to return to its first state.");
+  }
+
+  function annihilates(linearPower, quadraticPower) {
+    let coefficients = 1n;
+    // In GF(2), squaring only doubles the positions of nonzero terms.
+    for (let power = 1n; linearPower; power *= 2n, linearPower >>>= 1) {
+      if (linearPower & 1) coefficients ^= coefficients << power;
+    }
+    for (let power = 1n; quadraticPower; power *= 2n, quadraticPower >>>= 1) {
+      if (quadraticPower & 1) coefficients = coefficients ^ (coefficients << power) ^ (coefficients << (2n * power));
+    }
+    const remainder = new Uint32Array(words);
+    for (let exponent = 0; coefficients; exponent++, coefficients >>= 1n) {
+      if (!(coefficients & 1n)) continue;
+      const offset = (exponent % period) * words;
+      for (let word = 0; word < words; word++) remainder[word] ^= orbit[offset + word];
+    }
+    return remainder.every(word => word === 0);
+  }
+
+  function firstZero(test) {
+    let left = 0, right = factorPower;
+    while (left < right) {
+      const middle = Math.floor((left + right) / 2);
+      if (test(middle)) right = middle;
+      else left = middle + 1;
+    }
+    return left;
+  }
+
+  if (!annihilates(factorPower, factorPower)) throw new Error("The period polynomial failed.");
+  const linearPower = firstZero(power => annihilates(power, factorPower));
+  const quadraticPower = firstZero(power => annihilates(factorPower, power));
+  if (!annihilates(linearPower, quadraticPower) ||
+      (linearPower > 0 && annihilates(linearPower - 1, quadraticPower)) ||
+      (quadraticPower > 0 && annihilates(linearPower, quadraticPower - 1))) {
+    throw new Error("The proposed minimal polynomial failed.");
+  }
+  const report = {engineCommit, initialFrame:1, passPeriod:first.period, twoPassPeriod:period,
+    occupiedCells:positions.length, linearPower, quadraticPower};
+  fs.writeFileSync(path.join(output, "operator-law.json"), JSON.stringify(report, null, 2) + "\n");
+  console.error(JSON.stringify(report));
+}
+
 if (mode === "scan") scanRepeats();
+else if (mode === "law") checkLaw();
 else if (mode === "preview") writePreview();
 else writeFilm().catch(error => { console.error(error); process.exitCode = 1; });

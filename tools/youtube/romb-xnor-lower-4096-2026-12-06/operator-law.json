@@ -1,0 +1,9 @@
+{
+  "engineCommit": "af12a835a9058d026bdd6f68224b8c218f9111c4",
+  "initialFrame": 1,
+  "passPeriod": 3072,
+  "twoPassPeriod": 1536,
+  "occupiedCells": 525824,
+  "linearPower": 1,
+  "quadraticPower": 512
+}
