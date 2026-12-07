@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.305</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.306</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -560,9 +560,9 @@
     #romb-field-background [data-romb-background="white"] .romb-color-swatch { background-color: #fff; }
     #romb-field-background [data-romb-background="default"] .romb-color-swatch { background:radial-gradient(ellipse at center,#094051,#0b1620 90%); }
     #romb-field-background [data-romb-background="black"] .romb-color-swatch { background-color: #000; }
-    #romb-field-background { grid-template-columns:repeat(3,minmax(0,1fr)); }
-    #romb-field-background > .gz-half:first-child { width:calc(100% + 4px); justify-self:start; clip-path:polygon(0 50%,var(--gz-n) 0,calc(100% - 8px) 0,100% 100%,var(--gz-n) 100%); }
-    #romb-field-background > .gz-half:last-child { width:calc(100% + 4px); justify-self:end; clip-path:polygon(0 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,8px 100%); }
+    :is(#romb-field-background,#romb-phase-rhomb-controls) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    :is(#romb-field-background,#romb-phase-rhomb-controls) > .gz-half:first-child { width:calc(100% + 4px); justify-self:start; clip-path:polygon(0 50%,var(--gz-n) 0,calc(100% - 8px) 0,100% 100%,var(--gz-n) 100%); }
+    :is(#romb-field-background,#romb-phase-rhomb-controls) > .gz-half:last-child { width:calc(100% + 4px); justify-self:end; clip-path:polygon(0 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,8px 100%); }
     html:not(.romb-hub-four, .romb-hub-scene) main:not(.romb-zen, [data-romb-inline]) {
       display: grid; padding-inline: 0;
       grid-template-columns: 1fr minmax(0, var(--romb-center-width)) 1fr;
@@ -713,24 +713,6 @@
     }
     .romb-view-mode .romb-view-inner { visibility:hidden; }
     .romb-view-mode:is([aria-pressed="true"], :active) .romb-view-inner { visibility:visible; }
-    .romb-phase-rhomb-control { position:relative; width:120px; height:72px; flex:none; }
-    .romb-rhomb-choice {
-      position:absolute; inset:0; width:120px; height:72px; padding:0; border:0;
-      background:#101a24ed; color:var(--romb-group-color,var(--cyan)); cursor:pointer;
-      font:10px/1 system-ui,sans-serif;
-    }
-    .romb-rhomb-choice svg { position:absolute; inset:0; width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:1; pointer-events:none; }
-    .romb-rhomb-choice span { position:absolute; transform:translate(-50%,-50%); white-space:nowrap; color:var(--text); pointer-events:none; }
-    .romb-rhomb-choice .romb-choice-inner { visibility:hidden; }
-    .romb-rhomb-choice:is([aria-pressed="true"],:active) .romb-choice-inner { visibility:visible; }
-    .romb-rhomb-choice:focus-visible .romb-choice-outer { stroke-dasharray:2 2; }
-    .romb-rhomb-choice[data-romb-rhomb-choice="plain"] { clip-path:polygon(50% 0,100% 50%,0 50%); }
-    .romb-rhomb-choice[data-romb-rhomb-choice="plain"] span { left:50%; top:31%; }
-    .romb-rhomb-choice[data-romb-rhomb-choice="xor"] { clip-path:polygon(0 50%,50% 50%,50% 100%); }
-    .romb-rhomb-choice[data-romb-rhomb-choice="xor"] span { left:35%; top:68%; }
-    .romb-rhomb-choice[data-romb-rhomb-choice="xnor"] { clip-path:polygon(50% 50%,100% 50%,50% 100%); }
-    .romb-rhomb-choice[data-romb-rhomb-choice="xnor"] span { left:65%; top:68%; }
-    .romb-rhomb-choice:not([data-romb-rhomb-choice="plain"]) span { font-size:9px; }
     .romb-view-mode:is(:hover, :focus-visible, [aria-pressed="true"]) { color:#65d8e1; background:#203844; }
     #romb-zoom-in { color:#83e78f; }
     #romb-zoom-out { color:#ffc57d; }
@@ -1803,7 +1785,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=227">Инструкция</a>
+      <a href="romb-instruction.html?v=228">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1812,7 +1794,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.305</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.306</small></h1>
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2213,18 +2195,18 @@
         </div>
         <button type="button" id="romb-corner-tips-down" class="gz-hx" aria-pressed="false" disabled
           title="Повернуть две угловые фазы вершинами вниз. При масштабе меньше 1/1 над каждой показан малый треугольник, оригинал в центре"><span class="gz-nm">Углы ↓</span></button>
-        <div class="romb-phase-rhomb-control" role="group" aria-label="Ромбы: без смешивания, XOR или XNOR">
-          <button type="button" id="romb-phase-rhombs" class="romb-rhomb-choice" data-romb-rhomb-choice="plain" aria-pressed="false"
+        <div id="romb-phase-rhomb-controls" class="gz-hx gz-pair romb-mode-colors" role="group" aria-label="Ромбы: без смешивания, XOR или XNOR">
+          <button type="button" id="romb-phase-rhombs" class="gz-half gz-h0" aria-pressed="false"
             aria-label="Два ромба без среднего результата" title="Собрать два исходных ромба без среднего результата. Повтор — выключить вид ромбов.">
-            <svg viewBox="0 0 120 72" aria-hidden="true"><polygon class="romb-choice-outer" points="60,1 118,35.5 2,35.5"/><polygon class="romb-choice-inner" points="60,6 103,32 17,32"/></svg><span>◇ Ромбъ</span>
+            <span class="gz-nm">Ромбъ</span>
           </button>
-          <button type="button" id="romb-phase-blend-xor" class="romb-rhomb-choice" data-romb-rhomb-choice="xor" data-romb-phase-blend="xor" aria-pressed="false"
+          <button type="button" id="romb-phase-blend-xor" class="gz-half" data-romb-phase-blend="xor" aria-pressed="false"
             aria-label="Ромбы со средним результатом XOR" title="Собрать исходные ромбы и средний XOR: разные биты дают 1. Повтор — выключить вид ромбов.">
-            <svg viewBox="0 0 120 72" aria-hidden="true"><polygon class="romb-choice-outer" points="2,36.5 59.5,36.5 59.5,70"/><polygon class="romb-choice-inner" points="17,40 56,40 56,62"/></svg><span>⊕ XOR</span>
+            <span class="gz-nm">XOR</span>
           </button>
-          <button type="button" id="romb-phase-blend-xnor" class="romb-rhomb-choice" data-romb-rhomb-choice="xnor" data-romb-phase-blend="xnor" aria-pressed="false"
+          <button type="button" id="romb-phase-blend-xnor" class="gz-half gz-h1" data-romb-phase-blend="xnor" aria-pressed="false"
             aria-label="Ромбы со средним результатом XNOR" title="Собрать исходные ромбы и средний XNOR: одинаковые биты дают 1. Повтор — выключить вид ромбов.">
-            <svg viewBox="0 0 120 72" aria-hidden="true"><polygon class="romb-choice-outer" points="60.5,36.5 118,36.5 60.5,70"/><polygon class="romb-choice-inner" points="64,40 103,40 64,62"/></svg><span>⊙ XNOR</span>
+            <span class="gz-nm">XNOR</span>
           </button>
         </div>
         <div class="gz-hx gz-pair gz-split romb-step-pair" id="romb-vertex-flash-controls" role="group" aria-label="Вспышка: заливка и рамки">
