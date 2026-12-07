@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.306</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.307</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -44,7 +44,7 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=305"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=307"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -598,6 +598,9 @@
     .romb-disclosure > .scale-comparison { margin-top: 8px; }
     .romb-board canvas { width: 100%; height: clamp(240px, 56vh, 560px); }
     #romb-field-stage { position: relative; }
+    #romb-scroll-center { position:fixed; z-index:1; background:#0005; opacity:0; pointer-events:none; }
+    #romb-scroll-center[hidden] { display:none; }
+    #romb-field-stage[data-scroll-side="center"] #romb-scroll-center { opacity:1; }
     .romb-board #romb-vertex-overlay { position:absolute; left:0; width:100%; pointer-events:none; }
     #romb-field-stage::before, #romb-field-stage::after {
       content: ""; position: absolute; inset-block: 0; z-index: 1; pointer-events: none;
@@ -1608,22 +1611,29 @@
     .romb-standalone-transport #romb-frame-control.romb-brand-frame-scrubber input::-webkit-slider-runnable-track { height:36px!important; background:transparent; pointer-events:none; }
     .romb-standalone-transport #romb-frame-control.romb-brand-frame-scrubber input::-moz-range-track { height:36px!important; background:transparent; pointer-events:none; }
     .romb-standalone-transport #romb-frame-control.romb-brand-frame-scrubber input::-webkit-slider-thumb {
-      width:var(--slider-thumb-width)!important; height:44px!important; margin-top:-4px!important;
+      width:var(--slider-thumb-width)!important; height:62px!important; margin-top:-22px!important; transform:none;
       border:0!important; border-radius:0!important; background:transparent!important; box-shadow:none!important;
       pointer-events:auto; cursor:ew-resize;
     }
     .romb-standalone-transport #romb-frame-control.romb-brand-frame-scrubber input::-moz-range-thumb {
-      width:var(--slider-thumb-width)!important; height:44px!important;
+      width:var(--slider-thumb-width)!important; height:62px!important; transform:translateY(-9px);
       border:0!important; border-radius:0!important; background:transparent!important; box-shadow:none!important;
       pointer-events:auto; cursor:ew-resize;
     }
     .romb-standalone-transport #romb-hub-brand-anchor > #romb-play { z-index:3; }
     #romb-brand-frame-marker {
-      position:absolute; z-index:4; width:2px; pointer-events:none;
+      position:absolute; z-index:2; width:2px; pointer-events:none;
+      filter:drop-shadow(0 0 2px #ffe45e) drop-shadow(0 0 5px #ffcf32);
       background:repeating-linear-gradient(to bottom,#fff 0 2px,#000 2px 4px) left top / 1px 100% no-repeat,
         repeating-linear-gradient(to bottom,#000 0 2px,#fff 2px 4px) right top / 1px 100% no-repeat;
     }
+    #romb-brand-current-frame {
+      position:absolute; z-index:5; transform:translate(-50%,-100%); pointer-events:none;
+      margin:0; padding:0 3px; color:#fff; background:#000b; white-space:nowrap;
+      font:14px/18px system-ui,sans-serif; font-variant-numeric:tabular-nums;
+    }
     .romb-watermark-hidden #romb-brand-frame-marker { visibility:hidden; }
+    .romb-watermark-hidden #romb-brand-current-frame { visibility:hidden; }
     .romb-watermark-hidden .romb-brand-frame-scrubber { visibility:hidden; }
     .romb-standalone-transport #romb-hub-brand-anchor:has(#romb-frame-slider:focus-visible) #romb-brand-frame-marker::before,
     .romb-standalone-transport #romb-hub-brand-anchor:has(#romb-frame-slider:focus-visible) #romb-brand-frame-marker::after {
@@ -1785,7 +1795,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=228">Инструкция</a>
+      <a href="romb-instruction.html?v=229">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1794,7 +1804,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.306</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.307</small></h1>
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2934,7 +2944,7 @@
       </div>
     </div>
     <noscript><p>Для построения поля нужен JavaScript.</p></noscript>
-    <p id="romb-zoom-help" class="hint">Двойной щелчок запускает и приостанавливает анимацию. По умолчанию уменьшение основного поля останавливается на 1/1. В режиме «&lt;1/1» при уменьшении видны только фазы: один отсчёт — один физический пиксель, без уменьшения самих фаз. Кнопка «1×1» увеличивает пиксели целыми квадратами 2×2, 3×3 и далее; повтор возвращает натуральный размер. Прокручивайте сетку, если фазы не помещаются; Ctrl с колесом меняет шаг выборки. Отдельный режим «−» уменьшает само поле и показывает масштаб красным. Режимы масштаба, миниатюра, цифры 1/0 и общая кнопка сведений «?» находятся справа, под «−». Координаты фаз отсчитываются от нуля. Над обычным полем колесо меняет масштаб в центральной полосе под пультом. По бокам оно прокручивает страницу. В Дзене колесо меняет масштаб по всей ширине обычного поля. Увеличенное поле можно перетаскивать. С клавиатуры работают +, −, 1 для масштаба 1/1 и 0 для вписывания. Q открывает Дзен без кнопок, Esc возвращает меню. Нажатие колёсика переключает виды по циклу от Дзена с кнопками через Дзен без кнопок к обычному виду.</p>
+    <p id="romb-zoom-help" class="hint">Двойной щелчок запускает и приостанавливает анимацию. По умолчанию уменьшение основного поля останавливается на 1/1. В режиме «&lt;1/1» при уменьшении видны только фазы: один отсчёт — один физический пиксель, без уменьшения самих фаз. Кнопка «1×1» увеличивает пиксели целыми квадратами 2×2, 3×3 и далее; повтор возвращает натуральный размер. Прокручивайте сетку, если фазы не помещаются; Ctrl с колесом меняет шаг выборки. Отдельный режим «−» уменьшает само поле и показывает масштаб красным. Режимы масштаба, миниатюра, цифры 1/0 и общая кнопка сведений «?» находятся справа, под «−». Координаты фаз отсчитываются от нуля. Над обычным полем колесо меняет масштаб, а по бокам прокручивает страницу. Узкая полоса прямо над пуском, шириной его ромба, при наведении темнеет: колесо здесь прокручивает поле вверх и вниз вместо масштаба, включая Ctrl с колесом. В Дзене полоса тоже прокручивает поле; без кнопок она остаётся по центру окна. Вне неё сохраняется масштабирование. Увеличенное поле можно перетаскивать. С клавиатуры работают +, −, 1 для масштаба 1/1 и 0 для вписывания. Q открывает Дзен без кнопок, Esc возвращает меню. Нажатие колёсика переключает виды по циклу от Дзена с кнопками через Дзен без кнопок к обычному виду.</p>
     <div class="legend" aria-label="Цвета поля">
       <span><i class="one" aria-hidden="true"></i>1</span>
       <span><i class="zero" aria-hidden="true"></i>0</span>

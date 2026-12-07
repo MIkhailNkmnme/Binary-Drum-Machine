@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.262 */
+/* Ромбовый Маятник v0.263 */
 (() => {
   "use strict";
 
@@ -152,6 +152,8 @@
   const hubSliderThumbHalf = hubSliderThumbWidth / 2;
   const hubSliderLabelGap = 4;
   let frameDecoration, speedDecoration;
+  let updateBrandFramePresentation;
+  let centerScrollWidth = 36;
   const frameControl = byId("romb-frame-control");
   const frameControls = [frameControl];
   const cycleNote = byId("romb-cycle-note");
@@ -4450,7 +4452,7 @@
         const labels = {sides: "Ромб из правой половины", center: "Сборка Центр", four: "Совмещённое поле сборки Маятник"};
         assemblyCanvas.setAttribute("aria-label", labels[mode]);
       }
-      delete fieldStage.dataset.scrollSide;
+      if (fieldStage.dataset.scrollSide !== "center") delete fieldStage.dataset.scrollSide;
     } else if (fieldBoard.dataset.assembly) {
       delete fieldBoard.dataset.assembly;
     }
@@ -5008,7 +5010,7 @@
     }
     canvas.classList.toggle("romb-zoomed", !wholeStudy && (viewWidth * cssScale > rect.width + 0.5 ||
       viewHeight * cssScale > (fullHeight ? Math.min(innerHeight, rect.height) : rect.height) + 0.5));
-    if ((wholeStudy || rhombLayout) && fieldStage.dataset.scrollSide) delete fieldStage.dataset.scrollSide;
+    if ((wholeStudy || rhombLayout) && fieldStage.dataset.scrollSide !== "center") delete fieldStage.dataset.scrollSide;
 
     const w = Math.max(1, Math.round(rect.width * ratio));
     const h = Math.max(1, Math.round(rect.height * ratio));
@@ -5112,12 +5114,13 @@
       : raster.x + axis * scale;
     let screenX = rect.left + axisX * rect.width / width;
     if (mainTab && innerWidth > 900) {
-      const min = anchor.firstElementChild.offsetWidth - 14;
-      const max = document.documentElement.clientWidth - anchor.lastElementChild.offsetWidth + 14;
+      const min = byId("romb-hub-brand-left").offsetWidth - 14;
+      const max = document.documentElement.clientWidth - byId("romb-hub-brand-right").offsetWidth + 14;
       screenX = max >= min ? clamp(screenX, min, max) : innerWidth / 2;
     }
     const left = screenX + "px";
     if (anchor.style.left !== left) anchor.style.left = left;
+    updateCenterScrollBand();
   }
 
   function paintTriangleLayer(target, job = null) {
@@ -6361,8 +6364,10 @@
       const brandMarker = byId("romb-brand-frame-marker");
       if (brandMarker) {
         brandMarker.style.left = frameControl.offsetLeft + targetX - 1 + "px";
-        brandMarker.style.top = frameControl.offsetTop + "px";
-        brandMarker.style.height = frameControl.offsetHeight + "px";
+        brandMarker.style.top = frameControl.offsetTop - frameControl.offsetHeight / 2 + "px";
+        brandMarker.style.height = frameControl.offsetHeight * 1.5 + "px";
+        updateBrandFramePresentation?.(frameControl.offsetLeft + targetX,
+          frameControl.offsetTop + frameControl.offsetHeight / 4, frameControl.offsetHeight * 1.5);
       }
       const labelGap = hubSliderThumbHalf + hubSliderLabelGap;
       const candidates = [actualX + labelGap, actualX - labelGap - labelWidth, targetX + labelGap, targetX - labelGap - labelWidth];
@@ -8923,14 +8928,44 @@
     };
   }
 
-  function scrollSideAt(x) {
+  function updateCenterScrollBand() {
+    const overlay = byId("romb-scroll-center");
+    if (!overlay) return null;
+    if (!mainTab || view.gifCrop.enabled || fieldBoard.classList.contains("romb-phases-only")) {
+      overlay.hidden = true;
+      if (fieldStage.dataset.scrollSide === "center") delete fieldStage.dataset.scrollSide;
+      return null;
+    }
+    const source = canvas.getBoundingClientRect();
+    let button = play.getBoundingClientRect();
+    if (button.width) centerScrollWidth = button.width;
+    else if (zen) button = {left:innerWidth / 2 - centerScrollWidth / 2, right:innerWidth / 2 + centerScrollWidth / 2,
+      width:centerScrollWidth, top:Math.min(source.bottom, innerHeight)};
+    const top = Math.max(0, source.top), bottom = Math.min(source.bottom, button.top, innerHeight);
+    const left = Math.max(source.left, button.left), right = Math.min(source.right, button.right);
+    overlay.hidden = !button.width || right <= left || bottom <= top;
+    if (overlay.hidden) {
+      if (fieldStage.dataset.scrollSide === "center") delete fieldStage.dataset.scrollSide;
+      return null;
+    }
+    overlay.style.left = left + "px";
+    overlay.style.top = top + "px";
+    overlay.style.width = right - left + "px";
+    overlay.style.height = bottom - top + "px";
+    return {left, right, top, bottom};
+  }
+
+  function scrollSideAt(x, y) {
+    const center = updateCenterScrollBand();
+    if (center && x >= center.left && x < center.right && y >= center.top && y < center.bottom) return "center";
     if (hubScene || zen || fieldBoard.dataset.assembly || !wheelZoomZone || liveFixedStudy()) return "";
     const {left, right} = wheelZoomZone.getBoundingClientRect();
     return x < left ? "left" : x >= right ? "right" : "";
   }
 
   function paintScrollSide(event) {
-    const side = event.pointerType === "touch" || liveCornerRhombs() ? "" : scrollSideAt(event.clientX);
+    let side = event.pointerType === "touch" ? "" : scrollSideAt(event.clientX, event.clientY);
+    if (side !== "center" && liveCornerRhombs()) side = "";
     if (fieldStage.dataset.scrollSide !== side) fieldStage.dataset.scrollSide = side;
   }
 
@@ -8981,6 +9016,19 @@
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
       const delta = event.deltaY * unit;
       const phaseArea = event.currentTarget === comparison;
+      if (event.currentTarget === canvas && scrollSideAt(event.clientX, event.clientY) === "center") {
+        wheelDistance = 0;
+        fieldStage.dataset.scrollSide = "center";
+        if (!zen && fieldBoard.classList.contains("romb-full-height")) {
+          // Ordinary wheel scrolling stays native; Ctrl must scroll instead of zooming the browser.
+          if (event.ctrlKey) { event.preventDefault(); window.scrollBy(0, delta); }
+          return;
+        }
+        event.preventDefault();
+        camera.y += delta / scaleFor(rect, camera, bounds());
+        redraw();
+        return;
+      }
       if (element === canvas && !phaseArea && (liveFixedStudy() || scrollSideAt(event.clientX))) {
         wheelDistance = 0;
         return;
@@ -10541,7 +10589,7 @@
     const automatic = document.createElement("div");
     automatic.className = "romb-strobe-auto-block";
     automatic.append(frequency, channels, strobeAutoButton);
-    controls.append(automatic, strobeManualButton);
+    controls.append(strobeManualButton, automatic);
     byId("romb-strobe-group").remove();
     return controls;
   }
@@ -10585,6 +10633,13 @@
     footer.append(brandAnchor);
     host.append(footer);
     if (mainTab) {
+      const scrollBand = document.createElement("div");
+      scrollBand.id = "romb-scroll-center";
+      scrollBand.setAttribute("aria-hidden", "true");
+      scrollBand.hidden = true;
+      fieldStage.append(scrollBand);
+      window.addEventListener("resize", updateCenterScrollBand);
+      window.addEventListener("scroll", updateCenterScrollBand, {capture:true, passive:true});
       // Keep the complete control tree: cycle marks and library markers retain their owning references.
       frameControl.classList.add("romb-brand-frame-scrubber");
       brandAnchor.append(frameControl);
@@ -10592,6 +10647,42 @@
       marker.id = "romb-brand-frame-marker";
       marker.setAttribute("aria-hidden", "true");
       brandAnchor.append(marker);
+      const currentFrame = document.createElement("output");
+      currentFrame.id = "romb-brand-current-frame";
+      currentFrame.setAttribute("aria-label", "Текущий кадр");
+      currentFrame.setAttribute("aria-live", "off");
+      brandAnchor.append(currentFrame);
+      const ns = "http://www.w3.org/2000/svg";
+      const textMasks = [brandName, brandDomain].map((button, index) => {
+        const svg = button.querySelector("svg"), glyphs = svg?.querySelector("path");
+        if (!svg || !glyphs) return null;
+        const box = svg.viewBox.baseVal;
+        const defs = document.createElementNS(ns, "defs"), mask = document.createElementNS(ns, "mask");
+        const base = document.createElementNS(ns, "rect"), diamond = document.createElementNS(ns, "polygon");
+        mask.id = "romb-brand-frame-text-mask-" + index;
+        mask.setAttribute("maskUnits", "userSpaceOnUse");
+        mask.setAttribute("x", box.x); mask.setAttribute("y", box.y);
+        mask.setAttribute("width", box.width); mask.setAttribute("height", box.height);
+        mask.style.maskType = "luminance";
+        base.setAttribute("x", box.x); base.setAttribute("y", box.y);
+        base.setAttribute("width", box.width); base.setAttribute("height", box.height);
+        base.setAttribute("fill", "white");
+        diamond.setAttribute("fill", "black"); diamond.setAttribute("fill-opacity", ".75");
+        mask.append(base, diamond); defs.append(mask); svg.append(defs);
+        glyphs.setAttribute("mask", "url(#" + mask.id + ")");
+        return {svg, diamond, box, geometry:null};
+      }).filter(Boolean);
+      updateBrandFramePresentation = (x, y, height) => {
+        const value = formatter.format(frame);
+        if (currentFrame.textContent !== value) currentFrame.textContent = value;
+        const radius = height / 2;
+        for (const {diamond, box, geometry} of textMasks) {
+          if (!geometry) continue;
+          const {left, top, sx, sy} = geometry;
+          diamond.setAttribute("points", [[x,y-radius],[x+radius,y],[x,y+radius],[x-radius,y]]
+            .map(([px,py]) => (box.x + (px-left)*sx) + "," + (box.y + (py-top)*sy)).join(" "));
+        }
+      };
       const positionBrandScrubber = () => {
         const name = brandName.getBoundingClientRect(), domain = brandDomain.getBoundingClientRect();
         const anchor = brandAnchor.getBoundingClientRect(), playRect = play.getBoundingClientRect();
@@ -10601,6 +10692,13 @@
         frameControl.style.top = top - anchor.top + "px";
         frameControl.style.width = Math.max(name.right, domain.right) - start + "px";
         frameControl.style.height = Math.max(name.bottom, domain.bottom, playRect.bottom) - top + "px";
+        currentFrame.style.left = playRect.left + playRect.width / 2 - anchor.left + "px";
+        currentFrame.style.top = playRect.top - anchor.top - 5 + "px";
+        for (const entry of textMasks) {
+          const rect = entry.svg.getBoundingClientRect();
+          entry.geometry = rect.width && rect.height ? {left:rect.left-anchor.left, top:rect.top-anchor.top,
+            sx:entry.box.width/rect.width, sy:entry.box.height/rect.height} : null;
+        }
         syncFrameSlider();
       };
       const brandResize = new ResizeObserver(positionBrandScrubber);
