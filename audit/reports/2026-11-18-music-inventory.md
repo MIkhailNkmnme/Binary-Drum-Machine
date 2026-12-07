@@ -68,8 +68,8 @@ soundfont или записанного инструмента. Сохранён
 
 [Видео «Маятниковый привод»](https://youtu.be/5O2JiIOLhQA) и
 [«Канон двух берегов»](https://youtu.be/EimTXk9Bz_s) указаны в прежнем отчёте
-публикации. Архив [атласа](https://1001100.online/issledovanie/pendulum-music/downloads/pendulum-atlas-v006.zip)
-и [видео/основ](https://1001100.online/issledovanie/pendulum-music/downloads/pendulum-videos-and-bases.zip)
+публикации. Архив [атласа](https://media.1001100.online/pages-media/2400aeab7a018fd3bb8bb2903ba7c111bad05026dea4110a8496551ec10c1cd6/pendulum-atlas-v006.zip)
+и [видео/основ](https://media.1001100.online/pages-media/d4205502690235efac54e24631f1fc18b92b6b8a464618b586226f8cb93ad8fc/pendulum-videos-and-bases.zip)
 — упаковки того же выпуска, не новые композиции.
 
 ## Xorrom: музыкальный ковёр и учебные звуки
@@ -216,7 +216,7 @@ RGB-коды в ступени лада, поддерживает аккорды
 
 [Все сцены](https://1001100.online/issledovanie/phone-theme/#live) имеют MP4,
 MP3, MIDI, JSON и ссылку на живой Маятник. Пример:
-[RGB Стерео MP4](https://1001100.online/issledovanie/phone-theme/live/geometric-rgb-stereo.mp4),
+[RGB Стерео MP4](https://media.1001100.online/pages-media/5e99540909cade755d23c15c83b8e02e4e8335bc0607f5f158c392704f408ae7/geometric-rgb-stereo.mp4),
 [его MP3](https://1001100.online/issledovanie/phone-theme/live/geometric-rgb-stereo.mp3).
 Формат выпуска: вертикальный кадр 720×1600, 30 fps, 128 шагов; рабочий темп
 137 BPM, около 14 с. Бесшовность всех роликов не заявлена.

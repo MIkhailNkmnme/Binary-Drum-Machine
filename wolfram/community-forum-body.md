@@ -85,7 +85,7 @@ Another focus is the **Meeting Point (Точка Встречи)**, where the di
 
 ![Point-axis colouring in the XOR pendulum](https://1001100.online/wolfram/community-assets/tochka-os-1.gif)
 
-*Point-axis colouring, converted from the author's complete 43.8-second recording: 73 frames, 640 × 318, no audio. The colour propagation follows selected bit regions downward and toward an axis. This is a visualization mode, not another Animatrix recurrence. [Original MP4 at 1028 × 512](https://1001100.online/rezultaty/mayatnik-tochka-os-1.mp4).*
+*Point-axis colouring, converted from the author's complete 43.8-second recording: 73 frames, 640 × 318, no audio. The colour propagation follows selected bit regions downward and toward an axis. This is a visualization mode, not another Animatrix recurrence. [Original MP4 at 1028 × 512](https://media.1001100.online/pages-media/adba6256bc4aa4f21154cde40045ad9c15fbbbed286b437b2e3716ef6511a74d/mayatnik-tochka-os-1.mp4).*
 
 **Zooming out: other symmetric pictures within the same frame**
 

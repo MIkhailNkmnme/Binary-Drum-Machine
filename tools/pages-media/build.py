@@ -1,0 +1,71 @@
+"""v0.001: stage tracked static files, omitting only verified R2 originals."""
+import argparse
+import hashlib
+import json
+import shutil
+import subprocess
+from pathlib import Path, PurePosixPath
+from urllib.parse import urlsplit
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[2]
+    output = args.output.resolve()
+    if output == root or output in root.parents or output.exists():
+        raise RuntimeError('Output must be a new directory, never the repository or its parent')
+    manifest = json.loads((root / 'tools/pages-media/manifest.json').read_text(encoding='utf-8-sig'))
+    proof = json.loads((root / 'tools/pages-media/results/verified.json').read_text(encoding='utf-8-sig'))
+    verified = {item['path']: item for item in proof['files']}
+    excluded = {}
+    for item in manifest['files']:
+        path = PurePosixPath(item['path'])
+        if path.is_absolute() or '..' in path.parts or str(path) in excluded:
+            raise RuntimeError('Invalid or duplicate manifest path')
+        source = root.joinpath(*path.parts)
+        if source.is_symlink() or not source.is_file() or source.resolve().is_relative_to(root) is False:
+            raise RuntimeError(f'Invalid media source: {path}')
+        size = source.stat().st_size
+        with source.open('rb') as stream:
+            digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+        record = verified.get(str(path), {})
+        url = urlsplit(item['url'])
+        if url.scheme != 'https' or url.netloc != 'media.1001100.online' or url.query or url.fragment:
+            raise RuntimeError(f'Unexpected public media URL: {path}')
+        if (size != item['bytes'] or digest != item['sha256'] or record.get('verified') is not True
+                or record.get('sha256') != digest or record.get('publicSha256') != digest
+                or record.get('publicBytes') != size or record.get('url') != item['url']):
+            raise RuntimeError(f'Missing or mismatched public verification: {path}')
+        excluded[str(path)] = item
+    tracked = subprocess.check_output(['git', 'ls-files', '-z'], cwd=root).decode('utf-8').split('\0')
+    missing = set(excluded) - set(tracked)
+    if missing:
+        raise RuntimeError(f'Manifest originals must remain tracked: {sorted(missing)}')
+    output.mkdir(parents=True)
+    total = count = 0
+    for name in tracked:
+        if not name or name in excluded or name.startswith('.git'):
+            continue
+        source = root / name
+        if source.is_symlink() or not source.is_file():
+            raise RuntimeError(f'Pages requires regular tracked files: {name}')
+        target = output / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+        total += target.stat().st_size
+        count += 1
+    redirects = {('/' + name): item['url'] for name, item in excluded.items()}
+    (output / 'asset-redirects.json').write_text(json.dumps(redirects, ensure_ascii=False) + '\n', encoding='utf-8')
+    commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
+    report = {'version': 1, 'commit': commit, 'files': count, 'bytes': total,
+              'offloadedFiles': len(excluded), 'offloadedBytes': sum(item['bytes'] for item in excluded.values())}
+    (output / 'pages-build.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+    if total >= 980_000_000:
+        raise RuntimeError(f'Staging exceeds the 980 MB budget: {total}')
+    print(json.dumps(report))
+
+
+if __name__ == '__main__':
+    main()

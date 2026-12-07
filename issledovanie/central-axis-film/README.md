@@ -2,7 +2,7 @@
 
 Новый цвет и композиция для [ролика владельца](https://www.youtube.com/watch?v=Fyc9d5H1E8U), по запросу 21 ноября 2026.
 
-[Видео Full HD · 6,9 МБ](central-axis-templates-v2-amber-turquoise-1080p.mp4)
+[Видео Full HD · 6,9 МБ](https://media.1001100.online/pages-media/c1155deabc000281fe6bd462d33cd1b5186e026094c499760d839e1f51c8f684/central-axis-templates-v2-amber-turquoise-1080p.mp4)
 
 ![Новый вид](central-axis-v2-preview.jpg)
 

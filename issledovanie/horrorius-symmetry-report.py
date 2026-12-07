@@ -1,3 +1,4 @@
+# v0.001: Pages media links use immutable R2 originals.
 """Codex — независимый исследователь Хоррориуса · 12.10.2026.
 Independently verify every reflection and its three stopping witnesses, then draw.
 Raw scans produced by horrorius-symmetry-scan.cjs; source PNGs remain unchanged.
@@ -135,7 +136,7 @@ page=f'''<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewpo
 <p><b>Зелёная рамка — область, жёлтая линия — ось, красные точки — пары, которые уже не совпадают за границей.</b> Внутри исходных областей сравнен каждый отражённый пиксель, а снаружи проверены нарушения слева/справа, сверху и снизу. Пустые одноцветные области исключены.</p>
 <p>На увеличенном кадре 35/32 показана проекция симметрии <b>исходных битов</b>. Пиксельная выборка масштаба может слегка нарушать видимую симметрию: точных ограниченных областей в самом экранном PNG при тех же параметрах — {datasets['rendered']['count']}. Это отдельный результат, а не обещание симметрии каждого экранного пикселя.</p>
 <p>Поиск ограничен четырьмя направлениями, четырьмя минимальными ширинами, длиной ≥16 и площадью ≥384 пикселей. Прямоугольные области максимальны по ширине при своём диапазоне строк; соседние строки нарушают ту же симметрию. Это не перечень всех возможных контуров.</p>
-<p><a href="whole-frame-axes.png">Весь кадр с осями PNG, 1:1</a> · <a href="upper-areas.png">Области выше — крупно</a> · <a href="textured-regions.json">Все области с узором в каждой строке</a> · <a href="compact-regions.json">Все компактные области</a> · <a href="report.json">Проверка и параметры</a> · <a href="source-findings.json">Все исходные области</a> · <a href="../horrorius-symmetry-N2048-n96.zip">Скачать PNG, данные и код ZIP</a></p>
+<p><a href="whole-frame-axes.png">Весь кадр с осями PNG, 1:1</a> · <a href="upper-areas.png">Области выше — крупно</a> · <a href="textured-regions.json">Все области с узором в каждой строке</a> · <a href="compact-regions.json">Все компактные области</a> · <a href="report.json">Проверка и параметры</a> · <a href="source-findings.json">Все исходные области</a> · <a href="https://media.1001100.online/pages-media/69633322a34f0e58d12894032d4087620dd6621019ece7da7f7927225ce78083/horrorius-symmetry-N2048-n96.zip">Скачать PNG, данные и код ZIP</a></p>
 <a href="whole-frame-axes.png"><img class="main" src="whole-frame-overview.png" alt="Весь кадр с отмеченными локальными осями симметрии"></a>
 <h2>Отдельные примеры с контекстом и несовпадением снаружи</h2><div class="grid">{''.join(cards)}</div></html>'''
 (OUT/'index.html').write_text(page,encoding='utf-8')

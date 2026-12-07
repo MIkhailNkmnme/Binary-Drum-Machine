@@ -1,3 +1,4 @@
+# v0.001: Pages media links use immutable R2 originals.
 from pathlib import Path
 import json,html,zipfile
 HERE=Path(__file__).resolve().parent
@@ -23,7 +24,7 @@ page='''<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewpor
 <p>Пример: у первого глифа в кадре 05 квадратная «голова» отделена от тела. Это две замкнутые линии, и один непрерывный проход невозможен. Ослабление порога изображения может создать ложную перемычку; этот случай специально отмечен вопросом.</p>
 <p><b>X1, X2…</b> — разные точки пересечения четырёх ветвей. Одинаковая метка повторяется на развёртке там, где маршрут снова посещает эту же точку. <b>B1, B2…</b> — точки с другим числом ветвей, обычно три. Углы из двух ветвей не считаются пересечениями. Метки нумеруются заново внутри каждого глифа.</p>
 <p>Каждый цвет — отдельный штрих. Его длина пропорциональна числу клеточных рёбер выбранного графа. Глиф слева раскрашен теми же цветами. «к» означает замкнутый штрих: он разрезан для показа на прямой. Звёздочка у повторной конечной метки обозначает тот же разрез, а не дополнительное пересечение.</p>
-<div class="links"><a href="all-frames.svg" download>Все 19 кадров — SVG</a><a href="all-frames.png" download>Общий лист PNG</a><a href="curve-analysis.zip" download>Весь разбор ZIP</a><a href="graphs.json" download>Восстановленные графы</a><a href="analysis.json" download>Маршруты и расчёт</a><a href="validation-report.md">Проверки</a></div>
+<div class="links"><a href="all-frames.svg" download>Все 19 кадров — SVG</a><a href="all-frames.png" download>Общий лист PNG</a><a href="https://media.1001100.online/pages-media/b4d0342c9ed19d5413b7eed45c7b36a78f4b1d2236876cb10d8943b8eb3a4bce/curve-analysis.zip" download>Весь разбор ZIP</a><a href="graphs.json" download>Восстановленные графы</a><a href="analysis.json" download>Маршруты и расчёт</a><a href="validation-report.md">Проверки</a></div>
 <h2 id="viewer">Четыре развёрнутые строки для каждого кадра</h2>
 <div class="toolbar"><label>Опорный кадр <select id="frame">__OPTIONS__</select></label><label><input type="checkbox" id="zoom"> Масштаб 1:1</label><a id="one" href="frames/frame-01.svg" download>Скачать этот лист SVG</a></div>
 <div class="figure" id="figure"><img id="lines" src="frames/frame-01.svg" alt="Четыре глифа и четыре строки с отмеченными пересечениями и отдельными штрихами"></div>

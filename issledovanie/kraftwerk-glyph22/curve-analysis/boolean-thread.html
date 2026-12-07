@@ -1,3 +1,4 @@
+<!-- v0.001 · PAGES-MEDIA: video and ZIP links point to immutable R2 copies; originals remain in Git. -->
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
@@ -31,6 +32,6 @@
 <p>Если обновлять пустое чёрное поле по правилу <code>M ← M AND S</code>, оно останется чёрным: <code>0 AND S = 0</code>. Если начать с белого поля, последовательные операции AND оставят только общую часть всех наложенных масок. Для накопления белой нити на чёрном поле подходит <code>M ← M OR S</code>.</p>
 <p>Для варианта с маской сначала накапливаем путь A через OR, затем показываем <code>A AND B</code>, где B — фиксированная маска. Это сохраняет уже нарисованные участки и скрывает дополнительные дуги. При обратном кодировании цветов, где чёрное = 1, роли AND и OR меняются по законам де Моргана; здесь везде принято белое = 1.</p>
 <p class="dim">Чёрные точки на схеме увеличены, хотя в модели они идеальные. Жёлто-красное свечение исходной съёмки не входит в граф. Вывод не устанавливает, какой операцией автор видео действительно получил глиф.</p>
-<p><a href="boolean-thread.svg" download>OR и XOR — SVG</a> · <a href="boolean-thread-and.svg" download>AND с маской — SVG</a> · <a href="boolean-thread.json">Три непрерывных маршрута и проверки</a> · <a href="boolean-thread.cjs">Воспроизводимый расчёт</a> · <a href="curve-analysis.zip" download>Архив исследования</a></p>
+<p><a href="boolean-thread.svg" download>OR и XOR — SVG</a> · <a href="boolean-thread-and.svg" download>AND с маской — SVG</a> · <a href="boolean-thread.json">Три непрерывных маршрута и проверки</a> · <a href="boolean-thread.cjs">Воспроизводимый расчёт</a> · <a href="https://media.1001100.online/pages-media/b4d0342c9ed19d5413b7eed45c7b36a78f4b1d2236876cb10d8943b8eb3a4bce/curve-analysis.zip" download>Архив исследования</a></p>
 <p class="dim">Воспроизведение: <code>node boolean-thread.cjs</code>. Проверяются непрерывность и покрытие 49 исходных рёбер: для OR открытый маршрут из 51 шага и замкнутый из 52 без новых геометрических рёбер; для AND один путь по 55 различным прямым отрезкам (49 исходных и 6 составляющих две скрытые дуги), без повторов. Схема сопоставляется с двумя прежними наблюдениями.</p>
 </main></body></html>

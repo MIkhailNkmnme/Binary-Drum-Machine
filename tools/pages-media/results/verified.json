@@ -1,0 +1,608 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "path": "rezultaty/binarnoe-prishestvie-20261027.mp4",
+      "sha256": "ac2cc98307d97c741c5165730010d340bc1407b5b60b32ca15afb2ca57197ed4",
+      "publicSha256": "ac2cc98307d97c741c5165730010d340bc1407b5b60b32ca15afb2ca57197ed4",
+      "publicBytes": 59385549,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:07:15.685568+00:00",
+      "url": "https://media.1001100.online/pages-media/ac2cc98307d97c741c5165730010d340bc1407b5b60b32ca15afb2ca57197ed4/binarnoe-prishestvie-20261027.mp4"
+    },
+    {
+      "path": "issledovanie/pendulum-music/downloads/pendulum-videos-and-bases.zip",
+      "sha256": "d4205502690235efac54e24631f1fc18b92b6b8a464618b586226f8cb93ad8fc",
+      "publicSha256": "d4205502690235efac54e24631f1fc18b92b6b8a464618b586226f8cb93ad8fc",
+      "publicBytes": 54484585,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:08:26.676006+00:00",
+      "url": "https://media.1001100.online/pages-media/d4205502690235efac54e24631f1fc18b92b6b8a464618b586226f8cb93ad8fc/pendulum-videos-and-bases.zip"
+    },
+    {
+      "path": "rezultaty/rec-0003-20261027.mp4",
+      "sha256": "cf910445c909fabb63430c80e8433ff3e6ed0849edffce772d1672ce7656abbc",
+      "publicSha256": "cf910445c909fabb63430c80e8433ff3e6ed0849edffce772d1672ce7656abbc",
+      "publicBytes": 46965427,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:08:42.493071+00:00",
+      "url": "https://media.1001100.online/pages-media/cf910445c909fabb63430c80e8433ff3e6ed0849edffce772d1672ce7656abbc/rec-0003-20261027.mp4"
+    },
+    {
+      "path": "mayatnik/synthesis-album/pendulum-drive.mp4",
+      "sha256": "fcb8d12454e6c1891bf1e85b3363cbeda2ad7d53712e46230301e85545b6e5a4",
+      "publicSha256": "fcb8d12454e6c1891bf1e85b3363cbeda2ad7d53712e46230301e85545b6e5a4",
+      "publicBytes": 41926896,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:08:55.595879+00:00",
+      "url": "https://media.1001100.online/pages-media/fcb8d12454e6c1891bf1e85b3363cbeda2ad7d53712e46230301e85545b6e5a4/pendulum-drive.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/downloads/zerkalius-phone-theme.zip",
+      "sha256": "f2001ffb36fb2ddbf7105cd477302fb70585246d6409d549144b1be2e23866ba",
+      "publicSha256": "f2001ffb36fb2ddbf7105cd477302fb70585246d6409d549144b1be2e23866ba",
+      "publicBytes": 40153905,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:09:49.402112+00:00",
+      "url": "https://media.1001100.online/pages-media/f2001ffb36fb2ddbf7105cd477302fb70585246d6409d549144b1be2e23866ba/zerkalius-phone-theme.zip"
+    },
+    {
+      "path": "issledovanie/pendulum-music/downloads/pendulum-atlas-v006.zip",
+      "sha256": "2400aeab7a018fd3bb8bb2903ba7c111bad05026dea4110a8496551ec10c1cd6",
+      "publicSha256": "2400aeab7a018fd3bb8bb2903ba7c111bad05026dea4110a8496551ec10c1cd6",
+      "publicBytes": 37846475,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:10:03.722483+00:00",
+      "url": "https://media.1001100.online/pages-media/2400aeab7a018fd3bb8bb2903ba7c111bad05026dea4110a8496551ec10c1cd6/pendulum-atlas-v006.zip"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/zerkalius-live-atlas-mono.zip",
+      "sha256": "d6e5e2bef557751cb8cf943cf5bd0d5ad4c9b979f20adfb800ab545222e4d465",
+      "publicSha256": "d6e5e2bef557751cb8cf943cf5bd0d5ad4c9b979f20adfb800ab545222e4d465",
+      "publicBytes": 36962098,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:10:06.573748+00:00",
+      "url": "https://media.1001100.online/pages-media/d6e5e2bef557751cb8cf943cf5bd0d5ad4c9b979f20adfb800ab545222e4d465/zerkalius-live-atlas-mono.zip"
+    },
+    {
+      "path": "rezultaty/glyphen-xor-3d-mp3-20261112.mp4",
+      "sha256": "2ceb29086c32dcd7d0fc0222fdc787abacde4d5c1188c188c3120e49f43d1b19",
+      "publicSha256": "2ceb29086c32dcd7d0fc0222fdc787abacde4d5c1188c188c3120e49f43d1b19",
+      "publicBytes": 34051896,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:10:19.104884+00:00",
+      "url": "https://media.1001100.online/pages-media/2ceb29086c32dcd7d0fc0222fdc787abacde4d5c1188c188c3120e49f43d1b19/glyphen-xor-3d-mp3-20261112.mp4"
+    },
+    {
+      "path": "issledovanie/horrorius-full-N2048-n96.zip",
+      "sha256": "9a0fd6728f74f1278af26783df3c17d975dbeca12045828b7fe2cfca1f85b3d9",
+      "publicSha256": "9a0fd6728f74f1278af26783df3c17d975dbeca12045828b7fe2cfca1f85b3d9",
+      "publicBytes": 29903720,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:10:21.655877+00:00",
+      "url": "https://media.1001100.online/pages-media/9a0fd6728f74f1278af26783df3c17d975dbeca12045828b7fe2cfca1f85b3d9/horrorius-full-N2048-n96.zip"
+    },
+    {
+      "path": "issledovanie/phone-theme/downloads/zerkalius-wallpapers.zip",
+      "sha256": "e7de2e88d7584071afb8c1b1f8c877b9bd80a5913baaf6f4e7e1e3c027aae710",
+      "publicSha256": "e7de2e88d7584071afb8c1b1f8c877b9bd80a5913baaf6f4e7e1e3c027aae710",
+      "publicBytes": 25776237,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:10:30.701808+00:00",
+      "url": "https://media.1001100.online/pages-media/e7de2e88d7584071afb8c1b1f8c877b9bd80a5913baaf6f4e7e1e3c027aae710/zerkalius-wallpapers.zip"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/zerkalius-live-atlas-color.zip",
+      "sha256": "2c0f6b24dc201c9ea19b91b7b45807645c8f5bdb6e517a56dbe7f484ee18ce35",
+      "publicSha256": "2c0f6b24dc201c9ea19b91b7b45807645c8f5bdb6e517a56dbe7f484ee18ce35",
+      "publicBytes": 39468913,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:10:32.818948+00:00",
+      "url": "https://media.1001100.online/pages-media/2c0f6b24dc201c9ea19b91b7b45807645c8f5bdb6e517a56dbe7f484ee18ce35/zerkalius-live-atlas-color.zip"
+    },
+    {
+      "path": "rezultaty/romb-axes-720p.mp4",
+      "sha256": "bc0a2c63649d80740b5646bf0e82a8fe6eeda18882342b83d1eb63f12c423e15",
+      "publicSha256": "bc0a2c63649d80740b5646bf0e82a8fe6eeda18882342b83d1eb63f12c423e15",
+      "publicBytes": 25216206,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:10:33.650898+00:00",
+      "url": "https://media.1001100.online/pages-media/bc0a2c63649d80740b5646bf0e82a8fe6eeda18882342b83d1eb63f12c423e15/romb-axes-720p.mp4"
+    },
+    {
+      "path": "rezultaty/romb-1024-1440p.mp4",
+      "sha256": "3698f58dc3c9339fcbaf0bc5a08eb25b978f5805879f54ca33100bebe6839ab4",
+      "publicSha256": "3698f58dc3c9339fcbaf0bc5a08eb25b978f5805879f54ca33100bebe6839ab4",
+      "publicBytes": 39485427,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:10:41.247661+00:00",
+      "url": "https://media.1001100.online/pages-media/3698f58dc3c9339fcbaf0bc5a08eb25b978f5805879f54ca33100bebe6839ab4/romb-1024-1440p.mp4"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/glyph22-screen-excerpt-silent.mp4",
+      "sha256": "2f4de0beec4c1024b3f0413d3a8861927c1f5b468746b44df493cd1997f0a7f8",
+      "publicSha256": "2f4de0beec4c1024b3f0413d3a8861927c1f5b468746b44df493cd1997f0a7f8",
+      "publicBytes": 16130198,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:10:41.975302+00:00",
+      "url": "https://media.1001100.online/pages-media/2f4de0beec4c1024b3f0413d3a8861927c1f5b468746b44df493cd1997f0a7f8/glyph22-screen-excerpt-silent.mp4"
+    },
+    {
+      "path": "issledovanie/horrorius-scale-N2048-n96.zip",
+      "sha256": "850e0ce4be60d8d674f60ee12b7d66e38be07475fb5369abb20e2853906c9b12",
+      "publicSha256": "850e0ce4be60d8d674f60ee12b7d66e38be07475fb5369abb20e2853906c9b12",
+      "publicBytes": 12627521,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:10:48.450843+00:00",
+      "url": "https://media.1001100.online/pages-media/850e0ce4be60d8d674f60ee12b7d66e38be07475fb5369abb20e2853906c9b12/horrorius-scale-N2048-n96.zip"
+    },
+    {
+      "path": "stend/assets/growth-4k.mp4",
+      "sha256": "42d03b9af946d133fba5df3ba61bea789a7c5f284ea74ee2b8c81099f5e9cf9c",
+      "publicSha256": "42d03b9af946d133fba5df3ba61bea789a7c5f284ea74ee2b8c81099f5e9cf9c",
+      "publicBytes": 15365789,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:10:50.845137+00:00",
+      "url": "https://media.1001100.online/pages-media/42d03b9af946d133fba5df3ba61bea789a7c5f284ea74ee2b8c81099f5e9cf9c/growth-4k.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/zerkalius-live-pendulums.zip",
+      "sha256": "499c904d10fffe46e9daee5273c73edb697cc1c9502d1103c882e4e433f56538",
+      "publicSha256": "499c904d10fffe46e9daee5273c73edb697cc1c9502d1103c882e4e433f56538",
+      "publicBytes": 12010641,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:10:56.679007+00:00",
+      "url": "https://media.1001100.online/pages-media/499c904d10fffe46e9daee5273c73edb697cc1c9502d1103c882e4e433f56538/zerkalius-live-pendulums.zip"
+    },
+    {
+      "path": "rezultaty/rombo-kvadratus-20261027.mp4",
+      "sha256": "47c990d7c8a4a496303e6277da8d8c93460618afb7d8c0a8c97e098c1ee86421",
+      "publicSha256": "47c990d7c8a4a496303e6277da8d8c93460618afb7d8c0a8c97e098c1ee86421",
+      "publicBytes": 18494811,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:10:57.843967+00:00",
+      "url": "https://media.1001100.online/pages-media/47c990d7c8a4a496303e6277da8d8c93460618afb7d8c0a8c97e098c1ee86421/rombo-kvadratus-20261027.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/downloads/zerkalius-music.zip",
+      "sha256": "4419b89ef3dca2c56fa049d02dfeb0e87855ca33dac03e057a0006eeaf1709a1",
+      "publicSha256": "4419b89ef3dca2c56fa049d02dfeb0e87855ca33dac03e057a0006eeaf1709a1",
+      "publicBytes": 11492327,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:10:59.602495+00:00",
+      "url": "https://media.1001100.online/pages-media/4419b89ef3dca2c56fa049d02dfeb0e87855ca33dac03e057a0006eeaf1709a1/zerkalius-music.zip"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/glyph22-study.zip",
+      "sha256": "cec6bc1247635db4725e2b0ba964d2ef4430eb91df21b8f64d7ec84f62634d08",
+      "publicSha256": "cec6bc1247635db4725e2b0ba964d2ef4430eb91df21b8f64d7ec84f62634d08",
+      "publicBytes": 20859081,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:00.293635+00:00",
+      "url": "https://media.1001100.online/pages-media/cec6bc1247635db4725e2b0ba964d2ef4430eb91df21b8f64d7ec84f62634d08/glyph22-study.zip"
+    },
+    {
+      "path": "issledovanie/desktop-wallpapers/media/pendulum-duet.mp4",
+      "sha256": "7b229f18c6b3641a483880a70a53b0f6ded91ed13a3cd9fec92e672d83a94892",
+      "publicSha256": "7b229f18c6b3641a483880a70a53b0f6ded91ed13a3cd9fec92e672d83a94892",
+      "publicBytes": 9698768,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:01.785931+00:00",
+      "url": "https://media.1001100.online/pages-media/7b229f18c6b3641a483880a70a53b0f6ded91ed13a3cd9fec92e672d83a94892/pendulum-duet.mp4"
+    },
+    {
+      "path": "issledovanie/desktop-wallpapers/media/pendulum-counter.mp4",
+      "sha256": "d4bc26f8d5fbb57e142b263741544a5c7484ef084ac9e644748590871e6fa5f9",
+      "publicSha256": "d4bc26f8d5fbb57e142b263741544a5c7484ef084ac9e644748590871e6fa5f9",
+      "publicBytes": 9683648,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:03.017875+00:00",
+      "url": "https://media.1001100.online/pages-media/d4bc26f8d5fbb57e142b263741544a5c7484ef084ac9e644748590871e6fa5f9/pendulum-counter.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/zerkalius-live-rgb.zip",
+      "sha256": "4b94a3d5a2e28cbac5ef06dbe480917bb95f668c5d31af2e8b166efb5a04aa75",
+      "publicSha256": "4b94a3d5a2e28cbac5ef06dbe480917bb95f668c5d31af2e8b166efb5a04aa75",
+      "publicBytes": 9036211,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:04.577481+00:00",
+      "url": "https://media.1001100.online/pages-media/4b94a3d5a2e28cbac5ef06dbe480917bb95f668c5d31af2e8b166efb5a04aa75/zerkalius-live-rgb.zip"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/crystal-mono.mp4",
+      "sha256": "cc67f2923ba7cf6999ea277165bc0f6ecb86cba11556f21c9016731ceac7d84c",
+      "publicSha256": "cc67f2923ba7cf6999ea277165bc0f6ecb86cba11556f21c9016731ceac7d84c",
+      "publicBytes": 8515554,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:09.453403+00:00",
+      "url": "https://media.1001100.online/pages-media/cc67f2923ba7cf6999ea277165bc0f6ecb86cba11556f21c9016731ceac7d84c/crystal-mono.mp4"
+    },
+    {
+      "path": "mayatnik/synthesis-album/two-shores-canon.mp4",
+      "sha256": "f6dd20005b81abf4597fb1c450e5d3bd13fb8797b448021990e290f06aa30bb1",
+      "publicSha256": "f6dd20005b81abf4597fb1c450e5d3bd13fb8797b448021990e290f06aa30bb1",
+      "publicBytes": 8242187,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:10.034561+00:00",
+      "url": "https://media.1001100.online/pages-media/f6dd20005b81abf4597fb1c450e5d3bd13fb8797b448021990e290f06aa30bb1/two-shores-canon.mp4"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/curve-analysis/curve-analysis.zip",
+      "sha256": "b4d0342c9ed19d5413b7eed45c7b36a78f4b1d2236876cb10d8943b8eb3a4bce",
+      "publicSha256": "b4d0342c9ed19d5413b7eed45c7b36a78f4b1d2236876cb10d8943b8eb3a4bce",
+      "publicBytes": 7996217,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:13.803719+00:00",
+      "url": "https://media.1001100.online/pages-media/b4d0342c9ed19d5413b7eed45c7b36a78f4b1d2236876cb10d8943b8eb3a4bce/curve-analysis.zip"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/meridian-color.mp4",
+      "sha256": "bb5ce297b09235e2f611071691fb692689e2f7c3aa8a42b15334a36dbb4398e7",
+      "publicSha256": "bb5ce297b09235e2f611071691fb692689e2f7c3aa8a42b15334a36dbb4398e7",
+      "publicBytes": 8707912,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:15.014046+00:00",
+      "url": "https://media.1001100.online/pages-media/bb5ce297b09235e2f611071691fb692689e2f7c3aa8a42b15334a36dbb4398e7/meridian-color.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/zerkalius-live-rhombi.zip",
+      "sha256": "9163c876fa015cbef31f027ca5251dbceb2469f7d6f6e139e88f276e3f283383",
+      "publicSha256": "9163c876fa015cbef31f027ca5251dbceb2469f7d6f6e139e88f276e3f283383",
+      "publicBytes": 7887222,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:15.115447+00:00",
+      "url": "https://media.1001100.online/pages-media/9163c876fa015cbef31f027ca5251dbceb2469f7d6f6e139e88f276e3f283383/zerkalius-live-rhombi.zip"
+    },
+    {
+      "path": "issledovanie/desktop-wallpapers/media/pendulum-trail.mp4",
+      "sha256": "b268985a4e484c3eb90e2dfa2d1018f7c3c6bd482d9371e15a45ae8c1960a728",
+      "publicSha256": "b268985a4e484c3eb90e2dfa2d1018f7c3c6bd482d9371e15a45ae8c1960a728",
+      "publicBytes": 8973881,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:18.567359+00:00",
+      "url": "https://media.1001100.online/pages-media/b268985a4e484c3eb90e2dfa2d1018f7c3c6bd482d9371e15a45ae8c1960a728/pendulum-trail.mp4"
+    },
+    {
+      "path": "rezultaty/mayatnik-tochka-os-1.mp4",
+      "sha256": "adba6256bc4aa4f21154cde40045ad9c15fbbbed286b437b2e3716ef6511a74d",
+      "publicSha256": "adba6256bc4aa4f21154cde40045ad9c15fbbbed286b437b2e3716ef6511a74d",
+      "publicBytes": 7861828,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:18.779148+00:00",
+      "url": "https://media.1001100.online/pages-media/adba6256bc4aa4f21154cde40045ad9c15fbbbed286b437b2e3716ef6511a74d/mayatnik-tochka-os-1.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/crystal-color.mp4",
+      "sha256": "564a4e84932aa36966816ea520a6d647e1b5377dbdf821a81aa3ce9c51e548a3",
+      "publicSha256": "564a4e84932aa36966816ea520a6d647e1b5377dbdf821a81aa3ce9c51e548a3",
+      "publicBytes": 7804092,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:19.427932+00:00",
+      "url": "https://media.1001100.online/pages-media/564a4e84932aa36966816ea520a6d647e1b5377dbdf821a81aa3ce9c51e548a3/crystal-color.mp4"
+    },
+    {
+      "path": "rezultaty/rec-0005-20261027.mp4",
+      "sha256": "68af10e7388d5e3f451ef7aa14e662bd826adc3cacfad171efe0297825410927",
+      "publicSha256": "68af10e7388d5e3f451ef7aa14e662bd826adc3cacfad171efe0297825410927",
+      "publicBytes": 7641915,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:22.805338+00:00",
+      "url": "https://media.1001100.online/pages-media/68af10e7388d5e3f451ef7aa14e662bd826adc3cacfad171efe0297825410927/rec-0005-20261027.mp4"
+    },
+    {
+      "path": "issledovanie/xor-bitglyphs/assets/osi-xor-unique-381s.mp4",
+      "sha256": "1609969a1f67830e57beae38d232c14be13687f7aecd7ce5b36eef35cd1b6459",
+      "publicSha256": "1609969a1f67830e57beae38d232c14be13687f7aecd7ce5b36eef35cd1b6459",
+      "publicBytes": 7407680,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:24.118734+00:00",
+      "url": "https://media.1001100.online/pages-media/1609969a1f67830e57beae38d232c14be13687f7aecd7ce5b36eef35cd1b6459/osi-xor-unique-381s.mp4"
+    },
+    {
+      "path": "issledovanie/desktop-wallpapers/media/zerk-stitch.mp4",
+      "sha256": "11fd84c456bbeb4574771fb21691e0f052833ba63d3fc0f6b1c5f4f32df2124a",
+      "publicSha256": "11fd84c456bbeb4574771fb21691e0f052833ba63d3fc0f6b1c5f4f32df2124a",
+      "publicBytes": 7424256,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:24.441947+00:00",
+      "url": "https://media.1001100.online/pages-media/11fd84c456bbeb4574771fb21691e0f052833ba63d3fc0f6b1c5f4f32df2124a/zerk-stitch.mp4"
+    },
+    {
+      "path": "issledovanie/desktop-wallpapers/media/zerk-reflection.mp4",
+      "sha256": "7533ac026b980bd3d6d2c61a38428d72aea56ae9320c43670d03ce9b543cb071",
+      "publicSha256": "7533ac026b980bd3d6d2c61a38428d72aea56ae9320c43670d03ce9b543cb071",
+      "publicBytes": 7334471,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:26.537877+00:00",
+      "url": "https://media.1001100.online/pages-media/7533ac026b980bd3d6d2c61a38428d72aea56ae9320c43670d03ce9b543cb071/zerk-reflection.mp4"
+    },
+    {
+      "path": "issledovanie/desktop-wallpapers/media/rhomb-mosaic.mp4",
+      "sha256": "9aa4dac19fdf9697906cf1a86bac48664a4e7e944d67cc7aba082815a4a4a054",
+      "publicSha256": "9aa4dac19fdf9697906cf1a86bac48664a4e7e944d67cc7aba082815a4a4a054",
+      "publicBytes": 6809380,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:28.558562+00:00",
+      "url": "https://media.1001100.online/pages-media/9aa4dac19fdf9697906cf1a86bac48664a4e7e944d67cc7aba082815a4a4a054/rhomb-mosaic.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/downloads/zerkalius-geometric-wallpapers.zip",
+      "sha256": "7506743eb208984f1a54350af57f2866e5b1945a97168a31d5bcea90f0b56e57",
+      "publicSha256": "7506743eb208984f1a54350af57f2866e5b1945a97168a31d5bcea90f0b56e57",
+      "publicBytes": 6726124,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:30.317856+00:00",
+      "url": "https://media.1001100.online/pages-media/7506743eb208984f1a54350af57f2866e5b1945a97168a31d5bcea90f0b56e57/zerkalius-geometric-wallpapers.zip"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/meridian-mono.mp4",
+      "sha256": "34dc9492fa71f5576928cdc8f3fece27ebca5f402f9a557824cdfd14c56ea7bc",
+      "publicSha256": "34dc9492fa71f5576928cdc8f3fece27ebca5f402f9a557824cdfd14c56ea7bc",
+      "publicBytes": 6999852,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:31.624805+00:00",
+      "url": "https://media.1001100.online/pages-media/34dc9492fa71f5576928cdc8f3fece27ebca5f402f9a557824cdfd14c56ea7bc/meridian-mono.mp4"
+    },
+    {
+      "path": "stend/assets/growth-1080.mp4",
+      "sha256": "7a7d7e7ec181bbb5da887edcabdc6371a06c8588bccc118e1ae783b48d1023b5",
+      "publicSha256": "7a7d7e7ec181bbb5da887edcabdc6371a06c8588bccc118e1ae783b48d1023b5",
+      "publicBytes": 6723095,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:32.403672+00:00",
+      "url": "https://media.1001100.online/pages-media/7a7d7e7ec181bbb5da887edcabdc6371a06c8588bccc118e1ae783b48d1023b5/growth-1080.mp4"
+    },
+    {
+      "path": "issledovanie/central-axis-film/central-axis-templates-v2-amber-turquoise-1080p.mp4",
+      "sha256": "c1155deabc000281fe6bd462d33cd1b5186e026094c499760d839e1f51c8f684",
+      "publicSha256": "c1155deabc000281fe6bd462d33cd1b5186e026094c499760d839e1f51c8f684",
+      "publicBytes": 6851631,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:35.353494+00:00",
+      "url": "https://media.1001100.online/pages-media/c1155deabc000281fe6bd462d33cd1b5186e026094c499760d839e1f51c8f684/central-axis-templates-v2-amber-turquoise-1080p.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/eight-winds-color.mp4",
+      "sha256": "0962e9097b14ec2ea8f70ec2d55e15a03e3d19d8e93d1f34b5eb7a155e2a1cff",
+      "publicSha256": "0962e9097b14ec2ea8f70ec2d55e15a03e3d19d8e93d1f34b5eb7a155e2a1cff",
+      "publicBytes": 6592199,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:35.585751+00:00",
+      "url": "https://media.1001100.online/pages-media/0962e9097b14ec2ea8f70ec2d55e15a03e3d19d8e93d1f34b5eb7a155e2a1cff/eight-winds-color.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/shadow-color.mp4",
+      "sha256": "20171eb02e4afaa13c0a889bd84cd1cdde7434fe630de6ea974073b08d336ab8",
+      "publicSha256": "20171eb02e4afaa13c0a889bd84cd1cdde7434fe630de6ea974073b08d336ab8",
+      "publicBytes": 6695237,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:41.003675+00:00",
+      "url": "https://media.1001100.online/pages-media/20171eb02e4afaa13c0a889bd84cd1cdde7434fe630de6ea974073b08d336ab8/shadow-color.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/eight-winds-mono.mp4",
+      "sha256": "cb0e5d1e8f14a27e1be03bf8fd2d0bfa2135c2bcacd1e252bf1b59f5c57805b7",
+      "publicSha256": "cb0e5d1e8f14a27e1be03bf8fd2d0bfa2135c2bcacd1e252bf1b59f5c57805b7",
+      "publicBytes": 6066879,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:41.022973+00:00",
+      "url": "https://media.1001100.online/pages-media/cb0e5d1e8f14a27e1be03bf8fd2d0bfa2135c2bcacd1e252bf1b59f5c57805b7/eight-winds-mono.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/shadow-mono.mp4",
+      "sha256": "f082236f5553b002ddfd3b785fc5db1e9eb168fb624631b3f93ce752270c7dab",
+      "publicSha256": "f082236f5553b002ddfd3b785fc5db1e9eb168fb624631b3f93ce752270c7dab",
+      "publicBytes": 5783135,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:43.928736+00:00",
+      "url": "https://media.1001100.online/pages-media/f082236f5553b002ddfd3b785fc5db1e9eb168fb624631b3f93ce752270c7dab/shadow-mono.mp4"
+    },
+    {
+      "path": "issledovanie/desktop-wallpapers/media/zerk-growth.mp4",
+      "sha256": "bba314035488d655e30152efadb6e8553f9485385e596923f4672bedeb303ede",
+      "publicSha256": "bba314035488d655e30152efadb6e8553f9485385e596923f4672bedeb303ede",
+      "publicBytes": 5730708,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:44.881655+00:00",
+      "url": "https://media.1001100.online/pages-media/bba314035488d655e30152efadb6e8553f9485385e596923f4672bedeb303ede/zerk-growth.mp4"
+    },
+    {
+      "path": "issledovanie/horrorius-symmetry-N2048-n96.zip",
+      "sha256": "69633322a34f0e58d12894032d4087620dd6621019ece7da7f7927225ce78083",
+      "publicSha256": "69633322a34f0e58d12894032d4087620dd6621019ece7da7f7927225ce78083",
+      "publicBytes": 5778675,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:46.816561+00:00",
+      "url": "https://media.1001100.online/pages-media/69633322a34f0e58d12894032d4087620dd6621019ece7da7f7927225ce78083/horrorius-symmetry-N2048-n96.zip"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/zerkalius-live-sierpinski.zip",
+      "sha256": "146c843870c9f7cc3805a75deecc2c46c352fb82f807c2f165c808216fdadb5e",
+      "publicSha256": "146c843870c9f7cc3805a75deecc2c46c352fb82f807c2f165c808216fdadb5e",
+      "publicBytes": 5261220,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:47.814851+00:00",
+      "url": "https://media.1001100.online/pages-media/146c843870c9f7cc3805a75deecc2c46c352fb82f807c2f165c808216fdadb5e/zerkalius-live-sierpinski.zip"
+    },
+    {
+      "path": "issledovanie/desktop-wallpapers/media/rhomb-axes.mp4",
+      "sha256": "5a312963c87393216674c0806e43d64b6df0da2bc6c6b9400447a13e84fd3b32",
+      "publicSha256": "5a312963c87393216674c0806e43d64b6df0da2bc6c6b9400447a13e84fd3b32",
+      "publicBytes": 4825348,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:50.479250+00:00",
+      "url": "https://media.1001100.online/pages-media/5a312963c87393216674c0806e43d64b6df0da2bc6c6b9400447a13e84fd3b32/rhomb-axes.mp4"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph15/glyph15-study.zip",
+      "sha256": "5173f74083b9e92254f6b90b89f9ca7eb8c27e2d0ed3d4f652e4c3c216c029ff",
+      "publicSha256": "5173f74083b9e92254f6b90b89f9ca7eb8c27e2d0ed3d4f652e4c3c216c029ff",
+      "publicBytes": 5181241,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:52.432533+00:00",
+      "url": "https://media.1001100.online/pages-media/5173f74083b9e92254f6b90b89f9ca7eb8c27e2d0ed3d4f652e4c3c216c029ff/glyph15-study.zip"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/geometric-pendulums-duet.mp4",
+      "sha256": "cea1023beec6d7c2bb40b3e290bb5d91fbdf50212aa6c03dedf88c9335436240",
+      "publicSha256": "cea1023beec6d7c2bb40b3e290bb5d91fbdf50212aa6c03dedf88c9335436240",
+      "publicBytes": 5130466,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:52.858451+00:00",
+      "url": "https://media.1001100.online/pages-media/cea1023beec6d7c2bb40b3e290bb5d91fbdf50212aa6c03dedf88c9335436240/geometric-pendulums-duet.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/fault-color.mp4",
+      "sha256": "9fcdc8bc787d2b37a7ed9142e948313b81d8c58fb2e18e1a66879eb376a74070",
+      "publicSha256": "9fcdc8bc787d2b37a7ed9142e948313b81d8c58fb2e18e1a66879eb376a74070",
+      "publicBytes": 4502608,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:53.595300+00:00",
+      "url": "https://media.1001100.online/pages-media/9fcdc8bc787d2b37a7ed9142e948313b81d8c58fb2e18e1a66879eb376a74070/fault-color.mp4"
+    },
+    {
+      "path": "rezultaty/prilyot-zerkaliusa.mp4",
+      "sha256": "8ea673aee1ba031570d7ca1036a3453dd5e4f26646a68042c2264f31feca6e24",
+      "publicSha256": "8ea673aee1ba031570d7ca1036a3453dd5e4f26646a68042c2264f31feca6e24",
+      "publicBytes": 4559477,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:55.279423+00:00",
+      "url": "https://media.1001100.online/pages-media/8ea673aee1ba031570d7ca1036a3453dd5e4f26646a68042c2264f31feca6e24/prilyot-zerkaliusa.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/zerkalius-live-animatrix.zip",
+      "sha256": "d82425ae2eca7cd6a98a4889a845a628a5c5ba64422569ec713e415c461e38d8",
+      "publicSha256": "d82425ae2eca7cd6a98a4889a845a628a5c5ba64422569ec713e415c461e38d8",
+      "publicBytes": 4306290,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:56.553985+00:00",
+      "url": "https://media.1001100.online/pages-media/d82425ae2eca7cd6a98a4889a845a628a5c5ba64422569ec713e415c461e38d8/zerkalius-live-animatrix.zip"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/fault-mono.mp4",
+      "sha256": "6077ddb96626232125421202d45af0a3a86c80ef6ef06ea7589ce1fbfc7c7ffc",
+      "publicSha256": "6077ddb96626232125421202d45af0a3a86c80ef6ef06ea7589ce1fbfc7c7ffc",
+      "publicBytes": 4150325,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:11:57.238814+00:00",
+      "url": "https://media.1001100.online/pages-media/6077ddb96626232125421202d45af0a3a86c80ef6ef06ea7589ce1fbfc7c7ffc/fault-mono.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/geometric-rgb-stereo.mp4",
+      "sha256": "5e99540909cade755d23c15c83b8e02e4e8335bc0607f5f158c392704f408ae7",
+      "publicSha256": "5e99540909cade755d23c15c83b8e02e4e8335bc0607f5f158c392704f408ae7",
+      "publicBytes": 3521422,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:12:00.535318+00:00",
+      "url": "https://media.1001100.online/pages-media/5e99540909cade755d23c15c83b8e02e4e8335bc0607f5f158c392704f408ae7/geometric-rgb-stereo.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/geometric-pendulums-trail.mp4",
+      "sha256": "f27a40fca66ebcb2e14763cc48f425987b8587884fd7e60c436172f1f8369a14",
+      "publicSha256": "f27a40fca66ebcb2e14763cc48f425987b8587884fd7e60c436172f1f8369a14",
+      "publicBytes": 4460647,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:12:00.931838+00:00",
+      "url": "https://media.1001100.online/pages-media/f27a40fca66ebcb2e14763cc48f425987b8587884fd7e60c436172f1f8369a14/geometric-pendulums-trail.mp4"
+    },
+    {
+      "path": "issledovanie/desktop-wallpapers/media/rhomb-aurora.mp4",
+      "sha256": "44a929f4b930f1c0719de058e9329c115df9264ce765b3988e4374d570bd5b60",
+      "publicSha256": "44a929f4b930f1c0719de058e9329c115df9264ce765b3988e4374d570bd5b60",
+      "publicBytes": 3740930,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:12:02.198140+00:00",
+      "url": "https://media.1001100.online/pages-media/44a929f4b930f1c0719de058e9329c115df9264ce765b3988e4374d570bd5b60/rhomb-aurora.mp4"
+    },
+    {
+      "path": "voice/alphabet/zerkalius-russian-sounds.zip",
+      "sha256": "8a5c0ab121a0d02e3ef2cf62c3aaebfbc0b3c404f2ed54de09ec5e1f01989f63",
+      "publicSha256": "8a5c0ab121a0d02e3ef2cf62c3aaebfbc0b3c404f2ed54de09ec5e1f01989f63",
+      "publicBytes": 3572791,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:12:02.322093+00:00",
+      "url": "https://media.1001100.online/pages-media/8a5c0ab121a0d02e3ef2cf62c3aaebfbc0b3c404f2ed54de09ec5e1f01989f63/zerkalius-russian-sounds.zip"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/geometric-rhombi-mosaic.mp4",
+      "sha256": "6b6d08ea29f41f4b73f7d45b600327ae89c8777bd70ab2b93339437adf22d9b3",
+      "publicSha256": "6b6d08ea29f41f4b73f7d45b600327ae89c8777bd70ab2b93339437adf22d9b3",
+      "publicBytes": 3436883,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:12:04.062181+00:00",
+      "url": "https://media.1001100.online/pages-media/6b6d08ea29f41f4b73f7d45b600327ae89c8777bd70ab2b93339437adf22d9b3/geometric-rhombi-mosaic.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/geometric-rgb-triad.mp4",
+      "sha256": "3c3e7b5bf16d64ac912e5d40492bdb5078e70d338b5f0fc86484263707f154e4",
+      "publicSha256": "3c3e7b5bf16d64ac912e5d40492bdb5078e70d338b5f0fc86484263707f154e4",
+      "publicBytes": 3389487,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:12:04.301662+00:00",
+      "url": "https://media.1001100.online/pages-media/3c3e7b5bf16d64ac912e5d40492bdb5078e70d338b5f0fc86484263707f154e4/geometric-rgb-triad.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/two-rivers-color.mp4",
+      "sha256": "4aa3608709c636b5abb0d046c5c3165d7aeb5fefa006fc35414d4e0ababc7885",
+      "publicSha256": "4aa3608709c636b5abb0d046c5c3165d7aeb5fefa006fc35414d4e0ababc7885",
+      "publicBytes": 2946083,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:12:06.194985+00:00",
+      "url": "https://media.1001100.online/pages-media/4aa3608709c636b5abb0d046c5c3165d7aeb5fefa006fc35414d4e0ababc7885/two-rivers-color.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/two-rivers-mono.mp4",
+      "sha256": "5cd6c15d10f099d1c2bec7248e892631b37fb2d4ef8075f599fa9cda0dbd7b64",
+      "publicSha256": "5cd6c15d10f099d1c2bec7248e892631b37fb2d4ef8075f599fa9cda0dbd7b64",
+      "publicBytes": 3225625,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:12:07.609150+00:00",
+      "url": "https://media.1001100.online/pages-media/5cd6c15d10f099d1c2bec7248e892631b37fb2d4ef8075f599fa9cda0dbd7b64/two-rivers-mono.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/downloads/zerkalius-notifications.zip",
+      "sha256": "8b107654013a0cab93b43afba42e868774c066ba07fc55f7920aa06b70e14049",
+      "publicSha256": "8b107654013a0cab93b43afba42e868774c066ba07fc55f7920aa06b70e14049",
+      "publicBytes": 2387915,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:12:08.064357+00:00",
+      "url": "https://media.1001100.online/pages-media/8b107654013a0cab93b43afba42e868774c066ba07fc55f7920aa06b70e14049/zerkalius-notifications.zip"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/geometric-rhombi-axes.mp4",
+      "sha256": "fb05675716c5bde75a118a12f3ac29512e6e3d1a95a2bd447f4800fd99f78610",
+      "publicSha256": "fb05675716c5bde75a118a12f3ac29512e6e3d1a95a2bd447f4800fd99f78610",
+      "publicBytes": 1988114,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:12:08.798651+00:00",
+      "url": "https://media.1001100.online/pages-media/fb05675716c5bde75a118a12f3ac29512e6e3d1a95a2bd447f4800fd99f78610/geometric-rhombi-axes.mp4"
+    },
+    {
+      "path": "voice/robot/zerkalius-robot-russian.zip",
+      "sha256": "5b3cfec25d16100401aee6e78f6f62ec2d88863f7cfda7f3545fe96d62b24c9c",
+      "publicSha256": "5b3cfec25d16100401aee6e78f6f62ec2d88863f7cfda7f3545fe96d62b24c9c",
+      "publicBytes": 1948316,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:12:09.620891+00:00",
+      "url": "https://media.1001100.online/pages-media/5b3cfec25d16100401aee6e78f6f62ec2d88863f7cfda7f3545fe96d62b24c9c/zerkalius-robot-russian.zip"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/geometric-sierpinski-interference.mp4",
+      "sha256": "8ee39573a2ae0016163f6df0706a2c9703339c204d9fbed2bdf0f8c396d13163",
+      "publicSha256": "8ee39573a2ae0016163f6df0706a2c9703339c204d9fbed2bdf0f8c396d13163",
+      "publicBytes": 1902446,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:12:10.119014+00:00",
+      "url": "https://media.1001100.online/pages-media/8ee39573a2ae0016163f6df0706a2c9703339c204d9fbed2bdf0f8c396d13163/geometric-sierpinski-interference.mp4"
+    },
+    {
+      "path": "issledovanie/phone-theme/live/geometric-animatrix-excel.mp4",
+      "sha256": "6eeede16d0fe6c031bce99e5ef6d6c3f7804efe426a3534b045651727537daec",
+      "publicSha256": "6eeede16d0fe6c031bce99e5ef6d6c3f7804efe426a3534b045651727537daec",
+      "publicBytes": 1427546,
+      "verified": true,
+      "verifiedAt": "2026-12-07T16:12:10.656251+00:00",
+      "url": "https://media.1001100.online/pages-media/6eeede16d0fe6c031bce99e5ef6d6c3f7804efe426a3534b045651727537daec/geometric-animatrix-excel.mp4"
+    }
+  ]
+}

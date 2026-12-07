@@ -1,9 +1,16 @@
+# v0.001: Pages media links use immutable R2 originals.
 """Build the static, usable-without-JavaScript phone collection from its manifests."""
 from pathlib import Path
 import json
 from html import escape
 
 ROOT = Path(__file__).resolve().parent
+# v0.001: export links use verified R2 media while local manifests retain paths.
+PAGES_MEDIA = {item['path']: item['url'] for item in
+               json.loads((ROOT.parents[1] / 'tools/pages-media/manifest.json').read_text(encoding='utf-8'))['files']}
+def media_url(path):
+    return PAGES_MEDIA.get('issledovanie/phone-theme/' + path, path)
+
 e = lambda value: escape(str(value), quote=True)
 
 def read(name):
@@ -15,7 +22,7 @@ def duration(seconds):
     return f'{int(seconds)//60}:{int(seconds)%60:02d}' if seconds >= 10 else f'{seconds:.1f} с'.replace('.', ',')
 
 def link(path, label, download=True):
-    return f'<a href="{e(path)}"' + (' download' if download else '') + f'>{e(label)}</a>'
+    return f'<a href="{e(media_url(path))}"' + (' download' if download else '') + f'>{e(label)}</a>'
 
 def player(path, title):
     return f'<audio controls preload="none" src="{e(path)}" aria-label="{e(title)}">{link(path, "Слушать / скачать")}</audio>'
@@ -35,7 +42,7 @@ def main():
         return f'''<div class="live-paper" id="live-{e(p['id'])}">
             <details><summary>Оживить со звуком · {duration(item['duration'])}</summary>
             <video controls playsinline preload="none" poster="{e(p['thumb'])}" width="720" height="1600" aria-label="{e(p['title'])} — живое построение со звуком">
-            <source src="{e(item['video']['path'])}" type="video/mp4">{link(item['video']['path'], 'Скачать видео')}</video></details>
+            <source src="{e(media_url(item['video']['path']))}" type="video/mp4">{link(item['video']['path'], 'Скачать видео')}</video></details>
             <p class="links">{link(item['video']['path'], 'Видео · MP4')} {link(item['audio']['path'], 'Звук · MP3')}</p>
             <p class="links">{link(item['source'], 'Открыть в Маятнике ↗', False)}</p>
             <details class="live-recipe"><summary>Ноты и параметры</summary><p class="links">{link(item['midi']['path'], 'MIDI')} {link(item['score']['path'], 'Партитура · JSON')}</p></details>
@@ -104,7 +111,7 @@ def main():
 <h1 id="title">Зеркалиус.<br><em>В кармане.</em></h1>
 <p class="lead">Маятниковый ритм на звонок.<br>Несколько нот — на сообщение.<br>Теперь рисунки движутся и звучат.</p>
 <p class="hero-count">4 новых трека <span>·</span> 20 SMS + 20 уведомлений <span>·</span> {count} обоев</p>
-<div class="hero-actions"><a href="#live">27 живых построений ↘</a><a href="downloads/zerkalius-phone-theme.zip" download>↓ Музыка, сигналы и PNG</a></div>
+<div class="hero-actions"><a href="#live">27 живых построений ↘</a><a href="https://media.1001100.online/pages-media/f2001ffb36fb2ddbf7105cd477302fb70585246d6409d549144b1be2e23866ba/zerkalius-phone-theme.zip" download>↓ Музыка, сигналы и PNG</a></div>
 <p class="small">MP3 · M4R · WAV · PNG. Без регистрации.</p><p class="new-release"><a href="#sms">Новое: 20 коротких, чётких SMS ↓</a><br><a href="#geometric">15 цветных обоев — Серпинский, Аниматрицы и RGB ↓</a></p></div><div class="hero-art" aria-label="Примеры обоев на экране телефона">{hero_html}</div></section>
 
 <section id="tracks" class="section"><header class="section-heading"><div><p class="eyebrow">01 / МУЗЫКА И ЗВОНКИ</p><h2>Ещё один оборот.</h2></div><p>Две электронные и две камерные композиции. Внутри каждой — короткая версия на звонок.</p></header>

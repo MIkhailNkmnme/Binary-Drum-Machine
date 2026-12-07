@@ -1,0 +1,191 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "path": "audit/reports/2026-11-18-music-inventory.md",
+      "replacements": 3
+    },
+    {
+      "path": "issledovanie/Zerkalius-issledovanie.html",
+      "replacements": 7,
+      "version": "0.170"
+    },
+    {
+      "path": "issledovanie/central-axis-film/README.md",
+      "replacements": 1
+    },
+    {
+      "path": "issledovanie/desktop-wallpapers/index.html",
+      "replacements": 18,
+      "version": "0.006"
+    },
+    {
+      "path": "issledovanie/horrorius-full-N2048-n96/index.html",
+      "replacements": 1,
+      "version": "0.001"
+    },
+    {
+      "path": "issledovanie/horrorius-scale-N2048-n96/index.html",
+      "replacements": 1,
+      "version": "0.001"
+    },
+    {
+      "path": "issledovanie/horrorius-symmetry-N2048-n96/index.html",
+      "replacements": 1,
+      "version": "0.001"
+    },
+    {
+      "path": "issledovanie/image-journal/index.html",
+      "replacements": 3,
+      "version": "0.041"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph15/index.html",
+      "replacements": 1,
+      "version": "0.003"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/curve-analysis/README.md",
+      "replacements": 1
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/curve-analysis/boolean-thread.html",
+      "replacements": 1,
+      "version": "0.001"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/curve-analysis/index.html",
+      "replacements": 1,
+      "version": "0.001"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/curve-analysis/square-thread.html",
+      "replacements": 1,
+      "version": "0.001"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/index.html",
+      "replacements": 4,
+      "version": "0.003"
+    },
+    {
+      "path": "issledovanie/pendulum-music/README.md",
+      "replacements": 2
+    },
+    {
+      "path": "issledovanie/pendulum-music/index.html",
+      "replacements": 8,
+      "version": "0.001"
+    },
+    {
+      "path": "issledovanie/phone-theme/index.html",
+      "replacements": 72,
+      "version": "0.001"
+    },
+    {
+      "path": "issledovanie/xor-bitglyphs/index.html",
+      "replacements": 2,
+      "version": "0.001"
+    },
+    {
+      "path": "rezultaty/Zerkalius-rezultaty.html",
+      "replacements": 27,
+      "version": "0.031"
+    },
+    {
+      "path": "stend/Zerkalius-stend.html",
+      "replacements": 2,
+      "version": "0.028"
+    },
+    {
+      "path": "tools/mayatnik-journal/romb-video-presets.md",
+      "replacements": 6
+    },
+    {
+      "path": "tools/voice/README.md",
+      "replacements": 1
+    },
+    {
+      "path": "voice/README.md",
+      "replacements": 1
+    },
+    {
+      "path": "voice/alphabet/README.md",
+      "replacements": 1
+    },
+    {
+      "path": "voice/index.html",
+      "replacements": 2,
+      "version": "0.037"
+    },
+    {
+      "path": "voice/robot/README.md",
+      "replacements": 1
+    },
+    {
+      "path": "wolfram/community-forum-body.md",
+      "replacements": 1
+    },
+    {
+      "path": "wolfram/community-post-ru.md",
+      "replacements": 1
+    },
+    {
+      "path": "wolfram/community-post.md",
+      "replacements": 1
+    },
+    {
+      "path": "music/catalog.json",
+      "replacements": 31
+    },
+    {
+      "path": "issledovanie/phone-theme/build-page.py",
+      "replacements": 1,
+      "kind": "generator HTML URLs; filesystem paths unchanged"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph15/build-page.py",
+      "replacements": 1,
+      "kind": "generator HTML URLs; filesystem paths unchanged"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/analysis/build-viewer.py",
+      "replacements": 2,
+      "kind": "generator HTML URLs; filesystem paths unchanged"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/curve-analysis/build-page.py",
+      "replacements": 1,
+      "kind": "generator HTML URLs; filesystem paths unchanged"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/curve-analysis/square-thread-page.py",
+      "replacements": 1,
+      "kind": "generator HTML URLs; filesystem paths unchanged"
+    },
+    {
+      "path": "issledovanie/horrorius-symmetry-report.py",
+      "replacements": 1,
+      "kind": "generator HTML URLs; filesystem paths unchanged"
+    },
+    {
+      "path": "music/build-catalog.py",
+      "kind": "dynamic url(path) resolver",
+      "version": "0.001"
+    }
+  ],
+  "dynamicConsumers": [
+    "music/catalog.json: video URLs used by music/app.js through ordinary video.src",
+    "music/build-catalog.py: url(path) resolves the migration manifest before emitting URLs",
+    "issledovanie/phone-theme/build-page.py: media_url for links and video/source; source manifest paths remain local"
+  ],
+  "preservedLocalPaths": "Historical receipts, renderer output paths, ZIP member names and source manifests remain original filesystem paths, not browser playback URLs.",
+  "remainingHtmlReferences": [],
+  "corsReview": {
+    "requiredForMigratedConsumers": false,
+    "music": "ordinary video.src; accepts HTTPS; no crossOrigin attribute",
+    "resultsFetch": "arrayBuffer fetch is gated by .gif, excluded from migration",
+    "standCanvas": "drawImage uses generated canvas, not migrated video",
+    "sourceOnly": true
+  }
+}

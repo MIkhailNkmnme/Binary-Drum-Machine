@@ -4,7 +4,7 @@
 
 - [Полный алфавит звуков: 31 звук](alphabet.wav).
 - [Цифры от нуля до девяти](digits.wav).
-- [ZIP для Telegram: 43 WAV, исходники и рецепты](zerkalius-robot-russian.zip).
+- [ZIP для Telegram: 43 WAV, исходники и рецепты](https://media.1001100.online/pages-media/5b3cfec25d16100401aee6e78f6f62ec2d88863f7cfda7f3545fe96d62b24c9c/zerkalius-robot-russian.zip).
 - [Каталог отдельных файлов и полные параметры фонем](catalog.json).
 - [Паспорт выпуска и SHA-256 WAV](manifest.json) · [паспорт ZIP](archive.json).
 - [Разрешённое сравнение происхождения «ноль» / «один»](origin-comparison.json).

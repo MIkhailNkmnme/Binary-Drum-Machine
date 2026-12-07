@@ -1,4 +1,5 @@
-<!-- ИСС-РОМБОМОНТАЖ-СЕРПИНСКОГО · v0.169. Точный цикл: 4099 = 3, период4096. -->
+<!-- v0.170 · PAGES-MEDIA: video and ZIP links point to immutable R2 copies; originals remain in Git. -->
+<!-- ИСС-РОМБОМОНТАЖ-СЕРПИНСКОГО · v0.170. Точный цикл: 4099 = 3, период4096. -->
 <!-- ИСС-РОМБОВЫЙ-ФОНТАН · v0.168. Исходная сцена и точный расчёт начала цикла. -->
 <!-- ИСС-БИНОКЛЬ-ФАЗЫ · v0.167. Два ролика по четырём и шестнадцати фазам, разбор раскраски по дыркам. -->
 <!-- ИСС-ОГЛАВЛЕНИЕ-СПИСОК · v0.166. Открытые тематические списки и единая типографика оглавления. -->
@@ -108,7 +109,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Исследования · v0.169</title>
+<title>Zerkalius Исследования · v0.170</title>
 <style>
   :root{ --bg:#12141a; --panel:#1a1d26; --line:#2b3040; --fg:#d8dce6; --dim:#7d8598;
     --up:#7cd4ff; --dn:#ffcf6b; --mem:#ff5d5d; --pink:#ff8a8a; --gold:#ffcc00; }
@@ -1223,7 +1224,7 @@ PNG отдельно сохраняет текущую экранную карт
 <p>Каждый новый кадр совпадает пиксель в пиксель с прежним окном на том же месте экранной сетки:
 проверено 40 108 032 пикселя. Проецированные границы исходника полностью помещаются в размерах PNG.
 При уменьшении выбирается часть клеток; все исходные клетки остаются в исходном PNG.
-<a href="horrorius-full-N2048-n96.zip">Скачать целые кадры ZIP</a> · <a href="horrorius-full-N2048-n96/manifest.json">Параметры и проверка</a>.</p>
+<a href="https://media.1001100.online/pages-media/9a0fd6728f74f1278af26783df3c17d975dbeca12045828b7fe2cfca1f85b3d9/horrorius-full-N2048-n96.zip">Скачать целые кадры ZIP</a> · <a href="horrorius-full-N2048-n96/manifest.json">Параметры и проверка</a>.</p>
 <p>По просьбе «эти части по одному узору обведи» я отметил одно и то же исходное место в шести фрагментах.
 В №4 округлый мотив читается отчётливо; в соседних масштабах меняется или распадается.
 Обводка выбрана визуально и не является доказательством естественной границы или точного совпадения битов.
@@ -1246,7 +1247,7 @@ PNG отдельно сохраняет текущую экранную карт
 Подпись находится вне поля данных, параметры сохранены в JSON и метаданных PNG.
 Миниатюры — для обзора; отдельные PNG следует сравнивать в размере 1:1.</p>
 <p><a href="horrorius-scale-N2048-n96/index.html"><b>Первый прогон: окна и центральные фрагменты →</b></a> ·
-<a href="horrorius-scale-N2048-n96.zip">Скачать PNG и скрипты ZIP</a> ·
+<a href="https://media.1001100.online/pages-media/850e0ce4be60d8d674f60ee12b7d66e38be07475fb5369abb20e2853906c9b12/horrorius-scale-N2048-n96.zip">Скачать PNG и скрипты ZIP</a> ·
 <a href="horrorius-scale-N2048-n96/source-original.png">Полный исходный кадр</a> ·
 <a href="horrorius-scale-capture.py">Скрипт выборки</a> ·
 <a href="horrorius-scale-N2048-n96/verification.json">Проверка файлов</a>.</p>
@@ -1313,7 +1314,7 @@ PNG отдельно сохраняет текущую экранную карт
 или произвольные углы. Область максимальна по ширине на своём диапазоне строк; соседние строки нарушают то же отражение.</p>
 <p><a href="horrorius-symmetry-N2048-n96/index.html"><b>Области на всём кадре и отдельные примеры →</b></a> ·
 <a href="horrorius-symmetry-N2048-n96/upper-areas.png">Выше — крупно</a> ·
-<a href="horrorius-symmetry-N2048-n96.zip">Картинки, данные и код ZIP</a> ·
+<a href="https://media.1001100.online/pages-media/69633322a34f0e58d12894032d4087620dd6621019ece7da7f7927225ce78083/horrorius-symmetry-N2048-n96.zip">Картинки, данные и код ZIP</a> ·
 <a href="horrorius-symmetry-N2048-n96/report.json">Независимая проверка</a>.</p>
 
 <h2 id="screen-symmetry"><span class="n">6.4</span>Симметрия уменьшенного кадра: исследую сами экранные биты</h2>
@@ -1647,7 +1648,7 @@ Gaussian Blur радиусом 2 <b>экранных</b> пикселя, кор�
 <h2 id="tochka-os-1"><span class="n">7.6</span>Маятник: раскраска по Точке Оси — вариант 1</h2>
 <p class="sub"><b>21.10.2026 · запись пользователя в <a href="../mayatnik/Zerkalius-mayatnik.html">Маятнике</a> (v0.316+), видео лежит в <a href="../rezultaty/Zerkalius-rezultaty.html#tochka-os-1">Битмультфильмах</a>.</b></p>
 <p>Режим <b>«ТочкаОсь»</b> (меню «Точка Ось»). Затравки — биты выбранного значения (1 или 0) на осях точки встречи: если ось на бите — весь её столбец, если между битами — биты на обеих диагоналях через точку. Дальше цвет идёт <b>только вниз</b> — на клетку под собой и на две по диагонали снизу (шахматкой) — и вбок <b>к оси</b>, с краёв к центру; вверх и от оси наружу не идёт, и только по клеткам того же бита. С каждым кадром точка встречи сдвигается, и раскраска переходит за ней; центральная дыра (серый ▼) по ходу сжимается.</p>
-<figure><video controls playsinline preload="none" poster="../rezultaty/mayatnik-tochka-os-1.jpg" style="display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:4px;background:#000" aria-label="Маятник: раскраска по Точке Оси — вариант 1"><source src="../rezultaty/mayatnik-tochka-os-1.mp4" type="video/mp4"><a href="../rezultaty/mayatnik-tochka-os-1.mp4">Скачать видео</a></video><figcaption>Запись пользователя, 1028 × 512, 0:44. В исходном файле после 0:44 запись повреждена (дальше декодер выдаёт мусор и серое поле), поэтому оставлена первая часть.</figcaption></figure>
+<figure><video controls playsinline preload="none" poster="../rezultaty/mayatnik-tochka-os-1.jpg" style="display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:4px;background:#000" aria-label="Маятник: раскраска по Точке Оси — вариант 1"><source src="https://media.1001100.online/pages-media/adba6256bc4aa4f21154cde40045ad9c15fbbbed286b437b2e3716ef6511a74d/mayatnik-tochka-os-1.mp4" type="video/mp4"><a href="https://media.1001100.online/pages-media/adba6256bc4aa4f21154cde40045ad9c15fbbbed286b437b2e3716ef6511a74d/mayatnik-tochka-os-1.mp4">Скачать видео</a></video><figcaption>Запись пользователя, 1028 × 512, 0:44. В исходном файле после 0:44 запись повреждена (дальше декодер выдаёт мусор и серое поле), поэтому оставлена первая часть.</figcaption></figure>
 <ul>
   <li><b>Открыто:</b> вариант 2 — другие правила хода цвета (например, без шахматки или только по осям) и сравнение, какие области маятника закрашиваются всегда.</li>
 </ul>
@@ -1924,8 +1925,8 @@ const result = A.analyze(f, {minHeight: 4});
 <p><a href="pendulum-music/"><b>Открыть полное исследование: видео, оригиналы и основа без поля</b></a> · <a href="../mayatnik/synthesis-gallery.html">Все семь картин</a> · <a href="../mayatnik/synthesis-instruction.html#plan">План и логика Синтеза</a>.</p>
 <p><a href="pendulum-music/#andrew-shaw">Andrew Shaw — Numbers / Computerworld ’91</a> · кадры, видео и идеи для Маятника.</p>
 <p><a href="pendulum-music/#roboter">Roboter · Jean-Luc Deladrière</a> · точный аудиопример из подборки POLAXIS и управление фонемами Robovox через MIDI.</p>
-<figure><video controls playsinline preload="none" width="960" style="display:block;width:100%;height:auto" poster="../mayatnik/synthesis-album/pendulum-drive-cover.jpg" aria-label="Маятниковый привод: синхронные треугольники и музыка"><source src="../mayatnik/synthesis-album/pendulum-drive.mp4" type="video/mp4"></video><figcaption>«Маятниковый привод» · 128 BPM · 1:04. Обычный A и обратный B в темпах2:3; отражение, сдвиг и XOR. Поле меняет88 высот и добавляет32 басовых события по сравнению с пустым контролем. <a href="https://youtu.be/5O2JiIOLhQA">«Маятниковый привод» на YouTube</a>.</figcaption></figure>
-<figure><video controls playsinline preload="none" width="960" style="display:block;width:100%;height:auto" poster="../mayatnik/synthesis-album/two-shores-canon-cover.jpg" aria-label="Канон двух берегов: синхронные треугольники и музыка"><source src="../mayatnik/synthesis-album/two-shores-canon.mp4" type="video/mp4"></video><figcaption>«Канон двух берегов» · 84 BPM · около1:13. Встречные маятники1:1, отражение/сдвиг B и OR.39 высот отличаются от основы. «Канон» — название произведения, не буквальная имитационная форма. <a href="https://youtu.be/EimTXk9Bz_s">«Канон двух берегов» на YouTube</a>.</figcaption></figure>
+<figure><video controls playsinline preload="none" width="960" style="display:block;width:100%;height:auto" poster="../mayatnik/synthesis-album/pendulum-drive-cover.jpg" aria-label="Маятниковый привод: синхронные треугольники и музыка"><source src="https://media.1001100.online/pages-media/fcb8d12454e6c1891bf1e85b3363cbeda2ad7d53712e46230301e85545b6e5a4/pendulum-drive.mp4" type="video/mp4"></video><figcaption>«Маятниковый привод» · 128 BPM · 1:04. Обычный A и обратный B в темпах2:3; отражение, сдвиг и XOR. Поле меняет88 высот и добавляет32 басовых события по сравнению с пустым контролем. <a href="https://youtu.be/5O2JiIOLhQA">«Маятниковый привод» на YouTube</a>.</figcaption></figure>
+<figure><video controls playsinline preload="none" width="960" style="display:block;width:100%;height:auto" poster="../mayatnik/synthesis-album/two-shores-canon-cover.jpg" aria-label="Канон двух берегов: синхронные треугольники и музыка"><source src="https://media.1001100.online/pages-media/f6dd20005b81abf4597fb1c450e5d3bd13fb8797b448021990e290f06aa30bb1/two-shores-canon.mp4" type="video/mp4"></video><figcaption>«Канон двух берегов» · 84 BPM · около1:13. Встречные маятники1:1, отражение/сдвиг B и OR.39 высот отличаются от основы. «Канон» — название произведения, не буквальная имитационная форма. <a href="https://youtu.be/EimTXk9Bz_s">«Канон двух берегов» на YouTube</a>.</figcaption></figure>
 <p>Каждая шестнадцатая соответствует одному шагу Синтеза. Видео показывает собственные A/B и результат каждого трека, а на добавленном финальном аккорде удерживает последний рисунок. Формат1920×1080/30fps; проверены12 декодированных кадров, длительности и соответствие звука исходным WAV. Картины «Северное течение» и «Две реки» — отдельные состояния этих же опытов. Пять остальных работ доступны в галерее.</p>
 <p class="sub"><a href="pendulum-music/#mapping">Точная таблица взаимодействий</a> · <a href="pendulum-music/#experiment">Численная проверка</a> · <a href="../mayatnik/synthesis-album/video-sync.json">Время и параметры видео</a>. Остальные инструменты Xorrom и предыдущие исследования сохраняются отдельно.</p>
 

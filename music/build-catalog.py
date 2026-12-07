@@ -9,6 +9,9 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+# v0.001: public media URLs; source manifests keep paths for local regeneration.
+PAGES_MEDIA = {item["path"]: item["url"] for item in
+               json.loads((ROOT / "tools/pages-media/manifest.json").read_text(encoding="utf-8"))["files"]}
 GROUPS = [("albums", "Альбом Синтеза"), ("xorrom", "Xorrom и музыкальный ковёр"),
           ("bits", "Музыка из битов"), ("voices", "Голос и буквы"),
           ("phone", "Композиции и звонки"), ("signals", "SMS и уведомления"),
@@ -20,7 +23,7 @@ def read(path):
     return json.loads((ROOT / path).read_text(encoding="utf-8-sig"))
 
 def url(path):
-    return "../" + path
+    return PAGES_MEDIA.get(path, "../" + path)
 
 def relative(base, path):
     return posixpath.normpath(posixpath.join(base, path))

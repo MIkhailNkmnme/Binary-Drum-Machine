@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- Zerkalius media redirect v0.001 -->
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Зеркалиус · Переход к материалу</title>
+<style>
+  html {color-scheme:dark;background:#0b171f;color:#e1f2ec;font:16px/1.5 monospace}
+  body {max-width:46em;margin:10vh auto;padding:24px} a {color:#65d8e1}
+</style>
+<h1 id="title">Открываем материал…</h1>
+<p id="message">Проверяем адрес.</p>
+<p><a href="/">На главную Зеркалиуса</a></p>
+<script>
+(async () => {
+  const title = document.getElementById('title'), message = document.getElementById('message');
+  try {
+    const response = await fetch('/asset-redirects.json');
+    if (!response.ok) throw new Error('No mapping');
+    const mapping = await response.json();
+    const path = decodeURIComponent(location.pathname);
+    const destination = Object.hasOwn(mapping, path) ? new URL(mapping[path]) : null;
+    if (!destination || destination.protocol !== 'https:' || destination.host !== 'media.1001100.online') throw new Error('Unknown path');
+    destination.hash = location.hash;
+    title.textContent = 'Материал переехал в медиахранилище';
+    message.textContent = '';
+    const link = document.createElement('a');
+    link.href = destination.href;
+    link.textContent = 'Открыть оригинал';
+    message.append(link);
+    location.replace(destination.href);
+  } catch {
+    title.textContent = 'Страница не найдена';
+    message.textContent = 'Проверьте адрес или перейдите на главную страницу.';
+  }
+})();
+</script>
+</html>

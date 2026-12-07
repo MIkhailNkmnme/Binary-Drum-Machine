@@ -54,7 +54,7 @@
         "url": "../mayatnik/mayatnik-synthesis-music.js"
       },
       "audio": "../mayatnik/synthesis-album/pendulum-drive.mp3",
-      "video": "../mayatnik/synthesis-album/pendulum-drive.mp4",
+      "video": "https://media.1001100.online/pages-media/fcb8d12454e6c1891bf1e85b3363cbeda2ad7d53712e46230301e85545b6e5a4/pendulum-drive.mp4",
       "poster": "../mayatnik/synthesis-album/pendulum-drive-cover.jpg",
       "duration": 64,
       "links": [
@@ -87,7 +87,7 @@
         "url": "../mayatnik/mayatnik-synthesis-music.js"
       },
       "audio": "../mayatnik/synthesis-album/two-shores-canon.mp3",
-      "video": "../mayatnik/synthesis-album/two-shores-canon.mp4",
+      "video": "https://media.1001100.online/pages-media/f6dd20005b81abf4597fb1c450e5d3bd13fb8797b448021990e290f06aa30bb1/two-shores-canon.mp4",
       "poster": "../mayatnik/synthesis-album/two-shores-canon-cover.jpg",
       "duration": 72.57142857142857,
       "links": [
@@ -2183,7 +2183,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/meridian-color.mp3",
-      "video": "../issledovanie/phone-theme/live/meridian-color.mp4",
+      "video": "https://media.1001100.online/pages-media/bb5ce297b09235e2f611071691fb692689e2f7c3aa8a42b15334a36dbb4398e7/meridian-color.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/meridian-color-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -2220,7 +2220,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/meridian-mono.mp3",
-      "video": "../issledovanie/phone-theme/live/meridian-mono.mp4",
+      "video": "https://media.1001100.online/pages-media/34dc9492fa71f5576928cdc8f3fece27ebca5f402f9a557824cdfd14c56ea7bc/meridian-mono.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/meridian-mono-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -2257,7 +2257,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/fault-color.mp3",
-      "video": "../issledovanie/phone-theme/live/fault-color.mp4",
+      "video": "https://media.1001100.online/pages-media/9fcdc8bc787d2b37a7ed9142e948313b81d8c58fb2e18e1a66879eb376a74070/fault-color.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/fault-color-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -2294,7 +2294,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/fault-mono.mp3",
-      "video": "../issledovanie/phone-theme/live/fault-mono.mp4",
+      "video": "https://media.1001100.online/pages-media/6077ddb96626232125421202d45af0a3a86c80ef6ef06ea7589ce1fbfc7c7ffc/fault-mono.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/fault-mono-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -2331,7 +2331,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/crystal-color.mp3",
-      "video": "../issledovanie/phone-theme/live/crystal-color.mp4",
+      "video": "https://media.1001100.online/pages-media/564a4e84932aa36966816ea520a6d647e1b5377dbdf821a81aa3ce9c51e548a3/crystal-color.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/crystal-color-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -2368,7 +2368,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/crystal-mono.mp3",
-      "video": "../issledovanie/phone-theme/live/crystal-mono.mp4",
+      "video": "https://media.1001100.online/pages-media/cc67f2923ba7cf6999ea277165bc0f6ecb86cba11556f21c9016731ceac7d84c/crystal-mono.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/crystal-mono-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -2405,7 +2405,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/eight-winds-color.mp3",
-      "video": "../issledovanie/phone-theme/live/eight-winds-color.mp4",
+      "video": "https://media.1001100.online/pages-media/0962e9097b14ec2ea8f70ec2d55e15a03e3d19d8e93d1f34b5eb7a155e2a1cff/eight-winds-color.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/eight-winds-color-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -2442,7 +2442,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/eight-winds-mono.mp3",
-      "video": "../issledovanie/phone-theme/live/eight-winds-mono.mp4",
+      "video": "https://media.1001100.online/pages-media/cb0e5d1e8f14a27e1be03bf8fd2d0bfa2135c2bcacd1e252bf1b59f5c57805b7/eight-winds-mono.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/eight-winds-mono-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -2479,7 +2479,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/two-rivers-color.mp3",
-      "video": "../issledovanie/phone-theme/live/two-rivers-color.mp4",
+      "video": "https://media.1001100.online/pages-media/4aa3608709c636b5abb0d046c5c3165d7aeb5fefa006fc35414d4e0ababc7885/two-rivers-color.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/two-rivers-color-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -2516,7 +2516,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/two-rivers-mono.mp3",
-      "video": "../issledovanie/phone-theme/live/two-rivers-mono.mp4",
+      "video": "https://media.1001100.online/pages-media/5cd6c15d10f099d1c2bec7248e892631b37fb2d4ef8075f599fa9cda0dbd7b64/two-rivers-mono.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/two-rivers-mono-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -2553,7 +2553,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/shadow-color.mp3",
-      "video": "../issledovanie/phone-theme/live/shadow-color.mp4",
+      "video": "https://media.1001100.online/pages-media/20171eb02e4afaa13c0a889bd84cd1cdde7434fe630de6ea974073b08d336ab8/shadow-color.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/shadow-color-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -2590,7 +2590,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/shadow-mono.mp3",
-      "video": "../issledovanie/phone-theme/live/shadow-mono.mp4",
+      "video": "https://media.1001100.online/pages-media/f082236f5553b002ddfd3b785fc5db1e9eb168fb624631b3f93ce752270c7dab/shadow-mono.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/shadow-mono-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -2701,7 +2701,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/geometric-sierpinski-interference.mp3",
-      "video": "../issledovanie/phone-theme/live/geometric-sierpinski-interference.mp4",
+      "video": "https://media.1001100.online/pages-media/8ee39573a2ae0016163f6df0706a2c9703339c204d9fbed2bdf0f8c396d13163/geometric-sierpinski-interference.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/geometric-sierpinski-interference-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -2812,7 +2812,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/geometric-animatrix-excel.mp3",
-      "video": "../issledovanie/phone-theme/live/geometric-animatrix-excel.mp4",
+      "video": "https://media.1001100.online/pages-media/6eeede16d0fe6c031bce99e5ef6d6c3f7804efe426a3534b045651727537daec/geometric-animatrix-excel.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/geometric-animatrix-excel-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -2849,7 +2849,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/geometric-pendulums-duet.mp3",
-      "video": "../issledovanie/phone-theme/live/geometric-pendulums-duet.mp4",
+      "video": "https://media.1001100.online/pages-media/cea1023beec6d7c2bb40b3e290bb5d91fbdf50212aa6c03dedf88c9335436240/geometric-pendulums-duet.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/geometric-pendulums-duet-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -2923,7 +2923,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/geometric-pendulums-trail.mp3",
-      "video": "../issledovanie/phone-theme/live/geometric-pendulums-trail.mp4",
+      "video": "https://media.1001100.online/pages-media/f27a40fca66ebcb2e14763cc48f425987b8587884fd7e60c436172f1f8369a14/geometric-pendulums-trail.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/geometric-pendulums-trail-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -2997,7 +2997,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/geometric-rhombi-mosaic.mp3",
-      "video": "../issledovanie/phone-theme/live/geometric-rhombi-mosaic.mp4",
+      "video": "https://media.1001100.online/pages-media/6b6d08ea29f41f4b73f7d45b600327ae89c8777bd70ab2b93339437adf22d9b3/geometric-rhombi-mosaic.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/geometric-rhombi-mosaic-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -3034,7 +3034,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/geometric-rhombi-axes.mp3",
-      "video": "../issledovanie/phone-theme/live/geometric-rhombi-axes.mp4",
+      "video": "https://media.1001100.online/pages-media/fb05675716c5bde75a118a12f3ac29512e6e3d1a95a2bd447f4800fd99f78610/geometric-rhombi-axes.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/geometric-rhombi-axes-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -3108,7 +3108,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/geometric-rgb-stereo.mp3",
-      "video": "../issledovanie/phone-theme/live/geometric-rgb-stereo.mp4",
+      "video": "https://media.1001100.online/pages-media/5e99540909cade755d23c15c83b8e02e4e8335bc0607f5f158c392704f408ae7/geometric-rgb-stereo.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/geometric-rgb-stereo-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -3145,7 +3145,7 @@
         "url": "../issledovanie/phone-theme/build-live.cjs"
       },
       "audio": "../issledovanie/phone-theme/live/geometric-rgb-triad.mp3",
-      "video": "../issledovanie/phone-theme/live/geometric-rgb-triad.mp4",
+      "video": "https://media.1001100.online/pages-media/3c3e7b5bf16d64ac912e5d40492bdb5078e70d338b5f0fc86484263707f154e4/geometric-rgb-triad.mp4",
       "poster": "../issledovanie/phone-theme/wallpapers/geometric-rgb-triad-thumb.png",
       "duration": 14.014598540145986,
       "links": [
@@ -3694,7 +3694,7 @@
         "label": "Исходник и правила построения",
         "url": "../rezultaty/Zerkalius-rezultaty.html"
       },
-      "video": "../rezultaty/glyphen-xor-3d-mp3-20261112.mp4",
+      "video": "https://media.1001100.online/pages-media/2ceb29086c32dcd7d0fc0222fdc787abacde4d5c1188c188c3120e49f43d1b19/glyphen-xor-3d-mp3-20261112.mp4",
       "tags": [
         "без звука"
       ],
@@ -3719,7 +3719,7 @@
         "label": "Исходник и правила построения",
         "url": "../rezultaty/Zerkalius-rezultaty.html"
       },
-      "video": "../rezultaty/binarnoe-prishestvie-20261027.mp4",
+      "video": "https://media.1001100.online/pages-media/ac2cc98307d97c741c5165730010d340bc1407b5b60b32ca15afb2ca57197ed4/binarnoe-prishestvie-20261027.mp4",
       "tags": [
         "без звука"
       ],
@@ -3744,7 +3744,7 @@
         "label": "Исходник и правила построения",
         "url": "../rezultaty/Zerkalius-rezultaty.html"
       },
-      "video": "../rezultaty/rec-0005-20261027.mp4",
+      "video": "https://media.1001100.online/pages-media/68af10e7388d5e3f451ef7aa14e662bd826adc3cacfad171efe0297825410927/rec-0005-20261027.mp4",
       "tags": [
         "без звука"
       ],
@@ -3769,7 +3769,7 @@
         "label": "Исходник и правила построения",
         "url": "../rezultaty/Zerkalius-rezultaty.html"
       },
-      "video": "../rezultaty/rombo-kvadratus-20261027.mp4",
+      "video": "https://media.1001100.online/pages-media/47c990d7c8a4a496303e6277da8d8c93460618afb7d8c0a8c97e098c1ee86421/rombo-kvadratus-20261027.mp4",
       "tags": [
         "без звука"
       ],
@@ -3794,7 +3794,7 @@
         "label": "Исходник и правила построения",
         "url": "../rezultaty/Zerkalius-rezultaty.html"
       },
-      "video": "../rezultaty/rec-0003-20261027.mp4",
+      "video": "https://media.1001100.online/pages-media/cf910445c909fabb63430c80e8433ff3e6ed0849edffce772d1672ce7656abbc/rec-0003-20261027.mp4",
       "tags": [
         "без звука"
       ],
@@ -3819,7 +3819,7 @@
         "label": "Исходник и правила построения",
         "url": "../rezultaty/Zerkalius-rezultaty.html"
       },
-      "video": "../rezultaty/mayatnik-tochka-os-1.mp4",
+      "video": "https://media.1001100.online/pages-media/adba6256bc4aa4f21154cde40045ad9c15fbbbed286b437b2e3716ef6511a74d/mayatnik-tochka-os-1.mp4",
       "tags": [
         "без звука"
       ],
@@ -3844,7 +3844,7 @@
         "label": "Исходник и правила построения",
         "url": "../rezultaty/Zerkalius-rezultaty.html"
       },
-      "video": "../rezultaty/prilyot-zerkaliusa.mp4",
+      "video": "https://media.1001100.online/pages-media/8ea673aee1ba031570d7ca1036a3453dd5e4f26646a68042c2264f31feca6e24/prilyot-zerkaliusa.mp4",
       "tags": [
         "без звука"
       ],
@@ -3894,7 +3894,7 @@
         "label": "Исходник и правила построения",
         "url": "../stend/Zerkalius-stend.html"
       },
-      "video": "../stend/assets/growth-1080.mp4",
+      "video": "https://media.1001100.online/pages-media/7a7d7e7ec181bbb5da887edcabdc6371a06c8588bccc118e1ae783b48d1023b5/growth-1080.mp4",
       "tags": [
         "без звука"
       ],
@@ -3919,7 +3919,7 @@
         "label": "Исходник и правила построения",
         "url": "../stend/Zerkalius-stend.html"
       },
-      "video": "../stend/assets/growth-4k.mp4",
+      "video": "https://media.1001100.online/pages-media/42d03b9af946d133fba5df3ba61bea789a7c5f284ea74ee2b8c81099f5e9cf9c/growth-4k.mp4",
       "tags": [
         "без звука"
       ],

@@ -1,3 +1,4 @@
+# v0.001: Pages media links use immutable R2 originals.
 """Build the filled-square route and pixel/subpixel research pages."""
 from pathlib import Path
 import json, html
@@ -35,7 +36,7 @@ body='''<h1>Глиф одной пунктирной нитью из квадр�
 <div class="scroll"><table><thead><tr><th>Лист SVG</th><th>Глиф 1</th><th>Глиф 2</th><th>Глиф 3</th><th>Глиф 4</th></tr></thead><tbody>__ROWS__</tbody></table></div>
 <details><summary>Пример: лист первого кадра</summary><a href="square-frames/frame-01.svg"><img loading="lazy" src="square-frames/frame-01.svg" alt="Четыре пунктирные нити первого кадра с метками всех общих точек"></a></details>
 <h2>Исходники и воспроизведение</h2>
-<p><a href="square-thread-batch.json">Пакет 76 целей и результатов поиска</a> · <a href="square-thread-batch-check.json">Независимая проверка</a> · <a href="square-thread-check.json">Проверка присланного глифа</a> · <a href="square-search/README.md">Как устроен поиск</a> · <a href="curve-analysis.zip" download>Весь разбор ZIP</a>.</p>
+<p><a href="square-thread-batch.json">Пакет 76 целей и результатов поиска</a> · <a href="square-thread-batch-check.json">Независимая проверка</a> · <a href="square-thread-check.json">Проверка присланного глифа</a> · <a href="square-search/README.md">Как устроен поиск</a> · <a href="https://media.1001100.online/pages-media/b4d0342c9ed19d5413b7eed45c7b36a78f4b1d2236876cb10d8943b8eb3a4bce/curve-analysis.zip" download>Весь разбор ZIP</a>.</p>
 <p>49 путей найдены поиском, ещё 7 перенесены между точно совпадающими растрами поворотом, отражением или сдвигом и проверены заново. История первого запуска сохранена в <a href="square-search/routes/first-pass-summary.json">отдельном черновом отчёте</a>; его числа не заменяют итоговые 56 / 18 / 2.</p>
 <pre>python square-thread-check.py
 python square-thread-atlas.py
