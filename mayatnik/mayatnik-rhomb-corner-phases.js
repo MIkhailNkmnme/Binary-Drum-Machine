@@ -1,4 +1,4 @@
-/* Four parity phases of a native raster; nearest-neighbor fit, no averaging. v0.009 */
+/* Four parity phases of a native raster; native pixels or integer enlargement, no averaging. v0.010 */
 (() => {
   "use strict";
   let studyRaster, cornersDownRaster;
@@ -82,7 +82,9 @@
     const tileWidth=Math.ceil(sourceWidth/2),tileHeight=Math.ceil(sourceHeight/2),gap=2;
     const mixed=!single && !!blend?.bits && (blend.mode==="xor" || blend.mode==="xnor");
     const columns=single ? 1 : 2+Number(mixed);
-    const fit=Math.min((width-(columns-1)*gap)/(columns*tileWidth),height/(2*tileHeight),single ? 1 : Infinity);
+    // A parity phase already selects every second source pixel. Never reduce
+    // that raster again to fit the viewport; enlarge only by whole pixel blocks.
+    const fit=Math.max(1,Math.floor(Math.min((width-(columns-1)*gap)/(columns*tileWidth),height/(2*tileHeight),single ? 1 : Infinity)));
     const w=Math.max(1,Math.floor(tileWidth*fit)),h=Math.max(1,Math.floor(tileHeight*fit));
     const startX=Math.floor((width-columns*w-(columns-1)*gap)/2),top=Math.floor((height-2*h)/2);
     const masks=mixed ? [new Int8Array(w*2*h).fill(-1),new Int8Array(w*2*h).fill(-1)] : null;
@@ -98,7 +100,7 @@
         const ink=sx<sourceWidth && sy<sourceHeight ? phaseSource[sy*sourceWidth+sx] || background : background;
         // Bottom partners rotate 180 degrees and meet the upper base directly.
         const tx=half ? left+w-1-x : left+x,ty=half ? top+2*h-1-y : top+y;
-        output[ty*width+tx]=ink;
+        if (tx>=0 && tx<width && ty>=0 && ty<height) output[ty*width+tx]=ink;
         if(masks && sx<sourceWidth && sy<sourceHeight) {
           const bit=phaseBits?.[sy*sourceWidth+sx];
           masks[pair][(ty-top)*w+tx-left]=bit===0 || bit===1 ? bit : -1;
@@ -111,7 +113,8 @@
         const index=y*w+x,a=masks[0][index],b=masks[1][index];
         if(a<0 && b<0) continue;
         const bit=Number(a===1)^Number(b===1)^inverse;
-        output[(top+y)*width+left+x]=bit ? blend.one : blend.zero;
+        const tx=left+x,ty=top+y;
+        if (tx>=0 && tx<width && ty>=0 && ty<height) output[ty*width+tx]=bit ? blend.one : blend.zero;
       }
     }
     return [{x:0,y:0,width,height}];
@@ -144,7 +147,8 @@
     composeRhombs(studyRaster,mainWidth,mainHeight,source,sourceWidth,sourceHeight,originX,originY,null,true);
 
     const layout=rhombStudyLayout(width,mainWidth,mainHeight);
-    const fit=Math.min(width/layout.width,height/layout.height,1);
+    // Each child is itself a phase raster: keep one pixel per selected bit.
+    const fit=1;
     const left=Math.floor((width-Math.floor(layout.width*fit))/2);
     const top=Math.floor((height-Math.floor(layout.height*fit))/2);
     output.fill(0);
@@ -153,10 +157,10 @@
       const y0=top+Math.floor(slot.y*fit), y1=top+Math.floor((slot.y+slot.height)*fit);
       if (x0===x1 || y0===y1) return;
       const stepX=slot.width/(x1-x0), stepY=slot.height/(y1-y0);
-      for (let y=y0; y<y1; y++) {
+      for (let y=Math.max(0,y0); y<Math.min(height,y1); y++) {
         const sy=dy+step*Math.floor((y-y0+.5)*stepY);
         if (sy>=mainHeight) continue;
-        for (let x=x0; x<x1; x++) {
+        for (let x=Math.max(0,x0); x<Math.min(width,x1); x++) {
           const sx=dx+step*Math.floor((x-x0+.5)*stepX);
           if (sx<mainWidth) output[y*width+x]=studyRaster[sy*mainWidth+sx];
         }

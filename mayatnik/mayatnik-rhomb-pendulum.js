@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.266 */
+/* Ромбовый Маятник v0.267 */
 (() => {
   "use strict";
 
@@ -4060,7 +4060,10 @@
         const layout = cornersStudy
           ? phases.cornersDownStudyLayout(field.W, depth)
           : phases.rhombStudyLayout(width, Math.ceil(field.W / 2), depth);
-        cssHeight = layout.height * Math.min(1, width / layout.width) / ratio;
+        cssHeight = layout.height * (rhombStudy ? 1 : Math.min(1, width / layout.width)) / ratio;
+      } else if (liveCornerRhombs()) {
+        // The assembled halves are native 1/2 phases, not a thumbnail to shrink.
+        cssHeight = Math.max(cssHeight, (bounds.bottom - bounds.top) / ratio);
       } else if (liveTriangleCorners()) {
         const layout = triangleCornerLayout(Math.round(rect.width * ratio), selectedFieldScale(bounds, rect));
         cssHeight = Math.max(cssHeight, layout.height / ratio);
