@@ -1,4 +1,4 @@
-/* Водяной знак BitByte Operator v0.011 · экран, GIF и видео. */
+/* Водяной знак BitByte Operator v0.012 · экран, GIF и видео. */
 (() => {
   'use strict';
   const brand = 'Zerkalius · 1001100.online';
@@ -110,8 +110,8 @@
     });
     context.restore();
   }
-  // Original 5-by-7 lettering for the Hub signature, drawn on a 2 CSS-pixel
-  // grid. Shared with the compact Rhomb video signature; separate from Operator masks.
+  // Original lettering on a 2 CSS-pixel grid: a 7-row body and two descender rows.
+  // Shared with the compact Rhomb video signature; separate from Operator masks.
   const brandGlyphs = {
     'З':['11110','00001','00001','01110','00001','00001','11110'],
     'Е':['11111','10000','10000','11110','10000','10000','11111'],
@@ -123,12 +123,12 @@
     'У':['10001','10001','01010','00100','00100','01000','10000'],
     'С':['01111','10000','10000','10000','10000','10000','01111'],
     'е':['00000','00000','01110','10001','11111','10000','01110'],
-    'р':['00000','11110','10001','10001','11110','10000','10000'],
+    'р':['00000','00000','11110','10001','10001','10001','11110','10000','10000'],
     'к':['00000','00000','10001','10110','11000','10110','10001'],
     'а':['00000','00000','01110','00001','01111','10001','01111'],
     'л':['00000','00000','00111','00101','01001','01001','10001'],
     'и':['00000','00000','10001','10011','10101','11001','10001'],
-    'у':['00000','10001','10001','10001','01111','00001','01110'],
+    'у':['00000','00000','10001','10001','10001','10001','01111','00001','01110'],
     'с':['00000','00000','01111','10000','10000','10000','01111'],
     '0':['01110','10001','10001','10101','10001','10001','01110'],
     '1':['010','110','010','010','010','010','111'],
@@ -159,13 +159,16 @@
       cursor += rows[0].length + 1;
     }
     const width = cursor-1;
+    const height = Math.max(7, ...letters.map(letter => brandGlyphs[letter].length));
     const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('viewBox', `0 0 ${width} 7`);
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     svg.setAttribute('width', String(width*2));
-    svg.setAttribute('height', '14');
+    svg.setAttribute('height', String(height*2));
     svg.setAttribute('aria-hidden', 'true');
     svg.setAttribute('shape-rendering', 'crispEdges');
-    svg.style.cssText = `display:block;flex:none;width:${width*2}px;height:14px;max-width:none`;
+    // A centered taller SVG would lift its 7-row body; compensate without changing the pixel size.
+    svg.style.cssText = `display:block;flex:none;width:${width*2}px;height:${height*2}px;max-width:none`;
+    if (height > 7) svg.style.transform = `translateY(${height-7}px)`;
     const path = document.createElementNS(ns, 'path');
     path.setAttribute('d', cells.join(''));
     path.setAttribute('fill', '#fff');

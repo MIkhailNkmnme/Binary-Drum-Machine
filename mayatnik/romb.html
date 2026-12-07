@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.313</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.314</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -31,7 +31,7 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=005"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=006"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=011"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
@@ -39,12 +39,12 @@
   <script defer src="mayatnik-rhomb-groups.js?v=094"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=093"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
-  <script defer src="../_js/zerkalius-watermark.js?v=011"></script>
+  <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=313"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=314"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -1817,7 +1817,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.313</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.314</small></h1>
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1830,9 +1830,10 @@
         <button type="button" class="gz-hx" id="romb-reverse-contact" aria-pressed="false" title="Развернуть обе ветви при последнем касании" aria-label="Разворот при касании">
           <span class="gz-ic" aria-hidden="true">↶</span><span class="gz-nm">Разворот</span>
         </button>
-        <button type="button" class="gz-hx" id="romb-bounce-contact" aria-pressed="false" title="Отскок фигур при первом касании: меняет ход и построение узора" aria-label="Отскок фигур при касании">
-          <span class="gz-ic" aria-hidden="true">↔</span><span class="gz-nm">Отскок</span>
-        </button>
+        <div class="gz-hx gz-pair gz-split" role="group" aria-label="Отскок от внешних и внутренних сторон рамок">
+          <button type="button" class="gz-half gz-h0" id="romb-bounce-contact" aria-pressed="false" title="Отскок от внешних сторон при сближении: меняет ход и построение узора" aria-label="Отскок от внешних сторон рамок"><span class="gz-nm">Отскок</span></button>
+          <button type="button" class="gz-half gz-h1" id="romb-bounce-inside-contact" aria-pressed="false" title="Отскок от внутренних сторон: отражать расходящиеся фигуры перед выходом из перекрытия" aria-label="Отскок от внутренних сторон рамок"><span class="gz-nm">Внутрь</span></button>
+        </div>
         <button type="button" class="gz-hx" id="romb-counter-step" aria-pressed="false" title="Встречный шаг · верх начинает влево, низ вправо. Переключение начинает новое поле." aria-label="Встречный шаг" hidden>
           <span class="gz-ic" aria-hidden="true">↔</span><span class="gz-nm">Встречный шаг</span>
         </button>
@@ -2163,6 +2164,10 @@
         </div>
         <button type="button" class="gz-hx" data-sequence-option="half" aria-pressed="false" title="Полуинверсия с теми же вариантами среднего бита, что в обычном Маятнике"><span class="gz-nm">Полуинверс</span></button>
         <button type="button" class="gz-hx" data-sequence-option="rowReverseMask" aria-pressed="false" title="Различия строки с её реверсом подходят к любому биту; пустая клетка совпадением не считается"><span class="gz-nm">Пустоты реверса</span></button>
+        <div class="gz-hx gz-pair gz-split" role="group" aria-label="Поиск по маске позиций">
+          <button type="button" class="gz-half gz-h0" data-sequence-option="mask01" aria-pressed="false" aria-label="Маска 01: проверять вторые позиции" title="Маска 01: проверять позиции 2, 4, 6…; остальные принимают любой реальный бит. Отсчёт после удаления первого бита и преобразований строки. Можно включить обе маски"><span class="gz-nm">Маск01</span></button>
+          <button type="button" class="gz-half gz-h1" data-sequence-option="mask10" aria-pressed="false" aria-label="Маска 10: проверять первые позиции" title="Маска 10: проверять позиции 1, 3, 5…; остальные принимают любой реальный бит. При двух включённых масках подходит любая из них; при выключенных проверяются все позиции"><span class="gz-nm">10</span></button>
+        </div>
         <button type="button" class="gz-hx" data-sequence-option="skipSpaces" aria-pressed="false" title="Пропускать пустые клетки внутри одной прямой линии, без соединения разных линий и краёв"><span class="gz-nm">Без пробелов</span></button>
         <button type="button" class="gz-hx" data-sequence-option="dense" aria-pressed="false" title="Читать соседние клетки рядов и столбцов. Выключено — две шахматные решётки с шагом через клетку, как в обычном Маятнике; диагонали всегда идут по соседним диагональным клеткам"><span class="gz-nm">Соседние клетки</span></button>
         <button type="button" class="gz-hx" data-sequence-option="everyFrame" aria-pressed="false" title="Завершать поиск по текущему кадру перед следующим шагом"><span class="gz-nm">Каждый кадр</span></button>

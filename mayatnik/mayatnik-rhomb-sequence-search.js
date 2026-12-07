@@ -1,8 +1,29 @@
-/* Sequence search for the Rhomb Pendulum, v0.005. */
+/* Sequence search for the Rhomb Pendulum, v0.006. */
 (() => {
   "use strict";
 
   const matchScripts = ["mayatnik-variants.js?v=902", "mayatnik-large-search.js?v=1001"];
+  function queryVariants(query, settings) {
+    const variants = MayatnikVariants.generate(query, settings);
+    if (!settings.mask01 && !settings.mask10) return variants;
+    const phases = [];
+    if (settings.mask01) phases.push(1);
+    if (settings.mask10) phases.push(0);
+    const result = [], seen = new Set();
+    for (const variant of variants) for (const phase of phases) {
+      // A mask keeps the span: unchecked positions accept either real bit.
+      if (phase >= variant.word.length) continue;
+      const word = Array.from(variant.word, (bit, index) => index % 2 === phase ? bit : " ").join("");
+      if (seen.has(word)) continue;
+      seen.add(word);
+      const mask = phase === 1 ? "01" : "10";
+      result.push({...variant, word, index: result.length,
+        vn: [variant.vn, "маска " + mask].filter(Boolean).join(" · "),
+        label: variant.label + ", маска " + mask,
+        flags: {...variant.flags, positionMask: mask}});
+    }
+    return result;
+  }
   function search({width, height, values, settings, skip}, progress) {
     const stride = Math.ceil(width / 32);
     const bits = new Uint32Array(stride * height), present = new Uint32Array(bits.length);
@@ -18,7 +39,7 @@
       if (alreadyFound.has(i)) return [];
       const query = settings.skipFirstBit ? word.slice(1) : word;
       if (!query) return [];
-      return MayatnikVariants.generate(query, settings).map(variant => [variant.word, variant.vn, variant]);
+      return queryVariants(query, settings).map(variant => [variant.word, variant.vn, variant]);
     });
     const result = MayatnikLargeSearch.search({width, height, stride, bits, present}, {
       mode: settings.mode, latticeStride: settings.dense ? 1 : 2, parity: -1, compact: true,
@@ -60,7 +81,7 @@
   }
 
   const defaults = {enabled: false, mode: "all", inverse: false, reverse: false,
-    half: false, rowReverseMask: false, skipFirstBit: true, skipSpaces: false, dense: false, everyFrame: false, rows: null};
+    half: false, rowReverseMask: false, mask01: false, mask10: false, skipFirstBit: true, skipSpaces: false, dense: false, everyFrame: false, rows: null};
   const directions = {row: "По рядам", col: "По столбцам", diag: "Диагональ", antidiag: "Противодиагональ", all: "Все направления"};
   const arrows = {0: "→", 2: "↓", 1: "↘", "-1": "↙"};
   function parseRows(text) {
@@ -124,7 +145,8 @@
     function restart() {
       invalidate();
       const sourceRows = rows();
-      searchableCount = settings.skipFirstBit ? sourceRows.filter(word => word.length > 1).length : sourceRows.length;
+      const minimumLength = settings.mask01 && !settings.mask10 ? 2 : 1;
+      searchableCount = sourceRows.filter(word => word.length - (settings.skipFirstBit ? 1 : 0) >= minimumLength).length;
       found.clear(); hitsByFrame.clear(); checked.clear();
       matched.clear(); selected.clear(); chosen = null; focusPending = false;
       list.replaceChildren();

@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.268 */
+/* Ромбовый Маятник v0.269 */
 (() => {
   "use strict";
 
@@ -289,6 +289,7 @@
     joinRight: byId("romb-join-right"),
     reverseAtContact: byId("romb-reverse-contact"),
     bounceAtContact: byId("romb-bounce-contact"),
+    bounceInsideAtContact: byId("romb-bounce-inside-contact"),
     markRepeats: byId("romb-mark-repeats"),
     patternOnly: byId("romb-pattern-only"),
     patternTransitions: byId("romb-pattern-transitions"),
@@ -315,7 +316,7 @@
     patternExcludeTop: false, patternSkipRows: 1, speed: 80,
     transitionPalette: ["#ffe900", "#121414"], patternPalette: ["#ff0000", "#1a1e1b"]};
   const pairwiseLowerByDefault = !inline && !hubFour && !hubScene;
-  const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false, bounceAtContact: false,
+  const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false, bounceAtContact: false, bounceInsideAtContact: false,
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, colorHoleCounts: false, fillHoles: false, fillBetween: false, fillBetweenFour: false, showFrameInfo: false,
     patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, apexPaint: false, apexPaintPrevious: false,
     searchAxes: false, cornerPhases: false, cornerGrid: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
@@ -433,6 +434,7 @@
   let routeWrapY, verticalRouteChanges, jointPoints, spiral;
   let routeChanges, reversalChanges, routeReverse, checkpoints, checkpointLimit, checkpointInterval, seekTarget;
   let bounceChanges, routeBounce;
+  let insideBounceChanges, routeInsideBounce, bounceContactSide;
   let cycle, reportedCycle, normalSliderMax, cycleMarkKey;
   let pixels, words, flatSamples, colorWords, colorKey;
   let patternPainter, patternPainterWidth, patternMarks;
@@ -622,6 +624,7 @@
   function restore(saved) {
     if (!saved) return;
     options.bounceAtContact = saved.bounceAtContact === true;
+    options.bounceInsideAtContact = saved.bounceInsideAtContact === true;
     if (hubScene) saved = {...hubVisualDefaults, ...saved};
     options.fractalUpper = options.fractalLower = false;
     if (Array.from(size.options).some(option => Number(option.value) === saved.rows)) size.value = saved.rows;
@@ -918,7 +921,7 @@
     return isVertical() ? rhombRows() : 2 * depth - 1;
   }
 
-  function bounceUnavailable() {
+  function bounceUnavailable(inside = false) {
     const vertical = isVertical();
     const mode = vertical ? verticalMotion.value : horizontalMode();
     if (hubFour || hubTriangleFeed || selectedAssembly === "square" || selectedAssembly === "four" ||
@@ -931,14 +934,30 @@
       return "Для отскока выключите сквозной ход по оси движения.";
     }
     const reach = vertical ? verticalPositions() - 1 : field.W - 2 * horizontalMargin() - 1;
-    if (!open && reach <= bounceContactDistance()) {
+    if (!inside && !open && reach <= bounceContactDistance()) {
       return "Для отскока увеличьте поле: двум целым ромбам нужно место, чтобы разойтись.";
     }
     return "";
   }
 
   function bounceActive() {
+    return outerBounceActive() || insideBounceActive();
+  }
+
+  function outerBounceActive() {
     return currentBounce() && !bounceUnavailable();
+  }
+
+  function insideBounceActive() {
+    return currentInsideBounce() && !bounceUnavailable(true);
+  }
+
+  function updateBounceContactSide() {
+    const distance = separation(), contact = bounceContactDistance();
+    if (distance !== contact) bounceContactSide = distance < contact ? -1 : 1;
+    // At an exact contact keep the side from which the pair arrived. Without
+    // this memory, enabling both faces reflects twice on successive frames.
+    else if (!bounceContactSide) bounceContactSide = insideBounceActive() && !outerBounceActive() ? -1 : 1;
   }
 
   function motionKey() {
@@ -1056,6 +1075,7 @@
     verticalRouteChanges = shared?.routes[1] ?? new Map([[0, options.wrapY]]);
     reversalChanges = shared?.routes[2] ?? new Map([[0, options.reverseAtContact]]);
     bounceChanges = shared?.routes[3] ?? new Map([[0, options.bounceAtContact]]);
+    insideBounceChanges = shared?.routes[4] ?? new Map([[0, options.bounceInsideAtContact]]);
     checkpoints = new Map();
     updateCheckpointBudget();
     normalSliderMax = savedRun?.sliderMax ?? Math.min(maxFrame, (isJoint() ? 4 : 2) * Math.max(columns, height) + 1);
@@ -1227,6 +1247,8 @@
     routeWrap = routeChanges.get(0);
     routeReverse = reversalChanges.get(0);
     routeBounce = bounceChanges.get(0);
+    routeInsideBounce = insideBounceChanges.get(0);
+    bounceContactSide = 0;
     frame = 0;
   }
 
@@ -1248,6 +1270,10 @@
 
   function currentBounce() {
     return bounceChanges.get(frame) ?? routeBounce;
+  }
+
+  function currentInsideBounce() {
+    return insideBounceChanges.get(frame) ?? routeInsideBounce;
   }
 
   function changeMotion(changes, value) {
@@ -1278,7 +1304,7 @@
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
     if (selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
-        alternatesDirection() || usesVertexRoute() || [...bounceChanges.values()].some(Boolean) ||
+        alternatesDirection() || usesVertexRoute() || [...bounceChanges.values()].some(Boolean) || [...insideBounceChanges.values()].some(Boolean) ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
         isVertical() || horizontalMode() !== "pendulum" || splitAxis("x") ||
         [...reversalChanges].some(([at, value]) => at > 1 && value !== reverse) ||
@@ -1577,6 +1603,12 @@
       edgeButtons.bounceAtContact.title = unavailable ||
         "Отскок: при сближении ромбы отражаются друг от друга; меняются ход фигур и расчёт узора. Имеет приоритет над Разворотом.";
     }
+    if (edgeButtons.bounceInsideAtContact) {
+      const unavailable = bounceUnavailable(true);
+      edgeButtons.bounceInsideAtContact.disabled = !!unavailable;
+      edgeButtons.bounceInsideAtContact.title = unavailable ||
+        "Внутренний отскок: пересекающиеся ромбы отражаются от рамок при расхождении и остаются внутри контакта. Меняет ход и узор. Обе половины вместе отражают со стороны входа; имеют приоритет над Разворотом.";
+    }
     syncMirrors();
   }
 
@@ -1584,7 +1616,8 @@
     if (key === "wrap") return !openFieldWidth && currentWrap();
     if (key === "joinLeft" || key === "joinRight") return !fractalActive() && !openFieldWidth && options[key];
     if (key === "reverseAtContact") return currentReverse();
-    if (key === "bounceAtContact") return bounceActive();
+    if (key === "bounceAtContact") return outerBounceActive();
+    if (key === "bounceInsideAtContact") return insideBounceActive();
     return options[key];
   }
 
@@ -2109,6 +2142,7 @@
     }
     routeReverse = currentReverse();
     routeBounce = currentBounce();
+    routeInsideBounce = currentInsideBounce();
     const watchContact = pairedMotion() && routeReverse && !bounceActive();
     const contact = isJoint() ? advanceJoint() : advanceAxis(watchContact);
     if (contact) {
@@ -2516,6 +2550,46 @@
   }
 
   function advanceBouncingBranches(upper, twoTracks, positions, first) {
+    // With only the original outer switch, preserve its existing transition
+    // exactly, including release of an initially overlapping pair.
+    if (insideBounceActive() && (!outerBounceActive() || bounceContactSide < 0)) {
+      advanceInsideBouncingBranches(upper, twoTracks, positions, first);
+    } else advanceOuterBouncingBranches(upper, twoTracks, positions, first);
+  }
+
+  function advanceInsideBouncingBranches(upper, twoTracks, positions, first) {
+    const moving = twoTracks ? [0, 1] : [branches.indexOf(upper)];
+    const trial = branches.map(branch => ({...branch}));
+    for (const index of moving) moveBranch(trial[index], positions, first, false);
+    const distance = separation(), contact = bounceContactDistance();
+    const signedAfter = trial[0].column - trial[1].column;
+    const after = Math.abs(signedAfter);
+    // Outside pairs may enter freely when only the inner face is enabled.
+    // Inside pairs may cross centers; only their outgoing boundary is solid.
+    if (distance <= contact && after > distance && after >= contact) {
+      for (const branch of trial) branch.direction *= -1;
+      if (after > contact && distance < contact) {
+        const order = Math.sign(signedAfter);
+        const preferred = [frame % 2, 1 - frame % 2].find(index => moving.includes(index) &&
+          (index === 0 ? order : -order) * (trial[index].column - branches[index].column) > 0);
+        // The two one-cell steps can overshoot by one. Keep only the step
+        // reaching the exact integer contact, as in the original outer rule.
+        for (let index = 0; index < trial.length; index++) {
+          if (index !== preferred) trial[index].column = branches[index].column;
+        }
+      } else if (after > contact) {
+        for (let index = 0; index < trial.length; index++) trial[index].column = branches[index].column;
+        const outgoing = trial.map(branch => ({...branch}));
+        for (const index of moving) moveBranch(trial[index], positions, first, false);
+        if (Math.abs(trial[0].column - trial[1].column) > contact) {
+          for (let index = 0; index < trial.length; index++) Object.assign(trial[index], outgoing[index]);
+        }
+      }
+    }
+    for (let index = 0; index < branches.length; index++) Object.assign(branches[index], trial[index]);
+  }
+
+  function advanceOuterBouncingBranches(upper, twoTracks, positions, first) {
     const moving = twoTracks ? [0, 1] : [branches.indexOf(upper)];
     const trial = branches.map(branch => ({...branch}));
     for (const index of moving) moveBranch(trial[index], positions, first, false);
@@ -2585,12 +2659,14 @@
     }
     const first = vertical ? verticalFirst() : horizontalMargin();
     const positions = openAxis ? null : vertical ? verticalPositions() : field.W - 2 * first;
+    updateBounceContactSide();
     let moved = false, otherMoved = false;
     if (bounceActive()) advanceBouncingBranches(upper, twoTracks, positions, first);
     else {
       moved = mode !== "off" && moveBranch(upper, positions, first, wrap);
       otherMoved = twoTracks && moveBranch(branches[0], positions, first, wrap);
     }
+    updateBounceContactSide();
     if (!twoTracks && mode !== "pendulum") branches[0] = {...upper};
     const point = axisPoint(upper);
     column = point.center;
@@ -2736,6 +2812,8 @@
     spiral = {...checkpoint.spiral};
     routeReverse = checkpoint.routeReverse;
     routeBounce = checkpoint.routeBounce ?? false;
+    routeInsideBounce = checkpoint.routeInsideBounce ?? false;
+    bounceContactSide = checkpoint.bounceContactSide ?? 0;
     frame = at;
   }
 
@@ -6556,7 +6634,10 @@
 
   function contactText() {
     if (selectedAssembly === "four") return "";
-    if (bounceActive()) return separation() === bounceContactDistance() ? " · отскок: касание" : " · отскок";
+    if (bounceActive()) {
+      const mode = insideBounceActive() ? outerBounceActive() ? "отскок: обе стороны" : "внутренний отскок" : "отскок";
+      return " · " + mode + (separation() === bounceContactDistance() ? ": касание" : "");
+    }
     if (!pairedMotion() || !currentReverse()) return "";
     const distance = separation();
     if (isVertical() && splitAxis("y") && ["sync", "inward"].includes(verticalMotion.value))
@@ -7379,13 +7460,13 @@
   // The exporter advances a private field in synchronous slices. The live run
   // is back in place before any browser event or animation tick can run.
   function runState() {
-    return {field, frame, column, branches, jointPoints, spiral, routeWrap, routeWrapY, routeReverse, routeBounce,
-      routeChanges, verticalRouteChanges, reversalChanges, bounceChanges, firstPaintedRow, endPaintedRow, renderRhombs, apexWave};
+    return {field, frame, column, branches, jointPoints, spiral, routeWrap, routeWrapY, routeReverse, routeBounce, routeInsideBounce, bounceContactSide,
+      routeChanges, verticalRouteChanges, reversalChanges, bounceChanges, insideBounceChanges, firstPaintedRow, endPaintedRow, renderRhombs, apexWave};
   }
 
   function useRun(state) {
-    ({field, frame, column, branches, jointPoints, spiral, routeWrap, routeWrapY, routeReverse, routeBounce,
-      routeChanges, verticalRouteChanges, reversalChanges, bounceChanges, firstPaintedRow, endPaintedRow, renderRhombs, apexWave} = state);
+    ({field, frame, column, branches, jointPoints, spiral, routeWrap, routeWrapY, routeReverse, routeBounce, routeInsideBounce, bounceContactSide,
+      routeChanges, verticalRouteChanges, reversalChanges, bounceChanges, insideBounceChanges, firstPaintedRow, endPaintedRow, renderRhombs, apexWave} = state);
   }
 
   function withGifRun(job, action) {
@@ -7428,8 +7509,8 @@
       (fraction ? "," + fraction : "");
   }
 
-  function knownGifCycle(wrap, reverse, bounce = currentBounce()) {
-    if (selectedAssembly === "four" || bounce) return null;
+  function knownGifCycle(wrap, reverse, bounce = currentBounce(), insideBounce = currentInsideBounce()) {
+    if (selectedAssembly === "four" || bounce || insideBounce) return null;
     // Reversing at contact turns both branches before either reaches a side.
     if (!fractalActive() && !options.triangleOnly && !options.singleMiddleRow && !options.lowerPairXor && !options.zeroBottomTip &&
         !alternatesDirection() && !usesVertexRoute() &&
@@ -7582,7 +7663,7 @@
   }
 
   async function findGifCycle(job) {
-    const knownCycle = options.apexPaint ? null : knownGifCycle(job.run.routeWrap, job.run.routeReverse, job.run.routeBounce);
+    const knownCycle = options.apexPaint ? null : knownGifCycle(job.run.routeWrap, job.run.routeReverse, job.run.routeBounce, job.run.routeInsideBounce);
     if (knownCycle) {
       const {start, knownPeriod} = knownCycle;
       await advanceGif(job, start);
@@ -7598,14 +7679,14 @@
         const until = performance.now() + 12;
         do {
           if (!reference || distance === windowSize) {
-            reference = {bits: field.val.slice(), phase: routePhase(), column, apexWave,
+            reference = {bits: field.val.slice(), phase: routePhase(), column, apexWave, bounceContactSide,
               branches: branches.map(b => ({...b})), points: jointPoints.map(p => ({...p}))};
             if (distance) windowSize *= 2;
             distance = 0;
           }
           advancePass();
           distance++;
-          if (column === reference.column && routePhase() === reference.phase &&
+          if (column === reference.column && routePhase() === reference.phase && bounceContactSide === reference.bounceContactSide &&
               branches.every((b, i) => b.column === reference.branches[i].column && b.direction === reference.branches[i].direction) &&
               jointPoints.every((p, i) => p.center === reference.points[i].center && p.top === reference.points[i].top) &&
               sameApexWave(apexWave, reference.apexWave) &&
@@ -7767,7 +7848,7 @@
       settings: currentSettings(),
       frame,
       lap: cycle?.lap ?? 0,
-      routes: [routeChanges, verticalRouteChanges, reversalChanges, bounceChanges].map(changes => [...changes]),
+      routes: [routeChanges, verticalRouteChanges, reversalChanges, bounceChanges, insideBounceChanges].map(changes => [...changes]),
       cameras: [view, coinView].map(({x, y, scale}) => ({x, y, scale})),
       scrollTop: zen ? null : window.scrollY,
       phase: {factor: phaseFactor, page: Number(phasePage.value)}
@@ -7776,7 +7857,7 @@
 
   function captureMotionState() {
     return {firstPaintedRow, endPaintedRow, branches: branches.map(item => ({...item})),
-      jointPoints: jointPoints.map(point => ({...point})), spiral: {...spiral}, column, routeWrap, routeWrapY, routeReverse, routeBounce};
+      jointPoints: jointPoints.map(point => ({...point})), spiral: {...spiral}, column, routeWrap, routeWrapY, routeReverse, routeBounce, routeInsideBounce, bounceContactSide};
   }
 
   function saveReloadScene() {
@@ -7862,7 +7943,7 @@
   function validateSharedScene(scene) {
     if (![1, 2].includes(scene?.version) || !scene.settings || typeof scene.settings !== "object" || Array.isArray(scene.settings) ||
         !Number.isSafeInteger(scene.frame) || scene.frame < 0 || scene.frame > maxFrame ||
-        !Number.isSafeInteger(scene.lap) || scene.lap < 0 || !Array.isArray(scene.routes) || ![3, 4].includes(scene.routes.length)) {
+        !Number.isSafeInteger(scene.lap) || scene.lap < 0 || !Array.isArray(scene.routes) || ![3, 4, 5].includes(scene.routes.length)) {
       throw Error("В ссылке нет корректных настроек Ромбового Маятника.");
     }
     scene.routes = scene.routes.map(entries => {
@@ -7874,7 +7955,7 @@
       if (!changes.has(0) || changes.size !== entries.length) throw Error("В ссылке повреждена история движения.");
       return changes;
     });
-    if (scene.routes.length === 3) scene.routes.push(new Map([[0, false]]));
+    while (scene.routes.length < 5) scene.routes.push(new Map([[0, false]]));
     return scene;
   }
 
@@ -7896,7 +7977,7 @@
 
   function validateFrameSettings(settings) {
     // Validate old buffers against their saved geometry before replaying without the extra row.
-    if (settings) settings = {bounceAtContact: false, singleMiddleRow: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, colorHoleCounts:false, ...settings};
+    if (settings) settings = {bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, colorHoleCounts:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !validFraction(settings.widthFraction) || !validFraction(settings.heightFraction) ||
@@ -7957,7 +8038,11 @@
         !inRange(motion.spiral.walked, 0, motion.spiral.length - 1) ||
         !["routeWrap", "routeWrapY", "routeReverse"].every(key => typeof motion[key] === "boolean") ||
         (typeof motion.routeBounce !== "boolean" &&
-          (motion.routeBounce !== undefined || [...scene.routes[3].values()].some(Boolean)))) {
+          (motion.routeBounce !== undefined || [...scene.routes[3].values()].some(Boolean))) ||
+        (typeof motion.routeInsideBounce !== "boolean" &&
+          (motion.routeInsideBounce !== undefined || [...scene.routes[4].values()].some(Boolean))) ||
+        (motion.bounceContactSide !== undefined && ![-1, 0, 1].includes(motion.bounceContactSide)) ||
+        (motion.bounceContactSide === undefined && [...scene.routes[4].values()].some(Boolean))) {
       throw new Error("Размеры и состояние движения в файле кадра не совпадают с настройками.");
     }
     const savedCycle = metadata.cycle;
@@ -7982,7 +8067,7 @@
     const hub = hubScene ? await hubFrameLibraryRequest("capture") : null;
     if (fieldResize) throw new Error("Дождитесь подготовки поля.");
     const scene = captureShareScene();
-    const {rows, buildMode, wrap, wrapY, reverseAtContact, bounceAtContact, joinLeft, joinRight} = scene.settings;
+    const {rows, buildMode, wrap, wrapY, reverseAtContact, bounceAtContact, bounceInsideAtContact, joinLeft, joinRight} = scene.settings;
     const source = hubScene ? "hub" : "rhomb";
     const overlays = hub ? [["triangle", "2M"], ["compare", "Треугъ"]]
       .filter(([id]) => hub.layers[id].enabled).map(([, label]) => label) : [];
@@ -7992,7 +8077,7 @@
       "гор. " + extentLabel(width.value, "x"), "верт. " + extentLabel(heightFactor.value, "y"),
       buildMode.toUpperCase(), ...overlays].join(" · ");
     const comparison = hub?.compareSettings;
-    const fieldKey = JSON.stringify([selectedAssembly === "four" ? "four-rhombs-shared" : source, motionKey(), buildMode, wrap, wrapY, reverseAtContact, bounceAtContact, joinLeft, joinRight,
+    const fieldKey = JSON.stringify([selectedAssembly === "four" ? "four-rhombs-shared" : source, motionKey(), buildMode, wrap, wrapY, reverseAtContact, bounceAtContact, bounceInsideAtContact, joinLeft, joinRight,
       hub?.length, hub?.layers, hub?.order, comparison?.mode, comparison?.fields, comparison?.mirror, comparison?.cycleMode]);
     const reference = cycle?.reference?.bits;
     const savedCycle = cycle ? {period: cycle.period, reference: cycle.reference
@@ -8172,7 +8257,8 @@
       routeChanges: new Map(wholeCycle ? [[0, currentWrap()]] : routeChanges),
       verticalRouteChanges: new Map(wholeCycle ? [[0, currentWrapY()]] : verticalRouteChanges),
       reversalChanges: new Map(wholeCycle ? [[0, currentReverse()]] : reversalChanges),
-      bounceChanges: new Map(wholeCycle ? [[0, currentBounce()]] : bounceChanges)};
+      bounceChanges: new Map(wholeCycle ? [[0, currentBounce()]] : bounceChanges),
+      insideBounceChanges: new Map(wholeCycle ? [[0, currentInsideBounce()]] : insideBounceChanges)};
     const useLive = !wholeCycle && live.frame <= first;
     const checkpoint = wholeCycle ? null : findCheckpoint(first, useLive ? live.frame : 0);
     withGifRun(job, () => {
@@ -8703,7 +8789,7 @@
         setTimeout(() => { URL.revokeObjectURL(url); downloaded?.dispose(); }, 60000);
       }
       if (video) {
-        if (!range) scene.routes = [job.run.routeChanges, job.run.verticalRouteChanges, job.run.reversalChanges, job.run.bounceChanges]
+        if (!range) scene.routes = [job.run.routeChanges, job.run.verticalRouteChanges, job.run.reversalChanges, job.run.bounceChanges, job.run.insideBounceChanges]
           .map(changes => [...changes]);
         const description = videoDescription(scene, start, end, stride, count, totalVideoTime, geometry, name, cropped, codec?.lossless === true);
         const url = downloadFrameFile(description, name.replace(/\.[^.]+$/, "") + "-opisanie.txt");
@@ -10068,6 +10154,10 @@
         if (seekTarget !== null) stop();
         changeMotion(bounceChanges, options.bounceAtContact);
       }
+      if (key === "bounceInsideAtContact") {
+        if (seekTarget !== null) stop();
+        changeMotion(insideBounceChanges, options.bounceInsideAtContact);
+      }
       if (key === "joinLeft" || key === "joinRight") updateViewBounds();
       if (key === "markRepeats" || key === "patternTransitions") patternMarks = null;
       syncEdgeButtons();
@@ -10423,6 +10513,10 @@
         if (previous.bounceAtContact !== options.bounceAtContact) {
           if (seekTarget !== null) stop();
           changeMotion(bounceChanges, options.bounceAtContact);
+        }
+        if (previous.bounceInsideAtContact !== options.bounceInsideAtContact) {
+          if (seekTarget !== null) stop();
+          changeMotion(insideBounceChanges, options.bounceInsideAtContact);
         }
         if (previous.joinLeft !== options.joinLeft || previous.joinRight !== options.joinRight) updateViewBounds();
         syncEdgeButtons();
