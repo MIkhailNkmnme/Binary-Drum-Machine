@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.261 */
+/* Ромбовый Маятник v0.262 */
 (() => {
   "use strict";
 
@@ -6071,13 +6071,19 @@
     statisticsPanel.style.width = width + "px";
     statisticsPanel.style.height = height + "px";
     statisticsPanel.querySelector("polygon").setAttribute("points", "500,0 1000," + 1000 * anchor / height + " 500,1000 0,500");
-    // This rectangle stays inside all four sloping sides, even when the attachment is near an edge.
-    const innerTop = Math.max(height * .25, anchor * .4) + 8;
-    const innerBottom = Math.min(height * .75, height * .6 + anchor * .4) - 8;
-    statisticsPanel.style.setProperty("--info-left", width * .25 + 8 + "px");
-    statisticsPanel.style.setProperty("--info-top", innerTop + "px");
-    statisticsPanel.style.setProperty("--info-width", Math.max(1, width * .45 - 16) + "px");
-    statisticsPanel.style.setProperty("--info-height", Math.max(1, innerBottom - innerTop) + "px");
+    // Each column fits its own section of the diamond instead of sharing one small central rectangle.
+    const leftTop = height * .38 + 8, leftBottom = height * .62 - 8;
+    const rightTop = anchor * .76 + 8, rightBottom = height * .24 + anchor * .76 - 8;
+    const sharedTop = Math.max(leftTop, rightTop), sharedBottom = Math.min(leftBottom, rightBottom);
+    const columns = {
+      left: sharedBottom - sharedTop >= 60 ? [sharedTop, sharedBottom] : [leftTop, leftBottom],
+      center: [Math.max(height * .13, anchor * .26) + 8, Math.min(height * .87, height * .74 + anchor * .26) - 8],
+      right: sharedBottom - sharedTop >= 60 ? [sharedTop, sharedBottom] : [rightTop, rightBottom]
+    };
+    for (const [name, [start, end]] of Object.entries(columns)) {
+      statisticsPanel.style.setProperty("--info-" + name + "-top", start + "px");
+      statisticsPanel.style.setProperty("--info-" + name + "-height", Math.max(1, end - start) + "px");
+    }
   }
 
   function updateStatistics() {
@@ -9102,6 +9108,7 @@
       railTop = clamp(railTop, 32, Math.max(32, innerHeight - rail.offsetHeight - 32));
       rail.style.top = railTop + "px";
       rail.style.transform = "none";
+      positionStatisticsPanel();
     };
     keepRailPosition();
     window.addEventListener("resize", keepRailPosition);

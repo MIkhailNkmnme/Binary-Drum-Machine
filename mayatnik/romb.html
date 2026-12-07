@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.304</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.305</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -44,7 +44,7 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=304"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=305"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -382,25 +382,32 @@
     .romb-size-fraction { display: grid; gap: 2px; width: var(--gz-w); }
     .romb-size-fraction[hidden], .romb-size-fraction [role="status"]:empty { display: none; }
     .romb-statistics {
-      position:fixed; z-index:12; box-sizing:border-box; color:var(--text);
+      position:fixed; z-index:12; box-sizing:border-box; color:var(--text); margin:0; padding:0;
       pointer-events:none; font-variant-numeric:tabular-nums;
     }
     .romb-statistics[hidden] { display: none; }
     .romb-statistics > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
     .romb-statistics polygon { fill:#14222df5; stroke:#65d8e1; stroke-width:1.5; vector-effect:non-scaling-stroke; pointer-events:visiblePainted; }
     .romb-statistics-content {
-      position:absolute; left:var(--info-left); top:var(--info-top);
-      width:var(--info-width); height:var(--info-height); box-sizing:border-box;
-      overflow:auto; overscroll-behavior:contain; pointer-events:auto; scrollbar-width:thin;
+      position:absolute; inset:0; pointer-events:none;
       font:12px/1.35 system-ui,sans-serif;
     }
-    .romb-statistics header { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+    .romb-info-column {
+      position:absolute; box-sizing:border-box; padding-inline:8px; min-width:0;
+      display:flex; flex-direction:column; justify-content:safe center; gap:8px;
+      overflow:auto; overscroll-behavior:contain; pointer-events:auto; scrollbar-width:thin; text-align:center;
+    }
+    .romb-info-left { left:12%; width:24%; top:var(--info-left-top); height:var(--info-left-height); }
+    .romb-info-center { left:37%; width:26%; top:var(--info-center-top); height:var(--info-center-height); }
+    .romb-info-right { left:64%; width:24%; top:var(--info-right-top); height:var(--info-right-height); }
+    .romb-statistics header { position:relative; flex:none; display:flex; min-height:24px; align-items:center; justify-content:center; gap:4px; margin:0; padding:0; max-width:none; }
     .romb-statistics header strong { font-size:13px; }
-    .romb-statistics-close { width:24px; min-width:24px; height:24px; flex:none; }
-    .romb-statistics dl { display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr); gap:3px 8px; margin:5px 0 0; }
+    .romb-statistics-close { position:absolute; right:0; top:0; width:24px; min-width:24px; height:24px; flex:none; }
+    .romb-statistics dl { flex:none; display:flex; flex-direction:column; gap:8px; margin:0; padding:0; }
+    .romb-statistics dl > div { min-width:0; }
     .romb-statistics dt, .romb-statistics dd { margin:0; overflow-wrap:anywhere; }
     .romb-statistics dt { color:var(--muted); }
-    .romb-statistics dd { text-align:right; }
+    .romb-statistics dt, .romb-statistics dd { text-align:center; }
 
     .romb-step-count {
       display: grid; grid-template-columns: 1fr 24px auto 24px 1fr;
@@ -1616,8 +1623,8 @@
       position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; padding:0;
       background:transparent; pointer-events:none; z-index:1; overflow:visible;
     }
-    .romb-standalone-transport #romb-frame-control.romb-brand-frame-scrubber input::-webkit-slider-runnable-track { height:36px; background:transparent; pointer-events:none; }
-    .romb-standalone-transport #romb-frame-control.romb-brand-frame-scrubber input::-moz-range-track { height:36px; background:transparent; pointer-events:none; }
+    .romb-standalone-transport #romb-frame-control.romb-brand-frame-scrubber input::-webkit-slider-runnable-track { height:36px!important; background:transparent; pointer-events:none; }
+    .romb-standalone-transport #romb-frame-control.romb-brand-frame-scrubber input::-moz-range-track { height:36px!important; background:transparent; pointer-events:none; }
     .romb-standalone-transport #romb-frame-control.romb-brand-frame-scrubber input::-webkit-slider-thumb {
       width:var(--slider-thumb-width)!important; height:44px!important; margin-top:-4px!important;
       border:0!important; border-radius:0!important; background:transparent!important; box-shadow:none!important;
@@ -1796,7 +1803,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=226">Инструкция</a>
+      <a href="romb-instruction.html?v=227">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1805,7 +1812,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.304</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.305</small></h1>
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2838,24 +2845,28 @@
       <section class="romb-statistics" id="romb-statistics" aria-labelledby="romb-statistics-title" hidden>
         <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><polygon points="500,0 1000,500 500,1000 0,500"/></svg>
         <div class="romb-statistics-content">
-        <header>
+        <div class="romb-info-column romb-info-left"><dl>
+          <div><dt>Нули</dt><dd data-statistic="zero" title="Доля среди записанных битов"></dd></div>
+          <div><dt>Единицы</dt><dd data-statistic="one" title="Доля среди записанных битов"></dd></div>
+          <div><dt>Пусто</dt><dd data-statistic="empty" title="Пустые клетки внутри контура и на его границе"></dd></div>
+        </dl></div>
+        <div class="romb-info-column romb-info-center"><header>
           <strong id="romb-statistics-title">Сведения</strong>
           <button type="button" class="gz-hx romb-statistics-close" id="romb-statistics-close" aria-label="Закрыть сведения">×</button>
         </header>
         <dl>
-          <dt>Кадр</dt><dd data-statistic="frame"></dd>
-          <dt>Вершины / ход</dt><dd data-statistic="position"></dd>
-          <dt>Масштаб</dt><dd data-statistic="scale"></dd>
-          <dt>Операция</dt><dd data-statistic="operation"></dd>
-          <dt>Поле</dt><dd data-statistic="field" title="Ширина и высота всего поля в клетках"></dd>
-          <dt>Нули</dt><dd data-statistic="zero" title="Доля среди записанных битов"></dd>
-          <dt>Единицы</dt><dd data-statistic="one" title="Доля среди записанных битов"></dd>
-          <dt>Пусто</dt><dd data-statistic="empty" title="Пустые клетки внутри контура и на его границе"></dd>
-          <dt>Контур</dt><dd data-statistic="contour" title="Ширина контура × число входящих в него строк"></dd>
-          <dt>Биты: область</dt><dd data-statistic="filled" title="Ширина и высота рамки вокруг записанных битов"></dd>
-          <dt>Ширины рядов</dt><dd data-statistic="span" title="От кратчайшей до самой широкой непустой строки в клетках"></dd>
-          <dt>Состояние</dt><dd data-statistic="status"></dd>
-        </dl>
+          <div><dt>Кадр</dt><dd data-statistic="frame"></dd></div>
+          <div><dt>Вершины / ход</dt><dd data-statistic="position"></dd></div>
+          <div><dt>Масштаб</dt><dd data-statistic="scale"></dd></div>
+          <div><dt>Операция</dt><dd data-statistic="operation"></dd></div>
+          <div><dt>Поле</dt><dd data-statistic="field" title="Ширина и высота всего поля в клетках"></dd></div>
+          <div><dt>Состояние</dt><dd data-statistic="status"></dd></div>
+        </dl></div>
+        <div class="romb-info-column romb-info-right"><dl>
+          <div><dt>Контур</dt><dd data-statistic="contour" title="Ширина контура × число входящих в него строк"></dd></div>
+          <div><dt>Биты: область</dt><dd data-statistic="filled" title="Ширина и высота рамки вокруг записанных битов"></dd></div>
+          <div><dt>Ширины рядов</dt><dd data-statistic="span" title="От кратчайшей до самой широкой непустой строки в клетках"></dd></div>
+        </dl></div>
         </div>
       </section>
       <div class="romb-assembly-divider" id="romb-assembly-divider" aria-hidden="true" hidden></div>
