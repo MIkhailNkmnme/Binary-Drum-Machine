@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.259 */
+/* Ромбовый Маятник v0.260 */
 (() => {
   "use strict";
 
@@ -157,7 +157,6 @@
   const cycleNote = byId("romb-cycle-note");
   const combineMode = byId("romb-combine");
   const flipSecond = byId("romb-flip");
-  const squareButton = byId("romb-square");
   const exactZoomButton = byId("romb-exact");
   const reducedZoomButton = byId("romb-reduced-zoom");
   const plainZoomButton = byId("romb-plain-zoom");
@@ -1362,7 +1361,7 @@
       cornerTipsDownButton.setAttribute("aria-pressed", String(cornerView && tipsDown));
     }
     phaseGridButton.setAttribute("aria-pressed",String(options.cornerPhases && options.cornerGrid));
-    phaseRhombsButton?.setAttribute("aria-pressed",String(options.cornerPhases && options.cornerRhombs));
+    phaseRhombsButton?.setAttribute("aria-pressed",String(options.cornerPhases && options.cornerRhombs && options.cornerRhombBlend === "off"));
     for (const button of phaseRhombBlendButtons) button.setAttribute("aria-pressed",String(options.cornerPhases && options.cornerRhombs && options.cornerRhombBlend===button.dataset.rombPhaseBlend));
     for(const button of axisSearchFilters) button.setAttribute("aria-pressed",
       String(!!(axisSearch[button.dataset.axisSearchFilter] & Number(button.dataset.axisSearchBit))));
@@ -1387,7 +1386,6 @@
       patternSideColumnsButton.setAttribute("aria-pressed", String(options.patternSideColumns && !patternSideColumnsButton.disabled));
     }
     edgeButtons.counterStep.disabled = isVertical() || fractalActive();
-    squareButton?.setAttribute("aria-pressed", String(options.square));
     exactZoomButton?.setAttribute("aria-pressed", String(zoomMode === "fixed"));
     reducedZoomButton?.setAttribute("aria-pressed", String(zoomMode === "compare"));
     plainZoomButton?.setAttribute("aria-pressed", String(zoomMode === "plain"));
@@ -9092,6 +9090,15 @@
 
   function mountZen() {
     const board = byId("romb-board");
+    const rail = byId("romb-view-group");
+    let railTop = rail.getBoundingClientRect().top;
+    const keepRailPosition = () => {
+      railTop = clamp(railTop, 32, Math.max(32, innerHeight - rail.offsetHeight - 32));
+      rail.style.top = railTop + "px";
+      rail.style.transform = "none";
+    };
+    keepRailPosition();
+    window.addEventListener("resize", keepRailPosition);
     const signature = document.createElement("div");
     signature.className = "zerk-watermark-signature romb-zen-watermark";
     signature.toggleAttribute("data-branded-transport", mainTab);
@@ -9170,6 +9177,7 @@
       zenButton.setAttribute("aria-pressed", String(active));
       zenButton.setAttribute("aria-description", zenActions[next]);
       zenButton.title = zenActions[next];
+      keepRailPosition();
       grid.hidden = next !== 1;
       if (active && !wasActive) {
         previousView = {x: view.x, y: view.y, scale: view.scale};
@@ -9362,7 +9370,7 @@
   for (const button of fieldBackgroundButtons) {
     button.addEventListener("click", () => {
       const tone = button.dataset.rombBackground;
-      fieldBackground = fieldBackground === tone ? "default" : tone;
+      fieldBackground = tone;
       syncEdgeButtons();
       save();
     });
@@ -9428,7 +9436,6 @@
     updateContourView();
   });
   for (const input of [...diagonalPalette, ...contourPalette]) input.addEventListener("change", updateContourView);
-  squareButton?.addEventListener("click", () => toggleSquare());
   function updateBitColors() {
     syncBitColors();
     syncColorPickers();
@@ -9966,13 +9973,16 @@
   cornerPhasesButton.addEventListener("click",()=>selectPhaseLayout("corners"));
   cornerTipsDownButton?.addEventListener("click",()=>selectPhaseLayout("corners-down"));
   phaseGridButton.addEventListener("click",()=>selectPhaseLayout("grid"));
-  phaseRhombsButton?.addEventListener("click",()=>selectPhaseLayout("rhombs"));
-  for(const button of phaseRhombBlendButtons) button.addEventListener("click",()=>{
-    const mode=button.dataset.rombPhaseBlend;
-    if(options.cornerPhases && options.cornerRhombs && options.cornerRhombBlend===mode) options.cornerRhombBlend="off";
+  function selectRhombBlend(mode) {
+    if(options.cornerPhases && options.cornerRhombs && options.cornerRhombBlend===mode) {
+      options.cornerPhases=false;
+      options.cornerRhombs=false;
+    }
     else { options.cornerPhases=true; options.cornerGrid=false; options.cornerRhombs=true; options.cornerTipsDown=false; options.cornerRhombBlend=mode; }
     syncEdgeButtons();save();redraw();
-  });
+  }
+  phaseRhombsButton?.addEventListener("click",()=>selectRhombBlend("off"));
+  for(const button of phaseRhombBlendButtons) button.addEventListener("click",()=>selectRhombBlend(button.dataset.rombPhaseBlend));
   adjacentFillButton.addEventListener("click", () => {
     options.adjacentFill = !options.adjacentFill;
     applyPatternSettings();

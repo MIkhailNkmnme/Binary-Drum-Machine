@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="160" viewBox="0 0 560 160" role="img" aria-labelledby="title desc">
+<!-- Diamond button states v1.000, 2026-12-07 -->
+<title id="title">РМ01: границы ромбовых кнопок</title>
+<desc id="desc">Слева выключенный ромб с одной границей, справа включённый или удерживаемый с двумя. Размер обоих одинаковый.</desc>
+<rect width="560" height="160" fill="#0b1219"/>
+<g fill="#152733" stroke="#9bdbe6" stroke-width="1">
+<path d="M140 16 180 56 140 96 100 56Z"/>
+<path d="M420 16 460 56 420 96 380 56Z"/>
+<path d="M420 23 453 56 420 89 387 56Z" fill="none"/>
+</g>
+<g fill="#e1f2ec" text-anchor="middle" font-family="sans-serif" font-size="14">
+<text x="140" y="122">Выключена: 1 граница</text>
+<text x="420" y="122">Включена / удерживается: 2</text>
+</g>
+</svg>
