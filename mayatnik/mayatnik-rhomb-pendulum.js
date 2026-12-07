@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.273 */
+/* Ромбовый Маятник v0.274 */
 (() => {
   "use strict";
 
@@ -102,6 +102,8 @@
   let phaseFullSize = false;
   let phaseFactor = 0, phaseKey = "", phaseTiles = [], averageTile;
   let samplePhaseFactor = 0;
+  let showRhombCopies = false;
+  let rhombCopyScratch;
   let videoPresetDefaults;
   let phaseDialog, phaseViewerCanvas, phaseViewerTitle, phaseViewerTile, phaseReturnButton;
   const frameLabel = byId("romb-frame");
@@ -813,6 +815,7 @@
     phaseFullSize = saved.phaseFullSize === true;
     samplePhaseFactor = Number.isSafeInteger(saved.samplePhaseFactor) && saved.samplePhaseFactor >= 2 && saved.samplePhaseFactor <= 64
       ? saved.samplePhaseFactor : 0;
+    showRhombCopies = saved.showRhombCopies === true;
     fieldBackground = saved.fieldBackground === "white" || saved.fieldBackground === "black"
       ? saved.fieldBackground : "default";
     showOverview = saved.showOverview !== false;
@@ -869,7 +872,7 @@
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
-      showOverview, showStatistics, showBitDigits, showBitContours, showCellContours, showContourFill,
+      showOverview, showStatistics, showBitDigits, showBitContours, showCellContours, showContourFill, showRhombCopies,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
     };
@@ -1434,7 +1437,19 @@
     announcePosition();
   }
 
+  function syncRhombCopyButton() {
+    const copyButton = byId("romb-copy-rhombs");
+    if (copyButton) {
+      const reason = rhombCopiesUnavailable();
+      copyButton.disabled = !!reason || !!recording || !!liveRecorder?.active;
+      copyButton.setAttribute("aria-pressed", String(showRhombCopies && !reason));
+      copyButton.title = reason || "Копии ромбов: левый сверху, правый снизу, без поворота и отражения";
+      copyButton.setAttribute("aria-label", copyButton.title);
+    }
+  }
+
   function syncEdgeButtons() {
+    syncRhombCopyButton();
     if (mainTab) {
       const recordingLive = !!liveRecorder?.active;
       for (const [id, button] of assemblyButtons) {
@@ -3009,6 +3024,7 @@
   }
 
   function fullFieldBounds(columns = field.W, rows = field.H) {
+    if (rhombCopiesActive()) return rhombCopyBounds();
     if (selectedAssembly === "four") return fourPendulums.bounds(field, !showAssemblyOnly);
     if (fractalActive()) rows = options.fractalUpper && fractalMirrorMode !== "off" ? depth + fractalTileHeight(depth) : Math.min(rows, depth);
     const {start, end} = fieldColumns(columns);
@@ -3017,6 +3033,7 @@
   }
 
   function projectedBounds() {
+    if (rhombCopiesActive()) return rhombCopyBounds();
     const assemblyBounds = assemblyResultBounds(isolatedAssembly());
     if (assemblyBounds) return assemblyBounds;
     if (selectedAssembly === "four") return fullFieldBounds();
@@ -3216,7 +3233,7 @@
   }
 
   function syncRecordingOverview(job) {
-    if (selectedAssembly === "four" || !showOverview || !overviewContext || job.isInset) { job.overview = null; return; }
+    if (rhombCopiesActive() || selectedAssembly === "four" || !showOverview || !overviewContext || job.isInset) { job.overview = null; return; }
     job.overview ??= {};
     Object.assign(job.overview, {width:job.width, height:job.height, video:true,
       background:getComputedStyle(overviewMap).backgroundColor, styles:getComputedStyle(root)});
@@ -3586,6 +3603,86 @@
     else points = [axisPoint(branches[1], last)];
     return sides(split && !options.triangleOnly
       ? points.flatMap(point => [{...point, half: "upper"}, {...lowerPoint(point), half: "lower"}]) : points);
+  }
+
+  function rhombCopiesUnavailable() {
+    if (hubFour || hubTriangleFeed || selectedAssembly) return "Копии доступны в обычном поле, без сборок и монеты.";
+    if (fractalActive() || options.triangleOnly || options.square || usesVertexRoute() || usesVertexSides()) {
+      return "Для копий нужны два целых неповёрнутых ромба с обычными вершинами.";
+    }
+    if (isVertical() || splitAxis("x") || !["pendulum", "double", "inward"].includes(horizontalMode())) {
+      return "Для копий выберите горизонтальный ход двух ромбов и половины вместе.";
+    }
+    if (options.cornerPhases || zoomMode === "compare") return "Для копий выключите компоновку фаз и режим сравнения выборок.";
+    if (hubScene && (hubLayers.triangle.enabled || hubLayers.compare.enabled)) return "Для копий выключите дополнительные слои Хаба.";
+    if (!field || !options.singleMiddleRow) return "Для копий нужно поле с одной средней строкой.";
+    const sources = sourceRhombs();
+    if (sources.length !== 2 || sources.some(point => point.half || !Number.isSafeInteger(point.center) || !Number.isSafeInteger(point.top)) ||
+        sources[0].top !== sources[1].top) return "Копии доступны для двух равных ромбов на одной горизонтали.";
+    return "";
+  }
+
+  function rhombCopiesActive() {
+    return showRhombCopies && !rhombCopiesUnavailable();
+  }
+
+  function rhombCopyBounds() {
+    return {left:0, top:0, right:4 * depth - 1, bottom:4 * depth - 1};
+  }
+
+  function rhombCopyPlacements() {
+    const sources = sourceRhombs().slice().sort((a, b) => a.center - b.center);
+    const origin = fieldColumns().origin, rowOrigin = fieldRowOrigin();
+    return [[0, depth, 0], [2 * depth, depth, 1], [depth, 0, 0], [depth, 2 * depth, 1]]
+      .map(([left, top, index]) => ({left, top,
+        sourceLeft:sources[index].center - depth + 1 - origin,
+        sourceTop:sources[index].top - rowOrigin}));
+  }
+
+  function paintRhombCopies(geometry, marks, output) {
+    const {x, y, scale, width, height} = geometry;
+    if (!rhombCopyScratch || rhombCopyScratch.width !== width || rhombCopyScratch.height !== height) {
+      rhombCopyScratch = {width, height, words:new Uint32Array(width * height), samples:createFlatSamples(width, true)};
+    }
+    const scratch = rhombCopyScratch, side = 2 * depth - 1, radius = side / 2;
+    output.fill(0);
+    // Read the current colored field with the normal painter, translated into
+    // each destination. The diamond mask excludes neighboring field pixels.
+    // Whole-cell offsets preserve 1/1; neither bits nor source geometry change.
+    for (const tile of rhombCopyPlacements()) {
+      const bounds = {left:tile.sourceLeft, top:tile.sourceTop, right:tile.sourceLeft + side, bottom:tile.sourceTop + side};
+      const raster = fieldRaster(x + (tile.left - tile.sourceLeft) * scale,
+        y + (tile.top - tile.sourceTop) * scale, scale, bounds);
+      paintFieldColors(raster, scale, width, height, marks, scratch.words, scratch.samples);
+      if (showBitDigits && !(showContourFill && contourFillOnly) && scale >= digitMinScale) {
+        paintFieldDigits(raster, scale, {width, height, data:new Uint8ClampedArray(scratch.words.buffer)});
+      }
+      const left = Math.max(0, Math.ceil(x + tile.left * scale - .5));
+      const right = Math.min(width, Math.ceil(x + (tile.left + side) * scale - .5));
+      const top = Math.max(0, Math.ceil(y + tile.top * scale - .5));
+      const bottom = Math.min(height, Math.ceil(y + (tile.top + side) * scale - .5));
+      for (let py = top; py < bottom; py++) {
+        const dy = Math.abs((py + .5 - y) / scale - tile.top - radius);
+        for (let px = left; px < right; px++) {
+          if (Math.abs((px + .5 - x) / scale - tile.left - radius) + dy > radius) continue;
+          const index = py * width + px;
+          output[index] = scratch.words[index];
+        }
+      }
+    }
+  }
+
+  function paintRhombCopyGuides(target, x, y, scale) {
+    if (!showVertexOutline) return;
+    const side = 2 * depth - 1, radius = side / 2;
+    target.save();
+    target.translate(x, y);
+    target.scale(scale, scale);
+    for (const {left, top} of rhombCopyPlacements()) {
+      strokeVertexOutline(target, [[left + radius, top], [left + side, top + radius],
+        [left + radius, top + side], [left, top + radius]], 1);
+    }
+    target.restore();
   }
 
   function trianglePairPoints(at) {
@@ -5199,6 +5296,7 @@
   }
 
   function paintScene() {
+    syncRhombCopyButton();
     const four = selectedAssembly === "four";
     if (!four && !pending) sequenceSearch?.update(field, frame, playing, cycle?.lap ?? 0);
     if (hubFour) {
@@ -5296,6 +5394,19 @@
     const raster = fieldRaster(x, y, scale, bounds);
     positionTransport(raster, scale, rect, w, h, wholeStudy);
     const fillOnly = showContourFill && contourFillOnly;
+    if (rhombCopiesActive()) {
+      paintRhombCopies({x, y, scale, width:w, height:h}, marks, words);
+      context.putImageData(pixels, 0, 0);
+      hideCornerCopies();
+      clearVertexFlash();
+      paintRhombCopyGuides(context, x, y, scale);
+      strobeRendering = false;
+      if (overview) overview.hidden = true;
+      combinedView.hidden = true;
+      paintGifCrop(context, canvas, view, x, y, scale, ratio);
+      updateLabels(scale, null, fillOnly);
+      return;
+    }
     if (isolated || four) {
       combinedView.hidden = true;
       if (four && !isolated) {
@@ -6147,11 +6258,12 @@
     drawContacts(upperCorners, rowTo);
   }
 
-  function paintFieldDigits(raster, scale) {
-    const visible = visibleFieldCells(raster, scale);
+  function paintFieldDigits(raster, scale, target = pixels) {
+    const visible = visibleFieldCells(raster, scale, target);
     if (!visible) return;
     const {x, y} = raster;
-    const {width, height, data} = pixels;
+    const {width, height, data} = target;
+    const targetWords = new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4);
     const {W, val} = field;
     const {origin, firstRow, lastRow, firstColumn, lastColumn} = visible;
     const square = options.square, diagonal = Math.SQRT1_2;
@@ -6180,7 +6292,7 @@
             const x0 = Math.max(0, glyphLeft + dot * glyphPixel);
             const x1 = Math.min(width, glyphLeft + (dot + 1) * glyphPixel);
             if (x0 >= x1) continue;
-            for (let gy = y0; gy < y1; gy++) words.fill(ink, gy * width + x0, gy * width + x1);
+            for (let gy = y0; gy < y1; gy++) targetWords.fill(ink, gy * width + x0, gy * width + x1);
           }
         }
       }
@@ -6446,6 +6558,10 @@
   }
 
   function paintFieldGuides(context, x, y, scale, ratio, styles, painter = patternPainter) {
+    if (rhombCopiesActive()) {
+      paintRhombCopyGuides(context, x, y, scale);
+      return;
+    }
     if (selectedAssembly === "four") return;
     const {W, H} = field;
     const {start, end, origin} = fieldColumns();
@@ -7813,6 +7929,7 @@
   }
 
   function gifOpenFieldBounds(endFrame) {
+    if (rhombCopiesActive()) return rhombCopyBounds();
     const steps = Math.max(0, endFrame - 1);
     const mode = isVertical() ? verticalMotion.value : horizontalMode();
     let reach = steps;
@@ -7910,6 +8027,11 @@
         job.patternHeight = field.H;
       }
       const marks = four ? null : job.painter ? updatePatternMarks(job.painter) : job.marks;
+      if (rhombCopiesActive()) {
+        job.overview = null;
+        paintRhombCopies(job, marks, output);
+        return new Uint8ClampedArray(output.buffer);
+      }
       if (drawAssembly) {
         if (!job.assemblyCanvas) {
           const target = document.createElement("canvas");
@@ -8618,7 +8740,7 @@
           (video ? "Уменьшите рамку видео; масштаб остаётся 1/1." : "Уменьшите масштаб или выберите область GIF.");
         return;
       }
-      const overviewBackground = selectedAssembly !== "four" && !coin && !assemblyOnly && overviewContext && showOverview
+      const overviewBackground = !rhombCopiesActive() && selectedAssembly !== "four" && !coin && !assemblyOnly && overviewContext && showOverview
         ? getComputedStyle(overviewMap).backgroundColor : null;
       const scene = captureShareScene();
       const url = new URL(sceneUrl(scene));
@@ -8922,6 +9044,7 @@
       await stream?.abort().catch(() => {});
       await sink?.dispose().catch(() => {});
       recording = null;
+      syncRhombCopyButton();
       label.textContent = defaultLabel;
       button.disabled = false;
     }
@@ -9724,6 +9847,16 @@
     }
   });
   byId("romb-reset").addEventListener("click", () => reset());
+  byId("romb-copy-rhombs")?.addEventListener("click", () => {
+    if (rhombCopiesUnavailable() || recording || liveRecorder?.active) return;
+    showRhombCopies = !showRhombCopies;
+    if (!view.gifCrop.format) view.gifCrop.area = null;
+    view.gifCrop.locked = false;
+    fit();
+    syncEdgeButtons();
+    save();
+    redraw();
+  });
   exactZoomButton?.addEventListener("click", () => {
     samplePhaseFactor = 0;
     zoomMode = "fixed";
@@ -10113,6 +10246,10 @@
       return exportFramePixels(job);
     },
     decorate(context, job) {
+      if (rhombCopiesActive()) {
+        paintRhombCopyGuides(context, job.x, job.y, job.scale);
+        return;
+      }
       if (selectedAssembly === "four" || job.assemblyOnly || fullPhaseLayout()) return;
       if (frame) {
         const raster = fieldRaster(job.x, job.y, job.scale, job.bounds);

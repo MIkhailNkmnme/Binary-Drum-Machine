@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.318</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.319</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -45,7 +45,7 @@
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=004"></script>
   <script defer src="mayatnik-rhomb-video-presets.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=318"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=319"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -1851,7 +1851,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.318</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.319</small></h1>
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2274,13 +2274,14 @@
             <span class="gz-nm">XNR2</span>
           </button>
         </div>
+        <button type="button" class="gz-hx" id="romb-copy-rhombs" aria-pressed="false" title="Показать копию левого ромба сверху, правого снизу: четыре ромба образуют большой ромб. Без отражения и изменения построения." aria-label="Показать копии ромбов сверху и снизу"><span class="gz-ic" aria-hidden="true">◇</span><span class="gz-nm">Копии</span></button>
         <div class="gz-hx gz-pair gz-split romb-step-pair" id="romb-vertex-flash-controls" role="group" aria-label="Вспышка: заливка и рамки">
           <button type="button" class="gz-half gz-h0" id="romb-vertex-flash" aria-pressed="false"
             title="Цветная вспышка фигуры нового хода, затухание за 1,3 секунды" aria-label="Цветная вспышка">
             <span class="gz-nm">Вспышка</span>
           </button>
           <button type="button" class="gz-half gz-h1" id="romb-vertex-outline" aria-pressed="false"
-            title="Пунктирные рамки текущего хода: чёрный, белый, красный, зелёный, синий; толщина 3 пикселя. На паузе сохраняются и участвуют в стробоскопе канала Цвет. Можно включить вместе со вспышкой." aria-label="Пунктирные рамки текущего хода: ЧБ и RGB">
+            title="Пунктирные рамки текущего хода: чёрный, белый, красный, зелёный, синий; толщина 1 физический пиксель без сглаживания. На паузе сохраняются и участвуют в стробоскопе канала Цвет. Можно включить вместе со вспышкой." aria-label="Пунктирные рамки текущего хода: ЧБ и RGB">
             <span class="gz-nm">Рамки</span>
           </button>
         </div>
