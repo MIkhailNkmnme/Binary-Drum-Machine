@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.260 */
+/* Ромбовый Маятник v0.261 */
 (() => {
   "use strict";
 
@@ -6352,6 +6352,12 @@
       const track = frameSlider.parentElement;
       const width = frameSlider.clientWidth, labelWidth = Math.min(width, inlineValue.textContent.length * 8 + 8);
       const actualX = sliderThumbX(width, actual), targetX = syncSliderOutline(frameDecoration, width, target);
+      const brandMarker = byId("romb-brand-frame-marker");
+      if (brandMarker) {
+        brandMarker.style.left = frameControl.offsetLeft + targetX - 1 + "px";
+        brandMarker.style.top = frameControl.offsetTop + "px";
+        brandMarker.style.height = frameControl.offsetHeight + "px";
+      }
       const labelGap = hubSliderThumbHalf + hubSliderLabelGap;
       const candidates = [actualX + labelGap, actualX - labelGap - labelWidth, targetX + labelGap, targetX - labelGap - labelWidth];
       const fits = left => left >= 0 && left + labelWidth <= width &&
@@ -10571,6 +10577,31 @@
     transport.remove();
     footer.append(brandAnchor);
     host.append(footer);
+    if (mainTab) {
+      // Keep the complete control tree: cycle marks and library markers retain their owning references.
+      frameControl.classList.add("romb-brand-frame-scrubber");
+      brandAnchor.append(frameControl);
+      const marker = document.createElement("span");
+      marker.id = "romb-brand-frame-marker";
+      marker.setAttribute("aria-hidden", "true");
+      brandAnchor.append(marker);
+      const positionBrandScrubber = () => {
+        const name = brandName.getBoundingClientRect(), domain = brandDomain.getBoundingClientRect();
+        const anchor = brandAnchor.getBoundingClientRect(), playRect = play.getBoundingClientRect();
+        const start = Math.min(name.left, domain.left), top = Math.min(name.top, domain.top, playRect.top);
+        if (!name.width || !domain.width) return;
+        frameControl.style.left = start - anchor.left + "px";
+        frameControl.style.top = top - anchor.top + "px";
+        frameControl.style.width = Math.max(name.right, domain.right) - start + "px";
+        frameControl.style.height = Math.max(name.bottom, domain.bottom, playRect.bottom) - top + "px";
+        syncFrameSlider();
+      };
+      const brandResize = new ResizeObserver(positionBrandScrubber);
+      for (const element of [brandName, brandDomain, brandAnchor]) brandResize.observe(element);
+      window.addEventListener("resize", positionBrandScrubber);
+      document.addEventListener("fullscreenchange", positionBrandScrubber);
+      requestAnimationFrame(positionBrandScrubber);
+    }
     return footer;
   }
 
