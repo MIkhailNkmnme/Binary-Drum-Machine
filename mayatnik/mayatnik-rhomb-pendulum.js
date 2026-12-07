@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.269 */
+/* Ромбовый Маятник v0.271 */
 (() => {
   "use strict";
 
@@ -6548,7 +6548,7 @@
       const actualX = sliderThumbX(width, actual), targetX = syncSliderOutline(frameDecoration, width, target);
       const brandMarker = byId("romb-brand-frame-marker");
       if (brandMarker) {
-        updateBrandFramePresentation?.(frameControl.offsetLeft + targetX);
+        updateBrandFramePresentation?.(frameControl.offsetLeft + targetX, frameControl.offsetLeft + actualX);
       }
       const labelGap = hubSliderThumbHalf + hubSliderLabelGap;
       const candidates = [actualX + labelGap, actualX - labelGap - labelWidth, targetX + labelGap, targetX - labelGap - labelWidth];
@@ -10857,11 +10857,24 @@
       marker.id = "romb-brand-frame-marker";
       marker.setAttribute("aria-hidden", "true");
       brandAnchor.append(marker);
-      const currentFrame = document.createElement("output");
-      currentFrame.id = "romb-brand-current-frame";
-      currentFrame.setAttribute("aria-label", "Текущий кадр");
-      currentFrame.setAttribute("aria-live", "off");
-      brandAnchor.append(currentFrame);
+      const actualMarker = document.createElement("span");
+      actualMarker.id = "romb-brand-actual-frame-marker";
+      actualMarker.setAttribute("aria-hidden", "true");
+      actualMarker.style.pointerEvents = "none";
+      actualMarker.hidden = true;
+      brandAnchor.append(actualMarker);
+      const targetFrame = document.createElement("output");
+      targetFrame.id = "romb-brand-target-frame";
+      targetFrame.className = "romb-brand-frame-value";
+      targetFrame.setAttribute("aria-label", "Намеченный кадр");
+      targetFrame.setAttribute("aria-live", "off");
+      const actualFrame = document.createElement("output");
+      actualFrame.id = "romb-brand-actual-frame";
+      actualFrame.className = "romb-brand-frame-value";
+      actualFrame.setAttribute("aria-label", "Рассчитанный кадр");
+      actualFrame.setAttribute("aria-live", "off");
+      actualFrame.hidden = true;
+      brandAnchor.append(targetFrame, actualFrame);
       const ns = "http://www.w3.org/2000/svg";
       const textMasks = [brandName, brandDomain].map((button, index) => {
         const svg = button.querySelector("svg"), glyphs = svg?.querySelector("path");
@@ -10883,9 +10896,12 @@
         return {svg, diamond, box, geometry:null};
       }).filter(Boolean);
       let playBounds;
-      updateBrandFramePresentation = x => {
-        const value = formatter.format(frame);
-        if (currentFrame.textContent !== value) currentFrame.textContent = value;
+      updateBrandFramePresentation = (x, actualX = x) => {
+        const targetValue = formatter.format(seekTarget ?? frame), actualValue = formatter.format(frame);
+        if (targetFrame.textContent !== targetValue) targetFrame.textContent = targetValue;
+        if (actualFrame.textContent !== actualValue) actualFrame.textContent = actualValue;
+        actualMarker.hidden = seekTarget === null || seekTarget === frame;
+        actualFrame.hidden = actualMarker.hidden;
         if (!playBounds) return;
         const overPlay = x + 1 > playBounds.left && x - 1 < playBounds.right;
         const height = playBounds.height * (overPlay ? 2 : 1);
@@ -10893,6 +10909,19 @@
         marker.style.left = x - 1 + "px";
         marker.style.top = markerTop + "px";
         marker.style.height = height + "px";
+        const actualOverPlay = actualX + 1 > playBounds.left && actualX - 1 < playBounds.right;
+        const actualHeight = playBounds.height * (actualOverPlay ? 2 : 1);
+        const actualTop = playBounds.bottom - actualHeight;
+        const labelsClose = !actualFrame.hidden && Math.abs(actualX - x) <
+          (actualValue.length + targetValue.length) * 4 + 12 && Math.abs(actualTop - markerTop) < 18;
+        const labelLift = labelsClose ? 18 : 0;
+        actualMarker.style.left = actualX - 1 + "px";
+        actualMarker.style.top = actualTop - labelLift + "px";
+        actualMarker.style.height = actualHeight + labelLift + "px";
+        targetFrame.style.left = x + "px";
+        targetFrame.style.top = markerTop - 3 + "px";
+        actualFrame.style.left = actualX + "px";
+        actualFrame.style.top = actualTop - labelLift - 3 + "px";
         frameControl.style.setProperty("--brand-thumb-height", height + 8 + "px");
         frameControl.style.setProperty("--brand-thumb-margin", markerTop - playBounds.trackTop - 4 + "px");
         frameControl.style.setProperty("--brand-thumb-shift", y - playBounds.trackCenter + "px");
@@ -10917,8 +10946,6 @@
           bottom:playRect.bottom-anchor.top, height:playRect.height, trackTop:top-anchor.top,
           trackCenter:(top+Math.max(name.bottom, domain.bottom, playRect.bottom))/2-anchor.top};
         frameControl.style.setProperty("--brand-track-height", playRect.height + "px");
-        currentFrame.style.left = playRect.left + playRect.width / 2 - anchor.left + "px";
-        currentFrame.style.top = playRect.top - anchor.top + 9 + "px";
         for (const entry of textMasks) {
           const rect = entry.svg.getBoundingClientRect();
           entry.geometry = rect.width && rect.height ? {left:rect.left-anchor.left, top:rect.top-anchor.top,

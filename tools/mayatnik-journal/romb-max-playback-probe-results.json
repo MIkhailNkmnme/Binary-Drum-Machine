@@ -1,0 +1,172 @@
+{
+  "version": "0.002",
+  "scope": "Focused source, marker and attached frame-number logic verification, no browser or general test suite",
+  "speedDecision": "Original maximum-speed scheduling retained at the owner's explicit request",
+  "oldCommit": "136cde12",
+  "preserved": {
+    "tick": true,
+    "seek": true,
+    "updateSpeed": true,
+    "stepCount": true
+  },
+  "sourceSha256": "84a2b063afc07b0ac7f7742d24d21d30f1932df01d57b0b1d6e46d68d42578fe",
+  "cases": [
+    {
+      "name": "lagging before target",
+      "id": "romb-brand-actual-frame-marker",
+      "hidden": false,
+      "pointerEvents": "none",
+      "ariaHidden": "true",
+      "actualLeft": "39px",
+      "targetLeft": "179px",
+      "actualTop": "24px",
+      "targetTop": "24px",
+      "actualHeight": "36px",
+      "targetHeight": "36px",
+      "targetFrame": {
+        "id": "romb-brand-target-frame",
+        "text": "80",
+        "left": "180px",
+        "top": "21px"
+      },
+      "actualFrame": {
+        "id": "romb-brand-actual-frame",
+        "text": "20",
+        "left": "40px",
+        "top": "21px",
+        "hidden": false
+      }
+    },
+    {
+      "name": "actual passes over play button",
+      "id": "romb-brand-actual-frame-marker",
+      "hidden": false,
+      "pointerEvents": "none",
+      "ariaHidden": "true",
+      "actualLeft": "107px",
+      "targetLeft": "179px",
+      "actualTop": "-12px",
+      "targetTop": "24px",
+      "actualHeight": "72px",
+      "targetHeight": "36px",
+      "targetFrame": {
+        "id": "romb-brand-target-frame",
+        "text": "80",
+        "left": "180px",
+        "top": "21px"
+      },
+      "actualFrame": {
+        "id": "romb-brand-actual-frame",
+        "text": "50",
+        "left": "108px",
+        "top": "-15px",
+        "hidden": false
+      }
+    },
+    {
+      "name": "target passes over play button",
+      "id": "romb-brand-actual-frame-marker",
+      "hidden": false,
+      "pointerEvents": "none",
+      "ariaHidden": "true",
+      "actualLeft": "39px",
+      "targetLeft": "107px",
+      "actualTop": "24px",
+      "targetTop": "-12px",
+      "actualHeight": "36px",
+      "targetHeight": "72px",
+      "targetFrame": {
+        "id": "romb-brand-target-frame",
+        "text": "50",
+        "left": "108px",
+        "top": "-15px"
+      },
+      "actualFrame": {
+        "id": "romb-brand-actual-frame",
+        "text": "20",
+        "left": "40px",
+        "top": "21px",
+        "hidden": false
+      }
+    },
+    {
+      "name": "close labels separated above their markers",
+      "id": "romb-brand-actual-frame-marker",
+      "hidden": false,
+      "pointerEvents": "none",
+      "ariaHidden": "true",
+      "actualLeft": "174px",
+      "targetLeft": "179px",
+      "actualTop": "6px",
+      "targetTop": "24px",
+      "actualHeight": "54px",
+      "targetHeight": "36px",
+      "targetFrame": {
+        "id": "romb-brand-target-frame",
+        "text": "80",
+        "left": "180px",
+        "top": "21px"
+      },
+      "actualFrame": {
+        "id": "romb-brand-actual-frame",
+        "text": "79",
+        "left": "175px",
+        "top": "3px",
+        "hidden": false
+      }
+    },
+    {
+      "name": "caught up",
+      "id": "romb-brand-actual-frame-marker",
+      "hidden": true,
+      "pointerEvents": "none",
+      "ariaHidden": "true",
+      "actualLeft": "179px",
+      "targetLeft": "179px",
+      "actualTop": "24px",
+      "targetTop": "24px",
+      "actualHeight": "36px",
+      "targetHeight": "36px",
+      "targetFrame": {
+        "id": "romb-brand-target-frame",
+        "text": "80",
+        "left": "180px",
+        "top": "21px"
+      },
+      "actualFrame": {
+        "id": "romb-brand-actual-frame",
+        "text": "80",
+        "left": "180px",
+        "top": "21px",
+        "hidden": true
+      }
+    },
+    {
+      "name": "no seek",
+      "id": "romb-brand-actual-frame-marker",
+      "hidden": true,
+      "pointerEvents": "none",
+      "ariaHidden": "true",
+      "actualLeft": "179px",
+      "targetLeft": "179px",
+      "actualTop": "24px",
+      "targetTop": "24px",
+      "actualHeight": "36px",
+      "targetHeight": "36px",
+      "targetFrame": {
+        "id": "romb-brand-target-frame",
+        "text": "80",
+        "left": "180px",
+        "top": "21px"
+      },
+      "actualFrame": {
+        "id": "romb-brand-actual-frame",
+        "text": "80",
+        "left": "180px",
+        "top": "21px",
+        "hidden": true
+      }
+    }
+  ],
+  "limitation": "Mock layout checks positions, visibility and pointer-events; CSS appearance and real browser FPS are not measured."
+}

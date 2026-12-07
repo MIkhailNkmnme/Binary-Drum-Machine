@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.314</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.315</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -44,7 +44,7 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=314"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=315"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -1635,19 +1635,28 @@
       pointer-events:auto; cursor:ew-resize;
     }
     .romb-standalone-transport #romb-hub-brand-anchor > #romb-play { z-index:3; }
-    #romb-brand-frame-marker {
+    #romb-brand-frame-marker, #romb-brand-actual-frame-marker {
       position:absolute; z-index:2; width:2px; pointer-events:none;
+    }
+    #romb-brand-frame-marker {
       filter:drop-shadow(0 0 2px #ffe45e) drop-shadow(0 0 5px #ffcf32);
       background:repeating-linear-gradient(to bottom,#fff 0 2px,#000 2px 4px) left top / 1px 100% no-repeat,
         repeating-linear-gradient(to bottom,#000 0 2px,#fff 2px 4px) right top / 1px 100% no-repeat;
     }
-    #romb-brand-current-frame {
+    #romb-brand-actual-frame-marker {
+      background:#79ff94;
+      filter:drop-shadow(0 0 2px #79ff94) drop-shadow(0 0 5px #20d55a);
+    }
+    .romb-brand-frame-value {
       position:absolute; z-index:5; transform:translate(-50%,-100%); pointer-events:none;
       margin:0; padding:0 2px; color:#fff; background:#000; white-space:nowrap;
       font:14px/18px system-ui,sans-serif; font-variant-numeric:tabular-nums;
     }
-    .romb-watermark-hidden #romb-brand-frame-marker { visibility:hidden; }
-    .romb-watermark-hidden #romb-brand-current-frame { visibility:hidden; }
+    #romb-brand-target-frame { color:#ffe45e; }
+    #romb-brand-actual-frame { color:#79ff94; }
+    .romb-brand-frame-value[hidden] { display:none; }
+    .romb-watermark-hidden :is(#romb-brand-frame-marker,#romb-brand-actual-frame-marker) { visibility:hidden; }
+    .romb-watermark-hidden .romb-brand-frame-value { visibility:hidden; }
     .romb-watermark-hidden .romb-brand-frame-scrubber { visibility:hidden; }
     .romb-standalone-transport #romb-hub-brand-anchor:has(#romb-frame-slider:focus-visible) #romb-brand-frame-marker::before,
     .romb-standalone-transport #romb-hub-brand-anchor:has(#romb-frame-slider:focus-visible) #romb-brand-frame-marker::after {
@@ -1817,7 +1826,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.314</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.315</small></h1>
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1830,7 +1839,7 @@
         <button type="button" class="gz-hx" id="romb-reverse-contact" aria-pressed="false" title="Развернуть обе ветви при последнем касании" aria-label="Разворот при касании">
           <span class="gz-ic" aria-hidden="true">↶</span><span class="gz-nm">Разворот</span>
         </button>
-        <div class="gz-hx gz-pair gz-split" role="group" aria-label="Отскок от внешних и внутренних сторон рамок">
+        <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Отскок от внешних и внутренних сторон рамок">
           <button type="button" class="gz-half gz-h0" id="romb-bounce-contact" aria-pressed="false" title="Отскок от внешних сторон при сближении: меняет ход и построение узора" aria-label="Отскок от внешних сторон рамок"><span class="gz-nm">Отскок</span></button>
           <button type="button" class="gz-half gz-h1" id="romb-bounce-inside-contact" aria-pressed="false" title="Отскок от внутренних сторон: отражать расходящиеся фигуры перед выходом из перекрытия" aria-label="Отскок от внутренних сторон рамок"><span class="gz-nm">Внутрь</span></button>
         </div>
