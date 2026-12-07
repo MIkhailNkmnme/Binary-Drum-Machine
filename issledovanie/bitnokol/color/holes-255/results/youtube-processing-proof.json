@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "checkedAt": "2026-12-07T18:04:30.926894+00:00",
+  "operation": "channels.list and videos.list read only",
+  "videoId": "UDvzqL0IyzY",
+  "url": "https://youtu.be/UDvzqL0IyzY",
+  "channelId": "UCfSuKG2l-kwR5faL9TsStyg",
+  "channelTitle": "Binary Drum Machine (Zerkalius)",
+  "sourceSha256": "6fbe886cfc5c21c06a19298939953b38718b40872a377925fe63bcad81679002",
+  "title": "Цветной XOR-бинокль · Дырки 255 · раздельные цвета 0 и 1 · 4K",
+  "status": {
+    "uploadStatus": "processed",
+    "privacyStatus": "private",
+    "license": "youtube",
+    "embeddable": true,
+    "publicStatsViewable": true,
+    "madeForKids": false,
+    "selfDeclaredMadeForKids": false
+  },
+  "contentDetails": {
+    "duration": "PT4M59S",
+    "dimension": "2d",
+    "definition": "hd",
+    "caption": "false",
+    "licensedContent": false,
+    "contentRating": {},
+    "projection": "rectangular",
+    "hasCustomThumbnail": false
+  },
+  "processingDetails": {
+    "processingStatus": "succeeded",
+    "fileDetailsAvailability": "available",
+    "processingIssuesAvailability": "available",
+    "tagSuggestionsAvailability": "inProgress",
+    "editorSuggestionsAvailability": "inProgress",
+    "thumbnailsAvailability": "inProgress"
+  },
+  "fileDetails": {
+    "fileSize": "1347641316",
+    "durationMs": null,
+    "container": "mov",
+    "videoStreams": [
+      {
+        "widthPixels": 4096,
+        "heightPixels": 2160,
+        "frameRateFps": 12,
+        "aspectRatio": 1.8962962962962964,
+        "codec": "h264",
+        "bitrateBps": "736739"
+      }
+    ]
+  },
+  "dimensionMatch4096x2160": true
+}

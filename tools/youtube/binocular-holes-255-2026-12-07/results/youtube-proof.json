@@ -1,0 +1,119 @@
+{
+  "verifiedAt": "2026-12-07T18:06:54.800119+00:00",
+  "sha256": "6fbe886cfc5c21c06a19298939953b38718b40872a377925fe63bcad81679002",
+  "url": "https://youtu.be/UDvzqL0IyzY",
+  "video": {
+    "kind": "youtube#video",
+    "etag": "qxcCsERECpONsDNe1GC5Pth9yVk",
+    "id": "UDvzqL0IyzY",
+    "snippet": {
+      "publishedAt": "2026-12-07T18:05:42Z",
+      "channelId": "UCfSuKG2l-kwR5faL9TsStyg",
+      "title": "Цветной XOR-бинокль · Дырки 255 · раздельные цвета 0 и 1 · 4K",
+      "description": "Цветной Бинокль XOR пересобран с пределом числа дырок 255 вместо 151. Области нулей и единиц окрашены раздельно: нули — тёплая палитра, единицы — холодная. Два ромба соединены одним средним рядом; цвета областей зависят от числа внутренних дырок.\n\nСначала показано всё поле и устройство стыка, затем — нижняя и верхняя части крупно. Основной монтаж: 3577 кадров, 12 кадров/с, 4:58. Исходный кадр монтажа 1024 × 512 увеличен целыми блоками 4 × 4 до 4096 × 2048; чёрные полосы по 56 пикселей дают 4096 × 2160. YouTube дополнительно сжимает изображение.\n\n00:00 Всё поле и устройство стыка\n00:33 Низ, кадры 1–1024\n01:58 Низ, кадры 1025–2048\n03:24 Врата битпространства\n04:52 Верх и низ вместе, кадр 1569\n\nМузыка вычислена из баланса и изменений битов. Собственные осцилляторы и детерминированный шум; D Phrygian, 120 BPM, стерео 48 кГц. Аудиозаписей, сэмплов и чужих мелодий нет.\n\nИсследование, исходная сцена и новый выпуск:\nhttps://1001100.online/issledovanie/bitnokol/color/holes-255/\n\nИсходники рендера и сведения о публикации:\nhttps://github.com/MIkhailNkmnme/Binary-Drum-Machine/tree/main/tools/youtube/binocular-holes-255-2026-12-07\n\nПредыдущий основной выпуск сохранён:\nhttps://youtu.be/zIWL4-FL4y0\n\nЗеркалиус · Binary Drum Machine",
+      "thumbnails": {
+        "default": {
+          "url": "https://i.ytimg.com/vi/UDvzqL0IyzY/default.jpg",
+          "width": 120,
+          "height": 90
+        },
+        "medium": {
+          "url": "https://i.ytimg.com/vi/UDvzqL0IyzY/mqdefault.jpg",
+          "width": 320,
+          "height": 180
+        },
+        "high": {
+          "url": "https://i.ytimg.com/vi/UDvzqL0IyzY/hqdefault.jpg",
+          "width": 480,
+          "height": 360
+        },
+        "standard": {
+          "url": "https://i.ytimg.com/vi/UDvzqL0IyzY/sddefault.jpg",
+          "width": 640,
+          "height": 480
+        },
+        "maxres": {
+          "url": "https://i.ytimg.com/vi/UDvzqL0IyzY/maxresdefault.jpg",
+          "width": 1280,
+          "height": 720
+        }
+      },
+      "channelTitle": "Binary Drum Machine (Zerkalius)",
+      "categoryId": "28",
+      "liveBroadcastContent": "none",
+      "defaultLanguage": "ru",
+      "localized": {
+        "title": "Цветной XOR-бинокль · Дырки 255 · раздельные цвета 0 и 1 · 4K",
+        "description": "Цветной Бинокль XOR пересобран с пределом числа дырок 255 вместо 151. Области нулей и единиц окрашены раздельно: нули — тёплая палитра, единицы — холодная. Два ромба соединены одним средним рядом; цвета областей зависят от числа внутренних дырок.\n\nСначала показано всё поле и устройство стыка, затем — нижняя и верхняя части крупно. Основной монтаж: 3577 кадров, 12 кадров/с, 4:58. Исходный кадр монтажа 1024 × 512 увеличен целыми блоками 4 × 4 до 4096 × 2048; чёрные полосы по 56 пикселей дают 4096 × 2160. YouTube дополнительно сжимает изображение.\n\n00:00 Всё поле и устройство стыка\n00:33 Низ, кадры 1–1024\n01:58 Низ, кадры 1025–2048\n03:24 Врата битпространства\n04:52 Верх и низ вместе, кадр 1569\n\nМузыка вычислена из баланса и изменений битов. Собственные осцилляторы и детерминированный шум; D Phrygian, 120 BPM, стерео 48 кГц. Аудиозаписей, сэмплов и чужих мелодий нет.\n\nИсследование, исходная сцена и новый выпуск:\nhttps://1001100.online/issledovanie/bitnokol/color/holes-255/\n\nИсходники рендера и сведения о публикации:\nhttps://github.com/MIkhailNkmnme/Binary-Drum-Machine/tree/main/tools/youtube/binocular-holes-255-2026-12-07\n\nПредыдущий основной выпуск сохранён:\nhttps://youtu.be/zIWL4-FL4y0\n\nЗеркалиус · Binary Drum Machine"
+      },
+      "defaultAudioLanguage": "ru"
+    },
+    "contentDetails": {
+      "duration": "PT4M59S",
+      "dimension": "2d",
+      "definition": "hd",
+      "caption": "false",
+      "licensedContent": false,
+      "contentRating": {},
+      "projection": "rectangular",
+      "hasCustomThumbnail": false
+    },
+    "status": {
+      "uploadStatus": "processed",
+      "privacyStatus": "public",
+      "license": "youtube",
+      "embeddable": true,
+      "publicStatsViewable": true,
+      "madeForKids": false,
+      "selfDeclaredMadeForKids": false
+    },
+    "fileDetails": {
+      "fileSize": "1347641316",
+      "fileType": "video",
+      "container": "mov",
+      "videoStreams": [
+        {
+          "widthPixels": 4096,
+          "heightPixels": 2160,
+          "frameRateFps": 12,
+          "aspectRatio": 1.8962962962962964,
+          "codec": "h264",
+          "bitrateBps": "736739"
+        }
+      ],
+      "audioStreams": [
+        {
+          "channelCount": 2,
+          "codec": "aac",
+          "bitrateBps": "249283"
+        }
+      ],
+      "bitrateBps": "986022"
+    },
+    "processingDetails": {
+      "processingStatus": "succeeded",
+      "fileDetailsAvailability": "available",
+      "processingIssuesAvailability": "available",
+      "tagSuggestionsAvailability": "inProgress",
+      "editorSuggestionsAvailability": "inProgress",
+      "thumbnailsAvailability": "available"
+    }
+  },
+  "oembed": {
+    "title": "Цветной XOR-бинокль · Дырки 255 · раздельные цвета 0 и 1 · 4K",
+    "author_name": "Binary Drum Machine (Zerkalius)",
+    "author_url": "https://www.youtube.com/@BinaryDrumMachineZerkalius",
+    "type": "video",
+    "height": 113,
+    "width": 200,
+    "version": "1.0",
+    "provider_name": "YouTube",
+    "provider_url": "https://www.youtube.com/",
+    "thumbnail_height": 360,
+    "thumbnail_width": 480,
+    "thumbnail_url": "https://i.ytimg.com/vi/UDvzqL0IyzY/hqdefault.jpg",
+    "html": "<iframe width=\"200\" height=\"113\" src=\"https://www.youtube.com/embed/UDvzqL0IyzY?feature=oembed\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen title=\"Цветной XOR-бинокль · Дырки 255 · раздельные цвета 0 и 1 · 4K\"></iframe>"
+  },
+  "publicTitleMatches": true,
+  "publicAuthorMatches": true
+}
