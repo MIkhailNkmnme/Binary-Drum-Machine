@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "state": "prepared; no video upload started",
+  "engine": "4e31212190f4b13452992009c103c1de0b0260da",
+  "expectedOutput": "E:\\GD\\_pzl\\Zerkulis\\archive\\renders\\binocular-holes-255-2026-12-07\\xor-binokl-color-holes-255-4k.mp4",
+  "pending": [
+    "verified MP4 and approved SHA-256",
+    "final render/audio manifests",
+    "private upload",
+    "processing proof",
+    "public publication and delivery proof"
+  ],
+  "sourceReviewOnly": true,
+  "titleCharacters": 55,
+  "descriptionUtf8Bytes": 1954,
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "effd7794fbffd95c832db88a133f0ba792032b66ab5ce924aad8ba8a1d956d24"
+    },
+    {
+      "path": "youtube-title.txt",
+      "sha256": "5566b6c2c2900a51bc39b6d1adcbbfe6faeb2a10ce20eaa4510661a8da9d6854"
+    },
+    {
+      "path": "youtube-description.txt",
+      "sha256": "091488aa3fade2420eaa3859fee52651be1e3f9b930bb1e59969394d8ca37ce7"
+    },
+    {
+      "path": "upload_resumable.py",
+      "sha256": "3a48026137c781c249446de5486e4972cf8bf803e266c29cde22f2a1d54717af"
+    },
+    {
+      "path": "archive_video.py",
+      "sha256": "3a66043cc525da2a8299d41ca238cd241810679055c3f968784165bb26efdff7"
+    },
+    {
+      "path": "archive-video.ps1",
+      "sha256": "8f0b1f76e1f43d46cf8c7b80b5207ac623da960d2fed986fd5b5b18c94151ef0"
+    },
+    {
+      "path": "results/channel-proof.json",
+      "sha256": "7a22935c5de187a51a8bbb589f7d7e2dc7d9384c9b591d4c25b3e759d2e60d2b"
+    }
+  ]
+}

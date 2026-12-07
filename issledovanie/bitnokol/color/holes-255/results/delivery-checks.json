@@ -1,0 +1,48 @@
+{
+  "video": "xor-binokl-color-holes-255-4k.mp4",
+  "frames": 3577,
+  "dimensions": [
+    4096,
+    2160
+  ],
+  "fps": "12/1",
+  "decoded_audio": {
+    "samples_per_channel": 14308000,
+    "expected_samples": 14308000,
+    "finite": true,
+    "peak_by_channel": [
+      0.5509431958198547,
+      0.5095531344413757
+    ],
+    "rms_by_channel": [
+      0.0711097746483266,
+      0.07093009111063554
+    ],
+    "stereo_difference_rms": 0.019560460079800123,
+    "clipped_samples": 0
+  },
+  "black_padding": {
+    "expected_top_bottom": 56,
+    "checked_outer_rows_each": 52,
+    "max_rgb": 10,
+    "mean_rgb": 0.016309689252804488,
+    "p99_rgb": 1.0,
+    "interior_rows_each": 40,
+    "interior_max_rgb": 0,
+    "boundary_rows_each": 16,
+    "boundary_max_rgb": 16,
+    "note": "A few lossy H.264 boundary residuals are not a full-range/black-level error."
+  },
+  "contact_sheet": {
+    "file": "delivery-contact-sheet.png",
+    "selected_frame_indices": [
+      0,
+      396,
+      1419,
+      1964,
+      2480,
+      3576
+    ]
+  },
+  "scope": "Delivery dimensions/frame count, complete decoded AAC signal, representative padding, and six-frame visual sheet; no application tests."
+}

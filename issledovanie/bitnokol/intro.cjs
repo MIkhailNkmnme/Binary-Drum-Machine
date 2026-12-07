@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {createRequire} = require('node:module');
-const [, , runtime, folder, variant] = process.argv;
+const [, , runtime, folder, variant, releaseTitle] = process.argv;
 if (!runtime || !folder) throw Error('Usage: node intro.cjs RUNTIME RENDER_DIRECTORY');
 const {createCanvas, loadImage} = createRequire(path.resolve(runtime, 'package.json'))('@napi-rs/canvas');
 const wide = variant === 'wide';
@@ -74,7 +74,7 @@ async function overview(frame, name) {
   const fieldStart = Math.floor((source.width - sourceWidth) / 2);
   ctx.drawImage(source, fieldStart, 0, sourceWidth, sourceHeight, 0, 0, width, height);
   if (frame === 1) {
-    capsule(colored ? 'Цветной XOR-бинокль' : 'XOR-бинокль ЧБ', 52, 914, 72);
+    capsule(releaseTitle || (colored ? 'Цветной XOR-бинокль' : 'XOR-бинокль ЧБ'), 52, 914, releaseTitle ? 55 : 72);
     text(wide ? '2N · стык в один ряд · кадр 1' : singleSeam ? 'Стык в один ряд · кадр 1' : 'Кадр 1', 79, 978, 36, muted);
   } else {
     capsule('Всё поле · кадр ' + frame, 52, 965);

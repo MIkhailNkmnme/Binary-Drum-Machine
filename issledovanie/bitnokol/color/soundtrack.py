@@ -2,7 +2,7 @@
 """Map the sampled bit fields to the film edit and synthesize the soundtrack."""
 
 import argparse
-from hashlib import file_digest
+from hashlib import file_digest, sha256
 import json
 from pathlib import Path
 import sys
@@ -16,8 +16,8 @@ def main():
     parser.add_argument("folder", type=Path)
     args = parser.parse_args()
     folder = args.folder
-    features = json.loads((folder / "bit-features.json").read_text())
-    intro = json.loads((folder / "intro.json").read_text())
+    features = json.loads((folder / "bit-features.json").read_text(encoding="utf-8"))
+    intro = json.loads((folder / "intro.json").read_text(encoding="utf-8"))
     lower = features["lower"]
     upper = features["upper"]
     fps = int(features["fpsRational"])
@@ -46,9 +46,11 @@ def main():
     total = len(timeline) * samples_per_frame
     peak, rms = score.write_wave(path, events, total, samples_per_frame)
     with path.open("rb") as stream:
-        sha256 = file_digest(stream, "sha256").hexdigest()
+        wave_hash = file_digest(stream, "sha256").hexdigest()
     manifest = {
         "source": "bit-features.json",
+        "renderProvenance": features.get("provenance"),
+        "featureSha256": sha256((folder / "bit-features.json").read_bytes()).hexdigest(),
         "featureExtractor": "bit-features.cjs",
         "synthSource": "tools/youtube/hub-rhomb-dark-score.py",
         "arrangementSource": "tools/youtube/romb-center-4096-2026-12-06/score.py",
@@ -65,7 +67,7 @@ def main():
         "scale": "D Phrygian",
         "peak": peak,
         "rms": rms,
-        "sha256": sha256,
+        "sha256": wave_hash,
     }
     (folder / "score-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"{len(events)} synthesized events, {total / score.RATE:.3f} seconds.", flush=True)

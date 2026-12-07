@@ -1,12 +1,14 @@
 <!doctype html>
+<!-- v0.004 · N-фазы/кадры, сборка 1:1, плотная лента 180°, GIF и история действий. -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Атласы масштабов · Маятник</title>
-  <link rel="stylesheet" href="atlas.css?v=1">
+  <link rel="stylesheet" href="../../_js/grozd.css">
+  <link rel="stylesheet" href="atlas.css?v=2">
   <script src="../../_js/hub-button-text.js?v=540" defer></script>
-  <script src="atlas.js?v=3" type="module"></script>
+  <script src="atlas.js?v=4" type="module"></script>
 </head>
 <body data-mi-scope="mayatnik">
   <header class="topbar">
@@ -31,6 +33,15 @@
           <label>Порядок размеров <select id="order"><option value="large">Крупные сначала</option><option value="small">Мелкие сначала</option></select></label>
         </div>
         <p class="note" id="source-note"></p>
+        <div class="batch-controls">
+          <label>Шаг N <input id="batch-step" type="number" min="1" max="1000000000" step="1" value="2"></label>
+          <label>Фаза для кадров <input id="batch-phase" type="number" min="1" step="1" value="1"></label>
+          <button class="gz-hx batch-button" id="every-phase" type="button" disabled>Каждая N-я фаза</button>
+          <button class="gz-hx batch-button" id="every-frame" type="button" disabled>Каждый N-й кадр</button>
+          <button class="gz-hx batch-button" id="cancel-batch" type="button" disabled>Отменить добавку</button>
+        </div>
+        <p class="note" id="batch-note">Фазы: 1, 1+N, 1+2N… выбранного кадра. Кадры: с первого доступного, каждый N-й в списке; номер фазы задаётся отдельно. Пустые фазы тоже входят в выбор.</p>
+        <p class="note" id="batch-status" role="status"></p>
         <div class="paging">
           <button id="previous" type="button" aria-label="Предыдущая страница фаз" disabled>←</button>
           <label>Страница <input id="page" type="number" min="1" step="1" value="1" disabled></label>
@@ -44,16 +55,29 @@
       <section aria-labelledby="composition-heading" class="panel composition">
         <h2 id="composition-heading">Сборка</h2>
         <div class="composition-actions">
-          <label>Расположение <select id="mode"><option value="free">Свободное</option><option id="phase-mode" value="phases" disabled>По исходной сетке</option></select></label>
+          <label>Расположение <select id="mode"><option value="free">Свободное</option><option id="phase-mode" value="phases" disabled>По исходной сетке</option><option value="alternate">Чётные перевернуть</option></select></label>
           <button id="save-composition" type="button" disabled>Скачать PNG</button>
+          <label>FPS <input id="gif-fps" type="number" min="1" max="100" step="1" value="12"></label>
+          <label>Ширина GIF-ленты <input id="gif-width" type="number" min="1" max="8192" step="1" value="512" disabled></label>
+          <button class="gz-hx batch-button" id="save-gif" type="button" disabled>GIF сборка</button>
+          <button class="gz-hx batch-button" id="cancel-gif" type="button" disabled>Отменить GIF</button>
+          <button class="gz-hx batch-button" id="clear-selection" type="button" disabled>Убрать всё</button>
+          <button class="gz-hx batch-button" id="undo-selection" type="button" disabled>Отменить</button>
+          <button class="gz-hx batch-button" id="redo-selection" type="button" disabled>Повторить</button>
         </div>
         <p id="composition-status" class="note" role="status">Добавьте фазы из каталога.</p>
-        <div class="surface" id="composition-surface" hidden><canvas id="board" aria-label="Результат сборки фаз"></canvas></div>
+        <p id="gif-status" class="note" role="status"></p>
+        <p id="history-status" class="note" role="status"></p>
+        <p class="note">«Чётные перевернуть»: 2-я, 4-я… фазы повёрнуты на 180° и прижаты внешними силуэтами в ряд. GIF в этом режиме — непрерывная лента через окно заданной ширины, 1 пиксель за кадр. При нечётном числе фаз цикл содержит два прохода. В остальных режимах GIF показывает каждый элемент отдельно, по центру общего кадра. FPS округляется до сотых секунды формата GIF.</p>
+        <div class="surface" id="composition-surface" hidden><div id="board-space"><canvas id="board" aria-label="Результат сборки фаз, исходные пиксели 1:1"></canvas></div></div>
         <ol id="selection" class="selection" aria-label="Фазы в сборке"></ol>
         <details>
           <summary>Как складываются фазы</summary>
           <p>При свободном расположении X и Y задают позицию фазы в пикселях. Более поздняя фаза ложится поверх предыдущей.</p>
+          <p>Сборка показана 1:1, большие рисунки прокручиваются. Массовая добавка располагается рядами под существующими фазами; повторы не добавляются. Лимиты: 1024 фазы, 128 МиБ растров, сторона до 16384 пикселей; PNG до 16 млн пикселей, для индексированных больших наборов — до 64 млн. При превышении вся новая добавка отклоняется. Отмена сохраняет уже полученные порции.</p>
           <p>В исходной сетке коэффициент и набор должны совпадать. Клетка фазы с координатами (x, y) попадает в (q × x + dx, q × y + dy). Можно брать фазы из разных кадров.</p>
+          <p>GIF: не более 16384 кадров, 4 млн пикселей на кадр, 16 млн пикселей в полном периоде ленты, 2 млрд обрабатываемых пикселей за цикл, 128 МиБ фактически закодированного файла и 64 МиБ исходных растров; сторона до 8192. Если предел превышен, экспорт не начинается и элементы не отбрасываются. Отмена удаляет незавершённый GIF. Пустые фазы нельзя прислонить в ленту.</p>
+          <p>История: до 24 действий и 256 МиБ уникальных растров вместе со сборкой. Старейшие действия удаляются при достижении лимита. Массовая добавка, включая отменённую частично, — одно действие. F5 сохраняет параметры просмотра, N и GIF; сборка и история живут до обновления страницы. В GIF свободное пространство чёрное, каждый кадр очищается.</p>
         </details>
       </section>
     </div>

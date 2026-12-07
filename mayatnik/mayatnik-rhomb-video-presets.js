@@ -1,4 +1,4 @@
-// Ромбовый Маятник · видеозаготовки v0.002 · 2026-12-07
+// Ромбовый Маятник · видеозаготовки v0.003 · 2026-12-07
 // Источники, адаптации и исключения: tools/mayatnik-journal/romb-video-presets.md
 // Только данные. Применение выполняет текущий движок; камеры не сохраняются.
 window.MayatnikRhombVideoPresets = [
@@ -5426,6 +5426,266 @@ window.MayatnikRhombVideoPresets = [
     },
     "videoUrl": "https://youtu.be/zIWL4-FL4y0",
     "shortName": "Бинокль цвет"
+  },
+  {
+    "id": "binocular-color-holes-255",
+    "name": "Бинокль · Дырки255",
+    "description": "Новая сборка основного цветного XOR-бинокля: Дырки255, тёплая палитра0 и холодная палитра1.",
+    "source": "https://1001100.online/issledovanie/bitnokol/color/holes-255/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 1024,
+        "factor": 2,
+        "step": 1,
+        "speed": 116,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "inward",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 4,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#ffcb11",
+          "#4e7d8c"
+        ],
+        "patternAxisMask": 2,
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternAxisColor": "#c71417",
+        "patternFourthColor": "#cb8d87",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 7,
+          "directions": 7
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "row",
+          "inverse": true,
+          "reverse": true,
+          "half": false,
+          "rowReverseMask": false,
+          "skipFirstBit": true,
+          "skipSpaces": false,
+          "dense": false,
+          "everyFrame": true,
+          "rows": null
+        },
+        "adjacentFillColor": "#000000",
+        "apexPaintColor": "#ff0000",
+        "bitPalette": [
+          "#ffffff",
+          "#000000"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 4,
+        "areaFillPalette": "rainbow",
+        "holeCountLimit": 255,
+        "transitionPalette": [
+          "#a55383",
+          "#ffe184"
+        ],
+        "patternSkipRows": 2,
+        "transitionLevels": 2,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": false,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "off",
+        "fractalMirrorRule": "copy",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false,
+        "strobeNumerator": 2,
+        "strobeDenominator": 1,
+        "combinedVertexRoute": "cwRhomb",
+        "triangleBeforeClockwiseRhomb": null,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          1,
+          2048
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "colorHoleCounts": true,
+        "fillHoles": false,
+        "fillBetween": false,
+        "fillBetweenFour": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": false,
+        "apexPaint": false,
+        "searchAxes": false,
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerRhombBlend": "off",
+        "cornerTipsDown": false,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 1,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/bitnokol/color/holes-255/scene.json",
+          "sha256": "a0c9c45134a59fd9cfbfafc53f87afc81dbf24f7951a1764c09cb9ab36f8b5b0"
+        }
+      ],
+      "overrides": {
+        "step": 1,
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "strobeAuto": false,
+        "strobeBits": false,
+        "strobePaint": false
+      },
+      "videoFrames": [
+        1,
+        2048
+      ],
+      "notes": "Основной выпуск с Дырки255 на исправленном движке4e312121. Боковые узоры и ход сохранены; стробоскоп выключен как в фильме.",
+      "engineCommit": "4e31212190f4b13452992009c103c1de0b0260da"
+    },
+    "shortName": "Бинокль255"
   },
   {
     "id": "binocular-phases-2",

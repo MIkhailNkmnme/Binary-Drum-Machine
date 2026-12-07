@@ -1,3 +1,4 @@
+/* v0.003 · Shared pixel access and outer-envelope packing, no source-index edits. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -82,5 +83,72 @@
     return {...phase, occupied, raster, ...(compact ? {palette} : {})};
   }
 
-  return {create, sample, pageSize, LARGE_ROWS};
+  const envelopes = new WeakMap();
+  function colourAt(item, x, y) {
+    const index = item.rotate180 ? (item.height - 1 - y) * item.width + item.width - 1 - x : y * item.width + x;
+    const value = item.raster[index];
+    return item.palette ? item.palette[value] : value;
+  }
+
+  function envelope(item) {
+    let cached = envelopes.get(item.raster);
+    if (!cached) { cached = {}; envelopes.set(item.raster, cached); }
+    const key = item.rotate180 ? 'turned' : 'normal';
+    if (cached[key]) return cached[key];
+    const left = new Int32Array(item.height).fill(item.width);
+    const right = new Int32Array(item.height).fill(-1);
+    let occupied = false;
+    for (let y = 0; y < item.height; y++) {
+      let first = 0;
+      while (first < item.width && (colourAt(item, first, y) >>> 24) === 0) first++;
+      if (first === item.width) continue;
+      let last = item.width - 1;
+      while (last > first && (colourAt(item, last, y) >>> 24) === 0) last--;
+      left[y] = first; right[y] = last; occupied = true;
+    }
+    return cached[key] = {left, right, occupied};
+  }
+
+  function touching(items, loop = false) {
+    if (!items.length) throw Error('Сначала добавьте фазы.');
+    const order = loop && items.length % 2 ? [...items, ...items] : items;
+    const height = Math.max(...order.map(item => item.height));
+    const emptyRow = -0x80000000;
+    const frontier = new Int32Array(height).fill(emptyRow);
+    const outerLeft = new Int32Array(height).fill(0x7fffffff);
+    const placed = [];
+    let width = 0;
+    for (let index = 0; index < order.length; index++) {
+      const item = {...order[index], rotate180: index % 2 === 1};
+      const edge = envelope(item);
+      if (!edge.occupied) throw Error('Пустую фазу нельзя прислонить по силуэту. Уберите её из сборки или выберите другое расположение.');
+      item.y = Math.floor((height - item.height) / 2);
+      item.x = placed.length ? -Infinity : 0;
+      let sharesRow = false;
+      for (let y = 0; y < item.height; y++) {
+        if (edge.right[y] < 0 || frontier[y + item.y] === emptyRow) continue;
+        sharesRow = true;
+        item.x = Math.max(item.x, frontier[y + item.y] + 1 - edge.left[y]);
+      }
+      if (placed.length && !sharesRow) throw Error('Силуэты не имеют общей занятой строки: плотное горизонтальное примыкание невозможно.');
+      for (let y = 0; y < item.height; y++) {
+        if (edge.right[y] < 0) continue;
+        frontier[y + item.y] = Math.max(frontier[y + item.y], item.x + edge.right[y]);
+        outerLeft[y + item.y] = Math.min(outerLeft[y + item.y], item.x + edge.left[y]);
+      }
+      width = Math.max(width, item.x + item.width);
+      placed.push(item);
+    }
+    const left = Math.min(0, ...placed.map(item => item.x));
+    if (left) {
+      for (const item of placed) item.x -= left;
+      width -= left;
+    }
+    // Whole row envelopes, not internal holes, constrain the periodic seam too.
+    let period = 1;
+    for (let y = 0; y < height; y++) if (frontier[y] !== emptyRow) period = Math.max(period, frontier[y] + 1 - outerLeft[y]);
+    return {items: placed, width, height, period, left: 0, top: 0, doubled: order.length !== items.length};
+  }
+
+  return {create, sample, pageSize, LARGE_ROWS, colourAt, touching};
 });

@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- Атлас 1024 ÷2 · v0.001 -->
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Атлас 1024 ÷2 · четыре фазы в пяти GIF · Исследования Зеркалиуса</title>
+<style>
+:root{color-scheme:dark;font:16px/1.55 system-ui,sans-serif;color:#e1f2ec;background:#0b1723}*{box-sizing:border-box}main{max-width:1080px;margin:auto;padding:24px}a{color:#9edfff;text-underline-offset:3px}nav{display:flex;gap:24px;flex-wrap:wrap}h1{font-size:clamp(28px,5vw,56px);line-height:1.1;margin:32px 0 16px}h2{margin-top:32px}p{max-width:78ch}.note,figcaption{color:#adc3d4}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #354c60;text-align:left;padding:12px 8px}th{font-weight:500}figure{margin:24px 0}.viewport{overflow:auto;max-height:560px;background:#edf3f8;border:1px solid #354c60}.viewport img{display:block;width:3070px;height:1024px;max-width:none;image-rendering:pixelated}footer{margin-top:40px;border-top:1px solid #354c60;padding-top:16px}code{font-size:.9em}
+</style></head><body><main>
+<nav><a href="../Zerkalius-issledovanie.html#scale-atlas-1024-q2">← Исследования</a><a href="../../mayatnik/scale-atlases/">Открыть атласы и сборку</a></nav>
+<h1>Атлас 1024 ÷2<br>Четыре фазы в пяти GIF</h1>
+<p>Все 256 доступных кадров набора 1024: 4, 8, 12, …, 1024. Один GIF показывает четыре фазы сеткой 2×2; ещё четыре — каждую фазу отдельно. Растры сохранены в своём размере 1:1, с исходными цветами и прозрачностью.</p>
+<h2>Открыть или скачать GIF</h2>
+<p class="note">12 кадров/с, 21,33 секунды, бесконечное повторение. Ссылки открывают оригиналы; сохранить файл можно через меню браузера. Анимации не загружаются автоматически.</p>
+<table><thead><tr><th>Файл</th><th>Размер в пикселях</th><th>Объём</th></tr></thead><tbody><tr><th><a href="https://media.1001100.online/research/scale-atlas-1024-q2/5dfed12a0b57796cf574e719fed50fded3db1a2ef248c4df62cb75014811d612/atlas-1024-q2-all.gif">Все четыре фазы · 2×2</a></th><td>3070 × 1024</td><td>43.62 МБ</td></tr>
+<tr><th><a href="https://media.1001100.online/research/scale-atlas-1024-q2/e431ce5907e8e84e243f13e76e4d1ec8197fe2e9fce316cdba83ed8c5d0891a7/atlas-1024-q2-phase-0-0.gif">Фаза 1 · dx=0, dy=0</a></th><td>1535 × 512</td><td>10.91 МБ</td></tr>
+<tr><th><a href="https://media.1001100.online/research/scale-atlas-1024-q2/0e8954a9a3d14bfb8cf34fd6885f92ec86a3f1a5575cba665475cd3fe129c991/atlas-1024-q2-phase-1-0.gif">Фаза 2 · dx=1, dy=0</a></th><td>1535 × 512</td><td>10.91 МБ</td></tr>
+<tr><th><a href="https://media.1001100.online/research/scale-atlas-1024-q2/63a47ba53f1c9aee6166a525451b858560b56bd380e32f33ae2b03977cc402d6/atlas-1024-q2-phase-0-1.gif">Фаза 3 · dx=0, dy=1</a></th><td>1535 × 512</td><td>10.93 МБ</td></tr>
+<tr><th><a href="https://media.1001100.online/research/scale-atlas-1024-q2/8568656cdecfe8fc9e34e2968c558c973d47e42e31e9f3b154a04910df6a426f/atlas-1024-q2-phase-1-1.gif">Фаза 4 · dx=1, dy=1</a></th><td>1535 × 512</td><td>10.93 МБ</td></tr></tbody></table>
+<figure><div class="viewport"><img src="figures/frame-1024.png" width="3070" height="1024" alt="Все четыре фазы кадра 1024, сетка два на два, исходный размер"></div><figcaption>Статичный кадр 1024 в размере 1:1. Для просмотра всего изображения используйте прокрутку. Светлая подложка показывает прозрачные участки.</figcaption></figure>
+<h2>Что означает деление на два</h2>
+<p>Каждая фаза читает каждую вторую клетку исходного поля по обеим осям: <code>phase(x,y) = field(2x+dx, 2y+dy)</code>. Смещения <code>(dx,dy)</code> идут в порядке (0,0), (1,0), (0,1), (1,1): верхний ряд, затем нижний. Размер каждой фазы — 1535 × 512. В общей версии они расположены вплотную, без рамок и подписей поверх битов.</p>
+<p>Здесь «все кадры» означает весь доступный каталог с шагом 4. Промежуточные состояния между его кадрами не добавлялись. Повтор GIF возвращает последний каталоговый кадр к первому; это не утверждение о периоде исходного автомата.</p>
+<h2>Точность и воспроизведение</h2>
+<p>Все 1280 кадров пяти GIF независимо декодированы FFmpeg: видимые RGB и прозрачность совпали с рассчитанными оригиналами. Для каждого из 256 исходных полей обратная раскладка четырёх фаз восстановила биты без изменений.</p>
+<p>Палитра содержит прозрачный цвет, синий #00008b и жёлтый #ffe969. LZW сжимает данные без потерь, цвета не усредняются, одинаковые кадры не объединяются. Задержки 8/8/9 сотых секунды воспроизводят 12 кадров/с с точностью формата GIF; фон очищается перед следующим кадром.</p>
+<p><a href="results/manifest.json">Параметры, SHA-256 и проверки каждого кадра</a> · <a href="results/publication.json">Проверка пяти публичных оригиналов</a> · <a href="../../tools/mayatnik-journal/scale-atlas-1024-q2.cjs">Исходник генератора</a></p>
+<footer><a href="README.md">Как воспроизвести</a> · 7 декабря 2026 · Зеркалиус</footer>
+</main></body></html>

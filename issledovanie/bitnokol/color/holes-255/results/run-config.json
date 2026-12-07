@@ -1,0 +1,12 @@
+{
+  "engineCommit": "4e31212190f4b13452992009c103c1de0b0260da",
+  "scene": "issledovanie/bitnokol/color/holes-255/scene.json",
+  "holeCountLimit": 255,
+  "renderer": "node issledovanie/bitnokol/render.cjs RUNTIME OUTPUT film ffmpeg gold color",
+  "finish": "python issledovanie/bitnokol/finish.py OUTPUT --runtime RUNTIME --score-python python --color --stem xor-binokl-color-holes-255 --title \"Цветной XOR-бинокль · Дырки 255\"",
+  "python": "C:\\Users\\Администратор\\AppData\\Local\\hermes\\hermes-agent\\venv\\Scripts\\python.exe",
+  "runtime": "C:\\Users\\Администратор\\AppData\\Local\\Zerkalius\\video-runtime-20261207",
+  "ffmpeg": "C:\\Program Files\\WinGet\\Links\\ffmpeg.exe",
+  "output": "E:\\GD\\_pzl\\Zerkulis\\archive\\renders\\binocular-holes-255-2026-12-07",
+  "note": "Set BITNOKOL_SCENE and BITNOKOL_ENGINE_COMMIT for render; render-provenance.json records effective settings. Source snapshot is pipeline-sources; run scripts from their original repository locations."
+}

@@ -29,13 +29,16 @@ if (!Number.isSafeInteger(studyEnd) || studyEnd < 1 || studyEnd > 4098) throw Er
 const output = path.resolve(outputDirectory);
 fs.mkdirSync(output, {recursive:true});
 const root = path.resolve(__dirname, '../..');
+// Optional release inputs; historical invocations keep their original defaults.
+const sceneOverride = process.env.BITNOKOL_SCENE ? path.resolve(process.env.BITNOKOL_SCENE) : null;
 function readScene(single) {
   return JSON.parse(fs.readFileSync(path.join(__dirname, single ? 'control/scene.json' : 'scene.json'), 'utf8'));
 }
-const scene = colored ? JSON.parse(fs.readFileSync(path.join(__dirname, 'color/scene.json'), 'utf8')) : wide
+const scene = sceneOverride ? JSON.parse(fs.readFileSync(sceneOverride, 'utf8')) : colored ? JSON.parse(fs.readFileSync(path.join(__dirname, 'color/scene.json'), 'utf8')) : wide
   ? JSON.parse(fs.readFileSync(path.join(__dirname, singleSeam ? 'wide/scene.json' : 'scene-2n.json'), 'utf8'))
   : readScene(singleSeam);
-const engineCommit = '55e04ee590524c9c45e94186dfef80f064ba6498';
+const engineCommit = process.env.BITNOKOL_ENGINE_COMMIT || '55e04ee590524c9c45e94186dfef80f064ba6498';
+if (!/^[0-9a-f]{40}$/i.test(engineCommit)) throw Error('Use a full pinned engine commit.');
 const read = name => execFileSync('git', ['show', engineCommit + ':' + name],
   {cwd:root, encoding:'utf8', maxBuffer:16 * 1024 * 1024});
 const deps = createRequire(path.resolve(runtime, 'package.json'));
@@ -104,7 +107,7 @@ const buildModel = new Function(...Object.keys(scope), 'return (\n' + engine.sli
     return exportFramePixels({width, height:bottom-top, x:-crop.left, y:-crop.top, scale:1,
       bounds:crop, marks:colored ? livePatternMarks() : undefined, flatSamples:createFlatSamples(width)});
   }
-  return {bounds, width, height, depth, frameAt(target) {
+  return {bounds, width, height, depth, settings:currentSettings(), frameAt(target) {
     while (frame < target) advanceFrame();
     if (frame !== target) throw Error("Frames must be advanced in order.");
     return {frame, branches:branches.map(({column,direction}) => ({column,direction})).reverse(),
@@ -114,6 +117,16 @@ const buildModel = new Function(...Object.keys(scope), 'return (\n' + engine.sli
 }
 })());`);
 const model = buildModel(...Object.values(scope));
+fs.writeFileSync(path.join(output, 'scene-used.json'), JSON.stringify(scene, null, 2) + '\n');
+const provenance = {
+  engineCommit, sceneSource:sceneOverride ? path.relative(root, sceneOverride).replaceAll('\\', '/') : null,
+  sceneSha256:createHash('sha256').update(JSON.stringify(scene)).digest('hex'),
+  rendererSha256:createHash('sha256').update(fs.readFileSync(__filename)).digest('hex'),
+  areaFillSha256:createHash('sha256').update(read('mayatnik/mayatnik-rhomb-area-fill.js')).digest('hex'),
+  effectiveSettings:model.settings, nodeVersion:process.version,
+  runtime:{jsdom:deps('jsdom/package.json').version, canvas:deps('@napi-rs/canvas/package.json').version}
+};
+fs.writeFileSync(path.join(output, 'render-provenance.json'), JSON.stringify(provenance, null, 2) + '\n');
 
 const width = model.width + model.width % 2;
 const height = model.depth + 112;
@@ -186,7 +199,7 @@ function capture(state) {
     sha256:createHash('sha256').update(state.bits).digest('hex')});
 }
 function report() {
-  writeJson('field-data.json', {engineCommit, startFrameInLink:scene.frame, bounds:model.bounds, depth:model.depth,
+  writeJson('field-data.json', {engineCommit, provenance, startFrameInLink:scene.frame, bounds:model.bounds, depth:model.depth,
     media:{width:filmWidth, height:filmHeight, fps, upper:[1024,2048], lower:[1,2048]}, timeline});
 }
 
@@ -270,7 +283,7 @@ const ffmpegArgs = ['-hide_banner','-loglevel','error','-n','-f','rawvideo','-pi
   '-video_size',filmWidth + 'x' + filmHeight,'-framerate',String(fps),'-i','pipe:0',
   '-an','-c:v','png','-pix_fmt','rgb24','-compression_level',singleSeam ? '3' : '2','-threads','2','-movflags','+faststart'];
 function encoder(filename) {
-  const process = spawn(ffmpeg, [...ffmpegArgs, path.join(output, filename)], {stdio:['pipe','ignore','inherit']});
+  const process = spawn(ffmpeg, [...ffmpegArgs, path.join(output, filename)], {stdio:['pipe','ignore','inherit'], windowsHide:true});
   const completed = once(process, 'close').then(([code]) => {
     if (code !== 0) throw Error(filename + ' exited with code ' + code);
   });
@@ -421,7 +434,7 @@ async function render() {
       if (frame % 128 === 0) console.log('Rendered', frame, '/', 2048);
     }
     await Promise.all([lower.finish(), upper.finish()]);
-    if (audioFeatures) writeJson('bit-features.json', {fpsRational:String(fps), ...audioFeatures});
+    if (audioFeatures) writeJson('bit-features.json', {fpsRational:String(fps), provenance, ...audioFeatures});
     if (singleSeam) writeJson('native-frame-hashes.json', sampleHashes);
     report();
   } catch (error) {

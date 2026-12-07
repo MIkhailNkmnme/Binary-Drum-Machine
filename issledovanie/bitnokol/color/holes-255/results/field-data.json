@@ -1,0 +1,458 @@
+{
+  "engineCommit": "4e31212190f4b13452992009c103c1de0b0260da",
+  "provenance": {
+    "engineCommit": "4e31212190f4b13452992009c103c1de0b0260da",
+    "sceneSource": "issledovanie/bitnokol/color/holes-255/scene.json",
+    "sceneSha256": "1e2a65f9c2de30aa65e02b9a575dbfc2588c4949008f8cd274edb39f2b3961e9",
+    "rendererSha256": "120d93d1f379d7ae4556584b2ffb28682c1468bfc5affbad672bd0e628be0c6f",
+    "areaFillSha256": "bd12e90ff55aed8545ef1c9a5369aebb64ffe2716f24e70e1507e632ea08f372",
+    "effectiveSettings": {
+      "rows": 1024,
+      "factor": 2,
+      "step": 1,
+      "speed": 116,
+      "verticalMotion": "off",
+      "halves": {
+        "x": "together",
+        "y": "together"
+      },
+      "horizontalMotion": "inward",
+      "heightFactor": 1,
+      "widthFraction": {
+        "numerator": 4,
+        "denominator": 2,
+        "adjustment": 0
+      },
+      "heightFraction": {
+        "numerator": 3,
+        "denominator": 2,
+        "adjustment": 0
+      },
+      "jointRoute": "cw",
+      "rememberedModes": {
+        "x": "inward",
+        "y": "pendulum"
+      },
+      "combination": "overlay",
+      "flipSecond": false,
+      "patternArea": "sides",
+      "patternPalette": [
+        "#ffcb11",
+        "#4e7d8c"
+      ],
+      "patternAxisMask": 2,
+      "patternThirdMode": false,
+      "patternFourthMode": false,
+      "patternAxisColor": "#c71417",
+      "patternFourthColor": "#cb8d87",
+      "axisSearch": {
+        "minimum": 16,
+        "kinds": 7,
+        "directions": 7
+      },
+      "adjacentFillColor": "#000000",
+      "apexPaintColor": "#ff0000",
+      "apexPaintColorSecond": "#00bfff",
+      "bitPalette": [
+        "#ffffff",
+        "#000000"
+      ],
+      "sideBitPalettes": [
+        null,
+        null
+      ],
+      "areaFillThreshold": 4,
+      "areaFillPalette": "rainbow",
+      "holeCountLimit": 255,
+      "transitionPalette": [
+        "#a55383",
+        "#ffe184"
+      ],
+      "patternSkipRows": 2,
+      "transitionLevels": 2,
+      "cellContourBits": 3,
+      "contourFillBits": 3,
+      "contourFillColors": 15,
+      "contourFillOnly": false,
+      "contourPaletteOpen": false,
+      "contourPalette": [
+        "#a00c18",
+        "#15772d",
+        "#173fac",
+        "#292929"
+      ],
+      "showDiagonalFill": false,
+      "diagonalPalette": [
+        "#246482",
+        "#99601b"
+      ],
+      "fieldBackground": "default",
+      "showVertexFlash": false,
+      "showVertexOutline": false,
+      "alternateRowColors": false,
+      "alternateFractalTiers": false,
+      "fractalLowerRate": {
+        "numerator": 1,
+        "denominator": 1
+      },
+      "fractalMirrorMode": "off",
+      "fractalMirrorRule": "copy",
+      "selectedAssembly": "",
+      "showAssemblyOnly": false,
+      "sideAssemblyColumn": true,
+      "showFourFrames": true,
+      "centerPieces": {
+        "center": "copy",
+        "top": "mirror",
+        "left": "mirror",
+        "right": "mirror",
+        "bottom": "mirror"
+      },
+      "centerExtended": false,
+      "centerLevel": 1,
+      "centerCorners": false,
+      "centerSeamColors": false,
+      "showCenterFrames": true,
+      "strobeBits": true,
+      "strobePaint": true,
+      "strobeAuto": false,
+      "strobeNumerator": 2,
+      "strobeDenominator": 1,
+      "combinedVertexRoute": "cwRhomb",
+      "triangleBeforeClockwiseRhomb": null,
+      "allowReducedZoom": false,
+      "plainReducedZoom": false,
+      "fixedExactZoom": false,
+      "phaseFullSize": false,
+      "samplePhaseFactor": 0,
+      "showOverview": false,
+      "showStatistics": false,
+      "showBitDigits": false,
+      "showBitContours": false,
+      "showCellContours": false,
+      "showContourFill": false,
+      "showRhombCopies": false,
+      "gifFullCycle": false,
+      "gifRange": [
+        0,
+        64
+      ],
+      "videoGuides": [],
+      "gifCrop": {
+        "enabled": false,
+        "locked": false,
+        "area": null,
+        "format": ""
+      },
+      "coinGifCrop": {
+        "enabled": false,
+        "locked": false,
+        "area": null,
+        "format": ""
+      },
+      "wrap": false,
+      "wrapY": false,
+      "joinLeft": false,
+      "joinRight": false,
+      "reverseAtContact": false,
+      "bounceAtContact": false,
+      "bounceInsideAtContact": false,
+      "markRepeats": false,
+      "patternColors": true,
+      "patternOnly": false,
+      "patternTransitions": false,
+      "largeAreaFill": false,
+      "colorHoleCounts": true,
+      "fillHoles": false,
+      "fillBetween": false,
+      "fillBetweenFour": false,
+      "showFrameInfo": false,
+      "patternExcludeTop": false,
+      "patternSideColumns": false,
+      "adjacentFill": false,
+      "apexPaint": false,
+      "apexPaintPrevious": false,
+      "searchAxes": false,
+      "cornerPhases": false,
+      "cornerGrid": false,
+      "cornerRhombs": false,
+      "cornerRhombBlend": "off",
+      "cornerTipsDown": false,
+      "counterStep": false,
+      "square": false,
+      "coinSquare": false,
+      "triangleOnly": false,
+      "triangleSide": "both",
+      "singleMiddleRow": true,
+      "lowerPairXor": true,
+      "zeroBottomTip": false,
+      "alternateXor": false,
+      "buildMode": "xor",
+      "vertexRoute": "ordinary",
+      "vertexAntistep": false,
+      "vertexBothSides": false,
+      "fractalUpper": false,
+      "fractalLower": false,
+      "fractalRhombs": false,
+      "fractalLevel": 1,
+      "fractalDownMode": "off",
+      "buildAnd": false
+    },
+    "nodeVersion": "v24.18.0",
+    "runtime": {
+      "jsdom": "26.1.0",
+      "canvas": "0.1.81"
+    }
+  },
+  "startFrameInLink": 1569,
+  "bounds": {
+    "left": 0,
+    "top": 0,
+    "right": 2047,
+    "bottom": 1023
+  },
+  "depth": 512,
+  "media": {
+    "width": 1024,
+    "height": 512,
+    "fps": 12,
+    "upper": [
+      1024,
+      2048
+    ],
+    "lower": [
+      1,
+      2048
+    ]
+  },
+  "timeline": [
+    {
+      "frame": 1,
+      "branches": [
+        {
+          "column": 511,
+          "direction": 1
+        },
+        {
+          "column": 1535,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 1569793,
+        "zero": 484922,
+        "one": 39366
+      },
+      "sha256": "f9151ef2e35cf5493aed402f915ba45030d5d43128b6e8e71d34de80f3751c9e"
+    },
+    {
+      "frame": 2,
+      "branches": [
+        {
+          "column": 512,
+          "direction": 1
+        },
+        {
+          "column": 1534,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 1045506,
+        "zero": 969845,
+        "one": 78730
+      },
+      "sha256": "2137aad7efcc38bd32ab4363f8e57ab9be6b3231e93f53bd80372fc74c411a0f"
+    },
+    {
+      "frame": 3,
+      "branches": [
+        {
+          "column": 513,
+          "direction": 1
+        },
+        {
+          "column": 1533,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 1043464,
+        "zero": 958257,
+        "one": 92360
+      },
+      "sha256": "afd248755b73f45863f70f47f6ffbff1049525a1b6e815d1c38b7c664b795f5f"
+    },
+    {
+      "frame": 32,
+      "branches": [
+        {
+          "column": 542,
+          "direction": 1
+        },
+        {
+          "column": 1504,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 985986,
+        "zero": 819713,
+        "one": 288382
+      },
+      "sha256": "2c76731e58589628444edfe015efdb8226152c17a39c9ce6d2795a89512b5317"
+    },
+    {
+      "frame": 256,
+      "branches": [
+        {
+          "column": 766,
+          "direction": 1
+        },
+        {
+          "column": 1280,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 655362,
+        "zero": 556347,
+        "one": 882372
+      },
+      "sha256": "21c8a6674a738d3d074e92e3e499901f0695b991cad24f1692bba185bfef1623"
+    },
+    {
+      "frame": 512,
+      "branches": [
+        {
+          "column": 1022,
+          "direction": 1
+        },
+        {
+          "column": 1024,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 523266,
+        "zero": 470281,
+        "one": 1100534
+      },
+      "sha256": "40e0c1d81a417df52daf24b55801799594c15cdad6940aaf959cc7d3058907d0"
+    },
+    {
+      "frame": 513,
+      "branches": [
+        {
+          "column": 1023,
+          "direction": 1
+        },
+        {
+          "column": 1023,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 523264,
+        "zero": 550418,
+        "one": 1020399
+      },
+      "sha256": "d28fef1a6ac89a94a0f5f73fdc54de69a8770911b90fc130124839e6b61bc99e"
+    },
+    {
+      "frame": 1024,
+      "branches": [
+        {
+          "column": 1534,
+          "direction": 1
+        },
+        {
+          "column": 512,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 523264,
+        "zero": 548398,
+        "one": 1022419
+      },
+      "sha256": "41a6986f8b4551fdc3872dd9c49100453ecaa9839a02da5403f4cc2cea991c6a"
+    },
+    {
+      "frame": 1025,
+      "branches": [
+        {
+          "column": 1535,
+          "direction": 1
+        },
+        {
+          "column": 511,
+          "direction": -1
+        }
+      ],
+      "bits": {
+        "empty": 523264,
+        "zero": 582822,
+        "one": 987995
+      },
+      "sha256": "b37d316ecb02cdbabf843a3787408d7f6c0cda3dc3e06781b5f6b01ded188edf"
+    },
+    {
+      "frame": 1026,
+      "branches": [
+        {
+          "column": 1534,
+          "direction": -1
+        },
+        {
+          "column": 512,
+          "direction": 1
+        }
+      ],
+      "bits": {
+        "empty": 523264,
+        "zero": 585964,
+        "one": 984853
+      },
+      "sha256": "97a0f796bab8d456a76d98a2c0d6b9c24725b13c71640ec821268b61aa349547"
+    },
+    {
+      "frame": 1569,
+      "branches": [
+        {
+          "column": 991,
+          "direction": -1
+        },
+        {
+          "column": 1055,
+          "direction": 1
+        }
+      ],
+      "bits": {
+        "empty": 523264,
+        "zero": 790654,
+        "one": 780163
+      },
+      "sha256": "7a97185319ed0135bc5939c21d424f9082ea09226b21b10593e5764152957b73"
+    },
+    {
+      "frame": 2048,
+      "branches": [
+        {
+          "column": 512,
+          "direction": -1
+        },
+        {
+          "column": 1534,
+          "direction": 1
+        }
+      ],
+      "bits": {
+        "empty": 523264,
+        "zero": 707956,
+        "one": 862861
+      },
+      "sha256": "4520550ccb2781a6206446e4f0ea0fa835349b95106d28490e0bc1fe5821bb16"
+    }
+  ]
+}

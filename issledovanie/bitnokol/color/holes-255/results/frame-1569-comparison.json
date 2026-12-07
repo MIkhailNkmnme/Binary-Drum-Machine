@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "frame": 1569,
+  "oldEngine": "55e04ee590524c9c45e94186dfef80f064ba6498",
+  "newEngine": "4e31212190f4b13452992009c103c1de0b0260da",
+  "oldHoleLimit": 151,
+  "newHoleLimit": 255,
+  "oldField": {
+    "frame": 1569,
+    "branches": [
+      {
+        "column": 991,
+        "direction": -1
+      },
+      {
+        "column": 1055,
+        "direction": 1
+      }
+    ],
+    "bits": {
+      "empty": 523264,
+      "zero": 790654,
+      "one": 780163
+    },
+    "sha256": "7a97185319ed0135bc5939c21d424f9082ea09226b21b10593e5764152957b73"
+  },
+  "newField": {
+    "frame": 1569,
+    "branches": [
+      {
+        "column": 991,
+        "direction": -1
+      },
+      {
+        "column": 1055,
+        "direction": 1
+      }
+    ],
+    "bits": {
+      "empty": 523264,
+      "zero": 790654,
+      "one": 780163
+    },
+    "sha256": "7a97185319ed0135bc5939c21d424f9082ea09226b21b10593e5764152957b73"
+  },
+  "fieldBitsIdentical": true,
+  "comparison": "Existing full-field SHA-256 records; RGB colors intentionally differ."
+}

@@ -1,0 +1,79 @@
+{
+  "method": "SHA-256 of the entire Int8 field at saved source frames; no additional engine run",
+  "oldEngine": "55e04ee590524c9c45e94186dfef80f064ba6498",
+  "newEngine": "4e31212190f4b13452992009c103c1de0b0260da",
+  "comparisons": [
+    {
+      "frame": 1,
+      "oldSha256": "f9151ef2e35cf5493aed402f915ba45030d5d43128b6e8e71d34de80f3751c9e",
+      "newSha256": "f9151ef2e35cf5493aed402f915ba45030d5d43128b6e8e71d34de80f3751c9e",
+      "equal": true
+    },
+    {
+      "frame": 2,
+      "oldSha256": "2137aad7efcc38bd32ab4363f8e57ab9be6b3231e93f53bd80372fc74c411a0f",
+      "newSha256": "2137aad7efcc38bd32ab4363f8e57ab9be6b3231e93f53bd80372fc74c411a0f",
+      "equal": true
+    },
+    {
+      "frame": 3,
+      "oldSha256": "afd248755b73f45863f70f47f6ffbff1049525a1b6e815d1c38b7c664b795f5f",
+      "newSha256": "afd248755b73f45863f70f47f6ffbff1049525a1b6e815d1c38b7c664b795f5f",
+      "equal": true
+    },
+    {
+      "frame": 32,
+      "oldSha256": "2c76731e58589628444edfe015efdb8226152c17a39c9ce6d2795a89512b5317",
+      "newSha256": "2c76731e58589628444edfe015efdb8226152c17a39c9ce6d2795a89512b5317",
+      "equal": true
+    },
+    {
+      "frame": 256,
+      "oldSha256": "21c8a6674a738d3d074e92e3e499901f0695b991cad24f1692bba185bfef1623",
+      "newSha256": "21c8a6674a738d3d074e92e3e499901f0695b991cad24f1692bba185bfef1623",
+      "equal": true
+    },
+    {
+      "frame": 512,
+      "oldSha256": "40e0c1d81a417df52daf24b55801799594c15cdad6940aaf959cc7d3058907d0",
+      "newSha256": "40e0c1d81a417df52daf24b55801799594c15cdad6940aaf959cc7d3058907d0",
+      "equal": true
+    },
+    {
+      "frame": 513,
+      "oldSha256": "d28fef1a6ac89a94a0f5f73fdc54de69a8770911b90fc130124839e6b61bc99e",
+      "newSha256": "d28fef1a6ac89a94a0f5f73fdc54de69a8770911b90fc130124839e6b61bc99e",
+      "equal": true
+    },
+    {
+      "frame": 1024,
+      "oldSha256": "41a6986f8b4551fdc3872dd9c49100453ecaa9839a02da5403f4cc2cea991c6a",
+      "newSha256": "41a6986f8b4551fdc3872dd9c49100453ecaa9839a02da5403f4cc2cea991c6a",
+      "equal": true
+    },
+    {
+      "frame": 1025,
+      "oldSha256": "b37d316ecb02cdbabf843a3787408d7f6c0cda3dc3e06781b5f6b01ded188edf",
+      "newSha256": "b37d316ecb02cdbabf843a3787408d7f6c0cda3dc3e06781b5f6b01ded188edf",
+      "equal": true
+    },
+    {
+      "frame": 1026,
+      "oldSha256": "97a0f796bab8d456a76d98a2c0d6b9c24725b13c71640ec821268b61aa349547",
+      "newSha256": "97a0f796bab8d456a76d98a2c0d6b9c24725b13c71640ec821268b61aa349547",
+      "equal": true
+    },
+    {
+      "frame": 1569,
+      "oldSha256": "7a97185319ed0135bc5939c21d424f9082ea09226b21b10593e5764152957b73",
+      "newSha256": "7a97185319ed0135bc5939c21d424f9082ea09226b21b10593e5764152957b73",
+      "equal": true
+    },
+    {
+      "frame": 2048,
+      "oldSha256": "4520550ccb2781a6206446e4f0ea0fa835349b95106d28490e0bc1fe5821bb16",
+      "newSha256": "4520550ccb2781a6206446e4f0ea0fa835349b95106d28490e0bc1fe5821bb16",
+      "equal": true
+    }
+  ]
+}

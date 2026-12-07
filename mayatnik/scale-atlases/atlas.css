@@ -1,3 +1,4 @@
+/* v0.002 · Native assembly viewport and standard batch controls. */
 :root {
   color-scheme: dark;
   font: 15px/1.5 system-ui, sans-serif;
@@ -46,7 +47,7 @@ input[type="number"] { width: 5.2rem; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: .55rem; }
 .tile { margin: 0; padding: .55rem; border: 1px solid var(--line); background: #131c29; }
 .tile-preview { display: grid; place-items: center; width: 100%; height: 104px; padding: .3rem; background: #10131a; }
-.tile-preview canvas, .surface canvas { display: block; max-width: 100%; height: auto; image-rendering: pixelated; }
+.tile-preview canvas { display: block; max-width: 100%; height: auto; image-rendering: pixelated; }
 .tile-preview canvas { max-height: 92px; object-fit: contain; }
 .tile figcaption { margin-block: .35rem; color: var(--muted); font-size: .85rem; }
 .surface { display: grid; min-height: 72px; place-items: center; background: #10131a; border: 1px solid var(--line); padding: .5rem; }
@@ -65,3 +66,22 @@ dialog canvas { max-height: 65dvh; object-fit: contain; }
   .workspace { grid-template-columns: 1fr; }
   .composition { position: static; max-height: none; }
 }
+
+.batch-controls { display:flex; flex-wrap:wrap; align-items:end; gap:2px 6px; margin-top:.65rem; }
+:is(.batch-controls,.composition-actions) .batch-button { --gz-w:120px; --gz-h:24px; --gz-n:12px; --c:#ffe969; width:120px; height:24px; min-height:24px; flex:0 0 120px; padding:0 12px; justify-content:center; font:12px/1.2 "Segoe UI",sans-serif; color:var(--ink); background:transparent; border:0; user-select:none; text-shadow:none; filter:none; }
+:is(.batch-controls,.composition-actions) .batch-button::before { inset:0; background:linear-gradient(#33465c,#1b2738 45%,#1b2738 55%,#33465c); }
+:is(.batch-controls,.composition-actions) .batch-button:hover:not(:disabled), :is(.batch-controls,.composition-actions) .batch-button:focus-visible { background:var(--c); outline:none; }
+:is(.batch-controls,.composition-actions) .batch-button:hover:not(:disabled)::before, :is(.batch-controls,.composition-actions) .batch-button:focus-visible::before { inset:0 1px; background:linear-gradient(#33465c,#1b2738 45%,#1b2738 55%,#33465c); }
+:is(.batch-controls,.composition-actions) .batch-button[aria-pressed="true"] { background:var(--c); color:var(--ink); }
+:is(.batch-controls,.composition-actions) .batch-button[aria-pressed="true"]::before { inset:2px; }
+:is(.batch-controls,.composition-actions) .batch-button:active:not(:disabled) { background:var(--c); }
+:is(.batch-controls,.composition-actions) .batch-button:active:not(:disabled)::before { inset:3px; }
+.batch-button span { overflow:hidden; text-overflow:ellipsis; }
+:is(.batch-controls,.composition-actions) .batch-button { clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,12px 100%,0 50%); }
+:is(.batch-controls,.composition-actions) .batch-button[data-off]:hover:not(:focus-visible):not(:active) { background:transparent; }
+:is(.batch-controls,.composition-actions) .batch-button[data-off]:hover:not(:focus-visible):not(:active)::before { inset:0; }
+.composition-actions { gap:2px 6px; }
+#composition-surface { display:block; max-width:100%; max-height:640px; overflow:auto; padding:0; position:relative; overscroll-behavior:contain; }
+#board-space { position:relative; }
+#board { display:block; max-width:none; max-height:none; width:auto; height:auto; image-rendering:pixelated; }
+#composition-surface.native-window #board { position:absolute; }

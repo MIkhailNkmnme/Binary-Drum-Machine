@@ -25,6 +25,8 @@ def main():
     parser.add_argument('--node', default='node')
     parser.add_argument('--runtime', required=True)
     parser.add_argument('--score-python', default='python3')
+    parser.add_argument('--stem', help='Override output basenames for a separate release.')
+    parser.add_argument('--title', help='Override the release title without changing the edit.')
     variants = parser.add_mutually_exclusive_group()
     variants.add_argument('--single', action='store_true', help='Use a single seam at width 2N−1.')
     variants.add_argument('--wide', action='store_true', help='Use a single seam at width 2N.')
@@ -75,6 +77,10 @@ def main():
         stem += '-2n'
     elif single_seam:
         stem += '-single'
+    if args.stem:
+        if Path(args.stem).name != args.stem or not args.stem or any(c in args.stem for c in '/\\:'):
+            raise ValueError('The output stem must be a plain filename.')
+        stem = args.stem
     master = stem + '-rgb.mov'
     watch = stem + '-watch.mp4'
 
@@ -83,8 +89,8 @@ def main():
         ffmpeg('-y', '-i', upper_source, '-vf', CROP, '-frames:v', '1', 'upper-center-1024.png')
     variant = 'color' if args.color else 'wide' if args.wide else 'single' if single_seam else None
     command(args.node, str(Path(__file__).with_name('intro.cjs').resolve()), args.runtime, str(folder),
-            *([variant] if variant else []))
-    intro_items = json.loads((folder / 'intro.json').read_text())
+            *([variant or '', args.title] if args.title else [variant] if variant else []))
+    intro_items = json.loads((folder / 'intro.json').read_text(encoding='utf-8'))
     intro_frames = sum(item['count'] for item in intro_items)
     (folder / 'intro.ffconcat').write_text('ffconcat version 1.0\n' + ''.join(
         f"file '{item['name']}'\n" * item['count'] for item in intro_items))
@@ -130,10 +136,12 @@ def main():
         title += ' · Стык в один ряд'
     if args.wide:
         title += ' · 2N'
+    if args.title:
+        title = args.title
     meta = f';FFMETADATA1\ntitle={title}\n' + ''.join(
         f'[CHAPTER]\nTIMEBASE=1/{FPS}\nSTART={start}\nEND={end}\ntitle={title}\n'
         for (start, title), end in zip(breaks, ends))
-    (folder / 'chapters.ffmetadata').write_text(meta)
+    (folder / 'chapters.ffmetadata').write_text(meta, encoding='utf-8')
     (folder / 'master.ffconcat').write_text("ffconcat version 1.0\nfile 'intro.mov'\n"
                                             f"file '{lower}'\nfile 'part-two-title.mov'\nfile '{upper}'\n"
                                             + ("file 'together.mov'\n" if single_seam else ''))
@@ -188,6 +196,9 @@ def main():
                        'right_padding': int(not args.wide), 'lower_bottom_padding': int(single_seam), 'endpoints': 'exclusive'},
               'exact_rgb_checks': comparisons, 'master': master_result,
               'upper': upper_result, 'watch': watch_result, 'audio': 'none'}
+    provenance = folder / 'render-provenance.json'
+    if provenance.exists():
+        report['render_provenance'] = json.loads(provenance.read_text(encoding='utf-8'))
     if args.color:
         expected_audio = json.loads((folder / 'score-manifest.json').read_text())
         assert expected_audio['samples'] * FPS == total * expected_audio['sampleRate']
@@ -203,7 +214,7 @@ def main():
         master_result['audio'] = audio_info(master, 'pcm_s16le')
         watch_result['audio'] = audio_info(watch, 'aac')
         report['audio'] = expected_audio
-        (folder / 'video-verification.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+        (folder / 'video-verification.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
         print('Native master and MP4 with music verified.', flush=True)
         upload = stem + '-4k.mp4'
         transform = to_709 + ',scale=4096:2048:flags=neighbor:out_color_matrix=bt709,format=yuv420p,pad=4096:2160:0:56'
@@ -217,7 +228,7 @@ def main():
             assert all(info[key] == 'bt709' for key in ('color_space', 'color_transfer', 'color_primaries')), info
         delivery['audio'] = audio_info(upload, 'aac')
         report['delivery_4k'] = {**delivery, 'integer_scale': 4, 'pad_top_bottom': 56, 'color_matrix': 'BT.709'}
-    (folder / 'video-verification.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+    (folder / 'video-verification.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(f'{total} frames, {total / FPS:.3f} seconds.', flush=True)
 
 
