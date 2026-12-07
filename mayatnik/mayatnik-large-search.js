@@ -1,4 +1,4 @@
-/* МАЯ-653: exact search directly in the two packed WebGPU planes.
+/* МАЯ-653: exact search directly in the two packed WebGPU planes. Cache v1002.
  * Main thread: MayatnikLargeSearch.search(snapshot, options).
  * Worker: postMessage({id, snapshot, options}, [bits.buffer, present.buffer]);
  * messages: {id, progress:{phase,done,total}}, {id,result}, {id,error}.
@@ -150,12 +150,26 @@
   // Empty-cell compression uses just one reusable geometric-line buffer.
   // positions are offsets along that line, not field-sized cell addresses.
   function lineScratch(ctx,lines){
-    if(!ctx.skipSpaces)return null;
+    if(!ctx.skipSpaces&&!ctx.positionMasks?.length)return null;
     const n=lines.reduce((max,L)=>Math.max(max,L.n),0);
-    return {positions:new Uint32Array(n),values:new Uint8Array(n),n:0};
+    // Masked noncompact lines retain -1 holes; ordinary compression is intact.
+    return {positions:new Uint32Array(n),values:ctx.positionMasks?.length?new Int8Array(n):new Uint8Array(n),n:0};
   }
   function compactLine(ctx,L,scratch){
     if(!scratch)return null;
+    if(L.positionMask){
+      const phase=L.positionMask==='01'?1:0;let n=0,ordinal=0;
+      // Sampling belongs to the line, never to a candidate's starting offset.
+      // With skipSpaces, compact real bits first; otherwise retain every hole
+      // in the geometric line before selecting its first/second parity.
+      for(let j=ctx.skipSpaces?L.first:0;j<L.n;j++){
+        const v=ctx.value(L.r+j*L.dr,L.c+j*L.dc);
+        if(ctx.skipSpaces&&v<0)continue;
+        if((ordinal++&1)!==phase)continue;
+        scratch.positions[n]=j;scratch.values[n]=v;n++;
+      }
+      scratch.n=n;return scratch;
+    }
     let n=0;
     for(let j=L.first,r=L.r+j*L.dr,c=L.c+j*L.dc;j<L.n;j++,r+=L.dr,c+=L.dc){
       const v=ctx.value(r,c);if(v<0)continue;
@@ -252,6 +266,25 @@
   function geometry(ctx,L,at,n,compact,skipSpaces=false){
     const r=L.r+at*L.dr,c=L.c+at*L.dc,start=r*ctx.W+c,step=L.dr*ctx.W+L.dc;
     const hit={r,c,n,p:L.p,dir:L.dir,start,step};
+    if(L.positionMask){
+      hit.positionMask=L.positionMask;
+      if(!skipSpaces){
+        hit.step=2*step;
+        if(!compact)hit.cells=Array.from({length:n},(_,i)=>start+i*hit.step);
+      }else{
+        const phase=L.positionMask==='01'?1:0,cells=[];let ordinal=0;
+        // Count from the beginning again, so holes before the occurrence
+        // cannot shift the phase while recovering the selected geometry.
+        for(let j=L.first;j<L.n&&cells.length<n;j++){
+          const row=L.r+j*L.dr,col=L.c+j*L.dc;
+          if(ctx.value(row,col)<0)continue;
+          if((ordinal++&1)===phase&&j>=at)cells.push(row*ctx.W+col);
+        }
+        if(cells.length!==n)throw new Error('Изменился упакованный снимок во время поиска.');
+        hit.cells=cells;hit.step=null;hit.skipSpaces=true;
+      }
+      return hit;
+    }
     if(skipSpaces){
       const cells=new Array(n);let size=0,hasGaps=false;
       for(let j=at;j<L.n&&size<n;j++){
@@ -290,8 +323,11 @@
         }
         if(!best)continue;
         const {record,occurrence,word,variant,vn}=best;if(!options.independentWords)record.next++;
-        found.push({...geometry(ctx,set.lines[occurrence.li],occurrence.at,word.length,!!options.compact,ctx.skipSpaces),i,vn:vn||'',text:word,
-          variantFlags:variant.flags,variantIndex:variant.index,variantLabel:variant.label});
+        const L=set.lines[occurrence.li],mask=L.positionMask;
+        found.push({...geometry(ctx,L,occurrence.at,word.length,!!options.compact,ctx.skipSpaces),i,
+          vn:mask?[vn,'поле по маске '+mask].filter(Boolean).join(' · '):vn||'',text:word,
+          variantFlags:mask?{...variant.flags,positionMask:mask}:variant.flags,variantIndex:variant.index,
+          variantLabel:mask?(variant.label||'исходная')+', поле по маске '+mask:variant.label});
       }
     }
     const foundIndices=Array.from(new Set(found.map(hit=>hit.i)));
@@ -632,6 +668,12 @@
    * vsets (variant tuples [word,vn,metadata] or objects), skip / skipByHalf,
    * pattern, minimumLength, inverse (simple series), invertBits, compact,
    * skipSpaces (omit absent cells within each straight line),
+   * positionMasks (opt-in ['01'], ['10'] or both: read alternating FIELD
+   * positions after lattice selection, never change the query word).
+   * With skipSpaces, phases index the compact line of real bits; otherwise
+   * they index the complete geometric line including absent positions.
+   * Available only for straight-line sequence searches; omitted/[] preserves
+   * the original matching, geometry and ordering for all existing callers.
    * through (four cyclic circuits), mode:'loop' (row-major cyclic circuit),
    * mode:'v', meetingPoints (absolute field coordinates of meeting axes),
    * overlayGrid (legacy local-grid gap semantics), latticeStride (1 or 2),
@@ -657,11 +699,19 @@
       lastProgress=now;onProgress({phase,done,total});
     }
     const ctx=context(snapshot,options);
+    if(options.positionMasks!==undefined){
+      if(!Array.isArray(options.positionMasks)||options.positionMasks.some(mask=>mask!=='01'&&mask!=='10'))
+        throw new RangeError('Неизвестная маска чтения поля.');
+      if(options.positionMasks.length&&(ctx.loop||ctx.vRoute||['ones','zeros','alternating'].includes(options.pattern)))
+        throw new RangeError('Маски чтения поля доступны для поиска строк по прямым линиям.');
+      ctx.positionMasks=Array.from(new Set(options.positionMasks));
+    }
     let result;
     if(ctx.loop)result=loopSearch(ctx,options,progress);
     else if(ctx.vRoute)result=vSearch(ctx,options,progress);
     else{
-      const lines=descriptors(ctx,progress);
+      const baseLines=descriptors(ctx,progress);
+      const lines=ctx.positionMasks?.length?baseLines.flatMap(L=>ctx.positionMasks.map(positionMask=>({...L,positionMask}))):baseLines;
       result=['ones','zeros','alternating'].includes(options.pattern)?simpleSearch(ctx,lines,options,progress):sequenceSearch(ctx,lines,options,progress);
     }
     progress('complete',1,1);
