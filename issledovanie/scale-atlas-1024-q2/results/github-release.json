@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "verifiedAt": "2026-12-07T17:54:48.027473+00:00",
+  "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/atlas-1024-q2-2026-12-07",
+  "releaseId": 472689443,
+  "files": [
+    {
+      "name": "atlas-1024-q2-all.gif",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/atlas-1024-q2-2026-12-07/atlas-1024-q2-all.gif",
+      "bytes": 43620396,
+      "sha256": "5dfed12a0b57796cf574e719fed50fded3db1a2ef248c4df62cb75014811d612",
+      "verified": true
+    },
+    {
+      "name": "atlas-1024-q2-phase-0-0.gif",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/atlas-1024-q2-2026-12-07/atlas-1024-q2-phase-0-0.gif",
+      "bytes": 10905674,
+      "sha256": "e431ce5907e8e84e243f13e76e4d1ec8197fe2e9fce316cdba83ed8c5d0891a7",
+      "verified": true
+    },
+    {
+      "name": "atlas-1024-q2-phase-1-0.gif",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/atlas-1024-q2-2026-12-07/atlas-1024-q2-phase-1-0.gif",
+      "bytes": 10906515,
+      "sha256": "0e8954a9a3d14bfb8cf34fd6885f92ec86a3f1a5575cba665475cd3fe129c991",
+      "verified": true
+    },
+    {
+      "name": "atlas-1024-q2-phase-0-1.gif",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/atlas-1024-q2-2026-12-07/atlas-1024-q2-phase-0-1.gif",
+      "bytes": 10925700,
+      "sha256": "63a47ba53f1c9aee6166a525451b858560b56bd380e32f33ae2b03977cc402d6",
+      "verified": true
+    },
+    {
+      "name": "atlas-1024-q2-phase-1-1.gif",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/atlas-1024-q2-2026-12-07/atlas-1024-q2-phase-1-1.gif",
+      "bytes": 10926571,
+      "sha256": "8568656cdecfe8fc9e34e2968c558c973d47e42e31e9f3b154a04910df6a426f",
+      "verified": true
+    },
+    {
+      "name": "atlas-1024-q2-five-original-gifs.zip",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/atlas-1024-q2-2026-12-07/atlas-1024-q2-five-original-gifs.zip",
+      "bytes": 87285516,
+      "sha256": "651491307d5f8cf12a9b7b5debd33a78b67bd0e6f41fc7510d27261dca73e9ef",
+      "verified": true
+    }
+  ]
+}
