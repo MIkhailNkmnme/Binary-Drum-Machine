@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-07",
+  "url": "https://www.youtube.com/watch?v=mDDyiNisL-4",
+  "method": "Read public YouTube player quality menu using CUA in Chrome",
+  "title": "Ромбомонтаж киноленты Серпинского · полный цикл · 4К",
+  "channel": "Binary Drum Machine (Zerkalius)",
+  "availableQuality": "2160p 4K",
+  "menuOptions": [
+    "2160p 4K",
+    "1440p HD",
+    "1080p HD",
+    "720p",
+    "480p",
+    "360p",
+    "240p",
+    "144p",
+    "Автонастройка"
+  ],
+  "durationShown": "5:41",
+  "result": "Public 2160p rendition is available; playback paused after inspection."
+}

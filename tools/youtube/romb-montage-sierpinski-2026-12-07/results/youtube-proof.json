@@ -1,0 +1,112 @@
+{
+  "verifiedAt": "2026-12-07T15:37:09.116908+00:00",
+  "sha256": "28d6bc4841eb2ff7734f32cddf79b12433b1e617238685a6f7c83bd96edc14ff",
+  "url": "https://youtu.be/mDDyiNisL-4",
+  "video": {
+    "kind": "youtube#video",
+    "etag": "U_S6OhzSu3NSfQ7O5pEvNLIV-N8",
+    "id": "mDDyiNisL-4",
+    "snippet": {
+      "publishedAt": "2026-12-07T15:36:49Z",
+      "channelId": "UCfSuKG2l-kwR5faL9TsStyg",
+      "title": "Ромбомонтаж киноленты Серпинского · полный цикл · 4К",
+      "description": "Ромбомонтаж киноленты Серпинского. Один полный цикл Ромбового Маятника: кадры 3–4098. Кадр 4099 возвращает поле и движение к кадру 3; минимальный период — 4096 ходов.\n\nПоле 2049 × 1023. Горизонтальное движение навстречу, правило XOR и разворот при контакте. Каждый бит занимает квадрат 2 × 2 пикселя в исходном видео 4098 × 2160. 12 кадров/с, 5 минут 41⅓ секунды. Без поиска последовательностей, подсветки находок и звука.\n\nИзображение вычислено собственным движком Зеркалиуса из сохранённой сцены. Геометрия увеличена ровно вдвое без сглаживания; H.264 — сжатый файл для просмотра. Номер кадра вынесен за пределы поля.\n\nИсследование, исходная сцена и доказательство периода:\nhttps://1001100.online/issledovanie/romb-montage-sierpinski/\n\nИсходники сборки и проверки видео:\nhttps://github.com/MIkhailNkmnme/Binary-Drum-Machine/tree/main/tools/youtube/romb-montage-sierpinski-2026-12-07\n\nЗеркалиус:\nhttps://1001100.online/\nhttps://1001100.online/issledovanie/",
+      "thumbnails": {
+        "default": {
+          "url": "https://i.ytimg.com/vi/mDDyiNisL-4/default.jpg",
+          "width": 120,
+          "height": 90
+        },
+        "medium": {
+          "url": "https://i.ytimg.com/vi/mDDyiNisL-4/mqdefault.jpg",
+          "width": 320,
+          "height": 180
+        },
+        "high": {
+          "url": "https://i.ytimg.com/vi/mDDyiNisL-4/hqdefault.jpg",
+          "width": 480,
+          "height": 360
+        },
+        "standard": {
+          "url": "https://i.ytimg.com/vi/mDDyiNisL-4/sddefault.jpg",
+          "width": 640,
+          "height": 480
+        },
+        "maxres": {
+          "url": "https://i.ytimg.com/vi/mDDyiNisL-4/maxresdefault.jpg",
+          "width": 1280,
+          "height": 720
+        }
+      },
+      "channelTitle": "Binary Drum Machine (Zerkalius)",
+      "categoryId": "28",
+      "liveBroadcastContent": "none",
+      "defaultLanguage": "ru",
+      "localized": {
+        "title": "Ромбомонтаж киноленты Серпинского · полный цикл · 4К",
+        "description": "Ромбомонтаж киноленты Серпинского. Один полный цикл Ромбового Маятника: кадры 3–4098. Кадр 4099 возвращает поле и движение к кадру 3; минимальный период — 4096 ходов.\n\nПоле 2049 × 1023. Горизонтальное движение навстречу, правило XOR и разворот при контакте. Каждый бит занимает квадрат 2 × 2 пикселя в исходном видео 4098 × 2160. 12 кадров/с, 5 минут 41⅓ секунды. Без поиска последовательностей, подсветки находок и звука.\n\nИзображение вычислено собственным движком Зеркалиуса из сохранённой сцены. Геометрия увеличена ровно вдвое без сглаживания; H.264 — сжатый файл для просмотра. Номер кадра вынесен за пределы поля.\n\nИсследование, исходная сцена и доказательство периода:\nhttps://1001100.online/issledovanie/romb-montage-sierpinski/\n\nИсходники сборки и проверки видео:\nhttps://github.com/MIkhailNkmnme/Binary-Drum-Machine/tree/main/tools/youtube/romb-montage-sierpinski-2026-12-07\n\nЗеркалиус:\nhttps://1001100.online/\nhttps://1001100.online/issledovanie/"
+      },
+      "defaultAudioLanguage": "ru"
+    },
+    "contentDetails": {
+      "duration": "PT5M42S",
+      "dimension": "2d",
+      "definition": "hd",
+      "caption": "false",
+      "licensedContent": false,
+      "contentRating": {},
+      "projection": "rectangular",
+      "hasCustomThumbnail": false
+    },
+    "status": {
+      "uploadStatus": "processed",
+      "privacyStatus": "public",
+      "license": "youtube",
+      "embeddable": true,
+      "publicStatsViewable": true,
+      "madeForKids": false,
+      "selfDeclaredMadeForKids": false
+    },
+    "fileDetails": {
+      "fileSize": "651670120",
+      "fileType": "video",
+      "container": "mov",
+      "videoStreams": [
+        {
+          "widthPixels": 4098,
+          "heightPixels": 2160,
+          "frameRateFps": 12,
+          "aspectRatio": 1.8972222222222221,
+          "codec": "h264",
+          "bitrateBps": "31470900"
+        }
+      ],
+      "bitrateBps": "31470900"
+    },
+    "processingDetails": {
+      "processingStatus": "succeeded",
+      "fileDetailsAvailability": "available",
+      "processingIssuesAvailability": "available",
+      "tagSuggestionsAvailability": "inProgress",
+      "editorSuggestionsAvailability": "inProgress",
+      "thumbnailsAvailability": "available"
+    }
+  },
+  "oembed": {
+    "title": "Ромбомонтаж киноленты Серпинского · полный цикл · 4К",
+    "author_name": "Binary Drum Machine (Zerkalius)",
+    "author_url": "https://www.youtube.com/@BinaryDrumMachineZerkalius",
+    "type": "video",
+    "height": 113,
+    "width": 200,
+    "version": "1.0",
+    "provider_name": "YouTube",
+    "provider_url": "https://www.youtube.com/",
+    "thumbnail_height": 360,
+    "thumbnail_width": 480,
+    "thumbnail_url": "https://i.ytimg.com/vi/mDDyiNisL-4/hqdefault.jpg",
+    "html": "<iframe width=\"200\" height=\"113\" src=\"https://www.youtube.com/embed/mDDyiNisL-4?feature=oembed\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen title=\"Ромбомонтаж киноленты Серпинского · полный цикл · 4К\"></iframe>"
+  },
+  "publicTitleMatches": true,
+  "publicAuthorMatches": true
+}

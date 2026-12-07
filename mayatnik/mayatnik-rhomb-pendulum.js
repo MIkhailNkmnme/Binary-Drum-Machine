@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.271 */
+/* Ромбовый Маятник v0.272 */
 (() => {
   "use strict";
 
@@ -5103,7 +5103,7 @@
     fourPendulums.paint(raster.pixels, field, {...geometry, width: raster.width, height: raster.height}, palette, separated);
     raster.context.putImageData(raster.image, 0, 0);
     if (showFourFrames) fourPendulums.outline(raster.context, field, geometry, ratio, separated,
-      (context, points) => strokeVertexOutline(context, points, ratio));
+      (context, points, closed = true) => strokeVertexOutline(context, points, ratio, closed));
   }
 
   function paintFourPendulumsPreview(ratio, scale) {
@@ -5510,25 +5510,57 @@
     if (vertexOverlay) vertexOverlay.hidden = true;
   }
 
-  function strokeVertexOutline(context, points, unit) {
-    let perimeter = 0;
-    for (let i = 0; i < points.length; i++) {
-      const a = points[i], b = points[(i + 1) % points.length];
-      perimeter += Math.hypot(b[0] - a[0], b[1] - a[1]);
-    }
-    if (!perimeter) return;
-    const segment = Math.min(3 * unit, perimeter / 5);
-    const colors = ["#000", "#fff", "#f00", "#0f0", "#00f"];
+  function strokeVertexOutline(context, points, unit, closed = true) {
+    // unit remains in the call contract; this outline is measured exclusively
+    // in backing-canvas pixels, independently of CSS density or scene zoom.
+    if (points.length < 2) return;
+    const width = context.canvas.width, height = context.canvas.height;
+    if (!width || !height) return;
+    const matrix = context.getTransform();
+    const pixels = points.map(([x,y]) => [matrix.a*x + matrix.c*y + matrix.e, matrix.b*x + matrix.d*y + matrix.f]);
+    const rgb = ["#f00", "#0f0", "#00f"], mono = ["#000", "#fff"];
     const phase = Number(strobeActive() && strobePaint && strobe.inverted);
+    const edges = closed ? pixels.length : pixels.length - 1;
+    let offset = 0;
     context.save();
-    context.lineWidth = 3 * unit;
-    context.lineJoin = "miter";
-    context.lineCap = "butt";
-    context.setLineDash([segment, 4 * segment]);
-    for (let i = 0; i < colors.length; i++) {
-      context.lineDashOffset = -i * segment;
-      context.strokeStyle = colors[(i + phase) % colors.length];
-      context.stroke();
+    // Canvas clips survive a transform reset. Integral fillRect operations
+    // produce opaque pixel steps without stroke antialiasing or soft joins.
+    context.setTransform(1,0,0,1,0,0);
+    context.globalAlpha = 1;
+    for (let edge = 0; edge < edges; edge++) {
+      const a = pixels[edge], b = pixels[(edge + 1) % pixels.length];
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)));
+      if (!a.every(Number.isFinite) || !b.every(Number.isFinite) || !Number.isSafeInteger(steps) || steps < 1) continue;
+      const edgeOffset = offset;
+      offset = (offset + steps % 12) % 12;
+      // Clip the PARAMETER interval before iterating. A contour billions of
+      // pixels away must cost only its visible span; its skipped prefix still
+      // determines the RGB/BW phase. Two pixels cover rounding and thickness.
+      let from = 0, to = 1;
+      for (const [start, delta, limit] of [[a[0],dx,width],[a[1],dy,height]]) {
+        if (!delta) {
+          if (start < -2 || start > limit + 1) { from = 1; to = 0; break; }
+        } else {
+          const first = (-2 - start) / delta, last = (limit + 1 - start) / delta;
+          from = Math.max(from, Math.min(first,last));
+          to = Math.min(to, Math.max(first,last));
+        }
+      }
+      if (from > to) continue;
+      const first = Math.max(0, Math.ceil(from * steps) - 1);
+      const endpoint = !closed && edge === edges - 1 ? steps : steps - 1;
+      const last = Math.min(endpoint, Math.floor(to * steps) + 1);
+      const horizontal = Math.abs(dx) >= Math.abs(dy);
+      for (let at = first; at <= last; at++) {
+        const x = Math.round(a[0] + dx * (at / steps)), y = Math.round(a[1] + dy * (at / steps));
+        const ordinal = (edgeOffset + at % 12) % 12, thick = ordinal % 2 === 0;
+        const run = Math.floor(ordinal / 2);
+        const w = horizontal ? 1 : thick ? 2 : 1, h = horizontal && thick ? 2 : 1;
+        if (x >= width || y >= height || x + w <= 0 || y + h <= 0) continue;
+        context.fillStyle = thick ? rgb[(run + phase) % 3] : mono[(run + phase) % 2];
+        context.fillRect(x,y,w,h);
+      }
     }
     context.restore();
   }

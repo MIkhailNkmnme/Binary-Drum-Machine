@@ -1,4 +1,4 @@
-/* Четыре маятника v0.003 */
+/* Четыре маятника v0.004 */
 (() => {
   "use strict";
 
@@ -153,7 +153,11 @@
         context.moveTo(cx - distance, cy);
         context.lineTo(cx + distance, cy);
       }
-      if (stroke) stroke(context, points);
+      if (stroke) {
+        stroke(context, points, true);
+        const axis = tile.x ? [[cx,cy-distance],[cx,cy+distance]] : [[cx-distance,cy],[cx+distance,cy]];
+        stroke(context, axis, false);
+      }
       else context.stroke();
     }
     context.restore();

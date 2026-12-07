@@ -1,0 +1,18 @@
+{
+  "checkedAt": "2026-12-07T15:36:37.646177+00:00",
+  "videoId": "mDDyiNisL-4",
+  "url": "https://youtu.be/mDDyiNisL-4",
+  "oembed": {
+    "titleMatches": true,
+    "authorMatches": true,
+    "evidence": "youtube-proof.json"
+  },
+  "ytDlp": {
+    "cookiesUsed": false,
+    "jsRuntime": "node",
+    "skipDownload": true,
+    "result": "blocked",
+    "reason": "Sign in to confirm you are not a bot",
+    "formatsVerified": false
+  }
+}
