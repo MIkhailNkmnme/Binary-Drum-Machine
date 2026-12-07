@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.309</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.310</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -49,6 +49,19 @@
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
     .romb-sequence-dialog p { max-width:65ch; font-size:16px; }
+    /* Compact monospace editor; the textarea and highlight layer share exact text metrics. */
+    #romb-sequence-editor, #romb-sequence-editor * {
+      font-family:Consolas,"Cascadia Mono","Courier New",monospace!important;
+      font-variant-ligatures:none;
+    }
+    #romb-sequence-editor { padding:10px; font-size:12px; line-height:1.3; }
+    #romb-sequence-editor h2 { margin:0 0 8px; font-size:16px; line-height:1.2; }
+    #romb-sequence-editor p { margin:6px 0; font-size:12px; line-height:1.3; }
+    #romb-sequence-editor :is(#romb-sequence-text,#romb-sequence-highlight) {
+      padding:4px; font-size:12px; line-height:1.25;
+    }
+    #romb-sequence-editor #romb-sequence-error:empty { display:none; }
+    #romb-sequence-editor .romb-sequence-actions { margin-top:6px; }
     .romb-sequence-input { position:relative; background:#080f16; }
     #romb-sequence-text, #romb-sequence-highlight { box-sizing:border-box; margin:0; padding:6px; border:1px solid transparent; font:16px/1.4 monospace; white-space:pre; tab-size:8; }
     #romb-sequence-text { display:block; position:relative; width:100%; resize:vertical; background:transparent; border-color:var(--romb-border); color:#e1f2ec; }
@@ -1804,7 +1817,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.309</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.310</small></h1>
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
