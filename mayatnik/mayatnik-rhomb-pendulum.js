@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.258 */
+/* Ромбовый Маятник v0.259 */
 (() => {
   "use strict";
 
@@ -400,7 +400,7 @@
   const statisticsPanel = byId("romb-statistics");
   const statisticsValues = new Map(Array.from(statisticsPanel?.querySelectorAll("[data-statistic]") ?? [],
     element => [element.dataset.statistic, element]));
-  let showStatistics = false, statisticsPlacement, statisticsState;
+  let showStatistics = false, statisticsState;
   const bitShareFormat = new Intl.NumberFormat("ru", {style:"percent", maximumFractionDigits:1});
   let showBitDigits = false;
   let showBitContours = false, showCellContours = false, showContourFill = false;
@@ -1334,7 +1334,8 @@
       sentFractalState=fractalActive();
       window.parent.postMessage({type:"zerk-hub-fractal-state",active:sentFractalState},hubTargetOrigin);
     }
-    frameLabel.hidden = !options.showFrameInfo;
+    // Standalone information lives only in the diamond panel; Hub retains its own readout.
+    frameLabel.hidden = !(hubScene || hubFour) || !options.showFrameInfo;
     areaFillButton?.setAttribute("aria-pressed", String(options.largeAreaFill));
     holeCountButton?.setAttribute("aria-pressed", String(options.colorHoleCounts));
     for (const {key, button} of emptyFills) button?.setAttribute("aria-pressed", String(options[key]));
@@ -1391,6 +1392,7 @@
     reducedZoomButton?.setAttribute("aria-pressed", String(zoomMode === "compare"));
     plainZoomButton?.setAttribute("aria-pressed", String(zoomMode === "plain"));
     fixedExactZoomButton?.setAttribute("aria-pressed", String(zoomMode === "locked"));
+    syncScaleModeCluster();
     if (fieldBoard.dataset.fieldBackground !== fieldBackground) fieldBoard.dataset.fieldBackground = fieldBackground;
     for (const button of fieldBackgroundButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.rombBackground === fieldBackground));
@@ -6058,6 +6060,28 @@
     redraw();
   }
 
+  function positionStatisticsPanel() {
+    if (!statisticsPanel || statisticsPanel.hidden || !statisticsButton) return;
+    const button = statisticsButton.getBoundingClientRect();
+    const tipX = button.left + 1, tipY = button.top + button.height / 2;
+    const width = Math.max(1, Math.min(620, tipX - 8));
+    const height = Math.max(1, Math.min(540, innerHeight - 16));
+    const top = clamp(tipY - height / 2, 8, Math.max(8, innerHeight - height - 8));
+    const anchor = clamp(tipY - top, 0, height);
+    statisticsPanel.style.left = tipX - width + "px";
+    statisticsPanel.style.top = top + "px";
+    statisticsPanel.style.width = width + "px";
+    statisticsPanel.style.height = height + "px";
+    statisticsPanel.querySelector("polygon").setAttribute("points", "500,0 1000," + 1000 * anchor / height + " 500,1000 0,500");
+    // This rectangle stays inside all four sloping sides, even when the attachment is near an edge.
+    const innerTop = Math.max(height * .25, anchor * .4) + 8;
+    const innerBottom = Math.min(height * .75, height * .6 + anchor * .4) - 8;
+    statisticsPanel.style.setProperty("--info-left", width * .25 + 8 + "px");
+    statisticsPanel.style.setProperty("--info-top", innerTop + "px");
+    statisticsPanel.style.setProperty("--info-width", Math.max(1, width * .45 - 16) + "px");
+    statisticsPanel.style.setProperty("--info-height", Math.max(1, innerBottom - innerTop) + "px");
+  }
+
   function updateStatistics() {
     if (!statisticsPanel) return;
     const visible = showStatistics && !hubScene;
@@ -6066,7 +6090,7 @@
       statisticsState = null;
       return;
     }
-    statisticsPlacement?.update(fieldBoard.getBoundingClientRect());
+    positionStatisticsPanel();
     const lap = cycle?.lap ?? 0;
     if (statisticsState?.field === field && statisticsState.frame === frame && statisticsState.lap === lap) return;
     statisticsState = {field, frame, lap};
@@ -6109,12 +6133,12 @@
     const share = count => format(count) + (total ? " · " + bitShareFormat.format(count / total) : "");
     const dimensions = (width, height) => format(width) + " × " + format(height);
     const values = {
-      frame: format(frame), zero: share(zero), one: share(one), empty: format(cells - total),
-      rows: format(footprint.size), columns: format(cells ? fieldRight - fieldLeft + 1 : 0),
+      zero: share(zero), one: share(one), empty: format(cells - total),
+      contour: dimensions(cells ? fieldRight - fieldLeft + 1 : 0, footprint.size),
       filled: total ? dimensions(right - left + 1, bottom - top + 1) : "—",
       span: !total ? "—" : shortest === longest ? format(longest) : format(shortest) + "–" + format(longest)
     };
-    for (const [key, element] of statisticsValues) element.textContent = values[key];
+    for (const [key, value] of Object.entries(values)) statisticsValues.get(key).textContent = value;
   }
 
   function paintFieldGuides(context, x, y, scale, ratio, styles, painter = patternPainter) {
@@ -6453,8 +6477,24 @@
       ? "↻ Цикл " + formatter.format(cycle.lap + 1) + " · кадры " + formatter.format(cycle.start) + "–" +
         formatter.format(end) + " · " + formatter.format(end + 1) + " = " + formatter.format(cycle.start)
       : cycle ? "Проверка повтора от кадра " + formatter.format(cycle.start) : "");
+    // Camera, seek target and status can change while bit counts stay cached on the same frame.
+    if (showStatistics && !hubScene) {
+      const details = {
+        frame: formatter.format(frame) + target,
+        position: positionText().replace(/^ · /, "") || "—",
+        scale: zoom,
+        field: formatter.format(W) + " × " + formatter.format(H),
+        operation: options.buildMode.toUpperCase() + (!four && options.square ? " · квадрат" : ""),
+        status: [contact.replace(/^ · /, ""), cycleText,
+          !fillOnly && (showBitContours || (showCellContours && cellContourBits)) && scale < contourMinScale
+            ? "граница от " + scaleLabel(contourMinScale) : "",
+          !fillOnly && showBitDigits && scale < digitMinScale ? "цифры от " + scaleLabel(digitMinScale) : ""].filter(Boolean).join(" · ") || "—"
+      };
+      for (const [key, value] of Object.entries(details)) statisticsValues.get(key).textContent = value;
+      positionStatisticsPanel();
+    }
     if (cycleNote.textContent !== cycleText) cycleNote.textContent = cycleText;
-    cycleNote.hidden = !cycleText;
+    cycleNote.hidden = hubScene || hubFour ? !cycleText : !(fieldError && !showStatistics);
     syncEdgeButtons();
     syncMirrors();
   }
@@ -7102,7 +7142,111 @@
     });
   }
 
+  function syncScaleModeCluster() {
+    const cluster = byId("romb-scale-mode-cluster");
+    if (!cluster || !exactZoomButton) return;
+    const expanded = !cluster.hidden;
+    exactZoomButton.querySelector("span").textContent = expanded ? "1/1" : "М";
+    exactZoomButton.setAttribute("aria-expanded", String(expanded));
+    exactZoomButton.title = expanded ? "Масштаб один к одному"
+      : "Масштаб: " + ({fixed:"1/1",compare:"фазы <1/1",plain:"уменьшение поля",locked:"фиксированный 1/1"}[zoomMode]) + ". Наведите или нажмите, чтобы выбрать режим.";
+    exactZoomButton.setAttribute("aria-label", exactZoomButton.title);
+  }
+
+  function mountScaleModeCluster() {
+    if (byId("romb-scale-mode-cluster") || !exactZoomButton) return;
+    const cluster = document.createElement("div");
+    cluster.id = "romb-scale-mode-cluster";
+    cluster.className = "romb-scale-mode-cluster";
+    cluster.setAttribute("role", "group");
+    cluster.setAttribute("aria-label", "Четыре режима масштаба");
+    cluster.hidden = true;
+    cluster.append(reducedZoomButton, plainZoomButton, fixedExactZoomButton);
+    fieldBoard.append(cluster);
+    exactZoomButton.setAttribute("aria-controls", cluster.id);
+    const buttons = [exactZoomButton, reducedZoomButton, plainZoomButton, fixedExactZoomButton];
+    let closeTimer, touchOpening = false;
+    const position = () => {
+      if (cluster.hidden) return;
+      let rect = exactZoomButton.getBoundingClientRect();
+      const minimumTop = 32, maximumTop = innerHeight - 76;
+      if (maximumTop < minimumTop || !rect.width || !rect.height) {
+        cluster.hidden = true;
+        syncScaleModeCluster();
+        return;
+      }
+      if (rect.top < minimumTop || rect.top > maximumTop) {
+        const scroller = exactZoomButton.closest(".romb-view-buttons");
+        if (scroller) scroller.scrollTop += rect.top - clamp(rect.top, minimumTop, maximumTop);
+        rect = exactZoomButton.getBoundingClientRect();
+        if (rect.top < minimumTop || rect.top > maximumTop) {
+          cluster.hidden = true;
+          syncScaleModeCluster();
+          return;
+        }
+      }
+      cluster.style.left = rect.left - 48 + "px";
+      cluster.style.top = rect.top - 24 + "px";
+    };
+    const open = () => {
+      clearTimeout(closeTimer);
+      cluster.hidden = false;
+      position();
+      syncScaleModeCluster();
+    };
+    const close = () => {
+      clearTimeout(closeTimer);
+      cluster.hidden = true;
+      syncScaleModeCluster();
+    };
+    const deferClose = () => {
+      clearTimeout(closeTimer);
+      closeTimer = setTimeout(() => {
+        if (!cluster.matches(":hover") && !exactZoomButton.matches(":hover") &&
+            !cluster.contains(document.activeElement) && document.activeElement !== exactZoomButton) close();
+      }, 180);
+    };
+    for (const element of [exactZoomButton, cluster]) {
+      element.addEventListener("pointerenter", event => { if (event.pointerType !== "touch") open(); });
+      element.addEventListener("pointerleave", deferClose);
+      element.addEventListener("focusin", open);
+      element.addEventListener("focusout", deferClose);
+    }
+    exactZoomButton.addEventListener("pointerdown", event => {
+      touchOpening = event.pointerType === "touch" && cluster.hidden;
+      if (touchOpening) open();
+    });
+    exactZoomButton.addEventListener("click", event => {
+      if (!event.isTrusted || (!touchOpening && !cluster.hidden)) return;
+      touchOpening = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      open();
+    }, {capture:true});
+    for (const button of buttons) button.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        exactZoomButton.focus({preventScroll:true});
+        close();
+      } else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+        event.preventDefault();
+        event.stopPropagation();
+        open();
+        const direction = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
+        buttons[(buttons.indexOf(button) + direction + buttons.length) % buttons.length].focus({preventScroll:true});
+      }
+    });
+    document.addEventListener("pointerdown", event => {
+      if (!cluster.contains(event.target) && event.target !== exactZoomButton && !exactZoomButton.contains(event.target)) close();
+    }, {capture:true});
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, {capture:true, passive:true});
+    syncScaleModeCluster();
+  }
+
   function moveZoomToView(target) {
+    mountScaleModeCluster();
     if (hubScene && byId("romb-view-group").parentElement !== fieldBoard) fieldBoard.append(byId("romb-view-group"));
     const zoom = byId("romb-controls").querySelector(".romb-zoom-group");
     if (zoom) {
@@ -9093,13 +9237,13 @@
   });
   mountOverviewNavigation();
   if (statisticsPanel && statisticsButton) {
-    const grip = byId("romb-statistics-grip");
-    statisticsPlacement = window.MayatnikRhombZenLayout?.mountFloating?.(fieldBoard, statisticsPanel, grip, "romb-statistics-position");
     statisticsButton.addEventListener("click", () => setStatisticsVisible(!showStatistics));
     byId("romb-statistics-close").addEventListener("click", () => {
       setStatisticsVisible(false);
       statisticsButton.focus({preventScroll: true});
     });
+    window.addEventListener("resize", positionStatisticsPanel);
+    window.addEventListener("scroll", positionStatisticsPanel, {passive:true, capture:true});
   }
   canvas.addEventListener("pointerenter", paintScrollSide);
   canvas.addEventListener("pointermove", paintScrollSide);
