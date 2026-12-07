@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.307</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.308</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -44,7 +44,7 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=307"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=308"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -1608,15 +1608,15 @@
       position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; padding:0;
       background:transparent; pointer-events:none; z-index:1; overflow:visible;
     }
-    .romb-standalone-transport #romb-frame-control.romb-brand-frame-scrubber input::-webkit-slider-runnable-track { height:36px!important; background:transparent; pointer-events:none; }
-    .romb-standalone-transport #romb-frame-control.romb-brand-frame-scrubber input::-moz-range-track { height:36px!important; background:transparent; pointer-events:none; }
+    .romb-standalone-transport #romb-frame-control.romb-brand-frame-scrubber input::-webkit-slider-runnable-track { height:var(--brand-track-height,36px)!important; background:transparent; pointer-events:none; }
+    .romb-standalone-transport #romb-frame-control.romb-brand-frame-scrubber input::-moz-range-track { height:var(--brand-track-height,36px)!important; background:transparent; pointer-events:none; }
     .romb-standalone-transport #romb-frame-control.romb-brand-frame-scrubber input::-webkit-slider-thumb {
-      width:var(--slider-thumb-width)!important; height:62px!important; margin-top:-22px!important; transform:none;
+      width:var(--slider-thumb-width)!important; height:var(--brand-thumb-height,44px)!important; margin-top:var(--brand-thumb-margin,-4px)!important; transform:none;
       border:0!important; border-radius:0!important; background:transparent!important; box-shadow:none!important;
       pointer-events:auto; cursor:ew-resize;
     }
     .romb-standalone-transport #romb-frame-control.romb-brand-frame-scrubber input::-moz-range-thumb {
-      width:var(--slider-thumb-width)!important; height:62px!important; transform:translateY(-9px);
+      width:var(--slider-thumb-width)!important; height:var(--brand-thumb-height,44px)!important; transform:translateY(var(--brand-thumb-shift,0px));
       border:0!important; border-radius:0!important; background:transparent!important; box-shadow:none!important;
       pointer-events:auto; cursor:ew-resize;
     }
@@ -1629,7 +1629,7 @@
     }
     #romb-brand-current-frame {
       position:absolute; z-index:5; transform:translate(-50%,-100%); pointer-events:none;
-      margin:0; padding:0 3px; color:#fff; background:#000b; white-space:nowrap;
+      margin:0; padding:0 2px; color:#fff; background:#000; white-space:nowrap;
       font:14px/18px system-ui,sans-serif; font-variant-numeric:tabular-nums;
     }
     .romb-watermark-hidden #romb-brand-frame-marker { visibility:hidden; }
@@ -1795,7 +1795,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=229">Инструкция</a>
+      <a href="romb-instruction.html?v=230">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1804,7 +1804,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.307</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.308</small></h1>
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

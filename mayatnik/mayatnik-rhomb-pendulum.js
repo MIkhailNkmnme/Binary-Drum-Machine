@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.263 */
+/* Ромбовый Маятник v0.264 */
 (() => {
   "use strict";
 
@@ -6363,11 +6363,7 @@
       const actualX = sliderThumbX(width, actual), targetX = syncSliderOutline(frameDecoration, width, target);
       const brandMarker = byId("romb-brand-frame-marker");
       if (brandMarker) {
-        brandMarker.style.left = frameControl.offsetLeft + targetX - 1 + "px";
-        brandMarker.style.top = frameControl.offsetTop - frameControl.offsetHeight / 2 + "px";
-        brandMarker.style.height = frameControl.offsetHeight * 1.5 + "px";
-        updateBrandFramePresentation?.(frameControl.offsetLeft + targetX,
-          frameControl.offsetTop + frameControl.offsetHeight / 4, frameControl.offsetHeight * 1.5);
+        updateBrandFramePresentation?.(frameControl.offsetLeft + targetX);
       }
       const labelGap = hubSliderThumbHalf + hubSliderLabelGap;
       const candidates = [actualX + labelGap, actualX - labelGap - labelWidth, targetX + labelGap, targetX - labelGap - labelWidth];
@@ -8942,7 +8938,8 @@
     else if (zen) button = {left:innerWidth / 2 - centerScrollWidth / 2, right:innerWidth / 2 + centerScrollWidth / 2,
       width:centerScrollWidth, top:Math.min(source.bottom, innerHeight)};
     const top = Math.max(0, source.top), bottom = Math.min(source.bottom, button.top, innerHeight);
-    const left = Math.max(source.left, button.left), right = Math.min(source.right, button.right);
+    const center = (button.left + button.right) / 2;
+    const left = Math.max(source.left, center - button.width), right = Math.min(source.right, center + button.width);
     overlay.hidden = !button.width || right <= left || bottom <= top;
     if (overlay.hidden) {
       if (fieldStage.dataset.scrollSide === "center") delete fieldStage.dataset.scrollSide;
@@ -10672,9 +10669,20 @@
         glyphs.setAttribute("mask", "url(#" + mask.id + ")");
         return {svg, diamond, box, geometry:null};
       }).filter(Boolean);
-      updateBrandFramePresentation = (x, y, height) => {
+      let playBounds;
+      updateBrandFramePresentation = x => {
         const value = formatter.format(frame);
         if (currentFrame.textContent !== value) currentFrame.textContent = value;
+        if (!playBounds) return;
+        const overPlay = x + 1 > playBounds.left && x - 1 < playBounds.right;
+        const height = playBounds.height * (overPlay ? 2 : 1);
+        const markerTop = playBounds.bottom - height, y = markerTop + height / 2;
+        marker.style.left = x - 1 + "px";
+        marker.style.top = markerTop + "px";
+        marker.style.height = height + "px";
+        frameControl.style.setProperty("--brand-thumb-height", height + 8 + "px");
+        frameControl.style.setProperty("--brand-thumb-margin", markerTop - playBounds.trackTop - 4 + "px");
+        frameControl.style.setProperty("--brand-thumb-shift", y - playBounds.trackCenter + "px");
         const radius = height / 2;
         for (const {diamond, box, geometry} of textMasks) {
           if (!geometry) continue;
@@ -10692,8 +10700,12 @@
         frameControl.style.top = top - anchor.top + "px";
         frameControl.style.width = Math.max(name.right, domain.right) - start + "px";
         frameControl.style.height = Math.max(name.bottom, domain.bottom, playRect.bottom) - top + "px";
+        playBounds = {left:playRect.left-anchor.left, right:playRect.right-anchor.left,
+          bottom:playRect.bottom-anchor.top, height:playRect.height, trackTop:top-anchor.top,
+          trackCenter:(top+Math.max(name.bottom, domain.bottom, playRect.bottom))/2-anchor.top};
+        frameControl.style.setProperty("--brand-track-height", playRect.height + "px");
         currentFrame.style.left = playRect.left + playRect.width / 2 - anchor.left + "px";
-        currentFrame.style.top = playRect.top - anchor.top - 5 + "px";
+        currentFrame.style.top = playRect.top - anchor.top + 9 + "px";
         for (const entry of textMasks) {
           const rect = entry.svg.getBoundingClientRect();
           entry.geometry = rect.width && rect.height ? {left:rect.left-anchor.left, top:rect.top-anchor.top,
@@ -10702,7 +10714,7 @@
         syncFrameSlider();
       };
       const brandResize = new ResizeObserver(positionBrandScrubber);
-      for (const element of [brandName, brandDomain, brandAnchor]) brandResize.observe(element);
+      for (const element of [brandName, brandDomain, brandAnchor, play]) brandResize.observe(element);
       window.addEventListener("resize", positionBrandScrubber);
       document.addEventListener("fullscreenchange", positionBrandScrubber);
       requestAnimationFrame(positionBrandScrubber);
