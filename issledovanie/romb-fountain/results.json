@@ -1,0 +1,278 @@
+{
+  "version": "0.001",
+  "engineCommit": "400b1b7871c5f3ed7dfa00450d6385154b23acdc",
+  "sourceHashes": {
+    "engine": "b4bd85a8313b609529494227f4911bcbfe95e7b2630832a14a3175aaca490c46",
+    "core": "90c2e42d532f71d81ef4bf548d74ada47729bcfc32d4f5587dabc79a11fe2fc1",
+    "edge": "eed4cda927f23ecb78219fe8ea66cb331d97f343635901ed5ade3cbe44addc61"
+  },
+  "sceneSha256": "a27216dd2fabb2f28563430aeb3a2ad81c16ac99b6217f719c7858a77cbfdb29",
+  "dimensions": {
+    "width": 2047,
+    "height": 1023
+  },
+  "fieldCycle": {
+    "start": 1023,
+    "returned": 3071,
+    "period": 2048,
+    "sameMotion": false,
+    "exactBytesEqual": true,
+    "comparedBytes": 2094081,
+    "minimalStart": true,
+    "minimalPeriod": true
+  },
+  "fullStateCycle": {
+    "start": 1024,
+    "returned": 3072,
+    "period": 2048,
+    "exactBytesEqual": true,
+    "comparedBytes": 2094081,
+    "minimalStart": true,
+    "minimalPeriod": true
+  },
+  "fieldStartMotion": {
+    "firstPaintedRow": 0,
+    "endPaintedRow": 1023,
+    "branches": [
+      {
+        "column": 513,
+        "direction": -1
+      },
+      {
+        "column": 1533,
+        "direction": 1
+      }
+    ],
+    "jointPoints": [
+      {
+        "center": 1023,
+        "top": 0
+      },
+      {
+        "center": 1023,
+        "top": 0
+      }
+    ],
+    "spiral": {
+      "x": 0,
+      "y": 0,
+      "leg": 0,
+      "walked": 0,
+      "length": 1
+    },
+    "column": 1533,
+    "routeWrap": false,
+    "routeWrapY": false,
+    "routeReverse": true,
+    "phase": 1,
+    "pendingRoutes": []
+  },
+  "fieldReturnMotion": {
+    "firstPaintedRow": 0,
+    "endPaintedRow": 1023,
+    "branches": [
+      {
+        "column": 511,
+        "direction": -1
+      },
+      {
+        "column": 1535,
+        "direction": 1
+      }
+    ],
+    "jointPoints": [
+      {
+        "center": 1023,
+        "top": 0
+      },
+      {
+        "center": 1023,
+        "top": 0
+      }
+    ],
+    "spiral": {
+      "x": 0,
+      "y": 0,
+      "leg": 0,
+      "walked": 0,
+      "length": 1
+    },
+    "column": 1535,
+    "routeWrap": false,
+    "routeWrapY": false,
+    "routeReverse": true,
+    "phase": 1,
+    "pendingRoutes": []
+  },
+  "fullStartMotion": {
+    "firstPaintedRow": 0,
+    "endPaintedRow": 1023,
+    "branches": [
+      {
+        "column": 512,
+        "direction": -1
+      },
+      {
+        "column": 1534,
+        "direction": 1
+      }
+    ],
+    "jointPoints": [
+      {
+        "center": 1023,
+        "top": 0
+      },
+      {
+        "center": 1023,
+        "top": 0
+      }
+    ],
+    "spiral": {
+      "x": 0,
+      "y": 0,
+      "leg": 0,
+      "walked": 0,
+      "length": 1
+    },
+    "column": 1534,
+    "routeWrap": false,
+    "routeWrapY": false,
+    "routeReverse": true,
+    "phase": 0,
+    "pendingRoutes": []
+  },
+  "fullReturnMotion": {
+    "firstPaintedRow": 0,
+    "endPaintedRow": 1023,
+    "branches": [
+      {
+        "column": 512,
+        "direction": -1
+      },
+      {
+        "column": 1534,
+        "direction": 1
+      }
+    ],
+    "jointPoints": [
+      {
+        "center": 1023,
+        "top": 0
+      },
+      {
+        "center": 1023,
+        "top": 0
+      }
+    ],
+    "spiral": {
+      "x": 0,
+      "y": 0,
+      "leg": 0,
+      "walked": 0,
+      "length": 1
+    },
+    "column": 1534,
+    "routeWrap": false,
+    "routeWrapY": false,
+    "routeReverse": true,
+    "phase": 0,
+    "pendingRoutes": []
+  },
+  "earliestStartWitness": {
+    "frames": [
+      1022,
+      3070
+    ],
+    "row": 1,
+    "column": 510,
+    "values": [
+      1,
+      0
+    ]
+  },
+  "minimalPeriodWitnesses": [
+    {
+      "period": 1,
+      "equal": false
+    },
+    {
+      "period": 2,
+      "equal": false
+    },
+    {
+      "period": 4,
+      "equal": false
+    },
+    {
+      "period": 8,
+      "equal": false
+    },
+    {
+      "period": 16,
+      "equal": false
+    },
+    {
+      "period": 32,
+      "equal": false
+    },
+    {
+      "period": 64,
+      "equal": false
+    },
+    {
+      "period": 128,
+      "equal": false
+    },
+    {
+      "period": 256,
+      "equal": false
+    },
+    {
+      "period": 512,
+      "equal": false
+    },
+    {
+      "period": 1024,
+      "equal": false
+    }
+  ],
+  "displayedStep2": {
+    "even": {
+      "firstPeriodicFieldFrame": 1024,
+      "firstPeriodicFullStateFrame": 1024,
+      "periodInDisplayedFrames": 1024,
+      "periodInCalculatedFrames": 2048
+    },
+    "odd": {
+      "firstPeriodicFieldFrame": 1023,
+      "firstPeriodicFullStateFrame": 1025,
+      "periodInDisplayedFrames": 1024,
+      "periodInCalculatedFrames": 2048
+    }
+  },
+  "routeCycle": {
+    "start": 1024,
+    "returned": 1026,
+    "period": 2,
+    "exactMotionEqual": true,
+    "previousMotionDifferent": true
+  },
+  "proof": {
+    "uniqueFieldsBeforeFirstReturn": 3071,
+    "scanThrough": 3072,
+    "futureRuleConstantFrom": 516,
+    "absoluteFrameExcluded": true,
+    "frameParityIncluded": true,
+    "renderingExcluded": [
+      "wall-clock strobe",
+      "camera",
+      "UI state",
+      "recording"
+    ],
+    "distinctFieldFrames": [
+      0,
+      3070
+    ]
+  },
+  "elapsedSeconds": 62.116
+}
