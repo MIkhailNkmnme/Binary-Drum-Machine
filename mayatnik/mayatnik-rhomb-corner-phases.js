@@ -1,4 +1,4 @@
-/* Four parity phases of a native raster; native pixels or integer enlargement, no averaging. v0.010 */
+/* Four parity phases of a native raster; native pixels or integer enlargement, no averaging. v0.011 */
 (() => {
   "use strict";
   let studyRaster, cornersDownRaster;
@@ -81,7 +81,8 @@
     // Missing pixels in odd-sized phases remain empty instead of stretching an edge.
     const tileWidth=Math.ceil(sourceWidth/2),tileHeight=Math.ceil(sourceHeight/2),gap=2;
     const mixed=!single && !!blend?.bits && (blend.mode==="xor" || blend.mode==="xnor");
-    const columns=single ? 1 : 2+Number(mixed);
+    // Mixed views display only the result; both source masks stay computational.
+    const columns=single || mixed ? 1 : 2;
     // A parity phase already selects every second source pixel. Never reduce
     // that raster again to fit the viewport; enlarge only by whole pixel blocks.
     const fit=Math.max(1,Math.floor(Math.min((width-(columns-1)*gap)/(columns*tileWidth),height/(2*tileHeight),single ? 1 : Infinity)));
@@ -94,13 +95,13 @@
       const dx=((phaseX-originX)%2+2)%2,dy=((phaseY-originY)%2+2)%2;
       const phaseSource=half && reflected ? reflected.words : source;
       const phaseBits=half && reflected ? reflected.bits : blend?.bits;
-      const left=single ? startX : startX+(pair && mixed ? 2 : pair)*(w+gap);
+      const left=single || mixed ? startX : startX+pair*(w+gap);
       for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
         const sx=dx+2*Math.floor((x+.5)*tileWidth/w),sy=dy+2*Math.floor((y+.5)*tileHeight/h);
         const ink=sx<sourceWidth && sy<sourceHeight ? phaseSource[sy*sourceWidth+sx] || background : background;
         // Bottom partners rotate 180 degrees and meet the upper base directly.
         const tx=half ? left+w-1-x : left+x,ty=half ? top+2*h-1-y : top+y;
-        if (tx>=0 && tx<width && ty>=0 && ty<height) output[ty*width+tx]=ink;
+        if (!mixed && tx>=0 && tx<width && ty>=0 && ty<height) output[ty*width+tx]=ink;
         if(masks && sx<sourceWidth && sy<sourceHeight) {
           const bit=phaseBits?.[sy*sourceWidth+sx];
           masks[pair][(ty-top)*w+tx-left]=bit===0 || bit===1 ? bit : -1;
@@ -108,7 +109,7 @@
       }
     }
     if(masks) {
-      const left=startX+w+gap,inverse=Number(blend.mode==="xnor");
+      const left=startX,inverse=Number(blend.mode==="xnor");
       for(let y=0;y<2*h;y++) for(let x=0;x<w;x++) {
         const index=y*w+x,a=masks[0][index],b=masks[1][index];
         if(a<0 && b<0) continue;

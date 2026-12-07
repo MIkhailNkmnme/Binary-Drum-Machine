@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.267 */
+/* Ромбовый Маятник v0.268 */
 (() => {
   "use strict";
 
@@ -6008,7 +6008,7 @@
   }
 
   function singleCornerRhomb() {
-    return fixedTriangleCornerPhases() && options.cornerRhombBlend!=="xnor";
+    return fixedTriangleCornerPhases() && options.cornerRhombBlend==="off";
   }
 
   function liveCornerRhombs() {

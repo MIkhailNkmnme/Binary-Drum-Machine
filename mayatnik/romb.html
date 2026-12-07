@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.312</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.313</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -32,7 +32,7 @@
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
   <script defer src="mayatnik-rhomb-sequence-search.js?v=005"></script>
-  <script defer src="mayatnik-rhomb-corner-phases.js?v=010"></script>
+  <script defer src="mayatnik-rhomb-corner-phases.js?v=011"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
@@ -44,7 +44,7 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=312"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=313"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -1808,7 +1808,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=233">Инструкция</a>
+      <a href="romb-instruction.html?v=234">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1817,7 +1817,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.312</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.313</small></h1>
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2221,18 +2221,18 @@
         </div>
         <button type="button" id="romb-corner-tips-down" class="gz-hx" aria-pressed="false" disabled
           title="Повернуть две угловые фазы вершинами вниз. При масштабе меньше 1/1 над каждой показан малый треугольник, оригинал в центре"><span class="gz-nm">Углы ↓</span></button>
-        <div id="romb-phase-rhomb-controls" class="gz-hx gz-pair romb-mode-colors" role="group" aria-label="Ромбы: без смешивания, XOR или XNOR">
+        <div id="romb-phase-rhomb-controls" class="gz-hx gz-pair romb-mode-colors" role="group" aria-label="2Рмба: исходные ромбы; XR2 или XNR2: только результат">
           <button type="button" id="romb-phase-rhombs" class="gz-half gz-h0" aria-pressed="false"
             aria-label="Два ромба без среднего результата" title="Собрать два исходных ромба без среднего результата. Повтор — выключить вид ромбов.">
-            <span class="gz-nm">Ромбъ</span>
+            <span class="gz-nm">2Рмба</span>
           </button>
           <button type="button" id="romb-phase-blend-xor" class="gz-half" data-romb-phase-blend="xor" aria-pressed="false"
-            aria-label="Ромбы со средним результатом XOR" title="Собрать исходные ромбы и средний XOR: разные биты дают 1. Повтор — выключить вид ромбов.">
-            <span class="gz-nm">XOR</span>
+            aria-label="Только результат XOR двух ромбов" title="Показать только результирующий ромб XOR: разные биты дают 1. Повтор — выключить вид ромбов.">
+            <span class="gz-nm">XR2</span>
           </button>
           <button type="button" id="romb-phase-blend-xnor" class="gz-half gz-h1" data-romb-phase-blend="xnor" aria-pressed="false"
-            aria-label="Ромбы со средним результатом XNOR" title="Собрать исходные ромбы и средний XNOR: одинаковые биты дают 1. Повтор — выключить вид ромбов.">
-            <span class="gz-nm">XNOR</span>
+            aria-label="Только результат XNOR двух ромбов" title="Показать только результирующий ромб XNOR: одинаковые биты дают 1. Повтор — выключить вид ромбов.">
+            <span class="gz-nm">XNR2</span>
           </button>
         </div>
         <div class="gz-hx gz-pair gz-split romb-step-pair" id="romb-vertex-flash-controls" role="group" aria-label="Вспышка: заливка и рамки">
