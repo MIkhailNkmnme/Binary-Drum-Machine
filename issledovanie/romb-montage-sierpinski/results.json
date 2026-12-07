@@ -1,0 +1,298 @@
+{
+  "version": "0.001",
+  "engineCommit": "cf5e05ae376fb513ad77703b751caf906b076fd3",
+  "sourceHashes": {
+    "engine": "59fea1c92e58ac4cb4ef49c2d3e2698fb2f2aa1fed221f224db02da993cdbed4",
+    "core": "90c2e42d532f71d81ef4bf548d74ada47729bcfc32d4f5587dabc79a11fe2fc1",
+    "edge": "eed4cda927f23ecb78219fe8ea66cb331d97f343635901ed5ade3cbe44addc61"
+  },
+  "sceneSha256": "095190993a1c53166ceac6cbea99047ddd7f45db9937963d9b544647d378f257",
+  "dimensions": {
+    "width": 2049,
+    "height": 1023
+  },
+  "fieldCycle": {
+    "start": 3,
+    "returned": 4099,
+    "period": 4096,
+    "sameMotion": true,
+    "exactBytesEqual": true,
+    "comparedBytes": 2096127,
+    "minimalStart": true,
+    "minimalPeriod": true
+  },
+  "fullStateCycle": {
+    "start": 3,
+    "returned": 4099,
+    "period": 4096,
+    "exactBytesEqual": true,
+    "comparedBytes": 2096127,
+    "minimalStart": true,
+    "minimalPeriod": true
+  },
+  "fieldStartMotion": {
+    "firstPaintedRow": 0,
+    "endPaintedRow": 1023,
+    "branches": [
+      {
+        "column": 1535,
+        "direction": 1
+      },
+      {
+        "column": 513,
+        "direction": -1
+      }
+    ],
+    "jointPoints": [
+      {
+        "center": 1024,
+        "top": 0
+      },
+      {
+        "center": 1024,
+        "top": 0
+      }
+    ],
+    "spiral": {
+      "x": 0,
+      "y": 0,
+      "leg": 0,
+      "walked": 0,
+      "length": 1
+    },
+    "column": 513,
+    "routeWrap": false,
+    "routeWrapY": false,
+    "routeReverse": true,
+    "routeBounce": false,
+    "phase": 1,
+    "pendingRoutes": [
+      [],
+      [],
+      [],
+      []
+    ]
+  },
+  "fieldReturnMotion": {
+    "firstPaintedRow": 0,
+    "endPaintedRow": 1023,
+    "branches": [
+      {
+        "column": 1535,
+        "direction": 1
+      },
+      {
+        "column": 513,
+        "direction": -1
+      }
+    ],
+    "jointPoints": [
+      {
+        "center": 1024,
+        "top": 0
+      },
+      {
+        "center": 1024,
+        "top": 0
+      }
+    ],
+    "spiral": {
+      "x": 0,
+      "y": 0,
+      "leg": 0,
+      "walked": 0,
+      "length": 1
+    },
+    "column": 513,
+    "routeWrap": false,
+    "routeWrapY": false,
+    "routeReverse": true,
+    "routeBounce": false,
+    "phase": 1,
+    "pendingRoutes": [
+      [],
+      [],
+      [],
+      []
+    ]
+  },
+  "fullStartMotion": {
+    "firstPaintedRow": 0,
+    "endPaintedRow": 1023,
+    "branches": [
+      {
+        "column": 1535,
+        "direction": 1
+      },
+      {
+        "column": 513,
+        "direction": -1
+      }
+    ],
+    "jointPoints": [
+      {
+        "center": 1024,
+        "top": 0
+      },
+      {
+        "center": 1024,
+        "top": 0
+      }
+    ],
+    "spiral": {
+      "x": 0,
+      "y": 0,
+      "leg": 0,
+      "walked": 0,
+      "length": 1
+    },
+    "column": 513,
+    "routeWrap": false,
+    "routeWrapY": false,
+    "routeReverse": true,
+    "routeBounce": false,
+    "phase": 1,
+    "pendingRoutes": [
+      [],
+      [],
+      [],
+      []
+    ]
+  },
+  "fullReturnMotion": {
+    "firstPaintedRow": 0,
+    "endPaintedRow": 1023,
+    "branches": [
+      {
+        "column": 1535,
+        "direction": 1
+      },
+      {
+        "column": 513,
+        "direction": -1
+      }
+    ],
+    "jointPoints": [
+      {
+        "center": 1024,
+        "top": 0
+      },
+      {
+        "center": 1024,
+        "top": 0
+      }
+    ],
+    "spiral": {
+      "x": 0,
+      "y": 0,
+      "leg": 0,
+      "walked": 0,
+      "length": 1
+    },
+    "column": 513,
+    "routeWrap": false,
+    "routeWrapY": false,
+    "routeReverse": true,
+    "routeBounce": false,
+    "phase": 1,
+    "pendingRoutes": [
+      [],
+      [],
+      [],
+      []
+    ]
+  },
+  "earliestStartWitness": {
+    "frames": [
+      2,
+      4098
+    ],
+    "row": 0,
+    "column": 513,
+    "values": [
+      -1,
+      1
+    ]
+  },
+  "minimalPeriodWitnesses": [
+    {
+      "period": 1,
+      "equal": false
+    },
+    {
+      "period": 2,
+      "equal": false
+    },
+    {
+      "period": 4,
+      "equal": false
+    },
+    {
+      "period": 8,
+      "equal": false
+    },
+    {
+      "period": 16,
+      "equal": false
+    },
+    {
+      "period": 32,
+      "equal": false
+    },
+    {
+      "period": 64,
+      "equal": false
+    },
+    {
+      "period": 128,
+      "equal": false
+    },
+    {
+      "period": 256,
+      "equal": false
+    },
+    {
+      "period": 512,
+      "equal": false
+    },
+    {
+      "period": 1024,
+      "equal": false
+    },
+    {
+      "period": 2048,
+      "equal": false
+    }
+  ],
+  "displayedStep": 1,
+  "routeCycle": {
+    "start": 2,
+    "returned": 6,
+    "period": 4,
+    "exactMotionEqual": true,
+    "previousMotionDifferent": true
+  },
+  "proof": {
+    "uniqueFieldsBeforeFirstReturn": 4099,
+    "scanThrough": 4099,
+    "distinctFieldFrames": [
+      0,
+      4098
+    ],
+    "futureRuleConstantFrom": 0,
+    "absoluteFrameExcluded": true,
+    "frameParityIncluded": true,
+    "renderingExcluded": [
+      "sequence-search highlights",
+      "wall-clock strobe",
+      "camera",
+      "UI state",
+      "recording"
+    ]
+  },
+  "elapsedSeconds": 66.569,
+  "scope": {
+    "fullStateDefinition": "bit field plus motion; excludes sequence-search history and all UI/paint state",
+    "visualSearchCycleProven": false
+  }
+}
