@@ -1,0 +1,71 @@
+{
+  "version": "0.002",
+  "engineCommit": "cf5e05ae376fb513ad77703b751caf906b076fd3",
+  "sourceHashes": {
+    "mayatnik/romb.html": "09e556caae104829153019cc7a4eed5d314e81b79895cd1fc19b8159d9eeb449",
+    "mayatnik/mayatnik-rhomb-pendulum.js": "59fea1c92e58ac4cb4ef49c2d3e2698fb2f2aa1fed221f224db02da993cdbed4",
+    "_js/zerkalius-watermark.js": "0240211b0d46deb5638de2c7ba3ef8380252b819b6af655db21566b445e31954",
+    "mayatnik/mayatnik-cell-area.js": "abcb790fbc8794b0b0a207a034892e3db0af5d146fd5ad291766b8958970d81f",
+    "mayatnik/mayatnik-rhomb-color-presets.js": "b6b6d530220aa2611fa2a9ca07d622ac99978c728d04ad51d1a2b5b1ea1d4d64",
+    "mayatnik/mayatnik-rhomb-area-fill.js": "bd12e90ff55aed8545ef1c9a5369aebb64ffe2716f24e70e1507e632ea08f372",
+    "mayatnik/mayatnik-rhomb-pattern-colors.js": "3d9d893b070ac612db4417d1e4d2afb72f7dc5667aa0c41eff19d23b73a608b8",
+    "mayatnik/mayatnik-rhomb-corner-phases.js": "d7b76eff1d0a61caf1a77e8402512167b32b7e7819f40443dfa37976ed7d8789",
+    "mayatnik/mayatnik-rhomb-triangle-pair.js": "14dce1ced190405fe0f07b83b176233d1a2d698d767a2bf264e00e7c9a0734d9",
+    "mayatnik/mayatnik-rhomb-four-pendulums.js": "b3497ef24ddbad08cc5e43bc0c6abf5efd797b2adf41c93dbfc9711619eea1fd",
+    "mayatnik/mayatnik-core.js": "90c2e42d532f71d81ef4bf548d74ada47729bcfc32d4f5587dabc79a11fe2fc1",
+    "mayatnik/mayatnik-edge-flow.js": "eed4cda927f23ecb78219fe8ea66cb331d97f343635901ed5ade3cbe44addc61"
+  },
+  "sceneSha256": "095190993a1c53166ceac6cbea99047ddd7f45db9937963d9b544647d378f257",
+  "videoOverrides": {
+    "sequenceSearch": {
+      "enabled": false
+    }
+  },
+  "firstFrame": 174,
+  "lastFrame": 174,
+  "frames": 1,
+  "fps": 12,
+  "seconds": 0.08333333333333333,
+  "field": [
+    2049,
+    1023
+  ],
+  "output": [
+    4098,
+    2160
+  ],
+  "scale": 2,
+  "fieldOffset": [
+    0,
+    57
+  ],
+  "title": "Ромбомонтаж киноленты Серпинского",
+  "audio": "No audio sources or audio stream.",
+  "coloring": "Pinned stock exportFramePixels and original bit palette. Sequence search and its highlights explicitly disabled for this video; source scene file unchanged.",
+  "guides": "Pinned paintFieldGuides export contours, axis and boundary. The separate RGB UI overlay is not part of the stock export.",
+  "sampling": "Consecutive frames; exact integer cell blocks; no cropping or fractional resampling.",
+  "encoding": "H.264 CRF12 yuv420p BT.709 (lossy delivery copy)",
+  "preview": true,
+  "elapsedSeconds": 2.203,
+  "profile": {
+    "fieldMs": 1486,
+    "rasterMs": 49,
+    "composeMs": 87,
+    "encodeWaitMs": 0
+  },
+  "samples": [
+    {
+      "frame": 174,
+      "file": "frame-0174.png",
+      "fieldSha256": "9bf1d3bba7616380129e3dddf9648c47028ff5542513c362b3dd7709a0f36177",
+      "rgbaSha256": "87ba82b581469681abcbb0427cde727ffb84bcaf3f342d2650c0a1930073eed4",
+      "sequenceSearchEnabled": false
+    }
+  ],
+  "sequenceRows": 70,
+  "finalSearch": {
+    "sequenceSearchEnabled": false
+  },
+  "videoBytes": null,
+  "probe": null
+}

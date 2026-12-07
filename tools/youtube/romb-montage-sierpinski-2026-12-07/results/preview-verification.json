@@ -1,0 +1,26 @@
+{
+  "engineCommit": "cf5e05ae376fb513ad77703b751caf906b076fd3",
+  "comparisons": [
+    {
+      "frame": 3,
+      "fieldSha256": "fbab21a4bbfc8368ee14b6fc4374c76ff42b443ca1b881e7e4fe9a1cbcdf8b23",
+      "match": true
+    },
+    {
+      "frame": 174,
+      "fieldSha256": "9bf1d3bba7616380129e3dddf9648c47028ff5542513c362b3dd7709a0f36177",
+      "match": true
+    }
+  ],
+  "videoOverrides": {
+    "sequenceSearch": {
+      "enabled": false
+    }
+  },
+  "finalNoSearchFrame174": {
+    "fieldSha256": "9bf1d3bba7616380129e3dddf9648c47028ff5542513c362b3dd7709a0f36177",
+    "rgbaSha256": "87ba82b581469681abcbb0427cde727ffb84bcaf3f342d2650c0a1930073eed4",
+    "unchangedField": true,
+    "searchDisabled": true
+  }
+}

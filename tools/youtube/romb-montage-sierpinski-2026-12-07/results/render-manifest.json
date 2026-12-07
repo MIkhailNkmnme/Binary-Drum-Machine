@@ -1,0 +1,197 @@
+{
+  "version": "0.002",
+  "engineCommit": "cf5e05ae376fb513ad77703b751caf906b076fd3",
+  "sourceHashes": {
+    "mayatnik/romb.html": "09e556caae104829153019cc7a4eed5d314e81b79895cd1fc19b8159d9eeb449",
+    "mayatnik/mayatnik-rhomb-pendulum.js": "59fea1c92e58ac4cb4ef49c2d3e2698fb2f2aa1fed221f224db02da993cdbed4",
+    "_js/zerkalius-watermark.js": "0240211b0d46deb5638de2c7ba3ef8380252b819b6af655db21566b445e31954",
+    "mayatnik/mayatnik-cell-area.js": "abcb790fbc8794b0b0a207a034892e3db0af5d146fd5ad291766b8958970d81f",
+    "mayatnik/mayatnik-rhomb-color-presets.js": "b6b6d530220aa2611fa2a9ca07d622ac99978c728d04ad51d1a2b5b1ea1d4d64",
+    "mayatnik/mayatnik-rhomb-area-fill.js": "bd12e90ff55aed8545ef1c9a5369aebb64ffe2716f24e70e1507e632ea08f372",
+    "mayatnik/mayatnik-rhomb-pattern-colors.js": "3d9d893b070ac612db4417d1e4d2afb72f7dc5667aa0c41eff19d23b73a608b8",
+    "mayatnik/mayatnik-rhomb-corner-phases.js": "d7b76eff1d0a61caf1a77e8402512167b32b7e7819f40443dfa37976ed7d8789",
+    "mayatnik/mayatnik-rhomb-triangle-pair.js": "14dce1ced190405fe0f07b83b176233d1a2d698d767a2bf264e00e7c9a0734d9",
+    "mayatnik/mayatnik-rhomb-four-pendulums.js": "b3497ef24ddbad08cc5e43bc0c6abf5efd797b2adf41c93dbfc9711619eea1fd",
+    "mayatnik/mayatnik-core.js": "90c2e42d532f71d81ef4bf548d74ada47729bcfc32d4f5587dabc79a11fe2fc1",
+    "mayatnik/mayatnik-edge-flow.js": "eed4cda927f23ecb78219fe8ea66cb331d97f343635901ed5ade3cbe44addc61"
+  },
+  "sceneSha256": "095190993a1c53166ceac6cbea99047ddd7f45db9937963d9b544647d378f257",
+  "videoOverrides": {
+    "sequenceSearch": {
+      "enabled": false
+    }
+  },
+  "firstFrame": 3,
+  "lastFrame": 4098,
+  "frames": 4096,
+  "fps": 12,
+  "seconds": 341.3333333333333,
+  "field": [
+    2049,
+    1023
+  ],
+  "output": [
+    4098,
+    2160
+  ],
+  "scale": 2,
+  "fieldOffset": [
+    0,
+    57
+  ],
+  "title": "Ромбомонтаж киноленты Серпинского",
+  "audio": "No audio sources or audio stream.",
+  "coloring": "Pinned stock exportFramePixels and original bit palette. Sequence search and its highlights explicitly disabled for this video; source scene file unchanged.",
+  "guides": "Pinned paintFieldGuides export contours, axis and boundary. The separate RGB UI overlay is not part of the stock export.",
+  "sampling": "Consecutive frames; exact integer cell blocks; no cropping or fractional resampling.",
+  "encoding": "H.264 CRF12 yuv420p BT.709 (lossy delivery copy)",
+  "preview": false,
+  "elapsedSeconds": 726.797,
+  "profile": {
+    "fieldMs": 43838,
+    "rasterMs": 130599,
+    "composeMs": 246317,
+    "encodeWaitMs": 23641
+  },
+  "samples": [
+    {
+      "frame": 3,
+      "file": "frame-0003.png",
+      "fieldSha256": "fbab21a4bbfc8368ee14b6fc4374c76ff42b443ca1b881e7e4fe9a1cbcdf8b23",
+      "rgbaSha256": "1575104159c15dc498c8bab21747c4e3f2d6be2ef4f35df7b4ac841b9afb5006",
+      "sequenceSearchEnabled": false
+    },
+    {
+      "frame": 4,
+      "file": "frame-0004.png",
+      "fieldSha256": "7db5be53b15786710e95462ed909917eda355213a6a8ea3bf1c472191c437069",
+      "rgbaSha256": "b73ea1d91e6fc8b63fffe14d0abadfd97bb1c81364c688ad7a77ad73feb00ad7",
+      "sequenceSearchEnabled": false
+    },
+    {
+      "frame": 174,
+      "file": "frame-0174.png",
+      "fieldSha256": "9bf1d3bba7616380129e3dddf9648c47028ff5542513c362b3dd7709a0f36177",
+      "rgbaSha256": "87ba82b581469681abcbb0427cde727ffb84bcaf3f342d2650c0a1930073eed4",
+      "sequenceSearchEnabled": false
+    },
+    {
+      "frame": 515,
+      "file": "frame-0515.png",
+      "fieldSha256": "165cd2b8776fb213a4301245e83170a65ea16f678f4b5f26f7ce32665fe04bcd",
+      "rgbaSha256": "e56d19c7d373c6b8c4d73482979334de47ee8fe0a674388bfa05557f9bedfcbb",
+      "sequenceSearchEnabled": false
+    },
+    {
+      "frame": 1024,
+      "file": "frame-1024.png",
+      "fieldSha256": "7be42c0e958a9bca37f9aa06345fb4b8bd30d6be193880b881669e65612f0145",
+      "rgbaSha256": "a7800f214671edc92fed1175eaaf3f24a6d7dce667e7e22a7936e16088f95871",
+      "sequenceSearchEnabled": false
+    },
+    {
+      "frame": 2048,
+      "file": "frame-2048.png",
+      "fieldSha256": "d89b13b3f8aa5155120e113d2dbc76a842a6230df54ca2f78123114cf5bd58c5",
+      "rgbaSha256": "09f143d22c684613d115c7e410a817c9bab0c49ef5bfbdca9c0f4cfca3f39be9",
+      "sequenceSearchEnabled": false
+    },
+    {
+      "frame": 4098,
+      "file": "frame-4098.png",
+      "fieldSha256": "d64e5a84d00d389531483abfc77b88ec83be62749409f04372f523778a0c8938",
+      "rgbaSha256": "c0c948ef6ee017c60b150b328ed908cac659742b105ee1a33733c40082e2d54f",
+      "sequenceSearchEnabled": false
+    }
+  ],
+  "sequenceRows": 70,
+  "finalSearch": {
+    "sequenceSearchEnabled": false
+  },
+  "videoBytes": 651670120,
+  "probe": {
+    "streams": [
+      {
+        "index": 0,
+        "codec_name": "h264",
+        "codec_long_name": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
+        "profile": "High",
+        "codec_type": "video",
+        "codec_tag_string": "avc1",
+        "codec_tag": "0x31637661",
+        "mime_codec_string": "avc1.640033",
+        "width": 4098,
+        "height": 2160,
+        "coded_width": 4098,
+        "coded_height": 2160,
+        "has_b_frames": 2,
+        "pix_fmt": "yuv420p",
+        "level": 51,
+        "color_range": "tv",
+        "color_space": "bt709",
+        "chroma_location": "left",
+        "field_order": "progressive",
+        "is_avc": "true",
+        "nal_length_size": "4",
+        "id": "0x1",
+        "r_frame_rate": "12/1",
+        "avg_frame_rate": "12/1",
+        "time_base": "1/12288",
+        "start_pts": 0,
+        "start_time": "0.000000",
+        "duration_ts": 4194300,
+        "duration": "341.333008",
+        "bit_rate": "15272135",
+        "bits_per_raw_sample": "8",
+        "nb_frames": "4096",
+        "extradata_size": 51,
+        "disposition": {
+          "default": 1,
+          "dub": 0,
+          "original": 0,
+          "comment": 0,
+          "lyrics": 0,
+          "karaoke": 0,
+          "forced": 0,
+          "hearing_impaired": 0,
+          "visual_impaired": 0,
+          "clean_effects": 0,
+          "attached_pic": 0,
+          "timed_thumbnails": 0,
+          "non_diegetic": 0,
+          "captions": 0,
+          "descriptions": 0,
+          "metadata": 0,
+          "dependent": 0,
+          "still_image": 0,
+          "multilayer": 0
+        },
+        "tags": {
+          "language": "und",
+          "handler_name": "VideoHandler",
+          "encoder": "Lavc63.1.101 libx264"
+        }
+      }
+    ],
+    "format": {
+      "filename": "E:\\GD\\_pzl\\Zerkulis\\archive\\renders\\romb-montage-sierpinski-2026-12-07\\full-no-search\\romb-montage-sierpinski-4098x2160-12fps.mp4",
+      "nb_streams": 1,
+      "nb_programs": 0,
+      "nb_stream_groups": 0,
+      "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+      "format_long_name": "QuickTime / MOV",
+      "start_time": "0.000000",
+      "duration": "341.333008",
+      "size": "651670120",
+      "bit_rate": "15273532",
+      "probe_score": 100,
+      "tags": {
+        "major_brand": "isom",
+        "minor_version": "512",
+        "compatible_brands": "isomiso2avc1mp41",
+        "title": "Ромбомонтаж киноленты Серпинского",
+        "encoder": "Lavf63.1.101"
+      }
+    }
+  }
+}

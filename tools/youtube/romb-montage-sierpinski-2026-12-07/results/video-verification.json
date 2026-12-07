@@ -1,0 +1,69 @@
+{
+  "version": "0.002",
+  "video": "romb-montage-sierpinski-4098x2160-12fps.mp4",
+  "sha256": "28d6bc4841eb2ff7734f32cddf79b12433b1e617238685a6f7c83bd96edc14ff",
+  "sizeBytes": 651670120,
+  "rendererSha256": "aa7ac72dbb419bec89f144f2786d578f2b9ce0eb18b5186f0f0741ec63acfe57",
+  "packageLockSha256": "7307a573425bc6d31d64dcbd4a5c90fb56eb11c10312f97366986884cf20456f",
+  "engineCommit": "cf5e05ae376fb513ad77703b751caf906b076fd3",
+  "videoOverrides": {
+    "sequenceSearch": {
+      "enabled": false
+    }
+  },
+  "ffprobe": {
+    "width": 4098,
+    "height": 2160,
+    "frames": 4096,
+    "fps": "12/1",
+    "streamCount": 1,
+    "audioStreams": 0,
+    "codec": "h264",
+    "pixFmt": "yuv420p",
+    "streamDuration": "341.333008",
+    "passed": true
+  },
+  "fullDecode": {
+    "exitCode": 0,
+    "errorPolicy": "-xerror",
+    "framesTraversed": 4096,
+    "selectedZeroBasedIndices": [
+      0,
+      171,
+      4095
+    ],
+    "command": "ffmpeg -hide_banner -v error -xerror -threads 4 -i INPUT.mp4 -vf \"select=eq(n\\,0)+eq(n\\,171)+eq(n\\,4095)\" -fps_mode vfr -frames:v 3 decoded-%02d.png"
+  },
+  "decodedSamples": [
+    {
+      "frame": 3,
+      "file": "decoded-01.png",
+      "sha256": "90feaf4c1da21f5b61ae46b789ede006cc9df28ce112963f864829a7bbba9c18"
+    },
+    {
+      "frame": 174,
+      "file": "decoded-02.png",
+      "sha256": "1d4567d88f98fb65f91fa2eb3c2818e53f6bc0d3e7b0cb6bde5c74ac0164d17f"
+    },
+    {
+      "frame": 4098,
+      "file": "decoded-03.png",
+      "sha256": "41bffdc2ea004770e6b9618159104f7502fcabdc01cdbbdb05b50918355c1299"
+    }
+  ],
+  "visualInspection": {
+    "nativePreviewFrames": [
+      3,
+      174
+    ],
+    "decodedFrames": [
+      174,
+      4098
+    ],
+    "observed": "Full field and external title strip present; correct frame labels; no sequence-search highlights; no cropped side columns."
+  },
+  "limits": [
+    "H.264 delivery copy is lossy; source geometry is exact 2x2.",
+    "YouTube upload and platform transcode are separate operations."
+  ]
+}
