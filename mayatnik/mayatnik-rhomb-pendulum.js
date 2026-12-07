@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.257 */
+/* Ромбовый Маятник v0.258 */
 (() => {
   "use strict";
 
@@ -796,11 +796,12 @@
     patternPainter = patternMarks = null;
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
     zoomMode = saved.fixedExactZoom === true ? "locked" : saved.plainReducedZoom === true ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
-    phaseFullSize = sidePhaseLayout && saved.phaseFullSize === true;
+    phaseFullSize = saved.phaseFullSize === true;
     fieldBackground = saved.fieldBackground === "white" || saved.fieldBackground === "black"
       ? saved.fieldBackground : "default";
     showOverview = saved.showOverview !== false;
-    showStatistics = saved.showStatistics === true;
+    showStatistics = saved.showStatistics === true || saved.showFrameInfo === true;
+    options.showFrameInfo = showStatistics;
     showBitDigits = saved.showBitDigits === true;
     showDiagonalFill = saved.showDiagonalFill === true;
     showBitContours = saved.showBitContours === true;
@@ -1334,7 +1335,6 @@
       window.parent.postMessage({type:"zerk-hub-fractal-state",active:sentFractalState},hubTargetOrigin);
     }
     frameLabel.hidden = !options.showFrameInfo;
-    byId("romb-frame-info-toggle")?.setAttribute("aria-pressed", String(options.showFrameInfo));
     areaFillButton?.setAttribute("aria-pressed", String(options.largeAreaFill));
     holeCountButton?.setAttribute("aria-pressed", String(options.colorHoleCounts));
     for (const {key, button} of emptyFills) button?.setAttribute("aria-pressed", String(options[key]));
@@ -3121,6 +3121,7 @@
   }
 
   function fieldFitRect() {
+    if (canCompareScale()) return fieldBoard.getBoundingClientRect();
     // The comparison takes space from the canvas after the scale is chosen.
     const assembly = fieldBoard.dataset.assembly;
     if (!assembly && (zen || sidePhaseLayout)) return fieldBoard.getBoundingClientRect();
@@ -3784,7 +3785,7 @@
     }
     phaseViewerTile = tile; phaseReturnButton = opener;
     phaseDialog.querySelector(".romb-phase-view-scroll").resetPan();
-    phaseViewerTitle.textContent = "Фаза ("+tile.dx+", "+tile.dy+") · 1/"+phaseFactor+" · пиксель "+phaseFactor+"×"+phaseFactor+" · двигайте мышью";
+    phaseViewerTitle.textContent = "Фаза ("+tile.dx+", "+tile.dy+") · выборка 1/"+phaseFactor+" · пиксель "+phaseFactor+"×"+phaseFactor+" · двигайте мышью";
     phaseDialog.showModal();
     window.parent.postMessage({type:"zerk-hub-phase-view",open:true},hubTargetOrigin);
     paintPhaseViewer();
@@ -3833,7 +3834,7 @@
           const open = document.createElement("button");
           open.type = "button"; open.className = "gz-hx";
           open.innerHTML = '<span class="gz-nm">Увеличить</span>';
-          open.title = "Увеличить фазу ("+dx+", "+dy+") до исходного размера, пиксель "+factor+"×"+factor;
+          open.title = "Увеличить фазу ("+dx+", "+dy+"), пиксель "+factor+"×"+factor;
           open.setAttribute("aria-label",open.title);
           open.addEventListener("click", () => openPhaseViewer(entry,open));
           label.append(open);
@@ -3911,7 +3912,8 @@
     }
     const displayBox = {width: Math.max(1, right - left), height: Math.max(1, bottom - top),
       offsetX: startX - left, offsetY: startY - top};
-    const cellSize = (sidePhaseLayout && phaseFullSize ? factor : 1) / ratio;
+    // A phase sample is always at least one physical pixel; enlargement uses square integer blocks.
+    const cellSize = (phaseFullSize ? factor : 1) / ratio;
     for (const tile of phaseTiles) {
       for (let row = 0; row < height; row++) {
         const sy = startY + row * factor + tile.dy;
@@ -3921,15 +3923,15 @@
         }
       }
       tile.ctx.putImageData(tile.image, 0, 0);
+      tile.canvas.style.width = width * cellSize + "px";
+      tile.canvas.style.height = height * cellSize + "px";
       if (tile.display) {
-        // Keep the original visible extent; crop partial edge blocks, never stretch them.
+        // Show the complete integer sample buffer, including transparent partial edge samples.
         tile.displayBox = displayBox;
-        tile.display.style.width = displayBox.width / factor * cellSize + "px";
-        tile.display.style.height = displayBox.height / factor * cellSize + "px";
-        tile.canvas.style.width = width * cellSize + "px";
-        tile.canvas.style.height = height * cellSize + "px";
-        tile.canvas.style.left = displayBox.offsetX / factor * cellSize + "px";
-        tile.canvas.style.top = displayBox.offsetY / factor * cellSize + "px";
+        tile.display.style.width = width * cellSize + "px";
+        tile.display.style.height = height * cellSize + "px";
+        tile.canvas.style.left = "0px";
+        tile.canvas.style.top = "0px";
       }
     }
     if (hubScene) paintPhaseViewer();
@@ -3946,7 +3948,7 @@
   });
 
   function layoutFieldHeight(bounds, selectedScale) {
-    const fullHeight = pageField() && !fixedVideoFormat();
+    const fullHeight = pageField() && !fixedVideoFormat() && !fieldBoard.classList.contains("romb-phases-only");
     const rhombStudy = fullHeight && liveRhombStudy();
     const cornersStudy = fullHeight && liveCornersDownStudy(selectedScale);
     fieldBoard.classList.toggle("romb-full-height", fullHeight);
@@ -4961,28 +4963,27 @@
       pendingSharedView = null;
     }
     const selectedScale = selectedFieldScale(bounds);
-    const compare = selectedScale < 1 && canCompareScale() && (!!isolated || four || !options.cornerPhases);
-    const aroundAssembly = Boolean(compare && isolated);
+    const compare = selectedScale < 1 && canCompareScale();
+    const aroundAssembly = false;
     if (comparison) comparison.hidden = !compare;
+    fieldBoard.classList.toggle("romb-phases-only", compare);
     if (!compare && phaseDialog?.open) phaseDialog.close();
-    fieldBoard.classList.toggle("romb-four-phases",hubScene && compare);
-    if (sidePhaseLayout) {
-      const stackedSides = assembly === "sides" && sideAssemblyColumn;
-      fieldBoard.classList.toggle("romb-side-phases", compare && !aroundAssembly && !stackedSides);
-      fieldBoard.classList.toggle("romb-around-phases", aroundAssembly);
-      if (assemblyPhaseSlots.length) {
-        leftPhaseColumn.hidden = rightPhaseColumn.hidden = !aroundAssembly;
-      }
-      if (averagePanel) averagePanel.hidden = aroundAssembly;
+    // The source keeps a measurable viewport, but the phase grid alone occupies the board.
+    for (const name of ["romb-four-phases", "romb-side-phases", "romb-around-phases"]) fieldBoard.classList.remove(name);
+    if (assemblyPhaseSlots.length) leftPhaseColumn.hidden = rightPhaseColumn.hidden = true;
+    if (averagePanel) averagePanel.hidden = true;
+    if (phaseSizeButton) {
       phaseSizeButton.hidden = !compare;
       phaseSizeButton.setAttribute("aria-pressed", String(phaseFullSize));
-      phaseSizeButton.setAttribute("aria-controls", aroundAssembly
-        ? "romb-assembly-phases-left romb-assembly-phases-right" : phaseList.id);
-      phaseList.classList.toggle("romb-phase-full-size", phaseFullSize);
+      const factor = Math.max(2, Math.round(1 / selectedScale));
+      const block = phaseFullSize ? factor : 1;
+      phaseSizeButton.querySelector(".gz-nm").textContent = block + "×" + block;
+      phaseSizeButton.title = phaseFullSize ? "Вернуть натуральный размер фаз: один физический пиксель на отсчёт"
+        : "Увеличить пиксель каждой фазы до квадрата " + factor + "×" + factor;
+      phaseSizeButton.setAttribute("aria-label", phaseSizeButton.title);
     }
-    if ((hubScene || sidePhaseLayout) && compare) {
+    if (compare) {
       if (phasePanel && !phasePanel.open) phasePanel.open = true;
-      if (hubScene && averagePanel) averagePanel.hidden = true;
     }
     if ((isolated || four) && overview) overview.hidden = true;
     const overviewFrame = isolated || four ? null : overviewGeometry();
@@ -5066,7 +5067,7 @@
     if (!fillOnly) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
     triangleViewport = {x, y, scale, width: w, height: h};
     paintTriangleLayer(context);
-    const phases = options.cornerPhases && !view.gifCrop.enabled;
+    const phases = !compare && options.cornerPhases && !view.gifCrop.enabled;
     const phaseGeometry = {width:w, height:h, scale, bounds, x, y, wholeSingle, wholePair, cornersStudy,
       mirrorRhombCrop:rhombLayout && !wholeSingle};
     if (phases && !cornersStudy && !options.cornerGrid && !options.cornerRhombs && window.MayatnikRhombZenLayout?.mountFloating) {
@@ -5085,13 +5086,14 @@
       paintCenterSourceOutline(raster, scale, ratio, centerSource);
     }
     paintGifCrop(context, canvas, view, x, y, scale, ratio);
-    if (wholeStudy || (options.cornerPhases && options.cornerRhombs)) clearVertexFlash();
+    if (compare || wholeStudy || (options.cornerPhases && options.cornerRhombs)) clearVertexFlash();
     else paintVertexFlash({x, y, scale, width:w, height:h}, rect);
-    if (assembly === "sides") paintSideAssemblies(ratio, scale, x, y, marks);
+    if (assembly === "sides" && !compare) paintSideAssemblies(ratio, scale, x, y, marks);
     paintOverview(overviewFrame, marks, styles);
     syncOverviewWindow(overviewFrame, rect, bounds, x, y, w, h, scale, fullHeight);
     strobeRendering = strobeActive() && strobe.inverted;
-    if (!zen && !hubScene && !variantPane) paintCombined();
+    if (compare) combinedView.hidden = true;
+    else if (!zen && !hubScene && !variantPane) paintCombined();
 
     updateLabels(scale, compare ? selectedScale : null, fillOnly);
   }
@@ -6048,8 +6050,9 @@
   }
 
   function setStatisticsVisible(visible) {
-    if (showStatistics === visible) return;
+    if (showStatistics === visible && options.showFrameInfo === visible) return;
     showStatistics = visible;
+    options.showFrameInfo = visible;
     syncEdgeButtons();
     save();
     redraw();
@@ -6432,8 +6435,8 @@
     const contact = contactText();
     let zoom = scaleLabel(scale);
     if (comparisonScale) {
-      const label = sidePhaseLayout ? "фазы " : "внизу ";
-      zoom = "поле 1/1 · " + label + scaleLabel(phaseFullSize ? 1 : comparisonScale);
+      const factor = Math.round(1 / comparisonScale), block = phaseFullSize ? factor : 1;
+      zoom = "фазы 1/" + factor + " · пиксель " + block + "×" + block;
     }
     const prefix = "Кадр " + formatter.format(frame) + target + position + dimensions + " · ";
     const suffix = contact + (!four && options.square ? " · квадрат" : "") +
@@ -7100,13 +7103,12 @@
   }
 
   function moveZoomToView(target) {
+    if (hubScene && byId("romb-view-group").parentElement !== fieldBoard) fieldBoard.append(byId("romb-view-group"));
     const zoom = byId("romb-controls").querySelector(".romb-zoom-group");
     if (zoom) {
       for (const element of [...zoom.children]) if (!element.classList.contains("romb-group-title")) target.append(element);
       zoom.remove();
     }
-    const info = byId("romb-frame-info-toggle");
-    if (info && info.parentElement !== target) target.append(info);
     target.append(byId("romb-bit-palette"));
     target.append(byId("romb-settings-reset"));
   }
@@ -8824,7 +8826,8 @@
       const rect = element.getBoundingClientRect();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
       const delta = event.deltaY * unit;
-      if (element === canvas && (liveFixedStudy() || scrollSideAt(event.clientX))) {
+      const phaseArea = event.currentTarget === comparison;
+      if (element === canvas && !phaseArea && (liveFixedStudy() || scrollSideAt(event.clientX))) {
         wheelDistance = 0;
         return;
       }
@@ -8834,10 +8837,14 @@
       if (Math.abs(wheelDistance) < 24 && event.deltaMode === 0) return;
       const factor = wheelDistance < 0 ? 2 : wheelDistance > 0 ? 0.5 : 1;
       wheelDistance = 0;
-      zoomBy(factor, event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2, true);
+      if (phaseArea) zoomBy(factor);
+      else zoomBy(factor, event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2, true);
     }
     element.addEventListener("wheel", wheelZoom, {passive: false});
     if (element === canvas) overviewMap?.addEventListener("wheel", wheelZoom, {passive: false});
+    if (element === canvas) comparison?.addEventListener("wheel", event => {
+      if (event.ctrlKey && fieldBoard.classList.contains("romb-phases-only")) wheelZoom(event);
+    }, {passive:false});
     element.addEventListener("keydown", event => {
       if (canEditCrop()) {
         const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
@@ -9077,6 +9084,13 @@
   }
 
   const {zoomTo, zoomBy} = bindViewport(canvas, view, projectedBounds, fit);
+  comparison?.addEventListener("keydown", event => {
+    if (event.target.closest("input, select, textarea") || !["+", "=", "-", "−", "0", "1"].includes(event.key)) return;
+    event.preventDefault();
+    if (event.key === "1") exactZoomButton?.click();
+    else if (event.key === "0") { fit(); redraw(); }
+    else zoomBy(event.key === "+" || event.key === "=" ? 2 : 0.5);
+  });
   mountOverviewNavigation();
   if (statisticsPanel && statisticsButton) {
     const grip = byId("romb-statistics-grip");
@@ -9850,10 +9864,6 @@
   patternArea?.addEventListener("change", () => {
     if (options.apexPaint) replayApexPaint();
     applyPatternSettings();
-  });
-  byId("romb-frame-info-toggle")?.addEventListener("click", () => {
-    options.showFrameInfo = !options.showFrameInfo;
-    syncEdgeButtons(); save(); redraw();
   });
   for (const {key, button, painter, opposite} of emptyFills) {
     button?.addEventListener("click", () => {

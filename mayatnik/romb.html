@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.300</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.301</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -44,7 +44,7 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=300"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=301"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -676,6 +676,7 @@
     .romb-view-frame-defs { position:absolute; width:0; height:0; }
     .romb-view-mode {
       position: relative; isolation: isolate;
+      flex:none;
       width: var(--romb-mode-size); height: var(--romb-mode-size); padding: 0; border: 0;
       clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
       background: #101a24ed; color: #d4efff;
@@ -690,7 +691,13 @@
     #romb-zoom-in { color:#83e78f; }
     #romb-zoom-out { color:#ffc57d; }
     .romb-zen .romb-view-modes { z-index:8; }
-    .romb-zen:not(.romb-zen-controls) .romb-view-modes > :not(.romb-view-frame-defs, #romb-zen) { display:none; }
+    .romb-view-buttons {
+      display:flex; flex-direction:column; gap:4px; max-height:calc(100dvh - 64px);
+      overflow-y:auto; overflow-x:hidden; scrollbar-width:none; pointer-events:auto;
+    }
+    .romb-view-buttons::-webkit-scrollbar { display:none; }
+    .romb-zen:not(.romb-zen-controls) .romb-view-modes > :not(.romb-view-frame-defs, .romb-view-buttons),
+    .romb-zen:not(.romb-zen-controls) .romb-view-buttons > :not(#romb-zen) { display:none; }
     #romb-side-controls:not([hidden]) { display:contents; }
     .romb-zen:not(.romb-zen-controls) #romb-side-controls { display:none; }
     .romb-side-menu {
@@ -987,6 +994,47 @@
     #romb-phase-viewer .romb-phase-view-scroll { position:relative; flex:1; min-height:0; overflow:hidden; touch-action:none; user-select:none; cursor:grab; }
     #romb-phase-viewer .romb-phase-view-scroll.is-dragging { cursor:grabbing; }
     #romb-phase-viewer canvas { display:block; position:absolute; left:0; top:0; max-width:none; image-rendering:pixelated; transform:translate(var(--phase-pan-x, 0px),var(--phase-pan-y, 0px)); }
+
+    /* Phases use the whole board; the invisible source retains its measurable raster. */
+    #rhomb-pendulum #romb-board.romb-phases-only {
+      display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr);
+      height:clamp(260px,70dvh,900px); min-height:0; padding-bottom:0; overflow:hidden;
+    }
+    .romb-hub-scene #rhomb-pendulum #romb-board.romb-phases-only,
+    #rhomb-pendulum.romb-zen #romb-board.romb-phases-only { height:100%; }
+    #rhomb-pendulum #romb-board.romb-phases-only > #romb-field-stage {
+      grid-area:1 / 1; width:100%; height:100%; min-height:0; visibility:hidden; pointer-events:none;
+    }
+    #rhomb-pendulum .romb-phases-only #romb-field-stage .romb-zen-grid { visibility:visible; }
+    #rhomb-pendulum #romb-board.romb-phases-only #romb-field {
+      position:absolute; inset:0; width:100%; height:100%;
+    }
+    #rhomb-pendulum #romb-board.romb-phases-only > .romb-assembly-field {
+      grid-area:1 / 1; visibility:hidden; pointer-events:none;
+    }
+    #rhomb-pendulum #romb-board.romb-phases-only > .romb-assembly-divider { display:none; }
+    #rhomb-pendulum #romb-board.romb-phases-only > #romb-comparison {
+      grid-area:1 / 1; position:relative; z-index:1; width:100%; height:100%; max-height:none;
+      min-width:0; min-height:0; overflow:auto; contain:none; border:0;
+    }
+    #rhomb-pendulum .romb-phases-only #romb-phase-panel { display:block; width:max-content; min-width:100%; }
+    #rhomb-pendulum .romb-phases-only #romb-phase-panel > summary { display:none; }
+    #rhomb-pendulum .romb-phases-only #romb-phase-panel > header {
+      display:flex; align-items:center; gap:8px; position:sticky; top:0; left:0;
+      width:max-content; min-width:0; z-index:1; background:var(--gz-bg);
+    }
+    #rhomb-pendulum .romb-phases-only #romb-phase-list {
+      display:grid; grid-template-columns:repeat(var(--phase-columns,2),max-content);
+      grid-template-rows:none; justify-content:start; align-items:start; gap:3px 8px;
+      width:max-content; min-width:100%;
+    }
+    #rhomb-pendulum .romb-phases-only .romb-phase-list figure { width:max-content; min-width:0; }
+    #rhomb-pendulum .romb-phases-only .romb-phase-viewport { flex:none; overflow:visible; }
+    #rhomb-pendulum .romb-phases-only .romb-phase-image { flex:none; }
+    #rhomb-pendulum .romb-phases-only .romb-phase-image canvas {
+      display:block; position:absolute; max-width:none; max-height:none; image-rendering:pixelated;
+    }
+    #rhomb-pendulum .romb-phases-only .romb-phase-list > figure > canvas { max-width:none; max-height:none; }
 
     .romb-hub-scene #romb-overview { inset:auto max(8px,env(safe-area-inset-right)) 56px auto; }
     .romb-hub-scene #romb-overview-map:not([data-positioned], :has(#romb-overview-window[data-dragging])) { position:relative; top:auto; margin-block:0; }
@@ -1656,7 +1704,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=222">Инструкция</a>
+      <a href="romb-instruction.html?v=223">Инструкция</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -1665,7 +1713,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.300</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.301</small></h1>
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2130,11 +2178,6 @@
             <input id="romb-side-bit-one" type="hidden" value="#e1f2ec">
           </details>
         </div>
-        <button type="button" class="gz-hx" id="romb-frame-info-toggle" aria-pressed="false" aria-controls="romb-frame"
-          title="Показать или скрыть сведения о кадре, вершинах, размере поля и масштабе"><span class="gz-nm">Сведения</span></button>
-        <button type="button" class="gz-hx" id="romb-statistics-toggle" data-user-label
-          aria-pressed="false" aria-controls="romb-statistics" aria-label="Статистика кадра"
-          title="Открыть окно с балансом битов и размерами текущего поля"><span class="gz-nm">Статистика</span></button>
         <div id="romb-field-background" class="gz-hx gz-pair gz-split romb-step-pair romb-exclusive-pair" role="group" aria-label="Фон поля">
           <button type="button" class="gz-half gz-h0" data-romb-background="white" aria-pressed="false" aria-controls="romb-board"
             title="Белый фон поля. Повторное нажатие возвращает исходный фон." aria-label="Белый фон поля">
@@ -2148,24 +2191,6 @@
       </div>
       <div class="romb-control-group romb-zoom-group" data-romb-group="zoom" role="group" aria-label="Масштаб поля">
         <div class="romb-group-title" data-icon="−">Масштаб</div>
-        <div class="gz-hx gz-pair romb-zoom-switch" role="group" aria-label="Режим масштаба">
-          <button type="button" class="gz-half" id="romb-exact" aria-pressed="true"
-            title="Установить масштаб 1/1 и включить ограничение уменьшения" aria-label="Масштаб один к одному">1/1</button>
-          <button type="button" class="gz-half" id="romb-reduced-zoom" aria-pressed="false"
-            title="Разрешить масштаб меньше 1/1 и сравнение под полем" aria-label="Разрешить масштаб меньше 1/1">&lt;1/1</button>
-          <button type="button" class="gz-half" id="romb-plain-zoom" aria-pressed="false" aria-label="Уменьшить текущее поле без сравнения"
-            title="Уменьшить текущее поле на один шаг, в том числе ниже 1/1. Масштаб указан красным.">−</button>
-          <button type="button" class="gz-half" id="romb-fixed-exact-zoom" aria-pressed="false" aria-label="Зафиксировать масштаб один к одному"
-            title="Фиксировать 1/1: один бит на один физический пиксель. Колесо, щипок, подгонка и команды масштаба сохраняют 1/1. Повторное нажатие снимает фиксацию; масштаб остаётся 1/1.">Фиксъ</button>
-        </div>
-        <button type="button" class="gz-hx" id="romb-overview-toggle" aria-pressed="true" aria-controls="romb-overview"
-          title="Показывать справа уменьшенную копию всего поля" aria-label="Показывать справа уменьшенную копию всего поля">
-          <span class="gz-ic" aria-hidden="true">▥</span><span class="gz-nm">Миниатюра</span>
-        </button>
-        <button type="button" class="gz-hx" id="romb-bit-digits" aria-pressed="false" aria-controls="romb-field"
-          title="Показывать 1 и 0 в ячейках при масштабе от 8/1" aria-label="Цифры 1 и 0 на битах">
-          <span class="gz-nm">Цифры 1 / 0</span>
-        </button>
         <button type="button" class="gz-hx" id="romb-square" aria-pressed="false" title="Повернуть поле на 45° влево. Вершина ромба станет верхним левым углом квадрата." aria-label="Повернуть ромб в квадрат">
           <span class="gz-ic" aria-hidden="true">□</span><span class="gz-nm">Квадрат</span>
         </button>
@@ -2616,12 +2641,28 @@
         <path id="romb-view-frame" d="M22 1 43 22 22 43 1 22Z M22 5 39 22 22 39 5 22Z"/>
       </defs></svg>
       <output id="romb-zoom-readout" aria-live="off" aria-label="Текущий масштаб">1/1</output>
+      <div class="romb-view-buttons" role="group" aria-label="Масштаб, Дзен и сведения">
       <button type="button" class="romb-view-mode" id="romb-zoom-in" data-romb-zoom="2" aria-controls="romb-field" aria-describedby="romb-zoom-readout"
         title="Увеличить масштаб на один шаг" aria-label="Увеличить масштаб на один шаг"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">+</span></button>
       <button type="button" class="romb-view-mode" id="romb-zen" aria-pressed="false" aria-controls="romb-board"
         title="Открыть Дзен с кнопками" aria-label="Режим Дзен" aria-description="Открыть Дзен с кнопками"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">Дзнъ</span></button>
       <button type="button" class="romb-view-mode" id="romb-zoom-out" data-romb-zoom="0.5" aria-controls="romb-field" aria-describedby="romb-zoom-readout"
         title="Уменьшить масштаб на один шаг" aria-label="Уменьшить масштаб на один шаг"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">−</span></button>
+      <button type="button" class="romb-view-mode" id="romb-exact" aria-pressed="true" aria-controls="romb-field"
+        title="Установить масштаб 1/1 и включить ограничение уменьшения" aria-label="Масштаб один к одному"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">1/1</span></button>
+      <button type="button" class="romb-view-mode" id="romb-reduced-zoom" aria-pressed="false" aria-controls="romb-comparison"
+        title="При уменьшении показывать только фазы в натуральном размере. Ctrl + колесо меняет шаг выборки." aria-label="Показывать только фазы при уменьшении"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">&lt;1/1</span></button>
+      <button type="button" class="romb-view-mode" id="romb-plain-zoom" aria-pressed="false" aria-controls="romb-field" aria-label="Уменьшить текущее поле без фаз"
+        title="Уменьшить текущее поле на один шаг, в том числе ниже 1/1. Масштаб указан красным."><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">−</span></button>
+      <button type="button" class="romb-view-mode" id="romb-fixed-exact-zoom" aria-pressed="false" aria-controls="romb-field" aria-label="Зафиксировать масштаб один к одному"
+        title="Фиксировать 1/1: один бит на один физический пиксель. Повторное нажатие снимает фиксацию."><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">Фиксъ</span></button>
+      <button type="button" class="romb-view-mode" id="romb-overview-toggle" aria-pressed="true" aria-controls="romb-overview"
+        title="Показывать справа уменьшенную копию всего поля" aria-label="Миниатюра всего поля"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">▥</span></button>
+      <button type="button" class="romb-view-mode" id="romb-bit-digits" aria-pressed="false" aria-controls="romb-field"
+        title="Показывать 1 и 0 в ячейках при масштабе от 8/1" aria-label="Цифры 1 и 0 на битах"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">1/0</span></button>
+      <button type="button" class="romb-view-mode" id="romb-statistics-toggle" aria-pressed="false" aria-controls="romb-frame romb-statistics"
+        title="Показать или скрыть сведения о кадре и статистику битов" aria-label="Сведения и статистика кадра"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">?</span></button>
+      </div>
     </div>
     <p id="romb-announcement" class="romb-announcement" aria-live="polite"></p>
     <div class="romb-frame-control" id="romb-frame-control">
@@ -2720,7 +2761,7 @@
       <div class="romb-assembly-field" id="romb-assembly-field" hidden>
         <canvas id="romb-assembly-canvas" tabindex="0" role="img" aria-label="Поле сборки" aria-describedby="romb-zoom-help"></canvas>
       </div>
-      <div class="romb-comparison" id="romb-comparison" hidden>
+      <div class="romb-comparison" id="romb-comparison" tabindex="0" aria-label="Фазы в натуральном размере. Прокрутка перемещает сетку, Ctrl с колесом меняет шаг выборки." hidden>
         <details class="romb-samples romb-disclosure" id="romb-average-panel">
           <summary>Средний цвет</summary>
           <canvas id="romb-average" role="img" aria-label="Средний цвет блоков видимой части поля"></canvas>
@@ -2729,9 +2770,9 @@
           <summary>Все фазы</summary>
           <header><span>Фаз <span id="romb-phase-count"></span></span>
             <button type="button" class="gz-hx" id="romb-phase-size" aria-pressed="false" aria-controls="romb-phase-list"
-              aria-label="Показывать все фазы в размере оригинала 1/1"
-              title="Сразу увеличить все фазы до размера оригинала 1/1. Повторное нажатие возвращает малый масштаб." hidden>
-              <span class="gz-nm">Фазы 1/1</span>
+              aria-label="Увеличить пиксели фаз целыми квадратами"
+              title="Один отсчёт фазы равен одному физическому пикселю. Нажмите для увеличения целыми квадратами; повтор вернёт 1×1." hidden>
+              <span class="gz-nm">1×1</span>
             </button>
             <label id="romb-phase-pages" hidden>Стр. <input id="romb-phase-page" type="number" min="1" step="1" value="1"></label>
           </header>
@@ -2799,7 +2840,7 @@
       </div>
     </div>
     <noscript><p>Для построения поля нужен JavaScript.</p></noscript>
-    <p id="romb-zoom-help" class="hint">Двойной щелчок запускает и приостанавливает анимацию. По умолчанию уменьшение основного поля останавливается на 1/1. Секция «&lt;1/1» показывает малые фазы рядом с оригиналом. Кнопка «Фазы 1/1» сразу увеличивает их до размера оригинала, повторное нажатие возвращает малый масштаб. Секция «−» уменьшает само поле на один шаг и показывает масштаб красным. Координаты фаз отсчитываются от нуля. Над полем колесо меняет масштаб в центральной полосе под пультом. По бокам оно прокручивает страницу. В Дзене колесо меняет масштаб по всей ширине поля. Увеличенное поле можно перетаскивать. С клавиатуры работают +, −, 1 для масштаба 1/1 и 0 для вписывания. Q открывает Дзен без кнопок, Esc возвращает меню. Нажатие колёсика переключает виды по циклу от Дзена с кнопками через Дзен без кнопок к обычному виду.</p>
+    <p id="romb-zoom-help" class="hint">Двойной щелчок запускает и приостанавливает анимацию. По умолчанию уменьшение основного поля останавливается на 1/1. В режиме «&lt;1/1» при уменьшении видны только фазы: один отсчёт — один физический пиксель, без уменьшения самих фаз. Кнопка «1×1» увеличивает пиксели целыми квадратами 2×2, 3×3 и далее; повтор возвращает натуральный размер. Прокручивайте сетку, если фазы не помещаются; Ctrl с колесом меняет шаг выборки. Отдельный режим «−» уменьшает само поле и показывает масштаб красным. Режимы масштаба, миниатюра, цифры 1/0 и общая кнопка сведений «?» находятся справа, под «−». Координаты фаз отсчитываются от нуля. Над обычным полем колесо меняет масштаб в центральной полосе под пультом. По бокам оно прокручивает страницу. В Дзене колесо меняет масштаб по всей ширине обычного поля. Увеличенное поле можно перетаскивать. С клавиатуры работают +, −, 1 для масштаба 1/1 и 0 для вписывания. Q открывает Дзен без кнопок, Esc возвращает меню. Нажатие колёсика переключает виды по циклу от Дзена с кнопками через Дзен без кнопок к обычному виду.</p>
     <div class="legend" aria-label="Цвета поля">
       <span><i class="one" aria-hidden="true"></i>1</span>
       <span><i class="zero" aria-hidden="true"></i>0</span>
