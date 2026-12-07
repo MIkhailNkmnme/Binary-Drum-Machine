@@ -1,4 +1,4 @@
-"""v0.001: archive the approved MP4 in R2; verify the public SHA-256."""
+"""v0.002: archive the approved MP4 in R2; verify the public SHA-256."""
 import argparse
 import hashlib
 import json
@@ -6,7 +6,7 @@ import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 import boto3
 from botocore.config import Config
@@ -53,7 +53,8 @@ def main():
     print('Verifying public bytes', flush=True)
     public_hash = hashlib.sha256()
     public_size = 0
-    with urlopen(url, timeout=120) as response:
+    request = Request(url, headers={'User-Agent': 'ZerkaliusVideoArchive/1.0', 'Cache-Control': 'no-cache'})
+    with urlopen(request, timeout=120) as response:
         while block := response.read(4 * 1024 * 1024):
             public_hash.update(block)
             public_size += len(block)
