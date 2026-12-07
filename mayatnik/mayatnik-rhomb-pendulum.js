@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.272 */
+/* Ромбовый Маятник v0.273 */
 (() => {
   "use strict";
 
@@ -101,6 +101,8 @@
     rightPhaseColumn.firstElementChild, leftPhaseColumn.lastElementChild, rightPhaseColumn.lastElementChild] : [];
   let phaseFullSize = false;
   let phaseFactor = 0, phaseKey = "", phaseTiles = [], averageTile;
+  let samplePhaseFactor = 0;
+  let videoPresetDefaults;
   let phaseDialog, phaseViewerCanvas, phaseViewerTitle, phaseViewerTile, phaseReturnButton;
   const frameLabel = byId("romb-frame");
   const framePrefix = byId("romb-frame-prefix");
@@ -514,19 +516,22 @@
 
   function updateSpeed() {
     const speedStep = speed.valueAsNumber;
+    const unlimited = speedStep === 117;
+    root.classList.toggle("romb-speed-unlimited", unlimited);
     const position = speedStep / 50 - 1;
     // Keep existing slider settings; the extra 16 positions count down to zero.
-    delay = speedStep > 100 ? 16 - (speedStep - 100)
+    delay = speedStep > 100 ? Math.max(0, 16 - (speedStep - 100))
       : Math.round(115 * (position <= 0 ? 16 ** -position : (16 / 115) ** position));
     const delayText = delay + " миллисекунд между шагами";
     if (hubScene || mainTab) {
-      const rate = delay > 0 ? (1000 / delay).toLocaleString("ru-RU", {maximumFractionDigits: 1}) : "макс.";
+      const rate = unlimited ? "макс." : delay > 0 ? (1000 / delay).toLocaleString("ru-RU", {maximumFractionDigits: 1}) : "экран";
       speedValue.textContent = rate;
-      speed.title = delay > 0 ? "Около " + rate + " кадр/с" : "Максимальная скорость";
+      speed.title = unlimited ? "Неограниченная скорость · последовательный расчёт без задержки"
+        : delay > 0 ? "Около " + rate + " кадр/с" : "Один шаг на обновление экрана · 0 мс";
       speed.setAttribute("aria-valuetext", speed.title + " · " + delayText);
     } else {
-      speedValue.textContent = formatter.format(delay) + " мс";
-      speed.setAttribute("aria-valuetext", delayText);
+      speedValue.textContent = unlimited ? "макс." : formatter.format(delay) + " мс";
+      speed.setAttribute("aria-valuetext", unlimited ? "Неограниченная скорость" : delayText);
     }
     positionSpeedLabel();
   }
@@ -586,7 +591,9 @@
   function positionSpeedLabel() {
     if (!speedDecoration) return;
     const width = speed.clientWidth, labelWidth = speedValue.offsetWidth;
-    const progress = 100 * (speed.valueAsNumber - Number(speed.min)) / Math.max(1, Number(speed.max) - Number(speed.min));
+    const nativeProgress = 100 * (speed.valueAsNumber - Number(speed.min)) / Math.max(1, Number(speed.max) - Number(speed.min));
+    const progress = Number(speed.max) === 117 ? speed.valueAsNumber === 117 ? 100 : 92 * speed.valueAsNumber / 116 : nativeProgress;
+    speed.style.setProperty("--speed-thumb-shift", ((progress - nativeProgress) * Math.max(0, width - hubSliderThumbWidth) / 100) + "px");
     const thumb = syncSliderOutline(speedDecoration, width, progress);
     speedDecoration.track.style.setProperty("--speed-progress", progress + "%");
     const gap = hubSliderThumbHalf + hubSliderLabelGap;
@@ -804,6 +811,8 @@
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
     zoomMode = saved.fixedExactZoom === true ? "locked" : saved.plainReducedZoom === true ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
     phaseFullSize = saved.phaseFullSize === true;
+    samplePhaseFactor = Number.isSafeInteger(saved.samplePhaseFactor) && saved.samplePhaseFactor >= 2 && saved.samplePhaseFactor <= 64
+      ? saved.samplePhaseFactor : 0;
     fieldBackground = saved.fieldBackground === "white" || saved.fieldBackground === "black"
       ? saved.fieldBackground : "default";
     showOverview = saved.showOverview !== false;
@@ -859,7 +868,7 @@
       selectedAssembly, showAssemblyOnly, sideAssemblyColumn, showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
-      allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize,
+      allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
       showOverview, showStatistics, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
@@ -878,6 +887,79 @@
       return;
     }
     try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch { /* Optional preferences. */ }
+  }
+
+  function mountVideoPresets() {
+    const group = byId("romb-video-presets");
+    if (!group) return;
+    if (hubFour || hubTriangleFeed || assemblyFormat || inline) {
+      group.remove();
+      return;
+    }
+    const presets = window.MayatnikRhombVideoPresets;
+    if (!Array.isArray(presets)) return;
+    const buttons = [];
+    // Merge nested preferences against fresh engine defaults, never the last scene.
+    const merge = (base, source) => {
+      const result = {...base};
+      for (const [key, value] of Object.entries(source)) {
+        if (["__proto__", "constructor", "prototype"].includes(key)) continue;
+        result[key] = value && typeof value === "object" && !Array.isArray(value)
+          ? merge(base?.[key] ?? {}, value) : value;
+      }
+      return result;
+    };
+    for (const preset of presets) {
+      if (!preset?.scene?.settings || typeof preset.name !== "string") continue;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "gz-hx";
+      button.dataset.videoPreset = preset.id;
+      button.title = preset.name + (preset.description ? " · " + preset.description : "");
+      button.setAttribute("aria-label", "Применить заготовку: " + button.title);
+      const icon = document.createElement("span"), label = document.createElement("span");
+      icon.className = "gz-ic"; icon.setAttribute("aria-hidden", "true"); icon.textContent = "▶";
+      label.className = "gz-nm"; label.textContent = preset.shortName || preset.name;
+      button.append(icon, label);
+      button.addEventListener("click", async () => {
+        buttons.forEach(item => { item.disabled = true; });
+        try {
+          const source = JSON.parse(JSON.stringify(preset.scene));
+          const settings = merge(JSON.parse(JSON.stringify(videoPresetDefaults)), source.settings);
+          // Keep the existing legacy migrations before restoring current controls.
+          if (!Object.hasOwn(source.settings, "buildMode") && Object.hasOwn(source.settings, "buildAnd")) {
+            settings.buildMode = source.settings.buildAnd ? "and" : "xor";
+          }
+          for (const [axis, key] of [["x", "horizontalMotion"], ["y", "verticalMotion"]]) {
+            if (source.settings[key] === "outward" && source.settings.halves?.[axis] === undefined) settings.halves[axis] = "apart";
+          }
+          const routes = source.routes ?? ["wrap", "wrapY", "reverseAtContact", "bounceAtContact", "bounceInsideAtContact"]
+            .map(key => [[0, settings[key] === true]]);
+          const scene = validateSharedScene({version:2, settings, frame:source.frame ?? 0, lap:0, routes, phase:source.phase});
+          stop();
+          resumeHubScene = false;
+          if (recording) recording.cancelled = true;
+          liveRecorder?.stop();
+          // Let the existing recording finalizers release their canvases first.
+          while (recording || liveRecorder?.active) await new Promise(resolve => setTimeout(resolve, 25));
+          liveRecorder?.dismiss();
+          stop();
+          resumeHubScene = false;
+          restore(scene.settings);
+          reset(scene, false);
+          save();
+          if (mainTab) saveReloadScene();
+          showShareStatus("Заготовка: " + preset.name);
+        } catch (error) {
+          showShareStatus("Заготовка не открыта · " + (error.message || String(error)));
+        } finally {
+          buttons.forEach(item => { item.disabled = false; });
+        }
+      });
+      buttons.push(button);
+      group.append(button);
+    }
+    group.hidden = false;
   }
 
   function fractalActive() {
@@ -5141,7 +5223,7 @@
       restoreSharedView(shared);
       pendingSharedView = null;
     }
-    const selectedScale = selectedFieldScale(bounds);
+    const selectedScale = samplePhaseFactor && canCompareScale() ? 1 / samplePhaseFactor : selectedFieldScale(bounds);
     const compare = selectedScale < 1 && canCompareScale();
     const aroundAssembly = false;
     if (comparison) comparison.hidden = !compare;
@@ -5536,7 +5618,7 @@
       offset = (offset + steps % 12) % 12;
       // Clip the PARAMETER interval before iterating. A contour billions of
       // pixels away must cost only its visible span; its skipped prefix still
-      // determines the RGB/BW phase. Two pixels cover rounding and thickness.
+      // determines the RGB/BW phase. The margin covers endpoint rounding.
       let from = 0, to = 1;
       for (const [start, delta, limit] of [[a[0],dx,width],[a[1],dy,height]]) {
         if (!delta) {
@@ -5551,15 +5633,13 @@
       const first = Math.max(0, Math.ceil(from * steps) - 1);
       const endpoint = !closed && edge === edges - 1 ? steps : steps - 1;
       const last = Math.min(endpoint, Math.floor(to * steps) + 1);
-      const horizontal = Math.abs(dx) >= Math.abs(dy);
       for (let at = first; at <= last; at++) {
         const x = Math.round(a[0] + dx * (at / steps)), y = Math.round(a[1] + dy * (at / steps));
-        const ordinal = (edgeOffset + at % 12) % 12, thick = ordinal % 2 === 0;
+        const ordinal = (edgeOffset + at % 12) % 12, colored = ordinal % 2 === 0;
         const run = Math.floor(ordinal / 2);
-        const w = horizontal ? 1 : thick ? 2 : 1, h = horizontal && thick ? 2 : 1;
-        if (x >= width || y >= height || x + w <= 0 || y + h <= 0) continue;
-        context.fillStyle = thick ? rgb[(run + phase) % 3] : mono[(run + phase) % 2];
-        context.fillRect(x,y,w,h);
+        if (x < 0 || y < 0 || x >= width || y >= height) continue;
+        context.fillStyle = colored ? rgb[(run + phase) % 3] : mono[(run + phase) % 2];
+        context.fillRect(x,y,1,1);
       }
     }
     context.restore();
@@ -9021,6 +9101,7 @@
     updateStrobe(now);
     if (layerWaiting) return;
     const committingLayers = layerCommit;
+    const continuingStep = pending !== 0;
     layerCommit = false;
     if (committingLayers) nextBatchAt = now + delay;
     const readyForStep = !committingLayers && !pending && (queuedSearchStep !== null || (playing && now >= nextBatchAt));
@@ -9043,6 +9124,12 @@
       const deadline = performance.now() + 10;
       const reversing = pending < 0;
       const boundary = reversing ? 0 : maxFrame;
+      // Only the new detent batches complete playback steps. Search, recording,
+      // reverse playback and synchronized Hub layers retain their paint barriers.
+      const unlimitedBatch = speed.valueAsNumber === 117 && playing && !continuingStep && !reversing && seekTarget === null &&
+        !adjacentLoop && !queuedSearchStep && !sequenceSearch?.waitsForFrames() &&
+        !recording && !liveRecorder?.active && !hubFour && !hubTriangleFeed &&
+        !(hubScene && (hubLayers.triangle.enabled || hubLayers.compare.enabled));
       do {
         if (reversing) {
           retreatHubFrame();
@@ -9060,6 +9147,9 @@
             }
             stop();
           }
+        }
+        if (!pending && unlimitedBatch && playing && frame !== boundary && performance.now() < deadline) {
+          pending = stepCount();
         }
       } while (pending && frame !== boundary && performance.now() < deadline);
       if (!pending) {
@@ -9199,7 +9289,14 @@
     const mainView = element === canvas || fieldCopy;
     const canEditCrop = () => !fieldCopy && canEditGifCrop(camera);
     let drag;
+    function releaseSamplePhase() {
+      if (!mainView || !samplePhaseFactor) return;
+      camera.scale = 1 / samplePhaseFactor;
+      samplePhaseFactor = 0;
+      save();
+    }
     function zoomTo(physicalScale, px = 0, py = 0, anchorPointer = false) {
+      releaseSamplePhase();
       const rect = element.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const box = bounds();
@@ -9217,6 +9314,7 @@
     }
 
     function zoomBy(factor, px = 0, py = 0, anchorPointer = false) {
+      releaseSamplePhase();
       const box = bounds();
       const fitScale = fittedPixelScale(mainView && phaseList ? fieldFitRect() : element.getBoundingClientRect(), camera, box);
       const current = camera.scale ?? fitScale;
@@ -9232,6 +9330,7 @@
     }
 
     function fitView() {
+      releaseSamplePhase();
       fitCamera();
       redraw();
     }
@@ -9626,18 +9725,21 @@
   });
   byId("romb-reset").addEventListener("click", () => reset());
   exactZoomButton?.addEventListener("click", () => {
+    samplePhaseFactor = 0;
     zoomMode = "fixed";
     syncEdgeButtons();
     save();
     zoomTo(1);
   });
   reducedZoomButton?.addEventListener("click", () => {
+    samplePhaseFactor = 0;
     zoomMode = "compare";
     syncEdgeButtons();
     save();
     redraw();
   });
   plainZoomButton?.addEventListener("click", () => {
+    samplePhaseFactor = 0;
     const selected = selectedFieldScale(projectedBounds());
     view.scale = canCompareScale() ? Math.max(1, selected) : selected;
     zoomMode = "plain";
@@ -9646,6 +9748,7 @@
     redraw();
   });
   fixedExactZoomButton?.addEventListener("click", () => {
+    samplePhaseFactor = 0;
     zoomMode = zoomMode === "locked" ? "fixed" : "locked";
     zoomTo(1);
     // Also keep 1/1 if the canvas is temporarily hidden and zoomTo cannot run.
@@ -10167,7 +10270,7 @@
   });
   for (const [key, button] of Object.entries(edgeButtons)) {
     if (!button) continue;
-    button.addEventListener("click", () => {
+    button.addEventListener("click", event => {
       options[key] = !optionEnabled(key);
       if (key === "counterStep") {
         save();
@@ -10193,9 +10296,16 @@
       if (key === "joinLeft" || key === "joinRight") updateViewBounds();
       if (key === "markRepeats" || key === "patternTransitions") patternMarks = null;
       syncEdgeButtons();
+      if (["bounceAtContact", "bounceInsideAtContact"].includes(key)) {
+        if (event.detail > 0 && button.getAttribute("aria-pressed") === "false") button.dataset.pointerOff = "";
+        else delete button.dataset.pointerOff;
+      }
       save();
       redraw();
     });
+    if (["bounceAtContact", "bounceInsideAtContact"].includes(key)) {
+      for (const type of ["pointerleave", "pointercancel", "keydown"]) button.addEventListener(type, () => { delete button.dataset.pointerOff; });
+    }
   }
   if (patternArea) bindNativePickerPause(patternArea);
   bindNativePickerPause(combineMode);
@@ -10449,6 +10559,38 @@
     if (playing && !pending) nextBatchAt = performance.now() + delay;
   });
   speed.addEventListener("change", save);
+  // The old maximum has its own landing; the final zone snaps to unlimited.
+  // Numeric values and native keyboard increments remain 0…117.
+  let speedPointer = null;
+  const moveSpeedPointer = event => {
+    const rect = speed.getBoundingClientRect();
+    if (!rect.width) return;
+    const x = (event.clientX - rect.left) * speed.clientWidth / rect.width;
+    const position = clamp((x - hubSliderThumbHalf) / Math.max(1, speed.clientWidth - hubSliderThumbWidth), 0, 1);
+    const value = position >= 0.96 ? 117 : Math.round(Math.min(1, position / 0.92) * 116);
+    if (speed.valueAsNumber === value) return;
+    speed.value = String(value);
+    speed.dispatchEvent(new Event("input", {bubbles:true}));
+  };
+  speed.addEventListener("pointerdown", event => {
+    if (Number(speed.max) !== 117 || event.button !== 0) return;
+    event.preventDefault();
+    speedPointer = event.pointerId;
+    speed.focus({preventScroll:true});
+    speed.setPointerCapture(event.pointerId);
+    moveSpeedPointer(event);
+  });
+  speed.addEventListener("pointermove", event => {
+    if (event.pointerId === speedPointer) moveSpeedPointer(event);
+  });
+  for (const type of ["pointerup", "pointercancel"]) speed.addEventListener(type, event => {
+    if (event.pointerId !== speedPointer) return;
+    if (type === "pointerup") moveSpeedPointer(event);
+    speedPointer = null;
+    if (speed.hasPointerCapture(event.pointerId)) speed.releasePointerCapture(event.pointerId);
+    speed.dispatchEvent(new Event("change", {bubbles:true}));
+  });
+  if (Number(speed.max) === 117) speed.style.touchAction = "none";
   for (const control of [combineMode, flipSecond]) control.addEventListener("change", () => {
     save();
     redraw();
@@ -10456,6 +10598,7 @@
 
   let sharedScene;
   if (assemblyFormat) {
+    byId("romb-video-presets")?.remove();
     mountAssembly();
     return;
   }
@@ -10480,6 +10623,9 @@
       save(); redraw();
     }
   });
+
+  videoPresetDefaults = JSON.parse(JSON.stringify(currentSettings()));
+  mountVideoPresets();
 
   if (hubFour) {
     document.documentElement.classList.add("romb-hub-four");
@@ -11058,6 +11204,8 @@
       liveInsetBounds(); syncEdgeButtons(); syncVideoFormatControls(); save(); redraw();
     });
     groups.append(byId("romb-axis-search-controls"),byId("romb-sequence-controls"),byId("romb-strobe-group"), fractalGroup, recordingGroup);
+    const presetsGroup = byId("romb-video-presets");
+    if (presetsGroup) groups.append(presetsGroup);
     mountSelectPicker(groups, '[data-romb-picker="romb-sequence-mode"]', byId("romb-sequence-mode"), "Направление поиска");
     if (hasFrameLibrary) groups.append(frameLibraryControls);
     const shareGroup = hasFrameLibrary ? frameLibraryControls : groups.querySelector('[data-romb-group="view"]');

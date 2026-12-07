@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.317</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.318</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -44,7 +44,8 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=004"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=317"></script>
+  <script defer src="mayatnik-rhomb-video-presets.js?v=001"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=318"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -227,6 +228,9 @@
     .romb-pendulum-route-group { --romb-group-color: #efbd83; }
     .romb-fractal-group { --romb-group-color: #78d9c7; }
     .romb-assembly-group { --romb-group-color: #a8d7ee; }
+    .romb-presets-group { --romb-group-color: #8ddbc5; }
+    #romb-video-presets .romb-group-content { max-height:max(120px,calc(100dvh - 180px)); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-width:none; }
+    #romb-video-presets .romb-group-content::-webkit-scrollbar { display:none; }
     #romb-assembly-center-options { display:grid; width:var(--gz-w); gap:2px; }
     #romb-assembly-center-options[hidden] { display:none; }
     .romb-zoom-group { --romb-group-color: #41d6bd; }
@@ -361,6 +365,18 @@
     .romb-step-pair .gz-half[aria-pressed="true"] { background: var(--cyan); }
     .romb-step-pair .gz-half[aria-pressed="true"]::before { inset: 2px; }
     .romb-exclusive-pair .gz-half:disabled { opacity: .55; }
+    #romb-bounce-controls > .gz-half { appearance:none; border:0; border-radius:0; isolation:isolate; text-shadow:none; box-shadow:none; }
+    #romb-bounce-controls > .gz-half::before {
+      inset:1px; background:radial-gradient(ellipse at 50% 50%,#10151e 0%,#17202c 42%,#344351 100%)!important;
+      background-size:120px 100%!important;
+    }
+    #romb-bounce-controls > .gz-h0::before { background-position:left center!important; }
+    #romb-bounce-controls > .gz-h1::before { background-position:right center!important; }
+    #romb-bounce-controls > .gz-half:enabled:is(:hover,:focus-visible) { background:var(--cyan); text-shadow:none; }
+    #romb-bounce-controls > .gz-half[data-pointer-off][aria-pressed="false"]:hover:not(:focus-visible,:active) { background:var(--line); }
+    #romb-bounce-controls > .gz-half:focus-visible::before { inset:1px; }
+    #romb-bounce-controls > .gz-half[aria-pressed="true"]::before { inset:2px; }
+    #romb-bounce-controls > .gz-half:enabled:active::before { inset:3px; }
     #romb-vertex-combined[hidden] { display: none; }
     .gz-pair.gz-split.romb-exclusive-pair:has(> .gz-h0[aria-pressed="true"]) > .gz-h0 {
       clip-path: polygon(0 50%, var(--gz-n) 0, calc(100% - 8px) 0, 100% 100%, var(--gz-n) 100%);
@@ -1586,6 +1602,15 @@
       --slider-thumb-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 28'%3E%3Cpath d='M5 0 10 14 5 28 0 14Z' fill='%2388db72'/%3E%3Cpath d='M5 9 10 14 5 19 0 14Z' fill='%230d2530' stroke='%23efffff' stroke-width='.7'/%3E%3C/svg%3E");
       --slider-zone-fill:rgba(136,219,114,.32);
     }
+    .romb-speed-unlimited .romb-frame-speed .value-control {
+      --cyan:#ff76cd;
+      --slider-thumb-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 28'%3E%3Cpath d='M5 0 10 14 5 28 0 14Z' fill='%23ff76cd'/%3E%3Cpath d='M5 9 10 14 5 19 0 14Z' fill='%2335192f' stroke='%23ffffff' stroke-width='.7'/%3E%3C/svg%3E");
+      --slider-zone-fill:rgba(255,118,205,.4);
+    }
+    .romb-speed-unlimited .romb-frame-speed .romb-slider-edge { stroke:#ff76cd; }
+    .romb-speed-unlimited #romb-speed-value { color:#ff76cd; }
+    #romb-speed::-webkit-slider-thumb { transform:translateX(var(--speed-thumb-shift,0px))!important; }
+    #romb-speed::-moz-range-thumb { transform:translateX(var(--speed-thumb-shift,0px))!important; }
     .romb-shared-transport .romb-slider-track {
       --slider-thumb-half:calc(var(--slider-thumb-width) / 2);
       --slider-thumb-x:var(--slider-thumb-half);
@@ -1826,7 +1851,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.317</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.318</small></h1>
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -1839,7 +1864,7 @@
         <button type="button" class="gz-hx" id="romb-reverse-contact" aria-pressed="false" title="Развернуть обе ветви при последнем касании" aria-label="Разворот при касании">
           <span class="gz-ic" aria-hidden="true">↶</span><span class="gz-nm">Разворот</span>
         </button>
-        <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Отскок от внешних и внутренних сторон рамок">
+        <div class="gz-hx gz-pair gz-split romb-step-pair" id="romb-bounce-controls" role="group" aria-label="Отскок от внешних и внутренних сторон рамок">
           <button type="button" class="gz-half gz-h0" id="romb-bounce-contact" aria-pressed="false" title="Отскок от внешних сторон при сближении: меняет ход и построение узора" aria-label="Отскок от внешних сторон рамок"><span class="gz-nm">Отскок</span></button>
           <button type="button" class="gz-half gz-h1" id="romb-bounce-inside-contact" aria-pressed="false" title="Отскок от внутренних сторон: отражать расходящиеся фигуры перед выходом из перекрытия" aria-label="Отскок от внутренних сторон рамок"><span class="gz-nm">Внутрь</span></button>
         </div>
@@ -2355,6 +2380,9 @@
         </details>
         <p id="romb-area-fill-status" class="progress" role="status" hidden></p>
       </div>
+      <div class="romb-control-group romb-presets-group" data-romb-group="presets" id="romb-video-presets" role="group" aria-label="Заготовки видеосцен">
+        <div class="romb-group-title" data-icon="▣">Заготовки</div>
+      </div>
       <div class="romb-control-group" data-romb-group="live-video" id="romb-live-controls" role="group" aria-label="Живая запись видео с подвижной рамкой">
         <div class="romb-group-title" data-icon="●">Запись</div>
         <button type="button" class="gz-hx" id="romb-record-live" aria-pressed="false"
@@ -2819,7 +2847,7 @@
         </div>
         <label class="romb-setting romb-frame-speed"><span><span id="romb-speed-caption">Скорость</span> · <span id="romb-speed-value">115 мс</span></span>
           <span class="gz-hx value-control">
-            <input id="romb-speed" type="range" min="0" max="116" value="50" aria-label="Скорость анимации">
+            <input id="romb-speed" type="range" min="0" max="117" value="50" aria-label="Скорость анимации">
           </span>
         </label>
       </div>

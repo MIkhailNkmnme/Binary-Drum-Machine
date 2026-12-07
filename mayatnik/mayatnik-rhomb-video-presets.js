@@ -1,0 +1,7854 @@
+// Ромбовый Маятник · видеозаготовки v0.001 · 2026-12-07
+// Источники, адаптации и исключения: tools/mayatnik-journal/romb-video-presets.md
+// Только данные. Применение выполняет текущий движок; камеры не сохраняются.
+window.MayatnikRhombVideoPresets = [
+  {
+    "id": "sierpinski-film",
+    "name": "Кинолента Серпинского",
+    "description": "Ромбомонтаж киноленты Серпинского. Полный цикл 3–4098; поиск и подсветка отключены, как в опубликованном видео.",
+    "source": "https://1001100.online/issledovanie/romb-montage-sierpinski/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 1024,
+        "factor": "fraction",
+        "step": 1,
+        "speed": 116,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "inward",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 2,
+          "denominator": 1,
+          "adjustment": 1
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "adjustment": 0
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#ff0000",
+          "#111814"
+        ],
+        "patternAxisMask": 0,
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternAxisColor": "#65d8e1",
+        "patternFourthColor": "#ff8c80",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 7,
+          "directions": 7
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "all",
+          "inverse": true,
+          "reverse": true,
+          "half": false,
+          "rowReverseMask": false,
+          "skipFirstBit": true,
+          "skipSpaces": false,
+          "dense": false,
+          "everyFrame": true,
+          "rows": [
+            "1",
+            "11",
+            "111",
+            "1000",
+            "10101",
+            "110001",
+            "1001100",
+            "11100000",
+            "111010011",
+            "1000000010",
+            "10010000011",
+            "101001111011",
+            "1010001100000",
+            "10100100110000",
+            "110100011110011",
+            "1100100100110110",
+            "10111011001001111",
+            "110000100000001101",
+            "1010111010010011111",
+            "11010010110001010101",
+            "110111010010100110100",
+            "1011011110010000001111",
+            "10101010110111001010010",
+            "110111000010101000000100",
+            "1111110100101111011100101",
+            "11010000000011001001101110",
+            "110101011000011100001110101",
+            "1101100100010110110011101000",
+            "10111111000100101010100011110",
+            "111101100101001100110101100100",
+            "1111101010011111110011101000111",
+            "10111000011000101010011000101110",
+            "110101001011011001010100011011000",
+            "1101001010011001011001000100011101",
+            "10010101110110100100001000101110000",
+            "100111011110100000100000101001111100",
+            "1011101010111011101010110101010010011",
+            "10001000111000001011111010110011010000",
+            "100101101011111100000110000001111101001",
+            "1110100110101110010010010011001111010110",
+            "10101001110000110100110101100110001011011",
+            "101010001000100001110001011000110110001111",
+            "1101011110100111011001001111100010110010001",
+            "11100000001010110011010110100011010110001111",
+            "100100010111111001010000101000011110000000101",
+            "1011101100000110000011100010001101010101000100",
+            "11011001101011000010000101101010011110010111010",
+            "101011011110011011010111110011100011101110011011",
+            "1011101000001011101101011000000010101111101001101",
+            "10001010111101010000111100001011101001001101010100",
+            "111010100000111000010100001101000000000100111010100",
+            "1110111110101110000101100100110010111001111000111100",
+            "11000000001111000100011100100011111100011001001101100",
+            "100011011011111011011011010101101011010001111101000011",
+            "1101010101111100001111110011011011001111110000100010100",
+            "10011101000110001011011000111010110001001111111111011111",
+            "111101011001001011100100100000111100101011101011000011100",
+            "1011000110011101011011100001010010000110001001101000100001",
+            "11101001001011011001011101110000111110010101011010001001111",
+            "111111000000011110100001100000100101001101100111101110111110",
+            "1001111001001011010100011011101000010111101100100100100000110",
+            "11011000111101010101000001111010110110000100011010101111101110",
+            "111110011001110010111101111110110101100110011110110100000001000",
+            "1111011100000101000111110010011110110000100100010001001011010100",
+            "11010100000111000101100010011010100000101101100100110100001100111",
+            "101000001100101110110101110100111100101011010111100011010111101110",
+            "1110011000011111100001000110101110000011001010000101100000110101110",
+            "10111110101110110011100101000000110011010000111111000001010010010001",
+            "100000001110110000011001001110101111110110010101111000111111000001100",
+            "1101001001101110000100101101100100001100011010011011000100111011110001"
+          ]
+        },
+        "adjacentFillColor": "#000000",
+        "apexPaintColor": "#f5dd00",
+        "apexPaintColorSecond": "#00bfff",
+        "bitPalette": [
+          "#000000",
+          "#e1f2ec"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 16,
+        "areaFillPalette": "rainbow",
+        "holeCountLimit": 255,
+        "transitionPalette": [
+          "#ff0000",
+          "#111814"
+        ],
+        "patternSkipRows": 2,
+        "transitionLevels": 0,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": true,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "off",
+        "fractalMirrorRule": "copy",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false,
+        "strobeNumerator": 1,
+        "strobeDenominator": 1,
+        "combinedVertexRoute": "cwRhomb",
+        "triangleBeforeClockwiseRhomb": null,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "showOverview": false,
+        "showStatistics": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          3,
+          4098
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": true,
+        "bounceAtContact": false,
+        "markRepeats": false,
+        "patternColors": false,
+        "patternOnly": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "colorHoleCounts": false,
+        "fillHoles": false,
+        "fillBetween": false,
+        "fillBetweenFour": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": true,
+        "patternSideColumns": true,
+        "adjacentFill": false,
+        "apexPaint": false,
+        "apexPaintPrevious": false,
+        "searchAxes": false,
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerRhombBlend": "xor",
+        "cornerTipsDown": false,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 3,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/romb-montage-sierpinski/scene.json",
+          "sha256": "095190993a1c53166ceac6cbea99047ddd7f45db9937963d9b544647d378f257"
+        },
+        {
+          "path": "tools/youtube/romb-montage-sierpinski-2026-12-07/results/render-manifest.json",
+          "sha256": "73ff8d17bb38cfa94b1ae31c5ac6acf784f1fb151d73410c9294af066c882481"
+        }
+      ],
+      "overrides": {
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "step": 1
+      },
+      "videoFrames": [
+        3,
+        4098
+      ],
+      "notes": "Ромбомонтаж киноленты Серпинского. Полный цикл 3–4098; поиск и подсветка отключены, как в опубликованном видео."
+    },
+    "videoUrl": "https://youtu.be/mDDyiNisL-4",
+    "shortName": "Кинолента"
+  },
+  {
+    "id": "hub-rhomb-3968",
+    "name": "Ромб Хаба · 3968",
+    "description": "Сцена Хаба: встречный XOR, перескок и раскраска по сторонам. Начало 1, шаг 4. Сохраняется исходная палитра; геометрия использует современный общий средний ряд.",
+    "source": "https://1001100.online/tools/youtube/hub-rhomb-3968/frames.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 1024,
+        "factor": 2,
+        "step": 4,
+        "speed": 116,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "inward",
+        "heightFactor": 1,
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#ff0000",
+          "#111814"
+        ],
+        "patternSkipRows": 2,
+        "allowReducedZoom": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          1,
+          3968
+        ],
+        "gifCrop": {
+          "enabled": false,
+          "area": {
+            "left": 510,
+            "top": 0,
+            "right": 1528,
+            "bottom": 510
+          }
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "area": null
+        },
+        "wrap": true,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternExcludeTop": true,
+        "patternSideColumns": true,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "buildAnd": false,
+        "singleMiddleRow": true,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 1,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "tools/youtube/hub-rhomb-3968/frames.json",
+          "sha256": "a2a29439ad5a01c7e583f0d313bebc833845bf28ad9d069ce1a04a5356ccf1ff"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        1,
+        3968
+      ],
+      "notes": "Сцена Хаба: встречный XOR, перескок и раскраска по сторонам. Начало 1, шаг 4. Сохраняется исходная палитра; геометрия использует современный общий средний ряд."
+    },
+    "videoUrl": "https://youtu.be/p6DduT6EyPA",
+    "shortName": "Ромб 3968"
+  },
+  {
+    "id": "vertical-1024",
+    "name": "Вертикальный · 1024",
+    "description": "Вертикальный встречный XOR, половины врозь, перескок. Видео начинается на 1024 и выбирает каждый четвёртый проход.",
+    "source": "https://1001100.online/tools/youtube/romb-vertical-1024/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 1024,
+        "factor": 2,
+        "step": 4,
+        "speed": 116,
+        "verticalMotion": "inward",
+        "halves": {
+          "x": "together",
+          "y": "apart"
+        },
+        "horizontalMotion": "off",
+        "heightFactor": 2,
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "inward"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#ff0000",
+          "#111814"
+        ],
+        "patternSkipRows": 2,
+        "allowReducedZoom": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          1024,
+          3968
+        ],
+        "gifCrop": {
+          "enabled": true,
+          "locked": false,
+          "area": {
+            "left": 0,
+            "top": 0,
+            "right": 1023,
+            "bottom": 516
+          }
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null
+        },
+        "wrap": true,
+        "wrapY": true,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": true,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "buildAnd": false,
+        "singleMiddleRow": true,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 1024,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "tools/youtube/romb-vertical-1024/scene.json",
+          "sha256": "e295768558436aed006928d48cce288497dde273a849c8dd83cae807462cf220"
+        },
+        {
+          "path": "tools/youtube/romb-vertical-1024/frames.json",
+          "sha256": "c659686d00b2761919e77ca61a72295b3a1dad5959710538ff98ae5d1cf09a0c"
+        }
+      ],
+      "overrides": {
+        "step": 4
+      },
+      "videoFrames": [
+        1024,
+        3968
+      ],
+      "notes": "Вертикальный встречный XOR, половины врозь, перескок. Видео начинается на 1024 и выбирает каждый четвёртый проход."
+    },
+    "videoUrl": "https://youtu.be/R9zr-kg9gkM",
+    "shortName": "Вертикаль"
+  },
+  {
+    "id": "only-red-white",
+    "name": "Только цвет · красный",
+    "description": "Только цвет: светлые нули и красные единицы, горизонтальный маятник, половины врозь. Кадры 0–561, шаг 2. Версии со звуком и без звука используют одну сцену.",
+    "source": "https://1001100.online/issledovanie/wolfram-nks/romb-1024-only-color-0-561.html",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 1024,
+        "factor": 2,
+        "step": 2,
+        "speed": 22,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "apart",
+          "y": "together"
+        },
+        "horizontalMotion": "pendulum",
+        "heightFactor": 2,
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#e2dada",
+          "#d30d0d"
+        ],
+        "allowReducedZoom": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          0,
+          561
+        ],
+        "gifCrop": {
+          "enabled": true,
+          "area": {
+            "left": 510,
+            "top": 0,
+            "right": 1528,
+            "bottom": 510
+          }
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "area": null
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": true,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": true,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "buildAnd": false,
+        "singleMiddleRow": true,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 0,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            true
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/wolfram-nks/romb-1024-only-color-0-561.html",
+          "sha256": "3fe93fd1222b46b42bf1f941249de1882acef21ae4efc6b4f0b4a765bea3dc2c"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        0,
+        561
+      ],
+      "notes": "Только цвет: светлые нули и красные единицы, горизонтальный маятник, половины врозь. Кадры 0–561, шаг 2. Версии со звуком и без звука используют одну сцену."
+    },
+    "videoUrl": "https://youtu.be/kjnF5nIF_7o",
+    "shortName": "Красный цвет"
+  },
+  {
+    "id": "only-turquoise-amber",
+    "name": "Бирюза и янтарь",
+    "description": "Только цвет: янтарные нули и бирюзовые единицы. Кадры 0–2049, шаг 2; исходная ссылка декодирована из страницы выпуска.",
+    "source": "https://1001100.online/issledovanie/wolfram-nks/romb-1024-only-color-0-561.html",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 1024,
+        "factor": 2,
+        "step": 2,
+        "speed": 22,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "apart",
+          "y": "together"
+        },
+        "horizontalMotion": "pendulum",
+        "heightFactor": 2,
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#ffcb70",
+          "#39d9d0"
+        ],
+        "allowReducedZoom": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          0,
+          2049
+        ],
+        "gifCrop": {
+          "enabled": true,
+          "area": {
+            "left": 510,
+            "top": 0,
+            "right": 1528,
+            "bottom": 510
+          }
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "area": null
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": true,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": true,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "buildAnd": false,
+        "singleMiddleRow": true,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 0,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            true
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/wolfram-nks/romb-1024-only-color-0-561.html",
+          "sha256": "3fe93fd1222b46b42bf1f941249de1882acef21ae4efc6b4f0b4a765bea3dc2c"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        0,
+        2049
+      ],
+      "notes": "Только цвет: янтарные нули и бирюзовые единицы. Кадры 0–2049, шаг 2; исходная ссылка декодирована из страницы выпуска."
+    },
+    "videoUrl": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-1024-0-2049-turquoise-amber/romb-1024-0-2049-turquoise-amber.mp4",
+    "shortName": "Бирюза-янтарь"
+  },
+  {
+    "id": "colored-export-1",
+    "name": "Цветной · переходы 2",
+    "description": "Настройки из TXT владельца и декодированной ссылки экспортированного MOV0–2048. Файл видео тогда не просматривался; точная палитра и переключатели сохранены, публичная YouTube-ссылка не установлена.",
+    "source": "https://1001100.online/tools/youtube/romb-mayatnik-0-2048/colored-export-settings.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 1024,
+        "factor": 2,
+        "step": 1,
+        "speed": 40,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "inward",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#ff0000",
+          "#242926"
+        ],
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternAxisColor": "#0dc7d6",
+        "patternFourthColor": "#ff8c80",
+        "bitPalette": [
+          "#21627e",
+          "#e1f2ec"
+        ],
+        "areaFillThreshold": 128,
+        "areaFillPalette": "mono",
+        "transitionPalette": [
+          "#ada01c",
+          "#121414"
+        ],
+        "patternSkipRows": 1,
+        "transitionLevels": 2,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": false,
+        "showFractalFrames": true,
+        "strobeEnabled": false,
+        "strobeBits": true,
+        "strobePaint": true,
+        "strobeNumerator": 1,
+        "strobeDenominator": 1,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "showOverview": true,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          0,
+          2048
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": true,
+          "locked": false,
+          "area": {
+            "left": 59,
+            "top": -16,
+            "right": 1979,
+            "bottom": 1064
+          },
+          "format": "fhd"
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": true,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": true,
+        "largeAreaFill": true,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": true,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLevel": 1,
+        "fractalFlash": false,
+        "buildAnd": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 0,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "tools/youtube/romb-mayatnik-0-2048/colored-export-settings.json",
+          "sha256": "a17fd092ef1619d1034311fc2e2c805654184d22398c584d0f56ea18546173fe"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        0,
+        2048
+      ],
+      "notes": "Настройки из TXT владельца и декодированной ссылки экспортированного MOV0–2048. Файл видео тогда не просматривался; точная палитра и переключатели сохранены, публичная YouTube-ссылка не установлена."
+    },
+    "shortName": "Переходы 2"
+  },
+  {
+    "id": "colored-export-2",
+    "name": "Цветной · переходы 3",
+    "description": "Настройки из TXT владельца и декодированной ссылки экспортированного MOV0–2048. Файл видео тогда не просматривался; точная палитра и переключатели сохранены, публичная YouTube-ссылка не установлена.",
+    "source": "https://1001100.online/tools/youtube/romb-mayatnik-0-2048/colored-export-settings-2.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 1024,
+        "factor": 2,
+        "step": 1,
+        "speed": 40,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "inward",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#ff0000",
+          "#242926"
+        ],
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternAxisColor": "#ff0000",
+        "patternFourthColor": "#073cfd",
+        "bitPalette": [
+          "#21627e",
+          "#e1f2ec"
+        ],
+        "areaFillThreshold": 128,
+        "areaFillPalette": "mono",
+        "transitionPalette": [
+          "#0f3232",
+          "#0b9494"
+        ],
+        "patternSkipRows": 1,
+        "transitionLevels": 3,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": true,
+        "showFractalFrames": true,
+        "strobeEnabled": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeNumerator": 1,
+        "strobeDenominator": 1,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          0,
+          2048
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": true,
+          "locked": false,
+          "area": {
+            "left": 59,
+            "top": -27,
+            "right": 1979,
+            "bottom": 1053
+          },
+          "format": "fhd"
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": true,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": true,
+        "largeAreaFill": true,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalRhombs": true,
+        "fractalLevel": 1,
+        "fractalFlash": false,
+        "buildAnd": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 0,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "tools/youtube/romb-mayatnik-0-2048/colored-export-settings-2.json",
+          "sha256": "ed62c5deccd76fc1181951d4a33ea4b7884d1b9d6b0146024726b6804f98d877"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        0,
+        2048
+      ],
+      "notes": "Настройки из TXT владельца и декодированной ссылки экспортированного MOV0–2048. Файл видео тогда не просматривался; точная палитра и переключатели сохранены, публичная YouTube-ссылка не установлена."
+    },
+    "shortName": "Переходы 3"
+  },
+  {
+    "id": "colored-export-4",
+    "name": "Цветной XNOR · вертикаль",
+    "description": "Настройки из TXT владельца и декодированной ссылки экспортированного MOV0–2048. Файл видео тогда не просматривался; точная палитра и переключатели сохранены, публичная YouTube-ссылка не установлена.",
+    "source": "https://1001100.online/tools/youtube/romb-mayatnik-0-2048/colored-export-settings-4.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 1024,
+        "factor": 2,
+        "step": 1,
+        "speed": 40,
+        "verticalMotion": "inward",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "off",
+        "heightFactor": 1.5,
+        "widthFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "inward"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "diagonal",
+        "patternPalette": [
+          "#ff0000",
+          "#44423c"
+        ],
+        "patternThirdMode": true,
+        "patternFourthMode": false,
+        "patternAxisColor": "#ff5500",
+        "patternFourthColor": "#ff1800",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 3,
+          "directions": 1
+        },
+        "adjacentFillColor": "#383333",
+        "bitPalette": [
+          "#21627e",
+          "#e1f2ec"
+        ],
+        "areaFillThreshold": 183,
+        "areaFillPalette": "mono",
+        "transitionPalette": [
+          "#ff0000",
+          "#12542e"
+        ],
+        "patternSkipRows": 2,
+        "transitionLevels": 2,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": false,
+        "showFractalFrames": false,
+        "strobeEnabled": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeNumerator": 1,
+        "strobeDenominator": 1,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          0,
+          2048
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": true,
+          "locked": false,
+          "area": {
+            "left": -448,
+            "top": 146,
+            "right": 1472,
+            "bottom": 1226
+          },
+          "format": "fhd"
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": true,
+        "searchAxes": true,
+        "cornerPhases": true,
+        "cornerGrid": false,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xnor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalRhombs": true,
+        "fractalLevel": 2,
+        "fractalFlash": false,
+        "buildAnd": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 0,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "tools/youtube/romb-mayatnik-0-2048/colored-export-settings-4.json",
+          "sha256": "e366322e7d22056ac15981bf9e029a051015c9943f24d811a072f1141c54f74f"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        0,
+        2048
+      ],
+      "notes": "Настройки из TXT владельца и декодированной ссылки экспортированного MOV0–2048. Файл видео тогда не просматривался; точная палитра и переключатели сохранены, публичная YouTube-ссылка не установлена."
+    },
+    "shortName": "Вертикаль XNOR"
+  },
+  {
+    "id": "fractal-level3",
+    "name": "Фрактал · уровень 3",
+    "description": "Фрактальный Маятник уровня 3, 4096 последовательных состояний с 0. Старый strobeEnabled=false сохранён: выбранные каналы стробоскопа не включают его.",
+    "source": "https://1001100.online/tools/youtube/fractal-pendulum-2026-12-01/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 2048,
+        "factor": 2,
+        "step": 1,
+        "speed": 40,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "sync",
+        "heightFactor": 2,
+        "widthFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "sync",
+          "y": "pendulum"
+        },
+        "combination": "off",
+        "flipSecond": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#ff0000",
+          "#36352d"
+        ],
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternAxisColor": "#c3b106",
+        "patternFourthColor": "#ff8c80",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 7,
+          "directions": 7
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "all",
+          "inverse": false,
+          "reverse": false,
+          "half": false,
+          "rowReverseMask": false,
+          "skipSpaces": false,
+          "dense": false,
+          "everyFrame": false,
+          "rows": null
+        },
+        "adjacentFillColor": "#000000",
+        "bitPalette": [
+          "#21627e",
+          "#e1f2ec"
+        ],
+        "areaFillThreshold": 11,
+        "areaFillPalette": "mono",
+        "transitionPalette": [
+          "#a55383",
+          "#ffe184"
+        ],
+        "patternSkipRows": 9,
+        "transitionLevels": 2,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "black",
+        "showVertexFlash": false,
+        "showVertexOutline": false,
+        "showFractalFrames": false,
+        "strobeEnabled": false,
+        "strobeBits": true,
+        "strobePaint": true,
+        "strobeNumerator": 1,
+        "strobeDenominator": 1,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          0,
+          4095
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": false,
+        "searchAxes": false,
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "lower",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": true,
+        "fractalRhombs": true,
+        "fractalLevel": 3,
+        "fractalFlash": false,
+        "buildAnd": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 0,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "tools/youtube/fractal-pendulum-2026-12-01/scene.json",
+          "sha256": "8e48ad4f46a1aceca0ed0a3c306ae77466d2137a518068c5d51bf37debce6b63"
+        },
+        {
+          "path": "tools/youtube/fractal-pendulum-2026-12-01/manifest.json",
+          "sha256": "3c7eb55b48948435c50203a3450048f00a61b646d5716ce4b0c429c28449fcf5"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        0,
+        4095
+      ],
+      "notes": "Фрактальный Маятник уровня 3, 4096 последовательных состояний с 0. Старый strobeEnabled=false сохранён: выбранные каналы стробоскопа не включают его."
+    },
+    "videoUrl": "https://youtu.be/l5vXlTNBIa4",
+    "shortName": "3 · Фрактал"
+  },
+  {
+    "id": "fractal-level8",
+    "name": "Фрактал · уровень 8",
+    "description": "N2048, уровень 8, XOR, обе группы фрактальных фигур. Все состояния 0–9128; скорость нижних 1/1, общий проход выключен по отсутствующим старым параметрам.",
+    "source": "https://1001100.online/tools/youtube/fractal-9128-2026-12-05/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 2048,
+        "factor": 2,
+        "step": 1,
+        "speed": 35,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "inward",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "diagonal",
+        "patternPalette": [
+          "#f5b400",
+          "#111814"
+        ],
+        "patternThirdMode": true,
+        "patternFourthMode": true,
+        "patternAxisColor": "#65d8e1",
+        "patternFourthColor": "#ff8c80",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 7,
+          "directions": 7
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "all",
+          "inverse": false,
+          "reverse": false,
+          "half": false,
+          "rowReverseMask": false,
+          "skipSpaces": false,
+          "dense": false,
+          "everyFrame": false,
+          "rows": null
+        },
+        "adjacentFillColor": "#000000",
+        "bitPalette": [
+          "#21627e",
+          "#e1f2ec"
+        ],
+        "areaFillThreshold": 32,
+        "areaFillPalette": "warm",
+        "transitionPalette": [
+          "#ff0000",
+          "#111814"
+        ],
+        "patternSkipRows": 2,
+        "transitionLevels": 3,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": false,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalMirrorMode": "off",
+        "fractalMirrorRule": "xor",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeNumerator": 1,
+        "strobeDenominator": 1,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": true,
+        "phaseFullSize": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          0,
+          9128
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": true,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": true,
+        "patternTransitions": true,
+        "largeAreaFill": true,
+        "showFrameInfo": false,
+        "patternExcludeTop": true,
+        "patternSideColumns": false,
+        "adjacentFill": false,
+        "searchAxes": false,
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": true,
+        "fractalLower": true,
+        "fractalRhombs": false,
+        "fractalLevel": 8,
+        "buildAnd": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 0,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "tools/youtube/fractal-9128-2026-12-05/scene.json",
+          "sha256": "6ac10d52e33b62d2246874efe4e82c7c5c9253de0a3c4d4342a04278a72457de"
+        },
+        {
+          "path": "tools/youtube/fractal-9128-2026-12-05/render-manifest.json",
+          "sha256": "6f085dae2737a276406c569f30c55e8b186f616d3be8df7cab4b6a3d20ce4c7f"
+        }
+      ],
+      "overrides": {
+        "step": 1
+      },
+      "videoFrames": [
+        0,
+        9128
+      ],
+      "notes": "N2048, уровень 8, XOR, обе группы фрактальных фигур. Все состояния 0–9128; скорость нижних 1/1, общий проход выключен по отсутствующим старым параметрам."
+    },
+    "videoUrl": "https://youtu.be/KN4IB3T5lg4",
+    "shortName": "8 · Фрактал"
+  },
+  {
+    "id": "fractal-three-rhombs",
+    "name": "Три фрактальных ромба",
+    "description": "N1024, уровень 5, расчёт XNOR и каскад; центральный ромб собирается по XOR. Видео выбирало только невспыхнувшие начала состояний при 4/1; для того же вида автоматические вспышки отключены.",
+    "source": "https://1001100.online/tools/youtube/fractal-rhombs-9128-2026-12-05/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 1024,
+        "factor": 2,
+        "step": 1,
+        "speed": 116,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "inward",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "diagonal",
+        "patternPalette": [
+          "#ff0000",
+          "#111814"
+        ],
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternAxisColor": "#65d8e1",
+        "patternFourthColor": "#ff8c80",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 7,
+          "directions": 7
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "all",
+          "inverse": false,
+          "reverse": false,
+          "half": false,
+          "rowReverseMask": false,
+          "skipSpaces": false,
+          "dense": false,
+          "everyFrame": false,
+          "rows": null
+        },
+        "adjacentFillColor": "#000000",
+        "bitPalette": [
+          "#21627e",
+          "#e1f2ec"
+        ],
+        "areaFillThreshold": 32,
+        "areaFillPalette": "rainbow",
+        "transitionPalette": [
+          "#ff0000",
+          "#111814"
+        ],
+        "patternSkipRows": 2,
+        "transitionLevels": 2,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": false,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "fixed",
+        "fractalMirrorRule": "xor",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeNumerator": 4,
+        "strobeDenominator": 1,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          0,
+          9128
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": true,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": true,
+        "largeAreaFill": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": false,
+        "searchAxes": false,
+        "cornerPhases": true,
+        "cornerGrid": false,
+        "cornerRhombs": true,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xnor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": true,
+        "fractalLower": true,
+        "fractalRhombs": false,
+        "fractalLevel": 5,
+        "fractalDownMode": "cascade",
+        "buildAnd": false,
+        "cornerRhombBlend": "xor",
+        "strobeAuto": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 0,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "tools/youtube/fractal-rhombs-9128-2026-12-05/scene.json",
+          "sha256": "ecdabe4799be011fa4958ad69e8f308004bfadf76de85aa31465fdc543fff840"
+        },
+        {
+          "path": "tools/youtube/fractal-rhombs-9128-2026-12-05/render-manifest.json",
+          "sha256": "d21e5e0a1a5930c3fb6443fff4e56ee3c0d773f236490cf965da1b64c5060d50"
+        },
+        {
+          "path": "tools/youtube/fractal-rhombs-9128-2026-12-05/queue-effective.json",
+          "sha256": "48b9a4dfc19c23621b5ee97fc42c32b9fba901622b49cd9e5bccf6d731909d34"
+        }
+      ],
+      "overrides": {
+        "step": 1,
+        "strobeAuto": false,
+        "strobeBits": false,
+        "strobePaint": false
+      },
+      "videoFrames": [
+        0,
+        9128
+      ],
+      "notes": "N1024, уровень 5, расчёт XNOR и каскад; центральный ромб собирается по XOR. Видео выбирало только невспыхнувшие начала состояний при 4/1; для того же вида автоматические вспышки отключены."
+    },
+    "videoUrl": "https://youtu.be/wN1xyspZ8Xc",
+    "shortName": "Три ромба"
+  },
+  {
+    "id": "center-xor",
+    "name": "Центр · XOR",
+    "description": "Центральный треугольник, XOR, чётные состояния 2–4096. Движение рассчитывается в исходном полном поле; видеокадрирование не меняет его границы.",
+    "source": "https://1001100.online/tools/youtube/romb-center-4096-2026-12-06/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 2048,
+        "factor": "fraction",
+        "step": 2,
+        "speed": 38,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "pendulum",
+        "heightFactor": "unlimited",
+        "widthFraction": {
+          "numerator": 3,
+          "denominator": 1,
+          "subtractOne": true
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "combination": "off",
+        "flipSecond": false,
+        "patternArea": "diagonal",
+        "patternPalette": [
+          "#320c35",
+          "#edbb20"
+        ],
+        "patternAxisMask": 3,
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternAxisColor": "#32888f",
+        "patternFourthColor": "#c11c0a",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 3,
+          "directions": 0
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "row",
+          "inverse": true,
+          "reverse": true,
+          "half": false,
+          "rowReverseMask": false,
+          "skipSpaces": false,
+          "dense": false,
+          "everyFrame": true,
+          "rows": [
+            "1",
+            "1",
+            "11",
+            "111",
+            "1000",
+            "10101",
+            "110001",
+            "1001100",
+            "11100000",
+            "111010011",
+            "1000000010",
+            "10010000011",
+            "101001111011",
+            "1010001100000",
+            "10100100110000",
+            "110100011110011",
+            "1100100100110110",
+            "10111011001001111",
+            "110000100000001101",
+            "1010111010010011111",
+            "11010010110001010101",
+            "110111010010100110100",
+            "1011011110010000001111",
+            "10101010110111001010010",
+            "110111000010101000000100",
+            "1111110100101111011100101",
+            "11010000000011001001101110",
+            "110101011000011100001110101",
+            "1101100100010110110011101000",
+            "10111111000100101010100011110",
+            "111101100101001100110101100100",
+            "1111101010011111110011101000111",
+            "10111000011000101010011000101110",
+            "110101001011011001010100011011000",
+            "1101001010011001011001000100011101",
+            "10010101110110100100001000101110000",
+            "100111011110100000100000101001111100",
+            "1011101010111011101010110101010010011",
+            "10001000111000001011111010110011010000",
+            "100101101011111100000110000001111101001",
+            "1110100110101110010010010011001111010110",
+            "10101001110000110100110101100110001011011",
+            "101010001000100001110001011000110110001111",
+            "1101011110100111011001001111100010110010001",
+            "11100000001010110011010110100011010110001111",
+            "100100010111111001010000101000011110000000101",
+            "1011101100000110000011100010001101010101000100",
+            "11011001101011000010000101101010011110010111010",
+            "101011011110011011010111110011100011101110011011",
+            "1011101000001011101101011000000010101111101001101",
+            "10001010111101010000111100001011101001001101010100",
+            "111010100000111000010100001101000000000100111010100",
+            "1110111110101110000101100100110010111001111000111100",
+            "11000000001111000100011100100011111100011001001101100",
+            "100011011011111011011011010101101011010001111101000011",
+            "1101010101111100001111110011011011001111110000100010100",
+            "10011101000110001011011000111010110001001111111111011111",
+            "111101011001001011100100100000111100101011101011000011100",
+            "1011000110011101011011100001010010000110001001101000100001",
+            "11101001001011011001011101110000111110010101011010001001111",
+            "111111000000011110100001100000100101001101100111101110111110",
+            "1001111001001011010100011011101000010111101100100100100000110",
+            "11011000111101010101000001111010110110000100011010101111101110",
+            "111110011001110010111101111110110101100110011110110100000001000",
+            "1111011100000101000111110010011110110000100100010001001011010100",
+            "11010100000111000101100010011010100000101101100100110100001100111",
+            "101000001100101110110101110100111100101011010111100011010111101110",
+            "1110011000011111100001000110101110000011001010000101100000110101110",
+            "10111110101110110011100101000000110011010000111111000001010010010001",
+            "100000001110110000011001001110101111110110010101111000111111000001100",
+            "1101001001101110000100101101100100001100011010011011000100111011110001"
+          ]
+        },
+        "adjacentFillColor": "#000000",
+        "bitPalette": [
+          "#21627e",
+          "#e1f2ec"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 8,
+        "areaFillPalette": "rainbow",
+        "transitionPalette": [
+          "#5c0d3b",
+          "#ffe184"
+        ],
+        "patternSkipRows": 7,
+        "transitionLevels": 4,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": true,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "off",
+        "fractalMirrorRule": "copy",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeNumerator": 1,
+        "strobeDenominator": 1,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          2,
+          4096
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": true,
+        "patternSideColumns": false,
+        "adjacentFill": false,
+        "searchAxes": false,
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerRhombBlend": "xor",
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": true,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "lower",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": true,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 2,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "tools/youtube/romb-center-4096-2026-12-06/scene.json",
+          "sha256": "c4d1510cca39895ff5bdb41eeacf3ae148957eb1f3e3dadfcdca5b91273a8c62"
+        },
+        {
+          "path": "tools/youtube/romb-center-4096-2026-12-06/results/xor/render-manifest.json",
+          "sha256": "f38f2997662ccc381fd7500c14961bbc71f19c5a57b4ee8288027f7653990784"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        2,
+        4096
+      ],
+      "notes": "Центральный треугольник, XOR, чётные состояния 2–4096. Движение рассчитывается в исходном полном поле; видеокадрирование не меняет его границы."
+    },
+    "videoUrl": "https://youtu.be/hCs0qLkz6so",
+    "shortName": "Центр XOR"
+  },
+  {
+    "id": "center-xnor",
+    "name": "Центр · XNOR",
+    "description": "XNOR-вариант центрального треугольника. Тёмно-синие и кремовые биты, бирюзово-янтарные узоры: явные параметры рендерера, отсутствующие в исходной XOR-ссылке.",
+    "source": "https://1001100.online/tools/youtube/romb-center-4096-2026-12-06/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 2048,
+        "factor": "fraction",
+        "step": 2,
+        "speed": 38,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "pendulum",
+        "heightFactor": "unlimited",
+        "widthFraction": {
+          "numerator": 3,
+          "denominator": 1,
+          "subtractOne": true
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "combination": "off",
+        "flipSecond": false,
+        "patternArea": "diagonal",
+        "patternPalette": [
+          "#0b4d58",
+          "#f4b756"
+        ],
+        "patternAxisMask": 3,
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternAxisColor": "#58a6a6",
+        "patternFourthColor": "#c11c0a",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 3,
+          "directions": 0
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "row",
+          "inverse": true,
+          "reverse": true,
+          "half": false,
+          "rowReverseMask": false,
+          "skipSpaces": false,
+          "dense": false,
+          "everyFrame": true,
+          "rows": [
+            "1",
+            "1",
+            "11",
+            "111",
+            "1000",
+            "10101",
+            "110001",
+            "1001100",
+            "11100000",
+            "111010011",
+            "1000000010",
+            "10010000011",
+            "101001111011",
+            "1010001100000",
+            "10100100110000",
+            "110100011110011",
+            "1100100100110110",
+            "10111011001001111",
+            "110000100000001101",
+            "1010111010010011111",
+            "11010010110001010101",
+            "110111010010100110100",
+            "1011011110010000001111",
+            "10101010110111001010010",
+            "110111000010101000000100",
+            "1111110100101111011100101",
+            "11010000000011001001101110",
+            "110101011000011100001110101",
+            "1101100100010110110011101000",
+            "10111111000100101010100011110",
+            "111101100101001100110101100100",
+            "1111101010011111110011101000111",
+            "10111000011000101010011000101110",
+            "110101001011011001010100011011000",
+            "1101001010011001011001000100011101",
+            "10010101110110100100001000101110000",
+            "100111011110100000100000101001111100",
+            "1011101010111011101010110101010010011",
+            "10001000111000001011111010110011010000",
+            "100101101011111100000110000001111101001",
+            "1110100110101110010010010011001111010110",
+            "10101001110000110100110101100110001011011",
+            "101010001000100001110001011000110110001111",
+            "1101011110100111011001001111100010110010001",
+            "11100000001010110011010110100011010110001111",
+            "100100010111111001010000101000011110000000101",
+            "1011101100000110000011100010001101010101000100",
+            "11011001101011000010000101101010011110010111010",
+            "101011011110011011010111110011100011101110011011",
+            "1011101000001011101101011000000010101111101001101",
+            "10001010111101010000111100001011101001001101010100",
+            "111010100000111000010100001101000000000100111010100",
+            "1110111110101110000101100100110010111001111000111100",
+            "11000000001111000100011100100011111100011001001101100",
+            "100011011011111011011011010101101011010001111101000011",
+            "1101010101111100001111110011011011001111110000100010100",
+            "10011101000110001011011000111010110001001111111111011111",
+            "111101011001001011100100100000111100101011101011000011100",
+            "1011000110011101011011100001010010000110001001101000100001",
+            "11101001001011011001011101110000111110010101011010001001111",
+            "111111000000011110100001100000100101001101100111101110111110",
+            "1001111001001011010100011011101000010111101100100100100000110",
+            "11011000111101010101000001111010110110000100011010101111101110",
+            "111110011001110010111101111110110101100110011110110100000001000",
+            "1111011100000101000111110010011110110000100100010001001011010100",
+            "11010100000111000101100010011010100000101101100100110100001100111",
+            "101000001100101110110101110100111100101011010111100011010111101110",
+            "1110011000011111100001000110101110000011001010000101100000110101110",
+            "10111110101110110011100101000000110011010000111111000001010010010001",
+            "100000001110110000011001001110101111110110010101111000111111000001100",
+            "1101001001101110000100101101100100001100011010011011000100111011110001"
+          ]
+        },
+        "adjacentFillColor": "#000000",
+        "bitPalette": [
+          "#153251",
+          "#fff2d4"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 8,
+        "areaFillPalette": "rainbow",
+        "transitionPalette": [
+          "#5c0d3b",
+          "#ffe184"
+        ],
+        "patternSkipRows": 7,
+        "transitionLevels": 4,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": true,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "off",
+        "fractalMirrorRule": "copy",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeNumerator": 1,
+        "strobeDenominator": 1,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          2,
+          4096
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": true,
+        "patternSideColumns": false,
+        "adjacentFill": false,
+        "searchAxes": false,
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerRhombBlend": "xor",
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": true,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xnor",
+        "vertexRoute": "lower",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": true,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 2,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "tools/youtube/romb-center-4096-2026-12-06/scene.json",
+          "sha256": "c4d1510cca39895ff5bdb41eeacf3ae148957eb1f3e3dadfcdca5b91273a8c62"
+        },
+        {
+          "path": "tools/youtube/romb-center-4096-2026-12-06/results/xnor/render-manifest.json",
+          "sha256": "586a863b1708088745b2a8c12d0708b7a7634d535a912b7a3371cce32befcb7a"
+        },
+        {
+          "path": "tools/youtube/romb-center-4096-2026-12-06/render.cjs",
+          "sha256": "28915b213ab848294cb134d6deabba51b4f00a0f2432927dd48969d9d335e098"
+        }
+      ],
+      "overrides": {
+        "buildMode": "xnor",
+        "bitPalette": [
+          "#153251",
+          "#fff2d4"
+        ],
+        "patternPalette": [
+          "#0b4d58",
+          "#f4b756"
+        ],
+        "patternAxisColor": "#58a6a6"
+      },
+      "videoFrames": [
+        2,
+        4096
+      ],
+      "notes": "XNOR-вариант центрального треугольника. Тёмно-синие и кремовые биты, бирюзово-янтарные узоры: явные параметры рендерера, отсутствующие в исходной XOR-ссылке."
+    },
+    "videoUrl": "https://youtu.be/jKTJVJFHalg",
+    "shortName": "Центр XNOR"
+  },
+  {
+    "id": "center-parallel-512",
+    "name": "Центр · 512",
+    "description": "Нижние фрактальные треугольники, параллельный проход, кадры 1–512. Видеомонтаж замедлен вдвое; ползунок сохраняет значение 29 исходной сцены, а не притворяется точным таймером 736 мс.",
+    "source": "https://1001100.online/tools/youtube/romb-center-4096-2026-12-06/scene-512.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 2048,
+        "factor": "fraction",
+        "step": 1,
+        "speed": 29,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "pendulum",
+        "heightFactor": "unlimited",
+        "widthFraction": {
+          "numerator": 3,
+          "denominator": 1,
+          "subtractOne": true
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "combination": "off",
+        "flipSecond": false,
+        "patternArea": "corners",
+        "patternPalette": [
+          "#320c35",
+          "#edbb20"
+        ],
+        "patternAxisMask": 3,
+        "patternThirdMode": true,
+        "patternFourthMode": true,
+        "patternAxisColor": "#32888f",
+        "patternFourthColor": "#c11c0a",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 3,
+          "directions": 0
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "row",
+          "inverse": true,
+          "reverse": true,
+          "half": false,
+          "rowReverseMask": false,
+          "skipSpaces": false,
+          "dense": false,
+          "everyFrame": true,
+          "rows": [
+            "1",
+            "1",
+            "11",
+            "111",
+            "1000",
+            "10101",
+            "110001",
+            "1001100",
+            "11100000",
+            "111010011",
+            "1000000010",
+            "10010000011",
+            "101001111011",
+            "1010001100000",
+            "10100100110000",
+            "110100011110011",
+            "1100100100110110",
+            "10111011001001111",
+            "110000100000001101",
+            "1010111010010011111",
+            "11010010110001010101",
+            "110111010010100110100",
+            "1011011110010000001111",
+            "10101010110111001010010",
+            "110111000010101000000100",
+            "1111110100101111011100101",
+            "11010000000011001001101110",
+            "110101011000011100001110101",
+            "1101100100010110110011101000",
+            "10111111000100101010100011110",
+            "111101100101001100110101100100",
+            "1111101010011111110011101000111",
+            "10111000011000101010011000101110",
+            "110101001011011001010100011011000",
+            "1101001010011001011001000100011101",
+            "10010101110110100100001000101110000",
+            "100111011110100000100000101001111100",
+            "1011101010111011101010110101010010011",
+            "10001000111000001011111010110011010000",
+            "100101101011111100000110000001111101001",
+            "1110100110101110010010010011001111010110",
+            "10101001110000110100110101100110001011011",
+            "101010001000100001110001011000110110001111",
+            "1101011110100111011001001111100010110010001",
+            "11100000001010110011010110100011010110001111",
+            "100100010111111001010000101000011110000000101",
+            "1011101100000110000011100010001101010101000100",
+            "11011001101011000010000101101010011110010111010",
+            "101011011110011011010111110011100011101110011011",
+            "1011101000001011101101011000000010101111101001101",
+            "10001010111101010000111100001011101001001101010100",
+            "111010100000111000010100001101000000000100111010100",
+            "1110111110101110000101100100110010111001111000111100",
+            "11000000001111000100011100100011111100011001001101100",
+            "100011011011111011011011010101101011010001111101000011",
+            "1101010101111100001111110011011011001111110000100010100",
+            "10011101000110001011011000111010110001001111111111011111",
+            "111101011001001011100100100000111100101011101011000011100",
+            "1011000110011101011011100001010010000110001001101000100001",
+            "11101001001011011001011101110000111110010101011010001001111",
+            "111111000000011110100001100000100101001101100111101110111110",
+            "1001111001001011010100011011101000010111101100100100100000110",
+            "11011000111101010101000001111010110110000100011010101111101110",
+            "111110011001110010111101111110110101100110011110110100000001000",
+            "1111011100000101000111110010011110110000100100010001001011010100",
+            "11010100000111000101100010011010100000101101100100110100001100111",
+            "101000001100101110110101110100111100101011010111100011010111101110",
+            "1110011000011111100001000110101110000011001010000101100000110101110",
+            "10111110101110110011100101000000110011010000111111000001010010010001",
+            "100000001110110000011001001110101111110110010101111000111111000001100",
+            "1101001001101110000100101101100100001100011010011011000100111011110001"
+          ]
+        },
+        "adjacentFillColor": "#000000",
+        "bitPalette": [
+          "#21627e",
+          "#e1f2ec"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 8,
+        "areaFillPalette": "rainbow",
+        "transitionPalette": [
+          "#5c0d3b",
+          "#ffe184"
+        ],
+        "patternSkipRows": 7,
+        "transitionLevels": 1,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": true,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "off",
+        "fractalMirrorRule": "copy",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeNumerator": 1,
+        "strobeDenominator": 1,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          1,
+          512
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": true,
+        "adjacentFill": false,
+        "searchAxes": false,
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerRhombBlend": "xor",
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": true,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "lower",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": true,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "parallel",
+        "buildAnd": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 1,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "tools/youtube/romb-center-4096-2026-12-06/scene-512.json",
+          "sha256": "d530771f03a189e2bedca0005030fb3c99af264ae89cc1a31daf9ea89e43dea2"
+        },
+        {
+          "path": "tools/youtube/romb-center-4096-2026-12-06/results/short/render-manifest.json",
+          "sha256": "cf9821c8ea57a3a11a74ce1f7137b1fb59fe33c6a5460e12d963becd4a692772"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        1,
+        512
+      ],
+      "notes": "Нижние фрактальные треугольники, параллельный проход, кадры 1–512. Видеомонтаж замедлен вдвое; ползунок сохраняет значение 29 исходной сцены, а не притворяется точным таймером 736 мс."
+    },
+    "videoUrl": "https://youtu.be/LFMvklm2oKc",
+    "shortName": "Центр 512"
+  },
+  {
+    "id": "red-xor",
+    "name": "Красный XOR",
+    "description": "Красный XOR, исходные узоры и палитры. Чётные состояния 2–4096; видео показывает центральный треугольник. Поиск отключён: видеорендерер не загружал модуль поиска.",
+    "source": "https://1001100.online/tools/youtube/romb-red-xor-4096-2026-12-06/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 2048,
+        "factor": 2,
+        "step": 2,
+        "speed": 33,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "apart",
+          "y": "together"
+        },
+        "horizontalMotion": "pendulum",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "diagonal",
+        "patternPalette": [
+          "#ff0000",
+          "#1a1e1b"
+        ],
+        "patternAxisMask": 3,
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternAxisColor": "#ba1310",
+        "patternFourthColor": "#5a130c",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 0,
+          "directions": 2
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "row",
+          "inverse": false,
+          "reverse": false,
+          "half": false,
+          "rowReverseMask": false,
+          "skipSpaces": false,
+          "dense": true,
+          "everyFrame": true,
+          "rows": [
+            "1",
+            "1",
+            "11",
+            "111",
+            "1000",
+            "10101",
+            "110001",
+            "1001100",
+            "11100000",
+            "111010011",
+            "1000000010",
+            "10010000011",
+            "101001111011",
+            "1010001100000",
+            "10100100110000",
+            "110100011110011",
+            "1100100100110110",
+            "10111011001001111",
+            "110000100000001101",
+            "1010111010010011111",
+            "11010010110001010101",
+            "110111010010100110100",
+            "1011011110010000001111",
+            "10101010110111001010010",
+            "110111000010101000000100",
+            "1111110100101111011100101",
+            "11010000000011001001101110",
+            "110101011000011100001110101",
+            "1101100100010110110011101000",
+            "10111111000100101010100011110",
+            "111101100101001100110101100100",
+            "1111101010011111110011101000111",
+            "10111000011000101010011000101110",
+            "110101001011011001010100011011000",
+            "1101001010011001011001000100011101",
+            "10010101110110100100001000101110000",
+            "100111011110100000100000101001111100",
+            "1011101010111011101010110101010010011",
+            "10001000111000001011111010110011010000",
+            "100101101011111100000110000001111101001",
+            "1110100110101110010010010011001111010110",
+            "10101001110000110100110101100110001011011",
+            "101010001000100001110001011000110110001111",
+            "1101011110100111011001001111100010110010001",
+            "11100000001010110011010110100011010110001111",
+            "100100010111111001010000101000011110000000101",
+            "1011101100000110000011100010001101010101000100",
+            "11011001101011000010000101101010011110010111010",
+            "101011011110011011010111110011100011101110011011",
+            "1011101000001011101101011000000010101111101001101",
+            "10001010111101010000111100001011101001001101010100",
+            "111010100000111000010100001101000000000100111010100",
+            "1110111110101110000101100100110010111001111000111100",
+            "11000000001111000100011100100011111100011001001101100",
+            "100011011011111011011011010101101011010001111101000011",
+            "1101010101111100001111110011011011001111110000100010100",
+            "10011101000110001011011000111010110001001111111111011111",
+            "111101011001001011100100100000111100101011101011000011100",
+            "1011000110011101011011100001010010000110001001101000100001",
+            "11101001001011011001011101110000111110010101011010001001111",
+            "111111000000011110100001100000100101001101100111101110111110",
+            "1001111001001011010100011011101000010111101100100100100000110",
+            "11011000111101010101000001111010110110000100011010101111101110",
+            "111110011001110010111101111110110101100110011110110100000001000",
+            "1111011100000101000111110010011110110000100100010001001011010100",
+            "11010100000111000101100010011010100000101101100100110100001100111",
+            "101000001100101110110101110100111100101011010111100011010111101110",
+            "1110011000011111100001000110101110000011001010000101100000110101110",
+            "10111110101110110011100101000000110011010000111111000001010010010001",
+            "100000001110110000011001001110101111110110010101111000111111000001100",
+            "1101001001101110000100101101100100001100011010011011000100111011110001"
+          ]
+        },
+        "adjacentFillColor": "#041c29",
+        "bitPalette": [
+          "#ffffff",
+          "#000000"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 65,
+        "areaFillPalette": "rainbow",
+        "transitionPalette": [
+          "#f2e01a",
+          "#bdd3d3"
+        ],
+        "patternSkipRows": 1,
+        "transitionLevels": 2,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": true,
+        "alternateRowColors": false,
+        "alternateFractalTiers": true,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "live",
+        "fractalMirrorRule": "xor",
+        "selectedAssembly": "",
+        "showAssemblyOnly": true,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "mirror",
+          "top": "none",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeNumerator": 1,
+        "strobeDenominator": 1,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          2,
+          4096
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": "fhd"
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": true,
+        "searchAxes": false,
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": true,
+        "cornerRhombBlend": "xor",
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": true,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "lower",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 2,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "tools/youtube/romb-red-xor-4096-2026-12-06/scene.json",
+          "sha256": "f137cdd1e3ec90b79895ba0ad512d22cd3496dce99b6f7a26c489c6a8e8b0445"
+        },
+        {
+          "path": "tools/youtube/romb-red-xor-4096-2026-12-06/README.md",
+          "sha256": "0fd1ae24b964a3b5e8e1369300816f47dbae5e05a1db2bf4f9029f2510c84dee"
+        },
+        {
+          "path": "tools/youtube/romb-center-4096-2026-12-06/render.cjs",
+          "sha256": "28915b213ab848294cb134d6deabba51b4f00a0f2432927dd48969d9d335e098"
+        }
+      ],
+      "overrides": {
+        "sequenceSearch": {
+          "enabled": false
+        }
+      },
+      "videoFrames": [
+        2,
+        4096
+      ],
+      "notes": "Красный XOR, исходные узоры и палитры. Чётные состояния 2–4096; видео показывает центральный треугольник. Поиск отключён: видеорендерер не загружал модуль поиска."
+    },
+    "videoUrl": "https://youtu.be/qzYcZxq4r_g",
+    "shortName": "Красный XOR"
+  },
+  {
+    "id": "orange-xor",
+    "name": "Оранжевый XOR",
+    "description": "Оранжевый XOR, чётные состояния 2–4096. Обычный центральный треугольник без угловых фаз.",
+    "source": "https://1001100.online/tools/youtube/romb-orange-xor-4096-2026-12-06/plain-scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 2048,
+        "factor": "fraction",
+        "step": 2,
+        "speed": 116,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "apart",
+          "y": "together"
+        },
+        "horizontalMotion": "pendulum",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 4,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "diagonal",
+        "patternPalette": [
+          "#fd8300",
+          "#1a1e1b"
+        ],
+        "patternAxisMask": 3,
+        "patternThirdMode": true,
+        "patternFourthMode": true,
+        "patternAxisColor": "#ba1310",
+        "patternFourthColor": "#5a130c",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 0,
+          "directions": 2
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "row",
+          "inverse": false,
+          "reverse": false,
+          "half": false,
+          "rowReverseMask": false,
+          "skipSpaces": false,
+          "dense": true,
+          "everyFrame": true,
+          "rows": [
+            "1",
+            "1",
+            "11",
+            "111",
+            "1000",
+            "10101",
+            "110001",
+            "1001100",
+            "11100000",
+            "111010011",
+            "1000000010",
+            "10010000011",
+            "101001111011",
+            "1010001100000",
+            "10100100110000",
+            "110100011110011",
+            "1100100100110110",
+            "10111011001001111",
+            "110000100000001101",
+            "1010111010010011111",
+            "11010010110001010101",
+            "110111010010100110100",
+            "1011011110010000001111",
+            "10101010110111001010010",
+            "110111000010101000000100",
+            "1111110100101111011100101",
+            "11010000000011001001101110",
+            "110101011000011100001110101",
+            "1101100100010110110011101000",
+            "10111111000100101010100011110",
+            "111101100101001100110101100100",
+            "1111101010011111110011101000111",
+            "10111000011000101010011000101110",
+            "110101001011011001010100011011000",
+            "1101001010011001011001000100011101",
+            "10010101110110100100001000101110000",
+            "100111011110100000100000101001111100",
+            "1011101010111011101010110101010010011",
+            "10001000111000001011111010110011010000",
+            "100101101011111100000110000001111101001",
+            "1110100110101110010010010011001111010110",
+            "10101001110000110100110101100110001011011",
+            "101010001000100001110001011000110110001111",
+            "1101011110100111011001001111100010110010001",
+            "11100000001010110011010110100011010110001111",
+            "100100010111111001010000101000011110000000101",
+            "1011101100000110000011100010001101010101000100",
+            "11011001101011000010000101101010011110010111010",
+            "101011011110011011010111110011100011101110011011",
+            "1011101000001011101101011000000010101111101001101",
+            "10001010111101010000111100001011101001001101010100",
+            "111010100000111000010100001101000000000100111010100",
+            "1110111110101110000101100100110010111001111000111100",
+            "11000000001111000100011100100011111100011001001101100",
+            "100011011011111011011011010101101011010001111101000011",
+            "1101010101111100001111110011011011001111110000100010100",
+            "10011101000110001011011000111010110001001111111111011111",
+            "111101011001001011100100100000111100101011101011000011100",
+            "1011000110011101011011100001010010000110001001101000100001",
+            "11101001001011011001011101110000111110010101011010001001111",
+            "111111000000011110100001100000100101001101100111101110111110",
+            "1001111001001011010100011011101000010111101100100100100000110",
+            "11011000111101010101000001111010110110000100011010101111101110",
+            "111110011001110010111101111110110101100110011110110100000001000",
+            "1111011100000101000111110010011110110000100100010001001011010100",
+            "11010100000111000101100010011010100000101101100100110100001100111",
+            "101000001100101110110101110100111100101011010111100011010111101110",
+            "1110011000011111100001000110101110000011001010000101100000110101110",
+            "10111110101110110011100101000000110011010000111111000001010010010001",
+            "100000001110110000011001001110101111110110010101111000111111000001100",
+            "1101001001101110000100101101100100001100011010011011000100111011110001"
+          ]
+        },
+        "adjacentFillColor": "#041c29",
+        "bitPalette": [
+          "#ffffff",
+          "#000000"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 65,
+        "areaFillPalette": "rainbow",
+        "transitionPalette": [
+          "#f2e01a",
+          "#bdd3d3"
+        ],
+        "patternSkipRows": 1,
+        "transitionLevels": 2,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": true,
+        "alternateRowColors": false,
+        "alternateFractalTiers": true,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "live",
+        "fractalMirrorRule": "xor",
+        "selectedAssembly": "",
+        "showAssemblyOnly": true,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "mirror",
+          "top": "none",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeNumerator": 1,
+        "strobeDenominator": 1,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": true,
+        "phaseFullSize": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          2,
+          4096
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": {
+            "left": 1060,
+            "top": -18,
+            "right": 2980,
+            "bottom": 1062
+          },
+          "format": "fhd"
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": true,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": true,
+        "searchAxes": false,
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": true,
+        "cornerRhombBlend": "xor",
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": true,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 2,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "tools/youtube/romb-orange-xor-4096-2026-12-06/plain-scene.json",
+          "sha256": "835e34a7924161f803e20eae556a4acea15c64f14a1c1f43032ac04dddc84663"
+        },
+        {
+          "path": "tools/youtube/romb-orange-xor-4096-2026-12-06/README.md",
+          "sha256": "ba5c0d062bf5701f2a824eeee04f9831b828253f5f4ec39a5361697e6db91748"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        2,
+        4096
+      ],
+      "notes": "Оранжевый XOR, чётные состояния 2–4096. Обычный центральный треугольник без угловых фаз."
+    },
+    "videoUrl": "https://youtu.be/w62rVaeDtI0",
+    "shortName": "Оранжевый XOR"
+  },
+  {
+    "id": "orange-rhombs",
+    "name": "Оранжевый · ромбы",
+    "description": "Оранжевый XOR, чётные состояния 2–4096. Три угловых ромба с центральным XOR.",
+    "source": "https://1001100.online/tools/youtube/romb-orange-xor-4096-2026-12-06/corners-scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 2048,
+        "factor": "fraction",
+        "step": 2,
+        "speed": 116,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "apart",
+          "y": "together"
+        },
+        "horizontalMotion": "pendulum",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 4,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "diagonal",
+        "patternPalette": [
+          "#fd8300",
+          "#1a1e1b"
+        ],
+        "patternAxisMask": 3,
+        "patternThirdMode": true,
+        "patternFourthMode": true,
+        "patternAxisColor": "#ba1310",
+        "patternFourthColor": "#5a130c",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 0,
+          "directions": 2
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "row",
+          "inverse": false,
+          "reverse": false,
+          "half": false,
+          "rowReverseMask": false,
+          "skipSpaces": false,
+          "dense": true,
+          "everyFrame": true,
+          "rows": [
+            "1",
+            "1",
+            "11",
+            "111",
+            "1000",
+            "10101",
+            "110001",
+            "1001100",
+            "11100000",
+            "111010011",
+            "1000000010",
+            "10010000011",
+            "101001111011",
+            "1010001100000",
+            "10100100110000",
+            "110100011110011",
+            "1100100100110110",
+            "10111011001001111",
+            "110000100000001101",
+            "1010111010010011111",
+            "11010010110001010101",
+            "110111010010100110100",
+            "1011011110010000001111",
+            "10101010110111001010010",
+            "110111000010101000000100",
+            "1111110100101111011100101",
+            "11010000000011001001101110",
+            "110101011000011100001110101",
+            "1101100100010110110011101000",
+            "10111111000100101010100011110",
+            "111101100101001100110101100100",
+            "1111101010011111110011101000111",
+            "10111000011000101010011000101110",
+            "110101001011011001010100011011000",
+            "1101001010011001011001000100011101",
+            "10010101110110100100001000101110000",
+            "100111011110100000100000101001111100",
+            "1011101010111011101010110101010010011",
+            "10001000111000001011111010110011010000",
+            "100101101011111100000110000001111101001",
+            "1110100110101110010010010011001111010110",
+            "10101001110000110100110101100110001011011",
+            "101010001000100001110001011000110110001111",
+            "1101011110100111011001001111100010110010001",
+            "11100000001010110011010110100011010110001111",
+            "100100010111111001010000101000011110000000101",
+            "1011101100000110000011100010001101010101000100",
+            "11011001101011000010000101101010011110010111010",
+            "101011011110011011010111110011100011101110011011",
+            "1011101000001011101101011000000010101111101001101",
+            "10001010111101010000111100001011101001001101010100",
+            "111010100000111000010100001101000000000100111010100",
+            "1110111110101110000101100100110010111001111000111100",
+            "11000000001111000100011100100011111100011001001101100",
+            "100011011011111011011011010101101011010001111101000011",
+            "1101010101111100001111110011011011001111110000100010100",
+            "10011101000110001011011000111010110001001111111111011111",
+            "111101011001001011100100100000111100101011101011000011100",
+            "1011000110011101011011100001010010000110001001101000100001",
+            "11101001001011011001011101110000111110010101011010001001111",
+            "111111000000011110100001100000100101001101100111101110111110",
+            "1001111001001011010100011011101000010111101100100100100000110",
+            "11011000111101010101000001111010110110000100011010101111101110",
+            "111110011001110010111101111110110101100110011110110100000001000",
+            "1111011100000101000111110010011110110000100100010001001011010100",
+            "11010100000111000101100010011010100000101101100100110100001100111",
+            "101000001100101110110101110100111100101011010111100011010111101110",
+            "1110011000011111100001000110101110000011001010000101100000110101110",
+            "10111110101110110011100101000000110011010000111111000001010010010001",
+            "100000001110110000011001001110101111110110010101111000111111000001100",
+            "1101001001101110000100101101100100001100011010011011000100111011110001"
+          ]
+        },
+        "adjacentFillColor": "#041c29",
+        "bitPalette": [
+          "#ffffff",
+          "#000000"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 65,
+        "areaFillPalette": "rainbow",
+        "transitionPalette": [
+          "#f2e01a",
+          "#bdd3d3"
+        ],
+        "patternSkipRows": 1,
+        "transitionLevels": 2,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": true,
+        "alternateRowColors": false,
+        "alternateFractalTiers": true,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "live",
+        "fractalMirrorRule": "xor",
+        "selectedAssembly": "",
+        "showAssemblyOnly": true,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "mirror",
+          "top": "none",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeNumerator": 1,
+        "strobeDenominator": 1,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          2,
+          4096
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": {
+            "left": 1060,
+            "top": -18,
+            "right": 2980,
+            "bottom": 1062
+          },
+          "format": "fhd"
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": true,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": true,
+        "searchAxes": false,
+        "cornerPhases": true,
+        "cornerGrid": false,
+        "cornerRhombs": true,
+        "cornerRhombBlend": "xor",
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": true,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 2,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "tools/youtube/romb-orange-xor-4096-2026-12-06/corners-scene.json",
+          "sha256": "5e707a52311c1677b659f0956be39496e825bcfaeb2db637310bdb1404b4eb80"
+        },
+        {
+          "path": "tools/youtube/romb-orange-xor-4096-2026-12-06/README.md",
+          "sha256": "ba5c0d062bf5701f2a824eeee04f9831b828253f5f4ec39a5361697e6db91748"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        2,
+        4096
+      ],
+      "notes": "Оранжевый XOR, чётные состояния 2–4096. Три угловых ромба с центральным XOR."
+    },
+    "videoUrl": "https://youtu.be/72fz93JK1Es",
+    "shortName": "Ромбы XOR"
+  },
+  {
+    "id": "upper-sides-strobe",
+    "name": "Углы вниз · 17/1",
+    "description": "XNOR: основной треугольник и две верхние фазы, повёрнутые на 180°. Компоновка внешнего рендерера перенесена в нынешний режим «Углы вниз». Стробоскоп 17/1; поиск в том рендерере не загружался.",
+    "source": "https://1001100.online/issledovanie/romb-403-xor/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 1024,
+        "factor": 1,
+        "step": 1,
+        "speed": 116,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "off",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 4,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "combination": "off",
+        "flipSecond": false,
+        "patternArea": "corners",
+        "patternPalette": [
+          "#ff0000",
+          "#1a1e1b"
+        ],
+        "patternAxisMask": 0,
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternAxisColor": "#ba1310",
+        "patternFourthColor": "#5a130c",
+        "axisSearch": {
+          "minimum": 8,
+          "kinds": 7,
+          "directions": 7
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "row",
+          "inverse": false,
+          "reverse": false,
+          "half": false,
+          "rowReverseMask": false,
+          "skipFirstBit": true,
+          "skipSpaces": false,
+          "dense": false,
+          "everyFrame": true,
+          "rows": [
+            "1",
+            "1",
+            "11",
+            "111",
+            "1000",
+            "10101",
+            "110001",
+            "1001100",
+            "11100000",
+            "111010011",
+            "1000000010",
+            "10010000011",
+            "101001111011",
+            "1010001100000",
+            "10100100110000",
+            "110100011110011",
+            "1100100100110110",
+            "10111011001001111",
+            "110000100000001101",
+            "1010111010010011111",
+            "11010010110001010101",
+            "110111010010100110100",
+            "1011011110010000001111",
+            "10101010110111001010010",
+            "110111000010101000000100",
+            "1111110100101111011100101",
+            "11010000000011001001101110",
+            "110101011000011100001110101",
+            "1101100100010110110011101000",
+            "10111111000100101010100011110",
+            "111101100101001100110101100100",
+            "1111101010011111110011101000111",
+            "10111000011000101010011000101110",
+            "110101001011011001010100011011000",
+            "1101001010011001011001000100011101",
+            "10010101110110100100001000101110000",
+            "100111011110100000100000101001111100",
+            "1011101010111011101010110101010010011",
+            "10001000111000001011111010110011010000",
+            "100101101011111100000110000001111101001",
+            "1110100110101110010010010011001111010110",
+            "10101001110000110100110101100110001011011",
+            "101010001000100001110001011000110110001111",
+            "1101011110100111011001001111100010110010001",
+            "11100000001010110011010110100011010110001111",
+            "100100010111111001010000101000011110000000101",
+            "1011101100000110000011100010001101010101000100",
+            "11011001101011000010000101101010011110010111010",
+            "101011011110011011010111110011100011101110011011",
+            "1011101000001011101101011000000010101111101001101",
+            "10001010111101010000111100001011101001001101010100",
+            "111010100000111000010100001101000000000100111010100",
+            "1110111110101110000101100100110010111001111000111100",
+            "11000000001111000100011100100011111100011001001101100",
+            "100011011011111011011011010101101011010001111101000011",
+            "1101010101111100001111110011011011001111110000100010100",
+            "10011101000110001011011000111010110001001111111111011111",
+            "111101011001001011100100100000111100101011101011000011100",
+            "1011000110011101011011100001010010000110001001101000100001",
+            "11101001001011011001011101110000111110010101011010001001111",
+            "111111000000011110100001100000100101001101100111101110111110",
+            "1001111001001011010100011011101000010111101100100100100000110",
+            "11011000111101010101000001111010110110000100011010101111101110",
+            "111110011001110010111101111110110101100110011110110100000001000",
+            "1111011100000101000111110010011110110000100100010001001011010100",
+            "11010100000111000101100010011010100000101101100100110100001100111",
+            "101000001100101110110101110100111100101011010111100011010111101110",
+            "1110011000011111100001000110101110000011001010000101100000110101110",
+            "10111110101110110011100101000000110011010000111111000001010010010001",
+            "100000001110110000011001001110101111110110010101111000111111000001100",
+            "1101001001101110000100101101100100001100011010011011000100111011110001"
+          ]
+        },
+        "adjacentFillColor": "#041c29",
+        "bitPalette": [
+          "#ffffff",
+          "#000000"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 65,
+        "areaFillPalette": "rainbow",
+        "transitionPalette": [
+          "#f2e01a",
+          "#bdd3d3"
+        ],
+        "patternSkipRows": 1,
+        "transitionLevels": 2,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": true,
+        "alternateRowColors": false,
+        "alternateFractalTiers": true,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "live",
+        "fractalMirrorRule": "xor",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "mirror",
+          "top": "none",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": false,
+        "strobeBits": true,
+        "strobePaint": false,
+        "strobeNumerator": 17,
+        "strobeDenominator": 1,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          1,
+          512
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": {
+            "left": 1060,
+            "top": -18,
+            "right": 2980,
+            "bottom": 1062
+          },
+          "format": "fhd"
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": false,
+        "patternOnly": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": false,
+        "searchAxes": false,
+        "cornerPhases": true,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerRhombBlend": "xor",
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": true,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xnor",
+        "vertexRoute": "lower",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false,
+        "cornerTipsDown": true,
+        "strobeAuto": true,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 1,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/romb-403-xor/scene.json",
+          "sha256": "b961a7da745aa4b791752f45e12d670bd920276320f935913f17f16a5775f496"
+        },
+        {
+          "path": "tools/youtube/romb-upper-sides-2026-12-06/generate.cjs",
+          "sha256": "ad2d3711d513300a5f2a3dfc8293e08e35784146e361b350899ed40428666a57"
+        },
+        {
+          "path": "tools/youtube/romb-upper-sides-2026-12-06/results/verified-manifest.json",
+          "sha256": "e2d35584e34fb7f7c39ae50b9e3ad1876e5c92693981181f44c194c6d7ca67ed"
+        }
+      ],
+      "overrides": {
+        "cornerPhases": true,
+        "cornerRhombs": false,
+        "cornerGrid": false,
+        "cornerTipsDown": true,
+        "showAssemblyOnly": false,
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "strobeBits": true,
+        "strobePaint": false,
+        "strobeAuto": true,
+        "strobeNumerator": 17,
+        "strobeDenominator": 1
+      },
+      "videoFrames": [
+        1,
+        512
+      ],
+      "notes": "XNOR: основной треугольник и две верхние фазы, повёрнутые на 180°. Компоновка внешнего рендерера перенесена в нынешний режим «Углы вниз». Стробоскоп 17/1; поиск в том рендерере не загружался."
+    },
+    "videoUrl": "https://youtu.be/FW4pphFbLU4",
+    "shortName": "Углы 17/1"
+  },
+  {
+    "id": "xnor-bubbles",
+    "name": "Маятниковые пузыри",
+    "description": "XNOR, нижние вершины, обе стороны, заливка «Между». Полный цикл 1–3072; верхние повёрнутые фазы теперь задаёт «Углы вниз». В видео не было поиска или инверсии.",
+    "source": "https://1001100.online/tools/youtube/romb-xnor-lower-4096-2026-12-06/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 2048,
+        "factor": 1.5,
+        "step": 1,
+        "speed": 45,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "off",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "combination": "off",
+        "flipSecond": false,
+        "patternArea": "corners",
+        "patternPalette": [
+          "#4dff00",
+          "#ffe184"
+        ],
+        "patternAxisMask": 0,
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternAxisColor": "#65d8e1",
+        "patternFourthColor": "#ff8c80",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 7,
+          "directions": 7
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "row",
+          "inverse": true,
+          "reverse": true,
+          "half": false,
+          "rowReverseMask": false,
+          "skipFirstBit": true,
+          "skipSpaces": false,
+          "dense": false,
+          "everyFrame": true,
+          "rows": null
+        },
+        "adjacentFillColor": "#000000",
+        "bitPalette": [
+          "#ffffff",
+          "#000000"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 16,
+        "areaFillPalette": "rainbow",
+        "transitionPalette": [
+          "#a55383",
+          "#ffe184"
+        ],
+        "patternSkipRows": 1,
+        "transitionLevels": 0,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": false,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "off",
+        "fractalMirrorRule": "copy",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false,
+        "strobeNumerator": 3,
+        "strobeDenominator": 1,
+        "combinedVertexRoute": "cwRhomb",
+        "triangleBeforeClockwiseRhomb": null,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          1,
+          3072
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": false,
+        "patternOnly": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "fillHoles": false,
+        "fillBetween": true,
+        "fillBetweenFour": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": false,
+        "searchAxes": false,
+        "cornerPhases": true,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerRhombBlend": "off",
+        "cornerTipsDown": true,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": true,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xnor",
+        "vertexRoute": "lower",
+        "vertexAntistep": false,
+        "vertexBothSides": true,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": true,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 1,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "tools/youtube/romb-xnor-lower-4096-2026-12-06/scene.json",
+          "sha256": "a428ecf54428d19537c1937e0f807d96a89beef8c2645371347335221e8fd5ae"
+        },
+        {
+          "path": "tools/youtube/romb-xnor-lower-4096-2026-12-06/render.cjs",
+          "sha256": "e944a40298bcd0bc081607d049bd799b2e7d07257306fff69af583502b71d63d"
+        },
+        {
+          "path": "tools/youtube/romb-xnor-lower-4096-2026-12-06/repeat-scan.json",
+          "sha256": "6ea34bd6ed4ccb06156507ab225fd5e08f162e8be3370869bf169f2cea1d51e9"
+        }
+      ],
+      "overrides": {
+        "cornerPhases": true,
+        "cornerRhombs": false,
+        "cornerGrid": false,
+        "cornerTipsDown": true,
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false
+      },
+      "videoFrames": [
+        1,
+        3072
+      ],
+      "notes": "XNOR, нижние вершины, обе стороны, заливка «Между». Полный цикл 1–3072; верхние повёрнутые фазы теперь задаёт «Углы вниз». В видео не было поиска или инверсии."
+    },
+    "videoUrl": "https://youtu.be/0cPIoqcshy8",
+    "shortName": "Пузыри XNOR"
+  },
+  {
+    "id": "binocular-bw",
+    "name": "Бинокль · ЧБ",
+    "description": "XOR-бинокль 2N−1, один общий средний ряд. Старый двухрядный выпуск и однорядный контроль объединены: современный движок использует один ряд для обоих. Видеоглавы верха и низа не становятся разными алгоритмами.",
+    "source": "https://1001100.online/issledovanie/bitnokol/control/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 2048,
+        "factor": 2,
+        "step": 1,
+        "speed": 116,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "inward",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "diagonal",
+        "patternPalette": [
+          "#ffcb11",
+          "#901982"
+        ],
+        "patternAxisMask": 0,
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternAxisColor": "#1498a2",
+        "patternFourthColor": "#ff8c80",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 7,
+          "directions": 7
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "row",
+          "inverse": true,
+          "reverse": true,
+          "half": false,
+          "rowReverseMask": false,
+          "skipFirstBit": true,
+          "skipSpaces": false,
+          "dense": false,
+          "everyFrame": true,
+          "rows": null
+        },
+        "adjacentFillColor": "#000000",
+        "apexPaintColor": "#ff0000",
+        "bitPalette": [
+          "#ffffff",
+          "#000000"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 5,
+        "areaFillPalette": "rainbow",
+        "holeCountLimit": 3,
+        "transitionPalette": [
+          "#a55383",
+          "#ffe184"
+        ],
+        "patternSkipRows": 3,
+        "transitionLevels": 1,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": false,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "off",
+        "fractalMirrorRule": "copy",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": true,
+        "strobeNumerator": 3,
+        "strobeDenominator": 1,
+        "combinedVertexRoute": "cwRhomb",
+        "triangleBeforeClockwiseRhomb": null,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          1,
+          2048
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": false,
+        "patternOnly": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "colorHoleCounts": false,
+        "fillHoles": false,
+        "fillBetween": false,
+        "fillBetweenFour": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": false,
+        "apexPaint": false,
+        "searchAxes": false,
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerRhombBlend": "off",
+        "cornerTipsDown": false,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 1,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/bitnokol/control/scene.json",
+          "sha256": "c972727b78f24933be1531c31ec33870891601aa5874713bbd40c7f7e27725cd"
+        },
+        {
+          "path": "issledovanie/bitnokol/scene.json",
+          "sha256": "07cb63e05ea498da9ba4a5b7566b0c702234c425d36671b7468bc482dad14974"
+        },
+        {
+          "path": "issledovanie/bitnokol/render.cjs",
+          "sha256": "d46bebb24baa852de96a0294ca5e7562e1ad3a77b62e337a5d369044d2033601"
+        },
+        {
+          "path": "issledovanie/bitnokol/README.md",
+          "sha256": "78ea5263e0469d5a36ab1316273eff282b41ffba245d5f631895ac81113f20f5"
+        }
+      ],
+      "overrides": {
+        "step": 1,
+        "sequenceSearch": {
+          "enabled": false
+        }
+      },
+      "videoFrames": [
+        1,
+        2048
+      ],
+      "notes": "XOR-бинокль 2N−1, один общий средний ряд. Старый двухрядный выпуск и однорядный контроль объединены: современный движок использует один ряд для обоих. Видеоглавы верха и низа не становятся разными алгоритмами.",
+      "videoUrls": [
+        "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/xor-binokl-bw-2026-12-06",
+        "https://youtu.be/3YCA_b_1At8"
+      ]
+    },
+    "videoUrl": "https://youtu.be/3YCA_b_1At8",
+    "shortName": "Бинокль ЧБ"
+  },
+  {
+    "id": "binocular-wide",
+    "name": "Бинокль · 2N",
+    "description": "Чёрно-белый XOR-бинокль: ширина 2N вместо 2N−1, один общий средний ряд. Все проходы входят в видео; исходный шаг 23 заменён на 1.",
+    "source": "https://1001100.online/issledovanie/bitnokol/wide/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 2048,
+        "factor": "fraction",
+        "step": 1,
+        "speed": 116,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "inward",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 2,
+          "denominator": 1,
+          "subtractOne": false
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "diagonal",
+        "patternPalette": [
+          "#ffcb11",
+          "#901982"
+        ],
+        "patternAxisMask": 0,
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternAxisColor": "#1498a2",
+        "patternFourthColor": "#ff8c80",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 7,
+          "directions": 7
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "row",
+          "inverse": true,
+          "reverse": true,
+          "half": false,
+          "rowReverseMask": false,
+          "skipFirstBit": true,
+          "skipSpaces": false,
+          "dense": false,
+          "everyFrame": true,
+          "rows": null
+        },
+        "adjacentFillColor": "#000000",
+        "apexPaintColor": "#ff0000",
+        "bitPalette": [
+          "#ffffff",
+          "#000000"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 5,
+        "areaFillPalette": "rainbow",
+        "holeCountLimit": 3,
+        "transitionPalette": [
+          "#a55383",
+          "#ffe184"
+        ],
+        "patternSkipRows": 3,
+        "transitionLevels": 1,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": false,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "off",
+        "fractalMirrorRule": "copy",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": true,
+        "strobeNumerator": 3,
+        "strobeDenominator": 1,
+        "combinedVertexRoute": "cwRhomb",
+        "triangleBeforeClockwiseRhomb": null,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          1,
+          2048
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": false,
+        "patternOnly": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "colorHoleCounts": false,
+        "fillHoles": false,
+        "fillBetween": false,
+        "fillBetweenFour": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": false,
+        "apexPaint": false,
+        "searchAxes": false,
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerRhombBlend": "off",
+        "cornerTipsDown": false,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 1,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/bitnokol/wide/scene.json",
+          "sha256": "2789f18abe70f5048e3185827f35e6fedebd761df502ebfd5d9d3815a781be5b"
+        },
+        {
+          "path": "issledovanie/bitnokol/render.cjs",
+          "sha256": "d46bebb24baa852de96a0294ca5e7562e1ad3a77b62e337a5d369044d2033601"
+        },
+        {
+          "path": "issledovanie/bitnokol/wide/results/youtube-status.json",
+          "sha256": "5994fd386898c9146e65f3b31db2618aa080343f241882c3f0eba413234161a1"
+        }
+      ],
+      "overrides": {
+        "step": 1,
+        "sequenceSearch": {
+          "enabled": false
+        }
+      },
+      "videoFrames": [
+        1,
+        2048
+      ],
+      "notes": "Чёрно-белый XOR-бинокль: ширина 2N вместо 2N−1, один общий средний ряд. Все проходы входят в видео; исходный шаг 23 заменён на 1."
+    },
+    "videoUrl": "https://youtu.be/QC0W_YN8WrM",
+    "shortName": "Бинокль 2N"
+  },
+  {
+    "id": "binocular-color",
+    "name": "Бинокль · цветной",
+    "description": "Цветной XOR-бинокль, боковые узоры и число дырок. Обычная фаза цветов, как в видео; исходные выбранные каналы стробоскопа выключены.",
+    "source": "https://1001100.online/issledovanie/bitnokol/color/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 1024,
+        "factor": 2,
+        "step": 1,
+        "speed": 116,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "inward",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 4,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#ffcb11",
+          "#4e7d8c"
+        ],
+        "patternAxisMask": 2,
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternAxisColor": "#c71417",
+        "patternFourthColor": "#cb8d87",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 7,
+          "directions": 7
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "row",
+          "inverse": true,
+          "reverse": true,
+          "half": false,
+          "rowReverseMask": false,
+          "skipFirstBit": true,
+          "skipSpaces": false,
+          "dense": false,
+          "everyFrame": true,
+          "rows": null
+        },
+        "adjacentFillColor": "#000000",
+        "apexPaintColor": "#ff0000",
+        "bitPalette": [
+          "#ffffff",
+          "#000000"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 4,
+        "areaFillPalette": "rainbow",
+        "holeCountLimit": 151,
+        "transitionPalette": [
+          "#a55383",
+          "#ffe184"
+        ],
+        "patternSkipRows": 2,
+        "transitionLevels": 2,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": false,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "off",
+        "fractalMirrorRule": "copy",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false,
+        "strobeNumerator": 2,
+        "strobeDenominator": 1,
+        "combinedVertexRoute": "cwRhomb",
+        "triangleBeforeClockwiseRhomb": null,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          1,
+          2048
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "colorHoleCounts": true,
+        "fillHoles": false,
+        "fillBetween": false,
+        "fillBetweenFour": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": false,
+        "apexPaint": false,
+        "searchAxes": false,
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerRhombBlend": "off",
+        "cornerTipsDown": false,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 1,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/bitnokol/color/scene.json",
+          "sha256": "a3ee1fcef23473c44f1599fbc8e1f7b0c6cfc9f5f77955f2809c3a93f5fb2fbc"
+        },
+        {
+          "path": "issledovanie/bitnokol/render.cjs",
+          "sha256": "d46bebb24baa852de96a0294ca5e7562e1ad3a77b62e337a5d369044d2033601"
+        },
+        {
+          "path": "issledovanie/bitnokol/color/results/youtube-status.json",
+          "sha256": "46628551d8eee8a05fac4a2bf35274e29f402ac5602a81aea7165abd99df407f"
+        }
+      ],
+      "overrides": {
+        "step": 1,
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "strobeAuto": false,
+        "strobeBits": false,
+        "strobePaint": false
+      },
+      "videoFrames": [
+        1,
+        2048
+      ],
+      "notes": "Цветной XOR-бинокль, боковые узоры и число дырок. Обычная фаза цветов, как в видео; исходные выбранные каналы стробоскопа выключены."
+    },
+    "videoUrl": "https://youtu.be/zIWL4-FL4y0",
+    "shortName": "Бинокль цвет"
+  },
+  {
+    "id": "binocular-phases-2",
+    "name": "Бинокль · 4 угла",
+    "description": "Цветной XOR-бинокль, боковые узоры и число дырок. Обычная фаза цветов, как в видео; исходные выбранные каналы стробоскопа выключены. Все 4 фаз показаны отдельно с шагом выборки 2. Фазы живого полного поля сохраняют перестановку по остаткам; монтаж кропов и титров не воспроизводится.",
+    "source": "https://1001100.online/issledovanie/bitnokol/color/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 1024,
+        "factor": 2,
+        "step": 1,
+        "speed": 116,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "inward",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 4,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#ffcb11",
+          "#4e7d8c"
+        ],
+        "patternAxisMask": 2,
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternAxisColor": "#c71417",
+        "patternFourthColor": "#cb8d87",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 7,
+          "directions": 7
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "row",
+          "inverse": true,
+          "reverse": true,
+          "half": false,
+          "rowReverseMask": false,
+          "skipFirstBit": true,
+          "skipSpaces": false,
+          "dense": false,
+          "everyFrame": true,
+          "rows": null
+        },
+        "adjacentFillColor": "#000000",
+        "apexPaintColor": "#ff0000",
+        "bitPalette": [
+          "#ffffff",
+          "#000000"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 4,
+        "areaFillPalette": "rainbow",
+        "holeCountLimit": 151,
+        "transitionPalette": [
+          "#a55383",
+          "#ffe184"
+        ],
+        "patternSkipRows": 2,
+        "transitionLevels": 2,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": false,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "off",
+        "fractalMirrorRule": "copy",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false,
+        "strobeNumerator": 2,
+        "strobeDenominator": 1,
+        "combinedVertexRoute": "cwRhomb",
+        "triangleBeforeClockwiseRhomb": null,
+        "allowReducedZoom": true,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          1,
+          2048
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "colorHoleCounts": true,
+        "fillHoles": false,
+        "fillBetween": false,
+        "fillBetweenFour": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": false,
+        "apexPaint": false,
+        "searchAxes": false,
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerRhombBlend": "off",
+        "cornerTipsDown": false,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false,
+        "samplePhaseFactor": 2,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 1,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 2,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/bitnokol/color/scene.json",
+          "sha256": "a3ee1fcef23473c44f1599fbc8e1f7b0c6cfc9f5f77955f2809c3a93f5fb2fbc"
+        },
+        {
+          "path": "issledovanie/bitnokol/render.cjs",
+          "sha256": "d46bebb24baa852de96a0294ca5e7562e1ad3a77b62e337a5d369044d2033601"
+        },
+        {
+          "path": "issledovanie/bitnokol/color/results/youtube-status.json",
+          "sha256": "46628551d8eee8a05fac4a2bf35274e29f402ac5602a81aea7165abd99df407f"
+        },
+        {
+          "path": "issledovanie/bitnokol/phase-video.py",
+          "sha256": "58b616e53d16f4ac85e1cd15fdb93b0615941f5d8a09c18602e2f70425beaa52"
+        },
+        {
+          "path": "issledovanie/bitnokol/color/phases/youtube-status-2x2.json",
+          "sha256": "1efa2c7e8f15e22c090d14df407de55acc0849a810ac2a1a0c74f79533d5eb22"
+        }
+      ],
+      "overrides": {
+        "step": 1,
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "strobeAuto": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "allowReducedZoom": true,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "samplePhaseFactor": 2,
+        "phaseFullSize": false
+      },
+      "videoFrames": [
+        1,
+        2048
+      ],
+      "notes": "Цветной XOR-бинокль, боковые узоры и число дырок. Обычная фаза цветов, как в видео; исходные выбранные каналы стробоскопа выключены. Все 4 фаз показаны отдельно с шагом выборки 2. Фазы живого полного поля сохраняют перестановку по остаткам; монтаж кропов и титров не воспроизводится."
+    },
+    "videoUrl": "https://youtu.be/mFCSld9m_eY",
+    "shortName": "Бинокль 2×2"
+  },
+  {
+    "id": "binocular-phases-4",
+    "name": "Бинокль · 16 фаз",
+    "description": "Цветной XOR-бинокль, боковые узоры и число дырок. Обычная фаза цветов, как в видео; исходные выбранные каналы стробоскопа выключены. Все 16 фаз показаны отдельно с шагом выборки 4. Фазы живого полного поля сохраняют перестановку по остаткам; монтаж кропов и титров не воспроизводится.",
+    "source": "https://1001100.online/issledovanie/bitnokol/color/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 1024,
+        "factor": 2,
+        "step": 1,
+        "speed": 116,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "inward",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 4,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "subtractOne": false
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#ffcb11",
+          "#4e7d8c"
+        ],
+        "patternAxisMask": 2,
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternAxisColor": "#c71417",
+        "patternFourthColor": "#cb8d87",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 7,
+          "directions": 7
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "row",
+          "inverse": true,
+          "reverse": true,
+          "half": false,
+          "rowReverseMask": false,
+          "skipFirstBit": true,
+          "skipSpaces": false,
+          "dense": false,
+          "everyFrame": true,
+          "rows": null
+        },
+        "adjacentFillColor": "#000000",
+        "apexPaintColor": "#ff0000",
+        "bitPalette": [
+          "#ffffff",
+          "#000000"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 4,
+        "areaFillPalette": "rainbow",
+        "holeCountLimit": 151,
+        "transitionPalette": [
+          "#a55383",
+          "#ffe184"
+        ],
+        "patternSkipRows": 2,
+        "transitionLevels": 2,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": false,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "off",
+        "fractalMirrorRule": "copy",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false,
+        "strobeNumerator": 2,
+        "strobeDenominator": 1,
+        "combinedVertexRoute": "cwRhomb",
+        "triangleBeforeClockwiseRhomb": null,
+        "allowReducedZoom": true,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "showOverview": false,
+        "showBitDigits": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          1,
+          2048
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "colorHoleCounts": true,
+        "fillHoles": false,
+        "fillBetween": false,
+        "fillBetweenFour": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": false,
+        "apexPaint": false,
+        "searchAxes": false,
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerRhombBlend": "off",
+        "cornerTipsDown": false,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false,
+        "samplePhaseFactor": 4,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 1,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 4,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "saved-scene",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/bitnokol/color/scene.json",
+          "sha256": "a3ee1fcef23473c44f1599fbc8e1f7b0c6cfc9f5f77955f2809c3a93f5fb2fbc"
+        },
+        {
+          "path": "issledovanie/bitnokol/render.cjs",
+          "sha256": "d46bebb24baa852de96a0294ca5e7562e1ad3a77b62e337a5d369044d2033601"
+        },
+        {
+          "path": "issledovanie/bitnokol/color/results/youtube-status.json",
+          "sha256": "46628551d8eee8a05fac4a2bf35274e29f402ac5602a81aea7165abd99df407f"
+        },
+        {
+          "path": "issledovanie/bitnokol/phase-video.py",
+          "sha256": "58b616e53d16f4ac85e1cd15fdb93b0615941f5d8a09c18602e2f70425beaa52"
+        },
+        {
+          "path": "issledovanie/bitnokol/color/phases/youtube-status-4x4.json",
+          "sha256": "c9df84ffa0f306904225f1024a42fd36bb6d82142f31723bca718f0cce885f2c"
+        }
+      ],
+      "overrides": {
+        "step": 1,
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "strobeAuto": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "allowReducedZoom": true,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "samplePhaseFactor": 4,
+        "phaseFullSize": false
+      },
+      "videoFrames": [
+        1,
+        2048
+      ],
+      "notes": "Цветной XOR-бинокль, боковые узоры и число дырок. Обычная фаза цветов, как в видео; исходные выбранные каналы стробоскопа выключены. Все 16 фаз показаны отдельно с шагом выборки 4. Фазы живого полного поля сохраняют перестановку по остаткам; монтаж кропов и титров не воспроизводится."
+    },
+    "videoUrl": "https://youtu.be/Wg3_Q95Yjwo",
+    "shortName": "Бинокль 4×4"
+  },
+  {
+    "id": "journal-field-2-reverse-xor",
+    "name": "Журнал · разворот XOR",
+    "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Начало первой видеосерии, янтарная палитра; три дальнейшие палитры и разрывы времени не входят в заготовку. Начало рассчитано по planPoses: ключевой кадр минус четыре шага.",
+    "source": "https://1001100.online/issledovanie/image-journal/rhomb-collection/gifs/index.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 512,
+        "factor": 2,
+        "heightFactor": 1,
+        "step": 4,
+        "speed": 40,
+        "horizontalMotion": "pendulum",
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "wrap": true,
+        "wrapY": false,
+        "reverseAtContact": true,
+        "joinLeft": false,
+        "joinRight": false,
+        "buildMode": "xor",
+        "buildAnd": false,
+        "combination": "overlay",
+        "flipSecond": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "lowerPairXor": false,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "patternColors": false,
+        "patternOnly": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#8150ac",
+          "#f0cfff"
+        ],
+        "patternAxisColor": "#9b601e",
+        "patternFourthColor": "#ffda8a",
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternSideColumns": false,
+        "patternExcludeTop": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "searchAxes": false,
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerTipsDown": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false,
+        "showVertexOutline": false,
+        "showVertexFlash": false,
+        "showOverview": false,
+        "fieldBackground": "default",
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "bitPalette": [
+          "#4d2940",
+          "#ffc06d"
+        ],
+        "gifRange": [
+          496,
+          556
+        ],
+        "gifFullCycle": false,
+        "singleMiddleRow": true,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 496,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "adapted",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/image-journal/rhomb-collection/gifs/index.json",
+          "sha256": "7127d73e6804ba4369b19676aa1c9909f04754e1e19c5daae3f1ad4d4988d0ad"
+        },
+        {
+          "path": "tools/mayatnik-journal/build-rhomb-journal-gifs.cjs",
+          "sha256": "0e0f75dbdcabb3b95e2a58bf1e58e1ef7182ece4d1582aaeba9481538577f999"
+        },
+        {
+          "path": "tools/mayatnik-journal/build-rhomb-collection.cjs",
+          "sha256": "9acd9598021a56d5be63bb7faaf59ad992db5f9aa4f526f7709d300be1d4f049"
+        },
+        {
+          "path": "tools/youtube/build-rhomb-journal-videos.py",
+          "sha256": "0c6c76a4f081c049e6adb5cdef96151c62be32a279caaeac4b7d5463aca42592"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        496,
+        556
+      ],
+      "notes": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Начало первой видеосерии, янтарная палитра; три дальнейшие палитры и разрывы времени не входят в заготовку. Начало рассчитано по planPoses: ключевой кадр минус четыре шага."
+    },
+    "videoUrl": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/rhomb-journal-youtube-512/field-2-reverse-xor.mp4",
+    "shortName": "Разворот XOR"
+  },
+  {
+    "id": "journal-field-2-wrap-and",
+    "name": "Журнал · перескок AND",
+    "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Начало первой видеосерии, янтарная палитра; три дальнейшие палитры и разрывы времени не входят в заготовку.",
+    "source": "https://1001100.online/issledovanie/image-journal/rhomb-collection/gifs/index.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 512,
+        "factor": 2,
+        "heightFactor": 1,
+        "step": 4,
+        "speed": 40,
+        "horizontalMotion": "pendulum",
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "wrap": true,
+        "wrapY": false,
+        "reverseAtContact": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "buildMode": "and",
+        "buildAnd": true,
+        "combination": "overlay",
+        "flipSecond": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "lowerPairXor": false,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "patternColors": false,
+        "patternOnly": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#8150ac",
+          "#f0cfff"
+        ],
+        "patternAxisColor": "#9b601e",
+        "patternFourthColor": "#ffda8a",
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternSideColumns": false,
+        "patternExcludeTop": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "searchAxes": false,
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerTipsDown": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false,
+        "showVertexOutline": false,
+        "showVertexFlash": false,
+        "showOverview": false,
+        "fieldBackground": "default",
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "bitPalette": [
+          "#4d2940",
+          "#ffc06d"
+        ],
+        "gifRange": [
+          1,
+          61
+        ],
+        "gifFullCycle": false,
+        "singleMiddleRow": true,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 1,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "adapted",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/image-journal/rhomb-collection/gifs/index.json",
+          "sha256": "7127d73e6804ba4369b19676aa1c9909f04754e1e19c5daae3f1ad4d4988d0ad"
+        },
+        {
+          "path": "tools/mayatnik-journal/build-rhomb-journal-gifs.cjs",
+          "sha256": "0e0f75dbdcabb3b95e2a58bf1e58e1ef7182ece4d1582aaeba9481538577f999"
+        },
+        {
+          "path": "tools/mayatnik-journal/build-rhomb-collection.cjs",
+          "sha256": "9acd9598021a56d5be63bb7faaf59ad992db5f9aa4f526f7709d300be1d4f049"
+        },
+        {
+          "path": "tools/youtube/build-rhomb-journal-videos.py",
+          "sha256": "0c6c76a4f081c049e6adb5cdef96151c62be32a279caaeac4b7d5463aca42592"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        1,
+        61
+      ],
+      "notes": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Начало первой видеосерии, янтарная палитра; три дальнейшие палитры и разрывы времени не входят в заготовку."
+    },
+    "videoUrl": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/rhomb-journal-youtube-512/field-2-wrap-and.mp4",
+    "shortName": "Перескок AND"
+  },
+  {
+    "id": "journal-join-right",
+    "name": "Журнал · склейка вправо",
+    "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Начало первой видеосерии, янтарная палитра; три дальнейшие палитры и разрывы времени не входят в заготовку. Начало рассчитано по planPoses: ключевой кадр минус четыре шага.",
+    "source": "https://1001100.online/issledovanie/image-journal/rhomb-collection/gifs/index.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 512,
+        "factor": 2,
+        "heightFactor": 1,
+        "step": 4,
+        "speed": 40,
+        "horizontalMotion": "pendulum",
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "wrap": true,
+        "wrapY": false,
+        "reverseAtContact": false,
+        "joinLeft": false,
+        "joinRight": true,
+        "buildMode": "xor",
+        "buildAnd": false,
+        "combination": "overlay",
+        "flipSecond": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "lowerPairXor": false,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "patternColors": false,
+        "patternOnly": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#8150ac",
+          "#f0cfff"
+        ],
+        "patternAxisColor": "#9b601e",
+        "patternFourthColor": "#ffda8a",
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternSideColumns": false,
+        "patternExcludeTop": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "searchAxes": false,
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerTipsDown": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false,
+        "showVertexOutline": false,
+        "showVertexFlash": false,
+        "showOverview": false,
+        "fieldBackground": "default",
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "bitPalette": [
+          "#4d2940",
+          "#ffc06d"
+        ],
+        "gifRange": [
+          244,
+          304
+        ],
+        "gifFullCycle": false,
+        "singleMiddleRow": true,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 244,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "adapted",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/image-journal/rhomb-collection/gifs/index.json",
+          "sha256": "7127d73e6804ba4369b19676aa1c9909f04754e1e19c5daae3f1ad4d4988d0ad"
+        },
+        {
+          "path": "tools/mayatnik-journal/build-rhomb-journal-gifs.cjs",
+          "sha256": "0e0f75dbdcabb3b95e2a58bf1e58e1ef7182ece4d1582aaeba9481538577f999"
+        },
+        {
+          "path": "tools/mayatnik-journal/build-rhomb-collection.cjs",
+          "sha256": "9acd9598021a56d5be63bb7faaf59ad992db5f9aa4f526f7709d300be1d4f049"
+        },
+        {
+          "path": "tools/youtube/build-rhomb-journal-videos.py",
+          "sha256": "0c6c76a4f081c049e6adb5cdef96151c62be32a279caaeac4b7d5463aca42592"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        244,
+        304
+      ],
+      "notes": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Начало первой видеосерии, янтарная палитра; три дальнейшие палитры и разрывы времени не входят в заготовку. Начало рассчитано по planPoses: ключевой кадр минус четыре шага."
+    },
+    "videoUrl": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/rhomb-journal-youtube-512/join-right.mp4",
+    "shortName": "Склейка вправо"
+  },
+  {
+    "id": "axes-film-8",
+    "name": "Осевой фильм · 8",
+    "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Самостоятельная сцена главы общего фильма 8–128 строк; начинается с пустого поля. Старые три категории осей заменены доступной боковой раскраской с исходной первой осевой палитрой.",
+    "source": "https://1001100.online/issledovanie/wolfram-nks/romb-gifs/axes/index.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 8,
+        "factor": 2,
+        "heightFactor": 1,
+        "step": 1,
+        "speed": 40,
+        "horizontalMotion": "pendulum",
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "wrap": true,
+        "wrapY": false,
+        "reverseAtContact": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "buildMode": "xor",
+        "buildAnd": false,
+        "combination": "overlay",
+        "flipSecond": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "lowerPairXor": false,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "patternColors": true,
+        "patternOnly": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#8150ac",
+          "#f0cfff"
+        ],
+        "patternAxisColor": "#9b601e",
+        "patternFourthColor": "#ffda8a",
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternSideColumns": false,
+        "patternExcludeTop": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "searchAxes": false,
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerTipsDown": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false,
+        "showVertexOutline": false,
+        "showVertexFlash": false,
+        "showOverview": false,
+        "fieldBackground": "default",
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "bitPalette": [
+          "#4e350f",
+          "#ffcd72"
+        ],
+        "gifRange": [
+          0,
+          134
+        ],
+        "gifFullCycle": false,
+        "singleMiddleRow": true,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 0,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "adapted",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/wolfram-nks/romb-gifs/axes/index.json",
+          "sha256": "9fdbb506df89614db9668b8865c251011e711d520c02705c3b09b693c775c566"
+        },
+        {
+          "path": "tools/youtube/build-rhomb-film.py",
+          "sha256": "382426fe8f5678357668eae82d2522dab934cd167e6d55af418a9c6f2832eba9"
+        },
+        {
+          "path": "tools/mayatnik-journal/build-rhomb-gifs.cjs",
+          "sha256": "c42137c12bff2a7f1152e433114cf22bbff0fa87daa6b828ef5c4dcbf9540ade"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        0,
+        134
+      ],
+      "notes": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Самостоятельная сцена главы общего фильма 8–128 строк; начинается с пустого поля. Старые три категории осей заменены доступной боковой раскраской с исходной первой осевой палитрой."
+    },
+    "videoUrl": "https://1001100.online/rezultaty/romb-axes-720p.mp4",
+    "shortName": "Ромб 8"
+  },
+  {
+    "id": "axes-film-16",
+    "name": "Осевой фильм · 16",
+    "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Самостоятельная сцена главы общего фильма 8–128 строк; начинается с пустого поля. Старые три категории осей заменены доступной боковой раскраской с исходной первой осевой палитрой.",
+    "source": "https://1001100.online/issledovanie/wolfram-nks/romb-gifs/axes/index.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 16,
+        "factor": 2,
+        "heightFactor": 1,
+        "step": 1,
+        "speed": 40,
+        "horizontalMotion": "pendulum",
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "wrap": true,
+        "wrapY": false,
+        "reverseAtContact": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "buildMode": "xor",
+        "buildAnd": false,
+        "combination": "overlay",
+        "flipSecond": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "lowerPairXor": false,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "patternColors": true,
+        "patternOnly": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#8150ac",
+          "#f0cfff"
+        ],
+        "patternAxisColor": "#9b601e",
+        "patternFourthColor": "#ffda8a",
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternSideColumns": false,
+        "patternExcludeTop": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "searchAxes": false,
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerTipsDown": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false,
+        "showVertexOutline": false,
+        "showVertexFlash": false,
+        "showOverview": false,
+        "fieldBackground": "default",
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "bitPalette": [
+          "#144f42",
+          "#9af4c7"
+        ],
+        "gifRange": [
+          0,
+          526
+        ],
+        "gifFullCycle": false,
+        "singleMiddleRow": true,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 0,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "adapted",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/wolfram-nks/romb-gifs/axes/index.json",
+          "sha256": "9fdbb506df89614db9668b8865c251011e711d520c02705c3b09b693c775c566"
+        },
+        {
+          "path": "tools/youtube/build-rhomb-film.py",
+          "sha256": "382426fe8f5678357668eae82d2522dab934cd167e6d55af418a9c6f2832eba9"
+        },
+        {
+          "path": "tools/mayatnik-journal/build-rhomb-gifs.cjs",
+          "sha256": "c42137c12bff2a7f1152e433114cf22bbff0fa87daa6b828ef5c4dcbf9540ade"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        0,
+        526
+      ],
+      "notes": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Самостоятельная сцена главы общего фильма 8–128 строк; начинается с пустого поля. Старые три категории осей заменены доступной боковой раскраской с исходной первой осевой палитрой."
+    },
+    "videoUrl": "https://1001100.online/rezultaty/romb-axes-720p.mp4",
+    "shortName": "Ромб 16"
+  },
+  {
+    "id": "axes-film-32",
+    "name": "Осевой фильм · 32",
+    "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Самостоятельная сцена главы общего фильма 8–128 строк; начинается с пустого поля. Старые три категории осей заменены доступной боковой раскраской с исходной первой осевой палитрой.",
+    "source": "https://1001100.online/issledovanie/wolfram-nks/romb-gifs/axes/index.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 32,
+        "factor": 2,
+        "heightFactor": 1,
+        "step": 1,
+        "speed": 40,
+        "horizontalMotion": "pendulum",
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "wrap": true,
+        "wrapY": false,
+        "reverseAtContact": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "buildMode": "xor",
+        "buildAnd": false,
+        "combination": "overlay",
+        "flipSecond": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "lowerPairXor": false,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "patternColors": true,
+        "patternOnly": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#8150ac",
+          "#f0cfff"
+        ],
+        "patternAxisColor": "#9b601e",
+        "patternFourthColor": "#ffda8a",
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternSideColumns": false,
+        "patternExcludeTop": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "searchAxes": false,
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerTipsDown": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false,
+        "showVertexOutline": false,
+        "showVertexFlash": false,
+        "showOverview": false,
+        "fieldBackground": "default",
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "bitPalette": [
+          "#4b3477",
+          "#ddc1ff"
+        ],
+        "gifRange": [
+          0,
+          2078
+        ],
+        "gifFullCycle": false,
+        "singleMiddleRow": true,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 0,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "adapted",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/wolfram-nks/romb-gifs/axes/index.json",
+          "sha256": "9fdbb506df89614db9668b8865c251011e711d520c02705c3b09b693c775c566"
+        },
+        {
+          "path": "tools/youtube/build-rhomb-film.py",
+          "sha256": "382426fe8f5678357668eae82d2522dab934cd167e6d55af418a9c6f2832eba9"
+        },
+        {
+          "path": "tools/mayatnik-journal/build-rhomb-gifs.cjs",
+          "sha256": "c42137c12bff2a7f1152e433114cf22bbff0fa87daa6b828ef5c4dcbf9540ade"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        0,
+        2078
+      ],
+      "notes": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Самостоятельная сцена главы общего фильма 8–128 строк; начинается с пустого поля. Старые три категории осей заменены доступной боковой раскраской с исходной первой осевой палитрой."
+    },
+    "videoUrl": "https://1001100.online/rezultaty/romb-axes-720p.mp4",
+    "shortName": "Ромб 32"
+  },
+  {
+    "id": "axes-film-64",
+    "name": "Осевой фильм · 64",
+    "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Самостоятельная сцена главы общего фильма 8–128 строк; начинается с пустого поля. Старые три категории осей заменены доступной боковой раскраской с исходной первой осевой палитрой.",
+    "source": "https://1001100.online/issledovanie/wolfram-nks/romb-gifs/axes/index.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 64,
+        "factor": 2,
+        "heightFactor": 1,
+        "step": 1,
+        "speed": 40,
+        "horizontalMotion": "pendulum",
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "wrap": true,
+        "wrapY": false,
+        "reverseAtContact": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "buildMode": "xor",
+        "buildAnd": false,
+        "combination": "overlay",
+        "flipSecond": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "lowerPairXor": false,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "patternColors": true,
+        "patternOnly": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#8150ac",
+          "#f0cfff"
+        ],
+        "patternAxisColor": "#9b601e",
+        "patternFourthColor": "#ffda8a",
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternSideColumns": false,
+        "patternExcludeTop": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "searchAxes": false,
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerTipsDown": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false,
+        "showVertexOutline": false,
+        "showVertexFlash": false,
+        "showOverview": false,
+        "fieldBackground": "default",
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "bitPalette": [
+          "#21627e",
+          "#bdebf8"
+        ],
+        "gifRange": [
+          0,
+          8254
+        ],
+        "gifFullCycle": false,
+        "singleMiddleRow": true,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 0,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "adapted",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/wolfram-nks/romb-gifs/axes/index.json",
+          "sha256": "9fdbb506df89614db9668b8865c251011e711d520c02705c3b09b693c775c566"
+        },
+        {
+          "path": "tools/youtube/build-rhomb-film.py",
+          "sha256": "382426fe8f5678357668eae82d2522dab934cd167e6d55af418a9c6f2832eba9"
+        },
+        {
+          "path": "tools/mayatnik-journal/build-rhomb-gifs.cjs",
+          "sha256": "c42137c12bff2a7f1152e433114cf22bbff0fa87daa6b828ef5c4dcbf9540ade"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        0,
+        8254
+      ],
+      "notes": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Самостоятельная сцена главы общего фильма 8–128 строк; начинается с пустого поля. Старые три категории осей заменены доступной боковой раскраской с исходной первой осевой палитрой."
+    },
+    "videoUrl": "https://1001100.online/rezultaty/romb-axes-720p.mp4",
+    "shortName": "Ромб 64"
+  },
+  {
+    "id": "axes-film-128",
+    "name": "Осевой фильм · 128",
+    "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Самостоятельная сцена главы общего фильма 8–128 строк; начинается с пустого поля. Старые три категории осей заменены доступной боковой раскраской с исходной первой осевой палитрой.",
+    "source": "https://1001100.online/issledovanie/wolfram-nks/romb-gifs/axes/index.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 128,
+        "factor": 2,
+        "heightFactor": 1,
+        "step": 1,
+        "speed": 40,
+        "horizontalMotion": "pendulum",
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "wrap": true,
+        "wrapY": false,
+        "reverseAtContact": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "buildMode": "xor",
+        "buildAnd": false,
+        "combination": "overlay",
+        "flipSecond": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "lowerPairXor": false,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "patternColors": true,
+        "patternOnly": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#8150ac",
+          "#f0cfff"
+        ],
+        "patternAxisColor": "#9b601e",
+        "patternFourthColor": "#ffda8a",
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternSideColumns": false,
+        "patternExcludeTop": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "searchAxes": false,
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerTipsDown": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false,
+        "showVertexOutline": false,
+        "showVertexFlash": false,
+        "showOverview": false,
+        "fieldBackground": "default",
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "bitPalette": [
+          "#813c4b",
+          "#ffb8b0"
+        ],
+        "gifRange": [
+          0,
+          32894
+        ],
+        "gifFullCycle": false,
+        "singleMiddleRow": true,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 0,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "adapted",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/wolfram-nks/romb-gifs/axes/index.json",
+          "sha256": "9fdbb506df89614db9668b8865c251011e711d520c02705c3b09b693c775c566"
+        },
+        {
+          "path": "tools/youtube/build-rhomb-film.py",
+          "sha256": "382426fe8f5678357668eae82d2522dab934cd167e6d55af418a9c6f2832eba9"
+        },
+        {
+          "path": "tools/mayatnik-journal/build-rhomb-gifs.cjs",
+          "sha256": "c42137c12bff2a7f1152e433114cf22bbff0fa87daa6b828ef5c4dcbf9540ade"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        0,
+        32894
+      ],
+      "notes": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Самостоятельная сцена главы общего фильма 8–128 строк; начинается с пустого поля. Старые три категории осей заменены доступной боковой раскраской с исходной первой осевой палитрой."
+    },
+    "videoUrl": "https://1001100.online/rezultaty/romb-axes-720p.mp4",
+    "shortName": "Ромб 128"
+  },
+  {
+    "id": "axes-film-1024",
+    "name": "Осевой фильм · 1024",
+    "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. N1024, перескок. Историческое видео перескакивало между исследованными кадрами; заготовка задаёт исходный алгоритм без такого монтажа.",
+    "source": "https://1001100.online/issledovanie/wolfram-nks/romb-period.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 1024,
+        "factor": 2,
+        "heightFactor": 1,
+        "step": 1,
+        "speed": 40,
+        "horizontalMotion": "pendulum",
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "wrap": true,
+        "wrapY": false,
+        "reverseAtContact": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "buildMode": "xor",
+        "buildAnd": false,
+        "combination": "overlay",
+        "flipSecond": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "lowerPairXor": false,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "patternColors": true,
+        "patternOnly": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#8150ac",
+          "#f0cfff"
+        ],
+        "patternAxisColor": "#9b601e",
+        "patternFourthColor": "#ffda8a",
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternSideColumns": false,
+        "patternExcludeTop": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "searchAxes": false,
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerTipsDown": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false,
+        "showVertexOutline": false,
+        "showVertexFlash": false,
+        "showOverview": false,
+        "fieldBackground": "default",
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "bitPalette": [
+          "#213d82",
+          "#b9d1ff"
+        ],
+        "gifRange": [
+          0,
+          2098175
+        ],
+        "gifFullCycle": false,
+        "singleMiddleRow": true,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 0,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "adapted",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/wolfram-nks/romb-period.json",
+          "sha256": "4a255b22289b8081756a028cf5dd3515a0856346766170b902416474bbdd7057"
+        },
+        {
+          "path": "tools/youtube/build-rhomb-1024.cjs",
+          "sha256": "0b04117384a430b6a0f7ce2dd165eb463fc557b425a0dc5161a19266b01eda5e"
+        },
+        {
+          "path": "tools/mayatnik-journal/build-rhomb-gifs.cjs",
+          "sha256": "c42137c12bff2a7f1152e433114cf22bbff0fa87daa6b828ef5c4dcbf9540ade"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        0,
+        2098175
+      ],
+      "notes": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. N1024, перескок. Историческое видео перескакивало между исследованными кадрами; заготовка задаёт исходный алгоритм без такого монтажа."
+    },
+    "videoUrl": "https://1001100.online/rezultaty/romb-1024-1440p.mp4",
+    "shortName": "Ромб 1024"
+  },
+  {
+    "id": "contact-4096-step-2",
+    "name": "Разворот 4096 · шаг 2",
+    "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Разворот при последнем касании; кадры 4096–20476. Историческая свёртка плотности 8×8 заменена исходным полем: это современная заготовка маршрута, а не воспроизведение старого растра.",
+    "source": "https://1001100.online/issledovanie/wolfram-nks/romb-contact.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 4096,
+        "factor": 2,
+        "heightFactor": 1,
+        "step": 2,
+        "speed": 40,
+        "horizontalMotion": "pendulum",
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "wrap": true,
+        "wrapY": false,
+        "reverseAtContact": true,
+        "joinLeft": false,
+        "joinRight": false,
+        "buildMode": "xor",
+        "buildAnd": false,
+        "combination": "overlay",
+        "flipSecond": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "lowerPairXor": false,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "patternColors": true,
+        "patternOnly": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#8150ac",
+          "#f0cfff"
+        ],
+        "patternAxisColor": "#9b601e",
+        "patternFourthColor": "#ffda8a",
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternSideColumns": false,
+        "patternExcludeTop": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "searchAxes": false,
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerTipsDown": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false,
+        "showVertexOutline": false,
+        "showVertexFlash": false,
+        "showOverview": false,
+        "fieldBackground": "default",
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "bitPalette": [
+          "#784018",
+          "#ffd2a7"
+        ],
+        "gifRange": [
+          4096,
+          20476
+        ],
+        "gifFullCycle": false,
+        "singleMiddleRow": true,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 4096,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "adapted",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/wolfram-nks/romb-contact.json",
+          "sha256": "c0a5c8147a235e4bf3f437507a720e3215a2d1a976757a73ac62e239f94b17a3"
+        },
+        {
+          "path": "tools/youtube/build-rhomb-contact-4096.cjs",
+          "sha256": "1f0319dd01357ff52de2b1a6cb0beab6da0bac39b3bee73b96fb53c3fe3c3a49"
+        },
+        {
+          "path": "issledovanie/wolfram-nks/romb-cycle-4096-render.js",
+          "sha256": "902cedb3ae1b9290629eb3e7309bf86c1b8b2365f9de65c8bebae039018c2d25"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        4096,
+        20476
+      ],
+      "notes": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Разворот при последнем касании; кадры 4096–20476. Историческая свёртка плотности 8×8 заменена исходным полем: это современная заготовка маршрута, а не воспроизведение старого растра."
+    },
+    "videoUrl": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-contact-4096/step-2.mp4",
+    "shortName": "4096 · шаг 2"
+  },
+  {
+    "id": "contact-4096-step-4",
+    "name": "Разворот 4096 · шаг 4",
+    "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Разворот при последнем касании; кадры 4096–20476. Историческая свёртка плотности 8×8 заменена исходным полем: это современная заготовка маршрута, а не воспроизведение старого растра.",
+    "source": "https://1001100.online/issledovanie/wolfram-nks/romb-contact.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 4096,
+        "factor": 2,
+        "heightFactor": 1,
+        "step": 4,
+        "speed": 40,
+        "horizontalMotion": "pendulum",
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "wrap": true,
+        "wrapY": false,
+        "reverseAtContact": true,
+        "joinLeft": false,
+        "joinRight": false,
+        "buildMode": "xor",
+        "buildAnd": false,
+        "combination": "overlay",
+        "flipSecond": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "lowerPairXor": false,
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": false,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "patternColors": true,
+        "patternOnly": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#8150ac",
+          "#f0cfff"
+        ],
+        "patternAxisColor": "#9b601e",
+        "patternFourthColor": "#ffda8a",
+        "patternThirdMode": false,
+        "patternFourthMode": false,
+        "patternSideColumns": false,
+        "patternExcludeTop": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "searchAxes": false,
+        "sequenceSearch": {
+          "enabled": false
+        },
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerTipsDown": false,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": false,
+        "showVertexOutline": false,
+        "showVertexFlash": false,
+        "showOverview": false,
+        "fieldBackground": "default",
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "bitPalette": [
+          "#784018",
+          "#ffd2a7"
+        ],
+        "gifRange": [
+          4096,
+          20476
+        ],
+        "gifFullCycle": false,
+        "singleMiddleRow": true,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false
+      },
+      "frame": 4096,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            true
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "adapted",
+      "sourceFiles": [
+        {
+          "path": "issledovanie/wolfram-nks/romb-contact.json",
+          "sha256": "c0a5c8147a235e4bf3f437507a720e3215a2d1a976757a73ac62e239f94b17a3"
+        },
+        {
+          "path": "tools/youtube/build-rhomb-contact-4096.cjs",
+          "sha256": "1f0319dd01357ff52de2b1a6cb0beab6da0bac39b3bee73b96fb53c3fe3c3a49"
+        },
+        {
+          "path": "issledovanie/wolfram-nks/romb-cycle-4096-render.js",
+          "sha256": "902cedb3ae1b9290629eb3e7309bf86c1b8b2365f9de65c8bebae039018c2d25"
+        }
+      ],
+      "overrides": {},
+      "videoFrames": [
+        4096,
+        20476
+      ],
+      "notes": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Разворот при последнем касании; кадры 4096–20476. Историческая свёртка плотности 8×8 заменена исходным полем: это современная заготовка маршрута, а не воспроизведение старого растра."
+    },
+    "videoUrl": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-contact-4096/step-4.mp4",
+    "shortName": "4096 · шаг 4"
+  }
+];
