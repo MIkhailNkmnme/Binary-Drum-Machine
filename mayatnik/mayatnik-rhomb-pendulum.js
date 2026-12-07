@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.255 */
+/* Ромбовый Маятник v0.256 */
 (() => {
   "use strict";
 
@@ -237,6 +237,9 @@
   const previousApexPaintButton = byId("romb-apex-paint-previous");
   const apexPaintColor = byId("romb-apex-paint-color");
   const defaultApexColor = "#ff0000";
+  const secondApexPaintColor = byId("romb-apex-paint-color-second");
+  const defaultSecondApexColor = "#00bfff";
+  const apexPaintColors = [apexPaintColor, secondApexPaintColor];
   const axisSearchButton = byId("romb-axis-search");
   const axisSearchMinimum = byId("romb-axis-search-minimum");
   const axisSearchCount = byId("romb-axis-search-count");
@@ -422,7 +425,7 @@
   let liveRecorder;
   let liveInsetEnabled = false, liveInsetArea = null, liveCropSelected = 1;
   let field, depth, frame, column, branches, routeWrap;
-  let apexWave = null, apexPaintInk;
+  let apexWave = null, apexPaintInks, initialApexSeeds = null;
   let narrowPassField;
   let fieldResize;
   let openFieldWidth = false;
@@ -693,6 +696,7 @@
     options.adjacentFill = saved.adjacentFill === true;
     options.apexPaint = saved.apexPaint === true;
     if (apexPaintColor) apexPaintColor.value = /^#[0-9a-f]{6}$/i.test(saved.apexPaintColor ?? "") ? saved.apexPaintColor : defaultApexColor;
+    if (secondApexPaintColor) secondApexPaintColor.value = /^#[0-9a-f]{6}$/i.test(saved.apexPaintColorSecond ?? "") ? saved.apexPaintColorSecond : defaultSecondApexColor;
     adjacentFillColor.value = /^#[0-9a-f]{6}$/i.test(saved.adjacentFillColor ?? "") ? saved.adjacentFillColor : "#000000";
     // The old master switch could be off while its channels were selected.
     const legacyStrobe = saved.strobeEnabled;
@@ -836,6 +840,7 @@
       patternThirdMode, patternFourthMode, patternAxisColor: patternAxisColor.value, patternFourthColor: patternFourthColor.value,
       axisSearch:{...axisSearch}, sequenceSearch:sequenceSearch?.capture(),
       adjacentFillColor: adjacentFillColor.value, apexPaintColor: apexPaintColor?.value ?? defaultApexColor,
+      apexPaintColorSecond: secondApexPaintColor?.value ?? defaultSecondApexColor,
       bitPalette: bitPalette.map(input => input.value),
       sideBitPalettes: sideBitPalettes.map(tones => tones?.slice() ?? null),
       areaFillThreshold, areaFillPalette: areaFillPalette?.value, holeCountLimit,
@@ -1579,6 +1584,19 @@
     } else {
       draw(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, options, corner);
     }
+    if (initialApexSeeds) {
+      let x = upperColumn, y = upperTop;
+      if (fromBottom) {
+        x = lowerColumn;
+        y = lowerTop + rows - 1;
+      } else if (corner === 1 || corner === 2) {
+        x += (corner === 1 ? 1 : -1) * radius;
+        y += radius;
+      }
+      if (foldX) x = MayatnikEdgeFlow.mapColumn(x, field.W, !routeWrap);
+      if (foldY) y = MayatnikEdgeFlow.mapColumn(y, field.H, !routeWrapY);
+      if (x >= 0 && x < field.W && y >= 0 && y < field.H) initialApexSeeds.add(y * field.W + x);
+    }
   }
 
   function canAlternateDirection() {
@@ -1951,25 +1969,42 @@
   }
 
   function advancePass() {
-    advanceBits();
-    if (options.apexPaint) advanceApexPaint();
+    initialApexSeeds = options.apexPaint && !apexWave ? new Set() : null;
+    try {
+      advanceBits();
+      if (options.apexPaint) advanceApexPaint();
+    } finally {
+      initialApexSeeds = null;
+    }
   }
 
   function advanceApexPaint() {
     const {W, H, val} = field;
     if (!apexWave) {
-      const first = Math.max(0, Math.min(firstPaintedRow, H - 1)) * W;
-      const earliest = endPaintedRow > firstPaintedRow ? first : 0;
-      for (let i = earliest; i < val.length; i++) {
-        if (val[i] < 0) continue;
-        const seed = new Set([i]);
-        apexWave = {bit: val[i], cells: seed, front: seed};
-        break;
+      const seeds = [...(initialApexSeeds ?? [])].filter(i => val[i] >= 0).sort((a, b) => a - b);
+      // Assemblies drawn outside buildPass keep their original single-source behavior.
+      if (!seeds.length) {
+        const first = Math.max(0, Math.min(firstPaintedRow, H - 1)) * W;
+        const earliest = endPaintedRow > firstPaintedRow ? first : 0;
+        for (let i = earliest; i < val.length; i++) {
+          if (val[i] < 0) continue;
+          seeds.push(i);
+          break;
+        }
       }
+      if (seeds.length) apexWave = seeds.map((i, index) => {
+        const seed = new Set([i]);
+        return {bit: val[i], color: index % 2, cells: seed, front: seed};
+      });
       return;
     }
-    const {bit, cells, front} = apexWave;
-    if (!cells.size) return;
+    apexWave = apexWave.map(advanceApexWave);
+  }
+
+  function advanceApexWave(wave) {
+    const {W, H, val} = field;
+    const {bit, color, cells, front} = wave;
+    if (!cells.size) return wave;
     const next = new Set();
     const fresh = new Set();
     for (const i of cells) if (val[i] === bit) next.add(i);
@@ -1995,7 +2030,7 @@
       });
     }
     // A cell passes on its color once, on the frame after it is first colored.
-    apexWave = {bit, cells: next, front: fresh};
+    return {bit, color, cells: next, front: fresh};
   }
 
   function offsetApexWave(wave, previousWidth, x, y) {
@@ -2005,7 +2040,7 @@
       for (const i of source) cells.add((Math.floor(i / previousWidth) + y) * field.W + i % previousWidth + x);
       return cells;
     };
-    return {bit: wave.bit, cells: offset(wave.cells), front: offset(wave.front)};
+    return wave.map(source => ({...source, cells: offset(source.cells), front: offset(source.front)}));
   }
 
   function advanceBits() {
@@ -2227,7 +2262,7 @@
   }
 
   function updateCheckpointBudget() {
-    const bytes = field.val.length + (apexWave ? (apexWave.cells.size + apexWave.front.size) * 32 : 0);
+    const bytes = field.val.length + (apexWave ?? []).reduce((bytes, wave) => bytes + (wave.cells.size + wave.front.size) * 32, 0);
     checkpointLimit = Math.min(12, Math.floor(96 * 1024 * 1024 / bytes));
     checkpointInterval = Math.max(16, Math.floor(field.W / (2 * Math.max(1, checkpointLimit))));
     while (checkpoints.size > checkpointLimit) checkpoints.delete(checkpoints.keys().next().value);
@@ -2275,6 +2310,8 @@
     areaFillPainter?.inherit(field, expanded);
     field = expanded;
     apexWave = offsetApexWave(apexWave, W, x, y);
+    if (initialApexSeeds) initialApexSeeds = new Set([...initialApexSeeds]
+      .map(i => (Math.floor(i / W) + y) * field.W + i % W + x));
     column += x;
     for (const branch of branches) branch.column += isVertical() ? y : x;
     for (const point of jointPoints) {
@@ -3441,8 +3478,10 @@
       putPaintPixel(output, priority, index, sequenceInks[bit + (sequenceSearch.selected(cell) ? 2 : 0)], 0, bit);
       return;
     }
-    if (live && options.apexPaint && apexWave?.cells.has(cell)) {
-      putPaintPixel(output, priority, index, screenInk(apexPaintInk, true), 0, bit);
+    const apex = live && options.apexPaint && apexWave?.find(wave => wave.cells.has(cell));
+    if (apex) {
+      // Sources are ordered top to bottom, then left to right; the first wins overlaps.
+      putPaintPixel(output, priority, index, screenInk(apexPaintInks[apex.color], true), 0, bit);
       return;
     }
     const hole = holeInk?.(row, displayed, bit);
@@ -3950,7 +3989,8 @@
     tones.push(...diagonalPalette.map(input => input.value));
     const contourStart = tones.length;
     tones.push(...contourPalette.map(input => input.value));
-    const apexIndex = tones.push(apexPaintColor?.value ?? defaultApexColor) - 1;
+    const apexIndex = tones.length;
+    tones.push(apexPaintColor?.value ?? defaultApexColor, secondApexPaintColor?.value ?? defaultSecondApexColor);
     const key = tones.join("|");
     if (colorKey === key) return;
     swatch.clearRect(0, 0, tones.length, 1);
@@ -3961,7 +4001,7 @@
     colorWords = new Uint32Array(swatch.getImageData(0, 0, tones.length, 1).data.buffer);
     diagonalColors = colorWords.subarray(diagonalStart, contourStart);
     contourPaletteInks = colorWords.subarray(contourStart, apexIndex);
-    apexPaintInk = colorWords[apexIndex];
+    apexPaintInks = colorWords.subarray(apexIndex);
     colorKey = key;
   }
 
@@ -6854,7 +6894,7 @@
       ["data-romb-bit-color", bitPalette, () => !bitPaletteGroup.hidden],
       ["data-romb-side-bit-color", sidePaletteInputs, () => !sidePaletteGroup.hidden],
       ["data-romb-adjacent-color", [adjacentFillColor], () => options.adjacentFill],
-      ["data-romb-apex-color", [apexPaintColor], () => options.apexPaint],
+      ["data-romb-apex-color", apexPaintColors, () => options.apexPaint],
       ["data-romb-contour-color", contourPalette, () => showContourFill && contourPaletteOpen],
       ["data-romb-diagonal-color", diagonalPalette, () => showDiagonalFill],
       ["data-romb-axis-color", [patternAxisColor], () => options.patternColors && patternThirdMode],
@@ -7314,9 +7354,14 @@
 
   function sameApexWave(a, b) {
     if (a === b) return true;
-    if (!a || !b || a.bit !== b.bit || a.cells.size !== b.cells.size || a.front.size !== b.front.size) return false;
-    for (const i of a.cells) if (!b.cells.has(i)) return false;
-    for (const i of a.front) if (!b.front.has(i)) return false;
+    if (!a || !b || a.length !== b.length) return false;
+    for (let index = 0; index < a.length; index++) {
+      const first = a[index], second = b[index];
+      if (first.bit !== second.bit || first.color !== second.color ||
+          first.cells.size !== second.cells.size || first.front.size !== second.front.size) return false;
+      for (const i of first.cells) if (!second.cells.has(i)) return false;
+      for (const i of first.front) if (!second.front.has(i)) return false;
+    }
     return true;
   }
 
@@ -9927,7 +9972,7 @@
     patternSkipRowsInput.value = patternSkipRows;
     applyPatternSettings();
   });
-  for (const input of [...patternColors, ...transitionPalette, patternAxisColor, patternFourthColor, adjacentFillColor, apexPaintColor].filter(Boolean)) {
+  for (const input of [...patternColors, ...transitionPalette, patternAxisColor, patternFourthColor, adjacentFillColor, ...apexPaintColors].filter(Boolean)) {
     input.addEventListener("change", () => {
       syncEdgeButtons();
       save();
