@@ -1,0 +1,76 @@
+{
+  "kind": "youtube#videoListResponse",
+  "etag": "TW2_N1o8IUI5FhjvBovYGSUWu4s",
+  "items": [
+    {
+      "kind": "youtube#video",
+      "etag": "v17sKnXsyGRN6l6eEGBAM95irCc",
+      "id": "zPS-0m75k4U",
+      "snippet": {
+        "publishedAt": "2026-12-07T14:39:21Z",
+        "channelId": "UCfSuKG2l-kwR5faL9TsStyg",
+        "title": "Ромбомонтаж киноленты Серпинского · полный цикл · 4К",
+        "description": "Ромбомонтаж киноленты Серпинского. Один полный цикл Ромбового Маятника: кадры 3–4098. Кадр 4099 возвращает поле и движение к кадру 3; минимальный период — 4096 ходов.\n\nПоле 2049 × 1023. Горизонтальное движение навстречу, правило XOR и разворот при контакте. Каждый бит занимает квадрат 2 × 2 пикселя в исходном видео 4098 × 2160. 12 кадров/с, 5 минут 41⅓ секунды. Без поиска последовательностей, подсветки находок и звука.\n\nИзображение вычислено собственным движком Зеркалиуса из сохранённой сцены. Геометрия увеличена ровно вдвое без сглаживания; H.264 — сжатый файл для просмотра. Номер кадра вынесен за пределы поля.\n\nИсследование, исходная сцена и доказательство периода:\nhttps://1001100.online/issledovanie/romb-montage-sierpinski/\n\nИсходники сборки и проверки видео:\nhttps://github.com/MIkhailNkmnme/Binary-Drum-Machine/tree/main/tools/youtube/romb-montage-sierpinski-2026-12-07\n\nЗеркалиус:\nhttps://1001100.online/\nhttps://1001100.online/issledovanie/",
+        "thumbnails": {
+          "default": {
+            "url": "https://i.ytimg.com/vi/zPS-0m75k4U/default.jpg",
+            "width": 120,
+            "height": 90
+          },
+          "medium": {
+            "url": "https://i.ytimg.com/vi/zPS-0m75k4U/mqdefault.jpg",
+            "width": 320,
+            "height": 180
+          },
+          "high": {
+            "url": "https://i.ytimg.com/vi/zPS-0m75k4U/hqdefault.jpg",
+            "width": 480,
+            "height": 360
+          }
+        },
+        "channelTitle": "Binary Drum Machine (Zerkalius)",
+        "categoryId": "28",
+        "liveBroadcastContent": "none",
+        "defaultLanguage": "ru",
+        "localized": {
+          "title": "Ромбомонтаж киноленты Серпинского · полный цикл · 4К",
+          "description": "Ромбомонтаж киноленты Серпинского. Один полный цикл Ромбового Маятника: кадры 3–4098. Кадр 4099 возвращает поле и движение к кадру 3; минимальный период — 4096 ходов.\n\nПоле 2049 × 1023. Горизонтальное движение навстречу, правило XOR и разворот при контакте. Каждый бит занимает квадрат 2 × 2 пикселя в исходном видео 4098 × 2160. 12 кадров/с, 5 минут 41⅓ секунды. Без поиска последовательностей, подсветки находок и звука.\n\nИзображение вычислено собственным движком Зеркалиуса из сохранённой сцены. Геометрия увеличена ровно вдвое без сглаживания; H.264 — сжатый файл для просмотра. Номер кадра вынесен за пределы поля.\n\nИсследование, исходная сцена и доказательство периода:\nhttps://1001100.online/issledovanie/romb-montage-sierpinski/\n\nИсходники сборки и проверки видео:\nhttps://github.com/MIkhailNkmnme/Binary-Drum-Machine/tree/main/tools/youtube/romb-montage-sierpinski-2026-12-07\n\nЗеркалиус:\nhttps://1001100.online/\nhttps://1001100.online/issledovanie/"
+        }
+      },
+      "contentDetails": {
+        "duration": "P0D",
+        "dimension": "2d",
+        "definition": "sd",
+        "caption": "false",
+        "licensedContent": false,
+        "contentRating": {},
+        "projection": "rectangular",
+        "hasCustomThumbnail": false
+      },
+      "status": {
+        "uploadStatus": "uploaded",
+        "privacyStatus": "public",
+        "license": "youtube",
+        "embeddable": true,
+        "publicStatsViewable": true,
+        "madeForKids": false,
+        "selfDeclaredMadeForKids": false
+      },
+      "fileDetails": {
+        "fileSize": "651670120"
+      },
+      "processingDetails": {
+        "processingStatus": "processing",
+        "fileDetailsAvailability": "inProgress",
+        "processingIssuesAvailability": "inProgress",
+        "tagSuggestionsAvailability": "inProgress",
+        "editorSuggestionsAvailability": "inProgress",
+        "thumbnailsAvailability": "inProgress"
+      }
+    }
+  ],
+  "pageInfo": {
+    "totalResults": 1,
+    "resultsPerPage": 1
+  }
+}
