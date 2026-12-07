@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.264 */
+/* Ромбовый Маятник v0.265 */
 (() => {
   "use strict";
 
@@ -153,7 +153,7 @@
   const hubSliderLabelGap = 4;
   let frameDecoration, speedDecoration;
   let updateBrandFramePresentation;
-  let centerScrollWidth = 36;
+  const centerScrollBandWidth = 128;
   const frameControl = byId("romb-frame-control");
   const frameControls = [frameControl];
   const cycleNote = byId("romb-cycle-note");
@@ -4926,7 +4926,8 @@
     const palette = [screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)];
     fourPendulums.paint(raster.pixels, field, {...geometry, width: raster.width, height: raster.height}, palette, separated);
     raster.context.putImageData(raster.image, 0, 0);
-    if (showFourFrames) fourPendulums.outline(raster.context, field, geometry, ratio, separated);
+    if (showFourFrames) fourPendulums.outline(raster.context, field, geometry, ratio, separated,
+      (context, points) => strokeVertexOutline(context, points, ratio));
   }
 
   function paintFourPendulumsPreview(ratio, scale) {
@@ -5333,10 +5334,27 @@
     if (vertexOverlay) vertexOverlay.hidden = true;
   }
 
-  function dismissVertexOutline() {
-    if (!vertexOutlineShapes) return;
-    vertexOutlineShapes = null;
-    redraw();
+  function strokeVertexOutline(context, points, unit) {
+    let perimeter = 0;
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i], b = points[(i + 1) % points.length];
+      perimeter += Math.hypot(b[0] - a[0], b[1] - a[1]);
+    }
+    if (!perimeter) return;
+    const segment = Math.min(3 * unit, perimeter / 5);
+    const colors = ["#000", "#fff", "#f00", "#0f0", "#00f"];
+    const phase = Number(strobeActive() && strobePaint && strobe.inverted);
+    context.save();
+    context.lineWidth = 3 * unit;
+    context.lineJoin = "miter";
+    context.lineCap = "butt";
+    context.setLineDash([segment, 4 * segment]);
+    for (let i = 0; i < colors.length; i++) {
+      context.lineDashOffset = -i * segment;
+      context.strokeStyle = colors[(i + phase) % colors.length];
+      context.stroke();
+    }
+    context.restore();
   }
 
   function paintVertexFlash(camera, rect) {
@@ -5414,22 +5432,13 @@
           for (const shape of item.shapes) {
             g.beginPath(); traceOutline(g,outline ? (shape.outlinePoints ?? shape.points) : shape.points);
             if (!outline) {
-              g.fillStyle = shape.side ? "rgb(91,211,255)" : "rgb(255,211,91)";
+              const color = shape.side ? [91,211,255] : [255,211,91];
+              const inverted = strobeActive() && strobePaint && strobe.inverted;
+              g.fillStyle = "rgb(" + color.map(value => inverted ? 255 - value : value).join(",") + ")";
               g.fill();
               continue;
             }
-            // A 2 CSS-pixel stroke straddles the boundary. Clipping the white
-            // stroke inside leaves 1 px black outside and 1 px white inside.
-            // Device pixel ratio and zoom must not change this screen thickness.
-            g.lineWidth = 2 * pixelRatio / scale;
-            g.lineJoin = "miter";
-            g.strokeStyle = "#000";
-            g.stroke();
-            g.save();
-            g.clip();
-            g.strokeStyle = "#fff";
-            g.stroke();
-            g.restore();
+            strokeVertexOutline(g, shape.outlinePoints ?? shape.points, pixelRatio / scale);
           }
         }
       }
@@ -8933,14 +8942,13 @@
       return null;
     }
     const source = canvas.getBoundingClientRect();
-    let button = play.getBoundingClientRect();
-    if (button.width) centerScrollWidth = button.width;
-    else if (zen) button = {left:innerWidth / 2 - centerScrollWidth / 2, right:innerWidth / 2 + centerScrollWidth / 2,
-      width:centerScrollWidth, top:Math.min(source.bottom, innerHeight)};
-    const top = Math.max(0, source.top), bottom = Math.min(source.bottom, button.top, innerHeight);
-    const center = (button.left + button.right) / 2;
-    const left = Math.max(source.left, center - button.width), right = Math.min(source.right, center + button.width);
-    overlay.hidden = !button.width || right <= left || bottom <= top;
+    const button = play.getBoundingClientRect();
+    const center = button.width ? (button.left + button.right) / 2 : innerWidth / 2;
+    const stop = button.width ? button.top : Math.min(source.bottom, innerHeight);
+    const top = Math.max(0, source.top), bottom = Math.min(source.bottom, stop, innerHeight);
+    const left = Math.max(source.left, center - centerScrollBandWidth / 2);
+    const right = Math.min(source.right, center + centerScrollBandWidth / 2);
+    overlay.hidden = (!button.width && !zen) || right <= left || bottom <= top;
     if (overlay.hidden) {
       if (fieldStage.dataset.scrollSide === "center") delete fieldStage.dataset.scrollSide;
       return null;
@@ -9628,7 +9636,6 @@
     vertexOutlineShapes = null;
     syncEdgeButtons(); save(); redraw();
   });
-  if (vertexOutlineButton) document.addEventListener("click", dismissVertexOutline, {capture:true});
   rowColorsButton?.addEventListener("click", () => {
     alternateRowColors = !alternateRowColors;
     syncEdgeButtons();
@@ -10806,7 +10813,7 @@
     window.addEventListener("message", event => {
       if (event.source !== window.parent || event.origin !== hubMessageOrigin) return;
       if (event.data?.type === "zerk-hub-dismiss-vertex-outline") {
-        if (!hubTriangleFeed) dismissVertexOutline();
+        // Legacy Hub clicks do not clear persistent frame outlines.
         return;
       }
       if (event.data?.type === "zerk-hub-hide-crop") {

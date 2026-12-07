@@ -1,3 +1,4 @@
+/* Четыре маятника v0.003 */
 (() => {
   "use strict";
 
@@ -129,16 +130,17 @@
     }
   }
 
-  function outline(context, field, {x, y, scale}, ratio, separated) {
+  function outline(context, field, {x, y, scale}, ratio, separated, stroke) {
     const {radius, offset, center} = layout(field, separated);
     context.save();
     context.strokeStyle = "#7895a5";
     context.lineWidth = ratio;
-    context.beginPath();
     for (const tile of directions) {
       const cx = x + (center + tile.x * offset + 0.5) * scale;
       const cy = y + (center + tile.y * offset + 0.5) * scale;
       const distance = radius * scale;
+      const points = [[cx,cy-distance],[cx+distance,cy],[cx,cy+distance],[cx-distance,cy]];
+      context.beginPath();
       context.moveTo(cx, cy - distance);
       context.lineTo(cx + distance, cy);
       context.lineTo(cx, cy + distance);
@@ -151,8 +153,9 @@
         context.moveTo(cx - distance, cy);
         context.lineTo(cx + distance, cy);
       }
+      if (stroke) stroke(context, points);
+      else context.stroke();
     }
-    context.stroke();
     context.restore();
   }
 
