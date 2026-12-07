@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.256 */
+/* Ромбовый Маятник v0.257 */
 (() => {
   "use strict";
 
@@ -200,9 +200,6 @@
   frameSlider.parentElement.append(libraryMarks);
   let fractalTiles;
   let alternateRowColors = false, alternateFractalTiers = false;
-  const singleMiddleRowButton = byId("romb-single-middle-row");
-  const middleRowGuideButton = byId("romb-middle-row-guide");
-  let showMiddleRowGuide = false;
   const reflectedLowerButton = byId("romb-reflected-lower");
   const alternateDirectionButton = byId("romb-alternate-xor");
   const vertexRouteButtons = root.querySelectorAll("[data-romb-vertex-route]");
@@ -320,7 +317,7 @@
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, colorHoleCounts: false, fillHoles: false, fillBetween: false, fillBetweenFour: false, showFrameInfo: false,
     patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, apexPaint: false, apexPaintPrevious: false,
     searchAxes: false, cornerPhases: false, cornerGrid: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
-    counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: false,
+    counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: true,
     lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
     fractalUpper: false, fractalLower: false, fractalRhombs: false, fractalLevel: 1, fractalDownMode: "off"};
@@ -754,7 +751,8 @@
       : saved.buildAnd === true ? "and" : "xor";
     options.triangleOnly = !hubFour && saved.triangleOnly === true;
     options.triangleSide = !hubFour && ["left", "right"].includes(saved.triangleSide) ? saved.triangleSide : "both";
-    options.singleMiddleRow = !hubFour && saved.singleMiddleRow === true;
+    // The widest row is never duplicated, including old saved scenes and Hub settings.
+    options.singleMiddleRow = true;
     options.lowerPairXor = !hubFour && saved.lowerPairXor === true;
     options.zeroBottomTip = !hubFour && !options.lowerPairXor && saved.zeroBottomTip === true;
     options.alternateXor = !hubFour && saved.alternateXor === true;
@@ -803,7 +801,6 @@
       ? saved.fieldBackground : "default";
     showOverview = saved.showOverview !== false;
     showStatistics = saved.showStatistics === true;
-    showMiddleRowGuide = saved.showMiddleRowGuide === true;
     showBitDigits = saved.showBitDigits === true;
     showDiagonalFill = saved.showDiagonalFill === true;
     showBitContours = saved.showBitContours === true;
@@ -855,7 +852,7 @@
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize,
-      showOverview, showStatistics, showMiddleRowGuide, showBitDigits, showBitContours, showCellContours, showContourFill,
+      showOverview, showStatistics, showBitDigits, showBitContours, showCellContours, showContourFill,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
     };
@@ -1485,13 +1482,7 @@
       button.disabled = fractalActive();
       button.setAttribute("aria-pressed", String(triangleSide() === button.dataset.rombTriangleSide));
     }
-    singleMiddleRowButton.disabled = reflectedLowerButton.disabled = fractalActive() || options.triangleOnly;
-    singleMiddleRowButton.setAttribute("aria-pressed", String(options.singleMiddleRow));
-    if (middleRowGuideButton) {
-      const available = middleRowGuideAvailable();
-      middleRowGuideButton.disabled = !available;
-      middleRowGuideButton.setAttribute("aria-pressed", String(available && showMiddleRowGuide));
-    }
+    reflectedLowerButton.disabled = fractalActive() || options.triangleOnly;
     reflectedLowerButton.setAttribute("aria-pressed", String(!options.lowerPairXor));
     alternateDirectionButton.disabled = !canAlternateDirection();
     alternateDirectionButton.setAttribute("aria-pressed", String(alternatesDirection()));
@@ -1791,7 +1782,7 @@
   }
 
   function drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop,
-      {singleMiddleRow = false, lowerPairXor, zeroBottomTip, triangleOnly, vertexRoute = "ordinary"} = {},
+      {singleMiddleRow = true, lowerPairXor, zeroBottomTip, triangleOnly, vertexRoute = "ordinary"} = {},
       corner = vertexCorner(vertexRoute, triangleOnly, frame)) {
     const {W, H, val} = field;
     const rows = 2 * depth - Number(singleMiddleRow);
@@ -1807,7 +1798,7 @@
   }
 
   function drawLowerPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop,
-      {singleMiddleRow = false, lowerPairXor = false, zeroBottomTip = false} = {}) {
+      {singleMiddleRow = true, lowerPairXor = false, zeroBottomTip = false} = {}) {
     const {W, val} = field;
     const rows = 2 * depth - Number(singleMiddleRow);
     const shift = upperColumn - lowerColumn;
@@ -1885,10 +1876,10 @@
     const styles = getComputedStyle(root);
     const colors = ["--romb-zero", "--romb-one"].map(name => styles.getPropertyValue(name).trim());
     const reference = section.querySelector("figure[data-rows]");
-    const referenceHeight = Number(reference.dataset.rows);
+    const referenceHeight = Number(reference.dataset.rows) - 1;
     for (const figure of section.querySelectorAll("figure[data-rows]")) {
       const height = Number(figure.dataset.rows);
-      const example = MAYATNIK.field(height - 1, height, "empty");
+      const example = MAYATNIK.field(height - 1, height - 1, "empty");
       const center = (example.W - 1) / 2;
       drawPass(example, height / 2, center, center, false, 0, 0, {lowerPairXor: true});
       const target = figure.querySelector("canvas");
@@ -1905,9 +1896,9 @@
 
       function render() {
         const match = selected.hasAttribute("data-match-height");
-        const scale = match ? Math.max(1, Math.round(referenceHeight / height)) : Number(selected.dataset.scale);
+        const scale = match ? Math.max(1, Math.round(referenceHeight / example.H)) : Number(selected.dataset.scale);
         const block = Number(selected.dataset.block || 1);
-        const rows = Math.round(height * scale), columns = Math.round(example.W * scale);
+        const rows = Math.round(example.H * scale), columns = Math.round(example.W * scale);
         target.width = columns * block;
         target.height = rows * block;
         sizeOnScreen();
@@ -1928,7 +1919,7 @@
         const difference = target.height - referenceHeight;
         const comparison = difference === 0 ? " · высота как при 1/1" :
           " · на " + Math.abs(difference) + " пикс. " + (difference < 0 ? "ниже" : "выше");
-        figure.querySelector("output").textContent = (scale < 1 ? rows : height) + " × " +
+        figure.querySelector("output").textContent = (scale < 1 ? rows : example.H) + " × " +
           cell + " = " + target.height + " пикс." + comparison;
       }
 
@@ -5088,7 +5079,6 @@
         context.putImageData(display, 0, 0);
       }
     }
-    paintMiddleRowGuide(raster.x, raster.y, scale, ratio);
     if (compare && hubScene) paintSamples(Math.round(1/selectedScale),x,y,bounds,ratio,context.getImageData(0,0,w,h));
     strobeRendering = false;
     if (!cornersStudy && centerSource && frame && centerAssemblyContains(centerAssemblyPointer)) {
@@ -6002,45 +5992,6 @@
       }
     }
     return window.MayatnikRhombCornerPhases.compose(output,width,height,cornerSourceWords,sw,sh,left,top,layout,blend,reflected);
-  }
-
-  function middleRowGuideAvailable() {
-    return !options.singleMiddleRow && !options.triangleOnly && !fractalActive() &&
-      selectedAssembly !== "four" && !isolatedAssembly();
-  }
-
-  function paintMiddleRowGuide(x, y, scale, ratio) {
-    if (!showMiddleRowGuide || !frame || !middleRowGuideAvailable()) return;
-    const {W, H, val} = field;
-    const {start, end, origin} = fieldColumns();
-    const rows = new Set();
-    for (const {top, half} of renderRhombs) {
-      if (half === "upper") continue;
-      const seam = top + depth;
-      const row = narrowVertical() ? MayatnikEdgeFlow.mapColumn(seam, H, !routeWrapY) : seam;
-      if (row >= 0 && row < H) rows.add(row);
-    }
-    context.save();
-    if (options.square) {
-      context.translate(x, y);
-      context.rotate(-Math.PI / 4);
-      context.translate(-x, -y);
-    }
-    context.fillStyle = "rgba(255, 42, 52, .64)";
-    const thickness = Math.max(ratio, scale);
-    for (const row of rows) {
-      const base = row * W;
-      let left = 0, right = W;
-      while (left < right && val[base + left] < 0) left++;
-      while (right > left && val[base + right - 1] < 0) right--;
-      for (const shift of [-W, 0, W]) {
-        const from = Math.max(start, left - origin + shift);
-        const to = Math.min(end, right - origin + shift);
-        if (from < to) context.fillRect(x + from * scale, y + (row + .5) * scale - thickness / 2,
-          (to - from) * scale, thickness);
-      }
-    }
-    context.restore();
   }
 
   function statisticsContourRows() {
@@ -7678,7 +7629,8 @@
   }
 
   function validateFrameSettings(settings) {
-    if (settings) settings = {fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, colorHoleCounts:false, ...settings};
+    // Validate old buffers against their saved geometry before replaying without the extra row.
+    if (settings) settings = {singleMiddleRow: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, colorHoleCounts:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !validFraction(settings.widthFraction) || !validFraction(settings.heightFraction) ||
@@ -7719,6 +7671,9 @@
     // Earlier builds packed four independent buffers into a square one cell wider.
     const legacyFour = scene.settings.selectedAssembly === "four" && fourPendulums &&
       width === dimensions.columns + 1 && height === dimensions.height + 1;
+    const legacyMiddleRow = scene.settings.singleMiddleRow !== true && scene.settings.selectedAssembly !== "four" &&
+      !(scene.settings.fractalUpper || scene.settings.fractalLower || (scene.settings.fractalDownMode ?? "off") !== "off") &&
+      (!scene.settings.triangleOnly || scene.settings.vertexRoute === "cwRhomb");
     function fitsAxis(actual, initial, open) {
       return Number.isSafeInteger(actual) && (actual === initial || (open && actual > initial && (actual - initial) % 2 === 0));
     }
@@ -7748,7 +7703,7 @@
       throw new Error("Источник кадра не совпадает с настройками сцены.");
     }
     if (hub?.triangleSettings) validateFrameSettings(hub.triangleSettings);
-    return {scene, legacyFour};
+    return {scene, legacyFour, legacyMiddleRow};
   }
 
   async function captureLibraryFrame() {
@@ -7783,7 +7738,7 @@
   }
 
   async function openLibraryFrame(metadata, bits, entry, reference) {
-    const {scene, legacyFour} = validateLibraryFrame(metadata);
+    const {scene, legacyFour, legacyMiddleRow} = validateLibraryFrame(metadata);
     if (metadata.source === "hub" && !hubScene) {
       if (!entry.persisted) throw new Error("Этот файл относится к Хабу. Импортируйте его в Хабе, чтобы открыть все слои.");
       const url = new URL("../index.html", location.href);
@@ -7811,7 +7766,7 @@
     const savedCycle = metadata.cycle ? {...metadata.cycle, reference: metadata.cycle.reference
       ? {...metadata.cycle.reference, bits: reference} : null} : null;
     restore(scene.settings);
-    if (legacyFour || options.apexPaint) reset(scene);
+    if (legacyFour || legacyMiddleRow || options.apexPaint) reset(scene);
     else reset(scene, undefined, {W:metadata.width, H:metadata.height, val:bits},
       {...metadata.motion, sliderMax:metadata.sliderMax, cycle:savedCycle});
     save();
@@ -9512,19 +9467,11 @@
       reset();
     });
   }
-  middleRowGuideButton?.addEventListener("click", () => {
-    showMiddleRowGuide = !showMiddleRowGuide;
-    syncEdgeButtons();
+  alternateDirectionButton.addEventListener("click", () => {
+    options.alternateXor = !options.alternateXor;
     save();
-    redraw();
+    reset();
   });
-  for (const [button, key] of [[singleMiddleRowButton, "singleMiddleRow"], [alternateDirectionButton, "alternateXor"]]) {
-    button.addEventListener("click", () => {
-      options[key] = !options[key];
-      save();
-      reset();
-    });
-  }
   function setVertexRoute(route) {
     if (options.vertexRoute === "cwRhomb" && triangleBeforeClockwiseRhomb) {
       options.triangleOnly = true;
@@ -9797,7 +9744,7 @@
     if(!preset) return;
     const settings=preset.settings;
     for(const [key,value] of Object.entries(settings)) {
-      if(Object.hasOwn(options,key) && typeof value==="boolean") options[key]=value;
+      if(key !== "singleMiddleRow" && Object.hasOwn(options,key) && typeof value==="boolean") options[key]=value;
     }
     const previousArea = patternArea.value;
     patternArea.value=settings.patternArea;
