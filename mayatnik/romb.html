@@ -18,8 +18,8 @@
   <link rel="stylesheet" href="../_js/hub-rhomb-ui.css?v=002">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
-  <link rel="stylesheet" href="../_js/hub-romb-grid.css?v=271">
-  <script defer src="../_js/hub-romb-grid.js?v=327" data-draft-two></script>
+  <link rel="stylesheet" href="../_js/hub-romb-grid.css?v=272">
+  <script defer src="../_js/hub-romb-grid.js?v=328" data-draft-two></script>
   <script defer src="../_js/hub-button-text.js"></script>
   <script defer src="mayatnik-core.js?v=1107"></script>
   <script defer src="mayatnik-edge-flow.js"></script>
@@ -262,6 +262,10 @@
     .romb-control-group.romb-group-mini:not(:has(> .romb-group-panel:not([hidden]))) { width: 34px; flex-basis: 34px; }
     .romb-foldable .zgh-head.zgh-mini { width: 34px; padding: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
     .romb-foldable .zgh-head.zgh-mini::before { content: none; }
+    .romb-draft-two .romb-foldable .zgh-head.zgh-mini {
+      clip-path:none;
+      mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 24'%3E%3Cpath d='M17 0 34 12 17 24 0 12Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    }
     .romb-group-panel {
       position: relative; isolation: isolate; width: var(--gz-w); padding-block: 2px 4px;
     }
@@ -530,6 +534,7 @@
       pointer-events:auto; cursor:pointer;
     }
     .romb-statistics-share svg { position:absolute; inset:0; width:100%; height:100%; }
+    .romb-draft-two .romb-statistics-share { clip-path:none; }
     .romb-statistics-share path { fill:#17343e; stroke:#65d8e1; stroke-width:1.5; vector-effect:non-scaling-stroke; }
     .romb-statistics-share:is(:hover, :focus-visible) path { stroke:#c3f8fc; stroke-width:2; }
     .romb-statistics-share span { position:absolute; inset-inline:0; bottom:3px; font:16px/1 system-ui,sans-serif; }
@@ -916,6 +921,12 @@
     .romb-view-mode .romb-view-inner { visibility:hidden; }
     .romb-view-mode:is([aria-pressed="true"], :active) .romb-view-inner { visibility:visible; }
     .romb-view-mode:is(:hover, :focus-visible, [aria-pressed="true"]) { color:#65d8e1; background:#203844; }
+    .romb-draft-two button.romb-view-mode { clip-path:none; background:transparent; --romb-view-face:#101a24ed; }
+    .romb-draft-two .romb-view-mode:is(:hover, :focus-visible, [aria-pressed="true"]) { --romb-view-face:#203844; }
+    .romb-draft-two .romb-view-mode::before {
+      content:""; position:absolute; inset:0; z-index:-2; background:var(--romb-view-face);
+      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    }
     #romb-zoom-in { color:#83e78f; }
     #romb-zoom-out { color:#ffc57d; }
     .romb-zen .romb-view-modes { z-index:8; }
@@ -937,6 +948,17 @@
     .romb-scale-mode-cluster > #romb-reduced-zoom { left:24px; top:0; }
     .romb-scale-mode-cluster > #romb-plain-zoom { left:0; top:24px; }
     .romb-scale-mode-cluster > #romb-fixed-exact-zoom { left:24px; top:48px; }
+    /* Where squares overlap, the visible diamonds take priority over the empty corners. */
+    .romb-draft-two .romb-scale-mode-cluster > .romb-view-mode { z-index:auto; isolation:auto; pointer-events:none; }
+    .romb-draft-two .romb-scale-mode-cluster > .romb-view-mode::before { z-index:2; pointer-events:auto; }
+    .romb-draft-two .romb-scale-mode-cluster > .romb-view-mode::after {
+      content:""; position:absolute; inset:0; z-index:1; pointer-events:auto;
+    }
+    .romb-draft-two .romb-scale-mode-cluster > :is(#romb-reduced-zoom,#romb-fixed-exact-zoom)::after {
+      right:20px; /* Leave the empty corners over the rail to its buttons. */
+    }
+    .romb-draft-two .romb-scale-mode-cluster > .romb-view-mode svg { z-index:3; }
+    .romb-draft-two .romb-scale-mode-cluster > .romb-view-mode span { position:relative; z-index:4; }
     .romb-zen:not(.romb-zen-controls) .romb-scale-mode-cluster { display:none; }
     .romb-zen:not(.romb-zen-controls) .romb-view-modes > :not(.romb-view-frame-defs, .romb-view-buttons) { visibility:hidden; }
     .romb-zen:not(.romb-zen-controls) .romb-view-buttons > :not(#romb-zen) { opacity:0; visibility:hidden; pointer-events:none; }
@@ -979,19 +1001,54 @@
     #romb-side-presets .romb-side-panel { max-height:calc(100dvh - var(--side-top) - 62px); }
     #romb-side-presets #romb-video-presets > .romb-group-title { display:none; }
     #romb-side-controls .romb-side-menu[data-edge-menu] {
+      --edge-diamond-size:48px;
+      --edge-diamond-half:calc(var(--edge-diamond-size) / 2);
+      --edge-diamond-travel:calc(var(--edge-diamond-size) / 4);
+      --edge-menu-reach:calc(var(--edge-diamond-half) + var(--edge-diamond-travel));
+      --edge-slide:0px; --edge-direction:1;
       top:var(--romb-edge-menu-top); left:0; right:auto; z-index:28;
     }
-    #romb-side-controls .romb-side-menu[data-edge-menu="r"] { left:auto; right:0; }
-    .romb-side-menu[data-edge-menu] > summary {
-      width:24px; height:48px; padding-inline:0 5px; font-size:15px;
-      clip-path:var(--side-triangle); touch-action:none;
+    #romb-side-controls .romb-side-menu[data-edge-menu="r"] { left:auto; right:0; --edge-direction:-1; }
+    #romb-side-controls .romb-side-menu[data-edge-menu] > summary {
+      width:var(--edge-menu-reach); height:var(--edge-diamond-size); padding:0; font-size:15px;
+      overflow:clip; touch-action:none;
     }
-    #romb-side-controls .romb-side-menu[data-edge-menu="r"] > summary { padding-inline:5px 0; }
+    .romb-side-menu[data-edge-menu][open] > summary,
+    .romb-side-menu[data-edge-menu] > summary:is(:hover,:focus-visible) {
+      --edge-slide:var(--edge-diamond-travel);
+    }
+    .romb-side-menu[data-edge-menu] > summary::before,
+    .romb-side-menu[data-edge-menu] > summary::after {
+      --edge-face-inset:0px;
+      inset:var(--edge-face-inset) auto var(--edge-face-inset) calc(var(--edge-face-inset) - var(--edge-diamond-half));
+      width:calc(var(--edge-diamond-size) - 2 * var(--edge-face-inset));
+      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); pointer-events:none;
+    }
+    .romb-side-menu[data-edge-menu] > summary::after { --edge-face-inset:2px; }
+    .romb-side-menu[data-edge-menu="r"] > summary::before,
+    .romb-side-menu[data-edge-menu="r"] > summary::after {
+      left:auto; right:calc(var(--edge-face-inset) - var(--edge-diamond-half));
+    }
+    .romb-side-menu[data-edge-menu] > summary > span {
+      position:absolute; inset:0 auto 0 0; width:var(--edge-diamond-half); box-sizing:border-box;
+      display:grid; place-items:center; padding-inline-end:5px; pointer-events:none;
+    }
+    .romb-side-menu[data-edge-menu="r"] > summary > span { left:auto; right:0; padding-inline:5px 0; }
+    .romb-side-menu[data-edge-menu] > summary::before,
+    .romb-side-menu[data-edge-menu] > summary::after,
+    .romb-side-menu[data-edge-menu] > summary > span {
+      transform:translateX(calc(var(--edge-slide) * var(--edge-direction)));
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .romb-side-menu[data-edge-menu] > summary::before,
+      .romb-side-menu[data-edge-menu] > summary::after,
+      .romb-side-menu[data-edge-menu] > summary > span { transition:transform 140ms ease-out; }
+    }
     #romb-side-controls .romb-side-menu[data-edge-menu] > .romb-side-panel {
-      position:fixed; top:var(--romb-edge-panel-top); left:26px; right:auto;
+      position:fixed; top:var(--romb-edge-panel-top); left:calc(var(--edge-menu-reach) + 2px); right:auto;
       max-height:calc(100dvh - 16px); scrollbar-width:none;
     }
-    #romb-side-controls .romb-side-menu[data-edge-menu="r"] > .romb-side-panel { left:auto; right:26px; }
+    #romb-side-controls .romb-side-menu[data-edge-menu="r"] > .romb-side-panel { left:auto; right:calc(var(--edge-menu-reach) + 2px); }
     .romb-side-menu[data-edge-menu] > .romb-side-panel::-webkit-scrollbar { display:none; }
     #rhomb-pendulum:not([data-romb-wave]) .hubRombGrid[data-edge-menu] .hubRgStub { display:none; }
     body.hubRgDragging .romb-side-menu[data-edge-menu] > summary { visibility:hidden; }
@@ -1353,11 +1410,12 @@
     }
     #romb-hub-brand-anchor .romb-brand-label {
       --romb-brand-glow: #164c6d;
-      display: flex; align-items: center; width: max-content; height: 25.2px;
-      appearance: none; box-sizing: content-box; margin: 0; border: 0;
-      background:
+      --romb-brand-surface:
         linear-gradient(#000 0%, transparent 43% 57%, #000 100%),
         linear-gradient(var(--romb-brand-gradient, 90deg), #000, #092234 58%, var(--romb-brand-glow));
+      display: flex; align-items: center; width: max-content; height: 25.2px;
+      appearance: none; box-sizing: content-box; margin: 0; border: 0;
+      background: var(--romb-brand-surface);
       color: inherit; font: inherit; white-space: nowrap;
     }
     #romb-hub-brand-anchor .romb-brand-label:enabled {
@@ -1369,7 +1427,13 @@
     #romb-hub-brand-anchor .romb-brand-label:enabled:active {
       --romb-brand-glow: #458aa9;
     }
-    .romb-draft-two #romb-hub-brand-anchor .romb-brand-label { position:relative; }
+    .romb-draft-two #romb-hub-brand-anchor .romb-brand-label {
+      position:relative; isolation:isolate; clip-path:none; background:transparent;
+    }
+    .romb-draft-two #romb-hub-brand-anchor .romb-brand-label::before {
+      content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+      background:var(--romb-brand-surface); clip-path:var(--romb-brand-shape);
+    }
     .romb-draft-two #romb-hub-brand-anchor .romb-brand-label::after {
       content:""; position:absolute; top:50%; translate:0 -50%; width:9px; height:15px;
       background:#8deaff; clip-path:polygon(0 50%,100% 0,100% 23%,46% 50%,100% 77%,100% 100%);
@@ -1389,8 +1453,9 @@
       margin: 0; transform: none; pointer-events: auto;
     }
     #romb-hub-brand-left > .romb-brand-label {
+      --romb-brand-shape:polygon(12.6px 0,100% 0,100% 100%,12.6px 100%,0 50%);
       padding: 0 22px 0 17px;
-      clip-path: polygon(12.6px 0,100% 0,100% 100%,12.6px 100%,0 50%);
+      clip-path:var(--romb-brand-shape);
     }
     #romb-hub-brand-right {
       position: absolute; left: 18px; top: 0; height: 36px;
@@ -1398,8 +1463,9 @@
     }
     #romb-hub-brand-right > .romb-brand-label {
       --romb-brand-gradient: 270deg;
+      --romb-brand-shape:polygon(0 0,calc(100% - 12.6px) 0,100% 50%,calc(100% - 12.6px) 100%,0 100%);
       padding: 0 17px 0 22px;
-      clip-path: polygon(0 0,calc(100% - 12.6px) 0,100% 50%,calc(100% - 12.6px) 100%,0 100%);
+      clip-path:var(--romb-brand-shape);
     }
     #romb-hub-brand-anchor > #romb-play { z-index: 1; pointer-events: auto; }
     #romb-hub-brand-right > :not(.romb-brand-label) { pointer-events: auto; }
@@ -1630,6 +1696,11 @@
     .romb-shared-transport .romb-adjacent-menu:is(:hover,:has(:focus-visible)) #romb-adjacent-loop {
       visibility:visible; pointer-events:auto;
     }
+    .romb-draft-two .romb-shared-transport .romb-adjacent-menu > button { clip-path:none; isolation:auto; }
+    .romb-draft-two .romb-shared-transport #romb-adjacent-loop { z-index:auto; }
+    .romb-draft-two .romb-shared-transport .romb-adjacent-menu > button::before { z-index:2; }
+    .romb-draft-two .romb-shared-transport .romb-adjacent-menu > button::after { z-index:3; pointer-events:none; }
+    .romb-draft-two .romb-shared-transport .romb-adjacent-menu > button > span { position:relative; z-index:4; pointer-events:none; }
     .romb-shared-transport #romb-adjacent-loop > span { width:1px; height:calc(100% - 4px); background:#fff; }
     .romb-shared-transport #romb-adjacent-manual:disabled { opacity:.5; cursor:default; }
     .romb-shared-transport :is(#romb-play-label, #romb-reset > :last-child) { display: none; }
