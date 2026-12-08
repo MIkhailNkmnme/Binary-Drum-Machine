@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=338"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=339"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -890,10 +890,14 @@
       font:11px monospace; text-anchor:middle; dominant-baseline:central;
       pointer-events:all; pointer-events:bounding-box; cursor:default;
     }
-    #romb-vertex-measures g:has(> text:hover) path { opacity:1; stroke-width:2; filter:drop-shadow(0 0 3px currentColor); }
+    #romb-vertex-measures g:is([data-romb-measure-hover], :has(> text:hover)) > path:first-child {
+      opacity:1; stroke-width:2; filter:drop-shadow(0 0 3px currentColor);
+    }
     #romb-vertex-measures .romb-measure-link { opacity:0; stroke-dasharray:3 5; }
-    #romb-vertex-measures g:has(> text:hover) .romb-measure-link { opacity:.65; stroke-width:1; }
-    #romb-vertex-measures text:hover { fill:#fff; stroke:#244b59; filter:drop-shadow(0 0 3px currentColor); }
+    #romb-vertex-measures g:is([data-romb-measure-hover], :has(> text:hover)) > .romb-measure-link { opacity:.65; }
+    #romb-vertex-measures g:is([data-romb-measure-hover], :has(> text:hover)) > text {
+      fill:#fff; stroke:#244b59; filter:drop-shadow(0 0 3px currentColor);
+    }
     .romb-field-ruler {
       position:fixed; z-index:3; color:#9bc9d3; pointer-events:none; font:12px/1 monospace;
     }
@@ -905,8 +909,8 @@
       position:absolute; padding:2px 3px; color:#d4eff0; background:#0c2430; white-space:nowrap;
       pointer-events:auto; cursor:default;
     }
-    .romb-field-ruler:has(> span:hover) { color:#a4f1ff; filter:drop-shadow(0 0 3px currentColor); }
-    .romb-field-ruler > span:hover { color:#fff; background:#244b59; }
+    .romb-field-ruler:is([data-romb-measure-hover], :has(> span:hover)) { color:#a4f1ff; filter:drop-shadow(0 0 3px currentColor); }
+    .romb-field-ruler:is([data-romb-measure-hover], :has(> span:hover)) > span { color:#fff; background:#244b59; }
     .romb-field-width { border-top:1px solid; }
     .romb-field-width::before { left:1px; top:-4px; rotate:-45deg; }
     .romb-field-width::after { right:1px; top:-4px; rotate:135deg; }

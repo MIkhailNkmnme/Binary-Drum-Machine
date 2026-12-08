@@ -26,6 +26,8 @@
   const fieldActionButtons = fieldActions?.querySelectorAll("button") ?? [];
   const fieldWidthRuler = fieldActions?.querySelector("#romb-field-width");
   const fieldHeightRuler = fieldActions?.querySelector("#romb-field-height");
+  const vertexMeasureLines = new Map();
+  let measurePointer, highlightedMeasure;
   let draftZoomBounds, transportStepTimer;
   const assemblyGroup = byId("romb-assembly-group");
   const fourPendulums = window.MayatnikFourPendulums;
@@ -5801,6 +5803,8 @@
       vertexMeasures.setAttribute("hidden", "");
       vertexReadout.hidden = true;
       measuredVertexBounds = null;
+      vertexMeasureLines.clear();
+      highlightMeasureLine();
     }
   }
 
@@ -9769,6 +9773,37 @@
     return prefix + mixed + remainder + "\\" + denominator;
   }
 
+  function highlightMeasureLine() {
+    let closest, distance = 5;
+    if (measurePointer) {
+      const [x, y] = measurePointer;
+      const check = (ruler, x1, y1, x2, y2) => {
+        const dx = x2 - x1, dy = y2 - y1;
+        const lengthSquared = dx * dx + dy * dy;
+        const t = lengthSquared ? clamp(((x - x1) * dx + (y - y1) * dy) / lengthSquared, 0, 1) : 0;
+        const offset = Math.hypot(x - x1 - t * dx, y - y1 - t * dy);
+        if (offset >= distance) return;
+        distance = offset;
+        closest = ruler;
+      };
+      if (!vertexMeasures.hasAttribute("hidden")) {
+        for (const [ruler, line] of vertexMeasureLines) check(ruler, ...line);
+      }
+      if (!fieldActions.hidden && !fieldWidthRuler.hidden) {
+        const {left, top, right} = fieldWidthRuler.getBoundingClientRect();
+        check(fieldWidthRuler, left, top, right, top);
+      }
+      if (!fieldActions.hidden && !fieldHeightRuler.hidden) {
+        const {top, right, bottom} = fieldHeightRuler.getBoundingClientRect();
+        check(fieldHeightRuler, right, top, right, bottom);
+      }
+    }
+    if (closest === highlightedMeasure) return;
+    highlightedMeasure?.removeAttribute("data-romb-measure-hover");
+    highlightedMeasure = closest;
+    highlightedMeasure?.setAttribute("data-romb-measure-hover", "");
+  }
+
   function paintVertexMeasurements(camera, rect) {
     let upper, lower;
     for (const bounds of measuredVertexBounds ?? []) {
@@ -9780,7 +9815,11 @@
     const hasMeasures = !!(upper || lower);
     vertexMeasures.toggleAttribute("hidden", !hasMeasures);
     vertexReadout.hidden = !hasMeasures;
-    if (!hasMeasures) return;
+    vertexMeasureLines.clear();
+    if (!hasMeasures) {
+      highlightMeasureLine();
+      return;
+    }
 
     // Coordinates and lengths stay in cells. Only the drawing is projected.
     const fieldBounds = fullFieldBounds();
@@ -9839,15 +9878,15 @@
       distinct && measure(upper.left, lower.left, 0, -14),
       distinct && measure(upper.right, lower.right, 0, 14)
     ];
-    const labels = [], width = document.documentElement.clientWidth;
+    const labelRows = [], width = document.documentElement.clientWidth;
     const dock = play.getBoundingClientRect();
     const bottom = dock.width ? Math.min(innerHeight, dock.top) : innerHeight;
     const fieldRect = fieldScreenRect(rect, camera.x, camera.y, camera.width, camera.height, camera.scale, fieldBounds);
     if (!fieldActions.hidden) {
       for (const ruler of [fieldWidthRuler, fieldHeightRuler]) {
         if (ruler.hidden) continue;
-        const {left, top, width, height} = ruler.firstElementChild.getBoundingClientRect();
-        labels.push({x:left + width / 2, y:top + height / 2, halfWidth:width / 2});
+        const {top, height} = ruler.firstElementChild.getBoundingClientRect();
+        labelRows.push(top + height / 2);
       }
     }
 
@@ -9856,18 +9895,19 @@
       const minY = 10, maxY = bottom - 10;
       const nearX = clamp(midX, minX, maxX), nearY = clamp(midY, minY, maxY);
       const edges = [
-        {x:nearX, y:fieldRect.top - 15, isHorizontal:true, sign:1},
-        {x:nearX, y:fieldRect.bottom + 15, isHorizontal:true, sign:-1},
+        {x:nearX, y:Math.min(maxY, fieldRect.top - 15), isHorizontal:true, sign:1},
+        {x:nearX, y:Math.max(minY, fieldRect.bottom + 15), isHorizontal:true, sign:-1},
         {x:fieldRect.left - halfWidth - 10, y:nearY, isHorizontal:false, sign:1},
         {x:fieldRect.right + halfWidth + 10, y:nearY, isHorizontal:false, sign:-1}
       ];
+      const rowSpacing = 18, extraRows = rulers.length + 2;
       let nearest = null, nearestDistance = Infinity;
       for (const edge of edges) {
-        for (let step = -rulers.length; step <= rulers.length; step++) {
-          const x = edge.x + (edge.isHorizontal ? step * (halfWidth + 8) : 0);
-          const y = edge.y + (edge.isHorizontal ? 0 : step * 18);
+        const x = edge.x;
+        for (let step = edge.isHorizontal ? 0 : -extraRows; step <= extraRows; step++) {
+          const y = edge.y + step * rowSpacing * (edge.isHorizontal ? -edge.sign : 1);
           if (x < minX || x > maxX || y < minY || y > maxY ||
-              labels.some(other => Math.abs(x - other.x) < halfWidth + other.halfWidth + 4 && Math.abs(y - other.y) < 18)) continue;
+              labelRows.some(row => Math.abs(y - row) < rowSpacing)) continue;
           const distance = Math.hypot(x - midX, y - midY);
           if (distance >= nearestDistance) continue;
           nearestDistance = distance;
@@ -9890,6 +9930,8 @@
       const line = length >= 4
         ? `M${x1} ${y1}L${x2} ${y2}${tick(x1,y1)}${tick(x2,y2)}`
         : tick(x1,y1);
+      vertexMeasureLines.set(group, length >= 4 ? [x1,y1,x2,y2]
+        : [x1 - 3 * nx, y1 - 3 * ny, x1 + 3 * nx, y1 + 3 * ny]);
       const extension = ruler.anchors.map(([x,y], index) =>
         index ? `M${x} ${y}L${x2} ${y2}` : `M${x} ${y}L${x1} ${y1}`).join("");
       group.firstElementChild.setAttribute("d", line + extension);
@@ -9897,15 +9939,19 @@
       const midX = (x1 + x2) / 2, midY = (y1 + y2) / 2, halfWidth = ruler.label.length * 3.5 + 4;
       const label = placeLabel(midX, midY, halfWidth);
       text.toggleAttribute("hidden", !label);
-      if (!label) return;
+      if (!label) {
+        link.removeAttribute("d");
+        return;
+      }
       const {x,y,isHorizontal,sign} = label;
       const connect = isHorizontal ? `V${y + sign * 9}H${x}` : `H${x + sign * halfWidth}V${y}`;
       link.setAttribute("d", `M${midX} ${midY}${connect}`);
-      labels.push({x,y,halfWidth});
+      labelRows.push(y);
       text.setAttribute("x", x);
       text.setAttribute("y", y);
       if (text.textContent !== ruler.label) text.textContent = ruler.label;
     });
+    highlightMeasureLine();
   }
 
   function positionFieldActions(rect, field, dimensions) {
@@ -9916,6 +9962,7 @@
       draftZoomBounds = null;
       fieldActions.hidden = true;
       fieldStage.removeAttribute("data-romb-field-actions");
+      if (vertexMeasures.hasAttribute("hidden")) highlightMeasureLine();
       return;
     }
     const from = clamp(field.left, left, right), to = clamp(field.right, left, right);
@@ -9946,6 +9993,7 @@
     if (!fieldHeightRuler.hidden) {
       positionFieldRuler(fieldHeightRuler, field.left - 43, field.top, "height", field.bottom - field.top, dimensions.bottom - dimensions.top);
     }
+    if (vertexMeasures.hasAttribute("hidden")) highlightMeasureLine();
   }
 
   function positionFieldRuler(ruler, x, y, property, length, size) {
@@ -10369,6 +10417,20 @@
   }
   canvas.addEventListener("pointerenter", paintScrollSide);
   canvas.addEventListener("pointermove", paintScrollSide);
+  if (vertexMeasures) {
+    // Track the lines without taking canvas and playback clicks away from the field.
+    fieldStage.addEventListener("pointermove", event => {
+      measurePointer = event.pointerType !== "touch" && event.target.closest("#romb-field, .romb-field-action")
+        ? [event.clientX, event.clientY] : null;
+      highlightMeasureLine();
+    }, {passive:true});
+    for (const type of ["pointerleave", "pointercancel"]) {
+      fieldStage.addEventListener(type, () => {
+        measurePointer = null;
+        highlightMeasureLine();
+      }, {passive:true});
+    }
+  }
   for (const type of ["pointerleave", "pointercancel"]) {
     canvas.addEventListener(type, () => { delete fieldStage.dataset.scrollSide; });
   }
