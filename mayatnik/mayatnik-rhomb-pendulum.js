@@ -206,7 +206,7 @@
   const vertexOverlay = byId("romb-vertex-overlay");
   let showVertexFlash = false, showVertexOutline = false, vertexFlashFrame = -1, vertexFlashRaf = 0, vertexFlashView = null;
   let vertexFlashes = [], vertexOutlineFrame = -1, vertexOutlineShapes = null;
-  let vertexFlashMasks;
+  let vertexFlashMasks, vertexFlashPause = null;
   let libraryMarkers = [], libraryMarkerKey = "";
   let frameLibrary, libraryJump;
   const libraryMarks = document.createElement("span");
@@ -2969,7 +2969,7 @@
 
   function deferStepForSearch(step) {
     if (selectedAssembly === "four" || !sequenceSearch?.waitsForFrames() || (!pending && !searchBlocksStep())) return false;
-    playing = false;
+    setPlaying(false);
     if (pending) finishStepBeforePainting = true;
     queuedSearchStep = step;
     syncTransport();
@@ -5759,7 +5759,12 @@
     vertexFlashRaf = 0; vertexFlashFrame = -1; vertexFlashes = [];
     vertexOutlineFrame = -1; vertexOutlineShapes = null;
     vertexFlashMasks = null;
+    vertexFlashPause = null;
     if (vertexOverlay) vertexOverlay.hidden = true;
+  }
+
+  function freezeVertexFlash(time) {
+    vertexFlashPause = {time, inverted: strobeActive() && strobePaint && strobe.inverted};
   }
 
   function strokeVertexOutline(context, points, unit, closed = true) {
@@ -5855,10 +5860,14 @@
         vertexOutlineShapes = shapes;
       }
       if (flash) {
-        if (frame < vertexFlashFrame) vertexFlashes = [];
+        const now = performance.now();
+        const paused = draftTwo && !playing;
+        // A manual move replaces the snapshot with flashes for the new frame.
+        if (paused || frame < vertexFlashFrame) vertexFlashes = [];
+        if (paused) freezeVertexFlash(now);
         vertexFlashFrame = frame;
         const flashShapes = shapes.filter(shape => shape.flash !== false);
-        if (flashShapes.length) vertexFlashes.push({time:performance.now(), shapes:flashShapes});
+        if (flashShapes.length) vertexFlashes.push({time:now, shapes:flashShapes});
         vertexFlashes = vertexFlashes.slice(-64);
       }
     }
@@ -5868,6 +5877,7 @@
 
   function drawVertexFlash(now) {
     vertexFlashRaf = 0;
+    now = vertexFlashPause?.time ?? now;
     vertexFlashes = vertexFlashes.filter(item => now - item.time < 1300);
     vertexOverlay.hidden = !vertexFlashes.length && !vertexOutlineShapes;
     if (vertexOverlay.hidden || !vertexFlashView) return;
@@ -5875,7 +5885,7 @@
     g.setTransform(1,0,0,1,0,0);
     g.clearRect(0,0,width,height);
     const {start,end,origin} = fieldColumns(), rowOrigin = fieldRowOrigin();
-    const inverted = strobeActive() && strobePaint && strobe.inverted;
+    const inverted = vertexFlashPause?.inverted ?? (strobeActive() && strobePaint && strobe.inverted);
     const colors = [[255,211,91], [91,211,255]].map(color =>
       "rgb(" + color.map(value => inverted ? 255 - value : value).join(",") + ")");
     function withCopies(context, draw) {
@@ -5898,7 +5908,7 @@
     function paintFlashes(context, side) {
       withCopies(context, layer => {
         for (const {time, shapes} of vertexFlashes) {
-          layer.globalAlpha = (side === undefined ? .45 : 1) * (1 - (now-time)/1300);
+          layer.globalAlpha = (side === undefined ? .45 : 1) * (1 - Math.max(0, now-time)/1300);
           for (const shape of shapes) {
             if (side !== undefined && shape.side !== side) continue;
             layer.fillStyle = side === undefined ? colors[shape.side] : "#fff";
@@ -5939,7 +5949,7 @@
     if (vertexOutlineShapes) withCopies(g, context => {
       for (const shape of vertexOutlineShapes) strokeVertexOutline(context, shape.outlinePoints ?? shape.points, pixelRatio / scale);
     });
-    if (vertexFlashes.length) vertexFlashRaf = requestAnimationFrame(drawVertexFlash);
+    if (vertexFlashes.length && !vertexFlashPause) vertexFlashRaf = requestAnimationFrame(drawVertexFlash);
   }
 
   function contourFillInk(regionShade, enabled) {
@@ -9421,11 +9431,26 @@
     syncMirrors();
   }
 
+  function setPlaying(active) {
+    if (active === playing) return;
+    playing = active;
+    if (!draftTwo) return;
+    const now = performance.now();
+    if (!active) {
+      freezeVertexFlash(now);
+    } else if (vertexFlashPause) {
+      const pausedFor = now - vertexFlashPause.time;
+      for (const flash of vertexFlashes) flash.time += pausedFor;
+      vertexFlashPause = null;
+      if (vertexFlashes.length && !vertexFlashRaf) vertexFlashRaf = requestAnimationFrame(drawVertexFlash);
+    }
+  }
+
   function stop() {
     updateStrobe(performance.now());
     strobe.lastTime = 0;
     if (layerWaiting || layerCommit) invalidateLayerFrame();
-    playing = false;
+    setPlaying(false);
     adjacentLoop = null;
     manualAdjacentBase = null;
     pending = 0;
@@ -10104,7 +10129,7 @@
     adjacentLoop = null;
     manualAdjacentBase = null;
     playDirection = direction;
-    playing = true;
+    setPlaying(true);
     nextBatchAt = 0;
     syncTransport();
     schedule();
@@ -10129,7 +10154,7 @@
     if (frame === maxFrame && !playing && !pending && !queuedSearchStep) return;
     if (playing && pending && !adjacentLoop) {
       // Finish the current group of passes before presenting the paused frame.
-      playing = false;
+      setPlaying(false);
       finishStepBeforePainting = true;
       return;
     }
@@ -11319,7 +11344,7 @@
       const current = frame + (cycle?.period ? cycle.lap * cycle.period : 0);
       const lower = frame === maxFrame ? Math.max(0, current - 1) : current;
       adjacentLoop = {lower, next:current === lower ? lower + 1 : lower};
-      playDirection = 1; playing = true; nextBatchAt = 0;
+      playDirection = 1; setPlaying(true); nextBatchAt = 0;
       syncTransport(); schedule();
     });
     const manualButton = document.createElement("button");
