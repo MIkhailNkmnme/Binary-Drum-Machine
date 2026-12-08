@@ -33,7 +33,7 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=015"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=016"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=012"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=340"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=341"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -135,7 +135,7 @@
       font:12px/1.35 system-ui,sans-serif; pointer-events:none;
     }
     .romb-draft-two #romb-zoom-help { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-    #rhomb-pendulum[data-romb-wave] :is(#romb-side-controls, #romb-statistics, #romb-overview, #romb-field-readout,
+    #rhomb-pendulum[data-romb-wave] :is(#romb-side-controls, #romb-statistics, #romb-overview, #romb-field-readout, #romb-sequence-journal,
       .romb-library-marks, .romb-library-jump, .romb-cycle-risks, .romb-cycle-values, .romb-strobe-shortcuts) { display:none; }
     /* Compact monospace editor; the textarea and highlight layer share exact text metrics. */
     #romb-sequence-editor, #romb-sequence-editor * {
@@ -176,7 +176,7 @@
     .romb-sequence-hit-pattern { display:flex; align-items:baseline; gap:4px; }
     .romb-draft-two #romb-sequence-list code { font:inherit; overflow-wrap:normal; }
     .romb-sequence-hit-variant { color:#ffae70; }
-    .romb-draft-two #rhomb-pendulum #romb-sequence-dialog .romb-sequence-hit > button {
+    .romb-draft-two #rhomb-pendulum #romb-sequence-list .romb-sequence-hit > button {
       --gz-n:5px; width:100%; min-width:0; height:16px; padding:0 2px;
       justify-content:center; font:inherit;
     }
@@ -919,12 +919,24 @@
     .romb-field-height::before { top:1px; right:-4px; rotate:45deg; }
     .romb-field-height::after { bottom:1px; right:-4px; rotate:225deg; }
     .romb-field-height span { right:4px; top:50%; translate:0 -50%; }
+    :is(.romb-sequence-journal, .romb-field-readout):not([hidden]) {
+      box-sizing:border-box; width:min(760px,calc(100% - 32px)); margin:8px auto 0;
+      padding:10px 12px; border:1px solid;
+      font:12px/1.4 system-ui,sans-serif; color:var(--text);
+    }
+    .romb-sequence-journal:not([hidden]) { background:#251d19; border-color:#644734; }
+    .romb-sequence-journal .romb-sequence-findings-head h2 { color:#ffae70; }
+    #romb-sequence-journal :is(p, #romb-sequence-journal-status) { margin:0; font-size:11px; }
+    #romb-sequence-journal-summary, #romb-sequence-journal-status { color:#d8beb0; }
+    #romb-sequence-journal-error { color:#ffb6a1; overflow-wrap:anywhere; }
+    .romb-draft-two #romb-sequence-journal #romb-sequence-list {
+      max-height:min(320px, 44dvh); scrollbar-width:none;
+    }
     .romb-field-readout:not([hidden]) {
       display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:12px 24px;
-      width:min(760px,calc(100% - 32px)); justify-self:center; box-sizing:border-box;
-      padding:18px 0 100px; font:12px/1.4 system-ui,sans-serif; color:var(--text);
+      margin-bottom:76px; background:#11232d; border-color:#365663;
     }
-    .romb-field-readout h2 { grid-column:1/-1; margin:0; font-size:14px; }
+    .romb-field-readout h2 { grid-column:1/-1; margin:0; font-size:14px; color:#a4e9ff; }
     .romb-field-readout dl { display:grid; gap:5px; margin:0; }
     .romb-field-readout dl > div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
     .romb-field-readout dt { color:#a5c8ce; }
@@ -3534,6 +3546,14 @@
         <div class="romb-assembly-phase-slot" role="group" tabindex="0" aria-label="Фазы сборки справа внизу"></div>
       </div>
     </div>
+    <section id="romb-sequence-journal" class="romb-sequence-journal" aria-labelledby="romb-sequence-journal-title" hidden>
+      <div class="romb-sequence-findings-head">
+        <h2 id="romb-sequence-journal-title">Журнал поиска</h2>
+        <p id="romb-sequence-journal-summary">Находок нет</p>
+        <span id="romb-sequence-journal-status"></span>
+      </div>
+      <p id="romb-sequence-journal-error" hidden></p>
+    </section>
     <section id="romb-field-readout" class="romb-field-readout" aria-labelledby="romb-field-readout-title" hidden>
       <h2 id="romb-field-readout-title">Сведения</h2>
       <dl id="romb-vertex-readout" aria-label="Расстояния между вершинами и краями в клетках" hidden>

@@ -79,6 +79,9 @@
     const statusFrame = byId("status-frame"), statusState = byId("status-state");
     const statusPercent = byId("status-percent"), statusCount = byId("status-count"), statusError = byId("status-error");
     const findings = byId("findings"), list = byId("list"), summary = byId("summary"), dialog = byId("dialog");
+    const journal = host.showJournal ? byId("journal") : null;
+    const journalSummary = journal && byId("journal-summary"), journalStatus = journal && byId("journal-status");
+    const journalError = journal && byId("journal-error");
     const editor = byId("editor"), text = byId("text"), highlight = byId("highlight"), error = byId("error");
     const switches = [...group.querySelectorAll("[data-sequence-option]")];
     const draftTwo = document.documentElement.classList.contains("romb-draft-two");
@@ -94,13 +97,39 @@
     let worker = null, timer = 0, revision = 0, active = false, attempted = "", failure = "";
     const found = new Map(), hitsByFrame = new Map(), checked = new Set();
     const matched = new Set(), selected = new Set();
-    let chosen = null, focusPending = false, searchableCount = 0, awaitingPaint = false;
+    let chosen = null, focusPending = false, searchableCount = 0, awaitingPaint = false, journalScrollTop = 0;
     const frameKey = (at, round) => round + "/" + at;
     const rows = () => settings.rows || ZZ_INITIAL_ROWS;
     const progressText = () => "Найдено " + found.size + " из " + searchableCount + " за заход";
 
     function setText(node, value) {
       if (node.textContent !== value) node.textContent = value;
+    }
+
+    function setSummary(value) {
+      setText(summary, value);
+      if (journalSummary) setText(journalSummary, value);
+    }
+
+    function placeFindings(inJournal) {
+      if (!journal) return;
+      const destination = inJournal ? journal : dialog;
+      if (list.parentElement === destination) return;
+      if (list.parentElement === journal) journalScrollTop = list.scrollTop;
+      destination.append(list);
+      list.setAttribute("aria-labelledby", inJournal ? "romb-sequence-journal-title" : "romb-sequence-title");
+      if (inJournal) list.scrollTop = journalScrollTop;
+    }
+
+    function showJournalProgress() {
+      if (!journalStatus) return;
+      const at = statusFrame.textContent, progress = statusPercent.textContent;
+      const parts = [statusState.textContent];
+      if (at !== "—") parts.push("Кадр " + at);
+      if (progress !== "—") parts.push(progress);
+      setText(journalStatus, parts.join(" · "));
+      setText(journalError, statusError.textContent);
+      journalError.hidden = statusError.hidden;
     }
 
     function showStatus(state, atFrame = -1, percent = null, message = "") {
@@ -110,6 +139,7 @@
       setText(statusCount, settings.enabled ? found.size + "/" + searchableCount : "—");
       setText(statusError, message);
       statusError.hidden = !message;
+      showJournalProgress();
     }
 
     function showComplete(atFrame) {
@@ -130,6 +160,10 @@
       }
       byId("source").title = settings.rows ? "Свой список: " + settings.rows.length + " строк. Открыть редактор" : "Начальная последовательность обычного Маятника. Открыть редактор";
       findings.disabled = !checked.size;
+      if (journal) {
+        journal.hidden = !settings.enabled;
+        if (!dialog.open) placeFindings(settings.enabled);
+      }
     }
 
     function invalidate() {
@@ -146,7 +180,8 @@
       found.clear(); hitsByFrame.clear(); checked.clear();
       matched.clear(); selected.clear(); chosen = null; focusPending = false;
       list.replaceChildren();
-      summary.textContent = "Находок нет";
+      journalScrollTop = 0;
+      setSummary("Находок нет");
       sync();
     }
 
@@ -207,7 +242,7 @@
         chosen = hit;
         focusPending = true;
         for (const other of list.querySelectorAll("button")) other.setAttribute("aria-pressed", String(other === button));
-        dialog.close();
+        if (dialog.open) dialog.close();
         host.go(hit.frame, hit.lap);
       });
       if (draftTwo) {
@@ -255,7 +290,7 @@
       awaitingPaint = true;
       refreshMarks();
       if (editor.open) highlightSource();
-      summary.textContent = progressText();
+      setSummary(progressText());
       showComplete(atFrame);
       sync(); host.change(false);
     }
@@ -292,6 +327,7 @@
             if (next > percent) {
               percent = next;
               setText(statusPercent, percent + "%");
+              showJournalProgress();
             }
           }
           return;
@@ -351,8 +387,16 @@
     byId("again").addEventListener("click", () => {
       host.pause(); settings.enabled = true; change();
     });
-    findings.addEventListener("click", () => { host.pause(); host.change(false); dialog.showModal(); });
+    findings.addEventListener("click", () => {
+      host.pause();
+      host.change(false);
+      placeFindings(false);
+      dialog.showModal();
+    });
     byId("close").addEventListener("click", () => dialog.close());
+    if (journal) dialog.addEventListener("close", () => {
+      if (!dialog.open) placeFindings(settings.enabled);
+    });
     byId("source").addEventListener("click", () => {
       host.pause(); host.change(false); error.textContent = "";
       text.value = rows().join("\n");

@@ -11455,6 +11455,7 @@
   }
 
   if (!hubFour && !hubTriangleFeed && !assemblyFormat) sequenceSearch = window.MayatnikRhombSequenceSearch?.mount(root, {
+    showJournal: draftTwo && mainTab,
     pause: stop,
     change(persist = true) {
       if (persist) save();
