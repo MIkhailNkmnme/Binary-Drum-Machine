@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=329"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=330"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -784,7 +784,17 @@
     #romb-field-axis { position:fixed; inset:0; width:100vw; height:100dvh; z-index:1; pointer-events:none; }
     #romb-field-axis[hidden] { display:none; }
     #romb-field-axis path { fill:none; stroke:#b5dce5; stroke-width:1; stroke-dasharray:3 5; opacity:.7; }
-    #romb-field-axis path + path { opacity:.4; }
+    #romb-field-axis .romb-axis-inside { opacity:.4; }
+    #romb-vertex-measures { position:fixed; inset:0; width:100vw; height:100dvh; z-index:2; pointer-events:none; }
+    #romb-vertex-measures [hidden], #romb-vertex-measures[hidden] { display:none; }
+    #romb-vertex-measures g { color:#d4eff0; }
+    #romb-vertex-measures [data-side="0"] { color:#ffe19b; }
+    #romb-vertex-measures [data-side="1"] { color:#a4e9ff; }
+    #romb-vertex-measures path { fill:none; stroke:currentColor; stroke-width:1; opacity:.8; }
+    #romb-vertex-measures text {
+      fill:currentColor; stroke:#0c2430; stroke-width:5; paint-order:stroke; stroke-linejoin:round;
+      font:11px monospace; text-anchor:middle; dominant-baseline:central;
+    }
     .romb-field-ruler {
       position:fixed; z-index:2; color:#9bc9d3; pointer-events:none; font:12px/1 monospace;
     }
@@ -813,6 +823,8 @@
     .romb-field-readout dl > div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
     .romb-field-readout dt { color:#a5c8ce; }
     .romb-field-readout dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+    #romb-vertex-readout { grid-column:1/-1; order:1; }
+    #romb-vertex-readout[hidden], #romb-vertex-readout > [hidden] { display:none; }
     #romb-overview {
       position: absolute; inset-block: 0; right: var(--page-gutter);
       width: var(--gz-w); z-index: 2; pointer-events: none;
@@ -3209,7 +3221,13 @@
       <div id="romb-field-stage">
         <canvas id="romb-field" tabindex="0" role="img" aria-label="Битовое поле ромбового Маятника" aria-describedby="romb-frame romb-zoom-help"></canvas>
         <canvas id="romb-vertex-overlay" aria-hidden="true" hidden></canvas>
-        <svg id="romb-field-axis" aria-hidden="true" hidden><path/><path/></svg>
+        <svg id="romb-field-axis" aria-hidden="true" hidden>
+          <path/><path class="romb-axis-inside"/><path/><path class="romb-axis-inside"/>
+        </svg>
+        <svg id="romb-vertex-measures" aria-hidden="true" hidden>
+          <g><path/><text/></g><g><path/><text/></g><g><path/><text/></g><g><path/><text/></g>
+          <g><path/><text/></g><g><path/><text/></g><g><path/><text/></g>
+        </svg>
         <div id="romb-field-actions" role="group" aria-label="Управление кадрами вокруг поля" hidden>
           <button type="button" class="romb-field-action" data-romb-field-action="back" aria-label="Шаг назад"></button>
           <button type="button" class="romb-field-action" data-romb-field-action="forward" aria-label="Шаг вперёд"></button>
@@ -3315,6 +3333,16 @@
     </div>
     <section id="romb-field-readout" class="romb-field-readout" aria-labelledby="romb-field-readout-title" hidden>
       <h2 id="romb-field-readout-title">Сведения</h2>
+      <dl id="romb-vertex-readout" aria-label="Расстояния между вершинами и краями в клетках" hidden>
+        <div><dt>От центра до верхней вершины</dt><dd></dd></div>
+        <div><dt>От центра до нижней вершины</dt><dd></dd></div>
+        <div><dt>Между вершинами</dt><dd></dd></div>
+        <div><dt>Высота верхней фигуры</dt><dd></dd></div>
+        <div><dt>Высота нижней фигуры</dt><dd></dd></div>
+        <div><dt>Между левыми краями</dt><dd></dd></div>
+        <div><dt>Между правыми краями</dt><dd></dd></div>
+        <div><dt>Разнос по высоте</dt><dd></dd></div>
+      </dl>
     </section>
     <div id="romb-hub-scene-controls" role="group" aria-label="Управление сценой Ромбового Маятника" hidden>
       <div class="romb-hub-groups" id="romb-hub-groups">

@@ -18,6 +18,10 @@
   const fieldStage = byId("romb-field-stage");
   const fieldAxis = draftTwo ? byId("romb-field-axis") : null;
   const fieldAxisPaths = fieldAxis?.querySelectorAll("path");
+  const vertexMeasures = draftTwo ? byId("romb-vertex-measures") : null;
+  const vertexRulers = vertexMeasures?.querySelectorAll("g");
+  const vertexReadout = draftTwo ? byId("romb-vertex-readout") : null;
+  let measuredVertexBounds = null;
   const fieldActions = draftTwo ? byId("romb-field-actions") : null;
   const fieldActionButtons = fieldActions?.querySelectorAll("button") ?? [];
   const fieldWidthRuler = fieldActions?.querySelector("#romb-field-width");
@@ -5432,7 +5436,7 @@
       const showActions = hasMainField && !zen && !view.gifCrop.enabled;
       const printedField = wave ? bounds : fullFieldBounds();
       const screen = hasMainField ? fieldScreenRect(rect, x, y, w, h, scale, printedField) : null;
-      positionFieldAxis(rect, screen, x, y, w, h, scale);
+      positionFieldAxes(rect, screen, x, y, w, h, scale, printedField);
       positionFieldActions(rect, showActions ? screen : null, printedField);
     }
     if (wave) {
@@ -5761,6 +5765,11 @@
     vertexFlashMasks = null;
     vertexFlashPause = null;
     if (vertexOverlay) vertexOverlay.hidden = true;
+    if (vertexMeasures) {
+      vertexMeasures.setAttribute("hidden", "");
+      vertexReadout.hidden = true;
+      measuredVertexBounds = null;
+    }
   }
 
   function freezeVertexFlash(time) {
@@ -5843,18 +5852,20 @@
           for (let i = 0; i < positions.length; i += 2) {
             if (!positions[i + 1]) continue;
             const points = normalize(fractalPassPolygon(fractalTileCenter(layout, i), positions[i + 1], height));
-            shapes.push({points, outlinePoints:points, side:Number(positions[i] > depth - 1)});
+            shapes.push({points, outlinePoints:points, half:"upper", side:Number(positions[i] > depth - 1)});
           }
         }
         for (const gap of gaps) {
           const points = normalize(fractalGapPolygon(gap, frame - 1));
           const moved = frame === 1 || fractalLowerSteps(frame - 1) !== fractalLowerSteps(frame - 2);
-          shapes.push({points, outlinePoints:points, side:Number(gap.center >= depth - 1), flash:moved});
+          shapes.push({points, outlinePoints:points, half:"lower", side:Number(gap.center >= depth - 1), flash:moved});
         }
       } else shapes = sourceRhombs(false).map((point, index) => ({
         points:normalize(outlinePolygon(point)),
+        half:point.half || (upperTriangleOnly() ? "upper" : null),
         side:point.center === horizontalCenter() ? (index + frame) % 2 : Number(point.center > horizontalCenter())
       }));
+      if (vertexMeasures) measuredVertexBounds = shapes.map(vertexShapeBounds).filter(Boolean);
       if (outline) {
         vertexOutlineFrame = frame;
         vertexOutlineShapes = shapes;
@@ -5873,6 +5884,7 @@
     }
     cancelAnimationFrame(vertexFlashRaf);
     drawVertexFlash(performance.now());
+    if (vertexMeasures) paintVertexMeasurements(camera, rect);
   }
 
   function drawVertexFlash(now) {
@@ -9642,47 +9654,180 @@
     };
   }
 
-  function positionFieldAxis(rect, field, x, y, width, height, scale) {
+  function fieldMeasureCenter(bounds) {
+    const column = horizontalCenter() + .5 - fieldColumns().origin;
+    const row = (bounds.top + bounds.bottom) / 2;
+    return [column, options.square ? (row + (bounds.left + bounds.right) / 2) * Math.SQRT1_2 : row];
+  }
+
+  function positionFieldAxes(rect, field, x, y, width, height, scale, bounds) {
     fieldAxis.toggleAttribute("hidden", !field);
     if (!field) return;
     const dock = play.getBoundingClientRect();
     const top = Math.max(0, rect.top), bottom = Math.min(rect.bottom, innerHeight, dock.width ? dock.top : innerHeight);
     if (bottom <= top) { fieldAxis.setAttribute("hidden", ""); return; }
-    const axis = fieldColumns().origin;
-    const column = horizontalCenter() + .5 - axis;
+    const [column, row] = fieldMeasureCenter(bounds);
     const at = row => rect.left + rect.width / width * (options.square
       ? x + (row - rect.top) * height / rect.height - y + Math.SQRT2 * column * scale
       : x + column * scale);
     const edgeTop = clamp(field.top, top, bottom), edgeBottom = clamp(field.bottom, top, bottom);
     const segment = (from, to) => from < to ? `M${at(from)} ${from}L${at(to)} ${to}` : "";
-    const paths = [segment(top, edgeTop) + segment(edgeBottom, bottom), segment(edgeTop, edgeBottom)];
+    const horizon = rect.top + (y + (options.square ? (row - column) * Math.SQRT1_2 : row) * scale) * rect.height / height;
+    const left = Math.max(0, rect.left), right = Math.min(rect.right, document.documentElement.clientWidth);
+    const edgeLeft = clamp(field.left, left, right), edgeRight = clamp(field.right, left, right);
+    const horizontal = (from, to) => horizon >= top && horizon <= bottom && from < to
+      ? `M${from} ${horizon}H${to}` : "";
+    const paths = [segment(top, edgeTop) + segment(edgeBottom, bottom), segment(edgeTop, edgeBottom),
+      horizontal(left, edgeLeft) + horizontal(edgeRight, right), horizontal(edgeLeft, edgeRight)];
     paths.forEach((path, index) => {
       if (fieldAxisPaths[index].getAttribute("d") !== path) fieldAxisPaths[index].setAttribute("d", path);
     });
   }
 
+  function vertexShapeBounds(shape) {
+    if (!shape.points.length) return null;
+    const columns = shape.points.map(point => point[0]), rows = shape.points.map(point => point[1]);
+    const left = Math.min(...columns), right = Math.max(...columns), top = Math.min(...rows), bottom = Math.max(...rows);
+    if (bottom <= top || right <= left) return null;
+    const tipAt = row => {
+      const edge = shape.points.filter(point => Math.abs(point[1] - row) < 1e-7);
+      return edge.every(point => Math.abs(point[0] - edge[0][0]) < 1e-7) ? edge[0] : null;
+    };
+    const edgeAt = column => {
+      const edge = shape.points.filter(point => point[0] === column).map(point => point[1]);
+      return [column, (Math.min(...edge) + Math.max(...edge)) / 2];
+    };
+    return {side:shape.side, top, bottom, left:edgeAt(left), right:edgeAt(right),
+      upper:shape.half !== "lower" ? tipAt(top) : null, lower:shape.half !== "upper" ? tipAt(bottom) : null};
+  }
+
+  function paintVertexMeasurements(camera, rect) {
+    let upper, lower;
+    for (const bounds of measuredVertexBounds ?? []) {
+      if (bounds.upper && (!upper || bounds.top < upper.top ||
+          (bounds.top === upper.top && bounds.upper[0] < upper.upper[0]))) upper = bounds;
+      if (bounds.lower && (!lower || bounds.bottom > lower.bottom ||
+          (bounds.bottom === lower.bottom && bounds.lower[0] > lower.lower[0]))) lower = bounds;
+    }
+    const hasMeasures = !!(upper || lower);
+    vertexMeasures.toggleAttribute("hidden", !hasMeasures);
+    vertexReadout.hidden = !hasMeasures;
+    if (!hasMeasures) return;
+
+    // Coordinates and lengths stay in cells. Only the drawing is projected.
+    const center = fieldMeasureCenter(fullFieldBounds());
+    const project = ([col, row]) => {
+      const x = options.square ? (col + row) * Math.SQRT1_2 : col;
+      const y = options.square ? (row - col) * Math.SQRT1_2 : row;
+      return [rect.left + (camera.x + x * camera.scale) * rect.width / camera.width,
+        rect.top + (camera.y + y * camera.scale) * rect.height / camera.height];
+    };
+    const format = value => formatter.format(value);
+    const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const describe = (a, b) => format(distance(a, b)) + " · X " + format(Math.abs(a[0] - b[0])) +
+      " · Y " + format(Math.abs(a[1] - b[1]));
+    const pair = upper && lower;
+    const distinct = pair && upper !== lower;
+    const gap = distinct ? Math.max(upper.top, lower.top) - Math.min(upper.bottom, lower.bottom) : 0;
+    const height = shape => shape.bottom - shape.top;
+    const edgeDistance = edge => Math.abs(upper[edge][0] - lower[edge][0]);
+    const values = [
+      upper && describe(center, upper.upper), lower && describe(center, lower.lower),
+      pair && describe(upper.upper, lower.lower), upper && format(height(upper)),
+      lower && lower !== upper && format(height(lower)),
+      distinct && format(edgeDistance("left")), distinct && format(edgeDistance("right")),
+      distinct && (gap < 0 ? "перекрытие " + format(-gap) : gap > 0 ? "зазор " + format(gap) : "0 · касание")
+    ];
+    values.forEach((value, index) => {
+      const row = vertexReadout.children[index];
+      row.hidden = !value;
+      if (value && row.lastElementChild.textContent !== value) row.lastElementChild.textContent = value;
+    });
+
+    function measureEdges(edge, label, shift) {
+      const first = upper[edge], last = lower[edge];
+      const row = (first[1] + last[1]) / 2;
+      return {from:[first[0], row], to:[last[0], row], anchors:[first,last], shift:[0,shift],
+        label:label + format(edgeDistance(edge))};
+    }
+    const rulers = [
+      upper && {from:center, to:upper.upper, shift:[0,0],
+        label:"Верх от центра " + format(distance(center, upper.upper)), side:upper.side},
+      lower && {from:center, to:lower.lower, shift:[0,0],
+        label:"Низ от центра " + format(distance(center, lower.lower)), side:lower.side},
+      pair && {from:upper.upper, to:lower.lower, anchors:[upper.upper,lower.lower], shift:[24,0],
+        label:"Между вершинами " + format(distance(upper.upper, lower.lower))},
+      upper && {from:[upper.left[0], upper.top], to:[upper.left[0], upper.bottom], shift:[-12,0],
+        label:(upper === lower ? "Высота " : "Высота верха ") + format(height(upper)), side:upper.side},
+      lower && lower !== upper && {from:[lower.right[0], lower.top], to:[lower.right[0], lower.bottom], shift:[12,0],
+        label:"Высота низа " + format(height(lower)), side:lower.side},
+      distinct && measureEdges("left", "Левые края ", -14),
+      distinct && measureEdges("right", "Правые края ", 14)
+    ];
+    const labels = [], width = document.documentElement.clientWidth;
+    const dock = play.getBoundingClientRect();
+    const bottom = dock.width ? Math.min(innerHeight, dock.top) : innerHeight;
+    rulers.forEach((ruler, index) => {
+      const group = vertexRulers[index];
+      group.toggleAttribute("hidden", !ruler);
+      if (!ruler) return;
+      if (ruler.side !== undefined) group.dataset.side = ruler.side;
+      const [from, to] = [ruler.from, ruler.to].map(project);
+      const [[x1,y1], [x2,y2]] = [from,to].map(([x,y]) => [x + ruler.shift[0], y + ruler.shift[1]]);
+      const dx = x2 - x1, dy = y2 - y1, length = Math.hypot(dx, dy);
+      const nx = length ? -dy / length : 0, ny = length ? dx / length : 1;
+      const tick = (x,y) => `M${x - 3 * nx} ${y - 3 * ny}l${6 * nx} ${6 * ny}`;
+      const line = length >= 4
+        ? `M${x1} ${y1}L${x2} ${y2}${tick(x1,y1)}${tick(x2,y2)}`
+        : tick(x1,y1);
+      const extension = ruler.anchors?.map((anchor, index) => {
+        const [x,y] = project(anchor);
+        return index ? `M${x} ${y}L${x2} ${y2}` : `M${x} ${y}L${x1} ${y1}`;
+      }).join("") ?? "";
+      group.firstElementChild.setAttribute("d", line + extension);
+      const text = group.lastElementChild;
+      const midX = (x1 + x2) / 2, midY = (y1 + y2) / 2, halfWidth = ruler.label.length * 3.5;
+      const padding = Math.abs(nx) * halfWidth + 11;
+      const label = [-1,1].map(sign => [midX + sign * nx * padding, midY + sign * ny * padding]).find(([x,y]) =>
+        x - halfWidth >= 0 && x + halfWidth <= width && y >= 8 && y + 8 <= bottom &&
+        labels.every(other => Math.abs(x - other.x) > halfWidth + other.halfWidth + 4 || Math.abs(y - other.y) > 15));
+      text.toggleAttribute("hidden", !label);
+      if (!label) return;
+      const [x,y] = label;
+      labels.push({x,y,halfWidth});
+      text.setAttribute("x", x);
+      text.setAttribute("y", y);
+      if (text.textContent !== ruler.label) text.textContent = ruler.label;
+    });
+  }
+
   function positionFieldActions(rect, field, dimensions) {
-    if (!field) {
+    const dock = field && play.parentElement.getBoundingClientRect();
+    const left = Math.max(0, rect.left), right = Math.min(document.documentElement.clientWidth, rect.right);
+    const top = Math.max(0, rect.top), bottom = Math.min(rect.bottom, innerHeight, dock?.height ? dock.top : innerHeight);
+    if (!field || right <= left || bottom <= top) {
       draftZoomBounds = null;
       fieldActions.hidden = true;
       fieldStage.removeAttribute("data-romb-field-actions");
       return;
     }
-    const dock = play.parentElement.getBoundingClientRect();
-    const left = Math.max(0, rect.left), right = Math.min(document.documentElement.clientWidth, rect.right);
-    const top = Math.max(0, rect.top), bottom = Math.min(rect.bottom, innerHeight, dock.height ? dock.top : innerHeight);
     const from = clamp(field.left, left, right), to = clamp(field.right, left, right);
-    draftZoomBounds = {left:from, right:to};
+    const minSide = (right - left) / 4;
+    const minCenter = Math.min(36, 2 * minSide);
+    const forwardFrom = clamp(to, left + minSide + minCenter, right - minSide);
+    const backTo = clamp(from, left + minSide, forwardFrom - minCenter);
+    const playFrom = clamp(field.bottom, top, Math.max(top, bottom - innerHeight / 10));
+    draftZoomBounds = {left:backTo, right:forwardFrom};
     fieldActions.hidden = false;
     fieldStage.setAttribute("data-romb-field-actions", "");
-    const zones = {back:[left, top, from], forward:[to, top, right], play:[from, Math.max(top, field.bottom), to]};
+    const zones = {back:[left, top, backTo], forward:[forwardFrom, top, right], play:[backTo, playFrom, forwardFrom]};
     for (const button of fieldActionButtons) {
       const [x, y, edge] = zones[button.dataset.rombFieldAction];
-      const width = Math.round(edge) - Math.round(x), height = Math.round(bottom) - Math.round(y);
+      const width = edge - x, height = bottom - y;
       button.hidden = width <= 0 || height <= 0;
       if (button.hidden) continue;
       const size = Math.round(Math.min(128, width * .75, height * .8));
-      const style = `left:${Math.round(x)}px;top:${Math.round(y)}px;width:${width}px;height:${height}px;--romb-field-action-size:${size}px`;
+      const style = `left:${x}px;top:${y}px;width:${width}px;height:${height}px;--romb-field-action-size:${size}px`;
       if (button.getAttribute("style") !== style) button.setAttribute("style", style);
     }
     fieldWidthRuler.hidden = field.left < left || field.right > right || field.bottom < top || field.bottom + 16 > bottom;
