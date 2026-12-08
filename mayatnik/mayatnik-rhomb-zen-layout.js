@@ -6,7 +6,8 @@
     const number = name => parseFloat(style.getPropertyValue(name)) || 0;
     const left = rect.left + number("padding-left");
     const top = rect.top + number("padding-top");
-    return {left, top, width: Math.max(0, rect.right - number("padding-right") - left),
+    return {left, top, originLeft: rect.left, originTop: rect.top,
+      width: Math.max(0, rect.right - number("padding-right") - left),
       height: Math.max(0, rect.bottom - number("padding-bottom") - top),
       column: number("--gz-w") + 2, row: number("--gz-h") + 2};
   }
@@ -16,8 +17,10 @@
     return [limit(col, box.width - rect.width, box.column), limit(row, box.height - rect.height, box.row)];
   }
 
-  function mount(grid, timeline) {
-    const key = "romb-zen-button-positions";
+  function mount(grid, timeline, {groupsOnly = false} = {}) {
+    const key = groupsOnly ? "romb-groups-draft-two-positions" : "romb-zen-button-positions";
+    const prefix = groupsOnly ? "romb-draft" : "romb-zen";
+    const positioned = prefix + "-positioned";
     const handles = new WeakMap();
     const items = new Map();
     let positions = {};
@@ -43,18 +46,24 @@
     }
 
     for (const group of grid.querySelectorAll("[data-romb-group]")) {
-      register(group.querySelector(".zgh-head"), group, "group-" + group.dataset.rombGroup);
+      const head = group.querySelector(".zgh-head");
+      register(head, group, "group-" + group.dataset.rombGroup);
+      if (groupsOnly && head) {
+        head.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Alt+Home");
+      }
     }
-    for (const button of grid.querySelectorAll("button[id]")) {
-      if (button.closest(".romb-route-options")) continue;
-      const control = button.closest(".gz-pair, .romb-step-count") || button;
-      const id = control.id || control.querySelector("button[id]")?.id;
-      register(button, control, id);
-    }
-    for (const summary of grid.querySelectorAll(".romb-route-picker > summary")) {
-      const picker = summary.parentElement;
-      const control = summary.closest(".gz-pair, .romb-setting") || picker;
-      register(summary, control, control.classList.contains("romb-color-pair") ? "pattern-palette" : picker.dataset.rombPicker);
+    if (!groupsOnly) {
+      for (const button of grid.querySelectorAll("button[id]")) {
+        if (button.closest(".romb-route-options")) continue;
+        const control = button.closest(".gz-pair, .romb-step-count") || button;
+        const id = control.id || control.querySelector("button[id]")?.id;
+        register(button, control, id);
+      }
+      for (const summary of grid.querySelectorAll(".romb-route-picker > summary")) {
+        const picker = summary.parentElement;
+        const control = summary.closest(".gz-pair, .romb-setting") || picker;
+        register(summary, control, control.classList.contains("romb-color-pair") ? "pattern-palette" : picker.dataset.rombPicker);
+      }
     }
     if (timeline) {
       const timelineGrip = document.createElement("button");
@@ -76,12 +85,20 @@
       return gridGeometry(grid);
     }
 
+    function cellPoint(box, [col, row]) {
+      return {
+        left: box.left + col * box.column - (groupsOnly ? box.originLeft : 0),
+        top: box.top + row * box.row - (groupsOnly ? box.originTop : 0)
+      };
+    }
+
     function position(element, col, row, box, rect = element.getBoundingClientRect()) {
-      const [x, y] = gridCell(col, row, box, rect);
-      element.style.setProperty("--romb-position-left", box.left + x * box.column + "px");
-      element.style.setProperty("--romb-position-top", box.top + y * box.row + "px");
-      element.classList.add("romb-zen-positioned");
-      return [x, y];
+      const cells = gridCell(col, row, box, rect);
+      const {left, top} = cellPoint(box, cells);
+      element.style.setProperty(groupsOnly ? "--romb-draft-position-left" : "--romb-position-left", left + "px");
+      element.style.setProperty(groupsOnly ? "--romb-draft-position-top" : "--romb-position-top", top + "px");
+      element.classList.add(positioned);
+      return cells;
     }
 
     function restore(element, id, box) {
@@ -97,7 +114,7 @@
     }
 
     function lift(element) {
-      element.style.setProperty("--romb-zen-layer", String(++layer));
+      element.style.setProperty("--" + prefix + "-layer", String(++layer));
     }
 
     function save() {
@@ -117,7 +134,7 @@
         observer.observe(element);
         save();
       } else if (positions[id]) restore(element, id, geometry());
-      else element.classList.remove("romb-zen-positioned");
+      else element.classList.remove(positioned);
       return true;
     }
 
@@ -141,11 +158,13 @@
         drag.active = true;
         lift(drag.element);
       }
-      const {box, rect, element} = drag;
+      const {rect, element} = drag;
+      const box = groupsOnly ? geometry() : drag.box;
       drag.cells = position(element, Math.round((rect.left + dx - box.left) / box.column),
         Math.round((rect.top + dy - box.top) / box.row), box, rect);
-      highlight.style.left = box.left + drag.cells[0] * box.column + "px";
-      highlight.style.top = box.top + drag.cells[1] * box.row + "px";
+      const {left, top} = cellPoint(box, drag.cells);
+      highlight.style.left = left + "px";
+      highlight.style.top = top + "px";
       event.preventDefault();
     }, {passive: false});
     window.addEventListener("pointerup", event => {
@@ -167,6 +186,15 @@
       event.stopImmediatePropagation();
     }, true);
 
+    if (groupsOnly) {
+      document.addEventListener("keydown", event => {
+        if (event.key !== "Escape" || !drag?.active) return;
+        finish(false);
+        event.preventDefault();
+        event.stopPropagation();
+      }, true);
+    }
+
     grid.addEventListener("keydown", event => {
       if (!event.altKey) return;
       const item = findHandle(event.target);
@@ -174,7 +202,7 @@
       const {element, id} = item;
       if (event.key === "Home") {
         delete positions[id];
-        element.classList.remove("romb-zen-positioned");
+        element.classList.remove(positioned);
         observer.unobserve(element);
       } else {
         const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");

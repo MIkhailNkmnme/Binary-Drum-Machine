@@ -9682,6 +9682,8 @@
     grid.className = "romb-zen-grid";
     grid.hidden = true;
     fieldStage.append(grid);
+    const normalGrid = draftTwo ? board.querySelector(".romb-draft-controls") : null;
+    const normalLayout = normalGrid && window.MayatnikRhombZenLayout?.mount(normalGrid, null, {groupsOnly:true});
 
     function panel(name) {
       const section = document.createElement("div");
@@ -9731,6 +9733,8 @@
       const wasActive = mode !== 0;
       const active = next !== 0;
       layout?.cancel();
+      normalLayout?.cancel();
+      normalGrid?.toggleAttribute("hidden", active);
       mode = next;
       zen = active;
       delete fieldStage.dataset.scrollSide;
@@ -11771,7 +11775,7 @@
     }
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
-    window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab});
+    window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab, reorderTabs:!draftTwo});
     placeGifCount(gifCountLabel);
     if (variantPane) {
       document.documentElement.classList.add("romb-variant-pane");

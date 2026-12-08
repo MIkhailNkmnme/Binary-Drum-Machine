@@ -38,8 +38,8 @@
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=094"></script>
-  <script defer src="mayatnik-rhomb-zen-layout.js?v=093"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=095"></script>
+  <script defer src="mayatnik-rhomb-zen-layout.js?v=094"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=321"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=322"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -86,12 +86,17 @@
     .romb-draft-two .romb-zen #romb-board { position:fixed; }
     .romb-draft-two .romb-zen:not(.romb-zen-controls) .hubRombGrid { display:none; }
     .romb-draft-controls {
-      position:absolute; top:28px; inset-inline:50px; z-index:6; pointer-events:none;
+      position:absolute; inset:0; z-index:6; padding:8px; pointer-events:none;
     }
     #rhomb-pendulum:not(.romb-zen) .romb-draft-controls > #romb-controls {
-      box-sizing:border-box; width:100%; max-height:50dvh; padding:2px; overflow:auto;
+      box-sizing:border-box; width:calc(100% - 84px); max-height:50dvh; margin:20px 42px 0;
+      padding:2px; overflow:auto;
     }
     .romb-draft-controls > #romb-controls > [data-romb-group] { pointer-events:auto; }
+    .romb-draft-controls .romb-draft-positioned {
+      position:absolute; left:var(--romb-draft-position-left); top:var(--romb-draft-position-top);
+      z-index:var(--romb-draft-layer, 2);
+    }
     .romb-draft-two :is(#romb-controls :is(button, summary), .hubRombGrid :is(.hubRgCell, .hubRgStub)) { touch-action:none; }
     #romb-draft-tip {
       position:fixed; z-index:75; max-width:min(240px, calc(100vw - 16px)); padding:4px 7px;
@@ -1011,30 +1016,32 @@
       grid-template-areas: "top top top" "motion . display" "play timeline .";
       gap: 8px; padding: var(--romb-zen-top) var(--romb-zen-right) var(--romb-zen-bottom) var(--romb-zen-left);
     }
-    .romb-zen-grid[data-dragging]::before {
+    :is(.romb-zen-grid, .romb-draft-controls)[data-dragging]::before {
       content: ""; position: absolute;
-      inset: var(--romb-zen-top) var(--romb-zen-right) var(--romb-zen-bottom) var(--romb-zen-left);
+      inset: var(--romb-zen-top, 8px) var(--romb-zen-right, 8px) var(--romb-zen-bottom, 8px) var(--romb-zen-left, 8px);
       background-image: linear-gradient(to right, #73deec4d 1px, transparent 1px),
                         linear-gradient(to bottom, #73deec4d 1px, transparent 1px);
       background-size: calc(var(--gz-w) + 2px) calc(var(--gz-h) + 2px);
       pointer-events: none;
     }
     .romb-zen-drop-cell { display: none; }
-    .romb-zen-grid[data-dragging] .romb-zen-drop-cell {
+    :is(.romb-zen-grid, .romb-draft-controls)[data-dragging] .romb-zen-drop-cell {
       position: fixed; display: block; width: var(--gz-w); height: var(--gz-h);
       background: #73deec26; outline: 1px solid var(--cyan); pointer-events: none;
     }
+    .romb-draft-controls[data-dragging] > .romb-zen-drop-cell { position: absolute; }
     .romb-placement-grid { position:fixed; z-index:4; }
     .romb-placement-grid[data-corner="true"] .romb-zen-drop-cell { outline:2px solid #ffd166; }
-    .romb-zen-grid .romb-zen-grab { cursor: grab; touch-action: none; }
-    .romb-zen-grid[data-dragging] .romb-zen-grab { cursor: grabbing; }
+    :is(.romb-zen-grid, .romb-draft-controls) .romb-zen-grab { cursor: grab; touch-action: none; }
+    :is(.romb-zen-grid, .romb-draft-controls)[data-dragging] .romb-zen-grab { cursor: grabbing; }
     .romb-zen-grid .romb-zen-positioned {
       position: fixed; inset: auto; margin: 0; z-index: var(--romb-zen-layer, 2);
       left: var(--romb-position-left); top: var(--romb-position-top); pointer-events: auto;
     }
     .romb-zen-grid .romb-zen-positioned:is(.romb-setting, .romb-route-picker) { width: var(--gz-w); }
     .romb-zen-grid .romb-control-group:has(.romb-zen-positioned):not(.romb-zen-positioned) { z-index: 2; }
-    .romb-zen-positioned.romb-foldable > .romb-group-panel {
+    .romb-zen-positioned.romb-foldable > .romb-group-panel,
+    .romb-draft-controls .romb-draft-positioned.romb-foldable > .romb-group-panel {
       max-height: calc(100dvh - var(--gz-h) - 20px); overflow: auto;
     }
     .romb-zen-timeline-grip {

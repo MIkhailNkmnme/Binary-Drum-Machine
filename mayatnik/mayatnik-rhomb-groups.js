@@ -5,7 +5,7 @@
   const layoutVersion = 3;
   const canReorder = group => group.parentElement.matches(".romb-controls, .romb-hub-groups");
 
-  function mount(groups, key, {tabGrid = false, startCollapsed = false} = {}) {
+  function mount(groups, key, {tabGrid = false, startCollapsed = false, reorderTabs = true} = {}) {
     const grid = tabGrid ? groups[0]?.parentElement : null;
     grid?.classList.add("romb-tab-grid");
     let stored;
@@ -193,13 +193,12 @@
       return entry;
     });
 
-    if (grid) mountTabGrid(grid, entries, moveToTab);
+    if (grid) mountTabGrid(grid, entries, reorderTabs ? moveToTab : null);
     sync();
   }
 
   function mountTabGrid(grid, entries, moveToTab) {
     const byGroup = new Map(entries.map(entry => [entry.group, entry]));
-    let drag = null, suppressClick = false;
     let layoutFrame = 0;
     function compact() {
       layoutFrame = 0;
@@ -219,7 +218,7 @@
         }
       }
       for (const group of grid.children) {
-        if (!byGroup.has(group) || group.hidden) continue;
+        if (!byGroup.has(group) || group.hidden || group.classList.contains("romb-draft-positioned")) continue;
         const height = group.getBoundingClientRect().height;
         if (!height) continue;
         const column = bottoms.indexOf(Math.min(...bottoms));
@@ -235,8 +234,15 @@
     const sizes = new ResizeObserver(queueLayout);
     sizes.observe(grid);
     for (const group of byGroup.keys()) sizes.observe(group);
-    new MutationObserver(queueLayout).observe(grid, {childList:true});
+    const changes = new MutationObserver(queueLayout);
+    changes.observe(grid, {childList:true});
+    if (!moveToTab) {
+      for (const group of byGroup.keys()) changes.observe(group, {attributeFilter:["class"]});
+    }
     queueLayout();
+
+    if (!moveToTab) return;
+    let drag = null, suppressClick = false;
 
     function cells() {
       return [...grid.children].flatMap(group => {
