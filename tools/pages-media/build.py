@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path, PurePosixPath
@@ -61,7 +62,14 @@ def main():
     html = template.replace('<html lang="ru">', '<html lang="ru" class="romb-draft-two">', 1)
     if draft.exists() or html == template:
         raise RuntimeError('Cannot stage the second Rhomb Pendulum draft')
-    html = html.replace('<title>Зеркалиус · Ромбовый Маятник', '<title>Ромбовый Маятник · Черновик 2', 1)
+    script_version = re.search(r'src="mayatnik-rhomb-pendulum\.js\?v=([0-9]+)"', template)
+    version_slot = '<small data-romb-draft-version></small>'
+    if script_version is None or version_slot not in html:
+        raise RuntimeError('The Rhomb Pendulum draft needs a script version and a version label')
+    version = '0.' + script_version.group(1).zfill(3)
+    html = html.replace(version_slot, f'<small data-romb-draft-version>{version}</small>', 1)
+    html = re.sub(r'<title>Зеркалиус · Ромбовый Маятник v[0-9.]+</title>',
+                  f'<title>Ромбовый Маятник · Черновик 2 v{version}</title>', html, count=1)
     draft.write_text(html, encoding='utf-8')
     total += draft.stat().st_size
     count += 1
