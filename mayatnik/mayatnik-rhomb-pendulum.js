@@ -11377,7 +11377,8 @@
     recordingGroup.setAttribute("aria-label", "Запись видео");
     sequence.querySelector(".romb-group-title").textContent = "Последовательности";
     library.append(recordingGroup, exportGroup, frameLibraryControls);
-    search.append(sequence, byId("romb-axis-search-controls"));
+    search.append(sequence);
+    if (!draftTwo) search.append(byId("romb-axis-search-controls"));
 
     const presets = draftTwo ? byId("romb-side-presets") : null;
     if (presets) {
