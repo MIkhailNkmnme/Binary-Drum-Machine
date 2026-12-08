@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=337"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=338"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -102,10 +102,21 @@
     }
     .romb-draft-name {
       position:absolute; top:8px; left:8px; z-index:60;
-      box-sizing:border-box; width:var(--gz-w); height:var(--gz-h); margin:0; padding:0 3px;
-      display:flex; align-items:center; gap:4px; white-space:nowrap;
+      width:var(--gz-w); height:var(--gz-h); margin:0;
       color:#c3eaf0; font:600 11px/1.05 Consolas,monospace;
     }
+    .romb-draft-reload {
+      box-sizing:border-box; width:100%; height:100%; padding:0 1px; border:0;
+      display:flex; align-items:center; gap:3px; white-space:nowrap;
+      background:transparent; color:inherit; font:inherit;
+      pointer-events:auto; cursor:pointer; user-select:none;
+    }
+    .romb-draft-reload::before {
+      content:""; flex:0 0 11px; height:11px; opacity:0;
+      background:url("../oktaedr/zerkalius-mark.svg") center / contain no-repeat;
+    }
+    .romb-draft-reload:is(:hover,:focus-visible)::before { opacity:1; }
+    .romb-draft-reload:focus-visible { outline:1px solid #c3eaf0; outline-offset:-1px; }
     .romb-draft-name small { color:#ffd166; font:10px/1.1 Consolas,monospace; }
     #rhomb-pendulum:not(.romb-zen) .romb-draft-controls > #romb-controls {
       box-sizing:border-box; width:calc(100% - 84px); height:calc(100% - var(--gz-h) - 2px);
@@ -2306,7 +2317,9 @@
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <template id="romb-draft-name-template">
-      <h1 class="romb-draft-name">РомбМаятнкъ <small>0.333</small></h1>
+      <h1 class="romb-draft-name">
+        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small>0.333</small></button>
+      </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
       <div class="romb-control-group romb-edge-group" data-romb-group="edge" id="romb-edge-group" role="group" aria-label="Край и построение поля">

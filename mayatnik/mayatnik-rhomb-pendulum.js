@@ -12420,6 +12420,7 @@
       overlay.className = "romb-draft-controls";
       const title = byId("romb-draft-name-template").content.firstElementChild.cloneNode(true);
       document.title = document.title.replace(/v[\d.]+$/, "v" + title.querySelector("small").textContent);
+      title.querySelector("button").addEventListener("click", () => location.reload());
       overlay.append(title, byId("romb-controls"));
       fieldBoard.prepend(overlay);
       mountDraftTips();
