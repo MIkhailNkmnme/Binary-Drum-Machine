@@ -9701,6 +9701,27 @@
       upper:shape.half !== "lower" ? tipAt(top) : null, lower:shape.half !== "upper" ? tipAt(bottom) : null};
   }
 
+  function formatVertexMeasure(value) {
+    const integer = Math.floor(value);
+    const fraction = value - integer;
+    let numerator = Math.round(fraction), denominator = 1;
+    let error = Math.abs(fraction - numerator);
+    for (let divisor = 2; divisor <= 64 && error > 1e-8; divisor++) {
+      const rounded = Math.round(fraction * divisor);
+      const difference = Math.abs(fraction - rounded / divisor);
+      if (difference >= error) continue;
+      numerator = rounded;
+      denominator = divisor;
+      error = difference;
+    }
+    const whole = integer + Math.floor(numerator / denominator);
+    const remainder = numerator % denominator;
+    const prefix = error > 1e-8 ? "≈" : "";
+    if (!remainder) return prefix + formatter.format(whole);
+    const mixed = whole ? formatter.format(whole) + " " : "";
+    return prefix + mixed + remainder + "\\" + denominator;
+  }
+
   function paintVertexMeasurements(camera, rect) {
     let upper, lower;
     for (const bounds of measuredVertexBounds ?? []) {
@@ -9722,10 +9743,8 @@
       return [rect.left + (camera.x + x * camera.scale) * rect.width / camera.width,
         rect.top + (camera.y + y * camera.scale) * rect.height / camera.height];
     };
-    const format = value => formatter.format(value);
-    const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-    const describe = (a, b) => format(distance(a, b)) + " · X " + format(Math.abs(a[0] - b[0])) +
-      " · Y " + format(Math.abs(a[1] - b[1]));
+    const format = formatVertexMeasure;
+    const describe = (a, b) => format(Math.abs(a[0] - b[0])) + " · " + format(Math.abs(a[1] - b[1]));
     const pair = upper && lower;
     const distinct = pair && upper !== lower;
     const gap = distinct ? Math.max(upper.top, lower.top) - Math.min(upper.bottom, lower.bottom) : 0;
@@ -9736,33 +9755,41 @@
       pair && describe(upper.upper, lower.lower), upper && format(height(upper)),
       lower && lower !== upper && format(height(lower)),
       distinct && format(edgeDistance("left")), distinct && format(edgeDistance("right")),
-      distinct && (gap < 0 ? "перекрытие " + format(-gap) : gap > 0 ? "зазор " + format(gap) : "0 · касание")
+      distinct && format(Math.abs(gap))
     ];
+    const gapTitle = vertexReadout.lastElementChild.firstElementChild;
+    const gapLabel = gap < 0 ? "Перекрытие по высоте" : "Зазор по высоте";
+    if (gapTitle.textContent !== gapLabel) gapTitle.textContent = gapLabel;
     values.forEach((value, index) => {
       const row = vertexReadout.children[index];
       row.hidden = !value;
       if (value && row.lastElementChild.textContent !== value) row.lastElementChild.textContent = value;
     });
 
-    function measureEdges(edge, label, shift) {
-      const first = upper[edge], last = lower[edge];
-      const row = (first[1] + last[1]) / 2;
-      return {from:[first[0], row], to:[last[0], row], anchors:[first,last], shift:[0,shift],
-        label:label + format(edgeDistance(edge))};
+    const cellsPerPixel = camera.width / (rect.width * camera.scale);
+    // Construct both the ruler and its end guides along cell axes before applying screen rotation.
+    function measure(first, last, axis, offset, side) {
+      const cross = 1 - axis;
+      const station = (first[cross] + last[cross]) / 2 + offset * cellsPerPixel;
+      const [from,to] = [first,last].map(point => {
+        const endpoint = [...point];
+        endpoint[cross] = station;
+        return project(endpoint);
+      });
+      return {from, to, anchors:[first,last].map(project), axis, side,
+        label:format(Math.abs(first[axis] - last[axis]))};
     }
     const rulers = [
-      upper && {from:center, to:upper.upper, shift:[0,0],
-        label:"Верх от центра " + format(distance(center, upper.upper)), side:upper.side},
-      lower && {from:center, to:lower.lower, shift:[0,0],
-        label:"Низ от центра " + format(distance(center, lower.lower)), side:lower.side},
-      pair && {from:upper.upper, to:lower.lower, anchors:[upper.upper,lower.lower], shift:[24,0],
-        label:"Между вершинами " + format(distance(upper.upper, lower.lower))},
-      upper && {from:[upper.left[0], upper.top], to:[upper.left[0], upper.bottom], shift:[-12,0],
-        label:(upper === lower ? "Высота " : "Высота верха ") + format(height(upper)), side:upper.side},
-      lower && lower !== upper && {from:[lower.right[0], lower.top], to:[lower.right[0], lower.bottom], shift:[12,0],
-        label:"Высота низа " + format(height(lower)), side:lower.side},
-      distinct && measureEdges("left", "Левые края ", -14),
-      distinct && measureEdges("right", "Правые края ", 14)
+      upper && measure([center[0],upper.top], upper.upper, 0, -14, upper.side),
+      upper && measure([upper.upper[0],center[1]], upper.upper, 1, -14, upper.side),
+      lower && measure([center[0],lower.bottom], lower.lower, 0, 14, lower.side),
+      lower && measure([lower.lower[0],center[1]], lower.lower, 1, 14, lower.side),
+      pair && measure(upper.upper, lower.lower, 0, 0),
+      pair && measure(upper.upper, lower.lower, 1, 28),
+      upper && measure([upper.left[0],upper.top], [upper.left[0],upper.bottom], 1, -12, upper.side),
+      lower && lower !== upper && measure([lower.right[0],lower.top], [lower.right[0],lower.bottom], 1, 12, lower.side),
+      distinct && measure(upper.left, lower.left, 0, -14),
+      distinct && measure(upper.right, lower.right, 0, 14)
     ];
     const labels = [], width = document.documentElement.clientWidth;
     const dock = play.getBoundingClientRect();
@@ -9772,18 +9799,16 @@
       group.toggleAttribute("hidden", !ruler);
       if (!ruler) return;
       if (ruler.side !== undefined) group.dataset.side = ruler.side;
-      const [from, to] = [ruler.from, ruler.to].map(project);
-      const [[x1,y1], [x2,y2]] = [from,to].map(([x,y]) => [x + ruler.shift[0], y + ruler.shift[1]]);
+      const {from:[x1,y1], to:[x2,y2]} = ruler;
       const dx = x2 - x1, dy = y2 - y1, length = Math.hypot(dx, dy);
-      const nx = length ? -dy / length : 0, ny = length ? dx / length : 1;
+      const nx = length ? -dy / length : options.square ? Math.SQRT1_2 : ruler.axis;
+      const ny = length ? dx / length : options.square ? (1 - 2 * ruler.axis) * Math.SQRT1_2 : 1 - ruler.axis;
       const tick = (x,y) => `M${x - 3 * nx} ${y - 3 * ny}l${6 * nx} ${6 * ny}`;
       const line = length >= 4
         ? `M${x1} ${y1}L${x2} ${y2}${tick(x1,y1)}${tick(x2,y2)}`
         : tick(x1,y1);
-      const extension = ruler.anchors?.map((anchor, index) => {
-        const [x,y] = project(anchor);
-        return index ? `M${x} ${y}L${x2} ${y2}` : `M${x} ${y}L${x1} ${y1}`;
-      }).join("") ?? "";
+      const extension = ruler.anchors.map(([x,y], index) =>
+        index ? `M${x} ${y}L${x2} ${y2}` : `M${x} ${y}L${x1} ${y1}`).join("");
       group.firstElementChild.setAttribute("d", line + extension);
       const text = group.lastElementChild;
       const midX = (x1 + x2) / 2, midY = (y1 + y2) / 2, halfWidth = ruler.label.length * 3.5;

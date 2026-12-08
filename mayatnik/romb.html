@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=331"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=332"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -3265,8 +3265,11 @@
           <path/><path class="romb-axis-inside"/><path/><path class="romb-axis-inside"/>
         </svg>
         <svg id="romb-vertex-measures" aria-hidden="true" hidden>
-          <g><path/><text/></g><g><path/><text/></g><g><path/><text/></g><g><path/><text/></g>
-          <g><path/><text/></g><g><path/><text/></g><g><path/><text/></g>
+          <g><path/><text/></g><g><path/><text/></g>
+          <g><path/><text/></g><g><path/><text/></g>
+          <g><path/><text/></g><g><path/><text/></g>
+          <g><path/><text/></g><g><path/><text/></g>
+          <g><path/><text/></g><g><path/><text/></g>
         </svg>
         <div id="romb-field-actions" role="group" aria-label="Управление кадрами вокруг поля" hidden>
           <div class="romb-field-action-zone">
@@ -3383,14 +3386,14 @@
     <section id="romb-field-readout" class="romb-field-readout" aria-labelledby="romb-field-readout-title" hidden>
       <h2 id="romb-field-readout-title">Сведения</h2>
       <dl id="romb-vertex-readout" aria-label="Расстояния между вершинами и краями в клетках" hidden>
-        <div><dt>От центра до верхней вершины</dt><dd></dd></div>
-        <div><dt>От центра до нижней вершины</dt><dd></dd></div>
-        <div><dt>Между вершинами</dt><dd></dd></div>
+        <div><dt>От центра до верхней вершины (X, Y)</dt><dd></dd></div>
+        <div><dt>От центра до нижней вершины (X, Y)</dt><dd></dd></div>
+        <div><dt>Между вершинами (X, Y)</dt><dd></dd></div>
         <div><dt>Высота верхней фигуры</dt><dd></dd></div>
         <div><dt>Высота нижней фигуры</dt><dd></dd></div>
         <div><dt>Между левыми краями</dt><dd></dd></div>
         <div><dt>Между правыми краями</dt><dd></dd></div>
-        <div><dt>Разнос по высоте</dt><dd></dd></div>
+        <div><dt>Зазор по высоте</dt><dd></dd></div>
       </dl>
     </section>
     <div id="romb-hub-scene-controls" role="group" aria-label="Управление сценой Ромбового Маятника" hidden>
