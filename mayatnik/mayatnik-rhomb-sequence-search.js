@@ -1,9 +1,9 @@
-/* Sequence search for the Rhomb Pendulum, v0.012. */
+/* Sequence search for the Rhomb Pendulum, v0.013. */
 (() => {
   "use strict";
 
-  const matchScripts = ["mayatnik-variants.js?v=902", "mayatnik-large-search.js?v=1002"];
-  function search({width, height, values, settings, skip}, progress) {
+  const matchScripts = ["mayatnik-variants.js?v=902", "mayatnik-large-search.js?v=1003"];
+  function search({width, height, values, settings, skip, includeUnmasked}, progress) {
     const stride = Math.ceil(width / 32);
     const bits = new Uint32Array(stride * height), present = new Uint32Array(bits.length);
     for (let r = 0; r < height; r++) for (let c = 0; c < width; c++) {
@@ -22,7 +22,7 @@
     });
     const result = MayatnikLargeSearch.search({width, height, stride, bits, present}, {
       mode: settings.mode, latticeStride: settings.dense ? 1 : 2, parity: -1, compact: true,
-      skipSpaces: settings.skipSpaces, skip, vsets,
+      skipSpaces: settings.skipSpaces, skip, vsets, includeUnmasked,
       positionMasks: [settings.mask01 ? "01" : null, settings.mask10 ? "10" : null].filter(Boolean)
     }, progress);
     for (const hit of result.found) hit.text = cellsOf(hit).map(cell => values[cell]).join("");
@@ -79,11 +79,14 @@
     const findings = byId("findings"), list = byId("list"), summary = byId("summary"), dialog = byId("dialog");
     const editor = byId("editor"), text = byId("text"), highlight = byId("highlight"), error = byId("error");
     const switches = [...group.querySelectorAll("[data-sequence-option]")];
-    const compactResults = document.documentElement.classList.contains("romb-draft-two");
-    if (compactResults) {
+    const draftTwo = document.documentElement.classList.contains("romb-draft-two");
+    if (draftTwo) {
       list.tabIndex = 0;
       list.setAttribute("role", "region");
       list.setAttribute("aria-labelledby", "romb-sequence-title");
+      for (const button of switches.filter(item => item.matches('[data-sequence-option="mask01"], [data-sequence-option="mask10"]'))) {
+        button.title += ". Обычный поиск идёт вместе с маской.";
+      }
     }
     // Keep modal widths independent of the collapsed 120px group.
     root.append(dialog, editor);
@@ -200,7 +203,7 @@
         dialog.close();
         host.go(hit.frame, hit.lap);
       });
-      if (compactResults) {
+      if (draftTwo) {
         const flags = hit.variantFlags ?? {};
         const mask = hit.positionMask ?? flags.positionMask;
         const variants = [
@@ -287,7 +290,7 @@
       }
 
       try {
-        const payload = {width, height, values: val.slice(), settings, skip: [...found.keys()]};
+        const payload = {width, height, values: val.slice(), settings, skip: [...found.keys()], includeUnmasked:draftTwo};
         if (workerUrl.protocol === "file:") {
           // Chromium blocks workers from file URLs. Classic scripts can still load beside the HTML.
           loadLocalScripts().then(() => {

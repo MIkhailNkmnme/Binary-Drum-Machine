@@ -156,7 +156,7 @@
     return {positions:new Uint32Array(n),values:ctx.positionMasks?.length?new Int8Array(n):new Uint8Array(n),n:0};
   }
   function compactLine(ctx,L,scratch){
-    if(!scratch)return null;
+    if(!scratch||(!L.positionMask&&!ctx.skipSpaces))return null;
     if(L.positionMask){
       const phase=L.positionMask==='01'?1:0;let n=0,ordinal=0;
       // Sampling belongs to the line, never to a candidate's starting offset.
@@ -670,6 +670,7 @@
    * skipSpaces (omit absent cells within each straight line),
    * positionMasks (opt-in ['01'], ['10'] or both: read alternating FIELD
    * positions after lattice selection, never change the query word).
+   * includeUnmasked adds ordinary lines alongside any masked lines.
    * With skipSpaces, phases index the compact line of real bits; otherwise
    * they index the complete geometric line including absent positions.
    * Available only for straight-line sequence searches; omitted/[] preserves
@@ -711,7 +712,11 @@
     else if(ctx.vRoute)result=vSearch(ctx,options,progress);
     else{
       const baseLines=descriptors(ctx,progress);
-      const lines=ctx.positionMasks?.length?baseLines.flatMap(L=>ctx.positionMasks.map(positionMask=>({...L,positionMask}))):baseLines;
+      let lines=baseLines;
+      if(ctx.positionMasks?.length){
+        const masks=options.includeUnmasked?[null,...ctx.positionMasks]:ctx.positionMasks;
+        lines=baseLines.flatMap(L=>masks.map(positionMask=>positionMask?{...L,positionMask}:L));
+      }
       result=['ones','zeros','alternating'].includes(options.pattern)?simpleSearch(ctx,lines,options,progress):sequenceSearch(ctx,lines,options,progress);
     }
     progress('complete',1,1);
