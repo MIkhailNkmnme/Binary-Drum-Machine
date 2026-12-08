@@ -406,9 +406,11 @@
   let showOverview = true, overviewImage, overviewWords, overviewSamples;
   const statisticsButton = byId("romb-statistics-toggle");
   const statisticsPanel = byId("romb-statistics");
+  const statisticsShareButton = byId("romb-statistics-share");
+  const statisticsColors = byId("romb-statistics-colors");
   const statisticsValues = new Map(Array.from(statisticsPanel?.querySelectorAll("[data-statistic]") ?? [],
     element => [element.dataset.statistic, element]));
-  let showStatistics = false, statisticsState;
+  let showStatistics = false, statisticsState, statisticsPaintRevision = 0;
   const bitShareFormat = new Intl.NumberFormat("ru", {style:"percent", maximumFractionDigits:1});
   let showBitDigits = false;
   let showBitContours = false, showCellContours = false, showContourFill = false;
@@ -881,6 +883,7 @@
   }
 
   function save() {
+    statisticsPaintRevision++;
     if (assemblyFormat || variantPane) return;
     if (hubFour) {
       try { localStorage.setItem(hubStepKey, String(stepCount())); } catch { /* Optional preferences. */ }
@@ -3822,6 +3825,8 @@
 
   // Smaller rank wins: the order of coloring controls from top to bottom.
   // Ownership is independent of RGB, so equal palette colors remain separate layers.
+  const baseBitRank = 10;
+
   function putPaintPixel(output, priority, index, ink, rank, bit = -1) {
     // Zero means unowned, including when the search uses the highest rank 0.
     if (priority[index] && priority[index] < rank + 1) return;
@@ -3873,10 +3878,10 @@
     }
     const regionInk = areaInk?.(row, displayed);
     if (regionInk) putPaintPixel(output, priority, index, screenInk(regionInk, true), 8, bit);
-    else if (!onlyPatternCells()) putPaintPixel(output, priority, index, screenInk(colorWords[bit], false, bit), 10, bit);
+    else if (!onlyPatternCells()) putPaintPixel(output, priority, index, screenInk(colorWords[bit], false, bit), baseBitRank, bit);
   }
 
-  function prepareCellPaint(marks, regionShade) {
+  function prepareCellPaint(marks, regionShade, includeEmptyLayers = true) {
     const fillOnly = showContourFill && contourFillOnly;
     const fillInk = contourFillEnabled() && regionShade ? contourFillInk(regionShade, true) : null;
     const holeInk = regionHoleInk();
@@ -3897,7 +3902,7 @@
       });
       marks = {...marks, adjacent};
     }
-    return {marks, holeInk, fillInk, fillOnly, areaInk, emptyLayers:emptyFillLayers()};
+    return {marks, holeInk, fillInk, fillOnly, areaInk, emptyLayers:includeEmptyLayers ? emptyFillLayers() : null};
   }
 
   function paintFieldColors(raster, scale, width, height, marks, output, samples) {
@@ -4845,7 +4850,7 @@
     return true;
   }
 
-  function prepareAssemblyPaint(marks) {
+  function prepareAssemblyPaint(marks, includeEmptyLayers = true) {
     const {start, end, origin} = fieldColumns();
     const fill = contourFillEnabled();
     let regionShade, diagonalShade;
@@ -4856,7 +4861,7 @@
       if (fill) regionShade = contourRegionShade(raster, 1, false, viewport);
       if (showDiagonalFill) diagonalShade = contourRegionShade(raster, 1, true, viewport);
     }
-    return {...prepareCellPaint(marks, regionShade), start, origin, displayWidth:end - start,
+    return {...prepareCellPaint(marks, regionShade, includeEmptyLayers), start, origin, displayWidth:end - start,
       rowOrigin:fieldRowOrigin(), diagonalShade,
       tierHeight:fractalActive() && alternateFractalTiers ? fractalTileHeight(depth) : 0};
   }
@@ -4873,7 +4878,9 @@
     }
     const oddRow = alternateRowColors && ((row - paint.rowOrigin) & 1) !== 0;
     const oddTier = paint.tierHeight > 0 && row < depth && (Math.floor(row / paint.tierHeight) & 1) !== 0;
-    if (pixels[index] && oddRow !== oddTier) pixels[index] ^= 0x00ffffff;
+    const inverted = oddRow !== oddTier;
+    if (pixels[index] && inverted) pixels[index] ^= 0x00ffffff;
+    return inverted;
   }
 
   function assemblyRaster(element = assemblyCanvas) {
@@ -5330,7 +5337,6 @@
       publishTriangleLayer();
       return;
     }
-    if (!wave) updateStatistics();
     const ratio = devicePixelRatio || 1;
     const assembly = layoutAssembly(ratio);
     const isolated = isolatedAssembly();
@@ -5425,6 +5431,7 @@
       return;
     }
     const marks = four ? null : livePatternMarks();
+    updateStatistics(marks);
     const centerSource = assembly === "center" ? paintCenterAssembly(ratio, scale, bounds, marks) : null;
     positionTransport(raster, scale, rect, w, h, wholeStudy);
     const fillOnly = showContourFill && contourFillOnly;
@@ -6504,6 +6511,40 @@
     redraw();
   }
 
+  function mountStatisticsScrolling() {
+    for (const scroller of statisticsPanel.querySelectorAll(".romb-info-scroll")) {
+      const arrows = [-1, 1].map(direction => {
+        const arrow = document.createElement("button");
+        const action = direction < 0 ? "вверх" : "вниз";
+        arrow.type = "button";
+        arrow.className = "romb-info-arrow";
+        arrow.dataset.direction = String(direction);
+        arrow.textContent = direction < 0 ? "▲" : "▼";
+        arrow.hidden = true;
+        arrow.setAttribute("aria-controls", scroller.id);
+        arrow.setAttribute("aria-label", "Прокрутить " + action + " · " + scroller.getAttribute("aria-label"));
+        arrow.addEventListener("click", () => {
+          scroller.scrollBy(0, direction * Math.max(24, Math.round(scroller.clientHeight * .65)));
+        });
+        scroller.parentElement.append(arrow);
+        return arrow;
+      });
+      function update() {
+        const range = scroller.scrollHeight - scroller.clientHeight;
+        const overflow = range > 1;
+        for (const arrow of arrows) arrow.hidden = !overflow;
+        arrows[0].disabled = scroller.scrollTop <= 1;
+        arrows[1].disabled = scroller.scrollTop >= range - 1;
+        scroller.tabIndex = overflow ? 0 : -1;
+      }
+      const size = new ResizeObserver(update);
+      size.observe(scroller);
+      size.observe(scroller.firstElementChild);
+      scroller.addEventListener("scroll", update, {passive:true});
+      update();
+    }
+  }
+
   function positionStatisticsPanel() {
     if (!statisticsPanel || statisticsPanel.hidden || !statisticsButton) return;
     const button = statisticsButton.getBoundingClientRect();
@@ -6517,13 +6558,17 @@
     statisticsPanel.style.width = width + "px";
     statisticsPanel.style.height = height + "px";
     statisticsPanel.querySelector("polygon").setAttribute("points", "500,0 1000," + 1000 * anchor / height + " 500,1000 0,500");
+    const shareHeight = Math.min(44, height * .13);
+    statisticsPanel.style.setProperty("--info-share-height", shareHeight + "px");
+    statisticsPanel.style.setProperty("--info-share-width", width * shareHeight / Math.max(anchor, height / 2) + "px");
     // Each column fits its own section of the diamond instead of sharing one small central rectangle.
     const leftTop = height * .38 + 8, leftBottom = height * .62 - 8;
     const rightTop = anchor * .76 + 8, rightBottom = height * .24 + anchor * .76 - 8;
     const sharedTop = Math.max(leftTop, rightTop), sharedBottom = Math.min(leftBottom, rightBottom);
     const columns = {
       left: sharedBottom - sharedTop >= 60 ? [sharedTop, sharedBottom] : [leftTop, leftBottom],
-      center: [Math.max(height * .13, anchor * .26) + 8, Math.min(height * .87, height * .74 + anchor * .26) - 8],
+      center: [Math.max(height * .13 + 8, anchor * .26 + 8, shareHeight + 18),
+        Math.min(height * .87, height * .74 + anchor * .26) - 8],
       right: sharedBottom - sharedTop >= 60 ? [sharedTop, sharedBottom] : [rightTop, rightBottom]
     };
     for (const [name, [start, end]] of Object.entries(columns)) {
@@ -6532,7 +6577,22 @@
     }
   }
 
-  function updateStatistics() {
+  function updateStatisticsColors(counts) {
+    const entries = [...counts].sort(([a, first], [b, second]) => second - first || a - b);
+    statisticsColors.hidden = !entries.length;
+    statisticsColors.replaceChildren(...entries.map(([ink, count]) => {
+      const hex = "#" + [0, 8, 16].map(shift => ((ink >>> shift) & 255).toString(16).padStart(2, "0")).join("").toUpperCase();
+      const line = document.createElement("li");
+      const swatch = document.createElement("span");
+      swatch.className = "romb-info-swatch";
+      swatch.style.backgroundColor = hex;
+      swatch.setAttribute("aria-hidden", "true");
+      line.append(swatch, hex + " · " + formatter.format(count));
+      return line;
+    }));
+  }
+
+  function updateStatistics(marks) {
     if (!statisticsPanel) return;
     const visible = showStatistics && !hubScene;
     statisticsPanel.hidden = !visible;
@@ -6542,10 +6602,21 @@
     }
     positionStatisticsPanel();
     const lap = cycle?.lap ?? 0;
-    if (statisticsState?.field === field && statisticsState.frame === frame && statisticsState.lap === lap) return;
-    statisticsState = {field, frame, lap};
+    const strobePhase = strobeRendering && (strobePaint || strobeBits);
+    if (statisticsState?.field === field && statisticsState.frame === frame && statisticsState.lap === lap &&
+        statisticsState.revision === statisticsPaintRevision && statisticsState.strobePhase === strobePhase &&
+        statisticsState.palette === colorKey) return;
+    statisticsState = {field, frame, lap, revision:statisticsPaintRevision, strobePhase, palette:colorKey};
     const {W, H, val} = field;
     const footprint = statisticsContourRows();
+    const paint = selectedAssembly !== "four" && (options.apexPaint || options.colorHoleCounts || options.markRepeats ||
+      options.patternColors || options.adjacentFill || options.largeAreaFill || showDiagonalFill || contourFillEnabled() ||
+      alternateRowColors || (fractalActive() && alternateFractalTiers) || sequenceSearch?.capture().enabled)
+      ? prepareAssemblyPaint(marks, false) : null;
+    const inks = paint ? new Uint32Array(1) : null;
+    const priority = paint ? new Uint8Array(1) : null;
+    const colors = new Map();
+    let painted = 0;
     let zero = 0, one = 0, cells = 0, fieldLeft = W, fieldRight = -1;
     let left = W, right = -1, top = H, bottom = -1;
     let shortest = W, longest = 0;
@@ -6565,6 +6636,16 @@
           if (bit < 0) continue;
           if (bit === 0) zero++;
           else one++;
+          if (paint) {
+            inks[0] = priority[0] = 0;
+            // Resolve one color at the center of each recorded cell using the assembly painter.
+            const inverted = paintAssemblyCell(inks, priority, 0, row, col, bit, paint);
+            if (inks[0] && (priority[0] <= baseBitRank || inverted)) {
+              const color = inks[0] & 0x00ffffff;
+              colors.set(color, (colors.get(color) || 0) + 1);
+              painted++;
+            }
+          }
           if (first === W) first = col;
           last = col;
         }
@@ -6583,12 +6664,13 @@
     const share = count => format(count) + (total ? " · " + bitShareFormat.format(count / total) : "");
     const dimensions = (width, height) => format(width) + " × " + format(height);
     const values = {
-      zero: share(zero), one: share(one), empty: format(cells - total),
+      zero: share(zero), one: share(one), painted: share(painted), empty: format(cells - total),
       contour: dimensions(cells ? fieldRight - fieldLeft + 1 : 0, footprint.size),
       filled: total ? dimensions(right - left + 1, bottom - top + 1) : "—",
       span: !total ? "—" : shortest === longest ? format(longest) : format(shortest) + "–" + format(longest)
     };
     for (const [key, value] of Object.entries(values)) statisticsValues.get(key).textContent = value;
+    updateStatisticsColors(colors);
   }
 
   function paintFieldGuides(context, x, y, scale, ratio, styles, painter = patternPainter) {
@@ -8470,9 +8552,20 @@
     }
   }
 
-  async function createShareLink() {
+  async function createShareLink(event) {
     if (shareButton.disabled) return;
+    const fromStatistics = event?.currentTarget === statisticsShareButton;
+    const report = (message, url = "") => {
+      showShareStatus(message, url);
+      if (!fromStatistics) return;
+      const input = byId("romb-info-share-url");
+      byId("romb-info-share-status").textContent = message;
+      input.value = url;
+      input.hidden = !url;
+      byId("romb-info-frame").scrollTop = 0;
+    };
     shareButton.disabled = true;
+    if (statisticsShareButton) statisticsShareButton.disabled = true;
     syncMirrors();
     try {
       const scene = captureShareScene();
@@ -8481,12 +8574,13 @@
       const file = new Blob([url + "\n"], {type: "text/plain;charset=utf-8"});
       const downloadUrl = downloadFrameFile(file, "romb-mayatnik-" + scene.frame + ".txt");
       setTimeout(() => URL.revokeObjectURL(downloadUrl), 60000);
-      if (await copied) showShareStatus("Ссылка скопирована. Файл TXT передан для скачивания.");
-      else showShareStatus("Файл TXT передан для скачивания. Ссылку можно скопировать из поля.", url);
+      if (await copied) report("Ссылка скопирована. Файл TXT передан для скачивания.");
+      else report("Файл TXT передан для скачивания. Ссылку можно скопировать из поля.", url);
     } catch (error) {
-      showShareStatus("Ссылка не создана · " + (error.message || String(error)));
+      report("Ссылка не создана · " + (error.message || String(error)));
     } finally {
       shareButton.disabled = false;
+      if (statisticsShareButton) statisticsShareButton.disabled = false;
       syncMirrors();
     }
   }
@@ -9816,7 +9910,9 @@
   });
   mountOverviewNavigation();
   if (statisticsPanel && statisticsButton) {
+    mountStatisticsScrolling();
     statisticsButton.addEventListener("click", () => setStatisticsVisible(!showStatistics));
+    statisticsShareButton?.addEventListener("click", createShareLink);
     byId("romb-statistics-close").addEventListener("click", () => {
       setStatisticsVisible(false);
       statisticsButton.focus({preventScroll: true});
@@ -10811,7 +10907,11 @@
 
   if (!hubFour && !hubTriangleFeed && !assemblyFormat) sequenceSearch = window.MayatnikRhombSequenceSearch?.mount(root, {
     pause: stop,
-    change(persist = true) { if (persist) save(); redraw(); },
+    change(persist = true) {
+      if (persist) save();
+      else statisticsPaintRevision++;
+      redraw();
+    },
     go(at, lap) { seek(at, lap); },
     focus(cells) {
       stop();
