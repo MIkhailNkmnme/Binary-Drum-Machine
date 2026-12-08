@@ -2964,6 +2964,7 @@
   }
 
   function stepForward() {
+    if (fieldWave?.values) return fieldWave.seek(Math.min(maxFrame, (fieldWave.target ?? fieldWave.pass) + stepCount()));
     if (deferStepForSearch(stepForward)) return;
     if (!pending && frame === maxFrame) {
       syncTransport();
@@ -2983,6 +2984,7 @@
   }
 
   function stepBack() {
+    if (fieldWave?.values) return fieldWave.seek(Math.max(0, (fieldWave.target ?? fieldWave.pass) - stepCount()));
     if (deferStepForSearch(stepBack)) return;
     const position = seekTarget ?? frame;
     const completed = cycle?.period ? cycle.lap * cycle.period : 0;
@@ -5414,6 +5416,11 @@
       context.putImageData(pixels, 0, 0);
       view.raster = {x, y, scale};
       updateZoomReadout(scale);
+      positionTransport(raster, scale, rect, w, h, false);
+      framePrefix.textContent = "Аниматрица · проход " + formatter.format(fieldWave.pass) + " · ";
+      frameScale.textContent = scaleLabel(scale);
+      frameSuffix.textContent = "";
+      syncFrameSlider();
       return;
     }
     const marks = four ? null : livePatternMarks();
@@ -6778,7 +6785,10 @@
   }
 
   function syncFrameSlider() {
-    if (frame > normalSliderMax) {
+    const wave = fieldWave?.values ? fieldWave : null;
+    const actualFrame = wave ? wave.pass : frame;
+    const targetFrame = wave ? wave.target : seekTarget;
+    if (!wave && frame > normalSliderMax) {
       const span = 2 * (isVertical() ? field.H : field.W) + 1;
       const limit = Math.min(maxFrame, Math.ceil(frame / span) * span);
       if (limit !== normalSliderMax) {
@@ -6786,22 +6796,23 @@
         gifControlsDirty = true;
       }
     }
-    if (gifControlsDirty) syncGifControls();
+    if (!wave && gifControlsDirty) syncGifControls();
     const expectedEnd = reportedCycle?.returned ?? 0;
     const savedEnd = libraryMarkers.reduce((end, item) => Math.max(end, item.frame), 0);
-    const end = Math.max(savedEnd, cycle?.period ? cycle.start + cycle.period - 1
-      : Math.max(normalSliderMax, expectedEnd <= maxFrame ? expectedEnd : 0));
+    const end = wave ? Math.min(maxFrame, Math.max(128, Math.ceil((Math.max(actualFrame, targetFrame ?? 0) + 1) / 128) * 128))
+      : Math.max(savedEnd, cycle?.period ? cycle.start + cycle.period - 1
+        : Math.max(normalSliderMax, expectedEnd <= maxFrame ? expectedEnd : 0));
     const limit = String(end);
     if (frameSlider.max !== limit) frameSlider.max = limit;
-    syncLibraryMarkers();
-    const sliderValue = String(seekTarget ?? frame);
+    if (!wave) syncLibraryMarkers();
+    const sliderValue = String(targetFrame ?? actualFrame);
     if (frameSlider.value !== sliderValue) frameSlider.value = sliderValue;
     const inlineValue = byId("romb-frame-inline-value");
     if (inlineValue) {
-      inlineValue.textContent = formatter.format(frame);
+      inlineValue.textContent = formatter.format(actualFrame);
       const first = Number(frameSlider.min) || 0;
       const position = value => 100 * clamp((value - first) / Math.max(1, end - first), 0, 1);
-      const actual = position(frame), target = position(seekTarget ?? frame);
+      const actual = position(actualFrame), target = position(targetFrame ?? actualFrame);
       const track = frameSlider.parentElement;
       const width = frameSlider.clientWidth, labelWidth = Math.min(width, inlineValue.textContent.length * 8 + 8);
       const actualX = sliderThumbX(width, actual), targetX = syncSliderOutline(frameDecoration, width, target);
@@ -6818,9 +6829,9 @@
       inlineValue.style.left = (left ?? clamp(actualX - labelWidth / 2, 0, Math.max(0, width - labelWidth))) + "px";
       inlineValue.classList.toggle("romb-slider-value-lower", left === undefined);
       const targetValue = byId("romb-frame-target-value");
-      targetValue.hidden = seekTarget === null || seekTarget === frame;
+      targetValue.hidden = targetFrame === null || targetFrame === actualFrame;
       if (!targetValue.hidden) {
-        targetValue.textContent = formatter.format(seekTarget);
+        targetValue.textContent = formatter.format(targetFrame);
         const targetWidth = targetValue.textContent.length * 8 + 8;
         const targetLeft = targetX + labelGap + targetWidth <= width ? targetX + labelGap : Math.max(0, targetX - labelGap - targetWidth);
         targetValue.style.left = targetLeft + "px";
@@ -6831,8 +6842,10 @@
       track.style.setProperty("--frame-actual", actual + "%");
       track.style.setProperty("--frame-pending-from", Math.min(actual, target) + "%");
       track.style.setProperty("--frame-pending-to", Math.max(actual, target) + "%");
-      frameSlider.setAttribute("aria-valuetext", seekTarget === null ? "Кадр " + frame : "Показан кадр " + frame + ", намечен " + seekTarget);
+      const unit = wave ? "Проход " : "Кадр ";
+      frameSlider.setAttribute("aria-valuetext", unit + actualFrame + (targetFrame === null ? "" : ", намечен " + targetFrame));
     }
+    if (wave) return end;
     if (reportedCycle) {
       const progress = (frameSlider.valueAsNumber / end * 100) + "%";
       if (root.style.getPropertyValue("--frame-progress") !== progress) root.style.setProperty("--frame-progress", progress);
@@ -9168,7 +9181,8 @@
 
   function syncTransport() {
     syncStepArrows();
-    const moving = playing || pending !== 0 || queuedSearchStep !== null;
+    const wave = fieldWave?.values ? fieldWave : null;
+    const moving = wave ? wave.moving : playing || pending !== 0 || queuedSearchStep !== null;
     if (hubScene && sentHubPlaying !== moving) {
       sentHubPlaying = moving;
       window.parent.postMessage({type: "zerk-hub-rhomb-transport", playing: moving}, location.origin === "null" ? "*" : location.origin);
@@ -9184,21 +9198,21 @@
     const resizing = !!fieldResize;
     const loopButton = byId("romb-adjacent-loop");
     if (loopButton) {
-      loopButton.disabled = resizing || noMotion;
+      loopButton.disabled = !!wave || resizing || noMotion;
       loopButton.setAttribute("aria-pressed", String(!!adjacentLoop));
       loopButton.title = adjacentLoop ? "Остановить переключение соседних кадров" : "Туда-сюда: кадр +1, затем −1 по кругу";
       loopButton.setAttribute("aria-label", loopButton.title);
     }
     const manualButton = byId("romb-adjacent-manual");
-    if (manualButton) manualButton.disabled = resizing || noMotion;
-    stepButton.disabled = resizing || noMotion || (hubFour ? seekTarget ?? frame : frame) === maxFrame;
-    backButton.disabled = resizing || (seekTarget ?? frame) === 0;
+    if (manualButton) manualButton.disabled = !!wave || resizing || noMotion;
+    stepButton.disabled = wave ? (wave.target ?? wave.pass) >= maxFrame : resizing || noMotion || (hubFour ? seekTarget ?? frame : frame) === maxFrame;
+    backButton.disabled = wave ? (wave.target ?? wave.pass) === 0 : resizing || (seekTarget ?? frame) === 0;
     const hubZen = document.documentElement.classList.contains("romb-hub-zen");
     for (const zone of root.querySelectorAll(".romb-frame-zone, .romb-brand-label")) {
       const blocked = zone.dataset.direction === "back" ? backButton.disabled : stepButton.disabled;
       zone.disabled = blocked || (hubZen && zone.classList.contains("romb-brand-label"));
     }
-    play.disabled = resizing || noMotion || (!moving && frame === (hubFour && playDirection < 0 ? 0 : maxFrame));
+    play.disabled = wave ? !moving && wave.pass >= maxFrame : resizing || noMotion || (!moving && frame === (hubFour && playDirection < 0 ? 0 : maxFrame));
     frameSlider.disabled = resizing;
     for (const [direction, button] of hubPlayButtons) {
       const active = playing && playDirection === direction;
@@ -9252,6 +9266,18 @@
 
   function tick(now) {
     frameRequest = 0;
+    if (fieldWave?.values) {
+      if (fieldWave.advance(now, delay, stepCount())) {
+        syncTransport();
+        dirty = true;
+      }
+      if (dirty) {
+        dirty = false;
+        paint();
+      }
+      if (fieldWave.moving) schedule();
+      return;
+    }
     updateStrobe(now);
     if (layerWaiting) return;
     const committingLayers = layerCommit;
@@ -9763,7 +9789,7 @@
       }
     });
     document.addEventListener("keydown", event => {
-      if (variantDialog?.open || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+      if ((draftTwo && event.defaultPrevented) || variantDialog?.open || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
       if (zen && event.key === "Escape") {
         event.preventDefault();
         if (!layout?.cancel()) setZen(0);
@@ -9828,7 +9854,7 @@
   }
 
   function togglePlay() {
-    if (fieldWave?.values) return;
+    if (fieldWave?.values) return fieldWave.togglePlayback();
     if (fieldResize) return;
     if (hubFour) return toggleHubPlayback(playDirection);
     if (!canAdvanceFrames()) return;
@@ -9860,11 +9886,9 @@
     if (assemblyFormat || variantDialog?.open || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
         event.shiftKey || target.isContentEditable ||
         target.closest?.("input, select, textarea, .romb-route-picker[open]")) return;
-    if (fieldWave?.values) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        fieldWave.close(true);
-      }
+    if (fieldWave?.values && event.key === "Escape") {
+      event.preventDefault();
+      fieldWave.close(true);
       return;
     }
 
@@ -9885,7 +9909,7 @@
       redraw();
     }
   });
-  byId("romb-reset").addEventListener("click", () => reset());
+  byId("romb-reset").addEventListener("click", () => fieldWave?.values ? fieldWave.seek(0) : reset());
   byId("romb-copy-rhombs")?.addEventListener("click", () => {
     if (rhombCopiesUnavailable() || recording || liveRecorder?.active) return;
     showRhombCopies = !showRhombCopies;
@@ -10441,6 +10465,7 @@
     });
   });
   frameSlider.addEventListener("input", () => {
+    if (fieldWave?.values) return fieldWave.seek(frameSlider.valueAsNumber);
     seek(Number(frameSlider.value));
     if (hubScene) syncFrameSlider();
   });
@@ -11066,9 +11091,28 @@
     library.append(recordingGroup, exportGroup, frameLibraryControls);
     search.append(sequence, byId("romb-axis-search-controls"));
 
-    const menuKey = "romb-side-menu";
-    const modeKey = "romb-library-video-mode";
-    const menus = [...sideControls.querySelectorAll(".romb-side-menu")];
+    const presets = draftTwo ? byId("romb-side-presets") : null;
+    if (presets) {
+      byId("romb-presets-side-panel").append(byId("romb-video-presets"));
+      let closeTimer;
+      presets.addEventListener("pointerenter", event => {
+        if (event.pointerType === "touch") return;
+        clearTimeout(closeTimer);
+        presets.open = true;
+      });
+      presets.addEventListener("pointerleave", () => {
+        clearTimeout(closeTimer);
+        closeTimer = setTimeout(() => {
+          if (!presets.contains(document.activeElement)) presets.open = false;
+        }, 180);
+      });
+      presets.addEventListener("focusout", event => {
+        if (!presets.contains(event.relatedTarget) && !presets.matches(":hover")) presets.open = false;
+      });
+    }
+    const menuKey = draftTwo ? "romb-draft-two-side-menu" : "romb-side-menu";
+    const modeKey = draftTwo ? "romb-draft-two-library-video-mode" : "romb-library-video-mode";
+    const menus = [...sideControls.querySelectorAll(".romb-side-menu")].filter(menu => menu.id !== "romb-side-presets");
     try {
       const menu = menus.find(item => item.id === localStorage.getItem(menuKey));
       if (menu) menu.open = true;
@@ -11106,6 +11150,86 @@
     }
     syncVideoMode();
     sideControls.hidden = false;
+  }
+
+  function mountDraftTips() {
+    const box = document.createElement("div");
+    box.id = "romb-draft-tip";
+    box.hidden = true;
+    box.setAttribute("aria-hidden", "true");
+    fieldBoard.append(box);
+    let current, timer;
+
+    function takeTitle() {
+      if (!current?.hasAttribute("title")) return;
+      current.dataset.hubTip = current.title;
+      current.removeAttribute("title");
+      box.textContent = current.dataset.hubTip;
+    }
+
+    function dismiss() {
+      clearTimeout(timer);
+      box.hidden = true;
+    }
+
+    function leave() {
+      dismiss();
+      if (!current) return;
+      const title = current.dataset.hubTip;
+      if (title != null && !current.hasAttribute("title")) current.title = title;
+      delete current.dataset.hubTip;
+      current = null;
+    }
+
+    function place() {
+      if (!current?.isConnected || !current.dataset.hubTip || !current.getClientRects().length) return;
+      const button = current.getBoundingClientRect();
+      const region = current.closest("#romb-scale-mode-cluster, #romb-view-group, .romb-control-group, .romb-side-menu, .hubRombGrid, #romb-hub-brand-anchor");
+      const scaleCluster = current === exactZoomButton ? byId("romb-scale-mode-cluster") : null;
+      const panel = region?.querySelector(":scope > .romb-side-panel, :scope > .romb-group-panel");
+      const rects = [button, ...[region, scaleCluster, panel].filter(element => element?.getClientRects().length)
+        .map(element => element.getBoundingClientRect())];
+      const left = Math.min(...rects.map(rect => rect.left)), right = Math.max(...rects.map(rect => rect.right));
+      const top = Math.min(...rects.map(rect => rect.top)), bottom = Math.max(...rects.map(rect => rect.bottom));
+      box.hidden = false;
+      const width = box.offsetWidth, height = box.offsetHeight;
+      const centeredX = clamp((button.left + button.right - width) / 2, 4, innerWidth - width - 4);
+      const centeredY = clamp((button.top + button.bottom - height) / 2, 4, innerHeight - height - 4);
+      const sides = [[left - width - 8, centeredY], [right + 8, centeredY]];
+      if (button.left < innerWidth / 2) sides.reverse();
+      const obstacles = [...root.querySelectorAll(".zgh-head, .romb-view-mode, .romb-side-menu > summary, .hubRgCell.full, #romb-play")]
+        .filter(element => element.getClientRects().length && getComputedStyle(element).visibility !== "hidden")
+        .map(element => element.getBoundingClientRect());
+      const position = [...sides, [centeredX, bottom + 8], [centeredX, top - height - 8]].find(([x, y]) =>
+        x >= 4 && y >= 4 && x + width <= innerWidth - 4 && y + height <= innerHeight - 4 &&
+        obstacles.every(rect => x + width <= rect.left || x >= rect.right || y + height <= rect.top || y >= rect.bottom));
+      if (!position) { box.hidden = true; return; }
+      box.style.left = Math.round(position[0]) + "px";
+      box.style.top = Math.round(position[1]) + "px";
+    }
+
+    function enter(event, delay) {
+      const control = event.target.closest?.("[title], [data-hub-tip]");
+      if (!control || control === current) return;
+      leave();
+      current = control;
+      takeTitle();
+      timer = setTimeout(place, delay);
+    }
+
+    root.addEventListener("pointerover", event => { if (event.pointerType !== "touch") enter(event, 4000); }, true);
+    root.addEventListener("focusin", event => enter(event, 400));
+    for (const type of ["pointerout", "focusout"]) root.addEventListener(type, event => {
+      if (current?.contains(event.target) && !current.contains(event.relatedTarget)) leave();
+    }, true);
+    root.addEventListener("pointerdown", dismiss, true);
+    window.addEventListener("scroll", dismiss, true);
+    window.addEventListener("resize", dismiss);
+    new MutationObserver(records => {
+      if (!current?.hasAttribute("title") || !records.some(record => record.target === current)) return;
+      takeTitle();
+      if (!box.hidden) place();
+    }).observe(root, {subtree:true, attributes:true, attributeFilter:["title"]});
   }
 
   function mountStrobeShortcuts() {
@@ -11251,10 +11375,12 @@
       }).filter(Boolean);
       let playBounds;
       updateBrandFramePresentation = (x, actualX = x) => {
-        const targetValue = formatter.format(seekTarget ?? frame), actualValue = formatter.format(frame);
+        const wave = fieldWave?.values ? fieldWave : null;
+        const actual = wave ? wave.pass : frame, target = wave ? wave.target : seekTarget;
+        const targetValue = formatter.format(target ?? actual), actualValue = formatter.format(actual);
         if (targetFrame.textContent !== targetValue) targetFrame.textContent = targetValue;
         if (actualFrame.textContent !== actualValue) actualFrame.textContent = actualValue;
-        actualMarker.hidden = seekTarget === null || seekTarget === frame;
+        actualMarker.hidden = target === null || target === actual;
         actualFrame.hidden = actualMarker.hidden;
         if (!playBounds) return;
         const overPlay = x + 1 > playBounds.left && x - 1 < playBounds.right;
@@ -11636,6 +11762,13 @@
     splitPaintGroups(byId("romb-controls"));
     mountPatternColorPickers(byId("romb-controls"));
     if (mainTab) mountSideMenus();
+    if (draftTwo) {
+      const overlay = document.createElement("div");
+      overlay.className = "romb-draft-controls";
+      overlay.append(byId("romb-controls"));
+      fieldBoard.prepend(overlay);
+      mountDraftTips();
+    }
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
     window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab});
@@ -11661,7 +11794,9 @@
   if (draftTwo) {
     const frozen = new Set();
     const canvasLabel = canvas.getAttribute("aria-label");
+    const frameSliderLabel = frameSlider.getAttribute("aria-label");
     fieldWave = window.MayatnikRhombAnimatrix?.mount(root, {
+      limit: maxFrame,
       capture() {
         if (!field || fieldResize || pending || seekTarget !== null || recording || liveRecorder?.active) {
           return "Дождитесь завершения перехода, изменения поля или записи.";
@@ -11677,8 +11812,9 @@
       setActive(active) {
         root.toggleAttribute("data-romb-wave", active);
         canvas.setAttribute("aria-label", active ? "Битовое поле Аниматрицы" : canvasLabel);
+        frameSlider.setAttribute("aria-label", active ? "Проход Аниматрицы" : frameSliderLabel);
         if (active) {
-          const controls = root.querySelectorAll('[data-romb-group]:not([data-romb-group="animatrix"]), #romb-frame-control, #romb-view-group');
+          const controls = root.querySelectorAll('[data-romb-group]:not([data-romb-group="animatrix"])');
           for (const control of controls) {
             if (control.inert) continue;
             control.inert = true;
@@ -11689,7 +11825,7 @@
           frozen.clear();
         }
       },
-      redraw
+      refresh() { syncTransport(); redraw(); }
     });
   } else if (mainTab) {
     const draftLink = byId("romb-draft-two-link");

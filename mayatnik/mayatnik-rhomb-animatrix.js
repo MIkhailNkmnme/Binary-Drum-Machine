@@ -121,22 +121,21 @@
   function mountFieldWave(root, host) {
     const get = name => root.querySelector(`#romb-wave-${name}`);
     const starts = [...root.querySelectorAll("[data-romb-wave-start]")];
-    const transport = get("transport");
+    const returnButton = get("close");
     const status = get("status");
-    const play = get("play");
-    const label = play.querySelector(".gz-nm");
-    let field, values, mode, firstRow, pass, timer = null;
+    let field, values, mode, firstRow, pass, zeroes, nextAt;
+    let running = false, target = null;
 
-    function render(zeroes) {
+    function render() {
       const period = 2 ** Math.ceil(Math.log2(Math.max(1, field.H - firstRow)));
       const suffix = zeroes ? `нулей ${zeroes}` : `период ${period}`;
       status.textContent = `Проход ${pass} · ${suffix}`;
-      host.redraw();
     }
 
     function rewind() {
       values.set(field.val);
-      let first = values.length, zeroes = 0;
+      let first = values.length;
+      zeroes = 0;
       for (let i = 0; i < values.length; i++) {
         if (values[i] < 0) continue;
         if (first === values.length) first = i;
@@ -146,7 +145,6 @@
       }
       firstRow = Math.floor(first / field.W);
       pass = 0;
-      render(zeroes);
     }
 
     function step() {
@@ -156,7 +154,7 @@
       const first = firstRow * W;
       const nextRow = first + W;
       const firstEnd = Math.min(nextRow, values.length);
-      let zeroes = 0;
+      zeroes = 0;
       for (let i = first; i < firstEnd; i++) {
         if (values[i] === 0) zeroes++;
       }
@@ -166,30 +164,54 @@
         if (values[i] === 0) zeroes++;
       }
       pass++;
-      render(zeroes);
     }
 
-    function syncPlay() {
-      play.setAttribute("aria-pressed", String(timer !== null));
-      label.textContent = timer === null ? "Пуск" : "Пауза";
+    function seek(destination) {
+      running = false;
+      if (destination < pass) rewind();
+      target = destination === pass ? null : destination;
+      render();
+      host.refresh();
     }
 
-    function stopPlayback() {
-      if (timer === null) return;
-      clearInterval(timer);
-      timer = null;
-      syncPlay();
+    function togglePlayback() {
+      if (running || target !== null) {
+        running = false;
+        target = null;
+      } else if (pass < host.limit) {
+        running = true;
+        nextAt = 0;
+      }
+      host.refresh();
+    }
+
+    function advance(now, delay, stepSize) {
+      if (running && target === null && now >= nextAt) target = Math.min(host.limit, pass + stepSize);
+      if (target === null) return;
+      const deadline = performance.now() + 10;
+      while (pass < target) {
+        step();
+        if (performance.now() >= deadline) break;
+      }
+      if (pass === target) {
+        target = null;
+        nextAt = now + delay;
+        if (pass === host.limit) running = false;
+      }
+      render();
+      return true;
     }
 
     function close(restoreFocus = false) {
       if (!values) return;
-      stopPlayback();
+      running = false;
+      target = null;
       const previous = starts.find(button => button.dataset.rombWaveStart === mode);
       values = field = mode = null;
-      transport.hidden = status.hidden = true;
+      returnButton.hidden = status.hidden = true;
       for (const button of starts) button.setAttribute("aria-pressed", "false");
       host.setActive(false);
-      host.redraw();
+      host.refresh();
       if (restoreFocus) previous?.focus({preventScroll: true});
     }
 
@@ -200,26 +222,24 @@
         status.textContent = captured;
         return;
       }
-      stopPlayback();
+      running = false;
+      target = null;
       field = captured;
       if (values?.length !== field.val.length) values = new Int8Array(field.val.length);
       mode = button.dataset.rombWaveStart;
       for (const item of starts) item.setAttribute("aria-pressed", String(item === button));
-      transport.hidden = status.hidden = false;
+      returnButton.hidden = status.hidden = false;
       host.setActive(true);
       rewind();
+      render();
+      host.refresh();
     });
-    play.addEventListener("click", () => {
-      if (timer !== null) stopPlayback();
-      else {
-        timer = setInterval(step, 350);
-        syncPlay();
-      }
-    });
-    get("step").addEventListener("click", () => { stopPlayback(); step(); });
-    get("reset").addEventListener("click", () => { stopPlayback(); rewind(); });
-    get("close").addEventListener("click", () => close(true));
-    window.addEventListener("pagehide", stopPlayback);
-    return {get values() { return values; }, close};
+    returnButton.addEventListener("click", () => close(true));
+    window.addEventListener("pagehide", () => { running = false; target = null; });
+    return {
+      get values() { return values; }, get pass() { return pass; }, get target() { return target; },
+      get moving() { return running || target !== null; },
+      seek, togglePlayback, advance, close
+    };
   }
 })();

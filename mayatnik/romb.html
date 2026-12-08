@@ -18,6 +18,8 @@
   <link rel="stylesheet" href="../_js/hub-rhomb-ui.css?v=002">
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
+  <link rel="stylesheet" href="../_js/hub-romb-grid.css?v=271">
+  <script defer src="../_js/hub-romb-grid.js?v=325" data-draft-two></script>
   <script defer src="../_js/hub-button-text.js"></script>
   <script defer src="mayatnik-core.js?v=1107"></script>
   <script defer src="mayatnik-edge-flow.js"></script>
@@ -50,8 +52,8 @@
   <script defer src="mayatnik-animatrix-excel-shapes.js?v=976"></script>
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
-  <script defer src="mayatnik-rhomb-animatrix.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=320"></script>
+  <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=321"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -70,17 +72,34 @@
     .romb-animatrix-legend :nth-child(1) { color:#73deec; }
     .romb-animatrix-legend :nth-child(2) { color:#e9bd74; }
     .romb-draft-two #rhomb-pendulum > :is(nav, header, details, .legend, #romb-cycle-note),
-    .romb-draft-two [data-romb-animatrix],
+    .romb-draft-two [data-romb-animatrix], html:not(.romb-draft-two) #romb-side-presets,
     .romb-draft-two .romb-zen-watermark,
     html:not(.romb-draft-two) #romb-wave-controls,
-    #romb-wave-transport[hidden], #romb-wave-status[hidden] { display:none; }
-    #romb-wave-controls, #romb-wave-transport { display:grid; gap:2px; }
+    #romb-wave-close[hidden], #romb-wave-status[hidden] { display:none; }
+    #romb-wave-controls { display:grid; gap:2px; }
     #romb-wave-status { margin:2px 0; overflow-wrap:anywhere; font-size:12px; }
     .romb-draft-two #rhomb-pendulum { padding-block:0; }
-    .romb-draft-two #romb-board { margin-block:0; }
+    .romb-draft-two #romb-board {
+      position:relative; margin-block:0;
+      --hub-theme-bg:#17202c; --hub-theme-bit:#d4efff; --hub-theme-active:#344d5c; --hub-theme-accent:#a0ffe9;
+    }
+    .romb-draft-two .romb-zen #romb-board { position:fixed; }
+    .romb-draft-two .romb-zen:not(.romb-zen-controls) .hubRombGrid { display:none; }
+    .romb-draft-controls {
+      position:absolute; top:28px; inset-inline:50px; z-index:6; pointer-events:none;
+    }
+    #rhomb-pendulum:not(.romb-zen) .romb-draft-controls > #romb-controls {
+      box-sizing:border-box; width:100%; max-height:50dvh; padding:2px; overflow:auto;
+    }
+    .romb-draft-controls > #romb-controls > [data-romb-group] { pointer-events:auto; }
+    #romb-draft-tip {
+      position:fixed; z-index:75; max-width:min(240px, calc(100vw - 16px)); padding:4px 7px;
+      box-sizing:border-box; background:#101923; color:var(--text); border:1px solid #608994;
+      font:12px/1.35 system-ui,sans-serif; pointer-events:none;
+    }
     .romb-draft-two #romb-zoom-help { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
     #rhomb-pendulum[data-romb-wave] :is(#romb-side-controls, #romb-statistics, #romb-overview,
-      #romb-hub-brand-anchor, #romb-hub-brand-left, #romb-hub-brand-right, .romb-zen-watermark) { display:none; }
+      .romb-library-marks, .romb-library-jump, .romb-cycle-risks, .romb-cycle-values, .romb-strobe-shortcuts) { display:none; }
     /* Compact monospace editor; the textarea and highlight layer share exact text metrics. */
     #romb-sequence-editor, #romb-sequence-editor * {
       font-family:Consolas,"Cascadia Mono","Courier New",monospace!important;
@@ -809,17 +828,18 @@
       --side-top: max(clamp(12px, 12dvh, 112px), env(safe-area-inset-top));
       position:fixed; top:var(--side-top); left:max(4px, env(safe-area-inset-left)); z-index:9;
     }
-    #romb-side-search {
+    :is(#romb-side-search,#romb-side-presets) {
       --side-accent: #ffae70;
       left:auto; right:max(4px, env(safe-area-inset-right));
     }
+    #romb-side-presets { top:calc(var(--side-top) + 46px); }
     .romb-side-menu > summary {
       --side-triangle: polygon(1px 1px, 100% 50%, 1px calc(100% - 1px));
       position:relative; isolation:isolate; display:grid; place-items:center;
       width:44px; height:44px; padding-inline-end:13px; box-sizing:border-box;
       color:var(--side-accent); font:700 20px/1 system-ui,sans-serif; cursor:pointer;
     }
-    #romb-side-search > summary {
+    :is(#romb-side-search,#romb-side-presets) > summary {
       --side-triangle: polygon(calc(100% - 1px) 1px, calc(100% - 1px) calc(100% - 1px), 0 50%);
       padding-inline:13px 0;
     }
@@ -836,7 +856,9 @@
       padding:6px; overflow:auto; overscroll-behavior:contain;
       color:var(--text); background:#101923; border:1px solid var(--side-accent);
     }
-    #romb-side-search .romb-side-panel { left:auto; right:calc(100% + 2px); }
+    :is(#romb-side-search,#romb-side-presets) .romb-side-panel { left:auto; right:calc(100% + 2px); }
+    #romb-side-presets .romb-side-panel { max-height:calc(100dvh - var(--side-top) - 62px); }
+    #romb-side-presets #romb-video-presets > .romb-group-title { display:none; }
     .romb-side-panel[hidden], .romb-side-panel [hidden] { display:none !important; }
     .romb-side-panel h2 { margin:2px 6px 6px; color:var(--side-accent); font:600 14px/1.2 system-ui,sans-serif; }
     .romb-side-panel .romb-control-group + .romb-control-group { margin-top:4px; }
@@ -2277,14 +2299,7 @@
             aria-label="Аниматрица на текущем поле с нулями" title="Применять волну Code к текущему полю с сохранением исходных нулей"><span class="gz-nm">С нулями</span></button>
           <button type="button" class="gz-hx" data-romb-wave-start="pure" aria-pressed="false" aria-controls="romb-field"
             aria-label="Аниматрица на текущем поле без нулей" title="Перед первым проходом заменить записанные нули единицами"><span class="gz-nm">Без нулей</span></button>
-          <div id="romb-wave-transport" hidden>
-            <div class="gz-hx gz-pair gz-split" role="group" aria-label="Воспроизведение Аниматрицы и один проход">
-              <button type="button" class="gz-half gz-h0" id="romb-wave-play" title="Воспроизведение Аниматрицы" aria-label="Воспроизведение Аниматрицы" aria-pressed="false"><span class="gz-nm">Пуск</span></button>
-              <button type="button" class="gz-half gz-h1" id="romb-wave-step" title="Следующий проход Аниматрицы" aria-label="Следующий проход Аниматрицы">▸</button>
-            </div>
-            <button type="button" class="gz-hx" id="romb-wave-reset" title="Вернуть текущую Аниматрицу к проходу 0" aria-label="Сброс проходов Аниматрицы"><span class="gz-nm">Сброс</span></button>
-            <button type="button" class="gz-hx" id="romb-wave-close" title="Вернуться к исходному кадру Ромбового Маятника" aria-label="Вернуться к исходному кадру Ромбового Маятника"><span class="gz-nm">К маятнику</span></button>
-          </div>
+          <button type="button" class="gz-hx" id="romb-wave-close" title="Вернуться к исходному кадру Ромбового Маятника" aria-label="Вернуться к исходному кадру Ромбового Маятника" hidden><span class="gz-nm">К маятнику</span></button>
           <p class="progress" id="romb-wave-status" hidden></p>
         </div>
       </div>
@@ -2956,6 +2971,10 @@
         <details id="romb-side-search" class="romb-side-menu" name="romb-side-menu">
           <summary aria-label="Поиск" aria-controls="romb-search-side-panel" title="Поиск"><span aria-hidden="true">⌕</span></summary>
           <div class="romb-side-panel" id="romb-search-side-panel"><h2>Поиск</h2></div>
+        </details>
+        <details id="romb-side-presets" class="romb-side-menu" name="romb-side-menu">
+          <summary aria-label="Заготовки" aria-controls="romb-presets-side-panel" title="Заготовки"><span aria-hidden="true">▣</span></summary>
+          <div class="romb-side-panel" id="romb-presets-side-panel"><h2>Заготовки</h2></div>
         </details>
       </div>
       <div class="romb-assembly-field" id="romb-assembly-left" hidden>

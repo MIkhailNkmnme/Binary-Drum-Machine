@@ -6,6 +6,8 @@
    раскрывается наведением и пока тянут кнопку; с кнопками в покое видны только занятые ромбы. Двигается только вдоль своего края. */
 (() => {
   'use strict';
+  const draft = document.documentElement.classList.contains('romb-draft-two');
+  if (!draft && document.currentScript?.hasAttribute('data-draft-two')) return;
   // Hub v0.243: «наращивать сетку» — заняты все ромбы, у края добавляется ряд на ромб длиннее (st.extra — сколько добавлено).
   // v0.269: «незаполненные не показывай — один ромб и снизу 2 полуромба»: сетка — треугольник 1 · 2 и растёт рядом, когда занята вся,
   // пустые нижние ряды снимаются (fit); номера ромбов от вершины не меняются, поэтому копии остаются на местах
@@ -83,7 +85,8 @@
   }
   const hover = ev => { const c = cellAt(ev.clientX, ev.clientY); grids.forEach(g => g.cells.forEach(n => n.classList.toggle('over', n === c))); return c; };
 
-  function makeGrid([id, edge, KEY, frac]) {
+  function makeGrid([id, edge, storageKey, frac]) {
+    const KEY = draft ? storageKey.replace('zerk_hub_', 'zerk_romb_draft_two_') : storageKey;
     let ROWS, CELLS, W, HT;
     const shape = extra => { ROWS = [...BASE]; for (let k = 0; k < extra; k++) ROWS.push(ROWS[ROWS.length - 1] + 1);
       CELLS = ROWS.flatMap((n, r) => Array.from({ length: n }, (_, i) => [(i - (n - 1) / 2) * S, r * H]));
@@ -160,6 +163,7 @@
       grid.classList.toggle('fold', !st.slots.some(Boolean));
       G.cells.forEach((c, i) => {
         const key = st.slots[i], o = find(key);
+        if (draft) c.disabled = !!o && !!(o.disabled || o.closest('[inert]'));
         c.classList.toggle('full', !!key); c.classList.toggle('lost', !!key && !o);
         if (o && gc.has(o)) c.style.setProperty('--rg-c', gc.get(o)); else c.style.removeProperty('--rg-c');
         c.classList.toggle('grp', !!o && gc.has(o));
@@ -196,6 +200,7 @@
     grid.addEventListener('click', e => {
       e.stopPropagation();
       const c = e.target.closest('.hubRgCell'), o = c && find(st.slots[+c.dataset.i]);
+      if (draft && o?.closest('[inert]')) return;
       if (o) { o.click(); requestAnimationFrame(paint); }
     });
     grid.addEventListener('contextmenu', e => {
@@ -219,6 +224,7 @@
   // Снаружи: любую кнопку тянут в ромб — копией. Ползунки и поля ввода не берутся.
   document.addEventListener('pointerdown', e => {
     if (e.button !== 0 || e.target.closest?.('.hubRombGrid,#hubMirrorViewport,#hubMirror,#hubPult,#hubPultBot')) return;   // v0.281: ручки оси и пульт — не кнопки для ромбосетки (тянули ось — вылезали все сетки)
+    if (draft && (!e.target.closest?.('#rhomb-pendulum') || e.target.closest('.zgh-head'))) return;
     const rail = e.target.closest?.('#hubRail [data-rg-key]');   // v0.267: кнопка рейки — копия её настоящей кнопки поля
     if (rail && e.target.closest('.gz-pin')) return;
     const el = rail ? null : e.target.closest?.(SRC);
@@ -243,7 +249,12 @@
       grids[0].restore({ ...s, slots });
     }
   };
-  const init = () => { grids.forEach(g => { document.body.append(g.grid); g.place(); }); paintAll(); setInterval(() => { paintAll(); grids.forEach(g => g.place()); }, 500); };
+  const init = () => {
+    const host = draft ? document.getElementById('romb-board') : document.body;
+    grids.forEach(g => { host.append(g.grid); g.place(); });
+    paintAll();
+    setInterval(() => { paintAll(); grids.forEach(g => g.place()); }, 500);
+  };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(init, 0), { once: true });
   else setTimeout(init, 0);
   addEventListener('resize', () => grids.forEach(g => g.place()));
