@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.322</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.323</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -45,11 +45,30 @@
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=004"></script>
   <script defer src="mayatnik-rhomb-video-presets.js?v=004"></script>
+  <script defer src="mayatnik-animatrix-xoroorius.js?v=965"></script>
+  <script defer src="mayatnik-animatrix-interxor.js?v=967"></script>
+  <script defer src="mayatnik-animatrix-excel-shapes.js?v=976"></script>
+  <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
+  <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
+  <script defer src="mayatnik-rhomb-animatrix.js?v=001"></script>
   <script defer src="mayatnik-rhomb-pendulum.js?v=319"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
     .romb-sequence-dialog p { max-width:65ch; font-size:16px; }
+    #romb-animatrix-dialog { width:min(815px, calc(100vw - 24px)); padding:clamp(10px, 2vw, 20px); }
+    #rhomb-pendulum #romb-animatrix-dialog[open] { visibility:visible; }
+    #romb-animatrix-dialog h2 { margin:0; }
+    .romb-animatrix-bar { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; margin-block:6px; }
+    .romb-animatrix-bar form { margin:0 0 0 auto; }
+    .romb-animatrix-bar input { accent-color:var(--cyan); }
+    .romb-animatrix-bar input[type="range"] { flex:1 1 120px; min-width:0; }
+    .romb-animatrix-bar input[type="number"] { width:5ch; color:inherit; background:var(--gz-bg); border:1px solid var(--line); }
+    #romb-animatrix-cycle[hidden] { display:none; }
+    #romb-animatrix-canvas { display:block; width:min(100%, 771px, 105dvh); height:auto; margin:8px auto; image-rendering:pixelated; }
+    .romb-animatrix-legend { display:flex; flex-wrap:wrap; gap:4px 14px; margin:6px 0; }
+    .romb-animatrix-legend :nth-child(1) { color:#73deec; }
+    .romb-animatrix-legend :nth-child(2) { color:#e9bd74; }
     /* Compact monospace editor; the textarea and highlight layer share exact text metrics. */
     #romb-sequence-editor, #romb-sequence-editor * {
       font-family:Consolas,"Cascadia Mono","Courier New",monospace!important;
@@ -1851,7 +1870,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.322</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.323</small></h1>
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2233,6 +2252,13 @@
             <button type="button" class="gz-hx" id="romb-sequence-cancel" title="Закрыть без изменения списка"><span class="gz-nm">Закрыть</span></button>
           </div>
         </dialog>
+      </div>
+      <div class="romb-control-group" data-romb-group="animatrix" role="group" aria-label="Аниматрица">
+        <div class="romb-group-title" data-icon="▦">Аниматрица</div>
+        <button type="button" class="gz-hx" data-romb-animatrix="mixed" aria-haspopup="dialog" aria-controls="romb-animatrix-dialog"
+          aria-label="Аниматрица с нулями" title="Открыть исходное поле Code с нулями и увидеть разгон до цикла"><span class="gz-nm">С нулями</span></button>
+        <button type="button" class="gz-hx" data-romb-animatrix="pure" aria-haspopup="dialog" aria-controls="romb-animatrix-dialog"
+          aria-label="Аниматрица без нулей" title="Заменить исходные нули единицами и запустить опыт с циклом с нулевого прохода"><span class="gz-nm">Без нулей</span></button>
       </div>
       <div class="romb-control-group romb-strobe-group" data-romb-group="strobe" id="romb-strobe-group" role="group" aria-label="Стробоскоп">
         <div class="romb-group-title" data-icon="ϟ">Стробоскоп</div>
@@ -2854,6 +2880,35 @@
       </div>
     </div>
     <p id="romb-cycle-note" class="progress" hidden></p>
+    <dialog class="romb-sequence-dialog" id="romb-animatrix-dialog" aria-labelledby="romb-animatrix-title">
+      <div class="romb-animatrix-bar">
+        <h2 id="romb-animatrix-title">Аниматрица</h2>
+        <form method="dialog"><button type="submit" class="gz-hx" title="Закрыть Аниматрицу" aria-label="Закрыть Аниматрицу"><span class="gz-nm">Закрыть</span></button></form>
+      </div>
+      <div class="romb-animatrix-bar" role="group" aria-label="Проходы Аниматрицы">
+        <button type="button" class="gz-hx" id="romb-animatrix-play" aria-pressed="false" autofocus
+          title="Воспроизводить проходы Аниматрицы" aria-label="Воспроизведение проходов"><span class="gz-nm">Пуск</span></button>
+        <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Один проход назад или вперёд">
+          <button type="button" class="gz-half gz-h0" id="romb-animatrix-back" title="На один проход назад" aria-label="Предыдущий проход">◂</button>
+          <button type="button" class="gz-half gz-h1" id="romb-animatrix-next" title="На один проход вперёд" aria-label="Следующий проход">▸</button>
+        </div>
+        <button type="button" class="gz-hx" id="romb-animatrix-cycle" title="Перейти к первому проходу чистого цикла" aria-label="К началу цикла"><span class="gz-nm">К циклу</span></button>
+        <button type="button" class="gz-hx" id="romb-animatrix-reset" title="Вернуться к исходному полю на проходе 0" aria-label="Сброс к проходу 0"><span class="gz-nm">Сброс</span></button>
+      </div>
+      <canvas id="romb-animatrix-canvas" width="257" height="128" role="img" aria-label="Поле Аниматрицы, 257 столбцов и 128 строк" aria-describedby="romb-animatrix-legend"></canvas>
+      <p class="romb-animatrix-legend" id="romb-animatrix-legend"><span>1 · голубой</span><span>0 · янтарный</span><span>Пробел · тёмный</span></p>
+      <div class="romb-animatrix-bar">
+        <label for="romb-animatrix-pass">Проход</label>
+        <input id="romb-animatrix-pass" type="range" min="0" max="193" value="0">
+        <output id="romb-animatrix-readout" for="romb-animatrix-pass" aria-live="off"></output>
+      </div>
+      <div class="romb-animatrix-bar">
+        <label for="romb-animatrix-row">Строка</label>
+        <input id="romb-animatrix-row" type="number" min="1" max="128" value="128">
+        <output id="romb-animatrix-period" for="romb-animatrix-row"></output>
+        <a href="../issledovanie/Zerkalius-issledovanie.html#tema-1">Исследование цикла</a>
+      </div>
+    </dialog>
     <div class="romb-board" id="romb-board">
       <div id="romb-side-controls" hidden>
         <details id="romb-side-library" class="romb-side-menu" name="romb-side-menu">
