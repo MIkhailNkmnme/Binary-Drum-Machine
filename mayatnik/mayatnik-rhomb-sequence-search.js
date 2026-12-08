@@ -1,4 +1,4 @@
-/* Sequence search for the Rhomb Pendulum, v0.007. */
+/* Sequence search for the Rhomb Pendulum, v0.012. */
 (() => {
   "use strict";
 
@@ -79,6 +79,12 @@
     const findings = byId("findings"), list = byId("list"), summary = byId("summary"), dialog = byId("dialog");
     const editor = byId("editor"), text = byId("text"), highlight = byId("highlight"), error = byId("error");
     const switches = [...group.querySelectorAll("[data-sequence-option]")];
+    const compactResults = document.documentElement.classList.contains("romb-draft-two");
+    if (compactResults) {
+      list.tabIndex = 0;
+      list.setAttribute("role", "region");
+      list.setAttribute("aria-labelledby", "romb-sequence-title");
+    }
     // Keep modal widths independent of the collapsed 120px group.
     root.append(dialog, editor);
     let settings = {...defaults}, owner = null, frame = -1, lap = 0, moving = false;
@@ -185,7 +191,6 @@
       button.title = at + ". Строка списка " + (hit.i + 1) + ", " + hit.n + " битов. На поле: ряд " +
         (hit.r + 1) + ", столбец " + (hit.c + 1) + ". " + (hit.variantLabel || "Исходная") + ". Показать на поле";
       description.textContent = hit.text;
-      description.title = button.title;
       const label = document.createElement("span");
       label.textContent = at;
       button.addEventListener("click", () => {
@@ -195,7 +200,25 @@
         dialog.close();
         host.go(hit.frame, hit.lap);
       });
-      row.append(button, description, label);
+      if (compactResults) {
+        const flags = hit.variantFlags ?? {};
+        const mask = hit.positionMask ?? flags.positionMask;
+        const variants = [
+          mask && "Маска " + mask, flags.rowReverseMask && "Маска реверса",
+          flags.inverse && "Инверт", flags.reverse && "Реверс", flags.half && "Полуинверсия"
+        ].filter(Boolean);
+        row.append(button, label);
+        if (variants.length) {
+          const variant = document.createElement("span");
+          variant.className = "romb-sequence-hit-variant";
+          variant.textContent = variants.join(" · ");
+          row.append(variant);
+        }
+        row.append(description);
+      } else {
+        description.title = button.title;
+        row.append(button, description, label);
+      }
       list.append(row);
     }
 
