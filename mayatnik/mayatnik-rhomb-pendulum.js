@@ -11263,7 +11263,7 @@
     box.hidden = true;
     box.setAttribute("aria-hidden", "true");
     fieldBoard.append(box);
-    let current, timer;
+    let current, timer, placementFrame;
 
     function takeTitle() {
       if (!current?.hasAttribute("title")) return;
@@ -11287,15 +11287,22 @@
     }
 
     function place() {
-      if (!current?.isConnected || !current.dataset.hubTip || !current.getClientRects().length) return;
+      if (!current?.isConnected || !current.dataset.hubTip || !current.getClientRects().length ||
+          getComputedStyle(current).visibility === "hidden") {
+        dismiss();
+        return;
+      }
       const button = current.getBoundingClientRect();
       const region = current.closest("#romb-scale-mode-cluster, #romb-view-group, .romb-control-group, .romb-side-menu, .hubRombGrid, #romb-hub-brand-anchor");
       const scaleCluster = current === exactZoomButton ? byId("romb-scale-mode-cluster") : null;
       const panel = region?.querySelector(":scope > .romb-side-panel, :scope > .romb-group-panel");
+      const rail = current.closest("#romb-view-group, #romb-scale-mode-cluster");
       const rects = [button, ...[region, scaleCluster, panel].filter(element => element?.getClientRects().length)
         .map(element => element.getBoundingClientRect())];
       const left = Math.min(...rects.map(rect => rect.left)), right = Math.max(...rects.map(rect => rect.right));
       const top = Math.min(...rects.map(rect => rect.top)), bottom = Math.max(...rects.map(rect => rect.bottom));
+      const sideWidth = Math.floor(Math.max(left, innerWidth - right) - 12);
+      box.style.maxWidth = rail && sideWidth >= 80 ? Math.min(240, sideWidth) + "px" : "";
       box.hidden = false;
       const width = box.offsetWidth, height = box.offsetHeight;
       const centeredX = clamp((button.left + button.right - width) / 2, 4, innerWidth - width - 4);
@@ -11305,31 +11312,45 @@
       const obstacles = [...root.querySelectorAll(".zgh-head, .romb-view-mode, .romb-side-menu > summary, .hubRgCell.full, #romb-play")]
         .filter(element => element.getClientRects().length && getComputedStyle(element).visibility !== "hidden")
         .map(element => element.getBoundingClientRect());
-      const position = [...sides, [centeredX, bottom + 8], [centeredX, top - height - 8]].find(([x, y]) =>
-        x >= 4 && y >= 4 && x + width <= innerWidth - 4 && y + height <= innerHeight - 4 &&
+      const fitting = [...sides, [centeredX, bottom + 8], [centeredX, top - height - 8]].filter(([x, y]) =>
+        x >= 4 && y >= 4 && x + width <= innerWidth - 4 && y + height <= innerHeight - 4);
+      const position = fitting.find(([x, y]) =>
         obstacles.every(rect => x + width <= rect.left || x >= rect.right || y + height <= rect.top || y >= rect.bottom));
-      if (!position) { box.hidden = true; return; }
-      box.style.left = Math.round(position[0]) + "px";
-      box.style.top = Math.round(position[1]) + "px";
+      const [x, y] = position ?? fitting[0] ?? [clamp(sides[0][0], 4, Math.max(4, innerWidth - width - 4)), centeredY];
+      box.style.left = Math.round(x) + "px";
+      box.style.top = Math.round(y) + "px";
     }
 
     function enter(event, delay) {
       const control = event.target.closest?.("[title], [data-hub-tip]");
-      if (!control || control === current) return;
-      leave();
-      current = control;
-      takeTitle();
+      if (!control) return;
+      if (control === current) {
+        if (event.type !== "focusin" || !box.hidden) return;
+        clearTimeout(timer);
+      } else {
+        leave();
+        current = control;
+        takeTitle();
+      }
       timer = setTimeout(place, delay);
     }
 
-    root.addEventListener("pointerover", event => { if (event.pointerType !== "touch") enter(event, 4000); }, true);
-    root.addEventListener("focusin", event => enter(event, 400));
+    function refreshPosition() {
+      if (box.hidden || placementFrame) return;
+      placementFrame = requestAnimationFrame(() => {
+        placementFrame = 0;
+        if (!box.hidden) place();
+      });
+    }
+
+    root.addEventListener("pointerover", event => { if (event.pointerType !== "touch") enter(event, 450); }, true);
+    root.addEventListener("focusin", event => enter(event, 350));
     for (const type of ["pointerout", "focusout"]) root.addEventListener(type, event => {
       if (current?.contains(event.target) && !current.contains(event.relatedTarget)) leave();
     }, true);
     root.addEventListener("pointerdown", dismiss, true);
-    window.addEventListener("scroll", dismiss, true);
-    window.addEventListener("resize", dismiss);
+    window.addEventListener("scroll", refreshPosition, {capture:true, passive:true});
+    window.addEventListener("resize", refreshPosition);
     new MutationObserver(records => {
       if (!current?.hasAttribute("title") || !records.some(record => record.target === current)) return;
       takeTitle();

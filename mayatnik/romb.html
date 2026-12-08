@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
   <link rel="stylesheet" href="../_js/hub-romb-grid.css?v=271">
-  <script defer src="../_js/hub-romb-grid.js?v=326" data-draft-two></script>
+  <script defer src="../_js/hub-romb-grid.js?v=327" data-draft-two></script>
   <script defer src="../_js/hub-button-text.js"></script>
   <script defer src="mayatnik-core.js?v=1107"></script>
   <script defer src="mayatnik-edge-flow.js"></script>
@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=324"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=325"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -919,6 +919,23 @@
     :is(#romb-side-search,#romb-side-presets) .romb-side-panel { left:auto; right:calc(100% + 2px); }
     #romb-side-presets .romb-side-panel { max-height:calc(100dvh - var(--side-top) - 62px); }
     #romb-side-presets #romb-video-presets > .romb-group-title { display:none; }
+    #romb-side-controls .romb-side-menu[data-edge-menu] {
+      top:var(--romb-edge-menu-top); left:0; right:auto; z-index:28;
+    }
+    #romb-side-controls .romb-side-menu[data-edge-menu="r"] { left:auto; right:0; }
+    .romb-side-menu[data-edge-menu] > summary {
+      width:24px; height:48px; padding-inline:0 5px; font-size:15px;
+      clip-path:var(--side-triangle); touch-action:none;
+    }
+    #romb-side-controls .romb-side-menu[data-edge-menu="r"] > summary { padding-inline:5px 0; }
+    #romb-side-controls .romb-side-menu[data-edge-menu] > .romb-side-panel {
+      position:fixed; top:var(--romb-edge-panel-top); left:26px; right:auto;
+      max-height:calc(100dvh - 16px); scrollbar-width:none;
+    }
+    #romb-side-controls .romb-side-menu[data-edge-menu="r"] > .romb-side-panel { left:auto; right:26px; }
+    .romb-side-menu[data-edge-menu] > .romb-side-panel::-webkit-scrollbar { display:none; }
+    #rhomb-pendulum:not([data-romb-wave]) .hubRombGrid[data-edge-menu] .hubRgStub { display:none; }
+    body.hubRgDragging .romb-side-menu[data-edge-menu] > summary { visibility:hidden; }
     .romb-side-panel[hidden], .romb-side-panel [hidden] { display:none !important; }
     .romb-side-panel h2 { margin:2px 6px 6px; color:var(--side-accent); font:600 14px/1.2 system-ui,sans-serif; }
     .romb-side-panel .romb-control-group + .romb-control-group { margin-top:4px; }

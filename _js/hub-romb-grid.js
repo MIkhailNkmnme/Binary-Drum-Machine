@@ -9,6 +9,8 @@
   const draft = document.documentElement.classList.contains('romb-draft-two');
   if (!draft && document.currentScript?.hasAttribute('data-draft-two')) return;
   const draftBoard = draft ? document.getElementById('romb-board') : null;
+  const edgeMenus = draft && window.parent === window ? document.getElementById('romb-side-controls') : null;
+  const menuByGrid = { r1: 'romb-side-search', r2: 'romb-side-presets', l1: 'romb-side-library' };
   // Hub v0.243: «наращивать сетку» — заняты все ромбы, у края добавляется ряд на ромб длиннее (st.extra — сколько добавлено).
   // v0.269: «незаполненные не показывай — один ромб и снизу 2 полуромба»: сетка — треугольник 1 · 2 и растёт рядом, когда занята вся,
   // пустые нижние ряды снимаются (fit); номера ромбов от вершины не меняются, поэтому копии остаются на местах
@@ -19,6 +21,7 @@
     ['b1', 'b', 'zerk_hub_romb_grid', null], ['b2', 'b', 'zerk_hub_romb_grid_b2', .68],
     ['r1', 'r', 'zerk_hub_romb_grid_r1', .16], ['r2', 'r', 'zerk_hub_romb_grid_r2', .82],   // v0.268: «не слева, а справа — перепутал»; над и под крестом масштаба
     ['t1', 't', 'zerk_hub_romb_grid_t1', .5], ['t2', 't', 'zerk_hub_romb_grid_t2', .78]];
+  if (edgeMenus) DEFS.push(['l1', 'l', 'zerk_hub_romb_grid_library', .16]);
 
   // Ключ оригинала: id, путь в меню групп, иначе подпись.
   function keyOf(el) {
@@ -130,6 +133,9 @@
     const stub = document.createElement('button');
     stub.type = 'button'; stub.className = 'hubRgStub'; stub.title = 'Пустая ромбосетка: наведите — раскроется · перетащите сюда любую кнопку · тяните — двигать вдоль края';
     const G = { grid, cells: [], get st() { return st; } };
+    const menu = menuByGrid[id] && edgeMenus?.querySelector('#' + menuByGrid[id]);
+    const menuTrigger = menu?.querySelector(':scope > summary');
+    const menuPanel = menu?.querySelector(':scope > .romb-side-panel');
     // место ромба в своей сетке: x — поперёк вершины, y — от вершины к краю (как у нижней); для верхней и левой — отражение / поворот
     const put = (n, x, y) => {
       const a = W / 2 + x - H, d = HT - S - y;   // a — вдоль края, d — от края внутрь
@@ -163,11 +169,22 @@
     const grow = fit;
     G.grow = grow;
 
+    function placeMenu() {
+      if (!menuTrigger || !menuPanel || edgeMenus.hidden) return;
+      const top = parseFloat(grid.style.top) + (W - S) / 2;
+      grid.dataset.edgeMenu = edge;
+      menu.dataset.edgeMenu = edge;
+      menu.style.setProperty('--romb-edge-menu-top', top + 'px');
+      const panelTop = Math.min(Math.max(8, top), Math.max(8, innerHeight - menuPanel.offsetHeight - 8));
+      menu.style.setProperty('--romb-edge-panel-top', panelTop + 'px');
+    }
+
     function place() {
       // Hub v0.243: сетка прилипает к своему краю, ряд у края срезан пополам; двигается только вдоль края.
       if (edge === 'l' || edge === 'r') {
         const y = st.a ?? (innerHeight * frac - W / 2);
         grid.style.top = Math.max(0, Math.min(innerHeight - W, y)) + 'px'; grid.style.left = (edge === 'r' ? innerWidth - HT + H : fieldLeft() - H) + 'px';   // левая — у края поля, не под меню страниц
+        placeMenu();
       } else {
         const x = edge === 'b' && frac == null ? (st.x ?? 330) : (st.a ?? (innerWidth * frac - W / 2));
         grid.style.left = Math.max(0, Math.min(innerWidth - W, x)) + 'px';
@@ -200,14 +217,17 @@
     G.paint = paint; G.save = save;
 
     // Внутри сетки: пустой ромб (и свёрнутый) тянет сетку вдоль края, полный — переносит копию.
+    function moveAlongEdge(event) {
+      const start = grid.getBoundingClientRect();
+      track(event, (_move, dx, dy) => along(dx, dy, start), () => save());
+    }
     grid.addEventListener('pointerdown', e => {
       e.stopPropagation(); if (e.button !== 0) return;
-      if (e.target.closest('.hubRgStub')) { const r = grid.getBoundingClientRect(); track(e, (ev, dx, dy) => along(dx, dy, r), () => save()); return; }
+      if (e.target.closest('.hubRgStub')) { moveAlongEdge(e); return; }
       const c = e.target.closest('.hubRgCell'); if (!c) return;
       const i = +c.dataset.i;
       if (!st.slots[i]) {
-        const r = grid.getBoundingClientRect();
-        track(e, (ev, dx, dy) => along(dx, dy, r), () => save());
+        moveAlongEdge(e);
       } else {
         track(e, ev => { hover(ev); showGhost(c.textContent, ev.clientX, ev.clientY); }, ev => {
           const t = cellAt(ev.clientX, ev.clientY), key = st.slots[i];
@@ -232,8 +252,23 @@
     // v0.266: «если одна кнопка — не показывай пустые ряды»: в покое видны только занятые ромбы (пустая — ромб-уголок у края),
     // вся сетка — пока над ней мышь (и ещё 0,4 с) и пока тянут кнопку
     let shutT = 0;
-    grid.addEventListener('pointerover', () => { clearTimeout(shutT); grid.classList.add('open'); });
-    grid.addEventListener('pointerout', e => { if (grid.contains(e.relatedTarget)) return; clearTimeout(shutT); shutT = setTimeout(() => grid.classList.remove('open'), 400); });
+    function openGrid() { clearTimeout(shutT); grid.classList.add('open'); }
+    function closeGrid(event) {
+      if (grid.contains(event.relatedTarget) || menuTrigger?.contains(event.relatedTarget)) return;
+      clearTimeout(shutT);
+      shutT = setTimeout(() => grid.classList.remove('open'), 400);
+    }
+    grid.addEventListener('pointerover', openGrid);
+    grid.addEventListener('pointerout', closeGrid);
+    if (menuTrigger && menuPanel) {
+      menuTrigger.addEventListener('pointerover', openGrid);
+      menuTrigger.addEventListener('pointerout', closeGrid);
+      menuTrigger.addEventListener('pointerdown', event => {
+        if (event.button === 0 && menu.dataset.edgeMenu) moveAlongEdge(event);
+      });
+      menu.addEventListener('toggle', placeMenu);
+      new ResizeObserver(placeMenu).observe(menuPanel);
+    }
     grid.addEventListener('dblclick', e => e.stopPropagation());
     grid.addEventListener('wheel', e => e.stopPropagation());
     G.restore = s => { const extra = Math.max(0, Math.min(MAXX, s.extra | 0)); shape(extra); st = { v: 2, x: s.x ?? null, y: s.y ?? null, a: s.a ?? null, extra, slots: CELLS.map((_, i) => s.slots?.[i] || null) }; build(); save(); place(); paint(); };
@@ -245,7 +280,7 @@
   // Снаружи: любую кнопку тянут в ромб — копией. Ползунки и поля ввода не берутся.
   document.addEventListener('pointerdown', e => {
     if (e.button !== 0 || e.target.closest?.('.hubRombGrid,#hubMirrorViewport,#hubMirror,#hubPult,#hubPultBot')) return;   // v0.281: ручки оси и пульт — не кнопки для ромбосетки (тянули ось — вылезали все сетки)
-    if (draft && (!e.target.closest?.('#rhomb-pendulum') || e.target.closest('.zgh-head'))) return;
+    if (draft && (!e.target.closest?.('#rhomb-pendulum') || e.target.closest('.zgh-head, .romb-side-menu[data-edge-menu] > summary'))) return;
     const rail = e.target.closest?.('#hubRail [data-rg-key]');   // v0.267: кнопка рейки — копия её настоящей кнопки поля
     if (rail && e.target.closest('.gz-pin')) return;
     const el = rail ? null : e.target.closest?.(SRC);
