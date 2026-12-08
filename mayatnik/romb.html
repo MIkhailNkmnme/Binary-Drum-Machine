@@ -50,8 +50,8 @@
   <script defer src="mayatnik-animatrix-excel-shapes.js?v=976"></script>
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
-  <script defer src="mayatnik-rhomb-animatrix.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=319"></script>
+  <script defer src="mayatnik-rhomb-animatrix.js?v=002"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=320"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -69,6 +69,18 @@
     .romb-animatrix-legend { display:flex; flex-wrap:wrap; gap:4px 14px; margin:6px 0; }
     .romb-animatrix-legend :nth-child(1) { color:#73deec; }
     .romb-animatrix-legend :nth-child(2) { color:#e9bd74; }
+    .romb-draft-two #rhomb-pendulum > :is(nav, header, details, .legend, #romb-cycle-note),
+    .romb-draft-two [data-romb-animatrix],
+    .romb-draft-two .romb-zen-watermark,
+    html:not(.romb-draft-two) #romb-wave-controls,
+    #romb-wave-transport[hidden], #romb-wave-status[hidden] { display:none; }
+    #romb-wave-controls, #romb-wave-transport { display:grid; gap:2px; }
+    #romb-wave-status { margin:2px 0; overflow-wrap:anywhere; font-size:12px; }
+    .romb-draft-two #rhomb-pendulum { padding-block:0; }
+    .romb-draft-two #romb-board { margin-block:0; }
+    .romb-draft-two #romb-zoom-help { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    #rhomb-pendulum[data-romb-wave] :is(#romb-side-controls, #romb-statistics, #romb-overview,
+      #romb-hub-brand-anchor, #romb-hub-brand-left, #romb-hub-brand-right, .romb-zen-watermark) { display:none; }
     /* Compact monospace editor; the textarea and highlight layer share exact text metrics. */
     #romb-sequence-editor, #romb-sequence-editor * {
       font-family:Consolas,"Cascadia Mono","Courier New",monospace!important;
@@ -1862,6 +1874,7 @@
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
       <a href="romb-instruction.html?v=234">Инструкция</a>
+      <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
       <a href="../issledovanie/wolfram-nks/romb-atlas.html">Атлас и GIF</a>
@@ -2259,6 +2272,21 @@
           aria-label="Аниматрица с нулями" title="Открыть исходное поле Code с нулями и увидеть разгон до цикла"><span class="gz-nm">С нулями</span></button>
         <button type="button" class="gz-hx" data-romb-animatrix="pure" aria-haspopup="dialog" aria-controls="romb-animatrix-dialog"
           aria-label="Аниматрица без нулей" title="Заменить исходные нули единицами и запустить опыт с циклом с нулевого прохода"><span class="gz-nm">Без нулей</span></button>
+        <div id="romb-wave-controls">
+          <button type="button" class="gz-hx" data-romb-wave-start="mixed" aria-pressed="false" aria-controls="romb-field"
+            aria-label="Аниматрица на текущем поле с нулями" title="Применять волну Code к текущему полю с сохранением исходных нулей"><span class="gz-nm">С нулями</span></button>
+          <button type="button" class="gz-hx" data-romb-wave-start="pure" aria-pressed="false" aria-controls="romb-field"
+            aria-label="Аниматрица на текущем поле без нулей" title="Перед первым проходом заменить записанные нули единицами"><span class="gz-nm">Без нулей</span></button>
+          <div id="romb-wave-transport" hidden>
+            <div class="gz-hx gz-pair gz-split" role="group" aria-label="Воспроизведение Аниматрицы и один проход">
+              <button type="button" class="gz-half gz-h0" id="romb-wave-play" title="Воспроизведение Аниматрицы" aria-label="Воспроизведение Аниматрицы" aria-pressed="false"><span class="gz-nm">Пуск</span></button>
+              <button type="button" class="gz-half gz-h1" id="romb-wave-step" title="Следующий проход Аниматрицы" aria-label="Следующий проход Аниматрицы">▸</button>
+            </div>
+            <button type="button" class="gz-hx" id="romb-wave-reset" title="Вернуть текущую Аниматрицу к проходу 0" aria-label="Сброс проходов Аниматрицы"><span class="gz-nm">Сброс</span></button>
+            <button type="button" class="gz-hx" id="romb-wave-close" title="Вернуться к исходному кадру Ромбового Маятника" aria-label="Вернуться к исходному кадру Ромбового Маятника"><span class="gz-nm">К маятнику</span></button>
+          </div>
+          <p class="progress" id="romb-wave-status" hidden></p>
+        </div>
       </div>
       <div class="romb-control-group romb-strobe-group" data-romb-group="strobe" id="romb-strobe-group" role="group" aria-label="Стробоскоп">
         <div class="romb-group-title" data-icon="ϟ">Стробоскоп</div>

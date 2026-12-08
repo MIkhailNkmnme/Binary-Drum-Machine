@@ -56,6 +56,15 @@ def main():
         shutil.copyfile(source, target)
         total += target.stat().st_size
         count += 1
+    draft = output / 'mayatnik/romb-2.html'
+    template = (output / 'mayatnik/romb.html').read_text(encoding='utf-8')
+    html = template.replace('<html lang="ru">', '<html lang="ru" class="romb-draft-two">', 1)
+    if draft.exists() or html == template:
+        raise RuntimeError('Cannot stage the second Rhomb Pendulum draft')
+    html = html.replace('<title>Зеркалиус · Ромбовый Маятник', '<title>Ромбовый Маятник · Черновик 2', 1)
+    draft.write_text(html, encoding='utf-8')
+    total += draft.stat().st_size
+    count += 1
     redirects = {('/' + name): item['url'] for name, item in excluded.items()}
     (output / 'asset-redirects.json').write_text(json.dumps(redirects, ensure_ascii=False) + '\n', encoding='utf-8')
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()

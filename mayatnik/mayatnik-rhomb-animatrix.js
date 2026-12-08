@@ -1,6 +1,11 @@
 (() => {
   "use strict";
 
+  if (document.documentElement.classList.contains("romb-draft-two")) {
+    window.MayatnikRhombAnimatrix = {mount: mountFieldWave};
+    return;
+  }
+
   const core = window.MayatnikAnimatrixCore;
   const source = window.MayatnikAnimatrixSource;
   const get = name => document.getElementById(`romb-animatrix-${name}`);
@@ -112,4 +117,109 @@
   dialog.addEventListener("keydown", event => event.stopPropagation());
   dialog.addEventListener("close", stop);
   window.addEventListener("pagehide", stop);
+
+  function mountFieldWave(root, host) {
+    const get = name => root.querySelector(`#romb-wave-${name}`);
+    const starts = [...root.querySelectorAll("[data-romb-wave-start]")];
+    const transport = get("transport");
+    const status = get("status");
+    const play = get("play");
+    const label = play.querySelector(".gz-nm");
+    let field, values, mode, firstRow, pass, timer = null;
+
+    function render(zeroes) {
+      const period = 2 ** Math.ceil(Math.log2(Math.max(1, field.H - firstRow)));
+      const suffix = zeroes ? `нулей ${zeroes}` : `период ${period}`;
+      status.textContent = `Проход ${pass} · ${suffix}`;
+      host.redraw();
+    }
+
+    function rewind() {
+      values.set(field.val);
+      let first = values.length, zeroes = 0;
+      for (let i = 0; i < values.length; i++) {
+        if (values[i] < 0) continue;
+        if (first === values.length) first = i;
+        if (values[i] !== 0) continue;
+        if (mode === "pure") values[i] = 1;
+        else zeroes++;
+      }
+      firstRow = Math.floor(first / field.W);
+      pass = 0;
+      render(zeroes);
+    }
+
+    function step() {
+      const {W} = field;
+      // Use the same downward, in-place Code wave on the Pendulum's packed
+      // symbols. Negative is a blank; an explicit zero participates in XOR.
+      const first = firstRow * W;
+      const nextRow = first + W;
+      const firstEnd = Math.min(nextRow, values.length);
+      let zeroes = 0;
+      for (let i = first; i < firstEnd; i++) {
+        if (values[i] === 0) zeroes++;
+      }
+      for (let i = nextRow; i < values.length; i++) {
+        const above = values[i - W];
+        if (above >= 0) values[i] = above === values[i] ? -1 : above;
+        if (values[i] === 0) zeroes++;
+      }
+      pass++;
+      render(zeroes);
+    }
+
+    function syncPlay() {
+      play.setAttribute("aria-pressed", String(timer !== null));
+      label.textContent = timer === null ? "Пуск" : "Пауза";
+    }
+
+    function stopPlayback() {
+      if (timer === null) return;
+      clearInterval(timer);
+      timer = null;
+      syncPlay();
+    }
+
+    function close(restoreFocus = false) {
+      if (!values) return;
+      stopPlayback();
+      const previous = starts.find(button => button.dataset.rombWaveStart === mode);
+      values = field = mode = null;
+      transport.hidden = status.hidden = true;
+      for (const button of starts) button.setAttribute("aria-pressed", "false");
+      host.setActive(false);
+      host.redraw();
+      if (restoreFocus) previous?.focus({preventScroll: true});
+    }
+
+    for (const button of starts) button.addEventListener("click", () => {
+      const captured = host.capture();
+      if (typeof captured === "string") {
+        status.hidden = false;
+        status.textContent = captured;
+        return;
+      }
+      stopPlayback();
+      field = captured;
+      if (values?.length !== field.val.length) values = new Int8Array(field.val.length);
+      mode = button.dataset.rombWaveStart;
+      for (const item of starts) item.setAttribute("aria-pressed", String(item === button));
+      transport.hidden = status.hidden = false;
+      host.setActive(true);
+      rewind();
+    });
+    play.addEventListener("click", () => {
+      if (timer !== null) stopPlayback();
+      else {
+        timer = setInterval(step, 350);
+        syncPlay();
+      }
+    });
+    get("step").addEventListener("click", () => { stopPlayback(); step(); });
+    get("reset").addEventListener("click", () => { stopPlayback(); rewind(); });
+    get("close").addEventListener("click", () => close(true));
+    window.addEventListener("pagehide", stopPlayback);
+    return {get values() { return values; }, close};
+  }
 })();
