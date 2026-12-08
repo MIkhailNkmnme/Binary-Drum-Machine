@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=334"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=335"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -103,10 +103,10 @@
     .romb-draft-name {
       position:absolute; top:8px; left:8px; z-index:60;
       box-sizing:border-box; width:var(--gz-w); height:var(--gz-h); margin:0; padding:0 3px;
-      display:flex; flex-direction:column; justify-content:center;
+      display:flex; align-items:center; gap:4px; white-space:nowrap;
       color:#c3eaf0; font:600 11px/1.05 Consolas,monospace;
     }
-    .romb-draft-name small { color:#94b4c1; font:9px/1.1 Consolas,monospace; }
+    .romb-draft-name small { color:#ffd166; font:10px/1.1 Consolas,monospace; }
     #rhomb-pendulum:not(.romb-zen) .romb-draft-controls > #romb-controls {
       box-sizing:border-box; width:calc(100% - 84px); height:calc(100% - var(--gz-h) - 2px);
       margin:calc(var(--gz-h) + 2px) 42px 0;
@@ -2270,6 +2270,9 @@
       <h1>Ромбовый Маятник <small>черновик v0.323</small></h1>
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
+    <template id="romb-draft-name-template">
+      <h1 class="romb-draft-name">РомбМаятнкъ <small>0.333</small></h1>
+    </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
       <div class="romb-control-group romb-edge-group" data-romb-group="edge" id="romb-edge-group" role="group" aria-label="Край и построение поля">
         <div class="romb-group-title" data-icon="↶">Край</div>

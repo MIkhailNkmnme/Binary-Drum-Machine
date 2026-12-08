@@ -12407,10 +12407,8 @@
     if (draftTwo) {
       const overlay = document.createElement("div");
       overlay.className = "romb-draft-controls";
-      const title = root.querySelector(":scope > header > h1").cloneNode(true);
-      title.className = "romb-draft-name";
-      const version = title.querySelector("small");
-      version.textContent = version.textContent.replace(/^черновик v/i, "Версия № ");
+      const title = byId("romb-draft-name-template").content.firstElementChild.cloneNode(true);
+      document.title = document.title.replace(/v[\d.]+$/, "v" + title.querySelector("small").textContent);
       overlay.append(title, byId("romb-controls"));
       fieldBoard.prepend(overlay);
       mountDraftTips();
