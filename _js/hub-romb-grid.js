@@ -8,11 +8,13 @@
   'use strict';
   const draft = document.documentElement.classList.contains('romb-draft-two');
   if (!draft && document.currentScript?.hasAttribute('data-draft-two')) return;
+  const draftBoard = draft ? document.getElementById('romb-board') : null;
   // Hub v0.243: «наращивать сетку» — заняты все ромбы, у края добавляется ряд на ромб длиннее (st.extra — сколько добавлено).
   // v0.269: «незаполненные не показывай — один ромб и снизу 2 полуромба»: сетка — треугольник 1 · 2 и растёт рядом, когда занята вся,
   // пустые нижние ряды снимаются (fit); номера ромбов от вершины не меняются, поэтому копии остаются на местах
   const BASE = [1, 2], S = 48, H = S / 2, MAXX = 10;
   const SRC = 'button,summary,label.hubRhomb';
+  const labelOf = el => el.getAttribute('aria-label') || el.dataset.hubTip || el.title;
   const DEFS = [   // id · край · ключ памяти · место по умолчанию (доля вдоль края)
     ['b1', 'b', 'zerk_hub_romb_grid', null], ['b2', 'b', 'zerk_hub_romb_grid_b2', .68],
     ['r1', 'r', 'zerk_hub_romb_grid_r1', .16], ['r2', 'r', 'zerk_hub_romb_grid_r2', .82],   // v0.268: «не слева, а справа — перепутал»; над и под крестом масштаба
@@ -27,7 +29,7 @@
     }
     if (el.id) return 'id:' + el.id;
     if (el.dataset.pinControl) return 'pin:' + el.dataset.pinControl;
-    const a = el.getAttribute('aria-label') || el.title;
+    const a = labelOf(el);
     return a ? 'aria:' + a : null;
   }
   const esc = s => (window.CSS?.escape ? CSS.escape(s) : s.replace(/["\\]/g, '\\$&'));
@@ -38,7 +40,7 @@
     if (k === 'sum') return document.getElementById(v)?.querySelector(':scope > summary') || null;
     if (k === 'id') return document.getElementById(v);
     if (k === 'pin') return document.querySelector('[data-pin-control="' + esc(v) + '"]');
-    return [...document.querySelectorAll(SRC)].find(n => !n.closest('.hubRombGrid') && (n.getAttribute('aria-label') || n.title) === v) || null;
+    return [...document.querySelectorAll(SRC)].find(n => !n.closest('.hubRombGrid') && labelOf(n) === v) || null;
   }
   const textOf = el => {
     const b = el.querySelector(':scope > b'), s = el.querySelector(':scope > small');
@@ -55,7 +57,7 @@
 
   let ghost = null;
   const showGhost = (text, x, y) => {
-    if (!ghost) { ghost = document.createElement('div'); ghost.id = 'hubRgGhost'; document.body.append(ghost); }
+    if (!ghost) { ghost = document.createElement('div'); ghost.id = 'hubRgGhost'; (draftBoard || document.body).append(ghost); }
     ghost.textContent = text; ghost.style.left = x + 'px'; ghost.style.top = y + 'px'; ghost.hidden = false;
   };
   const grids = [];
@@ -68,6 +70,7 @@
     setTimeout(() => document.removeEventListener('click', sw, true), 400);
   };
   function track(e, onMove, onDrop) {
+    if (e.isPrimary === false) return;
     const x0 = e.clientX, y0 = e.clientY; let moved = false;
     const mv = ev => {
       if (ev.pointerId !== e.pointerId) return;
@@ -75,13 +78,30 @@
       if (!moved) { moved = true; document.body.classList.add('hubRgDragging'); }
       ev.preventDefault(); onMove(ev, ev.clientX - x0, ev.clientY - y0);
     };
+    const clear = () => {
+      document.removeEventListener('pointermove', mv, true);
+      document.removeEventListener('pointerup', up, true);
+      document.removeEventListener('pointercancel', up, true);
+      window.removeEventListener('blur', clear);
+      document.body.classList.remove('hubRgDragging');
+      hideGhost();
+    };
     const up = ev => {
       if (ev.pointerId !== e.pointerId) return;
-      document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', up, true);
-      document.body.classList.remove('hubRgDragging'); hideGhost();
-      if (moved) { swallowClick(); if (ev.type === 'pointerup') onDrop(ev); }
+      try {
+        if (moved && ev.type === 'pointerup') {
+          swallowClick();
+          // Empty cells must stay visible while the drop looks up its target.
+          onDrop(ev);
+        }
+      } finally {
+        clear();
+      }
     };
-    document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true);
+    document.addEventListener('pointermove', mv, {capture: true, passive: false});
+    document.addEventListener('pointerup', up, true);
+    document.addEventListener('pointercancel', up, true);
+    window.addEventListener('blur', clear);
   }
   const hover = ev => { const c = cellAt(ev.clientX, ev.clientY); grids.forEach(g => g.cells.forEach(n => n.classList.toggle('over', n === c))); return c; };
 
@@ -170,7 +190,7 @@
         if (!key) { c.textContent = ''; c.title = 'Пустой ромб: перетащите сюда любую кнопку · тяните пустой ромб — двигать сетку'; c.removeAttribute('aria-pressed'); c.style.removeProperty('--rg-bg'); c.classList.remove('hasBg'); return; }
         if (!o) { c.textContent = '?'; c.title = 'Оригинал этой кнопки сейчас не найден · ПКМ — убрать'; return; }
         const t = textOf(o); if (c.textContent !== t) c.textContent = t;
-        c.title = 'Копия: ' + (o.getAttribute('aria-label') || o.title || t).split(' · ')[0] + ' · тяните — в другой ромб · ПКМ — убрать';
+        c.title = 'Копия: ' + (labelOf(o) || t).split(' · ')[0] + ' · тяните — в другой ромб · ПКМ — убрать';
         c.setAttribute('aria-pressed', String(pressedOf(o)));
         const bg = o.style.background || o.style.backgroundColor;
         if (bg) c.style.setProperty('--rg-bg', bg); else c.style.removeProperty('--rg-bg');
@@ -191,6 +211,7 @@
       } else {
         track(e, ev => { hover(ev); showGhost(c.textContent, ev.clientX, ev.clientY); }, ev => {
           const t = cellAt(ev.clientX, ev.clientY), key = st.slots[i];
+          if (draft && !t) return;
           st.slots[i] = null;
           if (t) { const g2 = grids.find(g => g.grid.contains(t)), j = +t.dataset.i; st.slots[i] = g2.st.slots[j]; g2.st.slots[j] = key; if (g2 !== G) { g2.grow(); g2.save(); g2.paint(); } }
           save(); paint();
@@ -250,7 +271,7 @@
     }
   };
   const init = () => {
-    const host = draft ? document.getElementById('romb-board') : document.body;
+    const host = draftBoard || document.body;
     grids.forEach(g => { host.append(g.grid); g.place(); });
     paintAll();
     setInterval(() => { paintAll(); grids.forEach(g => g.place()); }, 500);

@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
   <link rel="stylesheet" href="../_js/hub-romb-grid.css?v=271">
-  <script defer src="../_js/hub-romb-grid.js?v=325" data-draft-two></script>
+  <script defer src="../_js/hub-romb-grid.js?v=326" data-draft-two></script>
   <script defer src="../_js/hub-button-text.js"></script>
   <script defer src="mayatnik-core.js?v=1107"></script>
   <script defer src="mayatnik-edge-flow.js"></script>
@@ -92,6 +92,7 @@
       box-sizing:border-box; width:100%; max-height:50dvh; padding:2px; overflow:auto;
     }
     .romb-draft-controls > #romb-controls > [data-romb-group] { pointer-events:auto; }
+    .romb-draft-two :is(#romb-controls :is(button, summary), .hubRombGrid :is(.hubRgCell, .hubRgStub)) { touch-action:none; }
     #romb-draft-tip {
       position:fixed; z-index:75; max-width:min(240px, calc(100vw - 16px)); padding:4px 7px;
       box-sizing:border-box; background:#101923; color:var(--text); border:1px solid #608994;
