@@ -16,6 +16,13 @@
   const fieldBoard = byId("romb-board");
   const fieldBackgroundButtons = byId("romb-field-background").querySelectorAll("[data-romb-background]");
   const fieldStage = byId("romb-field-stage");
+  const fieldAxis = draftTwo ? byId("romb-field-axis") : null;
+  const fieldAxisPaths = fieldAxis?.querySelectorAll("path");
+  const fieldActions = draftTwo ? byId("romb-field-actions") : null;
+  const fieldActionButtons = fieldActions?.querySelectorAll("button") ?? [];
+  const fieldWidthRuler = fieldActions?.querySelector("#romb-field-width");
+  const fieldHeightRuler = fieldActions?.querySelector("#romb-field-height");
+  let draftZoomBounds, transportStepTimer;
   const assemblyGroup = byId("romb-assembly-group");
   const fourPendulums = window.MayatnikFourPendulums;
   const assemblyButtons = [["sides", byId("romb-assembly-sides")], ["square", byId("romb-assembly-square")],
@@ -152,6 +159,7 @@
   const playLabel = byId("romb-play-label");
   const stepButton = byId("romb-step");
   const backButton = byId("romb-step-back");
+  const fieldActionSources = {back: backButton, forward: stepButton, play};
   const frameSlider = byId("romb-frame-slider");
   const hubSliderThumbWidth = 24;
   const hubSliderThumbHalf = hubSliderThumbWidth / 2;
@@ -198,6 +206,7 @@
   const vertexOverlay = byId("romb-vertex-overlay");
   let showVertexFlash = false, showVertexOutline = false, vertexFlashFrame = -1, vertexFlashRaf = 0, vertexFlashView = null;
   let vertexFlashes = [], vertexOutlineFrame = -1, vertexOutlineShapes = null;
+  let vertexFlashMasks;
   let libraryMarkers = [], libraryMarkerKey = "";
   let frameLibrary, libraryJump;
   const libraryMarks = document.createElement("span");
@@ -410,6 +419,8 @@
   const statisticsColors = byId("romb-statistics-colors");
   const statisticsValues = new Map(Array.from(statisticsPanel?.querySelectorAll("[data-statistic]") ?? [],
     element => [element.dataset.statistic, element]));
+  const fieldReadoutValues = new Map();
+  let fieldReadoutColors, fieldReadoutVisible = false;
   let showStatistics = false, statisticsState, statisticsPaintRevision = 0;
   const bitShareFormat = new Intl.NumberFormat("ru", {style:"percent", maximumFractionDigits:1});
   let showBitDigits = false;
@@ -4463,8 +4474,7 @@
     if (!fillOnly) paintFieldGuides(overviewContext, raster.x, raster.y, scale, 0.65, styles);
   }
 
-  function fieldScreenRect(rect, x, y, w, h, scale) {
-    const field = fullFieldBounds();
+  function fieldScreenRect(rect, x, y, w, h, scale, field = fullFieldBounds()) {
     const screenX = column => rect.left + (x + column * scale) * rect.width / w;
     const screenY = row => rect.top + (y + row * scale) * rect.height / h;
     return {left: screenX(field.left), right: screenX(field.right),
@@ -5416,6 +5426,15 @@
     const styles = getComputedStyle(root);
     syncPalette(styles);
     const raster = fieldRaster(x, y, scale, bounds);
+    positionTransport(raster, scale, rect, w, h, wholeStudy);
+    if (fieldActions) {
+      const hasMainField = mainTab && !compare && !assembly && !isolated && !four && !wholeStudy && !rhombLayout;
+      const showActions = hasMainField && !zen && !view.gifCrop.enabled;
+      const printedField = wave ? bounds : fullFieldBounds();
+      const screen = hasMainField ? fieldScreenRect(rect, x, y, w, h, scale, printedField) : null;
+      positionFieldAxis(rect, screen, x, y, w, h, scale);
+      positionFieldActions(rect, showActions ? screen : null, printedField);
+    }
     if (wave) {
       words.fill(0);
       if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, words, {wave});
@@ -5423,7 +5442,6 @@
       context.putImageData(pixels, 0, 0);
       view.raster = {x, y, scale};
       updateZoomReadout(scale);
-      positionTransport(raster, scale, rect, w, h, false);
       framePrefix.textContent = "Аниматрица · проход " + formatter.format(fieldWave.pass) + " · ";
       frameScale.textContent = scaleLabel(scale);
       frameSuffix.textContent = "";
@@ -5433,7 +5451,6 @@
     const marks = four ? null : livePatternMarks();
     updateStatistics(marks);
     const centerSource = assembly === "center" ? paintCenterAssembly(ratio, scale, bounds, marks) : null;
-    positionTransport(raster, scale, rect, w, h, wholeStudy);
     const fillOnly = showContourFill && contourFillOnly;
     if (rhombCopiesActive()) {
       paintRhombCopies({x, y, scale, width:w, height:h}, marks, words);
@@ -5741,6 +5758,7 @@
     cancelAnimationFrame(vertexFlashRaf);
     vertexFlashRaf = 0; vertexFlashFrame = -1; vertexFlashes = [];
     vertexOutlineFrame = -1; vertexOutlineShapes = null;
+    vertexFlashMasks = null;
     if (vertexOverlay) vertexOverlay.hidden = true;
   }
 
@@ -5856,35 +5874,71 @@
     const g = vertexOverlay.getContext("2d"), {x,y,scale,width,height,pixelRatio} = vertexFlashView;
     g.setTransform(1,0,0,1,0,0);
     g.clearRect(0,0,width,height);
-    g.setTransform(scale,0,0,scale,x,y);
-    if (options.square) g.rotate(-Math.PI / 4);
     const {start,end,origin} = fieldColumns(), rowOrigin = fieldRowOrigin();
-    for (const offset of [-field.W,0,field.W]) {
-      const left = Math.max(start, offset-origin), right = Math.min(end, offset-origin+field.W);
-      if (right <= left) continue;
-      g.save(); g.beginPath(); g.rect(left,-rowOrigin,right-left,field.H); g.clip();
-      g.translate(offset,0);
-      // Paint fills first so overlapping translucent shapes do not cover the outlines.
-      for (const outline of [false, true]) {
-        const items = outline ? (vertexOutlineShapes ? [{shapes:vertexOutlineShapes}] : []) : vertexFlashes;
-        for (const item of items) {
-          g.globalAlpha = outline ? 1 : .45 * Math.max(0, 1 - (now-item.time)/1300);
-          for (const shape of item.shapes) {
-            g.beginPath(); traceOutline(g,outline ? (shape.outlinePoints ?? shape.points) : shape.points);
-            if (!outline) {
-              const color = shape.side ? [91,211,255] : [255,211,91];
-              const inverted = strobeActive() && strobePaint && strobe.inverted;
-              g.fillStyle = "rgb(" + color.map(value => inverted ? 255 - value : value).join(",") + ")";
-              g.fill();
-              continue;
-            }
-            strokeVertexOutline(g, shape.outlinePoints ?? shape.points, pixelRatio / scale);
+    const inverted = strobeActive() && strobePaint && strobe.inverted;
+    const colors = [[255,211,91], [91,211,255]].map(color =>
+      "rgb(" + color.map(value => inverted ? 255 - value : value).join(",") + ")");
+    function withCopies(context, draw) {
+      context.setTransform(scale,0,0,scale,x,y);
+      if (options.square) context.rotate(-Math.PI / 4);
+      for (const offset of [-field.W,0,field.W]) {
+        const left = Math.max(start, offset-origin), right = Math.min(end, offset-origin+field.W);
+        if (right <= left) continue;
+        context.save();
+        context.beginPath();
+        context.rect(left,-rowOrigin,right-left,field.H);
+        context.clip();
+        context.translate(offset,0);
+        draw(context);
+        context.restore();
+      }
+      context.setTransform(1,0,0,1,0,0);
+    }
+
+    function paintFlashes(context, side) {
+      withCopies(context, layer => {
+        for (const {time, shapes} of vertexFlashes) {
+          layer.globalAlpha = (side === undefined ? .45 : 1) * (1 - (now-time)/1300);
+          for (const shape of shapes) {
+            if (side !== undefined && shape.side !== side) continue;
+            layer.fillStyle = side === undefined ? colors[shape.side] : "#fff";
+            layer.beginPath();
+            traceOutline(layer, shape.points);
+            layer.fill();
           }
         }
-      }
-      g.restore();
+      });
     }
-    g.setTransform(1,0,0,1,0,0); g.globalAlpha = 1;
+
+    paintFlashes(g);
+    if (draftTwo && [0, 1].every(side => vertexFlashes.some(({shapes}) => shapes.some(shape => shape.side === side)))) {
+      vertexFlashMasks ??= [document.createElement("canvas"), document.createElement("canvas")];
+      const masks = vertexFlashMasks.map((canvas, side) => {
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        const layer = canvas.getContext("2d");
+        layer.clearRect(0,0,width,height);
+        paintFlashes(layer, side);
+        return layer;
+      });
+      const [intersection, rightMask] = masks;
+      intersection.globalCompositeOperation = "destination-in";
+      intersection.drawImage(rightMask.canvas,0,0);
+      intersection.globalCompositeOperation = "source-in";
+      intersection.fillStyle = "#ff74b7";
+      intersection.fillRect(0,0,width,height);
+      intersection.globalCompositeOperation = "source-over";
+      g.globalCompositeOperation = "destination-out";
+      g.drawImage(intersection.canvas,0,0);
+      g.globalCompositeOperation = "source-over";
+      g.globalAlpha = .45;
+      g.drawImage(intersection.canvas,0,0);
+      g.globalAlpha = 1;
+    }
+    // Keep the pixel outlines in front of the translucent fills.
+    if (vertexOutlineShapes) withCopies(g, context => {
+      for (const shape of vertexOutlineShapes) strokeVertexOutline(context, shape.outlinePoints ?? shape.points, pixelRatio / scale);
+    });
     if (vertexFlashes.length) vertexFlashRaf = requestAnimationFrame(drawVertexFlash);
   }
 
@@ -6545,6 +6599,29 @@
     }
   }
 
+  function mountFieldReadout() {
+    const readout = draftTwo && mainTab ? byId("romb-field-readout") : null;
+    if (!readout) return;
+    for (const source of statisticsPanel.querySelectorAll(".romb-info-list")) {
+      const column = document.createElement("div");
+      const list = source.querySelector("dl").cloneNode(true);
+      column.append(list);
+      for (const element of list.querySelectorAll("[data-statistic]")) fieldReadoutValues.set(element.dataset.statistic, element);
+      if (source.contains(statisticsColors)) {
+        fieldReadoutColors = statisticsColors.cloneNode(false);
+        fieldReadoutColors.removeAttribute("id");
+        column.append(fieldReadoutColors);
+      }
+      readout.append(column);
+    }
+    readout.hidden = false;
+    new IntersectionObserver(([entry]) => {
+      if (fieldReadoutVisible === entry.isIntersecting) return;
+      fieldReadoutVisible = entry.isIntersecting;
+      redraw();
+    }).observe(readout);
+  }
+
   function positionStatisticsPanel() {
     if (!statisticsPanel || statisticsPanel.hidden || !statisticsButton) return;
     const button = statisticsButton.getBoundingClientRect();
@@ -6579,8 +6656,7 @@
 
   function updateStatisticsColors(counts) {
     const entries = [...counts].sort(([a, first], [b, second]) => second - first || a - b);
-    statisticsColors.hidden = !entries.length;
-    statisticsColors.replaceChildren(...entries.map(([ink, count]) => {
+    const rows = entries.map(([ink, count]) => {
       const hex = "#" + [0, 8, 16].map(shift => ((ink >>> shift) & 255).toString(16).padStart(2, "0")).join("").toUpperCase();
       const line = document.createElement("li");
       const swatch = document.createElement("span");
@@ -6589,14 +6665,28 @@
       swatch.setAttribute("aria-hidden", "true");
       line.append(swatch, hex + " · " + formatter.format(count));
       return line;
-    }));
+    });
+    statisticsColors.hidden = !rows.length;
+    statisticsColors.replaceChildren(...rows);
+    if (fieldReadoutColors) {
+      fieldReadoutColors.hidden = !rows.length;
+      fieldReadoutColors.replaceChildren(...rows.map(row => row.cloneNode(true)));
+    }
+  }
+
+  function setStatisticsValues(values) {
+    for (const [key, value] of Object.entries(values)) {
+      const primary = statisticsValues.get(key), readout = fieldReadoutValues.get(key);
+      if (primary.textContent !== value) primary.textContent = value;
+      if (readout && readout.textContent !== value) readout.textContent = value;
+    }
   }
 
   function updateStatistics(marks) {
     if (!statisticsPanel) return;
     const visible = showStatistics && !hubScene;
     statisticsPanel.hidden = !visible;
-    if (!visible) {
+    if (!visible && !fieldReadoutVisible) {
       statisticsState = null;
       return;
     }
@@ -6669,7 +6759,7 @@
       filled: total ? dimensions(right - left + 1, bottom - top + 1) : "—",
       span: !total ? "—" : shortest === longest ? format(longest) : format(shortest) + "–" + format(longest)
     };
-    for (const [key, value] of Object.entries(values)) statisticsValues.get(key).textContent = value;
+    setStatisticsValues(values);
     updateStatisticsColors(colors);
   }
 
@@ -7033,7 +7123,7 @@
         formatter.format(end) + " · " + formatter.format(end + 1) + " = " + formatter.format(cycle.start)
       : cycle ? "Проверка повтора от кадра " + formatter.format(cycle.start) : "");
     // Camera, seek target and status can change while bit counts stay cached on the same frame.
-    if (showStatistics && !hubScene) {
+    if ((showStatistics || fieldReadoutVisible) && !hubScene) {
       const details = {
         frame: formatter.format(frame) + target,
         position: positionText().replace(/^ · /, "") || "—",
@@ -7045,7 +7135,7 @@
             ? "граница от " + scaleLabel(contourMinScale) : "",
           !fillOnly && showBitDigits && scale < digitMinScale ? "цифры от " + scaleLabel(digitMinScale) : ""].filter(Boolean).join(" · ") || "—"
       };
-      for (const [key, value] of Object.entries(details)) statisticsValues.get(key).textContent = value;
+      setStatisticsValues(details);
       positionStatisticsPanel();
     }
     if (cycleNote.textContent !== cycleText) cycleNote.textContent = cycleText;
@@ -9308,6 +9398,14 @@
       zone.disabled = blocked || (hubZen && zone.classList.contains("romb-brand-label"));
     }
     play.disabled = wave ? !moving && wave.pass >= maxFrame : resizing || noMotion || (!moving && frame === (hubFour && playDirection < 0 ? 0 : maxFrame));
+    for (const button of fieldActionButtons) {
+      const source = fieldActionSources[button.dataset.rombFieldAction];
+      button.setAttribute("aria-disabled", String(source.disabled));
+      if (source === play) {
+        button.setAttribute("aria-pressed", String(moving));
+        button.setAttribute("aria-label", moving ? "Пауза" : "Пуск");
+      }
+    }
     frameSlider.disabled = resizing;
     for (const [direction, button] of hubPlayButtons) {
       const active = playing && playDirection === direction;
@@ -9519,6 +9617,66 @@
     };
   }
 
+  function positionFieldAxis(rect, field, x, y, width, height, scale) {
+    fieldAxis.toggleAttribute("hidden", !field);
+    if (!field) return;
+    const dock = play.getBoundingClientRect();
+    const top = Math.max(0, rect.top), bottom = Math.min(rect.bottom, innerHeight, dock.width ? dock.top : innerHeight);
+    if (bottom <= top) { fieldAxis.setAttribute("hidden", ""); return; }
+    const axis = fieldColumns().origin;
+    const column = horizontalCenter() + .5 - axis;
+    const at = row => rect.left + rect.width / width * (options.square
+      ? x + (row - rect.top) * height / rect.height - y + Math.SQRT2 * column * scale
+      : x + column * scale);
+    const edgeTop = clamp(field.top, top, bottom), edgeBottom = clamp(field.bottom, top, bottom);
+    const segment = (from, to) => from < to ? `M${at(from)} ${from}L${at(to)} ${to}` : "";
+    const paths = [segment(top, edgeTop) + segment(edgeBottom, bottom), segment(edgeTop, edgeBottom)];
+    paths.forEach((path, index) => {
+      if (fieldAxisPaths[index].getAttribute("d") !== path) fieldAxisPaths[index].setAttribute("d", path);
+    });
+  }
+
+  function positionFieldActions(rect, field, dimensions) {
+    if (!field) {
+      draftZoomBounds = null;
+      fieldActions.hidden = true;
+      fieldStage.removeAttribute("data-romb-field-actions");
+      return;
+    }
+    const dock = play.parentElement.getBoundingClientRect();
+    const left = Math.max(0, rect.left), right = Math.min(document.documentElement.clientWidth, rect.right);
+    const top = Math.max(0, rect.top), bottom = Math.min(rect.bottom, innerHeight, dock.height ? dock.top : innerHeight);
+    const from = clamp(field.left, left, right), to = clamp(field.right, left, right);
+    draftZoomBounds = {left:from, right:to};
+    fieldActions.hidden = false;
+    fieldStage.setAttribute("data-romb-field-actions", "");
+    const zones = {back:[left, top, from], forward:[to, top, right], play:[from, Math.max(top, field.bottom), to]};
+    for (const button of fieldActionButtons) {
+      const [x, y, edge] = zones[button.dataset.rombFieldAction];
+      const width = Math.round(edge) - Math.round(x), height = Math.round(bottom) - Math.round(y);
+      button.hidden = width <= 0 || height <= 0;
+      if (button.hidden) continue;
+      const size = Math.round(Math.min(128, width * .75, height * .8));
+      const style = `left:${Math.round(x)}px;top:${Math.round(y)}px;width:${width}px;height:${height}px;--romb-field-action-size:${size}px`;
+      if (button.getAttribute("style") !== style) button.setAttribute("style", style);
+    }
+    fieldWidthRuler.hidden = field.left < left || field.right > right || field.bottom < top || field.bottom + 16 > bottom;
+    fieldHeightRuler.hidden = field.left - 43 < left || field.top < top || field.bottom > bottom;
+    if (!fieldWidthRuler.hidden) {
+      positionFieldRuler(fieldWidthRuler, from, field.bottom + 10, "width", to - from, dimensions.right - dimensions.left);
+    }
+    if (!fieldHeightRuler.hidden) {
+      positionFieldRuler(fieldHeightRuler, field.left - 43, field.top, "height", field.bottom - field.top, dimensions.bottom - dimensions.top);
+    }
+  }
+
+  function positionFieldRuler(ruler, x, y, property, length, size) {
+    const style = `left:${Math.round(x)}px;top:${Math.round(y)}px;${property}:${Math.round(length)}px`;
+    if (ruler.getAttribute("style") !== style) ruler.setAttribute("style", style);
+    const label = formatter.format(Math.round(size));
+    if (ruler.firstElementChild.textContent !== label) ruler.firstElementChild.textContent = label;
+  }
+
   function updateCenterScrollBand() {
     const overlay = byId("romb-scroll-center");
     if (!overlay) return null;
@@ -9550,7 +9708,7 @@
     const center = updateCenterScrollBand();
     if (center && x >= center.left && x < center.right && y >= center.top && y < center.bottom) return "center";
     if (hubScene || zen || fieldBoard.dataset.assembly || !wheelZoomZone || liveFixedStudy()) return "";
-    const {left, right} = wheelZoomZone.getBoundingClientRect();
+    const {left, right} = draftZoomBounds ?? wheelZoomZone.getBoundingClientRect();
     return x < left ? "left" : x >= right ? "right" : "";
   }
 
@@ -9616,7 +9774,10 @@
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
       const delta = event.deltaY * unit;
       const phaseArea = event.currentTarget === comparison;
-      if (event.currentTarget === canvas && scrollSideAt(event.clientX, event.clientY) === "center") {
+      const action = event.currentTarget.dataset.rombFieldAction;
+      const side = element === canvas && !phaseArea && !action
+        ? scrollSideAt(event.clientX, event.currentTarget === canvas ? event.clientY : undefined) : "";
+      if (side === "center") {
         wheelDistance = 0;
         fieldStage.dataset.scrollSide = "center";
         if (!zen && fieldBoard.classList.contains("romb-full-height")) {
@@ -9629,8 +9790,10 @@
         redraw();
         return;
       }
-      if (element === canvas && !phaseArea && (liveFixedStudy() || scrollSideAt(event.clientX))) {
+      const outsideZoom = action || (draftZoomBounds && side);
+      if (outsideZoom || (element === canvas && !phaseArea && (liveFixedStudy() || side))) {
         wheelDistance = 0;
+        if (outsideZoom && event.ctrlKey) { event.preventDefault(); window.scrollBy(0, delta); }
         return;
       }
       event.preventDefault();
@@ -9643,6 +9806,9 @@
       else zoomBy(factor, event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2, true);
     }
     element.addEventListener("wheel", wheelZoom, {passive: false});
+    if (element === canvas) {
+      for (const button of fieldActionButtons) button.addEventListener("wheel", wheelZoom, {passive:false});
+    }
     if (element === canvas) overviewMap?.addEventListener("wheel", wheelZoom, {passive: false});
     if (element === canvas) comparison?.addEventListener("wheel", event => {
       if (event.ctrlKey && fieldBoard.classList.contains("romb-phases-only")) wheelZoom(event);
@@ -9911,6 +10077,7 @@
   mountOverviewNavigation();
   if (statisticsPanel && statisticsButton) {
     mountStatisticsScrolling();
+    mountFieldReadout();
     statisticsButton.addEventListener("click", () => setStatisticsVisible(!showStatistics));
     statisticsShareButton?.addEventListener("click", createShareLink);
     byId("romb-statistics-close").addEventListener("click", () => {
@@ -9980,8 +10147,24 @@
     event.preventDefault();
     if (!view.gifCrop.enabled) togglePlay();
   });
-  stepButton.addEventListener("click", () => stepForward());
-  backButton.addEventListener("click", () => stepBack());
+  for (const button of fieldActionButtons) {
+    let press;
+    button.addEventListener("pointerdown", event => { press = [event.clientX, event.clientY]; });
+    button.addEventListener("click", event => {
+      if (event.detail && press && Math.hypot(event.clientX - press[0], event.clientY - press[1]) > 6) return;
+      fieldActionSources[button.dataset.rombFieldAction].click();
+    });
+  }
+  for (const [direction, button, step] of [["back", backButton, stepBack], ["forward", stepButton, stepForward]]) {
+    button.addEventListener("click", () => {
+      if (draftTwo) {
+        clearTimeout(transportStepTimer);
+        root.dataset.rombStep = direction;
+        transportStepTimer = setTimeout(() => { delete root.dataset.rombStep; }, 260);
+      }
+      step();
+    });
+  }
   document.addEventListener("keydown", event => {
     const target = event.target;
     if (assemblyFormat || variantDialog?.open || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||

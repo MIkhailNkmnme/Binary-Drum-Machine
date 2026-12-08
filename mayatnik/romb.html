@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=326"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=327"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -115,7 +115,7 @@
       font:12px/1.35 system-ui,sans-serif; pointer-events:none;
     }
     .romb-draft-two #romb-zoom-help { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-    #rhomb-pendulum[data-romb-wave] :is(#romb-side-controls, #romb-statistics, #romb-overview,
+    #rhomb-pendulum[data-romb-wave] :is(#romb-side-controls, #romb-statistics, #romb-overview, #romb-field-readout,
       .romb-library-marks, .romb-library-jump, .romb-cycle-risks, .romb-cycle-values, .romb-strobe-shortcuts) { display:none; }
     /* Compact monospace editor; the textarea and highlight layer share exact text metrics. */
     #romb-sequence-editor, #romb-sequence-editor * {
@@ -749,6 +749,64 @@
     #romb-field-stage::after { right: 0; }
     main:not(.romb-zen) #romb-field-stage[data-scroll-side="left"]::before,
     main:not(.romb-zen) #romb-field-stage[data-scroll-side="right"]::after { opacity: 1; }
+    #romb-field-stage[data-romb-field-actions]::before,
+    #romb-field-stage[data-romb-field-actions]::after { display:none; }
+    .romb-field-action {
+      position:fixed; z-index:1; padding:0; border:0; background:transparent;
+      cursor:pointer; touch-action:pan-y;
+    }
+    .romb-field-action[aria-disabled="true"] { cursor:default; }
+    .romb-field-action::before {
+      content:""; position:absolute; inset:0; background:#0006; opacity:0; pointer-events:none;
+      mask-image:linear-gradient(#000,#000), var(--romb-field-action-glyph);
+      mask-size:100% 100%, var(--romb-field-action-size) var(--romb-field-action-size);
+      mask-position:center; mask-repeat:no-repeat; mask-composite:exclude;
+    }
+    .romb-field-action:is(:hover,:focus-visible)::before { opacity:1; }
+    .romb-field-action:active:not([aria-disabled="true"])::before { background:#0008; }
+    .romb-field-action:focus-visible { outline:1px solid #8deaff; outline-offset:-1px; }
+    .romb-field-action[data-romb-field-action="back"] {
+      --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M60 12 22 50 60 88 M80 12 42 50 80 88' fill='none' stroke='black' stroke-width='6'/%3E%3C/svg%3E");
+    }
+    .romb-field-action[data-romb-field-action="forward"] {
+      --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M40 12 78 50 40 88 M20 12 58 50 20 88' fill='none' stroke='black' stroke-width='6'/%3E%3C/svg%3E");
+    }
+    .romb-field-action[data-romb-field-action="play"] {
+      --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M18 16v68 M37 16v68 M56 17 85 50 56 83' fill='none' stroke='black' stroke-width='7'/%3E%3C/svg%3E");
+    }
+    .romb-zen #romb-field-actions { display:none; }
+    #romb-field-axis { position:fixed; inset:0; width:100vw; height:100dvh; z-index:1; pointer-events:none; }
+    #romb-field-axis[hidden] { display:none; }
+    #romb-field-axis path { fill:none; stroke:#b5dce5; stroke-width:1; stroke-dasharray:3 5; opacity:.7; }
+    #romb-field-axis path + path { opacity:.4; }
+    .romb-field-ruler {
+      position:fixed; z-index:2; color:#9bc9d3; pointer-events:none; font:12px/1 monospace;
+    }
+    .romb-field-ruler::before,.romb-field-ruler::after {
+      content:""; position:absolute; box-sizing:border-box; width:7px; height:7px;
+      border:solid currentColor; border-width:1px 0 0 1px;
+    }
+    .romb-field-ruler span {
+      position:absolute; padding:2px 3px; color:#d4eff0; background:#0c2430; white-space:nowrap;
+    }
+    .romb-field-width { border-top:1px solid; }
+    .romb-field-width::before { left:1px; top:-4px; rotate:-45deg; }
+    .romb-field-width::after { right:1px; top:-4px; rotate:135deg; }
+    .romb-field-width span { left:50%; top:-1px; translate:-50% -50%; }
+    .romb-field-height { border-right:1px solid; width:36px; }
+    .romb-field-height::before { top:1px; right:-4px; rotate:45deg; }
+    .romb-field-height::after { bottom:1px; right:-4px; rotate:225deg; }
+    .romb-field-height span { right:4px; top:50%; translate:0 -50%; }
+    .romb-field-readout:not([hidden]) {
+      display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:12px 24px;
+      width:min(760px,calc(100% - 32px)); justify-self:center; box-sizing:border-box;
+      padding:18px 0 100px; font:12px/1.4 system-ui,sans-serif; color:var(--text);
+    }
+    .romb-field-readout h2 { grid-column:1/-1; margin:0; font-size:14px; }
+    .romb-field-readout dl { display:grid; gap:5px; margin:0; }
+    .romb-field-readout dl > div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+    .romb-field-readout dt { color:#a5c8ce; }
+    .romb-field-readout dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
     #romb-overview {
       position: absolute; inset-block: 0; right: var(--page-gutter);
       width: var(--gz-w); z-index: 2; pointer-events: none;
@@ -1310,6 +1368,17 @@
     #romb-hub-brand-anchor .romb-brand-label:enabled:active {
       --romb-brand-glow: #458aa9;
     }
+    .romb-draft-two #romb-hub-brand-anchor .romb-brand-label { position:relative; }
+    .romb-draft-two #romb-hub-brand-anchor .romb-brand-label::after {
+      content:""; position:absolute; top:50%; translate:0 -50%; width:9px; height:15px;
+      background:#8deaff; clip-path:polygon(0 50%,100% 0,100% 23%,46% 50%,100% 77%,100% 100%);
+      opacity:0; pointer-events:none;
+    }
+    .romb-draft-two #romb-hub-brand-anchor .romb-brand-label[data-direction="back"]::after { left:3px; }
+    .romb-draft-two #romb-hub-brand-anchor .romb-brand-label[data-direction="forward"]::after { right:3px; scale:-1 1; }
+    .romb-draft-two #romb-hub-brand-anchor .romb-brand-label:enabled:active::after,
+    #rhomb-pendulum[data-romb-step="back"] .romb-brand-label[data-direction="back"]::after,
+    #rhomb-pendulum[data-romb-step="forward"] .romb-brand-label[data-direction="forward"]::after { opacity:1; }
     #romb-hub-brand-left {
       position: absolute; right: 18px; top: 0; height: 36px;
       display: flex; align-items: center; gap: 2px; width: max-content;
@@ -1525,11 +1594,11 @@
     }
     .romb-strobe-frequency label:first-child input { text-align:right; }
     .romb-strobe-frequency.romb-strobe-frequency-manual {
-      grid-template-columns:26px 22px 26px; cursor:default;
+      grid-template-columns:24px 36px 24px; cursor:default;
     }
     .romb-strobe-frequency-manual > label { width:100%; cursor:text; }
     .romb-strobe-frequency.romb-strobe-frequency-manual label input { font-size:10px; text-align:center; }
-    .romb-strobe-frequency-manual > button.romb-transport-diamond { width:22px; height:24px; font-size:16px; }
+    .romb-strobe-frequency-manual > button.romb-transport-diamond { font-size:18px; }
     .romb-strobe-frequency input:focus-visible { text-decoration:underline; }
     .romb-strobe-frequency input::-webkit-inner-spin-button,
     .romb-strobe-frequency input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
@@ -1538,10 +1607,10 @@
     .romb-strobe-auto-block:has(> button[aria-pressed="false"]) button[aria-pressed="false"] {
       --strobe-face:var(--gz-bg); --strobe-ink:var(--text);
     }
-    #rhomb-pendulum[data-romb-strobe-active] :is(.romb-strobe-shortcuts .romb-transport-diamond, .romb-strobe-frequency, .romb-strobe-group .romb-strobe-selection .gz-half) {
+    #rhomb-pendulum[data-romb-strobe-active] :is(.romb-strobe-shortcuts .romb-transport-diamond, .romb-strobe-frequency, .romb-strobe-group .romb-strobe-selection .gz-half):not(.romb-strobe-frequency-manual) {
       color:var(--strobe-ink);
     }
-    #rhomb-pendulum[data-romb-strobe-active] :is(.romb-strobe-shortcuts .romb-transport-diamond, .romb-strobe-frequency)::after {
+    #rhomb-pendulum[data-romb-strobe-active] :is(.romb-strobe-shortcuts .romb-transport-diamond, .romb-strobe-frequency):not(.romb-strobe-frequency-manual)::after {
       background:var(--strobe-face);
     }
     #rhomb-pendulum[data-romb-strobe-active] .romb-strobe-group .romb-strobe-selection .gz-half::before {
@@ -3068,6 +3137,14 @@
       <div id="romb-field-stage">
         <canvas id="romb-field" tabindex="0" role="img" aria-label="Битовое поле ромбового Маятника" aria-describedby="romb-frame romb-zoom-help"></canvas>
         <canvas id="romb-vertex-overlay" aria-hidden="true" hidden></canvas>
+        <svg id="romb-field-axis" aria-hidden="true" hidden><path/><path/></svg>
+        <div id="romb-field-actions" role="group" aria-label="Управление кадрами вокруг поля" hidden>
+          <button type="button" class="romb-field-action" data-romb-field-action="back" aria-label="Шаг назад"></button>
+          <button type="button" class="romb-field-action" data-romb-field-action="forward" aria-label="Шаг вперёд"></button>
+          <button type="button" class="romb-field-action" data-romb-field-action="play" aria-label="Пуск" aria-pressed="false"></button>
+          <div id="romb-field-width" class="romb-field-ruler romb-field-width" aria-hidden="true" hidden><span></span></div>
+          <div id="romb-field-height" class="romb-field-ruler romb-field-height" aria-hidden="true" hidden><span></span></div>
+        </div>
         <div id="romb-overview" hidden>
           <div id="romb-overview-map">
             <canvas id="romb-overview-canvas" role="img" aria-label="Миникарта поля. Нажмите на точку, чтобы перейти к ней."></canvas>
@@ -3164,6 +3241,9 @@
         <div class="romb-assembly-phase-slot" role="group" tabindex="0" aria-label="Фазы сборки справа внизу"></div>
       </div>
     </div>
+    <section id="romb-field-readout" class="romb-field-readout" aria-labelledby="romb-field-readout-title" hidden>
+      <h2 id="romb-field-readout-title">Сведения</h2>
+    </section>
     <div id="romb-hub-scene-controls" role="group" aria-label="Управление сценой Ромбового Маятника" hidden>
       <div class="romb-hub-groups" id="romb-hub-groups">
         <div class="romb-control-group romb-view-group" data-romb-group="view" role="group" aria-label="Вид сцены">
