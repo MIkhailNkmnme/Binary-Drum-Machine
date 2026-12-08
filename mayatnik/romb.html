@@ -38,8 +38,8 @@
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=095"></script>
-  <script defer src="mayatnik-rhomb-zen-layout.js?v=094"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=096"></script>
+  <script defer src="mayatnik-rhomb-zen-layout.js?v=095"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=322"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=323"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -83,13 +83,22 @@
       position:relative; margin-block:0;
       --hub-theme-bg:#17202c; --hub-theme-bit:#d4efff; --hub-theme-active:#344d5c; --hub-theme-accent:#a0ffe9;
     }
+    .romb-draft-two #rhomb-pendulum:not(.romb-zen) #romb-board,
+    .romb-draft-two #rhomb-pendulum:not(.romb-zen) #romb-board:not(.romb-rhomb-study, [data-assembly-stack])
+      :is(#romb-field-stage, #romb-field, .romb-assembly-field canvas) { min-height:100dvh; }
     .romb-draft-two .romb-zen #romb-board { position:fixed; }
     .romb-draft-two .romb-zen:not(.romb-zen-controls) .hubRombGrid { display:none; }
+    :is(html.romb-draft-two, .romb-draft-controls #romb-controls, .romb-draft-controls .romb-group-panel) {
+      scrollbar-width:none;
+    }
+    :is(html.romb-draft-two, .romb-draft-controls #romb-controls, .romb-draft-controls .romb-group-panel)::-webkit-scrollbar {
+      display:none;
+    }
     .romb-draft-controls {
-      position:absolute; inset:0; z-index:6; padding:8px; pointer-events:none;
+      position:fixed; inset:0; z-index:6; padding:8px; pointer-events:none;
     }
     #rhomb-pendulum:not(.romb-zen) .romb-draft-controls > #romb-controls {
-      box-sizing:border-box; width:calc(100% - 84px); max-height:50dvh; margin:20px 42px 0;
+      box-sizing:border-box; width:calc(100% - 84px); height:calc(100% - 20px); margin:20px 42px 0;
       padding:2px; overflow:auto;
     }
     .romb-draft-controls > #romb-controls > [data-romb-group] { pointer-events:auto; }
@@ -260,6 +269,18 @@
         calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 8px), 0 8px);
     }
     .romb-group-panel[hidden] { display: none; }
+    .romb-draft-controls [data-romb-draft-open-up] { z-index:var(--romb-draft-layer, 2); }
+    .romb-draft-controls [data-romb-draft-open-up] > .romb-group-panel {
+      position:absolute; inset-block-end:100%; inset-inline-start:0;
+    }
+    .romb-draft-controls .romb-group-panel[data-romb-draft-scroll-panel] {
+      box-sizing:border-box; max-height:var(--romb-draft-panel-height);
+      overflow:auto; overscroll-behavior:contain;
+    }
+    .romb-draft-controls .romb-control-group.romb-foldable[data-romb-draft-overlap] {
+      z-index:var(--romb-draft-overlap-layer);
+    }
+    .romb-draft-controls [data-romb-draft-dimmed] { filter:brightness(.55); }
     .romb-group-content {
       display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; justify-items: start; overflow-wrap: anywhere;
     }
@@ -1040,8 +1061,7 @@
     }
     .romb-zen-grid .romb-zen-positioned:is(.romb-setting, .romb-route-picker) { width: var(--gz-w); }
     .romb-zen-grid .romb-control-group:has(.romb-zen-positioned):not(.romb-zen-positioned) { z-index: 2; }
-    .romb-zen-positioned.romb-foldable > .romb-group-panel,
-    .romb-draft-controls .romb-draft-positioned.romb-foldable > .romb-group-panel {
+    .romb-zen-positioned.romb-foldable > .romb-group-panel {
       max-height: calc(100dvh - var(--gz-h) - 20px); overflow: auto;
     }
     .romb-zen-timeline-grip {

@@ -227,6 +227,7 @@
         group.style.gridRow = `${bottoms[column]} / span ${span}`;
         bottoms[column] += span + 2;
       }
+      if (!moveToTab) grid.dispatchEvent(new Event("romb-tab-layout"));
     }
     function queueLayout() {
       if (!layoutFrame) layoutFrame = requestAnimationFrame(compact);

@@ -5380,7 +5380,8 @@
     const cssScale = scale / ratio;
     if (!fixedVideoFormat()) {
       view.x = bounds.left + boundCenter(view.x - bounds.left, viewWidth, rect.width / cssScale);
-      view.y = fullHeight
+      const scrollsWithPage = fullHeight && (!draftTwo || wholeStudy || rect.height <= viewHeight * cssScale);
+      view.y = scrollsWithPage
         ? bounds.top + (rect.top - fieldStage.getBoundingClientRect().top + rect.height / 2) / cssScale
         : bounds.top + boundCenter(view.y - bounds.top, viewHeight, rect.height / cssScale);
     }

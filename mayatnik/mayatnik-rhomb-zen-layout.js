@@ -17,12 +17,94 @@
     return [limit(col, box.width - rect.width, box.column), limit(row, box.height - rect.height, box.row)];
   }
 
+  function mountDraftPanels(grid) {
+    const controls = grid.querySelector("#romb-controls");
+    const entries = [];
+    let frame = 0;
+
+    function queue() {
+      if (!frame) frame = requestAnimationFrame(update);
+    }
+
+    function update() {
+      frame = 0;
+      if (grid.hidden) return;
+      const box = gridGeometry(grid);
+      const viewport = {left:box.left, right:box.left + box.width, top:box.top, bottom:box.top + box.height};
+      const scrollport = controls.getBoundingClientRect();
+      const groups = entries.map(({group, head, panel}) => {
+        const clip = group.classList.contains("romb-draft-positioned") ? viewport : scrollport;
+        const header = head.getBoundingClientRect();
+        const panelHeight = panel.hidden ? 0 : panel.scrollHeight;
+        return {group, panel, header, clip, panelHeight};
+      });
+      for (const {group, panel, header, clip, panelHeight} of groups) {
+        if (!panelHeight || header.bottom <= clip.top || header.top >= clip.bottom) continue;
+        const below = Math.max(0, Math.floor(clip.bottom - header.bottom));
+        const above = Math.max(0, Math.floor(header.top - clip.top));
+        const up = panelHeight > below && above > below;
+        const available = up ? above : below;
+        group.toggleAttribute("data-romb-draft-open-up", up);
+        panel.toggleAttribute("data-romb-draft-scroll-panel", panelHeight > available);
+        panel.style.setProperty("--romb-draft-panel-height", available + "px");
+      }
+
+      const visible = groups.flatMap(({group, panel, header, clip, panelHeight}) => {
+        if (!header.width || !header.height) return [];
+        const body = panelHeight ? panel.getBoundingClientRect() : header;
+        const left = Math.max(clip.left, Math.min(header.left, body.left));
+        const right = Math.min(clip.right, Math.max(header.right, body.right));
+        const top = Math.max(clip.top, Math.min(header.top, body.top));
+        const bottom = Math.min(clip.bottom, Math.max(header.bottom, body.bottom));
+        const size = Math.max(header.width, body.width) * (header.height + panelHeight);
+        return right > left && bottom > top ? [{group, left, right, top, bottom, size}] : [];
+      });
+      const overlapped = new Set();
+      const dimmed = new Set();
+      for (const [index, first] of visible.entries()) {
+        for (const second of visible.slice(index + 1)) {
+          if (first.size === second.size || first.left >= second.right || second.left >= first.right ||
+              first.top >= second.bottom || second.top >= first.bottom) continue;
+          overlapped.add(first);
+          overlapped.add(second);
+          dimmed.add(first.size > second.size ? first.group : second.group);
+        }
+      }
+      // Larger panels stay behind the smaller panels they intersect.
+      const layers = new Map([...overlapped].sort((a, b) => b.size - a.size)
+        .map(({group}, index) => [group, 20 + index]));
+      for (const {group} of entries) {
+        const layer = layers.get(group);
+        group.toggleAttribute("data-romb-draft-dimmed", dimmed.has(group));
+        group.toggleAttribute("data-romb-draft-overlap", layer !== undefined);
+        if (layer === undefined) group.style.removeProperty("--romb-draft-overlap-layer");
+        else group.style.setProperty("--romb-draft-overlap-layer", String(layer));
+      }
+    }
+
+    const observer = new ResizeObserver(queue);
+    observer.observe(controls);
+    controls.addEventListener("scroll", queue, {passive:true});
+    controls.addEventListener("romb-tab-layout", queue);
+    return {
+      observe(group, head) {
+        const panel = group.querySelector(":scope > .romb-group-panel");
+        if (!head || !panel) return;
+        entries.push({group, head, panel});
+        observer.observe(head);
+        observer.observe(panel.firstElementChild);
+      },
+      queue
+    };
+  }
+
   function mount(grid, timeline, {groupsOnly = false} = {}) {
     const key = groupsOnly ? "romb-groups-draft-two-positions" : "romb-zen-button-positions";
     const prefix = groupsOnly ? "romb-draft" : "romb-zen";
     const positioned = prefix + "-positioned";
     const handles = new WeakMap();
     const items = new Map();
+    const draftPanels = groupsOnly ? mountDraftPanels(grid) : null;
     let positions = {};
     try {
       const saved = JSON.parse(localStorage.getItem(key));
@@ -34,6 +116,7 @@
       if (grid.hidden || drag?.active) return;
       const box = geometry();
       for (const [id, element] of items) restore(element, id, box);
+      draftPanels?.queue();
     });
 
     function register(handle, element, id) {
@@ -48,6 +131,7 @@
     for (const group of grid.querySelectorAll("[data-romb-group]")) {
       const head = group.querySelector(".zgh-head");
       register(head, group, "group-" + group.dataset.rombGroup);
+      draftPanels?.observe(group, head);
       if (groupsOnly && head) {
         head.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Alt+Home");
       }
@@ -92,19 +176,25 @@
       };
     }
 
-    function position(element, col, row, box, rect = element.getBoundingClientRect()) {
-      const cells = gridCell(col, row, box, rect);
+    function itemRect(element) {
+      return (groupsOnly ? element.querySelector(":scope > .zgh-head") : element).getBoundingClientRect();
+    }
+
+    function position(element, col, row, box, rect = itemRect(element)) {
+      const size = groupsOnly ? {width:box.column - 2, height:rect.height} : rect;
+      const cells = gridCell(col, row, box, size);
       const {left, top} = cellPoint(box, cells);
       element.style.setProperty(groupsOnly ? "--romb-draft-position-left" : "--romb-position-left", left + "px");
       element.style.setProperty(groupsOnly ? "--romb-draft-position-top" : "--romb-position-top", top + "px");
       element.classList.add(positioned);
+      draftPanels?.queue();
       return cells;
     }
 
     function restore(element, id, box) {
       const cells = positions[id];
       if (!Array.isArray(cells) || cells.length !== 2 || !cells.every(Number.isInteger)) return;
-      const rect = element.getBoundingClientRect();
+      const rect = itemRect(element);
       if (rect.width && rect.height) position(element, ...cells, box, rect);
     }
 
@@ -135,6 +225,7 @@
         save();
       } else if (positions[id]) restore(element, id, geometry());
       else element.classList.remove(positioned);
+      draftPanels?.queue();
       return true;
     }
 
@@ -143,7 +234,7 @@
       if (event.button !== 0 || !event.isPrimary || drag) return;
       const item = findHandle(event.target);
       if (!item) return;
-      const rect = item.element.getBoundingClientRect();
+      const rect = itemRect(item.element);
       drag = {...item, rect, box: geometry(), pointer: event.pointerId, x: event.clientX, y: event.clientY, active: false};
     });
 
@@ -204,11 +295,12 @@
         delete positions[id];
         element.classList.remove(positioned);
         observer.unobserve(element);
+        draftPanels?.queue();
       } else {
         const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
         const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
         if (!dx && !dy) return;
-        const box = geometry(), rect = element.getBoundingClientRect();
+        const box = geometry(), rect = itemRect(element);
         const col = Math.round((rect.left - box.left) / box.column);
         const row = Math.round((rect.top - box.top) / box.row);
         lift(element);
