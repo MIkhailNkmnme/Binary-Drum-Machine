@@ -11588,16 +11588,69 @@
       presets.addEventListener("pointerleave", () => {
         clearTimeout(closeTimer);
         closeTimer = setTimeout(() => {
-          if (!presets.contains(document.activeElement)) presets.open = false;
+          if (!presets.hasAttribute("data-romb-menu-pinned") && !presets.contains(document.activeElement)) presets.open = false;
         }, 180);
       });
       presets.addEventListener("focusout", event => {
-        if (!presets.contains(event.relatedTarget) && !presets.matches(":hover")) presets.open = false;
+        if (!presets.hasAttribute("data-romb-menu-pinned") && !presets.contains(event.relatedTarget) &&
+            !presets.matches(":hover")) presets.open = false;
       });
     }
     const menuKey = draftTwo ? "romb-draft-two-side-menu" : "romb-side-menu";
     const modeKey = draftTwo ? "romb-draft-two-library-video-mode" : "romb-library-video-mode";
-    const menus = [...sideControls.querySelectorAll(".romb-side-menu")].filter(menu => menu.id !== "romb-side-presets");
+    const allMenus = [...sideControls.querySelectorAll(".romb-side-menu")];
+    const menus = allMenus.filter(menu => menu.id !== "romb-side-presets");
+    if (draftTwo) {
+      const pinKey = "romb-draft-two-pinned-side-menus";
+      let savedPins = [];
+      try {
+        const saved = JSON.parse(localStorage.getItem(pinKey));
+        if (Array.isArray(saved)) savedPins = saved;
+      } catch { /* Optional preferences. */ }
+      for (const menu of allMenus) {
+        const summary = menu.querySelector(":scope > summary");
+        const name = summary.getAttribute("aria-label");
+        const menuGroup = menu.getAttribute("name");
+        function setPinned(pinned, persist = true) {
+          menu.toggleAttribute("data-romb-menu-pinned", pinned);
+          // Only unpinned menus belong to the native exclusive details group.
+          if (pinned) {
+            menu.removeAttribute("name");
+            menu.open = true;
+          } else {
+            menu.open = false;
+            menu.setAttribute("name", menuGroup);
+          }
+          const hint = pinned ? "Закреплено. Нажмите, чтобы закрыть." : "Двойной щелчок закрепляет меню.";
+          summary.title = name + " · " + hint;
+          summary.setAttribute("aria-description", hint);
+          if (!persist) return;
+          try {
+            const pins = allMenus.filter(item => item.hasAttribute("data-romb-menu-pinned")).map(item => item.id);
+            localStorage.setItem(pinKey, JSON.stringify(pins));
+          } catch { /* Optional preferences. */ }
+        }
+        setPinned(savedPins.includes(menu.id), false);
+        summary.setAttribute("aria-keyshortcuts", "Shift+Enter");
+        summary.addEventListener("click", event => {
+          if (event.detail > 1) {
+            event.preventDefault();
+          } else if (menu.hasAttribute("data-romb-menu-pinned")) {
+            event.preventDefault();
+            setPinned(false);
+          }
+        });
+        summary.addEventListener("dblclick", event => {
+          event.preventDefault();
+          setPinned(true);
+        });
+        summary.addEventListener("keydown", event => {
+          if (!event.shiftKey || event.key !== "Enter") return;
+          event.preventDefault();
+          if (!event.repeat) setPinned(!menu.hasAttribute("data-romb-menu-pinned"));
+        });
+      }
+    }
     try {
       const menu = menus.find(item => item.id === localStorage.getItem(menuKey));
       if (menu) menu.open = true;
@@ -11620,13 +11673,14 @@
           for (const picker of menu.querySelectorAll(".romb-route-picker[open]")) picker.open = false;
         }
         try {
-          const openMenu = menus.find(item => item.open);
+          const openMenu = menus.find(item => item.open && !item.hasAttribute("data-romb-menu-pinned"));
           if (openMenu) localStorage.setItem(menuKey, openMenu.id);
           else localStorage.removeItem(menuKey);
         } catch { /* Optional preferences. */ }
       });
       menu.addEventListener("keydown", event => {
-        if (event.key !== "Escape" || event.defaultPrevented || !menu.open || event.target.closest("dialog, .romb-route-picker[open]")) return;
+        if (event.key !== "Escape" || event.defaultPrevented || !menu.open || menu.hasAttribute("data-romb-menu-pinned") ||
+            event.target.closest("dialog, .romb-route-picker[open]")) return;
         event.preventDefault();
         event.stopPropagation();
         menu.open = false;
@@ -12357,7 +12411,7 @@
     document.addEventListener("click", event => {
       const path = event.composedPath();
       for (const menu of sideMenus) {
-        if (menu.open && !path.includes(menu)) menu.open = false;
+        if (menu.open && !menu.hasAttribute("data-romb-menu-pinned") && !path.includes(menu)) menu.open = false;
       }
       if (showStatistics && statisticsPanel && !statisticsPanel.hidden &&
           !path.includes(statisticsPanel) && !path.includes(statisticsButton)) {

@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=332"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=333"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -1077,6 +1077,8 @@
       clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); pointer-events:none;
     }
     .romb-side-menu[data-edge-menu] > summary::after { --edge-face-inset:2px; }
+    .romb-side-menu[data-romb-menu-pinned][data-edge-menu] > summary::after { --edge-face-inset:4px; }
+    .romb-side-menu[data-romb-menu-pinned]:not([data-edge-menu]) > summary::after { inset:4px; }
     .romb-side-menu[data-edge-menu="r"] > summary::before,
     .romb-side-menu[data-edge-menu="r"] > summary::after {
       left:auto; right:calc(var(--edge-face-inset) - var(--edge-diamond-half));
