@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=325"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=326"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -1524,6 +1524,12 @@
       font:inherit; text-align:left;
     }
     .romb-strobe-frequency label:first-child input { text-align:right; }
+    .romb-strobe-frequency.romb-strobe-frequency-manual {
+      grid-template-columns:26px 22px 26px; cursor:default;
+    }
+    .romb-strobe-frequency-manual > label { width:100%; cursor:text; }
+    .romb-strobe-frequency.romb-strobe-frequency-manual label input { font-size:10px; text-align:center; }
+    .romb-strobe-frequency-manual > button.romb-transport-diamond { width:22px; height:24px; font-size:16px; }
     .romb-strobe-frequency input:focus-visible { text-decoration:underline; }
     .romb-strobe-frequency input::-webkit-inner-spin-button,
     .romb-strobe-frequency input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
@@ -2393,7 +2399,7 @@
           <label title="Число смен инверсии">
             <input id="romb-strobe-numerator" type="number" inputmode="numeric" min="1" max="9999" step="1" value="1" aria-label="Число смен инверсии">
           </label>
-          <span aria-hidden="true">/</span>
+          <span class="romb-strobe-divider" aria-hidden="true">/</span>
           <label title="Число кадров. При значении 1 стробоскоп работает и на паузе.">
             <input id="romb-strobe-denominator" type="number" inputmode="numeric" min="1" max="9999" step="1" value="1" aria-label="Число кадров для заданного числа смен">
           </label>

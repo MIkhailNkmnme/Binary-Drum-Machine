@@ -11395,6 +11395,10 @@
     });
 
     const frequency = byId("romb-strobe-frequency");
+    if (draftTwo) {
+      frequency.classList.add("romb-strobe-frequency-manual");
+      frequency.querySelector(".romb-strobe-divider").replaceWith(strobeManualButton);
+    } else controls.append(strobeManualButton);
 
     const channels = byId("romb-strobe-invert");
     channels.className = "romb-strobe-channels";
@@ -11403,7 +11407,7 @@
     const automatic = document.createElement("div");
     automatic.className = "romb-strobe-auto-block";
     automatic.append(frequency, channels, strobeAutoButton);
-    controls.append(strobeManualButton, automatic);
+    controls.append(automatic);
     byId("romb-strobe-group").remove();
     return controls;
   }
