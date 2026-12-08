@@ -19,6 +19,7 @@
 
   function mountDraftPanels(grid) {
     const controls = grid.querySelector("#romb-controls");
+    const title = grid.querySelector(":scope > .romb-draft-name");
     const entries = [];
     let frame = 0;
 
@@ -32,9 +33,13 @@
       const box = gridGeometry(grid);
       const viewport = {left:box.left, right:box.left + box.width, top:box.top, bottom:box.top + box.height};
       const scrollport = controls.getBoundingClientRect();
+      const reserved = title?.getBoundingClientRect();
       const groups = entries.map(({group, head, panel}) => {
-        const clip = group.classList.contains("romb-draft-positioned") ? viewport : scrollport;
+        let clip = group.classList.contains("romb-draft-positioned") ? viewport : scrollport;
         const header = head.getBoundingClientRect();
+        if (reserved && header.left < reserved.right && header.right > reserved.left) {
+          clip = {...clip, top:Math.max(clip.top, reserved.bottom + 2)};
+        }
         const panelHeight = panel.hidden ? 0 : panel.scrollHeight;
         return {group, panel, header, clip, panelHeight};
       });
@@ -105,6 +110,7 @@
     const handles = new WeakMap();
     const items = new Map();
     const draftPanels = groupsOnly ? mountDraftPanels(grid) : null;
+    const reservesTitle = groupsOnly && grid.querySelector(":scope > .romb-draft-name");
     let positions = {};
     try {
       const saved = JSON.parse(localStorage.getItem(key));
@@ -182,7 +188,11 @@
 
     function position(element, col, row, box, rect = itemRect(element)) {
       const size = groupsOnly ? {width:box.column - 2, height:rect.height} : rect;
-      const cells = gridCell(col, row, box, size);
+      let cells = gridCell(col, row, box, size);
+      if (reservesTitle && cells[0] === 0 && cells[1] === 0) {
+        const nextColumn = gridCell(1, 0, box, size);
+        cells = nextColumn[0] ? nextColumn : [0,1];
+      }
       const {left, top} = cellPoint(box, cells);
       element.style.setProperty(groupsOnly ? "--romb-draft-position-left" : "--romb-position-left", left + "px");
       element.style.setProperty(groupsOnly ? "--romb-draft-position-top" : "--romb-position-top", top + "px");

@@ -1,4 +1,4 @@
-/* Sequence search for the Rhomb Pendulum, v0.013. */
+/* Sequence search for the Rhomb Pendulum, v0.014. */
 (() => {
   "use strict";
 
@@ -61,7 +61,9 @@
   }
 
   const defaults = {enabled: false, mode: "all", inverse: false, reverse: false,
-    half: false, rowReverseMask: false, mask01: false, mask10: false, skipFirstBit: true, skipSpaces: false, dense: false, everyFrame: false, rows: null};
+    half: false, rowReverseMask: false, unmasked: true, mask01: false, mask10: false,
+    skipFirstBit: true, skipSpaces: false, dense: false, everyFrame: false, rows: null};
+  const readingModes = ["unmasked", "mask01", "mask10"];
   const directions = {row: "По рядам", col: "По столбцам", diag: "Диагональ", antidiag: "Противодиагональ", all: "Все направления"};
   const arrows = {0: "→", 2: "↓", 1: "↘", "-1": "↙"};
   function parseRows(text) {
@@ -84,9 +86,7 @@
       list.tabIndex = 0;
       list.setAttribute("role", "region");
       list.setAttribute("aria-labelledby", "romb-sequence-title");
-      for (const button of switches.filter(item => item.matches('[data-sequence-option="mask01"], [data-sequence-option="mask10"]'))) {
-        button.title += ". Обычный поиск идёт вместе с маской.";
-      }
+      group.querySelector('[data-sequence-option="unmasked"]').hidden = false;
     }
     // Keep modal widths independent of the collapsed 120px group.
     root.append(dialog, editor);
@@ -116,10 +116,18 @@
       showStatus(found.size === searchableCount ? "Готово" : "Поиск", atFrame, 100);
     }
 
+    function isLastReadingMode(key) {
+      return readingModes.includes(key) && settings[key] && !readingModes.some(mode => mode !== key && settings[mode]);
+    }
+
     function sync() {
       toggle.setAttribute("aria-pressed", String(settings.enabled));
       mode.value = settings.mode;
-      for (const button of switches) button.setAttribute("aria-pressed", String(settings[button.dataset.sequenceOption]));
+      for (const button of switches) {
+        const key = button.dataset.sequenceOption;
+        button.setAttribute("aria-pressed", String(settings[key]));
+        if (draftTwo && readingModes.includes(key)) button.setAttribute("aria-disabled", String(isLastReadingMode(key)));
+      }
       byId("source").title = settings.rows ? "Свой список: " + settings.rows.length + " строк. Открыть редактор" : "Начальная последовательность обычного Маятника. Открыть редактор";
       findings.disabled = !checked.size;
     }
@@ -290,7 +298,7 @@
       }
 
       try {
-        const payload = {width, height, values: val.slice(), settings, skip: [...found.keys()], includeUnmasked:draftTwo};
+        const payload = {width, height, values: val.slice(), settings, skip: [...found.keys()], includeUnmasked:draftTwo && settings.unmasked};
         if (workerUrl.protocol === "file:") {
           // Chromium blocks workers from file URLs. Classic scripts can still load beside the HTML.
           loadLocalScripts().then(() => {
@@ -328,7 +336,10 @@
     });
     mode.addEventListener("change", () => { settings.mode = mode.value; change(); });
     for (const button of switches) button.addEventListener("click", () => {
-      const key = button.dataset.sequenceOption; settings[key] = !settings[key]; change(key !== "everyFrame");
+      const key = button.dataset.sequenceOption;
+      if (draftTwo && isLastReadingMode(key)) return;
+      settings[key] = !settings[key];
+      change(key !== "everyFrame");
     });
     byId("again").addEventListener("click", () => {
       host.pause(); settings.enabled = true; change();
@@ -362,6 +373,7 @@
           if (Object.hasOwn(directions, saved.mode)) settings.mode = saved.mode;
           if (Array.isArray(saved.rows)) try { settings.rows = parseRows(saved.rows.join("\n")); } catch { /* Use the initial sequence for invalid old settings. */ }
         }
+        if (draftTwo && !readingModes.some(key => settings[key])) settings.unmasked = true;
         restart();
       },
       waitsForFrames,

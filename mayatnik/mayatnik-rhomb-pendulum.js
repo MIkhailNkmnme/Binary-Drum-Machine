@@ -133,6 +133,8 @@
   const size = byId("romb-size");
   const width = byId("romb-width");
   const heightFactor = byId("romb-height");
+  const widthMinusOneButton = draftTwo ? byId("romb-width-minus-one") : null;
+  let widthSubtractOne = draftTwo ? true : undefined;
   const fieldSizeSelects = {x: width, y: heightFactor};
   const horizontalMotion = byId("romb-horizontal-motion");
   const verticalMotion = byId("romb-vertical-motion");
@@ -657,6 +659,8 @@
     options.fractalUpper = options.fractalLower = false;
     if (Array.from(size.options).some(option => Number(option.value) === saved.rows)) size.value = saved.rows;
     if (fieldSizeOptions.includes(saved.factor)) width.value = saved.factor;
+    widthSubtractOne = typeof saved.widthSubtractOne === "boolean" ? saved.widthSubtractOne
+      : draftTwo ? saved.factor !== 1.5 : undefined;
     for (const [key, select, name] of [["y", verticalMotion, "verticalMotion"], ["x", horizontalMotion, "horizontalMotion"]]) {
       if (!select) continue;
       const previous = saved[name] ?? (key === "x" ? (isVertical() ? "off" : saved.counterStep ? "outward" : "pendulum") : "off");
@@ -870,6 +874,7 @@
       horizontalMotion: horizontalMode(),
       heightFactor: ["unlimited", "fraction"].includes(heightChoice) ? heightChoice : Number(heightChoice),
       widthFraction: fractions.x, heightFraction: fractions.y,
+      widthSubtractOne,
       jointRoute: jointRoute?.value || "cw", rememberedModes: {...rememberedModes},
       combination: combineMode.value, flipSecond: flipSecond.checked,
       patternArea: patternArea?.value, patternPalette: patternColors.map(input => input.value), patternAxisMask,
@@ -1066,7 +1071,10 @@
   }
 
   function motionKey() {
-    return [size.value, width.value, width.value === "fraction" ? fractionLabel("x") : "",
+    const adjustment = presetWidthSubtractsOne(width.value, widthSubtractOne);
+    const changedWidth = adjustment !== presetWidthSubtractsOne(width.value);
+    const widthKey = changedWidth ? widthPresetLabel(width.value) : width.value;
+    return [size.value, widthKey, width.value === "fraction" ? fractionLabel("x") : "",
       heightFactor?.value, heightFactor?.value === "fraction" ? fractionLabel("y") : "",
       horizontalMode(), verticalMotion.value,
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges,
@@ -1075,8 +1083,19 @@
       options.fractalUpper, options.fractalLevel, options.fractalDownMode, ...(options.fractalLower ? ["lower", fractalLowerRate.numerator, fractalLowerRate.denominator] : [])].join("|");
   }
 
-  function fieldLength(rows, factor) {
-    return factor === 1.5 ? 3 * rows / 2 : factor * rows - 1;
+  function fieldLength(rows, factor, subtractOne = factor !== 1.5) {
+    return factor * rows - Number(subtractOne);
+  }
+
+  function presetWidthSubtractsOne(value, setting) {
+    const factor = Number(value);
+    return factor ? setting ?? (factor !== 1.5) : undefined;
+  }
+
+  function widthPresetLabel(value) {
+    const factor = Number(value);
+    return (factor === 1 ? "" : formatter.format(factor)) + "N" +
+      (presetWidthSubtractsOne(value, widthSubtractOne) ? "−1" : "");
   }
 
   function fractionAdjustment(fraction) {
@@ -1108,7 +1127,7 @@
     return Number(BigInt(rows) * BigInt(numerator) / BigInt(denominator) + BigInt(fractionAdjustment(fraction)));
   }
 
-  function fieldSize(axis, choice, fraction) {
+  function fieldSize(axis, choice, fraction, subtractOne = widthSubtractOne) {
     if (hubTriangleFeed) {
       const {width: columns, height} = trianglePairGeometry;
       return {rows: 2 * height, columns, height, openWidth: false, openHeight: false, widthError: "", heightError: "", error: ""};
@@ -1118,18 +1137,19 @@
     return measureField({
       rows, widthChoice: axis === "x" ? choice : width.value, heightChoice: axis === "y" ? choice : heightFactor?.value,
       widthFraction: axis === "x" ? fraction : fractions.x, heightFraction: axis === "y" ? fraction : fractions.y,
+      widthSubtractOne: subtractOne,
       horizontal: isHorizontal() || usesVertexRoute(), vertical: isVertical() || usesVertexRoute(), rhombHeight: rhombRows(rows / 2)
     });
   }
 
-  function measureField({rows, widthChoice, heightChoice, widthFraction, heightFraction, horizontal, vertical, rhombHeight}) {
+  function measureField({rows, widthChoice, heightChoice, widthFraction, heightFraction, widthSubtractOne, horizontal, vertical, rhombHeight}) {
     const widthFactor = Number(widthChoice) || 2;
     const openWidth = horizontal && widthChoice === "unlimited";
     const openHeight = vertical && heightChoice === "unlimited";
     const heightMultiplier = Number(heightChoice) || (openHeight ? 2 : Math.max(2, widthFactor));
     const customWidth = widthChoice === "fraction", customHeight = heightChoice === "fraction";
     const requestedWidth = customWidth ? fractionLength(rows, widthFraction)
-      : fieldLength(rows, widthFactor);
+      : fieldLength(rows, widthFactor, presetWidthSubtractsOne(widthChoice, widthSubtractOne));
     const requestedHeight = customHeight ? fractionLength(rows, heightFraction)
       : fieldLength(rows, heightMultiplier);
     const rawColumns = horizontal ? requestedWidth : rows - 1;
@@ -1212,20 +1232,23 @@
     redraw();
   }
 
-  async function chooseFieldDimension(axis, value, fraction = fractions[axis]) {
+  async function chooseFieldDimension(axis, value, fraction = fractions[axis], subtractOne = widthSubtractOne) {
     fieldResize = null;
     fieldError = "";
     stop();
     const select = fieldSizeSelects[axis];
-    const {columns, height, error} = fieldSize(axis, value, fraction);
+    const {columns, height, error} = fieldSize(axis, value, fraction, subtractOne);
     if (error) {
       fieldError = error;
       redraw();
       return;
     }
     const active = usesVertexRoute() || (axis === "x" ? isHorizontal() : isVertical());
-    if (selectedAssembly === "four" || !active || (select.value === value && fraction === fractions[axis])) {
+    const sameAdjustment = axis !== "x" ||
+      presetWidthSubtractsOne(value, subtractOne) === presetWidthSubtractsOne(value, widthSubtractOne);
+    if (selectedAssembly === "four" || !active || (select.value === value && fraction === fractions[axis] && sameAdjustment)) {
       fractions[axis] = fraction;
+      if (axis === "x") widthSubtractOne = subtractOne;
       select.value = value;
       appliedSizes[axis] = value;
       syncEdgeButtons();
@@ -1267,6 +1290,7 @@
       return;
     }
     fractions[axis] = fraction;
+    if (axis === "x") widthSubtractOne = subtractOne;
     select.value = value;
     reset(undefined, undefined, {W: columns, H: height, val});
     save();
@@ -1412,6 +1436,7 @@
     if (selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
         alternatesDirection() || usesVertexRoute() || [...bounceChanges.values()].some(Boolean) || [...insideBounceChanges.values()].some(Boolean) ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
+        widthSubtractOne === false ||
         isVertical() || horizontalMode() !== "pendulum" || splitAxis("x") ||
         [...reversalChanges].some(([at, value]) => at > 1 && value !== reverse) ||
         [...routeChanges].some(([at, value]) => at > 1 && value !== wrap)) {
@@ -7273,6 +7298,7 @@
   }
 
   function syncSelectPickers(active) {
+    widthMinusOneButton?.setAttribute("aria-pressed", String(widthSubtractOne !== false));
     const coloring=currentSettings();
     colorPreset.value=colorPresets.find(preset=>Object.entries(preset.settings).every(
       ([key,value])=>JSON.stringify(coloring[key])===JSON.stringify(value)))?.id ?? "";
@@ -7280,13 +7306,23 @@
       const {picker, summary, choices, select, title} = entry;
       const option = select.selectedOptions[0];
       if (!option) continue;
+      if (select === width && entry.widthSubtractOne !== widthSubtractOne) {
+        entry.widthSubtractOne = widthSubtractOne;
+        for (const choice of choices) {
+          if (!Number(choice.value)) continue;
+          const label = widthPresetLabel(choice.value);
+          choice.querySelector(".gz-nm").textContent = label;
+          choice.title = label;
+        }
+      }
       const disabled = select.disabled || (select === jointRoute && !active);
       if (disabled && picker.open) picker.open = false;
       if (summary.getAttribute("aria-disabled") !== String(disabled)) {
         summary.setAttribute("aria-disabled", String(disabled));
         summary.tabIndex = disabled ? -1 : 0;
       }
-      const label = option.value === "fraction" ? fractionLabel(select === width ? "x" : "y") : option.textContent;
+      const label = option.value === "fraction" ? fractionLabel(select === width ? "x" : "y")
+        : select === width && Number(option.value) ? widthPresetLabel(option.value) : option.textContent;
       const name = title + " · " + label;
       if (entry.name === name) continue;
       entry.name = name;
@@ -7982,7 +8018,7 @@
     if (!fractalActive() && !options.triangleOnly && !options.singleMiddleRow && !options.lowerPairXor && !options.zeroBottomTip &&
         !alternatesDirection() && !usesVertexRoute() &&
         ["xor", "and"].includes(options.buildMode) &&
-        (legacyHorizontalEdges || reverse) && ["2", "4"].includes(width.value) &&
+        (legacyHorizontalEdges || reverse) && ["2", "4"].includes(width.value) && widthSubtractOne !== false &&
         !isVertical() && horizontalMode() === "pendulum" && !splitAxis("x")) {
       return horizontalCycle(wrap, reverse);
     }
@@ -8453,6 +8489,7 @@
     if (settings) settings = {bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, colorHoleCounts:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
+        !(settings.widthSubtractOne === undefined || typeof settings.widthSubtractOne === "boolean") ||
         !validFraction(settings.widthFraction) || !validFraction(settings.heightFraction) ||
         !horizontalModes.includes(settings.horizontalMotion) || !motionModes.includes(settings.verticalMotion) ||
         !["together", "apart"].includes(settings.halves?.x) || !["together", "apart"].includes(settings.halves?.y) ||
@@ -8474,6 +8511,7 @@
     const dimensions = measureField({
       rows: settings.rows, widthChoice: settings.factor, heightChoice: settings.heightFactor,
       widthFraction: settings.widthFraction, heightFraction: settings.heightFraction,
+      widthSubtractOne: settings.widthSubtractOne,
       horizontal: vertex || (!fractal && settings.horizontalMotion !== "off"),
       vertical: vertex || (!fractal && settings.verticalMotion !== "off"),
       rhombHeight
@@ -8545,7 +8583,7 @@
     const overlays = hub ? [["triangle", "2M"], ["compare", "Треугъ"]]
       .filter(([id]) => hub.layers[id].enabled).map(([, label]) => label) : [];
     const extentLabel = (value, axis) => value === "fraction" ? fractionLabel(axis)
-      : value === "unlimited" ? "∞" : value === "1.5" ? "1,5N" : value + "N−1";
+      : value === "unlimited" ? "∞" : axis === "x" ? widthPresetLabel(value) : value === "1.5" ? "1,5N" : value + "N−1";
     const fieldLabel = selectedAssembly === "four" ? "Маятник · четыре ромба · N=" + rows + " · " + buildMode.toUpperCase() : [hubScene ? "Хаб" : "Ромбовый Маятник", "N=" + rows,
       "гор. " + extentLabel(width.value, "x"), "верт. " + extentLabel(heightFactor.value, "y"),
       buildMode.toUpperCase(), ...overlays].join(" · ");
@@ -9403,6 +9441,7 @@
     }
     const noMotion = !canAdvanceFrames();
     const resizing = !!fieldResize;
+    if (widthMinusOneButton) widthMinusOneButton.disabled = resizing;
     const loopButton = byId("romb-adjacent-loop");
     if (loopButton) {
       loopButton.disabled = !!wave || resizing || noMotion;
@@ -9736,7 +9775,8 @@
     if (!hasMeasures) return;
 
     // Coordinates and lengths stay in cells. Only the drawing is projected.
-    const center = fieldMeasureCenter(fullFieldBounds());
+    const fieldBounds = fullFieldBounds();
+    const center = fieldMeasureCenter(fieldBounds);
     const project = ([col, row]) => {
       const x = options.square ? (col + row) * Math.SQRT1_2 : col;
       const y = options.square ? (row - col) * Math.SQRT1_2 : row;
@@ -9794,6 +9834,41 @@
     const labels = [], width = document.documentElement.clientWidth;
     const dock = play.getBoundingClientRect();
     const bottom = dock.width ? Math.min(innerHeight, dock.top) : innerHeight;
+    const fieldRect = fieldScreenRect(rect, camera.x, camera.y, camera.width, camera.height, camera.scale, fieldBounds);
+    if (!fieldActions.hidden) {
+      for (const ruler of [fieldWidthRuler, fieldHeightRuler]) {
+        if (ruler.hidden) continue;
+        const {left, top, width, height} = ruler.firstElementChild.getBoundingClientRect();
+        labels.push({x:left + width / 2, y:top + height / 2, halfWidth:width / 2});
+      }
+    }
+
+    function placeLabel(midX, midY, halfWidth) {
+      const minX = halfWidth + 4, maxX = width - minX;
+      const minY = 10, maxY = bottom - 10;
+      const nearX = clamp(midX, minX, maxX), nearY = clamp(midY, minY, maxY);
+      const edges = [
+        {x:nearX, y:fieldRect.top - 15, isHorizontal:true, sign:1},
+        {x:nearX, y:fieldRect.bottom + 15, isHorizontal:true, sign:-1},
+        {x:fieldRect.left - halfWidth - 10, y:nearY, isHorizontal:false, sign:1},
+        {x:fieldRect.right + halfWidth + 10, y:nearY, isHorizontal:false, sign:-1}
+      ];
+      let nearest = null, nearestDistance = Infinity;
+      for (const edge of edges) {
+        for (let step = -rulers.length; step <= rulers.length; step++) {
+          const x = edge.x + (edge.isHorizontal ? step * (halfWidth + 8) : 0);
+          const y = edge.y + (edge.isHorizontal ? 0 : step * 18);
+          if (x < minX || x > maxX || y < minY || y > maxY ||
+              labels.some(other => Math.abs(x - other.x) < halfWidth + other.halfWidth + 4 && Math.abs(y - other.y) < 18)) continue;
+          const distance = Math.hypot(x - midX, y - midY);
+          if (distance >= nearestDistance) continue;
+          nearestDistance = distance;
+          nearest = {...edge, x, y};
+        }
+      }
+      return nearest;
+    }
+
     rulers.forEach((ruler, index) => {
       const group = vertexRulers[index];
       group.toggleAttribute("hidden", !ruler);
@@ -9810,15 +9885,14 @@
       const extension = ruler.anchors.map(([x,y], index) =>
         index ? `M${x} ${y}L${x2} ${y2}` : `M${x} ${y}L${x1} ${y1}`).join("");
       group.firstElementChild.setAttribute("d", line + extension);
-      const text = group.lastElementChild;
-      const midX = (x1 + x2) / 2, midY = (y1 + y2) / 2, halfWidth = ruler.label.length * 3.5;
-      const padding = Math.abs(nx) * halfWidth + 11;
-      const label = [-1,1].map(sign => [midX + sign * nx * padding, midY + sign * ny * padding]).find(([x,y]) =>
-        x - halfWidth >= 0 && x + halfWidth <= width && y >= 8 && y + 8 <= bottom &&
-        labels.every(other => Math.abs(x - other.x) > halfWidth + other.halfWidth + 4 || Math.abs(y - other.y) > 15));
+      const link = group.children[1], text = group.lastElementChild;
+      const midX = (x1 + x2) / 2, midY = (y1 + y2) / 2, halfWidth = ruler.label.length * 3.5 + 4;
+      const label = placeLabel(midX, midY, halfWidth);
       text.toggleAttribute("hidden", !label);
       if (!label) return;
-      const [x,y] = label;
+      const {x,y,isHorizontal,sign} = label;
+      const connect = isHorizontal ? `V${y + sign * 9}H${x}` : `H${x + sign * halfWidth}V${y}`;
+      link.setAttribute("d", `M${midX} ${midY}${connect}`);
       labels.push({x,y,halfWidth});
       text.setAttribute("x", x);
       text.setAttribute("y", y);
@@ -11176,6 +11250,10 @@
       redraw();
     });
   }
+  if (widthMinusOneButton) {
+    widthMinusOneButton.hidden = false;
+    widthMinusOneButton.addEventListener("click", () => chooseFieldDimension("x", width.value, fractions.x, !widthSubtractOne));
+  }
   for (const [axis, select] of Object.entries(fieldSizeSelects)) {
     select?.addEventListener("change", () => {
       const value = select.value;
@@ -12329,7 +12407,11 @@
     if (draftTwo) {
       const overlay = document.createElement("div");
       overlay.className = "romb-draft-controls";
-      overlay.append(byId("romb-controls"));
+      const title = root.querySelector(":scope > header > h1").cloneNode(true);
+      title.className = "romb-draft-name";
+      const version = title.querySelector("small");
+      version.textContent = version.textContent.replace(/^черновик v/i, "Версия № ");
+      overlay.append(title, byId("romb-controls"));
       fieldBoard.prepend(overlay);
       mountDraftTips();
     }
@@ -12404,7 +12486,8 @@
   if (!hubFour) {
     document.addEventListener("pointerdown", event => {
       for (const picker of popupPickers) {
-        if (picker.open && !picker.contains(event.target)) picker.open = false;
+        const togglingWidth = event.target.closest?.("#romb-width-minus-one") && picker.dataset.rombPicker === "romb-width";
+        if (picker.open && !picker.contains(event.target) && !togglingWidth) picker.open = false;
       }
     });
     const sideMenus = mainTab ? byId("romb-side-controls").querySelectorAll(".romb-side-menu") : [];
