@@ -10,7 +10,7 @@
   if (!draft && document.currentScript?.hasAttribute('data-draft-two')) return;
   const draftBoard = draft ? document.getElementById('romb-board') : null;
   const edgeMenus = draft && window.parent === window ? document.getElementById('romb-side-controls') : null;
-  const menuByGrid = { r1: 'romb-side-search', r2: 'romb-side-presets', l1: 'romb-side-library' };
+  const menuByGrid = { r1: 'romb-side-search', r2: 'romb-statistics-edge', l1: 'romb-side-library' };
   // Hub v0.243: «наращивать сетку» — заняты все ромбы, у края добавляется ряд на ромб длиннее (st.extra — сколько добавлено).
   // v0.269: «незаполненные не показывай — один ромб и снизу 2 полуромба»: сетка — треугольник 1 · 2 и растёт рядом, когда занята вся,
   // пустые нижние ряды снимаются (fit); номера ромбов от вершины не меняются, поэтому копии остаются на местах
@@ -134,7 +134,7 @@
     stub.type = 'button'; stub.className = 'hubRgStub'; stub.title = 'Пустая ромбосетка: наведите — раскроется · перетащите сюда любую кнопку · тяните — двигать вдоль края';
     const G = { grid, cells: [], get st() { return st; } };
     const menu = menuByGrid[id] && edgeMenus?.querySelector('#' + menuByGrid[id]);
-    const menuTrigger = menu?.querySelector(':scope > summary');
+    const menuTrigger = menu?.querySelector(':scope > :is(summary, button)');
     const menuPanel = menu?.querySelector(':scope > .romb-side-panel');
     // место ромба в своей сетке: x — поперёк вершины, y — от вершины к краю (как у нижней); для верхней и левой — отражение / поворот
     const put = (n, x, y) => {
@@ -171,13 +171,17 @@
     G.grow = grow;
 
     function placeMenu() {
-      if (!menuTrigger || !menuPanel || edgeMenus.hidden) return;
+      if (!menuTrigger || edgeMenus.hidden) return;
       const top = parseFloat(grid.style.top) + (W - S) / 2;
       grid.dataset.edgeMenu = edge;
       menu.dataset.edgeMenu = edge;
-      menu.style.setProperty('--romb-edge-menu-top', top + 'px');
-      const panelTop = Math.min(Math.max(8, top), Math.max(8, innerHeight - menuPanel.offsetHeight - 8));
-      menu.style.setProperty('--romb-edge-panel-top', panelTop + 'px');
+      const position = top + 'px';
+      const moved = menu.style.getPropertyValue('--romb-edge-menu-top') !== position;
+      menu.style.setProperty('--romb-edge-menu-top', position);
+      if (menuPanel) {
+        const panelTop = Math.min(Math.max(8, top), Math.max(8, innerHeight - menuPanel.offsetHeight - 8));
+        menu.style.setProperty('--romb-edge-panel-top', panelTop + 'px');
+      } else if (moved) menu.dispatchEvent(new Event('romb-edge-position'));
     }
 
     function place() {
@@ -262,14 +266,16 @@
     }
     grid.addEventListener('pointerover', openGrid);
     grid.addEventListener('pointerout', closeGrid);
-    if (menuTrigger && menuPanel) {
+    if (menuTrigger) {
       menuTrigger.addEventListener('pointerover', openGrid);
       menuTrigger.addEventListener('pointerout', closeGrid);
       menuTrigger.addEventListener('pointerdown', event => {
         if (event.button === 0 && menu.dataset.edgeMenu) moveAlongEdge(event);
       });
-      menu.addEventListener('toggle', placeMenu);
-      new ResizeObserver(placeMenu).observe(menuPanel);
+      if (menuPanel) {
+        menu.addEventListener('toggle', placeMenu);
+        new ResizeObserver(placeMenu).observe(menuPanel);
+      }
     }
     grid.addEventListener('dblclick', e => e.stopPropagation());
     grid.addEventListener('wheel', e => e.stopPropagation());
@@ -282,7 +288,7 @@
   // Снаружи: любую кнопку тянут в ромб — копией. Ползунки и поля ввода не берутся.
   document.addEventListener('pointerdown', e => {
     if (e.button !== 0 || e.target.closest?.('.hubRombGrid,#hubMirrorViewport,#hubMirror,#hubPult,#hubPultBot')) return;   // v0.281: ручки оси и пульт — не кнопки для ромбосетки (тянули ось — вылезали все сетки)
-    if (draft && (!e.target.closest?.('#rhomb-pendulum') || e.target.closest('.zgh-head, .romb-side-menu[data-edge-menu] > summary'))) return;
+    if (draft && (!e.target.closest?.('#rhomb-pendulum') || e.target.closest('.zgh-head, .romb-side-menu[data-edge-menu] > :is(summary, button)'))) return;
     const rail = e.target.closest?.('#hubRail [data-rg-key]');   // v0.267: кнопка рейки — копия её настоящей кнопки поля
     if (rail && e.target.closest('.gz-pin')) return;
     const el = rail ? null : e.target.closest?.(SRC);

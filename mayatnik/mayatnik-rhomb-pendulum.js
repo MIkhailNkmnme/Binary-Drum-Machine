@@ -419,7 +419,14 @@
   let zoomMode = "fixed";
   let fieldBackground = "default";
   let showOverview = true, overviewImage, overviewWords, overviewSamples;
-  const statisticsButton = byId("romb-statistics-toggle");
+  const railStatisticsButton = byId("romb-statistics-toggle");
+  const statisticsEdge = draftTwo && mainTab ? byId("romb-statistics-edge") : null;
+  const statisticsButton = statisticsEdge ? statisticsEdge.querySelector("button") : railStatisticsButton;
+  if (statisticsEdge) {
+    railStatisticsButton.hidden = true;
+    railStatisticsButton.removeAttribute("id");
+    statisticsButton.id = "romb-statistics-toggle";
+  }
   const statisticsPanel = byId("romb-statistics");
   const statisticsShareButton = byId("romb-statistics-share");
   const statisticsColors = byId("romb-statistics-colors");
@@ -10193,6 +10200,7 @@
       railTop = clamp(railTop, 32, Math.max(32, innerHeight - rail.offsetHeight - 32));
       rail.style.top = railTop + "px";
       rail.style.transform = "none";
+      if (statisticsEdge) rail.style.setProperty("--romb-view-panel-room", railTop + rail.offsetHeight - 8 + "px");
       positionStatisticsPanel();
     };
     keepRailPosition();
@@ -10357,6 +10365,7 @@
     });
     window.addEventListener("resize", positionStatisticsPanel);
     window.addEventListener("scroll", positionStatisticsPanel, {passive:true, capture:true});
+    statisticsEdge?.addEventListener("romb-edge-position", positionStatisticsPanel);
   }
   canvas.addEventListener("pointerenter", paintScrollSide);
   canvas.addEventListener("pointermove", paintScrollSide);
@@ -11677,7 +11686,8 @@
     }
     const menuKey = draftTwo ? "romb-draft-two-side-menu" : "romb-side-menu";
     const modeKey = draftTwo ? "romb-draft-two-library-video-mode" : "romb-library-video-mode";
-    const allMenus = [...sideControls.querySelectorAll(".romb-side-menu")];
+    const allMenus = [...sideControls.querySelectorAll("details.romb-side-menu")];
+    if (presets) byId("romb-view-group").append(presets);
     const menus = allMenus.filter(menu => menu.id !== "romb-side-presets");
     if (draftTwo) {
       const pinKey = "romb-draft-two-pinned-side-menus";
@@ -11822,7 +11832,7 @@
       const centeredY = clamp((button.top + button.bottom - height) / 2, 4, innerHeight - height - 4);
       const sides = [[left - width - 8, centeredY], [right + 8, centeredY]];
       if (button.left < innerWidth / 2) sides.reverse();
-      const obstacles = [...root.querySelectorAll(".zgh-head, .romb-view-mode, .romb-side-menu > summary, .hubRgCell.full, #romb-play")]
+      const obstacles = [...root.querySelectorAll(".zgh-head, .romb-view-mode, .romb-side-menu > :is(summary, button), .hubRgCell.full, #romb-play")]
         .filter(element => element.getClientRects().length && getComputedStyle(element).visibility !== "hidden")
         .map(element => element.getBoundingClientRect());
       const fitting = [...sides, [centeredX, bottom + 8], [centeredX, top - height - 8]].filter(([x, y]) =>
@@ -12489,7 +12499,7 @@
         if (picker.open && !picker.contains(event.target) && !togglingWidth) picker.open = false;
       }
     });
-    const sideMenus = mainTab ? byId("romb-side-controls").querySelectorAll(".romb-side-menu") : [];
+    const sideMenus = mainTab ? root.querySelectorAll("details.romb-side-menu") : [];
     document.addEventListener("click", event => {
       const path = event.composedPath();
       for (const menu of sideMenus) {
