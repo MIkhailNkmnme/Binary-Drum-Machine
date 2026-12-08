@@ -1,4 +1,4 @@
-/* Sequence search for the Rhomb Pendulum, v0.014. */
+/* Sequence search for the Rhomb Pendulum, v0.015. */
 (() => {
   "use strict";
 
@@ -196,14 +196,13 @@
       const row = document.createElement("div"), button = document.createElement("button"), description = document.createElement("code");
       row.className = "romb-sequence-hit";
       button.type = "button"; button.className = "gz-hx";
-      button.textContent = "№" + (hit.i + 1) + " · " + hit.n + " · " + arrows[hit.dir];
       button.setAttribute("aria-pressed", "false");
       const at = "Кадр " + hit.frame + (hit.lap ? ", круг " + (hit.lap + 1) : "");
       button.title = at + ". Строка списка " + (hit.i + 1) + ", " + hit.n + " битов. На поле: ряд " +
         (hit.r + 1) + ", столбец " + (hit.c + 1) + ". " + (hit.variantLabel || "Исходная") + ". Показать на поле";
       description.textContent = hit.text;
       const label = document.createElement("span");
-      label.textContent = at;
+      label.textContent = draftTwo && arrows[hit.dir] ? at + " " + arrows[hit.dir] : at;
       button.addEventListener("click", () => {
         chosen = hit;
         focusPending = true;
@@ -212,21 +211,29 @@
         host.go(hit.frame, hit.lap);
       });
       if (draftTwo) {
+        const count = document.createElement("span");
+        count.className = "gz-nm";
+        count.textContent = hit.n;
+        button.append(count);
+        button.setAttribute("aria-label", "Показать совпадение длиной " + hit.n + " бит. " + at);
         const flags = hit.variantFlags ?? {};
         const mask = hit.positionMask ?? flags.positionMask;
         const variants = [
           mask && "Маска " + mask, flags.rowReverseMask && "Маска реверса",
           flags.inverse && "Инверт", flags.reverse && "Реверс", flags.half && "Полуинверсия"
         ].filter(Boolean);
-        row.append(button, label);
+        const pattern = document.createElement("span");
+        pattern.className = "romb-sequence-hit-pattern";
+        pattern.append(description);
         if (variants.length) {
           const variant = document.createElement("span");
           variant.className = "romb-sequence-hit-variant";
           variant.textContent = variants.join(" · ");
-          row.append(variant);
+          pattern.append(variant);
         }
-        row.append(description);
+        row.append(button, label, pattern);
       } else {
+        button.textContent = "№" + (hit.i + 1) + " · " + hit.n + " · " + arrows[hit.dir];
         description.title = button.title;
         row.append(button, description, label);
       }
