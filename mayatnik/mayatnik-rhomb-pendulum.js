@@ -9342,7 +9342,8 @@
   function outlinePolygon({center, top, half}) {
     const tip = center + 0.5;
     const trimmed = !upperTriangleOnly() && options.singleMiddleRow;
-    const lowerCut = trimmed && half === "lower" ? 0.5 : 0;
+    // In Draft 2 both outlines meet at the center of the shared row.
+    const lowerCut = !draftTwo && trimmed && half === "lower" ? 0.5 : 0;
     const middle = top + depth - (trimmed ? 0.5 : 0) + lowerCut;
     const radius = depth - 0.5 - lowerCut;
     const left = [tip - radius, middle], right = [tip + radius, middle];
