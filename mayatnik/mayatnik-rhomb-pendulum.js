@@ -3876,58 +3876,59 @@
   // Ownership is independent of RGB, so equal palette colors remain separate layers.
   const baseBitRank = 10;
 
-  function putPaintPixel(output, priority, index, ink, rank, bit = -1) {
+  function putPaintPixel(output, priority, index, ink, rank) {
     // Zero means unowned, including when the search uses the highest rank 0.
     if (priority[index] && priority[index] < rank + 1) return;
     output[index] = ink;
     priority[index] = rank + 1;
-    if (paintBitTarget?.output === output && bit >= 0) paintBitTarget.bits[index] = bit;
   }
 
   function paintCell(output, priority, index, row, displayed, col, bit, color, {holeInk, fillInk, fillOnly, areaInk}, live = true) {
+    // Visibility and coloring do not change the operands sampled by XR2/XNR2.
+    if (paintBitTarget?.output === output) paintBitTarget.bits[index] = bit;
     const cell = row * field.W + col;
     if (live && sequenceSearch?.has(field, frame, cell)) {
-      putPaintPixel(output, priority, index, sequenceInks[bit + (sequenceSearch.selected(cell) ? 2 : 0)], 0, bit);
+      putPaintPixel(output, priority, index, sequenceInks[bit + (sequenceSearch.selected(cell) ? 2 : 0)], 0);
       return;
     }
     const apex = live && options.apexPaint && apexWave?.find(wave => wave.cells.has(cell));
     if (apex) {
       // Sources are ordered top to bottom, then left to right; the first wins overlaps.
-      putPaintPixel(output, priority, index, screenInk(apexPaintInks[apex.color], true), 0, bit);
+      putPaintPixel(output, priority, index, screenInk(apexPaintInks[apex.color], true), 0);
       return;
     }
     const hole = holeInk?.(row, displayed, bit);
     if (hole) {
-      putPaintPixel(output, priority, index, screenInk(hole, true), 1, bit);
+      putPaintPixel(output, priority, index, screenInk(hole, true), 1);
       return;
     }
     const repeat = live && options.markRepeats ? repeatTone(row, col) : 0;
     if (repeat) {
-      putPaintPixel(output, priority, index, screenInk(colorWords[bit + repeat], true), 1, bit);
+      putPaintPixel(output, priority, index, screenInk(colorWords[bit + repeat], true), 1);
       return;
     }
     if (color >= 2 && color !== adjacentPattern) {
-      putPaintPixel(output, priority, index, screenInk(colorWords[bitColor(bit, row, col, color)], true), 2, bit);
+      putPaintPixel(output, priority, index, screenInk(colorWords[bitColor(bit, row, col, color)], true), 2);
       return;
     }
     const ink = fillInk?.(row, displayed, bit);
     if (ink) {
-      putPaintPixel(output, priority, index, screenInk(ink, true), 6, bit);
+      putPaintPixel(output, priority, index, screenInk(ink, true), 6);
       return;
     }
     if (color === adjacentPattern) {
       const area = !fillOnly && areaInk?.(row, displayed);
-      putPaintPixel(output, priority, index, area ? screenInk(area, true) : screenInk(colorWords[14], true), area ? 8 : 9, bit);
+      putPaintPixel(output, priority, index, area ? screenInk(area, true) : screenInk(colorWords[14], true), area ? 8 : 9);
       return;
     }
     if (fillOnly) return;
     if (color >= 0) {
-      putPaintPixel(output, priority, index, screenInk(colorWords[bitColor(bit, row, col, color)], true), 7, bit);
+      putPaintPixel(output, priority, index, screenInk(colorWords[bitColor(bit, row, col, color)], true), 7);
       return;
     }
     const regionInk = areaInk?.(row, displayed);
-    if (regionInk) putPaintPixel(output, priority, index, screenInk(regionInk, true), 8, bit);
-    else if (!onlyPatternCells()) putPaintPixel(output, priority, index, screenInk(colorWords[bit], false, bit), baseBitRank, bit);
+    if (regionInk) putPaintPixel(output, priority, index, screenInk(regionInk, true), 8);
+    else if (!onlyPatternCells()) putPaintPixel(output, priority, index, screenInk(colorWords[bit], false, bit), baseBitRank);
   }
 
   function prepareCellPaint(marks, regionShade, includeEmptyLayers = true) {
@@ -6265,7 +6266,7 @@
         const bit = south ? (east ? se : sw) : (east ? ne : nw);
         if (bit >= 0) {
           const shade = shadeAt(r + Number(south), c + Number(east), bit);
-          putPaintPixel(output, priority, py * width + px, screenInk(diagonalColors[2 - shade], true), 4, bit);
+          putPaintPixel(output, priority, py * width + px, screenInk(diagonalColors[2 - shade], true), 4);
         }
       }
     }
@@ -6503,8 +6504,9 @@
     const single=options.cornerRhombs && singleCornerRhomb();
     const wholeSingle=single && geometry.wholeSingle;
     const wholeField=wholeSingle || geometry.wholePair || geometry.cornersStudy;
-    const mixed=rhombBlendActive(),inputBits=mixed ? paintBitPlanes.get(source) ?? paintBitPlanes.get(output) : null;
-    let sourceBits=null;
+    const mixed = rhombBlendActive();
+    const inputBits = mixed ? paintBitPlanes.get(source) ?? paintBitPlanes.get(output) : null;
+    const inputRanks = mixed ? paintPriorities.get(source) ?? paintPriorities.get(output) : null;
     if(native && options.cornerGrid && !options.cornerRhombs) {
       return window.MayatnikRhombCornerPhases.compose(output,width,height,source,width,height,-x,-y,true);
     }
@@ -6522,22 +6524,40 @@
       cornerSourceSamples=createFlatSamples(sw,true);
     }
     const sourceFits=left+x>=0 && top+y>=0 && right+x<=width && bottom+y<=height;
-    if(native && !geometry.wholePair && sourceFits && (!mixed || inputBits)) {
+    if(native && !geometry.wholePair && sourceFits && (!mixed || (inputBits && inputRanks))) {
+      let sourceBits, sourceRanks;
       if(mixed) {
-        sourceBits=paintBitPlanes.get(cornerSourceWords);
-        if(!sourceBits) { sourceBits=new Int8Array(sw*sh); paintBitPlanes.set(cornerSourceWords,sourceBits); }
+        sourceBits = paintBitPlanes.get(cornerSourceWords);
+        sourceRanks = paintPriorities.get(cornerSourceWords);
+        if (!sourceBits) {
+          sourceBits = new Int8Array(sw * sh);
+          paintBitPlanes.set(cornerSourceWords, sourceBits);
+        }
+        if (!sourceRanks) {
+          sourceRanks = new Uint8Array(sw * sh);
+          paintPriorities.set(cornerSourceWords, sourceRanks);
+        }
       }
       for(let row=0;row<sh;row++) {
         const at=(top+y+row)*width+left+x;
         cornerSourceWords.set(source.subarray(at,at+sw),row*sw);
-        if(sourceBits) sourceBits.set(inputBits.subarray(at,at+sw),row*sw);
+        if (mixed) {
+          sourceBits.set(inputBits.subarray(at, at + sw), row * sw);
+          sourceRanks.set(inputRanks.subarray(at, at + sw), row * sw);
+        }
       }
     } else {
       const box={left,top,right,bottom},raster=fieldRaster(-left,-top,1,box);
       paintFieldColors(raster,1,sw,sh,marks,cornerSourceWords,cornerSourceSamples);
-      if(mixed) sourceBits=paintBitPlanes.get(cornerSourceWords);
     }
-    const blend=mixed && sourceBits ? {mode:options.cornerRhombBlend,bits:sourceBits,zero:screenInk(colorWords[0],false,0),one:screenInk(colorWords[1],false,1)} : null;
+    const blend = mixed ? {
+      mode:options.cornerRhombBlend,
+      bits:paintBitPlanes.get(cornerSourceWords), ranks:paintPriorities.get(cornerSourceWords),
+      palette:[screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)],
+      baseRank:baseBitRank + 1,
+      paintOnly:onlyPatternCells() || (showContourFill && contourFillOnly),
+      invertRows:alternateRowColors || (fractalActive() && alternateFractalTiers)
+    } : null;
     const layout=geometry.cornersStudy ? "corners-down-study" :
       wholeSingle ? "rhomb-study" : single ? "single-rhomb" : options.cornerRhombs ? "rhombs" : options.cornerGrid;
     let reflected = null;
@@ -6555,7 +6575,7 @@
         const reflectedBounds = {left:reflectedLeft, top, right:reflectedLeft+sw, bottom};
         const {words, samples} = reflectedCornerRaster;
         paintFieldColors(fieldRaster(-reflectedLeft,-top,1,reflectedBounds),1,sw,sh,marks,words,samples);
-        reflected = {words, bits:mixed ? paintBitPlanes.get(words) : null};
+        reflected = {words, bits:paintBitPlanes.get(words), ranks:paintPriorities.get(words)};
       }
     }
     return window.MayatnikRhombCornerPhases.compose(output,width,height,cornerSourceWords,sw,sh,left,top,layout,blend,reflected);

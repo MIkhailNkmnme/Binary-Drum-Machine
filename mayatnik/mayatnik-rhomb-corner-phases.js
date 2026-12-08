@@ -1,4 +1,4 @@
-/* Four parity phases of a native raster; native pixels or integer enlargement, no averaging. v0.011 */
+/* Four parity phases of a native raster; native pixels or integer enlargement, no averaging. v0.012 */
 (() => {
   "use strict";
   let studyRaster, cornersDownRaster;
@@ -88,37 +88,75 @@
     const fit=Math.max(1,Math.floor(Math.min((width-(columns-1)*gap)/(columns*tileWidth),height/(2*tileHeight),single ? 1 : Infinity)));
     const w=Math.max(1,Math.floor(tileWidth*fit)),h=Math.max(1,Math.floor(tileHeight*fit));
     const startX=Math.floor((width-columns*w-(columns-1)*gap)/2),top=Math.floor((height-2*h)/2);
-    const masks=mixed ? [new Int8Array(w*2*h).fill(-1),new Int8Array(w*2*h).fill(-1)] : null;
+    if (mixed) {
+      paintRhombBlend(output, width, height, source, sourceWidth, sourceHeight, originX, originY,
+        blend, reflected, {left:startX, top, w, h, tileWidth, tileHeight});
+      return [{x:0,y:0,width,height}];
+    }
     for(let pair=Number(single);pair<2;pair++) for(let half=0;half<2;half++) {
       // Diagonals of the old 2x2: 00+11, then 10+01.
       const phaseX=half ? 1-pair : pair,phaseY=half;
       const dx=((phaseX-originX)%2+2)%2,dy=((phaseY-originY)%2+2)%2;
       const phaseSource=half && reflected ? reflected.words : source;
-      const phaseBits=half && reflected ? reflected.bits : blend?.bits;
-      const left=single || mixed ? startX : startX+pair*(w+gap);
+      const left=single ? startX : startX+pair*(w+gap);
       for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
         const sx=dx+2*Math.floor((x+.5)*tileWidth/w),sy=dy+2*Math.floor((y+.5)*tileHeight/h);
         const ink=sx<sourceWidth && sy<sourceHeight ? phaseSource[sy*sourceWidth+sx] || background : background;
         // Bottom partners rotate 180 degrees and meet the upper base directly.
         const tx=half ? left+w-1-x : left+x,ty=half ? top+2*h-1-y : top+y;
-        if (!mixed && tx>=0 && tx<width && ty>=0 && ty<height) output[ty*width+tx]=ink;
-        if(masks && sx<sourceWidth && sy<sourceHeight) {
-          const bit=phaseBits?.[sy*sourceWidth+sx];
-          masks[pair][(ty-top)*w+tx-left]=bit===0 || bit===1 ? bit : -1;
-        }
-      }
-    }
-    if(masks) {
-      const left=startX,inverse=Number(blend.mode==="xnor");
-      for(let y=0;y<2*h;y++) for(let x=0;x<w;x++) {
-        const index=y*w+x,a=masks[0][index],b=masks[1][index];
-        if(a<0 && b<0) continue;
-        const bit=Number(a===1)^Number(b===1)^inverse;
-        const tx=left+x,ty=top+y;
-        if (tx>=0 && tx<width && ty>=0 && ty<height) output[ty*width+tx]=bit ? blend.one : blend.zero;
+        if (tx>=0 && tx<width && ty>=0 && ty<height) output[ty*width+tx]=ink;
       }
     }
     return [{x:0,y:0,width,height}];
+  }
+
+  function paintedRank(ink, rank, bit, palette, baseRank) {
+    if (!ink) return Infinity;
+    if (rank > 0 && rank < baseRank) return rank;
+    return ink === palette[bit] ? Infinity : baseRank;
+  }
+
+  function paintRhombBlend(output, width, height, source, sourceWidth, sourceHeight, originX, originY,
+      blend, reflected, {left, top, w, h, tileWidth, tileHeight}) {
+    const inverse = Number(blend.mode === "xnor");
+    const palette = blend.palette ?? [blend.zero, blend.one];
+    const minX = Math.max(0, left), maxX = Math.min(width, left + w);
+    for (let y = Math.max(0, top); y < Math.min(height, top + 2 * h); y++) {
+      const row = y - top, reversed = row >= h, phase = Number(reversed);
+      const localY = reversed ? 2 * h - 1 - row : row;
+      const dx = ((phase - originX) % 2 + 2) % 2, dy = ((phase - originY) % 2 + 2) % 2;
+      const sy = dy + 2 * Math.floor((localY + .5) * tileHeight / h);
+      if (sy >= sourceHeight) continue;
+      const phaseSource = reversed && reflected ? reflected.words : source;
+      const {bits, ranks} = reversed && reflected ? reflected : blend;
+      const sourceRow = sy * sourceWidth;
+      for (let x = minX; x < maxX; x++) {
+        const column = x - left, localX = reversed ? w - 1 - column : column;
+        const sx = 2 * Math.floor((localX + .5) * tileWidth / w);
+        const ax = sx + dx, bx = sx + 1 - dx;
+        const ai = ax < sourceWidth ? sourceRow + ax : -1;
+        const bi = bx < sourceWidth ? sourceRow + bx : -1;
+        const a = bits?.[ai] ?? -1, b = bits?.[bi] ?? -1;
+        const bit = a < 0 && b < 0 ? -1 : Number(a === 1) ^ Number(b === 1) ^ inverse;
+        let ink = blend.paintOnly ? 0 : palette[bit];
+        if (ranks) {
+          const inkA = phaseSource[ai], inkB = phaseSource[bi];
+          const rankA = paintedRank(inkA, ranks[ai], a, palette, blend.baseRank);
+          const rankB = paintedRank(inkB, ranks[bi], b, palette, blend.baseRank);
+          if (Math.min(rankA, rankB) < Infinity) {
+            // Keep the existing layer order. At equal rank, prefer the color of the resulting bit.
+            const useA = rankA < rankB || (rankA === rankB && (a === bit || b !== bit));
+            const sourceBit = useA ? a : b, sourceRank = useA ? ranks[ai] : ranks[bi];
+            ink = useA ? inkA : inkB;
+            if (blend.invertRows && sourceRank === blend.baseRank && sourceBit >= 0 &&
+                ink === ((palette[sourceBit] ^ 0x00ffffff) >>> 0)) {
+              ink = (palette[bit] ^ 0x00ffffff) >>> 0;
+            }
+          }
+        }
+        if (ink) output[y * width + x] = ink;
+      }
+    }
   }
 
   function rhombStudyLayout(viewWidth, mainWidth, mainHeight) {
