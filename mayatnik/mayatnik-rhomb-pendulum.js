@@ -9824,11 +9824,12 @@
     for (const button of fieldActionButtons) {
       const [x, y, edge] = zones[button.dataset.rombFieldAction];
       const width = edge - x, height = bottom - y;
-      button.hidden = width <= 0 || height <= 0;
-      if (button.hidden) continue;
+      const zone = button.parentElement;
+      zone.hidden = width <= 0 || height <= 0;
+      if (zone.hidden) continue;
       const size = Math.round(Math.min(128, width * .75, height * .8));
-      const style = `left:${x}px;top:${y}px;width:${width}px;height:${height}px;--romb-field-action-size:${size}px`;
-      if (button.getAttribute("style") !== style) button.setAttribute("style", style);
+      const style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px;--romb-field-action-size:${size}px`;
+      if (zone.getAttribute("style") !== style) zone.setAttribute("style", style);
     }
     fieldWidthRuler.hidden = field.left < left || field.right > right || field.bottom < top || field.bottom + 16 > bottom;
     fieldHeightRuler.hidden = field.left - 43 < left || field.top < top || field.bottom > bottom;
