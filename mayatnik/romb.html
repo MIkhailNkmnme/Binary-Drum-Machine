@@ -33,7 +33,7 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=016"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=017"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=012"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=341"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=342"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -930,7 +930,7 @@
     #romb-sequence-journal-summary, #romb-sequence-journal-status { color:#d8beb0; }
     #romb-sequence-journal-error { color:#ffb6a1; overflow-wrap:anywhere; }
     .romb-draft-two #romb-sequence-journal #romb-sequence-list {
-      max-height:min(320px, 44dvh); scrollbar-width:none;
+      max-height:none; overflow-x:auto; overflow-y:hidden; scrollbar-width:none;
     }
     .romb-field-readout:not([hidden]) {
       display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:12px 24px;

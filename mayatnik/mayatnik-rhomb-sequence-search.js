@@ -97,7 +97,7 @@
     let worker = null, timer = 0, revision = 0, active = false, attempted = "", failure = "";
     const found = new Map(), hitsByFrame = new Map(), checked = new Set();
     const matched = new Set(), selected = new Set();
-    let chosen = null, focusPending = false, searchableCount = 0, awaitingPaint = false, journalScrollTop = 0;
+    let chosen = null, focusPending = false, searchableCount = 0, awaitingPaint = false, journalScrollLeft = 0;
     const frameKey = (at, round) => round + "/" + at;
     const rows = () => settings.rows || ZZ_INITIAL_ROWS;
     const progressText = () => "Найдено " + found.size + " из " + searchableCount + " за заход";
@@ -115,10 +115,10 @@
       if (!journal) return;
       const destination = inJournal ? journal : dialog;
       if (list.parentElement === destination) return;
-      if (list.parentElement === journal) journalScrollTop = list.scrollTop;
+      if (list.parentElement === journal) journalScrollLeft = list.scrollLeft;
       destination.append(list);
       list.setAttribute("aria-labelledby", inJournal ? "romb-sequence-journal-title" : "romb-sequence-title");
-      if (inJournal) list.scrollTop = journalScrollTop;
+      if (inJournal) list.scrollLeft = journalScrollLeft;
     }
 
     function showJournalProgress() {
@@ -180,7 +180,7 @@
       found.clear(); hitsByFrame.clear(); checked.clear();
       matched.clear(); selected.clear(); chosen = null; focusPending = false;
       list.replaceChildren();
-      journalScrollTop = 0;
+      journalScrollLeft = 0;
       setSummary("Находок нет");
       sync();
     }
