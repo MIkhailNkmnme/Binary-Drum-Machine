@@ -26,8 +26,8 @@
   const fieldActionButtons = fieldActions?.querySelectorAll("button") ?? [];
   const fieldWidthRuler = fieldActions?.querySelector("#romb-field-width");
   const fieldHeightRuler = fieldActions?.querySelector("#romb-field-height");
-  const vertexMeasureLines = new Map();
-  let measurePointer, highlightedMeasure;
+  const dimensionLines = new Map();
+  let fieldDimensions, measurePointer, highlightedMeasure;
   let draftZoomBounds, transportStepTimer;
   const assemblyGroup = byId("romb-assembly-group");
   const fourPendulums = window.MayatnikFourPendulums;
@@ -5804,7 +5804,7 @@
       vertexMeasures.setAttribute("hidden", "");
       vertexReadout.hidden = true;
       measuredVertexBounds = null;
-      vertexMeasureLines.clear();
+      for (const group of vertexRulers) dimensionLines.delete(group);
       highlightMeasureLine();
     }
   }
@@ -9794,7 +9794,7 @@
     const prefix = error > 1e-8 ? "≈" : "";
     if (!remainder) return prefix + formatter.format(whole);
     const mixed = whole ? formatter.format(whole) + " " : "";
-    return prefix + mixed + remainder + "\\" + denominator;
+    return prefix + mixed + remainder + "/" + denominator;
   }
 
   function highlightMeasureLine() {
@@ -9810,22 +9810,102 @@
         distance = offset;
         closest = ruler;
       };
-      if (!vertexMeasures.hasAttribute("hidden")) {
-        for (const [ruler, line] of vertexMeasureLines) check(ruler, ...line);
-      }
-      if (!fieldActions.hidden && !fieldWidthRuler.hidden) {
-        const {left, top, right} = fieldWidthRuler.getBoundingClientRect();
-        check(fieldWidthRuler, left, top, right, top);
-      }
-      if (!fieldActions.hidden && !fieldHeightRuler.hidden) {
-        const {top, right, bottom} = fieldHeightRuler.getBoundingClientRect();
-        check(fieldHeightRuler, right, top, right, bottom);
-      }
+      for (const [ruler, line] of dimensionLines) check(ruler, ...line);
     }
     if (closest === highlightedMeasure) return;
     highlightedMeasure?.removeAttribute("data-romb-measure-hover");
     highlightedMeasure = closest;
     highlightedMeasure?.setAttribute("data-romb-measure-hover", "");
+  }
+
+  function paintDimensionRulers(rulers, corners, viewport, rotation = 0) {
+    const angle = rotation * Math.PI / 180;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const axes = [
+      {tangent:[cos, sin], normal:[-sin, cos], textAngle:rotation, textOffset:-10},
+      {tangent:[-sin, cos], normal:[cos, sin], textAngle:rotation ? rotation + 90 : -90, textOffset:rotation ? 10 : -10}
+    ];
+    const dot = ([x, y], [u, v]) => x * u + y * v;
+    const unique = new Map();
+    // The overall dimension takes precedence when the same two levels are already measured.
+    for (const ruler of rulers) {
+      ruler.group.setAttribute("hidden", "");
+      dimensionLines.delete(ruler.group);
+      const {tangent} = axes[ruler.axis];
+      const ends = ruler.anchors.map(point => dot(point, tangent)).sort((a, b) => a - b);
+      if (ends[1] - ends[0] < 1e-6) continue;
+      unique.set([ruler.axis, ...ends.map(end => Math.round(end * 1000))].join("/"), {...ruler, ends});
+    }
+    const ordered = [...unique.values()].sort((a,b) => (a.ends[1] - a.ends[0]) - (b.ends[1] - b.ends[0]));
+    const lanes = [[[], []], [[], []]];
+    for (const ruler of ordered) {
+      const {axis, ends:[from, to], anchors, label, group} = ruler;
+      const {tangent, normal, textAngle, textOffset} = axes[axis];
+      const point = (along, across) => [along * tangent[0] + across * normal[0], along * tangent[1] + across * normal[1]];
+      const outer = corners.map(point => dot(point, normal));
+      const edges = [Math.min(...outer), Math.max(...outer)];
+      const middle = (from + to) / 2;
+      const short = to - from < 14;
+      const lineFrom = from - (short ? 8 : 0), lineTo = to + (short ? 8 : 0);
+      const halfText = label.length * 4.5 + 3;
+      const halfX = Math.abs(tangent[0]) * halfText + Math.abs(tangent[1]) * 8;
+      const halfY = Math.abs(tangent[1]) * halfText + Math.abs(tangent[0]) * 8;
+      const mins = [viewport.left + halfX, viewport.top + halfY];
+      const maxs = [viewport.right - halfX, viewport.bottom - halfY];
+      if (mins.some((min, i) => min > maxs[i])) continue;
+      const preferred = ruler.preferred || (dot(anchors[0], normal) <= (edges[0] + edges[1]) / 2 ? -1 : 1);
+      let placement;
+      for (const side of [preferred, -preferred]) {
+        const sideLanes = lanes[axis][Number(side > 0)];
+        for (let lane = 0; lane <= sideLanes.length; lane++) {
+          const station = edges[Number(side > 0)] + side * (20 + lane * 19);
+          const labelBase = point(0, station + textOffset);
+          let first = from, last = to;
+          for (let i = 0; i < 2; i++) {
+            const component = tangent[i];
+            if (Math.abs(component) < 1e-7) {
+              if (labelBase[i] < mins[i] || labelBase[i] > maxs[i]) last = -Infinity;
+              continue;
+            }
+            const a = (mins[i] - labelBase[i]) / component, b = (maxs[i] - labelBase[i]) / component;
+            first = Math.max(first, Math.min(a,b));
+            last = Math.min(last, Math.max(a,b));
+          }
+          if (first > last) continue;
+          const along = clamp(middle, first, last);
+          const start = Math.min(lineFrom, along - halfText) - 3, end = Math.max(lineTo, along + halfText) + 3;
+          const ranges = sideLanes[lane] ?? [];
+          if (ranges.some(([a, b]) => start < b && end > a)) continue;
+          sideLanes[lane] = ranges;
+          ranges.push([start, end]);
+          placement = {side, station, along};
+          break;
+        }
+        if (placement) break;
+      }
+      if (!placement) continue;
+      const {side, station, along} = placement;
+      const start = point(lineFrom, station), end = point(lineTo, station);
+      const arrow = (tip, direction) => {
+        const base = tip + direction * 6;
+        return `M${point(tip, station)}L${point(base, station - 1.7)}L${point(base, station + 1.7)}Z`;
+      };
+      group.firstElementChild.setAttribute("d", `M${start}L${end}${arrow(from, short ? -1 : 1)}${arrow(to, short ? 1 : -1)}`);
+      const extension = anchors.map(anchor => `M${anchor}L${point(dot(anchor, tangent), station + side * 5)}`).join("");
+      group.children[1].setAttribute("d", extension);
+      const [x, y] = point(along, station + textOffset);
+      const text = group.lastElementChild;
+      text.setAttribute("x", x);
+      text.setAttribute("y", y);
+      text.setAttribute("transform", `rotate(${textAngle} ${x} ${y})`);
+      if (text.textContent !== label) text.textContent = label;
+      group.removeAttribute("hidden");
+      dimensionLines.set(group, [...start, ...end]);
+    }
+  }
+
+  function dimensionCorners({left, top, right, bottom}) {
+    return [[left, top], [right, top], [right, bottom], [left, bottom]];
   }
 
   function paintVertexMeasurements(camera, rect) {
@@ -9839,7 +9919,10 @@
     const hasMeasures = !!(upper || lower);
     vertexMeasures.toggleAttribute("hidden", !hasMeasures);
     vertexReadout.hidden = !hasMeasures;
-    vertexMeasureLines.clear();
+    for (const group of vertexRulers) {
+      dimensionLines.delete(group);
+      group.setAttribute("hidden", "");
+    }
     if (!hasMeasures) {
       highlightMeasureLine();
       return;
@@ -9877,106 +9960,43 @@
       if (value && row.lastElementChild.textContent !== value) row.lastElementChild.textContent = value;
     });
 
-    const cellsPerPixel = camera.width / (rect.width * camera.scale);
-    // Construct both the ruler and its end guides along cell axes before applying screen rotation.
-    function measure(first, last, axis, offset, side) {
-      const cross = 1 - axis;
-      const station = (first[cross] + last[cross]) / 2 + offset * cellsPerPixel;
-      const [from,to] = [first,last].map(point => {
-        const endpoint = [...point];
-        endpoint[cross] = station;
-        return project(endpoint);
-      });
-      return {from, to, anchors:[first,last].map(project), axis, side,
-        label:format(Math.abs(first[axis] - last[axis]))};
-    }
-    // Reserve rows for vertical labels before placing horizontal labels.
-    const rulers = [
-      upper && measure([upper.upper[0],center[1]], upper.upper, 1, -14, upper.side),
-      lower && measure([lower.lower[0],center[1]], lower.lower, 1, 14, lower.side),
-      pair && measure(upper.upper, lower.lower, 1, 28),
-      upper && measure([upper.left[0],upper.top], [upper.left[0],upper.bottom], 1, -12, upper.side),
-      lower && lower !== upper && measure([lower.right[0],lower.top], [lower.right[0],lower.bottom], 1, 12, lower.side),
-      upper && measure([center[0],upper.top], upper.upper, 0, -14, upper.side),
-      lower && measure([center[0],lower.bottom], lower.lower, 0, 14, lower.side),
-      pair && measure(upper.upper, lower.lower, 0, 0),
-      distinct && measure(upper.left, lower.left, 0, -14),
-      distinct && measure(upper.right, lower.right, 0, 14)
-    ];
-    const labelRows = [], width = document.documentElement.clientWidth;
-    const dock = play.getBoundingClientRect();
-    const bottom = dock.width ? Math.min(innerHeight, dock.top) : innerHeight;
-    const fieldRect = fieldScreenRect(rect, camera.x, camera.y, camera.width, camera.height, camera.scale, fieldBounds);
-    if (!fieldActions.hidden) {
-      for (const ruler of [fieldWidthRuler, fieldHeightRuler]) {
-        if (ruler.hidden) continue;
-        const {top, height} = ruler.firstElementChild.getBoundingClientRect();
-        labelRows.push(top + height / 2);
-      }
-    }
-
-    function placeLabel(midX, midY, halfWidth, axis) {
-      const minX = halfWidth + 4, maxX = width - minX;
-      const minY = 10, maxY = bottom - 10;
-      const nearX = clamp(midX, minX, maxX), nearY = clamp(midY, minY, maxY);
-      const horizontal = axis === 0;
-      const edges = horizontal ? [
-        {x:nearX, y:Math.min(maxY, fieldRect.top - 15), sign:1},
-        {x:nearX, y:Math.max(minY, fieldRect.bottom + 15), sign:-1}
-      ] : [
-        {x:fieldRect.left - halfWidth - 10, y:nearY, sign:1},
-        {x:fieldRect.right + halfWidth + 10, y:nearY, sign:-1}
-      ];
-      const rowSpacing = 18, extraRows = rulers.length + 2;
-      let nearest = null, nearestDistance = Infinity;
-      for (const {x, y:edgeY, sign} of edges) {
-        for (let step = horizontal ? 0 : -extraRows; step <= extraRows; step++) {
-          const y = edgeY + step * rowSpacing * (horizontal ? -sign : 1);
-          if (x < minX || x > maxX || y < minY || y > maxY ||
-              labelRows.some(row => Math.abs(y - row) < rowSpacing)) continue;
-          const distance = Math.hypot(x - midX, y - midY);
-          if (distance >= nearestDistance) continue;
-          nearestDistance = distance;
-          nearest = {x, y, sign};
-        }
-      }
-      return nearest;
-    }
-
-    rulers.forEach((ruler, index) => {
-      const group = vertexRulers[index];
-      group.toggleAttribute("hidden", !ruler);
-      if (!ruler) return;
-      if (ruler.side !== undefined) group.dataset.side = ruler.side;
-      const {from:[x1,y1], to:[x2,y2]} = ruler;
-      const dx = x2 - x1, dy = y2 - y1, length = Math.hypot(dx, dy);
-      const nx = length ? -dy / length : options.square ? Math.SQRT1_2 : ruler.axis;
-      const ny = length ? dx / length : options.square ? (1 - 2 * ruler.axis) * Math.SQRT1_2 : 1 - ruler.axis;
-      const tick = (x,y) => `M${x - 3 * nx} ${y - 3 * ny}l${6 * nx} ${6 * ny}`;
-      const line = length >= 4
-        ? `M${x1} ${y1}L${x2} ${y2}${tick(x1,y1)}${tick(x2,y2)}`
-        : tick(x1,y1);
-      vertexMeasureLines.set(group, length >= 4 ? [x1,y1,x2,y2]
-        : [x1 - 3 * nx, y1 - 3 * ny, x1 + 3 * nx, y1 + 3 * ny]);
-      const extension = ruler.anchors.map(([x,y], index) =>
-        index ? `M${x} ${y}L${x2} ${y2}` : `M${x} ${y}L${x1} ${y1}`).join("");
-      group.firstElementChild.setAttribute("d", line + extension);
-      const link = group.children[1], text = group.lastElementChild;
-      const midX = (x1 + x2) / 2, midY = (y1 + y2) / 2, halfWidth = ruler.label.length * 3.5 + 4;
-      const label = placeLabel(midX, midY, halfWidth, ruler.axis);
-      text.toggleAttribute("hidden", !label);
-      if (!label) {
-        link.removeAttribute("d");
-        return;
-      }
-      const {x,y,sign} = label;
-      const connect = ruler.axis === 0 ? `V${y + sign * 9}H${x}` : `H${x + sign * halfWidth}V${y}`;
-      link.setAttribute("d", `M${midX} ${midY}${connect}`);
-      labelRows.push(y);
-      text.setAttribute("x", x);
-      text.setAttribute("y", y);
-      if (text.textContent !== ruler.label) text.textContent = ruler.label;
+    const ruler = (first, last, axis, preferred, side) => ({
+      anchors:[project(first), project(last)], axis, preferred, side,
+      label:format(Math.abs(first[axis] - last[axis]))
     });
+    const rulers = [
+      upper && ruler(center, upper.upper, 1, -1, upper.side),
+      lower && ruler(center, lower.lower, 1, 1, lower.side),
+      pair && ruler(upper.upper, lower.lower, 1, 1),
+      upper && ruler(upper.upper, upper.lower ?? upper.left, 1, -1, upper.side),
+      lower && lower !== upper && ruler(lower.upper ?? lower.right, lower.lower, 1, 1, lower.side),
+      upper && ruler(center, upper.upper, 0, -1, upper.side),
+      lower && ruler(center, lower.lower, 0, 1, lower.side),
+      pair && ruler(upper.upper, lower.lower, 0, 0),
+      distinct && ruler(upper.left, lower.left, 0, -1),
+      distinct && ruler(upper.right, lower.right, 0, 1)
+    ];
+    const dock = play.getBoundingClientRect();
+    const viewport = {left:4, right:document.documentElement.clientWidth - 4,
+      top:4, bottom:(dock.width ? Math.min(innerHeight, dock.top) : innerHeight) - 4};
+    const planned = [];
+    rulers.forEach((ruler, index) => {
+      if (!ruler) return;
+      const group = vertexRulers[index];
+      if (ruler.side !== undefined) group.dataset.side = ruler.side;
+      planned.push({...ruler, group});
+    });
+    const fieldRect = fieldScreenRect(rect, camera.x, camera.y, camera.width, camera.height, camera.scale, fieldBounds);
+    let corners = dimensionCorners(fieldRect);
+    if (options.square) {
+      const {start, end} = fieldColumns();
+      const top = fieldBounds.left * Math.SQRT2 - start;
+      const bottom = fieldBounds.right * Math.SQRT2 - end;
+      corners = dimensionCorners({left:start, top, right:end, bottom}).map(project);
+    } else if (fieldDimensions) {
+      planned.push(...fieldDimensions);
+    }
+    paintDimensionRulers(planned, corners, viewport, options.square ? -45 : 0);
     highlightMeasureLine();
   }
 
@@ -9986,6 +10006,9 @@
     const top = Math.max(0, rect.top), bottom = Math.min(rect.bottom, innerHeight, dock?.height ? dock.top : innerHeight);
     if (!field || right <= left || bottom <= top) {
       draftZoomBounds = null;
+      fieldDimensions = null;
+      dimensionLines.delete(fieldWidthRuler);
+      dimensionLines.delete(fieldHeightRuler);
       fieldActions.hidden = true;
       fieldStage.removeAttribute("data-romb-field-actions");
       if (vertexMeasures.hasAttribute("hidden")) highlightMeasureLine();
@@ -10011,22 +10034,15 @@
       const style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px;--romb-field-action-size:${size}px`;
       if (zone.getAttribute("style") !== style) zone.setAttribute("style", style);
     }
-    fieldWidthRuler.hidden = field.left < left || field.right > right || field.bottom < top || field.bottom + 16 > bottom;
-    fieldHeightRuler.hidden = field.left - 43 < left || field.top < top || field.bottom > bottom;
-    if (!fieldWidthRuler.hidden) {
-      positionFieldRuler(fieldWidthRuler, from, field.bottom + 10, "width", to - from, dimensions.right - dimensions.left);
-    }
-    if (!fieldHeightRuler.hidden) {
-      positionFieldRuler(fieldHeightRuler, field.left - 43, field.top, "height", field.bottom - field.top, dimensions.bottom - dimensions.top);
-    }
+    const corners = dimensionCorners(field);
+    fieldDimensions = [
+      {group:fieldWidthRuler, axis:0, preferred:1, anchors:[corners[3], corners[2]],
+        label:formatter.format(Math.round(dimensions.right - dimensions.left))},
+      {group:fieldHeightRuler, axis:1, preferred:-1, anchors:[corners[0], corners[3]],
+        label:formatter.format(Math.round(dimensions.bottom - dimensions.top))}
+    ];
+    paintDimensionRulers(fieldDimensions, corners, {left:left + 4, right:right - 4, top:top + 4, bottom:bottom - 4});
     if (vertexMeasures.hasAttribute("hidden")) highlightMeasureLine();
-  }
-
-  function positionFieldRuler(ruler, x, y, property, length, size) {
-    const style = `left:${Math.round(x)}px;top:${Math.round(y)}px;${property}:${Math.round(length)}px`;
-    if (ruler.getAttribute("style") !== style) ruler.setAttribute("style", style);
-    const label = formatter.format(Math.round(size));
-    if (ruler.firstElementChild.textContent !== label) ruler.firstElementChild.textContent = label;
   }
 
   function updateCenterScrollBand() {

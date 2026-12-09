@@ -53,8 +53,12 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=345"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=346"></script>
   <style>
+    @font-face {
+      font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
+      font-style:normal; font-weight:400; font-display:swap;
+    }
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
     .romb-sequence-dialog p { max-width:65ch; font-size:16px; }
@@ -882,46 +886,27 @@
     #romb-field-axis[hidden] { display:none; }
     #romb-field-axis path { fill:none; stroke:#b5dce5; stroke-width:1; stroke-dasharray:3 5; opacity:.7; }
     #romb-field-axis .romb-axis-inside { opacity:.4; }
-    #romb-vertex-measures { position:fixed; inset:0; width:100vw; height:100dvh; z-index:3; pointer-events:none; }
-    #romb-vertex-measures [hidden], #romb-vertex-measures[hidden] { display:none; }
-    #romb-vertex-measures g { color:#d4eff0; }
-    #romb-vertex-measures [data-side="0"] { color:#ffe19b; }
-    #romb-vertex-measures [data-side="1"] { color:#a4e9ff; }
-    #romb-vertex-measures path { fill:none; stroke:currentColor; stroke-width:1; opacity:.8; }
-    #romb-vertex-measures text {
+    .romb-dimension-layer { position:fixed; inset:0; width:100vw; height:100dvh; z-index:3; pointer-events:none; }
+    .romb-dimension-layer [hidden], .romb-dimension-layer[hidden] { display:none; }
+    .romb-dimension-layer g { color:#d4eff0; }
+    .romb-dimension-layer [data-side="0"] { color:#ffe19b; }
+    .romb-dimension-layer [data-side="1"] { color:#a4e9ff; }
+    .romb-dimension-layer path { fill:none; stroke:currentColor; stroke-width:1; opacity:.82; }
+    .romb-dimension-layer path:first-child { fill:currentColor; }
+    .romb-dimension-layer .romb-measure-extension { opacity:.48; }
+    .romb-dimension-layer text {
       fill:currentColor; stroke:#0c2430; stroke-width:5; paint-order:stroke; stroke-linejoin:round;
-      font:11px monospace; text-anchor:middle; dominant-baseline:central;
+      font:14px "OpenGost Type B", sans-serif; font-style:oblique 15deg;
+      text-anchor:middle; dominant-baseline:central;
       pointer-events:all; pointer-events:bounding-box; cursor:default;
     }
-    #romb-vertex-measures g:is([data-romb-measure-hover], :has(> text:hover)) > path:first-child {
+    .romb-dimension-layer g:is([data-romb-measure-hover], :has(> text:hover)) > path:first-child {
       opacity:1; stroke-width:2; filter:drop-shadow(0 0 3px currentColor);
     }
-    #romb-vertex-measures .romb-measure-link { opacity:0; stroke-dasharray:3 5; }
-    #romb-vertex-measures g:is([data-romb-measure-hover], :has(> text:hover)) > .romb-measure-link { opacity:.65; }
-    #romb-vertex-measures g:is([data-romb-measure-hover], :has(> text:hover)) > text {
+    .romb-dimension-layer g:is([data-romb-measure-hover], :has(> text:hover)) > .romb-measure-extension { opacity:.82; }
+    .romb-dimension-layer g:is([data-romb-measure-hover], :has(> text:hover)) > text {
       fill:#fff; stroke:#244b59; filter:drop-shadow(0 0 3px currentColor);
     }
-    .romb-field-ruler {
-      position:fixed; z-index:3; color:#9bc9d3; pointer-events:none; font:12px/1 monospace;
-    }
-    .romb-field-ruler::before,.romb-field-ruler::after {
-      content:""; position:absolute; box-sizing:border-box; width:7px; height:7px;
-      border:solid currentColor; border-width:1px 0 0 1px;
-    }
-    .romb-field-ruler span {
-      position:absolute; padding:2px 3px; color:#d4eff0; background:#0c2430; white-space:nowrap;
-      pointer-events:auto; cursor:default;
-    }
-    .romb-field-ruler:is([data-romb-measure-hover], :has(> span:hover)) { color:#a4f1ff; filter:drop-shadow(0 0 3px currentColor); }
-    .romb-field-ruler:is([data-romb-measure-hover], :has(> span:hover)) > span { color:#fff; background:#244b59; }
-    .romb-field-width { border-top:1px solid; }
-    .romb-field-width::before { left:1px; top:-4px; rotate:-45deg; }
-    .romb-field-width::after { right:1px; top:-4px; rotate:135deg; }
-    .romb-field-width span { left:50%; top:-1px; translate:-50% -50%; }
-    .romb-field-height { border-right:1px solid; width:36px; }
-    .romb-field-height::before { top:1px; right:-4px; rotate:45deg; }
-    .romb-field-height::after { bottom:1px; right:-4px; rotate:225deg; }
-    .romb-field-height span { right:4px; top:50%; translate:0 -50%; }
     :is(.romb-sequence-journal, .romb-field-readout):not([hidden]) {
       box-sizing:border-box; width:min(760px,calc(100% - 32px)); margin:8px auto 0;
       padding:10px 12px; border:1px solid;
@@ -3430,12 +3415,12 @@
         <svg id="romb-field-axis" aria-hidden="true" hidden>
           <path/><path class="romb-axis-inside"/><path/><path class="romb-axis-inside"/>
         </svg>
-        <svg id="romb-vertex-measures" aria-hidden="true" hidden>
-          <g><path/><path class="romb-measure-link"/><text/></g><g><path/><path class="romb-measure-link"/><text/></g>
-          <g><path/><path class="romb-measure-link"/><text/></g><g><path/><path class="romb-measure-link"/><text/></g>
-          <g><path/><path class="romb-measure-link"/><text/></g><g><path/><path class="romb-measure-link"/><text/></g>
-          <g><path/><path class="romb-measure-link"/><text/></g><g><path/><path class="romb-measure-link"/><text/></g>
-          <g><path/><path class="romb-measure-link"/><text/></g><g><path/><path class="romb-measure-link"/><text/></g>
+        <svg id="romb-vertex-measures" class="romb-dimension-layer" aria-hidden="true" hidden>
+          <g><path/><path class="romb-measure-extension"/><text/></g><g><path/><path class="romb-measure-extension"/><text/></g>
+          <g><path/><path class="romb-measure-extension"/><text/></g><g><path/><path class="romb-measure-extension"/><text/></g>
+          <g><path/><path class="romb-measure-extension"/><text/></g><g><path/><path class="romb-measure-extension"/><text/></g>
+          <g><path/><path class="romb-measure-extension"/><text/></g><g><path/><path class="romb-measure-extension"/><text/></g>
+          <g><path/><path class="romb-measure-extension"/><text/></g><g><path/><path class="romb-measure-extension"/><text/></g>
         </svg>
         <div id="romb-field-actions" role="group" aria-label="Управление кадрами вокруг поля" hidden>
           <div class="romb-field-action-zone">
@@ -3450,8 +3435,10 @@
             <button type="button" class="romb-field-action" data-romb-field-action="play" aria-label="Пуск" aria-pressed="false"></button>
             <span class="romb-field-shade" aria-hidden="true"></span>
           </div>
-          <div id="romb-field-width" class="romb-field-ruler romb-field-width" aria-hidden="true" hidden><span></span></div>
-          <div id="romb-field-height" class="romb-field-ruler romb-field-height" aria-hidden="true" hidden><span></span></div>
+          <svg class="romb-dimension-layer" aria-hidden="true">
+            <g id="romb-field-width" hidden><path/><path class="romb-measure-extension"/><text/></g>
+            <g id="romb-field-height" hidden><path/><path class="romb-measure-extension"/><text/></g>
+          </svg>
         </div>
         <div id="romb-overview" hidden>
           <div id="romb-overview-map">
