@@ -6619,11 +6619,12 @@
     const square = options.square, diagonal = Math.SQRT1_2;
     const glyphPixel = Math.floor(scale / 7);
     const reach = scale * (square ? Math.SQRT2 : 1) / 4;
+    const innerReach = reach / 2;
 
     for (let row = firstRow; row < lastRow; row++) {
       for (let column = firstColumn; column < lastColumn; column++) {
         const bit = val[row * W + sourceColumn(column + origin, W)];
-        if (bit < 0 || (showBitCenters && bit !== 1)) continue;
+        if (bit < 0) continue;
         const centerX = x + scale * (square ? (column + row + 1) * diagonal : column + 0.5);
         const centerY = y + scale * (square ? (row - column) * diagonal : row + 0.5);
         let px = Math.floor(centerX), py = Math.floor(centerY);
@@ -6637,11 +6638,24 @@
           const ink = targetWords[py * width + px] ^ 0x00ffffff;
           const first = Math.max(0, Math.ceil(centerY - reach - 0.5));
           const end = Math.min(height, Math.ceil(centerY + reach - 0.5));
+          const innerTop = Math.ceil(centerY - innerReach - 0.5);
+          const innerBottom = Math.ceil(centerY + innerReach - 0.5);
           for (let gy = first; gy < end; gy++) {
-            const halfWidth = square ? reach - Math.abs(gy + 0.5 - centerY) : reach;
+            const distance = square ? Math.abs(gy + 0.5 - centerY) : 0;
+            const halfWidth = reach - distance;
             const left = Math.max(0, Math.ceil(centerX - halfWidth - 0.5));
             const right = Math.min(width, Math.ceil(centerX + halfWidth - 0.5));
-            if (left < right) targetWords.fill(ink, gy * width + left, gy * width + right);
+            if (left >= right) continue;
+            const rowStart = gy * width;
+            if (bit === 1 || gy < innerTop || gy >= innerBottom) {
+              targetWords.fill(ink, rowStart + left, rowStart + right);
+              continue;
+            }
+            const innerHalfWidth = Math.max(0, innerReach - distance);
+            const innerLeft = clamp(Math.ceil(centerX - innerHalfWidth - 0.5), left, right);
+            const innerRight = clamp(Math.ceil(centerX + innerHalfWidth - 0.5), left, right);
+            targetWords.fill(ink, rowStart + left, rowStart + innerLeft);
+            targetWords.fill(ink, rowStart + innerRight, rowStart + right);
           }
           continue;
         }
