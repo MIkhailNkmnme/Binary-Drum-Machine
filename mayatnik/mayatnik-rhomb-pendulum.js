@@ -84,6 +84,8 @@
   const overviewButton = byId("romb-overview-toggle");
   const bitDigitsButton = byId("romb-bit-digits");
   const bitCentersButton = draftTwo ? byId("romb-bit-centers") : null;
+  const bitGridButton = draftTwo ? byId("romb-bit-grid") : null;
+  let openBitMarkShortcuts;
   const bitPalette = [byId("romb-bit-zero"), byId("romb-bit-one")];
   const bitPaletteDefaults = bitPalette.map(input => input.value);
   const bitPaletteGroup = byId("romb-bit-palette");
@@ -395,6 +397,8 @@
   const shareCodeLimit = 400000;
   const formatter = new Intl.NumberFormat("ru", {maximumFractionDigits: 2});
   const digitMinScale = 8;
+  const bitCenterHoleSide = 1 / 4;
+  const bitGridMinScale = 4 / bitCenterHoleSide;
   const contourMinScale = 2;
   const digitRows = [
     [0b111, 0b101, 0b101, 0b101, 0b111],
@@ -459,7 +463,7 @@
   let fieldReadoutColors, fieldReadoutVisible = false;
   let showStatistics = false, statisticsState, statisticsPaintRevision = 0;
   const bitShareFormat = new Intl.NumberFormat("ru", {style:"percent", maximumFractionDigits:1});
-  let showBitDigits = false, showBitCenters = false;
+  let showBitDigits = false, showBitCenters = false, showBitGrid = false;
   let showBitContours = false, showCellContours = false, showContourFill = false;
   let contourFillOnly = false, contourPaletteOpen = false, contourPaletteInks;
   let cellContourBits = 0b11, contourFillBits = 0b11, contourFillColors = 0b1111;
@@ -877,6 +881,7 @@
     options.showFrameInfo = showStatistics;
     showBitCenters = draftTwo && saved.showBitCenters === true;
     showBitDigits = !showBitCenters && saved.showBitDigits === true;
+    showBitGrid = draftTwo && saved.showBitGrid === true;
     showDiagonalFill = saved.showDiagonalFill === true;
     showBitContours = saved.showBitContours === true;
     showContourFill = saved.showContourFill === true;
@@ -929,7 +934,7 @@
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
-      showOverview, showStatistics, showBitDigits, showBitCenters, showBitContours, showCellContours, showContourFill, showRhombCopies,
+      showOverview, showStatistics, showBitDigits, showBitCenters, showBitGrid, showBitContours, showCellContours, showContourFill, showRhombCopies,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
     };
@@ -1647,6 +1652,11 @@
     statisticsButton?.setAttribute("aria-pressed", String(showStatistics));
     bitDigitsButton?.setAttribute("aria-pressed", String(showBitDigits));
     bitCentersButton?.setAttribute("aria-pressed", String(showBitCenters));
+    bitGridButton?.setAttribute("aria-pressed", String(showBitGrid));
+    if (bitGridButton && bitGridButton.hidden === showBitCenters) {
+      bitGridButton.hidden = !showBitCenters;
+      if (showBitCenters) openBitMarkShortcuts?.();
+    }
     bitContoursButton?.setAttribute("aria-pressed", String(showBitContours));
     cellContoursButton?.setAttribute("aria-pressed", String(showCellContours));
     cellContourFilter.hidden = false;
@@ -5582,6 +5592,7 @@
         paintFieldColors(raster, scale, w, h, marks, words, flatSamples);
         if (!fillOnly && (showBitDigits || showBitCenters) && scale >= digitMinScale) paintFieldBitMarks(raster, scale);
         context.putImageData(pixels, 0, 0);
+        if (!fillOnly) paintBitCenterGrid(context, raster, scale);
       } else {
         paintIsolatedAssembly(canvas, isolated, {x, y, scale}, ratio, marks);
       }
@@ -5602,7 +5613,10 @@
     }
     if (!fillOnly && (showBitDigits || showBitCenters) && scale >= digitMinScale) paintFieldBitMarks(raster, scale);
     context.putImageData(pixels, 0, 0);
-    if (!fillOnly) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
+    if (!fillOnly) {
+      paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
+      if (!wholePair && !wholeStudy && !rhombLayout) paintBitCenterGrid(context, raster, scale);
+    }
     triangleViewport = {x, y, scale, width: w, height: h};
     paintTriangleLayer(context);
     const phases = !compare && options.cornerPhases && !view.gifCrop.enabled;
@@ -6608,6 +6622,34 @@
     drawContacts(upperCorners, rowTo);
   }
 
+  function paintBitCenterGrid(context, raster, scale) {
+    if (!showBitCenters || !showBitGrid || scale < bitGridMinScale) return;
+    const visible = visibleFieldCells(raster, scale);
+    if (!visible) return;
+    const {firstColumn, lastColumn, firstRow, lastRow} = visible;
+    const left = firstColumn * scale, right = lastColumn * scale;
+    const top = firstRow * scale, bottom = lastRow * scale;
+    if (left >= right || top >= bottom) return;
+    const step = scale * bitCenterHoleSide;
+    context.save();
+    context.translate(raster.x, raster.y);
+    if (options.square) context.rotate(-Math.PI / 4);
+    context.lineWidth = 1;
+    context.strokeStyle = "rgba(62,148,164,.65)";
+    // A half-step offset puts grid lines on the edges of the central hole.
+    context.beginPath();
+    for (let x = left + step / 2; x < right; x += step) {
+      context.moveTo(x, top);
+      context.lineTo(x, bottom);
+    }
+    for (let y = top + step / 2; y < bottom; y += step) {
+      context.moveTo(left, y);
+      context.lineTo(right, y);
+    }
+    context.stroke();
+    context.restore();
+  }
+
   function paintFieldBitMarks(raster, scale, target = pixels) {
     const visible = visibleFieldCells(raster, scale, target);
     if (!visible) return;
@@ -6619,7 +6661,7 @@
     const square = options.square, diagonal = Math.SQRT1_2;
     const glyphPixel = Math.floor(scale / 7);
     const reach = scale * (square ? Math.SQRT2 : 1) / 4;
-    const innerReach = reach / 2;
+    const innerReach = scale * bitCenterHoleSide * (square ? Math.SQRT2 : 1) / 2;
 
     for (let row = firstRow; row < lastRow; row++) {
       for (let column = firstColumn; column < lastColumn; column++) {
@@ -11175,6 +11217,12 @@
     save();
     redraw();
   });
+  bitGridButton?.addEventListener("click", () => {
+    showBitGrid = !showBitGrid;
+    syncEdgeButtons();
+    save();
+    redraw();
+  });
   function updateContourView() {
     if (!showCellContours && !showContourFill && !showDiagonalFill) contourScratch = [{}, {}];
     syncEdgeButtons();
@@ -12330,7 +12378,7 @@
     return {transport, loopMenu, footerSpeed};
   }
 
-  function bindHoverShortcut(trigger, cluster, position) {
+  function bindHoverShortcut(trigger, cluster, position, keepOpen) {
     let closeTimer;
     function open() {
       clearTimeout(closeTimer);
@@ -12339,7 +12387,7 @@
     }
     function close() {
       clearTimeout(closeTimer);
-      cluster.hidden = true;
+      if (!keepOpen?.()) cluster.hidden = true;
     }
     function deferClose() {
       clearTimeout(closeTimer);
@@ -12385,31 +12433,46 @@
 
   function mountBitCenterShortcut() {
     const rail = bitDigitsButton.closest(".romb-view-buttons");
-    fieldBoard.append(bitCentersButton);
+    const cluster = byId("romb-bit-mark-shortcuts");
+    fieldBoard.append(cluster);
     const position = () => {
-      if (bitCentersButton.hidden) return;
+      if (cluster.hidden && !showBitCenters) return;
       const rect = bitDigitsButton.getBoundingClientRect(), visible = rail.getBoundingClientRect();
       if (rect.bottom <= visible.top || rect.top >= visible.bottom || !rect.width) {
-        bitCentersButton.hidden = true;
+        cluster.hidden = true;
         return;
       }
-      bitCentersButton.style.left = Math.max(0, rect.left - rect.width - 2) + "px";
-      bitCentersButton.style.top = clamp(rect.top, 0, Math.max(0, innerHeight - rect.height)) + "px";
+      cluster.hidden = false;
+      cluster.style.right = document.documentElement.clientWidth - rect.left + 2 + "px";
+      cluster.style.top = clamp(rect.top, 0, Math.max(0, innerHeight - rect.height)) + "px";
     };
-    const open = bindHoverShortcut(bitDigitsButton, bitCentersButton, position);
+    openBitMarkShortcuts = bindHoverShortcut(bitDigitsButton, cluster, position, () => showBitCenters);
+    if (showBitCenters) openBitMarkShortcuts();
     rail.addEventListener("scroll", position, {passive:true});
     bitDigitsButton.addEventListener("keydown", event => {
       if (event.key !== "ArrowLeft") return;
       event.preventDefault();
       event.stopPropagation();
-      open();
+      openBitMarkShortcuts();
       bitCentersButton.focus({preventScroll:true});
     });
     bitCentersButton.addEventListener("keydown", event => {
+      if (event.key === "ArrowLeft" && !bitGridButton.hidden) {
+        event.preventDefault();
+        event.stopPropagation();
+        bitGridButton.focus({preventScroll:true});
+        return;
+      }
       if (event.key !== "ArrowRight") return;
       event.preventDefault();
       event.stopPropagation();
       bitDigitsButton.focus({preventScroll:true});
+    });
+    bitGridButton.addEventListener("keydown", event => {
+      if (event.key !== "ArrowRight") return;
+      event.preventDefault();
+      event.stopPropagation();
+      bitCentersButton.focus({preventScroll:true});
     });
   }
 

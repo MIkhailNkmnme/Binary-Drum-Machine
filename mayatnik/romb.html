@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=372"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=373"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1099,8 +1099,10 @@
     }
     #romb-zoom-in { color:#83e78f; }
     #romb-zoom-out { color:#ffc57d; }
-    #romb-bit-centers { --romb-mode-size:44px; position:fixed; z-index:14; }
-    #romb-bit-centers[hidden], .romb-zen:not(.romb-zen-controls) #romb-bit-centers { display:none; }
+    #romb-bit-mark-shortcuts { --romb-mode-size:44px; position:fixed; z-index:14; display:flex; flex-direction:row-reverse; gap:2px; }
+    #romb-bit-grid { font-size:15px; }
+    #romb-bit-mark-shortcuts[hidden], #romb-bit-grid[hidden],
+    .romb-zen:not(.romb-zen-controls) #romb-bit-mark-shortcuts { display:none; }
     .romb-zen .romb-view-modes { z-index:8; }
     .romb-view-buttons {
       display:flex; flex-direction:column; gap:4px; max-height:calc(100dvh - 64px);
@@ -3385,8 +3387,12 @@
         title="Открыть единый ромб со сведениями о кадре и статистикой битов" aria-label="Сведения и статистика кадра"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">?</span></button>
       </div>
     </div>
-    <button type="button" class="romb-view-mode" id="romb-bit-centers" aria-pressed="false" aria-controls="romb-field" hidden
-      title="От масштаба 8/1 отмечать единицы сплошным квадратом антицвета, а нули рамкой антицвета" aria-label="Квадратные метки единиц и нулей"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">■</span></button>
+    <div id="romb-bit-mark-shortcuts" role="group" aria-label="Квадратные метки и сетка" hidden>
+      <button type="button" class="romb-view-mode" id="romb-bit-centers" aria-pressed="false" aria-controls="romb-field"
+        title="От масштаба 8/1 отмечать единицы сплошным квадратом антицвета, а нули рамкой антицвета" aria-label="Квадратные метки единиц и нулей"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">■</span></button>
+      <button type="button" class="romb-view-mode" id="romb-bit-grid" aria-pressed="false" aria-controls="romb-field" hidden
+        title="Показывать сетку с шагом в четверть клетки от масштаба 16/1" aria-label="Мелкая сетка по квадрату нуля"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">▦</span></button>
+    </div>
     <p id="romb-announcement" class="romb-announcement" aria-live="polite"></p>
     <div class="romb-frame-control" id="romb-frame-control">
       <div class="romb-frame-row">
