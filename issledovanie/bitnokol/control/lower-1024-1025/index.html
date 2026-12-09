@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Поклеточный разбор перехода 1024 → 1025 в нижнем окне XOR-бинокля. Баланс битов, карта изменений и все фазы уменьшения до 1/4.">
+  <title>XOR-бинокль · Кадры 1024 → 1025</title>
+  <link rel="stylesheet" href="study.css">
+  <script src="study.js" defer></script>
+</head>
+<body>
+<main>
+  <nav aria-label="Навигация">
+    <a href="../../../Zerkalius-issledovanie.html#xor-binokl-lower-comparison">← Исследования</a>
+    <a href="../#frame">Стык в один ряд</a>
+    <a href="#phases">Уменьшения</a>
+    <a href="#data">Данные</a>
+  </nav>
+  <header>
+    <p class="subtle"><time datetime="2026-12-09">9 декабря 2026</time> · XOR-бинокль</p>
+    <h1>Нижнее окно<br>1024 → 1025</h1>
+    <p class="lead">На шаге встречи меняются <strong>194 387 клеток</strong>, или <strong>9,28 %</strong> нижнего окна. Левая и правая части остаются точными отражениями друг друга.</p>
+  </header>
+
+  <section aria-labelledby="sources">
+    <h2 id="sources">Исходные кадры</h2>
+    <div class="image-pair">
+      <figure>
+        <a href="../figures/lower-1024.png"><img src="../figures/lower-1024.png" width="2048" height="1024" alt="Чёрно-белое нижнее окно на кадре 1024"></a>
+        <figcaption>1024 · вершины в столбцах 2046 и 2048</figcaption>
+      </figure>
+      <figure>
+        <a href="../figures/lower-1025.png"><img src="../figures/lower-1025.png" width="2048" height="1024" alt="Чёрно-белое нижнее окно на кадре 1025"></a>
+        <figcaption>1025 · обе вершины в столбце 2047</figcaption>
+      </figure>
+    </div>
+    <p>Присланные PNG побайтно совпадают с экспортами опыта со <a href="../#seam">стыком в один ряд</a>. Из каждого PNG 2048 × 1024 при подсчёте убраны правый чёрный столбец и нижняя чёрная строка, всего 3 071 пиксель дополнения. Рабочее окно занимает 2047 × 1023 клетки, столбцы поля 1024–3070 и строки 1024–2046. Белый — 0, чёрный — 1, тёмно-синий — пустая клетка.</p>
+  </section>
+
+  <section aria-labelledby="balance">
+    <h2 id="balance">Баланс нулей и единиц</h2>
+    <p>Доля единиц рассчитана среди записанных битов. Баланс равен числу единиц минус число нулей.</p>
+    <div class="table-scroll" tabindex="0" aria-label="Баланс окна и полного поля">
+      <table>
+        <thead><tr><th scope="col">Область</th><th scope="col">Кадр</th><th scope="col">Нули</th><th scope="col">Единицы</th><th scope="col">Пусто</th><th scope="col">Доля единиц</th><th scope="col">Баланс</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Нижнее окно</th><td>1024</td><td>749 838</td><td>1 344 242</td><td>1</td><td>64,19 %</td><td>+594 404</td></tr>
+          <tr><th scope="row">Нижнее окно</th><td>1025</td><td>782 105</td><td>1 311 976</td><td>0</td><td>62,65 %</td><td>+529 871</td></tr>
+          <tr><th scope="row">Полное поле</th><td>1024</td><td>1 816 847</td><td>4 470 512</td><td>2 095 106</td><td>71,10 %</td><td>+2 653 665</td></tr>
+          <tr><th scope="row">Полное поле</th><td>1025</td><td>2 150 218</td><td>4 137 143</td><td>2 095 104</td><td>65,80 %</td><td>+1 986 925</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>В окне стало на 32 266 единиц меньше и на 32 267 нулей больше. Разница объясняется нижней вершиной, где пустая клетка стала нулём. Строки полного поля 4095 × 2047 взяты из <a href="../results/field-data.json">сохранённого расчёта</a>.</p>
+  </section>
+
+  <section aria-labelledby="changes">
+    <h2 id="changes">Карта перехода</h2>
+    <ul class="legend">
+      <li><span class="from-zero"></span>0 → 1 · 81 060</li>
+      <li><span class="from-one"></span>1 → 0 · 113 326</li>
+      <li><span class="from-empty"></span>Пусто → 0 · 1</li>
+    </ul>
+    <figure>
+      <a href="phases/1-0-0-difference.png"><img src="phases/1-0-0-difference.png" width="2047" height="1023" loading="lazy" alt="Карта изменений с бирюзовыми и оранжевыми переходами внутри сужающегося треугольника"></a>
+      <figcaption>Неизменившиеся клетки приглушены. Фиолетовый пиксель в нижней вершине различим при открытии карты в полном размере.</figcaption>
+    </figure>
+    <p>Изменения лежат в центральном сужающемся треугольнике. В локальных координатах окна они удовлетворяют <code>|x − 1023| ≤ 1022 − y</code> и <code>(x + y) mod 2 = 1</code>. Проверены все 194 387 позиций. На оси изменилась только бывшая пустая вершина. Слева и справа изменилось по 97 193 клетки.</p>
+    <p>Накопленное поле следующего кадра получается XOR с новым вкладом. Когда обе вершины доходят до одного столбца, сцена выполняет один центральный проход. В нижней части его след сужается, поэтому за один кадр меняются клетки сразу во многих строках. По числу изменившихся позиций лидируют локальные строки 2 и 3, по 682 клетки.</p>
+    <details>
+      <summary>Баланс по полосам, половинам и оси</summary>
+      <div id="regions"></div>
+    </details>
+  </section>
+
+  <section aria-labelledby="phase-title" id="phases">
+    <h2 id="phase-title">Уменьшение до 1/4</h2>
+    <p>В фазе (dx, dy) оставляем клетки с остатками <code>x mod k = dx</code> и <code>y mod k = dy</code>. Так каждый пиксель выборки остаётся исходной клеткой. Все фазы одного масштаба вместе покрывают окно ровно один раз.</p>
+    <p>При масштабе 1/2 фазы (0, 0) и (1, 1) одинаковы в обоих кадрах. Две другие показывают 97 143 и 97 244 изменений. При 1/4 переход виден в восьми из шестнадцати фаз. При 1/3 он виден во всех девяти.</p>
+    <div class="controls">
+      <label for="divisor">Масштаб <select id="divisor">
+        <option value="1">1/1</option><option value="2">1/2</option><option value="3">1/3</option><option value="4" selected>1/4</option>
+      </select></label>
+      <label for="phase">Фаза <select id="phase"><option value="4-1-0">(1, 0)</option></select></label>
+      <output id="phase-size">512 × 256</output>
+    </div>
+    <div class="image-pair" id="phase-figures">
+      <figure><a href="phases/4-1-0-1024.png"><img src="phases/4-1-0-1024.png" width="512" height="256" loading="lazy" alt="Выбранная фаза кадра 1024"></a><figcaption>1024</figcaption></figure>
+      <figure><a href="phases/4-1-0-1025.png"><img src="phases/4-1-0-1025.png" width="512" height="256" loading="lazy" alt="Выбранная фаза кадра 1025"></a><figcaption>1025</figcaption></figure>
+      <figure><a href="phases/4-1-0-difference.png"><img src="phases/4-1-0-difference.png" width="512" height="256" loading="lazy" alt="Изменившиеся клетки выбранной фазы"></a><figcaption>Переход 1024 → 1025</figcaption></figure>
+    </div>
+    <div id="selected-balance" aria-live="polite"></div>
+    <details>
+      <summary>Баланс каждой фазы и её изменения</summary>
+      <div id="all-phases"></div>
+    </details>
+    <p id="data-error" role="status" hidden>Таблицы доступны отдельным файлом. <a href="analysis.json">Скачать данные</a></p>
+  </section>
+
+  <p>В файлах данных <code>e</code> обозначает пустую клетку. Например, <code>e0</code> — переход из пустой клетки в ноль.</p>
+  <footer id="data">
+    <a href="analysis.json">Подсчёты и фазы в JSON</a>
+    <a href="rows.tsv">Баланс каждой строки · TSV</a>
+    <a href="columns.tsv">Баланс каждого столбца · TSV</a>
+    <a href="analyze.py">Скрипт анализа</a>
+  </footer>
+</main>
+</body>
+</html>
