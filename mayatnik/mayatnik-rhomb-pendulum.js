@@ -9897,7 +9897,9 @@
         distance = offset;
         closest = ruler;
       };
-      for (const [ruler, line] of dimensionLines) check(ruler, ...line);
+      for (const [ruler, lines] of dimensionLines) {
+        for (const line of lines) check(ruler, ...line);
+      }
     }
     if (closest === highlightedMeasure) return;
     highlightedMeasure?.removeAttribute("data-romb-measure-hover");
@@ -9994,8 +9996,8 @@
         return `M${point(tip, station)}L${point(base, station - 1.7)}L${point(base, station + 1.7)}Z`;
       };
       group.firstElementChild.setAttribute("d", `M${start}L${end}${arrow(from, short ? -1 : 1)}${arrow(to, short ? 1 : -1)}`);
-      const extension = anchors.map(anchor => `M${anchor}L${point(dot(anchor, tangent), station + side * 5)}`).join("");
-      group.children[1].setAttribute("d", extension);
+      const extensions = anchors.map(anchor => [anchor, point(dot(anchor, tangent), station + side * 5)]);
+      group.children[1].setAttribute("d", extensions.map(([from, to]) => `M${from}L${to}`).join(""));
       const [x, y] = point(along, station + textOffset);
       const text = group.lastElementChild;
       text.setAttribute("x", x);
@@ -10003,7 +10005,8 @@
       text.setAttribute("transform", `rotate(${textAngle} ${x} ${y})`);
       if (text.textContent !== label) text.textContent = label;
       group.removeAttribute("hidden");
-      dimensionLines.set(group, [...start, ...end]);
+      const hitSegments = draftTwo ? [[start, end], ...extensions] : [[start, end]];
+      dimensionLines.set(group, hitSegments.map(([from, to]) => [...from, ...to]));
     }
   }
 
