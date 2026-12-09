@@ -299,8 +299,10 @@
   const pngButton = byId("romb-save-png");
   const pngStatus = byId("romb-png-status");
   const shareButton = byId("romb-share");
+  const libraryShareButton = draftTwo ? byId("romb-library-share") : null;
   const shareStatus = byId("romb-share-status");
   const shareUrlInput = byId("romb-share-url");
+  let libraryShareFeedbackTimer;
   const recordButton = byId("romb-record");
   const videoButton = byId("romb-record-video");
   const gifCountLabel = byId("romb-gif-count");
@@ -8833,8 +8835,16 @@
   async function createShareLink(event) {
     if (shareButton.disabled) return;
     const fromStatistics = event?.currentTarget === statisticsShareButton;
-    const report = (message, url = "") => {
+    const fromLibraryShortcut = event?.currentTarget === libraryShareButton;
+    const report = (message, url = "", badge = "✓") => {
       showShareStatus(message, url);
+      if (fromLibraryShortcut) {
+        announcement.textContent = message;
+        const label = libraryShareButton.lastElementChild;
+        label.textContent = badge;
+        clearTimeout(libraryShareFeedbackTimer);
+        libraryShareFeedbackTimer = setTimeout(() => { label.textContent = "Ссылка"; }, 2000);
+      }
       if (!fromStatistics) return;
       const input = byId("romb-info-share-url");
       byId("romb-info-share-status").textContent = message;
@@ -8844,6 +8854,7 @@
     };
     shareButton.disabled = true;
     if (statisticsShareButton) statisticsShareButton.disabled = true;
+    libraryShareButton?.setAttribute("aria-disabled", "true");
     syncMirrors();
     try {
       const scene = captureShareScene();
@@ -8853,12 +8864,13 @@
       const downloadUrl = downloadFrameFile(file, "romb-mayatnik-" + scene.frame + ".txt");
       setTimeout(() => URL.revokeObjectURL(downloadUrl), 60000);
       if (await copied) report("Ссылка скопирована. Файл TXT передан для скачивания.");
-      else report("Файл TXT передан для скачивания. Ссылку можно скопировать из поля.", url);
+      else report("Файл TXT передан для скачивания. Ссылку можно скопировать из поля.", url, "TXT");
     } catch (error) {
-      report("Ссылка не создана · " + (error.message || String(error)));
+      report("Ссылка не создана · " + (error.message || String(error)), "", "!");
     } finally {
       shareButton.disabled = false;
       if (statisticsShareButton) statisticsShareButton.disabled = false;
+      libraryShareButton?.removeAttribute("aria-disabled");
       syncMirrors();
     }
   }
@@ -12017,6 +12029,54 @@
     return {transport, loopMenu, footerSpeed};
   }
 
+  function mountLibraryShortcuts(menu) {
+    const trigger = menu.querySelector(":scope > summary");
+    const cluster = byId("romb-library-shortcuts");
+    let closeTimer;
+    function position() {
+      if (cluster.hidden) return;
+      const rect = trigger.getBoundingClientRect();
+      cluster.style.left = Math.max(0, rect.right - 20) + "px";
+      cluster.style.top = clamp((rect.top + rect.bottom - 92) / 2, 0, Math.max(0, innerHeight - 92)) + "px";
+    }
+    function open() {
+      clearTimeout(closeTimer);
+      cluster.hidden = false;
+      position();
+    }
+    function close() {
+      clearTimeout(closeTimer);
+      cluster.hidden = true;
+    }
+    function deferClose() {
+      clearTimeout(closeTimer);
+      closeTimer = setTimeout(() => {
+        if (!cluster.matches(":hover") && !trigger.matches(":hover, :focus-visible") &&
+            !cluster.contains(document.activeElement)) close();
+      }, 180);
+    }
+    for (const control of [trigger, cluster]) {
+      control.addEventListener("pointerenter", event => { if (event.pointerType !== "touch") open(); });
+      control.addEventListener("pointerleave", deferClose);
+      control.addEventListener("focusin", open);
+      control.addEventListener("focusout", deferClose);
+    }
+    trigger.addEventListener("pointerdown", event => { if (event.pointerType === "touch") open(); });
+    cluster.addEventListener("keydown", event => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      trigger.focus({preventScroll: true});
+      close();
+    });
+    document.addEventListener("pointerdown", event => {
+      if (!cluster.contains(event.target) && !trigger.contains(event.target)) close();
+    }, {capture:true});
+    window.addEventListener("resize", position);
+    new MutationObserver(position).observe(menu, {attributes:true, attributeFilter:["style"]});
+    libraryShareButton.addEventListener("click", createShareLink);
+  }
+
   function mountSideMenus() {
     const sideControls = byId("romb-side-controls");
     const library = byId("romb-library-side-panel");
@@ -12033,6 +12093,7 @@
     library.append(recordingGroup, exportGroup, frameLibraryControls);
     search.append(sequence);
     if (!draftTwo) search.append(byId("romb-axis-search-controls"));
+    if (libraryShareButton) mountLibraryShortcuts(library.parentElement);
 
     const presets = draftTwo ? byId("romb-side-presets") : null;
     if (presets) {

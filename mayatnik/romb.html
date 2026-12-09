@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=352"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=353"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1092,6 +1092,14 @@
     }
     .romb-draft-two .romb-scale-mode-cluster > .romb-view-mode svg { z-index:3; }
     .romb-draft-two .romb-scale-mode-cluster > .romb-view-mode span { position:relative; z-index:4; }
+    .romb-library-shortcuts { width:44px; z-index:29; }
+    .romb-library-shortcuts::before { inset:0 0 0 20px; clip-path:none; }
+    #romb-library-share { top:0; left:0; font-size:10px; }
+    #romb-library-share[aria-disabled="true"] { opacity:.65; cursor:wait; }
+    .romb-library-shortcuts > button:disabled { top:48px; left:0; cursor:default; }
+    .romb-draft-two .romb-library-shortcuts > .romb-view-mode::after { left:20px; }
+    .romb-draft-two .romb-library-shortcuts > button:disabled::before,
+    .romb-draft-two .romb-library-shortcuts > button:disabled::after { pointer-events:none; }
     .romb-zen:not(.romb-zen-controls) .romb-scale-mode-cluster { display:none; }
     .romb-zen:not(.romb-zen-controls) .romb-view-modes > :not(.romb-view-frame-defs, .romb-view-buttons) { visibility:hidden; }
     .romb-zen:not(.romb-zen-controls) .romb-view-buttons > :not(#romb-zen) { opacity:0; visibility:hidden; pointer-events:none; }
@@ -3417,6 +3425,12 @@
             </label>
           </div>
         </details>
+        <div id="romb-library-shortcuts" class="romb-scale-mode-cluster romb-library-shortcuts" role="group" aria-label="Быстрые действия библиотеки" hidden>
+          <button type="button" class="romb-view-mode" id="romb-library-share" data-user-label
+            title="Скопировать ссылку на текущий кадр и настройки и скачать её в TXT"
+            aria-label="Создать ссылку на текущий кадр и настройки"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">Ссылка</span></button>
+          <button type="button" class="romb-view-mode" disabled aria-hidden="true"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg></button>
+        </div>
         <details id="romb-side-search" class="romb-side-menu" name="romb-side-menu">
           <summary aria-label="Поиск" aria-controls="romb-search-side-panel" title="Поиск"><span aria-hidden="true">⌕</span></summary>
           <div class="romb-side-panel" id="romb-search-side-panel"><h2>Поиск</h2></div>
