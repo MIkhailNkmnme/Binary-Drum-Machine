@@ -9886,15 +9886,16 @@
       return {from, to, anchors:[first,last].map(project), axis, side,
         label:format(Math.abs(first[axis] - last[axis]))};
     }
+    // Reserve rows for vertical labels before placing horizontal labels.
     const rulers = [
-      upper && measure([center[0],upper.top], upper.upper, 0, -14, upper.side),
       upper && measure([upper.upper[0],center[1]], upper.upper, 1, -14, upper.side),
-      lower && measure([center[0],lower.bottom], lower.lower, 0, 14, lower.side),
       lower && measure([lower.lower[0],center[1]], lower.lower, 1, 14, lower.side),
-      pair && measure(upper.upper, lower.lower, 0, 0),
       pair && measure(upper.upper, lower.lower, 1, 28),
       upper && measure([upper.left[0],upper.top], [upper.left[0],upper.bottom], 1, -12, upper.side),
       lower && lower !== upper && measure([lower.right[0],lower.top], [lower.right[0],lower.bottom], 1, 12, lower.side),
+      upper && measure([center[0],upper.top], upper.upper, 0, -14, upper.side),
+      lower && measure([center[0],lower.bottom], lower.lower, 0, 14, lower.side),
+      pair && measure(upper.upper, lower.lower, 0, 0),
       distinct && measure(upper.left, lower.left, 0, -14),
       distinct && measure(upper.right, lower.right, 0, 14)
     ];
@@ -9910,16 +9911,18 @@
       }
     }
 
-    function placeLabel(midX, midY, halfWidth) {
+    function placeLabel(midX, midY, halfWidth, axis) {
       const minX = halfWidth + 4, maxX = width - minX;
       const minY = 10, maxY = bottom - 10;
       const nearX = clamp(midX, minX, maxX), nearY = clamp(midY, minY, maxY);
-      const edges = [
+      const edges = axis === 0 ? [
         {x:nearX, y:Math.min(maxY, fieldRect.top - 15), isHorizontal:true, sign:1},
-        {x:nearX, y:Math.max(minY, fieldRect.bottom + 15), isHorizontal:true, sign:-1},
+        {x:nearX, y:Math.max(minY, fieldRect.bottom + 15), isHorizontal:true, sign:-1}
+      ] : [];
+      edges.push(
         {x:fieldRect.left - halfWidth - 10, y:nearY, isHorizontal:false, sign:1},
         {x:fieldRect.right + halfWidth + 10, y:nearY, isHorizontal:false, sign:-1}
-      ];
+      );
       const rowSpacing = 18, extraRows = rulers.length + 2;
       let nearest = null, nearestDistance = Infinity;
       for (const edge of edges) {
@@ -9957,7 +9960,7 @@
       group.firstElementChild.setAttribute("d", line + extension);
       const link = group.children[1], text = group.lastElementChild;
       const midX = (x1 + x2) / 2, midY = (y1 + y2) / 2, halfWidth = ruler.label.length * 3.5 + 4;
-      const label = placeLabel(midX, midY, halfWidth);
+      const label = placeLabel(midX, midY, halfWidth, ruler.axis);
       text.toggleAttribute("hidden", !label);
       if (!label) {
         link.removeAttribute("d");
