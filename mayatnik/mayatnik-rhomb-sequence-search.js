@@ -1,4 +1,4 @@
-/* Sequence search for the Rhomb Pendulum, v0.021. */
+/* Sequence search for the Rhomb Pendulum, v0.022. */
 (() => {
   "use strict";
 
@@ -85,6 +85,7 @@
     const findings = byId("findings"), list = byId("list"), summary = byId("summary"), dialog = byId("dialog");
     const journal = host.showJournal ? byId("journal") : null;
     const journalList = journal && byId("journal-list");
+    const journalRows = journalList && byId("journal-rows");
     const eraseButton = host.showJournal ? byId("erase") : null;
     if (eraseButton) eraseButton.hidden = false;
     const journalSummary = journal && byId("journal-summary"), journalStatus = journal && byId("journal-status");
@@ -124,17 +125,23 @@
     }
 
     function resetJournal(sourceRows) {
-      if (!journalList) return;
+      if (!journalRows) return;
       if (journalSource === sourceRows) {
-        for (const index of found.keys()) journalList.children[index].textContent = sourceRows[index];
+        for (const index of found.keys()) {
+          const entry = journalRows.rows[index];
+          const [, word, frameCell, method, mask] = entry.cells;
+          word.textContent = sourceRows[index];
+          frameCell.textContent = method.textContent = mask.textContent = "";
+          entry.removeAttribute("data-found");
+        }
       } else {
         const entries = document.createDocumentFragment();
         for (const word of sourceRows) {
-          const entry = document.createElement("li");
-          entry.textContent = word;
+          const entry = document.createElement("tr");
+          for (const value of [word.length, word, "", "", ""]) entry.insertCell().textContent = value;
           entries.append(entry);
         }
-        journalList.replaceChildren(entries);
+        journalRows.replaceChildren(entries);
         journalSource = sourceRows;
       }
       journalList.scrollTop = 0;
@@ -284,6 +291,9 @@
       button.type = "button"; button.className = "gz-hx";
       button.setAttribute("aria-pressed", "false");
       const at = "Кадр " + hit.frame + (hit.lap ? ", круг " + (hit.lap + 1) : "");
+      const flags = hit.variantFlags ?? {};
+      const mask = hit.positionMask ?? flags.positionMask;
+      const methods = [flags.inverse && "Инверс", flags.reverse && "Реверс", flags.half && "Полуинверсия"].filter(Boolean);
       button.title = at + ". Строка списка " + (hit.i + 1) + ", " + hit.n + " битов. На поле: ряд " +
         (hit.r + 1) + ", столбец " + (hit.c + 1) + ". " + (hit.variantLabel || "Исходная") +
         (hit.erased ? ". Клетки очищены. Перейти к месту очистки" : ". Показать на поле");
@@ -304,12 +314,7 @@
         count.textContent = hit.n;
         button.append(count);
         button.setAttribute("aria-label", "Показать совпадение длиной " + hit.n + " бит. " + at);
-        const flags = hit.variantFlags ?? {};
-        const mask = hit.positionMask ?? flags.positionMask;
-        const variants = [
-          mask && "Маска " + mask, flags.rowReverseMask && "Маска реверса",
-          flags.inverse && "Инверт", flags.reverse && "Реверс", flags.half && "Полуинверсия"
-        ].filter(Boolean);
+        const variants = [mask && "Маска " + mask, flags.rowReverseMask && "Маска реверса", ...methods].filter(Boolean);
         const pattern = document.createElement("span");
         pattern.className = "romb-sequence-hit-pattern";
         pattern.append(description);
@@ -326,17 +331,22 @@
         row.append(button, description, label);
       }
       list.append(row);
-      const entry = journalList?.children[hit.i];
+      const entry = journalRows?.rows[hit.i];
       if (entry) {
+        const [, word, frameCell, method, maskCell] = entry.cells;
         const link = document.createElement("a");
         link.href = "#romb-field";
         link.title = button.title;
-        link.textContent = entry.textContent;
+        link.textContent = word.textContent;
         link.addEventListener("click", event => {
           event.preventDefault();
           goToHit();
         });
-        entry.replaceChildren(link);
+        word.replaceChildren(link);
+        frameCell.textContent = hit.frame;
+        method.textContent = methods.join(" · ") || "Прямой";
+        maskCell.textContent = [mask, flags.rowReverseMask && "Реверса"].filter(Boolean).join(" · ");
+        entry.setAttribute("data-found", "");
       }
     }
 

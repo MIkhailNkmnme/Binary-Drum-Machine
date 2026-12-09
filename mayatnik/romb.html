@@ -33,7 +33,7 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=021"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=022"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=012"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=369"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=370"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -941,14 +941,21 @@
     #romb-sequence-journal-summary, #romb-sequence-journal-status { color:#d8beb0; }
     #romb-sequence-journal-error { color:#ffb6a1; overflow-wrap:anywhere; }
     #romb-sequence-journal-list {
-      list-style:none; margin:0; padding:0; max-height:min(180px,35dvh); overflow:auto; scrollbar-width:thin;
+      max-height:min(180px,35dvh); overflow:auto; scrollbar-width:thin;
       font-size:11px; line-height:1.35; overflow-wrap:anywhere;
     }
-    #romb-sequence-journal :is(#romb-sequence-journal-list, li, li a, #romb-sequence-journal-summary, #romb-sequence-journal-status) {
+    #romb-sequence-journal :is(th, td, td a, #romb-sequence-journal-summary, #romb-sequence-journal-status) {
       font-family:Consolas,"Cascadia Mono","Courier New",monospace!important;
       font-variant-numeric:tabular-nums; font-variant-ligatures:none;
     }
-    #romb-sequence-journal-list a { color:#ffdf3a; background:#493610; text-decoration:none; }
+    #romb-sequence-journal-list table { width:100%; border-collapse:separate; border-spacing:0; }
+    #romb-sequence-journal-list :is(th,td) { padding:1px 4px; border:0; text-align:left; vertical-align:top; }
+    #romb-sequence-journal-list th { position:sticky; top:0; color:#d8beb0; background:#251d19; white-space:nowrap; }
+    #romb-sequence-journal-list td:is(:first-child,:nth-child(3)) { white-space:nowrap; }
+    #romb-sequence-journal-list td:nth-child(2) { width:100%; }
+    #romb-sequence-journal-list td:nth-child(4) { min-width:9ch; }
+    #romb-sequence-journal-list tr[data-found] { color:#ffdf3a; background:#493610; }
+    #romb-sequence-journal-list a { color:inherit; text-decoration:none; }
     #romb-sequence-journal-list a:hover { text-decoration:underline; }
     #romb-sequence-journal-list:focus-visible, #romb-sequence-journal-list a:focus-visible {
       outline:1px solid currentColor; outline-offset:-1px;
@@ -3616,7 +3623,12 @@
         <span id="romb-sequence-journal-status"></span>
       </div>
       <p id="romb-sequence-journal-error" hidden></p>
-      <ul id="romb-sequence-journal-list" role="list" tabindex="0" aria-label="Исходные строки поиска"></ul>
+      <div id="romb-sequence-journal-list" tabindex="0" role="region" aria-label="Исходные строки поиска">
+        <table aria-labelledby="romb-sequence-journal-title">
+          <thead><tr><th scope="col" title="Полная длина строки списка">Биты</th><th scope="col">Строка</th><th scope="col">Кадр</th><th scope="col">Метод</th><th scope="col">Маска</th></tr></thead>
+          <tbody id="romb-sequence-journal-rows"></tbody>
+        </table>
+      </div>
     </section>
     <section id="romb-field-readout" class="romb-field-readout" aria-labelledby="romb-field-readout-title" hidden>
       <h2 id="romb-field-readout-title" class="romb-info-center">Сведения</h2>
