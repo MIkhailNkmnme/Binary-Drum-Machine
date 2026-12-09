@@ -1662,7 +1662,7 @@
     const hasStrobeChannel = strobeBits || strobePaint;
     strobeAutoButton?.setAttribute("aria-pressed", String(strobeAuto && hasStrobeChannel));
     if (strobeManualButton) {
-      strobeManualButton.disabled = !hasStrobeChannel;
+      strobeManualButton.disabled = !draftTwo && !hasStrobeChannel;
       strobeManualButton.setAttribute("aria-pressed", String(!strobeAuto && strobe.manual && hasStrobeChannel));
     }
     if (document.activeElement !== strobeNumeratorInput && strobeNumeratorInput.valueAsNumber !== strobeNumerator) strobeNumeratorInput.value = strobeNumerator;
@@ -10783,8 +10783,8 @@
       reset();
     });
   }
-  function changeStrobeChannels() {
-    if (!mainTab) strobeAuto = true;
+  function changeStrobeChannels(wasOff) {
+    if (!mainTab || (draftTwo && wasOff)) strobeAuto = true;
     if (strobeAuto || (!strobeBits && !strobePaint)) resetStrobe();
     syncEdgeButtons();
     save();
@@ -10792,12 +10792,14 @@
   }
 
   strobeBitsButton.addEventListener("click", () => {
+    const wasOff = !strobeBits && !strobePaint;
     strobeBits = !strobeBits;
-    changeStrobeChannels();
+    changeStrobeChannels(wasOff);
   });
   strobePaintButton.addEventListener("click", () => {
+    const wasOff = !strobeBits && !strobePaint;
     strobePaint = !strobePaint;
-    changeStrobeChannels();
+    changeStrobeChannels(wasOff);
   });
   for (const input of [strobeNumeratorInput, strobeDenominatorInput]) {
     input.addEventListener("change", () => {
@@ -12015,27 +12017,39 @@
       redraw();
     }
 
-    strobeAutoButton = button("Авто", "Включить или выключить автоматический стробоскоп", () => {
-      setMode(!(strobeAuto && (strobeBits || strobePaint)));
-    });
     strobeManualButton = button("ϟ", "Вручную сменить фазу выбранных каналов стробоскопа", () => {
       if (strobeBits || strobePaint) setMode(false, !(strobeAuto ? strobe.inverted : strobe.manual));
     });
 
-    const frequency = byId("romb-strobe-frequency");
-    if (draftTwo) {
-      frequency.classList.add("romb-strobe-frequency-manual");
-      frequency.querySelector(".romb-strobe-divider").replaceWith(strobeManualButton);
-    } else controls.append(strobeManualButton);
-
     const channels = byId("romb-strobe-invert");
     channels.className = "romb-strobe-channels";
     for (const control of channels.children) control.className = "romb-transport-diamond";
-
-    const automatic = document.createElement("div");
-    automatic.className = "romb-strobe-auto-block";
-    automatic.append(frequency, channels, strobeAutoButton);
-    controls.append(automatic);
+    const frequency = byId("romb-strobe-frequency");
+    if (draftTwo) {
+      const menu = document.createElement("div");
+      menu.className = "romb-strobe-manual-menu";
+      menu.append(strobeManualButton, channels);
+      strobeManualButton.title = "Каналы стробоскопа · Нажатие вручную меняет фазу";
+      strobeManualButton.setAttribute("aria-label", strobeManualButton.title);
+      strobeManualButton.setAttribute("aria-controls", "romb-field romb-strobe-invert");
+      strobeManualButton.addEventListener("pointerdown", event => {
+        if (event.pointerType === "touch") menu.setAttribute("data-touch-open", "");
+      });
+      root.addEventListener("pointerdown", event => {
+        if (!menu.contains(event.target)) menu.removeAttribute("data-touch-open");
+      }, {capture:true, passive:true});
+      frequency.classList.add("romb-strobe-frequency-manual");
+      frequency.querySelector(".romb-strobe-divider").replaceWith(menu);
+      controls.append(frequency);
+    } else {
+      strobeAutoButton = button("Авто", "Включить или выключить автоматический стробоскоп", () => {
+        setMode(!(strobeAuto && (strobeBits || strobePaint)));
+      });
+      const automatic = document.createElement("div");
+      automatic.className = "romb-strobe-auto-block";
+      automatic.append(frequency, channels, strobeAutoButton);
+      controls.append(strobeManualButton, automatic);
+    }
     byId("romb-strobe-group").remove();
     return controls;
   }

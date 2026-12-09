@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=346"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=347"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1798,7 +1798,7 @@
       content:""; position:absolute; inset:4px 0; z-index:-1; pointer-events:none; background:#101820;
       clip-path:polygon(0 50%, 22px 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 22px 100%);
     }
-    .romb-strobe-auto-block button.romb-transport-diamond { font-size:10px; }
+    :is(.romb-strobe-auto-block, .romb-strobe-channels) button.romb-transport-diamond { font-size:10px; }
     .romb-strobe-shortcuts button[aria-pressed="true"]::after { inset:4px; }
     .romb-strobe-shortcuts button:active::before { background:var(--cyan); }
     .romb-strobe-shortcuts button:active::after { inset:5px; }
@@ -1820,13 +1820,19 @@
     }
     .romb-strobe-frequency-manual > label { width:100%; cursor:text; }
     .romb-strobe-frequency.romb-strobe-frequency-manual label input { font-size:10px; text-align:center; }
-    .romb-strobe-frequency-manual > button.romb-transport-diamond { font-size:18px; }
+    .romb-strobe-manual-menu { position:relative; }
+    .romb-strobe-manual-menu > .romb-strobe-channels {
+      position:absolute; z-index:1; bottom:100%; left:50%; translate:-50% 0; visibility:hidden;
+    }
+    .romb-strobe-manual-menu:is(:hover, :has(:focus-visible), [data-touch-open]) > .romb-strobe-channels {
+      visibility:visible;
+    }
     .romb-strobe-frequency input:focus-visible { text-decoration:underline; }
     .romb-strobe-frequency input::-webkit-inner-spin-button,
     .romb-strobe-frequency input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
     #rhomb-pendulum[data-romb-strobe-active] { --strobe-face:#101010; --strobe-ink:#fff; }
     #rhomb-pendulum[data-romb-strobe-inverted] { --strobe-face:#fff; --strobe-ink:#101010; }
-    .romb-strobe-auto-block:has(> button[aria-pressed="false"]) button[aria-pressed="false"] {
+    :is(.romb-strobe-auto-block:has(> button[aria-pressed="false"]), .romb-strobe-manual-menu) button[aria-pressed="false"] {
       --strobe-face:var(--gz-bg); --strobe-ink:var(--text);
     }
     #rhomb-pendulum[data-romb-strobe-active] :is(.romb-strobe-shortcuts .romb-transport-diamond, .romb-strobe-frequency, .romb-strobe-group .romb-strobe-selection .gz-half):not(.romb-strobe-frequency-manual) {
