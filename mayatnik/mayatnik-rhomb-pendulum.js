@@ -475,12 +475,15 @@
   const statisticsPanel = byId("romb-statistics");
   const statisticsShareButton = byId("romb-statistics-share");
   const statisticsColors = byId("romb-statistics-colors");
+  const statisticsHoleColors = byId("romb-statistics-hole-colors");
   const statisticsValues = new Map(Array.from(statisticsPanel?.querySelectorAll("[data-statistic]") ?? [],
     element => [element.dataset.statistic, element]));
   const fieldReadout = draftTwo && mainTab ? byId("romb-field-readout") : null;
   const fieldReadoutValues = new Map();
-  let fieldReadoutColors, fieldReadoutVisible = false;
+  let fieldReadoutColors, fieldReadoutHoleColors, fieldReadoutVisible = false;
   let showStatistics = false, statisticsState, statisticsPaintRevision = 0;
+  let holeColorFocus = null, screenHoleFocus = null;
+  const holeFocusMasks = new WeakMap();
   const bitShareFormat = new Intl.NumberFormat("ru", {style:"percent", maximumFractionDigits:1});
   let showBitDigits = false, showBitCenters = false, showBitGrid = false;
   let showBitContours = false, showCellContours = false, showContourFill = false;
@@ -837,6 +840,7 @@
     for (const key of Object.keys(options)) if (typeof saved[key] === "boolean") options[key] = saved[key];
     options.apexPaintPrevious = options.apexPaint && saved.apexPaintPrevious === true;
     options.colorHoleCounts = saved.colorHoleCounts === true;
+    holeColorFocus = null;
     holeCountLimit = validHoleCount(saved.holeCountLimit) ? saved.holeCountLimit : 3;
     if (holeCountInput) holeCountInput.value = holeCountLimit;
     if (holeCountPalette) {
@@ -4059,7 +4063,7 @@
 
   // Smaller rank wins: the order of coloring controls from top to bottom.
   // Ownership is independent of RGB, so equal palette colors remain separate layers.
-  const baseBitRank = 10;
+  const holePaintRank = 1, baseBitRank = 10;
 
   function putPaintPixel(output, priority, index, ink, rank) {
     // Zero means unowned, including when the search uses the highest rank 0.
@@ -4068,7 +4072,7 @@
     priority[index] = rank + 1;
   }
 
-  function paintCell(output, priority, index, row, displayed, col, bit, color, {holeInk, fillInk, fillOnly, areaInk}, live = true) {
+  function paintCell(output, priority, index, row, displayed, col, bit, color, {holeInk, fillInk, fillOnly, areaInk, holeFocusMask}, live = true) {
     // Visibility and coloring do not change the operands sampled by XR2/XNR2.
     if (paintBitTarget?.output === output) paintBitTarget.bits[index] = bit;
     const cell = row * field.W + col;
@@ -4084,7 +4088,8 @@
     }
     const hole = holeInk?.(row, displayed, bit);
     if (hole) {
-      putPaintPixel(output, priority, index, screenInk(hole, true), 1);
+      if (holeFocusMask && (hole & 0x00ffffff) === screenHoleFocus) holeFocusMask[index] = 1;
+      putPaintPixel(output, priority, index, screenInk(hole, true), holePaintRank);
       return;
     }
     const repeat = live && options.markRepeats ? repeatTone(row, col) : 0;
@@ -4158,6 +4163,14 @@
       const cellEdges = showCellContours && cellContourBits !== 0 && scale >= contourMinScale;
       const regionShade = cellEdges || contourFillEnabled() ? contourRegionShade(raster, scale, false, viewport) : null;
       const paint = prepareCellPaint(marks, regionShade);
+      if (screenHoleFocus !== null && paint.holeInk) {
+        let mask = holeFocusMasks.get(output.buffer);
+        if (!mask) {
+          mask = new Uint8Array(output.length);
+          holeFocusMasks.set(output.buffer, mask);
+        } else mask.fill(0);
+        paint.holeFocusMask = mask;
+      }
       if (options.square) paintSquareBits(raster.x, raster.y, scale, width, height, raster.bounds, output, paint);
       else paintFlatBits(raster.x, raster.y, scale, width, height, output, samples, raster.bounds, paint);
       if (cellEdges) paintBitContours(raster, scale, paint.marks, regionShade, output, viewport);
@@ -4168,6 +4181,11 @@
       if (alternateRowColors || tierHeight) invertRowColors(raster, scale, width, height, output, tierHeight);
       if (options.fractalUpper && (fractalMirrorMode === "fixed" || (fractalMirrorMode === "live" && frame))) {
         paintFractalMirrors(raster, scale, width, height, output, priority, paint);
+      }
+      if (paint.holeFocusMask) {
+        for (let i = 0; i < output.length; i++) {
+          if (!paint.holeFocusMask[i]) output[i] = (output[i] & 0xff000000) | ((output[i] & 0x00fcfcfc) >>> 2);
+        }
       }
     } finally {
       paintBitTarget=previousBitTarget;
@@ -5037,10 +5055,14 @@
   function paint() {
     beginStrobeFrame(performance.now());
     strobeRendering = strobeActive() && strobe.inverted;
+    screenHoleFocus = options.colorHoleCounts && !fieldWave?.values ? holeColorFocus : null;
     try {
       paintScene();
       if (separateHalfPhases) syncHalfPhaseRulerSpace();
-    } finally { strobeRendering = false; }
+    } finally {
+      strobeRendering = false;
+      screenHoleFocus = null;
+    }
   }
 
   function screenInk(ink, painted, bit = 0) {
@@ -6990,6 +7012,7 @@
     const {x, y} = raster;
     const {width, height, data} = target;
     const targetWords = new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4);
+    const holeFocusMask = screenHoleFocus !== null ? holeFocusMasks.get(data.buffer) : null;
     const {W, val} = field;
     const {origin, firstRow, lastRow, firstColumn, lastColumn} = visible;
     const square = options.square, diagonal = Math.SQRT1_2;
@@ -7008,6 +7031,7 @@
           px = clamp(px, 0, width - 1);
           py = clamp(py, 0, height - 1);
         } else if (px < 0 || px >= width || py < 0 || py >= height) continue;
+        if (holeFocusMask && !holeFocusMask[py * width + px]) continue;
         const sample = 4 * (py * width + px);
         if (!data[sample + 3]) continue;
         if (showBitCenters) {
@@ -7296,6 +7320,12 @@
         fieldReadoutColors.removeAttribute("id");
         column.append(fieldReadoutColors);
       }
+      if (source.contains(statisticsHoleColors)) {
+        fieldReadoutHoleColors = statisticsHoleColors.cloneNode(true);
+        fieldReadoutHoleColors.removeAttribute("id");
+        fieldReadoutHoleColors.addEventListener("click", selectStatisticsHole);
+        column.append(fieldReadoutHoleColors);
+      }
       fieldReadout.append(column);
     }
     fieldReadout.hidden = false;
@@ -7342,10 +7372,14 @@
     }
   }
 
+  function statisticsColorHex(ink) {
+    return "#" + [0, 8, 16].map(shift => ((ink >>> shift) & 255).toString(16).padStart(2, "0")).join("").toUpperCase();
+  }
+
   function updateStatisticsColors(counts) {
     const entries = [...counts].sort(([a, first], [b, second]) => second - first || a - b);
     const rows = entries.map(([ink, count]) => {
-      const hex = "#" + [0, 8, 16].map(shift => ((ink >>> shift) & 255).toString(16).padStart(2, "0")).join("").toUpperCase();
+      const hex = statisticsColorHex(ink);
       const line = document.createElement("li");
       const swatch = document.createElement("span");
       swatch.className = "romb-info-swatch";
@@ -7359,6 +7393,59 @@
     if (fieldReadoutColors) {
       fieldReadoutColors.hidden = !rows.length;
       fieldReadoutColors.replaceChildren(...rows.map(row => row.cloneNode(true)));
+    }
+  }
+
+  function selectStatisticsHole(event) {
+    const item = event.target.closest("button[data-romb-hole-color]");
+    if (!item || !options.colorHoleCounts) return;
+    const color = Number(item.dataset.rombHoleColor);
+    setHoleColorFocus(holeColorFocus === color ? null : color);
+  }
+
+  function setHoleColorFocus(color) {
+    if (color === holeColorFocus) return;
+    holeColorFocus = color;
+    statisticsState = null;
+    redraw();
+  }
+
+  function updateStatisticsHoleColors(colors) {
+    if (options.colorHoleCounts && holeColorFocus !== null && !colors.has(holeColorFocus)) {
+      colors.set(holeColorFocus, 0);
+    }
+    const sorted = [...colors.keys()].sort((a, b) => a - b);
+    for (const section of [statisticsHoleColors, fieldReadoutHoleColors]) {
+      if (!section) continue;
+      section.hidden = !options.colorHoleCounts;
+      section.querySelector(".romb-info-hole-empty").hidden = sorted.length > 0;
+      const list = section.querySelector("ul");
+      const current = new Map(Array.from(list.children, row => [Number(row.firstElementChild.dataset.rombHoleColor), row]));
+      for (const [index, color] of sorted.entries()) {
+        const hex = statisticsColorHex(color);
+        let row = current.get(color);
+        if (!row) {
+          row = document.createElement("li");
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "gz-hx romb-info-hole-color";
+          button.dataset.rombHoleColor = String(color);
+          const swatch = document.createElement("span"), label = document.createElement("span");
+          swatch.className = "romb-info-swatch";
+          swatch.style.backgroundColor = hex;
+          swatch.setAttribute("aria-hidden", "true");
+          label.className = "gz-nm";
+          button.append(swatch, label);
+          row.append(button);
+        }
+        current.delete(color);
+        const button = row.firstElementChild, label = button.lastElementChild;
+        const caption = hex + " · " + formatter.format(colors.get(color));
+        if (label.textContent !== caption) label.textContent = caption;
+        button.setAttribute("aria-pressed", String(holeColorFocus === color));
+        if (list.children[index] !== row) list.insertBefore(row, list.children[index] ?? null);
+      }
+      for (const row of current.values()) row.remove();
     }
   }
 
@@ -7394,7 +7481,7 @@
       ? prepareAssemblyPaint(marks, false) : null;
     const inks = paint ? new Uint32Array(1) : null;
     const priority = paint ? new Uint8Array(1) : null;
-    const colors = new Map();
+    const colors = new Map(), holeColors = new Map();
     let painted = 0;
     let zero = 0, one = 0, cells = 0, fieldLeft = W, fieldRight = -1;
     let left = W, right = -1, top = H, bottom = -1;
@@ -7423,6 +7510,13 @@
               const color = inks[0] & 0x00ffffff;
               colors.set(color, (colors.get(color) || 0) + 1);
               painted++;
+            }
+            if (priority[0] === holePaintRank + 1) {
+              const hole = paint.holeInk?.(row, col - paint.origin, bit);
+              if (hole) {
+                const color = hole & 0x00ffffff;
+                holeColors.set(color, (holeColors.get(color) || 0) + 1);
+              }
             }
           }
           if (first === W) first = col;
@@ -7470,6 +7564,7 @@
     };
     setStatisticsValues(values);
     updateStatisticsColors(colors);
+    updateStatisticsHoleColors(holeColors);
   }
 
   function paintFieldGuides(context, x, y, scale, ratio, styles, painter = patternPainter, showRowGuides = true) {
@@ -11408,6 +11503,7 @@
   if (statisticsPanel && statisticsButton) {
     mountStatisticsScrolling();
     mountFieldReadout();
+    statisticsHoleColors?.addEventListener("click", selectStatisticsHole);
     statisticsButton.addEventListener("click", () => setStatisticsVisible(!showStatistics));
     statisticsShareButton?.addEventListener("click", createShareLink);
     byId("romb-statistics-close").addEventListener("click", () => {
@@ -11519,6 +11615,11 @@
     if (fieldWave?.values && event.key === "Escape") {
       event.preventDefault();
       fieldWave.close(true);
+      return;
+    }
+    if (event.key === "Escape" && holeColorFocus !== null) {
+      event.preventDefault();
+      setHoleColorFocus(null);
       return;
     }
 
@@ -12398,6 +12499,7 @@
   }
   holeCountButton?.addEventListener("click", () => {
     options.colorHoleCounts = !options.colorHoleCounts;
+    if (!options.colorHoleCounts) setHoleColorFocus(null);
     holeCountPainter?.clear();
     holeCountStatus.hidden = true;
     syncEdgeButtons(); save(); redraw();
@@ -12405,11 +12507,16 @@
   holeCountInput?.addEventListener("change", () => {
     if (validHoleCount(holeCountInput.valueAsNumber)) holeCountLimit = holeCountInput.valueAsNumber;
     holeCountInput.value = holeCountLimit;
+    setHoleColorFocus(null);
     syncEdgeButtons(); save(); redraw();
   });
-  holeCountPalette?.addEventListener("change", () => { syncEdgeButtons(); save(); redraw(); });
+  holeCountPalette?.addEventListener("change", () => {
+    setHoleColorFocus(null);
+    syncEdgeButtons(); save(); redraw();
+  });
   holeCountShiftButton?.addEventListener("click", () => {
     holeCountShift = (holeCountShift + 1) % holePaletteSize();
+    setHoleColorFocus(null);
     syncEdgeButtons(); save(); redraw();
   });
   areaFillButton?.addEventListener("click", () => {

@@ -54,7 +54,7 @@
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=004"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=383"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=384"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -660,6 +660,11 @@
     .romb-info-colors { list-style:none; margin:5px 0 0; padding:0; font:10px/1.4 ui-monospace,monospace; }
     .romb-info-colors li { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:2px 4px; overflow-wrap:anywhere; }
     .romb-info-swatch { width:8px; height:8px; border:1px solid #92a4ac; }
+    .romb-info-hole-colors { margin-top:6px; }
+    .romb-info-hole-colors strong { color:var(--info-label); font-size:10px; }
+    .romb-info-hole-empty { margin:3px 0 0; font-size:10px; }
+    .romb-info-hole-color { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:18px; max-width:100%; padding-inline:8px; font:inherit; }
+    .romb-info-hole-color .romb-info-swatch { flex:none; }
     .romb-info-share-feedback { margin:4px 0; color:#a4e0c0; font-size:10px; overflow-wrap:anywhere; }
     .romb-info-share-feedback:has(output:empty) { display:none; }
     .romb-info-share-feedback input { box-sizing:border-box; }
@@ -2414,7 +2419,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=235">Инструкция</a>
+      <a href="romb-instruction.html?v=236">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3644,6 +3649,11 @@
                   <div><dt>Пусто</dt><dd data-statistic="empty" title="Пустые клетки внутри контура и на его границе"></dd></div>
                 </dl>
                 <ul class="romb-info-colors" id="romb-statistics-colors" aria-label="Закрашенные биты по цветам" hidden></ul>
+                <div class="romb-info-hole-colors" id="romb-statistics-hole-colors" hidden>
+                  <strong>Дырки</strong>
+                  <p class="romb-info-hole-empty">Нет окрашенных битов</p>
+                  <ul class="romb-info-colors" aria-label="Биты по цветам раскраски «Дырки»"></ul>
+                </div>
               </div>
             </div>
           </div>
