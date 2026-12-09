@@ -9908,6 +9908,10 @@
   function paintDimensionRulers(rulers, corners, viewport, rotation = 0) {
     const angle = rotation * Math.PI / 180;
     const cos = Math.cos(angle), sin = Math.sin(angle);
+    // ГОСТ 2.307-2011, 5.11: 10 mm from the contour, 7 mm between lines.
+    const cssPixelsPerMillimeter = 96 / 25.4;
+    const contourClearance = draftTwo ? Math.ceil(10 * cssPixelsPerMillimeter) : 20;
+    const laneSpacing = draftTwo ? Math.ceil(7 * cssPixelsPerMillimeter) : 19;
     const axes = [
       {tangent:[cos, sin], normal:[-sin, cos], textAngle:rotation, textOffset:-10},
       {tangent:[-sin, cos], normal:[cos, sin], textAngle:rotation ? rotation + 90 : -90, textOffset:rotation ? 10 : -10}
@@ -9921,12 +9925,12 @@
       const {tangent} = axes[ruler.axis];
       const ends = ruler.anchors.map(point => dot(point, tangent)).sort((a, b) => a - b);
       if (ends[1] - ends[0] < 1e-6) continue;
-      unique.set([ruler.axis, ...ends.map(end => Math.round(end * 1000))].join("/"), {...ruler, ends});
+      unique.set([ruler.axis, ruler.edge || 0, ...ends.map(end => Math.round(end * 1000))].join("/"), {...ruler, ends});
     }
     const ordered = [...unique.values()].sort((a,b) => (a.ends[1] - a.ends[0]) - (b.ends[1] - b.ends[0]));
     const lanes = [[[], []], [[], []]];
     for (const ruler of ordered) {
-      const {axis, ends:[from, to], anchors, label, group} = ruler;
+      const {axis, ends:[from, to], anchors, label, group, edge} = ruler;
       const {tangent, normal, textAngle, textOffset} = axes[axis];
       const point = (along, across) => [along * tangent[0] + across * normal[0], along * tangent[1] + across * normal[1]];
       const outer = corners.map(point => dot(point, normal));
@@ -9942,10 +9946,22 @@
       if (mins.some((min, i) => min > maxs[i])) continue;
       const preferred = ruler.preferred || (dot(anchors[0], normal) <= (edges[0] + edges[1]) / 2 ? -1 : 1);
       let placement;
+      if (edge) {
+        const across = anchors.map(anchor => dot(anchor, normal));
+        // Use the space beside the shorter half at the common horizon.
+        const side = -edge * Math.sign(dot(anchors[1], tangent) - dot(anchors[0], tangent));
+        const station = (across[0] + across[1]) / 2 + side * contourClearance;
+        const along = edge < 0 ? lineFrom - halfText - 4 : lineTo + halfText + 4;
+        const labelPoint = point(along, station + textOffset);
+        if (Math.abs(across[0] - across[1]) <= 1 && labelPoint.every((value, i) => value >= mins[i] && value <= maxs[i])) {
+          placement = {side, station, along, outsideLabel:true};
+        }
+      }
       for (const side of [preferred, -preferred]) {
+        if (placement) break;
         const sideLanes = lanes[axis][Number(side > 0)];
         for (let lane = 0; lane <= sideLanes.length; lane++) {
-          const station = edges[Number(side > 0)] + side * (20 + lane * 19);
+          const station = edges[Number(side > 0)] + side * (contourClearance + lane * laneSpacing);
           const labelBase = point(0, station + textOffset);
           let first = from, last = to;
           for (let i = 0; i < 2; i++) {
@@ -9968,11 +9984,11 @@
           placement = {side, station, along};
           break;
         }
-        if (placement) break;
       }
       if (!placement) continue;
-      const {side, station, along} = placement;
-      const start = point(lineFrom, station), end = point(lineTo, station);
+      const {side, station, along, outsideLabel} = placement;
+      const start = point(outsideLabel && edge < 0 ? along - halfText : lineFrom, station);
+      const end = point(outsideLabel && edge > 0 ? along + halfText : lineTo, station);
       const arrow = (tip, direction) => {
         const base = tip + direction * 6;
         return `M${point(tip, station)}L${point(base, station - 1.7)}L${point(base, station + 1.7)}Z`;
@@ -10047,8 +10063,8 @@
       if (value && row.lastElementChild.textContent !== value) row.lastElementChild.textContent = value;
     });
 
-    const ruler = (first, last, axis, preferred, side) => ({
-      anchors:[project(first), project(last)], axis, preferred, side,
+    const ruler = (first, last, axis, preferred, side, edge) => ({
+      anchors:[project(first), project(last)], axis, preferred, side, edge,
       label:format(Math.abs(first[axis] - last[axis]))
     });
     const rulers = [
@@ -10060,8 +10076,8 @@
       upper && ruler(center, upper.upper, 0, -1, upper.side),
       lower && ruler(center, lower.lower, 0, 1, lower.side),
       pair && ruler(upper.upper, lower.lower, 0, 0),
-      distinct && ruler(upper.left, lower.left, 0, -1),
-      distinct && ruler(upper.right, lower.right, 0, 1)
+      distinct && ruler(upper.left, lower.left, 0, -1, undefined, draftTwo ? -1 : 0),
+      distinct && ruler(upper.right, lower.right, 0, 1, undefined, draftTwo ? 1 : 0)
     ];
     const dock = play.getBoundingClientRect();
     const viewport = {left:4, right:document.documentElement.clientWidth - 4,
