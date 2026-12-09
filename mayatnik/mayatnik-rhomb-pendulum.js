@@ -177,7 +177,8 @@
   const hubSliderLabelGap = 4;
   let frameDecoration, speedDecoration;
   let updateBrandFramePresentation;
-  const centerScrollBandWidth = 128;
+  const centerScrollBandMaxWidth = 128;
+  let centerScrollFieldWidth = Infinity;
   const frameControl = byId("romb-frame-control");
   const frameControls = [frameControl];
   const cycleNote = byId("romb-cycle-note");
@@ -5602,6 +5603,7 @@
     }
     const left = screenX + "px";
     if (anchor.style.left !== left) anchor.style.left = left;
+    if (draftTwo && mainTab) centerScrollFieldWidth = (raster.bounds.right - raster.bounds.left) * scale * rect.width / width;
     updateCenterScrollBand();
   }
 
@@ -10328,8 +10330,10 @@
     const center = button.width ? (button.left + button.right) / 2 : innerWidth / 2;
     const stop = button.width ? button.top : Math.min(source.bottom, innerHeight);
     const top = Math.max(0, source.top), bottom = Math.min(source.bottom, stop, innerHeight);
-    const left = Math.max(source.left, center - centerScrollBandWidth / 2);
-    const right = Math.min(source.right, center + centerScrollBandWidth / 2);
+    const bandWidth = draftTwo ? Math.min(centerScrollBandMaxWidth, centerScrollFieldWidth / 2)
+      : centerScrollBandMaxWidth;
+    const left = Math.max(source.left, center - bandWidth / 2);
+    const right = Math.min(source.right, center + bandWidth / 2);
     overlay.hidden = (!button.width && !zen) || right <= left || bottom <= top;
     if (overlay.hidden) {
       if (fieldStage.dataset.scrollSide === "center") delete fieldStage.dataset.scrollSide;
