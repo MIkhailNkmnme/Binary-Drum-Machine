@@ -453,6 +453,7 @@
   const statisticsColors = byId("romb-statistics-colors");
   const statisticsValues = new Map(Array.from(statisticsPanel?.querySelectorAll("[data-statistic]") ?? [],
     element => [element.dataset.statistic, element]));
+  const fieldReadout = draftTwo && mainTab ? byId("romb-field-readout") : null;
   const fieldReadoutValues = new Map();
   let fieldReadoutColors, fieldReadoutVisible = false;
   let showStatistics = false, statisticsState, statisticsPaintRevision = 0;
@@ -6863,10 +6864,12 @@
   }
 
   function mountFieldReadout() {
-    const readout = draftTwo && mainTab ? byId("romb-field-readout") : null;
-    if (!readout) return;
-    for (const source of statisticsPanel.querySelectorAll(".romb-info-list")) {
+    if (!fieldReadout) return;
+    for (const side of ["left", "center", "right"]) {
+      const group = "romb-info-" + side;
+      const source = statisticsPanel.querySelector("." + group);
       const column = document.createElement("div");
+      column.className = group;
       const list = source.querySelector("dl").cloneNode(true);
       column.append(list);
       for (const element of list.querySelectorAll("[data-statistic]")) fieldReadoutValues.set(element.dataset.statistic, element);
@@ -6875,14 +6878,14 @@
         fieldReadoutColors.removeAttribute("id");
         column.append(fieldReadoutColors);
       }
-      readout.append(column);
+      fieldReadout.append(column);
     }
-    readout.hidden = false;
+    fieldReadout.hidden = false;
     new IntersectionObserver(([entry]) => {
       if (fieldReadoutVisible === entry.isIntersecting) return;
       fieldReadoutVisible = entry.isIntersecting;
       redraw();
-    }).observe(readout);
+    }).observe(fieldReadout);
   }
 
   function positionStatisticsPanel() {
@@ -7021,8 +7024,14 @@
     const format = value => formatter.format(value);
     const share = count => format(count) + (total ? " · " + bitShareFormat.format(count / total) : "");
     const dimensions = (width, height) => format(width) + " × " + format(height);
+    const shownZero = swapBitCounts ? one : zero, shownOne = swapBitCounts ? zero : one;
+    const difference = shownOne - shownZero;
+    const differenceText = (difference > 0 ? "+" : difference < 0 ? "−" : "") + format(Math.abs(difference));
+    const equalBits = total > 0 && difference === 0;
+    statisticsPanel.toggleAttribute("data-romb-equal-bits", equalBits);
+    fieldReadout?.toggleAttribute("data-romb-equal-bits", equalBits);
     const values = {
-      zero: share(swapBitCounts ? one : zero), one: share(swapBitCounts ? zero : one),
+      zero: share(shownZero), one: share(shownOne), difference: total ? differenceText : "—",
       painted: share(painted), empty: format(cells - total),
       contour: dimensions(cells ? fieldRight - fieldLeft + 1 : 0, footprint.size),
       filled: total ? dimensions(right - left + 1, bottom - top + 1) : "—",

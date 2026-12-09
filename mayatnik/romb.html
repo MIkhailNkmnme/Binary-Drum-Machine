@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=363"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=364"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -607,12 +607,15 @@
     .romb-info-scroll::-webkit-scrollbar { display:none; }
     .romb-info-scroll:focus-visible { outline:1px solid #65d8e1; outline-offset:-1px; }
     .romb-info-list { flex:none; }
-    .romb-info-left { --info-label:#91c8df; left:12%; width:24%; top:var(--info-left-top); height:var(--info-left-height); }
-    .romb-info-center { --info-label:#e7c294; left:37%; width:26%; top:var(--info-center-top); height:var(--info-center-height); }
-    .romb-info-right { --info-label:#a6d6b9; left:64%; width:24%; top:var(--info-right-top); height:var(--info-right-height); }
-    .romb-draft-two :is(.romb-info-left, .romb-info-right) { width:21%; padding-inline:5px; }
-    .romb-draft-two .romb-info-left { left:16%; }
-    .romb-draft-two .romb-info-right { left:63%; }
+    .romb-info-left { --info-label:#91c8df; }
+    .romb-info-center { --info-label:#e7c294; }
+    .romb-info-right { --info-label:#a6d6b9; }
+    .romb-info-column.romb-info-left { left:12%; width:24%; top:var(--info-left-top); height:var(--info-left-height); }
+    .romb-info-column.romb-info-center { left:37%; width:26%; top:var(--info-center-top); height:var(--info-center-height); }
+    .romb-info-column.romb-info-right { left:64%; width:24%; top:var(--info-right-top); height:var(--info-right-height); }
+    .romb-draft-two .romb-info-column:is(.romb-info-left, .romb-info-right) { width:21%; padding-inline:5px; }
+    .romb-draft-two .romb-info-column.romb-info-left { left:16%; }
+    .romb-draft-two .romb-info-column.romb-info-right { left:63%; }
     .romb-info-arrow {
       position:absolute; left:50%; transform:translateX(-50%); width:26px; height:16px;
       padding:0; border:0; background:transparent; color:#8be2ea; font:12px/1 system-ui,sans-serif;
@@ -937,11 +940,15 @@
       display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:12px 24px;
       margin-bottom:76px; background:#11232d; border-color:#365663;
     }
-    .romb-field-readout h2 { grid-column:1/-1; margin:0; font-size:14px; color:#a4e9ff; }
+    .romb-field-readout h2 { grid-column:1/-1; margin:0; font-size:14px; color:var(--info-label); }
     .romb-field-readout dl { display:grid; gap:5px; margin:0; }
     .romb-field-readout dl > div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
-    .romb-field-readout dt { color:#a5c8ce; }
+    .romb-field-readout dt { color:var(--info-label); }
     .romb-field-readout dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+    :is(.romb-statistics,.romb-field-readout) dd { color:var(--text); }
+    html:not(.romb-draft-two) .romb-bit-difference { display:none; }
+    .romb-draft-two :is(.romb-statistics,.romb-field-readout)[data-romb-equal-bits]
+      :is([data-statistic="zero"],[data-statistic="one"],[data-statistic="difference"]) { color:#ffd166; }
     #romb-vertex-readout { grid-column:1/-1; order:1; }
     #romb-vertex-readout[hidden], #romb-vertex-readout > [hidden] { display:none; }
     #romb-overview {
@@ -3512,6 +3519,7 @@
                 <dl>
                   <div><dt>Нули</dt><dd data-statistic="zero" title="Доля среди записанных битов"></dd></div>
                   <div><dt>Единицы</dt><dd data-statistic="one" title="Доля среди записанных битов"></dd></div>
+                  <div class="romb-bit-difference"><dt>Единицы − нули</dt><dd data-statistic="difference"></dd></div>
                   <div><dt>Закрашено битов</dt><dd data-statistic="painted" title="Число записанных битов внутри контура, получивших цвет раскраски"></dd></div>
                   <div><dt>Пусто</dt><dd data-statistic="empty" title="Пустые клетки внутри контура и на его границе"></dd></div>
                 </dl>
@@ -3592,8 +3600,8 @@
       <p id="romb-sequence-journal-error" hidden></p>
     </section>
     <section id="romb-field-readout" class="romb-field-readout" aria-labelledby="romb-field-readout-title" hidden>
-      <h2 id="romb-field-readout-title">Сведения</h2>
-      <dl id="romb-vertex-readout" aria-label="Размеры построения в клетках" hidden>
+      <h2 id="romb-field-readout-title" class="romb-info-center">Сведения</h2>
+      <dl id="romb-vertex-readout" class="romb-info-right" aria-label="Размеры построения в клетках" hidden>
         <div><dt>От центра до верхней вершины (X, Y)</dt><dd></dd></div>
         <div><dt>От центра до нижней вершины (X, Y)</dt><dd></dd></div>
         <div><dt>Между вершинами (X, Y)</dt><dd></dd></div>
