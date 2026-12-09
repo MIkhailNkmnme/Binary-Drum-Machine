@@ -5930,6 +5930,37 @@
     return wedges;
   }
 
+  function vertexCellOutline(points) {
+    if (points.length < 3) return [];
+    const rows = points.map(([, row]) => row);
+    const top = Math.min(...rows), bottom = Math.max(...rows);
+    const leftSide = [], rightSide = [];
+    const epsilon = 1e-9;
+    // Each convex frame has one span at the center of a grid row.
+    for (let row = Math.ceil(top - .5); row + .5 <= bottom; row++) {
+      const middle = row + .5;
+      let left = Infinity, right = -Infinity;
+      for (let edge = 0; edge < points.length; edge++) {
+        const [ax, ay] = points[edge];
+        const [bx, by] = points[(edge + 1) % points.length];
+        if (ay === by || middle < Math.min(ay, by) || middle > Math.max(ay, by)) continue;
+        const column = ax + (bx - ax) * (middle - ay) / (by - ay);
+        left = Math.min(left, column);
+        right = Math.max(right, column);
+      }
+      const first = Math.floor(left + epsilon), end = Math.ceil(right - epsilon);
+      if (first >= end) continue;
+      // A split rhomb still joins at the center of its shared row.
+      const bandTop = Math.max(top, row), bandBottom = Math.min(bottom, row + 1);
+      for (const [side, column] of [[leftSide, first], [rightSide, end]]) {
+        const previous = side.at(-1);
+        if (previous?.[0] === column) previous[1] = bandBottom;
+        else side.push([column, bandTop], [column, bandBottom]);
+      }
+    }
+    return leftSide.concat(rightSide.reverse());
+  }
+
   function paintVertexFlash(camera, rect) {
     if (!vertexOverlay || (!showVertexFlash && !showVertexOutline && !showVertexMeetingPoints) || assemblyFormat || hubTriangleFeed) {
       clearVertexFlash();
@@ -5960,19 +5991,22 @@
           for (let i = 0; i < positions.length; i += 2) {
             if (!positions[i + 1]) continue;
             const points = normalize(fractalPassPolygon(fractalTileCenter(layout, i), positions[i + 1], height));
-            shapes.push({points, outlinePoints:points, half:"upper", side:Number(positions[i] > depth - 1)});
+            shapes.push({points, half:"upper", side:Number(positions[i] > depth - 1)});
           }
         }
         for (const gap of gaps) {
           const points = normalize(fractalGapPolygon(gap, frame - 1));
           const moved = frame === 1 || fractalLowerSteps(frame - 1) !== fractalLowerSteps(frame - 2);
-          shapes.push({points, outlinePoints:points, half:"lower", side:Number(gap.center >= depth - 1), flash:moved});
+          shapes.push({points, half:"lower", side:Number(gap.center >= depth - 1), flash:moved});
         }
       } else shapes = sourceRhombs(false).map(outlineShape);
       if (vertexMeasures && (showVertexFlash || showVertexOutline)) measuredVertexBounds = shapes.map(vertexShapeBounds).filter(Boolean);
       if (meeting) {
         vertexMeetingFrame = frame;
         vertexMeetingShapes = meetingPointWedges(fractal ? shapes : sourceRhombs().map(outlineShape));
+      }
+      if (draftTwo && (outline || flash)) {
+        for (const shape of shapes) shape.cellOutline = vertexCellOutline(shape.points);
       }
       if (outline) {
         vertexOutlineFrame = frame;
@@ -5986,7 +6020,14 @@
         if (paused || frame < vertexFlashFrame) vertexFlashes = [];
         if (paused) freezeVertexFlash(now);
         vertexFlashFrame = frame;
-        const flashShapes = shapes.filter(shape => shape.flash !== false);
+        const flashShapes = [];
+        for (const shape of shapes) {
+          const points = shape.cellOutline ?? shape.points;
+          if (shape.flash === false || points.length < 3) continue;
+          const path = new Path2D();
+          traceOutline(path, points);
+          flashShapes.push({path, side:shape.side});
+        }
         if (flashShapes.length) vertexFlashes.push({time:now, shapes:flashShapes});
         vertexFlashes = vertexFlashes.slice(-64);
       }
@@ -6032,12 +6073,10 @@
       withCopies(context, layer => {
         for (const {time, shapes} of vertexFlashes) {
           layer.globalAlpha = (side === undefined ? .45 : 1) * (1 - Math.max(0, now-time)/1300);
-          for (const shape of shapes) {
-            if (side !== undefined && shape.side !== side) continue;
-            layer.fillStyle = side === undefined ? colors[shape.side] : "#fff";
-            layer.beginPath();
-            traceOutline(layer, shape.points);
-            layer.fill();
+          for (const {path, side:shapeSide} of shapes) {
+            if (side !== undefined && shapeSide !== side) continue;
+            layer.fillStyle = side === undefined ? colors[shapeSide] : "#fff";
+            layer.fill(path);
           }
         }
       });
@@ -6081,7 +6120,7 @@
     }
     // Keep the pixel outlines in front of the translucent fills.
     if (vertexOutlineShapes) withCopies(g, context => {
-      for (const shape of vertexOutlineShapes) strokeVertexOutline(context, shape.outlinePoints ?? shape.points, pixelRatio / scale);
+      for (const shape of vertexOutlineShapes) strokeVertexOutline(context, shape.cellOutline ?? shape.points, pixelRatio / scale);
     });
     if (vertexMeetingShapes.length) withCopies(g, layer => {
       const radius = 5 * pixelRatio / scale;
@@ -9897,7 +9936,7 @@
       const bounds = [[left, right], [top, top + H]];
       for (const shape of shapes) {
         const frame = {side:shape.side};
-        const points = shape.outlinePoints ?? shape.points;
+        const {points} = shape;
         for (let i = 0; i < points.length; i++) {
           const a = points[i], b = points[(i + 1) % points.length];
           const position = [a[0] + offset, a[1]];
