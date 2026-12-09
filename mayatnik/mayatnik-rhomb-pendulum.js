@@ -1204,7 +1204,7 @@
     fieldWave?.close();
     const initialScale = keepScale || (mainTab && selectedAssembly)
       ? view.scale : inline || hubFour || variantPane ? null : 1;
-    sequenceSearch?.restart();
+    sequenceSearch?.resetErasures();
     clearVertexFlash();
     resetStrobe();
     areaFillPainter?.clear();
@@ -1444,6 +1444,7 @@
   }
 
   function changeMotion(changes, value) {
+    sequenceSearch?.discardErasuresAfter(frame);
     sequenceSearch?.restart();
     // A new choice at a rewound frame replaces the route from that point on.
     for (const at of changes.keys()) if (at >= frame) changes.delete(at);
@@ -1470,7 +1471,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
+    if (sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
         alternatesDirection() || usesVertexRoute() || [...bounceChanges.values()].some(Boolean) || [...insideBounceChanges.values()].some(Boolean) ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
         widthSubtractOne === false ||
@@ -2583,6 +2584,7 @@
     patternMarks = null;
     const previous = field;
     advancePass();
+    sequenceSearch?.replayErasure(field, frame);
     if (field !== previous) patternPainter = null;
     if (field !== previous || options.apexPaint) updateCheckpointBudget();
     if (checkpointLimit && (adjacentLoop || frame % checkpointInterval === 0) && !checkpoints.has(frame)) {
@@ -3019,6 +3021,7 @@
     const retreat = hubFour && target < frame && frame - target < target - start;
     if (!retreat && checkpoint) {
       restoreCheckpoint(start, checkpoint.saved);
+      sequenceSearch?.replayErasure(field, frame);
     } else if (!retreat && frame > target) {
       field.val.fill(-1);
       initializeRun();
@@ -3080,7 +3083,7 @@
     if (mode === options.buildMode) return;
     const target = seekTarget ?? frame;
     options.buildMode = mode;
-    sequenceSearch?.restart();
+    sequenceSearch?.resetErasures();
     fieldError = "";
     field.val.fill(-1);
     checkpoints.clear();
@@ -9816,6 +9819,7 @@
         nextBatchAt = now + delay;
       } else pending = playDirection < 0 ? -Math.min(frame, stepCount()) : stepCount();
     }
+    let waitingForErasure = false;
     if (!committingLayers && pending) {
       const deadline = performance.now() + 10;
       const reversing = pending < 0;
@@ -9831,6 +9835,8 @@
           retreatHubFrame();
           pending++;
         } else {
+          waitingForErasure = selectedAssembly !== "four" && sequenceSearch?.blocksEraseStep(field, frame, cycle?.lap ?? 0);
+          if (waitingForErasure) break;
           try {
             advanceFrame();
             pending--;
@@ -9878,7 +9884,7 @@
       }
     }
     // A completed search requests a repaint; the transport resumes after it.
-    if (pending || strobeOnPause() || ((playing || queuedSearchStep) && (!waitingForSearch || shouldPaint))) schedule();
+    if (strobeOnPause() || (!waitingForErasure && (pending || ((playing || queuedSearchStep) && (!waitingForSearch || shouldPaint))))) schedule();
   }
 
   function gifCropPoint(event, element, camera) {
@@ -11964,7 +11970,19 @@
 
   if (!hubFour && !hubTriangleFeed && !assemblyFormat) sequenceSearch = window.MayatnikRhombSequenceSearch?.mount(root, {
     showJournal: draftTwo && mainTab,
+    currentFrame: () => frame,
     pause: stop,
+    erasureModeChanged: configureCycle,
+    erasureChanged(at) {
+      for (const saved of checkpoints.keys()) if (saved >= at) checkpoints.delete(saved);
+      patternMarks = null;
+      patternPainter = null;
+      constructionWidthCache = null;
+      areaFillPainter?.clear();
+      holeCountPainter?.clear();
+      for (const {painter} of emptyFills) painter?.clear();
+      invalidateContourRegions();
+    },
     change(persist = true) {
       if (persist) save();
       else statisticsPaintRevision++;

@@ -33,7 +33,7 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=017"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=018"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=012"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=364"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=365"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2718,10 +2718,11 @@
         <button type="button" class="gz-hx" data-sequence-option="everyFrame" aria-pressed="false" title="Завершать поиск по текущему кадру перед следующим шагом"><span class="gz-nm">Каждый кадр</span></button>
         <button type="button" class="gz-hx" id="romb-sequence-again" title="Начать новый заход с текущего кадра и снова искать все строки"><span class="gz-ic" aria-hidden="true">↻</span><span class="gz-nm">Заново</span></button>
         <button type="button" class="gz-hx" id="romb-sequence-findings" disabled title="Открыть найденные строки, их длины, направление и координаты"><span class="gz-ic" aria-hidden="true">≡</span><span class="gz-nm">Находки</span></button>
+        <button type="button" class="gz-hx" id="romb-sequence-erase" aria-pressed="false" hidden title="Стирать первое совпадение по одной строке списка за кадр, сверху вниз. Если совпадения нет, продолжить поиск этой строки в следующем кадре"><span class="gz-ic" aria-hidden="true">⌫</span><span class="gz-nm">Стереть</span></button>
         <div class="progress" id="romb-sequence-status">
           <div class="romb-sequence-status-row"><span>Кадр</span><span id="romb-sequence-status-frame">—</span></div>
           <div class="romb-sequence-status-row"><span id="romb-sequence-status-state">Выключен</span><span id="romb-sequence-status-percent">—</span></div>
-          <div class="romb-sequence-status-row" role="status"><span>Найдено</span><span id="romb-sequence-status-count">—</span></div>
+          <div class="romb-sequence-status-row" role="status"><span id="romb-sequence-status-count-label">Найдено</span><span id="romb-sequence-status-count">—</span></div>
           <div id="romb-sequence-status-error" role="status" hidden></div>
         </div>
         <dialog id="romb-sequence-dialog" class="romb-sequence-dialog romb-paint-group" aria-labelledby="romb-sequence-title">

@@ -1,9 +1,9 @@
-/* Sequence search for the Rhomb Pendulum, v0.015. */
+/* Sequence search for the Rhomb Pendulum, v0.018. */
 (() => {
   "use strict";
 
   const matchScripts = ["mayatnik-variants.js?v=902", "mayatnik-large-search.js?v=1003"];
-  function search({width, height, values, settings, skip, includeUnmasked}, progress) {
+  function search({width, height, values, settings, skip, includeUnmasked, onlyRow}, progress) {
     const stride = Math.ceil(width / 32);
     const bits = new Uint32Array(stride * height), present = new Uint32Array(bits.length);
     for (let r = 0; r < height; r++) for (let c = 0; c < width; c++) {
@@ -15,8 +15,9 @@
     }
     const alreadyFound = new Set(skip);
     const vsets = (settings.rows || ZZ_INITIAL_ROWS).map((word, i) => {
-      if (alreadyFound.has(i)) return [];
-      const query = settings.skipFirstBit ? word.slice(1) : word;
+      if ((onlyRow !== undefined && i !== onlyRow) || alreadyFound.has(i)) return [];
+      // The eraser visits every row, including a one-bit row with no suffix.
+      const query = settings.skipFirstBit && (onlyRow === undefined || word.length > 1) ? word.slice(1) : word;
       if (!query) return [];
       return MayatnikVariants.generate(query, settings).map(variant => [variant.word, variant.vn, variant]);
     });
@@ -78,8 +79,11 @@
     const group = byId("controls"), toggle = byId("toggle"), mode = byId("mode");
     const statusFrame = byId("status-frame"), statusState = byId("status-state");
     const statusPercent = byId("status-percent"), statusCount = byId("status-count"), statusError = byId("status-error");
+    const statusCountLabel = byId("status-count-label");
     const findings = byId("findings"), list = byId("list"), summary = byId("summary"), dialog = byId("dialog");
     const journal = host.showJournal ? byId("journal") : null;
+    const eraseButton = host.showJournal ? byId("erase") : null;
+    if (eraseButton) eraseButton.hidden = false;
     const journalSummary = journal && byId("journal-summary"), journalStatus = journal && byId("journal-status");
     const journalError = journal && byId("journal-error");
     const editor = byId("editor"), text = byId("text"), highlight = byId("highlight"), error = byId("error");
@@ -96,11 +100,15 @@
     let settings = {...defaults}, owner = null, frame = -1, lap = 0, moving = false;
     let worker = null, timer = 0, revision = 0, active = false, attempted = "", failure = "";
     const found = new Map(), hitsByFrame = new Map(), checked = new Set();
+    const erasures = new Map();
+    let eraseRun = null;
     const matched = new Set(), selected = new Set();
     let chosen = null, focusPending = false, searchableCount = 0, awaitingPaint = false, journalScrollLeft = 0;
     const frameKey = (at, round) => round + "/" + at;
     const rows = () => settings.rows || ZZ_INITIAL_ROWS;
-    const progressText = () => "Найдено " + found.size + " из " + searchableCount + " за заход";
+    const searching = () => settings.enabled || eraseRun !== null;
+    const progressText = () => (eraseRun ? "Очищено " : "Найдено ") + found.size + " из " + searchableCount + " за заход";
+    const searchState = () => eraseRun ? "Строка " + (eraseRun.next + 1) : "Поиск";
 
     function setText(node, value) {
       if (node.textContent !== value) node.textContent = value;
@@ -136,14 +144,15 @@
       setText(statusFrame, atFrame < 0 ? "—" : String(atFrame));
       setText(statusState, state);
       setText(statusPercent, percent === null ? "—" : percent + "%");
-      setText(statusCount, settings.enabled ? found.size + "/" + searchableCount : "—");
+      setText(statusCountLabel, eraseRun ? "Очищено" : "Найдено");
+      setText(statusCount, searching() ? found.size + "/" + searchableCount : "—");
       setText(statusError, message);
       statusError.hidden = !message;
       showJournalProgress();
     }
 
     function showComplete(atFrame) {
-      showStatus(found.size === searchableCount ? "Готово" : "Поиск", atFrame, 100);
+      showStatus(found.size === searchableCount ? "Готово" : searchState(), atFrame, 100);
     }
 
     function isLastReadingMode(key) {
@@ -151,18 +160,21 @@
     }
 
     function sync() {
-      toggle.setAttribute("aria-pressed", String(settings.enabled));
+      toggle.setAttribute("aria-pressed", String(settings.enabled && !eraseRun));
+      eraseButton?.setAttribute("aria-pressed", String(eraseRun !== null));
       mode.value = settings.mode;
       for (const button of switches) {
         const key = button.dataset.sequenceOption;
-        button.setAttribute("aria-pressed", String(settings[key]));
+        const required = key === "everyFrame" && eraseRun !== null;
+        button.setAttribute("aria-pressed", String(required || settings[key]));
+        if (key === "everyFrame") button.setAttribute("aria-disabled", String(required));
         if (draftTwo && readingModes.includes(key)) button.setAttribute("aria-disabled", String(isLastReadingMode(key)));
       }
       byId("source").title = settings.rows ? "Свой список: " + settings.rows.length + " строк. Открыть редактор" : "Начальная последовательность обычного Маятника. Открыть редактор";
       findings.disabled = !checked.size;
       if (journal) {
-        journal.hidden = !settings.enabled;
-        if (!dialog.open) placeFindings(settings.enabled);
+        journal.hidden = !searching();
+        if (!dialog.open) placeFindings(searching());
       }
     }
 
@@ -173,10 +185,11 @@
       revision++;
     }
 
-    function restart() {
+    function restart(from = host.currentFrame()) {
       invalidate();
       const sourceRows = rows();
-      searchableCount = sourceRows.filter(word => word.length - (settings.skipFirstBit ? 1 : 0) >= 1).length;
+      if (eraseRun) eraseRun = {through: from - 1, next: 0};
+      searchableCount = eraseRun ? sourceRows.length : sourceRows.filter(word => word.length - (settings.skipFirstBit ? 1 : 0) >= 1).length;
       found.clear(); hitsByFrame.clear(); checked.clear();
       matched.clear(); selected.clear(); chosen = null; focusPending = false;
       list.replaceChildren();
@@ -191,10 +204,28 @@
       sync(); host.change();
     }
 
-    function currentCells(hit) {
+    function cellsInField(hit, source) {
       // A growing field inserts the same number of rows/columns on both sides.
-      const x = (owner.W - hit.width) / 2, y = (owner.H - hit.height) / 2;
-      return cellsOf(hit).map(cell => (Math.floor(cell / hit.width) + y) * owner.W + cell % hit.width + x);
+      const x = (source.W - hit.width) / 2, y = (source.H - hit.height) / 2;
+      return cellsOf(hit).map(cell => (Math.floor(cell / hit.width) + y) * source.W + cell % hit.width + x);
+    }
+
+    function currentCells(hit) {
+      return cellsInField(hit, owner);
+    }
+
+    function replayErasure(source, atFrame) {
+      const hit = erasures.get(atFrame);
+      if (!hit) return;
+      for (const cell of cellsInField(hit, source)) source.val[cell] = -1;
+    }
+
+    function discardErasuresAfter(atFrame) {
+      for (const at of erasures.keys()) if (at > atFrame) erasures.delete(at);
+    }
+
+    function needsErasure(atFrame) {
+      return eraseRun && atFrame > eraseRun.through && eraseRun.next < searchableCount && !erasures.has(atFrame);
     }
 
     function refreshMarks() {
@@ -234,7 +265,8 @@
       button.setAttribute("aria-pressed", "false");
       const at = "Кадр " + hit.frame + (hit.lap ? ", круг " + (hit.lap + 1) : "");
       button.title = at + ". Строка списка " + (hit.i + 1) + ", " + hit.n + " битов. На поле: ряд " +
-        (hit.r + 1) + ", столбец " + (hit.c + 1) + ". " + (hit.variantLabel || "Исходная") + ". Показать на поле";
+        (hit.r + 1) + ", столбец " + (hit.c + 1) + ". " + (hit.variantLabel || "Исходная") +
+        (hit.erased ? ". Клетки очищены. Перейти к месту очистки" : ". Показать на поле");
       description.textContent = hit.text;
       const label = document.createElement("span");
       label.textContent = draftTwo && arrows[hit.dir] ? at + " " + arrows[hit.dir] : at;
@@ -275,16 +307,25 @@
       list.append(row);
     }
 
-    function showResult(value, atFrame, atLap, width, height) {
+    function showResult(value, atFrame, atLap, width, height, run) {
       const key = frameKey(atFrame, atLap);
       checked.add(key);
       const hits = [];
+      if (run) run.through = atFrame;
       for (const item of value.found) {
         if (found.has(item.i)) continue;
-        const hit = {...item, frame: atFrame, lap: atLap, width, height};
+        const hit = {...item, frame: atFrame, lap: atLap, width, height, erased: Boolean(run)};
         hits.push(hit);
         found.set(hit.i, hit);
         appendHit(hit);
+        if (run) {
+          discardErasuresAfter(atFrame);
+          erasures.set(atFrame, hit);
+          replayErasure(owner, atFrame);
+          host.erasureChanged(atFrame);
+          run.next++;
+          break;
+        }
       }
       hitsByFrame.set(key, hits);
       awaitingPaint = true;
@@ -305,18 +346,19 @@
     }
 
     function waitsForFrames() {
-      return settings.enabled && settings.everyFrame;
+      return eraseRun !== null || (settings.enabled && settings.everyFrame);
     }
 
     function start() {
       timer = 0;
-      if (!settings.enabled || !owner || active || (moving && !settings.everyFrame)) return;
+      if (!searching() || !owner || active || (moving && !waitsForFrames()) || (eraseRun && !needsErasure(frame))) return;
+      const run = eraseRun;
       const atFrame = frame, atLap = lap, token = revision;
       attempted = frameKey(atFrame, atLap);
       const {W: width, H: height, val} = owner;
       active = true;
       let percent = 0;
-      showStatus("Поиск", atFrame, percent);
+      showStatus(searchState(), atFrame, percent);
       function receive(data) {
         if (token !== revision) return;
         if (data.progress) {
@@ -337,11 +379,11 @@
           failure = "Поиск не завершён: " + data.error;
           showStatus("Ошибка", atFrame, null, failure);
           if (waitsForFrames()) host.pause();
-        } else showResult(data.result, atFrame, atLap, width, height);
+        } else showResult(data.result, atFrame, atLap, width, height, run);
       }
 
       try {
-        const payload = {width, height, values: val.slice(), settings, skip: [...found.keys()], includeUnmasked:draftTwo && settings.unmasked};
+        const payload = {width, height, values: val.slice(), settings, skip: [...found.keys()], includeUnmasked:draftTwo && settings.unmasked, onlyRow:run?.next};
         if (workerUrl.protocol === "file:") {
           // Chromium blocks workers from file URLs. Classic scripts can still load beside the HTML.
           loadLocalScripts().then(() => {
@@ -357,13 +399,14 @@
     }
 
     function queue() {
-      if (!settings.enabled || !owner) { showStatus("Выключен"); return; }
+      if (!searching() || !owner) { showStatus("Выключен"); return; }
       if (active || timer) return;
       if (!searchableCount) { showStatus("Нет строк", frame); return; }
       if (found.size === searchableCount) return;
-      if (moving && !settings.everyFrame) { showStatus("На паузе", frame); return; }
+      if (moving && !waitsForFrames()) { showStatus("На паузе", frame); return; }
       const key = frameKey(frame, lap);
       if (checked.has(key)) { showComplete(frame); return; }
+      if (eraseRun && !needsErasure(frame)) { showStatus(searchState(), frame); return; }
       if (attempted === key) {
         if (failure) showStatus("Ошибка", frame, null, failure);
         return;
@@ -372,20 +415,39 @@
       timer = setTimeout(start, waitsForFrames() ? 0 : 60);
     }
 
+    function blocksEraseStep(source, atFrame, atLap) {
+      if (!needsErasure(atFrame)) return false;
+      useFrame(source, atFrame, atLap);
+      if (failure) invalidate();
+      queue();
+      return true;
+    }
+
     toggle.addEventListener("click", () => {
-      settings.enabled = !settings.enabled;
+      const wasErasing = eraseRun !== null;
+      eraseRun = null;
+      if (wasErasing) host.erasureModeChanged();
+      settings.enabled = wasErasing || !settings.enabled;
       if (settings.enabled) host.pause();
       change();
+    });
+    eraseButton?.addEventListener("click", () => {
+      eraseRun = eraseRun ? null : {through: -1, next: 0};
+      host.erasureModeChanged();
+      restart();
+      host.change(false);
     });
     mode.addEventListener("change", () => { settings.mode = mode.value; change(); });
     for (const button of switches) button.addEventListener("click", () => {
       const key = button.dataset.sequenceOption;
-      if (draftTwo && isLastReadingMode(key)) return;
+      if ((key === "everyFrame" && eraseRun) || (draftTwo && isLastReadingMode(key))) return;
       settings[key] = !settings[key];
       change(key !== "everyFrame");
     });
     byId("again").addEventListener("click", () => {
-      host.pause(); settings.enabled = true; change();
+      host.pause();
+      if (!eraseRun) settings.enabled = true;
+      change();
     });
     findings.addEventListener("click", () => {
       host.pause();
@@ -395,7 +457,7 @@
     });
     byId("close").addEventListener("click", () => dialog.close());
     if (journal) dialog.addEventListener("close", () => {
-      if (!dialog.open) placeFindings(settings.enabled);
+      if (!dialog.open) placeFindings(searching());
     });
     byId("source").addEventListener("click", () => {
       host.pause(); host.change(false); error.textContent = "";
@@ -416,6 +478,8 @@
     return {
       capture: () => ({...settings, rows: settings.rows?.slice() || null}),
       restore(saved) {
+        eraseRun = null;
+        erasures.clear();
         settings = {...defaults};
         if (saved && typeof saved === "object") {
           for (const key of Object.keys(defaults)) {
@@ -428,10 +492,14 @@
         restart();
       },
       waitsForFrames,
+      altersField: () => eraseRun !== null || erasures.size > 0,
+      resetErasures() { erasures.clear(); restart(1); },
+      discardErasuresAfter, replayErasure, blocksEraseStep,
       blocksStep(source, atFrame, atLap) {
         if (!waitsForFrames()) return false;
         useFrame(source, atFrame, atLap);
         if (awaitingPaint) return true;
+        if (eraseRun) return blocksEraseStep(source, atFrame, atLap);
         if (found.size === searchableCount || checked.has(frameKey(frame, lap))) return false;
         if (failure) invalidate();
         queue();
@@ -448,7 +516,7 @@
         }
         queue();
       },
-      has(source, atFrame, cell) { return settings.enabled && owner === source && frame === atFrame && matched.has(cell); },
+      has(source, atFrame, cell) { return searching() && owner === source && frame === atFrame && matched.has(cell); },
       selected: cell => selected.has(cell),
       invalidate, restart
     };
