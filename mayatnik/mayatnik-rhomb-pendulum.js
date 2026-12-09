@@ -20,8 +20,11 @@
   const fieldAxisPaths = fieldAxis?.querySelectorAll("path");
   const vertexMeasures = draftTwo ? byId("romb-vertex-measures") : null;
   const vertexRulers = vertexMeasures?.querySelectorAll("g");
+  const diagonalRulerTemplate = vertexRulers?.[0]?.cloneNode(true);
+  const diagonalRulers = [];
   const vertexReadout = draftTwo ? byId("romb-vertex-readout") : null;
   let measuredVertexBounds = null;
+  let measuredFrameDiagonals = [];
   const fieldActions = draftTwo ? byId("romb-field-actions") : null;
   const fieldActionButtons = fieldActions?.querySelectorAll("button") ?? [];
   const fieldWidthRuler = fieldActions?.querySelector("#romb-field-width");
@@ -5815,7 +5818,8 @@
       vertexMeasures.setAttribute("hidden", "");
       vertexReadout.hidden = true;
       measuredVertexBounds = null;
-      for (const group of vertexRulers) dimensionLines.delete(group);
+      measuredFrameDiagonals = [];
+      hideVertexRulers();
       highlightMeasureLine();
     }
   }
@@ -5969,6 +5973,7 @@
       if (outline) {
         vertexOutlineFrame = frame;
         vertexOutlineShapes = shapes;
+        if (vertexMeasures) measuredFrameDiagonals = frameIntersectionDiagonals(shapes);
       }
       if (flash) {
         const now = performance.now();
@@ -5985,6 +5990,7 @@
     cancelAnimationFrame(vertexFlashRaf);
     drawVertexFlash(performance.now());
     if (!showVertexFlash && !showVertexOutline) measuredVertexBounds = null;
+    if (!showVertexOutline) measuredFrameDiagonals = [];
     if (vertexMeasures) paintVertexMeasurements(camera, rect);
   }
 
@@ -9863,6 +9869,107 @@
       upper:shape.half !== "lower" ? tipAt(top) : null, lower:shape.half !== "upper" ? tipAt(bottom) : null};
   }
 
+  function frameIntersectionDiagonals(shapes) {
+    const epsilon = 1e-7;
+    const {W, H} = field;
+    const {start, end, origin} = fieldColumns();
+    const top = -fieldRowOrigin();
+    const edges = [];
+    const at = (start, delta, t) => start.map((value, i) => value + delta[i] * t);
+    for (const offset of [-W, 0, W]) {
+      const left = Math.max(start, offset - origin), right = Math.min(end, offset - origin + W);
+      if (right <= left) continue;
+      const bounds = [[left, right], [top, top + H]];
+      for (const shape of shapes) {
+        const frame = {side:shape.side};
+        const points = shape.outlinePoints ?? shape.points;
+        for (let i = 0; i < points.length; i++) {
+          const a = points[i], b = points[(i + 1) % points.length];
+          const position = [a[0] + offset, a[1]];
+          const dx = b[0] - a[0], dy = b[1] - a[1];
+          const delta = [dx, dy];
+          let from = 0, to = 1;
+          for (const [axis, [low, high]] of bounds.entries()) {
+            const value = position[axis], step = delta[axis];
+            if (!step) {
+              if (value < low || value > high) to = -1;
+              continue;
+            }
+            const first = (low - value) / step, last = (high - value) / step;
+            from = Math.max(from, Math.min(first, last));
+            to = Math.min(to, Math.max(first, last));
+          }
+          if ((to - from) * Math.max(Math.abs(dx), Math.abs(dy)) <= epsilon) continue;
+          // The frame may extend half a bit to reach a cell edge.
+          const diagonal = dx && dy && Math.abs(Math.abs(dx) - Math.abs(dy)) <= 0.5 + epsilon;
+          const first = at(position, delta, from), last = at(position, delta, to);
+          edges.push({frame, start:first, delta:delta.map(step => step * (to - from)), diagonal,
+            min:first.map((value, axis) => Math.min(value, last[axis])),
+            max:first.map((value, axis) => Math.max(value, last[axis])), cuts:new Set()});
+        }
+      }
+    }
+
+    // Nearby edges share bins, including point contacts at bin boundaries.
+    if (!edges.some(edge => edge.diagonal)) return [];
+    const binSize = Math.max(1, Math.max(end - start, H) / Math.sqrt(edges.length));
+    const limits = [start, top];
+    const bins = new Map();
+    const cross = ([x, y], [u, v]) => x * v - y * u;
+    function cut(a, b) {
+      const shift = b.start.map((value, i) => value - a.start[i]);
+      const determinant = cross(a.delta, b.delta);
+      if (Math.abs(determinant) > epsilon) {
+        const t = cross(shift, b.delta) / determinant, u = cross(shift, a.delta) / determinant;
+        if (t < -epsilon || t > 1 + epsilon || u < -epsilon || u > 1 + epsilon) return;
+        a.cuts.add(clamp(t, 0, 1));
+        b.cuts.add(clamp(u, 0, 1));
+        return;
+      }
+      if (Math.abs(cross(shift, a.delta)) > epsilon) return;
+      // A shared edge contributes both ends of the actual overlap.
+      const axis = Number(Math.abs(a.delta[1]) > Math.abs(a.delta[0]));
+      for (const [edge, other] of [[a, b], [b, a]]) {
+        const first = (other.start[axis] - edge.start[axis]) / edge.delta[axis];
+        const last = first + other.delta[axis] / edge.delta[axis];
+        const from = Math.max(0, Math.min(first, last)), to = Math.min(1, Math.max(first, last));
+        if (from <= to) { edge.cuts.add(from); edge.cuts.add(to); }
+      }
+    }
+    for (const edge of edges) {
+      const low = edge.min.map((value, i) => Math.floor((value - limits[i] - epsilon) / binSize));
+      const high = edge.max.map((value, i) => Math.floor((value - limits[i] + epsilon) / binSize));
+      const nearby = new Set();
+      for (let y = low[1]; y <= high[1]; y++) for (let x = low[0]; x <= high[0]; x++) {
+        const key = x + "/" + y;
+        const bin = bins.get(key) ?? [];
+        for (const other of bin) nearby.add(other);
+        if (!bin.length) bins.set(key, bin);
+        bin.push(edge);
+      }
+      for (const other of nearby) {
+        if (edge.frame === other.frame || !(edge.diagonal || other.diagonal)) continue;
+        if (edge.min.some((value, i) => value > other.max[i] + epsilon || other.min[i] > edge.max[i] + epsilon)) continue;
+        cut(edge, other);
+      }
+    }
+
+    const intervals = new Map();
+    for (const edge of edges) {
+      if (!edge.diagonal || !edge.cuts.size) continue;
+      const stops = [0, ...edge.cuts, 1].sort((a, b) => a - b);
+      for (let i = 1; i < stops.length; i++) {
+        const ends = [at(edge.start, edge.delta, stops[i - 1]), at(edge.start, edge.delta, stops[i])];
+        if (edge.delta[0] < 0) ends.reverse();
+        const length = ends[1][0] - ends[0][0];
+        if (length <= epsilon) continue;
+        const key = ends.flat().map(value => Math.round(value / epsilon)).join("/");
+        intervals.set(key, {ends, length, axis:edge.delta[0] * edge.delta[1] > 0 ? 2 : 3, side:edge.frame.side});
+      }
+    }
+    return [...intervals.values()];
+  }
+
   function formatVertexMeasure(value) {
     const integer = Math.floor(value);
     const fraction = value - integer;
@@ -9907,6 +10014,13 @@
     highlightedMeasure?.setAttribute("data-romb-measure-hover", "");
   }
 
+  function hideVertexRulers() {
+    for (const group of [...vertexRulers, ...diagonalRulers]) {
+      dimensionLines.delete(group);
+      group.setAttribute("hidden", "");
+    }
+  }
+
   function paintDimensionRulers(rulers, corners, viewport, rotation = 0) {
     const angle = rotation * Math.PI / 180;
     const cos = Math.cos(angle), sin = Math.sin(angle);
@@ -9916,33 +10030,49 @@
     const laneSpacing = draftTwo ? Math.ceil(7 * cssPixelsPerMillimeter) : 19;
     const axes = [
       {tangent:[cos, sin], normal:[-sin, cos], textAngle:rotation, textOffset:-10},
-      {tangent:[-sin, cos], normal:[cos, sin], textAngle:rotation ? rotation + 90 : -90, textOffset:rotation ? 10 : -10}
+      {tangent:[-sin, cos], normal:[cos, sin], textAngle:rotation ? rotation + 90 : -90, textOffset:rotation ? 10 : -10},
+      ...[rotation + 45, rotation - 45].map(textAngle => {
+        const radians = textAngle * Math.PI / 180;
+        const x = Math.cos(radians), y = Math.sin(radians);
+        return {tangent:[x, y], normal:[-y, x], textAngle, textOffset:-10};
+      })
     ];
     const dot = ([x, y], [u, v]) => x * u + y * v;
+    const extents = axes.map(({normal}) => {
+      const outer = corners.map(point => dot(point, normal));
+      return [Math.min(...outer), Math.max(...outer)];
+    });
     const unique = new Map();
     // The overall dimension takes precedence when the same two levels are already measured.
     for (const ruler of rulers) {
-      ruler.group.setAttribute("hidden", "");
-      dimensionLines.delete(ruler.group);
-      const {tangent} = axes[ruler.axis];
+      if (ruler.group) {
+        ruler.group.setAttribute("hidden", "");
+        dimensionLines.delete(ruler.group);
+      }
+      const {tangent, normal} = axes[ruler.axis];
       const ends = ruler.anchors.map(point => dot(point, tangent)).sort((a, b) => a - b);
       if (ends[1] - ends[0] < 1e-6) continue;
-      unique.set([ruler.axis, ruler.edge || 0, ...ends.map(end => Math.round(end * 1000))].join("/"), {...ruler, ends});
+      const across = ruler.axis >= 2 ? dot(ruler.anchors[0], normal) : 0;
+      const key = [ruler.axis, ruler.edge || 0, ...[...ends, across].map(value => Math.round(value * 1000))].join("/");
+      unique.set(key, {...ruler, ends});
     }
-    const ordered = [...unique.values()].sort((a,b) => (a.ends[1] - a.ends[0]) - (b.ends[1] - b.ends[0]));
-    const lanes = [[[], []], [[], []]];
+    const ordered = [...unique.values()].sort((a, b) => Number(a.axis >= 2) - Number(b.axis >= 2) ||
+      (a.ends[1] - a.ends[0]) - (b.ends[1] - b.ends[0]));
+    const lanes = axes.map(() => [[], []]);
+    const labels = [];
+    let usedDiagonalRulers = 0;
     for (const ruler of ordered) {
-      const {axis, ends:[from, to], anchors, label, group, edge} = ruler;
+      const {axis, ends:[from, to], anchors, label, edge} = ruler;
       const {tangent, normal, textAngle, textOffset} = axes[axis];
       const point = (along, across) => [along * tangent[0] + across * normal[0], along * tangent[1] + across * normal[1]];
-      const outer = corners.map(point => dot(point, normal));
-      const edges = [Math.min(...outer), Math.max(...outer)];
+      const edges = extents[axis];
       const middle = (from + to) / 2;
       const short = to - from < 14;
       const lineFrom = from - (short ? 8 : 0), lineTo = to + (short ? 8 : 0);
       const halfText = label.length * 4.5 + 3;
       const halfX = Math.abs(tangent[0]) * halfText + Math.abs(tangent[1]) * 8;
       const halfY = Math.abs(tangent[1]) * halfText + Math.abs(tangent[0]) * 8;
+      const textBounds = ([x, y]) => [x - halfX, y - halfY, x + halfX, y + halfY];
       const mins = [viewport.left + halfX, viewport.top + halfY];
       const maxs = [viewport.right - halfX, viewport.bottom - halfY];
       if (mins.some((min, i) => min > maxs[i])) continue;
@@ -9965,7 +10095,8 @@
         for (let lane = 0; lane <= sideLanes.length; lane++) {
           const station = edges[Number(side > 0)] + side * (contourClearance + lane * laneSpacing);
           const labelBase = point(0, station + textOffset);
-          let first = from, last = to;
+          const overhang = axis >= 2 ? halfText : 0;
+          let first = from - overhang, last = to + overhang;
           for (let i = 0; i < 2; i++) {
             const component = tangent[i];
             if (Math.abs(component) < 1e-7) {
@@ -9978,6 +10109,10 @@
           }
           if (first > last) continue;
           const along = clamp(middle, first, last);
+          if (axis >= 2) {
+            const [left, top, right, bottom] = textBounds(point(along, station + textOffset));
+            if (labels.some(([l, t, r, b]) => left < r && l < right && top < b && t < bottom)) continue;
+          }
           const start = Math.min(lineFrom, along - halfText) - 3, end = Math.max(lineTo, along + halfText) + 3;
           const ranges = sideLanes[lane] ?? [];
           if (ranges.some(([a, b]) => start < b && end > a)) continue;
@@ -9988,9 +10123,20 @@
         }
       }
       if (!placement) continue;
+      let group = ruler.group;
+      if (!group) {
+        group = diagonalRulers[usedDiagonalRulers++];
+        if (!group) {
+          group = vertexMeasures.appendChild(diagonalRulerTemplate.cloneNode(true));
+          diagonalRulers.push(group);
+        }
+        group.dataset.side = ruler.side;
+      }
       const {side, station, along, outsideLabel} = placement;
-      const start = point(outsideLabel && edge < 0 ? along - halfText : lineFrom, station);
-      const end = point(outsideLabel && edge > 0 ? along + halfText : lineTo, station);
+      const leftLabel = (outsideLabel && edge < 0) || (axis >= 2 && along < from);
+      const rightLabel = (outsideLabel && edge > 0) || (axis >= 2 && along > to);
+      const start = point(leftLabel ? along - halfText : lineFrom, station);
+      const end = point(rightLabel ? along + halfText : lineTo, station);
       const arrow = (tip, direction) => {
         const base = tip + direction * 6;
         return `M${point(tip, station)}L${point(base, station - 1.7)}L${point(base, station + 1.7)}Z`;
@@ -9999,6 +10145,7 @@
       const extensions = anchors.map(anchor => [anchor, point(dot(anchor, tangent), station + side * 5)]);
       group.children[1].setAttribute("d", extensions.map(([from, to]) => `M${from}L${to}`).join(""));
       const [x, y] = point(along, station + textOffset);
+      labels.push(textBounds([x, y]));
       const text = group.lastElementChild;
       text.setAttribute("x", x);
       text.setAttribute("y", y);
@@ -10022,13 +10169,10 @@
       if (bounds.lower && (!lower || bounds.bottom > lower.bottom ||
           (bounds.bottom === lower.bottom && bounds.lower[0] > lower.lower[0]))) lower = bounds;
     }
-    const hasMeasures = !!(upper || lower);
+    const hasMeasures = !!(upper || lower || measuredFrameDiagonals.length);
     vertexMeasures.toggleAttribute("hidden", !hasMeasures);
-    vertexReadout.hidden = !hasMeasures;
-    for (const group of vertexRulers) {
-      dimensionLines.delete(group);
-      group.setAttribute("hidden", "");
-    }
+    vertexReadout.hidden = !(upper || lower);
+    hideVertexRulers();
     if (!hasMeasures) {
       highlightMeasureLine();
       return;
@@ -10092,6 +10236,13 @@
       if (ruler.side !== undefined) group.dataset.side = ruler.side;
       planned.push({...ruler, group});
     });
+    for (const {ends, length, axis, side} of measuredFrameDiagonals) {
+      const anchors = ends.map(project);
+      const [a, b] = anchors;
+      if (Math.max(a[0], b[0]) < viewport.left || Math.min(a[0], b[0]) > viewport.right ||
+          Math.max(a[1], b[1]) < viewport.top || Math.min(a[1], b[1]) > viewport.bottom) continue;
+      planned.push({anchors, axis, side, label:format(length)});
+    }
     const fieldRect = fieldScreenRect(rect, camera.x, camera.y, camera.width, camera.height, camera.scale, fieldBounds);
     let corners = dimensionCorners(fieldRect);
     if (options.square) {
