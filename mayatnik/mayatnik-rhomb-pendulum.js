@@ -6704,8 +6704,8 @@
     if (!statisticsPanel || statisticsPanel.hidden || !statisticsButton) return;
     const button = statisticsButton.getBoundingClientRect();
     const tipX = button.left + 1, tipY = button.top + button.height / 2;
-    const width = Math.max(1, Math.min(620, tipX - 8));
-    const height = Math.max(1, Math.min(540, innerHeight - 16));
+    const width = Math.max(1, Math.min(draftTwo ? 480 : 620, tipX - 8));
+    const height = Math.max(1, Math.min(draftTwo ? 390 : 540, innerHeight - 16));
     const top = clamp(tipY - height / 2, 8, Math.max(8, innerHeight - height - 8));
     const anchor = clamp(tipY - top, 0, height);
     statisticsPanel.style.left = tipX - width + "px";
@@ -6713,12 +6713,16 @@
     statisticsPanel.style.width = width + "px";
     statisticsPanel.style.height = height + "px";
     statisticsPanel.querySelector("polygon").setAttribute("points", "500,0 1000," + 1000 * anchor / height + " 500,1000 0,500");
-    const shareHeight = Math.min(44, height * .13);
+    const shareHeight = Math.min(draftTwo ? 34 : 44, height * .13);
     statisticsPanel.style.setProperty("--info-share-height", shareHeight + "px");
     statisticsPanel.style.setProperty("--info-share-width", width * shareHeight / Math.max(anchor, height / 2) + "px");
-    // Each column fits its own section of the diamond instead of sharing one small central rectangle.
-    const leftTop = height * .38 + 8, leftBottom = height * .62 - 8;
-    const rightTop = anchor * .76 + 8, rightBottom = height * .24 + anchor * .76 - 8;
+    // Fit the columns to the outline at their outer edges (16% and 84% in Draft 2).
+    const sideSpan = draftTwo ? .32 : .24;
+    const sidePad = draftTwo ? 5 : 8;
+    const leftTop = height * (1 - sideSpan) / 2 + sidePad;
+    const leftBottom = leftTop + height * sideSpan - 2 * sidePad;
+    const rightTop = anchor * (1 - sideSpan) + sidePad;
+    const rightBottom = rightTop + height * sideSpan - 2 * sidePad;
     const sharedTop = Math.max(leftTop, rightTop), sharedBottom = Math.min(leftBottom, rightBottom);
     const columns = {
       left: sharedBottom - sharedTop >= 60 ? [sharedTop, sharedBottom] : [leftTop, leftBottom],

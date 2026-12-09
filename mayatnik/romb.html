@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=343"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=344"></script>
   <style>
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
     .romb-sequence-dialog::backdrop { background:#000a; }
@@ -606,6 +606,9 @@
     .romb-info-left { --info-label:#91c8df; left:12%; width:24%; top:var(--info-left-top); height:var(--info-left-height); }
     .romb-info-center { --info-label:#e7c294; left:37%; width:26%; top:var(--info-center-top); height:var(--info-center-height); }
     .romb-info-right { --info-label:#a6d6b9; left:64%; width:24%; top:var(--info-right-top); height:var(--info-right-height); }
+    .romb-draft-two :is(.romb-info-left, .romb-info-right) { width:21%; padding-inline:5px; }
+    .romb-draft-two .romb-info-left { left:16%; }
+    .romb-draft-two .romb-info-right { left:63%; }
     .romb-info-arrow {
       position:absolute; left:50%; transform:translateX(-50%); width:26px; height:16px;
       padding:0; border:0; background:transparent; color:#8be2ea; font:12px/1 system-ui,sans-serif;
