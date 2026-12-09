@@ -1,4 +1,4 @@
-/* Sequence search for the Rhomb Pendulum, v0.020. */
+/* Sequence search for the Rhomb Pendulum, v0.021. */
 (() => {
   "use strict";
 
@@ -211,6 +211,15 @@
       if (newRun) restart();
       else invalidate();
       sync(); host.change();
+    }
+
+    function changeSearchSetting(newRun = true) {
+      if (!journal) { change(newRun); return; }
+      if (!eraseRun) {
+        settings.enabled = true;
+        if (!settings.everyFrame) host.pause();
+      }
+      change();
     }
 
     function cellsInField(hit, source) {
@@ -461,12 +470,12 @@
       restart();
       host.change(false);
     });
-    mode.addEventListener("change", () => { settings.mode = mode.value; change(); });
+    mode.addEventListener("change", () => { settings.mode = mode.value; changeSearchSetting(); });
     for (const button of switches) button.addEventListener("click", () => {
       const key = button.dataset.sequenceOption;
       if ((key === "everyFrame" && eraseRun) || (draftTwo && isLastReadingMode(key))) return;
       settings[key] = !settings[key];
-      change(key !== "everyFrame");
+      changeSearchSetting(key !== "everyFrame");
     });
     again.addEventListener("click", () => {
       host.pause();
@@ -498,10 +507,10 @@
     text.addEventListener("input", highlightSource);
     text.addEventListener("scroll", syncHighlightScroll);
     byId("apply").addEventListener("click", () => {
-      try { settings.rows = parseRows(text.value); editor.close(); change(); }
+      try { settings.rows = parseRows(text.value); editor.close(); changeSearchSetting(); }
       catch (failure) { error.textContent = failure.message; }
     });
-    byId("initial").addEventListener("click", () => { settings.rows = null; editor.close(); change(); });
+    byId("initial").addEventListener("click", () => { settings.rows = null; editor.close(); changeSearchSetting(); });
     byId("cancel").addEventListener("click", () => editor.close());
     window.addEventListener("pagehide", invalidate);
     restart();
@@ -524,7 +533,7 @@
       },
       waitsForFrames,
       altersField: () => eraseRun !== null || erasures.size > 0,
-      resetErasures() { erasures.clear(); host.clearErasureOrigin(); restart(1); },
+      resetErasures(from = 1) { erasures.clear(); host.clearErasureOrigin(); restart(from); },
       discardErasuresAfter, replayErasure, blocksEraseStep,
       blocksStep(source, atFrame, atLap) {
         if (!waitsForFrames()) return false;

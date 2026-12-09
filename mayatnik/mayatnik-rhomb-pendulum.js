@@ -1449,7 +1449,7 @@
     // A new choice at a rewound frame replaces the route from that point on.
     for (const at of changes.keys()) if (at >= frame) changes.delete(at);
     changes.set(frame, value);
-    for (const at of checkpoints.keys()) if (at > frame) checkpoints.delete(at);
+    discardCheckpointsFrom(frame + 1);
     configureCycle();
   }
 
@@ -2959,6 +2959,10 @@
     branch.column = MayatnikEdgeFlow.mapColumn(apex - branch.direction, W, false);
     frame = target;
     column = branches[(target - 1) % 2].column;
+  }
+
+  function discardCheckpointsFrom(at) {
+    for (const saved of checkpoints.keys()) if (saved >= at) checkpoints.delete(saved);
   }
 
   function findCheckpoint(target, start) {
@@ -11631,8 +11635,14 @@
     });
   });
   frameSlider.addEventListener("input", () => {
-    if (fieldWave?.values) return fieldWave.seek(frameSlider.valueAsNumber);
-    seek(Number(frameSlider.value));
+    const target = frameSlider.valueAsNumber;
+    if (fieldWave?.values) return fieldWave.seek(target);
+    if (draftTwo && target === 0 && sequenceSearch) {
+      if (erasureOrigin) discardCheckpointsFrom(erasureOrigin.at);
+      sequenceSearch.resetErasures(0);
+      configureCycle();
+    }
+    seek(target);
     if (hubScene) syncFrameSlider();
   });
   for (const [key, button] of Object.entries(edgeButtons)) {
@@ -11981,7 +11991,7 @@
     erasureModeChanged: configureCycle,
     clearErasureOrigin() { erasureOrigin = null; },
     erasureChanged(at, first) {
-      for (const saved of checkpoints.keys()) if (saved >= at) checkpoints.delete(saved);
+      discardCheckpointsFrom(at);
       if (first) erasureOrigin = {at, ...captureMotionState(), apexWave, bits:field.val.slice(), width:field.W, height:field.H};
       patternMarks = null;
       patternPainter = null;
@@ -11995,7 +12005,7 @@
       const origin = erasureOrigin;
       erasureOrigin = null;
       if (!origin) return;
-      for (const saved of checkpoints.keys()) if (saved >= origin.at) checkpoints.delete(saved);
+      discardCheckpointsFrom(origin.at);
       if (frame < origin.at) return;
       const target = frame;
       areaFillPainter?.clear();
