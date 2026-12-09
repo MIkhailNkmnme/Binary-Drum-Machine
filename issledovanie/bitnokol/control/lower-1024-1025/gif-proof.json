@@ -1,0 +1,13 @@
+{
+  "file": "binokl-1024-1025-phases.gif",
+  "bytes": 5988687,
+  "sha256": "e1c0822f2cc84abc45ac29723d39a5a88d45c04316b11aa75f3495762eed0a9e",
+  "width": 2049,
+  "height": 1024,
+  "frames": 60,
+  "durationSeconds": 60,
+  "loop": "infinite",
+  "padding": "right and bottom only",
+  "pixelExactFrames": 60,
+  "verifiedEnlargedPNGs": 90
+}

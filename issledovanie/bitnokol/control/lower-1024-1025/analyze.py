@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import struct
 import subprocess
+import tempfile
 import zlib
 
 
@@ -20,6 +21,10 @@ HASHES = (
 WIDTH, HEIGHT = 2047, 1023
 BIT_COLORS = ("ffffff", "000000", "11253b")
 CHANGE_COLORS = ("132632", "0a141d", "172c3c", "48d8ef", "ffad68", "d4a3ff")
+SCALES = (1, 2, 3, 4)
+CANVAS_WIDTH = max(k * ((WIDTH + k - 1) // k) for k in SCALES)
+CANVAS_HEIGHT = max(k * ((HEIGHT + k - 1) // k) for k in SCALES)
+PADDING_INK = "45596b"
 TRANSITIONS = ("00", "01", "0e", "10", "11", "1e", "e0", "e1", "ee")
 OUTPUT_STATES = bytes((0, 3, 5, 4, 1, 5, 5, 5, 2))
 
@@ -72,6 +77,34 @@ def summarize(first, second):
     return {"first": bits(0), "second": bits(1), "changed": changed, "transitions": transitions}
 
 
+def enlarge(rows, factor, padding):
+    samples = [bytes((ink,)) * factor for ink in range(padding)]
+    edge = bytes((padding,))
+    right = edge * (CANVAS_WIDTH - factor * len(rows[0]))
+    output = []
+    for row in rows:
+        line = b"".join(samples[value] for value in row) + right
+        output.extend([line] * factor)
+    output.extend([edge * CANVAS_WIDTH] * (CANVAS_HEIGHT - len(output)))
+    return output
+
+
+def make_gif(files, destination, ffmpeg):
+    destination = destination.resolve()
+    listing = "ffconcat version 1.0\n" + "".join(
+        "file '" + str(file).replace("'", "'\\''") + "'\nduration 1\n" for file in files
+    )
+    with tempfile.TemporaryDirectory() as temporary:
+        manifest = Path(temporary) / "frames.ffconcat"
+        manifest.write_text(listing, encoding="utf-8")
+        subprocess.run([
+            ffmpeg, "-hide_banner", "-loglevel", "error", "-n",
+            "-f", "concat", "-safe", "0", "-i", str(manifest), "-filter_complex_threads", "1",
+            "-filter_complex", "split[a][b];[a]palettegen=reserve_transparent=0[p];[b][p]paletteuse=dither=none",
+            "-fps_mode", "vfr", "-loop", "0", "-final_delay", "100", str(destination),
+        ], check=True)
+
+
 def write_profiles(destination, first, second):
     for axis, a, b in [
         ("row", first, second), ("column", zip(*first), zip(*second)),
@@ -92,9 +125,13 @@ def write_profiles(destination, first, second):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ffmpeg", default="ffmpeg")
+    parser.add_argument("--gif", type=Path)
     args = parser.parse_args()
     tiles = DIRECTORY / "phases"
     tiles.mkdir(exist_ok=True)
+    enlarged = DIRECTORY / "enlarged"
+    enlarged.mkdir(exist_ok=True)
+    gif_order = []
     first, second = [read_window(frame, digest, args.ffmpeg) for frame, digest in zip(FRAMES, HASHES, strict=True)]
     summary = summarize(first, second)
     mirror = [sum(sum(a != b for a, b in zip(row[:1023], row[2046:1023:-1])) for row in frame)
@@ -113,7 +150,7 @@ def main():
     del transitions
 
     phases = []
-    for k in (1, 2, 3, 4):
+    for k in SCALES:
         partition = Counter()
         for dy in range(k):
             for dx in range(k):
@@ -125,6 +162,11 @@ def main():
                 png(tiles / f"{name}-1025.png", b, BIT_COLORS)
                 mask = [bytes(OUTPUT_STATES[left * 3 + right] for left, right in zip(ar, br)) for ar, br in zip(a, b)]
                 png(tiles / f"{name}-difference.png", mask, CHANGE_COLORS)
+                for suffix, raster, colors in (("1024", a, BIT_COLORS), ("1025", b, BIT_COLORS), ("difference", mask, CHANGE_COLORS)):
+                    target = enlarged / f"{name}-{suffix}.png"
+                    png(target, enlarge(raster, k, len(colors)), (*colors, PADDING_INK))
+                    if suffix != "difference":
+                        gif_order.append(target)
                 phases.append(dict(record, divisor=k, dx=dx, dy=dy, width=len(a[0]), height=len(a)))
         assert partition == summary["transitions"]
 
@@ -145,11 +187,14 @@ def main():
     ]
     data = dict(summary, width=WIDTH, height=HEIGHT, sourceSha256=HASHES,
                 origin={"x":1024, "y":1024}, removedPadding=WIDTH+HEIGHT+1,
+                enlargedCanvas={"width":CANVAS_WIDTH, "height":CANVAS_HEIGHT, "paddingColor":"#" + PADDING_INK},
                 mirroredPairMismatches=mirror, differenceBounds=bbox,
                 wholeField={"width":4095, "height":2047, "source":metadata["engineCommit"], "frames":full},
                 bands=groups, columnGroups=columns, phases=phases)
     (DIRECTORY / "analysis.json").write_text(json.dumps(data, indent=2) + "\n")
     write_profiles(DIRECTORY, first, second)
+    if args.gif:
+        make_gif(gif_order, args.gif, args.ffmpeg)
     print(json.dumps({"changes":summary["transitions"], "count":summary["changed"],
                       "bounds":bbox, "phaseCount":len(phases), "mirror":mirror}))
 

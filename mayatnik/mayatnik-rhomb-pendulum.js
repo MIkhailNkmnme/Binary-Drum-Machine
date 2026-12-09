@@ -226,6 +226,7 @@
   const fractalMirrorRules = {copy: "Копия", xor: "XOR", xnor: "XNOR", and: "AND"};
   let fractalMirrorMode = "off", fractalMirrorRule = "copy";
   const rowColorsButton = byId("romb-row-colors");
+  const frameDifferenceButton = byId("romb-frame-difference");
   const vertexFlashButton = byId("romb-vertex-flash");
   const vertexOutlineButton = byId("romb-vertex-outline");
   const vertexMeetingButton = draftTwo ? byId("romb-vertex-meeting") : null;
@@ -505,6 +506,7 @@
   let liveRecorder;
   let liveInsetEnabled = false, liveInsetArea = null, liveCropSelected = 1;
   let field, depth, frame, column, branches, routeWrap;
+  let showFrameDifference = false, previousFrameBits, frameDifference, screenDifference, differenceAnchor = null;
   let fieldWave, wavePaintSource, wavePaintPass, waveApex, replayApexAfterWave = false;
   let apexWave = null, apexPaintInks, initialApexSeeds = null;
   let narrowPassField;
@@ -840,6 +842,8 @@
     for (const key of Object.keys(options)) if (typeof saved[key] === "boolean") options[key] = saved[key];
     options.apexPaintPrevious = options.apexPaint && saved.apexPaintPrevious === true;
     options.colorHoleCounts = saved.colorHoleCounts === true;
+    showFrameDifference = mainTab && saved.showFrameDifference === true;
+    previousFrameBits = frameDifference = null;
     holeColorFocus = null;
     holeCountLimit = validHoleCount(saved.holeCountLimit) ? saved.holeCountLimit : 3;
     if (holeCountInput) holeCountInput.value = holeCountLimit;
@@ -973,7 +977,7 @@
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       fieldBackground, showVertexFlash, showVertexOutline, showVertexMeetingPoints,
-      alternateRowColors, alternateFractalTiers, fractalLowerRate: {...fractalLowerRate},
+      showFrameDifference, alternateRowColors, alternateFractalTiers, fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, sideAssemblyColumn, showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator, strobeFrameMode, strobeScope,
@@ -1260,6 +1264,8 @@
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false} = {}) {
     fieldWave?.close();
+    previousFrameBits = frameDifference = null;
+    differenceAnchor = null;
     halfPhaseFocus = null;
     const initialScale = keepScale || (mainTab && selectedAssembly)
       ? view.scale : inline || hubFour || variantPane ? null : 1;
@@ -1302,6 +1308,7 @@
     initializeRun();
     if (savedRun) {
       restoreCheckpoint(shared.frame, {...savedRun, width: field.W, height: field.H, bits: field.val});
+      differenceAnchor = frame;
       if (cycle && savedRun.cycle) Object.assign(cycle, savedRun.cycle, {lap: shared.lap});
     }
     fit(initialScale);
@@ -1777,6 +1784,15 @@
     vertexOutlineButton?.setAttribute("aria-pressed", String(selectedAssembly === "four" ? showFourFrames : showVertexOutline));
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
     rowColorsButton?.setAttribute("aria-pressed", String(alternateRowColors));
+    if (frameDifferenceButton) {
+      frameDifferenceButton.hidden = !mainTab;
+      frameDifferenceButton.disabled = !!selectedAssembly || !!fieldWave?.values;
+      frameDifferenceButton.setAttribute("aria-pressed", String(showFrameDifference));
+      if (!frameDifferenceButton.dataset.help) frameDifferenceButton.dataset.help = frameDifferenceButton.title;
+      frameDifferenceButton.title = showFrameDifference && frame === differenceAnchor
+        ? frameDifferenceButton.dataset.help + " У опорного кадра нет сохранённого предыдущего. Сделайте шаг вперёд."
+        : frameDifferenceButton.dataset.help;
+    }
     if (fractalGroup) {
       fractalUpperButton.setAttribute("aria-pressed", String(options.fractalUpper));
       fractalLowerButton?.setAttribute("aria-pressed", String(options.fractalLower));
@@ -2690,11 +2706,37 @@
     } else firstPaintedRow = rows;
   }
 
+  function frameDifferenceEnabled() {
+    return mainTab && showFrameDifference && !selectedAssembly && !fieldWave?.values;
+  }
+
+  function currentFrameDifference() {
+    return frameDifferenceEnabled() && frameDifference && frameDifference.field === field && frameDifference.at === frame &&
+      frameDifference.lap === (cycle?.lap ?? 0) ? frameDifference : null;
+  }
+
   function advanceFrame() {
     patternMarks = null;
     const previous = field;
+    let previousBits = null;
+    if (frameDifferenceEnabled()) {
+      frameDifference = null;
+      try {
+        if (previousFrameBits?.length !== field.val.length) previousFrameBits = new Int8Array(field.val.length);
+        previousFrameBits.set(field.val);
+        previousBits = previousFrameBits;
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        previousFrameBits = frameDifference = null;
+        showFrameDifference = false;
+        syncEdgeButtons();
+        save();
+        fieldError = "Не хватает памяти для карты разницы кадров.";
+      }
+    }
     if (hasFieldAxisA && frame % 2 === 0) fieldAxisAOffset = measureFieldAxisAOffset();
     advancePass();
+    differenceAnchor = null;
     sequenceSearch?.replayErasure(field, frame);
     if (field !== previous) patternPainter = null;
     if (field !== previous || options.apexPaint) updateCheckpointBudget();
@@ -2703,6 +2745,10 @@
       checkpoints.set(frame, {...captureMotionState(), apexWave, bits: field.val.slice(), width: field.W, height: field.H});
     }
     observeCycle();
+    if (previousBits) {
+      frameDifference = {field, at:frame, lap:cycle?.lap ?? 0, bits:previousBits, width:previous.W, height:previous.H,
+        dx:(field.W - previous.W) / 2, dy:(field.H - previous.H) / 2};
+    }
   }
 
   function offsetPass(point, offset) {
@@ -3133,14 +3179,19 @@
     fieldError = "";
     patternMarks = null;
     if (cycle) cycle.lap = lap;
-    const current = frame <= target ? frame : 0;
-    const checkpoint = findCheckpoint(target, current);
+    // A checkpoint at the target does not contain the preceding frame.
+    const keepAnchor = target === frame && target === differenceAnchor;
+    const needPrevious = frameDifferenceEnabled() && target > 0 && !keepAnchor && (frame !== target || !currentFrameDifference());
+    const latest = needPrevious ? target - 1 : target;
+    const current = frame <= latest ? frame : 0;
+    const checkpoint = findCheckpoint(latest, current);
     const start = checkpoint?.at ?? current;
     const retreat = hubFour && target < frame && frame - target < target - start;
+    if (target !== frame || needPrevious) frameDifference = differenceAnchor = null;
     if (!retreat && checkpoint) {
       restoreCheckpoint(start, checkpoint.saved);
       sequenceSearch?.replayErasure(field, frame);
-    } else if (!retreat && frame > target) {
+    } else if (!retreat && frame > latest) {
       field.val.fill(-1);
       initializeRun();
     }
@@ -4064,6 +4115,20 @@
   // Smaller rank wins: the order of coloring controls from top to bottom.
   // Ownership is independent of RGB, so equal palette colors remain separate layers.
   const holePaintRank = 1, baseBitRank = 10;
+  // Packed RGBA, indexed by the previous and current values (-1, 0, 1).
+  const differenceInks = [
+    0, 0xffffa3d4, 0xffffa3d4,
+    0xffba7fed, 0xff322613, 0xffefd848,
+    0xffba7fed, 0xff68adff, 0xff1d140a
+  ];
+
+  function paintDifferenceCell(output, index, row, col, bit, difference) {
+    const {bits, width, height, dx, dy} = difference;
+    const x = col - dx, y = row - dy;
+    const before = x >= 0 && x < width && y >= 0 && y < height ? bits[y * width + x] : -1;
+    output[index] = differenceInks[3 * (before + 1) + bit + 1];
+    if (paintBitTarget?.output === output) paintBitTarget.bits[index] = bit;
+  }
 
   function putPaintPixel(output, priority, index, ink, rank) {
     // Zero means unowned, including when the search uses the highest rank 0.
@@ -4156,6 +4221,12 @@
     paintBitTarget=bits ? {output,bits} : null;
     try {
       output.fill(0);
+      if (screenDifference?.field === field) {
+        const paint = {difference:screenDifference};
+        if (options.square) paintSquareBits(raster.x, raster.y, scale, width, height, raster.bounds, output, paint);
+        else paintFlatBits(raster.x, raster.y, scale, width, height, output, samples, raster.bounds, paint);
+        return;
+      }
       let priority = paintPriorities.get(output);
       if (!priority) { priority = new Uint8Array(output.length); paintPriorities.set(output, priority); }
       else priority.fill(0);
@@ -4304,7 +4375,7 @@
   }
 
   function paintSquareBits(x, y, scale, w, h, bounds, output, paint) {
-    const {marks, emptyLayers} = paint;
+    const {marks, emptyLayers, difference} = paint;
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const displayWidth = end - start;
@@ -4324,6 +4395,10 @@
         const col = sourceColumn(displayed + origin, W);
         const sourceIndex = row * W + col;
         const bit = val[sourceIndex];
+        if (difference) {
+          paintDifferenceCell(output, py * w + px, row, col, bit, difference);
+          continue;
+        }
         if (bit < 0) {
           paintEmptyFill(output, priority, py * w + px, row, displayed, emptyLayers);
           continue;
@@ -4574,8 +4649,9 @@
     const [originX, originY] = halfPhaseOrigin();
     sampleTiles(2, width, height, ratio, false);
     const free = halfPhaseLayout === "free";
-    const paint = marks || options.apexPaint || options.markRepeats || options.adjacentFill || options.largeAreaFill ||
-        options.colorHoleCounts || showDiagonalFill || contourFillEnabled() || alternateRowColors || alternateFractalTiers
+    const difference = !free && screenDifference?.field === field ? screenDifference : null;
+    const paint = !difference && (marks || options.apexPaint || options.markRepeats || options.adjacentFill || options.largeAreaFill ||
+        options.colorHoleCounts || showDiagonalFill || contourFillEnabled() || alternateRowColors || alternateFractalTiers)
       ? prepareAssemblyPaint(marks, false) : null;
     const palette = [screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)];
     const color = new Uint32Array(1), priority = new Uint8Array(1);
@@ -4589,8 +4665,12 @@
       for (let r = 0, y = firstRow; r < height && y < H; r++, y += 2) {
         for (let c = 0, x = firstColumn; c < width && x < W; c++, x += 2) {
           const index = y * W + x, bit = val[index];
-          if (bit < 0) continue;
           const at = r * width + c;
+          if (difference) {
+            paintDifferenceCell(tile.words, at, y, x, bit, difference);
+            continue;
+          }
+          if (bit < 0) continue;
           const found = sequenceSearch?.has(field, frame, index, true);
           const selected = found && sequenceSearch.selected(index);
           if (free) tile.freeCells[at] = (bit + 1) | (found ? 4 : 0) | (selected ? 8 : 0);
@@ -5054,7 +5134,8 @@
   // Strobe applies only to screen rasters; exporters use the original palette.
   function paint() {
     beginStrobeFrame(performance.now());
-    strobeRendering = strobeActive() && strobe.inverted;
+    screenDifference = currentFrameDifference();
+    strobeRendering = !screenDifference && strobeActive() && strobe.inverted;
     screenHoleFocus = options.colorHoleCounts && !fieldWave?.values ? holeColorFocus : null;
     try {
       paintScene();
@@ -5062,6 +5143,7 @@
     } finally {
       strobeRendering = false;
       screenHoleFocus = null;
+      screenDifference = null;
     }
   }
 
@@ -6146,7 +6228,7 @@
   }
 
   function paintScopedStrobe(raster, x, y, scale, width, height, marks, target = words) {
-    if (!strobeFrameApplies()) return;
+    if (screenDifference?.field === field || !strobeFrameApplies()) return;
     const polygons = projectedStrobePolygons(strobeScope, x, y, scale);
     if (!polygons.length) return;
     const edge = (position, size) => clamp(Math.ceil(position - 0.5), 0, size);
@@ -7007,6 +7089,7 @@
   }
 
   function paintFieldBitMarks(raster, scale, target = pixels) {
+    if (screenDifference?.field === field) return;
     const visible = visibleFieldCells(raster, scale, target);
     if (!visible) return;
     const {x, y} = raster;
@@ -7636,7 +7719,7 @@
   }
 
   function paintFlatBits(x, y, scale, w, h, output, samples, area, paint) {
-    const {marks, emptyLayers} = paint;
+    const {marks, emptyLayers, difference} = paint;
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const left = Math.max(start, area?.left ?? start), right = Math.min(end, area?.right ?? end);
@@ -7670,6 +7753,10 @@
         let displayed = columns[px];
         let col = sourceColumn(displayed + origin, W);
         let bit = val[sourceRow + col];
+        if (difference) {
+          paintDifferenceCell(output, out + px, row, col, bit, difference);
+          continue;
+        }
         if (bit < 0 && pairs[px]) {
           displayed++;
           bit = val[sourceRow + ++col];
@@ -11978,6 +12065,20 @@
     save();
     redraw();
   });
+  frameDifferenceButton?.addEventListener("click", () => {
+    if (!mainTab || frameDifferenceButton.disabled) return;
+    showFrameDifference = !showFrameDifference;
+    if (showFrameDifference) {
+      const target = seekTarget ?? frame;
+      if (target > 0 && target !== differenceAnchor && !currentFrameDifference()) {
+        seek(target);
+        finishStepBeforePainting = pending !== 0;
+      }
+    } else previousFrameBits = frameDifference = null;
+    syncEdgeButtons();
+    save();
+    redraw();
+  });
   fractalTierColorsButton?.addEventListener("click", () => {
     alternateFractalTiers = !alternateFractalTiers;
     syncEdgeButtons();
@@ -13933,6 +14034,7 @@
       },
       setActive(active) {
         root.toggleAttribute("data-romb-wave", active);
+        if (frameDifferenceButton) frameDifferenceButton.disabled = active || !!selectedAssembly;
         canvas.setAttribute("aria-label", active ? "Битовое поле Аниматрицы" : canvasLabel);
         frameSlider.setAttribute("aria-label", active ? "Проход Аниматрицы" : frameSliderLabel);
         if (active) {

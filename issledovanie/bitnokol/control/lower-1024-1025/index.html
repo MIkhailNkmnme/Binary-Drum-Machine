@@ -6,7 +6,7 @@
   <meta name="description" content="Поклеточный разбор перехода 1024 → 1025 в нижнем окне XOR-бинокля. Баланс битов, карта изменений и все фазы уменьшения до 1/4.">
   <title>XOR-бинокль · Кадры 1024 → 1025</title>
   <link rel="stylesheet" href="study.css">
-  <script src="study.js" defer></script>
+  <script src="study.js?v=2" defer></script>
 </head>
 <body>
 <main>
@@ -14,6 +14,7 @@
     <a href="../../../Zerkalius-issledovanie.html#xor-binokl-lower-comparison">← Исследования</a>
     <a href="../#frame">Стык в один ряд</a>
     <a href="#phases">Уменьшения</a>
+    <a href="#gif">GIF</a>
     <a href="#data">Данные</a>
   </nav>
   <header>
@@ -77,17 +78,18 @@
     <h2 id="phase-title">Уменьшение до 1/4</h2>
     <p>В фазе (dx, dy) оставляем клетки с остатками <code>x mod k = dx</code> и <code>y mod k = dy</code>. Так каждый пиксель выборки остаётся исходной клеткой. Все фазы одного масштаба вместе покрывают окно ровно один раз.</p>
     <p>При масштабе 1/2 фазы (0, 0) и (1, 1) одинаковы в обоих кадрах. Две другие показывают 97 143 и 97 244 изменений. При 1/4 переход виден в восьми из шестнадцати фаз. При 1/3 он виден во всех девяти.</p>
+    <p>Для просмотра каждая клетка фазы увеличена до целого квадрата <code>k × k</code>. Изображения выровнены по левому верхнему углу, а справа и снизу добавлен фон до общего размера 2049 × 1024. Например, ширина 683 в фазе 1/3 даёт 2049 пикселей. Баланс по-прежнему рассчитан по исходным клеткам выборки.</p>
     <div class="controls">
       <label for="divisor">Масштаб <select id="divisor">
         <option value="1">1/1</option><option value="2">1/2</option><option value="3">1/3</option><option value="4" selected>1/4</option>
       </select></label>
       <label for="phase">Фаза <select id="phase"><option value="4-1-0">(1, 0)</option></select></label>
-      <output id="phase-size">512 × 256</output>
+      <output id="phase-size">512 × 256 клеток · холст 2049 × 1024</output>
     </div>
     <div class="image-pair" id="phase-figures">
-      <figure><a href="phases/4-1-0-1024.png"><img src="phases/4-1-0-1024.png" width="512" height="256" loading="lazy" alt="Выбранная фаза кадра 1024"></a><figcaption>1024</figcaption></figure>
-      <figure><a href="phases/4-1-0-1025.png"><img src="phases/4-1-0-1025.png" width="512" height="256" loading="lazy" alt="Выбранная фаза кадра 1025"></a><figcaption>1025</figcaption></figure>
-      <figure><a href="phases/4-1-0-difference.png"><img src="phases/4-1-0-difference.png" width="512" height="256" loading="lazy" alt="Изменившиеся клетки выбранной фазы"></a><figcaption>Переход 1024 → 1025</figcaption></figure>
+      <figure><a href="enlarged/4-1-0-1024.png"><img src="enlarged/4-1-0-1024.png" width="2049" height="1024" loading="lazy" alt="Выбранная фаза кадра 1024"></a><figcaption>1024</figcaption></figure>
+      <figure><a href="enlarged/4-1-0-1025.png"><img src="enlarged/4-1-0-1025.png" width="2049" height="1024" loading="lazy" alt="Выбранная фаза кадра 1025"></a><figcaption>1025</figcaption></figure>
+      <figure><a href="enlarged/4-1-0-difference.png"><img src="enlarged/4-1-0-difference.png" width="2049" height="1024" loading="lazy" alt="Изменившиеся клетки выбранной фазы"></a><figcaption>Переход 1024 → 1025</figcaption></figure>
     </div>
     <div id="selected-balance" aria-live="polite"></div>
     <details>
@@ -97,9 +99,20 @@
     <p id="data-error" role="status" hidden>Таблицы доступны отдельным файлом. <a href="analysis.json">Скачать данные</a></p>
   </section>
 
+  <section aria-labelledby="gif" id="animation">
+    <h2 id="gif">GIF с оригиналами</h2>
+    <p>Первые два кадра показывают исходное окно 1024 → 1025. Дальше идут все фазы 1/2, 1/3 и 1/4 по порядку, в каждой сначала кадр 1024, затем 1025. Фазы упорядочены сначала по dy, затем по dx. Всего 60 кадров по одной секунде.</p>
+    <p><a href="binokl-1024-1025-phases.gif" download>Скачать GIF</a></p>
+    <details>
+      <summary>Смотреть GIF</summary>
+      <figure><a href="binokl-1024-1025-phases.gif"><img src="binokl-1024-1025-phases.gif" width="2049" height="1024" loading="lazy" alt="Оригинальные кадры 1024 и 1025, затем все увеличенные фазы"></a></figure>
+    </details>
+  </section>
+
   <p>В файлах данных <code>e</code> обозначает пустую клетку. Например, <code>e0</code> — переход из пустой клетки в ноль.</p>
   <footer id="data">
     <a href="analysis.json">Подсчёты и фазы в JSON</a>
+    <a href="gif-proof.json">Проверка GIF</a>
     <a href="rows.tsv">Баланс каждой строки · TSV</a>
     <a href="columns.tsv">Баланс каждого столбца · TSV</a>
     <a href="analyze.py">Скрипт анализа</a>

@@ -32,6 +32,11 @@
     "y": 1024
   },
   "removedPadding": 3071,
+  "enlargedCanvas": {
+    "width": 2049,
+    "height": 1024,
+    "paddingColor": "#45596b"
+  },
   "mirroredPairMismatches": [
     0,
     0

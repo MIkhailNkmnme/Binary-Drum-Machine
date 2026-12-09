@@ -51,16 +51,18 @@ async function loadStudy() {
   const data = await response.json();
   const phases = new Map(data.phases.map(row => [key(row), row]));
   const comparison = document.querySelector("#selected-balance");
+  const {width, height} = data.enlargedCanvas;
 
   function showPhase() {
     const row = phases.get(phase.value);
     const size = row.width + " × " + row.height;
-    document.querySelector("#phase-size").textContent = size + " · изменений " + numbers.format(row.changed);
+    document.querySelector("#phase-size").textContent =
+      size + " клеток · холст " + width + " × " + height + " · изменений " + numbers.format(row.changed);
     for (const [index, suffix] of ["1024", "1025", "difference"].entries()) {
-      const url = "phases/" + phase.value + "-" + suffix + ".png";
+      const url = "enlarged/" + phase.value + "-" + suffix + ".png";
       images[index].src = url;
-      images[index].width = row.width;
-      images[index].height = row.height;
+      images[index].width = width;
+      images[index].height = height;
       images[index].parentElement.href = url;
     }
     comparison.replaceChildren(table("1/" + row.divisor + " · фаза " + shiftLabel(row),
