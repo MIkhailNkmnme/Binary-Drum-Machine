@@ -23,4 +23,12 @@ python3 "$folder/finish.py" "$work" --stream youtube --vaapi-device /dev/dri/ren
 
 При отсутствии VA-API программную 4К-копию можно получить флагом `--software-copy` в рендерере и командой `--stream youtube` без устройства.
 
-Обычные и ускоренные предпросмотры делаются тем же рендерером с `--first 50 --count 1 --preview`. Подтверждение доставки и контрольные суммы добавляются после завершения выпуска.
+Обычные и ускоренные предпросмотры делаются тем же рендерером с `--first 50 --count 1 --preview`.
+
+## Выпуск
+
+[Ролик на YouTube](https://youtu.be/-WXeCDsf5_k) опубликован на Binary Drum Machine (Zerkalius). В меню качества плеера доступно 2160p 4K. Длительность 15:00 подтверждена плеером и API. Сборка MP4 прошла полное декодирование и проверку точного времени всех 4096 кадров.
+
+[Архив GitHub](https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-4096-15min-4k-2026-12-09) содержит кадр 50, файлы MP4 и мастера RGB в пронумерованных частях и описания с контрольными суммами. Для восстановления файла соедините части одного формата по возрастанию номера.
+
+[Параметры MP4](results/youtube-proof.json) · [Параметры мастера](results/master-proof.json) · [Контрольные суммы архива](results/archive-proof.json) · [Публикация YouTube](results/youtube-publication.json) · [Меню качества](results/youtube-player.json).

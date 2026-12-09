@@ -1,0 +1,17 @@
+{
+  "firstFrame": 1,
+  "lastFrame": 4096,
+  "frames": 4096,
+  "fps": "1024/225",
+  "durationSeconds": 900,
+  "audio": "none",
+  "file": "romb-4096-15min-rgb-master.mov",
+  "bytes": 2352474756,
+  "sha256": "b2c3f285953f05484b60f860d86599fe5571ea8ccb7093da9755046c9e980699",
+  "codec": "png",
+  "pixelFormat": "rgb24",
+  "dimensions": [
+    2048,
+    1080
+  ]
+}

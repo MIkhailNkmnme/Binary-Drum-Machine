@@ -1,0 +1,24 @@
+{
+  "url": "https://youtu.be/-WXeCDsf5_k",
+  "sha256": "eb18c4a107dfcb9752e2d4b1bad84e7a42b2cae79fb804e10221e2be84d119d9",
+  "channel": "Binary Drum Machine (Zerkalius)",
+  "channelId": "UCfSuKG2l-kwR5faL9TsStyg",
+  "title": "Ромбовый Маятник · Кадры 1–4096 · 15 минут в 4К",
+  "privacy": "public",
+  "uploadStatus": "processed",
+  "processingStatus": "succeeded",
+  "duration": "PT15M",
+  "sourceStreams": [
+    {
+      "widthPixels": 4096,
+      "heightPixels": 2160,
+      "frameRateFps": 4.551111111111111,
+      "aspectRatio": 1.8962962962962964,
+      "codec": "h264",
+      "bitrateBps": "29895090"
+    }
+  ],
+  "publicOEmbed": 200,
+  "publicTitleMatches": true,
+  "publicAuthorMatches": true
+}

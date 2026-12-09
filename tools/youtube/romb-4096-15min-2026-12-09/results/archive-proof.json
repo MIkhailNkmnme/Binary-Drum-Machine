@@ -1,0 +1,118 @@
+[
+  {
+    "firstFrame": 1,
+    "lastFrame": 4096,
+    "frames": 4096,
+    "fps": "1024/225",
+    "durationSeconds": 900,
+    "audio": "none",
+    "file": "romb-4096-15min-4k.mp4",
+    "bytes": 7180858649,
+    "sha256": "eb18c4a107dfcb9752e2d4b1bad84e7a42b2cae79fb804e10221e2be84d119d9",
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "dimensions": [
+      4096,
+      2160
+    ],
+    "parts": [
+      {
+        "file": "romb-4096-15min-4k.mp4.part001",
+        "bytes": 1073741824,
+        "digest": "sha256:5bad3d688c7dfba6136448375c94f1ba135afb3e4e67c322f90236dbfbaf73f1",
+        "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-4096-15min-4k-2026-12-09/romb-4096-15min-4k.mp4.part001"
+      },
+      {
+        "file": "romb-4096-15min-4k.mp4.part002",
+        "bytes": 1073741824,
+        "digest": "sha256:2aa42e94f667146b427cdb3f394fef055e5e4df23f8b66dd9dc57ee88b6a5859",
+        "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-4096-15min-4k-2026-12-09/romb-4096-15min-4k.mp4.part002"
+      },
+      {
+        "file": "romb-4096-15min-4k.mp4.part003",
+        "bytes": 1073741824,
+        "digest": "sha256:48088d1dd1b5a67143af695b2877faeb02ee5ebee33688380bef33308a67a7da",
+        "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-4096-15min-4k-2026-12-09/romb-4096-15min-4k.mp4.part003"
+      },
+      {
+        "file": "romb-4096-15min-4k.mp4.part004",
+        "bytes": 1073741824,
+        "digest": "sha256:047d755f8e68a5b4c3eebcd7a763a4bf843085b1dbd4bbb3f134e0a1b36d23ad",
+        "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-4096-15min-4k-2026-12-09/romb-4096-15min-4k.mp4.part004"
+      },
+      {
+        "file": "romb-4096-15min-4k.mp4.part005",
+        "bytes": 1073741824,
+        "digest": "sha256:cdcff26cc21992e6c21efec0f53475624f53d6bd425d32f7524a85ef2afdbcbc",
+        "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-4096-15min-4k-2026-12-09/romb-4096-15min-4k.mp4.part005"
+      },
+      {
+        "file": "romb-4096-15min-4k.mp4.part006",
+        "bytes": 1073741824,
+        "digest": "sha256:0daa003dadeb540667491ed78d29fbdc635b4ffb7732d25b089ad7f615aba682",
+        "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-4096-15min-4k-2026-12-09/romb-4096-15min-4k.mp4.part006"
+      },
+      {
+        "file": "romb-4096-15min-4k.mp4.part007",
+        "bytes": 738407705,
+        "digest": "sha256:944439662a4575dcebf77f0b53efeaa1dea9f4d842b8d2ac85461b0bfd1f9209",
+        "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-4096-15min-4k-2026-12-09/romb-4096-15min-4k.mp4.part007"
+      }
+    ],
+    "manifest": {
+      "file": "romb-4096-15min-4k.mp4.parts.json",
+      "bytes": 2653,
+      "digest": "sha256:4dd626428fd72d468ffef1748aeaf48b3c0bd98a82a91d942600c244895e785e",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-4096-15min-4k-2026-12-09/romb-4096-15min-4k.mp4.parts.json"
+    }
+  },
+  {
+    "firstFrame": 1,
+    "lastFrame": 4096,
+    "frames": 4096,
+    "fps": "1024/225",
+    "durationSeconds": 900,
+    "audio": "none",
+    "file": "romb-4096-15min-rgb-master.mov",
+    "bytes": 2352474756,
+    "sha256": "b2c3f285953f05484b60f860d86599fe5571ea8ccb7093da9755046c9e980699",
+    "codec": "png",
+    "pixelFormat": "rgb24",
+    "dimensions": [
+      2048,
+      1080
+    ],
+    "parts": [
+      {
+        "file": "romb-4096-15min-rgb-master.mov.part001",
+        "bytes": 1073741824,
+        "digest": "sha256:40281dc7208ee2b90ab94e4b95b1f3a226574fdd71096aa51e048571bbd60bc6",
+        "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-4096-15min-4k-2026-12-09/romb-4096-15min-rgb-master.mov.part001"
+      },
+      {
+        "file": "romb-4096-15min-rgb-master.mov.part002",
+        "bytes": 1073741824,
+        "digest": "sha256:ba6ad94cff95a1ab9fc2c8c7234298cef9008f4f2650977cd2c95be2ffbc2353",
+        "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-4096-15min-4k-2026-12-09/romb-4096-15min-rgb-master.mov.part002"
+      },
+      {
+        "file": "romb-4096-15min-rgb-master.mov.part003",
+        "bytes": 204991108,
+        "digest": "sha256:64402bb957022a788cd1810b79d0c5a3e44ea9535bf872a82b43d83974253b31",
+        "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-4096-15min-4k-2026-12-09/romb-4096-15min-rgb-master.mov.part003"
+      }
+    ],
+    "manifest": {
+      "file": "romb-4096-15min-rgb-master.mov.parts.json",
+      "bytes": 1402,
+      "digest": "sha256:f8d3006c39eccd764c63a9e8c2247a4a31c8fea2bb2f12a3a6bace627b8a6397",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-4096-15min-4k-2026-12-09/romb-4096-15min-rgb-master.mov.parts.json"
+    }
+  },
+  {
+    "file": "frame-0050-4k.png",
+    "bytes": 516410,
+    "digest": "sha256:365f13692bb39deedb3617e2a7821500f2c111a429408ecac7e816581bfb64c4",
+    "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-4096-15min-4k-2026-12-09/frame-0050-4k.png"
+  }
+]

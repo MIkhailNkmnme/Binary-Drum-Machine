@@ -1,0 +1,17 @@
+{
+  "firstFrame": 1,
+  "lastFrame": 4096,
+  "frames": 4096,
+  "fps": "1024/225",
+  "durationSeconds": 900,
+  "audio": "none",
+  "file": "romb-4096-15min-4k.mp4",
+  "bytes": 7180858649,
+  "sha256": "eb18c4a107dfcb9752e2d4b1bad84e7a42b2cae79fb804e10221e2be84d119d9",
+  "codec": "h264",
+  "pixelFormat": "yuv420p",
+  "dimensions": [
+    4096,
+    2160
+  ]
+}
