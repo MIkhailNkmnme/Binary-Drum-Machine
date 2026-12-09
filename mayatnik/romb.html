@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=350"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=351"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1834,8 +1834,11 @@
     .romb-strobe-frequency-manual > label { width:100%; cursor:text; }
     .romb-strobe-frequency.romb-strobe-frequency-manual label input { font-size:10px; text-align:center; }
     .romb-strobe-manual-menu { position:relative; }
+    .romb-strobe-manual-menu > button { z-index:2; }
     .romb-strobe-manual-menu > .romb-strobe-channels {
-      position:absolute; z-index:1; bottom:100%; left:50%; translate:-50% 0; visibility:hidden;
+      /* Follow the sloping rim of the 108 × 36 frequency diamond. */
+      position:absolute; z-index:1; bottom:calc(100% - 4.75px); left:50%;
+      translate:-50% 0; gap:1.5px; visibility:hidden;
     }
     .romb-strobe-manual-menu:is(:hover, :has(:focus-visible), [data-touch-open]) > .romb-strobe-channels {
       visibility:visible;
