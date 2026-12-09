@@ -7033,8 +7033,14 @@
     const equalBits = total > 0 && difference === 0;
     statisticsPanel.toggleAttribute("data-romb-equal-bits", equalBits);
     fieldReadout?.toggleAttribute("data-romb-equal-bits", equalBits);
+    const bitCount = draftTwo ? count => format(count) + "/" + format(total) : share;
+    if (draftTwo) {
+      const onePortion = (total ? shownOne / total * 100 : 0) + "%";
+      statisticsPanel.style.setProperty("--romb-one-portion", onePortion);
+      fieldReadout?.style.setProperty("--romb-one-portion", onePortion);
+    }
     const values = {
-      zero: share(shownZero), one: share(shownOne), difference: total ? differenceText : "—",
+      zero: bitCount(shownZero), one: bitCount(shownOne), difference: total ? differenceText : "—",
       painted: share(painted), empty: format(cells - total),
       contour: dimensions(cells ? fieldRight - fieldLeft + 1 : 0, footprint.size),
       filled: total ? dimensions(right - left + 1, bottom - top + 1) : "—",

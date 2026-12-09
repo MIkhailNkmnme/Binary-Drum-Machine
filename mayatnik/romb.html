@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=367"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=368"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -644,6 +644,13 @@
     .romb-statistics dt, .romb-statistics dd { margin:0; overflow-wrap:anywhere; }
     .romb-statistics dt { color:var(--info-label); font-size:10px; line-height:1.25; }
     .romb-statistics dd { font-size:11px; line-height:1.25; }
+    .romb-draft-two .romb-bit-statistics::before {
+      content:""; display:block; box-sizing:border-box; width:24px; height:24px; margin:0 auto;
+      border:1px solid var(--info-label); border-radius:50%;
+      background:
+        linear-gradient(90deg,transparent calc(50% - .5px),var(--info-label) calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px)),
+        conic-gradient(var(--romb-one) 0% var(--romb-one-portion,0%),transparent var(--romb-one-portion,0%) 100%);
+    }
     .romb-info-colors { list-style:none; margin:5px 0 0; padding:0; font:10px/1.4 ui-monospace,monospace; }
     .romb-info-colors li { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:2px 4px; overflow-wrap:anywhere; }
     .romb-info-swatch { width:8px; height:8px; border:1px solid #92a4ac; }
@@ -3523,7 +3530,7 @@
           <div class="romb-info-column romb-info-left">
             <div class="romb-info-scroll" id="romb-info-bits" role="group" aria-label="Биты и раскраска">
               <div class="romb-info-list">
-                <dl>
+                <dl class="romb-bit-statistics">
                   <div><dt>Нули</dt><dd data-statistic="zero" title="Доля среди записанных битов"></dd></div>
                   <div><dt>Единицы</dt><dd data-statistic="one" title="Доля среди записанных битов"></dd></div>
                   <div class="romb-bit-difference"><dt>Единицы − нули</dt><dd data-statistic="difference"></dd></div>
