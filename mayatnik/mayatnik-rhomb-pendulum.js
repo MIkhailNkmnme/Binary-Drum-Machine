@@ -122,7 +122,11 @@
   const phaseList = byId("romb-phase-list");
   const phasePage = byId("romb-phase-page");
   const phaseSizeButton = byId("romb-phase-size");
-  const halfPhaseLayoutButton = byId("romb-half-phase-layout");
+  const halfPhaseLayoutPicker = byId("romb-half-phase-layout");
+  const halfPhaseLayoutSelect = byId("romb-half-phase-layout-choice");
+  const freePhaseBlendPicker = byId("romb-free-phase-operation");
+  const freePhaseBlendSelect = byId("romb-free-phase-blend");
+  const freePhasePanel = byId("romb-free-phases");
   const leftPhaseColumn = byId("romb-assembly-phases-left");
   const rightPhaseColumn = byId("romb-assembly-phases-right");
   const assemblyPhaseSlots = leftPhaseColumn && rightPhaseColumn ? [leftPhaseColumn.firstElementChild,
@@ -130,7 +134,8 @@
   let phaseFullSize = false;
   let phaseFactor = 0, phaseKey = "", phaseTiles = [], averageTile;
   let samplePhaseFactor = 0;
-  let halfPhasesAroundCenter = false, halfPhaseFocus = null, scrollToHalfPhases = false;
+  let halfPhaseLayout = "column", freePhaseBlend = "xor", freeHalfPhases;
+  let halfPhaseFocus = null, scrollToHalfPhases = false, halfPhaseRulerSpace = 0, halfPhaseRulerLimit = Infinity;
   let showRhombCopies = false;
   let rhombCopyScratch;
   let videoPresetDefaults;
@@ -885,7 +890,13 @@
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
     zoomMode = saved.fixedExactZoom === true ? "locked" : saved.plainReducedZoom === true && !separateHalfPhases ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
     phaseFullSize = saved.phaseFullSize === true;
-    halfPhasesAroundCenter = saved.halfPhasesAroundCenter === true;
+    halfPhaseLayout = ["column", "grid", "free"].includes(saved.halfPhaseLayout) ? saved.halfPhaseLayout
+      : saved.halfPhasesAroundCenter === true ? "grid" : "column";
+    if (halfPhaseLayout === "free" && !freeHalfPhases) halfPhaseLayout = "column";
+    freePhaseBlend = ["xor", "and", "xnor"].includes(saved.freePhaseBlend) ? saved.freePhaseBlend : "xor";
+    halfPhaseLayoutSelect.value = halfPhaseLayout;
+    freePhaseBlendSelect.value = freePhaseBlend;
+    freeHalfPhases?.restore(saved.freePhasePositions);
     halfPhaseFocus = null;
     samplePhaseFactor = !separateHalfPhases && Number.isSafeInteger(saved.samplePhaseFactor) && saved.samplePhaseFactor >= 2 && saved.samplePhaseFactor <= 64
       ? saved.samplePhaseFactor : 0;
@@ -951,7 +962,7 @@
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
-      halfPhasesAroundCenter,
+      halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.capture(),
       showOverview, showStatistics, showFieldAxisA, showBitDigits, showBitCenters, showBitGrid, showBitContours, showCellContours, showContourFill, showRhombCopies,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
@@ -4515,6 +4526,7 @@
     const top = 2 * clamp(Math.floor((row - height) / 2), 0, fullHeight - height);
     const [originX, originY] = halfPhaseOrigin();
     sampleTiles(2, width, height, ratio, false);
+    const free = halfPhaseLayout === "free";
     const paint = marks || options.apexPaint || options.markRepeats || options.adjacentFill || options.largeAreaFill ||
         options.colorHoleCounts || showDiagonalFill || contourFillEnabled() || alternateRowColors || alternateFractalTiers
       ? prepareAssemblyPaint(marks, false) : null;
@@ -4523,40 +4535,55 @@
     for (const tile of phaseTiles) {
       const firstColumn = left + (tile.dx ^ originX), firstRow = top + (tile.dy ^ originY);
       tile.words.fill(0);
+      if (free) {
+        if (tile.freeCells?.length !== tile.words.length) tile.freeCells = new Uint8Array(tile.words.length);
+        else tile.freeCells.fill(0);
+      }
       for (let r = 0, y = firstRow; r < height && y < H; r++, y += 2) {
         for (let c = 0, x = firstColumn; c < width && x < W; c++, x += 2) {
           const index = y * W + x, bit = val[index];
           if (bit < 0) continue;
-          if (sequenceSearch?.has(field, frame, index, true)) {
-            tile.words[r * width + c] = sequenceInks[bit + (sequenceSearch.selected(index) ? 2 : 0)];
+          const at = r * width + c;
+          const found = sequenceSearch?.has(field, frame, index, true);
+          const selected = found && sequenceSearch.selected(index);
+          if (free) tile.freeCells[at] = (bit + 1) | (found ? 4 : 0) | (selected ? 8 : 0);
+          if (found) {
+            tile.words[at] = sequenceInks[bit + (selected ? 2 : 0)];
           } else if (paint) {
             color[0] = priority[0] = 0;
             paintAssemblyCell(color, priority, 0, y, x, bit, paint);
-            tile.words[r * width + c] = color[0];
-          } else tile.words[r * width + c] = palette[bit];
+            tile.words[at] = color[0];
+          } else tile.words[at] = palette[bit];
         }
       }
+      if (free) continue;
       tile.ctx.putImageData(tile.image, 0, 0);
       if (tile.display) {
         tile.canvas.style.width = tile.display.style.width = width / ratio + "px";
         tile.canvas.style.height = tile.display.style.height = height / ratio + "px";
       }
     }
+    if (free) freeHalfPhases.paint({width, height, ratio, tiles:phaseTiles, palette, highlights:sequenceInks, mode:freePhaseBlend});
     if (scrollToHalfPhases) {
       scrollToHalfPhases = false;
       const tile = phaseTiles[halfPhaseFocus?.index];
       requestAnimationFrame(() => {
         if (!halfPhaseMode()) return;
         if (!tile) {
-          comparison.scrollIntoView({block: "start", inline: "nearest"});
+          halfPhaseLayoutPicker.scrollIntoView({block: "start", inline: "nearest"});
+          return;
+        }
+        const x = Math.floor((column - left) / 2) + 0.5;
+        const y = Math.floor((row - top) / 2) + 0.5;
+        if (halfPhaseLayout === "free") {
+          freeHalfPhases.showCell(tile.dy * 2 + tile.dx, x, y);
+          freePhasePanel.scrollIntoView({block: "start", inline: "nearest"});
           return;
         }
         tile.figure.scrollIntoView({block: "nearest", inline: "nearest"});
         const panel = phasePanel.getBoundingClientRect(), rect = tile.canvas.getBoundingClientRect();
-        const x = (Math.floor((column - left) / 2) + 0.5) / ratio;
-        const y = (Math.floor((row - top) / 2) + 0.5) / ratio;
-        phasePanel.scrollLeft += rect.left + x - (panel.left + panel.width / 2);
-        window.scrollBy(0, rect.top + y - innerHeight / 2);
+        phasePanel.scrollLeft += rect.left + x / ratio - (panel.left + panel.width / 2);
+        window.scrollBy(0, rect.top + y / ratio - innerHeight / 2);
       });
     }
   }
@@ -4981,7 +5008,10 @@
   function paint() {
     beginStrobeFrame(performance.now());
     strobeRendering = strobeActive() && strobe.inverted;
-    try { paintScene(); } finally { strobeRendering = false; }
+    try {
+      paintScene();
+      if (separateHalfPhases) syncHalfPhaseRulerSpace();
+    } finally { strobeRendering = false; }
   }
 
   function screenInk(ink, painted, bit = 0) {
@@ -5619,11 +5649,13 @@
       comparison.hidden = !compare && !halfPhases;
       comparison.classList.toggle("romb-half-phases", halfPhases);
     }
-    if (halfPhaseLayoutButton) {
-      halfPhaseLayoutButton.hidden = !halfPhases;
-      halfPhaseLayoutButton.setAttribute("aria-pressed", String(halfPhasesAroundCenter));
-      phaseList.classList.toggle("romb-half-phase-grid", halfPhases && halfPhasesAroundCenter);
-    }
+    const free = halfPhases && halfPhaseLayout === "free";
+    halfPhaseLayoutPicker.hidden = !halfPhases;
+    freePhaseBlendPicker.hidden = freePhasePanel.hidden = !free;
+    phaseList.hidden = free;
+    phaseList.classList.toggle("romb-half-phase-grid", halfPhases && halfPhaseLayout === "grid");
+    if (!halfPhases) halfPhaseLayoutPicker.open = false;
+    if (!free) freePhaseBlendPicker.open = false;
     fieldBoard.classList.toggle("romb-phases-only", compare);
     if (!compare && phaseDialog?.open) phaseDialog.close();
     // The source keeps a measurable viewport, but the phase grid alone occupies the board.
@@ -10380,9 +10412,38 @@
     return prefix + mixed + remainder + "/" + denominator;
   }
 
+  function syncHalfPhaseRulerSpace() {
+    let limit = Infinity;
+    if (comparison.classList.contains("romb-half-phases")) {
+      const top = comparison.getBoundingClientRect().top;
+      if (top >= 0 && top < innerHeight) {
+        let end = top - 8;
+        for (const [group, {labelBox, segments}] of dimensionLines) {
+          if (group.closest("[hidden]")) continue;
+          end = Math.max(end, labelBox[3] + 3);
+          for (const [, y1, , y2] of segments) end = Math.max(end, Math.min(innerHeight, Math.max(y1, y2)));
+        }
+        const space = Math.max(0, Math.ceil(end + 8 - top));
+        if (halfPhaseRulerSpace !== space) {
+          halfPhaseRulerSpace = space;
+          comparison.style.setProperty("--romb-phase-ruler-space", space + "px");
+        }
+      }
+      limit = Math.max(0, top + halfPhaseRulerSpace);
+    } else if (halfPhaseRulerSpace) {
+      halfPhaseRulerSpace = 0;
+      comparison.style.removeProperty("--romb-phase-ruler-space");
+    }
+    if (limit === halfPhaseRulerLimit) return;
+    halfPhaseRulerLimit = limit;
+    if (limit < innerHeight) fieldStage.style.setProperty("--romb-phase-ruler-clip", `inset(0 0 ${innerHeight - limit}px 0)`);
+    else fieldStage.style.removeProperty("--romb-phase-ruler-clip");
+    if (measurePointer) highlightMeasureLine();
+  }
+
   function highlightMeasureLine() {
     let closest, distance = 5;
-    if (measurePointer) {
+    if (measurePointer && measurePointer[1] < halfPhaseRulerLimit) {
       const [x, y, targetRuler] = measurePointer;
       const target = dimensionLines.get(targetRuler);
       if (target) {
@@ -11218,7 +11279,7 @@
     canvas.addEventListener(type, () => { delete fieldStage.dataset.scrollSide; });
   }
   window.addEventListener("scroll", () => {
-    if (fieldBoard.classList.contains("romb-full-height")) redraw();
+    if (fieldBoard.classList.contains("romb-full-height") || halfPhaseMode()) redraw();
   }, {passive: true});
 
   root.querySelectorAll("[data-romb-zoom]").forEach(button => {
@@ -11368,9 +11429,21 @@
     comparison.setAttribute("aria-label", "Четыре фазы 1/2 под основным полем");
     byId("romb-legacy-phase-help").hidden = true;
     byId("romb-half-phase-help").hidden = false;
-    halfPhaseLayoutButton.addEventListener("click", () => {
-      halfPhasesAroundCenter = !halfPhasesAroundCenter;
-      save(); redraw();
+    freeHalfPhases = window.MayatnikRhombFreePhases?.mount(freePhasePanel, save);
+    if (!freeHalfPhases) halfPhaseLayoutSelect.querySelector('[value="free"]').remove();
+    mountSelectPicker(root, "#romb-half-phase-layout", halfPhaseLayoutSelect, "Вид фаз");
+    mountSelectPicker(root, "#romb-free-phase-operation", freePhaseBlendSelect, "Наложение фаз");
+    halfPhaseLayoutSelect.addEventListener("change", () => {
+      halfPhaseLayout = halfPhaseLayoutSelect.value;
+      syncEdgeButtons();
+      save();
+      redraw();
+    });
+    freePhaseBlendSelect.addEventListener("change", () => {
+      freePhaseBlend = freePhaseBlendSelect.value;
+      syncEdgeButtons();
+      save();
+      redraw();
     });
   }
   fixedExactZoomButton?.addEventListener("click", () => {
