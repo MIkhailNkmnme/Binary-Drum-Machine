@@ -179,6 +179,7 @@
   let updateBrandFramePresentation;
   const centerScrollBandMaxWidth = 128;
   let centerScrollFieldWidth = Infinity;
+  let centerScrollFieldHeight = 0;
   const frameControl = byId("romb-frame-control");
   const frameControls = [frameControl];
   const cycleNote = byId("romb-cycle-note");
@@ -4401,10 +4402,11 @@
     const cornersStudy = fullHeight && !wave && liveCornersDownStudy(selectedScale);
     fieldBoard.classList.toggle("romb-full-height", fullHeight);
     fieldBoard.classList.toggle("romb-rhomb-study", rhombStudy || cornersStudy);
+    let cssHeight = null;
     if (fullHeight) {
       const rect = fieldStage.getBoundingClientRect(), ratio = devicePixelRatio || 1;
       const scale = scaleFor(rect, view, bounds);
-      let cssHeight = (bounds.bottom - bounds.top) * scale;
+      cssHeight = (bounds.bottom - bounds.top) * scale;
       if (rhombStudy || cornersStudy) {
         const width = Math.max(1, Math.round(rect.width * ratio));
         const phases = window.MayatnikRhombCornerPhases;
@@ -4422,7 +4424,7 @@
       const height = Math.max(1, Math.ceil(cssHeight)) + "px";
       if (fieldBoard.style.getPropertyValue("--field-height") !== height) fieldBoard.style.setProperty("--field-height", height);
     }
-    return fullHeight;
+    return cssHeight;
   }
 
   function syncPalette(styles) {
@@ -5445,7 +5447,8 @@
     const wholePair = !wave && !cornersStudy && liveTriangleCorners();
     const wholeStudy = wholeSingle || cornersStudy;
     const rhombLayout = !wave && liveCornerRhombs();
-    const fullHeight = layoutFieldHeight(bounds, selectedScale);
+    const pageFieldHeight = layoutFieldHeight(bounds, selectedScale);
+    const fullHeight = pageFieldHeight !== null;
     if (shared && Number.isFinite(shared.scrollTop) && shared.scrollTop >= 0) window.scrollTo(0, shared.scrollTop);
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -5486,6 +5489,10 @@
     const styles = getComputedStyle(root);
     syncPalette(styles);
     const raster = fieldRaster(x, y, scale, bounds);
+    if (draftTwo && mainTab) {
+      centerScrollFieldWidth = viewWidth * scale * rect.width / w;
+      centerScrollFieldHeight = pageFieldHeight ?? viewHeight * scale * rect.height / h;
+    }
     positionTransport(raster, scale, rect, w, h, wholeStudy);
     if (fieldActions) {
       const hasMainField = mainTab && !compare && !assembly && !isolated && !four && !wholeStudy && !rhombLayout;
@@ -5608,7 +5615,6 @@
     }
     const left = screenX + "px";
     if (anchor.style.left !== left) anchor.style.left = left;
-    if (draftTwo && mainTab) centerScrollFieldWidth = (raster.bounds.right - raster.bounds.left) * scale * rect.width / width;
     updateCenterScrollBand();
   }
 
@@ -10380,8 +10386,11 @@
       : centerScrollBandMaxWidth;
     const left = Math.max(source.left, center - bandWidth / 2);
     const right = Math.min(source.right, center + bandWidth / 2);
-    overlay.hidden = (!button.width && !zen) || right <= left || bottom <= top;
-    if (overlay.hidden) {
+    const hasBand = (button.width > 0 || zen) && right > left && bottom > top;
+    const fitsInViewport = draftTwo && centerScrollFieldHeight <= innerHeight;
+    // The wheel can still scroll to content below a field that fits on screen.
+    overlay.hidden = !hasBand || fitsInViewport;
+    if (!hasBand) {
       if (fieldStage.dataset.scrollSide === "center") delete fieldStage.dataset.scrollSide;
       return null;
     }
@@ -10427,7 +10436,7 @@
       const shift = 1 / old - 1 / scaleFor(rect, camera, box);
       camera.x += px * shift;
       camera.y += py * shift;
-      if (anchorPointer && mainView && !liveFixedStudy() && layoutFieldHeight(box)) {
+      if (anchorPointer && mainView && !liveFixedStudy() && layoutFieldHeight(box) !== null) {
         const projectedY = fieldBoard.getBoundingClientRect().top + (pointerRow - box.top) * scaleFor(rect, camera, box);
         window.scrollBy(0, projectedY - (rect.top + rect.height / 2 + py));
       }
@@ -11822,7 +11831,7 @@
       view.y = options.square ? (r - c) * Math.SQRT1_2 : r;
       view.scale = limitPixelScale(Math.max(view.scale || 0, 4), view);
       const bounds = projectedBounds();
-      if (!liveFixedStudy() && layoutFieldHeight(bounds)) {
+      if (!liveFixedStudy() && layoutFieldHeight(bounds) !== null) {
         const top = scrollY + fieldBoard.getBoundingClientRect().top;
         window.scrollTo({top:Math.max(0, top + (view.y - bounds.top) * view.scale / (devicePixelRatio || 1) - innerHeight / 2), behavior:"instant"});
       }
