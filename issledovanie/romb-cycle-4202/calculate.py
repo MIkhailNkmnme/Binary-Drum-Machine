@@ -1,8 +1,29 @@
 #!/usr/bin/env python3
-"""First repeat of the fixed horizontal XOR scene saved beside this script."""
+"""First repeat of the saved horizontal XOR scene and the general formula."""
 
+import argparse
 import json
 from pathlib import Path
+
+
+def cycle_formula(n, width=None):
+    if n < 2 or n % 2:
+        raise ValueError("N must be a positive even integer.")
+    if width is None:
+        width = 2 * n - 1
+    if width < 2 * n - 1 or width % 2 == 0:
+        raise ValueError("The formula requires odd W >= 2N - 1.")
+
+    travel = width - n + 1
+    route_period = 4 * travel
+    laps = 1 << (n // 2 - 1).bit_length()
+    start = travel + 1
+    period = route_period * laps
+    return {
+        "n": n, "width": width, "height": n - 1,
+        "routePeriod": route_period, "routeLaps": laps,
+        "cycleStart": start, "cycleReturn": start + period, "period": period,
+    }
 
 
 def calculate(scene):
@@ -75,6 +96,10 @@ def calculate(scene):
 
     start, returned = repeat
     period = returned - start
+    if width >= 2 * n - 1 and width % 2:
+        formula = cycle_formula(n, width)
+        if (start, period) != (formula["cycleStart"], formula["period"]):
+            raise RuntimeError("The scan disagrees with the cycle formula.")
     laps, remainder = divmod(last_frame - start, period)
     equivalent = start + remainder
     if states[equivalent] != states[last_frame] or any(a != b for a, b in zip(states[start:], states[returned:])):
@@ -103,5 +128,18 @@ def calculate(scene):
 
 
 if __name__ == "__main__":
-    scene_path = Path(__file__).with_name("scene.json")
-    print(json.dumps(calculate(json.loads(scene_path.read_text(encoding="utf-8"))), indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--size", type=int, help="even N for the formula")
+    parser.add_argument("--width", type=int, help="odd W; defaults to 2N - 1")
+    args = parser.parse_args()
+    if args.size is None:
+        if args.width is not None:
+            parser.error("--width requires --size")
+        scene_path = Path(__file__).with_name("scene.json")
+        result = calculate(json.loads(scene_path.read_text(encoding="utf-8")))
+    else:
+        try:
+            result = cycle_formula(args.size, args.width)
+        except ValueError as error:
+            parser.error(str(error))
+    print(json.dumps(result, indent=2))
