@@ -54,7 +54,7 @@
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=004"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=385"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=386"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1899,52 +1899,53 @@
       clip-path:polygon(0 50%, 22px 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 22px 100%);
     }
     :is(.romb-strobe-auto-block, .romb-strobe-channels) button.romb-transport-diamond,
-    .romb-strobe-shortcuts .romb-strobe-auto { font-size:10px; }
-    .romb-strobe-shortcuts button[aria-pressed="true"]::after { inset:4px; }
-    .romb-strobe-shortcuts button:active::before { background:var(--cyan); }
-    .romb-strobe-shortcuts button:active::after { inset:5px; }
-    .romb-strobe-shortcuts button:disabled { opacity:.55; cursor:default; }
+    .romb-strobe-shortcuts .romb-transport-diamond.romb-strobe-auto { font-size:10px; }
+    .romb-strobe-shortcuts .romb-transport-diamond[aria-pressed="true"]::after { inset:4px; }
+    .romb-strobe-shortcuts .romb-transport-diamond:active::before { background:var(--cyan); }
+    .romb-strobe-shortcuts .romb-transport-diamond:active::after { inset:5px; }
+    .romb-strobe-shortcuts .romb-transport-diamond:disabled { opacity:.55; cursor:default; }
     .romb-strobe-frequency.romb-transport-diamond {
       width:108px; flex-basis:108px; grid-template-columns:30px 8px 30px;
       justify-content:center; align-items:center; gap:0; font:11px/1.2 monospace; cursor:text;
     }
     .romb-strobe-group .romb-strobe-frequency { --line:#809b55; --cyan:#c5e882; justify-self:center; }
-    .romb-strobe-frequency:focus-within::before { background:var(--cyan); }
+    .romb-strobe-frequency.romb-transport-diamond:focus-within::before { background:var(--cyan); }
     .romb-strobe-frequency input {
       appearance:textfield; box-sizing:border-box; width:100%; min-width:0; margin:0; padding:0;
       background:transparent; border:0; border-radius:0; outline:0; color:inherit;
       font:inherit; text-align:left;
     }
     .romb-strobe-frequency label:first-child input { text-align:right; }
-    .romb-strobe-frequency.romb-strobe-frequency-manual {
-      grid-template-columns:24px 36px 24px; cursor:default;
+    .romb-strobe-standard { --c:var(--cyan); align-items:center; }
+    .romb-strobe-standard .gz-hx { width:var(--gz-w); }
+    .romb-strobe-standard .romb-strobe-frequency {
+      display:grid; grid-template-columns:30px auto 30px; justify-content:center; align-items:center;
+      flex:none; gap:4px; font:inherit; cursor:text;
     }
-    .romb-strobe-frequency-manual > label { width:100%; cursor:text; }
-    .romb-strobe-frequency.romb-strobe-frequency-manual label input { font-size:10px; text-align:center; }
-    .romb-strobe-manual-menu { position:relative; }
-    .romb-strobe-manual-menu > button { z-index:2; }
-    .romb-strobe-manual-menu > .romb-strobe-options {
-      /* Follow the sloping rim of the 108 × 36 frequency diamond. */
-      position:absolute; z-index:1; bottom:calc(100% - 4.75px); left:50%;
-      translate:-50% 0; display:grid; justify-items:center; gap:2px; visibility:hidden;
+    .romb-strobe-standard .romb-strobe-frequency:focus-within {
+      background:linear-gradient(transparent 2px,var(--c) 2px,var(--c) calc(100% - 2px),transparent calc(100% - 2px));
     }
-    .romb-strobe-manual-menu:is(:hover, :has(:focus-visible), [data-touch-open]) > .romb-strobe-options {
-      visibility:visible;
+    .romb-strobe-actions { position:relative; }
+    .romb-strobe-actions > .romb-strobe-options {
+      position:absolute; z-index:2; bottom:100%; inset-inline-end:0; visibility:hidden;
     }
+    .romb-strobe-actions:is([data-touch-open], :has(.romb-strobe-manual:hover), :has(:focus-visible),
+      :has(.romb-strobe-options:hover)) > .romb-strobe-options { visibility:visible; }
     #romb-strobe-frame { display:grid; justify-items:center; color:#c5e882; font:10px/1.3 monospace; }
+    .romb-strobe-standard #romb-strobe-frame { gap:2px; }
     #romb-strobe-frame[hidden] { display:none; }
     .romb-strobe-frequency input:focus-visible { text-decoration:underline; }
     .romb-strobe-frequency input::-webkit-inner-spin-button,
     .romb-strobe-frequency input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
     #rhomb-pendulum[data-romb-strobe-active] { --strobe-face:#101010; --strobe-ink:#fff; }
     #rhomb-pendulum[data-romb-strobe-inverted] { --strobe-face:#fff; --strobe-ink:#101010; }
-    :is(.romb-strobe-auto-block:has(> button[aria-pressed="false"]), .romb-strobe-manual-menu) button[aria-pressed="false"] {
+    .romb-strobe-auto-block:has(> button[aria-pressed="false"]) button[aria-pressed="false"] {
       --strobe-face:var(--gz-bg); --strobe-ink:var(--text);
     }
-    #rhomb-pendulum[data-romb-strobe-active] :is(.romb-strobe-shortcuts .romb-transport-diamond, .romb-strobe-frequency, .romb-strobe-group .romb-strobe-selection .gz-half):not(.romb-strobe-frequency-manual) {
+    #rhomb-pendulum[data-romb-strobe-active] :is(.romb-strobe-shortcuts .romb-transport-diamond, .romb-strobe-frequency.romb-transport-diamond, .romb-strobe-group .romb-strobe-selection .gz-half) {
       color:var(--strobe-ink);
     }
-    #rhomb-pendulum[data-romb-strobe-active] :is(.romb-strobe-shortcuts .romb-transport-diamond, .romb-strobe-frequency):not(.romb-strobe-frequency-manual)::after {
+    #rhomb-pendulum[data-romb-strobe-active] :is(.romb-strobe-shortcuts .romb-transport-diamond, .romb-strobe-frequency.romb-transport-diamond)::after {
       background:var(--strobe-face);
     }
     #rhomb-pendulum[data-romb-strobe-active] .romb-strobe-group .romb-strobe-selection .gz-half::before {
@@ -2306,23 +2307,26 @@
     .legend .right-outline { background: var(--romb-outline); }
 
     .romb-palette-group { --romb-group-color:#d4a1e9; }
-    :is(.romb-paint-group,.romb-palette-group) :is(.gz-hx,.gz-half) {
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) :is(.gz-hx,.gz-half) {
       text-shadow:none!important; filter:none!important; box-shadow:none; color:var(--text); user-select:none;
     }
-    :is(.romb-paint-group,.romb-palette-group) :is(.gz-hx:not(.gz-pair),.gz-half)::before {
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) :is(.gz-hx:not(.gz-pair),.gz-half)::before {
       background:radial-gradient(ellipse at 50% 50%,#10151e 0%,#17202c 42%,#344351 100%)!important;
     }
-    :is(.romb-paint-group,.romb-palette-group) :is(button,summary):is(.gz-hx,.gz-half):not(:disabled):not([aria-disabled="true"]):is(:hover,:focus-visible) {
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) :is(button,summary):is(.gz-hx,.gz-half):not(:disabled):not([aria-disabled="true"]):is(:hover,:focus-visible) {
       background:linear-gradient(transparent 2px,var(--c) 2px,var(--c) calc(100% - 2px),transparent calc(100% - 2px));
     }
-    :is(.romb-paint-group,.romb-palette-group) :is(button,summary):is(.gz-hx,.gz-half):is(:hover,:focus-visible)::before { inset:1px; }
-    :is(.romb-paint-group,.romb-palette-group) :is(.gz-hx,.gz-half):is([aria-pressed="true"],[aria-expanded="true"]),
-    :is(.romb-paint-group,.romb-palette-group) details[open] > summary { background:var(--c)!important; }
-    :is(.romb-paint-group,.romb-palette-group) :is(.gz-hx,.gz-half):is([aria-pressed="true"],[aria-expanded="true"])::before,
-    :is(.romb-paint-group,.romb-palette-group) details[open] > summary::before { inset:2px; }
-    :is(.romb-paint-group,.romb-palette-group) :is(button,summary):not(:disabled):not([aria-disabled="true"]):active { background:var(--c)!important; }
-    :is(.romb-paint-group,.romb-palette-group) :is(button,summary):not(:disabled):not([aria-disabled="true"]):active::before { inset:3px; }
-    :is(.romb-paint-group,.romb-palette-group) .gz-half { height:var(--gz-h); }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) :is(button,summary):is(.gz-hx,.gz-half):is(:hover,:focus-visible)::before { inset:1px; }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) :is(.gz-hx,.gz-half):is([aria-pressed="true"],[aria-expanded="true"]),
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) details[open] > summary { background:var(--c)!important; }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) :is(.gz-hx,.gz-half):is([aria-pressed="true"],[aria-expanded="true"])::before,
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) details[open] > summary::before { inset:2px; }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) :is(button,summary):not(:disabled):not([aria-disabled="true"]):active { background:var(--c)!important; }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) :is(button,summary):not(:disabled):not([aria-disabled="true"]):active::before { inset:3px; }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) .gz-half { height:var(--gz-h); }
+    .romb-strobe-standard button.gz-half[data-pointer-off][aria-pressed="false"]:hover:not(:focus-visible,:active) {
+      background:var(--line);
+    }
     :is(.romb-paint-group,.romb-palette-group) .romb-skip-rows input {
       width:100%; min-width:0; height:100%; padding:0; border:0; border-radius:0; background:transparent;
       color:inherit; text-align:center; font:inherit; appearance:textfield; user-select:text;
@@ -2419,7 +2423,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=237">Инструкция</a>
+      <a href="romb-instruction.html?v=238">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -2850,17 +2854,17 @@
             title="Включить или выключить стробоскоп для раскраски, заливок и цветных контуров" aria-label="Стробоскоп для раскраски"><span class="gz-nm">Цвет</span></button>
         </div>
         <div id="romb-strobe-frame" role="group" aria-label="Область и чётность стробоскопа" hidden>
-          <div class="gz-hx gz-pair gz-split" role="group" aria-label="Область стробоскопа">
+          <div class="gz-hx gz-pair gz-split romb-step-pair romb-exclusive-pair" role="group" aria-label="Область стробоскопа">
             <button type="button" class="gz-half gz-h0" data-strobe-scope="frame" aria-pressed="true"
-              title="Инвертировать только биты внутри рамок вспышек"><span>Рамки</span></button>
+              title="Инвертировать только биты внутри рамок вспышек"><span class="gz-nm">Рамки</span></button>
             <button type="button" class="gz-half gz-h1" data-strobe-scope="meeting" aria-pressed="false"
-              title="Инвертировать только клинья между внутренними краями фигур до точек встречи"><span>Встречи</span></button>
+              title="Инвертировать только клинья между внутренними краями фигур до точек встречи"><span class="gz-nm">Встречи</span></button>
           </div>
-          <div class="gz-hx gz-pair gz-split">
+          <div class="gz-hx gz-pair gz-split romb-step-pair romb-exclusive-pair" role="group" aria-label="Чётность кадров">
             <button type="button" class="gz-half gz-h0" data-strobe-frame="odd" aria-pressed="false" aria-controls="romb-field"
-              title="Инверсия в выбранной области на нечётных кадрах. Повторное нажатие выключает этот режим."><span>Нечёт</span></button>
+              title="Инверсия в выбранной области на нечётных кадрах. Повторное нажатие выключает этот режим."><span class="gz-nm">Нечёт</span></button>
             <button type="button" class="gz-half gz-h1" data-strobe-frame="even" aria-pressed="false" aria-controls="romb-field"
-              title="Инверсия в выбранной области на чётных кадрах. Повторное нажатие выключает этот режим."><span>Чёт</span></button>
+              title="Инверсия в выбранной области на чётных кадрах. Повторное нажатие выключает этот режим."><span class="gz-nm">Чёт</span></button>
           </div>
         </div>
         <div id="romb-strobe-frequency" class="romb-transport-diamond romb-strobe-frequency" role="group" aria-label="Частота стробоскопа: число смен на заданное число кадров">

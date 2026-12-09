@@ -13463,34 +13463,60 @@
     strobeAutoButton = button("Авто", "Включить или выключить автоматический стробоскоп", () => {
       setMode(!(strobeAuto && (strobeBits || strobePaint)));
     });
-    strobeAutoButton.classList.add("romb-strobe-auto");
-
     const channels = byId("romb-strobe-invert");
-    channels.className = "romb-strobe-channels";
-    for (const control of channels.children) control.className = "romb-transport-diamond";
     const frequency = byId("romb-strobe-frequency");
     if (draftTwo) {
-      const menu = document.createElement("div");
-      menu.className = "romb-strobe-manual-menu";
+      controls.classList.add("romb-strobe-standard");
+      frequency.classList.replace("romb-transport-diamond", "gz-hx");
+
+      const actions = document.createElement("div");
+      actions.className = "romb-strobe-actions";
+      const modes = document.createElement("div");
+      modes.className = "gz-hx gz-pair gz-split romb-step-pair romb-exclusive-pair";
+      const manualIcon = document.createElement("span");
+      manualIcon.className = "gz-ic";
+      manualIcon.setAttribute("aria-hidden", "true");
+      manualIcon.textContent = strobeManualButton.textContent;
+      strobeManualButton.className = "gz-half gz-h0 romb-strobe-manual";
+      strobeManualButton.replaceChildren(manualIcon);
+      strobeAutoButton.className = "gz-half gz-h1";
+      modes.append(strobeManualButton, strobeAutoButton);
+
       const optionsPanel = document.createElement("div");
-      optionsPanel.className = "romb-strobe-options";
+      optionsPanel.className = "romb-group-panel romb-strobe-options";
+      optionsPanel.id = "romb-strobe-options";
+      const optionsContent = document.createElement("div");
+      optionsContent.className = "romb-group-content";
       const frameControls = byId("romb-strobe-frame");
       frameControls.hidden = !mainTab;
-      optionsPanel.append(frameControls, channels);
-      menu.append(strobeManualButton, optionsPanel);
+      optionsContent.append(frameControls, channels);
+      optionsPanel.append(optionsContent);
+      actions.append(modes, optionsPanel);
+      controls.append(frequency, actions);
+
       strobeManualButton.title = "Каналы, области и чётность стробоскопа. Нажатие вручную меняет фазу";
       strobeManualButton.setAttribute("aria-label", strobeManualButton.title);
-      strobeManualButton.setAttribute("aria-controls", "romb-field romb-strobe-invert romb-strobe-frame");
+      strobeManualButton.setAttribute("aria-controls", "romb-field romb-strobe-options");
       strobeManualButton.addEventListener("pointerdown", event => {
-        if (event.pointerType === "touch") menu.setAttribute("data-touch-open", "");
+        if (event.pointerType === "touch") actions.setAttribute("data-touch-open", "");
       });
       root.addEventListener("pointerdown", event => {
-        if (!menu.contains(event.target)) menu.removeAttribute("data-touch-open");
+        if (!strobeManualButton.contains(event.target) && !optionsPanel.contains(event.target)) {
+          actions.removeAttribute("data-touch-open");
+        }
       }, {capture:true, passive:true});
-      frequency.classList.add("romb-strobe-frequency-manual");
-      frequency.querySelector(".romb-strobe-divider").replaceWith(menu);
-      controls.append(frequency, strobeAutoButton);
+      for (const control of actions.querySelectorAll("button")) {
+        control.addEventListener("click", event => {
+          if (event.detail && control.matches(':hover[aria-pressed="false"]')) {
+            control.setAttribute("data-pointer-off", "");
+          }
+        });
+        control.addEventListener("pointerleave", () => control.removeAttribute("data-pointer-off"));
+      }
     } else {
+      strobeAutoButton.classList.add("romb-strobe-auto");
+      channels.className = "romb-strobe-channels";
+      for (const control of channels.children) control.className = "romb-transport-diamond";
       const automatic = document.createElement("div");
       automatic.className = "romb-strobe-auto-block";
       automatic.append(frequency, channels, strobeAutoButton);
