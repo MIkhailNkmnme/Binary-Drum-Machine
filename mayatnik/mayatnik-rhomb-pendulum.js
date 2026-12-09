@@ -9507,6 +9507,7 @@
   }
 
   function paintOutlines(context, x, y, scale, ratio, styles) {
+    if (draftTwo) return;
     const {W, H} = field;
     const {start, end, origin} = fieldColumns();
     const vertical = isVertical() && !isHorizontal();
