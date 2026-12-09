@@ -205,6 +205,12 @@
   const rowColorsButton = byId("romb-row-colors");
   const vertexFlashButton = byId("romb-vertex-flash");
   const vertexOutlineButton = byId("romb-vertex-outline");
+  const vertexMeetingButton = draftTwo ? byId("romb-vertex-meeting") : null;
+  if (vertexMeetingButton) {
+    vertexMeetingButton.hidden = false;
+    vertexMeetingButton.parentElement.classList.remove("gz-split", "romb-step-pair");
+    vertexMeetingButton.parentElement.classList.add("romb-mode-colors");
+  }
   const strobeBitsButton = byId("romb-strobe-bits"), strobePaintButton = byId("romb-strobe-paint");
   const strobeNumeratorInput = byId("romb-strobe-numerator"), strobeDenominatorInput = byId("romb-strobe-denominator");
   let strobeBits = false, strobePaint = false, strobeAuto = true, strobeRendering = false;
@@ -214,6 +220,7 @@
   const vertexOverlay = byId("romb-vertex-overlay");
   let showVertexFlash = false, showVertexOutline = false, vertexFlashFrame = -1, vertexFlashRaf = 0, vertexFlashView = null;
   let vertexFlashes = [], vertexOutlineFrame = -1, vertexOutlineShapes = null;
+  let showVertexMeetingPoints = false, vertexMeetingFrame = -1, vertexMeetingShapes = [];
   let vertexFlashMasks, vertexFlashPause = null;
   let libraryMarkers = [], libraryMarkerKey = "";
   let frameLibrary, libraryJump;
@@ -754,6 +761,7 @@
     // Older scenes may contain only the retired fractal-specific switches.
     showVertexFlash = (saved.showVertexFlash ?? saved.fractalFlash) === true;
     showVertexOutline = (saved.showVertexOutline ?? saved.showFractalFrames) === true;
+    showVertexMeetingPoints = draftTwo && saved.showVertexMeetingPoints === true;
     alternateRowColors = (saved.alternateRowColors ?? saved.alternateFractalRows) === true;
     alternateFractalTiers = saved.alternateFractalTiers === true;
     fractalMirrorMode = ["off", "fixed", "live"].includes(saved.fractalMirrorMode) ? saved.fractalMirrorMode
@@ -899,7 +907,8 @@
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
-      fieldBackground, showVertexFlash, showVertexOutline, alternateRowColors, alternateFractalTiers, fractalLowerRate: {...fractalLowerRate},
+      fieldBackground, showVertexFlash, showVertexOutline, showVertexMeetingPoints,
+      alternateRowColors, alternateFractalTiers, fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, sideAssemblyColumn, showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator,
@@ -1668,6 +1677,7 @@
     if (document.activeElement !== strobeNumeratorInput && strobeNumeratorInput.valueAsNumber !== strobeNumerator) strobeNumeratorInput.value = strobeNumerator;
     if (document.activeElement !== strobeDenominatorInput && strobeDenominatorInput.valueAsNumber !== strobeDenominator) strobeDenominatorInput.value = strobeDenominator;
     vertexFlashButton?.setAttribute("aria-pressed", String(showVertexFlash));
+    vertexMeetingButton?.setAttribute("aria-pressed", String(showVertexMeetingPoints));
     vertexOutlineButton?.setAttribute("aria-pressed", String(selectedAssembly === "four" ? showFourFrames : showVertexOutline));
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
     rowColorsButton?.setAttribute("aria-pressed", String(alternateRowColors));
@@ -5797,6 +5807,7 @@
     cancelAnimationFrame(vertexFlashRaf);
     vertexFlashRaf = 0; vertexFlashFrame = -1; vertexFlashes = [];
     vertexOutlineFrame = -1; vertexOutlineShapes = null;
+    vertexMeetingFrame = -1; vertexMeetingShapes = [];
     vertexFlashMasks = null;
     vertexFlashPause = null;
     if (vertexOverlay) vertexOverlay.hidden = true;
@@ -5866,8 +5877,23 @@
     context.restore();
   }
 
+  function meetingPointHalves({points, half, center}) {
+    function marker(polygon, upper) {
+      const rows = polygon.map(([, row]) => row);
+      const y = upper ? Math.max(...rows) : Math.min(...rows);
+      const base = polygon.filter(([, row]) => Math.abs(row - y) < 1e-7).map(([column]) => column);
+      const left = Math.min(...base), right = Math.max(...base);
+      return {points:polygon, marker:[clamp(center ?? (left + right) / 2, left, right), y], part:upper ? 0 : 1};
+    }
+    if (points.length < 3) return [];
+    if (half) return [marker(points, half === "upper")];
+    if (points.length !== 4) return [];
+    const [upper, right, lower, left] = points;
+    return [marker([upper, right, left], true), marker([right, lower, left], false)];
+  }
+
   function paintVertexFlash(camera, rect) {
-    if (!vertexOverlay || (!showVertexFlash && !showVertexOutline) || assemblyFormat || hubTriangleFeed) {
+    if (!vertexOverlay || (!showVertexFlash && !showVertexOutline && !showVertexMeetingPoints) || assemblyFormat || hubTriangleFeed) {
       clearVertexFlash();
       return;
     }
@@ -5878,7 +5904,8 @@
     if (vertexOverlay.height !== camera.height) vertexOverlay.height = camera.height;
     const flash = showVertexFlash && vertexFlashFrame !== frame;
     const outline = showVertexOutline && vertexOutlineFrame !== frame;
-    if (!pending && frame && (flash || outline)) {
+    const meeting = showVertexMeetingPoints && vertexMeetingFrame !== frame;
+    if (!pending && frame && (flash || outline || meeting)) {
       const origin = fieldColumns().origin, rowOrigin = fieldRowOrigin();
       const normalize = points => points.map(([col, row]) => [col - origin, row - rowOrigin]);
       let shapes;
@@ -5900,9 +5927,14 @@
       } else shapes = sourceRhombs(false).map((point, index) => ({
         points:normalize(outlinePolygon(point)),
         half:point.half || (upperTriangleOnly() ? "upper" : null),
+        center:point.center + .5 - origin,
         side:point.center === horizontalCenter() ? (index + frame) % 2 : Number(point.center > horizontalCenter())
       }));
-      if (vertexMeasures) measuredVertexBounds = shapes.map(vertexShapeBounds).filter(Boolean);
+      if (vertexMeasures && (showVertexFlash || showVertexOutline)) measuredVertexBounds = shapes.map(vertexShapeBounds).filter(Boolean);
+      if (meeting) {
+        vertexMeetingFrame = frame;
+        vertexMeetingShapes = shapes.flatMap(meetingPointHalves);
+      }
       if (outline) {
         vertexOutlineFrame = frame;
         vertexOutlineShapes = shapes;
@@ -5921,6 +5953,7 @@
     }
     cancelAnimationFrame(vertexFlashRaf);
     drawVertexFlash(performance.now());
+    if (!showVertexFlash && !showVertexOutline) measuredVertexBounds = null;
     if (vertexMeasures) paintVertexMeasurements(camera, rect);
   }
 
@@ -5928,7 +5961,7 @@
     vertexFlashRaf = 0;
     now = vertexFlashPause?.time ?? now;
     vertexFlashes = vertexFlashes.filter(item => now - item.time < 1300);
-    vertexOverlay.hidden = !vertexFlashes.length && !vertexOutlineShapes;
+    vertexOverlay.hidden = !vertexFlashes.length && !vertexOutlineShapes && !vertexMeetingShapes.length;
     if (vertexOverlay.hidden || !vertexFlashView) return;
     const g = vertexOverlay.getContext("2d"), {x,y,scale,width,height,pixelRatio} = vertexFlashView;
     g.setTransform(1,0,0,1,0,0);
@@ -5969,6 +6002,22 @@
       });
     }
 
+    if (vertexMeetingShapes.length) {
+      withCopies(g, layer => {
+        layer.globalAlpha = .3;
+        for (const {points, part} of vertexMeetingShapes) {
+          layer.fillStyle = colors[part];
+          layer.beginPath();
+          traceOutline(layer, points);
+          layer.fill();
+        }
+      });
+      // Tint the visible raster while leaving its transparent cells clear.
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = "destination-in";
+      g.drawImage(canvas, 0, 0, width, height);
+      g.globalCompositeOperation = "source-over";
+    }
     paintFlashes(g);
     if (draftTwo && [0, 1].every(side => vertexFlashes.some(({shapes}) => shapes.some(shape => shape.side === side)))) {
       vertexFlashMasks ??= [document.createElement("canvas"), document.createElement("canvas")];
@@ -5997,6 +6046,18 @@
     // Keep the pixel outlines in front of the translucent fills.
     if (vertexOutlineShapes) withCopies(g, context => {
       for (const shape of vertexOutlineShapes) strokeVertexOutline(context, shape.outlinePoints ?? shape.points, pixelRatio / scale);
+    });
+    if (vertexMeetingShapes.length) withCopies(g, layer => {
+      const radius = 5 * pixelRatio / scale;
+      layer.lineWidth = pixelRatio / scale;
+      layer.strokeStyle = "#15232b";
+      for (const {marker:[x, y], part} of vertexMeetingShapes) {
+        layer.fillStyle = colors[part];
+        layer.beginPath();
+        traceOutline(layer, [[x - radius, y], [x, y + (part ? radius : -radius)], [x + radius, y]]);
+        layer.fill();
+        layer.stroke();
+      }
     });
     if (vertexFlashes.length && !vertexFlashPause) vertexFlashRaf = requestAnimationFrame(drawVertexFlash);
   }
@@ -10817,6 +10878,12 @@
     showVertexFlash = !showVertexFlash;
     vertexFlashFrame = -1;
     vertexFlashes = [];
+    syncEdgeButtons(); save(); redraw();
+  });
+  vertexMeetingButton?.addEventListener("click", () => {
+    showVertexMeetingPoints = !showVertexMeetingPoints;
+    vertexMeetingFrame = -1;
+    vertexMeetingShapes = [];
     syncEdgeButtons(); save(); redraw();
   });
   vertexOutlineButton?.addEventListener("click", () => {
