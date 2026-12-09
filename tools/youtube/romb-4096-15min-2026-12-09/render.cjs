@@ -8,7 +8,7 @@ const {parseArgs} = require('node:util');
 
 const {values: args} = parseArgs({options: {
   runtime:{type:'string'}, output:{type:'string'}, first:{type:'string', default:'1'},
-  count:{type:'string', default:'512'}, fast:{type:'boolean'}, 'quick-apex':{type:'boolean'}, 'stock-apex':{type:'boolean'}, preview:{type:'boolean'}, ffmpeg:{type:'string',default:'ffmpeg'}
+  count:{type:'string', default:'512'}, fast:{type:'boolean'}, 'quick-apex':{type:'boolean'}, 'stock-apex':{type:'boolean'}, 'stock-adjacent':{type:'boolean'}, preview:{type:'boolean'}, ffmpeg:{type:'string',default:'ffmpeg'}
 }});
 const first = Number(args.first), count = Number(args.count);
 if (!args.runtime || !args.output || !Number.isSafeInteger(first) || first < 1 ||
@@ -32,6 +32,12 @@ const deps = createRequire(path.join(path.resolve(args.runtime),'package.json'))
 const {JSDOM, VirtualConsole} = deps('jsdom');
 const {createCanvas, ImageData, Path2D} = deps('@napi-rs/canvas');
 const scene = JSON.parse(fs.readFileSync(path.join(__dirname,'scene.json'),'utf8'));
+const settings = scene.settings;
+const packedAdjacent = args.fast && !args['stock-adjacent'] && settings.patternArea === 'corners' &&
+  settings.patternColors && settings.patternThirdMode && settings.adjacentFill &&
+  !settings.patternTransitions && !settings.patternExcludeTop && !settings.markRepeats &&
+  !settings.showDiagonalFill && !settings.showContourFill && !settings.colorHoleCounts &&
+  !settings.largeAreaFill && !settings.joinLeft && !settings.joinRight;
 const html = readSource('mayatnik/romb.html');
 let engine = readSource('mayatnik/mayatnik-rhomb-pendulum.js');
 const width = 2048, height = 1080, fps = '1024/225';
@@ -54,7 +60,7 @@ for (const name of ['mayatnik-rhomb-color-presets.js','mayatnik-rhomb-area-fill.
   'mayatnik-rhomb-pattern-colors.js','mayatnik-rhomb-corner-phases.js',
   'mayatnik-rhomb-triangle-pair.js','mayatnik-rhomb-four-pendulums.js']) {
   let script = readSource('mayatnik/'+name);
-  if (args.fast && name === 'mayatnik-rhomb-pattern-colors.js') script = require('./fast-corners.cjs')(script);
+  if (args.fast && name === 'mayatnik-rhomb-pattern-colors.js') script = require('./fast-corners.cjs')(script, Boolean(packedAdjacent));
   new Function('window',script)(window);
 }
 
@@ -67,7 +73,7 @@ if (args['quick-apex'] || (args.fast && !args['stock-apex'])) {
   engine = engine.replace(entry, entry + '\n    return advanceFixedApex(field, wave, options.apexPaintPrevious);');
 }
 const noop = () => {};
-const scope = {window,document,scene,advanceFixedApex,ImageData,Path2D,URLSearchParams,URL,
+const scope = {window,document,scene,advanceFixedApex,packedAdjacent,ImageData,Path2D,URLSearchParams,URL,
   MAYATNIK:loadModule('mayatnik/mayatnik-core.js'),MayatnikEdgeFlow:loadModule('mayatnik/mayatnik-edge-flow.js'),
   location:window.location,localStorage:window.localStorage,sessionStorage:window.sessionStorage,
   getComputedStyle:element=>({getPropertyValue:name=>element.style.getPropertyValue(name)||sheetColors[name]||''}),
@@ -86,6 +92,11 @@ const renderer = String.raw`
     const x=Math.floor((movieWidth-field.W)/2), y=Math.floor((movieHeight-field.H)/2);
     const job={width:movieWidth,height:movieHeight,x,y,scale:1,bounds,
       patterns:options.patternColors||options.searchAxes,flatSamples:createFlatSamples(movieWidth)};
+    if (packedAdjacent) {
+      job.painter = patternPainter = createPatternPainter();
+      job.patternWidth = patternPainterWidth = field.W;
+      job.patternHeight = field.H;
+    }
     syncPalette(getComputedStyle(root));
     return {
       width:field.W,height:field.H,

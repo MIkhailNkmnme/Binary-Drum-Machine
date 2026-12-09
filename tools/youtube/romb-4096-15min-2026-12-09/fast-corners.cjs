@@ -2,7 +2,7 @@
 
 // Keep the page engine pinned. Specialize only the two corner-connected passes
 // used by this fixed, unjoined field. Other scenes still use the stock code.
-module.exports = function fastCorners(source) {
+module.exports = function fastCorners(source, packedAdjacent) {
   const regionAnchor = '      const pending = [];\n      const move = (cell, dx, dy) => {';
   const adjacentAnchor = '    function unpaintedNeighbours(values, mode, firstRow, paintedAt) {';
   if (source.split(regionAnchor).length !== 2 || source.split(adjacentAnchor).length !== 2) {
@@ -33,7 +33,9 @@ module.exports = function fastCorners(source) {
         const painted = new Uint8Array(marks.length);
         const filled = new Uint8Array(marks.length);
         const from = firstRow * W;
-        for (let row=firstRow; row<H; row++) {
+        if (${packedAdjacent} && firstRow === 0) {
+          for (let i=0; i<painted.length; i++) painted[i] = marks[i] | contactMarks[i];
+        } else for (let row=firstRow; row<H; row++) {
           const base = row * W;
           for (let c=0; c<W; c++) {
             const at=base+c, bit=values[at];
