@@ -9919,26 +9919,25 @@
       const minX = halfWidth + 4, maxX = width - minX;
       const minY = 10, maxY = bottom - 10;
       const nearX = clamp(midX, minX, maxX), nearY = clamp(midY, minY, maxY);
-      const edges = axis === 0 ? [
-        {x:nearX, y:Math.min(maxY, fieldRect.top - 15), isHorizontal:true, sign:1},
-        {x:nearX, y:Math.max(minY, fieldRect.bottom + 15), isHorizontal:true, sign:-1}
-      ] : [];
-      edges.push(
-        {x:fieldRect.left - halfWidth - 10, y:nearY, isHorizontal:false, sign:1},
-        {x:fieldRect.right + halfWidth + 10, y:nearY, isHorizontal:false, sign:-1}
-      );
+      const horizontal = axis === 0;
+      const edges = horizontal ? [
+        {x:nearX, y:Math.min(maxY, fieldRect.top - 15), sign:1},
+        {x:nearX, y:Math.max(minY, fieldRect.bottom + 15), sign:-1}
+      ] : [
+        {x:fieldRect.left - halfWidth - 10, y:nearY, sign:1},
+        {x:fieldRect.right + halfWidth + 10, y:nearY, sign:-1}
+      ];
       const rowSpacing = 18, extraRows = rulers.length + 2;
       let nearest = null, nearestDistance = Infinity;
-      for (const edge of edges) {
-        const x = edge.x;
-        for (let step = edge.isHorizontal ? 0 : -extraRows; step <= extraRows; step++) {
-          const y = edge.y + step * rowSpacing * (edge.isHorizontal ? -edge.sign : 1);
+      for (const {x, y:edgeY, sign} of edges) {
+        for (let step = horizontal ? 0 : -extraRows; step <= extraRows; step++) {
+          const y = edgeY + step * rowSpacing * (horizontal ? -sign : 1);
           if (x < minX || x > maxX || y < minY || y > maxY ||
               labelRows.some(row => Math.abs(y - row) < rowSpacing)) continue;
           const distance = Math.hypot(x - midX, y - midY);
           if (distance >= nearestDistance) continue;
           nearestDistance = distance;
-          nearest = {...edge, x, y};
+          nearest = {x, y, sign};
         }
       }
       return nearest;
@@ -9970,8 +9969,8 @@
         link.removeAttribute("d");
         return;
       }
-      const {x,y,isHorizontal,sign} = label;
-      const connect = isHorizontal ? `V${y + sign * 9}H${x}` : `H${x + sign * halfWidth}V${y}`;
+      const {x,y,sign} = label;
+      const connect = ruler.axis === 0 ? `V${y + sign * 9}H${x}` : `H${x + sign * halfWidth}V${y}`;
       link.setAttribute("d", `M${midX} ${midY}${connect}`);
       labelRows.push(y);
       text.setAttribute("x", x);
