@@ -29,7 +29,7 @@
   <script defer src="mayatnik-video-render.js?v=078"></script>
   <script defer src="mayatnik-lossless-video.js?v=001"></script>
   <script defer src="mayatnik-cell-area.js?v=658"></script>
-  <script defer src="mayatnik-rhomb-area-fill.js?v=010"></script>
+  <script defer src="mayatnik-rhomb-area-fill.js?v=011"></script>
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
@@ -54,7 +54,7 @@
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=004"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=381"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=382"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2414,7 +2414,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=234">Инструкция</a>
+      <a href="romb-instruction.html?v=235">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -2975,11 +2975,23 @@
         <p id="romb-empty-fill-status" class="progress" role="status" hidden></p>
         <div class="gz-hx gz-pair gz-split gz-wl romb-pattern-pair romb-skip-rows" role="group" aria-label="Раскраска по числу дырок">
           <button type="button" class="gz-half gz-h0" id="romb-hole-count" aria-pressed="false"
-            title="Раскрасить области по числу замкнутых включений противоположного бита. Нули получают тёплые цвета, единицы — холодные."
+            title="Раскрасить области по числу замкнутых включений противоположного бита"
             aria-label="Раскрасить по количеству дырок"><span class="gz-nm">Дырки</span></button>
           <label class="gz-half gz-h1" title="Максимальное число дырок для раскраски">
             <input type="number" id="romb-hole-count-max" min="1" max="255" step="1" value="3" aria-label="Максимальное число дырок для раскраски">
           </label>
+        </div>
+        <select id="romb-hole-count-palette" aria-label="Палитра раскраски по числу дырок" hidden>
+          <option value="classic">Исходная</option><option value="rainbow">Радуга</option><option value="warm">Тёплая</option>
+          <option value="cold">Холодная</option><option value="mono">Чёрно-белая</option>
+        </select>
+        <div class="gz-hx gz-pair gz-split gz-wl romb-pattern-pair" role="group" aria-label="Палитра и порядок цветов дырок">
+          <details class="romb-route-picker" data-romb-picker="romb-hole-count-palette" data-fixed-label="Цвет дырок">
+            <summary class="gz-half gz-h0" aria-label="Выбрать палитру дырок"><span class="gz-nm">Цвет дырок</span><span class="gz-ic" aria-hidden="true">⌄</span></summary>
+            <div class="romb-route-options" role="group" aria-label="Палитра дырок"></div>
+          </details>
+          <button type="button" class="gz-half gz-h1" id="romb-hole-count-shift"
+            title="Сдвинуть порядок цветов дырок на один цвет" aria-label="Сдвинуть порядок цветов дырок на один цвет">↻</button>
         </div>
         <p id="romb-hole-count-status" class="progress" role="status" hidden></p>
         <div class="gz-hx gz-pair gz-split gz-wl romb-pattern-pair romb-skip-rows" role="group" aria-label="Симметричные пары и минимальный размер области">

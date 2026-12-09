@@ -436,8 +436,9 @@
   const holeCountPainter = window.MayatnikRhombAreaFill?.createHoleCounts?.();
   const maxHoleCount = window.MayatnikRhombAreaFill?.maxHoleColors ?? 255;
   const holeCountButton = byId("romb-hole-count"), holeCountInput = byId("romb-hole-count-max");
+  const holeCountPalette = byId("romb-hole-count-palette"), holeCountShiftButton = byId("romb-hole-count-shift");
   const holeCountStatus = byId("romb-hole-count-status");
-  let holeCountLimit = 3, holeCountInks;
+  let holeCountLimit = 3, holeCountShift = 0, holeCountInkKey, holeCountInks;
   const sideGapPainter = window.MayatnikRhombAreaFill?.createSideGaps?.();
   const emptyFills = [
     {key:"fillHoles", button:byId("romb-fill-holes"), painter:window.MayatnikRhombAreaFill?.createHoles?.()},
@@ -838,6 +839,12 @@
     options.colorHoleCounts = saved.colorHoleCounts === true;
     holeCountLimit = validHoleCount(saved.holeCountLimit) ? saved.holeCountLimit : 3;
     if (holeCountInput) holeCountInput.value = holeCountLimit;
+    if (holeCountPalette) {
+      const name = saved.holeCountPalette;
+      holeCountPalette.value = Object.hasOwn(window.MayatnikRhombAreaFill?.palettes ?? {}, name) ? name : "classic";
+    }
+    holeCountShift = Number.isSafeInteger(saved.holeCountShift) && saved.holeCountShift >= 0 &&
+      saved.holeCountShift < maxHoleCount ? saved.holeCountShift : 0;
     options.fillHoles = saved.fillHoles === true;
     options.fillBetweenFour = saved.fillBetweenFour === true;
     options.fillBetween = saved.fillBetween === true && !options.fillBetweenFour;
@@ -955,6 +962,7 @@
       bitPalette: bitPalette.map(input => input.value),
       sideBitPalettes: sideBitPalettes.map(tones => tones?.slice() ?? null),
       areaFillThreshold, areaFillPalette: areaFillPalette?.value, holeCountLimit,
+      holeCountPalette: holeCountPalette?.value, holeCountShift,
       transitionPalette: transitionPalette.map(input => input.value),
       patternSkipRows, transitionLevels,
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
@@ -1632,6 +1640,12 @@
     frameLabel.hidden = !(hubScene || hubFour) || !options.showFrameInfo;
     areaFillButton?.setAttribute("aria-pressed", String(options.largeAreaFill));
     holeCountButton?.setAttribute("aria-pressed", String(options.colorHoleCounts));
+    if (holeCountShiftButton) {
+      const first = holeCountShift % holePaletteSize() + 1;
+      const label = `Сдвинуть порядок цветов дырок. Сейчас первым идёт цвет №${first}.`;
+      holeCountShiftButton.title = label;
+      holeCountShiftButton.setAttribute("aria-label", label);
+    }
     for (const {key, button} of emptyFills) button?.setAttribute("aria-pressed", String(options[key]));
     for (const [key, button] of Object.entries(edgeButtons)) {
       if (!button) continue;
@@ -3980,6 +3994,10 @@
     return Number.isSafeInteger(value) && value >= 1 && value <= maxHoleCount;
   }
 
+  function holePaletteSize() {
+    return window.MayatnikRhombAreaFill?.holeCountPaletteSize?.(holeCountLimit, holeCountPalette?.value) ?? Math.max(3, holeCountLimit);
+  }
+
   function regionHoleInk() {
     if (!frame || !options.colorHoleCounts || !holeCountPainter) return null;
     const bounds = fieldColumns();
@@ -3987,8 +4005,11 @@
     bounds.top = hasRows ? Math.max(0, firstPaintedRow) : 0;
     bounds.bottom = hasRows ? Math.min(field.H, endPaintedRow) : field.H;
     try {
-      if (holeCountInks?.[0].length !== holeCountLimit) {
-        holeCountInks = window.MayatnikRhombAreaFill.holeCountInks(holeCountLimit);
+      const palette = holeCountPalette?.value || "classic";
+      const key = `${palette}/${holeCountLimit}/${holeCountShift}`;
+      if (key !== holeCountInkKey) {
+        holeCountInks = window.MayatnikRhombAreaFill.holeCountInks(holeCountLimit, palette, holeCountShift);
+        holeCountInkKey = key;
       }
       const count = holeCountPainter.update(field, paintFrame(), bounds, holeCountLimit, cycle?.lap ?? 0);
       return (row, col, bit) => holeCountInks[bit]?.[count(row, col) - 1] || 0;
@@ -8173,7 +8194,7 @@
       [size, "Высота ромба, N"], [horizontalMotion, "Ход по горизонтали"], [verticalMotion, "Ход по вертикали"],
       [width, "Ширина поля", value => chooseFieldDimension("x", value)],
       [jointRoute, "Общий маршрут"], [heightFactor, "Высота поля", value => chooseFieldDimension("y", value)],
-      [areaFillPalette, "Палитра областей"], [patternArea, "Область раскраски"],
+      [areaFillPalette, "Палитра областей"], [holeCountPalette, "Палитра дырок"], [patternArea, "Область раскраски"],
       [colorPreset, "Пресеты раскраски", applyColorPreset],
       [sidePaletteSelect, "Палитра ромба"],
       [byId("romb-sequence-mode"), "Направление поиска"],
@@ -12386,6 +12407,11 @@
     holeCountInput.value = holeCountLimit;
     syncEdgeButtons(); save(); redraw();
   });
+  holeCountPalette?.addEventListener("change", () => { syncEdgeButtons(); save(); redraw(); });
+  holeCountShiftButton?.addEventListener("click", () => {
+    holeCountShift = (holeCountShift + 1) % holePaletteSize();
+    syncEdgeButtons(); save(); redraw();
+  });
   areaFillButton?.addEventListener("click", () => {
     options.largeAreaFill = !options.largeAreaFill;
     areaFillPainter?.clear();
@@ -13474,6 +13500,7 @@
     mountSelectPicker(groups, '[data-romb-picker="romb-pattern-area"]', patternArea, "Область раскраски");
     mountSelectPicker(groups, '[data-romb-picker="romb-color-preset"]', colorPreset, "Пресеты раскраски", applyColorPreset);
     mountSelectPicker(groups, '[data-romb-picker="romb-area-fill-palette"]', areaFillPalette, "Палитра областей");
+    mountSelectPicker(groups, '[data-romb-picker="romb-hole-count-palette"]', holeCountPalette, "Палитра дырок");
     groups.querySelector('[data-romb-group="delay"]')?.remove();
     controls.classList.add("romb-shared-transport");
     mountBrandedTransport(controls);

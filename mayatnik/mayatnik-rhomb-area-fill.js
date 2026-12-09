@@ -1,4 +1,4 @@
-/* Ромб · области одинаковых битов и пустоты v0.010 */
+/* Ромб · области одинаковых битов и пустоты v0.011 */
 (() => {
   'use strict';
   const palettes = {
@@ -242,15 +242,26 @@
   }
 
   const maxHoleColors = 255;
-  function holeCountInks(count) {
+  function holeCountPaletteSize(count, name) {
+    return Object.hasOwn(palettes, name) ? palettes[name].length : Math.max(3, count);
+  }
+
+  function holeCountInks(count, name = 'classic', shift = 0) {
+    const size = holeCountPaletteSize(count, name);
+    const rotate = (colours, offset = 0) =>
+      Uint32Array.from({length:count}, (_, index) => colours[(index + shift + offset) % size]);
+    if (Object.hasOwn(palettes, name)) {
+      const colours = inks(name);
+      return [rotate(colours), rotate(colours, Math.ceil(size / 2))];
+    }
     const {hsvToHex} = window.MayatnikFillPalette;
     function palette(baseHue, hueRange, seeds) {
       const tones = new Set(seeds);
-      for (let i = 0; tones.size < count; i++) {
+      for (let i = 0; tones.size < size; i++) {
         const hue = baseHue + ((i * 137.508) % 360) / 360 * hueRange;
         tones.add(hsvToHex(hue, 55 + 10 * (i % 5), 65 + 10 * (i % 4)));
       }
-      return rgbaInks([...tones].slice(0, count));
+      return rotate(rgbaInks([...tones]));
     }
     // A warm color has red > blue, a cool color has blue > red.
     return [
@@ -365,5 +376,7 @@
 
   const createHoles = () => emptyCellPainter(markHoles);
   const createSideGaps = () => emptyCellPainter(markSideGaps);
-  window.MayatnikRhombAreaFill = {create, createHoles, createSideGaps, createHoleCounts, holeCountInks, maxHoleColors, inks, palettes};
+  window.MayatnikRhombAreaFill = {
+    create, createHoles, createSideGaps, createHoleCounts, holeCountInks, holeCountPaletteSize, maxHoleColors, inks, palettes
+  };
 })();
