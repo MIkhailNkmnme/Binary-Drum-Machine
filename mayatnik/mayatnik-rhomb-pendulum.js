@@ -83,6 +83,7 @@
   const overviewWindow = byId("romb-overview-window");
   const overviewButton = byId("romb-overview-toggle");
   const bitDigitsButton = byId("romb-bit-digits");
+  const bitCentersButton = draftTwo ? byId("romb-bit-centers") : null;
   const bitPalette = [byId("romb-bit-zero"), byId("romb-bit-one")];
   const bitPaletteDefaults = bitPalette.map(input => input.value);
   const bitPaletteGroup = byId("romb-bit-palette");
@@ -456,7 +457,7 @@
   let fieldReadoutColors, fieldReadoutVisible = false;
   let showStatistics = false, statisticsState, statisticsPaintRevision = 0;
   const bitShareFormat = new Intl.NumberFormat("ru", {style:"percent", maximumFractionDigits:1});
-  let showBitDigits = false;
+  let showBitDigits = false, showBitCenters = false;
   let showBitContours = false, showCellContours = false, showContourFill = false;
   let contourFillOnly = false, contourPaletteOpen = false, contourPaletteInks;
   let cellContourBits = 0b11, contourFillBits = 0b11, contourFillColors = 0b1111;
@@ -872,7 +873,8 @@
     showOverview = saved.showOverview !== false;
     showStatistics = saved.showStatistics === true || saved.showFrameInfo === true;
     options.showFrameInfo = showStatistics;
-    showBitDigits = saved.showBitDigits === true;
+    showBitCenters = draftTwo && saved.showBitCenters === true;
+    showBitDigits = !showBitCenters && saved.showBitDigits === true;
     showDiagonalFill = saved.showDiagonalFill === true;
     showBitContours = saved.showBitContours === true;
     showContourFill = saved.showContourFill === true;
@@ -925,7 +927,7 @@
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
-      showOverview, showStatistics, showBitDigits, showBitContours, showCellContours, showContourFill, showRhombCopies,
+      showOverview, showStatistics, showBitDigits, showBitCenters, showBitContours, showCellContours, showContourFill, showRhombCopies,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
     };
@@ -1641,6 +1643,7 @@
     overviewButton?.setAttribute("aria-pressed", String(showOverview));
     statisticsButton?.setAttribute("aria-pressed", String(showStatistics));
     bitDigitsButton?.setAttribute("aria-pressed", String(showBitDigits));
+    bitCentersButton?.setAttribute("aria-pressed", String(showBitCenters));
     bitContoursButton?.setAttribute("aria-pressed", String(showBitContours));
     cellContoursButton?.setAttribute("aria-pressed", String(showCellContours));
     cellContourFilter.hidden = false;
@@ -3751,8 +3754,8 @@
       const raster = fieldRaster(x + (tile.left - tile.sourceLeft) * scale,
         y + (tile.top - tile.sourceTop) * scale, scale, bounds);
       paintFieldColors(raster, scale, width, height, marks, scratch.words, scratch.samples);
-      if (showBitDigits && !(showContourFill && contourFillOnly) && scale >= digitMinScale) {
-        paintFieldDigits(raster, scale, {width, height, data:new Uint8ClampedArray(scratch.words.buffer)});
+      if ((showBitDigits || showBitCenters) && !(showContourFill && contourFillOnly) && scale >= digitMinScale) {
+        paintFieldBitMarks(raster, scale, {width, height, data:new Uint8ClampedArray(scratch.words.buffer)});
       }
       const left = Math.max(0, Math.ceil(x + tile.left * scale - .5));
       const right = Math.min(width, Math.ceil(x + (tile.left + side) * scale - .5));
@@ -5550,7 +5553,7 @@
         paintFourPendulumsPreview(ratio, scale);
       } else if (isolated === "square") {
         paintFieldColors(raster, scale, w, h, marks, words, flatSamples);
-        if (!fillOnly && showBitDigits && scale >= digitMinScale) paintFieldDigits(raster, scale);
+        if (!fillOnly && (showBitDigits || showBitCenters) && scale >= digitMinScale) paintFieldBitMarks(raster, scale);
         context.putImageData(pixels, 0, 0);
       } else {
         paintIsolatedAssembly(canvas, isolated, {x, y, scale}, ratio, marks);
@@ -5570,7 +5573,7 @@
     if (compare && !hubScene && (averagePanel?.open || phasePanel?.open)) {
       paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
     }
-    if (!fillOnly && showBitDigits && scale >= digitMinScale) paintFieldDigits(raster, scale);
+    if (!fillOnly && (showBitDigits || showBitCenters) && scale >= digitMinScale) paintFieldBitMarks(raster, scale);
     context.putImageData(pixels, 0, 0);
     if (!fillOnly) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
     triangleViewport = {x, y, scale, width: w, height: h};
@@ -5707,7 +5710,7 @@
     const raster = fieldRaster(x + shift, y - (square ? shift : 0), scale, fullFieldBounds());
     const fillOnly = showContourFill && contourFillOnly;
     paintFieldColors(raster, scale, width, height, livePatternMarks(), words, flatSamples);
-    if (!fillOnly && showBitDigits && scale >= digitMinScale) paintFieldDigits(raster, scale);
+    if (!fillOnly && (showBitDigits || showBitCenters) && scale >= digitMinScale) paintFieldBitMarks(raster, scale);
     context.putImageData(pixels, 0, 0);
     if (!fillOnly) paintFieldGuides(context, raster.x, raster.y, scale, devicePixelRatio || 1, styles);
   }
@@ -6578,7 +6581,7 @@
     drawContacts(upperCorners, rowTo);
   }
 
-  function paintFieldDigits(raster, scale, target = pixels) {
+  function paintFieldBitMarks(raster, scale, target = pixels) {
     const visible = visibleFieldCells(raster, scale, target);
     if (!visible) return;
     const {x, y} = raster;
@@ -6588,17 +6591,33 @@
     const {origin, firstRow, lastRow, firstColumn, lastColumn} = visible;
     const square = options.square, diagonal = Math.SQRT1_2;
     const glyphPixel = Math.floor(scale / 7);
+    const reach = scale * (square ? Math.SQRT2 : 1) / 4;
 
     for (let row = firstRow; row < lastRow; row++) {
       for (let column = firstColumn; column < lastColumn; column++) {
         const bit = val[row * W + sourceColumn(column + origin, W)];
-        if (bit < 0) continue;
+        if (bit < 0 || (showBitCenters && bit !== 1)) continue;
         const centerX = x + scale * (square ? (column + row + 1) * diagonal : column + 0.5);
         const centerY = y + scale * (square ? (row - column) * diagonal : row + 0.5);
-        const px = Math.floor(centerX), py = Math.floor(centerY);
-        if (px < 0 || px >= width || py < 0 || py >= height) continue;
+        let px = Math.floor(centerX), py = Math.floor(centerY);
+        if (showBitCenters) {
+          px = clamp(px, 0, width - 1);
+          py = clamp(py, 0, height - 1);
+        } else if (px < 0 || px >= width || py < 0 || py >= height) continue;
         const sample = 4 * (py * width + px);
         if (!data[sample + 3]) continue;
+        if (showBitCenters) {
+          const ink = targetWords[py * width + px] ^ 0x00ffffff;
+          const first = Math.max(0, Math.ceil(centerY - reach - 0.5));
+          const end = Math.min(height, Math.ceil(centerY + reach - 0.5));
+          for (let gy = first; gy < end; gy++) {
+            const halfWidth = square ? reach - Math.abs(gy + 0.5 - centerY) : reach;
+            const left = Math.max(0, Math.ceil(centerX - halfWidth - 0.5));
+            const right = Math.min(width, Math.ceil(centerX + halfWidth - 0.5));
+            if (left < right) targetWords.fill(ink, gy * width + left, gy * width + right);
+          }
+          continue;
+        }
         const brightness = 299 * data[sample] + 587 * data[sample + 1] + 114 * data[sample + 2];
         const ink = brightness < 128000 ? lightDigit : darkDigit;
         const glyph = digitRows[bit];
@@ -7356,10 +7375,12 @@
       zoom = "фазы 1/" + factor + " · пиксель " + block + "×" + block;
     }
     const prefix = "Кадр " + formatter.format(frame) + target + position + dimensions + " · ";
+    const marksNote = !fillOnly && (showBitDigits || showBitCenters) && scale < digitMinScale
+      ? (showBitCenters ? "метки" : "цифры") + " от " + scaleLabel(digitMinScale) : "";
     const suffix = contact + (!four && options.square ? " · квадрат" : "") +
       (options.buildMode === "xor" && !four ? "" : " · " + options.buildMode.toUpperCase()) +
       (!fillOnly && (showBitContours || (showCellContours && cellContourBits)) && scale < contourMinScale ? " · граница от " + scaleLabel(contourMinScale) : "") +
-      (!fillOnly && showBitDigits && scale < digitMinScale ? " · цифры от " + scaleLabel(digitMinScale) : "");
+      (marksNote ? " · " + marksNote : "");
     if (framePrefix.textContent !== prefix) framePrefix.textContent = prefix;
     if (frameScale.textContent !== zoom) frameScale.textContent = zoom;
     if (frameSuffix.textContent !== suffix) frameSuffix.textContent = suffix;
@@ -7381,7 +7402,7 @@
         status: [contact.replace(/^ · /, ""), cycleText,
           !fillOnly && (showBitContours || (showCellContours && cellContourBits)) && scale < contourMinScale
             ? "граница от " + scaleLabel(contourMinScale) : "",
-          !fillOnly && showBitDigits && scale < digitMinScale ? "цифры от " + scaleLabel(digitMinScale) : ""].filter(Boolean).join(" · ") || "—"
+          marksNote].filter(Boolean).join(" · ") || "—"
       };
       setStatisticsValues(details);
       positionStatisticsPanel();
@@ -11073,6 +11094,15 @@
   });
   bitDigitsButton?.addEventListener("click", () => {
     showBitDigits = !showBitDigits;
+    if (showBitDigits) showBitCenters = false;
+    syncEdgeButtons();
+    save();
+    redraw();
+  });
+  bitCentersButton?.addEventListener("click", () => {
+    showBitCenters = !showBitCenters;
+    if (showBitCenters) showBitDigits = false;
+    syncEdgeButtons();
     save();
     redraw();
   });
@@ -12197,16 +12227,8 @@
     return {transport, loopMenu, footerSpeed};
   }
 
-  function mountLibraryShortcuts(menu) {
-    const trigger = menu.querySelector(":scope > summary");
-    const cluster = byId("romb-library-shortcuts");
+  function bindHoverShortcut(trigger, cluster, position) {
     let closeTimer;
-    function position() {
-      if (cluster.hidden) return;
-      const rect = trigger.getBoundingClientRect();
-      cluster.style.left = Math.max(0, rect.right - 20) + "px";
-      cluster.style.top = clamp((rect.top + rect.bottom - 92) / 2, 0, Math.max(0, innerHeight - 92)) + "px";
-    }
     function open() {
       clearTimeout(closeTimer);
       cluster.hidden = false;
@@ -12241,8 +12263,51 @@
       if (!cluster.contains(event.target) && !trigger.contains(event.target)) close();
     }, {capture:true});
     window.addEventListener("resize", position);
+    return open;
+  }
+
+  function mountLibraryShortcuts(menu) {
+    const trigger = menu.querySelector(":scope > summary");
+    const cluster = byId("romb-library-shortcuts");
+    function position() {
+      if (cluster.hidden) return;
+      const rect = trigger.getBoundingClientRect();
+      cluster.style.left = Math.max(0, rect.right - 20) + "px";
+      cluster.style.top = clamp((rect.top + rect.bottom - 92) / 2, 0, Math.max(0, innerHeight - 92)) + "px";
+    }
+    bindHoverShortcut(trigger, cluster, position);
     new MutationObserver(position).observe(menu, {attributes:true, attributeFilter:["style"]});
     libraryShareButton.addEventListener("click", createShareLink);
+  }
+
+  function mountBitCenterShortcut() {
+    const rail = bitDigitsButton.closest(".romb-view-buttons");
+    fieldBoard.append(bitCentersButton);
+    const position = () => {
+      if (bitCentersButton.hidden) return;
+      const rect = bitDigitsButton.getBoundingClientRect(), visible = rail.getBoundingClientRect();
+      if (rect.bottom <= visible.top || rect.top >= visible.bottom || !rect.width) {
+        bitCentersButton.hidden = true;
+        return;
+      }
+      bitCentersButton.style.left = Math.max(0, rect.left - rect.width - 2) + "px";
+      bitCentersButton.style.top = clamp(rect.top, 0, Math.max(0, innerHeight - rect.height)) + "px";
+    };
+    const open = bindHoverShortcut(bitDigitsButton, bitCentersButton, position);
+    rail.addEventListener("scroll", position, {passive:true});
+    bitDigitsButton.addEventListener("keydown", event => {
+      if (event.key !== "ArrowLeft") return;
+      event.preventDefault();
+      event.stopPropagation();
+      open();
+      bitCentersButton.focus({preventScroll:true});
+    });
+    bitCentersButton.addEventListener("keydown", event => {
+      if (event.key !== "ArrowRight") return;
+      event.preventDefault();
+      event.stopPropagation();
+      bitDigitsButton.focus({preventScroll:true});
+    });
   }
 
   function mountSideMenus() {
@@ -13034,6 +13099,7 @@
       title.querySelector("button").addEventListener("click", () => location.reload());
       overlay.append(title, byId("romb-controls"));
       fieldBoard.prepend(overlay);
+      if (bitCentersButton) mountBitCenterShortcut();
       mountDraftTips();
     }
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");

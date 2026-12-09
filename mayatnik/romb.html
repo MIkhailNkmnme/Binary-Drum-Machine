@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=361"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=362"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1060,6 +1060,8 @@
     }
     #romb-zoom-in { color:#83e78f; }
     #romb-zoom-out { color:#ffc57d; }
+    #romb-bit-centers { --romb-mode-size:44px; position:fixed; z-index:14; }
+    #romb-bit-centers[hidden], .romb-zen:not(.romb-zen-controls) #romb-bit-centers { display:none; }
     .romb-zen .romb-view-modes { z-index:8; }
     .romb-view-buttons {
       display:flex; flex-direction:column; gap:4px; max-height:calc(100dvh - 64px);
@@ -3343,6 +3345,8 @@
         title="Открыть единый ромб со сведениями о кадре и статистикой битов" aria-label="Сведения и статистика кадра"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">?</span></button>
       </div>
     </div>
+    <button type="button" class="romb-view-mode" id="romb-bit-centers" aria-pressed="false" aria-controls="romb-field" hidden
+      title="Отмечать единицы квадратом антицвета при масштабе от 8/1" aria-label="Отмечать единицы квадратом антицвета"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">■</span></button>
     <p id="romb-announcement" class="romb-announcement" aria-live="polite"></p>
     <div class="romb-frame-control" id="romb-frame-control">
       <div class="romb-frame-row">
