@@ -10425,7 +10425,8 @@
   function updateCenterScrollBand() {
     const overlay = byId("romb-scroll-center");
     if (!overlay) return null;
-    if (!mainTab || view.gifCrop.enabled || fieldBoard.classList.contains("romb-phases-only")) {
+    const fitsInViewport = draftTwo && centerScrollFieldHeight <= innerHeight;
+    if (!mainTab || fitsInViewport || view.gifCrop.enabled || fieldBoard.classList.contains("romb-phases-only")) {
       overlay.hidden = true;
       if (fieldStage.dataset.scrollSide === "center") delete fieldStage.dataset.scrollSide;
       return null;
@@ -10439,11 +10440,8 @@
       : centerScrollBandMaxWidth;
     const left = Math.max(source.left, center - bandWidth / 2);
     const right = Math.min(source.right, center + bandWidth / 2);
-    const hasBand = (button.width > 0 || zen) && right > left && bottom > top;
-    const fitsInViewport = draftTwo && centerScrollFieldHeight <= innerHeight;
-    // The wheel can still scroll to content below a field that fits on screen.
-    overlay.hidden = !hasBand || fitsInViewport;
-    if (!hasBand) {
+    overlay.hidden = (!button.width && !zen) || right <= left || bottom <= top;
+    if (overlay.hidden) {
       if (fieldStage.dataset.scrollSide === "center") delete fieldStage.dataset.scrollSide;
       return null;
     }
