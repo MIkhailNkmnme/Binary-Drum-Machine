@@ -5877,19 +5877,49 @@
     context.restore();
   }
 
-  function meetingPointHalves({points, half, center}) {
-    function marker(polygon, upper) {
-      const rows = polygon.map(([, row]) => row);
-      const y = upper ? Math.max(...rows) : Math.min(...rows);
-      const base = polygon.filter(([, row]) => Math.abs(row - y) < 1e-7).map(([column]) => column);
-      const left = Math.min(...base), right = Math.max(...base);
-      return {points:polygon, marker:[clamp(center ?? (left + right) / 2, left, right), y], part:upper ? 0 : 1};
+  function meetingPointWedges(shapes) {
+    const halves = [[], []];
+    function collect(points, part) {
+      if (points.length < 3) return;
+      const direction = part ? 1 : -1;
+      let index = 0;
+      for (let i = 1; i < points.length; i++) {
+        if ((points[i][1] - points[index][1]) * direction > 0) index = i;
+      }
+      const tip = points[index];
+      const before = points[(index + points.length - 1) % points.length];
+      const after = points[(index + 1) % points.length];
+      const [left, right] = before[0] <= after[0] ? [before, after] : [after, before];
+      halves[part].push({tip, left, right});
     }
-    if (points.length < 3) return [];
-    if (half) return [marker(points, half === "upper")];
-    if (points.length !== 4) return [];
-    const [upper, right, lower, left] = points;
-    return [marker([upper, right, left], true), marker([right, lower, left], false)];
+    for (const {points, half} of shapes) {
+      if (half) collect(points, Number(half === "lower"));
+      else if (points.length === 4) {
+        const [top, right, bottom, left] = points;
+        collect([top, right, left], 0);
+        collect([right, bottom, left], 1);
+      }
+    }
+
+    const wedges = [];
+    for (const [part, triangles] of halves.entries()) {
+      triangles.sort((a, b) => a.tip[0] - b.tip[0]);
+      for (let i = 1; i < triangles.length; i++) {
+        const a = triangles[i - 1], b = triangles[i];
+        const dx = a.right[0] - a.tip[0], dy = a.right[1] - a.tip[1];
+        const ex = b.left[0] - b.tip[0], ey = b.left[1] - b.tip[1];
+        const px = b.tip[0] - a.tip[0], py = b.tip[1] - a.tip[1];
+        const cross = dx * ey - dy * ex;
+        if (px <= 0 || dx <= 0 || ex >= 0 || !cross) continue;
+        // The wedge ends where both inward edges meet within their actual lengths.
+        const t = (px * ey - py * ex) / cross;
+        const u = (px * dy - py * dx) / cross;
+        if (t <= 0 || t > 1 || u <= 0 || u > 1) continue;
+        const marker = [a.tip[0] + t * dx, a.tip[1] + t * dy];
+        wedges.push({points:[a.tip, b.tip, marker], marker, part});
+      }
+    }
+    return wedges;
   }
 
   function paintVertexFlash(camera, rect) {
@@ -5908,8 +5938,14 @@
     if (!pending && frame && (flash || outline || meeting)) {
       const origin = fieldColumns().origin, rowOrigin = fieldRowOrigin();
       const normalize = points => points.map(([col, row]) => [col - origin, row - rowOrigin]);
+      const outlineShape = (point, index) => ({
+        points:normalize(outlinePolygon(point)),
+        half:point.half || (upperTriangleOnly() ? "upper" : null),
+        side:point.center === horizontalCenter() ? (index + frame) % 2 : Number(point.center > horizontalCenter())
+      });
+      const fractal = fractalActive();
       let shapes;
-      if (fractalActive()) {
+      if (fractal) {
         const layout = fractalLayout(), {positions, height, gaps} = layout;
         shapes = [];
         if (options.fractalUpper) {
@@ -5924,16 +5960,11 @@
           const moved = frame === 1 || fractalLowerSteps(frame - 1) !== fractalLowerSteps(frame - 2);
           shapes.push({points, outlinePoints:points, half:"lower", side:Number(gap.center >= depth - 1), flash:moved});
         }
-      } else shapes = sourceRhombs(false).map((point, index) => ({
-        points:normalize(outlinePolygon(point)),
-        half:point.half || (upperTriangleOnly() ? "upper" : null),
-        center:point.center + .5 - origin,
-        side:point.center === horizontalCenter() ? (index + frame) % 2 : Number(point.center > horizontalCenter())
-      }));
+      } else shapes = sourceRhombs(false).map(outlineShape);
       if (vertexMeasures && (showVertexFlash || showVertexOutline)) measuredVertexBounds = shapes.map(vertexShapeBounds).filter(Boolean);
       if (meeting) {
         vertexMeetingFrame = frame;
-        vertexMeetingShapes = shapes.flatMap(meetingPointHalves);
+        vertexMeetingShapes = meetingPointWedges(fractal ? shapes : sourceRhombs().map(outlineShape));
       }
       if (outline) {
         vertexOutlineFrame = frame;
@@ -6012,11 +6043,6 @@
           layer.fill();
         }
       });
-      // Tint the visible raster while leaving its transparent cells clear.
-      g.globalAlpha = 1;
-      g.globalCompositeOperation = "destination-in";
-      g.drawImage(canvas, 0, 0, width, height);
-      g.globalCompositeOperation = "source-over";
     }
     paintFlashes(g);
     if (draftTwo && [0, 1].every(side => vertexFlashes.some(({shapes}) => shapes.some(shape => shape.side === side)))) {
