@@ -249,6 +249,8 @@
   let fractalTiles;
   let alternateRowColors = false, alternateFractalTiers = false;
   const reflectedLowerButton = byId("romb-reflected-lower");
+  const reflectedLowerInverseButton = byId("romb-reflected-lower-inverse");
+  const middleRowButtons = [[byId("romb-middle-row-duplicate"), "duplicate"], [byId("romb-middle-row-solid"), "solid"]];
   const alternateDirectionButton = byId("romb-alternate-xor");
   const vertexRouteButtons = root.querySelectorAll("[data-romb-vertex-route]");
   const vertexAntistepButton = byId("romb-vertex-antistep");
@@ -370,7 +372,8 @@
     patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, apexPaint: false, apexPaintPrevious: false,
     searchAxes: false, cornerPhases: false, cornerGrid: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: true,
-    lowerPairXor: pairwiseLowerByDefault, zeroBottomTip: false, alternateXor: false, buildMode: "xor",
+    lowerPairXor: pairwiseLowerByDefault, reflectedLowerInverse: false, middleRowMode: "single",
+    zeroBottomTip: false, alternateXor: false, buildMode: "xor",
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
     fractalUpper: false, fractalLower: false, fractalRhombs: false, fractalLevel: 1, fractalDownMode: "off"};
   const overviewContext = !hubFour ? overviewCanvas?.getContext("2d") : null;
@@ -831,9 +834,13 @@
       : saved.buildAnd === true ? "and" : "xor";
     options.triangleOnly = !hubFour && saved.triangleOnly === true;
     options.triangleSide = !hubFour && ["left", "right"].includes(saved.triangleSide) ? saved.triangleSide : "both";
-    // The widest row is never duplicated, including old saved scenes and Hub settings.
-    options.singleMiddleRow = true;
     options.lowerPairXor = !hubFour && saved.lowerPairXor === true;
+    const customRhomb = draftTwo && !hubFour;
+    const customMirror = customRhomb && !options.lowerPairXor;
+    options.reflectedLowerInverse = customMirror && saved.reflectedLowerInverse === true;
+    // Only the explicit new setting enables duplication in a saved scene.
+    setMiddleRowMode((customMirror && saved.middleRowMode === "duplicate") || (customRhomb && saved.middleRowMode === "solid")
+      ? saved.middleRowMode : "single");
     options.zeroBottomTip = !hubFour && !options.lowerPairXor && saved.zeroBottomTip === true;
     options.alternateXor = !hubFour && saved.alternateXor === true;
     options.vertexRoute = !hubFour && Object.hasOwn(vertexOrders, saved.vertexRoute) ? saved.vertexRoute : "ordinary";
@@ -1128,7 +1135,13 @@
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges,
       options.triangleOnly, options.triangleSide, options.singleMiddleRow, options.lowerPairXor, options.zeroBottomTip, options.alternateXor,
       options.vertexRoute, options.vertexAntistep, options.vertexBothSides,
-      options.fractalUpper, options.fractalLevel, options.fractalDownMode, ...(options.fractalLower ? ["lower", fractalLowerRate.numerator, fractalLowerRate.denominator] : [])].join("|");
+      options.fractalUpper, options.fractalLevel, options.fractalDownMode, ...(options.fractalLower ? ["lower", fractalLowerRate.numerator, fractalLowerRate.denominator] : []),
+      ...(options.reflectedLowerInverse ? ["inverse-lower"] : []), ...(options.middleRowMode === "solid" ? ["solid-middle"] : [])].join("|");
+  }
+
+  function setMiddleRowMode(mode) {
+    options.middleRowMode = mode;
+    options.singleMiddleRow = mode !== "duplicate";
   }
 
   function fieldLength(rows, factor, subtractOne = factor !== 1.5) {
@@ -1490,7 +1503,8 @@
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
     if (sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
-        alternatesDirection() || usesVertexRoute() || [...bounceChanges.values()].some(Boolean) || [...insideBounceChanges.values()].some(Boolean) ||
+        options.reflectedLowerInverse || options.middleRowMode !== "single" || alternatesDirection() || usesVertexRoute() ||
+        [...bounceChanges.values()].some(Boolean) || [...insideBounceChanges.values()].some(Boolean) ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
         widthSubtractOne === false ||
         isVertical() || horizontalMode() !== "pendulum" || splitAxis("x") ||
@@ -1756,7 +1770,13 @@
       button.setAttribute("aria-pressed", String(triangleSide() === button.dataset.rombTriangleSide));
     }
     reflectedLowerButton.disabled = fractalActive() || options.triangleOnly;
-    reflectedLowerButton.setAttribute("aria-pressed", String(!options.lowerPairXor));
+    reflectedLowerButton.setAttribute("aria-pressed", String(!options.lowerPairXor && !options.reflectedLowerInverse));
+    reflectedLowerInverseButton.disabled = reflectedLowerButton.disabled || selectedAssembly === "four";
+    reflectedLowerInverseButton.setAttribute("aria-pressed", String(options.reflectedLowerInverse));
+    for (const [button, mode] of middleRowButtons) {
+      button.disabled = reflectedLowerInverseButton.disabled || (mode === "duplicate" && options.lowerPairXor);
+      button.setAttribute("aria-pressed", String(!button.disabled && options.middleRowMode === mode));
+    }
     alternateDirectionButton.disabled = !canAlternateDirection();
     alternateDirectionButton.setAttribute("aria-pressed", String(alternatesDirection()));
     const combinedVertices = combinedVertexRoutes.includes(options.vertexRoute);
@@ -1941,14 +1961,15 @@
         const radius = upper ? row : rows - 1 - row;
         const left = side === "right" ? center + (radius & 1) : center - radius;
         const right = side === "left" ? center - (radius & 1) : center + radius;
-        const first = left < 0 ? left & 1 : left;
+        const step = row === depth - 1 && options.middleRowMode === "solid" && !options.triangleOnly ? 1 : 2;
+        const first = left < 0 ? (step === 1 ? 0 : left & 1) : left;
         const destinationRow = (upper ? upperTop : lowerTop) + row;
         const outside = destinationRow < 0 || destinationRow >= H;
         const source = row * wide - startColumn;
         if (!fold) {
           if (!outside) {
             const world = destinationRow * W;
-            for (let c = first; c <= right && c < W; c += 2) val[world + c] = working[source + c];
+            for (let c = first; c <= right && c < W; c += step) val[world + c] = working[source + c];
           }
           continue;
         }
@@ -1956,10 +1977,12 @@
         const world = MayatnikEdgeFlow.mapColumn(destinationRow, H, !routeWrapY) * W;
         const start = foldX ? left : first;
         const end = foldX ? right : Math.min(right, W - 1);
-        for (let c = start; c <= end; c += 2) {
+        for (let c = start; c <= end; c += step) {
           if (!outside && c >= 0 && c < W) continue;
+          const bit = working[source + c];
+          if (bit < 0) continue;
           const i = world + MayatnikEdgeFlow.mapColumn(c, W, !routeWrap);
-          val[i] = MAYATNIK.accumulateBit(val[i], working[source + c], mode);
+          val[i] = MAYATNIK.accumulateBit(val[i], bit, mode);
         }
       }
     }
@@ -2015,8 +2038,8 @@
     }
   }
 
-  function drawUpwardPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop,
-      {singleMiddleRow, lowerPairXor}) {
+  function drawUpwardPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, passOptions) {
+    const {singleMiddleRow, lowerPairXor, middleRowMode} = passOptions;
     const {W, val} = field;
     const lowerLast = depth - 1 - Number(singleMiddleRow);
     const bottomRow = (lowerTop + depth + lowerLast) * W;
@@ -2043,10 +2066,11 @@
     const right = Math.min(upperColumn + depth - 1, W - 1);
     for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
       const source = c + shift;
+      const sourceBit = source >= 0 && source < W ? seed[seedRow + source] : -1;
       const contribution = singleMiddleRow ? neighboringXor(seed, seedRow, source, W)
-        : Number(source >= 0 && source < W && seed[seedRow + source] === 1);
+        : Number(sourceBit === 1);
       const i = upperBase + c;
-      val[i] = MAYATNIK.accumulateBit(val[i], contribution, mode);
+      val[i] = middleRowMode === "duplicate" ? sourceBit : MAYATNIK.accumulateBit(val[i], contribution, mode);
     }
 
     const pairInversion = Number(mode === "xnor");
@@ -2066,11 +2090,12 @@
         val[i] = MAYATNIK.accumulateBit(val[i], contribution, mode);
       }
     }
+    finishMiddleAndLower(field, depth, upperColumn, lowerColumn, upperTop, lowerTop, passOptions);
   }
 
-  function drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop,
-      {singleMiddleRow = true, lowerPairXor, zeroBottomTip, triangleOnly, vertexRoute = "ordinary"} = {},
-      corner = vertexCorner(vertexRoute, triangleOnly, frame)) {
+  function drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, passOptions = {},
+      corner = vertexCorner(passOptions.vertexRoute ?? "ordinary", passOptions.triangleOnly, frame)) {
+    const {singleMiddleRow = true, triangleOnly} = passOptions;
     const {W, H, val} = field;
     const rows = 2 * depth - Number(singleMiddleRow);
     if (corner) drawCornerCone(field, upperColumn, upperTop, depth, corner, mode);
@@ -2080,12 +2105,36 @@
     }
     if (triangleOnly) return;
 
-    drawLowerPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop,
-      {singleMiddleRow, lowerPairXor, zeroBottomTip});
+    drawLowerPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, passOptions);
+    finishMiddleAndLower(field, depth, upperColumn, lowerColumn, upperTop, lowerTop, passOptions);
+  }
+
+  function finishMiddleAndLower({W, val}, depth, upperColumn, lowerColumn, upperTop, lowerTop,
+      {singleMiddleRow = true, reflectedLowerInverse, middleRowMode, triangleOnly}) {
+    if (triangleOnly) return;
+    if (middleRowMode === "solid") {
+      const radius = depth - 1, left = upperColumn - radius + 1;
+      const row = (upperTop + radius) * W;
+      for (let c = left < 0 ? left & 1 : left; c < Math.min(W, upperColumn + radius); c += 2) {
+        // Reflect the direct bit immediately to the left of this gap.
+        const source = 2 * upperColumn - (c - 1);
+        if (source >= 0 && source < W && val[row + source] >= 0) val[row + c] = val[row + source];
+      }
+    }
+    if (!reflectedLowerInverse) return;
+    // Invert the completed narrowing rows after their parents have been read.
+    const rows = 2 * depth - Number(singleMiddleRow);
+    for (let r = depth + Number(!singleMiddleRow); r < rows; r++) {
+      const radius = rows - 1 - r, left = lowerColumn - radius;
+      const row = (lowerTop + r) * W;
+      for (let c = left < 0 ? left & 1 : left; c <= Math.min(W - 1, lowerColumn + radius); c += 2) {
+        if (val[row + c] >= 0) val[row + c] ^= 1;
+      }
+    }
   }
 
   function drawLowerPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop,
-      {singleMiddleRow = true, lowerPairXor = false, zeroBottomTip = false} = {}) {
+      {singleMiddleRow = true, lowerPairXor = false, middleRowMode, zeroBottomTip = false} = {}) {
     const {W, val} = field;
     const rows = 2 * depth - Number(singleMiddleRow);
     const shift = upperColumn - lowerColumn;
@@ -2115,8 +2164,8 @@
       for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
         const i = lowerRow + c;
         const source = c + shift;
-        const bit = Number(source >= 0 && source < W && seed[seedRow + source] === 1);
-        val[i] = MAYATNIK.accumulateBit(val[i], bit, mode);
+        const bit = source >= 0 && source < W ? seed[seedRow + source] : -1;
+        val[i] = middleRowMode === "duplicate" ? bit : MAYATNIK.accumulateBit(val[i], Number(bit === 1), mode);
       }
     }
 
@@ -4990,11 +5039,12 @@
 
   function squareAssemblySeed() {
     const radius = depth - 1, side = 2 * radius + 1;
-    const {singleMiddleRow, lowerPairXor, zeroBottomTip, buildMode} = options;
-    const key = [side, singleMiddleRow, lowerPairXor, zeroBottomTip, buildMode].join("/");
+    const {singleMiddleRow, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip, buildMode} = options;
+    const key = [side, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip, buildMode].join("/");
     if (squareSeedCache?.key === key) return squareSeedCache;
     const source = MAYATNIK.field(side, rhombRows(), "empty");
-    drawPass(source, depth, radius, radius, buildMode, 0, 0, {singleMiddleRow, lowerPairXor, zeroBottomTip});
+    drawPass(source, depth, radius, radius, buildMode, 0, 0,
+      {singleMiddleRow, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip});
     const bits = new Int8Array(side * side);
     for (let row = 0; row < side; row++) {
       const dy = row - radius;
@@ -8450,7 +8500,8 @@
   function knownGifCycle(wrap, reverse, bounce = currentBounce(), insideBounce = currentInsideBounce()) {
     if (selectedAssembly === "four" || bounce || insideBounce) return null;
     // Reversing at contact turns both branches before either reaches a side.
-    if (!fractalActive() && !options.triangleOnly && !options.singleMiddleRow && !options.lowerPairXor && !options.zeroBottomTip &&
+    if (!fractalActive() && !options.triangleOnly && !options.singleMiddleRow && !options.lowerPairXor &&
+        !options.reflectedLowerInverse && options.middleRowMode === "single" && !options.zeroBottomTip &&
         !alternatesDirection() && !usesVertexRoute() &&
         ["xor", "and"].includes(options.buildMode) &&
         (legacyHorizontalEdges || reverse) && ["2", "4"].includes(width.value) && widthSubtractOne !== false &&
@@ -8920,8 +8971,8 @@
   }
 
   function validateFrameSettings(settings) {
-    // Validate old buffers against their saved geometry before replaying without the extra row.
-    if (settings) settings = {bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, colorHoleCounts:false, ...settings};
+    // Validate old buffers against their saved geometry before replaying them.
+    if (settings) settings = {bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, reflectedLowerInverse: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, colorHoleCounts:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !(settings.widthSubtractOne === undefined || typeof settings.widthSubtractOne === "boolean") ||
@@ -8964,7 +9015,8 @@
     // Earlier builds packed four independent buffers into a square one cell wider.
     const legacyFour = scene.settings.selectedAssembly === "four" && fourPendulums &&
       width === dimensions.columns + 1 && height === dimensions.height + 1;
-    const legacyMiddleRow = scene.settings.singleMiddleRow !== true && scene.settings.selectedAssembly !== "four" &&
+    const keepsDuplicate = draftTwo && !hubFour && scene.settings.lowerPairXor !== true && scene.settings.middleRowMode === "duplicate";
+    const legacyMiddleRow = scene.settings.singleMiddleRow !== true && !keepsDuplicate && scene.settings.selectedAssembly !== "four" &&
       !(scene.settings.fractalUpper || scene.settings.fractalLower || (scene.settings.fractalDownMode ?? "off") !== "off") &&
       (!scene.settings.triangleOnly || scene.settings.vertexRoute === "cwRhomb");
     function fitsAxis(actual, initial, open) {
@@ -11592,12 +11644,26 @@
     save();
     redraw();
   });
-  reflectedLowerButton.addEventListener("click", () => {
-    options.lowerPairXor = !options.lowerPairXor;
-    options.zeroBottomTip = false;
-    save();
-    rebuildForParameters();
-  });
+  reflectedLowerInverseButton.hidden = !draftTwo;
+  for (const [button, inverse] of [[reflectedLowerButton, false], [reflectedLowerInverseButton, true]]) {
+    button.addEventListener("click", () => {
+      const enabled = options.lowerPairXor || options.reflectedLowerInverse !== inverse;
+      options.lowerPairXor = !enabled;
+      options.reflectedLowerInverse = enabled && inverse;
+      options.zeroBottomTip = false;
+      if (!enabled && options.middleRowMode === "duplicate") setMiddleRowMode("single");
+      save();
+      rebuildForParameters();
+    });
+  }
+  for (const [button, mode] of middleRowButtons) {
+    button.hidden = !draftTwo;
+    button.addEventListener("click", () => {
+      setMiddleRowMode(options.middleRowMode === mode ? "single" : mode);
+      save();
+      rebuildForParameters();
+    });
+  }
   triangleButton.addEventListener("click", () => {
     if (options.vertexRoute === "cwRhomb") {
       setVertexRoute("cw");
