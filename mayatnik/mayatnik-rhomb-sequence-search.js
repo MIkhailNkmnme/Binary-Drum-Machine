@@ -1,18 +1,9 @@
-/* Sequence search for the Rhomb Pendulum, v0.022. */
+/* Sequence search for the Rhomb Pendulum, v0.023. */
 (() => {
   "use strict";
 
   const matchScripts = ["mayatnik-variants.js?v=902", "mayatnik-large-search.js?v=1003"];
-  function search({width, height, values, settings, skip, includeUnmasked, onlyRow}, progress) {
-    const stride = Math.ceil(width / 32);
-    const bits = new Uint32Array(stride * height), present = new Uint32Array(bits.length);
-    for (let r = 0; r < height; r++) for (let c = 0; c < width; c++) {
-      const bit = values[r * width + c];
-      if (bit < 0) continue;
-      const at = r * stride + (c >>> 5), mask = 1 << (c & 31);
-      present[at] |= mask;
-      if (bit) bits[at] |= mask;
-    }
+  function search({width, height, values, settings, skip, includeUnmasked, onlyRow, phaseOrigin}, progress) {
     const alreadyFound = new Set(skip);
     const vsets = (settings.rows || ZZ_INITIAL_ROWS).map((word, i) => {
       if ((onlyRow !== undefined && i !== onlyRow) || alreadyFound.has(i)) return [];
@@ -21,13 +12,53 @@
       if (!query) return [];
       return MayatnikVariants.generate(query, settings).map(variant => [variant.word, variant.vn, variant]);
     });
-    const result = MayatnikLargeSearch.search({width, height, stride, bits, present}, {
+    const options = {
       mode: settings.mode, latticeStride: settings.dense ? 1 : 2, parity: -1, compact: true,
-      skipSpaces: settings.skipSpaces, skip, vsets, includeUnmasked,
+      skipSpaces: settings.skipSpaces, vsets, includeUnmasked,
       positionMasks: [settings.mask01 ? "01" : null, settings.mask10 ? "10" : null].filter(Boolean)
-    }, progress);
-    for (const hit of result.found) hit.text = cellsOf(hit).map(cell => values[cell]).join("");
-    return result;
+    };
+
+    function scan({width: columns, height: rows, step = 1, left = 0, top = 0}, skip, onProgress) {
+      const stride = Math.ceil(columns / 32);
+      const bits = new Uint32Array(stride * rows), present = new Uint32Array(bits.length);
+      for (let r = 0; r < rows; r++) {
+        const start = (top + r * step) * width + left;
+        for (let c = 0; c < columns; c++) {
+          const bit = values[start + c * step];
+          if (bit < 0) continue;
+          const at = r * stride + (c >>> 5), mask = 1 << (c & 31);
+          present[at] |= mask;
+          if (bit) bits[at] |= mask;
+        }
+      }
+      const result = MayatnikLargeSearch.search({width: columns, height: rows, stride, bits, present}, {...options, skip}, onProgress);
+      for (const hit of result.found) {
+        const cells = cellsOf(hit);
+        if (step !== 1) {
+          hit.cells = cells.map(cell => (top + Math.floor(cell / columns) * step) * width + left + cell % columns * step);
+        }
+        hit.text = (hit.cells || cells).map(cell => values[cell]).join("");
+      }
+      return result;
+    }
+
+    if (!phaseOrigin) return scan({width, height}, skip, progress);
+    const found = [];
+    for (let index = 0; index < 4; index++) {
+      const dx = index % 2, dy = Math.floor(index / 2);
+      const left = dx ^ phaseOrigin[0], top = dy ^ phaseOrigin[1];
+      const columns = Math.ceil((width - left) / 2), rows = Math.ceil((height - top) / 2);
+      if (!columns || !rows) continue;
+      const result = scan({width: columns, height: rows, step: 2, left, top}, skip, progress && (event => {
+        if (event.phase === "search") progress({...event, done: index + event.done / Math.max(1, event.total), total: 4});
+      }));
+      for (const hit of result.found) {
+        hit.phase = [dx, dy];
+        found.push(hit);
+      }
+      if (onlyRow !== undefined && found.length) break;
+    }
+    return {found: found.sort((a, b) => a.i - b.i)};
   }
 
   function cellsOf(hit) {
@@ -101,7 +132,7 @@
     }
     // Keep modal widths independent of the collapsed 120px group.
     root.append(dialog, editor);
-    let settings = {...defaults}, owner = null, frame = -1, lap = 0, moving = false;
+    let settings = {...defaults}, owner = null, frame = -1, lap = 0, moving = false, phaseSearch = false;
     let worker = null, timer = 0, revision = 0, active = false, attempted = "", failure = "";
     const found = new Map(), hitsByFrame = new Map(), checked = new Set();
     const erasures = new Map();
@@ -290,11 +321,12 @@
       row.className = "romb-sequence-hit";
       button.type = "button"; button.className = "gz-hx";
       button.setAttribute("aria-pressed", "false");
-      const at = "Кадр " + hit.frame + (hit.lap ? ", круг " + (hit.lap + 1) : "");
+      const phase = hit.phase ? "(" + hit.phase.join(",") + ")" : "";
+      const at = "Кадр " + hit.frame + (hit.lap ? ", круг " + (hit.lap + 1) : "") + (phase ? " · Фаза " + phase : "");
       const flags = hit.variantFlags ?? {};
       const mask = hit.positionMask ?? flags.positionMask;
       const methods = [flags.inverse && "Инверс", flags.reverse && "Реверс", flags.half && "Полуинверсия"].filter(Boolean);
-      button.title = at + ". Строка списка " + (hit.i + 1) + ", " + hit.n + " битов. На поле: ряд " +
+      button.title = at + ". Строка списка " + (hit.i + 1) + ", " + hit.n + " битов. Ряд " +
         (hit.r + 1) + ", столбец " + (hit.c + 1) + ". " + (hit.variantLabel || "Исходная") +
         (hit.erased ? ". Клетки очищены. Перейти к месту очистки" : ". Показать на поле");
       description.textContent = hit.text;
@@ -343,7 +375,7 @@
           goToHit();
         });
         word.replaceChildren(link);
-        frameCell.textContent = hit.frame;
+        frameCell.textContent = phase ? hit.frame + " " + phase : hit.frame;
         method.textContent = methods.join(" · ") || "Прямой";
         maskCell.textContent = [mask, flags.rowReverseMask && "Реверса"].filter(Boolean).join(" · ");
         entry.setAttribute("data-found", "");
@@ -356,9 +388,11 @@
       const hits = [];
       if (run) run.through = atFrame;
       for (const item of value.found) {
-        if (found.has(item.i)) continue;
+        const earlier = found.get(item.i);
+        if (earlier && (!item.phase || earlier.frame !== atFrame || earlier.lap !== atLap)) continue;
         const hit = {...item, frame: atFrame, lap: atLap, width, height, erased: Boolean(run)};
         hits.push(hit);
+        if (earlier) continue;
         found.set(hit.i, hit);
         appendHit(hit);
         if (run) {
@@ -379,7 +413,16 @@
       sync(); host.change(false);
     }
 
+    function syncTarget(atFrame = host.currentFrame()) {
+      const phases = Boolean(host.phaseOrigin?.());
+      if (phases !== phaseSearch) {
+        phaseSearch = phases;
+        restart(atFrame);
+      }
+    }
+
     function useFrame(source, atFrame, atLap) {
+      syncTarget(atFrame);
       if (source === owner && atFrame === frame && atLap === lap) return;
       if (waitsForFrames() && (active || timer || attempted)) invalidate();
       owner = source;
@@ -426,7 +469,8 @@
       }
 
       try {
-        const payload = {width, height, values: val.slice(), settings, skip: [...found.keys()], includeUnmasked:draftTwo && settings.unmasked, onlyRow:run?.next};
+        const payload = {width, height, values: val.slice(), settings, skip: [...found.keys()], includeUnmasked:draftTwo && settings.unmasked,
+          onlyRow:run?.next, phaseOrigin: host.phaseOrigin?.()};
         if (workerUrl.protocol === "file:") {
           // Chromium blocks workers from file URLs. Classic scripts can still load beside the HTML.
           loadLocalScripts().then(() => {
@@ -530,6 +574,7 @@
         eraseRun = null;
         erasures.clear();
         host.clearErasureOrigin();
+        phaseSearch = Boolean(host.phaseOrigin?.());
         settings = {...defaults};
         if (saved && typeof saved === "object") {
           for (const key of Object.keys(defaults)) {
@@ -562,13 +607,15 @@
         if (focusPending && !moving && chosen.frame === frame && chosen.lap === lap) {
           focusPending = false;
           refreshMarks();
-          host.focus(currentCells(chosen));
+          host.focus(currentCells(chosen), chosen.phase);
         }
         queue();
       },
-      has(source, atFrame, cell) { return searching() && owner === source && frame === atFrame && matched.has(cell); },
+      has(source, atFrame, cell, inPhase = false) {
+        return phaseSearch === inPhase && searching() && owner === source && frame === atFrame && matched.has(cell);
+      },
       selected: cell => selected.has(cell),
-      invalidate, restart
+      invalidate, restart, syncTarget
     };
   }
   window.MayatnikRhombSequenceSearch = {mount};

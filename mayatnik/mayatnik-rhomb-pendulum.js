@@ -122,6 +122,7 @@
   const phaseList = byId("romb-phase-list");
   const phasePage = byId("romb-phase-page");
   const phaseSizeButton = byId("romb-phase-size");
+  const halfPhaseLayoutButton = byId("romb-half-phase-layout");
   const leftPhaseColumn = byId("romb-assembly-phases-left");
   const rightPhaseColumn = byId("romb-assembly-phases-right");
   const assemblyPhaseSlots = leftPhaseColumn && rightPhaseColumn ? [leftPhaseColumn.firstElementChild,
@@ -129,6 +130,7 @@
   let phaseFullSize = false;
   let phaseFactor = 0, phaseKey = "", phaseTiles = [], averageTile;
   let samplePhaseFactor = 0;
+  let halfPhasesAroundCenter = false, halfPhaseFocus = null, scrollToHalfPhases = false;
   let showRhombCopies = false;
   let rhombCopyScratch;
   let videoPresetDefaults;
@@ -375,6 +377,7 @@
   const storageKey = draftTwo ? "zerk_mayatnik_rhomb_draft_two" : hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
   const reloadKey = draftTwo ? "zerk_mayatnik_rhomb_draft_two_reload" : "zerk_mayatnik_rhomb_reload";
   const mainTab = pairwiseLowerByDefault && window.parent === window && !assemblyFormat;
+  const separateHalfPhases = draftTwo && mainTab;
   const frameLibraryControls = byId("romb-frame-library-controls");
   const hasFrameLibrary = frameLibraryControls && (mainTab || (hubScene && !hubTriangleFeed)) &&
     window.MayatnikRhombFrameLibrary;
@@ -521,7 +524,7 @@
   let nextPaintAt = 0;
   let dirty = false;
   let fieldError = "";
-  let zen = false;
+  let zen = false, leaveZen;
   let delay = 115;
 
   function stepCount() {
@@ -872,9 +875,11 @@
     if (transitionLevelsInput) transitionLevelsInput.value = transitionLevels;
     patternPainter = patternMarks = null;
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
-    zoomMode = saved.fixedExactZoom === true ? "locked" : saved.plainReducedZoom === true ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
+    zoomMode = saved.fixedExactZoom === true ? "locked" : saved.plainReducedZoom === true && !separateHalfPhases ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
     phaseFullSize = saved.phaseFullSize === true;
-    samplePhaseFactor = Number.isSafeInteger(saved.samplePhaseFactor) && saved.samplePhaseFactor >= 2 && saved.samplePhaseFactor <= 64
+    halfPhasesAroundCenter = saved.halfPhasesAroundCenter === true;
+    halfPhaseFocus = null;
+    samplePhaseFactor = !separateHalfPhases && Number.isSafeInteger(saved.samplePhaseFactor) && saved.samplePhaseFactor >= 2 && saved.samplePhaseFactor <= 64
       ? saved.samplePhaseFactor : 0;
     showRhombCopies = saved.showRhombCopies === true;
     fieldBackground = saved.fieldBackground === "white" || saved.fieldBackground === "black"
@@ -938,6 +943,7 @@
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
+      halfPhasesAroundCenter,
       showOverview, showStatistics, showFieldAxisA, showBitDigits, showBitCenters, showBitGrid, showBitContours, showCellContours, showContourFill, showRhombCopies,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
@@ -1212,6 +1218,7 @@
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false} = {}) {
     fieldWave?.close();
+    halfPhaseFocus = null;
     const initialScale = keepScale || (mainTab && selectedAssembly)
       ? view.scale : inline || hubFour || variantPane ? null : 1;
     sequenceSearch?.resetErasures();
@@ -3060,11 +3067,11 @@
   }
 
   function searchBlocksStep() {
-    return selectedAssembly !== "four" && sequenceSearch?.blocksStep(field, frame, cycle?.lap ?? 0);
+    return hasSequenceField() && sequenceSearch?.blocksStep(field, frame, cycle?.lap ?? 0);
   }
 
   function deferStepForSearch(step) {
-    if (selectedAssembly === "four" || !sequenceSearch?.waitsForFrames() || (!pending && !searchBlocksStep())) return false;
+    if (!hasSequenceField() || !sequenceSearch?.waitsForFrames() || (!pending && !searchBlocksStep())) return false;
     setPlaying(false);
     if (pending) finishStepBeforePainting = true;
     queuedSearchStep = step;
@@ -3494,15 +3501,33 @@
 
   function limitPixelScale(scale, camera) {
     // Lock the physical raster even when fitting, restoring a scene or framing video.
-    if (camera === view && zoomMode === "locked") return 1;
+    if (camera === view && (zoomMode === "locked" || halfPhaseMode())) return 1;
+    if (camera === view && separateHalfPhases && scale !== null) return Math.max(1, scale);
     if (scale !== null && camera === view && hubScene && !hubTriangleFeed && !camera.gifCrop.enabled) return Math.max(zoomMode === "fixed" ? 1 : 1/4,scale);
     return scale !== null && camera === view && zoomMode === "fixed" && !camera.gifCrop.enabled ? Math.max(1, scale) : scale;
   }
 
   function canCompareScale() {
-    if (fieldWave?.values) return false;
+    if (separateHalfPhases || fieldWave?.values) return false;
     if (isolatedAssembly() && !assemblyPhaseSlots.length) return false;
     return zoomMode === "compare" && !hubTriangleFeed && !view.gifCrop.enabled && !!comparison;
+  }
+
+  function halfPhaseMode() {
+    return separateHalfPhases && zoomMode === "compare";
+  }
+
+  function hasSequenceField() {
+    return selectedAssembly !== "four" || halfPhaseMode();
+  }
+
+  function halfPhaseOrigin() {
+    return [fieldColumns().origin & 1, fieldRowOrigin() & 1];
+  }
+
+  function setFieldZoomMode(mode) {
+    zoomMode = mode;
+    sequenceSearch?.syncTarget();
   }
 
   function fittedPixelScale(rect, camera, bounds) {
@@ -4320,7 +4345,7 @@
         const label = document.createElement("figcaption");
         label.textContent = "(" + dx + ", " + dy + ")";
         const tile = document.createElement("canvas");
-        const entry = {dx,dy,canvas:tile,ctx:tile.getContext("2d")};
+        const entry = {dx,dy,figure,canvas:tile,ctx:tile.getContext("2d")};
         if (hubScene) {
           const open = document.createElement("button");
           open.type = "button"; open.className = "gz-hx";
@@ -4354,11 +4379,11 @@
       else for (const slot of assemblyPhaseSlots) slot.replaceChildren();
       phaseKey = key;
     }
-    if (!hubScene && !averageTile) {
+    if (!hubScene && !halfPhaseMode() && !averageTile) {
       const tile = byId("romb-average");
       averageTile = {canvas: tile, ctx: tile.getContext("2d")};
     }
-    if (!hubScene) tileBuffer(averageTile, width, height, ratio);
+    if (!hubScene && !halfPhaseMode()) tileBuffer(averageTile, width, height, ratio);
     for (const tile of phaseTiles) tileBuffer(tile, width, height, ratio);
   }
 
@@ -4426,6 +4451,64 @@
       }
     }
     if (hubScene) paintPhaseViewer();
+  }
+
+  function paintHalfPhases(ratio, marks) {
+    const {W, H, val} = field;
+    const fullWidth = Math.ceil(W / 2), fullHeight = Math.ceil(H / 2);
+    // Bound the preview buffers when one or both open field axes grow very large.
+    const width = Math.min(fullWidth, 2048);
+    const height = Math.min(fullHeight, 2048, Math.floor(1048576 / width));
+    const column = (halfPhaseFocus?.column ?? (options.square ? (view.x - view.y) * Math.SQRT1_2 : view.x)) + fieldColumns().origin;
+    const row = (halfPhaseFocus?.row ?? (options.square ? (view.x + view.y) * Math.SQRT1_2 : view.y)) + fieldRowOrigin();
+    const left = 2 * clamp(Math.floor((column - width) / 2), 0, fullWidth - width);
+    const top = 2 * clamp(Math.floor((row - height) / 2), 0, fullHeight - height);
+    const [originX, originY] = halfPhaseOrigin();
+    sampleTiles(2, width, height, ratio, false);
+    const paint = marks || options.apexPaint || options.markRepeats || options.adjacentFill || options.largeAreaFill ||
+        options.colorHoleCounts || showDiagonalFill || contourFillEnabled() || alternateRowColors || alternateFractalTiers
+      ? prepareAssemblyPaint(marks, false) : null;
+    const palette = [screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)];
+    const color = new Uint32Array(1), priority = new Uint8Array(1);
+    for (const tile of phaseTiles) {
+      const firstColumn = left + (tile.dx ^ originX), firstRow = top + (tile.dy ^ originY);
+      tile.words.fill(0);
+      for (let r = 0, y = firstRow; r < height && y < H; r++, y += 2) {
+        for (let c = 0, x = firstColumn; c < width && x < W; c++, x += 2) {
+          const index = y * W + x, bit = val[index];
+          if (bit < 0) continue;
+          if (sequenceSearch?.has(field, frame, index, true)) {
+            tile.words[r * width + c] = sequenceInks[bit + (sequenceSearch.selected(index) ? 2 : 0)];
+          } else if (paint) {
+            color[0] = priority[0] = 0;
+            paintAssemblyCell(color, priority, 0, y, x, bit, paint);
+            tile.words[r * width + c] = color[0];
+          } else tile.words[r * width + c] = palette[bit];
+        }
+      }
+      tile.ctx.putImageData(tile.image, 0, 0);
+      if (tile.display) {
+        tile.canvas.style.width = tile.display.style.width = width / ratio + "px";
+        tile.canvas.style.height = tile.display.style.height = height / ratio + "px";
+      }
+    }
+    if (scrollToHalfPhases) {
+      scrollToHalfPhases = false;
+      const tile = phaseTiles[halfPhaseFocus?.index];
+      requestAnimationFrame(() => {
+        if (!halfPhaseMode()) return;
+        if (!tile) {
+          comparison.scrollIntoView({block: "start", inline: "nearest"});
+          return;
+        }
+        tile.figure.scrollIntoView({block: "nearest", inline: "nearest"});
+        const panel = phasePanel.getBoundingClientRect(), rect = tile.canvas.getBoundingClientRect();
+        const x = (Math.floor((column - left) / 2) + 0.5) / ratio;
+        const y = (Math.floor((row - top) / 2) + 0.5) / ratio;
+        phasePanel.scrollLeft += rect.left + x - (panel.left + panel.width / 2);
+        window.scrollBy(0, rect.top + y - innerHeight / 2);
+      });
+    }
   }
 
   phasePage?.addEventListener("change", () => {
@@ -5455,7 +5538,7 @@
     const wave = fieldWave?.values;
     syncRhombCopyButton();
     const four = selectedAssembly === "four";
-    if (!wave && !four && !pending) sequenceSearch?.update(field, frame, playing, cycle?.lap ?? 0);
+    if (!wave && hasSequenceField() && !pending) sequenceSearch?.update(field, frame, playing, cycle?.lap ?? 0);
     if (hubFour) {
       hubRenderer?.render(field, branches[1].column, branches[0].column, hubAxes && frame > 0, hubVertical);
       const target = seekTarget === null ? "" : " → " + formatter.format(seekTarget);
@@ -5479,8 +5562,17 @@
     }
     const selectedScale = samplePhaseFactor && canCompareScale() ? 1 / samplePhaseFactor : selectedFieldScale(bounds);
     const compare = selectedScale < 1 && canCompareScale();
+    const halfPhases = !wave && halfPhaseMode();
     const aroundAssembly = false;
-    if (comparison) comparison.hidden = !compare;
+    if (comparison) {
+      comparison.hidden = !compare && !halfPhases;
+      comparison.classList.toggle("romb-half-phases", halfPhases);
+    }
+    if (halfPhaseLayoutButton) {
+      halfPhaseLayoutButton.hidden = !halfPhases;
+      halfPhaseLayoutButton.setAttribute("aria-pressed", String(halfPhasesAroundCenter));
+      phaseList.classList.toggle("romb-half-phase-grid", halfPhases && halfPhasesAroundCenter);
+    }
     fieldBoard.classList.toggle("romb-phases-only", compare);
     if (!compare && phaseDialog?.open) phaseDialog.close();
     // The source keeps a measurable viewport, but the phase grid alone occupies the board.
@@ -5497,7 +5589,7 @@
         : "Увеличить пиксель каждой фазы до квадрата " + factor + "×" + factor;
       phaseSizeButton.setAttribute("aria-label", phaseSizeButton.title);
     }
-    if (compare) {
+    if (compare || halfPhases) {
       if (phasePanel && !phasePanel.open) phasePanel.open = true;
     }
     if ((isolated || four) && overview) overview.hidden = true;
@@ -5580,6 +5672,7 @@
     updateStatistics(marks);
     const centerSource = assembly === "center" ? paintCenterAssembly(ratio, scale, bounds, marks) : null;
     const fillOnly = showContourFill && contourFillOnly;
+    if (halfPhases) paintHalfPhases(ratio, marks);
     if (rhombCopiesActive()) {
       paintRhombCopies({x, y, scale, width:w, height:h}, marks, words);
       context.putImageData(pixels, 0, 0);
@@ -8191,8 +8284,10 @@
     const expanded = !cluster.hidden;
     exactZoomButton.querySelector("span").textContent = expanded ? "1/1" : "М";
     exactZoomButton.setAttribute("aria-expanded", String(expanded));
+    const description = halfPhaseMode() ? "1/1, фазы 1/2 под полем"
+      : {fixed:"1/1",compare:"фазы <1/1",plain:"уменьшение поля",locked:"фиксированный 1/1"}[zoomMode];
     exactZoomButton.title = expanded ? "Масштаб один к одному"
-      : "Масштаб: " + ({fixed:"1/1",compare:"фазы <1/1",plain:"уменьшение поля",locked:"фиксированный 1/1"}[zoomMode]) + ". Наведите или нажмите, чтобы выбрать режим.";
+      : "Масштаб: " + description + ". Наведите или нажмите, чтобы выбрать режим.";
     exactZoomButton.setAttribute("aria-label", exactZoomButton.title);
   }
 
@@ -9939,7 +10034,7 @@
           retreatHubFrame();
           pending++;
         } else {
-          waitingForErasure = selectedAssembly !== "four" && sequenceSearch?.blocksEraseStep(field, frame, cycle?.lap ?? 0);
+          waitingForErasure = hasSequenceField() && sequenceSearch?.blocksEraseStep(field, frame, cycle?.lap ?? 0);
           if (waitingForErasure) break;
           try {
             advanceFrame();
@@ -10991,6 +11086,7 @@
       redraw();
     }
 
+    leaveZen = () => setZen(0);
     const cycleZen = () => setZen((mode + 1) % 3);
     zenButton.addEventListener("click", cycleZen);
     // Cancel native middle-button autoscroll on press; switch once on release.
@@ -11180,14 +11276,22 @@
   });
   exactZoomButton?.addEventListener("click", () => {
     samplePhaseFactor = 0;
-    zoomMode = "fixed";
+    setFieldZoomMode("fixed");
     syncEdgeButtons();
     save();
     zoomTo(1);
   });
   reducedZoomButton?.addEventListener("click", () => {
     samplePhaseFactor = 0;
-    zoomMode = "compare";
+    if (separateHalfPhases) {
+      const opening = !halfPhaseMode();
+      if (opening && zen) leaveZen?.();
+      setFieldZoomMode(opening ? "compare" : "fixed");
+      zoomTo(1);
+      view.scale = 1;
+      halfPhaseFocus = null;
+      scrollToHalfPhases = opening;
+    } else setFieldZoomMode("compare");
     syncEdgeButtons();
     save();
     redraw();
@@ -11196,14 +11300,27 @@
     samplePhaseFactor = 0;
     const selected = selectedFieldScale(projectedBounds());
     view.scale = canCompareScale() ? Math.max(1, selected) : selected;
-    zoomMode = "plain";
+    setFieldZoomMode(separateHalfPhases ? "fixed" : "plain");
     save();
     zoomBy(0.5);
     redraw();
   });
+  if (separateHalfPhases) {
+    reducedZoomButton.title = "Показать четыре фазы 1/2 под полем. Основное поле фиксируется в 1/1";
+    reducedZoomButton.setAttribute("aria-label", reducedZoomButton.title);
+    plainZoomButton.title = "Уменьшить масштаб основного поля до 1/1";
+    plainZoomButton.setAttribute("aria-label", plainZoomButton.title);
+    comparison.setAttribute("aria-label", "Четыре фазы 1/2 под основным полем");
+    byId("romb-legacy-phase-help").hidden = true;
+    byId("romb-half-phase-help").hidden = false;
+    halfPhaseLayoutButton.addEventListener("click", () => {
+      halfPhasesAroundCenter = !halfPhasesAroundCenter;
+      save(); redraw();
+    });
+  }
   fixedExactZoomButton?.addEventListener("click", () => {
     samplePhaseFactor = 0;
-    zoomMode = zoomMode === "locked" ? "fixed" : "locked";
+    setFieldZoomMode(zoomMode === "locked" ? "fixed" : "locked");
     zoomTo(1);
     // Also keep 1/1 if the canvas is temporarily hidden and zoomTo cannot run.
     view.scale = 1;
@@ -12107,6 +12224,7 @@
   if (!hubFour && !hubTriangleFeed && !assemblyFormat) sequenceSearch = window.MayatnikRhombSequenceSearch?.mount(root, {
     showJournal: draftTwo && mainTab,
     currentFrame: () => frame,
+    phaseOrigin: () => field && halfPhaseMode() && !fieldWave?.values ? halfPhaseOrigin() : null,
     pause: stop,
     erasureModeChanged: configureCycle,
     clearErasureOrigin() { erasureOrigin = null; },
@@ -12141,11 +12259,17 @@
       redraw();
     },
     go(at, lap) { seek(at, lap); },
-    focus(cells) {
+    focus(cells, phase) {
       stop();
       const middle = cells[Math.floor(cells.length / 2)];
       const c = middle % field.W + 0.5 - fieldColumns().origin;
       const r = Math.floor(middle / field.W) + 0.5 - fieldRowOrigin();
+      if (phase && halfPhaseMode()) {
+        halfPhaseFocus = {column: c, row: r, index: phase[1] * 2 + phase[0]};
+        scrollToHalfPhases = true;
+        redraw();
+        return;
+      }
       view.x = options.square ? (c + r) * Math.SQRT1_2 : c;
       view.y = options.square ? (r - c) * Math.SQRT1_2 : r;
       view.scale = limitPixelScale(Math.max(view.scale || 0, 4), view);
