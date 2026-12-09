@@ -198,6 +198,7 @@
   let centerScrollFieldWidth = Infinity;
   let centerScrollFieldHeight = 0;
   let fieldCenterReferenceHeight = 0;
+  let fieldTopScrollSpace = 0;
   const frameControl = byId("romb-frame-control");
   const frameControls = [frameControl];
   const cycleNote = byId("romb-cycle-note");
@@ -4735,6 +4736,7 @@
     fieldCenterReferenceHeight = 0;
     let cssHeight = null;
     let minHeight = "";
+    let topScrollSpace = 0;
     if (fullHeight) {
       const rect = fieldStage.getBoundingClientRect(), ratio = devicePixelRatio || 1;
       const scale = scaleFor(rect, view, bounds);
@@ -4753,8 +4755,10 @@
         const layout = triangleCornerLayout(Math.round(rect.width * ratio), selectedFieldScale(bounds, rect));
         cssHeight = Math.max(cssHeight, layout.height / ratio);
       }
-      if (draftTwo && mainTab && !wave && !selectedAssembly && !options.cornerPhases &&
-          !view.gifCrop.enabled && !rhombCopiesActive() && cssHeight < innerHeight) {
+      const normalDraftField = draftTwo && mainTab && !wave && !selectedAssembly && !options.cornerPhases &&
+        !view.gifCrop.enabled && !rhombCopiesActive();
+      if (normalDraftField && cssHeight > innerHeight) topScrollSpace = Math.round(innerHeight / 2);
+      if (normalDraftField && cssHeight < innerHeight) {
         const centeredTop = (innerHeight - cssHeight) / 2;
         const printed = fullFieldBounds();
         const top = centeredTop + (printed.top - bounds.top) * scale;
@@ -4764,11 +4768,21 @@
           minHeight = Math.ceil((bottom + innerHeight) / 2) + "px";
         }
       }
+    }
+    const scrollShift = topScrollSpace - fieldTopScrollSpace;
+    const scrollTop = scrollShift ? window.scrollY : 0;
+    if (fullHeight) {
       const height = Math.max(1, Math.ceil(cssHeight)) + "px";
       if (fieldBoard.style.getPropertyValue("--field-height") !== height) fieldBoard.style.setProperty("--field-height", height);
     }
     if (fieldBoard.style.getPropertyValue("--romb-field-min-height") !== minHeight) {
       fieldBoard.style.setProperty("--romb-field-min-height", minHeight);
+    }
+    if (scrollShift) {
+      // Keep the same row on screen when changing the scroll range above it.
+      fieldTopScrollSpace = topScrollSpace;
+      fieldBoard.style.setProperty("--romb-field-top-scroll-space", topScrollSpace + "px");
+      window.scrollTo({top: scrollTop + scrollShift, behavior: "instant"});
     }
     return cssHeight;
   }
@@ -4930,8 +4944,10 @@
       const navigation = overviewNavigation;
       if (!navigation) return null;
       const {bounds, visible, cssScale} = navigation;
-      const pageTop = scrollY + fieldBoard.getBoundingClientRect().top;
-      return {...navigation, x: view.x, y: view.y, pageTop, scrollTop: pageTop + (visible.top - bounds.top) * cssScale};
+      const minTop = scrollY + fieldBoard.getBoundingClientRect().top;
+      const pageTop = minTop + fieldTopScrollSpace;
+      const scrollTop = clamp(scrollY, minTop, pageTop) + (visible.top - bounds.top) * cssScale;
+      return {...navigation, x: view.x, y: view.y, minTop, pageTop, scrollTop};
     }
     function pan(start, dx, dy, revealField = false) {
       view.x = start.x + dx;
@@ -4939,8 +4955,8 @@
         if (dy || start.scrolled || revealField) {
           const rows = start.bounds.bottom - start.bounds.top;
           const limit = start.pageTop + Math.max(0, rows - start.visibleRows) * start.cssScale;
-          const top = clamp(start.scrollTop + dy * start.cssScale, start.pageTop, limit);
-          if (revealField || scrollY >= start.pageTop || top > start.pageTop) {
+          const top = clamp(start.scrollTop + dy * start.cssScale, start.minTop, limit);
+          if (revealField || scrollY >= start.minTop || top > start.minTop) {
             if (Math.abs(top - scrollY) >= 0.5) window.scrollTo({top, behavior: "instant"});
             start.scrolled = true;
           }
@@ -4957,7 +4973,8 @@
       const {map} = start;
       const x = ((event.clientX - rect.left) * map.w / rect.width - map.x) / map.scale;
       const y = ((event.clientY - rect.top) * map.h / rect.height - map.y) / map.scale;
-      const centerY = start.fullHeight ? start.visible.top + start.visibleRows / 2 : start.y;
+      const centerY = start.fullHeight
+        ? start.bounds.top + (start.scrollTop - start.pageTop) / start.cssScale + start.visibleRows / 2 : start.y;
       overviewWindow.focus({preventScroll: true});
       pan(start, x - start.x, y - centerY, true);
     }
@@ -5839,7 +5856,9 @@
     const rhombLayout = !wave && liveCornerRhombs();
     const pageFieldHeight = layoutFieldHeight(bounds, selectedScale);
     const fullHeight = pageFieldHeight !== null;
-    if (shared && Number.isFinite(shared.scrollTop) && shared.scrollTop >= 0) window.scrollTo(0, shared.scrollTop);
+    if (shared && Number.isFinite(shared.scrollTop)) {
+      window.scrollTo({top: shared.scrollTop + fieldTopScrollSpace, behavior: "instant"});
+    }
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     renderRhombs = four ? [] : sourceRhombs();
@@ -5849,9 +5868,9 @@
     const cssScale = scale / ratio;
     if (!fixedVideoFormat()) {
       view.x = bounds.left + boundCenter(view.x - bounds.left, viewWidth, rect.width / cssScale);
-      const scrollsWithPage = fullHeight && (!draftTwo || wholeStudy || rect.height <= viewHeight * cssScale);
+      const scrollsWithPage = fullHeight && (!draftTwo || wholeStudy || fieldTopScrollSpace > 0 || rect.height <= viewHeight * cssScale);
       view.y = scrollsWithPage
-        ? bounds.top + (rect.top - fieldStage.getBoundingClientRect().top + rect.height / 2) / cssScale
+        ? bounds.top + (rect.top - fieldStage.getBoundingClientRect().top + rect.height / 2 - fieldTopScrollSpace) / cssScale
         : bounds.top + boundCenter(view.y - bounds.top, viewHeight, rect.height / cssScale);
       // Shrinking the space below the field keeps its original screen position.
       view.y -= Math.max(0, fieldCenterReferenceHeight - rect.height) / (2 * cssScale);
@@ -9219,7 +9238,7 @@
       lap: cycle?.lap ?? 0,
       routes: [routeChanges, verticalRouteChanges, reversalChanges, bounceChanges, insideBounceChanges].map(changes => [...changes]),
       cameras: [view, coinView].map(({x, y, scale}) => ({x, y, scale})),
-      scrollTop: zen ? null : window.scrollY,
+      scrollTop: zen ? null : window.scrollY - fieldTopScrollSpace,
       phase: {factor: phaseFactor, page: Number(phasePage.value)}
     };
   }
@@ -11250,7 +11269,8 @@
       camera.x += px * shift;
       camera.y += py * shift;
       if (anchorPointer && mainView && !liveFixedStudy() && layoutFieldHeight(box) !== null) {
-        const projectedY = fieldBoard.getBoundingClientRect().top + (pointerRow - box.top) * scaleFor(rect, camera, box);
+        const projectedY = fieldBoard.getBoundingClientRect().top + fieldTopScrollSpace +
+          (pointerRow - box.top) * scaleFor(rect, camera, box);
         window.scrollBy(0, projectedY - (rect.top + rect.height / 2 + py));
       }
       redraw();
@@ -12837,7 +12857,7 @@
       view.scale = limitPixelScale(Math.max(view.scale || 0, 4), view);
       const bounds = projectedBounds();
       if (!liveFixedStudy() && layoutFieldHeight(bounds) !== null) {
-        const top = scrollY + fieldBoard.getBoundingClientRect().top;
+        const top = scrollY + fieldBoard.getBoundingClientRect().top + fieldTopScrollSpace;
         window.scrollTo({top:Math.max(0, top + (view.y - bounds.top) * view.scale / (devicePixelRatio || 1) - innerHeight / 2), behavior:"instant"});
       }
       save(); redraw();

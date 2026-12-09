@@ -54,7 +54,7 @@
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=004"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=386"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=387"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1042,7 +1042,9 @@
       position: absolute; inset-inline: 0; top: 0; width: var(--romb-center-width);
       height: 0; margin-inline: auto; pointer-events: none;
     }
-    main:not(.romb-zen) .romb-full-height > #romb-field-stage { height: var(--field-height); overflow-anchor: none; }
+    main:not(.romb-zen) .romb-full-height > #romb-field-stage {
+      height: calc(var(--field-height) + var(--romb-field-top-scroll-space, 0px)); overflow-anchor: none;
+    }
     main:not(.romb-zen) .romb-full-height > #romb-field-stage:has(#romb-overview:not([hidden])) {
       min-height: calc(var(--romb-overview-height, 0px) + 16px);
     }
@@ -2423,7 +2425,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=238">Инструкция</a>
+      <a href="romb-instruction.html?v=239">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
