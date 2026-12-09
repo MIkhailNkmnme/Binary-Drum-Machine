@@ -1,4 +1,4 @@
-/* Sequence search for the Rhomb Pendulum, v0.018. */
+/* Sequence search for the Rhomb Pendulum, v0.019. */
 (() => {
   "use strict";
 
@@ -77,6 +77,8 @@
   function mount(root, host) {
     const byId = id => root.querySelector("#romb-sequence-" + id);
     const group = byId("controls"), toggle = byId("toggle"), mode = byId("mode");
+    const again = byId("again");
+    const againTitle = again.title;
     const statusFrame = byId("status-frame"), statusState = byId("status-state");
     const statusPercent = byId("status-percent"), statusCount = byId("status-count"), statusError = byId("status-error");
     const statusCountLabel = byId("status-count-label");
@@ -162,6 +164,7 @@
     function sync() {
       toggle.setAttribute("aria-pressed", String(settings.enabled && !eraseRun));
       eraseButton?.setAttribute("aria-pressed", String(eraseRun !== null));
+      again.title = eraseRun || erasures.size ? "Отменить все очистки и восстановить поле на текущем кадре" : againTitle;
       mode.value = settings.mode;
       for (const button of switches) {
         const key = button.dataset.sequenceOption;
@@ -221,7 +224,9 @@
     }
 
     function discardErasuresAfter(atFrame) {
+      if (!erasures.size) return;
       for (const at of erasures.keys()) if (at > atFrame) erasures.delete(at);
+      if (!erasures.size) host.clearErasureOrigin();
     }
 
     function needsErasure(atFrame) {
@@ -320,9 +325,9 @@
         appendHit(hit);
         if (run) {
           discardErasuresAfter(atFrame);
+          host.erasureChanged(atFrame, erasures.size === 0);
           erasures.set(atFrame, hit);
           replayErasure(owner, atFrame);
-          host.erasureChanged(atFrame);
           run.next++;
           break;
         }
@@ -444,9 +449,19 @@
       settings[key] = !settings[key];
       change(key !== "everyFrame");
     });
-    byId("again").addEventListener("click", () => {
+    again.addEventListener("click", () => {
       host.pause();
-      if (!eraseRun) settings.enabled = true;
+      if (eraseRun || erasures.size) {
+        const erased = erasures.size > 0;
+        eraseRun = null;
+        erasures.clear();
+        restart();
+        if (erased) host.undoErasures();
+        host.erasureModeChanged();
+        host.change(false);
+        return;
+      }
+      settings.enabled = true;
       change();
     });
     findings.addEventListener("click", () => {
@@ -480,6 +495,7 @@
       restore(saved) {
         eraseRun = null;
         erasures.clear();
+        host.clearErasureOrigin();
         settings = {...defaults};
         if (saved && typeof saved === "object") {
           for (const key of Object.keys(defaults)) {
@@ -493,7 +509,7 @@
       },
       waitsForFrames,
       altersField: () => eraseRun !== null || erasures.size > 0,
-      resetErasures() { erasures.clear(); restart(1); },
+      resetErasures() { erasures.clear(); host.clearErasureOrigin(); restart(1); },
       discardErasuresAfter, replayErasure, blocksEraseStep,
       blocksStep(source, atFrame, atLap) {
         if (!waitsForFrames()) return false;

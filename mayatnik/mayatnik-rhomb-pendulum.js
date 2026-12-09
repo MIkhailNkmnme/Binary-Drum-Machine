@@ -286,7 +286,7 @@
   const phaseGridButton = byId("romb-phase-grid");
   const phaseRhombsButton = byId("romb-phase-rhombs");
   const phaseRhombBlendButtons = root.querySelectorAll("[data-romb-phase-blend]");
-  let sequenceSearch;
+  let sequenceSearch, erasureOrigin;
   const sequenceInks = new Uint32Array(new Uint8Array([188,140,0,255,255,223,58,255,229,183,22,255,255,245,157,255]).buffer);
   let axisSearch = {minimum:16,kinds:7,directions:7};
   let cornerSourceImage, cornerSourceWords, cornerSourceSamples, reflectedCornerRaster;
@@ -11052,7 +11052,7 @@
       redraw();
     }
   });
-  byId("romb-reset").addEventListener("click", () => fieldWave?.values ? fieldWave.seek(0) : reset());
+  byId("romb-reset").addEventListener("click", () => fieldWave?.values ? fieldWave.seek(0) : reset(undefined, {keepScale:true}));
   byId("romb-copy-rhombs")?.addEventListener("click", () => {
     if (rhombCopiesUnavailable() || recording || liveRecorder?.active) return;
     showRhombCopies = !showRhombCopies;
@@ -11973,8 +11973,10 @@
     currentFrame: () => frame,
     pause: stop,
     erasureModeChanged: configureCycle,
-    erasureChanged(at) {
+    clearErasureOrigin() { erasureOrigin = null; },
+    erasureChanged(at, first) {
       for (const saved of checkpoints.keys()) if (saved >= at) checkpoints.delete(saved);
+      if (first) erasureOrigin = {at, ...captureMotionState(), apexWave, bits:field.val.slice(), width:field.W, height:field.H};
       patternMarks = null;
       patternPainter = null;
       constructionWidthCache = null;
@@ -11982,6 +11984,20 @@
       holeCountPainter?.clear();
       for (const {painter} of emptyFills) painter?.clear();
       invalidateContourRegions();
+    },
+    undoErasures() {
+      const origin = erasureOrigin;
+      erasureOrigin = null;
+      if (!origin) return;
+      for (const saved of checkpoints.keys()) if (saved >= origin.at) checkpoints.delete(saved);
+      if (frame < origin.at) return;
+      const target = frame;
+      areaFillPainter?.clear();
+      patternPainter = null;
+      constructionWidthCache = null;
+      restoreCheckpoint(origin.at, origin);
+      seek(target, 0);
+      finishStepBeforePainting = pending !== 0;
     },
     change(persist = true) {
       if (persist) save();
