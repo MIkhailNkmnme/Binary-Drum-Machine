@@ -501,7 +501,7 @@
   let liveRecorder;
   let liveInsetEnabled = false, liveInsetArea = null, liveCropSelected = 1;
   let field, depth, frame, column, branches, routeWrap;
-  let fieldWave;
+  let fieldWave, wavePaintSource, wavePaintPass, waveApex, replayApexAfterWave = false;
   let apexWave = null, apexPaintInks, initialApexSeeds = null;
   let narrowPassField;
   let fieldResize;
@@ -1672,7 +1672,7 @@
     syncColorPickers();
     patternExcludeTopButton?.setAttribute("aria-pressed", String(options.patternExcludeTop));
     if (patternSkipRowsInput) patternSkipRowsInput.disabled = !options.patternColors || !options.patternExcludeTop;
-    const axesMask = patternAxisMask ?? (frame ? rowAxisGeometry().primary?.kind : null) ?? 2;
+    const axesMask = patternAxisMask ?? (frame ? rowAxisGeometry(fieldWave?.source ?? field).primary?.kind : null) ?? 2;
     for (const button of patternAxisButtons) {
       const active = options.patternColors && (axesMask & Number(button.dataset.rombColorAxis));
       button.setAttribute("aria-pressed", String(Boolean(active)));
@@ -2344,11 +2344,11 @@
       });
       return;
     }
-    apexWave = apexWave.map(advanceApexWave);
+    apexWave = apexWave.map(wave => advanceApexWave(wave));
   }
 
-  function advanceApexWave(wave) {
-    const {W, H, val} = field;
+  function advanceApexWave(wave, source = field) {
+    const {W, H, val} = source;
     const {bit, color, cells, front} = wave;
     if (!cells.size) return wave;
     const next = new Set();
@@ -3948,6 +3948,10 @@
     return displayed < 0 ? displayed + width : displayed >= width ? displayed - width : displayed;
   }
 
+  function paintFrame() {
+    return field === wavePaintSource ? wavePaintPass : frame;
+  }
+
   function largeAreaInk() {
     if (!options.largeAreaFill || !areaFillPainter) return null;
     try {
@@ -3959,7 +3963,7 @@
       const bounds = fieldColumns();
       bounds.axis = horizontalCenter() - bounds.origin;
       bounds.rowOrigin = fieldRowOrigin();
-      const map = areaFillPainter.update(field, frame, bounds, areaFillThreshold, areaFillInks.length, name);
+      const map = areaFillPainter.update(field, paintFrame(), bounds, areaFillThreshold, areaFillInks.length, name);
       return (row, column) => areaFillInks[map.at(row, column) - 1] || 0;
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
@@ -3986,7 +3990,7 @@
       if (holeCountInks?.[0].length !== holeCountLimit) {
         holeCountInks = window.MayatnikRhombAreaFill.holeCountInks(holeCountLimit);
       }
-      const count = holeCountPainter.update(field, frame, bounds, holeCountLimit, cycle?.lap ?? 0);
+      const count = holeCountPainter.update(field, paintFrame(), bounds, holeCountLimit, cycle?.lap ?? 0);
       return (row, col, bit) => holeCountInks[bit]?.[count(row, col) - 1] || 0;
     } catch (error) {
       if (!(error instanceof RangeError) || assemblyFormat || liveRecorder?.active) throw error;
@@ -4004,7 +4008,7 @@
     for (const {key, button, painter} of emptyFills) {
       if (!options[key] || !painter) continue;
       try {
-        layers.push(painter.update(field, frame, bounds, cycle?.lap ?? 0, key === "fillBetweenFour"));
+        layers.push(painter.update(field, paintFrame(), bounds, cycle?.lap ?? 0, key === "fillBetweenFour"));
       } catch (error) {
         if (!(error instanceof RangeError) || assemblyFormat || liveRecorder?.active) throw error;
         options[key] = false;
@@ -4261,9 +4265,8 @@
   }
 
   function paintSquareBits(x, y, scale, w, h, bounds, output, paint) {
-    const {marks, emptyLayers, wave} = paint;
-    const {W, H} = field;
-    const val = wave ?? field.val;
+    const {marks, emptyLayers} = paint;
+    const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const displayWidth = end - start;
     const left = Math.max(0, Math.floor(x + bounds.left * scale));
@@ -4282,10 +4285,6 @@
         const col = sourceColumn(displayed + origin, W);
         const sourceIndex = row * W + col;
         const bit = val[sourceIndex];
-        if (wave) {
-          if (bit >= 0) output[py * w + px] = colorWords[bit];
-          continue;
-        }
         if (bit < 0) {
           paintEmptyFill(output, priority, py * w + px, row, displayed, emptyLayers);
           continue;
@@ -5624,6 +5623,29 @@
     paintFourPendulums(assemblyCanvas, {x, y, scale: displayScale}, ratio, false);
   }
 
+  function paintWaveField(raster, scale, width, height) {
+    const {source, pass, firstRow, endRow} = fieldWave;
+    if (wavePaintSource !== source || wavePaintPass !== pass) {
+      wavePaintSource = source;
+      wavePaintPass = pass;
+      patternMarks = null;
+    }
+    // Use the shared renderer with the current pass, leaving the captured run intact.
+    const savedField = field, savedTop = firstPaintedRow, savedBottom = endPaintedRow, savedApex = apexWave;
+    field = source;
+    firstPaintedRow = firstRow;
+    endPaintedRow = endRow;
+    apexWave = waveApex;
+    try {
+      paintFieldColors(raster, scale, width, height, livePatternMarks(), words, flatSamples);
+    } finally {
+      field = savedField;
+      firstPaintedRow = savedTop;
+      endPaintedRow = savedBottom;
+      apexWave = savedApex;
+    }
+  }
+
   function paintScene() {
     const wave = fieldWave?.values;
     syncRhombCopyButton();
@@ -5695,7 +5717,7 @@
     if (shared && Number.isFinite(shared.scrollTop) && shared.scrollTop >= 0) window.scrollTo(0, shared.scrollTop);
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    renderRhombs = wave || four ? [] : sourceRhombs();
+    renderRhombs = four ? [] : sourceRhombs();
     const viewWidth = bounds.right - bounds.left;
     const viewHeight = bounds.bottom - bounds.top;
     const scale = compare ? 1 : selectedScale;
@@ -5748,9 +5770,7 @@
       positionFieldActions(rect, showActions ? screen : null, printedField);
     }
     if (wave) {
-      words.fill(0);
-      if (options.square) paintSquareBits(raster.x, raster.y, scale, w, h, raster.bounds, words, {wave});
-      else paintFlatBits(raster.x, raster.y, scale, w, h, words, flatSamples, raster.bounds, {wave});
+      paintWaveField(raster, scale, w, h);
       context.putImageData(pixels, 0, 0);
       view.raster = {x, y, scale};
       updateZoomReadout(scale);
@@ -6565,7 +6585,7 @@
     }
     const count = (right - left) * (bottom - top);
     if (right <= left || bottom <= top || count > contourCellBudget) return fallbackShade;
-    const key = [frame, start, end, left, right, top, bottom, origin, diagonal].join("/");
+    const key = [paintFrame(), start, end, left, right, top, bottom, origin, diagonal].join("/");
     if (scratch.region?.field === field && scratch.region.key === key) return scratch.region.shadeAt;
 
     const stride = right - left;
@@ -7500,9 +7520,8 @@
   }
 
   function paintFlatBits(x, y, scale, w, h, output, samples, area, paint) {
-    const {marks, emptyLayers, wave} = paint;
-    const {W, H} = field;
-    const val = wave ?? field.val;
+    const {marks, emptyLayers} = paint;
+    const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const left = Math.max(start, area?.left ?? start), right = Math.min(end, area?.right ?? end);
     const top = Math.max(0, area?.top ?? 0), bottom = Math.min(H, area?.bottom ?? H);
@@ -7538,10 +7557,6 @@
         if (bit < 0 && pairs[px]) {
           displayed++;
           bit = val[sourceRow + ++col];
-        }
-        if (wave) {
-          if (bit >= 0) output[out + px] = colorWords[bit];
-          continue;
         }
         // Keep a thin marked line visible when the field is fitted to the canvas.
         let color = patternColor(marks, patternRow + displayed, displayed - start, sourceRow + col, displayWidth, W);
@@ -12234,7 +12249,7 @@
     areaFillThreshold=settings.areaFillThreshold;areaFillMin.value=areaFillThreshold;
     areaFillPalette.value=settings.areaFillPalette;
     patternPainter=patternMarks=null;areaFillPainter?.clear();colorKey=null;
-    if (options.apexPaint && previousArea !== patternArea.value) replayApexPaint();
+    if (options.apexPaint && previousArea !== patternArea.value) refreshApexPaint();
     syncBitColors();applyPatternSettings();
   }
   colorPreset.addEventListener("change",()=>applyColorPreset(colorPreset.value));
@@ -12305,23 +12320,50 @@
     seek(target, 0);
   }
 
-  function toggleApexPaint(previous) {
-    const active = options.apexPaint && options.apexPaintPrevious === previous;
-    options.apexPaint = !active;
-    options.apexPaintPrevious = !active && previous;
-    if (options.apexPaint) replayApexPaint();
-    else {
+  function seedWaveApex(source, firstCell, inherit = false) {
+    if (!options.apexPaint || firstCell >= source.val.length) return null;
+    if (inherit && apexWave?.length) {
+      const lanes = [];
+      for (const wave of apexWave) {
+        const cells = new Set(), front = new Set();
+        for (const index of wave.cells) {
+          if (source.val[index] !== wave.bit) continue;
+          cells.add(index);
+          if (wave.front.has(index)) front.add(index);
+        }
+        if (cells.size) lanes.push({...wave, cells, front});
+      }
+      if (lanes.length) return lanes;
+    }
+    const seed = new Set([firstCell]);
+    return [{bit:source.val[firstCell], color:0, cells:seed, front:seed}];
+  }
+
+  function refreshApexPaint() {
+    if (fieldWave?.source) {
+      replayApexAfterWave = true;
+      waveApex = seedWaveApex(fieldWave.source, fieldWave.firstCell);
+    } else if (options.apexPaint) {
+      replayApexPaint();
+    } else {
       apexWave = null;
       checkpoints.clear();
       configureCycle();
       updateCheckpointBudget();
     }
+  }
+
+  function toggleApexPaint(previous) {
+    const active = options.apexPaint && options.apexPaintPrevious === previous;
+    options.apexPaint = !active;
+    options.apexPaintPrevious = !active && previous;
+    refreshApexPaint();
     applyPatternSettings();
   }
   apexPaintButton?.addEventListener("click", () => toggleApexPaint(false));
   previousApexPaintButton?.addEventListener("click", () => toggleApexPaint(true));
   patternArea?.addEventListener("change", () => {
-    if (options.apexPaint) replayApexPaint();
+    if (options.apexPaint) refreshApexPaint();
     applyPatternSettings();
   });
   for (const {key, button, painter, opposite} of emptyFills) {
@@ -12372,7 +12414,7 @@
       patternAxisMask = flag;
       options.patternColors = true;
     } else {
-      const enabled = patternAxisMask ?? rowAxisGeometry().primary?.kind ?? 2;
+      const enabled = patternAxisMask ?? rowAxisGeometry(fieldWave?.source ?? field).primary?.kind ?? 2;
       patternAxisMask = enabled ^ flag;
     }
     applyPatternSettings();
@@ -13760,7 +13802,7 @@
         canvas.setAttribute("aria-label", active ? "Битовое поле Аниматрицы" : canvasLabel);
         frameSlider.setAttribute("aria-label", active ? "Проход Аниматрицы" : frameSliderLabel);
         if (active) {
-          const controls = root.querySelectorAll('[data-romb-group]:not([data-romb-group="animatrix"])');
+          const controls = root.querySelectorAll('[data-romb-group]:not([data-romb-group="animatrix"], [data-romb-group="paint"], [data-romb-group="boundaries"])');
           for (const control of controls) {
             if (control.inert) continue;
             control.inert = true;
@@ -13769,7 +13811,16 @@
         } else {
           for (const control of frozen) control.inert = false;
           frozen.clear();
+          waveApex = wavePaintSource = patternMarks = null;
+          if (replayApexAfterWave) {
+            replayApexAfterWave = false;
+            refreshApexPaint();
+          }
         }
+      },
+      paintStep(source, firstCell, rewound) {
+        if (rewound) waveApex = seedWaveApex(source, firstCell, !replayApexAfterWave);
+        else if (waveApex) waveApex = waveApex.map(wave => advanceApexWave(wave, source));
       },
       refresh() { syncTransport(); redraw(); }
     });

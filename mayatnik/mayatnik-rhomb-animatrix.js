@@ -123,7 +123,7 @@
     const starts = [...root.querySelectorAll("[data-romb-wave-start]")];
     const returnButton = get("close");
     const status = get("status");
-    let field, values, mode, firstRow, pass, zeroes, nextAt;
+    let field, source, values, mode, firstCell, firstRow, endRow, pass, zeroes, nextAt;
     let running = false, target = null;
 
     function render() {
@@ -134,17 +134,22 @@
 
     function rewind() {
       values.set(field.val);
-      let first = values.length;
+      firstCell = values.length;
+      let last = -1;
       zeroes = 0;
       for (let i = 0; i < values.length; i++) {
         if (values[i] < 0) continue;
-        if (first === values.length) first = i;
+        if (firstCell === values.length) firstCell = i;
+        last = i;
         if (values[i] !== 0) continue;
         if (mode === "pure") values[i] = 1;
         else zeroes++;
       }
-      firstRow = Math.floor(first / field.W);
+      firstRow = Math.floor(firstCell / field.W);
+      endRow = Math.ceil((last + 1) / field.W);
       pass = 0;
+      source = {W:field.W, H:field.H, val:values};
+      host.paintStep(source, firstCell, true);
     }
 
     function step() {
@@ -154,16 +159,23 @@
       const first = firstRow * W;
       const nextRow = first + W;
       const firstEnd = Math.min(nextRow, values.length);
+      let last = -1;
       zeroes = 0;
       for (let i = first; i < firstEnd; i++) {
-        if (values[i] === 0) zeroes++;
+        const bit = values[i];
+        if (bit >= 0) last = i;
+        if (bit === 0) zeroes++;
       }
       for (let i = nextRow; i < values.length; i++) {
         const above = values[i - W];
         if (above >= 0) values[i] = above === values[i] ? -1 : above;
-        if (values[i] === 0) zeroes++;
+        const bit = values[i];
+        if (bit >= 0) last = i;
+        if (bit === 0) zeroes++;
       }
+      endRow = Math.ceil((last + 1) / W);
       pass++;
+      host.paintStep(source, firstCell, false);
     }
 
     function seek(destination) {
@@ -207,7 +219,7 @@
       running = false;
       target = null;
       const previous = starts.find(button => button.dataset.rombWaveStart === mode);
-      values = field = mode = null;
+      values = field = source = mode = null;
       returnButton.hidden = status.hidden = true;
       for (const button of starts) button.setAttribute("aria-pressed", "false");
       host.setActive(false);
@@ -238,6 +250,8 @@
     window.addEventListener("pagehide", () => { running = false; target = null; });
     return {
       get values() { return values; }, get pass() { return pass; }, get target() { return target; },
+      get source() { return source; }, get firstCell() { return firstCell; },
+      get firstRow() { return firstRow; }, get endRow() { return endRow; },
       get moving() { return running || target !== null; },
       seek, togglePlayback, advance, close
     };
