@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=373"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=374"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2817,6 +2817,8 @@
       </div>
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">
         <div class="romb-group-title" data-icon="◇">Вид</div>
+        <button type="button" id="romb-field-axis-a" class="gz-hx" data-user-label aria-pressed="false" aria-controls="romb-field-axis" hidden
+          title="Заменить вертикальный пунктир осью А между клетками. На нечётном шаге ось сохраняет положение чётного шага"><span class="gz-ic" aria-hidden="true">│</span><span class="gz-nm">Ось А</span></button>
         <div id="romb-phase-layout" class="gz-hx gz-pair gz-split romb-pattern-pair" role="group" aria-label="Четыре выборки 1/2: углы или сетка 2×2">
           <button type="button" id="romb-corner-phases" class="gz-half gz-h0" aria-pressed="false" title="Четыре угловые выборки. Берётся каждый второй пиксель поля, вывод в натуральном масштабе 1/1."><span class="gz-nm">Углы</span></button>
           <button type="button" id="romb-phase-grid" class="gz-half gz-h1" aria-pressed="false" title="Четыре разные выборки 1/2 вместе сеткой 2×2 на всё поле и в видео, без усреднения"><span class="gz-nm">2×2</span></button>

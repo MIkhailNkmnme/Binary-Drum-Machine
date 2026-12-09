@@ -18,6 +18,9 @@
   const fieldStage = byId("romb-field-stage");
   const fieldAxis = draftTwo ? byId("romb-field-axis") : null;
   const fieldAxisPaths = fieldAxis?.querySelectorAll("path");
+  const fieldAxisAButton = fieldAxis ? byId("romb-field-axis-a") : null;
+  let showFieldAxisA = false;
+  let fieldAxisAOffset = null;
   const vertexMeasures = draftTwo ? byId("romb-vertex-measures") : null;
   const vertexRulers = vertexMeasures?.querySelectorAll("g");
   const diagonalRulerTemplate = vertexRulers?.[0]?.cloneNode(true);
@@ -882,6 +885,7 @@
     showBitCenters = draftTwo && saved.showBitCenters === true;
     showBitDigits = !showBitCenters && saved.showBitDigits === true;
     showBitGrid = draftTwo && saved.showBitGrid === true;
+    showFieldAxisA = draftTwo && saved.showFieldAxisA === true;
     showDiagonalFill = saved.showDiagonalFill === true;
     showBitContours = saved.showBitContours === true;
     showContourFill = saved.showContourFill === true;
@@ -934,7 +938,7 @@
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
-      showOverview, showStatistics, showBitDigits, showBitCenters, showBitGrid, showBitContours, showCellContours, showContourFill, showRhombCopies,
+      showOverview, showStatistics, showFieldAxisA, showBitDigits, showBitCenters, showBitGrid, showBitContours, showCellContours, showContourFill, showRhombCopies,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
     };
@@ -1383,6 +1387,7 @@
   function initializeRun() {
     holeCountPainter?.clear();
     apexWave = null;
+    fieldAxisAOffset = 0;
     statisticsState = null;
     for (const {painter} of emptyFills) painter?.clear();
     sequenceSearch?.invalidate();
@@ -1650,6 +1655,7 @@
     }
     overviewButton?.setAttribute("aria-pressed", String(showOverview));
     statisticsButton?.setAttribute("aria-pressed", String(showStatistics));
+    fieldAxisAButton?.setAttribute("aria-pressed", String(showFieldAxisA));
     bitDigitsButton?.setAttribute("aria-pressed", String(showBitDigits));
     bitCentersButton?.setAttribute("aria-pressed", String(showBitCenters));
     bitGridButton?.setAttribute("aria-pressed", String(showBitGrid));
@@ -2594,6 +2600,7 @@
   function advanceFrame() {
     patternMarks = null;
     const previous = field;
+    if (frame % 2 === 0) fieldAxisAOffset = showFieldAxisA ? measureFieldAxisAOffset() : null;
     advancePass();
     sequenceSearch?.replayErasure(field, frame);
     if (field !== previous) patternPainter = null;
@@ -2980,6 +2987,7 @@
     let checkpoint = null;
     for (const [at, saved] of checkpoints) {
       if (at > start && at <= target) {
+        if (showFieldAxisA && at % 2 === 1 && saved.fieldAxisAOffset == null) continue;
         start = at;
         checkpoint = {at, saved};
       }
@@ -2994,6 +3002,8 @@
     invalidateContourRegions();
     const x = (field.W - checkpoint.width) / 2;
     const y = (field.H - checkpoint.height) / 2;
+    fieldAxisAOffset = Number.isSafeInteger(checkpoint.fieldAxisAOffset) && Math.abs(checkpoint.fieldAxisAOffset) <= field.W
+      ? checkpoint.fieldAxisAOffset : null;
     apexWave = options.apexPaint ? offsetApexWave(checkpoint.apexWave ?? null, checkpoint.width, x, y) : null;
     if (x || y) {
       field.val.fill(-1);
@@ -8294,12 +8304,12 @@
   // is back in place before any browser event or animation tick can run.
   function runState() {
     return {field, frame, column, branches, jointPoints, spiral, routeWrap, routeWrapY, routeReverse, routeBounce, routeInsideBounce, bounceContactSide,
-      routeChanges, verticalRouteChanges, reversalChanges, bounceChanges, insideBounceChanges, firstPaintedRow, endPaintedRow, renderRhombs, apexWave};
+      routeChanges, verticalRouteChanges, reversalChanges, bounceChanges, insideBounceChanges, firstPaintedRow, endPaintedRow, renderRhombs, apexWave, fieldAxisAOffset};
   }
 
   function useRun(state) {
     ({field, frame, column, branches, jointPoints, spiral, routeWrap, routeWrapY, routeReverse, routeBounce, routeInsideBounce, bounceContactSide,
-      routeChanges, verticalRouteChanges, reversalChanges, bounceChanges, insideBounceChanges, firstPaintedRow, endPaintedRow, renderRhombs, apexWave} = state);
+      routeChanges, verticalRouteChanges, reversalChanges, bounceChanges, insideBounceChanges, firstPaintedRow, endPaintedRow, renderRhombs, apexWave, fieldAxisAOffset} = state);
   }
 
   function withGifRun(job, action) {
@@ -8696,7 +8706,7 @@
 
   function captureMotionState() {
     return {firstPaintedRow, endPaintedRow, branches: branches.map(item => ({...item})),
-      jointPoints: jointPoints.map(point => ({...point})), spiral: {...spiral}, column, routeWrap, routeWrapY, routeReverse, routeBounce, routeInsideBounce, bounceContactSide};
+      jointPoints: jointPoints.map(point => ({...point})), spiral: {...spiral}, column, routeWrap, routeWrapY, routeReverse, routeBounce, routeInsideBounce, bounceContactSide, fieldAxisAOffset};
   }
 
   function saveReloadScene() {
@@ -10046,21 +10056,32 @@
     return [column, options.square ? (row + (bounds.left + bounds.right) / 2) * Math.SQRT1_2 : row];
   }
 
-  function positionFieldAxes(rect, field, x, y, width, height, scale, bounds) {
-    fieldAxis.toggleAttribute("hidden", !field);
-    if (!field) return;
+  function measureFieldAxisAOffset() {
+    const middleBoundary = Math.floor(field.W / 2);
+    const axis = rowAxisGeometry().primary;
+    return axis ? Math.floor(axis.position) - middleBoundary : 0;
+  }
+
+  function positionFieldAxes(rect, screenField, x, y, width, height, scale, bounds) {
+    fieldAxis.toggleAttribute("hidden", !screenField);
+    if (!screenField) return;
     const dock = play.getBoundingClientRect();
     const top = Math.max(0, rect.top), bottom = Math.min(rect.bottom, innerHeight, dock.width ? dock.top : innerHeight);
     if (bottom <= top) { fieldAxis.setAttribute("hidden", ""); return; }
     const [column, row] = fieldMeasureCenter(bounds);
+    let verticalColumn = column;
+    if (showFieldAxisA) {
+      if (frame % 2 === 0 || fieldAxisAOffset == null) fieldAxisAOffset = measureFieldAxisAOffset();
+      verticalColumn = Math.floor(field.W / 2) + fieldAxisAOffset - fieldColumns().origin;
+    }
     const at = row => rect.left + rect.width / width * (options.square
-      ? x + (row - rect.top) * height / rect.height - y + Math.SQRT2 * column * scale
-      : x + column * scale);
-    const edgeTop = clamp(field.top, top, bottom), edgeBottom = clamp(field.bottom, top, bottom);
+      ? x + (row - rect.top) * height / rect.height - y + Math.SQRT2 * verticalColumn * scale
+      : x + verticalColumn * scale);
+    const edgeTop = clamp(screenField.top, top, bottom), edgeBottom = clamp(screenField.bottom, top, bottom);
     const segment = (from, to) => from < to ? `M${at(from)} ${from}L${at(to)} ${to}` : "";
     const horizon = rect.top + (y + (options.square ? (row - column) * Math.SQRT1_2 : row) * scale) * rect.height / height;
     const left = Math.max(0, rect.left), right = Math.min(rect.right, document.documentElement.clientWidth);
-    const edgeLeft = clamp(field.left, left, right), edgeRight = clamp(field.right, left, right);
+    const edgeLeft = clamp(screenField.left, left, right), edgeRight = clamp(screenField.right, left, right);
     const horizontal = (from, to) => horizon >= top && horizon <= bottom && from < to
       ? `M${from} ${horizon}H${to}` : "";
     const paths = [segment(top, edgeTop) + segment(edgeBottom, bottom), segment(edgeTop, edgeBottom),
@@ -11223,6 +11244,15 @@
     save();
     redraw();
   });
+  if (fieldAxisAButton && mainTab) {
+    fieldAxisAButton.hidden = false;
+    fieldAxisAButton.addEventListener("click", () => {
+      showFieldAxisA = !showFieldAxisA;
+      syncEdgeButtons();
+      save();
+      redraw();
+    });
+  }
   function updateContourView() {
     if (!showCellContours && !showContourFill && !showDiagonalFill) contourScratch = [{}, {}];
     syncEdgeButtons();
