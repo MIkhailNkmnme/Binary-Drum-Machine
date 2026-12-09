@@ -45,6 +45,13 @@ def join(work, name, segment, codec, dimensions, ffmpeg, ffprobe):
         inspect_file(temporary, codec, dimensions, 4096, ffprobe)
         temporary.rename(target)
     video = inspect_file(target, codec, dimensions, 4096, ffprobe)
+    timestamps = json.loads(subprocess.check_output([
+        ffprobe, "-v", "error", "-select_streams", "v:0", "-show_packets",
+        "-show_entries", "packet=pts,duration", "-of", "json", str(target)
+    ]))["packets"]
+    timing = sorted((int(packet["pts"]), int(packet["duration"])) for packet in timestamps)
+    if video["time_base"] != "1/1024" or timing != [(i * 225, 225) for i in range(4096)]:
+        raise RuntimeError(f"Frame timestamps differ from the exact sequence in {target.name}")
     with target.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     return {"file": target.name, "bytes": target.stat().st_size, "sha256": digest,
