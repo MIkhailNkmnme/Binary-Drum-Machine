@@ -236,10 +236,11 @@
   }
   const strobeBitsButton = byId("romb-strobe-bits"), strobePaintButton = byId("romb-strobe-paint");
   const strobeFrameButtons = root.querySelectorAll("[data-strobe-frame]");
+  const strobeScopeButtons = root.querySelectorAll("[data-strobe-scope]");
   const strobeNumeratorInput = byId("romb-strobe-numerator"), strobeDenominatorInput = byId("romb-strobe-denominator");
   let strobeBits = false, strobePaint = false, strobeAuto = true, strobeRendering = false;
   let strobeNumerator = 1, strobeDenominator = 1;
-  let strobeFrameMode = "off", strobeFrameRaster;
+  let strobeFrameMode = "off", strobeScope = "frame", strobeFrameRaster;
   let strobeAutoButton, strobeManualButton;
   const strobe = {phase:0, progress:0, lastTime:0, frame:null, inverted:false, manual:false};
   const vertexOverlay = byId("romb-vertex-overlay");
@@ -793,6 +794,7 @@
     strobeNumerator = validStrobePart(saved.strobeNumerator) ? saved.strobeNumerator : 1;
     strobeDenominator = validStrobePart(saved.strobeDenominator) ? saved.strobeDenominator : 1;
     strobeFrameMode = draftTwo && mainTab && ["odd", "even"].includes(saved.strobeFrameMode) ? saved.strobeFrameMode : "off";
+    strobeScope = draftTwo && mainTab && saved.strobeScope === "meeting" ? "meeting" : "frame";
     resetStrobe();
     // Older scenes may contain only the retired fractal-specific switches.
     showVertexFlash = (saved.showVertexFlash ?? saved.fractalFlash) === true;
@@ -962,7 +964,7 @@
       alternateRowColors, alternateFractalTiers, fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, sideAssemblyColumn, showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
-      strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator, strobeFrameMode,
+      strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator, strobeFrameMode, strobeScope,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
       halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.capture(),
@@ -1743,6 +1745,7 @@
     strobeBitsButton?.setAttribute("aria-pressed", String(strobeBits));
     strobePaintButton?.setAttribute("aria-pressed", String(strobePaint));
     for (const button of strobeFrameButtons) button.setAttribute("aria-pressed", String(strobeFrameMode === button.dataset.strobeFrame));
+    for (const button of strobeScopeButtons) button.setAttribute("aria-pressed", String(strobeScope === button.dataset.strobeScope));
     const hasStrobeChannel = strobeBits || strobePaint;
     strobeAutoButton?.setAttribute("aria-pressed", String(strobeAuto && hasStrobeChannel));
     if (strobeManualButton) {
@@ -3446,8 +3449,10 @@
     const savedStrobe=strobeRendering;
     let rectangles;
     try {
-      strobeRendering=strobeFrameApplies() || (strobeActive() && strobe.inverted);
-      paintFieldColors(fieldRaster(geometry.x,geometry.y,1,area),1,width,height,marks,preview.words,preview.samples);
+      strobeRendering=strobeActive() && strobe.inverted;
+      const raster = fieldRaster(geometry.x,geometry.y,1,area);
+      paintFieldColors(raster,1,width,height,marks,preview.words,preview.samples);
+      paintScopedStrobe(raster, geometry.x, geometry.y, 1, width, height, marks, preview.words);
       let source=preview.words;
       if (!fullLayout) {
         preview.sourceWords ??= new Uint32Array(preview.words.length);
@@ -5220,11 +5225,11 @@
     return result.active;
   }
 
-  function clipCenterPolygon(points, a, b) {
+  function clipCenterPolygon(points, a, b, offset = 0) {
     const clipped = [];
     for (let i = 0; i < points.length; i++) {
       const [x, y] = points[i], [previousX, previousY] = points[(i + points.length - 1) % points.length];
-      const to = a * x + b * y, from = a * previousX + b * previousY;
+      const to = a * x + b * y + offset, from = a * previousX + b * previousY + offset;
       if ((from < 0) !== (to < 0)) {
         const fraction = from / (from - to);
         clipped.push([previousX + (x - previousX) * fraction, previousY + (y - previousY) * fraction]);
@@ -5780,7 +5785,7 @@
         paintFourPendulumsPreview(ratio, scale);
       } else if (isolated === "square") {
         paintFieldColors(raster, scale, w, h, marks, words, flatSamples);
-        paintStrobeFrame(raster, x, y, scale, w, h, marks);
+        paintScopedStrobe(raster, x, y, scale, w, h, marks);
         if (!fillOnly && (showBitDigits || showBitCenters) && scale >= digitMinScale) paintFieldBitMarks(raster, scale);
         context.putImageData(pixels, 0, 0);
         if (!fillOnly) paintBitCenterGrid(context, raster, scale);
@@ -5799,7 +5804,7 @@
       return;
     }
     paintFieldColors(raster, scale, w, h, marks, words, flatSamples);
-    paintStrobeFrame(raster, x, y, scale, w, h, marks);
+    paintScopedStrobe(raster, x, y, scale, w, h, marks);
     if (compare && !hubScene && (averagePanel?.open || phasePanel?.open)) {
       paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
     }
@@ -6023,12 +6028,72 @@
     return (strobeBits || strobePaint) && (mode === "odd" ? frame % 2 === 1 : mode === "even" && frame % 2 === 0);
   }
 
-  function paintStrobeFrame(raster, x, y, scale, width, height, marks) {
-    if (!view.gifCrop.enabled || !strobeFrameApplies()) return;
-    const area = gifCropArea(view, canvas);
+  function projectedStrobePolygons(scope, x, y, scale) {
+    if (!frame) return [];
+    const meeting = scope === "meeting", shapes = vertexFieldShapes(meeting);
+    const outlines = meeting ? meetingPointWedges(shapes).map(wedge => wedge.points)
+      : shapes.map(shape => vertexCellOutline(shape.points));
+    const {W, H} = field;
+    const {start, end, origin} = fieldColumns();
+    const rowOrigin = fieldRowOrigin();
+    const projected = [];
+    for (const offset of [-W, 0, W]) {
+      const left = Math.max(start, offset - origin), right = Math.min(end, offset - origin + W);
+      if (right <= left) continue;
+      for (const points of outlines) {
+        let polygon = points.map(([col, row]) => [col + offset, row]);
+        polygon = clipCenterPolygon(polygon, 1, 0, -left);
+        polygon = clipCenterPolygon(polygon, -1, 0, right);
+        polygon = clipCenterPolygon(polygon, 0, 1, rowOrigin);
+        polygon = clipCenterPolygon(polygon, 0, -1, H - rowOrigin);
+        if (polygon.length < 3) continue;
+        projected.push(polygon.map(([col, row]) => options.square
+          ? [x + (col + row) * Math.SQRT1_2 * scale, y + (row - col) * Math.SQRT1_2 * scale]
+          : [x + col * scale, y + row * scale]));
+      }
+    }
+    return projected;
+  }
+
+  function copyStrobePolygons(target, patch, stride, left, top, width, height, polygons) {
+    for (const polygon of polygons) {
+      const byRow = Array(height);
+      for (let i = 0; i < polygon.length; i++) {
+        const [ax, ay] = polygon[i], [bx, by] = polygon[(i + 1) % polygon.length];
+        if (ay === by) continue;
+        const start = Math.max(top, Math.ceil(Math.min(ay, by) - 0.5));
+        const end = Math.min(top + height, Math.ceil(Math.max(ay, by) - 0.5));
+        for (let row = start; row < end; row++) {
+          const crossings = byRow[row - top] ??= [];
+          crossings.push(ax + (bx - ax) * (row + 0.5 - ay) / (by - ay));
+        }
+      }
+      for (let local = 0; local < height; local++) {
+        const crossings = byRow[local];
+        if (!crossings) continue;
+        crossings.sort((a, b) => a - b);
+        const source = local * width - left;
+        for (let i = 1; i < crossings.length; i += 2) {
+          const from = Math.max(left, Math.ceil(crossings[i - 1] - 0.5));
+          const to = Math.min(left + width, Math.ceil(crossings[i] - 0.5));
+          if (from < to) target.set(patch.subarray(source + from, source + to), (top + local) * stride + from);
+        }
+      }
+    }
+  }
+
+  function paintScopedStrobe(raster, x, y, scale, width, height, marks, target = words) {
+    if (!strobeFrameApplies()) return;
+    const polygons = projectedStrobePolygons(strobeScope, x, y, scale);
+    if (!polygons.length) return;
     const edge = (position, size) => clamp(Math.ceil(position - 0.5), 0, size);
-    const left = edge(x + area.left * scale, width), right = edge(x + area.right * scale, width);
-    const top = edge(y + area.top * scale, height), bottom = edge(y + area.bottom * scale, height);
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const polygon of polygons) for (const [col, row] of polygon) {
+      minX = Math.min(minX, col); maxX = Math.max(maxX, col);
+      minY = Math.min(minY, row); maxY = Math.max(maxY, row);
+    }
+    const left = edge(minX, width), right = edge(maxX, width);
+    const top = edge(minY, height), bottom = edge(maxY, height);
     const w = right - left, h = bottom - top;
     if (!w || !h) return;
     if (strobeFrameRaster?.words.length !== w * h || strobeFrameRaster?.samples.columns.length !== w) {
@@ -6040,9 +6105,7 @@
       strobeRendering = true;
       paintFieldColors({...raster, x:raster.x - left, y:raster.y - top}, scale, w, h, marks, patch.words, patch.samples);
     } finally {strobeRendering = originalPhase;}
-    for (let row = 0; row < h; row++) {
-      words.set(patch.words.subarray(row * w, (row + 1) * w), (top + row) * width + left);
-    }
+    copyStrobePolygons(target, patch.words, width, left, top, w, h, polygons);
   }
 
   function strobeOnPause() {
@@ -6249,6 +6312,39 @@
     return leftSide.concat(rightSide.reverse());
   }
 
+  function normalizeVertexShape(points) {
+    const {origin} = fieldColumns(), rowOrigin = fieldRowOrigin();
+    return points.map(([col, row]) => [col - origin, row - rowOrigin]);
+  }
+
+  function rhombVertexShape(point, index) {
+    const center = horizontalCenter();
+    return {
+      points:normalizeVertexShape(outlinePolygon(point)),
+      half:point.half || (upperTriangleOnly() ? "upper" : null),
+      side:point.center === center ? (index + frame) % 2 : Number(point.center > center)
+    };
+  }
+
+  function vertexFieldShapes(all = false) {
+    if (!fractalActive()) return sourceRhombs(all).map(rhombVertexShape);
+    const layout = fractalLayout(), {positions, height, gaps} = layout;
+    const shapes = [];
+    if (options.fractalUpper) {
+      for (let i = 0; i < positions.length; i += 2) {
+        if (!positions[i + 1]) continue;
+        const points = normalizeVertexShape(fractalPassPolygon(fractalTileCenter(layout, i), positions[i + 1], height));
+        shapes.push({points, half:"upper", side:Number(positions[i] > depth - 1)});
+      }
+    }
+    for (const gap of gaps) {
+      const points = normalizeVertexShape(fractalGapPolygon(gap, frame - 1));
+      const moved = frame === 1 || fractalLowerSteps(frame - 1) !== fractalLowerSteps(frame - 2);
+      shapes.push({points, half:"lower", side:Number(gap.center >= depth - 1), flash:moved});
+    }
+    return shapes;
+  }
+
   function paintVertexFlash(camera, rect) {
     if (!vertexOverlay || (!showVertexFlash && !showVertexOutline && !showVertexMeetingPoints) || assemblyFormat || hubTriangleFeed) {
       clearVertexFlash();
@@ -6263,38 +6359,15 @@
     const outline = showVertexOutline && vertexOutlineFrame !== frame;
     const meeting = showVertexMeetingPoints && vertexMeetingFrame !== frame;
     if (!pending && frame && (flash || outline || meeting)) {
-      const origin = fieldColumns().origin, rowOrigin = fieldRowOrigin();
-      const normalize = points => points.map(([col, row]) => [col - origin, row - rowOrigin]);
-      const outlineShape = (point, index) => ({
-        points:normalize(outlinePolygon(point)),
-        half:point.half || (upperTriangleOnly() ? "upper" : null),
-        side:point.center === horizontalCenter() ? (index + frame) % 2 : Number(point.center > horizontalCenter())
-      });
       const fractal = fractalActive();
-      let shapes;
-      if (fractal) {
-        const layout = fractalLayout(), {positions, height, gaps} = layout;
-        shapes = [];
-        if (options.fractalUpper) {
-          for (let i = 0; i < positions.length; i += 2) {
-            if (!positions[i + 1]) continue;
-            const points = normalize(fractalPassPolygon(fractalTileCenter(layout, i), positions[i + 1], height));
-            shapes.push({points, half:"upper", side:Number(positions[i] > depth - 1)});
-          }
-        }
-        for (const gap of gaps) {
-          const points = normalize(fractalGapPolygon(gap, frame - 1));
-          const moved = frame === 1 || fractalLowerSteps(frame - 1) !== fractalLowerSteps(frame - 2);
-          shapes.push({points, half:"lower", side:Number(gap.center >= depth - 1), flash:moved});
-        }
-      } else shapes = sourceRhombs(false).map(outlineShape);
+      const shapes = vertexFieldShapes();
       if (vertexMeasures && (showVertexFlash || showVertexOutline)) {
         measuredVertexBounds = shapes.map(vertexShapeBounds).filter(Boolean);
-        previousVertexBounds = fractal ? [] : sourceRhombs(false, true).map(outlineShape).map(vertexShapeBounds).filter(Boolean);
+        previousVertexBounds = fractal ? [] : sourceRhombs(false, true).map(rhombVertexShape).map(vertexShapeBounds).filter(Boolean);
       }
       if (meeting) {
         vertexMeetingFrame = frame;
-        vertexMeetingShapes = meetingPointWedges(fractal ? shapes : sourceRhombs().map(outlineShape));
+        vertexMeetingShapes = meetingPointWedges(fractal ? shapes : vertexFieldShapes(true));
       }
       if (draftTwo && (outline || flash)) {
         for (const shape of shapes) shape.cellOutline = vertexCellOutline(shape.points);
@@ -8839,11 +8912,18 @@
   }
 
   function exportFramePixels(job) {
-    if (!job.frameStrobe || !strobeFrameApplies(job.frameStrobe)) return paintExportPixels(job);
+    if (!job.frameStrobe || !strobeFrameApplies(job.frameStrobe.mode)) return paintExportPixels(job);
+    const polygons = projectedStrobePolygons(job.frameStrobe.scope, job.x, job.y, job.scale);
+    const base = paintExportPixels(job);
+    if (!polygons.length) return base;
     const previous = strobeRendering;
     try {
       strobeRendering = true;
-      return paintExportPixels(job);
+      const inverted = paintExportPixels(job);
+      copyStrobePolygons(new Uint32Array(base.buffer, base.byteOffset, base.byteLength / 4),
+        new Uint32Array(inverted.buffer, inverted.byteOffset, inverted.byteLength / 4),
+        job.width, 0, 0, job.width, job.height, polygons);
+      return base;
     } finally {strobeRendering = previous;}
   }
 
@@ -9779,7 +9859,8 @@
       width, height, video,
       background: overviewBackground, styles: getComputedStyle(root)
     } : null;
-    const frameStrobe = video && cropped && !coin ? strobeFrameMode : null;
+    const frameStrobe = video && !coin && strobeFrameMode !== "off"
+      ? {mode:strobeFrameMode, scope:strobeScope} : null;
     const job = {...geometry, overview, status, nextUpdate:0, video, videoInset:plan.insetGeometry, frameStrobe,
       watermark:plan.watermark, videoSignature:video && plan.lossless === true && plan.videoSignature === true};
     const {stride, frameDelay, minimumVideoDuration} = timing;
@@ -11703,22 +11784,24 @@
     strobePaint = !strobePaint;
     changeStrobeChannels(wasOff);
   });
-  if (draftTwo && mainTab) for (const button of strobeFrameButtons) {
-    button.addEventListener("click", () => {
+  function setScopedStrobe(mode) {
+    strobeFrameMode = mode;
+    strobeAuto = false;
+    resetStrobe();
+    if (mode !== "off" && !strobeBits && !strobePaint) strobeBits = true;
+    syncEdgeButtons();
+    save();
+    redraw();
+  }
+
+  if (draftTwo && mainTab) {
+    for (const button of strobeFrameButtons) button.addEventListener("click", () => {
       const mode = button.dataset.strobeFrame;
-      strobeFrameMode = strobeFrameMode === mode ? "off" : mode;
-      strobeAuto = false;
-      resetStrobe();
-      if (strobeFrameMode !== "off") {
-        if (!strobeBits && !strobePaint) strobeBits = true;
-        if (!view.gifCrop.enabled && !liveRecorder?.active) {
-          toggleGifCrop(view, canvas);
-          return;
-        }
-      }
-      syncEdgeButtons();
-      save();
-      redraw();
+      setScopedStrobe(strobeFrameMode === mode ? "off" : mode);
+    });
+    for (const button of strobeScopeButtons) button.addEventListener("click", () => {
+      strobeScope = button.dataset.strobeScope;
+      setScopedStrobe(strobeFrameMode === "off" ? "odd" : strobeFrameMode);
     });
   }
   for (const input of [strobeNumeratorInput, strobeDenominatorInput]) {
@@ -13101,6 +13184,10 @@
     strobeManualButton = button("ϟ", "Вручную сменить фазу выбранных каналов стробоскопа", () => {
       if (strobeBits || strobePaint) setMode(false, !(strobeAuto ? strobe.inverted : strobe.manual));
     });
+    strobeAutoButton = button("Авто", "Включить или выключить автоматический стробоскоп", () => {
+      setMode(!(strobeAuto && (strobeBits || strobePaint)));
+    });
+    strobeAutoButton.classList.add("romb-strobe-auto");
 
     const channels = byId("romb-strobe-invert");
     channels.className = "romb-strobe-channels";
@@ -13115,7 +13202,7 @@
       frameControls.hidden = !mainTab;
       optionsPanel.append(frameControls, channels);
       menu.append(strobeManualButton, optionsPanel);
-      strobeManualButton.title = "Каналы стробоскопа и чётность для рамки. Нажатие вручную меняет фазу";
+      strobeManualButton.title = "Каналы, области и чётность стробоскопа. Нажатие вручную меняет фазу";
       strobeManualButton.setAttribute("aria-label", strobeManualButton.title);
       strobeManualButton.setAttribute("aria-controls", "romb-field romb-strobe-invert romb-strobe-frame");
       strobeManualButton.addEventListener("pointerdown", event => {
@@ -13126,11 +13213,8 @@
       }, {capture:true, passive:true});
       frequency.classList.add("romb-strobe-frequency-manual");
       frequency.querySelector(".romb-strobe-divider").replaceWith(menu);
-      controls.append(frequency);
+      controls.append(frequency, strobeAutoButton);
     } else {
-      strobeAutoButton = button("Авто", "Включить или выключить автоматический стробоскоп", () => {
-        setMode(!(strobeAuto && (strobeBits || strobePaint)));
-      });
       const automatic = document.createElement("div");
       automatic.className = "romb-strobe-auto-block";
       automatic.append(frequency, channels, strobeAutoButton);

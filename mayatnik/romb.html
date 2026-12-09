@@ -54,7 +54,7 @@
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=379"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=380"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1893,7 +1893,8 @@
       content:""; position:absolute; inset:4px 0; z-index:-1; pointer-events:none; background:#101820;
       clip-path:polygon(0 50%, 22px 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 22px 100%);
     }
-    :is(.romb-strobe-auto-block, .romb-strobe-channels) button.romb-transport-diamond { font-size:10px; }
+    :is(.romb-strobe-auto-block, .romb-strobe-channels) button.romb-transport-diamond,
+    .romb-strobe-shortcuts .romb-strobe-auto { font-size:10px; }
     .romb-strobe-shortcuts button[aria-pressed="true"]::after { inset:4px; }
     .romb-strobe-shortcuts button:active::before { background:var(--cyan); }
     .romb-strobe-shortcuts button:active::after { inset:5px; }
@@ -2838,13 +2839,18 @@
           <button type="button" class="gz-half gz-h1" id="romb-strobe-paint" aria-pressed="false" aria-controls="romb-field"
             title="Включить или выключить стробоскоп для раскраски, заливок и цветных контуров" aria-label="Стробоскоп для раскраски"><span class="gz-nm">Цвет</span></button>
         </div>
-        <div id="romb-strobe-frame" role="group" aria-label="Стробоскоп только в рамке" hidden>
-          <span>В рамке</span>
+        <div id="romb-strobe-frame" role="group" aria-label="Область и чётность стробоскопа" hidden>
+          <div class="gz-hx gz-pair gz-split" role="group" aria-label="Область стробоскопа">
+            <button type="button" class="gz-half gz-h0" data-strobe-scope="frame" aria-pressed="true"
+              title="Инвертировать только биты внутри рамок вспышек"><span>Рамки</span></button>
+            <button type="button" class="gz-half gz-h1" data-strobe-scope="meeting" aria-pressed="false"
+              title="Инвертировать только клинья между внутренними краями фигур до точек встречи"><span>Встречи</span></button>
+          </div>
           <div class="gz-hx gz-pair gz-split">
             <button type="button" class="gz-half gz-h0" data-strobe-frame="odd" aria-pressed="false" aria-controls="romb-field"
-              title="Инверсия только в рамке на нечётных кадрах. Повторное нажатие выключает этот режим."><span>Нечёт</span></button>
+              title="Инверсия в выбранной области на нечётных кадрах. Повторное нажатие выключает этот режим."><span>Нечёт</span></button>
             <button type="button" class="gz-half gz-h1" data-strobe-frame="even" aria-pressed="false" aria-controls="romb-field"
-              title="Инверсия только в рамке на чётных кадрах. Повторное нажатие выключает этот режим."><span>Чёт</span></button>
+              title="Инверсия в выбранной области на чётных кадрах. Повторное нажатие выключает этот режим."><span>Чёт</span></button>
           </div>
         </div>
         <div id="romb-strobe-frequency" class="romb-transport-diamond romb-strobe-frequency" role="group" aria-label="Частота стробоскопа: число смен на заданное число кадров">
