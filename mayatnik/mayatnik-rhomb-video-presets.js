@@ -1,4 +1,4 @@
-// Ромбовый Маятник · видеозаготовки v0.004 · 2026-12-07
+// Ромбовый Маятник · видеозаготовки v0.005 · 2026-12-09
 // Источники, адаптации и исключения: tools/mayatnik-journal/romb-video-presets.md
 // Только данные. Применение выполняет текущий движок; камеры не сохраняются.
 window.MayatnikRhombVideoPresets = [
@@ -8111,5 +8111,294 @@ window.MayatnikRhombVideoPresets = [
     },
     "videoUrl": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-contact-4096/step-4.mp4",
     "shortName": "4096 · шаг 4"
+  },
+  {
+    "id": "holes-xor-512",
+    "name": "Дырки в треугольнике · XOR 512",
+    "description": "Треугольный маятник с раскраской по числу дырок. Начальный кадр 236, диапазон GIF 1–2048.",
+    "source": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/tools/mayatnik-journal/romb-holes-gif-2048/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 512,
+        "factor": 1.5,
+        "step": 1,
+        "speed": 68,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "apart",
+          "y": "together"
+        },
+        "horizontalMotion": "pendulum",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "adjustment": -1
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "adjustment": 0
+        },
+        "widthSubtractOne": true,
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "pendulum",
+          "y": "pendulum"
+        },
+        "combination": "overlay",
+        "flipSecond": false,
+        "patternArea": "corners",
+        "patternPalette": [
+          "#903c3c",
+          "#111814"
+        ],
+        "patternAxisMask": 3,
+        "patternThirdMode": true,
+        "patternFourthMode": true,
+        "patternAxisColor": "#204508",
+        "patternFourthColor": "#b5a09e",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 7,
+          "directions": 7
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "all",
+          "inverse": false,
+          "reverse": false,
+          "half": false,
+          "rowReverseMask": false,
+          "unmasked": true,
+          "mask01": false,
+          "mask10": false,
+          "skipFirstBit": true,
+          "skipSpaces": false,
+          "dense": false,
+          "everyFrame": false,
+          "rows": null
+        },
+        "adjacentFillColor": "#094b8a",
+        "apexPaintColor": "#ff0000",
+        "apexPaintColorSecond": "#00bfff",
+        "bitPalette": [
+          "#e1f2ec",
+          "#21627e"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 16,
+        "areaFillPalette": "mono",
+        "holeCountLimit": 3,
+        "transitionPalette": [
+          "#ff0000",
+          "#111814"
+        ],
+        "patternSkipRows": 2,
+        "transitionLevels": 3,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": false,
+        "showVertexMeetingPoints": false,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "off",
+        "fractalMirrorRule": "copy",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": true,
+        "strobePaint": true,
+        "strobeAuto": false,
+        "strobeNumerator": 1,
+        "strobeDenominator": 1,
+        "strobeFrameMode": "off",
+        "strobeScope": "frame",
+        "combinedVertexRoute": "cwRhomb",
+        "triangleBeforeClockwiseRhomb": null,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "samplePhaseFactor": 0,
+        "halfPhaseLayout": "column",
+        "freePhaseBlend": "xor",
+        "freePhasePositions": null,
+        "showOverview": true,
+        "showStatistics": false,
+        "showFieldAxisA": false,
+        "showBitDigits": false,
+        "showBitCenters": true,
+        "showBitGrid": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "showRhombCopies": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          1,
+          2048
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": {
+            "left": 768,
+            "top": 250,
+            "right": 1535,
+            "bottom": 512
+          },
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "colorHoleCounts": true,
+        "fillHoles": false,
+        "fillBetween": false,
+        "fillBetweenFour": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": true,
+        "apexPaint": false,
+        "apexPaintPrevious": false,
+        "searchAxes": false,
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerRhombBlend": "xor",
+        "cornerTipsDown": false,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": true,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "reflectedLowerInverse": false,
+        "middleRowMode": "single",
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": true,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false
+      },
+      "frame": 236,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "direct",
+      "sourceFiles": [
+        {
+          "path": "tools/mayatnik-journal/romb-holes-gif-2048/scene.json",
+          "sha256": "d3936bd10d2af6d85fea49ac61f95d95b03e79c9adc95d6c91ff98e7d7e05b7e"
+        }
+      ],
+      "overrides": {
+        "gifRange": [
+          1,
+          2048
+        ],
+        "gifFullCycle": false
+      }
+    },
+    "shortName": "Дырки · 512"
   }
 ];
