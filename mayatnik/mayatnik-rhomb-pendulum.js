@@ -6960,10 +6960,11 @@
     positionStatisticsPanel();
     const lap = cycle?.lap ?? 0;
     const strobePhase = strobeRendering && (strobePaint || strobeBits);
+    const swapBitCounts = draftTwo && !strobeAuto && strobeRendering && strobeBits;
     if (statisticsState?.field === field && statisticsState.frame === frame && statisticsState.lap === lap &&
         statisticsState.revision === statisticsPaintRevision && statisticsState.strobePhase === strobePhase &&
-        statisticsState.palette === colorKey) return;
-    statisticsState = {field, frame, lap, revision:statisticsPaintRevision, strobePhase, palette:colorKey};
+        statisticsState.swapBitCounts === swapBitCounts && statisticsState.palette === colorKey) return;
+    statisticsState = {field, frame, lap, revision:statisticsPaintRevision, strobePhase, swapBitCounts, palette:colorKey};
     const {W, H, val} = field;
     const footprint = statisticsContourRows();
     const paint = selectedAssembly !== "four" && (options.apexPaint || options.colorHoleCounts || options.markRepeats ||
@@ -7021,7 +7022,8 @@
     const share = count => format(count) + (total ? " · " + bitShareFormat.format(count / total) : "");
     const dimensions = (width, height) => format(width) + " × " + format(height);
     const values = {
-      zero: share(zero), one: share(one), painted: share(painted), empty: format(cells - total),
+      zero: share(swapBitCounts ? one : zero), one: share(swapBitCounts ? zero : one),
+      painted: share(painted), empty: format(cells - total),
       contour: dimensions(cells ? fieldRight - fieldLeft + 1 : 0, footprint.size),
       filled: total ? dimensions(right - left + 1, bottom - top + 1) : "—",
       span: !total ? "—" : shortest === longest ? format(longest) : format(shortest) + "–" + format(longest)
