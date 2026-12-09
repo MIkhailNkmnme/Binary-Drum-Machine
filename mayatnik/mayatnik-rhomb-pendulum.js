@@ -380,6 +380,7 @@
   const storageKey = draftTwo ? "zerk_mayatnik_rhomb_draft_two" : hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
   const reloadKey = draftTwo ? "zerk_mayatnik_rhomb_draft_two_reload" : "zerk_mayatnik_rhomb_reload";
   const mainTab = pairwiseLowerByDefault && window.parent === window && !assemblyFormat;
+  const hasFieldAxisA = Boolean(fieldAxisAButton && mainTab);
   const separateHalfPhases = draftTwo && mainTab;
   const frameLibraryControls = byId("romb-frame-library-controls");
   const hasFrameLibrary = frameLibraryControls && (mainTab || (hubScene && !hubTriangleFeed)) &&
@@ -2656,7 +2657,7 @@
   function advanceFrame() {
     patternMarks = null;
     const previous = field;
-    if (frame % 2 === 0) fieldAxisAOffset = showFieldAxisA ? measureFieldAxisAOffset() : null;
+    if (hasFieldAxisA && frame % 2 === 0) fieldAxisAOffset = measureFieldAxisAOffset();
     advancePass();
     sequenceSearch?.replayErasure(field, frame);
     if (field !== previous) patternPainter = null;
@@ -3043,7 +3044,7 @@
     let checkpoint = null;
     for (const [at, saved] of checkpoints) {
       if (at > start && at <= target) {
-        if (showFieldAxisA && at % 2 === 1 && saved.fieldAxisAOffset == null) continue;
+        if (hasFieldAxisA && at % 2 === 1 && saved.fieldAxisAOffset == null) continue;
         start = at;
         checkpoint = {at, saved};
       }
@@ -5767,7 +5768,8 @@
     if (!fillOnly && (showBitDigits || showBitCenters) && scale >= digitMinScale) paintFieldBitMarks(raster, scale);
     context.putImageData(pixels, 0, 0);
     if (!fillOnly) {
-      paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
+      const axisAVisible = showFieldAxisA && fieldAxis && !fieldAxis.hidden;
+      paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles, patternPainter, !axisAVisible);
       if (!wholePair && !wholeStudy && !rhombLayout) paintBitCenterGrid(context, raster, scale);
     }
     triangleViewport = {x, y, scale, width: w, height: h};
@@ -7291,7 +7293,7 @@
     updateStatisticsColors(colors);
   }
 
-  function paintFieldGuides(context, x, y, scale, ratio, styles, painter = patternPainter) {
+  function paintFieldGuides(context, x, y, scale, ratio, styles, painter = patternPainter, showRowGuides = true) {
     if (rhombCopiesActive()) {
       paintRhombCopyGuides(context, x, y, scale);
       return;
@@ -7317,7 +7319,7 @@
       }
       context.stroke();context.restore();
     }
-    if (frame) {
+    if (frame && showRowGuides) {
       const guideAxes = options.patternColors ? painter?.guideAxes : null;
       const axisPositions = guideAxes?.length ? guideAxes : [rowAxisGeometry().primary?.position];
       for (const [index, position] of axisPositions.entries()) {
@@ -10204,6 +10206,7 @@
   }
 
   function measureFieldAxisAOffset() {
+    if (!frame) return 0;
     const middleBoundary = Math.floor(field.W / 2);
     const axis = rowAxisGeometry().primary;
     return axis ? Math.floor(axis.position) - middleBoundary : 0;
@@ -10218,8 +10221,8 @@
     const [column, row] = fieldMeasureCenter(bounds);
     let verticalColumn = column;
     if (showFieldAxisA) {
-      if (frame % 2 === 0 || fieldAxisAOffset == null) fieldAxisAOffset = measureFieldAxisAOffset();
-      verticalColumn = Math.floor(field.W / 2) + fieldAxisAOffset - fieldColumns().origin;
+      const offset = frame % 2 === 0 ? measureFieldAxisAOffset() : (fieldAxisAOffset ??= measureFieldAxisAOffset());
+      verticalColumn = Math.floor(field.W / 2) + offset - fieldColumns().origin;
     }
     const at = row => rect.left + rect.width / width * (options.square
       ? x + (row - rect.top) * height / rect.height - y + Math.SQRT2 * verticalColumn * scale
@@ -11413,7 +11416,7 @@
     save();
     redraw();
   });
-  if (fieldAxisAButton && mainTab) {
+  if (hasFieldAxisA) {
     fieldAxisAButton.hidden = false;
     fieldAxisAButton.addEventListener("click", () => {
       showFieldAxisA = !showFieldAxisA;
