@@ -1,0 +1,30 @@
+{
+  "file": "romb-holes-xor-2048.gif",
+  "bytes": 270708544,
+  "sha256": "d8663ac601566e2b1cdacc753425131410437ff6e228e3b0c2fcfc6ee14061ea",
+  "width": 1534,
+  "height": 512,
+  "firstFrame": 1,
+  "lastFrame": 2048,
+  "frameCount": 2048,
+  "durationSeconds": 116.74,
+  "loop": "infinite",
+  "decode": "success",
+  "frame236": {
+    "pixelDoubled": true,
+    "colors": [
+      "094B8A",
+      "0B1620",
+      "111814",
+      "204508",
+      "37C9FF",
+      "6F7CFF",
+      "903C3C",
+      "B5A09E",
+      "B875DC",
+      "FF4040",
+      "FF9400",
+      "FFE900"
+    ]
+  }
+}
