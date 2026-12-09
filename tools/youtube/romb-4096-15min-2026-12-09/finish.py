@@ -21,6 +21,27 @@ def inspect_file(file, codec, dimensions, frames, ffprobe):
     return video
 
 
+def encode_4k(part, device, ffmpeg, ffprobe):
+    source = part / "native.mov"
+    target = part / "youtube-vaapi.mp4"
+    inspect_file(source, "png", (2048, 1080), 512, ffprobe)
+    if not target.exists():
+        temporary = target.with_suffix(".encoding.mp4")
+        subprocess.run([
+            ffmpeg, "-hide_banner", "-loglevel", "error", "-n", "-vaapi_device", device,
+            "-threads", "2", "-i", str(source), "-map", "0:v:0", "-an", "-filter_threads", "1",
+            "-vf", "scale=4096:2160:flags=neighbor:in_range=full:out_range=limited:out_color_matrix=bt709,format=nv12,hwupload",
+            "-c:v", "h264_vaapi", "-profile:v", "high", "-rc_mode", "CQP", "-qp", "22", "-g", "64",
+            "-colorspace", "bt709", "-color_trc", "bt709", "-color_primaries", "bt709", "-color_range", "tv",
+            "-video_track_timescale", "1024", str(temporary)
+        ], check=True)
+        inspect_file(temporary, "h264", (4096, 2160), 512, ffprobe)
+        temporary.rename(target)
+    else:
+        inspect_file(target, "h264", (4096, 2160), 512, ffprobe)
+    print(target, flush=True)
+
+
 def join(work, name, segment, codec, dimensions, ffmpeg, ffprobe):
     target = work / name
     if not target.exists():
@@ -63,13 +84,22 @@ def main():
     parser.add_argument("work", type=Path)
     parser.add_argument("--ffmpeg", default="ffmpeg")
     parser.add_argument("--ffprobe", default="ffprobe")
-    parser.add_argument("--stream", choices=["youtube", "master"], required=True)
+    parser.add_argument("--stream", choices=["youtube", "master", "part"], required=True)
+    parser.add_argument("--vaapi-device")
+    parser.add_argument("--first-part", type=int)
     args = parser.parse_args()
+    work = args.work.resolve()
+    if args.stream == "part":
+        if not args.vaapi_device or args.first_part not in range(1, 4097, 512):
+            parser.error("Choose --first-part 1, 513, ... or 3585 and pass --vaapi-device")
+        encode_4k(work / f"part-{args.first_part:04d}", args.vaapi_device, args.ffmpeg, args.ffprobe)
+        return
+    delivery_segment = "youtube-vaapi.mp4" if args.vaapi_device else "youtube.mp4"
     streams = {
-        "youtube": ("romb-4096-15min-4k.mp4", "youtube.mp4", "h264", (4096, 2160)),
+        "youtube": ("romb-4096-15min-4k.mp4", delivery_segment, "h264", (4096, 2160)),
         "master": ("romb-4096-15min-rgb-master.mov", "native.mov", "png", (2048, 1080)),
     }
-    file = join(args.work.resolve(), *streams[args.stream], args.ffmpeg, args.ffprobe)
+    file = join(work, *streams[args.stream], args.ffmpeg, args.ffprobe)
     proof = {"firstFrame": 1, "lastFrame": 4096, "frames": 4096, "fps": "1024/225",
              "durationSeconds": 900, "audio": "none", **file}
     (args.work / f"{args.stream}-proof.json").write_text(json.dumps(proof, indent=2) + "\n", encoding="utf-8")

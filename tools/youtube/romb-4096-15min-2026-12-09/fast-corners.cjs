@@ -64,6 +64,7 @@ module.exports = function fastCorners(source, packedAdjacent) {
             }
           }
         }
-        return {has: index => hasMark(filled,index)};
-      }`);
+        return {packedMask:filled, has: index => hasMark(filled,index)};
+      }`)
+    .replace('const contactBits = {size: 0, has:', 'const contactBits = {size: 0, packedMask:contactMarks, has:');
 };

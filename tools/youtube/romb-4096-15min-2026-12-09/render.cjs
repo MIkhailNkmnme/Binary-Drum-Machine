@@ -8,7 +8,7 @@ const {parseArgs} = require('node:util');
 
 const {values: args} = parseArgs({options: {
   runtime:{type:'string'}, output:{type:'string'}, first:{type:'string', default:'1'},
-  count:{type:'string', default:'512'}, fast:{type:'boolean'}, 'quick-apex':{type:'boolean'}, 'stock-apex':{type:'boolean'}, 'stock-adjacent':{type:'boolean'}, preview:{type:'boolean'}, ffmpeg:{type:'string',default:'ffmpeg'}
+  count:{type:'string', default:'512'}, fast:{type:'boolean'}, 'quick-apex':{type:'boolean'}, 'stock-apex':{type:'boolean'}, 'stock-adjacent':{type:'boolean'}, 'stock-raster':{type:'boolean'}, 'software-copy':{type:'boolean'}, preview:{type:'boolean'}, ffmpeg:{type:'string',default:'ffmpeg'}
 }});
 const first = Number(args.first), count = Number(args.count);
 if (!args.runtime || !args.output || !Number.isSafeInteger(first) || first < 1 ||
@@ -38,6 +38,11 @@ const packedAdjacent = args.fast && !args['stock-adjacent'] && settings.patternA
   !settings.patternTransitions && !settings.patternExcludeTop && !settings.markRepeats &&
   !settings.showDiagonalFill && !settings.showContourFill && !settings.colorHoleCounts &&
   !settings.largeAreaFill && !settings.joinLeft && !settings.joinRight;
+const directRaster = !args['stock-raster'] && packedAdjacent && settings.apexPaint &&
+  settings.cornerPhases && !settings.cornerGrid && !settings.cornerRhombs && !settings.square &&
+  !settings.showBitContours && !settings.showCellContours && !settings.alternateRowColors &&
+  !settings.fractalUpper && !settings.fractalLower && !settings.patternOnly && !settings.fillHoles &&
+  !settings.fillBetween && !settings.fillBetweenFour;
 const html = readSource('mayatnik/romb.html');
 let engine = readSource('mayatnik/mayatnik-rhomb-pendulum.js');
 const width = 2048, height = 1080, fps = '1024/225';
@@ -73,7 +78,7 @@ if (args['quick-apex'] || (args.fast && !args['stock-apex'])) {
   engine = engine.replace(entry, entry + '\n    return advanceFixedApex(field, wave, options.apexPaintPrevious);');
 }
 const noop = () => {};
-const scope = {window,document,scene,advanceFixedApex,packedAdjacent,ImageData,Path2D,URLSearchParams,URL,
+const scope = {window,document,scene,advanceFixedApex,packedAdjacent,directRaster,ImageData,Path2D,URLSearchParams,URL,
   MAYATNIK:loadModule('mayatnik/mayatnik-core.js'),MayatnikEdgeFlow:loadModule('mayatnik/mayatnik-edge-flow.js'),
   location:window.location,localStorage:window.localStorage,sessionStorage:window.sessionStorage,
   getComputedStyle:element=>({getPropertyValue:name=>element.style.getPropertyValue(name)||sheetColors[name]||''}),
@@ -98,12 +103,41 @@ const renderer = String.raw`
       job.patternHeight = field.H;
     }
     syncPalette(getComputedStyle(root));
+    const directSource = directRaster ? new Uint32Array(field.W * field.H) : null;
+    const directOutput = directRaster ? new Uint32Array(movieWidth * movieHeight) : null;
+    function paintDirectFrame() {
+      const {W, H, val} = field;
+      const marks = updatePatternMarks(job.painter);
+      const adjacent = prepareCellPaint(marks, null, false).marks.adjacent;
+      const axis = marks.axis.packedMask, area = marks.area;
+      const first = apexWave?.[0], second = apexWave?.[1];
+      const firstMask = first?.state?.mask, secondMask = second?.state?.mask;
+      if (!adjacent.packedMask) return exportFramePixels(job);
+      const near = adjacent.packedMask;
+      const axisColor = patternFourthMode ? [colorWords[12], colorWords[13]] : [colorWords[12], colorWords[12]];
+      for (let i = 0; i < val.length; i++) {
+        const bit = val[i], byte = i >> 3, mask = 1 << (i & 7);
+        if (bit < 0) directSource[i] = 0;
+        else if (firstMask ? firstMask[i] : first?.cells.has(i)) directSource[i] = apexPaintInks[first.color];
+        else if (secondMask ? secondMask[i] : second?.cells.has(i)) directSource[i] = apexPaintInks[second.color];
+        else if (axis[byte] & mask) directSource[i] = axisColor[bit];
+        else if (area[byte] & mask) directSource[i] = colorWords[8 + bit];
+        else if (near[byte] & mask) directSource[i] = colorWords[14];
+        else directSource[i] = colorWords[bit];
+      }
+      directOutput.fill(0);
+      for (let row = 0; row < H; row++) {
+        directOutput.set(directSource.subarray(row * W, (row + 1) * W), (y + row) * movieWidth + x);
+      }
+      window.MayatnikRhombCornerPhases.compose(directOutput,movieWidth,movieHeight,directSource,W,H);
+      return new Uint8ClampedArray(directOutput.buffer);
+    }
     return {
       width:field.W,height:field.H,
       render(target) {
         while(frame<target) advanceFrame();
         if(frame!==target) throw Error('Unexpected frame '+frame);
-        return exportFramePixels(job);
+        return directRaster ? paintDirectFrame() : exportFramePixels(job);
       }
     };
   }
@@ -145,14 +179,16 @@ function preview() {
 }
 
 async function encode() {
-  const native = path.join(output,'native.mov'), youtube = path.join(output,'youtube.mp4');
-  const encoder = spawn(args.ffmpeg,['-hide_banner','-loglevel','error','-n','-f','rawvideo',
+  const native = path.join(output,'native.mov');
+  const youtube = args['software-copy'] ? path.join(output,'youtube.mp4') : null;
+  const encodeArgs = ['-hide_banner','-loglevel','error','-n','-f','rawvideo',
     '-pixel_format','rgba','-video_size',width+'x'+height,'-framerate',fps,'-i','pipe:0',
-    '-an','-c:v','png','-pix_fmt','rgb24','-compression_level','3','-threads','2','-video_track_timescale','1024',native,
-    '-an','-vf','scale=4096:2160:flags=neighbor:in_range=full:out_range=limited:out_color_matrix=bt709,format=yuv420p',
+    '-an','-c:v','png','-pix_fmt','rgb24','-compression_level','3','-threads','2','-video_track_timescale','1024',native];
+  if (youtube) encodeArgs.push('-an','-vf','scale=4096:2160:flags=neighbor:in_range=full:out_range=limited:out_color_matrix=bt709,format=yuv420p',
     '-filter_threads','1','-c:v','libx264','-preset','veryfast','-crf','17','-threads','2',
     '-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-color_range','tv',
-    '-video_track_timescale','1024',youtube],{stdio:['pipe','ignore','inherit']});
+    '-video_track_timescale','1024',youtube);
+  const encoder = spawn(args.ffmpeg,encodeArgs,{stdio:['pipe','ignore','inherit']});
   const completion = new Promise((resolve,reject) => {
     encoder.on('error',reject);
     encoder.stdin.on('error',reject);
