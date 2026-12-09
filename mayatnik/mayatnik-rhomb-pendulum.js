@@ -24,7 +24,9 @@
   const diagonalRulers = [];
   const vertexReadout = draftTwo ? byId("romb-vertex-readout") : null;
   const vertexGapTitle = vertexReadout?.querySelector("#romb-vertex-gap-title");
+  const measureTip = draftTwo ? byId("romb-measure-tip") : null;
   let measuredVertexBounds = null;
+  let previousVertexBounds = [];
   let measuredFrameDiagonals = [];
   let constructionWidthCache = null;
   const fieldActions = draftTwo ? byId("romb-field-actions") : null;
@@ -3664,7 +3666,7 @@
 
   // Geometry of the two current source passes. Half modes keep the original
   // upper/lower pieces; joint routes retain the two most recent whole rhombs.
-  function sourceRhombs(all = true) {
+  function sourceRhombs(all = true, previous = false) {
     if (hubTriangleFeed) return trianglePairPoints(Math.max(0, frame - 1));
     if (fractalActive()) return [{center: depth - 1, top: 0}];
     const vertical = isVertical();
@@ -3672,8 +3674,11 @@
     const split = (isHorizontal() && splitAxis("x")) || (vertical && splitAxis("y"));
     const last = Math.max(0, frame - 1);
     const recenter = !isJoint() && mode === "recenter";
+    if (previous && (frame < 2 || (!isJoint() && mode !== "pendulum" && !recenter))) return [];
     const phase = recenter ? recenterPhase(last) : last;
     const active = phase % 2;
+    const singleBranch = previous ? 1 - active : active;
+    const singleStep = previous ? last - 1 : last;
     const lastForBranch = i => Math.max(0, last - Number(i !== active && !(recenter && !phase)));
     const sides = points => usesVertexSides()
       ? points.flatMap(point => [offsetPass(point, -1), offsetPass(point, 1)]) : points;
@@ -3683,11 +3688,15 @@
       return sides([{...upper, half: "upper"}, {...axisPoint(branches[0], last), half: "lower"}]);
     }
     let points;
-    if (isJoint()) points = all ? jointPoints.map((point, i) => vertexStepPoint(point, lastForBranch(i)))
-      : [vertexStepPoint(jointPoints[active], last)];
+    if (previous && recenter) {
+      const phase = recenterPhase(singleStep);
+      const offset = phase % 2 ? -Math.ceil(phase / 2) : Math.floor(phase / 2);
+      points = [vertexStepPoint({center:horizontalCenter() + offset, top:0}, singleStep)];
+    } else if (isJoint()) points = all ? jointPoints.map((point, i) => vertexStepPoint(point, lastForBranch(i)))
+      : [vertexStepPoint(jointPoints[singleBranch], singleStep)];
     else if (mode === "double" || mode === "inward") points = branches.map(branch => axisPoint(branch, last));
     else if (mode === "pendulum" || recenter) points = all ? branches.map((branch, i) => axisPoint(branch, lastForBranch(i)))
-      : [axisPoint(branches[active], last)];
+      : [axisPoint(branches[singleBranch], singleStep)];
     else points = [axisPoint(branches[1], last)];
     return sides(split && !options.triangleOnly
       ? points.flatMap(point => [{...point, half: "upper"}, {...lowerPoint(point), half: "lower"}]) : points);
@@ -5835,6 +5844,7 @@
       vertexMeasures.setAttribute("hidden", "");
       vertexReadout.hidden = true;
       measuredVertexBounds = null;
+      previousVertexBounds = [];
       measuredFrameDiagonals = [];
       constructionWidthCache = null;
       hideVertexRulers();
@@ -6014,7 +6024,10 @@
           shapes.push({points, half:"lower", side:Number(gap.center >= depth - 1), flash:moved});
         }
       } else shapes = sourceRhombs(false).map(outlineShape);
-      if (vertexMeasures && (showVertexFlash || showVertexOutline)) measuredVertexBounds = shapes.map(vertexShapeBounds).filter(Boolean);
+      if (vertexMeasures && (showVertexFlash || showVertexOutline)) {
+        measuredVertexBounds = shapes.map(vertexShapeBounds).filter(Boolean);
+        previousVertexBounds = fractal ? [] : sourceRhombs(false, true).map(outlineShape).map(vertexShapeBounds).filter(Boolean);
+      }
       if (meeting) {
         vertexMeetingFrame = frame;
         vertexMeetingShapes = meetingPointWedges(fractal ? shapes : sourceRhombs().map(outlineShape));
@@ -6048,7 +6061,10 @@
     }
     cancelAnimationFrame(vertexFlashRaf);
     drawVertexFlash(performance.now());
-    if (!showVertexFlash && !showVertexOutline) measuredVertexBounds = null;
+    if (!showVertexFlash && !showVertexOutline) {
+      measuredVertexBounds = null;
+      previousVertexBounds = [];
+    }
     if (!showVertexOutline) measuredFrameDiagonals = [];
     if (vertexMeasures) paintVertexMeasurements(camera, rect);
   }
@@ -10064,7 +10080,12 @@
   function highlightMeasureLine() {
     let closest, distance = 5;
     if (measurePointer) {
-      const [x, y] = measurePointer;
+      const [x, y, targetRuler] = measurePointer;
+      const target = dimensionLines.get(targetRuler);
+      if (target) {
+        const [left, top, right, bottom] = target.labelBox;
+        if (left <= x && x <= right && top <= y && y <= bottom) closest = targetRuler;
+      }
       const check = (ruler, x1, y1, x2, y2) => {
         const dx = x2 - x1, dy = y2 - y1;
         const lengthSquared = dx * dx + dy * dy;
@@ -10074,14 +10095,26 @@
         distance = offset;
         closest = ruler;
       };
-      for (const [ruler, lines] of dimensionLines) {
-        for (const line of lines) check(ruler, ...line);
+      if (!closest) {
+        for (const [ruler, {segments}] of dimensionLines) {
+          for (const segment of segments) check(ruler, ...segment);
+        }
       }
     }
-    if (closest === highlightedMeasure) return;
-    highlightedMeasure?.removeAttribute("data-romb-measure-hover");
-    highlightedMeasure = closest;
-    highlightedMeasure?.setAttribute("data-romb-measure-hover", "");
+    if (closest !== highlightedMeasure) {
+      highlightedMeasure?.removeAttribute("data-romb-measure-hover");
+      highlightedMeasure = closest;
+      highlightedMeasure?.setAttribute("data-romb-measure-hover", "");
+    }
+    const description = dimensionLines.get(closest)?.description;
+    measureTip.hidden = !description;
+    if (!description) return;
+    if (measureTip.textContent !== description) measureTip.textContent = description;
+    const [x, y] = measurePointer;
+    const width = measureTip.offsetWidth, height = measureTip.offsetHeight;
+    const right = innerWidth - width - 4, bottom = innerHeight - height - 4;
+    measureTip.style.left = clamp(x + 12, 4, Math.max(4, right)) + "px";
+    measureTip.style.top = clamp(y + 14 <= bottom ? y + 14 : y - height - 10, 4, Math.max(4, bottom)) + "px";
   }
 
   function hideVertexRulers() {
@@ -10215,7 +10248,8 @@
       const extensions = anchors.map(anchor => [anchor, point(dot(anchor, tangent), station + side * 5)]);
       group.children[1].setAttribute("d", extensions.map(([from, to]) => `M${from}L${to}`).join(""));
       const [x, y] = point(along, station + textOffset);
-      labels.push(textBounds([x, y]));
+      const labelBox = textBounds([x, y]);
+      labels.push(labelBox);
       const text = group.lastElementChild;
       text.setAttribute("x", x);
       text.setAttribute("y", y);
@@ -10223,7 +10257,11 @@
       if (text.textContent !== label) text.textContent = label;
       group.removeAttribute("hidden");
       const hitSegments = draftTwo ? [[start, end], ...extensions] : [[start, end]];
-      dimensionLines.set(group, hitSegments.map(([from, to]) => [...from, ...to]));
+      dimensionLines.set(group, {
+        segments:hitSegments.map(([from, to]) => [...from, ...to]),
+        description:ruler.description,
+        labelBox
+      });
     }
   }
 
@@ -10272,14 +10310,21 @@
     return spans;
   }
 
-  function paintVertexMeasurements(camera, rect) {
+  function vertexExtremes(shapes) {
     let upper, lower;
-    for (const bounds of measuredVertexBounds ?? []) {
+    for (const bounds of shapes ?? []) {
       if (bounds.upper && (!upper || bounds.top < upper.top ||
           (bounds.top === upper.top && bounds.upper[0] < upper.upper[0]))) upper = bounds;
       if (bounds.lower && (!lower || bounds.bottom > lower.bottom ||
           (bounds.bottom === lower.bottom && bounds.lower[0] > lower.lower[0]))) lower = bounds;
     }
+    return {upper, lower};
+  }
+
+  function paintVertexMeasurements(camera, rect) {
+    const {upper, lower} = vertexExtremes(measuredVertexBounds);
+    const {upper:previousUpper, lower:previousLower} = vertexExtremes(previousVertexBounds);
+    const showPreviousUpper = previousUpper && previousUpper.upper[0] !== previousLower?.lower[0];
     const widths = (showVertexFlash || showVertexOutline) && frame
       ? (pending ? constructionWidthCache?.spans ?? [] : constructionWidthSpans()) : [];
     const hasMeasures = !!(upper || lower || widths.length || measuredFrameDiagonals.length);
@@ -10316,7 +10361,9 @@
       ...[0, 1, 2].map(index => {
         const span = widths[index];
         return span && format(span[1][0] - span[0][0]);
-      })
+      }),
+      showPreviousUpper && format(Math.abs(center[0] - previousUpper.upper[0])),
+      previousLower && format(Math.abs(center[0] - previousLower.lower[0]))
     ];
     const gapLabel = gap < 0 ? "Перекрытие по высоте" : "Зазор по высоте";
     if (vertexGapTitle.textContent !== gapLabel) vertexGapTitle.textContent = gapLabel;
@@ -10326,25 +10373,34 @@
       if (value && row.lastElementChild.textContent !== value) row.lastElementChild.textContent = value;
     });
 
-    const ruler = (first, last, axis, preferred, side, edge) => ({
-      anchors:[project(first), project(last)], axis, preferred, side, edge,
+    const ruler = (first, last, axis, preferred, description, side, edge) => ({
+      anchors:[project(first), project(last)], axis, preferred, description, side, edge,
       label:format(Math.abs(first[axis] - last[axis]))
     });
+    const widthTitles = ["Общая ширина построения", "Ширина верхнего ряда", "Ширина нижнего ряда"];
     const rulers = [
-      upper && ruler(center, upper.upper, 1, -1, upper.side),
-      lower && ruler(center, lower.lower, 1, 1, lower.side),
-      pair && ruler(upper.upper, lower.lower, 1, 1),
-      upper && ruler(upper.upper, upper.lower ?? upper.left, 1, -1, upper.side),
-      lower && lower !== upper && ruler(lower.upper ?? lower.right, lower.lower, 1, 1, lower.side),
-      upper && ruler(center, upper.upper, 0, -1, upper.side),
-      lower && ruler(center, lower.lower, 0, 1, lower.side),
-      pair && ruler(upper.upper, lower.lower, 0, 0),
-      distinct && ruler(upper.left, lower.left, 0, -1, undefined, draftTwo ? -1 : 0),
-      distinct && ruler(upper.right, lower.right, 0, 1, undefined, draftTwo ? 1 : 0),
-      ...widths.map(([first, last], index) => ({
-        ...ruler(first, last, 0, index === 1 ? -1 : 1),
+      upper && ruler(center, upper.upper, 1, -1, "От центра до верхней вершины по вертикали", upper.side),
+      lower && ruler(center, lower.lower, 1, 1, "От центра до нижней вершины по вертикали", lower.side),
+      pair && ruler(upper.upper, lower.lower, 1, 1, "Между вершинами по вертикали"),
+      upper && ruler(upper.upper, upper.lower ?? upper.left, 1, -1, "Высота верхней фигуры", upper.side),
+      lower && lower !== upper && ruler(lower.upper ?? lower.right, lower.lower, 1, 1, "Высота нижней фигуры", lower.side),
+      upper && ruler(center, upper.upper, 0, -1, "От центра до верхней вершины по горизонтали", upper.side),
+      lower && ruler(center, lower.lower, 0, 1, "От центра до нижней вершины по горизонтали", lower.side),
+      pair && ruler(upper.upper, lower.lower, 0, 0, "Между вершинами по горизонтали"),
+      distinct && ruler(upper.left, lower.left, 0, -1, "Между левыми краями по горизонтали", undefined, draftTwo ? -1 : 0),
+      distinct && ruler(upper.right, lower.right, 0, 1, "Между правыми краями по горизонтали", undefined, draftTwo ? 1 : 0),
+      ...widthTitles.map((title, index) => widths[index] && ({
+        ...ruler(...widths[index], 0, index === 1 ? -1 : 1, title),
         key:"construction-width-" + index
-      }))
+      })),
+      showPreviousUpper && {
+        ...ruler(center, previousUpper.upper, 0, -1, "Предыдущий шаг · от центра до верхней вершины по горизонтали", previousUpper.side),
+        key:"previous-upper"
+      },
+      previousLower && {
+        ...ruler(center, previousLower.lower, 0, 1, "Предыдущий шаг · от центра до нижней вершины по горизонтали", previousLower.side),
+        key:"previous-lower"
+      }
     ];
     const dock = play.getBoundingClientRect();
     const viewport = {left:4, right:document.documentElement.clientWidth - 4,
@@ -10361,7 +10417,7 @@
       const [a, b] = anchors;
       if (Math.max(a[0], b[0]) < viewport.left || Math.min(a[0], b[0]) > viewport.right ||
           Math.max(a[1], b[1]) < viewport.top || Math.min(a[1], b[1]) > viewport.bottom) continue;
-      planned.push({anchors, axis, side, label:format(length)});
+      planned.push({anchors, axis, side, label:format(length), description:"Длина участка диагонали рамки"});
     }
     const fieldRect = fieldScreenRect(rect, camera.x, camera.y, camera.width, camera.height, camera.scale, fieldBounds);
     let corners = dimensionCorners(fieldRect);
@@ -10414,9 +10470,9 @@
     const corners = dimensionCorners(field);
     fieldDimensions = [
       {group:fieldWidthRuler, axis:0, preferred:1, anchors:[corners[3], corners[2]],
-        label:formatter.format(Math.round(dimensions.right - dimensions.left))},
+        label:formatter.format(Math.round(dimensions.right - dimensions.left)), description:"Ширина поля"},
       {group:fieldHeightRuler, axis:1, preferred:-1, anchors:[corners[0], corners[3]],
-        label:formatter.format(Math.round(dimensions.bottom - dimensions.top))}
+        label:formatter.format(Math.round(dimensions.bottom - dimensions.top)), description:"Высота поля"}
     ];
     paintDimensionRulers(fieldDimensions, corners, {left:left + 4, right:right - 4, top:top + 4, bottom:bottom - 4});
     if (vertexMeasures.hasAttribute("hidden")) highlightMeasureLine();
@@ -10842,8 +10898,9 @@
   if (vertexMeasures) {
     // Track the lines without taking canvas and playback clicks away from the field.
     fieldStage.addEventListener("pointermove", event => {
-      measurePointer = event.pointerType !== "touch" && event.target.closest("#romb-field, .romb-field-action")
-        ? [event.clientX, event.clientY] : null;
+      const textRuler = event.target.closest(".romb-dimension-layer text")?.parentElement;
+      measurePointer = event.pointerType !== "touch" && (textRuler || event.target.closest("#romb-field, .romb-field-action"))
+        ? [event.clientX, event.clientY, textRuler] : null;
       highlightMeasureLine();
     }, {passive:true});
     for (const type of ["pointerleave", "pointercancel"]) {

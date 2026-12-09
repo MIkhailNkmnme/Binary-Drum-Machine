@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=360"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=361"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -133,7 +133,7 @@
       z-index:var(--romb-draft-layer, 2);
     }
     .romb-draft-two :is(#romb-controls :is(button, summary), .hubRombGrid :is(.hubRgCell, .hubRgStub)) { touch-action:none; }
-    #romb-draft-tip {
+    :is(#romb-draft-tip, #romb-measure-tip) {
       position:fixed; z-index:75; max-width:min(240px, calc(100vw - 16px)); padding:4px 7px;
       box-sizing:border-box; background:#101923; color:var(--text); border:1px solid #608994;
       font:12px/1.35 system-ui,sans-serif; pointer-events:none;
@@ -3462,7 +3462,9 @@
           <g><path/><path class="romb-measure-extension"/><text/></g><g><path/><path class="romb-measure-extension"/><text/></g>
           <g><path/><path class="romb-measure-extension"/><text/></g><g><path/><path class="romb-measure-extension"/><text/></g>
           <g><path/><path class="romb-measure-extension"/><text/></g>
+          <g><path/><path class="romb-measure-extension"/><text/></g><g><path/><path class="romb-measure-extension"/><text/></g>
         </svg>
+        <div id="romb-measure-tip" aria-hidden="true" hidden></div>
         <div id="romb-field-actions" role="group" aria-label="Управление кадрами вокруг поля" hidden>
           <div class="romb-field-action-zone">
             <button type="button" class="romb-field-action" data-romb-field-action="back" aria-label="Шаг назад"></button>
@@ -3599,6 +3601,8 @@
         <div><dt>Общая ширина построения</dt><dd></dd></div>
         <div><dt>Ширина верхнего ряда</dt><dd></dd></div>
         <div><dt>Ширина нижнего ряда</dt><dd></dd></div>
+        <div><dt>От центра до верхней вершины предыдущего шага по X</dt><dd></dd></div>
+        <div><dt>От центра до нижней вершины предыдущего шага по X</dt><dd></dd></div>
       </dl>
     </section>
     <div id="romb-hub-scene-controls" role="group" aria-label="Управление сценой Ромбового Маятника" hidden>
