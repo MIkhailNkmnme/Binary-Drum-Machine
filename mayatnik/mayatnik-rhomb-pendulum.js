@@ -23,8 +23,10 @@
   const diagonalRulerTemplate = vertexRulers?.[0]?.cloneNode(true);
   const diagonalRulers = [];
   const vertexReadout = draftTwo ? byId("romb-vertex-readout") : null;
+  const vertexGapTitle = vertexReadout?.querySelector("#romb-vertex-gap-title");
   let measuredVertexBounds = null;
   let measuredFrameDiagonals = [];
+  let constructionWidthCache = null;
   const fieldActions = draftTwo ? byId("romb-field-actions") : null;
   const fieldActionButtons = fieldActions?.querySelectorAll("button") ?? [];
   const fieldWidthRuler = fieldActions?.querySelector("#romb-field-width");
@@ -5834,6 +5836,7 @@
       vertexReadout.hidden = true;
       measuredVertexBounds = null;
       measuredFrameDiagonals = [];
+      constructionWidthCache = null;
       hideVertexRulers();
       highlightMeasureLine();
     }
@@ -10120,7 +10123,7 @@
       const ends = ruler.anchors.map(point => dot(point, tangent)).sort((a, b) => a - b);
       if (ends[1] - ends[0] < 1e-6) continue;
       const across = ruler.axis >= 2 ? dot(ruler.anchors[0], normal) : 0;
-      const key = [ruler.axis, ruler.edge || 0, ...[...ends, across].map(value => Math.round(value * 1000))].join("/");
+      const key = ruler.key ?? [ruler.axis, ruler.edge || 0, ...[...ends, across].map(value => Math.round(value * 1000))].join("/");
       unique.set(key, {...ruler, ends});
     }
     const ordered = [...unique.values()].sort((a, b) => Number(a.axis >= 2) - Number(b.axis >= 2) ||
@@ -10228,6 +10231,47 @@
     return [[left, top], [right, top], [right, bottom], [left, bottom]];
   }
 
+  function constructionWidthSpans() {
+    const {W, H, val} = field;
+    const {start, end, origin} = fieldColumns();
+    const firstRow = Math.max(0, firstPaintedRow);
+    const lastRow = Math.min(H, endPaintedRow);
+    const key = [frame, cycle?.lap, firstRow, lastRow, start, end, origin].join("/");
+    if (constructionWidthCache?.source === field && constructionWidthCache.key === key) return constructionWidthCache.spans;
+
+    // Joined edges display copies of the same cells in neighbouring columns.
+    const bands = [];
+    for (const offset of [-W, 0, W]) {
+      const shift = offset - origin;
+      const from = Math.max(0, start - shift), to = Math.min(W, end - shift);
+      if (from < to) bands.push({from, to, shift});
+    }
+    const rowOrigin = fieldRowOrigin();
+    let upper, lower, leftmost, rightmost;
+    for (let row = firstRow; row < lastRow; row++) {
+      const index = row * W;
+      let left = end, right = start;
+      for (const {from, to, shift} of bands) {
+        let first = from;
+        while (first < to && val[index + first] < 0) first++;
+        if (first === to) continue;
+        let last = to - 1;
+        while (last > first && val[index + last] < 0) last--;
+        left = Math.min(left, shift + first);
+        right = Math.max(right, shift + last + 1);
+      }
+      if (left >= right) continue;
+      const top = row - rowOrigin, bottom = top + 1;
+      upper ??= [[left, top], [right, top]];
+      lower = [[left, bottom], [right, bottom]];
+      if (!leftmost || left < leftmost[0]) leftmost = lower[0];
+      if (!rightmost || right > rightmost[0]) rightmost = lower[1];
+    }
+    const spans = upper ? [[leftmost, rightmost], upper, lower] : [];
+    constructionWidthCache = {source:field, key, spans};
+    return spans;
+  }
+
   function paintVertexMeasurements(camera, rect) {
     let upper, lower;
     for (const bounds of measuredVertexBounds ?? []) {
@@ -10236,9 +10280,11 @@
       if (bounds.lower && (!lower || bounds.bottom > lower.bottom ||
           (bounds.bottom === lower.bottom && bounds.lower[0] > lower.lower[0]))) lower = bounds;
     }
-    const hasMeasures = !!(upper || lower || measuredFrameDiagonals.length);
+    const widths = (showVertexFlash || showVertexOutline) && frame
+      ? (pending ? constructionWidthCache?.spans ?? [] : constructionWidthSpans()) : [];
+    const hasMeasures = !!(upper || lower || widths.length || measuredFrameDiagonals.length);
     vertexMeasures.toggleAttribute("hidden", !hasMeasures);
-    vertexReadout.hidden = !(upper || lower);
+    vertexReadout.hidden = !(upper || lower || widths.length);
     hideVertexRulers();
     if (!hasMeasures) {
       highlightMeasureLine();
@@ -10266,11 +10312,14 @@
       pair && describe(upper.upper, lower.lower), upper && format(height(upper)),
       lower && lower !== upper && format(height(lower)),
       distinct && format(edgeDistance("left")), distinct && format(edgeDistance("right")),
-      distinct && format(Math.abs(gap))
+      distinct && format(Math.abs(gap)),
+      ...[0, 1, 2].map(index => {
+        const span = widths[index];
+        return span && format(span[1][0] - span[0][0]);
+      })
     ];
-    const gapTitle = vertexReadout.lastElementChild.firstElementChild;
     const gapLabel = gap < 0 ? "Перекрытие по высоте" : "Зазор по высоте";
-    if (gapTitle.textContent !== gapLabel) gapTitle.textContent = gapLabel;
+    if (vertexGapTitle.textContent !== gapLabel) vertexGapTitle.textContent = gapLabel;
     values.forEach((value, index) => {
       const row = vertexReadout.children[index];
       row.hidden = !value;
@@ -10291,7 +10340,11 @@
       lower && ruler(center, lower.lower, 0, 1, lower.side),
       pair && ruler(upper.upper, lower.lower, 0, 0),
       distinct && ruler(upper.left, lower.left, 0, -1, undefined, draftTwo ? -1 : 0),
-      distinct && ruler(upper.right, lower.right, 0, 1, undefined, draftTwo ? 1 : 0)
+      distinct && ruler(upper.right, lower.right, 0, 1, undefined, draftTwo ? 1 : 0),
+      ...widths.map(([first, last], index) => ({
+        ...ruler(first, last, 0, index === 1 ? -1 : 1),
+        key:"construction-width-" + index
+      }))
     ];
     const dock = play.getBoundingClientRect();
     const viewport = {left:4, right:document.documentElement.clientWidth - 4,

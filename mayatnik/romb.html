@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=358"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=359"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -3460,6 +3460,8 @@
           <g><path/><path class="romb-measure-extension"/><text/></g><g><path/><path class="romb-measure-extension"/><text/></g>
           <g><path/><path class="romb-measure-extension"/><text/></g><g><path/><path class="romb-measure-extension"/><text/></g>
           <g><path/><path class="romb-measure-extension"/><text/></g><g><path/><path class="romb-measure-extension"/><text/></g>
+          <g><path/><path class="romb-measure-extension"/><text/></g><g><path/><path class="romb-measure-extension"/><text/></g>
+          <g><path/><path class="romb-measure-extension"/><text/></g>
         </svg>
         <div id="romb-field-actions" role="group" aria-label="Управление кадрами вокруг поля" hidden>
           <div class="romb-field-action-zone">
@@ -3585,7 +3587,7 @@
     </section>
     <section id="romb-field-readout" class="romb-field-readout" aria-labelledby="romb-field-readout-title" hidden>
       <h2 id="romb-field-readout-title">Сведения</h2>
-      <dl id="romb-vertex-readout" aria-label="Расстояния между вершинами и краями в клетках" hidden>
+      <dl id="romb-vertex-readout" aria-label="Размеры построения в клетках" hidden>
         <div><dt>От центра до верхней вершины (X, Y)</dt><dd></dd></div>
         <div><dt>От центра до нижней вершины (X, Y)</dt><dd></dd></div>
         <div><dt>Между вершинами (X, Y)</dt><dd></dd></div>
@@ -3593,7 +3595,10 @@
         <div><dt>Высота нижней фигуры</dt><dd></dd></div>
         <div><dt>Между левыми краями</dt><dd></dd></div>
         <div><dt>Между правыми краями</dt><dd></dd></div>
-        <div><dt>Зазор по высоте</dt><dd></dd></div>
+        <div><dt id="romb-vertex-gap-title">Зазор по высоте</dt><dd></dd></div>
+        <div><dt>Общая ширина построения</dt><dd></dd></div>
+        <div><dt>Ширина верхнего ряда</dt><dd></dd></div>
+        <div><dt>Ширина нижнего ряда</dt><dd></dd></div>
       </dl>
     </section>
     <div id="romb-hub-scene-controls" role="group" aria-label="Управление сценой Ромбового Маятника" hidden>
