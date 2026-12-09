@@ -998,7 +998,7 @@
           stop();
           resumeHubScene = false;
           restore(scene.settings);
-          reset(scene, false);
+          reset(scene, {legacyEdges:false});
           save();
           if (mainTab) saveReloadScene();
           showShareStatus("Заготовка: " + preset.name);
@@ -1192,9 +1192,10 @@
     return {rows, columns, height, openWidth, openHeight, widthError, heightError, error};
   }
 
-  function reset(shared, legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun) {
+  function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false} = {}) {
     fieldWave?.close();
-    const initialScale = mainTab && selectedAssembly ? view.scale : inline || hubFour || variantPane ? null : 1;
+    const initialScale = keepScale || (mainTab && selectedAssembly)
+      ? view.scale : inline || hubFour || variantPane ? null : 1;
     sequenceSearch?.restart();
     clearVertexFlash();
     resetStrobe();
@@ -1237,7 +1238,7 @@
       if (cycle && savedRun.cycle) Object.assign(cycle, savedRun.cycle, {lap: shared.lap});
     }
     fit(initialScale);
-    fitCoin();
+    fitCoin(keepScale ? coinView.scale : null);
     if (savedRun) {
       syncTransport();
       syncEdgeButtons();
@@ -1254,6 +1255,10 @@
     syncEdgeButtons();
     announcePosition();
     redraw();
+  }
+
+  function rebuildForParameters(preparedField) {
+    reset(undefined, {preparedField, keepScale:draftTwo});
   }
 
   async function chooseFieldDimension(axis, value, fraction = fractions[axis], subtractOne = widthSubtractOne) {
@@ -1316,7 +1321,7 @@
     fractions[axis] = fraction;
     if (axis === "x") widthSubtractOne = subtractOne;
     select.value = value;
-    reset(undefined, undefined, {W: columns, H: height, val});
+    rebuildForParameters({W: columns, H: height, val});
     save();
   }
 
@@ -3543,9 +3548,9 @@
     updateViewBounds(true);
   }
 
-  function fitCoin() {
+  function fitCoin(scale = null) {
     const {left, top, right, bottom} = coinBounds();
-    coinView.scale = null;
+    coinView.scale = scale;
     coinView.x = (left + right) / 2;
     coinView.y = (top + bottom) / 2;
   }
@@ -8802,8 +8807,10 @@
       ? {...metadata.cycle.reference, bits: reference} : null} : null;
     restore(scene.settings);
     if (legacyFour || legacyMiddleRow || options.apexPaint) reset(scene);
-    else reset(scene, undefined, {W:metadata.width, H:metadata.height, val:bits},
-      {...metadata.motion, sliderMax:metadata.sliderMax, cycle:savedCycle});
+    else reset(scene, {
+      preparedField: {W:metadata.width, H:metadata.height, val:bits},
+      savedRun: {...metadata.motion, sliderMax:metadata.sliderMax, cycle:savedCycle}
+    });
     save();
   }
 
@@ -11048,7 +11055,7 @@
         options.fractalRhombs = false;
       } else if (!fractalActive() && usesTriangleAssembly()) selectTriangleForAssembly();
       save();
-      reset();
+      rebuildForParameters();
     });
   }
   for (const button of fractalDownButtons) button.addEventListener("click", () => {
@@ -11059,7 +11066,7 @@
       options.fractalRhombs = false;
     } else if (!fractalActive() && usesTriangleAssembly()) selectTriangleForAssembly();
     save();
-    reset();
+    rebuildForParameters();
   });
   if (fractalLowerRateInput) {
     bindNativePickerPause(fractalLowerRateInput);
@@ -11075,7 +11082,7 @@
       const changed = rate.numerator !== fractalLowerRate.numerator || rate.denominator !== fractalLowerRate.denominator;
       fractalLowerRate = rate;
       fractalLowerRateInput.value = fractalLowerRateLabel();
-      if (changed) { save(); if (options.fractalLower) reset(); else syncEdgeButtons(); }
+      if (changed) { save(); if (options.fractalLower) rebuildForParameters(); else syncEdgeButtons(); }
     });
     fractalLowerRateInput.addEventListener("keydown", event => {
       if (event.key === "Enter") { event.preventDefault(); fractalLowerRateInput.blur(); }
@@ -11093,7 +11100,7 @@
       const level = fractalLevelInput.valueAsNumber;
       options.fractalLevel = Number.isFinite(level) ? clamp(Math.round(level), 1, fractalLevelLimit()) : fractalLevel();
       save();
-      reset();
+      rebuildForParameters();
     });
   }
   function changeStrobeChannels(wasOff) {
@@ -11178,7 +11185,7 @@
     options.lowerPairXor = !options.lowerPairXor;
     options.zeroBottomTip = false;
     save();
-    reset();
+    rebuildForParameters();
   });
   triangleButton.addEventListener("click", () => {
     if (options.vertexRoute === "cwRhomb") {
@@ -11190,7 +11197,7 @@
     if (!options.triangleOnly && options.vertexRoute === "baseUp") setVertexRoute("ordinary");
     if ((usesTriangleAssembly() && !upperTriangleOnly()) || (selectedAssembly === "sides" && upperTriangleOnly())) selectedAssembly = "";
     save();
-    reset();
+    rebuildForParameters();
   });
   for (const button of triangleSideButtons) {
     button.addEventListener("click", () => {
@@ -11203,13 +11210,13 @@
       options.triangleOnly = true;
       if (selectedAssembly === "sides") selectedAssembly = "";
       save();
-      reset();
+      rebuildForParameters();
     });
   }
   alternateDirectionButton.addEventListener("click", () => {
     options.alternateXor = !options.alternateXor;
     save();
-    reset();
+    rebuildForParameters();
   });
   function setVertexRoute(route) {
     if (options.vertexRoute === "cwRhomb" && triangleBeforeClockwiseRhomb) {
@@ -11237,7 +11244,7 @@
     setVertexRoute(route);
     if ((usesTriangleAssembly() && !upperTriangleOnly()) || (selectedAssembly === "sides" && upperTriangleOnly())) selectedAssembly = "";
     save();
-    reset();
+    rebuildForParameters();
   }
 
   for (const button of vertexRouteButtons) {
@@ -11261,7 +11268,7 @@
     button.addEventListener("click", () => {
       options[key] = !options[key];
       save();
-      reset();
+      rebuildForParameters();
     });
   }
   for (const button of buildModeButtons) {
@@ -11464,7 +11471,7 @@
       options[key] = !optionEnabled(key);
       if (key === "counterStep") {
         save();
-        reset();
+        rebuildForParameters();
         return;
       }
       if (key === "wrap") {
@@ -11701,7 +11708,7 @@
       if (horizontalMotion?.value !== "off") rememberedModes.x = horizontalMode();
       if (verticalMotion.value !== "off") rememberedModes.y = verticalMotion.value;
       save();
-      reset();
+      rebuildForParameters();
     });
   }
   for (const key of ["x", "y"]) for (const button of halfButtons[key]) {
@@ -11721,7 +11728,7 @@
         select.value = "off";
       }
       save();
-      reset();
+      rebuildForParameters();
     });
   }
   verticalWrapButton?.addEventListener("click", () => {
