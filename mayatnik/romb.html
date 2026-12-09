@@ -33,7 +33,7 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=019"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=020"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=012"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=366"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=367"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -933,8 +933,14 @@
     #romb-sequence-journal :is(p, #romb-sequence-journal-status) { margin:0; font-size:11px; }
     #romb-sequence-journal-summary, #romb-sequence-journal-status { color:#d8beb0; }
     #romb-sequence-journal-error { color:#ffb6a1; overflow-wrap:anywhere; }
-    .romb-draft-two #romb-sequence-journal #romb-sequence-list {
-      max-height:none; overflow-x:auto; overflow-y:hidden; scrollbar-width:none;
+    #romb-sequence-journal-list {
+      list-style:none; margin:0; padding:0; max-height:min(180px,35dvh); overflow:auto; scrollbar-width:thin;
+      font:11px/1.35 Consolas,monospace; font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+    }
+    #romb-sequence-journal-list a { color:#ffdf3a; background:#493610; text-decoration:none; }
+    #romb-sequence-journal-list a:hover { text-decoration:underline; }
+    #romb-sequence-journal-list:focus-visible, #romb-sequence-journal-list a:focus-visible {
+      outline:1px solid currentColor; outline-offset:-1px;
     }
     .romb-field-readout:not([hidden]) {
       display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:12px 24px;
@@ -3599,6 +3605,7 @@
         <span id="romb-sequence-journal-status"></span>
       </div>
       <p id="romb-sequence-journal-error" hidden></p>
+      <ul id="romb-sequence-journal-list" role="list" tabindex="0" aria-label="Исходные строки поиска"></ul>
     </section>
     <section id="romb-field-readout" class="romb-field-readout" aria-labelledby="romb-field-readout-title" hidden>
       <h2 id="romb-field-readout-title" class="romb-info-center">Сведения</h2>

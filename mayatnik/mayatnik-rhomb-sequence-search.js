@@ -1,4 +1,4 @@
-/* Sequence search for the Rhomb Pendulum, v0.019. */
+/* Sequence search for the Rhomb Pendulum, v0.020. */
 (() => {
   "use strict";
 
@@ -84,6 +84,7 @@
     const statusCountLabel = byId("status-count-label");
     const findings = byId("findings"), list = byId("list"), summary = byId("summary"), dialog = byId("dialog");
     const journal = host.showJournal ? byId("journal") : null;
+    const journalList = journal && byId("journal-list");
     const eraseButton = host.showJournal ? byId("erase") : null;
     if (eraseButton) eraseButton.hidden = false;
     const journalSummary = journal && byId("journal-summary"), journalStatus = journal && byId("journal-status");
@@ -105,7 +106,8 @@
     const erasures = new Map();
     let eraseRun = null;
     const matched = new Set(), selected = new Set();
-    let chosen = null, focusPending = false, searchableCount = 0, awaitingPaint = false, journalScrollLeft = 0;
+    let chosen = null, focusPending = false, searchableCount = 0, awaitingPaint = false;
+    let journalSource;
     const frameKey = (at, round) => round + "/" + at;
     const rows = () => settings.rows || ZZ_INITIAL_ROWS;
     const searching = () => settings.enabled || eraseRun !== null;
@@ -121,14 +123,21 @@
       if (journalSummary) setText(journalSummary, value);
     }
 
-    function placeFindings(inJournal) {
-      if (!journal) return;
-      const destination = inJournal ? journal : dialog;
-      if (list.parentElement === destination) return;
-      if (list.parentElement === journal) journalScrollLeft = list.scrollLeft;
-      destination.append(list);
-      list.setAttribute("aria-labelledby", inJournal ? "romb-sequence-journal-title" : "romb-sequence-title");
-      if (inJournal) list.scrollLeft = journalScrollLeft;
+    function resetJournal(sourceRows) {
+      if (!journalList) return;
+      if (journalSource === sourceRows) {
+        for (const index of found.keys()) journalList.children[index].textContent = sourceRows[index];
+      } else {
+        const entries = document.createDocumentFragment();
+        for (const word of sourceRows) {
+          const entry = document.createElement("li");
+          entry.textContent = word;
+          entries.append(entry);
+        }
+        journalList.replaceChildren(entries);
+        journalSource = sourceRows;
+      }
+      journalList.scrollTop = 0;
     }
 
     function showJournalProgress() {
@@ -175,10 +184,7 @@
       }
       byId("source").title = settings.rows ? "Свой список: " + settings.rows.length + " строк. Открыть редактор" : "Начальная последовательность обычного Маятника. Открыть редактор";
       findings.disabled = !checked.size;
-      if (journal) {
-        journal.hidden = !searching();
-        if (!dialog.open) placeFindings(searching());
-      }
+      if (journal) journal.hidden = !searching();
     }
 
     function invalidate() {
@@ -193,10 +199,10 @@
       const sourceRows = rows();
       if (eraseRun) eraseRun = {through: from - 1, next: 0};
       searchableCount = eraseRun ? sourceRows.length : sourceRows.filter(word => word.length - (settings.skipFirstBit ? 1 : 0) >= 1).length;
+      resetJournal(sourceRows);
       found.clear(); hitsByFrame.clear(); checked.clear();
       matched.clear(); selected.clear(); chosen = null; focusPending = false;
       list.replaceChildren();
-      journalScrollLeft = 0;
       setSummary("Находок нет");
       sync();
     }
@@ -275,13 +281,14 @@
       description.textContent = hit.text;
       const label = document.createElement("span");
       label.textContent = draftTwo && arrows[hit.dir] ? at + " " + arrows[hit.dir] : at;
-      button.addEventListener("click", () => {
+      function goToHit() {
         chosen = hit;
         focusPending = true;
         for (const other of list.querySelectorAll("button")) other.setAttribute("aria-pressed", String(other === button));
         if (dialog.open) dialog.close();
         host.go(hit.frame, hit.lap);
-      });
+      }
+      button.addEventListener("click", goToHit);
       if (draftTwo) {
         const count = document.createElement("span");
         count.className = "gz-nm";
@@ -310,6 +317,18 @@
         row.append(button, description, label);
       }
       list.append(row);
+      const entry = journalList?.children[hit.i];
+      if (entry) {
+        const link = document.createElement("a");
+        link.href = "#romb-field";
+        link.title = button.title;
+        link.textContent = entry.textContent;
+        link.addEventListener("click", event => {
+          event.preventDefault();
+          goToHit();
+        });
+        entry.replaceChildren(link);
+      }
     }
 
     function showResult(value, atFrame, atLap, width, height, run) {
@@ -467,13 +486,9 @@
     findings.addEventListener("click", () => {
       host.pause();
       host.change(false);
-      placeFindings(false);
       dialog.showModal();
     });
     byId("close").addEventListener("click", () => dialog.close());
-    if (journal) dialog.addEventListener("close", () => {
-      if (!dialog.open) placeFindings(searching());
-    });
     byId("source").addEventListener("click", () => {
       host.pause(); host.change(false); error.textContent = "";
       text.value = rows().join("\n");
