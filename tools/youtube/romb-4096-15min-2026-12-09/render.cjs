@@ -8,7 +8,7 @@ const {parseArgs} = require('node:util');
 
 const {values: args} = parseArgs({options: {
   runtime:{type:'string'}, output:{type:'string'}, first:{type:'string', default:'1'},
-  count:{type:'string', default:'512'}, fast:{type:'boolean'}, preview:{type:'boolean'}, ffmpeg:{type:'string',default:'ffmpeg'}
+  count:{type:'string', default:'512'}, fast:{type:'boolean'}, 'quick-apex':{type:'boolean'}, 'stock-apex':{type:'boolean'}, preview:{type:'boolean'}, ffmpeg:{type:'string',default:'ffmpeg'}
 }});
 const first = Number(args.first), count = Number(args.count);
 if (!args.runtime || !args.output || !Number.isSafeInteger(first) || first < 1 ||
@@ -33,7 +33,7 @@ const {JSDOM, VirtualConsole} = deps('jsdom');
 const {createCanvas, ImageData, Path2D} = deps('@napi-rs/canvas');
 const scene = JSON.parse(fs.readFileSync(path.join(__dirname,'scene.json'),'utf8'));
 const html = readSource('mayatnik/romb.html');
-const engine = readSource('mayatnik/mayatnik-rhomb-pendulum.js');
+let engine = readSource('mayatnik/mayatnik-rhomb-pendulum.js');
 const width = 2048, height = 1080, fps = '1024/225';
 const sheetColors = Object.fromEntries(Array.from(html.matchAll(/(--romb-[\w-]+):\s*(#[0-9a-f]{6})/gi),
   ([,key,value]) => [key,value]));
@@ -58,8 +58,16 @@ for (const name of ['mayatnik-rhomb-color-presets.js','mayatnik-rhomb-area-fill.
   new Function('window',script)(window);
 }
 
+const advanceFixedApex = require('./fast-apex.cjs');
+if (args['quick-apex'] || (args.fast && !args['stock-apex'])) {
+  if (scene.settings.patternArea !== 'corners' || scene.settings.factor === 'unlimited' ||
+      scene.settings.heightFactor === 'unlimited') throw Error('Apex acceleration requires the fixed corner scene.');
+  const entry = '  function advanceApexWave(wave) {';
+  if (engine.split(entry).length !== 2) throw Error('Pinned apex function missing.');
+  engine = engine.replace(entry, entry + '\n    return advanceFixedApex(field, wave, options.apexPaintPrevious);');
+}
 const noop = () => {};
-const scope = {window,document,scene,width,height,ImageData,Path2D,URLSearchParams,URL,
+const scope = {window,document,scene,advanceFixedApex,ImageData,Path2D,URLSearchParams,URL,
   MAYATNIK:loadModule('mayatnik/mayatnik-core.js'),MayatnikEdgeFlow:loadModule('mayatnik/mayatnik-edge-flow.js'),
   location:window.location,localStorage:window.localStorage,sessionStorage:window.sessionStorage,
   getComputedStyle:element=>({getPropertyValue:name=>element.style.getPropertyValue(name)||sheetColors[name]||''}),
@@ -70,9 +78,10 @@ if (boundary < 0) throw Error('Pinned viewport boundary missing.');
 const renderer = String.raw`
   {
     const noop=()=>{};
-    stop=fit=fitCoin=syncTransport=syncEdgeButtons=announcePosition=redraw=configureCycle=save=noop;
+    stop=fit=fitCoin=syncTransport=syncEdgeButtons=announcePosition=redraw=configureCycle=save=updateCheckpointBudget=noop;
     restore(scene.settings);
     reset({...scene,frame:0,routes:scene.routes.map(entries=>new Map(entries))});
+    checkpointLimit=0;
     const bounds=fullFieldBounds();
     const x=Math.floor((movieWidth-field.W)/2), y=Math.floor((movieHeight-field.H)/2);
     const job={width:movieWidth,height:movieHeight,x,y,scale:1,bounds,
@@ -88,8 +97,6 @@ const renderer = String.raw`
     };
   }
 `;
-delete scope.width;
-delete scope.height;
 scope.movieWidth=width;
 scope.movieHeight=height;
 const model = new Function(...Object.keys(scope),
