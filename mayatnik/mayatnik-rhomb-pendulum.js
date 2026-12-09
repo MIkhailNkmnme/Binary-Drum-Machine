@@ -185,6 +185,7 @@
   const centerScrollBandMaxWidth = 128;
   let centerScrollFieldWidth = Infinity;
   let centerScrollFieldHeight = 0;
+  let fieldCenterReferenceHeight = 0;
   const frameControl = byId("romb-frame-control");
   const frameControls = [frameControl];
   const cycleNote = byId("romb-cycle-note");
@@ -4424,7 +4425,9 @@
     const cornersStudy = fullHeight && !wave && liveCornersDownStudy(selectedScale);
     fieldBoard.classList.toggle("romb-full-height", fullHeight);
     fieldBoard.classList.toggle("romb-rhomb-study", rhombStudy || cornersStudy);
+    fieldCenterReferenceHeight = 0;
     let cssHeight = null;
+    let minHeight = "";
     if (fullHeight) {
       const rect = fieldStage.getBoundingClientRect(), ratio = devicePixelRatio || 1;
       const scale = scaleFor(rect, view, bounds);
@@ -4443,8 +4446,22 @@
         const layout = triangleCornerLayout(Math.round(rect.width * ratio), selectedFieldScale(bounds, rect));
         cssHeight = Math.max(cssHeight, layout.height / ratio);
       }
+      if (draftTwo && mainTab && !wave && !selectedAssembly && !options.cornerPhases &&
+          !view.gifCrop.enabled && !rhombCopiesActive() && cssHeight < innerHeight) {
+        const centeredTop = (innerHeight - cssHeight) / 2;
+        const printed = fullFieldBounds();
+        const top = centeredTop + (printed.top - bounds.top) * scale;
+        const bottom = Math.max(centeredTop + cssHeight, centeredTop + (printed.bottom - bounds.top) * scale);
+        if (top >= 0 && bottom < innerHeight) {
+          fieldCenterReferenceHeight = innerHeight;
+          minHeight = Math.ceil((bottom + innerHeight) / 2) + "px";
+        }
+      }
       const height = Math.max(1, Math.ceil(cssHeight)) + "px";
       if (fieldBoard.style.getPropertyValue("--field-height") !== height) fieldBoard.style.setProperty("--field-height", height);
+    }
+    if (fieldBoard.style.getPropertyValue("--romb-field-min-height") !== minHeight) {
+      fieldBoard.style.setProperty("--romb-field-min-height", minHeight);
     }
     return cssHeight;
   }
@@ -5485,6 +5502,8 @@
       view.y = scrollsWithPage
         ? bounds.top + (rect.top - fieldStage.getBoundingClientRect().top + rect.height / 2) / cssScale
         : bounds.top + boundCenter(view.y - bounds.top, viewHeight, rect.height / cssScale);
+      // Shrinking the space below the field keeps its original screen position.
+      view.y -= Math.max(0, fieldCenterReferenceHeight - rect.height) / (2 * cssScale);
     }
     canvas.classList.toggle("romb-zoomed", !wholeStudy && (viewWidth * cssScale > rect.width + 0.5 ||
       viewHeight * cssScale > (fullHeight ? Math.min(innerHeight, rect.height) : rect.height) + 0.5));
@@ -6877,6 +6896,8 @@
       const source = statisticsPanel.querySelector("." + group);
       const column = document.createElement("div");
       column.className = group;
+      const charts = source.querySelector(".romb-bit-charts");
+      if (charts) column.append(charts.cloneNode(true));
       const list = source.querySelector("dl").cloneNode(true);
       column.append(list);
       for (const element of list.querySelectorAll("[data-statistic]")) fieldReadoutValues.set(element.dataset.statistic, element);
@@ -7039,9 +7060,16 @@
     fieldReadout?.toggleAttribute("data-romb-equal-bits", equalBits);
     const bitCount = draftTwo ? count => format(count) + "/" + format(total) : share;
     if (draftTwo) {
-      const onePortion = (total ? shownOne / total * 100 : 0) + "%";
-      statisticsPanel.style.setProperty("--romb-one-portion", onePortion);
-      fieldReadout?.style.setProperty("--romb-one-portion", onePortion);
+      const portion = (count, size) => (size ? count / size * 100 : 0) + "%";
+      const ones = portion(shownOne, total);
+      const onesOfContour = portion(shownOne, cells);
+      const written = cells ? portion(total, cells) : "100%";
+      for (const panel of [statisticsPanel, fieldReadout]) {
+        if (!panel) continue;
+        panel.style.setProperty("--romb-one-portion", ones);
+        panel.style.setProperty("--romb-one-with-empty", onesOfContour);
+        panel.style.setProperty("--romb-written-portion", written);
+      }
     }
     const values = {
       zero: bitCount(shownZero), one: bitCount(shownOne), difference: total ? differenceText : "—",

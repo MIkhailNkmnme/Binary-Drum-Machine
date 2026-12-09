@@ -53,7 +53,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=370"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=371"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -92,7 +92,7 @@
     }
     .romb-draft-two #rhomb-pendulum:not(.romb-zen) #romb-board,
     .romb-draft-two #rhomb-pendulum:not(.romb-zen) #romb-board:not(.romb-rhomb-study, [data-assembly-stack])
-      :is(#romb-field-stage, #romb-field, .romb-assembly-field canvas) { min-height:100dvh; }
+      :is(#romb-field-stage, #romb-field, .romb-assembly-field canvas) { min-height:var(--romb-field-min-height,100dvh); }
     .romb-draft-two .romb-zen #romb-board { position:fixed; }
     .romb-draft-two .romb-zen:not(.romb-zen-controls) .hubRombGrid { display:none; }
     :is(html.romb-draft-two, .romb-draft-controls #romb-controls, .romb-draft-controls .romb-group-panel) {
@@ -644,13 +644,17 @@
     .romb-statistics dt, .romb-statistics dd { margin:0; overflow-wrap:anywhere; }
     .romb-statistics dt { color:var(--info-label); font-size:10px; line-height:1.25; }
     .romb-statistics dd { font-size:11px; line-height:1.25; }
-    .romb-draft-two .romb-bit-statistics::before {
-      content:""; display:block; box-sizing:border-box; width:24px; height:24px; margin:0 auto;
-      border:1px solid var(--info-label); border-radius:50%;
+    .romb-bit-charts { display:none; }
+    .romb-draft-two .romb-bit-charts { display:flex; justify-content:center; gap:4px; margin:0 0 4px; }
+    .romb-bit-chart {
+      --chart-one:var(--romb-one-portion,0%); --chart-written:100%;
+      flex:0 1 24px; min-width:0; aspect-ratio:1; border-radius:50%;
       background:
         linear-gradient(90deg,transparent calc(50% - .5px),var(--info-label) calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px)),
-        conic-gradient(var(--romb-one) 0% var(--romb-one-portion,0%),transparent var(--romb-one-portion,0%) 100%);
+        conic-gradient(var(--romb-one) 0% var(--chart-one),transparent var(--chart-one) var(--chart-written),var(--romb-border) var(--chart-written) 100%),
+        radial-gradient(closest-side,transparent calc(100% - 1px),var(--info-label) calc(100% - 1px));
     }
+    .romb-bit-chart[data-with-empty] { --chart-one:var(--romb-one-with-empty,0%); --chart-written:var(--romb-written-portion,100%); }
     .romb-info-colors { list-style:none; margin:5px 0 0; padding:0; font:10px/1.4 ui-monospace,monospace; }
     .romb-info-colors li { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:2px 4px; overflow-wrap:anywhere; }
     .romb-info-swatch { width:8px; height:8px; border:1px solid #92a4ac; }
@@ -3541,7 +3545,11 @@
           <div class="romb-info-column romb-info-left">
             <div class="romb-info-scroll" id="romb-info-bits" role="group" aria-label="Биты и раскраска">
               <div class="romb-info-list">
-                <dl class="romb-bit-statistics">
+                <div class="romb-bit-charts">
+                  <span class="romb-bit-chart" role="img" title="Доли единиц и нулей среди записанных битов"></span>
+                  <span class="romb-bit-chart" data-with-empty role="img" title="Доли единиц, нулей и пустых клеток внутри контура"></span>
+                </div>
+                <dl>
                   <div><dt>Нули</dt><dd data-statistic="zero" title="Доля среди записанных битов"></dd></div>
                   <div><dt>Единицы</dt><dd data-statistic="one" title="Доля среди записанных битов"></dd></div>
                   <div class="romb-bit-difference"><dt>Единицы − нули</dt><dd data-statistic="difference"></dd></div>
