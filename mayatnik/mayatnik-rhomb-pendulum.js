@@ -235,9 +235,11 @@
     vertexMeetingButton.parentElement.classList.add("romb-mode-colors");
   }
   const strobeBitsButton = byId("romb-strobe-bits"), strobePaintButton = byId("romb-strobe-paint");
+  const strobeFrameButtons = root.querySelectorAll("[data-strobe-frame]");
   const strobeNumeratorInput = byId("romb-strobe-numerator"), strobeDenominatorInput = byId("romb-strobe-denominator");
   let strobeBits = false, strobePaint = false, strobeAuto = true, strobeRendering = false;
   let strobeNumerator = 1, strobeDenominator = 1;
+  let strobeFrameMode = "off", strobeFrameRaster;
   let strobeAutoButton, strobeManualButton;
   const strobe = {phase:0, progress:0, lastTime:0, frame:null, inverted:false, manual:false};
   const vertexOverlay = byId("romb-vertex-overlay");
@@ -790,6 +792,7 @@
     strobePaint = legacyStrobe !== false && (saved.strobePaint ?? legacyStrobe) === true;
     strobeNumerator = validStrobePart(saved.strobeNumerator) ? saved.strobeNumerator : 1;
     strobeDenominator = validStrobePart(saved.strobeDenominator) ? saved.strobeDenominator : 1;
+    strobeFrameMode = draftTwo && mainTab && ["odd", "even"].includes(saved.strobeFrameMode) ? saved.strobeFrameMode : "off";
     resetStrobe();
     // Older scenes may contain only the retired fractal-specific switches.
     showVertexFlash = (saved.showVertexFlash ?? saved.fractalFlash) === true;
@@ -959,7 +962,7 @@
       alternateRowColors, alternateFractalTiers, fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, sideAssemblyColumn, showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
-      strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator,
+      strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator, strobeFrameMode,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
       halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.capture(),
@@ -1739,6 +1742,7 @@
     }
     strobeBitsButton?.setAttribute("aria-pressed", String(strobeBits));
     strobePaintButton?.setAttribute("aria-pressed", String(strobePaint));
+    for (const button of strobeFrameButtons) button.setAttribute("aria-pressed", String(strobeFrameMode === button.dataset.strobeFrame));
     const hasStrobeChannel = strobeBits || strobePaint;
     strobeAutoButton?.setAttribute("aria-pressed", String(strobeAuto && hasStrobeChannel));
     if (strobeManualButton) {
@@ -3442,7 +3446,7 @@
     const savedStrobe=strobeRendering;
     let rectangles;
     try {
-      strobeRendering=strobeActive() && strobe.inverted;
+      strobeRendering=strobeFrameApplies() || (strobeActive() && strobe.inverted);
       paintFieldColors(fieldRaster(geometry.x,geometry.y,1,area),1,width,height,marks,preview.words,preview.samples);
       let source=preview.words;
       if (!fullLayout) {
@@ -5776,6 +5780,7 @@
         paintFourPendulumsPreview(ratio, scale);
       } else if (isolated === "square") {
         paintFieldColors(raster, scale, w, h, marks, words, flatSamples);
+        paintStrobeFrame(raster, x, y, scale, w, h, marks);
         if (!fillOnly && (showBitDigits || showBitCenters) && scale >= digitMinScale) paintFieldBitMarks(raster, scale);
         context.putImageData(pixels, 0, 0);
         if (!fillOnly) paintBitCenterGrid(context, raster, scale);
@@ -5794,6 +5799,7 @@
       return;
     }
     paintFieldColors(raster, scale, w, h, marks, words, flatSamples);
+    paintStrobeFrame(raster, x, y, scale, w, h, marks);
     if (compare && !hubScene && (averagePanel?.open || phasePanel?.open)) {
       paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
     }
@@ -6009,7 +6015,34 @@
   }
 
   function strobeActive() {
-    return !fieldWave?.values && (strobeBits || strobePaint) && !assemblyFormat && !hubTriangleFeed && !hubFour && (!hubScene || hubActive);
+    return strobeFrameMode === "off" && !fieldWave?.values && (strobeBits || strobePaint) &&
+      !assemblyFormat && !hubTriangleFeed && !hubFour && (!hubScene || hubActive);
+  }
+
+  function strobeFrameApplies(mode = strobeFrameMode) {
+    return (strobeBits || strobePaint) && (mode === "odd" ? frame % 2 === 1 : mode === "even" && frame % 2 === 0);
+  }
+
+  function paintStrobeFrame(raster, x, y, scale, width, height, marks) {
+    if (!view.gifCrop.enabled || !strobeFrameApplies()) return;
+    const area = gifCropArea(view, canvas);
+    const edge = (position, size) => clamp(Math.ceil(position - 0.5), 0, size);
+    const left = edge(x + area.left * scale, width), right = edge(x + area.right * scale, width);
+    const top = edge(y + area.top * scale, height), bottom = edge(y + area.bottom * scale, height);
+    const w = right - left, h = bottom - top;
+    if (!w || !h) return;
+    if (strobeFrameRaster?.words.length !== w * h || strobeFrameRaster?.samples.columns.length !== w) {
+      strobeFrameRaster = {words:new Uint32Array(w * h), samples:createFlatSamples(w, true)};
+    }
+    const patch = strobeFrameRaster;
+    const originalPhase = strobeRendering;
+    try {
+      strobeRendering = true;
+      paintFieldColors({...raster, x:raster.x - left, y:raster.y - top}, scale, w, h, marks, patch.words, patch.samples);
+    } finally {strobeRendering = originalPhase;}
+    for (let row = 0; row < h; row++) {
+      words.set(patch.words.subarray(row * w, (row + 1) * w), (top + row) * width + left);
+    }
   }
 
   function strobeOnPause() {
@@ -8806,6 +8839,15 @@
   }
 
   function exportFramePixels(job) {
+    if (!job.frameStrobe || !strobeFrameApplies(job.frameStrobe)) return paintExportPixels(job);
+    const previous = strobeRendering;
+    try {
+      strobeRendering = true;
+      return paintExportPixels(job);
+    } finally {strobeRendering = previous;}
+  }
+
+  function paintExportPixels(job) {
     const {width, height, scale, bounds, x, y, assemblyOnly} = job;
     const four = !job.coin && selectedAssembly === "four";
     const drawAssembly = four || assemblyOnly === "center" || assemblyOnly === "sides";
@@ -9366,7 +9408,7 @@
     }
     let insetJob, insetCanvas, insetContext;
     if (job.videoInset && !fullPhaseLayout()) {
-      insetJob = {...job.videoInset, patterns:job.patterns, skipCornerPhases:true};
+      insetJob = {...job.videoInset, patterns:job.patterns, skipCornerPhases:true, frameStrobe:job.frameStrobe};
       insetCanvas = document.createElement("canvas");
       insetCanvas.width = insetJob.width;
       insetCanvas.height = insetJob.height;
@@ -9737,7 +9779,8 @@
       width, height, video,
       background: overviewBackground, styles: getComputedStyle(root)
     } : null;
-    const job = {...geometry, overview, status, nextUpdate:0, video, videoInset:plan.insetGeometry,
+    const frameStrobe = video && cropped && !coin ? strobeFrameMode : null;
+    const job = {...geometry, overview, status, nextUpdate:0, video, videoInset:plan.insetGeometry, frameStrobe,
       watermark:plan.watermark, videoSignature:video && plan.lossless === true && plan.videoSignature === true};
     const {stride, frameDelay, minimumVideoDuration} = timing;
     const duration = Math.max(1, Math.round(frameDelay / 10));
@@ -11660,6 +11703,24 @@
     strobePaint = !strobePaint;
     changeStrobeChannels(wasOff);
   });
+  if (draftTwo && mainTab) for (const button of strobeFrameButtons) {
+    button.addEventListener("click", () => {
+      const mode = button.dataset.strobeFrame;
+      strobeFrameMode = strobeFrameMode === mode ? "off" : mode;
+      strobeAuto = false;
+      resetStrobe();
+      if (strobeFrameMode !== "off") {
+        if (!strobeBits && !strobePaint) strobeBits = true;
+        if (!view.gifCrop.enabled && !liveRecorder?.active) {
+          toggleGifCrop(view, canvas);
+          return;
+        }
+      }
+      syncEdgeButtons();
+      save();
+      redraw();
+    });
+  }
   for (const input of [strobeNumeratorInput, strobeDenominatorInput]) {
     input.addEventListener("change", () => {
       const value = input.valueAsNumber;
@@ -13029,6 +13090,7 @@
     function setMode(auto, manual = false) {
       if (auto && !strobeBits && !strobePaint) strobeBits = true;
       strobeAuto = auto;
+      strobeFrameMode = "off";
       resetStrobe();
       strobe.manual = manual;
       syncEdgeButtons();
@@ -13047,10 +13109,15 @@
     if (draftTwo) {
       const menu = document.createElement("div");
       menu.className = "romb-strobe-manual-menu";
-      menu.append(strobeManualButton, channels);
-      strobeManualButton.title = "Каналы стробоскопа · Нажатие вручную меняет фазу";
+      const optionsPanel = document.createElement("div");
+      optionsPanel.className = "romb-strobe-options";
+      const frameControls = byId("romb-strobe-frame");
+      frameControls.hidden = !mainTab;
+      optionsPanel.append(frameControls, channels);
+      menu.append(strobeManualButton, optionsPanel);
+      strobeManualButton.title = "Каналы стробоскопа и чётность для рамки. Нажатие вручную меняет фазу";
       strobeManualButton.setAttribute("aria-label", strobeManualButton.title);
-      strobeManualButton.setAttribute("aria-controls", "romb-field romb-strobe-invert");
+      strobeManualButton.setAttribute("aria-controls", "romb-field romb-strobe-invert romb-strobe-frame");
       strobeManualButton.addEventListener("pointerdown", event => {
         if (event.pointerType === "touch") menu.setAttribute("data-touch-open", "");
       });
