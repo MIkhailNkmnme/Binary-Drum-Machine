@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.276 */
+/* Ромбовый Маятник v0.277 */
 (() => {
   "use strict";
 
@@ -5794,7 +5794,7 @@
     paintFourPendulums(assemblyCanvas, {x, y, scale: displayScale}, ratio, false);
   }
 
-  function paintWaveField(raster, scale, width, height) {
+  function paintWaveField(raster, scale, width, height, ratio) {
     const {source, pass, firstRow, endRow} = fieldWave;
     if (wavePaintSource !== source || wavePaintPass !== pass) {
       wavePaintSource = source;
@@ -5808,7 +5808,9 @@
     endPaintedRow = endRow;
     apexWave = waveApex;
     try {
-      paintFieldColors(raster, scale, width, height, livePatternMarks(), words, flatSamples);
+      const marks = livePatternMarks();
+      paintFieldColors(raster, scale, width, height, marks, words, flatSamples);
+      if (halfPhaseMode()) paintHalfPhases(ratio, marks);
     } finally {
       field = savedField;
       firstPaintedRow = savedTop;
@@ -5845,7 +5847,7 @@
     }
     const selectedScale = samplePhaseFactor && canCompareScale() ? 1 / samplePhaseFactor : selectedFieldScale(bounds);
     const compare = selectedScale < 1 && canCompareScale();
-    const halfPhases = !wave && halfPhaseMode();
+    const halfPhases = halfPhaseMode();
     const aroundAssembly = false;
     if (comparison) {
       comparison.hidden = !compare && !halfPhases;
@@ -5943,7 +5945,7 @@
       positionFieldActions(rect, showActions ? screen : null, printedField);
     }
     if (wave) {
-      paintWaveField(raster, scale, w, h);
+      paintWaveField(raster, scale, w, h, ratio);
       context.putImageData(pixels, 0, 0);
       view.raster = {x, y, scale};
       updateZoomReadout(scale);
