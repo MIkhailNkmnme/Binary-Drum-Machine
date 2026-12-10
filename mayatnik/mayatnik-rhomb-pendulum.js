@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.275 */
+/* Ромбовый Маятник v0.276 */
 (() => {
   "use strict";
 
@@ -4945,7 +4945,14 @@
   function mountOverviewNavigation() {
     if (!overviewWindow || !overviewMap) return;
     const grip = byId("romb-overview-grip");
-    if (grip && overviewContext) overviewPlacement = window.MayatnikRhombZenLayout?.mountFloating?.(fieldBoard, overviewMap, grip, "romb-overview-position");
+    const moveHandle = draftTwo ? overviewMap : grip;
+    if (moveHandle && overviewContext) overviewPlacement = window.MayatnikRhombZenLayout?.mountFloating?.(fieldBoard, overviewMap, moveHandle, "romb-overview-position");
+    if (draftTwo) {
+      overviewMap.tabIndex = 0;
+      overviewMap.setAttribute("role", "group");
+      overviewMap.setAttribute("aria-label", "Миникарта. Перетащите для перемещения; щёлкните для выбора области поля. Alt и стрелки — перемещение по сетке, Alt и Home — исходное место.");
+      overviewWindow.setAttribute("aria-label", "Видимая область поля. Стрелки клавиатуры перемещают обзор.");
+    }
     const dragThreshold = 4;
     let drag;
     function anchor() {
@@ -4987,9 +4994,22 @@
       pan(start, x - start.x, y - centerY, true);
     }
 
-    overviewCanvas.addEventListener("click", jumpToPoint);
+    if (draftTwo) {
+      let moved = false;
+      overviewMap.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || !event.isPrimary) return;
+        moved = false;
+        overviewMap.focus({preventScroll: true});
+      });
+      overviewMap.addEventListener("pointermove", () => {
+        if (overviewMap.hasAttribute("data-moving")) moved = true;
+      });
+      overviewMap.addEventListener("click", event => {
+        if (!moved) jumpToPoint(event);
+      });
+    } else overviewCanvas.addEventListener("click", jumpToPoint);
     overviewWindow.addEventListener("pointerdown", event => {
-      if (event.button !== 0 || drag) return;
+      if (draftTwo || event.button !== 0 || drag) return;
       const start = anchor();
       if (!start) return;
       const rect = overviewCanvas.getBoundingClientRect();
@@ -5022,7 +5042,8 @@
       drag = null;
       delete overviewWindow.dataset.dragging;
     });
-    overviewWindow.addEventListener("keydown", event => {
+    (draftTwo ? overviewMap : overviewWindow).addEventListener("keydown", event => {
+      if (event.altKey) return;
       const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
       const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
       if (!dx && !dy) return;
@@ -13164,14 +13185,17 @@
   function mountLibraryShortcuts(menu) {
     const trigger = menu.querySelector(":scope > summary");
     const cluster = byId("romb-library-shortcuts");
+    fieldBoard.append(cluster);
+    cluster.hidden = false;
+    cluster.setAttribute("aria-label", "Ссылка на построение");
     function position() {
-      if (cluster.hidden) return;
       const rect = trigger.getBoundingClientRect();
-      cluster.style.left = Math.max(0, rect.right - 20) + "px";
-      cluster.style.top = clamp((rect.top + rect.bottom - 92) / 2, 0, Math.max(0, innerHeight - 92)) + "px";
+      const top = rect.height ? rect.top - 48 : parseFloat(cluster.style.top) || 4;
+      cluster.style.top = clamp(top, 4, Math.max(4, innerHeight - 48)) + "px";
     }
-    bindHoverShortcut(trigger, cluster, position);
     new MutationObserver(position).observe(menu, {attributes:true, attributeFilter:["style"]});
+    window.addEventListener("resize", position);
+    position();
     libraryShareButton.addEventListener("click", createShareLink);
   }
 
