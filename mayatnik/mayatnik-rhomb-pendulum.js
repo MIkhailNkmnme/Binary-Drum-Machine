@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.274 */
+/* Ромбовый Маятник v0.275 */
 (() => {
   "use strict";
 
@@ -481,6 +481,10 @@
   const statisticsValues = new Map(Array.from(statisticsPanel?.querySelectorAll("[data-statistic]") ?? [],
     element => [element.dataset.statistic, element]));
   const fieldReadout = draftTwo && mainTab ? byId("romb-field-readout") : null;
+  if (fieldReadout && statisticsButton) {
+    statisticsButton.setAttribute("aria-controls", fieldReadout.id);
+    statisticsButton.title = "Показать или скрыть сведения под полем";
+  }
   const fieldReadoutValues = new Map();
   let fieldReadoutColors, fieldReadoutHoleColors, fieldReadoutVisible = false;
   let showStatistics = false, statisticsState, statisticsPaintRevision = 0;
@@ -1719,6 +1723,10 @@
     }
     overviewButton?.setAttribute("aria-pressed", String(showOverview));
     statisticsButton?.setAttribute("aria-pressed", String(showStatistics));
+    if (fieldReadout) {
+      fieldReadout.hidden = !showStatistics;
+      statisticsButton?.setAttribute("aria-expanded", String(showStatistics));
+    }
     fieldAxisAButton?.setAttribute("aria-pressed", String(showFieldAxisA));
     bitDigitsButton?.setAttribute("aria-pressed", String(showBitDigits));
     bitCentersButton?.setAttribute("aria-pressed", String(showBitCenters));
@@ -7430,7 +7438,7 @@
       }
       fieldReadout.append(column);
     }
-    fieldReadout.hidden = false;
+    fieldReadout.hidden = !showStatistics;
     new IntersectionObserver(([entry]) => {
       if (fieldReadoutVisible === entry.isIntersecting) return;
       fieldReadoutVisible = entry.isIntersecting;
@@ -7561,9 +7569,9 @@
 
   function updateStatistics(marks) {
     if (!statisticsPanel) return;
-    const visible = showStatistics && !hubScene;
+    const visible = showStatistics && !hubScene && !fieldReadout;
     statisticsPanel.hidden = !visible;
-    if (!visible && !fieldReadoutVisible) {
+    if (!visible && !(showStatistics && fieldReadoutVisible)) {
       statisticsState = null;
       return;
     }
