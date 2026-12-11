@@ -1,4 +1,4 @@
-/* Ромбовая Аниматрица v0.006 */
+/* Ромбовая Аниматрица v0.007 */
 (() => {
   "use strict";
 
@@ -126,13 +126,14 @@
     const status = get('status'), sourceControls = get('source-controls');
     const countInput = get('count'), rows = get('sources');
     const empty = new Int8Array(0);
-    let blocks = [], positions = [], mode = 'mixed', pass = 0, controlSource = null;
+    let blocks = [], positions = [], mode = 'mixed', apexSeed = 'source', pass = 0, controlSource = null;
     let running = false, nextAt = 0, build = null, operation = null, suspended = false;
     let sourceFrame = 0, sourceLap = 0, error = '';
     let generation = 0, revision = 0;
     let adjacentPair = null;
     let queuedRequest = null;
     let exportLocked = false;
+    const readySnapshots = new Set();
     let preferences = {count:5, starts:null};
     try {
       const saved = JSON.parse(localStorage.getItem('romb-wave-sources-v1'));
@@ -213,18 +214,28 @@
 
     // Each displayed block keeps its last complete buffer. The spare buffer is
     // filled in slices, then all blocks exchange buffers at the same commit.
-    function work(items, target, initial = false, waveMode = mode, isolated = false) {
+    function work(items, target, initial = false, waveMode = mode, isolated = false, seedMode = apexSeed) {
       const pending = isolated ? items.map(block => ({...block, previous:block.values,
         differenceBits:host.needsPrevious?.() ? new Int8Array(block.values.length) : null,
         values:block.spare, source:{W:block.source.W, H:block.source.H, val:block.spare}})) : items;
       if (isolated) pending.forEach((block, index) => host.prepareStep?.(block, items[index]));
       return {blocks:pending, pass:initial ? -1 : pass, target, phase:initial ? 'rewind' : null,
-        block:0, cell:0, first:0, last:-1, zeroes:0, mode:waveMode};
+        block:0, cell:0, first:0, last:-1, zeroes:0, mode:waveMode, apexSeed:seedMode};
     }
     function memoryBytes(items) {
       return items.reduce((sum, block) => sum + block.seed.val.length + block.values.length + block.spare.length + (block.differenceBits?.length ?? 0) +
         [block.run.apexWave, block.apex].reduce((size, lanes) => size + (lanes ?? []).reduce((total, lane) =>
           total + (lane.cells.size + lane.front.size) * 32, 0), 0), 0) + paintMemoryBytes(items);
+    }
+    function retainedSnapshotBytes() {
+      const retained = new Set();
+      let bytes = 0;
+      for (const snapshot of readySnapshots) {
+        bytes += snapshot.extraBytes;
+        if (snapshot.blocks === blocks || retained.has(snapshot.blocks)) continue;
+        retained.add(snapshot.blocks); bytes += memoryBytes(snapshot.blocks);
+      }
+      return bytes;
     }
     function paintMemoryBytes(items) {
       const painters = new Map();
@@ -273,10 +284,10 @@
         }
         block.endRow = Math.ceil((job.last + 1) / W);
         block.zeroes = job.zeroes;
-        host.paintStep(block, job.phase === 'rewind', job.phase === 'rewind' ? 0 : job.pass + 1);
+        host.paintStep(block, job.phase === 'rewind', job.phase === 'rewind' ? 0 : job.pass + 1, job.apexSeed);
         const retainedApex = job.blocks === blocks ? 0 : blocks.reduce((sum, item) => sum + (item.differenceBits?.length ?? 0) +
           (item.apex ?? []).reduce((size, lane) => size + (lane.cells.size + lane.front.size) * 32, 0), 0);
-        if (memoryBytes(job.blocks) + retainedApex + paintMemoryBytes(blocks) + ((build || job.external) ? memoryBytes(blocks) : 0) > 192 * 1024 * 1024) {
+        if (retainedSnapshotBytes() + memoryBytes(job.blocks) + retainedApex + paintMemoryBytes(blocks) + ((build || job.external) ? memoryBytes(blocks) : 0) > 192 * 1024 * 1024) {
           throw new RangeError('Для кадров и раскраски нужно больше 192 МиБ. Уменьшите число кадров или размер поля.');
         }
         job.block++; job.cell = 0;
@@ -284,7 +295,7 @@
         job.pass = job.phase === 'rewind' ? 0 : job.pass + 1;
         job.phase = null;
         host.afterComputedPass?.({blocks:job.blocks, pass:job.pass, scene:{...(job.scene ?? captureState()), pass:job.pass}});
-        if (memoryBytes(job.blocks) + ((build || job.external) ? memoryBytes(blocks) : paintMemoryBytes(blocks)) > 192 * 1024 * 1024) {
+        if (retainedSnapshotBytes() + memoryBytes(job.blocks) + ((build || job.external) ? memoryBytes(blocks) : paintMemoryBytes(blocks)) > 192 * 1024 * 1024) {
           throw new RangeError('Для кадров и истории раскраски нужно больше 192 МиБ. Уменьшите число кадров или размер поля.');
         }
         for (const item of job.blocks) if (item.previous) {
@@ -299,6 +310,7 @@
 
     function restore(state, keepRunning = false) {
       if (exportLocked) return 'Дождитесь завершения экспорта.';
+      state = {...state, apexSeed:state.apexSeed === 'first' ? 'first' : 'source'};
       if (blocks.length && !build && !operation && host.canAdvance?.() === false) {
         queuedRequest = {kind:'restore', state, keepRunning}; running = false; render(); host.refresh(); return true;
       }
@@ -309,7 +321,7 @@
       operation = build = queuedRequest = null;
       let capture;
       try {
-        capture = host.prepareSources(requested, memoryBytes(blocks));
+        capture = host.prepareSources(requested, memoryBytes(blocks) + retainedSnapshotBytes());
       } catch (failure) { error = failure.message; running = false; render(); return error; }
       running = keepRunning;
       operation = null;
@@ -378,13 +390,13 @@
                   source:{W:seed.W, H:seed.H, val:values}, apex:null, freePositions:build.positions[index].freePositions ?? null,
                   firstCell:values.length, firstRow:seed.H, endRow:0};
               });
-              build.work = work(fresh, build.target, true, build.state.mode);
+              build.work = work(fresh, build.target, true, build.state.mode, false, build.state.apexSeed);
               build.capture = null;
             }
           }
           if (build.work && advanceWork(build.work, deadline).done) {
             blocks = build.work.blocks; positions = build.positions; pass = build.work.pass;
-            mode = build.state.mode; sourceFrame = build.state.sourceFrame; sourceLap = build.state.sourceLap;
+            mode = build.state.mode; apexSeed = build.state.apexSeed; sourceFrame = build.state.sourceFrame; sourceLap = build.state.sourceLap;
             controlSource = Number.isSafeInteger(build.state.controlSource) && build.state.controlSource >= 0 &&
               build.state.controlSource < positions.length ? build.state.controlSource : null;
             for (const item of starts) item.setAttribute('aria-pressed', String(item.dataset.rombWaveStart === mode));
@@ -430,7 +442,7 @@
       running = false; build = operation = null; suspended = false;
       queuedRequest = null;
       adjacentPair = null;
-      blocks = []; positions = []; error = ''; controlSource = null;
+      blocks = []; positions = []; error = ''; controlSource = null; apexSeed = 'source';
       generation++; revision++;
       sourceControls.hidden = true; rows.replaceChildren();
       for (const button of starts) { button.disabled = false; button.setAttribute('aria-pressed', 'false'); }
@@ -441,7 +453,7 @@
     }
     function captureState() {
       if (queuedRequest?.kind === 'restore') return {...queuedRequest.state};
-      return blocks.length || build ? {algorithm:'codeWave', mode:build?.state.mode ?? mode,
+      return blocks.length || build ? {algorithm:'codeWave', mode:build?.state.mode ?? mode, apexSeed:build?.state.apexSeed ?? apexSeed,
         sourceFrame:build?.state.sourceFrame ?? sourceFrame, sourceLap:build?.state.sourceLap ?? sourceLap,
         pass:controlSource === null && queuedRequest?.kind === 'seek' ? queuedRequest.destination : build?.target ?? operation?.target ?? pass,
         sources:selectedPositions().map((item, index) => ({...item,
@@ -449,15 +461,35 @@
         controlSource:build ? build.state.controlSource ?? null : controlSource} : null;
     }
     function captureReadyState() {
-      return blocks.length ? {algorithm:'codeWave', mode, sourceFrame, sourceLap, pass,
+      return blocks.length ? {algorithm:'codeWave', mode, apexSeed, sourceFrame, sourceLap, pass,
         sources:positions.map(item => ({...item})), controlSource} : null;
     }
+    function captureReadySnapshot(extraBytes = 0) {
+      if (busyNow()) return null;
+      if (!Number.isSafeInteger(extraBytes) || extraBytes < 0 ||
+          memoryBytes(blocks) + retainedSnapshotBytes() + extraBytes > 192 * 1024 * 1024) {
+        throw new RangeError('Для сохранения сцены перед переходом нужно больше 192 МиБ. Уменьшите N или поле.');
+      }
+      const snapshot = {blocks, extraBytes, positions:positions.map(item => ({...item})), mode, apexSeed,
+        sourceFrame, sourceLap, pass, controlSource, playback:playbackState(), hostState:host.captureReadyHost?.()};
+      readySnapshots.add(snapshot);
+      return snapshot;
+    }
+    function restoreReadySnapshot(snapshot) {
+      if (!readySnapshots.has(snapshot)) throw new Error('Сохранённое состояние Аниматрицы уже освобождено.');
+      build = operation = queuedRequest = null; suspended = exportLocked = false;
+      ({blocks, positions, mode, apexSeed, sourceFrame, sourceLap, pass, controlSource} = snapshot);
+      running = snapshot.playback.running; adjacentPair = snapshot.playback.adjacentPair;
+      nextAt = 0; error = ''; generation++; revision++;
+      host.setActive(blocks.length > 0); host.restoreReadyHost?.(snapshot.hostState); render(); host.refresh();
+    }
+    function releaseReadySnapshot(snapshot) { readySnapshots.delete(snapshot); }
     function setFreePositions(index, value) {
       if (!positions[index] || !blocks[index]) return;
       positions[index].freePositions = blocks[index].freePositions = value;
     }
     function suspend() { const state = captureState(); running = false; suspended = true; render(); return state; }
-    function rebuild() { const state = captureState(); if (state) restore(state); }
+    function rebuild(changes = {}) { const state = captureState(); if (state) restore({...state, ...changes}); }
     function pause() { running = false; adjacentPair = null; render(); host.refresh(); }
     function playbackState() { return {running, adjacentPair:adjacentPair ? {...adjacentPair} : null}; }
     function lockExport(active) { exportLocked = active; if (active) running = false; render(); host.refresh(); }
@@ -482,12 +514,12 @@
             const ready = captureReadyState();
             if (ready && JSON.stringify(ready.sources) === key) captures = blocks.map(block => block.run);
             else {
-              const collector = host.prepareSources(state.sources, memoryBytes(blocks));
+              const collector = host.prepareSources(state.sources, memoryBytes(blocks) + retainedSnapshotBytes());
               while (!captures) { cancelled(); captures = collector.advance(performance.now() + 10); if (!captures) await yieldFrame(); }
             }
             const required = captures.reduce((sum, run) => sum + run.field.val.length * (host.needsPrevious?.() ? 4 : 3) +
               (run.apexWave ?? []).reduce((size, lane) => size + (lane.cells.size + lane.front.size) * 64, 0), 0);
-            if (memoryBytes(blocks) + required > 192 * 1024 * 1024) {
+            if (memoryBytes(blocks) + retainedSnapshotBytes() + required > 192 * 1024 * 1024) {
               throw new RangeError('Для живой сцены и частного экспорта нужно больше 192 МиБ. Уменьшите N или поле.');
             }
             const fresh = captures.map((run, index) => {
@@ -496,7 +528,7 @@
                 differenceBits:host.needsPrevious?.() ? new Int8Array(seed.val.length) : null,
                 firstCell:values.length, firstRow:seed.H, endRow:0, freePositions:state.sources[index].freePositions ?? null};
             });
-            job = work(fresh, state.pass, true, state.mode); job.external = true;
+            job = work(fresh, state.pass, true, state.mode, false, state.apexSeed === 'first' ? 'first' : 'source'); job.external = true;
             capturedPositions = key;
           }
           job.target = state.pass; job.scene = state;
@@ -550,7 +582,7 @@
         const frame = preferences.starts?.[index] ?? Math.min(host.limit, position.frame + index);
         return {frame, lap:host.sourceLap(frame)};
       });
-      restore({mode:button.dataset.rombWaveStart, pass:0, sourceFrame:position.frame, sourceLap:position.lap,
+      restore({mode:button.dataset.rombWaveStart, apexSeed:blocks.length ? apexSeed : 'source', pass:0, sourceFrame:position.frame, sourceLap:position.lap,
         sources, controlSource});
     });
     returnButton.addEventListener('click', () => close(true));
@@ -569,7 +601,7 @@
       get computing() { return exportLocked || !!build || !!operation; },
       get moving() { return !exportLocked && (running || busyNow()); },
       get suspended() { return suspended; },
-      captureState, captureReadyState, setFreePositions, suspend, restore, seek, togglePlayback, advance, close, rebuild, adjacent, pause,
+      captureState, captureReadyState, captureReadySnapshot, restoreReadySnapshot, releaseReadySnapshot, setFreePositions, suspend, restore, seek, togglePlayback, advance, close, rebuild, adjacent, pause,
       playbackState, lockExport, restorePlayback, createExportRun
     };
   }

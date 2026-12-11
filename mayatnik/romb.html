@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.333</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.334</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -33,7 +33,7 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=024"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=025"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=012"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
@@ -53,10 +53,10 @@
   <script defer src="mayatnik-animatrix-excel-shapes.js?v=976"></script>
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
-  <script defer src="mayatnik-rhomb-animatrix.js?v=006"></script>
+  <script defer src="mayatnik-rhomb-animatrix.js?v=007"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=398"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=399"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2523,7 +2523,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=251">Инструкция</a>
+      <a href="romb-instruction.html?v=253">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -2533,7 +2533,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.333</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.334</small></h1>
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <template id="romb-draft-name-template">
@@ -2892,17 +2892,15 @@
         <button type="button" class="gz-hx" data-sequence-option="rowReverseMask" aria-pressed="false" title="Различия строки с её реверсом подходят к любому биту; пустая клетка совпадением не считается"><span class="gz-nm">Пустоты реверса</span></button>
         <div class="gz-hx gz-pair gz-split romb-step-pair romb-sequence-read-modes" role="group" aria-label="Режимы чтения битов поля">
           <button type="button" class="gz-half" data-sequence-option="unmasked" aria-pressed="true" aria-label="Без масок: обычный поиск" title="Без масок: читать все биты выбранной линии. Должен быть включён хотя бы один режим." hidden><span class="gz-nm">Без</span></button>
-          <button type="button" class="gz-half gz-h0" data-sequence-option="mask01" aria-pressed="false" aria-label="Маска 01: читать вторые позиции поля" title="Маска 01: читать позиции 2, 4, 6… в линии поля и искать в них целые паттерны. Без 1-го бита отдельно изменяет только искомую строку. Можно включить обе маски"><span class="gz-nm">01</span></button>
-          <button type="button" class="gz-half gz-h1" data-sequence-option="mask10" aria-pressed="false" aria-label="Маска 10: читать первые позиции поля" title="Маска 10: читать позиции 1, 3, 5… в линии поля и искать целые паттерны. При двух масках проверяются обе фазы"><span class="gz-nm">10</span></button>
+          <button type="button" class="gz-half gz-h0" data-sequence-option="mask01" aria-pressed="false" aria-label="Маска 01: чётные позиции занятых клеток линии" title="Маска 01: после пропуска пустот читать позиции 2, 4, 6… занятых клеток линии и искать целые паттерны. Без 1-го бита отдельно изменяет только искомую строку. Можно включить обе маски"><span class="gz-nm">01</span></button>
+          <button type="button" class="gz-half gz-h1" data-sequence-option="mask10" aria-pressed="false" aria-label="Маска 10: нечётные позиции занятых клеток линии" title="Маска 10: после пропуска пустот читать позиции 1, 3, 5… занятых клеток линии и искать целые паттерны. При двух масках проверяются обе фазы"><span class="gz-nm">10</span></button>
         </div>
-        <button type="button" class="gz-hx" data-sequence-option="skipSpaces" aria-pressed="false" title="Пропускать пустые клетки внутри одной прямой линии, без соединения разных линий и краёв"><span class="gz-nm">Без пробелов</span></button>
-        <button type="button" class="gz-hx" data-sequence-option="dense" aria-pressed="false" title="Читать соседние клетки рядов и столбцов. Выключено — две шахматные решётки с шагом через клетку, как в обычном Маятнике; диагонали всегда идут по соседним диагональным клеткам"><span class="gz-nm">Соседние клетки</span></button>
         <button type="button" class="gz-hx" data-sequence-option="everyFrame" aria-pressed="false" title="Завершать поиск по готовому кадру перед следующим шагом. В Аниматрице проверяются все N блоков готового результата; скрытые промежуточные проходы при перемотке не проверяются"><span class="gz-nm">Каждый кадр</span></button>
         <button type="button" class="gz-hx" id="romb-sequence-again" title="Начать новый заход с текущего кадра и снова искать все строки"><span class="gz-ic" aria-hidden="true">↻</span><span class="gz-nm">Заново</span></button>
         <button type="button" class="gz-hx" id="romb-sequence-findings" disabled title="Открыть найденные строки, их длины, направление и координаты"><span class="gz-ic" aria-hidden="true">≡</span><span class="gz-nm">Находки</span></button>
         <button type="button" class="gz-hx" id="romb-sequence-erase" aria-pressed="false" hidden title="Стирать первое совпадение по одной строке списка за кадр, сверху вниз. Если совпадения нет, продолжить поиск этой строки в следующем кадре"><span class="gz-ic" aria-hidden="true">⌫</span><span class="gz-nm">Стереть</span></button>
         <div class="progress" id="romb-sequence-status">
-          <div id="romb-sequence-scope" hidden></div>
+          <div id="romb-sequence-scope">0 и 1 подряд; пустоты пропускаются</div>
           <div class="romb-sequence-status-row"><span>Кадр</span><span id="romb-sequence-status-frame">—</span></div>
           <div class="romb-sequence-status-row"><span id="romb-sequence-status-state">Выключен</span><span id="romb-sequence-status-percent">—</span></div>
           <div class="romb-sequence-status-row" role="status"><span id="romb-sequence-status-count-label">Найдено</span><span id="romb-sequence-status-count">—</span></div>

@@ -1,4 +1,4 @@
-/* Sequence search for the Rhomb Pendulum and Animatrix blocks, v0.024. */
+/* Sequence search for the Rhomb Pendulum and Animatrix blocks, v0.025. */
 (() => {
   "use strict";
 
@@ -13,8 +13,8 @@
       return MayatnikVariants.generate(query, settings).map(variant => [variant.word, variant.vn, variant]);
     });
     const options = {
-      mode: settings.mode, latticeStride: settings.dense ? 1 : 2, parity: -1, compact: true,
-      skipSpaces: settings.skipSpaces, vsets, includeUnmasked,
+      mode: settings.mode, latticeStride: 1, parity: -1, compact: true,
+      skipSpaces: true, vsets, includeUnmasked,
       positionMasks: [settings.mask01 ? "01" : null, settings.mask10 ? "10" : null].filter(Boolean)
     };
 
@@ -94,7 +94,7 @@
 
   const defaults = {enabled: false, mode: "all", inverse: false, reverse: false,
     half: false, rowReverseMask: false, unmasked: true, mask01: false, mask10: false,
-    skipFirstBit: true, skipSpaces: false, dense: false, everyFrame: false, rows: null};
+    skipFirstBit: true, skipSpaces: true, dense: true, everyFrame: false, rows: null};
   const readingModes = ["unmasked", "mask01", "mask10"];
   const directions = {row: "По рядам", col: "По столбцам", diag: "Диагональ", antidiag: "Противодиагональ", all: "Все направления"};
   const arrows = {0: "→", 2: "↓", 1: "↘", "-1": "↙"};
@@ -181,6 +181,14 @@
       return {settings,owner,frame,lap,moving,phaseSearch,found,hitsByFrame,checked,erasures,eraseRun,chosen,searchableCount};
     }
 
+    function copyProfile(saved) {
+      if(!saved)return null;
+      return {...saved,owner:null,settings:{...saved.settings,rows:saved.settings.rows?.slice()||null},
+        found:new Map(saved.found),hitsByFrame:new Map(saved.hitsByFrame),checked:new Set(saved.checked),
+        erasures:new Map([...saved.erasures].map(([key,value])=>[key,Array.isArray(value)?value.slice():value])),
+        eraseRun:saved.eraseRun?{...saved.eraseRun,nextByBlock:saved.eraseRun.nextByBlock?.slice()}:null};
+    }
+
     function useProfile(saved) {
       ({settings,owner,frame,lap,moving,phaseSearch,found,hitsByFrame,checked,erasures,eraseRun,chosen,searchableCount} = saved);
       matched.clear(); selected.clear(); focusPending = false;
@@ -207,10 +215,22 @@
         'fractalDownMode','fractalLowerRate','fractalMirrorMode','fractalMirrorRule'];
       const sources=(state.sources || context.blocks?.map(block=>({frame:block.run?.frame,lap:0})) || [])
         .map(({frame,lap})=>({frame,lap}));
-      const signature = JSON.stringify({version:scene.version,settings:Object.fromEntries(physical.map(key=>[key,scene.settings?.[key]])),
+      const signature = JSON.stringify({version:scene.version,assembly:['square','four'].includes(scene.settings?.selectedAssembly)?scene.settings.selectedAssembly:null,
+        settings:Object.fromEntries(physical.map(key=>[key,scene.settings?.[key]])),
         routes:scene.routes?.map(route=>route instanceof Map?[...route]:route),mode:state.mode,sources});
       if (!datasetIds.has(signature)) datasetIds.set(signature,nextDatasetId++);
       return datasetIds.get(signature);
+    }
+
+    function blockDatasetOf(context, index) {
+      const scene=context.scene||{},state=scene.animatrix||scene;
+      const source=state.sources?.[index]||{frame:context.blocks?.[index]?.run?.frame??state.sourceFrame,lap:state.sourceLap??0};
+      const routes=scene.routes?.map(route=>[...(route instanceof Map?route:route)].filter(([at])=>at<=source.frame));
+      const settings={...scene.settings};
+      ['wrap','wrapY','reverseAtContact','bounceAtContact','bounceInsideAtContact'].forEach((key,i)=>{
+        if(routes?.[i]?.length)settings[key]=routes[i].reduce((last,entry)=>entry[0]>=last[0]?entry:last)[1];
+      });
+      return datasetOf({...context,scene:{...scene,settings,routes,animatrix:{...state,sources:[source]}}});
     }
 
     function useMany(context, isMoving = false) {
@@ -228,11 +248,15 @@
           block.source === context.blocks[index].source && many.valueRefs[index] === context.blocks[index].source.val);
       if (!same) {
         invalidate();
-        many = {...context,dataset,scene:JSON.parse(JSON.stringify(context.scene || {})),
+        const blockDatasets=context.blocks.map((_,index)=>blockDatasetOf(context,index));
+        if(changedDataset && eraseRun) {
+          eraseRun.nextByBlock=blockDatasets.map((identity,index)=>identity===many.blockDatasets?.[index] ? eraseRun.nextByBlock?.[index]||0 : 0);
+          eraseRun.next=Math.min(...eraseRun.nextByBlock);eraseRun.through=context.pass-1;
+        }
+        many = {...context,dataset,blockDatasets,scene:JSON.parse(JSON.stringify(context.scene || {})),
           blocks:context.blocks.slice(),valueRefs:context.blocks.map(block=>block.source.val)};
         manyValues=new WeakMap(many.blocks.map((block,index)=>[block.source,many.valueRefs[index]]));
         owner = many.blocks[0].source; frame = context.pass; lap = 0; phaseSearch = Boolean(context.phaseOrigins?.some(Boolean));
-        if(changedDataset && eraseRun) {eraseRun.nextByBlock=[];eraseRun.next=0;eraseRun.through=frame-1;}
         searchableCount = (eraseRun ? rows().length : rowCount()) * many.blocks.length;
         if(changedPhases)restart(frame);
         refreshMarks();
@@ -293,9 +317,10 @@
 
     function showStatus(state, atFrame = -1, percent = null, message = "") {
       if(scopeLabel) {
-        scopeLabel.hidden=!many;
-        if(many)setText(scopeLabel,phaseSearch ? "Все " + many.blocks.length + " блоков · фазы 1/2" :
-          "Все " + many.blocks.length + " полей целиком; масштаб — только вид");
+        scopeLabel.hidden=false;
+        const scope=many?(phaseSearch ? "Все " + many.blocks.length + " блоков · фазы 1/2. " :
+          "Все " + many.blocks.length + " полей целиком; масштаб — только вид. "):"";
+        setText(scopeLabel,scope+"0 и 1 подряд; пустоты пропускаются");
       }
       setText(statusFrame, atFrame < 0 ? "—" : String(atFrame));
       setText(statusState, state);
@@ -568,7 +593,7 @@
       const key = frameKey(frame,0), at = frame;
       attempted = key; active = true;
       const results = [], additions = new Map(), pendingErasures = [];
-      const resultScene={...context.scene,settings:{...context.scene.settings,
+      const resultScene={...context.scene,animatrix:{...context.scene.animatrix},settings:{...context.scene.settings,
         sequenceSearch:{...settings,rows:settings.rows?.slice() || null}}};
       let blockIndex = 0;
       const nextByBlock = run ? (run.nextByBlock || []).slice() : null;
@@ -587,12 +612,14 @@
         for (const {index,hit,cells} of pendingErasures) {
           const source=context.blocks[index].source;
           for(const cell of cells)source.val[cell]=-1;
-          const where=eraseKey(at,index),history=erasures.get(where)||[];
+          const where=eraseKey(at,index,context.blockDatasets[index]),history=erasures.get(where)||[];
           history.push(hit);erasures.set(where,history);
           host.erasureWaveChanged?.(context,index,cells);
         }
         checked.add(key); hitsByFrame.set(key,results);
         if (run) { run.nextByBlock=nextByBlock;run.through=at;run.next=Math.min(...context.blocks.map((_,index)=>nextByBlock[index]||0)); }
+        const journal=api.captureManyErasures(resultScene,false);
+        if(journal)resultScene.animatrix.erasures=journal;
         refreshMarks();
         if (editor.open) highlightSource();
         setSummary(progressText()); showComplete(at); sync();
@@ -615,7 +642,7 @@
           nextByBlock[index]=onlyRow;
         }
         if (run && onlyRow>=rows().length) { next(); return; }
-        if (run && erasures.has(eraseKey(at,index))) { next(); return; }
+        if (run && erasures.has(eraseKey(at,index,context.blockDatasets[index]))) { next(); return; }
         const skip=run?[]:[...found.values()].filter(hit=>hit.dataset===context.dataset && hit.block===index).map(hit=>hit.i);
         if (!run && skip.length>=rowCount()) { next(); return; }
         let payload;
@@ -639,7 +666,7 @@
             const itemKey=hitKey(item.i,index);
             const earlier=additions.get(itemKey)||found.get(itemKey);
             if(earlier && (!item.phase || earlier.generation!==context.generation || earlier.frame!==at))continue;
-            const hit={...item,wave:true,block:index,dataset:context.dataset,generation:context.generation,
+            const hit={...item,wave:true,block:index,dataset:context.dataset,blockDataset:context.blockDatasets[index],generation:context.generation,
               sourceFrame:block.run?.frame ?? context.scene.animatrix?.sources?.[index]?.frame ?? 0,
               frame:at,lap:0,width:source.W,height:source.H,scene:resultScene,erased:Boolean(run)};
             results.push(hit);
@@ -806,8 +833,37 @@
     byId("cancel").addEventListener("click", () => editor.close());
     window.addEventListener("pagehide", invalidate);
     restart();
-    return {
+    const api = {
       capture: () => ({...settings, rows: settings.rows?.slice() || null}),
+      captureSession() {
+        return {native:copyProfile(many?singleProfile:profile()),wave:copyProfile(many?profile():manyProfile),
+          activeMany:!!many,waveKey:many?frameKey(frame,lap):null,pendingWaveHit,focusPending};
+      },
+      restoreSession(saved, source, context) {
+        if(!saved?.native)return;
+        invalidate();many=null;singleProfile=null;
+        manyProfile=copyProfile(saved.wave);
+        useProfile({...copyProfile(saved.native),owner:source});
+        if(saved.activeMany && useMany(context,false)) {
+          const key=frameKey(frame,lap);
+          if(saved.wave?.hitsByFrame.has(saved.waveKey))hitsByFrame.set(key,saved.wave.hitsByFrame.get(saved.waveKey));
+          if(saved.wave?.checked.has(saved.waveKey))checked.add(key);
+          refreshMarks();
+        }
+        pendingWaveHit=saved.pendingWaveHit;focusPending=saved.focusPending;
+        showStatus(searching()?searchState():"Выключен",frame,checked.has(frameKey(frame,lap))?100:null);
+      },
+      preserveManyFindings(saved) {
+        if(!saved?.wave)return;
+        const target=many?profile():manyProfile||emptyProfile();
+        target.found=new Map(saved.wave.found);target.chosen=saved.wave.chosen;
+        if(many)useProfile(target);else manyProfile=target;
+        pendingWaveHit=saved.pendingWaveHit;
+      },
+      cancelPendingWaveHit() {
+        if(pendingWaveHit || chosen?.wave)focusPending=false;
+        pendingWaveHit=null;
+      },
       restore(saved) {
         // Full scene restoration precedes the engine reset/close. Bind its
         // search settings to the native profile so close cannot restore stale ones.
@@ -824,6 +880,7 @@
           if (Object.hasOwn(directions, saved.mode)) settings.mode = saved.mode;
           if (Array.isArray(saved.rows)) try { settings.rows = parseRows(saved.rows.join("\n")); } catch { /* Use the initial sequence for invalid old settings. */ }
         }
+        settings.skipSpaces=settings.dense=true;
         if (draftTwo && !readingModes.some(key => settings[key])) settings.unmasked = true;
         restart();
       },
@@ -862,19 +919,20 @@
       replayManyErasure(context, blockIndex) {
         const history=many?erasures:manyProfile?.erasures;
         if(!history?.size || !context?.blocks?.[blockIndex])return false;
-        const dataset=datasetOf(context), hits=history.get(eraseKey(context.pass,blockIndex,dataset));
+        const identity=blockDatasetOf(context,blockIndex), hits=history.get(eraseKey(context.pass,blockIndex,identity));
         if(!hits?.length)return false;
         const source=context.blocks[blockIndex].source,cells=[];
         for(const hit of hits) for(const cell of cellsInField(hit,source)) {source.val[cell]=-1;cells.push(cell);}
         host.erasureWaveChanged?.(context,blockIndex,cells);
         return true;
       },
-      captureManyErasures(scene) {
+      captureManyErasures(scene, validate = true) {
         const saved=many?profile():manyProfile;
         if(!scene.animatrix)return;
-        const dataset=datasetOf({scene}),events=[];
+        const identities=(scene.animatrix.sources||[{frame:scene.animatrix.sourceFrame,lap:scene.animatrix.sourceLap}])
+          .map((_,index)=>blockDatasetOf({scene},index)),events=[];
         for(const entries of saved?.erasures.values()||[])for(const hit of entries) {
-          if(hit.dataset!==dataset || hit.frame>scene.animatrix.pass)continue;
+          if(hit.blockDataset!==identities[hit.block] || hit.frame>scene.animatrix.pass)continue;
           events.push({pass:hit.frame,block:hit.block,width:hit.width,height:hit.height,i:hit.i,cells:cellsOf(hit)});
         }
         const source=[],native=many?singleProfile.erasures:erasures;
@@ -883,7 +941,7 @@
           source.push({pass,block:0,width:hit.width,height:hit.height,i:hit.i,cells:cellsOf(hit)});
         if(!events.length && !source.length && !saved?.eraseRun)return;
         const result={version:1,active:!!saved?.eraseRun,next:(saved?.eraseRun?.nextByBlock||[]).slice(),events,source};
-        validateWaveErasures(result,scene.animatrix);
+        if(validate)validateWaveErasures(result,scene.animatrix);
         return result;
       },
       restoreManyErasures(scene) {
@@ -897,9 +955,10 @@
           {frame:event.pass,width:event.width,height:event.height,i:event.i,cells:event.cells.slice()});
         const dataset=datasetOf({scene});
         for(const event of saved.events) {
-          const hit={wave:true,erased:true,dataset,block:event.block,frame:event.pass,width:event.width,height:event.height,
+          const blockDataset=blockDatasetOf({scene},event.block);
+          const hit={wave:true,erased:true,dataset,blockDataset,block:event.block,frame:event.pass,width:event.width,height:event.height,
             i:event.i,cells:event.cells.slice()};
-          const key=eraseKey(event.pass,event.block,dataset),entries=manyProfile.erasures.get(key)||[];
+          const key=eraseKey(event.pass,event.block,blockDataset),entries=manyProfile.erasures.get(key)||[];
           entries.push(hit);manyProfile.erasures.set(key,entries);
         }
         if(saved.active)manyProfile.eraseRun={through:state.pass,next:saved.next.length?Math.min(...saved.next):0,nextByBlock:saved.next.slice()};
@@ -935,6 +994,7 @@
       selected: (cell,source) => many ? selectedMany.get(source)?.has(cell) === true : selected.has(cell),
       invalidate, restart, syncTarget
     };
+    return api;
   }
   window.MayatnikRhombSequenceSearch = {mount,validateWaveErasures};
 })();
