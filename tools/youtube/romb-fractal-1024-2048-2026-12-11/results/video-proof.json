@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "name": "romb-fractal-1024-2048-rgb.mov",
+      "sha256": "77ba69b68b4320c81264ec912ff3d27696b5d157348659d45c5fbd84961cf99f",
+      "bytes": 632275807,
+      "nativeRgbaHashesMatched": 2048,
+      "probe": {
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "png",
+            "codec_long_name": "PNG (Portable Network Graphics) image",
+            "codec_type": "video",
+            "codec_tag_string": "png ",
+            "codec_tag": "0x20676e70",
+            "width": 2047,
+            "height": 1023,
+            "coded_width": 2047,
+            "coded_height": 1023,
+            "has_b_frames": 0,
+            "pix_fmt": "rgb24",
+            "level": -99,
+            "color_range": "pc",
+            "color_space": "gbr",
+            "color_transfer": "iec61966-2-1",
+            "color_primaries": "bt709",
+            "field_order": "progressive",
+            "id": "0x1",
+            "r_frame_rate": "12/1",
+            "avg_frame_rate": "12/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 2097152,
+            "duration": "170.666667",
+            "bit_rate": "29637362",
+            "nb_frames": "2048",
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "handler_name": "VideoHandler",
+              "vendor_id": "FFMP",
+              "encoder": "Lavc63.1.101 png"
+            }
+          }
+        ],
+        "format": {
+          "filename": "E:\\GD\\_pzl\\Zerkulis\\archive\\renders\\romb-fractal-1024-2048-2026-12-11\\full\\romb-fractal-1024-2048-rgb.mov",
+          "nb_streams": 1,
+          "nb_programs": 0,
+          "nb_stream_groups": 0,
+          "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+          "format_long_name": "QuickTime / MOV",
+          "start_time": "0.000000",
+          "duration": "170.666667",
+          "size": "632275807",
+          "bit_rate": "29637928",
+          "probe_score": 100,
+          "tags": {
+            "major_brand": "qt  ",
+            "minor_version": "512",
+            "compatible_brands": "qt  ",
+            "encoder": "Lavf63.1.101"
+          }
+        }
+      }
+    },
+    {
+      "name": "romb-fractal-1024-2048-4k.mov",
+      "sha256": "02efcf743bd1e34056d63ea2e65b9b30d3200d037b1694fb258fb78854500d51",
+      "bytes": 842731154,
+      "nativeRgbaHashesMatched": 2048,
+      "probe": {
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "png",
+            "codec_long_name": "PNG (Portable Network Graphics) image",
+            "codec_type": "video",
+            "codec_tag_string": "png ",
+            "codec_tag": "0x20676e70",
+            "width": 4096,
+            "height": 2160,
+            "coded_width": 4096,
+            "coded_height": 2160,
+            "has_b_frames": 0,
+            "pix_fmt": "rgb24",
+            "level": -99,
+            "color_range": "pc",
+            "color_space": "gbr",
+            "color_transfer": "iec61966-2-1",
+            "color_primaries": "bt709",
+            "field_order": "progressive",
+            "id": "0x1",
+            "r_frame_rate": "12/1",
+            "avg_frame_rate": "12/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 2097152,
+            "duration": "170.666667",
+            "bit_rate": "39502380",
+            "nb_frames": "2048",
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "handler_name": "VideoHandler",
+              "vendor_id": "FFMP",
+              "encoder": "Lavc63.1.101 png"
+            }
+          }
+        ],
+        "format": {
+          "filename": "E:\\GD\\_pzl\\Zerkulis\\archive\\renders\\romb-fractal-1024-2048-2026-12-11\\full\\romb-fractal-1024-2048-4k.mov",
+          "nb_streams": 1,
+          "nb_programs": 0,
+          "nb_stream_groups": 0,
+          "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+          "format_long_name": "QuickTime / MOV",
+          "start_time": "0.000000",
+          "duration": "170.666667",
+          "size": "842731154",
+          "bit_rate": "39503022",
+          "probe_score": 100,
+          "tags": {
+            "major_brand": "qt  ",
+            "minor_version": "512",
+            "compatible_brands": "qt  ",
+            "encoder": "Lavf63.1.101"
+          }
+        }
+      }
+    }
+  ],
+  "integerScale": 2,
+  "full4kFramesMatched": [
+    1,
+    314,
+    1024,
+    2048
+  ],
+  "audio": false,
+  "durationSeconds": 170.66666666666666
+}

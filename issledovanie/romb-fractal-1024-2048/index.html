@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Цветные фрактальные ромбы · v0.001 · 2026-12-11 -->
+<!-- Цветные фрактальные ромбы · v0.002 · 2026-12-11 -->
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Цветные фрактальные ромбы · 1–2048 · Исследования Зеркалиуса</title>
 <style>:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#0b1620;color:#e1f2ec}body{margin:0}main{max-width:1100px;margin:auto;padding:24px}a{color:#9edfff}nav,.links{display:flex;gap:20px;flex-wrap:wrap}h1{line-height:1.1;font-size:clamp(28px,5vw,50px)}h2{margin-top:32px}p{max-width:80ch}.note{color:#b4c4ce}.viewport{overflow:auto;max-height:600px;border:1px solid #476773}.viewport img{display:block;max-width:none;width:2047px;height:1023px;image-rendering:pixelated}table{border-collapse:collapse}th,td{text-align:left;padding:8px 16px 8px 0;border-bottom:1px solid #304452}code{font-size:.9em}</style>
@@ -7,11 +7,12 @@
 <nav><a href="../Zerkalius-issledovanie.html#fractal-1024-2048">← Исследования</a><a href="../../mayatnik/romb-2.html">Ромбовый Маятник</a></nav>
 <h1>Цветные фрактальные ромбы<br>Кадры 1–2048</h1>
 <p>Сцена N = 1024: двойной горизонтальный ход, фрактальные ромбы, узоры по сторонам, переходы, раскраска от двух вершин и соседей. Настройки и палитры сохранены из ссылки автора от 11 декабря 2026.</p>
-<p id="release-status" class="note">Идёт сборка GIF и видео. Ссылки на готовые файлы появятся после проверки.</p>
+<p id="release-status" class="note">GIF и оба видео собраны. Все 2048 кадров сверены с исходным растром. Идёт загрузка файлов и ролика на YouTube; ссылки появятся после подтверждения доставки.</p>
 <section><h2>Пиксели без дробного масштаба</h2>
 <table><tr><th>GIF и RGB-мастер</th><td>2047 × 1023 · один пиксель поля = один пиксель файла</td></tr><tr><th>Видео 4K</th><td>4096 × 2160 · каждый исходный пиксель = квадрат 2 × 2</td></tr><tr><th>Рисунок внутри 4K</th><td>4094 × 2046 · поля по 1 px слева/справа и по 57 px сверху/снизу</td></tr><tr><th>Диапазон</th><td>1–2048 подряд · 2048 кадров</td></tr><tr><th>Темп</th><td>12 кадров/с · 2:50,667</td></tr></table>
 <p>Увеличение выполняется ближайшим соседом, без сглаживания. Пустые клетки имеют фон <code>#0b1620</code>. Интерфейс, миникарта и звук не включены. GIF использует интервалы 8/8/9 сотых секунды, поэтому общая длительность округляется до 170,66 с; видео имеет точную длительность 2048/12 с.</p>
 <p>Мастер хранит PNG-кадры RGB в MOV. Файл для YouTube — MOV с PNG-кадрами RGB без потерь; сам YouTube повторно сжимает видео. Точный исходный растр сохраняется в GIF и мастере.</p></section>
+<section><h2>Проверка файлов</h2><p>Все 2048 декодированных кадров GIF и обоих MOV совпали с исходными пикселями. В 4K дополнительно проверены все пиксели кадров 1, 314, 1024 и 2048, включая поля и каждый блок 2 × 2. <a href="../../tools/youtube/romb-fractal-1024-2048-2026-12-11/results/video-proof.json">Проверка видео</a> · <a href="../../tools/youtube/romb-fractal-1024-2048-2026-12-11/results/gif-verification.json">Проверка GIF</a>.</p></section>
 <section><h2>Исходная сцена</h2><figure class="viewport"><img src="figures/frame-314.png" width="2047" height="1023" alt="Кадр 314 в исходном размере 1:1"></figure>
 <p>Ссылка была сохранена на кадре 314. Для выпуска построение начинается с нуля, а в файлы входят все состояния с 1-го по 2048-е. Параметр шага 2 сохранён в настройках сцены. Кадры фильма не пропускаются. Завершение диапазона не означает доказанный конец цикла.</p>
 <p><a href="scene.json">Сцена JSON</a> · <a href="../../tools/youtube/romb-fractal-1024-2048-2026-12-11/README.md">Исходники сборки</a> · <a href="README.md">Как воспроизвести</a></p>

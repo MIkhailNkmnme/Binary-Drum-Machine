@@ -1,0 +1,61 @@
+{
+  "engineAlgorithmUnmodified": true,
+  "engineCommit": "0f39abba737e5811523510887e7b83959b4c97c5",
+  "atomicCopies": 1023,
+  "sceneSha256": "62e626e052b5e06cabdc25369614548ca9b6fb45ca4569b9bfdfd58d34ad293b",
+  "warmAdvanceOnly": true,
+  "reason": "advancePass advances apex and bits; pattern painter update clears current marks; adjacent fill creates fresh masks",
+  "originalPartialGifBytes": 237705856,
+  "parts": [
+    {
+      "seconds": 760.613,
+      "last": 1536,
+      "count": 512,
+      "first": 1025
+    },
+    {
+      "seconds": 852.341,
+      "last": 2048,
+      "count": 512,
+      "first": 1537
+    }
+  ],
+  "pairs": [
+    {
+      "pngSha256": "6d5f5f42d632d1f5a617d033a172769fd74ec5491c1f5390592ed4d83590ba45",
+      "sequentialOrPart": "full/png/0314.png",
+      "frame": 314,
+      "independentWarm": "warm-314/png/0314.png",
+      "match": true
+    },
+    {
+      "pngSha256": "2b3606b1e176d922d8c3c508a083433afdd47ac2320b337a46f200feeefcfa91",
+      "sequentialOrPart": "full/png/0512.png",
+      "frame": 512,
+      "independentWarm": "warm-512/png/0512.png",
+      "match": true
+    },
+    {
+      "pngSha256": "78656a59936bdeb7a90d04dd8cad31a7c7858298927418d2d6e27fc3f4e97936",
+      "sequentialOrPart": "full/png/1025.png",
+      "frame": 1025,
+      "independentWarm": "part-1025-1536/png/1025.png",
+      "match": true
+    },
+    {
+      "pngSha256": "37219ca2392c1beccd91df32cf4e16f30f37dcd0cb08fe3a08b3bd01eb25ad00",
+      "sequentialOrPart": "part-1025-1536/png/1536.png",
+      "frame": 1536,
+      "independentWarm": "boundary-1536-1537/png/1536.png",
+      "match": true
+    },
+    {
+      "pngSha256": "fed10fcd4d5b07065643965004149e4697b6aecf2caa52b5a0ce12110017317c",
+      "sequentialOrPart": "part-1537-2048/png/1537.png",
+      "frame": 1537,
+      "independentWarm": "boundary-1536-1537/png/1537.png",
+      "match": true
+    }
+  ],
+  "existingPng1025Preserved": true
+}
