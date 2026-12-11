@@ -9,7 +9,7 @@
   "sha256": "6aa515783774feb26d0a98870a516c4851bf0f09586fdbfda19501f3434165a2",
   "uploadComplete": true,
   "requestedVisibility": "public",
-  "processing": "4K in progress; UI estimates 3 minutes",
+  "processing": "4K completed",
   "publicVerified": true,
   "oembed": {
     "title": "Ромбовый Маятник · 100 палитр кадра 2048 · Стробоскоп · 4K",
@@ -26,5 +26,10 @@
     "thumbnail_url": "https://i.ytimg.com/vi/ayhrblAQWJI/hqdefault.jpg",
     "html": "<iframe width=\"200\" height=\"113\" src=\"https://www.youtube.com/embed/ayhrblAQWJI?feature=oembed\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen title=\"Ромбовый Маятник · 100 палитр кадра 2048 · Стробоскоп · 4K\"></iframe>"
   },
-  "publicVerifiedAt": "2026-12-11T16:34:35.980001+00:00"
+  "publicVerifiedAt": "2026-12-11T16:34:35.980001+00:00",
+  "studio4K": {
+    "observedAt": "2026-12-11T16:44:10.405689+00:00",
+    "text": "Обработка версии в разрешении 4K завершена",
+    "visibility": "Для всех"
+  }
 }
