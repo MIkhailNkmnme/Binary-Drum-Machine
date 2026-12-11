@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "sourceFrame": 512,
+  "method": "native engine with built-in color preset parameters; no raster recoloring",
+  "preset": {
+    "id": "fire",
+    "name": "Огонь",
+    "description": "Красный и янтарный; два уровня тёплых переходов.",
+    "settings": {
+      "patternColors": true,
+      "markRepeats": false,
+      "patternOnly": false,
+      "patternTransitions": true,
+      "largeAreaFill": false,
+      "patternExcludeTop": false,
+      "patternSideColumns": false,
+      "adjacentFill": false,
+      "patternArea": "sides",
+      "patternThirdMode": false,
+      "patternFourthMode": false,
+      "patternPalette": [
+        "#7f1d1d",
+        "#ffb000"
+      ],
+      "patternAxisColor": "#f8fafc",
+      "patternFourthColor": "#64748b",
+      "bitPalette": [
+        "#080c12",
+        "#e2e8f0"
+      ],
+      "transitionPalette": [
+        "#f97316",
+        "#fef08a"
+      ],
+      "diagonalPalette": [
+        "#1e293b",
+        "#94a3b8"
+      ],
+      "contourPalette": [
+        "#fbbf24",
+        "#34d399",
+        "#60a5fa",
+        "#e5e7eb"
+      ],
+      "adjacentFillColor": "#000000",
+      "patternSkipRows": 1,
+      "transitionLevels": 2,
+      "areaFillThreshold": 128,
+      "areaFillPalette": "rainbow",
+      "showBitContours": false,
+      "showCellContours": false,
+      "showContourFill": false,
+      "showDiagonalFill": false,
+      "cellContourBits": 3,
+      "contourFillBits": 3,
+      "contourFillColors": 15,
+      "contourFillOnly": false
+    }
+  },
+  "revision": "2134a03ac1543e5355c57633b27a13b549782efa",
+  "native": {
+    "file": "frame-512-fire-native.png",
+    "frame": 512,
+    "width": 1023,
+    "height": 512,
+    "rgbaSha256": "5cc6729688e74f703fecde77a4646eca44239c3be302efb09b5fce2d08523be7",
+    "pngSha256": "04d53958d12a2f5bf5e3e903462d489f79e8a7ca70a436a3a8efbef1a23ae5c0"
+  },
+  "width": 4096,
+  "height": 2160,
+  "scale": 4,
+  "padding": {
+    "left": 2,
+    "right": 2,
+    "top": 56,
+    "bottom": 56
+  },
+  "file": "frame-512-fire-4k.png",
+  "sha256": "dae2fa3370984e8454ab13481b5dbe36c9a74eaa30527dbd67977b2b763501cb",
+  "decodedEveryPixelExact": true,
+  "sceneSha256": "474618577e532275d6aff8934706da0a727337edc5d8193dc1b496fbffc83de6",
+  "changedSettings": [
+    "patternTransitions",
+    "patternArea",
+    "patternThirdMode",
+    "patternFourthMode",
+    "patternPalette",
+    "patternAxisColor",
+    "patternFourthColor",
+    "bitPalette",
+    "transitionPalette",
+    "diagonalPalette",
+    "contourPalette",
+    "areaFillThreshold"
+  ]
+}
