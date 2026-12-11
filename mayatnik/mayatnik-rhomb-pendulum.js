@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.281 */
+/* Ромбовый Маятник v0.282 */
 (() => {
   "use strict";
 
@@ -1020,6 +1020,8 @@
     try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch { /* Optional preferences. */ }
   }
 
+  let presetGallery;
+
   function mountVideoPresets() {
     const group = byId("romb-video-presets");
     if (!group) return;
@@ -1030,6 +1032,72 @@
     const presets = window.MayatnikRhombVideoPresets;
     if (!Array.isArray(presets)) return;
     const buttons = [];
+    const gallery = document.createElement("dialog");
+    gallery.id = "romb-presets-gallery";
+    gallery.setAttribute("aria-labelledby", "romb-presets-gallery-title");
+    const title = document.createElement("h2");
+    title.id = "romb-presets-gallery-title";
+    title.textContent = "Заготовки";
+    const left = document.createElement("div"), right = document.createElement("div");
+    left.className = right.className = "romb-presets-choices";
+    const center = document.createElement("div");
+    center.className = "romb-presets-center";
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "romb-presets-close";
+    close.title = "Закрыть галерею и вернуться к полю без выбора заготовки";
+    close.setAttribute("aria-label", "Закрыть галерею заготовок");
+    close.autofocus = true;
+    close.textContent = "×";
+    const status = document.createElement("p");
+    status.className = "romb-presets-status";
+    status.setAttribute("role", "status");
+    status.hidden = true;
+    center.append(close, status);
+    gallery.append(title, left, center, right);
+    document.body.append(gallery);
+    let opener, openerExpanded, applying = false;
+    function open(trigger) {
+      if (gallery.open) return;
+      opener = trigger ?? document.activeElement;
+      openerExpanded = opener?.getAttribute("aria-expanded");
+      status.hidden = true;
+      gallery.showModal();
+      document.body.classList.add("romb-presets-gallery-open");
+      opener?.setAttribute("aria-expanded", "true");
+      close.focus({preventScroll:true});
+    }
+    function dismiss() { if (!applying) gallery.close(); }
+    presetGallery = {open, get active() { return gallery.open; }};
+    close.addEventListener("click", dismiss);
+    gallery.addEventListener("cancel", event => { if (applying) event.preventDefault(); });
+    gallery.addEventListener("keydown", event => event.stopPropagation());
+    gallery.addEventListener("close", () => {
+      document.body.classList.remove("romb-presets-gallery-open");
+      if (openerExpanded === null) opener?.removeAttribute("aria-expanded");
+      else if (openerExpanded !== undefined) opener?.setAttribute("aria-expanded", openerExpanded);
+      if (opener?.isConnected) opener.focus({preventScroll:true});
+    });
+    const launcher = document.createElement("button");
+    launcher.type = "button";
+    launcher.className = "gz-hx";
+    const launcherLabel = document.createElement("span");
+    launcherLabel.className = "gz-nm";
+    launcherLabel.textContent = "Заготовки";
+    launcher.append(launcherLabel);
+    launcher.setAttribute("aria-haspopup", "dialog");
+    launcher.setAttribute("aria-controls", gallery.id);
+    launcher.addEventListener("click", () => open(launcher));
+    group.append(launcher);
+    // Keep the old group's collapsed/pinned state while using its heading as the launcher.
+    group.addEventListener("click", event => {
+      const heading = event.target.closest?.(".zgh-head");
+      if (!heading || event.button !== 0 || event.target.closest(".zgh-pin")) return;
+      heading.setAttribute("aria-haspopup", "dialog");
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      open(heading);
+    }, true);
     // Merge nested preferences against fresh engine defaults, never the last scene.
     const merge = (base, source) => {
       const result = {...base};
@@ -1044,15 +1112,20 @@
       if (!preset?.scene?.settings || typeof preset.name !== "string") continue;
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "gz-hx";
+      button.className = "romb-preset-card";
       button.dataset.videoPreset = preset.id;
       button.title = preset.name + (preset.description ? " · " + preset.description : "");
       button.setAttribute("aria-label", "Применить заготовку: " + button.title);
-      const icon = document.createElement("span"), label = document.createElement("span");
-      icon.className = "gz-ic"; icon.setAttribute("aria-hidden", "true"); icon.textContent = "▶";
+      const caption = document.createElement("span"), label = document.createElement("span");
+      caption.className = "gz-hx romb-preset-caption";
       label.className = "gz-nm"; label.textContent = preset.shortName || preset.name;
-      button.append(icon, label);
+      caption.append(label);
       button.addEventListener("click", async () => {
+        if (applying) return;
+        applying = true;
+        close.disabled = true;
+        status.hidden = false;
+        status.textContent = "Открывается заготовка…";
         buttons.forEach(item => { item.disabled = true; });
         try {
           const source = JSON.parse(JSON.stringify(preset.scene));
@@ -1081,19 +1154,26 @@
           save();
           if (mainTab) saveReloadScene();
           showShareStatus("Заготовка: " + preset.name);
+          gallery.close("preset");
         } catch (error) {
-          showShareStatus("Заготовка не открыта · " + (error.message || String(error)));
+          const message = "Заготовка не открыта · " + (error.message || String(error));
+          status.textContent = message;
+          showShareStatus(message);
         } finally {
+          applying = false;
+          close.disabled = false;
           buttons.forEach(item => { item.disabled = false; });
+          if (gallery.open) close.focus({preventScroll:true});
         }
       });
       buttons.push(button);
-      const row = document.createElement("div");
-      row.className = "romb-preset-row";
-      row.append(button);
       const preview = window.MayatnikRhombPresetPreviews?.create(preset);
-      if (preview) row.append(preview);
-      group.append(row);
+      if (preview) {
+        preview.alt = "";
+        button.append(preview);
+      }
+      button.append(caption);
+      (buttons.length <= Math.ceil(presets.length / 2) ? left : right).append(button);
     }
     group.hidden = false;
   }
@@ -12589,7 +12669,7 @@
     redraw();
   });
   window.addEventListener("keydown", event => {
-    if (!liveRecorder?.active || event.target === canvas || event.ctrlKey || event.altKey || event.metaKey ||
+    if (presetGallery?.active || !liveRecorder?.active || event.target === canvas || event.ctrlKey || event.altKey || event.metaKey ||
         event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable=true]")) return;
     const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
     const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
@@ -13449,21 +13529,12 @@
     const presets = draftTwo ? byId("romb-side-presets") : null;
     if (presets) {
       byId("romb-presets-side-panel").append(byId("romb-video-presets"));
-      let closeTimer;
-      presets.addEventListener("pointerenter", event => {
-        if (event.pointerType === "touch") return;
-        clearTimeout(closeTimer);
-        presets.open = true;
-      });
-      presets.addEventListener("pointerleave", () => {
-        clearTimeout(closeTimer);
-        closeTimer = setTimeout(() => {
-          if (!presets.hasAttribute("data-romb-menu-pinned") && !presets.contains(document.activeElement)) presets.open = false;
-        }, 180);
-      });
-      presets.addEventListener("focusout", event => {
-        if (!presets.hasAttribute("data-romb-menu-pinned") && !presets.contains(event.relatedTarget) &&
-            !presets.matches(":hover")) presets.open = false;
+      const trigger = presets.querySelector(":scope > summary");
+      trigger.setAttribute("aria-haspopup", "dialog");
+      trigger.setAttribute("aria-controls", "romb-presets-gallery");
+      trigger.addEventListener("click", event => {
+        event.preventDefault();
+        presetGallery?.open(trigger);
       });
     }
     const menuKey = draftTwo ? "romb-draft-two-side-menu" : "romb-side-menu";
@@ -13478,7 +13549,7 @@
         const saved = JSON.parse(localStorage.getItem(pinKey));
         if (Array.isArray(saved)) savedPins = saved;
       } catch { /* Optional preferences. */ }
-      for (const menu of allMenus) {
+      for (const menu of menus) {
         const summary = menu.querySelector(":scope > summary");
         const name = summary.getAttribute("aria-label");
         const menuGroup = menu.getAttribute("name");
@@ -13497,7 +13568,7 @@
           summary.setAttribute("aria-description", hint);
           if (!persist) return;
           try {
-            const pins = allMenus.filter(item => item.hasAttribute("data-romb-menu-pinned")).map(item => item.id);
+            const pins = menus.filter(item => item.hasAttribute("data-romb-menu-pinned")).map(item => item.id);
             localStorage.setItem(pinKey, JSON.stringify(pins));
           } catch { /* Optional preferences. */ }
         }
@@ -14372,6 +14443,7 @@
   }
   if (!hubFour) {
     document.addEventListener("pointerdown", event => {
+      if (presetGallery?.active) return;
       for (const picker of popupPickers) {
         const togglingWidth = event.target.closest?.("#romb-width-minus-one") && picker.dataset.rombPicker === "romb-width";
         if (picker.open && !picker.contains(event.target) && !togglingWidth) picker.open = false;
@@ -14379,6 +14451,7 @@
     });
     const sideMenus = mainTab ? root.querySelectorAll("details.romb-side-menu") : [];
     document.addEventListener("click", event => {
+      if (presetGallery?.active) return;
       const path = event.composedPath();
       for (const menu of sideMenus) {
         if (menu.open && !menu.hasAttribute("data-romb-menu-pinned") && !path.includes(menu)) menu.open = false;
