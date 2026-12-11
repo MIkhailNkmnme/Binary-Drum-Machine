@@ -546,8 +546,9 @@
   let showFrameDifference = false, previousFrameBits, frameDifference, screenDifference, differenceAnchor = null;
   let fieldWave, waveExporter, wavePaintSource, wavePaintPass, activeWaveBlock, replayApexAfterWave = false;
   const waveUnfoldButton = byId("romb-wave-unfold");
+  const waveUnfoldUpButton = byId("romb-wave-unfold-up");
   const waveColumnTops = new WeakMap();
-  let showWaveUnfold = true;
+  let waveUnfoldDirection = "down";
   let privateRunDepth = 0;
   let waveCompositionCanvas;
   let waveVertexCanvas, waveVertexRaf = 0;
@@ -986,8 +987,8 @@
     if (transitionLevelsInput) transitionLevelsInput.value = transitionLevels;
     patternPainter = patternMarks = null;
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
-    showWaveUnfold = saved.showWaveUnfold !== false;
-    waveUnfoldButton?.setAttribute("aria-pressed", String(showWaveUnfold));
+    waveUnfoldDirection = saved.waveUnfoldUp === true ? "up" : saved.showWaveUnfold === false ? "off" : "down";
+    syncWaveUnfoldButtons();
     zoomMode = saved.fixedExactZoom === true ? "locked" : saved.plainReducedZoom === true && !separateHalfPhases ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
     phaseFullSize = saved.phaseFullSize === true;
     nestedPhaseFactor = Number.isSafeInteger(saved.nestedPhaseFactor) && saved.nestedPhaseFactor >= 2 &&
@@ -1078,7 +1079,7 @@
       halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.capture(),
       ...(separateHalfPhases ? {phaseCycleEnabled, phaseOrder:[...phaseOrder], nestedPhaseFactor} : {}),
       ...(bookControls ? {rhombBook:{enabled:bookEnabled, offset:bookOffset, settings:bookControls.capture()}} : {}),
-      ...(draftTwo ? {showWaveUnfold} : {}),
+      ...(draftTwo ? {showWaveUnfold:waveUnfoldDirection === "down", waveUnfoldUp:waveUnfoldDirection === "up"} : {}),
       showOverview, showStatistics, showFieldAxisA, showBitDigits, showBitCenters, showBitGrid, showBitContours, showCellContours, showContourFill, showRhombCopies,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
@@ -6726,9 +6727,12 @@
     }
   }
 
+  function sideAssemblyStep() {
+    return frame + (cycle?.period || 0) * (cycle?.lap || 0);
+  }
+
   function paintSideAssemblyPixels({pixels, width, height, digits}, side, scale, x, y, paint, sourcePair) {
-    const step = frame + (cycle?.period || 0) * (cycle?.lap || 0);
-    if (!sourcePair || step % 2 !== 1) return;
+    if (!sourcePair || sideAssemblyStep() % 2 !== 1) return;
     const {upper, lower} = sourcePair;
     const rows = rhombRows(), {W, H, val} = field;
     const {origin} = paint;
@@ -6833,6 +6837,11 @@
     paintFourPendulums(assemblyCanvas, {x, y, scale: displayScale}, ratio, false);
   }
 
+  function syncWaveUnfoldButtons() {
+    waveUnfoldButton?.setAttribute("aria-pressed", String(waveUnfoldDirection === "down"));
+    waveUnfoldUpButton?.setAttribute("aria-pressed", String(waveUnfoldDirection === "up"));
+  }
+
   function waveBlockParts(block, full, pass) {
     return withWaveBlock(block, pass, () => {
       const {W, H} = block.source, {start, end, origin:columnOrigin} = fieldColumns(W), origin = fieldRowOrigin(H);
@@ -6863,8 +6872,12 @@
         parts = [source];
         if (combineMode.value !== 'off') parts.push(part('coin', coinBounds()));
       }
-      if (showWaveUnfold) {
-        parts.push(part('unfold', {left:-columnOrigin, top:0, right:W - columnOrigin, bottom:last - first}));
+      if (waveUnfoldDirection !== "off" && block.firstRow < block.endRow) {
+        const upward = waveUnfoldDirection === "up";
+        const unfold = part('unfold', {left:-columnOrigin, top:0, right:W - columnOrigin,
+          bottom:upward ? block.endRow - block.firstRow : last - first}, {upward});
+        if (upward) parts.unshift(unfold);
+        else parts.push(unfold);
       }
       if (parts.length === 1) {
         parts[0].left = parts[0].bounds.left; parts[0].top = parts[0].bounds.top;
@@ -6903,7 +6916,7 @@
     return rows;
   }
 
-  function paintWaveUnfold(block, pass, {x, y, scale, width, height, bounds}, marks, pixels, digits) {
+  function paintWaveUnfold(block, pass, {x, y, scale, width, height, bounds}, marks, pixels, digits, upward) {
     const {W, val} = block.source;
     const rows = waveTopRows(block, pass);
     const originX = x + bounds.left * scale;
@@ -6919,10 +6932,12 @@
     const top = Math.max(0, Math.ceil(y - .5));
     for (let py = top; py < height; py++) {
       const displayedRow = Math.floor((py + .5 - y) / scale);
+      const offset = upward ? bounds.bottom - 1 - displayedRow : displayedRow;
+      if (offset < 0 || offset >= bounds.bottom) continue;
       for (let px = left; px < right; px++) {
         const column = columns[px - left];
         const first = rows[column];
-        const row = first + displayedRow;
+        const row = first + offset;
         if (first < 0 || row >= block.endRow) continue;
         const bit = val[row * W + column];
         if (bit < 0) continue;
@@ -6950,7 +6965,7 @@
         const gx = x + (part.left - part.bounds.left) * scale;
         const gy = y + (part.top - part.bounds.top) * scale - top;
         const local = {width, height:h, x:gx, y:gy, scale, bounds:part.bounds};
-        if (part.kind === 'unfold') paintWaveUnfold(block, pass, local, marks, pixels, digits);
+        if (part.kind === 'unfold') paintWaveUnfold(block, pass, local, marks, pixels, digits, part.upward);
         else if (part.kind === 'copies') paintRhombCopies(local, marks, pixels);
         else if (part.kind === 'coin') paintCoinBits(pixels, width, h, gx, gy, scale, part.bounds);
         else if (part.kind === 'side' || part.kind === 'sides') {
@@ -8097,7 +8112,7 @@
   }
 
   function paintVertexFlashState(now, target, {camera:vertexFlashView, flashes:vertexFlashes,
-    outline:vertexOutlineShapes, meetings:vertexMeetingShapes, pause:vertexFlashPause}) {
+    outline:vertexOutlineShapes, meetings:vertexMeetingShapes, pause:vertexFlashPause, placed = false}) {
     target.hidden = !vertexFlashes.length && !vertexOutlineShapes && !vertexMeetingShapes.length;
     if (target.hidden || !vertexFlashView) return;
     const g = target.getContext("2d"), {x,y,scale,width,height,pixelRatio} = vertexFlashView;
@@ -8109,6 +8124,13 @@
       "rgb(" + color.map(value => inverted ? 255 - value : value).join(",") + ")");
     function withCopies(context, draw) {
       context.setTransform(scale,0,0,scale,x,y);
+      if (placed) {
+        context.save();
+        draw(context);
+        context.restore();
+        context.setTransform(1,0,0,1,0,0);
+        return;
+      }
       if (options.square) context.rotate(-Math.PI / 4);
       for (const offset of [-field.W,0,field.W]) {
         const left = Math.max(start, offset-origin), right = Math.min(end, offset-origin+field.W);
@@ -8141,6 +8163,7 @@
       withCopies(g, layer => {
         layer.globalAlpha = .3;
         for (const {points, part} of vertexMeetingShapes) {
+          if (!points) continue;
           layer.fillStyle = colors[part];
           layer.beginPath();
           traceOutline(layer, points);
@@ -8191,70 +8214,132 @@
     });
   }
 
+  function waveVertexShapes(part) {
+    if (part.kind === "source") return vertexFieldShapes();
+    if (part.kind === "copies") {
+      const side = 2 * depth - 1, radius = side / 2;
+      return rhombCopyPlacements().map(({left, top}, index) => ({
+        points:[[left + radius, top], [left + side, top + radius],
+          [left + radius, top + side], [left, top + radius]],
+        side:index % 2
+      }));
+    }
+    const sources = sideAssemblySources();
+    if (!(sideAssemblyStep() % 2) || !sources.length) return [];
+    if (part.kind === "side") return [{points:outlinePolygon({center:depth - 1, top:0}), side:Number(part.side > 0)}];
+    const tiles = sideAssemblyLayout !== "column" ? sideAssemblyPlacement(sources).tiles
+      : sources.flatMap((_, index) => [[depth - 1, index * (rhombRows() + 2), -1],
+        [3 * depth, index * (rhombRows() + 2), 1]]);
+    return tiles.map(([center, top, side]) => ({points:outlinePolygon({center, top}), side:Number(side > 0)}));
+  }
+
+  function waveAssemblyMeetings(shapes) {
+    // Touching diamond tiles share a diagonal. Mark the midpoint of the shared span.
+    const joins = [], seen = new Set();
+    const edges = shapes.map(({points}) => points.map((point, index) => [point, points[(index + 1) % points.length]]));
+    for (const [index, first] of edges.entries()) {
+      for (const second of edges.slice(index + 1)) {
+        for (const [[ax, ay], [bx, by]] of first) {
+          if (ax === bx) continue;
+          const slope = (by - ay) / (bx - ax);
+          for (const [[cx, cy], [dx, dy]] of second) {
+            if (Math.abs(ay + (cx - ax) * slope - cy) > 1e-8 ||
+                Math.abs(ay + (dx - ax) * slope - dy) > 1e-8) continue;
+            const from = Math.max(Math.min(ax, bx), Math.min(cx, dx));
+            const to = Math.min(Math.max(ax, bx), Math.max(cx, dx));
+            if (from >= to) continue;
+            const x = (from + to) / 2, y = ay + (x - ax) * slope, key = x + "/" + y;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            joins.push({marker:[x, y], part:Number(slope < 0)});
+          }
+        }
+      }
+    }
+    return joins;
+  }
+
   function paintWaveVertexLayers(target, camera, ratio) {
     cancelAnimationFrame(waveVertexRaf); waveVertexRaf = 0;
-    const enabled = showVertexFlash || showVertexOutline || showVertexMeetingPoints;
-    if (!enabled) { waveVertexStates.clear(); return; }
+    if (!showVertexFlash && !showVertexOutline && !showVertexMeetingPoints) {
+      waveVertexStates.clear();
+      return;
+    }
     const now = performance.now(), moving = fieldWave.moving;
     const layer = waveVertexCanvas ??= document.createElement("canvas");
     if (layer.width !== camera.width) layer.width = camera.width;
     if (layer.height !== camera.height) layer.height = camera.height;
     let fading = false;
+    const stateKeys = new Set();
     waveFieldLayout().items.forEach((item, index) => {
-      const placement = waveSourcePlacement(item);
-      if (!placement) {
-        if (showVertexOutline && item.parts.some(part => part.kind === 'copies')) {
-          withWaveBlock(item.block, fieldWave.pass, () => paintRhombCopyGuides(target,
-            camera.x + (item.left - item.bounds.left) * camera.scale,
-            camera.y + (item.top - item.bounds.top) * camera.scale, camera.scale));
-        }
-        return;
-      }
-      withWaveBlock(item.block, fieldWave.pass, () => {
-        const shapes = frame ? vertexFieldShapes() : [];
-        for (const shape of shapes) if (draftTwo) shape.cellOutline = vertexCellOutline(shape.points);
-        const signature = JSON.stringify([frame, fieldWave.pass, showVertexFlash, showVertexOutline,
-          showVertexMeetingPoints, shapes]);
-        let state = waveVertexStates.get(index);
-        if (!state) { state = {signature:null, flashes:[], pause:null}; waveVertexStates.set(index, state); }
-        if (state.pause && moving) {
-          for (const flash of state.flashes) flash.time += now - state.pause.time;
-          state.pause = null;
-        }
-        if (state.signature !== signature) {
-          state.signature = signature;
-          state.outline = showVertexOutline && frame ? shapes : null;
-          state.meetings = showVertexMeetingPoints && frame
-            ? meetingPointWedges(fractalActive() ? shapes : vertexFieldShapes(true)) : [];
-          if (!moving || !showVertexFlash) state.flashes = [];
-          if (showVertexFlash && frame) {
-            const flashes = shapes.filter(shape => shape.flash !== false).map(shape => {
-              const path = new Path2D(); traceOutline(path, shape.cellOutline ?? shape.points);
-              return {path, side:shape.side};
-            });
-            if (flashes.length) state.flashes.push({time:now, shapes:flashes});
-            state.flashes = state.flashes.slice(-64);
+      const {block, parts, bounds} = item;
+      withWaveBlock(block, fieldWave.pass, () => {
+        for (const [partIndex, part] of parts.entries()) {
+          if (!["source", "copies", "side", "sides"].includes(part.kind)) continue;
+          const left = camera.x + (item.left - bounds.left + part.left) * camera.scale;
+          const top = camera.y + (item.top - bounds.top + part.top) * camera.scale;
+          const width = part.width * camera.scale, height = part.height * camera.scale;
+          if (left >= camera.width || left + width <= 0 || top >= camera.height || top + height <= 0) continue;
+          const key = index + "/" + partIndex, placed = part.kind !== "source";
+          stateKeys.add(key);
+          const shapes = frame ? waveVertexShapes(part) : [];
+          let meetings = [];
+          if (showVertexMeetingPoints) {
+            meetings = placed ? waveAssemblyMeetings(shapes)
+              : meetingPointWedges(fractalActive() || !frame ? shapes : vertexFieldShapes(true));
           }
-          state.pause = !moving ? {time:now, inverted:strobeActive() && strobePaint && strobe.inverted} : null;
-        } else if (!moving && !state.pause) {
-          state.pause = {time:now, inverted:strobeActive() && strobePaint && strobe.inverted};
+          const signature = JSON.stringify([part.kind, frame, fieldWave.pass, showVertexFlash, showVertexOutline,
+            showVertexMeetingPoints, shapes, meetings]);
+          let state = waveVertexStates.get(key);
+          if (!state) {
+            state = {signature:null, flashes:[], pause:null};
+            waveVertexStates.set(key, state);
+          }
+          if (state.pause && moving) {
+            for (const flash of state.flashes) flash.time += now - state.pause.time;
+            state.pause = null;
+          }
+          if (state.signature !== signature) {
+            state.signature = signature;
+            if (!moving || !showVertexFlash) state.flashes = [];
+            for (const shape of shapes) {
+              const outline = draftTwo ? vertexCellOutline(shape.points) : [];
+              if (outline.length) shape.cellOutline = outline;
+            }
+            state.outline = showVertexOutline && shapes.length ? shapes : null;
+            state.meetings = meetings;
+            if (showVertexFlash) {
+              const flashes = shapes.filter(shape => shape.flash !== false && shape.points.length >= 3).map(shape => {
+                const path = new Path2D();
+                traceOutline(path, shape.cellOutline ?? shape.points);
+                return {path, side:shape.side};
+              });
+              if (flashes.length) state.flashes.push({time:now, shapes:flashes});
+              state.flashes = state.flashes.slice(-64);
+            }
+            state.pause = moving ? null : {time:now};
+          } else if (!moving && !state.pause) {
+            state.pause = {time:now};
+          }
+          const time = state.pause?.time ?? now;
+          state.flashes = state.flashes.filter(flash => time - flash.time < 1300);
+          state.camera = {...camera, pixelRatio:ratio,
+            x:left - part.bounds.left * camera.scale, y:top - part.bounds.top * camera.scale};
+          state.placed = placed;
+          paintVertexFlashState(time, layer, state);
+          if (!layer.hidden) {
+            target.save();
+            target.beginPath();
+            target.rect(left, top, width, height);
+            target.clip();
+            target.drawImage(layer, 0, 0);
+            target.restore();
+          }
+          fading ||= !!state.flashes.length && !state.pause;
         }
-        const time = state.pause?.time ?? now;
-        state.flashes = state.flashes.filter(flash => time - flash.time < 1300);
-        state.camera = {...camera, pixelRatio:ratio,
-          x:camera.x + (placement.left - placement.bounds.left) * camera.scale,
-          y:camera.y + (placement.top - placement.bounds.top) * camera.scale};
-        paintVertexFlashState(time, layer, state);
-        if (!layer.hidden) {
-          target.save(); target.beginPath();
-          target.rect(camera.x + placement.left * camera.scale, camera.y + placement.top * camera.scale,
-            placement.width * camera.scale, placement.height * camera.scale); target.clip();
-          target.drawImage(layer, 0, 0); target.restore();
-        }
-        fading ||= !!state.flashes.length && !state.pause;
       });
     });
-    for (const index of waveVertexStates.keys()) if (index >= fieldWave.blocks.length) waveVertexStates.delete(index);
+    for (const key of waveVertexStates.keys()) if (!stateKeys.has(key)) waveVertexStates.delete(key);
     if (fading) waveVertexRaf = requestAnimationFrame(() => { waveVertexRaf = 0; if (fieldWave?.values) redraw(); });
   }
 
@@ -16350,12 +16435,14 @@
     const canvasLabel = canvas.getAttribute("aria-label");
     const frameSliderLabel = frameSlider.getAttribute("aria-label");
     const plainZoomTitle = plainZoomButton.title;
-    waveUnfoldButton?.addEventListener("click", () => {
-      showWaveUnfold = !showWaveUnfold;
-      waveUnfoldButton.setAttribute("aria-pressed", String(showWaveUnfold));
-      save();
-      redraw();
-    });
+    for (const [button, direction] of [[waveUnfoldButton, "down"], [waveUnfoldUpButton, "up"]]) {
+      button?.addEventListener("click", () => {
+        waveUnfoldDirection = waveUnfoldDirection === direction ? "off" : direction;
+        syncWaveUnfoldButtons();
+        save();
+        redraw();
+      });
+    }
     byId("romb-wave-phase-factor").querySelector("select").addEventListener("change", event => {
       samplePhaseFactor = Number(event.target.value);
       phasePage.value = "1";
@@ -16387,7 +16474,7 @@
       setActive(active) {
         if (active && !returnCamera) returnCamera = {x:view.x, y:view.y, scale:view.scale, scroll:window.scrollY};
         root.toggleAttribute("data-romb-wave", active);
-        if (waveUnfoldButton) waveUnfoldButton.hidden = !active;
+        for (const button of [waveUnfoldButton, waveUnfoldUpButton]) if (button) button.hidden = !active;
         if (frameDifferenceButton) frameDifferenceButton.disabled = !!selectedAssembly;
         canvas.setAttribute("aria-label", active ? "Битовое поле Аниматрицы" : canvasLabel);
         frameSlider.setAttribute("aria-label", active ? "Проход Аниматрицы" : frameSliderLabel);
