@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.288 */
+/* Ромбовый Маятник v0.289 */
 (() => {
   "use strict";
 
@@ -2187,7 +2187,7 @@
     if (document.activeElement !== strobeDenominatorInput && strobeDenominatorInput.valueAsNumber !== strobeDenominator) strobeDenominatorInput.value = strobeDenominator;
     vertexFlashButton?.setAttribute("aria-pressed", String(showVertexFlash));
     vertexMeetingButton?.setAttribute("aria-pressed", String(showVertexMeetingPoints));
-    vertexOutlineButton?.setAttribute("aria-pressed", String(selectedAssembly === "four" ? showFourFrames : showVertexOutline));
+    vertexOutlineButton?.setAttribute("aria-pressed", String(fieldFramesVisible()));
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
     rowColorsButton?.setAttribute("aria-pressed", String(alternateRowColors));
     for (const button of rowVisibilityButtons) {
@@ -7492,6 +7492,10 @@
     return items;
   }
 
+  function fieldFramesVisible() {
+    return selectedAssembly === "four" ? showFourFrames : showVertexOutline;
+  }
+
   function paintWaveLabels(items, {x, y, scale, width, height}, rect) {
     if (!waveLabels) return;
     const stage = fieldStage.getBoundingClientRect();
@@ -7501,7 +7505,7 @@
     waveLabels.style.height = rect.height + "px";
     const minX = Math.max(0, -rect.left), maxX = Math.min(rect.width, innerWidth - rect.left);
     const minY = Math.max(0, -rect.top), maxY = Math.min(rect.height, innerHeight - rect.top);
-    const showSizes = selectedAssembly === "four" ? showFourFrames : showVertexOutline;
+    const showSizes = fieldFramesVisible();
     let count = 0;
     for (const item of items) {
       const {block, parts, bounds} = item;
@@ -8186,16 +8190,7 @@
     vertexFlashMasks = null;
     vertexFlashPause = null;
     if (vertexOverlay) vertexOverlay.hidden = true;
-    if (vertexMeasures) {
-      vertexMeasures.setAttribute("hidden", "");
-      vertexReadout.hidden = true;
-      measuredVertexBounds = null;
-      previousVertexBounds = [];
-      measuredFrameDiagonals = [];
-      constructionWidthCache = null;
-      hideVertexRulers();
-      highlightMeasureLine();
-    }
+    clearVertexMeasurements();
   }
 
   function freezeVertexFlash(time) {
@@ -8377,10 +8372,11 @@
     const flash = showVertexFlash && vertexFlashFrame !== frame;
     const outline = showVertexOutline && vertexOutlineFrame !== frame;
     const meeting = showVertexMeetingPoints && vertexMeetingFrame !== frame;
+    const showMeasures = vertexMeasures && fieldFramesVisible();
     if (!pending && frame && (flash || outline || meeting)) {
       const fractal = fractalActive();
       const shapes = vertexFieldShapes();
-      if (vertexMeasures && (showVertexFlash || showVertexOutline)) {
+      if (showMeasures) {
         measuredVertexBounds = shapes.map(vertexShapeBounds).filter(Boolean);
         previousVertexBounds = fractal ? [] : sourceRhombs(false, true).map(rhombVertexShape).map(vertexShapeBounds).filter(Boolean);
       }
@@ -8394,7 +8390,7 @@
       if (outline) {
         vertexOutlineFrame = frame;
         vertexOutlineShapes = shapes;
-        if (vertexMeasures) measuredFrameDiagonals = frameIntersectionDiagonals(shapes);
+        if (showMeasures) measuredFrameDiagonals = frameIntersectionDiagonals(shapes);
       }
       if (flash) {
         const now = performance.now();
@@ -8417,12 +8413,8 @@
     }
     cancelAnimationFrame(vertexFlashRaf);
     drawVertexFlash(performance.now());
-    if (!showVertexFlash && !showVertexOutline) {
-      measuredVertexBounds = null;
-      previousVertexBounds = [];
-    }
-    if (!showVertexOutline) measuredFrameDiagonals = [];
-    if (vertexMeasures) paintVertexMeasurements(camera, rect);
+    if (showMeasures) paintVertexMeasurements(camera, rect);
+    else clearVertexMeasurements();
   }
 
   function drawVertexFlash(now) {
@@ -13468,6 +13460,18 @@
     }
   }
 
+  function clearVertexMeasurements() {
+    if (!vertexMeasures) return;
+    vertexMeasures.toggleAttribute("hidden", true);
+    vertexReadout.hidden = true;
+    measuredVertexBounds = null;
+    previousVertexBounds = [];
+    measuredFrameDiagonals = [];
+    constructionWidthCache = null;
+    hideVertexRulers();
+    highlightMeasureLine();
+  }
+
   function paintDimensionRulers(rulers, corners, viewport, rotation = 0) {
     const angle = rotation * Math.PI / 180;
     const cos = Math.cos(angle), sin = Math.sin(angle);
@@ -13669,7 +13673,7 @@
     const {upper, lower} = vertexExtremes(measuredVertexBounds);
     const {upper:previousUpper, lower:previousLower} = vertexExtremes(previousVertexBounds);
     const showPreviousUpper = previousUpper && previousUpper.upper[0] !== previousLower?.lower[0];
-    const widths = (showVertexFlash || showVertexOutline) && frame
+    const widths = frame
       ? (pending ? constructionWidthCache?.spans ?? [] : constructionWidthSpans()) : [];
     const hasMeasures = !!(upper || lower || widths.length || measuredFrameDiagonals.length);
     vertexMeasures.toggleAttribute("hidden", !hasMeasures);
@@ -13777,18 +13781,24 @@
     highlightMeasureLine();
   }
 
+  function hideFieldDimensions() {
+    fieldDimensions = null;
+    for (const group of [fieldWidthRuler, fieldHeightRuler]) {
+      dimensionLines.delete(group);
+      group.toggleAttribute("hidden", true);
+    }
+    if (vertexMeasures.hasAttribute("hidden")) highlightMeasureLine();
+  }
+
   function positionFieldActions(rect, field, dimensions) {
     const dock = field && play.parentElement.getBoundingClientRect();
     const left = Math.max(0, rect.left), right = Math.min(document.documentElement.clientWidth, rect.right);
     const top = Math.max(0, rect.top), bottom = Math.min(rect.bottom, innerHeight, dock?.height ? dock.top : innerHeight);
     if (!field || right <= left || bottom <= top) {
       draftZoomBounds = null;
-      fieldDimensions = null;
-      dimensionLines.delete(fieldWidthRuler);
-      dimensionLines.delete(fieldHeightRuler);
       fieldActions.hidden = true;
       fieldStage.removeAttribute("data-romb-field-actions");
-      if (vertexMeasures.hasAttribute("hidden")) highlightMeasureLine();
+      hideFieldDimensions();
       return;
     }
     const from = clamp(field.left, left, right), to = clamp(field.right, left, right);
@@ -13810,6 +13820,10 @@
       const size = Math.round(Math.min(128, width * .75, height * .8));
       const style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px;--romb-field-action-size:${size}px`;
       if (zone.getAttribute("style") !== style) zone.setAttribute("style", style);
+    }
+    if (!fieldFramesVisible()) {
+      hideFieldDimensions();
+      return;
     }
     const corners = dimensionCorners(field);
     fieldDimensions = [
