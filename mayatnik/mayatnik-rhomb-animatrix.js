@@ -1,4 +1,4 @@
-/* Ромбовая Аниматрица v0.007 */
+/* Ромбовая Аниматрица v0.009 */
 (() => {
   "use strict";
 
@@ -122,7 +122,7 @@
   function mountFieldWave(root, host) {
     const get = name => root.querySelector(`#romb-wave-${name}`);
     const starts = [...root.querySelectorAll('[data-romb-wave-start]')];
-    const returnButton = get('close');
+    const returnButton = get('close'), passButton = get('play-passes');
     const status = get('status'), sourceControls = get('source-controls');
     const countInput = get('count'), rows = get('sources');
     const empty = new Int8Array(0);
@@ -157,6 +157,13 @@
       preferences = {count:positions.length, starts:positions.map(item => item.frame)};
       try { localStorage.setItem('romb-wave-sources-v1', JSON.stringify(preferences)); } catch {}
     }
+    function selectTransport(index) {
+      if (busyNow() || controlSource === index) return;
+      running = false;
+      adjacentPair = null;
+      controlSource = index;
+      render(); host.refresh();
+    }
     function render() {
       const active = blocks.length > 0 || !!build;
       sourceControls.hidden = !active;
@@ -180,13 +187,7 @@
           next.title = `Блок ${index + 1}: следующий кадр Маятника`;
           toggle.title = `Управлять кадром Маятника блока ${index + 1} через общий плеер`;
           for (const button of [toggle, back, next]) button.setAttribute('aria-label', button.title);
-          toggle.addEventListener('click', () => {
-            if (busyNow()) return;
-            running = false;
-            adjacentPair = null;
-            controlSource = controlSource === index ? null : index;
-            render(); host.refresh();
-          });
+          toggle.addEventListener('click', () => selectTransport(controlSource === index ? null : index));
           back.addEventListener('click', () => changeSource(index, positions[index].frame - 1));
           next.addEventListener('click', () => changeSource(index, positions[index].frame + 1));
           input.addEventListener('change', () => { changeSource(index, input.valueAsNumber); render(); });
@@ -204,9 +205,16 @@
       });
       for (const button of starts) button.disabled = busy;
       returnButton.hidden = status.hidden = !active && !error;
-      const progress = build ? ' · подготовка кадров…' : operation ? ' · вычисление…' : '';
-      const control = controlSource === null ? '' : ` · плеер: Маятник ${controlSource + 1}`;
-      status.textContent = error || `${list.length} кадров · проход ${pass}${control}${progress}`;
+      if (passButton) {
+        passButton.hidden = !active;
+        passButton.disabled = busy;
+        passButton.setAttribute('aria-pressed', String(controlSource === null));
+      }
+      const at = transportFrame(), target = transportTarget();
+      const position = target !== null && target !== at ? `${at} → ${target}` : String(at);
+      const counter = controlSource === null ? `Проход ${position}` : `Маятник ${controlSource + 1} · кадр ${position}\nПроход ${pass}`;
+      const message = error || counter + (busy ? '\nРасчёт…' : '');
+      if (status.textContent !== message) status.textContent = message;
       host.transportLabel(controlSource === null ? 'Проход Аниматрицы' : `Кадр Маятника блока ${controlSource + 1}`);
     }
     function busyNow() { return suspended || exportLocked || !!build || !!operation || !!queuedRequest; }
@@ -307,7 +315,7 @@
       return {done:job.phase === null && job.pass === job.target, committed};
     }
 
-    function restore(state, keepRunning = false) {
+    function restore(state, keepRunning = false, reusable = null) {
       if (exportLocked) return 'Дождитесь завершения экспорта.';
       state = {...state, apexSeed:state.apexSeed === 'first' ? 'first' : 'source'};
       if (blocks.length && !build && !operation && host.canAdvance?.() === false) {
@@ -320,7 +328,7 @@
       operation = build = queuedRequest = null;
       let capture;
       try {
-        capture = host.prepareSources(requested, memoryBytes(blocks) + retainedSnapshotBytes());
+        capture = host.prepareSources(requested, memoryBytes(blocks) + retainedSnapshotBytes(), reusable);
       } catch (failure) { error = failure.message; running = false; render(); return error; }
       running = keepRunning;
       operation = null;
@@ -337,7 +345,7 @@
       const state = captureState();
       state.sources[index].frame = destination;
       state.sources[index].lap = host.sourceLap(destination);
-      restore(state, keepRunning);
+      restore(state, keepRunning, blocks.map(block => block.run));
     }
     function seek(destination) {
       if (suspended || exportLocked || build || !validFrame(destination)) return;
@@ -357,7 +365,11 @@
     function togglePlayback() {
       if (exportLocked) return;
       if (queuedRequest) { queuedRequest = null; running = false; render(); host.refresh(); return; }
-      if (suspended || build) { running = false; return; }
+      if (suspended || build) {
+        running = false;
+        render(); host.refresh();
+        return;
+      }
       if (running || operation) {
         running = false;
         if (operation) operation.target = operation.phase === 'rewind' ? 0 : operation.phase ? operation.pass + 1 : operation.pass;
@@ -444,6 +456,7 @@
       generation++; revision++;
       sourceControls.hidden = true; rows.replaceChildren();
       for (const button of starts) { button.disabled = false; button.setAttribute('aria-pressed', 'false'); }
+      if (passButton) passButton.hidden = true;
       returnButton.hidden = status.hidden = true;
       countInput.disabled = false;
       host.setActive(false); host.refresh();
@@ -584,6 +597,7 @@
         sources, controlSource});
     });
     returnButton.addEventListener('click', () => close(true));
+    passButton?.addEventListener('click', () => selectTransport(null));
     window.addEventListener('pagehide', () => { running = false; });
     return {
       get values() { return blocks[0]?.values ?? (build ? empty : null); },

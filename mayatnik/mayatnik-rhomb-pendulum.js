@@ -7812,7 +7812,9 @@
       strobe.lastTime = now;
     } else if ((fieldWave?.values ? fieldWave.moving : playing) && strobe.frame !== null) {
       const elapsed = strobe.lastTime ? Math.max(0, now-strobe.lastTime) : 0;
-      const advance = Math.min(1-strobe.progress, elapsed/Math.max(delay, 1000/60));
+      // Slow Code steps count on commit, even if preparing a new source outlasts the delay.
+      const advance = fieldWave?.values && strobeNumerator <= strobeDenominator ? 0
+        : Math.min(1-strobe.progress, elapsed/Math.max(delay, 1000/60));
       strobe.phase = (strobe.phase + advance * strobeNumerator/strobeDenominator) % 2;
       strobe.progress += advance;
       strobe.lastTime = now;
@@ -11604,10 +11606,16 @@
 
   // Collect real Pendulum frames in the same private run used by the exporter.
   // Each checkpoint owns its bits and motion before the next frame advances.
-  function prepareWaveSources(positions, retainedBytes = 0) {
+  function prepareWaveSources(positions, retainedBytes = 0, reusable = null) {
     const budget = 192 * 1024 * 1024;
-    const ordered = positions.map((position, index) => ({...position, index})).sort((a, b) => a.frame - b.frame);
     const captures = new Array(positions.length);
+    const ordered = positions.map((position, index) => ({...position, index})).filter(position => {
+      const run = reusable?.[position.index];
+      if (run?.frame !== position.frame || run.sourceLap !== position.lap) return true;
+      captures[position.index] = run;
+      return false;
+    }).sort((a, b) => a.frame - b.frame);
+    if (!ordered.length) return {advance:() => captures};
     let bytes = retainedBytes, cursor = 0;
     const job = {};
     const estimateApex = waves => (waves ?? []).reduce((sum, wave) => sum + (wave.cells.size + wave.front.size) * 32, 0);
@@ -11615,9 +11623,19 @@
       if (bytes + extra > budget) throw new RangeError("Для выбранных кадров нужно больше 192 МиБ. Уменьшите число кадров или размер поля.");
     };
     const buffers = showFrameDifference ? 4 : 3;
-    checkBudget(field.val.length * (buffers * positions.length + 1));
+    const reusedBufferBytes = captures.reduce((sum, run) => sum + (buffers - 1) * run.field.val.length, 0);
+    checkBudget(field.val.length * (buffers * ordered.length + 1) + reusedBufferBytes);
+    bytes += reusedBufferBytes;
     collectingWaveSource = true;
-    try { prepareGifRun(job, ordered[0].frame); }
+    try {
+      const first = ordered[0], previous = reusable?.[first.index];
+      prepareGifRun(job, first.frame);
+      if (previous && previous.sourceLap === first.lap && previous.frame > job.run.frame && previous.frame <= first.frame &&
+          previous.field.W === job.run.field.W && previous.field.H === job.run.field.H) {
+        const {W, H, val} = previous.field;
+        withGifRun(job, () => restoreCheckpoint(previous.frame, {...previous, bits:val, width:W, height:H}));
+      }
+    }
     finally { collectingWaveSource = false; }
     return {
       advance(deadline) {
