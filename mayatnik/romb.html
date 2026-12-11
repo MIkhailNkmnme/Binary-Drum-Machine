@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.327</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.328</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -54,7 +54,7 @@
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=004"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=392"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=393"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2412,6 +2412,28 @@
     .romb-draft-two .romb-sequence-read-modes > .gz-half[aria-pressed="true"] { --read-inset:2px; }
     .romb-draft-two .romb-sequence-read-modes > .gz-half[aria-disabled="true"] { cursor:default; }
     .romb-draft-two .romb-sequence-read-modes [data-sequence-option="unmasked"] .gz-nm { font-size:9px!important; }
+    /* A toggle is the actual button, never its mixed pair or colour input. */
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) button:is(.gz-hx,.gz-half)[aria-pressed="false"] {
+      background:var(--line)!important;
+    }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) button:is(.gz-hx,.gz-half)[aria-pressed="false"]::before {
+      inset:1px!important;
+    }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) button:is(.gz-hx,.gz-half)[aria-pressed="false"]:enabled:not([aria-disabled="true"]):is(:hover,:focus-visible) {
+      background:linear-gradient(transparent 2px,var(--c) 2px,var(--c) calc(100% - 2px),transparent calc(100% - 2px))!important;
+    }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) button:is(.gz-hx,.gz-half)[aria-pressed="true"]::before {
+      inset:2px!important;
+    }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) button:is(.gz-hx,.gz-half)[aria-pressed]:enabled:not([aria-disabled="true"]):active::before {
+      inset:3px!important;
+    }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) button:is(.gz-hx,.gz-half)[data-pointer-off][aria-pressed="false"]:not(:focus-visible):is(:hover,:active) {
+      background:var(--line)!important;
+    }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) button:is(.gz-hx,.gz-half)[data-pointer-off][aria-pressed="false"]:not(:focus-visible):is(:hover,:active)::before {
+      inset:1px!important;
+    }
   </style>
 </head>
 <body>
@@ -2442,7 +2464,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.327</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.328</small></h1>
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <template id="romb-draft-name-template">

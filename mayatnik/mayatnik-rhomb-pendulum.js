@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.277 */
+/* Ромбовый Маятник v0.278 */
 (() => {
   "use strict";
 
@@ -13481,6 +13481,46 @@
     }).observe(root, {subtree:true, attributes:true, attributeFilter:["title"]});
   }
 
+  function mountTogglePointerState() {
+    const group = ".romb-paint-group,.romb-palette-group,.romb-strobe-standard";
+    function toggleAt(target) {
+      const button = target.closest?.("button[aria-pressed]");
+      // A pair can contain numeric fields and colour pickers: only the button owns its state.
+      return button?.matches(".gz-hx,.gz-half") && button.closest(group) ? button : null;
+    }
+    function syncPointer(button) {
+      if (button.getAttribute("aria-pressed") === "true") delete button.dataset.pointerOff;
+      else if (button.getAttribute("aria-pressed") === "false" && button.matches(":hover")) button.dataset.pointerOff = "";
+    }
+    root.addEventListener("click", event => {
+      const button = toggleAt(event.target);
+      if (!button) return;
+      // Read after the mode handler and its redraw, including handlers that stop propagation.
+      queueMicrotask(() => {
+        if (event.detail > 0) syncPointer(button);
+        else delete button.dataset.pointerOff;
+      });
+    }, true);
+    root.addEventListener("pointerout", event => {
+      const button = toggleAt(event.target);
+      if (button && !button.contains(event.relatedTarget)) delete button.dataset.pointerOff;
+    }, true);
+    for (const type of ["pointercancel", "keydown"]) root.addEventListener(type, event => {
+      const button = toggleAt(event.target);
+      if (button) delete button.dataset.pointerOff;
+    }, true);
+    const states = new MutationObserver(records => {
+      // A different choice or a preset may switch off the hovered button too.
+      for (const record of records) {
+        const button = toggleAt(record.target);
+        if (button && record.oldValue !== button.getAttribute("aria-pressed")) syncPointer(button);
+      }
+    });
+    for (const controls of root.querySelectorAll(group)) {
+      states.observe(controls, {subtree:true, attributes:true, attributeFilter:["aria-pressed"], attributeOldValue:true});
+    }
+  }
+
   function mountStrobeShortcuts() {
     const controls = document.createElement("div");
     controls.className = "romb-strobe-shortcuts";
@@ -13559,14 +13599,6 @@
           actions.removeAttribute("data-touch-open");
         }
       }, {capture:true, passive:true});
-      for (const control of actions.querySelectorAll("button")) {
-        control.addEventListener("click", event => {
-          if (event.detail && control.matches(':hover[aria-pressed="false"]')) {
-            control.setAttribute("data-pointer-off", "");
-          }
-        });
-        control.addEventListener("pointerleave", () => control.removeAttribute("data-pointer-off"));
-      }
     } else {
       strobeAutoButton.classList.add("romb-strobe-auto");
       channels.className = "romb-strobe-channels";
@@ -14169,6 +14201,7 @@
       }
     }, {capture: true});
   }
+  mountTogglePointerState();
   updateSpeed();
   reset(referenceFrame ? undefined : sharedScene);
   if (hasFrameLibrary) {
