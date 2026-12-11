@@ -45,7 +45,9 @@
     ["center", byId("romb-assembly-center")], ["four", byId("romb-assembly-four")]];
   const assemblyNames = {sides:"СтороныЧерёд", square:"РомбоКвадрат", center:"Центр", four:"Маятник"};
   const assemblyOnlyButton = byId("romb-assembly-only");
-  const sideColumnButton = byId("romb-assembly-side-column");
+  const sideLayoutPicker = byId("romb-assembly-side-layout-picker");
+  const sideLayoutSelect = byId("romb-assembly-side-layout");
+  const sideLayouts = ["column", "diagonal-left", "diagonal-right", "diamond"];
   const centerOptions = byId("romb-assembly-center-options");
   const centerExtendButton = byId("romb-center-extend");
   const centerLevelInput = byId("romb-center-level");
@@ -79,7 +81,7 @@
   const assemblyExtra = byId("romb-assembly-extra");
   const assemblyExtraCanvases = [byId("romb-assembly-extra-left"), byId("romb-assembly-extra-right")];
   let selectedAssembly = "", showAssemblyOnly = false, assemblyPixels, squareSeedCache;
-  let sideAssemblyColumn = true;
+  let sideAssemblyLayout = "column";
   let showFourFrames = true;
   let centerAssemblyPath, centerAssemblyPointer = null;
   const overview = byId("romb-overview");
@@ -882,7 +884,7 @@
       button && id === assembly && (id !== "four" || fourPendulums)) ? assembly : "";
     showAssemblyOnly = saved.showAssemblyOnly === true;
     // Legacy links with a horizontal strip now open the compact stationary stack.
-    sideAssemblyColumn = selectedAssembly === "sides" || saved.sideAssemblyColumn !== false;
+    sideAssemblyLayout = sideLayouts.includes(saved.sideAssemblyLayout) ? saved.sideAssemblyLayout : "column";
     sideBitPalettes = [0, 1].map(side => {
       const tones = saved.sideBitPalettes?.[side];
       return Array.isArray(tones) && tones.length === 2 &&
@@ -1065,7 +1067,7 @@
       fieldBackground, showVertexFlash, showVertexOutline, showVertexMeetingPoints,
       showFrameDifference, alternateRowColors, alternateFractalTiers, fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
-      selectedAssembly, showAssemblyOnly, sideAssemblyColumn, showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
+      selectedAssembly, showAssemblyOnly, sideAssemblyLayout, showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator, strobeFrameMode, strobeScope,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
@@ -1901,10 +1903,10 @@
         assemblyOnlyButton.disabled = !selectedAssembly || recordingLive;
         assemblyOnlyButton.setAttribute("aria-pressed", String(!!isolatedAssembly()));
       }
-      if (sideColumnButton) {
-        sideColumnButton.hidden = true;
-        sideColumnButton.disabled = recordingLive;
-        sideColumnButton.setAttribute("aria-pressed", String(sideAssemblyColumn));
+      if (sideLayoutPicker && sideLayoutSelect) {
+        sideLayoutPicker.hidden = selectedAssembly !== "sides";
+        sideLayoutSelect.disabled = sideLayoutPicker.hidden || recordingLive;
+        sideLayoutSelect.value = sideAssemblyLayout;
       }
       syncSidePaletteControls();
       if (centerOptions) centerOptions.hidden = selectedAssembly !== "center";
@@ -6052,7 +6054,12 @@
       return {left:0, top:0, right:width, bottom:height};
     }
     if (mode === "sides") {
-      const pairs = Math.max(1, sideAssemblySources().length);
+      const sources = sideAssemblySources();
+      if (sideAssemblyLayout !== "column") {
+        const {width, height} = sideAssemblyPlacement(sources);
+        return {left:0, top:0, right:width, bottom:height};
+      }
+      const pairs = Math.max(1, sources.length);
       return {left:0, top:0, right:4 * depth, bottom:pairs * (rhombRows() + 2) - 2};
     }
     return null;
@@ -6119,6 +6126,7 @@
   function layoutAssembly(ratio) {
     if (!mainTab || !assemblyField) return "";
     const mode = !fieldWave?.values && !isolatedAssembly() && (selectedAssembly === "sides" || selectedAssembly === "four" || usesTriangleAssembly()) ? selectedAssembly : "";
+    const sides = mode === "sides", compact = sides && sideAssemblyLayout !== "column";
     if (mode) {
       const pixel = `${1 / ratio}px`;
       if (fieldBoard.style.getPropertyValue("--romb-assembly-pixel") !== pixel) {
@@ -6126,18 +6134,19 @@
       }
       if (fieldBoard.dataset.assembly !== mode) {
         fieldBoard.dataset.assembly = mode;
-        const labels = {sides: "Ромб из правой половины", center: "Сборка Центр", four: "Совмещённое поле сборки Маятник"};
-        assemblyCanvas.setAttribute("aria-label", labels[mode]);
       }
+      const labels = {sides: compact ? "Достроенные ромбы впритык" : "Ромб из правой половины",
+        center: "Сборка Центр", four: "Совмещённое поле сборки Маятник"};
+      if (assemblyCanvas.getAttribute("aria-label") !== labels[mode]) assemblyCanvas.setAttribute("aria-label", labels[mode]);
       if (fieldStage.dataset.scrollSide !== "center") delete fieldStage.dataset.scrollSide;
     } else if (fieldBoard.dataset.assembly) {
       delete fieldBoard.dataset.assembly;
     }
-    if (mode === "sides") sideAssemblyColumn = true;
-    fieldBoard.toggleAttribute("data-assembly-stack", mode === "sides");
+    fieldBoard.toggleAttribute("data-assembly-stack", sides);
+    fieldBoard.toggleAttribute("data-assembly-compact", compact);
     assemblyField.hidden = assemblyDivider.hidden = !mode;
-    assemblyLeft.hidden = assemblyLeftDivider.hidden = mode !== "sides";
-    if (assemblyExtra) assemblyExtra.hidden = mode !== "sides" || sideAssemblySources().length < 2;
+    assemblyLeft.hidden = assemblyLeftDivider.hidden = !sides || compact;
+    if (assemblyExtra) assemblyExtra.hidden = !sides || compact || sideAssemblySources().length < 2;
     return mode;
   }
 
@@ -6598,25 +6607,63 @@
   function paintSideAssemblies(ratio, scale, x, y, marks) {
     const paint = prepareAssemblyPaint(marks);
     const rows = rhombRows(), radius = Math.min(depth - 1, Math.floor((rows - 1) / 2));
+    const sources = sideAssemblySources();
+    const placement = sideAssemblyLayout !== "column" ? sideAssemblyPlacement(sources) : null;
     // Use the selected physical pixel scale, including 1:1; never fit copies to a pane.
-    for (const [name, cells] of [["width", 2 * radius + 1], ["height", rows]]) {
+    for (const [name, cells] of [["width", placement?.width ?? 2 * radius + 1], ["height", placement?.height ?? rows]]) {
       const property = "--romb-side-copy-" + name;
       const value = Math.max(1, Math.ceil(cells * scale)) / ratio + "px";
       if (fieldBoard.style.getPropertyValue(property) !== value) fieldBoard.style.setProperty(property, value);
     }
-    const sources = sideAssemblySources();
+    if (placement && resizeAssemblyCanvas(assemblyCanvas, ratio)) {
+      const raster = assemblyRaster(assemblyCanvas);
+      paintSideAssemblyPlacement(raster, 0, 0, scale, paint, placement);
+      raster.context.putImageData(raster.image, 0, 0);
+    }
     const panels = [[assemblyLeftCanvas, assemblyCanvas], assemblyExtraCanvases];
     const colors = [["#86efff", "#ffd38c"], ["#c8afff", "#ff9ea0"]];
     const sourceRaster = fieldRaster(x, y, scale, projectedBounds());
     for (const [index, source] of sources.entries()) {
-      for (const [half, element] of panels[index].entries()) {
-        if (!element || !resizeAssemblyCanvas(element, ratio)) continue;
-        const raster = assemblyRaster(element);
-        const side = half === 0 ? -1 : 1;
-        paintSideAssemblyPixels(raster, side, scale, radius * scale, 0, paint, source);
-        raster.context.putImageData(raster.image, 0, 0);
+      if (!placement) {
+        for (const [half, element] of panels[index].entries()) {
+          if (!element || !resizeAssemblyCanvas(element, ratio)) continue;
+          const raster = assemblyRaster(element);
+          const side = half === 0 ? -1 : 1;
+          paintSideAssemblyPixels(raster, side, scale, radius * scale, 0, paint, source);
+          raster.context.putImageData(raster.image, 0, 0);
+        }
       }
       paintSideSourceFrames(sourceRaster, scale, source, colors[index]);
+    }
+  }
+
+  function sideAssemblyPlacement(sources) {
+    const rows = rhombRows(), radius = Math.floor((rows - 1) / 2);
+    // Two shared edges touch when their row and column offsets add up to the tile height.
+    const downRight = radius + Number(rows % 2 === 0), right = rows - downRight;
+    const downLeft = radius + 1, left = rows - downLeft;
+    if (sideAssemblyLayout === "diamond") {
+      const [first, second = first] = sources;
+      return {width:2 * radius + 1 + left + right, height:rows + downLeft + downRight, tiles:[
+        [radius + left, 0, -1, first],
+        [radius, downLeft, -1, second],
+        [radius + left + right, downRight, 1, second],
+        [radius + right, downLeft + downRight, 1, first]
+      ]};
+    }
+    const leansLeft = sideAssemblyLayout === "diagonal-left";
+    const pairHeight = rows + downRight;
+    const tiles = sources.flatMap((source, index) => {
+      const top = index * (pairHeight + 2);
+      return [[radius + (leansLeft ? right : 0), top, -1, source],
+        [radius + (leansLeft ? 0 : right), top + downRight, 1, source]];
+    });
+    return {width:2 * radius + 1 + right, height:Math.max(1, sources.length) * (pairHeight + 2) - 2, tiles};
+  }
+
+  function paintSideAssemblyPlacement(raster, x, y, scale, paint, {tiles}) {
+    for (const [center, top, side, source] of tiles) {
+      paintSideAssemblyPixels(raster, side, scale, x + center * scale, y + top * scale, paint, source);
     }
   }
 
@@ -6674,7 +6721,12 @@
   }
 
   function paintSideAssemblyGrid(raster, x, y, scale, paint) {
-    for (const [index, source] of sideAssemblySources().entries()) {
+    const sources = sideAssemblySources();
+    if (sideAssemblyLayout !== "column") {
+      paintSideAssemblyPlacement(raster, x, y, scale, paint, sideAssemblyPlacement(sources));
+      return;
+    }
+    for (const [index, source] of sources.entries()) {
       const top = y + index * (rhombRows() + 2) * scale;
       paintSideAssemblyPixels(raster, -1, scale, x + (depth - 1) * scale, top, paint, source);
       paintSideAssemblyPixels(raster, 1, scale, x + 3 * depth * scale, top, paint, source);
@@ -6741,9 +6793,10 @@
         parts.push(part('center', assemblyResultBounds('center')));
       } else if (selectedAssembly === 'sides') {
         const sideBounds = {left:0, top:0, right:2 * depth - 1, bottom:rhombRows()};
-        parts = showAssemblyOnly ? [part('sides', assemblyResultBounds('sides'))] : [source,
-          ...sideAssemblySources().flatMap((_, sourceIndex) => [-1, 1].map(side =>
-            part('side', sideBounds, {side, sourceIndex})))];
+        parts = showAssemblyOnly ? [] : [source];
+        if (showAssemblyOnly || sideAssemblyLayout !== "column") parts.push(part('sides', assemblyResultBounds('sides')));
+        else parts.push(...sideAssemblySources().flatMap((_, sourceIndex) => [-1, 1].map(side =>
+          part('side', sideBounds, {side, sourceIndex}))));
       } else {
         parts = [source];
         if (combineMode.value !== 'off') parts.push(part('coin', coinBounds()));
@@ -15998,6 +16051,14 @@
     if (mainTab && assemblyGroup) {
       assemblyGroup.hidden = false;
       mountCenterPickers();
+      mountSelectPicker(root, "#romb-assembly-side-layout-picker", sideLayoutSelect, "Расположение достроенных ромбов", layout => {
+        if (!sideLayouts.includes(layout) || layout === sideAssemblyLayout) return;
+        sideAssemblyLayout = layout;
+        if (isolatedAssembly() === "sides") resetAssemblyView();
+        syncEdgeButtons();
+        save();
+        redraw();
+      });
       function resetAssemblyView() {
         view.raster = null;
         view.gifCrop.area = view.gifCrop.enabled && !view.gifCrop.format ? assemblyResultBounds(isolatedAssembly()) : null;
