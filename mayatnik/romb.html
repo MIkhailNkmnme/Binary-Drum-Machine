@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.329</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.330</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -46,15 +46,16 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=004"></script>
-  <script defer src="mayatnik-rhomb-video-presets.js?v=007"></script>
+  <script defer src="mayatnik-rhomb-video-presets.js?v=008"></script>
+  <script defer src="mayatnik-rhomb-preset-previews.js?v=001"></script>
   <script defer src="mayatnik-animatrix-xoroorius.js?v=965"></script>
   <script defer src="mayatnik-animatrix-interxor.js?v=967"></script>
   <script defer src="mayatnik-animatrix-excel-shapes.js?v=976"></script>
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
-  <script defer src="mayatnik-rhomb-animatrix.js?v=004"></script>
+  <script defer src="mayatnik-rhomb-animatrix.js?v=005"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=394"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=395"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -84,8 +85,16 @@
     .romb-draft-two .romb-zen-watermark,
     html:not(.romb-draft-two) #romb-wave-controls,
     :is(#romb-reflected-lower-inverse, #romb-middle-row-duplicate, #romb-middle-row-solid)[hidden],
-    #romb-wave-close[hidden], #romb-wave-status[hidden] { display:none; }
+    #romb-wave-close[hidden], #romb-wave-share[hidden], #romb-wave-status[hidden] { display:none; }
     #romb-wave-controls { display:grid; gap:2px; }
+    #romb-wave-source-controls { display:grid; grid-template-columns:28px minmax(0,1fr) 28px; gap:0; padding:0; }
+    #romb-wave-source-controls > .gz-half { width:100%; min-width:0; margin:0; }
+    #romb-wave-source-controls > label { text-align:center; }
+    #romb-wave-source-controls > button { padding:0; }
+    #romb-wave-source-controls > label::before { background:var(--gz-bg); }
+    #romb-wave-source-frame { width:100%; min-width:0; border:0; padding:0; background:transparent; color:inherit; text-align:center; font:inherit; appearance:textfield; }
+    #romb-wave-source-frame::-webkit-inner-spin-button { appearance:none; }
+    #romb-wave-source-controls[hidden] { display:none!important; }
     #romb-wave-status { margin:2px 0; overflow-wrap:anywhere; font-size:12px; }
     .romb-draft-two #rhomb-pendulum { padding-block:0; }
     .romb-draft-two #romb-board {
@@ -365,6 +374,13 @@
     .romb-control-group[data-romb-group="animatrix"] { --romb-group-color:#78a8ec; }
     #romb-video-presets .romb-group-content { max-height:max(120px,calc(100dvh - 180px)); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-width:none; }
     #romb-video-presets .romb-group-content::-webkit-scrollbar { display:none; }
+    #romb-video-presets { width:252px; flex-basis:252px; }
+    #romb-video-presets > .romb-group-panel { width:252px; max-width:none; }
+    #romb-video-presets .romb-group-content { width:252px; }
+    #romb-video-presets .romb-group-content::after { width:252px; }
+    #romb-video-presets .romb-preset-row { display:grid; grid-template-columns:120px 128px; align-items:center; gap:4px; width:252px; }
+    #romb-video-presets .romb-preset-row > button { width:120px; }
+    #romb-video-presets .romb-preset-preview { display:block; width:128px; height:128px; max-width:none; image-rendering:pixelated; }
     #romb-assembly-center-options { display:grid; width:var(--gz-w); gap:2px; }
     #romb-assembly-center-options[hidden] { display:none; }
     .romb-zoom-group { --romb-group-color: #41d6bd; }
@@ -2461,7 +2477,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=248">Инструкция</a>
+      <a href="romb-instruction.html?v=249">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -2471,7 +2487,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.329</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.330</small></h1>
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <template id="romb-draft-name-template">
@@ -2872,13 +2888,16 @@
         <div class="romb-group-title" data-icon="▦">Аниматрица</div>
         <button type="button" class="gz-hx" data-romb-animatrix="mixed" aria-haspopup="dialog" aria-controls="romb-animatrix-dialog"
           aria-label="Аниматрица с нулями" title="Открыть исходное поле Code с нулями и увидеть разгон до цикла"><span class="gz-nm">С нулями</span></button>
-        <button type="button" class="gz-hx" data-romb-animatrix="pure" aria-haspopup="dialog" aria-controls="romb-animatrix-dialog"
-          aria-label="Аниматрица без нулей" title="Заменить исходные нули единицами и запустить опыт с циклом с нулевого прохода"><span class="gz-nm">Без нулей</span></button>
         <div id="romb-wave-controls">
           <button type="button" class="gz-hx" data-romb-wave-start="mixed" aria-pressed="false" aria-controls="romb-field"
             aria-label="Аниматрица на текущем поле с нулями" title="Применять волну Code к текущему полю с сохранением исходных нулей"><span class="gz-nm">С нулями</span></button>
-          <button type="button" class="gz-hx" data-romb-wave-start="pure" aria-pressed="false" aria-controls="romb-field"
-            aria-label="Аниматрица на текущем поле без нулей" title="Перед первым проходом заменить записанные нули единицами"><span class="gz-nm">Без нулей</span></button>
+          <div class="gz-hx gz-pair gz-split romb-step-pair" id="romb-wave-source-controls" role="group" aria-label="Кадр источника Аниматрицы" hidden>
+            <button type="button" class="gz-half gz-h0" id="romb-wave-source-back" title="Предыдущий кадр Маятника при том же проходе Аниматрицы" aria-label="Предыдущий кадр источника">−</button>
+            <label class="gz-half" title="Кадр Маятника, к которому применяется выбранный проход Аниматрицы"><input type="number" id="romb-wave-source-frame" min="0" step="1" value="0" aria-label="Кадр источника Аниматрицы"></label>
+            <button type="button" class="gz-half gz-h1" id="romb-wave-source-next" title="Следующий кадр Маятника при том же проходе Аниматрицы" aria-label="Следующий кадр источника">+</button>
+          </div>
+          <button type="button" class="gz-hx" id="romb-wave-share" title="Скопировать и скачать ссылку на кадр источника, режим и текущий проход Аниматрицы" aria-label="Ссылка на текущую Аниматрицу" hidden><span class="gz-ic" aria-hidden="true">↗</span><span class="gz-nm">Ссылка</span></button>
+          <input type="url" class="romb-share-url" id="romb-wave-share-url" aria-label="Ссылка на текущую Аниматрицу" readonly hidden>
           <button type="button" class="gz-hx" id="romb-wave-close" title="Вернуться к исходному кадру Ромбового Маятника" aria-label="Вернуться к исходному кадру Ромбового Маятника" hidden><span class="gz-nm">К маятнику</span></button>
           <p class="progress" id="romb-wave-status" hidden></p>
         </div>

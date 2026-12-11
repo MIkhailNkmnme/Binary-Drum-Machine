@@ -1,0 +1,174 @@
+{
+  "id": "axes-film-16",
+  "file": "axes-film-16.png",
+  "size": {
+    "width": 128,
+    "height": 128
+  },
+  "phase": {
+    "factor": 1,
+    "dx": 0,
+    "dy": 0,
+    "width": 15,
+    "height": 15,
+    "pixelScale": 1,
+    "originalSampleSize": {
+      "width": 31,
+      "height": 15
+    },
+    "emptyBorderCrop": {
+      "left": 8,
+      "top": 0,
+      "right": 8,
+      "bottom": 0
+    },
+    "firstSourcePixel": {
+      "x": 8,
+      "y": 0
+    },
+    "padding": {
+      "left": 56,
+      "top": 56,
+      "right": 57,
+      "bottom": 57
+    }
+  },
+  "axis": [
+    "vertical",
+    "horizontal"
+  ],
+  "frame": 1,
+  "openingFrame": 0,
+  "source": {
+    "id": "axes-film-16",
+    "width": 31,
+    "height": 15,
+    "bounds": {
+      "left": 0,
+      "top": 0,
+      "right": 31,
+      "bottom": 15
+    },
+    "fieldWidth": 31,
+    "fieldHeight": 15,
+    "frame": 1,
+    "openingFrame": 0,
+    "representativeReason": "nonempty representative after empty opening frame",
+    "engineRevision": "b7a92db0dbdec75eda1fbba4861049c5d8cdec88",
+    "engineSha256": "efbc9095150748c45e40fd4e0da26134eed3b104f6849fcbcdeef470c58a424f",
+    "sceneSha256": "5d2131bc09106e038aa9187c1b14892a9d4839c39591391eec76e8b7bcaae77b",
+    "rgbaSha256": "4d879300367a9063aa3cc8d2ffd187fcfe5481ea550233bdfc7ee431c54e5c4f",
+    "bitsSha256": "c7433195bb4ab4270eaeef729e53ed5064c867be0852b839e53efc9c0ee82823",
+    "seconds": 0.859,
+    "occupiedBounds": {
+      "left": 8,
+      "top": 0,
+      "right": 22,
+      "bottom": 14
+    }
+  },
+  "symmetryProof": {
+    "basis": "source bits",
+    "congruent": {
+      "vertical": true,
+      "horizontal": true
+    },
+    "bitAxes": [
+      "vertical",
+      "horizontal"
+    ],
+    "occupiedAxes": [
+      "vertical",
+      "horizontal"
+    ],
+    "rgba": {
+      "occupied": 64,
+      "changes": 252,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 28
+      },
+      "horizontal": {
+        "mismatchedPairs": 0,
+        "activePairs": 28
+      }
+    },
+    "occupied": {
+      "occupied": 64,
+      "changes": 252,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 28
+      },
+      "horizontal": {
+        "mismatchedPairs": 0,
+        "activePairs": 28
+      }
+    },
+    "bits": {
+      "occupied": 64,
+      "changes": 252,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 28
+      },
+      "horizontal": {
+        "mismatchedPairs": 0,
+        "activePairs": 28
+      }
+    },
+    "original": {
+      "rgba": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 105
+        },
+        "horizontal": {
+          "mismatchedPairs": 0,
+          "pairs": 105
+        }
+      },
+      "occupied": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 105
+        },
+        "horizontal": {
+          "mismatchedPairs": 0,
+          "pairs": 105
+        }
+      },
+      "bits": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 105
+        },
+        "horizontal": {
+          "mismatchedPairs": 0,
+          "pairs": 105
+        }
+      }
+    },
+    "warning": null
+  },
+  "selection": {
+    "candidates": 1,
+    "eligible": 1,
+    "maxOccupied": 64,
+    "maxChanges": 252,
+    "minimumOccupiedFraction": 0.75,
+    "minimumChangeFraction": 0.2,
+    "preservedSourceAxes": [
+      "vertical",
+      "horizontal"
+    ],
+    "ranking": "preserve congruence of exact source axes if present; exact bits first, otherwise exact occupied mask; minimum bit mismatch when available else occupied-mask mismatch; occupied mismatch; RGBA mismatch; maximum changes; maximum occupied"
+  },
+  "verification": {
+    "exactSourceSamples": 225,
+    "pngRoundTripPixels": 16384,
+    "rgbaSha256": "2f114e64201d33a644e7524e9a4fdee6cebc33bb70d88b63e23904c979fb140a",
+    "pngSha256": "5719049eb6dbfac7ecacfac5d1d568039e9f60c78ea4b20348b1b9ac2c6c38d7",
+    "bytes": 270
+  }
+}

@@ -1,0 +1,170 @@
+{
+  "id": "binocular-wide",
+  "file": "binocular-wide.png",
+  "size": {
+    "width": 128,
+    "height": 128
+  },
+  "phase": {
+    "factor": 33,
+    "dx": 18,
+    "dy": 15,
+    "width": 124,
+    "height": 62,
+    "pixelScale": 1,
+    "originalSampleSize": {
+      "width": 124,
+      "height": 62
+    },
+    "emptyBorderCrop": {
+      "left": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 0
+    },
+    "firstSourcePixel": {
+      "x": 18,
+      "y": 15
+    },
+    "padding": {
+      "left": 2,
+      "top": 33,
+      "right": 2,
+      "bottom": 33
+    }
+  },
+  "axis": [
+    "vertical"
+  ],
+  "frame": 1,
+  "openingFrame": 1,
+  "source": {
+    "id": "binocular-wide",
+    "width": 4096,
+    "height": 2047,
+    "bounds": {
+      "left": 0,
+      "top": 0,
+      "right": 4096,
+      "bottom": 2047
+    },
+    "fieldWidth": 4096,
+    "fieldHeight": 2047,
+    "frame": 1,
+    "openingFrame": 1,
+    "representativeReason": "saved opening frame",
+    "engineRevision": "b7a92db0dbdec75eda1fbba4861049c5d8cdec88",
+    "engineSha256": "efbc9095150748c45e40fd4e0da26134eed3b104f6849fcbcdeef470c58a424f",
+    "sceneSha256": "8fa8d51e6b87d3fbfef9997f7a7cca2cef332e08f1c7ce8bd9a9874cf1a85f14",
+    "rgbaSha256": "a0a60666fabd7970ab8cba10e7eb76686ddfd3c16560056334678c60b2833d4b",
+    "bitsSha256": "3183d5ec12ca1326780c8c15a5daf14079b8d7890fa2357ec3482676ee25fe11",
+    "seconds": 0.737,
+    "occupiedBounds": {
+      "left": 0,
+      "top": 0,
+      "right": 4095,
+      "bottom": 2046
+    }
+  },
+  "symmetryProof": {
+    "basis": "source bits",
+    "congruent": {
+      "vertical": true,
+      "horizontal": false
+    },
+    "bitAxes": [
+      "vertical"
+    ],
+    "occupiedAxes": [
+      "vertical"
+    ],
+    "rgba": {
+      "occupied": 1984,
+      "changes": 7928,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 992
+      },
+      "horizontal": {
+        "mismatchedPairs": 1984,
+        "activePairs": 1984
+      }
+    },
+    "occupied": {
+      "occupied": 1984,
+      "changes": 7928,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 992
+      },
+      "horizontal": {
+        "mismatchedPairs": 1984,
+        "activePairs": 1984
+      }
+    },
+    "bits": {
+      "occupied": 1984,
+      "changes": 7928,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 992
+      },
+      "horizontal": {
+        "mismatchedPairs": 1984,
+        "activePairs": 1984
+      }
+    },
+    "original": {
+      "rgba": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 4192256
+        },
+        "horizontal": {
+          "mismatchedPairs": 116050,
+          "pairs": 4190208
+        }
+      },
+      "occupied": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 4192256
+        },
+        "horizontal": {
+          "mismatchedPairs": 0,
+          "pairs": 4190208
+        }
+      },
+      "bits": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 4192256
+        },
+        "horizontal": {
+          "mismatchedPairs": 116050,
+          "pairs": 4190208
+        }
+      }
+    },
+    "warning": null
+  },
+  "selection": {
+    "candidates": 1089,
+    "eligible": 1089,
+    "maxOccupied": 1985,
+    "maxChanges": 7934,
+    "minimumOccupiedFraction": 0.75,
+    "minimumChangeFraction": 0.2,
+    "preservedSourceAxes": [
+      "vertical"
+    ],
+    "ranking": "preserve congruence of exact source axes if present; exact bits first, otherwise exact occupied mask; minimum bit mismatch when available else occupied-mask mismatch; occupied mismatch; RGBA mismatch; maximum changes; maximum occupied"
+  },
+  "verification": {
+    "exactSourceSamples": 7688,
+    "pngRoundTripPixels": 16384,
+    "rgbaSha256": "219aa467e7616ea66a369d4481b061dc43d178eaedd0150aab69df7105331415",
+    "pngSha256": "e31b6f21b1575dd82adac227ad1b45a10ec34219b15730de50a6e7b20aaec373",
+    "bytes": 720
+  }
+}

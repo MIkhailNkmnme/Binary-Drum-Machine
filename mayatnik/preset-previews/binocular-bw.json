@@ -1,0 +1,171 @@
+{
+  "id": "binocular-bw",
+  "file": "binocular-bw.png",
+  "size": {
+    "width": 128,
+    "height": 128
+  },
+  "phase": {
+    "factor": 32,
+    "dx": 31,
+    "dy": 0,
+    "width": 127,
+    "height": 64,
+    "pixelScale": 1,
+    "originalSampleSize": {
+      "width": 127,
+      "height": 64
+    },
+    "emptyBorderCrop": {
+      "left": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 0
+    },
+    "firstSourcePixel": {
+      "x": 31,
+      "y": 0
+    },
+    "padding": {
+      "left": 0,
+      "top": 32,
+      "right": 1,
+      "bottom": 32
+    }
+  },
+  "axis": [
+    "vertical"
+  ],
+  "frame": 1,
+  "openingFrame": 1,
+  "source": {
+    "id": "binocular-bw",
+    "width": 4095,
+    "height": 2047,
+    "bounds": {
+      "left": 0,
+      "top": 0,
+      "right": 4095,
+      "bottom": 2047
+    },
+    "fieldWidth": 4095,
+    "fieldHeight": 2047,
+    "frame": 1,
+    "openingFrame": 1,
+    "representativeReason": "saved opening frame",
+    "engineRevision": "b7a92db0dbdec75eda1fbba4861049c5d8cdec88",
+    "engineSha256": "efbc9095150748c45e40fd4e0da26134eed3b104f6849fcbcdeef470c58a424f",
+    "sceneSha256": "aaf9b8b2c5c3eeec53cdaed1e57088cc29b372a901d8c78879be8be19a7b7c86",
+    "rgbaSha256": "26032ed315c4029f5ed03d0f3c97077b644131257c6b9dd6894c66d180bc8dbe",
+    "bitsSha256": "d91e6f92ef8d5ab5157c948ccce4193ce693dd5dc3a884692e792dc7aebc1185",
+    "seconds": 0.861,
+    "occupiedBounds": {
+      "left": 0,
+      "top": 0,
+      "right": 4094,
+      "bottom": 2046
+    }
+  },
+  "symmetryProof": {
+    "basis": "source bits",
+    "congruent": {
+      "vertical": true,
+      "horizontal": false
+    },
+    "bitAxes": [
+      "vertical"
+    ],
+    "occupiedAxes": [
+      "vertical",
+      "horizontal"
+    ],
+    "rgba": {
+      "occupied": 4096,
+      "changes": 2190,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 2048
+      },
+      "horizontal": {
+        "mismatchedPairs": 486,
+        "activePairs": 2048
+      }
+    },
+    "occupied": {
+      "occupied": 4096,
+      "changes": 500,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 2048
+      },
+      "horizontal": {
+        "mismatchedPairs": 0,
+        "activePairs": 2048
+      }
+    },
+    "bits": {
+      "occupied": 4096,
+      "changes": 2190,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 2048
+      },
+      "horizontal": {
+        "mismatchedPairs": 486,
+        "activePairs": 2048
+      }
+    },
+    "original": {
+      "rgba": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 4190209
+        },
+        "horizontal": {
+          "mismatchedPairs": 116050,
+          "pairs": 4189185
+        }
+      },
+      "occupied": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 4190209
+        },
+        "horizontal": {
+          "mismatchedPairs": 0,
+          "pairs": 4189185
+        }
+      },
+      "bits": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 4190209
+        },
+        "horizontal": {
+          "mismatchedPairs": 116050,
+          "pairs": 4189185
+        }
+      }
+    },
+    "warning": null
+  },
+  "selection": {
+    "candidates": 1024,
+    "eligible": 512,
+    "maxOccupied": 4096,
+    "maxChanges": 2190,
+    "minimumOccupiedFraction": 0.75,
+    "minimumChangeFraction": 0.2,
+    "preservedSourceAxes": [
+      "vertical"
+    ],
+    "ranking": "preserve congruence of exact source axes if present; exact bits first, otherwise exact occupied mask; minimum bit mismatch when available else occupied-mask mismatch; occupied mismatch; RGBA mismatch; maximum changes; maximum occupied"
+  },
+  "verification": {
+    "exactSourceSamples": 8128,
+    "pngRoundTripPixels": 16384,
+    "rgbaSha256": "60ea5d277ce164b1a9c0e8eec3a0232d589813fa86c1f1156f39489f4a8238c8",
+    "pngSha256": "3d9533ca4545e5120e44d729eb90f8e2503560c1eacaefafe10e2b9ed7060415",
+    "bytes": 872
+  }
+}

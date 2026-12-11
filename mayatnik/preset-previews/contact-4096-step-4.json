@@ -1,0 +1,175 @@
+{
+  "id": "contact-4096-step-4",
+  "file": "contact-4096-step-4.png",
+  "size": {
+    "width": 128,
+    "height": 128
+  },
+  "phase": {
+    "factor": 65,
+    "dx": 32,
+    "dy": 12,
+    "width": 126,
+    "height": 63,
+    "pixelScale": 1,
+    "originalSampleSize": {
+      "width": 126,
+      "height": 63
+    },
+    "emptyBorderCrop": {
+      "left": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 0
+    },
+    "firstSourcePixel": {
+      "x": 32,
+      "y": 12
+    },
+    "padding": {
+      "left": 1,
+      "top": 32,
+      "right": 1,
+      "bottom": 33
+    }
+  },
+  "axis": [
+    "vertical",
+    "horizontal"
+  ],
+  "frame": 4096,
+  "openingFrame": 4096,
+  "source": {
+    "id": "contact-4096-step-4",
+    "width": 8191,
+    "height": 4095,
+    "bounds": {
+      "left": 0,
+      "top": 0,
+      "right": 8191,
+      "bottom": 4095
+    },
+    "fieldWidth": 8191,
+    "fieldHeight": 4095,
+    "frame": 4096,
+    "openingFrame": 4096,
+    "representativeReason": "saved opening frame",
+    "engineRevision": "b7a92db0dbdec75eda1fbba4861049c5d8cdec88",
+    "engineSha256": "efbc9095150748c45e40fd4e0da26134eed3b104f6849fcbcdeef470c58a424f",
+    "sceneSha256": "2150747a3dcdbc8c1335ee1511f7a2c69fa37d896b1500d333bee58785484633",
+    "rgbaSha256": "cbfe35c0f6ce0d547674ea91e056303b44c59ef49c2056daf70d18154ed34763",
+    "bitsSha256": "ff4f96bba5f0eb0dd5d95ffa818aaa0fc3565033f3226ad604df3356e3a4c5e3",
+    "seconds": 0,
+    "equivalentSource": {
+      "id": "contact-4096-step-2",
+      "onlyChangedSetting": "step",
+      "from": 2,
+      "to": 4,
+      "proof": "stepCount is only used by UI transport and export stride; native advanceFrame advances one pass"
+    },
+    "occupiedBounds": {
+      "left": 0,
+      "top": 0,
+      "right": 8189,
+      "bottom": 4094
+    }
+  },
+  "symmetryProof": {
+    "basis": "rendered occupied mask",
+    "congruent": {
+      "vertical": true,
+      "horizontal": false
+    },
+    "bitAxes": [],
+    "occupiedAxes": [
+      "vertical",
+      "horizontal"
+    ],
+    "rgba": {
+      "occupied": 5954,
+      "changes": 3324,
+      "vertical": {
+        "mismatchedPairs": 704,
+        "activePairs": 2977
+      },
+      "horizontal": {
+        "mismatchedPairs": 2477,
+        "activePairs": 2914
+      }
+    },
+    "occupied": {
+      "occupied": 5954,
+      "changes": 248,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 2977
+      },
+      "horizontal": {
+        "mismatchedPairs": 0,
+        "activePairs": 2914
+      }
+    },
+    "bits": {
+      "occupied": 5954,
+      "changes": 3242,
+      "vertical": {
+        "mismatchedPairs": 678,
+        "activePairs": 2977
+      },
+      "horizontal": {
+        "mismatchedPairs": 1910,
+        "activePairs": 2914
+      }
+    },
+    "original": {
+      "rgba": {
+        "vertical": {
+          "mismatchedPairs": 3297434,
+          "pairs": 16769025
+        },
+        "horizontal": {
+          "mismatchedPairs": 10583972,
+          "pairs": 16764930
+        }
+      },
+      "occupied": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 16769025
+        },
+        "horizontal": {
+          "mismatchedPairs": 0,
+          "pairs": 16764930
+        }
+      },
+      "bits": {
+        "vertical": {
+          "mismatchedPairs": 3142235,
+          "pairs": 16769025
+        },
+        "horizontal": {
+          "mismatchedPairs": 8090337,
+          "pairs": 16764930
+        }
+      }
+    },
+    "warning": null
+  },
+  "selection": {
+    "candidates": 4225,
+    "eligible": 4225,
+    "maxOccupied": 5954,
+    "maxChanges": 3761,
+    "minimumOccupiedFraction": 0.75,
+    "minimumChangeFraction": 0.2,
+    "preservedSourceAxes": [],
+    "ranking": "preserve congruence of exact source axes if present; exact bits first, otherwise exact occupied mask; minimum bit mismatch when available else occupied-mask mismatch; occupied mismatch; RGBA mismatch; maximum changes; maximum occupied"
+  },
+  "verification": {
+    "exactSourceSamples": 7938,
+    "pngRoundTripPixels": 16384,
+    "rgbaSha256": "931a5c0c6b4ee532fcc101a51ca8c78ecfc94f9b36e8e031cae3b097576c6f44",
+    "pngSha256": "5a314e02c2bf77348d4621c4d5f8a9d5e6c5af83e79204db36dab3c9fe0b4490",
+    "bytes": 2093
+  }
+}

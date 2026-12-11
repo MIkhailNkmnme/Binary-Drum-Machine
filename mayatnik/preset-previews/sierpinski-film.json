@@ -1,0 +1,171 @@
+{
+  "id": "sierpinski-film",
+  "file": "sierpinski-film.png",
+  "size": {
+    "width": 128,
+    "height": 128
+  },
+  "phase": {
+    "factor": 32,
+    "dx": 0,
+    "dy": 31,
+    "width": 65,
+    "height": 31,
+    "pixelScale": 1,
+    "originalSampleSize": {
+      "width": 65,
+      "height": 31
+    },
+    "emptyBorderCrop": {
+      "left": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 0
+    },
+    "firstSourcePixel": {
+      "x": 0,
+      "y": 31
+    },
+    "padding": {
+      "left": 31,
+      "top": 48,
+      "right": 32,
+      "bottom": 49
+    }
+  },
+  "axis": [
+    "vertical"
+  ],
+  "frame": 3,
+  "openingFrame": 3,
+  "source": {
+    "id": "sierpinski-film",
+    "width": 2049,
+    "height": 1023,
+    "bounds": {
+      "left": 0,
+      "top": 0,
+      "right": 2049,
+      "bottom": 1023
+    },
+    "fieldWidth": 2049,
+    "fieldHeight": 1023,
+    "frame": 3,
+    "openingFrame": 3,
+    "representativeReason": "saved opening frame",
+    "engineRevision": "b7a92db0dbdec75eda1fbba4861049c5d8cdec88",
+    "engineSha256": "efbc9095150748c45e40fd4e0da26134eed3b104f6849fcbcdeef470c58a424f",
+    "sceneSha256": "027362e0cabf042ab1f691d2ad17eb752979e42329818bc2ceb3268c13d39c6c",
+    "rgbaSha256": "9a4ba1eabdae374f9aa18531d7f5c034698be9f71562a06ca51cccbc591be243",
+    "bitsSha256": "fbab21a4bbfc8368ee14b6fc4374c76ff42b443ca1b881e7e4fe9a1cbcdf8b23",
+    "seconds": 0.533,
+    "occupiedBounds": {
+      "left": 0,
+      "top": 0,
+      "right": 2048,
+      "bottom": 1022
+    }
+  },
+  "symmetryProof": {
+    "basis": "source bits",
+    "congruent": {
+      "vertical": true,
+      "horizontal": true
+    },
+    "bitAxes": [
+      "vertical"
+    ],
+    "occupiedAxes": [
+      "vertical",
+      "horizontal"
+    ],
+    "rgba": {
+      "occupied": 1085,
+      "changes": 820,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 542
+      },
+      "horizontal": {
+        "mismatchedPairs": 130,
+        "activePairs": 510
+      }
+    },
+    "occupied": {
+      "occupied": 1085,
+      "changes": 238,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 542
+      },
+      "horizontal": {
+        "mismatchedPairs": 0,
+        "activePairs": 510
+      }
+    },
+    "bits": {
+      "occupied": 1085,
+      "changes": 820,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 542
+      },
+      "horizontal": {
+        "mismatchedPairs": 130,
+        "activePairs": 510
+      }
+    },
+    "original": {
+      "rgba": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 1047552
+        },
+        "horizontal": {
+          "mismatchedPairs": 88276,
+          "pairs": 1047039
+        }
+      },
+      "occupied": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 1047552
+        },
+        "horizontal": {
+          "mismatchedPairs": 0,
+          "pairs": 1047039
+        }
+      },
+      "bits": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 1047552
+        },
+        "horizontal": {
+          "mismatchedPairs": 88276,
+          "pairs": 1047039
+        }
+      }
+    },
+    "warning": null
+  },
+  "selection": {
+    "candidates": 1024,
+    "eligible": 1024,
+    "maxOccupied": 1088,
+    "maxChanges": 820,
+    "minimumOccupiedFraction": 0.75,
+    "minimumChangeFraction": 0.2,
+    "preservedSourceAxes": [
+      "vertical"
+    ],
+    "ranking": "preserve congruence of exact source axes if present; exact bits first, otherwise exact occupied mask; minimum bit mismatch when available else occupied-mask mismatch; occupied mismatch; RGBA mismatch; maximum changes; maximum occupied"
+  },
+  "verification": {
+    "exactSourceSamples": 2015,
+    "pngRoundTripPixels": 16384,
+    "rgbaSha256": "837a0c7900ad33d4c02ac4af66e7ab3cbe9aa2d8651ab843118bf8a59d20786c",
+    "pngSha256": "90b7f9b8a8673be3524cd4c653db19fb454c575ed29af387713e01bb47243fd8",
+    "bytes": 433
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "id": "vertical-1024",
+  "file": "vertical-1024.png",
+  "size": {
+    "width": 128,
+    "height": 128
+  },
+  "phase": {
+    "factor": 16,
+    "dx": 5,
+    "dy": 14,
+    "width": 64,
+    "height": 127,
+    "pixelScale": 1,
+    "originalSampleSize": {
+      "width": 64,
+      "height": 128
+    },
+    "emptyBorderCrop": {
+      "left": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 1
+    },
+    "firstSourcePixel": {
+      "x": 5,
+      "y": 14
+    },
+    "padding": {
+      "left": 32,
+      "top": 0,
+      "right": 32,
+      "bottom": 1
+    }
+  },
+  "axis": [
+    "vertical",
+    "horizontal"
+  ],
+  "frame": 1024,
+  "openingFrame": 1024,
+  "source": {
+    "id": "vertical-1024",
+    "width": 1023,
+    "height": 2047,
+    "bounds": {
+      "left": 0,
+      "top": 0,
+      "right": 1023,
+      "bottom": 2047
+    },
+    "fieldWidth": 1023,
+    "fieldHeight": 2047,
+    "frame": 1024,
+    "openingFrame": 1024,
+    "representativeReason": "saved opening frame",
+    "engineRevision": "b7a92db0dbdec75eda1fbba4861049c5d8cdec88",
+    "engineSha256": "efbc9095150748c45e40fd4e0da26134eed3b104f6849fcbcdeef470c58a424f",
+    "sceneSha256": "77c3004749bd46c82bf2e31b45417b905a8254e4526e83776d4729123948d1c8",
+    "rgbaSha256": "0d8f3861d31279a5607d41e0a84f90bcd1cb19bb25198a7125bf459d6a6a3748",
+    "bitsSha256": "d7e862d1f35e38d25eb591b94328825cc2038982b620555280a52e5ddb80071f",
+    "seconds": 3.158,
+    "occupiedBounds": {
+      "left": 0,
+      "top": 0,
+      "right": 1022,
+      "bottom": 2046
+    }
+  },
+  "symmetryProof": {
+    "basis": "rendered occupied mask",
+    "congruent": {
+      "vertical": false,
+      "horizontal": false
+    },
+    "bitAxes": [],
+    "occupiedAxes": [
+      "vertical",
+      "horizontal"
+    ],
+    "rgba": {
+      "occupied": 6144,
+      "changes": 4440,
+      "vertical": {
+        "mismatchedPairs": 1403,
+        "activePairs": 3072
+      },
+      "horizontal": {
+        "mismatchedPairs": 1405,
+        "activePairs": 3040
+      }
+    },
+    "occupied": {
+      "occupied": 6144,
+      "changes": 248,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 3072
+      },
+      "horizontal": {
+        "mismatchedPairs": 0,
+        "activePairs": 3040
+      }
+    },
+    "bits": {
+      "occupied": 6144,
+      "changes": 4288,
+      "vertical": {
+        "mismatchedPairs": 979,
+        "activePairs": 3072
+      },
+      "horizontal": {
+        "mismatchedPairs": 992,
+        "activePairs": 3040
+      }
+    },
+    "original": {
+      "rgba": {
+        "vertical": {
+          "mismatchedPairs": 395524,
+          "pairs": 1046017
+        },
+        "horizontal": {
+          "mismatchedPairs": 440223,
+          "pairs": 1046529
+        }
+      },
+      "occupied": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 1046017
+        },
+        "horizontal": {
+          "mismatchedPairs": 2,
+          "pairs": 1046529
+        }
+      },
+      "bits": {
+        "vertical": {
+          "mismatchedPairs": 289599,
+          "pairs": 1046017
+        },
+        "horizontal": {
+          "mismatchedPairs": 378699,
+          "pairs": 1046529
+        }
+      }
+    },
+    "warning": null
+  },
+  "selection": {
+    "candidates": 256,
+    "eligible": 256,
+    "maxOccupied": 6144,
+    "maxChanges": 5809,
+    "minimumOccupiedFraction": 0.75,
+    "minimumChangeFraction": 0.2,
+    "preservedSourceAxes": [],
+    "ranking": "preserve congruence of exact source axes if present; exact bits first, otherwise exact occupied mask; minimum bit mismatch when available else occupied-mask mismatch; occupied mismatch; RGBA mismatch; maximum changes; maximum occupied"
+  },
+  "verification": {
+    "exactSourceSamples": 8128,
+    "pngRoundTripPixels": 16384,
+    "rgbaSha256": "5542379cc1303953c689935c87cd2a8a1d6a012d7337a8d70dbe1384d3e05e69",
+    "pngSha256": "2b2e9022036b8cc6f38ee5f801c0c1310f9d6609b9e47a52c5d9fb0cf40b6215",
+    "bytes": 2797
+  }
+}

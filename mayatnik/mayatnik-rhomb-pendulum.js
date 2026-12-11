@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.279 */
+/* Ромбовый Маятник v0.280 */
 (() => {
   "use strict";
 
@@ -326,10 +326,12 @@
   const pngButton = byId("romb-save-png");
   const pngStatus = byId("romb-png-status");
   const shareButton = byId("romb-share");
+  const waveShareButton = byId("romb-wave-share");
+  let sharingScene = false;
   const libraryShareButton = draftTwo ? byId("romb-library-share") : null;
   const shareStatus = byId("romb-share-status");
   const shareUrlInput = byId("romb-share-url");
-  let libraryShareFeedbackTimer;
+  let libraryShareFeedbackTimer, waveShareFeedbackTimer;
   const recordButton = byId("romb-record");
   const videoButton = byId("romb-record-video");
   const gifCountLabel = byId("romb-gif-count");
@@ -513,6 +515,7 @@
   let field, depth, frame, column, branches, routeWrap;
   let showFrameDifference = false, previousFrameBits, frameDifference, screenDifference, differenceAnchor = null;
   let fieldWave, wavePaintSource, wavePaintPass, waveApex, replayApexAfterWave = false;
+  let pendingAnimatrix = null;
   let apexWave = null, apexPaintInks, initialApexSeeds = null;
   let narrowPassField;
   let fieldResize;
@@ -1079,7 +1082,12 @@
         }
       });
       buttons.push(button);
-      group.append(button);
+      const row = document.createElement("div");
+      row.className = "romb-preset-row";
+      row.append(button);
+      const preview = window.MayatnikRhombPresetPreviews?.create(preset);
+      if (preview) row.append(preview);
+      group.append(row);
     }
     group.hidden = false;
   }
@@ -1269,6 +1277,7 @@
   }
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false} = {}) {
+    pendingAnimatrix = null;
     fieldWave?.close();
     previousFrameBits = frameDifference = null;
     differenceAnchor = null;
@@ -1320,6 +1329,7 @@
     fit(initialScale);
     fitCoin(keepScale ? coinView.scale : null);
     if (savedRun) {
+      pendingAnimatrix = fieldWave ? shared?.animatrix ?? null : null;
       syncTransport();
       syncEdgeButtons();
       announcePosition();
@@ -1328,6 +1338,7 @@
     }
     if (shared) {
       seek(shared.frame, shared.lap);
+      pendingAnimatrix = fieldWave ? shared.animatrix ?? null : null;
       return;
     }
     advanceFrame();
@@ -3181,8 +3192,11 @@
     checkpoints.set(frame, {...captureMotionState(), apexWave, bits: field.val.slice(), width: field.W, height: field.H});
   }
 
-  function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false) {
-    fieldWave?.close();
+  function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false, preserveWave = false) {
+    if (!preserveWave) {
+      pendingAnimatrix = null;
+      fieldWave?.close();
+    }
     sequenceSearch?.invalidate();
     if (!keepPlayback) stop();
     clearVertexFlash();
@@ -9353,11 +9367,13 @@
   }
 
   function captureShareScene() {
+    const animatrix = pendingAnimatrix ?? fieldWave?.captureState();
     return {
       version: legacyHorizontalEdges ? 1 : 2,
       settings: currentSettings(),
-      frame,
-      lap: cycle?.lap ?? 0,
+      frame: animatrix?.sourceFrame ?? frame,
+      lap: animatrix?.sourceLap ?? cycle?.lap ?? 0,
+      ...(animatrix ? {animatrix:{...animatrix}} : {}),
       routes: [routeChanges, verticalRouteChanges, reversalChanges, bounceChanges, insideBounceChanges].map(changes => [...changes]),
       cameras: [view, coinView].map(({x, y, scale}) => ({x, y, scale})),
       scrollTop: zen ? null : window.scrollY - fieldTopScrollSpace,
@@ -9373,7 +9389,7 @@
   function saveReloadScene() {
     try {
       const scene = captureShareScene();
-      scene.frame = seekTarget ?? scene.frame;
+      if (!scene.animatrix) scene.frame = seekTarget ?? scene.frame;
       if (pendingSharedView) {
         scene.cameras = pendingSharedView.cameras;
         scene.scrollTop = pendingSharedView.scrollTop;
@@ -9455,6 +9471,18 @@
         !Number.isSafeInteger(scene.frame) || scene.frame < 0 || scene.frame > maxFrame ||
         !Number.isSafeInteger(scene.lap) || scene.lap < 0 || !Array.isArray(scene.routes) || ![3, 4, 5].includes(scene.routes.length)) {
       throw Error("В ссылке нет корректных настроек Ромбового Маятника.");
+    }
+    if (scene.animatrix !== undefined) {
+      const wave = scene.animatrix;
+      const keys = ["algorithm", "mode", "sourceFrame", "sourceLap", "pass"];
+      if (!wave || typeof wave !== "object" || Array.isArray(wave) ||
+          Object.keys(wave).some(key => !keys.includes(key)) ||
+          wave.algorithm !== "codeWave" || !["mixed", "pure"].includes(wave.mode) ||
+          !Number.isSafeInteger(wave.sourceFrame) || wave.sourceFrame < 0 || wave.sourceFrame > maxFrame || wave.sourceFrame !== scene.frame ||
+          !Number.isSafeInteger(wave.sourceLap) || wave.sourceLap < 0 || wave.sourceLap !== scene.lap ||
+          !Number.isSafeInteger(wave.pass) || wave.pass < 0 || wave.pass > maxFrame) {
+        throw Error("В ссылке повреждены параметры Аниматрицы.");
+      }
     }
     scene.routes = scene.routes.map(entries => {
       if (!Array.isArray(entries) || entries.some(entry => !Array.isArray(entry) ||
@@ -9706,12 +9734,37 @@
     }
   }
 
+  function canShareScene() {
+    return !sharingScene && !fieldResize && !pendingAnimatrix &&
+      (!fieldWave?.values || (!fieldWave.suspended && fieldWave.target === null));
+  }
+
+  function syncShareControls() {
+    const disabled = !canShareScene();
+    for (const button of [shareButton, waveShareButton, statisticsShareButton, libraryShareButton]) {
+      if (!button) continue;
+      button.disabled = disabled;
+      button.setAttribute("aria-disabled", String(disabled));
+    }
+  }
+
   async function createShareLink(event) {
-    if (shareButton.disabled) return;
+    if (!canShareScene()) return;
     const fromStatistics = event?.currentTarget === statisticsShareButton;
     const fromLibraryShortcut = event?.currentTarget === libraryShareButton;
+    const fromWave = event?.currentTarget === waveShareButton;
     const report = (message, url = "", badge = "✓") => {
       showShareStatus(message, url);
+      if (fromWave) {
+        announcement.textContent = message;
+        const input = byId("romb-wave-share-url");
+        input.value = url;
+        input.hidden = !url;
+        const label = waveShareButton.lastElementChild;
+        label.textContent = badge;
+        clearTimeout(waveShareFeedbackTimer);
+        waveShareFeedbackTimer = setTimeout(() => { label.textContent = "Ссылка"; }, 2000);
+      }
       if (fromLibraryShortcut) {
         announcement.textContent = message;
         const label = libraryShareButton.lastElementChild;
@@ -9726,9 +9779,8 @@
       input.hidden = !url;
       byId("romb-info-frame").scrollTop = 0;
     };
-    shareButton.disabled = true;
-    if (statisticsShareButton) statisticsShareButton.disabled = true;
-    libraryShareButton?.setAttribute("aria-disabled", "true");
+    sharingScene = true;
+    syncShareControls();
     syncMirrors();
     try {
       const scene = captureShareScene();
@@ -9742,9 +9794,8 @@
     } catch (error) {
       report("Ссылка не создана · " + (error.message || String(error)), "", "!");
     } finally {
-      shareButton.disabled = false;
-      if (statisticsShareButton) statisticsShareButton.disabled = false;
-      libraryShareButton?.removeAttribute("aria-disabled");
+      sharingScene = false;
+      syncShareControls();
       syncMirrors();
     }
   }
@@ -10469,14 +10520,14 @@
     }
     const manualButton = byId("romb-adjacent-manual");
     if (manualButton) manualButton.disabled = !!wave || resizing || noMotion;
-    stepButton.disabled = wave ? (wave.target ?? wave.pass) >= maxFrame : resizing || noMotion || (hubFour ? seekTarget ?? frame : frame) === maxFrame;
-    backButton.disabled = wave ? (wave.target ?? wave.pass) === 0 : resizing || (seekTarget ?? frame) === 0;
+    stepButton.disabled = wave ? wave.suspended || (wave.target ?? wave.pass) >= maxFrame : resizing || noMotion || (hubFour ? seekTarget ?? frame : frame) === maxFrame;
+    backButton.disabled = wave ? wave.suspended || (wave.target ?? wave.pass) === 0 : resizing || (seekTarget ?? frame) === 0;
     const hubZen = document.documentElement.classList.contains("romb-hub-zen");
     for (const zone of root.querySelectorAll(".romb-frame-zone, .romb-brand-label")) {
       const blocked = zone.dataset.direction === "back" ? backButton.disabled : stepButton.disabled;
       zone.disabled = blocked || (hubZen && zone.classList.contains("romb-brand-label"));
     }
-    play.disabled = wave ? !moving && wave.pass >= maxFrame : resizing || noMotion || (!moving && frame === (hubFour && playDirection < 0 ? 0 : maxFrame));
+    play.disabled = wave ? wave.suspended || (!moving && wave.pass >= maxFrame) : resizing || noMotion || (!moving && frame === (hubFour && playDirection < 0 ? 0 : maxFrame));
     for (const button of fieldActionButtons) {
       const source = fieldActionSources[button.dataset.rombFieldAction];
       button.setAttribute("aria-disabled", String(source.disabled));
@@ -10485,7 +10536,7 @@
         button.setAttribute("aria-label", moving ? "Пауза" : "Пуск");
       }
     }
-    frameSlider.disabled = resizing;
+    frameSlider.disabled = resizing || !!wave?.suspended;
     for (const [direction, button] of hubPlayButtons) {
       const active = playing && playDirection === direction;
       const glyph = active ? "Ⅱ" : direction < 0 ? "◀" : "▶";
@@ -10497,6 +10548,7 @@
         button.setAttribute("aria-pressed", String(active));
       }
     }
+    syncShareControls();
     syncMirrors();
   }
 
@@ -10551,9 +10603,28 @@
     input.addEventListener("click", pause, true);
   }
 
+  function restorePendingAnimatrix() {
+    if (!pendingAnimatrix || pending || seekTarget !== null || fieldResize || !fieldWave) return false;
+    const state = pendingAnimatrix;
+    pendingAnimatrix = null;
+    if (state.sourceFrame !== frame || state.sourceLap !== (cycle?.lap ?? 0)) {
+      // A cancelled source seek cannot commit a wave for a different source frame.
+      fieldWave.close();
+      return false;
+    }
+    const result = fieldWave.restore(state);
+    if (typeof result === "string") {
+      fieldWave.close();
+      showShareStatus("Аниматрица не восстановлена · " + result);
+      return false;
+    }
+    return true;
+  }
+
   function tick(now) {
     frameRequest = 0;
-    if (fieldWave?.values) {
+    restorePendingAnimatrix();
+    if (fieldWave?.values && !fieldWave.suspended) {
       if (fieldWave.advance(now, delay, stepCount())) {
         syncTransport();
         dirty = true;
@@ -10639,10 +10710,14 @@
         nextPaintAt = now + 80;
       }
     }
+    if (restorePendingAnimatrix()) {
+      schedule();
+      return;
+    }
     const preparingHubScene = resumeHubScene && seekTarget !== null;
     const waitingForStep = pending && (playing || finishStepBeforePainting || manualAdjacentBase !== null);
     // The picker commits on release; an open panel must not defer that repaint.
-    const shouldPaint = !fieldResize && dirty && !preparingHubScene && !waitingForStep;
+    const shouldPaint = !fieldResize && !pendingAnimatrix && dirty && !preparingHubScene && !waitingForStep;
     if (shouldPaint) {
       dirty = false;
       paint();
@@ -12353,6 +12428,7 @@
   }
   pngButton.addEventListener("click", () => saveFramePng());
   shareButton.addEventListener("click", createShareLink);
+  waveShareButton?.addEventListener("click", createShareLink);
   gifCropButton.addEventListener("click", () => toggleGifCrop(view, canvas));
   gifCropLockButton.addEventListener("click", () => toggleGifCropLock(view, canvas));
   recordButton?.addEventListener("click", () => toggleRecording());
@@ -14216,6 +14292,15 @@
     const frameSliderLabel = frameSlider.getAttribute("aria-label");
     fieldWave = window.MayatnikRhombAnimatrix?.mount(root, {
       limit: maxFrame,
+      position: () => ({frame, lap:cycle?.lap ?? 0}),
+      seekSource(destination) {
+        if (!fieldWave?.values || fieldWave.suspended || pending || fieldResize || recording || liveRecorder?.active) return;
+        const state = fieldWave.suspend();
+        const lap = cycle && destination >= cycle.start ? cycle.lap : 0;
+        seek(destination, lap, false, true);
+        pendingAnimatrix = {...state, sourceFrame:destination, sourceLap:lap};
+        redraw();
+      },
       capture() {
         if (!field || fieldResize || pending || seekTarget !== null || recording || liveRecorder?.active) {
           return "Дождитесь завершения перехода, изменения поля или записи.";
@@ -14241,6 +14326,10 @@
             frozen.add(control);
           }
         } else {
+          if (pendingAnimatrix) {
+            pendingAnimatrix = null;
+            stop();
+          }
           for (const control of frozen) control.inert = false;
           frozen.clear();
           waveApex = wavePaintSource = patternMarks = null;

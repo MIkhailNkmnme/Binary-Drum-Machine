@@ -1,3 +1,4 @@
+/* Ромбовая Аниматрица v0.005 */
 (() => {
   "use strict";
 
@@ -121,15 +122,25 @@
   function mountFieldWave(root, host) {
     const get = name => root.querySelector(`#romb-wave-${name}`);
     const starts = [...root.querySelectorAll("[data-romb-wave-start]")];
-    const returnButton = get("close");
+    const returnButton = get("close"), shareButton = get("share"), shareUrl = get("share-url");
     const status = get("status");
+    const sourceControls = get("source-controls"), sourceInput = get("source-frame");
+    const sourceBack = get("source-back"), sourceNext = get("source-next");
+    let sourceFrame = 0, sourceLap = 0, suspended = false;
     let field, source, values, mode, firstCell, firstRow, endRow, pass, zeroes, nextAt;
     let running = false, target = null;
 
     function render() {
       const period = 2 ** Math.ceil(Math.log2(Math.max(1, field.H - firstRow)));
       const suffix = zeroes ? `нулей ${zeroes}` : `период ${period}`;
-      status.textContent = `Проход ${pass} · ${suffix}`;
+      status.textContent = `Кадр источника ${sourceFrame} · проход ${pass} · ${suffix}`;
+      sourceControls.hidden = !values;
+      const busy = suspended || target !== null;
+      sourceInput.value = String(sourceFrame);
+      sourceInput.disabled = busy;
+      sourceBack.disabled = busy || sourceFrame === 0;
+      sourceNext.disabled = busy || sourceFrame === host.limit;
+      for (const button of starts) button.disabled = suspended;
     }
 
     function rewind() {
@@ -179,6 +190,7 @@
     }
 
     function seek(destination) {
+      if (suspended) return;
       running = false;
       if (destination < pass) rewind();
       target = destination === pass ? null : destination;
@@ -187,6 +199,7 @@
     }
 
     function togglePlayback() {
+      if (suspended) return;
       if (running || target !== null) {
         running = false;
         target = null;
@@ -194,6 +207,7 @@
         running = true;
         nextAt = 0;
       }
+      render();
       host.refresh();
     }
 
@@ -220,40 +234,79 @@
       target = null;
       const previous = starts.find(button => button.dataset.rombWaveStart === mode);
       values = field = source = mode = null;
-      returnButton.hidden = status.hidden = true;
+      suspended = false;
+      sourceControls.hidden = true;
+      for (const button of starts) button.disabled = false;
+      returnButton.hidden = shareButton.hidden = shareUrl.hidden = status.hidden = true;
       for (const button of starts) button.setAttribute("aria-pressed", "false");
       host.setActive(false);
       host.refresh();
       if (restoreFocus) previous?.focus({preventScroll: true});
     }
 
-    for (const button of starts) button.addEventListener("click", () => {
+    function captureState() {
+      return values ? {algorithm:"codeWave", mode, sourceFrame, sourceLap, pass:target ?? pass} : null;
+    }
+
+    function suspend() {
+      const state = captureState();
+      running = false;
+      target = null;
+      suspended = true;
+      render();
+      return state;
+    }
+
+    function restore(state) {
       const captured = host.capture();
       if (typeof captured === "string") {
         status.hidden = false;
         status.textContent = captured;
-        return;
+        return captured;
       }
       running = false;
       target = null;
+      suspended = false;
       field = captured;
       if (values?.length !== field.val.length) values = new Int8Array(field.val.length);
-      mode = button.dataset.rombWaveStart;
-      for (const item of starts) item.setAttribute("aria-pressed", String(item === button));
-      returnButton.hidden = status.hidden = false;
+      mode = state.mode;
+      sourceFrame = state.sourceFrame;
+      sourceLap = state.sourceLap;
+      for (const item of starts) item.setAttribute("aria-pressed", String(item.dataset.rombWaveStart === mode));
+      returnButton.hidden = shareButton.hidden = status.hidden = false;
+      shareUrl.hidden = true;
       host.setActive(true);
       rewind();
+      // Replay the selected operation through the existing bounded animation-frame seek.
+      seek(state.pass);
+      return true;
+    }
+
+    function changeSource(destination) {
+      if (!values || suspended || target !== null || !Number.isSafeInteger(destination) || destination < 0 || destination > host.limit) return;
+      host.seekSource(destination);
+    }
+    sourceBack.addEventListener("click", () => changeSource(sourceFrame - 1));
+    sourceNext.addEventListener("click", () => changeSource(sourceFrame + 1));
+    sourceInput.max = String(host.limit);
+    sourceInput.addEventListener("change", () => {
+      changeSource(sourceInput.valueAsNumber);
       render();
-      host.refresh();
+    });
+    for (const button of starts) button.addEventListener("click", () => {
+      if (suspended) return;
+      const position = host.position();
+      restore({mode:button.dataset.rombWaveStart, pass:0, sourceFrame:position.frame, sourceLap:position.lap});
     });
     returnButton.addEventListener("click", () => close(true));
-    window.addEventListener("pagehide", () => { running = false; target = null; });
+    window.addEventListener("pagehide", () => { running = false; });
     return {
       get values() { return values; }, get pass() { return pass; }, get target() { return target; },
       get source() { return source; }, get firstCell() { return firstCell; },
       get firstRow() { return firstRow; }, get endRow() { return endRow; },
-      get moving() { return running || target !== null; },
-      seek, togglePlayback, advance, close
+      get moving() { return running || target !== null || suspended; },
+      get suspended() { return suspended; },
+      captureState, suspend, restore, seek, togglePlayback, advance, close
     };
   }
 })();

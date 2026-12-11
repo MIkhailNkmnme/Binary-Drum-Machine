@@ -1,0 +1,174 @@
+{
+  "id": "axes-film-64",
+  "file": "axes-film-64.png",
+  "size": {
+    "width": 128,
+    "height": 128
+  },
+  "phase": {
+    "factor": 1,
+    "dx": 0,
+    "dy": 0,
+    "width": 63,
+    "height": 63,
+    "pixelScale": 1,
+    "originalSampleSize": {
+      "width": 127,
+      "height": 63
+    },
+    "emptyBorderCrop": {
+      "left": 32,
+      "top": 0,
+      "right": 32,
+      "bottom": 0
+    },
+    "firstSourcePixel": {
+      "x": 32,
+      "y": 0
+    },
+    "padding": {
+      "left": 32,
+      "top": 32,
+      "right": 33,
+      "bottom": 33
+    }
+  },
+  "axis": [
+    "vertical",
+    "horizontal"
+  ],
+  "frame": 1,
+  "openingFrame": 0,
+  "source": {
+    "id": "axes-film-64",
+    "width": 127,
+    "height": 63,
+    "bounds": {
+      "left": 0,
+      "top": 0,
+      "right": 127,
+      "bottom": 63
+    },
+    "fieldWidth": 127,
+    "fieldHeight": 63,
+    "frame": 1,
+    "openingFrame": 0,
+    "representativeReason": "nonempty representative after empty opening frame",
+    "engineRevision": "b7a92db0dbdec75eda1fbba4861049c5d8cdec88",
+    "engineSha256": "efbc9095150748c45e40fd4e0da26134eed3b104f6849fcbcdeef470c58a424f",
+    "sceneSha256": "c22d47251796e7ba33c6d5120b03138025a765cc672283622f3435d1abc96d3e",
+    "rgbaSha256": "d3a32c22fe94251a4c40107515fbb76e07e3adab6439ee955e97604061064518",
+    "bitsSha256": "5214e84c5a16845ae3750ddda8bb584605e325c1fa027507d6ea3d0e3ae08eae",
+    "seconds": 0.638,
+    "occupiedBounds": {
+      "left": 32,
+      "top": 0,
+      "right": 94,
+      "bottom": 62
+    }
+  },
+  "symmetryProof": {
+    "basis": "source bits",
+    "congruent": {
+      "vertical": true,
+      "horizontal": true
+    },
+    "bitAxes": [
+      "vertical",
+      "horizontal"
+    ],
+    "occupiedAxes": [
+      "vertical",
+      "horizontal"
+    ],
+    "rgba": {
+      "occupied": 1024,
+      "changes": 4092,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 496
+      },
+      "horizontal": {
+        "mismatchedPairs": 0,
+        "activePairs": 496
+      }
+    },
+    "occupied": {
+      "occupied": 1024,
+      "changes": 4092,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 496
+      },
+      "horizontal": {
+        "mismatchedPairs": 0,
+        "activePairs": 496
+      }
+    },
+    "bits": {
+      "occupied": 1024,
+      "changes": 4092,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 496
+      },
+      "horizontal": {
+        "mismatchedPairs": 0,
+        "activePairs": 496
+      }
+    },
+    "original": {
+      "rgba": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 1953
+        },
+        "horizontal": {
+          "mismatchedPairs": 0,
+          "pairs": 1953
+        }
+      },
+      "occupied": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 1953
+        },
+        "horizontal": {
+          "mismatchedPairs": 0,
+          "pairs": 1953
+        }
+      },
+      "bits": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 1953
+        },
+        "horizontal": {
+          "mismatchedPairs": 0,
+          "pairs": 1953
+        }
+      }
+    },
+    "warning": null
+  },
+  "selection": {
+    "candidates": 1,
+    "eligible": 1,
+    "maxOccupied": 1024,
+    "maxChanges": 4092,
+    "minimumOccupiedFraction": 0.75,
+    "minimumChangeFraction": 0.2,
+    "preservedSourceAxes": [
+      "vertical",
+      "horizontal"
+    ],
+    "ranking": "preserve congruence of exact source axes if present; exact bits first, otherwise exact occupied mask; minimum bit mismatch when available else occupied-mask mismatch; occupied mismatch; RGBA mismatch; maximum changes; maximum occupied"
+  },
+  "verification": {
+    "exactSourceSamples": 3969,
+    "pngRoundTripPixels": 16384,
+    "rgbaSha256": "a5e3f35c63501389cec76cd8fa4bf5656cf870514858a7e49cf0a91c31ade30c",
+    "pngSha256": "e978a14b57f466b7b30e3795e861beb7410d3d4da24929ad9609d274c8180a49",
+    "bytes": 617
+  }
+}
