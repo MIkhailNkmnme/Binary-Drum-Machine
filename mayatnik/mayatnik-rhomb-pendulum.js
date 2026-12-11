@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.284 */
+/* Ромбовый Маятник v0.285 */
 (() => {
   "use strict";
 
@@ -4197,6 +4197,8 @@
       const raster = fieldRaster(x + (tile.left - tile.sourceLeft) * scale,
         y + (tile.top - tile.sourceTop) * scale, scale, bounds);
       paintFieldColors(raster, scale, width, height, marks, scratch.words, scratch.samples);
+      if (activeWaveBlock) paintScopedStrobe(raster, x + (tile.left - tile.sourceLeft) * scale,
+        y + (tile.top - tile.sourceTop) * scale, scale, width, height, marks, scratch.words);
       if ((showBitDigits || showBitCenters) && !(showContourFill && contourFillOnly) && scale >= digitMinScale) {
         paintFieldBitMarks(raster, scale, {width, height, data:new Uint8ClampedArray(scratch.words.buffer)});
       }
@@ -4378,7 +4380,14 @@
     const {bits, width, height, dx, dy} = difference;
     const x = col - dx, y = row - dy;
     const before = x >= 0 && x < width && y >= 0 && y < height ? bits[y * width + x] : -1;
-    output[index] = differenceInks[3 * (before + 1) + bit + 1];
+    // Animatrix's difference is a display layer too. Swap only written bits,
+    // retaining -1 (empty) in both operands; never modify either source array.
+    const invertBits = activeWaveBlock && strobeRendering && strobeBits;
+    const shownBefore = invertBits && before >= 0 ? before ^ 1 : before;
+    const shownBit = invertBits && bit >= 0 ? bit ^ 1 : bit;
+    let ink = differenceInks[3 * (shownBefore + 1) + shownBit + 1];
+    if (activeWaveBlock && strobeRendering && strobePaint && (ink >>> 24)) ink = (ink ^ 0x00ffffff) >>> 0;
+    output[index] = ink;
     if (paintBitTarget?.output === output) paintBitTarget.bits[index] = bit;
   }
 
@@ -5475,7 +5484,9 @@
   // Strobe applies only to screen rasters; exporters use the original palette.
   function paint() {
     beginStrobeFrame(performance.now());
-    screenDifference = currentFrameDifference();
+    // Each committed wave block installs its own previous-pass comparison.
+    // The dormant native Pendulum difference must not suppress the N rasters.
+    screenDifference = fieldWave?.values ? null : currentFrameDifference();
     strobeRendering = !screenDifference && strobeActive() && strobe.inverted;
     screenHoleFocus = options.colorHoleCounts ? holeColorFocus : null;
     try {
@@ -6250,7 +6261,7 @@
         } else {
           const raster = fieldRaster(gx, gy, scale, part.bounds);
           paintFieldColors(raster, scale, width, h, marks, pixels, samples);
-          paintScopedStrobe(raster, raster.x, raster.y, scale, width, h, marks, pixels);
+          paintScopedStrobe(raster, gx, gy, scale, width, h, marks, pixels);
           if (!(showContourFill && contourFillOnly) && (showBitDigits || showBitCenters) && scale >= digitMinScale) {
             paintFieldBitMarks(raster, scale, {width, height:h, focusMask:holeFocusMasks.get(pixels),
               data:new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.byteLength)});
@@ -7000,7 +7011,7 @@
   }
 
   function paintScopedStrobe(raster, x, y, scale, width, height, marks, target = words) {
-    if (screenDifference?.field === field || !strobeFrameApplies()) return;
+    if ((!activeWaveBlock && screenDifference?.field === field) || !strobeFrameApplies()) return;
     const polygons = projectedStrobePolygons(strobeScope, x, y, scale);
     if (!polygons.length) return;
     const edge = (position, size) => clamp(Math.ceil(position - 0.5), 0, size);
@@ -7032,7 +7043,12 @@
 
   function beginStrobeFrame(now) {
     if (!strobeAuto || !strobeActive()) return;
-    const key = fieldWave?.values ? "wave/" + fieldWave.revision : frame + "/" + (cycle?.lap || 0);
+    const ready = fieldWave?.values ? fieldWave.captureReadyState() : null;
+    if (fieldWave?.values && !ready) return;
+    // A recolor/rebuild can change revision without displaying a new position.
+    // Pending targets and the selected controller do not count as a new frame.
+    const key = ready ? "wave/" + ready.mode + "/" + ready.pass + "/" +
+      ready.sources.map(source => source.frame + ":" + source.lap).join(",") : frame + "/" + (cycle?.lap || 0);
     if (key === strobe.frame) return;
     // Count displayed frames only: seeking/reconstruction does not emit flashes.
     // Complete the previous frame's fractional quota even if it rendered early.
@@ -14810,6 +14826,7 @@
     }
 
     strobeManualButton = button("ϟ", "Вручную сменить фазу выбранных каналов стробоскопа", () => {
+      if (fieldWave?.values && !strobeBits && !strobePaint) strobeBits = true;
       if (strobeBits || strobePaint) setMode(false, !(strobeAuto ? strobe.inverted : strobe.manual));
     });
     strobeAutoButton = button("Авто", "Включить или выключить автоматический стробоскоп", () => {
