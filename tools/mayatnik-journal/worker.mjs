@@ -46,6 +46,12 @@ async function prepareMediaScene(media, text) {
 }
 
 export class UploadWindow extends DurableObject {
+  async validatePng(bytes) {
+    if (!(bytes instanceof Uint8Array) || bytes.byteLength > MAX_BYTES) return null;
+    // Keep the full CRC/raster checks within the existing Durable Object CPU budget.
+    const png = await readPng(bytes);
+    return png ? {width:png.width, height:png.height, bytes:new Uint8Array(await png.blob.arrayBuffer())} : null;
+  }
   async reserve() {
     return this.ctx.storage.transaction(async tx => {
       const now = Date.now();
@@ -219,7 +225,8 @@ export default {
         }
         summary64 = encodeSummary(summary);
       }
-      const png = await readPng(new Uint8Array(await image.arrayBuffer()));
+      const validator = env.LIMITS.get(env.LIMITS.idFromName(request.headers.get('CF-Connecting-IP')));
+      const png = await validator.validatePng(new Uint8Array(await image.arrayBuffer()));
       if (!png) return reply({error:'Нужен корректный PNG из Маятника до 32 Мпикс.'}, 400);
       const sceneMeta = summary64 ? {summary64} : {};
       if (code) {
@@ -227,7 +234,7 @@ export default {
         await storeScene(env.MEDIA,code,sceneMeta.scene);
       }
       // Lexicographic R2 listing returns the most recent images first.
-      const saved = await env.MEDIA.put(key, png.blob, {onlyIf:new Headers({'If-None-Match':'*'}), httpMetadata:{contentType:'image/png'}, customMetadata:{
+      const saved = await env.MEDIA.put(key, png.bytes, {onlyIf:new Headers({'If-None-Match':'*'}), httpMetadata:{contentType:'image/png'}, customMetadata:{
         frame, width:String(png.width), height:String(png.height), ...sceneMeta
       }});
       return reply({url:url.origin + '/' + key}, saved ? 201 : 200);

@@ -39,12 +39,16 @@ def multipart(image, summary):
 
 def verify_remote(record):
     path = '/from-mayatnik/' + record['ticket']
-    try:
-        blob = request(path)
-    except HTTPError as error:
-        if error.code == 404:
-            return False
-        raise
+    for attempt in range(6):
+        try:
+            blob = request(path + '?verify=' + record['sha256'])
+            break
+        except HTTPError as error:
+            if error.code != 404:
+                raise
+            if attempt == 5:
+                return False
+            time.sleep(3)
     if hashlib.sha256(blob).hexdigest() != record['sha256'] or len(blob) != record['bytes']:
         raise ValueError('Public PNG differs: ' + record['file'])
     record.update(verified=True, url=HOST + path, verifiedAt=datetime.now(timezone.utc).isoformat())
@@ -95,6 +99,7 @@ def main(directory):
                 print(json.dumps({'published': item['index'], 'total': 100, 'url': record['url']}, ensure_ascii=True), flush=True)
                 break
             except HTTPError as error:
+                print(json.dumps({'index': item['index'], 'attempt': attempt + 1, 'httpStatus': error.code}), flush=True)
                 if error.code == 429:
                     delay = max(7, int(error.headers.get('Retry-After', '60')))
                     print(json.dumps({'rateLimitWait': delay}), flush=True)
@@ -106,7 +111,8 @@ def main(directory):
                     time.sleep(7)
                 else:
                     raise
-            except (URLError, TimeoutError):
+            except (URLError, TimeoutError) as error:
+                print(json.dumps({'index': item['index'], 'attempt': attempt + 1, 'transportError': type(error).__name__}), flush=True)
                 if verify_remote(record):
                     save(proof)
                     break
