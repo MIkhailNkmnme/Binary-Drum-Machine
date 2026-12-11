@@ -11,7 +11,8 @@
   "browser": "3",
   "tab": "1504954078",
   "keepTabOpenUntilUploadCompletes": true,
-  "observedUploadPercent": 4,
-  "observedRemainingMinutes": 31,
-  "studioConfirmation": "Когда обработка видео завершится, оно будет опубликовано. Для него будет установлен открытый доступ. Не закрывайте вкладку браузера, пока загрузка не закончится."
+  "observedUploadPercent": 69,
+  "observedRemainingMinutes": 12,
+  "studioConfirmation": "Когда обработка видео завершится, оно будет опубликовано. Для него будет установлен открытый доступ. Не закрывайте вкладку браузера, пока загрузка не закончится.",
+  "observedAtUtc": "2026-12-11T17:23:52.5499576Z"
 }

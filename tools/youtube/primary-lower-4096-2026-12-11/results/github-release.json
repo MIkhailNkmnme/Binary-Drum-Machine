@@ -1,0 +1,216 @@
+{
+  "version": 1,
+  "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/primary-lower-4096-2026-12-11",
+  "assets": [
+    {
+      "version": 1,
+      "verifiedAt": "2026-12-11T17:22:38.741503+00:00",
+      "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/primary-lower-4096-2026-12-11",
+      "name": "primary-lower-1-4096-600s-4k-rgb.mov",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/primary-lower-4096-2026-12-11/primary-lower-1-4096-600s-4k-rgb.mov",
+      "bytes": 1498914033,
+      "sha256": "7845c577d1e723215da05e52f5c75e43b7b56b3bfcfe45c4eac2f76a47c00168",
+      "verified": true,
+      "frames": 4096,
+      "fps": "512/75",
+      "durationSeconds": 600,
+      "width": 4096,
+      "height": 2160,
+      "audio": false,
+      "nativeRgbaHashesMatched": 4096,
+      "packetTimestampsChecked": 4096,
+      "sourceProofSha256": "c8ad7a4e0bcfbf369e2075f8174d092e4f8bd7c630246eeb65ae6a6a0e67ec99",
+      "publicVerification": {
+        "method": "4 parallel HTTP ranges; strict status206/Content-Range; ordered SHA-256 of every byte",
+        "bytes": 1498914033,
+        "sha256": "7845c577d1e723215da05e52f5c75e43b7b56b3bfcfe45c4eac2f76a47c00168",
+        "ranges": [
+          {
+            "index": 0,
+            "start": 0,
+            "end": 67108863,
+            "bytes": 67108864,
+            "sha256": "40e2eec1cefba480d6924e58c5c6c015836f9a70b601918eee9032658b408823",
+            "status": 206
+          },
+          {
+            "index": 1,
+            "start": 67108864,
+            "end": 134217727,
+            "bytes": 67108864,
+            "sha256": "49a80248196f202067e844126d843e274352a0cabf67caa9fb566af7c082ff34",
+            "status": 206
+          },
+          {
+            "index": 2,
+            "start": 134217728,
+            "end": 201326591,
+            "bytes": 67108864,
+            "sha256": "97f5690a9d62e19bfae2181e83d33406047f924345606b5ab8f0da7a6a3f7615",
+            "status": 206
+          },
+          {
+            "index": 3,
+            "start": 201326592,
+            "end": 268435455,
+            "bytes": 67108864,
+            "sha256": "5f8020d3137eac0826219a1f0e0ab6b74e6164b8f4eebb5e653655724c54f9b6",
+            "status": 206
+          },
+          {
+            "index": 4,
+            "start": 268435456,
+            "end": 335544319,
+            "bytes": 67108864,
+            "sha256": "02e5bad77cbcabc73e3e899a26979a6500622aa20ee1d030a445c8bb75d853c5",
+            "status": 206
+          },
+          {
+            "index": 5,
+            "start": 335544320,
+            "end": 402653183,
+            "bytes": 67108864,
+            "sha256": "f7fd0ede3a1b18db6e5c3a6595affe527200399cc6a229c1b7f3443f199e02ae",
+            "status": 206
+          },
+          {
+            "index": 6,
+            "start": 402653184,
+            "end": 469762047,
+            "bytes": 67108864,
+            "sha256": "688c9aa3b34ee1e25c9c64f3205d7b553bf298a803cc46d8bde1d28b12acf3af",
+            "status": 206
+          },
+          {
+            "index": 7,
+            "start": 469762048,
+            "end": 536870911,
+            "bytes": 67108864,
+            "sha256": "505690ac6143c0f834886e289727a42bc983428d3bb202ed022eb459f953da42",
+            "status": 206
+          },
+          {
+            "index": 8,
+            "start": 536870912,
+            "end": 603979775,
+            "bytes": 67108864,
+            "sha256": "83b6d8d0df125e61ec6e388dd9f5183004507697ae74b7c9e1148ee3141580ca",
+            "status": 206
+          },
+          {
+            "index": 9,
+            "start": 603979776,
+            "end": 671088639,
+            "bytes": 67108864,
+            "sha256": "0b8e7d79befcb2689ca9485d18f37c24310c4dc43b6ba830ea03f5ebd5d8a992",
+            "status": 206
+          },
+          {
+            "index": 10,
+            "start": 671088640,
+            "end": 738197503,
+            "bytes": 67108864,
+            "sha256": "d39888be39b33843a15471676efea580a3058f5b5ce140d8270b3d8e80c34bb4",
+            "status": 206
+          },
+          {
+            "index": 11,
+            "start": 738197504,
+            "end": 805306367,
+            "bytes": 67108864,
+            "sha256": "99d1651968091841eedf15cec47c9d7d5ff05c52316275c30cc0853b5e39eebd",
+            "status": 206
+          },
+          {
+            "index": 12,
+            "start": 805306368,
+            "end": 872415231,
+            "bytes": 67108864,
+            "sha256": "0d8c5bfcf74dec33dc796684829e61324ee17182c2f5d4bab9cedce08c8e858d",
+            "status": 206
+          },
+          {
+            "index": 13,
+            "start": 872415232,
+            "end": 939524095,
+            "bytes": 67108864,
+            "sha256": "d2360528b623744a190e239850408ed1dd2e6b0a72df3767d96d6c433a79ea80",
+            "status": 206
+          },
+          {
+            "index": 14,
+            "start": 939524096,
+            "end": 1006632959,
+            "bytes": 67108864,
+            "sha256": "2345354d72803d20e97f08d30c6b751f4e9a6d2dd8069f3249740883d75ab8b4",
+            "status": 206
+          },
+          {
+            "index": 15,
+            "start": 1006632960,
+            "end": 1073741823,
+            "bytes": 67108864,
+            "sha256": "45c4d09e66a33282b7aa70a5f821bec91a1183faba46a520ae7b5b87a79de191",
+            "status": 206
+          },
+          {
+            "index": 16,
+            "start": 1073741824,
+            "end": 1140850687,
+            "bytes": 67108864,
+            "sha256": "49823a57c81891799c3f5669ae0696abb2b335e6981500fbc24ec14a03905a83",
+            "status": 206
+          },
+          {
+            "index": 17,
+            "start": 1140850688,
+            "end": 1207959551,
+            "bytes": 67108864,
+            "sha256": "46a55c7549d7125d6ca5e13466d3211f50d115c8bcbb35babd42be69ade2b8df",
+            "status": 206
+          },
+          {
+            "index": 18,
+            "start": 1207959552,
+            "end": 1275068415,
+            "bytes": 67108864,
+            "sha256": "5e3af93007062fc79fa8ee7be7c31fc04ffcb191ed700a1fc517d1048a75871a",
+            "status": 206
+          },
+          {
+            "index": 19,
+            "start": 1275068416,
+            "end": 1342177279,
+            "bytes": 67108864,
+            "sha256": "f2511756ace25a557a40f5ac751f43cc56985941cad9c3f140a4750792e7e97a",
+            "status": 206
+          },
+          {
+            "index": 20,
+            "start": 1342177280,
+            "end": 1409286143,
+            "bytes": 67108864,
+            "sha256": "1b2cf1bac6c2eb1beef8a78ef2277c1f76c383570d401966ce0e0b0b8480faf3",
+            "status": 206
+          },
+          {
+            "index": 21,
+            "start": 1409286144,
+            "end": 1476395007,
+            "bytes": 67108864,
+            "sha256": "cb1ba1b4c21b9091dd4b96bd4027a6710c489062c5bc1458f2744709998c2730",
+            "status": 206
+          },
+          {
+            "index": 22,
+            "start": 1476395008,
+            "end": 1498914032,
+            "bytes": 22519025,
+            "sha256": "3abc353ba9e3e5f8e4897ad1c684108c8949fcad5be31d6720e63c60fe13090f",
+            "status": 206
+          }
+        ]
+      }
+    }
+  ]
+}
