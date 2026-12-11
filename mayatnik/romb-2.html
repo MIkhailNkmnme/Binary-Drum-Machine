@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.404</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.405</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -58,7 +58,8 @@
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=404"></script>
+  <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=405"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1129,12 +1130,20 @@
       display:grid; grid-template-columns:max-content; width:max-content; min-width:100%;
       justify-content:center; gap:6px; margin:0; padding-bottom:8px;
     }
-    .romb-half-phases #romb-phase-list.romb-half-phase-grid { position:relative; grid-template-columns:repeat(2,max-content); padding-bottom:0; }
+    .romb-half-phases #romb-phase-list.romb-half-phase-grid { position:relative; grid-template-columns:repeat(var(--romb-grid-columns,2),max-content); padding-bottom:0; }
     .romb-half-phases #romb-phase-list.romb-half-phase-grid::after {
       content:""; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
       width:4px; height:4px; border-radius:50%; background:var(--cyan); pointer-events:none;
     }
     .romb-half-phases #romb-phase-list canvas { display:block; max-width:none; max-height:none; image-rendering:pixelated; }
+    #romb-phase-previews { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:10px auto; max-width:1050px; }
+    #romb-phase-previews[hidden], #romb-phase-depth[hidden], #romb-lower-left-turn[hidden] { display:none!important; }
+    #romb-phase-depth { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px; margin:8px auto; }
+    #romb-phase-depth output { font-variant-numeric:tabular-nums; }
+    #romb-phase-previews figure { min-width:0; text-align:center; }
+    #romb-phase-previews figcaption { margin-bottom:3px; }
+    #romb-phase-previews output { display:block; font-variant-numeric:tabular-nums; }
+    #romb-phase-previews canvas { display:block; margin:auto; max-width:100%; height:auto; image-rendering:pixelated; }
     .romb-free-phase-controls { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; margin-block:4px; }
     #romb-phase-cycle-controls, #romb-phase-order { display:grid; gap:2px; width:var(--gz-w); }
     :is(#romb-phase-cycle-controls, #romb-phase-order)[hidden] { display:none!important; }
@@ -2564,7 +2573,7 @@
     </header>
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
-        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.404</small></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.405</small></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -3329,6 +3338,9 @@
           title="Построить сужение по XOR от левого края предыдущего ряда. Переключение начинает построение с первого кадра.">
           <span class="gz-nm">Низъ · зерк.</span>
         </button>
+        <button type="button" class="gz-hx" id="romb-lower-left-turn" aria-pressed="false" hidden aria-controls="romb-field"
+          title="Развернуть левую половину средней строки от оси вниз и строить XOR влево. Справа сохраняется обычное построение."
+          aria-label="Плоский разворот нижнего левого полутреугольника"><span class="gz-nm">Разворот влево</span></button>
         <button type="button" class="gz-hx" id="romb-reflected-lower-inverse" data-user-label aria-pressed="false" hidden
           aria-controls="romb-board" aria-label="Зеркальное построение нижнего треугольника с инверсией"
           title="Построить зеркальный низ и поменять в его сужающихся рядах нули и единицы местами.">
@@ -3922,6 +3934,19 @@
                 <canvas role="img" aria-label="Результат побитового наложения четырёх фаз"></canvas>
               </div>
             </div>
+          </div>
+          <div id="romb-phase-depth" role="group" aria-label="Вложенность фаз" hidden>
+            <button type="button" class="gz-hx" id="romb-phase-double" aria-controls="romb-phase-list romb-phase-previews"
+              title="Удвоить вложенность. Разделить каждую фазу ещё на четыре"><span class="gz-nm">Удвоить вложенность</span></button>
+            <button type="button" class="gz-hx" id="romb-phase-shallower" aria-controls="romb-phase-list romb-phase-previews"
+              title="Вернуться на предыдущий уровень вложенности"><span class="gz-nm">На уровень выше</span></button>
+            <output id="romb-phase-depth-label" aria-live="polite"></output>
+          </div>
+          <div id="romb-phase-previews" role="group" aria-label="Анимации выбранного уровня вложенности" hidden>
+            <figure><figcaption>Текущий кадр<output aria-live="off"></output></figcaption>
+              <canvas role="img" aria-label="Фазы выбранного кадра по кругу"></canvas></figure>
+            <figure><figcaption>Последовательность кадров<output aria-live="off"></output></figcaption>
+              <canvas role="img" aria-label="Все фазы кадра с переходом к следующему кадру"></canvas></figure>
           </div>
         </details>
       </div>
