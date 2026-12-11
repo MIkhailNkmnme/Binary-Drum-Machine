@@ -65,7 +65,7 @@
 
   // Scan half-open spans at pixel centres. Adjacent triangles share the same
   // edge rule so their diagonal is counted exactly once by XOR.
-  function triangle(a, b, c, buffer, field, sourceColumn, direction, sample, topRow) {
+  function triangle(a, b, c, buffer, field, sourceColumn, direction, sample, rowParity, topRow) {
     if (a.y > b.y) [a, b] = [b, a];
     if (a.y > c.y) [a, c] = [c, a];
     if (b.y > c.y) [b, c] = [c, b];
@@ -102,6 +102,7 @@
           // by angle around that point, independently of distance from it.
           const sourceV = topRow === undefined ? v : topRow + (v - topRow) * radius / Math.max(1e-9, u);
           const row = Math.min(field.H - 1, Math.max(0, Math.floor(sourceV)));
+          if (rowParity >= 0 && (row & 1) !== rowParity) continue;
           const index = row * field.W + column, bit = field.val[index];
           if (bit >= 0) sample(pixel, index, bit, topRow === undefined ? z : field.H / 2 - sourceV);
         }
@@ -111,7 +112,7 @@
     spans(b, c);
   }
 
-  function drawSide(context, {field, colorAt, palette, angles, xor}, projection, viewport) {
+  function drawSide(context, {field, colorAt, palette, angles, xor, rowParity = -1}, projection, viewport) {
     const {width, height} = context.canvas;
     const {x, y, scale} = viewport;
     const overhead = projection === "top";
@@ -213,9 +214,9 @@
               strip(mid, last, level + 1);
               return;
             }
-            triangle(first.spine, first.edge, last.edge, buffer, field, sourceColumn, direction, sample,
+            triangle(first.spine, first.edge, last.edge, buffer, field, sourceColumn, direction, sample, rowParity,
               overhead ? first.spine.v : undefined);
-            if (!overhead) triangle(first.spine, last.edge, last.spine, buffer, field, sourceColumn, direction, sample);
+            if (!overhead) triangle(first.spine, last.edge, last.spine, buffer, field, sourceColumn, direction, sample, rowParity);
             outlines.lineTo(last.edge.x, last.edge.y);
           }
           strip(head, foot, 0);

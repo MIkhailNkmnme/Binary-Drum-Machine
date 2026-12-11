@@ -1,4 +1,4 @@
-/* Четыре маятника v0.004 */
+/* Четыре маятника v0.005 */
 (() => {
   "use strict";
 
@@ -106,7 +106,7 @@
     }
   }
 
-  function paint(output, field, geometry, palette, separated) {
+  function paint(output, field, geometry, palette, separated, visibleParity = -1) {
     const {width, height, x, y, scale} = geometry;
     const {radius, offset, center, span} = layout(field, separated);
     const fieldCenter = 2 * radius;
@@ -116,7 +116,13 @@
     const startY = Math.max(0, Math.ceil(y - 0.5));
     const endY = Math.min(height, Math.ceil(y + span * scale - 0.5));
     for (let py = startY; py < endY; py++) {
-      const row = Math.floor((py + 0.5 - y) / scale) - center;
+      let sample = Math.floor((py + 0.5 - y) / scale);
+      if (visibleParity >= 0 && (sample & 1) !== visibleParity) {
+        if (scale >= 1) continue;
+        sample += sample + 1 < span ? 1 : -1;
+        if (sample < 0) continue;
+      }
+      const row = sample - center;
       const yt = Math.abs(row);
       for (let px = startX; px < endX; px++) {
         const col = Math.floor((px + 0.5 - x) / scale) - center;

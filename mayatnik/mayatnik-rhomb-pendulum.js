@@ -250,6 +250,7 @@
   const fractalMirrorRules = {copy: "Копия", xor: "XOR", xnor: "XNOR", and: "AND"};
   let fractalMirrorMode = "off", fractalMirrorRule = "copy";
   const rowColorsButton = byId("romb-row-colors");
+  const rowVisibilitySelect = byId("romb-row-visibility");
   const frameDifferenceButton = byId("romb-frame-difference");
   const vertexFlashButton = byId("romb-vertex-flash");
   const vertexOutlineButton = byId("romb-vertex-outline");
@@ -278,7 +279,7 @@
   libraryMarks.setAttribute("aria-hidden", "true");
   frameSlider.parentElement.append(libraryMarks);
   let fractalTiles;
-  let alternateRowColors = false, alternateFractalTiers = false;
+  let alternateRowColors = false, alternateFractalTiers = false, rowVisibility = "all";
   const reflectedLowerButton = byId("romb-reflected-lower");
   const lowerLeftTurnButton = byId("romb-lower-left-turn");
   const reflectedLowerInverseButton = byId("romb-reflected-lower-inverse");
@@ -896,6 +897,8 @@
     showVertexOutline = (saved.showVertexOutline ?? saved.showFractalFrames) === true;
     showVertexMeetingPoints = draftTwo && saved.showVertexMeetingPoints === true;
     alternateRowColors = (saved.alternateRowColors ?? saved.alternateFractalRows) === true;
+    rowVisibility = ["even", "odd"].includes(saved.rowVisibility) ? saved.rowVisibility : "all";
+    if (rowVisibilitySelect) rowVisibilitySelect.value = rowVisibility;
     alternateFractalTiers = saved.alternateFractalTiers === true;
     fractalMirrorMode = ["off", "fixed", "live"].includes(saved.fractalMirrorMode) ? saved.fractalMirrorMode
       : saved.fractalMirrorDown === true ? "live" : "off";
@@ -1105,7 +1108,7 @@
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       fieldBackground, showVertexFlash, showVertexOutline, showVertexMeetingPoints,
-      showFrameDifference, alternateRowColors, alternateFractalTiers, fractalLowerRate: {...fractalLowerRate},
+      showFrameDifference, alternateRowColors, alternateFractalTiers, rowVisibility, fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, sideAssemblyLayout, sideTileOrder:[...sideTileOrder],
       sideTileTransforms:sideTileTransforms.map(tile => ({...tile})), showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
@@ -4821,6 +4824,38 @@
     return {marks, holeInk, fillInk, fillOnly, areaInk, emptyLayers:includeEmptyLayers ? emptyFillLayers() : null};
   }
 
+  // Display row 1 starts at the field origin, regardless of padding or camera position.
+  function renderedRowParity(origin = 0) {
+    return rowVisibility === "all" ? -1 : (origin + Number(rowVisibility === "even")) & 1;
+  }
+
+  function sampleVisibleRow(row, first, end, scale, parity) {
+    if (parity < 0 || (row & 1) === parity) return row;
+    if (scale >= 1) return -1;
+    // At reduced zoom a pixel can cover both parities. Retain the visible one.
+    if (row + 1 < end) return row + 1;
+    return row - 1 >= first ? row - 1 : -1;
+  }
+
+  function clearHiddenFieldRows(output, {x, y}, scale, width, height, parity) {
+    if (!options.square) {
+      for (let py = 0; py < height; py++) {
+        if ((Math.floor((py + .5 - y) / scale) & 1) !== parity) {
+          output.fill(0, py * width, (py + 1) * width);
+        }
+      }
+      return;
+    }
+    const step = Math.SQRT1_2 / scale;
+    for (let py = 0; py < height; py++) {
+      const v = (py + .5 - y) * step, start = py * width;
+      for (let px = 0; px < width; px++) {
+        const row = Math.floor((px + .5 - x) * step + v);
+        if ((row & 1) !== parity) output[start + px] = 0;
+      }
+    }
+  }
+
   function paintFieldColors(raster, scale, width, height, marks, output, samples, preparedPaint) {
     const previousBitTarget=paintBitTarget;
     let bits=null;
@@ -4875,6 +4910,9 @@
       }
     } finally {
       paintBitTarget=previousBitTarget;
+      if (rowVisibility !== "all" && scale >= 1) {
+        clearHiddenFieldRows(output, raster, scale, width, height, renderedRowParity(fieldRowOrigin()));
+      }
     }
   }
 
@@ -5000,14 +5038,19 @@
     const top = Math.max(0, Math.floor(y + bounds.top * scale));
     const bottom = Math.min(h, Math.ceil(y + bounds.bottom * scale));
     const step = Math.SQRT1_2 / scale;
+    const parity = scale < 1 ? renderedRowParity(fieldRowOrigin()) : -1;
     const priority = paintPriorities.get(output);
     for (let py = top; py < bottom; py++) {
       const v = (py + .5 - y) * step;
       for (let px = left; px < right; px++) {
         const u = (px + .5 - x) * step;
-        const row = Math.floor(u + v);
+        let row = Math.floor(u + v);
         const displayed = Math.floor(u - v);
         if (row < 0 || row >= H || displayed < start || displayed >= end) continue;
+        if (parity >= 0) {
+          row = sampleVisibleRow(row, 0, H, scale, parity);
+          if (row < 0) continue;
+        }
         const col = sourceColumn(displayed + origin, W);
         const sourceIndex = row * W + col;
         const bit = val[sourceIndex];
@@ -5280,6 +5323,7 @@
   function paintSampledTiles(tiles, {factor, left, top, width, height}, marks, free = false) {
     const {W, H, val} = field;
     const originX = fieldColumns().origin % factor, originY = fieldRowOrigin() % factor;
+    const parity = renderedRowParity(fieldRowOrigin());
     const difference = !free && screenDifference?.field === field ? screenDifference : null;
     const colors = sampleFieldColors(marks, difference);
     const emptyMatches = activeWaveBlock && sequenceSearch?.emptyMarks(field, paintFrame(), true);
@@ -5291,6 +5335,7 @@
         else tile.freeCells.fill(0);
       }
       for (let r = 0, y = firstRow; r < height && y < H; r++, y += factor) {
+        if (parity >= 0 && (y & 1) !== parity) continue;
         for (let c = 0, x = firstColumn; c < width && x < W; c++, x += factor) {
           const index = y * W + x, bit = val[index];
           const at = r * width + c;
@@ -5311,6 +5356,7 @@
     const colors = sampleFieldColors(marks, difference);
     window.MayatnikRhombBook.draw(context, {field, viewport, angles:bookControls.angles(subframe, bookTurn()),
       projection:bookControls.projection, xor:bookControls.xor, palette:colors.palette,
+      rowParity:renderedRowParity(fieldRowOrigin()),
       colorAt(index) {
         return colors.ink(Math.floor(index / field.W), index % field.W, field.val[index],
           difference ? 0 : colors.highlight(index));
@@ -6526,9 +6572,18 @@
     const right = Math.min(width, Math.ceil(originX + halfWidth));
     const top = Math.max(0, Math.floor(originY + (level ? d - halfWidth : -d)));
     const bottom = Math.min(height, Math.ceil(originY + (level ? d + halfWidth : 2 * d)));
+    const parity = renderedRowParity();
+    const endRow = level ? 2 * extent : 3 * depth;
     for (let py = top; py < bottom; py++) {
       let outputY = (py + .5 - originY) / unit - depth;
       if (phase) outputY = 2 * Math.floor((outputY + topOffset) / 2) + phase[1] + .5 - topOffset;
+      if (parity >= 0) {
+        const nearest = Math.floor(outputY + topOffset);
+        if (nearest < 0 || nearest >= endRow) continue;
+        const row = sampleVisibleRow(nearest, 0, endRow, phase ? 1 : unit, parity);
+        if (row < 0) continue;
+        outputY += row - nearest;
+      }
       for (let px = left; px < right; px++) {
         let x = (px + .5 - originX) / unit, y = outputY;
         if (phase) x = 2 * Math.floor((x + extent) / 2) + phase[0] + .5 - extent;
@@ -6811,9 +6866,12 @@
     const right = Math.min(width, Math.ceil(x + depth * scale));
     const top = Math.max(0, Math.floor(y));
     const bottom = Math.min(height, Math.ceil(y + rows * scale));
+    const parity = renderedRowParity();
     for (let py = top; py < bottom; py++) {
-      const localRow = Math.floor((py + .5 - y) / scale);
-      if (localRow < 0 || localRow >= rows) continue;
+      const nearest = Math.floor((py + .5 - y) / scale);
+      if (nearest < 0 || nearest >= rows) continue;
+      const localRow = sampleVisibleRow(nearest, 0, rows, scale, parity);
+      if (localRow < 0) continue;
       const sourceRow = reverseRows ? rows - 1 - localRow : localRow;
       const point = sourceRow < depth ? upper : lower;
       const radius = Math.min(localRow, rows - 1 - localRow);
@@ -6889,7 +6947,8 @@
   function paintFourPendulums(element, geometry, ratio, separated) {
     const raster = assemblyRaster(element);
     const palette = [screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)];
-    fourPendulums.paint(raster.pixels, field, {...geometry, width: raster.width, height: raster.height}, palette, separated);
+    fourPendulums.paint(raster.pixels, field, {...geometry, width: raster.width, height: raster.height},
+      palette, separated, renderedRowParity());
     raster.context.putImageData(raster.image, 0, 0);
     if (showFourFrames) fourPendulums.outline(raster.context, field, geometry, ratio, separated,
       (context, points, closed = true) => strokeVertexOutline(context, points, ratio, closed));
@@ -7099,10 +7158,13 @@
     const columns = Int32Array.from({length:right - left}, (_, index) =>
       clamp(Math.floor((left + index + .5 - originX) / scale), 0, W - 1));
     const top = Math.max(0, Math.ceil(y - .5));
+    const parity = renderedRowParity();
     for (let py = top; py < height; py++) {
-      const displayedRow = Math.floor((py + .5 - y) / scale);
+      const nearest = Math.floor((py + .5 - y) / scale);
+      if (nearest < 0 || nearest >= bounds.bottom) continue;
+      const displayedRow = sampleVisibleRow(nearest, 0, bounds.bottom, scale, parity);
+      if (displayedRow < 0) continue;
       const offset = reverseRows ? bounds.bottom - 1 - displayedRow : displayedRow;
-      if (offset < 0 || offset >= bounds.bottom) continue;
       const referenceOffset = (block.firstRow + displayedRow) * W;
       for (let px = left; px < right; px++) {
         const displayedColumn = columns[px - left];
@@ -9053,12 +9115,14 @@
     const holeFocusMask = screenHoleFocus !== null ? target.focusMask ?? holeFocusMasks.get(data.buffer) : null;
     const {W, val} = field;
     const {origin, firstRow, lastRow, firstColumn, lastColumn} = visible;
+    const parity = renderedRowParity(fieldRowOrigin());
     const square = options.square, diagonal = Math.SQRT1_2;
     const glyphPixel = Math.floor(scale / 7);
     const reach = scale * (square ? Math.SQRT2 : 1) / 4;
     const innerReach = scale * bitCenterHoleSide * (square ? Math.SQRT2 : 1) / 2;
 
     for (let row = firstRow; row < lastRow; row++) {
+      if (parity >= 0 && (row & 1) !== parity) continue;
       for (let column = firstColumn; column < lastColumn; column++) {
         const bit = val[row * W + sourceColumn(column + origin, W)];
         if (bit < 0) continue;
@@ -9701,6 +9765,7 @@
     const firstY = Math.max(0, Math.ceil(y + top * scale - 0.5));
     const lastY = Math.min(h, Math.ceil(y + bottom * scale - 0.5));
     const searchPixel = marks && scale < 1;
+    const parity = scale < 1 ? renderedRowParity(fieldRowOrigin()) : -1;
     const preferAxis = searchPixel && marks.axis?.size;
     const priority = paintPriorities.get(output);
     for (let px = firstX; px < lastX; px++) {
@@ -9715,7 +9780,9 @@
       }
     }
     for (let py = firstY; py < lastY; py++) {
-      const row = clamp(Math.floor((py + 0.5 - y) / scale), top, bottom - 1);
+      const nearest = clamp(Math.floor((py + 0.5 - y) / scale), top, bottom - 1);
+      const row = parity < 0 ? nearest : sampleVisibleRow(nearest, top, bottom, scale, parity);
+      if (row < 0) continue;
       const sourceRow = row * W;
       const patternRow = row * displayWidth - start;
       const out = py * w;
@@ -10065,14 +10132,16 @@
     const side = triangleSide();
     const foldRows = narrowVertical();
     const flip = flipSecond.checked ? -1 : 1;
-    const s = Math.SQRT1_2;
+    const s = Math.SQRT1_2, parity = renderedRowParity();
     for (let py = y0; py < y1; py++) {
       const v = (py + .5 - originY) / scale;
       for (let px = x0; px < x1; px++) {
         const u = (px + .5 - originX) / scale;
-        const row = Math.floor(options.coinSquare ? (u + v) * s : v);
+        const nearest = Math.floor(options.coinSquare ? (u + v) * s : v);
         const col = Math.floor(options.coinSquare ? (u - v) * s : u);
-        if (row < 0 || row >= H || col < 0 || col >= columns) continue;
+        if (nearest < 0 || nearest >= H || col < 0 || col >= columns) continue;
+        const row = sampleVisibleRow(nearest, 0, H, scale, parity);
+        if (row < 0) continue;
         const offset = col - (depth - 1);
         const radius = upperOnly ? row : Math.min(row, H - 1 - row);
         if (Math.abs(offset) > radius || (side === "left" && offset > 0) || (side === "right" && offset < 0)) continue;
@@ -10477,6 +10546,7 @@
       [areaFillPalette, "Палитра областей"], [holeCountPalette, "Палитра дырок"], [patternArea, "Область раскраски"],
       [colorPreset, "Пресеты раскраски", applyColorPreset],
       [sidePaletteSelect, "Палитра ромба"],
+      [rowVisibilitySelect, "Показ строк поля"],
       [byId("romb-sequence-mode"), "Направление поиска"],
       [byId("romb-sequence-empty-mode"), "Чтение пустых клеток Аниматрицы"],
     ]) {
@@ -14679,6 +14749,12 @@
     vertexOutlineFrame = -1;
     vertexOutlineShapes = null;
     syncEdgeButtons(); save(); redraw();
+  });
+  rowVisibilitySelect?.addEventListener("change", () => {
+    rowVisibility = rowVisibilitySelect.value;
+    syncEdgeButtons();
+    save();
+    redraw();
   });
   rowColorsButton?.addEventListener("click", () => {
     alternateRowColors = !alternateRowColors;
