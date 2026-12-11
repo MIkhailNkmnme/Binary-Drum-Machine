@@ -35,4 +35,4 @@ Runtime: `jsdom 26.1.0`, `@napi-rs/canvas 0.1.81`. После числа кад�
 
 ## Доставка оригиналов
 
-Все три файла опубликованы в [GitHub Releases](https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-fractal-1024-2048-2026-12-11) и повторно скачаны целиком. SHA-256 и размеры совпали; [публичный протокол](../../../issledovanie/romb-fractal-1024-2048/results/github-release.json). YouTube использует тот же проверенный 4K MOV; его загрузка пока продолжается.
+Все три файла опубликованы в [GitHub Releases](https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-fractal-1024-2048-2026-12-11) и повторно скачаны целиком. SHA-256 и размеры совпали; [публичный протокол](../../../issledovanie/romb-fractal-1024-2048/results/github-release.json). YouTube использует тот же проверенный 4K MOV; загрузка завершена, ID `JSSsohuj47c`. API подтвердил `processed/succeeded`, PNG MOV 4096×2160 при12fps. Видео пока `private`: YouTube Studio не открылся из-за сетевого тайм-аута. Открытая публикация и2160p в публичном плеере не подтверждены. Продолжать публикацию этого ID, не создавать повторную загрузку. Протокол — `results/youtube-proof.json`.

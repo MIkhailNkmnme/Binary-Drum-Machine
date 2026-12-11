@@ -1,0 +1,60 @@
+{
+  "verifiedAt": "2026-12-11T13:42:57.560008+00:00",
+  "sha256": "02efcf743bd1e34056d63ea2e65b9b30d3200d037b1694fb258fb78854500d51",
+  "url": "https://youtu.be/JSSsohuj47c",
+  "video": {
+    "id": "JSSsohuj47c",
+    "contentDetails": {
+      "duration": "PT2M51S",
+      "dimension": "2d",
+      "definition": "hd",
+      "caption": "false",
+      "licensedContent": false,
+      "contentRating": {},
+      "projection": "rectangular",
+      "hasCustomThumbnail": false
+    },
+    "status": {
+      "uploadStatus": "processed",
+      "privacyStatus": "private",
+      "license": "youtube",
+      "embeddable": true,
+      "publicStatsViewable": true,
+      "madeForKids": false,
+      "selfDeclaredMadeForKids": false
+    },
+    "fileDetails": {
+      "fileSize": "842731154",
+      "fileType": "video",
+      "container": "mov",
+      "videoStreams": [
+        {
+          "widthPixels": 4096,
+          "heightPixels": 2160,
+          "frameRateFps": 12,
+          "aspectRatio": 1.8962962962962964,
+          "codec": "png",
+          "bitrateBps": "9402129",
+          "vendor": "FFMP"
+        }
+      ],
+      "bitrateBps": "9402129"
+    },
+    "processingDetails": {
+      "processingStatus": "succeeded",
+      "fileDetailsAvailability": "available",
+      "processingIssuesAvailability": "available",
+      "tagSuggestionsAvailability": "inProgress",
+      "editorSuggestionsAvailability": "inProgress",
+      "thumbnailsAvailability": "available"
+    },
+    "snippet": {
+      "publishedAt": "2026-12-11T12:45:34Z",
+      "channelId": "UCfSuKG2l-kwR5faL9TsStyg",
+      "title": "Цветные фрактальные ромбы · 1–2048 · точные пиксели 2×2 · 4K",
+      "description": "Цветные фрактальные ромбы по сохранённой сцене Зеркалиуса: N = 1024, двойной горизонтальный ход, узоры по сторонам и переходы, раскраска от двух вершин и соседей. Палитры и параметры взяты из ссылки автора.\n\nВсе кадры 1–2048 подряд, без пропусков; 12 кадров/с, длительность 2:50,667. Сохранённый параметр шага 2 относится к построению сцены, а не к пропуску кадров фильма. Начальный кадр 314 из ссылки заменён полным диапазоном записи 1–2048.\n\nИсходное поле 2047×1023. Каждый пиксель увеличен строго в квадрат 2×2 без сглаживания: рисунок 4094×2046 внутри 4096×2160. Поля по 1 пикселю слева и справа, по 57 сверху и снизу. Фон пустых клеток #0b1620. Интерфейс и миникарта в фильм не входят.\n\nВходной файл YouTube — MOV с PNG-кадрами RGB без потерь. YouTube самостоятельно сжимает опубликованные версии. Для точных исходных цветов сохранены GIF в масштабе 1:1 и мастер MOV с PNG-кадрами RGB без потерь.\n\nАудиовходов и звуковой дорожки нет.\n\nИсследование, GIF и исходная сцена:\nhttps://1001100.online/issledovanie/romb-fractal-1024-2048/\n\nИсходники сборки и контрольные суммы:\nhttps://github.com/MIkhailNkmnme/Binary-Drum-Machine/tree/main/tools/youtube/romb-fractal-1024-2048-2026-12-11\n\nЗеркалиус · Binary Drum Machine",
+      "channelTitle": "Binary Drum Machine (Zerkalius)"
+    }
+  },
+  "oembedError": "HTTP Error 403: Forbidden"
+}

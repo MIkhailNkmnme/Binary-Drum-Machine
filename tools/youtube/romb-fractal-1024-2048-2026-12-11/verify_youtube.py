@@ -1,4 +1,4 @@
-"""v0.002: read the upload receipt and verify the published colored fractal rhombs video."""
+"""v0.003: verify upload/processing and publish only stable delivery metadata."""
 import json
 import sys
 from datetime import datetime, timezone
@@ -22,6 +22,12 @@ items = service.videos().list(id=receipt['id'], part='snippet,status,contentDeta
 if len(items) != 1 or items[0]['snippet']['channelId'] != api.CHANNEL:
     raise RuntimeError('Uploaded video/channel cannot be verified')
 video = items[0]
+# Thumbnail URLs for a private upload are temporary and signed. Public proof
+# needs only the stable title, destination, geometry and processing status.
+video = {key: value for key, value in video.items()
+         if key in ('id', 'status', 'contentDetails', 'processingDetails', 'fileDetails')}
+video['snippet'] = {key: value for key, value in items[0]['snippet'].items()
+                    if key in ('publishedAt', 'channelId', 'title', 'description', 'channelTitle')}
 proof = {'verifiedAt': datetime.now(timezone.utc).isoformat(), 'sha256': digest,
     'url': 'https://youtu.be/' + video['id'], 'video': video}
 try:
