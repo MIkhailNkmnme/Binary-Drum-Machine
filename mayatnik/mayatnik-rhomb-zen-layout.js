@@ -30,6 +30,15 @@
     function update() {
       frame = 0;
       if (grid.hidden) return;
+      if (grid.hasAttribute("data-romb-draft-flow")) {
+        for (const {group, panel} of entries) {
+          group.removeAttribute("data-romb-draft-open-up");
+          group.removeAttribute("data-romb-draft-dimmed");
+          group.removeAttribute("data-romb-draft-overlap");
+          panel.removeAttribute("data-romb-draft-scroll-panel");
+        }
+        return;
+      }
       const box = gridGeometry(grid);
       const viewport = {left:box.left, right:box.left + box.width, top:box.top, bottom:box.top + box.height};
       const scrollport = controls.getBoundingClientRect();
@@ -118,12 +127,24 @@
     } catch { /* Optional preferences. */ }
     let drag, suppressClick = false, layer = 2;
 
-    const observer = new ResizeObserver(() => {
+    const inFlow = () => groupsOnly && grid.hasAttribute("data-romb-draft-flow");
+    function syncLayout() {
       if (grid.hidden || drag?.active) return;
       const box = geometry();
-      for (const [id, element] of items) restore(element, id, box);
+      for (const [id, element] of items) {
+        if (inFlow()) element.classList.remove(positioned);
+        else restore(element, id, box);
+      }
       draftPanels?.queue();
-    });
+    }
+    const observer = new ResizeObserver(syncLayout);
+    if (groupsOnly) {
+      const layoutMode = new MutationObserver(() => {
+        finish();
+        syncLayout();
+      });
+      layoutMode.observe(grid, {attributes:true, attributeFilter:["data-romb-draft-flow"]});
+    }
 
     function register(handle, element, id) {
       if (!handle || !id) return;
@@ -241,7 +262,7 @@
 
     grid.addEventListener("pointerdown", event => {
       suppressClick = false;
-      if (event.button !== 0 || !event.isPrimary || drag) return;
+      if (inFlow() || event.button !== 0 || !event.isPrimary || drag) return;
       const item = findHandle(event.target);
       if (!item) return;
       const rect = itemRect(item.element);
@@ -297,7 +318,7 @@
     }
 
     grid.addEventListener("keydown", event => {
-      if (!event.altKey) return;
+      if (inFlow() || !event.altKey) return;
       const item = findHandle(event.target);
       if (!item) return;
       const {element, id} = item;

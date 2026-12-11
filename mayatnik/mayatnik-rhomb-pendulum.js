@@ -413,6 +413,9 @@
   const storageKey = draftTwo ? "zerk_mayatnik_rhomb_draft_two" : hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
   const reloadKey = draftTwo ? "zerk_mayatnik_rhomb_draft_two_reload" : "zerk_mayatnik_rhomb_reload";
   const mainTab = pairwiseLowerByDefault && window.parent === window && !assemblyFormat;
+  const mobileDraft = draftTwo && mainTab
+    ? window.matchMedia?.("(max-width: 640px), (max-width: 900px) and (pointer: coarse)")
+    : null;
   let loupeViewport;
   const loupeButton = byId("romb-loupe");
   const loupe = draftTwo && mainTab && loupeButton
@@ -1186,6 +1189,9 @@
       document.body.classList.add("romb-presets-gallery-open");
       opener?.setAttribute("aria-expanded", "true");
       close.focus({preventScroll:true});
+      if (mobileDraft?.matches) {
+        tabs.querySelector('[aria-selected="true"]')?.scrollIntoView({block:"nearest", inline:"nearest"});
+      }
     }
     function dismiss() { if (!applying) gallery.close(); }
     presetGallery = {open, get active() { return gallery.open; }};
@@ -5566,7 +5572,7 @@
       }
       const normalDraftField = draftTwo && mainTab && !wave && !selectedAssembly && !options.cornerPhases &&
         !view.gifCrop.enabled && !rhombCopiesActive();
-      if (normalDraftField && cssHeight > innerHeight) topScrollSpace = Math.round(innerHeight / 2);
+      if (normalDraftField && !mobileDraft?.matches && cssHeight > innerHeight) topScrollSpace = Math.round(innerHeight / 2);
       if (normalDraftField && cssHeight < innerHeight) {
         const centeredTop = (innerHeight - cssHeight) / 2;
         const printed = frameSequenceActive() ? bounds : fullFieldBounds();
@@ -7559,7 +7565,7 @@
     }
     const fullHeight = pageFieldHeight !== null;
     if (shared && Number.isFinite(shared.scrollTop)) {
-      window.scrollTo({top: shared.scrollTop + fieldTopScrollSpace, behavior: "instant"});
+      window.scrollTo({top: shared.scrollTop + fieldTopScrollSpace + mobileFieldOffset(), behavior: "instant"});
     }
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -11316,7 +11322,12 @@
     return url;
   }
 
+  function mobileFieldOffset() {
+    return mobileDraft?.matches && !zen ? window.scrollY + fieldBoard.getBoundingClientRect().top : 0;
+  }
+
   function captureShareScene(includeErasures = true) {
+    const scrollTop = window.scrollY - fieldTopScrollSpace;
     const animatrix = pendingAnimatrix ?? fieldWave?.captureState();
     const scene = {
       version: legacyHorizontalEdges ? 1 : 2,
@@ -11326,7 +11337,7 @@
       ...(animatrix ? {animatrix:{...animatrix}} : {}),
       routes: [routeChanges, verticalRouteChanges, reversalChanges, bounceChanges, insideBounceChanges].map(changes => [...changes]),
       cameras: [view, coinView].map(({x, y, scale}) => ({x, y, scale})),
-      scrollTop: zen ? null : window.scrollY - fieldTopScrollSpace,
+      scrollTop: zen ? null : mobileDraft?.matches ? Math.max(0, scrollTop - mobileFieldOffset()) : scrollTop,
       phase: {factor: phaseFactor, page: Number(phasePage.value), ...(frameSequenceActive() ? {slot:subframe} : {})}
     };
     if (includeErasures && scene.animatrix && !scene.animatrix.erasures) {
@@ -13999,7 +14010,7 @@
     grid.className = "romb-zen-grid";
     grid.hidden = true;
     fieldStage.append(grid);
-    const normalGrid = draftTwo ? board.querySelector(".romb-draft-controls") : null;
+    const normalGrid = draftTwo ? root.querySelector(".romb-draft-controls") : null;
     const normalLayout = normalGrid && window.MayatnikRhombZenLayout?.mount(normalGrid, null, {groupsOnly:true});
 
     function panel(name) {
@@ -16272,6 +16283,13 @@
       window.ZerkaliusWatermark.mountPixelBrand(label, name);
       label.setAttribute("aria-hidden", "true");
       button.append(label);
+      if (mobileDraft) {
+        const icon = document.createElement("span");
+        icon.className = "romb-mobile-step-icon";
+        icon.setAttribute("aria-hidden", "true");
+        icon.textContent = direction === "back" ? "◀" : "▶";
+        button.append(icon);
+      }
       button.addEventListener("click", step);
       return button;
     }
@@ -16286,6 +16304,17 @@
     if (mainTab) brandLeft.append(mountStrobeShortcuts());
     brandLeft.append(frameControl, brandName);
     brandAnchor.append(brandLeft, playCell, brandRight);
+    if (mobileDraft) {
+      const groupsJump = document.createElement("button");
+      groupsJump.type = "button";
+      groupsJump.className = "romb-mobile-groups-jump";
+      groupsJump.textContent = "Группы";
+      groupsJump.addEventListener("click", () => {
+        if (zen) leaveZen?.();
+        root.querySelector(".romb-draft-controls")?.scrollIntoView({block:"start", behavior:"instant"});
+      });
+      brandAnchor.append(groupsJump);
+    }
     frameControl.querySelector(".romb-run-steps").remove();
     transport.remove();
     footer.append(brandAnchor);
@@ -16384,6 +16413,11 @@
         }
       };
       const positionBrandScrubber = () => {
+        if (mobileDraft?.matches) {
+          playBounds = null;
+          syncFrameSlider();
+          return;
+        }
         const name = brandName.getBoundingClientRect(), domain = brandDomain.getBoundingClientRect();
         const anchor = brandAnchor.getBoundingClientRect(), playRect = play.getBoundingClientRect();
         const start = Math.min(name.left, domain.left), top = Math.min(name.top, domain.top, playRect.top);
@@ -16744,7 +16778,24 @@
       document.title = document.title.replace(/v[\d.]+$/, "v" + title.querySelector("small").textContent);
       title.querySelector("button").addEventListener("click", () => location.reload());
       overlay.append(title, byId("romb-controls"));
-      fieldBoard.prepend(overlay);
+      if (mobileDraft) {
+        const fieldJump = document.createElement("button");
+        fieldJump.type = "button";
+        fieldJump.className = "romb-mobile-field-jump";
+        fieldJump.textContent = "Поле";
+        fieldJump.addEventListener("click", () => fieldBoard.scrollIntoView({block:"start", behavior:"instant"}));
+        title.after(fieldJump);
+        function placeDraftControls() {
+          const inFlow = mobileDraft.matches;
+          overlay.toggleAttribute("data-romb-draft-flow", inFlow);
+          root.classList.toggle("romb-draft-mobile", inFlow);
+          if (inFlow) fieldBoard.before(overlay);
+          else fieldBoard.prepend(overlay);
+          redraw();
+        }
+        placeDraftControls();
+        mobileDraft.addEventListener("change", placeDraftControls);
+      } else fieldBoard.prepend(overlay);
       if (bitCentersButton) mountBitCenterShortcut();
       mountDraftTips();
     }
