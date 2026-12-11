@@ -8,13 +8,18 @@ const {createNative, revision} = require("./native.cjs");
 
 const output = path.resolve(process.argv[2] || "out");
 const runtime = process.argv[3] && path.resolve(process.argv[3]);
-const sceneId = process.argv[4] || "13";
-if (!["13", "288"].includes(sceneId)) throw Error("Expected scene 13 or 288.");
+const edition = process.argv[4] || "13";
+if (!["13", "288", "288-top"].includes(edition)) throw Error("Expected edition 13, 288 or 288-top.");
+const bottomFirst = edition === "288-top";
+const sceneId = bottomFirst ? "288" : edition;
 const sceneFile = path.join(__dirname, "scene-" + sceneId + ".json");
 const raw = fs.readFileSync(sceneFile);
 const scene = JSON.parse(raw);
 const sourceDigest = createHash("sha256").update(raw).digest("hex");
-const stem = "romb-" + scene.settings.rows + "-frame-" + sceneId;
+const grid = sceneId === "288";
+const layout = bottomFirst ? "grid-mirror-bottom-first" : grid ? "grid-mirror-bottom" : "corners";
+const videoWidth = grid ? 4096 : 3840, videoHeight = grid ? 4096 : 2160;
+const stem = "romb-" + scene.settings.rows + "-frame-" + sceneId + (bottomFirst ? "-grid-top" : grid ? "-grid" : "");
 const master = path.join(output, stem + "-native.mov");
 const movie = path.join(output, stem + "-4k.mp4");
 const manifest = path.join(output, "render.json");
@@ -45,10 +50,10 @@ async function main() {
   if (scene.settings.step !== 1 || Number(scene.settings.speed) !== 50 || scene.frame !== Number(sceneId))
     throw Error("Scene transport differs from this release.");
   fs.mkdirSync(output, {recursive:true});
-  const model = createNative(scene, runtime);
+  const model = createNative(scene, runtime, grid ? {layout} : {});
   const {width, height} = model;
   const stamp = master + ".json";
-  const identity = {sourceDigest, revision, width, height, frames, fps, start:scene.frame};
+  const identity = {sourceDigest, revision, layout, width, height, frames, fps, start:scene.frame};
   try {
     const previous = fs.existsSync(stamp) && JSON.parse(fs.readFileSync(stamp, "utf8"));
     if (!(previous && fs.existsSync(master) && JSON.stringify(previous.identity) === JSON.stringify(identity)
@@ -75,10 +80,11 @@ async function main() {
   } finally {
     model.close();
   }
-  const scale = Math.floor(Math.min(3840 / width, 2160 / height));
+  const scale = Math.floor(Math.min(videoWidth / width, videoHeight / height));
   const side = width * scale, tall = height * scale;
-  const left = Math.floor((3840 - side) / 2), top = Math.floor((2160 - tall) / 2);
-  const filter = "scale=" + side + ":" + tall + ":flags=neighbor,format=rgb24,pad=3840:2160:" +
+  const left = Math.floor((videoWidth - side) / 2), top = Math.floor((videoHeight - tall) / 2);
+  if (grid && (side !== videoWidth || tall !== videoHeight)) throw Error("The mirrored grid must fill the whole frame.");
+  const filter = "scale=" + side + ":" + tall + ":flags=neighbor,format=rgb24,pad=" + videoWidth + ":" + videoHeight + ":" +
     left + ":" + top + ":color=0x0b1620,setsar=1,format=yuv420p";
   const partial = movie + ".partial.mp4";
   console.log("Encoding UHD " + stem);
@@ -88,7 +94,7 @@ async function main() {
   fs.renameSync(partial, movie);
   const report = {...identity, end:scene.frame + frames - 1, durationSeconds:frames * .115,
     master:path.basename(master), masterSha256:await digest(master), video:path.basename(movie),
-    videoWidth:3840, videoHeight:2160, integerScale:scale, left, top, audio:false,
+    videoWidth, videoHeight, integerScale:scale, left, top, audio:false,
     bytes:fs.statSync(movie).size, videoSha256:await digest(movie)};
   fs.writeFileSync(manifest, JSON.stringify(report, null, 2) + "\n");
   console.log(JSON.stringify(report));

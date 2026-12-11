@@ -603,6 +603,24 @@
       "verified": true,
       "verifiedAt": "2026-12-07T16:12:10.656251+00:00",
       "url": "https://media.1001100.online/pages-media/6eeede16d0fe6c031bce99e5ef6d6c3f7804efe426a3534b045651727537daec/geometric-animatrix-excel.mp4"
+    },
+    {
+      "path": "tools/youtube/fractal-9128-2026-12-05/score-features.json",
+      "sha256": "b65e37bbcf96d8649ebfbfd730d8c0ab6b946cdc64956beefb74db67ea5a253a",
+      "publicSha256": "b65e37bbcf96d8649ebfbfd730d8c0ab6b946cdc64956beefb74db67ea5a253a",
+      "publicBytes": 3302033,
+      "verified": true,
+      "verifiedAt": "2026-12-11T17:45:24.4691841+00:00",
+      "url": "https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/56f7d2d6300de06e108c18c4b02b1a955707cd94/tools/youtube/fractal-9128-2026-12-05/score-features.json"
+    },
+    {
+      "path": "tools/youtube/fractal-rhombs-9128-2026-12-05/score-features.json",
+      "sha256": "3adef0497e7fa80a9784898ab8ae3e5976b63b93b7675dabe8497aa20edb8754",
+      "publicSha256": "3adef0497e7fa80a9784898ab8ae3e5976b63b93b7675dabe8497aa20edb8754",
+      "publicBytes": 3428350,
+      "verified": true,
+      "verifiedAt": "2026-12-11T17:45:24.3575636+00:00",
+      "url": "https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/56f7d2d6300de06e108c18c4b02b1a955707cd94/tools/youtube/fractal-rhombs-9128-2026-12-05/score-features.json"
     }
   ]
 }

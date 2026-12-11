@@ -397,7 +397,7 @@
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false, bounceAtContact: false, bounceInsideAtContact: false,
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, colorHoleCounts: false, fillHoles: false, fillBetween: false, fillBetweenFour: false, fillBetweenVertical: true, fillBetweenHorizontal: true, showFrameInfo: false,
     patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, apexPaint: false, apexPaintPrevious: false,
-    searchAxes: false, cornerPhases: false, cornerGrid: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
+    searchAxes: false, cornerPhases: false, cornerGrid: false, cornerGridMirrorBottom: false, cornerGridBottomFirst: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: true,
     lowerPairXor: pairwiseLowerByDefault, lowerLeftTurn: false, reflectedLowerInverse: false, middleRowMode: "single",
     zeroBottomTip: false, alternateXor: false, buildMode: "xor",
@@ -903,6 +903,8 @@
     if (areaFillPalette && Object.hasOwn(window.MayatnikRhombAreaFill?.palettes ?? {}, saved.areaFillPalette ?? "")) areaFillPalette.value = saved.areaFillPalette;
     updateSpeed();
     for (const key of Object.keys(options)) if (typeof saved[key] === "boolean") options[key] = saved[key];
+    options.cornerGridMirrorBottom = options.cornerGrid && !options.cornerRhombs && saved.cornerGridMirrorBottom === true;
+    options.cornerGridBottomFirst = options.cornerGridMirrorBottom && saved.cornerGridBottomFirst === true;
     options.apexPaintPrevious = options.apexPaint && saved.apexPaintPrevious === true;
     options.colorHoleCounts = saved.colorHoleCounts === true;
     showFrameDifference = mainTab && saved.showFrameDifference === true;
@@ -8586,11 +8588,12 @@
     const native=scale===1 && Number.isInteger(x) && Number.isInteger(y);
     const single=options.cornerRhombs && singleCornerRhomb();
     const wholeSingle=single && geometry.wholeSingle;
-    const wholeField=wholeSingle || geometry.wholePair || geometry.cornersStudy;
+    const mirrorGrid=options.cornerGrid && options.cornerGridMirrorBottom;
+    const wholeField=mirrorGrid || wholeSingle || geometry.wholePair || geometry.cornersStudy;
     const mixed = rhombBlendActive();
     const inputBits = mixed ? paintBitPlanes.get(source) ?? paintBitPlanes.get(output) : null;
     const inputRanks = mixed ? paintPriorities.get(source) ?? paintPriorities.get(output) : null;
-    if(native && options.cornerGrid && !options.cornerRhombs) {
+    if(native && options.cornerGrid && !options.cornerRhombs && !mirrorGrid) {
       return window.MayatnikRhombCornerPhases.compose(output,width,height,source,width,height,-x,-y,true);
     }
     // Join the triangles themselves, without copying viewport letterboxing into
@@ -8599,7 +8602,7 @@
     const left=wholeField ? fieldBounds.left : Math.max(Math.floor(bounds.left),Math.floor(fieldBounds.left),Math.floor(-x/scale));
     const top=wholeField ? fieldBounds.top : Math.max(Math.floor(bounds.top),Math.floor(fieldBounds.top),Math.floor(-y/scale));
     const right=wholeField ? fieldBounds.right : Math.min(Math.ceil(bounds.right),Math.ceil(fieldBounds.right),Math.ceil((width-x)/scale));
-    const bottom=wholeField ? depth : Math.min(Math.ceil(bounds.bottom),single ? depth : Math.ceil(fieldBounds.bottom),Math.ceil((height-y)/scale));
+    const bottom=mirrorGrid ? fieldBounds.bottom : wholeField ? depth : Math.min(Math.ceil(bounds.bottom),single ? depth : Math.ceil(fieldBounds.bottom),Math.ceil((height-y)/scale));
     const sw=right-left,sh=bottom-top;
     if(sw<2 || sh<2) return [];
     if(!cornerSourceImage || cornerSourceImage.width!==sw || cornerSourceImage.height!==sh) {
@@ -8641,7 +8644,8 @@
       paintOnly:onlyPatternCells() || (showContourFill && contourFillOnly),
       invertRows:alternateRowColors || (fractalActive() && alternateFractalTiers)
     } : null;
-    const layout=geometry.cornersStudy ? "corners-down-study" :
+    const gridLayout=options.cornerGridBottomFirst ? "grid-mirror-bottom-first" : "grid-mirror-bottom";
+    const layout=mirrorGrid ? gridLayout : geometry.cornersStudy ? "corners-down-study" :
       wholeSingle ? "rhomb-study" : single ? "single-rhomb" : options.cornerRhombs ? "rhombs" : options.cornerGrid;
     let reflected = null;
     if (geometry.mirrorRhombCrop) {
@@ -10889,7 +10893,7 @@
   function validateFrameSettings(settings) {
     // Validate old buffers against their saved geometry before replaying them.
     if (settings) settings = {bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false,
-      lowerLeftTurn: false, reflectedLowerInverse: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, fillBetweenVertical:true, fillBetweenHorizontal:true, colorHoleCounts:false, ...settings};
+      lowerLeftTurn: false, reflectedLowerInverse: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerGridMirrorBottom:false, cornerGridBottomFirst:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, fillBetweenVertical:true, fillBetweenHorizontal:true, colorHoleCounts:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !(settings.widthSubtractOne === undefined || typeof settings.widthSubtractOne === "boolean") ||
@@ -14433,6 +14437,8 @@
       options.cornerTipsDown && fixedTriangleCornerPhases() ? "corners-down" : "corners";
     options.cornerPhases=!options.cornerPhases || selected!==kind;
     options.cornerGrid=kind==="grid";
+    options.cornerGridMirrorBottom=false;
+    options.cornerGridBottomFirst=false;
     options.cornerRhombs=kind==="rhombs";
     options.cornerTipsDown=kind==="corners-down";
     syncEdgeButtons();save();redraw();
@@ -14445,7 +14451,7 @@
       options.cornerPhases=false;
       options.cornerRhombs=false;
     }
-    else { options.cornerPhases=true; options.cornerGrid=false; options.cornerRhombs=true; options.cornerTipsDown=false; options.cornerRhombBlend=mode; }
+    else { options.cornerPhases=true; options.cornerGrid=false; options.cornerGridMirrorBottom=false; options.cornerGridBottomFirst=false; options.cornerRhombs=true; options.cornerTipsDown=false; options.cornerRhombBlend=mode; }
     syncEdgeButtons();save();redraw();
   }
   phaseRhombsButton?.addEventListener("click",()=>selectRhombBlend("off"));

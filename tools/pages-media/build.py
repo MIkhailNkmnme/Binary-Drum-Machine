@@ -1,4 +1,4 @@
-"""v0.002: stage tracked files and refresh the committed Draft 2 from its template."""
+"""v0.003: stage tracked files, verified media redirects and the current Draft 2."""
 import argparse
 import hashlib
 import json
@@ -7,6 +7,13 @@ import shutil
 import subprocess
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
+
+
+SCORE_PATHS = {
+    'tools/youtube/fractal-9128-2026-12-05/score-features.json',
+    'tools/youtube/fractal-rhombs-9128-2026-12-05/score-features.json',
+}
+RAW_ROOT = 'https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/'
 
 
 def main():
@@ -21,20 +28,30 @@ def main():
     proof = json.loads((root / 'tools/pages-media/results/verified.json').read_text(encoding='utf-8-sig'))
     verified = {item['path']: item for item in proof['files']}
     excluded = {}
-    for item in manifest['files']:
+    entries = [(item, False) for item in manifest['files']]
+    entries.extend((item, True) for item in manifest.get('pinnedSources', []))
+    for item, pinned in entries:
         path = PurePosixPath(item['path'])
         if path.is_absolute() or '..' in path.parts or str(path) in excluded:
             raise RuntimeError('Invalid or duplicate manifest path')
         source = root.joinpath(*path.parts)
         if source.is_symlink() or not source.is_file() or source.resolve().is_relative_to(root) is False:
             raise RuntimeError(f'Invalid media source: {path}')
-        size = source.stat().st_size
-        with source.open('rb') as stream:
-            digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+        if pinned:
+            expected = re.escape(RAW_ROOT) + '[0-9a-f]{40}/' + re.escape(str(path))
+            if str(path) not in SCORE_PATHS or not re.fullmatch(expected, item['url']):
+                raise RuntimeError(f'Unexpected pinned Git source: {path}')
+            # Raw serves the Git blob, including LF on Windows checkouts.
+            original = subprocess.check_output(['git', 'show', ':' + str(path)], cwd=root)
+            size, digest = len(original), hashlib.sha256(original).hexdigest()
+        else:
+            url = urlsplit(item['url'])
+            if url.scheme != 'https' or url.netloc != 'media.1001100.online' or url.query or url.fragment:
+                raise RuntimeError(f'Unexpected public media URL: {path}')
+            size = source.stat().st_size
+            with source.open('rb') as stream:
+                digest = hashlib.file_digest(stream, 'sha256').hexdigest()
         record = verified.get(str(path), {})
-        url = urlsplit(item['url'])
-        if url.scheme != 'https' or url.netloc != 'media.1001100.online' or url.query or url.fragment:
-            raise RuntimeError(f'Unexpected public media URL: {path}')
         if (size != item['bytes'] or digest != item['sha256'] or record.get('verified') is not True
                 or record.get('sha256') != digest or record.get('publicSha256') != digest
                 or record.get('publicBytes') != size or record.get('url') != item['url']):

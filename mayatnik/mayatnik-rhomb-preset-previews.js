@@ -572,8 +572,20 @@
   },
   "corner-phases-512-288": {
     "frame": 288,
-    "factor": 4,
-    "dx": 1,
+    "factor": 5,
+    "dx": 4,
+    "dy": 3,
+    "axis": [
+      "vertical",
+      "horizontal"
+    ],
+    "basis": "rendered occupied mask",
+    "rgbaAxes": []
+  },
+  "corner-phases-512-288-bottom-first": {
+    "frame": 288,
+    "factor": 5,
+    "dx": 3,
     "dy": 3,
     "axis": [
       "vertical",

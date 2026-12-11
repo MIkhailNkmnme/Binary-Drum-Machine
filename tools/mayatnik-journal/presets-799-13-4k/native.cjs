@@ -1,6 +1,7 @@
 "use strict";
 
 const path = require("node:path");
+const fs = require("node:fs");
 const {execFileSync} = require("node:child_process");
 const {createRequire} = require("node:module");
 
@@ -35,12 +36,14 @@ const adapter = `
     reset({...scene, frame:0, routes:scene.routes.map(entries => new Map(entries))});
     checkpointLimit = 0;
     const job = videoGeometry(false, fullFieldBounds());
-    const {width, height, x, y, scale, bounds} = job;
-    if (!options.cornerPhases || fullPhaseLayout() || liveTriangleCorners() || frameSequenceActive() ||
-        rhombCopiesActive() || field.W !== width || field.H !== height)
-      throw Error("Expected the full native field with four ordinary corner phase samples.");
-    const raw = new ImageData(width, height), rawWords = new Uint32Array(raw.data.buffer);
-    const raster = fieldRaster(x, y, scale, bounds), samples = createFlatSamples(width);
+    const {width:fieldWidth, height:fieldHeight, x, y, scale, bounds} = job;
+    if (!options.cornerPhases || (!mirroredGrid && fullPhaseLayout()) || liveTriangleCorners() || frameSequenceActive() ||
+        rhombCopiesActive() || field.W !== fieldWidth || field.H !== fieldHeight)
+      throw Error("Expected the full native field and four parity phases.");
+    const width = mirroredGrid ? 2 * Math.ceil(fieldWidth / 2) : fieldWidth;
+    const height = mirroredGrid ? 2 * Math.ceil(fieldHeight / 2) : fieldHeight;
+    const raw = new ImageData(fieldWidth, fieldHeight), rawWords = new Uint32Array(raw.data.buffer);
+    const raster = fieldRaster(x, y, scale, bounds), samples = createFlatSamples(fieldWidth);
     const target = document.createElement("canvas");
     target.width = width;
     target.height = height;
@@ -73,14 +76,24 @@ const adapter = `
       renderRhombs = sourceRhombs();
       const marks = livePatternMarks();
       strobeRendering = strobeActive() && strobe.inverted;
-      paintFieldColors(raster, scale, width, height, marks, rawWords, samples);
-      paintScopedStrobe(raster, x, y, scale, width, height, marks, rawWords);
-      ctx.putImageData(raw, 0, 0);
-      paintFieldGuides(ctx, raster.x, raster.y, scale, 1, styles, patternPainter, true);
-      paintBitCenterGrid(ctx, raster, scale);
-      const image = ctx.getImageData(0, 0, width, height);
+      paintFieldColors(raster, scale, fieldWidth, fieldHeight, marks, rawWords, samples);
+      paintScopedStrobe(raster, x, y, scale, fieldWidth, fieldHeight, marks, rawWords);
+      let image;
+      if (mirroredGrid) {
+        image = new ImageData(width, height);
+      } else {
+        ctx.putImageData(raw, 0, 0);
+        paintFieldGuides(ctx, raster.x, raster.y, scale, 1, styles, patternPainter, true);
+        paintBitCenterGrid(ctx, raster, scale);
+        image = ctx.getImageData(0, 0, width, height);
+      }
       const words = new Uint32Array(image.data.buffer);
-      composeCornerPhases(words, job, marks, rawWords);
+      if (mirroredGrid) {
+        window.MayatnikRhombCornerPhases.compose(words, width, height, rawWords, fieldWidth, fieldHeight,
+          bounds.left, bounds.top, layout);
+      } else {
+        composeCornerPhases(words, job, marks, rawWords);
+      }
       // Only the remaining transparent or antialiased pixels reveal the backdrop.
       for (let i = 0; !transparent && i < words.length; i++) {
         const color = words[i], alpha = color >>> 24;
@@ -95,11 +108,16 @@ const adapter = `
       previousImage = {width, height, data:image.data};
       return previousImage;
     }
-    return {render, width, height};
+    return {render, width, height, fieldWidth, fieldHeight};
   }`;
 
 function createNative(scene, runtime = process.env.ROMB_RUNTIME ||
-  path.join(process.env.LOCALAPPDATA || process.cwd(), "Zerkalius", "video-runtime-20261207"), {transparent = false} = {}) {
+  path.join(process.env.LOCALAPPDATA || process.cwd(), "Zerkalius", "video-runtime-20261207"),
+    {transparent = false, layout = scene.settings.cornerGridMirrorBottom && scene.settings.cornerGridBottomFirst ? "grid-mirror-bottom-first"
+      : scene.settings.cornerGridMirrorBottom ? "grid-mirror-bottom" : "corners"} = {}) {
+  if (!["corners", "grid-mirror-bottom", "grid-mirror-bottom-first"].includes(layout))
+    throw RangeError("Unknown native phase layout " + layout);
+  const mirroredGrid = layout !== "corners";
   const deps = createRequire(path.resolve(runtime, "package.json"));
   const {JSDOM, VirtualConsole} = deps("jsdom");
   const {createCanvas, ImageData, Path2D} = deps("@napi-rs/canvas");
@@ -120,13 +138,15 @@ function createNative(scene, runtime = process.env.ROMB_RUNTIME ||
   window.MayatnikCellArea = moduleAt("mayatnik/mayatnik-cell-area.js");
   window.MayatnikFillPalette = moduleAt("mayatnik/mayatnik-fill-palette.js");
   for (const name of ["rhomb-color-presets","rhomb-area-fill","rhomb-axis-search","rhomb-pattern-colors","rhomb-corner-phases","rhomb-triangle-pair","rhomb-four-pendulums"]) {
-    new Function("window", source("mayatnik/mayatnik-" + name + ".js"))(window);
+    const file = "mayatnik/mayatnik-" + name + ".js";
+    const script = mirroredGrid && name === "rhomb-corner-phases" ? fs.readFileSync(path.join(root, file), "utf8") : source(file);
+    new Function("window", script)(window);
   }
   const css = Object.fromEntries(Array.from(html.matchAll(/(--romb-[\w-]+):\s*(#[0-9a-f]{6})/gi),
     ([, key, color]) => [key, color]));
   const idle = () => {};
   const scope = {
-    window, document, scene, transparent, ImageData, Path2D, URLSearchParams, URL,
+    window, document, scene, transparent, layout, mirroredGrid, ImageData, Path2D, URLSearchParams, URL,
     MAYATNIK:moduleAt("mayatnik/mayatnik-core.js"), MayatnikEdgeFlow:moduleAt("mayatnik/mayatnik-edge-flow.js"),
     location:window.location, localStorage:window.localStorage, sessionStorage:window.sessionStorage,
     getComputedStyle:element => ({getPropertyValue:name => element.style.getPropertyValue(name) || css[name] || ""}),
