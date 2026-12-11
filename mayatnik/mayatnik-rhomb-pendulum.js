@@ -4039,6 +4039,10 @@
     return bookEnabled ? bookControls.lastSlot : 3;
   }
 
+  function bookHoldsFrame() {
+    return bookEnabled && bookControls.holdFrame && frameSequenceActive();
+  }
+
   function bookTurn() {
     return (frame + (cycle?.lap ?? 0) * (cycle?.period ?? 0) + bookOffset) % 4;
   }
@@ -4093,7 +4097,7 @@
     const end = lastSubframe();
     const next = subframe + direction;
     if (next >= 0 && next <= end) subframe = next;
-    else if (!canAdvanceFrames()) {
+    else if (bookHoldsFrame() || !canAdvanceFrames()) {
       subframe = direction > 0 ? 0 : end;
       if (bookEnabled) bookOffset = (bookOffset + direction + 4) % 4;
     }
@@ -12089,7 +12093,7 @@
       play.setAttribute("aria-label", moving ? "Пауза" : "Пуск");
       play.title = moving ? "Пауза" : "Пуск";
     }
-    const noMotion = !canAdvanceFrames();
+    const noMotion = bookHoldsFrame() || !canAdvanceFrames();
     const resizing = !!fieldResize;
     if (widthMinusOneButton) widthMinusOneButton.disabled = resizing;
     const loopButton = byId("romb-adjacent-loop");
@@ -12238,7 +12242,7 @@
         step();
       } else if (frameSequenceActive() && stepWithinFrame(1)) {
         nextBatchAt = now + delay;
-        if (subframe === lastSubframe() && frame === maxFrame && canAdvanceFrames() && !adjacentLoop) stop();
+        if (subframe === lastSubframe() && frame === maxFrame && !bookHoldsFrame() && canAdvanceFrames() && !adjacentLoop) stop();
       } else if (adjacentLoop) {
         const target = adjacentLoop.next;
         adjacentLoop.next = target === adjacentLoop.lower ? adjacentLoop.lower + 1 : adjacentLoop.lower;
@@ -13471,7 +13475,7 @@
     if (hubFour) return toggleHubPlayback(playDirection);
     if (!canAdvanceFrames() && !frameSequenceActive()) return;
     if (frame === maxFrame && !playing && !pending && !queuedSearchStep &&
-        !(frameSequenceActive() && (subframe < lastSubframe() || !canAdvanceFrames()))) return;
+        !(frameSequenceActive() && (subframe < lastSubframe() || bookHoldsFrame() || !canAdvanceFrames()))) return;
     if (playing && pending && !adjacentLoop) {
       // Finish the current group of passes before presenting the paused frame.
       setPlaying(false);
@@ -13592,6 +13596,11 @@
   });
   if (separateHalfPhases && bookPanel && window.MayatnikRhombBook && window.MayatnikRhombBookControls) {
     bookControls = window.MayatnikRhombBookControls.create(bookPanel, change => {
+      if (change === "transport" && bookHoldsFrame() && (pending || queuedSearchStep || adjacentLoop)) {
+        const moving = playing;
+        stop();
+        if (moving) beginPlayback(1);
+      }
       if (change === "geometry" && frameSequenceActive() && bookEnabled) fitBook();
       if (change === "motion") {
         subframe = Math.min(subframe, lastSubframe());
