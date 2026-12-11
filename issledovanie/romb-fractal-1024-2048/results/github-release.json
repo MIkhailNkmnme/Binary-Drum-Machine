@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "verifiedAt": "2026-12-11T13:11:58.491236+00:00",
+  "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-fractal-1024-2048-2026-12-11",
+  "releaseId": 478166675,
+  "files": [
+    {
+      "name": "romb-fractal-1024-2048-rgb.mov",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-fractal-1024-2048-2026-12-11/romb-fractal-1024-2048-rgb.mov",
+      "bytes": 632275807,
+      "sha256": "77ba69b68b4320c81264ec912ff3d27696b5d157348659d45c5fbd84961cf99f",
+      "verified": true
+    },
+    {
+      "name": "romb-fractal-1024-2048-4k.mov",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-fractal-1024-2048-2026-12-11/romb-fractal-1024-2048-4k.mov",
+      "bytes": 842731154,
+      "sha256": "02efcf743bd1e34056d63ea2e65b9b30d3200d037b1694fb258fb78854500d51",
+      "verified": true
+    },
+    {
+      "name": "romb-fractal-1-2048-native.gif",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-fractal-1024-2048-2026-12-11/romb-fractal-1-2048-native.gif",
+      "bytes": 610482325,
+      "sha256": "0ffabb3f1209a07d0fb0a535f7bf534d79fcc1a6883b657117962338790adf29",
+      "verified": true
+    }
+  ]
+}
