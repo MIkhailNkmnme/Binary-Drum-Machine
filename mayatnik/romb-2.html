@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.429</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.430</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -53,14 +53,14 @@
   <script defer src="mayatnik-animatrix-excel-shapes.js?v=976"></script>
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
-  <script defer src="mayatnik-rhomb-animatrix.js?v=011"></script>
+  <script defer src="mayatnik-rhomb-animatrix.js?v=012"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=002"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=429"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=430"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -90,7 +90,7 @@
     .romb-draft-two .romb-zen-watermark,
     html:not(.romb-draft-two) #romb-wave-controls,
     :is(#romb-reflected-lower-inverse, #romb-middle-row-duplicate, #romb-middle-row-solid)[hidden],
-    #romb-wave-close[hidden], #romb-wave-status[hidden], #romb-wave-unfold-picker[hidden], #romb-wave-play-passes[hidden] { display:none; }
+    #romb-wave-status[hidden], #romb-wave-unfold-picker[hidden], #romb-wave-play-passes[hidden] { display:none; }
     html:not(.romb-draft-two) #romb-loupe { display:none; }
     .romb-field-loupe {
       position:absolute; z-index:12; box-sizing:content-box; pointer-events:none;
@@ -239,9 +239,6 @@
       width: 100%; max-width: none;
       --romb-zero: #21627e; --romb-one: #e1f2ec; --romb-border: #476773; --romb-outline: #e9bd74;
       --romb-outline-left: #52e8b7;
-      --romb-match-zero: #805420; --romb-match-one: #ffe194;
-      --romb-left-zero: #43386c; --romb-left-one: #e9cef9;
-      --romb-right-zero: #245a4c; --romb-right-one: #c4efb8;
     }
     #rhomb-pendulum :is(button, select, summary, input[type="range"], .romb-setting, .romb-pattern-palette label, .romb-cycle-values) {
       -webkit-user-select: none;
@@ -853,12 +850,19 @@
       clip-path:polygon(0 50%,var(--gz-n) 0,100% 0,calc(100% - 8px) 100%,var(--gz-n) 100%);
     }
     .romb-toggle-color-pair > .romb-color-picker { justify-self:end; }
-    #romb-adjacent-fill-controls .romb-color-picker > summary.gz-h1 {
+    :is(#romb-adjacent-fill-controls,.romb-repeat-controls) > .romb-color-picker > summary.gz-h1 {
       display:flex; align-items:center; justify-content:center; margin:0; padding:0 0 0 4px;
       box-sizing:border-box; transform:none;
       clip-path:polygon(9px 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,1px 100%);
     }
     #romb-adjacent-fill-controls .gz-nm, #romb-adjacent-fill-controls .romb-color-swatch { transform:none; }
+    .romb-repeat-palette .romb-repeat-row {
+      display:grid; grid-template-columns:minmax(92px,1fr) var(--gz-w);
+      align-items:center; gap:6px; padding:0 3px; white-space:nowrap;
+    }
+    .romb-repeat-palette .romb-color-picker > summary { gap:3px; }
+    .romb-repeat-palette .romb-color-picker > summary.gz-h0 { padding-left:4px; }
+    .romb-repeat-palette .romb-color-picker > summary.gz-h1 { padding-right:4px; }
     .romb-color-swatch {
       display: inline-block; flex: 0 0 11px; width: 11px; height: 11px; box-sizing: border-box;
       border: 1px solid var(--muted); border-radius: 50%;
@@ -2638,7 +2642,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=268">Инструкция</a>
+      <a href="romb-instruction.html?v=269">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -2653,7 +2657,7 @@
     </header>
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
-        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.429</small></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.430</small></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2698,9 +2702,74 @@
           title="Разница с предыдущим кадром. Бирюзовый: 0 → 1. Янтарный: 1 → 0. Сиреневый: запись в пустую клетку. Розовый: исчезновение бита.">
           <span class="gz-nm">Разница</span>
         </button>
-        <button type="button" class="gz-hx" id="romb-mark-repeats" aria-pressed="false" title="Отметить совпадающие блоки в ромбах и копии при склейке" aria-label="Выделить повторы">
-          <span class="gz-ic" aria-hidden="true">▦</span><span class="gz-nm">Повторы</span>
-        </button>
+        <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair romb-toggle-color-pair romb-repeat-controls" role="group" aria-label="Повторы и палитра">
+          <button type="button" class="gz-half gz-h0" id="romb-mark-repeats" aria-pressed="false" aria-controls="romb-field"
+            title="Отметить совпадающие блоки в ромбах и копии при склейке" aria-label="Выделить повторы">
+            <span class="gz-ic" aria-hidden="true">▦</span><span class="gz-nm">Повторы</span>
+          </button>
+          <details class="romb-route-picker romb-color-picker romb-repeat-picker">
+            <summary class="gz-half gz-h1" title="Открыть палитру повторов и склеек" aria-label="Палитра повторов"><span class="gz-ic" aria-hidden="true">⌄</span></summary>
+            <div class="romb-route-options romb-repeat-palette" role="group" aria-label="Цвета повторов и склеек">
+              <div class="romb-repeat-row" role="group" aria-label="Совпадения">
+                <span aria-hidden="true">Совпадения</span>
+                <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair">
+                  <details class="romb-route-picker romb-color-picker" data-romb-repeat-color data-romb-color="0">
+                    <summary class="gz-half gz-h0" title="Цвет совпадений для бита 0" aria-label="Цвет совпадений для бита 0">
+                      <span aria-hidden="true">0</span><span class="romb-color-swatch" aria-hidden="true"></span>
+                    </summary>
+                    <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет совпадений для бита 0"></div>
+                    <input type="hidden" data-romb-repeat-tone value="#805420">
+                  </details>
+                  <details class="romb-route-picker romb-color-picker" data-romb-repeat-color data-romb-color="1">
+                    <summary class="gz-half gz-h1" title="Цвет совпадений для бита 1" aria-label="Цвет совпадений для бита 1">
+                      <span aria-hidden="true">1</span><span class="romb-color-swatch" aria-hidden="true"></span>
+                    </summary>
+                    <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет совпадений для бита 1"></div>
+                    <input type="hidden" data-romb-repeat-tone value="#ffe194">
+                  </details>
+                </div>
+              </div>
+              <div class="romb-repeat-row" role="group" aria-label="Левая склейка">
+                <span aria-hidden="true">Левая склейка</span>
+                <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair">
+                  <details class="romb-route-picker romb-color-picker" data-romb-repeat-color data-romb-color="2">
+                    <summary class="gz-half gz-h0" title="Цвет левой склейки для бита 0" aria-label="Цвет левой склейки для бита 0">
+                      <span aria-hidden="true">0</span><span class="romb-color-swatch" aria-hidden="true"></span>
+                    </summary>
+                    <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет левой склейки для бита 0"></div>
+                    <input type="hidden" data-romb-repeat-tone value="#43386c">
+                  </details>
+                  <details class="romb-route-picker romb-color-picker" data-romb-repeat-color data-romb-color="3">
+                    <summary class="gz-half gz-h1" title="Цвет левой склейки для бита 1" aria-label="Цвет левой склейки для бита 1">
+                      <span aria-hidden="true">1</span><span class="romb-color-swatch" aria-hidden="true"></span>
+                    </summary>
+                    <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет левой склейки для бита 1"></div>
+                    <input type="hidden" data-romb-repeat-tone value="#e9cef9">
+                  </details>
+                </div>
+              </div>
+              <div class="romb-repeat-row" role="group" aria-label="Правая склейка">
+                <span aria-hidden="true">Правая склейка</span>
+                <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair">
+                  <details class="romb-route-picker romb-color-picker" data-romb-repeat-color data-romb-color="4">
+                    <summary class="gz-half gz-h0" title="Цвет правой склейки для бита 0" aria-label="Цвет правой склейки для бита 0">
+                      <span aria-hidden="true">0</span><span class="romb-color-swatch" aria-hidden="true"></span>
+                    </summary>
+                    <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет правой склейки для бита 0"></div>
+                    <input type="hidden" data-romb-repeat-tone value="#245a4c">
+                  </details>
+                  <details class="romb-route-picker romb-color-picker" data-romb-repeat-color data-romb-color="5">
+                    <summary class="gz-half gz-h1" title="Цвет правой склейки для бита 1" aria-label="Цвет правой склейки для бита 1">
+                      <span aria-hidden="true">1</span><span class="romb-color-swatch" aria-hidden="true"></span>
+                    </summary>
+                    <div class="romb-route-options romb-color-options" role="group" aria-label="Цвет правой склейки для бита 1"></div>
+                    <input type="hidden" data-romb-repeat-tone value="#c4efb8">
+                  </details>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
         <div id="romb-pattern-mode" class="romb-pattern-modes" role="group" aria-label="Раскрасить узоры по осям">
         <div class="gz-hx gz-pair romb-mode-colors" role="group" aria-label="2 цвета и палитра">
           <details class="romb-route-picker romb-color-picker" data-romb-color="0">
@@ -3050,14 +3119,13 @@
           aria-label="Аниматрица с нулями" title="Открыть исходное поле Code с нулями и увидеть разгон до цикла"><span class="gz-ic" aria-hidden="true">▦</span></button>
         <div id="romb-wave-controls">
           <button type="button" class="gz-hx" data-romb-wave-start="mixed" aria-pressed="false" aria-controls="romb-field"
-            aria-label="Аниматрица на текущем поле с нулями" title="Применять волну Code к текущему полю с сохранением исходных нулей"><span class="gz-ic" aria-hidden="true">▦</span></button>
+            aria-label="Аниматрица" title="Включить Аниматрицу"><span class="gz-ic" aria-hidden="true">▦</span></button>
           <label class="gz-hx romb-wave-count" title="Число независимых исходных кадров: от 1 до 32; общий бюджет снимков 192 МиБ"><span aria-hidden="true">N</span><input type="number" id="romb-wave-count" min="1" max="32" step="1" value="5" aria-label="Число исходных кадров Аниматрицы"></label>
           <div id="romb-wave-source-controls" role="group" aria-label="Начальные кадры независимых блоков Аниматрицы" hidden>
             <div id="romb-wave-sources"></div>
           </div>
           <button type="button" class="gz-hx" id="romb-wave-play-passes" aria-pressed="false" aria-controls="romb-frame-slider"
             title="Управлять проходами Аниматрицы общим плеером" aria-label="Управлять проходами Аниматрицы общим плеером" hidden><span class="gz-nm">Проходы</span></button>
-          <button type="button" class="gz-hx" id="romb-wave-close" title="Вернуться к исходному кадру Ромбового Маятника" aria-label="Вернуться к исходному кадру Ромбового Маятника" hidden><span class="gz-nm">К маятнику</span></button>
           <details class="romb-route-picker" id="romb-wave-unfold-picker" hidden>
             <summary class="gz-hx" id="romb-wave-unfold" data-user-label aria-controls="romb-wave-unfold-options"
               title="Выбрать направление, место и преобразования развёрток">

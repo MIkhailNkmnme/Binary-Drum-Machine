@@ -99,6 +99,8 @@
   let openBitMarkShortcuts;
   const bitPalette = [byId("romb-bit-zero"), byId("romb-bit-one")];
   const bitPaletteDefaults = bitPalette.map(input => input.value);
+  const repeatPalette = [...root.querySelectorAll("[data-romb-repeat-tone]")];
+  const repeatPaletteDefaults = repeatPalette.map(input => input.value);
   const bitPaletteGroup = byId("romb-bit-palette");
   const sidePaletteTarget = byId("romb-side-palette-target");
   const sidePaletteSelect = byId("romb-side-palette-rhomb");
@@ -847,6 +849,7 @@
     });
     syncBitColors();
     for (const [inputs, defaults, tones] of [
+      [repeatPalette, repeatPaletteDefaults, saved.repeatPalette],
       [transitionPalette, transitionPaletteDefaults, saved.transitionPalette ?? saved.patternPalette],
       [diagonalPalette, diagonalPaletteDefaults, saved.diagonalPalette],
       [contourPalette, contourPaletteDefaults, saved.contourPalette]
@@ -1084,6 +1087,7 @@
       adjacentFillColor: adjacentFillColor.value, apexPaintColor: apexPaintColor?.value ?? defaultApexColor,
       apexPaintColorSecond: secondApexPaintColor?.value ?? defaultSecondApexColor,
       bitPalette: bitPalette.map(input => input.value),
+      repeatPalette: repeatPalette.map(input => input.value),
       sideBitPalettes: sideBitPalettes.map(tones => tones?.slice() ?? null),
       areaFillThreshold, areaFillPalette: areaFillPalette?.value, holeCountLimit,
       holeCountPalette: holeCountPalette?.value, holeCountShift,
@@ -5579,9 +5583,10 @@
   }
 
   function syncPalette(styles) {
-    const tones = ["zero", "one", "match-zero", "match-one", "left-zero", "left-one", "right-zero", "right-one"]
-      .map(name => styles.getPropertyValue("--romb-" + name).trim());
-    tones.push(...patternColors.map(input => input.value), ...transitionPalette.map(input => input.value), patternAxisColor.value, patternFourthColor.value, adjacentFillColor.value);
+    const tones = ["zero", "one"].map(name => styles.getPropertyValue("--romb-" + name).trim());
+    tones.push(...repeatPalette.map(input => input.value));
+    tones.push(...patternColors.map(input => input.value), ...transitionPalette.map(input => input.value),
+      patternAxisColor.value, patternFourthColor.value, adjacentFillColor.value);
     const diagonalStart = tones.length;
     tones.push(...diagonalPalette.map(input => input.value));
     const contourStart = tones.length;
@@ -10132,13 +10137,13 @@
     };
   }
 
-  function mountPickerPopup(picker, summary, list, {fieldTarget, prepare} = {}) {
+  function mountPickerPopup(picker, summary, list, {fieldTarget, prepare, anchorPanel} = {}) {
     const canPopover = typeof list.showPopover === "function";
     if (canPopover) list.popover = "manual";
     popupPickers.push(picker);
     function position() {
       const anchor = summary.getBoundingClientRect();
-      const column = summary.closest(".romb-group-panel")?.getBoundingClientRect();
+      const column = (anchorPanel ?? summary.closest(".romb-group-panel"))?.getBoundingClientRect();
       if (column) {
         const width = list.getBoundingClientRect().width;
         const right = column.right + 2, left = column.left - width - 2;
@@ -10451,7 +10456,16 @@
     const template = byId("romb-color-editor");
     if (!template) return;
     const {hexToHsv, hsvToHex} = window.MayatnikFillPalette;
+    for (const picker of container.querySelectorAll(".romb-repeat-picker")) {
+      const panel = picker.querySelector(":scope > .romb-repeat-palette");
+      mountPickerPopup(picker, picker.querySelector("summary"), panel, {fieldTarget:fieldStage});
+      picker.addEventListener("toggle", () => {
+        if (picker.open) return;
+        for (const color of panel.querySelectorAll("details[open]")) color.open = false;
+      });
+    }
     const bindings = [
+      ["data-romb-repeat-color", repeatPalette, () => true],
       ["data-romb-bit-color", bitPalette, () => !bitPaletteGroup.hidden],
       ["data-romb-side-bit-color", sidePaletteInputs, () => !sidePaletteGroup.hidden],
       ["data-romb-adjacent-color", [adjacentFillColor], () => options.adjacentFill],
@@ -10527,7 +10541,7 @@
         clearError();
       }
 
-      mountPickerPopup(picker, summary, panel, {prepare});
+      mountPickerPopup(picker, summary, panel, {prepare, anchorPanel:picker.closest(".romb-repeat-palette")});
       if (bitEditor) picker.addEventListener("toggle", () => {
         strobe.lastTime = 0;
         if (!picker.open && strobeOnPause()) schedule();
@@ -15223,7 +15237,7 @@
     patternSkipRowsInput.value = patternSkipRows;
     applyPatternSettings();
   });
-  for (const input of [...patternColors, ...transitionPalette, patternAxisColor, patternFourthColor, adjacentFillColor, ...apexPaintColors].filter(Boolean)) {
+  for (const input of [...repeatPalette, ...patternColors, ...transitionPalette, patternAxisColor, patternFourthColor, adjacentFillColor, ...apexPaintColors].filter(Boolean)) {
     input.addEventListener("change", () => {
       syncEdgeButtons();
       save();

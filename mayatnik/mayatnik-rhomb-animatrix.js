@@ -1,4 +1,4 @@
-/* Ромбовая Аниматрица v0.011 */
+/* Ромбовая Аниматрица v0.012 */
 (() => {
   "use strict";
 
@@ -122,7 +122,7 @@
   function mountFieldWave(root, host) {
     const get = name => root.querySelector(`#romb-wave-${name}`);
     const starts = [...root.querySelectorAll('[data-romb-wave-start]')];
-    const returnButton = get('close'), passButton = get('play-passes');
+    const passButton = get('play-passes');
     const status = get('status'), sourceControls = get('source-controls');
     const countInput = get('count'), rows = get('sources');
     const empty = new Int8Array(0);
@@ -170,6 +170,14 @@
       controlSource = index;
       render(); host.refresh();
     }
+    function syncStartButtons(active, busy) {
+      const title = active ? 'Выключить Аниматрицу и вернуться к Маятнику' : 'Включить Аниматрицу';
+      for (const button of starts) {
+        button.disabled = exportLocked || (!active && busy);
+        button.setAttribute('aria-pressed', String(active));
+        if (button.title !== title) button.title = title;
+      }
+    }
     function render() {
       const active = blocks.length > 0 || !!build;
       sourceControls.hidden = !active;
@@ -209,8 +217,8 @@
         next.disabled = busy || position.frame === host.limit;
         toggle.setAttribute('aria-pressed', String(controlSource === index));
       });
-      for (const button of starts) button.disabled = busy;
-      returnButton.hidden = status.hidden = !active && !error;
+      syncStartButtons(active, busy);
+      status.hidden = !active && !error;
       if (passButton) {
         passButton.hidden = !active;
         passButton.disabled = busy;
@@ -494,7 +502,6 @@
             mode = build.state.mode; apexSeed = build.state.apexSeed; sourceFrame = build.state.sourceFrame; sourceLap = build.state.sourceLap;
             controlSource = Number.isSafeInteger(build.state.controlSource) && build.state.controlSource >= 0 &&
               build.state.controlSource < positions.length ? build.state.controlSource : null;
-            for (const item of starts) item.setAttribute('aria-pressed', String(item.dataset.rombWaveStart === mode));
             build = null; nextAt = now + delay; remember(); changed = true;
             revision++;
           }
@@ -546,9 +553,9 @@
       blocks = []; positions = []; error = ''; controlSource = null; apexSeed = 'source';
       generation++; revision++;
       sourceControls.hidden = true; rows.replaceChildren();
-      for (const button of starts) { button.disabled = false; button.setAttribute('aria-pressed', 'false'); }
+      syncStartButtons(false, false);
       if (passButton) passButton.hidden = true;
-      returnButton.hidden = status.hidden = true;
+      status.hidden = true;
       countInput.disabled = false;
       host.setActive(false); host.refresh();
       if (restoreFocus) starts[0]?.focus({preventScroll:true});
@@ -687,16 +694,16 @@
       restore(state);
     });
     for (const button of starts) button.addEventListener('click', () => {
+      if (blocks.length || build) { close(); return; }
       if (busyNow()) return;
       const position = host.position();
-      const sources = blocks.length ? positions : Array.from({length:preferences.count}, (_, index) => {
+      const sources = Array.from({length:preferences.count}, (_, index) => {
         const frame = preferences.starts?.[index] ?? Math.min(host.limit, position.frame + index);
         return {frame, lap:host.sourceLap(frame)};
       });
-      restore({mode:button.dataset.rombWaveStart, apexSeed:blocks.length ? apexSeed : 'source', pass:0, sourceFrame:position.frame, sourceLap:position.lap,
-        sources, controlSource});
+      restore({mode:button.dataset.rombWaveStart, apexSeed:'source', pass:0, sourceFrame:position.frame, sourceLap:position.lap,
+        sources, controlSource:null});
     });
-    returnButton.addEventListener('click', () => close(true));
     passButton?.addEventListener('click', () => selectTransport(null));
     window.addEventListener('pagehide', () => { running = false; });
     return {
