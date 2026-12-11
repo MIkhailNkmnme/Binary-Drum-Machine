@@ -1,34 +1,65 @@
 (() => {
   "use strict";
 
-  // The source occupies the same two vertical planes in either projection.
-  // Increasing depth points toward the viewer. Source rows run downward.
+  // Angle zero is +X, a positive quarter turn is +Z. Rows run downward.
+  // Camera right and depth both rotate around the shared vertical spine.
   const azimuth = Math.PI / 8;
   const elevation = 24 * Math.PI / 180;
+  const sides = [
+    {id:"front", label:"Спереди", yaw:0}, {id:"right", label:"Справа", yaw:-Math.PI / 2},
+    {id:"back", label:"Сзади", yaw:Math.PI}, {id:"left", label:"Слева", yaw:Math.PI / 2}
+  ];
   const maxPixels = 1536 * 1024;
   const maxEdge = 2048;
   const cacheSize = 65536;
   const colorIndices = new Int32Array(cacheSize);
   const colors = new Uint32Array(cacheSize);
-  let surface;
+  const surfaces = new Map();
 
-  function bounds(field, overhead) {
+  function projectionName(projection) {
+    if (projection === true) return "top";
+    if (projection === false) return "angle";
+    return projection || "all";
+  }
+
+  function grid(field) {
     const radius = Math.ceil(field.W / 2);
-    const y = overhead ? radius : field.H / 2 * Math.cos(elevation) + radius * Math.sin(elevation);
+    const gap = Math.max(4, Math.min(radius, field.H) * .08);
+    const caption = Math.max(4, Math.max(radius, field.H / 2) * .13);
+    return {width:2 * radius + 4 + gap, height:field.H + 4 + gap + caption, caption};
+  }
+
+  function bounds(field, projection = "all") {
+    const name = projectionName(projection);
+    if (name === "all") {
+      const {width, height} = grid(field);
+      return {left:-width, top:-height, right:width, bottom:height};
+    }
+    const radius = Math.ceil(field.W / 2);
+    const y = name === "top" ? radius : name === "angle"
+      ? field.H / 2 * Math.cos(elevation) + radius * Math.sin(elevation) : field.H / 2;
     const right = radius + 2, bottom = Math.ceil(y) + 2;
     return {left:-right, top:-bottom, right, bottom};
   }
 
+  function fitViewport(field, projection, width, height) {
+    const box = bounds(field, projection);
+    return {x:width / 2, y:height / 2, scale:.94 * Math.min(width / (box.right - box.left), height / (box.bottom - box.top))};
+  }
+
   function getSurface(width, height) {
-    if (surface?.width === width && surface.height === height) return surface;
+    const key = width + "/" + height;
+    if (surfaces.has(key)) return surfaces.get(key);
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext("2d");
     const image = context.createImageData(width, height);
     const size = width * height;
-    surface = {width, height, canvas, context, image, words:new Uint32Array(image.data.buffer),
+    const surface = {width, height, canvas, context, image, words:new Uint32Array(image.data.buffer),
       depth:new Float32Array(size), winner:new Int32Array(size), coverage:new Uint8Array(size)};
+    if (surfaces.size >= 4) surfaces.delete(surfaces.keys().next().value);
+    surfaces.set(key, surface);
     return surface;
   }
 
@@ -80,16 +111,17 @@
     spans(b, c);
   }
 
-  function draw(context, {field, colorAt, palette, angles, overhead, xor, viewport}) {
+  function drawSide(context, {field, colorAt, palette, angles, xor}, projection, viewport) {
     const {width, height} = context.canvas;
     const {x, y, scale} = viewport;
+    const overhead = projection === "top";
+    const tilt = overhead ? Math.PI / 2 : projection === "angle" ? elevation : 0;
     const radius = Math.ceil(field.W / 2), halfHeight = field.H / 2;
-    const sinE = overhead ? 1 : Math.sin(elevation), cosE = overhead ? 0 : Math.cos(elevation);
+    const sinE = Math.sin(tilt), cosE = overhead ? 0 : Math.cos(tilt);
     const halfScreenHeight = halfHeight * cosE + radius * sinE;
     context.save();
     try {
       context.setTransform(1, 0, 0, 1, 0, 0);
-      context.clearRect(0, 0, width, height);
       if (!(scale > 0) || !Number.isFinite(x + y + scale)) return;
       const left = Math.max(0, Math.floor(x - scale * radius) - 2);
       const right = Math.min(width, Math.ceil(x + scale * radius) + 2);
@@ -137,7 +169,7 @@
 
       const sample = xor ? exclusiveOr : nearest;
       const outlines = new Path2D();
-      const yaw = overhead ? 0 : azimuth;
+      const yaw = overhead ? 0 : projection === "angle" ? azimuth : sides.find(side => side.id === projection).yaw;
 
       function ring(leaf, band, fraction) {
         const angle = angles(leaf, band, fraction), row = fraction * field.H;
@@ -216,5 +248,43 @@
     }
   }
 
-  window.MayatnikRhombBook = {draw, bounds};
+  function draw(context, options) {
+    const {field} = options, {width, height} = context.canvas;
+    const projection = projectionName(options.projection ?? options.overhead);
+    const viewport = options.viewport ?? fitViewport(field, projection, width, height);
+    context.save();
+    try {
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.clearRect(0, 0, width, height);
+      if (!(viewport.scale > 0) || !Number.isFinite(viewport.x + viewport.y + viewport.scale)) return;
+      if (projection !== "all") {
+        drawSide(context, options, projection, viewport);
+        return;
+      }
+
+      const cell = grid(field), scale = viewport.scale;
+      const centers = sides.map((side, i) => ({
+        x:viewport.x + (i % 2 - .5) * cell.width * scale,
+        y:viewport.y + (Math.floor(i / 2) - .5) * cell.height * scale
+      }));
+      for (const [i, side] of sides.entries()) {
+        const {x, y} = centers[i];
+        drawSide(context, options, side.id, {x, y:y + cell.caption * scale / 2, scale});
+      }
+      const fontSize = Math.min(20, .78 * cell.caption * scale, .13 * cell.width * scale);
+      if (fontSize < 1) return;
+      context.font = fontSize + "px sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillStyle = "#b2d3d9";
+      for (const [i, side] of sides.entries()) {
+        const {x, y} = centers[i];
+        context.fillText(side.label, x, y - (cell.height - cell.caption) * scale / 2);
+      }
+    } finally {
+      context.restore();
+    }
+  }
+
+  window.MayatnikRhombBook = {draw, bounds, fitViewport};
 })();
