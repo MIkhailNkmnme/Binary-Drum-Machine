@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.286 */
+/* Ромбовый Маятник v0.287 */
 (() => {
   "use strict";
 
@@ -1656,6 +1656,7 @@
         await new Promise(resolve => requestAnimationFrame(resolve));
       const ready = fieldWave.captureReadyState();
       if (!ready || ready.pass !== scene.animatrix.pass || ready.mode !== scene.animatrix.mode ||
+          !sameWaveFlow(ready, scene.animatrix) ||
           ready.apexSeed !== (scene.animatrix.apexSeed ?? "source") ||
           ready.controlSource !== scene.animatrix.controlSource || ready.sources.length !== scene.animatrix.sources.length ||
           ready.sources.some((source, index) => source.frame !== scene.animatrix.sources[index].frame ||
@@ -11469,6 +11470,7 @@
       const ready = fieldWave.captureReadyState();
       const positions = scene.animatrix.sources ?? [{frame:scene.animatrix.sourceFrame,lap:scene.animatrix.sourceLap}];
       if (!ready || ready.pass !== scene.animatrix.pass || ready.mode !== scene.animatrix.mode ||
+          !sameWaveFlow(ready, scene.animatrix) ||
           ready.apexSeed !== (scene.animatrix.apexSeed ?? "source") || ready.controlSource !== hit.block ||
           ready.sources.length !== positions.length || ready.sources.some((source,index) =>
             source.frame !== positions[index].frame || source.lap !== positions[index].lap)) {
@@ -11621,6 +11623,10 @@
     return validateSharedScene(JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes)));
   }
 
+  function sameWaveFlow(ready, saved) {
+    return ready.direction === (saved.direction ?? "down") && ready.wrapRows === (saved.wrapRows ?? false);
+  }
+
   function validateSharedScene(scene) {
     if (![1, 2].includes(scene?.version) || !scene.settings || typeof scene.settings !== "object" || Array.isArray(scene.settings) ||
         !Number.isSafeInteger(scene.frame) || scene.frame < 0 || scene.frame > maxFrame ||
@@ -11629,11 +11635,13 @@
     }
     if (scene.animatrix !== undefined) {
       const wave = scene.animatrix;
-      const keys = ["algorithm", "mode", "apexSeed", "sourceFrame", "sourceLap", "pass", "sources", "controlSource", "erasures"];
+      const keys = ["algorithm", "mode", "apexSeed", "direction", "wrapRows", "sourceFrame", "sourceLap", "pass", "sources", "controlSource", "erasures"];
       if (!wave || typeof wave !== "object" || Array.isArray(wave) ||
           Object.keys(wave).some(key => !keys.includes(key)) ||
           wave.algorithm !== "codeWave" || !["mixed", "pure"].includes(wave.mode) ||
           (wave.apexSeed !== undefined && !["source", "first"].includes(wave.apexSeed)) ||
+          (wave.direction !== undefined && !["down", "up"].includes(wave.direction)) ||
+          (wave.wrapRows !== undefined && typeof wave.wrapRows !== "boolean") ||
           !Number.isSafeInteger(wave.sourceFrame) || wave.sourceFrame < 0 || wave.sourceFrame > maxFrame || wave.sourceFrame !== scene.frame ||
           !Number.isSafeInteger(wave.sourceLap) || wave.sourceLap < 0 || wave.sourceLap !== scene.lap ||
           !Number.isSafeInteger(wave.pass) || wave.pass < 0 || wave.pass > maxFrame ||
@@ -11887,6 +11895,7 @@
       await settled();
       const ready = fieldWave?.captureReadyState(), revision = fieldWave?.revision;
       if (!ready || ready.pass !== scene.animatrix.pass || ready.mode !== scene.animatrix.mode ||
+          !sameWaveFlow(ready, scene.animatrix) ||
           fieldWave.blocks.length !== metadata.waveResults.length) throw Error("Аниматрица не восстановлена полностью.");
       for (let index = 0; index < metadata.waveResults.length; index++) {
         const expected = metadata.waveResults[index], block = fieldWave.blocks[index];
@@ -16300,33 +16309,43 @@
       controls.classList.add("romb-strobe-standard");
       frequency.classList.replace("romb-transport-diamond", "gz-hx");
 
-      const actions = document.createElement("div");
-      actions.className = "romb-strobe-actions";
       strobeManualButton.className = "romb-strobe-divider romb-strobe-manual";
       frequency.querySelector(".romb-strobe-divider").replaceWith(strobeManualButton);
       strobeAutoButton.classList.add("romb-strobe-auto");
 
-      const optionsPanel = document.createElement("div");
-      optionsPanel.className = "romb-group-panel romb-strobe-options";
-      optionsPanel.id = "romb-strobe-options";
-      const optionsContent = document.createElement("div");
-      optionsContent.className = "romb-group-content";
-      optionsContent.append(channels);
-      optionsPanel.append(optionsContent);
-      actions.append(frequency, strobeAutoButton, optionsPanel);
-      controls.append(actions);
+      channels.className = "romb-strobe-options";
+      channels.setAttribute("aria-label", "Каналы и автоматический режим стробоскопа");
+      channels.hidden = true;
+      for (const control of channels.children) control.className = "romb-transport-diamond";
+      channels.append(strobeAutoButton);
+      for (const control of [strobeManualButton, ...channels.children]) {
+        const outline = document.createElement("span");
+        outline.className = "romb-strobe-inner-outline";
+        outline.setAttribute("aria-hidden", "true");
+        control.append(outline);
+      }
+      frequency.append(channels);
+      controls.append(frequency);
 
-      strobeManualButton.title = "ЧБ и Цвет. Нажатие вручную меняет фазу";
+      function showOptions(open) {
+        channels.hidden = !open;
+        strobeManualButton.setAttribute("aria-expanded", String(open));
+      }
+      strobeManualButton.title = "Вручную сменить фазу и открыть ЧБ, Цвет и Авто";
       strobeManualButton.setAttribute("aria-label", strobeManualButton.title);
-      strobeManualButton.setAttribute("aria-controls", "romb-field romb-strobe-options");
-      strobeManualButton.addEventListener("pointerdown", event => {
-        if (event.pointerType === "touch") actions.setAttribute("data-touch-open", "");
-      });
+      strobeManualButton.setAttribute("aria-controls", `romb-field ${channels.id}`);
+      showOptions(false);
+      strobeManualButton.addEventListener("click", () => showOptions(true));
       root.addEventListener("pointerdown", event => {
-        if (!strobeManualButton.contains(event.target) && !optionsPanel.contains(event.target)) {
-          actions.removeAttribute("data-touch-open");
-        }
+        if (!channels.hidden && !frequency.contains(event.target)) showOptions(false);
       }, {capture:true, passive:true});
+      frequency.addEventListener("keydown", event => {
+        if (event.key !== "Escape" || channels.hidden) return;
+        event.preventDefault();
+        event.stopPropagation();
+        showOptions(false);
+        strobeManualButton.focus({preventScroll:true});
+      });
     } else {
       strobeAutoButton.classList.add("romb-strobe-auto");
       channels.className = "romb-strobe-channels";

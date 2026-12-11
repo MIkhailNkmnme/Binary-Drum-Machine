@@ -1,4 +1,4 @@
-/* Ромбовая Аниматрица v0.013 */
+/* Ромбовая Аниматрица v0.014 */
 (() => {
   "use strict";
 
@@ -122,6 +122,8 @@
   function mountFieldWave(root, host) {
     const get = name => root.querySelector(`#romb-wave-${name}`);
     const starts = [...root.querySelectorAll('[data-romb-wave-start]')];
+    const directionButtons = [...root.querySelectorAll('[data-romb-wave-direction]')];
+    const wrapButton = get('wrap-rows');
     const passButton = get('play-passes');
     const status = get('status'), sourceControls = get('source-controls');
     const countInput = get('count'), rows = get('sources');
@@ -131,6 +133,7 @@
     let sourceFrame = 0, sourceLap = 0, error = '';
     let generation = 0, revision = 0;
     let adjacentPair = null;
+    let sweepDirection = 'down', wrapRows = false;
     let rowDraft = null, rewindToRow = false;
     let queuedRequest = null;
     let exportLocked = false;
@@ -141,12 +144,13 @@
     const checkpointInterval = 64;
     const recentPasses = 6;
     let historyBytes = 0;
-    let preferences = {count:5, starts:null};
+    let preferences = {count:5, starts:null, direction:'down', wrapRows:false};
     try {
       const saved = JSON.parse(localStorage.getItem('romb-wave-sources-v1'));
       if (Number.isSafeInteger(saved?.count) && saved.count >= 1 && saved.count <= 32) {
         preferences = {count:saved.count, starts:Array.isArray(saved.starts) && saved.starts.length === saved.count &&
-          saved.starts.every(validFrame) ? saved.starts : null};
+          saved.starts.every(validFrame) ? saved.starts : null,
+          direction:saved.direction === 'up' ? 'up' : 'down', wrapRows:saved.wrapRows === true};
       }
     } catch { /* The scene link and reload snapshot still carry the selection. */ }
     countInput.value = preferences.count;
@@ -160,9 +164,21 @@
       if (controlSource !== null) return build ? build.positions[controlSource]?.frame ?? null : null;
       return build?.target ?? operation?.target ?? null;
     }
-    function remember() {
-      preferences = {count:positions.length, starts:positions.map(item => item.frame)};
+    function rememberPreferences(changes) {
+      preferences = {...preferences, ...changes};
       try { localStorage.setItem('romb-wave-sources-v1', JSON.stringify(preferences)); } catch {}
+    }
+    function changeFlow(changes) {
+      if (busyNow()) return;
+      if (blocks.length) {
+        const state = captureReadyState();
+        if (Object.keys(changes).some(key => state[key] !== changes[key])) {
+          restore({...state, ...changes}, false, blocks.map(block => block.run));
+        }
+      } else {
+        rememberPreferences(changes);
+        render();
+      }
     }
     function selectTransport(index) {
       if (busyNow() || controlSource === index) return;
@@ -185,6 +201,14 @@
       sourceControls.hidden = !active;
       const busy = busyNow();
       countInput.disabled = busy;
+      const flow = queuedRequest?.kind === 'restore' ? queuedRequest.state :
+        build?.state ?? (active ? {direction:sweepDirection, wrapRows} : preferences);
+      for (const button of directionButtons) {
+        button.disabled = busy;
+        button.setAttribute('aria-pressed', String(button.dataset.rombWaveDirection === flow.direction));
+      }
+      wrapButton.disabled = busy;
+      wrapButton.setAttribute('aria-pressed', String(flow.wrapRows));
       if (active) countInput.value = selectedPositions().length;
       const list = selectedPositions();
       if (rows.children.length !== list.length) {
@@ -234,7 +258,7 @@
       const progress = rewind ? `Пересчёт ${operation.pass} → ${target}` : 'Расчёт…';
       const message = error || counter + (busy ? '\n' + progress : '');
       if (status.textContent !== message) status.textContent = message;
-      host.transportLabel(controlSource === null ? 'Проход Аниматрицы' : `Кадр Маятника блока ${controlSource + 1}`);
+      if (active) host.transportLabel(controlSource === null ? 'Проход Аниматрицы' : `Кадр Маятника блока ${controlSource + 1}`);
     }
     function preparingRows() { return rowDraft !== null && rowDraft.row < rowDraft.target; }
     function busyNow() { return suspended || exportLocked || !!build || !!operation || !!queuedRequest || preparingRows(); }
@@ -244,8 +268,14 @@
       rewindToRow = false;
     }
 
+    function draftStart(block) {
+      if (wrapRows && pass > 0) return sweepDirection === 'up' ? block.source.H - 1 : 0;
+      return sweepDirection === 'up' ? block.endRow - 2 : block.firstRow + 1;
+    }
+
     function rowCount() {
-      return Math.max(0, ...blocks.map(block => block.source.H - block.firstRow - 1));
+      return Math.max(0, ...blocks.map(block => sweepDirection === 'up' ?
+        draftStart(block) + 1 : block.source.H - draftStart(block)));
     }
 
     function canStepRow(direction) {
@@ -258,33 +288,52 @@
         // The spare bank is idle while an ordinary pass is paused.
         block.spare.set(block.values);
         return {...block, values:block.spare, source:{...block.source, val:block.spare},
-          areaPainter:null, differenceBits:null};
+          areaPainter:null, differenceBits:null, changedBounds:new Map()};
       });
       rowDraft = {blocks:preview, row:0, count, target};
     }
 
-    function nextValue(above, old) {
-      return above < 0 ? old : above === old ? -1 : above;
+    function nextValue(incoming, old) {
+      return incoming < 0 ? old : incoming === old ? -1 : incoming;
+    }
+
+    function inputFromSweep(values, previous, cell, offset, loop) {
+      const neighbor = cell + offset;
+      if (neighbor >= 0 && neighbor < values.length) return values[neighbor];
+      if (!loop) return -1;
+      return previous[neighbor < 0 ? neighbor + values.length : neighbor - values.length];
     }
 
     function applyDraftRow(direction) {
       const index = direction > 0 ? rowDraft.row : rowDraft.row - 1;
+      const stride = sweepDirection === 'up' ? -1 : 1;
+      const loop = wrapRows && pass > 0;
       rowDraft.blocks.forEach((draft, blockIndex) => {
         const original = blocks[blockIndex], {W, H} = draft.source;
-        const row = original.firstRow + 1 + index;
-        if (row >= H) return;
+        const row = draftStart(original) + index * stride;
+        if (row < 0 || row >= H) return;
         const from = row * W, end = from + W;
         if (direction > 0) {
-          let written = false;
+          const {firstCell, firstRow, endRow} = draft;
           for (let cell = from; cell < end; cell++) {
-            const bit = nextValue(draft.values[cell - W], original.values[cell]);
+            const bit = nextValue(inputFromSweep(draft.values, original.values, cell, -stride * W, loop), original.values[cell]);
             draft.values[cell] = bit;
-            if (bit >= 0) written = true;
+            if (bit >= 0) {
+              draft.firstCell = Math.min(draft.firstCell, cell);
+              draft.firstRow = Math.min(draft.firstRow, row);
+              draft.endRow = Math.max(draft.endRow, row + 1);
+            }
           }
-          if (written) draft.endRow = Math.max(draft.endRow, row + 1);
+          if (firstCell !== draft.firstCell || endRow !== draft.endRow) {
+            draft.changedBounds.set(row, {firstCell, firstRow, endRow});
+          }
         } else {
           draft.values.set(original.values.subarray(from, end), from);
-          if (row >= original.endRow) draft.endRow = Math.min(draft.endRow, row);
+          const bounds = draft.changedBounds.get(row);
+          if (bounds) {
+            Object.assign(draft, bounds);
+            draft.changedBounds.delete(row);
+          }
         }
       });
       rowDraft.row += direction;
@@ -323,13 +372,15 @@
 
     // Each displayed block keeps its last complete buffer. The spare buffer is
     // filled in slices, then all blocks exchange buffers at the same commit.
-    function work(items, target, initial = false, waveMode = mode, isolated = false, seedMode = apexSeed) {
+    function work(items, target, initial = false, waveMode = mode, isolated = false, seedMode = apexSeed,
+      flow = {direction:sweepDirection, wrapRows}) {
       const pending = isolated ? items.map(block => ({...block, previous:block.values,
         differenceBits:host.needsPrevious?.() ? new Int8Array(block.values.length) : null,
         values:block.spare, source:{W:block.source.W, H:block.source.H, val:block.spare}})) : items;
       if (isolated) pending.forEach((block, index) => host.prepareStep?.(block, items[index]));
       return {blocks:pending, pass:initial ? -1 : pass, target, phase:initial ? 'rewind' : null,
-        block:0, cell:0, first:0, last:-1, zeroes:0, mode:waveMode, apexSeed:seedMode};
+        block:0, cell:0, first:0, last:-1, zeroes:0, mode:waveMode, apexSeed:seedMode,
+        direction:flow.direction, wrapRows:flow.wrapRows};
     }
     function apexBytes(lanes) {
       return (lanes ?? []).reduce((total, lane) => total + (lane.cells.size + lane.front.size) * 32, 0);
@@ -424,29 +475,30 @@
           job.first = values.length; job.last = -1; job.zeroes = 0;
         }
         const end = Math.min(values.length, job.cell + 8192);
-        for (let i = job.cell; i < end; i++) {
-          if (block.differenceBits) block.differenceBits[i] = job.phase === 'rewind' ? -1 : block.previous ? block.previous[i] : values[i];
-          if (job.phase === 'rewind') {
+        const rewind = job.phase === 'rewind';
+        const up = !rewind && job.direction === 'up';
+        // Pass zero is the source. The first pass has an open boundary at its starting edge.
+        const loop = job.wrapRows && job.pass > 0;
+        const previous = block.previous ?? values;
+        for (let cell = job.cell; cell < end; cell++) {
+          const i = up ? values.length - 1 - cell : cell;
+          if (block.differenceBits) block.differenceBits[i] = rewind ? -1 : previous[i];
+          if (rewind) {
             values[i] = block.seed.val[i];
             if (job.mode === 'pure' && values[i] === 0) values[i] = 1;
           } else {
-            if (block.previous) values[i] = block.previous[i];
-            if (i >= (block.firstRow + 1) * W) {
-              values[i] = nextValue(values[i - W], values[i]);
-            }
+            values[i] = nextValue(inputFromSweep(values, previous, i, up ? W : -W, loop), previous[i]);
           }
           if (values[i] >= 0) {
-            if (job.first === values.length) job.first = i;
-            job.last = i;
+            job.first = Math.min(job.first, i);
+            job.last = Math.max(job.last, i);
             if (values[i] === 0) job.zeroes++;
           }
         }
         job.cell = end;
         if (end < values.length) continue;
-        if (job.phase === 'rewind') {
-          block.firstCell = job.first;
-          block.firstRow = Math.floor(job.first / W);
-        }
+        block.firstCell = job.first;
+        block.firstRow = Math.floor(job.first / W);
         block.endRow = Math.ceil((job.last + 1) / W);
         block.zeroes = job.zeroes;
         host.paintStep(block, job.phase === 'rewind', job.phase === 'rewind' ? 0 : job.pass + 1, job.apexSeed);
@@ -485,9 +537,10 @@
 
     function restore(state, keepRunning = false, reusable = null) {
       if (exportLocked) return 'Дождитесь завершения экспорта.';
-      state = {...state, apexSeed:state.apexSeed === 'first' ? 'first' : 'source'};
+      state = {...state, apexSeed:state.apexSeed === 'first' ? 'first' : 'source',
+        direction:state.direction === 'up' ? 'up' : 'down', wrapRows:state.wrapRows === true};
       if (blocks.length && !build && !operation && host.canAdvance?.() === false) {
-        queuedRequest = {kind:'restore', state, keepRunning}; running = false; render(); host.refresh(); return true;
+        queuedRequest = {kind:'restore', state, keepRunning, reusable}; running = false; render(); host.refresh(); return true;
       }
       const problem = host.capture();
       if (typeof problem === 'string') { error = problem; render(); return problem; }
@@ -571,7 +624,7 @@
         const request = queuedRequest; queuedRequest = null;
         if (request.kind === 'seek') seek(request.destination, request.showBeforeLastRow);
         else if (request.kind === 'row') stepRow(request.direction);
-        else restore(request.state, request.keepRunning);
+        else restore(request.state, request.keepRunning, request.reusable);
       }
       if (build) {
         try {
@@ -584,16 +637,19 @@
                   source:{W:seed.W, H:seed.H, val:values}, apex:null, freePositions:build.positions[index].freePositions ?? null,
                   firstCell:values.length, firstRow:seed.H, endRow:0};
               });
-              build.work = work(fresh, build.target, true, build.state.mode, false, build.state.apexSeed);
+              build.work = work(fresh, build.target, true, build.state.mode, false, build.state.apexSeed, build.state);
               build.capture = null;
             }
           }
           if (build.work && advanceWork(build.work, deadline).done) {
             blocks = build.work.blocks; positions = build.positions; pass = build.work.pass;
             mode = build.state.mode; apexSeed = build.state.apexSeed; sourceFrame = build.state.sourceFrame; sourceLap = build.state.sourceLap;
+            sweepDirection = build.state.direction; wrapRows = build.state.wrapRows;
             controlSource = Number.isSafeInteger(build.state.controlSource) && build.state.controlSource >= 0 &&
               build.state.controlSource < positions.length ? build.state.controlSource : null;
-            build = null; nextAt = now + delay; remember(); changed = true;
+            build = null; nextAt = now + delay;
+            rememberPreferences({count:positions.length, starts:positions.map(item => item.frame), direction:sweepDirection, wrapRows});
+            changed = true;
             revision++;
           }
         } catch (failure) {
@@ -656,17 +712,14 @@
       discardPassHistory();
       blocks = []; positions = []; error = ''; controlSource = null; apexSeed = 'source';
       generation++; revision++;
-      sourceControls.hidden = true; rows.replaceChildren();
-      syncStartButtons(false, false);
-      if (passButton) passButton.hidden = true;
-      status.hidden = true;
-      countInput.disabled = false;
+      render();
       host.setActive(false); host.refresh();
       if (restoreFocus) starts[0]?.focus({preventScroll:true});
     }
     function captureState() {
       if (queuedRequest?.kind === 'restore') return {...queuedRequest.state};
       return blocks.length || build ? {algorithm:'codeWave', mode:build?.state.mode ?? mode, apexSeed:build?.state.apexSeed ?? apexSeed,
+        direction:build?.state.direction ?? sweepDirection, wrapRows:build?.state.wrapRows ?? wrapRows,
         sourceFrame:build?.state.sourceFrame ?? sourceFrame, sourceLap:build?.state.sourceLap ?? sourceLap,
         pass:controlSource === null && queuedRequest?.kind === 'seek' ? queuedRequest.destination : build?.target ?? operation?.target ?? pass,
         sources:selectedPositions().map((item, index) => ({...item,
@@ -674,7 +727,7 @@
         controlSource:build ? build.state.controlSource ?? null : controlSource} : null;
     }
     function captureReadyState() {
-      return blocks.length ? {algorithm:'codeWave', mode, apexSeed, sourceFrame, sourceLap, pass,
+      return blocks.length ? {algorithm:'codeWave', mode, apexSeed, direction:sweepDirection, wrapRows, sourceFrame, sourceLap, pass,
         sources:positions.map(item => ({...item})), controlSource} : null;
     }
     function captureReadySnapshot(extraBytes = 0) {
@@ -684,7 +737,7 @@
         throw new RangeError('Для сохранения сцены перед переходом нужно больше 192 МиБ. Уменьшите N или поле.');
       }
       trimHistory(memoryLimit - required);
-      const snapshot = {blocks, extraBytes, positions:positions.map(item => ({...item})), mode, apexSeed,
+      const snapshot = {blocks, extraBytes, positions:positions.map(item => ({...item})), mode, apexSeed, sweepDirection, wrapRows,
         sourceFrame, sourceLap, pass, controlSource, playback:playbackState(), hostState:host.captureReadyHost?.()};
       readySnapshots.add(snapshot);
       return snapshot;
@@ -694,7 +747,7 @@
       build = operation = queuedRequest = null; suspended = exportLocked = false;
       clearRowDraft();
       discardPassHistory();
-      ({blocks, positions, mode, apexSeed, sourceFrame, sourceLap, pass, controlSource} = snapshot);
+      ({blocks, positions, mode, apexSeed, sweepDirection, wrapRows, sourceFrame, sourceLap, pass, controlSource} = snapshot);
       running = snapshot.playback.running; adjacentPair = snapshot.playback.adjacentPair;
       nextAt = 0; error = ''; generation++; revision++;
       host.setActive(blocks.length > 0); host.restoreReadyHost?.(snapshot.hostState); render(); host.refresh();
@@ -751,7 +804,8 @@
                 differenceBits:host.needsPrevious?.() ? new Int8Array(seed.val.length) : null,
                 firstCell:values.length, firstRow:seed.H, endRow:0, freePositions:state.sources[index].freePositions ?? null};
             });
-            job = work(fresh, state.pass, true, state.mode, false, state.apexSeed === 'first' ? 'first' : 'source'); job.external = true;
+            job = work(fresh, state.pass, true, state.mode, false, state.apexSeed === 'first' ? 'first' : 'source', state);
+            job.external = true;
             capturedPositions = key;
           }
           job.target = state.pass; job.scene = state;
@@ -786,8 +840,7 @@
         countInput.value = positions.length || preferences.count; return;
       }
       if (!blocks.length) {
-        preferences = {count, starts:null};
-        try { localStorage.setItem('romb-wave-sources-v1', JSON.stringify(preferences)); } catch {}
+        rememberPreferences({count, starts:null});
         return;
       }
       const state = captureState();
@@ -799,6 +852,10 @@
       if (state.controlSource >= count) state.controlSource = null;
       restore(state);
     });
+    for (const button of directionButtons) {
+      button.addEventListener('click', () => changeFlow({direction:button.dataset.rombWaveDirection}));
+    }
+    wrapButton.addEventListener('click', () => changeFlow({wrapRows:!(blocks.length ? wrapRows : preferences.wrapRows)}));
     for (const button of starts) button.addEventListener('click', () => {
       if (blocks.length || build) { close(); return; }
       if (busyNow()) return;
@@ -808,10 +865,11 @@
         return {frame, lap:host.sourceLap(frame)};
       });
       restore({mode:button.dataset.rombWaveStart, apexSeed:'source', pass:0, sourceFrame:position.frame, sourceLap:position.lap,
-        sources, controlSource:null});
+        sources, controlSource:null, direction:preferences.direction, wrapRows:preferences.wrapRows});
     });
     passButton?.addEventListener('click', () => selectTransport(null));
     window.addEventListener('pagehide', () => { running = false; });
+    render();
     return {
       get values() { return blocks[0]?.values ?? (build ? empty : null); },
       get blocks() { return blocks; }, get pass() { return pass; },

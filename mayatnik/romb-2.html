@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.439</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.440</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -33,7 +33,7 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=027"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=028"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=013"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
@@ -53,14 +53,14 @@
   <script defer src="mayatnik-animatrix-excel-shapes.js?v=976"></script>
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
-  <script defer src="mayatnik-rhomb-animatrix.js?v=013"></script>
+  <script defer src="mayatnik-rhomb-animatrix.js?v=014"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=003"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=439"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=440"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1966,11 +1966,10 @@
       --romb-mobile-slot:clamp(26px,7.5vw,34px);
       --romb-mobile-play:clamp(30px,9vw,36px);
       --romb-mobile-frequency:clamp(53px,17vw,72px);
-      --romb-mobile-strobe-width:calc(var(--romb-mobile-slot) + var(--romb-mobile-frequency) + 1px);
       left:50%!important; bottom:max(1px,env(safe-area-inset-bottom));
       box-sizing:border-box; width:min(620px,calc(100% - 8px)); height:auto;
       padding:2px; gap:1px; display:grid; align-items:center;
-      grid-template-columns:var(--romb-mobile-strobe-width) minmax(0,1fr) var(--romb-mobile-play)
+      grid-template-columns:var(--romb-mobile-frequency) minmax(0,1fr) var(--romb-mobile-play)
         minmax(0,1.35fr) 22px minmax(20px,.7fr) var(--romb-mobile-slot) var(--romb-mobile-slot) 24px;
       grid-template-areas:"strobe name play site step speed adjacent reset groups";
       border:1px solid #314858; border-radius:5px; background:#0b131cee;
@@ -2004,17 +2003,15 @@
     .romb-draft-mobile .romb-standalone-transport :is(#romb-step-minus,#romb-step-plus)::before { height:7px; }
     .romb-draft-mobile .romb-standalone-transport .romb-step-count .romb-frame-step { height:14px; font-size:12px; }
     .romb-draft-mobile .romb-standalone-transport .romb-strobe-shortcuts { justify-self:stretch; }
-    .romb-draft-mobile .romb-standalone-transport .romb-strobe-actions { width:100%; gap:1px; }
     .romb-draft-mobile .romb-standalone-transport .romb-strobe-frequency {
       width:var(--romb-mobile-frequency); height:26px; padding-inline:2px;
       grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr); gap:1px;
     }
     .romb-draft-mobile .romb-standalone-transport .romb-strobe-frequency input { font-size:10px; }
     .romb-draft-mobile .romb-standalone-transport .romb-strobe-divider { width:14px; height:30px; }
-    .romb-draft-mobile .romb-standalone-transport :is(.romb-strobe-auto,.romb-adjacent-menu,.romb-adjacent-menu > button,#romb-reset) {
+    .romb-draft-mobile .romb-standalone-transport :is(.romb-adjacent-menu,.romb-adjacent-menu > button,#romb-reset) {
       width:var(--romb-mobile-slot); height:var(--romb-mobile-slot); flex-basis:var(--romb-mobile-slot);
     }
-    .romb-draft-mobile .romb-standalone-transport .romb-strobe-auto { font-size:9px; }
     .romb-draft-mobile .romb-mobile-groups-jump {
       grid-area:groups; min-width:24px; min-height:30px; font-size:17px;
     }
@@ -2189,7 +2186,13 @@
       font:inherit; text-align:left;
     }
     .romb-strobe-frequency label:first-child input { text-align:right; }
-    .romb-strobe-standard { --c:var(--cyan); align-items:center; }
+    .romb-strobe-standard {
+      --c:var(--cyan); --romb-strobe-diamond:30px;
+      /* The 2 px gap is measured perpendicular to the diagonal edges. */
+      --romb-strobe-offset:calc(var(--romb-strobe-diamond) / 2 + 1.414214px);
+      align-items:center;
+    }
+    .romb-strobe-standard:has(.romb-strobe-manual[aria-expanded="true"]) { position:relative; z-index:4; }
     .romb-strobe-standard .gz-hx { width:var(--gz-w); }
     .romb-strobe-standard .romb-strobe-frequency {
       --frequency-outline:color-mix(in srgb,var(--c) 20%,#000);
@@ -2204,7 +2207,7 @@
     .romb-strobe-standard .romb-strobe-frequency:focus-within { --frequency-outline:var(--c); }
     .romb-strobe-standard .romb-strobe-divider {
       position:relative; isolation:isolate; display:grid; place-items:center;
-      width:18px; height:calc(var(--gz-h) + 6px); padding:0; border:0; background:transparent;
+      width:18px; height:calc(var(--gz-h) + 6px); justify-self:center; padding:0; border:0; background:transparent;
       color:var(--cyan); font:inherit; cursor:pointer;
     }
     .romb-strobe-standard .romb-strobe-divider::before,
@@ -2220,16 +2223,33 @@
     .romb-strobe-standard .romb-strobe-divider:is(:hover,:focus-visible,[aria-pressed="true"])::before {
       background:var(--cyan);
     }
-    .romb-strobe-standard .romb-strobe-divider[aria-pressed="true"]::after { background:#33452b; }
-    .romb-strobe-standard .romb-strobe-auto::after {
+    .romb-strobe-standard .romb-strobe-divider[aria-expanded="true"] {
+      width:var(--romb-strobe-diamond); height:var(--romb-strobe-diamond); z-index:1;
+    }
+    .romb-strobe-options { position:absolute; z-index:2; top:50%; left:50%; width:0; height:0; }
+    .romb-strobe-options > .romb-transport-diamond {
+      position:absolute; top:calc(-1 * var(--romb-strobe-offset)); left:0;
+      width:var(--romb-strobe-diamond); height:var(--romb-strobe-diamond);
+      transform:translate(-50%,-50%); font:9px/1 monospace;
+    }
+    .romb-strobe-standard .romb-strobe-options > .romb-transport-diamond::after,
+    .romb-strobe-standard .romb-strobe-divider::after {
+      inset:1.5px;
       background:radial-gradient(ellipse at center,#10151e 0%,#17202c 42%,#344351 100%);
     }
-    .romb-strobe-actions { position:relative; display:flex; align-items:center; gap:2px; }
-    .romb-strobe-actions > .romb-strobe-options {
-      position:absolute; z-index:2; bottom:100%; inset-inline-start:0; visibility:hidden;
+    .romb-strobe-inner-outline {
+      position:absolute; inset:3px; pointer-events:none; visibility:hidden; background:var(--cyan);
+      clip-path:polygon(evenodd,50% 0,100% 50%,50% 100%,0 50%,50% 0,
+        50% 7%,7% 50%,50% 93%,93% 50%,50% 7%);
     }
-    .romb-strobe-actions:is([data-touch-open], :has(.romb-strobe-manual:hover), :has(:focus-visible),
-      :has(.romb-strobe-options:hover)) > .romb-strobe-options { visibility:visible; }
+    button:is([aria-pressed="true"],:active) > .romb-strobe-inner-outline { visibility:visible; }
+    .romb-strobe-options > #romb-strobe-bits { left:calc(-1 * var(--romb-strobe-offset)); }
+    .romb-strobe-options > #romb-strobe-paint { left:var(--romb-strobe-offset); }
+    .romb-strobe-options > .romb-strobe-auto { top:calc(-2 * var(--romb-strobe-offset)); }
+    :is(.romb-strobe-options > .romb-transport-diamond, .romb-strobe-standard .romb-strobe-divider) {
+      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+      user-select:none; touch-action:manipulation;
+    }
     .romb-strobe-frequency input:focus-visible { text-decoration:underline; }
     .romb-strobe-frequency input::-webkit-inner-spin-button,
     .romb-strobe-frequency input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
@@ -2796,7 +2816,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=278">Инструкция</a>
+      <a href="romb-instruction.html?v=279">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -2811,7 +2831,7 @@
     </header>
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
-        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.439</small></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.440</small></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -3285,6 +3305,15 @@
         <div id="romb-wave-controls">
           <button type="button" class="gz-hx" data-romb-wave-start="mixed" aria-pressed="false" aria-controls="romb-field"
             aria-label="Аниматрица" title="Включить Аниматрицу"><span class="gz-ic" aria-hidden="true">▦</span></button>
+          <div class="gz-hx gz-pair gz-split" role="group" aria-label="Направление прохода Аниматрицы">
+            <button type="button" class="gz-half gz-h0" data-romb-wave-direction="down" aria-pressed="true" aria-controls="romb-field"
+              title="Считать строки сверху вниз" aria-label="Считать строки сверху вниз"><span class="gz-nm">Вниз</span></button>
+            <button type="button" class="gz-half gz-h1" data-romb-wave-direction="up" aria-pressed="false" aria-controls="romb-field"
+              title="Считать строки снизу вверх" aria-label="Считать строки снизу вверх"><span class="gz-nm">Вверх</span></button>
+          </div>
+          <button type="button" class="gz-hx" id="romb-wave-wrap-rows" aria-pressed="false" aria-controls="romb-field"
+            title="Со второго прохода читать противоположную крайнюю строку предыдущего прохода"
+            aria-label="Замкнуть первую и последнюю строки со второго прохода"><span class="gz-nm">Кольцо строк</span></button>
           <label class="gz-hx romb-wave-count" title="Число независимых исходных кадров: от 1 до 32; общий бюджет снимков 192 МиБ"><span aria-hidden="true">N</span><input type="number" id="romb-wave-count" min="1" max="32" step="1" value="5" aria-label="Число исходных кадров Аниматрицы"></label>
           <div id="romb-wave-source-controls" role="group" aria-label="Начальные кадры независимых блоков Аниматрицы" hidden>
             <div id="romb-wave-sources"></div>

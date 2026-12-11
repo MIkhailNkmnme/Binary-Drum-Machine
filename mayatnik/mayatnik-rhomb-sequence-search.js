@@ -1,4 +1,4 @@
-/* Sequence search for the Rhomb Pendulum and Animatrix blocks, v0.027. */
+/* Sequence search for the Rhomb Pendulum and Animatrix blocks, v0.028. */
 (() => {
   "use strict";
 
@@ -265,7 +265,8 @@
         .map(({frame,lap})=>({frame,lap}));
       const signature = JSON.stringify({version:scene.version,assembly:['square','four'].includes(scene.settings?.selectedAssembly)?scene.settings.selectedAssembly:null,
         settings:Object.fromEntries(physical.map(key=>[key,scene.settings?.[key]])),
-        routes:scene.routes?.map(route=>route instanceof Map?[...route]:route),mode:state.mode,sources});
+        routes:scene.routes?.map(route=>route instanceof Map?[...route]:route),mode:state.mode,
+        direction:state.direction ?? 'down',wrapRows:state.wrapRows ?? false,sources});
       if (!datasetIds.has(signature)) datasetIds.set(signature,nextDatasetId++);
       return datasetIds.get(signature);
     }
@@ -988,6 +989,8 @@
         if (!useMany(context,isMoving)) return;
         const pendingState=pendingWaveHit?.scene?.animatrix, currentState=many.scene.animatrix;
         if(pendingWaveHit && pendingWaveHit.frame===frame && pendingState?.mode===currentState?.mode &&
+          (pendingState?.direction ?? 'down')===(currentState?.direction ?? 'down') &&
+          (pendingState?.wrapRows ?? false)===(currentState?.wrapRows ?? false) &&
           JSON.stringify(pendingState?.sources)===JSON.stringify(currentState?.sources)) {
           chosen={...pendingWaveHit,dataset:many.dataset};focusPending=true;pendingWaveHit=null;
         }
