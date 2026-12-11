@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "sourceLinkFrame": 260,
+  "screenshotFrame": 270,
+  "revision": "2134a03ac1543e5355c57633b27a13b549782efa",
+  "files": [
+    {
+      "file": "phone-source-260.png",
+      "frame": 260,
+      "width": 511,
+      "height": 511,
+      "rgbaSha256": "a8d6a2d6067f10df1c320011065485aeb4be65ad13d456dfded2d80deda7bdb3",
+      "pngSha256": "c318e2b7aa47bd0726b63eeef178adf32621f44709739dffad518a4ad787a822",
+      "area": {
+        "left": 256,
+        "top": 0,
+        "right": 767,
+        "bottom": 511
+      }
+    },
+    {
+      "file": "phone-source-270.png",
+      "frame": 270,
+      "width": 511,
+      "height": 511,
+      "rgbaSha256": "1e2ba0ac444509abad548c59ce2f9f80edd5af1504ca294e5f93281da510f657",
+      "pngSha256": "2d539d99d5d9eb8fa76c5d8168f7d3f6d0898acae24c28a576925465db13a795",
+      "area": {
+        "left": 256,
+        "top": 0,
+        "right": 767,
+        "bottom": 511
+      }
+    }
+  ]
+}

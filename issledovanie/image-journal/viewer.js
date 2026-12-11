@@ -39,6 +39,21 @@
     scene.hidden = false;
   }
 
+  function sceneTarget(code) {
+    if (/^0\.[A-Za-z0-9_-]+$/.test(code)) {
+      try {
+        const payload = code.slice(2);
+        const binary = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+        const value = JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, c => c.charCodeAt(0))));
+        if (value?.version === 2 && value.settings && typeof value.settings === 'object' &&
+            !Array.isArray(value.settings) && Array.isArray(value.routes)) {
+          return {url: '/mayatnik/romb-2.html#romb=' + payload, label: 'Открыть кадр в Ромбе 2'};
+        }
+      } catch { /* Older scene codes retain the standard Mayatnik route. */ }
+    }
+    return {url: mayatnik + '#s=' + code, label: 'Открыть кадр в Маятнике'};
+  }
+
   async function describeScene(link, figure) {
     scene.hidden = true;
     scene.removeAttribute('href');
@@ -55,7 +70,8 @@
         if (!code) throw new Error();
         if (selected !== link || !viewer.open) return;
         sceneStatus.textContent = '';
-        showScene(mayatnik + '#s=' + code, 'Открыть кадр в Маятнике');
+        const target = sceneTarget(code);
+        showScene(target.url, target.label);
       } catch {
         if (selected !== link || !viewer.open) return;
         sceneStatus.textContent = 'Параметры кадра не загрузились.';

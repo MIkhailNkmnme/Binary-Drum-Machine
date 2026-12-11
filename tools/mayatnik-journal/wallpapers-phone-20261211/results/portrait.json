@@ -1,0 +1,24 @@
+{
+  "file": "phone-frame270-1080x2400.png",
+  "width": 1080,
+  "height": 2400,
+  "frame": 270,
+  "sourceWidth": 511,
+  "sourceHeight": 511,
+  "sourceSha256": "2d539d99d5d9eb8fa76c5d8168f7d3f6d0898acae24c28a576925465db13a795",
+  "scale": 2,
+  "placement": {
+    "x": 29,
+    "y": 689
+  },
+  "padding": {
+    "left": 29,
+    "right": 29,
+    "top": 689,
+    "bottom": 689
+  },
+  "background": "#0b1620",
+  "sha256": "54f027c0631bd2e0fe287f193932880d0c63908f0a37c1531ce74a99eba8d360",
+  "decodedEveryPixelExact": true,
+  "method": "native Zerkalius scene; integer nearest-neighbor placement; no color substitutions"
+}
