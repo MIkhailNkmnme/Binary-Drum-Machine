@@ -7634,6 +7634,17 @@
       framePrefix.textContent = "Аниматрица · проход " + formatter.format(fieldWave.pass) + " · ";
       frameScale.textContent = scaleLabel(scale);
       frameSuffix.textContent = fieldWave.blocks.length + " кадров";
+      if (showStatistics && items.length) {
+        const sourceFrame = fieldWave.sourceControl === null ? items[0].block.run.frame : fieldWave.transportFrame;
+        setStatisticsValues({
+          frame: "Проход " + formatter.format(fieldWave.pass),
+          position: "Исходный кадр " + formatter.format(sourceFrame),
+          scale: scaleLabel(scale),
+          operation: "Аниматрица Code",
+          field: [...new Set(items.map(({block}) => formatter.format(block.source.W) + " × " + formatter.format(block.source.H)))].join(" / "),
+          status: "Блоков " + formatter.format(items.length)
+        });
+      }
       paintGifCrop(context, canvas, view, x, y, scale, ratio);
       paintOverview(overviewFrame, null, styles);
       syncOverviewWindow(overviewFrame, rect, bounds, x, y, w, h, scale, fullHeight);
@@ -14085,7 +14096,12 @@
     mountStatisticsScrolling();
     mountFieldReadout();
     statisticsHoleColors?.addEventListener("click", selectStatisticsHole);
-    statisticsButton.addEventListener("click", () => setStatisticsVisible(!showStatistics));
+    statisticsButton.addEventListener("click", () => {
+      const open = !showStatistics;
+      if (open && fieldWave?.values && fieldReadout && zen) leaveZen?.();
+      setStatisticsVisible(open);
+      if (open && fieldWave?.values) fieldReadout?.scrollIntoView({block:"start"});
+    });
     statisticsShareButton?.addEventListener("click", createShareLink);
     byId("romb-statistics-close").addEventListener("click", () => {
       setStatisticsVisible(false);
