@@ -16223,11 +16223,7 @@
       actions.className = "romb-strobe-actions";
       strobeManualButton.className = "romb-strobe-divider romb-strobe-manual";
       frequency.querySelector(".romb-strobe-divider").replaceWith(strobeManualButton);
-      const autoLabel = document.createElement("span");
-      autoLabel.className = "gz-nm";
-      autoLabel.textContent = strobeAutoButton.textContent;
-      strobeAutoButton.className = "gz-hx romb-strobe-auto";
-      strobeAutoButton.replaceChildren(autoLabel);
+      strobeAutoButton.classList.add("romb-strobe-auto");
 
       const optionsPanel = document.createElement("div");
       optionsPanel.className = "romb-group-panel romb-strobe-options";
@@ -16283,13 +16279,6 @@
       window.ZerkaliusWatermark.mountPixelBrand(label, name);
       label.setAttribute("aria-hidden", "true");
       button.append(label);
-      if (mobileDraft) {
-        const icon = document.createElement("span");
-        icon.className = "romb-mobile-step-icon";
-        icon.setAttribute("aria-hidden", "true");
-        icon.textContent = direction === "back" ? "◀" : "▶";
-        button.append(icon);
-      }
       button.addEventListener("click", step);
       return button;
     }
@@ -16308,7 +16297,9 @@
       const groupsJump = document.createElement("button");
       groupsJump.type = "button";
       groupsJump.className = "romb-mobile-groups-jump";
-      groupsJump.textContent = "Группы";
+      groupsJump.textContent = "≡";
+      groupsJump.title = "Группы настроек";
+      groupsJump.setAttribute("aria-label", groupsJump.title);
       groupsJump.addEventListener("click", () => {
         if (zen) leaveZen?.();
         root.querySelector(".romb-draft-controls")?.scrollIntoView({block:"start", behavior:"instant"});
@@ -16413,11 +16404,6 @@
         }
       };
       const positionBrandScrubber = () => {
-        if (mobileDraft?.matches) {
-          playBounds = null;
-          syncFrameSlider();
-          return;
-        }
         const name = brandName.getBoundingClientRect(), domain = brandDomain.getBoundingClientRect();
         const anchor = brandAnchor.getBoundingClientRect(), playRect = play.getBoundingClientRect();
         const start = Math.min(name.left, domain.left), top = Math.min(name.top, domain.top, playRect.top);
