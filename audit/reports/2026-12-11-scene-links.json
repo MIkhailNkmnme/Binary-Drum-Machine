@@ -1,0 +1,1179 @@
+{
+  "дата": "2026-12-11",
+  "область": "Видео YouTube из раздела Исследования и рабочих материалов tools/youtube. Ссылки на Маятник и файлы сцен в HTML исследований.",
+  "метод": "Для видео проверены назначения кликабельных URL из публичной страницы YouTube. Для исследований ссылки извлечены из HTML репозитория, проверены HTTP-адреса и декодированы параметры #romb. Общий адрес каталога перепроверен запросом GET. Ссылки на другие сайты в отчёт не включены.",
+  "найдено видео": 48,
+  "получено описаний": 45,
+  "получено описаний двух каналов проекта": 36,
+  "страниц исследований": 29,
+  "декодировано ссылок на сцены": 32,
+  "исправления": [
+    {
+      "адрес": "https://1001100.online/issledovanie/",
+      "каталог": "https://1001100.online/issledovanie/Zerkalius-issledovanie.html",
+      "ссылок из проверенных описаний": 5
+    },
+    {
+      "адрес": "https://1001100.online/issledovanie/romb-fractal-1024-2048/postroenie.html",
+      "сцена": {
+        "rows": 1024,
+        "frame": 314
+      },
+      "локальная браузерная проверка": "Маятник рассчитал кадр 314 после перехода."
+    }
+  ],
+  "примечание": "Существующие описания YouTube не редактировались. Подготовлен прямой адрес построения для описания видео о цветных фрактальных ромбах.",
+  "видео после исключения доступных сторонних описаний": [
+    {
+      "видео": "https://youtu.be/-TH5nu6qF74",
+      "название": "Ромбовый Маятник → Аниматрица · Нижний прямоугольник · 4K",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/lower-rectangle-512/",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/-WXeCDsf5_k",
+      "название": "Ромбовый Маятник · Кадры 1–4096 · 15 минут в 4К",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/",
+          "HTTP до правки": "HTTP Error 404: Not Found",
+          "исправление": "Добавлен переход к каталогу."
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/0cPIoqcshy8",
+      "название": "Маятниковые Пузыри",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/Zerkalius-issledovanie.html",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/3YCA_b_1At8",
+      "название": "XOR-бинокль ЧБ · 2N−1 · Стык в один ряд",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/bitnokol/control/",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/4_XYyU9kGqU",
+      "название": "Аниматрица N512 в квадрате · два поля друг над другом, полный цикл Mixed",
+      "канал": "Mikhail Nikname",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/animatrix-letters/",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/5O2JiIOLhQA",
+      "название": "Маятниковый привод — робо-техно и два маятника | Зеркалиус",
+      "канал": "Mikhail Nikname",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/pendulum-music/",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/synthesis-gallery.html",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/Zerkalius-mayatnik-synthesis.html",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/72fz93JK1Es",
+      "название": "Ромбовый Маятник · Оранжевый XOR и три угловых ромба · 2–4096 | Зеркалиус",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/EimTXk9Bz_s",
+      "название": "Канон двух берегов — музыка встречных маятников | Зеркалиус",
+      "канал": "Mikhail Nikname",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/pendulum-music/",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/synthesis-gallery.html",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/Zerkalius-mayatnik-synthesis.html",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/EouYfaIQ6jk",
+      "название": "Ромбовый Маятник Вертикальный XOR. Часть 1",
+      "канал": "Mikhail Nikname",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/FW4pphFbLU4",
+      "название": "Ромбовый Маятник · Углы вниз и стробоскоп 17/1 · Кадры 1–512 | Зеркалиус",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/romb-403-xor/",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html?v=270",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/Fyc9d5H1E8U",
+      "название": "Маятник — шаблоны по центральной оси | Зеркалиус",
+      "канал": "Mikhail Nikname",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/image-journal/#central-axis-templates",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/Zerkalius-mayatnik.html",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/Ia7zx3oS0KU",
+      "статус": "Описание стороннего видео не получено."
+    },
+    {
+      "видео": "https://youtu.be/JSSsohuj47c",
+      "название": "Цветные фрактальные ромбы · 1–2048 · точные пиксели 2×2 · 4K",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/romb-fractal-1024-2048/",
+          "HTTP до правки": 200,
+          "исправление": "На странице добавлена ссылка на точное построение."
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/Jm2bn4uhH9Q",
+      "название": "Маятник — центральная ось | Янтарь и бирюза · Зеркалиус",
+      "канал": "Mikhail Nikname",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/image-journal/#central-axis-templates",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/Zerkalius-mayatnik.html",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/"
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/KN4IB3T5lg4",
+      "название": "Фрактальный Маятник · 6561 треугольник · XOR · 0–9128 | Зеркалиус",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/"
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/",
+          "HTTP до правки": "HTTP Error 404: Not Found",
+          "исправление": "Добавлен переход к каталогу."
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/LFMvklm2oKc",
+      "название": "Фрактальный Маятник · Параллельный ход · Кадры 1–512 | Зеркалиус",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/QC0W_YN8WrM",
+      "название": "XOR-бинокль ЧБ · 2N · Стык в один ряд",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/bitnokol/control/#wide",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/R9zr-kg9gkM",
+      "название": "Ромбовый Маятник · Вертикаль 1 024–3 968 | Тёмная музыка из битов · 4K",
+      "канал": "Mikhail Nikname",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/"
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/UDvzqL0IyzY",
+      "название": "Цветной XOR-бинокль · Дырки 255 · раздельные цвета 0 и 1 · 4K",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/bitnokol/color/holes-255/",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/V5tt-nKsMIs",
+      "статус": "Видеозапись первой части. В протоколе YouTube указана приватная видимость."
+    },
+    {
+      "видео": "https://youtu.be/Wg3_Q95Yjwo",
+      "название": "Цветной XOR-бинокль · 16 фаз · 4×4 · 4K",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/bitnokol/color/phases/",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/XkdaO6AsdrI",
+      "название": "Ромбовый Маятник Вертикальный XOR. Часть 2",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/YRyzDvYmbmw",
+      "название": "Zerkalius — Глифы · музыка из битов и графов",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/"
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/_Cdhl9iWcx8",
+      "название": "Zerkalius 1001100 — Симбиоз | Seven Languages · 96 BPM",
+      "канал": "Mikhail Nikname",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/"
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/Zerkalius-issledovanie.html",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/ayhrblAQWJI",
+      "название": "Ромбовый Маятник · 100 палитр кадра 2048 · Стробоскоп · 4K",
+      "канал": "Mikhail Nikname",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/image-journal/",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/hCs0qLkz6so",
+      "название": "Ромбовый Маятник · XOR · Чётные кадры 2–4096 | Зеркалиус",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/jKTJVJFHalg",
+      "название": "Ромбовый Маятник · XNOR · Чётные кадры 2–4096 | Зеркалиус",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/kjnF5nIF_7o",
+      "название": "Ромбовый Маятник · Звук из битов | 1024 строки · Зеркалиус",
+      "канал": "Mikhail Nikname",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/wolfram-nks/romb-1024-only-color-0-561.html#bit-sound",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/image-journal/#romb-1024-only-color-0-561",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/"
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/l5vXlTNBIa4",
+      "название": "fractal pendulum level3 0000 4095 4094x2048 5fps lossless",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/mDDyiNisL-4",
+      "название": "Ромбомонтаж киноленты Серпинского · полный цикл · 4К",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/romb-montage-sierpinski/",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/"
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/",
+          "HTTP до правки": "HTTP Error 404: Not Found",
+          "исправление": "Добавлен переход к каталогу."
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/mFCSld9m_eY",
+      "название": "Цветной XOR-бинокль · 4 угла · 2×2 · 4K",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/bitnokol/color/phases/",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/ny0yJCdV6xs",
+      "название": "Аниматрица N512 · первый кадр Маятника, разгон и полный цикл Mixed",
+      "канал": "Mikhail Nikname",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/animatrix-letters/",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/p6DduT6EyPA",
+      "название": "Ромбовый Маятник · До кадра 3968 | Музыка из битов · 4K",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/"
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/",
+          "HTTP до правки": "HTTP Error 404: Not Found",
+          "исправление": "Добавлен переход к каталогу."
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/psSvVW1gaR0",
+      "название": "Ромбовый Маятник · Нижний прямоугольник · 4096 кадров за 10 минут · 4K",
+      "канал": "Mikhail Nikname",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/qNv7ZW1e1I8",
+      "статус": "Описание стороннего кавера не получено."
+    },
+    {
+      "видео": "https://youtu.be/qzYcZxq4r_g",
+      "название": "Ромбовый Маятник · Красный XOR · Чётные кадры 2–4096 | Зеркалиус",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/w62rVaeDtI0",
+      "название": "Ромбовый Маятник · Оранжевый XOR · Чётные кадры 2–4096 | Зеркалиус",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/wN1xyspZ8Xc",
+      "название": "Три ромба · Центральный XOR · 0–9128 | Фрактальный Маятник Зеркалиуса",
+      "канал": "Binary Drum Machine (Zerkalius)",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/"
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/",
+          "HTTP до правки": "HTTP Error 404: Not Found",
+          "исправление": "Добавлен переход к каталогу."
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    },
+    {
+      "видео": "https://youtu.be/zIWL4-FL4y0",
+      "название": "Цветной XOR-бинокль · музыка из битов",
+      "канал": "Mikhail Nikname",
+      "ссылки на сайт": [
+        {
+          "адрес": "https://1001100.online/issledovanie/bitnokol/color/",
+          "HTTP до правки": 200
+        }
+      ],
+      "прямая ссылка на сохранённую сцену": "нет"
+    }
+  ],
+  "исследования": [
+    {
+      "страница": "https://1001100.online/issledovanie/Zerkalius-issledovanie.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/romb-fractal-1024-2048/postroenie.html",
+          "HTTP до правки": "HTTP Error 404: Not Found"
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/animatrix-letters/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "сцена": {
+            "version": 2,
+            "frame": 1,
+            "lap": 0,
+            "rows": 512,
+            "pass": 22
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "сцена": {
+            "version": 2,
+            "frame": 1,
+            "lap": 0,
+            "rows": 1024,
+            "pass": 1
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "сцена": {
+            "version": 2,
+            "frame": 333,
+            "lap": 0,
+            "rows": 512,
+            "pass": 877
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "сцена": {
+            "version": 2,
+            "frame": 333,
+            "lap": 0,
+            "rows": 512,
+            "pass": 436
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/animatrix-letters/scene-436.json",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "сцена": {
+            "version": 2,
+            "frame": 256,
+            "lap": 0,
+            "rows": 512,
+            "pass": 685
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/animatrix-letters/scene.json",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "сцена": {
+            "version": 2,
+            "frame": 256,
+            "lap": 0,
+            "rows": 512,
+            "pass": 133
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/animatrix-letters/scene-133.json",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/bitnokol/color/holes-255/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "сцена": {
+            "version": 2,
+            "frame": 1569,
+            "lap": 0,
+            "rows": 1024,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/bitnokol/color/holes-255/scene.json",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/bitnokol/color/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "сцена": {
+            "version": 2,
+            "frame": 1569,
+            "lap": 0,
+            "rows": 1024,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/bitnokol/color/scene.json",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/bitnokol/control/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "сцена": {
+            "version": 2,
+            "frame": 1024,
+            "lap": 0,
+            "rows": 2048,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "сцена": {
+            "version": 2,
+            "frame": 1025,
+            "lap": 0,
+            "rows": 2048,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/bitnokol/wide/scene.json",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/bitnokol/control/scene.json",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/bitnokol/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "сцена": {
+            "version": 2,
+            "frame": 786,
+            "lap": 0,
+            "rows": 2048,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "сцена": {
+            "version": 2,
+            "frame": 1025,
+            "lap": 0,
+            "rows": 2048,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/bitnokol/scene.json",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/desktop-wallpapers/rhomb-1024/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/fractal-pendulum/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "сцена": {
+            "version": 2,
+            "frame": 301,
+            "lap": 0,
+            "rows": 2048,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/image-journal/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "сцена": {
+            "version": 2,
+            "frame": 236,
+            "lap": 0,
+            "rows": 512,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/image-journal/rhomb-collection/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/image-journal/rhomb-collection/wallpapers.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/lower-rectangle-512/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "сцена": {
+            "version": 2,
+            "frame": 399,
+            "lap": 0,
+            "rows": 1024,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/tools/mayatnik-journal/lower-rectangle-512-20261211/scene.json",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/pixel-reduction/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/romb-403-xor/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "сцена": {
+            "version": 2,
+            "frame": 403,
+            "lap": 0,
+            "rows": 1024,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/romb-403-xor/scene.json",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/romb-cycle-4202/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "сцена": {
+            "version": 2,
+            "frame": 4202,
+            "lap": 0,
+            "rows": 8,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "сцена": {
+            "version": 2,
+            "frame": 106,
+            "lap": 0,
+            "rows": 8,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/romb-cycle-4202/scene.json",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/romb-fountain/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "сцена": {
+            "version": 2,
+            "frame": 13057,
+            "lap": 0,
+            "rows": 1024,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/romb-fountain/scene.json",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/romb-fractal-1024-2048/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/issledovanie/romb-fractal-1024-2048/postroenie.html",
+          "HTTP до правки": "HTTP Error 404: Not Found"
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/romb-fractal-1024-2048/scene.json",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/romb-montage-sierpinski/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "сцена": {
+            "version": 2,
+            "frame": 174,
+            "lap": 0,
+            "rows": 1024,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/romb-montage-sierpinski/scene.json",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/romb-planar-turns/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "сцена": {
+            "version": 2,
+            "frame": 262,
+            "lap": 0,
+            "rows": 512,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "сцена": {
+            "version": 2,
+            "frame": 262,
+            "lap": 0,
+            "rows": 512,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "сцена": {
+            "version": 2,
+            "frame": 308,
+            "lap": 0,
+            "rows": 512,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "сцена": {
+            "version": 2,
+            "frame": 262,
+            "lap": 0,
+            "rows": 512,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "сцена": {
+            "version": 2,
+            "frame": 262,
+            "lap": 0,
+            "rows": 512,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/romb-ramki-50/index.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb-2.html",
+          "сцена": {
+            "version": 2,
+            "frame": 50,
+            "lap": 0,
+            "rows": 512,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/issledovanie/romb-ramki-50/scene.json",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/wolfram-nks/romb-1024-only-color-0-561.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "сцена": {
+            "version": 2,
+            "frame": 2392,
+            "lap": 0,
+            "rows": 1024,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "сцена": {
+            "version": 2,
+            "frame": 2392,
+            "lap": 0,
+            "rows": 1024,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "сцена": {
+            "version": 2,
+            "frame": 2049,
+            "lap": 0,
+            "rows": 1024,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/wolfram-nks/romb-atlas.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/wolfram-nks/romb-contact-atlas.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/wolfram-nks/romb-contact.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/wolfram-nks/romb-cycle-4096.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/wolfram-nks/romb-gif-view.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/wolfram-nks/romb-period.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/wolfram-nks/romb-route-sequences.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "сцена": {
+            "version": 1,
+            "frame": 256,
+            "lap": 0,
+            "rows": 512,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "сцена": {
+            "version": 1,
+            "frame": 24433,
+            "lap": 0,
+            "rows": 256,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        },
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "сцена": {
+            "version": 1,
+            "frame": 24433,
+            "lap": 0,
+            "rows": 256,
+            "pass": null
+          },
+          "HTTP до правки": 200
+        }
+      ]
+    },
+    {
+      "страница": "https://1001100.online/issledovanie/wolfram-nks/romb-search.html",
+      "ссылки": [
+        {
+          "адрес": "https://1001100.online/mayatnik/romb.html",
+          "HTTP до правки": 200
+        }
+      ]
+    }
+  ]
+}

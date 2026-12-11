@@ -8,6 +8,9 @@
 
 Аудиовходов и звуковой дорожки нет.
 
+Открыть построение в Маятнике · N1024, кадр 314:
+https://1001100.online/issledovanie/romb-fractal-1024-2048/postroenie.html
+
 Исследование, GIF и исходная сцена:
 https://1001100.online/issledovanie/romb-fractal-1024-2048/
 
