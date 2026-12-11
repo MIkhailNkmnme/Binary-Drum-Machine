@@ -532,6 +532,20 @@
     "rgbaAxes": [
       "vertical"
     ]
+  },
+  "green-gold-512-333": {
+    "frame": 333,
+    "factor": 8,
+    "dx": 7,
+    "dy": 7,
+    "axis": [
+      "vertical",
+      "horizontal"
+    ],
+    "basis": "rendered occupied mask",
+    "rgbaAxes": [
+      "vertical"
+    ]
   }
 };
   const base = new URL('preset-previews/', document.currentScript.src);
