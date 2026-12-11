@@ -1,0 +1,436 @@
+{
+  "version": 1,
+  "observedAt": "2026-12-11T15:52:06.388734+00:00",
+  "scope": "Read-only. No cancel, retry, upload, build, app test, content edit or deletion. Credentials kept in process memory; signed URLs omitted.",
+  "repository": "MIkhailNkmnme/Binary-Drum-Machine",
+  "currentQueue": [
+    {
+      "id": 48817921416,
+      "head_sha": "56f7d2d6300de06e108c18c4b02b1a955707cd94",
+      "status": "pending",
+      "conclusion": null,
+      "updated_at": "2026-12-11T15:49:26Z",
+      "html_url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/actions/runs/48817921416"
+    },
+    {
+      "id": 48817540506,
+      "head_sha": "52880e36b9b171f9086adb559100c4954e08ef48",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "updated_at": "2026-12-11T15:49:26Z",
+      "html_url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/actions/runs/48817540506"
+    },
+    {
+      "id": 48815979677,
+      "head_sha": "b835a0b8e936974c9ba74bb56cf0b4281fd1c2f2",
+      "status": "in_progress",
+      "conclusion": null,
+      "updated_at": "2026-12-11T15:43:00Z",
+      "html_url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/actions/runs/48815979677"
+    },
+    {
+      "id": 48814175458,
+      "head_sha": "533e3687435cbfc27828298a4f86e02e5f7b2b66",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "updated_at": "2026-12-11T15:39:14Z",
+      "html_url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/actions/runs/48814175458"
+    },
+    {
+      "id": 48813813441,
+      "head_sha": "cf0e23cd447dc5b4011c9f33887e4c6cbb93f3a8",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-12-11T15:41:04Z",
+      "html_url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/actions/runs/48813813441"
+    }
+  ],
+  "runs": [
+    {
+      "id": 48815979677,
+      "head_sha": "b835a0b8e936974c9ba74bb56cf0b4281fd1c2f2",
+      "status": "in_progress",
+      "conclusion": null,
+      "created_at": "2026-12-11T15:39:13Z",
+      "updated_at": "2026-12-11T15:43:00Z",
+      "html_url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/actions/runs/48815979677",
+      "jobs": [
+        {
+          "id": 150092899865,
+          "name": "build",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-11T15:41:06Z",
+          "completed_at": "2026-12-11T15:42:56Z"
+        },
+        {
+          "id": 150094170579,
+          "name": "deploy",
+          "status": "in_progress",
+          "conclusion": null,
+          "started_at": "2026-12-11T15:42:59Z",
+          "completed_at": null
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16540450367,
+          "name": "github-pages",
+          "size_in_bytes": 787095223,
+          "created_at": "2026-12-11T15:42:52Z",
+          "expired": false
+        }
+      ],
+      "buildReport": {
+        "version": 1,
+        "commit": "b835a0b8e936974c9ba74bb56cf0b4281fd1c2f2",
+        "files": 6069,
+        "bytes": 970561392,
+        "offloadedFiles": 67,
+        "offloadedBytes": 889445639
+      }
+    },
+    {
+      "id": 48813813441,
+      "head_sha": "cf0e23cd447dc5b4011c9f33887e4c6cbb93f3a8",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-12-11T15:27:53Z",
+      "updated_at": "2026-12-11T15:41:04Z",
+      "html_url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/actions/runs/48813813441",
+      "jobs": [
+        {
+          "id": 150084454909,
+          "name": "build",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-11T15:28:38Z",
+          "completed_at": "2026-12-11T15:30:47Z"
+        },
+        {
+          "id": 150085943494,
+          "name": "deploy",
+          "status": "completed",
+          "conclusion": "failure",
+          "started_at": "2026-12-11T15:30:52Z",
+          "completed_at": "2026-12-11T15:41:03Z"
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16536929429,
+          "name": "github-pages",
+          "size_in_bytes": 786787854,
+          "created_at": "2026-12-11T15:30:43Z",
+          "expired": false
+        }
+      ],
+      "deployEvidence": [
+        "2026-12-11T15:30:55.2183059Z ##[warning]Warning: timeout value is greater than the allowed maximum - timeout set to the maximum of 600000 milliseconds.",
+        "2026-12-11T15:41:00.5804671Z ##[error]Timeout reached, aborting!",
+        "2026-12-11T15:41:00.5806708Z ##[error]Timeout reached, aborting!",
+        "2026-12-11T15:41:00.9467678Z Canceled deployment with ID cf0e23cd447dc5b4011c9f33887e4c6cbb93f3a8"
+      ],
+      "lastStatuses": [
+        "2026-12-11T15:40:44.5440837Z Current status: syncing_files",
+        "2026-12-11T15:40:49.8950187Z Current status: syncing_files",
+        "2026-12-11T15:40:55.2311846Z Current status: syncing_files",
+        "2026-12-11T15:41:00.5796881Z Current status: "
+      ],
+      "buildReport": {
+        "version": 1,
+        "commit": "cf0e23cd447dc5b4011c9f33887e4c6cbb93f3a8",
+        "files": 6063,
+        "bytes": 970234818,
+        "offloadedFiles": 67,
+        "offloadedBytes": 889445639
+      }
+    },
+    {
+      "id": 48811401208,
+      "head_sha": "fe21968f33d2b7cc5466f46f6b1db02d2205c679",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-12-11T15:15:12Z",
+      "updated_at": "2026-12-11T15:28:35Z",
+      "html_url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/actions/runs/48811401208",
+      "jobs": [
+        {
+          "id": 150076326516,
+          "name": "build",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-11T15:16:35Z",
+          "completed_at": "2026-12-11T15:18:24Z"
+        },
+        {
+          "id": 150077563704,
+          "name": "deploy",
+          "status": "completed",
+          "conclusion": "failure",
+          "started_at": "2026-12-11T15:18:27Z",
+          "completed_at": "2026-12-11T15:28:34Z"
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16537166956,
+          "name": "github-pages",
+          "size_in_bytes": 786560145,
+          "created_at": "2026-12-11T15:18:20Z",
+          "expired": false
+        }
+      ],
+      "deployEvidence": [
+        "2026-12-11T15:18:30.5415131Z ##[warning]Warning: timeout value is greater than the allowed maximum - timeout set to the maximum of 600000 milliseconds.",
+        "2026-12-11T15:28:32.1784438Z ##[error]Timeout reached, aborting!",
+        "2026-12-11T15:28:32.1786456Z ##[error]Timeout reached, aborting!",
+        "2026-12-11T15:28:32.5407277Z Canceled deployment with ID fe21968f33d2b7cc5466f46f6b1db02d2205c679"
+      ],
+      "lastStatuses": [
+        "2026-12-11T15:28:15.9133666Z Current status: syncing_files",
+        "2026-12-11T15:28:21.3044583Z Current status: syncing_files",
+        "2026-12-11T15:28:26.7569113Z Current status: syncing_files",
+        "2026-12-11T15:28:32.1778853Z Current status: syncing_files"
+      ],
+      "buildReport": {
+        "version": 1,
+        "commit": "fe21968f33d2b7cc5466f46f6b1db02d2205c679",
+        "files": 6047,
+        "bytes": 969834498,
+        "offloadedFiles": 67,
+        "offloadedBytes": 889445639
+      }
+    },
+    {
+      "id": 48809024591,
+      "head_sha": "c059ce7c00f83fc7c1d09f2371f8802f883b04d7",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-11T15:02:47Z",
+      "updated_at": "2026-12-11T15:16:33Z",
+      "html_url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/actions/runs/48809024591",
+      "jobs": [
+        {
+          "id": 150070592441,
+          "name": "build",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-11T15:08:02Z",
+          "completed_at": "2026-12-11T15:10:29Z"
+        },
+        {
+          "id": 150072244024,
+          "name": "deploy",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-11T15:10:32Z",
+          "completed_at": "2026-12-11T15:16:32Z"
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16535621777,
+          "name": "github-pages",
+          "size_in_bytes": 786413343,
+          "created_at": "2026-12-11T15:10:25Z",
+          "expired": false
+        }
+      ],
+      "deployEvidence": [
+        "2026-12-11T15:10:34.6936844Z ##[warning]Warning: timeout value is greater than the allowed maximum - timeout set to the maximum of 600000 milliseconds.",
+        "2026-12-11T15:16:30.1550284Z Reported success!"
+      ],
+      "lastStatuses": [
+        "2026-12-11T15:16:08.7542568Z Current status: deployment_in_progress",
+        "2026-12-11T15:16:14.0964868Z Current status: deployment_in_progress",
+        "2026-12-11T15:16:19.4565392Z Current status: syncing_files",
+        "2026-12-11T15:16:24.8564758Z Current status: syncing_files"
+      ],
+      "buildReport": {
+        "version": 1,
+        "commit": "c059ce7c00f83fc7c1d09f2371f8802f883b04d7",
+        "files": 6032,
+        "bytes": 969547897,
+        "offloadedFiles": 67,
+        "offloadedBytes": 889445639
+      }
+    }
+  ],
+  "pagesDeploymentStatus": {
+    "status": "finished_file_sync"
+  },
+  "live": {
+    "url": "https://1001100.online/pages-build.json",
+    "build": {
+      "version": 1,
+      "commit": "c059ce7c00f83fc7c1d09f2371f8802f883b04d7",
+      "files": 6032,
+      "bytes": 969547897,
+      "offloadedFiles": 67,
+      "offloadedBytes": 889445639
+    },
+    "draftVersion": "0.399",
+    "researchVersion": "0.006",
+    "versionProbeAt": "2026-12-11T15:50:07Z",
+    "probeCache": {
+      "Age": "0",
+      "X-Cache": "MISS",
+      "Server": "GitHub.com"
+    }
+  },
+  "officialStatus": {
+    "url": "https://www.githubstatus.com/",
+    "description": {
+      "indicator": "none",
+      "description": "All Systems Operational"
+    },
+    "updatedAt": "2026-12-11T15:14:57.024Z",
+    "components": [
+      {
+        "name": "Git Operations",
+        "status": "operational",
+        "updated_at": "2026-11-25T16:25:34.166Z"
+      },
+      {
+        "name": "API Requests",
+        "status": "operational",
+        "updated_at": "2026-11-25T16:33:37.224Z"
+      },
+      {
+        "name": "Actions",
+        "status": "operational",
+        "updated_at": "2026-12-10T17:28:16.168Z"
+      },
+      {
+        "name": "Pages",
+        "status": "operational",
+        "updated_at": "2026-12-07T19:56:00.492Z"
+      }
+    ],
+    "activeIncidents": 0
+  },
+  "findings": [
+    {
+      "fact": "Build and artifact upload succeed; the failed step is Pages file synchronization.",
+      "evidenceRuns": [
+        48813813441,
+        48811401208
+      ]
+    },
+    {
+      "fact": "Requested 1200000ms is clamped by deploy-pages@v4 to MAX_TIMEOUT=600000ms. Both failures explicitly log that warning and cancellation after ten minutes.",
+      "source": "https://github.com/actions/deploy-pages/blob/v4/src/internal/deployment.js#L24"
+    },
+    {
+      "fact": "Official Pages limit is ten minutes per deployment; an external twenty-minute poll is not a documented repair.",
+      "source": "https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits"
+    },
+    {
+      "fact": "One running and one pending workflow is expected from workflow-level concurrency group pages, cancel-in-progress:false. New pending runs replace older pending ones. No evidence of an orphaned deployment blocking the queue.",
+      "source": "https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments#using-concurrency"
+    },
+    {
+      "fact": "The last successful run deployed a similar 786413343-byte compressed artifact in about six minutes. Artifact size alone is not proven to cause the intermittent timeout. The published content is near the local 980MB staging budget."
+    },
+    {
+      "fact": "Public HTTP currently serves the last successful commit even with a fresh query, Age0 and cacheMISS; the stale site is not explained by the browser cache."
+    }
+  ],
+  "recommendations": [
+    {
+      "action": "Allow the current run and newest pending run to finish; do not create redundant dispatches while new main pushes are queued.",
+      "performed": false
+    },
+    {
+      "action": "If the latest desired commit fails at synchronization, make one controlled rerun of failed jobs while its successful github-pages artifact is still retained. This retries deploy without rebuilding successful jobs.",
+      "endpoint": "POST /repos/MIkhailNkmnme/Binary-Drum-Machine/actions/runs/{latest_failed_run_id}/rerun-failed-jobs",
+      "source": "https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs",
+      "performed": false
+    },
+    {
+      "action": "Set timeout to600000 or omit it to remove the ineffective twenty-minute configuration. This only fixes misleading configuration, not synchronization speed.",
+      "performed": false
+    },
+    {
+      "action": "If repeated sync-only failures continue, raise a GitHub Support issue with these run IDs and logs. An independently verified media-offload phase can reduce the near-limit artifact, but no existing study, backup or media should be removed without a preserved working URL.",
+      "performed": false
+    }
+  ],
+  "limitations": [
+    "GitHub does not expose per-file syncing progress in these deployment responses.",
+    "Official status being green does not rule out a repository-specific or transient backend delay.",
+    "No server-side lower-level timeout cause is reported beyond syncing_files."
+  ],
+  "followupObservations": [
+    {
+      "observedAt": "2026-12-11T15:52:52.215592+00:00",
+      "run": {
+        "id": 48815979677,
+        "status": "completed",
+        "conclusion": "success",
+        "updated_at": "2026-12-11T15:52:12Z"
+      },
+      "pages": {
+        "status": "succeed"
+      },
+      "queue": [
+        {
+          "id": 48817921416,
+          "head_sha": "56f7d2d6300de06e108c18c4b02b1a955707cd94",
+          "status": "in_progress",
+          "conclusion": null,
+          "updated_at": "2026-12-11T15:52:15Z"
+        },
+        {
+          "id": 48817540506,
+          "head_sha": "52880e36b9b171f9086adb559100c4954e08ef48",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "updated_at": "2026-12-11T15:49:26Z"
+        }
+      ]
+    }
+  ],
+  "finalPublicProbe": {
+    "observedAt": "2026-12-11T15:53:12.966467+00:00",
+    "responses": [
+      {
+        "url": "https://1001100.online/pages-build.json",
+        "status": 200,
+        "cache": "MISS",
+        "age": "0",
+        "lastModified": "Fri, 11 Dec 2026 15:48:57 GMT",
+        "build": {
+          "version": 1,
+          "commit": "b835a0b8e936974c9ba74bb56cf0b4281fd1c2f2",
+          "files": 6069,
+          "bytes": 970561392,
+          "offloadedFiles": 67,
+          "offloadedBytes": 889445639
+        }
+      },
+      {
+        "url": "https://1001100.online/mayatnik/romb-2.html",
+        "status": 200,
+        "cache": "MISS",
+        "age": "0",
+        "lastModified": "Fri, 11 Dec 2026 15:45:50 GMT",
+        "title": "Ромбовый Маятник · Черновик 2 v0.400",
+        "scriptVersion": [
+          "400"
+        ]
+      },
+      {
+        "url": "https://1001100.online/issledovanie/animatrix-letters/",
+        "status": 200,
+        "cache": "MISS",
+        "age": "0",
+        "lastModified": "Fri, 11 Dec 2026 15:43:39 GMT",
+        "title": "Аниматрица · Перевёрнутая кириллица и латинские формы · v0.007",
+        "scriptVersion": []
+      }
+    ]
+  },
+  "outcome": "Active deployment completed successfully without intervention at15:52:12UTC; next pending workflow started automatically. No cancel/retry currently needed."
+}

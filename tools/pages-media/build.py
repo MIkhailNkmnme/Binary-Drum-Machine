@@ -1,4 +1,4 @@
-"""v0.001: stage tracked static files, omitting only verified R2 originals."""
+"""v0.002: stage tracked files and refresh the committed Draft 2 from its template."""
 import argparse
 import hashlib
 import json
@@ -47,7 +47,9 @@ def main():
     output.mkdir(parents=True)
     total = count = 0
     for name in tracked:
-        if not name or name in excluded or name.startswith('.git'):
+        # The repository includes a directly openable draft. Published copies
+        # are always generated below from the current shared template.
+        if not name or name in excluded or name.startswith('.git') or name == 'mayatnik/romb-2.html':
             continue
         source = root / name
         if source.is_symlink() or not source.is_file():
