@@ -6730,7 +6730,7 @@
     }
   }
 
-  function paintSideAssemblyPixels({pixels, width, height}, side, scale, x, y, paint, sourcePair) {
+  function paintSideAssemblyPixels({pixels, width, height, digits}, side, scale, x, y, paint, sourcePair) {
     const step = frame + (cycle?.period || 0) * (cycle?.lap || 0);
     if (!sourcePair || step % 2 !== 1) return;
     const {upper, lower} = sourcePair;
@@ -6742,6 +6742,7 @@
     });
     const invert = Number(strobeRendering && strobeBits);
     const foldColumns = foldsPassHorizontally(), foldRows = narrowVertical();
+    const glyphPixel = digits ? Math.floor(scale / 7) : 0;
     const priority = paintPriorities.get(pixels) ?? new Uint8Array(pixels.length);
     paintPriorities.set(pixels, priority);
     priority.fill(0);
@@ -6758,7 +6759,7 @@
       const row = foldRows ? MayatnikEdgeFlow.mapColumn(worldRow, H, !routeWrapY) : worldRow;
       if (row < 0 || row >= H) continue;
       for (let px = left; px < right; px++) {
-        const distance = Math.abs(Math.floor((px + .5 - x) / scale));
+        const offset = Math.floor((px + .5 - x) / scale), distance = Math.abs(offset);
         if (distance > radius) continue;
         const source = point.center + side * distance;
         let column = foldColumns ? MayatnikEdgeFlow.mapColumn(source, W, !routeWrap) : source;
@@ -6779,6 +6780,8 @@
         }
         if (sideInks && !sequenceSearch?.has(field, frame, cell)) pixels[index] = sideInks[bit ^ invert];
         else paintAssemblyCell(pixels, priority, index, row, column, bit, paint);
+        if (glyphPixel) paintWaveDigitPixel(pixels, index, px, py, x + (offset + .5) * scale,
+          y + (localRow + .5) * scale, glyphPixel, bit);
       }
     }
   }
@@ -6904,7 +6907,7 @@
     return rows;
   }
 
-  function paintWaveUnfold(block, pass, {x, y, scale, width, height, bounds}, marks, pixels) {
+  function paintWaveUnfold(block, pass, {x, y, scale, width, height, bounds}, marks, pixels, digits) {
     const {W, val} = block.source;
     const rows = waveTopRows(block, pass);
     const originX = x + bounds.left * scale;
@@ -6914,6 +6917,7 @@
     const difference = screenDifference?.field === field ? screenDifference : null;
     const paint = difference ? null : prepareAssemblyPaint(marks, false);
     const priority = difference ? null : new Uint8Array(pixels.length);
+    const glyphPixel = digits ? Math.floor(scale / 7) : 0;
     const columns = Int32Array.from({length:right - left}, (_, index) =>
       clamp(Math.floor((left + index + .5 - originX) / scale), 0, W - 1));
     const top = Math.max(0, Math.ceil(y - .5));
@@ -6930,12 +6934,15 @@
         if (difference) paintDifferenceCell(pixels, index, row, column, bit, difference);
         else paintAssemblyCell(pixels, priority, index, row, column, bit, paint);
         if (!pixels[index]) pixels[index] = screenInk(colorWords[bit], false, bit);
+        if (glyphPixel) paintWaveDigitPixel(pixels, index, px, py, originX + (column + .5) * scale,
+          y + (displayedRow + .5) * scale, glyphPixel, bit);
       }
     }
   }
 
   function paintWaveBlockPixels(block, pass, parts, geometry, output, samples, ratio = 1, nativeCells = false, screenTop) {
     const {width, height, x, y, scale} = geometry;
+    const digits = !nativeCells && showBitDigits && scale >= digitMinScale && !(showContourFill && contourFillOnly);
     withWaveBlock(block, pass, () => {
       renderRhombs = sourceRhombs();
       const marks = livePatternMarks();
@@ -6947,11 +6954,11 @@
         const gx = x + (part.left - part.bounds.left) * scale;
         const gy = y + (part.top - part.bounds.top) * scale - top;
         const local = {width, height:h, x:gx, y:gy, scale, bounds:part.bounds};
-        if (part.kind === 'unfold') paintWaveUnfold(block, pass, local, marks, pixels);
+        if (part.kind === 'unfold') paintWaveUnfold(block, pass, local, marks, pixels, digits);
         else if (part.kind === 'copies') paintRhombCopies(local, marks, pixels);
         else if (part.kind === 'coin') paintCoinBits(pixels, width, h, gx, gy, scale, part.bounds);
         else if (part.kind === 'side' || part.kind === 'sides') {
-          const paint = prepareAssemblyPaint(marks), raster = {pixels, width, height:h};
+          const paint = prepareAssemblyPaint(marks), raster = {pixels, width, height:h, digits};
           if (part.kind === 'side') {
             const source = sideAssemblySources()[part.sourceIndex];
             paintSideAssemblyPixels(raster, part.side, scale, gx + (depth - 1) * scale, gy, paint, source);
@@ -8694,8 +8701,18 @@
     context.restore();
   }
 
+  function paintWaveDigitPixel(pixels, index, x, y, centerX, centerY, glyphPixel, bit) {
+    const column = Math.floor((x - Math.round(centerX - 1.5 * glyphPixel)) / glyphPixel);
+    const row = Math.floor((y - Math.round(centerY - 2.5 * glyphPixel)) / glyphPixel);
+    if (column < 0 || column > 2 || !(digitRows[bit][row] & (4 >> column))) return;
+    const ink = pixels[index];
+    if (!(ink >>> 24)) return;
+    const brightness = 299 * (ink & 255) + 587 * ((ink >>> 8) & 255) + 114 * ((ink >>> 16) & 255);
+    pixels[index] = brightness < 128000 ? lightDigit : darkDigit;
+  }
+
   function paintFieldBitMarks(raster, scale, target = pixels) {
-    if (screenDifference?.field === field) return;
+    if (!activeWaveBlock && screenDifference?.field === field) return;
     const visible = visibleFieldCells(raster, scale, target);
     if (!visible) return;
     const {x, y} = raster;
@@ -14028,6 +14045,9 @@
   bitDigitsButton?.addEventListener("click", () => {
     showBitDigits = !showBitDigits;
     if (showBitDigits) showBitCenters = false;
+    if (showBitDigits && fieldWave?.values && zoomMode !== "locked" && selectedFieldScale(projectedBounds()) < digitMinScale) {
+      zoomTo(digitMinScale);
+    }
     syncEdgeButtons();
     save();
     redraw();

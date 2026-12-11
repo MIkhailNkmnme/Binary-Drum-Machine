@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.341</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.342</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -60,7 +60,7 @@
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=419"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=420"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -397,7 +397,15 @@
     .romb-fractal-group { --romb-group-color: #78d9c7; }
     .romb-assembly-group { --romb-group-color: #a8d7ee; }
     .romb-presets-group { --romb-group-color: #8ddbc5; }
-    .romb-control-group[data-romb-group="animatrix"] { --romb-group-color:#78a8ec; }
+    .romb-control-group[data-romb-group="animatrix"] {
+      --romb-group-color:#78a8ec;
+      --romb-wave-button-face:radial-gradient(ellipse at 50% 50%, #10151e 0%, #17202c 42%, #344351 100%);
+    }
+    .romb-control-group[data-romb-group="animatrix"] .zgh-head { background:var(--romb-wave-button-face); }
+    #romb-wave-controls .romb-wave-source-row.gz-pair::before,
+    #romb-wave-controls .romb-wave-source-row.gz-pair > .gz-half::before {
+      background:var(--romb-wave-button-face) !important;
+    }
     body.romb-presets-gallery-open #rhomb-pendulum { visibility:hidden; }
     #romb-presets-gallery {
       --c:#8ddbc5;
@@ -2597,7 +2605,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=259">Инструкция</a>
+      <a href="romb-instruction.html?v=260">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
