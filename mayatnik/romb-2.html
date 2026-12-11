@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.431</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.432</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -33,7 +33,7 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=026"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=027"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=013"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
@@ -60,7 +60,7 @@
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=431"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=432"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2642,7 +2642,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=270">Инструкция</a>
+      <a href="romb-instruction.html?v=271">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -2657,7 +2657,7 @@
     </header>
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
-        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.431</small></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.432</small></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -3064,6 +3064,17 @@
           <details class="romb-route-picker" data-romb-picker="romb-sequence-mode">
             <summary class="gz-hx" title="Направление поиска" aria-label="Направление поиска"><span class="gz-nm">Все направления</span><span class="gz-ic" aria-hidden="true">⌄</span></summary>
             <div class="romb-route-options" role="group" aria-label="Направление поиска"></div>
+          </details>
+        </div>
+        <div class="romb-select-control" id="romb-sequence-empty-control" hidden>
+          <select id="romb-sequence-empty-mode" aria-label="Чтение пустых клеток Аниматрицы" hidden>
+            <option value="block" title="Читать пустоты как 0, если в блоке на текущем проходе нет записанных нулей">0 по блоку</option>
+            <option value="row" title="Искать по рядам. Читать пустоты как 0 только в тех рядах, где нет записанных нулей">0 по рядам</option>
+            <option value="parity" title="Читать пустоты как 0 через клетку, в чётности первой заполненной клетки исходного ряда">0 по чётн.</option>
+          </select>
+          <details class="romb-route-picker" data-romb-picker="romb-sequence-empty-mode">
+            <summary class="gz-hx" title="Чтение пустых клеток Аниматрицы" aria-label="Чтение пустых клеток Аниматрицы"><span class="gz-nm">0 по блоку</span><span class="gz-ic" aria-hidden="true">⌄</span></summary>
+            <div class="romb-route-options" role="group" aria-label="Чтение пустых клеток Аниматрицы"></div>
           </details>
         </div>
         <button type="button" class="gz-hx" id="romb-sequence-source" title="Начальная последовательность или свой список двоичных строк"><span class="gz-ic" aria-hidden="true">≡</span><span class="gz-nm">Список</span></button>

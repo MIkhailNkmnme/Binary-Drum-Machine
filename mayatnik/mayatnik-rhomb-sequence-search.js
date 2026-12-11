@@ -1,12 +1,35 @@
-/* Sequence search for the Rhomb Pendulum and Animatrix blocks, v0.026. */
+/* Sequence search for the Rhomb Pendulum and Animatrix blocks, v0.027. */
 (() => {
   "use strict";
 
   const matchScripts = ["mayatnik-variants.js?v=902", "mayatnik-large-search.js?v=1003"];
-  function search({width, height, values, settings, skip, includeUnmasked, onlyRow, phaseOrigin, visibleRows}, progress) {
-    const emptyAsZero = Boolean(visibleRows) && !values.includes(0);
+  function originalRowParity(values, width, height) {
+    const parity = new Int8Array(height).fill(-1);
+    let checkerboard = -1;
+    for (let row = 0; row < height; row++) {
+      for (let column = 0, offset = row * width; column < width; column++) {
+        if (values[offset + column] < 0) continue;
+        parity[row] = column & 1;
+        if (checkerboard < 0) checkerboard = (row + column) & 1;
+        break;
+      }
+    }
+    if (checkerboard >= 0) {
+      for (let row = 0; row < height; row++) {
+        if (parity[row] < 0) parity[row] = checkerboard ^ (row & 1);
+      }
+    }
+    return parity;
+  }
+
+  function search({width, height, values, settings, skip, includeUnmasked, onlyRow, phaseOrigin,
+                   visibleRows, seedParity, originalForParity}, progress) {
+    const byBlock = Boolean(visibleRows) && settings.emptyMode === "block" && !values.includes(0);
+    const byRow = Boolean(visibleRows) && settings.emptyMode === "row" && settings.mode === "row";
+    const computedParity = originalForParity && originalRowParity(originalForParity, width, height);
+    const parity = computedParity || seedParity;
+    const emptyAsZero = Boolean(byBlock || byRow || parity);
     const [firstRow, endRow] = emptyAsZero ? visibleRows : [0, height];
-    const readBit = value => emptyAsZero ? Math.max(0, value) : value;
     const alreadyFound = new Set(skip);
     const vsets = (settings.rows || ZZ_INITIAL_ROWS).map((word, i) => {
       if ((onlyRow !== undefined && i !== onlyRow) || alreadyFound.has(i)) return [];
@@ -25,13 +48,16 @@
       const stride = Math.ceil(columns / 32);
       const bits = new Uint32Array(stride * rows), present = new Uint32Array(bits.length);
       for (let r = 0; r < rows; r++) {
-        const start = (top + r * step) * width + left;
+        const row = top + r * step, offset = row * width;
+        const allEmptyReadAsZero = byBlock || (byRow && !values.subarray(offset, offset + width).includes(0));
+        const zeroParity = parity?.[row] ?? -1;
         for (let c = 0; c < columns; c++) {
-          const bit = readBit(values[start + c * step]);
-          if (bit < 0) continue;
+          const column = left + c * step;
+          const bit = values[offset + column];
+          if (bit < 0 && !allEmptyReadAsZero && (column & 1) !== zeroParity) continue;
           const at = r * stride + (c >>> 5), mask = 1 << (c & 31);
           present[at] |= mask;
-          if (bit) bits[at] |= mask;
+          if (bit > 0) bits[at] |= mask;
         }
       }
       const result = MayatnikLargeSearch.search({width: columns, height: rows, stride, bits, present}, {...options, skip}, onProgress);
@@ -43,14 +69,19 @@
         if (emptyAsZero) {
           hit.r = top + hit.r * step;
           hit.c = left + hit.c * step;
-          hit.emptyAsZero = true;
+          hit.emptyAsZero = (hit.cells || cells).some(cell => values[cell] < 0);
         }
-        hit.text = (hit.cells || cells).map(cell => readBit(values[cell])).join("");
+        // Every absent cell present in a hit was explicitly packed as zero.
+        hit.text = (hit.cells || cells).map(cell => Math.max(0, values[cell])).join("");
       }
       return result;
     }
 
-    if (!phaseOrigin) return scan({width, height:endRow - firstRow, top:firstRow}, skip, progress);
+    if (!phaseOrigin) {
+      const result = scan({width, height:endRow - firstRow, top:firstRow}, skip, progress);
+      if (computedParity) result.computedParity = computedParity;
+      return result;
+    }
     const found = [];
     for (let index = 0; index < 4; index++) {
       const dx = index % 2, dy = Math.floor(index / 2);
@@ -67,7 +98,7 @@
       }
       if (onlyRow !== undefined && found.length) break;
     }
-    return {found: found.sort((a, b) => a.i - b.i)};
+    return {found: found.sort((a, b) => a.i - b.i), computedParity};
   }
 
   function cellsOf(hit) {
@@ -103,7 +134,12 @@
 
   const defaults = {enabled: false, mode: "all", inverse: false, reverse: false,
     half: false, rowReverseMask: false, unmasked: true, mask01: false, mask10: false,
-    skipFirstBit: true, skipSpaces: true, dense: true, everyFrame: false, rows: null};
+    skipFirstBit: true, skipSpaces: true, dense: true, everyFrame: false, emptyMode: "block", rows: null};
+  const emptyModes = {
+    block: "Без записанных нулей в блоке пустоты читаются как 0",
+    row: "Без записанных нулей в ряду пустоты этого ряда читаются как 0",
+    parity: "Пустоты читаются как 0 через клетку по чётности исходного ряда"
+  };
   const readingModes = ["unmasked", "mask01", "mask10"];
   const directions = {row: "По рядам", col: "По столбцам", diag: "Диагональ", antidiag: "Противодиагональ", all: "Все направления"};
   const arrows = {0: "→", 2: "↓", 1: "↘", "-1": "↙"};
@@ -137,6 +173,8 @@
   function mount(root, host) {
     const byId = id => root.querySelector("#romb-sequence-" + id);
     const group = byId("controls"), toggle = byId("toggle"), mode = byId("mode");
+    const emptyMode = byId("empty-mode"), emptyControl = byId("empty-control");
+    const seedParities = new WeakMap();
     const again = byId("again");
     const againTitle = again.title;
     const statusFrame = byId("status-frame"), statusState = byId("status-state");
@@ -330,9 +368,8 @@
         scopeLabel.hidden=false;
         const scope=many?(phaseSearch ? "Все " + many.blocks.length + " блоков · фазы 1/2. " :
           "Все " + many.blocks.length + " полей целиком; масштаб — только вид. "):"";
-        setText(scopeLabel,scope+(many && !eraseRun
-          ? "Без записанных нулей пустые клетки читаются как 0"
-          : "0 и 1 подряд; пустоты пропускаются"));
+        const useEmptyMode = many && !eraseRun && (settings.emptyMode !== "row" || settings.mode === "row");
+        setText(scopeLabel, scope + (useEmptyMode ? emptyModes[settings.emptyMode] : "0 и 1 подряд; пустоты пропускаются"));
       }
       setText(statusFrame, atFrame < 0 ? "—" : String(atFrame));
       setText(statusState, state);
@@ -357,6 +394,11 @@
       eraseButton?.setAttribute("aria-pressed", String(eraseRun !== null));
       again.title = eraseRun || erasures.size ? "Отменить все очистки и восстановить поле на текущем кадре" : againTitle;
       mode.value = settings.mode;
+      if (emptyMode) {
+        emptyControl.hidden = !many;
+        emptyMode.disabled = Boolean(eraseRun);
+        emptyMode.value = settings.emptyMode;
+      }
       for (const button of switches) {
         const key = button.dataset.sequenceOption;
         const required = key === "everyFrame" && eraseRun !== null;
@@ -682,8 +724,12 @@
         try {
           const firstRow = Math.min(source.H - 1, block.firstRow);
           const visibleRows = run ? undefined : [firstRow, Math.max(firstRow + 1, block.endRow)];
+          const seed = visibleRows && settings.emptyMode === "parity" ? block.seed : null;
+          const seedParity = seed && seedParities.get(seed);
+          const originalForParity = seed && !seedParity ? seed.val.slice() : undefined;
           payload={width:source.W,height:source.H,values:source.val.slice(),settings:{...settings},skip,
-            includeUnmasked:draftTwo && settings.unmasked,onlyRow,phaseOrigin:context.phaseOrigins?.[index],visibleRows};
+            includeUnmasked:draftTwo && settings.unmasked,onlyRow,phaseOrigin:context.phaseOrigins?.[index],
+            visibleRows,seedParity,originalForParity};
         } catch(error) { fail(error.message || String(error)); return; }
         const receive=data=>{
           if (!valid() || source!==context.blocks[index].source || source.val!==context.valueRefs[index]) return;
@@ -697,6 +743,7 @@
           }
           worker?.terminate(); worker=null;
           if(data.error) { fail(data.error); return; }
+          if (data.result.computedParity) seedParities.set(block.seed, data.result.computedParity);
           for(const item of data.result.found) {
             const itemKey=hitKey(item.i,index);
             const earlier=additions.get(itemKey)||found.get(itemKey);
@@ -723,7 +770,9 @@
             worker=new Worker(workerUrl);
             worker.onmessage=({data})=>receive(data);
             worker.onerror=event=>fail(event.message || 'не удалось запустить фоновый поиск');
-            worker.postMessage(payload,[payload.values.buffer]);
+            const transfer = [payload.values.buffer];
+            if (payload.originalForParity) transfer.push(payload.originalForParity.buffer);
+            worker.postMessage(payload, transfer);
           }
         } catch(error) { fail(error.message || String(error)); }
       }
@@ -822,6 +871,11 @@
       host.change(false);
     });
     mode.addEventListener("change", () => { settings.mode = mode.value; changeSearchSetting(); });
+    emptyMode?.addEventListener("change", () => {
+      settings.emptyMode = emptyMode.value;
+      if (settings.emptyMode === "row") settings.mode = "row";
+      changeSearchSetting();
+    });
     for (const button of switches) button.addEventListener("click", () => {
       const key = button.dataset.sequenceOption;
       if ((key === "everyFrame" && eraseRun) || (draftTwo && isLastReadingMode(key))) return;
@@ -919,6 +973,7 @@
             if (typeof defaults[key] === "boolean" && typeof saved[key] === "boolean") settings[key] = saved[key];
           }
           if (Object.hasOwn(directions, saved.mode)) settings.mode = saved.mode;
+          if (Object.hasOwn(emptyModes, saved.emptyMode)) settings.emptyMode = saved.emptyMode;
           if (Array.isArray(saved.rows)) try { settings.rows = parseRows(saved.rows.join("\n")); } catch { /* Use the initial sequence for invalid old settings. */ }
         }
         settings.skipSpaces=settings.dense=true;

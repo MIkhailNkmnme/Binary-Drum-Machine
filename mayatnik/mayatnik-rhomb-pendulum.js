@@ -10429,6 +10429,7 @@
       [colorPreset, "Пресеты раскраски", applyColorPreset],
       [sidePaletteSelect, "Палитра ромба"],
       [byId("romb-sequence-mode"), "Направление поиска"],
+      [byId("romb-sequence-empty-mode"), "Чтение пустых клеток Аниматрицы"],
     ]) {
       if (select) mountSelectPicker(container, '[data-romb-picker="' + select.id + '"]', select, title, change);
     }
