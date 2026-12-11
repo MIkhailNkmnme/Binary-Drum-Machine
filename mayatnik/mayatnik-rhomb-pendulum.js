@@ -341,12 +341,11 @@
   const pngButton = byId("romb-save-png");
   const pngStatus = byId("romb-png-status");
   const shareButton = byId("romb-share");
-  const waveShareButton = byId("romb-wave-share");
   let sharingScene = false;
   const libraryShareButton = draftTwo ? byId("romb-library-share") : null;
   const shareStatus = byId("romb-share-status");
   const shareUrlInput = byId("romb-share-url");
-  let libraryShareFeedbackTimer, waveShareFeedbackTimer;
+  let libraryShareFeedbackTimer;
   const recordButton = byId("romb-record");
   const videoButton = byId("romb-record-video");
   const gifCountLabel = byId("romb-gif-count");
@@ -10930,8 +10929,9 @@
     }
     const code = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     if (code.length > shareCodeLimit) throw Error("История движения слишком велика для ссылки.");
+    const publicPage = scene.animatrix ? "romb-2.html" : "romb.html";
     const base = !inline && ["http:", "https:"].includes(location.protocol)
-      ? location.origin + location.pathname : "https://1001100.online/mayatnik/romb.html";
+      ? location.origin + location.pathname : "https://1001100.online/mayatnik/" + publicPage;
     return base + "#romb=" + code;
   }
 
@@ -11321,7 +11321,7 @@
 
   function syncShareControls() {
     const disabled = !canShareScene();
-    for (const button of [shareButton, waveShareButton, statisticsShareButton, libraryShareButton]) {
+    for (const button of [shareButton, statisticsShareButton, libraryShareButton]) {
       if (!button) continue;
       button.disabled = disabled;
       button.setAttribute("aria-disabled", String(disabled));
@@ -11332,19 +11332,8 @@
     if (!canShareScene()) return;
     const fromStatistics = event?.currentTarget === statisticsShareButton;
     const fromLibraryShortcut = event?.currentTarget === libraryShareButton;
-    const fromWave = event?.currentTarget === waveShareButton;
     const report = (message, url = "", badge = "✓") => {
       showShareStatus(message, url);
-      if (fromWave) {
-        announcement.textContent = message;
-        const input = byId("romb-wave-share-url");
-        input.value = url;
-        input.hidden = !url;
-        const label = waveShareButton.lastElementChild;
-        label.textContent = badge;
-        clearTimeout(waveShareFeedbackTimer);
-        waveShareFeedbackTimer = setTimeout(() => { label.textContent = "Ссылка"; }, 2000);
-      }
       if (fromLibraryShortcut) {
         announcement.textContent = message;
         const label = libraryShareButton.lastElementChild;
@@ -14251,7 +14240,6 @@
   }
   pngButton.addEventListener("click", () => saveFramePng());
   shareButton.addEventListener("click", createShareLink);
-  waveShareButton?.addEventListener("click", createShareLink);
   gifCropButton.addEventListener("click", () => toggleGifCrop(view, canvas));
   gifCropLockButton.addEventListener("click", () => toggleGifCropLock(view, canvas));
   recordButton?.addEventListener("click", () => toggleRecording());

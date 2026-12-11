@@ -122,7 +122,7 @@
   function mountFieldWave(root, host) {
     const get = name => root.querySelector(`#romb-wave-${name}`);
     const starts = [...root.querySelectorAll('[data-romb-wave-start]')];
-    const returnButton = get('close'), shareButton = get('share'), shareUrl = get('share-url');
+    const returnButton = get('close');
     const status = get('status'), sourceControls = get('source-controls');
     const countInput = get('count'), rows = get('sources');
     const empty = new Int8Array(0);
@@ -203,8 +203,7 @@
         toggle.setAttribute('aria-pressed', String(controlSource === index));
       });
       for (const button of starts) button.disabled = busy;
-      returnButton.hidden = shareButton.hidden = status.hidden = !active && !error;
-      shareButton.disabled = busy || !blocks.length;
+      returnButton.hidden = status.hidden = !active && !error;
       const progress = build ? ' · подготовка кадров…' : operation ? ' · вычисление…' : '';
       const control = controlSource === null ? '' : ` · плеер: Маятник ${controlSource + 1}`;
       status.textContent = error || `${list.length} кадров · проход ${pass}${control}${progress}`;
@@ -329,7 +328,6 @@
       error = '';
       build = {capture, positions:requested, target:state.pass, work:null, state};
       generation++;
-      shareUrl.hidden = true;
       host.setActive(true);
       render(); host.refresh();
       return true;
@@ -446,7 +444,7 @@
       generation++; revision++;
       sourceControls.hidden = true; rows.replaceChildren();
       for (const button of starts) { button.disabled = false; button.setAttribute('aria-pressed', 'false'); }
-      returnButton.hidden = shareButton.hidden = shareUrl.hidden = status.hidden = true;
+      returnButton.hidden = status.hidden = true;
       countInput.disabled = false;
       host.setActive(false); host.refresh();
       if (restoreFocus) starts[0]?.focus({preventScroll:true});
