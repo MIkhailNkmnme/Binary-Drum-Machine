@@ -4219,6 +4219,8 @@
       : Math.min(across, Math.round((page ? innerHeight : rect.height) * dpr) / (bounds.bottom - bounds.top));
     if (available <= 0) return 1;
     const scale = available >= 1 ? Math.floor(available) : 1 / Math.ceil(1 / available);
+    // Fit the adjacent columns together in auto zoom. A selected pixel lock still applies.
+    if (camera === view && zoomMode === "fixed" && fieldWave?.values && waveUnfoldsSideways()) return scale;
     return limitPixelScale(scale, camera);
   }
 
@@ -4242,7 +4244,8 @@
   }
 
   function selectedFieldScale(bounds, rect) {
-    return limitPixelScale(view.scale ?? fittedPixelScale(phaseList ? fieldFitRect() : rect ?? canvas.getBoundingClientRect(), view, bounds),view);
+    if (view.scale !== null) return limitPixelScale(view.scale, view);
+    return fittedPixelScale(phaseList ? fieldFitRect() : rect ?? canvas.getBoundingClientRect(), view, bounds);
   }
 
   function scaleLabel(scale) {
@@ -6842,6 +6845,10 @@
     paintFourPendulums(assemblyCanvas, {x, y, scale: displayScale}, ratio, false);
   }
 
+  function waveUnfoldsSideways() {
+    return waveUnfoldLayout === "sides" && (showWaveUnfold || showWaveUnfoldUp);
+  }
+
   function syncWaveUnfoldButtons() {
     waveUnfoldButton?.setAttribute("aria-pressed", String(showWaveUnfold));
     waveUnfoldUpButton?.setAttribute("aria-pressed", String(showWaveUnfoldUp));
@@ -6885,7 +6892,7 @@
       const unfold = (upward, bottom) => part('unfold', {left:-columnOrigin, top:0, right:W - columnOrigin, bottom}, {upward});
       const upper = hasBits && showWaveUnfoldUp ? unfold(true, block.endRow - block.firstRow) : null;
       const lower = hasBits && showWaveUnfold ? unfold(false, last - first) : null;
-      const sideways = waveUnfoldLayout === "sides" && Boolean(upper || lower);
+      const sideways = hasBits && waveUnfoldsSideways();
       if (!sideways) {
         if (upper) parts.unshift(upper);
         if (lower) parts.push(lower);
@@ -16484,7 +16491,8 @@
     const frameSliderLabel = frameSlider.getAttribute("aria-label");
     const plainZoomTitle = plainZoomButton.title;
     function updateWaveUnfold() {
-      if (waveUnfoldLayout === "vertical" || (!showWaveUnfold && !showWaveUnfoldUp)) wavePartScratch = null;
+      if (!waveUnfoldsSideways()) wavePartScratch = null;
+      if (view.scale === null && fieldWave?.values) updateViewBounds();
       syncWaveUnfoldButtons();
       save();
       redraw();
