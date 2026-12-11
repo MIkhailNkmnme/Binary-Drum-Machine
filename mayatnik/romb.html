@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.344</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.345</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -60,7 +60,7 @@
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=422"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=423"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -90,7 +90,7 @@
     .romb-draft-two .romb-zen-watermark,
     html:not(.romb-draft-two) #romb-wave-controls,
     :is(#romb-reflected-lower-inverse, #romb-middle-row-duplicate, #romb-middle-row-solid)[hidden],
-    #romb-wave-close[hidden], #romb-wave-status[hidden], :is(#romb-wave-unfold, #romb-wave-unfold-up)[hidden], #romb-wave-play-passes[hidden] { display:none; }
+    #romb-wave-close[hidden], #romb-wave-status[hidden], :is(#romb-wave-unfold, #romb-wave-unfold-up, #romb-wave-unfold-layout)[hidden], #romb-wave-play-passes[hidden] { display:none; }
     html:not(.romb-draft-two) #romb-loupe { display:none; }
     .romb-field-loupe {
       position:absolute; z-index:12; box-sizing:content-box; pointer-events:none;
@@ -402,8 +402,8 @@
       --romb-wave-button-face:radial-gradient(ellipse at 50% 50%, #10151e 0%, #17202c 42%, #344351 100%);
     }
     .romb-control-group[data-romb-group="animatrix"] .zgh-head { background:var(--romb-wave-button-face); }
-    #romb-wave-controls .romb-wave-source-row.gz-pair::before,
-    #romb-wave-controls .romb-wave-source-row.gz-pair > .gz-half::before {
+    #romb-wave-controls :is(.romb-wave-source-row, #romb-wave-unfold-layout).gz-pair::before,
+    #romb-wave-controls :is(.romb-wave-source-row, #romb-wave-unfold-layout).gz-pair > .gz-half::before {
       background:var(--romb-wave-button-face) !important;
     }
     body.romb-presets-gallery-open #rhomb-pendulum { visibility:hidden; }
@@ -2064,11 +2064,29 @@
     .romb-strobe-standard { --c:var(--cyan); align-items:center; }
     .romb-strobe-standard .gz-hx { width:var(--gz-w); }
     .romb-strobe-standard .romb-strobe-frequency {
-      display:grid; grid-template-columns:30px auto 30px; justify-content:center; align-items:center;
-      flex:none; gap:4px; font:inherit; cursor:text;
+      --frequency-outline:color-mix(in srgb,var(--c) 20%,#000);
+      display:grid; grid-template-columns:30px 18px 30px; justify-content:center; align-items:center;
+      flex:none; gap:4px; padding:0; font:inherit; cursor:text;
+      isolation:isolate; clip-path:none; background:transparent!important;
     }
-    .romb-strobe-standard .romb-strobe-frequency:focus-within {
-      background:linear-gradient(transparent 2px,var(--c) 2px,var(--c) calc(100% - 2px),transparent calc(100% - 2px));
+    .romb-strobe-standard .romb-strobe-frequency::after {
+      content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background:var(--frequency-outline);
+      clip-path:polygon(var(--gz-n) 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,var(--gz-n) 100%,0 50%);
+    }
+    .romb-strobe-standard .romb-strobe-frequency:focus-within { --frequency-outline:var(--c); }
+    .romb-strobe-standard .romb-strobe-divider {
+      text-align:center; pointer-events:none; isolation:isolate;
+    }
+    .romb-strobe-standard .romb-strobe-divider::before,
+    .romb-strobe-standard .romb-strobe-divider::after {
+      content:""; position:absolute; top:50%; left:50%; translate:-50% -50%;
+      width:18px; height:calc(var(--gz-h) + 6px);
+      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+      background:var(--line); z-index:-2;
+    }
+    .romb-strobe-standard .romb-strobe-divider::after {
+      width:14px; height:calc(var(--gz-h) + 2px); z-index:-1;
+      background:radial-gradient(ellipse at center,#10151e 0%,#17202c 42%,#344351 100%);
     }
     .romb-strobe-actions { position:relative; }
     .romb-strobe-actions > .romb-strobe-options {
@@ -2602,7 +2620,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=262">Инструкция</a>
+      <a href="romb-instruction.html?v=263">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3024,9 +3042,16 @@
           <button type="button" class="gz-hx" id="romb-wave-close" title="Вернуться к исходному кадру Ромбового Маятника" aria-label="Вернуться к исходному кадру Ромбового Маятника" hidden><span class="gz-nm">К маятнику</span></button>
           <button type="button" class="gz-hx" id="romb-wave-unfold" aria-pressed="true" aria-controls="romb-field"
             aria-label="Развёртка столбцов по верхнему краю"
-            title="Показать развёртку под каждым блоком. Верхние биты столбцов выравниваются в одну строку." hidden><span class="gz-nm">Развёртка</span></button>
+            title="Показать столбцы, выровненные по верхним битам, в обычном порядке сверху вниз." hidden><span class="gz-nm">Развёртка</span></button>
           <button type="button" class="gz-hx" id="romb-wave-unfold-up" aria-pressed="false" aria-controls="romb-field"
-            aria-label="Развёртка 2: столбцы вверх" title="Начать с верхнего бита каждого столбца и выложить остальные биты вверх над блоком." hidden><span class="gz-nm">Развёртка 2</span></button>
+            aria-label="Развёртка 2: столбцы вверх" title="Начать с верхнего бита каждого столбца и выложить остальные биты вверх." hidden><span class="gz-nm">Развёртка 2</span></button>
+          <div class="gz-hx gz-pair gz-split romb-step-pair romb-exclusive-pair" id="romb-wave-unfold-layout"
+            role="group" aria-label="Расположение развёрток Аниматрицы" hidden>
+            <button type="button" class="gz-half gz-h0" data-wave-unfold-layout="vertical" aria-pressed="true" aria-controls="romb-field"
+              aria-label="Развёртки над и под блоком" title="Развёртка сверху и снизу"><span class="gz-nm">Верх/низ</span></button>
+            <button type="button" class="gz-half gz-h1" data-wave-unfold-layout="sides" aria-pressed="false" aria-controls="romb-field"
+              aria-label="Развёртки слева и справа от блока" title="Развёртки по бокам"><span class="gz-nm">Бока</span></button>
+          </div>
           <p class="progress" id="romb-wave-status" hidden></p>
         </div>
       </div>

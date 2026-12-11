@@ -547,8 +547,11 @@
   let fieldWave, waveExporter, wavePaintSource, wavePaintPass, activeWaveBlock, replayApexAfterWave = false;
   const waveUnfoldButton = byId("romb-wave-unfold");
   const waveUnfoldUpButton = byId("romb-wave-unfold-up");
+  const waveUnfoldLayoutControl = byId("romb-wave-unfold-layout");
+  const waveUnfoldLayoutButtons = waveUnfoldLayoutControl?.querySelectorAll("button[data-wave-unfold-layout]") ?? [];
   const waveColumnTops = new WeakMap();
-  let waveUnfoldDirection = "down";
+  let showWaveUnfold = true, showWaveUnfoldUp = false, waveUnfoldLayout = "vertical";
+  let wavePartScratch;
   let privateRunDepth = 0;
   let waveCompositionCanvas;
   let waveVertexCanvas, waveVertexRaf = 0;
@@ -987,7 +990,9 @@
     if (transitionLevelsInput) transitionLevelsInput.value = transitionLevels;
     patternPainter = patternMarks = null;
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
-    waveUnfoldDirection = saved.waveUnfoldUp === true ? "up" : saved.showWaveUnfold === false ? "off" : "down";
+    showWaveUnfoldUp = saved.waveUnfoldUp === true;
+    showWaveUnfold = saved.showWaveUnfold === undefined ? !showWaveUnfoldUp : saved.showWaveUnfold !== false;
+    waveUnfoldLayout = saved.waveUnfoldLayout === "sides" ? "sides" : "vertical";
     syncWaveUnfoldButtons();
     zoomMode = saved.fixedExactZoom === true ? "locked" : saved.plainReducedZoom === true && !separateHalfPhases ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
     phaseFullSize = saved.phaseFullSize === true;
@@ -1079,7 +1084,7 @@
       halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.capture(),
       ...(separateHalfPhases ? {phaseCycleEnabled, phaseOrder:[...phaseOrder], nestedPhaseFactor} : {}),
       ...(bookControls ? {rhombBook:{enabled:bookEnabled, offset:bookOffset, settings:bookControls.capture()}} : {}),
-      ...(draftTwo ? {showWaveUnfold:waveUnfoldDirection === "down", waveUnfoldUp:waveUnfoldDirection === "up"} : {}),
+      ...(draftTwo ? {showWaveUnfold, waveUnfoldUp:showWaveUnfoldUp, waveUnfoldLayout} : {}),
       showOverview, showStatistics, showFieldAxisA, showBitDigits, showBitCenters, showBitGrid, showBitContours, showCellContours, showContourFill, showRhombCopies,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
@@ -6838,8 +6843,11 @@
   }
 
   function syncWaveUnfoldButtons() {
-    waveUnfoldButton?.setAttribute("aria-pressed", String(waveUnfoldDirection === "down"));
-    waveUnfoldUpButton?.setAttribute("aria-pressed", String(waveUnfoldDirection === "up"));
+    waveUnfoldButton?.setAttribute("aria-pressed", String(showWaveUnfold));
+    waveUnfoldUpButton?.setAttribute("aria-pressed", String(showWaveUnfoldUp));
+    for (const button of waveUnfoldLayoutButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.waveUnfoldLayout === waveUnfoldLayout));
+    }
   }
 
   function waveBlockParts(block, full, pass) {
@@ -6872,24 +6880,44 @@
         parts = [source];
         if (combineMode.value !== 'off') parts.push(part('coin', coinBounds()));
       }
-      if (waveUnfoldDirection !== "off" && block.firstRow < block.endRow) {
-        const upward = waveUnfoldDirection === "up";
-        const unfold = part('unfold', {left:-columnOrigin, top:0, right:W - columnOrigin,
-          bottom:upward ? block.endRow - block.firstRow : last - first}, {upward});
-        if (upward) parts.unshift(unfold);
-        else parts.push(unfold);
-      }
-      if (parts.length === 1) {
-        parts[0].left = parts[0].bounds.left; parts[0].top = parts[0].bounds.top;
-        return {parts, bounds:parts[0].bounds};
+      const gap = 8;
+      const hasBits = block.firstRow < block.endRow;
+      const unfold = (upward, bottom) => part('unfold', {left:-columnOrigin, top:0, right:W - columnOrigin, bottom}, {upward});
+      const upper = hasBits && showWaveUnfoldUp ? unfold(true, block.endRow - block.firstRow) : null;
+      const lower = hasBits && showWaveUnfold ? unfold(false, last - first) : null;
+      const sideways = waveUnfoldLayout === "sides" && Boolean(upper || lower);
+      if (!sideways) {
+        if (upper) parts.unshift(upper);
+        if (lower) parts.push(lower);
+        if (parts.length === 1) {
+          parts[0].left = parts[0].bounds.left; parts[0].top = parts[0].bounds.top;
+          return {parts, bounds:parts[0].bounds};
+        }
       }
       const width = Math.max(...parts.map(item => item.width));
-      let bottom = 0;
+      const inset = sideways && upper ? upper.width + gap : 0;
+      let bottom = -gap;
       for (const item of parts) {
-        item.left = Math.floor((width - item.width) / 2); item.top = bottom;
-        bottom += item.height + 8;
+        item.left = inset + Math.floor((width - item.width) / 2);
+        item.top = bottom + gap;
+        bottom = item.top + item.height;
       }
-      return {parts, bounds:{left:0, top:0, right:width, bottom:bottom - 8}};
+      if (!sideways) return {parts, bounds:{left:0, top:0, right:width, bottom}};
+
+      const height = Math.max(bottom, upper?.height ?? 0, lower?.height ?? 0);
+      for (const item of parts) {
+        item.top += Math.floor((height - bottom) / 2);
+        item.clipSideways = true;
+      }
+      if (upper) {
+        upper.left = 0; upper.top = Math.floor((height - upper.height) / 2);
+        parts.push(upper);
+      }
+      if (lower) {
+        lower.left = inset + width + gap; lower.top = Math.floor((height - lower.height) / 2);
+        parts.push(lower);
+      }
+      return {parts, bounds:{left:0, top:0, right:inset + width + (lower ? gap + lower.width : 0), bottom:height}};
     });
   }
 
@@ -6952,7 +6980,8 @@
   }
 
   function paintWaveBlockPixels(block, pass, parts, geometry, output, samples, ratio = 1, nativeCells = false, screenTop) {
-    const {width, height, x, y, scale} = geometry;
+    const {width:stride, height, x, y, scale} = geometry;
+    let scratch = screenTop === undefined ? null : wavePartScratch;
     const digits = !nativeCells && showBitDigits && scale >= digitMinScale && !(showContourFill && contourFillOnly);
     withWaveBlock(block, pass, () => {
       renderRhombs = sourceRhombs();
@@ -6961,8 +6990,24 @@
         const top = Math.max(0, Math.floor(y + part.top * scale));
         const bottom = Math.min(height, Math.ceil(y + (part.top + part.height) * scale));
         if (bottom <= top) continue;
-        const pixels = output.subarray(top * width, bottom * width), h = bottom - top;
-        const gx = x + (part.left - part.bounds.left) * scale;
+        const partX = x + part.left * scale;
+        const left = part.clipSideways ? Math.max(0, Math.ceil(partX - .5)) : 0;
+        const right = part.clipSideways ? Math.min(stride, Math.ceil(partX + part.width * scale - .5)) : stride;
+        if (right <= left) continue;
+        const width = right - left, h = bottom - top;
+        const outputRows = output.subarray(top * stride, bottom * stride);
+        const clipped = width !== stride;
+        let pixels = outputRows;
+        if (clipped) {
+          // Painters that clear whole rows must stay within the center column.
+          if (!scratch || scratch.length < width * h) {
+            scratch = new Uint32Array(width * h);
+            if (screenTop !== undefined) wavePartScratch = scratch;
+          }
+          pixels = scratch.subarray(0, width * h);
+          pixels.fill(0);
+        }
+        const gx = partX - part.bounds.left * scale - left;
         const gy = y + (part.top - part.bounds.top) * scale - top;
         const local = {width, height:h, x:gx, y:gy, scale, bounds:part.bounds};
         if (part.kind === 'unfold') paintWaveUnfold(block, pass, local, marks, pixels, digits, part.upward);
@@ -6995,9 +7040,12 @@
             const boxes = composeCornerPhases(pixels, local, marks);
             if (loupeViewport && screenTop !== undefined) {
               loupeViewport.phaseBoxes ??= [];
-              for (const box of boxes) if (box.width && box.height) loupeViewport.phaseBoxes.push({...box, y:screenTop + top + box.y});
+              for (const box of boxes) if (box.width && box.height) loupeViewport.phaseBoxes.push({...box, x:left + box.x, y:screenTop + top + box.y});
             }
           }
+        }
+        if (clipped) for (let row = 0; row < h; row++) {
+          outputRows.set(pixels.subarray(row * width, (row + 1) * width), row * stride + left);
         }
       }
     });
@@ -16435,12 +16483,25 @@
     const canvasLabel = canvas.getAttribute("aria-label");
     const frameSliderLabel = frameSlider.getAttribute("aria-label");
     const plainZoomTitle = plainZoomButton.title;
-    for (const [button, direction] of [[waveUnfoldButton, "down"], [waveUnfoldUpButton, "up"]]) {
-      button?.addEventListener("click", () => {
-        waveUnfoldDirection = waveUnfoldDirection === direction ? "off" : direction;
-        syncWaveUnfoldButtons();
-        save();
-        redraw();
+    function updateWaveUnfold() {
+      if (waveUnfoldLayout === "vertical" || (!showWaveUnfold && !showWaveUnfoldUp)) wavePartScratch = null;
+      syncWaveUnfoldButtons();
+      save();
+      redraw();
+    }
+    waveUnfoldButton?.addEventListener("click", () => {
+      showWaveUnfold = !showWaveUnfold;
+      updateWaveUnfold();
+    });
+    waveUnfoldUpButton?.addEventListener("click", () => {
+      showWaveUnfoldUp = !showWaveUnfoldUp;
+      updateWaveUnfold();
+    });
+    for (const button of waveUnfoldLayoutButtons) {
+      button.addEventListener("click", () => {
+        if (button.dataset.waveUnfoldLayout === waveUnfoldLayout) return;
+        waveUnfoldLayout = button.dataset.waveUnfoldLayout;
+        updateWaveUnfold();
       });
     }
     byId("romb-wave-phase-factor").querySelector("select").addEventListener("change", event => {
@@ -16474,7 +16535,10 @@
       setActive(active) {
         if (active && !returnCamera) returnCamera = {x:view.x, y:view.y, scale:view.scale, scroll:window.scrollY};
         root.toggleAttribute("data-romb-wave", active);
-        for (const button of [waveUnfoldButton, waveUnfoldUpButton]) if (button) button.hidden = !active;
+        for (const control of [waveUnfoldButton, waveUnfoldUpButton, waveUnfoldLayoutControl]) {
+          if (control) control.hidden = !active;
+        }
+        if (!active) wavePartScratch = null;
         if (frameDifferenceButton) frameDifferenceButton.disabled = !!selectedAssembly;
         canvas.setAttribute("aria-label", active ? "Битовое поле Аниматрицы" : canvasLabel);
         frameSlider.setAttribute("aria-label", active ? "Проход Аниматрицы" : frameSliderLabel);
