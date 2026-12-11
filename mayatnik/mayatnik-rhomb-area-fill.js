@@ -1,4 +1,4 @@
-/* Ромб · области одинаковых битов и пустоты v0.011 */
+/* Ромб · области одинаковых битов и пустоты v0.012 */
 (() => {
   'use strict';
   const palettes = {
@@ -167,10 +167,10 @@
   function emptyCellPainter(mark) {
     let labels = new Int8Array(0), columns = new Int32Array(0), previous, result;
     function clear() { previous = result = null; }
-    function update(field, frame, bounds, lap = 0, fourSides = false) {
+    function update(field, frame, bounds, lap = 0, fourSides = false, vertical = true, horizontal = true) {
       const {start, end, origin} = bounds, {W, H, val} = field;
       const stride = end - start, count = stride * H;
-      const key = [frame, lap, start, end, origin, bounds.rowOrigin ?? 0, W, H, fourSides].join('/');
+      const key = [frame, lap, start, end, origin, bounds.rowOrigin ?? 0, W, H, fourSides, vertical, horizontal].join('/');
       if (previous?.field === field && previous.val === val && previous.key === key) return result;
       if (!Number.isSafeInteger(count) || count < 0 || count > 0x7fffffff) throw new RangeError('Область слишком велика для разметки пустот.');
       clear();
@@ -182,7 +182,7 @@
         const row = Math.floor(index / stride);
         return val[row * W + columns[index - row * stride]];
       };
-      mark(labels, stride, H, bitAt, fourSides);
+      mark(labels, stride, H, bitAt, fourSides, vertical, horizontal);
       const plane = labels;
       result = {at(row, col) {
         if (row < 0 || row >= H || col < start || col >= end) return -1;
@@ -211,11 +211,12 @@
     }
   }
 
-  function markSideGaps(labels, stride, height, bitAt, fourSides) {
-    // In four-sided mode a horizontal match is provisional (negative);
-    // only a matching vertical gap can turn it into a visible shade.
-    const markRow = fourSides ? (_, shade) => -shade : (_, shade) => shade;
-    const markColumn = fourSides
+  function markSideGaps(labels, stride, height, bitAt, fourSides, vertical = true, horizontal = true) {
+    // Intersect the two axes only when both are selected. A single selected
+    // axis requires its two opposite sides; with neither axis the layer is empty.
+    const requireBoth = fourSides && vertical && horizontal;
+    const markRow = requireBoth ? (_, shade) => -shade : (_, shade) => shade;
+    const markColumn = requireBoth
       ? (row, shade) => row === -shade ? shade : 0
       : (row, shade) => row && row !== shade ? -1 : shade;
 
@@ -237,8 +238,8 @@
         gap = -1;
       }
     }
-    for (let row = 0; row < height; row++) scan(row * stride, 1, stride, markRow);
-    for (let col = 0; col < stride; col++) scan(col, stride, height, markColumn);
+    if (horizontal) for (let row = 0; row < height; row++) scan(row * stride, 1, stride, markRow);
+    if (vertical) for (let col = 0; col < stride; col++) scan(col, stride, height, markColumn);
   }
 
   const maxHoleColors = 255;

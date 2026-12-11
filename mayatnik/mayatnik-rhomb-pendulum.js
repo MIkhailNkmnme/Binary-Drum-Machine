@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.280 */
+/* Ромбовый Маятник v0.281 */
 (() => {
   "use strict";
 
@@ -380,7 +380,7 @@
     transitionPalette: ["#ffe900", "#121414"], patternPalette: ["#ff0000", "#1a1e1b"]};
   const pairwiseLowerByDefault = !inline && !hubFour && !hubScene;
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false, bounceAtContact: false, bounceInsideAtContact: false,
-    markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, colorHoleCounts: false, fillHoles: false, fillBetween: false, fillBetweenFour: false, showFrameInfo: false,
+    markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, colorHoleCounts: false, fillHoles: false, fillBetween: false, fillBetweenFour: false, fillBetweenVertical: true, fillBetweenHorizontal: true, showFrameInfo: false,
     patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, apexPaint: false, apexPaintPrevious: false,
     searchAxes: false, cornerPhases: false, cornerGrid: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: true,
@@ -448,6 +448,10 @@
     {key:"fillHoles", button:byId("romb-fill-holes"), painter:window.MayatnikRhombAreaFill?.createHoles?.()},
     {key:"fillBetween", button:byId("romb-fill-between"), painter:sideGapPainter, opposite:"fillBetweenFour"},
     {key:"fillBetweenFour", button:byId("romb-fill-between-four"), painter:sideGapPainter, opposite:"fillBetween"}
+  ];
+  const sideGapDirections = [
+    {key:"fillBetweenVertical", button:byId("romb-fill-between-vertical")},
+    {key:"fillBetweenHorizontal", button:byId("romb-fill-between-horizontal")}
   ];
   let areaFillThreshold = 16, areaFillPaletteKey, areaFillInks;
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -865,6 +869,8 @@
     options.fillHoles = saved.fillHoles === true;
     options.fillBetweenFour = saved.fillBetweenFour === true;
     options.fillBetween = saved.fillBetween === true && !options.fillBetweenFour;
+    options.fillBetweenVertical = saved.fillBetweenVertical !== false;
+    options.fillBetweenHorizontal = saved.fillBetweenHorizontal !== false;
     options.buildMode = ["xor", "xnor", "or", "and"].includes(saved.buildMode) ? saved.buildMode
       : saved.buildAnd === true ? "and" : "xor";
     options.triangleOnly = !hubFour && saved.triangleOnly === true;
@@ -1674,7 +1680,7 @@
       holeCountShiftButton.title = label;
       holeCountShiftButton.setAttribute("aria-label", label);
     }
-    for (const {key, button} of emptyFills) button?.setAttribute("aria-pressed", String(options[key]));
+    for (const {key, button} of [...emptyFills, ...sideGapDirections]) button?.setAttribute("aria-pressed", String(options[key]));
     for (const [key, button] of Object.entries(edgeButtons)) {
       if (!button) continue;
       const pressed = String(optionEnabled(key));
@@ -4108,7 +4114,8 @@
     for (const {key, button, painter} of emptyFills) {
       if (!options[key] || !painter) continue;
       try {
-        layers.push(painter.update(field, paintFrame(), bounds, cycle?.lap ?? 0, key === "fillBetweenFour"));
+        layers.push(painter.update(field, paintFrame(), bounds, cycle?.lap ?? 0, key === "fillBetweenFour",
+          key === "fillHoles" || options.fillBetweenVertical, key === "fillHoles" || options.fillBetweenHorizontal));
       } catch (error) {
         if (!(error instanceof RangeError) || assemblyFormat || liveRecorder?.active) throw error;
         options[key] = false;
@@ -9515,7 +9522,7 @@
 
   function validateFrameSettings(settings) {
     // Validate old buffers against their saved geometry before replaying them.
-    if (settings) settings = {bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, reflectedLowerInverse: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, colorHoleCounts:false, ...settings};
+    if (settings) settings = {bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, reflectedLowerInverse: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, fillBetweenVertical:true, fillBetweenHorizontal:true, colorHoleCounts:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !(settings.widthSubtractOne === undefined || typeof settings.widthSubtractOne === "boolean") ||
@@ -12807,6 +12814,14 @@
     if (options.apexPaint) refreshApexPaint();
     applyPatternSettings();
   });
+  for (const {key, button} of sideGapDirections) {
+    button?.addEventListener("click", () => {
+      options[key] = !options[key];
+      sideGapPainter?.clear();
+      byId("romb-empty-fill-status").hidden = true;
+      syncEdgeButtons(); save(); redraw();
+    });
+  }
   for (const {key, button, painter, opposite} of emptyFills) {
     button?.addEventListener("click", () => {
       options[key] = !options[key];
