@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/lower-rectangle-512-2026-12-11",
+  "assets": [
+    {
+      "version": 1,
+      "verifiedAt": "2026-12-11T15:28:42.652128+00:00",
+      "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/lower-rectangle-512-2026-12-11",
+      "name": "lower-rectangle-frames-0001-0512-3fps.gif",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/lower-rectangle-512-2026-12-11/lower-rectangle-frames-0001-0512-3fps.gif",
+      "bytes": 56556084,
+      "sha256": "105b811107eea99c559ef0a9fa64ecd7c5ebfc3bb0b7720efe86615c38a51105",
+      "verified": true
+    },
+    {
+      "version": 1,
+      "verifiedAt": "2026-12-11T15:32:26.441345+00:00",
+      "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/lower-rectangle-512-2026-12-11",
+      "name": "lower-rectangle-1-512-native-rgb.mov",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/lower-rectangle-512-2026-12-11/lower-rectangle-1-512-native-rgb.mov",
+      "bytes": 53595259,
+      "sha256": "7ee07ae3cfa4ff8b2832087fc2f07749020d7257db955059927e432418e8fa2c",
+      "verified": true
+    },
+    {
+      "version": 1,
+      "verifiedAt": "2026-12-11T15:36:55.685751+00:00",
+      "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/lower-rectangle-512-2026-12-11",
+      "name": "lower-rectangle-1-512-4k-rgb.mov",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/lower-rectangle-512-2026-12-11/lower-rectangle-1-512-4k-rgb.mov",
+      "bytes": 124248447,
+      "sha256": "1257e1093d635aa6b91a9b2a7f2a266c2b00ebe0f49ffac9a0e2a8a3f27a818f",
+      "verified": true
+    }
+  ]
+}

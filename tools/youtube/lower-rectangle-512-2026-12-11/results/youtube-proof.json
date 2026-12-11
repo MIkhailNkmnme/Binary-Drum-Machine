@@ -1,0 +1,60 @@
+{
+  "verifiedAt": "2026-12-11T15:38:00.949406+00:00",
+  "sha256": "1257e1093d635aa6b91a9b2a7f2a266c2b00ebe0f49ffac9a0e2a8a3f27a818f",
+  "url": "https://youtu.be/V5tt-nKsMIs",
+  "video": {
+    "id": "V5tt-nKsMIs",
+    "contentDetails": {
+      "duration": "PT2M51S",
+      "dimension": "2d",
+      "definition": "hd",
+      "caption": "false",
+      "licensedContent": false,
+      "contentRating": {},
+      "projection": "rectangular",
+      "hasCustomThumbnail": false
+    },
+    "status": {
+      "uploadStatus": "processed",
+      "privacyStatus": "private",
+      "license": "youtube",
+      "embeddable": true,
+      "publicStatsViewable": true,
+      "madeForKids": false,
+      "selfDeclaredMadeForKids": false
+    },
+    "fileDetails": {
+      "fileSize": "124248447",
+      "fileType": "video",
+      "container": "mov",
+      "videoStreams": [
+        {
+          "widthPixels": 4096,
+          "heightPixels": 2160,
+          "frameRateFps": 3,
+          "aspectRatio": 1.8962962962962964,
+          "codec": "png",
+          "bitrateBps": "1748384",
+          "vendor": "FFMP"
+        }
+      ],
+      "bitrateBps": "1748384"
+    },
+    "processingDetails": {
+      "processingStatus": "succeeded",
+      "fileDetailsAvailability": "available",
+      "processingIssuesAvailability": "available",
+      "tagSuggestionsAvailability": "inProgress",
+      "editorSuggestionsAvailability": "inProgress",
+      "thumbnailsAvailability": "available"
+    },
+    "snippet": {
+      "publishedAt": "2026-12-11T15:28:04Z",
+      "channelId": "UCfSuKG2l-kwR5faL9TsStyg",
+      "title": "Ромбовый Маятник · Нижний прямоугольник · 1–512 · 4K",
+      "description": "Нижний прямоугольник Ромбового Маятника по сцене Зеркалиуса. Все кадры 1–512 подряд, без пропусков: 3 кадра/с, длительность 2:50,667. Это выбранный диапазон движения; полный цикл здесь не заявляется.\n\nОбласть исходного поля: x от 512 до 1534, y от 511 до 1022 включительно. Нумерация координат начинается с нуля. Нативное изображение 1023×512 сохраняет исходные пиксели и раскраску; фон пустых клеток #0b1620. Интерфейс, пульт и миникарта в видео не входят.\n\nКаждый пиксель увеличен строго в квадрат 4×4 без сглаживания: рисунок 4092×2048 по центру холста 4096×2160. Поля — по 2 пикселя слева и справа, по 56 сверху и снизу.\n\nЗагружаемый мастер — MOV с PNG-кадрами RGB без потерь. Все 512 кадров нативного мастера и обратной дискретной выборки 4K сверены с исходными PNG. YouTube самостоятельно перекодирует опубликованные версии.\n\nАудиовходов и звуковой дорожки нет. Кадры вычислены собственным математическим движком Ромбового Маятника; кодирование использует готовые PNG этого же GIF без повторного расчёта движения.\n\nИсследование, GIF и исходная сцена:\nhttps://1001100.online/issledovanie/lower-rectangle-512/\n\nИсходники сборки и контрольные суммы:\nhttps://github.com/MIkhailNkmnme/Binary-Drum-Machine/tree/main/tools/youtube/lower-rectangle-512-2026-12-11\n\nЗеркалиус · Binary Drum Machine",
+      "channelTitle": "Binary Drum Machine (Zerkalius)"
+    }
+  },
+  "oembedError": "HTTP Error 403: Forbidden"
+}
