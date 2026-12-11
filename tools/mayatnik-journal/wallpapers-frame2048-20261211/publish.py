@@ -41,7 +41,7 @@ def verify_remote(record):
     path = '/from-mayatnik/' + record['ticket']
     for attempt in range(6):
         try:
-            blob = request(path + '?verify=' + record['sha256'])
+            blob = request(path + '?verify=' + record['sha256'] + '&check=' + str(time.time_ns()))
             break
         except HTTPError as error:
             if error.code != 404:
@@ -77,9 +77,14 @@ def main(directory):
             if verify_remote(record):
                 save(proof)
                 continue
-            # No uncertain upload is replaced with a new key automatically.
-            if time.time() - record['ticketTime'] > 14 * 60:
-                raise RuntimeError('Unpublished ticket expired; inspect before retrying')
+            # Only renew after a complete public 404 check AND expiration.
+            # The server can no longer accept the old key; keep its history.
+            if time.time() - record['ticketTime'] > 15 * 60:
+                record.setdefault('expiredTickets', []).append({
+                    'ticket': record['ticket'], 'ticketTime': record['ticketTime'],
+                    'confirmedMissingAt': datetime.now(timezone.utc).isoformat()})
+                record.update(ticket=json.loads(request('/mayatnik-api/ready?format=png'))['file'], ticketTime=time.time())
+                save(proof)
         else:
             ticket = json.loads(request('/mayatnik-api/ready?format=png'))['file']
             record = {key: item[key] for key in ('index', 'file', 'name', 'sha256', 'bytes')}

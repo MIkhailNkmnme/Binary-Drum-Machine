@@ -1,0 +1,1180 @@
+{
+  "version": 1,
+  "status": "bundled-and-members-verified",
+  "file": "pendulum-frame2048-100-wallpapers-4k.zip",
+  "bytes": 35658622,
+  "sha256": "c7e5cdd2c03dad426f52186c21ffdf4635c0898c03bf3ac34d531b255f2d9aab",
+  "manifestSha256": "efee3249027734c188f5c1186545f3e0f060f1fd90765b52d1c4cb6854db0a12",
+  "pngCount": 100,
+  "memberCount": 103,
+  "sourceFrame": 2048,
+  "sourceEngine": "ordinary-rhomb-pendulum",
+  "geometry": {
+    "fullNative": {
+      "width": 2047,
+      "height": 1023
+    },
+    "crop": {
+      "left": 512,
+      "top": 511,
+      "right": 1535,
+      "bottom": 1023
+    },
+    "boundsConvention": "zero-based half-open",
+    "nativeCrop": {
+      "width": 1023,
+      "height": 512
+    },
+    "scale": 4,
+    "content": {
+      "width": 4092,
+      "height": 2048
+    },
+    "padding": {
+      "left": 2,
+      "right": 2,
+      "top": 56,
+      "bottom": 56
+    },
+    "width": 4096,
+    "height": 2160
+  },
+  "members": [
+    {
+      "name": "pendulum-2048-001.png",
+      "bytes": 347440,
+      "sha256": "36b15aad553e449cbb51000af925e7042109b8643369659a0214ee0ef1297e3b",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-002.png",
+      "bytes": 349463,
+      "sha256": "d211e1eda75d1370fec44835b8030b208cbab75ece9c159200221a0de4a02d0f",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-003.png",
+      "bytes": 347597,
+      "sha256": "2e07fde25e3ddeb282df5c88c35d15d51938f7797c36cff7630343a2894afde1",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-004.png",
+      "bytes": 347296,
+      "sha256": "1fcae60df43846349f4d2e0d9cc1615a3069570f37ed8964aa089c044fcff6de",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-005.png",
+      "bytes": 346702,
+      "sha256": "a2103c493809e97f44cb26387b12660fb389d861e2b1e703a269c1938a070c5c",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-006.png",
+      "bytes": 345584,
+      "sha256": "2ed539953f31cb5ad0a10074151b905619ce8c3ac798d53be5965ac9099b8098",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-007.png",
+      "bytes": 348000,
+      "sha256": "c3316c2749ac376221d4b73732f5b8b88a9f0017e8b35ad567a6bd8643e84352",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-008.png",
+      "bytes": 340257,
+      "sha256": "a6a02e04d1c51d647b037515f62f13a4b6990c698caf3bd0db6a8c140b8e412a",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-009.png",
+      "bytes": 340006,
+      "sha256": "ca63dcc4bc73a27e4f92d9255f93f08dca37f0831eb4877d673e3caca2c3b87f",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-010.png",
+      "bytes": 347127,
+      "sha256": "ca08e87cba726537bc55d6304155a08cd882c92b52e077655cbeb6317f69e02a",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-011.png",
+      "bytes": 348520,
+      "sha256": "e1e40578a900cfa17de269c4fab65b9e11c42e1e8795a6a5725f371850c8db61",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-012.png",
+      "bytes": 346437,
+      "sha256": "d073bb0e974febb7e16e2649136f36784c48b779bf84186b47045dfc535d10fe",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-013.png",
+      "bytes": 347010,
+      "sha256": "0ceba97d886a9111a387f800024fd2388160c0abbde122b7c415e691686c3c52",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-014.png",
+      "bytes": 348639,
+      "sha256": "e98c1053a0f632ada498475371b0bd7bc5df0acbdf915defbf633efd19f5f92f",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-015.png",
+      "bytes": 341738,
+      "sha256": "4668bf6654c7bbd2a336c9cecaf8b9c2eca532ffa3942d4a50945dcde1b0641f",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-016.png",
+      "bytes": 341286,
+      "sha256": "4d802598a03c40aad8af7e4b67a68c46bcb100b65574bfaaec6852e7eeb96fb1",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-017.png",
+      "bytes": 342119,
+      "sha256": "981dd9c7804e975c8943a11f4711e312dcd47d4938168d788370b78b42b2b920",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-018.png",
+      "bytes": 348782,
+      "sha256": "d1b792207fb60fd272220509109eb56f65fff3573324856592c30e243712730a",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-019.png",
+      "bytes": 347953,
+      "sha256": "bedb2889536d08b437309b51312642f4b73c02c9991a41b510d64cc98fff37b3",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-020.png",
+      "bytes": 347964,
+      "sha256": "ee7f09d3e842f1d0284c15915d864dc8e73d0f5d033747c293917b1469cbd63e",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-021.png",
+      "bytes": 343345,
+      "sha256": "448c6ce870d04c36115c19efcb536ca6a37210861f0347a272f962b0ef2670eb",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-022.png",
+      "bytes": 345485,
+      "sha256": "9854428c6a09879c55eedd1f9f1182b3fa422aef5b6461bd18de3653a24d8bc3",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-023.png",
+      "bytes": 346769,
+      "sha256": "ab6103ac146de9b6947795f3feabb869fc37f18d989f2db453c916645a194b3f",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-024.png",
+      "bytes": 347958,
+      "sha256": "68d5cf308ff2f3d08a969d609db5c0e48baed14e56d840459505cca5e7f654d6",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-025.png",
+      "bytes": 346148,
+      "sha256": "8e16f522fe77e746ef47f4d396d23115787cc13c10b7522d5a677eba7bf6c83a",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-026.png",
+      "bytes": 348776,
+      "sha256": "c33e579cf6a316cd4c3341fc1e0f20cbbe6a72e1241a00755b76cbf5f93f97ce",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-027.png",
+      "bytes": 347121,
+      "sha256": "e367d88772605893b83d2caa70240eb5e9a5c005e6720fa4c8d7369561f1eb45",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-028.png",
+      "bytes": 346218,
+      "sha256": "489c5fbd645167854ee981e29305ec1bc850ce86615f11b30d5171a48cc89fba",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-029.png",
+      "bytes": 347206,
+      "sha256": "d513795ab61a439fbfc749a8d85b6cd76762fd300cb484844030095733d32e28",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-030.png",
+      "bytes": 346114,
+      "sha256": "94098ba6c4d7210c3c71abc7925405d2233cdd250a8f6fba139adcd7800d156b",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-031.png",
+      "bytes": 345094,
+      "sha256": "51991c9c374aad78944dfeb1bb0dd39f193a2c68ea50ff6554af61539446c433",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-032.png",
+      "bytes": 344581,
+      "sha256": "a2961a8d83e129fa83b6fb0aef2caa0952bc1e4511d15a82515fb8c3d38717f1",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-033.png",
+      "bytes": 347001,
+      "sha256": "26d4670f8e9802b9d958c8bb595e2bdafa83a92d515aa6ede5a060e1bd6dcfa6",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-034.png",
+      "bytes": 345658,
+      "sha256": "5be7de0d1373774a883ac5f75be9a4f05723d147e1555e4e6b6f2fc2f80cec33",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-035.png",
+      "bytes": 346217,
+      "sha256": "61886f63e9e706028aa77686c3cba9d016be701fafbd55cd5c640e6b2189d042",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-036.png",
+      "bytes": 347461,
+      "sha256": "5c06f0db36993b9f42268c5871ab92afcd70a7d53140662af9abb2c8dfa72bc5",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-037.png",
+      "bytes": 346782,
+      "sha256": "6ead06fc40462ab8db8e27bb2c163487ec28b6875885782d67d62c5f411a06e7",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-038.png",
+      "bytes": 344563,
+      "sha256": "7e32de86ffc94fcb0e78e8d070a2d9950d70093b25eed9de1eab0f02b07e1ecc",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-039.png",
+      "bytes": 347081,
+      "sha256": "48738f35bdaebdd19314db0151035197e007eacc069855da07b1f732d0cf37fd",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-040.png",
+      "bytes": 347025,
+      "sha256": "3b19d83d03b3a1c031b6e432b497e899562e876a3a258d3a94c1bf5912d0e19a",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-041.png",
+      "bytes": 331681,
+      "sha256": "45210f31cf3f509b5ef7e32ca2aeb5c48875266b4e5af20a30ffed00526bc1b7",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-042.png",
+      "bytes": 354249,
+      "sha256": "4dcb0945863b3e1cb2d7b37c615dc16e5ae54d19df5edea7562a47b3a337bd87",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-043.png",
+      "bytes": 340591,
+      "sha256": "5e78f5e54a53ab8aa72af0b86d9df6017a035461772505809ea39cf8ad1e053a",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-044.png",
+      "bytes": 342323,
+      "sha256": "0c86f414a95bf8fee4fac0a5532dd7f06c2425671ae47fd4f677306f4c6084dd",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-045.png",
+      "bytes": 334912,
+      "sha256": "1750549b73faa767af58aec14ea7cda7f859060e84edc93fad9a02d72be53df3",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-046.png",
+      "bytes": 355725,
+      "sha256": "ae577303bc6a182c4960a6be371ed1ed10ae112b0231f59c8f4974cb86160749",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-047.png",
+      "bytes": 344164,
+      "sha256": "a7da260bbfff6c394ee1ce674721ee04618be5ec223ab18d96f25a576611d012",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-048.png",
+      "bytes": 344942,
+      "sha256": "15c0b94187b9f6265852335d96460f2ef2c8e01bbbabd303c2ecc8ca37794978",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-049.png",
+      "bytes": 336509,
+      "sha256": "d1b49d1c518b066bb3002554dd5ed2ab8c9813d5aa0d0a3ba8c575ba52607724",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-050.png",
+      "bytes": 336262,
+      "sha256": "57000be58b738c1bb80c3d046c6fc1cc4ebc2203cb2a66bf68ab2338801a511c",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-051.png",
+      "bytes": 330386,
+      "sha256": "a30dee22ab2d592544aedc07da117041375385a8288233167ccd3c0b56edeefb",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-052.png",
+      "bytes": 330945,
+      "sha256": "1bd8a6844eec9c0c754e0911d4f99ece53ca1e8daed1a3fc95675e27c3da280d",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-053.png",
+      "bytes": 348677,
+      "sha256": "07cf6c6e0867f7f792a3ba9706a989d5c94d506ec7d57f9cc460f25833ffc98d",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-054.png",
+      "bytes": 341698,
+      "sha256": "7ded0f35e4708d39e1ab7dbed6cc194f1c59f12bc6fd9bf055a80cca481513a1",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-055.png",
+      "bytes": 342860,
+      "sha256": "8c52cdd879d8a2700a7a19a8706e49111c54c17435d466f2f3ccee2e4ff5f63a",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-056.png",
+      "bytes": 347096,
+      "sha256": "1864786c17ddda16ab98e6357af10e30a3bea1ff4d2a5149cccab277bd4f1f64",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-057.png",
+      "bytes": 335941,
+      "sha256": "d70dfc4f0407c9e8a51be3ce15210f36a8d49203b776c6f35656f061608c2875",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-058.png",
+      "bytes": 329792,
+      "sha256": "37d48469699b28211abac5b1a600d1e7c35a9e43eedc4c966261b42eb1260dfd",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-059.png",
+      "bytes": 350700,
+      "sha256": "56d28f6f09382de118f3d17c0b3f2eae86fe89b7078dbc1e34b4634a9c317bca",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-060.png",
+      "bytes": 346250,
+      "sha256": "ddebc8b4fa84f8f7286a6bedb69079556fcf19763aa123e7dfeb1b48dbdac48f",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-061.png",
+      "bytes": 336045,
+      "sha256": "4987f5f6d69883dc3b08b4185b920a81c982ec5c84d2765148bd8f423f5d3ad7",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-062.png",
+      "bytes": 345761,
+      "sha256": "d81556a91b18a930d0c22d1e6fa5ba50c4fdf91e4b1fcada81bfd190b159490d",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-063.png",
+      "bytes": 344138,
+      "sha256": "d3d8aa153504691e66ce1c10c1ca56755bf118c0e72be804835e141193e7b2d5",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-064.png",
+      "bytes": 341979,
+      "sha256": "59edfad12cb801fb9d0aca9c1aabaf52babdf8195be6db81a864d2751eb20fe5",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-065.png",
+      "bytes": 343092,
+      "sha256": "cffe63b813dd0fb5fbea833d1bc994ddd1318c79320dc08408124baa32f375b7",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-066.png",
+      "bytes": 345317,
+      "sha256": "88f0d1ba5881ae0db425e9a28f92510b61bc09131a36f7c59fe0753c88b33190",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-067.png",
+      "bytes": 350652,
+      "sha256": "dadc45d41b12a734535dd613245dc5c04c8e55db77db0ac6accbd01e0fd5ca72",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-068.png",
+      "bytes": 350685,
+      "sha256": "6619acd5e547abba6e9401f9b200630eb5e70b68ba8358dba244eee216870b83",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-069.png",
+      "bytes": 350399,
+      "sha256": "d61c792b1ca57cd211a39e82c00906039e17bb6106d72d69969116dbcf56a6da",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-070.png",
+      "bytes": 345032,
+      "sha256": "6773d7e07d3dbf88528511b4e18f6ef3b5055316021c14688a38bec84f66b019",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-071.png",
+      "bytes": 344077,
+      "sha256": "44c41a809ec525ea38dc455666daa668d5f878d4394a7f60845480fce8d62691",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-072.png",
+      "bytes": 342341,
+      "sha256": "6a09a35df47b37a6e4385ad50e1492731350dd77683a563a6c8585d9fee1ad24",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-073.png",
+      "bytes": 335880,
+      "sha256": "c2f77c009ff4682711be2fe2aeaa48d51ef6370c18af86363b5e93b060e9d2c3",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-074.png",
+      "bytes": 345326,
+      "sha256": "87973992049f8cf8800e3d068132296758fedde454faae50dd23eda3459fbeb0",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-075.png",
+      "bytes": 344324,
+      "sha256": "bd70ab77239bbe72094b9047436f8aaca5dffc61a3744db80c932ad75d722a62",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-076.png",
+      "bytes": 345340,
+      "sha256": "f9e5c307d7cd18a39d751a37318380e3787274d9f30fbf4b3503f4e50f126407",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-077.png",
+      "bytes": 339413,
+      "sha256": "e0f5bef3859e8255c7550fcdfbf0cbe8adb80eb6a50a557b67f07c73a48d96ac",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-078.png",
+      "bytes": 337554,
+      "sha256": "9268b236df95f863e7be915348d5ee83f40a8bb88327b18bbbbc67bd2f25cf90",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-079.png",
+      "bytes": 335776,
+      "sha256": "828bcb00e21738876db7fd315f11416b3b050494cfb6881ff7a81765fd6a45c0",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-080.png",
+      "bytes": 345256,
+      "sha256": "05a07cd6beb136faf74a7a8adf1635867ba241d602a8c61445f91d9857132a86",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-081.png",
+      "bytes": 343371,
+      "sha256": "cb2e110a13a8302d04cba05fccd980146acd2dcb7af5670a1d204f68f3ef958c",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-082.png",
+      "bytes": 346584,
+      "sha256": "a02cc57b2bc95c7cb4cdea422eee3233dffac178c3503e4c450c21026eb54076",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-083.png",
+      "bytes": 347977,
+      "sha256": "1c065240219eb97449ed28a6d591bac710d70f3121cd1b781423f2266e18bbec",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-084.png",
+      "bytes": 344855,
+      "sha256": "aaca89bcc1f4f08c6cdb6383225f729be1bd835deee92b5ac189e9243e39f796",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-085.png",
+      "bytes": 335072,
+      "sha256": "0c6989b2304f235b384cf792bcc46877998605c6e2001fe81ff4fa3800b514c9",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-086.png",
+      "bytes": 345333,
+      "sha256": "0a1f4d343c133ba59d4c7131b2ce356dd44758f9abf0ffcc851aeb5c12b68037",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-087.png",
+      "bytes": 345909,
+      "sha256": "0afa7d41591a8e19f6749f420da484be1a079e1689e2a6726337624d4caada1e",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-088.png",
+      "bytes": 346856,
+      "sha256": "ac1c9fcae70460be8e463cbead2de4655f1e680f4e58a780dc96e82ddad7d2f2",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-089.png",
+      "bytes": 344713,
+      "sha256": "b3fe7ce7131d15bf408cc6eceaa1c5785e816b951c7c100a5095b6fde1f7fecd",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-090.png",
+      "bytes": 343373,
+      "sha256": "e4998f89b7cd0a9bb8958ea8428653ed55aef43d7fe4de5398adb4e15cbabde2",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-091.png",
+      "bytes": 335043,
+      "sha256": "a571e8c658a1b9bc7fe7f2c2ce4251c70e48db25aef9eb4a6f8f49605c20d7e3",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-092.png",
+      "bytes": 333131,
+      "sha256": "93391be9a135914ca9d559d36fbddedf38b9e9fd938c8c8671b35cf8887ed99d",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-093.png",
+      "bytes": 344266,
+      "sha256": "cfb35f3f63d3f4243269a1c6878f1cf9c45ac013349092fb42d477f1fa23d838",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-094.png",
+      "bytes": 347140,
+      "sha256": "540c38683ddb534b93e0c4892c095a596beed01a6682577f3283d58f9cfcc110",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-095.png",
+      "bytes": 346622,
+      "sha256": "b3b5766ef663c9b7ba25e431df731fe5418287e8ba9c2d0ff737508de2194f46",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-096.png",
+      "bytes": 346505,
+      "sha256": "02ed8dbb4eb69ad3ae3fd49b7f076c95db2533a2015c2fec41a2f0a875a00635",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-097.png",
+      "bytes": 343427,
+      "sha256": "c3452f47c8b718f22c93534f765c5e8523f76fd61da508f9146c32598fed6f13",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-098.png",
+      "bytes": 334918,
+      "sha256": "bd79cfaaad400725062bf3f782a626dd6b59525af222ad314009accda44c34f6",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-099.png",
+      "bytes": 345588,
+      "sha256": "2f706ce7e534cb950abfca3ec6da6917f965c9b236c83031062f215171e75e00",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "pendulum-2048-100.png",
+      "bytes": 346333,
+      "sha256": "95501338482d59fc534423e22eba6b9e83426643e6ace9fece99becd99969a9e",
+      "png": {
+        "width": 4096,
+        "height": 2160,
+        "chunkCrcs": true,
+        "scanlines": 2160
+      }
+    },
+    {
+      "name": "contact-sheet.png",
+      "bytes": 1058089,
+      "sha256": "e145c6c29f823fc7a2dd6809d58372600d7e9c15cbaf7fa7dbcac5a7c958b5e1",
+      "png": {
+        "width": 1920,
+        "height": 1160,
+        "chunkCrcs": true,
+        "scanlines": 1160
+      }
+    },
+    {
+      "name": "manifest.json",
+      "bytes": 178040,
+      "sha256": "efee3249027734c188f5c1186545f3e0f060f1fd90765b52d1c4cb6854db0a12"
+    },
+    {
+      "name": "README.md",
+      "bytes": 2736,
+      "sha256": "f8f6654c02b94119a2acba5f3d7aa83f35e934ad9ef94ca602cddd80e0679e9a"
+    }
+  ],
+  "verification": {
+    "allMemberSha256Exact": true,
+    "allZipCrcsExact": true,
+    "allPngChunksAndScanlinesValid": true
+  },
+  "publication": {
+    "version": 1,
+    "verifiedAt": "2026-12-11T16:02:47.753727+00:00",
+    "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/wallpapers-frame2048-2026-12-11",
+    "name": "pendulum-frame2048-100-wallpapers-4k.zip",
+    "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/wallpapers-frame2048-2026-12-11/pendulum-frame2048-100-wallpapers-4k.zip",
+    "bytes": 35658622,
+    "sha256": "c7e5cdd2c03dad426f52186c21ffdf4635c0898c03bf3ac34d531b255f2d9aab",
+    "verified": true
+  }
+}

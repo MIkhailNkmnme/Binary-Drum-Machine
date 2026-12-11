@@ -1,0 +1,81 @@
+{
+  "verifiedAt": "2026-12-11T16:23:33.645938+00:00",
+  "sha256": "22f9b7cd7a0cb677f63276a743f8c8544f689abb960cbaf7cc179744e3c2a25f",
+  "url": "https://youtu.be/-TH5nu6qF74",
+  "video": {
+    "id": "-TH5nu6qF74",
+    "contentDetails": {
+      "duration": "PT11M23S",
+      "dimension": "2d",
+      "definition": "hd",
+      "caption": "false",
+      "licensedContent": false,
+      "contentRating": {},
+      "projection": "rectangular",
+      "hasCustomThumbnail": false
+    },
+    "status": {
+      "uploadStatus": "processed",
+      "privacyStatus": "public",
+      "license": "youtube",
+      "embeddable": true,
+      "publicStatsViewable": true,
+      "madeForKids": false,
+      "selfDeclaredMadeForKids": false
+    },
+    "fileDetails": {
+      "fileSize": "404104014",
+      "fileType": "video",
+      "container": "mov",
+      "videoStreams": [
+        {
+          "widthPixels": 4096,
+          "heightPixels": 2160,
+          "frameRateFps": 3,
+          "aspectRatio": 1.8962962962962964,
+          "codec": "png",
+          "bitrateBps": "1748384",
+          "vendor": "FFMP"
+        }
+      ],
+      "bitrateBps": "1748384"
+    },
+    "processingDetails": {
+      "processingStatus": "succeeded",
+      "fileDetailsAvailability": "available",
+      "processingIssuesAvailability": "available",
+      "tagSuggestionsAvailability": "inProgress",
+      "editorSuggestionsAvailability": "inProgress",
+      "thumbnailsAvailability": "available"
+    },
+    "snippet": {
+      "publishedAt": "2026-12-11T16:22:38Z",
+      "channelId": "UCfSuKG2l-kwR5faL9TsStyg",
+      "title": "Ромбовый Маятник → Аниматрица · Нижний прямоугольник · 4K",
+      "description": "Сначала обычный Ромбовый Маятник: все кадры 1–512. Затем Аниматрица Code от его кадра 512: все проходы 1–1535. Обе части идут последовательно в одном видео, без пропусков, по 3 кадра/с.\n\nУ Аниматрицы разгон полного состояния составляет 512 проходов, период — 1024. Проход 1536 впервые повторяет 512 и не включён: показаны разгон и первый полный цикл. Обычные кадры Маятника в первой части не называются Аниматрицей или полным циклом. Всего 2047 кадров, точная длительность 11 минут 22⅓ секунды.\n\nНижний прямоугольник исходного поля: x=512…1534, y=511…1022 включительно, координаты от нуля. Нативный размер 1023×512, фон пустоты #0b1620. Исходная раскраска сохраняется. Интерфейс, пульт и миникарта в видео не входят.\n\nКаждый пиксель увеличен строго в квадрат 4×4 без сглаживания: рисунок 4092×2048 по центру холста 4096×2160. Поля — по 2 пикселя слева и справа, по 56 сверху и снизу. Мастер — MOV с PNG-кадрами RGB без потерь; YouTube создаёт собственные сжатые версии.\n\nВсе 2047 кадров нативного мастера и обратной дискретной выборки 4K проверены по исходным RGBA. Полные 4K-кадры 1, 447, 512, 513 и 2047 проверены по каждому пикселю, включая переход между двумя частями и поля. Частота и длительность каждого кадра также сверены.\n\nАудиовходов и звуковой дорожки нет. Кадры вычислены математическим движком проекта; видео использует те же PNG, что и объединённый GIF. Первые 512 PNG сохранены из первоначальной части без пересчёта.\n\nИсследование, GIF и исходная сцена:\nhttps://1001100.online/issledovanie/lower-rectangle-512/\n\nИсходники сборки и контрольные суммы:\nhttps://github.com/MIkhailNkmnme/Binary-Drum-Machine/tree/main/tools/youtube/lower-rectangle-animatrix-2026-12-11\n\nЗеркалиус · Binary Drum Machine",
+      "channelTitle": "Binary Drum Machine (Zerkalius)"
+    }
+  },
+  "oembed": {
+    "title": "Ромбовый Маятник → Аниматрица · Нижний прямоугольник · 4K",
+    "author_name": "Binary Drum Machine (Zerkalius)",
+    "author_url": "https://www.youtube.com/@BinaryDrumMachineZerkalius",
+    "type": "video",
+    "height": 113,
+    "width": 200,
+    "version": "1.0",
+    "provider_name": "YouTube",
+    "provider_url": "https://www.youtube.com/",
+    "thumbnail_height": 360,
+    "thumbnail_width": 480,
+    "thumbnail_url": "https://i.ytimg.com/vi/-TH5nu6qF74/hqdefault.jpg",
+    "html": "<iframe width=\"200\" height=\"113\" src=\"https://www.youtube.com/embed/-TH5nu6qF74?feature=oembed\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen title=\"Ромбовый Маятник → Аниматрица · Нижний прямоугольник · 4K\"></iframe>"
+  },
+  "publicTitleMatches": true,
+  "publicAuthorMatches": true,
+  "studio4K": {
+    "observedDate": "2026-12-11",
+    "text": "Обработка версии в разрешении 4K завершена",
+    "source": "YouTube Studio video edit UI"
+  }
+}

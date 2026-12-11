@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/lower-rectangle-animatrix-2026-12-11",
+  "assets": [
+    {
+      "version": 1,
+      "verifiedAt": "2026-12-11T15:53:32.641756+00:00",
+      "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/lower-rectangle-animatrix-2026-12-11",
+      "name": "lower-rectangle-pendulum-animatrix-3fps.gif",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/lower-rectangle-animatrix-2026-12-11/lower-rectangle-pendulum-animatrix-3fps.gif",
+      "bytes": 183959586,
+      "sha256": "303c843bf497611e6c9d4ac5a9c7b34418c88a5b25b810735778c4dacc074238",
+      "verified": true
+    },
+    {
+      "version": 1,
+      "verifiedAt": "2026-12-11T16:03:09.177978+00:00",
+      "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/lower-rectangle-animatrix-2026-12-11",
+      "name": "lower-rectangle-animatrix-native-rgb.mov",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/lower-rectangle-animatrix-2026-12-11/lower-rectangle-animatrix-native-rgb.mov",
+      "bytes": 198897454,
+      "sha256": "d8a98b2513cb793a5a898b3b94be23a8e7504b3b3d3ed1609fda341f66efb1c3",
+      "verified": true
+    },
+    {
+      "version": 1,
+      "verifiedAt": "2026-12-11T16:20:01.877680+00:00",
+      "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/lower-rectangle-animatrix-2026-12-11",
+      "name": "lower-rectangle-animatrix-4k-rgb.mov",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/lower-rectangle-animatrix-2026-12-11/lower-rectangle-animatrix-4k-rgb.mov",
+      "bytes": 404104014,
+      "sha256": "22f9b7cd7a0cb677f63276a743f8c8544f689abb960cbaf7cc179744e3c2a25f",
+      "verified": true
+    }
+  ]
+}

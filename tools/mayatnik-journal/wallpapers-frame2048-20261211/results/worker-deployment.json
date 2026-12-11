@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "observedAt": "2026-12-11T16:05:37.635393+00:00",
+  "scope": "Read-only monitor; no dispatch/cancel/retry. Credentials and signed URLs omitted.",
+  "run": {
+    "id": 48820435569,
+    "head_sha": "36e34ba07b1c82eb022d99428b35b11d67e2a93e",
+    "name": "Image Journal · Deploy Worker",
+    "path": ".github/workflows/mayatnik-journal-worker.yml",
+    "status": "completed",
+    "conclusion": "success",
+    "created_at": "2026-12-11T16:02:40Z",
+    "updated_at": "2026-12-11T16:05:15Z",
+    "html_url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/actions/runs/48820435569"
+  },
+  "jobs": [
+    {
+      "id": 150108141648,
+      "name": "deploy",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-11T16:03:42Z",
+      "completed_at": "2026-12-11T16:05:14Z",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-11T16:03:43Z",
+          "completed_at": "2026-12-11T16:03:43Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-11T16:03:43Z",
+          "completed_at": "2026-12-11T16:04:43Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-11T16:04:43Z",
+          "completed_at": "2026-12-11T16:04:46Z"
+        },
+        {
+          "name": "Prepare Cloudflare account",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-11T16:04:46Z",
+          "completed_at": "2026-12-11T16:04:46Z"
+        },
+        {
+          "name": "Deploy existing journal Worker",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-11T16:04:46Z",
+          "completed_at": "2026-12-11T16:05:13Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-11T16:05:13Z",
+          "completed_at": "2026-12-11T16:05:13Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-12-11T16:05:13Z",
+          "completed_at": "2026-12-11T16:05:13Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-11T16:05:13Z",
+          "completed_at": "2026-12-11T16:05:13Z"
+        }
+      ]
+    }
+  ],
+  "deploymentEvidence": [
+    {
+      "log": "deploy/5_Deploy existing journal Worker.txt",
+      "lines": [
+        "2026-12-11T16:05:11.9270304Z Uploaded zerkalius-mayatnik-journal (4.84 sec)",
+        "2026-12-11T16:05:13.1533269Z Deployed zerkalius-mayatnik-journal triggers (1.23 sec)",
+        "2026-12-11T16:05:13.1536275Z Current Version ID: 72a7e7bd-0874-4c98-9827-9d15eb02ddd0"
+      ]
+    }
+  ],
+  "finalPagesProbe": {
+    "observedAt": "2026-12-11T16:06:03.979158+00:00",
+    "checks": [
+      {
+        "url": "https://1001100.online/pages-build.json",
+        "status": 200,
+        "cache": "MISS",
+        "age": "0",
+        "build": {
+          "version": 1,
+          "commit": "caa6039ff69966729d054547247a3d391966deb4",
+          "files": 6194,
+          "bytes": 972052598,
+          "offloadedFiles": 67,
+          "offloadedBytes": 889445639
+        }
+      },
+      {
+        "url": "https://1001100.online/mayatnik/romb-2.html",
+        "status": 200,
+        "cache": "MISS",
+        "age": "0",
+        "title": "Ромбовый Маятник · Черновик 2 v0.400",
+        "scriptVersion": [
+          "400"
+        ]
+      }
+    ]
+  }
+}

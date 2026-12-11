@@ -37,3 +37,6 @@ YouTube самостоятельно перекодирует мастер; ло
 | `lower-rectangle-animatrix-4k-rgb.mov` | 404 104 014 | `22f9b7cd7a0cb677f63276a743f8c8544f689abb960cbaf7cc179744e3c2a25f` |
 
 Протоколы: [encoding.json](results/encoding.json), [video-proof.json](results/video-proof.json). Десятичная длительность общей оболочки MOV округляется до миллисекунды; точность видеодорожки проверена через целочисленные временные отметки.
+
+
+Публикация 2026-12-11: https://youtu.be/-TH5nu6qF74 — Binary Drum Machine (Zerkalius), открытый доступ. API подтвердил public/processed/succeeded, публичный oEmbed — название и канал. YouTube Studio показала «Обработка версии в разрешении 4K завершена». Протокол: results/youtube-proof.json. GIF и оба MOV опубликованы в GitHub Release и полностью скачаны для сверки SHA-256.
