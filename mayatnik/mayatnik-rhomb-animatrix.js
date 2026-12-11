@@ -1,4 +1,4 @@
-/* Ромбовая Аниматрица v0.010 */
+/* Ромбовая Аниматрица v0.011 */
 (() => {
   "use strict";
 
@@ -313,6 +313,8 @@
       }));
       const job = work(saved, destination);
       job.pass = start;
+      // Unlike an ordinary step, this bank did not reuse the displayed values or the spare.
+      job.displayedBytes = blocks.reduce((sum, block) => sum + block.values.byteLength, 0);
       return job;
     }
     function advanceWork(job, deadline, publish = false) {
@@ -358,7 +360,7 @@
         const retainedApex = job.blocks === blocks ? 0 : blocks.reduce((sum, item) =>
           sum + (item.differenceBits?.length ?? 0) + apexBytes(item.apex), 0);
         const required = retainedSnapshotBytes() + memoryBytes(job.blocks) + retainedApex + paintMemoryBytes(blocks) +
-          ((build || job.external) ? memoryBytes(blocks) : 0);
+          (job.displayedBytes ?? 0) + ((build || job.external) ? memoryBytes(blocks) : 0);
         trimHistory(memoryLimit - required);
         if (required > memoryLimit) {
           throw new RangeError('Для кадров и раскраски нужно больше 192 МиБ. Уменьшите число кадров или размер поля.');
@@ -368,7 +370,7 @@
         job.pass = job.phase === 'rewind' ? 0 : job.pass + 1;
         job.phase = null;
         host.afterComputedPass?.({blocks:job.blocks, pass:job.pass, scene:{...(job.scene ?? captureState()), pass:job.pass}});
-        const committedBytes = retainedSnapshotBytes() + memoryBytes(job.blocks) +
+        const committedBytes = retainedSnapshotBytes() + memoryBytes(job.blocks) + (job.displayedBytes ?? 0) +
           ((build || job.external) ? memoryBytes(blocks) : paintMemoryBytes(blocks));
         trimHistory(memoryLimit - committedBytes);
         if (committedBytes > memoryLimit) {
@@ -518,7 +520,8 @@
             const result = advanceWork(operation, deadline);
             if (result.done) {
               if (pass !== operation.pass) {
-                rememberPass(pass, blocks, retainedSnapshotBytes() + memoryBytes(operation.blocks));
+                const required = retainedSnapshotBytes() + memoryBytes(operation.blocks) + (operation.displayedBytes ?? 0);
+                rememberPass(pass, blocks, required);
               }
               pass = operation.pass; blocks = operation.blocks;
               revision++; changed = true;
