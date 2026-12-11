@@ -122,6 +122,8 @@
   const averagePanel = byId("romb-average-panel");
   const phasePanel = byId("romb-phase-panel");
   const phaseList = byId("romb-phase-list");
+  const phaseDepthGroup = byId("romb-phase-depth"), phaseDouble = byId("romb-phase-double");
+  const phaseShallower = byId("romb-phase-shallower"), phaseDepthLabel = byId("romb-phase-depth-label");
   const phasePage = byId("romb-phase-page");
   const phaseSizeButton = byId("romb-phase-size");
   const halfPhaseLayoutPicker = byId("romb-half-phase-layout");
@@ -141,6 +143,7 @@
   let phaseFullSize = false;
   let phaseFactor = 0, phaseKey = "", phaseTiles = [], averageTile;
   let samplePhaseFactor = 0;
+  let nestedPhaseFactor = 2;
   let halfPhaseLayout = "column", freePhaseBlend = "xor", freeHalfPhases;
   let phaseCycleEnabled = false, phaseOrder = [0, 1, 2, 3], subframe = 0;
   let bookControls, bookEnabled = false, bookOffset = 0, beforeBookView = null;
@@ -269,6 +272,7 @@
   let fractalTiles;
   let alternateRowColors = false, alternateFractalTiers = false;
   const reflectedLowerButton = byId("romb-reflected-lower");
+  const lowerLeftTurnButton = byId("romb-lower-left-turn");
   const reflectedLowerInverseButton = byId("romb-reflected-lower-inverse");
   const middleRowButtons = [[byId("romb-middle-row-duplicate"), "duplicate"], [byId("romb-middle-row-solid"), "solid"]];
   const alternateDirectionButton = byId("romb-alternate-xor");
@@ -394,7 +398,7 @@
     patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, apexPaint: false, apexPaintPrevious: false,
     searchAxes: false, cornerPhases: false, cornerGrid: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: true,
-    lowerPairXor: pairwiseLowerByDefault, reflectedLowerInverse: false, middleRowMode: "single",
+    lowerPairXor: pairwiseLowerByDefault, lowerLeftTurn: false, reflectedLowerInverse: false, middleRowMode: "single",
     zeroBottomTip: false, alternateXor: false, buildMode: "xor",
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
     fractalUpper: false, fractalLower: false, fractalRhombs: false, fractalLevel: 1, fractalDownMode: "off"};
@@ -404,6 +408,9 @@
   const mainTab = pairwiseLowerByDefault && window.parent === window && !assemblyFormat;
   const hasFieldAxisA = Boolean(fieldAxisAButton && mainTab);
   const separateHalfPhases = draftTwo && mainTab;
+  const phasePreviewRoot = byId("romb-phase-previews");
+  const phasePreviews = separateHalfPhases && phasePreviewRoot
+    ? window.MayatnikRhombPhasePreview?.mount(phasePreviewRoot, {open:openPhasePreview}) : null;
   const frameLibraryControls = byId("romb-frame-library-controls");
   const hasFrameLibrary = frameLibraryControls && (mainTab || (hubScene && !hubTriangleFeed)) &&
     window.MayatnikRhombFrameLibrary;
@@ -919,6 +926,7 @@
     options.triangleSide = !hubFour && ["left", "right"].includes(saved.triangleSide) ? saved.triangleSide : "both";
     options.lowerPairXor = !hubFour && saved.lowerPairXor === true;
     const customRhomb = draftTwo && !hubFour;
+    options.lowerLeftTurn = customRhomb && saved.lowerLeftTurn === true;
     const customMirror = customRhomb && !options.lowerPairXor;
     options.reflectedLowerInverse = customMirror && saved.reflectedLowerInverse === true;
     // Only the explicit new setting enables duplication in a saved scene.
@@ -969,6 +977,8 @@
     waveUnfoldButton?.setAttribute("aria-pressed", String(showWaveUnfold));
     zoomMode = saved.fixedExactZoom === true ? "locked" : saved.plainReducedZoom === true && !separateHalfPhases ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
     phaseFullSize = saved.phaseFullSize === true;
+    nestedPhaseFactor = Number.isSafeInteger(saved.nestedPhaseFactor) && saved.nestedPhaseFactor >= 2 &&
+      Number.isInteger(Math.log2(saved.nestedPhaseFactor)) ? saved.nestedPhaseFactor : 2;
     halfPhaseLayout = ["column", "grid", "free"].includes(saved.halfPhaseLayout) ? saved.halfPhaseLayout
       : saved.halfPhasesAroundCenter === true ? "grid" : "column";
     if (halfPhaseLayout === "free" && !freeHalfPhases) halfPhaseLayout = "column";
@@ -1053,7 +1063,7 @@
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
       halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.capture(),
-      ...(separateHalfPhases ? {phaseCycleEnabled, phaseOrder:[...phaseOrder]} : {}),
+      ...(separateHalfPhases ? {phaseCycleEnabled, phaseOrder:[...phaseOrder], nestedPhaseFactor} : {}),
       ...(bookControls ? {rhombBook:{enabled:bookEnabled, offset:bookOffset, settings:bookControls.capture()}} : {}),
       ...(draftTwo ? {showWaveUnfold} : {}),
       showOverview, showStatistics, showFieldAxisA, showBitDigits, showBitCenters, showBitGrid, showBitContours, showCellContours, showContourFill, showRhombCopies,
@@ -1326,6 +1336,7 @@
       options.triangleOnly, options.triangleSide, options.singleMiddleRow, options.lowerPairXor, options.zeroBottomTip, options.alternateXor,
       options.vertexRoute, options.vertexAntistep, options.vertexBothSides,
       options.fractalUpper, options.fractalLevel, options.fractalDownMode, ...(options.fractalLower ? ["lower", fractalLowerRate.numerator, fractalLowerRate.denominator] : []),
+      ...(options.lowerLeftTurn && canTurnLowerLeft() ? ["turn-lower-left"] : []),
       ...(options.reflectedLowerInverse ? ["inverse-lower"] : []), ...(options.middleRowMode === "solid" ? ["solid-middle"] : [])].join("|");
   }
 
@@ -1420,6 +1431,7 @@
   }
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false} = {}) {
+    phasePreviews?.clear();
     subframe = 0;
     pendingAnimatrix = null;
     fieldWave?.close();
@@ -2092,6 +2104,13 @@
     }
     reflectedLowerButton.disabled = fractalActive() || options.triangleOnly;
     reflectedLowerButton.setAttribute("aria-pressed", String(!options.lowerPairXor && !options.reflectedLowerInverse));
+    if (lowerLeftTurnButton) {
+      lowerLeftTurnButton.disabled = !canTurnLowerLeft();
+      lowerLeftTurnButton.setAttribute("aria-pressed", String(options.lowerLeftTurn && !lowerLeftTurnButton.disabled));
+      lowerLeftTurnButton.title = lowerLeftTurnButton.disabled
+        ? "Доступно для целого ромба с одной средней строкой, попарным XOR снизу и обычным ходом от верхней вершины"
+        : "От центра вниз скопировать биты левой половины среднего ряда и строить XOR влево";
+    }
     reflectedLowerInverseButton.disabled = reflectedLowerButton.disabled || selectedAssembly === "four";
     reflectedLowerInverseButton.setAttribute("aria-pressed", String(options.reflectedLowerInverse));
     for (const [button, mode] of middleRowButtons) {
@@ -2221,6 +2240,12 @@
   function canAlternateDirection() {
     return !upperTriangleOnly() && !usesVertexRoute() &&
       (options.buildMode === "xor" || options.buildMode === "xnor");
+  }
+
+  function canTurnLowerLeft() {
+    return draftTwo && !hubFour && !hubTriangleFeed && !upperTriangleOnly() && selectedAssembly !== "four" &&
+      options.singleMiddleRow && options.lowerPairXor &&
+      options.buildMode === "xor" && options.vertexRoute === "ordinary" && !options.alternateXor;
   }
 
   function alternatesDirection() {
@@ -2426,7 +2451,11 @@
     }
     if (triangleOnly) return;
 
-    drawLowerPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, passOptions);
+    if (passOptions.lowerLeftTurn && canTurnLowerLeft()) {
+      drawTurnedLowerLeft(field, depth, upperColumn, lowerColumn, upperTop, lowerTop);
+    } else {
+      drawLowerPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, passOptions);
+    }
     finishMiddleAndLower(field, depth, upperColumn, lowerColumn, upperTop, lowerTop, passOptions);
   }
 
@@ -2450,6 +2479,54 @@
       const row = (lowerTop + r) * W;
       for (let c = left < 0 ? left & 1 : left; c <= Math.min(W - 1, lowerColumn + radius); c += 2) {
         if (val[row + c] >= 0) val[row + c] ^= 1;
+      }
+    }
+  }
+
+  function drawTurnedLowerLeft({W, val}, depth, upperColumn, lowerColumn, upperTop, lowerTop) {
+    const radius = depth - 1;
+    const upperBase = (upperTop + radius) * W, lowerBase = (lowerTop + radius) * W;
+    // Freeze the incoming row before split halves or neighbouring passes can overlap it.
+    const base = new Int8Array(2 * radius + 1).fill(-1);
+    const left = Math.max(0, upperColumn - radius), end = Math.min(W, upperColumn + radius + 1);
+    if (left < end) base.set(val.subarray(upperBase + left, upperBase + end), left - upperColumn + radius);
+
+    // Ordinary right-hand cells can depend on the entire original left half.
+    // Successive shrinking rows alternate parity, so both fit in one row buffer.
+    const ordinary = base.slice();
+    for (let dy = 1; dy <= radius; dy++) {
+      const span = radius - dy, row = lowerBase + dy * W;
+      for (let dx = -span; dx <= span; dx += 2) {
+        const x = lowerColumn + dx, k = radius + dx;
+        if (x < 0 || x >= W) {
+          ordinary[k] = -1;
+          continue;
+        }
+        const contribution = Number(ordinary[k - 1] === 1) ^ Number(ordinary[k + 1] === 1);
+        ordinary[k] = MAYATNIK.accumulateBit(val[row + x], contribution, "xor");
+        if (dx > 0) val[row + x] = ordinary[k];
+      }
+    }
+
+    // Visit the same checkerboard sites by columns. The horizontal base stays
+    // fixed, the spine copies its bits from the centre out, and interior cells
+    // accumulate the XOR of the two preceding vertical neighbours exactly once.
+    for (let distance = 0; distance < radius; distance++) {
+      const x = lowerColumn - distance;
+      if (x < 0) break;
+      if (x >= W) continue;
+      const height = radius - distance;
+      for (let dy = 2 - (height & 1); dy <= height; dy += 2) {
+        const i = lowerBase + dy * W + x;
+        if (distance === 0) {
+          val[i] = Number(base[radius - dy] === 1);
+        } else {
+          const above = dy === 1 ? base[radius - distance + 1] : val[i - W + 1];
+          const below = val[i + W + 1];
+          const hasParentColumn = x + 1 < W;
+          const contribution = Number(hasParentColumn && above === 1) ^ Number(hasParentColumn && below === 1);
+          val[i] = MAYATNIK.accumulateBit(val[i], contribution, "xor");
+        }
       }
     }
   }
@@ -3440,6 +3517,7 @@
   }
 
   function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false, preserveWave = false) {
+    if (!keepPlayback) phasePreviews?.clear();
     subframe = 0;
     if (!preserveWave) {
       pendingAnimatrix = null;
@@ -3992,18 +4070,21 @@
       if (open) bookPosition.textContent = bookControls.label(subframe);
     }
     const active = phaseCycleEnabled && sequenceActive;
+    const besidePreviews = phaseDepthGroup && halfPhaseMode() && !fieldWave?.values;
+    const orderHost = besidePreviews ? phaseDepthGroup : phaseCycleButton.parentElement;
+    if (phaseOrderPanel.parentElement !== orderHost) orderHost.append(phaseOrderPanel);
     phaseCycleButton.disabled = !!selectedAssembly || !!fieldWave?.values;
     phaseCycleButton.setAttribute("aria-pressed", String(active));
     phaseCycleButton.setAttribute("aria-expanded", String(active));
-    phaseOrderPanel.hidden = !active;
-    if (!active) return;
+    phaseOrderPanel.hidden = !active && !besidePreviews;
+    if (phaseOrderPanel.hidden) return;
     phaseOrderButtons.forEach((button, slot) => {
       const id = phaseOrder[slot], number = String(id + 1);
       if (button.firstElementChild.textContent !== number) button.firstElementChild.textContent = number;
       const label = `Место ${slot + 1}. Фаза ${number} (${id % 2}, ${id >> 1})`;
       button.setAttribute("aria-label", label);
       button.setAttribute("aria-pressed", String(slot === phaseSwapSlot));
-      button.setAttribute("aria-current", slot === subframe ? "step" : "false");
+      button.setAttribute("aria-current", active && slot === subframe ? "step" : "false");
     });
   }
 
@@ -5076,7 +5157,7 @@
           tile.words[at] = colors.ink(y, x, bit, highlight);
         }
       }
-      if (!free) tile.ctx.putImageData(tile.image, 0, 0);
+      if (!free && tile.ctx) tile.ctx.putImageData(tile.image, 0, 0);
     }
     return colors.palette;
   }
@@ -5113,21 +5194,137 @@
     context.drawImage(cycleTile.canvas, screenX + left * scale, screenY + top * scale, width * scale, height * scale);
   }
 
-  function paintHalfPhases(ratio, marks) {
+  function maxNestedPhaseFactor() {
+    return Math.max(2, 2 ** Math.floor(Math.log2(Math.min(field.W, field.H))));
+  }
+
+  // The low bits select the parent. Each new pair selects a child within that parent.
+  function nestedPhaseOrder(factor) {
+    const digits = phaseOrder.slice(), length = factor * factor;
+    return {length, key:factor + "/" + digits.join(""), at(slot) {
+      let x = 0, y = 0;
+      for (let stride = 1, divisor = length / 4; stride < factor; stride *= 2, divisor /= 4) {
+        const id = digits[Math.floor(slot / divisor) % 4];
+        x += (id % 2) * stride;
+        y += (id >> 1) * stride;
+      }
+      return y * factor + x;
+    }};
+  }
+
+  function phaseSampleWindow(factor) {
     const {W, H} = field;
-    const factor = activeWaveBlock && halfPhaseLayout !== "free" ? Math.max(2, samplePhaseFactor) : 2;
     const fullWidth = Math.ceil(W / factor), fullHeight = Math.ceil(H / factor);
     // Bound the preview buffers when one or both open field axes grow very large.
     const width = Math.min(fullWidth, 2048);
-    const cellBudget = activeWaveBlock ? Math.floor(4194304 / Math.min(64, factor * factor)) : 1048576;
+    const cellBudget = Math.floor(4194304 / Math.min(64, factor * factor));
     const height = Math.min(fullHeight, 2048, Math.max(1, Math.floor(cellBudget / width)));
     const column = (halfPhaseFocus?.column ?? (options.square ? (view.x - view.y) * Math.SQRT1_2 : view.x)) + fieldColumns().origin;
     const row = (halfPhaseFocus?.row ?? (options.square ? (view.x + view.y) * Math.SQRT1_2 : view.y)) + fieldRowOrigin();
     const left = factor * clamp(Math.floor(column / factor - width / 2), 0, fullWidth - width);
     const top = factor * clamp(Math.floor(row / factor - height / 2), 0, fullHeight - height);
-    sampleTiles(factor, width, height, ratio, false);
+    return {factor, width, height, left, top, column, row};
+  }
+
+  // One scratch image per window also covers phases outside the current page of the grid.
+  function previewTile(sample, id, scratch, marks) {
+    const {factor, width, height} = sample;
+    if (scratch.image?.width !== width || scratch.image.height !== height) {
+      scratch.image = new ImageData(width, height);
+      scratch.words = new Uint32Array(scratch.image.data.buffer);
+    }
+    scratch.dx = id % factor;
+    scratch.dy = Math.floor(id / factor);
+    paintSampledTiles([scratch], sample, marks);
+    return scratch.image;
+  }
+
+  function updatePhasePreviews(sample, marks) {
+    if (!phasePreviews) return;
+    const {factor, left, top, width, height} = sample;
+    const shown = phaseTiles, first = shown[0].dy * factor + shown[0].dx, scratch = {};
+    const inverted = strobeRendering, difference = screenDifference;
+    phasePreviews.update({
+      key:[statisticsPaintRevision, colorKey, left, top, width, height].join("/"),
+      frame, order:nestedPhaseOrder(factor), delay, moving:playing, window:sample,
+      getImage(id) {
+        const tile = shown[id - first];
+        if (tile) return tile.image;
+        const before = strobeRendering, previous = screenDifference;
+        try {
+          strobeRendering = inverted;
+          screenDifference = difference;
+          return previewTile(sample, id, scratch, marks);
+        } finally {
+          strobeRendering = before;
+          screenDifference = previous;
+        }
+      }
+    });
+  }
+
+  function openPhasePreview(scene) {
+    const copy = {...field, val:field.val.slice()};
+    const job = {run:{...runState(), ...captureMotionState(), field:copy,
+      routeChanges:new Map(routeChanges), verticalRouteChanges:new Map(verticalRouteChanges),
+      reversalChanges:new Map(reversalChanges), bounceChanges:new Map(bounceChanges),
+      insideBounceChanges:new Map(insideBounceChanges)}};
+    const scratch = {}, factor = scene.window.factor;
+    let painter, marks, sample = scene.window;
+    const initialDifference = currentFrameDifference();
+    let difference = initialDifference ? {...initialDifference, field:copy, bits:initialDifference.bits.slice()} : null;
+
+    function current() {
+      return {frame:job.run.frame, getImage(id) {
+        return withGifRun(job, () => {
+          const oldPainter = patternPainter, oldWidth = patternPainterWidth;
+          const oldDifference = screenDifference, oldStrobe = strobeRendering;
+          try {
+            if (!painter && (options.patternColors || options.searchAxes || options.adjacentFill)) painter = createPatternPainter();
+            if (frame && (options.patternColors || options.searchAxes)) marks ??= updatePatternMarks(painter);
+            patternPainter = painter;
+            patternPainterWidth = painter ? field.W : 0;
+            screenDifference = difference;
+            strobeRendering = !difference && strobeActive() && strobe.inverted;
+            return previewTile(sample, id, scratch, marks);
+          } finally {
+            painter = patternPainter === oldPainter ? painter : patternPainter;
+            patternPainter = oldPainter;
+            patternPainterWidth = oldWidth;
+            screenDifference = oldDifference;
+            strobeRendering = oldStrobe;
+          }
+        });
+      }};
+    }
+
+    function next() {
+      if (job.run.frame >= maxFrame || !canAdvanceFrames()) return null;
+      withGifRun(job, () => {
+        const previous = field, bits = frameDifferenceEnabled() ? field.val.slice() : null;
+        if (hasFieldAxisA && frame % 2 === 0) fieldAxisAOffset = measureFieldAxisAOffset();
+        advancePass();
+        sequenceSearch?.replayErasure(field, frame);
+        if (field !== previous) painter = null;
+        marks = null;
+        difference = bits ? {field, at:frame, bits, width:previous.W, height:previous.H,
+          dx:(field.W - previous.W) / 2, dy:(field.H - previous.H) / 2} : null;
+        renderRhombs = sourceRhombs();
+        sample = phaseSampleWindow(factor);
+      });
+      return current();
+    }
+    return {current, next};
+  }
+
+  function paintHalfPhases(ratio, marks) {
     const free = halfPhaseLayout === "free";
-    const palette = paintSampledTiles(phaseTiles, {factor, left, top, width, height}, marks, free);
+    const factor = free ? 2 : activeWaveBlock ? Math.max(2, samplePhaseFactor) : Math.min(nestedPhaseFactor, maxNestedPhaseFactor());
+    const sample = phaseSampleWindow(factor);
+    const {width, height, left, top, column, row} = sample;
+    phaseList.style.setProperty("--romb-grid-columns", Math.min(8, factor));
+    sampleTiles(factor, width, height, ratio, false);
+    const palette = paintSampledTiles(phaseTiles, sample, marks, free);
     const cellSize = activeWaveBlock && phaseFullSize ? factor : 1;
     if (!free) for (const tile of phaseTiles) {
       tile.canvas.style.width = width * cellSize / ratio + "px";
@@ -5140,17 +5337,27 @@
     if (free) freeHalfPhases.paint({width, height, ratio,
       tiles:activeWaveBlock ? phaseTiles.map(tile => ({...tile, words:tile.words.slice(), freeCells:tile.freeCells.slice()})) : phaseTiles,
       palette, highlights:sequenceInks, mode:freePhaseBlend, cellSize:activeWaveBlock && phaseFullSize ? factor : 1});
+    if (!activeWaveBlock && !fieldWave?.values && separateHalfPhases && phaseDepthGroup) {
+      phaseDepthGroup.hidden = false;
+      phaseDouble.disabled = factor >= maxNestedPhaseFactor();
+      phaseShallower.disabled = factor === 2;
+      const label = "1/" + factor + " · " + formatter.format(factor * factor) + (factor * factor % 10 === 4 ? " фазы" : " фаз");
+      if (phaseDepthLabel.value !== label) phaseDepthLabel.value = label;
+      if (seekTarget === null) updatePhasePreviews(sample, marks);
+    }
     if (scrollToHalfPhases) {
       scrollToHalfPhases = false;
-      const tile = phaseTiles[halfPhaseFocus?.index];
+      const tile = factor === 2 || activeWaveBlock ? phaseTiles[halfPhaseFocus?.index] :
+        phaseTiles.find(candidate => candidate.dx === ((Math.floor(halfPhaseFocus?.column) % factor) + factor) % factor &&
+          candidate.dy === ((Math.floor(halfPhaseFocus?.row) % factor) + factor) % factor);
       requestAnimationFrame(() => {
         if (!halfPhaseMode()) return;
         if (!tile) {
           halfPhaseLayoutPicker.scrollIntoView({block: "start", inline: "nearest"});
           return;
         }
-        const x = Math.floor((column - left) / 2) + 0.5;
-        const y = Math.floor((row - top) / 2) + 0.5;
+        const x = Math.floor((column - left) / factor) + 0.5;
+        const y = Math.floor((row - top) / factor) + 0.5;
         if (halfPhaseLayout === "free") {
           freeHalfPhases.showCell(tile.dy * 2 + tile.dx, x, y);
           freePhasePanel.scrollIntoView({block: "start", inline: "nearest"});
@@ -5168,6 +5375,20 @@
     phasePage.value = String(clamp(Math.round(phasePage.valueAsNumber) || 1, 1, Number(phasePage.max)));
     redraw();
   });
+  function changePhaseDepth(direction) {
+    if (!halfPhaseMode() || !field || fieldWave?.values) return;
+    const factor = halfPhaseLayout === "free" ? 2 : Math.min(nestedPhaseFactor, maxNestedPhaseFactor());
+    nestedPhaseFactor = clamp(direction > 0 ? factor * 2 : factor / 2, 2, maxNestedPhaseFactor());
+    if (halfPhaseLayout === "free") {
+      halfPhaseLayout = halfPhaseLayoutSelect.value = "grid";
+      halfPhaseLayoutSelect.dispatchEvent(new Event("change"));
+    } else {
+      save();
+      redraw();
+    }
+  }
+  phaseDouble?.addEventListener("click", () => changePhaseDepth(1));
+  phaseShallower?.addEventListener("click", () => changePhaseDepth(-1));
   phaseSizeButton?.addEventListener("click", () => {
     phaseFullSize = !phaseFullSize;
     save();
@@ -5739,11 +5960,12 @@
   function squareAssemblySeed() {
     const radius = depth - 1, side = 2 * radius + 1;
     const {singleMiddleRow, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip, buildMode} = options;
-    const key = [side, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip, buildMode].join("/");
+    const lowerLeftTurn = options.lowerLeftTurn && canTurnLowerLeft();
+    const key = [side, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip, buildMode, lowerLeftTurn].join("/");
     if (squareSeedCache?.key === key) return squareSeedCache;
     const source = MAYATNIK.field(side, rhombRows(), "empty");
     drawPass(source, depth, radius, radius, buildMode, 0, 0,
-      {singleMiddleRow, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip});
+      {singleMiddleRow, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip, lowerLeftTurn});
     const bits = new Int8Array(side * side);
     for (let row = 0; row < side; row++) {
       const dy = row - radius;
@@ -6750,6 +6972,10 @@
   }
 
   function paintScene() {
+    if (!halfPhaseMode() || !field || fieldWave?.values || fieldWave?.partial || libraryRestoring) {
+      phasePreviews?.clear();
+      if (phaseDepthGroup) phaseDepthGroup.hidden = true;
+    }
     syncWaveSourceControls();
     if (libraryRestoring || fieldWave?.partial) return;
     rememberWaveReadyScene();
@@ -10641,7 +10867,8 @@
 
   function validateFrameSettings(settings) {
     // Validate old buffers against their saved geometry before replaying them.
-    if (settings) settings = {bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, reflectedLowerInverse: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, fillBetweenVertical:true, fillBetweenHorizontal:true, colorHoleCounts:false, ...settings};
+    if (settings) settings = {bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false,
+      lowerLeftTurn: false, reflectedLowerInverse: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, fillBetweenVertical:true, fillBetweenHorizontal:true, colorHoleCounts:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !(settings.widthSubtractOne === undefined || typeof settings.widthSubtractOne === "boolean") ||
@@ -10887,7 +11114,8 @@
         try { preferences = JSON.parse(localStorage.getItem(storageKey)); } catch { /* Optional preferences. */ }
         restore({
           ...scene.settings, ...hubVisualDefaults, ...preferences,
-          lowerPairXor: scene.settings.lowerPairXor ?? preferences?.lowerPairXor
+          lowerPairXor: scene.settings.lowerPairXor ?? preferences?.lowerPairXor,
+          lowerLeftTurn: scene.settings.lowerLeftTurn === true
         });
       } else if (scene) restore(scene.settings);
       return scene;
@@ -13750,6 +13978,26 @@
     redraw();
   });
   reflectedLowerInverseButton.hidden = !draftTwo;
+  if (lowerLeftTurnButton) {
+    lowerLeftTurnButton.hidden = !draftTwo || hubFour || hubTriangleFeed;
+    lowerLeftTurnButton.addEventListener("click", () => {
+      options.lowerLeftTurn = !options.lowerLeftTurn;
+      save();
+      const scene = captureShareScene();
+      if (scene.animatrix) {
+        rebuildForParameters(undefined, {keepRoutes:true, savedErasures:scene.animatrix.erasures});
+      } else {
+        scene.frame = seekTarget ?? frame;
+        if (pendingSharedView) {
+          scene.cameras = pendingSharedView.cameras;
+          scene.phase = pendingSharedView.phase;
+          scene.scrollTop = pendingSharedView.scrollTop;
+        }
+        scene.routes = scene.routes.map(changes => new Map(changes));
+        reset(scene, {keepScale:true, legacyEdges:legacyHorizontalEdges});
+      }
+    });
+  }
   for (const [button, inverse] of [[reflectedLowerButton, false], [reflectedLowerInverseButton, true]]) {
     button.addEventListener("click", () => {
       const enabled = options.lowerPairXor || options.reflectedLowerInverse !== inverse;
