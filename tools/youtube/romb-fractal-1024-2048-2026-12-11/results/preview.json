@@ -1,0 +1,92 @@
+{
+  "render": {
+    "revision": "0f39abba737e5811523510887e7b83959b4c97c5",
+    "width": 2047,
+    "height": 1023,
+    "first": 1,
+    "last": 1,
+    "count": 1,
+    "fps": 12,
+    "background": "#0b1620",
+    "scale": 1,
+    "mergeEqual": false,
+    "seconds": 0.37,
+    "frames": [
+      {
+        "frame": 1,
+        "delayCs": 8,
+        "rgbaSha256": "275c956ade8840906aac87e89a2fee4480f8e433d834337e5b630d1ddbebe47e"
+      }
+    ]
+  },
+  "sceneSha256": "62e626e052b5e06cabdc25369614548ca9b6fb45ca4569b9bfdfd58d34ad293b",
+  "verification": {
+    "decodedRgbaMatch": true,
+    "verifiedFrames": 1,
+    "sha256": "aba8f3b1207777df68ecb0b66ff53684eff726426d021a6dcc2da19ec9ada70b",
+    "metadata": {
+      "streams": [
+        {
+          "index": 0,
+          "codec_name": "gif",
+          "codec_long_name": "CompuServe GIF (Graphics Interchange Format)",
+          "codec_type": "video",
+          "codec_tag_string": "[0][0][0][0]",
+          "codec_tag": "0x0000",
+          "width": 2047,
+          "height": 1023,
+          "coded_width": 2047,
+          "coded_height": 1023,
+          "has_b_frames": 0,
+          "pix_fmt": "bgra",
+          "level": -99,
+          "refs": 1,
+          "r_frame_rate": "100/1",
+          "avg_frame_rate": "100/8",
+          "time_base": "1/100",
+          "start_pts": 0,
+          "start_time": "0.000000",
+          "duration_ts": 8,
+          "duration": "0.080000",
+          "nb_frames": "1",
+          "nb_read_frames": "1",
+          "disposition": {
+            "default": 0,
+            "dub": 0,
+            "original": 0,
+            "comment": 0,
+            "lyrics": 0,
+            "karaoke": 0,
+            "forced": 0,
+            "hearing_impaired": 0,
+            "visual_impaired": 0,
+            "clean_effects": 0,
+            "attached_pic": 0,
+            "timed_thumbnails": 0,
+            "non_diegetic": 0,
+            "captions": 0,
+            "descriptions": 0,
+            "metadata": 0,
+            "dependent": 0,
+            "still_image": 0,
+            "multilayer": 0
+          }
+        }
+      ],
+      "format": {
+        "nb_streams": 1,
+        "nb_programs": 0,
+        "nb_stream_groups": 0,
+        "format_name": "gif",
+        "format_long_name": "CompuServe Graphics Interchange Format (GIF)",
+        "start_time": "0.000000",
+        "duration": "0.080000",
+        "size": "77874",
+        "bit_rate": "7787400",
+        "probe_score": 100
+      }
+    },
+    "gifBytes": 77874
+  },
+  "status": "preview verified; full render in progress"
+}
