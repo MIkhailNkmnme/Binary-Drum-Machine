@@ -1,4 +1,4 @@
-/* Ромбовая Аниматрица v0.005 */
+/* Ромбовая Аниматрица v0.006 */
 (() => {
   "use strict";
 
@@ -121,192 +121,456 @@
 
   function mountFieldWave(root, host) {
     const get = name => root.querySelector(`#romb-wave-${name}`);
-    const starts = [...root.querySelectorAll("[data-romb-wave-start]")];
-    const returnButton = get("close"), shareButton = get("share"), shareUrl = get("share-url");
-    const status = get("status");
-    const sourceControls = get("source-controls"), sourceInput = get("source-frame");
-    const sourceBack = get("source-back"), sourceNext = get("source-next");
-    let sourceFrame = 0, sourceLap = 0, suspended = false;
-    let field, source, values, mode, firstCell, firstRow, endRow, pass, zeroes, nextAt;
-    let running = false, target = null;
+    const starts = [...root.querySelectorAll('[data-romb-wave-start]')];
+    const returnButton = get('close'), shareButton = get('share'), shareUrl = get('share-url');
+    const status = get('status'), sourceControls = get('source-controls');
+    const countInput = get('count'), rows = get('sources');
+    const empty = new Int8Array(0);
+    let blocks = [], positions = [], mode = 'mixed', pass = 0, controlSource = null;
+    let running = false, nextAt = 0, build = null, operation = null, suspended = false;
+    let sourceFrame = 0, sourceLap = 0, error = '';
+    let generation = 0, revision = 0;
+    let adjacentPair = null;
+    let queuedRequest = null;
+    let exportLocked = false;
+    let preferences = {count:5, starts:null};
+    try {
+      const saved = JSON.parse(localStorage.getItem('romb-wave-sources-v1'));
+      if (Number.isSafeInteger(saved?.count) && saved.count >= 1 && saved.count <= 32) {
+        preferences = {count:saved.count, starts:Array.isArray(saved.starts) && saved.starts.length === saved.count &&
+          saved.starts.every(validFrame) ? saved.starts : null};
+      }
+    } catch { /* The scene link and reload snapshot still carry the selection. */ }
+    countInput.value = preferences.count;
 
+    function validFrame(value) { return Number.isSafeInteger(value) && value >= 0 && value <= host.limit; }
+    function selectedPositions() { return build?.positions ?? positions; }
+    function transportFrame() { return controlSource === null ? pass : positions[controlSource]?.frame ?? 0; }
+    function transportTarget() {
+      if (queuedRequest?.kind === 'seek') return queuedRequest.destination;
+      if (queuedRequest?.kind === 'restore') return controlSource === null ? queuedRequest.state.pass : queuedRequest.state.sources?.[controlSource]?.frame ?? queuedRequest.state.pass;
+      if (controlSource !== null) return build ? build.positions[controlSource]?.frame ?? null : null;
+      return build?.target ?? operation?.target ?? null;
+    }
+    function remember() {
+      preferences = {count:positions.length, starts:positions.map(item => item.frame)};
+      try { localStorage.setItem('romb-wave-sources-v1', JSON.stringify(preferences)); } catch {}
+    }
     function render() {
-      const period = 2 ** Math.ceil(Math.log2(Math.max(1, field.H - firstRow)));
-      const suffix = zeroes ? `нулей ${zeroes}` : `период ${period}`;
-      status.textContent = `Кадр источника ${sourceFrame} · проход ${pass} · ${suffix}`;
-      sourceControls.hidden = !values;
-      const busy = suspended || target !== null;
-      sourceInput.value = String(sourceFrame);
-      sourceInput.disabled = busy;
-      sourceBack.disabled = busy || sourceFrame === 0;
-      sourceNext.disabled = busy || sourceFrame === host.limit;
-      for (const button of starts) button.disabled = suspended;
+      const active = blocks.length > 0 || !!build;
+      sourceControls.hidden = !active;
+      const busy = busyNow();
+      countInput.disabled = busy;
+      if (active) countInput.value = selectedPositions().length;
+      const list = selectedPositions();
+      if (rows.children.length !== list.length) {
+        rows.replaceChildren(...list.map((_, index) => {
+          const row = document.createElement('div');
+          row.className = 'gz-hx gz-pair gz-split romb-wave-source-row';
+          row.setAttribute('role', 'group');
+          row.setAttribute('aria-label', `Исходный кадр блока ${index + 1}`);
+          row.innerHTML = `<button type="button" class="gz-half romb-wave-source-control" aria-pressed="false">◉</button><button type="button" class="gz-half romb-wave-source-back">−</button><label class="gz-half"><input type="number" min="0" step="1"></label><button type="button" class="gz-half romb-wave-source-next">+</button>`;
+          const [toggle, back, next] = row.querySelectorAll('button');
+          const input = row.querySelector('input');
+          input.max = host.limit;
+          input.setAttribute('aria-label', `Начальный кадр Маятника для блока ${index + 1}`);
+          input.title = `Блок ${index + 1}: собственный начальный кадр Маятника`;
+          back.title = `Блок ${index + 1}: предыдущий кадр Маятника`;
+          next.title = `Блок ${index + 1}: следующий кадр Маятника`;
+          toggle.title = `Управлять кадром Маятника блока ${index + 1} через общий плеер`;
+          for (const button of [toggle, back, next]) button.setAttribute('aria-label', button.title);
+          toggle.addEventListener('click', () => {
+            if (busyNow()) return;
+            running = false;
+            adjacentPair = null;
+            controlSource = controlSource === index ? null : index;
+            render(); host.refresh();
+          });
+          back.addEventListener('click', () => changeSource(index, positions[index].frame - 1));
+          next.addEventListener('click', () => changeSource(index, positions[index].frame + 1));
+          input.addEventListener('change', () => { changeSource(index, input.valueAsNumber); render(); });
+          return row;
+        }));
+      }
+      [...rows.children].forEach((row, index) => {
+        const [toggle, back, next] = row.querySelectorAll('button');
+        const input = row.querySelector('input'), position = list[index];
+        input.value = position.frame;
+        input.disabled = toggle.disabled = busy;
+        back.disabled = busy || position.frame === 0;
+        next.disabled = busy || position.frame === host.limit;
+        toggle.setAttribute('aria-pressed', String(controlSource === index));
+      });
+      for (const button of starts) button.disabled = busy;
+      returnButton.hidden = shareButton.hidden = status.hidden = !active && !error;
+      shareButton.disabled = busy || !blocks.length;
+      const progress = build ? ' · подготовка кадров…' : operation ? ' · вычисление…' : '';
+      const control = controlSource === null ? '' : ` · плеер: Маятник ${controlSource + 1}`;
+      status.textContent = error || `${list.length} кадров · проход ${pass}${control}${progress}`;
+      host.transportLabel(controlSource === null ? 'Проход Аниматрицы' : `Кадр Маятника блока ${controlSource + 1}`);
+    }
+    function busyNow() { return suspended || exportLocked || !!build || !!operation || !!queuedRequest; }
+
+    // Each displayed block keeps its last complete buffer. The spare buffer is
+    // filled in slices, then all blocks exchange buffers at the same commit.
+    function work(items, target, initial = false, waveMode = mode, isolated = false) {
+      const pending = isolated ? items.map(block => ({...block, previous:block.values,
+        differenceBits:host.needsPrevious?.() ? new Int8Array(block.values.length) : null,
+        values:block.spare, source:{W:block.source.W, H:block.source.H, val:block.spare}})) : items;
+      if (isolated) pending.forEach((block, index) => host.prepareStep?.(block, items[index]));
+      return {blocks:pending, pass:initial ? -1 : pass, target, phase:initial ? 'rewind' : null,
+        block:0, cell:0, first:0, last:-1, zeroes:0, mode:waveMode};
+    }
+    function memoryBytes(items) {
+      return items.reduce((sum, block) => sum + block.seed.val.length + block.values.length + block.spare.length + (block.differenceBits?.length ?? 0) +
+        [block.run.apexWave, block.apex].reduce((size, lanes) => size + (lanes ?? []).reduce((total, lane) =>
+          total + (lane.cells.size + lane.front.size) * 32, 0), 0), 0) + paintMemoryBytes(items);
+    }
+    function paintMemoryBytes(items) {
+      const painters = new Map();
+      for (const block of items) if (block.areaPainter) {
+        if (!painters.has(block.areaPainter)) painters.set(block.areaPainter, []);
+        painters.get(block.areaPainter).push(block.source);
+      }
+      return [...painters].reduce((sum, [painter, sources]) => sum + (painter.memoryBytes?.(sources) ?? 0), 0);
+    }
+    function advanceWork(job, deadline, publish = false) {
+      let committed = false;
+      while (performance.now() < deadline) {
+        if (!job.phase) {
+          if (job.pass === job.target) return {done:true, committed};
+          job.phase = job.target < job.pass ? 'rewind' : 'step';
+          job.block = 0; job.cell = 0;
+        }
+        const block = job.blocks[job.block], values = block.values, W = block.source.W;
+        if (job.cell === 0) {
+          job.first = values.length; job.last = -1; job.zeroes = 0;
+        }
+        const end = Math.min(values.length, job.cell + 8192);
+        for (let i = job.cell; i < end; i++) {
+          if (block.differenceBits) block.differenceBits[i] = job.phase === 'rewind' ? -1 : block.previous ? block.previous[i] : values[i];
+          if (job.phase === 'rewind') {
+            values[i] = block.seed.val[i];
+            if (job.mode === 'pure' && values[i] === 0) values[i] = 1;
+          } else {
+            if (block.previous) values[i] = block.previous[i];
+            if (i >= (block.firstRow + 1) * W) {
+              const above = values[i - W];
+              if (above >= 0) values[i] = above === values[i] ? -1 : above;
+            }
+          }
+          if (values[i] >= 0) {
+            if (job.first === values.length) job.first = i;
+            job.last = i;
+            if (values[i] === 0) job.zeroes++;
+          }
+        }
+        job.cell = end;
+        if (end < values.length) continue;
+        if (job.phase === 'rewind') {
+          block.firstCell = job.first;
+          block.firstRow = Math.floor(job.first / W);
+        }
+        block.endRow = Math.ceil((job.last + 1) / W);
+        block.zeroes = job.zeroes;
+        host.paintStep(block, job.phase === 'rewind', job.phase === 'rewind' ? 0 : job.pass + 1);
+        const retainedApex = job.blocks === blocks ? 0 : blocks.reduce((sum, item) => sum + (item.differenceBits?.length ?? 0) +
+          (item.apex ?? []).reduce((size, lane) => size + (lane.cells.size + lane.front.size) * 32, 0), 0);
+        if (memoryBytes(job.blocks) + retainedApex + paintMemoryBytes(blocks) + ((build || job.external) ? memoryBytes(blocks) : 0) > 192 * 1024 * 1024) {
+          throw new RangeError('Для кадров и раскраски нужно больше 192 МиБ. Уменьшите число кадров или размер поля.');
+        }
+        job.block++; job.cell = 0;
+        if (job.block < job.blocks.length) continue;
+        job.pass = job.phase === 'rewind' ? 0 : job.pass + 1;
+        job.phase = null;
+        host.afterComputedPass?.({blocks:job.blocks, pass:job.pass, scene:{...(job.scene ?? captureState()), pass:job.pass}});
+        if (memoryBytes(job.blocks) + ((build || job.external) ? memoryBytes(blocks) : paintMemoryBytes(blocks)) > 192 * 1024 * 1024) {
+          throw new RangeError('Для кадров и истории раскраски нужно больше 192 МиБ. Уменьшите число кадров или размер поля.');
+        }
+        for (const item of job.blocks) if (item.previous) {
+          item.spare = item.previous;
+          delete item.previous;
+        }
+        committed = true;
+        if (publish) return {done:job.pass === job.target, committed};
+      }
+      return {done:job.phase === null && job.pass === job.target, committed};
     }
 
-    function rewind() {
-      values.set(field.val);
-      firstCell = values.length;
-      let last = -1;
-      zeroes = 0;
-      for (let i = 0; i < values.length; i++) {
-        if (values[i] < 0) continue;
-        if (firstCell === values.length) firstCell = i;
-        last = i;
-        if (values[i] !== 0) continue;
-        if (mode === "pure") values[i] = 1;
-        else zeroes++;
+    function restore(state, keepRunning = false) {
+      if (exportLocked) return 'Дождитесь завершения экспорта.';
+      if (blocks.length && !build && !operation && host.canAdvance?.() === false) {
+        queuedRequest = {kind:'restore', state, keepRunning}; running = false; render(); host.refresh(); return true;
       }
-      firstRow = Math.floor(firstCell / field.W);
-      endRow = Math.ceil((last + 1) / field.W);
-      pass = 0;
-      source = {W:field.W, H:field.H, val:values};
-      host.paintStep(source, firstCell, true);
-    }
-
-    function step() {
-      const {W} = field;
-      // Use the same downward, in-place Code wave on the Pendulum's packed
-      // symbols. Negative is a blank; an explicit zero participates in XOR.
-      const first = firstRow * W;
-      const nextRow = first + W;
-      const firstEnd = Math.min(nextRow, values.length);
-      let last = -1;
-      zeroes = 0;
-      for (let i = first; i < firstEnd; i++) {
-        const bit = values[i];
-        if (bit >= 0) last = i;
-        if (bit === 0) zeroes++;
-      }
-      for (let i = nextRow; i < values.length; i++) {
-        const above = values[i - W];
-        if (above >= 0) values[i] = above === values[i] ? -1 : above;
-        const bit = values[i];
-        if (bit >= 0) last = i;
-        if (bit === 0) zeroes++;
-      }
-      endRow = Math.ceil((last + 1) / W);
-      pass++;
-      host.paintStep(source, firstCell, false);
-    }
-
-    function seek(destination) {
-      if (suspended) return;
-      running = false;
-      if (destination < pass) rewind();
-      target = destination === pass ? null : destination;
-      render();
-      host.refresh();
-    }
-
-    function togglePlayback() {
-      if (suspended) return;
-      if (running || target !== null) {
-        running = false;
-        target = null;
-      } else if (pass < host.limit) {
-        running = true;
-        nextAt = 0;
-      }
-      render();
-      host.refresh();
-    }
-
-    function advance(now, delay, stepSize) {
-      if (running && target === null && now >= nextAt) target = Math.min(host.limit, pass + stepSize);
-      if (target === null) return;
-      const deadline = performance.now() + 10;
-      while (pass < target) {
-        step();
-        if (performance.now() >= deadline) break;
-      }
-      if (pass === target) {
-        target = null;
-        nextAt = now + delay;
-        if (pass === host.limit) running = false;
-      }
-      render();
-      return true;
-    }
-
-    function close(restoreFocus = false) {
-      if (!values) return;
-      running = false;
-      target = null;
-      const previous = starts.find(button => button.dataset.rombWaveStart === mode);
-      values = field = source = mode = null;
+      const problem = host.capture();
+      if (typeof problem === 'string') { error = problem; render(); return problem; }
+      const requested = state.sources?.map(item => ({...item})) ??
+        [{frame:state.sourceFrame, lap:state.sourceLap}];
+      operation = build = queuedRequest = null;
+      let capture;
+      try {
+        capture = host.prepareSources(requested, memoryBytes(blocks));
+      } catch (failure) { error = failure.message; running = false; render(); return error; }
+      running = keepRunning;
+      operation = null;
       suspended = false;
-      sourceControls.hidden = true;
-      for (const button of starts) button.disabled = false;
-      returnButton.hidden = shareButton.hidden = shareUrl.hidden = status.hidden = true;
-      for (const button of starts) button.setAttribute("aria-pressed", "false");
-      host.setActive(false);
-      host.refresh();
-      if (restoreFocus) previous?.focus({preventScroll: true});
-    }
-
-    function captureState() {
-      return values ? {algorithm:"codeWave", mode, sourceFrame, sourceLap, pass:target ?? pass} : null;
-    }
-
-    function suspend() {
-      const state = captureState();
-      running = false;
-      target = null;
-      suspended = true;
-      render();
-      return state;
-    }
-
-    function restore(state) {
-      const captured = host.capture();
-      if (typeof captured === "string") {
-        status.hidden = false;
-        status.textContent = captured;
-        return captured;
-      }
-      running = false;
-      target = null;
-      suspended = false;
-      field = captured;
-      if (values?.length !== field.val.length) values = new Int8Array(field.val.length);
-      mode = state.mode;
-      sourceFrame = state.sourceFrame;
-      sourceLap = state.sourceLap;
-      for (const item of starts) item.setAttribute("aria-pressed", String(item.dataset.rombWaveStart === mode));
-      returnButton.hidden = shareButton.hidden = status.hidden = false;
+      error = '';
+      build = {capture, positions:requested, target:state.pass, work:null, state};
+      generation++;
       shareUrl.hidden = true;
       host.setActive(true);
-      rewind();
-      // Replay the selected operation through the existing bounded animation-frame seek.
-      seek(state.pass);
+      render(); host.refresh();
       return true;
     }
-
-    function changeSource(destination) {
-      if (!values || suspended || target !== null || !Number.isSafeInteger(destination) || destination < 0 || destination > host.limit) return;
-      host.seekSource(destination);
+    function changeSource(index, destination, keepRunning = false) {
+      if (busyNow() || !validFrame(destination) || !positions[index]) return;
+      const state = captureState();
+      state.sources[index].frame = destination;
+      state.sources[index].lap = host.sourceLap(destination);
+      restore(state, keepRunning);
     }
-    sourceBack.addEventListener("click", () => changeSource(sourceFrame - 1));
-    sourceNext.addEventListener("click", () => changeSource(sourceFrame + 1));
-    sourceInput.max = String(host.limit);
-    sourceInput.addEventListener("change", () => {
-      changeSource(sourceInput.valueAsNumber);
+    function seek(destination) {
+      if (suspended || exportLocked || build || !validFrame(destination)) return;
+      running = false;
+      if (!operation && host.canAdvance?.() === false) {
+        queuedRequest = {kind:'seek', destination}; render(); host.refresh(); return;
+      }
+      if (controlSource !== null) { changeSource(controlSource, destination); return; }
+      if (!operation && destination === pass) return;
+      try {
+        if (!operation) operation = work(blocks, destination, false, mode, true);
+        else operation.target = destination;
+      } catch (failure) { error = failure.message; render(); return; }
+      generation++;
+      render(); host.refresh();
+    }
+    function togglePlayback() {
+      if (exportLocked) return;
+      if (queuedRequest) { queuedRequest = null; running = false; render(); host.refresh(); return; }
+      if (suspended || build) { running = false; return; }
+      if (running || operation) {
+        running = false;
+        if (operation) operation.target = operation.phase === 'rewind' ? 0 : operation.phase ? operation.pass + 1 : operation.pass;
+      } else if (transportFrame() < host.limit) {
+        adjacentPair = null;
+        running = true; nextAt = 0;
+      }
+      render(); host.refresh();
+    }
+    function advance(now, delay, stepSize) {
+      if (exportLocked) return false;
+      const deadline = performance.now() + 10;
+      let changed = false;
+      if (queuedRequest) {
+        if (host.canAdvance?.() === false) { render(); return false; }
+        const request = queuedRequest; queuedRequest = null;
+        if (request.kind === 'seek') seek(request.destination);
+        else restore(request.state, request.keepRunning);
+      }
+      if (build) {
+        try {
+          if (!build.work) {
+            const captures = build.capture.advance(deadline);
+            if (captures) {
+              const fresh = captures.map((run, index) => {
+                const seed = run.field, values = new Int8Array(seed.val.length), spare = new Int8Array(seed.val.length);
+                return {run, seed, values, spare, differenceBits:host.needsPrevious?.() ? new Int8Array(seed.val.length) : null,
+                  source:{W:seed.W, H:seed.H, val:values}, apex:null, freePositions:build.positions[index].freePositions ?? null,
+                  firstCell:values.length, firstRow:seed.H, endRow:0};
+              });
+              build.work = work(fresh, build.target, true, build.state.mode);
+              build.capture = null;
+            }
+          }
+          if (build.work && advanceWork(build.work, deadline).done) {
+            blocks = build.work.blocks; positions = build.positions; pass = build.work.pass;
+            mode = build.state.mode; sourceFrame = build.state.sourceFrame; sourceLap = build.state.sourceLap;
+            controlSource = Number.isSafeInteger(build.state.controlSource) && build.state.controlSource >= 0 &&
+              build.state.controlSource < positions.length ? build.state.controlSource : null;
+            for (const item of starts) item.setAttribute('aria-pressed', String(item.dataset.rombWaveStart === mode));
+            build = null; nextAt = now + delay; remember(); changed = true;
+            revision++;
+          }
+        } catch (failure) {
+          build = null; running = false; error = failure.message;
+          if (!blocks.length) host.setActive(false);
+          changed = true;
+        }
+      } else {
+        if (running && !operation && now >= nextAt && host.canAdvance?.() !== false) {
+          const destination = adjacentPair?.auto ? transportFrame() === adjacentPair.low ? adjacentPair.high : adjacentPair.low
+            : Math.min(host.limit, transportFrame() + stepSize);
+          if (destination === transportFrame()) running = false;
+          else if (controlSource !== null) changeSource(controlSource, destination, true);
+          else {
+            try { operation = work(blocks, destination, false, mode, true); generation++; }
+            catch (failure) { error = failure.message; running = false; }
+          }
+        }
+        if (operation) {
+          try {
+            const result = advanceWork(operation, deadline);
+            if (result.done) {
+              pass = operation.pass; blocks = operation.blocks;
+              revision++; changed = true;
+              operation = null; nextAt = now + delay;
+              if (pass === host.limit && !adjacentPair?.auto) running = false;
+            }
+          } catch (failure) {
+            operation = null; running = false; error = failure.message; changed = true;
+          }
+        }
+      }
       render();
+      return changed;
+    }
+    function close(restoreFocus = false) {
+      if (exportLocked) return;
+      if (!blocks.length && !build && !error) return;
+      running = false; build = operation = null; suspended = false;
+      queuedRequest = null;
+      adjacentPair = null;
+      blocks = []; positions = []; error = ''; controlSource = null;
+      generation++; revision++;
+      sourceControls.hidden = true; rows.replaceChildren();
+      for (const button of starts) { button.disabled = false; button.setAttribute('aria-pressed', 'false'); }
+      returnButton.hidden = shareButton.hidden = shareUrl.hidden = status.hidden = true;
+      countInput.disabled = false;
+      host.setActive(false); host.refresh();
+      if (restoreFocus) starts[0]?.focus({preventScroll:true});
+    }
+    function captureState() {
+      if (queuedRequest?.kind === 'restore') return {...queuedRequest.state};
+      return blocks.length || build ? {algorithm:'codeWave', mode:build?.state.mode ?? mode,
+        sourceFrame:build?.state.sourceFrame ?? sourceFrame, sourceLap:build?.state.sourceLap ?? sourceLap,
+        pass:controlSource === null && queuedRequest?.kind === 'seek' ? queuedRequest.destination : build?.target ?? operation?.target ?? pass,
+        sources:selectedPositions().map((item, index) => ({...item,
+          ...(controlSource === index && queuedRequest?.kind === 'seek' ? {frame:queuedRequest.destination, lap:host.sourceLap(queuedRequest.destination)} : {})})),
+        controlSource:build ? build.state.controlSource ?? null : controlSource} : null;
+    }
+    function captureReadyState() {
+      return blocks.length ? {algorithm:'codeWave', mode, sourceFrame, sourceLap, pass,
+        sources:positions.map(item => ({...item})), controlSource} : null;
+    }
+    function setFreePositions(index, value) {
+      if (!positions[index] || !blocks[index]) return;
+      positions[index].freePositions = blocks[index].freePositions = value;
+    }
+    function suspend() { const state = captureState(); running = false; suspended = true; render(); return state; }
+    function rebuild() { const state = captureState(); if (state) restore(state); }
+    function pause() { running = false; adjacentPair = null; render(); host.refresh(); }
+    function playbackState() { return {running, adjacentPair:adjacentPair ? {...adjacentPair} : null}; }
+    function lockExport(active) { exportLocked = active; if (active) running = false; render(); host.refresh(); }
+    function restorePlayback(state) { running = !!state?.running; adjacentPair = state?.adjacentPair ?? null; nextAt = 0; render(); host.refresh(); }
+    function createExportRun(snapshot) {
+      let job = null, capturedPositions = '', closed = false;
+      return {
+        async seek(destination, {signal, onProgress} = {}) {
+          if (!validFrame(destination)) throw new RangeError('Недопустимый кадр экспорта.');
+          const state = {...snapshot.scene.animatrix, sources:snapshot.scene.animatrix.sources.map(item => ({...item}))};
+          if (snapshot.mode === 'source') {
+            state.sources[snapshot.sourceIndex].frame = destination;
+            state.sources[snapshot.sourceIndex].lap = host.sourceLap(destination);
+          } else state.pass = destination;
+          const key = JSON.stringify(state.sources);
+          const yieldFrame = () => new Promise(resolve => setTimeout(resolve, 0));
+          const cancelled = () => { if (closed || signal?.aborted) throw new DOMException('Экспорт отменён.', 'AbortError'); };
+          cancelled();
+          if (!job || capturedPositions !== key || state.pass < job.pass) {
+            job = null;
+            let captures;
+            const ready = captureReadyState();
+            if (ready && JSON.stringify(ready.sources) === key) captures = blocks.map(block => block.run);
+            else {
+              const collector = host.prepareSources(state.sources, memoryBytes(blocks));
+              while (!captures) { cancelled(); captures = collector.advance(performance.now() + 10); if (!captures) await yieldFrame(); }
+            }
+            const required = captures.reduce((sum, run) => sum + run.field.val.length * (host.needsPrevious?.() ? 4 : 3) +
+              (run.apexWave ?? []).reduce((size, lane) => size + (lane.cells.size + lane.front.size) * 64, 0), 0);
+            if (memoryBytes(blocks) + required > 192 * 1024 * 1024) {
+              throw new RangeError('Для живой сцены и частного экспорта нужно больше 192 МиБ. Уменьшите N или поле.');
+            }
+            const fresh = captures.map((run, index) => {
+              const seed = run.field, values = new Int8Array(seed.val.length), spare = new Int8Array(seed.val.length);
+              return {run, seed, values, spare, source:{W:seed.W,H:seed.H,val:values}, apex:null,
+                differenceBits:host.needsPrevious?.() ? new Int8Array(seed.val.length) : null,
+                firstCell:values.length, firstRow:seed.H, endRow:0, freePositions:state.sources[index].freePositions ?? null};
+            });
+            job = work(fresh, state.pass, true, state.mode); job.external = true;
+            capturedPositions = key;
+          }
+          job.target = state.pass; job.scene = state;
+          while (true) {
+            cancelled();
+            const result = advanceWork(job, performance.now() + 10);
+            onProgress?.({pass:job.pass, target:state.pass});
+            if (result.done) break;
+            await yieldFrame();
+          }
+          return {blocks:job.blocks, pass:job.pass, positions:state.sources, scene:{...snapshot.scene,animatrix:{...state,pass:job.pass}}};
+        },
+        close() { closed = true; job = null; }
+      };
+    }
+    function adjacent(auto, distance = 1) {
+      if (busyNow()) return;
+      if (auto && adjacentPair?.auto) { adjacentPair = null; running = false; render(); host.refresh(); return; }
+      const at = transportFrame();
+      if (!adjacentPair || ![adjacentPair.low, adjacentPair.high].includes(at) || adjacentPair.high - adjacentPair.low !== distance) {
+        const low = Math.min(at, host.limit - distance);
+        adjacentPair = {low:Math.max(0, low), high:Math.min(host.limit, Math.max(0, low) + distance), auto};
+      } else adjacentPair.auto = auto;
+      if (auto) { running = true; nextAt = 0; }
+      else seek(at === adjacentPair.low ? adjacentPair.high : adjacentPair.low);
+      render(); host.refresh();
+    }
+    countInput.addEventListener('change', () => {
+      const count = countInput.valueAsNumber;
+      if (!Number.isSafeInteger(count) || count < 1 || count > 32 || busyNow()) {
+        countInput.value = positions.length || preferences.count; return;
+      }
+      if (!blocks.length) {
+        preferences = {count, starts:null};
+        try { localStorage.setItem('romb-wave-sources-v1', JSON.stringify(preferences)); } catch {}
+        return;
+      }
+      const state = captureState();
+      while (state.sources.length < count) {
+        const previous = state.sources[state.sources.length - 1];
+        state.sources.push({frame:Math.min(host.limit, previous.frame + 1), lap:previous.lap});
+      }
+      state.sources.length = count;
+      if (state.controlSource >= count) state.controlSource = null;
+      restore(state);
     });
-    for (const button of starts) button.addEventListener("click", () => {
-      if (suspended) return;
+    for (const button of starts) button.addEventListener('click', () => {
+      if (busyNow()) return;
       const position = host.position();
-      restore({mode:button.dataset.rombWaveStart, pass:0, sourceFrame:position.frame, sourceLap:position.lap});
+      const sources = blocks.length ? positions : Array.from({length:preferences.count}, (_, index) => {
+        const frame = preferences.starts?.[index] ?? Math.min(host.limit, position.frame + index);
+        return {frame, lap:host.sourceLap(frame)};
+      });
+      restore({mode:button.dataset.rombWaveStart, pass:0, sourceFrame:position.frame, sourceLap:position.lap,
+        sources, controlSource});
     });
-    returnButton.addEventListener("click", () => close(true));
-    window.addEventListener("pagehide", () => { running = false; });
+    returnButton.addEventListener('click', () => close(true));
+    window.addEventListener('pagehide', () => { running = false; });
     return {
-      get values() { return values; }, get pass() { return pass; }, get target() { return target; },
-      get source() { return source; }, get firstCell() { return firstCell; },
-      get firstRow() { return firstRow; }, get endRow() { return endRow; },
-      get moving() { return running || target !== null || suspended; },
+      get values() { return blocks[0]?.values ?? (build ? empty : null); },
+      get blocks() { return blocks; }, get pass() { return pass; },
+      get generation() { return generation; }, get revision() { return revision; },
+      get looping() { return !!adjacentPair?.auto && running; },
+      get target() { return transportTarget(); }, get transportFrame() { return transportFrame(); },
+      get sourceControl() { return controlSource; },
+      get source() { return blocks[controlSource ?? 0]?.source; }, get firstCell() { return blocks[controlSource ?? 0]?.firstCell; },
+      get firstRow() { return blocks[controlSource ?? 0]?.firstRow; }, get endRow() { return blocks[controlSource ?? 0]?.endRow; },
+      get partial() { return !blocks.length && !!build; },
+      get busy() { return busyNow(); },
+      get computing() { return exportLocked || !!build || !!operation; },
+      get moving() { return !exportLocked && (running || busyNow()); },
       get suspended() { return suspended; },
-      captureState, suspend, restore, seek, togglePlayback, advance, close
+      captureState, captureReadyState, setFreePositions, suspend, restore, seek, togglePlayback, advance, close, rebuild, adjacent, pause,
+      playbackState, lockExport, restorePlayback, createExportRun
     };
   }
 })();

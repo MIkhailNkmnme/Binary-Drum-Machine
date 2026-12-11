@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.282 */
+/* Ромбовый Маятник v0.283 */
 (() => {
   "use strict";
 
@@ -250,8 +250,8 @@
   let vertexFlashes = [], vertexOutlineFrame = -1, vertexOutlineShapes = null;
   let showVertexMeetingPoints = false, vertexMeetingFrame = -1, vertexMeetingShapes = [];
   let vertexFlashMasks, vertexFlashPause = null;
-  let libraryMarkers = [], libraryMarkerKey = "";
-  let frameLibrary, libraryJump;
+  let libraryEntries = [], libraryMarkers = [], libraryMarkerKey = "";
+  let frameLibrary, libraryJump, libraryRestoring = false;
   const libraryMarks = document.createElement("span");
   libraryMarks.className = "romb-library-marks";
   libraryMarks.setAttribute("aria-hidden", "true");
@@ -437,6 +437,7 @@
   const swatch = document.createElement("canvas").getContext("2d", {willReadFrequently: true});
   const areaFillButton = byId("romb-area-fill"), areaFillMin = byId("romb-area-fill-min"), areaFillPalette = byId("romb-area-fill-palette");
   const areaFillPainter = window.MayatnikRhombAreaFill?.create();
+  const waveAreaFillPainter = window.MayatnikRhombAreaFill?.create();
   const holeCountPainter = window.MayatnikRhombAreaFill?.createHoleCounts?.();
   const maxHoleCount = window.MayatnikRhombAreaFill?.maxHoleColors ?? 255;
   const holeCountButton = byId("romb-hole-count"), holeCountInput = byId("romb-hole-count-max");
@@ -518,7 +519,9 @@
   let liveInsetEnabled = false, liveInsetArea = null, liveCropSelected = 1;
   let field, depth, frame, column, branches, routeWrap;
   let showFrameDifference = false, previousFrameBits, frameDifference, screenDifference, differenceAnchor = null;
-  let fieldWave, wavePaintSource, wavePaintPass, waveApex, replayApexAfterWave = false;
+  let fieldWave, waveExporter, wavePaintSource, wavePaintPass, activeWaveBlock, replayApexAfterWave = false;
+  let wavePhaseCards = [], wavePhaseObserver;
+  let collectingWaveSource = false;
   let pendingAnimatrix = null;
   let apexWave = null, apexPaintInks, initialApexSeeds = null;
   let narrowPassField;
@@ -933,7 +936,7 @@
     freePhaseBlendSelect.value = freePhaseBlend;
     freeHalfPhases?.restore(saved.freePhasePositions);
     halfPhaseFocus = null;
-    samplePhaseFactor = !separateHalfPhases && Number.isSafeInteger(saved.samplePhaseFactor) && saved.samplePhaseFactor >= 2 && saved.samplePhaseFactor <= 64
+    samplePhaseFactor = Number.isSafeInteger(saved.samplePhaseFactor) && saved.samplePhaseFactor >= 2 && saved.samplePhaseFactor <= 64
       ? saved.samplePhaseFactor : 0;
     showRhombCopies = saved.showRhombCopies === true;
     fieldBackground = saved.fieldBackground === "white" || saved.fieldBackground === "black"
@@ -1371,6 +1374,7 @@
     const initialScale = keepScale || (mainTab && selectedAssembly)
       ? view.scale : inline || hubFour || variantPane ? null : 1;
     sequenceSearch?.resetErasures();
+    if (shared?.animatrix) sequenceSearch?.restoreManyErasures(shared);
     clearVertexFlash();
     resetStrobe();
     areaFillPainter?.clear();
@@ -1549,7 +1553,7 @@
     fieldAxisAOffset = 0;
     statisticsState = null;
     for (const {painter} of emptyFills) painter?.clear();
-    sequenceSearch?.invalidate();
+    if (!collectingWaveSource) sequenceSearch?.invalidate();
     invalidateContourRegions();
     firstPaintedRow = field.H;
     endPaintedRow = 0;
@@ -1893,7 +1897,7 @@
     rowColorsButton?.setAttribute("aria-pressed", String(alternateRowColors));
     if (frameDifferenceButton) {
       frameDifferenceButton.hidden = !mainTab;
-      frameDifferenceButton.disabled = !!selectedAssembly || !!fieldWave?.values;
+      frameDifferenceButton.disabled = !!selectedAssembly;
       frameDifferenceButton.setAttribute("aria-pressed", String(showFrameDifference));
       if (!frameDifferenceButton.dataset.help) frameDifferenceButton.dataset.help = frameDifferenceButton.title;
       frameDifferenceButton.title = showFrameDifference && frame === differenceAnchor
@@ -3243,7 +3247,7 @@
 
   function restoreCheckpoint(at, checkpoint) {
     holeCountPainter?.clear();
-    sequenceSearch?.invalidate();
+    if (!collectingWaveSource) sequenceSearch?.invalidate();
     for (const {painter} of emptyFills) painter?.clear();
     invalidateContourRegions();
     const x = (field.W - checkpoint.width) / 2;
@@ -3328,7 +3332,7 @@
   }
 
   function stepForward() {
-    if (fieldWave?.values) return fieldWave.seek(Math.min(maxFrame, (fieldWave.target ?? fieldWave.pass) + stepCount()));
+    if (fieldWave?.values) return fieldWave.seek(Math.min(maxFrame, (fieldWave.target ?? fieldWave.transportFrame) + stepCount()));
     if (deferStepForSearch(stepForward)) return;
     if (!pending && frame === maxFrame) {
       syncTransport();
@@ -3348,7 +3352,7 @@
   }
 
   function stepBack() {
-    if (fieldWave?.values) return fieldWave.seek(Math.max(0, (fieldWave.target ?? fieldWave.pass) - stepCount()));
+    if (fieldWave?.values) return fieldWave.seek(Math.max(0, (fieldWave.target ?? fieldWave.transportFrame) - stepCount()));
     if (deferStepForSearch(stepBack)) return;
     const position = seekTarget ?? frame;
     const completed = cycle?.period ? cycle.lap * cycle.period : 0;
@@ -3404,9 +3408,7 @@
 
   function projectedBounds() {
     if (fieldWave?.values) {
-      const {start, end} = fieldColumns();
-      const origin = fieldRowOrigin();
-      return projectBox(start, end, field.H - origin, options.square, -origin);
+      return waveFieldLayout().bounds;
     }
     if (rhombCopiesActive()) return rhombCopyBounds();
     const assemblyBounds = assemblyResultBounds(isolatedAssembly());
@@ -3458,7 +3460,8 @@
   }
 
   function gifCropLimits(camera) {
-    const bounds = camera === view ? assemblyResultBounds(isolatedAssembly()) ?? fullFieldBounds() : coinBounds();
+    const bounds = camera === view ? (fieldWave?.values && fieldWave.blocks.length ? waveFieldLayout().bounds
+      : assemblyResultBounds(isolatedAssembly()) ?? fullFieldBounds()) : coinBounds();
     const {left, top, right, bottom} = bounds;
     return {left: Math.floor(left), top: Math.floor(top), right: Math.ceil(right), bottom: Math.ceil(bottom)};
   }
@@ -3751,7 +3754,7 @@
   function limitPixelScale(scale, camera) {
     // Lock the physical raster even when fitting, restoring a scene or framing video.
     if (camera === view && (zoomMode === "locked" || halfPhaseMode())) return 1;
-    if (camera === view && separateHalfPhases && scale !== null) return Math.max(1, scale);
+    if (camera === view && separateHalfPhases && !fieldWave?.values && scale !== null) return Math.max(1, scale);
     if (scale !== null && camera === view && hubScene && !hubTriangleFeed && !camera.gifCrop.enabled) return Math.max(zoomMode === "fixed" ? 1 : 1/4,scale);
     return scale !== null && camera === view && zoomMode === "fixed" && !camera.gifCrop.enabled ? Math.max(1, scale) : scale;
   }
@@ -4132,7 +4135,8 @@
   }
 
   function largeAreaInk() {
-    if (!options.largeAreaFill || !areaFillPainter) return null;
+    const painter = activeWaveBlock ? activeWaveBlock.areaPainter ??= waveAreaFillPainter : areaFillPainter;
+    if (!options.largeAreaFill || !painter) return null;
     try {
       const name = areaFillPalette?.value || "rainbow";
       if (name !== areaFillPaletteKey) {
@@ -4142,11 +4146,11 @@
       const bounds = fieldColumns();
       bounds.axis = horizontalCenter() - bounds.origin;
       bounds.rowOrigin = fieldRowOrigin();
-      const map = areaFillPainter.update(field, paintFrame(), bounds, areaFillThreshold, areaFillInks.length, name);
+      const map = painter.update(field, paintFrame(), bounds, areaFillThreshold, areaFillInks.length, name);
       return (row, column) => areaFillInks[map.at(row, column) - 1] || 0;
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
-      if (assemblyFormat || liveRecorder?.active) throw error;
+      if (activeWaveBlock || assemblyFormat || liveRecorder?.active) throw error;
       options.largeAreaFill = false;
       areaFillButton?.setAttribute("aria-pressed", "false");
       const status = byId("romb-area-fill-status");
@@ -4252,8 +4256,8 @@
     // Visibility and coloring do not change the operands sampled by XR2/XNR2.
     if (paintBitTarget?.output === output) paintBitTarget.bits[index] = bit;
     const cell = row * field.W + col;
-    if (live && sequenceSearch?.has(field, frame, cell)) {
-      putPaintPixel(output, priority, index, sequenceInks[bit + (sequenceSearch.selected(cell) ? 2 : 0)], 0);
+    if (live && sequenceSearch?.has(field, paintFrame(), cell)) {
+      putPaintPixel(output, priority, index, sequenceInks[bit + (sequenceSearch.selected(cell, field) ? 2 : 0)], 0);
       return;
     }
     const apex = live && options.apexPaint && apexWave?.find(wave => wave.cells.has(cell));
@@ -4346,10 +4350,11 @@
       const regionShade = cellEdges || contourFillEnabled() ? contourRegionShade(raster, scale, false, viewport) : null;
       const paint = prepareCellPaint(marks, regionShade);
       if (screenHoleFocus !== null && paint.holeInk) {
-        let mask = holeFocusMasks.get(output.buffer);
+        const maskKey = activeWaveBlock ? output : output.buffer;
+        let mask = holeFocusMasks.get(maskKey);
         if (!mask) {
           mask = new Uint8Array(output.length);
-          holeFocusMasks.set(output.buffer, mask);
+          holeFocusMasks.set(maskKey, mask);
         } else mask.fill(0);
         paint.holeFocusMask = mask;
       }
@@ -4749,16 +4754,18 @@
 
   function paintHalfPhases(ratio, marks) {
     const {W, H, val} = field;
-    const fullWidth = Math.ceil(W / 2), fullHeight = Math.ceil(H / 2);
+    const factor = activeWaveBlock && halfPhaseLayout !== "free" ? Math.max(2, samplePhaseFactor) : 2;
+    const fullWidth = Math.ceil(W / factor), fullHeight = Math.ceil(H / factor);
     // Bound the preview buffers when one or both open field axes grow very large.
     const width = Math.min(fullWidth, 2048);
-    const height = Math.min(fullHeight, 2048, Math.floor(1048576 / width));
+    const cellBudget = activeWaveBlock ? Math.floor(4194304 / Math.min(64, factor * factor)) : 1048576;
+    const height = Math.min(fullHeight, 2048, Math.max(1, Math.floor(cellBudget / width)));
     const column = (halfPhaseFocus?.column ?? (options.square ? (view.x - view.y) * Math.SQRT1_2 : view.x)) + fieldColumns().origin;
     const row = (halfPhaseFocus?.row ?? (options.square ? (view.x + view.y) * Math.SQRT1_2 : view.y)) + fieldRowOrigin();
-    const left = 2 * clamp(Math.floor((column - width) / 2), 0, fullWidth - width);
-    const top = 2 * clamp(Math.floor((row - height) / 2), 0, fullHeight - height);
-    const [originX, originY] = halfPhaseOrigin();
-    sampleTiles(2, width, height, ratio, false);
+    const left = factor * clamp(Math.floor(column / factor - width / 2), 0, fullWidth - width);
+    const top = factor * clamp(Math.floor(row / factor - height / 2), 0, fullHeight - height);
+    const originX = fieldColumns().origin % factor, originY = fieldRowOrigin() % factor;
+    sampleTiles(factor, width, height, ratio, false);
     const free = halfPhaseLayout === "free";
     const difference = !free && screenDifference?.field === field ? screenDifference : null;
     const paint = !difference && (marks || options.apexPaint || options.markRepeats || options.adjacentFill || options.largeAreaFill ||
@@ -4767,14 +4774,14 @@
     const palette = [screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)];
     const color = new Uint32Array(1), priority = new Uint8Array(1);
     for (const tile of phaseTiles) {
-      const firstColumn = left + (tile.dx ^ originX), firstRow = top + (tile.dy ^ originY);
+      const firstColumn = left + (tile.dx + originX) % factor, firstRow = top + (tile.dy + originY) % factor;
       tile.words.fill(0);
       if (free) {
         if (tile.freeCells?.length !== tile.words.length) tile.freeCells = new Uint8Array(tile.words.length);
         else tile.freeCells.fill(0);
       }
-      for (let r = 0, y = firstRow; r < height && y < H; r++, y += 2) {
-        for (let c = 0, x = firstColumn; c < width && x < W; c++, x += 2) {
+      for (let r = 0, y = firstRow; r < height && y < H; r++, y += factor) {
+        for (let c = 0, x = firstColumn; c < width && x < W; c++, x += factor) {
           const index = y * W + x, bit = val[index];
           const at = r * width + c;
           if (difference) {
@@ -4782,8 +4789,8 @@
             continue;
           }
           if (bit < 0) continue;
-          const found = sequenceSearch?.has(field, frame, index, true);
-          const selected = found && sequenceSearch.selected(index);
+          const found = sequenceSearch?.has(field, paintFrame(), index, true);
+          const selected = found && sequenceSearch.selected(index, field);
           if (free) tile.freeCells[at] = (bit + 1) | (found ? 4 : 0) | (selected ? 8 : 0);
           if (found) {
             tile.words[at] = sequenceInks[bit + (selected ? 2 : 0)];
@@ -4796,12 +4803,17 @@
       }
       if (free) continue;
       tile.ctx.putImageData(tile.image, 0, 0);
+      const cellSize = activeWaveBlock && phaseFullSize ? factor : 1;
+      tile.canvas.style.width = width * cellSize / ratio + "px";
+      tile.canvas.style.height = height * cellSize / ratio + "px";
       if (tile.display) {
-        tile.canvas.style.width = tile.display.style.width = width / ratio + "px";
-        tile.canvas.style.height = tile.display.style.height = height / ratio + "px";
+        tile.display.style.width = tile.canvas.style.width;
+        tile.display.style.height = tile.canvas.style.height;
       }
     }
-    if (free) freeHalfPhases.paint({width, height, ratio, tiles:phaseTiles, palette, highlights:sequenceInks, mode:freePhaseBlend});
+    if (free) freeHalfPhases.paint({width, height, ratio,
+      tiles:activeWaveBlock ? phaseTiles.map(tile => ({...tile, words:tile.words.slice(), freeCells:tile.freeCells.slice()})) : phaseTiles,
+      palette, highlights:sequenceInks, mode:freePhaseBlend, cellSize:activeWaveBlock && phaseFullSize ? factor : 1});
     if (scrollToHalfPhases) {
       scrollToHalfPhases = false;
       const tile = phaseTiles[halfPhaseFocus?.index];
@@ -4928,11 +4940,11 @@
       patternPainterWidth = field.W;
       patternMarks = null;
     }
-    if (frame) {
+    if (paintFrame() || activeWaveBlock) {
       patternMarks ??= updatePatternMarks(patternPainter);
       return patternMarks;
     }
-    if(options.searchAxes) axisSearchCount.textContent="Найдено: 0";
+    if(options.searchAxes && !activeWaveBlock) axisSearchCount.textContent="Найдено: 0";
   }
 
   function updatePatternMarks(painter, source = field, paintedTop = firstPaintedRow) {
@@ -4941,7 +4953,11 @@
     const mode = patternArea?.value ?? "patterns";
     const geometry = rowAxisGeometry(source, patternAxisMask);
     const area = painter.update(source.val, mode, firstRow, {...axisSearch,enabled:live && options.searchAxes}, geometry);
-    if(painter===patternPainter && options.searchAxes) axisSearchCount.textContent="Найдено: "+formatter.format(painter.foundAxes.length);
+    if(painter===patternPainter && options.searchAxes) {
+      if (activeWaveBlock) Object.assign(activeWaveBlock, {axisCount:painter.foundAxes.length,
+        axisPass:paintFrame(), axisRevision:statisticsPaintRevision, axisColorKey:colorKey});
+      else axisSearchCount.textContent="Найдено: "+formatter.format(painter.foundAxes.length);
+    }
     if(!options.patternColors) return {area:null,axis:null,transitions:null};
     const axis = patternThirdMode ? painter.axisContactsAfterGaps(source.val, firstRow, mode) : null;
     if (!options.patternTransitions) return {area, axis, transitions: null};
@@ -5284,7 +5300,7 @@
     beginStrobeFrame(performance.now());
     screenDifference = currentFrameDifference();
     strobeRendering = !screenDifference && strobeActive() && strobe.inverted;
-    screenHoleFocus = options.colorHoleCounts && !fieldWave?.values ? holeColorFocus : null;
+    screenHoleFocus = options.colorHoleCounts ? holeColorFocus : null;
     try {
       paintScene();
       if (separateHalfPhases) syncHalfPhaseRulerSpace();
@@ -5975,33 +5991,261 @@
     paintFourPendulums(assemblyCanvas, {x, y, scale: displayScale}, ratio, false);
   }
 
-  function paintWaveField(raster, scale, width, height, ratio) {
-    const {source, pass, firstRow, endRow} = fieldWave;
-    if (wavePaintSource !== source || wavePaintPass !== pass) {
-      wavePaintSource = source;
-      wavePaintPass = pass;
-      patternMarks = null;
+  function waveFieldLayout(blocks = fieldWave.blocks, full = false) {
+    let bottom = 0, widest = 1;
+    const single = blocks.length === 1;
+    const items = blocks.map(block => {
+      const {W, H} = block.source, {start, end} = fieldColumns(W);
+      const origin = fieldRowOrigin(H);
+      const top = single || full ? -origin : Math.min(H - 1, block.firstRow) - origin;
+      const last = single || full ? H - origin : Math.max(top + origin + 1, block.endRow) - origin;
+      const bounds = projectBox(start, end, last, options.square, top);
+      const width = bounds.right - bounds.left, height = bounds.bottom - bounds.top;
+      const item = {block, bounds, top:bottom, width, height};
+      bottom += height + 8;
+      widest = Math.max(widest, width);
+      return item;
+    });
+    if (single) {
+      const item = items[0];
+      item.left = item.bounds.left; item.top = item.bounds.top;
+      return {items, bounds:item.bounds};
     }
-    // Use the shared renderer with the current pass, leaving the captured run intact.
-    const savedField = field, savedTop = firstPaintedRow, savedBottom = endPaintedRow, savedApex = apexWave;
-    field = source;
-    firstPaintedRow = firstRow;
-    endPaintedRow = endRow;
-    apexWave = waveApex;
+    for (const item of items) item.left = (widest - item.width) / 2;
+    return {items, bounds:{left:0, top:0, right:widest, bottom:Math.max(1, bottom - 8)}};
+  }
+
+  function withWaveBlock(block, pass, action) {
+    const previous = activeWaveBlock, difference = screenDifference, paintSource = wavePaintSource, paintPass = wavePaintPass;
+    const job = {run:{...block.run, field:block.source, firstPaintedRow:block.firstRow,
+      endPaintedRow:block.endRow, apexWave:block.apex}};
     try {
-      const marks = livePatternMarks();
-      paintFieldColors(raster, scale, width, height, marks, words, flatSamples);
-      if (halfPhaseMode()) paintHalfPhases(ratio, marks);
-    } finally {
-      field = savedField;
-      firstPaintedRow = savedTop;
-      endPaintedRow = savedBottom;
-      apexWave = savedApex;
+      activeWaveBlock = block;
+      wavePaintSource = block.source; wavePaintPass = pass; patternMarks = null;
+      screenDifference = showFrameDifference && pass > 0 && block.differenceBits
+        ? {field:block.source, at:pass, bits:block.differenceBits, width:block.source.W, height:block.source.H, dx:0, dy:0} : null;
+      return withGifRun(job, action);
+    } finally { activeWaveBlock = previous; screenDifference = difference; wavePaintSource = paintSource; wavePaintPass = paintPass; patternMarks = null; }
+  }
+
+  function paintWavePhases(items, ratio) {
+    const holder = byId("romb-wave-phase-list");
+    const multiple = items.length > 0;
+    holder.hidden = !multiple;
+    phaseList.hidden = multiple || halfPhaseLayout === "free";
+    if (!multiple) return false;
+    const free = halfPhaseLayout === "free";
+    if (free) freePhasePanel.hidden = true;
+    const factor = free ? 2 : Math.max(2, samplePhaseFactor), total = factor * factor;
+    if (phaseFactor !== factor) sampleTiles(factor, 1, 1, ratio, false);
+    const page = clamp(Math.round(phasePage.valueAsNumber) || 1, 1, Math.ceil(total / 64));
+    const first = (page - 1) * 64, count = Math.min(64, total - first);
+    if (scrollToHalfPhases) {
+      scrollToHalfPhases = false;
+      requestAnimationFrame(() => { if (fieldWave?.values && halfPhaseMode()) holder.scrollIntoView({block:"start"}); });
     }
+    if (wavePhaseCards.length !== items.length) {
+      wavePhaseObserver?.disconnect();
+      for (const card of wavePhaseCards) card.free?.clear();
+      holder.replaceChildren();
+      wavePhaseCards = items.map((_, index) => {
+        const section = document.createElement("section"), caption = document.createElement("p"), cells = document.createElement("div");
+        cells.className = "romb-wave-phase-cells";
+        section.append(caption, cells); holder.append(section);
+        return {section, caption, cells, visible:false, index, canvases:[]};
+      });
+      wavePhaseObserver = new IntersectionObserver(entries => {
+        let changed = false;
+        for (const entry of entries) {
+          const card = wavePhaseCards.find(item => item.section === entry.target);
+          if (card && card.visible !== entry.isIntersecting) { card.visible = entry.isIntersecting; changed = true; }
+        }
+        if (changed && fieldWave?.values && halfPhaseMode()) redraw();
+      }, {rootMargin:"1200px"});
+      for (const card of wavePhaseCards) wavePhaseObserver.observe(card.section);
+    }
+    byId("romb-wave-phase-source").textContent = `Все ${items.length} блоков · выборка 1/${factor} · проход ${fieldWave.pass}`;
+    items.forEach((item, index) => {
+      const card = wavePhaseCards[index], {block} = item;
+      const width = Math.min(Math.ceil(block.source.W / factor), 2048);
+      const height = Math.min(Math.ceil(block.source.H / factor), 2048,
+        Math.max(1, Math.floor(4194304 / Math.min(64, total) / width)));
+      const size = phaseFullSize ? factor : 1;
+      card.caption.textContent = `Блок ${index + 1} · кадр Маятника ${block.run.frame}`;
+      card.cells.hidden = free;
+      if (card.freePanel) card.freePanel.hidden = !free;
+      if (free) {
+        for (const tile of card.canvases) tile.canvas.width = tile.canvas.height = 1;
+        if (!card.free) {
+          card.freePanel = freePhasePanel.cloneNode(true);
+          card.freePanel.removeAttribute("id");
+          for (const node of card.freePanel.querySelectorAll("[id]")) node.removeAttribute("id");
+          for (const handle of card.freePanel.querySelectorAll(".romb-free-phase-handle")) handle.remove();
+          card.freePanel.hidden = false;
+          card.section.append(card.freePanel);
+          card.free = window.MayatnikRhombFreePhases.mount(card.freePanel, () => {
+            const positions = card.free.capture();
+            card.savedLayout = JSON.stringify(positions);
+            fieldWave.setFreePositions(index, positions); save();
+          });
+        }
+        const positions = block.freePositions ?? null, key = JSON.stringify(positions);
+        if (card.savedLayout !== key) { card.free.restore(positions); card.savedLayout = key; }
+        if (!card.visible) { card.free.clear(); return; }
+        const previous = freeHalfPhases, savedX = view.x, savedY = view.y;
+        try {
+          view.x += item.bounds.left - item.left; view.y += item.bounds.top - item.top;
+          freeHalfPhases = card.free;
+          withWaveBlock(block, fieldWave.pass, () => paintHalfPhases(ratio, livePatternMarks()));
+        } finally { freeHalfPhases = previous; view.x = savedX; view.y = savedY; }
+        return;
+      }
+      card.free?.clear();
+      card.cells.style.gridTemplateColumns = `repeat(${halfPhaseLayout === "grid" ? Math.min(8, factor) : 1}, max-content)`;
+      if (card.canvases.length !== count) {
+        card.canvases = Array.from({length:count}, () => {
+          const figure = document.createElement("figure"), label = document.createElement("figcaption"), canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 1; figure.append(label, canvas);
+          return {figure, label, canvas, context:canvas.getContext("2d")};
+        });
+        card.cells.replaceChildren(...card.canvases.map(tile => tile.figure));
+      }
+      card.canvases.forEach((tile, offset) => {
+        const number = first + offset;
+        tile.label.textContent = `(${number % factor}, ${Math.floor(number / factor)})`;
+        tile.canvas.style.width = width * size / ratio + "px";
+        tile.canvas.style.height = height * size / ratio + "px";
+        if (!card.visible) tile.canvas.width = tile.canvas.height = 1;
+      });
+      if (!card.visible) return;
+      const savedX = view.x, savedY = view.y;
+      try {
+        view.x += item.bounds.left - item.left; view.y += item.bounds.top - item.top;
+        withWaveBlock(block, fieldWave.pass, () => paintHalfPhases(ratio, livePatternMarks()));
+      } finally { view.x = savedX; view.y = savedY; }
+      phaseTiles.forEach((source, at) => {
+        const tile = card.canvases[at];
+        if (!tile) return;
+        if (tile.canvas.width !== source.image.width) tile.canvas.width = source.image.width;
+        if (tile.canvas.height !== source.image.height) tile.canvas.height = source.image.height;
+        tile.context.putImageData(source.image, 0, 0);
+      });
+    });
+    return true;
+  }
+
+  function updateWaveStatistics(items) {
+    if (!showStatistics) return;
+    const key = `${fieldWave.revision}/${statisticsPaintRevision}/${colorKey}/${strobeRendering}/${strobeAuto}/${holeColorFocus}`;
+    if (statisticsState?.waveKey === key) return;
+    const total = {zero:0, one:0, cells:0, painted:0, left:0, right:-1, top:0, bottom:-1,
+      shortest:Infinity, longest:0, fieldLeft:0, fieldRight:-1, footprint:{size:0},
+      colors:new Map(), holeColors:new Map(), swapBitCounts:false};
+    let collected = false;
+    for (const {block} of items) {
+      const data = withWaveBlock(block, fieldWave.pass, () => updateStatistics(livePatternMarks(), true));
+      if (!data) continue;
+      collected = true;
+      for (const name of ['zero', 'one', 'cells', 'painted']) total[name] += data[name];
+      total.footprint.size += data.footprint.size;
+      total.fieldRight = Math.max(total.fieldRight, data.fieldRight - data.fieldLeft);
+      if (data.zero + data.one) {
+        total.right = Math.max(total.right, data.right - data.left);
+        total.bottom += data.bottom - data.top + 1;
+        total.shortest = Math.min(total.shortest, data.shortest);
+        total.longest = Math.max(total.longest, data.longest);
+      }
+      total.swapBitCounts = data.swapBitCounts;
+      for (const name of ['colors', 'holeColors']) for (const [color, count] of data[name]) {
+        total[name].set(color, (total[name].get(color) || 0) + count);
+      }
+    }
+    if (collected) { renderStatistics(total); statisticsState = {waveKey:key}; }
+  }
+
+  function updateWaveAxes(items) {
+    if (!options.searchAxes) return;
+    let count = 0;
+    for (const {block} of items) {
+      if (block.axisPass !== fieldWave.pass || block.axisRevision !== statisticsPaintRevision || block.axisColorKey !== colorKey) {
+        withWaveBlock(block, fieldWave.pass, () => {
+          if (frame || fieldWave.pass) livePatternMarks();
+          else block.axisCount = 0;
+        });
+      }
+      count += block.axisCount ?? 0;
+    }
+    axisSearchCount.textContent = `Найдено: ${formatter.format(count)} · ${items.length} блоков`;
+  }
+
+  function paintWaveField(raster, scale, width, height, ratio) {
+    const {items} = waveFieldLayout();
+    words.fill(0);
+    for (const item of items) {
+      const {block, bounds} = item;
+      const top = Math.max(0, Math.floor(raster.y + item.top * scale));
+      const bottom = Math.min(height, Math.ceil(raster.y + (item.top + item.height) * scale));
+      if (bottom <= top) continue;
+      withWaveBlock(block, fieldWave.pass, () => {
+        renderRhombs = sourceRhombs();
+        const marks = livePatternMarks();
+        const x = raster.x + (item.left - bounds.left) * scale;
+        const y = raster.y + (item.top - bounds.top) * scale - top;
+        const localRaster = fieldRaster(x, y, scale, bounds);
+        const byteOffset = words.byteOffset + top * width * 4, length = (bottom - top) * width;
+        if (block.output?.buffer !== words.buffer || block.output.byteOffset !== byteOffset || block.output.length !== length) {
+          block.output = new Uint32Array(words.buffer, byteOffset, length);
+        }
+        paintFieldColors(localRaster, scale, width, bottom - top, marks, block.output, flatSamples);
+        paintScopedStrobe(localRaster, localRaster.x, localRaster.y, scale, width, bottom - top, marks, block.output);
+        if (!(showContourFill && contourFillOnly) && (showBitDigits || showBitCenters) && scale >= digitMinScale) {
+          paintFieldBitMarks(localRaster, scale, {width, height:bottom - top,
+            focusMask:holeFocusMasks.get(block.output),
+            data:new Uint8ClampedArray(block.output.buffer, block.output.byteOffset, block.output.byteLength)});
+        }
+      });
+    }
+    // The existing phase panel follows the block selected by the source toggle
+    // (or the first one). Its four native phases are never stitched across sources.
+    if (halfPhaseMode() && items.length && !paintWavePhases(items, ratio)) {
+      const index = fieldWave.sourceControl ?? 0, item = items[index] ?? items[0], {block} = item;
+      const label = byId("romb-wave-phase-source");
+      label.hidden = false;
+      label.textContent = `Фазы блока ${index + 1} · кадр Маятника ${block.run.frame}`;
+      const savedX = view.x, savedY = view.y;
+      try {
+        view.x += item.bounds.left - item.left;
+        view.y += item.bounds.top - item.top;
+        withWaveBlock(block, fieldWave.pass, () => {
+          paintHalfPhases(ratio, livePatternMarks());
+        });
+      } finally { view.x = savedX; view.y = savedY; }
+    }
+    updateWaveStatistics(items);
+    updateWaveAxes(items);
+    patternMarks = null;
   }
 
   function paintScene() {
+    if (libraryRestoring || fieldWave?.partial) return;
     const wave = fieldWave?.values;
+    if (wave) sequenceSearch?.updateMany(waveSearchContext(), fieldWave.moving);
+    const phaseSourceLabel = byId("romb-wave-phase-source");
+    if (phaseSourceLabel) phaseSourceLabel.hidden = !wave || !halfPhaseMode();
+    const wavePhases = byId("romb-wave-phase-list"), wavePhaseFactor = byId("romb-wave-phase-factor");
+    if (wavePhases && (!wave || !halfPhaseMode())) {
+      wavePhases.hidden = true;
+      for (const card of wavePhaseCards) {
+        card.free?.clear();
+        for (const tile of card.canvases) tile.canvas.width = tile.canvas.height = 1;
+      }
+    }
+    if (wavePhaseFactor) {
+      wavePhaseFactor.hidden = !wave || !halfPhaseMode() || halfPhaseLayout === "free";
+      const choice = wavePhaseFactor.querySelector("select"), value = String(Math.max(2, samplePhaseFactor));
+      if (![...choice.options].some(option => option.value === value)) choice.add(new Option("1/" + value, value));
+      choice.value = value;
+    }
     syncRhombCopyButton();
     const four = selectedAssembly === "four";
     if (!wave && hasSequenceField() && !pending) sequenceSearch?.update(field, frame, playing, cycle?.lap ?? 0);
@@ -6048,9 +6292,9 @@
     if (assemblyPhaseSlots.length) leftPhaseColumn.hidden = rightPhaseColumn.hidden = true;
     if (averagePanel) averagePanel.hidden = true;
     if (phaseSizeButton) {
-      phaseSizeButton.hidden = !compare;
+      phaseSizeButton.hidden = !compare && !(wave && halfPhases);
       phaseSizeButton.setAttribute("aria-pressed", String(phaseFullSize));
-      const factor = Math.max(2, Math.round(1 / selectedScale));
+      const factor = wave && halfPhases ? halfPhaseLayout === "free" ? 2 : Math.max(2, samplePhaseFactor) : Math.max(2, Math.round(1 / selectedScale));
       const block = phaseFullSize ? factor : 1;
       phaseSizeButton.querySelector(".gz-nm").textContent = block + "×" + block;
       phaseSizeButton.title = phaseFullSize ? "Вернуть натуральный размер фаз: один физический пиксель на отсчёт"
@@ -6122,14 +6366,14 @@
     resizeFieldRaster(w, h);
     const styles = getComputedStyle(root);
     syncPalette(styles);
-    const raster = fieldRaster(x, y, scale, bounds);
+    const raster = wave ? {x, y, bounds} : fieldRaster(x, y, scale, bounds);
     if (draftTwo && mainTab) {
       centerScrollFieldWidth = viewWidth * scale * rect.width / w;
       centerScrollFieldHeight = pageFieldHeight ?? viewHeight * scale * rect.height / h;
     }
     positionTransport(raster, scale, rect, w, h, wholeStudy);
     if (fieldActions) {
-      const hasMainField = mainTab && !compare && !assembly && !isolated && !four && !wholeStudy && !rhombLayout;
+      const hasMainField = mainTab && !wave && !compare && !assembly && !isolated && !four && !wholeStudy && !rhombLayout;
       const showActions = hasMainField && !zen && !view.gifCrop.enabled;
       const printedField = wave ? bounds : fullFieldBounds();
       const screen = hasMainField ? fieldScreenRect(rect, x, y, w, h, scale, printedField) : null;
@@ -6139,11 +6383,24 @@
     if (wave) {
       paintWaveField(raster, scale, w, h, ratio);
       context.putImageData(pixels, 0, 0);
+      if (showBitGrid || options.searchAxes) for (const item of waveFieldLayout().items) {
+        const top = y + item.top * scale, bottom = top + item.height * scale;
+        if (bottom < 0 || top > h) continue;
+        withWaveBlock(item.block, fieldWave.pass, () => {
+          const local = fieldRaster(x + (item.left - item.bounds.left) * scale,
+            y + (item.top - item.bounds.top) * scale, scale, item.bounds);
+          context.save();
+          context.beginPath(); context.rect(x + item.left * scale, top, item.width * scale, item.height * scale); context.clip();
+          if (showBitGrid) paintBitCenterGrid(context, local, scale);
+          if (options.searchAxes) { livePatternMarks(); paintFieldGuides(context, local.x, local.y, scale, ratio, styles, patternPainter, false); }
+          context.restore();
+        });
+      }
       view.raster = {x, y, scale};
       updateZoomReadout(scale);
       framePrefix.textContent = "Аниматрица · проход " + formatter.format(fieldWave.pass) + " · ";
       frameScale.textContent = scaleLabel(scale);
-      frameSuffix.textContent = "";
+      frameSuffix.textContent = fieldWave.blocks.length + " кадров";
       syncFrameSlider();
       return;
     }
@@ -6407,12 +6664,13 @@
   }
 
   function strobeActive() {
-    return strobeFrameMode === "off" && !fieldWave?.values && (strobeBits || strobePaint) &&
+    return strobeFrameMode === "off" && (strobeBits || strobePaint) &&
       !assemblyFormat && !hubTriangleFeed && !hubFour && (!hubScene || hubActive);
   }
 
   function strobeFrameApplies(mode = strobeFrameMode) {
-    return (strobeBits || strobePaint) && (mode === "odd" ? frame % 2 === 1 : mode === "even" && frame % 2 === 0);
+    const at = activeWaveBlock ? wavePaintPass : frame;
+    return (strobeBits || strobePaint) && (mode === "odd" ? at % 2 === 1 : mode === "even" && at % 2 === 0);
   }
 
   function projectedStrobePolygons(scope, x, y, scale) {
@@ -6496,20 +6754,20 @@
   }
 
   function strobeOnPause() {
-    return strobeAuto && strobeActive() && !playing && !pending && strobeDenominator === 1 &&
+    return strobeAuto && strobeActive() && !(fieldWave?.values ? fieldWave.moving : playing || pending) && strobeDenominator === 1 &&
       !colorPickers.some(({picker, bitEditor}) => bitEditor && picker.open);
   }
 
   function beginStrobeFrame(now) {
     if (!strobeAuto || !strobeActive()) return;
-    const key = frame + "/" + (cycle?.lap || 0);
+    const key = fieldWave?.values ? "wave/" + fieldWave.revision : frame + "/" + (cycle?.lap || 0);
     if (key === strobe.frame) return;
     // Count displayed frames only: seeking/reconstruction does not emit flashes.
     // Complete the previous frame's fractional quota even if it rendered early.
     if (strobe.frame !== null) strobe.phase = (strobe.phase + (1-strobe.progress) * strobeNumerator/strobeDenominator) % 2;
     strobe.frame = key;
     strobe.progress = 0;
-    strobe.lastTime = playing ? now : 0;
+    strobe.lastTime = (fieldWave?.values ? fieldWave.moving : playing) ? now : 0;
     updateStrobe(now);
   }
 
@@ -6533,7 +6791,7 @@
       // A paused frame keeps its frame-rate duration; no field steps are emitted.
       strobe.phase = (strobe.phase + elapsed/Math.max(delay,1000/60)*strobeNumerator) % 2;
       strobe.lastTime = now;
-    } else if (playing && strobe.frame !== null) {
+    } else if ((fieldWave?.values ? fieldWave.moving : playing) && strobe.frame !== null) {
       const elapsed = strobe.lastTime ? Math.max(0, now-strobe.lastTime) : 0;
       const advance = Math.min(1-strobe.progress, elapsed/Math.max(delay, 1000/60));
       strobe.phase = (strobe.phase + advance * strobeNumerator/strobeDenominator) % 2;
@@ -7337,7 +7595,7 @@
     const {x, y} = raster;
     const {width, height, data} = target;
     const targetWords = new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4);
-    const holeFocusMask = screenHoleFocus !== null ? holeFocusMasks.get(data.buffer) : null;
+    const holeFocusMask = screenHoleFocus !== null ? target.focusMask ?? holeFocusMasks.get(data.buffer) : null;
     const {W, val} = field;
     const {origin, firstRow, lastRow, firstColumn, lastColumn} = visible;
     const square = options.square, diagonal = Math.SQRT1_2;
@@ -7534,6 +7792,10 @@
 
   function statisticsContourRows() {
     const {W, H} = field;
+    if (activeWaveBlock) {
+      const {start, end} = fieldColumns();
+      return new Map(Array.from({length:H}, (_, row) => [row, [[0, W - 1]]]));
+    }
     const four = selectedAssembly === "four";
     const triangle = !four && upperTriangleOnly();
     const height = four ? H : triangle ? depth : rhombRows();
@@ -7782,7 +8044,7 @@
     }
   }
 
-  function updateStatistics(marks) {
+  function updateStatistics(marks, collect = false) {
     if (!statisticsPanel) return;
     const visible = showStatistics && !hubScene && !fieldReadout;
     statisticsPanel.hidden = !visible;
@@ -7794,10 +8056,10 @@
     const lap = cycle?.lap ?? 0;
     const strobePhase = strobeRendering && (strobePaint || strobeBits);
     const swapBitCounts = draftTwo && !strobeAuto && strobeRendering && strobeBits;
-    if (statisticsState?.field === field && statisticsState.frame === frame && statisticsState.lap === lap &&
+    if (!collect && statisticsState?.field === field && statisticsState.frame === frame && statisticsState.lap === lap &&
         statisticsState.revision === statisticsPaintRevision && statisticsState.strobePhase === strobePhase &&
         statisticsState.swapBitCounts === swapBitCounts && statisticsState.palette === colorKey) return;
-    statisticsState = {field, frame, lap, revision:statisticsPaintRevision, strobePhase, swapBitCounts, palette:colorKey};
+    if (!collect) statisticsState = {field, frame, lap, revision:statisticsPaintRevision, strobePhase, swapBitCounts, palette:colorKey};
     const {W, H, val} = field;
     const footprint = statisticsContourRows();
     const paint = selectedAssembly !== "four" && (options.apexPaint || options.colorHoleCounts || options.markRepeats ||
@@ -7857,6 +8119,14 @@
       shortest = Math.min(shortest, span);
       longest = Math.max(longest, span);
     }
+    const data = {zero, one, cells, painted, left, right, top, bottom, shortest, longest,
+      fieldLeft, fieldRight, footprint, colors, holeColors, swapBitCounts};
+    if (collect) return data;
+    renderStatistics(data);
+  }
+
+  function renderStatistics({zero, one, cells, painted, left, right, top, bottom, shortest, longest,
+    fieldLeft, fieldRight, footprint, colors, holeColors, swapBitCounts}) {
     const total = zero + one;
     const format = value => formatter.format(value);
     const share = count => format(count) + (total ? " · " + bitShareFormat.format(count / total) : "");
@@ -8046,7 +8316,7 @@
       if (!nearest) return;
       button.dataset.libraryId = nearest.id;
       button.style.left = nearestX + "px";
-      button.title = "Открыть сохранённый кадр " + formatter.format(nearest.frame);
+      button.title = (fieldWave?.values && fieldWave.sourceControl === null ? "Открыть сохранённый проход Аниматрицы " : "Открыть сохранённый кадр ") + formatter.format(nearest.frame);
       button.setAttribute("aria-label",button.title);
     });
     track.addEventListener("pointerleave", () => { if (document.activeElement !== button) button.hidden = true; });
@@ -8087,7 +8357,14 @@
 
   function syncFrameSlider() {
     const wave = fieldWave?.values ? fieldWave : null;
-    const actualFrame = wave ? wave.pass : frame;
+    const selectedSource = wave?.sourceControl ?? null;
+    libraryMarkers = libraryEntries.flatMap(item => {
+      const state = item.scene?.animatrix;
+      if (!!state !== !!wave || state && (state.controlSource ?? null) !== selectedSource) return [];
+      const at = state ? selectedSource === null ? state.pass : state.sources?.[selectedSource]?.frame ?? state.sourceFrame : item.scene.frame;
+      return Number.isSafeInteger(at) && at >= 0 && at <= maxFrame ? [{id:item.libraryId, frame:at}] : [];
+    });
+    const actualFrame = wave ? wave.transportFrame : frame;
     const targetFrame = wave ? wave.target : seekTarget;
     if (!wave && frame > normalSliderMax) {
       const span = 2 * (isVertical() ? field.H : field.W) + 1;
@@ -8100,12 +8377,12 @@
     if (!wave && gifControlsDirty) syncGifControls();
     const expectedEnd = reportedCycle?.returned ?? 0;
     const savedEnd = libraryMarkers.reduce((end, item) => Math.max(end, item.frame), 0);
-    const end = wave ? Math.min(maxFrame, Math.max(128, Math.ceil((Math.max(actualFrame, targetFrame ?? 0) + 1) / 128) * 128))
+    const end = wave ? Math.min(maxFrame, Math.max(savedEnd, wave.sourceControl === null ? 128 : normalSliderMax, Math.ceil((Math.max(actualFrame, targetFrame ?? 0) + 1) / 128) * 128))
       : Math.max(savedEnd, cycle?.period ? cycle.start + cycle.period - 1
         : Math.max(normalSliderMax, expectedEnd <= maxFrame ? expectedEnd : 0));
     const limit = String(end);
     if (frameSlider.max !== limit) frameSlider.max = limit;
-    if (!wave) syncLibraryMarkers();
+    syncLibraryMarkers();
     const sliderValue = String(targetFrame ?? actualFrame);
     if (frameSlider.value !== sliderValue) frameSlider.value = sliderValue;
     const inlineValue = byId("romb-frame-inline-value");
@@ -8143,7 +8420,7 @@
       track.style.setProperty("--frame-actual", actual + "%");
       track.style.setProperty("--frame-pending-from", Math.min(actual, target) + "%");
       track.style.setProperty("--frame-pending-to", Math.max(actual, target) + "%");
-      const unit = wave ? "Проход " : "Кадр ";
+      const unit = wave && wave.sourceControl === null ? "Проход " : "Кадр ";
       frameSlider.setAttribute("aria-valuetext", unit + actualFrame + (targetFrame === null ? "" : ", намечен " + targetFrame));
     }
     if (wave) return end;
@@ -9453,9 +9730,9 @@
     return url;
   }
 
-  function captureShareScene() {
+  function captureShareScene(includeErasures = true) {
     const animatrix = pendingAnimatrix ?? fieldWave?.captureState();
-    return {
+    const scene = {
       version: legacyHorizontalEdges ? 1 : 2,
       settings: currentSettings(),
       frame: animatrix?.sourceFrame ?? frame,
@@ -9466,6 +9743,42 @@
       scrollTop: zen ? null : window.scrollY - fieldTopScrollSpace,
       phase: {factor: phaseFactor, page: Number(phasePage.value)}
     };
+    if (includeErasures && scene.animatrix && !scene.animatrix.erasures) {
+      const erasures = sequenceSearch?.captureManyErasures(scene);
+      if (erasures) scene.animatrix.erasures = erasures;
+    }
+    return scene;
+  }
+
+  function waveSearchContext() {
+    const animatrix = fieldWave?.captureReadyState();
+    if (!animatrix) return null;
+    const scene = {...captureShareScene(false), frame:animatrix.sourceFrame, lap:animatrix.sourceLap, animatrix};
+    const phases = halfPhaseMode() && (halfPhaseLayout === "free" || Math.max(2, samplePhaseFactor) === 2);
+    return {generation:fieldWave.revision, pass:fieldWave.pass, blocks:fieldWave.blocks, scene, ready:true, computing:fieldWave.computing,
+      phaseOrigins:phases ? fieldWave.blocks.map(block =>
+        [fieldColumns(block.source.W).origin & 1, fieldRowOrigin(block.source.H) & 1]) : undefined};
+  }
+
+  function invalidateWavePaint(context, index) {
+    const block = context?.blocks[index];
+    if (!block) return;
+    block.areaPainter = null;
+    patternMarks = patternPainter = statisticsState = null;
+    holeCountPainter?.clear();
+    for (const {painter} of emptyFills) painter?.clear();
+    invalidateContourRegions();
+    let first = block.values.length, last = -1;
+    for (let i = 0; i < block.values.length; i++) if (block.values[i] >= 0) {
+      first = Math.min(first, i); last = i;
+    }
+    block.firstCell = first;
+    block.firstRow = Math.floor(first / block.source.W);
+    block.endRow = Math.ceil((last + 1) / block.source.W);
+    if (block.apex) block.apex = block.apex.map(lane => ({...lane,
+      cells:new Set([...lane.cells].filter(cell => block.values[cell] === lane.bit)),
+      front:new Set([...lane.front].filter(cell => block.values[cell] === lane.bit))}));
+    redraw();
   }
 
   function captureMotionState() {
@@ -9561,15 +9874,26 @@
     }
     if (scene.animatrix !== undefined) {
       const wave = scene.animatrix;
-      const keys = ["algorithm", "mode", "sourceFrame", "sourceLap", "pass"];
+      const keys = ["algorithm", "mode", "sourceFrame", "sourceLap", "pass", "sources", "controlSource", "erasures"];
       if (!wave || typeof wave !== "object" || Array.isArray(wave) ||
           Object.keys(wave).some(key => !keys.includes(key)) ||
           wave.algorithm !== "codeWave" || !["mixed", "pure"].includes(wave.mode) ||
           !Number.isSafeInteger(wave.sourceFrame) || wave.sourceFrame < 0 || wave.sourceFrame > maxFrame || wave.sourceFrame !== scene.frame ||
           !Number.isSafeInteger(wave.sourceLap) || wave.sourceLap < 0 || wave.sourceLap !== scene.lap ||
-          !Number.isSafeInteger(wave.pass) || wave.pass < 0 || wave.pass > maxFrame) {
+          !Number.isSafeInteger(wave.pass) || wave.pass < 0 || wave.pass > maxFrame ||
+          (wave.sources !== undefined && (!Array.isArray(wave.sources) || wave.sources.length < 1 || wave.sources.length > 32 ||
+            wave.sources.some(source => !source || typeof source !== "object" || Array.isArray(source) ||
+              Object.keys(source).some(key => !["frame", "lap", "freePositions"].includes(key)) ||
+              !Number.isSafeInteger(source.frame) || source.frame < 0 || source.frame > maxFrame ||
+              !Number.isSafeInteger(source.lap) || source.lap < 0 ||
+              (source.freePositions != null && (!Array.isArray(source.freePositions) || source.freePositions.length !== 4 ||
+                source.freePositions.some(point => !Array.isArray(point) || point.length !== 2 ||
+                  point.some(value => !Number.isSafeInteger(value) || value < 0 || value > 8192))))))) ||
+          (wave.controlSource !== undefined && wave.controlSource !== null &&
+            (!Number.isSafeInteger(wave.controlSource) || wave.controlSource < 0 || wave.controlSource >= (wave.sources?.length ?? 1)))) {
         throw Error("В ссылке повреждены параметры Аниматрицы.");
       }
+      window.MayatnikRhombSequenceSearch?.validateWaveErasures(wave.erasures, wave);
     }
     scene.routes = scene.routes.map(entries => {
       if (!Array.isArray(entries) || entries.some(entry => !Array.isArray(entry) ||
@@ -9638,6 +9962,15 @@
 
   function validateLibraryFrame(metadata) {
     const scene = validateSharedScene({...metadata.scene, settings: {...metadata.scene?.settings}});
+    if (metadata.waveResults !== undefined) {
+      const results = metadata.waveResults;
+      if (!scene.animatrix || !Array.isArray(results) || results.length !== (scene.animatrix.sources?.length ?? 1) ||
+          results.some(result => !result || !Number.isSafeInteger(result.width) || result.width < 1 ||
+            !Number.isSafeInteger(result.height) || result.height < 1 || result.width * result.height > 192 * 1024 * 1024 ||
+            typeof result.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(result.sha256))) {
+        throw new Error("Повреждены сведения о результатах Аниматрицы.");
+      }
+    }
     // Older saved frames contain only the upper tiles; preserve their original dimensions.
     scene.settings.fractalRhombs ??= false;
     const {width, height, motion, sliderMax, referenceLength, source, hub} = metadata;
@@ -9689,29 +10022,46 @@
 
   async function captureLibraryFrame() {
     if (fieldResize || recording || liveRecorder?.active) throw new Error("Дождитесь завершения подготовки поля или записи.");
+    if (fieldWave?.busy || sequenceSearch?.blocksManyStep(waveSearchContext()))
+      throw new Error("Дождитесь готового результата Аниматрицы и завершения поиска во всех блоках.");
+    fieldWave?.pause();
     stop();
     resumeHubScene = false;
     redraw();
     const hub = hubScene ? await hubFrameLibraryRequest("capture") : null;
     if (fieldResize) throw new Error("Дождитесь подготовки поля.");
     const scene = captureShareScene();
+    const wave = fieldWave?.captureReadyState();
+    const waveRevision = fieldWave?.revision;
+    const waveResults = [];
+    async function digest(bytes) {
+      const hash = await crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(hash), value => value.toString(16).padStart(2, "0")).join("");
+    }
+    if (wave) for (const block of fieldWave.blocks) waveResults.push({width:block.source.W,height:block.source.H,
+      sha256:await digest(block.values)});
+    if (wave && (fieldWave.revision !== waveRevision || fieldWave.busy))
+      throw new Error("Аниматрица изменилась во время сохранения. Сохраните готовый результат ещё раз.");
     const {rows, buildMode, wrap, wrapY, reverseAtContact, bounceAtContact, bounceInsideAtContact, joinLeft, joinRight} = scene.settings;
     const source = hubScene ? "hub" : "rhomb";
     const overlays = hub ? [["triangle", "2M"], ["compare", "Треугъ"]]
       .filter(([id]) => hub.layers[id].enabled).map(([, label]) => label) : [];
     const extentLabel = (value, axis) => value === "fraction" ? fractionLabel(axis)
       : value === "unlimited" ? "∞" : axis === "x" ? widthPresetLabel(value) : value === "1.5" ? "1,5N" : value + "N−1";
-    const fieldLabel = selectedAssembly === "four" ? "Маятник · четыре ромба · N=" + rows + " · " + buildMode.toUpperCase() : [hubScene ? "Хаб" : "Ромбовый Маятник", "N=" + rows,
+    const fieldLabel = wave ? "Аниматрица · " + waveResults.length + " блоков · проход " + wave.pass + " · " + wave.mode + " · N=" + rows : selectedAssembly === "four" ? "Маятник · четыре ромба · N=" + rows + " · " + buildMode.toUpperCase() : [hubScene ? "Хаб" : "Ромбовый Маятник", "N=" + rows,
       "гор. " + extentLabel(width.value, "x"), "верт. " + extentLabel(heightFactor.value, "y"),
       buildMode.toUpperCase(), ...overlays].join(" · ");
     const comparison = hub?.compareSettings;
-    const fieldKey = JSON.stringify([selectedAssembly === "four" ? "four-rhombs-shared" : source, motionKey(), buildMode, wrap, wrapY, reverseAtContact, bounceAtContact, bounceInsideAtContact, joinLeft, joinRight,
+    const fieldKey = wave ? "animatrix:" + await digest(new TextEncoder().encode(JSON.stringify({settings:scene.settings,routes:scene.routes,animatrix:scene.animatrix,results:waveResults}))) : JSON.stringify([selectedAssembly === "four" ? "four-rhombs-shared" : source, motionKey(), buildMode, wrap, wrapY, reverseAtContact, bounceAtContact, bounceInsideAtContact, joinLeft, joinRight,
       hub?.length, hub?.layers, hub?.order, comparison?.mode, comparison?.fields, comparison?.mirror, comparison?.cycleMode]);
+    if (wave && (fieldWave.revision !== waveRevision || fieldWave.busy ||
+        JSON.stringify(sequenceSearch?.captureManyErasures(scene)) !== JSON.stringify(scene.animatrix.erasures)))
+      throw new Error("Аниматрица изменилась во время сохранения. Сохраните готовый результат ещё раз.");
     const reference = cycle?.reference?.bits;
     const savedCycle = cycle ? {period: cycle.period, reference: cycle.reference
       ? {column: cycle.reference.column, branches: cycle.reference.branches} : null} : null;
     return {
-      metadata: {source, fieldKey, fieldLabel, scene, hub, width: field.W, height: field.H, motion: captureMotionState(),
+      metadata: {source, fieldKey, fieldLabel, scene, hub, ...(wave ? {waveResults} : {}), width: field.W, height: field.H, motion: captureMotionState(),
         hubBackground: !fieldBoard.classList.contains("romb-field-without-background"),
         sliderMax: normalSliderMax, cycle: savedCycle, referenceLength: reference?.byteLength ?? 0},
       bits: field.val, reference
@@ -9729,6 +10079,16 @@
     }
     if (fieldResize || recording || liveRecorder?.active) throw new Error("Дождитесь завершения подготовки поля или записи.");
     if ((reference?.byteLength ?? 0) !== metadata.referenceLength) throw new Error("Файл кадра обрезан.");
+    if (fieldWave?.busy) throw new Error("Дождитесь готового результата Аниматрицы.");
+    const verify = Boolean(scene.animatrix && metadata.waveResults);
+    const previous = verify ? {scene:validateSharedScene(captureShareScene()), field:{W:field.W,H:field.H,val:field.val.slice()},
+      run:{...captureMotionState(),sliderMax:normalSliderMax,cycle:cycle ? {...cycle} : null}} : null;
+    async function settled() {
+      while (pendingAnimatrix || pending || seekTarget !== null || fieldWave?.busy)
+        await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+    libraryRestoring = verify;
+    try {
     stop();
     resumeHubScene = false;
     if (hubScene) {
@@ -9752,7 +10112,29 @@
       preparedField: {W:metadata.width, H:metadata.height, val:bits},
       savedRun: {...metadata.motion, sliderMax:metadata.sliderMax, cycle:savedCycle}
     });
+    if (verify) {
+      await settled();
+      const ready = fieldWave?.captureReadyState(), revision = fieldWave?.revision;
+      if (!ready || ready.pass !== scene.animatrix.pass || ready.mode !== scene.animatrix.mode ||
+          fieldWave.blocks.length !== metadata.waveResults.length) throw Error("Аниматрица не восстановлена полностью.");
+      for (let index = 0; index < metadata.waveResults.length; index++) {
+        const expected = metadata.waveResults[index], block = fieldWave.blocks[index];
+        const digest = await crypto.subtle.digest("SHA-256", block.values);
+        const sha256 = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2,"0")).join("");
+        if (block.source.W !== expected.width || block.source.H !== expected.height || sha256 !== expected.sha256 ||
+            fieldWave.revision !== revision || fieldWave.busy)
+          throw Error("Результат блока " + (index + 1) + " не совпал с сохранённым кадром.");
+      }
+    }
     save();
+    } catch (error) {
+      if (previous) {
+        restore(previous.scene.settings);
+        reset(previous.scene,{preparedField:previous.field,savedRun:previous.run});
+        await settled();
+      }
+      throw error;
+    } finally { libraryRestoring = false; redraw(); }
   }
 
   function loadShareScene() {
@@ -9823,7 +10205,7 @@
 
   function canShareScene() {
     return !sharingScene && !fieldResize && !pendingAnimatrix &&
-      (!fieldWave?.values || (!fieldWave.suspended && fieldWave.target === null));
+      (!fieldWave?.values || !fieldWave.busy);
   }
 
   function syncShareControls() {
@@ -9887,7 +10269,90 @@
     }
   }
 
+  function waveExportPixels(result, geometry, full = true, layout = null) {
+    const {width, height, x:originX, y:originY, scale} = geometry;
+    const output = new Uint32Array(width * height), samples = createFlatSamples(width, true);
+    const items = layout ? layout.map((item, index) => ({...item, block:result.blocks[index]}))
+      : waveFieldLayout(result.blocks, full).items;
+    for (const item of items) {
+      const {block, bounds} = item;
+      const top = Math.max(0, Math.floor(originY + item.top * scale));
+      const bottom = Math.min(height, Math.ceil(originY + (item.top + item.height) * scale));
+      if (bottom <= top) continue;
+      const pixels = output.subarray(top * width, bottom * width);
+      withWaveBlock(block, result.pass, () => {
+        renderRhombs = sourceRhombs();
+        const marks = livePatternMarks();
+        const x = originX + (item.left - bounds.left) * scale;
+        const y = originY + (item.top - bounds.top) * scale - top;
+        const raster = fieldRaster(x, y, scale, bounds);
+        paintFieldColors(raster, scale, width, bottom - top, marks, pixels, samples);
+        paintScopedStrobe(raster, raster.x, raster.y, scale, width, bottom - top, marks, pixels);
+        if (!(showContourFill && contourFillOnly) && (showBitDigits || showBitCenters) && scale >= digitMinScale) {
+          paintFieldBitMarks(raster, scale, {width, height:bottom - top,
+            focusMask:holeFocusMasks.get(pixels),
+            data:new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.byteLength)});
+        }
+      });
+    }
+    return new Uint8ClampedArray(output.buffer);
+  }
+
+  function renderWaveExport(result, {scale = 1, full = true, bounds:crop = null, layout = null} = {}) {
+    const bounds = crop ?? waveFieldLayout(result.blocks, full).bounds;
+    const left = Math.floor(bounds.left), top = Math.floor(bounds.top);
+    const width = Math.ceil((Math.ceil(bounds.right) - left) * scale);
+    const height = Math.ceil((Math.ceil(bounds.bottom) - top) * scale);
+    if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1 ||
+        width > 32768 || height > 32768 || width * height > 32 * 1024 * 1024) {
+      throw new RangeError("Все блоки не помещаются в холст экспорта до 32768 пикселей по стороне и 32 МиПкс.");
+    }
+    const target = document.createElement("canvas"); target.width = width; target.height = height;
+    const context = target.getContext("2d");
+    if (!context) throw new Error("Не удалось создать холст Аниматрицы.");
+    syncPalette(getComputedStyle(root));
+    const savedStrobe = strobeRendering, savedFocus = screenHoleFocus;
+    try {
+      // File frames use deterministic pass parity, never the wall-clock strobe.
+      strobeRendering = false; screenHoleFocus = null;
+      const data = waveExportPixels(result, {width, height, x:-left * scale, y:-top * scale, scale}, full, layout);
+      context.putImageData(new ImageData(data, width, height), 0, 0);
+    } finally { strobeRendering = savedStrobe; screenHoleFocus = savedFocus; }
+    return target;
+  }
+
+  async function saveWaveExport(kind, exact = null) {
+    if (waveExporter?.busy) { waveExporter.cancel(); return; }
+    const status = kind === "png" ? pngStatus : exact ? byId("romb-live-status") : gifStatus;
+    status.hidden = false;
+    if (!waveExporter) { status.textContent = "Модуль экспорта Аниматрицы недоступен."; return; }
+    if (kind !== "png" && !exact && gifFullCycle) {
+      status.textContent = "У Аниматрицы нет заданного полного цикла: выключите «Весь цикл» и выберите диапазон."; return;
+    }
+    const cancel = document.createElement("button"), progress = document.createElement("span");
+    cancel.type = "button"; cancel.className = "gz-hx"; cancel.dataset.waveCancel = "";
+    cancel.textContent = "■"; cancel.title = cancel.ariaLabel = "Отменить экспорт Аниматрицы";
+    cancel.addEventListener("click", () => waveExporter.cancel());
+    progress.textContent = "Подготовка всех блоков… "; status.replaceChildren(progress, cancel);
+    try {
+      const range = exact?.range ?? gifRange;
+      const result = await waveExporter[kind]({first:range[0], last:range[1], step:stepCount(),
+        fps:1000 / Math.max(kind === "gif" ? 10 : kind === "video" && !exact ? 1000 / 24 : 1, delay),
+        scale:1, lossless:exact?.lossless === true,
+        onProgress(value) { progress.textContent = `Аниматрица · ${value.complete ?? 0}/${value.total ?? "…"} · ${value.phase ?? "расчёт"} `; }});
+      const url = downloadFrameFile(result.blob, result.filename);
+      const description = new Blob([JSON.stringify(result.metadata, null, 2)], {type:"text/plain;charset=utf-8"});
+      const metadataUrl = downloadFrameFile(description, result.filename.replace(/\.[^.]+$/, "") + ".txt");
+      setTimeout(() => { URL.revokeObjectURL(url); URL.revokeObjectURL(metadataUrl); result.dispose?.(); }, 60000);
+      status.textContent = `Готово · ${result.width} × ${result.height} · ${result.frames} кадров · все ${fieldWave.blocks.length} блоков`;
+    } catch (error) {
+      status.textContent = error.name === "AbortError" ? "Экспорт отменён. Готовая сцена сохранена."
+        : "Экспорт не завершён · " + (error.message || String(error));
+    } finally { cancel.remove(); syncMirrors(); }
+  }
+
   async function saveFramePng(coin = false) {
+    if (!coin && fieldWave?.values) return saveWaveExport("png");
     if (pngButton.disabled) return;
     const status = coin ? byId("romb-coin-png-status") : pngStatus;
     status.hidden = false;
@@ -9941,6 +10406,54 @@
       else if (useLive) restoreCheckpoint(live.frame, {...live, bits: live.field.val, width: live.field.W, height: live.field.H});
       else initializeRun();
     });
+  }
+
+  // Collect real Pendulum frames in the same private run used by the exporter.
+  // Each checkpoint owns its bits and motion before the next frame advances.
+  function prepareWaveSources(positions, retainedBytes = 0) {
+    const budget = 192 * 1024 * 1024;
+    const ordered = positions.map((position, index) => ({...position, index})).sort((a, b) => a.frame - b.frame);
+    const captures = new Array(positions.length);
+    let bytes = retainedBytes, cursor = 0;
+    const job = {};
+    const estimateApex = waves => (waves ?? []).reduce((sum, wave) => sum + (wave.cells.size + wave.front.size) * 32, 0);
+    const checkBudget = extra => {
+      if (bytes + extra > budget) throw new RangeError("Для выбранных кадров нужно больше 192 МиБ. Уменьшите число кадров или размер поля.");
+    };
+    const buffers = showFrameDifference ? 4 : 3;
+    checkBudget(field.val.length * (buffers * positions.length + 1));
+    collectingWaveSource = true;
+    try { prepareGifRun(job, ordered[0].frame); }
+    finally { collectingWaveSource = false; }
+    return {
+      advance(deadline) {
+        collectingWaveSource = true;
+        try { withGifRun(job, () => {
+          while (cursor < ordered.length) {
+            const position = ordered[cursor];
+            if (frame < position.frame) {
+              // Match the exporter's replay, including recorded route changes;
+              // never advance the live transport or replace its checkpoints.
+              if (hasFieldAxisA && frame % 2 === 0) fieldAxisAOffset = measureFieldAxisAOffset();
+              advancePass();
+              sequenceSearch?.replayErasure(field, frame);
+              checkBudget(field.val.length);
+            } else {
+              sequenceSearch?.replayErasure(field, frame);
+              const apexBytes = estimateApex(apexWave);
+              checkBudget((buffers + 1) * field.val.length + 2 * apexBytes);
+              const captured = {...runState(), ...captureMotionState(),
+                field:{W:field.W, H:field.H, val:field.val.slice()}, apexWave, sourceLap:position.lap};
+              captures[position.index] = captured;
+              bytes += buffers * field.val.length + 2 * apexBytes;
+              cursor++;
+            }
+            if (performance.now() >= deadline) break;
+          }
+        }); } finally { collectingWaveSource = false; }
+        return cursor === ordered.length ? captures : null;
+      }
+    };
   }
 
   function videoGeometry(coin, area, assemblyOnly = "") {
@@ -10133,6 +10646,7 @@
   }
 
   function toggleRecording(coin = false, video = false, exact = null) {
+    if (!coin && fieldWave?.values) { saveWaveExport(video ? "video" : "gif", exact); return; }
     if (fieldResize) return;
     const status = exact ? byId("romb-live-status") : coin ? byId("romb-record-status-coin") : gifStatus;
     status.hidden = false;
@@ -10600,21 +11114,21 @@
     if (widthMinusOneButton) widthMinusOneButton.disabled = resizing;
     const loopButton = byId("romb-adjacent-loop");
     if (loopButton) {
-      loopButton.disabled = !!wave || resizing || noMotion;
-      loopButton.setAttribute("aria-pressed", String(!!adjacentLoop));
+      loopButton.disabled = wave ? wave.busy : resizing || noMotion;
+      loopButton.setAttribute("aria-pressed", String(wave ? wave.looping : !!adjacentLoop));
       loopButton.title = adjacentLoop ? "Остановить переключение соседних кадров" : "Туда-сюда: кадр +1, затем −1 по кругу";
       loopButton.setAttribute("aria-label", loopButton.title);
     }
     const manualButton = byId("romb-adjacent-manual");
-    if (manualButton) manualButton.disabled = !!wave || resizing || noMotion;
-    stepButton.disabled = wave ? wave.suspended || (wave.target ?? wave.pass) >= maxFrame : resizing || noMotion || (hubFour ? seekTarget ?? frame : frame) === maxFrame;
-    backButton.disabled = wave ? wave.suspended || (wave.target ?? wave.pass) === 0 : resizing || (seekTarget ?? frame) === 0;
+    if (manualButton) manualButton.disabled = wave ? wave.busy : resizing || noMotion;
+    stepButton.disabled = wave ? wave.busy || (wave.target ?? wave.transportFrame) >= maxFrame : resizing || noMotion || (hubFour ? seekTarget ?? frame : frame) === maxFrame;
+    backButton.disabled = wave ? wave.busy || (wave.target ?? wave.transportFrame) === 0 : resizing || (seekTarget ?? frame) === 0;
     const hubZen = document.documentElement.classList.contains("romb-hub-zen");
     for (const zone of root.querySelectorAll(".romb-frame-zone, .romb-brand-label")) {
       const blocked = zone.dataset.direction === "back" ? backButton.disabled : stepButton.disabled;
       zone.disabled = blocked || (hubZen && zone.classList.contains("romb-brand-label"));
     }
-    play.disabled = wave ? wave.suspended || (!moving && wave.pass >= maxFrame) : resizing || noMotion || (!moving && frame === (hubFour && playDirection < 0 ? 0 : maxFrame));
+    play.disabled = wave ? wave.suspended || (!moving && wave.transportFrame >= maxFrame) : resizing || noMotion || (!moving && frame === (hubFour && playDirection < 0 ? 0 : maxFrame));
     for (const button of fieldActionButtons) {
       const source = fieldActionSources[button.dataset.rombFieldAction];
       button.setAttribute("aria-disabled", String(source.disabled));
@@ -10623,7 +11137,7 @@
         button.setAttribute("aria-label", moving ? "Пауза" : "Пуск");
       }
     }
-    frameSlider.disabled = resizing || !!wave?.suspended;
+    frameSlider.disabled = resizing || !!wave?.busy;
     for (const [direction, button] of hubPlayButtons) {
       const active = playing && playDirection === direction;
       const glyph = active ? "Ⅱ" : direction < 0 ? "◀" : "▶";
@@ -10699,6 +11213,7 @@
       fieldWave.close();
       return false;
     }
+    sequenceSearch?.restoreManyErasures({...captureShareScene(), animatrix:state});
     const result = fieldWave.restore(state);
     if (typeof result === "string") {
       fieldWave.close();
@@ -10712,6 +11227,7 @@
     frameRequest = 0;
     restorePendingAnimatrix();
     if (fieldWave?.values && !fieldWave.suspended) {
+      updateStrobe(now);
       if (fieldWave.advance(now, delay, stepCount())) {
         syncTransport();
         dirty = true;
@@ -10720,7 +11236,7 @@
         dirty = false;
         paint();
       }
-      if (fieldWave.moving) schedule();
+      if (fieldWave.moving || strobeOnPause()) schedule();
       return;
     }
     updateStrobe(now);
@@ -12068,7 +12584,7 @@
     samplePhaseFactor = 0;
     const selected = selectedFieldScale(projectedBounds());
     view.scale = canCompareScale() ? Math.max(1, selected) : selected;
-    setFieldZoomMode(separateHalfPhases ? "fixed" : "plain");
+    setFieldZoomMode(separateHalfPhases && !fieldWave?.values ? "fixed" : "plain");
     save();
     zoomBy(0.5);
     redraw();
@@ -12372,6 +12888,9 @@
   frameDifferenceButton?.addEventListener("click", () => {
     if (!mainTab || frameDifferenceButton.disabled) return;
     showFrameDifference = !showFrameDifference;
+    if (fieldWave?.values) {
+      fieldWave.rebuild(); syncEdgeButtons(); save(); redraw(); return;
+    }
     if (showFrameDifference) {
       const target = seekTarget ?? frame;
       if (target > 0 && target !== differenceAnchor && !currentFrameDifference()) {
@@ -12538,6 +13057,7 @@
     insetArea: () => fullPhaseLayout() ? null : liveInsetBounds(),
     render(job) {
       syncPalette(getComputedStyle(root));
+      if (fieldWave?.values) return waveExportPixels({blocks:fieldWave.blocks, pass:fieldWave.pass}, job, false);
       job.assemblyOnly ??= isolatedAssembly();
       job.marks = selectedAssembly === "four" ? null : livePatternMarks();
       job.flatSamples ??= createFlatSamples(job.width, true);
@@ -12545,6 +13065,7 @@
       return exportFramePixels(job);
     },
     decorate(context, job) {
+      if (fieldWave?.values) return;
       if (rhombCopiesActive()) {
         paintRhombCopyGuides(context, job.x, job.y, job.scale);
         return;
@@ -12778,6 +13299,7 @@
     areaFillPalette.value=settings.areaFillPalette;
     patternPainter=patternMarks=null;areaFillPainter?.clear();colorKey=null;
     if (options.apexPaint && previousArea !== patternArea.value) refreshApexPaint();
+    else if (fieldWave?.values && options.largeAreaFill) fieldWave.rebuild();
     syncBitColors();applyPatternSettings();
   }
   colorPreset.addEventListener("change",()=>applyColorPreset(colorPreset.value));
@@ -12870,7 +13392,7 @@
   function refreshApexPaint() {
     if (fieldWave?.source) {
       replayApexAfterWave = true;
-      waveApex = seedWaveApex(fieldWave.source, fieldWave.firstCell);
+      fieldWave.rebuild();
     } else if (options.apexPaint) {
       replayApexPaint();
     } else {
@@ -12936,15 +13458,20 @@
   areaFillButton?.addEventListener("click", () => {
     options.largeAreaFill = !options.largeAreaFill;
     areaFillPainter?.clear();
+    if (fieldWave?.values) fieldWave.rebuild();
     byId("romb-area-fill-status").hidden = true;
     syncEdgeButtons(); save(); redraw();
   });
   areaFillMin?.addEventListener("change", () => {
     if (Number.isSafeInteger(areaFillMin.valueAsNumber) && areaFillMin.valueAsNumber >= 0) areaFillThreshold = areaFillMin.valueAsNumber;
     areaFillMin.value = areaFillThreshold;
+    if (fieldWave?.values && options.largeAreaFill) fieldWave.rebuild();
     syncEdgeButtons(); save(); redraw();
   });
-  areaFillPalette?.addEventListener("change", () => { syncEdgeButtons(); save(); redraw(); });
+  areaFillPalette?.addEventListener("change", () => {
+    if (fieldWave?.values && options.largeAreaFill) fieldWave.rebuild();
+    syncEdgeButtons(); save(); redraw();
+  });
   transitionLevelsInput?.addEventListener("change", () => {
     const value = transitionLevelsInput.valueAsNumber;
     if (Number.isFinite(value)) transitionLevels = clamp(Math.round(value), 0, maxFrame);
@@ -13098,6 +13625,35 @@
 
   if (!hubFour && !hubTriangleFeed && !assemblyFormat) sequenceSearch = window.MayatnikRhombSequenceSearch?.mount(root, {
     showJournal: draftTwo && mainTab,
+    waveContext: waveSearchContext,
+    pauseWave() { fieldWave?.pause(); },
+    goWave(hit) {
+      fieldWave?.restore({...hit.scene.animatrix, pass:hit.frame, controlSource:hit.block});
+    },
+    focusWave(index, cells, phase) {
+      fieldWave?.pause();
+      const item = waveFieldLayout().items[index];
+      if (!item || !cells.length) return;
+      const {source} = item.block, middle = cells[Math.floor(cells.length / 2)];
+      const c = middle % source.W + .5 - fieldColumns(source.W).origin;
+      const r = Math.floor(middle / source.W) + .5 - fieldRowOrigin(source.H);
+      if (phase && halfPhaseMode()) {
+        halfPhaseFocus = {column:c, row:r, index:phase[1] * 2 + phase[0]};
+        scrollToHalfPhases = true;
+        redraw(); return;
+      }
+      view.x = item.left - item.bounds.left + (options.square ? (c + r) * Math.SQRT1_2 : c);
+      view.y = item.top - item.bounds.top + (options.square ? (r - c) * Math.SQRT1_2 : r);
+      view.scale = limitPixelScale(Math.max(view.scale || 0, 4), view);
+      const bounds = projectedBounds();
+      if (layoutFieldHeight(bounds) !== null) {
+        const top = scrollY + fieldBoard.getBoundingClientRect().top;
+        window.scrollTo({top:Math.max(0, top + view.y * view.scale / (devicePixelRatio || 1) - innerHeight / 2), behavior:"instant"});
+      }
+      redraw();
+    },
+    erasureWaveChanged: invalidateWavePaint,
+    undoWaveErasures() { fieldWave?.rebuild(); },
     currentFrame: () => frame,
     phaseOrigin: () => field && halfPhaseMode() && !fieldWave?.values ? halfPhaseOrigin() : null,
     pause: stop,
@@ -13354,6 +13910,7 @@
     loopButton.className = "romb-transport-diamond";
     loopButton.innerHTML = '<span aria-hidden="true"></span>';
     loopButton.addEventListener("click", () => {
+      if (fieldWave?.values) return fieldWave.adjacent(true, 1);
       if (fieldResize) return;
       if (adjacentLoop) { stop(); announcePosition(); redraw(); return; }
       if (!canAdvanceFrames()) return;
@@ -13374,6 +13931,7 @@
     manualButton.setAttribute("aria-label", manualButton.title);
     manualButton.innerHTML = '<span aria-hidden="true"></span>';
     function stepAdjacent() {
+      if (fieldWave?.values) return fieldWave.adjacent(false, stepCount());
       if (fieldResize || !canAdvanceFrames() || deferStepForSearch(stepAdjacent)) return;
       resumeHubScene = false;
       rememberAdjacentFrame();
@@ -13959,7 +14517,7 @@
       let playBounds;
       updateBrandFramePresentation = (x, actualX = x) => {
         const wave = fieldWave?.values ? fieldWave : null;
-        const actual = wave ? wave.pass : frame, target = wave ? wave.target : seekTarget;
+        const actual = wave ? wave.transportFrame : frame, target = wave ? wave.target : seekTarget;
         const targetValue = formatter.format(target ?? actual), actualValue = formatter.format(actual);
         if (targetFrame.textContent !== targetValue) targetFrame.textContent = targetValue;
         if (actualFrame.textContent !== actualValue) actualFrame.textContent = actualValue;
@@ -14374,24 +14932,32 @@
   }
   if (draftTwo) {
     const frozen = new Set();
+    let returnCamera = null;
     const canvasLabel = canvas.getAttribute("aria-label");
     const frameSliderLabel = frameSlider.getAttribute("aria-label");
+    const plainZoomTitle = plainZoomButton.title;
+    byId("romb-wave-phase-factor").querySelector("select").addEventListener("change", event => {
+      samplePhaseFactor = Number(event.target.value);
+      phasePage.value = "1";
+      halfPhaseFocus = null;
+      save(); redraw();
+    });
     fieldWave = window.MayatnikRhombAnimatrix?.mount(root, {
       limit: maxFrame,
       position: () => ({frame, lap:cycle?.lap ?? 0}),
-      seekSource(destination) {
-        if (!fieldWave?.values || fieldWave.suspended || pending || fieldResize || recording || liveRecorder?.active) return;
-        const state = fieldWave.suspend();
-        const lap = cycle && destination >= cycle.start ? cycle.lap : 0;
-        seek(destination, lap, false, true);
-        pendingAnimatrix = {...state, sourceFrame:destination, sourceLap:lap};
-        redraw();
+      sourceLap: destination => cycle && destination >= cycle.start ? cycle.lap : 0,
+      prepareSources: prepareWaveSources,
+      canAdvance() { return !sequenceSearch?.blocksManyStep(waveSearchContext()); },
+      needsPrevious: () => showFrameDifference,
+      prepareStep(block, previous) {
+        if (block.areaPainter && options.largeAreaFill) block.areaPainter.inherit(previous.source, block.source, true);
       },
+      transportLabel(label) { frameSlider.setAttribute("aria-label", label); },
       capture() {
-        if (!field || fieldResize || pending || seekTarget !== null || recording || liveRecorder?.active) {
+        if (!field || fieldResize || pending || seekTarget !== null || recording || (liveRecorder?.active && !fieldWave?.values)) {
           return "Дождитесь завершения перехода, изменения поля или записи.";
         }
-        if (selectedAssembly || rhombCopiesActive() || view.gifCrop.enabled) {
+        if (selectedAssembly || rhombCopiesActive() || (view.gifCrop.enabled && !fieldWave?.values)) {
           return "Откройте рабочее поле без сборки, копий и рамки записи.";
         }
         stop();
@@ -14400,37 +14966,109 @@
         return field;
       },
       setActive(active) {
+        if (active && !returnCamera) returnCamera = {x:view.x, y:view.y, scale:view.scale, scroll:window.scrollY};
         root.toggleAttribute("data-romb-wave", active);
-        if (frameDifferenceButton) frameDifferenceButton.disabled = active || !!selectedAssembly;
+        if (frameDifferenceButton) frameDifferenceButton.disabled = !!selectedAssembly;
         canvas.setAttribute("aria-label", active ? "Битовое поле Аниматрицы" : canvasLabel);
         frameSlider.setAttribute("aria-label", active ? "Проход Аниматрицы" : frameSliderLabel);
+        plainZoomButton.title = active ? "Уменьшить все блоки Аниматрицы в общем масштабе" : plainZoomTitle;
+        plainZoomButton.setAttribute("aria-label", plainZoomButton.title);
         if (active) {
-          const controls = root.querySelectorAll('[data-romb-group]:not([data-romb-group="animatrix"], [data-romb-group="paint"], [data-romb-group="boundaries"])');
+          const controls = root.querySelectorAll('[data-romb-group]:not([data-romb-group="animatrix"], [data-romb-group="paint"], [data-romb-group="boundaries"], [data-romb-group="strobe"], [data-romb-group="view"], [data-romb-group="axis-search"], [data-romb-group="sequence-search"], [data-romb-group="frame-library"], [data-romb-group="export"], [data-romb-group="live-video"])');
           for (const control of controls) {
             if (control.inert) continue;
             control.inert = true;
             frozen.add(control);
           }
         } else {
+          sequenceSearch?.leaveMany();
+          wavePhaseObserver?.disconnect();
+          for (const card of wavePhaseCards) card.free?.clear();
+          wavePhaseCards = [];
+          byId("romb-wave-phase-list").replaceChildren();
           if (pendingAnimatrix) {
             pendingAnimatrix = null;
             stop();
           }
           for (const control of frozen) control.inert = false;
           frozen.clear();
-          waveApex = wavePaintSource = patternMarks = null;
+          wavePaintSource = patternMarks = null;
+          if (returnCamera) {
+            const camera = returnCamera;
+            returnCamera = null;
+            Object.assign(view, {x:camera.x, y:camera.y, scale:camera.scale});
+            requestAnimationFrame(() => {
+              if (!fieldWave?.values) window.scrollTo({top:camera.scroll, behavior:"instant"});
+            });
+          }
           if (replayApexAfterWave) {
             replayApexAfterWave = false;
             refreshApexPaint();
           }
         }
       },
-      paintStep(source, firstCell, rewound) {
-        if (rewound) waveApex = seedWaveApex(source, firstCell, !replayApexAfterWave);
-        else if (waveApex) waveApex = waveApex.map(wave => advanceApexWave(wave, source));
+      paintStep(block, rewound, pass) {
+        if (rewound) {
+          const live = apexWave;
+          try {
+            apexWave = block.run.apexWave;
+            block.apex = seedWaveApex(block.source, block.firstCell, !replayApexAfterWave);
+          } finally { apexWave = live; }
+        } else if (block.apex) block.apex = block.apex.map(wave => advanceApexWave(wave, block.source));
+        if (rewound) block.areaPainter = null;
       },
-      refresh() { syncTransport(); redraw(); }
+      afterComputedPass({blocks, pass, scene:animatrix}) {
+        const scene = {...captureShareScene(false), frame:animatrix.sourceFrame, lap:animatrix.sourceLap, animatrix};
+        const context = {blocks, pass, scene};
+        for (let index = 0; index < blocks.length; index++) sequenceSearch?.replayManyErasure(context, index);
+        // History-sensitive colors observe every computed pass, even offscreen.
+        if (options.largeAreaFill) for (const block of blocks) withWaveBlock(block, pass, largeAreaInk);
+      },
+      refresh() { syncTransport(); syncFrameSlider(); redraw(); }
     });
+    const exportLocks = new Map();
+    waveExporter = window.MayatnikRhombWaveExport?.create({
+      capture() {
+        if (!fieldWave?.values || fieldWave.busy || fieldWave.partial || liveRecorder?.active) {
+          throw new Error("Дождитесь готового результата и завершения живой записи.");
+        }
+        if (sequenceSearch?.blocksManyStep(waveSearchContext())) {
+          throw new Error("Дождитесь проверки и очистки всех блоков поиском, затем повторите экспорт.");
+        }
+        const animatrix = fieldWave.captureReadyState(), captured = captureShareScene();
+        if (captured.animatrix?.erasures) animatrix.erasures = captured.animatrix.erasures;
+        const scene = {...captured, frame:animatrix.sourceFrame, lap:animatrix.sourceLap, animatrix};
+        const bounds = view.gifCrop.enabled ? {...gifCropArea(view, canvas)} : null;
+        const layout = bounds ? waveFieldLayout().items.map(({block, ...item}) => item) : null;
+        return {scene, bounds, layout, mode:animatrix.controlSource === null ? "pass" : "source", sourceIndex:animatrix.controlSource,
+          position:fieldWave.transportFrame, pass:fieldWave.pass, delay, step:stepCount(), playback:fieldWave.playbackState()};
+      },
+      pause() { fieldWave.pause(); },
+      lock(active) {
+        if (active) {
+          for (const node of root.querySelectorAll('[data-romb-group], #romb-wave-phase-list, #romb-free-phases, #romb-field')) {
+            if (node.querySelector('[data-wave-cancel]')) {
+              for (const control of node.querySelectorAll('button:not([data-wave-cancel]), input, select, summary')) {
+                exportLocks.set(control, control.inert); control.inert = true;
+              }
+            } else { exportLocks.set(node, node.inert); node.inert = true; }
+          }
+        } else {
+          for (const [node, inert] of exportLocks) node.inert = inert;
+          exportLocks.clear();
+        }
+        fieldWave.lockExport(active);
+      },
+      restore(snapshot) { fieldWave.restorePlayback(snapshot.playback); },
+      current(snapshot) { return {blocks:fieldWave.blocks, pass:fieldWave.pass, positions:snapshot.scene.animatrix.sources}; },
+      createRun(snapshot) { return fieldWave.createExportRun(snapshot); },
+      render:renderWaveExport
+    });
+    window.addEventListener("keydown", event => {
+      if (!waveExporter?.busy || event.target.closest?.('[data-wave-cancel]')) return;
+      if (event.key === "Escape") waveExporter.cancel();
+      event.preventDefault(); event.stopImmediatePropagation();
+    }, true);
   } else if (mainTab) {
     const draftLink = byId("romb-draft-two-link");
     draftLink?.addEventListener("click", () => {
@@ -14470,8 +15108,7 @@
       saveButton: byId("romb-frame-library-save"), loadButton: byId("romb-frame-library-load"),
       capture: captureLibraryFrame, validate: validateLibraryFrame, restore: openLibraryFrame,
       onChange: metadata => {
-        libraryMarkers = metadata.filter(item => item.source === (hubScene ? "hub" : "rhomb"))
-          .map(item => ({id:item.libraryId, frame:item.scene.frame})).filter(item => item.frame <= maxFrame);
+        libraryEntries = metadata.filter(item => item.source === (hubScene ? "hub" : "rhomb"));
         libraryMarkerKey = "";
         syncFrameSlider();
       }

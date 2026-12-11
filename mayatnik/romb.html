@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.332</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.333</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -29,11 +29,11 @@
   <script defer src="mayatnik-video-render.js?v=078"></script>
   <script defer src="mayatnik-lossless-video.js?v=001"></script>
   <script defer src="mayatnik-cell-area.js?v=658"></script>
-  <script defer src="mayatnik-rhomb-area-fill.js?v=012"></script>
+  <script defer src="mayatnik-rhomb-area-fill.js?v=013"></script>
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=023"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=024"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=012"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
@@ -43,7 +43,7 @@
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
-  <script defer src="mayatnik-rhomb-frame-library.js?v=003"></script>
+  <script defer src="mayatnik-rhomb-frame-library.js?v=004"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=004"></script>
   <script defer src="mayatnik-rhomb-video-presets.js?v=008"></script>
@@ -53,9 +53,10 @@
   <script defer src="mayatnik-animatrix-excel-shapes.js?v=976"></script>
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
-  <script defer src="mayatnik-rhomb-animatrix.js?v=005"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=397"></script>
+  <script defer src="mayatnik-rhomb-animatrix.js?v=006"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=002"></script>
+  <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=398"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -87,14 +88,22 @@
     :is(#romb-reflected-lower-inverse, #romb-middle-row-duplicate, #romb-middle-row-solid)[hidden],
     #romb-wave-close[hidden], #romb-wave-share[hidden], #romb-wave-status[hidden] { display:none; }
     #romb-wave-controls { display:grid; gap:2px; }
-    #romb-wave-source-controls { display:grid; grid-template-columns:28px minmax(0,1fr) 28px; gap:0; padding:0; }
-    #romb-wave-source-controls > .gz-half { width:100%; min-width:0; margin:0; }
-    #romb-wave-source-controls > label { text-align:center; }
-    #romb-wave-source-controls > button { padding:0; }
-    #romb-wave-source-controls > label::before { background:var(--gz-bg); }
-    #romb-wave-source-frame { width:100%; min-width:0; border:0; padding:0; background:transparent; color:inherit; text-align:center; font:inherit; appearance:textfield; }
-    #romb-wave-source-frame::-webkit-inner-spin-button { appearance:none; }
+    #romb-wave-source-controls, #romb-wave-sources { display:grid; gap:2px; }
+    .romb-wave-source-row { display:grid!important; grid-template-columns:24px 20px minmax(0,1fr) 20px; gap:0; padding:0!important; }
+    .romb-wave-source-row > .gz-half { width:100%; min-width:0; margin:0; }
+    .romb-wave-source-row > label { text-align:center; }
+    .romb-wave-source-row > button { padding:0; }
+    .romb-wave-source-row > label::before { background:var(--gz-bg); }
+    .romb-wave-source-row input, #romb-wave-count { width:100%; min-width:0; border:0; padding:0; background:transparent; color:inherit; text-align:center; font:inherit; appearance:textfield; }
+    .romb-wave-source-row input::-webkit-inner-spin-button, #romb-wave-count::-webkit-inner-spin-button { appearance:none; }
+    .romb-wave-count { display:grid!important; grid-template-columns:28px 1fr; }
+    .romb-wave-source-control[aria-pressed="true"] { --gz-line:#64c8ff; box-shadow:inset 0 0 0 2px #64c8ff; }
     #romb-wave-source-controls[hidden] { display:none!important; }
+    #romb-wave-phase-list[hidden], #romb-wave-phase-factor[hidden] { display:none!important; }
+    .romb-wave-phase-cells { display:grid; justify-content:safe center; gap:4px; }
+    .romb-wave-phase-cells figure { margin:0; }
+    .romb-wave-phase-cells canvas { display:block; max-width:none; image-rendering:pixelated; }
+    #romb-wave-phase-factor select { width:100%; background:transparent; color:inherit; border:0; font:inherit; }
     #romb-wave-status { margin:2px 0; overflow-wrap:anywhere; font-size:12px; }
     .romb-draft-two #rhomb-pendulum { padding-block:0; }
     .romb-draft-two #romb-board {
@@ -179,7 +188,7 @@
     .romb-draft-two .romb-sequence-findings-head h2 { margin:0; font-size:15px; }
     .romb-draft-two #romb-sequence-summary { margin:0; font-size:11px; color:var(--muted); }
     .romb-draft-two #romb-sequence-list {
-      display:grid; grid-template-columns:5ch max-content minmax(max-content,1fr); gap:0 4px;
+      display:grid; grid-template-columns:var(--gz-w) max-content minmax(max-content,1fr); gap:2px;
       max-height:max(64px,calc(100dvh - 125px)); overflow:auto; scrollbar-width:thin;
       font:11px/1.25 Consolas,monospace; font-variant-numeric:tabular-nums;
     }
@@ -192,11 +201,11 @@
     .romb-draft-two #romb-sequence-list code { font:inherit; overflow-wrap:normal; }
     .romb-sequence-hit-variant { color:#ffae70; }
     .romb-draft-two #rhomb-pendulum #romb-sequence-list .romb-sequence-hit > button {
-      --gz-n:5px; width:100%; min-width:0; height:16px; padding:0 2px;
+      width:var(--gz-w); min-width:var(--gz-w); height:var(--gz-h); padding:0 13px;
       justify-content:center; font:inherit;
     }
     .romb-draft-two #rhomb-pendulum #romb-sequence-close {
-      flex:none; width:auto; height:20px; padding-inline:9px; margin-inline-start:auto;
+      flex:none; width:var(--gz-w); height:var(--gz-h); padding-inline:13px; margin-inline-start:auto;
     }
     #romb-sequence-error, #romb-sequence-status-error { color:#ffb6a1; }
     #romb-sequence-status {
@@ -2431,14 +2440,14 @@
     .romb-control-group :is(.gz-hx,.gz-half,.gz-nm,.gz-ic,.zgh-head,.zgh-title,input,select,summary,label) { font-size:11px!important; font-weight:400!important; font-synthesis:none; }
     .romb-sequence-read-modes > [hidden] { display:none!important; }
     .romb-draft-two .gz-hx.gz-pair.romb-sequence-read-modes {
-      display:grid; grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));
+      display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
       width:var(--gz-w); padding:0; clip-path:none; background:transparent!important;
     }
     .romb-draft-two .romb-sequence-read-modes::before { content:none; }
-    .romb-draft-two .romb-sequence-read-modes.gz-split > .gz-half {
+    .romb-draft-two #romb-sequence-controls .romb-sequence-read-modes.gz-split > .gz-half {
       --read-edge-left:-4px; --read-edge-right:-4px; --read-inset:1px; --read-stroke:var(--line);
       --read-shape:polygon(9px 0,100% 0,calc(100% - 8px) 100%,1px 100%);
-      position:relative; isolation:isolate; width:100%; margin:0; padding:0; clip-path:none; background:transparent!important;
+      position:relative; isolation:isolate; width:100%; min-width:0; margin:0; padding:0; clip-path:none; background:transparent!important;
     }
     .romb-draft-two .romb-sequence-read-modes > .gz-half:first-child {
       --read-edge-left:0px;
@@ -2452,15 +2461,26 @@
       content:""; position:absolute; inset:0 var(--read-edge-right) 0 var(--read-edge-left);
       z-index:-2; background:var(--read-stroke); clip-path:var(--read-shape); pointer-events:none;
     }
-    .romb-draft-two .romb-sequence-read-modes.gz-split > .gz-half::before {
+    .romb-draft-two #romb-sequence-controls .romb-sequence-read-modes.gz-split > .gz-half::before {
       inset:var(--read-inset) calc(var(--read-inset) + var(--read-edge-right))
-        var(--read-inset) calc(var(--read-inset) + var(--read-edge-left));
+        var(--read-inset) calc(var(--read-inset) + var(--read-edge-left))!important;
       clip-path:var(--read-shape); pointer-events:none;
     }
-    .romb-draft-two .romb-sequence-read-modes > .gz-half:is(:hover,:focus-visible,[aria-pressed="true"]) { --read-stroke:var(--cyan); }
-    .romb-draft-two .romb-sequence-read-modes > .gz-half[aria-pressed="true"] { --read-inset:2px; }
+    .romb-draft-two .romb-sequence-read-modes > .gz-half[aria-pressed="false"]:enabled:not([aria-disabled="true"]):is(:hover,:focus-visible) { --read-stroke:linear-gradient(transparent 2px,var(--cyan) 2px,var(--cyan) calc(100% - 2px),transparent calc(100% - 2px)); }
+    .romb-draft-two .romb-sequence-read-modes > .gz-half[aria-pressed="true"] { --read-inset:2px; --read-stroke:var(--cyan); }
+    .romb-draft-two .romb-sequence-read-modes > .gz-half[aria-pressed]:enabled:not([aria-disabled="true"]):active { --read-inset:3px; --read-stroke:var(--cyan); }
+    .romb-draft-two .romb-sequence-read-modes > .gz-half[data-pointer-off][aria-pressed="false"]:not(:focus-visible):is(:hover,:active) { --read-inset:1px; --read-stroke:var(--line); }
     .romb-draft-two .romb-sequence-read-modes > .gz-half[aria-disabled="true"] { cursor:default; }
-    .romb-draft-two .romb-sequence-read-modes [data-sequence-option="unmasked"] .gz-nm { font-size:9px!important; }
+    #romb-sequence-controls { gap:2px; }
+    :is(#romb-sequence-controls,.romb-sequence-dialog) :is(button,summary).gz-hx,
+    #romb-sequence-controls > .gz-pair { width:var(--gz-w); min-width:var(--gz-w); height:var(--gz-h); flex-shrink:0; }
+    :is(#romb-sequence-controls,.romb-sequence-dialog) :is(button,summary) { user-select:none; text-shadow:none!important; }
+    #romb-sequence-controls .gz-half { min-width:0; }
+    #romb-sequence-controls .gz-half > .gz-nm {
+      flex:0 1 auto; min-width:0; max-width:100%; margin:0; transform:none;
+      white-space:nowrap; overflow:hidden; text-overflow:clip; pointer-events:none;
+    }
+    #romb-sequence-controls .romb-sequence-read-modes .gz-nm { max-width:calc(100% - 12px); }
     /* A toggle is the actual button, never its mixed pair or colour input. */
     :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) button:is(.gz-hx,.gz-half)[aria-pressed="false"] {
       background:var(--line)!important;
@@ -2513,7 +2533,7 @@
       <a href="../issledovanie/Zerkalius-issledovanie.html">Исследования</a>
     </nav>
     <header>
-      <h1>Ромбовый Маятник <small>черновик v0.332</small></h1>
+      <h1>Ромбовый Маятник <small>черновик v0.333</small></h1>
       <p class="lead">При N = 512 ромб расширяется до 256 бит на 256-й строке и сужается до одной клетки в 511-й. Самый широкий ряд не повторяется. Каждый проход сдвигает весь ромб и продолжает рисунок.</p>
     </header>
     <template id="romb-draft-name-template">
@@ -2865,23 +2885,24 @@
         <button type="button" class="gz-hx" id="romb-sequence-source" title="Начальная последовательность или свой список двоичных строк"><span class="gz-ic" aria-hidden="true">≡</span><span class="gz-nm">Список</span></button>
         <button type="button" class="gz-hx" data-sequence-option="skipFirstBit" aria-pressed="true" aria-label="Искать без первого бита" title="Искать без первого бита каждой строки списка. Повторное нажатие включает поиск по всей строке"><span class="gz-nm">Безъ 1-го бита</span></button>
         <div class="gz-hx gz-pair gz-split" role="group" aria-label="Инверсия и реверс поиска">
-          <button type="button" class="gz-half gz-h0" data-sequence-option="inverse" aria-pressed="false" title="Искать также инверсию строки: 0 ↔ 1"><span class="gz-nm">Инверс</span></button>
-          <button type="button" class="gz-half gz-h1" data-sequence-option="reverse" aria-pressed="false" title="Искать также строку задом наперёд"><span class="gz-nm">Реверс</span></button>
+          <button type="button" class="gz-half gz-h0" data-sequence-option="inverse" aria-pressed="false" aria-label="Инверсия строки: 0 ↔ 1" title="Искать также инверсию строки: 0 ↔ 1"><span class="gz-nm">0↔1</span></button>
+          <button type="button" class="gz-half gz-h1" data-sequence-option="reverse" aria-pressed="false" aria-label="Реверс строки" title="Искать также строку задом наперёд"><span class="gz-nm">Реверс</span></button>
         </div>
         <button type="button" class="gz-hx" data-sequence-option="half" aria-pressed="false" title="Полуинверсия с теми же вариантами среднего бита, что в обычном Маятнике"><span class="gz-nm">Полуинверс</span></button>
         <button type="button" class="gz-hx" data-sequence-option="rowReverseMask" aria-pressed="false" title="Различия строки с её реверсом подходят к любому биту; пустая клетка совпадением не считается"><span class="gz-nm">Пустоты реверса</span></button>
         <div class="gz-hx gz-pair gz-split romb-step-pair romb-sequence-read-modes" role="group" aria-label="Режимы чтения битов поля">
-          <button type="button" class="gz-half" data-sequence-option="unmasked" aria-pressed="true" aria-label="Без масок: обычный поиск" title="Обычный поиск читает все биты выбранной линии. Должен быть включён хотя бы один режим." hidden><span class="gz-nm">Без масок</span></button>
-          <button type="button" class="gz-half gz-h0" data-sequence-option="mask01" aria-pressed="false" aria-label="Маска 01: читать вторые позиции поля" title="Маска 01: читать позиции 2, 4, 6… в линии поля и искать в них целые паттерны. Без 1-го бита отдельно изменяет только искомую строку. Можно включить обе маски"><span class="gz-nm">Маск01</span></button>
+          <button type="button" class="gz-half" data-sequence-option="unmasked" aria-pressed="true" aria-label="Без масок: обычный поиск" title="Без масок: читать все биты выбранной линии. Должен быть включён хотя бы один режим." hidden><span class="gz-nm">Без</span></button>
+          <button type="button" class="gz-half gz-h0" data-sequence-option="mask01" aria-pressed="false" aria-label="Маска 01: читать вторые позиции поля" title="Маска 01: читать позиции 2, 4, 6… в линии поля и искать в них целые паттерны. Без 1-го бита отдельно изменяет только искомую строку. Можно включить обе маски"><span class="gz-nm">01</span></button>
           <button type="button" class="gz-half gz-h1" data-sequence-option="mask10" aria-pressed="false" aria-label="Маска 10: читать первые позиции поля" title="Маска 10: читать позиции 1, 3, 5… в линии поля и искать целые паттерны. При двух масках проверяются обе фазы"><span class="gz-nm">10</span></button>
         </div>
         <button type="button" class="gz-hx" data-sequence-option="skipSpaces" aria-pressed="false" title="Пропускать пустые клетки внутри одной прямой линии, без соединения разных линий и краёв"><span class="gz-nm">Без пробелов</span></button>
         <button type="button" class="gz-hx" data-sequence-option="dense" aria-pressed="false" title="Читать соседние клетки рядов и столбцов. Выключено — две шахматные решётки с шагом через клетку, как в обычном Маятнике; диагонали всегда идут по соседним диагональным клеткам"><span class="gz-nm">Соседние клетки</span></button>
-        <button type="button" class="gz-hx" data-sequence-option="everyFrame" aria-pressed="false" title="Завершать поиск по текущему кадру перед следующим шагом"><span class="gz-nm">Каждый кадр</span></button>
+        <button type="button" class="gz-hx" data-sequence-option="everyFrame" aria-pressed="false" title="Завершать поиск по готовому кадру перед следующим шагом. В Аниматрице проверяются все N блоков готового результата; скрытые промежуточные проходы при перемотке не проверяются"><span class="gz-nm">Каждый кадр</span></button>
         <button type="button" class="gz-hx" id="romb-sequence-again" title="Начать новый заход с текущего кадра и снова искать все строки"><span class="gz-ic" aria-hidden="true">↻</span><span class="gz-nm">Заново</span></button>
         <button type="button" class="gz-hx" id="romb-sequence-findings" disabled title="Открыть найденные строки, их длины, направление и координаты"><span class="gz-ic" aria-hidden="true">≡</span><span class="gz-nm">Находки</span></button>
         <button type="button" class="gz-hx" id="romb-sequence-erase" aria-pressed="false" hidden title="Стирать первое совпадение по одной строке списка за кадр, сверху вниз. Если совпадения нет, продолжить поиск этой строки в следующем кадре"><span class="gz-ic" aria-hidden="true">⌫</span><span class="gz-nm">Стереть</span></button>
         <div class="progress" id="romb-sequence-status">
+          <div id="romb-sequence-scope" hidden></div>
           <div class="romb-sequence-status-row"><span>Кадр</span><span id="romb-sequence-status-frame">—</span></div>
           <div class="romb-sequence-status-row"><span id="romb-sequence-status-state">Выключен</span><span id="romb-sequence-status-percent">—</span></div>
           <div class="romb-sequence-status-row" role="status"><span id="romb-sequence-status-count-label">Найдено</span><span id="romb-sequence-status-count">—</span></div>
@@ -2913,14 +2934,13 @@
       <div class="romb-control-group" data-romb-group="animatrix" role="group" aria-label="Аниматрица">
         <div class="romb-group-title" data-icon="▦">Аниматрица</div>
         <button type="button" class="gz-hx" data-romb-animatrix="mixed" aria-haspopup="dialog" aria-controls="romb-animatrix-dialog"
-          aria-label="Аниматрица с нулями" title="Открыть исходное поле Code с нулями и увидеть разгон до цикла"><span class="gz-nm">С нулями</span></button>
+          aria-label="Аниматрица с нулями" title="Открыть исходное поле Code с нулями и увидеть разгон до цикла"><span class="gz-ic" aria-hidden="true">▦</span></button>
         <div id="romb-wave-controls">
           <button type="button" class="gz-hx" data-romb-wave-start="mixed" aria-pressed="false" aria-controls="romb-field"
-            aria-label="Аниматрица на текущем поле с нулями" title="Применять волну Code к текущему полю с сохранением исходных нулей"><span class="gz-nm">С нулями</span></button>
-          <div class="gz-hx gz-pair gz-split romb-step-pair" id="romb-wave-source-controls" role="group" aria-label="Кадр источника Аниматрицы" hidden>
-            <button type="button" class="gz-half gz-h0" id="romb-wave-source-back" title="Предыдущий кадр Маятника при том же проходе Аниматрицы" aria-label="Предыдущий кадр источника">−</button>
-            <label class="gz-half" title="Кадр Маятника, к которому применяется выбранный проход Аниматрицы"><input type="number" id="romb-wave-source-frame" min="0" step="1" value="0" aria-label="Кадр источника Аниматрицы"></label>
-            <button type="button" class="gz-half gz-h1" id="romb-wave-source-next" title="Следующий кадр Маятника при том же проходе Аниматрицы" aria-label="Следующий кадр источника">+</button>
+            aria-label="Аниматрица на текущем поле с нулями" title="Применять волну Code к текущему полю с сохранением исходных нулей"><span class="gz-ic" aria-hidden="true">▦</span></button>
+          <label class="gz-hx romb-wave-count" title="Число независимых исходных кадров: от 1 до 32; общий бюджет снимков 192 МиБ"><span aria-hidden="true">N</span><input type="number" id="romb-wave-count" min="1" max="32" step="1" value="5" aria-label="Число исходных кадров Аниматрицы"></label>
+          <div id="romb-wave-source-controls" role="group" aria-label="Начальные кадры независимых блоков Аниматрицы" hidden>
+            <div id="romb-wave-sources"></div>
           </div>
           <button type="button" class="gz-hx" id="romb-wave-share" title="Скопировать и скачать ссылку на кадр источника, режим и текущий проход Аниматрицы" aria-label="Ссылка на текущую Аниматрицу" hidden><span class="gz-ic" aria-hidden="true">↗</span><span class="gz-nm">Ссылка</span></button>
           <input type="url" class="romb-share-url" id="romb-wave-share-url" aria-label="Ссылка на текущую Аниматрицу" readonly hidden>
@@ -3823,6 +3843,9 @@
             </button>
             <label id="romb-phase-pages" hidden>Стр. <input id="romb-phase-page" type="number" min="1" step="1" value="1"></label>
           </header>
+          <label class="gz-hx" id="romb-wave-phase-factor" hidden title="Точная выборка каждого k-го бита для всех блоков"><select aria-label="Уменьшение фаз Аниматрицы"><option value="2">1/2</option><option value="4">1/4</option><option value="8">1/8</option><option value="16">1/16</option><option value="32">1/32</option><option value="64">1/64</option></select></label>
+          <p id="romb-wave-phase-source" hidden></p>
+          <div id="romb-wave-phase-list" hidden></div>
           <div class="romb-phase-list" id="romb-phase-list"></div>
           <div id="romb-free-phases" hidden>
             <div class="romb-free-phase-controls" role="group" aria-label="Выбор фазы для перемещения">

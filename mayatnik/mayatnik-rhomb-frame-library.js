@@ -1,4 +1,4 @@
-/* Shared by the standalone Rhomb and its same-origin Hub iframe. No engine state lives here. */
+/* Shared by the standalone Rhomb and its same-origin Hub iframe, v0.004. No engine state lives here. */
 (function () {
   'use strict';
   const MAGIC = [90, 69, 82, 75, 70, 82, 77, 0]; // ZERKFRM\0
@@ -168,6 +168,7 @@
 
   function filename(metadata) {
     const name = metadata.fieldLabel.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 80);
+    if (metadata.scene.animatrix) return `${name}-pass-${metadata.scene.animatrix.pass}.zerkframe`;
     return `${name}-frame-${metadata.scene.frame}-lap-${metadata.scene.lap}.zerkframe`;
   }
 
@@ -177,7 +178,8 @@
     const onOff = value => value ? 'да' : 'нет';
     const settings = scene.settings;
     const lines = [
-      `Кадр ${scene.frame} · ${width} × ${height}${scene.lap ? ' · круг ' + scene.lap : ''}`,
+      scene.animatrix ? `Аниматрица · ${scene.animatrix.sources?.length || 1} блоков · проход ${scene.animatrix.pass} · ${scene.animatrix.mode}\nИсходные кадры: ${(scene.animatrix.sources || [{frame:scene.frame}]).map(source=>source.frame).join(', ')}` :
+        `Кадр ${scene.frame} · ${width} × ${height}${scene.lap ? ' · круг ' + scene.lap : ''}`,
       `Ход по горизонтали — ${mode[settings.horizontalMotion]}; по вертикали — ${mode[settings.verticalMotion]}`,
       `Замыкание краёв по горизонтали — ${onOff(settings.wrap)}; по вертикали — ${onOff(settings.wrapY)}`,
       `Построение — ${settings.buildMode.toUpperCase()} · шаг ${settings.step}`
@@ -294,13 +296,14 @@
           groups.set(key, group);
         }
         const full = `${m.fieldLabel}, кадр ${m.scene.frame}, круг ${m.scene.lap}, ${m.width} × ${m.height}. ${record.name}`;
-        const row = button(String(m.scene.frame), full, '▦');
+        const row = button(m.scene.animatrix ? 'Проход ' + m.scene.animatrix.pass : String(m.scene.frame), full, '▦');
         row.classList.add('rhomb-library__row');
         row.setAttribute('aria-pressed', 'false');
         row.addEventListener('click', () => select(record, row));
         const caption = document.createElement('span');
         caption.className = 'rhomb-library__caption';
-        caption.textContent = `${m.width} × ${m.height}${m.scene.lap ? ' · круг ' + m.scene.lap : ''} · ${record.name}`;
+        caption.textContent = m.scene.animatrix ? `${m.scene.animatrix.sources?.length || 1} блоков · ${record.name}` :
+          `${m.width} × ${m.height}${m.scene.lap ? ' · круг ' + m.scene.lap : ''} · ${record.name}`;
         const entry = document.createElement('div');
         entry.className = 'rhomb-library__entry';
         const remove = button('', `Удалить кадр ${m.scene.frame} из библиотеки`, '×');

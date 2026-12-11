@@ -1,4 +1,4 @@
-/* Sequence search for the Rhomb Pendulum, v0.023. */
+/* Sequence search for the Rhomb Pendulum and Animatrix blocks, v0.024. */
 (() => {
   "use strict";
 
@@ -105,6 +105,26 @@
     return rows;
   }
 
+  function validateWaveErasures(saved, state) {
+    if(saved===undefined)return;
+    let cells=0;
+    if(!saved || saved.version!==1 || typeof saved.active!=='boolean' || !Array.isArray(saved.events) || saved.events.length>131072 ||
+      !Array.isArray(saved.next) || saved.next.length>(state.sources?.length||1) ||
+      saved.next.some(value=>!Number.isSafeInteger(value)||value<0||value>4096) ||
+      saved.events.some(event=>!event || !Number.isSafeInteger(event.pass)||event.pass<0||event.pass>state.pass ||
+        !Number.isSafeInteger(event.block)||event.block<0||event.block>=(state.sources?.length||1) ||
+        !Number.isSafeInteger(event.width)||event.width<1||!Number.isSafeInteger(event.height)||event.height<1||
+        !Number.isSafeInteger(event.width*event.height)||event.width*event.height>1073676289 ||
+        !Number.isSafeInteger(event.i)||event.i<0||event.i>=4096 || !Array.isArray(event.cells)||
+        (cells+=event.cells.length)>1000000 || event.cells.some(cell=>!Number.isSafeInteger(cell)||cell<0||cell>=event.width*event.height)))
+      throw Error('Повреждён или слишком велик журнал очистки Аниматрицы.');
+    if(saved.source!==undefined) {
+      if(!Array.isArray(saved.source))throw Error('Повреждён журнал исходников Аниматрицы.');
+      validateWaveErasures({version:1,active:false,next:[],events:saved.source},
+        {pass:Math.max(state.sourceFrame,...(state.sources||[]).map(source=>source.frame)),sources:[{}]});
+    }
+  }
+
   function mount(root, host) {
     const byId = id => root.querySelector("#romb-sequence-" + id);
     const group = byId("controls"), toggle = byId("toggle"), mode = byId("mode");
@@ -112,7 +132,7 @@
     const againTitle = again.title;
     const statusFrame = byId("status-frame"), statusState = byId("status-state");
     const statusPercent = byId("status-percent"), statusCount = byId("status-count"), statusError = byId("status-error");
-    const statusCountLabel = byId("status-count-label");
+    const statusCountLabel = byId("status-count-label"), scopeLabel = byId("scope");
     const findings = byId("findings"), list = byId("list"), summary = byId("summary"), dialog = byId("dialog");
     const journal = host.showJournal ? byId("journal") : null;
     const journalList = journal && byId("journal-list");
@@ -134,17 +154,98 @@
     root.append(dialog, editor);
     let settings = {...defaults}, owner = null, frame = -1, lap = 0, moving = false, phaseSearch = false;
     let worker = null, timer = 0, revision = 0, active = false, attempted = "", failure = "";
-    const found = new Map(), hitsByFrame = new Map(), checked = new Set();
-    const erasures = new Map();
+    let found = new Map(), hitsByFrame = new Map(), checked = new Set();
+    let erasures = new Map();
     let eraseRun = null;
     const matched = new Set(), selected = new Set();
+    const matchedMany = new Map(), selectedMany = new Map();
+    let manyValues = new WeakMap();
     let chosen = null, focusPending = false, searchableCount = 0, awaitingPaint = false;
     let journalSource;
-    const frameKey = (at, round) => round + "/" + at;
+    let many = null, singleProfile = null, manyProfile = null;
+    let pendingWaveHit = null;
+    const datasetIds = new Map();
+    let nextDatasetId = 1;
+    const frameKey = (at, round) => many ? "wave/" + many.generation + "/" + at : round + "/" + at;
     const rows = () => settings.rows || ZZ_INITIAL_ROWS;
     const searching = () => settings.enabled || eraseRun !== null;
-    const progressText = () => (eraseRun ? "Очищено " : "Найдено ") + found.size + " из " + searchableCount + " за заход";
+    const foundCount = () => many ? [...found.values()].filter(hit => hit.dataset === many.dataset).length : found.size;
+    const progressText = () => (eraseRun ? "Очищено " : "Найдено ") + foundCount() + " из " + searchableCount + " за заход";
     const searchState = () => eraseRun ? "Строка " + (eraseRun.next + 1) : "Поиск";
+    const pauseHost = () => many ? host.pauseWave?.() : host.pause();
+    const rowCount = () => rows().filter(word => word.length - (settings.skipFirstBit ? 1 : 0) >= 1).length;
+    const hitKey = (index, block = 0) => many ? many.dataset + "/" + block + "/" + index : index;
+    const eraseKey = (at, block = 0, dataset = many?.dataset) => dataset === undefined ? at : dataset + "/" + at + "/" + block;
+
+    function profile() {
+      return {settings,owner,frame,lap,moving,phaseSearch,found,hitsByFrame,checked,erasures,eraseRun,chosen,searchableCount};
+    }
+
+    function useProfile(saved) {
+      ({settings,owner,frame,lap,moving,phaseSearch,found,hitsByFrame,checked,erasures,eraseRun,chosen,searchableCount} = saved);
+      matched.clear(); selected.clear(); focusPending = false;
+      journalSource = null;
+      resetJournal(rows()); list.replaceChildren();
+      for (const hit of found.values()) appendHit(hit);
+      refreshMarks(); setSummary(progressText()); sync();
+    }
+
+    function emptyProfile() {
+      return {settings:{...settings,rows:settings.rows?.slice() || null},owner:null,frame:-1,lap:0,moving:false,
+        phaseSearch:false,found:new Map(),hitsByFrame:new Map(),checked:new Set(),erasures:new Map(),eraseRun:null,
+        chosen:null,searchableCount:rowCount()};
+    }
+
+    function datasetOf(context) {
+      const scene = context.scene || {};
+      const state = scene.animatrix || scene;
+      const physical = ['rows','factor','heightFactor','widthFraction','heightFraction','widthSubtractOne',
+        'horizontalMotion','verticalMotion','halves','jointRoute','buildMode','wrap','wrapY','joinLeft','joinRight',
+        'reverseAtContact','bounceAtContact','bounceInsideAtContact','counterStep','triangleOnly','triangleSide',
+        'singleMiddleRow','lowerPairXor','reflectedLowerInverse','middleRowMode','zeroBottomTip','alternateXor',
+        'vertexRoute','vertexAntistep','vertexBothSides','fractalUpper','fractalLower','fractalRhombs','fractalLevel',
+        'fractalDownMode','fractalLowerRate','fractalMirrorMode','fractalMirrorRule'];
+      const sources=(state.sources || context.blocks?.map(block=>({frame:block.run?.frame,lap:0})) || [])
+        .map(({frame,lap})=>({frame,lap}));
+      const signature = JSON.stringify({version:scene.version,settings:Object.fromEntries(physical.map(key=>[key,scene.settings?.[key]])),
+        routes:scene.routes?.map(route=>route instanceof Map?[...route]:route),mode:state.mode,sources});
+      if (!datasetIds.has(signature)) datasetIds.set(signature,nextDatasetId++);
+      return datasetIds.get(signature);
+    }
+
+    function useMany(context, isMoving = false) {
+      if (!context?.blocks?.length || context.ready === false) return false;
+      const dataset=datasetOf(context);
+      if (!many) {
+        invalidate(); singleProfile = profile();
+        many = {dataset,generation:context.generation,phaseOrigins:context.phaseOrigins,blocks:[]};
+        useProfile(manyProfile || emptyProfile());
+      }
+      const changedPhases=JSON.stringify(many.phaseOrigins)!==JSON.stringify(context.phaseOrigins);
+      const changedDataset=many.dataset!==dataset;
+      const same = !changedPhases && !changedDataset && many.generation === context.generation && frame === context.pass &&
+        many.blocks.length === context.blocks.length && many.blocks.every((block,index) =>
+          block.source === context.blocks[index].source && many.valueRefs[index] === context.blocks[index].source.val);
+      if (!same) {
+        invalidate();
+        many = {...context,dataset,scene:JSON.parse(JSON.stringify(context.scene || {})),
+          blocks:context.blocks.slice(),valueRefs:context.blocks.map(block=>block.source.val)};
+        manyValues=new WeakMap(many.blocks.map((block,index)=>[block.source,many.valueRefs[index]]));
+        owner = many.blocks[0].source; frame = context.pass; lap = 0; phaseSearch = Boolean(context.phaseOrigins?.some(Boolean));
+        if(changedDataset && eraseRun) {eraseRun.nextByBlock=[];eraseRun.next=0;eraseRun.through=frame-1;}
+        searchableCount = (eraseRun ? rows().length : rowCount()) * many.blocks.length;
+        if(changedPhases)restart(frame);
+        refreshMarks();
+      }
+      moving = isMoving;
+      return true;
+    }
+
+    function leaveMany() {
+      if (!many) return;
+      invalidate(); manyProfile = profile(); many = null;
+      useProfile(singleProfile); singleProfile = null;
+    }
 
     function setText(node, value) {
       if (node.textContent !== value) node.textContent = value;
@@ -158,7 +259,8 @@
     function resetJournal(sourceRows) {
       if (!journalRows) return;
       if (journalSource === sourceRows) {
-        for (const index of found.keys()) {
+        for (const hit of found.values()) {
+          const index = hit.i;
           const entry = journalRows.rows[index];
           const [, word, frameCell, method, mask] = entry.cells;
           word.textContent = sourceRows[index];
@@ -190,18 +292,23 @@
     }
 
     function showStatus(state, atFrame = -1, percent = null, message = "") {
+      if(scopeLabel) {
+        scopeLabel.hidden=!many;
+        if(many)setText(scopeLabel,phaseSearch ? "Все " + many.blocks.length + " блоков · фазы 1/2" :
+          "Все " + many.blocks.length + " полей целиком; масштаб — только вид");
+      }
       setText(statusFrame, atFrame < 0 ? "—" : String(atFrame));
       setText(statusState, state);
       setText(statusPercent, percent === null ? "—" : percent + "%");
       setText(statusCountLabel, eraseRun ? "Очищено" : "Найдено");
-      setText(statusCount, searching() ? found.size + "/" + searchableCount : "—");
+      setText(statusCount, searching() ? foundCount() + "/" + searchableCount : "—");
       setText(statusError, message);
       statusError.hidden = !message;
       showJournalProgress();
     }
 
     function showComplete(atFrame) {
-      showStatus(found.size === searchableCount ? "Готово" : searchState(), atFrame, 100);
+      showStatus(foundCount() === searchableCount ? "Готово" : searchState(), atFrame, 100);
     }
 
     function isLastReadingMode(key) {
@@ -236,10 +343,11 @@
       invalidate();
       const sourceRows = rows();
       if (eraseRun) eraseRun = {through: from - 1, next: 0};
-      searchableCount = eraseRun ? sourceRows.length : sourceRows.filter(word => word.length - (settings.skipFirstBit ? 1 : 0) >= 1).length;
+      searchableCount = (eraseRun ? sourceRows.length : rowCount()) * (many?.blocks.length || 1);
       resetJournal(sourceRows);
       found.clear(); hitsByFrame.clear(); checked.clear();
       matched.clear(); selected.clear(); chosen = null; focusPending = false;
+      matchedMany.clear(); selectedMany.clear();
       list.replaceChildren();
       setSummary("Находок нет");
       sync();
@@ -255,7 +363,7 @@
       if (!journal) { change(newRun); return; }
       if (!eraseRun) {
         settings.enabled = true;
-        if (!settings.everyFrame) host.pause();
+        if (!settings.everyFrame) pauseHost();
       }
       change();
     }
@@ -267,19 +375,21 @@
     }
 
     function currentCells(hit) {
-      return cellsInField(hit, owner);
+      return cellsInField(hit, many ? many.blocks[hit.block]?.source || owner : owner);
     }
 
     function replayErasure(source, atFrame) {
-      const hit = erasures.get(atFrame);
+      // Native Pendulum replay is independent of the active Animatrix journal.
+      const hit = (many ? singleProfile.erasures : erasures).get(atFrame);
       if (!hit) return;
       for (const cell of cellsInField(hit, source)) source.val[cell] = -1;
     }
 
     function discardErasuresAfter(atFrame) {
-      if (!erasures.size) return;
-      for (const at of erasures.keys()) if (at > atFrame) erasures.delete(at);
-      if (!erasures.size) host.clearErasureOrigin();
+      const history = many ? singleProfile.erasures : erasures;
+      if (!history.size) return;
+      for (const at of history.keys()) if (at > atFrame) history.delete(at);
+      if (!history.size) host.clearErasureOrigin();
     }
 
     function needsErasure(atFrame) {
@@ -289,9 +399,19 @@
     function refreshMarks() {
       matched.clear();
       selected.clear();
-      for (const hit of hitsByFrame.get(frameKey(frame, lap)) || []) {
-        for (const cell of currentCells(hit)) matched.add(cell);
-        if (hit === chosen) for (const cell of currentCells(hit)) selected.add(cell);
+      matchedMany.clear(); selectedMany.clear();
+      const hits = hitsByFrame.get(frameKey(frame, lap)) || [];
+      for (const hit of hits) {
+        if (many) {
+          const source = many.blocks[hit.block]?.source;
+          if (!source) continue;
+          if (!matchedMany.has(source)) matchedMany.set(source,new Set());
+          for (const cell of currentCells(hit)) matchedMany.get(source).add(cell);
+          if (hit === chosen) selectedMany.set(source,new Set(currentCells(hit)));
+        } else {
+          for (const cell of currentCells(hit)) matched.add(cell);
+          if (hit === chosen) for (const cell of currentCells(hit)) selected.add(cell);
+        }
       }
     }
 
@@ -307,7 +427,7 @@
         const word = line.replace(/\s/g, "");
         const span = document.createElement("span");
         if (word) {
-          if (found.has(index) && word === rows()[index]) span.className = "romb-sequence-found-source";
+          if ((many ? [...found.values()].some(hit=>hit.dataset===many.dataset && hit.i===index) : found.has(index)) && word === rows()[index]) span.className = "romb-sequence-found-source";
           index++;
         }
         span.textContent = line + "\n";
@@ -322,7 +442,8 @@
       button.type = "button"; button.className = "gz-hx";
       button.setAttribute("aria-pressed", "false");
       const phase = hit.phase ? "(" + hit.phase.join(",") + ")" : "";
-      const at = "Кадр " + hit.frame + (hit.lap ? ", круг " + (hit.lap + 1) : "") + (phase ? " · Фаза " + phase : "");
+      const at = hit.wave ? "Блок " + (hit.block + 1) + " · исходник " + hit.sourceFrame + " · проход " + hit.frame :
+        "Кадр " + hit.frame + (hit.lap ? ", круг " + (hit.lap + 1) : "") + (phase ? " · Фаза " + phase : "");
       const flags = hit.variantFlags ?? {};
       const mask = hit.positionMask ?? flags.positionMask;
       const methods = [flags.inverse && "Инверс", flags.reverse && "Реверс", flags.half && "Полуинверсия"].filter(Boolean);
@@ -337,7 +458,8 @@
         focusPending = true;
         for (const other of list.querySelectorAll("button")) other.setAttribute("aria-pressed", String(other === button));
         if (dialog.open) dialog.close();
-        host.go(hit.frame, hit.lap);
+        if (hit.wave) {pendingWaveHit=hit;host.goWave?.(hit);}
+        else host.go(hit.frame, hit.lap);
       }
       button.addEventListener("click", goToHit);
       if (draftTwo) {
@@ -375,7 +497,7 @@
           goToHit();
         });
         word.replaceChildren(link);
-        frameCell.textContent = phase ? hit.frame + " " + phase : hit.frame;
+        frameCell.textContent = hit.wave ? "Блок " + (hit.block + 1) + " · " + hit.frame : phase ? hit.frame + " " + phase : hit.frame;
         method.textContent = methods.join(" · ") || "Прямой";
         maskCell.textContent = [mask, flags.rowReverseMask && "Реверса"].filter(Boolean).join(" · ");
         entry.setAttribute("data-found", "");
@@ -414,6 +536,11 @@
     }
 
     function syncTarget(atFrame = host.currentFrame()) {
+      if(many) {
+        const context=host.waveContext?.();
+        if(context)useMany(context,moving);
+        return;
+      }
       const phases = Boolean(host.phaseOrigin?.());
       if (phases !== phaseSearch) {
         phaseSearch = phases;
@@ -435,8 +562,115 @@
       return eraseRun !== null || (settings.enabled && settings.everyFrame);
     }
 
+    function startMany() {
+      const context = many, token = revision, run = eraseRun;
+      if (!context || !searching() || active || host.waveContext?.()?.computing || (moving && !waitsForFrames())) return;
+      const key = frameKey(frame,0), at = frame;
+      attempted = key; active = true;
+      const results = [], additions = new Map(), pendingErasures = [];
+      const resultScene={...context.scene,settings:{...context.scene.settings,
+        sequenceSearch:{...settings,rows:settings.rows?.slice() || null}}};
+      let blockIndex = 0;
+      const nextByBlock = run ? (run.nextByBlock || []).slice() : null;
+      const valid = () => {
+        const live=host.waveContext?.();
+        return token === revision && context === many && context.pass === at &&
+          context.blocks.every((block,index) => block.source.val === context.valueRefs[index]) &&
+          (!live || (live.generation===context.generation && live.pass===at &&
+            live.blocks.every((block,index)=>block.source===context.blocks[index]?.source && block.source.val===context.valueRefs[index])));
+      };
+      showStatus(searchState(),at,0);
+      function complete() {
+        if (!valid()) return;
+        worker?.terminate(); worker = null; active = false;
+        for (const [itemKey,hit] of additions) {found.set(itemKey,hit);appendHit(hit);}
+        for (const {index,hit,cells} of pendingErasures) {
+          const source=context.blocks[index].source;
+          for(const cell of cells)source.val[cell]=-1;
+          const where=eraseKey(at,index),history=erasures.get(where)||[];
+          history.push(hit);erasures.set(where,history);
+          host.erasureWaveChanged?.(context,index,cells);
+        }
+        checked.add(key); hitsByFrame.set(key,results);
+        if (run) { run.nextByBlock=nextByBlock;run.through=at;run.next=Math.min(...context.blocks.map((_,index)=>nextByBlock[index]||0)); }
+        refreshMarks();
+        if (editor.open) highlightSource();
+        setSummary(progressText()); showComplete(at); sync();
+        host.change(false);
+      }
+      function fail(message) {
+        if (!valid()) return;
+        worker?.terminate(); worker=null; active=false;
+        failure="Поиск не завершён: " + message;
+        showStatus("Ошибка",at,null,failure);
+        if (waitsForFrames()) pauseHost();
+      }
+      function next() {
+        if (!valid()) return;
+        if (blockIndex === context.blocks.length) { complete(); return; }
+        const index=blockIndex++, block=context.blocks[index], source=block.source;
+        let onlyRow=run ? nextByBlock[index] || 0 : undefined;
+        if(run) {
+          while(found.has(hitKey(onlyRow,index)))onlyRow++;
+          nextByBlock[index]=onlyRow;
+        }
+        if (run && onlyRow>=rows().length) { next(); return; }
+        if (run && erasures.has(eraseKey(at,index))) { next(); return; }
+        const skip=run?[]:[...found.values()].filter(hit=>hit.dataset===context.dataset && hit.block===index).map(hit=>hit.i);
+        if (!run && skip.length>=rowCount()) { next(); return; }
+        let payload;
+        try {
+          payload={width:source.W,height:source.H,values:source.val.slice(),settings:{...settings},skip,
+            includeUnmasked:draftTwo && settings.unmasked,onlyRow,phaseOrigin:context.phaseOrigins?.[index]};
+        } catch(error) { fail(error.message || String(error)); return; }
+        const receive=data=>{
+          if (!valid() || source!==context.blocks[index].source || source.val!==context.valueRefs[index]) return;
+          if (data.progress) {
+            if(data.progress.phase==='search') {
+              const fraction=data.progress.done/Math.max(1,data.progress.total);
+              setText(statusPercent,Math.min(99,Math.floor(100*(index+fraction)/context.blocks.length))+'%');
+              showJournalProgress();
+            }
+            return;
+          }
+          worker?.terminate(); worker=null;
+          if(data.error) { fail(data.error); return; }
+          for(const item of data.result.found) {
+            const itemKey=hitKey(item.i,index);
+            const earlier=additions.get(itemKey)||found.get(itemKey);
+            if(earlier && (!item.phase || earlier.generation!==context.generation || earlier.frame!==at))continue;
+            const hit={...item,wave:true,block:index,dataset:context.dataset,generation:context.generation,
+              sourceFrame:block.run?.frame ?? context.scene.animatrix?.sources?.[index]?.frame ?? 0,
+              frame:at,lap:0,width:source.W,height:source.H,scene:resultScene,erased:Boolean(run)};
+            results.push(hit);
+            if(earlier)continue;
+            additions.set(itemKey,hit);
+            if(run) {
+              const cells=cellsInField(hit,source);
+              pendingErasures.push({index,hit,cells});
+              nextByBlock[index]=onlyRow+1;
+              break;
+            }
+          }
+          next();
+        };
+        try {
+          if(workerUrl.protocol==='file:') {
+            loadLocalScripts().then(()=>{if(valid())receive({result:search(payload)});}).catch(error=>fail(error.message || String(error)));
+          } else {
+            worker=new Worker(workerUrl);
+            worker.onmessage=({data})=>receive(data);
+            worker.onerror=event=>fail(event.message || 'не удалось запустить фоновый поиск');
+            worker.postMessage(payload,[payload.values.buffer]);
+          }
+        } catch(error) { fail(error.message || String(error)); }
+      }
+      next();
+    }
+
     function start() {
       timer = 0;
+      if (many) { startMany(); return; }
       if (!searching() || !owner || active || (moving && !waitsForFrames()) || (eraseRun && !needsErasure(frame))) return;
       const run = eraseRun;
       const atFrame = frame, atLap = lap, token = revision;
@@ -489,11 +723,11 @@
       if (!searching() || !owner) { showStatus("Выключен"); return; }
       if (active || timer) return;
       if (!searchableCount) { showStatus("Нет строк", frame); return; }
-      if (found.size === searchableCount) return;
+      if (foundCount() === searchableCount) return;
       if (moving && !waitsForFrames()) { showStatus("На паузе", frame); return; }
       const key = frameKey(frame, lap);
       if (checked.has(key)) { showComplete(frame); return; }
-      if (eraseRun && !needsErasure(frame)) { showStatus(searchState(), frame); return; }
+      if (!many && eraseRun && !needsErasure(frame)) { showStatus(searchState(), frame); return; }
       if (attempted === key) {
         if (failure) showStatus("Ошибка", frame, null, failure);
         return;
@@ -513,14 +747,15 @@
     toggle.addEventListener("click", () => {
       const wasErasing = eraseRun !== null;
       eraseRun = null;
-      if (wasErasing) host.erasureModeChanged();
+      if (wasErasing && !many) host.erasureModeChanged();
       settings.enabled = wasErasing || !settings.enabled;
-      if (settings.enabled) host.pause();
+      if (settings.enabled) pauseHost();
       change();
     });
     eraseButton?.addEventListener("click", () => {
+      if(many)pauseHost();
       eraseRun = eraseRun ? null : {through: -1, next: 0};
-      host.erasureModeChanged();
+      if (!many) host.erasureModeChanged();
       restart();
       host.change(false);
     });
@@ -532,14 +767,17 @@
       changeSearchSetting(key !== "everyFrame");
     });
     again.addEventListener("click", () => {
-      host.pause();
+      pauseHost();
       if (eraseRun || erasures.size) {
         const erased = erasures.size > 0;
         eraseRun = null;
         erasures.clear();
         restart();
-        if (erased) host.undoErasures();
-        host.erasureModeChanged();
+        if (erased) {
+          if (many) host.undoWaveErasures?.(many);
+          else host.undoErasures();
+        }
+        if (!many) host.erasureModeChanged();
         host.change(false);
         return;
       }
@@ -547,13 +785,13 @@
       change();
     });
     findings.addEventListener("click", () => {
-      host.pause();
+      pauseHost();
       host.change(false);
       dialog.showModal();
     });
     byId("close").addEventListener("click", () => dialog.close());
     byId("source").addEventListener("click", () => {
-      host.pause(); host.change(false); error.textContent = "";
+      pauseHost(); host.change(false); error.textContent = "";
       text.value = rows().join("\n");
       editor.showModal();
       highlightSource();
@@ -571,10 +809,13 @@
     return {
       capture: () => ({...settings, rows: settings.rows?.slice() || null}),
       restore(saved) {
+        // Full scene restoration precedes the engine reset/close. Bind its
+        // search settings to the native profile so close cannot restore stale ones.
+        leaveMany();
         eraseRun = null;
         erasures.clear();
-        host.clearErasureOrigin();
-        phaseSearch = Boolean(host.phaseOrigin?.());
+        if (!many) host.clearErasureOrigin();
+        phaseSearch = many ? Boolean(many.phaseOrigins?.some(Boolean)) : Boolean(host.phaseOrigin?.());
         settings = {...defaults};
         if (saved && typeof saved === "object") {
           for (const key of Object.keys(defaults)) {
@@ -587,9 +828,83 @@
         restart();
       },
       waitsForFrames,
-      altersField: () => eraseRun !== null || erasures.size > 0,
-      resetErasures(from = 1) { erasures.clear(); host.clearErasureOrigin(); restart(from); },
+      altersField: () => many ? singleProfile.eraseRun !== null || singleProfile.erasures.size > 0 : eraseRun !== null || erasures.size > 0,
+      resetErasures(from = 1) { leaveMany(); erasures.clear(); host.clearErasureOrigin(); restart(from); },
       discardErasuresAfter, replayErasure, blocksEraseStep,
+      updateMany(context, isMoving = false) {
+        if (!useMany(context,isMoving)) return;
+        const pendingState=pendingWaveHit?.scene?.animatrix, currentState=many.scene.animatrix;
+        if(pendingWaveHit && pendingWaveHit.frame===frame && pendingState?.mode===currentState?.mode &&
+          JSON.stringify(pendingState?.sources)===JSON.stringify(currentState?.sources)) {
+          chosen={...pendingWaveHit,dataset:many.dataset};focusPending=true;pendingWaveHit=null;
+        }
+        if (focusPending && !moving && chosen?.wave && chosen.dataset === many.dataset && chosen.frame === frame) {
+          const source=many.blocks[chosen.block]?.source;
+          if (source) {
+            const cells=currentCells(chosen);
+            if (chosen.erased || cells.map(cell=>source.val[cell]).join('') === chosen.text) {
+              if(!matchedMany.has(source))matchedMany.set(source,new Set());
+              for(const cell of cells)matchedMany.get(source).add(cell);
+              selectedMany.set(source,new Set(cells));
+              focusPending=false;
+              host.focusWave?.(chosen.block,cells,chosen.phase);
+            }
+          }
+        }
+        queue();
+      },
+      blocksManyStep(context) {
+        if (!useMany(context,false) || !waitsForFrames()) return false;
+        if (foundCount()===searchableCount || checked.has(frameKey(frame,0))) return false;
+        if (failure) return true;
+        queue();return true;
+      },
+      replayManyErasure(context, blockIndex) {
+        const history=many?erasures:manyProfile?.erasures;
+        if(!history?.size || !context?.blocks?.[blockIndex])return false;
+        const dataset=datasetOf(context), hits=history.get(eraseKey(context.pass,blockIndex,dataset));
+        if(!hits?.length)return false;
+        const source=context.blocks[blockIndex].source,cells=[];
+        for(const hit of hits) for(const cell of cellsInField(hit,source)) {source.val[cell]=-1;cells.push(cell);}
+        host.erasureWaveChanged?.(context,blockIndex,cells);
+        return true;
+      },
+      captureManyErasures(scene) {
+        const saved=many?profile():manyProfile;
+        if(!scene.animatrix)return;
+        const dataset=datasetOf({scene}),events=[];
+        for(const entries of saved?.erasures.values()||[])for(const hit of entries) {
+          if(hit.dataset!==dataset || hit.frame>scene.animatrix.pass)continue;
+          events.push({pass:hit.frame,block:hit.block,width:hit.width,height:hit.height,i:hit.i,cells:cellsOf(hit)});
+        }
+        const source=[],native=many?singleProfile.erasures:erasures;
+        const lastSource=Math.max(scene.animatrix.sourceFrame,...(scene.animatrix.sources||[]).map(item=>item.frame));
+        for(const [pass,hit] of native)if(pass<=lastSource)
+          source.push({pass,block:0,width:hit.width,height:hit.height,i:hit.i,cells:cellsOf(hit)});
+        if(!events.length && !source.length && !saved?.eraseRun)return;
+        const result={version:1,active:!!saved?.eraseRun,next:(saved?.eraseRun?.nextByBlock||[]).slice(),events,source};
+        validateWaveErasures(result,scene.animatrix);
+        return result;
+      },
+      restoreManyErasures(scene) {
+        const state=scene.animatrix,saved=state?.erasures;
+        validateWaveErasures(saved,state);
+        leaveMany();
+        manyProfile=emptyProfile();
+        manyProfile.settings={...settings,rows:settings.rows?.slice()||null};
+        if(!saved)return;
+        for(const event of saved.source||[])erasures.set(event.pass,
+          {frame:event.pass,width:event.width,height:event.height,i:event.i,cells:event.cells.slice()});
+        const dataset=datasetOf({scene});
+        for(const event of saved.events) {
+          const hit={wave:true,erased:true,dataset,block:event.block,frame:event.pass,width:event.width,height:event.height,
+            i:event.i,cells:event.cells.slice()};
+          const key=eraseKey(event.pass,event.block,dataset),entries=manyProfile.erasures.get(key)||[];
+          entries.push(hit);manyProfile.erasures.set(key,entries);
+        }
+        if(saved.active)manyProfile.eraseRun={through:state.pass,next:saved.next.length?Math.min(...saved.next):0,nextByBlock:saved.next.slice()};
+      },
+      leaveMany,
       blocksStep(source, atFrame, atLap) {
         if (!waitsForFrames()) return false;
         useFrame(source, atFrame, atLap);
@@ -601,6 +916,7 @@
         return true;
       },
       update(source, atFrame, isMoving, atLap) {
+        leaveMany();
         useFrame(source, atFrame, atLap);
         awaitingPaint = false;
         moving = isMoving;
@@ -612,11 +928,13 @@
         queue();
       },
       has(source, atFrame, cell, inPhase = false) {
+        if (many) return phaseSearch===inPhase && searching() && frame===atFrame &&
+          manyValues.get(source)===source.val && matchedMany.get(source)?.has(cell) === true;
         return phaseSearch === inPhase && searching() && owner === source && frame === atFrame && matched.has(cell);
       },
-      selected: cell => selected.has(cell),
+      selected: (cell,source) => many ? selectedMany.get(source)?.has(cell) === true : selected.has(cell),
       invalidate, restart, syncTarget
     };
   }
-  window.MayatnikRhombSequenceSearch = {mount};
+  window.MayatnikRhombSequenceSearch = {mount,validateWaveErasures};
 })();

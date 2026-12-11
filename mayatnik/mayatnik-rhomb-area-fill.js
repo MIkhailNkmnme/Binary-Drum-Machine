@@ -1,4 +1,4 @@
-/* Ромб · области одинаковых битов и пустоты v0.012 */
+/* Ромб · области одинаковых битов и пустоты v0.013 */
 (() => {
   'use strict';
   const palettes = {
@@ -20,9 +20,12 @@
     let parents = new Int32Array(0), partners = new Int32Array(0), shades = new Uint8Array(0), open = new Uint8Array(0), previous, result;
     let histories = new WeakMap();
     function clear() { histories = new WeakMap(); previous = null; }
-    function inherit(source, target) {
+    function inherit(source, target, retain = false) {
       const history = histories.get(source);
-      if (history) { histories.set(target, history); histories.delete(source); }
+      if (history) {
+        histories.set(target, retain ? {...history, labels:history.labels.slice(), areas:new Map(history.areas)} : history);
+        if (!retain) histories.delete(source);
+      }
     }
     function update(field, frame, bounds, threshold, colours, palette = colours) {
       const {start, end, origin} = bounds, {W, H, val} = field;
@@ -162,7 +165,18 @@
       }};
       return result;
     }
-    return {update,clear,inherit};
+    function memoryBytes(fields = []) {
+      let bytes = parents.byteLength + partners.byteLength + shades.byteLength + open.byteLength;
+      const seen = new Set();
+      for (const field of fields) {
+        const history = histories.get(field);
+        if (!history || seen.has(history)) continue;
+        seen.add(history);
+        bytes += history.labels.byteLength + history.areas.size * 64;
+      }
+      return bytes;
+    }
+    return {update,clear,inherit,memoryBytes};
   }
   function emptyCellPainter(mark) {
     let labels = new Int8Array(0), columns = new Int32Array(0), previous, result;

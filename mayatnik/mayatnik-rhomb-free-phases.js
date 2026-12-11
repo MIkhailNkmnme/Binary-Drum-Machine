@@ -1,4 +1,4 @@
-/* Free placement of the four half-scale Rhomb Pendulum phases, v0.001. */
+/* Free placement of the four half-scale Rhomb Pendulum phases, v0.002. */
 (() => {
   "use strict";
 
@@ -36,7 +36,7 @@
 
     function render() {
       if (root.hidden || !snapshot) return;
-      const {width, height, ratio, tiles, palette, highlights, mode} = snapshot;
+      const {width, height, ratio, tiles, palette, highlights, mode, cellSize} = snapshot;
       if (!positions) {
         positions = handles.map((_, i) => [margin + (i % 2) * (width + margin),
           margin + Math.floor(i / 2) * (height + margin)]);
@@ -47,14 +47,14 @@
         right = Math.max(right, x + width);
         bottom = Math.max(bottom, y + height);
         const handle = handles[i];
-        handle.style.left = x / ratio + "px";
-        handle.style.top = y / ratio + "px";
-        handle.style.width = width / ratio + "px";
-        handle.style.height = height / ratio + "px";
+        handle.style.left = x * cellSize / ratio + "px";
+        handle.style.top = y * cellSize / ratio + "px";
+        handle.style.width = width * cellSize / ratio + "px";
+        handle.style.height = height * cellSize / ratio + "px";
       }
-      surface.style.width = (right + margin) / ratio + "px";
-      surface.style.height = (bottom + margin) / ratio + "px";
-      surface.style.setProperty("--romb-free-grid-size", 8 / ratio + "px");
+      surface.style.width = (right + margin) * cellSize / ratio + "px";
+      surface.style.height = (bottom + margin) * cellSize / ratio + "px";
+      surface.style.setProperty("--romb-free-grid-size", 8 * cellSize / ratio + "px");
 
       // Paint only the visible part of the shared grid, even with far-apart phases.
       const viewWidth = Math.round(viewport.clientWidth * ratio);
@@ -73,21 +73,23 @@
       words.fill(0);
       cells.fill(0);
       for (let i = 0; i < tiles.length; i++) {
-        const [x, y] = positions[i];
+        const x = positions[i][0] * cellSize, y = positions[i][1] * cellSize;
         const source = tiles[i];
         const left = Math.max(0, originX - x), top = Math.max(0, originY - y);
-        const endX = Math.min(width, originX + viewWidth - x), endY = Math.min(height, originY + viewHeight - y);
+        const endX = Math.min(width * cellSize, originX + viewWidth - x);
+        const endY = Math.min(height * cellSize, originY + viewHeight - y);
         for (let row = top; row < endY; row++) {
-          const src = row * width;
+          const src = Math.floor(row / cellSize) * width;
           const dst = (y + row - originY) * viewWidth + x - originX;
           for (let col = left; col < endX; col++) {
-            const cell = source.freeCells[src + col];
+            const sourceIndex = src + Math.floor(col / cellSize);
+            const cell = source.freeCells[sourceIndex];
             if (!cell) continue;
             const at = dst + col;
             const covered = cells[at];
             if (!covered) {
               cells[at] = cell;
-              words[at] = source.words[src + col];
+              words[at] = source.words[sourceIndex];
               continue;
             }
             // Low bits encode presence and value. Upper bits carry search marks.
@@ -112,8 +114,8 @@
       if (!positions || !snapshot) return;
       select(index);
       const [left, top] = positions[index];
-      viewport.scrollTo((left + x) / snapshot.ratio - viewport.clientWidth / 2,
-        (top + y) / snapshot.ratio - viewport.clientHeight / 2);
+      viewport.scrollTo((left + x) * snapshot.cellSize / snapshot.ratio - viewport.clientWidth / 2,
+        (top + y) * snapshot.cellSize / snapshot.ratio - viewport.clientHeight / 2);
       schedule();
     }
 
@@ -148,7 +150,7 @@
       });
       handle.addEventListener("pointermove", event => {
         if (!snapshot || drag?.pointer !== event.pointerId || drag.index !== index) return;
-        const {ratio} = snapshot;
+        const ratio = snapshot.ratio / snapshot.cellSize;
         positions[index] = [
           bound(drag.start[0] + (event.clientX - drag.x + viewport.scrollLeft - drag.left) * ratio),
           bound(drag.start[1] + (event.clientY - drag.y + viewport.scrollTop - drag.top) * ratio)
@@ -163,15 +165,36 @@
     });
     viewport.addEventListener("scroll", schedule, {passive: true});
 
+    // Positions use source pixels, independent of display magnification. Drop
+    // only paint buffers when an offscreen block is suspended.
+    function clear() {
+      if (pending) cancelAnimationFrame(pending);
+      pending = 0;
+      const previousDrag = drag;
+      drag = null;
+      if (previousDrag && handles[previousDrag.index].hasPointerCapture(previousDrag.pointer)) {
+        handles[previousDrag.index].releasePointerCapture(previousDrag.pointer);
+      }
+      snapshot = raster = null;
+      canvas.width = canvas.height = 1;
+    }
+
     return {
-      paint(value) { snapshot = value; render(); },
-      showCell,
+      paint(value) {
+        const cellSize = value.cellSize ?? 1;
+        if (!Number.isSafeInteger(cellSize) || cellSize < 1) {
+          throw new RangeError("Размер пикселя фазы должен быть целым числом от 1.");
+        }
+        snapshot = {...value, cellSize};
+        render();
+      },
+      showCell, clear,
       capture() { return positions?.map(point => [...point]) ?? null; },
       restore(value) {
         const valid = Array.isArray(value) && value.length === handles.length &&
           value.every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isSafeInteger));
         positions = valid ? value.map(point => point.map(bound)) : null;
-        snapshot = null;
+        clear();
       }
     };
   }
