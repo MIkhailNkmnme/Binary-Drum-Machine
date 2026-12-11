@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.420</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.421</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -60,7 +60,7 @@
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=420"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=421"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2076,9 +2076,6 @@
     }
     .romb-strobe-actions:is([data-touch-open], :has(.romb-strobe-manual:hover), :has(:focus-visible),
       :has(.romb-strobe-options:hover)) > .romb-strobe-options { visibility:visible; }
-    #romb-strobe-frame { display:grid; justify-items:center; color:#c5e882; font:10px/1.3 monospace; }
-    .romb-strobe-standard #romb-strobe-frame { gap:2px; }
-    #romb-strobe-frame[hidden] { display:none; }
     .romb-strobe-frequency input:focus-visible { text-decoration:underline; }
     .romb-strobe-frequency input::-webkit-inner-spin-button,
     .romb-strobe-frequency input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
@@ -2605,7 +2602,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=260">Инструкция</a>
+      <a href="romb-instruction.html?v=261">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -2620,7 +2617,7 @@
     </header>
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
-        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.420</small></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.421</small></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -3038,20 +3035,6 @@
             title="Включить или выключить стробоскоп для базовых цветов битов 0 и 1" aria-label="Стробоскоп для базовых цветов битов 0 и 1"><span class="gz-nm">ЧБ</span></button>
           <button type="button" class="gz-half gz-h1" id="romb-strobe-paint" aria-pressed="false" aria-controls="romb-field"
             title="Включить или выключить стробоскоп для раскраски, заливок и цветных контуров" aria-label="Стробоскоп для раскраски"><span class="gz-nm">Цвет</span></button>
-        </div>
-        <div id="romb-strobe-frame" role="group" aria-label="Область и чётность стробоскопа" hidden>
-          <div class="gz-hx gz-pair gz-split romb-step-pair romb-exclusive-pair" role="group" aria-label="Область стробоскопа">
-            <button type="button" class="gz-half gz-h0" data-strobe-scope="frame" aria-pressed="true"
-              title="Инвертировать только биты внутри рамок вспышек"><span class="gz-nm">Рамки</span></button>
-            <button type="button" class="gz-half gz-h1" data-strobe-scope="meeting" aria-pressed="false"
-              title="Инвертировать только клинья между внутренними краями фигур до точек встречи"><span class="gz-nm">Встречи</span></button>
-          </div>
-          <div class="gz-hx gz-pair gz-split romb-step-pair romb-exclusive-pair" role="group" aria-label="Чётность кадров">
-            <button type="button" class="gz-half gz-h0" data-strobe-frame="odd" aria-pressed="false" aria-controls="romb-field"
-              title="Инверсия в выбранной области на нечётных кадрах. Повторное нажатие выключает этот режим."><span class="gz-nm">Нечёт</span></button>
-            <button type="button" class="gz-half gz-h1" data-strobe-frame="even" aria-pressed="false" aria-controls="romb-field"
-              title="Инверсия в выбранной области на чётных кадрах. Повторное нажатие выключает этот режим."><span class="gz-nm">Чёт</span></button>
-          </div>
         </div>
         <div id="romb-strobe-frequency" class="romb-transport-diamond romb-strobe-frequency" role="group" aria-label="Частота стробоскопа: число смен на заданное число кадров">
           <label title="Число смен инверсии">

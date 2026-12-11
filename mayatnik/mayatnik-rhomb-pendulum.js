@@ -256,8 +256,6 @@
     vertexMeetingButton.parentElement.classList.add("romb-mode-colors");
   }
   const strobeBitsButton = byId("romb-strobe-bits"), strobePaintButton = byId("romb-strobe-paint");
-  const strobeFrameButtons = root.querySelectorAll("[data-strobe-frame]");
-  const strobeScopeButtons = root.querySelectorAll("[data-strobe-scope]");
   const strobeNumeratorInput = byId("romb-strobe-numerator"), strobeDenominatorInput = byId("romb-strobe-denominator");
   let strobeBits = false, strobePaint = false, strobeAuto = true, strobeRendering = false;
   let strobeNumerator = 1, strobeDenominator = 1;
@@ -2125,8 +2123,6 @@
     }
     strobeBitsButton?.setAttribute("aria-pressed", String(strobeBits));
     strobePaintButton?.setAttribute("aria-pressed", String(strobePaint));
-    for (const button of strobeFrameButtons) button.setAttribute("aria-pressed", String(strobeFrameMode === button.dataset.strobeFrame));
-    for (const button of strobeScopeButtons) button.setAttribute("aria-pressed", String(strobeScope === button.dataset.strobeScope));
     const hasStrobeChannel = strobeBits || strobePaint;
     strobeAutoButton?.setAttribute("aria-pressed", String(strobeAuto && hasStrobeChannel));
     if (strobeManualButton) {
@@ -14236,26 +14232,6 @@
     strobePaint = !strobePaint;
     changeStrobeChannels(wasOff);
   });
-  function setScopedStrobe(mode) {
-    strobeFrameMode = mode;
-    strobeAuto = false;
-    resetStrobe();
-    if (mode !== "off" && !strobeBits && !strobePaint) strobeBits = true;
-    syncEdgeButtons();
-    save();
-    redraw();
-  }
-
-  if (draftTwo && mainTab) {
-    for (const button of strobeFrameButtons) button.addEventListener("click", () => {
-      const mode = button.dataset.strobeFrame;
-      setScopedStrobe(strobeFrameMode === mode ? "off" : mode);
-    });
-    for (const button of strobeScopeButtons) button.addEventListener("click", () => {
-      strobeScope = button.dataset.strobeScope;
-      setScopedStrobe(strobeFrameMode === "off" ? "odd" : strobeFrameMode);
-    });
-  }
   for (const input of [strobeNumeratorInput, strobeDenominatorInput]) {
     input.addEventListener("change", () => {
       const value = input.valueAsNumber;
@@ -15821,14 +15797,12 @@
       optionsPanel.id = "romb-strobe-options";
       const optionsContent = document.createElement("div");
       optionsContent.className = "romb-group-content";
-      const frameControls = byId("romb-strobe-frame");
-      frameControls.hidden = !mainTab;
-      optionsContent.append(frameControls, channels);
+      optionsContent.append(channels);
       optionsPanel.append(optionsContent);
       actions.append(modes, optionsPanel);
       controls.append(frequency, actions);
 
-      strobeManualButton.title = "Каналы, области и чётность стробоскопа. Нажатие вручную меняет фазу";
+      strobeManualButton.title = "ЧБ и Цвет. Нажатие вручную меняет фазу";
       strobeManualButton.setAttribute("aria-label", strobeManualButton.title);
       strobeManualButton.setAttribute("aria-controls", "romb-field romb-strobe-options");
       strobeManualButton.addEventListener("pointerdown", event => {
