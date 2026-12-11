@@ -550,6 +550,7 @@
   let showFrameDifference = false, previousFrameBits, frameDifference, screenDifference, differenceAnchor = null;
   let fieldWave, waveExporter, wavePaintSource, wavePaintPass, activeWaveBlock, replayApexAfterWave = false;
   const waveUnfoldPicker = byId("romb-wave-unfold-picker");
+  const waveOriginalButton = byId("romb-wave-unfold-original");
   const waveUnfoldModeButtons = waveUnfoldPicker?.querySelectorAll("[data-wave-unfold-mode]") ?? [];
   const waveUnfoldLayoutButtons = waveUnfoldPicker?.querySelectorAll("[data-wave-unfold-layout]") ?? [];
   const waveUnfoldSections = [...(waveUnfoldPicker?.querySelectorAll("[data-wave-unfold-settings]") ?? [])];
@@ -558,7 +559,8 @@
   const waveUnfoldPlacesAllowed = ["top", "right", "bottom", "left"];
   const waveColumnTops = new WeakMap();
   const waveLabels = draftTwo ? byId("romb-wave-labels") : null;
-  let showWaveUnfold = true, showWaveUnfoldUp = false;
+  let showWaveUnfold = true, showWaveUnfoldUp = false, showWaveOriginal = true;
+  let waveUnfoldCopies = null;
   let waveUnfoldPlaces = [...waveUnfoldPresets.vertical];
   let waveUnfoldEffects = waveUnfoldPlaces.map(() => ({mirrored:false, turned:false, xor:false}));
   let wavePartScratch;
@@ -1005,6 +1007,8 @@
     if (transitionLevelsInput) transitionLevelsInput.value = transitionLevels;
     patternPainter = patternMarks = null;
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
+    showWaveOriginal = saved.showWaveOriginal !== false;
+    waveUnfoldCopies = ["up", "down"].includes(saved.waveUnfoldCopies) ? saved.waveUnfoldCopies : null;
     showWaveUnfoldUp = saved.waveUnfoldUp === true;
     showWaveUnfold = saved.showWaveUnfold === undefined ? !showWaveUnfoldUp : saved.showWaveUnfold !== false;
     const places = saved.waveUnfoldPlaces;
@@ -1108,7 +1112,7 @@
       halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.capture(),
       ...(separateHalfPhases ? {phaseCycleEnabled, phaseOrder:[...phaseOrder], nestedPhaseFactor} : {}),
       ...(bookControls ? {rhombBook:{enabled:bookEnabled, offset:bookOffset, settings:bookControls.capture()}} : {}),
-      ...(draftTwo ? {showWaveUnfold, waveUnfoldUp:showWaveUnfoldUp,
+      ...(draftTwo ? {showWaveUnfold, waveUnfoldUp:showWaveUnfoldUp, showWaveOriginal, waveUnfoldCopies,
         waveUnfoldLayout:currentWaveUnfoldLayout(), waveUnfoldPlaces:[...waveUnfoldPlaces],
         waveUnfoldEffects:waveUnfoldEffects.map(effect => ({...effect}))} : {}),
       showOverview, showStatistics, showFieldAxisA, showBitDigits, showBitCenters, showBitGrid, showBitContours, showCellContours, showContourFill, showRhombCopies,
@@ -4139,7 +4143,8 @@
   }
 
   function halfPhaseMode() {
-    return separateHalfPhases && zoomMode === "compare" && !frameSequenceActive();
+    return separateHalfPhases && zoomMode === "compare" && !frameSequenceActive() &&
+      (!fieldWave?.values || showWaveOriginal);
   }
 
   function frameSequenceActive() {
@@ -6900,20 +6905,24 @@
   }
 
   function waveUnfoldsSideways() {
-    return (showWaveUnfold && ["left", "right"].includes(waveUnfoldPlaces[0])) ||
+    return Boolean(waveUnfoldCopies) || (showWaveUnfold && ["left", "right"].includes(waveUnfoldPlaces[0])) ||
       (showWaveUnfoldUp && ["left", "right"].includes(waveUnfoldPlaces[1]));
   }
 
   function syncWaveUnfoldButtons() {
-    const mode = showWaveUnfoldUp ? (showWaveUnfold ? "both" : "up") : (showWaveUnfold ? "down" : "off");
+    const singleMode = showWaveUnfoldUp ? (showWaveUnfold ? "both" : "up") : (showWaveUnfold ? "down" : "off");
+    const mode = waveUnfoldCopies ? "copies-" + waveUnfoldCopies : singleMode;
+    waveOriginalButton?.setAttribute("aria-pressed", String(showWaveOriginal));
     for (const button of waveUnfoldModeButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.waveUnfoldMode === mode));
     }
     const layout = currentWaveUnfoldLayout();
     for (const button of waveUnfoldLayoutButtons) {
-      button.setAttribute("aria-pressed", String(button.dataset.waveUnfoldLayout === layout));
+      button.disabled = Boolean(waveUnfoldCopies);
+      button.setAttribute("aria-pressed", String(!waveUnfoldCopies && button.dataset.waveUnfoldLayout === layout));
     }
     waveUnfoldSections.forEach((section, index) => {
+      waveUnfoldPlaceInputs[index].disabled = Boolean(waveUnfoldCopies);
       waveUnfoldPlaceInputs[index].value = waveUnfoldPlaces[index];
       for (const button of section.querySelectorAll("[data-wave-unfold-effect]")) {
         button.setAttribute("aria-pressed", String(waveUnfoldEffects[index][button.dataset.waveUnfoldEffect]));
@@ -6934,7 +6943,8 @@
       };
       const source = part('source', sourceBounds);
       let parts;
-      if (rhombCopiesActive()) parts = [part('copies', rhombCopyBounds())];
+      if (!showWaveOriginal) parts = [];
+      else if (rhombCopiesActive()) parts = [part('copies', rhombCopyBounds())];
       else if (selectedAssembly === 'four') {
         parts = [part('four', fourPendulums.bounds(field, !showAssemblyOnly), {separated:!showAssemblyOnly})];
         if (!showAssemblyOnly) parts.push(part('four', fourPendulums.bounds(field, false), {separated:false}));
@@ -6952,16 +6962,36 @@
         if (combineMode.value !== 'off') parts.push(part('coin', coinBounds()));
       }
       const assemblyGap = 8;
+      const makeUnfold = (index, bottom) => part('unfold',
+        {left:-columnOrigin, top:0, right:W - columnOrigin, bottom},
+        {upward:index === 1, effects:waveUnfoldEffects[index]});
+      if (waveUnfoldCopies) {
+        const index = waveUnfoldCopies === "up" ? 1 : 0;
+        const {unfoldHeight} = wavePartBitSizes(block, pass);
+        const tile = makeUnfold(index, Math.max(1, unfoldHeight));
+        const width = Math.max(tile.width * 2, ...parts.map(item => item.width));
+        let top = 0;
+        for (const item of parts) {
+          item.left = Math.floor((width - item.width) / 2);
+          item.top = top;
+          top += item.height + assemblyGap;
+        }
+        const left = Math.floor((width - tile.width * 2) / 2);
+        for (let copy = 0; copy < 4; copy++) {
+          parts.push({...tile, left:left + (copy % 2) * tile.width,
+            top:top + Math.floor(copy / 2) * tile.height, clipSideways:true});
+        }
+        return {parts, bounds:{left:0, top:0, right:width, bottom:top + 2 * tile.height}};
+      }
+
       const unfolds = {};
       if (block.firstRow < block.endRow) {
-        const makeUnfold = (index, bottom) => part('unfold',
-          {left:-columnOrigin, top:0, right:W - columnOrigin, bottom},
-          {upward:index === 1, effects:waveUnfoldEffects[index]});
         if (showWaveUnfold) unfolds[waveUnfoldPlaces[0]] = makeUnfold(0, last - first);
         if (showWaveUnfoldUp) unfolds[waveUnfoldPlaces[1]] = makeUnfold(1, block.endRow - block.firstRow);
       }
       const {top:above, bottom:below, left, right} = unfolds;
-      if (!above && !below && !left && !right && parts.length === 1) {
+      if (!above && !below && !left && !right && parts.length <= 1) {
+        if (!parts.length) return {parts, bounds:source.bounds};
         parts[0].left = parts[0].bounds.left; parts[0].top = parts[0].bounds.top;
         return {parts, bounds:parts[0].bounds};
       }
@@ -6969,7 +6999,7 @@
       const width = Math.max(above?.width ?? 0, below?.width ?? 0, ...parts.map(item => item.width));
       const inset = left ? left.width : 0;
       const center = item => inset + Math.floor((width - item.width) / 2);
-      let coreHeight = -assemblyGap;
+      let coreHeight = parts.length ? -assemblyGap : 0;
       for (const item of parts) {
         item.left = center(item);
         item.top = coreHeight + assemblyGap;
@@ -16166,7 +16196,7 @@
     }
 
     strobeManualButton = button("ϟ", "Вручную сменить фазу выбранных каналов стробоскопа", () => {
-      if (fieldWave?.values && !strobeBits && !strobePaint) strobeBits = true;
+      if ((draftTwo || fieldWave?.values) && !strobeBits && !strobePaint) strobeBits = true;
       if (strobeBits || strobePaint) setMode(false, !(strobeAuto ? strobe.inverted : strobe.manual));
     });
     strobeAutoButton = button("Авто", "Включить или выключить автоматический стробоскоп", () => {
@@ -16180,16 +16210,13 @@
 
       const actions = document.createElement("div");
       actions.className = "romb-strobe-actions";
-      const modes = document.createElement("div");
-      modes.className = "gz-hx gz-pair gz-split romb-step-pair romb-exclusive-pair";
-      const manualIcon = document.createElement("span");
-      manualIcon.className = "gz-ic";
-      manualIcon.setAttribute("aria-hidden", "true");
-      manualIcon.textContent = strobeManualButton.textContent;
-      strobeManualButton.className = "gz-half gz-h0 romb-strobe-manual";
-      strobeManualButton.replaceChildren(manualIcon);
-      strobeAutoButton.className = "gz-half gz-h1";
-      modes.append(strobeManualButton, strobeAutoButton);
+      strobeManualButton.className = "romb-strobe-divider romb-strobe-manual";
+      frequency.querySelector(".romb-strobe-divider").replaceWith(strobeManualButton);
+      const autoLabel = document.createElement("span");
+      autoLabel.className = "gz-nm";
+      autoLabel.textContent = strobeAutoButton.textContent;
+      strobeAutoButton.className = "gz-hx romb-strobe-auto";
+      strobeAutoButton.replaceChildren(autoLabel);
 
       const optionsPanel = document.createElement("div");
       optionsPanel.className = "romb-group-panel romb-strobe-options";
@@ -16198,8 +16225,8 @@
       optionsContent.className = "romb-group-content";
       optionsContent.append(channels);
       optionsPanel.append(optionsContent);
-      actions.append(modes, optionsPanel);
-      controls.append(frequency, actions);
+      actions.append(frequency, strobeAutoButton, optionsPanel);
+      controls.append(actions);
 
       strobeManualButton.title = "ЧБ и Цвет. Нажатие вручную меняет фазу";
       strobeManualButton.setAttribute("aria-label", strobeManualButton.title);
@@ -16760,11 +16787,25 @@
       mountPickerPopup(waveUnfoldPicker, waveUnfoldPicker.querySelector("summary"),
         waveUnfoldPicker.querySelector(".romb-route-options"), {fieldTarget:fieldStage});
     }
+    waveOriginalButton?.addEventListener("click", () => {
+      showWaveOriginal = !showWaveOriginal;
+      updateWaveUnfold();
+    });
     for (const button of waveUnfoldModeButtons) {
       button.addEventListener("click", () => {
         const mode = button.dataset.waveUnfoldMode;
+        if (mode.startsWith("copies-")) {
+          const direction = mode.slice("copies-".length);
+          if (waveUnfoldCopies === direction && !showWaveOriginal) return;
+          waveUnfoldCopies = direction;
+          showWaveOriginal = false;
+          if (fieldWave?.values) fit();
+          updateWaveUnfold();
+          return;
+        }
         const down = mode === "down" || mode === "both", up = mode === "up" || mode === "both";
-        if (down === showWaveUnfold && up === showWaveUnfoldUp) return;
+        if (!waveUnfoldCopies && down === showWaveUnfold && up === showWaveUnfoldUp) return;
+        waveUnfoldCopies = null;
         showWaveUnfold = down;
         showWaveUnfoldUp = up;
         updateWaveUnfold();
