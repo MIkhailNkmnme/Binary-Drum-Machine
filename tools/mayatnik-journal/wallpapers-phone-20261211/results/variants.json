@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "sourceFrame": 270,
+  "sourceRevision": "2134a03ac1543e5355c57633b27a13b549782efa",
+  "phaseRevision": "1d29455519ac11895e69ea51f40e760f6e8e2c57",
+  "phaseOrigin": [
+    0,
+    0
+  ],
+  "sceneSha256": "195f8c321aba864cac521fb8e40ace55bdcdd239b554fe62b404b2f060e853f7",
+  "sourceNativeRgbaSha256": "1e2ba0ac444509abad548c59ce2f9f80edd5af1504ca294e5f93281da510f657",
+  "noColorSubstitution": true,
+  "entries": [
+    {
+      "kind": "mirror",
+      "file": "phone-frame270-mirror-1080x2400.png",
+      "width": 1080,
+      "height": 2400,
+      "scale": 2,
+      "bytes": 182954,
+      "sha256": "8f8d9d042fac49c8396e492ab70ce89b105d7aaf398f97677facac20ec02603e",
+      "decodedEveryPixelExact": true,
+      "approvedCenterEveryPixelPreserved": true
+    },
+    {
+      "kind": "phases",
+      "file": "phone-frame270-phases-1080x2400.png",
+      "width": 1080,
+      "height": 2400,
+      "scale": 2,
+      "bytes": 144776,
+      "sha256": "900a6441b9f72ea7fe7ce12d9c4beb673db6474b02683e0674f52ad3ad1753ab",
+      "decodedEveryPixelExact": true,
+      "approvedCenterEveryPixelPreserved": true
+    },
+    {
+      "kind": "neighbors",
+      "file": "phone-frame270-neighbors-1080x2400.png",
+      "width": 1080,
+      "height": 2400,
+      "scale": 2,
+      "bytes": 182940,
+      "sha256": "55eddedef26b97135bea26ed2368cbf04f66fa6e896c0b56454bacb4b0153e46",
+      "decodedEveryPixelExact": true,
+      "approvedCenterEveryPixelPreserved": true
+    }
+  ],
+  "contactSheet": "phone-variants-contact-sheet.png",
+  "layout": {
+    "center": {
+      "x": 29,
+      "y": 689,
+      "width": 1022,
+      "height": 1022
+    },
+    "mirror": "reflect native rows at both horizontal edges; no interpolation",
+    "neighbors": "previous269 above / current270 center / next271 below; outer frames cropped at wallpaper edges",
+    "phases": "native full-field half-sampling; phase2 partial then phase1 complete above; phase3 complete then phase4 partial below; each 2x2"
+  }
+}
