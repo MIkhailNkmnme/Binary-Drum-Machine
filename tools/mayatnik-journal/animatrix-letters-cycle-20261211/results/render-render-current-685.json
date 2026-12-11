@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "status": "rendered-and-decoded-exact",
+  "file": "render-current-685.gif",
+  "revision": "2134a03ac1543e5355c57633b27a13b549782efa",
+  "sourceScene": {
+    "path": "issledovanie/animatrix-letters/scene.json",
+    "sha256": "cc70478e2734146e3215cc3e928add2343f7b51be2a58bfdabd86015f667737f"
+  },
+  "gifSource": {
+    "path": "mayatnik/mayatnik-gif.js",
+    "revision": "2134a03ac1543e5355c57633b27a13b549782efa",
+    "sha256": "9d53783c7f305c7e779905189db3b3d7a0f9288eb970df44ad5b72239a1974d3"
+  },
+  "width": 1023,
+  "height": 511,
+  "scale": 1,
+  "firstPass": 685,
+  "lastPass": 685,
+  "frameCount": 1,
+  "fpsRequested": 12,
+  "durationSeconds": 0.08,
+  "duplicatedFinalFrame": false,
+  "background": [
+    0,
+    0,
+    0
+  ],
+  "alpha": "opaque",
+  "audio": false,
+  "palette": "exact-per-frame",
+  "bytes": 71908,
+  "sha256": "b0116d948949b41030f7e2a7a417dd9c4bf229fc56b86f979116820fb30c20f2",
+  "verification": {
+    "decoder": "ffmpeg",
+    "decodedFrames": 1,
+    "exactRgba": true,
+    "exactDelays": true,
+    "loop": "infinite"
+  },
+  "palettes": [
+    {
+      "id": 0,
+      "colors": [
+        "#000000",
+        "#0a141d",
+        "#132632",
+        "#d4a3ff",
+        "#ed7fba"
+      ]
+    }
+  ],
+  "frames": [
+    {
+      "index": 0,
+      "pass": 685,
+      "delayCentiseconds": 8,
+      "rgbaSha256": "c042621c695491e39921892e5f33a848e4f81088c2005d06b3fcea89fb494e5d",
+      "palette": 0
+    }
+  ],
+  "witnesses": [
+    {
+      "file": "render-current-685-pass-685.png",
+      "pass": 685,
+      "sha256": "bea63c7f436ebb32d29f2eef6467ad52ad0750d2f66be706bb61be48c6a735ad",
+      "rgbaSha256": "c042621c695491e39921892e5f33a848e4f81088c2005d06b3fcea89fb494e5d",
+      "width": 1023,
+      "height": 511
+    }
+  ],
+  "harness": [
+    {
+      "file": "render.cjs",
+      "sha256": "a25b4f192cc630bbf2073343d671eff45275477d6266344248d194bbae6841ae"
+    },
+    {
+      "file": "cycle.cjs",
+      "sha256": "2b65d0d8f81cd9276ee7824de819fc209abfa304724256c29e9d4752378c718f"
+    }
+  ],
+  "runtime": {
+    "@napi-rs/canvas": "0.1.81",
+    "jsdom": "26.1.0"
+  }
+}

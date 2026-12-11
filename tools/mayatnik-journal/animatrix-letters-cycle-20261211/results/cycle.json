@@ -1,0 +1,470 @@
+{
+  "revision": "2134a03ac1543e5355c57633b27a13b549782efa",
+  "sourceFrame": 256,
+  "width": 1023,
+  "height": 511,
+  "cellCount": 522753,
+  "firstRow": 0,
+  "convention": "S_0 is the unchanged Pendulum source frame 256; S_p follows exactly p top-to-bottom in-place Code mixed passes.",
+  "sceneSha256": "cc70478e2734146e3215cc3e928add2343f7b51be2a58bfdabd86015f667737f",
+  "sourceSha256": "59c6ef798e7336f6e1875b3517ab9308cb341dda7174e430dbc73abad58687d4",
+  "sourceCounts": {
+    "empty": 130562,
+    "zero": 123191,
+    "one": 269000
+  },
+  "cycle": {
+    "mu": 256,
+    "lambda": 512,
+    "firstRepeatedPass": 768,
+    "evaluations": 2047,
+    "comparisons": 1280
+  },
+  "exactEquality": "Buffer.equals over every cell byte, not a hash acceptance",
+  "boundary": {
+    "first": 256,
+    "repeated": 768,
+    "allCellsEqual": true,
+    "sha256": "fd8c4cb733af8fc0afa40db30d19235b4f6c66ecc6a5861332e32a7b749b7868",
+    "counts": {
+      "empty": 209258,
+      "zero": 257,
+      "one": 313238
+    }
+  },
+  "minimality": {
+    "method": "Brent on complete ternary states; exact comparisons; all proper divisors rejected; preceding boundary rejected",
+    "properDivisors": [
+      {
+        "period": 1,
+        "firstDifference": {
+          "index": 1278,
+          "row": 1,
+          "column": 255,
+          "left": 1,
+          "right": -1
+        }
+      },
+      {
+        "period": 2,
+        "firstDifference": {
+          "index": 2301,
+          "row": 2,
+          "column": 255,
+          "left": -1,
+          "right": 1
+        }
+      },
+      {
+        "period": 4,
+        "firstDifference": {
+          "index": 4347,
+          "row": 4,
+          "column": 255,
+          "left": 1,
+          "right": -1
+        }
+      },
+      {
+        "period": 8,
+        "firstDifference": {
+          "index": 8439,
+          "row": 8,
+          "column": 255,
+          "left": -1,
+          "right": 1
+        }
+      },
+      {
+        "period": 16,
+        "firstDifference": {
+          "index": 16623,
+          "row": 16,
+          "column": 255,
+          "left": 1,
+          "right": -1
+        }
+      },
+      {
+        "period": 32,
+        "firstDifference": {
+          "index": 32991,
+          "row": 32,
+          "column": 255,
+          "left": 1,
+          "right": -1
+        }
+      },
+      {
+        "period": 64,
+        "firstDifference": {
+          "index": 65727,
+          "row": 64,
+          "column": 255,
+          "left": -1,
+          "right": 1
+        }
+      },
+      {
+        "period": 128,
+        "firstDifference": {
+          "index": 131199,
+          "row": 128,
+          "column": 255,
+          "left": 1,
+          "right": -1
+        }
+      },
+      {
+        "period": 256,
+        "firstDifference": {
+          "index": 262143,
+          "row": 256,
+          "column": 255,
+          "left": 1,
+          "right": -1
+        }
+      }
+    ],
+    "transientWitness": {
+      "index": 262145,
+      "row": 256,
+      "column": 257,
+      "left": 0,
+      "right": -1
+    }
+  },
+  "requested": [
+    {
+      "pass": 133,
+      "cycleEquivalent": 133
+    },
+    {
+      "pass": 685,
+      "cycleEquivalent": 685
+    }
+  ],
+  "sources": [
+    {
+      "file": "mayatnik/mayatnik-rhomb-pendulum.js",
+      "sha256": "c66e0f6eeef66528b6d54fd5f6bc129af039c12b66b795d7eef0994dbed95340"
+    },
+    {
+      "file": "mayatnik/mayatnik-rhomb-animatrix.js",
+      "sha256": "e6c59331c06b4727d99d01a7c4495b06aad70b2f5d48934ace492b9624aa1f0e"
+    },
+    {
+      "file": "mayatnik/mayatnik-core.js",
+      "sha256": "90c2e42d532f71d81ef4bf548d74ada47729bcfc32d4f5587dabc79a11fe2fc1"
+    },
+    {
+      "file": "mayatnik/mayatnik-edge-flow.js",
+      "sha256": "eed4cda927f23ecb78219fe8ea66cb331d97f343635901ed5ade3cbe44addc61"
+    }
+  ],
+  "seconds": 28.231,
+  "visual": [
+    {
+      "showFrameDifference": false,
+      "mu": 256,
+      "lambda": 512,
+      "closedRange": [
+        256,
+        767
+      ],
+      "repeatedBoundary": 768,
+      "boundaryExactEqual": true,
+      "rgbaSha256": "765e1680283cdc1ae70eee9bbb386c5c95d2ad6daf7dce03cd09b5f2a41f4a3a",
+      "precedingBoundary": {
+        "first": 255,
+        "repeated": 767,
+        "equal": false,
+        "firstByteDifference": {
+          "byteIndex": 1048580,
+          "row": 256,
+          "column": 257,
+          "channel": "R",
+          "left": 33,
+          "right": 0
+        }
+      },
+      "properDivisors": [
+        {
+          "period": 1,
+          "firstByteDifference": {
+            "byteIndex": 1020,
+            "row": 0,
+            "column": 255,
+            "channel": "R",
+            "left": 255,
+            "right": 165
+          }
+        },
+        {
+          "period": 2,
+          "firstByteDifference": {
+            "byteIndex": 9204,
+            "row": 2,
+            "column": 255,
+            "channel": "R",
+            "left": 0,
+            "right": 255
+          }
+        },
+        {
+          "period": 4,
+          "firstByteDifference": {
+            "byteIndex": 17388,
+            "row": 4,
+            "column": 255,
+            "channel": "R",
+            "left": 165,
+            "right": 0
+          }
+        },
+        {
+          "period": 8,
+          "firstByteDifference": {
+            "byteIndex": 29656,
+            "row": 7,
+            "column": 253,
+            "channel": "R",
+            "left": 255,
+            "right": 165
+          }
+        },
+        {
+          "period": 16,
+          "firstByteDifference": {
+            "byteIndex": 29656,
+            "row": 7,
+            "column": 253,
+            "channel": "R",
+            "left": 255,
+            "right": 165
+          }
+        },
+        {
+          "period": 32,
+          "firstByteDifference": {
+            "byteIndex": 66532,
+            "row": 16,
+            "column": 265,
+            "channel": "R",
+            "left": 255,
+            "right": 165
+          }
+        },
+        {
+          "period": 64,
+          "firstByteDifference": {
+            "byteIndex": 66532,
+            "row": 16,
+            "column": 265,
+            "channel": "R",
+            "left": 255,
+            "right": 165
+          }
+        },
+        {
+          "period": 128,
+          "firstByteDifference": {
+            "byteIndex": 131964,
+            "row": 32,
+            "column": 255,
+            "channel": "R",
+            "left": 165,
+            "right": 225
+          }
+        },
+        {
+          "period": 256,
+          "firstByteDifference": {
+            "byteIndex": 520680,
+            "row": 127,
+            "column": 249,
+            "channel": "R",
+            "left": 165,
+            "right": 225
+          }
+        }
+      ],
+      "proof": "Native full RGBA exact equality and proper-divisor witnesses. Future repetition follows identical full current state (plus previous state for Difference); source motion fixed, no active history fill, apex or strobe. This is the eventual sequence period, not a claim that no isolated image accidentally repeats earlier."
+    },
+    {
+      "showFrameDifference": true,
+      "mu": 257,
+      "lambda": 512,
+      "closedRange": [
+        257,
+        768
+      ],
+      "repeatedBoundary": 769,
+      "boundaryExactEqual": true,
+      "rgbaSha256": "95decbbbe5b7288a8cfd2d99c281af43e225f09e157e7c56fcf76fc012d1b493",
+      "precedingBoundary": {
+        "first": 256,
+        "repeated": 768,
+        "equal": false,
+        "firstByteDifference": {
+          "byteIndex": 1048580,
+          "row": 256,
+          "column": 257,
+          "channel": "R",
+          "left": 72,
+          "right": 212
+        }
+      },
+      "properDivisors": [
+        {
+          "period": 1,
+          "firstByteDifference": {
+            "byteIndex": 5112,
+            "row": 1,
+            "column": 255,
+            "channel": "R",
+            "left": 237,
+            "right": 212
+          }
+        },
+        {
+          "period": 2,
+          "firstByteDifference": {
+            "byteIndex": 9204,
+            "row": 2,
+            "column": 255,
+            "channel": "R",
+            "left": 0,
+            "right": 10
+          }
+        },
+        {
+          "period": 4,
+          "firstByteDifference": {
+            "byteIndex": 17388,
+            "row": 4,
+            "column": 255,
+            "channel": "R",
+            "left": 10,
+            "right": 0
+          }
+        },
+        {
+          "period": 8,
+          "firstByteDifference": {
+            "byteIndex": 33756,
+            "row": 8,
+            "column": 255,
+            "channel": "R",
+            "left": 0,
+            "right": 10
+          }
+        },
+        {
+          "period": 16,
+          "firstByteDifference": {
+            "byteIndex": 66492,
+            "row": 16,
+            "column": 255,
+            "channel": "R",
+            "left": 10,
+            "right": 0
+          }
+        },
+        {
+          "period": 32,
+          "firstByteDifference": {
+            "byteIndex": 131964,
+            "row": 32,
+            "column": 255,
+            "channel": "R",
+            "left": 10,
+            "right": 0
+          }
+        },
+        {
+          "period": 64,
+          "firstByteDifference": {
+            "byteIndex": 262908,
+            "row": 64,
+            "column": 255,
+            "channel": "R",
+            "left": 0,
+            "right": 10
+          }
+        },
+        {
+          "period": 128,
+          "firstByteDifference": {
+            "byteIndex": 524796,
+            "row": 128,
+            "column": 255,
+            "channel": "R",
+            "left": 10,
+            "right": 0
+          }
+        },
+        {
+          "period": 256,
+          "firstByteDifference": {
+            "byteIndex": 1048572,
+            "row": 256,
+            "column": 255,
+            "channel": "R",
+            "left": 10,
+            "right": 0
+          }
+        }
+      ],
+      "proof": "Native full RGBA exact equality and proper-divisor witnesses. Future repetition follows identical full current state (plus previous state for Difference); source motion fixed, no active history fill, apex or strobe. This is the eventual sequence period, not a claim that no isolated image accidentally repeats earlier."
+    }
+  ],
+  "stateArtifacts": [
+    {
+      "pass": 0,
+      "file": "cycle-state-0000.i8.gz",
+      "encoding": "gzip of row-major signed Int8, -1=0xff, 0=0x00, 1=0x01",
+      "uncompressedBytes": 522753,
+      "sha256": "59c6ef798e7336f6e1875b3517ab9308cb341dda7174e430dbc73abad58687d4",
+      "compressedBytes": 15969,
+      "compressedSha256": "dac02c63f75af65228121b021b5a3acd2d910f5934a1dec1f43edf11858b6b32"
+    },
+    {
+      "pass": 255,
+      "file": "cycle-state-0255.i8.gz",
+      "encoding": "gzip of row-major signed Int8, -1=0xff, 0=0x00, 1=0x01",
+      "uncompressedBytes": 522753,
+      "sha256": "c1d2c832c7bd321b2b31888e99cb55967a43e19acb84ac0d43e23e4df70efffe",
+      "compressedBytes": 14831,
+      "compressedSha256": "de73e8763ca287fc03a5c459ba6d960db4cc64669d389693ffe052fb106c3596"
+    },
+    {
+      "pass": 256,
+      "file": "cycle-state-0256.i8.gz",
+      "encoding": "gzip of row-major signed Int8, -1=0xff, 0=0x00, 1=0x01",
+      "uncompressedBytes": 522753,
+      "sha256": "fd8c4cb733af8fc0afa40db30d19235b4f6c66ecc6a5861332e32a7b749b7868",
+      "compressedBytes": 12181,
+      "compressedSha256": "0995900a4af4d07a7b0111aa3666f65b0c767d214f6be4130fdb319be1411e2b"
+    },
+    {
+      "pass": 767,
+      "file": "cycle-state-0767.i8.gz",
+      "encoding": "gzip of row-major signed Int8, -1=0xff, 0=0x00, 1=0x01",
+      "uncompressedBytes": 522753,
+      "sha256": "c327f3174f808cd386db2f2fd14bcd97e48731602cb1624b3b67ae237a636a2f",
+      "compressedBytes": 9957,
+      "compressedSha256": "e58b5f9aa9e44e927918708f2f9978fa433ae36062d370d52dbcbeb8a47bda59"
+    },
+    {
+      "pass": 768,
+      "file": "cycle-state-0768.i8.gz",
+      "encoding": "gzip of row-major signed Int8, -1=0xff, 0=0x00, 1=0x01",
+      "uncompressedBytes": 522753,
+      "sha256": "fd8c4cb733af8fc0afa40db30d19235b4f6c66ecc6a5861332e32a7b749b7868",
+      "compressedBytes": 12181,
+      "compressedSha256": "0995900a4af4d07a7b0111aa3666f65b0c767d214f6be4130fdb319be1411e2b"
+    }
+  ],
+  "helperSha256": "1bad54b56280df94e6a483b640be1aa221de9192083238d350913783c134b9b9"
+}
