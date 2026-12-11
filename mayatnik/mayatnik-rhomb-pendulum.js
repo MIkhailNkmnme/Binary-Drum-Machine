@@ -11330,6 +11330,7 @@
   function invalidateWavePaint(context, index) {
     const block = context?.blocks[index];
     if (!block) return;
+    if (context.blocks === fieldWave?.blocks) fieldWave.discardPassHistory(context.pass);
     waveColumnTops.delete(block.source);
     block.areaPainter = null;
     patternMarks = patternPainter = statisticsState = null;

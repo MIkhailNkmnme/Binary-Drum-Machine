@@ -1,4 +1,4 @@
-/* Ромбовая Аниматрица v0.009 */
+/* Ромбовая Аниматрица v0.010 */
 (() => {
   "use strict";
 
@@ -134,6 +134,12 @@
     let queuedRequest = null;
     let exportLocked = false;
     const readySnapshots = new Set();
+    const passHistory = new Map();
+    const memoryLimit = 192 * 1024 * 1024;
+    const historyLimit = 48 * 1024 * 1024;
+    const checkpointInterval = 64;
+    const recentPasses = 6;
+    let historyBytes = 0;
     let preferences = {count:5, starts:null};
     try {
       const saved = JSON.parse(localStorage.getItem('romb-wave-sources-v1'));
@@ -213,7 +219,9 @@
       const at = transportFrame(), target = transportTarget();
       const position = target !== null && target !== at ? `${at} → ${target}` : String(at);
       const counter = controlSource === null ? `Проход ${position}` : `Маятник ${controlSource + 1} · кадр ${position}\nПроход ${pass}`;
-      const message = error || counter + (busy ? '\nРасчёт…' : '');
+      const rewind = controlSource === null && operation && target < pass && operation.pass < target;
+      const progress = rewind ? `Пересчёт ${operation.pass} → ${target}` : 'Расчёт…';
+      const message = error || counter + (busy ? '\n' + progress : '');
       if (status.textContent !== message) status.textContent = message;
       host.transportLabel(controlSource === null ? 'Проход Аниматрицы' : `Кадр Маятника блока ${controlSource + 1}`);
     }
@@ -229,10 +237,12 @@
       return {blocks:pending, pass:initial ? -1 : pass, target, phase:initial ? 'rewind' : null,
         block:0, cell:0, first:0, last:-1, zeroes:0, mode:waveMode, apexSeed:seedMode};
     }
+    function apexBytes(lanes) {
+      return (lanes ?? []).reduce((total, lane) => total + (lane.cells.size + lane.front.size) * 32, 0);
+    }
     function memoryBytes(items) {
-      return items.reduce((sum, block) => sum + block.seed.val.length + block.values.length + block.spare.length + (block.differenceBits?.length ?? 0) +
-        [block.run.apexWave, block.apex].reduce((size, lanes) => size + (lanes ?? []).reduce((total, lane) =>
-          total + (lane.cells.size + lane.front.size) * 32, 0), 0), 0) + paintMemoryBytes(items);
+      return items.reduce((sum, block) => sum + block.seed.val.length + block.values.length + block.spare.length +
+        (block.differenceBits?.length ?? 0) + apexBytes(block.run.apexWave) + apexBytes(block.apex), 0) + paintMemoryBytes(items);
     }
     function retainedSnapshotBytes() {
       const retained = new Set();
@@ -251,6 +261,59 @@
         painters.get(block.areaPainter).push(block.source);
       }
       return [...painters].reduce((sum, [painter, sources]) => sum + (painter.memoryBytes?.(sources) ?? 0), 0);
+    }
+    function takeCheckpoint(at) {
+      const checkpoint = passHistory.get(at);
+      if (checkpoint) {
+        passHistory.delete(at);
+        historyBytes -= checkpoint.bytes;
+      }
+      return checkpoint;
+    }
+    function trimHistory(budget, count = 24) {
+      while (passHistory.size && (historyBytes > budget || passHistory.size > count)) {
+        takeCheckpoint(passHistory.keys().next().value);
+      }
+    }
+    function discardPassHistory(from = 0) {
+      for (const at of passHistory.keys()) if (at >= from) takeCheckpoint(at);
+    }
+    function rememberPass(at, items, required) {
+      if (passHistory.has(at)) return;
+      const bytes = items.reduce((sum, block) => sum + block.values.length +
+        (block.differenceBits?.length ?? 0) + apexBytes(block.apex), 0) + paintMemoryBytes(items);
+      const budget = Math.min(historyLimit, memoryLimit - required);
+      if (bytes > budget) return;
+      trimHistory(budget - bytes, 23);
+      try {
+        const snapshot = items.map(({values, spare, previous, source, ...block}, index) => {
+          const bits = values.slice();
+          const copy = {...block, values:bits, source:{W:source.W, H:source.H, val:bits},
+            differenceBits:block.differenceBits?.slice() ?? null};
+          host.prepareStep?.(copy, items[index]);
+          return copy;
+        });
+        passHistory.set(at, {blocks:snapshot, bytes});
+        historyBytes += bytes;
+      } catch (failure) {
+        // The history is optional. The current render can continue if allocation fails.
+        if (!(failure instanceof RangeError)) throw failure;
+      }
+    }
+    function passWork(destination) {
+      let start = -1;
+      for (const at of passHistory.keys()) {
+        if (at <= destination && at > start && (destination < pass || at > pass)) start = at;
+      }
+      if (start < 0) return work(blocks, destination, false, mode, true);
+
+      // A consumed checkpoint becomes the writable bank; the displayed bits stay in place.
+      const saved = takeCheckpoint(start).blocks.map((block, index) => ({
+        ...block, spare:blocks[index].spare, freePositions:positions[index].freePositions ?? null
+      }));
+      const job = work(saved, destination);
+      job.pass = start;
+      return job;
     }
     function advanceWork(job, deadline, publish = false) {
       let committed = false;
@@ -292,9 +355,12 @@
         block.endRow = Math.ceil((job.last + 1) / W);
         block.zeroes = job.zeroes;
         host.paintStep(block, job.phase === 'rewind', job.phase === 'rewind' ? 0 : job.pass + 1, job.apexSeed);
-        const retainedApex = job.blocks === blocks ? 0 : blocks.reduce((sum, item) => sum + (item.differenceBits?.length ?? 0) +
-          (item.apex ?? []).reduce((size, lane) => size + (lane.cells.size + lane.front.size) * 32, 0), 0);
-        if (retainedSnapshotBytes() + memoryBytes(job.blocks) + retainedApex + paintMemoryBytes(blocks) + ((build || job.external) ? memoryBytes(blocks) : 0) > 192 * 1024 * 1024) {
+        const retainedApex = job.blocks === blocks ? 0 : blocks.reduce((sum, item) =>
+          sum + (item.differenceBits?.length ?? 0) + apexBytes(item.apex), 0);
+        const required = retainedSnapshotBytes() + memoryBytes(job.blocks) + retainedApex + paintMemoryBytes(blocks) +
+          ((build || job.external) ? memoryBytes(blocks) : 0);
+        trimHistory(memoryLimit - required);
+        if (required > memoryLimit) {
           throw new RangeError('Для кадров и раскраски нужно больше 192 МиБ. Уменьшите число кадров или размер поля.');
         }
         job.block++; job.cell = 0;
@@ -302,12 +368,19 @@
         job.pass = job.phase === 'rewind' ? 0 : job.pass + 1;
         job.phase = null;
         host.afterComputedPass?.({blocks:job.blocks, pass:job.pass, scene:{...(job.scene ?? captureState()), pass:job.pass}});
-        if (retainedSnapshotBytes() + memoryBytes(job.blocks) + ((build || job.external) ? memoryBytes(blocks) : paintMemoryBytes(blocks)) > 192 * 1024 * 1024) {
+        const committedBytes = retainedSnapshotBytes() + memoryBytes(job.blocks) +
+          ((build || job.external) ? memoryBytes(blocks) : paintMemoryBytes(blocks));
+        trimHistory(memoryLimit - committedBytes);
+        if (committedBytes > memoryLimit) {
           throw new RangeError('Для кадров и истории раскраски нужно больше 192 МиБ. Уменьшите число кадров или размер поля.');
         }
         for (const item of job.blocks) if (item.previous) {
           item.spare = item.previous;
           delete item.previous;
+        }
+        if (!job.external && job.pass !== job.target &&
+            (job.target - job.pass <= recentPasses || job.pass % checkpointInterval === 0)) {
+          rememberPass(job.pass, job.blocks, committedBytes);
         }
         committed = true;
         if (publish) return {done:job.pass === job.target, committed};
@@ -326,6 +399,7 @@
       const requested = state.sources?.map(item => ({...item})) ??
         [{frame:state.sourceFrame, lap:state.sourceLap}];
       operation = build = queuedRequest = null;
+      discardPassHistory();
       let capture;
       try {
         capture = host.prepareSources(requested, memoryBytes(blocks) + retainedSnapshotBytes(), reusable);
@@ -354,10 +428,19 @@
         queuedRequest = {kind:'seek', destination}; render(); host.refresh(); return;
       }
       if (controlSource !== null) { changeSource(controlSource, destination); return; }
-      if (!operation && destination === pass) return;
+      if (destination === pass) {
+        if (operation) {
+          operation = null;
+          error = '';
+          generation++;
+          render(); host.refresh();
+        }
+        return;
+      }
       try {
-        if (!operation) operation = work(blocks, destination, false, mode, true);
+        if (!operation || destination < operation.pass) operation = passWork(destination);
         else operation.target = destination;
+        error = '';
       } catch (failure) { error = failure.message; render(); return; }
       generation++;
       render(); host.refresh();
@@ -415,6 +498,7 @@
           }
         } catch (failure) {
           build = null; running = false; error = failure.message;
+          discardPassHistory();
           if (!blocks.length) host.setActive(false);
           changed = true;
         }
@@ -425,7 +509,7 @@
           if (destination === transportFrame()) running = false;
           else if (controlSource !== null) changeSource(controlSource, destination, true);
           else {
-            try { operation = work(blocks, destination, false, mode, true); generation++; }
+            try { operation = passWork(destination); generation++; }
             catch (failure) { error = failure.message; running = false; }
           }
         }
@@ -433,6 +517,9 @@
           try {
             const result = advanceWork(operation, deadline);
             if (result.done) {
+              if (pass !== operation.pass) {
+                rememberPass(pass, blocks, retainedSnapshotBytes() + memoryBytes(operation.blocks));
+              }
               pass = operation.pass; blocks = operation.blocks;
               revision++; changed = true;
               operation = null; nextAt = now + delay;
@@ -452,6 +539,7 @@
       running = false; build = operation = null; suspended = false;
       queuedRequest = null;
       adjacentPair = null;
+      discardPassHistory();
       blocks = []; positions = []; error = ''; controlSource = null; apexSeed = 'source';
       generation++; revision++;
       sourceControls.hidden = true; rows.replaceChildren();
@@ -477,10 +565,11 @@
     }
     function captureReadySnapshot(extraBytes = 0) {
       if (busyNow()) return null;
-      if (!Number.isSafeInteger(extraBytes) || extraBytes < 0 ||
-          memoryBytes(blocks) + retainedSnapshotBytes() + extraBytes > 192 * 1024 * 1024) {
+      const required = memoryBytes(blocks) + retainedSnapshotBytes() + extraBytes;
+      if (!Number.isSafeInteger(extraBytes) || extraBytes < 0 || required > memoryLimit) {
         throw new RangeError('Для сохранения сцены перед переходом нужно больше 192 МиБ. Уменьшите N или поле.');
       }
+      trimHistory(memoryLimit - required);
       const snapshot = {blocks, extraBytes, positions:positions.map(item => ({...item})), mode, apexSeed,
         sourceFrame, sourceLap, pass, controlSource, playback:playbackState(), hostState:host.captureReadyHost?.()};
       readySnapshots.add(snapshot);
@@ -489,6 +578,7 @@
     function restoreReadySnapshot(snapshot) {
       if (!readySnapshots.has(snapshot)) throw new Error('Сохранённое состояние Аниматрицы уже освобождено.');
       build = operation = queuedRequest = null; suspended = exportLocked = false;
+      discardPassHistory();
       ({blocks, positions, mode, apexSeed, sourceFrame, sourceLap, pass, controlSource} = snapshot);
       running = snapshot.playback.running; adjacentPair = snapshot.playback.adjacentPair;
       nextAt = 0; error = ''; generation++; revision++;
@@ -503,7 +593,11 @@
     function rebuild(changes = {}) { const state = captureState(); if (state) restore({...state, ...changes}); }
     function pause() { running = false; adjacentPair = null; render(); host.refresh(); }
     function playbackState() { return {running, adjacentPair:adjacentPair ? {...adjacentPair} : null}; }
-    function lockExport(active) { exportLocked = active; if (active) running = false; render(); host.refresh(); }
+    function lockExport(active) {
+      exportLocked = active;
+      if (active) running = false;
+      render(); host.refresh();
+    }
     function restorePlayback(state) { running = !!state?.running; adjacentPair = state?.adjacentPair ?? null; nextAt = 0; render(); host.refresh(); }
     function createExportRun(snapshot) {
       let job = null, capturedPositions = '', closed = false;
@@ -525,12 +619,15 @@
             const ready = captureReadyState();
             if (ready && JSON.stringify(ready.sources) === key) captures = blocks.map(block => block.run);
             else {
+              discardPassHistory();
               const collector = host.prepareSources(state.sources, memoryBytes(blocks) + retainedSnapshotBytes());
               while (!captures) { cancelled(); captures = collector.advance(performance.now() + 10); if (!captures) await yieldFrame(); }
             }
             const required = captures.reduce((sum, run) => sum + run.field.val.length * (host.needsPrevious?.() ? 4 : 3) +
               (run.apexWave ?? []).reduce((size, lane) => size + (lane.cells.size + lane.front.size) * 64, 0), 0);
-            if (memoryBytes(blocks) + retainedSnapshotBytes() + required > 192 * 1024 * 1024) {
+            const totalBytes = memoryBytes(blocks) + retainedSnapshotBytes() + required;
+            trimHistory(memoryLimit - totalBytes);
+            if (totalBytes > memoryLimit) {
               throw new RangeError('Для живой сцены и частного экспорта нужно больше 192 МиБ. Уменьшите N или поле.');
             }
             const fresh = captures.map((run, index) => {
@@ -614,7 +711,7 @@
       get moving() { return !exportLocked && (running || busyNow()); },
       get suspended() { return suspended; },
       captureState, captureReadyState, captureReadySnapshot, restoreReadySnapshot, releaseReadySnapshot, setFreePositions, suspend, restore, seek, togglePlayback, advance, close, rebuild, adjacent, pause,
-      playbackState, lockExport, restorePlayback, createExportRun
+      playbackState, lockExport, restorePlayback, createExportRun, discardPassHistory
     };
   }
 })();
