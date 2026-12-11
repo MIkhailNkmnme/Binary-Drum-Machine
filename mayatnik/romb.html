@@ -56,7 +56,7 @@
   <script defer src="mayatnik-rhomb-animatrix.js?v=007"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=402"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=403"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1134,6 +1134,10 @@
     }
     .romb-half-phases #romb-phase-list canvas { display:block; max-width:none; max-height:none; image-rendering:pixelated; }
     .romb-free-phase-controls { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; margin-block:4px; }
+    #romb-phase-cycle-controls, #romb-phase-order { display:grid; gap:2px; width:var(--gz-w); }
+    :is(#romb-phase-cycle-controls, #romb-phase-order)[hidden] { display:none!important; }
+    #romb-phase-order small { line-height:1.2; text-align:center; }
+    #romb-phase-order [aria-current="step"] span { text-decoration:underline; text-underline-offset:2px; }
     .romb-free-phase-scroll { overflow:auto; height:clamp(165px, 55dvh, 640px); border-block:1px solid var(--line); }
     .romb-free-phase-surface { position:relative; min-width:100%; min-height:100%; background-color:#0c1c27;
       background-image:linear-gradient(90deg,#8ab2bc26 1px,transparent 1px),linear-gradient(#8ab2bc26 1px,transparent 1px);
@@ -3003,6 +3007,21 @@
         <div id="romb-phase-layout" class="gz-hx gz-pair gz-split romb-pattern-pair" role="group" aria-label="Четыре выборки 1/2: углы или сетка 2×2">
           <button type="button" id="romb-corner-phases" class="gz-half gz-h0" aria-pressed="false" title="Четыре угловые выборки. Берётся каждый второй пиксель поля, вывод в натуральном масштабе 1/1."><span class="gz-nm">Углы</span></button>
           <button type="button" id="romb-phase-grid" class="gz-half gz-h1" aria-pressed="false" title="Четыре разные выборки 1/2 вместе сеткой 2×2 на всё поле и в видео, без усреднения"><span class="gz-nm">2×2</span></button>
+        </div>
+        <div id="romb-phase-cycle-controls" hidden>
+          <button type="button" id="romb-phase-cycle" class="gz-hx" aria-pressed="false" aria-expanded="false" aria-controls="romb-phase-order romb-field"
+            title="Показывать в основном поле четыре фазы 1/2 по очереди, затем переходить к следующему кадру"><span class="gz-nm">Цикл фаз</span></button>
+          <div id="romb-phase-order" role="group" aria-label="Порядок четырёх фаз" aria-describedby="romb-phase-order-hint" hidden>
+            <small id="romb-phase-order-hint">Нажмите две фазы для обмена.</small>
+            <div class="gz-hx gz-pair gz-split">
+              <button type="button" class="gz-half gz-h0" aria-pressed="false"><span>1</span></button>
+              <button type="button" class="gz-half gz-h1" aria-pressed="false"><span>2</span></button>
+            </div>
+            <div class="gz-hx gz-pair gz-split">
+              <button type="button" class="gz-half gz-h0" aria-pressed="false"><span>3</span></button>
+              <button type="button" class="gz-half gz-h1" aria-pressed="false"><span>4</span></button>
+            </div>
+          </div>
         </div>
         <button type="button" id="romb-corner-tips-down" class="gz-hx" aria-pressed="false" disabled
           title="Повернуть две угловые фазы вершинами вниз. При масштабе меньше 1/1 над каждой показан малый треугольник, оригинал в центре"><span class="gz-nm">Углы ↓</span></button>
