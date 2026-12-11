@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.346</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.347</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -60,7 +60,7 @@
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=424"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=425"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -90,7 +90,7 @@
     .romb-draft-two .romb-zen-watermark,
     html:not(.romb-draft-two) #romb-wave-controls,
     :is(#romb-reflected-lower-inverse, #romb-middle-row-duplicate, #romb-middle-row-solid)[hidden],
-    #romb-wave-close[hidden], #romb-wave-status[hidden], :is(#romb-wave-unfold, #romb-wave-unfold-up, #romb-wave-unfold-layout)[hidden], #romb-wave-play-passes[hidden] { display:none; }
+    #romb-wave-close[hidden], #romb-wave-status[hidden], :is(#romb-wave-unfold, #romb-wave-unfold-up, #romb-wave-unfold-layout, #romb-wave-unfold-places)[hidden], #romb-wave-play-passes[hidden] { display:none; }
     html:not(.romb-draft-two) #romb-loupe { display:none; }
     .romb-field-loupe {
       position:absolute; z-index:12; box-sizing:content-box; pointer-events:none;
@@ -666,6 +666,13 @@
       border: 1px solid var(--line); border-radius: 3px;
     }
     .romb-route-options:is(:popover-open, [data-popup-visible]) { display: grid; }
+    #romb-wave-unfold-places label {
+      display:grid; grid-template-columns:minmax(97px,1fr) 82px; align-items:center;
+      gap:6px; padding:3px 5px; white-space:nowrap;
+    }
+    #romb-wave-unfold-places select {
+      min-width:0; padding:2px; border:1px solid var(--line); color:inherit; background:#10151e; font:inherit;
+    }
     .romb-side-tiles { position:relative; width:128px; height:128px; }
     .romb-side-tile {
       position:absolute; display:grid; place-items:center; width:64px; height:64px; padding:0;
@@ -959,6 +966,13 @@
     #romb-scroll-center[hidden] { display:none; }
     #romb-field-stage[data-scroll-side="center"] #romb-scroll-center { opacity:1; }
     .romb-board #romb-vertex-overlay { position:absolute; left:0; width:100%; pointer-events:none; }
+    #romb-wave-labels {
+      position:absolute; z-index:2; overflow:hidden; pointer-events:none;
+      color:#dce8f4; font:11px/1.25 monospace;
+    }
+    #romb-wave-labels > span {
+      position:absolute; box-sizing:border-box; padding:2px 4px; background:#0e1116e8;
+    }
     #romb-field-stage::before, #romb-field-stage::after {
       content: ""; position: absolute; inset-block: 0; z-index: 1; pointer-events: none;
       width: calc((100% - var(--romb-center-width)) / 2); background: #0005; opacity: 0;
@@ -2620,7 +2634,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=264">Инструкция</a>
+      <a href="romb-instruction.html?v=265">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3052,6 +3066,26 @@
             <button type="button" class="gz-half gz-h1" data-wave-unfold-layout="sides" aria-pressed="false" aria-controls="romb-field"
               aria-label="Развёртки слева и справа от блока" title="Развёртки по бокам"><span class="gz-nm">Бока</span></button>
           </div>
+          <details class="romb-route-picker" id="romb-wave-unfold-places" hidden>
+            <summary class="gz-hx" aria-controls="romb-wave-unfold-place-options"
+              title="Выбрать место каждой развёртки вокруг оригинала">
+              <span class="gz-nm">Места</span><span class="gz-ic" aria-hidden="true">⌄</span>
+            </summary>
+            <div class="romb-route-options" id="romb-wave-unfold-place-options">
+              <label>Развёртка
+                <select aria-controls="romb-field">
+                  <option value="top">Сверху</option><option value="bottom" selected>Снизу</option>
+                  <option value="left">Слева</option><option value="right">Справа</option>
+                </select>
+              </label>
+              <label>Развёртка 2
+                <select aria-controls="romb-field">
+                  <option value="top" selected>Сверху</option><option value="bottom">Снизу</option>
+                  <option value="left">Слева</option><option value="right">Справа</option>
+                </select>
+              </label>
+            </div>
+          </details>
           <p class="progress" id="romb-wave-status" hidden></p>
         </div>
       </div>
@@ -3632,8 +3666,8 @@
           <span class="gz-nm">СтороныЧерёд</span>
         </button>
         <details id="romb-assembly-side-layout-picker" class="romb-route-picker" hidden>
-          <summary class="gz-hx" aria-controls="romb-side-tiles" aria-label="Переставить четыре ромба в сборке"
-            title="Перетащите ромб на другую позицию или нажмите на две позиции по очереди">
+          <summary class="gz-hx" aria-controls="romb-side-tiles" aria-label="Положение и преобразования четырёх ромбов"
+            title="Перетащите ромб или выберите его для отражения, поворота либо копирования">
             <span class="gz-nm">Впритык</span><span class="gz-ic" aria-hidden="true">⌄</span>
           </summary>
           <div class="romb-route-options">
@@ -3643,6 +3677,14 @@
               <button type="button" class="romb-side-tile" aria-pressed="false" data-position="справа"><span>4</span></button>
               <button type="button" class="romb-side-tile" aria-pressed="false" data-position="снизу"><span>2</span></button>
             </div>
+            <button type="button" class="gz-hx" data-side-tile-mirror aria-pressed="false" disabled
+              title="Отразить выбранный ромб сверху вниз"><span class="gz-nm">Зеркало</span></button>
+            <button type="button" class="gz-hx" data-side-tile-turn aria-pressed="false" disabled
+              title="Повернуть выбранный ромб на 180 градусов"><span class="gz-nm">180°</span></button>
+            <button type="button" class="gz-hx" data-side-tile-copy aria-pressed="false" disabled
+              title="Копировать выбранный ромб. После нажатия укажите ячейку назначения."><span class="gz-nm">Копия</span></button>
+            <button type="button" class="gz-hx" data-side-tile-reset
+              title="Восстановить четыре исходных ромба на своих местах"><span class="gz-nm">Сброс</span></button>
           </div>
         </details>
         <button type="button" class="gz-hx" id="romb-assembly-square" aria-pressed="false" aria-controls="romb-field"
@@ -3832,6 +3874,7 @@
       <div id="romb-field-stage">
         <canvas id="romb-field" tabindex="0" role="img" aria-label="Битовое поле ромбового Маятника" aria-describedby="romb-frame romb-zoom-help"></canvas>
         <canvas id="romb-vertex-overlay" aria-hidden="true" hidden></canvas>
+        <div id="romb-wave-labels" hidden></div>
         <svg id="romb-field-axis" aria-hidden="true" hidden>
           <path/><path class="romb-axis-inside"/><path/><path class="romb-axis-inside"/>
         </svg>
