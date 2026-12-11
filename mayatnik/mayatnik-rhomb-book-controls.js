@@ -4,6 +4,15 @@
   const counts = {quarters:8, halves:4, planes:2};
   const degrees = [0, 90, 180, 270, 360];
   const motions = ["page", "down", "up"];
+  const cameras = {
+    all:["4 стороны", "Показать все четыре стороны одновременно"],
+    front:["Спереди", "Посмотреть на книгу спереди"],
+    right:["Справа", "Посмотреть на книгу справа"],
+    back:["Сзади", "Посмотреть на книгу сзади"],
+    left:["Слева", "Посмотреть на книгу слева"],
+    angle:["Под углом", "Посмотреть на рисунки двух плоскостей под углом"],
+    top:["Сверху", "Посмотреть на книгу сверху вдоль общего корешка"]
+  };
   const quarterTurn = Math.PI / 2;
   const clamp01 = value => Math.max(0, Math.min(1, value));
   const short = value => window.HubButtonText?.shortCaption(value) ?? value;
@@ -27,7 +36,10 @@
     const mode = Object.keys(counts).includes(saved?.mode) ? saved.mode : "halves";
     const layouts = {};
     for (const name of Object.keys(counts)) layouts[name] = readLayout(name, saved?.layouts?.[name]);
-    return {mode, layouts, together:saved?.together === true, overhead:saved?.overhead === true, xor:saved?.xor !== false};
+    let projection = "all";
+    if (Object.keys(cameras).includes(saved?.projection)) projection = saved.projection;
+    else if (typeof saved?.overhead === "boolean") projection = saved.overhead ? "top" : "angle";
+    return {mode, layouts, together:saved?.together === true, projection, holdFrame:saved?.holdFrame === true, xor:saved?.xor !== false};
   }
 
   function partName(mode, id) {
@@ -137,9 +149,17 @@
     const timing = pair("Когда поворачивать части",
       ["По очереди", "Поворачивать части в выбранном порядке", () => setGlobal("together", false, "motion")],
       ["Вместе", "Все части начинают и заканчивают поворот вместе", () => setGlobal("together", true, "motion")]);
-    const camera = pair("Вид книги",
-      ["Под углом", "Посмотреть на рисунки двух плоскостей под углом", () => setGlobal("overhead", false, "geometry")],
-      ["Сверху", "Посмотреть на книгу сверху вдоль общего корешка", () => setGlobal("overhead", true, "geometry")]);
+    const cameraChoice = id => [...cameras[id], () => setGlobal("projection", id, "geometry")];
+    const all = makeButton(...cameraChoice("all"));
+    all.setAttribute("aria-label", "Все стороны");
+    panel.append(all);
+    const [front, back] = pair("Передняя и задняя стороны книги", cameraChoice("front"), cameraChoice("back"));
+    const [left, right] = pair("Боковые стороны книги", cameraChoice("left"), cameraChoice("right"));
+    const [oblique, top] = pair("Дополнительные виды книги", cameraChoice("angle"), cameraChoice("top"));
+    const cameraButtons = {all, front, right, back, left, angle:oblique, top};
+    const hold = makeButton("Удержать кадр", "Вращать створки на текущем кадре Маятника. Повторное нажатие возвращает ход поля",
+      () => setGlobal("holdFrame", !state.holdFrame, "transport"));
+    panel.append(hold);
     const xor = makeButton("XOR", "Побитовое наложение пересекающихся рисунков по XOR", () => setGlobal("xor", !state.xor));
     panel.append(xor);
     const target = select("Какие части редактировать. Номера показывают порядок движения", [], value => {
@@ -187,8 +207,8 @@
       subdivision.value = state.mode;
       pressed(timing[0], !state.together);
       pressed(timing[1], state.together);
-      pressed(camera[0], !state.overhead);
-      pressed(camera[1], state.overhead);
+      pressed(hold, state.holdFrame);
+      for (const [id, button] of Object.entries(cameraButtons)) pressed(button, state.projection === id);
       pressed(xor, state.xor);
       const partOptions = order.map((id, position) => {
         const leaf = id % 4;
@@ -262,12 +282,15 @@
         }
         if (Object.keys(settings).length) layouts[mode] = settings;
       }
-      return {mode:state.mode, together:state.together, overhead:state.overhead, xor:state.xor, layouts};
+      return {mode:state.mode, together:state.together, projection:state.projection, holdFrame:state.holdFrame,
+        overhead:state.projection === "top", xor:state.xor, layouts};
     }
 
     sync();
     return {
-      get overhead() { return state.overhead; },
+      get projection() { return state.projection; },
+      get holdFrame() { return state.holdFrame; },
+      get overhead() { return state.projection === "top"; },
       get xor() { return state.xor; },
       get lastSlot() { return lastSlot; },
       restore(saved) { state = readState(saved); sync(); },

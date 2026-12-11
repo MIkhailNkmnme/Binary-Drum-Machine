@@ -1,0 +1,102 @@
+name: Ромбо-книга и плоские фазы · 512
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/romb-book-planar-512.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        variant:
+          - planar-ordinary
+          - planar-left-xor
+          - phase-4-current
+          - phase-4-sequence
+          - phase-16-current
+          - phase-16-sequence
+          - phase-64-current
+          - phase-64-sequence
+          - book-quarters-page
+          - book-quarters-down
+          - book-quarters-up
+          - book-halves-page
+          - book-halves-down
+          - book-halves-up
+          - book-planes-page
+          - book-planes-down
+          - book-planes-up
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/mayatnik-journal/romb-book-planar-512/
+            /tools/youtube/romb-montage-sierpinski-2026-12-07/
+            /mayatnik/mayatnik-rhomb-book.js
+            /mayatnik/mayatnik-rhomb-book-controls.js
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare native renderer
+        run: |
+          git fetch --depth=1 --filter=blob:none origin 838f35d86c3817947e01157e1a1fb5b1cd8fdb6c
+          npm ci --prefix tools/youtube/romb-montage-sierpinski-2026-12-07
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
+      - name: Encode 1024 frames in both formats
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: node tools/mayatnik-journal/romb-book-planar-512/render.cjs "$VARIANT" out tools/youtube/romb-montage-sierpinski-2026-12-07
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.variant }}
+          path: out/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  publish:
+    needs: render
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish MP4 and GIF
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: romb-book-planar-512-20261211
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib, json
+          out = Path('out')
+          records = [json.loads(f.read_text()) for f in sorted(out.glob('*.json'))]
+          assert len(records) == 17
+          for record in records:
+              assert (record['frames'], record['width'], record['height']) == (1024, 512, 512)
+              for item in record['files']:
+                  with (out / item['name']).open('rb') as stream:
+                      assert hashlib.file_digest(stream, 'sha256').hexdigest() == item['sha256']
+          (out / 'manifest.json').write_text(json.dumps(records, ensure_ascii=False, indent=2))
+          PY
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --draft --title 'Ромбо-книга и плоские фазы · 512×512' --notes '17 пар MP4 и GIF. По 1024 кадра в каждом файле. Исходные рисунки и движение получены математическим построением Маятника. Звуковая дорожка отсутствует.'
+          fi
+          gh release view "$TAG" --json assets --jq '.assets[].name' > existing-assets
+          for file in out/*.mp4 out/*.gif out/manifest.json; do
+            if ! grep -Fxq "$(basename "$file")" existing-assets; then gh release upload "$TAG" "$file"; fi
+          done
+          gh release edit "$TAG" --draft=false
