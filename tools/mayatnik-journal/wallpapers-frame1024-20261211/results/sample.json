@@ -1,0 +1,46 @@
+{
+  "frame": 1024,
+  "name": "Киноварь · Ночь",
+  "size": [
+    4096,
+    2160
+  ],
+  "scale": 4,
+  "padding": [
+    2,
+    56,
+    2,
+    56
+  ],
+  "palette": [
+    {
+      "source": "#e1f2ec",
+      "target": "#f4e8dc",
+      "count": 261484
+    },
+    {
+      "source": "#8f7b87",
+      "target": "#2c6d67",
+      "count": 219134
+    },
+    {
+      "source": "#21627e",
+      "target": "#dd2113",
+      "count": 19128
+    },
+    {
+      "source": "#191d1e",
+      "target": "#0e1a20",
+      "count": 24024
+    },
+    {
+      "source": "#ffe184",
+      "target": "#ffd159",
+      "count": 6
+    }
+  ],
+  "file": "pendulum-1024-001.png",
+  "sha256": "a6d9989d1c8120e17bd01af4f3b4cb0b79afa5f21d9f8d84818763b51f08faf2",
+  "decodedEveryPixelExact": true,
+  "sourcePngSha256": "69fb106b9005fc64421ab90d25e770f5c100da4716f8e82a6542880f9868fa88"
+}
