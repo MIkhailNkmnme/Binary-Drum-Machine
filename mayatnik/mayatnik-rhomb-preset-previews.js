@@ -506,6 +506,20 @@
       "vertical"
     ]
   },
+  "fractal-rhombs-512-232": {
+    "frame": 232,
+    "factor": 8,
+    "dx": 7,
+    "dy": 5,
+    "axis": [
+      "vertical",
+      "horizontal"
+    ],
+    "basis": "rendered occupied mask",
+    "rgbaAxes": [
+      "vertical"
+    ]
+  },
   "fractal-rhombs-1024-314": {
     "frame": 314,
     "factor": 16,
