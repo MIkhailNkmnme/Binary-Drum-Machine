@@ -127,6 +127,8 @@
   const halfPhaseLayoutPicker = byId("romb-half-phase-layout");
   const halfPhaseLayoutSelect = byId("romb-half-phase-layout-choice");
   const phaseCycleButton = byId("romb-phase-cycle");
+  const bookGroup = byId("romb-book-group"), bookButton = byId("romb-book-toggle");
+  const bookPanel = byId("romb-book-controls"), bookPosition = byId("romb-book-position");
   const phaseOrderPanel = byId("romb-phase-order");
   const phaseOrderButtons = [...(phaseOrderPanel?.querySelectorAll("button") ?? [])];
   const freePhaseBlendPicker = byId("romb-free-phase-operation");
@@ -140,8 +142,9 @@
   let phaseFactor = 0, phaseKey = "", phaseTiles = [], averageTile;
   let samplePhaseFactor = 0;
   let halfPhaseLayout = "column", freePhaseBlend = "xor", freeHalfPhases;
-  let phaseCycleEnabled = false, phaseOrder = [0, 1, 2, 3], phaseSlot = 0;
-  let phaseSwapSlot = null, cycleTile, phaseCycleJustEnabled = false;
+  let phaseCycleEnabled = false, phaseOrder = [0, 1, 2, 3], subframe = 0;
+  let bookControls, bookEnabled = false, bookOffset = 0, beforeBookView = null;
+  let phaseSwapSlot = null, cycleTile, sequenceJustEnabled = false;
   let halfPhaseFocus = null, scrollToHalfPhases = false, halfPhaseRulerSpace = 0, halfPhaseRulerLimit = Infinity;
   let showRhombCopies = false;
   let rhombCopyScratch;
@@ -969,11 +972,15 @@
     halfPhaseLayout = ["column", "grid", "free"].includes(saved.halfPhaseLayout) ? saved.halfPhaseLayout
       : saved.halfPhasesAroundCenter === true ? "grid" : "column";
     if (halfPhaseLayout === "free" && !freeHalfPhases) halfPhaseLayout = "column";
-    phaseCycleEnabled = separateHalfPhases && !!phaseCycleButton && saved.phaseCycleEnabled === true;
+    bookControls?.restore(saved.rhombBook?.settings);
+    beforeBookView = null;
+    bookEnabled = !!bookControls && saved.rhombBook?.enabled === true;
+    bookOffset = [0, 1, 2, 3].includes(saved.rhombBook?.offset) ? saved.rhombBook.offset : 0;
+    phaseCycleEnabled = separateHalfPhases && !bookEnabled && !!phaseCycleButton && saved.phaseCycleEnabled === true;
     const order = saved.phaseOrder;
     phaseOrder = Array.isArray(order) && order.length === 4 && [0, 1, 2, 3].every(id => order.includes(id))
       ? [...order] : [0, 1, 2, 3];
-    phaseSlot = 0;
+    subframe = 0;
     phaseSwapSlot = null;
     freePhaseBlend = ["xor", "and", "xnor"].includes(saved.freePhaseBlend) ? saved.freePhaseBlend : "xor";
     halfPhaseLayoutSelect.value = halfPhaseLayout;
@@ -1047,6 +1054,7 @@
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
       halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.capture(),
       ...(separateHalfPhases ? {phaseCycleEnabled, phaseOrder:[...phaseOrder]} : {}),
+      ...(bookControls ? {rhombBook:{enabled:bookEnabled, offset:bookOffset, settings:bookControls.capture()}} : {}),
       ...(draftTwo ? {showWaveUnfold} : {}),
       showOverview, showStatistics, showFieldAxisA, showBitDigits, showBitCenters, showBitGrid, showBitContours, showCellContours, showContourFill, showRhombCopies,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
@@ -1412,7 +1420,7 @@
   }
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false} = {}) {
-    phaseSlot = 0;
+    subframe = 0;
     pendingAnimatrix = null;
     fieldWave?.close();
     previousFrameBits = frameDifference = null;
@@ -1463,7 +1471,8 @@
       differenceAnchor = frame;
       if (cycle && savedRun.cycle) Object.assign(cycle, savedRun.cycle, {lap: shared.lap});
     }
-    fit(initialScale);
+    if (bookEnabled && frameSequenceActive() && !keepScale && !shared?.cameras?.[0]) fitBook();
+    else fit(initialScale);
     fitCoin(keepScale ? coinView.scale : null);
     if (savedRun) {
       pendingAnimatrix = fieldWave ? shared?.animatrix ?? null : null;
@@ -1963,7 +1972,7 @@
     }
     edgeButtons.counterStep.disabled = isVertical() || fractalActive();
     exactZoomButton?.setAttribute("aria-pressed", String(zoomMode === "fixed"));
-    reducedZoomButton?.setAttribute("aria-pressed", String(zoomMode === "compare" && !phaseCycleActive()));
+    reducedZoomButton?.setAttribute("aria-pressed", String(zoomMode === "compare" && !frameSequenceActive()));
     plainZoomButton?.setAttribute("aria-pressed", String(zoomMode === "plain"));
     fixedExactZoomButton?.setAttribute("aria-pressed", String(zoomMode === "locked"));
     syncScaleModeCluster();
@@ -3431,7 +3440,7 @@
   }
 
   function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false, preserveWave = false) {
-    phaseSlot = 0;
+    subframe = 0;
     if (!preserveWave) {
       pendingAnimatrix = null;
       fieldWave?.close();
@@ -3483,16 +3492,16 @@
   function stepForward() {
     if (fieldWave?.values) return fieldWave.seek(Math.min(maxFrame, (fieldWave.target ?? fieldWave.transportFrame) + stepCount()));
     if (deferStepForSearch(stepForward)) return;
-    if (phaseCycleActive()) {
+    if (frameSequenceActive()) {
       if (pending) return;
       stop();
-      if (moveWithinPhaseFrame(1)) return;
+      if (stepWithinFrame(1)) return;
     }
     if (!pending && frame === maxFrame) {
       syncTransport();
       return;
     }
-    const count = stepCount();
+    const count = bookEnabled && frameSequenceActive() ? 1 : stepCount();
     if (hubFour) {
       seek(Math.min(maxFrame, (seekTarget ?? frame) + count));
       finishStepBeforePainting = pending !== 0;
@@ -3508,19 +3517,19 @@
   function stepBack() {
     if (fieldWave?.values) return fieldWave.seek(Math.max(0, (fieldWave.target ?? fieldWave.transportFrame) - stepCount()));
     if (deferStepForSearch(stepBack)) return;
-    const cycling = phaseCycleActive();
+    const cycling = frameSequenceActive();
     if (cycling) {
       if (pending) return;
       stop();
-      if (moveWithinPhaseFrame(-1)) return;
+      if (stepWithinFrame(-1)) return;
     }
     const position = seekTarget ?? frame;
     const completed = cycle?.period ? cycle.lap * cycle.period : 0;
-    const target = Math.max(0, position + completed - stepCount());
+    const target = Math.max(0, position + completed - (bookEnabled && cycling ? 1 : stepCount()));
     const lap = cycle?.period ? Math.max(0, Math.floor((target - cycle.start) / cycle.period)) : 0;
     seek(target - (cycle?.period || 0) * lap, lap);
     if (cycling) {
-      phaseSlot = 3;
+      subframe = lastSubframe();
       syncTransport();
     }
     finishStepBeforePainting = pending !== 0;
@@ -3572,7 +3581,8 @@
   }
 
   function projectedBounds() {
-    if (phaseCycleActive() && field) {
+    if (frameSequenceActive() && field) {
+      if (bookEnabled) return window.MayatnikRhombBook.bounds(field, bookControls.overhead);
       const width = Math.ceil(field.W / 2), height = Math.ceil(field.H / 2);
       const cx = field.W / 2 - fieldColumns().origin, cy = field.H / 2 - fieldRowOrigin();
       const center = projectBox(cx, cx, cy, options.square, cy);
@@ -3924,6 +3934,7 @@
   }
 
   function limitPixelScale(scale, camera) {
+    if (camera === view && bookEnabled && frameSequenceActive()) return scale;
     // Lock the physical raster even when fitting, restoring a scene or framing video.
     if (camera === view && (zoomMode === "locked" || halfPhaseMode())) return 1;
     if (camera === view && separateHalfPhases && !fieldWave?.values && scale !== null) return Math.max(1, scale);
@@ -3938,16 +3949,49 @@
   }
 
   function halfPhaseMode() {
-    return separateHalfPhases && zoomMode === "compare" && !phaseCycleActive();
+    return separateHalfPhases && zoomMode === "compare" && !frameSequenceActive();
   }
 
-  function phaseCycleActive() {
-    return phaseCycleEnabled && !selectedAssembly && !fieldWave?.values && !privateRunDepth;
+  function frameSequenceActive() {
+    return (phaseCycleEnabled || bookEnabled) && !selectedAssembly && !fieldWave?.values && !privateRunDepth;
+  }
+
+  function lastSubframe() {
+    return bookEnabled ? bookControls.lastSlot : 3;
+  }
+
+  function bookTurn() {
+    return (frame + (cycle?.lap ?? 0) * (cycle?.period ?? 0) + bookOffset) % 4;
+  }
+
+  function fitBook() {
+    const bounds = projectedBounds(), ratio = devicePixelRatio || 1;
+    const availableWidth = fieldStage.clientWidth || innerWidth;
+    fit(Math.min(1, 0.94 * ratio * Math.min(availableWidth / (bounds.right - bounds.left),
+      innerHeight / (bounds.bottom - bounds.top))));
+  }
+
+  function leaveBook() {
+    if (!bookEnabled) return;
+    bookEnabled = false;
+    subframe = 0;
+    if (beforeBookView) Object.assign(view, beforeBookView);
+    else fit(1);
+    beforeBookView = null;
   }
 
   function syncPhaseOrder() {
     if (!separateHalfPhases || !phaseCycleButton) return;
-    const active = phaseCycleActive();
+    const sequenceActive = frameSequenceActive();
+    if (bookControls) {
+      const open = bookEnabled && sequenceActive;
+      bookButton.disabled = !!selectedAssembly || !!fieldWave?.values;
+      bookButton.setAttribute("aria-pressed", String(open));
+      bookButton.setAttribute("aria-expanded", String(open));
+      bookPanel.hidden = bookPosition.hidden = !open;
+      if (open) bookPosition.textContent = bookControls.label(subframe);
+    }
+    const active = phaseCycleEnabled && sequenceActive;
     phaseCycleButton.disabled = !!selectedAssembly || !!fieldWave?.values;
     phaseCycleButton.setAttribute("aria-pressed", String(active));
     phaseCycleButton.setAttribute("aria-expanded", String(active));
@@ -3959,17 +4003,21 @@
       const label = `Место ${slot + 1}. Фаза ${number} (${id % 2}, ${id >> 1})`;
       button.setAttribute("aria-label", label);
       button.setAttribute("aria-pressed", String(slot === phaseSwapSlot));
-      button.setAttribute("aria-current", slot === phaseSlot ? "step" : "false");
+      button.setAttribute("aria-current", slot === subframe ? "step" : "false");
     });
   }
 
   // A phase-only move leaves the source bits, frame number and lap intact.
-  function moveWithinPhaseFrame(direction) {
-    const next = phaseSlot + direction;
-    if (next >= 0 && next < 4) phaseSlot = next;
-    else if (!canAdvanceFrames()) phaseSlot = (next + 4) % 4;
+  function stepWithinFrame(direction) {
+    const end = lastSubframe();
+    const next = subframe + direction;
+    if (next >= 0 && next <= end) subframe = next;
+    else if (!canAdvanceFrames()) {
+      subframe = direction > 0 ? 0 : end;
+      if (bookEnabled) bookOffset = (bookOffset + direction + 4) % 4;
+    }
     else {
-      phaseSlot = direction > 0 ? 0 : 3;
+      subframe = direction > 0 ? 0 : end;
       syncPhaseOrder();
       return false;
     }
@@ -4982,15 +5030,35 @@
     if (hubScene) paintPhaseViewer();
   }
 
-  function paintSampledTiles(tiles, {factor, left, top, width, height}, marks, free = false) {
-    const {W, H, val} = field;
-    const originX = fieldColumns().origin % factor, originY = fieldRowOrigin() % factor;
-    const difference = !free && screenDifference?.field === field ? screenDifference : null;
+  function sampleFieldColors(marks, difference) {
     const paint = !difference && (marks || options.apexPaint || options.markRepeats || options.adjacentFill || options.largeAreaFill ||
         options.colorHoleCounts || showDiagonalFill || contourFillEnabled() || alternateRowColors || alternateFractalTiers)
       ? prepareAssemblyPaint(marks, false) : null;
     const palette = [screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)];
     const color = new Uint32Array(1), priority = new Uint8Array(1);
+    function ink(row, column, bit, highlight) {
+      if (difference) {
+        color[0] = 0;
+        paintDifferenceCell(color, 0, row, column, bit, difference);
+        return color[0];
+      }
+      if (highlight) return sequenceInks[bit + (highlight === 2 ? 2 : 0)];
+      if (!paint) return palette[bit];
+      color[0] = priority[0] = 0;
+      paintAssemblyCell(color, priority, 0, row, column, bit, paint);
+      return color[0];
+    }
+    function highlight(index) {
+      return sequenceSearch?.has(field, paintFrame(), index, true) ? (sequenceSearch.selected(index, field) ? 2 : 1) : 0;
+    }
+    return {ink, highlight, palette};
+  }
+
+  function paintSampledTiles(tiles, {factor, left, top, width, height}, marks, free = false) {
+    const {W, H, val} = field;
+    const originX = fieldColumns().origin % factor, originY = fieldRowOrigin() % factor;
+    const difference = !free && screenDifference?.field === field ? screenDifference : null;
+    const colors = sampleFieldColors(marks, difference);
     for (const tile of tiles) {
       const firstColumn = left + (tile.dx + originX) % factor, firstRow = top + (tile.dy + originY) % factor;
       tile.words.fill(0);
@@ -5002,26 +5070,26 @@
         for (let c = 0, x = firstColumn; c < width && x < W; c++, x += factor) {
           const index = y * W + x, bit = val[index];
           const at = r * width + c;
-          if (difference) {
-            paintDifferenceCell(tile.words, at, y, x, bit, difference);
-            continue;
-          }
-          if (bit < 0) continue;
-          const found = sequenceSearch?.has(field, paintFrame(), index, true);
-          const selected = found && sequenceSearch.selected(index, field);
-          if (free) tile.freeCells[at] = (bit + 1) | (found ? 4 : 0) | (selected ? 8 : 0);
-          if (found) {
-            tile.words[at] = sequenceInks[bit + (selected ? 2 : 0)];
-          } else if (paint) {
-            color[0] = priority[0] = 0;
-            paintAssemblyCell(color, priority, 0, y, x, bit, paint);
-            tile.words[at] = color[0];
-          } else tile.words[at] = palette[bit];
+          if (bit < 0 && !difference) continue;
+          const highlight = difference ? 0 : colors.highlight(index);
+          if (free) tile.freeCells[at] = (bit + 1) | (highlight ? 4 : 0) | (highlight === 2 ? 8 : 0);
+          tile.words[at] = colors.ink(y, x, bit, highlight);
         }
       }
       if (!free) tile.ctx.putImageData(tile.image, 0, 0);
     }
-    return palette;
+    return colors.palette;
+  }
+
+  function paintBook(viewport, marks) {
+    const difference = screenDifference?.field === field ? screenDifference : null;
+    const colors = sampleFieldColors(marks, difference);
+    window.MayatnikRhombBook.draw(context, {field, viewport, angles:bookControls.angles(subframe, bookTurn()),
+      overhead:bookControls.overhead, xor:bookControls.xor, palette:colors.palette,
+      colorAt(index) {
+        return colors.ink(Math.floor(index / field.W), index % field.W, field.val[index],
+          difference ? 0 : colors.highlight(index));
+      }});
   }
 
   function paintCyclePhase(x, y, scale, bounds, marks) {
@@ -5036,7 +5104,7 @@
       const buffer = document.createElement("canvas");
       cycleTile = {canvas:buffer, ctx:buffer.getContext("2d")};
     }
-    const id = phaseOrder[phaseSlot];
+    const id = phaseOrder[subframe];
     cycleTile.dx = id % 2;
     cycleTile.dy = id >> 1;
     tileBuffer(cycleTile, width, height, 1);
@@ -5140,7 +5208,7 @@
       if (normalDraftField && cssHeight > innerHeight) topScrollSpace = Math.round(innerHeight / 2);
       if (normalDraftField && cssHeight < innerHeight) {
         const centeredTop = (innerHeight - cssHeight) / 2;
-        const printed = phaseCycleActive() ? bounds : fullFieldBounds();
+        const printed = frameSequenceActive() ? bounds : fullFieldBounds();
         const top = centeredTop + (printed.top - bounds.top) * scale;
         const bottom = Math.max(centeredTop + cssHeight, centeredTop + (printed.bottom - bounds.top) * scale);
         if (top >= 0 && bottom < innerHeight) {
@@ -6765,7 +6833,7 @@
     if (compare || halfPhases) {
       if (phasePanel && !phasePanel.open) phasePanel.open = true;
     }
-    const cycling = phaseCycleActive();
+    const cycling = frameSequenceActive();
     if (!wave && (isolated || four || cycling) && overview) overview.hidden = true;
     const overviewFrame = wave || !(isolated || four || cycling) ? overviewGeometry() : null;
     const wholeSingle = !wave && liveRhombStudy(), cornersStudy = !wave && liveCornersDownStudy(selectedScale);
@@ -6883,7 +6951,8 @@
       hideCornerCopies();
       clearVertexFlash();
       combinedView.hidden = true;
-      paintCyclePhase(x, y, scale, bounds, marks);
+      if (bookEnabled) paintBook({x, y, scale}, marks);
+      else paintCyclePhase(x, y, scale, bounds, marks);
       paintGifCrop(context, canvas, view, x, y, scale, ratio);
       updateLabels(scale, null, fillOnly);
       return;
@@ -8235,7 +8304,7 @@
   }
 
   function liveCornerRhombs() {
-    return options.cornerPhases && options.cornerRhombs && !phaseCycleActive() && !view.gifCrop.enabled &&
+    return options.cornerPhases && options.cornerRhombs && !frameSequenceActive() && !view.gifCrop.enabled &&
       selectedAssembly!=="four" && !isolatedAssembly();
   }
 
@@ -8244,7 +8313,7 @@
   }
 
   function liveTriangleCorners() {
-    return options.cornerPhases && !options.cornerGrid && !options.cornerRhombs && !phaseCycleActive() &&
+    return options.cornerPhases && !options.cornerGrid && !options.cornerRhombs && !frameSequenceActive() &&
       !view.gifCrop.enabled && selectedAssembly!=="four" && !isolatedAssembly() && fixedTriangleCornerPhases();
   }
 
@@ -8946,7 +9015,8 @@
     if (frameSlider.value !== sliderValue) frameSlider.value = sliderValue;
     const inlineValue = byId("romb-frame-inline-value");
     if (inlineValue) {
-      inlineValue.textContent = phaseCycleActive() ? formatter.format(actualFrame) + " · " + (phaseOrder[phaseSlot] + 1) : formatter.format(actualFrame);
+      const stepLabel = bookEnabled ? subframe + "/" + lastSubframe() : String(phaseOrder[subframe] + 1);
+      inlineValue.textContent = formatter.format(actualFrame) + (frameSequenceActive() ? " · " + stepLabel : "");
       const first = Number(frameSlider.min) || 0;
       const position = value => 100 * clamp((value - first) / Math.max(1, end - first), 0, 1);
       const actual = position(actualFrame), target = position(targetFrame ?? actualFrame);
@@ -9702,6 +9772,7 @@
     controls.querySelector("#romb-compare-variants")?.remove();
     controls.querySelector(".romb-zoom-group")?.remove();
     controls.querySelector("#romb-field-view-group")?.remove();
+    controls.querySelector("#romb-book-group")?.remove();
     controls.querySelector("#romb-cell-contours")?.remove();
     controls.querySelector("#romb-cell-contour-filter")?.remove();
     controls.querySelector("#romb-contour-fill-pair")?.remove();
@@ -10302,7 +10373,7 @@
       routes: [routeChanges, verticalRouteChanges, reversalChanges, bounceChanges, insideBounceChanges].map(changes => [...changes]),
       cameras: [view, coinView].map(({x, y, scale}) => ({x, y, scale})),
       scrollTop: zen ? null : window.scrollY - fieldTopScrollSpace,
-      phase: {factor: phaseFactor, page: Number(phasePage.value), ...(phaseCycleActive() ? {slot:phaseSlot} : {})}
+      phase: {factor: phaseFactor, page: Number(phasePage.value), ...(frameSequenceActive() ? {slot:subframe} : {})}
     };
     if (includeErasures && scene.animatrix && !scene.animatrix.erasures) {
       const erasures = sequenceSearch?.captureManyErasures(scene);
@@ -10826,8 +10897,9 @@
   }
 
   function restoreSharedView(scene) {
-    phaseSlot = [0, 1, 2, 3].includes(scene.phase?.slot) ? scene.phase.slot : 0;
-    if (phaseCycleActive()) syncTransport();
+    const slot = scene.phase?.slot;
+    subframe = Number.isSafeInteger(slot) && slot >= 0 && slot <= lastSubframe() ? slot : 0;
+    if (frameSequenceActive()) syncTransport();
     for (const [index, camera] of [view, coinView].entries()) {
       const saved = scene.cameras?.[index];
       if (!saved || ![saved.x, saved.y].every(value => Number.isFinite(value) && Math.abs(value) <= maxFrame)) continue;
@@ -11785,9 +11857,9 @@
     }
     const manualButton = byId("romb-adjacent-manual");
     if (manualButton) manualButton.disabled = wave ? wave.busy : resizing || noMotion;
-    const cycling = phaseCycleActive();
-    const lastStep = (hubFour ? seekTarget ?? frame : frame) === maxFrame && !(cycling && (phaseSlot < 3 || noMotion));
-    const firstStep = (seekTarget ?? frame) === 0 && !(cycling && (phaseSlot > 0 || noMotion || cycle?.lap > 0));
+    const cycling = frameSequenceActive();
+    const lastStep = (hubFour ? seekTarget ?? frame : frame) === maxFrame && !(cycling && (subframe < lastSubframe() || noMotion));
+    const firstStep = (seekTarget ?? frame) === 0 && !(cycling && (subframe > 0 || noMotion || cycle?.lap > 0));
     stepButton.disabled = wave ? wave.busy || (wave.target ?? wave.transportFrame) >= maxFrame : resizing || (noMotion && !cycling) || lastStep;
     backButton.disabled = wave ? wave.busy || (wave.target ?? wave.transportFrame) === 0 : resizing || firstStep;
     const hubZen = document.documentElement.classList.contains("romb-hub-zen");
@@ -11912,17 +11984,17 @@
     const continuingStep = pending !== 0;
     layerCommit = false;
     if (committingLayers) nextBatchAt = now + delay;
-    const readyForStep = !committingLayers && !pending && !phaseCycleJustEnabled && (queuedSearchStep !== null || (playing && now >= nextBatchAt));
-    phaseCycleJustEnabled = false;
+    const readyForStep = !committingLayers && !pending && !sequenceJustEnabled && (queuedSearchStep !== null || (playing && now >= nextBatchAt));
+    sequenceJustEnabled = false;
     const waitingForSearch = readyForStep && searchBlocksStep();
     if (readyForStep && !waitingForSearch) {
       if (queuedSearchStep) {
         const step = queuedSearchStep;
         queuedSearchStep = null;
         step();
-      } else if (phaseCycleActive() && moveWithinPhaseFrame(1)) {
+      } else if (frameSequenceActive() && stepWithinFrame(1)) {
         nextBatchAt = now + delay;
-        if (phaseSlot === 3 && frame === maxFrame && canAdvanceFrames() && !adjacentLoop) stop();
+        if (subframe === lastSubframe() && frame === maxFrame && canAdvanceFrames() && !adjacentLoop) stop();
       } else if (adjacentLoop) {
         const target = adjacentLoop.next;
         adjacentLoop.next = target === adjacentLoop.lower ? adjacentLoop.lower + 1 : adjacentLoop.lower;
@@ -11930,7 +12002,8 @@
         const lap = period ? Math.max(0, Math.floor((target - cycle.start) / period)) : 0;
         seek(target - period * lap, lap, true);
         nextBatchAt = now + delay;
-      } else pending = playDirection < 0 ? -Math.min(frame, stepCount()) : stepCount();
+      } else if (bookEnabled && frameSequenceActive()) pending = 1;
+      else pending = playDirection < 0 ? -Math.min(frame, stepCount()) : stepCount();
     }
     let waitingForErasure = false;
     if (!committingLayers && pending) {
@@ -11939,7 +12012,7 @@
       const boundary = reversing ? 0 : maxFrame;
       // Only the new detent batches complete playback steps. Search, recording,
       // reverse playback and synchronized Hub layers retain their paint barriers.
-      const unlimitedBatch = speed.valueAsNumber === 117 && playing && !phaseCycleActive() && !continuingStep && !reversing && seekTarget === null &&
+      const unlimitedBatch = speed.valueAsNumber === 117 && playing && !frameSequenceActive() && !continuingStep && !reversing && seekTarget === null &&
         !adjacentLoop && !queuedSearchStep && !sequenceSearch?.waitsForFrames() &&
         !recording && !liveRecorder?.active && !hubFour && !hubTriangleFeed &&
         !(hubScene && (hubLayers.triangle.enabled || hubLayers.compare.enabled));
@@ -11973,7 +12046,7 @@
         nextBatchAt = now + delay;
       }
       if (frame === boundary && !adjacentLoop && !queuedSearchStep) {
-        if (phaseCycleActive() && !reversing && phaseSlot < 3) {
+        if (frameSequenceActive() && !reversing && subframe < lastSubframe()) {
           pending = 0;
           seekTarget = null;
           finishStepBeforePainting = false;
@@ -13152,9 +13225,9 @@
     if (fieldWave?.values) return fieldWave.togglePlayback();
     if (fieldResize) return;
     if (hubFour) return toggleHubPlayback(playDirection);
-    if (!canAdvanceFrames() && !phaseCycleActive()) return;
+    if (!canAdvanceFrames() && !frameSequenceActive()) return;
     if (frame === maxFrame && !playing && !pending && !queuedSearchStep &&
-        !(phaseCycleActive() && (phaseSlot < 3 || !canAdvanceFrames()))) return;
+        !(frameSequenceActive() && (subframe < lastSubframe() || !canAdvanceFrames()))) return;
     if (playing && pending && !adjacentLoop) {
       // Finish the current group of passes before presenting the paused frame.
       setPlaying(false);
@@ -13167,7 +13240,7 @@
       redraw();
     } else {
       beginPlayback(1);
-      if (phaseCycleActive()) nextBatchAt = performance.now() + delay;
+      if (frameSequenceActive()) nextBatchAt = performance.now() + delay;
     }
   }
 
@@ -13249,6 +13322,7 @@
     samplePhaseFactor = 0;
     if (separateHalfPhases) {
       const opening = !halfPhaseMode();
+      leaveBook();
       phaseCycleEnabled = false;
       phaseSwapSlot = null;
       if (opening && zen) leaveZen?.();
@@ -13272,16 +13346,52 @@
     zoomBy(0.5);
     redraw();
   });
+  if (separateHalfPhases && bookPanel && window.MayatnikRhombBook && window.MayatnikRhombBookControls) {
+    bookControls = window.MayatnikRhombBookControls.create(bookPanel, change => {
+      if (change === "geometry" && frameSequenceActive() && bookEnabled) fitBook();
+      if (change === "motion") {
+        subframe = Math.min(subframe, lastSubframe());
+        sequenceJustEnabled = true;
+      }
+      syncTransport();
+      save();
+      redraw();
+    });
+    bookGroup.hidden = false;
+    bookButton.addEventListener("click", () => {
+      if (bookEnabled) leaveBook();
+      else {
+        beforeBookView = {x:view.x, y:view.y, scale:view.scale};
+        phaseCycleEnabled = false;
+        phaseSwapSlot = null;
+        subframe = 0;
+        bookOffset = (4 - ((frame + (cycle?.lap ?? 0) * (cycle?.period ?? 0)) % 4)) % 4;
+        bookEnabled = true;
+        sequenceJustEnabled = true;
+        scrollToHalfPhases = false;
+        fitBook();
+        nextBatchAt = performance.now() + delay;
+        const rect = canvas.getBoundingClientRect();
+        if (!zen && (rect.bottom <= 0 || rect.top >= innerHeight)) canvas.scrollIntoView({block:"center", inline:"nearest"});
+      }
+      sequenceSearch?.syncTarget();
+      syncEdgeButtons();
+      syncTransport();
+      save();
+      redraw();
+    });
+  } else bookGroup?.remove();
   if (separateHalfPhases) {
     if (phaseCycleButton) {
       byId("romb-phase-cycle-controls").hidden = false;
       phaseCycleButton.addEventListener("click", () => {
+        leaveBook();
         phaseCycleEnabled = !phaseCycleEnabled;
-        phaseSlot = 0;
+        subframe = 0;
         phaseSwapSlot = null;
         scrollToHalfPhases = false;
         if (phaseCycleEnabled) {
-          phaseCycleJustEnabled = true;
+          sequenceJustEnabled = true;
           fit(1);
           nextBatchAt = performance.now() + delay;
           const rect = canvas.getBoundingClientRect();
@@ -15628,6 +15738,7 @@
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
     window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab, reorderTabs:!draftTwo});
+    bookGroup?.querySelector(".zgh-title")?.setAttribute("data-user-label", "");
     placeGifCount(gifCountLabel);
     if (variantPane) {
       document.documentElement.classList.add("romb-variant-pane");
