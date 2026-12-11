@@ -37,9 +37,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            tools/mayatnik-journal/romb-book-planar-512
-            tools/youtube/romb-montage-sierpinski-2026-12-07
+            /tools/mayatnik-journal/romb-book-planar-512/
+            /tools/youtube/romb-montage-sierpinski-2026-12-07/
+            /mayatnik/mayatnik-rhomb-book.js
+            /mayatnik/mayatnik-rhomb-book-controls.js
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

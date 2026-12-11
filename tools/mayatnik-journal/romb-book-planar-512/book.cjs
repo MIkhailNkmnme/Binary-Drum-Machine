@@ -1,8 +1,9 @@
 "use strict";
 
+const fs = require("node:fs");
 const path = require("node:path");
 const {createRequire} = require("node:module");
-const {source, defaultRuntime} = require("./model.cjs");
+const {defaultRuntime} = require("./model.cjs");
 
 const size = 512;
 const frameCount = 1024;
@@ -17,6 +18,11 @@ const movements = [
   {motion:"up", name:"скрутка снизу"}
 ];
 
+// The series checkout supplies the v0.406 projection. The field model stays on v0.405.
+function bookSource(name) {
+  return fs.readFileSync(path.resolve(__dirname, "../../../mayatnik", name), "utf8");
+}
+
 // Each outbound movement is followed by the inverse from its final pose.
 // A complete native button sequence advances the pendulum by one source frame.
 function choreography(mode, count, motion) {
@@ -29,7 +35,7 @@ function choreography(mode, count, motion) {
       const direction = (quarterTurns <= 2 ? 1 : -1) * (returning ? -1 : 1);
       const order = returning ? normal.slice().reverse() : normal.slice();
       const parts = normal.map(() => ({angle, direction, motion}));
-      const settings = {mode, together, overhead:false, xor:true, layouts:{[mode]:{order, parts}}};
+      const settings = {mode, together, projection:"all", xor:true, layouts:{[mode]:{order, parts}}};
       const nativeSteps = 12 * quarterTurns * (together ? 1 : count);
       chapters.push({sourceFrame:262 + chapters.length, angle, direction, together, settings,
         turn:returning ? 3 : 0, nativeSteps});
@@ -50,7 +56,7 @@ function choreography(mode, count, motion) {
 const bookVariants = groups.flatMap(({mode, name:groupName, count}) =>
   movements.map(({motion, name:motionName}) => ({
     id:"book-" + mode + "-" + motion, title:groupName + " · " + motionName,
-    kind:"book", mode, motion, sceneName:262, turned:false, chapters:choreography(mode, count, motion)
+    kind:"book", mode, motion, projection:"all", sceneName:262, turned:false, chapters:choreography(mode, count, motion)
   })));
 
 function loadControls(chapters, runtime) {
@@ -59,7 +65,7 @@ function loadControls(chapters, runtime) {
   const dom = new JSDOM();
   try {
     const {window} = dom, {document} = window;
-    new Function("window", "document", "Option", source("mayatnik/mayatnik-rhomb-book-controls.js"))(
+    new Function("window", "document", "Option", bookSource("mayatnik-rhomb-book-controls.js"))(
       window, document, window.Option);
     const controls = window.MayatnikRhombBookControls.create(document.createElement("div"), () => {});
     return chapters.map(chapter => {
@@ -77,10 +83,10 @@ function createBookRenderer(variant, model, runtime) {
   const canvas = createCanvas(size, size), context = canvas.getContext("2d");
   const api = {};
   const document = {createElement:() => createCanvas(1, 1)};
-  new Function("window", "document", "Path2D", source("mayatnik/mayatnik-rhomb-book.js"))(api, document, Path2D);
+  new Function("window", "document", "Path2D", bookSource("mayatnik-rhomb-book.js"))(api, document, Path2D);
   const book = api.MayatnikRhombBook;
   const chapters = loadControls(variant.chapters, runtime);
-  let active, field, pixels, palette, viewport, lastSlot, output;
+  let active, field, pixels, palette, lastSlot, output;
   return function render(index) {
     if (!Number.isInteger(index) || index < 0 || index >= frameCount) throw RangeError("Номер выходного кадра вне диапазона 0…1023");
     if (!active || index < active.chapter.first || index >= active.chapter.end) {
@@ -90,16 +96,13 @@ function createBookRenderer(variant, model, runtime) {
       const image = model.image();
       pixels = new Uint32Array(image.data.buffer, image.data.byteOffset, image.data.byteLength / 4);
       palette = model.palette();
-      const {left, top, right, bottom} = book.bounds(field, active.chapter.settings.overhead);
-      const scale = Math.min(1, 0.94 * size / Math.max(right - left, bottom - top));
-      viewport = {x:size / 2, y:size / 2, scale};
       lastSlot = -1;
     }
     const {chapter, poses} = active;
     const slot = Math.round((poses.length - 1) * (index - chapter.first) / (chapter.end - chapter.first - 1));
     if (slot !== lastSlot) {
-      const {overhead, xor} = chapter.settings;
-      book.draw(context, {field, viewport, angles:poses[slot], overhead, xor, palette, colorAt:id => pixels[id]});
+      const {projection, xor} = chapter.settings;
+      book.draw(context, {field, projection, angles:poses[slot], xor, palette, colorAt:id => pixels[id]});
       context.save();
       context.globalCompositeOperation = "destination-over";
       context.fillStyle = "#0b1620";

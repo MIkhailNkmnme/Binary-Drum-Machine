@@ -25,6 +25,12 @@ async function encode(variant, runtime, directory) {
     throw new Error("Неполная квитанция для " + variant.id);
   }
   const model = createModel(runtime, variant.sceneName, variant.turned);
+  const sources = {fieldRevision:model.revision};
+  if (variant.kind === "book") {
+    const modules = path.resolve(__dirname, "../../../mayatnik");
+    sources.bookGeometrySha256 = await digest(path.join(modules, "mayatnik-rhomb-book.js"));
+    sources.bookControlsSha256 = await digest(path.join(modules, "mayatnik-rhomb-book-controls.js"));
+  }
   const renderer = planarVariants.includes(variant) ? createPlanarRenderer : require("./book.cjs").createBookRenderer;
   const render = renderer(variant, model, runtime);
   const filter = "[0:v]split=3[video][colors][pixels];[colors]palettegen=stats_mode=single:reserve_transparent=0[pal];" +
@@ -59,7 +65,7 @@ async function encode(variant, runtime, directory) {
     const files = await Promise.all(paths.map(async file => ({
       name:path.basename(file), bytes:fs.statSync(file).size, sha256:await digest(file)
     })));
-    fs.writeFileSync(report, JSON.stringify({variant, width, height, frames, fps:"200/23", audio:false, files}, null, 2) + "\n");
+    fs.writeFileSync(report, JSON.stringify({variant, sources, width, height, frames, fps:"200/23", audio:false, files}, null, 2) + "\n");
     console.log("Готово", variant.id);
   } finally {
     encoder.stdin.destroy();

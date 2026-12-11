@@ -147,6 +147,7 @@
   let halfPhaseLayout = "column", freePhaseBlend = "xor", freeHalfPhases;
   let phaseCycleEnabled = false, phaseOrder = [0, 1, 2, 3], subframe = 0;
   let bookControls, bookEnabled = false, bookOffset = 0, beforeBookView = null;
+  let scrollToBook = false;
   let phaseSwapSlot = null, cycleTile, sequenceJustEnabled = false;
   let halfPhaseFocus = null, scrollToHalfPhases = false, halfPhaseRulerSpace = 0, halfPhaseRulerLimit = Infinity;
   let showRhombCopies = false;
@@ -3660,7 +3661,7 @@
 
   function projectedBounds() {
     if (frameSequenceActive() && field) {
-      if (bookEnabled) return window.MayatnikRhombBook.bounds(field, bookControls.overhead);
+      if (bookEnabled) return window.MayatnikRhombBook.bounds(field, bookControls.projection);
       const width = Math.ceil(field.W / 2), height = Math.ceil(field.H / 2);
       const cx = field.W / 2 - fieldColumns().origin, cy = field.H / 2 - fieldRowOrigin();
       const center = projectBox(cx, cx, cy, options.square, cy);
@@ -4043,15 +4044,14 @@
   }
 
   function fitBook() {
-    const bounds = projectedBounds(), ratio = devicePixelRatio || 1;
-    const availableWidth = fieldStage.clientWidth || innerWidth;
-    fit(Math.min(1, 0.94 * ratio * Math.min(availableWidth / (bounds.right - bounds.left),
-      innerHeight / (bounds.bottom - bounds.top))));
+    fit(null);
+    view.x = view.y = 0;
   }
 
   function leaveBook() {
     if (!bookEnabled) return;
     bookEnabled = false;
+    scrollToBook = false;
     subframe = 0;
     if (beforeBookView) Object.assign(view, beforeBookView);
     else fit(1);
@@ -4124,6 +4124,10 @@
 
   function fittedPixelScale(rect, camera, bounds) {
     const dpr = devicePixelRatio || 1;
+    if (camera === view && bookEnabled && frameSequenceActive()) {
+      return window.MayatnikRhombBook.fitViewport(field, bookControls.projection,
+        Math.max(1, Math.round(rect.width * dpr)), Math.max(1, Math.round(rect.height * dpr))).scale;
+    }
     const across = Math.round(rect.width * dpr) / (bounds.right - bounds.left);
     const page = camera === view && pageField();
     const available = page && !camera.gifCrop.enabled && !isolatedAssembly() && selectedAssembly !== "four" ? across
@@ -5166,7 +5170,7 @@
     const difference = screenDifference?.field === field ? screenDifference : null;
     const colors = sampleFieldColors(marks, difference);
     window.MayatnikRhombBook.draw(context, {field, viewport, angles:bookControls.angles(subframe, bookTurn()),
-      overhead:bookControls.overhead, xor:bookControls.xor, palette:colors.palette,
+      projection:bookControls.projection, xor:bookControls.xor, palette:colors.palette,
       colorAt(index) {
         return colors.ink(Math.floor(index / field.W), index % field.W, field.val[index],
           difference ? 0 : colors.highlight(index));
@@ -5396,7 +5400,8 @@
   });
 
   function layoutFieldHeight(bounds, selectedScale) {
-    const fullHeight = pageField() && !fixedVideoFormat() && !fieldBoard.classList.contains("romb-phases-only");
+    const fullHeight = pageField() && !fixedVideoFormat() && !(bookEnabled && frameSequenceActive()) &&
+      !fieldBoard.classList.contains("romb-phases-only");
     const wave = fieldWave?.values;
     const rhombStudy = fullHeight && !wave && liveRhombStudy();
     const cornersStudy = fullHeight && !wave && liveCornersDownStudy(selectedScale);
@@ -7025,7 +7030,7 @@
       restoreSharedView(shared);
       pendingSharedView = null;
     }
-    const selectedScale = samplePhaseFactor && canCompareScale() ? 1 / samplePhaseFactor : selectedFieldScale(bounds);
+    let selectedScale = samplePhaseFactor && canCompareScale() ? 1 / samplePhaseFactor : selectedFieldScale(bounds);
     const compare = selectedScale < 1 && canCompareScale();
     const halfPhases = halfPhaseMode();
     const aroundAssembly = false;
@@ -7079,6 +7084,14 @@
     }
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
+    const bookCamera = bookEnabled && cycling;
+    if (bookCamera && view.scale === null) selectedScale = fittedPixelScale(rect, view, bounds);
+    if (bookCamera && scrollToBook) {
+      scrollToBook = false;
+      if (!zen && (rect.top < -1 || rect.bottom > innerHeight + 1)) {
+        canvas.scrollIntoView({block:"center", inline:"nearest", behavior:"instant"});
+      }
+    }
     renderRhombs = four ? [] : sourceRhombs();
     const viewWidth = bounds.right - bounds.left;
     const viewHeight = bounds.bottom - bounds.top;
@@ -7086,7 +7099,10 @@
     const cssScale = scale / ratio;
     if (!fixedVideoFormat()) {
       view.x = bounds.left + boundCenter(view.x - bounds.left, viewWidth, rect.width / cssScale);
-      if (assembly === "sides") {
+      if (bookCamera) {
+        // This viewport has its own centred origin, independent of page scrolling.
+        view.y = bounds.top + boundCenter(view.y - bounds.top, viewHeight, rect.height / cssScale);
+      } else if (assembly === "sides") {
         // This canvas contains the whole bounds height, without viewport centering or scroll padding.
         view.y = (bounds.top + bounds.bottom) / 2;
       } else {
@@ -13597,10 +13613,9 @@
         bookEnabled = true;
         sequenceJustEnabled = true;
         scrollToHalfPhases = false;
+        scrollToBook = true;
         fitBook();
         nextBatchAt = performance.now() + delay;
-        const rect = canvas.getBoundingClientRect();
-        if (!zen && (rect.bottom <= 0 || rect.top >= innerHeight)) canvas.scrollIntoView({block:"center", inline:"nearest"});
       }
       sequenceSearch?.syncTarget();
       syncEdgeButtons();
