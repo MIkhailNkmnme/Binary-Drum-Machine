@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "type": "raster-class-substitution",
+  "sourceFrame": 2048,
+  "sourceScene": "../lower-rectangle-512-20261211/scene.json",
+  "sourceSceneSha256": "7088be01af1b084743be40e68581487a58a946c9ddad2f4428a5f9bdf563454b",
+  "revision": "2134a03ac1543e5355c57633b27a13b549782efa",
+  "crop": {
+    "left": 512,
+    "top": 511,
+    "right": 1535,
+    "bottom": 1023
+  },
+  "scale": 4,
+  "padding": {
+    "left": 2,
+    "right": 2,
+    "top": 56,
+    "bottom": 56
+  },
+  "background": "#1d200e",
+  "index": 12,
+  "file": "pendulum-2048-012.png",
+  "name": "Ультрамарин · Ночь",
+  "palette": [
+    {
+      "source": "#e1f2ec",
+      "target": "#e4dcf4",
+      "count": 261552
+    },
+    {
+      "source": "#8f7b87",
+      "target": "#6d5c2c",
+      "count": 220425
+    },
+    {
+      "source": "#21627e",
+      "target": "#1327dd",
+      "count": 19016
+    },
+    {
+      "source": "#191d1e",
+      "target": "#1d200e",
+      "count": 22783
+    }
+  ],
+  "bytes": 346437,
+  "sha256": "d073bb0e974febb7e16e2649136f36784c48b779bf84186b47045dfc535d10fe",
+  "width": 4096,
+  "height": 2160,
+  "recipe": "recipes/pendulum-2048-012.json",
+  "bitContrast": 6.707232410272013,
+  "rgbaSha256": "d69506ae26dfc02e6d078a3de60d1ea57fe6a2c3e7c973756c2a0916947c1d33",
+  "classGeometrySha256": "5f9262d64e9a38f1e3fd6d8731a7a12f38cd9c3cdd40b186484687bd3b8d4b2a",
+  "pngChunks": [
+    "IHDR",
+    "sRGB",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IEND"
+  ]
+}

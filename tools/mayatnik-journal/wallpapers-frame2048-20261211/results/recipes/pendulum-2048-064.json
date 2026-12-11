@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "type": "raster-class-substitution",
+  "sourceFrame": 2048,
+  "sourceScene": "../lower-rectangle-512-20261211/scene.json",
+  "sourceSceneSha256": "7088be01af1b084743be40e68581487a58a946c9ddad2f4428a5f9bdf563454b",
+  "revision": "2134a03ac1543e5355c57633b27a13b549782efa",
+  "crop": {
+    "left": 512,
+    "top": 511,
+    "right": 1535,
+    "bottom": 1023
+  },
+  "scale": 4,
+  "padding": {
+    "left": 2,
+    "right": 2,
+    "top": 56,
+    "bottom": 56
+  },
+  "background": "#0e1b14",
+  "index": 64,
+  "file": "pendulum-2048-064.png",
+  "name": "Лайм · Бархат",
+  "palette": [
+    {
+      "source": "#e1f2ec",
+      "target": "#bec5ee",
+      "count": 261552
+    },
+    {
+      "source": "#8f7b87",
+      "target": "#3c6f25",
+      "count": 220425
+    },
+    {
+      "source": "#21627e",
+      "target": "#934d18",
+      "count": 19016
+    },
+    {
+      "source": "#191d1e",
+      "target": "#0e1b14",
+      "count": 22783
+    }
+  ],
+  "bytes": 341979,
+  "sha256": "59edfad12cb801fb9d0aca9c1aabaf52babdf8195be6db81a864d2751eb20fe5",
+  "width": 4096,
+  "height": 2160,
+  "recipe": "recipes/pendulum-2048-064.json",
+  "bitContrast": 3.7433582941894192,
+  "rgbaSha256": "815b07a9769e3c5d1b01c7198d08e5a562f0e882f12be92d2cbc4d27dc361373",
+  "classGeometrySha256": "5f9262d64e9a38f1e3fd6d8731a7a12f38cd9c3cdd40b186484687bd3b8d4b2a",
+  "pngChunks": [
+    "IHDR",
+    "sRGB",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IEND"
+  ]
+}

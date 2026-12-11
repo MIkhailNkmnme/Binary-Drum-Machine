@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "type": "raster-class-substitution",
+  "sourceFrame": 2048,
+  "sourceScene": "../lower-rectangle-512-20261211/scene.json",
+  "sourceSceneSha256": "7088be01af1b084743be40e68581487a58a946c9ddad2f4428a5f9bdf563454b",
+  "revision": "2134a03ac1543e5355c57633b27a13b549782efa",
+  "crop": {
+    "left": 512,
+    "top": 511,
+    "right": 1535,
+    "bottom": 1023
+  },
+  "scale": 4,
+  "padding": {
+    "left": 2,
+    "right": 2,
+    "top": 56,
+    "bottom": 56
+  },
+  "background": "#0e1020",
+  "index": 20,
+  "file": "pendulum-2048-020.png",
+  "name": "Золото · Ночь",
+  "palette": [
+    {
+      "source": "#e1f2ec",
+      "target": "#f2f4dc",
+      "count": 261552
+    },
+    {
+      "source": "#8f7b87",
+      "target": "#2c4e6d",
+      "count": 220425
+    },
+    {
+      "source": "#21627e",
+      "target": "#ab740f",
+      "count": 19016
+    },
+    {
+      "source": "#191d1e",
+      "target": "#0e1020",
+      "count": 22783
+    }
+  ],
+  "bytes": 347964,
+  "sha256": "ee7f09d3e842f1d0284c15915d864dc8e73d0f5d033747c293917b1469cbd63e",
+  "width": 4096,
+  "height": 2160,
+  "recipe": "recipes/pendulum-2048-020.json",
+  "bitContrast": 3.580384520689471,
+  "rgbaSha256": "9889d9fc6aab30b4c060fc2358360a9fa4ceff658053e3cf72803bc7eab35a73",
+  "classGeometrySha256": "5f9262d64e9a38f1e3fd6d8731a7a12f38cd9c3cdd40b186484687bd3b8d4b2a",
+  "pngChunks": [
+    "IHDR",
+    "sRGB",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IEND"
+  ]
+}

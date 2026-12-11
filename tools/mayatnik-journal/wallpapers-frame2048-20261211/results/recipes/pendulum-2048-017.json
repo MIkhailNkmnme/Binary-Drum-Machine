@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "type": "raster-class-substitution",
+  "sourceFrame": 2048,
+  "sourceScene": "../lower-rectangle-512-20261211/scene.json",
+  "sourceSceneSha256": "7088be01af1b084743be40e68581487a58a946c9ddad2f4428a5f9bdf563454b",
+  "revision": "2134a03ac1543e5355c57633b27a13b549782efa",
+  "crop": {
+    "left": 512,
+    "top": 511,
+    "right": 1535,
+    "bottom": 1023
+  },
+  "scale": 4,
+  "padding": {
+    "left": 2,
+    "right": 2,
+    "top": 56,
+    "bottom": 56
+  },
+  "background": "#0e201b",
+  "index": 17,
+  "file": "pendulum-2048-017.png",
+  "name": "Малина · Ночь",
+  "palette": [
+    {
+      "source": "#e1f2ec",
+      "target": "#f4dcdf",
+      "count": 261552
+    },
+    {
+      "source": "#8f7b87",
+      "target": "#2c6d3f",
+      "count": 220425
+    },
+    {
+      "source": "#21627e",
+      "target": "#dd137f",
+      "count": 19016
+    },
+    {
+      "source": "#191d1e",
+      "target": "#0e201b",
+      "count": 22783
+    }
+  ],
+  "bytes": 342119,
+  "sha256": "981dd9c7804e975c8943a11f4711e312dcd47d4938168d788370b78b42b2b920",
+  "width": 4096,
+  "height": 2160,
+  "recipe": "recipes/pendulum-2048-017.json",
+  "bitContrast": 3.6095876931557513,
+  "rgbaSha256": "02dd348e5aac126febfd2547c8569c28c3ee8d8e14f8c66cf34a43341adfd7c1",
+  "classGeometrySha256": "5f9262d64e9a38f1e3fd6d8731a7a12f38cd9c3cdd40b186484687bd3b8d4b2a",
+  "pngChunks": [
+    "IHDR",
+    "sRGB",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IEND"
+  ]
+}

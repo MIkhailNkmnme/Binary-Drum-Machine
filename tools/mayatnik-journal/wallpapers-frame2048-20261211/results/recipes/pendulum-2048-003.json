@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "type": "raster-class-substitution",
+  "sourceFrame": 2048,
+  "sourceScene": "../lower-rectangle-512-20261211/scene.json",
+  "sourceSceneSha256": "7088be01af1b084743be40e68581487a58a946c9ddad2f4428a5f9bdf563454b",
+  "revision": "2134a03ac1543e5355c57633b27a13b549782efa",
+  "crop": {
+    "left": 512,
+    "top": 511,
+    "right": 1535,
+    "bottom": 1023
+  },
+  "scale": 4,
+  "padding": {
+    "left": 2,
+    "right": 2,
+    "top": 56,
+    "bottom": 56
+  },
+  "background": "#0f0e20",
+  "index": 3,
+  "file": "pendulum-2048-003.png",
+  "name": "Шафран · Ночь",
+  "palette": [
+    {
+      "source": "#e1f2ec",
+      "target": "#eef4dc",
+      "count": 261552
+    },
+    {
+      "source": "#8f7b87",
+      "target": "#2c436d",
+      "count": 220425
+    },
+    {
+      "source": "#21627e",
+      "target": "#967e0d",
+      "count": 19016
+    },
+    {
+      "source": "#191d1e",
+      "target": "#0f0e20",
+      "count": 22783
+    }
+  ],
+  "bytes": 347597,
+  "sha256": "2e07fde25e3ddeb282df5c88c35d15d51938f7797c36cff7630343a2894afde1",
+  "width": 4096,
+  "height": 2160,
+  "recipe": "recipes/pendulum-2048-003.json",
+  "bitContrast": 3.5198233081594723,
+  "rgbaSha256": "188b7b7d68e5deaf9f8624e4fd7d46f393511e6d95bea85e009857698ea10256",
+  "classGeometrySha256": "5f9262d64e9a38f1e3fd6d8731a7a12f38cd9c3cdd40b186484687bd3b8d4b2a",
+  "pngChunks": [
+    "IHDR",
+    "sRGB",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IEND"
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "type": "raster-class-substitution",
+  "sourceFrame": 2048,
+  "sourceScene": "../lower-rectangle-512-20261211/scene.json",
+  "sourceSceneSha256": "7088be01af1b084743be40e68581487a58a946c9ddad2f4428a5f9bdf563454b",
+  "revision": "2134a03ac1543e5355c57633b27a13b549782efa",
+  "crop": {
+    "left": 512,
+    "top": 511,
+    "right": 1535,
+    "bottom": 1023
+  },
+  "scale": 4,
+  "padding": {
+    "left": 2,
+    "right": 2,
+    "top": 56,
+    "bottom": 56
+  },
+  "background": "#0f2e14",
+  "index": 52,
+  "file": "pendulum-2048-052.png",
+  "name": "Ультрамарин · Закат",
+  "palette": [
+    {
+      "source": "#e1f2ec",
+      "target": "#faade8",
+      "count": 261552
+    },
+    {
+      "source": "#8f7b87",
+      "target": "#2297a0",
+      "count": 220425
+    },
+    {
+      "source": "#21627e",
+      "target": "#110bcb",
+      "count": 19016
+    },
+    {
+      "source": "#191d1e",
+      "target": "#0f2e14",
+      "count": 22783
+    }
+  ],
+  "bytes": 330945,
+  "sha256": "1bd8a6844eec9c0c754e0911d4f99ece53ca1e8daed1a3fc95675e27c3da280d",
+  "width": 4096,
+  "height": 2160,
+  "recipe": "recipes/pendulum-2048-052.json",
+  "bitContrast": 6.311826389151812,
+  "rgbaSha256": "88ed5346e79c5cbf492bc5239e5e28a92ca5eba1b5cfcdbaf438bba252524c0c",
+  "classGeometrySha256": "5f9262d64e9a38f1e3fd6d8731a7a12f38cd9c3cdd40b186484687bd3b8d4b2a",
+  "pngChunks": [
+    "IHDR",
+    "sRGB",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IEND"
+  ]
+}

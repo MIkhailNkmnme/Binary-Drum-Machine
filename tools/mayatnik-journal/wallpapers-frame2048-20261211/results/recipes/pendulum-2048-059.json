@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "type": "raster-class-substitution",
+  "sourceFrame": 2048,
+  "sourceScene": "../lower-rectangle-512-20261211/scene.json",
+  "sourceSceneSha256": "7088be01af1b084743be40e68581487a58a946c9ddad2f4428a5f9bdf563454b",
+  "revision": "2134a03ac1543e5355c57633b27a13b549782efa",
+  "crop": {
+    "left": 512,
+    "top": 511,
+    "right": 1535,
+    "bottom": 1023
+  },
+  "scale": 4,
+  "padding": {
+    "left": 2,
+    "right": 2,
+    "top": 56,
+    "bottom": 56
+  },
+  "background": "#200f2e",
+  "index": 59,
+  "file": "pendulum-2048-059.png",
+  "name": "Медь · Закат",
+  "palette": [
+    {
+      "source": "#e1f2ec",
+      "target": "#cbfaad",
+      "count": 261552
+    },
+    {
+      "source": "#8f7b87",
+      "target": "#a02267",
+      "count": 220425
+    },
+    {
+      "source": "#21627e",
+      "target": "#cb5b0b",
+      "count": 19016
+    },
+    {
+      "source": "#191d1e",
+      "target": "#200f2e",
+      "count": 22783
+    }
+  ],
+  "bytes": 350700,
+  "sha256": "56d28f6f09382de118f3d17c0b3f2eae86fe89b7078dbc1e34b4634a9c317bca",
+  "width": 4096,
+  "height": 2160,
+  "recipe": "recipes/pendulum-2048-059.json",
+  "bitContrast": 3.534714501440956,
+  "rgbaSha256": "382ed3edb8600d30abf4035d4c2febf6def7a32117dc6a570465a80c23a531a2",
+  "classGeometrySha256": "5f9262d64e9a38f1e3fd6d8731a7a12f38cd9c3cdd40b186484687bd3b8d4b2a",
+  "pngChunks": [
+    "IHDR",
+    "sRGB",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IEND"
+  ]
+}

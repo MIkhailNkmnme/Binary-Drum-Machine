@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "type": "raster-class-substitution",
+  "sourceFrame": 2048,
+  "sourceScene": "../lower-rectangle-512-20261211/scene.json",
+  "sourceSceneSha256": "7088be01af1b084743be40e68581487a58a946c9ddad2f4428a5f9bdf563454b",
+  "revision": "2134a03ac1543e5355c57633b27a13b549782efa",
+  "crop": {
+    "left": 512,
+    "top": 511,
+    "right": 1535,
+    "bottom": 1023
+  },
+  "scale": 4,
+  "padding": {
+    "left": 2,
+    "right": 2,
+    "top": 56,
+    "bottom": 56
+  },
+  "background": "#18200e",
+  "index": 13,
+  "file": "pendulum-2048-013.png",
+  "name": "Ирис · Ночь",
+  "palette": [
+    {
+      "source": "#e1f2ec",
+      "target": "#eadcf4",
+      "count": 261552
+    },
+    {
+      "source": "#8f7b87",
+      "target": "#6d6d2c",
+      "count": 220425
+    },
+    {
+      "source": "#21627e",
+      "target": "#3513dd",
+      "count": 19016
+    },
+    {
+      "source": "#191d1e",
+      "target": "#18200e",
+      "count": 22783
+    }
+  ],
+  "bytes": 347010,
+  "sha256": "0ceba97d886a9111a387f800024fd2388160c0abbde122b7c415e691686c3c52",
+  "width": 4096,
+  "height": 2160,
+  "recipe": "recipes/pendulum-2048-013.json",
+  "bitContrast": 7.009514123824193,
+  "rgbaSha256": "a2d0f984a0f0fc476726d5b0190195247adae9cd8618e2fca3e36066ca74f3de",
+  "classGeometrySha256": "5f9262d64e9a38f1e3fd6d8731a7a12f38cd9c3cdd40b186484687bd3b8d4b2a",
+  "pngChunks": [
+    "IHDR",
+    "sRGB",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IEND"
+  ]
+}

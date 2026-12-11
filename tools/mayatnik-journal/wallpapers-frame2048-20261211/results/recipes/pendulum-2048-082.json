@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "type": "raster-class-substitution",
+  "sourceFrame": 2048,
+  "sourceScene": "../lower-rectangle-512-20261211/scene.json",
+  "sourceSceneSha256": "7088be01af1b084743be40e68581487a58a946c9ddad2f4428a5f9bdf563454b",
+  "revision": "2134a03ac1543e5355c57633b27a13b549782efa",
+  "crop": {
+    "left": 512,
+    "top": 511,
+    "right": 1535,
+    "bottom": 1023
+  },
+  "scale": 4,
+  "padding": {
+    "left": 2,
+    "right": 2,
+    "top": 56,
+    "bottom": 56
+  },
+  "background": "#1c2536",
+  "index": 82,
+  "file": "pendulum-2048-082.png",
+  "name": "Янтарь · Бумага",
+  "palette": [
+    {
+      "source": "#e1f2ec",
+      "target": "#f4f1eb",
+      "count": 261552
+    },
+    {
+      "source": "#8f7b87",
+      "target": "#879cb5",
+      "count": 220425
+    },
+    {
+      "source": "#21627e",
+      "target": "#6d5e22",
+      "count": 19016
+    },
+    {
+      "source": "#191d1e",
+      "target": "#1c2536",
+      "count": 22783
+    }
+  ],
+  "bytes": 346584,
+  "sha256": "a02cc57b2bc95c7cb4cdea422eee3233dffac178c3503e4c450c21026eb54076",
+  "width": 4096,
+  "height": 2160,
+  "recipe": "recipes/pendulum-2048-082.json",
+  "bitContrast": 5.689055731872512,
+  "rgbaSha256": "885cd7c1d8c89ac89177ae7398dfee079cc1acb1e172ef4baacfc05917f71269",
+  "classGeometrySha256": "5f9262d64e9a38f1e3fd6d8731a7a12f38cd9c3cdd40b186484687bd3b8d4b2a",
+  "pngChunks": [
+    "IHDR",
+    "sRGB",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IDAT",
+    "IEND"
+  ]
+}

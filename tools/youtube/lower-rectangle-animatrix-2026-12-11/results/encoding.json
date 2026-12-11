@@ -1,0 +1,220 @@
+{
+  "version": 1,
+  "first": 1,
+  "last": 2047,
+  "fps": 3,
+  "count": 2047,
+  "audio": false,
+  "master": "PNG lossless RGB 1023x512",
+  "delivery": "PNG lossless RGB 4096x2160",
+  "pixelScale": 4,
+  "padding": {
+    "left": 2,
+    "right": 2,
+    "top": 56,
+    "bottom": 56,
+    "color": "#0b1620"
+  },
+  "files": [
+    {
+      "name": "lower-rectangle-animatrix-native-rgb.mov",
+      "bytes": 198897454,
+      "sha256": "d8a98b2513cb793a5a898b3b94be23a8e7504b3b3d3ed1609fda341f66efb1c3",
+      "nativeRgbaHashesMatched": 2047,
+      "packetTimestampsChecked": 2047,
+      "timeBase": "1/90000",
+      "durationExact": "2047/3",
+      "probe": {
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "png",
+            "codec_long_name": "PNG (Portable Network Graphics) image",
+            "codec_type": "video",
+            "codec_tag_string": "png ",
+            "codec_tag": "0x20676e70",
+            "width": 1023,
+            "height": 512,
+            "coded_width": 1023,
+            "coded_height": 512,
+            "has_b_frames": 0,
+            "pix_fmt": "rgb24",
+            "level": -99,
+            "color_range": "pc",
+            "color_space": "gbr",
+            "color_transfer": "iec61966-2-1",
+            "color_primaries": "bt709",
+            "field_order": "progressive",
+            "id": "0x1",
+            "r_frame_rate": "3/1",
+            "avg_frame_rate": "3/1",
+            "time_base": "1/90000",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 61410000,
+            "duration": "682.333333",
+            "bit_rate": "2331838",
+            "nb_frames": "2047",
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "handler_name": "VideoHandler",
+              "vendor_id": "FFMP",
+              "encoder": "Lavc63.1.101 png"
+            }
+          }
+        ],
+        "format": {
+          "filename": "E:\\GD\\_pzl\\Zerkulis\\archive\\renders\\lower-rectangle-animatrix-20261211\\lower-rectangle-animatrix-native-rgb.partial.mov",
+          "nb_streams": 1,
+          "nb_programs": 0,
+          "nb_stream_groups": 0,
+          "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+          "format_long_name": "QuickTime / MOV",
+          "start_time": "0.000000",
+          "duration": "682.333333",
+          "size": "198897454",
+          "bit_rate": "2331968",
+          "probe_score": 100,
+          "tags": {
+            "major_brand": "qt  ",
+            "minor_version": "512",
+            "compatible_brands": "qt  ",
+            "encoder": "Lavf63.1.101"
+          }
+        }
+      }
+    },
+    {
+      "name": "lower-rectangle-animatrix-4k-rgb.mov",
+      "bytes": 404104014,
+      "sha256": "22f9b7cd7a0cb677f63276a743f8c8544f689abb960cbaf7cc179744e3c2a25f",
+      "nativeRgbaHashesMatched": 2047,
+      "packetTimestampsChecked": 2047,
+      "timeBase": "1/90000",
+      "durationExact": "2047/3",
+      "probe": {
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "png",
+            "codec_long_name": "PNG (Portable Network Graphics) image",
+            "codec_type": "video",
+            "codec_tag_string": "png ",
+            "codec_tag": "0x20676e70",
+            "width": 4096,
+            "height": 2160,
+            "coded_width": 4096,
+            "coded_height": 2160,
+            "has_b_frames": 0,
+            "pix_fmt": "rgb24",
+            "level": -99,
+            "color_range": "pc",
+            "color_space": "gbr",
+            "color_transfer": "iec61966-2-1",
+            "color_primaries": "bt709",
+            "field_order": "progressive",
+            "id": "0x1",
+            "r_frame_rate": "3/1",
+            "avg_frame_rate": "3/1",
+            "time_base": "1/90000",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 61410000,
+            "duration": "682.333333",
+            "bit_rate": "4737765",
+            "nb_frames": "2047",
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "handler_name": "VideoHandler",
+              "vendor_id": "FFMP",
+              "encoder": "Lavc63.1.101 png"
+            }
+          }
+        ],
+        "format": {
+          "filename": "E:\\GD\\_pzl\\Zerkulis\\archive\\renders\\lower-rectangle-animatrix-20261211\\lower-rectangle-animatrix-4k-rgb.partial.mov",
+          "nb_streams": 1,
+          "nb_programs": 0,
+          "nb_stream_groups": 0,
+          "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+          "format_long_name": "QuickTime / MOV",
+          "start_time": "0.000000",
+          "duration": "682.333333",
+          "size": "404104014",
+          "bit_rate": "4737907",
+          "probe_score": 100,
+          "tags": {
+            "major_brand": "qt  ",
+            "minor_version": "512",
+            "compatible_brands": "qt  ",
+            "encoder": "Lavf63.1.101"
+          }
+        }
+      }
+    }
+  ],
+  "sourceProofSha256": "4c1dd0ca8958d6e54c59292e7ffad0e182f5054b21db9ea65d51e1e8b029980d",
+  "segments": [
+    {
+      "kind": "pendulum",
+      "firstNumber": 1,
+      "lastNumber": 512,
+      "firstFrame": 1,
+      "lastFrame": 512
+    },
+    {
+      "kind": "animatrix",
+      "firstNumber": 513,
+      "lastNumber": 2047,
+      "firstPass": 1,
+      "lastPass": 1535
+    }
+  ],
+  "cycle": {
+    "mu": 512,
+    "lambda": 1024,
+    "firstRepeatedPass": 1536,
+    "evaluations": 4095,
+    "comparisons": 2560
+  }
+}
