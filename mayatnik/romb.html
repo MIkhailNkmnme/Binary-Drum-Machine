@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.340</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.341</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -60,7 +60,7 @@
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=418"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=419"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -658,6 +658,20 @@
       border: 1px solid var(--line); border-radius: 3px;
     }
     .romb-route-options:is(:popover-open, [data-popup-visible]) { display: grid; }
+    .romb-side-tiles { position:relative; width:128px; height:128px; }
+    .romb-side-tile {
+      position:absolute; display:grid; place-items:center; width:64px; height:64px; padding:0;
+      border:0; background:#6f95a7; color:#e1f2ec; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+      font:14px system-ui,sans-serif; cursor:grab; touch-action:none; user-select:none;
+    }
+    .romb-side-tile::before { content:""; position:absolute; inset:1.5px; background:#15222c; clip-path:inherit; pointer-events:none; }
+    .romb-side-tile span { position:relative; pointer-events:none; }
+    .romb-side-tile:nth-child(1) { left:32px; top:0; }
+    .romb-side-tile:nth-child(2) { left:0; top:32px; }
+    .romb-side-tile:nth-child(3) { left:64px; top:32px; }
+    .romb-side-tile:nth-child(4) { left:32px; top:64px; }
+    .romb-side-tile:is(:hover,:focus-visible,[aria-pressed="true"],[data-drop-target]) { background:#a8d7ee; }
+    .romb-side-tile:is([aria-pressed="true"],[data-drop-target])::before { background:#2b4658; }
     .romb-size-fraction { display: grid; gap: 2px; width: var(--gz-w); }
     .romb-size-fraction[hidden], .romb-size-fraction [role="status"]:empty { display: none; }
     .romb-statistics {
@@ -2583,7 +2597,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=258">Инструкция</a>
+      <a href="romb-instruction.html?v=259">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3599,17 +3613,19 @@
           aria-label="Сборка 1 — СтороныЧерёд" data-assembly-help="На нечётных шагах достроить из каждого исходного ромба две зеркальные фигуры, по одной из каждой половины. На чётных шагах поля достройки пусты.">
           <span class="gz-nm">СтороныЧерёд</span>
         </button>
-        <select id="romb-assembly-side-layout" aria-label="Расположение достроенных ромбов" hidden>
-          <option value="column" title="Каждый достроенный ромб отдельной строкой">Столбец</option>
-          <option value="diagonal-left" title="Состыковать пару ромбов по грани вниз влево">Диагональ ↙</option>
-          <option value="diagonal-right" title="Состыковать пару ромбов по грани вниз вправо">Диагональ ↘</option>
-          <option value="diamond" title="Состыковать четыре достройки в один большой ромб">Ромб</option>
-        </select>
-        <details id="romb-assembly-side-layout-picker" class="romb-route-picker" data-fixed-label="Впритык" hidden>
-          <summary class="gz-hx" aria-controls="romb-board" aria-label="Расположение достроенных ромбов">
+        <details id="romb-assembly-side-layout-picker" class="romb-route-picker" hidden>
+          <summary class="gz-hx" aria-controls="romb-side-tiles" aria-label="Переставить четыре ромба в сборке"
+            title="Перетащите ромб на другую позицию или нажмите на две позиции по очереди">
             <span class="gz-nm">Впритык</span><span class="gz-ic" aria-hidden="true">⌄</span>
           </summary>
-          <div class="romb-route-options" role="group" aria-label="Расположение достроенных ромбов"></div>
+          <div class="romb-route-options">
+            <div class="romb-side-tiles" id="romb-side-tiles" role="group" aria-label="Четыре ромба сборки">
+              <button type="button" class="romb-side-tile" aria-pressed="false" data-position="сверху"><span>1</span></button>
+              <button type="button" class="romb-side-tile" aria-pressed="false" data-position="слева"><span>3</span></button>
+              <button type="button" class="romb-side-tile" aria-pressed="false" data-position="справа"><span>4</span></button>
+              <button type="button" class="romb-side-tile" aria-pressed="false" data-position="снизу"><span>2</span></button>
+            </div>
+          </div>
         </details>
         <button type="button" class="gz-hx" id="romb-assembly-square" aria-pressed="false" aria-controls="romb-field"
           aria-label="Сборка 2 — РомбоКвадрат" data-assembly-help="Отразить каждую четверть ромба через её центр и начать ход Маятника с получившегося квадрата">

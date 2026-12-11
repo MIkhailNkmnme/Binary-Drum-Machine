@@ -46,8 +46,10 @@
   const assemblyNames = {sides:"СтороныЧерёд", square:"РомбоКвадрат", center:"Центр", four:"Маятник"};
   const assemblyOnlyButton = byId("romb-assembly-only");
   const sideLayoutPicker = byId("romb-assembly-side-layout-picker");
-  const sideLayoutSelect = byId("romb-assembly-side-layout");
+  const sideLayoutSummary = sideLayoutPicker?.querySelector("summary");
+  const sideTileButtons = [...(sideLayoutPicker?.querySelectorAll(".romb-side-tile") ?? [])];
   const sideLayouts = ["column", "diagonal-left", "diagonal-right", "diamond"];
+  const defaultSideTileOrder = [0, 2, 3, 1];
   const centerOptions = byId("romb-assembly-center-options");
   const centerExtendButton = byId("romb-center-extend");
   const centerLevelInput = byId("romb-center-level");
@@ -82,6 +84,7 @@
   const assemblyExtraCanvases = [byId("romb-assembly-extra-left"), byId("romb-assembly-extra-right")];
   let selectedAssembly = "", showAssemblyOnly = false, assemblyPixels, squareSeedCache;
   let sideAssemblyLayout = "column";
+  let sideTileOrder = [...defaultSideTileOrder];
   let showFourFrames = true;
   let centerAssemblyPath, centerAssemblyPointer = null;
   const overview = byId("romb-overview");
@@ -885,6 +888,9 @@
     showAssemblyOnly = saved.showAssemblyOnly === true;
     // Legacy links with a horizontal strip now open the compact stationary stack.
     sideAssemblyLayout = sideLayouts.includes(saved.sideAssemblyLayout) ? saved.sideAssemblyLayout : "column";
+    const tileOrder = saved.sideTileOrder;
+    sideTileOrder = Array.isArray(tileOrder) && tileOrder.length === 4 && defaultSideTileOrder.every(index => tileOrder.includes(index))
+      ? [...tileOrder] : [...defaultSideTileOrder];
     sideBitPalettes = [0, 1].map(side => {
       const tones = saved.sideBitPalettes?.[side];
       return Array.isArray(tones) && tones.length === 2 &&
@@ -1067,7 +1073,7 @@
       fieldBackground, showVertexFlash, showVertexOutline, showVertexMeetingPoints,
       showFrameDifference, alternateRowColors, alternateFractalTiers, fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
-      selectedAssembly, showAssemblyOnly, sideAssemblyLayout, showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
+      selectedAssembly, showAssemblyOnly, sideAssemblyLayout, sideTileOrder:[...sideTileOrder], showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator, strobeFrameMode, strobeScope,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
@@ -1954,10 +1960,17 @@
         assemblyOnlyButton.disabled = !selectedAssembly || recordingLive;
         assemblyOnlyButton.setAttribute("aria-pressed", String(!!isolatedAssembly()));
       }
-      if (sideLayoutPicker && sideLayoutSelect) {
+      if (sideLayoutPicker) {
         sideLayoutPicker.hidden = selectedAssembly !== "sides";
-        sideLayoutSelect.disabled = sideLayoutPicker.hidden || recordingLive;
-        sideLayoutSelect.value = sideAssemblyLayout;
+        const disabled = sideLayoutPicker.hidden || recordingLive;
+        sideLayoutSummary.setAttribute("aria-disabled", String(disabled));
+        if (disabled && sideLayoutPicker.open) sideLayoutPicker.open = false;
+        for (const [index, button] of sideTileButtons.entries()) {
+          const number = String(sideTileOrder[index] + 1), label = button.firstElementChild;
+          if (label.textContent !== number) label.textContent = number;
+          button.setAttribute("aria-label", `Ромб ${number} ${button.dataset.position}`);
+          button.disabled = disabled;
+        }
       }
       syncSidePaletteControls();
       if (centerOptions) centerOptions.hidden = selectedAssembly !== "center";
@@ -6695,12 +6708,11 @@
     const downLeft = radius + 1, left = rows - downLeft;
     if (sideAssemblyLayout === "diamond") {
       const [first, second = first] = sources;
-      return {width:2 * radius + 1 + left + right, height:rows + downLeft + downRight, tiles:[
-        [radius + left, 0, -1, first],
-        [radius, downLeft, -1, second],
-        [radius + left + right, downRight, 1, second],
-        [radius + right, downLeft + downRight, 1, first]
-      ]};
+      const pieces = [[-1, first], [1, first], [-1, second], [1, second]];
+      const slots = [[radius + left, 0], [radius, downLeft],
+        [radius + left + right, downRight], [radius + right, downLeft + downRight]];
+      const tiles = slots.map((slot, index) => [...slot, ...pieces[sideTileOrder[index]]]);
+      return {width:2 * radius + 1 + left + right, height:rows + downLeft + downRight, tiles};
     }
     const leansLeft = sideAssemblyLayout === "diagonal-left";
     const pairHeight = rows + downRight;
@@ -9967,6 +9979,74 @@
       const next = index < 0 ? (choices.find(choice => choice.value === select.value) ?? choices[0])
         : choices[(index + direction + choices.length) % choices.length];
       next?.focus();
+    });
+  }
+
+  function mountSideTileEditor(activate) {
+    if (!sideLayoutPicker || sideTileButtons.length !== 4) return;
+    const popup = sideLayoutPicker.querySelector(".romb-route-options");
+    const board = popup.querySelector(".romb-side-tiles");
+    let selected = null, drag = null, suppressClick = false;
+    function mark(from = selected, to = null) {
+      for (const button of sideTileButtons) {
+        button.setAttribute("aria-pressed", String(button === from));
+        button.toggleAttribute("data-drop-target", button === to && to !== from);
+      }
+    }
+    function swap(first, second) {
+      const a = sideTileButtons.indexOf(first), b = sideTileButtons.indexOf(second);
+      selected = null;
+      mark();
+      if (a < 0 || b < 0 || a === b) return;
+      [sideTileOrder[a], sideTileOrder[b]] = [sideTileOrder[b], sideTileOrder[a]];
+      syncEdgeButtons();
+      save();
+      redraw();
+    }
+    function hit(event) {
+      const button = document.elementFromPoint(event.clientX, event.clientY)?.closest(".romb-side-tile");
+      return sideTileButtons.includes(button) ? button : null;
+    }
+    mountPickerPopup(sideLayoutPicker, sideLayoutSummary, popup, {fieldTarget:fieldStage, prepare:activate});
+    sideLayoutSummary.addEventListener("click", event => {
+      if (sideLayoutSummary.getAttribute("aria-disabled") === "true") event.preventDefault();
+    });
+    sideLayoutPicker.addEventListener("toggle", () => {
+      if (sideLayoutPicker.open) return;
+      selected = drag = null;
+      suppressClick = false;
+      mark();
+    });
+    for (const button of sideTileButtons) {
+      button.addEventListener("click", event => {
+        if (suppressClick && event.detail) { suppressClick = false; return; }
+        if (selected && selected !== button) swap(selected, button);
+        else { selected = selected === button ? null : button; mark(); }
+      });
+      button.addEventListener("pointerdown", event => {
+        if (!event.isPrimary || event.button !== 0 || button.disabled) return;
+        suppressClick = false;
+        drag = {id:event.pointerId, button, x:event.clientX, y:event.clientY, moved:false};
+        button.setPointerCapture(event.pointerId);
+      });
+    }
+    board.addEventListener("pointermove", event => {
+      if (event.pointerId !== drag?.id) return;
+      drag.moved ||= Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= 5;
+      if (drag.moved) mark(drag.button, hit(event));
+    });
+    board.addEventListener("pointerup", event => {
+      if (event.pointerId !== drag?.id) return;
+      const {button, moved} = drag;
+      drag = null;
+      if (!moved) return;
+      suppressClick = true;
+      swap(button, hit(event));
+    });
+    board.addEventListener("lostpointercapture", event => {
+      if (event.pointerId !== drag?.id) return;
+      drag = null;
+      mark();
     });
   }
 
@@ -16120,9 +16200,9 @@
     if (mainTab && assemblyGroup) {
       assemblyGroup.hidden = false;
       mountCenterPickers();
-      mountSelectPicker(root, "#romb-assembly-side-layout-picker", sideLayoutSelect, "Расположение достроенных ромбов", layout => {
-        if (!sideLayouts.includes(layout) || layout === sideAssemblyLayout) return;
-        sideAssemblyLayout = layout;
+      mountSideTileEditor(() => {
+        if (sideAssemblyLayout === "diamond") return;
+        sideAssemblyLayout = "diamond";
         if (isolatedAssembly() === "sides") resetAssemblyView();
         syncEdgeButtons();
         save();
