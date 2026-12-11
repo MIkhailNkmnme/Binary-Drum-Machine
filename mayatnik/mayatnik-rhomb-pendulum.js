@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.278 */
+/* Ромбовый Маятник v0.279 */
 (() => {
   "use strict";
 
@@ -820,7 +820,8 @@
     selectedAssembly = !inline && !hubScene && !hubFour && !variantPane && assemblyButtons.some(([id, button]) =>
       button && id === assembly && (id !== "four" || fourPendulums)) ? assembly : "";
     showAssemblyOnly = saved.showAssemblyOnly === true;
-    sideAssemblyColumn = saved.sideAssemblyColumn !== false;
+    // Legacy links with a horizontal strip now open the compact stationary stack.
+    sideAssemblyColumn = selectedAssembly === "sides" || saved.sideAssemblyColumn !== false;
     sideBitPalettes = [0, 1].map(side => {
       const tones = saved.sideBitPalettes?.[side];
       return Array.isArray(tones) && tones.length === 2 &&
@@ -1621,7 +1622,7 @@
         assemblyOnlyButton.setAttribute("aria-pressed", String(!!isolatedAssembly()));
       }
       if (sideColumnButton) {
-        sideColumnButton.hidden = selectedAssembly !== "sides" || showAssemblyOnly;
+        sideColumnButton.hidden = true;
         sideColumnButton.disabled = recordingLive;
         sideColumnButton.setAttribute("aria-pressed", String(sideAssemblyColumn));
       }
@@ -5308,7 +5309,8 @@
     } else if (fieldBoard.dataset.assembly) {
       delete fieldBoard.dataset.assembly;
     }
-    fieldBoard.toggleAttribute("data-assembly-stack", mode === "sides" && sideAssemblyColumn);
+    if (mode === "sides") sideAssemblyColumn = true;
+    fieldBoard.toggleAttribute("data-assembly-stack", mode === "sides");
     assemblyField.hidden = assemblyDivider.hidden = !mode;
     assemblyLeft.hidden = assemblyLeftDivider.hidden = mode !== "sides";
     return mode;
@@ -5669,37 +5671,115 @@
     context.restore();
   }
 
+  function sideAssemblySources() {
+    const points = sourceRhombs(false);
+    const upper = points.find(point => point.half === "upper") ?? points[0];
+    return {upper, lower:points.find(point => point.half === "lower") ?? upper};
+  }
+
+  function sideSourceSpan(first, last) {
+    const {W} = field;
+    if (!foldsPassHorizontally()) return [[Math.max(0, first), Math.min(W, last + 1)]];
+    if (W === 1) return [[0, 1]];
+    const stride = routeWrap ? W : W - 1, period = routeWrap ? W : 2 * stride;
+    if (last - first + 1 >= period) return [[0, W]];
+    const spans = [];
+    // Split at wrapping/reflection turns before mapping the ends of each monotone span.
+    for (let from = first; from <= last;) {
+      const to = Math.min(last, (Math.floor(from / stride) + 1) * stride - 1);
+      const a = MayatnikEdgeFlow.mapColumn(from, W, !routeWrap);
+      const b = MayatnikEdgeFlow.mapColumn(to, W, !routeWrap);
+      spans.push([Math.min(a, b), Math.max(a, b) + 1]);
+      from = to + 1;
+    }
+    return spans;
+  }
+
+  function paintSideSourceFrames({x, y}, scale) {
+    if (!frame) return;
+    const {upper, lower} = sideAssemblySources();
+    const rows = rhombRows(), {H} = field;
+    const foldedRows = narrowVertical();
+    context.save();
+    context.setTransform(scale, 0, 0, scale, x, y);
+    if (options.square) context.rotate(-Math.PI / 4);
+    context.translate(-fieldColumns().origin, 0);
+    context.lineJoin = "miter";
+    for (const [side, color] of [[-1, "#86efff"], [1, "#ffd38c"]]) {
+      const spansByRow = new Map();
+      for (let local = 0; local < rows; local++) {
+        const point = local < depth ? upper : lower;
+        const worldRow = point.top + local;
+        const row = foldedRows ? MayatnikEdgeFlow.mapColumn(worldRow, H, !routeWrapY) : worldRow;
+        if (row < 0 || row >= H) continue;
+        const radius = Math.min(local, rows - 1 - local);
+        const first = point.center + Math.min(0, side * radius);
+        const last = point.center + Math.max(0, side * radius);
+        const spans = spansByRow.get(row) ?? [];
+        spans.push(...sideSourceSpan(first, last).filter(([start, end]) => end > start));
+        spansByRow.set(row, spans);
+      }
+      // Union folded rows before tracing their exposed cell edges, without internal grid lines.
+      for (const [row, spans] of spansByRow) {
+        spans.sort((a, b) => a[0] - b[0]);
+        const merged = [];
+        for (const span of spans) {
+          const previous = merged.at(-1);
+          if (previous && span[0] <= previous[1]) previous[1] = Math.max(previous[1], span[1]);
+          else merged.push([...span]);
+        }
+        spansByRow.set(row, merged);
+      }
+      const path = new Path2D();
+      function horizontal(start, end, row, neighbours = []) {
+        let cursor = start;
+        for (const [left, right] of neighbours) {
+          if (left > cursor) { path.moveTo(cursor, row); path.lineTo(Math.min(left, end), row); }
+          cursor = Math.max(cursor, right);
+          if (cursor >= end) return;
+        }
+        if (cursor < end) { path.moveTo(cursor, row); path.lineTo(end, row); }
+      }
+      for (const [row, spans] of spansByRow) {
+        for (const [start, end] of spans) {
+          path.moveTo(start, row); path.lineTo(start, row + 1);
+          path.moveTo(end, row); path.lineTo(end, row + 1);
+          horizontal(start, end, row, spansByRow.get(row - 1));
+          horizontal(start, end, row + 1, spansByRow.get(row + 1));
+        }
+      }
+      context.strokeStyle = "#07131e";
+      context.lineWidth = 3 / scale;
+      context.stroke(path);
+      context.strokeStyle = color;
+      context.lineWidth = 1 / scale;
+      context.stroke(path);
+    }
+    context.restore();
+  }
+
   function paintSideAssemblies(ratio, scale, x, y, marks) {
     const paint = prepareAssemblyPaint(marks);
-    const rows = rhombRows();
-    if (sideAssemblyColumn) {
-      const height = Math.max(1, Math.ceil(rows * scale / ratio)) + "px";
-      if (fieldBoard.style.getPropertyValue("--romb-side-copy-height") !== height) {
-        fieldBoard.style.setProperty("--romb-side-copy-height", height);
-      }
+    const rows = rhombRows(), radius = Math.min(depth - 1, Math.floor((rows - 1) / 2));
+    // Use the selected physical pixel scale, including 1:1; never fit copies to a pane.
+    for (const [name, cells] of [["width", 2 * radius + 1], ["height", rows]]) {
+      const property = "--romb-side-copy-" + name;
+      const value = Math.max(1, Math.ceil(cells * scale)) / ratio + "px";
+      if (fieldBoard.style.getPropertyValue(property) !== value) fieldBoard.style.setProperty(property, value);
     }
     for (const [element, side] of [[assemblyLeftCanvas, -1], [assemblyCanvas, 1]]) {
       if (!resizeAssemblyCanvas(element, ratio)) continue;
       const raster = assemblyRaster(element);
-      if (sideAssemblyColumn) {
-        const copyScale = zoomMode === "locked" ? scale
-          : Math.min(scale, raster.width / (2 * depth - 1), raster.height / rows);
-        const centerX = (raster.width - copyScale) / 2;
-        const top = (raster.height - rows * copyScale) / 2;
-        paintSideAssemblyPixels(raster, side, copyScale, centerX, top, paint, true);
-      } else {
-        paintSideAssemblyPixels(raster, side, scale, x + (raster.width - canvas.width) / 2, y, paint);
-      }
+      paintSideAssemblyPixels(raster, side, scale, radius * scale, 0, paint, true);
       raster.context.putImageData(raster.image, 0, 0);
     }
+    paintSideSourceFrames(fieldRaster(x, y, scale, projectedBounds()), scale);
   }
 
   function paintSideAssemblyPixels({pixels, width, height}, side, scale, x, y, paint, isolated = false) {
     const step = frame + (cycle?.period || 0) * (cycle?.lap || 0);
     if (step % 2 !== 1) return;
-    const points = sourceRhombs(false);
-    const upper = points.find(point => point.half === "upper") ?? points[0];
-    const lower = points.find(point => point.half === "lower") ?? upper;
+    const {upper, lower} = sideAssemblySources();
     const rows = rhombRows(), {W, H, val} = field;
     const {origin, rowOrigin} = paint;
     const sideInks = sideBitPalettes[side < 0 ? 0 : 1]?.map(tone => {
@@ -5886,6 +5966,12 @@
     const wholeStudy = wholeSingle || cornersStudy;
     const rhombLayout = !wave && liveCornerRhombs();
     const pageFieldHeight = layoutFieldHeight(bounds, selectedScale);
+    if (assembly === "sides") {
+      const value = Math.max(1, Math.ceil((bounds.bottom - bounds.top) * (compare ? 1 : selectedScale))) / ratio + "px";
+      if (fieldBoard.style.getPropertyValue("--romb-side-source-height") !== value) {
+        fieldBoard.style.setProperty("--romb-side-source-height", value);
+      }
+    }
     const fullHeight = pageFieldHeight !== null;
     if (shared && Number.isFinite(shared.scrollTop)) {
       window.scrollTo({top: shared.scrollTop + fieldTopScrollSpace, behavior: "instant"});
@@ -5899,12 +5985,17 @@
     const cssScale = scale / ratio;
     if (!fixedVideoFormat()) {
       view.x = bounds.left + boundCenter(view.x - bounds.left, viewWidth, rect.width / cssScale);
-      const scrollsWithPage = fullHeight && (!draftTwo || wholeStudy || fieldTopScrollSpace > 0 || rect.height <= viewHeight * cssScale);
-      view.y = scrollsWithPage
-        ? bounds.top + (rect.top - fieldStage.getBoundingClientRect().top + rect.height / 2 - fieldTopScrollSpace) / cssScale
-        : bounds.top + boundCenter(view.y - bounds.top, viewHeight, rect.height / cssScale);
-      // Shrinking the space below the field keeps its original screen position.
-      view.y -= Math.max(0, fieldCenterReferenceHeight - rect.height) / (2 * cssScale);
+      if (assembly === "sides") {
+        // This canvas contains the whole bounds height, without viewport centering or scroll padding.
+        view.y = (bounds.top + bounds.bottom) / 2;
+      } else {
+        const scrollsWithPage = fullHeight && (!draftTwo || wholeStudy || fieldTopScrollSpace > 0 || rect.height <= viewHeight * cssScale);
+        view.y = scrollsWithPage
+          ? bounds.top + (rect.top - fieldStage.getBoundingClientRect().top + rect.height / 2 - fieldTopScrollSpace) / cssScale
+          : bounds.top + boundCenter(view.y - bounds.top, viewHeight, rect.height / cssScale);
+        // Shrinking the space below the field keeps its original screen position.
+        view.y -= Math.max(0, fieldCenterReferenceHeight - rect.height) / (2 * cssScale);
+      }
     }
     canvas.classList.toggle("romb-zoomed", !wholeStudy && (viewWidth * cssScale > rect.width + 0.5 ||
       viewHeight * cssScale > (fullHeight ? Math.min(innerHeight, rect.height) : rect.height) + 0.5));
@@ -13995,13 +14086,6 @@
       assemblyOnlyButton?.addEventListener("click", () => {
         showAssemblyOnly = !showAssemblyOnly;
         resetAssemblyView();
-        syncEdgeButtons();
-        save();
-        redraw();
-      });
-      sideColumnButton?.addEventListener("click", () => {
-        sideAssemblyColumn = !sideAssemblyColumn;
-        fit(null);
         syncEdgeButtons();
         save();
         redraw();
