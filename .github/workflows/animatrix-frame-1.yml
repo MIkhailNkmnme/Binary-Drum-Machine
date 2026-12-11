@@ -1,15 +1,139 @@
-name: Аниматрица · обновление вариантов по уточнению автора
+name: Аниматрица · первый кадр · три варианта
 on:
   push:
     branches: [main]
     paths: ['.github/workflows/animatrix-frame-1.yml']
+  workflow_dispatch:
+
 permissions:
   contents: read
 concurrency:
   group: animatrix-frame-1-20261211
   cancel-in-progress: true
+
+env:
+  NATIVE_REVISION: 6bc200df672119e7962fd26613f1a362601ec297
+  RUNTIME: tools/youtube/romb-montage-sierpinski-2026-12-07
+
 jobs:
-  update-editions:
-    runs-on: ubuntu-latest
+  render:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - edition: '512'
+            directory: animatrix-frame-1
+            file: animatrix-frame-1-passes-1-640-4k.mp4
+          - edition: '1024'
+            directory: animatrix-frame-1-1024
+            file: animatrix-frame-1-1024-passes-1-1280-red-gold-4k.mp4
+          - edition: '512-square'
+            directory: animatrix-frame-1
+            file: animatrix-frame-1-passes-1-640-square-2048.mp4
     steps:
-      - run: echo 'Подготовка квадратного выпуска N512 и новой палитры N1024.'
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/youtube/animatrix-333-cycle/model.cjs
+            /tools/youtube/animatrix-frame-1/render.cjs
+            /tools/youtube/${{ matrix.directory }}/scene-frame-1-url.txt
+            /tools/youtube/${{ matrix.directory }}/results/cycle.json
+            /tools/youtube/romb-montage-sierpinski-2026-12-07/package.json
+            /tools/youtube/romb-montage-sierpinski-2026-12-07/package-lock.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.14.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Подготовить закреплённый движок, Canvas и FFmpeg
+        run: |
+          git fetch --depth=1 --filter=blob:none origin $env:NATIVE_REVISION
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm ci --prefix $env:RUNTIME
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m pip install --only-binary=:all: imageio-ffmpeg==0.6.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $encoder = (python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())").Trim()
+          if ((Get-FileHash -LiteralPath $encoder -Algorithm SHA256).Hash -ne '2ce797a0f88d7f067180338fb227f7b1928ea727bd9a4d7a1d022f7c52af71a3') { throw 'FFmpeg binary differs from the local edition' }
+          "FFMPEG=$encoder" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Построить кадры до завершения цикла
+        env:
+          DIRECTORY: ${{ matrix.directory }}
+          EDITION: ${{ matrix.edition }}
+          FILE: ${{ matrix.file }}
+        run: |
+          $edition = "tools/youtube/$env:DIRECTORY"
+          if ($env:EDITION -eq '1024' -and (Get-FileHash -LiteralPath "$edition/scene-frame-1-url.txt" -Algorithm SHA256).Hash -ne '0521d9b0443ee1745c4cb98618ddc1f127ed884ef83310b30287bce962998bed') { throw 'The N1024 scene must use the approved red/gold palette' }
+          $layout = @()
+          if ($env:EDITION -eq '512-square') { $layout = @('--layout','square-stack') }
+          node tools/youtube/animatrix-frame-1/render.cjs --runtime $env:RUNTIME --ffmpeg $env:FFMPEG --scene "$edition/scene-frame-1-url.txt" --cycle "$edition/results/cycle.json" --output "out/$env:FILE" --report out/render.json @layout
+      - uses: actions/upload-artifact@v4
+        with:
+          name: animatrix-N${{ matrix.edition }}
+          path: |
+            out/*.mp4
+            out/render.json
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3
+
+  release:
+    needs: render
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/youtube/animatrix-frame-1/archive_release.py
+            /tools/youtube/animatrix-frame-1/results/
+            /tools/youtube/animatrix-frame-1-1024/results/
+            /tools/youtube/animatrix-frame-1-square/results/
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: animatrix-N*
+          path: builds
+          merge-multiple: false
+      - name: Подготовить три мастера и контрольные суммы
+        run: python3 tools/youtube/animatrix-frame-1/archive_release.py prepare
+      - name: Опубликовать выпуск
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: animatrix-frame-1-20261211
+        run: |
+          title='Аниматрица · первый кадр · три варианта'
+          cat > notes.md <<'TEXT'
+          Три видео из первого кадра Маятника, от первого прохода до конца первого полного цикла Mixed. Три прохода в секунду, без звука.
+
+          N512 — проходы 1–640, в прямоугольнике 4096×2160 и в квадрате 2048×2048 с двумя копиями поля друг над другом. N1024 — проходы 1–1280, красно-золотая палитра, 4096×2160. В manifest.json записаны исходные параметры, хеши контрольных кадров, SHA-256 каждого полного видео и каждой части.
+
+          Если видео разделено, скачайте все его части в один каталог. В Bash команда для N1024:
+
+              cat animatrix-frame-1-1024-passes-1-1280-red-gold-4k.mp4.part-* > animatrix-frame-1-1024-passes-1-1280-red-gold-4k.mp4
+          TEXT
+          if ! gh release view "$TAG" --json isDraft,assets > existing.json; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --draft --title "$title" --notes-file notes.md
+            gh release view "$TAG" --json isDraft,assets > existing.json
+          fi
+          for file in release/*; do
+            name=$(basename "$file")
+            if jq -e '.isDraft' existing.json >/dev/null; then
+              gh release upload "$TAG" "$file" --clobber
+            elif ! jq -e --arg name "$name" 'any(.assets[]; .name == $name)' existing.json >/dev/null; then
+              gh release upload "$TAG" "$file"
+            fi
+          done
+          gh release edit "$TAG" --draft=false --title "$title" --notes-file notes.md
+      - name: Сверить публичные байты трёх видео
+        run: python3 tools/youtube/animatrix-frame-1/archive_release.py verify

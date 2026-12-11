@@ -1,0 +1,75 @@
+{
+  "file": "animatrix-frame-1-passes-1-640-4k.mp4",
+  "sha256": "c6539658f997f911e74410b1c7a82a5a4325a295a0197adc224361bbad8204d2",
+  "bytes": 790233653,
+  "width": 4096,
+  "height": 2160,
+  "frames": 640,
+  "fps": 3,
+  "durationSeconds": 213.33333333333334,
+  "durationFraction": "640/3",
+  "videoStreams": 1,
+  "audioStreams": 0,
+  "firstPass": 1,
+  "lastPass": 640,
+  "cycle": {
+    "mu": 129,
+    "lambda": 512,
+    "firstRepeatedPass": 641
+  },
+  "sourceFrame": 1,
+  "sourceLap": 0,
+  "sourceSHA256": "f83fe8e19889d6709749aaa31463e581d0948c16e11d609e8e4a729f28ff91e2",
+  "scene": "scene-frame-1-url.txt",
+  "sceneFileSha256": "eaa76f56df0741d4711f2481424bff34e6e955edff1cca78051a239fddb4d819",
+  "revision": "6bc200df672119e7962fd26613f1a362601ec297",
+  "algorithm": "codeWave",
+  "mode": "mixed",
+  "strobeBits": false,
+  "strobePaint": false,
+  "strobeAuto": false,
+  "strobeFrameMode": "off",
+  "nativeWidth": 1023,
+  "nativeHeight": 511,
+  "integerScale": 4,
+  "padding": {
+    "left": 2,
+    "right": 2,
+    "top": 58,
+    "bottom": 58
+  },
+  "background": "#000000",
+  "videoCodec": "H.264",
+  "format": "yuv420p",
+  "colourMatrix": "bt709",
+  "encoder": "libx264",
+  "preset": "veryfast",
+  "crf": 16,
+  "threads": 4,
+  "ffmpegVersion": "ffmpeg version 7.1-essentials_build-www.gyan.dev Copyright (c) 2000-2024 the FFmpeg developers",
+  "verification": {
+    "method": "FFmpeg all-stream copy to null, final progress frame count and MP4 input metadata",
+    "videoStreams": 1,
+    "audioStreams": 0,
+    "frames": 640,
+    "containerDuration": "00:03:33.33",
+    "videoStream": "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 4096x2160 [SAR 1:1 DAR 256:135], 29633 kb/s, 3 fps, 3 tbr, 12288 tbn (default)"
+  },
+  "witnesses": [
+    {
+      "pass": 1,
+      "fieldSha256": "80eef619d263a7b4d59e571dc00ad76335ec5ca8e31c6ac731025b364307a937",
+      "nativeRgbaSha256": "b0b6a90dd0e0830b5166cd532b856e702ed63b275311dd8eb64b46981ca3c99f"
+    },
+    {
+      "pass": 129,
+      "fieldSha256": "63f259a570aad40d871ef195d1f3efe630726e0edfdaf71655057dc5ac200f03",
+      "nativeRgbaSha256": "1d75e1bed3e2c95e0a64202f3667f0b457c90c8090b17fb19a72b53841bd7cd3"
+    },
+    {
+      "pass": 640,
+      "fieldSha256": "00dcac566652602138309a756f90b629d76c4e4ceff6c1a03a4a3af26e4e70ac",
+      "nativeRgbaSha256": "5fc2322af6ef66d952b9bbde42876ff05ba477086daac724d36fa3da8b9937ce"
+    }
+  ]
+}
