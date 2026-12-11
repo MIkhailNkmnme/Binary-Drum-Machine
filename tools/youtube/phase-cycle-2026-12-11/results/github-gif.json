@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/phase-cycle-2026-12-11",
+  "assets": [
+    {
+      "version": 1,
+      "verifiedAt": "2026-12-11T17:01:15.078088+00:00",
+      "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/phase-cycle-2026-12-11",
+      "name": "native-phases-source-0001-0100-3fps.gif",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/phase-cycle-2026-12-11/native-phases-source-0001-0100-3fps.gif",
+      "bytes": 12200811,
+      "sha256": "efab569ccb8e6860421cc4f237b02221286d11bff50521e9e62f2082d214c794",
+      "verified": true
+    }
+  ]
+}

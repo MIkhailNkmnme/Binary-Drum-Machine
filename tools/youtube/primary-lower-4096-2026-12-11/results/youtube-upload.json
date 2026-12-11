@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "videoId": "psSvVW1gaR0",
+  "url": "https://youtu.be/psSvVW1gaR0",
+  "channelId": "UClRqXH-ow5WtTR8WXqZwE6w",
+  "channelName": "Mikhail Nikname",
+  "status": "uploading; public publication saved for after processing",
+  "complete": false,
+  "sourceFile": "primary-lower-1-4096-600s-4k-rgb.mov",
+  "sourceSha256": "7845c577d1e723215da05e52f5c75e43b7b56b3bfcfe45c4eac2f76a47c00168",
+  "browser": "3",
+  "tab": "1504954078",
+  "keepTabOpenUntilUploadCompletes": true,
+  "observedUploadPercent": 4,
+  "observedRemainingMinutes": 31,
+  "studioConfirmation": "Когда обработка видео завершится, оно будет опубликовано. Для него будет установлен открытый доступ. Не закрывайте вкладку браузера, пока загрузка не закончится."
+}

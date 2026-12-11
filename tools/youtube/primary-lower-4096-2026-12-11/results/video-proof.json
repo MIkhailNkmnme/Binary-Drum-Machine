@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "status": "encoded-and-decoded-exact",
+  "first": 1,
+  "last": 4096,
+  "frameCount": 4096,
+  "fps": {
+    "numerator": 512,
+    "denominator": 75
+  },
+  "fpsExpression": "512/75",
+  "durationSeconds": 600,
+  "durationExact": "600",
+  "audio": false,
+  "sourceProof": "tools/youtube/primary-lower-4096-2026-12-11/results/render.json",
+  "sourceProofSha256": "c8ad7a4e0bcfbf369e2075f8174d092e4f8bd7c630246eeb65ae6a6a0e67ec99",
+  "encoderScriptSha256": "c0461ce959fcca3c6795041da67120456f55aac15b989695cb7cdc875bb8fe42",
+  "sourceRevision": "2134a03ac1543e5355c57633b27a13b549782efa",
+  "sourceSceneSha256": "bc45b98cd88256b2419bca9ac3946fb9373977cc53ff1690573969f0700a43d4",
+  "sourceCrop": {
+    "left": 512,
+    "top": 511,
+    "right": 1535,
+    "bottom": 1023
+  },
+  "sourceStrobe": {
+    "bits": true,
+    "paint": true,
+    "auto": false,
+    "frameMode": "off",
+    "restoredManualPhase": false,
+    "restoredInverted": false,
+    "forcedInversion": false,
+    "note": "Literal native restore resets the unsaved manual phase; selected channels alone do not invert the palette."
+  },
+  "algorithm": "ordinary native Pendulum; no Animatrix",
+  "native": {
+    "width": 1023,
+    "height": 512,
+    "scale": 1
+  },
+  "delivery": {
+    "width": 4096,
+    "height": 2160,
+    "scale": 4,
+    "contentWidth": 4092,
+    "contentHeight": 2048,
+    "padding": {
+      "left": 2,
+      "right": 2,
+      "top": 56,
+      "bottom": 56,
+      "color": "#0b1620"
+    }
+  },
+  "files": [
+    {
+      "name": "primary-lower-1-4096-600s-4k-rgb.mov",
+      "bytes": 1498914033,
+      "sha256": "7845c577d1e723215da05e52f5c75e43b7b56b3bfcfe45c4eac2f76a47c00168",
+      "nativeRgbaHashesMatched": 4096,
+      "packetTimestampsChecked": 4096,
+      "timeBase": "1/51200",
+      "durationExact": "600",
+      "probe": {
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "png",
+            "codec_long_name": "PNG (Portable Network Graphics) image",
+            "codec_type": "video",
+            "codec_tag_string": "png ",
+            "codec_tag": "0x20676e70",
+            "width": 4096,
+            "height": 2160,
+            "coded_width": 4096,
+            "coded_height": 2160,
+            "has_b_frames": 0,
+            "pix_fmt": "rgb24",
+            "level": -99,
+            "color_range": "pc",
+            "color_space": "gbr",
+            "color_transfer": "iec61966-2-1",
+            "color_primaries": "bt709",
+            "field_order": "progressive",
+            "id": "0x1",
+            "r_frame_rate": "512/75",
+            "avg_frame_rate": "512/75",
+            "time_base": "1/51200",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 30720000,
+            "duration": "600.000000",
+            "bit_rate": "19985188",
+            "nb_frames": "4096",
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "handler_name": "VideoHandler",
+              "vendor_id": "FFMP",
+              "encoder": "Lavc63.1.101 png"
+            }
+          }
+        ],
+        "format": {
+          "filename": "E:\\GD\\_pzl\\Zerkulis\\archive\\renders\\primary-lower-4096-20261211\\primary-lower-1-4096-600s-4k-rgb.partial.mov",
+          "nb_streams": 1,
+          "nb_programs": 0,
+          "nb_stream_groups": 0,
+          "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+          "format_long_name": "QuickTime / MOV",
+          "start_time": "0.000000",
+          "duration": "600.000000",
+          "size": "1498914033",
+          "bit_rate": "19985520",
+          "probe_score": 100,
+          "tags": {
+            "major_brand": "qt  ",
+            "minor_version": "512",
+            "compatible_brands": "qt  ",
+            "encoder": "Lavf63.1.101"
+          }
+        }
+      }
+    }
+  ],
+  "full4kFramesCompared": [
+    {
+      "frame": 1,
+      "rgbaSha256": "8666dd21de1543560ca8d7bddedf1eb5ec06f0da28f54143843dc5f061129e61",
+      "all4x4BlocksExact": true,
+      "allPaddingPixelsExact": true
+    },
+    {
+      "frame": 256,
+      "rgbaSha256": "98bbabc52a1e03ea84f5a5f3dc9537e56daf752461c7757bef3aedce511ad40f",
+      "all4x4BlocksExact": true,
+      "allPaddingPixelsExact": true
+    },
+    {
+      "frame": 276,
+      "rgbaSha256": "eb72d2213946ff83089bda3e7f2d5baa1d415c79b56f3faf75a5ddefb2b21dc5",
+      "all4x4BlocksExact": true,
+      "allPaddingPixelsExact": true
+    },
+    {
+      "frame": 2048,
+      "rgbaSha256": "67da4816dda22841d3fedf7aeb81caed244a587f7cfc773e6488302cd21f7a7a",
+      "all4x4BlocksExact": true,
+      "allPaddingPixelsExact": true
+    },
+    {
+      "frame": 4096,
+      "rgbaSha256": "96fdf4a70a0003f3bf0d1f37880e304effed4838ce23509f00349099c298c3fd",
+      "all4x4BlocksExact": true,
+      "allPaddingPixelsExact": true
+    }
+  ],
+  "ffmpeg": "ffmpeg version 9.0.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers"
+}
