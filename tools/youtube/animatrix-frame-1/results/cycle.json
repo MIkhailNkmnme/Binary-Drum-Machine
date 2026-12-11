@@ -1,0 +1,67 @@
+{
+  "revision": "6bc200df672119e7962fd26613f1a362601ec297",
+  "sceneURL": "scene-frame-1-url.txt",
+  "algorithm": "codeWave",
+  "mode": "mixed",
+  "apexSeed": "source",
+  "source": {
+    "frame": 1,
+    "lap": 0
+  },
+  "transportFrame": 1,
+  "nativeField": {
+    "width": 1023,
+    "height": 511,
+    "cells": 522753,
+    "firstRow": 0,
+    "counts": {
+      "empty": 391681,
+      "zero": 117950,
+      "one": 13122
+    },
+    "sha256": "f83fe8e19889d6709749aaa31463e581d0948c16e11d609e8e4a729f28ff91e2"
+  },
+  "nativeView": {
+    "width": 1023,
+    "height": 511,
+    "x": 0,
+    "y": 0,
+    "scale": 1
+  },
+  "cycle": {
+    "mu": 129,
+    "lambda": 512,
+    "firstRepeatedPass": 641
+  },
+  "proof": {
+    "method": "earliest exact repeated full Int8 state; SHA-256 lookup with byte equality of replayed candidates",
+    "uniqueStates": 641,
+    "entryCounts": {
+      "empty": 419561,
+      "zero": 0,
+      "one": 103192
+    },
+    "entryAndRepeatSha256": "63f259a570aad40d871ef195d1f3efe630726e0edfdaf71655057dc5ac200f03",
+    "precedingDifference": {
+      "index": 198653,
+      "row": 194,
+      "column": 191,
+      "left": 0,
+      "right": -1
+    }
+  },
+  "requested": {
+    "pass": 22,
+    "inCycle": false,
+    "representative": 22,
+    "offset": null,
+    "allCellsEqual": true,
+    "sha256": "c14608333e76f41c2837912eebb685617ec6f956fda5d910eec508e529abd080"
+  },
+  "video": {
+    "first": 1,
+    "last": 640,
+    "rate": 3,
+    "duplicateClosingPass": false
+  }
+}
