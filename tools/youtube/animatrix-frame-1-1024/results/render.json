@@ -1,0 +1,77 @@
+{
+  "file": "animatrix-frame-1-1024-passes-1-1280-red-gold-4k.mp4",
+  "sha256": "0ad2cfa4c797ea0e99e3dca1005e989fdcf430e4778afc75cca9bcf025a83d09",
+  "bytes": 2489142547,
+  "width": 4096,
+  "height": 2160,
+  "layout": "single",
+  "copies": 1,
+  "frames": 1280,
+  "fps": 3,
+  "durationSeconds": 426.6666666666667,
+  "durationFraction": "1280/3",
+  "videoStreams": 1,
+  "audioStreams": 0,
+  "firstPass": 1,
+  "lastPass": 1280,
+  "cycle": {
+    "mu": 257,
+    "lambda": 1024,
+    "firstRepeatedPass": 1281
+  },
+  "sourceFrame": 1,
+  "sourceLap": 0,
+  "sourceSHA256": "f9151ef2e35cf5493aed402f915ba45030d5d43128b6e8e71d34de80f3751c9e",
+  "scene": "scene-frame-1-url.txt",
+  "sceneFileSha256": "0521d9b0443ee1745c4cb98618ddc1f127ed884ef83310b30287bce962998bed",
+  "revision": "6bc200df672119e7962fd26613f1a362601ec297",
+  "algorithm": "codeWave",
+  "mode": "mixed",
+  "strobeBits": false,
+  "strobePaint": false,
+  "strobeAuto": false,
+  "strobeFrameMode": "off",
+  "nativeWidth": 2047,
+  "nativeHeight": 1023,
+  "integerScale": 2,
+  "padding": {
+    "left": 1,
+    "right": 1,
+    "top": 57,
+    "bottom": 57
+  },
+  "background": "#000000",
+  "videoCodec": "H.264",
+  "format": "yuv420p",
+  "colourMatrix": "bt709",
+  "encoder": "libx264",
+  "preset": "veryfast",
+  "crf": 16,
+  "threads": 4,
+  "ffmpegVersion": "ffmpeg version 7.1-essentials_build-www.gyan.dev Copyright (c) 2000-2024 the FFmpeg developers",
+  "verification": {
+    "method": "FFmpeg all-stream copy to null, final progress frame count and MP4 input metadata",
+    "videoStreams": 1,
+    "audioStreams": 0,
+    "frames": 1280,
+    "containerDuration": "00:07:06.67",
+    "videoStream": "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 4096x2160 [SAR 1:1 DAR 256:135], 46671 kb/s, 3 fps, 3 tbr, 12288 tbn (default)"
+  },
+  "witnesses": [
+    {
+      "pass": 1,
+      "fieldSha256": "a2ebf4a08378c34ba51c0280734b9a6d8132afe8e9ee7d6b7d97c41887315bb4",
+      "nativeRgbaSha256": "35ab66b035df0e6cde178e4c00852fb71663b13e2bb5fa17e608d7ba172a3289"
+    },
+    {
+      "pass": 257,
+      "fieldSha256": "a406368b27e387e811ce3980027a00e6524cdac73b151ad84a88319960a15f7c",
+      "nativeRgbaSha256": "873922b8bba4129abaa7e16c7e1f8eb9c6ff98a5b47c996c57ca7daa0a5bc2b7"
+    },
+    {
+      "pass": 1280,
+      "fieldSha256": "5a6890362a86e125e05ed08f0766e3dfaec074635d4d26db3650a921c92452a6",
+      "nativeRgbaSha256": "551fd18d5364797c0c3dfa78fbe4088e4fc9961ddbfde4e83baf8be5a1bc263c"
+    }
+  ]
+}
