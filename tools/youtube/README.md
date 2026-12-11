@@ -3,9 +3,9 @@
 Прямой доступ через YouTube Data API: [настройка OAuth и загрузчик](API.md).
 Локальный профиль хранится в Windows DPAPI или системной связке ключей Linux. Владелец
 подтверждает подключение Google один раз. Следующие загрузки используют сохранённый доступ.
-Две учётки: `mikhail` — основной @MikhailNikname, публикации владельцем вручную;
-`binary` — резервный @BinaryDrumMachineZerkalius для ИИ. `auth` и `upload`
-принимают только `--channel binary`; основной аккаунт ИИ не подключает.
+Основной канал `mikhail` (@MikhailNikname) владелец ведёт вручную.
+Для него доступны `auth --channel mikhail` и `status --channel mikhail`.
+Команда `upload --channel binary` публикует на резервном @BinaryDrumMachineZerkalius.
 
 ## Мастер будущих роликов Маятника
 

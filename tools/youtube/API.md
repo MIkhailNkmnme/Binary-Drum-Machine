@@ -1,20 +1,18 @@
-# Прямое подключение YouTube API · 0.004
+# Прямое подключение YouTube API · 0.005
 
 Подготовлено 3 декабря 2026. Локальный загрузчик `api.py` работает через официальные
 библиотеки Google, OAuth Desktop с PKCE и loopback `127.0.0.1`, без браузерных cookies.
-Обновлено 6 декабря 2026. Поддерживаются Windows и Linux. У Зеркалиуса два канала:
+Обновлено 11 декабря 2026. Поддерживаются Windows и Linux. У Зеркалиуса два канала:
 
 | Профиль CLI | Роль | Канал | ID |
 |---|---|---|---|
 | `mikhail` | Основной | [@MikhailNikname](https://www.youtube.com/@MikhailNikname) | `UClRqXH-ow5WtTR8WXqZwE6w` |
 | `binary` | Резервный | [@BinaryDrumMachineZerkalius](https://www.youtube.com/@BinaryDrumMachineZerkalius) | `UCfSuKG2l-kwR5faL9TsStyg` |
 
-Уточнение владельца 4 декабря: **ИИ загружает только на резервный `binary`;
-основной `mikhail` владелец ведёт вручную.** Доступ `binary` на Windows подтверждён API.
-Ожидающий вход `mikhail` отменён, активного токена этого профиля нет.
-Команды `auth` и `upload` принимают только `--channel binary`; прямой вызов
-API/авторизации/загрузки с профилем `mikhail` также блокируется.
-Ошибочный выбор Google-канала не заменяет действующий токен.
+11 декабря владелец поручил подключить OAuth для основного канала. Команды
+`auth` и `status` поддерживают оба профиля. Перед сохранением активного токена
+CLI сверяет ID выбранного канала с таблицей. Основной канал ведёт владелец вручную.
+Для автоматической загрузки действует `upload --channel binary`.
 
 Фрактальный мастер уже опубликован владельцем 1 декабря: [готовое видео](https://youtu.be/l5vXlTNBIa4).
 API подтвердил public, processed / succeeded, длительность PT13M40S, MOV1180144757байт,
@@ -35,7 +33,6 @@ Resume Incomplete; таймаут60с. Автотесты не запускал�
    включить YouTube Data API v3, если ещё не включён.
 2. В [Clients](https://console.cloud.google.com/auth/clients?project=zazerkalius)
    создать **Desktop app**, имя **Zerkalius YouTube Desktop**.
-   Создание постоянных credentials подтверждает владелец непосредственно перед действием.
 3. Скачать OAuth JSON в Downloads. Не вставлять секреты в чат или Git.
 4. Если consent screen проекта в Testing, добавить свой Google-аккаунт в test users.
    Не публиковать и не расширять существующее приложение автоматически.
@@ -78,21 +75,29 @@ python -m venv "$env:LOCALAPPDATA\Zerkalius\youtube-api-runtime"
 & "$env:LOCALAPPDATA\Zerkalius\youtube-api-runtime\Scripts\python.exe" -u tools/youtube/api.py auth --channel binary
 ```
 
-Открыть выведенный URL Google в обычном браузере на том же компьютере. Параметр `--open-browser`
-открывает его автоматически. Владелец выбирает резервный канал и подтверждает права.
+Для входа в основной канал один раз укажите точный путь к скачанному Desktop JSON.
+Этот вариант использует указанный клиент для входа в выбранный профиль.
+
+```powershell
+& "$env:LOCALAPPDATA\Zerkalius\youtube-api-runtime\Scripts\python.exe" -u tools/youtube/api.py auth --channel mikhail --client-file "$env:USERPROFILE\Downloads\ИМЯ_СКАЧАННОГО_JSON.json" --open-browser
+& "$env:LOCALAPPDATA\Zerkalius\youtube-api-runtime\Scripts\python.exe" tools/youtube/api.py status --channel mikhail
+```
+
+С ранее импортированным общим клиентом `--client-file` можно опустить. Параметр
+`--open-browser` открывает Google на том же компьютере. Владелец выбирает нужный
+YouTube-канал и подтверждает права. Для `mikhail` ожидается `Verified channel`
+с ID `UClRqXH-ow5WtTR8WXqZwE6w`.
 Локальный обработчик ждёт 10 минут по умолчанию. Время можно задать через `--timeout-seconds`.
 Запрашиваются `youtube.upload` (загрузка видео) и `youtube.readonly` (чтение данных канала
-для проверки адресата). При другом канале загрузка блокируется. После callback команда
-проверяет ID резервного канала. Его Google-аккаунт должен быть добавлен владельцем
-в Test users проекта `zazerkalius`, если приложение AiLio в Testing. Основной
-аккаунт для работы ИИ подключать не требуется.
+для проверки адресата). После возврата из Google команда сверяет точный ID канала.
+Если приложение в режиме Testing, Google-аккаунт выбранного канала должен входить в Test users проекта.
 
 ```powershell
 & "$env:LOCALAPPDATA\Zerkalius\youtube-api-runtime\Scripts\python.exe" tools/youtube/api.py status
 ```
 
-Успех — проверенный ID канала, а не просто наличие файла токена.
-`status` проверяет резервный и показывает основной как ручной, без обращения к его OAuth.
+Успешный `status` показывает проверенный ID подключённого канала.
+Без `--channel` команда перечисляет оба профиля и сверяет каждый активный токен.
 Следующие загрузки используют сохранённый токен обновления. Для внешнего приложения Google
 в режиме Testing этот токен действует семь дней. Повторное подтверждение требуется,
 если срок истёк или Google отозвал доступ.
@@ -101,9 +106,10 @@ python -m venv "$env:LOCALAPPDATA\Zerkalius\youtube-api-runtime"
 
 На Windows OAuth-клиент, токен и квитанции зашифрованы DPAPI текущего пользователя
 в `%APPDATA%\Zerkalius\connections\youtube`. На Linux они хранятся в Secret Service
-пользователя с атрибутом `service=zerkalius-youtube`. OAuth-клиент общий для CLI,
-токен и квитанции принадлежат профилю `binary`. Новый токен сохраняется только
-после сверки ID канала. Секретов в Git нет.
+пользователя с атрибутом `service=zerkalius-youtube`. У каждого канала отдельный
+токен. Квитанции загрузок принадлежат профилю `binary`. Команда `import-client`
+сохраняет общий Desktop-клиент, а `auth --client-file` использует переданный JSON
+для одного входа. Новый активный токен сохраняется после сверки ID канала.
 
 На каждом ПК требуется отдельная авторизация. Квитанции загрузок тоже локальны,
 поэтому перед повторной отправкой ролика с другого ПК сверяй его наличие в Studio.

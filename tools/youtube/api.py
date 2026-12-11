@@ -1,4 +1,4 @@
-"""YouTube API CLI v0.004. Reserve channel only; Windows DPAPI or Linux Secret Service."""
+"""YouTube API CLI v0.005. Authenticate both channels; automated uploads use binary."""
 import argparse
 import ctypes
 from ctypes import wintypes
@@ -36,7 +36,7 @@ def select_channel(profile):
 
 def require_automation_channel():
     if PROFILE != AUTOMATED_PROFILE:
-        raise RuntimeError("Mikhail Nikname is managed manually by the owner. AI access is limited to the binary reserve channel.")
+        raise RuntimeError("Mikhail Nikname is managed manually by the owner. Automated publication uses the binary reserve channel.")
 
 
 class Blob(ctypes.Structure):
@@ -110,26 +110,32 @@ def load(name):
     return json.loads(protect(encrypted, True))
 
 
-def credentials():
-    require_automation_channel()
+def _load_credentials():
     from google.oauth2.credentials import Credentials
     from google.auth.transport.requests import Request
     token = load("token")
     if token is None:
         raise RuntimeError(f"Google authorization is missing. Run auth --channel {PROFILE}.")
-    creds = Credentials.from_authorized_user_info(token, SCOPES)
+    creds = Credentials.from_authorized_user_info(token, token.get("scopes", SCOPES))
     if not creds.has_scopes(SCOPES):
         raise RuntimeError("Missing scopes. Authorize again.")
-    if not creds.valid:
+    refreshed = not creds.valid
+    if refreshed:
         if not creds.refresh_token:
             raise RuntimeError("Refresh token missing. Authorize again.")
         creds.refresh(Request())
+    return creds, refreshed
+
+
+def credentials():
+    require_automation_channel()
+    creds, refreshed = _load_credentials()
+    if refreshed:
         save("token", json.loads(creds.to_json()))
     return creds
 
 
-def service(creds=None):
-    require_automation_channel()
+def _service(creds):
     from google_auth_httplib2 import AuthorizedHttp
     from googleapiclient.discovery import build_from_document
     from googleapiclient.discovery_cache import get_static_doc
@@ -140,7 +146,12 @@ def service(creds=None):
     # Keep HTTP 308 available as Resume Incomplete, not an HTTP redirect.
     transport = build_http()
     transport.timeout = 60
-    return build_from_document(document, http=AuthorizedHttp(creds or credentials(), http=transport))
+    return build_from_document(document, http=AuthorizedHttp(creds, http=transport))
+
+
+def service(creds=None):
+    require_automation_channel()
+    return _service(creds or credentials())
 
 
 def verify_channel(api):
@@ -150,24 +161,38 @@ def verify_channel(api):
     print("Verified channel:", items[0]["snippet"]["title"], CHANNEL, flush=True)
 
 
-def auth(open_browser=False, timeout_seconds=600):
-    require_automation_channel()
-    client = load("client")
+def read_desktop_client(file):
+    config = json.loads(file.read_text(encoding="utf-8-sig"))
+    client = config.get("installed", {})
+    if (not client.get("client_id", "").endswith(".apps.googleusercontent.com")
+        or not client.get("client_secret")
+        or client.get("auth_uri") != "https://accounts.google.com/o/oauth2/auth"
+        or client.get("token_uri") != "https://oauth2.googleapis.com/token"):
+        raise RuntimeError("Expected official Google OAuth Desktop JSON.")
+    return config
+
+
+def auth(open_browser=False, timeout_seconds=600, client_file=None):
+    client = read_desktop_client(client_file) if client_file else load("client")
     if client is None:
-        raise RuntimeError("Desktop OAuth JSON missing. Run import-client with its local path.")
+        raise RuntimeError("Desktop OAuth JSON missing. Pass its local path with --client-file or use import-client.")
     from google_auth_oauthlib.flow import InstalledAppFlow
     flow = InstalledAppFlow.from_client_config(client, SCOPES, autogenerate_code_verifier=True)
     creds = flow.run_local_server(
         host="127.0.0.1", port=0, open_browser=open_browser, timeout_seconds=timeout_seconds,
-        authorization_prompt_message="Open this Google authorization URL:\n{url}",
+        authorization_prompt_message=("Waiting for Google sign-in in the browser."
+                                      if open_browser and PROFILE != AUTOMATED_PROFILE
+                                      else "Open this Google authorization URL:\n{url}"),
         success_message="Authorization received. Return to Codex to verify the YouTube channel.",
         access_type="offline", prompt="consent select_account")
     if not creds.refresh_token:
         raise RuntimeError("Google did not return offline access. Authorize again.")
+    if creds.granted_scopes is not None and not set(SCOPES).issubset(creds.granted_scopes):
+        raise RuntimeError("Google did not grant both requested YouTube permissions. Authorize again.")
     authorized = json.loads(creds.to_json())
-    if os.name == "nt":
+    if os.name == "nt" and PROFILE == AUTOMATED_PROFILE:
         save("pending-token", authorized)
-    verify_channel(service(creds))
+    verify_channel(_service(creds))
     save("token", authorized)
     print(f"OAuth connected for {PROFILE}; encrypted credentials saved.")
 
@@ -225,7 +250,8 @@ def main():
     imp = sub.add_parser("import-client")
     imp.add_argument("file", type=Path)
     auth_parser = sub.add_parser("auth")
-    auth_parser.add_argument("--channel", choices=[AUTOMATED_PROFILE], required=True)
+    auth_parser.add_argument("--channel", choices=CHANNELS, required=True)
+    auth_parser.add_argument("--client-file", type=Path, help="Use this Google OAuth Desktop JSON for this sign-in.")
     auth_parser.add_argument("--open-browser", action="store_true")
     auth_parser.add_argument("--timeout-seconds", type=int, default=600)
     up = sub.add_parser("upload")
@@ -238,29 +264,22 @@ def main():
     if getattr(args, "channel", None):
         select_channel(args.channel)
     if args.command == "status":
-        print("Desktop client:", load("client") is not None)
+        print("Shared Desktop client:", load("client") is not None)
         for profile in [args.channel] if args.channel else CHANNELS:
             select_channel(profile)
             print(f"Profile: {profile} ({CHANNELS[profile]['role']})")
-            if profile != AUTOMATED_PROFILE:
-                print("Manual publication by owner; AI connection disabled.")
-                continue
             authorized = load("token") is not None
             print("Google authorization:", authorized)
             if authorized:
-                verify_channel(service())
+                creds, refreshed = _load_credentials()
+                verify_channel(_service(creds))
+                if refreshed:
+                    save("token", json.loads(creds.to_json()))
     elif args.command == "import-client":
-        config = json.loads(args.file.read_text(encoding="utf-8-sig"))
-        client = config.get("installed", {})
-        if (not client.get("client_id", "").endswith(".apps.googleusercontent.com")
-            or not client.get("client_secret")
-            or client.get("auth_uri") != "https://accounts.google.com/o/oauth2/auth"
-            or client.get("token_uri") != "https://oauth2.googleapis.com/token"):
-            raise RuntimeError("Expected official Google OAuth Desktop JSON.")
-        save("client", config)
+        save("client", read_desktop_client(args.file))
         print("Desktop client imported and encrypted. Original JSON remains at its source.")
     elif args.command == "auth":
-        auth(open_browser=args.open_browser, timeout_seconds=args.timeout_seconds)
+        auth(open_browser=args.open_browser, timeout_seconds=args.timeout_seconds, client_file=args.client_file)
     else:
         upload(args)
 
