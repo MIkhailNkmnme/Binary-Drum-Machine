@@ -1,0 +1,46 @@
+{
+  "engine": "f05c68c654f48cad4b72cc6304466188d5a8c131",
+  "encoder": "FFmpeg 7.1 / libx264 / Windows",
+  "checks": "MP4 sample tables, complete FFmpeg stream copy and file SHA-256",
+  "files": [
+    {
+      "file": "romb-1024-frame-13-4k.mp4",
+      "sha256": "98762fba3a1c4cd7a7e1899d2398d089b98eef509c4d5f155177ba6ae6fc8e0e",
+      "bytes": 866407697,
+      "width": 3840,
+      "height": 2160,
+      "first": 13,
+      "last": 1036,
+      "frames": 1024,
+      "durationSeconds": 117.76,
+      "audio": false,
+      "nativeSha256": "fc7b2929114dbac25c5103c7c514da3dda6e5c5a8d90d6fec2b302e068042cf7"
+    },
+    {
+      "file": "romb-512-frame-288-grid-4k.mp4",
+      "sha256": "2d2dabe88bcbe91187c316e8ce5a3bafe9ac0880893572320ee70e81997be699",
+      "bytes": 146672354,
+      "width": 4096,
+      "height": 4096,
+      "first": 288,
+      "last": 1311,
+      "frames": 1024,
+      "durationSeconds": 117.76,
+      "audio": false,
+      "nativeSha256": "b0131c2d19f2bb0f487fb6d7d26290e1f9b6e4bfb5b1da9c61943153fed273bb"
+    },
+    {
+      "file": "romb-512-frame-288-grid-top-4k.mp4",
+      "sha256": "884024306a7a5e27c35d78c2f53d17d39252c0e5a902d0b37d61ca99b2a6a1df",
+      "bytes": 146640936,
+      "width": 4096,
+      "height": 4096,
+      "first": 288,
+      "last": 1311,
+      "frames": 1024,
+      "durationSeconds": 117.76,
+      "audio": false,
+      "nativeSha256": "8bf62621b3269c74bf65db56325ce642be315d2907d43ab1164dbfee8f05e979"
+    }
+  ]
+}
