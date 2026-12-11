@@ -1107,17 +1107,21 @@
     }
     const presets = window.MayatnikRhombVideoPresets;
     if (!Array.isArray(presets)) return;
-    const buttons = [];
+    const cards = [];
     const gallery = document.createElement("dialog");
     gallery.id = "romb-presets-gallery";
     gallery.setAttribute("aria-labelledby", "romb-presets-gallery-title");
     const title = document.createElement("h2");
     title.id = "romb-presets-gallery-title";
     title.textContent = "Заготовки";
-    const left = document.createElement("div"), right = document.createElement("div");
-    left.className = right.className = "romb-presets-choices";
-    const center = document.createElement("div");
-    center.className = "romb-presets-center";
+    const header = document.createElement("div"), tabs = document.createElement("div"), panel = document.createElement("div");
+    header.className = "romb-presets-header";
+    tabs.className = "romb-presets-tabs";
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "Темы и настройки заготовок");
+    panel.className = "romb-presets-choices";
+    panel.id = "romb-presets-choices";
+    panel.setAttribute("role", "tabpanel");
     const close = document.createElement("button");
     close.type = "button";
     close.className = "romb-presets-close";
@@ -1129,8 +1133,8 @@
     status.className = "romb-presets-status";
     status.setAttribute("role", "status");
     status.hidden = true;
-    center.append(close, status);
-    gallery.append(title, left, center, right);
+    header.append(tabs, close, status);
+    gallery.append(title, header, panel);
     document.body.append(gallery);
     let opener, openerExpanded, applying = false;
     function open(trigger) {
@@ -1192,17 +1196,16 @@
       button.dataset.videoPreset = preset.id;
       button.title = preset.name + (preset.description ? " · " + preset.description : "");
       button.setAttribute("aria-label", "Применить заготовку: " + button.title);
-      const caption = document.createElement("span"), label = document.createElement("span");
-      caption.className = "gz-hx romb-preset-caption";
-      label.className = "gz-nm"; label.textContent = preset.shortName || preset.name;
-      caption.append(label);
+      const caption = document.createElement("span");
+      caption.className = "romb-preset-caption";
+      caption.textContent = preset.shortName || preset.name;
       button.addEventListener("click", async () => {
         if (applying) return;
         applying = true;
         close.disabled = true;
         status.hidden = false;
         status.textContent = "Открывается заготовка…";
-        buttons.forEach(item => { item.disabled = true; });
+        cards.forEach(card => { card.button.disabled = true; });
         try {
           const source = JSON.parse(JSON.stringify(preset.scene));
           const settings = merge(JSON.parse(JSON.stringify(videoPresetDefaults)), source.settings);
@@ -1241,19 +1244,67 @@
         } finally {
           applying = false;
           close.disabled = false;
-          buttons.forEach(item => { item.disabled = false; });
+          cards.forEach(card => { card.button.disabled = false; });
           if (gallery.open) close.focus({preventScroll:true});
         }
       });
-      buttons.push(button);
+      cards.push({button, preset});
       const preview = window.MayatnikRhombPresetPreviews?.create(preset);
       if (preview) {
         preview.alt = "";
         button.append(preview);
       }
       button.append(caption);
-      (buttons.length <= Math.ceil(presets.length / 2) ? left : right).append(button);
+      panel.append(button);
     }
+    const themes = [
+      ["motion", "Движение"], ["color", "Раскраска"], ["fractal", "Фракталы"],
+      ["phases", "Фазы"], ["animatrix", "Аниматрица"], ["binoculars", "Бинокли"], ["axes", "Оси"]
+    ];
+    const filters = [
+      ["all", "Все", () => true],
+      ...themes.map(([id, label]) => [id, label, preset => preset.theme === id]),
+      ["holes", "Дырки", ({scene:{settings}}) => settings.colorHoleCounts || settings.fillHoles],
+      ["strobe", "Стробоскоп", ({scene:{settings}}) => settings.strobeBits || settings.strobePaint]
+    ];
+    const tabOptions = filters.filter(([, , matches]) => cards.some(({preset}) => matches(preset)))
+      .map(([id, label, matches]) => {
+        const tab = document.createElement("button");
+        tab.type = "button";
+        tab.id = "romb-presets-tab-" + id;
+        tab.textContent = label;
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-controls", panel.id);
+        tab.addEventListener("click", () => selectTab(id));
+        tabs.append(tab);
+        return {id, tab, matches};
+      });
+    const tabKey = "romb-presets-gallery-tab";
+    function selectTab(id, focus = false) {
+      const selected = tabOptions.find(option => option.id === id) ?? tabOptions[0];
+      if (!selected) return;
+      for (const option of tabOptions) {
+        option.tab.setAttribute("aria-selected", String(option === selected));
+        option.tab.tabIndex = option === selected ? 0 : -1;
+      }
+      panel.setAttribute("aria-labelledby", selected.tab.id);
+      for (const {button, preset} of cards) button.hidden = !selected.matches(preset);
+      panel.scrollTop = 0;
+      try { localStorage.setItem(tabKey, selected.id); } catch { /* Optional preferences. */ }
+      if (focus) selected.tab.focus();
+    }
+    tabs.addEventListener("keydown", event => {
+      const index = tabOptions.findIndex(({tab}) => tab === event.target);
+      if (index < 0) return;
+      const last = tabOptions.length - 1;
+      const next = {ArrowLeft: index === 0 ? last : index - 1, ArrowRight: index === last ? 0 : index + 1, Home:0, End:last}[event.key];
+      if (!Number.isInteger(next)) return;
+      event.preventDefault();
+      selectTab(tabOptions[next].id, true);
+    });
+    let savedTab = "all";
+    try { savedTab = localStorage.getItem(tabKey) ?? savedTab; } catch { /* Optional preferences. */ }
+    selectTab(savedTab);
     group.hidden = false;
   }
 

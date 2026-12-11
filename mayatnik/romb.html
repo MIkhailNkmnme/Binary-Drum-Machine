@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Зеркалиус · Ромбовый Маятник v0.338</title>
+  <title>Зеркалиус · Ромбовый Маятник v0.339</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -46,8 +46,8 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=004"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=004"></script>
-  <script defer src="mayatnik-rhomb-video-presets.js?v=014"></script>
-  <script defer src="mayatnik-rhomb-preset-previews.js?v=007"></script>
+  <script defer src="mayatnik-rhomb-video-presets.js?v=015"></script>
+  <script defer src="mayatnik-rhomb-preset-previews.js?v=008"></script>
   <script defer src="mayatnik-animatrix-xoroorius.js?v=965"></script>
   <script defer src="mayatnik-animatrix-interxor.js?v=967"></script>
   <script defer src="mayatnik-animatrix-excel-shapes.js?v=976"></script>
@@ -60,7 +60,7 @@
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=416"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=417"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -400,39 +400,43 @@
     .romb-control-group[data-romb-group="animatrix"] { --romb-group-color:#78a8ec; }
     body.romb-presets-gallery-open #rhomb-pendulum { visibility:hidden; }
     #romb-presets-gallery {
-      --c:#8ddbc5; --cyan:var(--c); --gz-w:120px; --gz-h:24px; --gz-n:12px; --gz-bg:#1b2430;
+      --c:#8ddbc5;
       position:fixed; inset:0; width:100vw; height:100dvh; max-width:none; max-height:none;
       box-sizing:border-box; margin:0; padding:12px; border:0; overflow:hidden;
       background:#0b1119; color:var(--text,#dbe8ee);
     }
-    #romb-presets-gallery[open] { display:grid; grid-template-columns:minmax(0,1fr) 128px minmax(0,1fr); gap:12px; }
+    #romb-presets-gallery[open] { display:grid; grid-template-rows:auto minmax(0,1fr); gap:12px; }
     #romb-presets-gallery::backdrop { background:#0b1119; }
     #romb-presets-gallery-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    .romb-presets-header { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:4px 12px; }
+    .romb-presets-tabs { display:flex; flex-wrap:wrap; gap:4px 6px; }
+    .romb-presets-tabs button {
+      border:1px solid transparent; padding:5px 8px; color:inherit; background:none;
+      font:inherit; font-size:13px; line-height:1.3; cursor:pointer; user-select:none;
+    }
+    .romb-presets-tabs button:is(:hover,:focus-visible,[aria-selected="true"]) { color:var(--c); }
+    .romb-presets-tabs button[aria-selected="true"] { border-bottom-color:var(--c); }
+    .romb-presets-tabs button:focus-visible { outline:1px solid var(--c); outline-offset:-1px; }
     .romb-presets-choices {
-      display:grid; grid-template-columns:repeat(auto-fill,128px); gap:10px 8px; align-content:start; justify-content:center;
+      display:grid; grid-template-columns:repeat(auto-fill,130px); gap:8px; align-content:start; justify-content:center;
       min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
     }
-    .romb-presets-center { position:relative; display:grid; place-items:center; min-width:0; }
-    .romb-presets-close { display:grid; place-items:center; width:48px; height:48px; padding:0; border:0; color:var(--c); background:transparent; font:32px/1 system-ui,sans-serif; cursor:pointer; }
+    .romb-presets-close { display:grid; place-items:center; width:32px; height:32px; padding:0; border:0; color:var(--c); background:transparent; font:26px/1 system-ui,sans-serif; cursor:pointer; }
     .romb-presets-close:is(:hover,:focus-visible) { outline:1px solid var(--c); outline-offset:0; }
     .romb-presets-close:disabled { opacity:.45; cursor:wait; }
-    .romb-presets-status { position:absolute; top:calc(50% + 28px); left:0; width:128px; max-height:calc(50% - 28px); overflow:auto; margin:0; font:11px/1.3 system-ui,sans-serif; overflow-wrap:anywhere; text-align:center; }
+    .romb-presets-status { grid-column:1 / -1; margin:0; font:12px/1.4 system-ui,sans-serif; overflow-wrap:anywhere; }
     .romb-presets-status[hidden] { display:none; }
     .romb-preset-card {
-      display:grid; grid-template-rows:128px 24px; justify-items:center; gap:2px;
-      width:128px; height:154px; padding:0; border:0; color:inherit; background:transparent; cursor:pointer;
+      display:grid; grid-template-rows:128px minmax(24px,auto); justify-items:center; align-items:center;
+      width:130px; padding:0 0 3px; border:1px solid #34444e;
+      color:inherit; background:transparent; cursor:pointer; user-select:none;
     }
+    .romb-preset-card[hidden] { display:none; }
     #romb-presets-gallery .romb-preset-preview { display:block; width:128px; height:128px; max-width:none; image-rendering:pixelated; }
-    .romb-preset-card > .romb-preset-caption { justify-content:center; text-align:center; padding-inline:10px; }
-    .romb-preset-caption .gz-nm { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; font:10px/11px system-ui,sans-serif; }
-    .romb-preset-card:is(:hover,:focus-visible) > .romb-preset-preview { outline:1px solid var(--c); outline-offset:-1px; }
+    .romb-preset-caption { grid-row:2; text-align:center; padding:2px 5px; font:11px/1.25 system-ui,sans-serif; }
+    .romb-preset-card:is(:hover,:focus-visible) { border-color:var(--c); color:var(--c); background:#15232d; }
     .romb-preset-card:focus-visible { outline:none; }
-    .romb-preset-card:is(:hover,:focus-visible) > .romb-preset-caption { background:var(--c); }
     .romb-preset-card:disabled { opacity:.45; cursor:wait; }
-    @media (max-width:560px) {
-      #romb-presets-gallery[open] { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) 128px minmax(0,1fr); gap:8px; }
-      .romb-presets-status { left:calc(50% - 64px); }
-    }
     #romb-assembly-center-options { display:grid; width:var(--gz-w); gap:2px; }
     #romb-assembly-center-options[hidden] { display:none; }
     .romb-zoom-group { --romb-group-color: #41d6bd; }
@@ -2579,7 +2583,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=256">Инструкция</a>
+      <a href="romb-instruction.html?v=257">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>

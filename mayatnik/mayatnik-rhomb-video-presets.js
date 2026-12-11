@@ -1,9 +1,10 @@
-// Ромбовый Маятник · видеозаготовки v0.014 · 2026-12-11
+// Ромбовый Маятник · видеозаготовки v0.015 · 2026-12-11
 // Источники, адаптации и исключения: tools/mayatnik-journal/romb-video-presets.md
 // Только данные. Применение выполняет текущий движок. У записей restoreView сохраняется вид автора.
 window.MayatnikRhombVideoPresets = [
   {
     "id": "sierpinski-film",
+    "theme": "fractal",
     "name": "Кинолента Серпинского",
     "description": "Ромбомонтаж киноленты Серпинского. Полный цикл 3–4098; поиск и подсветка отключены, как в опубликованном видео.",
     "source": "https://1001100.online/issledovanie/romb-montage-sierpinski/scene.json",
@@ -345,6 +346,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "hub-rhomb-3968",
+    "theme": "motion",
     "name": "Ромб Хаба · 3968",
     "description": "Сцена Хаба: встречный XOR, перескок и раскраска по сторонам. Начало 1, шаг 4. Сохраняется исходная палитра; геометрия использует современный общий средний ряд.",
     "source": "https://1001100.online/tools/youtube/hub-rhomb-3968/frames.json",
@@ -464,6 +466,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "vertical-1024",
+    "theme": "motion",
     "name": "Вертикальный · 1024",
     "description": "Вертикальный встречный XOR, половины врозь, перескок. Видео начинается на 1024 и выбирает каждый четвёртый проход.",
     "source": "https://1001100.online/tools/youtube/romb-vertical-1024/scene.json",
@@ -591,6 +594,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "only-red-white",
+    "theme": "color",
     "name": "Только цвет · красный",
     "description": "Только цвет: светлые нули и красные единицы, горизонтальный маятник, половины врозь. Кадры 0–561, шаг 2. Версии со звуком и без звука используют одну сцену.",
     "source": "https://1001100.online/issledovanie/wolfram-nks/romb-1024-only-color-0-561.html",
@@ -702,6 +706,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "only-turquoise-amber",
+    "theme": "color",
     "name": "Бирюза и янтарь",
     "description": "Только цвет: янтарные нули и бирюзовые единицы. Кадры 0–2049, шаг 2; исходная ссылка декодирована из страницы выпуска.",
     "source": "https://1001100.online/issledovanie/wolfram-nks/romb-1024-only-color-0-561.html",
@@ -813,6 +818,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "colored-export-1",
+    "theme": "color",
     "name": "Цветной · переходы 2",
     "description": "Настройки из TXT владельца и декодированной ссылки экспортированного MOV0–2048. Файл видео тогда не просматривался; точная палитра и переключатели сохранены, публичная YouTube-ссылка не установлена.",
     "source": "https://1001100.online/tools/youtube/romb-mayatnik-0-2048/colored-export-settings.json",
@@ -1002,6 +1008,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "colored-export-2",
+    "theme": "color",
     "name": "Цветной · переходы 3",
     "description": "Настройки из TXT владельца и декодированной ссылки экспортированного MOV0–2048. Файл видео тогда не просматривался; точная палитра и переключатели сохранены, публичная YouTube-ссылка не установлена.",
     "source": "https://1001100.online/tools/youtube/romb-mayatnik-0-2048/colored-export-settings-2.json",
@@ -1192,6 +1199,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "colored-export-4",
+    "theme": "phases",
     "name": "Цветной XNOR · вертикаль",
     "description": "Настройки из TXT владельца и декодированной ссылки экспортированного MOV0–2048. Файл видео тогда не просматривался; точная палитра и переключатели сохранены, публичная YouTube-ссылка не установлена.",
     "source": "https://1001100.online/tools/youtube/romb-mayatnik-0-2048/colored-export-settings-4.json",
@@ -1392,6 +1400,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "fractal-level3",
+    "theme": "fractal",
     "name": "Фрактал · уровень 3",
     "description": "Фрактальный Маятник уровня 3, 4096 последовательных состояний с 0. Старый strobeEnabled=false сохранён: выбранные каналы стробоскопа не включают его.",
     "source": "https://1001100.online/tools/youtube/fractal-pendulum-2026-12-01/scene.json",
@@ -1604,6 +1613,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "fractal-level8",
+    "theme": "fractal",
     "name": "Фрактал · уровень 8",
     "description": "N2048, уровень 8, XOR, обе группы фрактальных фигур. Все состояния 0–9128; скорость нижних 1/1, общий проход выключен по отсутствующим старым параметрам.",
     "source": "https://1001100.online/tools/youtube/fractal-9128-2026-12-05/scene.json",
@@ -1837,6 +1847,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "fractal-three-rhombs",
+    "theme": "fractal",
     "name": "Три фрактальных ромба",
     "description": "N1024, уровень 5, расчёт XNOR и каскад; центральный ромб собирается по XOR. Видео выбирало только невспыхнувшие начала состояний при 4/1; для того же вида автоматические вспышки отключены.",
     "source": "https://1001100.online/tools/youtube/fractal-rhombs-9128-2026-12-05/scene.json",
@@ -2085,6 +2096,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "center-xor",
+    "theme": "motion",
     "name": "Центр · XOR",
     "description": "Центральный треугольник, XOR, чётные состояния 2–4096. Движение рассчитывается в исходном полном поле; видеокадрирование не меняет его границы.",
     "source": "https://1001100.online/tools/youtube/romb-center-4096-2026-12-06/scene.json",
@@ -2401,6 +2413,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "center-xnor",
+    "theme": "motion",
     "name": "Центр · XNOR",
     "description": "XNOR-вариант центрального треугольника. Тёмно-синие и кремовые биты, бирюзово-янтарные узоры: явные параметры рендерера, отсутствующие в исходной XOR-ссылке.",
     "source": "https://1001100.online/tools/youtube/romb-center-4096-2026-12-06/scene.json",
@@ -2732,6 +2745,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "center-parallel-512",
+    "theme": "fractal",
     "name": "Центр · 512",
     "description": "Нижние фрактальные треугольники, параллельный проход, кадры 1–512. Видеомонтаж замедлен вдвое; ползунок сохраняет значение 29 исходной сцены, а не притворяется точным таймером 736 мс.",
     "source": "https://1001100.online/tools/youtube/romb-center-4096-2026-12-06/scene-512.json",
@@ -3048,6 +3062,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "red-xor",
+    "theme": "color",
     "name": "Красный XOR",
     "description": "Красный XOR, исходные узоры и палитры. Чётные состояния 2–4096; видео показывает центральный треугольник. Поиск отключён: видеорендерер не загружал модуль поиска.",
     "source": "https://1001100.online/tools/youtube/romb-red-xor-4096-2026-12-06/scene.json",
@@ -3372,6 +3387,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "orange-xor",
+    "theme": "color",
     "name": "Оранжевый XOR",
     "description": "Оранжевый XOR, чётные состояния 2–4096. Обычный центральный треугольник без угловых фаз.",
     "source": "https://1001100.online/tools/youtube/romb-orange-xor-4096-2026-12-06/plain-scene.json",
@@ -3693,6 +3709,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "orange-rhombs",
+    "theme": "phases",
     "name": "Оранжевый · ромбы",
     "description": "Оранжевый XOR, чётные состояния 2–4096. Три угловых ромба с центральным XOR.",
     "source": "https://1001100.online/tools/youtube/romb-orange-xor-4096-2026-12-06/corners-scene.json",
@@ -4014,6 +4031,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "upper-sides-strobe",
+    "theme": "phases",
     "name": "Углы вниз · 17/1",
     "description": "XNOR: основной треугольник и две верхние фазы, повёрнутые на 180°. Компоновка внешнего рендерера перенесена в нынешний режим «Углы вниз». Стробоскоп 17/1; поиск в том рендерере не загружался.",
     "source": "https://1001100.online/issledovanie/romb-403-xor/scene.json",
@@ -4356,6 +4374,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "xnor-bubbles",
+    "theme": "phases",
     "name": "Маятниковые пузыри",
     "description": "XNOR, нижние вершины, обе стороны, заливка «Между». Полный цикл 1–3072; верхние повёрнутые фазы теперь задаёт «Углы вниз». В видео не было поиска или инверсии.",
     "source": "https://1001100.online/tools/youtube/romb-xnor-lower-4096-2026-12-06/scene.json",
@@ -4623,6 +4642,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "binocular-bw",
+    "theme": "binoculars",
     "name": "Бинокль · ЧБ",
     "description": "XOR-бинокль 2N−1, один общий средний ряд. Старый двухрядный выпуск и однорядный контроль объединены: современный движок использует один ряд для обоих. Видеоглавы верха и низа не становятся разными алгоритмами.",
     "source": "https://1001100.online/issledovanie/bitnokol/control/scene.json",
@@ -4896,6 +4916,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "binocular-wide",
+    "theme": "binoculars",
     "name": "Бинокль · 2N",
     "description": "Чёрно-белый XOR-бинокль: ширина 2N вместо 2N−1, один общий средний ряд. Все проходы входят в видео; исходный шаг 23 заменён на 1.",
     "source": "https://1001100.online/issledovanie/bitnokol/wide/scene.json",
@@ -5161,6 +5182,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "binocular-color",
+    "theme": "binoculars",
     "name": "Бинокль · цветной",
     "description": "Цветной XOR-бинокль, боковые узоры и число дырок. Обычная фаза цветов, как в видео; исходные выбранные каналы стробоскопа выключены.",
     "source": "https://1001100.online/issledovanie/bitnokol/color/scene.json",
@@ -5429,6 +5451,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "binocular-color-holes-255",
+    "theme": "binoculars",
     "name": "Бинокль · Дырки255",
     "description": "Новая сборка основного цветного XOR-бинокля: Дырки255, тёплая палитра0 и холодная палитра1.",
     "source": "https://1001100.online/issledovanie/bitnokol/color/holes-255/scene.json",
@@ -5690,6 +5713,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "binocular-phases-2",
+    "theme": "binoculars",
     "name": "Бинокль · 4 угла",
     "description": "Цветной XOR-бинокль, боковые узоры и число дырок. Обычная фаза цветов, как в видео; исходные выбранные каналы стробоскопа выключены. Все 4 фаз показаны отдельно с шагом выборки 2. Фазы живого полного поля сохраняют перестановку по остаткам; монтаж кропов и титров не воспроизводится.",
     "source": "https://1001100.online/issledovanie/bitnokol/color/scene.json",
@@ -5972,6 +5996,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "binocular-phases-4",
+    "theme": "binoculars",
     "name": "Бинокль · 16 фаз",
     "description": "Цветной XOR-бинокль, боковые узоры и число дырок. Обычная фаза цветов, как в видео; исходные выбранные каналы стробоскопа выключены. Все 16 фаз показаны отдельно с шагом выборки 4. Фазы живого полного поля сохраняют перестановку по остаткам; монтаж кропов и титров не воспроизводится.",
     "source": "https://1001100.online/issledovanie/bitnokol/color/scene.json",
@@ -6254,6 +6279,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "journal-field-2-reverse-xor",
+    "theme": "motion",
     "name": "Журнал · разворот XOR",
     "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Начало первой видеосерии, янтарная палитра; три дальнейшие палитры и разрывы времени не входят в заготовку. Начало рассчитано по planPoses: ключевой кадр минус четыре шага.",
     "source": "https://1001100.online/issledovanie/image-journal/rhomb-collection/gifs/index.json",
@@ -6426,6 +6452,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "journal-field-2-wrap-and",
+    "theme": "motion",
     "name": "Журнал · перескок AND",
     "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Начало первой видеосерии, янтарная палитра; три дальнейшие палитры и разрывы времени не входят в заготовку.",
     "source": "https://1001100.online/issledovanie/image-journal/rhomb-collection/gifs/index.json",
@@ -6598,6 +6625,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "journal-join-right",
+    "theme": "motion",
     "name": "Журнал · склейка вправо",
     "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Начало первой видеосерии, янтарная палитра; три дальнейшие палитры и разрывы времени не входят в заготовку. Начало рассчитано по planPoses: ключевой кадр минус четыре шага.",
     "source": "https://1001100.online/issledovanie/image-journal/rhomb-collection/gifs/index.json",
@@ -6770,6 +6798,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "axes-film-8",
+    "theme": "axes",
     "name": "Осевой фильм · 8",
     "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Самостоятельная сцена главы общего фильма 8–128 строк; начинается с пустого поля. Старые три категории осей заменены доступной боковой раскраской с исходной первой осевой палитрой.",
     "source": "https://1001100.online/issledovanie/wolfram-nks/romb-gifs/axes/index.json",
@@ -6938,6 +6967,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "axes-film-16",
+    "theme": "axes",
     "name": "Осевой фильм · 16",
     "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Самостоятельная сцена главы общего фильма 8–128 строк; начинается с пустого поля. Старые три категории осей заменены доступной боковой раскраской с исходной первой осевой палитрой.",
     "source": "https://1001100.online/issledovanie/wolfram-nks/romb-gifs/axes/index.json",
@@ -7106,6 +7136,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "axes-film-32",
+    "theme": "axes",
     "name": "Осевой фильм · 32",
     "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Самостоятельная сцена главы общего фильма 8–128 строк; начинается с пустого поля. Старые три категории осей заменены доступной боковой раскраской с исходной первой осевой палитрой.",
     "source": "https://1001100.online/issledovanie/wolfram-nks/romb-gifs/axes/index.json",
@@ -7274,6 +7305,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "axes-film-64",
+    "theme": "axes",
     "name": "Осевой фильм · 64",
     "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Самостоятельная сцена главы общего фильма 8–128 строк; начинается с пустого поля. Старые три категории осей заменены доступной боковой раскраской с исходной первой осевой палитрой.",
     "source": "https://1001100.online/issledovanie/wolfram-nks/romb-gifs/axes/index.json",
@@ -7442,6 +7474,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "axes-film-128",
+    "theme": "axes",
     "name": "Осевой фильм · 128",
     "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Самостоятельная сцена главы общего фильма 8–128 строк; начинается с пустого поля. Старые три категории осей заменены доступной боковой раскраской с исходной первой осевой палитрой.",
     "source": "https://1001100.online/issledovanie/wolfram-nks/romb-gifs/axes/index.json",
@@ -7610,6 +7643,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "axes-film-1024",
+    "theme": "axes",
     "name": "Осевой фильм · 1024",
     "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. N1024, перескок. Историческое видео перескакивало между исследованными кадрами; заготовка задаёт исходный алгоритм без такого монтажа.",
     "source": "https://1001100.online/issledovanie/wolfram-nks/romb-period.json",
@@ -7778,6 +7812,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "contact-4096-step-2",
+    "theme": "motion",
     "name": "Разворот 4096 · шаг 2",
     "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Разворот при последнем касании; кадры 4096–20476. Историческая свёртка плотности 8×8 заменена исходным полем: это современная заготовка маршрута, а не воспроизведение старого растра.",
     "source": "https://1001100.online/issledovanie/wolfram-nks/romb-contact.json",
@@ -7946,6 +7981,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "contact-4096-step-4",
+    "theme": "motion",
     "name": "Разворот 4096 · шаг 4",
     "description": "Адаптация под текущий движок: современный общий средний ряд и современная раскраска. Историческое побитовое совпадение и монтаж палитр не обещаются. Разворот при последнем касании; кадры 4096–20476. Историческая свёртка плотности 8×8 заменена исходным полем: это современная заготовка маршрута, а не воспроизведение старого растра.",
     "source": "https://1001100.online/issledovanie/wolfram-nks/romb-contact.json",
@@ -8114,6 +8150,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "holes-xor-512",
+    "theme": "color",
     "name": "Дырки в треугольнике · XOR 512",
     "description": "Треугольный маятник с раскраской по числу дырок. Начальный кадр 236, диапазон GIF 1–2048.",
     "source": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/tools/mayatnik-journal/romb-holes-gif-2048/scene.json",
@@ -8403,6 +8440,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "holes-xor-1024",
+    "theme": "color",
     "name": "Дырки · 1024",
     "description": "Горизонтальный маятник XOR с раскраской «Дырки», боковыми узорами и заливкой соседей. Открывается на кадре 152.",
     "source": "https://1001100.online/tools/mayatnik-journal/romb-holes-1024/scene.json",
@@ -8684,6 +8722,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "fractal-rhombs-512-894",
+    "theme": "fractal",
     "name": "Цветные фрактальные ромбы · 512",
     "description": "Сцена из ссылки владельца: N512, кадр894, двойной горизонтальный ход, фрактальные ромбы, узоры и переходы, раскраска от вершин и соседей. Исходные настройки и палитры сохранены.",
     "source": "https://1001100.online/tools/mayatnik-journal/romb-fractal-512-2026-12-11/scene.json",
@@ -8966,6 +9005,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "fractal-rhombs-512-232",
+    "theme": "fractal",
     "name": "Цветные фрактальные ромбы · 512 · кадр 232",
     "description": "Сцена из ссылки владельца на 512 строк. Открывается на кадре 232 с исходными цветами и настройками стробоскопа.",
     "source": "https://1001100.online/tools/mayatnik-journal/romb-fractal-512-frame232/scene.json",
@@ -9249,6 +9289,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "fractal-rhombs-1024-314",
+    "theme": "fractal",
     "name": "Цветные фрактальные ромбы · 1024",
     "description": "Сцена автора, кадр314: N1024, двойной горизонтальный ход, узоры и переходы, раскраска от двух вершин и соседей. Исходные цвета сохранены; GIF и видео содержат кадры1–2048.",
     "source": "https://1001100.online/tools/youtube/romb-fractal-1024-2048-2026-12-11/scene.json",
@@ -9530,6 +9571,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "green-gold-512-333",
+    "theme": "color",
     "name": "Зелёно-жёлтые ромбы · 512",
     "description": "Зелёно-жёлтая раскраска ромбов: 512 строк, движение внутрь, исходный кадр 333. Полная сцена из ссылки автора, настройки и маршруты сохранены.",
     "source": "https://1001100.online/tools/mayatnik-journal/preset-green-gold-512-333/scene.json",
@@ -9844,6 +9886,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "corner-phases-512-799",
+    "theme": "phases",
     "name": "Угловые фазы · 512 строк · кадр 799",
     "description": "Исходная сцена автора. Четыре угловые фазы, горизонтальное движение навстречу и попарный XOR снизу. Открывается на кадре 799.",
     "source": "https://1001100.online/tools/mayatnik-journal/presets-799-13-4k/scene-799.json",
@@ -10160,6 +10203,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "corner-phases-1024-13",
+    "theme": "phases",
     "name": "Угловые фазы · 1024 строк · кадр 13",
     "description": "Исходная сцена автора. Четыре угловые фазы, горизонтальное движение навстречу и попарный XOR снизу. Открывается на кадре 13.",
     "source": "https://1001100.online/tools/mayatnik-journal/presets-799-13-4k/scene-13.json",
@@ -10476,6 +10520,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "corner-phases-512-288",
+    "theme": "phases",
     "name": "Сетка 2×2 · зеркальный нижний ряд · кадр 288",
     "description": "Четыре фазы поля на 512 строках заполняют сетку 2×2 вплотную. Верхние фазы читаются прямо, в каждой нижней фазе строки идут снизу вверх. Заготовка открывается на кадре 288.",
     "source": "https://1001100.online/tools/mayatnik-journal/presets-799-13-4k/scene-288.json",
@@ -10798,6 +10843,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "corner-phases-512-288-bottom-first",
+    "theme": "phases",
     "name": "Нижний ряд наверх · сетка 2×2 · кадр 288",
     "description": "Четыре фазы поля на 512 строках. В верхнем ряду фазы 3 и 4 отражены сверху вниз. В нижнем ряду фазы 1 и 2 идут в исходной ориентации. Столбцы остаются на своих местах.",
     "source": "https://1001100.online/tools/mayatnik-journal/presets-799-13-4k/scene-288.json",
@@ -11122,6 +11168,7 @@ window.MayatnikRhombVideoPresets = [
   },
   {
     "id": "animatrix-letters-256",
+    "theme": "animatrix",
     "name": "Аниматрица · Буквы · 256",
     "shortName": "Буквы · 256",
     "description": "Точная пользовательская сцена: N=512, исходный кадр 256, Аниматрица Code mixed, проход 264. Сохранены исходные настройки, маршруты и состояние Аниматрицы.",
@@ -11449,6 +11496,395 @@ window.MayatnikRhombVideoPresets = [
         {
           "path": "tools/mayatnik-journal/animatrix-letters-256-20261211/scene.json",
           "sha256": "3d0f1b63ee8c517d5ec4724b12ed0b6f04531d1c25dedb4e6b72c393fa130f79"
+        }
+      ],
+      "overrides": {}
+    }
+  },
+  {
+    "id": "checkered-strobe-512-257",
+    "theme": "color",
+    "name": "Шахматная раскраска и стробоскоп · кадр 257",
+    "shortName": "Шахматы · 257",
+    "description": "N512, встречный горизонтальный ход. Шахматная раскраска и стробоскоп битов и раскраски. Положение поля восстановлено из ссылки.",
+    "source": "https://1001100.online/tools/mayatnik-journal/preset-strobe-512-257/scene.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 512,
+        "factor": 2,
+        "step": 4,
+        "speed": 116,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "inward",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "adjustment": -1
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "adjustment": -1
+        },
+        "widthSubtractOne": true,
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "pendulum"
+        },
+        "combination": "off",
+        "flipSecond": false,
+        "patternArea": "chess0",
+        "patternPalette": [
+          "#191718",
+          "#ffc100"
+        ],
+        "patternAxisMask": 3,
+        "patternThirdMode": true,
+        "patternFourthMode": true,
+        "patternAxisColor": "#ffffff",
+        "patternFourthColor": "#ada2a2",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 7,
+          "directions": 7
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "all",
+          "inverse": false,
+          "reverse": false,
+          "half": false,
+          "rowReverseMask": false,
+          "unmasked": true,
+          "mask01": false,
+          "mask10": false,
+          "skipFirstBit": true,
+          "skipSpaces": true,
+          "dense": true,
+          "everyFrame": false,
+          "rows": null
+        },
+        "adjacentFillColor": "#000000",
+        "apexPaintColor": "#e60000",
+        "apexPaintColorSecond": "#1b3842",
+        "bitPalette": [
+          "#3f4548",
+          "#106749"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 2,
+        "areaFillPalette": "rainbow",
+        "holeCountLimit": 1,
+        "holeCountPalette": "rainbow",
+        "holeCountShift": 2,
+        "transitionPalette": [
+          "#a55383",
+          "#ffe184"
+        ],
+        "patternSkipRows": 1,
+        "transitionLevels": 2,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": false,
+        "showVertexMeetingPoints": false,
+        "showFrameDifference": false,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "off",
+        "fractalMirrorRule": "copy",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": true,
+        "strobePaint": true,
+        "strobeAuto": false,
+        "strobeNumerator": 1,
+        "strobeDenominator": 1,
+        "strobeFrameMode": "off",
+        "strobeScope": "frame",
+        "combinedVertexRoute": "cwRhomb",
+        "triangleBeforeClockwiseRhomb": null,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": true,
+        "phaseFullSize": false,
+        "samplePhaseFactor": 0,
+        "halfPhaseLayout": "grid",
+        "freePhaseBlend": "xor",
+        "freePhasePositions": [
+          [
+            24,
+            24
+          ],
+          [
+            560,
+            24
+          ],
+          [
+            24,
+            304
+          ],
+          [
+            560,
+            304
+          ]
+        ],
+        "phaseCycleEnabled": false,
+        "phaseOrder": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "nestedPhaseFactor": 2,
+        "rhombBook": {
+          "enabled": false,
+          "offset": 0,
+          "settings": {
+            "mode": "quarters",
+            "together": false,
+            "projection": "all",
+            "holdFrame": false,
+            "overhead": false,
+            "xor": true,
+            "layouts": {
+              "quarters": {
+                "parts": [
+                  {
+                    "angle": 0,
+                    "direction": 1,
+                    "motion": "page"
+                  },
+                  {
+                    "angle": 0,
+                    "direction": 1,
+                    "motion": "page"
+                  },
+                  {
+                    "angle": 0,
+                    "direction": 1,
+                    "motion": "page"
+                  },
+                  {
+                    "angle": 0,
+                    "direction": 1,
+                    "motion": "page"
+                  },
+                  {
+                    "angle": 0,
+                    "direction": 1,
+                    "motion": "page"
+                  },
+                  {
+                    "angle": 0,
+                    "direction": 1,
+                    "motion": "page"
+                  },
+                  {
+                    "angle": 0,
+                    "direction": 1,
+                    "motion": "page"
+                  },
+                  {
+                    "angle": 0,
+                    "direction": 1,
+                    "motion": "page"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "showWaveUnfold": true,
+        "showOverview": true,
+        "showStatistics": false,
+        "showFieldAxisA": false,
+        "showBitDigits": false,
+        "showBitCenters": false,
+        "showBitGrid": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "showRhombCopies": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          0,
+          64
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": false,
+        "largeAreaFill": false,
+        "colorHoleCounts": false,
+        "fillHoles": false,
+        "fillBetween": false,
+        "fillBetweenFour": false,
+        "fillBetweenVertical": false,
+        "fillBetweenHorizontal": false,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": false,
+        "apexPaint": false,
+        "apexPaintPrevious": false,
+        "searchAxes": false,
+        "cornerPhases": false,
+        "cornerGrid": false,
+        "cornerGridMirrorBottom": false,
+        "cornerGridBottomFirst": false,
+        "cornerRhombs": false,
+        "cornerRhombBlend": "xor",
+        "cornerTipsDown": false,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "lowerLeftTurn": false,
+        "reflectedLowerInverse": false,
+        "middleRowMode": "single",
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": true,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false
+      },
+      "frame": 257,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "cameras": [
+        {
+          "x": 511.5,
+          "y": 198.78903341293335,
+          "scale": 1
+        },
+        {
+          "x": 255.5,
+          "y": 255.5,
+          "scale": null
+        }
+      ],
+      "scrollTop": 0,
+      "phase": {
+        "factor": 2,
+        "page": 1
+      }
+    },
+    "restoreView": true,
+    "provenance": {
+      "kind": "direct",
+      "sourceFiles": [
+        {
+          "path": "tools/mayatnik-journal/preset-strobe-512-257/scene.url.txt",
+          "sha256": "b3898892dc4b3867b4b200c254f9850309c9c57ef6f9bb4b506227655c2211be"
+        },
+        {
+          "path": "tools/mayatnik-journal/preset-strobe-512-257/scene.json",
+          "sha256": "6288a86a67758a9afe54f76c054e3d03df737fd030350e6d40ec850492aac4c9"
         }
       ],
       "overrides": {}
