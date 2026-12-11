@@ -1,0 +1,88 @@
+{
+  "revision": "2134a03ac1543e5355c57633b27a13b549782efa",
+  "sourceSceneSha256": "7088be01af1b084743be40e68581487a58a946c9ddad2f4428a5f9bdf563454b",
+  "nativeWidth": 2047,
+  "nativeHeight": 1023,
+  "depth": 512,
+  "sourceFrame": 399,
+  "screenshotFrame": 447,
+  "cropCandidate": {
+    "left": 512,
+    "top": 511,
+    "right": 1535,
+    "bottom": 1023
+  },
+  "cropWidth": 1023,
+  "cropHeight": 512,
+  "frame399Geometry": {
+    "firstPaintedRow": 0,
+    "endPaintedRow": 1023,
+    "rhombs": [
+      {
+        "center": 1137,
+        "top": 0
+      },
+      {
+        "center": 909,
+        "top": 0
+      }
+    ]
+  },
+  "frame447Geometry": {
+    "firstPaintedRow": 0,
+    "endPaintedRow": 1023,
+    "rhombs": [
+      {
+        "center": 1089,
+        "top": 0
+      },
+      {
+        "center": 957,
+        "top": 0
+      }
+    ]
+  },
+  "requestedRange": {
+    "first": 1,
+    "last": 512,
+    "step": 1,
+    "fps": 3
+  },
+  "background": "#0b1620",
+  "scale": 1,
+  "status": "crop proposal; full GIF not started",
+  "files": [
+    {
+      "file": "frame-0399-full.png",
+      "frame": 399,
+      "width": 2047,
+      "height": 1023,
+      "rgbaSha256": "50c8d231c22540f11f126f5352b58150b24e8ade9404940246eadf628d747eb3",
+      "pngSha256": "6e4f7f8e6436778dd822aa1f5ca8fb3ce010da626033714814ffcb89bb943f37"
+    },
+    {
+      "file": "frame-0447-full.png",
+      "frame": 447,
+      "width": 2047,
+      "height": 1023,
+      "rgbaSha256": "82398d68937918fec147193190d6e45fac95e8f575214db47f7a807cbcebeef8",
+      "pngSha256": "64f86986761838a893a14d4b3dcd4148c075d0dbb3d6700e7acf5d6508f6a9c5"
+    },
+    {
+      "file": "frame-0447-crop-proposal.png",
+      "frame": 447,
+      "width": 2047,
+      "height": 1023,
+      "rgbaSha256": "82398d68937918fec147193190d6e45fac95e8f575214db47f7a807cbcebeef8",
+      "pngSha256": "7accd136505de93c752037e0faf90fe495d9c1a35da82e11f074a450da7d6842"
+    },
+    {
+      "file": "frame-0447-lower-rectangle.png",
+      "frame": 447,
+      "width": 1023,
+      "height": 512,
+      "rgbaSha256": "3c3eaee0c4558b4adcbc209261b674208456ab04c690da4a3f58799fe209ded6",
+      "pngSha256": "eadafa89a9fa0318d6eeb4b9d38b9a2d8756dbc6394a1559d03ee8c33f2f6fd5"
+    }
+  ]
+}
