@@ -1,4 +1,4 @@
-/* Ромбовая Аниматрица v0.012 */
+/* Ромбовая Аниматрица v0.013 */
 (() => {
   "use strict";
 
@@ -131,6 +131,7 @@
     let sourceFrame = 0, sourceLap = 0, error = '';
     let generation = 0, revision = 0;
     let adjacentPair = null;
+    let rowDraft = null, rewindToRow = false;
     let queuedRequest = null;
     let exportLocked = false;
     const readySnapshots = new Set();
@@ -167,6 +168,7 @@
       if (busyNow() || controlSource === index) return;
       running = false;
       adjacentPair = null;
+      clearRowDraft();
       controlSource = index;
       render(); host.refresh();
     }
@@ -226,14 +228,98 @@
       }
       const at = transportFrame(), target = transportTarget();
       const position = target !== null && target !== at ? `${at} → ${target}` : String(at);
-      const counter = controlSource === null ? `Проход ${position}` : `Маятник ${controlSource + 1} · кадр ${position}\nПроход ${pass}`;
+      const counter = rowDraft ? `Проход ${pass + 1} · строка ${rowDraft.row}/${rowDraft.count}` :
+        controlSource === null ? `Проход ${position}` : `Маятник ${controlSource + 1} · кадр ${position}\nПроход ${pass}`;
       const rewind = controlSource === null && operation && target < pass && operation.pass < target;
       const progress = rewind ? `Пересчёт ${operation.pass} → ${target}` : 'Расчёт…';
       const message = error || counter + (busy ? '\n' + progress : '');
       if (status.textContent !== message) status.textContent = message;
       host.transportLabel(controlSource === null ? 'Проход Аниматрицы' : `Кадр Маятника блока ${controlSource + 1}`);
     }
-    function busyNow() { return suspended || exportLocked || !!build || !!operation || !!queuedRequest; }
+    function preparingRows() { return rowDraft !== null && rowDraft.row < rowDraft.target; }
+    function busyNow() { return suspended || exportLocked || !!build || !!operation || !!queuedRequest || preparingRows(); }
+
+    function clearRowDraft() {
+      rowDraft = null;
+      rewindToRow = false;
+    }
+
+    function rowCount() {
+      return Math.max(0, ...blocks.map(block => block.source.H - block.firstRow - 1));
+    }
+
+    function canStepRow(direction) {
+      return !busyNow() && rowCount() > 0 &&
+        (direction < 0 ? pass > 0 || Boolean(rowDraft?.row) : pass < host.limit);
+    }
+
+    function startRowDraft(count, target = 0) {
+      const preview = blocks.map(block => {
+        // The spare bank is idle while an ordinary pass is paused.
+        block.spare.set(block.values);
+        return {...block, values:block.spare, source:{...block.source, val:block.spare},
+          areaPainter:null, differenceBits:null};
+      });
+      rowDraft = {blocks:preview, row:0, count, target};
+    }
+
+    function nextValue(above, old) {
+      return above < 0 ? old : above === old ? -1 : above;
+    }
+
+    function applyDraftRow(direction) {
+      const index = direction > 0 ? rowDraft.row : rowDraft.row - 1;
+      rowDraft.blocks.forEach((draft, blockIndex) => {
+        const original = blocks[blockIndex], {W, H} = draft.source;
+        const row = original.firstRow + 1 + index;
+        if (row >= H) return;
+        const from = row * W, end = from + W;
+        if (direction > 0) {
+          let written = false;
+          for (let cell = from; cell < end; cell++) {
+            const bit = nextValue(draft.values[cell - W], original.values[cell]);
+            draft.values[cell] = bit;
+            if (bit >= 0) written = true;
+          }
+          if (written) draft.endRow = Math.max(draft.endRow, row + 1);
+        } else {
+          draft.values.set(original.values.subarray(from, end), from);
+          if (row >= original.endRow) draft.endRow = Math.min(draft.endRow, row);
+        }
+      });
+      rowDraft.row += direction;
+    }
+
+    function refreshDraftSources() {
+      // Render caches associate a source object with one state of its cells.
+      for (const draft of rowDraft.blocks) draft.source = {...draft.source};
+    }
+
+    function stepRow(direction) {
+      if (!canStepRow(direction)) return;
+      running = false;
+      adjacentPair = null;
+      if (host.canAdvance?.() === false) {
+        queuedRequest = {kind:'row', direction};
+        render(); host.refresh();
+        return;
+      }
+      controlSource = null;
+      error = '';
+      if (direction < 0 && !rowDraft) { seek(pass - 1, true); return; }
+      if (!rowDraft) startRowDraft(rowCount());
+      if (direction > 0 && rowDraft.row + 1 === rowDraft.count) {
+        seek(pass + 1);
+        return;
+      }
+      applyDraftRow(direction);
+      if (rowDraft.row === 0) rowDraft = null;
+      else {
+        rowDraft.target = rowDraft.row;
+        refreshDraftSources();
+      }
+      render(); host.refresh();
+    }
 
     // Each displayed block keeps its last complete buffer. The spare buffer is
     // filled in slices, then all blocks exchange buffers at the same commit.
@@ -346,8 +432,7 @@
           } else {
             if (block.previous) values[i] = block.previous[i];
             if (i >= (block.firstRow + 1) * W) {
-              const above = values[i - W];
-              if (above >= 0) values[i] = above === values[i] ? -1 : above;
+              values[i] = nextValue(values[i - W], values[i]);
             }
           }
           if (values[i] >= 0) {
@@ -409,6 +494,7 @@
       const requested = state.sources?.map(item => ({...item})) ??
         [{frame:state.sourceFrame, lap:state.sourceLap}];
       operation = build = queuedRequest = null;
+      clearRowDraft();
       discardPassHistory();
       let capture;
       try {
@@ -431,15 +517,17 @@
       state.sources[index].lap = host.sourceLap(destination);
       restore(state, keepRunning, blocks.map(block => block.run));
     }
-    function seek(destination) {
+    function seek(destination, showBeforeLastRow = false) {
       if (suspended || exportLocked || build || !validFrame(destination)) return;
+      const hadDraft = Boolean(rowDraft);
+      clearRowDraft();
       running = false;
       if (!operation && host.canAdvance?.() === false) {
-        queuedRequest = {kind:'seek', destination}; render(); host.refresh(); return;
+        queuedRequest = {kind:'seek', destination, showBeforeLastRow}; render(); host.refresh(); return;
       }
       if (controlSource !== null) { changeSource(controlSource, destination); return; }
       if (destination === pass) {
-        if (operation) {
+        if (operation || hadDraft) {
           operation = null;
           error = '';
           generation++;
@@ -450,6 +538,7 @@
       try {
         if (!operation || destination < operation.pass) operation = passWork(destination);
         else operation.target = destination;
+        rewindToRow = showBeforeLastRow;
         error = '';
       } catch (failure) { error = failure.message; render(); return; }
       generation++;
@@ -457,6 +546,7 @@
     }
     function togglePlayback() {
       if (exportLocked) return;
+      clearRowDraft();
       if (queuedRequest) { queuedRequest = null; running = false; render(); host.refresh(); return; }
       if (suspended || build) {
         running = false;
@@ -479,7 +569,8 @@
       if (queuedRequest) {
         if (host.canAdvance?.() === false) { render(); return false; }
         const request = queuedRequest; queuedRequest = null;
-        if (request.kind === 'seek') seek(request.destination);
+        if (request.kind === 'seek') seek(request.destination, request.showBeforeLastRow);
+        else if (request.kind === 'row') stepRow(request.direction);
         else restore(request.state, request.keepRunning);
       }
       if (build) {
@@ -533,10 +624,22 @@
               pass = operation.pass; blocks = operation.blocks;
               revision++; changed = true;
               operation = null; nextAt = now + delay;
+              if (rewindToRow) {
+                rewindToRow = false;
+                const count = rowCount();
+                if (count > 1) startRowDraft(count, count - 1);
+              }
               if (pass === host.limit && !adjacentPair?.auto) running = false;
             }
           } catch (failure) {
-            operation = null; running = false; error = failure.message; changed = true;
+            operation = null; running = false; clearRowDraft(); error = failure.message; changed = true;
+          }
+        }
+        if (preparingRows()) {
+          while (preparingRows() && performance.now() < deadline) applyDraftRow(1);
+          if (!preparingRows()) {
+            refreshDraftSources();
+            changed = true;
           }
         }
       }
@@ -549,6 +652,7 @@
       running = false; build = operation = null; suspended = false;
       queuedRequest = null;
       adjacentPair = null;
+      clearRowDraft();
       discardPassHistory();
       blocks = []; positions = []; error = ''; controlSource = null; apexSeed = 'source';
       generation++; revision++;
@@ -588,6 +692,7 @@
     function restoreReadySnapshot(snapshot) {
       if (!readySnapshots.has(snapshot)) throw new Error('Сохранённое состояние Аниматрицы уже освобождено.');
       build = operation = queuedRequest = null; suspended = exportLocked = false;
+      clearRowDraft();
       discardPassHistory();
       ({blocks, positions, mode, apexSeed, sourceFrame, sourceLap, pass, controlSource} = snapshot);
       running = snapshot.playback.running; adjacentPair = snapshot.playback.adjacentPair;
@@ -599,7 +704,7 @@
       if (!positions[index] || !blocks[index]) return;
       positions[index].freePositions = blocks[index].freePositions = value;
     }
-    function suspend() { const state = captureState(); running = false; suspended = true; render(); return state; }
+    function suspend() { const state = captureState(); running = false; clearRowDraft(); suspended = true; render(); return state; }
     function rebuild(changes = {}) { const state = captureState(); if (state) restore({...state, ...changes}); }
     function pause() { running = false; adjacentPair = null; render(); host.refresh(); }
     function playbackState() { return {running, adjacentPair:adjacentPair ? {...adjacentPair} : null}; }
@@ -664,6 +769,7 @@
     }
     function adjacent(auto, distance = 1) {
       if (busyNow()) return;
+      clearRowDraft();
       if (auto && adjacentPair?.auto) { adjacentPair = null; running = false; render(); host.refresh(); return; }
       const at = transportFrame();
       if (!adjacentPair || ![adjacentPair.low, adjacentPair.high].includes(at) || adjacentPair.high - adjacentPair.low !== distance) {
@@ -709,6 +815,8 @@
     return {
       get values() { return blocks[0]?.values ?? (build ? empty : null); },
       get blocks() { return blocks; }, get pass() { return pass; },
+      get displayBlocks() { return rowDraft && !preparingRows() ? rowDraft.blocks : blocks; },
+      get rowPreview() { return rowDraft ? {row:rowDraft.row,count:rowDraft.count} : null; },
       get generation() { return generation; }, get revision() { return revision; },
       get looping() { return !!adjacentPair?.auto && running; },
       get target() { return transportTarget(); }, get transportFrame() { return transportFrame(); },
@@ -717,11 +825,11 @@
       get firstRow() { return blocks[controlSource ?? 0]?.firstRow; }, get endRow() { return blocks[controlSource ?? 0]?.endRow; },
       get partial() { return !blocks.length && !!build; },
       get busy() { return busyNow(); },
-      get computing() { return exportLocked || !!build || !!operation; },
+      get computing() { return exportLocked || !!build || !!operation || preparingRows(); },
       get moving() { return !exportLocked && (running || busyNow()); },
       get suspended() { return suspended; },
       captureState, captureReadyState, captureReadySnapshot, restoreReadySnapshot, releaseReadySnapshot, setFreePositions, suspend, restore, seek, togglePlayback, advance, close, rebuild, adjacent, pause,
-      playbackState, lockExport, restorePlayback, createExportRun, discardPassHistory
+      playbackState, lockExport, restorePlayback, createExportRun, discardPassHistory, canStepRow, stepRow
     };
   }
 })();

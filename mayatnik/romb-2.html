@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.433</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.434</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -53,14 +53,14 @@
   <script defer src="mayatnik-animatrix-excel-shapes.js?v=976"></script>
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
-  <script defer src="mayatnik-rhomb-animatrix.js?v=012"></script>
+  <script defer src="mayatnik-rhomb-animatrix.js?v=013"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=002"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=433"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=434"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1889,7 +1889,7 @@
       padding: 0 17px 0 22px;
       clip-path:var(--romb-brand-shape);
     }
-    #romb-hub-brand-anchor > #romb-play { z-index: 1; pointer-events: auto; }
+    #romb-hub-brand-anchor > .romb-play-cell { z-index:1; }
     #romb-hub-brand-right > :not(.romb-brand-label) { pointer-events: auto; }
     #romb-hub-brand-right > .romb-frame-speed {
       flex: 0 0 clamp(96px, 12vw, 128px); width: clamp(96px, 12vw, 128px);
@@ -1930,7 +1930,7 @@
       }
       .romb-standalone-transport #romb-hub-brand-left > .romb-brand-label { grid-area:name; justify-self:end; }
       .romb-standalone-transport #romb-hub-brand-right > .romb-brand-label { grid-area:site; justify-self:start; }
-      .romb-standalone-transport #romb-play { grid-area:play; }
+      .romb-standalone-transport .romb-play-cell { grid-area:play; }
       .romb-standalone-transport .romb-step-count { grid-area:step; }
       .romb-standalone-transport #romb-hub-brand-right > .romb-frame-speed { grid-area:speed; width:100%; }
       .romb-standalone-transport .romb-adjacent-menu { grid-area:adjacent; }
@@ -2387,7 +2387,7 @@
       border:0!important; border-radius:0!important; background:transparent!important; box-shadow:none!important;
       pointer-events:auto; cursor:ew-resize;
     }
-    .romb-standalone-transport #romb-hub-brand-anchor > #romb-play { z-index:3; }
+    .romb-standalone-transport #romb-hub-brand-anchor > .romb-play-cell { z-index:3; }
     #romb-brand-frame-marker, #romb-brand-actual-frame-marker {
       position:absolute; z-index:2; width:2px; pointer-events:none;
     }
@@ -2439,6 +2439,46 @@
     .romb-shared-transport .romb-filled-arrow { font-size:0!important; }
     .romb-shared-transport .romb-filled-arrow > span { display:none!important; }
     .romb-shared-transport .romb-filled-arrow .romb-arrow-fill { fill:#77ed91; stroke:none; }
+    .romb-play-cell { position:relative; width:36px; height:36px; flex:0 0 36px; }
+    #romb-hub-brand-anchor > .romb-play-cell > #romb-play { pointer-events:auto; }
+    .romb-wave-row-steps:not([hidden]) { position:absolute; inset:0; pointer-events:none; z-index:2; }
+    .romb-wave-row-steps > button {
+      position:absolute; bottom:0; width:18px; height:18px; padding:0; border:0;
+      background:var(--wave-player-line); pointer-events:auto; cursor:pointer;
+      /* The inner edge runs 1px clear of the 1px stroke on the play diamond. */
+      clip-path:polygon(0 1.1213px, calc(100% - 1.1213px) 100%, 0 100%);
+    }
+    .romb-wave-row-steps > button[data-direction="back"] { left:0; }
+    .romb-wave-row-steps > button[data-direction="forward"] { right:0; transform:scaleX(-1); }
+    .romb-wave-row-steps > button:enabled:is(:hover, :focus-visible) { background:var(--wave-player-light); }
+    .romb-wave-row-steps > button:enabled:active { background:#fff; }
+    .romb-wave-row-steps > button:disabled { opacity:.38; cursor:default; }
+    #rhomb-pendulum[data-romb-wave] .romb-shared-transport {
+      --wave-player-line:#bc91eb; --wave-player-light:#f1ddff; --wave-player-surface:#241637;
+    }
+    #rhomb-pendulum[data-romb-wave] #romb-hub-brand-anchor .romb-brand-label {
+      --romb-brand-glow:#5c3d82;
+      --romb-brand-surface:
+        linear-gradient(#000 0%, transparent 43% 57%, #000 100%),
+        linear-gradient(var(--romb-brand-gradient, 90deg), #000, #261638 58%, var(--romb-brand-glow));
+    }
+    #rhomb-pendulum[data-romb-wave] #romb-hub-brand-anchor .romb-brand-label:enabled:is(:hover,:focus-visible) {
+      --romb-brand-glow:#9669bd;
+    }
+    #rhomb-pendulum[data-romb-wave] .romb-shared-transport #romb-play::after { background:var(--wave-player-surface); }
+    #rhomb-pendulum[data-romb-wave] .romb-shared-transport #romb-play .romb-outline-underlay + polygon {
+      stroke:var(--wave-player-line); stroke-width:1; filter:none;
+    }
+    #rhomb-pendulum[data-romb-wave] .romb-shared-transport #romb-play :is(.romb-arrow-fill,.romb-pause-mark) {
+      fill:var(--wave-player-light);
+    }
+    #rhomb-pendulum[data-romb-wave] .romb-shared-transport :is(.romb-frame-speed,.romb-step-count) {
+      --cyan:var(--wave-player-line);
+    }
+    #rhomb-pendulum[data-romb-wave] #romb-brand-frame-marker {
+      filter:drop-shadow(0 0 2px #c394ff) drop-shadow(0 0 5px #9362d5);
+    }
+    #rhomb-pendulum[data-romb-wave] #romb-brand-target-frame { color:var(--wave-player-light); }
     .romb-shared-transport #romb-play .romb-arrow-fill { fill:#fff; }
     .romb-shared-transport #romb-play .romb-pause-mark { display:none; fill:#fff; stroke:none; }
     .romb-shared-transport #romb-play[aria-pressed="true"] .romb-arrow-fill { display:none; }
@@ -2642,7 +2682,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=272">Инструкция</a>
+      <a href="romb-instruction.html?v=273">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -2657,7 +2697,7 @@
     </header>
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
-        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.433</small></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.434</small></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

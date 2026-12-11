@@ -38,7 +38,8 @@
   const fieldHeightRuler = fieldActions?.querySelector("#romb-field-height");
   const dimensionLines = new Map();
   let fieldDimensions, measurePointer, highlightedMeasure;
-  let draftZoomBounds, transportStepTimer;
+  let draftZoomBounds, transportStepTimer, waveRowSteps;
+  const waveRowButtons = [];
   const assemblyGroup = byId("romb-assembly-group");
   const fourPendulums = window.MayatnikFourPendulums;
   const assemblyButtons = [["sides", byId("romb-assembly-sides")], ["square", byId("romb-assembly-square")],
@@ -5714,7 +5715,7 @@
     }
     if (fieldWave?.values && fieldWave.blocks.length) {
       const {x, y} = geometry;
-      overviewImage.data.set(waveExportPixels({blocks:fieldWave.blocks, pass:fieldWave.pass},
+      overviewImage.data.set(waveExportPixels({blocks:fieldWave.displayBlocks, pass:fieldWave.pass},
         {width:w, height:h, x, y, scale}, false));
       overviewContext.putImageData(overviewImage, 0, 0);
       const noVisibleCells = overviewWords.every(ink => (ink >>> 24) === 0);
@@ -7161,7 +7162,7 @@
     });
   }
 
-  function waveFieldLayout(blocks = fieldWave.blocks, full = false, pass = fieldWave.pass) {
+  function waveFieldLayout(blocks = fieldWave.displayBlocks, full = false, pass = fieldWave.pass) {
     let bottom = 0, widest = 1;
     const single = blocks.length === 1;
     const items = blocks.map(block => {
@@ -7304,7 +7305,7 @@
 
   function updateWaveStatistics(items) {
     if (!showStatistics) return;
-    const key = `${fieldWave.revision}/${statisticsPaintRevision}/${colorKey}/${strobeRendering}/${strobeAuto}/${holeColorFocus}`;
+    const key = `${fieldWave.revision}/${fieldWave.rowPreview?.row ?? 0}/${statisticsPaintRevision}/${colorKey}/${strobeRendering}/${strobeAuto}/${holeColorFocus}`;
     if (statisticsState?.waveKey === key) return;
     const total = {zero:0, one:0, cells:0, painted:0, left:0, right:-1, top:0, bottom:-1,
       shortest:Infinity, longest:0, fieldLeft:0, fieldRight:-1, footprint:{size:0},
@@ -7636,13 +7637,14 @@
       frameSuffix.textContent = fieldWave.blocks.length + " кадров";
       if (showStatistics && items.length) {
         const sourceFrame = fieldWave.sourceControl === null ? items[0].block.run.frame : fieldWave.transportFrame;
+        const row = fieldWave.rowPreview;
         setStatisticsValues({
-          frame: "Проход " + formatter.format(fieldWave.pass),
+          frame: "Проход " + formatter.format(fieldWave.pass + Number(Boolean(row))),
           position: "Исходный кадр " + formatter.format(sourceFrame),
           scale: scaleLabel(scale),
           operation: "Аниматрица Code",
           field: [...new Set(items.map(({block}) => formatter.format(block.source.W) + " × " + formatter.format(block.source.H)))].join(" / "),
-          status: "Блоков " + formatter.format(items.length)
+          status: row ? `Строка ${row.row} из ${row.count} · блоков ${items.length}` : "Блоков " + formatter.format(items.length)
         });
       }
       paintGifCrop(context, canvas, view, x, y, scale, ratio);
@@ -11305,6 +11307,7 @@
   }
 
   function waveSearchContext() {
+    if (fieldWave?.rowPreview) return null;
     const animatrix = fieldWave?.captureReadyState();
     if (!animatrix) return null;
     const scene = {...captureShareScene(false), frame:animatrix.sourceFrame, lap:animatrix.sourceLap, animatrix};
@@ -11662,6 +11665,7 @@
 
   async function captureLibraryFrame() {
     if (fieldResize || recording || liveRecorder?.active) throw new Error("Дождитесь завершения подготовки поля или записи.");
+    if (fieldWave?.rowPreview) throw new Error("Завершите построчный проход перед сохранением кадра.");
     if (fieldWave?.busy || sequenceSearch?.blocksManyStep(waveSearchContext()))
       throw new Error("Дождитесь готового результата Аниматрицы и завершения поиска во всех блоках.");
     fieldWave?.pause();
@@ -11876,7 +11880,7 @@
 
   function canShareScene() {
     return !sharingScene && !fieldResize && !pendingAnimatrix &&
-      (!fieldWave?.values || !fieldWave.busy);
+      (!fieldWave?.values || (!fieldWave.busy && !fieldWave.rowPreview));
   }
 
   function syncShareControls() {
@@ -12764,6 +12768,12 @@
     syncStepArrows();
     syncPhaseOrder();
     const wave = fieldWave?.values ? fieldWave : null;
+    if (waveRowSteps) {
+      waveRowSteps.hidden = !wave;
+      for (const [direction, button] of waveRowButtons) {
+        button.disabled = !wave?.canStepRow(direction) || Boolean(recording || liveRecorder?.active || fieldResize);
+      }
+    }
     const moving = wave ? wave.moving : playing || pending !== 0 || queuedSearchStep !== null;
     if (hubScene && sentHubPlaying !== moving) {
       sentHubPlaying = moving;
@@ -15643,6 +15653,28 @@
       button.classList.remove("gz-half", "gz-h0", "gz-h1");
       button.classList.add("romb-transport-diamond");
     }
+    const playCell = document.createElement("div");
+    playCell.className = "romb-play-cell";
+    play.before(playCell);
+    playCell.append(play);
+    if (draftTwo) {
+      waveRowSteps = document.createElement("div");
+      waveRowSteps.className = "romb-wave-row-steps";
+      waveRowSteps.hidden = true;
+      waveRowSteps.setAttribute("role", "group");
+      waveRowSteps.setAttribute("aria-label", "Построчный шаг Аниматрицы");
+      for (const [direction, side, action] of [[-1, "back", "Строка назад"], [1, "forward", "Строка вперёд"]]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.direction = side;
+        button.title = action;
+        button.setAttribute("aria-label", action);
+        button.addEventListener("click", () => fieldWave?.stepRow(direction));
+        waveRowButtons.push([direction, button]);
+        waveRowSteps.append(button);
+      }
+      playCell.append(waveRowSteps);
+    }
     const scrubber = frameSlider.closest(".romb-frame-scrubber");
     scrubber.prepend(backButton); scrubber.append(stepButton);
     for (const button of [backButton, stepButton]) button.classList.add("romb-transport-diamond");
@@ -15733,7 +15765,7 @@
     loopMenu.className = "romb-adjacent-menu";
     loopMenu.append(manualButton, loopButton);
     const footerSpeed = speed.closest(".romb-frame-speed");
-    return {transport, loopMenu, footerSpeed};
+    return {transport, playCell, loopMenu, footerSpeed};
   }
 
   function bindHoverShortcut(trigger, cluster, position, keepOpen) {
@@ -16194,7 +16226,7 @@
   }
 
   function mountBrandedTransport(host) {
-    const {transport, loopMenu, footerSpeed} = mountRhombTransport();
+    const {transport, playCell, loopMenu, footerSpeed} = mountRhombTransport();
     const footer = document.createElement("div");
     footer.id = "romb-hub-watermark";
     footer.className = "romb-shared-transport";
@@ -16226,7 +16258,7 @@
     brandRight.append(brandDomain, stepSize.closest(".romb-step-count"), footerSpeed, loopMenu, byId("romb-reset"), frameLabel);
     if (mainTab) brandLeft.append(mountStrobeShortcuts());
     brandLeft.append(frameControl, brandName);
-    brandAnchor.append(brandLeft, play, brandRight);
+    brandAnchor.append(brandLeft, playCell, brandRight);
     frameControl.querySelector(".romb-run-steps").remove();
     transport.remove();
     footer.append(brandAnchor);
@@ -16860,6 +16892,7 @@
     const exportLocks = new Map();
     waveExporter = window.MayatnikRhombWaveExport?.create({
       capture() {
+        if (fieldWave?.rowPreview) throw new Error("Завершите построчный проход перед экспортом.");
         if (!fieldWave?.values || fieldWave.busy || fieldWave.partial || liveRecorder?.active) {
           throw new Error("Дождитесь готового результата и завершения живой записи.");
         }
