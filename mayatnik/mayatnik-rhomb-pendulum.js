@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.287 */
+/* Ромбовый Маятник v0.288 */
 (() => {
   "use strict";
 
@@ -417,6 +417,11 @@
   const mobileDraft = draftTwo && mainTab
     ? window.matchMedia?.("(max-width: 640px), (max-width: 900px) and (pointer: coarse)")
     : null;
+  if (mobileDraft && window.visualViewport) {
+    const updatePageZoom = () => root.toggleAttribute("data-romb-page-zoomed", window.visualViewport.scale > 1.01);
+    window.visualViewport.addEventListener("resize", updatePageZoom);
+    updatePageZoom();
+  }
   let loupeViewport;
   const loupeButton = byId("romb-loupe");
   const loupe = draftTwo && mainTab && loupeButton
@@ -13917,6 +13922,7 @@
 
     let wheelDistance = 0;
     function wheelZoom(event) {
+      if (element === canvas && mobileDraft?.matches) return;
       const rect = element.getBoundingClientRect();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
       const delta = event.deltaY * unit;
@@ -14004,6 +14010,8 @@
     element.addEventListener("pointerleave", () => { if (!drag) element.style.removeProperty("--romb-crop-cursor"); });
     element.addEventListener("pointerdown", event => {
       if (event.button !== 0 || drag) return;
+      if (element === canvas && event.pointerType === "touch" && mobileDraft?.matches &&
+          root.hasAttribute("data-romb-page-zoomed")) return;
       if (canEditCrop() && camera.raster && !event.shiftKey) {
         const crop = startGifCropDrag(event, element, camera);
         if (crop) {
@@ -14166,7 +14174,7 @@
         layout ??= window.MayatnikRhombZenLayout?.mount(grid, mainTab ? null : timeline);
         fit();
         (focused === zenButton ? zenButton : canvas).focus({preventScroll: true});
-        board.requestFullscreen?.()?.catch(() => {});
+        if (!mobileDraft?.matches) board.requestFullscreen?.()?.catch(() => {});
       } else if (!active) {
         nativeZen = false;
         placements.forEach(({element, marker}) => marker.after(element));
@@ -15522,7 +15530,7 @@
     if (speed.hasPointerCapture(event.pointerId)) speed.releasePointerCapture(event.pointerId);
     speed.dispatchEvent(new Event("change", {bubbles:true}));
   });
-  if (Number(speed.max) === 117) speed.style.touchAction = "none";
+  if (Number(speed.max) === 117) speed.style.touchAction = "var(--romb-touch-drag, none)";
   for (const control of [combineMode, flipSecond]) control.addEventListener("change", () => {
     save();
     redraw();
