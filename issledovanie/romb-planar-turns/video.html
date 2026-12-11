@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Девять движений Ромбо-книги с четырёх сторон, два способа построения плоского поля и шесть последовательностей его фаз. Каждый вариант в MP4 и GIF.">
+  <title>Ромбо-книга и плоское поле · 17 видео и GIF · Зеркалиус</title>
+  <base href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-book-planar-512-20261211/">
+  <script>
+    if (location.protocol === "file:") document.querySelector("base").remove();
+  </script>
+  <style>
+    :root { color-scheme: dark; background: #0b1119; color: #e3ebef; font: 16px/1.5 system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(100%, 960px); margin: auto; padding: 24px clamp(14px, 4vw, 40px) 48px; }
+    nav { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+    a { color: #8de0eb; text-underline-offset: 3px; }
+    a:focus-visible, video:focus-visible { outline: 2px solid #ffce70; outline-offset: 3px; }
+    h1 { margin: 22px 0 4px; font-size: clamp(1.8rem, 5vw, 2.8rem); line-height: 1.15; }
+    h2 { margin: 30px 0 4px; font-size: 1.5rem; }
+    h3 { margin: 0; padding-bottom: 3px; font-size: 1rem; }
+    p { max-width: 76ch; margin: 4px 0 12px; }
+    header p, section > p { color: #bac8d1; }
+    .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 16px 22px; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { display: grid; align-items: baseline; grid-template-columns: 1fr auto auto; gap: 12px; padding: 6px 0; border-top: 1px solid #2c4350; }
+    li a { font-size: .85rem; }
+    .watch { color: #e3ebef; font-size: .95rem; }
+    .watch[aria-current="true"] { color: #ffce70; }
+    figure { margin: 18px 0; }
+    video { display: block; width: min(100%, 512px); height: auto; background: #0b1620; }
+    figcaption { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Ссылки">
+      <a href="https://1001100.online/issledovanie/romb-planar-turns/">← К исследованию</a>
+      <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-book-planar-512-20261211">Файлы выпуска на GitHub</a>
+    </nav>
+    <header>
+      <h1>Ромбо-книга и плоское поле</h1>
+      <p>17 вариантов в MP4 и GIF. В каждом 1024 кадра, 512 × 512 пикселей, номинальный шаг 115 мс. Длительность MP4 — 1 мин 57,76 с. Все файлы без звука.</p>
+      <p>Выберите название для просмотра на странице. Ссылки MP4 и GIF открывают сам файл.</p>
+    </header>
+    <figure id="viewer" hidden>
+      <figcaption id="now-playing"></figcaption>
+      <video controls loop playsinline preload="none" width="512" height="512" aria-labelledby="now-playing"></video>
+      <p id="play-error" role="status" hidden>Не удалось воспроизвести видео. Откройте файл по ссылке MP4.</p>
+    </figure>
+    <section aria-labelledby="book">
+      <h2 id="book">Ромбо-книга</h2>
+      <p>В каждом кадре четыре вида одной книги в сетке 2 × 2. Сверху расположены виды спереди и справа, снизу — сзади и слева. На исходных кадрах 262–269 створки поворачиваются на 90°, 180°, 270° и 360° в обоих направлениях.</p>
+      <div class="groups">
+        <div>
+          <h3>Четверти</h3>
+          <ul>
+            <li>
+              <a class="watch" href="book-quarters-page.mp4">Лист</a>
+              <a href="book-quarters-page.mp4" aria-label="MP4 · Четверти · Лист">MP4</a>
+              <a href="book-quarters-page.gif" aria-label="GIF · Четверти · Лист">GIF</a>
+            </li>
+            <li>
+              <a class="watch" href="book-quarters-down.mp4">Скрутка сверху вниз</a>
+              <a href="book-quarters-down.mp4" aria-label="MP4 · Четверти · Скрутка сверху вниз">MP4</a>
+              <a href="book-quarters-down.gif" aria-label="GIF · Четверти · Скрутка сверху вниз">GIF</a>
+            </li>
+            <li>
+              <a class="watch" href="book-quarters-up.mp4">Скрутка снизу вверх</a>
+              <a href="book-quarters-up.mp4" aria-label="MP4 · Четверти · Скрутка снизу вверх">MP4</a>
+              <a href="book-quarters-up.gif" aria-label="GIF · Четверти · Скрутка снизу вверх">GIF</a>
+            </li>
+          </ul>
+        </div>
+        <div>
+          <h3>Половины</h3>
+          <ul>
+            <li>
+              <a class="watch" href="book-halves-page.mp4">Лист</a>
+              <a href="book-halves-page.mp4" aria-label="MP4 · Половины · Лист">MP4</a>
+              <a href="book-halves-page.gif" aria-label="GIF · Половины · Лист">GIF</a>
+            </li>
+            <li>
+              <a class="watch" href="book-halves-down.mp4">Скрутка сверху вниз</a>
+              <a href="book-halves-down.mp4" aria-label="MP4 · Половины · Скрутка сверху вниз">MP4</a>
+              <a href="book-halves-down.gif" aria-label="GIF · Половины · Скрутка сверху вниз">GIF</a>
+            </li>
+            <li>
+              <a class="watch" href="book-halves-up.mp4">Скрутка снизу вверх</a>
+              <a href="book-halves-up.mp4" aria-label="MP4 · Половины · Скрутка снизу вверх">MP4</a>
+              <a href="book-halves-up.gif" aria-label="GIF · Половины · Скрутка снизу вверх">GIF</a>
+            </li>
+          </ul>
+        </div>
+        <div>
+          <h3>Целые плоскости</h3>
+          <ul>
+            <li>
+              <a class="watch" href="book-planes-page.mp4">Лист</a>
+              <a href="book-planes-page.mp4" aria-label="MP4 · Целые плоскости · Лист">MP4</a>
+              <a href="book-planes-page.gif" aria-label="GIF · Целые плоскости · Лист">GIF</a>
+            </li>
+            <li>
+              <a class="watch" href="book-planes-down.mp4">Скрутка сверху вниз</a>
+              <a href="book-planes-down.mp4" aria-label="MP4 · Целые плоскости · Скрутка сверху вниз">MP4</a>
+              <a href="book-planes-down.gif" aria-label="GIF · Целые плоскости · Скрутка сверху вниз">GIF</a>
+            </li>
+            <li>
+              <a class="watch" href="book-planes-up.mp4">Скрутка снизу вверх</a>
+              <a href="book-planes-up.mp4" aria-label="MP4 · Целые плоскости · Скрутка снизу вверх">MP4</a>
+              <a href="book-planes-up.gif" aria-label="GIF · Целые плоскости · Скрутка снизу вверх">GIF</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+    <section aria-labelledby="planar">
+      <h2 id="planar">Плоское поле</h2>
+      <p>Два способа построения одного поля на кадрах 262–1285. При развороте левый край средней строки ставится вертикально и задаёт XOR влево. Справа от оси сохраняется обычный ход.</p>
+      <div class="groups">
+        <div>
+          <h3>Построение</h3>
+          <ul>
+            <li>
+              <a class="watch" href="planar-ordinary.mp4">Обычный ход</a>
+              <a href="planar-ordinary.mp4" aria-label="MP4 · Построение · Обычный ход">MP4</a>
+              <a href="planar-ordinary.gif" aria-label="GIF · Построение · Обычный ход">GIF</a>
+            </li>
+            <li>
+              <a class="watch" href="planar-left-xor.mp4">Разворот XOR влево</a>
+              <a href="planar-left-xor.mp4" aria-label="MP4 · Построение · Разворот XOR влево">MP4</a>
+              <a href="planar-left-xor.gif" aria-label="GIF · Построение · Разворот XOR влево">GIF</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+    <section aria-labelledby="phases">
+      <h2 id="phases">Фазы поля</h2>
+      <p>Порядок на каждом уровне 1 → 2 → 3 → 4. Текущий кадр повторяет один цикл выборок. Общая последовательность после полного цикла переходит к следующему исходному кадру.</p>
+      <div class="groups">
+        <div>
+          <h3>Текущий кадр 308</h3>
+          <ul>
+            <li>
+              <a class="watch" href="phase-4-current.mp4">4 фазы</a>
+              <a href="phase-4-current.mp4" aria-label="MP4 · Текущий кадр 308 · 4 фазы">MP4</a>
+              <a href="phase-4-current.gif" aria-label="GIF · Текущий кадр 308 · 4 фазы">GIF</a>
+            </li>
+            <li>
+              <a class="watch" href="phase-16-current.mp4">16 фаз</a>
+              <a href="phase-16-current.mp4" aria-label="MP4 · Текущий кадр 308 · 16 фаз">MP4</a>
+              <a href="phase-16-current.gif" aria-label="GIF · Текущий кадр 308 · 16 фаз">GIF</a>
+            </li>
+            <li>
+              <a class="watch" href="phase-64-current.mp4">64 фазы</a>
+              <a href="phase-64-current.mp4" aria-label="MP4 · Текущий кадр 308 · 64 фазы">MP4</a>
+              <a href="phase-64-current.gif" aria-label="GIF · Текущий кадр 308 · 64 фазы">GIF</a>
+            </li>
+          </ul>
+        </div>
+        <div>
+          <h3>Последовательность с кадра 308</h3>
+          <ul>
+            <li>
+              <a class="watch" href="phase-4-sequence.mp4">4 фазы · кадры 308–563</a>
+              <a href="phase-4-sequence.mp4" aria-label="MP4 · Последовательность с кадра 308 · 4 фазы · кадры 308–563">MP4</a>
+              <a href="phase-4-sequence.gif" aria-label="GIF · Последовательность с кадра 308 · 4 фазы · кадры 308–563">GIF</a>
+            </li>
+            <li>
+              <a class="watch" href="phase-16-sequence.mp4">16 фаз · кадры 308–371</a>
+              <a href="phase-16-sequence.mp4" aria-label="MP4 · Последовательность с кадра 308 · 16 фаз · кадры 308–371">MP4</a>
+              <a href="phase-16-sequence.gif" aria-label="GIF · Последовательность с кадра 308 · 16 фаз · кадры 308–371">GIF</a>
+            </li>
+            <li>
+              <a class="watch" href="phase-64-sequence.mp4">64 фазы · кадры 308–323</a>
+              <a href="phase-64-sequence.mp4" aria-label="MP4 · Последовательность с кадра 308 · 64 фазы · кадры 308–323">MP4</a>
+              <a href="phase-64-sequence.gif" aria-label="GIF · Последовательность с кадра 308 · 64 фазы · кадры 308–323">GIF</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script>
+    const viewer = document.getElementById("viewer");
+    const video = viewer.querySelector("video");
+    const caption = document.getElementById("now-playing");
+    const errorText = document.getElementById("play-error");
+    let selected;
+    document.addEventListener("click", event => {
+      const link = event.target.closest("a.watch");
+      if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (selected !== link) {
+        selected?.removeAttribute("aria-current");
+        selected = link;
+        link.setAttribute("aria-current", "true");
+        caption.textContent = link.closest("ul").previousElementSibling.textContent + " · " + link.textContent;
+        errorText.hidden = true;
+        video.src = link.href;
+      }
+      viewer.hidden = false;
+      viewer.scrollIntoView({block:"nearest"});
+      video.focus({preventScroll:true});
+      video.play().catch(error => {
+        if (selected === link && error.name !== "AbortError" && error.name !== "NotAllowedError") errorText.hidden = false;
+      });
+    });
+    video.addEventListener("error", () => { errorText.hidden = false; });
+  </script>
+</body>
+</html>
