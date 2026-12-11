@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "source": "ordinary-pendulum",
+  "revision": "2134a03ac1543e5355c57633b27a13b549782efa",
+  "area": {
+    "left": 512,
+    "top": 511,
+    "right": 1535,
+    "bottom": 1023
+  },
+  "file": "native-frame-1024.png",
+  "frame": 1024,
+  "width": 1023,
+  "height": 512,
+  "rgbaSha256": "7d4136f39e4bba052a4fbbb8bd6a731535ccd4189cfa4f2205688c39eb0cece3",
+  "pngSha256": "69fb106b9005fc64421ab90d25e770f5c100da4716f8e82a6542880f9868fa88"
+}
