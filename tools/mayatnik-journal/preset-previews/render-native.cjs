@@ -19,7 +19,13 @@ const preset = catalogue.window.MayatnikRhombVideoPresets.find(item => item.id =
 if (!preset) throw Error('Unknown preset ' + presetId);
 const frameOverrides = JSON.parse(fs.readFileSync(path.join(__dirname,'frames.json'),'utf8'));
 const targetFrame = frameOverrides[presetId] ?? (preset.scene.frame || 1);
-const revision = 'b7a92db0dbdec75eda1fbba4861049c5d8cdec88';
+const wave = preset.scene.animatrix;
+// Pin the exact N-block native exporter; preserve the historical ordinary renderer.
+const revision = wave ? 'd9bc4cfc37d75e6ce18ec8c4f1bd509243c77a00' : 'b7a92db0dbdec75eda1fbba4861049c5d8cdec88';
+if (wave && (wave.algorithm !== 'codeWave' || preset.scene.settings.apexPaint ||
+    preset.scene.settings.largeAreaFill || preset.scene.settings.sequenceSearch?.enabled || wave.erasures)) {
+  throw Error('This native wave adapter supports Code scenes without apex/manual/search history.');
+}
 
 // The UI transport stride does not enter advanceFrame/advancePass. Both contact
 // presets therefore have the same native frame 4096; do not calculate it twice.
@@ -72,6 +78,9 @@ const backends = new WeakMap();
 window.HTMLCanvasElement.prototype.getContext = function(kind) {
   if (kind !== '2d') return null;
   if (!backends.has(this)) backends.set(this, createCanvas(this.width, this.height));
+  const backing = backends.get(this);
+  if (backing.width !== this.width) backing.width = this.width;
+  if (backing.height !== this.height) backing.height = this.height;
   return backends.get(this).getContext('2d');
 };
 
@@ -83,6 +92,9 @@ for (const name of ['rhomb-color-presets', 'rhomb-area-fill', 'rhomb-axis-search
   'rhomb-corner-phases', 'rhomb-triangle-pair', 'rhomb-four-pendulums']) {
   new Function('window', source('mayatnik/mayatnik-' + name + '.js'))(window);
 }
+
+if (wave) new Function('window', 'document', 'localStorage',
+  source('mayatnik/mayatnik-rhomb-animatrix.js'))(window, document, window.localStorage);
 
 const cssColors = Object.fromEntries(Array.from(html.matchAll(/(--romb-[\w-]+):\s*(#[0-9a-f]{6})/gi),
   ([, name, color]) => [name, color]));
@@ -99,7 +111,37 @@ const scope = {
 const engine = source('mayatnik/mayatnik-rhomb-pendulum.js');
 const boundary = engine.indexOf('  const {zoomTo, zoomBy} = bindViewport(canvas');
 if (boundary < 0) throw Error('Pinned viewport boundary missing.');
-const adapter = `
+const adapter = wave ? `
+  {
+    const noop = () => {};
+    stop = fit = fitCoin = syncTransport = syncEdgeButtons = announcePosition =
+      redraw = configureCycle = save = updateCheckpointBudget = noop;
+    restore(scene.settings);
+    reset({...scene, animatrix:undefined, frame:0, routes:scene.routes.map(entries => new Map(entries))});
+    checkpointLimit = 0;
+    // Use the application's private source collector and Code export run.
+    // This scene has no apex paint, manual fill or search history (guarded above).
+    fieldWave = window.MayatnikRhombAnimatrix.mount(root, {
+      limit:maxFrame, position:()=>({frame,lap:0}), sourceLap:()=>0,
+      prepareSources:prepareWaveSources, needsPrevious:()=>showFrameDifference,
+      paintStep:noop, setActive:noop, refresh:noop
+    });
+    return {async render() {
+      const run = fieldWave.createExportRun({scene, mode:'pass', sourceIndex:null});
+      try {
+        const result = await run.seek(scene.animatrix.pass);
+        const bounds = waveFieldLayout(result.blocks, true, result.pass).bounds;
+        const width = Math.ceil(bounds.right)-Math.floor(bounds.left);
+        const height = Math.ceil(bounds.bottom)-Math.floor(bounds.top);
+        syncPalette(getComputedStyle(root));
+        const rgba = waveExportPixels(result,{width,height,x:-Math.floor(bounds.left),y:-Math.floor(bounds.top),scale:1});
+        const source = result.blocks[0].source;
+        return {rgba,bits:source.val,frame:scene.frame,width,height,bounds,
+          fieldWidth:source.W,fieldHeight:source.H,animatrix:scene.animatrix};
+      } finally {run.close();}
+    }};
+  }
+` : `
   {
     const noop = () => {};
     stop = fit = fitCoin = syncTransport = syncEdgeButtons = announcePosition =
@@ -120,15 +162,18 @@ const adapter = `
 `;
 
 
+(async () => {
 const start = Date.now();
 const model = new Function(...Object.keys(scope),
   'return (\n' + engine.slice(0, boundary) + adapter + '\n})());')(...Object.values(scope));
-const {rgba,bits,frame} = model.render(targetFrame);
+const rendered = await model.render(targetFrame);
+const {rgba,bits,frame} = rendered;
+if (wave) Object.assign(model,rendered);
 fs.mkdirSync(destination,{recursive:true});
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 fs.writeFileSync(path.join(destination,presetId+'.rgba'),rgba);
 fs.writeFileSync(path.join(destination,presetId+'.bits'),bits);
-const report={id:presetId, width:model.width,height:model.height,bounds:model.bounds,
+const report={id:presetId, ...(wave ? {animatrix:wave} : {}), width:model.width,height:model.height,bounds:model.bounds,
   fieldWidth:model.fieldWidth,fieldHeight:model.fieldHeight,frame,openingFrame:preset.scene.frame,
   representativeReason:frameOverrides[presetId]!==undefined?'informative color pattern after initial line-only frames':preset.scene.frame?'saved opening frame':'first nonempty frame after empty opening frame',
   engineRevision:revision,engineSha256:hash(Buffer.from(engine)),sceneSha256:hash(Buffer.from(JSON.stringify(preset.scene))),
@@ -136,3 +181,4 @@ const report={id:presetId, width:model.width,height:model.height,bounds:model.bo
 fs.writeFileSync(path.join(destination,presetId+'.json'),JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report));
 window.close();
+})().catch(error => {console.error(error); window.close(); process.exitCode=1;});

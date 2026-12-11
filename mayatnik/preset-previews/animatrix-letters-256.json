@@ -1,0 +1,163 @@
+{
+  "id": "animatrix-letters-256",
+  "file": "animatrix-letters-256.png",
+  "size": {
+    "width": 128,
+    "height": 128
+  },
+  "phase": {
+    "factor": 17,
+    "dx": 1,
+    "dy": 13,
+    "width": 61,
+    "height": 60,
+    "pixelScale": 1,
+    "originalSampleSize": {
+      "width": 61,
+      "height": 60
+    },
+    "emptyBorderCrop": {
+      "left": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 0
+    },
+    "firstSourcePixel": {
+      "x": 1,
+      "y": 13
+    },
+    "padding": {
+      "left": 33,
+      "top": 34,
+      "right": 34,
+      "bottom": 34
+    }
+  },
+  "axis": [
+    "vertical"
+  ],
+  "frame": 256,
+  "openingFrame": 256,
+  "source": {
+    "id": "animatrix-letters-256",
+    "animatrix": {
+      "algorithm": "codeWave",
+      "mode": "mixed",
+      "apexSeed": "source",
+      "sourceFrame": 256,
+      "sourceLap": 0,
+      "pass": 264,
+      "sources": [
+        {
+          "frame": 256,
+          "lap": 0
+        }
+      ],
+      "controlSource": null
+    },
+    "width": 1023,
+    "height": 1030,
+    "bounds": {
+      "left": 0,
+      "top": 0,
+      "right": 1023,
+      "bottom": 1030
+    },
+    "fieldWidth": 1023,
+    "fieldHeight": 511,
+    "frame": 256,
+    "openingFrame": 256,
+    "representativeReason": "saved opening frame",
+    "engineRevision": "d9bc4cfc37d75e6ce18ec8c4f1bd509243c77a00",
+    "engineSha256": "a08188d355d4672b0b164955da1c20edcf271c03bb8c1a8e2849e8ed6801cbb8",
+    "sceneSha256": "07337f6ef4b9b4b42732ba8718367cc4e421c5ded9b250372ea1f59154a9dcf1",
+    "rgbaSha256": "5b33d4f570e1b12684aba46de56bfa3f2ed4ac9c8916e932329b8baecf121094",
+    "bitsSha256": "82f990245cc481fc7b86bba71740f37d85ae41e780dbd5234abafd194fd577ad",
+    "seconds": 5.726,
+    "occupiedBounds": {
+      "left": 0,
+      "top": 0,
+      "right": 1022,
+      "bottom": 1029
+    }
+  },
+  "symmetryProof": {
+    "basis": "rendered occupied mask",
+    "congruent": {
+      "vertical": true,
+      "horizontal": true
+    },
+    "bitAxes": [],
+    "occupiedAxes": [
+      "vertical"
+    ],
+    "rgba": {
+      "occupied": 1634,
+      "changes": 2625,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 809
+      },
+      "horizontal": {
+        "mismatchedPairs": 1112,
+        "activePairs": 1278
+      }
+    },
+    "occupied": {
+      "occupied": 1634,
+      "changes": 1820,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 809
+      },
+      "horizontal": {
+        "mismatchedPairs": 922,
+        "activePairs": 1278
+      }
+    },
+    "bits": null,
+    "original": {
+      "rgba": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 526330
+        },
+        "horizontal": {
+          "mismatchedPairs": 327632,
+          "pairs": 526845
+        }
+      },
+      "occupied": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 526330
+        },
+        "horizontal": {
+          "mismatchedPairs": 270534,
+          "pairs": 526845
+        }
+      },
+      "bits": null
+    },
+    "warning": null
+  },
+  "selection": {
+    "candidates": 289,
+    "eligible": 289,
+    "maxOccupied": 1793,
+    "maxChanges": 2736,
+    "minimumOccupiedFraction": 0.75,
+    "minimumChangeFraction": 0.2,
+    "preservedSourceAxes": [
+      "vertical"
+    ],
+    "ranking": "preserve congruence of exact source axes if present; exact bits first, otherwise exact occupied mask; minimum bit mismatch when available else occupied-mask mismatch; occupied mismatch; RGBA mismatch; maximum changes; maximum occupied"
+  },
+  "verification": {
+    "exactSourceSamples": 3660,
+    "pngRoundTripPixels": 16384,
+    "rgbaSha256": "08fdec37995126c19d35215386fe1f96ab3096e0473c0d174174776779d5d113",
+    "pngSha256": "04dde271e0d552772c0a1f1d62434fe0c2e2ee45bab530e81b8a3cd0e1476fec",
+    "bytes": 1951
+  }
+}

@@ -207,7 +207,7 @@ function publishManifest() {
     generator:Object.fromEntries(['build.cjs','render-native.cjs','frames.json','frontend-template.js'].map(file=>
       [file,hash(fs.readFileSync(path.join(__dirname,file)))])),
     count:Object.keys(entries).length,presets:entries},null,2)+'\n');
-  const compact=Object.fromEntries(Object.entries(entries).map(([id,p])=>[id,{frame:p.frame,factor:p.phase.factor,
+  const compact=Object.fromEntries(Object.entries(entries).map(([id,p])=>[id,{frame:p.frame,...(p.source.animatrix ? {matrixPass:p.source.animatrix.pass} : {}),factor:p.phase.factor,
     dx:p.phase.dx,dy:p.phase.dy,axis:p.axis,basis:p.symmetryProof.basis,
     rgbaAxes:['vertical','horizontal'].filter(axis=>p.symmetryProof.rgba[axis].mismatchedPairs===0)}]));
   const template=fs.readFileSync(path.join(__dirname,'frontend-template.js'),'utf8');
