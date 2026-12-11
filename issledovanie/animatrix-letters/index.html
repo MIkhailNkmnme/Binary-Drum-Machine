@@ -1,14 +1,24 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Аниматрица · Перевёрнутая кириллица и латинские формы · v0.006</title>
+<title>Аниматрица · Перевёрнутая кириллица и латинские формы · v0.007</title>
 <meta name="description" content="Наблюдение Зеркалиуса: перевёрнутые Я и С, латинские буквоподобные формы в Аниматрице. Кадр Маятника 256, проходы Code 685 и 133.">
 <link rel="stylesheet" href="../../wolfram/style.css?v=001">
 <style>main{max-width:1080px;margin:auto;padding:24px}nav{display:flex;gap:20px;flex-wrap:wrap}section{margin:28px 0}.meta,figcaption{color:#b4c4ce}figure{margin:16px 0}.strip{overflow:auto;background:#081b24;padding:12px}.strip img{display:block;max-width:none;image-rendering:pixelated}.zoom img{width:1484px;height:160px}figcaption{margin-top:8px}table{border-collapse:collapse}th,td{text-align:left;padding:8px 20px 8px 0;border-bottom:1px solid #304452}a{overflow-wrap:anywhere}</style>
 </head><body><main>
 <nav><a href="../Zerkalius-issledovanie.html#animatrix-letters">← Исследования</a><a href="../Zerkalius-issledovanie.html#r8-875">Ромбы как буквы</a></nav>
 <h1>Перевёрнутая кириллица<br>и латинские формы в Аниматрице</h1>
-<p class="meta">Наблюдение Зеркалиуса · 11 декабря 2026 · версия 0.006</p>
+<p class="meta">Наблюдение Зеркалиуса · 11 декабря 2026 · версия 0.007</p>
 <p>В повторяющихся пиксельных фигурах автор отмечает перевёрнутые кириллические <strong>«Я» и «С»</strong>, а также формы, похожие на латинские буквы. Для латиницы отдельный перечень символов пока не задан.</p>
+<section aria-labelledby="cycle"><h2 id="cycle">Полный цикл · GIF · 3 кадра/с</h2>
+<p>Для исходного кадра Маятника <strong>256</strong> рассчитан точный цикл Аниматрицы: <strong>256 проходов разгона, затем период 512</strong>. Состояния проходов 256 и 768 совпадают по всем 522 753 клеткам. Меньшие периоды исключены.</p>
+<p><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/animatrix-256-cycle-2026-12-11/animatrix-source256-cycle256-767-3fps.gif"><strong>Скачать GIF полного цикла · 27,1 МБ</strong></a> · <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/animatrix-256-cycle-2026-12-11">Страница выпуска</a></p>
+<figure><div class="strip"><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/animatrix-256-cycle-2026-12-11/animatrix-source256-cycle256-767-3fps.gif"><img src="figures/cycle-preview.png" width="1023" height="511" alt="Превью GIF: полный результат прохода 685, светлые буквоподобные полосы и жёлтые выделения"></a></div><figcaption>Неподвижное превью: проход 685, 1023 × 511 пикселей, 1:1. Нажатие открывает файл GIF.</figcaption></figure>
+<table><tbody><tr><th>Проходы в GIF</th><td>256–767, все 512 подряд</td></tr><tr><th>Скорость</th><td>3 кадра/с</td></tr><tr><th>Длительность</th><td>2 минуты 50,67 секунды</td></tr><tr><th>Размер</th><td>1023 × 511, пиксели 1:1</td></tr><tr><th>Повторение</th><td>Бесконечное, без дублирования последнего кадра</td></tr></tbody></table>
+<p>В GIF использована обычная мятно-жёлтая раскраска со снимков. В сохранённой ссылке включена «Разница»; в обновлённом движке она заменяет цвета палитрой изменений. Для GIF этот режим явно отключён, исходные ссылки оставлены без изменения. Фон однотонный #0b1620, без экранного градиента. Сглаживание и уменьшение не применялись.</p>
+<p>Начало проходов считается от исходного поля: проход 0 — ещё без преобразования Code. Пример 133 находится в разгоне, пример 685 — уже в цикле. С включённой «Разницей» визуальный цикл начинается с прохода 257 и имеет тот же период 512: разница использует ещё предыдущее состояние.</p>
+<p>Расчёт выполнен по полным трёхзначным состояниям «пусто / 0 / 1», с точным сравнением массивов. Все 512 кадров GIF декодированы и сверены с исходными растрами; проверены задержки и замыкание 768 → 256. Полное публичное скачивание совпало по размеру и SHA-256.</p>
+<p><a href="../../tools/mayatnik-journal/animatrix-letters-cycle-20261211/results/cycle.json">Протокол цикла</a> · <a href="../../tools/mayatnik-journal/animatrix-letters-cycle-20261211/results/render-animatrix-source256-cycle256-767-3fps.json">Протокол GIF</a> · <a href="../../tools/mayatnik-journal/animatrix-letters-cycle-20261211/README.md">Метод и воспроизведение</a> · <a href="figures/cycle-preview.png">Превью PNG</a></p>
+</section>
 <section aria-labelledby="fragment"><h2 id="fragment">Исходный фрагмент</h2>
 <figure><div class="strip"><img src="figures/observation.png" width="371" height="40" alt="Приложенный автором фрагмент Аниматрицы с повторяющимися светлыми буквоподобными фигурами"></div><figcaption>Пример 1, проход 685: снимок автора, 371 × 40 пикселей, 1:1. Ориентация, цвета и пиксели сохранены.</figcaption></figure>
 <figure><div class="strip zoom"><img src="figures/observation.png" width="1484" height="160" alt="Тот же фрагмент с целочисленным увеличением в четыре раза"></div><figcaption>Тот же снимок ×4, без сглаживания. На узком экране фрагмент прокручивается по горизонтали.</figcaption></figure>
@@ -45,7 +55,7 @@
 <p><a href="figures/observation-overview-468.png">Оригинал PNG с отметкой 468</a>. Отметка сохранена как видимая подпись, без определения режима управления плеера.</p>
 </section>
 <section aria-labelledby="status"><h2 id="status">Статус наблюдения</h2>
-<p>Зафиксировано визуальное сходство форм с буквами. Распознавание, разметка отдельных символов и проверка их повторяемости на соседних проходах не проводились. Направление переворота не закреплено отдельной разметкой.</p>
+<p>Зафиксировано визуальное сходство форм с буквами. Распознавание и разметка отдельных символов не проводились; направление переворота не закреплено отдельной разметкой. Повторение полного поля теперь подтверждено расчётом выше: период 512 проходов. Это не является распознаванием текста.</p>
 <p>Связанное наблюдение: <a href="../Zerkalius-issledovanie.html#r8-875">«Надпись: ромбы как буквы»</a>. Здесь сохранены две сцены исходного кадра 256: проходы 685 и 133.</p>
 </section><footer><a href="README.md">Источники и воспроизведение</a></footer>
 </main></body></html>
