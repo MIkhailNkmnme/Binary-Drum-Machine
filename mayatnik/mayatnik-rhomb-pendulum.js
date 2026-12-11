@@ -407,6 +407,11 @@
   const storageKey = draftTwo ? "zerk_mayatnik_rhomb_draft_two" : hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
   const reloadKey = draftTwo ? "zerk_mayatnik_rhomb_draft_two_reload" : "zerk_mayatnik_rhomb_reload";
   const mainTab = pairwiseLowerByDefault && window.parent === window && !assemblyFormat;
+  let loupeViewport;
+  const loupeButton = byId("romb-loupe");
+  const loupe = draftTwo && mainTab && loupeButton
+    ? window.MayatnikRhombLoupe?.mount({stage:fieldStage, fieldCanvas:canvas, button:loupeButton, sample:sampleLoupe})
+    : null;
   const hasFieldAxisA = Boolean(fieldAxisAButton && mainTab);
   const separateHalfPhases = draftTwo && mainTab;
   const phasePreviewRoot = byId("romb-phase-previews");
@@ -4697,7 +4702,7 @@
     return {marks, holeInk, fillInk, fillOnly, areaInk, emptyLayers:includeEmptyLayers ? emptyFillLayers() : null};
   }
 
-  function paintFieldColors(raster, scale, width, height, marks, output, samples) {
+  function paintFieldColors(raster, scale, width, height, marks, output, samples, preparedPaint) {
     const previousBitTarget=paintBitTarget;
     let bits=null;
     if (rhombBlendActive()) {
@@ -4720,7 +4725,10 @@
       const viewport = {width, height};
       const cellEdges = showCellContours && cellContourBits !== 0 && scale >= contourMinScale;
       const regionShade = cellEdges || contourFillEnabled() ? contourRegionShade(raster, scale, false, viewport) : null;
-      const paint = prepareCellPaint(marks, regionShade);
+      const paint = preparedPaint ?? prepareCellPaint(marks, regionShade);
+      if (loupeViewport && !activeWaveBlock && output === words && !regionShade && screenHoleFocus === null) {
+        loupeViewport.paint = paint;
+      }
       if (screenHoleFocus !== null && paint.holeInk) {
         const maskKey = activeWaveBlock ? output : output.buffer;
         let mask = holeFocusMasks.get(maskKey);
@@ -5203,6 +5211,7 @@
     cycleTile.dy = id >> 1;
     tileBuffer(cycleTile, width, height, 1);
     paintSampledTiles([cycleTile], {factor:2, left:left * 2, top:top * 2, width, height}, marks);
+    if (loupeViewport) loupeViewport.phase = {image:cycleTile.image, x:screenX + left * scale, y:screenY + top * scale};
     context.imageSmoothingEnabled = false;
     context.drawImage(cycleTile.canvas, screenX + left * scale, screenY + top * scale, width * scale, height * scale);
   }
@@ -5905,13 +5914,101 @@
     strobeRendering = !screenDifference && strobeActive() && strobe.inverted;
     screenHoleFocus = options.colorHoleCounts ? holeColorFocus : null;
     try {
+      loupeViewport = null;
       paintScene();
+      loupe?.refresh();
       if (separateHalfPhases) syncHalfPhaseRulerSpace();
     } finally {
       strobeRendering = false;
       screenHoleFocus = null;
       screenDifference = null;
     }
+  }
+
+  function loupeImageRegion(image, left, top, width, height) {
+    if (!left && !top && width === image.width && height === image.height) return image;
+    const result = new ImageData(width, height);
+    const from = Math.max(0, left), end = Math.min(image.width, left + width);
+    if (end > from) for (let y = Math.max(0, top); y < Math.min(image.height, top + height); y++) {
+      const source = (y * image.width + from) * 4, dest = ((y - top) * width + from - left) * 4;
+      result.data.set(image.data.subarray(source, source + 4 * (end - from)), dest);
+    }
+    return result;
+  }
+
+  function sampleLoupe({clientX, clientY, columns, rows}) {
+    const camera = loupeViewport;
+    if (!camera || !Number.isSafeInteger(columns) || !Number.isSafeInteger(rows) || columns < 1 || rows < 1) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height || clientX < rect.left || clientX >= rect.right ||
+        clientY < rect.top || clientY >= rect.bottom) return null;
+    const px = (clientX - rect.left) * canvas.width / rect.width;
+    const py = (clientY - rect.top) * canvas.height / rect.height;
+    const copy = document.elementFromPoint(clientX, clientY)?.closest(".romb-corner-copy")?.querySelector("canvas");
+    if (copy && fieldStage.contains(copy)) {
+      const box = copy.getBoundingClientRect();
+      if (box.width && box.height && clientX >= box.left && clientX < box.right && clientY >= box.top && clientY < box.bottom) {
+        const inverted = copy.classList.contains("romb-corner-inverted");
+        const col = Math.floor((clientX - box.left) * copy.width / box.width), row = Math.floor((clientY - box.top) * copy.height / box.height);
+        const image = copy.getContext("2d").getImageData((inverted ? copy.width - 1 - col : col) - Math.floor(columns / 2),
+          (inverted ? copy.height - 1 - row : row) - Math.floor(rows / 2), columns, rows);
+        if (inverted) new Uint32Array(image.data.buffer).reverse();
+        return image;
+      }
+    }
+    if (camera.phase) {
+      const {image, x, y} = camera.phase;
+      return loupeImageRegion(image, Math.floor((px - x) / camera.scale) - Math.floor(columns / 2),
+        Math.floor((py - y) / camera.scale) - Math.floor(rows / 2), columns, rows);
+    }
+    if (camera.composite || camera.phaseBoxes?.some(box =>
+      px >= box.x && px < box.x + box.width && py >= box.y && py < box.y + box.height)) {
+      // A folded page or an isolated assembly can put several source cells on one screen pixel.
+      return context.getImageData(Math.floor(px) - Math.floor(columns / 2), Math.floor(py) - Math.floor(rows / 2), columns, rows);
+    }
+    if (camera.field !== field || camera.frame !== frame || camera.wavePass !== (fieldWave?.values ? fieldWave.pass : null)) return null;
+    const gx = (px - camera.x) / camera.scale, gy = (py - camera.y) / camera.scale;
+    const diagonal = options.square && camera.wavePass === null;
+    const firstX = diagonal ? gx - columns / 2 : Math.floor(gx) - Math.floor(columns / 2);
+    const firstY = diagonal ? gy - rows / 2 : Math.floor(gy) - Math.floor(rows / 2);
+    const cached = camera.patch;
+    if (cached && Number.isInteger(firstX - cached.left) && Number.isInteger(firstY - cached.top) && firstX >= cached.left && firstY >= cached.top &&
+        firstX + columns <= cached.left + cached.image.width && firstY + rows <= cached.top + cached.image.height) {
+      return loupeImageRegion(cached.image, firstX - cached.left, firstY - cached.top, columns, rows);
+    }
+    // Keep a small native border so moving the pointer does not repaint every block for each mouse pixel.
+    const border = 16, left = firstX - border, top = firstY - border;
+    const width = columns + 2 * border, height = rows + 2 * border;
+    const image = new ImageData(width, height), output = new Uint32Array(image.data.buffer);
+    const samples = createFlatSamples(width);
+    const priorStrobe = strobeRendering, priorDifference = screenDifference, priorFocus = screenHoleFocus;
+    try {
+      strobeRendering = camera.strobe;
+      screenDifference = camera.difference;
+      screenHoleFocus = camera.holeFocus;
+      if (camera.wavePass !== null) {
+        for (const item of camera.waveItems ?? []) {
+          if (item.left >= left + width || item.left + item.width <= left) continue;
+          const first = Math.max(0, Math.ceil(item.top - top)), end = Math.min(height, Math.ceil(item.top + item.height - top));
+          if (first >= end) continue;
+          const target = output.subarray(first * width, end * width);
+          paintWaveBlockPixels(item.block, camera.wavePass, item.parts, {
+            x:item.left - item.bounds.left - left, y:item.top - item.bounds.top - top - first,
+            scale:1, width, height:end - first
+          }, target, samples, 1, true);
+        }
+      } else {
+        const raster = fieldRaster(-left, -top, 1, camera.bounds), marks = livePatternMarks();
+        paintFieldColors(raster, 1, width, height, marks, output, samples, camera.paint);
+        paintScopedStrobe(raster, -left, -top, 1, width, height, marks, output);
+      }
+    } finally {
+      strobeRendering = priorStrobe;
+      screenDifference = priorDifference;
+      screenHoleFocus = priorFocus;
+    }
+    camera.patch = {left, top, image};
+    return loupeImageRegion(image, border, border, columns, rows);
   }
 
   function screenInk(ink, painted, bit = 0) {
@@ -6718,7 +6815,7 @@
     }
   }
 
-  function paintWaveBlockPixels(block, pass, parts, geometry, output, samples, ratio = 1) {
+  function paintWaveBlockPixels(block, pass, parts, geometry, output, samples, ratio = 1, nativeCells = false, screenTop) {
     const {width, height, x, y, scale} = geometry;
     withWaveBlock(block, pass, () => {
       renderRhombs = sourceRhombs();
@@ -6753,12 +6850,16 @@
           const raster = fieldRaster(gx, gy, scale, part.bounds);
           paintFieldColors(raster, scale, width, h, marks, pixels, samples);
           paintScopedStrobe(raster, gx, gy, scale, width, h, marks, pixels);
-          if (!(showContourFill && contourFillOnly) && (showBitDigits || showBitCenters) && scale >= digitMinScale) {
+          if (!nativeCells && !(showContourFill && contourFillOnly) && (showBitDigits || showBitCenters) && scale >= digitMinScale) {
             paintFieldBitMarks(raster, scale, {width, height:h, focusMask:holeFocusMasks.get(pixels),
               data:new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.byteLength)});
           }
-          if (options.cornerPhases && !selectedAssembly) {
-            composeCornerPhases(pixels, local, marks);
+          if (!nativeCells && options.cornerPhases && !selectedAssembly) {
+            const boxes = composeCornerPhases(pixels, local, marks);
+            if (loupeViewport && screenTop !== undefined) {
+              loupeViewport.phaseBoxes ??= [];
+              for (const box of boxes) if (box.width && box.height) loupeViewport.phaseBoxes.push({...box, y:screenTop + top + box.y});
+            }
           }
         }
       }
@@ -6952,6 +7053,7 @@
 
   function paintWaveField(raster, scale, width, height, ratio) {
     const {items} = waveFieldLayout();
+    if (loupeViewport) loupeViewport.waveItems = items;
     words.fill(0);
     for (const item of items) {
       const {block, bounds} = item;
@@ -6961,7 +7063,7 @@
       const output = words.subarray(top * width, bottom * width);
       paintWaveBlockPixels(block, fieldWave.pass, item.parts, {width, height:bottom - top, scale,
         x:raster.x + (item.left - bounds.left) * scale,
-        y:raster.y + (item.top - bounds.top) * scale - top}, output, flatSamples, ratio);
+        y:raster.y + (item.top - bounds.top) * scale - top}, output, flatSamples, ratio, false, top);
     }
     // The existing phase panel follows the block selected by the source toggle
     // (or the first one). Its four native phases are never stitched across sources.
@@ -7148,6 +7250,11 @@
     const styles = getComputedStyle(root);
     syncPalette(styles);
     const raster = wave ? {x, y, bounds} : fieldRaster(x, y, scale, bounds);
+    if (loupe) {
+      loupeViewport = {x, y, scale, bounds, field, frame, wavePass:wave ? fieldWave.pass : null,
+        strobe:strobeRendering, difference:screenDifference, holeFocus:screenHoleFocus,
+        composite:!wave && (cycling || isolated || four || rhombCopiesActive() || fullPhaseLayout() || wholeStudy || wholePair || cornersStudy)};
+    }
     if (draftTwo && mainTab) {
       centerScrollFieldWidth = viewWidth * scale * rect.width / w;
       centerScrollFieldHeight = pageFieldHeight ?? viewHeight * scale * rect.height / h;

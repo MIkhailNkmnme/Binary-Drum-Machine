@@ -59,7 +59,8 @@
   <script defer src="mayatnik-rhomb-book.js?v=002"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=411"></script>
+  <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=412"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -90,6 +91,17 @@
     html:not(.romb-draft-two) #romb-wave-controls,
     :is(#romb-reflected-lower-inverse, #romb-middle-row-duplicate, #romb-middle-row-solid)[hidden],
     #romb-wave-close[hidden], #romb-wave-share[hidden], #romb-wave-status[hidden], #romb-wave-unfold[hidden] { display:none; }
+    html:not(.romb-draft-two) #romb-loupe { display:none; }
+    .romb-field-loupe {
+      position:absolute; z-index:12; box-sizing:content-box; pointer-events:none;
+      padding:0; border:0; outline:1px solid #9ed9eb; background:#0b1620;
+      box-shadow:0 0 0 2px #10212d;
+    }
+    .romb-field-loupe[hidden] { display:none!important; }
+    .romb-field-loupe > canvas {
+      display:block; width:100%!important; height:100%!important; min-width:0!important; min-height:0!important;
+      image-rendering:pixelated; pointer-events:none;
+    }
     #romb-wave-controls { display:grid; gap:2px; }
     #romb-wave-source-controls, #romb-wave-sources { display:grid; gap:2px; }
     .romb-wave-source-row { display:grid!important; grid-template-columns:24px 20px minmax(0,1fr) 20px; gap:0; padding:0!important; }
@@ -3028,6 +3040,8 @@
       </div>
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">
         <div class="romb-group-title" data-icon="◇">Вид</div>
+        <button type="button" id="romb-loupe" class="gz-hx" aria-pressed="false" aria-keyshortcuts="L Escape" aria-controls="romb-field"
+          title="Квадратная лупа для битов под указателем. L — открыть, Esc — закрыть"><span class="gz-nm">Лупа</span></button>
         <button type="button" id="romb-field-axis-a" class="gz-hx" data-user-label aria-pressed="false" aria-controls="romb-field-axis" hidden
           title="Заменить вертикальный пунктир осью А между клетками. На нечётном шаге ось сохраняет положение чётного шага"><span class="gz-ic" aria-hidden="true">│</span><span class="gz-nm">Ось А</span></button>
         <div id="romb-phase-layout" class="gz-hx gz-pair gz-split romb-pattern-pair" role="group" aria-label="Четыре выборки 1/2: углы или сетка 2×2">
