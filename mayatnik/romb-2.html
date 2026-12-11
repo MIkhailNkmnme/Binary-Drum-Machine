@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.410</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.411</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -59,7 +59,7 @@
   <script defer src="mayatnik-rhomb-book.js?v=002"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=410"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=411"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -162,7 +162,9 @@
       font:12px/1.35 system-ui,sans-serif; pointer-events:none;
     }
     .romb-draft-two #romb-zoom-help { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-    #rhomb-pendulum[data-romb-wave] :is(#romb-side-controls, #romb-statistics, #romb-overview, #romb-field-readout, #romb-sequence-journal,
+    html:not(.romb-draft-two) #rhomb-pendulum[data-romb-wave] #romb-side-controls,
+    #rhomb-pendulum[data-romb-wave] #romb-side-controls > :not(#romb-side-library),
+    #rhomb-pendulum[data-romb-wave] :is(#romb-statistics, #romb-overview, #romb-field-readout, #romb-sequence-journal,
       .romb-library-marks, .romb-library-jump, .romb-cycle-risks, .romb-cycle-values, .romb-strobe-shortcuts) { display:none; }
     /* Compact monospace editor; the textarea and highlight layer share exact text metrics. */
     #romb-sequence-editor, #romb-sequence-editor * {
@@ -1390,7 +1392,8 @@
     }
     #romb-side-controls .romb-side-menu[data-edge-menu="r"] > .romb-side-panel { left:auto; right:calc(var(--edge-menu-reach) + 2px); }
     .romb-side-menu[data-edge-menu] > .romb-side-panel::-webkit-scrollbar { display:none; }
-    #rhomb-pendulum:not([data-romb-wave]) .hubRombGrid[data-edge-menu] .hubRgStub { display:none; }
+    #rhomb-pendulum:not([data-romb-wave]) .hubRombGrid[data-edge-menu] .hubRgStub,
+    .romb-draft-two #rhomb-pendulum .hubRombGrid[data-edge-menu="l"] .hubRgStub { display:none; }
     body.hubRgDragging .romb-side-menu[data-edge-menu] > :is(summary, button) { visibility:hidden; }
     .romb-side-panel[hidden], .romb-side-panel [hidden] { display:none !important; }
     .romb-side-panel h2 { margin:2px 6px 6px; color:var(--side-accent); font:600 14px/1.2 system-ui,sans-serif; }
@@ -2573,7 +2576,7 @@
     </header>
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
-        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.410</small></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.411</small></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
