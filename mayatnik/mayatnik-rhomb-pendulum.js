@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.285 */
+/* Ромбовый Маятник v0.286 */
 (() => {
   "use strict";
 
@@ -76,6 +76,8 @@
   const assemblyLeft = byId("romb-assembly-left"), assemblyLeftDivider = byId("romb-assembly-left-divider");
   const assemblyCanvas = byId("romb-assembly-canvas");
   const assemblyLeftCanvas = byId("romb-assembly-left-canvas");
+  const assemblyExtra = byId("romb-assembly-extra");
+  const assemblyExtraCanvases = [byId("romb-assembly-extra-left"), byId("romb-assembly-extra-right")];
   let selectedAssembly = "", showAssemblyOnly = false, assemblyPixels, squareSeedCache;
   let sideAssemblyColumn = true;
   let showFourFrames = true;
@@ -520,6 +522,9 @@
   let field, depth, frame, column, branches, routeWrap;
   let showFrameDifference = false, previousFrameBits, frameDifference, screenDifference, differenceAnchor = null;
   let fieldWave, waveExporter, wavePaintSource, wavePaintPass, activeWaveBlock, replayApexAfterWave = false;
+  const waveUnfoldButton = byId("romb-wave-unfold");
+  const waveColumnTops = new WeakMap();
+  let showWaveUnfold = true;
   let privateRunDepth = 0;
   let waveCompositionCanvas;
   let waveVertexCanvas, waveVertexRaf = 0;
@@ -952,6 +957,8 @@
     if (transitionLevelsInput) transitionLevelsInput.value = transitionLevels;
     patternPainter = patternMarks = null;
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
+    showWaveUnfold = saved.showWaveUnfold !== false;
+    waveUnfoldButton?.setAttribute("aria-pressed", String(showWaveUnfold));
     zoomMode = saved.fixedExactZoom === true ? "locked" : saved.plainReducedZoom === true && !separateHalfPhases ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
     phaseFullSize = saved.phaseFullSize === true;
     halfPhaseLayout = ["column", "grid", "free"].includes(saved.halfPhaseLayout) ? saved.halfPhaseLayout
@@ -1028,6 +1035,7 @@
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
       halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.capture(),
+      ...(draftTwo ? {showWaveUnfold} : {}),
       showOverview, showStatistics, showFieldAxisA, showBitDigits, showBitCenters, showBitGrid, showBitContours, showCellContours, showContourFill, showRhombCopies,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
       buildAnd: options.buildMode === "and"
@@ -5536,7 +5544,10 @@
       const {width, height} = centerCorners ? centerComposition(level) : centerShapeSize(level);
       return {left:0, top:0, right:width, bottom:height};
     }
-    if (mode === "sides") return {left:0, top:0, right:4 * depth, bottom:rhombRows()};
+    if (mode === "sides") {
+      const pairs = Math.max(1, sideAssemblySources().length);
+      return {left:0, top:0, right:4 * depth, bottom:pairs * (rhombRows() + 2) - 2};
+    }
     return null;
   }
 
@@ -5618,6 +5629,7 @@
     fieldBoard.toggleAttribute("data-assembly-stack", mode === "sides");
     assemblyField.hidden = assemblyDivider.hidden = !mode;
     assemblyLeft.hidden = assemblyLeftDivider.hidden = mode !== "sides";
+    if (assemblyExtra) assemblyExtra.hidden = mode !== "sides" || sideAssemblySources().length < 2;
     return mode;
   }
 
@@ -5976,10 +5988,22 @@
     context.restore();
   }
 
+  function pairSideSources(points) {
+    const upper = points.filter(point => point.half === "upper");
+    const lower = points.filter(point => point.half === "lower");
+    if (!upper.length) return points.map(point => ({upper:point, lower:point}));
+    return upper.map((point, index) => ({upper:point, lower:lower[index] ?? point}));
+  }
+
   function sideAssemblySources() {
-    const points = sourceRhombs(false);
-    const upper = points.find(point => point.half === "upper") ?? points[0];
-    return {upper, lower:points.find(point => point.half === "lower") ?? upper};
+    if (!field || !branches || !Number.isFinite(frame)) return [];
+    const [primary] = pairSideSources(sourceRhombs(false));
+    const sources = pairSideSources(sourceRhombs());
+    if (sources.length < 2) return sources;
+    const distinct = sources.find(({upper, lower}) =>
+      upper.center !== primary.upper.center || upper.top !== primary.upper.top ||
+      lower.center !== primary.lower.center || lower.top !== primary.lower.top);
+    return [primary, distinct ?? sources[1]];
   }
 
   function sideSourceSpan(first, last) {
@@ -6000,9 +6024,8 @@
     return spans;
   }
 
-  function paintSideSourceFrames({x, y}, scale) {
+  function paintSideSourceFrames({x, y}, scale, {upper, lower}, colors) {
     if (!frame) return;
-    const {upper, lower} = sideAssemblySources();
     const rows = rhombRows(), {H} = field;
     const foldedRows = narrowVertical();
     context.save();
@@ -6010,7 +6033,8 @@
     if (options.square) context.rotate(-Math.PI / 4);
     context.translate(-fieldColumns().origin, 0);
     context.lineJoin = "miter";
-    for (const [side, color] of [[-1, "#86efff"], [1, "#ffd38c"]]) {
+    for (const [index, color] of colors.entries()) {
+      const side = index === 0 ? -1 : 1;
       const spansByRow = new Map();
       for (let local = 0; local < rows; local++) {
         const point = local < depth ? upper : lower;
@@ -6072,21 +6096,28 @@
       const value = Math.max(1, Math.ceil(cells * scale)) / ratio + "px";
       if (fieldBoard.style.getPropertyValue(property) !== value) fieldBoard.style.setProperty(property, value);
     }
-    for (const [element, side] of [[assemblyLeftCanvas, -1], [assemblyCanvas, 1]]) {
-      if (!resizeAssemblyCanvas(element, ratio)) continue;
-      const raster = assemblyRaster(element);
-      paintSideAssemblyPixels(raster, side, scale, radius * scale, 0, paint, true);
-      raster.context.putImageData(raster.image, 0, 0);
+    const sources = sideAssemblySources();
+    const panels = [[assemblyLeftCanvas, assemblyCanvas], assemblyExtraCanvases];
+    const colors = [["#86efff", "#ffd38c"], ["#c8afff", "#ff9ea0"]];
+    const sourceRaster = fieldRaster(x, y, scale, projectedBounds());
+    for (const [index, source] of sources.entries()) {
+      for (const [half, element] of panels[index].entries()) {
+        if (!element || !resizeAssemblyCanvas(element, ratio)) continue;
+        const raster = assemblyRaster(element);
+        const side = half === 0 ? -1 : 1;
+        paintSideAssemblyPixels(raster, side, scale, radius * scale, 0, paint, source);
+        raster.context.putImageData(raster.image, 0, 0);
+      }
+      paintSideSourceFrames(sourceRaster, scale, source, colors[index]);
     }
-    paintSideSourceFrames(fieldRaster(x, y, scale, projectedBounds()), scale);
   }
 
-  function paintSideAssemblyPixels({pixels, width, height}, side, scale, x, y, paint, isolated = false) {
+  function paintSideAssemblyPixels({pixels, width, height}, side, scale, x, y, paint, sourcePair) {
     const step = frame + (cycle?.period || 0) * (cycle?.lap || 0);
-    if (step % 2 !== 1) return;
-    const {upper, lower} = sideAssemblySources();
+    if (!sourcePair || step % 2 !== 1) return;
+    const {upper, lower} = sourcePair;
     const rows = rhombRows(), {W, H, val} = field;
-    const {origin, rowOrigin} = paint;
+    const {origin} = paint;
     const sideInks = sideBitPalettes[side < 0 ? 0 : 1]?.map(tone => {
       const [red, green, blue] = window.MayatnikFillPalette.rgb(tone);
       return (0xff000000 | (blue << 16) | (green << 8) | red) >>> 0;
@@ -6096,27 +6127,21 @@
     const priority = paintPriorities.get(pixels) ?? new Uint8Array(pixels.length);
     paintPriorities.set(pixels, priority);
     priority.fill(0);
-    const square = !isolated && options.square;
-    const left = isolated ? Math.max(0, Math.floor(x - (depth - 1) * scale)) : 0;
-    const right = isolated ? Math.min(width, Math.ceil(x + depth * scale)) : width;
-    const top = isolated ? Math.max(0, Math.floor(y)) : 0;
-    const bottom = isolated ? Math.min(height, Math.ceil(y + rows * scale)) : height;
+    const left = Math.max(0, Math.floor(x - (depth - 1) * scale));
+    const right = Math.min(width, Math.ceil(x + depth * scale));
+    const top = Math.max(0, Math.floor(y));
+    const bottom = Math.min(height, Math.ceil(y + rows * scale));
     for (let py = top; py < bottom; py++) {
-      const v = (py + .5 - y) / scale;
+      const localRow = Math.floor((py + .5 - y) / scale);
+      if (localRow < 0 || localRow >= rows) continue;
+      const point = localRow < depth ? upper : lower;
+      const radius = Math.min(localRow, rows - 1 - localRow);
+      const worldRow = point.top + localRow;
+      const row = foldRows ? MayatnikEdgeFlow.mapColumn(worldRow, H, !routeWrapY) : worldRow;
+      if (row < 0 || row >= H) continue;
       for (let px = left; px < right; px++) {
-        const u = (px + .5 - x) / scale;
-        const outputRow = Math.floor(square ? (u + v) * Math.SQRT1_2 : v);
-        const sampleRow = isolated ? outputRow : outputRow + rowOrigin;
-        const point = sampleRow < (isolated ? depth : upper.top + depth) ? upper : lower;
-        const worldRow = isolated ? point.top + sampleRow : sampleRow;
-        const localRow = worldRow - point.top;
-        if (localRow < 0 || localRow >= rows) continue;
-        const radius = Math.min(localRow, rows - 1 - localRow);
-        const displayed = Math.floor(square ? (u - v) * Math.SQRT1_2 : u);
-        const distance = Math.abs(isolated ? displayed : displayed + origin - point.center);
+        const distance = Math.abs(Math.floor((px + .5 - x) / scale));
         if (distance > radius) continue;
-        const row = foldRows ? MayatnikEdgeFlow.mapColumn(worldRow, H, !routeWrapY) : worldRow;
-        if (row < 0 || row >= H) continue;
         const source = point.center + side * distance;
         let column = foldColumns ? MayatnikEdgeFlow.mapColumn(source, W, !routeWrap) : source;
         if (column < 0 || column >= W) continue;
@@ -6140,6 +6165,14 @@
     }
   }
 
+  function paintSideAssemblyGrid(raster, x, y, scale, paint) {
+    for (const [index, source] of sideAssemblySources().entries()) {
+      const top = y + index * (rhombRows() + 2) * scale;
+      paintSideAssemblyPixels(raster, -1, scale, x + (depth - 1) * scale, top, paint, source);
+      paintSideAssemblyPixels(raster, 1, scale, x + 3 * depth * scale, top, paint, source);
+    }
+  }
+
   function paintIsolatedAssembly(element, mode, {x, y, scale}, ratio, marks) {
     if (mode === "four") {
       paintFourPendulums(element, {x, y, scale}, ratio, false);
@@ -6154,8 +6187,7 @@
     } else {
       const raster = assemblyRaster(element);
       const paint = prepareAssemblyPaint(marks);
-      paintSideAssemblyPixels(raster, -1, scale, x + (depth - 1) * scale, y, paint, true);
-      paintSideAssemblyPixels(raster, 1, scale, x + 3 * depth * scale, y, paint, true);
+      paintSideAssemblyGrid(raster, x, y, scale, paint);
       raster.context.putImageData(raster.image, 0, 0);
     }
   }
@@ -6181,7 +6213,7 @@
 
   function waveBlockParts(block, full, pass) {
     return withWaveBlock(block, pass, () => {
-      const {W, H} = block.source, {start, end} = fieldColumns(W), origin = fieldRowOrigin(H);
+      const {W, H} = block.source, {start, end, origin:columnOrigin} = fieldColumns(W), origin = fieldRowOrigin(H);
       const first = full ? -origin : Math.min(H - 1, block.firstRow) - origin;
       const last = full ? H - origin : Math.max(first + origin + 1, block.endRow) - origin;
       const sourceBounds = projectBox(start, end, last, options.square, first);
@@ -6200,12 +6232,16 @@
         parts = showAssemblyOnly ? [] : [source];
         parts.push(part('center', assemblyResultBounds('center')));
       } else if (selectedAssembly === 'sides') {
+        const sideBounds = {left:0, top:0, right:2 * depth - 1, bottom:rhombRows()};
         parts = showAssemblyOnly ? [part('sides', assemblyResultBounds('sides'))] : [source,
-          part('side', {left:0, top:0, right:2 * depth - 1, bottom:rhombRows()}, {side:-1}),
-          part('side', {left:0, top:0, right:2 * depth - 1, bottom:rhombRows()}, {side:1})];
+          ...sideAssemblySources().flatMap((_, sourceIndex) => [-1, 1].map(side =>
+            part('side', sideBounds, {side, sourceIndex})))];
       } else {
         parts = [source];
         if (combineMode.value !== 'off') parts.push(part('coin', coinBounds()));
+      }
+      if (showWaveUnfold) {
+        parts.push(part('unfold', {left:-columnOrigin, top:0, right:W - columnOrigin, bottom:last - first}));
       }
       if (parts.length === 1) {
         parts[0].left = parts[0].bounds.left; parts[0].top = parts[0].bounds.top;
@@ -6227,6 +6263,53 @@
       top:item.top - item.bounds.top + source.top, width:source.width, height:source.height} : null;
   }
 
+  function waveTopRows(block, pass) {
+    const {W, val} = block.source;
+    const cached = waveColumnTops.get(block.source);
+    if (cached?.pass === pass) return cached.rows;
+    const rows = new Int32Array(W).fill(-1);
+    for (let row = block.firstRow, remaining = W; row < block.endRow && remaining; row++) {
+      for (let col = 0, offset = row * W; col < W; col++) {
+        if (rows[col] < 0 && val[offset + col] >= 0) {
+          rows[col] = row;
+          remaining--;
+        }
+      }
+    }
+    waveColumnTops.set(block.source, {pass, rows});
+    return rows;
+  }
+
+  function paintWaveUnfold(block, pass, {x, y, scale, width, height, bounds}, marks, pixels) {
+    const {W, val} = block.source;
+    const rows = waveTopRows(block, pass);
+    const originX = x + bounds.left * scale;
+    const left = Math.max(0, Math.ceil(originX - .5));
+    const right = Math.min(width, Math.ceil(originX + W * scale - .5));
+    if (left >= right) return;
+    const difference = screenDifference?.field === field ? screenDifference : null;
+    const paint = difference ? null : prepareAssemblyPaint(marks, false);
+    const priority = difference ? null : new Uint8Array(pixels.length);
+    const columns = Int32Array.from({length:right - left}, (_, index) =>
+      clamp(Math.floor((left + index + .5 - originX) / scale), 0, W - 1));
+    const top = Math.max(0, Math.ceil(y - .5));
+    for (let py = top; py < height; py++) {
+      const displayedRow = Math.floor((py + .5 - y) / scale);
+      for (let px = left; px < right; px++) {
+        const column = columns[px - left];
+        const first = rows[column];
+        const row = first + displayedRow;
+        if (first < 0 || row >= block.endRow) continue;
+        const bit = val[row * W + column];
+        if (bit < 0) continue;
+        const index = py * width + px;
+        if (difference) paintDifferenceCell(pixels, index, row, column, bit, difference);
+        else paintAssemblyCell(pixels, priority, index, row, column, bit, paint);
+        if (!pixels[index]) pixels[index] = screenInk(colorWords[bit], false, bit);
+      }
+    }
+  }
+
   function paintWaveBlockPixels(block, pass, parts, geometry, output, samples, ratio = 1) {
     const {width, height, x, y, scale} = geometry;
     withWaveBlock(block, pass, () => {
@@ -6240,15 +6323,15 @@
         const gx = x + (part.left - part.bounds.left) * scale;
         const gy = y + (part.top - part.bounds.top) * scale - top;
         const local = {width, height:h, x:gx, y:gy, scale, bounds:part.bounds};
-        if (part.kind === 'copies') paintRhombCopies(local, marks, pixels);
+        if (part.kind === 'unfold') paintWaveUnfold(block, pass, local, marks, pixels);
+        else if (part.kind === 'copies') paintRhombCopies(local, marks, pixels);
         else if (part.kind === 'coin') paintCoinBits(pixels, width, h, gx, gy, scale, part.bounds);
         else if (part.kind === 'side' || part.kind === 'sides') {
           const paint = prepareAssemblyPaint(marks), raster = {pixels, width, height:h};
-          if (part.kind === 'side') paintSideAssemblyPixels(raster, part.side, scale, gx + (depth - 1) * scale, gy, paint, true);
-          else {
-            paintSideAssemblyPixels(raster, -1, scale, gx + (depth - 1) * scale, gy, paint, true);
-            paintSideAssemblyPixels(raster, 1, scale, gx + 3 * depth * scale, gy, paint, true);
-          }
+          if (part.kind === 'side') {
+            const source = sideAssemblySources()[part.sourceIndex];
+            paintSideAssemblyPixels(raster, part.side, scale, gx + (depth - 1) * scale, gy, paint, source);
+          } else paintSideAssemblyGrid(raster, gx, gy, scale, paint);
         } else if (part.kind === 'center' || part.kind === 'four') {
           if (!frame) continue;
           const target = waveCompositionCanvas ??= document.createElement('canvas');
@@ -10208,6 +10291,7 @@
   function invalidateWavePaint(context, index) {
     const block = context?.blocks[index];
     if (!block) return;
+    waveColumnTops.delete(block.source);
     block.areaPainter = null;
     patternMarks = patternPainter = statisticsState = null;
     holeCountPainter?.clear();
@@ -15309,7 +15393,7 @@
           if (selectedAssembly === "center") redraw();
         });
       }
-      for (const copy of [assemblyLeftCanvas, assemblyCanvas]) {
+      for (const copy of [assemblyLeftCanvas, assemblyCanvas, ...assemblyExtraCanvases].filter(Boolean)) {
         bindViewport(copy, view, projectedBounds, fit, {fieldCopy:true});
         copy.addEventListener("dblclick", event => {
           event.preventDefault();
@@ -15402,6 +15486,12 @@
     const canvasLabel = canvas.getAttribute("aria-label");
     const frameSliderLabel = frameSlider.getAttribute("aria-label");
     const plainZoomTitle = plainZoomButton.title;
+    waveUnfoldButton?.addEventListener("click", () => {
+      showWaveUnfold = !showWaveUnfold;
+      waveUnfoldButton.setAttribute("aria-pressed", String(showWaveUnfold));
+      save();
+      redraw();
+    });
     byId("romb-wave-phase-factor").querySelector("select").addEventListener("change", event => {
       samplePhaseFactor = Number(event.target.value);
       phasePage.value = "1";
@@ -15433,6 +15523,7 @@
       setActive(active) {
         if (active && !returnCamera) returnCamera = {x:view.x, y:view.y, scale:view.scale, scroll:window.scrollY};
         root.toggleAttribute("data-romb-wave", active);
+        if (waveUnfoldButton) waveUnfoldButton.hidden = !active;
         if (frameDifferenceButton) frameDifferenceButton.disabled = !!selectedAssembly;
         canvas.setAttribute("aria-label", active ? "Битовое поле Аниматрицы" : canvasLabel);
         frameSlider.setAttribute("aria-label", active ? "Проход Аниматрицы" : frameSliderLabel);

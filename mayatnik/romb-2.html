@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.401</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.402</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -56,7 +56,7 @@
   <script defer src="mayatnik-rhomb-animatrix.js?v=007"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=401"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=402"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -86,7 +86,7 @@
     .romb-draft-two .romb-zen-watermark,
     html:not(.romb-draft-two) #romb-wave-controls,
     :is(#romb-reflected-lower-inverse, #romb-middle-row-duplicate, #romb-middle-row-solid)[hidden],
-    #romb-wave-close[hidden], #romb-wave-share[hidden], #romb-wave-status[hidden] { display:none; }
+    #romb-wave-close[hidden], #romb-wave-share[hidden], #romb-wave-status[hidden], #romb-wave-unfold[hidden] { display:none; }
     #romb-wave-controls { display:grid; gap:2px; }
     #romb-wave-source-controls, #romb-wave-sources { display:grid; gap:2px; }
     .romb-wave-source-row { display:grid!important; grid-template-columns:24px 20px minmax(0,1fr) 20px; gap:0; padding:0!important; }
@@ -1162,6 +1162,10 @@
       display: flex; flex-direction: column; gap: 4px;
       pointer-events: none;
     }
+    .romb-draft-two .romb-view-modes {
+      --romb-rail-recess: calc(var(--romb-mode-size) / 4);
+      right:calc(env(safe-area-inset-right, 0px) - var(--romb-rail-recess));
+    }
     #romb-zoom-readout {
       position:absolute; right:0; bottom:calc(100% + 4px); min-width:var(--romb-mode-size);
       box-sizing:border-box; padding:2px 4px; background:#000; color:#83e78f;
@@ -1169,6 +1173,7 @@
       white-space:nowrap; pointer-events:none; user-select:none;
     }
     #romb-zoom-readout[data-reduced="true"] { top:calc(100% + 4px); bottom:auto; color:#ff7272; }
+    .romb-draft-two #romb-zoom-readout { right:var(--romb-rail-recess); }
     .romb-view-frame-defs { position:absolute; width:0; height:0; }
     .romb-view-mode {
       position: relative; isolation: isolate;
@@ -1439,7 +1444,7 @@
     .romb-side-phases[data-assembly] #romb-assembly-field { grid-column: -2; }
     #rhomb-pendulum #romb-board[data-assembly-stack] {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto var(--romb-assembly-divider) auto var(--romb-assembly-divider) auto auto;
+      grid-template-rows: auto var(--romb-assembly-divider) auto var(--romb-assembly-divider) auto auto auto;
       align-content:start;
     }
     #rhomb-pendulum:not(.romb-zen) #romb-board[data-assembly-stack] { min-height:0; height:auto; }
@@ -1448,6 +1453,12 @@
     #romb-board[data-assembly-stack] #romb-assembly-left { grid-area: 3 / 1; }
     #romb-board[data-assembly-stack] #romb-assembly-divider { grid-area: 4 / 1; }
     #romb-board[data-assembly-stack] #romb-assembly-field { grid-area: 5 / 1; }
+    #romb-board[data-assembly-stack] #romb-assembly-extra:not([hidden]) {
+      grid-area:6 / 1; display:grid;
+      grid-template-rows:var(--romb-assembly-divider) auto var(--romb-assembly-divider) auto;
+      min-width:0;
+    }
+    #romb-board[data-assembly-stack] #romb-comparison { grid-row:7; }
     #romb-board[data-assembly-stack] .romb-assembly-divider {
       background: linear-gradient(to bottom, #fff 0 var(--romb-assembly-pixel), #000 var(--romb-assembly-pixel) 100%);
     }
@@ -2503,6 +2514,10 @@
     :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) button:is(.gz-hx,.gz-half)[data-pointer-off][aria-pressed="false"]:not(:focus-visible):is(:hover,:active)::before {
       inset:1px!important;
     }
+    .romb-strobe-standard :is(.gz-pair, button[aria-pressed="false"]) { --line:#526370; }
+    .romb-strobe-standard button:is(.gz-hx,.gz-half)[aria-pressed="false"] {
+      --c:#a8bac9; --cyan:var(--c);
+    }
   </style>
 </head>
 <body>
@@ -2523,7 +2538,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=254">Инструкция</a>
+      <a href="romb-instruction.html?v=255">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -2538,7 +2553,7 @@
     </header>
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
-        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.401</small></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.402</small></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -2943,6 +2958,9 @@
           <button type="button" class="gz-hx" id="romb-wave-share" title="Скопировать и скачать ссылку на кадр источника, режим и текущий проход Аниматрицы" aria-label="Ссылка на текущую Аниматрицу" hidden><span class="gz-ic" aria-hidden="true">↗</span><span class="gz-nm">Ссылка</span></button>
           <input type="url" class="romb-share-url" id="romb-wave-share-url" aria-label="Ссылка на текущую Аниматрицу" readonly hidden>
           <button type="button" class="gz-hx" id="romb-wave-close" title="Вернуться к исходному кадру Ромбового Маятника" aria-label="Вернуться к исходному кадру Ромбового Маятника" hidden><span class="gz-nm">К маятнику</span></button>
+          <button type="button" class="gz-hx" id="romb-wave-unfold" aria-pressed="true" aria-controls="romb-field"
+            aria-label="Развёртка столбцов по верхнему краю"
+            title="Показать развёртку под каждым блоком. Верхние биты столбцов выравниваются в одну строку." hidden><span class="gz-nm">Развёртка</span></button>
           <p class="progress" id="romb-wave-status" hidden></p>
         </div>
       </div>
@@ -3505,8 +3523,8 @@
           title="Показывать и записывать только результат выбранной сборки" aria-label="Только сборка">
           <span class="gz-nm">Только сборка</span>
         </button>
-        <button type="button" class="gz-hx" id="romb-assembly-sides" aria-pressed="false" aria-controls="romb-assembly-left romb-assembly-field"
-          aria-label="Сборка 1 — СтороныЧерёд" data-assembly-help="На нечётных шагах достроить по одному ромбу из левой и правой половин. На чётных шагах поля достройки пусты.">
+        <button type="button" class="gz-hx" id="romb-assembly-sides" aria-pressed="false" aria-controls="romb-assembly-left romb-assembly-field romb-assembly-extra"
+          aria-label="Сборка 1 — СтороныЧерёд" data-assembly-help="На нечётных шагах достроить из каждого исходного ромба две зеркальные фигуры, по одной из каждой половины. На чётных шагах поля достройки пусты.">
           <span class="gz-nm">СтороныЧерёд</span>
         </button>
         <button type="button" class="gz-hx" id="romb-assembly-side-column" aria-pressed="true" hidden
@@ -3811,6 +3829,16 @@
       <div class="romb-assembly-divider" id="romb-assembly-divider" aria-hidden="true" hidden></div>
       <div class="romb-assembly-field" id="romb-assembly-field" hidden>
         <canvas id="romb-assembly-canvas" tabindex="0" role="img" aria-label="Поле сборки" aria-describedby="romb-zoom-help"></canvas>
+      </div>
+      <div id="romb-assembly-extra" role="group" aria-label="Достройки из второго исходного ромба" hidden>
+        <div class="romb-assembly-divider" aria-hidden="true"></div>
+        <div class="romb-assembly-field">
+          <canvas id="romb-assembly-extra-left" tabindex="0" role="img" aria-label="Ромб из левой половины второго источника" aria-describedby="romb-zoom-help"></canvas>
+        </div>
+        <div class="romb-assembly-divider" aria-hidden="true"></div>
+        <div class="romb-assembly-field">
+          <canvas id="romb-assembly-extra-right" tabindex="0" role="img" aria-label="Ромб из правой половины второго источника" aria-describedby="romb-zoom-help"></canvas>
+        </div>
       </div>
       <div class="romb-comparison" id="romb-comparison" tabindex="0" aria-label="Фазы в натуральном размере. Прокрутка перемещает сетку, Ctrl с колесом меняет шаг выборки." hidden>
         <details class="romb-samples romb-disclosure" id="romb-average-panel">
