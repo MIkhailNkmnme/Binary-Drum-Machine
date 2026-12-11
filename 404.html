@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Zerkalius media redirect v0.001 -->
+<!-- Zerkalius media redirect v0.002 -->
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -20,9 +20,11 @@
     const mapping = await response.json();
     const path = decodeURIComponent(location.pathname);
     const destination = Object.hasOwn(mapping, path) ? new URL(mapping[path]) : null;
-    if (!destination || destination.protocol !== 'https:' || destination.host !== 'media.1001100.online') throw new Error('Unknown path');
+    const pinnedScore = /^https:\/\/raw\.githubusercontent\.com\/MIkhailNkmnme\/Binary-Drum-Machine\/[0-9a-f]{40}(\/tools\/youtube\/fractal(?:-rhombs)?-9128-2026-12-05\/score-features\.json)$/.exec(destination?.href);
+    if (!destination || destination.protocol !== 'https:' ||
+        (destination.host !== 'media.1001100.online' && pinnedScore?.[1] !== path)) throw new Error('Unknown path');
     destination.hash = location.hash;
-    title.textContent = 'Материал переехал в медиахранилище';
+    title.textContent = pinnedScore ? 'Открываем исходный файл в GitHub' : 'Материал переехал в медиахранилище';
     message.textContent = '';
     const link = document.createElement('a');
     link.href = destination.href;

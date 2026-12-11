@@ -1,0 +1,157 @@
+name: Маятник · кадр 13 UHD и две сетки 288 4K
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/romb-preset-13-4k.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: romb-preset-13-4k-20261211
+  cancel-in-progress: true
+
+env:
+  TAG: romb-scenes-13-288-4k-20261211
+  NATIVE_REVISION: f05c68c654f48cad4b72cc6304466188d5a8c131
+  RUNTIME: tools/youtube/romb-montage-sierpinski-2026-12-07
+
+jobs:
+  render:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - edition: '13'
+            frame: 13
+            asset: romb-1024-frame-13-4k.mp4
+            width: 3840
+            height: 2160
+          - edition: '288'
+            frame: 288
+            asset: romb-512-frame-288-grid-4k.mp4
+            width: 4096
+            height: 4096
+          - edition: '288-top'
+            frame: 288
+            asset: romb-512-frame-288-grid-top-4k.mp4
+            width: 4096
+            height: 4096
+    env:
+      EDITION: ${{ matrix.edition }}
+      ASSET: ${{ matrix.asset }}
+      WIDTH: ${{ matrix.width }}
+      HEIGHT: ${{ matrix.height }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/mayatnik-journal/presets-799-13-4k/*.cjs
+            /tools/mayatnik-journal/presets-799-13-4k/scene-${{ matrix.frame }}.json
+            /mayatnik/mayatnik-rhomb-corner-phases.js
+            /tools/youtube/romb-montage-sierpinski-2026-12-07/package.json
+            /tools/youtube/romb-montage-sierpinski-2026-12-07/package-lock.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.14.0'
+      - name: Подготовить нативный рендерер и FFmpeg
+        run: |
+          git fetch --depth=1 --filter=blob:none origin "$NATIVE_REVISION"
+          npm ci --prefix "$RUNTIME"
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Записать 1024 кадра выбранной сцены
+        run: |
+          node tools/mayatnik-journal/presets-799-13-4k/render.cjs out "$RUNTIME" "$EDITION"
+          test -s out/render.json
+          ffprobe -v error -count_packets -show_streams -of json "out/$ASSET" |
+            jq -e --argjson width "$WIDTH" --argjson height "$HEIGHT" '
+            (.streams | length == 1) and
+            (.streams[0] | .codec_type == "video" and .width == $width and .height == $height and
+             (.nb_frames | tonumber) == 1024 and (.nb_read_packets | tonumber) == 1024)'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: romb-preset-${{ matrix.edition }}-4k
+          path: |
+            out/${{ env.ASSET }}
+            out/render.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  publish:
+    needs: render
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: romb-preset-*-4k
+          path: builds
+          merge-multiple: false
+      - name: Сверить три видео с отдельными отчётами
+        run: |
+          mkdir movies
+          for edition in 13 288 288-top; do
+            case "$edition" in
+              13) frame=13; layout=corners; asset=romb-1024-frame-13-4k.mp4 ;;
+              288) frame=288; layout=grid-mirror-bottom; asset=romb-512-frame-288-grid-4k.mp4 ;;
+              288-top) frame=288; layout=grid-mirror-bottom-first; asset=romb-512-frame-288-grid-top-4k.mp4 ;;
+            esac
+            dir="builds/romb-preset-$edition-4k"
+            jq -e --arg name "$asset" --arg revision "$NATIVE_REVISION" --arg layout "$layout" --argjson frame "$frame" '
+              .video == $name and .start == $frame and .end == $frame + 1023 and .frames == 1024 and
+              .revision == $revision and .layout == $layout and .fps == "200/23" and .audio == false and
+              (if $frame == 288 then
+                .width == 512 and .height == 512 and
+                .integerScale == 8 and .left == 0 and .top == 0 and .videoWidth == 4096 and .videoHeight == 4096
+              else
+                .width == 1023 and .height == 1023 and
+                .integerScale == 2 and .left == 897 and .top == 57 and .videoWidth == 3840 and .videoHeight == 2160
+              end)' "$dir/render.json" >/dev/null
+            hash=$(jq -er '.videoSha256' "$dir/render.json")
+            echo "$hash  $asset" >> digests
+            mv "$dir/$asset" movies/
+          done
+          (cd movies && sha256sum --check ../digests)
+      - name: Опубликовать три MP4 в GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          title='Маятник · кадр 13 UHD и две сетки 288 в квадратном 4K'
+          printf '%s\n\n' 'Сцена N1024 начинается с кадра 13 и показывает поле с четырьмя угловыми выборками в 3840×2160. Два ролика N512 начинаются с кадра 288. В обоих четыре фазы заполняют квадрат 4096×4096. Фазы 3 и 4 отражены по вертикали в своих столбцах. В первой версии они занимают нижний ряд, во второй перенесены наверх. В каждом немом видео 1024 последовательных кадра по 115 мс.' > notes.md
+          printf 'Ревизия движка — %s. Ревизия рецепта — %s.\n\nSHA-256\n\n' "$NATIVE_REVISION" "$GITHUB_SHA" >> notes.md
+          sed 's/^/    /' digests >> notes.md
+          if gh release view "$TAG" --json isDraft,assets > release.json; then
+            jq -e 'all(.assets[];
+              .name == "romb-1024-frame-13-4k.mp4" or .name == "romb-512-frame-288-grid-4k.mp4" or
+              .name == "romb-512-frame-288-grid-top-4k.mp4")' release.json >/dev/null
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --draft --title "$title" --notes-file notes.md
+            gh release view "$TAG" --json isDraft,assets > release.json
+          fi
+          for file in movies/*.mp4; do
+            if jq -e '.isDraft' release.json >/dev/null; then
+              gh release upload "$TAG" "$file" --clobber
+            elif ! jq -e --arg name "$(basename "$file")" 'any(.assets[]; .name == $name)' release.json >/dev/null; then
+              gh release upload "$TAG" "$file"
+            fi
+          done
+          gh release download "$TAG" --pattern '*.mp4' --dir received
+          (cd received && sha256sum --check ../digests)
+          gh release edit "$TAG" --draft=false --title "$title" --notes-file notes.md
+          gh release view "$TAG" --json isDraft,assets | jq -e '
+            .isDraft == false and
+            ([.assets[] | select(.size > 0) | .name] | sort) ==
+            ["romb-1024-frame-13-4k.mp4", "romb-512-frame-288-grid-4k.mp4", "romb-512-frame-288-grid-top-4k.mp4"]'

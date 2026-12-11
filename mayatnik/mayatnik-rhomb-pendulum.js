@@ -147,6 +147,7 @@
   let halfPhaseLayout = "column", freePhaseBlend = "xor", freeHalfPhases;
   let phaseCycleEnabled = false, phaseOrder = [0, 1, 2, 3], subframe = 0;
   let bookControls, bookEnabled = false, bookOffset = 0, beforeBookView = null;
+  let scrollToBook = false;
   let phaseSwapSlot = null, cycleTile, sequenceJustEnabled = false;
   let halfPhaseFocus = null, scrollToHalfPhases = false, halfPhaseRulerSpace = 0, halfPhaseRulerLimit = Infinity;
   let showRhombCopies = false;
@@ -396,7 +397,7 @@
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false, bounceAtContact: false, bounceInsideAtContact: false,
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, colorHoleCounts: false, fillHoles: false, fillBetween: false, fillBetweenFour: false, fillBetweenVertical: true, fillBetweenHorizontal: true, showFrameInfo: false,
     patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, apexPaint: false, apexPaintPrevious: false,
-    searchAxes: false, cornerPhases: false, cornerGrid: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
+    searchAxes: false, cornerPhases: false, cornerGrid: false, cornerGridMirrorBottom: false, cornerGridBottomFirst: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: true,
     lowerPairXor: pairwiseLowerByDefault, lowerLeftTurn: false, reflectedLowerInverse: false, middleRowMode: "single",
     zeroBottomTip: false, alternateXor: false, buildMode: "xor",
@@ -902,6 +903,8 @@
     if (areaFillPalette && Object.hasOwn(window.MayatnikRhombAreaFill?.palettes ?? {}, saved.areaFillPalette ?? "")) areaFillPalette.value = saved.areaFillPalette;
     updateSpeed();
     for (const key of Object.keys(options)) if (typeof saved[key] === "boolean") options[key] = saved[key];
+    options.cornerGridMirrorBottom = options.cornerGrid && !options.cornerRhombs && saved.cornerGridMirrorBottom === true;
+    options.cornerGridBottomFirst = options.cornerGridMirrorBottom && saved.cornerGridBottomFirst === true;
     options.apexPaintPrevious = options.apexPaint && saved.apexPaintPrevious === true;
     options.colorHoleCounts = saved.colorHoleCounts === true;
     showFrameDifference = mainTab && saved.showFrameDifference === true;
@@ -1208,7 +1211,8 @@
             .map(key => [[0, settings[key] === true]]);
           const scene = validateSharedScene({version:2, settings, frame:source.frame ?? 0,
             lap:source.lap ?? 0, routes, phase:source.phase,
-            ...(source.animatrix ? {animatrix:source.animatrix} : {})});
+            ...(source.animatrix ? {animatrix:source.animatrix} : {}),
+            ...(preset.restoreView ? {cameras:source.cameras, scrollTop:source.scrollTop} : {})});
           stop();
           resumeHubScene = false;
           if (recording) recording.cancelled = true;
@@ -3662,7 +3666,7 @@
 
   function projectedBounds() {
     if (frameSequenceActive() && field) {
-      if (bookEnabled) return window.MayatnikRhombBook.bounds(field, bookControls.overhead);
+      if (bookEnabled) return window.MayatnikRhombBook.bounds(field, bookControls.projection);
       const width = Math.ceil(field.W / 2), height = Math.ceil(field.H / 2);
       const cx = field.W / 2 - fieldColumns().origin, cy = field.H / 2 - fieldRowOrigin();
       const center = projectBox(cx, cx, cy, options.square, cy);
@@ -4040,20 +4044,23 @@
     return bookEnabled ? bookControls.lastSlot : 3;
   }
 
+  function bookHoldsFrame() {
+    return bookEnabled && bookControls.holdFrame && frameSequenceActive();
+  }
+
   function bookTurn() {
     return (frame + (cycle?.lap ?? 0) * (cycle?.period ?? 0) + bookOffset) % 4;
   }
 
   function fitBook() {
-    const bounds = projectedBounds(), ratio = devicePixelRatio || 1;
-    const availableWidth = fieldStage.clientWidth || innerWidth;
-    fit(Math.min(1, 0.94 * ratio * Math.min(availableWidth / (bounds.right - bounds.left),
-      innerHeight / (bounds.bottom - bounds.top))));
+    fit(null);
+    view.x = view.y = 0;
   }
 
   function leaveBook() {
     if (!bookEnabled) return;
     bookEnabled = false;
+    scrollToBook = false;
     subframe = 0;
     if (beforeBookView) Object.assign(view, beforeBookView);
     else fit(1);
@@ -4095,7 +4102,7 @@
     const end = lastSubframe();
     const next = subframe + direction;
     if (next >= 0 && next <= end) subframe = next;
-    else if (!canAdvanceFrames()) {
+    else if (bookHoldsFrame() || !canAdvanceFrames()) {
       subframe = direction > 0 ? 0 : end;
       if (bookEnabled) bookOffset = (bookOffset + direction + 4) % 4;
     }
@@ -4126,6 +4133,10 @@
 
   function fittedPixelScale(rect, camera, bounds) {
     const dpr = devicePixelRatio || 1;
+    if (camera === view && bookEnabled && frameSequenceActive()) {
+      return window.MayatnikRhombBook.fitViewport(field, bookControls.projection,
+        Math.max(1, Math.round(rect.width * dpr)), Math.max(1, Math.round(rect.height * dpr))).scale;
+    }
     const across = Math.round(rect.width * dpr) / (bounds.right - bounds.left);
     const page = camera === view && pageField();
     const available = page && !camera.gifCrop.enabled && !isolatedAssembly() && selectedAssembly !== "four" ? across
@@ -5168,7 +5179,7 @@
     const difference = screenDifference?.field === field ? screenDifference : null;
     const colors = sampleFieldColors(marks, difference);
     window.MayatnikRhombBook.draw(context, {field, viewport, angles:bookControls.angles(subframe, bookTurn()),
-      overhead:bookControls.overhead, xor:bookControls.xor, palette:colors.palette,
+      projection:bookControls.projection, xor:bookControls.xor, palette:colors.palette,
       colorAt(index) {
         return colors.ink(Math.floor(index / field.W), index % field.W, field.val[index],
           difference ? 0 : colors.highlight(index));
@@ -5398,7 +5409,8 @@
   });
 
   function layoutFieldHeight(bounds, selectedScale) {
-    const fullHeight = pageField() && !fixedVideoFormat() && !fieldBoard.classList.contains("romb-phases-only");
+    const fullHeight = pageField() && !fixedVideoFormat() && !(bookEnabled && frameSequenceActive()) &&
+      !fieldBoard.classList.contains("romb-phases-only");
     const wave = fieldWave?.values;
     const rhombStudy = fullHeight && !wave && liveRhombStudy();
     const cornersStudy = fullHeight && !wave && liveCornersDownStudy(selectedScale);
@@ -7027,7 +7039,7 @@
       restoreSharedView(shared);
       pendingSharedView = null;
     }
-    const selectedScale = samplePhaseFactor && canCompareScale() ? 1 / samplePhaseFactor : selectedFieldScale(bounds);
+    let selectedScale = samplePhaseFactor && canCompareScale() ? 1 / samplePhaseFactor : selectedFieldScale(bounds);
     const compare = selectedScale < 1 && canCompareScale();
     const halfPhases = halfPhaseMode();
     const aroundAssembly = false;
@@ -7081,6 +7093,14 @@
     }
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
+    const bookCamera = bookEnabled && cycling;
+    if (bookCamera && view.scale === null) selectedScale = fittedPixelScale(rect, view, bounds);
+    if (bookCamera && scrollToBook) {
+      scrollToBook = false;
+      if (!zen && (rect.top < -1 || rect.bottom > innerHeight + 1)) {
+        canvas.scrollIntoView({block:"center", inline:"nearest", behavior:"instant"});
+      }
+    }
     renderRhombs = four ? [] : sourceRhombs();
     const viewWidth = bounds.right - bounds.left;
     const viewHeight = bounds.bottom - bounds.top;
@@ -7088,7 +7108,10 @@
     const cssScale = scale / ratio;
     if (!fixedVideoFormat()) {
       view.x = bounds.left + boundCenter(view.x - bounds.left, viewWidth, rect.width / cssScale);
-      if (assembly === "sides") {
+      if (bookCamera) {
+        // This viewport has its own centred origin, independent of page scrolling.
+        view.y = bounds.top + boundCenter(view.y - bounds.top, viewHeight, rect.height / cssScale);
+      } else if (assembly === "sides") {
         // This canvas contains the whole bounds height, without viewport centering or scroll padding.
         view.y = (bounds.top + bounds.bottom) / 2;
       } else {
@@ -8567,11 +8590,12 @@
     const native=scale===1 && Number.isInteger(x) && Number.isInteger(y);
     const single=options.cornerRhombs && singleCornerRhomb();
     const wholeSingle=single && geometry.wholeSingle;
-    const wholeField=wholeSingle || geometry.wholePair || geometry.cornersStudy;
+    const mirrorGrid=options.cornerGrid && options.cornerGridMirrorBottom;
+    const wholeField=mirrorGrid || wholeSingle || geometry.wholePair || geometry.cornersStudy;
     const mixed = rhombBlendActive();
     const inputBits = mixed ? paintBitPlanes.get(source) ?? paintBitPlanes.get(output) : null;
     const inputRanks = mixed ? paintPriorities.get(source) ?? paintPriorities.get(output) : null;
-    if(native && options.cornerGrid && !options.cornerRhombs) {
+    if(native && options.cornerGrid && !options.cornerRhombs && !mirrorGrid) {
       return window.MayatnikRhombCornerPhases.compose(output,width,height,source,width,height,-x,-y,true);
     }
     // Join the triangles themselves, without copying viewport letterboxing into
@@ -8580,7 +8604,7 @@
     const left=wholeField ? fieldBounds.left : Math.max(Math.floor(bounds.left),Math.floor(fieldBounds.left),Math.floor(-x/scale));
     const top=wholeField ? fieldBounds.top : Math.max(Math.floor(bounds.top),Math.floor(fieldBounds.top),Math.floor(-y/scale));
     const right=wholeField ? fieldBounds.right : Math.min(Math.ceil(bounds.right),Math.ceil(fieldBounds.right),Math.ceil((width-x)/scale));
-    const bottom=wholeField ? depth : Math.min(Math.ceil(bounds.bottom),single ? depth : Math.ceil(fieldBounds.bottom),Math.ceil((height-y)/scale));
+    const bottom=mirrorGrid ? fieldBounds.bottom : wholeField ? depth : Math.min(Math.ceil(bounds.bottom),single ? depth : Math.ceil(fieldBounds.bottom),Math.ceil((height-y)/scale));
     const sw=right-left,sh=bottom-top;
     if(sw<2 || sh<2) return [];
     if(!cornerSourceImage || cornerSourceImage.width!==sw || cornerSourceImage.height!==sh) {
@@ -8622,7 +8646,8 @@
       paintOnly:onlyPatternCells() || (showContourFill && contourFillOnly),
       invertRows:alternateRowColors || (fractalActive() && alternateFractalTiers)
     } : null;
-    const layout=geometry.cornersStudy ? "corners-down-study" :
+    const gridLayout=options.cornerGridBottomFirst ? "grid-mirror-bottom-first" : "grid-mirror-bottom";
+    const layout=mirrorGrid ? gridLayout : geometry.cornersStudy ? "corners-down-study" :
       wholeSingle ? "rhomb-study" : single ? "single-rhomb" : options.cornerRhombs ? "rhombs" : options.cornerGrid;
     let reflected = null;
     if (geometry.mirrorRhombCrop) {
@@ -10870,7 +10895,7 @@
   function validateFrameSettings(settings) {
     // Validate old buffers against their saved geometry before replaying them.
     if (settings) settings = {bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false,
-      lowerLeftTurn: false, reflectedLowerInverse: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, fillBetweenVertical:true, fillBetweenHorizontal:true, colorHoleCounts:false, ...settings};
+      lowerLeftTurn: false, reflectedLowerInverse: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerGridMirrorBottom:false, cornerGridBottomFirst:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, fillBetweenVertical:true, fillBetweenHorizontal:true, colorHoleCounts:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !(settings.widthSubtractOne === undefined || typeof settings.widthSubtractOne === "boolean") ||
@@ -12075,7 +12100,7 @@
       play.setAttribute("aria-label", moving ? "Пауза" : "Пуск");
       play.title = moving ? "Пауза" : "Пуск";
     }
-    const noMotion = !canAdvanceFrames();
+    const noMotion = bookHoldsFrame() || !canAdvanceFrames();
     const resizing = !!fieldResize;
     if (widthMinusOneButton) widthMinusOneButton.disabled = resizing;
     const loopButton = byId("romb-adjacent-loop");
@@ -12224,7 +12249,7 @@
         step();
       } else if (frameSequenceActive() && stepWithinFrame(1)) {
         nextBatchAt = now + delay;
-        if (subframe === lastSubframe() && frame === maxFrame && canAdvanceFrames() && !adjacentLoop) stop();
+        if (subframe === lastSubframe() && frame === maxFrame && !bookHoldsFrame() && canAdvanceFrames() && !adjacentLoop) stop();
       } else if (adjacentLoop) {
         const target = adjacentLoop.next;
         adjacentLoop.next = target === adjacentLoop.lower ? adjacentLoop.lower + 1 : adjacentLoop.lower;
@@ -13457,7 +13482,7 @@
     if (hubFour) return toggleHubPlayback(playDirection);
     if (!canAdvanceFrames() && !frameSequenceActive()) return;
     if (frame === maxFrame && !playing && !pending && !queuedSearchStep &&
-        !(frameSequenceActive() && (subframe < lastSubframe() || !canAdvanceFrames()))) return;
+        !(frameSequenceActive() && (subframe < lastSubframe() || bookHoldsFrame() || !canAdvanceFrames()))) return;
     if (playing && pending && !adjacentLoop) {
       // Finish the current group of passes before presenting the paused frame.
       setPlaying(false);
@@ -13578,6 +13603,11 @@
   });
   if (separateHalfPhases && bookPanel && window.MayatnikRhombBook && window.MayatnikRhombBookControls) {
     bookControls = window.MayatnikRhombBookControls.create(bookPanel, change => {
+      if (change === "transport" && bookHoldsFrame() && (pending || queuedSearchStep || adjacentLoop)) {
+        const moving = playing;
+        stop();
+        if (moving) beginPlayback(1);
+      }
       if (change === "geometry" && frameSequenceActive() && bookEnabled) fitBook();
       if (change === "motion") {
         subframe = Math.min(subframe, lastSubframe());
@@ -13599,10 +13629,9 @@
         bookEnabled = true;
         sequenceJustEnabled = true;
         scrollToHalfPhases = false;
+        scrollToBook = true;
         fitBook();
         nextBatchAt = performance.now() + delay;
-        const rect = canvas.getBoundingClientRect();
-        if (!zen && (rect.bottom <= 0 || rect.top >= innerHeight)) canvas.scrollIntoView({block:"center", inline:"nearest"});
       }
       sequenceSearch?.syncTarget();
       syncEdgeButtons();
@@ -14410,6 +14439,8 @@
       options.cornerTipsDown && fixedTriangleCornerPhases() ? "corners-down" : "corners";
     options.cornerPhases=!options.cornerPhases || selected!==kind;
     options.cornerGrid=kind==="grid";
+    options.cornerGridMirrorBottom=false;
+    options.cornerGridBottomFirst=false;
     options.cornerRhombs=kind==="rhombs";
     options.cornerTipsDown=kind==="corners-down";
     syncEdgeButtons();save();redraw();
@@ -14422,7 +14453,7 @@
       options.cornerPhases=false;
       options.cornerRhombs=false;
     }
-    else { options.cornerPhases=true; options.cornerGrid=false; options.cornerRhombs=true; options.cornerTipsDown=false; options.cornerRhombBlend=mode; }
+    else { options.cornerPhases=true; options.cornerGrid=false; options.cornerGridMirrorBottom=false; options.cornerGridBottomFirst=false; options.cornerRhombs=true; options.cornerTipsDown=false; options.cornerRhombBlend=mode; }
     syncEdgeButtons();save();redraw();
   }
   phaseRhombsButton?.addEventListener("click",()=>selectRhombBlend("off"));

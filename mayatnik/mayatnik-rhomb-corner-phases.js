@@ -1,4 +1,4 @@
-/* Four parity phases of a native raster; native pixels or integer enlargement, no averaging. v0.012 */
+/* Four parity phases of a native raster; nearest sampling, no averaging. v0.013 */
 (() => {
   "use strict";
   let studyRaster, cornersDownRaster;
@@ -34,6 +34,11 @@
 
   function compose(output, width, height, source, sourceWidth, sourceHeight, originX=0, originY=0, grid=false, blend=null, reflected=null) {
     if (sourceWidth<2 || sourceHeight<2) return [];
+    if (grid === "grid-mirror-bottom" || grid === "grid-mirror-bottom-first") {
+      if (output.buffer === source.buffer) source = source.slice();
+      return composeMirroredGrid(output, width, height, source, sourceWidth, sourceHeight, originX, originY,
+        grid === "grid-mirror-bottom-first");
+    }
     if (grid==="rhomb-study") {
       if (width<1 || height<2) return [];
       return composeRhombStudy(output,width,height,source,sourceWidth,sourceHeight,originX,originY);
@@ -74,6 +79,36 @@
     }
     return grid ? [{x:0,y:0,width,height}] : rectangles;
   }
+
+  function composeMirroredGrid(output, width, height, source, sourceWidth, sourceHeight, originX, originY, bottomFirst) {
+    const tileWidth = Math.ceil(sourceWidth / 2), tileHeight = Math.ceil(sourceHeight / 2);
+    const gridWidth = Math.min(width, Math.max(1, Math.round(height * tileWidth / tileHeight)));
+    const gridHeight = Math.min(height, Math.max(1, Math.round(width * tileHeight / tileWidth)));
+    const left = Math.floor((width - gridWidth) / 2), top = Math.floor((height - gridHeight) / 2);
+    const middleX = Math.ceil(gridWidth / 2), middleY = Math.ceil(gridHeight / 2);
+    if (gridWidth !== width || gridHeight !== height) output.fill(0);
+    // Both rows share the exact same source column for every output column.
+    // With an odd source extent, repeat only the last sample of the shorter parity.
+    const columns = new Int32Array(gridWidth);
+    for (let x = 0; x < gridWidth; x++) {
+      const right = x >= middleX, dx = (Number(right) - originX) & 1;
+      const local = right ? x - middleX : x, span = right ? gridWidth - middleX : middleX;
+      const sample = Math.floor((local + .5) * tileWidth / span);
+      columns[x] = dx + 2 * Math.min(sample, Math.floor((sourceWidth - 1 - dx) / 2));
+    }
+    for (let y = 0; y < gridHeight; y++) {
+      const bottom = y >= middleY, dy = (Number(bottom) - originY) & 1;
+      const local = bottom ? gridHeight - 1 - y : y, span = bottom ? gridHeight - middleY : middleY;
+      const sample = Math.floor((local + .5) * tileHeight / span);
+      const sy = dy + 2 * Math.min(sample, Math.floor((sourceHeight - 1 - dy) / 2));
+      // Move complete sampled rows without changing their orientation, even when their heights differ.
+      const outputY = bottomFirst ? (y + gridHeight - middleY) % gridHeight : y;
+      const row = sy * sourceWidth, dest = (top + outputY) * width + left;
+      for (let x = 0; x < gridWidth; x++) output[dest + x] = source[row + columns[x]];
+    }
+    return [{x:left, y:top, width:gridWidth, height:gridHeight}];
+  }
+
   function composeRhombs(output,width,height,source,sourceWidth,sourceHeight,originX,originY,blend,single,reflected) {
     const background=single ? 0 : 0xff16110e;
     output.fill(background);

@@ -1,0 +1,158 @@
+{
+  "id": "corner-phases-512-288",
+  "file": "corner-phases-512-288.png",
+  "size": {
+    "width": 128,
+    "height": 128
+  },
+  "phase": {
+    "factor": 5,
+    "dx": 4,
+    "dy": 3,
+    "width": 102,
+    "height": 102,
+    "pixelScale": 1,
+    "originalSampleSize": {
+      "width": 102,
+      "height": 102
+    },
+    "emptyBorderCrop": {
+      "left": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 0
+    },
+    "firstSourcePixel": {
+      "x": 4,
+      "y": 3
+    },
+    "padding": {
+      "left": 13,
+      "top": 13,
+      "right": 13,
+      "bottom": 13
+    }
+  },
+  "axis": [
+    "vertical",
+    "horizontal"
+  ],
+  "frame": 288,
+  "openingFrame": 288,
+  "source": {
+    "id": "corner-phases-512-288",
+    "width": 512,
+    "height": 512,
+    "bounds": {
+      "left": 0,
+      "top": 0,
+      "right": 512,
+      "bottom": 512
+    },
+    "fieldWidth": 511,
+    "fieldHeight": 511,
+    "frame": 288,
+    "openingFrame": 288,
+    "representativeReason": "saved opening frame",
+    "engineRevision": "f05c68c654f48cad4b72cc6304466188d5a8c131",
+    "engineSha256": "289c0bf7ac0addfe6e2eb2c8b1094739116fbae7f56cfafa0e7e41a1a4f605c2",
+    "nativeRenderer": "tools/mayatnik-journal/presets-799-13-4k/native.cjs",
+    "nativeSha256": "cc535e51c0fdcac2411623de1f4305fdfb9a248ff1e3112ae335450e0aefd656",
+    "cornerCompositor": "mayatnik/mayatnik-rhomb-corner-phases.js",
+    "cornerCompositorSha256": "fc7b4615048b686629519dac602c6a28455ffb149d1df78f669a87e84c0b15a2",
+    "nativeOptions": {
+      "layout": "grid-mirror-bottom",
+      "transparent": true
+    },
+    "sceneSha256": "e4818fac57cfe2471781c868b701c589778012b6ac63e28ffe5675c69ac6642f",
+    "rgbaSha256": "9aeb6e83ce1522312f8982f58bc7b3080ab884c75bcbf45198373338e0eab782",
+    "seconds": 9.34,
+    "occupiedBounds": {
+      "left": 0,
+      "top": 0,
+      "right": 511,
+      "bottom": 511
+    }
+  },
+  "symmetryProof": {
+    "basis": "rendered occupied mask",
+    "congruent": {
+      "vertical": false,
+      "horizontal": true
+    },
+    "bitAxes": [],
+    "occupiedAxes": [
+      "vertical",
+      "horizontal"
+    ],
+    "rgba": {
+      "occupied": 10404,
+      "changes": 9450,
+      "vertical": {
+        "mismatchedPairs": 3099,
+        "activePairs": 5202
+      },
+      "horizontal": {
+        "mismatchedPairs": 2083,
+        "activePairs": 5202
+      }
+    },
+    "occupied": {
+      "occupied": 10404,
+      "changes": 0,
+      "vertical": {
+        "mismatchedPairs": 0,
+        "activePairs": 5202
+      },
+      "horizontal": {
+        "mismatchedPairs": 0,
+        "activePairs": 5202
+      }
+    },
+    "bits": null,
+    "original": {
+      "rgba": {
+        "vertical": {
+          "mismatchedPairs": 74024,
+          "pairs": 131072
+        },
+        "horizontal": {
+          "mismatchedPairs": 53352,
+          "pairs": 131072
+        }
+      },
+      "occupied": {
+        "vertical": {
+          "mismatchedPairs": 0,
+          "pairs": 131072
+        },
+        "horizontal": {
+          "mismatchedPairs": 0,
+          "pairs": 131072
+        }
+      },
+      "bits": null
+    },
+    "warning": null
+  },
+  "selection": {
+    "candidates": 25,
+    "eligible": 25,
+    "maxOccupied": 10609,
+    "maxChanges": 9632,
+    "minimumOccupiedFraction": 0.75,
+    "minimumChangeFraction": 0.2,
+    "preservedSourceAxes": [
+      "vertical",
+      "horizontal"
+    ],
+    "ranking": "preserve congruence of exact source axes if present; exact bits first, otherwise exact occupied mask; minimum bit mismatch when available else occupied-mask mismatch; occupied mismatch; RGBA mismatch; maximum changes; maximum occupied"
+  },
+  "verification": {
+    "exactSourceSamples": 10404,
+    "pngRoundTripPixels": 16384,
+    "rgbaSha256": "83073d913678f03217acd90b31e9fbf6be5be3b5cc2e734c6c647578daf6c02d",
+    "pngSha256": "abdf12549d46f8896e6cd1b2ce0fff8331e8ea79f322fcfcb61b3b664408f2be",
+    "bytes": 6283
+  }
+}

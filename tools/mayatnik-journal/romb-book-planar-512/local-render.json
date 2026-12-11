@@ -1,0 +1,450 @@
+{
+  "framesPerFile": 1024,
+  "width": 512,
+  "height": 512,
+  "fps": "200/23",
+  "variants": [
+    {
+      "id": "book-halves-down",
+      "title": "Половины · скрутка сверху",
+      "scene": 262,
+      "projection": "all",
+      "files": [
+        {
+          "name": "book-halves-down.mp4",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 7787669,
+          "sha256": "f0c80a30167a7902af2790b80592da7a5a55f30c681be359055ffd84855ac743"
+        },
+        {
+          "name": "book-halves-down.gif",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 21402113,
+          "sha256": "d0c97bb04d36c69b24f1698bf78d79610b2bb251efcead5eed48461d3fde0115"
+        }
+      ]
+    },
+    {
+      "id": "book-halves-page",
+      "title": "Половины · лист",
+      "scene": 262,
+      "projection": "all",
+      "files": [
+        {
+          "name": "book-halves-page.mp4",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 9081713,
+          "sha256": "9de694c4a9b7adcd11bbb56c97246e3e6c0a8213c38ddbf7f92001223df9ba26"
+        },
+        {
+          "name": "book-halves-page.gif",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 18720361,
+          "sha256": "f40409ee5f81d687502a8476d392db7b01589babacf277b4f86828a0498d0090"
+        }
+      ]
+    },
+    {
+      "id": "book-halves-up",
+      "title": "Половины · скрутка снизу",
+      "scene": 262,
+      "projection": "all",
+      "files": [
+        {
+          "name": "book-halves-up.mp4",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 7793441,
+          "sha256": "2dcf16bc6ce157597b20b85772c83b686171f00585d93e045ea2f7f08b73a559"
+        },
+        {
+          "name": "book-halves-up.gif",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 21400023,
+          "sha256": "28212ea54521a31bcf86123bcd873cc5a7b18e9491f5afcd645c854a960443fa"
+        }
+      ]
+    },
+    {
+      "id": "book-planes-down",
+      "title": "Целые плоскости · скрутка сверху",
+      "scene": 262,
+      "projection": "all",
+      "files": [
+        {
+          "name": "book-planes-down.mp4",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 8696472,
+          "sha256": "db0571ce02bdffbf00026f3935f6852bd2a5205bf404998f913dc4b63dc3b51d"
+        },
+        {
+          "name": "book-planes-down.gif",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 23940776,
+          "sha256": "e218f5a1cdc2c7b13ed3eff52c43dba6c8f0e07fbd53f8b27c8a84ab1922a4eb"
+        }
+      ]
+    },
+    {
+      "id": "book-planes-page",
+      "title": "Целые плоскости · лист",
+      "scene": 262,
+      "projection": "all",
+      "files": [
+        {
+          "name": "book-planes-page.mp4",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 10817820,
+          "sha256": "cb5e8241ed1e14812b70d3439a6e09993a5f46ad36c855081fc8f069656ae286"
+        },
+        {
+          "name": "book-planes-page.gif",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 19158864,
+          "sha256": "1197d24a279a22615967bc288eda8c1c546c1479f8221a5e78b44a0bfc8243dc"
+        }
+      ]
+    },
+    {
+      "id": "book-planes-up",
+      "title": "Целые плоскости · скрутка снизу",
+      "scene": 262,
+      "projection": "all",
+      "files": [
+        {
+          "name": "book-planes-up.mp4",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 8743391,
+          "sha256": "e93654b12a97d8b97071faac83f5228aa8dcd7da8dfe940be0f420dfe8dc34f8"
+        },
+        {
+          "name": "book-planes-up.gif",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 23939132,
+          "sha256": "fe99ea08e337165ccd8d1681476d949b8bc429cf34856cd7279a8d9e0966c5db"
+        }
+      ]
+    },
+    {
+      "id": "book-quarters-down",
+      "title": "Четверти · скрутка сверху",
+      "scene": 262,
+      "projection": "all",
+      "files": [
+        {
+          "name": "book-quarters-down.mp4",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 8094611,
+          "sha256": "835f9c6ba6fab10bd1dd51b8678633b12e2e484fad39c598ac2ed92077e87323"
+        },
+        {
+          "name": "book-quarters-down.gif",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 22739419,
+          "sha256": "6c6229f90ba45f4743a1586264c6d131bfeb30e0f4fd4cd8098485df3ef1d8e9"
+        }
+      ]
+    },
+    {
+      "id": "book-quarters-page",
+      "title": "Четверти · лист",
+      "scene": 262,
+      "projection": "all",
+      "files": [
+        {
+          "name": "book-quarters-page.mp4",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 8096664,
+          "sha256": "85893cfceaeffa900e9e5217587023bd9e04044b8abf99ad4730b1667124c8fc"
+        },
+        {
+          "name": "book-quarters-page.gif",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 20152775,
+          "sha256": "011d024637ca3a75a317105869b2fb249ca86ddf89a2bb7d21b7ccaf59abb25f"
+        }
+      ]
+    },
+    {
+      "id": "book-quarters-up",
+      "title": "Четверти · скрутка снизу",
+      "scene": 262,
+      "projection": "all",
+      "files": [
+        {
+          "name": "book-quarters-up.mp4",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 8137705,
+          "sha256": "d3b6be3dc812d446b0a08463935b6951e66afe91e693ff80805725a338bb4276"
+        },
+        {
+          "name": "book-quarters-up.gif",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 22748629,
+          "sha256": "f6425b85e3090cb78b2cda10c80c7876e3fed5f20a9f2a1f3366bd1d3ba70089"
+        }
+      ]
+    },
+    {
+      "id": "phase-16-current",
+      "title": "Кадр 308 · 16 фаз по порядку",
+      "scene": 308,
+      "projection": null,
+      "files": [
+        {
+          "name": "phase-16-current.mp4",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 19978063,
+          "sha256": "cb2183c37a090dd638d70b2c82e99e7b416483cf4b60a06f941c30388a8da278"
+        },
+        {
+          "name": "phase-16-current.gif",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 9827592,
+          "sha256": "d48c34d844b1059bfdfe9db9826c8825e24d536cfca3a14e5bdeb25116bccea5"
+        }
+      ]
+    },
+    {
+      "id": "phase-16-sequence",
+      "title": "Кадры с 308-го · 16 фаз по порядку",
+      "scene": 308,
+      "projection": null,
+      "files": [
+        {
+          "name": "phase-16-sequence.mp4",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 19415528,
+          "sha256": "5cb4c3106a0d8f77ce1598b40c94d2fabeff2f97a3260bd6ef814fe7c7d45b30"
+        },
+        {
+          "name": "phase-16-sequence.gif",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 9859000,
+          "sha256": "c8159a2141576dc3e99112fe5a28fb244bde60ad8991e56f86af103ca62f48b3"
+        }
+      ]
+    },
+    {
+      "id": "phase-4-current",
+      "title": "Кадр 308 · 4 фазы по порядку",
+      "scene": 308,
+      "projection": null,
+      "files": [
+        {
+          "name": "phase-4-current.mp4",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 27816676,
+          "sha256": "db2862fe568df626278aa39bf4f9a0f99da87f7bf225f9e7d2a37949a2dc80c3"
+        },
+        {
+          "name": "phase-4-current.gif",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 13560170,
+          "sha256": "614d69b623118f3248eb827197595c19d2b9dde24e3104cf6c96147cd1dc361d"
+        }
+      ]
+    },
+    {
+      "id": "phase-4-sequence",
+      "title": "Кадры с 308-го · 4 фазы по порядку",
+      "scene": 308,
+      "projection": null,
+      "files": [
+        {
+          "name": "phase-4-sequence.mp4",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 33405956,
+          "sha256": "589419137b334739c2ee22c911e4ca647dc129a99b9f52305ae9c7103fe3c6f4"
+        },
+        {
+          "name": "phase-4-sequence.gif",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 14452676,
+          "sha256": "635c3cf7991bd0bad542de6546ed9ba6f725a416e8e41e1d30f6c7418a101da6"
+        }
+      ]
+    },
+    {
+      "id": "phase-64-current",
+      "title": "Кадр 308 · 64 фазы по порядку",
+      "scene": 308,
+      "projection": null,
+      "files": [
+        {
+          "name": "phase-64-current.mp4",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 4288981,
+          "sha256": "50fd3fab65552e213c45d73fa8c81845f949070a6353817d48793a9e6dd77a02"
+        },
+        {
+          "name": "phase-64-current.gif",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 7568136,
+          "sha256": "a09756924caf53400eb58f18f041ac49eed2931e575a32948d7ffe8c8f375736"
+        }
+      ]
+    },
+    {
+      "id": "phase-64-sequence",
+      "title": "Кадры с 308-го · 64 фазы по порядку",
+      "scene": 308,
+      "projection": null,
+      "files": [
+        {
+          "name": "phase-64-sequence.mp4",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 4352554,
+          "sha256": "1bacac0072a46406d9dd952efe47df8683005549cde035631499433673434906"
+        },
+        {
+          "name": "phase-64-sequence.gif",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 7663787,
+          "sha256": "a6cc69a258d2153a86a373a4da9a284ad6a71e8d7dad6fe86ec6cb0304a5bbe3"
+        }
+      ]
+    },
+    {
+      "id": "planar-left-xor",
+      "title": "Кадр 262 и далее · левый край вниз, XOR влево",
+      "scene": 262,
+      "projection": null,
+      "files": [
+        {
+          "name": "planar-left-xor.mp4",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 22268352,
+          "sha256": "209f5d059d035d5d2cdc44c34d2770cae7e7d5483ac530bc908bda3fd8e90ade"
+        },
+        {
+          "name": "planar-left-xor.gif",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 8560421,
+          "sha256": "1e05989735ce030bcda6316cc7e0bde49ee06043d65d2b340409bae48fd9f5a9"
+        }
+      ]
+    },
+    {
+      "id": "planar-ordinary",
+      "title": "Кадр 262 и далее · обычное построение",
+      "scene": 262,
+      "projection": null,
+      "files": [
+        {
+          "name": "planar-ordinary.mp4",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 21443603,
+          "sha256": "5344e016a80b3cf35419daff671862b8f2c54aea86df4d9dbd0a585fb077bd8c"
+        },
+        {
+          "name": "planar-ordinary.gif",
+          "frames": 1024,
+          "width": 512,
+          "height": 512,
+          "audio": false,
+          "bytes": 8136886,
+          "sha256": "e5b90a696222838c6335eefc42a6cd606e4b50e10998f3232401fe712d239620"
+        }
+      ]
+    }
+  ]
+}
