@@ -4025,7 +4025,11 @@
   function limitPixelScale(scale, camera) {
     if (camera === view && bookEnabled && frameSequenceActive()) return scale;
     // Lock the physical raster even when fitting, restoring a scene or framing video.
-    if (camera === view && (zoomMode === "locked" || halfPhaseMode())) return 1;
+    if (camera === view && zoomMode === "locked") return 1;
+    if (camera === view && halfPhaseMode()) {
+      // The wave phase cards have their own sampling scale. Its field and unfolds can zoom in.
+      return fieldWave?.values && scale !== null ? Math.max(1, scale) : 1;
+    }
     if (camera === view && separateHalfPhases && !fieldWave?.values && scale !== null) return Math.max(1, scale);
     if (scale !== null && camera === view && hubScene && !hubTriangleFeed && !camera.gifCrop.enabled) return Math.max(zoomMode === "fixed" ? 1 : 1/4,scale);
     return scale !== null && camera === view && zoomMode === "fixed" && !camera.gifCrop.enabled ? Math.max(1, scale) : scale;
@@ -8681,7 +8685,7 @@
   }
 
   function liveFixedStudy() {
-    return liveRhombStudy() || liveCornersDownStudy();
+    return !fieldWave?.values && (liveRhombStudy() || liveCornersDownStudy());
   }
 
   function rhombBlendActive() {
@@ -13164,7 +13168,7 @@
     const canEditCrop = () => !fieldCopy && canEditGifCrop(camera);
     let drag;
     function releaseSamplePhase() {
-      if (!mainView || !samplePhaseFactor) return;
+      if (!mainView || !samplePhaseFactor || fieldWave?.values) return;
       camera.scale = 1 / samplePhaseFactor;
       samplePhaseFactor = 0;
       save();
@@ -13175,12 +13179,15 @@
       if (!rect.width || !rect.height) return;
       const box = bounds();
       const old = scaleFor(rect, camera, box);
+      const visibleTop = Math.max(0, rect.top), visibleBottom = Math.min(innerHeight, rect.bottom);
+      const anchorWaveCenter = element === canvas && !!fieldWave?.values && !anchorPointer && visibleBottom > visibleTop;
+      if (anchorWaveCenter) py = (visibleTop + visibleBottom) / 2 - rect.top - rect.height / 2;
       const pointerRow = camera.y + py / old;
       camera.scale = limitPixelScale(physicalScale, camera);
       const shift = 1 / old - 1 / scaleFor(rect, camera, box);
       camera.x += px * shift;
       camera.y += py * shift;
-      if (anchorPointer && mainView && !liveFixedStudy() && layoutFieldHeight(box) !== null) {
+      if ((anchorPointer || anchorWaveCenter) && mainView && !liveFixedStudy() && layoutFieldHeight(box) !== null) {
         const projectedY = fieldBoard.getBoundingClientRect().top + fieldTopScrollSpace +
           (pointerRow - box.top) * scaleFor(rect, camera, box);
         window.scrollBy(0, projectedY - (rect.top + rect.height / 2 + py));
