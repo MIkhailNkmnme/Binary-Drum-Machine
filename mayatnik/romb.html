@@ -60,7 +60,7 @@
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=438"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=439"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2796,7 +2796,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=277">Инструкция</a>
+      <a href="romb-instruction.html?v=278">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3376,16 +3376,11 @@
       </div>
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">
         <div class="romb-group-title" data-icon="◇">Вид</div>
-        <div class="romb-select-control">
-          <select id="romb-row-visibility" aria-label="Показ строк поля" hidden>
-            <option value="all" title="Показать все строки поля">Строки · все</option>
-            <option value="even" title="Показать только чётные строки, считая первую строку номером 1">Строки · чёт.</option>
-            <option value="odd" title="Показать только нечётные строки, считая первую строку номером 1">Строки · неч.</option>
-          </select>
-          <details class="romb-route-picker" data-romb-picker="romb-row-visibility">
-            <summary class="gz-hx" title="Показ строк поля" aria-label="Показ строк поля"><span class="gz-nm">Строки · все</span><span class="gz-ic" aria-hidden="true">⌄</span></summary>
-            <div class="romb-route-options" role="group" aria-label="Показ строк поля"></div>
-          </details>
+        <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Показ чётных и нечётных строк поля">
+          <button type="button" class="gz-half gz-h0" data-romb-row-visibility="even" aria-pressed="true" aria-controls="romb-field"
+            aria-label="Показывать чётные строки" title="Включить или скрыть чётные строки, считая первую строку номером 1"><span class="gz-nm">Чёт</span></button>
+          <button type="button" class="gz-half gz-h1" data-romb-row-visibility="odd" aria-pressed="true" aria-controls="romb-field"
+            aria-label="Показывать нечётные строки" title="Включить или скрыть нечётные строки, считая первую строку номером 1"><span class="gz-nm">Нечёт</span></button>
         </div>
         <button type="button" id="romb-loupe" class="gz-hx" aria-pressed="false" aria-keyshortcuts="L Escape" aria-controls="romb-field"
           title="Квадратная лупа для битов под указателем. L — открыть, Esc — закрыть"><span class="gz-nm">Лупа</span></button>

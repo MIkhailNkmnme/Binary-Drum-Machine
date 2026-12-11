@@ -250,7 +250,7 @@
   const fractalMirrorRules = {copy: "Копия", xor: "XOR", xnor: "XNOR", and: "AND"};
   let fractalMirrorMode = "off", fractalMirrorRule = "copy";
   const rowColorsButton = byId("romb-row-colors");
-  const rowVisibilitySelect = byId("romb-row-visibility");
+  const rowVisibilityButtons = root.querySelectorAll("[data-romb-row-visibility]");
   const frameDifferenceButton = byId("romb-frame-difference");
   const vertexFlashButton = byId("romb-vertex-flash");
   const vertexOutlineButton = byId("romb-vertex-outline");
@@ -898,7 +898,6 @@
     showVertexMeetingPoints = draftTwo && saved.showVertexMeetingPoints === true;
     alternateRowColors = (saved.alternateRowColors ?? saved.alternateFractalRows) === true;
     rowVisibility = ["even", "odd"].includes(saved.rowVisibility) ? saved.rowVisibility : "all";
-    if (rowVisibilitySelect) rowVisibilitySelect.value = rowVisibility;
     alternateFractalTiers = saved.alternateFractalTiers === true;
     fractalMirrorMode = ["off", "fixed", "live"].includes(saved.fractalMirrorMode) ? saved.fractalMirrorMode
       : saved.fractalMirrorDown === true ? "live" : "off";
@@ -2185,6 +2184,11 @@
     vertexOutlineButton?.setAttribute("aria-pressed", String(selectedAssembly === "four" ? showFourFrames : showVertexOutline));
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
     rowColorsButton?.setAttribute("aria-pressed", String(alternateRowColors));
+    for (const button of rowVisibilityButtons) {
+      const selected = rowVisibility === button.dataset.rombRowVisibility;
+      button.setAttribute("aria-pressed", String(rowVisibility === "all" || selected));
+      button.setAttribute("aria-disabled", String(selected));
+    }
     if (frameDifferenceButton) {
       frameDifferenceButton.hidden = !mainTab;
       frameDifferenceButton.disabled = !!selectedAssembly;
@@ -10546,7 +10550,6 @@
       [areaFillPalette, "Палитра областей"], [holeCountPalette, "Палитра дырок"], [patternArea, "Область раскраски"],
       [colorPreset, "Пресеты раскраски", applyColorPreset],
       [sidePaletteSelect, "Палитра ромба"],
-      [rowVisibilitySelect, "Показ строк поля"],
       [byId("romb-sequence-mode"), "Направление поиска"],
       [byId("romb-sequence-empty-mode"), "Чтение пустых клеток Аниматрицы"],
     ]) {
@@ -14750,8 +14753,10 @@
     vertexOutlineShapes = null;
     syncEdgeButtons(); save(); redraw();
   });
-  rowVisibilitySelect?.addEventListener("change", () => {
-    rowVisibility = rowVisibilitySelect.value;
+  for (const button of rowVisibilityButtons) button.addEventListener("click", () => {
+    const parity = button.dataset.rombRowVisibility;
+    if (rowVisibility === parity) return;
+    rowVisibility = rowVisibility === "all" ? (parity === "even" ? "odd" : "even") : "all";
     syncEdgeButtons();
     save();
     redraw();
