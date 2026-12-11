@@ -1,9 +1,12 @@
-/* Sequence search for the Rhomb Pendulum and Animatrix blocks, v0.025. */
+/* Sequence search for the Rhomb Pendulum and Animatrix blocks, v0.026. */
 (() => {
   "use strict";
 
   const matchScripts = ["mayatnik-variants.js?v=902", "mayatnik-large-search.js?v=1003"];
-  function search({width, height, values, settings, skip, includeUnmasked, onlyRow, phaseOrigin}, progress) {
+  function search({width, height, values, settings, skip, includeUnmasked, onlyRow, phaseOrigin, visibleRows}, progress) {
+    const emptyAsZero = Boolean(visibleRows) && !values.includes(0);
+    const [firstRow, endRow] = emptyAsZero ? visibleRows : [0, height];
+    const readBit = value => emptyAsZero ? Math.max(0, value) : value;
     const alreadyFound = new Set(skip);
     const vsets = (settings.rows || ZZ_INITIAL_ROWS).map((word, i) => {
       if ((onlyRow !== undefined && i !== onlyRow) || alreadyFound.has(i)) return [];
@@ -24,7 +27,7 @@
       for (let r = 0; r < rows; r++) {
         const start = (top + r * step) * width + left;
         for (let c = 0; c < columns; c++) {
-          const bit = values[start + c * step];
+          const bit = readBit(values[start + c * step]);
           if (bit < 0) continue;
           const at = r * stride + (c >>> 5), mask = 1 << (c & 31);
           present[at] |= mask;
@@ -34,21 +37,27 @@
       const result = MayatnikLargeSearch.search({width: columns, height: rows, stride, bits, present}, {...options, skip}, onProgress);
       for (const hit of result.found) {
         const cells = cellsOf(hit);
-        if (step !== 1) {
+        if (step !== 1 || top) {
           hit.cells = cells.map(cell => (top + Math.floor(cell / columns) * step) * width + left + cell % columns * step);
         }
-        hit.text = (hit.cells || cells).map(cell => values[cell]).join("");
+        if (emptyAsZero) {
+          hit.r = top + hit.r * step;
+          hit.c = left + hit.c * step;
+          hit.emptyAsZero = true;
+        }
+        hit.text = (hit.cells || cells).map(cell => readBit(values[cell])).join("");
       }
       return result;
     }
 
-    if (!phaseOrigin) return scan({width, height}, skip, progress);
+    if (!phaseOrigin) return scan({width, height:endRow - firstRow, top:firstRow}, skip, progress);
     const found = [];
     for (let index = 0; index < 4; index++) {
       const dx = index % 2, dy = Math.floor(index / 2);
-      const left = dx ^ phaseOrigin[0], top = dy ^ phaseOrigin[1];
-      const columns = Math.ceil((width - left) / 2), rows = Math.ceil((height - top) / 2);
-      if (!columns || !rows) continue;
+      const left = dx ^ phaseOrigin[0];
+      const phaseRow = dy ^ phaseOrigin[1], top = firstRow + ((phaseRow - firstRow) & 1);
+      const columns = Math.ceil((width - left) / 2), rows = Math.ceil((endRow - top) / 2);
+      if (columns <= 0 || rows <= 0) continue;
       const result = scan({width: columns, height: rows, step: 2, left, top}, skip, progress && (event => {
         if (event.phase === "search") progress({...event, done: index + event.done / Math.max(1, event.total), total: 4});
       }));
@@ -134,6 +143,7 @@
     const statusPercent = byId("status-percent"), statusCount = byId("status-count"), statusError = byId("status-error");
     const statusCountLabel = byId("status-count-label"), scopeLabel = byId("scope");
     const findings = byId("findings"), list = byId("list"), summary = byId("summary"), dialog = byId("dialog");
+    const findingsTitle = findings.title;
     const journal = host.showJournal ? byId("journal") : null;
     const journalList = journal && byId("journal-list");
     const journalRows = journalList && byId("journal-rows");
@@ -158,7 +168,7 @@
     let erasures = new Map();
     let eraseRun = null;
     const matched = new Set(), selected = new Set();
-    const matchedMany = new Map(), selectedMany = new Map();
+    const matchedMany = new Map(), selectedMany = new Map(), emptyMany = new Map();
     let manyValues = new WeakMap();
     let chosen = null, focusPending = false, searchableCount = 0, awaitingPaint = false;
     let journalSource;
@@ -308,7 +318,7 @@
       if (!journalStatus) return;
       const at = statusFrame.textContent, progress = statusPercent.textContent;
       const parts = [statusState.textContent];
-      if (at !== "—") parts.push("Кадр " + at);
+      if (at !== "—") parts.push((many ? "Проход " : "Кадр ") + at);
       if (progress !== "—") parts.push(progress);
       setText(journalStatus, parts.join(" · "));
       setText(journalError, statusError.textContent);
@@ -320,7 +330,9 @@
         scopeLabel.hidden=false;
         const scope=many?(phaseSearch ? "Все " + many.blocks.length + " блоков · фазы 1/2. " :
           "Все " + many.blocks.length + " полей целиком; масштаб — только вид. "):"";
-        setText(scopeLabel,scope+"0 и 1 подряд; пустоты пропускаются");
+        setText(scopeLabel,scope+(many && !eraseRun
+          ? "Без записанных нулей пустые клетки читаются как 0"
+          : "0 и 1 подряд; пустоты пропускаются"));
       }
       setText(statusFrame, atFrame < 0 ? "—" : String(atFrame));
       setText(statusState, state);
@@ -353,7 +365,10 @@
         if (draftTwo && readingModes.includes(key)) button.setAttribute("aria-disabled", String(isLastReadingMode(key)));
       }
       byId("source").title = settings.rows ? "Свой список: " + settings.rows.length + " строк. Открыть редактор" : "Начальная последовательность обычного Маятника. Открыть редактор";
-      findings.disabled = !checked.size;
+      const showBelow = Boolean(many && journal && searching());
+      findings.disabled = !checked.size && !showBelow;
+      findings.title = showBelow ? "Перейти к журналу поиска под полем" : findingsTitle;
+      findings.setAttribute("aria-controls", showBelow ? journal.id : dialog.id);
       if (journal) journal.hidden = !searching();
     }
 
@@ -372,7 +387,7 @@
       resetJournal(sourceRows);
       found.clear(); hitsByFrame.clear(); checked.clear();
       matched.clear(); selected.clear(); chosen = null; focusPending = false;
-      matchedMany.clear(); selectedMany.clear();
+      matchedMany.clear(); selectedMany.clear(); emptyMany.clear();
       list.replaceChildren();
       setSummary("Находок нет");
       sync();
@@ -421,18 +436,26 @@
       return eraseRun && atFrame > eraseRun.through && eraseRun.next < searchableCount && !erasures.has(atFrame);
     }
 
+    function markWaveCells(source, cells, hit, isSelected) {
+      if (!matchedMany.has(source)) matchedMany.set(source, new Set());
+      for (const cell of cells) matchedMany.get(source).add(cell);
+      if (isSelected) selectedMany.set(source, new Set(cells));
+      if (hit.emptyAsZero) {
+        if (!emptyMany.has(source)) emptyMany.set(source, new Set());
+        for (const cell of cells) if (source.val[cell] < 0) emptyMany.get(source).add(cell);
+      }
+    }
+
     function refreshMarks() {
       matched.clear();
       selected.clear();
-      matchedMany.clear(); selectedMany.clear();
+      matchedMany.clear(); selectedMany.clear(); emptyMany.clear();
       const hits = hitsByFrame.get(frameKey(frame, lap)) || [];
       for (const hit of hits) {
         if (many) {
           const source = many.blocks[hit.block]?.source;
           if (!source) continue;
-          if (!matchedMany.has(source)) matchedMany.set(source,new Set());
-          for (const cell of currentCells(hit)) matchedMany.get(source).add(cell);
-          if (hit === chosen) selectedMany.set(source,new Set(currentCells(hit)));
+          markWaveCells(source, currentCells(hit), hit, hit === chosen);
         } else {
           for (const cell of currentCells(hit)) matched.add(cell);
           if (hit === chosen) for (const cell of currentCells(hit)) selected.add(cell);
@@ -516,15 +539,25 @@
         const link = document.createElement("a");
         link.href = "#romb-field";
         link.title = button.title;
-        link.textContent = word.textContent;
+        link.textContent = hit.wave ? "Блок " + (hit.block + 1) + " · " + hit.frame : word.textContent;
         link.addEventListener("click", event => {
           event.preventDefault();
           goToHit();
         });
-        word.replaceChildren(link);
-        frameCell.textContent = hit.wave ? "Блок " + (hit.block + 1) + " · " + hit.frame : phase ? hit.frame + " " + phase : hit.frame;
-        method.textContent = methods.join(" · ") || "Прямой";
-        maskCell.textContent = [mask, flags.rowReverseMask && "Реверса"].filter(Boolean).join(" · ");
+        const methodText = methods.join(" · ") || "Прямой";
+        const maskText = [mask, flags.rowReverseMask && "Реверса"].filter(Boolean).join(" · ");
+        if (hit.wave) {
+          for (const [cell, value] of [[frameCell, link], [method, methodText], [maskCell, maskText || "—"]]) {
+            const line = document.createElement("div");
+            line.append(value);
+            cell.append(line);
+          }
+        } else {
+          word.replaceChildren(link);
+          frameCell.textContent = phase ? hit.frame + " " + phase : hit.frame;
+          method.textContent = methodText;
+          maskCell.textContent = maskText;
+        }
         entry.setAttribute("data-found", "");
       }
     }
@@ -647,8 +680,10 @@
         if (!run && skip.length>=rowCount()) { next(); return; }
         let payload;
         try {
+          const firstRow = Math.min(source.H - 1, block.firstRow);
+          const visibleRows = run ? undefined : [firstRow, Math.max(firstRow + 1, block.endRow)];
           payload={width:source.W,height:source.H,values:source.val.slice(),settings:{...settings},skip,
-            includeUnmasked:draftTwo && settings.unmasked,onlyRow,phaseOrigin:context.phaseOrigins?.[index]};
+            includeUnmasked:draftTwo && settings.unmasked,onlyRow,phaseOrigin:context.phaseOrigins?.[index],visibleRows};
         } catch(error) { fail(error.message || String(error)); return; }
         const receive=data=>{
           if (!valid() || source!==context.blocks[index].source || source.val!==context.valueRefs[index]) return;
@@ -814,6 +849,12 @@
     findings.addEventListener("click", () => {
       pauseHost();
       host.change(false);
+      if (many && journal && !journal.hidden) {
+        host.showWaveJournal?.();
+        journal.scrollIntoView({block:"start"});
+        journalList.focus({preventScroll:true});
+        return;
+      }
       dialog.showModal();
     });
     byId("close").addEventListener("click", () => dialog.close());
@@ -899,10 +940,9 @@
           const source=many.blocks[chosen.block]?.source;
           if (source) {
             const cells=currentCells(chosen);
-            if (chosen.erased || cells.map(cell=>source.val[cell]).join('') === chosen.text) {
-              if(!matchedMany.has(source))matchedMany.set(source,new Set());
-              for(const cell of cells)matchedMany.get(source).add(cell);
-              selectedMany.set(source,new Set(cells));
+            const text = cells.map(cell => chosen.emptyAsZero ? Math.max(0, source.val[cell]) : source.val[cell]).join("");
+            if (chosen.erased || text === chosen.text) {
+              markWaveCells(source,cells,chosen,true);
               focusPending=false;
               host.focusWave?.(chosen.block,cells,chosen.phase);
             }
@@ -990,6 +1030,11 @@
         if (many) return phaseSearch===inPhase && searching() && frame===atFrame &&
           manyValues.get(source)===source.val && matchedMany.get(source)?.has(cell) === true;
         return phaseSearch === inPhase && searching() && owner === source && frame === atFrame && matched.has(cell);
+      },
+      emptyMarks(source, atFrame, inPhase = false) {
+        if (many && phaseSearch === inPhase && searching() && frame === atFrame && manyValues.get(source) === source.val) {
+          return emptyMany.get(source);
+        }
       },
       selected: (cell,source) => many ? selectedMany.get(source)?.has(cell) === true : selected.has(cell),
       invalidate, restart, syncTarget

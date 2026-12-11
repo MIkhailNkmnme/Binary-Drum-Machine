@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.430</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.431</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -33,7 +33,7 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=025"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=026"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=013"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
@@ -60,7 +60,7 @@
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=430"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=431"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2642,7 +2642,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=269">Инструкция</a>
+      <a href="romb-instruction.html?v=270">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -2657,7 +2657,7 @@
     </header>
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
-        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.430</small></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.431</small></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -3073,7 +3073,7 @@
           <button type="button" class="gz-half gz-h1" data-sequence-option="reverse" aria-pressed="false" aria-label="Реверс строки" title="Искать также строку задом наперёд"><span class="gz-nm">Реверс</span></button>
         </div>
         <button type="button" class="gz-hx" data-sequence-option="half" aria-pressed="false" title="Полуинверсия с теми же вариантами среднего бита, что в обычном Маятнике"><span class="gz-nm">Полуинверс</span></button>
-        <button type="button" class="gz-hx" data-sequence-option="rowReverseMask" aria-pressed="false" title="Различия строки с её реверсом подходят к любому биту; пустая клетка совпадением не считается"><span class="gz-nm">Пустоты реверса</span></button>
+        <button type="button" class="gz-hx" data-sequence-option="rowReverseMask" aria-pressed="false" title="Различия строки с её реверсом подходят к любому читаемому биту"><span class="gz-nm">Пустоты реверса</span></button>
         <div class="gz-hx gz-pair gz-split romb-step-pair romb-sequence-read-modes" role="group" aria-label="Режимы чтения битов поля">
           <button type="button" class="gz-half" data-sequence-option="unmasked" aria-pressed="true" aria-label="Без масок: обычный поиск" title="Без масок: читать все биты выбранной линии. Должен быть включён хотя бы один режим." hidden><span class="gz-nm">Без</span></button>
           <button type="button" class="gz-half gz-h0" data-sequence-option="mask01" aria-pressed="false" aria-label="Маска 01: чётные позиции занятых клеток линии" title="Маска 01: после пропуска пустот читать позиции 2, 4, 6… занятых клеток линии и искать целые паттерны. Без 1-го бита отдельно изменяет только искомую строку. Можно включить обе маски"><span class="gz-nm">01</span></button>
@@ -4171,7 +4171,7 @@
       <p id="romb-sequence-journal-error" hidden></p>
       <div id="romb-sequence-journal-list" tabindex="0" role="region" aria-label="Исходные строки поиска">
         <table aria-labelledby="romb-sequence-journal-title">
-          <thead><tr><th scope="col" title="Полная длина строки списка">Биты</th><th scope="col">Строка</th><th scope="col">Кадр</th><th scope="col">Метод</th><th scope="col">Маска</th></tr></thead>
+          <thead><tr><th scope="col" title="Полная длина строки списка">Биты</th><th scope="col">Строка</th><th scope="col">Кадр / проход</th><th scope="col">Метод</th><th scope="col">Маска</th></tr></thead>
           <tbody id="romb-sequence-journal-rows"></tbody>
         </table>
       </div>

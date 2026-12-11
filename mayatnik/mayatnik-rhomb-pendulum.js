@@ -4732,6 +4732,10 @@
     priority[index] = rank + 1;
   }
 
+  function paintMatchedZero(output, priority, index, cell) {
+    putPaintPixel(output, priority, index, sequenceInks[sequenceSearch.selected(cell, field) ? 2 : 0], 0);
+  }
+
   function paintCell(output, priority, index, row, displayed, col, bit, color, {holeInk, fillInk, fillOnly, areaInk, holeFocusMask}, live = true) {
     // Visibility and coloring do not change the operands sampled by XR2/XNR2.
     if (paintBitTarget?.output === output) paintBitTarget.bits[index] = bit;
@@ -4975,6 +4979,7 @@
 
   function paintSquareBits(x, y, scale, w, h, bounds, output, paint) {
     const {marks, emptyLayers, difference} = paint;
+    const emptyMatches = activeWaveBlock && sequenceSearch?.emptyMarks(field, paintFrame());
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const displayWidth = end - start;
@@ -4999,7 +5004,8 @@
           continue;
         }
         if (bit < 0) {
-          paintEmptyFill(output, priority, py * w + px, row, displayed, emptyLayers);
+          if (emptyMatches?.has(sourceIndex)) paintMatchedZero(output, priority, py * w + px, sourceIndex);
+          else paintEmptyFill(output, priority, py * w + px, row, displayed, emptyLayers);
           continue;
         }
         const displayColumn = displayed - start;
@@ -5264,6 +5270,7 @@
     const originX = fieldColumns().origin % factor, originY = fieldRowOrigin() % factor;
     const difference = !free && screenDifference?.field === field ? screenDifference : null;
     const colors = sampleFieldColors(marks, difference);
+    const emptyMatches = activeWaveBlock && sequenceSearch?.emptyMarks(field, paintFrame(), true);
     for (const tile of tiles) {
       const firstColumn = left + (tile.dx + originX) % factor, firstRow = top + (tile.dy + originY) % factor;
       tile.words.fill(0);
@@ -5275,10 +5282,11 @@
         for (let c = 0, x = firstColumn; c < width && x < W; c++, x += factor) {
           const index = y * W + x, bit = val[index];
           const at = r * width + c;
-          if (bit < 0 && !difference) continue;
+          const matchedZero = bit < 0 && emptyMatches?.has(index);
+          if (bit < 0 && !difference && !matchedZero) continue;
           const highlight = difference ? 0 : colors.highlight(index);
           if (free) tile.freeCells[at] = (bit + 1) | (highlight ? 4 : 0) | (highlight === 2 ? 8 : 0);
-          tile.words[at] = colors.ink(y, x, bit, highlight);
+          tile.words[at] = colors.ink(y, x, matchedZero && !difference ? 0 : bit, highlight);
         }
       }
       if (!free && tile.ctx) tile.ctx.putImageData(tile.image, 0, 0);
@@ -6775,6 +6783,7 @@
     // Each tile is already symmetric left to right, so only the vertical flip changes its samples.
     const reverseRows = transform && transform.mirrored !== transform.turned;
     const rows = rhombRows(), {W, H, val} = field;
+    const emptyMatches = activeWaveBlock && sequenceSearch?.emptyMarks(field, paintFrame());
     const {origin} = paint;
     const sideInks = sideBitPalettes[side < 0 ? 0 : 1]?.map(tone => {
       const [red, green, blue] = window.MayatnikFillPalette.rgb(tone);
@@ -6807,6 +6816,11 @@
         if (column < 0 || column >= W) continue;
         const sampleColumn = column;
         let cell = row * W + column;
+        const index = py * width + px;
+        if (val[cell] < 0 && emptyMatches?.has(cell)) {
+          paintMatchedZero(pixels, priority, index, cell);
+          continue;
+        }
         if (val[cell] < 0 && scale < 1 && distance > 0) {
           const neighbour = foldColumns ? MayatnikEdgeFlow.mapColumn(source - side, W, !routeWrap) : source - side;
           if (neighbour >= 0 && neighbour < W) {
@@ -6814,9 +6828,10 @@
             cell = row * W + column;
           }
         }
-        const bit = val[cell], index = py * width + px;
+        const bit = val[cell];
         if (bit < 0) {
-          paintEmptyFill(pixels, priority, index, row, sampleColumn - origin, paint.emptyLayers, sideInks);
+          if (emptyMatches?.has(cell)) paintMatchedZero(pixels, priority, index, cell);
+          else paintEmptyFill(pixels, priority, index, row, sampleColumn - origin, paint.emptyLayers, sideInks);
           continue;
         }
         if (sideInks && !sequenceSearch?.has(field, frame, cell)) pixels[index] = sideInks[bit ^ invert];
@@ -9625,6 +9640,7 @@
 
   function paintFlatBits(x, y, scale, w, h, output, samples, area, paint) {
     const {marks, emptyLayers, difference} = paint;
+    const emptyMatches = activeWaveBlock && sequenceSearch?.emptyMarks(field, paintFrame());
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const left = Math.max(start, area?.left ?? start), right = Math.min(end, area?.right ?? end);
@@ -9662,6 +9678,10 @@
           paintDifferenceCell(output, out + px, row, col, bit, difference);
           continue;
         }
+        if (bit < 0 && emptyMatches?.has(sourceRow + col)) {
+          paintMatchedZero(output, priority, out + px, sourceRow + col);
+          continue;
+        }
         if (bit < 0 && pairs[px]) {
           displayed++;
           bit = val[sourceRow + ++col];
@@ -9682,6 +9702,7 @@
           }
         }
         if (bit >= 0) paintCell(output, priority, out + px, row, displayed, col, bit, color, paint);
+        else if (emptyMatches?.has(sourceRow + col)) paintMatchedZero(output, priority, out + px, sourceRow + col);
         else paintEmptyFill(output, priority, out + px, row, columns[px], emptyLayers);
       }
     }
@@ -15360,6 +15381,7 @@
     showJournal: draftTwo && mainTab,
     waveContext: waveSearchContext,
     pauseWave() { fieldWave?.pause(); },
+    showWaveJournal() { if (zen) leaveZen?.(); },
     goWave: restoreWaveSearchScene,
     focusWave(index, cells, phase) {
       fieldWave?.pause();
