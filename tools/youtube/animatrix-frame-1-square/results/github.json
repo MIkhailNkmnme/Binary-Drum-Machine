@@ -1,0 +1,21 @@
+{
+  "verifiedAt": "2026-12-11T19:41:07.547666+00:00",
+  "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/animatrix-frame-1-20261211",
+  "workflow": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/actions/runs/48857965927",
+  "workflowCommit": "9cf952551266508dc676e816c84799947d675793",
+  "manifest": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/animatrix-frame-1-20261211/manifest.json",
+  "edition": "512-square",
+  "file": "animatrix-frame-1-passes-1-640-square-2048.mp4",
+  "bytes": 616133925,
+  "localSha256": "9f4f48d08ee9dec865d6c34413c0a1e4737f9731ca68c9e5868b3b5b3892f9bf",
+  "joinedPublicSha256": "9f4f48d08ee9dec865d6c34413c0a1e4737f9731ca68c9e5868b3b5b3892f9bf",
+  "verification": "GitHub Actions streamed all public parts in order and checked their SHA-256 and the full video SHA-256; the checked digest and native frame witnesses match the local master.",
+  "parts": [
+    {
+      "name": "animatrix-frame-1-passes-1-640-square-2048.mp4",
+      "bytes": 616133925,
+      "sha256": "9f4f48d08ee9dec865d6c34413c0a1e4737f9731ca68c9e5868b3b5b3892f9bf",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/animatrix-frame-1-20261211/animatrix-frame-1-passes-1-640-square-2048.mp4"
+    }
+  ]
+}

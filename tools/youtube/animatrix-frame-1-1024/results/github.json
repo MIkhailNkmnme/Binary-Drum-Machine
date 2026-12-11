@@ -1,0 +1,27 @@
+{
+  "verifiedAt": "2026-12-11T19:41:07.546662+00:00",
+  "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/animatrix-frame-1-20261211",
+  "workflow": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/actions/runs/48857965927",
+  "workflowCommit": "9cf952551266508dc676e816c84799947d675793",
+  "manifest": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/animatrix-frame-1-20261211/manifest.json",
+  "edition": "1024",
+  "file": "animatrix-frame-1-1024-passes-1-1280-red-gold-4k.mp4",
+  "bytes": 2489142547,
+  "localSha256": "0ad2cfa4c797ea0e99e3dca1005e989fdcf430e4778afc75cca9bcf025a83d09",
+  "joinedPublicSha256": "0ad2cfa4c797ea0e99e3dca1005e989fdcf430e4778afc75cca9bcf025a83d09",
+  "verification": "GitHub Actions streamed all public parts in order and checked their SHA-256 and the full video SHA-256; the checked digest and native frame witnesses match the local master.",
+  "parts": [
+    {
+      "name": "animatrix-frame-1-1024-passes-1-1280-red-gold-4k.mp4.part-001",
+      "bytes": 1900000000,
+      "sha256": "67ee2c99b16e5ace5a41dd2cb778c43f0c5d8241b1f32297da9c9a9248d2821f",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/animatrix-frame-1-20261211/animatrix-frame-1-1024-passes-1-1280-red-gold-4k.mp4.part-001"
+    },
+    {
+      "name": "animatrix-frame-1-1024-passes-1-1280-red-gold-4k.mp4.part-002",
+      "bytes": 589142547,
+      "sha256": "9b95355c15e73bbddfe896d2faeacc3bdca84bad7f050cb71a9704f616a587b7",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/animatrix-frame-1-20261211/animatrix-frame-1-1024-passes-1-1280-red-gold-4k.mp4.part-002"
+    }
+  ]
+}
