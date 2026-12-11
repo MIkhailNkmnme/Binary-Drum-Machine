@@ -1,0 +1,266 @@
+[
+  {
+    "video": "-TH5nu6qF74",
+    "title": "Ромбовый Маятник → Аниматрица · Нижний прямоугольник · 4K",
+    "url": "https://1001100.online/issledovanie/video-scenes/-TH5nu6qF74.html",
+    "source": "tools/mayatnik-journal/lower-rectangle-512-20261211/scene.json",
+    "sceneSha256": "050ade2f2b90adf3219f6354d15bb4a3673e9b9b1e083b91238d0d7c3a99e913",
+    "frame": 1,
+    "rows": 1024
+  },
+  {
+    "video": "-TH5nu6qF74",
+    "title": "Ромбовый Маятник → Аниматрица · Нижний прямоугольник · 4K · Аниматрица",
+    "url": "https://1001100.online/issledovanie/video-scenes/-TH5nu6qF74-code.html",
+    "source": "tools/mayatnik-journal/lower-rectangle-512-20261211/scene.json",
+    "sceneSha256": "64b652bc873b620600bf47b9b8676000eae549be6d2b5cde352f5b98694ce443",
+    "frame": 512,
+    "rows": 1024,
+    "suffix": "-TH5nu6qF74-code",
+    "part": "Аниматрица"
+  },
+  {
+    "video": "-WXeCDsf5_k",
+    "title": "Ромбовый Маятник · Кадры 1–4096 · 15 минут в 4К",
+    "url": "https://1001100.online/issledovanie/video-scenes/-WXeCDsf5_k.html",
+    "source": "tools/youtube/romb-4096-15min-2026-12-09/scene.json",
+    "sceneSha256": "23bf354fcfe1e0b902d093d87d01e6d2b885c4776977fdd9df91af87a38d5c9c",
+    "frame": 1,
+    "rows": 1024
+  },
+  {
+    "video": "0cPIoqcshy8",
+    "title": "Маятниковые Пузыри",
+    "url": "https://1001100.online/issledovanie/video-scenes/0cPIoqcshy8.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "d09d981f906f90979c40a9fc06fd7f2db6bebd040817cbf2d4e88bf561292281",
+    "frame": 1,
+    "rows": 2048,
+    "preset": "xnor-bubbles"
+  },
+  {
+    "video": "3YCA_b_1At8",
+    "title": "XOR-бинокль ЧБ · 2N−1 · Стык в один ряд",
+    "url": "https://1001100.online/issledovanie/video-scenes/3YCA_b_1At8.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "aaf9b8b2c5c3eeec53cdaed1e57088cc29b372a901d8c78879be8be19a7b7c86",
+    "frame": 1,
+    "rows": 2048,
+    "preset": "binocular-bw"
+  },
+  {
+    "video": "4_XYyU9kGqU",
+    "title": "Аниматрица N512 в квадрате · два поля друг над другом, полный цикл Mixed",
+    "url": "https://1001100.online/issledovanie/video-scenes/4_XYyU9kGqU.html",
+    "source": "tools/youtube/animatrix-frame-1/scene-frame-1-url.txt",
+    "sceneSha256": "d20d42df57c87a7343718540ea7195dbe9dbc89c717dcd9404e3e23c93bfcda2",
+    "frame": 1,
+    "rows": 512
+  },
+  {
+    "video": "72fz93JK1Es",
+    "title": "Ромбовый Маятник · Оранжевый XOR и три угловых ромба · 2–4096 | Зеркалиус",
+    "url": "https://1001100.online/issledovanie/video-scenes/72fz93JK1Es.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "0919b843ed889dd1061b5f5de20a515cd92d1a73be56389b6e414c5fa9bfe6c0",
+    "frame": 2,
+    "rows": 2048,
+    "preset": "orange-rhombs"
+  },
+  {
+    "video": "FW4pphFbLU4",
+    "title": "Ромбовый Маятник · Углы вниз и стробоскоп 17/1 · Кадры 1–512 | Зеркалиус",
+    "url": "https://1001100.online/issledovanie/video-scenes/FW4pphFbLU4.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "7b3e6f5b8eeb005b111b53077f9be8132d1ced2730a5630be544afc3755b099e",
+    "frame": 1,
+    "rows": 1024,
+    "preset": "upper-sides-strobe"
+  },
+  {
+    "video": "JSSsohuj47c",
+    "title": "Цветные фрактальные ромбы · 1–2048 · точные пиксели 2×2 · 4K",
+    "url": "https://1001100.online/issledovanie/romb-fractal-1024-2048/postroenie.html",
+    "source": "issledovanie/romb-fractal-1024-2048/scene.json",
+    "frame": 314,
+    "rows": 1024
+  },
+  {
+    "video": "KN4IB3T5lg4",
+    "title": "Фрактальный Маятник · 6561 треугольник · XOR · 0–9128 | Зеркалиус",
+    "url": "https://1001100.online/issledovanie/video-scenes/KN4IB3T5lg4.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "bef3f09e15448b11199a8bf7592b4abf398943f88ab2c520db70ba00554321c5",
+    "frame": 0,
+    "rows": 2048,
+    "preset": "fractal-level8"
+  },
+  {
+    "video": "LFMvklm2oKc",
+    "title": "Фрактальный Маятник · Параллельный ход · Кадры 1–512 | Зеркалиус",
+    "url": "https://1001100.online/issledovanie/video-scenes/LFMvklm2oKc.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "50ee0ff06e0ff8355e13da6344eabb87b6c728eb00d89fbdfcce4ba387dcbf3f",
+    "frame": 1,
+    "rows": 2048,
+    "preset": "center-parallel-512"
+  },
+  {
+    "video": "QC0W_YN8WrM",
+    "title": "XOR-бинокль ЧБ · 2N · Стык в один ряд",
+    "url": "https://1001100.online/issledovanie/video-scenes/QC0W_YN8WrM.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "8fa8d51e6b87d3fbfef9997f7a7cca2cef332e08f1c7ce8bd9a9874cf1a85f14",
+    "frame": 1,
+    "rows": 2048,
+    "preset": "binocular-wide"
+  },
+  {
+    "video": "R9zr-kg9gkM",
+    "title": "Ромбовый Маятник · Вертикаль 1 024–3 968 | Тёмная музыка из битов · 4K",
+    "url": "https://1001100.online/issledovanie/video-scenes/R9zr-kg9gkM.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "77c3004749bd46c82bf2e31b45417b905a8254e4526e83776d4729123948d1c8",
+    "frame": 1024,
+    "rows": 1024,
+    "preset": "vertical-1024"
+  },
+  {
+    "video": "UDvzqL0IyzY",
+    "title": "Цветной XOR-бинокль · Дырки 255 · раздельные цвета 0 и 1 · 4K",
+    "url": "https://1001100.online/issledovanie/video-scenes/UDvzqL0IyzY.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "6320b2cb522388864f4ca466a57220175fd2ffdb1dec57f3c9cace2159b2a766",
+    "frame": 1,
+    "rows": 1024,
+    "preset": "binocular-color-holes-255"
+  },
+  {
+    "video": "Wg3_Q95Yjwo",
+    "title": "Цветной XOR-бинокль · 16 фаз · 4×4 · 4K",
+    "url": "https://1001100.online/issledovanie/video-scenes/Wg3_Q95Yjwo.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "f693f0cd3ed363563c26b62e5440a49aac020736659b2e0768d5997a65203a32",
+    "frame": 1,
+    "rows": 1024,
+    "preset": "binocular-phases-4"
+  },
+  {
+    "video": "hCs0qLkz6so",
+    "title": "Ромбовый Маятник · XOR · Чётные кадры 2–4096 | Зеркалиус",
+    "url": "https://1001100.online/issledovanie/video-scenes/hCs0qLkz6so.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "350379467925eae5b51a9c02b6c17be4ec887b25f1877cc94870be5d49d9ce4c",
+    "frame": 2,
+    "rows": 2048,
+    "preset": "center-xor"
+  },
+  {
+    "video": "jKTJVJFHalg",
+    "title": "Ромбовый Маятник · XNOR · Чётные кадры 2–4096 | Зеркалиус",
+    "url": "https://1001100.online/issledovanie/video-scenes/jKTJVJFHalg.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "f958311317f92ed609e9b494338004c92e0d2fb8fa7752a9bba26a225964e5b9",
+    "frame": 2,
+    "rows": 2048,
+    "preset": "center-xnor"
+  },
+  {
+    "video": "kjnF5nIF_7o",
+    "title": "Ромбовый Маятник · Звук из битов | 1024 строки · Зеркалиус",
+    "url": "https://1001100.online/issledovanie/video-scenes/kjnF5nIF_7o.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "83fabf4ee43affa216dfe2761e5e931f06f304081cddf6b76926dbe531683d35",
+    "frame": 0,
+    "rows": 1024,
+    "preset": "only-red-white"
+  },
+  {
+    "video": "l5vXlTNBIa4",
+    "title": "fractal pendulum level3 0000 4095 4094x2048 5fps lossless",
+    "url": "https://1001100.online/issledovanie/video-scenes/l5vXlTNBIa4.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "5a4253f1b864426fe0ee5b4ffb7c472497a9d9e29e8733d71a9cf4582b27e7cd",
+    "frame": 0,
+    "rows": 2048,
+    "preset": "fractal-level3"
+  },
+  {
+    "video": "mDDyiNisL-4",
+    "title": "Ромбомонтаж киноленты Серпинского · полный цикл · 4К",
+    "url": "https://1001100.online/issledovanie/video-scenes/mDDyiNisL-4.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "027362e0cabf042ab1f691d2ad17eb752979e42329818bc2ceb3268c13d39c6c",
+    "frame": 3,
+    "rows": 1024,
+    "preset": "sierpinski-film"
+  },
+  {
+    "video": "mFCSld9m_eY",
+    "title": "Цветной XOR-бинокль · 4 угла · 2×2 · 4K",
+    "url": "https://1001100.online/issledovanie/video-scenes/mFCSld9m_eY.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "0bf0535108917312044cda2dd2883260f277e4256f532d7f36ca0319bb3bc8fd",
+    "frame": 1,
+    "rows": 1024,
+    "preset": "binocular-phases-2"
+  },
+  {
+    "video": "ny0yJCdV6xs",
+    "title": "Аниматрица N512 · первый кадр Маятника, разгон и полный цикл Mixed",
+    "url": "https://1001100.online/issledovanie/video-scenes/ny0yJCdV6xs.html",
+    "source": "tools/youtube/animatrix-frame-1/scene-frame-1-url.txt",
+    "sceneSha256": "da019912b07691d8db01fe8f152fb7651fe37d9433f14b00928c7b9cbd5c8f0d",
+    "frame": 1,
+    "rows": 512
+  },
+  {
+    "video": "psSvVW1gaR0",
+    "title": "Ромбовый Маятник · Нижний прямоугольник · 4096 кадров за 10 минут · 4K",
+    "url": "https://1001100.online/issledovanie/video-scenes/psSvVW1gaR0.html",
+    "source": "tools/youtube/primary-lower-4096-2026-12-11/scene.json",
+    "sceneSha256": "39ceae941c972becdd11c32db7eb1b7520117a4aeef3de8c8130229402b8d9d5",
+    "frame": 1,
+    "rows": 1024
+  },
+  {
+    "video": "qzYcZxq4r_g",
+    "title": "Ромбовый Маятник · Красный XOR · Чётные кадры 2–4096 | Зеркалиус",
+    "url": "https://1001100.online/issledovanie/video-scenes/qzYcZxq4r_g.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "db9ea1bfdb2991c1d887d09da072c02a77df3fe5d90f768f9f889e0224b3342e",
+    "frame": 2,
+    "rows": 2048,
+    "preset": "red-xor"
+  },
+  {
+    "video": "w62rVaeDtI0",
+    "title": "Ромбовый Маятник · Оранжевый XOR · Чётные кадры 2–4096 | Зеркалиус",
+    "url": "https://1001100.online/issledovanie/video-scenes/w62rVaeDtI0.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "d82204d153093adf1ae6ad786876de83183bcb72c8ea4409d0346b4ca5f9d4e9",
+    "frame": 2,
+    "rows": 2048,
+    "preset": "orange-xor"
+  },
+  {
+    "video": "wN1xyspZ8Xc",
+    "title": "Три ромба · Центральный XOR · 0–9128 | Фрактальный Маятник Зеркалиуса",
+    "url": "https://1001100.online/issledovanie/video-scenes/wN1xyspZ8Xc.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "ae04be8ce7544fa082de65768c640d0b35687c9e445d151ed1e999baad34b031",
+    "frame": 0,
+    "rows": 1024,
+    "preset": "fractal-three-rhombs"
+  },
+  {
+    "video": "zIWL4-FL4y0",
+    "title": "Цветной XOR-бинокль · музыка из битов",
+    "url": "https://1001100.online/issledovanie/video-scenes/zIWL4-FL4y0.html",
+    "source": "mayatnik/mayatnik-rhomb-video-presets.js",
+    "sceneSha256": "ff5fb75c1404422f31b9e85c40e1b2d7140696cfd9cd3ff9812dbb4df2554e0e",
+    "frame": 1,
+    "rows": 1024,
+    "preset": "binocular-color"
+  }
+]
