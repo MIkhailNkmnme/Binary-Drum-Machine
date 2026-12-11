@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Как работает Аниматрица Code · Разбор ромба</title>
+  <meta name="description" content="Исходный ромб Зеркалиуса, первые проходы Аниматрицы Code и разбор обновления любой клетки.">
+  <script defer src="example.js?v=001"></script>
+  <style>
+    :root { color-scheme: dark; background: #0b1219; color: #dbe7ec; font: 16px/1.55 system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 960px; margin: auto; padding: 28px clamp(16px, 4vw, 48px) 72px; }
+    nav, .related, .controls, .coordinates, .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+    nav { font-size: .92rem; margin-bottom: 32px; }
+    a { color: #83deeb; text-underline-offset: .2em; }
+    :focus-visible { outline: 2px solid #83deeb; outline-offset: 3px; }
+    h1, h2 { line-height: 1.18; color: #eef7fc; }
+    h1 { font-size: clamp(2rem, 6vw, 3.35rem); max-width: 21ch; margin: 0 0 14px; }
+    h2 { font-size: 1.45rem; margin: 32px 0 12px; }
+    p, li { max-width: 72ch; }
+    [hidden] { display: none !important; }
+    .explorer { padding: clamp(12px, 2.5vw, 22px); border: 1px solid #314a5a; border-radius: 10px; background: #101b25; }
+    .controls { justify-content: space-between; }
+    .controls label { display: grid; gap: 3px; flex: 1 1 140px; text-align: center; }
+    button, input { font: inherit; }
+    button { padding: 7px 12px; border: 1px solid #426172; border-radius: 4px; background: #192c38; color: #eef7fc; cursor: pointer; }
+    button:hover:enabled { background: #274456; }
+    button:disabled { opacity: .45; cursor: default; }
+    input { accent-color: #83deeb; }
+    input[type="number"] { width: 4.2rem; }
+    output { font-variant-numeric: tabular-nums; }
+    .boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 18px 0 12px; }
+    figure { margin: 0; }
+    .board { min-width: 0; padding: clamp(6px, 2vw, 14px); background: #0a1118; border: 1px solid #2b4150; border-radius: 6px; }
+    .board figcaption { margin-bottom: 8px; color: #dbe7ec; }
+    .grid { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 1px; margin: auto; max-width: 345px; }
+    .cell { aspect-ratio: 1; display: grid; place-items: center; background: #15212b; color: #8ba5b6; font: 700 clamp(.52rem, 1.8vw, .84rem)/1 ui-monospace, monospace; }
+    .one { background: #244cda; color: #fff; }
+    .zero { background: #ff9a03; color: #141414; }
+    .target, .source { position: relative; z-index: 1; outline: 2px solid #f5f9ff; outline-offset: -1px; }
+    .source { outline: 2px dashed #61ffdf; outline-offset: -2px; }
+    .legend, .coordinates { margin: 10px 0; }
+    .legend { color: #b7cbd7; font-size: .87rem; }
+    .legend span:not(.cell) { display: flex; gap: 7px; align-items: center; }
+    .legend .cell { width: 18px; }
+    .coordinates label { display: flex; align-items: center; gap: 6px; }
+    #explanation { min-height: 3em; margin-bottom: 0; }
+    .photo { max-width: 462px; margin-top: 16px; }
+    .photo img { width: 100%; height: auto; display: block; border: 1px solid #2b4150; }
+    .photo figcaption { margin-top: 8px; }
+    footer { border-top: 1px solid #314a5a; margin-top: 36px; padding-top: 16px; }
+    @media (max-width: 540px) {
+      button { flex: 1; }
+      .controls label { order: -1; flex-basis: 100%; }
+      .boards { grid-template-columns: 1fr; }
+      .board figcaption { text-align: center; }
+      .cell { font-size: clamp(.60rem, 3vw, .84rem); }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <nav aria-label="Разделы">
+    <a href="../Zerkalius-issledovanie.html#animatrix-example">Исследования</a>
+    <a href="../../mayatnik/romb-2.html">Ромбовый Маятник · Черновик 2</a>
+  </nav>
+  <article>
+    <h1>Как работает Аниматрица Code</h1>
+    <p>Возьмём ромб со снимка автора. В сетке 15 × 15 записаны 36 единиц и 28 нулей. Остальные клетки пустые. Аниматрица берёт этот кадр Маятника за проход 0 и преобразует его столбец за столбцом.</p>
+
+    <h2 id="passes">Проходы на сетке</h2>
+    <p>Переключайте проходы и выбирайте клетку по строке и столбцу. Белая рамка отмечает выбранную клетку, бирюзовый пунктир показывает, какую клетку над ней прочитал Code.</p>
+    <section class="explorer" id="explorer" aria-labelledby="passes" hidden>
+      <div class="controls">
+        <button id="previous" type="button">← Назад</button>
+        <label for="pass"><output id="pass-label" for="pass">Проход 1 из 16</output><input id="pass" type="range" min="0" max="16" value="1" aria-label="Номер прохода"></label>
+        <button id="next" type="button">Вперёд →</button>
+      </div>
+      <div class="boards">
+        <figure class="board">
+          <figcaption id="before-caption">До прохода · оригинал</figcaption>
+          <div class="grid" id="before" aria-hidden="true"></div>
+        </figure>
+        <figure class="board">
+          <figcaption id="after-caption">После прохода 1</figcaption>
+          <div class="grid" id="after" aria-hidden="true"></div>
+        </figure>
+      </div>
+      <div class="legend" aria-label="Обозначения">
+        <span><b class="cell one" aria-hidden="true">1</b> Единица</span>
+        <span><b class="cell zero" aria-hidden="true">0</b> Ноль</span>
+        <span><b class="cell" aria-hidden="true">·</b> Пусто</span>
+      </div>
+      <div class="coordinates">
+        <label>Строка <input id="row" type="number" min="1" max="15" value="3" step="1"></label>
+        <label>Столбец <input id="column" type="number" min="1" max="15" value="8" step="1"></label>
+      </div>
+      <p id="explanation" aria-live="polite"></p>
+    </section>
+    <noscript><p>Снимок и разбор первого прохода доступны ниже. Переключение проходов требует JavaScript.</p></noscript>
+
+    <h2>Правило одной клетки</h2>
+    <p>Верхняя строка остаётся прежней. Ниже Code идёт сверху вниз и сравнивает старое значение текущей клетки с уже обновлённой клеткой над ней.</p>
+    <ol>
+      <li>Сверху пусто — текущее значение остаётся.</li>
+      <li>Сверху такой же бит — текущая клетка становится пустой.</li>
+      <li>Сверху бит, а в текущей клетке пусто или другой бит — верхний бит записывается в текущую клетку.</li>
+    </ol>
+    <p>Так работает смешанный режим Code. Нули и единицы участвуют в правиле на равных. В однобитовом режиме исходные нули сначала превращаются в единицы.</p>
+
+    <h2>Первый проход по центру ромба</h2>
+    <p>В столбце 8, прямо под верхней единицей, строка 2 была пустой и получила <strong>1</strong>. В строке 3 стоял <strong>0</strong>. Она читает уже обновлённую строку 2, поэтому тоже получает <strong>1</strong>. Дойдя до строки 9, Code встречает старую <strong>1</strong> под уже записанной <strong>1</strong> и очищает клетку. Строка 10 теперь видит над собой пустоту и сохраняет своё значение.</p>
+
+    <h2>Исходный снимок</h2>
+    <figure class="photo">
+      <img src="figures/original.png" width="462" height="436" loading="lazy" alt="Ромб с синими единицами, оранжевыми нулями и подписью «Оригинал»">
+      <figcaption>Снимок автора. В разборе используется сетка снимка от верхней до нижней вершины.</figcaption>
+    </figure>
+  </article>
+  <footer class="related">
+    <a href="../../wolfram/animatrix.html#2">Правило Code и связь с работой Вольфрама</a>
+    <a href="../animatrix-letters/">Другие наблюдения Аниматрицы</a>
+  </footer>
+</main>
+</body>
+</html>
