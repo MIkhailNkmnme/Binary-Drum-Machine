@@ -1,0 +1,238 @@
+{
+  "version": 1,
+  "status": "encoded-and-decoded-exact",
+  "first": 1,
+  "last": 512,
+  "frameCount": 512,
+  "fps": 3,
+  "durationSeconds": 170.66666666666666,
+  "durationExact": "512/3",
+  "audio": false,
+  "sourceProof": "tools/mayatnik-journal/lower-rectangle-512-20261211/results/render.json",
+  "sourceProofSha256": "cbba406acd3249b3b06bdc0331c6a48eedce4b5699f070ab5436c364f329cb07",
+  "encoderScriptSha256": "578d6a62c0ec8c3b07d466857e69bea1f02fd1f52b5c9a98557b6d8e493942c3",
+  "native": {
+    "width": 1023,
+    "height": 512,
+    "scale": 1
+  },
+  "delivery": {
+    "width": 4096,
+    "height": 2160,
+    "scale": 4,
+    "contentWidth": 4092,
+    "contentHeight": 2048,
+    "padding": {
+      "left": 2,
+      "right": 2,
+      "top": 56,
+      "bottom": 56,
+      "color": "#0b1620"
+    }
+  },
+  "files": [
+    {
+      "name": "lower-rectangle-1-512-native-rgb.mov",
+      "bytes": 53595259,
+      "sha256": "7ee07ae3cfa4ff8b2832087fc2f07749020d7257db955059927e432418e8fa2c",
+      "nativeRgbaHashesMatched": 512,
+      "packetTimestampsChecked": 512,
+      "timeBase": "1/90000",
+      "durationExact": "512/3",
+      "probe": {
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "png",
+            "codec_long_name": "PNG (Portable Network Graphics) image",
+            "codec_type": "video",
+            "codec_tag_string": "png ",
+            "codec_tag": "0x20676e70",
+            "width": 1023,
+            "height": 512,
+            "coded_width": 1023,
+            "coded_height": 512,
+            "has_b_frames": 0,
+            "pix_fmt": "rgb24",
+            "level": -99,
+            "color_range": "pc",
+            "color_space": "gbr",
+            "color_transfer": "iec61966-2-1",
+            "color_primaries": "bt709",
+            "field_order": "progressive",
+            "id": "0x1",
+            "r_frame_rate": "3/1",
+            "avg_frame_rate": "3/1",
+            "time_base": "1/90000",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 15360000,
+            "duration": "170.666667",
+            "bit_rate": "2512129",
+            "nb_frames": "512",
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "handler_name": "VideoHandler",
+              "vendor_id": "FFMP",
+              "encoder": "Lavc63.1.101 png"
+            }
+          }
+        ],
+        "format": {
+          "filename": "E:\\GD\\_pzl\\Zerkulis\\archive\\renders\\lower-rectangle-512-20261211\\lower-rectangle-1-512-native-rgb.partial.mov",
+          "nb_streams": 1,
+          "nb_programs": 0,
+          "nb_stream_groups": 0,
+          "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+          "format_long_name": "QuickTime / MOV",
+          "start_time": "0.000000",
+          "duration": "170.666667",
+          "size": "53595259",
+          "bit_rate": "2512277",
+          "probe_score": 100,
+          "tags": {
+            "major_brand": "qt  ",
+            "minor_version": "512",
+            "compatible_brands": "qt  ",
+            "encoder": "Lavf63.1.101"
+          }
+        }
+      }
+    },
+    {
+      "name": "lower-rectangle-1-512-4k-rgb.mov",
+      "bytes": 124248447,
+      "sha256": "1257e1093d635aa6b91a9b2a7f2a266c2b00ebe0f49ffac9a0e2a8a3f27a818f",
+      "nativeRgbaHashesMatched": 512,
+      "packetTimestampsChecked": 512,
+      "timeBase": "1/90000",
+      "durationExact": "512/3",
+      "probe": {
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "png",
+            "codec_long_name": "PNG (Portable Network Graphics) image",
+            "codec_type": "video",
+            "codec_tag_string": "png ",
+            "codec_tag": "0x20676e70",
+            "width": 4096,
+            "height": 2160,
+            "coded_width": 4096,
+            "coded_height": 2160,
+            "has_b_frames": 0,
+            "pix_fmt": "rgb24",
+            "level": -99,
+            "color_range": "pc",
+            "color_space": "gbr",
+            "color_transfer": "iec61966-2-1",
+            "color_primaries": "bt709",
+            "field_order": "progressive",
+            "id": "0x1",
+            "r_frame_rate": "3/1",
+            "avg_frame_rate": "3/1",
+            "time_base": "1/90000",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 15360000,
+            "duration": "170.666667",
+            "bit_rate": "5823982",
+            "nb_frames": "512",
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "handler_name": "VideoHandler",
+              "vendor_id": "FFMP",
+              "encoder": "Lavc63.1.101 png"
+            }
+          }
+        ],
+        "format": {
+          "filename": "E:\\GD\\_pzl\\Zerkulis\\archive\\renders\\lower-rectangle-512-20261211\\lower-rectangle-1-512-4k-rgb.partial.mov",
+          "nb_streams": 1,
+          "nb_programs": 0,
+          "nb_stream_groups": 0,
+          "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+          "format_long_name": "QuickTime / MOV",
+          "start_time": "0.000000",
+          "duration": "170.666667",
+          "size": "124248447",
+          "bit_rate": "5824145",
+          "probe_score": 100,
+          "tags": {
+            "major_brand": "qt  ",
+            "minor_version": "512",
+            "compatible_brands": "qt  ",
+            "encoder": "Lavf63.1.101"
+          }
+        }
+      }
+    }
+  ],
+  "full4kFramesCompared": [
+    {
+      "frame": 1,
+      "rgbaSha256": "e91c065db8924ace989a913af6b691ae3f89fad89a61e38f934ee938a902c977",
+      "all4x4BlocksExact": true,
+      "allPaddingPixelsExact": true
+    },
+    {
+      "frame": 256,
+      "rgbaSha256": "8301651f754304af66da236d23a49cd6fa2e091cbe803eb3feeac60c4e00f4c0",
+      "all4x4BlocksExact": true,
+      "allPaddingPixelsExact": true
+    },
+    {
+      "frame": 447,
+      "rgbaSha256": "ad109e9543587a848742669b27f8f0c76bb8354b75adb454759264782a934df4",
+      "all4x4BlocksExact": true,
+      "allPaddingPixelsExact": true
+    },
+    {
+      "frame": 512,
+      "rgbaSha256": "97f7f46b34ff144dcc0339b4a5f74de4bfe2c490a0e98dd9c454e8cdbcd7f27b",
+      "all4x4BlocksExact": true,
+      "allPaddingPixelsExact": true
+    }
+  ],
+  "ffmpeg": "ffmpeg version 9.0.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers"
+}
