@@ -1,0 +1,4377 @@
+{
+  "version": "0.001",
+  "status": "100-frames-rendered-and-pixel-verified",
+  "source": {
+    "engine": "ordinary-rhomb-pendulum",
+    "frame": 2048,
+    "wallpaperManifestSha256": "efee3249027734c188f5c1186545f3e0f060f1fd90765b52d1c4cb6854db0a12",
+    "nativeClassMapSha256": "5f9262d64e9a38f1e3fd6d8731a7a12f38cd9c3cdd40b186484687bd3b8d4b2a",
+    "nativeEngineRevision": "2134a03ac1543e5355c57633b27a13b549782efa",
+    "sceneSha256": "7088be01af1b084743be40e68581487a58a946c9ddad2f4428a5f9bdf563454b"
+  },
+  "strobe": {
+    "rule": "  function screenInk(ink, painted, bit = 0) {\n    if (!strobeRendering) return ink;\n    if (painted) return strobePaint ? (ink ^ 0x00ffffff) >>> 0 : ink;\n    return strobeBits ? colorWords[1-bit] : ink;\n  }",
+    "ruleFile": "mayatnik/mayatnik-rhomb-pendulum.js",
+    "ruleFileSha256": "6985814c4e1f5d48047169ddf704f1a96d5e48f8c912ac29b87e7f2b5c82c024",
+    "paintedClasses": [
+      1,
+      3
+    ],
+    "bitClasses": [
+      2,
+      0
+    ],
+    "oddFrames": "original",
+    "evenFrames": "bit-color swap and painted RGB XORffffff",
+    "padding": "original palette background, unchanged in either state",
+    "bits": true,
+    "paint": true
+  },
+  "geometry": {
+    "fullNative": {
+      "width": 2047,
+      "height": 1023
+    },
+    "crop": {
+      "left": 512,
+      "top": 511,
+      "right": 1535,
+      "bottom": 1023
+    },
+    "boundsConvention": "zero-based half-open",
+    "nativeCrop": {
+      "width": 1023,
+      "height": 512
+    },
+    "scale": 4,
+    "content": {
+      "width": 4092,
+      "height": 2048
+    },
+    "padding": {
+      "left": 2,
+      "right": 2,
+      "top": 56,
+      "bottom": 56
+    },
+    "width": 4096,
+    "height": 2160
+  },
+  "fps": "3",
+  "frameCount": 100,
+  "paletteCount": 100,
+  "duration": "100/3",
+  "audio": false,
+  "verification": {
+    "decodedPngs": 100,
+    "everyRgbaByte": true,
+    "every4x4Block": true,
+    "everyPaddingPixel": true,
+    "allSourceWallpaperHashes": true,
+    "newPaletteEveryFrame": true,
+    "originalFrames": 50,
+    "nativeStrobeFrames": 50
+  },
+  "frames": [
+    {
+      "index": 1,
+      "file": "frames/frame-001.png",
+      "source": "pendulum-2048-001.png",
+      "paletteIndex": 1,
+      "paletteName": "Киноварь · Ночь",
+      "strobeActive": false,
+      "time": "0",
+      "duration": "1/3",
+      "sourcePngSha256": "36b15aad553e449cbb51000af925e7042109b8643369659a0214ee0ef1297e3b",
+      "pngSha256": "36b15aad553e449cbb51000af925e7042109b8643369659a0214ee0ef1297e3b",
+      "rgbaSha256": "2e7975c5d8690c6a760f169359d89ee50da28430dca716159624cedb63b63590",
+      "bytes": 347440,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f4e8dc",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#2c6d67",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#dd2113",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0e1a20",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f4e8dc",
+        "#2c6d67",
+        "#dd2113",
+        "#0e1a20"
+      ],
+      "paddingColor": "#0e1a20"
+    },
+    {
+      "index": 2,
+      "file": "frames/frame-002.png",
+      "source": "pendulum-2048-002.png",
+      "paletteIndex": 2,
+      "paletteName": "Янтарь · Ночь",
+      "strobeActive": true,
+      "time": "1/3",
+      "duration": "1/3",
+      "sourcePngSha256": "d211e1eda75d1370fec44835b8030b208cbab75ece9c159200221a0de4a02d0f",
+      "pngSha256": "b222e1e2f640a5d2fec6e492b943d691dce6a1a1bfeab4fb4c61b0a24c628ccc",
+      "rgbaSha256": "4fcdf54e5995b0b52d789123fd029ac16f7d9d61aea6644190a0000fb23057ae",
+      "bytes": 339275,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f4f1dc",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#2c5a6d",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#c26311",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0e1320",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#c26311",
+        "#d3a592",
+        "#f4f1dc",
+        "#f1ecdf"
+      ],
+      "paddingColor": "#0e1320"
+    },
+    {
+      "index": 3,
+      "file": "frames/frame-003.png",
+      "source": "pendulum-2048-003.png",
+      "paletteIndex": 3,
+      "paletteName": "Шафран · Ночь",
+      "strobeActive": false,
+      "time": "2/3",
+      "duration": "1/3",
+      "sourcePngSha256": "2e07fde25e3ddeb282df5c88c35d15d51938f7797c36cff7630343a2894afde1",
+      "pngSha256": "2e07fde25e3ddeb282df5c88c35d15d51938f7797c36cff7630343a2894afde1",
+      "rgbaSha256": "188b7b7d68e5deaf9f8624e4fd7d46f393511e6d95bea85e009857698ea10256",
+      "bytes": 347597,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#eef4dc",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#2c436d",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#967e0d",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0f0e20",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#eef4dc",
+        "#2c436d",
+        "#967e0d",
+        "#0f0e20"
+      ],
+      "paddingColor": "#0f0e20"
+    },
+    {
+      "index": 4,
+      "file": "frames/frame-004.png",
+      "source": "pendulum-2048-004.png",
+      "paletteIndex": 4,
+      "paletteName": "Лайм · Ночь",
+      "strobeActive": true,
+      "time": "1",
+      "duration": "1/3",
+      "sourcePngSha256": "1fcae60df43846349f4d2e0d9cc1615a3069570f37ed8964aa089c044fcff6de",
+      "pngSha256": "f44c9f0f8328ffd6fc4ce34949f521a835418e9d4aa7d50bc07bb7da57ac680b",
+      "rgbaSha256": "7c045ffe250e27ee2b84025a85c9363a1c504c3d982adff4b309ef671f681231",
+      "bytes": 344722,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#e4f4dc",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#322c6d",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#64840b",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#170e20",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#64840b",
+        "#cdd392",
+        "#e4f4dc",
+        "#e8f1df"
+      ],
+      "paddingColor": "#170e20"
+    },
+    {
+      "index": 5,
+      "file": "frames/frame-005.png",
+      "source": "pendulum-2048-005.png",
+      "paletteIndex": 5,
+      "paletteName": "Папоротник · Ночь",
+      "strobeActive": false,
+      "time": "4/3",
+      "duration": "1/3",
+      "sourcePngSha256": "a2103c493809e97f44cb26387b12660fb389d861e2b1e703a269c1938a070c5c",
+      "pngSha256": "a2103c493809e97f44cb26387b12660fb389d861e2b1e703a269c1938a070c5c",
+      "rgbaSha256": "f06ad37088061ec3b86fe38bc4d636b932cad4b24e50787322e0c599135bcf61",
+      "bytes": 346702,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#dcf4df",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#502c6d",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#2e840b",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#200e20",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#dcf4df",
+        "#502c6d",
+        "#2e840b",
+        "#200e20"
+      ],
+      "paddingColor": "#200e20"
+    },
+    {
+      "index": 6,
+      "file": "frames/frame-006.png",
+      "source": "pendulum-2048-006.png",
+      "paletteIndex": 6,
+      "paletteName": "Малахит · Ночь",
+      "strobeActive": true,
+      "time": "5/3",
+      "duration": "1/3",
+      "sourcePngSha256": "2ed539953f31cb5ad0a10074151b905619ce8c3ac798d53be5965ac9099b8098",
+      "pngSha256": "d5f36c8593334bfec8a25b5a9451e098c43ba1230b9d8d967e14e8cf6041e991",
+      "rgbaSha256": "08361cc3fa0ce9e4cf309bb8692b9f5c8615f98ad826e14e49fa671fc9c0b33e",
+      "bytes": 343619,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#dcf4ec",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6d2c69",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#0b8428",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#200e17",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#0b8428",
+        "#92d396",
+        "#dcf4ec",
+        "#dff1e8"
+      ],
+      "paddingColor": "#200e17"
+    },
+    {
+      "index": 7,
+      "file": "frames/frame-007.png",
+      "source": "pendulum-2048-007.png",
+      "paletteIndex": 7,
+      "paletteName": "Нефрит · Ночь",
+      "strobeActive": false,
+      "time": "2",
+      "duration": "1/3",
+      "sourcePngSha256": "c3316c2749ac376221d4b73732f5b8b88a9f0017e8b35ad567a6bd8643e84352",
+      "pngSha256": "c3316c2749ac376221d4b73732f5b8b88a9f0017e8b35ad567a6bd8643e84352",
+      "rgbaSha256": "55f4b431ca51ec6e0fbc5333ea99a6e0eb4edeb03f3c448edabe055b5cc0364e",
+      "bytes": 348000,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#dcf2f4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6d2c4e",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#0b845a",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#200e10",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#dcf2f4",
+        "#6d2c4e",
+        "#0b845a",
+        "#200e10"
+      ],
+      "paddingColor": "#200e10"
+    },
+    {
+      "index": 8,
+      "file": "frames/frame-008.png",
+      "source": "pendulum-2048-008.png",
+      "paletteIndex": 8,
+      "paletteName": "Лагуна · Ночь",
+      "strobeActive": true,
+      "time": "7/3",
+      "duration": "1/3",
+      "sourcePngSha256": "a6a02e04d1c51d647b037515f62f13a4b6990c698caf3bd0db6a8c140b8e412a",
+      "pngSha256": "c48036b91535ed4ed1a808a3140e18747e0098bcd17c3346d1e6ad609a2ae50c",
+      "rgbaSha256": "eeff66a05c39a395246eb5f7f3bd946c1b38f733a070ced44ae07f0cb3a8c841",
+      "bytes": 347034,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#dceaf4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6d2c38",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#0b8482",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#20120e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#0b8482",
+        "#92d3c7",
+        "#dceaf4",
+        "#dfedf1"
+      ],
+      "paddingColor": "#20120e"
+    },
+    {
+      "index": 9,
+      "file": "frames/frame-009.png",
+      "source": "pendulum-2048-009.png",
+      "paletteIndex": 9,
+      "paletteName": "Лёд · Ночь",
+      "strobeActive": false,
+      "time": "8/3",
+      "duration": "1/3",
+      "sourcePngSha256": "ca63dcc4bc73a27e4f92d9255f93f08dca37f0831eb4877d673e3caca2c3b87f",
+      "pngSha256": "ca63dcc4bc73a27e4f92d9255f93f08dca37f0831eb4877d673e3caca2c3b87f",
+      "rgbaSha256": "232e3de4935f5167c83349cceec2927837e646ac214dda4cf0f09a77b9368a46",
+      "bytes": 340006,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#dce5f4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6d2f2c",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#0d7996",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#20160e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#dce5f4",
+        "#6d2f2c",
+        "#0d7996",
+        "#20160e"
+      ],
+      "paddingColor": "#20160e"
+    },
+    {
+      "index": 10,
+      "file": "frames/frame-010.png",
+      "source": "pendulum-2048-010.png",
+      "paletteIndex": 10,
+      "paletteName": "Лазурь · Ночь",
+      "strobeActive": true,
+      "time": "3",
+      "duration": "1/3",
+      "sourcePngSha256": "ca08e87cba726537bc55d6304155a08cd882c92b52e077655cbeb6317f69e02a",
+      "pngSha256": "31374c7043b6b1929a3ffd2d559c710a9277b4dc0134442f49e079f24271ad53",
+      "rgbaSha256": "a1cdaeffa3f0e217ba51d9682994dff0b061bf3a7eff4f2442abd5d31ec08db0",
+      "bytes": 345710,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#dcdff4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6d3e2c",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#1172c2",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#201b0e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#1172c2",
+        "#92c1d3",
+        "#dcdff4",
+        "#dfe4f1"
+      ],
+      "paddingColor": "#201b0e"
+    },
+    {
+      "index": 11,
+      "file": "frames/frame-011.png",
+      "source": "pendulum-2048-011.png",
+      "paletteIndex": 11,
+      "paletteName": "Кобальт · Ночь",
+      "strobeActive": false,
+      "time": "10/3",
+      "duration": "1/3",
+      "sourcePngSha256": "e1e40578a900cfa17de269c4fab65b9e11c42e1e8795a6a5725f371850c8db61",
+      "pngSha256": "e1e40578a900cfa17de269c4fab65b9e11c42e1e8795a6a5725f371850c8db61",
+      "rgbaSha256": "bc166c5c4000ba0d8ba9f43ed997a5c211d86f51ba6570a14f8aa8f666c3190f",
+      "bytes": 348520,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#dedcf4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6d4d2c",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#1356dd",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#201f0e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#dedcf4",
+        "#6d4d2c",
+        "#1356dd",
+        "#201f0e"
+      ],
+      "paddingColor": "#201f0e"
+    },
+    {
+      "index": 12,
+      "file": "frames/frame-012.png",
+      "source": "pendulum-2048-012.png",
+      "paletteIndex": 12,
+      "paletteName": "Ультрамарин · Ночь",
+      "strobeActive": true,
+      "time": "11/3",
+      "duration": "1/3",
+      "sourcePngSha256": "d073bb0e974febb7e16e2649136f36784c48b779bf84186b47045dfc535d10fe",
+      "pngSha256": "c605026a834a3d97726a4cd24be88efac5be0ec244dcb0baff613dbe42f37b2d",
+      "rgbaSha256": "a6145a1620bd66be90457f13166500d5539daac47b7939bee7909645da54205c",
+      "bytes": 340437,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#e4dcf4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6d5c2c",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#1327dd",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#1d200e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#1327dd",
+        "#92a3d3",
+        "#e4dcf4",
+        "#e2dff1"
+      ],
+      "paddingColor": "#1d200e"
+    },
+    {
+      "index": 13,
+      "file": "frames/frame-013.png",
+      "source": "pendulum-2048-013.png",
+      "paletteIndex": 13,
+      "paletteName": "Ирис · Ночь",
+      "strobeActive": false,
+      "time": "4",
+      "duration": "1/3",
+      "sourcePngSha256": "0ceba97d886a9111a387f800024fd2388160c0abbde122b7c415e691686c3c52",
+      "pngSha256": "0ceba97d886a9111a387f800024fd2388160c0abbde122b7c415e691686c3c52",
+      "rgbaSha256": "a2d0f984a0f0fc476726d5b0190195247adae9cd8618e2fca3e36066ca74f3de",
+      "bytes": 347010,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#eadcf4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6d6d2c",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#3513dd",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#18200e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#eadcf4",
+        "#6d6d2c",
+        "#3513dd",
+        "#18200e"
+      ],
+      "paddingColor": "#18200e"
+    },
+    {
+      "index": 14,
+      "file": "frames/frame-014.png",
+      "source": "pendulum-2048-014.png",
+      "paletteIndex": 14,
+      "paletteName": "Фиалка · Ночь",
+      "strobeActive": true,
+      "time": "13/3",
+      "duration": "1/3",
+      "sourcePngSha256": "e98c1053a0f632ada498475371b0bd7bc5df0acbdf915defbf633efd19f5f92f",
+      "pngSha256": "eac762456e63e7a82ed0397069245866656d968b16aa28cbd3c25ae2a829b1bd",
+      "rgbaSha256": "7503d7bd28984f9fbaef0ea6aa6a8f4892defe384b0dc7e4c812251daed56687",
+      "bytes": 343634,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f2dcf4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#596d2c",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#7413dd",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#13200e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#7413dd",
+        "#a692d3",
+        "#f2dcf4",
+        "#ecdff1"
+      ],
+      "paddingColor": "#13200e"
+    },
+    {
+      "index": 15,
+      "file": "frames/frame-015.png",
+      "source": "pendulum-2048-015.png",
+      "paletteIndex": 15,
+      "paletteName": "Орхидея · Ночь",
+      "strobeActive": false,
+      "time": "14/3",
+      "duration": "1/3",
+      "sourcePngSha256": "4668bf6654c7bbd2a336c9cecaf8b9c2eca532ffa3942d4a50945dcde1b0641f",
+      "pngSha256": "4668bf6654c7bbd2a336c9cecaf8b9c2eca532ffa3942d4a50945dcde1b0641f",
+      "rgbaSha256": "99f318d333b5015448e4800533b393060358a00b9d1266e91c385cc1a039acb4",
+      "bytes": 341738,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f4dcf0",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#476d2c",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#aa13dd",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0e200e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f4dcf0",
+        "#476d2c",
+        "#aa13dd",
+        "#0e200e"
+      ],
+      "paddingColor": "#0e200e"
+    },
+    {
+      "index": 16,
+      "file": "frames/frame-016.png",
+      "source": "pendulum-2048-016.png",
+      "paletteIndex": 16,
+      "paletteName": "Фуксия · Ночь",
+      "strobeActive": true,
+      "time": "5",
+      "duration": "1/3",
+      "sourcePngSha256": "4d802598a03c40aad8af7e4b67a68c46bcb100b65574bfaaec6852e7eeb96fb1",
+      "pngSha256": "a75603f671011cf2dc5a5e5b0166c463855c8b80a319fcd8bfd246fc1b792722",
+      "rgbaSha256": "b1052c3469c8fd3302cf744fefa324302bf24fbf0c33a8124356216d8497160a",
+      "bytes": 338243,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f4dce9",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#336d2c",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#c211b9",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0e2013",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#c211b9",
+        "#cc92d3",
+        "#f4dce9",
+        "#f1dfec"
+      ],
+      "paddingColor": "#0e2013"
+    },
+    {
+      "index": 17,
+      "file": "frames/frame-017.png",
+      "source": "pendulum-2048-017.png",
+      "paletteIndex": 17,
+      "paletteName": "Малина · Ночь",
+      "strobeActive": false,
+      "time": "16/3",
+      "duration": "1/3",
+      "sourcePngSha256": "981dd9c7804e975c8943a11f4711e312dcd47d4938168d788370b78b42b2b920",
+      "pngSha256": "981dd9c7804e975c8943a11f4711e312dcd47d4938168d788370b78b42b2b920",
+      "rgbaSha256": "02dd348e5aac126febfd2547c8569c28c3ee8d8e14f8c66cf34a43341adfd7c1",
+      "bytes": 342119,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f4dcdf",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#2c6d3f",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#dd137f",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0e201b",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f4dcdf",
+        "#2c6d3f",
+        "#dd137f",
+        "#0e201b"
+      ],
+      "paddingColor": "#0e201b"
+    },
+    {
+      "index": 18,
+      "file": "frames/frame-018.png",
+      "source": "pendulum-2048-018.png",
+      "paletteIndex": 18,
+      "paletteName": "Коралл · Ночь",
+      "strobeActive": true,
+      "time": "17/3",
+      "duration": "1/3",
+      "sourcePngSha256": "d1b792207fb60fd272220509109eb56f65fff3573324856592c30e243712730a",
+      "pngSha256": "1507df22552caf848253a52e11bced3edb26acb72eb837801754163d78975423",
+      "rgbaSha256": "63e5a7a45953189436738a5452fe9cd3e09f7504ae35225ee6c6bfdc117b24e0",
+      "bytes": 341246,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f4e0dc",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#2c6d53",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#dd1342",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0e2020",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#dd1342",
+        "#d392ac",
+        "#f4e0dc",
+        "#f1dfdf"
+      ],
+      "paddingColor": "#0e2020"
+    },
+    {
+      "index": 19,
+      "file": "frames/frame-019.png",
+      "source": "pendulum-2048-019.png",
+      "paletteIndex": 19,
+      "paletteName": "Медь · Ночь",
+      "strobeActive": false,
+      "time": "6",
+      "duration": "1/3",
+      "sourcePngSha256": "bedb2889536d08b437309b51312642f4b73c02c9991a41b510d64cc98fff37b3",
+      "pngSha256": "bedb2889536d08b437309b51312642f4b73c02c9991a41b510d64cc98fff37b3",
+      "rgbaSha256": "178b435fa40b887ae91a66e00de814a28cc4080b992455ef03f96dc37bc97efc",
+      "bytes": 347953,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f4eddc",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#2c666d",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#dd4c13",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0e1620",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f4eddc",
+        "#2c666d",
+        "#dd4c13",
+        "#0e1620"
+      ],
+      "paddingColor": "#0e1620"
+    },
+    {
+      "index": 20,
+      "file": "frames/frame-020.png",
+      "source": "pendulum-2048-020.png",
+      "paletteIndex": 20,
+      "paletteName": "Золото · Ночь",
+      "strobeActive": true,
+      "time": "19/3",
+      "duration": "1/3",
+      "sourcePngSha256": "ee7f09d3e842f1d0284c15915d864dc8e73d0f5d033747c293917b1469cbd63e",
+      "pngSha256": "9443ea7729af584898faf26f24885ca26dde7adfb6b024910acb502a2aad5240",
+      "rgbaSha256": "35b30a318df9a1e182b1504b5776439614f5791e510a43d1c49df1e0513f682c",
+      "bytes": 340521,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f2f4dc",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#2c4e6d",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#ab740f",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0e1020",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#ab740f",
+        "#d3b192",
+        "#f2f4dc",
+        "#f1efdf"
+      ],
+      "paddingColor": "#0e1020"
+    },
+    {
+      "index": 21,
+      "file": "frames/frame-021.png",
+      "source": "pendulum-2048-021.png",
+      "paletteIndex": 21,
+      "paletteName": "Киноварь · Фарфор",
+      "strobeActive": false,
+      "time": "20/3",
+      "duration": "1/3",
+      "sourcePngSha256": "448c6ce870d04c36115c19efcb536ca6a37210861f0347a272f962b0ef2670eb",
+      "pngSha256": "448c6ce870d04c36115c19efcb536ca6a37210861f0347a272f962b0ef2670eb",
+      "rgbaSha256": "a829f90beb3ada0f234dc1021484591e13a9a2d27ecdc66f74a2773ffb0a9128",
+      "bytes": 343345,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f9f2f1",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#67ad94",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#8f2119",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#20333c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f9f2f1",
+        "#67ad94",
+        "#8f2119",
+        "#20333c"
+      ],
+      "paddingColor": "#20333c"
+    },
+    {
+      "index": 22,
+      "file": "frames/frame-022.png",
+      "source": "pendulum-2048-022.png",
+      "paletteIndex": 22,
+      "paletteName": "Янтарь · Фарфор",
+      "strobeActive": true,
+      "time": "7",
+      "duration": "1/3",
+      "sourcePngSha256": "9854428c6a09879c55eedd1f9f1182b3fa422aef5b6461bd18de3653a24d8bc3",
+      "pngSha256": "8770b8a3b561561f5f19677bc5ca5ead9da47d03136242fa5423159a6ff00bdf",
+      "rgbaSha256": "688a382ab9c6528e5923001293695e872d9f0d10fd70520f294f103a5b63dc71",
+      "bytes": 319051,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f9f6f1",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#67a9ad",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#8f5019",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#20283c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#8f5019",
+        "#985652",
+        "#f9f6f1",
+        "#dfd7c3"
+      ],
+      "paddingColor": "#20283c"
+    },
+    {
+      "index": 23,
+      "file": "frames/frame-023.png",
+      "source": "pendulum-2048-023.png",
+      "paletteIndex": 23,
+      "paletteName": "Шафран · Фарфор",
+      "strobeActive": false,
+      "time": "22/3",
+      "duration": "1/3",
+      "sourcePngSha256": "ab6103ac146de9b6947795f3feabb869fc37f18d989f2db453c916645a194b3f",
+      "pngSha256": "ab6103ac146de9b6947795f3feabb869fc37f18d989f2db453c916645a194b3f",
+      "rgbaSha256": "34e0167276a51a24f204b5456103c9d2390ddae7dde58197aa9acc69fffc8dac",
+      "bytes": 346769,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f9f8f1",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6791ad",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#8f7919",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#22203c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f9f8f1",
+        "#6791ad",
+        "#8f7919",
+        "#22203c"
+      ],
+      "paddingColor": "#22203c"
+    },
+    {
+      "index": 24,
+      "file": "frames/frame-024.png",
+      "source": "pendulum-2048-024.png",
+      "paletteIndex": 24,
+      "paletteName": "Лайм · Фарфор",
+      "strobeActive": true,
+      "time": "23/3",
+      "duration": "1/3",
+      "sourcePngSha256": "68d5cf308ff2f3d08a969d609db5c0e48baed14e56d840459505cca5e7f654d6",
+      "pngSha256": "c1c5e6ffa3bf8e65550ce36dbdbab0f5e5d1054d247f104ce0e2e16d07ba36f5",
+      "rgbaSha256": "9ade0d353f0d4fcc91c0c2ef248961d4759a407122a5450578e670344b2922ce",
+      "bytes": 319351,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f6f9f1",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6771ad",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#708f19",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#2e203c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#708f19",
+        "#988e52",
+        "#f6f9f1",
+        "#d1dfc3"
+      ],
+      "paddingColor": "#2e203c"
+    },
+    {
+      "index": 25,
+      "file": "frames/frame-025.png",
+      "source": "pendulum-2048-025.png",
+      "paletteIndex": 25,
+      "paletteName": "Папоротник · Фарфор",
+      "strobeActive": false,
+      "time": "8",
+      "duration": "1/3",
+      "sourcePngSha256": "8e16f522fe77e746ef47f4d396d23115787cc13c10b7522d5a677eba7bf6c83a",
+      "pngSha256": "8e16f522fe77e746ef47f4d396d23115787cc13c10b7522d5a677eba7bf6c83a",
+      "rgbaSha256": "8fefe9678a5084a0de3fef715b1d731a39673d7dd3fce3db4db64eafb695a262",
+      "bytes": 346148,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f2f9f1",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#7c67ad",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#3b8f19",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#3b203c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f2f9f1",
+        "#7c67ad",
+        "#3b8f19",
+        "#3b203c"
+      ],
+      "paddingColor": "#3b203c"
+    },
+    {
+      "index": 26,
+      "file": "frames/frame-026.png",
+      "source": "pendulum-2048-026.png",
+      "paletteIndex": 26,
+      "paletteName": "Малахит · Фарфор",
+      "strobeActive": true,
+      "time": "25/3",
+      "duration": "1/3",
+      "sourcePngSha256": "c33e579cf6a316cd4c3341fc1e0f20cbbe6a72e1241a00755b76cbf5f93f97ce",
+      "pngSha256": "4a6882bc4d34f7c513f0198f1f0730202b149424f1c896d9a0032a42d43bd853",
+      "rgbaSha256": "5a5fb8cf8140dfa05a3f772f0118aa3a0f8750cdb0134fb9fec23d69c8314d95",
+      "bytes": 319865,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f1f9f4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#a067ad",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#198f35",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#3c202e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#198f35",
+        "#5f9852",
+        "#f1f9f4",
+        "#c3dfd1"
+      ],
+      "paddingColor": "#3c202e"
+    },
+    {
+      "index": 27,
+      "file": "frames/frame-027.png",
+      "source": "pendulum-2048-027.png",
+      "paletteIndex": 27,
+      "paletteName": "Нефрит · Фарфор",
+      "strobeActive": false,
+      "time": "26/3",
+      "duration": "1/3",
+      "sourcePngSha256": "e367d88772605893b83d2caa70240eb5e9a5c005e6720fa4c8d7369561f1eb45",
+      "pngSha256": "e367d88772605893b83d2caa70240eb5e9a5c005e6720fa4c8d7369561f1eb45",
+      "rgbaSha256": "f006e4d953c9ee97928d80beb503d03621b9801c040a147b7435a58f516ca516",
+      "bytes": 347121,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f1f9f7",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#ad679c",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#198f66",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#3c2023",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f1f9f7",
+        "#ad679c",
+        "#198f66",
+        "#3c2023"
+      ],
+      "paddingColor": "#3c2023"
+    },
+    {
+      "index": 28,
+      "file": "frames/frame-028.png",
+      "source": "pendulum-2048-028.png",
+      "paletteIndex": 28,
+      "paletteName": "Лагуна · Фарфор",
+      "strobeActive": true,
+      "time": "9",
+      "duration": "1/3",
+      "sourcePngSha256": "489c5fbd645167854ee981e29305ec1bc850ce86615f11b30d5171a48cc89fba",
+      "pngSha256": "73e1366edb5ed23ba18c249eb829f14cd768f35fab280d9a6fac740382fea4f4",
+      "rgbaSha256": "12880b2babc03cc8332c92176f6ab592ca60f42833ab3f8c566aefcb147fc897",
+      "bytes": 319321,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f1f8f9",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#ad6785",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#198f8d",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#3c2720",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#198f8d",
+        "#52987a",
+        "#f1f8f9",
+        "#c3d8df"
+      ],
+      "paddingColor": "#3c2720"
+    },
+    {
+      "index": 29,
+      "file": "frames/frame-029.png",
+      "source": "pendulum-2048-029.png",
+      "paletteIndex": 29,
+      "paletteName": "Лёд · Фарфор",
+      "strobeActive": false,
+      "time": "28/3",
+      "duration": "1/3",
+      "sourcePngSha256": "d513795ab61a439fbfc749a8d85b6cd76762fd300cb484844030095733d32e28",
+      "pngSha256": "d513795ab61a439fbfc749a8d85b6cd76762fd300cb484844030095733d32e28",
+      "rgbaSha256": "a7e32943896a5a673a563b3bb3f1b46c18c535ea9c2ff43a6428d4b9e44742c5",
+      "bytes": 347206,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f1f6f9",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#ad6775",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#19768f",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#3c2d20",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f1f6f9",
+        "#ad6775",
+        "#19768f",
+        "#3c2d20"
+      ],
+      "paddingColor": "#3c2d20"
+    },
+    {
+      "index": 30,
+      "file": "frames/frame-030.png",
+      "source": "pendulum-2048-030.png",
+      "paletteIndex": 30,
+      "paletteName": "Лазурь · Фарфор",
+      "strobeActive": true,
+      "time": "29/3",
+      "duration": "1/3",
+      "sourcePngSha256": "94098ba6c4d7210c3c71abc7925405d2233cdd250a8f6fba139adcd7800d156b",
+      "pngSha256": "b3646c12b4a4229460b09c25daa80bf5524affee48952579a49e3dc6de34f66c",
+      "rgbaSha256": "671236f43711cad545a8466551a1149d3b7b369acd65db858070792b7b80d53f",
+      "bytes": 323718,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f1f4f9",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#ad6967",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#195a8f",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#3c3320",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#195a8f",
+        "#529698",
+        "#f1f4f9",
+        "#c3ccdf"
+      ],
+      "paddingColor": "#3c3320"
+    },
+    {
+      "index": 31,
+      "file": "frames/frame-031.png",
+      "source": "pendulum-2048-031.png",
+      "paletteIndex": 31,
+      "paletteName": "Кобальт · Фарфор",
+      "strobeActive": false,
+      "time": "10",
+      "duration": "1/3",
+      "sourcePngSha256": "51991c9c374aad78944dfeb1bb0dd39f193a2c68ea50ff6554af61539446c433",
+      "pngSha256": "51991c9c374aad78944dfeb1bb0dd39f193a2c68ea50ff6554af61539446c433",
+      "rgbaSha256": "ffa4ed407e47af0eecc25a9183b99823d51c485be8c659d5c38340dc60253bc9",
+      "bytes": 345094,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f1f2f9",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#ad7867",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#19418f",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#3c3920",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f1f2f9",
+        "#ad7867",
+        "#19418f",
+        "#3c3920"
+      ],
+      "paddingColor": "#3c3920"
+    },
+    {
+      "index": 32,
+      "file": "frames/frame-032.png",
+      "source": "pendulum-2048-032.png",
+      "paletteIndex": 32,
+      "paletteName": "Ультрамарин · Фарфор",
+      "strobeActive": true,
+      "time": "31/3",
+      "duration": "1/3",
+      "sourcePngSha256": "a2961a8d83e129fa83b6fb0aef2caa0952bc1e4511d15a82515fb8c3d38717f1",
+      "pngSha256": "347f7b7ffe1d7f5ac7de5483b436c79af0975c41e708ff24ba8700753154a918",
+      "rgbaSha256": "60881a1080d6fcc8fe5eb6ac312de1a848c986a39fa1b14d10580a2af6ad1aaf",
+      "bytes": 322692,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f1f1f9",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#ad8967",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#19258f",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#383c20",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#19258f",
+        "#527698",
+        "#f1f1f9",
+        "#c7c3df"
+      ],
+      "paddingColor": "#383c20"
+    },
+    {
+      "index": 33,
+      "file": "frames/frame-033.png",
+      "source": "pendulum-2048-033.png",
+      "paletteIndex": 33,
+      "paletteName": "Ирис · Фарфор",
+      "strobeActive": false,
+      "time": "32/3",
+      "duration": "1/3",
+      "sourcePngSha256": "26d4670f8e9802b9d958c8bb595e2bdafa83a92d515aa6ede5a060e1bd6dcfa6",
+      "pngSha256": "26d4670f8e9802b9d958c8bb595e2bdafa83a92d515aa6ede5a060e1bd6dcfa6",
+      "rgbaSha256": "5c7ef1cee7e1522be6e5fc98304491749f3ec3c2c83459faddfb7965dd158575",
+      "bytes": 347001,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f3f1f9",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#ad9b67",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#2d198f",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#303c20",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f3f1f9",
+        "#ad9b67",
+        "#2d198f",
+        "#303c20"
+      ],
+      "paddingColor": "#303c20"
+    },
+    {
+      "index": 34,
+      "file": "frames/frame-034.png",
+      "source": "pendulum-2048-034.png",
+      "paletteIndex": 34,
+      "paletteName": "Фиалка · Фарфор",
+      "strobeActive": true,
+      "time": "11",
+      "duration": "1/3",
+      "sourcePngSha256": "5be7de0d1373774a883ac5f75be9a4f05723d147e1555e4e6b6f2fc2f80cec33",
+      "pngSha256": "c226da014cbf28c2f569ccaf9867d72cb389406163cad8523022042329ed2d17",
+      "rgbaSha256": "b8025a365b865090005aa7b2dc35f75ad57354df8d764b83e482428af2bce475",
+      "bytes": 319120,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f6f1f9",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#a8ad67",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#52198f",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#273c20",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#52198f",
+        "#575298",
+        "#f6f1f9",
+        "#d8c3df"
+      ],
+      "paddingColor": "#273c20"
+    },
+    {
+      "index": 35,
+      "file": "frames/frame-035.png",
+      "source": "pendulum-2048-035.png",
+      "paletteIndex": 35,
+      "paletteName": "Орхидея · Фарфор",
+      "strobeActive": false,
+      "time": "34/3",
+      "duration": "1/3",
+      "sourcePngSha256": "61886f63e9e706028aa77686c3cba9d016be701fafbd55cd5c640e6b2189d042",
+      "pngSha256": "61886f63e9e706028aa77686c3cba9d016be701fafbd55cd5c640e6b2189d042",
+      "rgbaSha256": "f5b2874569dff4308b6ac750163b1cc761188b807c6f75b3d50d551e7bf90e73",
+      "bytes": 346217,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f8f1f9",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#95ad67",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#72198f",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#203c20",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f8f1f9",
+        "#95ad67",
+        "#72198f",
+        "#203c20"
+      ],
+      "paddingColor": "#203c20"
+    },
+    {
+      "index": 36,
+      "file": "frames/frame-036.png",
+      "source": "pendulum-2048-036.png",
+      "paletteIndex": 36,
+      "paletteName": "Фуксия · Фарфор",
+      "strobeActive": true,
+      "time": "35/3",
+      "duration": "1/3",
+      "sourcePngSha256": "5c06f0db36993b9f42268c5871ab92afcd70a7d53140662af9abb2c8dfa72bc5",
+      "pngSha256": "4184857cd7a5e222b02ec1b1543ca7ca3e37fca290d5e6bd5d5fe780cd5135d2",
+      "rgbaSha256": "a045bb3917954c6fa17afb782ce97b2738870661fca1fbe38105e5e2073d3ce4",
+      "bytes": 319042,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f9f1f7",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#80ad67",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#8f1989",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#203c28",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#8f1989",
+        "#7f5298",
+        "#f9f1f7",
+        "#dfc3d7"
+      ],
+      "paddingColor": "#203c28"
+    },
+    {
+      "index": 37,
+      "file": "frames/frame-037.png",
+      "source": "pendulum-2048-037.png",
+      "paletteIndex": 37,
+      "paletteName": "Малина · Фарфор",
+      "strobeActive": false,
+      "time": "12",
+      "duration": "1/3",
+      "sourcePngSha256": "6ead06fc40462ab8db8e27bb2c163487ec28b6875885782d67d62c5f411a06e7",
+      "pngSha256": "6ead06fc40462ab8db8e27bb2c163487ec28b6875885782d67d62c5f411a06e7",
+      "rgbaSha256": "0437f6af0b000b3ece537db06b20b931cccd431675d069b4955ee5dea1cc153d",
+      "bytes": 346782,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f9f1f4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#67ad6a",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#8f1958",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#203c34",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f9f1f4",
+        "#67ad6a",
+        "#8f1958",
+        "#203c34"
+      ],
+      "paddingColor": "#203c34"
+    },
+    {
+      "index": 38,
+      "file": "frames/frame-038.png",
+      "source": "pendulum-2048-038.png",
+      "paletteIndex": 38,
+      "paletteName": "Коралл · Фарфор",
+      "strobeActive": true,
+      "time": "37/3",
+      "duration": "1/3",
+      "sourcePngSha256": "7e32de86ffc94fcb0e78e8d070a2d9950d70093b25eed9de1eab0f02b07e1ecc",
+      "pngSha256": "0ad87dea6ad14d37aa82401b0e8585a74807314c752620116947bf995607a4a8",
+      "rgbaSha256": "751aef9860b83373872fcb3b768afbed84040018ebb7fe351b0ccab72744cf0f",
+      "bytes": 322387,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f9f1f2",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#67ad7f",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#8f1935",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#203b3c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#8f1935",
+        "#985280",
+        "#f9f1f2",
+        "#dfc4c3"
+      ],
+      "paddingColor": "#203b3c"
+    },
+    {
+      "index": 39,
+      "file": "frames/frame-039.png",
+      "source": "pendulum-2048-039.png",
+      "paletteIndex": 39,
+      "paletteName": "Медь · Фарфор",
+      "strobeActive": false,
+      "time": "38/3",
+      "duration": "1/3",
+      "sourcePngSha256": "48738f35bdaebdd19314db0151035197e007eacc069855da07b1f732d0cf37fd",
+      "pngSha256": "48738f35bdaebdd19314db0151035197e007eacc069855da07b1f732d0cf37fd",
+      "rgbaSha256": "f2112d3bfa3da8cb8d592262aafafd38f1ad290f63804fe70257b24add49da60",
+      "bytes": 347081,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f9f4f1",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#67ada4",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#8f3b19",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#202d3c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f9f4f1",
+        "#67ada4",
+        "#8f3b19",
+        "#202d3c"
+      ],
+      "paddingColor": "#202d3c"
+    },
+    {
+      "index": 40,
+      "file": "frames/frame-040.png",
+      "source": "pendulum-2048-040.png",
+      "paletteIndex": 40,
+      "paletteName": "Золото · Фарфор",
+      "strobeActive": true,
+      "time": "13",
+      "duration": "1/3",
+      "sourcePngSha256": "3b19d83d03b3a1c031b6e432b497e899562e876a3a258d3a94c1bf5912d0e19a",
+      "pngSha256": "1eae3a6a0655cdc3b800fd2a9207a5df1f43f7b7c0cadb00810a298aedfa9947",
+      "rgbaSha256": "fb9372dfe7b7d592b737ca1bf9be03df7f10d6d0573b57620375d61e33e271e3",
+      "bytes": 319062,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f9f7f1",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#679cad",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#8f6619",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#20233c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#8f6619",
+        "#986352",
+        "#f9f7f1",
+        "#dfdcc3"
+      ],
+      "paddingColor": "#20233c"
+    },
+    {
+      "index": 41,
+      "file": "frames/frame-041.png",
+      "source": "pendulum-2048-041.png",
+      "paletteIndex": 41,
+      "paletteName": "Киноварь · Закат",
+      "strobeActive": false,
+      "time": "40/3",
+      "duration": "1/3",
+      "sourcePngSha256": "45210f31cf3f509b5ef7e32ca2aeb5c48875266b4e5af20a30ffed00526bc1b7",
+      "pngSha256": "45210f31cf3f509b5ef7e32ca2aeb5c48875266b4e5af20a30ffed00526bc1b7",
+      "rgbaSha256": "1f6725b83a6bfac14038701a22c1a37011497dd2b783970f01c54d7613e0d801",
+      "bytes": 331681,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#dbfaad",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#a02282",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#cb310b",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#190f2e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#dbfaad",
+        "#a02282",
+        "#cb310b",
+        "#190f2e"
+      ],
+      "paddingColor": "#190f2e"
+    },
+    {
+      "index": 42,
+      "file": "frames/frame-042.png",
+      "source": "pendulum-2048-042.png",
+      "paletteIndex": 42,
+      "paletteName": "Янтарь · Закат",
+      "strobeActive": true,
+      "time": "41/3",
+      "duration": "1/3",
+      "sourcePngSha256": "4dcb0945863b3e1cb2d7b37c615dc16e5ae54d19df5edea7562a47b3a337bd87",
+      "pngSha256": "5f86d4649d6d61c44c7062f96f96b974cd098ed8aa4e1b59a78c20155e841c1f",
+      "rgbaSha256": "fc657c01de3a28528da022f102a26559e8d4ee5fbdb4d527260adfc00ae338ea",
+      "bytes": 339659,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#bdfaad",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#a02250",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#9e6209",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#250f2e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#9e6209",
+        "#5fddaf",
+        "#bdfaad",
+        "#daf0d1"
+      ],
+      "paddingColor": "#250f2e"
+    },
+    {
+      "index": 43,
+      "file": "frames/frame-043.png",
+      "source": "pendulum-2048-043.png",
+      "paletteIndex": 43,
+      "paletteName": "Шафран · Закат",
+      "strobeActive": false,
+      "time": "14",
+      "duration": "1/3",
+      "sourcePngSha256": "5e78f5e54a53ab8aa72af0b86d9df6017a035461772505809ea39cf8ad1e053a",
+      "pngSha256": "5e78f5e54a53ab8aa72af0b86d9df6017a035461772505809ea39cf8ad1e053a",
+      "rgbaSha256": "b912a904f9e1e3765db3d8d4310749efac6129d71aa17ad794fcbf1d1ec6c222",
+      "bytes": 340591,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#adfab9",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#a02224",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#7a7407",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#2e0f2c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#adfab9",
+        "#a02224",
+        "#7a7407",
+        "#2e0f2c"
+      ],
+      "paddingColor": "#2e0f2c"
+    },
+    {
+      "index": 44,
+      "file": "frames/frame-044.png",
+      "source": "pendulum-2048-044.png",
+      "paletteIndex": 44,
+      "paletteName": "Лайм · Закат",
+      "strobeActive": true,
+      "time": "43/3",
+      "duration": "1/3",
+      "sourcePngSha256": "0c86f414a95bf8fee4fac0a5532dd7f06c2425671ae47fd4f677306f4c6084dd",
+      "pngSha256": "bad845bc98a50991b9a112418cd39d67f1a2fe81e7ad12b4aa4361eb909821ae",
+      "rgbaSha256": "ce6de834a8664161795ed3de6f4c994e7477ae9f9ab4c5af49bf1970d5c96abd",
+      "bytes": 334769,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#adfadb",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#a05922",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#4c7a07",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#2e0f1e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#4c7a07",
+        "#5fa6dd",
+        "#adfadb",
+        "#d1f0e1"
+      ],
+      "paddingColor": "#2e0f1e"
+    },
+    {
+      "index": 45,
+      "file": "frames/frame-045.png",
+      "source": "pendulum-2048-045.png",
+      "paletteIndex": 45,
+      "paletteName": "Папоротник · Закат",
+      "strobeActive": false,
+      "time": "44/3",
+      "duration": "1/3",
+      "sourcePngSha256": "1750549b73faa767af58aec14ea7cda7f859060e84edc93fad9a02d72be53df3",
+      "pngSha256": "1750549b73faa767af58aec14ea7cda7f859060e84edc93fad9a02d72be53df3",
+      "rgbaSha256": "fff66f65638cfbc21a6d4e0a5526036c6312a1cb8ee18598b3647bec3d85b078",
+      "bytes": 334912,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#adf6fa",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#a09122",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#1b8b08",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#2e0f10",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#adf6fa",
+        "#a09122",
+        "#1b8b08",
+        "#2e0f10"
+      ],
+      "paddingColor": "#2e0f10"
+    },
+    {
+      "index": 46,
+      "file": "frames/frame-046.png",
+      "source": "pendulum-2048-046.png",
+      "paletteIndex": 46,
+      "paletteName": "Малахит · Закат",
+      "strobeActive": true,
+      "time": "15",
+      "duration": "1/3",
+      "sourcePngSha256": "ae577303bc6a182c4960a6be371ed1ed10ae112b0231f59c8f4974cb86160749",
+      "pngSha256": "e09f0345ae3e018cc1d0daddf2a2cb5f5e04da6c3b383936c507ad0b1bcf2a47",
+      "rgbaSha256": "0e3d8973b41b40ae0977d88fe08b4c5da9a0b7619660a7e04e7d5f67a5c7e2f2",
+      "bytes": 332318,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#adcffa",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6da022",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#066b2a",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#2e1e0f",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#066b2a",
+        "#925fdd",
+        "#adcffa",
+        "#d1e1f0"
+      ],
+      "paddingColor": "#2e1e0f"
+    },
+    {
+      "index": 47,
+      "file": "frames/frame-047.png",
+      "source": "pendulum-2048-047.png",
+      "paletteIndex": 47,
+      "paletteName": "Нефрит · Закат",
+      "strobeActive": false,
+      "time": "46/3",
+      "duration": "1/3",
+      "sourcePngSha256": "a7da260bbfff6c394ee1ce674721ee04618be5ec223ab18d96f25a576611d012",
+      "pngSha256": "a7da260bbfff6c394ee1ce674721ee04618be5ec223ab18d96f25a576611d012",
+      "rgbaSha256": "4ca955bca67cc6e9d6f1cdd326833da22a3657b06df6931f30a9447ae40f42d5",
+      "bytes": 344164,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#adaefa",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#39a022",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#055e4c",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#2e2b0f",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#adaefa",
+        "#39a022",
+        "#055e4c",
+        "#2e2b0f"
+      ],
+      "paddingColor": "#2e2b0f"
+    },
+    {
+      "index": 48,
+      "file": "frames/frame-048.png",
+      "source": "pendulum-2048-048.png",
+      "paletteIndex": 48,
+      "paletteName": "Лагуна · Закат",
+      "strobeActive": true,
+      "time": "47/3",
+      "duration": "1/3",
+      "sourcePngSha256": "15c0b94187b9f6265852335d96460f2ef2c8e01bbbabd303c2ecc8ca37794978",
+      "pngSha256": "ad9824d94e2195cde30e2a9be38432671b5bddae4e027aaa9d840b5abc893853",
+      "rgbaSha256": "892a0e84b999ef9e905958f8a45643dbbba4f4f2b2fba5c0b550591e4507f049",
+      "bytes": 335286,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#c6adfa",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#22a035",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#065f6b",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#272e0f",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#065f6b",
+        "#dd5fca",
+        "#c6adfa",
+        "#d8d1f0"
+      ],
+      "paddingColor": "#272e0f"
+    },
+    {
+      "index": 49,
+      "file": "frames/frame-049.png",
+      "source": "pendulum-2048-049.png",
+      "paletteIndex": 49,
+      "paletteName": "Лёд · Закат",
+      "strobeActive": false,
+      "time": "16",
+      "duration": "1/3",
+      "sourcePngSha256": "d1b49d1c518b066bb3002554dd5ed2ab8c9813d5aa0d0a3ba8c575ba52607724",
+      "pngSha256": "d1b49d1c518b066bb3002554dd5ed2ab8c9813d5aa0d0a3ba8c575ba52607724",
+      "rgbaSha256": "4a5e7f5c399acaeffa8678559f64e1b6c3467aabf07a3b2ebd9a579d60f77406",
+      "bytes": 336509,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#d8adfa",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#22a052",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#085d8b",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#202e0f",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#d8adfa",
+        "#22a052",
+        "#085d8b",
+        "#202e0f"
+      ],
+      "paddingColor": "#202e0f"
+    },
+    {
+      "index": 50,
+      "file": "frames/frame-050.png",
+      "source": "pendulum-2048-050.png",
+      "paletteIndex": 50,
+      "paletteName": "Лазурь · Закат",
+      "strobeActive": true,
+      "time": "49/3",
+      "duration": "1/3",
+      "sourcePngSha256": "57000be58b738c1bb80c3d046c6fc1cc4ebc2203cb2a66bf68ab2338801a511c",
+      "pngSha256": "443f95c062a82cd8d33efd0022ceb994bf9df34c75bd3e078566bf85deea611b",
+      "rgbaSha256": "65abcd7c66aca0b5570c0b8b952172df47f37c221a80adb9c3dce20c042aecd8",
+      "bytes": 320993,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#eaadfa",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#22a070",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#0b5bcb",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#182e0f",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#0b5bcb",
+        "#dd5f8f",
+        "#eaadfa",
+        "#e7d1f0"
+      ],
+      "paddingColor": "#182e0f"
+    },
+    {
+      "index": 51,
+      "file": "frames/frame-051.png",
+      "source": "pendulum-2048-051.png",
+      "paletteIndex": 51,
+      "paletteName": "Кобальт · Закат",
+      "strobeActive": false,
+      "time": "50/3",
+      "duration": "1/3",
+      "sourcePngSha256": "a30dee22ab2d592544aedc07da117041375385a8288233167ccd3c0b56edeefb",
+      "pngSha256": "a30dee22ab2d592544aedc07da117041375385a8288233167ccd3c0b56edeefb",
+      "rgbaSha256": "cc2a6bf92d1acd49eddcdcc1cdc1200cebed6bf357e733b9e66ce416493ff129",
+      "bytes": 330386,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#faadfa",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#22a08b",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#0b31cb",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#122e0f",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#faadfa",
+        "#22a08b",
+        "#0b31cb",
+        "#122e0f"
+      ],
+      "paddingColor": "#122e0f"
+    },
+    {
+      "index": 52,
+      "file": "frames/frame-052.png",
+      "source": "pendulum-2048-052.png",
+      "paletteIndex": 52,
+      "paletteName": "Ультрамарин · Закат",
+      "strobeActive": true,
+      "time": "17",
+      "duration": "1/3",
+      "sourcePngSha256": "1bd8a6844eec9c0c754e0911d4f99ece53ca1e8daed1a3fc95675e27c3da280d",
+      "pngSha256": "60779ae2a38219a99548d6a811d170f2ef1b50d0ef1d4550cdb7f06235b51c61",
+      "rgbaSha256": "03dfc453677554739ae57e76b527e23cfadd91a4cc3addd14c7318c0ccbd0396",
+      "bytes": 334511,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#faade8",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#2297a0",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#110bcb",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0f2e14",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#110bcb",
+        "#dd685f",
+        "#faade8",
+        "#f0d1eb"
+      ],
+      "paddingColor": "#0f2e14"
+    },
+    {
+      "index": 53,
+      "file": "frames/frame-053.png",
+      "source": "pendulum-2048-053.png",
+      "paletteIndex": 53,
+      "paletteName": "Ирис · Закат",
+      "strobeActive": false,
+      "time": "52/3",
+      "duration": "1/3",
+      "sourcePngSha256": "07cf6c6e0867f7f792a3ba9706a989d5c94d506ec7d57f9cc460f25833ffc98d",
+      "pngSha256": "07cf6c6e0867f7f792a3ba9706a989d5c94d506ec7d57f9cc460f25833ffc98d",
+      "rgbaSha256": "d8da7019ae0398f26c0ff38d41099dd94683b4fb686994b8552a284704608302",
+      "bytes": 348677,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#faadd4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#2276a0",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#450bcb",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0f2e1c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#faadd4",
+        "#2276a0",
+        "#450bcb",
+        "#0f2e1c"
+      ],
+      "paddingColor": "#0f2e1c"
+    },
+    {
+      "index": 54,
+      "file": "frames/frame-054.png",
+      "source": "pendulum-2048-054.png",
+      "paletteIndex": 54,
+      "paletteName": "Фиалка · Закат",
+      "strobeActive": true,
+      "time": "53/3",
+      "duration": "1/3",
+      "sourcePngSha256": "7ded0f35e4708d39e1ab7dbed6cc194f1c59f12bc6fd9bf055a80cca481513a1",
+      "pngSha256": "9f1c8a5a6e1c6df36240eb6fd905c42e7ec4dc0b50ca5ed8c6a1d2b477a768f7",
+      "rgbaSha256": "ae239926b606a1c3768f63d20fc35951df43ef91a4d25392e6214b827de07395",
+      "bytes": 336868,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#faadbb",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#224ea0",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#820bcb",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0f2e26",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#820bcb",
+        "#ddb15f",
+        "#faadbb",
+        "#f0d1d9"
+      ],
+      "paddingColor": "#0f2e26"
+    },
+    {
+      "index": 55,
+      "file": "frames/frame-055.png",
+      "source": "pendulum-2048-055.png",
+      "paletteIndex": 55,
+      "paletteName": "Орхидея · Закат",
+      "strobeActive": false,
+      "time": "18",
+      "duration": "1/3",
+      "sourcePngSha256": "8c52cdd879d8a2700a7a19a8706e49111c54c17435d466f2f3ccee2e4ff5f63a",
+      "pngSha256": "8c52cdd879d8a2700a7a19a8706e49111c54c17435d466f2f3ccee2e4ff5f63a",
+      "rgbaSha256": "524953453881b566f80bbfdce4ad1f2af402b38d07a9efe309d1ef783ab12c68",
+      "bytes": 342860,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#fab3ad",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#222ca0",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#9f0ab3",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0f2e2e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#fab3ad",
+        "#222ca0",
+        "#9f0ab3",
+        "#0f2e2e"
+      ],
+      "paddingColor": "#0f2e2e"
+    },
+    {
+      "index": 56,
+      "file": "frames/frame-056.png",
+      "source": "pendulum-2048-056.png",
+      "paletteIndex": 56,
+      "paletteName": "Фуксия · Закат",
+      "strobeActive": true,
+      "time": "55/3",
+      "duration": "1/3",
+      "sourcePngSha256": "1864786c17ddda16ab98e6357af10e30a3bea1ff4d2a5149cccab277bd4f1f64",
+      "pngSha256": "019b7d3bb136da978e027f6047d5b33eb38367e8acb23b01f476ca785162b817",
+      "rgbaSha256": "5ac99754bd66394c90aeb3c624ce87d576cbedc66271d0c2fc3921ee16911e43",
+      "bytes": 324790,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#facbad",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#3d22a0",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#b30a94",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0f252e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#b30a94",
+        "#c2dd5f",
+        "#facbad",
+        "#f0dad1"
+      ],
+      "paddingColor": "#0f252e"
+    },
+    {
+      "index": 57,
+      "file": "frames/frame-057.png",
+      "source": "pendulum-2048-057.png",
+      "paletteIndex": 57,
+      "paletteName": "Малина · Закат",
+      "strobeActive": false,
+      "time": "56/3",
+      "duration": "1/3",
+      "sourcePngSha256": "d70dfc4f0407c9e8a51be3ce15210f36a8d49203b776c6f35656f061608c2875",
+      "pngSha256": "d70dfc4f0407c9e8a51be3ce15210f36a8d49203b776c6f35656f061608c2875",
+      "rgbaSha256": "a9e9d3ecedc3f15662ecfc4c9a51554e7ec943a0fc64f9cedea3ef670387f5cf",
+      "bytes": 335941,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#faebad",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#7222a0",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#cb0b58",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0f182e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#faebad",
+        "#7222a0",
+        "#cb0b58",
+        "#0f182e"
+      ],
+      "paddingColor": "#0f182e"
+    },
+    {
+      "index": 58,
+      "file": "frames/frame-058.png",
+      "source": "pendulum-2048-058.png",
+      "paletteIndex": 58,
+      "paletteName": "Коралл · Закат",
+      "strobeActive": true,
+      "time": "19",
+      "duration": "1/3",
+      "sourcePngSha256": "37d48469699b28211abac5b1a600d1e7c35a9e43eedc4c966261b42eb1260dfd",
+      "pngSha256": "6767b21437f9418455b1a90a4f8c81657b0a84c28c8dd62abae47d8ad172de01",
+      "rgbaSha256": "6c48b3f9cbd9d756afe23973a710d2da73fb246e626e3c719daaa03cb85802c5",
+      "bytes": 332057,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f3faad",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#9722a0",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#cb0b1e",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#100f2e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#cb0b1e",
+        "#68dd5f",
+        "#f3faad",
+        "#eff0d1"
+      ],
+      "paddingColor": "#100f2e"
+    },
+    {
+      "index": 59,
+      "file": "frames/frame-059.png",
+      "source": "pendulum-2048-059.png",
+      "paletteIndex": 59,
+      "paletteName": "Медь · Закат",
+      "strobeActive": false,
+      "time": "58/3",
+      "duration": "1/3",
+      "sourcePngSha256": "56d28f6f09382de118f3d17c0b3f2eae86fe89b7078dbc1e34b4634a9c317bca",
+      "pngSha256": "56d28f6f09382de118f3d17c0b3f2eae86fe89b7078dbc1e34b4634a9c317bca",
+      "rgbaSha256": "382ed3edb8600d30abf4035d4c2febf6def7a32117dc6a570465a80c23a531a2",
+      "bytes": 350700,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#cbfaad",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#a02267",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#cb5b0b",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#200f2e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#cbfaad",
+        "#a02267",
+        "#cb5b0b",
+        "#200f2e"
+      ],
+      "paddingColor": "#200f2e"
+    },
+    {
+      "index": 60,
+      "file": "frames/frame-060.png",
+      "source": "pendulum-2048-060.png",
+      "paletteIndex": 60,
+      "paletteName": "Золото · Закат",
+      "strobeActive": true,
+      "time": "59/3",
+      "duration": "1/3",
+      "sourcePngSha256": "ddebc8b4fa84f8f7286a6bedb69079556fcf19763aa123e7dfeb1b48dbdac48f",
+      "pngSha256": "cf65d4f11f7e5de1bb78a62033cadd1c047d4bf12bc30cd55e4a68a01b97086e",
+      "rgbaSha256": "3a2de9c4433191c559d57d005c45011541c427c6813345cc4d709356abd94c57",
+      "bytes": 340478,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#aefaad",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#a02239",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#8b6f08",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#2b0f2e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#8b6f08",
+        "#5fddc6",
+        "#aefaad",
+        "#d4f0d1"
+      ],
+      "paddingColor": "#2b0f2e"
+    },
+    {
+      "index": 61,
+      "file": "frames/frame-061.png",
+      "source": "pendulum-2048-061.png",
+      "paletteIndex": 61,
+      "paletteName": "Киноварь · Бархат",
+      "strobeActive": false,
+      "time": "20",
+      "duration": "1/3",
+      "sourcePngSha256": "4987f5f6d69883dc3b08b4185b920a81c982ec5c84d2765148bd8f423f5d3ad7",
+      "pngSha256": "4987f5f6d69883dc3b08b4185b920a81c982ec5c84d2765148bd8f423f5d3ad7",
+      "rgbaSha256": "04f3817a76d3eb1809b3649fad3c7a48d6a5f4904ea6dbd1c0030f211b8e1fad",
+      "bytes": 336045,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#beeedd",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6f4925",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#a71b86",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#181b0e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#beeedd",
+        "#6f4925",
+        "#a71b86",
+        "#181b0e"
+      ],
+      "paddingColor": "#181b0e"
+    },
+    {
+      "index": 62,
+      "file": "frames/frame-062.png",
+      "source": "pendulum-2048-062.png",
+      "paletteIndex": 62,
+      "paletteName": "Янтарь · Бархат",
+      "strobeActive": true,
+      "time": "61/3",
+      "duration": "1/3",
+      "sourcePngSha256": "d81556a91b18a930d0c22d1e6fa5ba50c4fdf91e4b1fcada81bfd190b159490d",
+      "pngSha256": "d37478aa03d21b9ded86630d27617cf3095a017186555caa195192bf7192b030",
+      "rgbaSha256": "9ec164a81904f65a4221ab8a9db43b53d25b6f17acd31365ca49ad4288cc7be4",
+      "bytes": 341852,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#beecee",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6f6625",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#a71b4e",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#131b0e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#a71b4e",
+        "#9099da",
+        "#beecee",
+        "#ece4f1"
+      ],
+      "paddingColor": "#131b0e"
+    },
+    {
+      "index": 63,
+      "file": "frames/frame-063.png",
+      "source": "pendulum-2048-063.png",
+      "paletteIndex": 63,
+      "paletteName": "Шафран · Бархат",
+      "strobeActive": false,
+      "time": "62/3",
+      "duration": "1/3",
+      "sourcePngSha256": "d3d8aa153504691e66ce1c10c1ca56755bf118c0e72be804835e141193e7b2d5",
+      "pngSha256": "d3d8aa153504691e66ce1c10c1ca56755bf118c0e72be804835e141193e7b2d5",
+      "rgbaSha256": "ffd4cda8e7119de9d648dfeec46c107b71770bbbe56a9961279317d69295945b",
+      "bytes": 344138,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#bedbee",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#5e6f25",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#a71b1d",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0e1b0e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#bedbee",
+        "#5e6f25",
+        "#a71b1d",
+        "#0e1b0e"
+      ],
+      "paddingColor": "#0e1b0e"
+    },
+    {
+      "index": 64,
+      "file": "frames/frame-064.png",
+      "source": "pendulum-2048-064.png",
+      "paletteIndex": 64,
+      "paletteName": "Лайм · Бархат",
+      "strobeActive": true,
+      "time": "21",
+      "duration": "1/3",
+      "sourcePngSha256": "59edfad12cb801fb9d0aca9c1aabaf52babdf8195be6db81a864d2751eb20fe5",
+      "pngSha256": "0ced1e1258f6fc7f66bce3ea362e0be7eacf574dc9e5870f3e4896dd0f51ea40",
+      "rgbaSha256": "2ba28f70ed367250e93e0c47ab792fca194b76c05e99d0aa4d27dc3b32edb62c",
+      "bytes": 348359,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#bec5ee",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#3c6f25",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#934d18",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0e1b14",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#934d18",
+        "#c390da",
+        "#bec5ee",
+        "#f1e4eb"
+      ],
+      "paddingColor": "#0e1b14"
+    },
+    {
+      "index": 65,
+      "file": "frames/frame-065.png",
+      "source": "pendulum-2048-065.png",
+      "paletteIndex": 65,
+      "paletteName": "Папоротник · Бархат",
+      "strobeActive": false,
+      "time": "64/3",
+      "duration": "1/3",
+      "sourcePngSha256": "cffe63b813dd0fb5fbea833d1bc994ddd1318c79320dc08408124baa32f375b7",
+      "pngSha256": "cffe63b813dd0fb5fbea833d1bc994ddd1318c79320dc08408124baa32f375b7",
+      "rgbaSha256": "e225a26fd45d30cb844950eb0352fafcad683f48cb1a7f08dbee6a12ffb45dc4",
+      "bytes": 343092,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#cdbeee",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#256f2f",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#645a10",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0e1b19",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#cdbeee",
+        "#256f2f",
+        "#645a10",
+        "#0e1b19"
+      ],
+      "paddingColor": "#0e1b19"
+    },
+    {
+      "index": 66,
+      "file": "frames/frame-066.png",
+      "source": "pendulum-2048-066.png",
+      "paletteIndex": 66,
+      "paletteName": "Малахит · Бархат",
+      "strobeActive": true,
+      "time": "65/3",
+      "duration": "1/3",
+      "sourcePngSha256": "88f0d1ba5881ae0db425e9a28f92510b61bc09131a36f7c59fe0753c88b33190",
+      "pngSha256": "97b981ed19667306a1611a17c0ea505e02336cc121460f4c90b219a850a94d31",
+      "rgbaSha256": "ac11d788bae8f1f1944a8727a5c791319a103bc6cabc261d5c38905c10f563a0",
+      "bytes": 344665,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#e5beee",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#256f55",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#436410",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0e161b",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#436410",
+        "#da90aa",
+        "#e5beee",
+        "#f1e9e4"
+      ],
+      "paddingColor": "#0e161b"
+    },
+    {
+      "index": 67,
+      "file": "frames/frame-067.png",
+      "source": "pendulum-2048-067.png",
+      "paletteIndex": 67,
+      "paletteName": "Нефрит · Бархат",
+      "strobeActive": false,
+      "time": "22",
+      "duration": "1/3",
+      "sourcePngSha256": "dadc45d41b12a734535dd613245dc5c04c8e55db77db0ac6accbd01e0fd5ca72",
+      "pngSha256": "dadc45d41b12a734535dd613245dc5c04c8e55db77db0ac6accbd01e0fd5ca72",
+      "rgbaSha256": "f4a27df9d908fab35f55998b192eaab7906a615feca6942d6101e054e5af96fb",
+      "bytes": 350652,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#eebee3",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#256a6f",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#247212",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#0e111b",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#eebee3",
+        "#256a6f",
+        "#247212",
+        "#0e111b"
+      ],
+      "paddingColor": "#0e111b"
+    },
+    {
+      "index": 68,
+      "file": "frames/frame-068.png",
+      "source": "pendulum-2048-068.png",
+      "paletteIndex": 68,
+      "paletteName": "Лагуна · Бархат",
+      "strobeActive": true,
+      "time": "67/3",
+      "duration": "1/3",
+      "sourcePngSha256": "6619acd5e547abba6e9401f9b200630eb5e70b68ba8358dba244eee216870b83",
+      "pngSha256": "ff8e5bd8159894d0cb219468bba9d0875bdf075c7258d4e12c02ccfbb360a436",
+      "rgbaSha256": "99d5f4757bec9c3988a7fdad2ccf028e1fa9bbe4e273b14edc5fd9374e5981ee",
+      "bytes": 344242,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#eebed3",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#25516f",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#127221",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#100e1b",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#127221",
+        "#daae90",
+        "#eebed3",
+        "#eff1e4"
+      ],
+      "paddingColor": "#100e1b"
+    },
+    {
+      "index": 69,
+      "file": "frames/frame-069.png",
+      "source": "pendulum-2048-069.png",
+      "paletteIndex": 69,
+      "paletteName": "Лёд · Бархат",
+      "strobeActive": false,
+      "time": "68/3",
+      "duration": "1/3",
+      "sourcePngSha256": "d61c792b1ca57cd211a39e82c00906039e17bb6106d72d69969116dbcf56a6da",
+      "pngSha256": "d61c792b1ca57cd211a39e82c00906039e17bb6106d72d69969116dbcf56a6da",
+      "rgbaSha256": "cd334b24555e2600e42a634c2c864f993a99de37c3f10224ffabfd71027fa2ef",
+      "bytes": 350399,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#eebec8",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#25406f",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#127237",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#130e1b",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#eebec8",
+        "#25406f",
+        "#127237",
+        "#130e1b"
+      ],
+      "paddingColor": "#130e1b"
+    },
+    {
+      "index": 70,
+      "file": "frames/frame-070.png",
+      "source": "pendulum-2048-070.png",
+      "paletteIndex": 70,
+      "paletteName": "Лазурь · Бархат",
+      "strobeActive": true,
+      "time": "23",
+      "duration": "1/3",
+      "sourcePngSha256": "6773d7e07d3dbf88528511b4e18f6ef3b5055316021c14688a38bec84f66b019",
+      "pngSha256": "af0ceb843f64d31c9ea42ecdd8d85691a346246a362df13e1850c40b50e5045a",
+      "rgbaSha256": "649101cd40222da89577c7c4e374d8ad7088d86775c5714196b77b3d82946793",
+      "bytes": 345854,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#eec0be",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#252f6f",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#12724d",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#160e1b",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#12724d",
+        "#dad090",
+        "#eec0be",
+        "#e9f1e4"
+      ],
+      "paddingColor": "#160e1b"
+    },
+    {
+      "index": 71,
+      "file": "frames/frame-071.png",
+      "source": "pendulum-2048-071.png",
+      "paletteIndex": 71,
+      "paletteName": "Кобальт · Бархат",
+      "strobeActive": false,
+      "time": "70/3",
+      "duration": "1/3",
+      "sourcePngSha256": "44c41a809ec525ea38dc455666daa668d5f878d4394a7f60845480fce8d62691",
+      "pngSha256": "44c41a809ec525ea38dc455666daa668d5f878d4394a7f60845480fce8d62691",
+      "rgbaSha256": "4d4a605c1b3824d0e3b5654d776210a1f87ddfa61454d91a87aba5c2144ca511",
+      "bytes": 344077,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#eecabe",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#2b256f",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#127262",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#180e1b",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#eecabe",
+        "#2b256f",
+        "#127262",
+        "#180e1b"
+      ],
+      "paddingColor": "#180e1b"
+    },
+    {
+      "index": 72,
+      "file": "frames/frame-072.png",
+      "source": "pendulum-2048-072.png",
+      "paletteIndex": 72,
+      "paletteName": "Ультрамарин · Бархат",
+      "strobeActive": true,
+      "time": "71/3",
+      "duration": "1/3",
+      "sourcePngSha256": "6a09a35df47b37a6e4385ad50e1492731350dd77683a563a6c8585d9fee1ad24",
+      "pngSha256": "563f9106ff6599bfb825f492cacbb1f6c06f42d96e2cebb17bfdad19b29b6cdc",
+      "rgbaSha256": "902e2e704fdc5659817b57467ec203ff7d926f23ac121849c4a7c26814576d91",
+      "bytes": 338983,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#eed5be",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#3c256f",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#157981",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#1b0e1a",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#157981",
+        "#c3da90",
+        "#eed5be",
+        "#e4f1e5"
+      ],
+      "paddingColor": "#1b0e1a"
+    },
+    {
+      "index": 73,
+      "file": "frames/frame-073.png",
+      "source": "pendulum-2048-073.png",
+      "paletteIndex": 73,
+      "paletteName": "Ирис · Бархат",
+      "strobeActive": false,
+      "time": "24",
+      "duration": "1/3",
+      "sourcePngSha256": "c2f77c009ff4682711be2fe2aeaa48d51ef6370c18af86363b5e93b060e9d2c3",
+      "pngSha256": "c2f77c009ff4682711be2fe2aeaa48d51ef6370c18af86363b5e93b060e9d2c3",
+      "rgbaSha256": "b4219f11d8fab5836406d10721ba0e95752b2bd3cb6e22e62a1421ef94ed1431",
+      "bytes": 335880,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#eee2be",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#50256f",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#1b78a7",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#1b0e16",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#eee2be",
+        "#50256f",
+        "#1b78a7",
+        "#1b0e16"
+      ],
+      "paddingColor": "#1b0e16"
+    },
+    {
+      "index": 74,
+      "file": "frames/frame-074.png",
+      "source": "pendulum-2048-074.png",
+      "paletteIndex": 74,
+      "paletteName": "Фиалка · Бархат",
+      "strobeActive": true,
+      "time": "73/3",
+      "duration": "1/3",
+      "sourcePngSha256": "87973992049f8cf8800e3d068132296758fedde454faae50dd23eda3459fbeb0",
+      "pngSha256": "96918aeb6de0f906ee5647f2bae2544292a986cbb2635f9f814dd5d0926f0697",
+      "rgbaSha256": "8757305be50c746eb8ce6a676a9442647b1758b36d4a3351ccdc2e422aeab2b7",
+      "bytes": 339751,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#ebeebe",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#68256f",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#1b4ca7",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#1b0e13",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#1b4ca7",
+        "#97da90",
+        "#ebeebe",
+        "#e4f1ec"
+      ],
+      "paddingColor": "#1b0e13"
+    },
+    {
+      "index": 75,
+      "file": "frames/frame-075.png",
+      "source": "pendulum-2048-075.png",
+      "paletteIndex": 75,
+      "paletteName": "Орхидея · Бархат",
+      "strobeActive": false,
+      "time": "74/3",
+      "duration": "1/3",
+      "sourcePngSha256": "bd70ab77239bbe72094b9047436f8aaca5dffc61a3744db80c932ad75d722a62",
+      "pngSha256": "bd70ab77239bbe72094b9047436f8aaca5dffc61a3744db80c932ad75d722a62",
+      "rgbaSha256": "c2ed8f0f3dca5ea21ab598d4ef84d05ccf6b9c6fb10e8dc606a2f92f33b3c79b",
+      "bytes": 344324,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#deeebe",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6f2563",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#1b27a7",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#1b0e0f",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#deeebe",
+        "#6f2563",
+        "#1b27a7",
+        "#1b0e0f"
+      ],
+      "paddingColor": "#1b0e0f"
+    },
+    {
+      "index": 76,
+      "file": "frames/frame-076.png",
+      "source": "pendulum-2048-076.png",
+      "paletteIndex": 76,
+      "paletteName": "Фуксия · Бархат",
+      "strobeActive": true,
+      "time": "25",
+      "duration": "1/3",
+      "sourcePngSha256": "f9e5c307d7cd18a39d751a37318380e3787274d9f30fbf4b3503f4e50f126407",
+      "pngSha256": "59297ec22fc99093403af8f8c8159c2059cf42e2b805a5a952f65243ce4751e9",
+      "rgbaSha256": "478aabe6993e5ce96523dd1fcee006ced8b89c3191385d65fb72ecf9eb7b6bed",
+      "bytes": 347203,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#d0eebe",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6f254c",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#391ba7",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#1b110e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#391ba7",
+        "#90dab3",
+        "#d0eebe",
+        "#e4eef1"
+      ],
+      "paddingColor": "#1b110e"
+    },
+    {
+      "index": 77,
+      "file": "frames/frame-077.png",
+      "source": "pendulum-2048-077.png",
+      "paletteIndex": 77,
+      "paletteName": "Малина · Бархат",
+      "strobeActive": false,
+      "time": "76/3",
+      "duration": "1/3",
+      "sourcePngSha256": "e0f5bef3859e8255c7550fcdfbf0cbe8adb80eb6a50a557b67f07c73a48d96ac",
+      "pngSha256": "e0f5bef3859e8255c7550fcdfbf0cbe8adb80eb6a50a557b67f07c73a48d96ac",
+      "rgbaSha256": "ef86f55afa2963109ce145e182e249cabd8382ca239e304aec33fe82da2504b3",
+      "bytes": 339413,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#beeec1",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6f252e",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#741ba7",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#1b160e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#beeec1",
+        "#6f252e",
+        "#741ba7",
+        "#1b160e"
+      ],
+      "paddingColor": "#1b160e"
+    },
+    {
+      "index": 78,
+      "file": "frames/frame-078.png",
+      "source": "pendulum-2048-078.png",
+      "paletteIndex": 78,
+      "paletteName": "Коралл · Бархат",
+      "strobeActive": true,
+      "time": "77/3",
+      "duration": "1/3",
+      "sourcePngSha256": "9268b236df95f863e7be915348d5ee83f40a8bb88327b18bbbbc67bd2f25cf90",
+      "pngSha256": "dbd81d4b70c4e46c8785623c5a8e65f6bf1b947a9ed034f5af4867fd18d925df",
+      "rgbaSha256": "28926ce3509d87e2e12d0250c174fc58d158aefa1d739718ea1d48245d8505c5",
+      "bytes": 336868,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#beeecf",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6f3325",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#9d1ba7",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#1b1a0e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#9d1ba7",
+        "#90ccda",
+        "#beeecf",
+        "#e4e5f1"
+      ],
+      "paddingColor": "#1b1a0e"
+    },
+    {
+      "index": 79,
+      "file": "frames/frame-079.png",
+      "source": "pendulum-2048-079.png",
+      "paletteIndex": 79,
+      "paletteName": "Медь · Бархат",
+      "strobeActive": false,
+      "time": "26",
+      "duration": "1/3",
+      "sourcePngSha256": "828bcb00e21738876db7fd315f11416b3b050494cfb6881ff7a81765fd6a45c0",
+      "pngSha256": "828bcb00e21738876db7fd315f11416b3b050494cfb6881ff7a81765fd6a45c0",
+      "rgbaSha256": "dc729ea753aa60ad6ff14cf4b6dbd8fce96fa5099a0c498f6cd69c4dca7e1112",
+      "bytes": 335776,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#beeee8",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6f5925",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#a71b68",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#151b0e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#beeee8",
+        "#6f5925",
+        "#a71b68",
+        "#151b0e"
+      ],
+      "paddingColor": "#151b0e"
+    },
+    {
+      "index": 80,
+      "file": "frames/frame-080.png",
+      "source": "pendulum-2048-080.png",
+      "paletteIndex": 80,
+      "paletteName": "Золото · Бархат",
+      "strobeActive": true,
+      "time": "79/3",
+      "duration": "1/3",
+      "sourcePngSha256": "05a07cd6beb136faf74a7a8adf1635867ba241d602a8c61445f91d9857132a86",
+      "pngSha256": "01d3905f0aef6219414277bfcd46ab312893a6a801a8107af91661ee3a255dbb",
+      "rgbaSha256": "92f39d4434d3652e7c3e47899278dba497ffcb265c8f7ba3c085e4cc8c717f76",
+      "bytes": 340626,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#bee3ee",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#6a6f25",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#a71b35",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#111b0e",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#a71b35",
+        "#9590da",
+        "#bee3ee",
+        "#eee4f1"
+      ],
+      "paddingColor": "#111b0e"
+    },
+    {
+      "index": 81,
+      "file": "frames/frame-081.png",
+      "source": "pendulum-2048-081.png",
+      "paletteIndex": 81,
+      "paletteName": "Киноварь · Бумага",
+      "strobeActive": false,
+      "time": "80/3",
+      "duration": "1/3",
+      "sourcePngSha256": "cb2e110a13a8302d04cba05fccd980146acd2dcb7af5670a1d204f68f3ef958c",
+      "pngSha256": "cb2e110a13a8302d04cba05fccd980146acd2dcb7af5670a1d204f68f3ef958c",
+      "rgbaSha256": "b0ecc6087fee2962a5f894ec41a5ce3e73680d8e9359eb5a242213d1c01e18de",
+      "bytes": 343371,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f4eeeb",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#87aeb5",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#6d4022",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#1c3036",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f4eeeb",
+        "#87aeb5",
+        "#6d4022",
+        "#1c3036"
+      ],
+      "paddingColor": "#1c3036"
+    },
+    {
+      "index": 82,
+      "file": "frames/frame-082.png",
+      "source": "pendulum-2048-082.png",
+      "paletteIndex": 82,
+      "paletteName": "Янтарь · Бумага",
+      "strobeActive": true,
+      "time": "27",
+      "duration": "1/3",
+      "sourcePngSha256": "a02cc57b2bc95c7cb4cdea422eee3233dffac178c3503e4c450c21026eb54076",
+      "pngSha256": "8fee6413a95e27748980d5dfc91a9561c7bff33e78a9e45312b8787d1633ca97",
+      "rgbaSha256": "e01a9c336e1cb710462b5386c8393c3486f1496093f90ffaaacf95368e117bbc",
+      "bytes": 319164,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f4f1eb",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#879cb5",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#6d5e22",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#1c2536",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#6d5e22",
+        "#78634a",
+        "#f4f1eb",
+        "#e3dac9"
+      ],
+      "paddingColor": "#1c2536"
+    },
+    {
+      "index": 83,
+      "file": "frames/frame-083.png",
+      "source": "pendulum-2048-083.png",
+      "paletteIndex": 83,
+      "paletteName": "Шафран · Бумага",
+      "strobeActive": false,
+      "time": "82/3",
+      "duration": "1/3",
+      "sourcePngSha256": "1c065240219eb97449ed28a6d591bac710d70f3121cd1b781423f2266e18bbec",
+      "pngSha256": "1c065240219eb97449ed28a6d591bac710d70f3121cd1b781423f2266e18bbec",
+      "rgbaSha256": "aeb74b4084ae993849b9fd78e39c5fff1b86d37efc0631666c2a6715b52304ed",
+      "bytes": 347977,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f4f4eb",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#878bb5",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#616d22",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#1c1c36",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f4f4eb",
+        "#878bb5",
+        "#616d22",
+        "#1c1c36"
+      ],
+      "paddingColor": "#1c1c36"
+    },
+    {
+      "index": 84,
+      "file": "frames/frame-084.png",
+      "source": "pendulum-2048-084.png",
+      "paletteIndex": 84,
+      "paletteName": "Лайм · Бумага",
+      "strobeActive": true,
+      "time": "83/3",
+      "duration": "1/3",
+      "sourcePngSha256": "aaca89bcc1f4f08c6cdb6383225f729be1bd835deee92b5ac189e9243e39f796",
+      "pngSha256": "671c6959f35664c56a4e71ab2d6d2526c53c94a2479a2bc7381aa6f5a09a610d",
+      "rgbaSha256": "b319bdb341564887502c5046698e8ac24b81bbd23a6a3710c2dec39248085b31",
+      "bytes": 319161,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f0f4eb",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#9787b5",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#406d22",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#271c36",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#406d22",
+        "#68784a",
+        "#f0f4eb",
+        "#d8e3c9"
+      ],
+      "paddingColor": "#271c36"
+    },
+    {
+      "index": 85,
+      "file": "frames/frame-085.png",
+      "source": "pendulum-2048-085.png",
+      "paletteIndex": 85,
+      "paletteName": "Папоротник · Бумага",
+      "strobeActive": false,
+      "time": "28",
+      "duration": "1/3",
+      "sourcePngSha256": "0c6989b2304f235b384cf792bcc46877998605c6e2001fe81ff4fa3800b514c9",
+      "pngSha256": "0c6989b2304f235b384cf792bcc46877998605c6e2001fe81ff4fa3800b514c9",
+      "rgbaSha256": "7eb57cde6ae3df0478febe5f304d61854b0d44c56902455f2a03bc2dbe09a5eb",
+      "bytes": 335072,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#ecf4eb",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#ac87b5",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#226d26",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#331c36",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#ecf4eb",
+        "#ac87b5",
+        "#226d26",
+        "#331c36"
+      ],
+      "paddingColor": "#331c36"
+    },
+    {
+      "index": 86,
+      "file": "frames/frame-086.png",
+      "source": "pendulum-2048-086.png",
+      "paletteIndex": 86,
+      "paletteName": "Малахит · Бумага",
+      "strobeActive": true,
+      "time": "85/3",
+      "duration": "1/3",
+      "sourcePngSha256": "0a1f4d343c133ba59d4c7131b2ce356dd44758f9abf0ffcc851aeb5c12b68037",
+      "pngSha256": "008da029b7c1d4e891486b674afbc243c43267f2710629714208df250e2b818a",
+      "rgbaSha256": "3e29d075e594c39c651340f9703d85a74523d3fa4473d4f3b918a2df177fb10e",
+      "bytes": 319288,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#ebf4ef",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#b587a7",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#226d4c",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#361c2b",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#226d4c",
+        "#4a7858",
+        "#ebf4ef",
+        "#c9e3d4"
+      ],
+      "paddingColor": "#361c2b"
+    },
+    {
+      "index": 87,
+      "file": "frames/frame-087.png",
+      "source": "pendulum-2048-087.png",
+      "paletteIndex": 87,
+      "paletteName": "Нефрит · Бумага",
+      "strobeActive": false,
+      "time": "86/3",
+      "duration": "1/3",
+      "sourcePngSha256": "0afa7d41591a8e19f6749f420da484be1a079e1689e2a6726337624d4caada1e",
+      "pngSha256": "0afa7d41591a8e19f6749f420da484be1a079e1689e2a6726337624d4caada1e",
+      "rgbaSha256": "8495e11c36539fd2a855760e9556a1858c5d407abc8b17601bf11f42e2c7a0e9",
+      "bytes": 345909,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#ebf4f3",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#b58793",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#226d6b",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#361c21",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#ebf4f3",
+        "#b58793",
+        "#226d6b",
+        "#361c21"
+      ],
+      "paddingColor": "#361c21"
+    },
+    {
+      "index": 88,
+      "file": "frames/frame-088.png",
+      "source": "pendulum-2048-088.png",
+      "paletteIndex": 88,
+      "paletteName": "Лагуна · Бумага",
+      "strobeActive": true,
+      "time": "29",
+      "duration": "1/3",
+      "sourcePngSha256": "ac1c9fcae70460be8e463cbead2de4655f1e680f4e58a780dc96e82ddad7d2f2",
+      "pngSha256": "d45966c15d8c6a466579a67aa65f16aee602176b34fbb96b82d72c7a5e39720e",
+      "rgbaSha256": "931d480ad3b1887e10c3d10757e452095f345e7d4e3668b1fb7a9c1742981850",
+      "bytes": 318704,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#ebf3f4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#b58a87",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#22556d",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#36201c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#22556d",
+        "#4a7578",
+        "#ebf3f4",
+        "#c9dfe3"
+      ],
+      "paddingColor": "#36201c"
+    },
+    {
+      "index": 89,
+      "file": "frames/frame-089.png",
+      "source": "pendulum-2048-089.png",
+      "paletteIndex": 89,
+      "paletteName": "Лёд · Бумага",
+      "strobeActive": false,
+      "time": "88/3",
+      "duration": "1/3",
+      "sourcePngSha256": "b3fe7ce7131d15bf408cc6eceaa1c5785e816b951c7c100a5095b6fde1f7fecd",
+      "pngSha256": "b3fe7ce7131d15bf408cc6eceaa1c5785e816b951c7c100a5095b6fde1f7fecd",
+      "rgbaSha256": "74841d290cb45b569d219eecf9bf1c84e122146b01fbf468e8659d2a0c5a817d",
+      "bytes": 344713,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#ebf0f4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#b59587",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#22446d",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#36261c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#ebf0f4",
+        "#b59587",
+        "#22446d",
+        "#36261c"
+      ],
+      "paddingColor": "#36261c"
+    },
+    {
+      "index": 90,
+      "file": "frames/frame-090.png",
+      "source": "pendulum-2048-090.png",
+      "paletteIndex": 90,
+      "paletteName": "Лазурь · Бумага",
+      "strobeActive": true,
+      "time": "89/3",
+      "duration": "1/3",
+      "sourcePngSha256": "e4998f89b7cd0a9bb8958ea8428653ed55aef43d7fe4de5398adb4e15cbabde2",
+      "pngSha256": "48821519112d9e3b67c4a9b959c8c5e158125dc012922852c991862c12792e79",
+      "rgbaSha256": "ca63d04a6ce592b326077339ab3cf517959df7579c0a4ece5d3943efe92b995c",
+      "bytes": 319344,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#ebeef4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#b5a087",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#22326d",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#362c1c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#22326d",
+        "#4a5f78",
+        "#ebeef4",
+        "#c9d3e3"
+      ],
+      "paddingColor": "#362c1c"
+    },
+    {
+      "index": 91,
+      "file": "frames/frame-091.png",
+      "source": "pendulum-2048-091.png",
+      "paletteIndex": 91,
+      "paletteName": "Кобальт · Бумага",
+      "strobeActive": false,
+      "time": "30",
+      "duration": "1/3",
+      "sourcePngSha256": "a571e8c658a1b9bc7fe7f2c2ce4251c70e48db25aef9eb4a6f8f49605c20d7e3",
+      "pngSha256": "a571e8c658a1b9bc7fe7f2c2ce4251c70e48db25aef9eb4a6f8f49605c20d7e3",
+      "rgbaSha256": "2ebe8c24690614ae215b03e6e804c4d5bfff6683308546f0d6a2ae6d7aae477e",
+      "bytes": 335043,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#ebecf4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#b5aa87",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#22226d",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#36321c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#ebecf4",
+        "#b5aa87",
+        "#22226d",
+        "#36321c"
+      ],
+      "paddingColor": "#36321c"
+    },
+    {
+      "index": 92,
+      "file": "frames/frame-092.png",
+      "source": "pendulum-2048-092.png",
+      "paletteIndex": 92,
+      "paletteName": "Ультрамарин · Бумага",
+      "strobeActive": true,
+      "time": "91/3",
+      "duration": "1/3",
+      "sourcePngSha256": "93391be9a135914ca9d559d36fbddedf38b9e9fd938c8c8671b35cf8887ed99d",
+      "pngSha256": "fbca97e836ec8c95fec2b3d3904256af9ccb9504310c6efd8ec473a2bbf0a46d",
+      "rgbaSha256": "98dbfb26e5d854634b6412a9bbe47af05bc419f1798726e7c4df32b54100d810",
+      "bytes": 318301,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#ecebf4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#b5b587",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#34226d",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#34361c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#34226d",
+        "#4a4a78",
+        "#ecebf4",
+        "#cbc9e3"
+      ],
+      "paddingColor": "#34361c"
+    },
+    {
+      "index": 93,
+      "file": "frames/frame-093.png",
+      "source": "pendulum-2048-093.png",
+      "paletteIndex": 93,
+      "paletteName": "Ирис · Бумага",
+      "strobeActive": false,
+      "time": "92/3",
+      "duration": "1/3",
+      "sourcePngSha256": "cfb35f3f63d3f4243269a1c6878f1cf9c45ac013349092fb42d477f1fa23d838",
+      "pngSha256": "cfb35f3f63d3f4243269a1c6878f1cf9c45ac013349092fb42d477f1fa23d838",
+      "rgbaSha256": "2b7e48af73b7c6434860446323cd3798fa40928ec9cc963a4a8dc426da9c43d9",
+      "bytes": 344266,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#eeebf4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#aab587",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#47226d",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#2d361c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#eeebf4",
+        "#aab587",
+        "#47226d",
+        "#2d361c"
+      ],
+      "paddingColor": "#2d361c"
+    },
+    {
+      "index": 94,
+      "file": "frames/frame-094.png",
+      "source": "pendulum-2048-094.png",
+      "paletteIndex": 94,
+      "paletteName": "Фиалка · Бумага",
+      "strobeActive": true,
+      "time": "31",
+      "duration": "1/3",
+      "sourcePngSha256": "540c38683ddb534b93e0c4892c095a596beed01a6682577f3283d58f9cfcc110",
+      "pngSha256": "41a6981adedc4d1ae07b82c436c1b54d772f2c10c1c7858762d7bfcaae24e91e",
+      "rgbaSha256": "6b5111a13471940670e48a128b3d9e368f3e956f08325c2d2c686d991d65f412",
+      "bytes": 319352,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f1ebf4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#9bb587",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#5f226d",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#25361c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#5f226d",
+        "#644a78",
+        "#f1ebf4",
+        "#dac9e3"
+      ],
+      "paddingColor": "#25361c"
+    },
+    {
+      "index": 95,
+      "file": "frames/frame-095.png",
+      "source": "pendulum-2048-095.png",
+      "paletteIndex": 95,
+      "paletteName": "Орхидея · Бумага",
+      "strobeActive": false,
+      "time": "94/3",
+      "duration": "1/3",
+      "sourcePngSha256": "b3b5766ef663c9b7ba25e431df731fe5418287e8ba9c2d0ff737508de2194f46",
+      "pngSha256": "b3b5766ef663c9b7ba25e431df731fe5418287e8ba9c2d0ff737508de2194f46",
+      "rgbaSha256": "5931490fe76fa63a937a510218099d48dc7287e7ba68dddc1e632c01e85271f5",
+      "bytes": 346622,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f4ebf4",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#8fb587",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#6d2266",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#1e361c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f4ebf4",
+        "#8fb587",
+        "#6d2266",
+        "#1e361c"
+      ],
+      "paddingColor": "#1e361c"
+    },
+    {
+      "index": 96,
+      "file": "frames/frame-096.png",
+      "source": "pendulum-2048-096.png",
+      "paletteIndex": 96,
+      "paletteName": "Фуксия · Бумага",
+      "strobeActive": true,
+      "time": "95/3",
+      "duration": "1/3",
+      "sourcePngSha256": "02ed8dbb4eb69ad3ae3fd49b7f076c95db2533a2015c2fec41a2f0a875a00635",
+      "pngSha256": "71df19f14a81e45813227766be36af63c245d9fe73161590d846832ee4437b81",
+      "rgbaSha256": "db8052a196cd828952c2aeedf638f0c094b9a8fb1875614755069e5f042e7a11",
+      "bytes": 318395,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f4ebf2",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#87b58d",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#6d2250",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#1c3621",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#6d2250",
+        "#784a72",
+        "#f4ebf2",
+        "#e3c9de"
+      ],
+      "paddingColor": "#1c3621"
+    },
+    {
+      "index": 97,
+      "file": "frames/frame-097.png",
+      "source": "pendulum-2048-097.png",
+      "paletteIndex": 97,
+      "paletteName": "Малина · Бумага",
+      "strobeActive": false,
+      "time": "32",
+      "duration": "1/3",
+      "sourcePngSha256": "c3452f47c8b718f22c93534f765c5e8523f76fd61da508f9146c32598fed6f13",
+      "pngSha256": "c3452f47c8b718f22c93534f765c5e8523f76fd61da508f9146c32598fed6f13",
+      "rgbaSha256": "5e8f35e89e47992d6814ad4d7b25a3d0e44e4f33789eff0047ac41af20bf3b40",
+      "bytes": 343427,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f4ebee",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#87b5a0",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#6d2231",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#1c362c",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f4ebee",
+        "#87b5a0",
+        "#6d2231",
+        "#1c362c"
+      ],
+      "paddingColor": "#1c362c"
+    },
+    {
+      "index": 98,
+      "file": "frames/frame-098.png",
+      "source": "pendulum-2048-098.png",
+      "paletteIndex": 98,
+      "paletteName": "Коралл · Бумага",
+      "strobeActive": true,
+      "time": "97/3",
+      "duration": "1/3",
+      "sourcePngSha256": "bd79cfaaad400725062bf3f782a626dd6b59525af222ad314009accda44c34f6",
+      "pngSha256": "71e8749c8cc40158a69d936fc6efb4db07420d507b33c67b13166f80cff89b13",
+      "rgbaSha256": "51c02fb2531424608b5198ed2ddb2f2945dc846c595c41b14b992947649b40fd",
+      "bytes": 319524,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f4ebeb",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#87b5ae",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#6d2a22",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#1c3634",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#6d2a22",
+        "#784a51",
+        "#f4ebeb",
+        "#e3c9cb"
+      ],
+      "paddingColor": "#1c3634"
+    },
+    {
+      "index": 99,
+      "file": "frames/frame-099.png",
+      "source": "pendulum-2048-099.png",
+      "paletteIndex": 99,
+      "paletteName": "Медь · Бумага",
+      "strobeActive": false,
+      "time": "98/3",
+      "duration": "1/3",
+      "sourcePngSha256": "2f706ce7e534cb950abfca3ec6da6917f965c9b236c83031062f215171e75e00",
+      "pngSha256": "2f706ce7e534cb950abfca3ec6da6917f965c9b236c83031062f215171e75e00",
+      "rgbaSha256": "2636f2e5eadf13a8efbe5ca62bc0445eb47b5a818fbb2914981a1f544c780203",
+      "bytes": 345588,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f4f0eb",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#87a4b5",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#6d5022",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#1c2a36",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#f4f0eb",
+        "#87a4b5",
+        "#6d5022",
+        "#1c2a36"
+      ],
+      "paddingColor": "#1c2a36"
+    },
+    {
+      "index": 100,
+      "file": "frames/frame-100.png",
+      "source": "pendulum-2048-100.png",
+      "paletteIndex": 100,
+      "paletteName": "Золото · Бумага",
+      "strobeActive": true,
+      "time": "33",
+      "duration": "1/3",
+      "sourcePngSha256": "95501338482d59fc534423e22eba6b9e83426643e6ace9fece99becd99969a9e",
+      "pngSha256": "77ebef65a95a42ea94152bb5907690c396703a833152b184b2c949602d8a2a59",
+      "rgbaSha256": "19f16e883b9b245befadad9f8a2b29b6d51b270b8d6d3f5d6cc701f66c5caa6b",
+      "bytes": 318622,
+      "originalPalette": [
+        {
+          "source": "#e1f2ec",
+          "target": "#f4f3eb",
+          "count": 261552
+        },
+        {
+          "source": "#8f7b87",
+          "target": "#8793b5",
+          "count": 220425
+        },
+        {
+          "source": "#21627e",
+          "target": "#6d6b22",
+          "count": 19016
+        },
+        {
+          "source": "#191d1e",
+          "target": "#1c2136",
+          "count": 22783
+        }
+      ],
+      "outputPalette": [
+        "#6d6b22",
+        "#786c4a",
+        "#f4f3eb",
+        "#e3dec9"
+      ],
+      "paddingColor": "#1c2136"
+    }
+  ]
+}

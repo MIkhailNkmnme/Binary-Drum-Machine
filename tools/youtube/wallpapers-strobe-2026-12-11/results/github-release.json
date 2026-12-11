@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/wallpapers-strobe-2026-12-11",
+  "assets": [
+    {
+      "version": 1,
+      "verifiedAt": "2026-12-11T16:32:24.177766+00:00",
+      "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/wallpapers-strobe-2026-12-11",
+      "name": "pendulum-frame2048-100-palettes-native-strobe-4k-3fps.mov",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/wallpapers-strobe-2026-12-11/pendulum-frame2048-100-palettes-native-strobe-4k-3fps.mov",
+      "bytes": 36152075,
+      "sha256": "6aa515783774feb26d0a98870a516c4851bf0f09586fdbfda19501f3434165a2",
+      "verified": true
+    },
+    {
+      "version": 1,
+      "verifiedAt": "2026-12-11T16:35:22.866123+00:00",
+      "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/wallpapers-strobe-2026-12-11",
+      "name": "pendulum-frame2048-100-palettes-native-strobe-4k-3fps.mp4",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/wallpapers-strobe-2026-12-11/pendulum-frame2048-100-palettes-native-strobe-4k-3fps.mp4",
+      "bytes": 256390439,
+      "sha256": "ff57b1f222cb22efa693f0e6227e6ef7af75e6569aeb6571df58bff7a2dfc52f",
+      "verified": true
+    }
+  ]
+}
