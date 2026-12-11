@@ -546,6 +546,41 @@
     "rgbaAxes": [
       "vertical"
     ]
+  },
+  "corner-phases-512-799": {
+    "frame": 799,
+    "factor": 4,
+    "dx": 1,
+    "dy": 0,
+    "axis": [
+      "vertical",
+      "horizontal"
+    ],
+    "basis": "rendered occupied mask",
+    "rgbaAxes": []
+  },
+  "corner-phases-1024-13": {
+    "frame": 13,
+    "factor": 8,
+    "dx": 7,
+    "dy": 6,
+    "axis": [
+      "vertical"
+    ],
+    "basis": "rendered occupied mask",
+    "rgbaAxes": []
+  },
+  "corner-phases-512-288": {
+    "frame": 288,
+    "factor": 4,
+    "dx": 1,
+    "dy": 3,
+    "axis": [
+      "vertical",
+      "horizontal"
+    ],
+    "basis": "rendered occupied mask",
+    "rgbaAxes": []
   }
 };
   const base = new URL('preset-previews/', document.currentScript.src);

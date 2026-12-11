@@ -1207,7 +1207,8 @@
           }
           const routes = source.routes ?? ["wrap", "wrapY", "reverseAtContact", "bounceAtContact", "bounceInsideAtContact"]
             .map(key => [[0, settings[key] === true]]);
-          const scene = validateSharedScene({version:2, settings, frame:source.frame ?? 0, lap:0, routes, phase:source.phase});
+          const scene = validateSharedScene({version:2, settings, frame:source.frame ?? 0, lap:0, routes, phase:source.phase,
+            ...(preset.restoreView ? {cameras:source.cameras, scrollTop:source.scrollTop} : {})});
           stop();
           resumeHubScene = false;
           if (recording) recording.cancelled = true;

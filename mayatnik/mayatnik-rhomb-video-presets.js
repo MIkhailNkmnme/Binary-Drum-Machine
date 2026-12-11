@@ -1,6 +1,6 @@
-// Ромбовый Маятник · видеозаготовки v0.010 · 2026-12-11
+// Ромбовый Маятник · видеозаготовки v0.011 · 2026-12-11
 // Источники, адаптации и исключения: tools/mayatnik-journal/romb-video-presets.md
-// Только данные. Применение выполняет текущий движок; камеры не сохраняются.
+// Только данные. Применение выполняет текущий движок. У записей restoreView сохраняется вид автора.
 window.MayatnikRhombVideoPresets = [
   {
     "id": "sierpinski-film",
@@ -9841,5 +9841,953 @@ window.MayatnikRhombVideoPresets = [
       "overrides": {}
     },
     "shortName": "Зелень · 512"
+  },
+  {
+    "id": "corner-phases-512-799",
+    "name": "Угловые фазы · 512 строк · кадр 799",
+    "description": "Исходная сцена автора. Четыре угловые фазы, горизонтальное движение навстречу и попарный XOR снизу. Открывается на кадре 799.",
+    "source": "https://1001100.online/tools/mayatnik-journal/presets-799-13-4k/scene-799.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 512,
+        "factor": 1,
+        "step": 1,
+        "speed": 50,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "inward",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "adjustment": -1
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "adjustment": -1
+        },
+        "widthSubtractOne": true,
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "pendulum"
+        },
+        "combination": "off",
+        "flipSecond": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#a55383",
+          "#ffe184"
+        ],
+        "patternAxisMask": 3,
+        "patternThirdMode": true,
+        "patternFourthMode": true,
+        "patternAxisColor": "#65d8e1",
+        "patternFourthColor": "#ff8c80",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 7,
+          "directions": 7
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "all",
+          "inverse": false,
+          "reverse": false,
+          "half": false,
+          "rowReverseMask": false,
+          "unmasked": true,
+          "mask01": false,
+          "mask10": false,
+          "skipFirstBit": true,
+          "skipSpaces": true,
+          "dense": true,
+          "everyFrame": false,
+          "rows": null
+        },
+        "adjacentFillColor": "#000000",
+        "apexPaintColor": "#ff0000",
+        "apexPaintColorSecond": "#00bfff",
+        "bitPalette": [
+          "#21627e",
+          "#e1f2ec"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 16,
+        "areaFillPalette": "rainbow",
+        "holeCountLimit": 3,
+        "holeCountPalette": "classic",
+        "holeCountShift": 0,
+        "transitionPalette": [
+          "#a55383",
+          "#ffe184"
+        ],
+        "patternSkipRows": 1,
+        "transitionLevels": 2,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": false,
+        "showVertexMeetingPoints": false,
+        "showFrameDifference": false,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "off",
+        "fractalMirrorRule": "copy",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": true,
+        "strobeNumerator": 1,
+        "strobeDenominator": 1,
+        "strobeFrameMode": "off",
+        "strobeScope": "frame",
+        "combinedVertexRoute": "cwRhomb",
+        "triangleBeforeClockwiseRhomb": null,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "samplePhaseFactor": 0,
+        "halfPhaseLayout": "column",
+        "freePhaseBlend": "xor",
+        "freePhasePositions": null,
+        "phaseCycleEnabled": false,
+        "phaseOrder": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "rhombBook": {
+          "enabled": false,
+          "offset": 0,
+          "settings": {
+            "mode": "halves",
+            "together": false,
+            "overhead": false,
+            "xor": true,
+            "layouts": {}
+          }
+        },
+        "showWaveUnfold": true,
+        "showOverview": true,
+        "showStatistics": false,
+        "showFieldAxisA": false,
+        "showBitDigits": false,
+        "showBitCenters": false,
+        "showBitGrid": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "showRhombCopies": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          0,
+          64
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": true,
+        "largeAreaFill": false,
+        "colorHoleCounts": false,
+        "fillHoles": false,
+        "fillBetween": false,
+        "fillBetweenFour": false,
+        "fillBetweenVertical": true,
+        "fillBetweenHorizontal": true,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": true,
+        "apexPaint": true,
+        "apexPaintPrevious": false,
+        "searchAxes": false,
+        "cornerPhases": true,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerRhombBlend": "xor",
+        "cornerTipsDown": false,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "reflectedLowerInverse": false,
+        "middleRowMode": "single",
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": true,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false
+      },
+      "frame": 799,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "cameras": [
+        {
+          "x": 255.5,
+          "y": 255.5,
+          "scale": 1
+        },
+        {
+          "x": 255.5,
+          "y": 255.5,
+          "scale": null
+        }
+      ],
+      "scrollTop": null,
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "direct",
+      "sourceFiles": [
+        {
+          "path": "tools/mayatnik-journal/presets-799-13-4k/scene-799.json",
+          "sha256": "64370c254a78ed08f35a88076f423f8815d0580ff20813076d1812635e0779ff"
+        }
+      ],
+      "overrides": {}
+    },
+    "restoreView": true,
+    "shortName": "Углы 512 · 799"
+  },
+  {
+    "id": "corner-phases-1024-13",
+    "name": "Угловые фазы · 1024 строк · кадр 13",
+    "description": "Исходная сцена автора. Четыре угловые фазы, горизонтальное движение навстречу и попарный XOR снизу. Открывается на кадре 13.",
+    "source": "https://1001100.online/tools/mayatnik-journal/presets-799-13-4k/scene-13.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 1024,
+        "factor": 1,
+        "step": 1,
+        "speed": 50,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "inward",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "adjustment": -1
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "adjustment": -1
+        },
+        "widthSubtractOne": true,
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "pendulum"
+        },
+        "combination": "off",
+        "flipSecond": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#a55383",
+          "#ffe184"
+        ],
+        "patternAxisMask": 3,
+        "patternThirdMode": true,
+        "patternFourthMode": true,
+        "patternAxisColor": "#65d8e1",
+        "patternFourthColor": "#ff8c80",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 7,
+          "directions": 7
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "all",
+          "inverse": false,
+          "reverse": false,
+          "half": false,
+          "rowReverseMask": false,
+          "unmasked": true,
+          "mask01": false,
+          "mask10": false,
+          "skipFirstBit": true,
+          "skipSpaces": true,
+          "dense": true,
+          "everyFrame": false,
+          "rows": null
+        },
+        "adjacentFillColor": "#000000",
+        "apexPaintColor": "#ff0000",
+        "apexPaintColorSecond": "#00bfff",
+        "bitPalette": [
+          "#21627e",
+          "#e1f2ec"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 16,
+        "areaFillPalette": "rainbow",
+        "holeCountLimit": 3,
+        "holeCountPalette": "classic",
+        "holeCountShift": 0,
+        "transitionPalette": [
+          "#a55383",
+          "#ffe184"
+        ],
+        "patternSkipRows": 1,
+        "transitionLevels": 2,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": false,
+        "showVertexMeetingPoints": false,
+        "showFrameDifference": false,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "off",
+        "fractalMirrorRule": "copy",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": true,
+        "strobeNumerator": 1,
+        "strobeDenominator": 1,
+        "strobeFrameMode": "off",
+        "strobeScope": "frame",
+        "combinedVertexRoute": "cwRhomb",
+        "triangleBeforeClockwiseRhomb": null,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "samplePhaseFactor": 0,
+        "halfPhaseLayout": "column",
+        "freePhaseBlend": "xor",
+        "freePhasePositions": null,
+        "phaseCycleEnabled": false,
+        "phaseOrder": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "rhombBook": {
+          "enabled": false,
+          "offset": 0,
+          "settings": {
+            "mode": "halves",
+            "together": false,
+            "overhead": false,
+            "xor": true,
+            "layouts": {}
+          }
+        },
+        "showWaveUnfold": true,
+        "showOverview": true,
+        "showStatistics": false,
+        "showFieldAxisA": false,
+        "showBitDigits": false,
+        "showBitCenters": false,
+        "showBitGrid": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "showRhombCopies": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          0,
+          64
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": true,
+        "largeAreaFill": false,
+        "colorHoleCounts": false,
+        "fillHoles": false,
+        "fillBetween": false,
+        "fillBetweenFour": false,
+        "fillBetweenVertical": true,
+        "fillBetweenHorizontal": true,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": true,
+        "apexPaint": true,
+        "apexPaintPrevious": false,
+        "searchAxes": false,
+        "cornerPhases": true,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerRhombBlend": "xor",
+        "cornerTipsDown": false,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "reflectedLowerInverse": false,
+        "middleRowMode": "single",
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": true,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false
+      },
+      "frame": 13,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "cameras": [
+        {
+          "x": 511.5,
+          "y": 511.5,
+          "scale": 1
+        },
+        {
+          "x": 511.5,
+          "y": 511.5,
+          "scale": null
+        }
+      ],
+      "scrollTop": 112,
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "direct",
+      "sourceFiles": [
+        {
+          "path": "tools/mayatnik-journal/presets-799-13-4k/scene-13.json",
+          "sha256": "15b79adc8dbe05512ddf663a09350b7744ba3b230bfbab5cddc1fb27eeb3dc85"
+        }
+      ],
+      "overrides": {}
+    },
+    "restoreView": true,
+    "shortName": "Углы 1024 · 13"
+  },
+  {
+    "id": "corner-phases-512-288",
+    "name": "Угловые фазы · 512 строк · кадр 288",
+    "description": "Исходная сцена автора. Четыре угловые фазы, горизонтальное движение навстречу и попарный XOR снизу. Открывается на кадре 288.",
+    "source": "https://1001100.online/tools/mayatnik-journal/presets-799-13-4k/scene-288.json",
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 512,
+        "factor": 1,
+        "step": 1,
+        "speed": 50,
+        "verticalMotion": "off",
+        "halves": {
+          "x": "together",
+          "y": "together"
+        },
+        "horizontalMotion": "inward",
+        "heightFactor": 1,
+        "widthFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "adjustment": -1
+        },
+        "heightFraction": {
+          "numerator": 3,
+          "denominator": 2,
+          "adjustment": -1
+        },
+        "widthSubtractOne": true,
+        "jointRoute": "cw",
+        "rememberedModes": {
+          "x": "inward",
+          "y": "pendulum"
+        },
+        "combination": "off",
+        "flipSecond": false,
+        "patternArea": "sides",
+        "patternPalette": [
+          "#a55383",
+          "#ffe184"
+        ],
+        "patternAxisMask": 3,
+        "patternThirdMode": true,
+        "patternFourthMode": true,
+        "patternAxisColor": "#65d8e1",
+        "patternFourthColor": "#ff8c80",
+        "axisSearch": {
+          "minimum": 16,
+          "kinds": 7,
+          "directions": 7
+        },
+        "sequenceSearch": {
+          "enabled": false,
+          "mode": "all",
+          "inverse": false,
+          "reverse": false,
+          "half": false,
+          "rowReverseMask": false,
+          "unmasked": true,
+          "mask01": false,
+          "mask10": false,
+          "skipFirstBit": true,
+          "skipSpaces": true,
+          "dense": true,
+          "everyFrame": false,
+          "rows": null
+        },
+        "adjacentFillColor": "#000000",
+        "apexPaintColor": "#ff0000",
+        "apexPaintColorSecond": "#00bfff",
+        "bitPalette": [
+          "#21627e",
+          "#e1f2ec"
+        ],
+        "sideBitPalettes": [
+          null,
+          null
+        ],
+        "areaFillThreshold": 16,
+        "areaFillPalette": "rainbow",
+        "holeCountLimit": 3,
+        "holeCountPalette": "classic",
+        "holeCountShift": 0,
+        "transitionPalette": [
+          "#a55383",
+          "#ffe184"
+        ],
+        "patternSkipRows": 1,
+        "transitionLevels": 2,
+        "cellContourBits": 3,
+        "contourFillBits": 3,
+        "contourFillColors": 15,
+        "contourFillOnly": false,
+        "contourPaletteOpen": false,
+        "contourPalette": [
+          "#a00c18",
+          "#15772d",
+          "#173fac",
+          "#292929"
+        ],
+        "showDiagonalFill": false,
+        "diagonalPalette": [
+          "#246482",
+          "#99601b"
+        ],
+        "fieldBackground": "default",
+        "showVertexFlash": false,
+        "showVertexOutline": false,
+        "showVertexMeetingPoints": false,
+        "showFrameDifference": false,
+        "alternateRowColors": false,
+        "alternateFractalTiers": false,
+        "fractalLowerRate": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "fractalMirrorMode": "off",
+        "fractalMirrorRule": "copy",
+        "selectedAssembly": "",
+        "showAssemblyOnly": false,
+        "sideAssemblyColumn": true,
+        "showFourFrames": true,
+        "centerPieces": {
+          "center": "copy",
+          "top": "mirror",
+          "left": "mirror",
+          "right": "mirror",
+          "bottom": "mirror"
+        },
+        "centerExtended": false,
+        "centerLevel": 1,
+        "centerCorners": false,
+        "centerSeamColors": false,
+        "showCenterFrames": true,
+        "strobeBits": false,
+        "strobePaint": false,
+        "strobeAuto": true,
+        "strobeNumerator": 1,
+        "strobeDenominator": 1,
+        "strobeFrameMode": "off",
+        "strobeScope": "frame",
+        "combinedVertexRoute": "cwRhomb",
+        "triangleBeforeClockwiseRhomb": null,
+        "allowReducedZoom": false,
+        "plainReducedZoom": false,
+        "fixedExactZoom": false,
+        "phaseFullSize": false,
+        "samplePhaseFactor": 0,
+        "halfPhaseLayout": "column",
+        "freePhaseBlend": "xor",
+        "freePhasePositions": null,
+        "phaseCycleEnabled": false,
+        "phaseOrder": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "rhombBook": {
+          "enabled": false,
+          "offset": 0,
+          "settings": {
+            "mode": "halves",
+            "together": false,
+            "overhead": false,
+            "xor": true,
+            "layouts": {}
+          }
+        },
+        "showWaveUnfold": true,
+        "showOverview": true,
+        "showStatistics": false,
+        "showFieldAxisA": false,
+        "showBitDigits": false,
+        "showBitCenters": false,
+        "showBitGrid": false,
+        "showBitContours": false,
+        "showCellContours": false,
+        "showContourFill": false,
+        "showRhombCopies": false,
+        "gifFullCycle": false,
+        "gifRange": [
+          0,
+          64
+        ],
+        "videoGuides": [],
+        "gifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "coinGifCrop": {
+          "enabled": false,
+          "locked": false,
+          "area": null,
+          "format": ""
+        },
+        "wrap": false,
+        "wrapY": false,
+        "joinLeft": false,
+        "joinRight": false,
+        "reverseAtContact": false,
+        "bounceAtContact": false,
+        "bounceInsideAtContact": false,
+        "markRepeats": false,
+        "patternColors": true,
+        "patternOnly": false,
+        "patternTransitions": true,
+        "largeAreaFill": false,
+        "colorHoleCounts": false,
+        "fillHoles": false,
+        "fillBetween": false,
+        "fillBetweenFour": false,
+        "fillBetweenVertical": true,
+        "fillBetweenHorizontal": true,
+        "showFrameInfo": false,
+        "patternExcludeTop": false,
+        "patternSideColumns": false,
+        "adjacentFill": true,
+        "apexPaint": true,
+        "apexPaintPrevious": false,
+        "searchAxes": false,
+        "cornerPhases": true,
+        "cornerGrid": false,
+        "cornerRhombs": false,
+        "cornerRhombBlend": "xor",
+        "cornerTipsDown": false,
+        "counterStep": false,
+        "square": false,
+        "coinSquare": false,
+        "triangleOnly": false,
+        "triangleSide": "both",
+        "singleMiddleRow": true,
+        "lowerPairXor": true,
+        "reflectedLowerInverse": false,
+        "middleRowMode": "single",
+        "zeroBottomTip": false,
+        "alternateXor": false,
+        "buildMode": "xor",
+        "vertexRoute": "ordinary",
+        "vertexAntistep": false,
+        "vertexBothSides": false,
+        "fractalUpper": false,
+        "fractalLower": false,
+        "fractalRhombs": true,
+        "fractalLevel": 1,
+        "fractalDownMode": "off",
+        "buildAnd": false
+      },
+      "frame": 288,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ],
+      "cameras": [
+        {
+          "x": 255.5,
+          "y": 255.5,
+          "scale": 1
+        },
+        {
+          "x": 255.5,
+          "y": 255.5,
+          "scale": null
+        }
+      ],
+      "scrollTop": 0,
+      "phase": {
+        "factor": 0,
+        "page": 1
+      }
+    },
+    "provenance": {
+      "kind": "direct",
+      "sourceFiles": [
+        {
+          "path": "tools/mayatnik-journal/presets-799-13-4k/scene-288.json",
+          "sha256": "6d0a34d2701579bacd2e4e0e69a52a1ecadb763e2ec6c62a2a0f0f893d78ef2c"
+        }
+      ],
+      "overrides": {}
+    },
+    "restoreView": true,
+    "shortName": "Углы 512 · 288"
   }
 ];
