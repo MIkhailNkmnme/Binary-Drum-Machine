@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.296 */
+/* Ромбовый Маятник v0.297 */
 (() => {
   "use strict";
 
@@ -7613,10 +7613,11 @@
 
   function paintWaveFieldEditor(items, camera, rect) {
     if (!waveEditor) return;
-    waveEditor.hidden = view.gifCrop.enabled || rect.bottom <= 0 || rect.top >= innerHeight;
-    waveUnfoldViewport = waveEditor.hidden ? null : {items, camera};
+    const visible = !view.gifCrop.enabled && rect.bottom > 0 && rect.top < innerHeight;
+    waveUnfoldViewport = visible ? {items, camera} : null;
     const item = items[selectedWaveUnfold?.block], part = item?.parts.find(piece => piece.unfoldKey === selectedWaveUnfold?.key);
-    if (!part || waveEditor.hidden) return;
+    waveEditor.hidden = !visible || !part;
+    if (waveEditor.hidden) return;
     const box = waveUnfoldScreenBox(item, part, camera);
     if (revealWaveUnfold) {
       revealWaveUnfold = false;
@@ -14931,6 +14932,7 @@
   });
   for (const input of [strobeNumeratorInput, strobeDenominatorInput]) {
     if (draftTwo) input.addEventListener("input", updateStrobeFrequencyWidth);
+    input.addEventListener("input", updateStrobeFrequencyWidth);
     input.addEventListener("change", () => {
       const value = input.valueAsNumber;
       if (validStrobePart(value)) {
@@ -16504,10 +16506,11 @@
     const frequency = strobeFrequency;
     if (draftTwo) {
       controls.classList.add("romb-strobe-standard");
-      frequency.classList.replace("romb-transport-diamond", "gz-hx");
+      frequency.classList.remove("romb-transport-diamond");
 
       strobeManualButton.className = "romb-strobe-divider romb-strobe-manual";
-      frequency.querySelector(".romb-strobe-divider").replaceWith(strobeManualButton);
+      frequency.querySelector(".romb-strobe-divider").remove();
+      frequency.prepend(strobeManualButton);
       strobeAutoButton.classList.add("romb-strobe-auto");
 
       channels.className = "romb-strobe-options";
@@ -17178,7 +17181,7 @@
       }
     });
     if (waveEditor) {
-      const add = waveEditor.querySelector("[data-wave-field-add]");
+      const add = byId("romb-wave-unfold-add");
       const swap = waveEditor.querySelector("[data-wave-field-swap]");
       const remove = waveEditor.querySelector("[data-wave-field-remove]");
       let press;
@@ -17222,7 +17225,10 @@
         waveUnfoldOrder = waveUnfoldOrder.filter(item => item !== key);
         selectedWaveUnfold = null;
         waveSwapPending = revealWaveUnfold = false;
-        if (waveEditor.contains(document.activeElement)) add.focus({preventScroll:true});
+        if (waveEditor.contains(document.activeElement)) {
+          const target = waveUnfoldPicker.open ? add : waveUnfoldPicker.querySelector("summary");
+          target.focus({preventScroll:true});
+        }
         updateWaveUnfold();
       }
 

@@ -60,7 +60,7 @@
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=451"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=452"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -703,7 +703,8 @@
     .romb-route-options:is(:popover-open, [data-popup-visible]) { display: grid; }
     .romb-wave-unfold-grid { display:grid; grid-template-columns:repeat(2,minmax(0,var(--gz-w))); gap:2px; }
     .romb-wave-unfold-grid .gz-hx { width:100%; justify-content:center; }
-    #romb-wave-unfold-original { grid-column:1 / -1; justify-self:center; }
+    :is(#romb-wave-unfold-original,#romb-wave-unfold-add) { grid-column:1 / -1; justify-self:center; }
+    #romb-wave-unfold-add { --romb-mode-size:30px; font:19px/1 monospace; }
     .romb-wave-unfold-grid [data-wave-unfold-settings] { display:grid; gap:2px; padding-top:4px; }
     .romb-wave-unfold-grid label { display:grid; gap:3px; padding:3px 5px; }
     .romb-wave-unfold-grid select {
@@ -1027,7 +1028,6 @@
     }
     #romb-wave-field-editor[hidden], #romb-wave-field-editor [hidden] { display:none!important; }
     #romb-wave-field-editor .gz-hx { justify-content:center; padding-inline:5px; }
-    #romb-wave-field-editor > button { width:40px; font-size:16px; }
     #romb-wave-field-editor button:not([aria-pressed="true"]) { --romb-button-outline:var(--line); }
     #romb-wave-field-editor button:not([aria-pressed="true"]):focus-visible { --romb-button-outline:#a0afbc; }
     #romb-wave-field-editor :is([data-wave-field-selection],[data-wave-field-directions]) {
@@ -2244,27 +2244,48 @@
     }
     .romb-strobe-frequency label:first-child input { text-align:right; }
     .romb-strobe-standard {
-      --c:var(--cyan); --romb-strobe-diamond:30px;
+      --romb-strobe-diamond:30px; --romb-strobe-number-height:24px;
       /* The 2 px gap is measured perpendicular to the diagonal edges. */
       --romb-strobe-offset:calc(var(--romb-strobe-diamond) / 2 + 1.414214px);
       align-items:center;
     }
+    @media (min-width:901px) {
+      .romb-standalone-transport .romb-strobe-standard {
+        margin-top:calc(36px - var(--romb-strobe-diamond) - var(--romb-strobe-number-height));
+      }
+    }
     .romb-strobe-standard:has(.romb-strobe-manual[aria-expanded="true"]) { position:relative; z-index:4; }
     .romb-strobe-standard .romb-strobe-frequency {
-      --frequency-outline:color-mix(in srgb,var(--c) 20%,#000);
       --romb-strobe-number:calc(var(--romb-strobe-digits, 1) * 1ch);
-      --romb-strobe-tip:8px;
-      display:grid; grid-template-columns:var(--romb-strobe-number) var(--romb-strobe-diamond) var(--romb-strobe-number);
-      width:max-content; justify-content:center; align-items:center;
-      flex:none; gap:1px; padding:0 5px; font:11px/1.2 monospace; cursor:text;
-      isolation:isolate; clip-path:none; background:transparent!important;
+      --romb-strobe-half:max(22px, calc(var(--romb-strobe-number) * 1.65 + 11px));
+      position:relative; display:grid; flex:none; column-gap:2px;
+      grid-template: "manual manual" var(--romb-strobe-diamond)
+        "shifts frames" var(--romb-strobe-number-height) / repeat(2,var(--romb-strobe-half));
+      color:var(--text); font:11px/1.2 monospace;
     }
-    .romb-strobe-standard .romb-strobe-frequency::after {
-      content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background:var(--frequency-outline);
-      clip-path:polygon(var(--romb-strobe-tip) 0,calc(100% - var(--romb-strobe-tip)) 0,100% 50%,
-        calc(100% - var(--romb-strobe-tip)) 100%,var(--romb-strobe-tip) 100%,0 50%);
+    .romb-strobe-standard .romb-strobe-manual { grid-area:manual; justify-self:center; }
+    .romb-strobe-standard .romb-strobe-frequency > label {
+      position:relative; isolation:isolate; display:grid; align-items:end; padding:0 2px 1px;
+      clip-path:var(--romb-strobe-triangle); cursor:text;
     }
-    .romb-strobe-standard .romb-strobe-frequency:focus-within { --frequency-outline:var(--c); }
+    .romb-strobe-standard .romb-strobe-frequency > label:first-of-type {
+      grid-area:shifts; justify-items:end;
+      --romb-strobe-triangle:polygon(100% 0,100% 100%,0 100%);
+    }
+    .romb-strobe-standard .romb-strobe-frequency > label:last-of-type {
+      grid-area:frames; justify-items:start;
+      --romb-strobe-triangle:polygon(0 0,100% 100%,0 100%);
+    }
+    .romb-strobe-standard .romb-strobe-frequency > label::before,
+    .romb-strobe-standard .romb-strobe-frequency > label::after {
+      content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+      clip-path:var(--romb-strobe-triangle); background:var(--line);
+    }
+    .romb-strobe-standard .romb-strobe-frequency > label::after {
+      inset:2px 1px 1px; background:radial-gradient(ellipse at center,#10151e 0%,#17202c 42%,#344351 100%);
+    }
+    .romb-strobe-standard .romb-strobe-frequency > label:is(:hover,:focus-within)::before { background:var(--cyan); }
+    .romb-strobe-standard .romb-strobe-frequency input { width:var(--romb-strobe-number); text-align:center; }
     .romb-strobe-standard .romb-strobe-divider {
       position:relative; isolation:isolate; display:grid; place-items:center;
       width:var(--romb-strobe-diamond); height:var(--romb-strobe-diamond); padding:0; border:0; background:transparent;
@@ -2283,7 +2304,7 @@
     .romb-strobe-standard .romb-strobe-divider:is(:hover,:focus-visible,[aria-pressed="true"])::before {
       background:var(--cyan);
     }
-    .romb-strobe-options { position:absolute; z-index:2; top:50%; left:50%; width:0; height:0; }
+    .romb-strobe-options { position:absolute; z-index:2; top:calc(var(--romb-strobe-diamond) / 2); left:50%; width:0; height:0; }
     .romb-strobe-options > .romb-transport-diamond {
       position:absolute; top:calc(-1 * var(--romb-strobe-offset)); left:0;
       width:var(--romb-strobe-diamond); height:var(--romb-strobe-diamond);
@@ -2887,7 +2908,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=290">Инструкция</a>
+      <a href="romb-instruction.html?v=291">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3405,6 +3426,10 @@
                   title="Показать или скрыть нижнюю развёртку" aria-label="Показать или скрыть нижнюю развёртку"><span class="gz-nm">Низ</span></button>
                 <button type="button" class="gz-hx" id="romb-wave-unfold-original" data-user-label aria-pressed="true" aria-controls="romb-field"
                   title="Показать или скрыть оригинал" aria-label="Показать или скрыть оригинал"><span class="gz-nm">Оригинал</span></button>
+                <button type="button" id="romb-wave-unfold-add" class="romb-view-mode" aria-label="Добавить развёртку"
+                  aria-controls="romb-field romb-wave-field-editor" title="Добавить развёртку с параметрами выделенной">
+                  <svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">+</span>
+                </button>
               </div>
               <div class="romb-wave-unfold-grid">
                 <div data-wave-unfold-settings="up" role="group" aria-label="Настройки развёртки вверх">
@@ -4243,8 +4268,6 @@
         <canvas id="romb-vertex-overlay" aria-hidden="true" hidden></canvas>
         <div id="romb-wave-labels" hidden></div>
         <div id="romb-wave-field-editor" class="romb-wave-controls" role="group" aria-label="Редактирование развёрток на поле" hidden>
-          <button type="button" class="gz-hx" data-wave-field-add aria-label="Добавить развёртку с параметрами выделенной"
-            title="Добавить развёртку с параметрами выделенной"><span class="gz-nm" aria-hidden="true">+</span></button>
           <div data-wave-field-selection hidden>
             <output aria-live="polite" data-user-label></output>
             <div data-wave-field-directions role="group" aria-label="Направление выделенной копии">
