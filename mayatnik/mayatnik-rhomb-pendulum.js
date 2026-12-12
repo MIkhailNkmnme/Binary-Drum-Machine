@@ -16939,6 +16939,7 @@
       }
     });
     for (const player of players) {
+      player.dataset.noTooltips = "";
       player.querySelectorAll("[title]").forEach(clearPlayerTitle);
       playerTitles.observe(player, {subtree:true, childList:true, attributes:true, attributeFilter:["title"]});
     }

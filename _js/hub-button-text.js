@@ -69,7 +69,7 @@
       // hub-tips temporarily owns title while hovered. Restoring it here would
       // make its observer remove it again forever and freeze pointer input.
       const hoveredTip=owner.dataset.hubTip;
-      if(hoveredTip==null&&(!owner.title||owner.title===managedTitle.get(owner))){
+      if(hoveredTip==null&&!owner.closest('[data-no-tooltips]')&&(!owner.title||owner.title===managedTitle.get(owner))){
         if(owner.title!==full)owner.title=full;managedTitle.set(owner,full);
       }
       const aria=owner.getAttribute('aria-label');
