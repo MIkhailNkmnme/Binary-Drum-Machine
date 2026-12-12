@@ -445,8 +445,10 @@
   const hasFieldAxisA = Boolean(fieldAxisAButton && mainTab);
   const separateHalfPhases = draftTwo && mainTab;
   const phasePreviewRoot = byId("romb-phase-previews");
+  const gifOrderDetails = byId("romb-gif-phase-order");
+  let revealGifOrder = false;
   const phasePreviews = separateHalfPhases && phasePreviewRoot
-    ? window.MayatnikRhombPhasePreview?.mount(phasePreviewRoot, {open:openPhasePreview, download:downloadFrameFile}) : null;
+    ? window.MayatnikRhombPhasePreview?.mount(phasePreviewRoot, {open:openPhasePreview, download:downloadFrameFile, onOrderChange:save}) : null;
   const frameLibraryControls = byId("romb-frame-library-controls");
   const hasFrameLibrary = frameLibraryControls && (mainTab || (hubScene && !hubTriangleFeed)) &&
     window.MayatnikRhombFrameLibrary;
@@ -1100,6 +1102,7 @@
     phaseFullSize = saved.phaseFullSize === true;
     nestedPhaseFactor = Number.isSafeInteger(saved.nestedPhaseFactor) && saved.nestedPhaseFactor >= 2 &&
       Number.isInteger(Math.log2(saved.nestedPhaseFactor)) ? saved.nestedPhaseFactor : 2;
+    phasePreviews?.restoreOrder(saved.phaseGifOrder);
     manualPhaseOrders.clear();
     if (separateHalfPhases && saved.manualPhaseOrders && typeof saved.manualPhaseOrders === "object") {
       for (const [key, ids] of Object.entries(saved.manualPhaseOrders)) {
@@ -1197,7 +1200,7 @@
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
       halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.capture(),
-      ...(separateHalfPhases ? {manualPhaseOrders:Object.fromEntries(manualPhaseOrders)} : {}),
+      ...(separateHalfPhases ? {manualPhaseOrders:Object.fromEntries(manualPhaseOrders), phaseGifOrder:phasePreviews?.captureOrder()} : {}),
       ...(separateHalfPhases ? {phaseCycleEnabled, phaseOrder:[...phaseOrder], nestedPhaseFactor, plainPhaseIndices:Object.fromEntries(plainPhaseIndices)} : {}),
       ...(bookControls ? {rhombBook:{enabled:bookEnabled, offset:bookOffset, settings:bookControls.capture()}} : {}),
       ...(draftTwo ? {showWaveUnfold, waveUnfoldUp:showWaveUnfoldUp, showWaveOriginal, waveColumnFolds, waveUnfoldCopies,
@@ -4367,7 +4370,7 @@
     const manual = halfPhaseLayout === "manual";
     const factor = fieldWave?.values ? Math.max(2, samplePhaseFactor) : field ? Math.min(nestedPhaseFactor, maxNestedPhaseFactor()) : 2;
     const order = manual ? manualPhaseOrder(factor) : phaseOrder;
-    const label = order.length ? (manual ? "Очередь GIF · " : "Порядок фаз 1/2 · ") +
+    const label = order.length ? (manual ? "Выбранные плитки · " : "Порядок фаз 1/2 · ") +
       order.map(id => id + 1).join(" → ") : "Выберите фазы";
     if (phaseOrderPanel.textContent !== label) phaseOrderPanel.textContent = label;
   }
@@ -5430,8 +5433,9 @@
     const total = factor * factor;
     const pages = Math.ceil(total / 64);
     const page = clamp(Math.round(phasePage.valueAsNumber) || 1, 1, pages);
-    const manual = multiplePhaseView() && halfPhaseLayout === "manual" && !fieldWave?.values;
-    const key = factor + "/" + page + "/" + aroundAssembly + "/" + manual;
+    const numbered = multiplePhaseView();
+    const manual = numbered && halfPhaseLayout === "manual" && !fieldWave?.values;
+    const key = [factor, page, aroundAssembly, numbered, manual].join("/");
     if (phaseKey !== key) {
       if (phaseDialog?.open) phaseDialog.close();
       phaseList.style.setProperty("--phase-columns", String(sidePhaseLayout ? Math.min(8, factor) : factor));
@@ -5446,7 +5450,7 @@
         const dx = i % factor, dy = Math.floor(i / factor);
         const figure = document.createElement("figure");
         const label = document.createElement("figcaption");
-        label.textContent = (manual ? "#" + (i + 1) + " · " : "") + "(" + dx + ", " + dy + ")";
+        label.textContent = (numbered ? "#" + (i + 1) + " · " : "") + "(" + dx + ", " + dy + ")";
         const tile = document.createElement("canvas");
         const entry = {dx,dy,figure,canvas:tile,ctx:tile.getContext("2d")};
         if (hubScene) {
@@ -5800,7 +5804,22 @@
   // The low bits select the parent. Each new pair selects a child within that parent.
   function nestedPhaseOrder(factor) {
     const digits = phaseOrder.slice(), length = factor * factor;
-    return {length, key:factor + "/" + digits.join(""), at(slot) {
+    if (!Number.isInteger(Math.log2(factor))) {
+      return {length, key:"grid/" + factor, at:slot => slot,
+        indexOf:id => Number.isSafeInteger(id) && id >= 0 && id < length ? id : -1};
+    }
+    const positions = [];
+    digits.forEach((id, position) => { positions[id] = position; });
+    return {length, key:factor + "/" + digits.join(""), indexOf(id) {
+      if (!Number.isSafeInteger(id) || id < 0 || id >= length) return -1;
+      const x = id % factor, y = Math.floor(id / factor);
+      let slot = 0;
+      for (let stride = 1; stride < factor; stride *= 2) {
+        const quadrant = (Math.floor(x / stride) % 2) + 2 * (Math.floor(y / stride) % 2);
+        slot = slot * 4 + positions[quadrant];
+      }
+      return slot;
+    }, at(slot) {
       let x = 0, y = 0;
       for (let stride = 1, divisor = length / 4; stride < factor; stride *= 2, divisor /= 4) {
         const id = digits[Math.floor(slot / divisor) % 4];
@@ -5848,7 +5867,7 @@
       source:field, key:[factor, left, top, width, height,
         options.wrap, options.wrapY, options.reverseAtContact, options.bounceAtContact, options.bounceInsideAtContact].join("/"),
       paintKey:[statisticsPaintRevision, colorKey, inverted, holeColorFocus].join("/"),
-      frame, manual:halfPhaseLayout === "manual", range:gifRange, maxFrame, openRange:openPhaseRange,
+      frame, frameKey:frame, orderScope:"field", manual:halfPhaseLayout === "manual", range:gifRange, maxFrame, openRange:openPhaseRange,
       order:halfPhaseLayout === "manual" ? manualPhaseOrder(factor) : nestedPhaseOrder(factor),
       delay, moving:playing, window:sample,
       getImage(id) {
@@ -5864,6 +5883,17 @@
           screenDifference = previous;
         }
       }
+    });
+    focusGifOrder();
+  }
+
+  function focusGifOrder() {
+    if (!revealGifOrder || phasePreviewRoot.hidden) return;
+    revealGifOrder = false;
+    requestAnimationFrame(() => {
+      if (!gifOrderDetails.open || phasePreviewRoot.hidden) return;
+      gifOrderDetails.querySelector("summary").focus({preventScroll:true});
+      gifOrderDetails.scrollIntoView({block:"center", inline:"nearest"});
     });
   }
 
@@ -5893,7 +5923,7 @@
     let difference = initialDifference ? {...initialDifference, field:copy, bits:initialDifference.bits.slice()} : null;
 
     function current() {
-      return {frame:job.run.frame, getImage(id) {
+      return {frame:job.run.frame, frameKey:job.run.frame, getImage(id) {
         if (!difference && frameDifferenceEnabled() && liveRoutes === routeChanges && job.run.frame > 0) {
           const at = job.run.frame, live = at === frame ? recordedFrameDifference() : null;
           const before = live ?? (at !== differenceAnchor ? checkpoints.get(at - 1) : null);
@@ -7929,8 +7959,8 @@
     const pass = fieldWave.pass;
     const sample = withWaveBlock(items[index].block, pass, () => phaseSampleWindow(factor));
     const scratch = {};
-    function sourceFor(block) {
-      return {frame:block.run.frame, getImage(id) {
+    function sourceFor(block, frameKey) {
+      return {frame:block.run.frame, frameKey, getImage(id) {
         return withWaveBlock(block, pass, () => {
           const previous = strobeRendering;
           try {
@@ -7940,7 +7970,7 @@
         });
       }, freeze() {
         return sourceFor({...block, source:copyPhaseSource(block.source),
-          differenceBits:block.differenceBits?.slice()});
+          differenceBits:block.differenceBits?.slice()}, frameKey);
       }};
     }
     function series(start, exporting) {
@@ -7950,17 +7980,18 @@
         if (exporting && (fieldWave.pass !== pass || fieldWave.revision !== revision)) {
           throw Error("Аниматрица изменилась. Остановите её и повторите сохранение.");
         }
-        return sourceFor(items[cursor].block);
+        return sourceFor(items[cursor].block, cursor + 1);
       }
       return {current, next() { return ++cursor < items.length ? current() : null; }};
     }
-    const source = sourceFor(items[index].block), manual = halfPhaseLayout === "manual";
-    phasePreviews.update({...source, layout:["wave", halfPhaseLayout, factor, index, items.length].join("/"),
+    const source = sourceFor(items[index].block, index + 1), manual = halfPhaseLayout === "manual";
+    phasePreviews.update({...source, orderScope:"wave", layout:["wave", halfPhaseLayout, factor, index, items.length].join("/"),
       key:[pass, fieldWave.revision].join("/"),
       paintKey:[statisticsPaintRevision, colorKey, strobeRendering, holeColorFocus].join("/"),
       manual, window:sample, moving:fieldWave.moving, order:manual ? manualPhaseOrder(factor) : nestedPhaseOrder(factor),
       minFrame:1, maxFrame:items.length, range:[1,items.length], rangeKind:"Блоки Аниматрицы для GIF",
       openSequence:() => series(index, false), openRange:(_, first) => series(first - 1, true)});
+    focusGifOrder();
   }
 
   function paintWavePhases(items, ratio) {
@@ -8064,7 +8095,7 @@
       card.canvases.forEach((tile, offset) => {
         const number = first + offset;
         if (tile.choice) syncManualPhaseButton(tile.choice, factor, number, positions);
-        tile.label.textContent = (manual ? "#" + (number + 1) + " · " : "") + `(${number % factor}, ${Math.floor(number / factor)})`;
+        tile.label.textContent = `#${number + 1} · (${number % factor}, ${Math.floor(number / factor)})`;
         tile.canvas.style.width = width * size / ratio + "px";
         tile.canvas.style.height = height * size / ratio + "px";
         if (!card.visible) tile.canvas.width = tile.canvas.height = 1;
@@ -15415,6 +15446,19 @@
     save();
     redraw();
   });
+  const exportPhaseOrder = byId("romb-export-phase-order");
+  if (phasePreviews && gifOrderDetails && exportPhaseOrder) {
+    exportPhaseOrder.hidden = false;
+    exportPhaseOrder.addEventListener("click", () => {
+      const menu = exportPhaseOrder.closest("details.romb-side-menu");
+      if (menu && !menu.hasAttribute("data-romb-menu-pinned")) menu.open = false;
+      if (!halfPhaseMode() || zen) reducedZoomButton.click();
+      phasePanel.open = gifOrderDetails.open = true;
+      scrollToHalfPhases = false;
+      revealGifOrder = true;
+      redraw();
+    });
+  }
   plainZoomButton?.addEventListener("click", () => {
     samplePhaseFactor = 0;
     if (separateHalfPhases) leaveBook();

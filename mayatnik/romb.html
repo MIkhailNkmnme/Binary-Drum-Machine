@@ -58,11 +58,12 @@
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-phase-preview.js?v=004"></script>
+  <script defer src="mayatnik-rhomb-gif-order.js?v=001"></script>
+  <script defer src="mayatnik-rhomb-phase-preview.js?v=005"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-view-turn.css?v=001">
   <script defer src="mayatnik-rhomb-view-turn.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=471"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=472"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1318,8 +1319,21 @@
     #romb-phase-depth { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px; margin:8px auto; }
     #romb-phase-depth output { font-variant-numeric:tabular-nums; }
     #romb-phase-depth[data-wave] > :not(#romb-phase-order) { display:none; }
-    #romb-phase-preview-controls { grid-column:1/-1; display:grid; justify-self:center; gap:2px; min-width:var(--gz-w,120px); }
-    #romb-phase-preview-controls > .gz-hx { width:100%; margin:0; }
+    #romb-phase-preview-controls { grid-column:1/-1; display:grid; justify-self:center; gap:2px; min-width:var(--gz-w,120px); max-width:100%; box-sizing:border-box; justify-items:center; }
+    #romb-phase-preview-controls > .gz-hx { width:var(--gz-w,120px); margin:0; }
+    #romb-gif-phase-order { box-sizing:border-box; min-width:0; max-width:100%; text-align:start; }
+    #romb-gif-phase-order > summary { display:flex; margin-inline:auto; cursor:pointer; list-style:none; }
+    #romb-gif-phase-order > summary::-webkit-details-marker { display:none; }
+    #romb-gif-phase-order[open] > summary .gz-ic { transform:rotate(180deg); }
+    #romb-gif-phase-order form {
+      box-sizing:border-box; display:grid; gap:6px; width:min(22rem,80vw); margin:4px auto;
+      padding:8px; border:1px solid var(--line); background:var(--bg,#101923);
+    }
+    #romb-gif-phase-order .romb-gif-order-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; gap:6px; }
+    #romb-gif-phase-order input { box-sizing:border-box; width:100%; min-width:0; padding:4px; }
+    #romb-gif-phase-order .romb-gif-order-actions { justify-self:center; }
+    #romb-gif-phase-order :is([data-gif-order-status], [data-gif-order-feedback]) { overflow-wrap:anywhere; text-align:center; }
+    #romb-gif-phase-order [data-gif-order-feedback]:empty { display:none; }
     #romb-phase-preview-controls .romb-phase-preview-actions { display:flex; align-items:center; justify-content:center; gap:2px; }
     #romb-phase-preview-controls .romb-phase-preview-action { --romb-mode-size:32px; width:32px; height:32px; margin:0; background:var(--gz-bg,#17202c); font-size:13px; }
     #romb-phase-preview-controls .romb-phase-preview-action:is(:hover,:focus-visible,[aria-pressed="true"],:active) { background:var(--gz-bg,#17202c); }
@@ -3085,7 +3099,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=309">Инструкция</a>
+      <a href="romb-instruction.html?v=310">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3919,6 +3933,8 @@
         <button type="button" class="gz-hx" id="romb-record" aria-pressed="false" aria-label="Собрать GIF">
           <span class="gz-ic" aria-hidden="true">●</span><span class="gz-nm" id="romb-record-label">Собрать GIF</span>
         </button>
+        <button type="button" class="gz-hx" id="romb-export-phase-order" hidden aria-controls="romb-gif-phase-order"
+          title="Выбрать порядок фаз и сохранить GIF" aria-label="Выбрать порядок фаз и сохранить GIF"><span class="gz-nm">Фазы GIF</span></button>
         <button type="button" class="gz-hx" id="romb-record-video" aria-pressed="false" aria-label="Записать видео 1/1" title="Записать видео 1/1 с выбранной областью и диапазоном кадров. Описание сохраняется отдельным TXT.">
           <span class="gz-ic" aria-hidden="true">▶</span><span class="gz-nm" id="romb-record-video-label">Видео 1/1</span>
         </button>
@@ -4659,7 +4675,7 @@
                   aria-controls="romb-phase-preview-current romb-phase-preview-sequence" title="Остановить обе нижние анимации на текущей фазе; основное поле продолжает работать" aria-label="Остановить оба нижних образца"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">■</span></button>
                 <button data-phase-original-size type="button" class="romb-view-mode romb-phase-preview-action" aria-pressed="false" title="Как оригинал" aria-label="Показать оба образца в размере оригинала"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span>1/1</span></button>
                 <button id="romb-manual-phase-gif" type="button" class="romb-view-mode romb-phase-preview-action" hidden
-                  title="Скачать выделенные фазы в GIF в порядке выбора с установленной скоростью образцов" aria-label="Скачать выделенные фазы в GIF"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">GIF</span></button>
+                  title="Скачать GIF с выбранным порядком фаз и скоростью образцов" aria-label="Скачать GIF с выбранным порядком фаз"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">GIF</span></button>
               </div>
               <label class="gz-hx romb-phase-preview-speed" title="Общая скорость двух нижних образцов; не меняет скорость основного поля">
                 <select data-phase-preview-speed aria-label="Скорость двух нижних образцов, фаз в секунду" aria-controls="romb-phase-preview-current romb-phase-preview-sequence">
@@ -4668,6 +4684,12 @@
                   <option value="30">30 фаз/с</option><option value="60">60 фаз/с</option>
                 </select>
               </label>
+              <details id="romb-gif-phase-order">
+                <summary class="gz-hx" aria-label="Порядок фаз GIF" title="Выбрать фазы и их порядок в кадрах GIF">
+                  <span class="gz-nm">Порядок фаз</span><span class="gz-ic" aria-hidden="true">⌄</span>
+                </summary>
+                <div data-phase-gif-editor></div>
+              </details>
               <fieldset data-phase-gif-range hidden><legend>Кадры GIF</legend><label>От <input type="number" data-phase-first min="0" step="1"></label> <label>до <input type="number" data-phase-last min="0" step="1"></label></fieldset>
               <output data-phase-gif-status aria-live="polite"></output>
             </div>

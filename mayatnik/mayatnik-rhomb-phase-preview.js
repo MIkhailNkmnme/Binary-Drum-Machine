@@ -15,7 +15,7 @@
     return path.join(".");
   }
 
-  function mount(root, {open, download}) {
+  function mount(root, {open, download, onOrderChange}) {
     const views = [...root.querySelectorAll("figure")].map(figure => {
       const canvas = figure.querySelector("canvas");
       return {canvas, context:canvas.getContext("2d"), label:figure.querySelector("output")};
@@ -41,7 +41,14 @@
     } catch { /* Optional local preferences. */ }
     let scene = null, sequence = null, following = null, notice = "";
     let heldCurrent = null, heldFollowing = null;
-    let slot = 0, orderKey = "", timer = 0, deadline = 0, progress = 0;
+    let slot = 0, followingSlot = 0, orders = null, canTick = false;
+    let timer = 0, deadline = 0, progress = 0;
+    const editor = window.MayatnikRhombGifOrder.mount(root.querySelector("[data-phase-gif-editor]"), {
+      onChange() {
+        refreshOrders();
+        onOrderChange?.();
+      }
+    });
     let sourceChanged = false, painted = false, wasVisible = false, pageShown = true, destroyed = false;
     let onScreen = !("IntersectionObserver" in window);
     const delay = () => 1000 / rate;
@@ -74,42 +81,68 @@
       return true;
     }
 
-    function draw(view, image, frame, path, suffix = "") {
-      if (!image || !view.context) {
-        view.label.textContent = "Изображение фазы недоступно";
+    function draw(view, source, order, position, suffix = "") {
+      const frame = scene.orderScope === "wave" ? `Блок ${source.frameKey} · кадр ${source.frame}` : "Кадр " + source.frame;
+      if (!order.length) {
         view.context?.clearRect(0, 0, view.canvas.width, view.canvas.height);
+        view.label.textContent = frame + " · фазы не выбраны" + suffix;
         return;
       }
-      if (view.canvas.width !== image.width) view.canvas.width = image.width;
-      if (view.canvas.height !== image.height) view.canvas.height = image.height;
-      view.canvas.style.setProperty("--phase-original-width", image.width * scene.window.factor / (devicePixelRatio || 1) + "px");
-      view.context.putImageData(image, 0, 0);
-      view.label.textContent = "Кадр " + frame + " · фаза " + path + suffix;
+      const phase = order.at(position % order.length);
+      const path = phasePath(phase, scene.window.factor);
+      const number = String(phase + 1);
+      try {
+        const image = source.getImage ? source.getImage(phase) : source.tiles[phase].image;
+        if (view.canvas.width !== image.width) view.canvas.width = image.width;
+        if (view.canvas.height !== image.height) view.canvas.height = image.height;
+        view.canvas.style.setProperty("--phase-original-width", image.width * scene.window.factor / (devicePixelRatio || 1) + "px");
+        view.context.putImageData(image, 0, 0);
+        view.label.textContent = frame + " · фаза " + number + (path === number ? "" : " · " + path) + suffix;
+      } catch {
+        view.context?.clearRect(0, 0, view.canvas.width, view.canvas.height);
+        view.label.textContent = frame + " · изображение фазы недоступно" + suffix;
+      }
     }
 
-    function imageAt(source, phase) {
-      return source.getImage ? source.getImage(phase) : source.tiles?.[phase]?.image;
+    function advanceSequence() {
+      const target = orders.nextIncluded(following.frameKey + 1, scene.maxFrame);
+      followingSlot = 0;
+      try {
+        // The field must evolve through excluded frames. Bound the work per tick.
+        const end = performance.now() + 8;
+        while (target !== null && following.frameKey < target) {
+          const next = sequence.next();
+          if (!next) break;
+          following = next;
+          if (following.frameKey >= target || performance.now() >= end) return;
+        }
+        notice = " · последний кадр";
+      } catch (error) {
+        notice = " · " + (error?.message || "Не удалось построить следующий кадр");
+        sequence = null;
+      }
     }
 
     function paint() {
       if (!scene) return;
       if (sourceChanged && (playing || !heldCurrent)) {
         sequence = following = null;
+        followingSlot = slot;
         notice = "";
         sourceChanged = false;
       }
-      const phase = scene.order.at(slot);
-      const path = phasePath(phase, scene.window?.factor ?? 2);
       // Pin a private run when playback starts. Main-field paints can replace
       // the current sample without resetting this run or its phase clock.
-      if (playing && !sequence && !notice) {
+      if (playing && !sequence && !notice && orders.nextIncluded(scene.frameKey, scene.maxFrame) !== null) {
         try {
           sequence = (scene.openSequence ?? open)(scene);
           following = sequence.current();
         } catch (error) {
+          sequence = null;
           notice = " · " + (error?.message || "Не удалось открыть общий цикл");
         }
       }
+      if (playing && sequence && !notice && !orders(following.frameKey).length) advanceSequence();
       if (!playing && !heldCurrent) {
         try {
           heldCurrent = scene.freeze ? scene.freeze() : open(scene).current();
@@ -119,19 +152,11 @@
           heldFollowing ??= following;
         }
       }
-      const current = heldCurrent ?? scene, next = heldFollowing ?? following;
-      let image;
-      try {
-        image = imageAt(current, phase);
-        draw(views[0], image, current.frame, path);
-      } catch {
-        draw(views[0], null, current.frame, path);
-      }
-      if (!next) draw(views[1], image, current.frame, path, notice);
-      else {
-        try { draw(views[1], imageAt(next, phase), next.frame, path, notice); }
-        catch { draw(views[1], null, next.frame, path); }
-      }
+      const current = heldCurrent ?? scene, next = heldFollowing ?? following ?? current;
+      const currentOrder = orders(current.frameKey), nextOrder = orders(next.frameKey);
+      draw(views[0], current, currentOrder, slot);
+      draw(views[1], next, nextOrder, followingSlot, notice);
+      canTick = currentOrder.length > 1 || nextOrder.length > 1 || Boolean(sequence && !notice);
       painted = true;
     }
 
@@ -144,7 +169,7 @@
     }
 
     function schedule() {
-      if (timer || !playing || !visible()) return;
+      if (timer || !playing || !canTick || !visible()) return;
       const wait = Math.max(1, delay() * (1 - progress));
       deadline = performance.now() + wait;
       timer = window.setTimeout(tick, wait);
@@ -154,19 +179,16 @@
       timer = 0;
       progress = 0;
       if (!playing || !visible()) { wasVisible = false; return; }
-      // Apply pending source changes before advancing a retained phase index.
-      if (sourceChanged || !sequence && !notice) paint();
-      slot = (slot + 1) % scene.order.length;
-      if (slot === 0 && sequence && !notice) {
-        try {
-          const next = sequence.next();
-          if (next) following = next;
-          else notice = " · последний кадр";
-        } catch (error) {
-          notice = " · " + (error?.message || "Не удалось построить следующий кадр");
-          sequence = null;
+      if (sourceChanged) paint();
+      const currentOrder = orders(scene.frameKey);
+      slot = currentOrder.length ? (slot + 1) % currentOrder.length : 0;
+      if (following) {
+        const order = orders(following.frameKey);
+        if (order.length) {
+          followingSlot = (followingSlot + 1) % order.length;
+          if (!followingSlot && sequence && !notice) advanceSequence();
         }
-      }
+      } else followingSlot = slot;
       paint();
       schedule();
     }
@@ -176,7 +198,8 @@
       if (!shown || !playing) suspend();
       if (shown && (!painted || playing && !wasVisible)) paint();
       wasVisible = shown;
-      if (shown && playing) schedule();
+      if (shown && playing && canTick) schedule();
+      else if (timer) suspend();
     }
 
     function play() {
@@ -208,36 +231,73 @@
       schedule();
     }
 
+    function updateExportControls(clearMessage = false) {
+      if (!scene) return;
+      const first = firstInput.valueAsNumber, last = lastInput.valueAsNumber;
+      let problem = "";
+      if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) ||
+          first < (scene.minFrame ?? 0) || last < first || last > scene.maxFrame) {
+        problem = "Проверьте начало и конец диапазона GIF.";
+      } else if (orders.nextIncluded(first, last) === null) {
+        problem = "Для GIF выберите хотя бы одну фазу в указанном диапазоне.";
+      }
+      gifButton.disabled = exporting || Boolean(problem);
+      if (!exporting && (clearMessage || problem)) gifStatus.textContent = problem;
+    }
+
+    function rangeChanged() { updateExportControls(true); }
+
+    function refreshOrders() {
+      if (!scene) return;
+      orders = editor.snapshot();
+      painted = false;
+      notice = "";
+      updateExportControls(true);
+      refresh();
+    }
+
     async function saveSelectedGif() {
-      if (!scene?.manual || !scene.order.length || exporting) return;
-      const order = Array.from(scene.order);
-      const {factor, width, height} = scene.window;
+      if (!scene || exporting) return;
+      updateExportControls();
+      if (gifButton.disabled) return;
+      const first = firstInput.valueAsNumber, last = lastInput.valueAsNumber;
+      const orderFor = editor.snapshot(), exportScene = scene;
+      const start = orderFor.nextIncluded(first, last);
+      const {factor, width, height} = exportScene.window;
       const centiseconds = 100 / rate;
       exporting = true;
       gifButton.disabled = true;
       gifStatus.textContent = "Сохранение GIF…";
       let writer, sink;
       try {
-        const first = firstInput.valueAsNumber, last = lastInput.valueAsNumber;
-        if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || first < (scene.minFrame ?? 0) ||
-            last < first || last > scene.maxFrame) throw Error("Проверьте начало и конец диапазона.");
-        const run = await scene.openRange(scene, first);
+        const run = await exportScene.openRange(exportScene, start);
         let source = run.current(), index = 0;
         const gif = window.MayatnikGif;
         sink = await gif.squareSink([width]);
         writer = await gif.batch([{width, height}], {stream:true});
-        for (let n = first; n <= last; n++) {
-          if (n !== first) source = run.next();
-          if (!source) throw Error("Следующий кадр недоступен.");
-          for (const id of order) {
-            const rgba = source.getImage(id).data.slice();
+        while (source) {
+          const order = orderFor(source.frameKey);
+          for (let i = 0; i < order.length; i++) {
+            const rgba = source.getImage(order.at(i)).data.slice();
             const duration = Math.round((index + 1) * centiseconds) - Math.round(index * centiseconds);
             const {blobs} = await writer.add([rgba], duration);
             await sink.append(blobs);
             index++;
           }
-          gifStatus.textContent = `Сохранение GIF · ${n - first + 1} из ${last - first + 1}`;
+          gifStatus.textContent = `Сохранение GIF · ${source.frameKey - first + 1} из ${last - first + 1}`;
+          const target = orderFor.nextIncluded(source.frameKey + 1, last);
+          if (target === null) break;
+          let yieldAt = performance.now() + 16;
+          do {
+            source = run.next();
+            if (!source) throw Error("Следующий кадр недоступен.");
+            if (performance.now() >= yieldAt) {
+              await new Promise(resolve => setTimeout(resolve, 0));
+              yieldAt = performance.now() + 16;
+            }
+          } while (source.frameKey < target);
         }
+        if (!index) throw Error("Для GIF выберите хотя бы одну фазу.");
         await sink.append(await writer.finish());
         writer = null;
         const [file] = await sink.finish();
@@ -251,7 +311,7 @@
       } finally {
         writer?.cancel();
         exporting = false;
-        gifButton.disabled = false;
+        updateExportControls();
         await sink?.dispose();
       }
     }
@@ -262,7 +322,8 @@
       save();
     }
     sizeButton.addEventListener("click", toggleSize);
-    gifButton?.addEventListener("click", saveSelectedGif);
+    rangeBox.addEventListener("input", rangeChanged);
+    gifButton.addEventListener("click", saveSelectedGif);
     playButton?.addEventListener("click", play);
     stopButton?.addEventListener("click", stop);
     speed?.addEventListener("change", changeSpeed);
@@ -288,48 +349,48 @@
 
     function update(next) {
       if (destroyed) return;
-      if (!next?.order?.length) return clear();
-      // Large orders can expose only length, at(slot) and a stable key.
-      const order = next.order.key ?? (Array.isArray(next.order) && next.order.length <= 64 ? next.order.join(",") : next.order);
-      const newOrder = !scene || order !== orderKey;
+      if (!next?.order) return clear();
+      editor.update(next);
+      const nextOrders = editor.snapshot();
+      const newOrder = orders !== nextOrders;
       const newLayout = !scene || scene.layout !== next.layout;
       const restart = newLayout || newOrder || scene.key !== next.key || scene.source !== next.source ||
-        (!next.moving && scene.frame !== next.frame);
-      if (scene?.paintKey !== next.paintKey) painted = false;
+        (!next.moving && scene.frameKey !== next.frameKey);
+      if (scene?.paintKey !== next.paintKey || playing && !timer && scene?.frameKey !== next.frameKey) painted = false;
       scene = next;
-      if (gifButton) gifButton.hidden = !next.manual;
-      rangeBox.hidden = !next.manual;
-      if (next.manual) {
-        const kind = next.rangeKind ?? "Кадры GIF";
-        if (kind !== rangeKind || Number(lastInput.max) !== next.maxFrame) {
-          rangeKind = kind;
-          rangeBox.querySelector("legend").textContent = kind;
-          firstInput.min = lastInput.min = next.minFrame ?? 0;
-          firstInput.max = lastInput.max = next.maxFrame;
-          firstInput.value = next.range[0];
-          lastInput.value = next.range[1];
-        }
+      orders = nextOrders;
+      const kind = next.rangeKind ?? "Кадры GIF";
+      const newRange = kind !== rangeKind || Number(lastInput.max) !== next.maxFrame;
+      if (newRange) {
+        rangeKind = kind;
+        rangeBox.querySelector("legend").textContent = kind;
+        firstInput.min = lastInput.min = next.minFrame ?? 0;
+        firstInput.max = lastInput.max = next.maxFrame;
+        firstInput.value = next.range[0];
+        lastInput.value = next.range[1];
       }
-      if (!next.manual && gifStatus) gifStatus.textContent = "";
-      root.hidden = false;
+      gifButton.hidden = rangeBox.hidden = root.hidden = false;
       if (newOrder || newLayout) {
-        heldCurrent = heldFollowing = null;
-        painted = false; slot = 0; progress = 0; orderKey = order;
+        if (newLayout) heldCurrent = heldFollowing = null;
+        painted = false;
+        slot = followingSlot = progress = 0;
       }
-      if (restart) sourceChanged = true;
-      // Stopped samples remain frozen while the main transport keeps painting.
-      // A running source update never postpones an already scheduled phase.
-      if (restart && playing && visible()) paint();
+      if (newOrder || newLayout || newRange) updateExportControls(true);
+      if (restart) {
+        sourceChanged = true;
+        if (playing) painted = false;
+      }
       refresh();
     }
 
     function clear() {
       suspend();
-      scene = sequence = following = heldCurrent = heldFollowing = null;
-      sourceChanged = painted = wasVisible = false;
+      if (scene) editor.update(null);
+      scene = sequence = following = heldCurrent = heldFollowing = orders = null;
+      canTick = sourceChanged = painted = wasVisible = false;
       notice = "";
-      slot = progress = 0;
-      orderKey = "";
+      slot = followingSlot = progress = 0;
+      rangeKind = "";
       root.hidden = true;
       if (gifButton) gifButton.hidden = true;
       if (gifStatus) gifStatus.textContent = "";
@@ -341,7 +402,9 @@
       intersection?.disconnect();
       visibilityObserver.disconnect();
       sizeButton.removeEventListener("click", toggleSize);
-      gifButton?.removeEventListener("click", saveSelectedGif);
+      rangeBox.removeEventListener("input", rangeChanged);
+      gifButton.removeEventListener("click", saveSelectedGif);
+      editor.destroy?.();
       playButton?.removeEventListener("click", play);
       stopButton?.removeEventListener("click", stop);
       speed?.removeEventListener("change", changeSpeed);
@@ -352,7 +415,13 @@
       window.removeEventListener("resize", refresh);
     }
 
-    return {update, clear, destroy, togglePlayback() { if (playing) stop(); else play(); }, get rate() { return rate; }, get delay() { return delay(); }};
+    return {update, clear, destroy,
+      captureOrder:() => editor.capture(),
+      restoreOrder(data) { editor.restore(data); refreshOrders(); },
+      togglePlayback() { if (playing) stop(); else play(); },
+      get rate() { return rate; },
+      get delay() { return delay(); }
+    };
   }
 
   window.MayatnikRhombPhasePreview = {mount};
