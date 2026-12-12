@@ -213,7 +213,8 @@
         if (!key) { caption.textContent = ''; c.title = 'Пустой ромб: перетащите сюда любую кнопку · тяните пустой ромб — двигать сетку'; c.removeAttribute('aria-pressed'); c.style.removeProperty('--rg-bg'); c.classList.remove('hasBg'); return; }
         if (!o) { caption.textContent = '?'; c.title = 'Оригинал этой кнопки сейчас не найден · ПКМ — убрать'; return; }
         const t = textOf(o); if (caption.textContent !== t) caption.textContent = t;
-        c.title = 'Копия: ' + (labelOf(o) || t).split(' · ')[0] + ' · тяните — в другой ромб · ПКМ — убрать';
+        const command = (labelOf(o) || t).split(' · ')[0];
+        c.title = draft ? `Копия: ${command} · ПКМ — убрать` : `Копия: ${command} · тяните — в другой ромб · ПКМ — убрать`;
         c.setAttribute('aria-pressed', String(pressedOf(o)));
         const bg = o.style.background || o.style.backgroundColor;
         if (bg) c.style.setProperty('--rg-bg', bg); else c.style.removeProperty('--rg-bg');
@@ -228,7 +229,7 @@
       track(event, (_move, dx, dy) => along(dx, dy, start), () => save());
     }
     grid.addEventListener('pointerdown', e => {
-      e.stopPropagation(); if (e.button !== 0) return;
+      e.stopPropagation(); if (draft || e.button !== 0) return;
       if (e.target.closest('.hubRgStub')) { moveAlongEdge(e); return; }
       const c = e.target.closest('.hubRgCell'); if (!c) return;
       const i = +c.dataset.i;
@@ -237,7 +238,6 @@
       } else {
         track(e, ev => { hover(ev); showGhost(c.textContent, ev.clientX, ev.clientY); }, ev => {
           const t = cellAt(ev.clientX, ev.clientY), key = st.slots[i];
-          if (draft && !t) return;
           st.slots[i] = null;
           if (t) { const g2 = grids.find(g => g.grid.contains(t)), j = +t.dataset.i; st.slots[i] = g2.st.slots[j]; g2.st.slots[j] = key; if (g2 !== G) { g2.grow(); g2.save(); g2.paint(); } }
           save(); paint();
@@ -264,11 +264,11 @@
       clearTimeout(shutT);
       shutT = setTimeout(() => grid.classList.remove('open'), 400);
     }
-    grid.addEventListener('pointerover', openGrid);
-    grid.addEventListener('pointerout', closeGrid);
+    if (!draft) {
+      grid.addEventListener('pointerover', openGrid);
+      grid.addEventListener('pointerout', closeGrid);
+    }
     if (menuTrigger) {
-      menuTrigger.addEventListener('pointerover', openGrid);
-      menuTrigger.addEventListener('pointerout', closeGrid);
       menuTrigger.addEventListener('pointerdown', event => {
         if (event.button === 0 && menu.dataset.edgeMenu) moveAlongEdge(event);
       });
@@ -286,9 +286,8 @@
   const paintAll = () => grids.forEach(g => g.paint());
 
   // Снаружи: любую кнопку тянут в ромб — копией. Ползунки и поля ввода не берутся.
-  document.addEventListener('pointerdown', e => {
+  if (!draft) document.addEventListener('pointerdown', e => {
     if (e.button !== 0 || e.target.closest?.('.hubRombGrid,#hubMirrorViewport,#hubMirror,#hubPult,#hubPultBot')) return;   // v0.281: ручки оси и пульт — не кнопки для ромбосетки (тянули ось — вылезали все сетки)
-    if (draft && (!e.target.closest?.('#rhomb-pendulum') || e.target.closest('.zgh-head, .romb-side-menu[data-edge-menu] > :is(summary, button)'))) return;
     const rail = e.target.closest?.('#hubRail [data-rg-key]');   // v0.267: кнопка рейки — копия её настоящей кнопки поля
     if (rail && e.target.closest('.gz-pin')) return;
     const el = rail ? null : e.target.closest?.(SRC);
