@@ -296,6 +296,28 @@
     };
   }
 
+  // Romb's pinned panels deliberately drop their shared name. Unpinned
+  // panels use the native exclusive details group on newer browsers.
+  var details = nativeCreate.call(doc, 'details');
+  if (!('name' in details)) {
+    doc.addEventListener('toggle', function (event) {
+      var current = event.target;
+      if (current.localName !== 'details' || !current.open) return;
+      var group = current.getAttribute('name');
+      if (!group) return;
+      array.forEach.call(doc.querySelectorAll('details[name][open]'), function (other) {
+        if (other !== current && other.getAttribute('name') === group) other.open = false;
+      });
+    }, true);
+  }
+  if (!('ontoggle' in details)) {
+    new MutationObserver(function (changes) {
+      var changed = new Set();
+      changes.forEach(function (change) { if (change.target.localName === 'details') changed.add(change.target); });
+      changed.forEach(function (item) { item.dispatchEvent(new Event('toggle')); });
+    }).observe(doc.documentElement, {subtree:true, attributes:true, attributeFilter:['open']});
+  }
+
   // PEP dispatches touches from elements with a touch-action *attribute*.
   // Ordinary controls use the browser's tap and scroll. Dedicated drag
   // surfaces opt out of panning so their pointermove/pointerup reach the app.
