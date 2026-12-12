@@ -112,7 +112,7 @@
     spans(b, c);
   }
 
-  function drawSide(context, {field, colorAt, palette, angles, xor, rowParity = -1}, projection, viewport) {
+  function drawSide(context, {field, colorAt, palette, angles, xor, rowParity = -1, hidesCell}, projection, viewport) {
     const {width, height} = context.canvas;
     const {x, y, scale} = viewport;
     const overhead = projection === "top";
@@ -168,7 +168,10 @@
         buffer.words[pixel] = previous ? palette[parity] : ink(index);
       }
 
-      const sample = xor ? exclusiveOr : nearest;
+      const paint = xor ? exclusiveOr : nearest;
+      const sample = hidesCell ? (pixel, index, bit, z) => {
+        if (!hidesCell(Math.floor(index / field.W), index % field.W, bit, field)) paint(pixel, index, bit, z);
+      } : paint;
       const outlines = new Path2D();
       const yaw = overhead ? 0 : projection === "angle" ? azimuth : sides.find(side => side.id === projection).yaw;
 

@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.295 */
+/* Ромбовый Маятник v0.296 */
 (() => {
   "use strict";
 
@@ -251,6 +251,7 @@
   let fractalMirrorMode = "off", fractalMirrorRule = "copy";
   const rowColorsButton = byId("romb-row-colors");
   const rowVisibilityButtons = root.querySelectorAll("[data-romb-row-visibility]");
+  const checkerButtons = root.querySelectorAll("[data-romb-hide-checker]");
   const frameDifferenceButton = byId("romb-frame-difference");
   const vertexFlashButton = byId("romb-vertex-flash");
   const vertexOutlineButton = byId("romb-vertex-outline");
@@ -281,6 +282,7 @@
   frameSlider.parentElement.append(libraryMarks);
   let fractalTiles;
   let alternateRowColors = false, alternateFractalTiers = false, rowVisibility = "all";
+  let hiddenCheckerBits = 0;
   const reflectedLowerButton = byId("romb-reflected-lower");
   const lowerLeftTurnButton = byId("romb-lower-left-turn");
   const reflectedLowerInverseButton = byId("romb-reflected-lower-inverse");
@@ -914,6 +916,7 @@
     showVertexMeetingPoints = draftTwo && saved.showVertexMeetingPoints === true;
     alternateRowColors = (saved.alternateRowColors ?? saved.alternateFractalRows) === true;
     rowVisibility = ["even", "odd"].includes(saved.rowVisibility) ? saved.rowVisibility : "all";
+    hiddenCheckerBits = Number.isInteger(saved.hiddenCheckerBits) ? saved.hiddenCheckerBits & 3 : 0;
     alternateFractalTiers = saved.alternateFractalTiers === true;
     fractalMirrorMode = ["off", "fixed", "live"].includes(saved.fractalMirrorMode) ? saved.fractalMirrorMode
       : saved.fractalMirrorDown === true ? "live" : "off";
@@ -1131,7 +1134,8 @@
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       fieldBackground, showVertexFlash, showVertexOutline, showVertexMeetingPoints,
-      showFrameDifference, alternateRowColors, alternateFractalTiers, rowVisibility, fractalLowerRate: {...fractalLowerRate},
+      showFrameDifference, alternateRowColors, alternateFractalTiers, rowVisibility, hiddenCheckerBits,
+      fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, sideAssemblyLayout, sideTileOrder:[...sideTileOrder],
       sideTileTransforms:sideTileTransforms.map(tile => ({...tile})), showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
@@ -2215,6 +2219,9 @@
       const selected = rowVisibility === button.dataset.rombRowVisibility;
       button.setAttribute("aria-pressed", String(rowVisibility === "all" || selected));
       button.setAttribute("aria-disabled", String(selected));
+    }
+    for (const button of checkerButtons) {
+      button.setAttribute("aria-pressed", String(Boolean(hiddenCheckerBits & (1 << button.dataset.rombHideChecker))));
     }
     if (frameDifferenceButton) {
       frameDifferenceButton.hidden = !mainTab;
@@ -4860,6 +4867,15 @@
     return rowVisibility === "all" ? -1 : (origin + Number(rowVisibility === "even")) & 1;
   }
 
+  function hidesCheckerCell(row, column, bit, {W, val} = field) {
+    if (bit < 0 || !(hiddenCheckerBits & (1 << bit))) return false;
+    const i = row * W + column;
+    // These four neighbours share sides in both the flat and rotated projections.
+    return (column === 0 || val[i - 1] !== bit) &&
+      (column === W - 1 || val[i + 1] !== bit) &&
+      val[i - W] !== bit && val[i + W] !== bit;
+  }
+
   function sampleVisibleRow(row, first, end, scale, parity) {
     if (parity < 0 || (row & 1) === parity) return row;
     if (scale >= 1) return -1;
@@ -5016,6 +5032,7 @@
         }
         let bit = source[cell];
         if (bit < 0 || distances[band * W + column] > localRow) continue;
+        if (hiddenCheckerBits && hidesCheckerCell(row, column, bit, reference?.seed ?? field)) continue;
         if (!fixed && fractalMirrorRule !== "copy") {
           bit = MAYATNIK.accumulateBit(val[targetRow * W + column] ?? -1, bit, fractalMirrorRule);
         }
@@ -5085,6 +5102,7 @@
         const col = sourceColumn(displayed + origin, W);
         const sourceIndex = row * W + col;
         const bit = val[sourceIndex];
+        if (hiddenCheckerBits && hidesCheckerCell(row, col, bit)) continue;
         if (difference) {
           paintDifferenceCell(output, py * w + px, row, col, bit, difference);
           continue;
@@ -5370,6 +5388,7 @@
         for (let c = 0, x = firstColumn; c < width && x < W; c++, x += factor) {
           const index = y * W + x, bit = val[index];
           const at = r * width + c;
+          if (hiddenCheckerBits && hidesCheckerCell(y, x, bit)) continue;
           const matchedZero = bit < 0 && emptyMatches?.has(index);
           if (bit < 0 && !difference && !matchedZero) continue;
           const highlight = difference ? 0 : colors.highlight(index);
@@ -5388,6 +5407,7 @@
     window.MayatnikRhombBook.draw(context, {field, viewport, angles:bookControls.angles(subframe, bookTurn()),
       projection:bookControls.projection, xor:bookControls.xor, palette:colors.palette,
       rowParity:renderedRowParity(fieldRowOrigin()),
+      hidesCell:hiddenCheckerBits ? hidesCheckerCell : null,
       colorAt(index) {
         return colors.ink(Math.floor(index / field.W), index % field.W, field.val[index],
           difference ? 0 : colors.highlight(index));
@@ -6671,6 +6691,7 @@
           paintEmptyFill(pixels, priority, output, row, sampleColumn - paint.origin, paint.emptyLayers);
           continue;
         }
+        if (hiddenCheckerBits && hidesCheckerCell(row, column, bit)) continue;
         const pattern = seams && centerSeamContains(seams, placementX, placementY, seamRadius) ? 2 : undefined;
         paintAssemblyCell(pixels, priority, output, row, column, bit, paint, pattern);
       }
@@ -6935,6 +6956,7 @@
           else paintEmptyFill(pixels, priority, index, row, sampleColumn - origin, paint.emptyLayers, sideInks);
           continue;
         }
+        if (hiddenCheckerBits && hidesCheckerCell(row, column, bit)) continue;
         if (sideInks && !sequenceSearch?.has(field, frame, cell)) pixels[index] = sideInks[bit ^ invert];
         else paintAssemblyCell(pixels, priority, index, row, column, bit, paint);
         if (glyphPixel) paintWaveDigitPixel(pixels, index, px, py, x + (offset + .5) * scale,
@@ -6979,7 +7001,7 @@
     const raster = assemblyRaster(element);
     const palette = [screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)];
     fourPendulums.paint(raster.pixels, field, {...geometry, width: raster.width, height: raster.height},
-      palette, separated, renderedRowParity());
+      palette, separated, renderedRowParity(), hiddenCheckerBits ? hidesCheckerCell : null);
     raster.context.putImageData(raster.image, 0, 0);
     if (showFourFrames) fourPendulums.outline(raster.context, field, geometry, ratio, separated,
       (context, points, closed = true) => strokeVertexOutline(context, points, ratio, closed));
@@ -7269,6 +7291,7 @@
         if (first < 0 || row >= block.endRow) continue;
         const sample = val[row * W + column];
         if (sample < 0) continue;
+        if (hiddenCheckerBits && hidesCheckerCell(row, column, sample)) continue;
         const referenceCell = referenceOffset + displayedColumn;
         const bit = sample ^ Number(xor && val[referenceCell] === 1);
         const index = py * width + px;
@@ -9020,7 +9043,9 @@
 
     function bitAt(row, col) {
       if (row < 0 || row >= H || col < start || col >= end) return -1;
-      return val[row * W + sourceColumn(col + origin, W)];
+      const column = sourceColumn(col + origin, W);
+      const bit = val[row * W + column];
+      return hiddenCheckerBits && hidesCheckerCell(row, column, bit) ? -1 : bit;
     }
 
     // Use the tile between four cell centers, the same geometry as the diagonal strokes.
@@ -9067,8 +9092,10 @@
     function bitAt(column, row) {
       if (column < start || column >= end || row < 0 || row >= H) return -1;
       const displayed = column - start;
-      const index = row * W + sourceColumn(column + origin, W);
+      const col = sourceColumn(column + origin, W);
+      const index = row * W + col;
       const bit = val[index];
+      if (hiddenCheckerBits && hidesCheckerCell(row, col, bit)) return -1;
       if (bit < 0 || !only) return bit;
       return patternColor(marks, row * displayWidth + displayed, displayed, index, displayWidth, W) >= 0 ? bit : -1;
     }
@@ -9250,8 +9277,9 @@
     for (let row = firstRow; row < lastRow; row++) {
       if (parity >= 0 && (row & 1) !== parity) continue;
       for (let column = firstColumn; column < lastColumn; column++) {
-        const bit = val[row * W + sourceColumn(column + origin, W)];
-        if (bit < 0) continue;
+        const col = sourceColumn(column + origin, W);
+        const bit = val[row * W + col];
+        if (bit < 0 || (hiddenCheckerBits && hidesCheckerCell(row, col, bit))) continue;
         const centerX = x + scale * (square ? (column + row + 1) * diagonal : column + 0.5);
         const centerY = y + scale * (square ? (row - column) * diagonal : row + 0.5);
         let px = Math.floor(centerX), py = Math.floor(centerY);
@@ -9917,7 +9945,9 @@
         let col = sourceColumn(displayed + origin, W);
         let bit = val[sourceRow + col];
         if (difference) {
-          paintDifferenceCell(output, out + px, row, col, bit, difference);
+          if (!hiddenCheckerBits || !hidesCheckerCell(row, col, bit)) {
+            paintDifferenceCell(output, out + px, row, col, bit, difference);
+          }
           continue;
         }
         if (bit < 0 && emptyMatches?.has(sourceRow + col)) {
@@ -9936,6 +9966,7 @@
             const source = sourceColumn(candidate + origin, W);
             const candidateColor = patternColor(marks, patternRow + candidate, candidate - start, sourceRow + source, displayWidth, W);
             if (candidateColor < 0 || (color >= 0 && candidateColor !== axisPattern)) continue;
+            if (hiddenCheckerBits && hidesCheckerCell(row, source, val[sourceRow + source])) continue;
             color = candidateColor;
             displayed = candidate;
             col = source;
@@ -9943,6 +9974,7 @@
             if (!preferAxis || color === axisPattern) break;
           }
         }
+        if (hiddenCheckerBits && hidesCheckerCell(row, col, bit)) continue;
         if (bit >= 0) paintCell(output, priority, out + px, row, displayed, col, bit, color, paint);
         else if (emptyMatches?.has(sourceRow + col)) paintMatchedZero(output, priority, out + px, sourceRow + col);
         else paintEmptyFill(output, priority, out + px, row, columns[px], emptyLayers);
@@ -14937,6 +14969,10 @@
     syncEdgeButtons();
     save();
     redraw();
+  });
+  for (const button of checkerButtons) button.addEventListener("click", () => {
+    hiddenCheckerBits ^= 1 << button.dataset.rombHideChecker;
+    syncEdgeButtons(); save(); redraw();
   });
   rowColorsButton?.addEventListener("click", () => {
     alternateRowColors = !alternateRowColors;

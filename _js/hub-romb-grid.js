@@ -21,7 +21,7 @@
     ['b1', 'b', 'zerk_hub_romb_grid', null], ['b2', 'b', 'zerk_hub_romb_grid_b2', .68],
     ['r1', 'r', 'zerk_hub_romb_grid_r1', .16], ['r2', 'r', 'zerk_hub_romb_grid_r2', .82],   // v0.268: «не слева, а справа — перепутал»; над и под крестом масштаба
     ['t1', 't', 'zerk_hub_romb_grid_t1', .5], ['t2', 't', 'zerk_hub_romb_grid_t2', .78]];
-  if (edgeMenus) DEFS.push(['l1', 'l', 'zerk_hub_romb_grid_library', .16]);
+  if (edgeMenus) DEFS.push(['l1', 'l', 'zerk_hub_romb_grid_library', null]);
 
   // Ключ оригинала: id, путь в меню групп, иначе подпись.
   function keyOf(el) {
@@ -122,7 +122,9 @@
       const ears = st.slots.slice(0, 2).filter(Boolean); st.slots = st.slots.slice(2);
       for (const k of ears) { const j = st.slots.findIndex(x => !x); if (j >= 0) st.slots[j] = k; else st.slots.push(k); }
     }
-    st.v = 2; st.extra = Math.max(0, Math.min(MAXX, st.extra | 0)); shape(st.extra);
+    const lowerLibrary = id === 'l1', stateVersion = lowerLibrary ? 3 : 2;
+    if (lowerLibrary && st.v !== stateVersion) st.a = null;
+    st.v = stateVersion; st.extra = Math.max(0, Math.min(MAXX, st.extra | 0)); shape(st.extra);
     st.slots = CELLS.map((_, i) => st.slots?.[i] || null);
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (_) {} };
 
@@ -187,7 +189,13 @@
     function place() {
       // Hub v0.243: сетка прилипает к своему краю, ряд у края срезан пополам; двигается только вдоль края.
       if (edge === 'l' || edge === 'r') {
-        const y = st.a ?? (innerHeight * frac - W / 2);
+        let y = st.a;
+        if (y == null && lowerLibrary) {
+          const player = document.getElementById('romb-hub-brand-anchor')?.getBoundingClientRect();
+          const bottom = player?.height ? Math.min(innerHeight, player.top) : innerHeight;
+          y = bottom - (W + S) / 2 - 4;
+        }
+        y ??= innerHeight * frac - W / 2;
         grid.style.top = Math.max(0, Math.min(innerHeight - W, y)) + 'px'; grid.style.left = (edge === 'r' ? innerWidth - HT + H : fieldLeft() - H) + 'px';   // левая — у края поля, не под меню страниц
         placeMenu();
       } else {
@@ -279,7 +287,13 @@
     }
     grid.addEventListener('dblclick', e => e.stopPropagation());
     grid.addEventListener('wheel', e => e.stopPropagation());
-    G.restore = s => { const extra = Math.max(0, Math.min(MAXX, s.extra | 0)); shape(extra); st = { v: 2, x: s.x ?? null, y: s.y ?? null, a: s.a ?? null, extra, slots: CELLS.map((_, i) => s.slots?.[i] || null) }; build(); save(); place(); paint(); };
+    G.restore = s => {
+      const extra = Math.max(0, Math.min(MAXX, s.extra | 0));
+      shape(extra);
+      const a = lowerLibrary && s.v !== stateVersion ? null : s.a ?? null;
+      st = {v: stateVersion, x:s.x ?? null, y:s.y ?? null, a, extra, slots:CELLS.map((_, i) => s.slots?.[i] || null)};
+      build(); save(); place(); paint();
+    };
     return G;
   }
   for (const d of DEFS) grids.push(makeGrid(d));

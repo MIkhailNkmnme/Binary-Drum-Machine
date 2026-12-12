@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.450</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.451</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <link rel="stylesheet" href="../_js/group-header.css?v=2">
   <link rel="stylesheet" href="../_js/hub-romb-grid.css?v=272">
-  <script defer src="../_js/hub-romb-grid.js?v=338" data-draft-two></script>
+  <script defer src="../_js/hub-romb-grid.js?v=339" data-draft-two></script>
   <script defer src="../_js/hub-button-text.js"></script>
   <script defer src="mayatnik-core.js?v=1107"></script>
   <script defer src="mayatnik-edge-flow.js"></script>
@@ -45,7 +45,7 @@
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=004"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-four-pendulums.js?v=005"></script>
+  <script defer src="mayatnik-rhomb-four-pendulums.js?v=006"></script>
   <script defer src="mayatnik-rhomb-video-presets.js?v=016"></script>
   <script defer src="mayatnik-rhomb-preset-previews.js?v=009"></script>
   <script defer src="mayatnik-animatrix-xoroorius.js?v=965"></script>
@@ -56,11 +56,11 @@
   <script defer src="mayatnik-rhomb-animatrix.js?v=015"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-book.js?v=003"></script>
+  <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=450"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=451"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -159,22 +159,31 @@
     }
     .romb-draft-name {
       position:absolute; top:0; left:0; z-index:60;
+      display:flex; align-items:center; gap:2px;
       width:var(--gz-w); height:var(--gz-h); margin:0;
-      color:#c3eaf0; font:600 11px/1.05 Consolas,monospace;
+      color:#c3eaf0; font:700 16px/1.05 Consolas,monospace; pointer-events:none;
     }
+    .romb-draft-hub {
+      position:relative; display:grid; place-items:center; flex:0 0 16px; height:100%;
+      color:#d4efff; text-decoration:none; pointer-events:auto;
+    }
+    .romb-draft-hub::before, .romb-draft-hub::after {
+      content:""; position:absolute; inset:0; background:#a8d7ee;
+      clip-path:polygon(0 0,100% 50%,0 100%); pointer-events:none;
+    }
+    .romb-draft-hub::after { inset:2px 3px 2px 1px; background:#101a24; }
+    .romb-draft-hub:is(:hover,:focus-visible)::after { background:#263746; }
+    .romb-draft-hub span { position:relative; margin-inline-end:5px; }
     .romb-draft-reload {
-      box-sizing:border-box; width:100%; height:100%; padding:0 1px; border:0;
-      display:flex; align-items:center; gap:3px; white-space:nowrap;
+      box-sizing:border-box; flex:1 1 0; min-width:0; height:100%; padding:0; border:0;
+      display:flex; align-items:center; white-space:nowrap;
       background:transparent; color:inherit; font:inherit;
       pointer-events:auto; cursor:pointer; user-select:none;
     }
-    .romb-draft-reload::before {
-      content:""; flex:0 0 11px; height:11px; opacity:0;
-      background:url("../oktaedr/zerkalius-mark.svg") center / contain no-repeat;
-    }
-    .romb-draft-reload:is(:hover,:focus-visible)::before { opacity:1; }
+    .romb-draft-reload:is(:hover,:focus-visible) { color:#fff; }
     .romb-draft-reload:focus-visible { outline:1px solid #c3eaf0; outline-offset:-1px; }
-    .romb-draft-name small { color:#ffd166; font:10px/1.1 Consolas,monospace; }
+    .romb-draft-caption { display:flex; flex:none; align-items:baseline; gap:4px; pointer-events:none; }
+    .romb-draft-name small { color:#ffd166; font:600 13px/1.1 Consolas,monospace; }
     #rhomb-pendulum:not(.romb-zen) .romb-draft-controls > #romb-controls {
       box-sizing:border-box; width:100%; height:100%; margin:0; padding:0;
       justify-content:space-between; overflow:auto;
@@ -1985,11 +1994,11 @@
     #rhomb-pendulum.romb-draft-mobile:not(.romb-zen) > .romb-draft-controls[data-romb-draft-flow] {
       position:relative; inset:auto; z-index:2; grid-column:1 / -1;
       display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px 8px;
-      padding:max(8px,env(safe-area-inset-top)) env(safe-area-inset-right,0px)
+      padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px)
         0 env(safe-area-inset-left,0px);
       background:#101923; pointer-events:auto;
     }
-    .romb-draft-controls[data-romb-draft-flow] > .romb-draft-name { position:static; width:max-content; }
+    .romb-draft-controls[data-romb-draft-flow] > .romb-draft-name { position:static; }
     #rhomb-pendulum.romb-draft-mobile:not(.romb-zen) .romb-draft-controls > #romb-controls {
       grid-column:1 / -1; justify-content:space-between; width:100%; height:auto; min-width:0;
       margin:0; padding:0; overflow:visible;
@@ -2878,7 +2887,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=289">Инструкция</a>
+      <a href="romb-instruction.html?v=290">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -2893,7 +2902,8 @@
     </header>
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
-        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.450</small></button>
+        <a class="romb-draft-hub" href="../index.html" aria-label="Открыть Хаб" title="Хаб"><span aria-hidden="true">⌂</span></a>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption">РомбМаятнкъ <small data-romb-draft-version>0.451</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -3467,6 +3477,12 @@
             aria-label="Показывать чётные строки" title="Включить или скрыть чётные строки, считая первую строку номером 1"><span class="gz-nm">Чёт</span></button>
           <button type="button" class="gz-half gz-h1" data-romb-row-visibility="odd" aria-pressed="true" aria-controls="romb-field"
             aria-label="Показывать нечётные строки" title="Включить или скрыть нечётные строки, считая первую строку номером 1"><span class="gz-nm">Нечёт</span></button>
+        </div>
+        <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Скрыть шахматки без касания по стороне">
+          <button type="button" class="gz-half gz-h0" data-romb-hide-checker="0" aria-pressed="false" aria-controls="romb-field"
+            aria-label="Скрыть шахматки 0" title="Скрыть нули, у которых нет соседнего нуля по стороне"><span class="gz-nm">Шахм. 0</span></button>
+          <button type="button" class="gz-half gz-h1" data-romb-hide-checker="1" aria-pressed="false" aria-controls="romb-field"
+            aria-label="Скрыть шахматки 1" title="Скрыть единицы, у которых нет соседней единицы по стороне"><span class="gz-nm">Шахм. 1</span></button>
         </div>
         <button type="button" id="romb-loupe" class="gz-hx" aria-pressed="false" aria-keyshortcuts="L Escape" aria-controls="romb-field"
           title="Квадратная лупа для битов под указателем. L — открыть, Esc — закрыть"><span class="gz-nm">Лупа</span></button>

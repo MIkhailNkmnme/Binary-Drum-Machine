@@ -1,4 +1,4 @@
-/* Четыре маятника v0.005 */
+/* Четыре маятника v0.006 */
 (() => {
   "use strict";
 
@@ -106,7 +106,7 @@
     }
   }
 
-  function paint(output, field, geometry, palette, separated, visibleParity = -1) {
+  function paint(output, field, geometry, palette, separated, visibleParity = -1, hidesCell = null) {
     const {width, height, x, y, scale} = geometry;
     const {radius, offset, center, span} = layout(field, separated);
     const fieldCenter = 2 * radius;
@@ -130,7 +130,9 @@
         const dx = horizontal ? Math.sign(col) : 0;
         const dy = horizontal ? 0 : row < 0 ? -1 : 1;
         if (Math.abs(col - dx * offset) + Math.abs(row - dy * offset) > radius) continue;
-        const bit = field.val[(fieldCenter + row - dy * gap) * field.W + fieldCenter + col - dx * gap];
+        const sourceRow = fieldCenter + row - dy * gap, sourceColumn = fieldCenter + col - dx * gap;
+        const bit = field.val[sourceRow * field.W + sourceColumn];
+        if (hidesCell?.(sourceRow, sourceColumn, bit, field)) continue;
         output[py * width + px] = bit < 0 ? 0xff000000 : palette[bit];
       }
     }
