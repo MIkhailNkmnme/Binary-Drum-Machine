@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.495</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.496</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -44,6 +44,7 @@
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=004"></script>
+  <script defer src="mayatnik-rhomb-link-library.js?v=001"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=006"></script>
   <script defer src="mayatnik-rhomb-video-presets.js?v=016"></script>
@@ -65,7 +66,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=6">
   <script defer src="mayatnik-rhomb-builder.js?v=9"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=495"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=496"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2826,6 +2827,38 @@
     .rhomb-library__details { white-space:pre-wrap; overflow-wrap:anywhere; margin:6px 0; font-size:.85rem; }
     .rhomb-library__details:empty,.rhomb-library__status:empty { display:none; }
     .rhomb-library__footer { justify-content:flex-end; margin-top:8px; }
+    #romb-links-open { --c:var(--side-accent); width:var(--gz-w,120px); justify-content:center; margin:0 0 6px; }
+    #romb-links-open [data-link-count] { color:var(--side-accent); font-variant-numeric:tabular-nums; }
+    .romb-links { --gz-h:24px; --gz-w:120px; --gz-n:12px; --gz-txt:#e8f2f8; font:14px/1.4 system-ui,sans-serif; }
+    .romb-links .gz-hx { width:var(--gz-w); justify-content:center; font-size:12px; text-decoration:none; }
+    .romb-links .gz-hx:is(:hover,:focus-visible) { background:var(--c); outline:none; }
+    .romb-links .gz-hx:disabled { opacity:.45; cursor:default; }
+    .romb-links .gz-hx[hidden], .romb-links [hidden] { display:none!important; }
+    .romb-links input:not([type=file]) {
+      color:inherit; background:#0b151e; border:1px solid #435c71; padding:6px 8px;
+      min-width:0; width:100%; box-sizing:border-box; font:inherit;
+    }
+    .romb-links input:focus-visible { outline:1px solid var(--c); }
+    .romb-links__form { display:grid; gap:7px; padding:10px 0; border-block:1px solid #364e62; }
+    .romb-links__note { color:#a8bdcb; margin:5px 0 10px; font-size:12px; }
+    .romb-links__head { display:flex; align-items:center; gap:8px; margin:12px 0 4px; }
+    .romb-links__head strong { white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .romb-links__row { display:flex; gap:4px; align-items:center; padding:7px 0; border-bottom:1px solid #33495b; }
+    .romb-links__main { display:grid; min-width:0; flex:1; gap:3px; }
+    .romb-links__main a { color:#94ebdf; font-weight:600; overflow-wrap:anywhere; text-decoration:none; }
+    .romb-links__main a:hover { text-decoration:underline; }
+    .romb-links__main small { color:#a8bdcb; font-variant-numeric:tabular-nums; }
+    .romb-links .romb-links__icon { --gz-w:36px; padding:0; font-size:15px; flex:none; }
+    .romb-links .romb-links__remove { --c:#fb978d; color:var(--c); }
+    .romb-links .rhomb-library__status { margin:8px 0; color:#8deadc; overflow-wrap:anywhere; }
+    .romb-links .rhomb-library__status[data-error] { color:#ffb390; }
+    @media(max-width:440px) {
+      .romb-links { padding:10px; }
+      .romb-links .rhomb-library__actions .gz-hx { flex:auto; width:auto; }
+      .romb-links .romb-links__row { flex-wrap:wrap; gap:3px; }
+      .romb-links .romb-links__main { flex-basis:100%; }
+      .romb-links input:not([type=file]) { font-size:16px; }
+    }
     .romb-shared-transport .romb-frame-track {
       background: transparent; box-shadow: none; border-radius: 0;
       --slider-thumb-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 28'%3E%3Cpath d='M5 0 10 14 5 28 0 14Z' fill='%2365d8e1'/%3E%3Cpath d='M5 9 10 14 5 19 0 14Z' fill='%230d2530' stroke='%23efffff' stroke-width='.7'/%3E%3C/svg%3E");
@@ -3339,7 +3372,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=330">Инструкция</a>
+      <a href="romb-instruction.html?v=331">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3355,7 +3388,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.495</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.496</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -4733,6 +4766,10 @@
           <summary aria-label="Библиотека" aria-controls="romb-library-side-panel" title="Библиотека"><span aria-hidden="true">▦</span></summary>
           <div class="romb-side-panel" id="romb-library-side-panel">
             <h2>Библиотека</h2>
+            <button type="button" class="gz-hx" id="romb-links-open" aria-haspopup="dialog" aria-controls="romb-links-dialog"
+              title="Ссылки на построения · открыть сохранённые ссылки или добавить свою из текста и TXT" aria-label="Библиотека ссылок на построения" hidden>
+              <span class="gz-ic" aria-hidden="true">↗</span><span class="gz-nm">Ссылки</span><span data-link-count></span>
+            </button>
             <label class="romb-library-video-mode">Режим
               <select id="romb-library-video-mode" aria-label="Режим записи видео">
                 <option value="romb-record-live">Живая запись</option>

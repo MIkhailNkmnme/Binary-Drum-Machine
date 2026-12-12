@@ -297,6 +297,7 @@
   let vertexFlashMasks, vertexFlashPause = null;
   let libraryEntries = [], libraryMarkers = [], libraryMarkerKey = "";
   let frameLibrary, libraryJump, libraryRestoring = false;
+  let linkLibrary;
   const libraryMarks = document.createElement("span");
   libraryMarks.className = "romb-library-marks";
   libraryMarks.setAttribute("aria-hidden", "true");
@@ -13716,8 +13717,8 @@
     return base + "#romb=" + code;
   }
 
-  function readShareScene() {
-    const code = new URLSearchParams(location.hash.slice(1)).get("romb");
+  function readShareScene(hash = location.hash) {
+    const code = new URLSearchParams(hash.slice(1)).get("romb");
     if (code === null) return;
     if (code.length > shareCodeLimit || !/^[A-Za-z0-9_-]+$/.test(code)) throw Error("Ссылка повреждена.");
     const binary = atob(code.replace(/-/g, "+").replace(/_/g, "/"));
@@ -14143,11 +14144,17 @@
       const scene = captureShareScene();
       const url = sceneUrl(scene);
       const copied = copyShareUrl(url);
+      // Start the clipboard and TXT actions in the click event even if storage is unavailable.
+      const saved = linkLibrary?.remember(url).catch(() => null);
       const file = new Blob([url + "\n"], {type: "text/plain;charset=utf-8"});
       const downloadUrl = downloadFrameFile(file, "romb-mayatnik-" + scene.frame + ".txt");
       setTimeout(() => URL.revokeObjectURL(downloadUrl), 60000);
-      if (await copied) report("Ссылка скопирована. Файл TXT передан для скачивания.");
-      else report("Файл TXT передан для скачивания. Ссылку можно скопировать из поля.", url, "TXT");
+      const added = await saved;
+      const failed = added === null || (mainTab && !linkLibrary);
+      const note = failed ? " В библиотеку не записано. Проверьте доступ к хранилищу браузера."
+        : !linkLibrary ? "" : added ? " Сохранено в «Библиотека → Ссылки»." : " Уже есть в «Библиотека → Ссылки».";
+      if (await copied) report("Ссылка скопирована. Файл TXT передан для скачивания." + note, "", failed ? "!" : "✓");
+      else report("Файл TXT передан для скачивания. Ссылку можно скопировать из поля." + note, url, failed ? "!" : "TXT");
     } catch (error) {
       report("Ссылка не создана · " + (error.message || String(error)), "", "!");
     } finally {
@@ -18588,6 +18595,15 @@
   function mountSideMenus() {
     const sideControls = byId("romb-side-controls");
     const library = byId("romb-library-side-panel");
+    const linksButton = byId("romb-links-open");
+    if (linksButton && window.MayatnikRhombLinkLibrary) {
+      linkLibrary = window.MayatnikRhombLinkLibrary.mount({
+        trigger:linksButton, readScene:readShareScene, copy:copyShareUrl, limit:shareCodeLimit
+      });
+      for (const button of [shareButton, statisticsShareButton, libraryShareButton]) {
+        if (button) button.title = "Скопировать ссылку, скачать TXT и сохранить ссылку в «Библиотека → Ссылки»";
+      }
+    }
     const search = byId("romb-search-side-panel");
     const sequence = byId("romb-sequence-controls");
     const recordingGroup = byId("romb-live-controls");
