@@ -14444,12 +14444,33 @@
     if (vertexMeasures.hasAttribute("hidden")) highlightMeasureLine();
   }
 
+  // Extend through empty page space only. A following field or document section
+  // keeps its own pointer and scrolling targets.
+  function lowerActionLimit(canvasBottom, dockTop) {
+    if (canvasBottom >= dockTop) return dockTop;
+    let limit = dockTop;
+    function consider(node) {
+      if (!node || node.hidden || !node.getClientRects().length) return;
+      const box = node.getBoundingClientRect();
+      if (!box.width || !box.height || box.bottom <= canvasBottom || box.top >= limit) return;
+      const style = getComputedStyle(node);
+      if (style.position !== "fixed" && style.position !== "absolute" && style.visibility === "visible") {
+        limit = Math.min(limit, Math.max(canvasBottom, box.top));
+      }
+    }
+    consider(comparison);
+    for (let node = fieldBoard.nextElementSibling; node && limit > canvasBottom; node = node.nextElementSibling) consider(node);
+    return limit;
+  }
+
   function positionFieldActions(rect, field, dimensions) {
     const dock = field && play.parentElement.getBoundingClientRect();
     const physical = fieldTurn?.active ? fieldTurn.physicalRect() : rect;
     const left = Math.max(0, physical.left), right = Math.min(document.documentElement.clientWidth, physical.right);
-    const top = Math.max(0, physical.top), bottom = Math.min(physical.bottom, innerHeight, dock?.height ? dock.top : innerHeight);
-    if (!field || right <= left || bottom <= top) {
+    const dockTop = Math.min(innerHeight, dock?.height ? dock.top : innerHeight);
+    const top = Math.max(0, physical.top), bottom = Math.min(physical.bottom, dockTop);
+    const lowerEnd = field ? lowerActionLimit(physical.bottom, dockTop) : bottom;
+    if (!field || right <= left || lowerEnd <= top) {
       draftZoomBounds = null;
       fieldActions.hidden = true;
       fieldStage.removeAttribute("data-romb-field-actions");
@@ -14461,15 +14482,26 @@
     const minCenter = Math.min(36, 2 * minSide);
     const forwardFrom = clamp(to, left + minSide + minCenter, right - minSide);
     const backTo = clamp(from, left + minSide, forwardFrom - minCenter);
-    const playFrom = clamp(field.bottom, top, Math.max(top, bottom - innerHeight / 10));
+    const split = (left + right) / 2;
+    const lowerTop = clamp(Math.min(field.bottom, physical.bottom), top, lowerEnd);
+    const axis = dock?.width ? dock.left + dock.width / 2 : split;
+    const diameter = Math.max(0, Math.min(2 * (dock?.height || 36), lowerEnd - top,
+      2 * (axis - left), 2 * (right - axis)));
+    const zones = {
+      back:[left, top, backTo, lowerTop],
+      forward:[forwardFrom, top, right, lowerTop],
+      play:[axis - diameter / 2, lowerEnd - diameter, axis + diameter / 2, lowerEnd],
+      lowerBack:[left, lowerTop, split, lowerEnd],
+      lowerForward:[split, lowerTop, right, lowerEnd]
+    };
     draftZoomBounds = {left:backTo, right:forwardFrom};
     fieldActions.hidden = false;
     fieldStage.setAttribute("data-romb-field-actions", "");
-    const zones = {back:[left, top, backTo], forward:[forwardFrom, top, right], play:[backTo, playFrom, forwardFrom]};
     for (const button of fieldActionButtons) {
-      const [x, y, edge] = zones[button.dataset.rombFieldAction];
-      const width = edge - x, height = bottom - y;
       const zone = button.parentElement;
+      const part = zone.dataset.lowerZone;
+      const [x,y,edge,end] = part ? zones[part === "back" ? "lowerBack" : "lowerForward"] : zones[button.dataset.rombFieldAction];
+      const width = edge - x, height = end - y;
       zone.hidden = width <= 0 || height <= 0;
       if (zone.hidden) continue;
       const size = Math.round(Math.min(128, width * .75, height * .8));
@@ -15038,11 +15070,21 @@
     if (!view.gifCrop.enabled) togglePlay();
   });
   for (const button of fieldActionButtons) {
-    let press;
+    let press, stepTimer;
+    const source = fieldActionSources[button.dataset.rombFieldAction];
     button.addEventListener("pointerdown", event => { press = [event.clientX, event.clientY]; });
     button.addEventListener("click", event => {
       if (event.detail && press && Math.hypot(event.clientX - press[0], event.clientY - press[1]) > 6) return;
-      fieldActionSources[button.dataset.rombFieldAction].click();
+      if (source === play || !event.detail) {
+        if (event.detail < 2) source.click();
+      } else if (event.detail === 1) {
+        stepTimer = setTimeout(() => source.click(), 320);
+      }
+    });
+    button.addEventListener("dblclick", event => {
+      event.preventDefault();
+      clearTimeout(stepTimer);
+      if (source !== play) play.click();
     });
   }
   for (const [direction, button, step] of [["back", backButton, stepBack], ["forward", stepButton, stepForward]]) {
