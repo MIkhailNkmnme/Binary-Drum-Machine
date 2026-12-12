@@ -1,4 +1,4 @@
-/* Ромбовая Аниматрица v0.016 */
+/* Ромбовая Аниматрица v0.017 */
 (() => {
   "use strict";
 
@@ -124,7 +124,6 @@
     const starts = [...root.querySelectorAll('[data-romb-wave-start]')];
     const directionButtons = [...root.querySelectorAll('[data-romb-wave-direction]')];
     const wrapButton = get('wrap-rows');
-    const passButton = get('play-passes');
     const status = get('status'), sourceControls = get('source-controls');
     const [statusPosition, statusDetail, statusProgress] = status.children;
     const countInput = get('count'), rows = get('sources');
@@ -229,7 +228,7 @@
           input.title = `Блок ${index + 1}: собственный начальный кадр Маятника`;
           back.title = `Блок ${index + 1}: предыдущий кадр Маятника`;
           next.title = `Блок ${index + 1}: следующий кадр Маятника`;
-          toggle.title = `Управлять кадром Маятника блока ${index + 1} через общий плеер`;
+          toggle.title = `Управлять кадром Маятника блока ${index + 1} через общий плеер. Нажмите повторно, чтобы вернуться к проходам Аниматрицы.`;
           for (const button of [toggle, back, next]) button.setAttribute('aria-label', button.title);
           toggle.addEventListener('click', () => selectTransport(controlSource === index ? null : index));
           back.addEventListener('click', () => changeSource(index, positions[index].frame - 1));
@@ -249,11 +248,6 @@
       });
       syncStartButtons(active, busy);
       status.hidden = !active && !error;
-      if (passButton) {
-        passButton.hidden = !active;
-        passButton.disabled = busy;
-        passButton.setAttribute('aria-pressed', String(controlSource === null));
-      }
       const at = transportFrame(), target = transportTarget();
       const now = performance.now();
       busySince = busy ? busySince ?? now : null;
@@ -885,7 +879,6 @@
       if (busyNow()) return;
       restore(captureStartState(button.dataset.rombWaveStart));
     });
-    passButton?.addEventListener('click', () => selectTransport(null));
     window.addEventListener('pagehide', () => { running = false; });
     render();
     return {
