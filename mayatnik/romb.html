@@ -60,7 +60,7 @@
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=447"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=448"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -102,17 +102,23 @@
       display:block; width:100%!important; height:100%!important; min-width:0!important; min-height:0!important;
       image-rendering:pixelated; pointer-events:none;
     }
-    #romb-wave-controls { display:grid; gap:2px; }
+    #romb-wave-controls { display:grid; width:var(--gz-w); gap:2px; }
     #romb-wave-source-controls, #romb-wave-sources { display:grid; gap:2px; }
     .romb-wave-source-row { display:grid!important; grid-template-columns:24px 20px minmax(0,1fr) 20px; gap:0; padding:0!important; }
-    .romb-wave-source-row > .gz-half { width:100%; min-width:0; margin:0; }
-    .romb-wave-source-row > label { text-align:center; }
-    .romb-wave-source-row > button { padding:0; }
-    .romb-wave-source-row > label::before { background:var(--gz-bg); }
+    .romb-wave-source-row.gz-split > .gz-half {
+      position:relative; isolation:isolate; width:100%; min-width:0;
+      margin:0; padding:0; border:0; background:var(--line); text-align:center;
+    }
+    .romb-wave-source-row > .gz-half:first-child {
+      clip-path:polygon(0 50%,var(--gz-n) 0,100% 0,100% 100%,var(--gz-n) 100%);
+    }
+    .romb-wave-source-row > .gz-half:last-child {
+      clip-path:polygon(0 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,0 100%);
+    }
+    .romb-wave-source-row > label:focus-within { background:#a0afbc; }
     .romb-wave-source-row input, #romb-wave-count { width:100%; min-width:0; border:0; padding:0; background:transparent; color:inherit; text-align:center; font:inherit; appearance:textfield; }
     .romb-wave-source-row input::-webkit-inner-spin-button, #romb-wave-count::-webkit-inner-spin-button { appearance:none; }
     .romb-wave-count { display:grid!important; grid-template-columns:28px 1fr; }
-    .romb-wave-source-control[aria-pressed="true"] { --gz-line:#64c8ff; box-shadow:inset 0 0 0 2px #64c8ff; }
     #romb-wave-source-controls[hidden] { display:none!important; }
     #romb-wave-phase-list[hidden], #romb-wave-phase-factor[hidden] { display:none!important; }
     .romb-wave-phase-cells { display:grid; justify-content:safe center; gap:4px; }
@@ -319,6 +325,17 @@
       display: flex; flex-wrap: wrap; align-content: start; align-items: center;
       gap: 4px 6px; max-width: 100%; min-width: 0; padding: 4px 7px 7px;
     }
+    .romb-draft-two .romb-control-group { --line:#465460; }
+    .romb-draft-two .romb-control-group :is(button,summary):is(.gz-hx,.gz-half):where(
+      :not([aria-pressed="true"],[aria-expanded="true"],[aria-selected="true"],details[open] > summary)
+    ) { --romb-button-outline:var(--line); }
+    .romb-draft-two .romb-control-group :is(button,summary):is(.gz-hx,.gz-half):where(
+      :not([aria-pressed="true"],[aria-expanded="true"],[aria-selected="true"],details[open] > summary)
+    ):focus-visible { --romb-button-outline:#a0afbc; }
+    .romb-draft-two .romb-control-group :is(button,summary).gz-hx {
+      background:var(--romb-button-outline,var(--c));
+    }
+    .romb-draft-two .romb-control-group button.gz-hx[aria-pressed="true"]::before { inset:2px; }
     .romb-control-group::before {
       content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
       background: color-mix(in srgb, var(--c) 10%, #121b25);
@@ -486,7 +503,7 @@
         calc(100% - var(--gz-n)) 100%, calc(9px - var(--right-bottom)) 100%);
     }
     .romb-zoom-switch > .gz-half::before { inset: 1px; background: var(--gz-bg); }
-    .gz-hx.gz-pair.romb-zoom-switch > .gz-half:is(:hover, :focus-visible) { background: var(--cyan); }
+    .gz-hx.gz-pair.romb-zoom-switch > .gz-half:is(:hover, :focus-visible) { background:var(--romb-button-outline,var(--cyan)); }
     .gz-hx.gz-pair.romb-zoom-switch > .gz-half[aria-pressed="true"] { background: #a0ffe9; color: #fff; }
     .romb-zoom-switch > .gz-half:is(:focus-visible, [aria-pressed="true"])::before { inset: 2px; }
     .romb-gif-feedback { flex: 1 0 100%; min-width: 0; }
@@ -578,7 +595,7 @@
     .romb-step-pair .gz-half { border: 0; text-shadow: none; }
     .romb-step-pair .gz-half:enabled:hover,
     .romb-step-pair .gz-half:focus-visible,
-    .romb-step-pair .gz-half:active { background: var(--cyan); }
+    .romb-step-pair .gz-half:active { background:var(--romb-button-outline,var(--cyan)); }
     .romb-step-pair .gz-half:focus-visible::before { inset: 2px; }
     .romb-step-pair .gz-half:disabled { color: var(--muted); cursor: default; }
     .romb-step-pair .gz-half[aria-pressed="true"] { background: var(--cyan); }
@@ -591,7 +608,7 @@
     }
     #romb-bounce-controls > .gz-h0::before { background-position:left center!important; }
     #romb-bounce-controls > .gz-h1::before { background-position:right center!important; }
-    #romb-bounce-controls > .gz-half:enabled:is(:hover,:focus-visible) { background:var(--cyan); text-shadow:none; }
+    #romb-bounce-controls > .gz-half:enabled:is(:hover,:focus-visible) { background:var(--romb-button-outline,var(--cyan)); text-shadow:none; }
     #romb-bounce-controls > .gz-half[data-pointer-off][aria-pressed="false"]:hover:not(:focus-visible,:active) { background:var(--line); }
     #romb-bounce-controls > .gz-half:focus-visible::before { inset:1px; }
     #romb-bounce-controls > .gz-half[aria-pressed="true"]::before { inset:2px; }
@@ -625,7 +642,7 @@
       --romb-half-shape:polygon(1px 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,9px 100%);
     }
     .romb-draft-two .romb-triangle-sides > .gz-half:is(:enabled:is(:hover,:active),:focus-visible,[aria-pressed="true"]) {
-      --romb-half-border:var(--cyan);
+      --romb-half-border:var(--romb-button-outline,var(--cyan));
     }
     /* The painted half takes priority where its neighbor's rectangular corner overlaps. */
     .romb-draft-two .romb-triangle-sides > .gz-half::after {
@@ -671,8 +688,8 @@
       border: 1px solid var(--line); border-radius: 3px;
     }
     .romb-route-options:is(:popover-open, [data-popup-visible]) { display: grid; }
-    .romb-wave-unfold-grid { display:grid; grid-template-columns:repeat(2,var(--gz-w)); gap:2px; }
-    .romb-wave-unfold-grid .gz-hx { width:var(--gz-w); justify-content:center; }
+    .romb-wave-unfold-grid { display:grid; grid-template-columns:repeat(2,minmax(0,var(--gz-w))); gap:2px; }
+    .romb-wave-unfold-grid .gz-hx { width:100%; justify-content:center; }
     #romb-wave-unfold-original { grid-column:1 / -1; justify-self:center; }
     .romb-wave-unfold-grid [data-wave-unfold-settings] { display:grid; gap:2px; padding-top:4px; }
     .romb-wave-unfold-grid label { display:grid; gap:3px; padding:3px 5px; }
@@ -680,7 +697,7 @@
       min-width:0; padding:2px; border:1px solid var(--line); color:inherit; background:#10151e; font:inherit;
     }
     @media (max-width:280px) {
-      .romb-wave-unfold-grid { grid-template-columns:var(--gz-w); }
+      .romb-wave-unfold-grid { grid-template-columns:minmax(0,var(--gz-w)); }
     }
     .romb-side-tiles { position:relative; width:128px; height:128px; }
     .romb-side-tile {
@@ -813,7 +830,7 @@
     .gz-pair.gz-split.romb-video-guides > .gz-half::before {
       inset:1px; background:radial-gradient(ellipse at 50% 50%,#10151e 0%,#17202c 42%,#344351 100%)!important;
     }
-    .gz-pair.gz-split.romb-video-guides > .gz-half:is(:hover,:focus-visible,[aria-pressed="true"]) { background:var(--guide-color,var(--cyan)); }
+    .gz-pair.gz-split.romb-video-guides > .gz-half:is(:hover,:focus-visible,[aria-pressed="true"]) { background:var(--romb-button-outline,var(--guide-color,var(--cyan))); }
     .gz-pair.gz-split.romb-video-guides > .gz-half[aria-pressed="true"]::before { inset:2px; }
     .gz-pair.gz-split.romb-video-guides > .gz-half:active::before { inset:3px; }
     .romb-guide-state { display:inline-grid; place-items:center; flex:none; width:9px; height:9px; box-sizing:border-box; border:1px solid #788895; }
@@ -827,7 +844,7 @@
     .romb-pattern-pair .gz-half { position: relative; isolation: isolate; border: 0; }
     .romb-pattern-pair.gz-pair.gz-split .gz-half { font-size: 11px; }
     .romb-pattern-pair .gz-half:is(button:enabled:hover, :focus-visible, :focus-within),
-    .romb-color-picker > summary:hover { background: var(--cyan); outline: none; }
+    .romb-color-picker > summary:hover { background:var(--romb-button-outline,var(--cyan)); outline:none; }
     .romb-pattern-pair .gz-half[aria-pressed="true"], .romb-color-picker[open] > summary { background: var(--cyan); }
     .romb-pattern-pair .gz-half[aria-pressed="true"]::before,
     .romb-color-picker[open] > summary::before { inset: 2px; }
@@ -1574,7 +1591,7 @@
     }
     #romb-phase-size { --c: var(--cyan); flex: 0 0 var(--gz-w); color: var(--text); }
     #romb-phase-size[hidden] { display: none; }
-    #romb-phase-size:is(:hover, :focus-visible, [aria-pressed="true"]) { background: var(--c); }
+    #romb-phase-size:is(:hover, :focus-visible, [aria-pressed="true"]) { background:var(--romb-button-outline,var(--c)); }
     #romb-phase-size:is(:focus-visible, [aria-pressed="true"])::before { inset: 2px; }
     .romb-side-phases .romb-phase-list {
       display: grid; grid-template-columns: repeat(var(--phase-columns, 2), max-content);
@@ -2663,23 +2680,23 @@
     .legend .right-outline { background: var(--romb-outline); }
 
     .romb-palette-group { --romb-group-color:#d4a1e9; }
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) :is(.gz-hx,.gz-half) {
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) :is(.gz-hx,.gz-half) {
       text-shadow:none!important; filter:none!important; box-shadow:none; color:var(--text); user-select:none;
     }
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) :is(.gz-hx:not(.gz-pair),.gz-half)::before {
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) :is(.gz-hx:not(.gz-pair),.gz-half)::before {
       background:radial-gradient(ellipse at 50% 50%,#10151e 0%,#17202c 42%,#344351 100%)!important;
     }
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) :is(button,summary):is(.gz-hx,.gz-half):not(:disabled):not([aria-disabled="true"]):is(:hover,:focus-visible) {
-      background:linear-gradient(transparent 2px,var(--c) 2px,var(--c) calc(100% - 2px),transparent calc(100% - 2px));
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) :is(button,summary):is(.gz-hx,.gz-half):not(:disabled):not([aria-disabled="true"]):is(:hover,:focus-visible) {
+      background:linear-gradient(transparent 2px,var(--romb-button-outline,var(--c)) 2px,var(--romb-button-outline,var(--c)) calc(100% - 2px),transparent calc(100% - 2px));
     }
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) :is(button,summary):is(.gz-hx,.gz-half):is(:hover,:focus-visible)::before { inset:1px; }
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) :is(.gz-hx,.gz-half):is([aria-pressed="true"],[aria-expanded="true"]),
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) details[open] > summary { background:var(--c)!important; }
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) :is(.gz-hx,.gz-half):is([aria-pressed="true"],[aria-expanded="true"])::before,
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) details[open] > summary::before { inset:2px; }
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) :is(button,summary):not(:disabled):not([aria-disabled="true"]):active { background:var(--c)!important; }
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) :is(button,summary):not(:disabled):not([aria-disabled="true"]):active::before { inset:3px; }
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) .gz-half { height:var(--gz-h); }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) :is(button,summary):is(.gz-hx,.gz-half):is(:hover,:focus-visible)::before { inset:1px; }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) :is(.gz-hx,.gz-half):is([aria-pressed="true"],[aria-expanded="true"]),
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) details[open] > summary { background:var(--c)!important; }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) :is(.gz-hx,.gz-half):is([aria-pressed="true"],[aria-expanded="true"])::before,
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) details[open] > summary::before { inset:2px; }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) :is(button,summary):not(:disabled):not([aria-disabled="true"]):active { background:var(--romb-button-outline,var(--c))!important; }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) :is(button,summary):not(:disabled):not([aria-disabled="true"]):active::before { inset:3px; }
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) .gz-half { height:var(--gz-h); }
     .romb-strobe-standard button.gz-half[data-pointer-off][aria-pressed="false"]:hover:not(:focus-visible,:active) {
       background:var(--line);
     }
@@ -2719,7 +2736,7 @@
     :is(.romb-mode-colors,.romb-size-row) > button.gz-half { position:relative; isolation:isolate; width:calc(100% + 8px); justify-self:center; padding:0; border:0; font-size:11px; background:var(--line); clip-path:polygon(0 0,calc(100% - 8px) 0,100% 100%,8px 100%); }
     :is(.romb-mode-colors,.romb-size-row) .gz-half { position:relative; isolation:isolate; text-shadow:none!important; }
     :is(.romb-mode-colors,.romb-size-row) > button.gz-half::before { inset:1px; background:var(--gz-bg); }
-    :is(.romb-mode-colors,.romb-size-row) > button.gz-half:is(:hover,:focus-visible,[aria-pressed="true"]) { background:var(--romb-group-color); }
+    :is(.romb-mode-colors,.romb-size-row) > button.gz-half:is(:hover,:focus-visible,[aria-pressed="true"]) { background:var(--romb-button-outline,var(--romb-group-color)); }
     :is(.romb-mode-colors,.romb-size-row) > button.gz-half[aria-pressed="true"]::before { inset:2px; }
     :is(.romb-mode-colors,.romb-size-row) > button.gz-half:active::before { inset:3px; }
     .romb-size-row {
@@ -2769,9 +2786,9 @@
         var(--read-inset) calc(var(--read-inset) + var(--read-edge-left))!important;
       clip-path:var(--read-shape); pointer-events:none;
     }
-    .romb-draft-two .romb-sequence-read-modes > .gz-half[aria-pressed="false"]:enabled:not([aria-disabled="true"]):is(:hover,:focus-visible) { --read-stroke:linear-gradient(transparent 2px,var(--cyan) 2px,var(--cyan) calc(100% - 2px),transparent calc(100% - 2px)); }
+    .romb-draft-two .romb-sequence-read-modes > .gz-half[aria-pressed="false"]:enabled:not([aria-disabled="true"]):is(:hover,:focus-visible) { --read-stroke:linear-gradient(transparent 2px,var(--romb-button-outline,var(--cyan)) 2px,var(--romb-button-outline,var(--cyan)) calc(100% - 2px),transparent calc(100% - 2px)); }
     .romb-draft-two .romb-sequence-read-modes > .gz-half[aria-pressed="true"] { --read-inset:2px; --read-stroke:var(--cyan); }
-    .romb-draft-two .romb-sequence-read-modes > .gz-half[aria-pressed]:enabled:not([aria-disabled="true"]):active { --read-inset:3px; --read-stroke:var(--cyan); }
+    .romb-draft-two .romb-sequence-read-modes > .gz-half[aria-pressed]:enabled:not([aria-disabled="true"]):active { --read-inset:3px; --read-stroke:var(--romb-button-outline,var(--cyan)); }
     .romb-draft-two .romb-sequence-read-modes > .gz-half[data-pointer-off][aria-pressed="false"]:not(:focus-visible):is(:hover,:active) { --read-inset:1px; --read-stroke:var(--line); }
     .romb-draft-two .romb-sequence-read-modes > .gz-half[aria-disabled="true"] { cursor:default; }
     #romb-sequence-controls { gap:2px; }
@@ -2785,25 +2802,25 @@
     }
     #romb-sequence-controls .romb-sequence-read-modes .gz-nm { max-width:calc(100% - 12px); }
     /* A toggle is the actual button, never its mixed pair or colour input. */
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) button:is(.gz-hx,.gz-half)[aria-pressed="false"] {
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) button:is(.gz-hx,.gz-half)[aria-pressed="false"] {
       background:var(--line)!important;
     }
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) button:is(.gz-hx,.gz-half)[aria-pressed="false"]::before {
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) button:is(.gz-hx,.gz-half)[aria-pressed="false"]::before {
       inset:1px!important;
     }
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) button:is(.gz-hx,.gz-half)[aria-pressed="false"]:enabled:not([aria-disabled="true"]):is(:hover,:focus-visible) {
-      background:linear-gradient(transparent 2px,var(--c) 2px,var(--c) calc(100% - 2px),transparent calc(100% - 2px))!important;
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) button:is(.gz-hx,.gz-half)[aria-pressed="false"]:enabled:not([aria-disabled="true"]):is(:hover,:focus-visible) {
+      background:linear-gradient(transparent 2px,var(--romb-button-outline,var(--c)) 2px,var(--romb-button-outline,var(--c)) calc(100% - 2px),transparent calc(100% - 2px))!important;
     }
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) button:is(.gz-hx,.gz-half)[aria-pressed="true"]::before {
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) button:is(.gz-hx,.gz-half)[aria-pressed="true"]::before {
       inset:2px!important;
     }
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) button:is(.gz-hx,.gz-half)[aria-pressed]:enabled:not([aria-disabled="true"]):active::before {
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) button:is(.gz-hx,.gz-half)[aria-pressed]:enabled:not([aria-disabled="true"]):active::before {
       inset:3px!important;
     }
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) button:is(.gz-hx,.gz-half)[data-pointer-off][aria-pressed="false"]:not(:focus-visible):is(:hover,:active) {
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) button:is(.gz-hx,.gz-half)[data-pointer-off][aria-pressed="false"]:not(:focus-visible):is(:hover,:active) {
       background:var(--line)!important;
     }
-    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard) button:is(.gz-hx,.gz-half)[data-pointer-off][aria-pressed="false"]:not(:focus-visible):is(:hover,:active)::before {
+    :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) button:is(.gz-hx,.gz-half)[data-pointer-off][aria-pressed="false"]:not(:focus-visible):is(:hover,:active)::before {
       inset:1px!important;
     }
     .romb-strobe-standard :is(.gz-pair, button[aria-pressed="false"]) { --line:#526370; }
@@ -2830,7 +2847,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=286">Инструкция</a>
+      <a href="romb-instruction.html?v=287">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3316,10 +3333,10 @@
         <div class="romb-group-title" data-icon="▦">Аниматрица</div>
         <button type="button" class="gz-hx" data-romb-animatrix="mixed" aria-haspopup="dialog" aria-controls="romb-animatrix-dialog"
           aria-label="Аниматрица с нулями" title="Открыть исходное поле Code с нулями и увидеть разгон до цикла"><span class="gz-ic" aria-hidden="true">▦</span></button>
-        <div id="romb-wave-controls">
+        <div id="romb-wave-controls" class="romb-wave-controls">
           <button type="button" class="gz-hx" data-romb-wave-start="mixed" aria-pressed="false" aria-controls="romb-field"
             aria-label="Аниматрица" title="Включить Аниматрицу"><span class="gz-ic" aria-hidden="true">▦</span></button>
-          <div class="gz-hx gz-pair gz-split" role="group" aria-label="Направление прохода Аниматрицы">
+          <div class="gz-hx gz-pair gz-split romb-step-pair romb-exclusive-pair" role="group" aria-label="Направление прохода Аниматрицы">
             <button type="button" class="gz-half gz-h0" data-romb-wave-direction="down" aria-pressed="true" aria-controls="romb-field"
               title="Считать строки сверху вниз" aria-label="Считать строки сверху вниз"><span class="gz-nm">Вниз</span></button>
             <button type="button" class="gz-half gz-h1" data-romb-wave-direction="up" aria-pressed="false" aria-controls="romb-field"
@@ -3339,7 +3356,7 @@
               title="Выбрать направление, место и преобразования развёрток">
               <span class="gz-nm">Развёртка</span><span class="gz-ic" aria-hidden="true">⌄</span>
             </summary>
-            <div class="romb-route-options romb-paint-group" id="romb-wave-unfold-options">
+            <div class="romb-route-options" id="romb-wave-unfold-options">
               <div class="romb-wave-unfold-grid" role="group" aria-label="Показ развёрток">
                 <button type="button" class="gz-hx" data-wave-unfold-mode="up" aria-pressed="false" aria-controls="romb-field" title="Показать развёртку столбцов вверх"><span class="gz-nm">Вверх</span></button>
                 <button type="button" class="gz-hx" data-wave-unfold-mode="down" aria-pressed="true" aria-controls="romb-field" title="Показать развёртку столбцов вниз"><span class="gz-nm">Вниз</span></button>

@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.292 */
+/* Ромбовый Маятник v0.293 */
 (() => {
   "use strict";
 
@@ -7515,12 +7515,13 @@
     const minX = Math.max(0, -rect.left), maxX = Math.min(rect.width, innerWidth - rect.left);
     const minY = Math.max(0, -rect.top), maxY = Math.min(rect.height, innerHeight - rect.top);
     const showSizes = fieldFramesVisible();
+    const showUnfoldLabels = waveUnfoldPicker?.open && !waveUnfoldPicker.closest("[hidden]");
     let count = 0;
     for (const item of items) {
       const {block, parts, bounds} = item;
       let sizes;
       for (const part of parts) {
-        if (part.kind !== "source" && part.kind !== "unfold") continue;
+        if (part.kind !== "source" && !(part.kind === "unfold" && showUnfoldLabels)) continue;
         const left = (x + (item.left - bounds.left + part.left) * scale) * sx;
         const top = (y + (item.top - bounds.top + part.top) * scale) * sy;
         const right = left + part.width * scale * sx, bottom = top + part.height * scale * sy;
@@ -16281,7 +16282,7 @@
   }
 
   function mountTogglePointerState() {
-    const group = ".romb-paint-group,.romb-palette-group,.romb-strobe-standard";
+    const group = ".romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls";
     function toggleAt(target) {
       const button = target.closest?.("button[aria-pressed]");
       // A pair can contain numeric fields and colour pickers: only the button owns its state.
@@ -16977,6 +16978,7 @@
     if (waveUnfoldPicker) {
       mountPickerPopup(waveUnfoldPicker, waveUnfoldPicker.querySelector("summary"),
         waveUnfoldPicker.querySelector(".romb-route-options"), {fieldTarget:fieldStage});
+      waveUnfoldPicker.addEventListener("toggle", redraw);
     }
     waveOriginalButton?.addEventListener("click", () => {
       showWaveOriginal = !showWaveOriginal;
