@@ -263,6 +263,9 @@
   const rowColorsButton = byId("romb-row-colors");
   const rowVisibilityButtons = root.querySelectorAll("[data-romb-row-visibility]");
   const packRowsButton = byId("romb-pack-rows");
+  const fieldUnfoldButton = byId("romb-field-unfold");
+  const fieldUnfoldPicker = byId("romb-field-unfold-picker");
+  const fieldUnfoldChoices = root.querySelectorAll("[data-field-unfold]");
   const checkerButtons = root.querySelectorAll("[data-romb-hide-checker]");
   const frameDifferenceButton = byId("romb-frame-difference");
   const vertexFlashButton = byId("romb-vertex-flash");
@@ -295,6 +298,7 @@
   let fractalTiles;
   let alternateRowColors = false, alternateFractalTiers = false, rowVisibility = "all";
   let packRows = false, rowLayout;
+  const fieldUnfold = {enabled:false, upward:false, mirrored:false, turned:false, xor:false};
   let hiddenCheckerBits = 0;
   const reflectedLowerButton = byId("romb-reflected-lower");
   const lowerLeftTurnButton = byId("romb-lower-left-turn");
@@ -1051,6 +1055,9 @@
     alternateRowColors = (saved.alternateRowColors ?? saved.alternateFractalRows) === true;
     rowVisibility = ["even", "odd"].includes(saved.rowVisibility) ? saved.rowVisibility : "all";
     packRows = draftTwo && mainTab && saved.packRows === true;
+    for (const key of Object.keys(fieldUnfold)) {
+      fieldUnfold[key] = draftTwo && mainTab && saved.fieldUnfold?.[key] === true;
+    }
     hiddenCheckerBits = Number.isInteger(saved.hiddenCheckerBits) ? saved.hiddenCheckerBits & 3 : 0;
     alternateFractalTiers = saved.alternateFractalTiers === true;
     fractalMirrorMode = ["off", "fixed", "live"].includes(saved.fractalMirrorMode) ? saved.fractalMirrorMode
@@ -1297,6 +1304,7 @@
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       ...(draftTwo ? {fieldQuarterTurns} : {}), fieldBackground, showVertexFlash, showVertexOutline, showVertexMeetingPoints,
       showFrameDifference, alternateRowColors, alternateFractalTiers, rowVisibility, packRows, hiddenCheckerBits,
+      ...(draftTwo && mainTab ? {fieldUnfold:{...fieldUnfold}} : {}),
       fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, sideAssemblyLayout, sideTileOrder:[...sideTileOrder],
@@ -2560,6 +2568,14 @@
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
     rowColorsButton?.setAttribute("aria-pressed", String(alternateRowColors));
     packRowsButton?.setAttribute("aria-pressed", String(packRows));
+    fieldUnfoldButton?.setAttribute("aria-pressed", String(fieldUnfold.enabled));
+    for (const button of fieldUnfoldChoices) {
+      const key = button.dataset.fieldUnfold;
+      const selected = key === "original" ? !fieldUnfold.enabled :
+        key === "up" || key === "down" ? fieldUnfold.enabled && fieldUnfold.upward === (key === "up") :
+        fieldUnfold[key];
+      button.setAttribute("aria-pressed", String(selected));
+    }
     for (const button of rowVisibilityButtons) {
       const selected = rowVisibility === button.dataset.rombRowVisibility;
       button.setAttribute("aria-pressed", String(rowVisibility === "all" || selected));
@@ -4255,7 +4271,10 @@
 
   // Render from the allocated array while the viewport and crop keep stable coordinates.
   function fieldRaster(x, y, scale, bounds) {
-    if (paintScene.packed?.source === field) return {x,y,bounds:{...bounds, rowMap:paintScene.packed.rows}};
+    if (paintScene.packed?.source === field) {
+      const {rows, unfold} = paintScene.packed;
+      return {x,y,bounds:{...bounds, rowMap:rows},unfold};
+    }
     const origin = fieldRowOrigin();
     if (!origin) return {x, y, bounds};
     const dx = options.square ? origin * Math.SQRT1_2 : 0;
@@ -5384,8 +5403,7 @@
     return rowVisibility === "all" ? -1 : (origin + Number(rowVisibility === "even")) & 1;
   }
 
-  // Screen projection only. A displayed row always reads the original field
-  // row, including its palette, history and parity, at every zoom and pan.
+  // Both projections read the current field without changing its history.
   function canPackRows() {
     return draftTwo && mainTab && !fieldWave?.values && !builder?.editing && !view.gifCrop.enabled &&
       !frameSequenceActive() && !rhombCopiesActive() && !isolatedAssembly() && selectedAssembly!=="four" &&
@@ -5393,14 +5411,38 @@
   }
 
   function packedFieldRows() {
-    if (!packRows || !field || !frame || privateRunDepth || field.phaseRaster || !canPackRows()) return null;
-    const {W,H,val}=field, parity=renderedRowParity(fieldRowOrigin());
-    const {start,end}=fieldColumns();
-    const key=[frame,cycle?.lap,parity,hiddenCheckerBits,start,end,options.square].join("/");
+    if ((!packRows && !fieldUnfold.enabled) || !field || !frame || privateRunDepth || field.phaseRaster || !canPackRows()) return null;
+    const {W,H,val}=field, parity=renderedRowParity(fieldUnfold.enabled ? 0 : fieldRowOrigin());
+    const {start,end,origin}=fieldColumns();
+    const key=[frame,cycle?.lap,parity,hiddenCheckerBits,start,end,origin,options.square,packRows,
+      fieldUnfold.enabled,fieldUnfold.upward,fieldUnfold.mirrored,fieldUnfold.turned,fieldUnfold.xor].join("/");
     if (rowLayout?.source===field && rowLayout.key===key && rowLayout.bits===val) return rowLayout;
-    const rows=[], slots=new Int32Array(H).fill(-1);
     const first = endPaintedRow>firstPaintedRow ? Math.max(0,firstPaintedRow) : 0;
     const endRow = endPaintedRow>firstPaintedRow ? Math.min(H,endPaintedRow) : H;
+    if (fieldUnfold.enabled) {
+      const block = {source:field, firstRow:first, endRow};
+      const height = endRow - first;
+      const unfold = unfoldLayout(block, firstColumnRows(block), height, fieldUnfold.upward, fieldUnfold);
+      // Parity belongs to the unfolded picture. Pack only after the columns have moved.
+      const rows = packRows ? [] : null;
+      if (rows) {
+        for (let line = 0; line < height; line++) {
+          if (parity >= 0 && (line & 1) !== parity) continue;
+          const offset = unfold.reverseRows ? height - 1 - line : line;
+          for (let col = 0; col < W; col++) {
+            const top = unfold.tops[col], row = top + offset;
+            if (top < 0 || row >= endRow) continue;
+            const bit = val[row * W + col];
+            if (bit < 0 || (hiddenCheckerBits && hidesCheckerCell(row, col, bit))) continue;
+            rows.push(line);
+            break;
+          }
+        }
+      }
+      const bounds = {left:-origin, top:0, right:W-origin, bottom:Math.max(1, rows?.length ?? height)};
+      return rowLayout={source:field,bits:val,key,rows,bounds,unfold};
+    }
+    const rows=[], slots=new Int32Array(H).fill(-1);
     for (let row=first; row<endRow; row++) {
       if (parity>=0 && (row&1)!==parity) continue;
       const offset=row*W;
@@ -5471,6 +5513,12 @@
     paintBitTarget=bits ? {output,bits} : null;
     try {
       output.fill(0);
+      if (raster.unfold) {
+        const {bounds,rows} = paintScene.packed;
+        paintWaveUnfold(raster.unfold.block, frame, {x:raster.x, y:raster.y, scale, width, height, bounds},
+          marks, output, false, {unfold:raster.unfold, rowMap:rows});
+        return;
+      }
       if (!renderingPhaseSource && screenDifference?.field === field) {
         const paint = {difference:screenDifference};
         if (options.square) paintSquareBits(raster.x, raster.y, scale, width, height, raster.bounds, output, paint);
@@ -5517,7 +5565,7 @@
       }
     } finally {
       paintBitTarget=previousBitTarget;
-      if (!raster.bounds?.rowMap && rowVisibility !== "all" && (scale >= 1 || plainScreenSample(scale))) {
+      if (!raster.unfold && !raster.bounds?.rowMap && rowVisibility !== "all" && (scale >= 1 || plainScreenSample(scale))) {
         clearHiddenFieldRows(output, raster, scale, width, height, renderedRowParity(fieldRowOrigin()));
       }
     }
@@ -6593,6 +6641,7 @@
 
   function overviewGeometry() {
     if (!overviewContext) return;
+    if (draftTwo && mainTab && showOverview && overview.hidden) overviewPlacement?.reset?.();
     overview.hidden = !showOverview;
     if (!showOverview) {
       overviewPlacement?.cancel();
@@ -6760,12 +6809,16 @@
     if (!overviewWindow || !overviewMap) return;
     const grip = byId("romb-overview-grip");
     const moveHandle = draftTwo ? overviewMap : grip;
+    const fromButton = draftTwo && mainTab;
+    if (fromButton && overviewButton) {
+      overviewButton.title = "Миникарта · показать или скрыть всё поле в миниатюре. При каждом открытии карта возвращается к этой кнопке.";
+    }
     if (moveHandle && overviewContext) overviewPlacement = window.MayatnikRhombZenLayout?.mountFloating?.(
-      fieldBoard, overviewMap, moveHandle, "romb-overview-position", draftTwo && mainTab ? dockOverviewOutline : null);
+      fieldBoard, overviewMap, moveHandle, fromButton ? null : "romb-overview-position", fromButton ? dockOverviewOutline : null);
     if (draftTwo) {
       overviewMap.tabIndex = 0;
       overviewMap.setAttribute("role", "group");
-      overviewMap.setAttribute("aria-label", "Миникарта. Перетащите для перемещения; щёлкните для выбора области поля. Alt и стрелки — перемещение по сетке, Alt и Home — исходное место.");
+      overviewMap.setAttribute("aria-label", "Миникарта. Перетащите для перемещения или щёлкните для выбора области поля. Alt и стрелки — перемещение по сетке. Alt и Home — возврат к кнопке. При новом открытии карта появится у кнопки.");
       overviewWindow.setAttribute("aria-label", "Видимая область поля. Стрелки клавиатуры перемещают обзор.");
     }
     const dragThreshold = 4;
@@ -7670,7 +7723,7 @@
   }
 
   function paintSideSourceFrames({x, y}, scale, {upper, lower}, colors) {
-    if (!frame) return;
+    if (!frame || paintScene.packed?.unfold) return;
     const rows = rhombRows(), {H} = field;
     const foldedRows = narrowVertical();
     context.save();
@@ -7739,7 +7792,7 @@
     const rows = rhombRows(), radius = Math.min(depth - 1, Math.floor((rows - 1) / 2));
     const sources = sideAssemblySources();
     let displayRows = rows;
-    if (paintScene.packed && sideAssemblyLayout==="column") {
+    if (paintScene.packed?.slots && sideAssemblyLayout==="column") {
       paint.sideRows = new Map();
       displayRows = 1;
       const fold = narrowVertical();
@@ -8297,10 +8350,8 @@
       part:source, foldColumns:source.foldColumns} : null;
   }
 
-  function waveTopRows(block, pass) {
+  function firstColumnRows(block) {
     const {W, val} = block.source;
-    const cached = waveColumnTops.get(block.source);
-    if (cached?.pass === pass) return cached.rows;
     const rows = new Int32Array(W).fill(-1);
     for (let row = block.firstRow, remaining = W; row < block.endRow && remaining; row++) {
       for (let col = 0, offset = row * W; col < W; col++) {
@@ -8310,6 +8361,13 @@
         }
       }
     }
+    return rows;
+  }
+
+  function waveTopRows(block, pass) {
+    const cached = waveColumnTops.get(block.source);
+    if (cached?.pass === pass) return cached.rows;
+    const rows = firstColumnRows(block);
     waveColumnTops.set(block.source, {pass, rows});
     return rows;
   }
@@ -8335,18 +8393,21 @@
     return datum.sizes = {width:right - left + 1, sourceHeight:block.endRow - block.firstRow, unfoldHeight};
   }
 
-  function paintWaveUnfold(block, pass, {x, y, scale, width, height, bounds}, marks, pixels, digits, {upward, effects}) {
+  function unfoldLayout(block, tops, sourceHeight, upward, {mirrored, turned, xor}) {
+    return {block, tops, sourceHeight, reverseColumns:mirrored !== turned, reverseRows:upward !== turned, xor};
+  }
+
+  function paintWaveUnfold(block, pass, {x, y, scale, width, height, bounds}, marks, pixels, digits, part) {
     const screenSample = plainScreenSample(scale), sampleX = screenSample?.x ?? .5, sampleY = screenSample?.y ?? .5;
     const {W, val} = block.source;
-    const {mirrored, turned, xor} = effects;
-    const reverseColumns = mirrored !== turned, reverseRows = upward !== turned;
-    const rows = waveTopRows(block, pass);
+    const {tops, sourceHeight, reverseColumns, reverseRows, xor} = part.unfold ??
+      unfoldLayout(block, waveTopRows(block, pass), bounds.bottom, part.upward, part.effects);
     const originX = x + bounds.left * scale;
     const left = Math.max(0, Math.ceil(originX - sampleX));
     const right = Math.min(width, Math.ceil(originX + W * scale - sampleX));
     if (left >= right) return;
     const difference = !renderingPhaseSource && screenDifference?.field === field ? screenDifference : null;
-    const paint = difference ? null : prepareAssemblyPaint(marks, false);
+    const paint = difference ? null : prepareAssemblyPaint(marks, !!part.unfold);
     const priority = difference ? null : new Uint8Array(pixels.length);
     const glyphPixel = digits ? Math.floor(scale / 7) : 0;
     const columns = Int32Array.from({length:right - left}, (_, index) =>
@@ -8356,18 +8417,21 @@
     for (let py = top; py < height; py++) {
       const nearest = Math.floor((py + sampleY - y) / scale);
       if (nearest < 0 || nearest >= bounds.bottom) continue;
-      const displayedRow = sampleVisibleRow(nearest, 0, bounds.bottom, scale, parity);
-      if (displayedRow < 0) continue;
-      const offset = reverseRows ? bounds.bottom - 1 - displayedRow : displayedRow;
+      const displayedRow = part.rowMap ? part.rowMap[nearest] : sampleVisibleRow(nearest, 0, bounds.bottom, scale, parity);
+      if (displayedRow == null || displayedRow < 0) continue;
+      const offset = reverseRows ? sourceHeight - 1 - displayedRow : displayedRow;
       const referenceOffset = (block.firstRow + displayedRow) * W;
       for (let px = left; px < right; px++) {
         const displayedColumn = columns[px - left];
         const column = reverseColumns ? W - 1 - displayedColumn : displayedColumn;
-        const first = rows[column];
+        const first = tops[column];
         const row = first + offset;
         if (first < 0 || row >= block.endRow) continue;
         const sample = val[row * W + column];
-        if (sample < 0) continue;
+        if (sample < 0) {
+          if (paint?.emptyLayers) paintEmptyFill(pixels, priority, py * width + px, row, column - paint.origin, paint.emptyLayers);
+          continue;
+        }
         if (hiddenCheckerBits && hidesCheckerCell(row, column, sample)) continue;
         const referenceCell = referenceOffset + displayedColumn;
         const bit = sample ^ Number(xor && val[referenceCell] === 1);
@@ -8376,7 +8440,7 @@
           const beforeXor = Number(xor && difference.bits[referenceCell] === 1);
           paintDifferenceCell(pixels, index, row, column, bit, difference, beforeXor);
         } else paintAssemblyCell(pixels, priority, index, row, column, bit, paint);
-        if (!pixels[index]) pixels[index] = screenInk(colorWords[bit], false, bit);
+        if (!part.unfold && !pixels[index]) pixels[index] = screenInk(colorWords[bit], false, bit);
         if (glyphPixel) paintWaveDigitPixel(pixels, index, px, py, originX + (displayedColumn + .5) * scale,
           y + (displayedRow + .5) * scale, glyphPixel, bit);
       }
@@ -8884,7 +8948,13 @@
         return;
       }
       const ratio = devicePixelRatio || 1;
-      if (packRowsButton) packRowsButton.disabled = !canPackRows();
+      const rowControlsDisabled = !canPackRows();
+      if (packRowsButton) packRowsButton.disabled = rowControlsDisabled;
+      if (fieldUnfoldButton) fieldUnfoldButton.disabled = rowControlsDisabled;
+      if (fieldUnfoldPicker) {
+        fieldUnfoldPicker.inert = rowControlsDisabled;
+        if (rowControlsDisabled && fieldUnfoldPicker.open) fieldUnfoldPicker.open = false;
+      }
       paintScene.packed = packedFieldRows();
       const assembly = layoutAssembly(ratio);
       const isolated = isolatedAssembly();
@@ -9029,7 +9099,7 @@
         loupeViewport = {x, y, scale, bounds, field, frame, wavePass:wave ? fieldWave.pass : null,
           strobe:strobeRendering, difference:screenDifference, holeFocus:screenHoleFocus,
           baseBits:halfPhases && !cycling, plainSample:!!plainScreenSample(scale),
-          composite:!wave && (cycling || isolated || four || rhombCopiesActive() || fullPhaseLayout() || wholeStudy || wholePair || cornersStudy)};
+          composite:!wave && (!!raster.unfold || cycling || isolated || four || rhombCopiesActive() || fullPhaseLayout() || wholeStudy || wholePair || cornersStudy)};
       }
       positionTransport(raster, scale, rect, w, h, wholeStudy || cycling);
       if (fieldActions) {
@@ -9181,7 +9251,7 @@
       }
       if (compare && hubScene) paintSamples(Math.round(1/selectedScale),x,y,bounds,ratio,context.getImageData(0,0,w,h));
       strobeRendering = false;
-      if (!cornersStudy && centerSource && frame && centerAssemblyContains(centerAssemblyPointer)) {
+      if (!raster.unfold && !cornersStudy && centerSource && frame && centerAssemblyContains(centerAssemblyPointer)) {
         paintCenterSourceOutline(raster, scale, ratio, centerSource);
       }
       paintGifCrop(context, canvas, view, x, y, scale, ratio);
@@ -9195,7 +9265,7 @@
       else if (!zen && !hubScene && !variantPane) paintCombined();
 
       updateLabels(scale, compare ? selectedScale : null, fillOnly);
-      if (builder?.active && !wholeStudy && !rhombLayout && !view.gifCrop.enabled) {
+      if (builder?.active && !raster.unfold && !wholeStudy && !rhombLayout && !view.gifCrop.enabled) {
         builder.paint(context,frame,{x:raster.x,y:raster.y,scale,ratio,square:options.square,originX:fieldColumns().origin});
       }
     } finally {
@@ -10042,18 +10112,18 @@
     for (const scratch of contourScratch) scratch.region = null;
   }
 
-  function visibleFieldCells({x, y, bounds}, scale, {width, height} = pixels) {
+  function visibleFieldCells({x, y, bounds, unfold}, scale, {width, height} = pixels) {
     const {start, end, origin} = fieldColumns();
-    const square = options.square, diagonal = Math.SQRT1_2;
+    const square = !unfold && options.square, diagonal = Math.SQRT1_2;
     const left = Math.max(bounds.left, -x / scale);
     const right = Math.min(bounds.right, (width - x) / scale);
     const top = Math.max(bounds.top, -y / scale);
     const bottom = Math.min(bounds.bottom, (height - y) / scale);
     if (left >= right || top >= bottom) return;
     const firstRow = Math.max(0, Math.floor(square ? (left + top) * diagonal : top));
-    const lastRow = Math.min(bounds.rowMap?.length ?? field.H, Math.ceil(square ? (right + bottom) * diagonal : bottom));
-    const firstColumn = Math.max(start, Math.floor(square ? (left - bottom) * diagonal : left));
-    const lastColumn = Math.min(end, Math.ceil(square ? (right - top) * diagonal : right));
+    const lastRow = Math.min(bounds.rowMap?.length ?? unfold?.sourceHeight ?? field.H, Math.ceil(square ? (right + bottom) * diagonal : bottom));
+    const firstColumn = Math.max(unfold ? -origin : start, Math.floor(square ? (left - bottom) * diagonal : left));
+    const lastColumn = Math.min(unfold ? field.W - origin : end, Math.ceil(square ? (right - top) * diagonal : right));
     return {start, end, origin, firstRow, lastRow, firstColumn, lastColumn};
   }
 
@@ -10457,7 +10527,7 @@
     const step = scale * bitCenterHoleSide;
     context.save();
     context.translate(raster.x, raster.y);
-    if (options.square) context.rotate(-Math.PI / 4);
+    if (!raster.unfold && options.square) context.rotate(-Math.PI / 4);
     context.lineWidth = 1;
     context.strokeStyle = "rgba(62,148,164,.65)";
     // A half-step offset puts grid lines on the edges of the central hole.
@@ -10494,19 +10564,25 @@
     const holeFocusMask = !renderingPhaseSource && screenHoleFocus !== null ? target.focusMask ?? holeFocusMasks.get(data.buffer) : null;
     const {W, val} = field;
     const {origin, firstRow, lastRow, firstColumn, lastColumn} = visible;
-    const parity = renderedRowParity(fieldRowOrigin());
-    const square = options.square, diagonal = Math.SQRT1_2;
+    const {unfold} = raster;
+    const parity = renderedRowParity(unfold ? 0 : fieldRowOrigin());
+    const square = !unfold && options.square, diagonal = Math.SQRT1_2;
     const glyphPixel = Math.floor(scale / 7);
     const reach = scale * (square ? Math.SQRT2 : 1) / 4;
     const innerReach = scale * bitCenterHoleSide * (square ? Math.SQRT2 : 1) / 2;
 
     for (let row = firstRow; row < lastRow; row++) {
-      const sourceRow = raster.bounds.rowMap?.[row] ?? row;
-      if (parity >= 0 && (sourceRow & 1) !== parity) continue;
+      const line = raster.bounds.rowMap?.[row] ?? row;
+      if (parity >= 0 && (line & 1) !== parity) continue;
+      const offset = unfold?.reverseRows ? unfold.sourceHeight - 1 - line : line;
       for (let column = firstColumn; column < lastColumn; column++) {
-        const col = sourceColumn(column + origin, W);
-        const bit = val[sourceRow * W + col];
+        const displayed = column + origin;
+        const col = unfold ? (unfold.reverseColumns ? W - 1 - displayed : displayed) : sourceColumn(displayed, W);
+        const sourceRow = unfold ? unfold.tops[col] + offset : line;
+        if (unfold && (unfold.tops[col] < 0 || sourceRow >= unfold.block.endRow)) continue;
+        let bit = val[sourceRow * W + col];
         if (bit < 0 || (hiddenCheckerBits && hidesCheckerCell(sourceRow, col, bit))) continue;
+        if (unfold?.xor && val[(unfold.block.firstRow + line) * W + displayed] === 1) bit ^= 1;
         const centerX = x + scale * (square ? (column + row + 1) * diagonal : column + 0.5);
         const centerY = y + scale * (square ? (row - column) * diagonal : row + 0.5);
         let px = Math.floor(centerX), py = Math.floor(centerY);
@@ -11255,6 +11331,15 @@
     }
     if (selectedAssembly === "four") return;
     const packed = paintScene.packed?.source===field ? paintScene.packed : null;
+    if (packed?.unfold) {
+      const {left, right, bottom} = packed.bounds;
+      context.save();
+      context.lineWidth = ratio;
+      context.strokeStyle = styles.getPropertyValue("--romb-border").trim();
+      context.strokeRect(x + left * scale, y, (right - left) * scale, bottom * scale);
+      context.restore();
+      return;
+    }
     const W = field.W, H = packed ? packed.rows.length : field.H;
     const {start, end, origin} = fieldColumns();
     context.save();
@@ -16579,6 +16664,7 @@
   });
   overviewButton?.addEventListener("click", () => {
     showOverview = !showOverview;
+    if (!showOverview && draftTwo && mainTab && overview) overview.hidden = true;
     save();
     redraw();
   });
@@ -16820,6 +16906,21 @@
     packRows = !packRows;
     updateRowDisplay();
   });
+  fieldUnfoldButton?.addEventListener("click", () => {
+    fieldUnfold.enabled = !fieldUnfold.enabled;
+    updateRowDisplay();
+  });
+  if (fieldUnfoldPicker) {
+    mountPickerPopup(fieldUnfoldPicker, fieldUnfoldPicker.querySelector("summary"),
+      fieldUnfoldPicker.querySelector(".romb-route-options"), {fieldTarget:fieldStage});
+    for (const button of fieldUnfoldChoices) button.addEventListener("click", () => {
+      const key = button.dataset.fieldUnfold;
+      fieldUnfold.enabled = key !== "original";
+      if (key === "up" || key === "down") fieldUnfold.upward = key === "up";
+      else if (key !== "original") fieldUnfold[key] = !fieldUnfold[key];
+      updateRowDisplay();
+    });
+  }
   for (const button of rowVisibilityButtons) button.addEventListener("click", () => {
     const parity = button.dataset.rombRowVisibility;
     if (rowVisibility === parity) return;

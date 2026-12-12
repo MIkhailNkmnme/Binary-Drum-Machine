@@ -382,7 +382,8 @@
     const {grid, highlight} = placement;
     let saved, frame, drag;
     try {
-      const item = JSON.parse(localStorage.getItem(key));
+      // A floating panel without a key remembers its position only while open.
+      const item = key ? JSON.parse(localStorage.getItem(key)) : null;
       if ((Number.isInteger(item?.corner) && item.corner >= 0 && item.corner < 4) ||
           (Array.isArray(item?.cell) && item.cell.length === 2 && item.cell.every(Number.isInteger))) saved = item;
     } catch { /* Optional preferences. */ }
@@ -419,6 +420,7 @@
 
     function save(item) {
       saved = item;
+      if (!key) return;
       try {
         if (saved) localStorage.setItem(key, JSON.stringify(saved));
         else localStorage.removeItem(key);
@@ -498,10 +500,18 @@
       position(saved, box, rect);
     });
 
-    return {update(rect) {
-      frame = rect;
-      if (saved && !drag) position(saved, geometry(), element.getBoundingClientRect());
-    }, cancel() { finish(false); }};
+    return {
+      update(rect) {
+        frame = rect;
+        if (saved && !drag) position(saved, geometry(), element.getBoundingClientRect());
+      },
+      cancel() { finish(false); },
+      reset() {
+        finish(false);
+        save(null);
+        delete element.dataset.positioned;
+      }
+    };
   }
 
   window.MayatnikRhombZenLayout = {mount, mountFloating};
