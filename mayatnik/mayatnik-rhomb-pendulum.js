@@ -311,7 +311,7 @@
   let rowFill = "off", boardVisibility = "all", boardPrevious = false;
   let pinnedRows = null, pendingRowPin = null;
   const fieldUnfoldEdges = ["up", "down", "left", "right"];
-  const fieldUnfold = {enabled:false, edge:"down", mirrored:false, turned:false, xor:false};
+  const fieldUnfold = {enabled:false, edge:"down", mirrored:false, turned:false, xor:false, recolor:false};
   let hiddenCheckerBits = 0;
   const reflectedLowerButton = byId("romb-reflected-lower");
   const lowerLeftTurnButton = byId("romb-lower-left-turn");
@@ -1077,7 +1077,7 @@
       ["down","previous"].includes(saved.rowFill) ? saved.rowFill : "off";
     boardVisibility = draftTwo && mainTab && ["even","odd"].includes(saved.boardVisibility) ? saved.boardVisibility : "all";
     boardPrevious = boardVisibility !== "all" && saved.boardPrevious === true;
-    for (const key of ["enabled", "mirrored", "turned", "xor"]) {
+    for (const key of ["enabled", "mirrored", "turned", "xor", "recolor"]) {
       fieldUnfold[key] = draftTwo && mainTab && saved.fieldUnfold?.[key] === true;
     }
     fieldUnfold.edge = fieldUnfoldEdges.includes(saved.fieldUnfold?.edge) ? saved.fieldUnfold.edge :
@@ -2598,6 +2598,7 @@
     for (const button of fieldUnfoldChoices) {
       const key = button.dataset.fieldUnfold;
       const selected = key === "original" ? !fieldUnfold.enabled :
+        key === "sourceColor" ? !fieldUnfold.recolor :
         fieldUnfoldEdges.includes(key) ? fieldUnfold.enabled && fieldUnfold.edge === key :
         fieldUnfold[key];
       button.setAttribute("aria-pressed", String(selected));
@@ -5438,7 +5439,7 @@
     putPaintPixel(output, priority, index, sequenceInks[sequenceSearch.selected(cell, field) ? 2 : 0], 0);
   }
 
-  function paintCell(output, priority, index, row, displayed, col, bit, color, {holeInk, fillInk, fillOnly, areaInk, levelInk, holeFocusMask}, live = true) {
+  function paintCell(output, priority, index, row, displayed, col, bit, color, {holeInk, fillInk, fillOnly, areaInk, levelInk, holeFocusMask, searchSelection}, live = true) {
     // Visibility and coloring do not change the operands sampled by XR2/XNR2.
     if (paintBitTarget?.output === output) paintBitTarget.bits[index] = bit;
     if (renderingPhaseSource) {
@@ -5446,8 +5447,11 @@
       return;
     }
     const cell = row * field.W + col;
-    if (live && sequenceSearch?.has(field, paintFrame(), cell)) {
-      putPaintPixel(output, priority, index, sequenceInks[bit + (sequenceSearch.selected(cell, field) ? 2 : 0)], 0);
+    // Sequence matches belong to the original frame, even on a recoloured grid.
+    const searchField = searchSelection ? searchSelection.unfold.block.source : field;
+    const searchCell = searchSelection ? searchSelection.row * searchField.W + searchSelection.col : cell;
+    if (live && sequenceSearch?.has(searchField, paintFrame(), searchCell)) {
+      putPaintPixel(output, priority, index, sequenceInks[bit + (sequenceSearch.selected(searchCell, searchField) ? 2 : 0)], 0);
       return;
     }
     const triangleInk = live && bit===0 && levelInk?.(cell);
@@ -5586,7 +5590,8 @@
     const {W,H,val}=field, parity=renderedRowParity(fieldUnfold.enabled ? 0 : fieldRowOrigin());
     const {start,end,origin,trim}=trimmedRange(W,fieldUnfold.enabled);
     const key=[frame,cycle?.lap,parity,hiddenCheckerBits,start,end,origin,trim?.left,options.square,packRows,
-      fieldUnfold.enabled,fieldUnfold.edge,fieldUnfold.mirrored,fieldUnfold.turned,fieldUnfold.xor].join("/");
+      fieldUnfold.enabled,fieldUnfold.edge,fieldUnfold.mirrored,fieldUnfold.turned,fieldUnfold.xor,
+      rowFill,boardVisibility,boardPrevious].join("/");
     if (rowLayout?.source===field && rowLayout.key===key && rowLayout.bits===val) return rowLayout;
     const first = endPaintedRow>firstPaintedRow ? Math.max(0,firstPaintedRow) : 0;
     const endRow = endPaintedRow>firstPaintedRow ? Math.min(H,endPaintedRow) : H;
@@ -5668,11 +5673,13 @@
 
   // -2 is hidden. Both negatives are gaps for the display fill, but only a
   // genuine empty cell (-1) has source coordinates for triangle colours.
-  // The source coordinates also drive the paint and the enlarged bit digits.
+  // Even when the colour tools use a temporary field, sample the original
+  // frames so hidden cells and empty cells stay distinct at reduced zoom.
   function selectedFieldBit(s, line, column) {
     if (line < 0 || line >= s.height || column < s.start || column >= s.end) return -2;
     let row = s.rows ? s.rows[line] : line;
-    let source = field;
+    const current = s.unfold?.block.source ?? field;
+    let source = current;
     if (s.parity >= 0 && (row & 1) !== s.parity) {
       if (s.fill === "previous") source = s.rowSource;
       else if (s.fill === "down" && row > 0) row--;
@@ -5682,15 +5689,15 @@
     if (s.board >= 0 && ((line - s.rowZero + visible - (s.trim?.count ?? 0)) & 1) !== s.board) {
       if (!boardPrevious) return -2;
       // A pinned row also owns its intersections with the live checkerboard.
-      if (source === field) source = s.before;
+      if (source === current) source = s.before;
       row = s.rows ? s.rows[line] : line;
     }
     if (!source) return -2;
     const displayed = !s.trim ? visible : visible < s.trim.left ? visible - s.trim.count
       : visible >= s.trim.right ? visible + s.trim.count : visible;
-    const old = source !== field;
+    const old = source !== current;
     const dx = old ? source.dx : 0, dy = old ? source.dy : 0;
-    let col = sourceColumn(displayed, field.W) - dx, invert = false;
+    let col = sourceColumn(displayed, current.W) - dx, invert = false;
     if (s.unfold) {
       const layout = old ? source.unfold : s.unfold;
       const x = displayed - dx;
@@ -5755,7 +5762,42 @@
     }
   }
 
-  function paintSelectedField({x,y,bounds,selection:s}, scale, width, height, marks, output) {
+  // The colour rules need all neighbours, including those outside the camera.
+  // The alignment belongs to one frame and is shared by the field and minimap.
+  function alignedColorField(s) {
+    const cached = s.unfold.colors;
+    if (cached && cached.before === s.before?.val && cached.rowSource === s.rowSource?.val) return cached;
+    const W = s.end - s.start, H = s.height, val = new Int8Array(W * H);
+    const cursor = {...s};
+    let first = H, end = 0;
+    for (let row = 0, i = 0; row < H; row++) {
+      for (let col = s.start; col < s.end; col++, i++) {
+        const bit = selectedFieldBit(cursor, row, col);
+        val[i] = bit < 0 ? -1 : bit;
+        if (bit >= 0) { first = Math.min(first, row); end = row + 1; }
+      }
+    }
+    return s.unfold.colors = {local:{W,H,val,phaseRaster:true}, first, end,
+      before:s.before?.val, rowSource:s.rowSource?.val};
+  }
+
+  function paintSelectedField(raster, scale, width, height, marks, output) {
+    const s = raster.selection;
+    const difference = !renderingPhaseSource && screenDifference?.field === field ? screenDifference : null;
+    if (s.unfold && fieldUnfold.recolor && !difference && !renderingPhaseSource && phasePaintEnabled()) {
+      if (!s.height) return;
+      const {local, first, end} = alignedColorField(s);
+      paintLocalField(local, first, end, paint => {
+        paint.searchSelection = s;
+        drawSelectedField(raster, scale, width, height, paint, output, null, true);
+      }, {factor:1, offsetX:s.start + s.origin, offsetY:s.unfold.block.firstRow});
+      return;
+    }
+    const paint = prepareAssemblyPaint(marks, !difference, s);
+    drawSelectedField(raster, scale, width, height, paint, output, difference, false);
+  }
+
+  function drawSelectedField({x,y,bounds,selection:s}, scale, width, height, paint, output, difference, recolor) {
     const square = !s.unfold && options.square;
     const sample = plainScreenSample(scale), sx = sample?.x ?? .5, sy = sample?.y ?? .5;
     const step = (square ? Math.SQRT1_2 : 1) / scale;
@@ -5763,8 +5805,6 @@
     const right = Math.min(width, Math.ceil(x + bounds.right * scale - sx));
     const top = Math.max(0, Math.ceil(y + bounds.top * scale - sy));
     const bottom = Math.min(height, Math.ceil(y + bounds.bottom * scale - sy));
-    const difference = !renderingPhaseSource && screenDifference?.field === field ? screenDifference : null;
-    const paint = prepareAssemblyPaint(marks, !difference, s);
     const emptyMatches = !renderingPhaseSource && activeWaveBlock ? sequenceSearch?.emptyMarks(field, paintFrame()) : null;
     let priority = paintPriorities.get(output);
     if (!priority) { priority = new Uint8Array(output.length); paintPriorities.set(output, priority); }
@@ -5777,7 +5817,12 @@
         const index = py * width + px;
         let sampleLine = line, sampleColumn = column;
         let bit = selectedFieldBit(s, line, column);
-        if (bit === -2 && paintGap(output, priority, index, line, column, paint.emptyLayers)) continue;
+        if (bit === -2 && paint.emptyLayers) {
+          if (recolor && column >= s.start && column < s.end && line >= 0 && line < s.height) {
+            paintEmptyFill(output, priority, index, line, column - s.start, paint.emptyLayers);
+            if (priority[index]) continue;
+          } else if (!recolor && paintGap(output, priority, index, line, column, paint.emptyLayers)) continue;
+        }
         // A reduced pixel can sample the hidden half of every 2×2 block.
         if (bit === -2 && scale < 1 && !sample) {
           const dx = u - Math.floor(u) < .5 ? 1 : -1, dy = v - Math.floor(v) < .5 ? 1 : -1;
@@ -5794,7 +5839,11 @@
           }
         }
         if (bit === -2) continue;
-        if (difference && !s.old) paintDifferenceCell(output, index, s.row, s.col, bit, difference);
+        if (recolor) {
+          const col = sampleColumn - s.start;
+          if (bit >= 0) paintAssemblyCell(output, priority, index, sampleLine, col, bit, paint);
+          else paintEmptyFill(output, priority, index, sampleLine, col, paint.emptyLayers);
+        } else if (difference && !s.old) paintDifferenceCell(output, index, s.row, s.col, bit, difference);
         else if (bit >= 0) paintAssemblyCell(output, priority, index, s.row, s.col, bit, paint);
         else if (emptyMatches?.has(s.row * field.W + s.col)) paintMatchedZero(output, priority, index, s.row * field.W + s.col);
         else paintEmptyFill(output, priority, index, s.row, s.col - s.origin, paint.emptyLayers, colorWords, sampleLine, sampleColumn);
@@ -6392,7 +6441,7 @@
     const count = W * H;
     if (phaseBitBuffer.length < count) phaseBitBuffer = new Int8Array(count);
     const local = {W, H, val:phaseBitBuffer.subarray(0, count), phaseRaster:true};
-    const atFrame = paintFrame(), sourceWaves = apexWave;
+    const atFrame = paintFrame();
     const key = [factor, offsetX, offsetY, W, H].join("/");
     if (options.largeAreaFill && phasePaintTools.area) {
       const history = phaseAreaHistory.get(source) ?? new Map();
@@ -6410,6 +6459,14 @@
         if (bit >= 0) { first = Math.min(first, row); end = row + 1; }
       }
     }
+    paintLocalField(local, first, end, draw, {factor, offsetX, offsetY, key});
+  }
+
+  // A sampled phase and a newly aligned field both need their own pattern
+  // and area calculations. Only regular phase samples have a fixed stride
+  // through the original field suitable for advancing their apex history.
+  function paintLocalField(local, first, end, draw, {factor, offsetX, offsetY, key}) {
+    const {W, H} = local, source = field, sourceWaves = apexWave, atFrame = paintFrame();
     const rhombs = options.markRepeats ? renderRhombs.map(point => ({...point,
       center:Math.floor((point.center - offsetX) / factor), top:Math.ceil((point.top - offsetY) / factor)})) : [];
     const job = {run:{...runState(), field:local, firstPaintedRow:first, endPaintedRow:end,
@@ -6420,11 +6477,20 @@
       if (wavePaintSource === source) wavePaintSource = local;
       withGifRun(job, () => {
         if (options.apexPaint && first < end) {
-          const phases = sourceWaves && (phaseApexStates.get(sourceWaves) ?? new Map());
-          apexWave = phases?.get(key)?.waves ?? reducedApexWaves(local, first, atFrame);
-          if (phases) {
-            rememberPhase(phases, key, {W, H, factor, offsetX, offsetY, waves:apexWave});
-            phaseApexStates.set(sourceWaves, phases);
+          if (!key) {
+            // The minimap and camera can redraw this exact alignment many times.
+            if (local.apexMode !== patternArea.value || !local.waves) {
+              local.waves = reducedApexWaves(local, first, atFrame);
+              local.apexMode = patternArea.value;
+            }
+            apexWave = local.waves;
+          } else {
+            const phases = sourceWaves && (phaseApexStates.get(sourceWaves) ?? new Map());
+            apexWave = phases?.get(key)?.waves ?? reducedApexWaves(local, first, atFrame);
+            if (phases) {
+              rememberPhase(phases, key, {W, H, factor, offsetX, offsetY, waves:apexWave});
+              phaseApexStates.set(sourceWaves, phases);
+            }
           }
         }
         const patterns = options.patternColors || options.searchAxes;
@@ -17434,6 +17500,7 @@
       const key = button.dataset.fieldUnfold;
       fieldUnfold.enabled = key !== "original";
       if (fieldUnfoldEdges.includes(key)) fieldUnfold.edge = key;
+      else if (key === "sourceColor" || key === "recolor") fieldUnfold.recolor = key === "recolor";
       else if (key !== "original") fieldUnfold[key] = !fieldUnfold[key];
       updateRowDisplay();
     });
