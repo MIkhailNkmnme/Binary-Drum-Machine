@@ -4364,8 +4364,23 @@
     return selectedAssembly !== "four" || halfPhaseMode();
   }
 
-  function halfPhaseOrigin() {
-    return [fieldColumns().origin & 1, fieldRowOrigin() & 1];
+  function phaseSearchScope(source, wave = false, placement = null) {
+    if (!source || !multiplePhaseView()) return null;
+    const free = halfPhaseLayout === "free";
+    const factor = free ? 2 : wave ? Math.max(2, samplePhaseFactor) : Math.min(nestedPhaseFactor, maxNestedPhaseFactor());
+    const origin = [fieldColumns(source.W).origin % factor, fieldRowOrigin(source.H) % factor];
+    const ids = halfPhaseLayout === "manual" ? manualPhaseOrder(factor) : null;
+    const flips = free ? placement?.map(point => point[2] ?? 0) : undefined;
+    return {factor, origin, ids, flips};
+  }
+
+  function focusSampledHit(column, row, phase, factor, block) {
+    const index = phase[1] * factor + phase[0];
+    halfPhaseFocus = {column, row, index, block};
+    phaseFactor = factor;
+    phasePage.value = String(Math.floor(index / 64) + 1);
+    scrollToHalfPhases = true;
+    redraw();
   }
 
   function setFieldZoomMode(mode) {
@@ -5755,11 +5770,9 @@
     }
     if (scrollToHalfPhases) {
       scrollToHalfPhases = false;
-      const tile = factor === 2 || activeWaveBlock ? phaseTiles[halfPhaseFocus?.index] :
-        phaseTiles.find(candidate => candidate.dx === ((Math.floor(halfPhaseFocus?.column) % factor) + factor) % factor &&
-          candidate.dy === ((Math.floor(halfPhaseFocus?.row) % factor) + factor) % factor);
+      const tile = phaseTiles.find(item => item.dy * factor + item.dx === halfPhaseFocus?.index);
       requestAnimationFrame(() => {
-        if (!halfPhaseMode()) return;
+        if (!multiplePhaseView()) return;
         if (!tile) {
           halfPhaseLayoutPicker.scrollIntoView({block: "start", inline: "nearest"});
           return;
@@ -7748,7 +7761,20 @@
     const positions = manual && manualPhasePositions(factor);
     if (scrollToHalfPhases) {
       scrollToHalfPhases = false;
-      requestAnimationFrame(() => { if (fieldWave?.values && halfPhaseMode()) holder.scrollIntoView({block:"start"}); });
+      const focus = halfPhaseFocus;
+      requestAnimationFrame(() => {
+        if (!fieldWave?.values || !multiplePhaseView()) return;
+        const card = wavePhaseCards[focus?.block];
+        const target = free ? card?.freePanel : card?.canvases[focus?.index - first]?.figure;
+        (target ?? card?.section ?? holder).scrollIntoView({block:"center", inline:"nearest"});
+        if (free && card && focus) {
+          const block = items[focus.block].block;
+          const sample = withWaveBlock(block, fieldWave.pass, () => phaseSampleWindow(factor));
+          const x = Math.floor((sample.column - sample.left) / factor) + 0.5;
+          const y = Math.floor((sample.row - sample.top) / factor) + 0.5;
+          requestAnimationFrame(() => card.free?.showCell(focus.index, x, y));
+        }
+      });
     }
     if (wavePhaseCards.length !== items.length) {
       wavePhaseObserver?.disconnect();
@@ -7792,7 +7818,7 @@
           card.free = window.MayatnikRhombFreePhases.mount(card.freePanel, () => {
             const positions = card.free.capture();
             card.savedLayout = JSON.stringify(positions);
-            fieldWave.setFreePositions(index, positions); save();
+            fieldWave.setFreePositions(index, positions); save(); redraw();
           });
         }
         const positions = block.freePositions ?? null, key = JSON.stringify(positions);
@@ -11979,10 +12005,10 @@
     const animatrix = fieldWave?.captureReadyState();
     if (!animatrix) return null;
     const scene = {...captureShareScene(false), frame:animatrix.sourceFrame, lap:animatrix.sourceLap, animatrix};
-    const phases = halfPhaseMode() && (halfPhaseLayout === "free" || Math.max(2, samplePhaseFactor) === 2);
+    const phases = multiplePhaseView();
     return {generation:fieldWave.revision, pass:fieldWave.pass, blocks:fieldWave.blocks, scene, ready:true, computing:fieldWave.computing,
       phaseOrigins:phases ? fieldWave.blocks.map(block =>
-        [fieldColumns(block.source.W).origin & 1, fieldRowOrigin(block.source.H) & 1]) : undefined};
+        phaseSearchScope(block.source, true, block.freePositions)) : undefined};
   }
 
   async function restoreWaveSearchScene(hit) {
@@ -12260,9 +12286,7 @@
               Object.keys(source).some(key => !["frame", "lap", "freePositions"].includes(key)) ||
               !Number.isSafeInteger(source.frame) || source.frame < 0 || source.frame > maxFrame ||
               !Number.isSafeInteger(source.lap) || source.lap < 0 ||
-              (source.freePositions != null && (!Array.isArray(source.freePositions) || source.freePositions.length !== 4 ||
-                source.freePositions.some(point => !Array.isArray(point) || point.length !== 2 ||
-                  point.some(value => !Number.isSafeInteger(value)))))))) ||
+              (source.freePositions != null && !window.MayatnikRhombFreePhases?.validPositions(source.freePositions))))) ||
           (wave.controlSource !== undefined && wave.controlSource !== null &&
             (!Number.isSafeInteger(wave.controlSource) || wave.controlSource < 0 || wave.controlSource >= (wave.sources?.length ?? 1)))) {
         throw Error("В ссылке повреждены параметры Аниматрицы.");
@@ -15179,7 +15203,7 @@
     comparison.setAttribute("aria-label", "Четыре фазы 1/2 под основным полем");
     byId("romb-legacy-phase-help").hidden = true;
     byId("romb-half-phase-help").hidden = false;
-    freeHalfPhases = window.MayatnikRhombFreePhases?.mount(freePhasePanel, save);
+    freeHalfPhases = window.MayatnikRhombFreePhases?.mount(freePhasePanel, () => { save(); redraw(); });
     if (!freeHalfPhases) halfPhaseLayoutSelect.querySelector('[value="free"]').remove();
     mountSelectPicker(root, "#romb-half-phase-layout", halfPhaseLayoutSelect, "Вид фаз");
     mountSelectPicker(root, "#romb-free-phase-operation", freePhaseBlendSelect, "Наложение фаз");
@@ -16236,7 +16260,7 @@
     pauseWave() { fieldWave?.pause(); },
     showWaveJournal() { if (zen) leaveZen?.(); },
     goWave: restoreWaveSearchScene,
-    focusWave(index, cells, phase) {
+    focusWave(index, cells, phase, factor = 2) {
       fieldWave?.pause();
       const item = waveFieldLayout().items[index];
       if (!item || !cells.length) return;
@@ -16244,10 +16268,9 @@
       const placement = waveSourcePlacement(item) ?? item;
       const c = middle % source.W + .5 - fieldColumns(source.W).origin;
       const r = Math.floor(middle / source.W) + .5 - fieldRowOrigin(source.H);
-      if (phase && halfPhaseMode()) {
-        halfPhaseFocus = {column:c, row:r, index:phase[1] * 2 + phase[0]};
-        scrollToHalfPhases = true;
-        redraw(); return;
+      if (phase && multiplePhaseView()) {
+        focusSampledHit(c, r, phase, factor, index);
+        return;
       }
       const projectedColumn = options.square ? (c + r) * Math.SQRT1_2 : c;
       view.x = placement.left - placement.bounds.left + foldedWaveColumn(placement.part, projectedColumn);
@@ -16263,7 +16286,7 @@
     erasureWaveChanged: invalidateWavePaint,
     undoWaveErasures() { fieldWave?.rebuild(); },
     currentFrame: () => frame,
-    phaseOrigin: () => field && halfPhaseMode() && !fieldWave?.values ? halfPhaseOrigin() : null,
+    phaseOrigin: () => fieldWave?.values ? null : phaseSearchScope(field, false, halfPhaseLayout === "free" ? freeHalfPhases?.capture() : null),
     pause: stop,
     erasureModeChanged: configureCycle,
     clearErasureOrigin() { erasureOrigin = null; },
@@ -16298,15 +16321,13 @@
       redraw();
     },
     go(at, lap) { seek(at, lap); },
-    focus(cells, phase) {
+    focus(cells, phase, factor = 2) {
       stop();
       const middle = cells[Math.floor(cells.length / 2)];
       const c = middle % field.W + 0.5 - fieldColumns().origin;
       const r = Math.floor(middle / field.W) + 0.5 - fieldRowOrigin();
-      if (phase && halfPhaseMode()) {
-        halfPhaseFocus = {column: c, row: r, index: phase[1] * 2 + phase[0]};
-        scrollToHalfPhases = true;
-        redraw();
+      if (phase && multiplePhaseView()) {
+        focusSampledHit(c, r, phase, factor);
         return;
       }
       view.x = options.square ? (c + r) * Math.SQRT1_2 : c;

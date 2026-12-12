@@ -1,4 +1,4 @@
-/* Sequence search for the Rhomb Pendulum and Animatrix blocks, v0.028. */
+/* Sequence search for the Rhomb Pendulum and Animatrix blocks, v0.029. */
 (() => {
   "use strict";
 
@@ -22,7 +22,7 @@
     return parity;
   }
 
-  function search({width, height, values, settings, skip, includeUnmasked, onlyRow, phaseOrigin,
+  function search({width, height, values, settings, skip, phaseSkip, includeUnmasked, onlyRow, phaseOrigin,
                    visibleRows, seedParity, originalForParity}, progress) {
     const byBlock = Boolean(visibleRows) && settings.emptyMode === "block" && !values.includes(0);
     const byRow = Boolean(visibleRows) && settings.emptyMode === "row" && settings.mode === "row";
@@ -44,15 +44,15 @@
       positionMasks: [settings.mask01 ? "01" : null, settings.mask10 ? "10" : null].filter(Boolean)
     };
 
-    function scan({width: columns, height: rows, step = 1, left = 0, top = 0}, skip, onProgress) {
+    function scan({width: columns, height: rows, step = 1, left = 0, top = 0, flip = 0}, skip, onProgress) {
       const stride = Math.ceil(columns / 32);
       const bits = new Uint32Array(stride * rows), present = new Uint32Array(bits.length);
       for (let r = 0; r < rows; r++) {
-        const row = top + r * step, offset = row * width;
+        const row = top + ((flip & 2) ? rows - 1 - r : r) * step, offset = row * width;
         const allEmptyReadAsZero = byBlock || (byRow && !values.subarray(offset, offset + width).includes(0));
         const zeroParity = parity?.[row] ?? -1;
         for (let c = 0; c < columns; c++) {
-          const column = left + c * step;
+          const column = left + ((flip & 1) ? columns - 1 - c : c) * step;
           const bit = values[offset + column];
           if (bit < 0 && !allEmptyReadAsZero && (column & 1) !== zeroParity) continue;
           const at = r * stride + (c >>> 5), mask = 1 << (c & 31);
@@ -64,11 +64,16 @@
       for (const hit of result.found) {
         const cells = cellsOf(hit);
         if (step !== 1 || top) {
-          hit.cells = cells.map(cell => (top + Math.floor(cell / columns) * step) * width + left + cell % columns * step);
+          hit.cells = cells.map(cell => {
+            const r = Math.floor(cell / columns), c = cell % columns;
+            const y = top + ((flip & 2) ? rows - 1 - r : r) * step;
+            const x = left + ((flip & 1) ? columns - 1 - c : c) * step;
+            return y * width + x;
+          });
         }
         if (emptyAsZero) {
-          hit.r = top + hit.r * step;
-          hit.c = left + hit.c * step;
+          hit.r = top + ((flip & 2) ? rows - 1 - hit.r : hit.r) * step;
+          hit.c = left + ((flip & 1) ? columns - 1 - hit.c : hit.c) * step;
           hit.emptyAsZero = (hit.cells || cells).some(cell => values[cell] < 0);
         }
         // Every absent cell present in a hit was explicitly packed as zero.
@@ -83,17 +88,22 @@
       return result;
     }
     const found = [];
-    for (let index = 0; index < 4; index++) {
-      const dx = index % 2, dy = Math.floor(index / 2);
-      const left = dx ^ phaseOrigin[0];
-      const phaseRow = dy ^ phaseOrigin[1], top = firstRow + ((phaseRow - firstRow) & 1);
-      const columns = Math.ceil((width - left) / 2), rows = Math.ceil((endRow - top) / 2);
+    const {factor = 2, origin = phaseOrigin, ids, flips} = phaseOrigin;
+    const count = ids ? ids.length : factor * factor;
+    const mod = value => ((value % factor) + factor) % factor;
+    for (let index = 0; index < count; index++) {
+      const id = ids ? ids[index] : index;
+      const dx = id % factor, dy = Math.floor(id / factor);
+      const left = mod(dx + origin[0]), top = firstRow + mod(dy + origin[1] - firstRow);
+      const columns = Math.ceil((width - left) / factor), rows = Math.ceil((endRow - top) / factor);
       if (columns <= 0 || rows <= 0) continue;
-      const result = scan({width: columns, height: rows, step: 2, left, top}, skip, progress && (event => {
-        if (event.phase === "search") progress({...event, done: index + event.done / Math.max(1, event.total), total: 4});
+      const skippedRows = phaseSkip?.[id] ?? skip;
+      const result = scan({width:columns, height:rows, step:factor, left, top, flip:flips?.[id] ?? 0}, skippedRows, progress && (event => {
+        if (event.phase === "search") progress({...event, done:index + event.done / Math.max(1, event.total), total:count});
       }));
       for (const hit of result.found) {
         hit.phase = [dx, dy];
+        hit.phaseFactor = factor;
         found.push(hit);
       }
       if (onlyRow !== undefined && found.length) break;
@@ -200,7 +210,7 @@
     }
     // Keep modal widths independent of the collapsed 120px group.
     root.append(dialog, editor);
-    let settings = {...defaults}, owner = null, frame = -1, lap = 0, moving = false, phaseSearch = false;
+    let settings = {...defaults}, owner = null, frame = -1, lap = 0, moving = false, phaseSearch = false, phaseKey = "null";
     let worker = null, timer = 0, revision = 0, active = false, attempted = "", failure = "";
     let found = new Map(), hitsByFrame = new Map(), checked = new Set();
     let erasures = new Map();
@@ -225,8 +235,29 @@
     const hitKey = (index, block = 0) => many ? many.dataset + "/" + block + "/" + index : index;
     const eraseKey = (at, block = 0, dataset = many?.dataset) => dataset === undefined ? at : dataset + "/" + at + "/" + block;
 
+    function phaseCount(scope) {
+      return scope ? scope.ids?.length ?? (scope.factor ?? 2) ** 2 : 1;
+    }
+    function searchCapacity() {
+      const scopes = many ? many.phaseOrigins ?? many.blocks.map(() => null) : [host.phaseOrigin?.()];
+      return eraseRun ? rows().length * scopes.length : rowCount() * scopes.reduce((n, scope) => n + phaseCount(scope), 0);
+    }
+    function resultKey(hit, block = 0) {
+      const base = hitKey(hit.i, block);
+      return !eraseRun && hit.phase ? base + "/" + hit.phase.join(",") : base;
+    }
+    function phaseSkips(blockHits) {
+      const skip = {};
+      for (const hit of blockHits) {
+        if (!hit.phase) continue;
+        const id = hit.phase[1] * (hit.phaseFactor ?? 2) + hit.phase[0];
+        (skip[id] ??= []).push(hit.i);
+      }
+      return skip;
+    }
+
     function profile() {
-      return {settings,owner,frame,lap,moving,phaseSearch,found,hitsByFrame,checked,erasures,eraseRun,chosen,searchableCount};
+      return {settings,owner,frame,lap,moving,phaseSearch,phaseKey,found,hitsByFrame,checked,erasures,eraseRun,chosen,searchableCount};
     }
 
     function copyProfile(saved) {
@@ -238,7 +269,7 @@
     }
 
     function useProfile(saved) {
-      ({settings,owner,frame,lap,moving,phaseSearch,found,hitsByFrame,checked,erasures,eraseRun,chosen,searchableCount} = saved);
+      ({settings,owner,frame,lap,moving,phaseSearch,phaseKey,found,hitsByFrame,checked,erasures,eraseRun,chosen,searchableCount} = saved);
       matched.clear(); selected.clear(); focusPending = false;
       journalSource = null;
       resetJournal(rows()); list.replaceChildren();
@@ -248,7 +279,7 @@
 
     function emptyProfile() {
       return {settings:{...settings,rows:settings.rows?.slice() || null},owner:null,frame:-1,lap:0,moving:false,
-        phaseSearch:false,found:new Map(),hitsByFrame:new Map(),checked:new Set(),erasures:new Map(),eraseRun:null,
+        phaseSearch:false,phaseKey:"null",found:new Map(),hitsByFrame:new Map(),checked:new Set(),erasures:new Map(),eraseRun:null,
         chosen:null,searchableCount:rowCount()};
     }
 
@@ -306,7 +337,7 @@
           blocks:context.blocks.slice(),valueRefs:context.blocks.map(block=>block.source.val)};
         manyValues=new WeakMap(many.blocks.map((block,index)=>[block.source,many.valueRefs[index]]));
         owner = many.blocks[0].source; frame = context.pass; lap = 0; phaseSearch = Boolean(context.phaseOrigins?.some(Boolean));
-        searchableCount = (eraseRun ? rows().length : rowCount()) * many.blocks.length;
+        searchableCount = searchCapacity();
         if(changedPhases)restart(frame);
         refreshMarks();
       }
@@ -367,8 +398,11 @@
     function showStatus(state, atFrame = -1, percent = null, message = "") {
       if(scopeLabel) {
         scopeLabel.hidden=false;
-        const scope=many?(phaseSearch ? "Все " + many.blocks.length + " блоков · фазы 1/2. " :
-          "Все " + many.blocks.length + " полей целиком; масштаб — только вид. "):"";
+        const phase = many ? many.phaseOrigins?.[0] : host.phaseOrigin?.();
+        const factor = phase?.factor ?? 2;
+        const count = phase?.ids?.length ?? factor * factor;
+        const scope = (many ? "Блоков: " + many.blocks.length + ". " : "") + (phase ?
+          `Поиск 1/${factor} · фаз: ${count}. ` : many ? "Поиск по всему полю. " : "");
         const useEmptyMode = many && !eraseRun && (settings.emptyMode !== "row" || settings.mode === "row");
         setText(scopeLabel, scope + (useEmptyMode ? emptyModes[settings.emptyMode] : "0 и 1 подряд; пустоты пропускаются"));
       }
@@ -426,7 +460,7 @@
       invalidate();
       const sourceRows = rows();
       if (eraseRun) eraseRun = {through: from - 1, next: 0};
-      searchableCount = (eraseRun ? sourceRows.length : rowCount()) * (many?.blocks.length || 1);
+      searchableCount = searchCapacity();
       resetJournal(sourceRows);
       found.clear(); hitsByFrame.clear(); checked.clear();
       matched.clear(); selected.clear(); chosen = null; focusPending = false;
@@ -513,12 +547,13 @@
 
     function highlightSource() {
       highlight.replaceChildren();
+      const foundRows = new Set([...found.values()].filter(hit => !many || hit.dataset === many.dataset).map(hit => hit.i));
       let index = 0;
       for (const line of text.value.split("\n")) {
         const word = line.replace(/\s/g, "");
         const span = document.createElement("span");
         if (word) {
-          if ((many ? [...found.values()].some(hit=>hit.dataset===many.dataset && hit.i===index) : found.has(index)) && word === rows()[index]) span.className = "romb-sequence-found-source";
+          if (foundRows.has(index) && word === rows()[index]) span.className = "romb-sequence-found-source";
           index++;
         }
         span.textContent = line + "\n";
@@ -532,9 +567,9 @@
       row.className = "romb-sequence-hit";
       button.type = "button"; button.className = "gz-hx";
       button.setAttribute("aria-pressed", "false");
-      const phase = hit.phase ? "(" + hit.phase.join(",") + ")" : "";
-      const at = hit.wave ? "Блок " + (hit.block + 1) + " · исходник " + hit.sourceFrame + " · проход " + hit.frame :
-        "Кадр " + hit.frame + (hit.lap ? ", круг " + (hit.lap + 1) : "") + (phase ? " · Фаза " + phase : "");
+      const phase = hit.phase ? "#" + (hit.phase[1] * (hit.phaseFactor ?? 2) + hit.phase[0] + 1) + " (" + hit.phase.join(",") + "), 1/" + (hit.phaseFactor ?? 2) : "";
+      const at = (hit.wave ? "Блок " + (hit.block + 1) + " · исходник " + hit.sourceFrame + " · проход " + hit.frame :
+        "Кадр " + hit.frame + (hit.lap ? ", круг " + (hit.lap + 1) : "")) + (phase ? " · Фаза " + phase : "");
       const flags = hit.variantFlags ?? {};
       const mask = hit.positionMask ?? flags.positionMask;
       const methods = [flags.inverse && "Инверс", flags.reverse && "Реверс", flags.half && "Полуинверсия"].filter(Boolean);
@@ -589,7 +624,8 @@
         });
         const methodText = methods.join(" · ") || "Прямой";
         const maskText = [mask, flags.rowReverseMask && "Реверса"].filter(Boolean).join(" · ");
-        if (hit.wave) {
+        if (hit.wave || hit.phase) {
+          if (hit.phase) link.textContent = (hit.wave ? "Блок " + (hit.block + 1) + " · " : "") + hit.frame + " · " + phase;
           for (const [cell, value] of [[frameCell, link], [method, methodText], [maskCell, maskText || "—"]]) {
             const line = document.createElement("div");
             line.append(value);
@@ -611,12 +647,13 @@
       const hits = [];
       if (run) run.through = atFrame;
       for (const item of value.found) {
-        const earlier = found.get(item.i);
+        const key = resultKey(item);
+        const earlier = found.get(key);
         if (earlier && (!item.phase || earlier.frame !== atFrame || earlier.lap !== atLap)) continue;
         const hit = {...item, frame: atFrame, lap: atLap, width, height, erased: Boolean(run)};
         hits.push(hit);
         if (earlier) continue;
-        found.set(hit.i, hit);
+        found.set(key, hit);
         appendHit(hit);
         if (run) {
           discardErasuresAfter(atFrame);
@@ -642,9 +679,11 @@
         if(context)useMany(context,moving);
         return;
       }
-      const phases = Boolean(host.phaseOrigin?.());
-      if (phases !== phaseSearch) {
-        phaseSearch = phases;
+      const phases = host.phaseOrigin?.() ?? null;
+      const key = JSON.stringify(phases);
+      if (key !== phaseKey) {
+        phaseKey = key;
+        phaseSearch = !!phases;
         restart(atFrame);
       }
     }
@@ -719,8 +758,10 @@
         }
         if (run && onlyRow>=rows().length) { next(); return; }
         if (run && erasures.has(eraseKey(at,index,context.blockDatasets[index]))) { next(); return; }
-        const skip=run?[]:[...found.values()].filter(hit=>hit.dataset===context.dataset && hit.block===index).map(hit=>hit.i);
-        if (!run && skip.length>=rowCount()) { next(); return; }
+        const previous = run ? [] : [...found.values()].filter(hit => hit.dataset === context.dataset && hit.block === index);
+        const phaseScope = context.phaseOrigins?.[index];
+        const skip = phaseScope ? [] : previous.map(hit => hit.i);
+        if (!run && previous.length >= rowCount() * phaseCount(phaseScope)) { next(); return; }
         let payload;
         try {
           const firstRow = Math.min(source.H - 1, block.firstRow);
@@ -729,7 +770,7 @@
           const seedParity = seed && seedParities.get(seed);
           const originalForParity = seed && !seedParity ? seed.val.slice() : undefined;
           payload={width:source.W,height:source.H,values:source.val.slice(),settings:{...settings},skip,
-            includeUnmasked:draftTwo && settings.unmasked,onlyRow,phaseOrigin:context.phaseOrigins?.[index],
+            includeUnmasked:draftTwo && settings.unmasked,onlyRow,phaseOrigin:phaseScope, phaseSkip:phaseScope ? phaseSkips(previous) : undefined,
             visibleRows,seedParity,originalForParity};
         } catch(error) { fail(error.message || String(error)); return; }
         const receive=data=>{
@@ -746,7 +787,7 @@
           if(data.error) { fail(data.error); return; }
           if (data.result.computedParity) seedParities.set(block.seed, data.result.computedParity);
           for(const item of data.result.found) {
-            const itemKey=hitKey(item.i,index);
+            const itemKey=resultKey(item,index);
             const earlier=additions.get(itemKey)||found.get(itemKey);
             if(earlier && (!item.phase || earlier.generation!==context.generation || earlier.frame!==at))continue;
             const hit={...item,wave:true,block:index,dataset:context.dataset,blockDataset:context.blockDatasets[index],generation:context.generation,
@@ -815,8 +856,10 @@
       }
 
       try {
-        const payload = {width, height, values: val.slice(), settings, skip: [...found.keys()], includeUnmasked:draftTwo && settings.unmasked,
-          onlyRow:run?.next, phaseOrigin: host.phaseOrigin?.()};
+        const phaseOrigin = host.phaseOrigin?.();
+        const payload = {width, height, values: val.slice(), settings, skip: phaseOrigin || run ? [] : [...found.keys()],
+          phaseSkip:phaseOrigin && !run ? phaseSkips(found.values()) : undefined, includeUnmasked:draftTwo && settings.unmasked,
+          onlyRow:run?.next, phaseOrigin};
         if (workerUrl.protocol === "file:") {
           // Chromium blocks workers from file URLs. Classic scripts can still load beside the HTML.
           loadLocalScripts().then(() => {
@@ -834,7 +877,7 @@
     function queue() {
       if (!searching() || !owner) { showStatus("Выключен"); return; }
       if (active || timer) return;
-      if (!searchableCount) { showStatus("Нет строк", frame); return; }
+      if (!searchableCount) { showStatus(phaseSearch && rowCount() ? "Выберите фазы" : "Нет строк", frame); return; }
       if (foundCount() === searchableCount) return;
       if (moving && !waitsForFrames()) { showStatus("На паузе", frame); return; }
       const key = frameKey(frame, lap);
@@ -967,7 +1010,9 @@
         eraseRun = null;
         erasures.clear();
         if (!many) host.clearErasureOrigin();
-        phaseSearch = many ? Boolean(many.phaseOrigins?.some(Boolean)) : Boolean(host.phaseOrigin?.());
+        const phases = host.phaseOrigin?.() ?? null;
+        phaseKey = JSON.stringify(phases);
+        phaseSearch = !!phases;
         settings = {...defaults};
         if (saved && typeof saved === "object") {
           for (const key of Object.keys(defaults)) {
@@ -1002,7 +1047,7 @@
             if (chosen.erased || text === chosen.text) {
               markWaveCells(source,cells,chosen,true);
               focusPending=false;
-              host.focusWave?.(chosen.block,cells,chosen.phase);
+              host.focusWave?.(chosen.block,cells,chosen.phase,chosen.phaseFactor);
             }
           }
         }
@@ -1080,7 +1125,7 @@
         if (focusPending && !moving && chosen.frame === frame && chosen.lap === lap) {
           focusPending = false;
           refreshMarks();
-          host.focus(currentCells(chosen), chosen.phase);
+          host.focus(currentCells(chosen), chosen.phase, chosen.phaseFactor);
         }
         queue();
       },

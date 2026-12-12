@@ -1,4 +1,4 @@
-/* Free placement of the four half-scale Rhomb Pendulum phases, v0.003. */
+/* Free placement of the four half-scale Rhomb Pendulum phases, v0.004. */
 (() => {
   "use strict";
 
@@ -68,12 +68,20 @@
     return position.map((coordinate,axis) => Math.round(coordinate + shift[axis]));
   }
 
+  function validPositions(value) {
+    return Array.isArray(value) && value.length === 4 && value.every(point => Array.isArray(point) &&
+      (point.length === 2 || point.length === 3 && Number.isInteger(point[2]) && point[2] >= 0 && point[2] <= 3) &&
+      Number.isSafeInteger(point[0]) && Number.isSafeInteger(point[1]));
+  }
+
   function mount(root, change) {
     const viewport = root.querySelector(".romb-free-phase-scroll");
     const surface = viewport.firstElementChild;
     const canvas = surface.querySelector("canvas");
     const context = canvas.getContext("2d");
     const choices = [...root.querySelectorAll("[data-free-phase-choice]")];
+    const transforms = [...root.querySelectorAll("[data-phase-transform]")];
+    const orientation = [0,0,0,0]; // bit 0 mirrors columns, bit 1 mirrors rows.
     const coordinates = ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
     const handles = coordinates.map(label => {
       const handle = document.createElement("button");
@@ -92,6 +100,10 @@
 
     function select(index) {
       active = index;
+      for (const button of transforms) {
+        const mask = Number(button.dataset.phaseTransform);
+        button.setAttribute("aria-pressed", String((orientation[index] & mask) === mask));
+      }
       for (let i = 0; i < handles.length; i++) {
         const pressed = String(i === active);
         handles[i].setAttribute("aria-pressed", pressed);
@@ -99,6 +111,13 @@
       }
     }
     select(active);
+    for (const button of transforms) button.addEventListener("click", () => {
+      if (!positions || !snapshot) return;
+      orientation[active] ^= Number(button.dataset.phaseTransform);
+      select(active);
+      render();
+      change();
+    });
 
     function render() {
       if (root.hidden || !snapshot) return;
@@ -137,15 +156,17 @@
       cells.fill(0);
       for (let i = 0; i < tiles.length; i++) {
         const x = positions[i][0] * cellSize, y = positions[i][1] * cellSize;
-        const source = tiles[i];
+        const source = tiles[i], flipX = orientation[i] & 1, flipY = orientation[i] & 2;
         const left = Math.max(0, originX - x), top = Math.max(0, originY - y);
         const endX = Math.min(width * cellSize, originX + viewWidth - x);
         const endY = Math.min(height * cellSize, originY + viewHeight - y);
         for (let row = top; row < endY; row++) {
-          const src = Math.floor(row / cellSize) * width;
+          const sourceRow = Math.floor(row / cellSize);
+          const src = (flipY ? height - 1 - sourceRow : sourceRow) * width;
           const dst = (y + row - originY) * viewWidth + x - originX;
           for (let col = left; col < endX; col++) {
-            const sourceIndex = src + Math.floor(col / cellSize);
+            const sourceCol = Math.floor(col / cellSize);
+            const sourceIndex = src + (flipX ? width - 1 - sourceCol : sourceCol);
             const cell = source.freeCells[sourceIndex];
             if (!cell) continue;
             const at = dst + col;
@@ -177,6 +198,8 @@
       if (!positions || !snapshot) return;
       select(index);
       const [left, top] = positions[index];
+      if (orientation[index] & 1) x = snapshot.width - x;
+      if (orientation[index] & 2) y = snapshot.height - y;
       camera[0] = left + x - viewport.clientWidth * snapshot.ratio / (2 * snapshot.cellSize);
       camera[1] = top + y - viewport.clientHeight * snapshot.ratio / (2 * snapshot.cellSize);
       schedule();
@@ -213,7 +236,8 @@
         select(index);
         handle.focus({preventScroll: true});
         handle.setPointerCapture(event.pointerId);
-        const shapes = snapshot.tiles.map(tile => outline(tile.freeCells, snapshot.width, snapshot.height));
+        const shapes = snapshot.tiles.map((tile,i) => outline(tile.freeCells, snapshot.width, snapshot.height)
+          .map(([x,y]) => [orientation[i] & 1 ? snapshot.width - x : x, orientation[i] & 2 ? snapshot.height - y : y]));
         const targets = shapes.flatMap((shape,i) => i === index ? [] : [geometry(shape, positions[i])]);
         targets.push({axes:[0,0], edges:[], anchors:[]});
         drag = {pointer:event.pointerId, index, start:positions[index], x:event.clientX, y:event.clientY,
@@ -295,11 +319,12 @@
         render();
       },
       showCell, clear,
-      capture() { return positions?.map(point => [...point]) ?? null; },
+      capture() { return positions?.map((point,i) => orientation[i] ? [...point, orientation[i]] : [...point]) ?? null; },
       restore(value) {
-        const valid = Array.isArray(value) && value.length === handles.length &&
-          value.every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isSafeInteger));
-        positions = valid ? value.map(point => point.slice()) : null;
+        const valid = validPositions(value);
+        positions = valid ? value.map(point => point.slice(0,2)) : null;
+        orientation.forEach((_,i) => { orientation[i] = valid ? value[i][2] ?? 0 : 0; });
+        select(active);
         camera[0] = valid ? positions[active][0] - margin : 0;
         camera[1] = valid ? positions[active][1] - margin : 0;
         clear();
@@ -307,5 +332,5 @@
     };
   }
 
-  window.MayatnikRhombFreePhases = {mount};
+  window.MayatnikRhombFreePhases = {mount, validPositions};
 })();
