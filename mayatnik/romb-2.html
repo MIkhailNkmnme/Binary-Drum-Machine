@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.494</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.495</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -65,7 +65,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=6">
   <script defer src="mayatnik-rhomb-builder.js?v=9"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=494"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=495"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -669,6 +669,24 @@
       background:var(--romb-button-outline,var(--cyan));
     }
     .romb-draft-two .gz-pair.romb-parity > .romb-parity-swap:active::before { inset:2px; }
+    #romb-row-pin[hidden] { display:none!important; }
+    #romb-row-pin.romb-view-mode {
+      position:fixed; inset:auto; padding:0; margin:0; border:0; overflow:visible;
+      width:var(--pin-side,24px); height:var(--pin-side,24px); z-index:120;
+      color:var(--cyan); background:transparent; pointer-events:auto;
+    }
+    #romb-row-pin.romb-view-mode svg { stroke-width:2; }
+    #romb-row-pin.romb-view-mode:is(:hover,:focus-visible) { color:#ffe45e; }
+    #romb-row-pin.romb-view-mode[aria-pressed="true"] { color:#ffd471; }
+    #romb-row-pin[aria-pressed="true"] .romb-pin-head { fill:currentColor; }
+    #romb-row-pin[aria-disabled="true"] { color:var(--muted); cursor:default; }
+    #romb-row-previous[data-pin-open] { background:var(--cyan); }
+    #romb-row-previous[data-pinned] { background:#ffd471; color:#ffd471; }
+    @media(prefers-reduced-motion:no-preference) {
+      #romb-row-pin:not([hidden]) { transform-origin:left center; animation:romb-row-pin-open .12s ease-out; }
+      #romb-row-pin[data-left] { transform-origin:right center; }
+      @keyframes romb-row-pin-open { from {transform:scale(.2)} }
+    }
     .romb-exclusive-pair .gz-half:disabled { opacity: .55; }
     #romb-bounce-controls > .gz-half { appearance:none; border:0; border-radius:0; isolation:isolate; text-shadow:none; box-shadow:none; }
     #romb-bounce-controls > .gz-half::before {
@@ -3321,7 +3339,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=329">Инструкция</a>
+      <a href="romb-instruction.html?v=330">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3337,7 +3355,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.494</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.495</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -3939,8 +3957,14 @@
         <div class="gz-hx gz-pair gz-split romb-step-pair romb-gap-pair" role="group" aria-label="Заполнение скрытых строк">
           <button type="button" class="gz-half gz-h0" data-row-fill="down" aria-pressed="false" aria-controls="romb-field"
             title="Копировать каждую видимую строку в скрытую строку под ней" aria-label="Копировать строки вниз"><span class="gz-nm">Копия ↓</span></button>
-          <button type="button" class="gz-half gz-h1" data-row-fill="previous" aria-pressed="false" aria-controls="romb-field"
-            title="Брать скрытые строки с тех же мест предыдущего кадра" aria-label="Строки из предыдущего кадра"><span class="gz-nm">Пред.</span></button>
+          <button type="button" class="gz-half gz-h1" id="romb-row-previous" data-row-fill="previous" aria-pressed="false" aria-controls="romb-field romb-row-pin" aria-expanded="false"
+            title="Заполнить скрытые строки из предыдущего кадра. Ромб справа закрепляет эти строки." aria-label="Строки из предыдущего кадра"><span class="gz-nm">Пред.</span></button>
+          <button type="button" class="romb-view-mode" id="romb-row-pin" popover="manual" hidden aria-pressed="false" aria-controls="romb-field"
+            title="Закрепить строки предыдущего кадра" aria-label="Закрепить строки предыдущего кадра">
+            <svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/>
+              <path class="romb-pin-head" d="M16 14H28L26 22L29 25H15L18 22Z" stroke-linejoin="round"/><path d="M22 25V32"/>
+            </svg>
+          </button>
         </div>
         <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair romb-toggle-color-pair" id="romb-field-unfold-controls" role="group" aria-label="Впрямление текущего поля">
           <button type="button" class="gz-half gz-h0" id="romb-field-unfold" data-user-label aria-pressed="false" aria-controls="romb-field"

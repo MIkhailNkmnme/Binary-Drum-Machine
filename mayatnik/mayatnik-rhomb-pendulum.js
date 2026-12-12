@@ -263,6 +263,8 @@
   const rowColorsButton = byId("romb-row-colors");
   const rowVisibilityButtons = root.querySelectorAll("[data-romb-row-visibility]");
   const rowFillButtons = root.querySelectorAll("[data-row-fill]");
+  const previousRowsButton = byId("romb-row-previous");
+  const rowPinButton = byId("romb-row-pin");
   const boardVisibilityButtons = root.querySelectorAll("[data-board-visibility]");
   const boardSwapButton = byId("romb-board-swap");
   const boardPreviousButton = byId("romb-board-previous");
@@ -303,6 +305,7 @@
   let alternateRowColors = false, alternateFractalTiers = false, rowVisibility = "all";
   let packRows = false, rowLayout;
   let rowFill = "off", boardVisibility = "all", boardPrevious = false;
+  let pinnedRows = null, pendingRowPin = null;
   const fieldUnfold = {enabled:false, upward:false, mirrored:false, turned:false, xor:false};
   let hiddenCheckerBits = 0;
   const reflectedLowerButton = byId("romb-reflected-lower");
@@ -663,6 +666,7 @@
 
   function rebuildBuilder() {
     stop();
+    pinnedRows = pendingRowPin = null;
     field.val.fill(-1);
     checkpoints.clear();
     previousFrameBits = frameDifference = differenceAnchor = patternMarks = null;
@@ -1897,6 +1901,7 @@
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false} = {}) {
     phasePreviews?.clear();
+    pinnedRows = pendingRowPin = null;
     subframe = 0;
     pendingAnimatrix = null;
     fieldWave?.close();
@@ -2597,6 +2602,7 @@
       button.setAttribute("aria-disabled", String(selected));
     }
     for (const button of rowFillButtons) button.setAttribute("aria-pressed", String(rowFill === button.dataset.rowFill));
+    syncRowPin();
     boardPreviousButton?.setAttribute("aria-pressed", String(boardPrevious));
     for (const button of checkerButtons) {
       button.setAttribute("aria-pressed", String(Boolean(hiddenCheckerBits & (1 << button.dataset.rombHideChecker))));
@@ -3649,6 +3655,29 @@
       frameDifference.lap === (cycle?.lap ?? 0) ? frameDifference : null;
   }
 
+  function syncRowPin() {
+    if (!rowPinButton || !previousRowsButton) return;
+    const fixed = !!pinnedRows;
+    const label = fixed ? "Открепить строки кадра " + pinnedRows.at + " и снова брать предыдущий кадр"
+      : "Закрепить строки предыдущего кадра в пропусках";
+    rowPinButton.setAttribute("aria-pressed", String(fixed));
+    rowPinButton.setAttribute("aria-label", label);
+    rowPinButton.title = label;
+    previousRowsButton.toggleAttribute("data-pinned",fixed);
+    previousRowsButton.title = fixed ? "Закреплены строки кадра " + pinnedRows.at + ". Нажмите ромб справа, чтобы открепить."
+      : "Заполнить скрытые строки из предыдущего кадра. Ромб справа закрепляет эти строки.";
+  }
+
+  function pinPreviousRows(previous) {
+    pendingRowPin = null;
+    const {width,height,firstRow,endRow,bits,at} = previous;
+    // Retire this buffer from the live difference renderer before the next step reuses it.
+    if (previousFrameBits === bits) previousFrameBits = null;
+    pinnedRows = {width,height,firstRow,endRow,bits,at:at-1};
+    cachePinnedRows(pinnedRows);
+    syncRowPin();
+  }
+
   function advanceFrame() {
     patternMarks = null;
     const previous = field;
@@ -3693,6 +3722,7 @@
     if (previousBits) {
       frameDifference = {field, at:frame, lap:cycle?.lap ?? 0, bits:previousBits, width:previous.W, height:previous.H, firstRow, endRow,
         dx:(field.W - previous.W) / 2, dy:(field.H - previous.H) / 2};
+      if (pendingRowPin === frame && !privateRunDepth && rowFill === "previous") pinPreviousRows(frameDifference);
     }
   }
 
@@ -4119,6 +4149,7 @@
   }
 
   function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false, preserveWave = false) {
+    if (pendingRowPin !== target) pendingRowPin = null;
     if (!keepPlayback) phasePreviews?.clear();
     subframe = 0;
     if (!preserveWave) {
@@ -5495,23 +5526,27 @@
   }
 
   // Keep both frames intact. Resolve a screen cell back to a source only while painting.
+  function previousRowSource(data, unfold) {
+    if (!data) return null;
+    const {width:W, height:H, bits:val, firstRow, endRow} = data;
+    const source = {W,H,val,dx:(field.W-W)/2,dy:(field.H-H)/2};
+    if (unfold && endRow > firstRow) {
+      const block = {source, firstRow, endRow};
+      data.tops ??= firstColumnRows(block);
+      source.unfold = unfoldLayout(block, data.tops, endRow-firstRow, fieldUnfold.upward, fieldUnfold);
+    }
+    return source;
+  }
+
   function fieldSelection() {
     if ((boardVisibility === "all" && (rowFill === "off" || rowVisibility === "all")) ||
         !frame || privateRunDepth || field.phaseRaster || !canPackRows()) return null;
     const projection = paintScene.packed?.source === field ? paintScene.packed : null;
     const unfold = projection?.unfold;
     const {start, end, origin} = fieldColumns();
-    const previous = needsPreviousRows() ? recordedFrameDifference() : null;
-    let before, beforeUnfold;
-    if (previous) {
-      before = {W:previous.width, H:previous.height, val:previous.bits};
-      if (unfold && previous.endRow > previous.firstRow) {
-        const block = {source:before, firstRow:previous.firstRow, endRow:previous.endRow};
-        previous.tops ??= firstColumnRows(block);
-        beforeUnfold = unfoldLayout(block, previous.tops, block.endRow - block.firstRow, fieldUnfold.upward, fieldUnfold);
-      }
-    }
-    return {unfold, previous, before, beforeUnfold, rows:projection?.rows, origin,
+    const before = needsPreviousRows() ? previousRowSource(recordedFrameDifference(),unfold) : null;
+    const rowSource = rowFill === "previous" && pinnedRows ? previousRowSource(pinnedRows,unfold) : before;
+    return {unfold, before, rowSource, rows:projection?.rows, origin,
       start:unfold ? -origin : start, end:unfold ? field.W - origin : end,
       height:projection?.rows?.length ?? unfold?.sourceHeight ?? field.H,
       parity:renderedRowParity(unfold ? 0 : fieldRowOrigin()), rowZero:projection ? 0 : fieldRowOrigin(),
@@ -5523,24 +5558,25 @@
   function selectedFieldBit(s, line, column) {
     if (line < 0 || line >= s.height || column < s.start || column >= s.end) return -2;
     let row = s.rows ? s.rows[line] : line;
-    let old = false;
+    let source = field;
     if (s.parity >= 0 && (row & 1) !== s.parity) {
-      if (rowFill === "previous") old = true;
+      if (rowFill === "previous") source = s.rowSource;
       else if (rowFill === "down" && row > 0) row--;
       else return -2;
     }
     const displayed = column + s.origin;
     if (s.board >= 0 && ((line - s.rowZero + displayed) & 1) !== s.board) {
       if (!boardPrevious) return -2;
-      old = true;
+      // A pinned row also owns its intersections with the live checkerboard.
+      if (source === field) source = s.before;
       row = s.rows ? s.rows[line] : line;
     }
-    const source = old ? s.before : field;
     if (!source) return -2;
-    const dx = old ? s.previous.dx : 0, dy = old ? s.previous.dy : 0;
+    const old = source !== field;
+    const dx = old ? source.dx : 0, dy = old ? source.dy : 0;
     let col = sourceColumn(displayed, field.W) - dx, invert = false;
     if (s.unfold) {
-      const layout = old ? s.beforeUnfold : s.unfold;
+      const layout = old ? source.unfold : s.unfold;
       const x = displayed - dx;
       if (!layout || x < 0 || x >= source.W || row >= layout.sourceHeight) return -2;
       col = layout.reverseColumns ? source.W - 1 - x : x;
@@ -13509,6 +13545,43 @@
       jointPoints: jointPoints.map(point => ({...point})), spiral: {...spiral}, column, routeWrap, routeWrapY, routeReverse, routeBounce, routeInsideBounce, bounceContactSide, fieldAxisAOffset};
   }
 
+  // Keep the frozen bits in this tab only, separate from settings and shared URLs.
+  // Seven 2-bit cells per UTF-16 code unit stay outside the surrogate range.
+  function cachePinnedRows(pin) {
+    try {
+      const blocks = [];
+      const {bits,width,height,firstRow,endRow,at} = pin;
+      for (let i=0; i<bits.length;) {
+        const chunk = [];
+        while (i<bits.length && chunk.length<8192) {
+          let word = 0;
+          for (let j=0; j<14 && i<bits.length; j+=2) word |= (bits[i++]+1) << j;
+          chunk.push(word);
+        }
+        blocks.push(String.fromCharCode(...chunk));
+      }
+      sessionStorage.setItem(reloadKey+"_row_pin",blocks.join(""));
+      pin.reload = {width,height,firstRow,endRow,at};
+    } catch { /* A full or unavailable session store does not prevent live pinning. */ }
+  }
+
+  function restorePinnedRows(meta) {
+    if (!meta || rowFill !== "previous" || rowVisibility === "all") return;
+    try {
+      const packed = sessionStorage.getItem(reloadKey+"_row_pin");
+      const count = meta.width * meta.height;
+      if (!packed || !Number.isSafeInteger(count) || count<=0 || packed.length !== Math.ceil(count/7)) return;
+      const bits = new Int8Array(count);
+      for (let i=0, k=0; i<count; k++) {
+        const word=packed.charCodeAt(k);
+        for (let j=0; j<14 && i<count; j+=2) bits[i++] = ((word >> j) & 3) - 1;
+      }
+      pinnedRows = {...meta,bits,reload:meta};
+      syncRowPin();
+      redraw();
+    } catch { /* Fall back to the live previous frame. */ }
+  }
+
   function saveReloadScene() {
     try {
       const scene = captureShareScene();
@@ -13518,7 +13591,8 @@
         scene.scrollTop = pendingSharedView.scrollTop;
         scene.phase = pendingSharedView.phase;
       }
-      sessionStorage.setItem(reloadKey, JSON.stringify({url: location.href, scene}));
+      sessionStorage.setItem(reloadKey, JSON.stringify({url: location.href, scene, rowPin:pinnedRows?.reload}));
+      if (!pinnedRows?.reload) sessionStorage.removeItem(reloadKey+"_row_pin");
     } catch { /* Local preferences and the original link remain available. */ }
   }
 
@@ -13526,7 +13600,11 @@
     if (performance.getEntriesByType("navigation")[0]?.type !== "reload") return;
     try {
       const saved = JSON.parse(sessionStorage.getItem(reloadKey));
-      if (saved?.url === location.href) return validateSharedScene(saved.scene);
+      if (saved?.url === location.href) {
+        const scene = validateSharedScene(saved.scene);
+        if (scene) reloadRowPin = saved.rowPin;
+        return scene;
+      }
     } catch { /* Ignore an unavailable or incomplete snapshot. */ }
   }
 
@@ -17050,6 +17128,7 @@
   });
   function updateRowDisplay() {
     rowLayout = null;
+    if (rowFill !== "previous" || rowVisibility === "all") pinnedRows = pendingRowPin = null;
     if (needsPreviousRows() && !recordedFrameDifference() && frame > 0 && frame !== differenceAnchor &&
         (seekTarget == null || seekTarget === frame)) {
       // Replay through this frame so the first click also has the preceding bits.
@@ -17074,6 +17153,96 @@
     packRows = false;
     updateRowDisplay();
   });
+  if (draftTwo && mainTab && previousRowsButton && rowPinButton) {
+    const anchor = previousRowsButton, pin = rowPinButton;
+    let hideTimer, follow;
+    // The popover can extend outside both the clipped hexagon and a scrolling group.
+    const nativePopup = typeof pin.showPopover === "function";
+    if (!nativePopup) root.append(pin);
+    function closePin() {
+      clearTimeout(hideTimer);
+      cancelAnimationFrame(follow);
+      if (nativePopup && pin.matches(":popover-open")) pin.hidePopover();
+      pin.hidden = true;
+      anchor.removeAttribute("data-pin-open");
+      anchor.setAttribute("aria-expanded","false");
+    }
+    function positionPin() {
+      const box = anchor.getBoundingClientRect();
+      const panel = anchor.closest(".romb-group-panel")?.getBoundingClientRect();
+      const cy = box.top + box.height/2;
+      if (anchor.disabled || !box.width || !box.height || cy<0 || cy>innerHeight ||
+          (panel && (cy<panel.top || cy>panel.bottom)) || getComputedStyle(anchor).visibility==="hidden") {
+        closePin();
+        return;
+      }
+      const side = box.height, left = box.right + side > document.documentElement.clientWidth;
+      const edge = left ? anchor.parentElement.getBoundingClientRect().left : box.right;
+      // One pixel of overlap joins the left tip of the diamond to the outline.
+      const x = left ? edge-side+1 : edge-1;
+      if (pin.hasAttribute("data-left")!==left) pin.toggleAttribute("data-left",left);
+      if (pin.style.getPropertyValue("--pin-side")!==side+"px") pin.style.setProperty("--pin-side",side+"px");
+      if (pin.style.left!==x+"px") pin.style.left = x+"px";
+      if (pin.style.top!==box.top+"px") pin.style.top = box.top+"px";
+      const unavailable = !pinnedRows && (!frame || frame===differenceAnchor || seekTarget!=null || pendingRowPin!=null);
+      if (pin.getAttribute("aria-disabled")!==String(unavailable)) {
+        pin.setAttribute("aria-disabled",String(unavailable));
+        if (unavailable) pin.title = "Дождитесь кадра с доступным предыдущим шагом";
+        else syncRowPin();
+      }
+      follow = requestAnimationFrame(positionPin);
+    }
+    function openPin() {
+      clearTimeout(hideTimer);
+      if (anchor.disabled || !pin.hidden) return;
+      pin.hidden = false;
+      if (nativePopup) pin.showPopover();
+      anchor.setAttribute("data-pin-open","");
+      anchor.setAttribute("aria-expanded","true");
+      positionPin();
+    }
+    function leavePin(event) {
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(()=>{
+        if (!pin.matches(":hover,:focus-visible") && !anchor.matches(":hover,:focus-visible")) closePin();
+      },event.pointerType==="touch" ? 3200 : 230);
+    }
+    document.addEventListener("pointerdown",event=>{
+      if (!pin.hidden && !anchor.contains(event.target) && !pin.contains(event.target)) closePin();
+    },true);
+    for (const button of [anchor,pin]) {
+      button.addEventListener("pointerenter",openPin);
+      button.addEventListener("pointerleave",leavePin);
+      button.addEventListener("focus",openPin);
+      button.addEventListener("blur",leavePin);
+      button.addEventListener("keydown",event=>{
+        if (event.key==="Escape" && !pin.hidden) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (button===pin) anchor.focus({preventScroll:true});
+          closePin();
+        } else if (button===anchor && event.key==="ArrowRight") {
+          event.preventDefault();
+          openPin();
+          pin.focus({preventScroll:true});
+        }
+      });
+    }
+    pin.addEventListener("click",()=>{
+      if (anchor.disabled || pin.getAttribute("aria-disabled")==="true") return;
+      if (pinnedRows) {
+        pinnedRows = null;
+      } else {
+        if (!frame || frame===differenceAnchor || seekTarget!=null) return;
+        rowFill = "previous";
+        packRows = false;
+        const previous = recordedFrameDifference();
+        if (previous) pinPreviousRows(previous);
+        else pendingRowPin = frame;
+      }
+      updateRowDisplay();
+    });
+  }
   boardSwapButton?.addEventListener("click", () => {
     boardVisibility = boardVisibility === "even" ? "odd" : "even";
     updateRowDisplay();
@@ -17925,7 +18094,7 @@
     redraw();
   });
 
-  let sharedScene;
+  let sharedScene, reloadRowPin;
   if (assemblyFormat) {
     byId("romb-video-presets")?.remove();
     mountAssembly();
@@ -19794,6 +19963,7 @@
   mountTogglePointerState();
   updateSpeed();
   reset(referenceFrame ? undefined : sharedScene);
+  if (reloadRowPin && !referenceFrame) restorePinnedRows(reloadRowPin);
   if (mainTab && builder && !builder.active && !sharedScene && !referenceFrame && query.get("builder")==="1") {
     byId("romb-builder").click();
   }
