@@ -38,8 +38,8 @@
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=097"></script>
-  <script defer src="mayatnik-rhomb-zen-layout.js?v=098"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=098"></script>
+  <script defer src="mayatnik-rhomb-zen-layout.js?v=099"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
@@ -60,7 +60,7 @@
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=449"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=450"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -134,6 +134,11 @@
     .romb-draft-two .romb-controls.romb-tab-grid { column-gap:0; }
     .romb-draft-two :is(.romb-draft-controls,.romb-zen-grid) { --romb-placement-gap:0px; }
     .romb-draft-two :is(.romb-zen-grid,.romb-zen-top,.romb-zen-motion,.romb-zen-display) { gap:0; }
+    .romb-draft-two .romb-zen-grid {
+      --romb-zen-top:env(safe-area-inset-top,0px); --romb-zen-right:env(safe-area-inset-right,0px);
+      --romb-zen-bottom:env(safe-area-inset-bottom,0px); --romb-zen-left:env(safe-area-inset-left,0px);
+    }
+    .romb-draft-two :is(.romb-zen-motion,.romb-zen-display) { width:var(--gz-w); }
     .romb-draft-two #romb-board {
       position:relative; margin-block:0;
       --hub-theme-bg:#17202c; --hub-theme-bit:#d4efff; --hub-theme-active:#344d5c; --hub-theme-accent:#a0ffe9;
@@ -150,10 +155,10 @@
       display:none;
     }
     .romb-draft-controls {
-      position:fixed; inset:0; z-index:6; padding:8px; pointer-events:none;
+      position:fixed; inset:0; z-index:6; padding:0; pointer-events:none;
     }
     .romb-draft-name {
-      position:absolute; top:8px; left:8px; z-index:60;
+      position:absolute; top:0; left:0; z-index:60;
       width:var(--gz-w); height:var(--gz-h); margin:0;
       color:#c3eaf0; font:600 11px/1.05 Consolas,monospace;
     }
@@ -171,9 +176,8 @@
     .romb-draft-reload:focus-visible { outline:1px solid #c3eaf0; outline-offset:-1px; }
     .romb-draft-name small { color:#ffd166; font:10px/1.1 Consolas,monospace; }
     #rhomb-pendulum:not(.romb-zen) .romb-draft-controls > #romb-controls {
-      box-sizing:border-box; width:calc(100% - 84px); height:calc(100% - var(--gz-h) - 2px);
-      margin:calc(var(--gz-h) + 2px) 42px 0;
-      padding:2px; overflow:auto;
+      box-sizing:border-box; width:100%; height:100%; margin:0; padding:0;
+      justify-content:space-between; overflow:auto;
     }
     .romb-draft-controls > #romb-controls > [data-romb-group] { pointer-events:auto; }
     .romb-draft-controls .romb-draft-positioned {
@@ -1006,6 +1010,27 @@
     #romb-wave-labels > span {
       position:absolute; box-sizing:border-box; padding:2px 4px; background:#0e1116e8;
     }
+    #romb-wave-field-editor {
+      --c:#78a8ec; --line:#465460;
+      position:fixed; left:max(48px,env(safe-area-inset-left,0px)); bottom:max(42px,env(safe-area-inset-bottom,0px));
+      z-index:10; display:flex; flex-direction:column-reverse; align-items:flex-start; gap:2px;
+      max-width:calc(100vw - 100px); pointer-events:auto;
+    }
+    #romb-wave-field-editor[hidden], #romb-wave-field-editor [hidden] { display:none!important; }
+    #romb-wave-field-editor .gz-hx { justify-content:center; padding-inline:5px; }
+    #romb-wave-field-editor > button { width:40px; font-size:16px; }
+    #romb-wave-field-editor button:not([aria-pressed="true"]) { --romb-button-outline:var(--line); }
+    #romb-wave-field-editor button:not([aria-pressed="true"]):focus-visible { --romb-button-outline:#a0afbc; }
+    #romb-wave-field-editor :is([data-wave-field-selection],[data-wave-field-directions]) {
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px;
+    }
+    #romb-wave-field-editor [data-wave-field-selection] {
+      box-sizing:border-box; width:min(214px,100%); padding:4px; color:var(--text);
+      background:#101923; border:1px solid var(--line);
+    }
+    #romb-wave-field-editor :is(output,[data-wave-field-directions]) { grid-column:1/-1; }
+    #romb-wave-field-editor output { padding:2px 4px; font-size:11px; }
+    #romb-wave-field-editor [data-wave-field-remove] { color:#ff9c9c; }
     #romb-field-stage::before, #romb-field-stage::after {
       content: ""; position: absolute; inset-block: 0; z-index: 1; pointer-events: none;
       width: calc((100% - var(--romb-center-width)) / 2); background: #0005; opacity: 0;
@@ -1639,11 +1664,11 @@
     }
     :is(.romb-zen-grid, .romb-draft-controls)[data-dragging]::before {
       content: ""; position: absolute;
-      inset: var(--romb-zen-top, 8px) var(--romb-zen-right, 8px) var(--romb-zen-bottom, 8px) var(--romb-zen-left, 8px);
+      inset:var(--romb-zen-top,0px) var(--romb-zen-right,0px) var(--romb-zen-bottom,0px) var(--romb-zen-left,0px);
       background-image: linear-gradient(to right, #73deec4d 1px, transparent 1px),
                         linear-gradient(to bottom, #73deec4d 1px, transparent 1px);
-      background-size:calc(var(--gz-w) + var(--romb-placement-gap, 2px))
-        calc(var(--gz-h) + var(--romb-placement-gap, 2px));
+      background-size:var(--romb-drop-column,calc(var(--gz-w) + var(--romb-placement-gap,2px)))
+        var(--romb-drop-row,calc(var(--gz-h) + var(--romb-placement-gap,2px)));
       pointer-events: none;
     }
     .romb-zen-drop-cell { display: none; }
@@ -1879,6 +1904,12 @@
     .romb-draft-two #romb-hub-brand-anchor .romb-brand-label:enabled:active::after,
     #rhomb-pendulum[data-romb-step="back"] .romb-brand-label[data-direction="back"]::after,
     #rhomb-pendulum[data-romb-step="forward"] .romb-brand-label[data-direction="forward"]::after { opacity:1; }
+    #rhomb-pendulum[data-romb-frame-hover="back"] .romb-brand-label[data-direction="back"]:enabled::after,
+    #rhomb-pendulum[data-romb-frame-hover="forward"] .romb-brand-label[data-direction="forward"]:enabled::after {
+      opacity:1;
+      clip-path:polygon(evenodd,0 50%,100% 0,100% 23%,46% 50%,100% 77%,100% 100%,0 50%,
+        15% 50%,89% 13%,89% 19%,30% 50%,89% 81%,89% 87%,15% 50%);
+    }
     #romb-hub-brand-left {
       position: absolute; right: 18px; top: 0; height: 36px;
       display: flex; align-items: center; gap: 2px; width: max-content;
@@ -1954,14 +1985,14 @@
     #rhomb-pendulum.romb-draft-mobile:not(.romb-zen) > .romb-draft-controls[data-romb-draft-flow] {
       position:relative; inset:auto; z-index:2; grid-column:1 / -1;
       display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px 8px;
-      padding:max(8px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right))
-        8px max(28px,env(safe-area-inset-left));
+      padding:max(8px,env(safe-area-inset-top)) env(safe-area-inset-right,0px)
+        0 env(safe-area-inset-left,0px);
       background:#101923; pointer-events:auto;
     }
     .romb-draft-controls[data-romb-draft-flow] > .romb-draft-name { position:static; width:max-content; }
     #rhomb-pendulum.romb-draft-mobile:not(.romb-zen) .romb-draft-controls > #romb-controls {
-      grid-column:1 / -1; justify-content:center; width:100%; height:auto; min-width:0;
-      margin:0; padding:2px 0; overflow:visible;
+      grid-column:1 / -1; justify-content:space-between; width:100%; height:auto; min-width:0;
+      margin:0; padding:0; overflow:visible;
     }
     .romb-draft-mobile {
       --romb-touch-drag:pinch-zoom;
@@ -2847,7 +2878,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=288">Инструкция</a>
+      <a href="romb-instruction.html?v=289">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -4195,6 +4226,23 @@
         <canvas id="romb-field" tabindex="0" role="img" aria-label="Битовое поле ромбового Маятника" aria-describedby="romb-frame romb-zoom-help"></canvas>
         <canvas id="romb-vertex-overlay" aria-hidden="true" hidden></canvas>
         <div id="romb-wave-labels" hidden></div>
+        <div id="romb-wave-field-editor" class="romb-wave-controls" role="group" aria-label="Редактирование развёрток на поле" hidden>
+          <button type="button" class="gz-hx" data-wave-field-add aria-label="Добавить развёртку с параметрами выделенной"
+            title="Добавить развёртку с параметрами выделенной"><span class="gz-nm" aria-hidden="true">+</span></button>
+          <div data-wave-field-selection hidden>
+            <output aria-live="polite" data-user-label></output>
+            <div data-wave-field-directions role="group" aria-label="Направление выделенной копии">
+              <button type="button" class="gz-hx" data-wave-field-direction="up" aria-pressed="false" data-user-label><span class="gz-nm">Верх</span></button>
+              <button type="button" class="gz-hx" data-wave-field-direction="down" aria-pressed="false" data-user-label><span class="gz-nm">Низ</span></button>
+            </div>
+            <button type="button" class="gz-hx" data-wave-field-effect="mirrored" aria-pressed="false" title="Отразить выделенную развёртку"><span class="gz-nm">Зеркало</span></button>
+            <button type="button" class="gz-hx" data-wave-field-effect="turned" aria-pressed="false" title="Повернуть выделенную развёртку"><span class="gz-nm">180°</span></button>
+            <button type="button" class="gz-hx" data-wave-field-effect="xor" aria-pressed="false" title="XOR выделенной развёртки с оригиналом"><span class="gz-nm">XOR</span></button>
+            <button type="button" class="gz-hx" data-wave-field-swap aria-pressed="false" title="Выделить вторую развёртку и поменять их местами"><span class="gz-nm">Обмен</span></button>
+            <button type="button" class="gz-hx" data-wave-field-remove aria-keyshortcuts="Delete" aria-label="Удалить выделенную развёртку"
+              title="Удалить выделенную развёртку"><span class="gz-nm" aria-hidden="true">×</span></button>
+          </div>
+        </div>
         <svg id="romb-field-axis" aria-hidden="true" hidden>
           <path/><path class="romb-axis-inside"/><path/><path class="romb-axis-inside"/>
         </svg>

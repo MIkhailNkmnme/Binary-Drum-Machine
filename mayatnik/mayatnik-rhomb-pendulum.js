@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.294 */
+/* Ромбовый Маятник v0.295 */
 (() => {
   "use strict";
 
@@ -569,10 +569,13 @@
   const waveUnfoldPlacesAllowed = ["top", "right", "bottom", "left"];
   const waveColumnTops = new WeakMap();
   const waveLabels = draftTwo ? byId("romb-wave-labels") : null;
+  const waveEditor = draftTwo ? byId("romb-wave-field-editor") : null;
   let showWaveUnfold = true, showWaveUnfoldUp = false, showWaveOriginal = true;
   let waveUnfoldCopies = null;
   let waveUnfoldPlaces = [...waveUnfoldPresets.vertical];
   let waveUnfoldEffects = waveUnfoldPlaces.map(() => ({mirrored:false, turned:false, xor:false}));
+  let extraWaveUnfolds = [], waveUnfoldOrder = [];
+  let selectedWaveUnfold = null, waveSwapPending = false, waveUnfoldViewport = null, revealWaveUnfold = false;
   let wavePartScratch;
   let privateRunDepth = 0;
   let waveCompositionCanvas;
@@ -1033,11 +1036,19 @@
     waveUnfoldPlaces = Array.isArray(places) && places.length === 2 && places[0] !== places[1] &&
       places.every(place => waveUnfoldPlacesAllowed.includes(place))
       ? [...places] : [...waveUnfoldPresets[saved.waveUnfoldLayout === "sides" ? "sides" : "vertical"]];
-    waveUnfoldEffects = waveUnfoldPlaces.map((_, index) => {
-      const effect = saved.waveUnfoldEffects?.[index];
-      return {mirrored:effect?.mirrored === true, turned:effect?.turned === true, xor:effect?.xor === true};
-    });
+    waveUnfoldEffects = waveUnfoldPlaces.map((_, index) => waveUnfoldEffectSettings(saved.waveUnfoldEffects?.[index]));
+    const extras = new Map();
+    for (const item of Array.isArray(saved.extraWaveUnfolds) ? saved.extraWaveUnfolds : []) {
+      if (!Number.isSafeInteger(item?.id) || item.id < 1 || !["up", "down"].includes(item.direction)) continue;
+      extras.set(item.id, {id:item.id, direction:item.direction, ...waveUnfoldEffectSettings(item)});
+    }
+    extraWaveUnfolds = waveUnfoldCopies ? [] : [...extras.values()];
+    waveUnfoldOrder = Array.isArray(saved.waveUnfoldOrder)
+      ? [...new Set(saved.waveUnfoldOrder.filter(key => key === "up" || key === "down" || extras.has(key)))] : [];
+    selectedWaveUnfold = waveUnfoldViewport = null;
+    waveSwapPending = revealWaveUnfold = false;
     syncWaveUnfoldButtons();
+    syncWaveFieldEditor();
     zoomMode = saved.fixedExactZoom === true ? "locked" : saved.plainReducedZoom === true && !separateHalfPhases ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
     phaseFullSize = saved.phaseFullSize === true;
     nestedPhaseFactor = Number.isSafeInteger(saved.nestedPhaseFactor) && saved.nestedPhaseFactor >= 2 &&
@@ -1132,6 +1143,7 @@
       ...(bookControls ? {rhombBook:{enabled:bookEnabled, offset:bookOffset, settings:bookControls.capture()}} : {}),
       ...(draftTwo ? {showWaveUnfold, waveUnfoldUp:showWaveUnfoldUp, showWaveOriginal, waveUnfoldCopies,
         waveUnfoldLayout:currentWaveUnfoldLayout(), waveUnfoldPlaces:[...waveUnfoldPlaces],
+        extraWaveUnfolds:extraWaveUnfolds.map(item => ({...item})), waveUnfoldOrder:[...waveUnfoldOrder],
         waveUnfoldEffects:waveUnfoldEffects.map(effect => ({...effect}))} : {}),
       showOverview, showStatistics, showFieldAxisA, showBitDigits, showBitCenters, showBitGrid, showBitContours, showCellContours, showContourFill, showRhombCopies,
       gifFullCycle, gifRange: [...gifRange], videoGuides:[...videoGuides], gifCrop: view.gifCrop, coinGifCrop: coinView.gifCrop, ...options,
@@ -6988,8 +7000,55 @@
       waveUnfoldPresets[layout].every((place, index) => waveUnfoldPlaces[index] === place)) ?? "custom";
   }
 
+  function waveUnfoldEffectSettings(effect) {
+    return {mirrored:effect?.mirrored === true, turned:effect?.turned === true, xor:effect?.xor === true};
+  }
+
+  function waveUnfoldSettings() {
+    if (waveUnfoldCopies) {
+      const settings = {direction:waveUnfoldCopies, ...waveUnfoldEffects[waveUnfoldCopies === "up" ? 1 : 0]};
+      return new Map([1, 2, 3, 4].map(id => [id, settings]));
+    }
+    const settings = new Map();
+    if (showWaveUnfold) settings.set("down", {direction:"down", ...waveUnfoldEffects[0]});
+    if (showWaveUnfoldUp) settings.set("up", {direction:"up", ...waveUnfoldEffects[1]});
+    for (const piece of extraWaveUnfolds) settings.set(piece.id, piece);
+    return settings;
+  }
+
+  function orderedWaveUnfolds(settings) {
+    const order = new Set(waveUnfoldCopies ? [] : waveUnfoldOrder.filter(key => settings.has(key)));
+    for (const key of settings.keys()) order.add(key);
+    return [...order];
+  }
+
+  function syncWaveFieldEditor() {
+    if (!waveEditor) return;
+    const settings = waveUnfoldSettings();
+    const selected = settings.get(selectedWaveUnfold?.key);
+    const panel = waveEditor.querySelector("[data-wave-field-selection]");
+    panel.hidden = !selected;
+    if (!selected) return;
+    const caption = typeof selectedWaveUnfold.key === "number"
+      ? `Копия ${selectedWaveUnfold.key}` : selected.direction === "up" ? "Верхняя развёртка" : "Нижняя развёртка";
+    const label = panel.querySelector("output");
+    const text = waveSwapPending ? "Выберите вторую развёртку" : caption;
+    if (label.textContent !== text) label.textContent = text;
+    panel.querySelector("[data-wave-field-directions]").hidden = typeof selectedWaveUnfold.key !== "number";
+    for (const button of panel.querySelectorAll("[data-wave-field-direction]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.waveFieldDirection === selected.direction));
+    }
+    for (const button of panel.querySelectorAll("[data-wave-field-effect]")) {
+      button.setAttribute("aria-pressed", String(selected[button.dataset.waveFieldEffect]));
+    }
+    const swap = panel.querySelector("[data-wave-field-swap]");
+    swap.disabled = settings.size < 2;
+    swap.setAttribute("aria-pressed", String(waveSwapPending));
+  }
+
   function waveUnfoldsSideways() {
-    return Boolean(waveUnfoldCopies) || (showWaveUnfold && ["left", "right"].includes(waveUnfoldPlaces[0])) ||
+    return Boolean(waveUnfoldCopies) || extraWaveUnfolds.length > 1 ||
+      (showWaveUnfold && ["left", "right"].includes(waveUnfoldPlaces[0])) ||
       (showWaveUnfoldUp && ["left", "right"].includes(waveUnfoldPlaces[1]));
   }
 
@@ -7040,13 +7099,13 @@
         if (combineMode.value !== 'off') parts.push(part('coin', coinBounds()));
       }
       const assemblyGap = 8;
-      const makeUnfold = (index, bottom) => part('unfold',
+      const makeUnfold = (unfoldKey, settings, bottom) => part('unfold',
         {left:-columnOrigin, top:0, right:W - columnOrigin, bottom},
-        {upward:index === 1, effects:waveUnfoldEffects[index]});
+        {upward:settings.direction === "up", effects:settings, unfoldKey});
+      const unfoldSettings = waveUnfoldSettings();
       if (waveUnfoldCopies) {
-        const index = waveUnfoldCopies === "up" ? 1 : 0;
         const {unfoldHeight} = wavePartBitSizes(block, pass);
-        const tile = makeUnfold(index, Math.max(1, unfoldHeight));
+        const tile = makeUnfold(1, unfoldSettings.get(1), Math.max(1, unfoldHeight));
         const width = Math.max(tile.width * 2, ...parts.map(item => item.width));
         let top = 0;
         for (const item of parts) {
@@ -7056,19 +7115,26 @@
         }
         const left = Math.floor((width - tile.width * 2) / 2);
         for (let copy = 0; copy < 4; copy++) {
-          parts.push({...tile, left:left + (copy % 2) * tile.width,
+          parts.push({...tile, unfoldKey:copy + 1, left:left + (copy % 2) * tile.width,
             top:top + Math.floor(copy / 2) * tile.height, clipSideways:true});
         }
         return {parts, bounds:{left:0, top:0, right:width, bottom:top + 2 * tile.height}};
       }
 
-      const unfolds = {};
-      if (block.firstRow < block.endRow) {
-        if (showWaveUnfold) unfolds[waveUnfoldPlaces[0]] = makeUnfold(0, last - first);
-        if (showWaveUnfoldUp) unfolds[waveUnfoldPlaces[1]] = makeUnfold(1, block.endRow - block.firstRow);
-      }
+      const unfolds = {}, extras = [];
+      const order = orderedWaveUnfolds(unfoldSettings);
+      [...unfoldSettings.keys()].forEach((slot, index) => {
+        const key = order[index], settings = unfoldSettings.get(key);
+        if (typeof slot === "number") {
+          const {unfoldHeight} = wavePartBitSizes(block, pass);
+          extras.push(makeUnfold(key, settings, Math.max(1, unfoldHeight)));
+        } else if (block.firstRow < block.endRow) {
+          const height = settings.direction === "up" ? block.endRow - block.firstRow : last - first;
+          unfolds[waveUnfoldPlaces[slot === "up" ? 1 : 0]] = makeUnfold(key, settings, height);
+        }
+      });
       const {top:above, bottom:below, left, right} = unfolds;
-      if (!above && !below && !left && !right && parts.length <= 1) {
+      if (!above && !below && !left && !right && !extras.length && parts.length <= 1) {
         if (!parts.length) return {parts, bounds:source.bounds};
         parts[0].left = parts[0].bounds.left; parts[0].top = parts[0].bounds.top;
         return {parts, bounds:parts[0].bounds};
@@ -7104,10 +7170,26 @@
         right.top = Math.floor((coreHeight - right.height) / 2);
         parts.push(right);
       }
-      const top = Math.min(...parts.map(item => item.top));
-      const bottom = Math.max(...parts.map(item => item.top + item.height));
-      for (const item of parts) item.top -= top;
-      return {parts, bounds:{left:0, top:0, right:inset + width + (right?.width ?? 0), bottom:bottom - top}};
+      const top = parts.length ? Math.min(...parts.map(item => item.top)) : 0;
+      const bottom = parts.length ? Math.max(...parts.map(item => item.top + item.height)) - top : 0;
+      const coreWidth = inset + width + (right?.width ?? 0);
+      const columns = Math.min(2, extras.length);
+      const extraWidth = columns * (extras[0]?.width ?? 0);
+      const totalWidth = Math.max(coreWidth, extraWidth), centerCore = Math.floor((totalWidth - coreWidth) / 2);
+      for (const item of parts) {
+        item.left += centerCore;
+        item.top -= top;
+      }
+      const extraHeight = extras[0]?.height ?? 0, centerExtras = Math.floor((totalWidth - extraWidth) / 2);
+      extras.forEach((item, index) => {
+        const column = index % columns, row = Math.floor(index / columns);
+        item.left = centerExtras + column * item.width;
+        item.top = bottom + row * extraHeight;
+        item.clipSideways = true;
+        parts.push(item);
+      });
+      return {parts, bounds:{left:0, top:0, right:totalWidth,
+        bottom:bottom + (columns ? Math.ceil(extras.length / columns) * extraHeight : 0)}};
     });
   }
 
@@ -7499,6 +7581,35 @@
     return selectedAssembly === "four" ? showFourFrames : showVertexOutline;
   }
 
+  function waveUnfoldScreenBox(item, part, camera) {
+    const {x, y, scale} = camera;
+    return {x:x + (item.left - item.bounds.left + part.left) * scale,
+      y:y + (item.top - item.bounds.top + part.top) * scale,
+      width:part.width * scale, height:part.height * scale};
+  }
+
+  function paintWaveFieldEditor(items, camera, rect) {
+    if (!waveEditor) return;
+    waveEditor.hidden = view.gifCrop.enabled || rect.bottom <= 0 || rect.top >= innerHeight;
+    waveUnfoldViewport = waveEditor.hidden ? null : {items, camera};
+    const item = items[selectedWaveUnfold?.block], part = item?.parts.find(piece => piece.unfoldKey === selectedWaveUnfold?.key);
+    if (!part || waveEditor.hidden) return;
+    const box = waveUnfoldScreenBox(item, part, camera);
+    if (revealWaveUnfold) {
+      revealWaveUnfold = false;
+      const top = rect.top + box.y * rect.height / camera.height;
+      if (!zen && (top < 40 || top > innerHeight - 96)) {
+        window.scrollBy({top:top - 48, behavior:"instant"});
+      }
+    }
+    context.save();
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.lineWidth = 2 * (devicePixelRatio || 1);
+    context.strokeStyle = waveSwapPending ? "#ffd166" : "#9bc9ff";
+    context.strokeRect(box.x, box.y, box.width, box.height);
+    context.restore();
+  }
+
   function paintWaveLabels(items, {x, y, scale, width, height}, rect) {
     if (!waveLabels) return;
     const stage = fieldStage.getBoundingClientRect();
@@ -7746,6 +7857,7 @@
       const camera = {x, y, scale, width:w, height:h};
       paintWaveVertexLayers(context, camera, ratio, items);
       paintWaveLabels(items, camera, rect);
+      paintWaveFieldEditor(items, camera, rect);
       view.raster = {x, y, scale};
       updateZoomReadout(scale);
       framePrefix.textContent = "Аниматрица · проход " + formatter.format(fieldWave.pass) + " · ";
@@ -16474,6 +16586,23 @@
       marker.id = "romb-brand-frame-marker";
       marker.setAttribute("aria-hidden", "true");
       brandAnchor.append(marker);
+      if (draftTwo) {
+        const clearFrameHover = () => { delete root.dataset.rombFrameHover; };
+        brandAnchor.addEventListener("pointermove", event => {
+          const track = frameSlider.getBoundingClientRect();
+          if (event.pointerType === "touch" || event.buttons || event.clientX < track.left ||
+              event.clientX > track.right || event.clientY < track.top || event.clientY > track.bottom) {
+            clearFrameHover();
+            return;
+          }
+          const handle = marker.getBoundingClientRect(), delta = event.clientX - (handle.left + handle.width / 2);
+          if (Math.abs(delta) < 1) clearFrameHover();
+          else root.dataset.rombFrameHover = delta < 0 ? "back" : "forward";
+        }, {passive:true});
+        for (const type of ["pointerleave", "pointercancel", "pointerdown"]) {
+          brandAnchor.addEventListener(type, clearFrameHover);
+        }
+      }
       const actualMarker = document.createElement("span");
       actualMarker.id = "romb-brand-actual-frame-marker";
       actualMarker.setAttribute("aria-hidden", "true");
@@ -16972,6 +17101,7 @@
       if (!waveUnfoldsSideways()) wavePartScratch = null;
       if (layoutChanged && view.scale === null && fieldWave?.values) updateViewBounds();
       syncWaveUnfoldButtons();
+      syncWaveFieldEditor();
       save();
       redraw();
     }
@@ -17011,6 +17141,122 @@
         });
       }
     });
+    if (waveEditor) {
+      const add = waveEditor.querySelector("[data-wave-field-add]");
+      const swap = waveEditor.querySelector("[data-wave-field-swap]");
+      const remove = waveEditor.querySelector("[data-wave-field-remove]");
+      let press;
+
+      function editLegacyCopies() {
+        if (!waveUnfoldCopies) return;
+        extraWaveUnfolds = [...waveUnfoldSettings()].map(([id, settings]) => ({id, ...settings}));
+        showWaveUnfold = showWaveUnfoldUp = false;
+        waveUnfoldCopies = null;
+        waveUnfoldOrder = [];
+      }
+
+      add.addEventListener("click", () => {
+        const settings = waveUnfoldSettings();
+        const template = settings.get(selectedWaveUnfold?.key) ?? settings.values().next().value ??
+          {direction:"down", ...waveUnfoldEffects[0]};
+        editLegacyCopies();
+        const ids = new Set(extraWaveUnfolds.map(item => item.id));
+        let id = 1;
+        while (ids.has(id)) id++;
+        extraWaveUnfolds.push({...template, id});
+        selectedWaveUnfold = {key:id, block:selectedWaveUnfold?.block ?? fieldWave?.sourceControl ?? 0};
+        waveSwapPending = false;
+        revealWaveUnfold = true;
+        updateWaveUnfold();
+      });
+
+      swap.addEventListener("click", () => {
+        waveSwapPending = !waveSwapPending;
+        syncWaveFieldEditor();
+        redraw();
+      });
+
+      function deleteSelectedUnfold() {
+        const key = selectedWaveUnfold?.key;
+        if (!waveUnfoldSettings().has(key)) return;
+        editLegacyCopies();
+        if (key === "up") showWaveUnfoldUp = false;
+        else if (key === "down") showWaveUnfold = false;
+        else extraWaveUnfolds = extraWaveUnfolds.filter(item => item.id !== key);
+        waveUnfoldOrder = waveUnfoldOrder.filter(item => item !== key);
+        selectedWaveUnfold = null;
+        waveSwapPending = revealWaveUnfold = false;
+        if (waveEditor.contains(document.activeElement)) add.focus({preventScroll:true});
+        updateWaveUnfold();
+      }
+
+      remove.addEventListener("click", deleteSelectedUnfold);
+      for (const button of waveEditor.querySelectorAll("[data-wave-field-direction], [data-wave-field-effect]")) {
+        button.addEventListener("click", () => {
+          const key = selectedWaveUnfold?.key, current = waveUnfoldSettings().get(key);
+          if (!current) return;
+          const {waveFieldDirection:direction, waveFieldEffect:effect} = button.dataset;
+          if (direction && direction === current.direction) return;
+          editLegacyCopies();
+          const change = direction ? {direction} : {[effect]:!current[effect]};
+          if (typeof key === "number") {
+            extraWaveUnfolds = extraWaveUnfolds.map(item => item.id === key ? {...item, ...change} : item);
+          } else {
+            const index = key === "up" ? 1 : 0;
+            waveUnfoldEffects[index] = {...waveUnfoldEffects[index], ...change};
+          }
+          updateWaveUnfold(Boolean(direction));
+        });
+      }
+
+      canvas.addEventListener("pointerdown", event => {
+        press = event.button === 0 && event.isPrimary ? [event.clientX, event.clientY] : null;
+      });
+      canvas.addEventListener("click", event => {
+        if (!waveUnfoldViewport || event.button !== 0 || !press ||
+            Math.hypot(event.clientX - press[0], event.clientY - press[1]) > 6) return;
+        const {items, camera} = waveUnfoldViewport, rect = canvas.getBoundingClientRect();
+        const x = (event.clientX - rect.left) * camera.width / rect.width;
+        const y = (event.clientY - rect.top) * camera.height / rect.height;
+        for (const [block, item] of items.entries()) {
+          const part = item.parts.find(piece => {
+            if (piece.kind !== "unfold") return false;
+            const box = waveUnfoldScreenBox(item, piece, camera);
+            return x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
+          });
+          if (!part) continue;
+          const key = part.unfoldKey;
+          if (waveSwapPending && selectedWaveUnfold && selectedWaveUnfold.key !== key) {
+            editLegacyCopies();
+            const order = orderedWaveUnfolds(waveUnfoldSettings());
+            const first = order.indexOf(selectedWaveUnfold.key), second = order.indexOf(key);
+            if (first >= 0 && second >= 0) {
+              [order[first], order[second]] = [order[second], order[first]];
+              waveUnfoldOrder = order;
+            }
+            selectedWaveUnfold = {...selectedWaveUnfold, block};
+            waveSwapPending = false;
+            updateWaveUnfold();
+          } else {
+            selectedWaveUnfold = {key, block};
+            syncWaveFieldEditor();
+            redraw();
+          }
+          return;
+        }
+        selectedWaveUnfold = null;
+        waveSwapPending = false;
+        syncWaveFieldEditor();
+        redraw();
+      });
+      root.addEventListener("keydown", event => {
+        if (event.key !== "Delete" || !selectedWaveUnfold || waveEditor.hidden ||
+            event.ctrlKey || event.metaKey || event.altKey ||
+            event.target.closest?.("input, select, textarea, [contenteditable], dialog")) return;
+        event.preventDefault();
+        deleteSelectedUnfold();
+      });
+    }
     byId("romb-wave-phase-factor").querySelector("select").addEventListener("change", event => {
       samplePhaseFactor = Number(event.target.value);
       phasePage.value = "1";
@@ -17048,6 +17294,10 @@
         }
         if (!active) {
           wavePartScratch = null;
+          selectedWaveUnfold = waveUnfoldViewport = null;
+          waveSwapPending = revealWaveUnfold = false;
+          if (waveEditor) waveEditor.hidden = true;
+          syncWaveFieldEditor();
           if (waveLabels) {
             waveLabels.replaceChildren();
             waveLabels.hidden = true;
@@ -17125,7 +17375,7 @@
       pause() { fieldWave.pause(); },
       lock(active) {
         if (active) {
-          for (const node of root.querySelectorAll('[data-romb-group], #romb-wave-phase-list, #romb-free-phases, #romb-field')) {
+          for (const node of root.querySelectorAll('[data-romb-group], #romb-wave-phase-list, #romb-free-phases, #romb-field, #romb-wave-field-editor')) {
             if (node.querySelector('[data-wave-cancel]')) {
               for (const control of node.querySelectorAll('button:not([data-wave-cancel]), input, select, summary')) {
                 exportLocks.set(control, control.inert); control.inert = true;

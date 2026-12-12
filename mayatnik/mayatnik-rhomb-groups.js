@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  /* Group layout v0.097. */
+  /* Group layout v0.098. */
 
   const layoutVersion = 3;
   const canReorder = group => group.parentElement.matches(".romb-controls, .romb-hub-groups");
@@ -211,6 +211,9 @@
       const columns = Math.max(1, Math.floor((available + gap) / (trackWidth + gap)));
       grid.style.gridTemplateColumns = `repeat(${columns}, ${trackWidth}px)`;
       const bottoms = Array(Math.max(1, columns)).fill(1);
+      const desktopOverlay = grid.closest(".romb-draft-controls:not([data-romb-draft-flow])");
+      const title = desktopOverlay?.querySelector(":scope > .romb-draft-name");
+      if (title) bottoms[0] += Math.ceil(title.getBoundingClientRect().height);
       for (const group of byGroup.keys()) {
         if (group.parentElement !== grid) {
           group.style.removeProperty("grid-column");

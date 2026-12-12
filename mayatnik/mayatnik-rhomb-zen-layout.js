@@ -8,14 +8,15 @@
     const top = rect.top + number("padding-top");
     const gap = parseFloat(style.getPropertyValue("--romb-placement-gap") || "2");
     const cellWidth = number("--gz-w");
+    const cellHeight = number("--gz-h");
     return {left, top, originLeft: rect.left, originTop: rect.top,
       width: Math.max(0, rect.right - number("padding-right") - left),
       height: Math.max(0, rect.bottom - number("padding-bottom") - top),
-      cellWidth, column: cellWidth + gap, row: number("--gz-h") + gap};
+      cellWidth, cellHeight, column: cellWidth + gap, row: cellHeight + gap};
   }
 
   function gridCell(col, row, box, rect) {
-    const limit = (value, space, step) => Math.max(0, Math.min(value, Math.floor(space / step)));
+    const limit = (value, space, step) => Math.max(0, Math.min(value, Math.floor(space / step + 1e-7)));
     return [limit(col, box.width - rect.width, box.column), limit(row, box.height - rect.height, box.row)];
   }
 
@@ -195,7 +196,13 @@
     grid.prepend(highlight);
 
     function geometry() {
-      return gridGeometry(grid);
+      const box = gridGeometry(grid);
+      if (!groupsOnly) return box;
+      const spread = (space, cell, step) => {
+        const last = Math.floor((space - cell) / step);
+        return last > 0 ? (space - cell) / last : step;
+      };
+      return {...box, column:spread(box.width, box.cellWidth, box.column), row:spread(box.height, box.cellHeight, box.row)};
     }
 
     function cellPoint(box, [col, row]) {
@@ -286,6 +293,8 @@
       const box = groupsOnly ? geometry() : drag.box;
       drag.cells = position(element, Math.round((rect.left + dx - box.left) / box.column),
         Math.round((rect.top + dy - box.top) / box.row), box, rect);
+      grid.style.setProperty("--romb-drop-column", box.column + "px");
+      grid.style.setProperty("--romb-drop-row", box.row + "px");
       const {left, top} = cellPoint(box, drag.cells);
       highlight.style.left = left + "px";
       highlight.style.top = top + "px";
