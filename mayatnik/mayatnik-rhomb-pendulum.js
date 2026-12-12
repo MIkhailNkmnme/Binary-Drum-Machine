@@ -638,6 +638,8 @@
   const paintPriorities = new WeakMap();
   const paintBitPlanes = new WeakMap();
   let paintBitTarget = null;
+  // Screen-only scope for the original field shown beside independently colored phases.
+  let renderingPhaseSource = false;
   let patternSkipRows = 1;
   let transitionLevels = 0;
   let firstPaintedRow, endPaintedRow;
@@ -1637,7 +1639,7 @@
     if (shared?.animatrix) sequenceSearch?.restoreManyErasures(shared);
     clearVertexFlash();
     resetStrobe();
-    areaFillPainter?.clear();
+    clearAreaFillHistory();
     pendingSharedView = shared ?? null;
     fieldResize = null;
     stop();
@@ -2943,16 +2945,36 @@
       });
       return;
     }
-    apexWave = apexWave.map(wave => advanceApexWave(wave));
+    apexWave = advanceApexWaves(apexWave, field);
   }
 
-  function advanceApexWave(wave, source = field) {
-    const {W, H, val} = source;
+  function advanceApexWaves(waves, source) {
+    const next = waves.map(wave => advanceApexWave(wave, source));
+    const phases = phaseApexStates.get(waves);
+    if (phases?.size) {
+      const updated = new Map();
+      for (const [key, phase] of phases) {
+        const {factor, offsetX, offsetY} = phase;
+        const W = Math.ceil(source.W / factor), H = Math.ceil(source.H / factor);
+        if (phase.W !== W || phase.H !== H) continue;
+        const value = i => {
+          const x = (i % W) * factor + offsetX, y = Math.floor(i / W) * factor + offsetY;
+          return x < source.W && y < source.H ? source.val[y * source.W + x] : -1;
+        };
+        updated.set(key, {...phase, waves:phase.waves.map(wave => advanceApexWave(wave, phase, false, value))});
+      }
+      phaseApexStates.set(next, updated);
+    }
+    return next;
+  }
+
+  function advanceApexWave(wave, source = field, sameBits = false, value = i => source.val[i]) {
+    const {W, H} = source;
     const {bit, color, cells, front} = wave;
     if (!cells.size) return wave;
-    const next = new Set();
+    const next = sameBits ? cells : new Set();
     const fresh = new Set();
-    for (const i of cells) if (val[i] === bit) next.add(i);
+    if (!sameBits) for (const i of cells) if (value(i) === bit) next.add(i);
     const selected = patternArea.value;
     const mode = selected === "patterns" ? "corners" : selected;
     const move = ({c, r}, dx, dy) => {
@@ -2960,16 +2982,16 @@
       r += dy;
       return c >= 0 && c < W && r >= 0 && r < H ? {c, r} : null;
     };
-    const match = ({c, r}) => val[r * W + c] === bit;
+    const match = ({c, r}) => value(r * W + c) === bit;
     const spread = ({seed, neighbours}) => neighbours(seed, ({c, r}) => {
       const i = r * W + c;
-      if (val[i] !== bit || next.has(i)) return;
+      if (value(i) !== bit || next.has(i)) return;
       next.add(i);
       fresh.add(i);
     });
     for (const i of front) {
       // The source matched the seed when it joined the front on the previous frame.
-      if (!options.apexPaintPrevious && val[i] !== bit) continue;
+      if (!options.apexPaintPrevious && value(i) !== bit) continue;
       window.MayatnikCellArea.select({
         seed: {c:i % W, r:Math.floor(i / W)}, bit, mode, topology:"square", move, match, flood:spread
       });
@@ -3276,7 +3298,11 @@
   }
 
   function currentFrameDifference() {
-    return frameDifferenceEnabled() && frameDifference && frameDifference.field === field && frameDifference.at === frame &&
+    return frameDifferenceEnabled() ? recordedFrameDifference() : null;
+  }
+
+  function recordedFrameDifference() {
+    return frameDifference && frameDifference.field === field && frameDifference.at === frame &&
       frameDifference.lap === (cycle?.lap ?? 0) ? frameDifference : null;
   }
 
@@ -3284,7 +3310,7 @@
     patternMarks = null;
     const previous = field;
     let previousBits = null;
-    if (frameDifferenceEnabled()) {
+    if (frameDifferenceEnabled() || (multiplePhaseView() && !selectedAssembly && !fieldWave?.values)) {
       frameDifference = null;
       try {
         if (previousFrameBits?.length !== field.val.length) previousFrameBits = new Int8Array(field.val.length);
@@ -3293,12 +3319,14 @@
       } catch (error) {
         if (!(error instanceof RangeError)) throw error;
         previousFrameBits = frameDifference = null;
-        showFrameDifference = false;
-        syncEdgeButtons();
-        save();
-        fieldError = "Не хватает памяти для карты разницы кадров.";
+        if (showFrameDifference) {
+          showFrameDifference = false;
+          syncEdgeButtons();
+          save();
+          fieldError = "Не хватает памяти для карты разницы кадров.";
+        }
       }
-    }
+    } else if (!showFrameDifference) previousFrameBits = frameDifference = null;
     if (hasFieldAxisA && frame % 2 === 0) fieldAxisAOffset = measureFieldAxisAOffset();
     advancePass();
     differenceAnchor = null;
@@ -3859,6 +3887,7 @@
   }
 
   function fieldColumns(columns = field.W) {
+    if (field?.phaseRaster) return {start:0, end:columns, origin:0};
     const half = Math.floor(columns / 2);
     if (openFieldWidth) return {start: -half, end: half + 1, origin: half};
     if (fractalActive()) return {start: 0, end: columns, origin: 0};
@@ -3866,6 +3895,7 @@
   }
 
   function fieldRowOrigin(rows = field.H) {
+    if (field?.phaseRaster) return 0;
     return openFieldHeight ? (rows - (4 * depth - 1)) / 2 : 0;
   }
 
@@ -4698,7 +4728,7 @@
       paintFieldColors(raster, scale, width, height, marks, scratch.words, scratch.samples);
       if (activeWaveBlock) paintScopedStrobe(raster, x + (tile.left - tile.sourceLeft) * scale,
         y + (tile.top - tile.sourceTop) * scale, scale, width, height, marks, scratch.words);
-      if ((showBitDigits || showBitCenters) && !(showContourFill && contourFillOnly) && scale >= digitMinScale) {
+      if ((showBitDigits || showBitCenters) && !onlyContourCells() && scale >= digitMinScale) {
         paintFieldBitMarks(raster, scale, {width, height, data:new Uint8ClampedArray(scratch.words.buffer)});
       }
       const left = Math.max(0, Math.ceil(x + tile.left * scale - sampleX));
@@ -4752,8 +4782,12 @@
     return equalBlock(ya * W + a, yb * W + b);
   }
 
+  function onlyContourCells() {
+    return !renderingPhaseSource && showContourFill && contourFillOnly;
+  }
+
   function onlyPatternCells() {
-    return options.patternColors && options.patternOnly;
+    return !renderingPhaseSource && options.patternColors && options.patternOnly;
   }
 
   function bitColor(bit, row, col, pattern) {
@@ -4773,7 +4807,7 @@
   }
 
   function largeAreaInk() {
-    const painter = activeWaveBlock ? activeWaveBlock.areaPainter ??= waveAreaFillPainter : areaFillPainter;
+    const painter = field.phaseRaster ? phasePaintTools.area : activeWaveBlock ? activeWaveBlock.areaPainter ??= waveAreaFillPainter : areaFillPainter;
     if (!options.largeAreaFill || !painter) return null;
     try {
       const name = areaFillPalette?.value || "rainbow";
@@ -4806,7 +4840,8 @@
   }
 
   function regionHoleInk() {
-    if (!frame || !options.colorHoleCounts || !holeCountPainter) return null;
+    const painter = field.phaseRaster ? phasePaintTools.holes : holeCountPainter;
+    if (!frame || !options.colorHoleCounts || !painter) return null;
     const bounds = fieldColumns();
     const hasRows = endPaintedRow > firstPaintedRow;
     bounds.top = hasRows ? Math.max(0, firstPaintedRow) : 0;
@@ -4818,7 +4853,7 @@
         holeCountInks = window.MayatnikRhombAreaFill.holeCountInks(holeCountLimit, palette, holeCountShift);
         holeCountInkKey = key;
       }
-      const count = holeCountPainter.update(field, paintFrame(), bounds, holeCountLimit, cycle?.lap ?? 0);
+      const count = painter.update(field, paintFrame(), bounds, holeCountLimit, cycle?.lap ?? 0);
       return (row, col, bit) => holeCountInks[bit]?.[count(row, col) - 1] || 0;
     } catch (error) {
       if (!(error instanceof RangeError) || assemblyFormat || liveRecorder?.active) throw error;
@@ -4833,7 +4868,8 @@
   function emptyFillLayers() {
     if (!options.fillHoles && !options.fillBetween && !options.fillBetweenFour) return null;
     const layers = [], bounds = fieldColumns();
-    for (const {key, button, painter} of emptyFills) {
+    for (const {key, button, painter:sourcePainter} of emptyFills) {
+      const painter = field.phaseRaster ? phasePaintTools[key] : sourcePainter;
       if (!options[key] || !painter) continue;
       try {
         layers.push(painter.update(field, paintFrame(), bounds, cycle?.lap ?? 0, key === "fillBetweenFour",
@@ -4904,6 +4940,10 @@
   function paintCell(output, priority, index, row, displayed, col, bit, color, {holeInk, fillInk, fillOnly, areaInk, holeFocusMask}, live = true) {
     // Visibility and coloring do not change the operands sampled by XR2/XNR2.
     if (paintBitTarget?.output === output) paintBitTarget.bits[index] = bit;
+    if (renderingPhaseSource) {
+      putPaintPixel(output, priority, index, screenInk(colorWords[bit], false, bit), baseBitRank);
+      return;
+    }
     const cell = row * field.W + col;
     if (live && sequenceSearch?.has(field, paintFrame(), cell)) {
       putPaintPixel(output, priority, index, sequenceInks[bit + (sequenceSearch.selected(cell, field) ? 2 : 0)], 0);
@@ -4951,7 +4991,7 @@
   }
 
   function prepareCellPaint(marks, regionShade, includeEmptyLayers = true) {
-    const fillOnly = showContourFill && contourFillOnly;
+    const fillOnly = onlyContourCells();
     const fillInk = contourFillEnabled() && regionShade ? contourFillInk(regionShade, true) : null;
     const holeInk = regionHoleInk();
     const areaInk = largeAreaInk();
@@ -5034,7 +5074,7 @@
     paintBitTarget=bits ? {output,bits} : null;
     try {
       output.fill(0);
-      if (screenDifference?.field === field) {
+      if (!renderingPhaseSource && screenDifference?.field === field) {
         const paint = {difference:screenDifference};
         if (options.square) paintSquareBits(raster.x, raster.y, scale, width, height, raster.bounds, output, paint);
         else paintFlatBits(raster.x, raster.y, scale, width, height, output, samples, raster.bounds, paint);
@@ -5044,9 +5084,10 @@
       if (!priority) { priority = new Uint8Array(output.length); paintPriorities.set(output, priority); }
       else priority.fill(0);
       const viewport = {width, height};
-      const cellEdges = showCellContours && cellContourBits !== 0 && scale >= contourMinScale;
-      const regionShade = cellEdges || contourFillEnabled() ? contourRegionShade(raster, scale, false, viewport) : null;
-      const paint = preparedPaint ?? prepareCellPaint(marks, regionShade);
+      const cellEdges = !renderingPhaseSource && showCellContours && cellContourBits !== 0 && scale >= contourMinScale;
+      const regionShade = !renderingPhaseSource && (cellEdges || contourFillEnabled())
+        ? contourRegionShade(raster, scale, false, viewport) : null;
+      const paint = renderingPhaseSource ? {} : preparedPaint ?? prepareCellPaint(marks, regionShade);
       if (loupeViewport && !activeWaveBlock && output === words && !regionShade && screenHoleFocus === null) {
         loupeViewport.paint = paint;
       }
@@ -5061,12 +5102,14 @@
       }
       if (options.square) paintSquareBits(raster.x, raster.y, scale, width, height, raster.bounds, output, paint);
       else paintFlatBits(raster.x, raster.y, scale, width, height, output, samples, raster.bounds, paint);
-      if (cellEdges) paintBitContours(raster, scale, paint.marks, regionShade, output, viewport);
-      if (showDiagonalFill) paintDiagonalFill(raster, scale, width, height,
-        contourRegionShade(raster, scale, true, viewport), output);
-      if (showBitContours && scale >= contourMinScale) paintBitContours(raster, scale, paint.marks, null, output, viewport);
-      const tierHeight = fractalActive() && alternateFractalTiers ? fractalTileHeight(depth) : 0;
-      if (alternateRowColors || tierHeight) invertRowColors(raster, scale, width, height, output, tierHeight);
+      if (!renderingPhaseSource) {
+        if (cellEdges) paintBitContours(raster, scale, paint.marks, regionShade, output, viewport);
+        if (showDiagonalFill) paintDiagonalFill(raster, scale, width, height,
+          contourRegionShade(raster, scale, true, viewport), output);
+        if (showBitContours && scale >= contourMinScale) paintBitContours(raster, scale, paint.marks, null, output, viewport);
+        const tierHeight = fractalActive() && alternateFractalTiers ? fractalTileHeight(depth) : 0;
+        if (alternateRowColors || tierHeight) invertRowColors(raster, scale, width, height, output, tierHeight);
+      }
       if (options.fractalUpper && (fractalMirrorMode === "fixed" || (fractalMirrorMode === "live" && frame))) {
         paintFractalMirrors(raster, scale, width, height, output, priority, paint);
       }
@@ -5162,7 +5205,7 @@
         paintCell(output, priority, index, row, column, column, bit,
           patternColor(sourceMarks, cell, column, cell, W, W), sourcePaint, !fixed);
         if (output[index]) {
-          if ((alternateRowColors && (row & 1) !== 0) !== (alternateFractalTiers && (band & 1) !== 0)) output[index] ^= 0x00ffffff;
+          if (!renderingPhaseSource && (alternateRowColors && (row & 1) !== 0) !== (alternateFractalTiers && (band & 1) !== 0)) output[index] ^= 0x00ffffff;
         } else {
           output[index] = previous;
           priority[index] = rank;
@@ -5200,7 +5243,7 @@
   function paintSquareBits(x, y, scale, w, h, bounds, output, paint) {
     const screenSample = plainScreenSample(scale), sampleX = screenSample?.x ?? .5, sampleY = screenSample?.y ?? .5;
     const {marks, emptyLayers, difference} = paint;
-    const emptyMatches = activeWaveBlock && sequenceSearch?.emptyMarks(field, paintFrame());
+    const emptyMatches = !renderingPhaseSource && activeWaveBlock && sequenceSearch?.emptyMarks(field, paintFrame());
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const displayWidth = end - start;
@@ -5542,36 +5585,177 @@
     return {ink, highlight, palette};
   }
 
-  function paintSampledTiles(tiles, {factor, left, top, width, height}, marks, free = false) {
-    const {W, H, val} = field;
+  // A phase is a bit field of its own. Region flooding, symmetry and neighbour
+  // tests need the complete lattice even when the camera shows only a tile.
+  const phasePaintTools = {
+    area:window.MayatnikRhombAreaFill?.create(),
+    holes:window.MayatnikRhombAreaFill?.createHoleCounts?.(),
+    fillHoles:window.MayatnikRhombAreaFill?.createHoles?.(),
+    fillBetween:window.MayatnikRhombAreaFill?.createSideGaps?.(),
+    fillBetweenFour:window.MayatnikRhombAreaFill?.createSideGaps?.(),
+    contours:[{}, {}]
+  };
+
+  function phasePaintEnabled() {
+    return options.patternColors || options.searchAxes || options.apexPaint || options.markRepeats ||
+      options.adjacentFill || options.largeAreaFill || options.colorHoleCounts || options.fillHoles ||
+      options.fillBetween || options.fillBetweenFour || showDiagonalFill || contourFillEnabled() ||
+      alternateRowColors || alternateFractalTiers;
+  }
+
+  let phaseAreaHistory = new WeakMap();
+  const phaseApexStates = new WeakMap();
+  let phaseBitBuffer = new Int8Array(0);
+
+  function clearAreaFillHistory() {
+    areaFillPainter?.clear();
+    phasePaintTools.area?.clear();
+    phaseAreaHistory = new WeakMap();
+  }
+
+  function copyPhaseSource(source) {
+    const copy = {...source, val:source.val.slice()};
+    const history = options.largeAreaFill && phaseAreaHistory.get(source);
+    if (history) {
+      const saved = new Map();
+      for (const [key, entry] of history) {
+        const identity = {...entry.field};
+        phasePaintTools.area.inherit(entry.field, identity, true);
+        saved.set(key, {field:identity, frame:entry.frame});
+      }
+      phaseAreaHistory.set(copy, saved);
+    }
+    return copy;
+  }
+
+  function rememberPhase(map, key, value) {
+    // Bound retained histories even when paging through very deep nesting levels.
+    map.delete(key);
+    if (map.size >= 64) map.delete(map.keys().next().value);
+    map.set(key, value);
+  }
+
+  function paintReducedField(source, factor, offsetX, offsetY, draw) {
+    const W = Math.ceil(source.W / factor), H = Math.ceil(source.H / factor);
+    const count = W * H;
+    if (phaseBitBuffer.length < count) phaseBitBuffer = new Int8Array(count);
+    const local = {W, H, val:phaseBitBuffer.subarray(0, count), phaseRaster:true};
+    const atFrame = paintFrame(), sourceWaves = apexWave;
+    const key = [factor, offsetX, offsetY, W, H].join("/");
+    if (options.largeAreaFill && phasePaintTools.area) {
+      const history = phaseAreaHistory.get(source) ?? new Map();
+      phaseAreaHistory.set(source, history);
+      const previous = history.get(key);
+      if (previous && previous.frame <= atFrame) phasePaintTools.area.inherit(previous.field, local);
+      rememberPhase(history, key, {field:local, frame:atFrame});
+    }
+    let first = H, end = 0;
+    for (let row = 0, y = offsetY; row < H; row++, y += factor) {
+      for (let col = 0, x = offsetX; col < W; col++, x += factor) {
+        const bit = x < source.W && y < source.H ? source.val[y * source.W + x] : -1;
+        local.val[row * W + col] = bit;
+        if (bit >= 0) { first = Math.min(first, row); end = row + 1; }
+      }
+    }
+    const rhombs = options.markRepeats ? renderRhombs.map(point => ({...point,
+      center:Math.floor((point.center - offsetX) / factor), top:Math.ceil((point.top - offsetY) / factor)})) : [];
+    const job = {run:{...runState(), field:local, firstPaintedRow:first, endPaintedRow:end,
+      renderRhombs:rhombs, apexWave:null}};
+    const oldDepth = depth, oldPainter = patternPainter, oldWidth = patternPainterWidth, oldWave = wavePaintSource;
+    try {
+      depth = Math.max(1, Math.ceil(depth / factor));
+      if (wavePaintSource === source) wavePaintSource = local;
+      withGifRun(job, () => {
+        if (options.apexPaint && first < end) {
+          const phases = sourceWaves && (phaseApexStates.get(sourceWaves) ?? new Map());
+          apexWave = phases?.get(key)?.waves ?? reducedApexWaves(local, first, atFrame);
+          if (phases) {
+            rememberPhase(phases, key, {W, H, factor, offsetX, offsetY, waves:apexWave});
+            phaseApexStates.set(sourceWaves, phases);
+          }
+        }
+        const patterns = options.patternColors || options.searchAxes;
+        const painterKey = [W, H, options.patternSideColumns].join("/");
+        if ((patterns || options.adjacentFill) && phasePaintTools.patternKey !== painterKey) {
+          phasePaintTools.pattern = createPatternPainter();
+          phasePaintTools.patternKey = painterKey;
+        }
+        patternPainter = phasePaintTools.pattern;
+        patternPainterWidth = W;
+        const marks = patterns ? updatePatternMarks(patternPainter) : null;
+        draw(prepareAssemblyPaint(marks));
+      });
+    } finally {
+      depth = oldDepth; wavePaintSource = oldWave;
+      patternPainter = oldPainter; patternPainterWidth = oldWidth;
+    }
+  }
+
+  function reducedApexWaves(source, firstRow, atFrame) {
+    const {W, val} = source, waves = [];
+    // Each occupied run at the top of the sampled shape has its own apex.
+    let start = -1;
+    for (let x = 0; x <= W; x++) {
+      if (x < W && val[firstRow * W + x] >= 0) {
+        if (start < 0) start = x;
+      } else if (start >= 0) {
+        const seed = firstRow * W + Math.floor((start + x - 1) / 2);
+        let wave = {cells:new Set([seed]), front:new Set([seed]), bit:val[seed], color:waves.length % 2};
+        for (let step = 1; step < atFrame && wave.front.size; step++) wave = advanceApexWave(wave, source, true);
+        waves.push(wave);
+        start = -1;
+      }
+    }
+    return waves;
+  }
+
+  function paintSampledTiles(tiles, {factor, left, top, width, height}, free = false) {
+    const source = field, {W, H, val} = source;
     const originX = fieldColumns().origin % factor, originY = fieldRowOrigin() % factor;
-    const parity = renderedRowParity(fieldRowOrigin());
-    const difference = !free && screenDifference?.field === field ? screenDifference : null;
-    const colors = sampleFieldColors(marks, difference);
-    const emptyMatches = activeWaveBlock && sequenceSearch?.emptyMarks(field, paintFrame(), true);
+    const parity = renderedRowParity(fieldRowOrigin()), atFrame = paintFrame();
+    const difference = !free && screenDifference?.field === source ? screenDifference : null;
+    const localColors = !difference && phasePaintEnabled();
+    const palette = [screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)];
+    const emptyMatches = activeWaveBlock && sequenceSearch?.emptyMarks(source, atFrame, true);
+    const priority = new Uint8Array(1), pixel = new Uint32Array(1);
     for (const tile of tiles) {
-      const firstColumn = left + (tile.dx + originX) % factor, firstRow = top + (tile.dy + originY) % factor;
+      const offsetX = (tile.dx + originX) % factor, offsetY = (tile.dy + originY) % factor;
       tile.words.fill(0);
       if (free) {
         if (tile.freeCells?.length !== tile.words.length) tile.freeCells = new Uint8Array(tile.words.length);
         else tile.freeCells.fill(0);
       }
-      for (let r = 0, y = firstRow; r < height && y < H; r++, y += factor) {
-        if (parity >= 0 && (y & 1) !== parity) continue;
-        for (let c = 0, x = firstColumn; c < width && x < W; c++, x += factor) {
-          const index = y * W + x, bit = val[index];
-          const at = r * width + c;
-          if (hiddenCheckerBits && hidesCheckerCell(y, x, bit)) continue;
-          const matchedZero = bit < 0 && emptyMatches?.has(index);
-          if (bit < 0 && !difference && !matchedZero) continue;
-          const highlight = difference ? 0 : colors.highlight(index);
-          if (free) tile.freeCells[at] = (bit + 1) | (highlight ? 4 : 0) | (highlight === 2 ? 8 : 0);
-          tile.words[at] = colors.ink(y, x, matchedZero && !difference ? 0 : bit, highlight);
+      function draw(paint) {
+        for (let r = 0, y = top + offsetY; r < height && y < H; r++, y += factor) {
+          if (parity >= 0 && (y & 1) !== parity) continue;
+          for (let c = 0, x = left + offsetX; c < width && x < W; c++, x += factor) {
+            const index = y * W + x, bit = val[index], at = r * width + c;
+            if (hiddenCheckerBits && hidesCheckerCell(y, x, bit, source)) continue;
+            if (difference) {
+              paintDifferenceCell(tile.words, at, y, x, bit, difference);
+              continue;
+            }
+            const matchedZero = bit < 0 && emptyMatches?.has(index);
+            const matched = (bit >= 0 || matchedZero) && sequenceSearch?.has(source, atFrame, index, true);
+            const selected = matched && sequenceSearch.selected(index, source);
+            if (free) tile.freeCells[at] = (matchedZero ? 1 : bit + 1) | (matched ? 4 : 0) | (selected ? 8 : 0);
+            if (matched) {
+              tile.words[at] = sequenceInks[(matchedZero ? 0 : bit) + (selected ? 2 : 0)];
+            } else if (paint) {
+              const row = r + top / factor, col = c + left / factor;
+              pixel[0] = priority[0] = 0;
+              if (bit >= 0) paintAssemblyCell(pixel, priority, 0, row, col, bit, paint);
+              else paintEmptyFill(pixel, priority, 0, row, col, paint.emptyLayers);
+              tile.words[at] = pixel[0];
+            } else if (bit >= 0) tile.words[at] = palette[bit];
+          }
         }
       }
+      if (localColors) paintReducedField(source, factor, offsetX, offsetY, draw);
+      else draw(null);
       if (!free && tile.ctx) tile.ctx.putImageData(tile.image, 0, 0);
     }
-    return colors.palette;
+    return palette;
   }
 
   function paintBook(viewport, marks) {
@@ -5587,7 +5771,7 @@
       }});
   }
 
-  function paintCyclePhase(x, y, scale, bounds, marks) {
+  function paintCyclePhase(x, y, scale, bounds) {
     const screenX = Math.round(x + bounds.left * scale), screenY = Math.round(y + bounds.top * scale);
     const left = Math.max(0, Math.floor(-screenX / scale)), top = Math.max(0, Math.floor(-screenY / scale));
     const right = Math.min(bounds.right - bounds.left, Math.ceil((canvas.width - screenX) / scale));
@@ -5603,7 +5787,7 @@
     cycleTile.dx = id % 2;
     cycleTile.dy = id >> 1;
     tileBuffer(cycleTile, width, height, 1);
-    paintSampledTiles([cycleTile], {factor:2, left:left * 2, top:top * 2, width, height}, marks);
+    paintSampledTiles([cycleTile], {factor:2, left:left * 2, top:top * 2, width, height});
     if (loupeViewport) loupeViewport.phase = {image:cycleTile.image, x:screenX + left * scale, y:screenY + top * scale};
     context.imageSmoothingEnabled = false;
     context.drawImage(cycleTile.canvas, screenX + left * scale, screenY + top * scale, width * scale, height * scale);
@@ -5642,7 +5826,7 @@
   }
 
   // One scratch image per window also covers phases outside the current page of the grid.
-  function previewTile(sample, id, scratch, marks) {
+  function previewTile(sample, id, scratch) {
     const {factor, width, height} = sample;
     if (scratch.image?.width !== width || scratch.image.height !== height) {
       scratch.image = new ImageData(width, height);
@@ -5650,17 +5834,20 @@
     }
     scratch.dx = id % factor;
     scratch.dy = Math.floor(id / factor);
-    paintSampledTiles([scratch], sample, marks);
+    paintSampledTiles([scratch], sample);
     return scratch.image;
   }
 
-  function updatePhasePreviews(sample, marks) {
+  function updatePhasePreviews(sample) {
     if (!phasePreviews) return;
     const {factor, left, top, width, height} = sample;
     const shown = phaseTiles, first = shown[0].dy * factor + shown[0].dx, scratch = {};
     const inverted = strobeRendering, difference = screenDifference;
     phasePreviews.update({
-      key:[statisticsPaintRevision, colorKey, left, top, width, height].join("/"),
+      layout:["field", halfPhaseLayout, factor].join("/"),
+      source:field, key:[factor, left, top, width, height,
+        options.wrap, options.wrapY, options.reverseAtContact, options.bounceAtContact, options.bounceInsideAtContact].join("/"),
+      paintKey:[statisticsPaintRevision, colorKey, inverted, holeColorFocus].join("/"),
       frame, manual:halfPhaseLayout === "manual", range:gifRange, maxFrame, openRange:openPhaseRange,
       order:halfPhaseLayout === "manual" ? manualPhaseOrder(factor) : nestedPhaseOrder(factor),
       delay, moving:playing, window:sample,
@@ -5671,7 +5858,7 @@
         try {
           strobeRendering = inverted;
           screenDifference = difference;
-          return previewTile(sample, id, scratch, marks);
+          return previewTile(sample, id, scratch);
         } finally {
           strobeRendering = before;
           screenDifference = previous;
@@ -5681,40 +5868,48 @@
   }
 
   async function openPhaseRange(scene, first) {
+    if (first === frame && (!frameDifferenceEnabled() || recordedFrameDifference() || !first || first === differenceAnchor)) {
+      return openPhasePreview(scene, true);
+    }
     const job = {};
-    prepareGifRun(job, first);
-    await advanceGif(job, first, false);
-    return withGifRun(job, () => openPhasePreview(scene));
+    const start = frameDifferenceEnabled() ? Math.max(0, first - 1) : first;
+    prepareGifRun(job, start);
+    await advanceGif(job, start, false);
+    const series = withGifRun(job, () => openPhasePreview(scene, true));
+    if (start < first && !series.next()) throw Error("Первый кадр диапазона недоступен.");
+    return series;
   }
 
-  function openPhasePreview(scene) {
-    const copy = {...field, val:field.val.slice()};
+  function openPhasePreview(scene, exporting = false) {
+    const liveRoutes = routeChanges;
+    const copy = copyPhaseSource(field);
     const job = {run:{...runState(), ...captureMotionState(), field:copy,
       routeChanges:new Map(routeChanges), verticalRouteChanges:new Map(verticalRouteChanges),
       reversalChanges:new Map(reversalChanges), bounceChanges:new Map(bounceChanges),
       insideBounceChanges:new Map(insideBounceChanges)}};
     const scratch = {}, factor = scene.window.factor;
-    let painter, marks, sample = scene.window;
-    const initialDifference = currentFrameDifference();
+    let sample = scene.window;
+    const initialDifference = recordedFrameDifference();
     let difference = initialDifference ? {...initialDifference, field:copy, bits:initialDifference.bits.slice()} : null;
 
     function current() {
       return {frame:job.run.frame, getImage(id) {
+        if (!difference && frameDifferenceEnabled() && liveRoutes === routeChanges && job.run.frame > 0) {
+          const at = job.run.frame, live = at === frame ? recordedFrameDifference() : null;
+          const before = live ?? (at !== differenceAnchor ? checkpoints.get(at - 1) : null);
+          if (before) {
+            const target = job.run.field, {width, height} = before;
+            difference = {field:target, at, bits:before.bits.slice(), width, height,
+              dx:(target.W - width) / 2, dy:(target.H - height) / 2};
+          }
+        }
         return withGifRun(job, () => {
-          const oldPainter = patternPainter, oldWidth = patternPainterWidth;
           const oldDifference = screenDifference, oldStrobe = strobeRendering;
           try {
-            if (!painter && (options.patternColors || options.searchAxes || options.adjacentFill)) painter = createPatternPainter();
-            if (frame && (options.patternColors || options.searchAxes)) marks ??= updatePatternMarks(painter);
-            patternPainter = painter;
-            patternPainterWidth = painter ? field.W : 0;
-            screenDifference = difference;
-            strobeRendering = !difference && strobeActive() && strobe.inverted;
-            return previewTile(sample, id, scratch, marks);
+            screenDifference = frameDifferenceEnabled() ? difference : null;
+            strobeRendering = !screenDifference && strobeActive() && strobe.inverted;
+            return previewTile(sample, id, scratch);
           } finally {
-            painter = patternPainter === oldPainter ? painter : patternPainter;
-            patternPainter = oldPainter;
-            patternPainterWidth = oldWidth;
             screenDifference = oldDifference;
             strobeRendering = oldStrobe;
           }
@@ -5725,12 +5920,15 @@
     function next() {
       if (job.run.frame >= maxFrame || !canAdvanceFrames()) return null;
       withGifRun(job, () => {
-        const previous = field, bits = frameDifferenceEnabled() ? field.val.slice() : null;
+        const previous = field;
+        let bits = null;
+        if (!selectedAssembly && (!exporting || frameDifferenceEnabled())) {
+          bits = difference?.bits.length === previous.val.length ? difference.bits : new Int8Array(previous.val.length);
+          bits.set(previous.val);
+        }
         if (hasFieldAxisA && frame % 2 === 0) fieldAxisAOffset = measureFieldAxisAOffset();
         advancePass();
         sequenceSearch?.replayErasure(field, frame);
-        if (field !== previous) painter = null;
-        marks = null;
         difference = bits ? {field, at:frame, bits, width:previous.W, height:previous.H,
           dx:(field.W - previous.W) / 2, dy:(field.H - previous.H) / 2} : null;
         renderRhombs = sourceRhombs();
@@ -5741,14 +5939,14 @@
     return {current, next};
   }
 
-  function paintHalfPhases(ratio, marks) {
+  function paintHalfPhases(ratio) {
     const free = halfPhaseLayout === "free";
     const factor = free ? 2 : activeWaveBlock ? Math.max(2, samplePhaseFactor) : Math.min(nestedPhaseFactor, maxNestedPhaseFactor());
     const sample = phaseSampleWindow(factor);
     const {width, height, left, top, column, row} = sample;
     phaseList.style.setProperty("--romb-grid-columns", Math.min(8, factor));
     sampleTiles(factor, width, height, ratio, false);
-    const palette = paintSampledTiles(phaseTiles, sample, marks, free);
+    const palette = paintSampledTiles(phaseTiles, sample, free);
     const cellSize = activeWaveBlock && phaseFullSize ? factor : 1;
     if (!free) for (const tile of phaseTiles) {
       tile.canvas.style.width = width * cellSize / ratio + "px";
@@ -5769,7 +5967,7 @@
       phaseShallower.disabled = factor === 2;
       const label = "1/" + factor + " · " + formatter.format(factor * factor) + (factor * factor % 10 === 4 ? " фазы" : " фаз");
       if (phaseDepthLabel.value !== label) phaseDepthLabel.value = label;
-      if (seekTarget === null) updatePhasePreviews(sample, marks);
+      if (seekTarget === null) updatePhasePreviews(sample);
     }
     if (scrollToHalfPhases) {
       scrollToHalfPhases = false;
@@ -5908,6 +6106,7 @@
   }
 
   function livePatternMarks() {
+    if (renderingPhaseSource) return;
     if (!options.patternColors && !options.searchAxes) return;
     if (!patternPainter || patternPainterWidth !== field.W) {
       patternPainter = createPatternPainter();
@@ -5927,7 +6126,7 @@
     const mode = patternArea?.value ?? "patterns";
     const geometry = rowAxisGeometry(source, patternAxisMask);
     const area = painter.update(source.val, mode, firstRow, {...axisSearch,enabled:live && options.searchAxes}, geometry);
-    if(painter===patternPainter && options.searchAxes) {
+    if(painter===patternPainter && options.searchAxes && !source.phaseRaster) {
       if (activeWaveBlock) Object.assign(activeWaveBlock, {axisCount:painter.foundAxes.length,
         axisPass:paintFrame(), axisRevision:statisticsPaintRevision, axisColorKey:colorKey});
       else axisSearchCount.textContent="Найдено: "+formatter.format(painter.foundAxes.length);
@@ -5937,7 +6136,7 @@
     if (!options.patternTransitions) return {area, axis, transitions: null};
     let repeatMarked;
     if (live && options.markRepeats) {
-      renderRhombs = sourceRhombs();
+      if (!source.phaseRaster) renderRhombs = sourceRhombs();
       repeatMarked = (row, column) => repeatTone(row, column) !== 0;
     }
     return {area, axis, transitions: painter.symmetricTransitions(source.val, mode, firstRow, repeatMarked, transitionLevels)};
@@ -5997,7 +6196,7 @@
     const previousSample = paintScene.plainSample;
     paintScene.plainSample = null;
     try {
-      const fillOnly = showContourFill && contourFillOnly;
+      const fillOnly = onlyContourCells();
       if (!geometry) return;
       const {scale, w, h} = geometry;
       if (!overviewImage || overviewImage.width !== w || overviewImage.height !== h) {
@@ -6412,7 +6611,9 @@
     const image = new ImageData(width, height), output = new Uint32Array(image.data.buffer);
     const samples = createFlatSamples(width);
     const priorStrobe = strobeRendering, priorDifference = screenDifference, priorFocus = screenHoleFocus;
+    const previousSource = renderingPhaseSource;
     try {
+      renderingPhaseSource = camera.baseBits;
       strobeRendering = camera.strobe;
       screenDifference = camera.difference;
       screenHoleFocus = camera.holeFocus;
@@ -6433,6 +6634,7 @@
         paintScopedStrobe(raster, -left, -top, 1, width, height, marks, output);
       }
     } finally {
+      renderingPhaseSource = previousSource;
       strobeRendering = priorStrobe;
       screenDifference = priorDifference;
       screenHoleFocus = priorFocus;
@@ -6587,6 +6789,7 @@
 
   function prepareAssemblyPaint(marks, includeEmptyLayers = true) {
     const {start, end, origin} = fieldColumns();
+    if (renderingPhaseSource) return {start, origin, displayWidth:end - start};
     const fill = contourFillEnabled();
     let regionShade, diagonalShade;
     if (fill || showDiagonalFill) {
@@ -6607,6 +6810,7 @@
     const color = pattern ?? patternColor(paint.marks, row * paint.displayWidth + displayColumn,
       displayColumn, row * W + column, paint.displayWidth, W);
     paintCell(pixels, priority, index, row, displayed, column, bit, color, paint);
+    if (renderingPhaseSource) return false;
     if (paint.diagonalShade) {
       const shade = paint.diagonalShade(row, displayed, bit);
       if (shade) putPaintPixel(pixels, priority, index, screenInk(diagonalColors[2 - shade], true), 4);
@@ -7113,9 +7317,9 @@
     // Each tile is already symmetric left to right, so only the vertical flip changes its samples.
     const reverseRows = transform && transform.mirrored !== transform.turned;
     const rows = rhombRows(), {W, H, val} = field;
-    const emptyMatches = activeWaveBlock && sequenceSearch?.emptyMarks(field, paintFrame());
+    const emptyMatches = !renderingPhaseSource && activeWaveBlock && sequenceSearch?.emptyMarks(field, paintFrame());
     const {origin} = paint;
-    const sideInks = sideBitPalettes[side < 0 ? 0 : 1]?.map(tone => {
+    const sideInks = (renderingPhaseSource ? null : sideBitPalettes[side < 0 ? 0 : 1])?.map(tone => {
       const [red, green, blue] = window.MayatnikFillPalette.rgb(tone);
       return (0xff000000 | (blue << 16) | (green << 8) | red) >>> 0;
     });
@@ -7570,7 +7774,7 @@
     const left = Math.max(0, Math.ceil(originX - sampleX));
     const right = Math.min(width, Math.ceil(originX + W * scale - sampleX));
     if (left >= right) return;
-    const difference = screenDifference?.field === field ? screenDifference : null;
+    const difference = !renderingPhaseSource && screenDifference?.field === field ? screenDifference : null;
     const paint = difference ? null : prepareAssemblyPaint(marks, false);
     const priority = difference ? null : new Uint8Array(pixels.length);
     const glyphPixel = digits ? Math.floor(scale / 7) : 0;
@@ -7612,7 +7816,7 @@
     const screenSample = plainScreenSample(geometry.scale), sampleX = screenSample?.x ?? .5, sampleY = screenSample?.y ?? .5;
     const {width:stride, height, x, y, scale} = geometry;
     let scratch = screenTop === undefined ? null : wavePartScratch;
-    const digits = !nativeCells && showBitDigits && scale >= digitMinScale && !(showContourFill && contourFillOnly);
+    const digits = !nativeCells && showBitDigits && scale >= digitMinScale && !onlyContourCells();
     withWaveBlock(block, pass, () => {
       renderRhombs = sourceRhombs();
       const marks = livePatternMarks();
@@ -7666,7 +7870,7 @@
             const raster = fieldRaster(gx, gy, scale, nativeBounds);
             paintFieldColors(raster, scale, width, h, marks, pixels, samples);
             paintScopedStrobe(raster, gx, gy, scale, width, h, marks, pixels);
-            if (!nativeCells && !(showContourFill && contourFillOnly) && (showBitDigits || showBitCenters) && scale >= digitMinScale) {
+            if (!nativeCells && !onlyContourCells() && (showBitDigits || showBitCenters) && scale >= digitMinScale) {
               paintFieldBitMarks(raster, scale, {width, height:h, focusMask:holeFocusMasks.get(pixels),
                 data:new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.byteLength)});
             }
@@ -7725,10 +7929,18 @@
     const pass = fieldWave.pass;
     const sample = withWaveBlock(items[index].block, pass, () => phaseSampleWindow(factor));
     const scratch = {};
-    function sourceAt(i) {
-      const block = items[i].block;
+    function sourceFor(block) {
       return {frame:block.run.frame, getImage(id) {
-        return withWaveBlock(block, pass, () => previewTile(sample, id, scratch, livePatternMarks()));
+        return withWaveBlock(block, pass, () => {
+          const previous = strobeRendering;
+          try {
+            strobeRendering = strobeActive() && strobe.inverted;
+            return previewTile(sample, id, scratch);
+          } finally { strobeRendering = previous; }
+        });
+      }, freeze() {
+        return sourceFor({...block, source:copyPhaseSource(block.source),
+          differenceBits:block.differenceBits?.slice()});
       }};
     }
     function series(start, exporting) {
@@ -7738,12 +7950,14 @@
         if (exporting && (fieldWave.pass !== pass || fieldWave.revision !== revision)) {
           throw Error("Аниматрица изменилась. Остановите её и повторите сохранение.");
         }
-        return sourceAt(cursor);
+        return sourceFor(items[cursor].block);
       }
       return {current, next() { return ++cursor < items.length ? current() : null; }};
     }
-    const source = sourceAt(index), manual = halfPhaseLayout === "manual";
-    phasePreviews.update({...source, key:["wave", index, pass, fieldWave.revision, colorKey, factor].join("/"),
+    const source = sourceFor(items[index].block), manual = halfPhaseLayout === "manual";
+    phasePreviews.update({...source, layout:["wave", halfPhaseLayout, factor, index, items.length].join("/"),
+      key:[pass, fieldWave.revision].join("/"),
+      paintKey:[statisticsPaintRevision, colorKey, strobeRendering, holeColorFocus].join("/"),
       manual, window:sample, moving:fieldWave.moving, order:manual ? manualPhaseOrder(factor) : nestedPhaseOrder(factor),
       minFrame:1, maxFrame:items.length, range:[1,items.length], rangeKind:"Блоки Аниматрицы для GIF",
       openSequence:() => series(index, false), openRange:(_, first) => series(first - 1, true)});
@@ -7832,7 +8046,7 @@
           const placement = waveSourcePlacement(item) ?? item;
           view.x = unfoldedWaveColumn(placement.part, view.x + placement.bounds.left - placement.left); view.y += placement.bounds.top - placement.top;
           freeHalfPhases = card.free;
-          withWaveBlock(block, fieldWave.pass, () => paintHalfPhases(ratio, livePatternMarks()));
+          withWaveBlock(block, fieldWave.pass, () => paintHalfPhases(ratio));
         } finally { freeHalfPhases = previous; view.x = savedX; view.y = savedY; }
         return;
       }
@@ -7860,7 +8074,7 @@
       try {
         const placement = waveSourcePlacement(item) ?? item;
         view.x = unfoldedWaveColumn(placement.part, view.x + placement.bounds.left - placement.left); view.y += placement.bounds.top - placement.top;
-        withWaveBlock(block, fieldWave.pass, () => paintHalfPhases(ratio, livePatternMarks()));
+        withWaveBlock(block, fieldWave.pass, () => paintHalfPhases(ratio));
       } finally { view.x = savedX; view.y = savedY; }
       phaseTiles.forEach((source, at) => {
         const tile = card.canvases[at];
@@ -7925,6 +8139,8 @@
     const layout = waveFieldLayout();
     syncWaveFoldColumnsButton(layout);
     const {items} = layout;
+    const showPhases = halfPhaseMode() && items.length > 0;
+    renderingPhaseSource = showPhases;
     if (loupeViewport) loupeViewport.waveItems = items;
     words.fill(0);
     for (const item of items) {
@@ -7939,7 +8155,8 @@
     }
     // The existing phase panel follows the block selected by the source toggle
     // (or the first one). Its four native phases are never stitched across sources.
-    if (halfPhaseMode() && items.length && !paintWavePhases(items, ratio)) {
+    renderingPhaseSource = false;
+    if (showPhases && !paintWavePhases(items, ratio)) {
       const index = fieldWave.sourceControl ?? 0, item = items[index] ?? items[0], {block} = item;
       const label = byId("romb-wave-phase-source");
       label.hidden = false;
@@ -7950,7 +8167,7 @@
         view.x = unfoldedWaveColumn(placement.part, view.x + placement.bounds.left - placement.left);
         view.y += placement.bounds.top - placement.top;
         withWaveBlock(block, fieldWave.pass, () => {
-          paintHalfPhases(ratio, livePatternMarks());
+          paintHalfPhases(ratio);
         });
       } finally { view.x = savedX; view.y = savedY; }
     }
@@ -8040,6 +8257,8 @@
   }
 
   function paintScene() {
+    const previousSource = renderingPhaseSource;
+    renderingPhaseSource = false;
     const previousSample = paintScene.plainSample;
     paintScene.plainSample = null;
     try {
@@ -8221,7 +8440,7 @@
       if (loupe) {
         loupeViewport = {x, y, scale, bounds, field, frame, wavePass:wave ? fieldWave.pass : null,
           strobe:strobeRendering, difference:screenDifference, holeFocus:screenHoleFocus,
-          plainSample:!!plainScreenSample(scale),
+          baseBits:halfPhases && !cycling, plainSample:!!plainScreenSample(scale),
           composite:!wave && (cycling || isolated || four || rhombCopiesActive() || fullPhaseLayout() || wholeStudy || wholePair || cornersStudy)};
       }
       if (draftTwo && mainTab) {
@@ -8242,8 +8461,10 @@
         hideCornerCopies();
         if (!waveVertexStates.size) clearVertexFlash();
         const items = paintWaveField(raster, scale, w, h, ratio);
+        renderingPhaseSource = halfPhases && items.length > 0;
         context.putImageData(pixels, 0, 0);
-        if (showBitGrid || options.searchAxes) for (const item of items) {
+        const showAxes = !renderingPhaseSource && options.searchAxes;
+        if (showBitGrid || showAxes) for (const item of items) {
           const placement = waveSourcePlacement(item);
           if (!placement) continue;
           const top = y + placement.top * scale, bottom = top + placement.height * scale;
@@ -8258,7 +8479,7 @@
               context.rect(x + (placement.left + strip.left) * scale, top, strip.width * scale, placement.height * scale);
               context.clip();
               if (showBitGrid) paintBitCenterGrid(context, local, scale);
-              if (options.searchAxes) { livePatternMarks(); paintFieldGuides(context, local.x, local.y, scale, ratio, styles, patternPainter, false); }
+              if (showAxes) { livePatternMarks(); paintFieldGuides(context, local.x, local.y, scale, ratio, styles, patternPainter, false); }
               context.restore();
             }
           });
@@ -8290,17 +8511,18 @@
         syncFrameSlider();
         return;
       }
-      const marks = four ? null : livePatternMarks();
+      const marks = four || (halfPhases && !showStatistics) ? null : livePatternMarks();
       updateStatistics(marks);
+      if (halfPhases) paintHalfPhases(ratio);
+      renderingPhaseSource = halfPhases && !cycling;
       const centerSource = assembly === "center" ? paintCenterAssembly(ratio, scale, bounds, marks) : null;
-      const fillOnly = showContourFill && contourFillOnly;
-      if (halfPhases) paintHalfPhases(ratio, marks);
+      const fillOnly = onlyContourCells();
       if (cycling) {
         hideCornerCopies();
         clearVertexFlash();
         combinedView.hidden = true;
         if (bookEnabled) paintBook({x, y, scale}, marks);
-        else paintCyclePhase(x, y, scale, bounds, marks);
+        else paintCyclePhase(x, y, scale, bounds);
         paintGifCrop(context, canvas, view, x, y, scale, ratio);
         updateLabels(scale, null, fillOnly);
         return;
@@ -8386,7 +8608,10 @@
       else if (!zen && !hubScene && !variantPane) paintCombined();
 
       updateLabels(scale, compare ? selectedScale : null, fillOnly);
-    } finally { paintScene.plainSample = previousSample; }
+    } finally {
+      renderingPhaseSource = previousSource;
+      paintScene.plainSample = previousSample;
+    }
   }
 
   function positionTransport(raster, scale, rect, width, height, centered) {
@@ -8494,7 +8719,7 @@
     renderRhombs = sourceRhombs();
     const shift = (center - horizontalCenter()) * scale * (square ? Math.SQRT1_2 : 1);
     const raster = fieldRaster(x + shift, y - (square ? shift : 0), scale, fullFieldBounds());
-    const fillOnly = showContourFill && contourFillOnly;
+    const fillOnly = onlyContourCells();
     paintFieldColors(raster, scale, width, height, livePatternMarks(), words, flatSamples);
     if (!fillOnly && (showBitDigits || showBitCenters) && scale >= digitMinScale) paintFieldBitMarks(raster, scale);
     context.putImageData(pixels, 0, 0);
@@ -8640,7 +8865,7 @@
   }
 
   function paintScopedStrobe(raster, x, y, scale, width, height, marks, target = words) {
-    if ((!activeWaveBlock && screenDifference?.field === field) || !strobeFrameApplies()) return;
+    if ((!renderingPhaseSource && !activeWaveBlock && screenDifference?.field === field) || !strobeFrameApplies()) return;
     const polygons = projectedStrobePolygons(strobeScope, x, y, scale);
     if (!polygons.length) return;
     const sample = plainScreenSample(scale);
@@ -9249,7 +9474,7 @@
   }
 
   function contourRegionShade(raster, scale, diagonal = false, viewport) {
-    const scratch = contourScratch[Number(diagonal)];
+    const scratch = (field.phaseRaster ? phasePaintTools.contours : contourScratch)[Number(diagonal)];
     const baseShade = diagonal ? diagonalShadeByBit : cellEdgeShadeByBit;
     const fallbackShade = (_row, _col, bit) => baseShade(bit);
     const {start, end, origin} = fieldColumns();
@@ -9660,13 +9885,13 @@
   }
 
   function paintFieldBitMarks(raster, scale, target = pixels) {
-    if (!activeWaveBlock && screenDifference?.field === field) return;
+    if (!renderingPhaseSource && !activeWaveBlock && screenDifference?.field === field) return;
     const visible = visibleFieldCells(raster, scale, target);
     if (!visible) return;
     const {x, y} = raster;
     const {width, height, data} = target;
     const targetWords = new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4);
-    const holeFocusMask = screenHoleFocus !== null ? target.focusMask ?? holeFocusMasks.get(data.buffer) : null;
+    const holeFocusMask = !renderingPhaseSource && screenHoleFocus !== null ? target.focusMask ?? holeFocusMasks.get(data.buffer) : null;
     const {W, val} = field;
     const {origin, firstRow, lastRow, firstColumn, lastColumn} = visible;
     const parity = renderedRowParity(fieldRowOrigin());
@@ -9839,8 +10064,8 @@
       bits:paintBitPlanes.get(cornerSourceWords), ranks:paintPriorities.get(cornerSourceWords),
       palette:[screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)],
       baseRank:baseBitRank + 1,
-      paintOnly:onlyPatternCells() || (showContourFill && contourFillOnly),
-      invertRows:alternateRowColors || (fractalActive() && alternateFractalTiers)
+      paintOnly:onlyPatternCells() || onlyContourCells(),
+      invertRows:!renderingPhaseSource && (alternateRowColors || (fractalActive() && alternateFractalTiers))
     } : null;
     const gridLayout=options.cornerGridBottomFirst ? "grid-mirror-bottom-first" : "grid-mirror-bottom";
     const layout=mirrorGrid ? gridLayout : geometry.cornersStudy ? "corners-down-study" :
@@ -10256,7 +10481,7 @@
     context.strokeStyle = styles.getPropertyValue("--romb-border").trim();
     const rows = options.fractalUpper && fractalMirrorMode !== "off" ? depth + fractalTileHeight(depth) : H;
     context.strokeRect(x + start * scale, y, (end - start) * scale, rows * scale);
-    if(options.searchAxes && painter?.foundAxes.length) {
+    if(!renderingPhaseSource && options.searchAxes && painter?.foundAxes.length) {
       context.save();context.globalAlpha=.35;context.setLineDash([3*ratio,3*ratio]);context.beginPath();
       for(const found of painter.foundAxes) {
         context.moveTo(x+(start+found.x+.5)*scale,y+(found.y+.5)*scale);
@@ -10265,7 +10490,7 @@
       context.stroke();context.restore();
     }
     if (frame && showRowGuides) {
-      const guideAxes = options.patternColors ? painter?.guideAxes : null;
+      const guideAxes = !renderingPhaseSource && options.patternColors ? painter?.guideAxes : null;
       const axisPositions = guideAxes?.length ? guideAxes : [rowAxisGeometry().primary?.position];
       for (const [index, position] of axisPositions.entries()) {
         const axis = position - origin;
@@ -10309,7 +10534,7 @@
   function paintFlatBits(x, y, scale, w, h, output, samples, area, paint) {
     const screenSample = plainScreenSample(scale), sampleX = screenSample?.x ?? .5, sampleY = screenSample?.y ?? .5;
     const {marks, emptyLayers, difference} = paint;
-    const emptyMatches = activeWaveBlock && sequenceSearch?.emptyMarks(field, paintFrame());
+    const emptyMatches = !renderingPhaseSource && activeWaveBlock && sequenceSearch?.emptyMarks(field, paintFrame());
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const left = Math.max(start, area?.left ?? start), right = Math.min(end, area?.right ?? end);
@@ -11871,7 +12096,7 @@
       overlay.words = new Uint32Array(overlay.image.data.buffer);
       overlay.samples = createFlatSamples(w, true);
     }
-    const fillOnly = showContourFill && contourFillOnly;
+    const fillOnly = onlyContourCells();
     const raster = paintOverviewPixels(geometry, marks, overlay.words, overlay.samples);
     context.putImageData(overlay.image, 0, 0);
     context.save();
@@ -15569,10 +15794,13 @@
     if (showFrameDifference) {
       const target = seekTarget ?? frame;
       if (target > 0 && target !== differenceAnchor && !currentFrameDifference()) {
-        seek(target);
+        if (multiplePhaseView()) {
+          stop();
+          seek(target, undefined, true);
+        } else seek(target);
         finishStepBeforePainting = pending !== 0;
       }
-    } else previousFrameBits = frameDifference = null;
+    } else if (!multiplePhaseView()) previousFrameBits = frameDifference = null;
     syncEdgeButtons();
     save();
     redraw();
@@ -15991,7 +16219,7 @@
     transitionLevels=settings.transitionLevels;transitionLevelsInput.value=transitionLevels;
     areaFillThreshold=settings.areaFillThreshold;areaFillMin.value=areaFillThreshold;
     areaFillPalette.value=settings.areaFillPalette;
-    patternPainter=patternMarks=null;areaFillPainter?.clear();colorKey=null;
+    patternPainter=patternMarks=null;clearAreaFillHistory();colorKey=null;
     if (options.apexPaint && previousArea !== patternArea.value) refreshApexPaint();
     else if (fieldWave?.values && options.largeAreaFill) fieldWave.rebuild();
     syncBitColors();applyPatternSettings();
@@ -16153,7 +16381,7 @@
   });
   areaFillButton?.addEventListener("click", () => {
     options.largeAreaFill = !options.largeAreaFill;
-    areaFillPainter?.clear();
+    clearAreaFillHistory();
     if (fieldWave?.values) fieldWave.rebuild();
     byId("romb-area-fill-status").hidden = true;
     syncEdgeButtons(); save(); redraw();
@@ -16361,7 +16589,7 @@
       patternMarks = null;
       patternPainter = null;
       constructionWidthCache = null;
-      areaFillPainter?.clear();
+      clearAreaFillHistory();
       holeCountPainter?.clear();
       for (const {painter} of emptyFills) painter?.clear();
       invalidateContourRegions();
@@ -16373,7 +16601,7 @@
       discardCheckpointsFrom(origin.at);
       if (frame < origin.at) return;
       const target = frame;
-      areaFillPainter?.clear();
+      clearAreaFillHistory();
       patternPainter = null;
       constructionWidthCache = null;
       restoreCheckpoint(origin.at, origin);
@@ -18054,7 +18282,7 @@
             apexWave = block.run.apexWave;
             block.apex = seedWaveApex(block.source, block.firstCell, apexSeed === "source");
           } finally { apexWave = live; }
-        } else if (block.apex) block.apex = block.apex.map(wave => advanceApexWave(wave, block.source));
+        } else if (block.apex) block.apex = advanceApexWaves(block.apex, block.source);
         if (rewound) block.areaPainter = null;
       },
       afterComputedPass({blocks, pass, scene:animatrix}) {

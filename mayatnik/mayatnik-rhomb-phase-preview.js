@@ -40,6 +40,7 @@
       if (rates.includes(saved?.rate)) rate = saved.rate;
     } catch { /* Optional local preferences. */ }
     let scene = null, sequence = null, following = null, notice = "";
+    let heldCurrent = null, heldFollowing = null;
     let slot = 0, orderKey = "", timer = 0, deadline = 0, progress = 0;
     let sourceChanged = false, painted = false, wasVisible = false, pageShown = true, destroyed = false;
     let onScreen = !("IntersectionObserver" in window);
@@ -92,7 +93,7 @@
 
     function paint() {
       if (!scene) return;
-      if (sourceChanged) {
+      if (sourceChanged && (playing || !heldCurrent)) {
         sequence = following = null;
         notice = "";
         sourceChanged = false;
@@ -109,17 +110,27 @@
           notice = " · " + (error?.message || "Не удалось открыть общий цикл");
         }
       }
+      if (!playing && !heldCurrent) {
+        try {
+          heldCurrent = scene.freeze ? scene.freeze() : open(scene).current();
+          heldFollowing = following?.freeze ? following.freeze() : following;
+        } catch {
+          heldCurrent ??= scene;
+          heldFollowing ??= following;
+        }
+      }
+      const current = heldCurrent ?? scene, next = heldFollowing ?? following;
       let image;
       try {
-        image = imageAt(scene, phase);
-        draw(views[0], image, scene.frame, path);
+        image = imageAt(current, phase);
+        draw(views[0], image, current.frame, path);
       } catch {
-        draw(views[0], null, scene.frame, path);
+        draw(views[0], null, current.frame, path);
       }
-      if (!following) draw(views[1], image, scene.frame, path, notice);
+      if (!next) draw(views[1], image, current.frame, path, notice);
       else {
-        try { draw(views[1], imageAt(following, phase), following.frame, path, notice); }
-        catch { draw(views[1], null, following.frame, path); }
+        try { draw(views[1], imageAt(next, phase), next.frame, path, notice); }
+        catch { draw(views[1], null, next.frame, path); }
       }
       painted = true;
     }
@@ -170,6 +181,7 @@
 
     function play() {
       if (playing || destroyed) return;
+      heldCurrent = heldFollowing = null;
       playing = true;
       syncControls();
       save();
@@ -180,6 +192,7 @@
     function stop() {
       suspend();
       playing = false;
+      if (visible()) paint();
       syncControls();
       save();
     }
@@ -279,7 +292,10 @@
       // Large orders can expose only length, at(slot) and a stable key.
       const order = next.order.key ?? (Array.isArray(next.order) && next.order.length <= 64 ? next.order.join(",") : next.order);
       const newOrder = !scene || order !== orderKey;
-      const restart = !scene || scene.key !== next.key || newOrder || (!next.moving && scene.frame !== next.frame);
+      const newLayout = !scene || scene.layout !== next.layout;
+      const restart = newLayout || newOrder || scene.key !== next.key || scene.source !== next.source ||
+        (!next.moving && scene.frame !== next.frame);
+      if (scene?.paintKey !== next.paintKey) painted = false;
       scene = next;
       if (gifButton) gifButton.hidden = !next.manual;
       rangeBox.hidden = !next.manual;
@@ -296,7 +312,10 @@
       }
       if (!next.manual && gifStatus) gifStatus.textContent = "";
       root.hidden = false;
-      if (newOrder) { painted = false; slot = 0; progress = 0; orderKey = order; }
+      if (newOrder || newLayout) {
+        heldCurrent = heldFollowing = null;
+        painted = false; slot = 0; progress = 0; orderKey = order;
+      }
       if (restart) sourceChanged = true;
       // Stopped samples remain frozen while the main transport keeps painting.
       // A running source update never postpones an already scheduled phase.
@@ -306,7 +325,7 @@
 
     function clear() {
       suspend();
-      scene = sequence = following = null;
+      scene = sequence = following = heldCurrent = heldFollowing = null;
       sourceChanged = painted = wasVisible = false;
       notice = "";
       slot = progress = 0;

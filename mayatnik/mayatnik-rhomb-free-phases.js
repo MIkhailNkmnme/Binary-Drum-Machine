@@ -1,4 +1,4 @@
-/* Free placement of the four half-scale Rhomb Pendulum phases, v0.004. */
+/* Free placement of the four half-scale Rhomb Pendulum phases, v0.005. */
 (() => {
   "use strict";
 
@@ -148,10 +148,12 @@
         canvas.style.width = viewWidth / ratio + "px";
         canvas.style.height = viewHeight / ratio + "px";
         const image = context.createImageData(viewWidth, viewHeight);
-        raster = {image, words: new Uint32Array(image.data.buffer), cells: new Uint8Array(viewWidth * viewHeight)};
+        raster = {image, words:new Uint32Array(image.data.buffer), oneInks:new Uint32Array(viewWidth * viewHeight),
+          cells:new Uint8Array(viewWidth * viewHeight)};
       }
       const originX = Math.round(camera[0] * cellSize), originY = Math.round(camera[1] * cellSize);
-      const {words, cells} = raster;
+      const {words, oneInks, cells} = raster;
+      const inks = [words, oneInks], inputMask = [16, 32], overlap = 64;
       words.fill(0);
       cells.fill(0);
       for (let i = 0; i < tiles.length; i++) {
@@ -168,23 +170,38 @@
             const sourceCol = Math.floor(col / cellSize);
             const sourceIndex = src + (flipX ? width - 1 - sourceCol : sourceCol);
             const cell = source.freeCells[sourceIndex];
-            if (!cell) continue;
             const at = dst + col;
+            const ink = source.words[sourceIndex];
             const covered = cells[at];
-            if (!covered) {
-              cells[at] = cell;
-              words[at] = source.words[sourceIndex];
+            if (!cell) {
+              // A fill on an empty cell has a colour but contributes no bit.
+              if (ink && !covered) words[at] = ink;
               continue;
             }
-            // Low bits encode presence and value. Upper bits carry search marks.
-            const a = (covered & 3) - 1, b = (cell & 3) - 1;
-            const bit = mode === "and" ? (a & b) : (a ^ b);
-            const marks = (covered | cell) & 12;
-            cells[at] = (bit + 1) | marks;
-            const outputBit = mode === "xnor" ? (bit ^ 1) : bit;
-            words[at] = marks ? highlights[outputBit + (marks & 8 ? 2 : 0)] : palette[outputBit];
+            // An explicitly matched empty position represents zero in a search.
+            const bit = (cell & 3) === 2 ? 1 : 0;
+            if (!covered) {
+              words[at] = oneInks[at] = 0;
+              cells[at] = (cell & 12) | (bit + 1) | inputMask[bit];
+            } else {
+              const previous = (covered & 3) - 1;
+              const combined = mode === "and" ? previous & bit : previous ^ bit;
+              cells[at] = ((covered | cell) & ~3) | (combined + 1) | overlap | inputMask[bit];
+            }
+            // Retain a locally painted colour for each possible result. A plain
+            // or hidden sample cannot erase an overlapping painted sample.
+            if (ink && (!inks[bit][at] || ink !== palette[bit])) inks[bit][at] = ink;
           }
         }
+      }
+      for (let at = 0; at < cells.length; at++) {
+        const cell = cells[at];
+        if (!cell) continue;
+        let bit = (cell & 3) - 1;
+        if (mode === "xnor" && (cell & overlap)) bit ^= 1;
+        if (cell & 4) words[at] = highlights[bit + (cell & 8 ? 2 : 0)];
+        else if (cell & inputMask[bit]) words[at] = inks[bit][at];
+        else words[at] = words[at] || oneInks[at] ? palette[bit] : 0;
       }
       context.putImageData(raster.image, 0, 0);
     }
