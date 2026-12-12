@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.302 */
+/* Ромбовый Маятник v0.303 */
 (() => {
   "use strict";
 
@@ -16957,6 +16957,8 @@
       actualFrame.setAttribute("aria-label", "Рассчитанный кадр");
       actualFrame.setAttribute("aria-live", "off");
       actualFrame.hidden = true;
+      const targetText = targetFrame.appendChild(document.createElement("span"));
+      const actualText = actualFrame.appendChild(document.createElement("span"));
       brandAnchor.append(targetFrame, actualFrame);
       const ns = "http://www.w3.org/2000/svg";
       const textMasks = [brandName, brandDomain].map((button, index) => {
@@ -16979,43 +16981,48 @@
         return {svg, diamond, box, geometry:null};
       }).filter(Boolean);
       let playBounds;
+      function frameMarkerHeight(x) {
+        if (draftTwo) return playBounds.height;
+        const overPlay = x + 1 > playBounds.left && x - 1 < playBounds.right;
+        return playBounds.height * (overPlay ? 2 : 1);
+      }
       updateBrandFramePresentation = (x, actualX = x) => {
         const wave = fieldWave?.values ? fieldWave : null;
         const actual = wave ? wave.transportFrame : frame, target = wave ? wave.target : seekTarget;
         const targetValue = formatter.format(target ?? actual), actualValue = formatter.format(actual);
-        if (targetFrame.textContent !== targetValue) targetFrame.textContent = targetValue;
-        if (actualFrame.textContent !== actualValue) actualFrame.textContent = actualValue;
+        if (targetText.textContent !== targetValue) targetText.textContent = targetValue;
+        if (actualText.textContent !== actualValue) actualText.textContent = actualValue;
         actualMarker.hidden = target === null || target === actual;
         actualFrame.hidden = actualMarker.hidden;
         if (!playBounds) return;
-        const overPlay = x + 1 > playBounds.left && x - 1 < playBounds.right;
-        const height = playBounds.height * (overPlay ? 2 : 1);
+        const height = frameMarkerHeight(x);
         const markerTop = playBounds.bottom - height, y = markerTop + height / 2;
         marker.style.left = x - 1 + "px";
         marker.style.top = markerTop + "px";
         marker.style.height = height + "px";
-        const actualOverPlay = actualX + 1 > playBounds.left && actualX - 1 < playBounds.right;
-        const actualHeight = playBounds.height * (actualOverPlay ? 2 : 1);
+        const actualHeight = frameMarkerHeight(actualX);
         const actualTop = playBounds.bottom - actualHeight;
-        // Draft triangles extend 65% beyond either side of each number.
         const labelSpacing = draftTwo ? 30 : 18;
         let labelLift = 0;
         if (!actualFrame.hidden && Math.abs(actualTop - markerTop) < labelSpacing) {
-          const minDistance = draftTwo ? 1.15 * (actualFrame.offsetWidth + targetFrame.offsetWidth)
+          const minDistance = draftTwo ? (actualFrame.offsetWidth + targetFrame.offsetWidth) / 2
             : (actualValue.length + targetValue.length) * 4 + 12;
           if (Math.abs(actualX - x) < minDistance) labelLift = labelSpacing;
         }
         const tipOffset = draftTwo ? playBounds.height / 2 - 1 : -3;
         actualMarker.style.left = actualX - 1 + "px";
-        actualMarker.style.top = actualTop - labelLift + "px";
-        actualMarker.style.height = actualHeight + labelLift + "px";
+        const lineLift = draftTwo ? 0 : labelLift;
+        actualMarker.style.top = actualTop - lineLift + "px";
+        actualMarker.style.height = actualHeight + lineLift + "px";
         targetFrame.style.left = x + "px";
         targetFrame.style.top = markerTop + tipOffset + "px";
         actualFrame.style.left = actualX + "px";
         actualFrame.style.top = actualTop + tipOffset - labelLift + "px";
-        frameControl.style.setProperty("--brand-thumb-height", height + 8 + "px");
-        frameControl.style.setProperty("--brand-thumb-margin", markerTop - playBounds.trackTop - 4 + "px");
-        frameControl.style.setProperty("--brand-thumb-shift", y - playBounds.trackCenter + "px");
+        // Keep the native drag handle reachable from the label above the Play button.
+        const topGrip = draftTwo ? Math.max(4, playBounds.labelHeight - tipOffset) : 4;
+        frameControl.style.setProperty("--brand-thumb-height", height + topGrip + 4 + "px");
+        frameControl.style.setProperty("--brand-thumb-margin", markerTop - playBounds.trackTop - topGrip + "px");
+        frameControl.style.setProperty("--brand-thumb-shift", y - playBounds.trackCenter + (4 - topGrip) / 2 + "px");
         const radius = height / 2;
         for (const {diamond, box, geometry} of textMasks) {
           if (!geometry) continue;
@@ -17034,7 +17041,7 @@
         frameControl.style.width = Math.max(name.right, domain.right) - start + "px";
         frameControl.style.height = Math.max(name.bottom, domain.bottom, playRect.bottom) - top + "px";
         playBounds = {left:playRect.left-anchor.left, right:playRect.right-anchor.left,
-          bottom:playRect.bottom-anchor.top, height:playRect.height, trackTop:top-anchor.top,
+          bottom:playRect.bottom-anchor.top, height:playRect.height, labelHeight:targetFrame.offsetHeight, trackTop:top-anchor.top,
           trackCenter:(top+Math.max(name.bottom, domain.bottom, playRect.bottom))/2-anchor.top};
         frameControl.style.setProperty("--brand-track-height", playRect.height + "px");
         for (const entry of textMasks) {
