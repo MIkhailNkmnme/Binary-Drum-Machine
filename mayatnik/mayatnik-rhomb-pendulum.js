@@ -1086,7 +1086,7 @@
     waveSwapPending = revealWaveUnfold = false;
     syncWaveUnfoldButtons();
     syncWaveFieldEditor();
-    zoomMode = saved.fixedExactZoom === true ? "locked" : saved.plainReducedZoom === true ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
+    zoomMode = saved.fixedExactZoom === true ? (separateHalfPhases ? "fixed" : "locked") : saved.plainReducedZoom === true ? "plain" : saved.allowReducedZoom === true ? "compare" : "fixed";
     plainPhaseIndices.clear();
     if (separateHalfPhases && saved.plainPhaseIndices && typeof saved.plainPhaseIndices === "object") {
       for (const [key, index] of Object.entries(saved.plainPhaseIndices)) {
@@ -4235,11 +4235,10 @@
     if (camera === view && bookEnabled && frameSequenceActive()) return scale;
     // Lock the physical raster even when fitting, restoring a scene or framing video.
     if (camera === view && zoomMode === "locked") return 1;
-    if (camera === view && halfPhaseMode()) {
-      // The wave phase cards have their own sampling scale. Its field and unfolds can zoom in.
-      return fieldWave?.values && scale !== null ? Math.max(1, scale) : 1;
+    if (camera === view && separateHalfPhases) {
+      if (zoomMode === "compare") return 1;
+      if (zoomMode === "fixed" && scale !== null) return Math.max(1, scale);
     }
-    if (camera === view && separateHalfPhases && zoomMode !== "plain" && !fieldWave?.values && scale !== null) return Math.max(1, scale);
     if (scale !== null && camera === view && hubScene && !hubTriangleFeed && !camera.gifCrop.enabled) return Math.max(zoomMode === "fixed" ? 1 : 1/4,scale);
     return scale !== null && camera === view && zoomMode === "fixed" && !camera.gifCrop.enabled ? Math.max(1, scale) : scale;
   }
@@ -4410,7 +4409,7 @@
     if (available <= 0) return 1;
     const scale = available >= 1 ? Math.floor(available) : 1 / Math.ceil(1 / available);
     // Fit the adjacent columns together in auto zoom. A selected pixel lock still applies.
-    if (camera === view && zoomMode === "fixed" && fieldWave?.values && waveUnfoldsSideways()) return scale;
+    if (!separateHalfPhases && camera === view && zoomMode === "fixed" && fieldWave?.values && waveUnfoldsSideways()) return scale;
     return limitPixelScale(scale, camera);
   }
 
@@ -11448,11 +11447,11 @@
     const cluster = byId("romb-scale-mode-cluster");
     if (!cluster || !exactZoomButton) return;
     const expanded = !cluster.hidden;
-    exactZoomButton.querySelector("span").textContent = expanded ? "1/1" : "М";
+    const labels = {fixed:"1/1", locked:"1/1", compare:"Ф", plain:"М"};
+    exactZoomButton.querySelector("span").textContent = expanded ? "1/1" : separateHalfPhases ? labels[zoomMode] : "М";
     exactZoomButton.setAttribute("aria-expanded", String(expanded));
-    const description = halfPhaseMode() ? "1/1, фазы 1/2 под полем"
-      : {fixed:"1/1",compare:"фазы <1/1",plain:"уменьшение поля",locked:"фиксированный 1/1"}[zoomMode];
-    exactZoomButton.title = expanded ? "Масштаб один к одному"
+    const description = {fixed:"минимум 1/1",compare:"фазы",plain:"уменьшение поля",locked:"фиксированный 1/1"}[zoomMode];
+    exactZoomButton.title = expanded ? "Установить 1/1. Увеличение доступно, минимальный масштаб 1/1"
       : "Масштаб: " + description + ". Наведите или нажмите, чтобы выбрать режим.";
     exactZoomButton.setAttribute("aria-label", exactZoomButton.title);
   }
@@ -11463,12 +11462,18 @@
     cluster.id = "romb-scale-mode-cluster";
     cluster.className = "romb-scale-mode-cluster";
     cluster.setAttribute("role", "group");
-    cluster.setAttribute("aria-label", "Четыре режима масштаба");
+    cluster.setAttribute("aria-label", separateHalfPhases ? "Режимы масштаба: 1/1, М и Ф" : "Четыре режима масштаба");
     cluster.hidden = true;
-    cluster.append(reducedZoomButton, plainZoomButton, fixedExactZoomButton);
+    const buttons = [exactZoomButton, reducedZoomButton, plainZoomButton];
+    if (separateHalfPhases) {
+      cluster.dataset.phaseMenu = "";
+      fixedExactZoomButton.remove();
+      reducedZoomButton.querySelector("span").textContent = "Ф";
+      plainZoomButton.querySelector("span").textContent = "М";
+    } else buttons.push(fixedExactZoomButton);
+    cluster.append(...buttons.slice(1));
     fieldBoard.append(cluster);
     exactZoomButton.setAttribute("aria-controls", cluster.id);
-    const buttons = [exactZoomButton, reducedZoomButton, plainZoomButton, fixedExactZoomButton];
     let closeTimer, touchOpening = false;
     const position = () => {
       if (cluster.hidden) return;
@@ -15102,25 +15107,39 @@
   });
   exactZoomButton?.addEventListener("click", () => {
     samplePhaseFactor = 0;
+    if (separateHalfPhases) leaveBook();
     setFieldZoomMode("fixed");
+    zoomTo(1);
+    view.scale = 1;
     syncEdgeButtons();
     save();
-    zoomTo(1);
+    redraw();
   });
   reducedZoomButton?.addEventListener("click", () => {
-    samplePhaseFactor = 0;
     if (separateHalfPhases) {
-      const opening = !multiplePhaseView();
       leaveBook();
       phaseCycleEnabled = false;
-      if (opening && zen) leaveZen?.();
-      setFieldZoomMode(opening ? "compare" : "fixed");
+      if (zen) leaveZen?.();
+      if (fieldWave?.values) {
+        showWaveOriginal = true;
+        samplePhaseFactor = Math.max(2, samplePhaseFactor);
+        syncWaveUnfoldButtons();
+      } else samplePhaseFactor = 0;
+      if (halfPhaseLayout === "column") {
+        halfPhaseLayout = halfPhaseLayoutSelect.value = "grid";
+        halfPhaseLayoutSelect.dispatchEvent(new Event("change"));
+      }
+      setFieldZoomMode("compare");
       zoomTo(1);
       view.scale = 1;
       halfPhaseFocus = null;
-      scrollToHalfPhases = opening;
+      phasePage.value = "1";
+      scrollToHalfPhases = true;
       syncTransport();
-    } else setFieldZoomMode("compare");
+    } else {
+      samplePhaseFactor = 0;
+      setFieldZoomMode("compare");
+    }
     syncEdgeButtons();
     save();
     redraw();
@@ -15196,7 +15215,7 @@
       });
 
     }
-    reducedZoomButton.title = "Показать четыре фазы 1/2 под полем. Основное поле фиксируется в 1/1";
+    reducedZoomButton.title = "Показать минимум четыре фазы. Основное поле всегда в масштабе 1/1";
     reducedZoomButton.setAttribute("aria-label", reducedZoomButton.title);
     plainZoomButton.title = "Уменьшить основное поле. Ромб над пуском переключает фазы выборки";
     plainZoomButton.setAttribute("aria-label", plainZoomButton.title);
