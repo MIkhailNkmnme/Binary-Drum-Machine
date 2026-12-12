@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.300 */
+/* Ромбовый Маятник v0.301 */
 (() => {
   "use strict";
 
@@ -685,10 +685,18 @@
       const caret = Math.max(0, input.value.length - place);
       input.setSelectionRange(caret, caret);
     }
-    input.addEventListener("pointerup", rememberPlace);
-    input.addEventListener("keyup", event => {
-      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") rememberPlace();
-    });
+    if (draftTwo) {
+      input.title = "Число проходов за шаг. Стрелки и колёсико меняют число на единицу.";
+      minus.title = "Уменьшить число проходов на один";
+      plus.title = "Увеличить число проходов на один";
+      minus.setAttribute("aria-label", minus.title);
+      plus.setAttribute("aria-label", plus.title);
+    } else {
+      input.addEventListener("pointerup", rememberPlace);
+      input.addEventListener("keyup", event => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") rememberPlace();
+      });
+    }
     input.addEventListener("input", () => {
       const text = input.value;
       const digits = text.replace(/[^0-9]/g, "");
@@ -697,7 +705,7 @@
         input.value = digits;
         input.setSelectionRange(caret, caret);
       }
-      rememberPlace();
+      if (!draftTwo) rememberPlace();
     }, true);
     input.addEventListener("keydown", event => {
       if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
@@ -795,12 +803,17 @@
 
   function positionSpeedLabel() {
     if (!speedDecoration) return;
-    const width = speed.clientWidth, labelWidth = speedValue.offsetWidth;
+    const width = speed.clientWidth;
     const nativeProgress = 100 * (speed.valueAsNumber - Number(speed.min)) / Math.max(1, Number(speed.max) - Number(speed.min));
     const progress = Number(speed.max) === 117 ? speed.valueAsNumber === 117 ? 100 : 92 * speed.valueAsNumber / 116 : nativeProgress;
     speed.style.setProperty("--speed-thumb-shift", ((progress - nativeProgress) * Math.max(0, width - hubSliderThumbWidth) / 100) + "px");
     const thumb = syncSliderOutline(speedDecoration, width, progress);
     speedDecoration.track.style.setProperty("--speed-progress", progress + "%");
+    if (draftTwo && mainTab) {
+      speedValue.style.left = thumb + "px";
+      return;
+    }
+    const labelWidth = speedValue.offsetWidth;
     const gap = hubSliderThumbHalf + hubSliderLabelGap;
     const left = [thumb + gap, thumb - gap - labelWidth].find(x => x >= 0 && x + labelWidth <= width);
     speedValue.style.left = (left ?? clamp(thumb - labelWidth / 2, 0, Math.max(0, width - labelWidth))) + "px";
@@ -16984,16 +16997,22 @@
         const actualOverPlay = actualX + 1 > playBounds.left && actualX - 1 < playBounds.right;
         const actualHeight = playBounds.height * (actualOverPlay ? 2 : 1);
         const actualTop = playBounds.bottom - actualHeight;
-        const labelsClose = !actualFrame.hidden && Math.abs(actualX - x) <
-          (actualValue.length + targetValue.length) * 4 + 12 && Math.abs(actualTop - markerTop) < 18;
-        const labelLift = labelsClose ? 18 : 0;
+        // Draft triangles extend 65% beyond either side of each number.
+        const labelSpacing = draftTwo ? 30 : 18;
+        let labelLift = 0;
+        if (!actualFrame.hidden && Math.abs(actualTop - markerTop) < labelSpacing) {
+          const minDistance = draftTwo ? 1.15 * (actualFrame.offsetWidth + targetFrame.offsetWidth)
+            : (actualValue.length + targetValue.length) * 4 + 12;
+          if (Math.abs(actualX - x) < minDistance) labelLift = labelSpacing;
+        }
+        const tipOffset = draftTwo ? playBounds.height / 2 - 1 : -3;
         actualMarker.style.left = actualX - 1 + "px";
         actualMarker.style.top = actualTop - labelLift + "px";
         actualMarker.style.height = actualHeight + labelLift + "px";
         targetFrame.style.left = x + "px";
-        targetFrame.style.top = markerTop - 3 + "px";
+        targetFrame.style.top = markerTop + tipOffset + "px";
         actualFrame.style.left = actualX + "px";
-        actualFrame.style.top = actualTop - labelLift - 3 + "px";
+        actualFrame.style.top = actualTop + tipOffset - labelLift + "px";
         frameControl.style.setProperty("--brand-thumb-height", height + 8 + "px");
         frameControl.style.setProperty("--brand-thumb-margin", markerTop - playBounds.trackTop - 4 + "px");
         frameControl.style.setProperty("--brand-thumb-shift", y - playBounds.trackCenter + "px");
