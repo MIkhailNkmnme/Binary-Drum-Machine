@@ -262,6 +262,10 @@
   let fractalMirrorMode = "off", fractalMirrorRule = "copy";
   const rowColorsButton = byId("romb-row-colors");
   const rowVisibilityButtons = root.querySelectorAll("[data-romb-row-visibility]");
+  const rowFillButtons = root.querySelectorAll("[data-row-fill]");
+  const boardVisibilityButtons = root.querySelectorAll("[data-board-visibility]");
+  const boardSwapButton = byId("romb-board-swap");
+  const boardPreviousButton = byId("romb-board-previous");
   const packRowsButton = byId("romb-pack-rows");
   const fieldUnfoldButton = byId("romb-field-unfold");
   const fieldUnfoldPicker = byId("romb-field-unfold-picker");
@@ -298,6 +302,7 @@
   let fractalTiles;
   let alternateRowColors = false, alternateFractalTiers = false, rowVisibility = "all";
   let packRows = false, rowLayout;
+  let rowFill = "off", boardVisibility = "all", boardPrevious = false;
   const fieldUnfold = {enabled:false, upward:false, mirrored:false, turned:false, xor:false};
   let hiddenCheckerBits = 0;
   const reflectedLowerButton = byId("romb-reflected-lower");
@@ -1055,6 +1060,10 @@
     alternateRowColors = (saved.alternateRowColors ?? saved.alternateFractalRows) === true;
     rowVisibility = ["even", "odd"].includes(saved.rowVisibility) ? saved.rowVisibility : "all";
     packRows = draftTwo && mainTab && saved.packRows === true;
+    rowFill = draftTwo && mainTab && !packRows && rowVisibility !== "all" &&
+      ["down","previous"].includes(saved.rowFill) ? saved.rowFill : "off";
+    boardVisibility = draftTwo && mainTab && ["even","odd"].includes(saved.boardVisibility) ? saved.boardVisibility : "all";
+    boardPrevious = boardVisibility !== "all" && saved.boardPrevious === true;
     for (const key of Object.keys(fieldUnfold)) {
       fieldUnfold[key] = draftTwo && mainTab && saved.fieldUnfold?.[key] === true;
     }
@@ -1304,7 +1313,7 @@
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       ...(draftTwo ? {fieldQuarterTurns} : {}), fieldBackground, showVertexFlash, showVertexOutline, showVertexMeetingPoints,
       showFrameDifference, alternateRowColors, alternateFractalTiers, rowVisibility, packRows, hiddenCheckerBits,
-      ...(draftTwo && mainTab ? {fieldUnfold:{...fieldUnfold}} : {}),
+      ...(draftTwo && mainTab ? {fieldUnfold:{...fieldUnfold}, rowFill, boardVisibility, boardPrevious} : {}),
       fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, sideAssemblyLayout, sideTileOrder:[...sideTileOrder],
@@ -2581,6 +2590,13 @@
       button.setAttribute("aria-pressed", String(rowVisibility === "all" || selected));
       button.setAttribute("aria-disabled", String(selected));
     }
+    for (const button of boardVisibilityButtons) {
+      const selected = boardVisibility === button.dataset.boardVisibility;
+      button.setAttribute("aria-pressed", String(boardVisibility === "all" || selected));
+      button.setAttribute("aria-disabled", String(selected));
+    }
+    for (const button of rowFillButtons) button.setAttribute("aria-pressed", String(rowFill === button.dataset.rowFill));
+    boardPreviousButton?.setAttribute("aria-pressed", String(boardPrevious));
     for (const button of checkerButtons) {
       button.setAttribute("aria-pressed", String(Boolean(hiddenCheckerBits & (1 << button.dataset.rombHideChecker))));
     }
@@ -3617,6 +3633,12 @@
     return mainTab && showFrameDifference && !selectedAssembly && !fieldWave?.values;
   }
 
+  function needsPreviousRows() {
+    return !privateRunDepth && !fieldWave?.values &&
+      ((rowFill === "previous" && rowVisibility !== "all") ||
+       (boardPrevious && boardVisibility !== "all"));
+  }
+
   function currentFrameDifference() {
     return frameDifferenceEnabled() ? recordedFrameDifference() : null;
   }
@@ -3630,7 +3652,9 @@
     patternMarks = null;
     const previous = field;
     let previousBits = null;
-    if (frameDifferenceEnabled() || (multiplePhaseView() && !selectedAssembly && !fieldWave?.values)) {
+    const keepRows = needsPreviousRows();
+    const firstRow = firstPaintedRow, endRow = endPaintedRow;
+    if (keepRows || frameDifferenceEnabled() || (multiplePhaseView() && !selectedAssembly && !fieldWave?.values)) {
       frameDifference = null;
       try {
         if (previousFrameBits?.length !== field.val.length) previousFrameBits = new Int8Array(field.val.length);
@@ -3644,6 +3668,13 @@
           syncEdgeButtons();
           save();
           fieldError = "Не хватает памяти для карты разницы кадров.";
+        }
+        if (keepRows) {
+          if (rowFill === "previous") rowFill = "off";
+          boardPrevious = false;
+          syncEdgeButtons();
+          save();
+          fieldError = "Не хватает памяти для строк предыдущего кадра.";
         }
       }
     } else if (!showFrameDifference) previousFrameBits = frameDifference = null;
@@ -3659,7 +3690,7 @@
     }
     observeCycle();
     if (previousBits) {
-      frameDifference = {field, at:frame, lap:cycle?.lap ?? 0, bits:previousBits, width:previous.W, height:previous.H,
+      frameDifference = {field, at:frame, lap:cycle?.lap ?? 0, bits:previousBits, width:previous.W, height:previous.H, firstRow, endRow,
         dx:(field.W - previous.W) / 2, dy:(field.H - previous.H) / 2};
     }
   }
@@ -4101,7 +4132,8 @@
     if (cycle) cycle.lap = lap;
     // A checkpoint at the target does not contain the preceding frame.
     const keepAnchor = target === frame && target === differenceAnchor;
-    const needPrevious = frameDifferenceEnabled() && target > 0 && !keepAnchor && (frame !== target || !currentFrameDifference());
+    const needPrevious = (frameDifferenceEnabled() || needsPreviousRows()) && target > 0 && !keepAnchor &&
+      (frame !== target || !recordedFrameDifference());
     const latest = needPrevious ? target - 1 : target;
     const current = frame <= latest ? frame : 0;
     const checkpoint = findCheckpoint(latest, current);
@@ -4263,7 +4295,9 @@
     const {start, end} = fieldColumns();
     const origin = fieldRowOrigin();
     if (endPaintedRow > firstPaintedRow) {
-      return projectBox(start, end, endPaintedRow - origin, options.square, firstPaintedRow - origin);
+      const copyLast = rowFill === "down" && canPackRows() && endPaintedRow < field.H &&
+        ((endPaintedRow - 1) & 1) === renderedRowParity(origin);
+      return projectBox(start, end, endPaintedRow + Number(copyLast) - origin, options.square, firstPaintedRow - origin);
     }
     const top = verticalCenter() - origin;
     return projectBox(start, end, top + rhombRows(), options.square, top);
@@ -4271,15 +4305,16 @@
 
   // Render from the allocated array while the viewport and crop keep stable coordinates.
   function fieldRaster(x, y, scale, bounds) {
+    const selection = fieldSelection();
     if (paintScene.packed?.source === field) {
       const {rows, unfold} = paintScene.packed;
-      return {x,y,bounds:{...bounds, rowMap:rows},unfold};
+      return {x,y,bounds:{...bounds, rowMap:rows},unfold,selection};
     }
     const origin = fieldRowOrigin();
-    if (!origin) return {x, y, bounds};
+    if (!origin) return {x, y, bounds, selection};
     const dx = options.square ? origin * Math.SQRT1_2 : 0;
     const dy = options.square ? dx : origin;
-    return {x: x - dx * scale, y: y - dy * scale,
+    return {x: x - dx * scale, y: y - dy * scale, selection,
       bounds: {left: bounds.left + dx, right: bounds.right + dx, top: bounds.top + dy, bottom: bounds.bottom + dy}};
   }
 
@@ -5458,6 +5493,71 @@
     return rowLayout={source:field,bits:val,key,rows,slots,bounds};
   }
 
+  // Keep both frames intact. Resolve a screen cell back to a source only while painting.
+  function fieldSelection() {
+    if ((boardVisibility === "all" && (rowFill === "off" || rowVisibility === "all")) ||
+        !frame || privateRunDepth || field.phaseRaster || !canPackRows()) return null;
+    const projection = paintScene.packed?.source === field ? paintScene.packed : null;
+    const unfold = projection?.unfold;
+    const {start, end, origin} = fieldColumns();
+    const previous = needsPreviousRows() ? recordedFrameDifference() : null;
+    let before, beforeUnfold;
+    if (previous) {
+      before = {W:previous.width, H:previous.height, val:previous.bits};
+      if (unfold && previous.endRow > previous.firstRow) {
+        const block = {source:before, firstRow:previous.firstRow, endRow:previous.endRow};
+        previous.tops ??= firstColumnRows(block);
+        beforeUnfold = unfoldLayout(block, previous.tops, block.endRow - block.firstRow, fieldUnfold.upward, fieldUnfold);
+      }
+    }
+    return {unfold, previous, before, beforeUnfold, rows:projection?.rows, origin,
+      start:unfold ? -origin : start, end:unfold ? field.W - origin : end,
+      height:projection?.rows?.length ?? unfold?.sourceHeight ?? field.H,
+      parity:renderedRowParity(unfold ? 0 : fieldRowOrigin()), rowZero:projection ? 0 : fieldRowOrigin(),
+      board:boardVisibility === "all" ? -1 : Number(boardVisibility === "odd")};
+  }
+
+  // -2 is a hidden cell, distinct from a genuine empty cell (-1) that may have a fill.
+  // The source coordinates also drive the paint and the enlarged bit digits.
+  function selectedFieldBit(s, line, column) {
+    if (line < 0 || line >= s.height || column < s.start || column >= s.end) return -2;
+    let row = s.rows ? s.rows[line] : line;
+    let old = false;
+    if (s.parity >= 0 && (row & 1) !== s.parity) {
+      if (rowFill === "previous") old = true;
+      else if (rowFill === "down" && row > 0) row--;
+      else return -2;
+    }
+    const displayed = column + s.origin;
+    if (s.board >= 0 && ((line - s.rowZero + displayed) & 1) !== s.board) {
+      if (!boardPrevious) return -2;
+      old = true;
+      row = s.rows ? s.rows[line] : line;
+    }
+    const source = old ? s.before : field;
+    if (!source) return -2;
+    const dx = old ? s.previous.dx : 0, dy = old ? s.previous.dy : 0;
+    let col = sourceColumn(displayed, field.W) - dx, invert = false;
+    if (s.unfold) {
+      const layout = old ? s.beforeUnfold : s.unfold;
+      const x = displayed - dx;
+      if (!layout || x < 0 || x >= source.W || row >= layout.sourceHeight) return -2;
+      col = layout.reverseColumns ? source.W - 1 - x : x;
+      if (layout.tops[col] < 0) return -2;
+      invert = layout.xor && source.val[(layout.block.firstRow + row) * source.W + x] === 1;
+      row = layout.tops[col] + (layout.reverseRows ? layout.sourceHeight - 1 - row : row);
+      if (row >= layout.block.endRow) return -2;
+    } else row -= dy;
+    if (col < 0 || col >= source.W || row < 0 || row >= source.H) return -2;
+    const bit = source.val[row * source.W + col];
+    if (hiddenCheckerBits && hidesCheckerCell(row, col, bit, source)) return -2;
+    s.row = row + dy;
+    s.col = col + dx;
+    s.old = old;
+    if (bit < 0) return old ? -2 : -1;
+    return bit ^ Number(invert);
+  }
+
   function hidesCheckerCell(row, column, bit, {W, val} = field) {
     if (bit < 0 || !(hiddenCheckerBits & (1 << bit))) return false;
     const i = row * W + column;
@@ -5502,6 +5602,41 @@
     }
   }
 
+  function paintSelectedField({x,y,bounds,selection:s}, scale, width, height, marks, output) {
+    const square = !s.unfold && options.square;
+    const sample = plainScreenSample(scale), sx = sample?.x ?? .5, sy = sample?.y ?? .5;
+    const step = (square ? Math.SQRT1_2 : 1) / scale;
+    const left = Math.max(0, Math.ceil(x + bounds.left * scale - sx));
+    const right = Math.min(width, Math.ceil(x + bounds.right * scale - sx));
+    const top = Math.max(0, Math.ceil(y + bounds.top * scale - sy));
+    const bottom = Math.min(height, Math.ceil(y + bounds.bottom * scale - sy));
+    const difference = !renderingPhaseSource && screenDifference?.field === field ? screenDifference : null;
+    const paint = prepareAssemblyPaint(marks);
+    let priority = paintPriorities.get(output);
+    if (!priority) { priority = new Uint8Array(output.length); paintPriorities.set(output, priority); }
+    else priority.fill(0);
+    for (let py = top; py < bottom; py++) {
+      const v = (py + sy - y) * step;
+      for (let px = left; px < right; px++) {
+        const u = (px + sx - x) * step;
+        const line = Math.floor(square ? u + v : v), column = Math.floor(square ? u - v : u);
+        let bit = selectedFieldBit(s, line, column);
+        // A reduced pixel can sample the hidden half of every 2×2 block.
+        if (bit === -2 && scale < 1 && !sample) {
+          const dx = u - Math.floor(u) < .5 ? 1 : -1, dy = v - Math.floor(v) < .5 ? 1 : -1;
+          bit = selectedFieldBit(s, line, column + dx);
+          if (bit === -2) bit = selectedFieldBit(s, line + dy, column);
+          if (bit === -2) bit = selectedFieldBit(s, line + dy, column + dx);
+        }
+        if (bit === -2) continue;
+        const index = py * width + px;
+        if (difference && !s.old) paintDifferenceCell(output, index, s.row, s.col, bit, difference);
+        else if (bit >= 0) paintAssemblyCell(output, priority, index, s.row, s.col, bit, paint);
+        else paintEmptyFill(output, priority, index, s.row, s.col - s.origin, paint.emptyLayers);
+      }
+    }
+  }
+
   function paintFieldColors(raster, scale, width, height, marks, output, samples, preparedPaint) {
     const previousBitTarget=paintBitTarget;
     let bits=null;
@@ -5513,6 +5648,10 @@
     paintBitTarget=bits ? {output,bits} : null;
     try {
       output.fill(0);
+      if (raster.selection) {
+        paintSelectedField(raster, scale, width, height, marks, output);
+        return;
+      }
       if (raster.unfold) {
         const {bounds,rows} = paintScene.packed;
         paintWaveUnfold(raster.unfold.block, frame, {x:raster.x, y:raster.y, scale, width, height, bounds},
@@ -5565,7 +5704,7 @@
       }
     } finally {
       paintBitTarget=previousBitTarget;
-      if (!raster.unfold && !raster.bounds?.rowMap && rowVisibility !== "all" && (scale >= 1 || plainScreenSample(scale))) {
+      if (!raster.selection && !raster.unfold && !raster.bounds?.rowMap && rowVisibility !== "all" && (scale >= 1 || plainScreenSample(scale))) {
         clearHiddenFieldRows(output, raster, scale, width, height, renderedRowParity(fieldRowOrigin()));
       }
     }
@@ -8950,6 +9089,10 @@
       const ratio = devicePixelRatio || 1;
       const rowControlsDisabled = !canPackRows();
       if (packRowsButton) packRowsButton.disabled = rowControlsDisabled;
+      for (const button of rowFillButtons) button.disabled = rowControlsDisabled || rowVisibility === "all";
+      for (const button of boardVisibilityButtons) button.disabled = rowControlsDisabled;
+      if (boardSwapButton) boardSwapButton.disabled = rowControlsDisabled;
+      if (boardPreviousButton) boardPreviousButton.disabled = rowControlsDisabled || boardVisibility === "all";
       if (fieldUnfoldButton) fieldUnfoldButton.disabled = rowControlsDisabled;
       if (fieldUnfoldPicker) {
         fieldUnfoldPicker.inert = rowControlsDisabled;
@@ -9099,7 +9242,7 @@
         loupeViewport = {x, y, scale, bounds, field, frame, wavePass:wave ? fieldWave.pass : null,
           strobe:strobeRendering, difference:screenDifference, holeFocus:screenHoleFocus,
           baseBits:halfPhases && !cycling, plainSample:!!plainScreenSample(scale),
-          composite:!wave && (!!raster.unfold || cycling || isolated || four || rhombCopiesActive() || fullPhaseLayout() || wholeStudy || wholePair || cornersStudy)};
+          composite:!wave && (!!raster.selection || !!raster.unfold || cycling || isolated || four || rhombCopiesActive() || fullPhaseLayout() || wholeStudy || wholePair || cornersStudy)};
       }
       positionTransport(raster, scale, rect, w, h, wholeStudy || cycling);
       if (fieldActions) {
@@ -10573,16 +10716,22 @@
 
     for (let row = firstRow; row < lastRow; row++) {
       const line = raster.bounds.rowMap?.[row] ?? row;
-      if (parity >= 0 && (line & 1) !== parity) continue;
+      if (!raster.selection && parity >= 0 && (line & 1) !== parity) continue;
       const offset = unfold?.reverseRows ? unfold.sourceHeight - 1 - line : line;
       for (let column = firstColumn; column < lastColumn; column++) {
-        const displayed = column + origin;
-        const col = unfold ? (unfold.reverseColumns ? W - 1 - displayed : displayed) : sourceColumn(displayed, W);
-        const sourceRow = unfold ? unfold.tops[col] + offset : line;
-        if (unfold && (unfold.tops[col] < 0 || sourceRow >= unfold.block.endRow)) continue;
-        let bit = val[sourceRow * W + col];
-        if (bit < 0 || (hiddenCheckerBits && hidesCheckerCell(sourceRow, col, bit))) continue;
-        if (unfold?.xor && val[(unfold.block.firstRow + line) * W + displayed] === 1) bit ^= 1;
+        let bit;
+        if (raster.selection) {
+          bit = selectedFieldBit(raster.selection, row, column);
+          if (bit < 0) continue;
+        } else {
+          const displayed = column + origin;
+          const col = unfold ? (unfold.reverseColumns ? W - 1 - displayed : displayed) : sourceColumn(displayed, W);
+          const sourceRow = unfold ? unfold.tops[col] + offset : line;
+          if (unfold && (unfold.tops[col] < 0 || sourceRow >= unfold.block.endRow)) continue;
+          bit = val[sourceRow * W + col];
+          if (bit < 0 || (hiddenCheckerBits && hidesCheckerCell(sourceRow, col, bit))) continue;
+          if (unfold?.xor && val[(unfold.block.firstRow + line) * W + displayed] === 1) bit ^= 1;
+        }
         const centerX = x + scale * (square ? (column + row + 1) * diagonal : column + 0.5);
         const centerY = y + scale * (square ? (row - column) * diagonal : row + 0.5);
         let px = Math.floor(centerX), py = Math.floor(centerY);
@@ -16898,12 +17047,43 @@
   });
   function updateRowDisplay() {
     rowLayout = null;
+    if (needsPreviousRows() && !recordedFrameDifference() && frame > 0 && frame !== differenceAnchor &&
+        (seekTarget == null || seekTarget === frame)) {
+      // Replay through this frame so the first click also has the preceding bits.
+      seek(frame, undefined, true);
+      finishStepBeforePainting = pending !== 0;
+    }
     syncEdgeButtons();
     save();
     redraw();
   }
   packRowsButton?.addEventListener("click", () => {
     packRows = !packRows;
+    if (packRows) rowFill = "off";
+    updateRowDisplay();
+  });
+  byId("romb-row-swap")?.addEventListener("click", () => {
+    rowVisibility = rowVisibility === "even" ? "odd" : "even";
+    updateRowDisplay();
+  });
+  for (const button of rowFillButtons) button.addEventListener("click", () => {
+    rowFill = rowFill === button.dataset.rowFill ? "off" : button.dataset.rowFill;
+    packRows = false;
+    updateRowDisplay();
+  });
+  boardSwapButton?.addEventListener("click", () => {
+    boardVisibility = boardVisibility === "even" ? "odd" : "even";
+    updateRowDisplay();
+  });
+  for (const button of boardVisibilityButtons) button.addEventListener("click", () => {
+    const parity = button.dataset.boardVisibility;
+    if (boardVisibility === parity) return;
+    boardVisibility = boardVisibility === "all" ? (parity === "even" ? "odd" : "even") : "all";
+    if (boardVisibility === "all") boardPrevious = false;
+    updateRowDisplay();
+  });
+  boardPreviousButton?.addEventListener("click", () => {
+    boardPrevious = !boardPrevious;
     updateRowDisplay();
   });
   fieldUnfoldButton?.addEventListener("click", () => {
@@ -16925,6 +17105,7 @@
     const parity = button.dataset.rombRowVisibility;
     if (rowVisibility === parity) return;
     rowVisibility = rowVisibility === "all" ? (parity === "even" ? "odd" : "even") : "all";
+    if (rowVisibility === "all") rowFill = "off";
     updateRowDisplay();
   });
   for (const button of checkerButtons) button.addEventListener("click", () => {
@@ -16952,7 +17133,7 @@
         } else seek(target);
         finishStepBeforePainting = pending !== 0;
       }
-    } else if (!multiplePhaseView()) previousFrameBits = frameDifference = null;
+    } else if (!multiplePhaseView() && !needsPreviousRows()) previousFrameBits = frameDifference = null;
     syncEdgeButtons();
     save();
     redraw();

@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.492</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.493</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -65,7 +65,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=5">
   <script defer src="mayatnik-rhomb-builder.js?v=8"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=492"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=493"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -648,6 +648,27 @@
     .romb-step-pair .gz-half:disabled { color: var(--muted); cursor: default; }
     .romb-step-pair .gz-half[aria-pressed="true"] { background: var(--cyan); }
     .romb-step-pair .gz-half[aria-pressed="true"]::before { inset: 2px; }
+    html:not(.romb-draft-two) :is(.romb-parity-swap,.romb-gap-pair,.romb-board-parity) { display:none!important; }
+    .romb-draft-two .gz-pair.romb-parity {
+      display:grid; grid-template-columns:1fr 1fr; position:relative; padding:0; gap:0;
+    }
+    .romb-draft-two .gz-pair.romb-parity > button.gz-half {
+      width:100%; min-width:0; margin:0; padding:0; justify-content:center; gap:2px; transform:none;
+    }
+    .romb-draft-two .gz-pair.romb-parity > .gz-half.gz-h0 {
+      clip-path:polygon(0 50%,var(--gz-n) 0,calc(100% - 1px) 0,calc(100% - 13px) 50%,calc(100% - 1px) 100%,var(--gz-n) 100%);
+    }
+    .romb-draft-two .gz-pair.romb-parity > .gz-half.gz-h1 {
+      clip-path:polygon(1px 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,1px 100%,13px 50%);
+    }
+    .romb-draft-two .gz-pair.romb-parity > button.romb-parity-swap {
+      position:absolute; inset:0; margin:auto; height:var(--gz-h); width:var(--gz-h); z-index:1;
+      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); background:var(--line); cursor:pointer;
+    }
+    .romb-draft-two .gz-pair.romb-parity > .romb-parity-swap:is(:hover,:focus-visible,:active) {
+      background:var(--romb-button-outline,var(--cyan));
+    }
+    .romb-draft-two .gz-pair.romb-parity > .romb-parity-swap:active::before { inset:2px; }
     .romb-exclusive-pair .gz-half:disabled { opacity: .55; }
     #romb-bounce-controls > .gz-half { appearance:none; border:0; border-radius:0; isolation:isolate; text-shadow:none; box-shadow:none; }
     #romb-bounce-controls > .gz-half::before {
@@ -3300,7 +3321,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=327">Инструкция</a>
+      <a href="romb-instruction.html?v=328">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3316,7 +3337,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.492</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.493</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -3904,15 +3925,23 @@
       </div>
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">
         <div class="romb-group-title" data-icon="◇">Вид</div>
-        <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Показ чётных и нечётных строк поля">
+        <div class="gz-hx gz-pair gz-split romb-step-pair romb-parity" role="group" aria-label="Показ чётных и нечётных строк поля">
           <button type="button" class="gz-half gz-h0" data-romb-row-visibility="even" aria-pressed="true" aria-controls="romb-field"
             aria-label="Показывать чётные строки" title="Включить или скрыть чётные строки, считая первую строку номером 1"><span class="gz-nm">Чёт</span></button>
+          <button type="button" class="gz-half romb-parity-swap" id="romb-row-swap" aria-controls="romb-field"
+            title="Переключать чётные и нечётные строки. Из всех строк сначала оставить чётные." aria-label="Сменить чётность строк"><span aria-hidden="true">⇄</span></button>
           <button type="button" class="gz-half gz-h1" data-romb-row-visibility="odd" aria-pressed="true" aria-controls="romb-field"
             aria-label="Показывать нечётные строки" title="Включить или скрыть нечётные строки, считая первую строку номером 1"><span class="gz-nm">Нечёт</span></button>
         </div>
         <button type="button" class="gz-hx" id="romb-pack-rows" data-user-label aria-pressed="false" aria-controls="romb-field"
           title="Сдвинуть строки вверх · убрать пропуски после выбора Чёт / Нечёт. Строки из нулей остаются. Повторное нажатие возвращает промежутки."
           aria-label="Сдвинуть видимые строки вверх без пропусков"><span class="gz-ic" aria-hidden="true">⇈</span><span class="gz-nm">Сдвигъ</span></button>
+        <div class="gz-hx gz-pair gz-split romb-step-pair romb-gap-pair" role="group" aria-label="Заполнение скрытых строк">
+          <button type="button" class="gz-half gz-h0" data-row-fill="down" aria-pressed="false" aria-controls="romb-field"
+            title="Копировать каждую видимую строку в скрытую строку под ней" aria-label="Копировать строки вниз"><span class="gz-nm">Копия ↓</span></button>
+          <button type="button" class="gz-half gz-h1" data-row-fill="previous" aria-pressed="false" aria-controls="romb-field"
+            title="Брать скрытые строки с тех же мест предыдущего кадра" aria-label="Строки из предыдущего кадра"><span class="gz-nm">Пред.</span></button>
+        </div>
         <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair romb-toggle-color-pair" id="romb-field-unfold-controls" role="group" aria-label="Впрямление текущего поля">
           <button type="button" class="gz-half gz-h0" id="romb-field-unfold" data-user-label aria-pressed="false" aria-controls="romb-field"
             title="Выровнять столбцы текущего поля по первому биту. Нажмите ещё раз, чтобы вернуть исходный вид." aria-label="Впрямление текущего поля">
@@ -3938,6 +3967,16 @@
             </div>
           </details>
         </div>
+        <div class="gz-hx gz-pair gz-split romb-step-pair romb-parity romb-board-parity" role="group" aria-label="Чётные и нечётные клетки шахматной сетки">
+          <button type="button" class="gz-half gz-h0" data-board-visibility="even" aria-pressed="true" aria-controls="romb-field"
+            title="Показать или скрыть чётные клетки шахматной сетки, включая верхнюю левую" aria-label="Чётная половина шахматной сетки"><span class="gz-nm">Чёт</span></button>
+          <button type="button" class="gz-half romb-parity-swap" id="romb-board-swap" aria-controls="romb-field"
+            title="Сменить половину шахматной сетки. Из всех клеток сначала оставить чётные." aria-label="Сменить половину шахматной сетки"><span aria-hidden="true">▦</span></button>
+          <button type="button" class="gz-half gz-h1" data-board-visibility="odd" aria-pressed="true" aria-controls="romb-field"
+            title="Показать или скрыть нечётные клетки шахматной сетки" aria-label="Нечётная половина шахматной сетки"><span class="gz-nm">Нечёт</span></button>
+        </div>
+        <button type="button" class="gz-hx romb-board-parity" id="romb-board-previous" aria-pressed="false" aria-controls="romb-field"
+          title="В скрытые клетки шахматной сетки взять те же места предыдущего кадра" aria-label="Шахматка из предыдущего кадра"><span class="gz-ic" aria-hidden="true">▦</span><span class="gz-nm">Пред. шахм.</span></button>
         <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Скрыть шахматки без касания по стороне">
           <button type="button" class="gz-half gz-h0" data-romb-hide-checker="0" aria-pressed="false" aria-controls="romb-field"
             aria-label="Скрыть шахматки 0" title="Скрыть нули, у которых нет соседнего нуля по стороне"><span class="gz-nm">Шахм. 0</span></button>
