@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Иллюстрированная инструкция Ромбового Маятника: построение XOR, независимые оси, радиальные маршруты и спирали, управление, Дзен и GIF.">
-  <title>Ромбовый Маятник · Инструкция v0.321</title>
+  <title>Ромбовый Маятник · Инструкция v0.322</title>
   <link rel="stylesheet" href="../wolfram/style.css?v=001">
   <style>
     main { max-width: 1080px; }
@@ -33,6 +33,31 @@
     kbd { font: 13px Consolas, monospace; border: 1px solid var(--line); padding: 1px 5px; background: #1b2430; }
     .formula { font: 14px/1.8 Consolas, monospace; color: var(--cyan); }
     :target { scroll-margin-top: 18px; }
+    .phase-example { display:grid; grid-template-columns:1fr 1fr 1.65fr; gap:14px; text-align:center; align-items:start; }
+    .phase-example figcaption { grid-column:1/-1; margin:0; text-align:left; }
+    .phase-example svg { max-width:258px; margin:auto; }
+    .phase-example .result svg { max-width:430px; }
+    .phase-example svg text { fill:currentColor; font:bold 18px ui-monospace,monospace; text-anchor:middle; }
+    .phase-example svg .tag { font-size:12px; }
+    .phase-example svg .key { font:600 15px system-ui,sans-serif; }
+    .phase-example svg :is(rect,path) { fill:currentColor; fill-opacity:.12; stroke:currentColor; }
+    .phase-example [data-part="0"] { color:#7ce8f7; }
+    .phase-example [data-part="1"] { color:#ffcc78; }
+    .phase-example [data-part="2"] { color:#c7abff; }
+    .phase-example [data-part="3"] { color:#ff98af; }
+    @media (any-hover:hover) {
+      .phase-example:has([data-part="0"]:hover) [data-part]:not([data-part="0"]),
+      .phase-example:has([data-part="1"]:hover) [data-part]:not([data-part="1"]),
+      .phase-example:has([data-part="2"]:hover) [data-part]:not([data-part="2"]),
+      .phase-example:has([data-part="3"]:hover) [data-part]:not([data-part="3"]) { opacity:.25; }
+    }
+    @media (max-width:800px) {
+      .phase-example { grid-template-columns:1fr 1fr; gap:8px; padding:10px; }
+      .phase-example .result { grid-column:1/-1; }
+    }
+    @media (max-width:460px) {
+      .phase-example { grid-template-columns:1fr; }
+    }
   </style>
 </head>
 <body>
@@ -44,7 +69,7 @@
   </nav>
   <header>
     <p class="eyebrow">Зеркалиус · руководство к опыту</p>
-    <h1>Ромбовый Маятник <small>инструкция v0.321</small></h1>
+    <h1>Ромбовый Маятник <small>инструкция v0.322</small></h1>
     <p class="lead">Выберите форму движения, проведите ромб по полю и наблюдайте, как каждый новый проход меняет накопленный битовый рисунок.</p>
     <p>На этой странице названия команд приведены полностью. В пульте они могут отображаться сокращённо; здесь можно сверить их с полными названиями. Рисунки поясняют построения, а снимок нижнего пульта показывает форму кнопок.</p>
   </header>
@@ -135,7 +160,7 @@
     <p>«Цвет ярусов» чередует исходную палитру с её RGB-инверсией через ярус, начиная со второго. Высота яруса равна высоте одного треугольника на заданном уровне. Например, при высоте общего треугольника 1024 строки и уровне 3 палитра меняется каждые 128 строк от вершины.</p>
     <p>В группе «Фрактал» кнопка «Кадр 0» строит неподвижное отражение начальных верхних треугольников через их основания. «Живое» отражает движущиеся верхние треугольники на каждом кадре. Соседняя кнопка перебирает «Копия», XOR, XNOR и AND для живого зеркала. Операция применяется к отражённому биту и биту поля под ним. Если под отражением пусто, виден сам отражённый бит. Оба отражения применяются при отрисовке поля и экспорте кадров.</p>
     <h3 id="side-assembly">СтороныЧерёд · откуда берутся нижние ромбы</h3>
-    <p>В <a href="romb-2.html?v=486">Ромбе 2</a> откройте <strong>Сборки → СтороныЧерёд</strong>. Сверху идёт обычный расчёт Маятника. Цветные контуры показывают, откуда взяты биты для нижних ромбов. Каждая половина даёт целый ромб. Перемещение нижнего ромба меняет только сборку.</p>
+    <p>В <a href="romb-2.html?v=487">Ромбе 2</a> откройте <strong>Сборки → СтороныЧерёд</strong>. Сверху идёт обычный расчёт Маятника. Цветные контуры показывают, откуда взяты биты для нижних ромбов. Каждая половина даёт целый ромб. Перемещение нижнего ромба меняет только сборку.</p>
     <p>Проведите мысленно вертикаль через вершину исходного ромба. Для первой достройки оставьте биты слева от оси и отразите их вправо. Для второй оставьте биты справа и отразите влево. Бит на оси записывается один раз. Так обрабатывается каждая строка на своей высоте.</p>
     <figure>
       <div class="table-scroll">
@@ -449,17 +474,36 @@
     <p>«Поиск осей» находит максимальные непрерывные прямые участки из одних 1, одних 0 и чередования 0101/1010. Типы и вертикальное, горизонтальное, оба диагональных направления включаются независимо. Минимум задаётся в «От бит», по умолчанию 16 (не меньше 2). Пустые клетки разрывают ось. Поиск обновляется для каждого кадра; найденные оси добавляются к основной и используют общую раскраску, палитру, область, 2/3/4 цвета и переходы. Дополнительный цвет распространяется вперёд вдоль оси: вниз для вертикали, вправо для горизонтали, вниз по диагонали; движение назад запрещено. Линии отмечены пунктиром, число показано под настройками. Включение поиска включает раскраску; её можно выключить общей кнопкой режима.</p>
     <h3 id="two-rhombs">Откуда берутся два ромба</h3>
     <p>В «Вид» нажмите <b>2Рмба</b>. Мысленно разметьте каждый квадрат из четырёх клеток одинаковыми буквами. Сначала соберите в одну картинку все верхние левые клетки А, сохраняя порядок квадратов. Повторите для Б, В и Г. Получатся четыре фазы. В каждой остаётся один бит из каждого квадрата, без усреднения цвета.</p>
-    <figure>
-      <div class="table-scroll">
-        <table>
-          <thead><tr><th>Место в квадрате 2×2</th><th>Левый ромб</th><th>Правый ромб</th></tr></thead>
-          <tbody>
-            <tr><td><code>А Б</code> · верхний ряд</td><td>Сверху А (0,0)</td><td>Сверху Б (1,0)</td></tr>
-            <tr><td><code>В Г</code> · нижний ряд</td><td>Снизу Г (1,1) ↻ 180°</td><td>Снизу В (0,1) ↻ 180°</td></tr>
-          </tbody>
-        </table>
+    <p>Каждая фаза вдвое меньше по ширине и высоте при чётных размерах исходника. Например, из поля 4×4 получаются четыре картинки по 2×2. Разные клетки попадают в разные картинки. Если поставить единицы только в позиции А каждого квадрата, в фазе А останутся одни единицы, а в остальных трёх — одни нули.</p>
+    <figure class="phase-example">
+      <div>
+        <b>1. Поле 4×4</b>
+        <svg viewBox="0 0 210 220" role="img" aria-label="Четыре квадрата 2 на 2. В каждом квадрате сверху А и Б, снизу В и Г.">
+            <g data-part="0" transform="translate(16 20)"><g transform="translate(0 0)"><rect width="40" height="40"/><text x="9" y="13" class="tag">А</text><text x="23" y="30">1</text></g><g transform="translate(96 0)"><rect width="40" height="40"/><text x="9" y="13" class="tag">А</text><text x="23" y="30">0</text></g><g transform="translate(0 96)"><rect width="40" height="40"/><text x="9" y="13" class="tag">А</text><text x="23" y="30">0</text></g><g transform="translate(96 96)"><rect width="40" height="40"/><text x="9" y="13" class="tag">А</text><text x="23" y="30">1</text></g></g>
+            <g data-part="1" transform="translate(58 20)"><g transform="translate(0 0)"><rect width="40" height="40"/><text x="9" y="13" class="tag">Б</text><text x="23" y="30">0</text></g><g transform="translate(96 0)"><rect width="40" height="40"/><text x="9" y="13" class="tag">Б</text><text x="23" y="30">1</text></g><g transform="translate(0 96)"><rect width="40" height="40"/><text x="9" y="13" class="tag">Б</text><text x="23" y="30">1</text></g><g transform="translate(96 96)"><rect width="40" height="40"/><text x="9" y="13" class="tag">Б</text><text x="23" y="30">1</text></g></g>
+            <g data-part="2" transform="translate(16 62)"><g transform="translate(0 0)"><rect width="40" height="40"/><text x="9" y="13" class="tag">В</text><text x="23" y="30">1</text></g><g transform="translate(96 0)"><rect width="40" height="40"/><text x="9" y="13" class="tag">В</text><text x="23" y="30">0</text></g><g transform="translate(0 96)"><rect width="40" height="40"/><text x="9" y="13" class="tag">В</text><text x="23" y="30">1</text></g><g transform="translate(96 96)"><rect width="40" height="40"/><text x="9" y="13" class="tag">В</text><text x="23" y="30">0</text></g></g>
+            <g data-part="3" transform="translate(58 62)"><g transform="translate(0 0)"><rect width="40" height="40"/><text x="9" y="13" class="tag">Г</text><text x="23" y="30">1</text></g><g transform="translate(96 0)"><rect width="40" height="40"/><text x="9" y="13" class="tag">Г</text><text x="23" y="30">1</text></g><g transform="translate(0 96)"><rect width="40" height="40"/><text x="9" y="13" class="tag">Г</text><text x="23" y="30">0</text></g><g transform="translate(96 96)"><rect width="40" height="40"/><text x="9" y="13" class="tag">Г</text><text x="23" y="30">0</text></g></g>
+        </svg>
       </div>
-      <figcaption>Соединяются диагональные пары А с Г и Б с В. На 180° поворачивается вся нижняя картинка. Если в каждом квадрате только А равна 1, единицы попадут лишь в верхнюю часть левого ромба.</figcaption>
+      <div>
+        <b>2. Четыре фазы</b>
+        <svg viewBox="0 0 210 220" role="img" aria-label="Из А получаются строки 10 и 01, из Б 01 и 11, из В 10 и 10, из Г 11 и 00.">
+            <g data-part="0" transform="translate(21 32)"><text x="32" y="-8" class="key">А (0,0)</text><rect x="0" y="0" width="31" height="31"/><text x="15.5" y="22">1</text><rect x="33" y="0" width="31" height="31"/><text x="48.5" y="22">0</text><rect x="0" y="33" width="31" height="31"/><text x="15.5" y="55">0</text><rect x="33" y="33" width="31" height="31"/><text x="48.5" y="55">1</text></g>
+            <g data-part="1" transform="translate(123 32)"><text x="32" y="-8" class="key">Б (1,0)</text><rect x="0" y="0" width="31" height="31"/><text x="15.5" y="22">0</text><rect x="33" y="0" width="31" height="31"/><text x="48.5" y="22">1</text><rect x="0" y="33" width="31" height="31"/><text x="15.5" y="55">1</text><rect x="33" y="33" width="31" height="31"/><text x="48.5" y="55">1</text></g>
+            <g data-part="2" transform="translate(21 137)"><text x="32" y="-8" class="key">В (0,1)</text><rect x="0" y="0" width="31" height="31"/><text x="15.5" y="22">1</text><rect x="33" y="0" width="31" height="31"/><text x="48.5" y="22">0</text><rect x="0" y="33" width="31" height="31"/><text x="15.5" y="55">1</text><rect x="33" y="33" width="31" height="31"/><text x="48.5" y="55">0</text></g>
+            <g data-part="3" transform="translate(123 137)"><text x="32" y="-8" class="key">Г (1,1)</text><rect x="0" y="0" width="31" height="31"/><text x="15.5" y="22">1</text><rect x="33" y="0" width="31" height="31"/><text x="48.5" y="22">1</text><rect x="0" y="33" width="31" height="31"/><text x="15.5" y="55">0</text><rect x="33" y="33" width="31" height="31"/><text x="48.5" y="55">0</text></g>
+        </svg>
+      </div>
+      <div class="result">
+        <b>3. Нижние фазы повёрнуты на 180°</b>
+        <svg viewBox="0 0 350 220" role="img" aria-label="Слева А над перевёрнутой Г со строками 00 и 11. Справа Б над перевёрнутой В со строками 01 и 01.">
+            <g data-part="0" transform="translate(88 110)"><path d="M-82 0 0 -102 82 0Z"/><text x="0" y="-46">А</text><text x="0" y="-24">1  0</text><text x="0" y="-5">0  1</text></g>
+            <g data-part="1" transform="translate(262 110)"><path d="M-82 0 0 -102 82 0Z"/><text x="0" y="-46">Б</text><text x="0" y="-24">0  1</text><text x="0" y="-5">1  1</text></g>
+            <g data-part="2" transform="translate(262 110)"><path d="M-82 0 0 102 82 0Z"/><text x="0" y="59">В</text><text x="0" y="18">0  1</text><text x="0" y="38">0  1</text></g>
+            <g data-part="3" transform="translate(88 110)"><path d="M-82 0 0 102 82 0Z"/><text x="0" y="59">Г</text><text x="0" y="18">0  0</text><text x="0" y="38">1  1</text></g>
+        </svg>
+      </div>
+      <figcaption>Проследите за розовой фазой Г. В каждом квадрате она берёт нижнюю правую клетку. Получаются строки <b>11</b> и <b>00</b>. После поворота всей фазы под А сначала идёт <b>00</b>, затем <b>11</b>. На компьютере наведите мышь на любую букву или клетку, чтобы выделить её путь. Треугольники условно обозначают половины ромба.</figcaption>
     </figure>
     <p><b>XR2</b> и <b>XNR2</b> накладывают два готовых ромба друг на друга и показывают результат. XR2 даёт 1 там, где биты различаются, XNR2 — где совпадают. Две пустые клетки сохраняют пустоту. Если пустая только одна, при сравнении она считается нулём.</p>
     <p>В Черновике 2 откройте <b>«&lt;1» → «По экрану»</b> и выберите шаг 1/2, чтобы рассмотреть четыре фазы по отдельности. В первом черновике и в старых сценах «Углы» показывают их по краям, а «2×2» ставит в сетку. В Черновике 2 эта парная кнопка убрана. Чтобы выйти из старой раскладки, включите «2Рмба» и нажмите ещё раз.</p>
