@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.487</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.488</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -34,7 +34,7 @@
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
   <script defer src="mayatnik-rhomb-sequence-search.js?v=029"></script>
-  <script defer src="mayatnik-rhomb-corner-phases.js?v=013"></script>
+  <script defer src="mayatnik-rhomb-corner-phases.js?v=014"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
@@ -65,7 +65,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=5">
   <script defer src="mayatnik-rhomb-builder.js?v=7"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=487"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=488"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1268,6 +1268,32 @@
     #romb-overview-map[data-moving] #romb-overview-grip { cursor:grabbing; }
     .romb-draft-two #romb-overview-grip { display:none; }
     .romb-draft-two #romb-overview-map { cursor:grab; touch-action:var(--romb-touch-drag, none); user-select:none; }
+    .romb-draft-two #romb-overview-map[data-diamond] {
+      --map-outline: polygon(50% 0,100% 50%,50% 100%,0 50%);
+      clip-path:var(--map-outline); width:var(--map-frame-width); height:var(--map-frame-height);
+      isolation:isolate;
+    }
+    .romb-draft-two #romb-overview-map[data-diamond]:not([data-positioned]) {
+      position:fixed; margin:0; top:var(--map-button-top); left:var(--map-button-left);
+    }
+    .romb-draft-two #romb-overview-map[data-diamond]::before,
+    .romb-draft-two #romb-overview-map[data-diamond]::after {
+      content:""; position:absolute; inset:0; z-index:-1; background:#65d8e1; pointer-events:none;
+    }
+    .romb-draft-two #romb-overview-map[data-diamond]::after {
+      inset:1.5px; clip-path:var(--map-outline); background:var(--romb-field-background,#0b1620);
+    }
+    .romb-draft-two #romb-overview-map[data-diamond]:is(:hover,:focus-visible)::before { background:#ffe45e; }
+    .romb-draft-two #romb-overview-map[data-diamond] .romb-overview-content {
+      position:absolute; inset:0; margin:auto;
+      width:var(--romb-overview-width); height:var(--romb-overview-height);
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      .romb-draft-two #romb-overview-map[data-diamond]:not([data-positioned]) {
+        transform-origin:right center; animation:romb-unfold-map .16s ease-out;
+      }
+      @keyframes romb-unfold-map { from { transform:scale(.08); opacity:0; } }
+    }
     .romb-draft-two #romb-overview-map[data-moving],
     .romb-draft-two #romb-overview-map[data-moving] #romb-overview-window { cursor:grabbing; }
     .romb-draft-two #romb-overview-map:focus-visible { outline:1px solid var(--cyan); outline-offset:-2px; }
@@ -1291,6 +1317,7 @@
       position:absolute; inset-inline-start:0; top:calc(100% + 2px);
     }
     .romb-board .romb-corner-copy .romb-corner-descendants[hidden] { display:none; }
+    .romb-overview-content { height:100%; }
     .romb-board #romb-overview-canvas { display: block; width: 100%; height: 100%; }
     #romb-overview-window {
       position: absolute; inset: var(--romb-overview-inset); min-width: 2px; min-height: 2px;
@@ -3261,7 +3288,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=322">Инструкция</a>
+      <a href="romb-instruction.html?v=323">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3277,7 +3304,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.487</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.488</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -4679,9 +4706,11 @@
         </div>
         <div id="romb-overview" hidden>
           <div id="romb-overview-map">
-            <canvas id="romb-overview-canvas" role="img" aria-label="Миникарта поля. Нажмите на точку, чтобы перейти к ней."></canvas>
-            <div id="romb-overview-window" role="group" tabindex="0" hidden
-              aria-label="Видимая область поля. Перетащите рамку или нажмите стрелки, чтобы переместить поле."></div>
+            <div class="romb-overview-content">
+              <canvas id="romb-overview-canvas" role="img" aria-label="Миникарта поля. Нажмите на точку, чтобы перейти к ней."></canvas>
+              <div id="romb-overview-window" role="group" tabindex="0" hidden
+                aria-label="Видимая область поля. Перетащите рамку или нажмите стрелки, чтобы переместить поле."></div>
+            </div>
             <button type="button" id="romb-overview-grip" aria-label="Переместить миникарту"
               title="Перетащить миникарту по сетке или к углу поля. Alt + стрелки — перемещение, Alt + Home — исходное место."><span aria-hidden="true">✥</span></button>
           </div>

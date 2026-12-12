@@ -346,7 +346,7 @@
   let sequenceSearch, erasureOrigin;
   const sequenceInks = new Uint32Array(new Uint8Array([188,140,0,255,255,223,58,255,229,183,22,255,255,245,157,255]).buffer);
   let axisSearch = {minimum:16,kinds:7,directions:7};
-  let cornerSourceImage, cornerSourceWords, cornerSourceSamples, reflectedCornerRaster;
+  let cornerSourceImage, cornerSourceWords, cornerSourceSamples, reflectedCornerRaster, pairRaster;
   const axisPattern = 3, adjacentPattern = 4;
   let patternThirdMode = false, patternFourthMode = false;
   const patternArea = byId("romb-pattern-area");
@@ -4729,8 +4729,10 @@
   }
 
   function selectedFieldScale(bounds, rect) {
-    if (view.scale !== null) return limitPixelScale(view.scale, view);
-    return fittedPixelScale(phaseList ? fieldFitRect() : rect ?? canvas.getBoundingClientRect(), view, bounds);
+    const scale = view.scale !== null ? limitPixelScale(view.scale, view)
+      : fittedPixelScale(phaseList ? fieldFitRect() : rect ?? canvas.getBoundingClientRect(), view, bounds);
+    if (liveRhombPair() && !(scale < 1 && canCompareScale())) return Math.max(1, Math.floor(scale));
+    return scale;
   }
 
   function scaleLabel(scale) {
@@ -4818,7 +4820,7 @@
 
   function canPanDraftField() {
     return draftTwo && mainTab && !builder?.active && !fieldWave?.values && !fieldTurn?.active &&
-      !options.cornerPhases && !rhombCopiesActive() && !frameSequenceActive() && !view.gifCrop.enabled &&
+      (!options.cornerPhases || liveRhombPair()) && !rhombCopiesActive() && !frameSequenceActive() && !view.gifCrop.enabled &&
       !fixedVideoFormat() && (!selectedAssembly || selectedAssembly === "sides") &&
       !fieldBoard.classList.contains("romb-phases-only");
   }
@@ -6345,6 +6347,10 @@
           ? phases.cornersDownStudyLayout(field.W, depth)
           : phases.rhombStudyLayout(width, Math.ceil(field.W / 2), depth);
         cssHeight = layout.height * (rhombStudy ? 1 : Math.min(1, width / layout.width)) / ratio;
+      } else if (liveRhombPair()) {
+        const box = rhombPairSource(bounds);
+        const span = fieldTurn?.odd ? box.right - box.left : box.bottom - box.top;
+        cssHeight = 2 * Math.ceil(span / 2) * scale + (fieldTurn?.odd ? 2 / ratio : 0);
       } else if (!wave && liveCornerRhombs()) {
         // The assembled halves are native 1/2 phases, not a thumbnail to shrink.
         cssHeight = Math.max(cssHeight, (bounds.bottom - bounds.top) / ratio);
@@ -6469,12 +6475,28 @@
       fieldStage.style.removeProperty("--romb-overview-width");
       return;
     }
-    const width = Math.min(overview.clientWidth, document.documentElement.clientWidth);
+    const viewport = document.documentElement;
+    const button = draftTwo && mainTab && overviewButton?.getBoundingClientRect();
+    const diamond = button && button.width > 0 && button.height > 0;
+    overviewMap.toggleAttribute("data-diamond", !!diamond);
+    const space = diamond ? Math.max(1, Math.floor((button.left - 12)/2)) : viewport.clientWidth;
+    const width = Math.min(overview.clientWidth, space);
     if (!width) return;
-    const height = Math.max(1, Math.min(2048, document.documentElement.clientHeight - 16));
+    const height = Math.max(1, Math.min(2048, Math.floor((viewport.clientHeight - 16) / (diamond ? 2 : 1))));
     const wave = fieldWave?.values && fieldWave.blocks.length ? fieldWave : null;
     const bounds = wave ? waveFieldLayout().bounds : fullFieldBounds();
     const geometry = fitOverview(bounds, width, height);
+    if (diamond) {
+      // Inscribe the entire rectangular canvas, including its four corners.
+      // A saved grid position overrides the button anchor until Alt+Home.
+      const w = 2 * geometry.w + 6, h = 2 * geometry.h + 6;
+      const left = Math.round(clamp(button.left - w, 0, viewport.clientWidth - w));
+      const top = Math.round(clamp(button.top + (button.height - h) / 2, 0, viewport.clientHeight - h));
+      for (const [name, value] of [["frame-width",w],["frame-height",h],["button-left",left],["button-top",top]]) {
+        const key = "--map-" + name;
+        if (overviewMap.style.getPropertyValue(key) !== value + "px") overviewMap.style.setProperty(key, value + "px");
+      }
+    }
     if (wave) {
       const empty = wave.blocks.every(block => block.endRow === 0);
       const label = `Миникарта всех ${wave.blocks.length} блоков Аниматрицы · проход ${wave.pass}` +
@@ -6643,6 +6665,7 @@
       if (!start) return;
       const rect = overviewCanvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) return;
       const {map} = start;
       const x = ((event.clientX - rect.left) * map.w / rect.width - map.x) / map.scale;
       const y = ((event.clientY - rect.top) * map.h / rect.height - map.y) / map.scale;
@@ -8978,6 +9001,7 @@
       paintTriangleLayer(context);
       const phases = !compare && options.cornerPhases && !view.gifCrop.enabled;
       const phaseGeometry = {width:w, height:h, scale, bounds, x, y, wholeSingle, wholePair, cornersStudy,
+        rhombPair:liveRhombPair(),
         mirrorRhombCrop:rhombLayout && !wholeSingle};
       if (phases && !cornersStudy && !options.cornerGrid && !options.cornerRhombs && window.MayatnikRhombZenLayout?.mountFloating) {
         paintCornerCopies(phaseGeometry, marks, rect);
@@ -10389,6 +10413,17 @@
     return liveCornerRhombs() && singleCornerRhomb();
   }
 
+  function liveRhombPair() {
+    return draftTwo && mainTab && !fieldWave?.values && liveCornerRhombs() &&
+      options.cornerRhombBlend === "off" && !singleCornerRhomb();
+  }
+
+  function rhombPairSource(bounds) {
+    const full = fullFieldBounds();
+    return {left:Math.floor(Math.max(bounds.left, full.left)), top:Math.floor(Math.max(bounds.top, full.top)),
+      right:Math.ceil(Math.min(bounds.right, full.right)), bottom:Math.ceil(Math.min(bounds.bottom, full.bottom))};
+  }
+
   function liveTriangleCorners() {
     return options.cornerPhases && !options.cornerGrid && !options.cornerRhombs && !frameSequenceActive() &&
       !view.gifCrop.enabled && selectedAssembly!=="four" && !isolatedAssembly() && fixedTriangleCornerPhases();
@@ -10413,6 +10448,22 @@
 
   function composeCornerPhases(output, geometry, marks, source = output) {
     const {width,height,scale,bounds,x,y}=geometry;
+    if (geometry.rhombPair) {
+      // Each phase samples the same lattice. Reuse identical windows within
+      // this frame without allocating a full N × N image on large fields.
+      let last;
+      return window.MayatnikRhombCornerPhases.composeRhombViewport(output, geometry, rhombPairSource(bounds),
+        (left, top, sw, sh) => {
+          if (last?.left === left && last.top === top && last.width === sw && last.height === sh) return last.words;
+          if (!pairRaster || pairRaster.words.length < sw*sh) pairRaster = {words:new Uint32Array(sw*sh)};
+          if (!pairRaster.samples || pairRaster.samples.columns.length < sw) pairRaster.samples = createFlatSamples(sw,true);
+          const {words,samples} = pairRaster;
+          const box = {left,top,right:left+sw,bottom:top+sh};
+          paintFieldColors(fieldRaster(-left,-top,1,box),1,sw,sh,marks,words,samples);
+          last = {left,top,width:sw,height:sh,words};
+          return words;
+        });
+    }
     const native=scale===1 && Number.isInteger(x) && Number.isInteger(y);
     const single=options.cornerRhombs && singleCornerRhomb();
     const wholeSingle=single && geometry.wholeSingle;

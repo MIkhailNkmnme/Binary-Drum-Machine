@@ -1,4 +1,4 @@
-/* Four parity phases of a native raster; nearest sampling, no averaging. v0.013 */
+/* Four parity phases of a native raster; nearest sampling, no averaging. v0.014 */
 (() => {
   "use strict";
   let studyRaster, cornersDownRaster;
@@ -109,7 +109,15 @@
     return [{x:left, y:top, width:gridWidth, height:gridHeight}];
   }
 
-  function composeRhombs(output,width,height,source,sourceWidth,sourceHeight,originX,originY,blend,single,reflected) {
+  function composeRhombViewport(output, {width,height,x,y,scale}, bounds, read) {
+    const {left,top,right,bottom}=bounds, sw=right-left, sh=bottom-top;
+    // The camera moves over the finished pair. Its two-pixel seam and the
+    // empty last column of odd-sized fields straddle the horizontal centre.
+    const placement={left:Math.floor(x+left*scale-1-(sw%2)*scale/2),top:Math.round(y+top*scale),scale,read};
+    return composeRhombs(output,width,height,null,sw,sh,left,top,null,false,null,placement);
+  }
+
+  function composeRhombs(output,width,height,source,sourceWidth,sourceHeight,originX,originY,blend,single,reflected,placement) {
     const background=single ? 0 : 0xff16110e;
     output.fill(background);
     // The same virtual tile bounds keep all four phases on one sampling lattice.
@@ -120,9 +128,10 @@
     const columns=single || mixed ? 1 : 2;
     // A parity phase already selects every second source pixel. Never reduce
     // that raster again to fit the viewport; enlarge only by whole pixel blocks.
-    const fit=Math.max(1,Math.floor(Math.min((width-(columns-1)*gap)/(columns*tileWidth),height/(2*tileHeight),single ? 1 : Infinity)));
+    const fit=placement?.scale ?? Math.max(1,Math.floor(Math.min((width-(columns-1)*gap)/(columns*tileWidth),height/(2*tileHeight),single ? 1 : Infinity)));
     const w=Math.max(1,Math.floor(tileWidth*fit)),h=Math.max(1,Math.floor(tileHeight*fit));
-    const startX=Math.floor((width-columns*w-(columns-1)*gap)/2),top=Math.floor((height-2*h)/2);
+    const startX=placement?.left ?? Math.floor((width-columns*w-(columns-1)*gap)/2);
+    const top=placement?.top ?? Math.floor((height-2*h)/2);
     if (mixed) {
       paintRhombBlend(output, width, height, source, sourceWidth, sourceHeight, originX, originY,
         blend, reflected, {left:startX, top, w, h, tileWidth, tileHeight});
@@ -132,14 +141,27 @@
       // Diagonals of the old 2x2: 00+11, then 10+01.
       const phaseX=half ? 1-pair : pair,phaseY=half;
       const dx=((phaseX-originX)%2+2)%2,dy=((phaseY-originY)%2+2)%2;
-      const phaseSource=half && reflected ? reflected.words : source;
       const left=single ? startX : startX+pair*(w+gap);
-      for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
-        const sx=dx+2*Math.floor((x+.5)*tileWidth/w),sy=dy+2*Math.floor((y+.5)*tileHeight/h);
-        const ink=sx<sourceWidth && sy<sourceHeight ? phaseSource[sy*sourceWidth+sx] || background : background;
+      // Intersect in output space first. Undo the rotation about the complete
+      // tile, never about the clipped rectangle. Only rasterize visible cells.
+      const x0=Math.max(0,half ? left+w-width : -left), x1=Math.min(w,half ? left+w : width-left);
+      const y0=Math.max(0,half ? top+2*h-height : -top), y1=Math.min(h,half ? top+2*h : height-top);
+      if (x0>=x1 || y0>=y1) continue;
+      let phaseSource=half && reflected ? reflected.words : source;
+      let stride=sourceWidth, offset=0;
+      if (placement) {
+        const sx=2*Math.floor(x0/fit), sy=2*Math.floor(y0/fit);
+        stride=Math.min(sourceWidth,2*Math.ceil(x1/fit))-sx;
+        const rows=Math.min(sourceHeight,2*Math.ceil(y1/fit))-sy;
+        phaseSource=placement.read(originX+sx,originY+sy,stride,rows);
+        offset=sy*stride+sx;
+      }
+      for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++) {
+        const sx=dx+2*Math.floor(x/fit),sy=dy+2*Math.floor(y/fit);
+        const ink=sx<sourceWidth && sy<sourceHeight ? phaseSource[sy*stride+sx-offset] || background : background;
         // Bottom partners rotate 180 degrees and meet the upper base directly.
         const tx=half ? left+w-1-x : left+x,ty=half ? top+2*h-1-y : top+y;
-        if (tx>=0 && tx<width && ty>=0 && ty<height) output[ty*width+tx]=ink;
+        output[ty*width+tx]=ink;
       }
     }
     return [{x:0,y:0,width,height}];
@@ -335,5 +357,5 @@
     }
   }
 
-  window.MayatnikRhombCornerPhases={compose,cornerSize,rhombStudyLayout,cornersDownStudyLayout};
+  window.MayatnikRhombCornerPhases={compose,composeRhombViewport,cornerSize,rhombStudyLayout,cornersDownStudyLayout};
 })();
