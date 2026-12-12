@@ -1,4 +1,4 @@
-"""v0.003: stage tracked files, verified media redirects and the current Draft 2."""
+"""Stage tracked files, verified media redirects and both builds of the current Draft 2."""
 import argparse
 import hashlib
 import json
@@ -9,9 +9,11 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 
 
-SCORE_PATHS = {
+PINNED_SOURCE_PATHS = {
     'tools/youtube/fractal-9128-2026-12-05/score-features.json',
     'tools/youtube/fractal-rhombs-9128-2026-12-05/score-features.json',
+    'tools/youtube/primary-lower-4096-2026-12-11/results/render.json',
+    'tools/youtube/phase-cycle-2026-12-11/results/render-video-frames.json.gz',
 }
 RAW_ROOT = 'https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/'
 
@@ -39,7 +41,7 @@ def main():
             raise RuntimeError(f'Invalid media source: {path}')
         if pinned:
             expected = re.escape(RAW_ROOT) + '[0-9a-f]{40}/' + re.escape(str(path))
-            if str(path) not in SCORE_PATHS or not re.fullmatch(expected, item['url']):
+            if str(path) not in PINNED_SOURCE_PATHS or not re.fullmatch(expected, item['url']):
                 raise RuntimeError(f'Unexpected pinned Git source: {path}')
             # Raw serves the Git blob, including LF on Windows checkouts.
             original = subprocess.check_output(['git', 'show', ':' + str(path)], cwd=root)
@@ -92,6 +94,14 @@ def main():
     draft.write_text(html, encoding='utf-8')
     total += draft.stat().st_size
     count += 1
+    # All entry points and workers resolve relative to the same /mayatnik/ directory.
+    # Count the compatibility assets in the site's existing publication budget.
+    before = set(draft.parent.iterdir())
+    subprocess.run(['node', str(root / 'tools/romb-tablet/build.cjs'),
+                    str(draft), str(draft.parent)], cwd=root, check=True)
+    generated = set(draft.parent.iterdir()) - before
+    total += sum(path.stat().st_size for path in generated)
+    count += len(generated)
     redirects = {('/' + name): item['url'] for name, item in excluded.items()}
     (output / 'asset-redirects.json').write_text(json.dumps(redirects, ensure_ascii=False) + '\n', encoding='utf-8')
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()

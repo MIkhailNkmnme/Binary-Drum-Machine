@@ -4,6 +4,7 @@
 
   const root = document.getElementById("rhomb-pendulum");
   const draftTwo = document.documentElement.classList.contains("romb-draft-two");
+  const tabletCompat = document.documentElement.classList.contains("romb-tablet-compat");
   const watermark = window.ZerkaliusWatermark;
   let watermarkHidden = false;
 
@@ -453,7 +454,7 @@
   const reloadKey = draftTwo ? "zerk_mayatnik_rhomb_draft_two_reload" : "zerk_mayatnik_rhomb_reload";
   const mainTab = pairwiseLowerByDefault && window.parent === window && !assemblyFormat;
   const mobileDraft = draftTwo && mainTab
-    ? window.matchMedia?.("(max-width: 640px), (max-width: 900px) and (pointer: coarse), (max-width: 1024px) and (max-height: 640px) and (pointer: coarse)")
+    ? window.matchMedia?.(tabletCompat ? "all" : "(max-width: 640px), (max-width: 900px) and (pointer: coarse), (max-width: 1024px) and (max-height: 640px) and (pointer: coarse)")
     : null;
   if (mobileDraft && window.visualViewport) {
     const updatePageZoom = () => root.toggleAttribute("data-romb-page-zoomed", window.visualViewport.scale > 1.01);
@@ -1463,6 +1464,8 @@
         const id=personal ? "builder" : tabOptions.find(t=>t.tab.getAttribute("aria-selected")==="true")?.id;
         selectTab(id);
       }
+      const host = document.fullscreenElement || document.body;
+      if (gallery.parentNode !== host) host.append(gallery);
       gallery.showModal();
       document.body.classList.add("romb-presets-gallery-open");
       opener?.setAttribute("aria-expanded", "true");
@@ -1477,7 +1480,9 @@
     gallery.addEventListener("cancel", event => { if (applying) event.preventDefault(); });
     gallery.addEventListener("keydown", event => event.stopPropagation());
     gallery.addEventListener("close", () => {
+      if (gallery.open) return;
       document.body.classList.remove("romb-presets-gallery-open");
+      if (gallery.parentNode !== document.body) document.body.append(gallery);
       if (openerExpanded === null) opener?.removeAttribute("aria-expanded");
       else if (openerExpanded !== undefined) opener?.setAttribute("aria-expanded", openerExpanded);
       if (opener?.isConnected) opener.focus({preventScroll:true});
@@ -1865,6 +1870,12 @@
 
   function fractionLength(rows, fraction) {
     const {numerator, denominator} = fraction;
+    if (typeof BigInt !== "function") {
+      const integers = window.JSBI;
+      const product = integers.multiply(integers.BigInt(rows), integers.BigInt(numerator));
+      const length = integers.divide(product, integers.BigInt(denominator));
+      return integers.toNumber(integers.add(length, integers.BigInt(fractionAdjustment(fraction))));
+    }
     return Number(BigInt(rows) * BigInt(numerator) / BigInt(denominator) + BigInt(fractionAdjustment(fraction)));
   }
 
@@ -13068,7 +13079,7 @@
         const selected = buttons[index];
         const changed = selected !== center;
         const focused = changed && buttons.includes(document.activeElement);
-        const animate = changed && !cluster.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const animate = changed && !cluster.hidden && typeof center.animate === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
         const before = animate && buttons.map(button => button.getBoundingClientRect());
         if (changed) {
           const previous = center;
@@ -13932,7 +13943,8 @@
     if (code.length > shareCodeLimit) throw Error("История движения слишком велика для ссылки.");
     const publicPage = scene.animatrix || scene.settings.rhombBuilder ? "romb-2.html" : "romb.html";
     const base = !inline && ["http:", "https:"].includes(location.protocol)
-      ? location.origin + location.pathname : "https://1001100.online/mayatnik/" + publicPage;
+      ? location.origin + (tabletCompat ? location.pathname.replace(/romb-2-tablet\.html$/, "romb-2.html") : location.pathname)
+      : "https://1001100.online/mayatnik/" + publicPage;
     return base + "#romb=" + code;
   }
 

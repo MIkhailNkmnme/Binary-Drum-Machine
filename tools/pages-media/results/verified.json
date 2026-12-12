@@ -621,6 +621,24 @@
       "verified": true,
       "verifiedAt": "2026-12-11T17:45:24.3575636+00:00",
       "url": "https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/56f7d2d6300de06e108c18c4b02b1a955707cd94/tools/youtube/fractal-rhombs-9128-2026-12-05/score-features.json"
+    },
+    {
+      "path": "tools/youtube/primary-lower-4096-2026-12-11/results/render.json",
+      "sha256": "c8ad7a4e0bcfbf369e2075f8174d092e4f8bd7c630246eeb65ae6a6a0e67ec99",
+      "publicSha256": "c8ad7a4e0bcfbf369e2075f8174d092e4f8bd7c630246eeb65ae6a6a0e67ec99",
+      "publicBytes": 1817466,
+      "verified": true,
+      "verifiedAt": "2026-12-12T22:15:08.287067+00:00",
+      "url": "https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/30a2e1a9e62b9377ae920a13517cac84660f76d6/tools/youtube/primary-lower-4096-2026-12-11/results/render.json"
+    },
+    {
+      "path": "tools/youtube/phase-cycle-2026-12-11/results/render-video-frames.json.gz",
+      "sha256": "d882824d2aa9075ed9e852a0e651d3ccf640d96064ed44d9c44a791a69988820",
+      "publicSha256": "d882824d2aa9075ed9e852a0e651d3ccf640d96064ed44d9c44a791a69988820",
+      "publicBytes": 1512822,
+      "verified": true,
+      "verifiedAt": "2026-12-12T22:15:09.117891+00:00",
+      "url": "https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/30a2e1a9e62b9377ae920a13517cac84660f76d6/tools/youtube/phase-cycle-2026-12-11/results/render-video-frames.json.gz"
     }
   ]
 }

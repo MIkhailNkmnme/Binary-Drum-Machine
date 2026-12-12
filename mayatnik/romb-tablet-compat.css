@@ -1,0 +1,190 @@
+/* The compatibility entry point uses the same controls and handlers as Romb 2.
+   Let the page scroll normally, including on Safari versions without Grid. */
+html.romb-tablet-compat [hidden],
+html.romb-tablet-compat dialog:not([open]) { display:none!important; }
+
+.romb-tablet-compat #rhomb-pendulum {
+  color:#dbe8ee; background:#101923;
+  padding-bottom:58px;
+}
+.romb-tablet-compat #rhomb-pendulum:not(.romb-zen) > .romb-draft-controls[data-romb-draft-flow] {
+  position:relative; display:flex; flex-wrap:wrap; align-items:center;
+  top:auto; bottom:auto; left:auto; right:auto; padding:3px 4px;
+  z-index:3; background:#101923; pointer-events:auto;
+}
+.romb-tablet-compat .romb-draft-name { margin-right:auto; }
+.romb-tablet-compat .romb-mobile-field-jump,
+.romb-tablet-compat .romb-mobile-groups-jump {
+  display:block; min-width:36px; min-height:32px; color:#d4efff;
+  border:1px solid #52697b; background:#172633; pointer-events:auto;
+}
+.romb-tablet-compat #rhomb-pendulum:not(.romb-zen) .romb-draft-controls > #romb-controls {
+  display:flex; flex:1 1 100%; flex-wrap:wrap; align-items:flex-start; justify-content:flex-start;
+  width:100%; height:auto; min-width:0; padding:0; margin:0; overflow:visible;
+}
+.romb-tablet-compat #romb-controls > .romb-control-group {
+  flex:0 0 120px; box-sizing:border-box; margin:1px; max-width:100%;
+}
+.romb-tablet-compat .romb-draft-controls[data-romb-draft-flow] .romb-draft-positioned,
+.romb-tablet-compat .romb-draft-controls[data-romb-draft-flow] .romb-group-panel {
+  position:relative; top:auto; bottom:auto; left:auto; right:auto;
+}
+.romb-tablet-compat .romb-group-panel { background:#111b25; }
+.romb-tablet-compat .romb-group-content {
+  display:flex; flex-direction:column; align-items:stretch; width:100%;
+}
+.romb-tablet-compat .romb-group-content > * { flex-shrink:0; margin-bottom:2px; }
+.romb-tablet-compat .zgh-head, .romb-tablet-compat .gz-hx {
+  background-color:#334756; color:#e0ebf3;
+}
+.romb-tablet-compat .zgh-head { color:var(--c,#a8d7ee); }
+.romb-tablet-compat .gz-hx::before {
+  top:1px; right:1px; bottom:1px; left:1px; background-color:#172430;
+  pointer-events:none;
+}
+.romb-tablet-compat .gz-hx[aria-pressed="true"],
+.romb-tablet-compat .gz-half[aria-pressed="true"],
+.romb-tablet-compat .zgh-head[aria-expanded="true"] { color:#a0ffe9; }
+.romb-tablet-compat .gz-hx:focus, .romb-tablet-compat .zgh-head:focus,
+.romb-tablet-compat dialog button:focus { outline:1px solid #92e1ef; outline-offset:-1px; }
+
+/* The popover fallback uses a data attribute while preserving the native
+   details/summary click. Older WebKit discards rules containing :popover-open. */
+.romb-tablet-compat .romb-route-options[data-popup-visible] {
+  display:flex; flex-direction:column; align-items:stretch;
+  box-sizing:border-box; min-width:120px; max-height:72vh; background:#15222c;
+  border:1px solid #536876; -webkit-overflow-scrolling:touch;
+}
+.romb-tablet-compat .romb-route-options > * { flex-shrink:0; }
+.romb-tablet-compat .romb-wave-unfold-grid {
+  display:flex; flex-wrap:wrap; width:244px; max-width:100%;
+}
+.romb-tablet-compat .romb-wave-unfold-grid > button { flex:0 1 120px; }
+.romb-tablet-compat #rhomb-pendulum > nav,
+.romb-tablet-compat #rhomb-pendulum > header,
+.romb-tablet-compat #rhomb-pendulum > details,
+.romb-tablet-compat #rhomb-pendulum > .legend,
+.romb-tablet-compat #rhomb-pendulum > #romb-cycle-note,
+.romb-tablet-compat .romb-zen-watermark { display:none; }
+
+/* Keep two-part controls on one line on WebKit without grid or :is(). */
+.romb-tablet-compat #rhomb-pendulum .gz-hx.gz-pair {
+  display:flex; align-items:stretch; justify-content:center;
+}
+.romb-tablet-compat #rhomb-pendulum .gz-pair > .gz-half { flex:1 1 auto; min-width:0; }
+.romb-tablet-compat .gz-color { top:0; left:0; }
+.romb-tablet-compat .romb-control-group select,
+.romb-tablet-compat .romb-control-group input[type="number"],
+.romb-tablet-compat .romb-control-group input[type="text"] {
+  max-width:100%; box-sizing:border-box; color:#daeaf1; background-color:#16232f;
+}
+
+.romb-tablet-compat #romb-board { min-width:0; padding-bottom:55px; }
+.romb-tablet-compat #romb-field { width:100%; height:64vh; }
+.romb-tablet-compat .romb-full-height #romb-field-stage { min-height:70vh; }
+.romb-tablet-compat .romb-zen #romb-board { top:0; right:0; bottom:0; left:0; }
+.romb-tablet-compat .romb-zen #romb-field { height:100%; }
+.romb-tablet-compat .romb-zen-grid {
+  top:0; left:4px; right:50px; bottom:56px; display:flex; align-items:flex-start;
+}
+.romb-tablet-compat .romb-zen-grid > div { max-height:100%; overflow:auto; }
+.romb-tablet-compat #romb-view-group { right:3px; }
+.romb-tablet-compat #romb-view-group .romb-view-buttons { max-height:calc(100vh - 120px); }
+.romb-tablet-compat #rhomb-pendulum button.romb-view-mode { background:#142330; }
+.romb-tablet-compat .romb-view-mode > svg { left:0; top:0; }
+.romb-tablet-compat .romb-view-mode[aria-pressed="true"] .romb-view-inner { visibility:visible; }
+.romb-tablet-compat #romb-side-controls:not([hidden]) { display:block; }
+.romb-tablet-compat .romb-side-menu { top:14%; left:2px; }
+.romb-tablet-compat #romb-side-search { right:2px; left:auto; }
+.romb-tablet-compat .romb-side-menu > summary {
+  display:flex; align-items:center; justify-content:center; color:#a8d7ee; background:#15232d;
+}
+.romb-tablet-compat #rhomb-pendulum .romb-side-panel {
+  width:250px; max-width:calc(100vw - 86px); max-height:58vh;
+  overflow:auto; -webkit-overflow-scrolling:touch;
+}
+.romb-tablet-compat .romb-zen:not(.romb-zen-controls) #romb-side-controls { display:none; }
+
+/* The footer's transparent host must never cover the field with a hit area. */
+.romb-tablet-compat #romb-hub-watermark.romb-standalone-transport {
+  pointer-events:none; z-index:36;
+}
+.romb-tablet-compat #rhomb-pendulum .romb-standalone-transport #romb-hub-brand-anchor {
+  position:fixed; left:0!important; right:0; bottom:0; top:auto; transform:none;
+  box-sizing:border-box; display:flex; align-items:center; justify-content:center;
+  width:100%; height:48px; padding:2px; color:#e0ebf3; background:#101923;
+  border-top:1px solid #526575; pointer-events:none;
+}
+.romb-tablet-compat #romb-hub-brand-anchor #romb-hub-brand-left,
+.romb-tablet-compat #romb-hub-brand-anchor #romb-hub-brand-right {
+  display:flex; position:static; flex:1 1 0; width:auto; min-width:0;
+  align-items:center; justify-content:flex-start; height:40px;
+}
+.romb-tablet-compat #romb-hub-brand-anchor #romb-hub-brand-left { justify-content:flex-end; }
+.romb-tablet-compat #romb-hub-brand-anchor .romb-brand-label {
+  flex:1 1 65px; max-width:128px; min-width:20px; height:36px; padding:0 2px;
+}
+.romb-tablet-compat #romb-hub-brand-anchor .romb-brand-label span,
+.romb-tablet-compat #romb-hub-brand-anchor .romb-brand-label svg { width:100%!important; }
+.romb-tablet-compat #romb-hub-brand-anchor .romb-play-cell { flex:0 0 36px; }
+.romb-tablet-compat #romb-hub-brand-right > .romb-frame-speed { width:75px; flex:0 1 75px; }
+.romb-tablet-compat #romb-hub-brand-anchor .romb-mobile-groups-jump { flex:0 0 36px; }
+.romb-tablet-compat .romb-brand-frame-scrubber input[type="range"] { top:0; left:0; }
+
+/* Each faded/rotated source stays measurable; the phase list occupies its own flow. */
+.romb-tablet-compat #rhomb-pendulum #romb-board.romb-phases-only {
+  display:block; height:74vh; position:relative;
+}
+.romb-tablet-compat #rhomb-pendulum #romb-board.romb-phases-only > #romb-field-stage {
+  position:absolute; top:0; left:0;
+}
+.romb-tablet-compat #rhomb-pendulum .romb-half-phases #romb-phase-list,
+.romb-tablet-compat #rhomb-pendulum .romb-phases-only #romb-phase-list,
+.romb-tablet-compat .romb-wave-phase-cells {
+  display:flex; flex-direction:column; align-items:center; justify-content:flex-start; width:100%;
+}
+.romb-tablet-compat #romb-phase-list > figure { margin:4px auto; }
+.romb-tablet-compat .romb-manual-phase > .romb-phase-choice { left:0; top:0; }
+.romb-tablet-compat #romb-phase-previews { display:block; margin:8px auto; }
+.romb-tablet-compat #romb-phase-preview-controls {
+  display:flex; flex-direction:column; align-items:center; margin:4px auto;
+}
+.romb-tablet-compat #romb-phase-previews figure { margin:8px auto; }
+.romb-tablet-compat #romb-phase-previews:not([data-original-size]) canvas {
+  max-width:42vw; height:auto; margin:0 auto;
+}
+.romb-tablet-compat #romb-phase-preview-controls fieldset { min-width:0; }
+.romb-tablet-compat #romb-gif-phase-order form {
+  display:block; width:330px; max-width:80vw;
+}
+.romb-tablet-compat #romb-gif-phase-order .romb-gif-order-row { display:block; margin-bottom:5px; }
+.romb-tablet-compat #romb-gif-phase-order input { display:block; width:100%; }
+.romb-tablet-compat .phase-diamonds > label { display:flex; flex-direction:column; align-items:center; }
+
+/* Only an open dialog may paint or receive touches. */
+.romb-tablet-compat dialog[open] {
+  box-sizing:border-box; position:fixed; left:3%; top:4%; right:auto; bottom:auto;
+  width:94%; max-width:94%; max-height:89vh; margin:0; overflow:auto;
+  -webkit-overflow-scrolling:touch; color:#dcebf1; background:#101923;
+}
+.romb-tablet-compat #romb-presets-gallery[open] {
+  display:flex; flex-direction:column; left:0; top:0; right:0; bottom:0;
+  width:100%; max-width:100%; height:100%; max-height:100%; padding:8px;
+  visibility:visible; overflow:hidden;
+}
+.romb-tablet-compat .romb-presets-header { display:flex; flex-wrap:wrap; align-items:flex-start; flex:none; }
+.romb-tablet-compat .romb-presets-tabs {
+  display:flex; flex:1 1 0; min-width:0; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch;
+}
+.romb-tablet-compat .romb-presets-tabs button { flex:none; min-height:36px; }
+.romb-tablet-compat .romb-presets-close { flex:none; width:40px; height:40px; }
+.romb-tablet-compat .romb-presets-status, .romb-tablet-compat .rb-preset-form { flex:1 0 100%; }
+.romb-tablet-compat .romb-presets-choices {
+  display:flex; flex:1 1 0; flex-wrap:wrap; align-content:flex-start; justify-content:center;
+  min-height:0; overflow:auto; -webkit-overflow-scrolling:touch;
+}
+.romb-tablet-compat .romb-preset-card {
+  display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
+  flex:0 0 130px; min-height:154px; margin:3px; color:#e3eef5; background:#14212a;
+}
+.romb-tablet-compat .rhomb-library__list { max-height:45vh; overflow:auto; }

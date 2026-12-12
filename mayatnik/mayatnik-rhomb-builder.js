@@ -71,12 +71,21 @@
   }
   // Period of the motion phases only. Accumulated bit patterns can differ on the next pass.
   function motionPeriod(items) {
+    if (typeof BigInt !== "function") {
+      const integers = window.JSBI;
+      return items.flatMap(paths).reduce((cycle, route) => {
+        const length = integers.BigInt(period(route));
+        let a = cycle, b = length;
+        while (integers.toNumber(b)) [a, b] = [b, integers.remainder(a, b)];
+        return integers.multiply(integers.divide(cycle, a), length);
+      }, integers.BigInt(1));
+    }
     return items.flatMap(paths).reduce((cycle,p)=>{
       const n=BigInt(period(p));
       let a=cycle,b=n;
       while (b) [a,b]=[b,a%b];
       return cycle/a*n;
-    },1n);
+    },BigInt(1));
   }
   function direction(p) {
     return (Math.round(Math.atan2(-p.dy,p.dx)*180/Math.PI)+360)%360;
@@ -963,7 +972,9 @@
       const n=rows(), {W,H}=field();
       if (lastFrame===frame && lastSelection===index && lastItems===items && lastN===n) return;
       if (lastItems!==items || lastN!==n) {
-        commonPeriod=items.length ? motionPeriod(items).toLocaleString("ru-RU") : "—";
+        const cycle = items.length ? motionPeriod(items) : null;
+        commonPeriod = cycle === null ? "—" : typeof cycle === "bigint" ? cycle.toLocaleString("ru-RU")
+          : cycle.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
         dimensions.textContent="N = "+n+" · ширина "+inRows(W,n)+" · высота "+inRows(H,n);
         lastN=n;
       }

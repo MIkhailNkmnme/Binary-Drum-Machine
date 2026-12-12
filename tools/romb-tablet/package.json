@@ -1,0 +1,21 @@
+{
+  "name": "zerkalius-romb-tablet-build",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Safari 10 build of the Rhomb Pendulum",
+  "devDependencies": {
+    "@babel/core": "7.28.5",
+    "@babel/preset-env": "7.28.5",
+    "core-js": "3.47.0",
+    "dialog-polyfill": "0.5.6",
+    "esbuild": "0.25.12",
+    "intersection-observer": "0.12.2",
+    "jsbi": "4.3.2",
+    "parse5": "7.3.0",
+    "pepjs": "0.5.3",
+    "resize-observer-polyfill": "1.5.1",
+    "sizzle": "2.3.10",
+    "text-encoding": "0.7.0",
+    "wicg-inert": "3.1.3"
+  }
+}

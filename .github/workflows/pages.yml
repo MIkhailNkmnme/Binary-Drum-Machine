@@ -19,6 +19,13 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: actions/configure-pages@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tools/romb-tablet/package-lock.json
+      - name: Install the locked tablet build dependencies
+        run: npm ci --prefix tools/romb-tablet --ignore-scripts --no-audit --no-fund
       - name: Stage site and verify offloaded media manifest
         run: python3 tools/pages-media/build.py --output _site
       - uses: actions/upload-pages-artifact@v4

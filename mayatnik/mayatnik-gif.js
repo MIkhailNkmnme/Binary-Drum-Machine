@@ -82,10 +82,18 @@
     }
     return {add,frame,dimensions,byteLength,drain,finish(){if(!previous)throw Error('В GIF нет кадров.');return new Blob([...output(),Uint8Array.of(59)],{type:'image/gif'});}};
   }
+  // On the tablet the encoder has been compiled with file-scoped helpers.
+  // Import that same file in the worker so those helpers stay with the encoder.
+  const tabletScript = typeof document !== "undefined" && document.documentElement.classList.contains("romb-tablet-compat")
+    ? document.currentScript.src : null;
+  function workerEncoder(){
+    return tabletScript ? "importScripts(" + JSON.stringify(tabletScript) + "); var encoder=self.MayatnikGif.encoder;"
+      : "const encoder=(" + encoder.toString() + ");";
+  }
   function record({width,height,capture,onDone,onError}){
     const ratio=Math.min(1,1024/width,1024/height),w=Math.max(1,Math.round(width*ratio)),h=Math.max(1,Math.round(height*ratio));
     const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const g=canvas.getContext('2d',{willReadFrequently:true});
-    const code=`const encoder=(${encoder.toString()});let gif;onmessage=e=>{try{const m=e.data;if(m.type==='start'){gif=encoder(m.width,m.height,{trim:true});postMessage({ready:true});}else if(m.type==='frame'){gif.add(m.pixels,m.delay);postMessage({ready:true});}else if(m.type==='stop')postMessage({blob:gif.finish(),...gif.dimensions()});}catch(error){postMessage({error:String(error.message||error)});}};`;
+    const code=`${workerEncoder()}let gif;onmessage=e=>{try{const m=e.data;if(m.type==='start'){gif=encoder(m.width,m.height,{trim:true});postMessage({ready:true});}else if(m.type==='frame'){gif.add(m.pixels,m.delay);postMessage({ready:true});}else if(m.type==='stop')postMessage({blob:gif.finish(),...gif.dimensions()});}catch(error){postMessage({error:String(error.message||error)});}};`;
     const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'})),worker=new Worker(url);URL.revokeObjectURL(url);
     let stopping=false,finished=false,closed=false,timer=0,busy=true,frames=0,pending=null,stopAt=0;
     function fail(error){if(closed)return;closed=true;clearTimeout(timer);worker.terminate();pending=null;onError?.(error);}
@@ -102,7 +110,7 @@
     return {width:w,height:h,stop(){if(stopping||closed)return;stopping=true;stopAt=performance.now();clearTimeout(timer);finish();}};
   }
   async function batch(sizes,{stream=false}={}){
-    const code=`const encoder=(${encoder.toString()});
+    const code=`${workerEncoder()}
       let gifs,stream;
       onmessage=e=>{try{
         const {type,sizes,frames,delay}=e.data;

@@ -14,9 +14,12 @@
 
 Обёртка использует существующий профиль `%APPDATA%/Zerkalius/connections` и Python из `%LOCALAPPDATA%/Zerkalius/media-publish/venv`. DPAPI credentials передаются только окружению дочернего процесса; в репозиторий и журнал не записываются. Одновременно запускать только один publisher. Четыре рабочих потока передают отдельные файлы; единая блокировка защищает атомарное обновление proof. `HEAD` проверяет существующий объект, `PUT If-None-Match: *` запрещает перезапись. После сетевой ошибки следующий заход снова проверяет `HEAD`. При повторном запуске уже подтверждённые URL/размеры/SHA пропускаются, незавершённые файлы продолжаются с проверки объекта. Частичной публикации недостаточно для сборки Pages.
 
+Для сборки Ромба 2 с совместимостью iOS 10 ещё два архивных отчёта рендера закреплены за коммитом `30a2e1a9e62b9377ae920a13517cac84660f76d6`. Манифест хранит публичные адреса и SHA-256. Это освободило 3 330 288 байт для планшетной версии. [Покадровый отчёт](https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/30a2e1a9e62b9377ae920a13517cac84660f76d6/tools/youtube/primary-lower-4096-2026-12-11/results/render.json) · [Сжатый отчёт фаз](https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/30a2e1a9e62b9377ae920a13517cac84660f76d6/tools/youtube/phase-cycle-2026-12-11/results/render-video-frames.json.gz)
+
 Сборка публикуемого артефакта:
 
 ```powershell
+npm ci --prefix tools/romb-tablet --ignore-scripts --no-audit --no-fund
 python tools/pages-media/build.py --output <новый-каталог>
 ```
 

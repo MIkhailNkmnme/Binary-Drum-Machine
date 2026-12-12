@@ -57,7 +57,7 @@
     const removedEnding=vowel.test(letters.at(-1)||'')&&!keep.has(letters.length-1);
     return !removedEnding&&consonant.test(compact.at(-1)||'')?compact+(word!=='С'&&word===word.toLocaleUpperCase('ru')?'Ъ':'ъ'):compact;
   };
-  const shortCaption=text=>text.replace(/https?:\/\/\S+|[\p{L}\p{N}_-]+\.[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)?|Шрна по Оси|С засечками|С нуля|(?<![\p{L}\p{N}_])[а-яё]+(?![\p{L}\p{N}_])/giu,shortWord);
+  const shortCaption=text=>text.replace(/https?:\/\/\S+|[\p{L}\p{N}_-]+\.[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)?|Шрна по Оси|С засечками|С нуля|[\p{L}\p{N}_]+/giu,shortWord);
   function observe(doc){
     const sources=new WeakMap(),managedAria=new WeakMap(),managedTitle=new WeakMap();
     const ownerOf=node=>{const p=node.parentElement;return p&&!p.closest(excluded)?p.closest(controls):null;};

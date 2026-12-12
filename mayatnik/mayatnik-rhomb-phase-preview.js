@@ -25,6 +25,17 @@
     const speed = root.querySelector("[data-phase-preview-speed]");
     const gifButton = root.querySelector("#romb-manual-phase-gif");
     const gifStatus = root.querySelector("[data-phase-gif-status]");
+    const openGif = root.querySelector("[data-phase-open-gif]");
+    const needsFileLink = !("download" in document.createElement("a"));
+    let linkedFile = null;
+    function releaseLinkedFile() {
+      if (!linkedFile) return;
+      URL.revokeObjectURL(linkedFile.url);
+      linkedFile.sink.dispose();
+      linkedFile = null;
+      openGif.removeAttribute("href");
+      openGif.hidden = true;
+    }
     const sizeButton = root.querySelector("[data-phase-original-size]");
     const rangeBox = root.querySelector("[data-phase-gif-range]");
     const firstInput = rangeBox.querySelector("[data-phase-first]");
@@ -301,11 +312,19 @@
         await sink.append(await writer.finish());
         writer = null;
         const [file] = await sink.finish();
-        const url = download(file, `romb-phases-${first}-${last}-1x${factor}.gif`);
-        const completed = sink;
+        if (needsFileLink) {
+          releaseLinkedFile();
+          linkedFile = {url:URL.createObjectURL(file), sink};
+          openGif.href = linkedFile.url;
+          openGif.hidden = false;
+          gifStatus.textContent = `GIF готов · изображений: ${index}`;
+        } else {
+          const url = download(file, `romb-phases-${first}-${last}-1x${factor}.gif`);
+          const completed = sink;
+          setTimeout(() => { URL.revokeObjectURL(url); completed.dispose(); }, 60000);
+          gifStatus.textContent = `GIF сохранён · изображений: ${index}`;
+        }
         sink = null;
-        setTimeout(() => { URL.revokeObjectURL(url); completed.dispose(); }, 60000);
-        gifStatus.textContent = `GIF сохранён · изображений: ${index}`;
       } catch (error) {
         gifStatus.textContent = "Ошибка сохранения GIF. " + (error?.message || error);
       } finally {
@@ -397,6 +416,7 @@
     }
 
     function destroy() {
+      releaseLinkedFile();
       clear();
       destroyed = true;
       intersection?.disconnect();
