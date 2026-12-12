@@ -18393,6 +18393,7 @@
       setActive(active) {
         if (active && !returnCamera) returnCamera = {x:view.x, y:view.y, scale:view.scale, scroll:window.scrollY};
         root.toggleAttribute("data-romb-wave", active);
+        if (builder?.active) builder.sync();
         if (waveUnfoldPicker) {
           waveUnfoldPicker.hidden = !active;
           if (!active) waveUnfoldPicker.open = false;

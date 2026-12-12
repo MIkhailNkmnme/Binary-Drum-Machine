@@ -237,7 +237,7 @@
       save();
     }
     function sync() {
-      root.classList.toggle("rb-editing",active && guides && !phases());
+      root.classList.toggle("rb-editing",active && guides && !phases() && !inWave());
       root.classList.toggle("rb-focus", active && !menu);
       if (!active) canvas.style.cursor="";
       toggle.setAttribute("aria-pressed",String(active));
@@ -254,7 +254,7 @@
       const deg = (Math.round(Math.atan2(-p.dy,p.dx)*180/Math.PI)+360)%360;
       info.textContent = modes[p.mode]+" · "+Number(Math.hypot(p.dx,p.dy).toFixed(1))+" ∠ "+deg+"°";
       for (const id of Object.keys(cuts)) buttons[id].setAttribute("aria-pressed",String(p.cut===id));
-      panel.classList.toggle("rb-phases",phases());
+      panel.classList.toggle("rb-compact",phases() || inWave());
       panel.classList.toggle("rb-menu",menu);
       const pressed = {phases:phases(),mode:!routes.hidden,menu,magnet,axes,guides,xor:buildMode()==="xor",xnor:buildMode()==="xnor"};
       for (const [id,on] of Object.entries(pressed)) buttons[id].setAttribute("aria-pressed",String(on));
@@ -342,7 +342,7 @@
       if (!locked()) {e.preventDefault();resizeTo(current().h-Math.sign(e.deltaY)*(e.shiftKey?8:1));}
     },{passive:false});
     canvas.addEventListener("keydown",e=>{
-      if (!active || !guides || locked() || drag || phases()) return;
+      if (!active || !guides || locked() || drag || phases() || inWave()) return;
       if (e.key==="Delete" && items.length>1) {e.preventDefault();buttons.remove.click();}
       if (e.ctrlKey || e.metaKey) {
         const id=e.code==="KeyZ" ? (e.shiftKey?"redo":"undo") : e.code==="KeyY"?"redo":e.code==="KeyD"?"copy":"";
@@ -367,7 +367,7 @@
       p.mode=reflected[p.mode]||p.mode;
     }
     function cut(side) {
-      if (!locked()) edit(p=>{p.cut=p.cut===side ? "full" : side;});
+      if (!locked() && !inWave()) edit(p=>{p.cut=p.cut===side ? "full" : side;});
     }
     const lower=panel.querySelector(".rb-info");
     for(const [id,[sign,label]] of Object.entries(cuts)) {
@@ -376,6 +376,17 @@
     }
     button("phases","Ф","Фазы общего поля · повтор для возврата к редактированию",togglePhases);
     lower.append(buttons.phases);
+    const waveControl=root.querySelector('[data-romb-wave-start="mixed"]');
+    const inWave=()=>root.hasAttribute("data-romb-wave");
+    button("wave","АМ","Аниматрица из кадров конструкции",()=>{
+      if (!inWave()) stop();
+      waveControl.click();
+      if (!inWave() && root.querySelector("#romb-wave-status")?.hasAttribute("data-error")) {
+        menu=true;
+        sync();
+      }
+    });
+    lower.append(buttons.wave);
     const search=root.querySelector("#romb-side-search");
     const paintControl=root.querySelector("#romb-pattern-colors");
     const axisControl=root.querySelector("#romb-axis-search");
@@ -386,15 +397,21 @@
     button("findAxes","╫","Поиск осей и раскраска найденных узоров",()=>axisControl.click());
     lower.append(buttons.search,buttons.paint,buttons.findAxes);
     function syncAnalysis() {
+      buttons.wave.disabled=waveControl.disabled;
+      buttons.wave.setAttribute("aria-pressed",String(inWave()));
+      buttons.wave.title=inWave() ? "Вернуться из Аниматрицы к конструкции" : "Аниматрица из кадров конструкции";
+      buttons.wave.setAttribute("aria-label",buttons.wave.title);
       buttons.search.setAttribute("aria-pressed",String(search.open));
       buttons.paint.setAttribute("aria-pressed",paintControl.getAttribute("aria-pressed"));
       buttons.findAxes.setAttribute("aria-pressed",axisControl.getAttribute("aria-pressed"));
     }
     const analysisObserver=new MutationObserver(syncAnalysis);
     for (const el of [paintControl,axisControl,search]) analysisObserver.observe(el,{attributes:true,attributeFilter:["aria-pressed","open"]});
+    analysisObserver.observe(waveControl,{attributes:true,attributeFilter:["disabled","aria-pressed"]});
+    analysisObserver.observe(root,{attributes:true,attributeFilter:["data-romb-wave"]});
     syncAnalysis();
     function pickRoute(mode,axis) {
-      if (!active || locked()) return;
+      if (!active || locked() || inWave()) return;
       routes.hidden=true;
       edit(p=>{
         const n=length(p)||Math.max(1,radius(p));
