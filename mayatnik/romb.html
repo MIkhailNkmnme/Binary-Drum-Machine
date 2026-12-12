@@ -60,7 +60,7 @@
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=448"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=449"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2847,7 +2847,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=287">Инструкция</a>
+      <a href="romb-instruction.html?v=288">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3357,25 +3357,20 @@
               <span class="gz-nm">Развёртка</span><span class="gz-ic" aria-hidden="true">⌄</span>
             </summary>
             <div class="romb-route-options" id="romb-wave-unfold-options">
-              <div class="romb-wave-unfold-grid" role="group" aria-label="Показ развёрток">
-                <button type="button" class="gz-hx" data-wave-unfold-mode="up" aria-pressed="false" aria-controls="romb-field" title="Показать развёртку столбцов вверх"><span class="gz-nm">Вверх</span></button>
-                <button type="button" class="gz-hx" data-wave-unfold-mode="down" aria-pressed="true" aria-controls="romb-field" title="Показать развёртку столбцов вниз"><span class="gz-nm">Вниз</span></button>
-                <button type="button" class="gz-hx" data-wave-unfold-mode="both" aria-pressed="false" aria-controls="romb-field" title="Показать обе развёртки"><span class="gz-nm">Обе</span></button>
-                <button type="button" class="gz-hx" data-wave-unfold-mode="off" aria-pressed="false" aria-controls="romb-field" title="Скрыть развёртки"><span class="gz-nm">Скрыть</span></button>
-                <button type="button" class="gz-hx" data-wave-unfold-mode="copies-up" aria-pressed="false" aria-controls="romb-field" title="Показать четыре одинаковые развёртки вверх без оригинала"><span class="gz-nm">4 вверх</span></button>
-                <button type="button" class="gz-hx" data-wave-unfold-mode="copies-down" aria-pressed="false" aria-controls="romb-field" title="Показать четыре одинаковые развёртки вниз без оригинала"><span class="gz-nm">4 вниз</span></button>
-                <button type="button" class="gz-hx" id="romb-wave-unfold-original" aria-pressed="true" aria-controls="romb-field" title="Показать или скрыть оригинал"><span class="gz-nm">Оригинал</span></button>
-              </div>
-              <div class="romb-wave-unfold-grid" role="group" aria-label="Положение развёрток без зазоров">
-                <button type="button" class="gz-hx" data-wave-unfold-layout="vertical" aria-pressed="true" aria-controls="romb-field" title="Поставить развёртку вверх над полем, а развёртку вниз под полем"><span class="gz-nm">Верх/низ</span></button>
-                <button type="button" class="gz-hx" data-wave-unfold-layout="sides" aria-pressed="false" aria-controls="romb-field" title="Поставить развёртку вверх слева, а развёртку вниз справа"><span class="gz-nm">Бока</span></button>
+              <div class="romb-wave-unfold-grid" role="group" aria-label="Показ частей поля">
+                <button type="button" class="gz-hx" data-wave-unfold-mode="up" data-user-label aria-pressed="false" aria-controls="romb-field"
+                  title="Показать или скрыть верхнюю развёртку" aria-label="Показать или скрыть верхнюю развёртку"><span class="gz-nm">Верх</span></button>
+                <button type="button" class="gz-hx" data-wave-unfold-mode="down" data-user-label aria-pressed="true" aria-controls="romb-field"
+                  title="Показать или скрыть нижнюю развёртку" aria-label="Показать или скрыть нижнюю развёртку"><span class="gz-nm">Низ</span></button>
+                <button type="button" class="gz-hx" id="romb-wave-unfold-original" data-user-label aria-pressed="true" aria-controls="romb-field"
+                  title="Показать или скрыть оригинал" aria-label="Показать или скрыть оригинал"><span class="gz-nm">Оригинал</span></button>
               </div>
               <div class="romb-wave-unfold-grid">
-                <div data-wave-unfold-settings="down" role="group" aria-label="Настройки развёртки вниз">
-                  <label>Вниз
-                    <select aria-label="Положение развёртки вниз" aria-controls="romb-field">
-                      <option value="top">Сверху</option>
-                      <option value="bottom" selected>Снизу</option>
+                <div data-wave-unfold-settings="up" role="group" aria-label="Настройки развёртки вверх">
+                  <label data-user-label>Верх
+                    <select aria-label="Положение развёртки вверх" aria-controls="romb-field">
+                      <option value="top" selected>Сверху</option>
+                      <option value="bottom">Снизу</option>
                       <option value="left">Слева</option>
                       <option value="right">Справа</option>
                     </select>
@@ -3387,11 +3382,11 @@
                   <button type="button" class="gz-hx" data-wave-unfold-effect="xor" aria-pressed="false" aria-controls="romb-field"
                     title="Вычислить XOR развёртки с оригиналом по совпадающим координатам"><span class="gz-nm">XOR</span></button>
                 </div>
-                <div data-wave-unfold-settings="up" role="group" aria-label="Настройки развёртки вверх">
-                  <label>Вверх
-                    <select aria-label="Положение развёртки вверх" aria-controls="romb-field">
-                      <option value="top" selected>Сверху</option>
-                      <option value="bottom">Снизу</option>
+                <div data-wave-unfold-settings="down" role="group" aria-label="Настройки развёртки вниз">
+                  <label data-user-label>Низ
+                    <select aria-label="Положение развёртки вниз" aria-controls="romb-field">
+                      <option value="top">Сверху</option>
+                      <option value="bottom" selected>Снизу</option>
                       <option value="left">Слева</option>
                       <option value="right">Справа</option>
                     </select>

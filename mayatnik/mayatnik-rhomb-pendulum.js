@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.293 */
+/* Ромбовый Маятник v0.294 */
 (() => {
   "use strict";
 
@@ -562,8 +562,8 @@
   const waveUnfoldPicker = byId("romb-wave-unfold-picker");
   const waveOriginalButton = byId("romb-wave-unfold-original");
   const waveUnfoldModeButtons = waveUnfoldPicker?.querySelectorAll("[data-wave-unfold-mode]") ?? [];
-  const waveUnfoldLayoutButtons = waveUnfoldPicker?.querySelectorAll("[data-wave-unfold-layout]") ?? [];
-  const waveUnfoldSections = [...(waveUnfoldPicker?.querySelectorAll("[data-wave-unfold-settings]") ?? [])];
+  const waveUnfoldSections = waveUnfoldPicker ? ["down", "up"].map(direction =>
+    waveUnfoldPicker.querySelector(`[data-wave-unfold-settings="${direction}"]`)) : [];
   const waveUnfoldPlaceInputs = waveUnfoldSections.map(section => section.querySelector("select"));
   const waveUnfoldPresets = {vertical:["bottom", "top"], sides:["right", "left"]};
   const waveUnfoldPlacesAllowed = ["top", "right", "bottom", "left"];
@@ -6994,19 +6994,13 @@
   }
 
   function syncWaveUnfoldButtons() {
-    const singleMode = showWaveUnfoldUp ? (showWaveUnfold ? "both" : "up") : (showWaveUnfold ? "down" : "off");
-    const mode = waveUnfoldCopies ? "copies-" + waveUnfoldCopies : singleMode;
     waveOriginalButton?.setAttribute("aria-pressed", String(showWaveOriginal));
     for (const button of waveUnfoldModeButtons) {
-      button.setAttribute("aria-pressed", String(button.dataset.waveUnfoldMode === mode));
-    }
-    const layout = currentWaveUnfoldLayout();
-    for (const button of waveUnfoldLayoutButtons) {
-      button.disabled = Boolean(waveUnfoldCopies);
-      button.setAttribute("aria-pressed", String(!waveUnfoldCopies && button.dataset.waveUnfoldLayout === layout));
+      const direction = button.dataset.waveUnfoldMode;
+      const visible = waveUnfoldCopies ? waveUnfoldCopies === direction : direction === "up" ? showWaveUnfoldUp : showWaveUnfold;
+      button.setAttribute("aria-pressed", String(visible));
     }
     waveUnfoldSections.forEach((section, index) => {
-      waveUnfoldPlaceInputs[index].disabled = Boolean(waveUnfoldCopies);
       waveUnfoldPlaceInputs[index].value = waveUnfoldPlaces[index];
       for (const button of section.querySelectorAll("[data-wave-unfold-effect]")) {
         button.setAttribute("aria-pressed", String(waveUnfoldEffects[index][button.dataset.waveUnfoldEffect]));
@@ -16968,6 +16962,12 @@
     const canvasLabel = canvas.getAttribute("aria-label");
     const frameSliderLabel = frameSlider.getAttribute("aria-label");
     const plainZoomTitle = plainZoomButton.title;
+    function leaveWaveUnfoldCopies() {
+      if (!waveUnfoldCopies) return;
+      showWaveUnfold = waveUnfoldCopies === "down";
+      showWaveUnfoldUp = waveUnfoldCopies === "up";
+      waveUnfoldCopies = null;
+    }
     function updateWaveUnfold(layoutChanged = true) {
       if (!waveUnfoldsSideways()) wavePartScratch = null;
       if (layoutChanged && view.scale === null && fieldWave?.values) updateViewBounds();
@@ -16986,29 +16986,9 @@
     });
     for (const button of waveUnfoldModeButtons) {
       button.addEventListener("click", () => {
-        const mode = button.dataset.waveUnfoldMode;
-        if (mode.startsWith("copies-")) {
-          const direction = mode.slice("copies-".length);
-          if (waveUnfoldCopies === direction && !showWaveOriginal) return;
-          waveUnfoldCopies = direction;
-          showWaveOriginal = false;
-          if (fieldWave?.values) fit();
-          updateWaveUnfold();
-          return;
-        }
-        const down = mode === "down" || mode === "both", up = mode === "up" || mode === "both";
-        if (!waveUnfoldCopies && down === showWaveUnfold && up === showWaveUnfoldUp) return;
-        waveUnfoldCopies = null;
-        showWaveUnfold = down;
-        showWaveUnfoldUp = up;
-        updateWaveUnfold();
-      });
-    }
-    for (const button of waveUnfoldLayoutButtons) {
-      button.addEventListener("click", () => {
-        const layout = button.dataset.waveUnfoldLayout;
-        if (layout === currentWaveUnfoldLayout()) return;
-        waveUnfoldPlaces = [...waveUnfoldPresets[layout]];
+        leaveWaveUnfoldCopies();
+        if (button.dataset.waveUnfoldMode === "up") showWaveUnfoldUp = !showWaveUnfoldUp;
+        else showWaveUnfold = !showWaveUnfold;
         updateWaveUnfold();
       });
     }
@@ -17017,6 +16997,7 @@
       input.addEventListener("change", () => {
         const place = input.value;
         if (!waveUnfoldPlacesAllowed.includes(place) || waveUnfoldPlaces[index] === place) return;
+        if (waveUnfoldCopies === section.dataset.waveUnfoldSettings) leaveWaveUnfoldCopies();
         const taken = waveUnfoldPlaces.indexOf(place);
         if (taken >= 0) waveUnfoldPlaces[taken] = waveUnfoldPlaces[index];
         waveUnfoldPlaces[index] = place;
