@@ -310,7 +310,8 @@
   let trimColumns = false, trimCount = 1;
   let rowFill = "off", boardVisibility = "all", boardPrevious = false;
   let pinnedRows = null, pendingRowPin = null;
-  const fieldUnfold = {enabled:false, upward:false, mirrored:false, turned:false, xor:false};
+  const fieldUnfoldEdges = ["up", "down", "left", "right"];
+  const fieldUnfold = {enabled:false, edge:"down", mirrored:false, turned:false, xor:false};
   let hiddenCheckerBits = 0;
   const reflectedLowerButton = byId("romb-reflected-lower");
   const lowerLeftTurnButton = byId("romb-lower-left-turn");
@@ -1076,9 +1077,11 @@
       ["down","previous"].includes(saved.rowFill) ? saved.rowFill : "off";
     boardVisibility = draftTwo && mainTab && ["even","odd"].includes(saved.boardVisibility) ? saved.boardVisibility : "all";
     boardPrevious = boardVisibility !== "all" && saved.boardPrevious === true;
-    for (const key of Object.keys(fieldUnfold)) {
+    for (const key of ["enabled", "mirrored", "turned", "xor"]) {
       fieldUnfold[key] = draftTwo && mainTab && saved.fieldUnfold?.[key] === true;
     }
+    fieldUnfold.edge = fieldUnfoldEdges.includes(saved.fieldUnfold?.edge) ? saved.fieldUnfold.edge :
+      saved.fieldUnfold?.upward === true ? "up" : "down";
     hiddenCheckerBits = Number.isInteger(saved.hiddenCheckerBits) ? saved.hiddenCheckerBits & 3 : 0;
     alternateFractalTiers = saved.alternateFractalTiers === true;
     fractalMirrorMode = ["off", "fixed", "live"].includes(saved.fractalMirrorMode) ? saved.fractalMirrorMode
@@ -2595,7 +2598,7 @@
     for (const button of fieldUnfoldChoices) {
       const key = button.dataset.fieldUnfold;
       const selected = key === "original" ? !fieldUnfold.enabled :
-        key === "up" || key === "down" ? fieldUnfold.enabled && fieldUnfold.upward === (key === "up") :
+        fieldUnfoldEdges.includes(key) ? fieldUnfold.enabled && fieldUnfold.edge === key :
         fieldUnfold[key];
       button.setAttribute("aria-pressed", String(selected));
     }
@@ -5536,31 +5539,71 @@
       !(options.fractalUpper && fractalMirrorMode!=="off");
   }
 
+  // The standalone field aligns complete lines. Only the empty margin on the
+  // requested edge is removed. A zero is a bit, and interior gaps stay intact.
+  const previousAlignments = new WeakMap();
+  function alignedField(block, previous) {
+    const {edge, mirrored, turned, xor} = fieldUnfold;
+    const {W, val} = block.source, sourceHeight = block.endRow - block.firstRow;
+    const horizontal = edge === "left" || edge === "right";
+    const reverseColumns = mirrored !== turned, reverseRows = turned;
+    const fromEnd = (edge === "right" || edge === "down") !== (horizontal ? reverseColumns : reverseRows);
+    const count = horizontal ? sourceHeight : W, length = horizontal ? W : sourceHeight;
+    const stride = horizontal ? 1 : W;
+    const cached = previous && previousAlignments.get(previous);
+    let offsets;
+    if (cached && cached.val === val && cached.horizontal === horizontal && cached.fromEnd === fromEnd &&
+        cached.at === previous.at && cached.firstRow === block.firstRow && cached.length === length && cached.offsets.length === count) {
+      offsets = cached.offsets;
+    } else {
+      offsets = new Int32Array(count);
+      const step = fromEnd ? -stride : stride;
+      const start = block.firstRow * W + (fromEnd ? (length - 1) * stride : 0);
+      for (let i = 0; i < count; i++) {
+        let at = start + (horizontal ? i * W : i), gap = 0;
+        while (gap < length && val[at] < 0) { gap++; at += step; }
+        offsets[i] = fromEnd ? -gap : gap;
+      }
+      if (previous) previousAlignments.set(previous, {val, horizontal, fromEnd, at:previous.at,
+        firstRow:block.firstRow, length, offsets});
+    }
+    return {block, sourceHeight, horizontal, reverseColumns, reverseRows, offsets, xor};
+  }
+
+  function alignedIndex(layout, line, column) {
+    const {block, sourceHeight, horizontal, reverseColumns, reverseRows, offsets} = layout;
+    const W = block.source.W;
+    let x = reverseColumns ? W - 1 - column : column;
+    let y = reverseRows ? sourceHeight - 1 - line : line;
+    if (horizontal) x += offsets[y];
+    else y += offsets[x];
+    if (x < 0 || x >= W || y < 0 || y >= sourceHeight) return -1;
+    return (block.firstRow + y) * W + x;
+  }
+
   function packedFieldRows() {
     if ((!packRows && !fieldUnfold.enabled) || !field || !frame || privateRunDepth || field.phaseRaster || !canPackRows()) return null;
     const {W,H,val}=field, parity=renderedRowParity(fieldUnfold.enabled ? 0 : fieldRowOrigin());
     const {start,end,origin,trim}=trimmedRange(W,fieldUnfold.enabled);
     const key=[frame,cycle?.lap,parity,hiddenCheckerBits,start,end,origin,trim?.left,options.square,packRows,
-      fieldUnfold.enabled,fieldUnfold.upward,fieldUnfold.mirrored,fieldUnfold.turned,fieldUnfold.xor].join("/");
+      fieldUnfold.enabled,fieldUnfold.edge,fieldUnfold.mirrored,fieldUnfold.turned,fieldUnfold.xor].join("/");
     if (rowLayout?.source===field && rowLayout.key===key && rowLayout.bits===val) return rowLayout;
     const first = endPaintedRow>firstPaintedRow ? Math.max(0,firstPaintedRow) : 0;
     const endRow = endPaintedRow>firstPaintedRow ? Math.min(H,endPaintedRow) : H;
     if (fieldUnfold.enabled) {
       const block = {source:field, firstRow:first, endRow};
       const height = endRow - first;
-      const unfold = unfoldLayout(block, firstColumnRows(block), height, fieldUnfold.upward, fieldUnfold);
-      // Parity belongs to the unfolded picture. Pack only after the columns have moved.
+      const unfold = alignedField(block);
+      // Apply parity and row packing after alignment on either axis.
       const rows = packRows ? [] : null;
       if (rows) {
         for (let line = 0; line < height; line++) {
           if (parity >= 0 && (line & 1) !== parity) continue;
-          const offset = unfold.reverseRows ? height - 1 - line : line;
           for (let col = 0; col < W; col++) {
-            if (removedColumn(trim, unfold.reverseColumns ? W - 1 - col : col)) continue;
-            const top = unfold.tops[col], row = top + offset;
-            if (top < 0 || row >= endRow) continue;
-            const bit = val[row * W + col];
-            if (bit < 0 || (hiddenCheckerBits && hidesCheckerCell(row, col, bit))) continue;
+            if (removedColumn(trim, col)) continue;
+            const at = alignedIndex(unfold,line,col);
+            if (at < 0 || val[at] < 0) continue;
+            if (hiddenCheckerBits && hidesCheckerCell(Math.floor(at / W), at % W, val[at])) continue;
             rows.push(line);
             break;
           }
@@ -5593,8 +5636,7 @@
     const source = {W,H,val,dx:(field.W-W)/2,dy:(field.H-H)/2};
     if (unfold && endRow > firstRow) {
       const block = {source, firstRow, endRow};
-      data.tops ??= firstColumnRows(block);
-      source.unfold = unfoldLayout(block, data.tops, endRow-firstRow, fieldUnfold.upward, fieldUnfold);
+      source.unfold = alignedField(block, data);
     }
     return source;
   }
@@ -5613,7 +5655,7 @@
     const projection = paintScene.packed?.source === field ? paintScene.packed : null;
     const needsSelection = boardVisibility !== "all" || (thinRows && rowFill !== "off");
     const projectGaps = filtered || (fill && (projection || needsSelection));
-    if (!projectGaps && !(frame && needsSelection) && !trimColumns) return null;
+    if (!projection?.unfold && !projectGaps && !(frame && needsSelection) && !trimColumns) return null;
     const unfold = projection?.unfold;
     const {start, end, origin, trim} = trimmedRange(field.W, !!unfold);
     const before = needsPreviousRows() ? previousRowSource(recordedFrameDifference(),unfold) : null;
@@ -5653,11 +5695,11 @@
       const layout = old ? source.unfold : s.unfold;
       const x = displayed - dx;
       if (!layout || x < 0 || x >= source.W || row >= layout.sourceHeight) return -2;
-      col = layout.reverseColumns ? source.W - 1 - x : x;
-      if (layout.tops[col] < 0) return -2;
+      const at = alignedIndex(layout, row, x);
+      if (at < 0) return -2;
       invert = layout.xor && source.val[(layout.block.firstRow + row) * source.W + x] === 1;
-      row = layout.tops[col] + (layout.reverseRows ? layout.sourceHeight - 1 - row : row);
-      if (row >= layout.block.endRow) return -2;
+      col = at % source.W;
+      row = Math.floor(at / source.W);
     } else row -= dy;
     if (col < 0 || col >= source.W || row < 0 || row >= source.H) return -2;
     const bit = source.val[row * source.W + col];
@@ -5773,12 +5815,6 @@
       output.fill(0);
       if (raster.selection) {
         paintSelectedField(raster, scale, width, height, marks, output);
-        return;
-      }
-      if (raster.unfold) {
-        const {bounds,rows} = paintScene.packed;
-        paintWaveUnfold(raster.unfold.block, frame, {x:raster.x, y:raster.y, scale, width, height, bounds},
-          marks, output, false, {unfold:raster.unfold, rowMap:rows});
         return;
       }
       if (!renderingPhaseSource && screenDifference?.field === field) {
@@ -6432,7 +6468,7 @@
     const parity = renderedRowParity(fieldRowOrigin()), atFrame = paintFrame();
     const difference = !free && screenDifference?.field === source ? screenDifference : null;
     const localColors = !difference && phasePaintEnabled();
-    const selection = !difference && (trimColumns || (localColors && emptyFillEnabled())) ? fieldSelection() : null;
+    const selection = !difference && (fieldUnfold.enabled || trimColumns || (localColors && emptyFillEnabled())) ? fieldSelection() : null;
     const palette = [screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)];
     const emptyMatches = activeWaveBlock && sequenceSearch?.emptyMarks(source, atFrame, true);
     const priority = new Uint8Array(1), pixel = new Uint32Array(1);
@@ -10849,20 +10885,15 @@
     for (let row = firstRow; row < lastRow; row++) {
       const line = raster.bounds.rowMap?.[row] ?? row;
       if (!raster.selection && parity >= 0 && (line & 1) !== parity) continue;
-      const offset = unfold?.reverseRows ? unfold.sourceHeight - 1 - line : line;
       for (let column = firstColumn; column < lastColumn; column++) {
         let bit;
         if (raster.selection) {
           bit = selectedFieldBit(raster.selection, row, column);
           if (bit < 0) continue;
         } else {
-          const displayed = column + origin;
-          const col = unfold ? (unfold.reverseColumns ? W - 1 - displayed : displayed) : sourceColumn(displayed, W);
-          const sourceRow = unfold ? unfold.tops[col] + offset : line;
-          if (unfold && (unfold.tops[col] < 0 || sourceRow >= unfold.block.endRow)) continue;
-          bit = val[sourceRow * W + col];
-          if (bit < 0 || (hiddenCheckerBits && hidesCheckerCell(sourceRow, col, bit))) continue;
-          if (unfold?.xor && val[(unfold.block.firstRow + line) * W + displayed] === 1) bit ^= 1;
+          const col = sourceColumn(column + origin, W);
+          bit = val[line * W + col];
+          if (bit < 0 || (hiddenCheckerBits && hidesCheckerCell(line, col, bit))) continue;
         }
         const centerX = x + scale * (square ? (column + row + 1) * diagonal : column + 0.5);
         const centerY = y + scale * (square ? (row - column) * diagonal : row + 0.5);
@@ -11632,7 +11663,8 @@
     context.lineWidth = ratio;
     context.strokeStyle = styles.getPropertyValue("--romb-border").trim();
     const rows = options.fractalUpper && fractalMirrorMode !== "off" ? depth + fractalTileHeight(depth) : H;
-    context.strokeRect(x + start * scale, y, (end - start) * scale, rows * scale);
+    const inset = trimColumns ? trimmedRange().start - start : 0;
+    context.strokeRect(x + (start + inset) * scale, y, (end - start - 2 * inset) * scale, rows * scale);
     if(!packed && !renderingPhaseSource && options.searchAxes && painter?.foundAxes.length) {
       context.save();context.globalAlpha=.35;context.setLineDash([3*ratio,3*ratio]);context.beginPath();
       for(const found of painter.foundAxes) {
@@ -17401,7 +17433,7 @@
     for (const button of fieldUnfoldChoices) button.addEventListener("click", () => {
       const key = button.dataset.fieldUnfold;
       fieldUnfold.enabled = key !== "original";
-      if (key === "up" || key === "down") fieldUnfold.upward = key === "up";
+      if (fieldUnfoldEdges.includes(key)) fieldUnfold.edge = key;
       else if (key !== "original") fieldUnfold[key] = !fieldUnfold[key];
       updateRowDisplay();
     });
