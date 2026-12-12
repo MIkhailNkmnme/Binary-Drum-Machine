@@ -1,6 +1,72 @@
-/* Free placement of the four half-scale Rhomb Pendulum phases, v0.002. */
+/* Free placement of the four half-scale Rhomb Pendulum phases, v0.003. */
 (() => {
   "use strict";
+
+  // Convex boundary of the occupied cells, including diagonal edges of the phase.
+  function outline(cells, width, height) {
+    const points = [];
+    for (let y = 0; y < height; y++) {
+      let left = 0, right = width - 1;
+      while (left < width && !cells[y * width + left]) left++;
+      if (left === width) continue;
+      while (right > left && !cells[y * width + right]) right--;
+      for (const x of [left, right + 1]) points.push([x, y], [x, y + 1]);
+    }
+    if (!points.length) return [[0,0],[width,0],[width,height],[0,height]];
+    points.sort((a,b) => a[0] - b[0] || a[1] - b[1]);
+    function chain(list) {
+      const hull = [];
+      for (const p of list) {
+        while (hull.length >= 2) {
+          const a = hull.at(-2), b = hull.at(-1);
+          if ((b[0]-a[0])*(p[1]-a[1]) > (b[1]-a[1])*(p[0]-a[0])) break;
+          hull.pop();
+        }
+        hull.push(p);
+      }
+      hull.pop();
+      return hull;
+    }
+    return [...chain(points), ...chain(points.reverse())];
+  }
+
+  function geometry(polygon, origin) {
+    const vertices = polygon.map(([x,y]) => [x+origin[0], y+origin[1]]);
+    const edges = vertices.map((a,i) => [a, vertices[(i+1)%vertices.length]]);
+    const anchors = edges.flatMap(([a,b]) => [a, [(a[0]+b[0])/2,(a[1]+b[1])/2]]);
+    const axes = [0,1].map(axis => {
+      const values = vertices.map(p => p[axis]);
+      return (Math.min(...values) + Math.max(...values)) / 2;
+    });
+    return {edges, anchors, axes};
+  }
+
+  function snap(shape, position, targets, tolerance) {
+    const moving = geometry(shape, position);
+    let point, edge, bestPoint = tolerance, bestEdge = tolerance;
+    const axisShift = [0,0], bestAxis = [tolerance,tolerance];
+    for (const other of targets) {
+      for (const axis of [0,1]) {
+        const d = other.axes[axis] - moving.axes[axis];
+        if (Math.abs(d) <= bestAxis[axis]) { bestAxis[axis] = Math.abs(d); axisShift[axis] = d; }
+      }
+      for (const [x,y] of moving.anchors) {
+        for (const [tx,ty] of other.anchors) {
+          const d = Math.hypot(tx-x, ty-y);
+          if (d <= bestPoint) { bestPoint = d; point = [tx-x,ty-y]; }
+        }
+        for (const [[ax,ay],[bx,by]] of other.edges) {
+          const dx = bx-ax, dy = by-ay;
+          const t = ((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy);
+          if (!(t >= 0 && t <= 1)) continue;
+          const sx = ax+t*dx-x, sy = ay+t*dy-y, d = Math.hypot(sx,sy);
+          if (d <= bestEdge) { bestEdge = d; edge = [sx,sy]; }
+        }
+      }
+    }
+    const shift = point ?? edge ?? axisShift;
+    return position.map((coordinate,axis) => Math.round(coordinate + shift[axis]));
+  }
 
   function mount(root, change) {
     const viewport = root.querySelector(".romb-free-phase-scroll");
@@ -20,8 +86,8 @@
       surface.append(handle);
       return handle;
     });
-    const margin = 24, limit = 8192;
-    const bound = value => Math.max(0, Math.min(limit, Math.round(value)));
+    const margin = 24, camera = [0,0];
+    let pan = null, edgeFrame = 0;
     let positions = null, active = 0, snapshot, raster, pending = 0, drag;
 
     function select(index) {
@@ -41,20 +107,17 @@
         positions = handles.map((_, i) => [margin + (i % 2) * (width + margin),
           margin + Math.floor(i / 2) * (height + margin)]);
       }
-      let right = 0, bottom = 0;
+      const zoom = cellSize / ratio;
       for (let i = 0; i < positions.length; i++) {
         const [x, y] = positions[i];
-        right = Math.max(right, x + width);
-        bottom = Math.max(bottom, y + height);
         const handle = handles[i];
-        handle.style.left = x * cellSize / ratio + "px";
-        handle.style.top = y * cellSize / ratio + "px";
+        handle.style.left = (x - camera[0]) * zoom + "px";
+        handle.style.top = (y - camera[1]) * zoom + "px";
         handle.style.width = width * cellSize / ratio + "px";
         handle.style.height = height * cellSize / ratio + "px";
       }
-      surface.style.width = (right + margin) * cellSize / ratio + "px";
-      surface.style.height = (bottom + margin) * cellSize / ratio + "px";
-      surface.style.setProperty("--romb-free-grid-size", 8 * cellSize / ratio + "px");
+      surface.style.setProperty("--romb-free-grid-size", 8 * zoom + "px");
+      surface.style.backgroundPosition = (-camera[0] % 8) * zoom + "px " + (-camera[1] % 8) * zoom + "px";
 
       // Paint only the visible part of the shared grid, even with far-apart phases.
       const viewWidth = Math.round(viewport.clientWidth * ratio);
@@ -68,7 +131,7 @@
         const image = context.createImageData(viewWidth, viewHeight);
         raster = {image, words: new Uint32Array(image.data.buffer), cells: new Uint8Array(viewWidth * viewHeight)};
       }
-      const originX = Math.round(viewport.scrollLeft * ratio), originY = Math.round(viewport.scrollTop * ratio);
+      const originX = Math.round(camera[0] * cellSize), originY = Math.round(camera[1] * cellSize);
       const {words, cells} = raster;
       words.fill(0);
       cells.fill(0);
@@ -114,8 +177,8 @@
       if (!positions || !snapshot) return;
       select(index);
       const [left, top] = positions[index];
-      viewport.scrollTo((left + x) * snapshot.cellSize / snapshot.ratio - viewport.clientWidth / 2,
-        (top + y) * snapshot.cellSize / snapshot.ratio - viewport.clientHeight / 2);
+      camera[0] = left + x - viewport.clientWidth * snapshot.ratio / (2 * snapshot.cellSize);
+      camera[1] = top + y - viewport.clientHeight * snapshot.ratio / (2 * snapshot.cellSize);
       schedule();
     }
 
@@ -125,10 +188,15 @@
       if ((!dx && !dy) || !positions || !snapshot) return;
       event.preventDefault();
       const [x, y] = positions[index];
-      positions[index] = [bound(x + dx), bound(y + dy)];
+      positions[index] = [x + dx, y + dy];
       select(index);
       render();
-      handles[index].scrollIntoView({block: "nearest", inline: "nearest"});
+      const zoom = snapshot.cellSize / snapshot.ratio;
+      for (const [axis, size] of [viewport.clientWidth, viewport.clientHeight].entries()) {
+        const center = positions[index][axis] + (axis ? snapshot.height : snapshot.width) / 2;
+        if (center < camera[axis] || center > camera[axis] + size / zoom) camera[axis] = center - size / (2 * zoom);
+      }
+      schedule();
       change();
     }
 
@@ -145,17 +213,17 @@
         select(index);
         handle.focus({preventScroll: true});
         handle.setPointerCapture(event.pointerId);
-        drag = {pointer: event.pointerId, index, start: positions[index], x: event.clientX, y: event.clientY,
-          left: viewport.scrollLeft, top: viewport.scrollTop};
+        const shapes = snapshot.tiles.map(tile => outline(tile.freeCells, snapshot.width, snapshot.height));
+        const targets = shapes.flatMap((shape,i) => i === index ? [] : [geometry(shape, positions[i])]);
+        targets.push({axes:[0,0], edges:[], anchors:[]});
+        drag = {pointer:event.pointerId, index, start:positions[index], x:event.clientX, y:event.clientY,
+          camera:camera.slice(), shape:shapes[index], targets};
       });
       handle.addEventListener("pointermove", event => {
-        if (!snapshot || drag?.pointer !== event.pointerId || drag.index !== index) return;
-        const ratio = snapshot.ratio / snapshot.cellSize;
-        positions[index] = [
-          bound(drag.start[0] + (event.clientX - drag.x + viewport.scrollLeft - drag.left) * ratio),
-          bound(drag.start[1] + (event.clientY - drag.y + viewport.scrollTop - drag.top) * ratio)
-        ];
-        schedule();
+        if (drag?.pointer !== event.pointerId || drag.index !== index) return;
+        drag.pointerX = event.clientX;
+        drag.pointerY = event.clientY;
+        if (!edgeFrame) moveDragged();
       });
       handle.addEventListener("lostpointercapture", event => {
         if (drag?.pointer !== event.pointerId || drag.index !== index) return;
@@ -163,13 +231,51 @@
         change();
       });
     });
-    viewport.addEventListener("scroll", schedule, {passive: true});
+    function moveDragged() {
+      edgeFrame = 0;
+      if (!drag || !snapshot) return;
+      const box = viewport.getBoundingClientRect(), scale = snapshot.ratio / snapshot.cellSize;
+      const scroll = (v, low, high) => v < low + 20 ? -6 : v > high - 20 ? 6 : 0;
+      const dx = scroll(drag.pointerX, box.left, box.right), dy = scroll(drag.pointerY, box.top, box.bottom);
+      camera[0] += dx * scale;
+      camera[1] += dy * scale;
+      const position = [drag.start[0] + (drag.pointerX-drag.x)*scale + camera[0]-drag.camera[0],
+        drag.start[1] + (drag.pointerY-drag.y)*scale + camera[1]-drag.camera[1]];
+      positions[drag.index] = snap(drag.shape, position, drag.targets, 6*scale);
+      schedule();
+      if (dx || dy) edgeFrame = requestAnimationFrame(moveDragged);
+    }
+    viewport.addEventListener("pointerdown", event => {
+      if (!snapshot || drag || pan || event.button !== 0) return;
+      event.preventDefault();
+      pan = {pointer:event.pointerId,x:event.clientX,y:event.clientY,start:camera.slice()};
+      viewport.setPointerCapture(event.pointerId);
+    });
+    viewport.addEventListener("pointermove", event => {
+      if (!snapshot || pan?.pointer !== event.pointerId) return;
+      const scale = snapshot.ratio / snapshot.cellSize;
+      camera[0] = pan.start[0] - (event.clientX-pan.x)*scale;
+      camera[1] = pan.start[1] - (event.clientY-pan.y)*scale;
+      schedule();
+    });
+    viewport.addEventListener("lostpointercapture", event => { if (pan?.pointer === event.pointerId) pan = null; });
+    viewport.addEventListener("wheel", event => {
+      if (event.ctrlKey || !snapshot) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const scale = snapshot.ratio / snapshot.cellSize * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1);
+      camera[0] += (event.deltaX || (event.shiftKey ? event.deltaY : 0)) * scale;
+      camera[1] += (event.shiftKey ? 0 : event.deltaY) * scale;
+      schedule();
+    }, {passive:false});
 
     // Positions use source pixels, independent of display magnification. Drop
     // only paint buffers when an offscreen block is suspended.
     function clear() {
       if (pending) cancelAnimationFrame(pending);
       pending = 0;
+      if (edgeFrame) cancelAnimationFrame(edgeFrame);
+      edgeFrame = 0;
       const previousDrag = drag;
       drag = null;
       if (previousDrag && handles[previousDrag.index].hasPointerCapture(previousDrag.pointer)) {
@@ -193,7 +299,9 @@
       restore(value) {
         const valid = Array.isArray(value) && value.length === handles.length &&
           value.every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isSafeInteger));
-        positions = valid ? value.map(point => point.map(bound)) : null;
+        positions = valid ? value.map(point => point.slice()) : null;
+        camera[0] = valid ? positions[active][0] - margin : 0;
+        camera[1] = valid ? positions[active][1] - margin : 0;
         clear();
       }
     };

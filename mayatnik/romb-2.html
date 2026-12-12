@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.462</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.463</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -54,15 +54,15 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=017"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=002"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=003"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
+  <script defer src="mayatnik-rhomb-phase-preview.js?v=002"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-view-turn.css?v=001">
   <script defer src="mayatnik-rhomb-view-turn.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=462"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=463"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1284,27 +1284,62 @@
       content:""; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
       width:4px; height:4px; border-radius:50%; background:var(--cyan); pointer-events:none;
     }
+    .romb-manual-phase { position:relative; }
+    .romb-manual-phase > .romb-phase-choice {
+      position:absolute; inset:0; z-index:1; display:block; width:100%; height:100%; padding:0;
+      background:transparent; color:var(--text); border:0; border-radius:0; cursor:pointer;
+    }
+    .romb-phase-choice[aria-pressed="true"], .romb-phase-choice:focus-visible { outline:1px solid var(--cyan); outline-offset:1px; }
+    .romb-phase-choice > span {
+      position:absolute; top:1px; right:1px; min-width:24px; height:24px; padding-inline:7px;
+      display:grid; place-items:center; isolation:isolate; font:600 11px/1 monospace;
+    }
+    .romb-phase-choice > span::before, .romb-phase-choice > span::after {
+      content:""; position:absolute; inset:0; z-index:-1;
+      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); background:var(--line);
+    }
+    .romb-phase-choice > span::after { inset:1.5px; background:var(--bg,#101923); }
+    .romb-phase-choice:is(:hover,:focus-visible,[aria-pressed="true"]) > span::before { background:var(--cyan); }
+    .romb-phase-choice[aria-pressed="true"] > span { color:var(--cyan); }
     .romb-half-phases #romb-phase-list canvas { display:block; max-width:none; max-height:none; image-rendering:pixelated; }
     #romb-phase-previews { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:10px auto; max-width:1050px; }
     #romb-phase-previews[hidden], #romb-phase-depth[hidden], #romb-lower-left-turn[hidden] { display:none!important; }
     #romb-phase-depth { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px; margin:8px auto; }
     #romb-phase-depth output { font-variant-numeric:tabular-nums; }
+    #romb-phase-depth[data-wave] > :not(#romb-phase-order) { display:none; }
+    #romb-phase-preview-controls { grid-column:1/-1; display:grid; justify-self:center; gap:2px; min-width:var(--gz-w,120px); }
+    #romb-phase-preview-controls > .gz-hx { width:100%; margin:0; }
+    #romb-phase-preview-controls .romb-phase-preview-actions { display:flex; align-items:center; justify-content:center; gap:2px; }
+    #romb-phase-preview-controls .romb-phase-preview-action { --romb-mode-size:32px; width:32px; height:32px; margin:0; background:var(--gz-bg,#17202c); font-size:13px; }
+    #romb-phase-preview-controls .romb-phase-preview-action:is(:hover,:focus-visible,[aria-pressed="true"],:active) { background:var(--gz-bg,#17202c); }
+    #romb-phase-preview-controls .romb-phase-preview-action[hidden] { display:none!important; }
+    #romb-phase-preview-controls .romb-phase-preview-speed { position:relative; padding:0; }
+    #romb-phase-preview-controls select { position:relative; z-index:1; box-sizing:border-box; width:100%; height:100%; padding:0 8px; border:0; background:transparent; color:inherit; font:inherit; text-align:center; cursor:pointer; }
+    #romb-phase-preview-controls option { background:var(--gz-bg,#17202c); color:var(--text,#dce8f4); }
+    #romb-phase-previews [data-phase-gif-range] { padding:2px; margin:0; border:0; }
+    #romb-phase-previews [data-phase-gif-range] input { width:7ch; }
+    #romb-phase-previews [data-phase-gif-status]:empty { display:none; }
     #romb-phase-previews figure { min-width:0; text-align:center; }
+    #romb-phase-previews .romb-phase-preview-viewport { overflow:auto; }
+    #romb-phase-previews[data-original-size] canvas { max-width:none; width:var(--phase-original-width); }
     #romb-phase-previews figcaption { margin-bottom:3px; }
     #romb-phase-previews output { display:block; font-variant-numeric:tabular-nums; }
     #romb-phase-previews canvas { display:block; margin:auto; max-width:100%; height:auto; image-rendering:pixelated; }
+    .romb-draft-two #romb-board { --romb-bottom-space:calc(42px + env(safe-area-inset-bottom,0px)); }
+    .romb-draft-two #romb-phase-panel { padding-bottom:var(--romb-bottom-space); }
+    .romb-draft-two #rhomb-pendulum:not(.romb-zen) #romb-board { margin-bottom:var(--romb-bottom-space); }
+    .romb-draft-two #rhomb-pendulum.romb-zen #romb-board { box-sizing:border-box; padding-bottom:var(--romb-bottom-space); }
     .romb-free-phase-controls { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; margin-block:4px; }
     #romb-phase-cycle-controls, #romb-phase-order { display:grid; gap:2px; width:var(--gz-w); }
     :is(#romb-phase-cycle-controls, #romb-phase-order)[hidden] { display:none!important; }
-    #romb-phase-order small { line-height:1.2; text-align:center; }
-    #romb-phase-order [aria-current="step"] span { text-decoration:underline; text-underline-offset:2px; }
+    #romb-phase-order { display:block; width:auto; max-width:min(80vw,48rem); overflow:auto; white-space:nowrap; padding:3px 6px; color:var(--text); font-variant-numeric:tabular-nums; }
     #romb-book-controls { display:grid; gap:2px; width:var(--gz-w); }
     :is(#romb-book-group, #romb-book-controls, #romb-book-position, #romb-book-controls *)[hidden] { display:none!important; }
     #romb-book-controls select { position:relative; width:100%; height:100%; border:0; color:inherit; background:transparent; font:inherit; text-align:center; cursor:pointer; }
     #romb-book-controls option { color:var(--text); background:var(--gz-bg); }
     #romb-book-position { width:var(--gz-w); text-align:center; font-size:11px; line-height:1.25; }
-    .romb-free-phase-scroll { overflow:auto; height:clamp(165px, 55dvh, 640px); border-block:1px solid var(--line); }
-    .romb-free-phase-surface { position:relative; min-width:100%; min-height:100%; background-color:#0c1c27;
+    .romb-free-phase-scroll { overflow:clip; height:85dvh; touch-action:none; cursor:grab; border-block:1px solid var(--line); }
+    .romb-free-phase-surface { position:relative; overflow:clip; width:100%; height:100%; background-color:#0c1c27;
       background-image:linear-gradient(90deg,#8ab2bc26 1px,transparent 1px),linear-gradient(#8ab2bc26 1px,transparent 1px);
       background-size:var(--romb-free-grid-size,8px) var(--romb-free-grid-size,8px); }
     .romb-half-phases .romb-free-phase-surface canvas { position:sticky; top:0; left:0;
@@ -1936,9 +1971,10 @@
     .romb-draft-two #romb-hub-brand-anchor .romb-brand-label::before {
       content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
       background:var(--romb-brand-surface); clip-path:var(--romb-brand-shape);
+      mask-image:linear-gradient(to bottom, transparent 50%, black 50%);
     }
     .romb-draft-two #romb-hub-brand-anchor .romb-brand-label::after {
-      content:""; position:absolute; top:50%; translate:0 -50%; width:9px; height:15px;
+      content:""; position:absolute; top:75%; translate:0 -50%; width:9px; height:12px;
       background:#8deaff; clip-path:polygon(0 50%,100% 0,100% 23%,46% 50%,100% 77%,100% 100%);
       opacity:0; pointer-events:none;
     }
@@ -2667,6 +2703,7 @@
     #romb-brand-frame-marker, #romb-brand-actual-frame-marker {
       position:absolute; z-index:2; width:2px; pointer-events:none;
     }
+    .romb-draft-two :is(#romb-brand-frame-marker,#romb-brand-actual-frame-marker) { clip-path:inset(50% 0 0); }
     #romb-brand-frame-marker {
       filter:drop-shadow(0 0 2px #ffe45e) drop-shadow(0 0 5px #ffcf32);
       background:repeating-linear-gradient(to bottom,#fff 0 2px,#000 2px 4px) left top / 1px 100% no-repeat,
@@ -2746,6 +2783,13 @@
     .romb-draft-two #romb-hub-brand-anchor > .romb-play-cell > #romb-play {
       position:absolute; left:0; bottom:0; height:calc(100% + 2 * var(--romb-wing-rise));
     }
+    #romb-hub-brand-anchor .romb-play-cell > .romb-plain-phase {
+      position:absolute; bottom:calc(100% + 1px); left:50%; translate:-50% 0; z-index:4;
+      width:var(--romb-play-size); height:var(--romb-play-size); pointer-events:auto; font:600 11px/1 monospace;
+      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); --line:#85dbea;
+    }
+    #romb-hub-brand-anchor .romb-plain-phase[hidden] { display:none; }
+    #romb-hub-brand-anchor .romb-plain-phase:disabled { opacity:.55; }
     .romb-wave-row-steps:not([hidden]) { position:absolute; inset:0 -50%; pointer-events:none; z-index:2; }
     .romb-wave-row-steps > button {
       position:absolute; bottom:0; padding:0; border:0;
@@ -3027,7 +3071,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=301">Инструкция</a>
+      <a href="romb-instruction.html?v=302">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3043,7 +3087,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.462</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.463</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -3645,17 +3689,7 @@
         <div id="romb-phase-cycle-controls" hidden>
           <button type="button" id="romb-phase-cycle" class="gz-hx" aria-pressed="false" aria-expanded="false" aria-controls="romb-phase-order romb-field"
             title="Показывать в основном поле четыре фазы 1/2 по очереди, затем переходить к следующему кадру"><span class="gz-nm">Цикл фаз</span></button>
-          <div id="romb-phase-order" role="group" aria-label="Порядок четырёх фаз" aria-describedby="romb-phase-order-hint" hidden>
-            <small id="romb-phase-order-hint">Нажмите две фазы для обмена.</small>
-            <div class="gz-hx gz-pair gz-split">
-              <button type="button" class="gz-half gz-h0" aria-pressed="false"><span>1</span></button>
-              <button type="button" class="gz-half gz-h1" aria-pressed="false"><span>2</span></button>
-            </div>
-            <div class="gz-hx gz-pair gz-split">
-              <button type="button" class="gz-half gz-h0" aria-pressed="false"><span>3</span></button>
-              <button type="button" class="gz-half gz-h1" aria-pressed="false"><span>4</span></button>
-            </div>
-          </div>
+          <output id="romb-phase-order" aria-label="Очередь фаз" hidden></output>
         </div>
         <button type="button" id="romb-corner-tips-down" class="gz-hx" aria-pressed="false" disabled
           title="Повернуть две угловые фазы вершинами вниз. При масштабе меньше 1/1 над каждой показан малый треугольник, оригинал в центре"><span class="gz-nm">Углы ↓</span></button>
@@ -4540,6 +4574,7 @@
           <header><span>Фаз <span id="romb-phase-count"></span></span>
             <select id="romb-half-phase-layout-choice" hidden aria-label="Вид фаз">
               <option value="column">Столбец</option><option value="grid">2×2</option><option value="free">Свободное</option>
+              <option value="manual" title="Выбирать фазы по порядку для анимации и GIF">Вручную</option>
             </select>
             <details id="romb-half-phase-layout" class="romb-route-picker" data-fixed-label="Вид" hidden>
               <summary class="gz-hx" aria-label="Вид фаз"><span class="gz-nm">Вид</span><span class="gz-ic" aria-hidden="true">⌄</span></summary>
@@ -4562,6 +4597,7 @@
           <label class="gz-hx" id="romb-wave-phase-factor" hidden title="Точная выборка каждого k-го бита для всех блоков"><select aria-label="Уменьшение фаз Аниматрицы"><option value="2">1/2</option><option value="4">1/4</option><option value="8">1/8</option><option value="16">1/16</option><option value="32">1/32</option><option value="64">1/64</option></select></label>
           <p id="romb-wave-phase-source" hidden></p>
           <div id="romb-wave-phase-list" hidden></div>
+          <p id="romb-manual-phase-hint" hidden>Нажмите фазы в порядке показа для каждого кадра. Номер в ромбе — место в очереди. Повторный щелчок убирает фазу.</p>
           <div class="romb-phase-list" id="romb-phase-list"></div>
           <div id="romb-free-phases" hidden>
             <div class="romb-free-phase-controls" role="group" aria-label="Выбор фазы для перемещения">
@@ -4588,10 +4624,30 @@
             <output id="romb-phase-depth-label" aria-live="polite"></output>
           </div>
           <div id="romb-phase-previews" role="group" aria-label="Анимации выбранного уровня вложенности" hidden>
+            <div id="romb-phase-preview-controls" role="group" aria-label="Независимое воспроизведение двух образцов">
+              <div class="romb-phase-preview-actions" role="group" aria-label="Управление образцами фаз">
+                <button type="button" class="romb-view-mode romb-phase-preview-action" data-phase-preview-play aria-pressed="true"
+                  aria-controls="romb-phase-preview-current romb-phase-preview-sequence" title="Продолжить обе нижние анимации с текущей фазы независимо от основного поля" aria-label="Воспроизводить оба нижних образца"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">▶</span></button>
+                <button type="button" class="romb-view-mode romb-phase-preview-action" data-phase-preview-stop aria-pressed="false"
+                  aria-controls="romb-phase-preview-current romb-phase-preview-sequence" title="Остановить обе нижние анимации на текущей фазе; основное поле продолжает работать" aria-label="Остановить оба нижних образца"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">■</span></button>
+                <button data-phase-original-size type="button" class="romb-view-mode romb-phase-preview-action" aria-pressed="false" title="Как оригинал" aria-label="Показать оба образца в размере оригинала"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span>1/1</span></button>
+                <button id="romb-manual-phase-gif" type="button" class="romb-view-mode romb-phase-preview-action" hidden
+                  title="Скачать выделенные фазы в GIF в порядке выбора с установленной скоростью образцов" aria-label="Скачать выделенные фазы в GIF"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">GIF</span></button>
+              </div>
+              <label class="gz-hx romb-phase-preview-speed" title="Общая скорость двух нижних образцов; не меняет скорость основного поля">
+                <select data-phase-preview-speed aria-label="Скорость двух нижних образцов, фаз в секунду" aria-controls="romb-phase-preview-current romb-phase-preview-sequence">
+                  <option value="0.5">0,5 фаз/с</option><option value="1">1 фаза/с</option><option value="2">2 фазы/с</option>
+                  <option value="5" selected>5 фаз/с</option><option value="10">10 фаз/с</option><option value="20">20 фаз/с</option>
+                  <option value="30">30 фаз/с</option><option value="60">60 фаз/с</option>
+                </select>
+              </label>
+              <fieldset data-phase-gif-range hidden><legend>Кадры GIF</legend><label>От <input type="number" data-phase-first min="0" step="1"></label> <label>до <input type="number" data-phase-last min="0" step="1"></label></fieldset>
+              <output data-phase-gif-status aria-live="polite"></output>
+            </div>
             <figure><figcaption>Текущий кадр<output aria-live="off"></output></figcaption>
-              <canvas role="img" aria-label="Фазы выбранного кадра по кругу"></canvas></figure>
+              <div class="romb-phase-preview-viewport"><canvas id="romb-phase-preview-current" role="img" aria-label="Фазы выбранного кадра по кругу"></canvas></div></figure>
             <figure><figcaption>Последовательность кадров<output aria-live="off"></output></figcaption>
-              <canvas role="img" aria-label="Все фазы кадра с переходом к следующему кадру"></canvas></figure>
+              <div class="romb-phase-preview-viewport"><canvas id="romb-phase-preview-sequence" role="img" aria-label="Все фазы кадра с переходом к следующему кадру"></canvas></div></figure>
           </div>
         </details>
       </div>
@@ -4688,7 +4744,7 @@
       </div>
     </div>
     <noscript><p>Для построения поля нужен JavaScript.</p></noscript>
-    <p id="romb-zoom-help" class="hint">Двойной щелчок запускает и приостанавливает анимацию. <span id="romb-legacy-phase-help">По умолчанию уменьшение основного поля останавливается на 1/1. В режиме «&lt;1/1» при уменьшении видны только фазы: один отсчёт — один физический пиксель, без уменьшения самих фаз. Кнопка «1×1» увеличивает пиксели целыми квадратами 2×2, 3×3 и далее; повтор возвращает натуральный размер. Прокручивайте сетку, если фазы не помещаются; Ctrl с колесом меняет шаг выборки. Отдельный режим «−» уменьшает само поле и показывает масштаб красным.</span><span id="romb-half-phase-help" hidden>Кнопка «&lt;1/1» фиксирует основное поле в 1/1 и открывает четыре уменьшенные фазы 1/2 под ним. В Аниматрице кнопками «+» и «−» можно отдельно менять масштаб поля и развёртки, пока фазы открыты. В меню «Вид» доступны столбец, раскладка 2×2 и «Свободное». В свободной раскладке перетаскивайте фазы по сетке или перемещайте их стрелками. Для пересечений можно выбрать XOR, AND или XNOR. Пока фазы открыты, поиск последовательностей идёт по четырём исходным фазам.</span> Режимы масштаба, миниатюра, цифры 1/0 и общая кнопка сведений «?» находятся справа, под «−». Координаты фаз отсчитываются от нуля. Над обычным полем колесо меняет масштаб, а по бокам прокручивает страницу. Полоса шириной до 128 CSS-пикселей прямо над центром пуска при наведении темнеет: колесо здесь прокручивает поле вверх и вниз вместо масштаба, включая Ctrl с колесом. В Дзене полоса тоже прокручивает поле; без кнопок она остаётся по центру окна. Вне неё сохраняется масштабирование. Увеличенное поле можно перетаскивать. С клавиатуры работают +, −, 1 для масштаба 1/1 и 0 для вписывания. Q открывает Дзен без кнопок, Esc возвращает меню. Нажатие колёсика переключает виды по циклу от Дзена с кнопками через Дзен без кнопок к обычному виду.</p>
+    <p id="romb-zoom-help" class="hint"><span id="romb-legacy-phase-help">Двойной щелчок запускает и приостанавливает анимацию. По умолчанию уменьшение основного поля останавливается на 1/1. В режиме «&lt;1/1» при уменьшении видны только фазы: один отсчёт — один физический пиксель, без уменьшения самих фаз. Кнопка «1×1» увеличивает пиксели целыми квадратами 2×2, 3×3 и далее; повтор возвращает натуральный размер. Прокручивайте сетку, если фазы не помещаются; Ctrl с колесом меняет шаг выборки. Отдельный режим «−» уменьшает само поле и показывает масштаб красным.</span><span id="romb-half-phase-help" hidden>Двойной щелчок по полю запускает плеер. Кнопка «&lt;1/1» фиксирует основное поле в 1/1 и открывает четыре уменьшенные фазы 1/2 под ним. В Аниматрице кнопками «+» и «−» можно отдельно менять масштаб поля и развёртки, пока фазы открыты. В меню «Вид» доступны столбец, раскладка 2×2, «Свободное» и «Вручную». В свободной раскладке перетаскивайте фазы по сетке или перемещайте их стрелками. Для пересечений можно выбрать XOR, AND или XNOR. Пока фазы открыты, поиск последовательностей идёт по четырём исходным фазам.</span> Режимы масштаба, миниатюра, цифры 1/0 и общая кнопка сведений «?» находятся справа, под «−». Координаты фаз отсчитываются от нуля. Над обычным полем колесо меняет масштаб, а по бокам прокручивает страницу. Полоса шириной до 128 CSS-пикселей прямо над центром пуска при наведении темнеет: колесо здесь прокручивает поле вверх и вниз вместо масштаба, включая Ctrl с колесом. В Дзене полоса тоже прокручивает поле; без кнопок она остаётся по центру окна. Вне неё сохраняется масштабирование. Увеличенное поле можно перетаскивать. С клавиатуры работают +, −, 1 для масштаба 1/1 и 0 для вписывания. Q открывает Дзен без кнопок, Esc возвращает меню. Нажатие колёсика переключает виды по циклу от Дзена с кнопками через Дзен без кнопок к обычному виду.</p>
     <div class="legend" aria-label="Цвета поля">
       <span><i class="one" aria-hidden="true"></i>1</span>
       <span><i class="zero" aria-hidden="true"></i>0</span>
