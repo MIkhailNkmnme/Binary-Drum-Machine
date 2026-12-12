@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const {normalize,positions,anchors,period,makeRenderer} = require("./mayatnik-rhomb-builder.js");
+const {normalize,positions,anchors,period,makeRenderer,motionPeriod,inRows} = require("./mayatnik-rhomb-builder.js");
 const core = require("./mayatnik-core.js");
 const box = {W:41,H:33};
 const shape = (patch={}) => normalize({x:20,y:16,h:9,dx:4,dy:0,ox:20,oy:16,...patch},box);
@@ -73,4 +73,27 @@ test("triangle cuts limit the written bits, including reflected passes on field 
       assert.deepEqual(new Set([...f.val.keys()].filter(i=>f.val[i]===1)),expected);
     }
   }
+});
+
+test("distances use the configured row count, including the full field width",()=>{
+  assert.equal(inRows(1023,512),"1023 = 2N−1");
+  assert.equal(inRows(2047,1024),"2047 = 2N−1");
+  assert.equal(inRows(255,512),"255 = N/2−1");
+  assert.equal(inRows(128,512),"128 = N/4");
+  assert.equal(inRows(0,512),"0");
+  assert.equal(inRows(5,512),"5");
+});
+
+test("empty builder leaves a blank field and can take a new shape",()=>{
+  const render=makeRenderer(core), field=core.field(box.W,box.H,"empty");
+  const draw=tile=>tile.val.fill(1);
+  render(field,[],0,"xor",draw,new Set([0]),[0]);
+  assert.ok(field.val.every(bit=>bit===-1));
+  render(field,[shape()],0,"xor",draw,new Set([0]),[0]);
+  assert.ok(field.val.some(bit=>bit===1));
+});
+
+test("independent motion periods combine without rounding",()=>{
+  assert.equal(motionPeriod([shape({dx:4}),shape({dx:6})]),24n);
+  assert.equal(motionPeriod([shape({mode:"stop"})]),1n);
 });

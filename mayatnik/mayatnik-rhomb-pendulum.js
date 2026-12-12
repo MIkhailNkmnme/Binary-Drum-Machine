@@ -826,7 +826,10 @@
     const delayText = delay + " миллисекунд между шагами";
     if (hubScene || mainTab) {
       const rate = unlimited ? "макс." : delay > 0 ? (1000 / delay).toLocaleString("ru-RU", {maximumFractionDigits: 1}) : "экран";
-      speedValue.textContent = rate;
+      if (draftTwo && mainTab) {
+        const number=speedValue.firstElementChild || speedValue.appendChild(document.createElement("span"));
+        number.textContent=rate;
+      } else speedValue.textContent=rate;
       speed.title = unlimited ? "Неограниченная скорость · последовательный расчёт без задержки"
         : delay > 0 ? "Около " + rate + " кадр/с" : "Один шаг на обновление экрана · 0 мс";
       speed.setAttribute("aria-valuetext", speed.title + " · " + delayText);
@@ -1313,6 +1316,39 @@
 
   let presetGallery;
 
+  // Video presets have no editable shapes. Build the starting geometry from
+  // their field, split axes and motion. Saved builder scenes bypass this path.
+  function buildPresetGeometry() {
+    const vertical=isVertical(), split=splitAxis(vertical?"y":"x");
+    const motion=vertical ? verticalMotion.value : horizontalMode();
+    const triangle=options.triangleOnly || fractalActive();
+    options.fractalUpper=options.fractalLower=options.triangleOnly=false;
+    options.fractalDownMode="off";
+    selectedAssembly="";
+    const {rows,columns:W,height:H}=fieldSize();
+    const h=Math.min(rows-Number(options.singleMiddleRow),H,W+W%2);
+    const x=Math.floor((W-1)/2),y=(h-1)/2+Math.floor((H-h)/2);
+    const span=vertical ? Math.floor((H-h)/2) : Math.floor((W-h)/2);
+    const mode=isJoint() ? jointRoute.value : motion==="off" || span<=0 ? "stop"
+      : motion==="recenter" ? "pendulum" : motion;
+    const delta=mode==="stop" ? 0 : Math.max(0,span);
+    const item={x,y,h,mode,cut:triangle?"top":"full",ox:(W-1)/2,oy:(H-1)/2,
+      dx:vertical?0:delta,dy:vertical?delta:0};
+    const items=[item];
+    if (split && !triangle) {
+      item.cut="top";
+      if (mode==="inward") {
+        item.mode="sync";
+        item.x-=item.dx;item.y-=item.dy;
+        item.dx*=2;item.dy*=2;
+      }
+      items.push({...item,cut:"bottom",dx:-item.dx,dy:-item.dy,
+        x:2*item.ox-item.x,y:vertical ? 2*item.oy-item.y : item.y});
+    }
+    builder.restore({items});
+    switchBuilderScene(true);
+  }
+
   function mountVideoPresets() {
     const group = byId("romb-video-presets");
     if (!group) return;
@@ -1352,11 +1388,28 @@
     gallery.append(title, header, panel);
     document.body.append(gallery);
     let opener, openerExpanded, applying = false;
-    function open(trigger) {
+    const storage="zerk_romb_builder_presets_v1";
+    const form=document.createElement("form");
+    form.className="rb-preset-form";
+    form.hidden=true;
+    form.innerHTML='<input type="text" maxlength="72" placeholder="Название кнопки" aria-label="Название кнопки заготовки" required>'+
+      '<button type="submit">Сохранить</button><span></span>';
+    const name=form.querySelector("input"), hint=form.querySelector("span");
+    header.insertBefore(form,status);
+    function localPresets() {
+      const entries=JSON.parse(localStorage.getItem(storage) || "[]");
+      if (!Array.isArray(entries)) throw Error("Не удалось прочитать заготовки.");
+      return entries;
+    }
+    function open(trigger, personal=false) {
       if (gallery.open) return;
       opener = trigger ?? document.activeElement;
       openerExpanded = opener?.getAttribute("aria-expanded");
       status.hidden = true;
+      if (builder) {
+        const id=personal ? "builder" : tabOptions.find(t=>t.tab.getAttribute("aria-selected")==="true")?.id;
+        selectTab(id);
+      }
       gallery.showModal();
       document.body.classList.add("romb-presets-gallery-open");
       opener?.setAttribute("aria-expanded", "true");
@@ -1406,8 +1459,8 @@
       }
       return result;
     };
-    for (const preset of presets) {
-      if (!preset?.scene?.settings || typeof preset.name !== "string") continue;
+    function addCard(preset) {
+      if (!preset?.scene?.settings || typeof preset.name !== "string") return;
       const button = document.createElement("button");
       button.type = "button";
       button.className = "romb-preset-card";
@@ -1427,6 +1480,7 @@
         try {
           const source = JSON.parse(JSON.stringify(preset.scene));
           const settings = merge(JSON.parse(JSON.stringify(videoPresetDefaults)), source.settings);
+          if (!source.settings.rhombBuilder) delete settings.rhombBuilder;
           // Keep the existing legacy migrations before restoring current controls.
           if (!Object.hasOwn(source.settings, "buildMode") && Object.hasOwn(source.settings, "buildAnd")) {
             settings.buildMode = source.settings.buildAnd ? "and" : "xor";
@@ -1449,11 +1503,15 @@
           liveRecorder?.dismiss();
           stop();
           resumeHubScene = false;
+          const adapt=builder?.active && !scene.settings.rhombBuilder;
+          if (builder && !builder.active && scene.settings.rhombBuilder) switchBuilderScene(null);
           restore(scene.settings);
-          reset(scene, {legacyEdges:false});
-          save();
+          if (adapt) buildPresetGeometry();
+          else reset(scene, {legacyEdges:false});
+          if (builder?.active) builder.persist();
+          else save();
           if (mainTab) saveReloadScene();
-          showShareStatus("Заготовка: " + preset.name);
+          showShareStatus((adapt ? "Начальная схема · " : "Заготовка · ") + preset.name);
           gallery.close("preset");
         } catch (error) {
           const message = "Заготовка не открыта · " + (error.message || String(error));
@@ -1466,6 +1524,30 @@
           if (gallery.open) close.focus({preventScroll:true});
         }
       });
+      if (preset.scene.settings.rhombBuilder) {
+        const box=document.createElement("div");
+        box.className="rb-saved";
+        const scene=preset.scene, shapes=scene.settings.rhombBuilder.items;
+        const preview=window.MayatnikRhombBuilder.preview(shapes,preset.width,preset.height);
+        const meta=document.createElement("small");
+        meta.textContent="N "+scene.settings.rows+" · фигур "+shapes.length+" · кадр "+scene.frame;
+        button.append(preview,caption,meta);
+        const download=document.createElement("button");
+        download.type="button";
+        download.textContent="Скачать JSON";
+        download.setAttribute("aria-label","Скачать JSON · "+preset.name);
+        download.addEventListener("click",()=>{
+          const link=document.createElement("a");
+          link.href=URL.createObjectURL(new Blob([JSON.stringify(preset,null,2)],{type:"application/json"}));
+          link.download=preset.name+".json";
+          link.click();
+          setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+        });
+        box.append(button,download);
+        panel.prepend(box);
+        cards.push({button,preset,box});
+        return;
+      }
       cards.push({button, preset});
       const preview = window.MayatnikRhombPresetPreviews?.create(preset);
       if (preview) {
@@ -1475,17 +1557,44 @@
       button.append(caption);
       panel.append(button);
     }
+    for (const preset of presets) {
+      if (!preset?.scene?.settings?.rhombBuilder || builder) addCard(preset);
+    }
+    if (builder) {
+      try { for (const saved of localPresets()) addCard(saved); } catch {}
+      form.addEventListener("submit",event=>{
+        event.preventDefault();
+        if (applying || !builder.active) return;
+        status.hidden=false;
+        try {
+          const entries=localPresets(), label=name.value.trim();
+          if (!label) throw Error("Введите название кнопки.");
+          if (entries.some(item=>item.name===label)) throw Error("Такое имя уже есть. Выберите другое название.");
+          const preset={id:"builder-"+Date.now(),theme:"builder",name:label,restoreView:true,
+            width:field.W,height:field.H,scene:JSON.parse(JSON.stringify(captureShareScene()))};
+          localStorage.setItem(storage,JSON.stringify([...entries,preset]));
+          addCard(preset);
+          selectTab("builder");
+          status.hidden=false;
+          name.value="";
+          status.textContent="Сохранено в этом браузере · "+label;
+        } catch(error) {
+          status.textContent="Не сохранено · "+error.message;
+        }
+      });
+    }
     const themes = [
       ["motion", "Движение"], ["color", "Раскраска"], ["fractal", "Фракталы"],
       ["phases", "Фазы"], ["animatrix", "Аниматрица"], ["binoculars", "Бинокли"], ["axes", "Оси"]
     ];
     const filters = [
       ["all", "Все", () => true],
+      ["builder","Конструктор",preset=>!!preset.scene.settings.rhombBuilder],
       ...themes.map(([id, label]) => [id, label, preset => preset.theme === id]),
       ["holes", "Дырки", ({scene:{settings}}) => settings.colorHoleCounts || settings.fillHoles],
       ["strobe", "Стробоскоп", ({scene:{settings}}) => settings.strobeBits || settings.strobePaint]
     ];
-    const tabOptions = filters.filter(([, , matches]) => cards.some(({preset}) => matches(preset)))
+    const tabOptions = filters.filter(([id, , matches]) => id==="builder" ? !!builder : cards.some(({preset}) => matches(preset)))
       .map(([id, label, matches]) => {
         const tab = document.createElement("button");
         tab.type = "button";
@@ -1506,7 +1615,14 @@
         option.tab.tabIndex = option === selected ? 0 : -1;
       }
       panel.setAttribute("aria-labelledby", selected.tab.id);
-      for (const {button, preset} of cards) button.hidden = !selected.matches(preset);
+      for (const {button,preset,box} of cards) (box||button).hidden=!selected.matches(preset);
+      form.hidden=!builder?.active && selected.id!=="builder";
+      name.hidden=form.querySelector("button").hidden=selected.id!=="builder" || !builder?.active;
+      hint.textContent=selected.id!=="builder"
+        ? "В конструктор загружается начальная схема с размерами и настройками, без монтажа и готовых кадров."
+        : builder?.active ? "Ваши кнопки хранятся в этом браузере. Для переноса скачайте JSON."
+        : "Для сохранения новой кнопки откройте конструктор.";
+      status.hidden=true;
       panel.scrollTop = 0;
       try { localStorage.setItem(tabKey, selected.id); } catch { /* Optional preferences. */ }
       if (focus) selected.tab.focus();
@@ -15352,6 +15468,7 @@
   if (draftTwo && !hubScene && !hubFour && !inline && window.MayatnikRhombBuilder && byId("romb-builder")) {
     builder = window.MayatnikRhombBuilder.mount({
       root, board:fieldBoard, canvas, toggle:byId("romb-builder"), field:()=>field,
+      rows:()=>Number(size.value),openPresets:trigger=>presetGallery?.open(trigger,true),
       refresh:redraw, change:rebuildBuilder, save, stop, switchScene:switchBuilderScene,
       phases:multiplePhaseView,togglePhases:toggleBuilderPhases,
       buildMode:()=>options.buildMode, chooseMode:mode=>byId("romb-build-"+mode).click(),
@@ -16716,32 +16833,45 @@
   speed.addEventListener("change", save);
   // The old maximum has its own landing; the final zone snaps to unlimited.
   // Numeric values and native keyboard increments remain 0…117.
-  let speedPointer = null;
+  let speedPointer = null, speedGrip = null;
   const moveSpeedPointer = event => {
     const rect = speed.getBoundingClientRect();
     if (!rect.width) return;
     const x = (event.clientX - rect.left) * speed.clientWidth / rect.width;
-    const position = clamp((x - hubSliderThumbHalf) / Math.max(1, speed.clientWidth - hubSliderThumbWidth), 0, 1);
+    const travel = speed.clientWidth - hubSliderThumbWidth;
+    // Keep the initial value under any part of the pointer. Very narrow mobile
+    // tracks still allow a full sweep with a relative horizontal gesture.
+    const position = clamp(speedGrip
+      ? speedGrip.start + (x - speedGrip.x) / Math.max(90, travel)
+      : (x - hubSliderThumbHalf) / Math.max(1, travel), 0, 1);
     const value = position >= 0.96 ? 117 : Math.round(Math.min(1, position / 0.92) * 116);
     if (speed.valueAsNumber === value) return;
     speed.value = String(value);
     speed.dispatchEvent(new Event("input", {bubbles:true}));
   };
-  speed.addEventListener("pointerdown", event => {
-    if (Number(speed.max) !== 117 || event.button !== 0) return;
+  function startSpeedDrag(event) {
+    if (Number(speed.max) !== 117 || event.button !== 0 || speed.disabled || speedPointer!==null) return;
     event.preventDefault();
+    if (event.currentTarget===speedValue) {
+      const rect=speed.getBoundingClientRect();
+      if (!rect.width) return;
+      speedGrip={x:(event.clientX-rect.left)*speed.clientWidth/rect.width,
+        start:speed.valueAsNumber===117 ? 1 : .92*speed.valueAsNumber/116};
+    }
     speedPointer = event.pointerId;
     speed.focus({preventScroll:true});
     speed.setPointerCapture(event.pointerId);
     moveSpeedPointer(event);
-  });
+  }
+  speed.addEventListener("pointerdown",startSpeedDrag);
+  if (draftTwo && mainTab) speedValue.addEventListener("pointerdown",startSpeedDrag);
   speed.addEventListener("pointermove", event => {
     if (event.pointerId === speedPointer) moveSpeedPointer(event);
   });
-  for (const type of ["pointerup", "pointercancel"]) speed.addEventListener(type, event => {
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) speed.addEventListener(type, event => {
     if (event.pointerId !== speedPointer) return;
     if (type === "pointerup") moveSpeedPointer(event);
-    speedPointer = null;
+    speedPointer = speedGrip = null;
     if (speed.hasPointerCapture(event.pointerId)) speed.releasePointerCapture(event.pointerId);
     speed.dispatchEvent(new Event("change", {bubbles:true}));
   });
@@ -16960,6 +17090,7 @@
     frameControl.classList.add("romb-shared-transport");
     const speedTrack = speed.parentElement;
     speedTrack.classList.remove("gz-hx");
+    if (draftTwo && mainTab) speedValue.replaceChildren();
     speedTrack.append(speedValue);
     speedValue.classList.add("romb-slider-value");
     const speedProgress = document.createElement("span");
@@ -17772,7 +17903,7 @@
         marker.style.height = height + "px";
         const actualHeight = frameMarkerHeight(actualX);
         const actualTop = playBounds.bottom - actualHeight;
-        const labelSpacing = draftTwo ? 30 : 18;
+        const labelSpacing = draftTwo ? playBounds.labelHeight + 2 : 18;
         let labelLift = 0;
         if (!actualFrame.hidden && Math.abs(actualTop - markerTop) < labelSpacing) {
           const minDistance = draftTwo ? (actualFrame.offsetWidth + targetFrame.offsetWidth) / 2

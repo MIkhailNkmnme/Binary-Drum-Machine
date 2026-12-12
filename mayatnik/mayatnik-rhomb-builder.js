@@ -114,6 +114,23 @@
     return [...vertices,...mids,point(centerOfMass.x/vertices.length,centerOfMass.y/vertices.length)];
   }
 
+  function inRows(value,n) {
+    if (!Number.isFinite(value) || !n || !value) return String(value);
+    const amount=Math.abs(value);
+    let formula="", error=Infinity;
+    for (const divisor of [1,2,4,8,16]) {
+      const m=Math.round(amount*divisor/n);
+      if (!m || (divisor>1 && m%2===0)) continue;
+      const delta=amount-m*n/divisor;
+      if (Math.abs(delta)>=error || Math.abs(delta)>Math.max(1,amount/4) ||
+          (divisor>=8 && Math.abs(delta)>2)) continue;
+      error=Math.abs(delta);
+      formula=(m===1?"":m)+"N"+(divisor===1?"":"/"+divisor)+
+        (delta ? (delta>0?"+":"−")+Math.abs(delta) : "");
+    }
+    return formula ? value+" = "+(value<0?"−("+formula+")":formula) : String(value);
+  }
+
   function describeShape(p,frame) {
     const e=extent(p), pair=q=>"("+q.x+", "+q.y+")";
     const kind=p.cut==="full" ? "Ромб" : "Треугольник "+cuts[p.cut][0];
@@ -195,17 +212,17 @@
     };
   }
 
-  function mount({root,board,canvas,toggle,field,refresh,change,save,stop,switchScene,buildMode,chooseMode,locked,phases,togglePhases}) {
+  function mount({root,board,canvas,toggle,field,rows,openPresets,refresh,change,save,stop,switchScene,buildMode,chooseMode,locked,phases,togglePhases}) {
     const key = "zerk_romb_builder_v1";
     const panel = document.createElement("section");
     panel.id = "romb-builder-tools";
     panel.setAttribute("aria-label","Конструктор хода");
     panel.hidden = true;
     panel.innerHTML = `<div class="rb-grip" title="Переместить инструменты">⠿ <output></output> <span class="rb-motion"></span></div>
-      <div class="rb-strip"></div><div class="rb-strip rb-routes" role="group" aria-label="Ход выбранного ромба" hidden></div><div class="rb-info"><label>↕ <input type="number" min="3" step="1" aria-label="Высота ромба в строках"></label></div>
-      <div class="rb-tip"></div>`;
+      <div class="rb-strip rb-routes" role="group" aria-label="Ход выбранного ромба" hidden></div>
+      <div class="rb-tools"><div class="rb-groups"></div><div class="rb-info"><label>↕ <input type="number" min="3" step="1" aria-label="Высота ромба в строках"></label><div class="rb-tip"></div></div></div>`;
     board.append(panel);
-    const strip = panel.querySelector(".rb-strip"), info = panel.querySelector(".rb-motion");
+    const groups = panel.querySelector(".rb-groups"), info = panel.querySelector(".rb-motion");
     const height = panel.querySelector("input"), title = panel.querySelector("output"), tip = panel.querySelector(".rb-tip");
     const buttons = {}, routes=panel.querySelector(".rb-routes");
     let active = false, items = [], index = 0, magnet = true, guides = true, axes = true;
@@ -220,7 +237,7 @@
     function restore(state) {
       routes.hidden=true;
       read(state);
-      active = items.length > 0;
+      active = Array.isArray(state?.items);
       magnet = state?.magnet !== false;
       axes = state?.axes !== false;
       guides = state?.guides !== false;
@@ -232,6 +249,11 @@
       if (!active) return;
       items = items.map(p=>normalize(p,field()));
       sync();
+    }
+    function addFirst() {
+      const {W,H}=field(),h=Math.max(3,2*Math.round(Math.min(W,H)/4)-1);
+      items.push({h,x:W/3,y:(H-1)/2,ox:(W-1)/2,oy:(H-1)/2,dx:Math.ceil(W/4),dy:0});
+      index=0;
     }
     function toggleEditor() {
       if (locked()) return;
@@ -247,11 +269,7 @@
       try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
       restore(saved);
       menu=false;
-      const {W,H} = field();
-      if (!items.length) {
-        const h = Math.max(3,2*Math.round(Math.min(W,H)/4)-1);
-        items.push({h, x:W/3, y:(H-1)/2, ox:(W-1)/2, oy:(H-1)/2, dx:Math.ceil(W/4), dy:0});
-      }
+      if (!active) addFirst();
       active = true;
       guides = true;
       fit();
@@ -272,17 +290,22 @@
       toggle.setAttribute("aria-pressed",String(active));
       panel.hidden = !active;
       if (!active || menu || phases() || inWave()) panel.style.translate="";
-      if (!active || !current() || !field()) return;
-      const {W,H} = field(), p = current();
+      if (!active || !field()) return;
+      const {W,H}=field(), empty=!items.length;
+      const p=current() || {cut:"full",mode:"stop",dx:0,dy:0,h:""};
+      height.disabled=empty;
+      for (const id of ["remove","mode","reverse","mirrorX","mirrorY","center","top","bottom","left","right","clear"])
+        buttons[id].disabled=empty;
       for(const id of ["top","left","right"]) {
         const el=root.querySelector("#romb-triangle"+(id==="top"?"":"-"+id));
         el?.setAttribute("aria-pressed",String(p.cut===id));
       }
-      title.textContent = "№"+(index+1)+"/"+items.length+"  ·  "+W+" × "+H;
+      title.textContent = (empty?"Пусто":"№"+(index+1)+"/"+items.length)+"  ·  "+W+" × "+H;
+      title.title="N = "+rows()+" · ширина "+inRows(W,rows())+" · высота "+inRows(H,rows());
       if (document.activeElement !== height) height.value = p.h;
       height.max = limit(field());
       const deg = direction(p);
-      info.textContent = modes[p.mode]+" · "+Number(Math.hypot(p.dx,p.dy).toFixed(1))+" ∠ "+deg+"°";
+      info.textContent = empty ? "＋ или ▣" : modes[p.mode]+" · "+Number(Math.hypot(p.dx,p.dy).toFixed(1))+" ∠ "+deg+"°";
       for (const id of Object.keys(cuts)) buttons[id].setAttribute("aria-pressed",String(p.cut===id));
       panel.classList.toggle("rb-compact",phases() || inWave());
       panel.classList.toggle("rb-menu",menu);
@@ -295,8 +318,9 @@
       buttons.mode.setAttribute("aria-label",buttons.mode.title);
       buttons.undo.disabled = !undo.length;
       buttons.redo.disabled = !redo.length;
-      buttons.remove.disabled = buttons.next.disabled = items.length===1;
-      buttons.add.disabled = buttons.copy.disabled = items.length>=64;
+      buttons.next.disabled=items.length<2;
+      buttons.add.disabled=items.length>=64;
+      buttons.copy.disabled=empty || items.length>=64;
       hint();
       if (!drag) describe();
     }
@@ -317,7 +341,6 @@
       el.addEventListener("pointerenter",()=>{hovered=el.title;hint();});
       el.addEventListener("pointerleave",()=>{hovered="";hint();});
       buttons[id] = el;
-      strip.append(el);
     }
     function changed(before) {
       fit();
@@ -341,6 +364,7 @@
     }
     function duplicate(copy) {
       edit(p=>{
+        if (!p) return addFirst();
         const {W,H}=field();
         const d = Math.max(2,p.h+1);
         const choices = [[d,0],[-d,0],[0,d],[0,-d],[d/2,d/2],[-d/2,-d/2],[d/2,-d/2],[-d/2,d/2]];
@@ -364,13 +388,14 @@
       });
     }
     function resizeTo(value) {
+      if (!current()) return;
       if (!locked() && Number.isFinite(value)) edit(p=>{p.h=value;});
       height.value=current().h;
     }
     height.addEventListener("change",()=>resizeTo(height.valueAsNumber));
     height.addEventListener("keydown",e=>{if(e.key==="Enter")height.blur();});
     height.addEventListener("wheel",e=>{
-      if (!locked()) {e.preventDefault();resizeTo(current().h-Math.sign(e.deltaY)*(e.shiftKey?8:1));}
+      if (current() && !locked()) {e.preventDefault();resizeTo(current().h-Math.sign(e.deltaY)*(e.shiftKey?8:1));}
     },{passive:false});
     canvas.addEventListener("keydown",e=>{
       if (!active || !guides || locked() || drag || phases() || inWave()) return;
@@ -384,7 +409,17 @@
     button("add","＋","Добавить ромб текущей высоты",()=>duplicate(false));
     button("copy","⧉","Копировать ромб вместе с ходом",()=>duplicate(true));
     button("next","№","Выбрать следующий ромб",()=>view(()=>index=(index+1)%items.length));
-    button("remove","−","Убрать выбранный ромб",()=>edit(()=>{items.splice(index,1); index=Math.min(index,items.length-1);}));
+    button("remove","−","Убрать выбранный ромб",()=>edit(()=>{items.splice(index,1);
+      index=Math.max(0,Math.min(index,items.length-1));
+      if (!items.length) routes.hidden=true;
+    }));
+    button("clear","∅","Очистить поле · отмена ↶",()=>edit(()=>{
+      items=[];index=0;routes.hidden=true;
+    }));
+    button("presets","▣","Заготовки · сохранить или открыть в конструкторе",()=>{
+      stop();openPresets(buttons.presets);
+    });
+    buttons.presets.setAttribute("aria-haspopup","dialog");
     button("axes","⊥","Перпендикулярные оси и центр отражения",()=>view(()=>axes=!axes));
     button("magnet","⊙","Привязка к границам, вершинам, серединам, центрам и битам",()=>view(()=>magnet=!magnet));
     button("mirrorX","↔","Отразить слева направо через центр осей",()=>edit(p=>{p.x=2*p.ox-p.x;p.dx=-p.dx;p.flipX=!p.flipX;
@@ -398,15 +433,12 @@
       p.mode=reflected[p.mode]||p.mode;
     }
     function cut(side) {
-      if (!locked() && !inWave()) edit(p=>{p.cut=p.cut===side ? "full" : side;});
+      if (current() && !locked() && !inWave()) edit(p=>{p.cut=p.cut===side ? "full" : side;});
     }
-    const lower=panel.querySelector(".rb-info");
     for(const [id,[sign,label]] of Object.entries(cuts)) {
       button(id,sign,"Оставить "+label+" половину. Повтор — целый ромб",()=>cut(id));
-      lower.append(buttons[id]);
     }
     button("phases","Ф","Фазы общего поля · повтор для возврата к редактированию",togglePhases);
-    lower.append(buttons.phases);
     const waveControl=root.querySelector('[data-romb-wave-start="mixed"]');
     const inWave=()=>root.hasAttribute("data-romb-wave");
     button("wave","АМ","Аниматрица из кадров конструкции",()=>{
@@ -417,7 +449,6 @@
         sync();
       }
     });
-    lower.append(buttons.wave);
     const search=root.querySelector("#romb-side-search");
     const paintControl=root.querySelector("#romb-pattern-colors");
     const axisControl=root.querySelector("#romb-axis-search");
@@ -426,7 +457,6 @@
     });
     button("paint","◐","Раскраска в два цвета · остальные параметры в меню ☰",()=>paintControl.click());
     button("findAxes","╫","Поиск осей и раскраска найденных узоров",()=>axisControl.click());
-    lower.append(buttons.search,buttons.paint,buttons.findAxes);
     function syncAnalysis() {
       buttons.wave.disabled=waveControl.disabled;
       buttons.wave.setAttribute("aria-pressed",String(inWave()));
@@ -442,7 +472,7 @@
     analysisObserver.observe(root,{attributes:true,attributeFilter:["data-romb-wave"]});
     syncAnalysis();
     function pickRoute(mode,axis) {
-      if (!active || locked() || inWave()) return;
+      if (!active || !current() || locked() || inWave()) return;
       routes.hidden=true;
       edit(p=>{
         const n=length(p)||Math.max(1,radius(p));
@@ -465,6 +495,23 @@
     button("center","⌖","Совместить центр осей с центром ромба",()=>edit(p=>{p.ox=p.x;p.oy=p.y;}));
     button("menu","☰","Показать или скрыть обычные группы",()=>view(()=>menu=!menu));
     button("close","×","Вернуться к обычному маятнику, сохранив конструкцию",toggleEditor);
+
+    // Within each diamond: top, left, right, bottom.
+    function group(name,...ids) {
+      const box=document.createElement("div");
+      box.className="rb-group";
+      box.setAttribute("role","group");
+      box.setAttribute("aria-label",name);
+      box.append(...ids.map(id=>buttons[id]));
+      groups.append(box);
+    }
+    group("Фигура","add","copy","next","remove");
+    group("Обрезка","top","left","right","bottom");
+    group("Оси","axes","magnet","center","guides");
+    group("Ход","mode","mirrorX","mirrorY","reverse");
+    group("Поле","phases","xor","xnor","wave");
+    group("Анализ","search","findAxes","paint","menu");
+    group("Проект","presets","undo","redo","clear");
 
     // Keep the same close action and accessible name outside the tool grid.
     buttons.close.className="rb-close";
@@ -523,6 +570,9 @@
       }
       const border=[point(-.5,-.5),point(W-.5,-.5),point(W-.5,H-.5),point(-.5,H-.5)];
       line([...border,border[0]],"#8394a8",[3,5],1);
+      if (!items.length) {
+        camera=null;ctx.restore();return;
+      }
       const p=current(), a=anchors(p);
       const pivot=point(p.ox,p.oy);
       const heading=Math.atan2(p.dy,p.dx);
@@ -588,7 +638,7 @@
         projected.y+(projected.y<36 ? 18 : -18))) : target;
       if (grip!==target) line([target,grip],pink,[2,3]);
       dot(grip,"end",pink,6);
-      label(grip,"Δ "+p.dx+" · "+p.dy,pink,0,-20);
+      label(grip,"Δ "+inRows(p.dx,rows())+" · "+inRows(p.dy,rows()),pink,0,-20);
       if (snap) dot(snap,null,"#b4ff74",9,true);
       ctx.restore();
     }
@@ -781,25 +831,35 @@
     }).observe(panel);
     window.addEventListener("resize",restorePanel);
     const report=document.createElement("div");
+    const dimensions=document.createElement("div");
+    dimensions.className="rb-dimensions";
     report.className="rb-report";
     const readout=root.querySelector("#romb-field-readout");
-    readout?.append(report);
-    let lastFrame=0, lastSelection=-1, lastItems, commonPeriod;
+    readout?.append(dimensions,report);
+    let lastFrame=0, lastSelection=-1, lastItems, commonPeriod, lastN;
     function describe(frame=lastFrame) {
-      if (lastFrame===frame && lastSelection===index && lastItems===items) return;
-      if (lastItems!==items) commonPeriod=motionPeriod(items).toLocaleString("ru-RU");
+      const n=rows(), {W,H}=field();
+      if (lastFrame===frame && lastSelection===index && lastItems===items && lastN===n) return;
+      if (lastItems!==items || lastN!==n) {
+        commonPeriod=items.length ? motionPeriod(items).toLocaleString("ru-RU") : "—";
+        dimensions.textContent="N = "+n+" · ширина "+inRows(W,n)+" · высота "+inRows(H,n);
+        lastN=n;
+      }
       lastFrame=frame;lastSelection=index;lastItems=items;
       while (report.childElementCount>items.length) report.lastChild.remove();
       items.forEach((p,i)=>{
         let row=report.children[i];
         if (!row) {
           row=document.createElement("div");
-          row.innerHTML="<strong></strong><span></span><span></span><span></span>";
+          row.innerHTML="<strong></strong><span></span><span></span><span></span><span></span>";
           report.append(row);
         }
         row.toggleAttribute("data-selected",i===index);
         const lines=describeShape(p,frame);
         lines[0]="№"+(i+1)+" · "+lines[0];
+        const delta=(x,y)=>"X "+inRows(Math.abs(x),n)+", Y "+inRows(Math.abs(y),n);
+        lines.push("До осей · "+delta(p.x-p.ox,p.y-p.oy)+" · ход "+delta(p.dx,p.dy)+
+          (i ? " · от №1 "+delta(p.x-items[0].x,p.y-items[0].y) : ""));
         lines.forEach((value,k)=>{
           if (row.children[k].textContent!==value) row.children[k].textContent=value;
         });
@@ -814,7 +874,7 @@
     }
     window.addEventListener("scroll",clearReadout,{passive:true});
     const render=makeRenderer();
-    return {restore,fit,capture,sync,paint,pickRoute,cut,describe,
+    return {restore,fit,capture,sync,paint,pickRoute,cut,describe,persist,
       get motionPeriod(){return commonPeriod;},
       get inset() {
         const style=getComputedStyle(panel);
@@ -826,7 +886,28 @@
       key:()=>JSON.stringify(items),phase:at=>items.map(p=>at%period(p)).join("/"),
       advance:(...args)=>render(field(),items,...args)};
   }
-  const api={mount,normalize,positions,period,anchors,makeRenderer,motionPeriod,describeShape};
+  function preview(items,width,height) {
+    const canvas=document.createElement("canvas");
+    canvas.width=canvas.height=256;
+    canvas.setAttribute("aria-hidden","true");
+    const ctx=canvas.getContext("2d");
+    const scale=234/Math.max(width,height);
+    ctx.translate(128-width*scale/2,128-height*scale/2);
+    ctx.strokeStyle="#435663";ctx.lineWidth=2;
+    ctx.strokeRect(0,0,width*scale,height*scale);
+    for (const p of items) {
+      const vertices=anchors(p).slice(0,cornersOf[p.cut].length);
+      ctx.beginPath();
+      for (const {x,y} of vertices) ctx.lineTo(x*scale,y*scale);
+      ctx.closePath();ctx.fillStyle="#70f4ed33";ctx.fill();
+      ctx.strokeStyle="#70f4ed";ctx.stroke();
+      ctx.beginPath();ctx.moveTo(p.x*scale,p.y*scale);
+      ctx.lineTo((p.x+p.dx)*scale,(p.y+p.dy)*scale);
+      ctx.strokeStyle="#ff92cb";ctx.stroke();
+    }
+    return canvas;
+  }
+  const api={mount,normalize,positions,period,anchors,makeRenderer,motionPeriod,describeShape,inRows,preview};
   if (typeof module !== "undefined" && module.exports) module.exports=api;
   else window.MayatnikRhombBuilder=api;
 })();

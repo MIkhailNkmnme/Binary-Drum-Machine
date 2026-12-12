@@ -63,9 +63,9 @@
   <link rel="stylesheet" href="mayatnik-rhomb-view-turn.css?v=001">
   <script defer src="mayatnik-rhomb-view-turn.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
-  <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=4">
-  <script defer src="mayatnik-rhomb-builder.js?v=4"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=476"></script>
+  <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=5">
+  <script defer src="mayatnik-rhomb-builder.js?v=5"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=477"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2387,7 +2387,7 @@
     .romb-strobe-standard .romb-strobe-frequency input { width:var(--romb-strobe-number); text-align:center; }
     .romb-strobe-standard .romb-strobe-divider {
       position:relative; isolation:isolate; display:grid; place-items:center;
-      width:var(--romb-strobe-diamond); height:calc(var(--romb-strobe-diamond) + 2 * var(--romb-wing-rise)); padding:0; border:0; background:transparent;
+      width:var(--romb-strobe-diamond); height:var(--romb-strobe-diamond); padding:0; border:0; background:transparent;
       color:var(--cyan); font:18px/1 monospace; cursor:pointer;
     }
     .romb-strobe-standard .romb-strobe-divider::before,
@@ -2403,7 +2403,7 @@
     .romb-strobe-standard .romb-strobe-divider:is(:hover,:focus-visible,[aria-pressed="true"])::before {
       background:var(--cyan);
     }
-    .romb-strobe-options { position:absolute; z-index:2; top:calc(-1.414214px - 2 * var(--romb-wing-rise)); left:50%; width:0; height:0; }
+    .romb-strobe-options { position:absolute; z-index:2; top:-1.414214px; left:50%; width:0; height:0; }
     .romb-strobe-options > .romb-transport-diamond {
       position:absolute; top:0; left:0;
       width:var(--romb-strobe-option-size); height:var(--romb-strobe-option-size);
@@ -2499,7 +2499,7 @@
     .romb-shared-transport .romb-step-count:has(#romb-step-minus:enabled:focus-visible) { --step-lift:4px; }
     .romb-shared-transport .romb-step-count:has(#romb-step-plus:enabled:is(:hover,:active)) { --step-lift:-4px; }
     .romb-shared-transport .romb-step-count:has(#romb-step-minus:enabled:is(:hover,:active)) { --step-lift:4px; }
-    .romb-shared-transport .romb-step-count:has(:is(#romb-step-minus,#romb-step-plus):enabled:is(:hover,:active,:focus-visible)) :is(#romb-step-minus,#romb-step-plus) { color:#fff4ad; }
+    .romb-shared-transport .romb-step-count:not(.romb-diamond-count):has(:is(#romb-step-minus,#romb-step-plus):enabled:is(:hover,:active,:focus-visible)) :is(#romb-step-minus,#romb-step-plus) { color:#fff4ad; }
     .romb-shared-transport .romb-step-count .romb-frame-step { color: #fff; font-size: 26px; }
     .romb-shared-transport .romb-step-count input {
       grid-column:1; grid-row:2; width: 100%; height: 20px; padding: 1px 2px; color: #fff; background: #000;
@@ -2706,7 +2706,7 @@
       border-radius:0; background:transparent; overflow:visible;
     }
     .romb-diamond-count > label {
-      position:absolute; bottom:0; left:25%; width:50%; height:calc(100% + 2 * var(--romb-wing-rise)); cursor:text;
+      position:absolute; bottom:0; left:25%; width:50%; height:100%; cursor:text;
       background:#ffe45e; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
     }
     .romb-diamond-count > label::before {
@@ -2715,7 +2715,7 @@
     .romb-diamond-count:focus-within > label { background:#fff4ad; }
     #romb-hub-brand-anchor .romb-diamond-count > input {
       --text-width:calc(var(--romb-step-digits,1) * 1ch + 2px);
-      position:absolute; grid-area:auto; top:calc(50% - var(--romb-wing-rise)); transform:translateY(-50%);
+      position:absolute; grid-area:auto; top:50%; transform:translateY(-50%);
       left:calc(50% - min(var(--text-width) / 2, (var(--romb-play-size) - 14px) / 2));
       width:var(--text-width); height:16px; padding:0; border:0; border-radius:0;
       background:transparent; box-shadow:none; font:700 12px/16px monospace; text-align:center;
@@ -2780,7 +2780,7 @@
     }
     .romb-draft-two #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value) {
       isolation:isolate; box-sizing:border-box; width:max-content; min-width:var(--romb-pointer-width,1.5em); max-width:none;
-      height:28px; margin:0; padding:1px 3px 0; border:0; border-radius:0; box-shadow:none;
+      height:20px; margin:0; padding:1px 3px 0; border:0; border-radius:0; box-shadow:none;
       background:transparent; text-align:center; font:600 12px/14px monospace;
       font-variant-numeric:tabular-nums; white-space:nowrap; pointer-events:none;
     }
@@ -2795,13 +2795,23 @@
       width:calc(var(--romb-pointer-width,230%) - 4px); background:#0b141c;
     }
     .romb-draft-two .romb-brand-frame-value {
-      --romb-pointer-width:calc(1.75 * var(--romb-play-size)); --romb-pointer-inner-top:0px;
+      --romb-pointer-width:calc(1.25 * var(--romb-play-size)); --romb-pointer-inner-top:0px;
     }
     .romb-draft-two .romb-brand-frame-value > span {
-      display:inline-block; vertical-align:top; position:relative; margin-top:7px; padding-inline:2px; background:#0b141c;
+      display:inline-block; vertical-align:top; position:relative; padding-inline:2px; background:#0b141c;
     }
+    .romb-draft-two #romb-hub-brand-anchor .romb-frame-speed .value-control {
+      height:var(--romb-play-size); clip-path:inset(-22px -60px 0);
+    }
+    .romb-draft-two #romb-hub-brand-anchor .romb-frame-speed :is(.romb-slider-outline,#romb-speed) { top:100%; }
+    .romb-draft-two #romb-hub-brand-anchor .romb-speed-progress { top:calc(100% - 3px); }
     .romb-draft-two #romb-hub-brand-anchor #romb-speed-value {
-      top:50%; transform:translate(-50%,-100%); z-index:3; color:#a9f18c;
+      top:calc(100% - 12px); transform:translate(-50%,-100%); z-index:3; color:#a9f18c;
+      height:22px; cursor:ew-resize; touch-action:none; --romb-pointer-width:calc(1.6 * var(--romb-play-size));
+    }
+    .romb-draft-two #romb-hub-brand-anchor #romb-speed-value::before { pointer-events:auto; }
+    .romb-draft-two #romb-hub-brand-anchor #romb-speed-value > span {
+      position:relative; top:1px; padding-inline:1px; background:#0b141c; pointer-events:auto;
     }
     .romb-draft-two .romb-speed-unlimited #romb-hub-brand-anchor #romb-speed-value { color:#ff76cd; }
     #romb-frame-target-value[hidden] { display:none; }
@@ -2837,6 +2847,9 @@
       --wing-tip:var(--romb-wing-inset,1.1213px);
       clip-path:polygon(50% var(--wing-tip),calc(100% - var(--wing-tip)) 100%,var(--wing-tip) 100%);
     }
+    /* Lift both lower triangles over the stationary centre diamond. */
+    .romb-strobe-standard .romb-strobe-frequency > label,
+    #romb-hub-brand-anchor .romb-diamond-count > :is(#romb-step-minus,#romb-step-plus) { z-index:1; }
     .romb-diamond-count > #romb-step-minus,
     .romb-wave-row-steps > button[data-direction="back"] { left:25%; }
     .romb-diamond-count > #romb-step-plus,
@@ -3101,7 +3114,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=312">Инструкция</a>
+      <a href="romb-instruction.html?v=313">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
