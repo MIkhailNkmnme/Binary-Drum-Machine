@@ -1,0 +1,677 @@
+/* Ромб 2. Coordinates are bit centres. Even heights repeat the widest row. */
+(() => {
+  "use strict";
+  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+  const integer = n => Number.isFinite(n) ? Math.round(n) : 0;
+  const radius = p => Math.floor((p.h - 1) / 2);
+  const half = p => (p.h - 1) / 2;
+  const point = (x, y) => ({x, y});
+  const end = p => point(p.x + p.dx, p.y + p.dy);
+  const length = p => Math.max(Math.abs(p.dx), Math.abs(p.dy));
+  const joint = p => ["cw","ccw","cross","spiral-cw","spiral-ccw"].includes(p.mode);
+  const symmetric = p => joint(p) || ["pendulum","double","inward"].includes(p.mode);
+  const modes = {sync:"Подряд", pendulum:"Маятник", double:"Два подряд", inward:"Навстречу", wrap:"Перескок", stop:"Стоп",
+    cw:"По часовой",ccw:"Против часовой",cross:"Крестом","spiral-cw":"Спираль ↻","spiral-ccw":"Спираль ↺"};
+  const glyphs = {sync:"⇄", pendulum:"±", double:"⇇", inward:"⇥⇤", wrap:"↦", stop:"Ⅱ",cw:"↻",ccw:"↺",cross:"✛","spiral-cw":"◎↻","spiral-ccw":"◎↺"};
+  const cuts = {top:["▲","верхнюю"],bottom:["▼","нижнюю"],left:["◀","левую"],right:["▶","правую"]};
+  const cornersOf = {full:[0,1,2,3],top:[0,1,3],bottom:[1,2,3],left:[0,2,3],right:[0,1,2]};
+  function extent(p) {
+    const r=radius(p), b=half(p), gap=b-r;
+    return {l:p.cut==="right"?0:r, r:p.cut==="left"?0:r,
+      t:p.cut==="bottom"?-gap:b, b:p.cut==="top"?-gap:b};
+  }
+  const limit = ({W,H}) => Math.min(4096, W + W%2, H);
+  function normalize(item, field) {
+    const {W,H} = field;
+    const p = {h:clamp(integer(item.h), Math.min(3,limit(field)), limit(field)),
+      cut:Object.hasOwn(cuts,item.cut) ? item.cut : "full",
+      mode:Object.hasOwn(modes,item.mode) ? item.mode : "sync",
+      flipX:item.flipX === true, flipY:item.flipY === true};
+    const e=extent(p), b=half(p);
+    p.x = clamp(integer(item.x), e.l, W-1-e.r);
+    p.y = clamp(integer(item.y-b)+b, e.t, H-1-e.b);
+    p.ox = clamp(integer(item.ox*2)/2, 0, W-1);
+    p.oy = clamp(integer(item.oy*2)/2, 0, H-1);
+    // Shorten at the first boundary, preserving the direction of the stroke.
+    const dx = integer(item.dx), dy = integer(item.dy);
+    function reach(delta, before, after) {
+      if (!delta) return 1;
+      return (symmetric(p) ? Math.min(before,after) : delta < 0 ? before : after) / Math.abs(delta);
+    }
+    const t = Math.min(1, reach(dx,p.x-e.l,W-1-e.r-p.x), reach(dy,p.y-e.t,H-1-e.b-p.y));
+    const margin=Math.min(p.x-e.l,W-1-e.r-p.x,p.y-e.t,H-1-e.b-p.y);
+    const span=p.mode.startsWith("spiral") ? Math.abs(dx)+Math.abs(dy) : Math.max(Math.abs(dx),Math.abs(dy));
+    const factor=joint(p) && span ? Math.min(t,margin/span) : t;
+    p.dx = Math.round(dx*factor)||0;
+    p.dy = Math.round(dy*factor)||0;
+    if (p.mode.startsWith("spiral") && Math.abs(p.dx)+Math.abs(p.dy)>margin) p.dy-=Math.sign(p.dy);
+    return p;
+  }
+
+  function period(p) {
+    const n = length(p);
+    if (!n || p.mode === "stop") return 1;
+    if (p.mode.startsWith("spiral")) return (2*n+1)**2;
+    if (joint(p)) return 4*n+1;
+    if (p.mode === "wrap") return n+1;
+    if (p.mode === "pendulum") return 2*n+1;
+    return 2*n;
+  }
+  function positions(p, frame) {
+    const n = length(p), t = frame % period(p);
+    const at = d => point(p.x + Math.round(p.dx*d/n), p.y + Math.round(p.dy*d/n));
+    if (!n || p.mode === "stop") return [point(p.x,p.y)];
+    if (joint(p)) {
+      // Work in the two perpendicular axes of the stroke. A closed formula
+      // for a square spiral keeps backward seeks independent of playback.
+      let a=0,b=0;
+      if (t && p.mode.startsWith("spiral")) {
+        const ring=Math.ceil((Math.sqrt(t+1)-1)/2), side=2*ring;
+        const k=t-(side-1)**2;
+        if (k<side) {a=ring;b=k-ring+1;}
+        else if (k<2*side) {a=ring-(k-side)-1;b=ring;}
+        else if (k<3*side) {a=-ring;b=ring-(k-2*side)-1;}
+        else {a=k-3*side-ring+1;b=-ring;}
+      } else if (t) {
+        const d=Math.ceil(t/4);
+        const rays=p.mode==="cross" ? [[d,0],[-d,0],[0,d],[0,-d]] : [[d,0],[0,d],[-d,0],[0,-d]];
+        [a,b]=rays[(t-1)%4];
+      }
+      if (p.mode.endsWith("ccw")) b=-b;
+      return [point(p.x+Math.round((a*p.dx-b*p.dy)/n),p.y+Math.round((a*p.dy+b*p.dx)/n))];
+    }
+    if (p.mode === "pendulum") return [at(t%2 ? (t+1)/2 : -t/2)];
+    const d = Math.min(t, 2*n-t);
+    if (p.mode === "double" || p.mode === "inward") {
+      const k = p.mode === "double" ? d : n-d;
+      return k ? [at(k),at(-k)] : [at(0)];
+    }
+    return [at(d)];
+  }
+
+  function anchors(p, center = p) {
+    const {x,y} = center, r = radius(p), b = half(p);
+    const sideY=p.cut==="top" ? y-b+r : p.cut==="bottom" ? y+b-r : y;
+    const all=[point(x,y-b),point(x+r,sideY),point(x,y+b),point(x-r,sideY)];
+    const vertices=cornersOf[p.cut].map(i=>all[i]);
+    const mids = vertices.map((v,i) => {
+      const w = vertices[(i+1)%vertices.length];
+      return point((v.x+w.x)/2,(v.y+w.y)/2);
+    });
+    const centerOfMass=vertices.reduce((sum,v)=>point(sum.x+v.x,sum.y+v.y),point(0,0));
+    return [...vertices,...mids,point(centerOfMass.x/vertices.length,centerOfMass.y/vertices.length)];
+  }
+
+  // Each pass reads the same previous field, including the halo of its cone.
+  // Merge only its change into the common result, as in simultaneousPasses.
+  function makeRenderer(core = MAYATNIK) {
+    let tile = new Int8Array(0), result;
+    return function advance(field, items, at, mode, draw, corners, offsets, seeds) {
+      const {W,H,val} = field;
+      const single=items.length===1 && corners.size===1 && offsets.length===1 &&
+        !["double","inward"].includes(items[0].mode);
+      if (!single && result?.length !== val.length) result = new Int8Array(val.length);
+      const output=single ? val : result;
+      if (!single) output.set(val);
+      const inverse = Number(mode === "xnor"), parity = mode === "xor" || inverse;
+      let first = H, last = 0, column = 0;
+      for (const p of items) {
+        const r = radius(p), w = 2*r+3, h = p.h, e=extent(p);
+        if (tile.length < w*h) tile = new Int8Array(w*h);
+        const local = {W:w,H:h,val:tile.subarray(0,w*h)};
+        const sx = p.flipX ? -1 : 1, sy = p.flipY ? -1 : 1;
+        for (const pos of positions(p,at)) for (const offset of offsets) {
+          const x = clamp(pos.x+offset,e.l,W-e.r-1), top = pos.y-half(p);
+          first = Math.min(first,pos.y-e.t);
+          last = Math.max(last,pos.y+e.b+1);
+          column = x;
+          const origin = (p.flipY ? top+h-1 : top)*W + x;
+          for (const corner of corners) {
+            for (let y=0; y<h; y++) {
+              const row = origin+y*sy*W;
+              const start = y*w;
+              if (row<0 || row>=val.length) {tile.fill(-1,start,start+w);continue;}
+              if (sx === 1 && x>r && x+r+1<W) tile.set(val.subarray(row-r-1,row+r+2),start);
+              else for (let j=-r-1; j<=r+1; j++) {
+                const c = x+sx*j;
+                tile[start+r+1+j] = c<0 || c>=W ? -1 : val[row+sx*j];
+              }
+            }
+            draw(local,r+1,corner);
+            if (seeds) {
+              const ax = corner === 1 ? r : corner === 2 ? -r : 0;
+              const ay = corner === 3 ? h-1 : corner ? r : 0;
+              const dy=(ay-half(p))*sy;
+              if (dy>=-e.t && dy<=e.b && ax*sx>=-e.l && ax*sx<=e.r) seeds.add(origin+ay*sy*W+ax*sx);
+            }
+            for (let y=0; y<h; y++) {
+              const row = origin+y*sy*W, start = y*w+r+1, span = Math.min(r,y,h-1-y);
+              // Crop the contribution itself. Hidden cells never enter the field,
+              // its checkpoints, phase samples or the sequence search.
+              const dy=(y-half(p))*sy;
+              if (dy < -e.t || dy > e.b) continue;
+              const left=Math.min(span,p.flipX?e.r:e.l), right=Math.min(span,p.flipX?e.l:e.r);
+              for (let j=-left;j<=right;j++) {
+                const i = row+sx*j, next = tile[start+j], old = val[i];
+                if (old === next || next < 0) continue;
+                const bit = old >= 0 && parity ? old ^ next ^ inverse : next;
+                output[i] = single ? next : core.accumulateBit(output[i],bit,mode);
+              }
+            }
+          }
+        }
+      }
+      if (!single) val.set(output);
+      return {first,last,column};
+    };
+  }
+
+  function mount({root,board,canvas,toggle,field,refresh,change,save,stop,switchScene,buildMode,chooseMode,locked,phases,togglePhases}) {
+    const key = "zerk_romb_builder_v1";
+    const panel = document.createElement("section");
+    panel.id = "romb-builder-tools";
+    panel.setAttribute("aria-label","Конструктор хода");
+    panel.hidden = true;
+    panel.innerHTML = `<div class="rb-grip" title="Переместить инструменты">⠿ <output></output> <span class="rb-motion"></span></div>
+      <div class="rb-strip"></div><div class="rb-strip rb-routes" role="group" aria-label="Ход выбранного ромба" hidden></div><div class="rb-info"><label>↕ <input type="number" min="3" step="1" aria-label="Высота ромба в строках"></label></div>
+      <div class="rb-tip"></div>`;
+    board.append(panel);
+    const strip = panel.querySelector(".rb-strip"), info = panel.querySelector(".rb-motion");
+    const height = panel.querySelector("input"), title = panel.querySelector("output"), tip = panel.querySelector(".rb-tip");
+    const buttons = {}, routes=panel.querySelector(".rb-routes");
+    let active = false, items = [], index = 0, magnet = true, guides = true, axes = true;
+    let menu = false, undo = [], redo = [], drag, camera, handles = [], snap, hovered = "";
+    const current = () => items[index];
+    const snapshot = () => ({items:items.map(p=>({...p})),index});
+    const capture = () => active ? {...snapshot(),magnet,guides,axes} : undefined;
+    function read(state) {
+      items = Array.isArray(state?.items) ? state.items.filter(p=>p && typeof p==="object").slice(0,64).map(p=>({...p})) : [];
+      index = clamp(integer(state?.index),0,Math.max(0,items.length-1));
+    }
+    function restore(state) {
+      routes.hidden=true;
+      read(state);
+      active = items.length > 0;
+      magnet = state?.magnet !== false;
+      axes = state?.axes !== false;
+      guides = state?.guides !== false;
+      drag = camera = snap = null;
+      undo = []; redo = [];
+      sync();
+    }
+    function fit() {
+      if (!active) return;
+      items = items.map(p=>normalize(p,field()));
+      sync();
+    }
+    function toggleEditor() {
+      if (locked()) return;
+      if (active) {
+        persist();
+        active = false;
+        sync();
+        switchScene(false);
+        return;
+      }
+      switchScene(null);
+      let saved;
+      try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
+      restore(saved);
+      menu=false;
+      const {W,H} = field();
+      if (!items.length) {
+        const h = Math.max(3,2*Math.round(Math.min(W,H)/4)-1);
+        items.push({h, x:W/3, y:(H-1)/2, ox:(W-1)/2, oy:(H-1)/2, dx:Math.ceil(W/4), dy:0});
+      }
+      active = true;
+      guides = true;
+      fit();
+      switchScene(true,saved?.mode);
+      persist();
+    }
+    toggle.hidden = false;
+    toggle.addEventListener("click",toggleEditor);
+
+    function persist() {
+      if (active) try { localStorage.setItem(key,JSON.stringify({...capture(),mode:buildMode()})); } catch {}
+      save();
+    }
+    function sync() {
+      root.classList.toggle("rb-editing",active && guides && !phases());
+      root.classList.toggle("rb-focus", active && !menu);
+      if (!active) canvas.style.cursor="";
+      toggle.setAttribute("aria-pressed",String(active));
+      panel.hidden = !active;
+      if (!active || !current() || !field()) return;
+      const {W,H} = field(), p = current();
+      for(const id of ["top","left","right"]) {
+        const el=root.querySelector("#romb-triangle"+(id==="top"?"":"-"+id));
+        el?.setAttribute("aria-pressed",String(p.cut===id));
+      }
+      title.textContent = "№"+(index+1)+"/"+items.length+"  ·  "+W+" × "+H;
+      if (document.activeElement !== height) height.value = p.h;
+      height.max = limit(field());
+      const deg = (Math.round(Math.atan2(-p.dy,p.dx)*180/Math.PI)+360)%360;
+      info.textContent = modes[p.mode]+" · "+Number(Math.hypot(p.dx,p.dy).toFixed(1))+" ∠ "+deg+"°";
+      for (const id of Object.keys(cuts)) buttons[id].setAttribute("aria-pressed",String(p.cut===id));
+      panel.classList.toggle("rb-phases",phases());
+      panel.classList.toggle("rb-menu",menu);
+      const pressed = {phases:phases(),mode:!routes.hidden,menu,magnet,axes,guides,xor:buildMode()==="xor",xnor:buildMode()==="xnor"};
+      for (const [id,on] of Object.entries(pressed)) buttons[id].setAttribute("aria-pressed",String(on));
+      buttons.mode.querySelector("span").textContent = glyphs[p.mode];
+      buttons.mode.title = "Ход · "+modes[p.mode]+". Выбрать маршрут";
+      buttons.mode.setAttribute("aria-expanded",String(!routes.hidden));
+      for (const id of Object.keys(modes)) buttons["route-"+id].setAttribute("aria-pressed",String(p.mode===id));
+      buttons.mode.setAttribute("aria-label",buttons.mode.title);
+      buttons.undo.disabled = !undo.length;
+      buttons.redo.disabled = !redo.length;
+      buttons.remove.disabled = buttons.next.disabled = items.length===1;
+      buttons.add.disabled = buttons.copy.disabled = items.length>=64;
+      hint();
+    }
+    function hint() {
+      tip.textContent = snap?.label || hovered || (guides ? "Грань — перенос · вершина — размер · стрелка — ход" : "Разметка скрыта · ◉ показать");
+    }
+    function button(id,label,name,action) {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "romb-view-mode";
+      el.dataset.rb = id;
+      el.dataset.userLabel = "";
+      el.title = name;
+      el.setAttribute("aria-label",name);
+      el.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true"></span>';
+      el.querySelector("span").textContent = label;
+      el.addEventListener("click",()=>{ if (!locked() && !drag) action(); });
+      el.addEventListener("pointerenter",()=>{hovered=el.title;hint();});
+      el.addEventListener("pointerleave",()=>{hovered="";hint();});
+      buttons[id] = el;
+      strip.append(el);
+    }
+    function changed(before) {
+      fit();
+      if (JSON.stringify(before)!==JSON.stringify(snapshot())) {
+        undo.push(before);
+        if (undo.length>80) undo.shift();
+        redo=[];
+        change();
+      }
+      sync(); persist(); refresh();
+    }
+    function edit(action) {
+      const before = snapshot();
+      stop();
+      action(current());
+      changed(before);
+    }
+    function history(from,to) {
+      if (!from.length) return;
+      stop(); to.push(snapshot()); read(from.pop()); fit(); change(); persist(); refresh();
+    }
+    function duplicate(copy) {
+      edit(p=>{
+        const {W,H}=field();
+        const d = Math.max(2,p.h+1);
+        const choices = [[d,0],[-d,0],[0,d],[0,-d],[d/2,d/2],[-d/2,-d/2],[d/2,-d/2],[-d/2,d/2]];
+        // Prefer a free starting point where a copy retains the entire stroke.
+        const candidates=choices.flatMap(([x,y])=>{
+          const q=normalize({...p,x:p.x+x,y:p.y+y},field());
+          if (!copy || (q.dx===p.dx && q.dy===p.dy)) return [q];
+          let lo=0,hi=1, best={...p};
+          for(let k=0;k<14;k++) {
+            const t=(lo+hi)/2;
+            const trial=normalize({...p,x:p.x+x*t,y:p.y+y*t},field());
+            if (trial.dx===p.dx && trial.dy===p.dy) {best=trial;lo=t;}
+            else hi=t;
+          }
+          return [best];
+        });
+        const score = a => Math.min(...items.map(b=>Math.hypot(b.x-a.x,b.y-a.y)));
+        const next = candidates.sort((a,b)=>score(b)-score(a))[0];
+        if (!copy) Object.assign(next,{cut:"full",flipX:false,flipY:false,mode:"sync",dx:integer(W/6)*(next.x>W/2?-1:1),dy:0,ox:(W-1)/2,oy:(H-1)/2});
+        items.push(next); index=items.length-1;
+      });
+    }
+    function resizeTo(value) {
+      if (!locked() && Number.isFinite(value)) edit(p=>{p.h=value;});
+      height.value=current().h;
+    }
+    height.addEventListener("change",()=>resizeTo(height.valueAsNumber));
+    height.addEventListener("keydown",e=>{if(e.key==="Enter")height.blur();});
+    height.addEventListener("wheel",e=>{
+      if (!locked()) {e.preventDefault();resizeTo(current().h-Math.sign(e.deltaY)*(e.shiftKey?8:1));}
+    },{passive:false});
+    canvas.addEventListener("keydown",e=>{
+      if (!active || !guides || locked() || drag || phases()) return;
+      if (e.key==="Delete" && items.length>1) {e.preventDefault();buttons.remove.click();}
+      if (e.ctrlKey || e.metaKey) {
+        const id=e.code==="KeyZ" ? (e.shiftKey?"redo":"undo") : e.code==="KeyY"?"redo":e.code==="KeyD"?"copy":"";
+        if (id) {e.preventDefault();buttons[id].click();}
+      }
+    });
+    function view(action) { action(); sync(); persist(); refresh(); }
+    button("add","＋","Добавить ромб текущей высоты",()=>duplicate(false));
+    button("copy","⧉","Копировать ромб вместе с ходом",()=>duplicate(true));
+    button("next","№","Выбрать следующий ромб",()=>view(()=>index=(index+1)%items.length));
+    button("remove","−","Убрать выбранный ромб",()=>edit(()=>{items.splice(index,1); index=Math.min(index,items.length-1);}));
+    button("axes","⊥","Перпендикулярные оси и центр отражения",()=>view(()=>axes=!axes));
+    button("magnet","⊙","Привязка к границам, вершинам, серединам, центрам и битам",()=>view(()=>magnet=!magnet));
+    button("mirrorX","↔","Отразить слева направо через центр осей",()=>edit(p=>{p.x=2*p.ox-p.x;p.dx=-p.dx;p.flipX=!p.flipX;
+      if(p.cut==="left"||p.cut==="right") p.cut=p.cut==="left"?"right":"left";
+      reflectTurn(p);}));
+    button("mirrorY","↕","Отразить сверху вниз через центр осей",()=>edit(p=>{p.y=2*p.oy-p.y;p.dy=-p.dy;p.flipY=!p.flipY;
+      if(p.cut==="top"||p.cut==="bottom") p.cut=p.cut==="top"?"bottom":"top";
+      reflectTurn(p);}));
+    function reflectTurn(p) {
+      const reflected={cw:"ccw",ccw:"cw","spiral-cw":"spiral-ccw","spiral-ccw":"spiral-cw"};
+      p.mode=reflected[p.mode]||p.mode;
+    }
+    function cut(side) {
+      if (!locked()) edit(p=>{p.cut=p.cut===side ? "full" : side;});
+    }
+    const lower=panel.querySelector(".rb-info");
+    for(const [id,[sign,label]] of Object.entries(cuts)) {
+      button(id,sign,"Оставить "+label+" половину. Повтор — целый ромб",()=>cut(id));
+      lower.append(buttons[id]);
+    }
+    button("phases","Ф","Фазы общего поля · повтор для возврата к редактированию",togglePhases);
+    lower.append(buttons.phases);
+    const search=root.querySelector("#romb-side-search");
+    const paintControl=root.querySelector("#romb-pattern-colors");
+    const axisControl=root.querySelector("#romb-axis-search");
+    button("search","⌕","Поиск последовательностей на поле и в фазах",()=>{
+      search.querySelector("summary").click();
+    });
+    button("paint","◐","Раскраска в два цвета · остальные параметры в меню ☰",()=>paintControl.click());
+    button("findAxes","╫","Поиск осей и раскраска найденных узоров",()=>axisControl.click());
+    lower.append(buttons.search,buttons.paint,buttons.findAxes);
+    function syncAnalysis() {
+      buttons.search.setAttribute("aria-pressed",String(search.open));
+      buttons.paint.setAttribute("aria-pressed",paintControl.getAttribute("aria-pressed"));
+      buttons.findAxes.setAttribute("aria-pressed",axisControl.getAttribute("aria-pressed"));
+    }
+    const analysisObserver=new MutationObserver(syncAnalysis);
+    for (const el of [paintControl,axisControl,search]) analysisObserver.observe(el,{attributes:true,attributeFilter:["aria-pressed","open"]});
+    syncAnalysis();
+    function pickRoute(mode,axis) {
+      if (!active || locked()) return;
+      routes.hidden=true;
+      edit(p=>{
+        const n=length(p)||Math.max(1,radius(p));
+        p.mode=mode==="off" ? "stop" : mode==="recenter" ? "pendulum" : mode;
+        if (axis==="x") {p.dx=p.dx<0?-n:n;p.dy=0;}
+        if (axis==="y") {p.dy=p.dy<0?-n:n;p.dx=0;}
+        if (!length(p) && p.mode!=="stop") p.dx=n;
+      });
+    }
+    button("mode","⇄","Ход",()=>{routes.hidden=!routes.hidden;sync();});
+    for (const [id,name] of Object.entries(modes)) {
+      button("route-"+id,glyphs[id],name,()=>pickRoute(id));
+      routes.append(buttons["route-"+id]);
+    }
+    button("reverse","⇆","Поменять начало и конец хода",()=>edit(p=>{if(!symmetric(p))Object.assign(p,end(p));p.dx=-p.dx;p.dy=-p.dy;}));
+    for (const mode of ["xor","xnor"]) button(mode,mode.toUpperCase(),"Накопление "+mode.toUpperCase(),()=>{chooseMode(mode);sync();});
+    button("undo","↶","Отменить изменение",()=>history(undo,redo));
+    button("redo","↷","Вернуть изменение",()=>history(redo,undo));
+    button("guides","◉","Показать или скрыть разметку",()=>view(()=>guides=!guides));
+    button("center","⌖","Совместить центр осей с центром ромба",()=>edit(p=>{p.ox=p.x;p.oy=p.y;}));
+    button("menu","☰","Показать или скрыть обычные группы",()=>view(()=>menu=!menu));
+    button("close","×","Вернуться к обычному маятнику, сохранив конструкцию",toggleEditor);
+
+    const cyan = "#70f4ed", gold = "#ffd471", white = "#e7f1ff", pink = "#ff92cb";
+    function paint(ctx,frame,{x,y,scale,ratio,square,originX}) {
+      if (!active || !guides || phases() || locked()) {camera=null; return;}
+      const unit = scale/ratio, {W,H} = field();
+      function project({x:a,y:b}) {
+        a = a+.5-originX; b+=.5;
+        return point(x/ratio+unit*(square?(a+b)*Math.SQRT1_2:a), y/ratio+unit*(square?(b-a)*Math.SQRT1_2:b));
+      }
+      function unproject(p) {
+        const a=(p.x-x/ratio)/unit, b=(p.y-y/ratio)/unit;
+        return point((square?(a-b)*Math.SQRT1_2:a)+originX-.5,(square?(a+b)*Math.SQRT1_2:b)-.5);
+      }
+      camera={unit,project,unproject,ratio};
+      handles=[];
+      ctx.save();
+      ctx.setTransform(ratio,0,0,ratio,0,0);
+      ctx.lineJoin="round"; ctx.lineCap="round";
+      ctx.font="bold 12px system-ui"; ctx.textBaseline="middle"; ctx.textAlign="center";
+      function line(points,color,dash=[],width=1.5) {
+        ctx.beginPath(); ctx.setLineDash(dash);
+        points.map(project).forEach((v,i)=>i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y));
+        ctx.strokeStyle="#031019ba";ctx.lineWidth=width+2;ctx.stroke();
+        ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();ctx.setLineDash([]);
+      }
+      const labels=[];
+      function label(at,text,color,dx,dy) {
+        const pos=project(at), w=ctx.measureText(text).width+12;
+        const left=clamp(pos.x+dx,w/2+2,canvas.width/ratio-w/2-2);
+        let top=clamp(pos.y+dy,12,canvas.height/ratio-12);
+        for (let i=0;i<6 && labels.some(box=>Math.abs(top-box.top)<21 && Math.abs(left-box.left)<(w+box.w)/2+2);i++) {
+          top+=dy>0 ? 22 : -22;
+        }
+        labels.push({left,top,w});
+        ctx.fillStyle="#09121df0";ctx.fillRect(left-w/2,top-10,w,20);
+        ctx.fillStyle=color;ctx.fillText(text,left,top);
+      }
+      function dot(at,kind,color,r=5,diamond=false) {
+        const v=project(at);
+        ctx.beginPath();
+        if (diamond) {
+          ctx.moveTo(v.x,v.y-r);ctx.lineTo(v.x+r,v.y);ctx.lineTo(v.x,v.y+r);ctx.lineTo(v.x-r,v.y);ctx.closePath();
+        } else ctx.arc(v.x,v.y,r,0,Math.PI*2);
+        ctx.strokeStyle=color;ctx.lineWidth=2;ctx.fillStyle="#0a1420";ctx.fill();ctx.stroke();
+        if (kind) handles.push({...v,kind});
+      }
+      function outline(p,c,color,dash) {
+        const a=anchors(p,c);line([...a.slice(0,cornersOf[p.cut].length),a[0]],color,dash);
+        return a;
+      }
+      const border=[point(-.5,-.5),point(W-.5,-.5),point(W-.5,H-.5),point(-.5,H-.5)];
+      line([...border,border[0]],"#8394a8",[3,5],1);
+      const p=current(), a=anchors(p);
+      const pivot=point(p.ox,p.oy);
+      const heading=Math.atan2(p.dy,p.dx);
+      const dir=point(Math.cos(heading),Math.sin(heading));
+      const ray=(d,k=0)=>point(p.ox+dir.x*d-dir.y*k,p.oy+dir.y*d+dir.x*k);
+      if (axes) {
+        const reach=Math.hypot(W,H);
+        line([ray(-reach),ray(reach)],gold,[7,5],1);
+        line([ray(0,-reach),ray(0,reach)],gold,[3,5],1);
+        const arm=Math.max(34,Math.min(82,unit*Math.min(W,H)/4))/unit;
+        for (const sign of [-1,1]) dot(ray(0,sign*arm),"turn"+sign,gold,5,true);
+        dot(pivot,"pivot",gold,7);
+        label(pivot,"⊥ "+p.ox+" · "+p.oy,gold,0,21);
+      }
+      for (const [i,q] of items.entries()) {
+        const selected=i===index, color=selected?cyan:white;
+        const marks=outline(q,q,color,selected?[]:[5,4]);
+        if (frame>1 && !drag) for (const pos of positions(q,frame-1)) {
+          if (pos.x!==q.x || pos.y!==q.y) outline(q,pos,pink,[3,3]);
+        }
+        if (!selected) {
+          line([q,end(q)],"#c0b3d0",[3,5]);
+          dot(q,null,white,3);
+        }
+        const e=extent(q);
+        label(point(q.x,q.y-e.t),"№"+(i+1)+"  "+(e.l+e.r+1)+" × "+(e.t+e.b+1),color,0,-18);
+      }
+      const indices=cornersOf[p.cut];
+      indices.forEach((k,i)=>dot(a[i],"size"+k,cyan,5,true));
+      for (let i=indices.length;i<2*indices.length;i++) dot(a[i],null,cyan,3);
+      if (p.cut!=="full") dot(a.at(-1),"move",cyan,4);
+      dot(p,"move",cyan,4);
+      const target=end(p);
+      if (symmetric(p)) line([point(p.x-p.dx,p.y-p.dy),p],pink,[4,4]);
+      if (joint(p)) {
+        line([point(p.x-p.dy,p.y+p.dx),point(p.x+p.dy,p.y-p.dx)],pink,[4,4]);
+        if (p.mode.startsWith("spiral")) {
+          const box=[[1,1],[1,-1],[-1,-1],[-1,1],[1,1]];
+          line(box.map(([a,b])=>point(p.x+a*p.dx-b*p.dy,p.y+a*p.dy+b*p.dx)),pink,[2,5],1);
+        }
+      }
+      line([p,target],pink,[],2);
+      if (length(p)) {
+        const u=10/unit;
+        line([point(target.x-u*(dir.x-dir.y*.55),target.y-u*(dir.y+dir.x*.55)),target,
+          point(target.x-u*(dir.x+dir.y*.55),target.y-u*(dir.y-dir.x*.55))],pink,[],2);
+      }
+      const projected=project(target);
+      const crowded=handles.some(h=>Math.hypot(h.x-projected.x,h.y-projected.y)<14);
+      const grip=crowded ? point(target.x+20/unit,target.y-18/unit):target;
+      if (grip!==target) line([target,grip],pink,[2,3]);
+      dot(grip,"end",pink,6);
+      label(grip,"Δ "+p.dx+" · "+p.dy,pink,0,-20);
+      if (snap) dot(snap,null,"#b4ff74",9,true);
+      ctx.restore();
+    }
+    function pointer(e) {
+      const rect=canvas.getBoundingClientRect();
+      return point((e.clientX-rect.left)*canvas.width/rect.width/camera.ratio,
+        (e.clientY-rect.top)*canvas.height/rect.height/camera.ratio);
+    }
+    function hit(v,touch) {
+      const distance=h=>Math.hypot(h.x-v.x,h.y-v.y);
+      const near=handles.filter(h=>distance(h)<(touch?18:11)).sort((a,b)=>distance(a)-distance(b));
+      if (near.length) return {kind:near[0].kind,index};
+      const q=camera.unproject(v);
+      const order=[index,...items.map((_,i)=>i).reverse().filter(i=>i!==index)];
+      for (const i of order) {
+        const p=items[i], span=radius(p), bounds=extent(p);
+        const pad=6/camera.unit;
+        if (q.x<p.x-bounds.l-pad || q.x>p.x+bounds.r+pad || q.y<p.y-bounds.t-pad || q.y>p.y+bounds.b+pad) continue;
+        if (Math.abs(p.x-q.x)+Math.abs(p.y-q.y)<=span+6/camera.unit) return {kind:"move",index:i};
+      }
+    }
+    function nearest(points,excludeSelf,free) {
+      if (free || !magnet) return;
+      const {W,H,val}=field(), threshold=Math.min(9/camera.unit,Math.max(1,radius(drag.original)/3));
+      const targets=[{x:(W-1)/2,y:(H-1)/2,label:"Центр поля"}],edges=[];
+      for (const x of [0,(W-1)/2,W-1]) for (const y of [0,(H-1)/2,H-1])
+        targets.push({x,y,label:"Граница поля"});
+      for (const [i,p] of items.entries()) {
+        if (i===index && excludeSelf) continue;
+        const shape=i===index?drag.original:p;
+        const corners=anchors(shape), n=cornersOf[shape.cut].length;
+        for(let j=0;j<n;j++) edges.push([corners[j],corners[(j+1)%n],i+1]);
+        corners.forEach((v,j)=>targets.push({...v,label:(j<n?"Вершина":j<2*n?"Середина грани":"Центр")+" №"+(i+1)}));
+        targets.push({...end(shape),label:"Конец хода №"+(i+1)});
+      }
+      if (axes && drag.kind!=="pivot") targets.push({x:current().ox,y:current().oy,label:"Центр осей"});
+      let best;
+      function offer(v,t,rank) {
+        const dx=t.x-v.x, dy=t.y-v.y, d=Math.hypot(dx,dy);
+        if (d>threshold || (best && (rank>best.rank || (rank===best.rank && d>=best.d)))) return;
+        best={...t,dx,dy,rank,d};
+      }
+      for (const v of points) {
+        for (const t of targets) offer(v,t,0);
+        for (const x of [0,W-1]) offer(v,{x,y:v.y,label:"Край поля"},1);
+        for (const y of [0,H-1]) offer(v,{x:v.x,y,label:"Край поля"},1);
+        for(const [a,b,n] of edges) {
+          const x=b.x-a.x, y=b.y-a.y;
+          if (!x && !y) continue;
+          const t=clamp(((v.x-a.x)*x+(v.y-a.y)*y)/(x*x+y*y),0,1);
+          offer(v,{x:a.x+x*t,y:a.y+y*t,label:"Грань №"+n},1);
+        }
+        const reach=Math.min(3,Math.ceil(threshold));
+        for (let y=Math.max(0,integer(v.y)-reach);y<=Math.min(H-1,integer(v.y)+reach);y++)
+          for (let x=Math.max(0,integer(v.x)-reach);x<=Math.min(W-1,integer(v.x)+reach);x++)
+            if (val[y*W+x]>=0) offer(v,{x,y,label:"Бит "+val[y*W+x]+" · "+x+" × "+y},2);
+      }
+      return best;
+    }
+    const consume=e=>{e.preventDefault();e.stopImmediatePropagation();};
+    canvas.addEventListener("pointerdown",e=>{
+      if (!active || !guides || !camera || locked() || drag || e.button!==0) return;
+      const v=pointer(e), pick=hit(v,e.pointerType==="touch");
+      if (!pick) return;
+      consume(e); stop();
+      index=pick.index;
+      canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);
+      drag={id:e.pointerId,kind:pick.kind,start:camera.unproject(v),original:{...current()},before:snapshot()};
+      sync();refresh();
+    },true);
+    canvas.addEventListener("pointermove",e=>{
+      if (!active || !guides || !camera) return;
+      const v=pointer(e);
+      if (!drag) {
+        canvas.style.cursor=hit(v,false)?"grab":"";
+        return;
+      }
+      if (e.pointerId!==drag.id) return;
+      consume(e);
+      const q=camera.unproject(v), {kind,start,original:o}=drag;
+      if (Math.hypot(q.x-start.x,q.y-start.y)*camera.unit<2 && !drag.moved) return;
+      drag.moved=true;
+      const p={...o}, dx=q.x-start.x, dy=q.y-start.y, free=e.altKey;
+      snap=null;
+      if (kind==="move") {
+        p.x+=dx;p.y+=dy;
+        snap=nearest(anchors(p),true,free);
+        p.x+=snap?.dx||0;p.y+=snap?.dy||0;
+      } else if (kind==="pivot") {
+        const center=point(o.ox+dx,o.oy+dy);
+        snap=nearest([center],false,free);
+        p.ox=snap?.x??center.x;p.oy=snap?.y??center.y;
+      } else if (kind.startsWith("size")) {
+        const i=Number(kind.slice(4)), a=anchors(o)[cornersOf[o.cut].indexOf(i)];
+        const vertex=point(a.x+dx,a.y+dy);
+        snap=nearest([vertex],true,free);
+        const target=snap||vertex;
+        p.h=i%2 ? 2*Math.round(Math.abs(target.x-o.x))+1 : Math.round(2*Math.abs(target.y-o.y))+1;
+      } else {
+        if (kind==="end") {
+          snap=nearest([q],true,free);
+          p.dx=(snap||q).x-p.x;p.dy=(snap||q).y-p.y;
+        } else {
+          const sign=Number(kind.slice(4));
+          const angle=Math.atan2(q.y-p.oy,q.x-p.ox)-sign*Math.PI/2;
+          const size=Math.hypot(o.dx,o.dy)||Math.max(2,radius(o));
+          p.dx=size*Math.cos(angle);p.dy=size*Math.sin(angle);
+        }
+        if (e.shiftKey || (!snap && magnet && !free)) {
+          const a=Math.atan2(p.dy,p.dx), b=Math.round(a*4/Math.PI)*Math.PI/4;
+          const d=Math.hypot(p.dx,p.dy);
+          if (Math.abs(a-b)<.075 || e.shiftKey) {p.dx=d*Math.cos(b);p.dy=d*Math.sin(b);}
+        }
+      }
+      items[index]=normalize(p,field());
+      sync();refresh();
+    },true);
+    function finish(e) {
+      if (!drag || drag.id!==e.pointerId) return;
+      const {before}=drag;
+      drag=snap=null;
+      if (e.type==="pointercancel") read(before);
+      changed(before);
+    }
+    for (const type of ["pointerup","pointercancel","lostpointercapture"]) canvas.addEventListener(type,finish,true);
+    const grip=panel.querySelector(".rb-grip");
+    let grab;
+    grip.addEventListener("pointerdown",e=>{
+      const rect=panel.getBoundingClientRect();
+      grab={x:e.clientX-rect.left,y:e.clientY-rect.top};
+      grip.setPointerCapture(e.pointerId);
+    });
+    grip.addEventListener("pointermove",e=>{
+      if (!grab) return;
+      panel.style.left=clamp(e.clientX-grab.x,0,innerWidth-panel.offsetWidth)+"px";
+      panel.style.top=clamp(e.clientY-grab.y,0,innerHeight-panel.offsetHeight)+"px";
+      panel.style.transform="none";
+    });
+    grip.addEventListener("lostpointercapture",()=>grab=null);
+    window.addEventListener("resize",()=>{
+      if (!panel.style.left) return;
+      panel.style.left=panel.style.top=panel.style.transform="";
+    });
+    const render=makeRenderer();
+    return {restore,fit,capture,sync,paint,pickRoute,cut,get side(){return current()?.cut;},clearCamera(){camera=null;canvas.style.cursor="";},
+      get active(){return active;}, get count(){return items.length;},
+      key:()=>JSON.stringify(items),phase:at=>items.map(p=>at%period(p)).join("/"),
+      advance:(...args)=>render(field(),items,...args)};
+  }
+  const api={mount,normalize,positions,period,anchors,makeRenderer};
+  if (typeof module !== "undefined" && module.exports) module.exports=api;
+  else window.MayatnikRhombBuilder=api;
+})();

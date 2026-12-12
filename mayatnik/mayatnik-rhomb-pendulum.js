@@ -573,6 +573,79 @@
   let liveRecorder;
   let liveInsetEnabled = false, liveInsetArea = null, liveCropSelected = 1;
   let field, depth, frame, column, branches, routeWrap;
+  let builder, beforeBuilder, builderCamera;
+  function toggleBuilderPhases() {
+    if (!multiplePhaseView()) {
+      builderCamera = {scale:view.scale,x:view.x,y:view.y,top:window.scrollY};
+      reducedZoomButton.click();
+      return;
+    }
+    scrollToHalfPhases = false;
+    setFieldZoomMode("plain");
+    samplePhaseFactor = 0;
+    if (builderCamera) {
+      const {x,y,scale,top} = builderCamera;
+      Object.assign(view,{x,y,scale});
+      window.scrollTo({top,behavior:"instant"});
+    } else {
+      fit();
+      fieldStage.scrollIntoView({block:"start"});
+    }
+    syncEdgeButtons();
+    save();
+    redraw();
+  }
+  function switchBuilderScene(enter,mode) {
+    const key = storageKey + "_before_builder";
+    if (enter === null) {
+      beforeBuilder = captureShareScene();
+      try { sessionStorage.setItem(key,JSON.stringify(beforeBuilder)); } catch {}
+      return;
+    }
+    builderCamera = null;
+    if (enter) {
+      if (mode==="xor" || mode==="xnor") options.buildMode=mode;
+      selectedAssembly = "";
+      options.fractalUpper = options.fractalLower = options.triangleOnly = options.cornerPhases = false;
+      options.fractalDownMode = "off";
+      showRhombCopies = false;
+      if (options.vertexRoute === "baseUp") setVertexRoute("ordinary");
+      view.gifCrop = {...view.gifCrop,enabled:false,format:""};
+      samplePhaseFactor = 0;
+      setFieldZoomMode("plain");
+      reset();
+      const bounds = projectedBounds();
+      const room = Math.min((innerWidth-90)/(bounds.right-bounds.left), Math.max(100,innerHeight-260)/(bounds.bottom-bounds.top)) * (devicePixelRatio||1);
+      fit(room>=1 ? Math.floor(room) : 1/Math.ceil(1/Math.max(.001,room)));
+      if (!zen) fieldStage.scrollIntoView({block:"start"});
+    } else {
+      let prior = beforeBuilder;
+      if (!prior) try { prior = JSON.parse(sessionStorage.getItem(key)); } catch {}
+      beforeBuilder = null;
+      if (prior) {
+        const scene = validateSharedScene(prior);
+        restore(scene.settings);
+        reset(scene);
+      } else reset();
+    }
+    save();
+    redraw();
+  }
+
+  function rebuildBuilder() {
+    stop();
+    field.val.fill(-1);
+    checkpoints.clear();
+    previousFrameBits = frameDifference = differenceAnchor = patternMarks = null;
+    sequenceSearch?.resetErasures();
+    initializeRun();
+    configureCycle();
+    advanceFrame();
+    syncEdgeButtons();
+    syncTransport();
+    announcePosition();
+    redraw();
+  }
   let showFrameDifference = false, previousFrameBits, frameDifference, screenDifference, differenceAnchor = null;
   let fieldWave, waveExporter, wavePaintSource, wavePaintPass, activeWaveBlock, replayApexAfterWave = false;
   const waveUnfoldPicker = byId("romb-wave-unfold-picker");
@@ -855,6 +928,7 @@
 
   function restore(saved) {
     if (!saved) return;
+    builder?.restore(saved.rhombBuilder);
     options.bounceAtContact = saved.bounceAtContact === true;
     options.bounceInsideAtContact = saved.bounceInsideAtContact === true;
     if (hubScene) saved = {...hubVisualDefaults, ...saved};
@@ -1166,6 +1240,7 @@
   function currentSettings() {
     const heightChoice = heightFactor?.value || width.value;
     return {
+      ...(builder?.active ? {rhombBuilder:builder.capture()} : {}),
       rows: Number(size.value), factor: ["unlimited", "fraction"].includes(width.value) ? width.value : Number(width.value),
       step: stepCount(), speed: Number(speed.value),
       verticalMotion: verticalMotion.value, halves: {x: halves.x?.value, y: halves.y?.value},
@@ -1460,7 +1535,7 @@
   }
 
   function canAdvanceFrames() {
-    return selectedAssembly === "four" || fractalActive() || isHorizontal() || isVertical() || usesVertexRoute();
+    return builder?.active || selectedAssembly === "four" || fractalActive() || isHorizontal() || isVertical() || usesVertexRoute();
   }
 
   function isJoint() {
@@ -1527,7 +1602,7 @@
     const adjustment = presetWidthSubtractsOne(width.value, widthSubtractOne);
     const changedWidth = adjustment !== presetWidthSubtractsOne(width.value);
     const widthKey = changedWidth ? widthPresetLabel(width.value) : width.value;
-    return [size.value, widthKey, width.value === "fraction" ? fractionLabel("x") : "",
+    return [...(builder?.active ? ["builder",builder.key()] : []),size.value, widthKey, width.value === "fraction" ? fractionLabel("x") : "",
       heightFactor?.value, heightFactor?.value === "fraction" ? fractionLabel("y") : "",
       horizontalMode(), verticalMotion.value,
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges,
@@ -1665,6 +1740,7 @@
       patternPainter = null;
     }
     depth = rows / 2;
+    builder?.fit();
     routeChanges = shared?.routes[0] ?? new Map([[0, options.wrap]]);
     verticalRouteChanges = shared?.routes[1] ?? new Map([[0, options.wrapY]]);
     reversalChanges = shared?.routes[2] ?? new Map([[0, options.reverseAtContact]]);
@@ -2012,7 +2088,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
+    if (builder?.active || sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
         options.reflectedLowerInverse || options.middleRowMode !== "single" || alternatesDirection() || usesVertexRoute() ||
         [...bounceChanges.values()].some(Boolean) || [...insideBounceChanges.values()].some(Boolean) ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
@@ -2075,6 +2151,7 @@
   }
 
   function syncEdgeButtons() {
+    builder?.sync();
     syncRhombCopyButton();
     syncPhaseOrder();
     if (mainTab) {
@@ -2322,10 +2399,10 @@
       if (fractalLevelInput.valueAsNumber !== fractalLevel()) fractalLevelInput.value = fractalLevel();
     }
     triangleButton.disabled = fractalActive();
-    triangleButton.setAttribute("aria-pressed", String(options.triangleOnly && triangleSide() === "both"));
+    triangleButton.setAttribute("aria-pressed", String(builder?.active ? builder.side==="top" : options.triangleOnly && triangleSide() === "both"));
     for (const button of triangleSideButtons) {
       button.disabled = fractalActive();
-      button.setAttribute("aria-pressed", String(triangleSide() === button.dataset.rombTriangleSide));
+      button.setAttribute("aria-pressed", String((builder?.active ? builder.side : triangleSide()) === button.dataset.rombTriangleSide));
     }
     reflectedLowerButton.disabled = fractalActive() || options.triangleOnly;
     reflectedLowerButton.setAttribute("aria-pressed", String(!options.lowerPairXor && !options.reflectedLowerInverse));
@@ -3013,7 +3090,28 @@
     return wave.map(source => ({...source, cells: offset(source.cells), front: offset(source.front)}));
   }
 
+  function advanceBuilder() {
+    invalidateContourRegions();
+    const corner = vertexCorner(options.vertexRoute,false,frame);
+    const corners = new Set([alternatesDirection() && frame%2 ? 3 : corner]);
+    if (options.vertexRoute === "opposing") corners.add(vertexCorner("ccw",false,frame));
+    const shift = usesVertexRoute() && options.vertexAntistep && frame ? (frame%2 ? 1 : -1) : 0;
+    const offsets = usesVertexSides() ? [shift-1,shift+1] : [shift];
+    const pass = builder.advance(frame,options.buildMode,(tile,d,from)=>{
+      const singleMiddleRow = tile.H%2 === 1;
+      const settings = {...options,triangleOnly:false,singleMiddleRow,lowerLeftTurn:false,
+        middleRowMode:singleMiddleRow ? (options.middleRowMode==="solid" ? "solid" : "single") : "duplicate"};
+      const draw = from===3 ? drawUpwardPass : drawPass;
+      draw(tile,d,d,d,options.buildMode,0,0,settings,from);
+    },corners,offsets,initialApexSeeds);
+    column = pass.column;
+    firstPaintedRow = Math.min(firstPaintedRow,pass.first);
+    endPaintedRow = Math.max(endPaintedRow,pass.last);
+    frame++;
+  }
+
   function advanceBits() {
+    if (builder?.active) return advanceBuilder();
     if (selectedAssembly === "four") {
       fourPendulums.advance(field, frame, (pass, extent) => {
         drawPass(pass, extent, extent, extent, options.buildMode, 0, 0, {singleMiddleRow: true, lowerPairXor: true});
@@ -3937,7 +4035,7 @@
       return {left: Math.min(host.left, pair.left), right: Math.max(host.right, pair.right),
         top: Math.min(host.top, pair.top), bottom: Math.max(host.bottom, pair.bottom)};
     }
-    if (fractalActive() || !pageField() || view.gifCrop.enabled || narrowVertical()) return fullFieldBounds();
+    if (builder?.active || fractalActive() || !pageField() || view.gifCrop.enabled || narrowVertical()) return fullFieldBounds();
     const {start, end} = fieldColumns();
     const origin = fieldRowOrigin();
     if (endPaintedRow > firstPaintedRow) {
@@ -5246,7 +5344,7 @@
   function paintSquareBits(x, y, scale, w, h, bounds, output, paint) {
     const screenSample = plainScreenSample(scale), sampleX = screenSample?.x ?? .5, sampleY = screenSample?.y ?? .5;
     const {marks, emptyLayers, difference} = paint;
-    const emptyMatches = !renderingPhaseSource && activeWaveBlock && sequenceSearch?.emptyMarks(field, paintFrame());
+    const emptyMatches = !renderingPhaseSource && activeWaveBlock ? sequenceSearch?.emptyMarks(field, paintFrame()) : null;
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const displayWidth = end - start;
@@ -6567,6 +6665,7 @@
     screenHoleFocus = options.colorHoleCounts ? holeColorFocus : null;
     try {
       loupeViewport = null;
+      if (builder?.active) builder.clearCamera();
       fieldTurn?.begin();
       paintScene();
       fieldTurn?.finish();
@@ -7347,7 +7446,7 @@
     // Each tile is already symmetric left to right, so only the vertical flip changes its samples.
     const reverseRows = transform && transform.mirrored !== transform.turned;
     const rows = rhombRows(), {W, H, val} = field;
-    const emptyMatches = !renderingPhaseSource && activeWaveBlock && sequenceSearch?.emptyMarks(field, paintFrame());
+    const emptyMatches = !renderingPhaseSource && activeWaveBlock ? sequenceSearch?.emptyMarks(field, paintFrame()) : null;
     const {origin} = paint;
     const sideInks = (renderingPhaseSource ? null : sideBitPalettes[side < 0 ? 0 : 1])?.map(tone => {
       const [red, green, blue] = window.MayatnikFillPalette.rgb(tone);
@@ -8209,7 +8308,7 @@
   }
 
   function fieldFramesVisible() {
-    return selectedAssembly === "four" ? showFourFrames : showVertexOutline;
+    return !builder?.active && (selectedAssembly === "four" ? showFourFrames : showVertexOutline);
   }
 
   function waveUnfoldScreenBox(item, part, camera) {
@@ -8481,7 +8580,7 @@
       positionTransport(raster, scale, rect, w, h, wholeStudy || cycling);
       if (fieldActions) {
         const hasMainField = mainTab && !wave && !compare && !assembly && !isolated && !four && !wholeStudy && !rhombLayout && !cycling;
-        const showActions = hasMainField && !zen && !view.gifCrop.enabled;
+        const showActions = hasMainField && !builder?.active && !zen && !view.gifCrop.enabled;
         const printedField = wave ? bounds : fullFieldBounds();
         const screen = hasMainField ? fieldScreenRect(rect, x, y, w, h, scale, printedField) : null;
         positionFieldAxes(rect, screen, x, y, w, h, scale, printedField);
@@ -8629,7 +8728,7 @@
         paintCenterSourceOutline(raster, scale, ratio, centerSource);
       }
       paintGifCrop(context, canvas, view, x, y, scale, ratio);
-      if (compare || wholeStudy || (options.cornerPhases && options.cornerRhombs)) clearVertexFlash();
+      if (builder?.active || compare || wholeStudy || (options.cornerPhases && options.cornerRhombs)) clearVertexFlash();
       else paintVertexFlash({x, y, scale, width:w, height:h}, rect);
       if (assembly === "sides" && !compare) paintSideAssemblies(ratio, scale, x, y, marks);
       paintOverview(overviewFrame, marks, styles);
@@ -8639,6 +8738,9 @@
       else if (!zen && !hubScene && !variantPane) paintCombined();
 
       updateLabels(scale, compare ? selectedScale : null, fillOnly);
+      if (builder?.active && !wholeStudy && !rhombLayout && !view.gifCrop.enabled) {
+        builder.paint(context,frame,{x:raster.x,y:raster.y,scale,ratio,square:options.square,originX:fieldColumns().origin});
+      }
     } finally {
       renderingPhaseSource = previousSource;
       paintScene.plainSample = previousSample;
@@ -10565,7 +10667,7 @@
   function paintFlatBits(x, y, scale, w, h, output, samples, area, paint) {
     const screenSample = plainScreenSample(scale), sampleX = screenSample?.x ?? .5, sampleY = screenSample?.y ?? .5;
     const {marks, emptyLayers, difference} = paint;
-    const emptyMatches = !renderingPhaseSource && activeWaveBlock && sequenceSearch?.emptyMarks(field, paintFrame());
+    const emptyMatches = !renderingPhaseSource && activeWaveBlock ? sequenceSearch?.emptyMarks(field, paintFrame()) : null;
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const left = Math.max(start, area?.left ?? start), right = Math.min(end, area?.right ?? end);
@@ -10804,6 +10906,7 @@
   }
 
   function positionText() {
+    if (builder?.active) return " · Конструктор · ромбов "+builder.count;
     if (selectedAssembly === "four") return " · четыре ромба";
     if (!frame) return "";
     if (fractalActive()) {
@@ -10831,6 +10934,7 @@
   }
 
   function contactText() {
+    if (builder?.active) return "";
     if (selectedAssembly === "four") return "";
     if (bounceActive()) {
       const mode = insideBounceActive() ? outerBounceActive() ? "отскок: обе стороны" : "внутренний отскок" : "отскок";
@@ -11881,7 +11985,7 @@
   }
 
   function knownGifCycle(wrap, reverse, bounce = currentBounce(), insideBounce = currentInsideBounce()) {
-    if (selectedAssembly === "four" || bounce || insideBounce) return null;
+    if (builder?.active || selectedAssembly === "four" || bounce || insideBounce) return null;
     // Reversing at contact turns both branches before either reaches a side.
     if (!fractalActive() && !options.triangleOnly && !options.singleMiddleRow && !options.lowerPairXor &&
         !options.reflectedLowerInverse && options.middleRowMode === "single" && !options.zeroBottomTip &&
@@ -11987,6 +12091,8 @@
   }
 
   function routePhase() {
+    if (builder?.active) return [builder.phase(frame),frame%vertexSequence(options.vertexRoute,false).length,
+      alternatesDirection() || options.vertexAntistep ? frame%2 : 0].join("|");
     if (selectedAssembly === "four") return fourPendulums.phase(field, frame);
     if (fractalActive()) {
       if (!frame) return -1;
@@ -12073,6 +12179,7 @@
   }
 
   function gifOpenFieldBounds(endFrame) {
+    if (builder?.active) return fullFieldBounds();
     if (rhombCopiesActive()) return rhombCopyBounds();
     const steps = Math.max(0, endFrame - 1);
     const mode = isVertical() ? verticalMotion.value : horizontalMode();
@@ -12509,7 +12616,7 @@
     }
     const code = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     if (code.length > shareCodeLimit) throw Error("История движения слишком велика для ссылки.");
-    const publicPage = scene.animatrix ? "romb-2.html" : "romb.html";
+    const publicPage = scene.animatrix || scene.settings.rhombBuilder ? "romb-2.html" : "romb.html";
     const base = !inline && ["http:", "https:"].includes(location.protocol)
       ? location.origin + location.pathname : "https://1001100.online/mayatnik/" + publicPage;
     return base + "#romb=" + code;
@@ -15213,6 +15320,15 @@
     });
   }
 
+  if (draftTwo && !hubScene && !hubFour && !inline && window.MayatnikRhombBuilder && byId("romb-builder")) {
+    builder = window.MayatnikRhombBuilder.mount({
+      root, board:fieldBoard, canvas, toggle:byId("romb-builder"), field:()=>field,
+      refresh:redraw, change:rebuildBuilder, save, stop, switchScene:switchBuilderScene,
+      phases:multiplePhaseView,togglePhases:toggleBuilderPhases,
+      buildMode:()=>options.buildMode, chooseMode:mode=>byId("romb-build-"+mode).click(),
+      locked:()=>Boolean(recording || liveRecorder?.active || fieldResize || libraryRestoring)
+    });
+  }
   const {zoomTo, zoomBy} = bindViewport(canvas, view, projectedBounds, fit);
   comparison?.addEventListener("keydown", event => {
     if (event.target.closest("input, select, textarea") || !["+", "=", "-", "−", "0", "1"].includes(event.key)) return;
@@ -15913,6 +16029,7 @@
     });
   }
   triangleButton.addEventListener("click", () => {
+    if (builder?.active) return builder.cut("top");
     if (options.vertexRoute === "cwRhomb") {
       setVertexRoute("cw");
       options.triangleOnly = true;
@@ -15927,6 +16044,7 @@
   for (const button of triangleSideButtons) {
     button.addEventListener("click", () => {
       const side = button.dataset.rombTriangleSide;
+      if (builder?.active) return builder.cut(side);
       if (options.vertexRoute === "cwRhomb") {
         setVertexRoute("cw");
         options.triangleSide = "both";
@@ -16492,6 +16610,9 @@
   }
   for (const select of [size, horizontalMotion, verticalMotion, jointRoute, halves.x, halves.y].filter(Boolean)) {
     select.addEventListener("change", () => {
+      if (builder?.active && (select===horizontalMotion || select===verticalMotion || select===jointRoute)) {
+        builder.pickRoute(select.value,select===horizontalMotion ? "x" : select===verticalMotion ? "y" : null);
+      }
       if (horizontalMotion?.value !== "off") rememberedModes.x = horizontalMode();
       if (verticalMotion.value !== "off") rememberedModes.y = verticalMotion.value;
       save();
@@ -18416,6 +18537,9 @@
   mountTogglePointerState();
   updateSpeed();
   reset(referenceFrame ? undefined : sharedScene);
+  if (mainTab && builder && !builder.active && !sharedScene && !referenceFrame && query.get("builder")==="1") {
+    byId("romb-builder").click();
+  }
   if (hasFrameLibrary) {
     frameLibrary = window.MayatnikRhombFrameLibrary.mount({
       saveButton: byId("romb-frame-library-save"), loadButton: byId("romb-frame-library-load"),
