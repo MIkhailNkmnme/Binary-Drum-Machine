@@ -1,4 +1,4 @@
-/* Ромб · области одинаковых битов и пустоты v0.014 */
+/* Ромб · области одинаковых битов и уровни треугольников v0.015 */
 (() => {
   'use strict';
   const palettes = {
@@ -389,74 +389,66 @@
     return {update, clear};
   }
 
-  // Low six bits are a palette index. Keep the previous plane immutable for
-  // rewind. The two flags distinguish a bit from a gap and mark the next wave.
-  const occupied = 128, fresh = 64, colour = 63;
-  function advanceVoidPaint({W,H,val}, previous, mode) {
-    const shades = new Uint8Array(val.length);
-    let needsColour = false;
-    for (let i=0; i<val.length; i++) {
-      if (val[i]<0) continue;
-      const old = previous[i];
-      if (!(old & colour)) { needsColour = true; continue; }
-      shades[i] = occupied | (old & colour) | (old & occupied ? 0 : fresh);
-    }
-    // A direct hit keeps its own colour even when its bit flips. Propagate one
-    // step per frame only to bits without an inherited colour (e.g. new space).
-    if (needsColour && mode!=="bit") {
-      const move = ({c,r},dx,dy) => {
-        c+=dx; r+=dy;
-        return c>=0 && c<W && r>=0 && r<H ? {c,r} : null;
-      };
-      for (let i=0; i<val.length; i++) {
-        if (!(previous[i]&fresh) || val[i]<0) continue;
-        const bit = val[i], match = ({c,r}) => val[r*W+c]===bit;
-        window.MayatnikCellArea.select({
-          seed:{c:i%W,r:Math.floor(i/W)}, topology:"square", bit, move, match,
-          mode:mode==="patterns" ? "corners" : mode,
-          flood:({seed,neighbours})=>neighbours(seed,cell=>{
-            const j=cell.r*W+cell.c;
-            if (!shades[j] && match(cell)) shades[j]=occupied|fresh|(previous[i]&colour);
-          })
-        });
+  // The cone writes either every cell or every second cell. In both cases
+  // a side of a triangle moves one column per row. Trace the two sides from
+  // a solid base towards the tip, leaving the original ones untouched.
+  function triangleLevels({W,H,val}, buffer) {
+    const levels = buffer?.length===val.length ? buffer : new Uint8Array(val.length);
+    levels.fill(0);
+    const byApex = new Uint8Array(H);
+    function triangle(row,left,right,step,direction,paint) {
+      const depth = (right-left)/2-step+1;
+      const base = row-direction, tip = row+direction*depth;
+      if (depth<1 || !Number.isInteger(depth) || base<0 || base>=H || tip<0 || tip>=H) return false;
+      const middle=(left+right)/2;
+      if (val[tip*W+middle-step+1]!==1 || val[tip*W+middle+step-1]!==1) return false;
+      for (let x=left+1; x<right; x+=step) if (val[base*W+x]!==1) return false;
+      // The last interior cell is the coloured apex, just before the closing
+      // ones. Different base rows can lead to exactly the same apex height.
+      const apex = tip-direction;
+      for (let k=0; k<depth; k++) {
+        const line=(row+k*direction)*W, a=left+k, b=right-k;
+        if (val[line+a]!==1 || val[line+b]!==1) return false;
+        for (let x=a+step; x<=b-step; x+=step) if (val[line+x]!==0) return false;
       }
+      if (!paint) byApex[apex]=1;
+      else for (let k=0; k<depth; k++) {
+        const line=(row+k*direction)*W;
+        levels.fill(byApex[apex],line+left+k+step,line+right-k-step+1);
+      }
+      return true;
     }
-    // Scanline flood fill of strictly empty cells. A diagonal touch across
-    // two occupied neighbours cannot reconnect the regions. Use runs instead
-    // of storing every cell of the large exterior region in a queue.
-    const stack = [];
-    for (let start=0; start<val.length; start++) {
-      if (val[start]>=0 || shades[start]) continue;
-      const c = start%W, r = Math.floor(start/W);
-      // Stable for a stationary region, independent of splits in earlier rows.
-      const shade = 1 + ((Math.imul(c,2654435761) ^ Math.imul(r,2246822519)) >>> 0) % 56;
-      stack.push(start);
-      while (stack.length) {
-        const seed=stack.pop();
-        if (shades[seed]) continue;
-        const begin=seed-seed%W, end=begin+W;
-        let left=seed, right=seed+1;
-        while (left>begin && val[left-1]<0 && !shades[left-1]) left--;
-        while (right<end && val[right]<0 && !shades[right]) right++;
-        shades.fill(shade,left,right);
-        for (let offset=-W; offset<=W; offset+=2*W) {
-          if (begin+offset<0 || begin+offset>=val.length) continue;
-          let inside=false;
-          for (let j=left+offset; j<right+offset; j++) {
-            const empty=val[j]<0 && !shades[j];
-            if (empty && !inside) stack.push(j);
-            inside=empty;
+    // Visit each pair of adjacent boundary ones once per sweep. Rank only
+    // occupied levels, so unrelated blank lines do not advance the palette.
+    function scan(paint) {
+      for (let row=1; row<H-1; row++) {
+        let left=-1, zero=false;
+        const line=row*W;
+        for (let x=0; x<W; x++) {
+          const bit=val[line+x];
+          if (bit===0) zero=true;
+          if (bit!==1) continue;
+          if (left>=0 && zero) {
+            const step=val[line+left+1]<0 && val[line+x-1]<0 ? 2 : 1;
+            if (!triangle(row,left,x,step,1,paint)) triangle(row,left,x,step,-1,paint);
           }
+          left=x; zero=false;
         }
       }
     }
-    return shades;
+    scan(false);
+    let colour=0;
+    for (let row=0; row<H; row++) {
+      if (byApex[row]) byApex[row]=colour++%palettes.rainbow.length+1;
+    }
+    if (colour) scan(true);
+    return levels;
   }
 
   const createHoles = () => emptyCellPainter(markHoles);
   const createSideGaps = () => emptyCellPainter(markSideGaps);
   window.MayatnikRhombAreaFill = {
     create, createHoles, createSideGaps, createHoleCounts, holeCountInks, holeCountPaletteSize, maxHoleColors, inks, palettes,
-    advanceVoidPaint, voidColour: value => value & colour
+    triangleLevels
   };
 })();

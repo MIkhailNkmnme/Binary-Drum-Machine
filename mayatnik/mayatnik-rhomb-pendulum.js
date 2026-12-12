@@ -331,7 +331,7 @@
   const adjacentFillColor = byId("romb-adjacent-fill-color");
   const apexPaintButton = byId("romb-apex-paint");
   const previousApexPaintButton = byId("romb-apex-paint-previous");
-  const voidPaintButton = byId("romb-void-paint");
+  const triangleLevelsButton = byId("romb-triangle-levels");
   const apexPaintColor = byId("romb-apex-paint-color");
   const defaultApexColor = "#ff0000";
   const secondApexPaintColor = byId("romb-apex-paint-color-second");
@@ -424,7 +424,7 @@
   const pairwiseLowerByDefault = !inline && !hubFour && !hubScene;
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false, bounceAtContact: false, bounceInsideAtContact: false,
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, colorHoleCounts: false, fillHoles: false, fillBetween: false, fillBetweenFour: false, fillBetweenVertical: true, fillBetweenHorizontal: true, showFrameInfo: false,
-    patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, voidPaint: false,
+    patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, triangleLevels: false,
     searchAxes: false, cornerPhases: false, cornerGrid: false, cornerGridMirrorBottom: false, cornerGridBottomFirst: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: true,
     lowerPairXor: pairwiseLowerByDefault, lowerLeftTurn: false, reflectedLowerInverse: false, middleRowMode: "single",
@@ -520,6 +520,8 @@
     {key:"fillBetweenHorizontal", button:byId("romb-fill-between-horizontal")}
   ];
   let areaFillThreshold = 16, areaFillPaletteKey, areaFillInks;
+  const triangleLevelCache = new WeakMap();
+  let trianglePalette;
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const view = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, locked: false, area: null}};
   const coinView = {x: 0, y: 0, scale: null, gifCrop: {enabled: false, locked: false, area: null}};
@@ -1099,7 +1101,7 @@
     options.cornerGridMirrorBottom = options.cornerGrid && !options.cornerRhombs && saved.cornerGridMirrorBottom === true;
     options.cornerGridBottomFirst = options.cornerGridMirrorBottom && saved.cornerGridBottomFirst === true;
     options.apexPaintPrevious = options.apexPaint && saved.apexPaintPrevious === true;
-    options.voidPaint = draftTwo && !hubScene && !hubFour && saved.voidPaint === true && !options.apexPaint;
+    options.triangleLevels = draftTwo && !hubScene && !hubFour && (saved.triangleLevels ?? saved.voidPaint) === true && !options.apexPaint;
     options.colorHoleCounts = saved.colorHoleCounts === true;
     showFrameDifference = mainTab && saved.showFrameDifference === true;
     previousFrameBits = frameDifference = null;
@@ -2141,7 +2143,7 @@
     rowLayout = null;
     holeCountPainter?.clear();
     apexWave = null;
-    field.voidColours = options.voidPaint ? new Uint8Array(field.val.length).fill(1) : null;
+    triangleLevelCache.delete(field);
     fieldAxisAOffset = 0;
     statisticsState = null;
     for (const {painter} of emptyFills) painter?.clear();
@@ -2275,7 +2277,7 @@
     }
     const {start, routePeriod, knownPeriod} = horizontalCycle(wrap, reverse);
     reportedCycle = {start, returned: start + knownPeriod};
-    if (options.buildMode === "and" || reverse || options.apexPaint || options.voidPaint) {
+    if (options.buildMode === "and" || reverse || options.apexPaint) {
       cycle = null;
       return;
     }
@@ -2430,8 +2432,8 @@
     adjacentFillButton.setAttribute("aria-pressed", String(options.adjacentFill));
     apexPaintButton?.setAttribute("aria-pressed", String(options.apexPaint && !options.apexPaintPrevious));
     previousApexPaintButton?.setAttribute("aria-pressed", String(options.apexPaint && options.apexPaintPrevious));
-    voidPaintButton?.setAttribute("aria-pressed", String(options.voidPaint));
-    patternArea.disabled = !options.patternColors && !options.adjacentFill && !options.apexPaint && !options.voidPaint && !options.searchAxes;
+    triangleLevelsButton?.setAttribute("aria-pressed", String(options.triangleLevels));
+    patternArea.disabled = !options.patternColors && !options.adjacentFill && !options.apexPaint && !options.searchAxes;
     edgeButtons.patternOnly.disabled = !options.patternColors;
     edgeButtons.patternTransitions.disabled = !options.patternColors;
     patternExcludeTopButton.disabled = !options.patternColors;
@@ -3200,9 +3202,6 @@
     try {
       advanceBits();
       if (options.apexPaint) advanceApexPaint();
-      if (options.voidPaint && field.voidColours) {
-        field.voidColours = window.MayatnikRhombAreaFill.advanceVoidPaint(field, field.voidColours, patternArea.value);
-      }
     } finally {
       initialApexSeeds = null;
     }
@@ -3535,7 +3534,7 @@
   }
 
   function updateCheckpointBudget() {
-    const bytes = field.val.length * (options.voidPaint ? 2 : 1) +
+    const bytes = field.val.length +
       (apexWave ?? []).reduce((bytes, wave) => bytes + (wave.cells.size + wave.front.size) * 32, 0);
     checkpointLimit = Math.min(12, Math.floor(96 * 1024 * 1024 / bytes));
     checkpointInterval = Math.max(16, Math.floor(field.W / (2 * Math.max(1, checkpointLimit))));
@@ -3580,10 +3579,6 @@
       throw error;
     }
     copyCenteredField(val, W, H, expanded);
-    if (field.voidColours) {
-      expanded.voidColours = new Uint8Array(expanded.val.length);
-      copyCenteredField(field.voidColours, W, H, {W:columns, H:rows, val:expanded.voidColours});
-    }
     const x = (columns - W) / 2, y = (rows - H) / 2;
     areaFillPainter?.inherit(field, expanded);
     field = expanded;
@@ -3644,7 +3639,7 @@
     if (field !== previous || options.apexPaint) updateCheckpointBudget();
     if (checkpointLimit && (adjacentLoop || frame % checkpointInterval === 0) && !checkpoints.has(frame)) {
       if (checkpoints.size === checkpointLimit) checkpoints.delete(checkpoints.keys().next().value);
-      checkpoints.set(frame, {...captureMotionState(), apexWave, voidColours:field.voidColours, bits: field.val.slice(), width: field.W, height: field.H});
+      checkpoints.set(frame, {...captureMotionState(), apexWave, bits: field.val.slice(), width: field.W, height: field.H});
     }
     observeCycle();
     if (previousBits) {
@@ -4047,14 +4042,7 @@
     fieldAxisAOffset = Number.isSafeInteger(checkpoint.fieldAxisAOffset) && Math.abs(checkpoint.fieldAxisAOffset) <= field.W
       ? checkpoint.fieldAxisAOffset : null;
     apexWave = options.apexPaint ? offsetApexWave(checkpoint.apexWave ?? null, checkpoint.width, x, y) : null;
-    if (options.voidPaint && checkpoint.voidColours) {
-      field.voidColours = checkpoint.voidColours;
-      if (x || y) {
-        field.voidColours = new Uint8Array(field.val.length);
-        copyCenteredField(checkpoint.voidColours,checkpoint.width,checkpoint.height,
-          {W:field.W,H:field.H,val:field.voidColours});
-      }
-    } else field.voidColours = null;
+    triangleLevelCache.delete(field);
     if (x || y) {
       field.val.fill(-1);
       copyCenteredField(checkpoint.bits, checkpoint.width, checkpoint.height, field);
@@ -4079,7 +4067,7 @@
   function rememberAdjacentFrame() {
     if (!checkpointLimit || checkpoints.has(frame)) return;
     if (checkpoints.size >= checkpointLimit) checkpoints.delete(checkpoints.keys().next().value);
-    checkpoints.set(frame, {...captureMotionState(), apexWave, voidColours:field.voidColours, bits: field.val.slice(), width: field.W, height: field.H});
+    checkpoints.set(frame, {...captureMotionState(), apexWave, bits: field.val.slice(), width: field.W, height: field.H});
   }
 
   function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false, preserveWave = false) {
@@ -5152,6 +5140,20 @@
     return areaFillInks;
   }
 
+  function triangleLevelInk() {
+    const painter = window.MayatnikRhombAreaFill;
+    const at = paintFrame(), lap = cycle?.lap ?? 0;
+    let cache = triangleLevelCache.get(field);
+    if (!cache || cache.at !== at || cache.lap !== lap || cache.bits !== field.val) {
+      const levels = painter.triangleLevels(field, cache?.levels);
+      cache = {at,lap,bits:field.val,levels};
+      triangleLevelCache.set(field,cache);
+    }
+    trianglePalette ??= painter.inks("rainbow");
+    const {levels} = cache;
+    return cell => trianglePalette[levels[cell]-1] || 0;
+  }
+
   function largeAreaInk() {
     const painter = field.phaseRaster ? phasePaintTools.area : activeWaveBlock ? activeWaveBlock.areaPainter ??= waveAreaFillPainter : areaFillPainter;
     if (!options.largeAreaFill || !painter) return null;
@@ -5233,11 +5235,11 @@
   }
 
   function paintEmptyFill(output, priority, index, row, displayed, layers, palette = colorWords) {
-    if (options.voidPaint && field.voidColours && !renderingPhaseSource) {
-      const col = sourceColumn(displayed + fieldColumns().origin,field.W);
-      const id = window.MayatnikRhombAreaFill.voidColour(field.voidColours[row*field.W+col]);
-      if (id) {
-        putPaintPixel(output, priority, index, screenInk(areaFillInks[(id-1)%areaFillInks.length],true), 0);
+    if (layers?.levelInk && !renderingPhaseSource) {
+      const col = sourceColumn(displayed + layers.origin, field.W);
+      const ink = layers.levelInk(row*field.W+col);
+      if (ink) {
+        putPaintPixel(output, priority, index, screenInk(ink,true), 0);
         return;
       }
     }
@@ -5288,7 +5290,7 @@
     putPaintPixel(output, priority, index, sequenceInks[sequenceSearch.selected(cell, field) ? 2 : 0], 0);
   }
 
-  function paintCell(output, priority, index, row, displayed, col, bit, color, {holeInk, fillInk, fillOnly, areaInk, holeFocusMask}, live = true) {
+  function paintCell(output, priority, index, row, displayed, col, bit, color, {holeInk, fillInk, fillOnly, areaInk, levelInk, holeFocusMask}, live = true) {
     // Visibility and coloring do not change the operands sampled by XR2/XNR2.
     if (paintBitTarget?.output === output) paintBitTarget.bits[index] = bit;
     if (renderingPhaseSource) {
@@ -5300,12 +5302,10 @@
       putPaintPixel(output, priority, index, sequenceInks[bit + (sequenceSearch.selected(cell, field) ? 2 : 0)], 0);
       return;
     }
-    if (live && options.voidPaint && field.voidColours) {
-      const id = window.MayatnikRhombAreaFill.voidColour(field.voidColours[cell]);
-      if (id) {
-        putPaintPixel(output, priority, index, screenInk(areaFillInks[(id-1)%areaFillInks.length],true), 0);
-        return;
-      }
+    const triangleInk = live && bit===0 && levelInk?.(cell);
+    if (triangleInk) {
+      putPaintPixel(output, priority, index, screenInk(triangleInk, true), 0);
+      return;
     }
     const apex = live && options.apexPaint && apexWave?.find(wave => wave.cells.has(cell));
     if (apex) {
@@ -5349,7 +5349,7 @@
   }
 
   function prepareCellPaint(marks, regionShade, includeEmptyLayers = true) {
-    if (options.voidPaint) areaPaletteInks();
+    const levelInk = options.triangleLevels ? triangleLevelInk() : null;
     const fillOnly = onlyContourCells();
     const fillInk = contourFillEnabled() && regionShade ? contourFillInk(regionShade, true) : null;
     const holeInk = regionHoleInk();
@@ -5370,7 +5370,13 @@
       });
       marks = {...marks, adjacent};
     }
-    return {marks, holeInk, fillInk, fillOnly, areaInk, emptyLayers:includeEmptyLayers ? emptyFillLayers() : null};
+    let emptyLayers = includeEmptyLayers ? emptyFillLayers() : null;
+    if (levelInk && includeEmptyLayers) {
+      emptyLayers ??= [];
+      emptyLayers.origin = fieldColumns().origin;
+      emptyLayers.levelInk = levelInk;
+    }
+    return {marks, holeInk, fillInk, fillOnly, areaInk, levelInk, emptyLayers};
   }
 
   // Display row 1 starts at the field origin, regardless of padding or camera position.
@@ -5959,7 +5965,7 @@
   }
 
   function sampleFieldColors(marks, difference) {
-    const paint = !difference && (marks || options.apexPaint || options.voidPaint || options.markRepeats || options.adjacentFill || options.largeAreaFill ||
+    const paint = !difference && (marks || options.apexPaint || options.triangleLevels || options.markRepeats || options.adjacentFill || options.largeAreaFill ||
         options.colorHoleCounts || showDiagonalFill || contourFillEnabled() || alternateRowColors || alternateFractalTiers)
       ? prepareAssemblyPaint(marks, false) : null;
     const palette = [screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)];
@@ -5994,7 +6000,7 @@
   };
 
   function paintEnabled() {
-    return options.patternColors || options.apexPaint || options.voidPaint || options.markRepeats ||
+    return options.patternColors || options.apexPaint || options.triangleLevels || options.markRepeats ||
       options.adjacentFill || options.largeAreaFill || options.colorHoleCounts || options.fillHoles ||
       options.fillBetween || options.fillBetweenFour || alternateRowColors;
   }
@@ -6040,7 +6046,6 @@
     const count = W * H;
     if (phaseBitBuffer.length < count) phaseBitBuffer = new Int8Array(count);
     const local = {W, H, val:phaseBitBuffer.subarray(0, count), phaseRaster:true};
-    if (options.voidPaint && source.voidColours) local.voidColours = new Uint8Array(count);
     const atFrame = paintFrame(), sourceWaves = apexWave;
     const key = [factor, offsetX, offsetY, W, H].join("/");
     if (options.largeAreaFill && phasePaintTools.area) {
@@ -6055,9 +6060,6 @@
       for (let col = 0, x = offsetX; col < W; col++, x += factor) {
         const bit = x < source.W && y < source.H ? source.val[y * source.W + x] : -1;
         local.val[row * W + col] = bit;
-        if (local.voidColours && x < source.W && y < source.H) {
-          local.voidColours[row * W + col] = source.voidColours[y * source.W + x];
-        }
         if (bit >= 0) { first = Math.min(first, row); end = row + 1; }
       }
     }
@@ -6611,10 +6613,10 @@
     const geometry = fitOverview(bounds, width, height);
     if (diamond) {
       // Inscribe the entire rectangular canvas, including its four corners.
-      // A saved grid position overrides the button anchor until Alt+Home.
+      // The left tip of the button SVG is at (1,22) in a 44 × 44 viewBox.
       const w = 2 * geometry.w + 6, h = 2 * geometry.h + 6;
-      const left = Math.round(clamp(button.left - w, 0, viewport.clientWidth - w));
-      const top = Math.round(clamp(button.top + (button.height - h) / 2, 0, viewport.clientHeight - h));
+      const left = clamp(button.left + button.width/44 - w, 0, viewport.clientWidth - w);
+      const top = clamp(button.top + (button.height - h) / 2, 0, viewport.clientHeight - h);
       for (const [name, value] of [["frame-width",w],["frame-height",h],["button-left",left],["button-top",top]]) {
         const key = "--map-" + name;
         if (overviewMap.style.getPropertyValue(key) !== value + "px") overviewMap.style.setProperty(key, value + "px");
@@ -6736,11 +6738,30 @@
       visibleRows: Math.min(innerHeight, rect.height) * h / (scale * rect.height)};
   }
 
+  function dockOverviewOutline(point, grid, rect) {
+    if (!overviewMap.hasAttribute("data-diamond") || !rect.width || !rect.height) return point;
+    const style = overviewMap.style;
+    const left = parseFloat(style.getPropertyValue("--map-button-left"));
+    const top = parseFloat(style.getPropertyValue("--map-button-top"));
+    const gap = left - point.left;
+    const near = gap >= -grid.cellHeight && gap <= grid.column &&
+      Math.abs(point.top - top) <= grid.row;
+    // Only expand the rim. The canvas and the saved grid cell keep their size.
+    // Leave the map free when it is dragged away from the button.
+    const room = Math.max(0,Math.min(top, document.documentElement.clientHeight-top-rect.height));
+    const reach = near ? Math.max(0,Math.min(gap,2*room*rect.width/rect.height)) : 0;
+    const rise = reach*rect.height/(2*rect.width);
+    if (style.getPropertyValue("--map-reach") !== reach+"px") style.setProperty("--map-reach",reach+"px");
+    if (style.getPropertyValue("--map-rise") !== rise+"px") style.setProperty("--map-rise",rise+"px");
+    return near ? {left:left-reach,top} : point;
+  }
+
   function mountOverviewNavigation() {
     if (!overviewWindow || !overviewMap) return;
     const grip = byId("romb-overview-grip");
     const moveHandle = draftTwo ? overviewMap : grip;
-    if (moveHandle && overviewContext) overviewPlacement = window.MayatnikRhombZenLayout?.mountFloating?.(fieldBoard, overviewMap, moveHandle, "romb-overview-position");
+    if (moveHandle && overviewContext) overviewPlacement = window.MayatnikRhombZenLayout?.mountFloating?.(
+      fieldBoard, overviewMap, moveHandle, "romb-overview-position", draftTwo && mainTab ? dockOverviewOutline : null);
     if (draftTwo) {
       overviewMap.tabIndex = 0;
       overviewMap.setAttribute("role", "group");
@@ -10867,7 +10888,7 @@
       "romb-size":true, "romb-width":isHorizontal() || usesVertexRoute(),
       "romb-height":isVertical() || usesVertexRoute(), "romb-route":isJoint(),
       "romb-horizontal-motion":isHorizontal(), "romb-vertical-motion":isVertical(),
-      "romb-pattern-area":!patternArea.disabled, "romb-area-fill-palette":options.largeAreaFill || options.voidPaint,
+      "romb-pattern-area":!patternArea.disabled, "romb-area-fill-palette":options.largeAreaFill,
       "romb-hole-count-palette":options.colorHoleCounts
     };
     const paintGaps = options.fillBetween || options.fillBetweenFour;
@@ -11126,7 +11147,7 @@
     if (!collect) statisticsState = {field, frame, lap, revision:statisticsPaintRevision, strobePhase, swapBitCounts, palette:colorKey};
     const {W, H, val} = field;
     const footprint = statisticsContourRows();
-    const paint = selectedAssembly !== "four" && (options.apexPaint || options.voidPaint || options.colorHoleCounts || options.markRepeats ||
+    const paint = selectedAssembly !== "four" && (options.apexPaint || options.triangleLevels || options.colorHoleCounts || options.markRepeats ||
       options.patternColors || options.adjacentFill || options.largeAreaFill || showDiagonalFill || contourFillEnabled() ||
       alternateRowColors || (fractalActive() && alternateFractalTiers) || sequenceSearch?.capture().enabled)
       ? prepareAssemblyPaint(marks, false) : null;
@@ -13457,7 +13478,7 @@
 
   function validateFrameSettings(settings) {
     // Validate old buffers against their saved geometry before replaying them.
-    if (settings) settings = {bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, voidPaint:false,
+    if (settings) settings = {bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, triangleLevels:false,
       lowerLeftTurn: false, reflectedLowerInverse: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerGridMirrorBottom:false, cornerGridBottomFirst:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, fillBetweenVertical:true, fillBetweenHorizontal:true, colorHoleCounts:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
@@ -13653,7 +13674,7 @@
     const savedCycle = metadata.cycle ? {...metadata.cycle, reference: metadata.cycle.reference
       ? {...metadata.cycle.reference, bits: reference} : null} : null;
     restore(scene.settings);
-    if (legacyFour || legacyMiddleRow || options.apexPaint || options.voidPaint) reset(scene);
+    if (legacyFour || legacyMiddleRow || options.apexPaint) reset(scene);
     else reset(scene, {
       preparedField: {W:metadata.width, H:metadata.height, val:bits},
       savedRun: {...metadata.motion, sliderMax:metadata.sliderMax, cycle:savedCycle}
@@ -17253,7 +17274,7 @@
     areaFillThreshold=settings.areaFillThreshold;areaFillMin.value=areaFillThreshold;
     areaFillPalette.value=settings.areaFillPalette;
     patternPainter=patternMarks=null;clearAreaFillHistory();colorKey=null;
-    if ((options.apexPaint || options.voidPaint) && previousArea !== patternArea.value) refreshApexPaint();
+    if (options.apexPaint && previousArea !== patternArea.value) refreshApexPaint();
     else if (fieldWave?.values && options.largeAreaFill) fieldWave.rebuild();
     syncBitColors();applyPatternSettings();
   }
@@ -17350,11 +17371,10 @@
     if (fieldWave?.source) {
       replayApexAfterWave = true;
       fieldWave.rebuild({apexSeed:"first"});
-    } else if (options.apexPaint || options.voidPaint) {
+    } else if (options.apexPaint) {
       replayApexPaint();
     } else {
       apexWave = null;
-      field.voidColours = null;
       checkpoints.clear();
       configureCycle();
       updateCheckpointBudget();
@@ -17363,7 +17383,7 @@
 
   function toggleApexPaint(previous) {
     const active = options.apexPaint && options.apexPaintPrevious === previous;
-    options.voidPaint = false;
+    options.triangleLevels = false;
     options.apexPaint = !active;
     options.apexPaintPrevious = !active && previous;
     refreshApexPaint();
@@ -17371,10 +17391,12 @@
   }
   apexPaintButton?.addEventListener("click", () => toggleApexPaint(false));
   previousApexPaintButton?.addEventListener("click", () => toggleApexPaint(true));
-  voidPaintButton?.addEventListener("click", () => {
-    options.voidPaint = !options.voidPaint;
-    options.apexPaint = options.apexPaintPrevious = false;
-    refreshApexPaint();
+  triangleLevelsButton?.addEventListener("click", () => {
+    options.triangleLevels = !options.triangleLevels;
+    if (options.apexPaint) {
+      options.apexPaint = options.apexPaintPrevious = false;
+      refreshApexPaint();
+    }
     applyPatternSettings();
   });
   symmetryButton?.addEventListener("click", () => {
@@ -17389,12 +17411,12 @@
       options.patternColors = true;
       if (patternAxisMask === 0 && !options.searchAxes) patternAxisMask = null;
     }
-    if (options.apexPaint || options.voidPaint) refreshApexPaint();
+    if (options.apexPaint) refreshApexPaint();
     applyPatternSettings();
   });
   patternArea?.addEventListener("change", () => {
     beforeSymmetry = null;
-    if (options.apexPaint || options.voidPaint) refreshApexPaint();
+    if (options.apexPaint) refreshApexPaint();
     applyPatternSettings();
   });
   for (const {key, button} of sideGapDirections) {
@@ -17663,7 +17685,7 @@
     clearErasureOrigin() { erasureOrigin = null; },
     erasureChanged(at, first) {
       discardCheckpointsFrom(at);
-      if (first) erasureOrigin = {at, ...captureMotionState(), apexWave, voidColours:field.voidColours, bits:field.val.slice(), width:field.W, height:field.H};
+      if (first) erasureOrigin = {at, ...captureMotionState(), apexWave, bits:field.val.slice(), width:field.W, height:field.H};
       patternMarks = null;
       patternPainter = null;
       constructionWidthCache = null;

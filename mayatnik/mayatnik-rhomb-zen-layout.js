@@ -377,7 +377,7 @@
     return placement;
   }
 
-  function mountFloating(board, element, grip, key) {
+  function mountFloating(board, element, grip, key, adjustPoint) {
     const placement = placementGrid(board);
     const {grid, highlight} = placement;
     let saved, frame, drag;
@@ -404,7 +404,8 @@
         delete element.dataset.positioned;
         return null;
       }
-      const point = item.cell ? cellPoint(item.cell, box, rect) : cornerPoint(item.corner, box, rect);
+      const anchor = item.cell ? cellPoint(item.cell, box, rect) : cornerPoint(item.corner, box, rect);
+      const point = adjustPoint ? adjustPoint(anchor, box, rect) : anchor;
       element.style.setProperty("--romb-placement-left", point.left + "px");
       element.style.setProperty("--romb-placement-top", point.top + "px");
       element.dataset.positioned = "";
