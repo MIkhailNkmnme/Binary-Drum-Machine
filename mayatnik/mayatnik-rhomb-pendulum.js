@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.301 */
+/* Ромбовый Маятник v0.302 */
 (() => {
   "use strict";
 
@@ -17026,7 +17026,7 @@
       };
       const positionBrandScrubber = () => {
         const name = brandName.getBoundingClientRect(), domain = brandDomain.getBoundingClientRect();
-        const anchor = brandAnchor.getBoundingClientRect(), playRect = play.getBoundingClientRect();
+        const anchor = brandAnchor.getBoundingClientRect(), playRect = playCell.getBoundingClientRect();
         const start = Math.min(name.left, domain.left), top = Math.min(name.top, domain.top, playRect.top);
         if (!name.width || !domain.width) return;
         frameControl.style.left = start - anchor.left + "px";
