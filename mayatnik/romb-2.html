@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.499</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.500</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -66,7 +66,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=6">
   <script defer src="mayatnik-rhomb-builder.js?v=9"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=499"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=500"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -454,7 +454,7 @@
     .romb-edge-group { --romb-group-color: #78a8ec; }
     .romb-paint-group { --romb-group-color: #ff9b50; }
     .romb-view-group { --romb-group-color: #91a5ff; }
-    html:not(.romb-draft-two) :is(#romb-triangle-levels,#romb-pack-rows,#romb-field-unfold-controls) { display:none!important; }
+    html:not(.romb-draft-two) :is(#romb-triangle-levels,#romb-pack-rows,#romb-trim-controls,#romb-field-unfold-controls) { display:none!important; }
     #romb-builder-projects .gz-nm {
       max-width:calc(100% - 12px); overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
     }
@@ -3391,7 +3391,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.499</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.500</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -4037,6 +4037,15 @@
         </div>
         <button type="button" class="gz-hx romb-board-parity" id="romb-board-previous" aria-pressed="false" aria-controls="romb-field"
           title="В скрытые клетки шахматной сетки взять те же места предыдущего кадра" aria-label="Шахматка из предыдущего кадра"><span class="gz-ic" aria-hidden="true">▦</span><span class="gz-nm">Пред. шахм.</span></button>
+        <div class="gz-hx gz-pair gz-split gz-wl romb-pattern-pair romb-skip-rows" id="romb-trim-controls" role="group" aria-label="Сдвинуть столбцы к оси">
+          <button type="button" class="gz-half gz-h0" id="romb-trim-columns" aria-pressed="false" aria-controls="romb-field"
+            title="Убрать по N столбцов слева и справа от оси и сдвинуть остальные к середине. Повторное нажатие возвращает все столбцы."
+            aria-label="Убрать столбцы с обеих сторон оси и сдвинуть остальные к середине"><span class="gz-nm">К оси</span></button>
+          <label class="gz-half gz-h1" title="Число убираемых столбцов с каждой стороны оси">
+            <input type="number" id="romb-trim-count" min="1" step="1" value="1" inputmode="numeric"
+              aria-label="Сколько столбцов убрать с каждой стороны оси" aria-controls="romb-field">
+          </label>
+        </div>
         <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Скрыть шахматки без касания по стороне">
           <button type="button" class="gz-half gz-h0" data-romb-hide-checker="0" aria-pressed="false" aria-controls="romb-field"
             aria-label="Скрыть шахматки 0" title="Скрыть нули, у которых нет соседнего нуля по стороне"><span class="gz-nm">Шахм. 0</span></button>
