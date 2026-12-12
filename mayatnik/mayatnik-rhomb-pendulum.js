@@ -262,6 +262,7 @@
   let fractalMirrorMode = "off", fractalMirrorRule = "copy";
   const rowColorsButton = byId("romb-row-colors");
   const rowVisibilityButtons = root.querySelectorAll("[data-romb-row-visibility]");
+  const packRowsButton = byId("romb-pack-rows");
   const checkerButtons = root.querySelectorAll("[data-romb-hide-checker]");
   const frameDifferenceButton = byId("romb-frame-difference");
   const vertexFlashButton = byId("romb-vertex-flash");
@@ -293,6 +294,7 @@
   frameSlider.parentElement.append(libraryMarks);
   let fractalTiles;
   let alternateRowColors = false, alternateFractalTiers = false, rowVisibility = "all";
+  let packRows = false, rowLayout;
   let hiddenCheckerBits = 0;
   const reflectedLowerButton = byId("romb-reflected-lower");
   const lowerLeftTurnButton = byId("romb-lower-left-turn");
@@ -1046,6 +1048,7 @@
     showVertexMeetingPoints = draftTwo && saved.showVertexMeetingPoints === true;
     alternateRowColors = (saved.alternateRowColors ?? saved.alternateFractalRows) === true;
     rowVisibility = ["even", "odd"].includes(saved.rowVisibility) ? saved.rowVisibility : "all";
+    packRows = draftTwo && mainTab && saved.packRows === true;
     hiddenCheckerBits = Number.isInteger(saved.hiddenCheckerBits) ? saved.hiddenCheckerBits & 3 : 0;
     alternateFractalTiers = saved.alternateFractalTiers === true;
     fractalMirrorMode = ["off", "fixed", "live"].includes(saved.fractalMirrorMode) ? saved.fractalMirrorMode
@@ -1291,7 +1294,7 @@
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       ...(draftTwo ? {fieldQuarterTurns} : {}), fieldBackground, showVertexFlash, showVertexOutline, showVertexMeetingPoints,
-      showFrameDifference, alternateRowColors, alternateFractalTiers, rowVisibility, hiddenCheckerBits,
+      showFrameDifference, alternateRowColors, alternateFractalTiers, rowVisibility, packRows, hiddenCheckerBits,
       fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, sideAssemblyLayout, sideTileOrder:[...sideTileOrder],
@@ -2135,6 +2138,7 @@
   }
 
   function initializeRun() {
+    rowLayout = null;
     holeCountPainter?.clear();
     apexWave = null;
     field.voidColours = options.voidPaint ? new Uint8Array(field.val.length).fill(1) : null;
@@ -2553,6 +2557,7 @@
     vertexOutlineButton?.setAttribute("aria-pressed", String(fieldFramesVisible()));
     coinSquareButton?.setAttribute("aria-pressed", String(options.coinSquare));
     rowColorsButton?.setAttribute("aria-pressed", String(alternateRowColors));
+    packRowsButton?.setAttribute("aria-pressed", String(packRows));
     for (const button of rowVisibilityButtons) {
       const selected = rowVisibility === button.dataset.rombRowVisibility;
       button.setAttribute("aria-pressed", String(rowVisibility === "all" || selected));
@@ -4032,6 +4037,7 @@
   }
 
   function restoreCheckpoint(at, checkpoint) {
+    rowLayout = null;
     holeCountPainter?.clear();
     if (!collectingWaveSource) sequenceSearch?.invalidate();
     for (const {painter} of emptyFills) painter?.clear();
@@ -4212,6 +4218,7 @@
   }
 
   function fullFieldBounds(columns = field.W, rows = field.H) {
+    if (paintScene.packed?.source === field && columns===field.W && rows===field.H) return paintScene.packed.bounds;
     if (rhombCopiesActive()) return rhombCopyBounds();
     if (selectedAssembly === "four") return fourPendulums.bounds(field, !showAssemblyOnly);
     if (fractalActive()) rows = options.fractalUpper && fractalMirrorMode !== "off" ? depth + fractalTileHeight(depth) : Math.min(rows, depth);
@@ -4221,6 +4228,8 @@
   }
 
   function projectedBounds() {
+    const packed = packedFieldRows();
+    if (packed) return packed.bounds;
     if (frameSequenceActive() && field) {
       if (bookEnabled) return window.MayatnikRhombBook.bounds(field, bookControls.projection);
       const width = Math.ceil(field.W / 2), height = Math.ceil(field.H / 2);
@@ -4258,6 +4267,7 @@
 
   // Render from the allocated array while the viewport and crop keep stable coordinates.
   function fieldRaster(x, y, scale, bounds) {
+    if (paintScene.packed?.source === field) return {x,y,bounds:{...bounds, rowMap:paintScene.packed.rows}};
     const origin = fieldRowOrigin();
     if (!origin) return {x, y, bounds};
     const dx = options.square ? origin * Math.SQRT1_2 : 0;
@@ -5368,6 +5378,38 @@
     return rowVisibility === "all" ? -1 : (origin + Number(rowVisibility === "even")) & 1;
   }
 
+  // Screen projection only. A displayed row always reads the original field
+  // row, including its palette, history and parity, at every zoom and pan.
+  function canPackRows() {
+    return draftTwo && mainTab && !fieldWave?.values && !builder?.editing && !view.gifCrop.enabled &&
+      !frameSequenceActive() && !rhombCopiesActive() && !isolatedAssembly() && selectedAssembly!=="four" &&
+      !(options.fractalUpper && fractalMirrorMode!=="off");
+  }
+
+  function packedFieldRows() {
+    if (!packRows || !field || !frame || privateRunDepth || field.phaseRaster || !canPackRows()) return null;
+    const {W,H,val}=field, parity=renderedRowParity(fieldRowOrigin());
+    const {start,end}=fieldColumns();
+    const key=[frame,cycle?.lap,parity,hiddenCheckerBits,start,end,options.square].join("/");
+    if (rowLayout?.source===field && rowLayout.key===key && rowLayout.bits===val) return rowLayout;
+    const rows=[], slots=new Int32Array(H).fill(-1);
+    const first = endPaintedRow>firstPaintedRow ? Math.max(0,firstPaintedRow) : 0;
+    const endRow = endPaintedRow>firstPaintedRow ? Math.min(H,endPaintedRow) : H;
+    for (let row=first; row<endRow; row++) {
+      if (parity>=0 && (row&1)!==parity) continue;
+      const offset=row*W;
+      for (let col=0; col<W; col++) {
+        const bit=val[offset+col];
+        if (bit<0 || (hiddenCheckerBits && hidesCheckerCell(row,col,bit))) continue;
+        slots[row] = rows.length;
+        rows.push(row);
+        break;
+      }
+    }
+    const bounds=projectBox(start,end,Math.max(1,rows.length),options.square);
+    return rowLayout={source:field,bits:val,key,rows,slots,bounds};
+  }
+
   function hidesCheckerCell(row, column, bit, {W, val} = field) {
     if (bit < 0 || !(hiddenCheckerBits & (1 << bit))) return false;
     const i = row * W + column;
@@ -5469,7 +5511,7 @@
       }
     } finally {
       paintBitTarget=previousBitTarget;
-      if (rowVisibility !== "all" && (scale >= 1 || plainScreenSample(scale))) {
+      if (!raster.bounds?.rowMap && rowVisibility !== "all" && (scale >= 1 || plainScreenSample(scale))) {
         clearHiddenFieldRows(output, raster, scale, width, height, renderedRowParity(fieldRowOrigin()));
       }
     }
@@ -5572,6 +5614,7 @@
     const diagonalStep = options.square ? Math.SQRT1_2 / scale : 0;
     const rowOrigin = fieldRowOrigin();
     function inverted(row) {
+      if (bounds.rowMap) row = bounds.rowMap[row];
       const oddRow = alternateRowColors && ((row - rowOrigin) & 1) !== 0;
       const oddTier = tierHeight > 0 && row >= 0 && row < depth && (Math.floor(row / tierHeight) & 1) !== 0;
       return oddRow !== oddTier;
@@ -5601,7 +5644,7 @@
     const top = Math.max(0, Math.floor(y + bounds.top * scale));
     const bottom = Math.min(h, Math.ceil(y + bounds.bottom * scale));
     const step = Math.SQRT1_2 / scale;
-    const parity = scale < 1 ? renderedRowParity(fieldRowOrigin()) : -1;
+    const parity = !bounds.rowMap && scale < 1 ? renderedRowParity(fieldRowOrigin()) : -1;
     const priority = paintPriorities.get(output);
     for (let py = top; py < bottom; py++) {
       const v = (py + sampleY - y) * step;
@@ -5609,6 +5652,10 @@
         const u = (px + sampleX - x) * step;
         let row = Math.floor(u + v);
         const displayed = Math.floor(u - v);
+        if (bounds.rowMap) {
+          if (row<0 || row>=bounds.rowMap.length) continue;
+          row=bounds.rowMap[row];
+        }
         if (row < 0 || row >= H || displayed < start || displayed >= end) continue;
         if (parity >= 0) {
           row = sampleVisibleRow(row, 0, H, scale, parity);
@@ -7621,9 +7668,11 @@
         const radius = Math.min(local, rows - 1 - local);
         const first = point.center + Math.min(0, side * radius);
         const last = point.center + Math.max(0, side * radius);
-        const spans = spansByRow.get(row) ?? [];
+        const screenRow = paintScene.packed?.slots[row] ?? row;
+        if (screenRow<0) continue;
+        const spans = spansByRow.get(screenRow) ?? [];
         spans.push(...sideSourceSpan(first, last).filter(([start, end]) => end > start));
-        spansByRow.set(row, spans);
+        spansByRow.set(screenRow, spans);
       }
       // Union folded rows before tracing their exposed cell edges, without internal grid lines.
       for (const [row, spans] of spansByRow) {
@@ -7668,6 +7717,22 @@
     const paint = prepareAssemblyPaint(marks);
     const rows = rhombRows(), radius = Math.min(depth - 1, Math.floor((rows - 1) / 2));
     const sources = sideAssemblySources();
+    let displayRows = rows;
+    if (paintScene.packed && sideAssemblyLayout==="column") {
+      paint.sideRows = new Map();
+      displayRows = 1;
+      const fold = narrowVertical();
+      for (const source of sources) {
+        const lines=[];
+        for (let local=0; local<rows; local++) {
+          const world=(local<depth ? source.upper : source.lower).top+local;
+          const row=fold ? MayatnikEdgeFlow.mapColumn(world,field.H,!routeWrapY) : world;
+          if (row>=0 && row<field.H && paintScene.packed.slots[row]>=0) lines.push(local);
+        }
+        paint.sideRows.set(source,lines);
+        displayRows=Math.max(displayRows,lines.length);
+      }
+    }
     const editing = sideAssemblyLayout === "free";
     const placement = sideAssemblyLayout !== "column" && !editing ? sideAssemblyPlacement(sources) : null;
     if (sideEditor) {
@@ -7697,7 +7762,7 @@
       }
     }
     // Use the selected physical pixel scale, including 1:1; never fit copies to a pane.
-    for (const [name, cells] of [["width", placement?.width ?? 2 * radius + 1], ["height", placement?.height ?? rows]]) {
+    for (const [name, cells] of [["width", placement?.width ?? 2 * radius + 1], ["height", placement?.height ?? displayRows]]) {
       const property = "--romb-side-copy-" + name;
       const value = Math.max(1, Math.ceil(cells * scale)) / ratio + "px";
       if (fieldBoard.style.getPropertyValue(property) !== value) fieldBoard.style.setProperty(property, value);
@@ -7805,10 +7870,11 @@
     const top = Math.max(0, Math.floor(y));
     const bottom = Math.min(height, Math.ceil(y + rows * scale));
     const parity = renderedRowParity();
+    const lines = paint.sideRows?.get(sourcePair);
     for (let py = top; py < bottom; py++) {
       const nearest = Math.floor((py + sampleY - y) / scale);
       if (nearest < 0 || nearest >= rows) continue;
-      const localRow = sampleVisibleRow(nearest, 0, rows, scale, parity);
+      const localRow = lines ? lines[nearest] ?? -1 : sampleVisibleRow(nearest, 0, rows, scale, parity);
       if (localRow < 0) continue;
       const sourceRow = reverseRows ? rows - 1 - localRow : localRow;
       const point = sourceRow < depth ? upper : lower;
@@ -8746,6 +8812,7 @@
   }
 
   function paintScene() {
+    const previousRows = paintScene.packed;
     const previousSource = renderingPhaseSource;
     renderingPhaseSource = false;
     const previousSample = paintScene.plainSample;
@@ -8796,6 +8863,8 @@
         return;
       }
       const ratio = devicePixelRatio || 1;
+      if (packRowsButton) packRowsButton.disabled = !canPackRows();
+      paintScene.packed = packedFieldRows();
       const assembly = layoutAssembly(ratio);
       const isolated = isolatedAssembly();
       const bounds = projectedBounds();
@@ -9095,7 +9164,7 @@
         paintCenterSourceOutline(raster, scale, ratio, centerSource);
       }
       paintGifCrop(context, canvas, view, x, y, scale, ratio);
-      if (builder?.active || compare || wholeStudy || (options.cornerPhases && options.cornerRhombs)) clearVertexFlash();
+      if (paintScene.packed || builder?.active || compare || wholeStudy || (options.cornerPhases && options.cornerRhombs)) clearVertexFlash();
       else paintVertexFlash({x, y, scale, width:w, height:h}, rect);
       if (assembly === "sides" && !compare) paintSideAssemblies(ratio, scale, x, y, marks);
       paintOverview(overviewFrame, marks, styles);
@@ -9111,6 +9180,7 @@
     } finally {
       renderingPhaseSource = previousSource;
       paintScene.plainSample = previousSample;
+      paintScene.packed = previousRows;
     }
   }
 
@@ -9960,7 +10030,7 @@
     const bottom = Math.min(bounds.bottom, (height - y) / scale);
     if (left >= right || top >= bottom) return;
     const firstRow = Math.max(0, Math.floor(square ? (left + top) * diagonal : top));
-    const lastRow = Math.min(field.H, Math.ceil(square ? (right + bottom) * diagonal : bottom));
+    const lastRow = Math.min(bounds.rowMap?.length ?? field.H, Math.ceil(square ? (right + bottom) * diagonal : bottom));
     const firstColumn = Math.max(start, Math.floor(square ? (left - bottom) * diagonal : left));
     const lastColumn = Math.min(end, Math.ceil(square ? (right - top) * diagonal : right));
     return {start, end, origin, firstRow, lastRow, firstColumn, lastColumn};
@@ -10221,6 +10291,10 @@
     const square = options.square, axisScale = scale * (square ? Math.SQRT1_2 : 1);
 
     function bitAt(column, row) {
+      if (raster.bounds.rowMap) {
+        if (row<0 || row>=raster.bounds.rowMap.length) return -1;
+        row=raster.bounds.rowMap[row];
+      }
       if (column < start || column >= end || row < 0 || row >= H) return -1;
       const displayed = column - start;
       const col = sourceColumn(column + origin, W);
@@ -10266,7 +10340,7 @@
         for (let column = columnFrom; column < columnTo; column++) {
           const east = bitAt(column + 1, row);
           if (bit >= 0 && (cellContourBits & (1 << bit))) {
-            const ink = regionOutlineInks[regionShade(row, column, bit) - 1];
+            const ink = regionOutlineInks[regionShade(raster.bounds.rowMap?.[row] ?? row, column, bit) - 1];
             const left = column + inset, right = column + 1 - inset;
             const top = row + inset, bottom = row + 1 - inset;
             if (west !== bit) drawBoundary(left, top, left, bottom, ink);
@@ -10406,11 +10480,12 @@
     const innerReach = scale * bitCenterHoleSide * (square ? Math.SQRT2 : 1) / 2;
 
     for (let row = firstRow; row < lastRow; row++) {
-      if (parity >= 0 && (row & 1) !== parity) continue;
+      const sourceRow = raster.bounds.rowMap?.[row] ?? row;
+      if (parity >= 0 && (sourceRow & 1) !== parity) continue;
       for (let column = firstColumn; column < lastColumn; column++) {
         const col = sourceColumn(column + origin, W);
-        const bit = val[row * W + col];
-        if (bit < 0 || (hiddenCheckerBits && hidesCheckerCell(row, col, bit))) continue;
+        const bit = val[sourceRow * W + col];
+        if (bit < 0 || (hiddenCheckerBits && hidesCheckerCell(sourceRow, col, bit))) continue;
         const centerX = x + scale * (square ? (column + row + 1) * diagonal : column + 0.5);
         const centerY = y + scale * (square ? (row - column) * diagonal : row + 0.5);
         let px = Math.floor(centerX), py = Math.floor(centerY);
@@ -11158,7 +11233,8 @@
       return;
     }
     if (selectedAssembly === "four") return;
-    const {W, H} = field;
+    const packed = paintScene.packed?.source===field ? paintScene.packed : null;
+    const W = field.W, H = packed ? packed.rows.length : field.H;
     const {start, end, origin} = fieldColumns();
     context.save();
     if (options.square) {
@@ -11170,7 +11246,7 @@
     context.strokeStyle = styles.getPropertyValue("--romb-border").trim();
     const rows = options.fractalUpper && fractalMirrorMode !== "off" ? depth + fractalTileHeight(depth) : H;
     context.strokeRect(x + start * scale, y, (end - start) * scale, rows * scale);
-    if(!renderingPhaseSource && options.searchAxes && painter?.foundAxes.length) {
+    if(!packed && !renderingPhaseSource && options.searchAxes && painter?.foundAxes.length) {
       context.save();context.globalAlpha=.35;context.setLineDash([3*ratio,3*ratio]);context.beginPath();
       for(const found of painter.foundAxes) {
         context.moveTo(x+(start+found.x+.5)*scale,y+(found.y+.5)*scale);
@@ -11207,7 +11283,7 @@
       context.lineTo(edgeX, y + H * scale);
     }
     context.stroke();
-    if (frame) paintOutlines(context, x, y, scale, ratio, styles);
+    if (frame && !packed) paintOutlines(context, x, y, scale, ratio, styles);
     context.restore();
   }
 
@@ -11227,7 +11303,8 @@
     const {W, H, val} = field;
     const {start, end, origin} = fieldColumns();
     const left = Math.max(start, area?.left ?? start), right = Math.min(end, area?.right ?? end);
-    const top = Math.max(0, area?.top ?? 0), bottom = Math.min(H, area?.bottom ?? H);
+    const top = Math.max(0, area?.top ?? 0), bottom = Math.min(area?.rowMap?.length ?? H, area?.bottom ?? H);
+    if (bottom<=top) return;
     const {columns, pairs, sampleStart, sampleEnd} = samples;
     const displayWidth = end - start;
     const firstX = Math.max(0, Math.ceil(x + left * scale - sampleX));
@@ -11235,7 +11312,7 @@
     const firstY = Math.max(0, Math.ceil(y + top * scale - sampleY));
     const lastY = Math.min(h, Math.ceil(y + bottom * scale - sampleY));
     const searchPixel = !screenSample && marks && scale < 1;
-    const parity = scale < 1 ? renderedRowParity(fieldRowOrigin()) : -1;
+    const parity = !area?.rowMap && scale < 1 ? renderedRowParity(fieldRowOrigin()) : -1;
     const preferAxis = searchPixel && marks.axis?.size;
     const priority = paintPriorities.get(output);
     for (let px = firstX; px < lastX; px++) {
@@ -11251,7 +11328,7 @@
     }
     for (let py = firstY; py < lastY; py++) {
       const nearest = clamp(Math.floor((py + sampleY - y) / scale), top, bottom - 1);
-      const row = parity < 0 ? nearest : sampleVisibleRow(nearest, top, bottom, scale, parity);
+      const row = area?.rowMap ? area.rowMap[nearest] : parity < 0 ? nearest : sampleVisibleRow(nearest, top, bottom, scale, parity);
       if (row < 0) continue;
       const sourceRow = row * W;
       const patternRow = row * displayWidth - start;
@@ -16712,13 +16789,21 @@
     vertexOutlineShapes = null;
     syncEdgeButtons(); save(); redraw();
   });
+  function updateRowDisplay() {
+    rowLayout = null;
+    syncEdgeButtons();
+    save();
+    redraw();
+  }
+  packRowsButton?.addEventListener("click", () => {
+    packRows = !packRows;
+    updateRowDisplay();
+  });
   for (const button of rowVisibilityButtons) button.addEventListener("click", () => {
     const parity = button.dataset.rombRowVisibility;
     if (rowVisibility === parity) return;
     rowVisibility = rowVisibility === "all" ? (parity === "even" ? "odd" : "even") : "all";
-    syncEdgeButtons();
-    save();
-    redraw();
+    updateRowDisplay();
   });
   for (const button of checkerButtons) button.addEventListener("click", () => {
     hiddenCheckerBits ^= 1 << button.dataset.rombHideChecker;

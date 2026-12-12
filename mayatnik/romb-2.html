@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.489</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.490</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -65,7 +65,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=5">
   <script defer src="mayatnik-rhomb-builder.js?v=8"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=489"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=490"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -453,7 +453,7 @@
     .romb-edge-group { --romb-group-color: #78a8ec; }
     .romb-paint-group { --romb-group-color: #ff9b50; }
     .romb-view-group { --romb-group-color: #91a5ff; }
-    html:not(.romb-draft-two) #romb-void-paint { display:none!important; }
+    html:not(.romb-draft-two) :is(#romb-void-paint,#romb-pack-rows) { display:none!important; }
     #romb-builder-projects .gz-nm {
       max-width:calc(100% - 12px); overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
     }
@@ -3292,7 +3292,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=324">Инструкция</a>
+      <a href="romb-instruction.html?v=325">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3308,7 +3308,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.489</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.490</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -3902,6 +3902,9 @@
           <button type="button" class="gz-half gz-h1" data-romb-row-visibility="odd" aria-pressed="true" aria-controls="romb-field"
             aria-label="Показывать нечётные строки" title="Включить или скрыть нечётные строки, считая первую строку номером 1"><span class="gz-nm">Нечёт</span></button>
         </div>
+        <button type="button" class="gz-hx" id="romb-pack-rows" data-user-label aria-pressed="false" aria-controls="romb-field"
+          title="Сдвинуть строки вверх · убрать пропуски после выбора Чёт / Нечёт. Строки из нулей остаются. Повторное нажатие возвращает промежутки."
+          aria-label="Сдвинуть видимые строки вверх без пропусков"><span class="gz-ic" aria-hidden="true">⇈</span><span class="gz-nm">Сдвигъ</span></button>
         <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Скрыть шахматки без касания по стороне">
           <button type="button" class="gz-half gz-h0" data-romb-hide-checker="0" aria-pressed="false" aria-controls="romb-field"
             aria-label="Скрыть шахматки 0" title="Скрыть нули, у которых нет соседнего нуля по стороне"><span class="gz-nm">Шахм. 0</span></button>
