@@ -151,7 +151,8 @@
   const rightPhaseColumn = byId("romb-assembly-phases-right");
   const assemblyPhaseSlots = leftPhaseColumn && rightPhaseColumn ? [leftPhaseColumn.firstElementChild,
     rightPhaseColumn.firstElementChild, leftPhaseColumn.lastElementChild, rightPhaseColumn.lastElementChild] : [];
-  let phaseFullSize = false;
+  let phaseFullSize = false, phaseOriginalButton;
+  const phaseOptions = [];
   let phaseFactor = 0, phaseKey = "", phaseTiles = [], averageTile;
   let samplePhaseFactor = 0;
   const plainPhaseIndices = new Map();
@@ -6209,7 +6210,7 @@
     phaseList.style.setProperty("--romb-grid-columns", Math.min(8, factor));
     sampleTiles(factor, width, height, ratio, false);
     const palette = paintSampledTiles(phaseTiles, sample, free);
-    const cellSize = activeWaveBlock && phaseFullSize ? factor : 1;
+    const cellSize = phaseFullSize ? factor : 1;
     if (!free) for (const tile of phaseTiles) {
       tile.canvas.style.width = width * cellSize / ratio + "px";
       tile.canvas.style.height = height * cellSize / ratio + "px";
@@ -6220,7 +6221,7 @@
     }
     if (free) freeHalfPhases.paint({width, height, ratio,
       tiles:activeWaveBlock ? phaseTiles.map(tile => ({...tile, words:tile.words.slice(), freeCells:tile.freeCells.slice()})) : phaseTiles,
-      palette, highlights:sequenceInks, mode:freePhaseBlend, cellSize:activeWaveBlock && phaseFullSize ? factor : 1});
+      palette, highlights:sequenceInks, mode:freePhaseBlend, cellSize});
     if (!activeWaveBlock && !fieldWave?.values && separateHalfPhases && phaseDepthGroup) {
       phaseDepthGroup.hidden = false;
       phaseDepthGroup.removeAttribute("data-wave");
@@ -6249,8 +6250,8 @@
         }
         tile.figure.scrollIntoView({block: "nearest", inline: "nearest"});
         const panel = phasePanel.getBoundingClientRect(), rect = tile.canvas.getBoundingClientRect();
-        phasePanel.scrollLeft += rect.left + x / ratio - (panel.left + panel.width / 2);
-        window.scrollBy(0, rect.top + y / ratio - innerHeight / 2);
+        phasePanel.scrollLeft += rect.left + x * cellSize / ratio - (panel.left + panel.width / 2);
+        window.scrollBy(0, rect.top + y * cellSize / ratio - innerHeight / 2);
       });
     }
   }
@@ -8246,6 +8247,10 @@
       const focus = halfPhaseFocus;
       requestAnimationFrame(() => {
         if (!fieldWave?.values || !multiplePhaseView()) return;
+        if (!focus) {
+          halfPhaseLayoutPicker.scrollIntoView({block:"start", inline:"nearest"});
+          return;
+        }
         const card = wavePhaseCards[focus?.block];
         const target = free ? card?.freePanel : card?.canvases[focus?.index - first]?.figure;
         (target ?? card?.section ?? holder).scrollIntoView({block:"center", inline:"nearest"});
@@ -8595,8 +8600,13 @@
       const manual = halfPhases && halfPhaseLayout === "manual";
       if (manualPhaseHint) manualPhaseHint.hidden = !manual;
       phaseList.classList.toggle("romb-half-phase-grid", halfPhases && useHalfPhaseGrid());
-      if (!halfPhases) halfPhaseLayoutPicker.open = false;
-      if (!free) freePhaseBlendPicker.open = false;
+      if (halfPhases) {
+        for (const {button,select,value} of phaseOptions) {
+          const pressed = String(select.value === value);
+          if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed",pressed);
+        }
+        phaseOriginalButton?.setAttribute("aria-pressed", String(phaseFullSize));
+      }
       fieldBoard.classList.toggle("romb-phases-only", compare);
       if (!compare && phaseDialog?.open) phaseDialog.close();
       // The source keeps a measurable viewport, but the phase grid alone occupies the board.
@@ -8604,7 +8614,7 @@
       if (assemblyPhaseSlots.length) leftPhaseColumn.hidden = rightPhaseColumn.hidden = true;
       if (averagePanel) averagePanel.hidden = true;
       if (phaseSizeButton) {
-        phaseSizeButton.hidden = !compare && !(wave && halfPhases);
+        phaseSizeButton.hidden = halfPhases || !compare;
         phaseSizeButton.setAttribute("aria-pressed", String(phaseFullSize));
         const factor = wave && halfPhases ? halfPhaseLayout === "free" ? 2 : Math.max(2, samplePhaseFactor) : Math.max(2, Math.round(1 / selectedScale));
         const block = phaseFullSize ? factor : 1;
@@ -15818,10 +15828,40 @@
     byId("romb-half-phase-help").hidden = false;
     freeHalfPhases = window.MayatnikRhombFreePhases?.mount(freePhasePanel, () => { save(); redraw(); });
     if (!freeHalfPhases) halfPhaseLayoutSelect.querySelector('[value="free"]').remove();
-    mountSelectPicker(root, "#romb-half-phase-layout", halfPhaseLayoutSelect, "Вид фаз");
-    mountSelectPicker(root, "#romb-free-phase-operation", freePhaseBlendSelect, "Наложение фаз");
+    const diamond = window.MayatnikRhombFreePhases?.diamond;
+    function phaseChoice(parent, select, value, symbol, name, title) {
+      const label = document.createElement("label");
+      parent.append(label);
+      const button = diamond(label, symbol, title || name, () => {
+        select.value = value;
+        select.dispatchEvent(new Event("change"));
+      });
+      button.dataset.phaseOption = value;
+      if (name) label.append(name);
+      phaseOptions.push({button, select, value});
+    }
+    if (diamond) {
+      for (const [value, symbol, name, title] of [
+        ["column","☷","Столбец","Фазы одна под другой"],
+        ["grid","⊞","По экрану","Сетка на компьютере, столбец на телефоне"],
+        ["free","✥","Конструктор","Свободно двигать и накладывать четыре фазы 1/2"],
+        ["manual","№","Вручную","Выбрать порядок фаз для анимации и GIF"]
+      ]) phaseChoice(halfPhaseLayoutPicker, halfPhaseLayoutSelect, value, symbol, name, title);
+      const label = document.createElement("label");
+      halfPhaseLayoutPicker.append(label);
+      phaseOriginalButton = diamond(label,"1:1","Фазы в размер оригинала. Повтор вернёт один пиксель на отсчёт",() => phaseSizeButton.click());
+      phaseOriginalButton.id = "romb-phase-original";
+      label.append("Оригинал");
+      for (const option of freePhaseBlendSelect.options) {
+        phaseChoice(freePhaseBlendPicker, freePhaseBlendSelect, option.value, option.text, "", "Наложение " + option.text);
+      }
+    } else {
+      halfPhaseLayoutSelect.hidden = false;
+      halfPhaseLayoutPicker.append(halfPhaseLayoutSelect);
+    }
     halfPhaseLayoutSelect.addEventListener("change", () => {
       halfPhaseLayout = halfPhaseLayoutSelect.value;
+      phasePanel.scrollLeft = 0;
       syncEdgeButtons();
       save();
       redraw();
@@ -17598,7 +17638,12 @@
     }
 
     root.addEventListener("pointerover", event => { if (event.pointerType !== "touch") enter(event, 450); }, true);
-    root.addEventListener("focusin", event => enter(event, 350));
+    root.addEventListener("focusin", event => {
+      // Keep tap targets uncovered on touchscreens, retain keyboard hints.
+      if (event.target.closest?.(".phase-editor, .phase-diamonds, #romb-builder-tools") &&
+          !event.target.matches(":focus-visible")) return;
+      enter(event, 350);
+    });
     for (const type of ["pointerout", "focusout"]) root.addEventListener(type, event => {
       if (current?.contains(event.target) && !current.contains(event.relatedTarget)) leave();
     }, true);

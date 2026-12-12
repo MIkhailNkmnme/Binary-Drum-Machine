@@ -1,4 +1,4 @@
-/* Free placement of the four half-scale Rhomb Pendulum phases, v0.005. */
+/* Free placement of the four half-scale Rhomb Pendulum phases, v0.006. */
 (() => {
   "use strict";
 
@@ -74,15 +74,107 @@
       Number.isSafeInteger(point[0]) && Number.isSafeInteger(point[1]));
   }
 
+
+  function diamond(parent, symbol, title, action) {
+    const button = document.createElement("button");
+    button.className = "romb-view-mode phase-diamond" + (symbol.length > 2 ? " small" : "");
+    button.type = "button";
+    button.title = title;
+    button.setAttribute("aria-label", title);
+    button.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg>';
+    button.append(symbol);
+    button.addEventListener("click", action);
+    parent.append(button);
+    return button;
+  }
+
+  function movableDesk(desk, root) {
+    let offset = [0,0], start;
+    function place(x, y) {
+      const box = desk.getBoundingClientRect(), area = root.getBoundingClientRect();
+      const left = box.left - offset[0], top = box.top - offset[1];
+      offset = [Math.max(area.left-left, Math.min(x, area.right-left-box.width)),
+        Math.max(area.top-top, Math.min(y,area.bottom-top-box.height))];
+      desk.style.translate = offset[0] + "px " + offset[1] + "px";
+    }
+    desk.addEventListener("pointerdown", e => {
+      if (start || e.button !== 0 || e.target.closest("button")) return;
+      start = {id:e.pointerId, x:e.clientX-offset[0], y:e.clientY-offset[1]};
+      desk.setPointerCapture(e.pointerId);
+    });
+    desk.addEventListener("pointermove", e => {
+      if (start?.id === e.pointerId) place(e.clientX-start.x,e.clientY-start.y);
+    });
+    desk.addEventListener("lostpointercapture", e => { if (e.pointerId === start?.id) start = null; });
+    desk.addEventListener("dblclick", e => { if (!e.target.closest("button")) place(0,0); });
+    return () => { if (!start && (offset[0] || offset[1])) place(...offset); };
+  }
+
   function mount(root, change) {
     const viewport = root.querySelector(".romb-free-phase-scroll");
     const surface = viewport.firstElementChild;
     const canvas = surface.querySelector("canvas");
     const context = canvas.getContext("2d");
-    const choices = [...root.querySelectorAll("[data-free-phase-choice]")];
-    const transforms = [...root.querySelectorAll("[data-phase-transform]")];
-    const orientation = [0,0,0,0]; // bit 0 mirrors columns, bit 1 mirrors rows.
+    const desk = root.querySelector(".phase-desk");
+    desk.replaceChildren();
+    desk.style.translate = "";
+    const constrainDesk = movableDesk(desk, root);
+    const info = document.createElement("output"), tools = document.createElement("div");
+    tools.className = "phase-tools";
+    desk.append(info, tools);
+    function group(name) {
+      const el = document.createElement("div");
+      el.setAttribute("role","group");
+      el.setAttribute("aria-label",name);
+      tools.append(el);
+      return el;
+    }
+    const orientation = [0,0,0,0];
     const coordinates = ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
+    const layers = group("Фаза"), flip = group("Фигура"), layout = group("Раскладка");
+    const choices = coordinates.map((label,i) => {
+      const b = diamond(layers, String(i+1), "Выбрать и показать фазу " + label, () => {
+        if (snapshot) { hand = false; showCell(i, snapshot.width / 2, snapshot.height / 2); }
+      });
+      b.dataset.freePhaseChoice = i;
+      return b;
+    });
+    const transforms = [[2,"↕","Отразить сверху вниз"],[1,"↔","Отразить слева направо"],[3,"180°","Повернуть на 180°"]].map(([mask,symbol,title]) => {
+      const b = diamond(flip,symbol,title,() => {
+        if (!positions || !snapshot) return;
+        remember();
+        orientation[active] ^= mask;
+        commit();
+      });
+      b.dataset.phaseTransform = mask;
+      return b;
+    });
+    let magnet = true, together = false, hand = false;
+    const undo = [], redo = [];
+    const snapButton = diamond(flip,"⊙","Привязка к граням, вершинам, серединам и осям",() => {magnet = !magnet; select(active);});
+    const grid = diamond(layout,"⊞","Разложить фазы сеткой 2×2",() => arrange(false));
+    const back = diamond(layout,"↶","Отменить изменение фаз",() => travel(undo,redo));
+    const next = diamond(layout,"↷","Повторить изменение фаз",() => travel(redo,undo));
+    const stack = diamond(layout,"▣","Совместить все фазы с выбранной",() => arrange(true));
+    const row = document.createElement("div");
+    row.className = "phase-diamonds";
+    desk.append(row);
+    function mode(symbol,title,caption,action) {
+      const label = document.createElement("label");
+      row.append(label);
+      const b = diamond(label,symbol,title,action);
+      label.append(caption);
+      return b;
+    }
+    const all = mode("⧉","Двигать четыре фазы вместе","Вместе",() => {together = !together; hand = false; select(active);});
+    const panButton = mode("✥","Двигать поле за любую область","Поле",() => {hand = !hand; select(active);});
+    const center = mode("⌖","Показать центр всей раскладки","Центр",() => centre());
+    const arrows = document.createElement("div");
+    arrows.className = "phase-arrows";
+    row.append(arrows);
+    const stepButtons = [["←",-1,0],["↑",0,-1],["↓",0,1],["→",1,0]];
+    for (const [symbol,x,y] of stepButtons) diamond(arrows,symbol,"На одну клетку " + symbol,() => nudge(active,x,y));
+    for (const [name,b] of Object.entries({grid,back,next,stack,all,pan:panButton,center,snap:snapButton})) b.dataset.phaseAction = name;
     const handles = coordinates.map(label => {
       const handle = document.createElement("button");
       handle.className = "romb-free-phase-handle";
@@ -100,6 +192,13 @@
 
     function select(index) {
       active = index;
+      viewport.classList.toggle("move-together", together && !hand);
+      viewport.classList.toggle("is-panning", hand);
+      snapButton.setAttribute("aria-pressed",String(magnet));
+      all.setAttribute("aria-pressed",String(together && !hand));
+      panButton.setAttribute("aria-pressed",String(hand));
+      back.disabled = !undo.length;
+      next.disabled = !redo.length;
       for (const button of transforms) {
         const mask = Number(button.dataset.phaseTransform);
         button.setAttribute("aria-pressed", String((orientation[index] & mask) === mask));
@@ -111,21 +210,60 @@
       }
     }
     select(active);
-    for (const button of transforms) button.addEventListener("click", () => {
-      if (!positions || !snapshot) return;
-      orientation[active] ^= Number(button.dataset.phaseTransform);
+
+    function capture() {
+      return positions?.map((p,i) => orientation[i] ? [...p,orientation[i]] : [...p]) ?? null;
+    }
+    function load(value) {
+      positions = value?.map(point => point.slice(0,2)) ?? null;
+      orientation.forEach((_,i) => { orientation[i] = value?.[i][2] ?? 0; });
+    }
+    function remember(before = capture()) {
+      if (undo.length >= 80) undo.shift();
+      undo.push(before);
+      redo.length = 0;
+    }
+    function commit() {
       select(active);
       render();
       change();
-    });
+    }
+    function travel(from,to) {
+      if (!from.length || !snapshot) return;
+      to.push(capture());
+      load(from.pop());
+      centre();
+      commit();
+    }
+    function centre() {
+      if (!snapshot || !positions) return;
+      const {width,height,ratio,cellSize} = snapshot;
+      for (const [axis,size] of [viewport.clientWidth, viewport.clientHeight].entries()) {
+        const values = positions.map(p => p[axis]);
+        camera[axis] = Math.round((Math.min(...values)+Math.max(...values)+(axis ? height : width)-size*ratio/cellSize)/2);
+      }
+      schedule();
+    }
+    function arrange(overlap) {
+      if (!snapshot || !positions) return;
+      remember();
+      positions = overlap ? positions.map(() => positions[active].slice()) : initialLayout(snapshot);
+      centre();
+      commit();
+    }
+    function initialLayout({width,height,ratio,cellSize}) {
+      const gap = Math.max(margin,Math.ceil(18 * ratio / cellSize));
+      return handles.map((_,i) => [gap + (i%2)*(width+gap), gap + Math.floor(i/2)*(height+gap)]);
+    }
 
     function render() {
       if (root.hidden || !snapshot) return;
       const {width, height, ratio, tiles, palette, highlights, mode, cellSize} = snapshot;
-      if (!positions) {
-        positions = handles.map((_, i) => [margin + (i % 2) * (width + margin),
-          margin + Math.floor(i / 2) * (height + margin)]);
-      }
+      if (!positions) positions = initialLayout(snapshot);
+      constrainDesk();
+      const [x,y] = positions[active];
+      const line = "⠿  #" + (active+1) + " " + coordinates[active] + " · X " + x + "  Y " + y + " · " + width + " × " + height;
+      if (info.textContent !== line) info.textContent = line;
       const zoom = cellSize / ratio;
       for (let i = 0; i < positions.length; i++) {
         const [x, y] = positions[i];
@@ -227,8 +365,13 @@
       const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
       if ((!dx && !dy) || !positions || !snapshot) return;
       event.preventDefault();
-      const [x, y] = positions[index];
-      positions[index] = [x + dx, y + dy];
+      event.stopPropagation();
+      nudge(index, dx, dy);
+    }
+    function nudge(index, dx, dy) {
+      if (!positions || !snapshot) return;
+      remember();
+      positions = positions.map(([x,y],i) => together || i === index ? [x+dx,y+dy] : [x,y]);
       select(index);
       render();
       const zoom = snapshot.cellSize / snapshot.ratio;
@@ -241,23 +384,21 @@
     }
 
     handles.forEach((handle, index) => {
-      choices[index].addEventListener("click", () => {
-        if (snapshot) showCell(index, snapshot.width / 2, snapshot.height / 2);
-      });
+
       choices[index].addEventListener("keydown", event => moveFromKey(event, index));
       handle.addEventListener("keydown", event => moveFromKey(event, index));
       handle.addEventListener("focus", () => select(index));
       handle.addEventListener("pointerdown", event => {
-        if (event.button !== 0 || !positions || drag) return;
+        if (event.button !== 0 || !positions || drag || hand || pan || !snapshot) return;
         event.preventDefault();
         select(index);
         handle.focus({preventScroll: true});
         handle.setPointerCapture(event.pointerId);
-        const shapes = snapshot.tiles.map((tile,i) => outline(tile.freeCells, snapshot.width, snapshot.height)
+        const shapes = together || !magnet ? [] : snapshot.tiles.map((tile,i) => outline(tile.freeCells, snapshot.width, snapshot.height)
           .map(([x,y]) => [orientation[i] & 1 ? snapshot.width - x : x, orientation[i] & 2 ? snapshot.height - y : y]));
         const targets = shapes.flatMap((shape,i) => i === index ? [] : [geometry(shape, positions[i])]);
         targets.push({axes:[0,0], edges:[], anchors:[]});
-        drag = {pointer:event.pointerId, index, start:positions[index], x:event.clientX, y:event.clientY,
+        drag = {pointer:event.pointerId, index, before:capture(), together, start:positions[index], x:event.clientX, y:event.clientY,
           camera:camera.slice(), shape:shapes[index], targets};
       });
       handle.addEventListener("pointermove", event => {
@@ -268,8 +409,12 @@
       });
       handle.addEventListener("lostpointercapture", event => {
         if (drag?.pointer !== event.pointerId || drag.index !== index) return;
+        const before = drag.before;
         drag = null;
-        change();
+        if (JSON.stringify(before) !== JSON.stringify(capture())) {
+          remember(before);
+          commit();
+        }
       });
     });
     function moveDragged() {
@@ -282,7 +427,12 @@
       camera[1] += dy * scale;
       const position = [drag.start[0] + (drag.pointerX-drag.x)*scale + camera[0]-drag.camera[0],
         drag.start[1] + (drag.pointerY-drag.y)*scale + camera[1]-drag.camera[1]];
-      positions[drag.index] = snap(drag.shape, position, drag.targets, 6*scale);
+      if (drag.together) {
+        const [dx,dy] = position.map((v,i) => Math.round(v-drag.start[i]));
+        positions = drag.before.map(([x,y]) => [x+dx,y+dy]);
+      } else {
+        positions[drag.index] = drag.shape ? snap(drag.shape, position, drag.targets, 6*scale) : position.map(Math.round);
+      }
       schedule();
       if (dx || dy) edgeFrame = requestAnimationFrame(moveDragged);
     }
@@ -332,15 +482,17 @@
         if (!Number.isSafeInteger(cellSize) || cellSize < 1) {
           throw new RangeError("Размер пикселя фазы должен быть целым числом от 1.");
         }
+        const resize = snapshot && snapshot.cellSize / snapshot.ratio !== cellSize / value.ratio;
         snapshot = {...value, cellSize};
+        if (resize && positions) showCell(active, value.width / 2, value.height / 2);
         render();
       },
       showCell, clear,
-      capture() { return positions?.map((point,i) => orientation[i] ? [...point, orientation[i]] : [...point]) ?? null; },
+      capture,
       restore(value) {
         const valid = validPositions(value);
-        positions = valid ? value.map(point => point.slice(0,2)) : null;
-        orientation.forEach((_,i) => { orientation[i] = valid ? value[i][2] ?? 0 : 0; });
+        undo.length = redo.length = 0;
+        load(valid ? value : null);
         select(active);
         camera[0] = valid ? positions[active][0] - margin : 0;
         camera[1] = valid ? positions[active][1] - margin : 0;
@@ -349,5 +501,5 @@
     };
   }
 
-  window.MayatnikRhombFreePhases = {mount, validPositions};
+  window.MayatnikRhombFreePhases = {mount, validPositions, diamond};
 })();
