@@ -62,7 +62,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-view-turn.css?v=001">
   <script defer src="mayatnik-rhomb-view-turn.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=457"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=458"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2277,6 +2277,10 @@
       font:inherit; text-align:left;
     }
     .romb-strobe-frequency label:first-child input { text-align:right; }
+    .romb-draft-two {
+      /* Moving a 45° edge out by one 1px stroke adds √2px at the baseline and apex. */
+      --romb-triangle-outset:1.414214px;
+    }
     .romb-strobe-standard {
       --romb-strobe-diamond:var(--romb-play-size);
       --romb-strobe-option-size:var(--romb-strobe-diamond);
@@ -2296,7 +2300,9 @@
     .romb-strobe-standard .romb-strobe-frequency > label {
       --romb-strobe-triangle:polygon(50% 1px,calc(100% - 1px) 100%,1px 100%);
       grid-row:1; position:relative; isolation:isolate; box-sizing:border-box;
-      display:grid; place-items:end center; height:calc(var(--romb-strobe-half) / 2); padding:0 0 1px;
+      display:grid; place-items:end center; justify-self:center; padding:0 0 1px;
+      width:calc(var(--romb-strobe-half) + 2 * var(--romb-triangle-outset));
+      height:calc(var(--romb-strobe-half) / 2 + var(--romb-triangle-outset));
       clip-path:var(--romb-strobe-triangle); cursor:text;
     }
     .romb-strobe-standard .romb-strobe-frequency > label:first-of-type { grid-column:1; }
@@ -2648,12 +2654,10 @@
     }
     #romb-hub-brand-anchor .romb-diamond-count > :is(#romb-step-minus,#romb-step-plus) {
       position:absolute; bottom:0; display:grid; align-items:end; justify-items:center;
-      width:50%; height:50%; margin:0; padding:0 0 1px; border:0;
+      margin:0; padding:0 0 1px; border:0;
       clip-path:polygon(50% 1.1213px,calc(100% - 1.1213px) 100%,1.1213px 100%);
       background:#ffe45e; color:#17160c; font:bold 10px/1 monospace;
     }
-    .romb-diamond-count > #romb-step-minus { left:0; }
-    .romb-diamond-count > #romb-step-plus { right:0; }
     #romb-hub-brand-anchor .romb-diamond-count > button::before { display:none; }
     #romb-hub-brand-anchor .romb-diamond-count > button:enabled:is(:hover,:focus-visible) { background:#fff4ad; }
     #romb-hub-brand-anchor .romb-diamond-count > button:enabled:active { background:#fff; }
@@ -2731,13 +2735,18 @@
     #romb-hub-brand-anchor > .romb-play-cell > #romb-play { pointer-events:auto; }
     .romb-wave-row-steps:not([hidden]) { position:absolute; inset:0 -50%; pointer-events:none; z-index:2; }
     .romb-wave-row-steps > button {
-      position:absolute; bottom:0; width:50%; height:50%; padding:0; border:0;
+      position:absolute; bottom:0; padding:0; border:0;
       background:var(--wave-player-line); pointer-events:auto; cursor:pointer;
-      /* The inner edge runs 1px clear of the 1px stroke on the play diamond. */
       clip-path:polygon(50% 1.1213px,calc(100% - 1.1213px) 100%,1.1213px 100%);
     }
-    .romb-wave-row-steps > button[data-direction="back"] { left:0; }
-    .romb-wave-row-steps > button[data-direction="forward"] { right:0; }
+    #romb-hub-brand-anchor .romb-diamond-count > :is(#romb-step-minus,#romb-step-plus),
+    .romb-wave-row-steps > button {
+      width:calc(50% + 2 * var(--romb-triangle-outset)); height:calc(50% + var(--romb-triangle-outset));
+    }
+    .romb-diamond-count > #romb-step-minus,
+    .romb-wave-row-steps > button[data-direction="back"] { left:calc(-1 * var(--romb-triangle-outset)); }
+    .romb-diamond-count > #romb-step-plus,
+    .romb-wave-row-steps > button[data-direction="forward"] { right:calc(-1 * var(--romb-triangle-outset)); }
     .romb-wave-row-steps > button:enabled:is(:hover, :focus-visible) { background:var(--wave-player-light); }
     .romb-wave-row-steps > button:enabled:active { background:#fff; }
     .romb-wave-row-steps > button:disabled { opacity:.38; cursor:default; }
@@ -2984,7 +2993,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=296">Инструкция</a>
+      <a href="romb-instruction.html?v=297">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
