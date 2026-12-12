@@ -12490,7 +12490,7 @@
     group.dataset.rombGroup = "thinning";
     group.id = "romb-thinning-group";
     group.setAttribute("role", "group");
-    group.setAttribute("aria-label", "Прореживание строк и шахматной сетки, заливка пустот");
+    group.setAttribute("aria-label", "Прореживание строк и шахматной сетки");
     const title = document.createElement("div");
     title.className = "romb-group-title";
     title.dataset.icon = "▦";
@@ -12498,8 +12498,7 @@
     // Move complete controls, including their popup, shortcuts and saved state.
     group.append(title, ...viewGroup.querySelectorAll(
       ":scope > :is(.romb-parity, #romb-pack-rows, .romb-gap-pair, #romb-field-unfold-controls, .romb-board-parity)"
-    ), byId("romb-fill-holes"), byId("romb-fill-between").parentElement,
-      byId("romb-fill-between-vertical").parentElement, byId("romb-empty-fill-status"));
+    ));
     viewGroup.after(group);
   }
 
