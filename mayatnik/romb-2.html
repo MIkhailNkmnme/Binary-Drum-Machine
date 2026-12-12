@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.443</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.444</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -60,7 +60,7 @@
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=443"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=444"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1976,11 +1976,10 @@
     .romb-draft-mobile .romb-standalone-transport #romb-hub-brand-anchor {
       --romb-mobile-slot:clamp(26px,7.5vw,34px);
       --romb-mobile-play:clamp(30px,9vw,36px);
-      --romb-mobile-frequency:clamp(53px,17vw,72px);
       left:50%!important; bottom:max(1px,env(safe-area-inset-bottom));
       box-sizing:border-box; width:min(620px,calc(100% - 8px)); height:auto;
       padding:2px; gap:1px; display:grid; align-items:center;
-      grid-template-columns:var(--romb-mobile-frequency) minmax(0,1fr) var(--romb-mobile-play)
+      grid-template-columns:max-content minmax(0,1fr) var(--romb-mobile-play)
         minmax(0,1.35fr) 22px minmax(20px,.7fr) var(--romb-mobile-slot) var(--romb-mobile-slot) 24px;
       grid-template-areas:"strobe name play site step speed adjacent reset groups";
       border:1px solid #314858; border-radius:5px; background:#0b131cee;
@@ -2014,12 +2013,7 @@
     .romb-draft-mobile .romb-standalone-transport :is(#romb-step-minus,#romb-step-plus)::before { height:7px; }
     .romb-draft-mobile .romb-standalone-transport .romb-step-count .romb-frame-step { height:14px; font-size:12px; }
     .romb-draft-mobile .romb-standalone-transport .romb-strobe-shortcuts { justify-self:stretch; }
-    .romb-draft-mobile .romb-standalone-transport .romb-strobe-frequency {
-      width:var(--romb-mobile-frequency); height:26px; padding-inline:2px;
-      grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr); gap:1px;
-    }
-    .romb-draft-mobile .romb-standalone-transport .romb-strobe-frequency input { font-size:10px; }
-    .romb-draft-mobile .romb-standalone-transport .romb-strobe-divider { width:14px; height:30px; }
+    .romb-draft-mobile .romb-standalone-transport .romb-strobe-frequency { font-size:10px; }
     .romb-draft-mobile .romb-standalone-transport :is(.romb-adjacent-menu,.romb-adjacent-menu > button,#romb-reset) {
       width:var(--romb-mobile-slot); height:var(--romb-mobile-slot); flex-basis:var(--romb-mobile-slot);
     }
@@ -2204,21 +2198,24 @@
       align-items:center;
     }
     .romb-strobe-standard:has(.romb-strobe-manual[aria-expanded="true"]) { position:relative; z-index:4; }
-    .romb-strobe-standard .gz-hx { width:var(--gz-w); }
     .romb-strobe-standard .romb-strobe-frequency {
       --frequency-outline:color-mix(in srgb,var(--c) 20%,#000);
-      display:grid; grid-template-columns:30px 18px 30px; justify-content:center; align-items:center;
-      flex:none; gap:4px; padding:0; font:inherit; cursor:text;
+      --romb-strobe-number:calc(var(--romb-strobe-digits, 1) * 1ch);
+      --romb-strobe-tip:8px;
+      display:grid; grid-template-columns:var(--romb-strobe-number) var(--romb-strobe-diamond) var(--romb-strobe-number);
+      width:max-content; justify-content:center; align-items:center;
+      flex:none; gap:1px; padding:0 5px; font:11px/1.2 monospace; cursor:text;
       isolation:isolate; clip-path:none; background:transparent!important;
     }
     .romb-strobe-standard .romb-strobe-frequency::after {
       content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background:var(--frequency-outline);
-      clip-path:polygon(var(--gz-n) 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,var(--gz-n) 100%,0 50%);
+      clip-path:polygon(var(--romb-strobe-tip) 0,calc(100% - var(--romb-strobe-tip)) 0,100% 50%,
+        calc(100% - var(--romb-strobe-tip)) 100%,var(--romb-strobe-tip) 100%,0 50%);
     }
     .romb-strobe-standard .romb-strobe-frequency:focus-within { --frequency-outline:var(--c); }
     .romb-strobe-standard .romb-strobe-divider {
       position:relative; isolation:isolate; display:grid; place-items:center;
-      width:18px; height:calc(var(--gz-h) + 6px); justify-self:center; padding:0; border:0; background:transparent;
+      width:var(--romb-strobe-diamond); height:var(--romb-strobe-diamond); padding:0; border:0; background:transparent;
       color:var(--cyan); font:inherit; cursor:pointer;
     }
     .romb-strobe-standard .romb-strobe-divider::before,
@@ -2233,9 +2230,6 @@
     }
     .romb-strobe-standard .romb-strobe-divider:is(:hover,:focus-visible,[aria-pressed="true"])::before {
       background:var(--cyan);
-    }
-    .romb-strobe-standard .romb-strobe-divider[aria-expanded="true"] {
-      width:var(--romb-strobe-diamond); height:var(--romb-strobe-diamond); z-index:1;
     }
     .romb-strobe-options { position:absolute; z-index:2; top:50%; left:50%; width:0; height:0; }
     .romb-strobe-options > .romb-transport-diamond {
@@ -2827,7 +2821,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=282">Инструкция</a>
+      <a href="romb-instruction.html?v=283">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -2842,7 +2836,7 @@
     </header>
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
-        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.443</small></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу">РомбМаятнкъ <small data-romb-draft-version>0.444</small></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -4086,7 +4080,8 @@
             <button type="button" class="romb-frame-step" id="romb-step-back" aria-label="Шаг назад" aria-keyshortcuts="ArrowLeft">◂</button>
             <button type="button" id="romb-step-minus" aria-label="Уменьшить число проходов по выбранному разряду" disabled>‹</button>
             <input id="romb-step-size" aria-label="Проходов за шаг" type="text" inputmode="numeric" maxlength="5"
-              role="spinbutton" aria-valuemin="1" aria-valuemax="16384" aria-valuenow="1" value="1">
+              role="spinbutton" aria-valuemin="1" aria-valuemax="16384" aria-valuenow="1" value="1"
+              title="Число проходов за шаг. Стрелки и колёсико меняют выбранный разряд.">
             <button type="button" id="romb-step-plus" aria-label="Увеличить число проходов по выбранному разряду">›</button>
             <button type="button" class="romb-frame-step" id="romb-step" aria-label="Шаг вперёд" aria-keyshortcuts="ArrowRight">▸</button>
           </div>

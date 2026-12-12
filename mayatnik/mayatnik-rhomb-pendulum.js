@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.289 */
+/* Ромбовый Маятник v0.290 */
 (() => {
   "use strict";
 
@@ -262,6 +262,7 @@
   }
   const strobeBitsButton = byId("romb-strobe-bits"), strobePaintButton = byId("romb-strobe-paint");
   const strobeNumeratorInput = byId("romb-strobe-numerator"), strobeDenominatorInput = byId("romb-strobe-denominator");
+  const strobeFrequency = byId("romb-strobe-frequency");
   let strobeBits = false, strobePaint = false, strobeAuto = true, strobeRendering = false;
   let strobeNumerator = 1, strobeDenominator = 1;
   let strobeFrameMode = "off", strobeScope = "frame", strobeFrameRaster;
@@ -681,6 +682,13 @@
       event.preventDefault();
       adjust(event.key === "ArrowUp" ? 1 : -1);
     });
+    input.closest(".romb-step-count").addEventListener("wheel", event => {
+      if (!event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
+          event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest(".romb-frame-step")) return;
+      event.preventDefault();
+      const increase = event.deltaY < 0;
+      if (!(increase ? plus : minus).disabled) adjust(increase ? 1 : -1);
+    }, {passive: false});
     for (const [button, direction] of [[minus, -1], [plus, 1]]) {
       button.addEventListener("pointerdown", event => {
         if (event.button === 0 && document.activeElement === input) event.preventDefault();
@@ -2185,6 +2193,7 @@
     }
     if (document.activeElement !== strobeNumeratorInput && strobeNumeratorInput.valueAsNumber !== strobeNumerator) strobeNumeratorInput.value = strobeNumerator;
     if (document.activeElement !== strobeDenominatorInput && strobeDenominatorInput.valueAsNumber !== strobeDenominator) strobeDenominatorInput.value = strobeDenominator;
+    updateStrobeFrequencyWidth();
     vertexFlashButton?.setAttribute("aria-pressed", String(showVertexFlash));
     vertexMeetingButton?.setAttribute("aria-pressed", String(showVertexMeetingPoints));
     vertexOutlineButton?.setAttribute("aria-pressed", String(fieldFramesVisible()));
@@ -8023,6 +8032,14 @@
 
   function validStrobePart(value) {
     return Number.isSafeInteger(value) && value >= 1 && value <= 9999;
+  }
+
+  function updateStrobeFrequencyWidth() {
+    if (!draftTwo) return;
+    const digits = String(clamp(Math.max(strobeNumeratorInput.value.length, strobeDenominatorInput.value.length), 1, 4));
+    if (strobeFrequency.style.getPropertyValue("--romb-strobe-digits") !== digits) {
+      strobeFrequency.style.setProperty("--romb-strobe-digits", digits);
+    }
   }
 
   function resetStrobe() {
@@ -14754,6 +14771,7 @@
     changeStrobeChannels(wasOff);
   });
   for (const input of [strobeNumeratorInput, strobeDenominatorInput]) {
+    if (draftTwo) input.addEventListener("input", updateStrobeFrequencyWidth);
     input.addEventListener("change", () => {
       const value = input.valueAsNumber;
       if (validStrobePart(value)) {
@@ -14763,6 +14781,7 @@
         save(); redraw();
       }
       input.value = input === strobeNumeratorInput ? strobeNumerator : strobeDenominator;
+      updateStrobeFrequencyWidth();
     });
   }
   vertexFlashButton?.addEventListener("click", () => {
@@ -16326,7 +16345,7 @@
       setMode(!(strobeAuto && (strobeBits || strobePaint)));
     });
     const channels = byId("romb-strobe-invert");
-    const frequency = byId("romb-strobe-frequency");
+    const frequency = strobeFrequency;
     if (draftTwo) {
       controls.classList.add("romb-strobe-standard");
       frequency.classList.replace("romb-transport-diamond", "gz-hx");
