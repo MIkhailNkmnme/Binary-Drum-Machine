@@ -832,7 +832,7 @@
         number.textContent=rate;
       } else speedValue.textContent=rate;
       speed.title = unlimited ? "Неограниченная скорость · последовательный расчёт без задержки"
-        : delay > 0 ? "Около " + rate + " кадр/с" : "Один шаг на обновление экрана · 0 мс";
+        : delay > 0 ? "Около " + rate + " кадр/с" : "Один шаг на обновление экрана · 0 мс. Для максимума отпустите и потяните вправо ещё раз";
       speed.setAttribute("aria-valuetext", speed.title + " · " + delayText);
     } else {
       speedValue.textContent = unlimited ? "макс." : formatter.format(delay) + " мс";
@@ -8897,6 +8897,11 @@
     if ((!hubScene && !mainTab) || hubTriangleFeed) return;
     const anchor = byId("romb-hub-brand-anchor");
     if (!anchor) return;
+    if (draftTwo && mainTab) {
+      anchor.style.left = "50%";
+      updateCenterScrollBand();
+      return;
+    }
     if (fieldTurn?.active) {
       const screen = fieldTurn.physicalRect();
       anchor.style.left = Math.max(24,Math.min(document.documentElement.clientWidth-24,screen.left+screen.width/2))+"px";
@@ -11960,12 +11965,16 @@
     });
   }
 
+  let syncScaleRing;
   function syncScaleModeCluster() {
     const cluster = byId("romb-scale-mode-cluster");
     if (!cluster || !exactZoomButton) return;
+    if (separateHalfPhases) {
+      syncScaleRing?.();
+      return;
+    }
     const expanded = !cluster.hidden;
-    const labels = {fixed:"1/1", locked:"1/1", compare:"Ф", plain:"М"};
-    exactZoomButton.querySelector("span").textContent = expanded ? "1/1" : separateHalfPhases ? labels[zoomMode] : "М";
+    exactZoomButton.querySelector("span").textContent = expanded ? "1/1" : "М";
     exactZoomButton.setAttribute("aria-expanded", String(expanded));
     const description = {fixed:"минимум 1/1",compare:"фазы",plain:"уменьшение поля",locked:"фиксированный 1/1"}[zoomMode];
     exactZoomButton.title = expanded ? "Установить 1/1. Увеличение доступно, минимальный масштаб 1/1"
@@ -11979,22 +11988,25 @@
     cluster.id = "romb-scale-mode-cluster";
     cluster.className = "romb-scale-mode-cluster";
     cluster.setAttribute("role", "group");
-    cluster.setAttribute("aria-label", separateHalfPhases ? "Режимы масштаба: 1/1, М и Ф" : "Четыре режима масштаба");
+    cluster.setAttribute("aria-label", separateHalfPhases ? "Режимы масштаба: 1/1, <1 и −" : "Четыре режима масштаба");
     cluster.hidden = true;
     const buttons = [exactZoomButton, reducedZoomButton, plainZoomButton];
     if (separateHalfPhases) {
       cluster.dataset.phaseMenu = "";
       fixedExactZoomButton.remove();
-      reducedZoomButton.querySelector("span").textContent = "Ф";
-      plainZoomButton.querySelector("span").textContent = "М";
+      reducedZoomButton.querySelector("span").textContent = "<1";
+      plainZoomButton.querySelector("span").textContent = "−";
+      exactZoomButton.title = "Установить 1/1. Увеличение доступно, минимальный масштаб 1/1";
+      exactZoomButton.setAttribute("aria-label", exactZoomButton.title);
     } else buttons.push(fixedExactZoomButton);
     cluster.append(...buttons.slice(1));
     fieldBoard.append(cluster);
-    exactZoomButton.setAttribute("aria-controls", cluster.id);
+    let center = exactZoomButton;
+    if (!separateHalfPhases) center.setAttribute("aria-controls", cluster.id);
     let closeTimer, touchOpening = false;
     const position = () => {
       if (cluster.hidden) return;
-      let rect = exactZoomButton.getBoundingClientRect();
+      let rect = center.getBoundingClientRect();
       const minimumTop = 32, maximumTop = innerHeight - 76;
       if (maximumTop < minimumTop || !rect.width || !rect.height) {
         cluster.hidden = true;
@@ -12002,9 +12014,9 @@
         return;
       }
       if (rect.top < minimumTop || rect.top > maximumTop) {
-        const scroller = exactZoomButton.closest(".romb-view-buttons");
+        const scroller = center.closest(".romb-view-buttons");
         if (scroller) scroller.scrollTop += rect.top - clamp(rect.top, minimumTop, maximumTop);
-        rect = exactZoomButton.getBoundingClientRect();
+        rect = center.getBoundingClientRect();
         if (rect.top < minimumTop || rect.top > maximumTop) {
           cluster.hidden = true;
           syncScaleModeCluster();
@@ -12014,6 +12026,71 @@
       cluster.style.left = rect.left - 48 + "px";
       cluster.style.top = rect.top - 24 + "px";
     };
+    if (separateHalfPhases) {
+      const modes = ["fixed", "compare", "plain"];
+      const rotations = new Map();
+      // Keep the actual selected button in the rail so keyboard commands,
+      // saved scenes and pointer clicks all use the same mode and position.
+      syncScaleRing = () => {
+        const index = Math.max(0, modes.indexOf(zoomMode));
+        const selected = buttons[index];
+        const changed = selected !== center;
+        const focused = changed && buttons.includes(document.activeElement);
+        const animate = changed && !cluster.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const before = animate && buttons.map(button => button.getBoundingClientRect());
+        if (changed) {
+          const previous = center;
+          center = selected;
+          previous.replaceWith(center);
+          cluster.append(previous);
+        }
+        for (const [i,button] of buttons.entries()) {
+          const active = button === center;
+          button.setAttribute("aria-pressed", String(active));
+          if (active) {
+            delete button.dataset.scaleSlot;
+            button.setAttribute("aria-expanded", String(!cluster.hidden));
+            button.setAttribute("aria-description", "Нажмите для следующего режима масштаба");
+          } else {
+            button.dataset.scaleSlot = i === (index+1)%3 ? "top" : "bottom";
+            button.removeAttribute("aria-expanded");
+            button.removeAttribute("aria-description");
+          }
+        }
+        if (changed) position();
+        if (focused && !cluster.hidden) center.focus({preventScroll:true});
+        if (before && !cluster.hidden) {
+          // Move only the artwork. The three hit targets stay at their new slots.
+          buttons.forEach((button,i) => {
+            const from = before[i], to = button.getBoundingClientRect();
+            if (!from.width || !to.width) return;
+            rotations.get(button)?.cancel();
+            const ghost = button.cloneNode(true);
+            ghost.removeAttribute("id");
+            ghost.removeAttribute("data-scale-slot");
+            ghost.setAttribute("aria-hidden","true");
+            ghost.inert = true;
+            ghost.classList.add("romb-scale-ghost");
+            ghost.style.left = to.left + "px";
+            ghost.style.top = to.top + "px";
+            fieldBoard.append(ghost);
+            const dx = from.left-to.left, dy = from.top-to.top;
+            const timing = {duration:155,easing:"ease-out"};
+            const motion = ghost.animate([
+              {transform:"translate("+dx+"px,"+dy+"px)"},
+              {transform:"translate("+(dx/2+(dx ? 4 : -7))+"px,"+(dy/2)+"px)"},
+              {transform:"translate(0,0)"}
+            ], timing);
+            button.animate([{opacity:0},{opacity:0}],timing);
+            rotations.set(button, motion);
+            motion.onfinish = motion.oncancel = () => {
+              ghost.remove();
+              if (rotations.get(button) === motion) rotations.delete(button);
+            };
+          });
+        }
+      };
+    }
     const open = () => {
       clearTimeout(closeTimer);
       cluster.hidden = false;
@@ -12028,32 +12105,42 @@
     const deferClose = () => {
       clearTimeout(closeTimer);
       closeTimer = setTimeout(() => {
-        if (!cluster.matches(":hover") && !exactZoomButton.matches(":hover") &&
-            !cluster.contains(document.activeElement) && document.activeElement !== exactZoomButton) close();
+        if (!cluster.matches(":hover") && !center.matches(":hover") &&
+            !cluster.contains(document.activeElement) && document.activeElement !== center) close();
       }, 180);
     };
-    for (const element of [exactZoomButton, cluster]) {
+    for (const element of separateHalfPhases ? [...buttons, cluster] : [center, cluster]) {
       element.addEventListener("pointerenter", event => { if (event.pointerType !== "touch") open(); });
       element.addEventListener("pointerleave", deferClose);
       element.addEventListener("focusin", open);
       element.addEventListener("focusout", deferClose);
     }
-    exactZoomButton.addEventListener("pointerdown", event => {
-      touchOpening = event.pointerType === "touch" && cluster.hidden;
-      if (touchOpening) open();
-    });
-    exactZoomButton.addEventListener("click", event => {
-      if (!event.isTrusted || (!touchOpening && !cluster.hidden)) return;
-      touchOpening = false;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      open();
-    }, {capture:true});
+    if (separateHalfPhases) {
+      for (const button of buttons) button.addEventListener("click", event => {
+        if (!event.isTrusted || button !== center) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        open();
+        buttons[(buttons.indexOf(center)+1)%3].click();
+      }, {capture:true});
+    } else {
+      center.addEventListener("pointerdown", event => {
+        touchOpening = event.pointerType === "touch" && cluster.hidden;
+        if (touchOpening) open();
+      });
+      center.addEventListener("click", event => {
+        if (!event.isTrusted || (!touchOpening && !cluster.hidden)) return;
+        touchOpening = false;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        open();
+      }, {capture:true});
+    }
     for (const button of buttons) button.addEventListener("keydown", event => {
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        exactZoomButton.focus({preventScroll:true});
+        center.focus({preventScroll:true});
         close();
       } else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
         event.preventDefault();
@@ -12064,7 +12151,7 @@
       }
     });
     document.addEventListener("pointerdown", event => {
-      if (!cluster.contains(event.target) && event.target !== exactZoomButton && !exactZoomButton.contains(event.target)) close();
+      if (!cluster.contains(event.target) && event.target !== center && !center.contains(event.target)) close();
     }, {capture:true});
     window.addEventListener("resize", position);
     window.addEventListener("scroll", position, {capture:true, passive:true});
@@ -12785,7 +12872,7 @@
   }
 
   function sameWaveFlow(ready, saved) {
-    return ready.direction === (saved.direction ?? "down") && ready.wrapRows === (saved.wrapRows ?? false);
+    return ready.rule === (saved.rule ?? "xor") && ready.direction === (saved.direction ?? "down") && ready.wrapRows === (saved.wrapRows ?? false);
   }
 
   function validateSharedScene(scene) {
@@ -12796,10 +12883,11 @@
     }
     if (scene.animatrix !== undefined) {
       const wave = scene.animatrix;
-      const keys = ["algorithm", "mode", "apexSeed", "direction", "wrapRows", "sourceFrame", "sourceLap", "pass", "sources", "controlSource", "erasures"];
+      const keys = ["algorithm", "mode", "rule", "apexSeed", "direction", "wrapRows", "sourceFrame", "sourceLap", "pass", "sources", "controlSource", "erasures"];
       if (!wave || typeof wave !== "object" || Array.isArray(wave) ||
           Object.keys(wave).some(key => !keys.includes(key)) ||
           wave.algorithm !== "codeWave" || !["mixed", "pure"].includes(wave.mode) ||
+          (wave.rule !== undefined && !["xor", "xnor"].includes(wave.rule)) ||
           (wave.apexSeed !== undefined && !["source", "first"].includes(wave.apexSeed)) ||
           (wave.direction !== undefined && !["down", "up"].includes(wave.direction)) ||
           (wave.wrapRows !== undefined && typeof wave.wrapRows !== "boolean") ||
@@ -15002,29 +15090,25 @@
     const minCenter = Math.min(36, 2 * minSide);
     const forwardFrom = clamp(to, left + minSide + minCenter, right - minSide);
     const backTo = clamp(from, left + minSide, forwardFrom - minCenter);
-    const split = (left + right) / 2;
     const lowerTop = clamp(Math.min(field.bottom, physical.bottom), top, lowerEnd);
-    const axis = dock?.width ? dock.left + dock.width / 2 : split;
-    const diameter = Math.max(0, Math.min(2 * (dock?.height || 36), dockTop - top,
+    const axis = dock?.width ? dock.left + dock.width / 2 : (left + right) / 2;
+    const diameter = Math.max(0, Math.min(192, lowerEnd - lowerTop,
       2 * (axis - left), 2 * (right - axis)));
     const zones = {
-      back:[left, top, backTo, lowerTop],
-      forward:[forwardFrom, top, right, lowerTop],
-      play:[axis - diameter / 2, dockTop - diameter, axis + diameter / 2, dockTop],
-      lowerBack:[left, lowerTop, split, lowerEnd],
-      lowerForward:[split, lowerTop, right, lowerEnd]
+      back:[left, lowerTop, axis, lowerEnd],
+      forward:[axis, lowerTop, right, lowerEnd],
+      play:[axis - diameter / 2, lowerEnd - diameter, axis + diameter / 2, lowerEnd]
     };
     draftZoomBounds = {left:backTo, right:forwardFrom};
     fieldActions.hidden = false;
     fieldStage.setAttribute("data-romb-field-actions", "");
     for (const button of fieldActionButtons) {
       const zone = button.parentElement;
-      const part = zone.dataset.lowerZone;
-      const [x,y,edge,end] = part ? zones[part === "back" ? "lowerBack" : "lowerForward"] : zones[button.dataset.rombFieldAction];
+      const [x,y,edge,end] = zones[button.dataset.rombFieldAction];
       const width = edge - x, height = end - y;
       zone.hidden = width <= 0 || height <= 0;
       if (zone.hidden) continue;
-      const size = Math.round(Math.min(128, width * .75, height * .8));
+      const size = Math.round(Math.min(128, width * (zone.dataset.lowerZone ? .48 : .75), height * .8));
       const style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px;--romb-field-action-size:${size}px`;
       if (zone.getAttribute("style") !== style) zone.setAttribute("style", style);
     }
@@ -16873,7 +16957,9 @@
   speed.addEventListener("change", save);
   // The old maximum has its own landing; the final zone snaps to unlimited.
   // Numeric values and native keyboard increments remain 0…117.
-  let speedPointer = null, speedGrip = null;
+  let speedPointer = null, speedGrip = null, speedLimit = 117;
+  // A new drag starting at the display refresh rate unlocks the last stop.
+  // The limit is fixed for the whole gesture, including pointerup.
   const moveSpeedPointer = event => {
     const rect = speed.getBoundingClientRect();
     if (!rect.width) return;
@@ -16884,7 +16970,7 @@
     const position = clamp(speedGrip
       ? speedGrip.start + (x - speedGrip.x) / Math.max(90, travel)
       : (x - hubSliderThumbHalf) / Math.max(1, travel), 0, 1);
-    const value = position >= 0.96 ? 117 : Math.round(Math.min(1, position / 0.92) * 116);
+    const value = position >= 0.96 ? speedLimit : Math.round(Math.min(1, position / 0.92) * 116);
     if (speed.valueAsNumber === value) return;
     speed.value = String(value);
     speed.dispatchEvent(new Event("input", {bubbles:true}));
@@ -16892,7 +16978,10 @@
   function startSpeedDrag(event) {
     if (Number(speed.max) !== 117 || event.button !== 0 || speed.disabled || speedPointer!==null) return;
     event.preventDefault();
-    if (event.currentTarget===speedValue) {
+    speedLimit = draftTwo && mainTab && speed.valueAsNumber < 116 ? 116 : 117;
+    const atScreen = draftTwo && mainTab && speed.valueAsNumber === 116;
+    if (event.currentTarget === speedValue || (atScreen &&
+        event.clientX >= speed.getBoundingClientRect().right - hubSliderThumbWidth)) {
       const rect=speed.getBoundingClientRect();
       if (!rect.width) return;
       speedGrip={x:(event.clientX-rect.left)*speed.clientWidth/rect.width,
@@ -17562,7 +17651,10 @@
       if (!current?.hasAttribute("title")) return;
       current.dataset.hubTip = current.title;
       current.removeAttribute("title");
-      box.textContent = current.dataset.hubTip;
+      box.textContent = separateHalfPhases && current.hasAttribute("aria-expanded") &&
+        [exactZoomButton,reducedZoomButton,plainZoomButton].includes(current)
+        ? "Сейчас " + current.querySelector("span").textContent + " · Нажмите для перехода по кругу 1/1 → <1 → − → 1/1"
+        : current.dataset.hubTip;
     }
 
     function dismiss() {
@@ -17587,7 +17679,7 @@
       }
       const button = current.getBoundingClientRect();
       const region = current.closest("#romb-scale-mode-cluster, #romb-view-group, .romb-control-group, .romb-side-menu, .hubRombGrid, #romb-hub-brand-anchor");
-      const scaleCluster = current === exactZoomButton ? byId("romb-scale-mode-cluster") : null;
+      const scaleCluster = current.hasAttribute("aria-expanded") && [exactZoomButton, reducedZoomButton, plainZoomButton].includes(current) ? byId("romb-scale-mode-cluster") : null;
       const panel = region?.querySelector(":scope > .romb-side-panel, :scope > .romb-group-panel");
       const rail = current.closest("#romb-view-group, #romb-scale-mode-cluster");
       const rects = [button, ...[region, scaleCluster, panel].filter(element => element?.getClientRects().length)
@@ -17640,7 +17732,7 @@
     root.addEventListener("pointerover", event => { if (event.pointerType !== "touch") enter(event, 450); }, true);
     root.addEventListener("focusin", event => {
       // Keep tap targets uncovered on touchscreens, retain keyboard hints.
-      if (event.target.closest?.(".phase-editor, .phase-diamonds, #romb-builder-tools") &&
+      if (event.target.closest?.(".phase-editor, .phase-diamonds, #romb-builder-tools, #romb-exact, #romb-plain-zoom, #romb-reduced-zoom, [data-romb-wave-rule]") &&
           !event.target.matches(":focus-visible")) return;
       enter(event, 350);
     });
@@ -17905,6 +17997,36 @@
       actualFrame.hidden = true;
       const targetText = targetFrame.appendChild(document.createElement("span"));
       const actualText = actualFrame.appendChild(document.createElement("span"));
+      if (draftTwo) {
+        const grip = document.createElement("i");
+        grip.setAttribute("aria-hidden","true");
+        targetFrame.append(grip);
+        let drag;
+        targetFrame.addEventListener("pointerdown", event => {
+          if (event.button || drag || frameSlider.disabled) return;
+          const travel = frameSlider.getBoundingClientRect().width - hubSliderThumbWidth;
+          if (travel <= 0) return;
+          event.preventDefault();
+          drag = {id:event.pointerId, x:event.clientX, value:frameSlider.valueAsNumber,
+            scale:(Number(frameSlider.max)-Number(frameSlider.min))/travel};
+          targetFrame.setPointerCapture(event.pointerId);
+          frameSlider.focus({preventScroll:true});
+        });
+        const moveFrame = event => {
+          if (event.pointerId !== drag?.id) return;
+          const next = Math.round(drag.value + (event.clientX-drag.x)*drag.scale);
+          if (next === frameSlider.valueAsNumber) return;
+          frameSlider.valueAsNumber = next;
+          frameSlider.dispatchEvent(new Event("input",{bubbles:true}));
+        };
+        targetFrame.addEventListener("pointermove", moveFrame);
+        targetFrame.addEventListener("pointerup", moveFrame);
+        targetFrame.addEventListener("lostpointercapture", event => {
+          if (event.pointerId !== drag?.id) return;
+          drag = null;
+          frameSlider.dispatchEvent(new Event("change",{bubbles:true}));
+        });
+      }
       brandAnchor.append(targetFrame, actualFrame);
       const ns = "http://www.w3.org/2000/svg";
       const textMasks = [brandName, brandDomain].map((button, index) => {
@@ -17928,7 +18050,11 @@
       }).filter(Boolean);
       let playBounds;
       function frameMarkerHeight(x) {
-        if (draftTwo) return playBounds.height;
+        if (draftTwo) {
+          // Lift the pointer continuously over the central Play diamond.
+          const distance = Math.abs(x-(playBounds.left+playBounds.right)/2);
+          return playBounds.height + Math.max(0, playBounds.height * .65 - distance);
+        }
         const overPlay = x + 1 > playBounds.left && x - 1 < playBounds.right;
         return playBounds.height * (overPlay ? 2 : 1);
       }
@@ -17948,14 +18074,14 @@
         marker.style.height = height + "px";
         const actualHeight = frameMarkerHeight(actualX);
         const actualTop = playBounds.bottom - actualHeight;
-        const labelSpacing = draftTwo ? playBounds.labelHeight + 2 : 18;
+        const labelSpacing = draftTwo ? playBounds.labelHeight + 25 : 18;
         let labelLift = 0;
         if (!actualFrame.hidden && Math.abs(actualTop - markerTop) < labelSpacing) {
           const minDistance = draftTwo ? (actualFrame.offsetWidth + targetFrame.offsetWidth) / 2
             : (actualValue.length + targetValue.length) * 4 + 12;
           if (Math.abs(actualX - x) < minDistance) labelLift = labelSpacing;
         }
-        const tipOffset = draftTwo ? playBounds.height / 2 - 1 : -3;
+        const tipOffset = draftTwo ? playBounds.height / 2 - 6 : -3;
         actualMarker.style.left = actualX - 1 + "px";
         const lineLift = draftTwo ? 0 : labelLift;
         actualMarker.style.top = actualTop - lineLift + "px";

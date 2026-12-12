@@ -439,11 +439,12 @@
       button(id,sign,"Оставить "+label+" половину. Повтор — целый ромб",()=>cut(id));
     }
     button("phases","Ф","Фазы общего поля · повтор для возврата к редактированию",togglePhases);
-    const waveControl=root.querySelector('[data-romb-wave-start="mixed"]');
+    const waveButtons=[...root.querySelectorAll('[data-romb-wave-start]')];
+    const waveControl=()=>waveButtons.find(b=>b.getAttribute("aria-pressed")==="true") ?? waveButtons[0];
     const inWave=()=>root.hasAttribute("data-romb-wave");
     button("wave","АМ","Аниматрица из кадров конструкции",()=>{
       if (!inWave()) stop();
-      waveControl.click();
+      waveControl().click();
       if (!inWave() && root.querySelector("#romb-wave-status")?.hasAttribute("data-error")) {
         menu=true;
         sync();
@@ -458,7 +459,7 @@
     button("paint","◐","Раскраска в два цвета · остальные параметры в меню ☰",()=>paintControl.click());
     button("findAxes","╫","Поиск осей и раскраска найденных узоров",()=>axisControl.click());
     function syncAnalysis() {
-      buttons.wave.disabled=waveControl.disabled;
+      buttons.wave.disabled=waveControl().disabled;
       buttons.wave.setAttribute("aria-pressed",String(inWave()));
       buttons.wave.title=inWave() ? "Вернуться из Аниматрицы к конструкции" : "Аниматрица из кадров конструкции";
       buttons.wave.setAttribute("aria-label",buttons.wave.title);
@@ -468,7 +469,7 @@
     }
     const analysisObserver=new MutationObserver(syncAnalysis);
     for (const el of [paintControl,axisControl,search]) analysisObserver.observe(el,{attributes:true,attributeFilter:["aria-pressed","open"]});
-    analysisObserver.observe(waveControl,{attributes:true,attributeFilter:["disabled","aria-pressed"]});
+    for (const button of waveButtons) analysisObserver.observe(button,{attributes:true,attributeFilter:["disabled","aria-pressed"]});
     analysisObserver.observe(root,{attributes:true,attributeFilter:["data-romb-wave"]});
     syncAnalysis();
     function pickRoute(mode,axis) {
