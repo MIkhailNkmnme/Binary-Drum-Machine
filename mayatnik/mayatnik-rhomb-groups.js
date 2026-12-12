@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  /* Group layout v0.098. */
+  /* Group layout v0.099. */
 
   const layoutVersion = 3;
   const canReorder = group => group.parentElement.matches(".romb-controls, .romb-hub-groups");
@@ -23,6 +23,10 @@
     if (byId.has("boundaries") && byId.has("paint") && !savedOrder.has("boundaries")) {
       order.splice(order.indexOf("boundaries"), 1);
       order.splice(order.indexOf("paint") + 1, 0, "boundaries");
+    }
+    if (byId.has("thinning") && byId.has("view") && !savedOrder.has("thinning")) {
+      order.splice(order.indexOf("thinning"), 1);
+      order.splice(order.indexOf("view") + 1, 0, "thinning");
     }
     // Keep the standalone layout migration that initially opens every group.
     if (!startCollapsed && stored?.version !== layoutVersion) {

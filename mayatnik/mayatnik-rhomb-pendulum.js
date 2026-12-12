@@ -5297,9 +5297,26 @@
     }
   }
 
-  function emptyFillLayers() {
-    if (!options.fillHoles && !options.fillBetween && !options.fillBetweenFour) return null;
+  function emptyFillEnabled() {
+    return options.fillHoles || options.fillBetween || options.fillBetweenFour;
+  }
+
+  function emptyFillLayers(selection) {
+    if (!emptyFillEnabled()) return null;
     const layers = [], bounds = fieldColumns();
+    if (selection) {
+      // The same mapping supplies the screen and the gap scans. Keep a private
+      // cursor so scanning cannot replace the coordinates used to paint a bit.
+      const s = {...selection};
+      bounds.start = s.start;
+      bounds.end = s.end;
+      bounds.selection = {
+        height:s.height, rows:s.rows, before:s.before?.val, rowSource:s.rowSource?.val,
+        key:[s.parity,s.board,s.rowZero,s.fill,boardPrevious,hiddenCheckerBits,
+          s.unfold && paintScene.packed?.key,s.before?.W,s.before?.H,s.rowSource?.W,s.rowSource?.H].join(":"),
+        read:(line,column) => selectedFieldBit(s,line,column)
+      };
+    }
     for (const {key, button, painter:sourcePainter} of emptyFills) {
       const painter = field.phaseRaster ? phasePaintTools[key] : sourcePainter;
       if (!options[key] || !painter) continue;
@@ -5321,7 +5338,7 @@
     return layers;
   }
 
-  function paintEmptyFill(output, priority, index, row, displayed, layers, palette = colorWords) {
+  function paintEmptyFill(output, priority, index, row, displayed, layers, palette = colorWords, line = row, column = displayed) {
     if (layers?.levelInk && !renderingPhaseSource) {
       const col = sourceColumn(displayed + layers.origin, field.W);
       const ink = layers.levelInk(row*field.W+col);
@@ -5330,15 +5347,20 @@
         return;
       }
     }
-    if (!layers) return;
+    paintGap(output, priority, index, line, column, layers, palette);
+  }
+
+  function paintGap(output, priority, index, row, displayed, layers, palette = colorWords) {
+    if (!layers) return false;
     for (const layer of layers) {
       const bit = layer.at(row, displayed);
       if (bit === -1) continue;
       const ink = palette[bit ^ Number(strobeRendering && strobeBits)];
       // A fill is visual only: leave the bit plane empty for XOR and XNOR.
       putPaintPixel(output, priority, index, ink, 8);
-      return;
+      return true;
     }
+    return false;
   }
 
   // Smaller rank wins: the order of coloring controls from top to bottom.
@@ -5435,7 +5457,7 @@
     else if (!onlyPatternCells()) putPaintPixel(output, priority, index, screenInk(colorWords[bit], false, bit), baseBitRank);
   }
 
-  function prepareCellPaint(marks, regionShade, includeEmptyLayers = true) {
+  function prepareCellPaint(marks, regionShade, includeEmptyLayers = true, selection = null) {
     const levelInk = options.triangleLevels ? triangleLevelInk() : null;
     const fillOnly = onlyContourCells();
     const fillInk = contourFillEnabled() && regionShade ? contourFillInk(regionShade, true) : null;
@@ -5457,7 +5479,7 @@
       });
       marks = {...marks, adjacent};
     }
-    let emptyLayers = includeEmptyLayers ? emptyFillLayers() : null;
+    let emptyLayers = includeEmptyLayers ? emptyFillLayers(selection) : null;
     if (levelInk && includeEmptyLayers) {
       emptyLayers ??= [];
       emptyLayers.origin = fieldColumns().origin;
@@ -5540,29 +5562,41 @@
   }
 
   function fieldSelection() {
-    if ((boardVisibility === "all" && (rowFill === "off" || rowVisibility === "all")) ||
-        !frame || privateRunDepth || field.phaseRaster || !canPackRows()) return null;
+    if (!field || field.phaseRaster) return null;
+    const thinRows = rowVisibility !== "all";
+    const fill = emptyFillEnabled();
+    const filtered = fill && (thinRows || hiddenCheckerBits);
+    if (privateRunDepth || !canPackRows()) {
+      // A wave block and an exported frame only use the filters active there.
+      if (!filtered || !draftTwo || !mainTab) return null;
+      return {...fieldColumns(), height:field.H, parity:renderedRowParity(fieldRowOrigin()),
+        rowZero:fieldRowOrigin(), board:-1, fill:"off"};
+    }
     const projection = paintScene.packed?.source === field ? paintScene.packed : null;
+    const needsSelection = boardVisibility !== "all" || (thinRows && rowFill !== "off");
+    const projectGaps = filtered || (fill && (projection || needsSelection));
+    if (!projectGaps && !(frame && needsSelection)) return null;
     const unfold = projection?.unfold;
     const {start, end, origin} = fieldColumns();
     const before = needsPreviousRows() ? previousRowSource(recordedFrameDifference(),unfold) : null;
     const rowSource = rowFill === "previous" && pinnedRows ? previousRowSource(pinnedRows,unfold) : before;
-    return {unfold, before, rowSource, rows:projection?.rows, origin,
+    return {unfold, before, rowSource, rows:projection?.rows, origin, fill:rowFill,
       start:unfold ? -origin : start, end:unfold ? field.W - origin : end,
       height:projection?.rows?.length ?? unfold?.sourceHeight ?? field.H,
       parity:renderedRowParity(unfold ? 0 : fieldRowOrigin()), rowZero:projection ? 0 : fieldRowOrigin(),
       board:boardVisibility === "all" ? -1 : Number(boardVisibility === "odd")};
   }
 
-  // -2 is a hidden cell, distinct from a genuine empty cell (-1) that may have a fill.
+  // -2 is hidden. Both negatives are gaps for the display fill, but only a
+  // genuine empty cell (-1) has source coordinates for triangle colours.
   // The source coordinates also drive the paint and the enlarged bit digits.
   function selectedFieldBit(s, line, column) {
     if (line < 0 || line >= s.height || column < s.start || column >= s.end) return -2;
     let row = s.rows ? s.rows[line] : line;
     let source = field;
     if (s.parity >= 0 && (row & 1) !== s.parity) {
-      if (rowFill === "previous") source = s.rowSource;
-      else if (rowFill === "down" && row > 0) row--;
+      if (s.fill === "previous") source = s.rowSource;
+      else if (s.fill === "down" && row > 0) row--;
       else return -2;
     }
     const displayed = column + s.origin;
@@ -5649,7 +5683,8 @@
     const top = Math.max(0, Math.ceil(y + bounds.top * scale - sy));
     const bottom = Math.min(height, Math.ceil(y + bounds.bottom * scale - sy));
     const difference = !renderingPhaseSource && screenDifference?.field === field ? screenDifference : null;
-    const paint = prepareAssemblyPaint(marks);
+    const paint = prepareAssemblyPaint(marks, !difference, s);
+    const emptyMatches = !renderingPhaseSource && activeWaveBlock ? sequenceSearch?.emptyMarks(field, paintFrame()) : null;
     let priority = paintPriorities.get(output);
     if (!priority) { priority = new Uint8Array(output.length); paintPriorities.set(output, priority); }
     else priority.fill(0);
@@ -5658,19 +5693,30 @@
       for (let px = left; px < right; px++) {
         const u = (px + sx - x) * step;
         const line = Math.floor(square ? u + v : v), column = Math.floor(square ? u - v : u);
+        const index = py * width + px;
+        let sampleLine = line, sampleColumn = column;
         let bit = selectedFieldBit(s, line, column);
+        if (bit === -2 && paintGap(output, priority, index, line, column, paint.emptyLayers)) continue;
         // A reduced pixel can sample the hidden half of every 2×2 block.
         if (bit === -2 && scale < 1 && !sample) {
           const dx = u - Math.floor(u) < .5 ? 1 : -1, dy = v - Math.floor(v) < .5 ? 1 : -1;
-          bit = selectedFieldBit(s, line, column + dx);
-          if (bit === -2) bit = selectedFieldBit(s, line + dy, column);
-          if (bit === -2) bit = selectedFieldBit(s, line + dy, column + dx);
+          sampleColumn = column + dx;
+          bit = selectedFieldBit(s, line, sampleColumn);
+          if (bit === -2) {
+            sampleLine = line + dy;
+            sampleColumn = column;
+            bit = selectedFieldBit(s, sampleLine, sampleColumn);
+          }
+          if (bit === -2) {
+            sampleColumn = column + dx;
+            bit = selectedFieldBit(s, sampleLine, sampleColumn);
+          }
         }
         if (bit === -2) continue;
-        const index = py * width + px;
         if (difference && !s.old) paintDifferenceCell(output, index, s.row, s.col, bit, difference);
         else if (bit >= 0) paintAssemblyCell(output, priority, index, s.row, s.col, bit, paint);
-        else paintEmptyFill(output, priority, index, s.row, s.col - s.origin, paint.emptyLayers);
+        else if (emptyMatches?.has(s.row * field.W + s.col)) paintMatchedZero(output, priority, index, s.row * field.W + s.col);
+        else paintEmptyFill(output, priority, index, s.row, s.col - s.origin, paint.emptyLayers, colorWords, sampleLine, sampleColumn);
       }
     }
   }
@@ -6266,7 +6312,7 @@
     map.set(key, value);
   }
 
-  function paintReducedField(source, factor, offsetX, offsetY, draw) {
+  function paintReducedField(source, factor, offsetX, offsetY, draw, selection) {
     const W = Math.ceil(source.W / factor), H = Math.ceil(source.H / factor);
     const count = W * H;
     if (phaseBitBuffer.length < count) phaseBitBuffer = new Int8Array(count);
@@ -6283,8 +6329,9 @@
     let first = H, end = 0;
     for (let row = 0, y = offsetY; row < H; row++, y += factor) {
       for (let col = 0, x = offsetX; col < W; col++, x += factor) {
-        const bit = x < source.W && y < source.H ? source.val[y * source.W + x] : -1;
-        local.val[row * W + col] = bit;
+        const bit = x >= source.W || y >= source.H ? -1 : selection
+          ? selectedFieldBit(selection, y, x - selection.origin) : source.val[y * source.W + x];
+        local.val[row * W + col] = bit < 0 ? -1 : bit;
         if (bit >= 0) { first = Math.min(first, row); end = row + 1; }
       }
     }
@@ -6314,7 +6361,7 @@
         patternPainter = phasePaintTools.pattern;
         patternPainterWidth = W;
         const marks = patterns ? updatePatternMarks(patternPainter) : null;
-        draw(prepareAssemblyPaint(marks));
+        draw(prepareAssemblyPaint(marks), local);
       });
     } finally {
       depth = oldDepth; wavePaintSource = oldWave;
@@ -6346,6 +6393,7 @@
     const parity = renderedRowParity(fieldRowOrigin()), atFrame = paintFrame();
     const difference = !free && screenDifference?.field === source ? screenDifference : null;
     const localColors = !difference && phasePaintEnabled();
+    const selection = localColors && emptyFillEnabled() ? fieldSelection() : null;
     const palette = [screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)];
     const emptyMatches = activeWaveBlock && sequenceSearch?.emptyMarks(source, atFrame, true);
     const priority = new Uint8Array(1), pixel = new Uint32Array(1);
@@ -6356,12 +6404,14 @@
         if (tile.freeCells?.length !== tile.words.length) tile.freeCells = new Uint8Array(tile.words.length);
         else tile.freeCells.fill(0);
       }
-      function draw(paint) {
+      function draw(paint, local) {
         for (let r = 0, y = top + offsetY; r < height && y < H; r++, y += factor) {
-          if (parity >= 0 && (y & 1) !== parity) continue;
+          if (!selection && parity >= 0 && (y & 1) !== parity) continue;
           for (let c = 0, x = left + offsetX; c < width && x < W; c++, x += factor) {
-            const index = y * W + x, bit = val[index], at = r * width + c;
-            if (hiddenCheckerBits && hidesCheckerCell(y, x, bit, source)) continue;
+            const index = y * W + x, at = r * width + c;
+            const row = r + top / factor, col = c + left / factor;
+            const bit = selection ? local.val[row * local.W + col] : val[index];
+            if (!selection && hiddenCheckerBits && hidesCheckerCell(y, x, bit, source)) continue;
             if (difference) {
               paintDifferenceCell(tile.words, at, y, x, bit, difference);
               continue;
@@ -6373,7 +6423,6 @@
             if (matched) {
               tile.words[at] = sequenceInks[(matchedZero ? 0 : bit) + (selected ? 2 : 0)];
             } else if (paint) {
-              const row = r + top / factor, col = c + left / factor;
               pixel[0] = priority[0] = 0;
               if (bit >= 0) paintAssemblyCell(pixel, priority, 0, row, col, bit, paint);
               else paintEmptyFill(pixel, priority, 0, row, col, paint.emptyLayers);
@@ -6382,7 +6431,7 @@
           }
         }
       }
-      if (localColors) paintReducedField(source, factor, offsetX, offsetY, draw);
+      if (localColors) paintReducedField(source, factor, offsetX, offsetY, draw, selection);
       else draw(null);
       if (!free && tile.ctx) tile.ctx.putImageData(tile.image, 0, 0);
     }
@@ -7505,7 +7554,7 @@
     return true;
   }
 
-  function prepareAssemblyPaint(marks, includeEmptyLayers = true) {
+  function prepareAssemblyPaint(marks, includeEmptyLayers = true, selection = null) {
     const {start, end, origin} = fieldColumns();
     if (renderingPhaseSource) return {start, origin, displayWidth:end - start};
     const fill = contourFillEnabled();
@@ -7517,7 +7566,7 @@
       if (fill) regionShade = contourRegionShade(raster, 1, false, viewport);
       if (showDiagonalFill) diagonalShade = contourRegionShade(raster, 1, true, viewport);
     }
-    return {...prepareCellPaint(marks, regionShade, includeEmptyLayers), start, origin, displayWidth:end - start,
+    return {...prepareCellPaint(marks, regionShade, includeEmptyLayers, selection), start, origin, displayWidth:end - start,
       rowOrigin:fieldRowOrigin(), diagonalShade,
       tierHeight:fractalActive() && alternateFractalTiers ? fractalTileHeight(depth) : 0};
   }
@@ -12432,6 +12481,26 @@
       drag = null;
       mark();
     });
+  }
+
+  function mountThinningGroup() {
+    const viewGroup = byId("romb-field-view-group");
+    const group = document.createElement("div");
+    group.className = "romb-control-group romb-view-group";
+    group.dataset.rombGroup = "thinning";
+    group.id = "romb-thinning-group";
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", "Прореживание строк и шахматной сетки, заливка пустот");
+    const title = document.createElement("div");
+    title.className = "romb-group-title";
+    title.dataset.icon = "▦";
+    title.textContent = "Прорежи";
+    // Move complete controls, including their popup, shortcuts and saved state.
+    group.append(title, ...viewGroup.querySelectorAll(
+      ":scope > :is(.romb-parity, #romb-pack-rows, .romb-gap-pair, #romb-field-unfold-controls, .romb-board-parity)"
+    ), byId("romb-fill-holes"), byId("romb-fill-between").parentElement,
+      byId("romb-fill-between-vertical").parentElement, byId("romb-empty-fill-status"));
+    viewGroup.after(group);
   }
 
   function splitPaintGroups(container) {
@@ -19553,6 +19622,7 @@
       frameControl.querySelector(".romb-frame-row").append(loopMenu);
     }
     splitPaintGroups(byId("romb-controls"));
+    if (draftTwo && mainTab) mountThinningGroup();
     mountPatternColorPickers(byId("romb-controls"));
     if (mainTab) mountSideMenus();
     if (draftTwo && !ringComparisonPane) {
