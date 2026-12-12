@@ -14464,7 +14464,7 @@
   }
 
   function positionFieldActions(rect, field, dimensions) {
-    const dock = field && play.parentElement.getBoundingClientRect();
+    const dock = field && play.getBoundingClientRect();
     const physical = fieldTurn?.active ? fieldTurn.physicalRect() : rect;
     const left = Math.max(0, physical.left), right = Math.min(document.documentElement.clientWidth, physical.right);
     const dockTop = Math.min(innerHeight, dock?.height ? dock.top : innerHeight);
@@ -14485,12 +14485,12 @@
     const split = (left + right) / 2;
     const lowerTop = clamp(Math.min(field.bottom, physical.bottom), top, lowerEnd);
     const axis = dock?.width ? dock.left + dock.width / 2 : split;
-    const diameter = Math.max(0, Math.min(2 * (dock?.height || 36), lowerEnd - top,
+    const diameter = Math.max(0, Math.min(2 * (dock?.height || 36), dockTop - top,
       2 * (axis - left), 2 * (right - axis)));
     const zones = {
       back:[left, top, backTo, lowerTop],
       forward:[forwardFrom, top, right, lowerTop],
-      play:[axis - diameter / 2, lowerEnd - diameter, axis + diameter / 2, lowerEnd],
+      play:[axis - diameter / 2, dockTop - diameter, axis + diameter / 2, dockTop],
       lowerBack:[left, lowerTop, split, lowerEnd],
       lowerForward:[split, lowerTop, right, lowerEnd]
     };
@@ -16921,6 +16921,28 @@
     fieldBoard.append(box);
     let current, timer, placementFrame;
 
+    const players = [byId("romb-hub-watermark"), byId("romb-phase-preview-controls")].filter(Boolean);
+    function clearPlayerTitle(element) {
+      if (!element.hasAttribute("title")) return;
+      if (element.matches("button,input,select") && !element.hasAttribute("aria-label") && element.title)
+        element.setAttribute("aria-label", element.title);
+      element.removeAttribute("title");
+    }
+    const playerTitles = new MutationObserver(records => {
+      for (const record of records) {
+        if (record.type === "attributes") clearPlayerTitle(record.target);
+        else for (const node of record.addedNodes) {
+          if (node.nodeType !== Node.ELEMENT_NODE) continue;
+          clearPlayerTitle(node);
+          node.querySelectorAll("[title]").forEach(clearPlayerTitle);
+        }
+      }
+    });
+    for (const player of players) {
+      player.querySelectorAll("[title]").forEach(clearPlayerTitle);
+      playerTitles.observe(player, {subtree:true, childList:true, attributes:true, attributeFilter:["title"]});
+    }
+
     function takeTitle() {
       if (!current?.hasAttribute("title")) return;
       current.dataset.hubTip = current.title;
@@ -16978,6 +17000,7 @@
     }
 
     function enter(event, delay) {
+      if (players.some(player => player.contains(event.target))) { leave(); return; }
       const control = event.target.closest?.("[title], [data-hub-tip]");
       if (!control) return;
       if (control === current) {
