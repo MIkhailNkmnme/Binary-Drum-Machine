@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.298 */
+/* Ромбовый Маятник v0.299 */
 (() => {
   "use strict";
 
@@ -10521,7 +10521,8 @@
       button.title = option.title || option.textContent;
       const label = document.createElement("span");
       label.className = "gz-nm";
-      label.textContent = option.textContent;
+      label.textContent = draftTwo && axis && option.value === "unlimited" ? "∞" : option.textContent;
+      if (label.textContent !== option.textContent) button.setAttribute("aria-label", option.textContent);
       button.append(label);
       if (editFraction && option.value === "fraction") button.setAttribute("aria-expanded", "false");
       button.addEventListener("click", () => {
@@ -10540,10 +10541,10 @@
       });
       return button;
     });
-    if (draftTwo && select === size && !hubScene) {
+    if (draftTwo && !hubScene && (select === size || axis)) {
       const rows = [];
       for (let first = 0; first < choices.length;) {
-        const buttons = choices.slice(first, first + (first === 0 ? 3 : 2));
+        const buttons = choices.slice(first, first + (select === size && first === 0 ? 3 : 2));
         first += buttons.length;
         if (buttons.length === 1) {
           rows.push(buttons[0]);
@@ -11742,7 +11743,7 @@
 
   function mountVariantComparison() {
     const button = byId("romb-compare-variants");
-    if (!button || !variantDialog) return;
+    if (!variantDialog) return;
     const panes = [...variantDialog.querySelectorAll("iframe")];
     const labels = [...variantDialog.querySelectorAll(".romb-variant-grid h3")];
     const ringButton = draftTwo && mainTab ? byId("romb-compare-ring") : null;
@@ -11761,7 +11762,7 @@
           const variant = ring ? {...scene, animatrix:{...scene.animatrix, wrapRows}} : scene;
           const url = new URL(sceneUrl(variant));
           url.searchParams.set("compare-pane", ring ? "ring" : "1");
-          url.searchParams.set("v", "453");
+          url.searchParams.set("v", "454");
           return url.href;
         });
       } catch (error) {
@@ -11770,7 +11771,7 @@
         return;
       }
       const names = ring ? ["Кольцо включено", "Кольцо выключено"] : ["Вариант А", "Вариант Б"];
-      byId("romb-variant-title").textContent = ring
+      variantDialog.querySelector("#romb-variant-title").textContent = ring
         ? "Кольцо строк · проход " + formatter.format(scene.animatrix.pass) : "Сравнение вариантов";
       returnFocus = ring ? ringTrigger : null;
       stop();
@@ -11783,10 +11784,10 @@
       });
       variantDialog.showModal();
     }
-    button.addEventListener("click", () => {
+    button?.addEventListener("click", () => {
       if (!fieldResize && !variantDialog.open) showVariants(captureShareScene());
     });
-    if (ringButton) {
+    if (ringButton && ringTrigger) {
       fieldBoard.append(ringButton);
       function positionRingComparison() {
         if (ringButton.hidden) return;
