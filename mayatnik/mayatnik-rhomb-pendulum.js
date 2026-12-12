@@ -53,6 +53,12 @@
   const sideLayoutSummary = sideLayoutPicker?.querySelector("summary");
   const sideTileButtons = [...(sideLayoutPicker?.querySelectorAll(".romb-side-tile") ?? [])];
   const sideLayouts = ["column", "diagonal-left", "diagonal-right", "diamond"];
+  const sideWorkbench = byId("romb-side-workbench"), sideEditorPanel = byId("romb-free-sides");
+  const sideColors = ["#86efff", "#ffd38c", "#c8afff", "#ff9ea0"];
+  const sideLabels = ["левой половины первого ромба", "правой половины первого ромба",
+    "левой половины второго ромба", "правой половины второго ромба"];
+  const sideChoices = [];
+  let sideEditor, freeSideBlend = "xor";
   const defaultSideTileOrder = [0, 2, 3, 1];
   const centerOptions = byId("romb-assembly-center-options");
   const centerExtendButton = byId("romb-center-extend");
@@ -1048,8 +1054,13 @@
     selectedAssembly = !inline && !hubScene && !hubFour && (!variantPane || ringComparisonPane) && assemblyButtons.some(([id, button]) =>
       button && id === assembly && (id !== "four" || fourPendulums)) ? assembly : "";
     showAssemblyOnly = saved.showAssemblyOnly === true;
-    // Legacy links with a horizontal strip now open the compact stationary stack.
     sideAssemblyLayout = sideLayouts.includes(saved.sideAssemblyLayout) ? saved.sideAssemblyLayout : "column";
+    freeSideBlend = ["xor","and","xnor"].includes(saved.freeSideBlend) ? saved.freeSideBlend : "xor";
+    if (sideEditor) {
+      const points = saved.freeSidePositions;
+      sideEditor.restore(window.MayatnikRhombFreePhases.validPositions(points) &&
+        points.every(([x,y]) => Math.max(Math.abs(x), Math.abs(y)) <= maxFrame) ? points : null);
+    }
     const tileOrder = saved.sideTileOrder;
     sideTileOrder = Array.isArray(tileOrder) && tileOrder.length === 4 && tileOrder.every(index => defaultSideTileOrder.includes(index))
       ? [...tileOrder] : [...defaultSideTileOrder];
@@ -1282,6 +1293,7 @@
       fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, sideAssemblyLayout, sideTileOrder:[...sideTileOrder],
+      ...(sideEditor ? {freeSideBlend, freeSidePositions:sideEditor.capture()} : {}),
       sideTileTransforms:sideTileTransforms.map(tile => ({...tile})), showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator, strobeFrameMode, strobeScope,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
@@ -4804,6 +4816,19 @@
     return clamp(center, half, extent - half);
   }
 
+  function canPanDraftField() {
+    return draftTwo && mainTab && !builder?.active && !fieldWave?.values && !fieldTurn?.active &&
+      !options.cornerPhases && !rhombCopiesActive() && !frameSequenceActive() && !view.gifCrop.enabled &&
+      !fixedVideoFormat() && (!selectedAssembly || selectedAssembly === "sides") &&
+      !fieldBoard.classList.contains("romb-phases-only");
+  }
+
+  function panCenter(center, extent, visible) {
+    // Keep the centre of a small drawing reachable, even at the edge of the viewport.
+    const radius = Math.max(0, (extent - visible) / 2) + .4 * visible;
+    return clamp(center, extent / 2 - radius, extent / 2 + radius);
+  }
+
   function matchingBlock(row, col, firstCenter, secondCenter) {
     const {W, H} = field;
     const top = row - (row & 1);
@@ -6329,8 +6354,12 @@
       }
       const normalDraftField = draftTwo && mainTab && !wave && !selectedAssembly && !options.cornerPhases &&
         !view.gifCrop.enabled && !rhombCopiesActive();
-      if (normalDraftField && !fieldTurn?.active && !mobileDraft?.matches && cssHeight > innerHeight) topScrollSpace = Math.round(innerHeight / 2);
       const visibleHeight = innerHeight - (parseFloat(fieldBoard.style.getPropertyValue("--romb-bottom-space")) || 42);
+      if (!mobileDraft?.matches && !fieldTurn?.active &&
+          ((normalDraftField && cssHeight >= visibleHeight) ||
+           (canPanDraftField() && (fieldBoard.hasAttribute("data-assembly-stack") || cssHeight >= visibleHeight)))) {
+        topScrollSpace = Math.round(innerHeight / 2);
+      }
       if (normalDraftField && !fieldTurn?.active && cssHeight < visibleHeight) {
         const centeredTop = (visibleHeight - cssHeight) / 2;
         const printed = frameSequenceActive() ? bounds : fullFieldBounds();
@@ -7053,8 +7082,18 @@
     }
     fieldBoard.toggleAttribute("data-assembly-stack", sides);
     fieldBoard.toggleAttribute("data-assembly-compact", compact);
-    assemblyField.hidden = assemblyDivider.hidden = !mode;
-    assemblyLeft.hidden = assemblyLeftDivider.hidden = !sides || compact;
+    const tools = sides && !!sideEditor;
+    const editing = tools && sideAssemblyLayout === "free";
+    fieldBoard.toggleAttribute("data-side-tools",tools);
+    if (sideWorkbench) sideWorkbench.hidden = !tools;
+    if (sideEditor && sideEditorPanel.hidden === editing) {
+      sideEditorPanel.hidden = !editing;
+      if (!editing) sideEditor.clear();
+    }
+    assemblyField.hidden = !mode || editing;
+    assemblyDivider.hidden = !mode || (tools && compact);
+    assemblyLeft.hidden = !sides || compact;
+    assemblyLeftDivider.hidden = !sides || compact || tools;
     if (assemblyExtra) assemblyExtra.hidden = !sides || compact || sideAssemblySources().length < 2;
     return mode;
   }
@@ -7530,7 +7569,34 @@
     const paint = prepareAssemblyPaint(marks);
     const rows = rhombRows(), radius = Math.min(depth - 1, Math.floor((rows - 1) / 2));
     const sources = sideAssemblySources();
-    const placement = sideAssemblyLayout !== "column" ? sideAssemblyPlacement(sources) : null;
+    const editing = sideAssemblyLayout === "free";
+    const placement = sideAssemblyLayout !== "column" && !editing ? sideAssemblyPlacement(sources) : null;
+    if (sideEditor) {
+      const count = sources.length * 2;
+      const odd = sideAssemblyStep() % 2 === 1;
+      const legend = byId("romb-side-origin");
+      for (let i = 0; i < 4; i++) legend.children[i].hidden = i >= count;
+      const hint = odd ? "Нечётный шаг · половины отражены по вертикальной оси" : "Чётный шаг · достройки появятся на следующем шаге";
+      if (legend.lastElementChild.textContent !== hint) legend.lastElementChild.textContent = hint;
+      byId("romb-side-blend").hidden = !editing;
+      for (const {button,layout,blend} of sideChoices) {
+        const selected = layout ? layout === sideAssemblyLayout : blend === freeSideBlend;
+        if (button.getAttribute("aria-pressed") !== String(selected)) button.setAttribute("aria-pressed", String(selected));
+        if (button.disabled !== !!liveRecorder?.active) button.disabled = !!liveRecorder?.active;
+      }
+      if (sideEditorPanel.inert !== !!liveRecorder?.active) sideEditorPanel.inert = !!liveRecorder?.active;
+      if (editing && count) {
+        // Paint just the viewport. A large N or a distant tile must not allocate a canvas for the whole layout.
+        sideEditor.paint({width:2*radius+1, height:rows, ratio, cellSize:scale, count,
+          shape:outlinePolygon({center:radius,top:0}),
+          draw(element, positions, left, top) {
+            const raster = assemblyRaster(element);
+            const placement = freeSidePlacement(sources, positions, false);
+            paintSideAssemblyPlacement(raster, left, top, scale, paint, placement);
+            raster.context.putImageData(raster.image, 0, 0);
+          }});
+      }
+    }
     // Use the selected physical pixel scale, including 1:1; never fit copies to a pane.
     for (const [name, cells] of [["width", placement?.width ?? 2 * radius + 1], ["height", placement?.height ?? rows]]) {
       const property = "--romb-side-copy-" + name;
@@ -7543,10 +7609,9 @@
       raster.context.putImageData(raster.image, 0, 0);
     }
     const panels = [[assemblyLeftCanvas, assemblyCanvas], assemblyExtraCanvases];
-    const colors = [["#86efff", "#ffd38c"], ["#c8afff", "#ff9ea0"]];
     const sourceRaster = fieldRaster(x, y, scale, projectedBounds());
     for (const [index, source] of sources.entries()) {
-      if (!placement) {
+      if (!placement && !editing) {
         for (const [half, element] of panels[index].entries()) {
           if (!element || !resizeAssemblyCanvas(element, ratio)) continue;
           const raster = assemblyRaster(element);
@@ -7555,11 +7620,30 @@
           raster.context.putImageData(raster.image, 0, 0);
         }
       }
-      paintSideSourceFrames(sourceRaster, scale, source, colors[index]);
+      paintSideSourceFrames(sourceRaster, scale, source, sideColors.slice(2*index,2*index+2));
     }
   }
 
+  function sidePairs(width, height) {
+    return sideLabels.map((_,i) => [(i%2)*(width+24), Math.floor(i/2)*(height+24)]);
+  }
+
+  function freeSidePlacement(sources, positions, normalize) {
+    const height = rhombRows(), radius = Math.floor((height-1)/2), width = 2*radius+1;
+    const points = (positions ?? sidePairs(width,height)).slice(0,2*sources.length);
+    if (!points.length) return {width,height,tiles:[]};
+    const xs = points.map(p=>p[0]), ys = points.map(p=>p[1]);
+    // The editor has an independent camera. The assembled result starts at its first occupied bounding box.
+    const left = normalize ? Math.min(...xs) : 0, top = normalize ? Math.min(...ys) : 0;
+    const tiles = points.map(([x,y,flip=0],i) => [
+      x-left+radius, y-top, i%2 ? 1 : -1, sources[Math.floor(i/2)],
+      {mirrored:!!(flip & 2),turned:false}
+    ]);
+    return {width:width+Math.max(...xs)-Math.min(...xs), height:height+Math.max(...ys)-Math.min(...ys), tiles, blend:freeSideBlend};
+  }
+
   function sideAssemblyPlacement(sources) {
+    if (sideAssemblyLayout === "free") return freeSidePlacement(sources, sideEditor.capture(), true);
     const rows = rhombRows(), radius = Math.floor((rows - 1) / 2);
     // Two shared edges touch when their row and column offsets add up to the tile height.
     const downRight = radius + Number(rows % 2 === 0), right = rows - downRight;
@@ -7582,9 +7666,15 @@
     return {width:2 * radius + 1 + right, height:Math.max(1, sources.length) * (pairHeight + 2) - 2, tiles};
   }
 
-  function paintSideAssemblyPlacement(raster, x, y, scale, paint, {tiles}) {
+  function paintSideAssemblyPlacement(raster, x, y, scale, paint, {tiles,blend}) {
+    let mixed;
+    if (blend) {
+      raster.coverage ??= new Uint8Array(raster.pixels.length);
+      raster.coverage.fill(0);
+      mixed = {bits:raster.coverage, mode:blend};
+    }
     for (const [center, top, side, source, transform] of tiles) {
-      paintSideAssemblyPixels(raster, side, scale, x + center * scale, y + top * scale, paint, source, transform);
+      paintSideAssemblyPixels(raster, side, scale, x + center * scale, y + top * scale, paint, source, transform, mixed);
     }
   }
 
@@ -7592,7 +7682,7 @@
     return frame + (cycle?.period || 0) * (cycle?.lap || 0);
   }
 
-  function paintSideAssemblyPixels({pixels, width, height, digits}, side, scale, x, y, paint, sourcePair, transform) {
+  function paintSideAssemblyPixels({pixels, width, height, digits}, side, scale, x, y, paint, sourcePair, transform, mixed) {
     const screenSample = plainScreenSample(scale), sampleX = screenSample?.x ?? .5, sampleY = screenSample?.y ?? .5;
     if (!sourcePair || sideAssemblyStep() % 2 !== 1) return;
     const {upper, lower} = sourcePair;
@@ -7637,6 +7727,7 @@
         let cell = row * W + column;
         const index = py * width + px;
         if (val[cell] < 0 && emptyMatches?.has(cell)) {
+          if (mixed?.bits[index]) continue;
           paintMatchedZero(pixels, priority, index, cell);
           continue;
         }
@@ -7647,14 +7738,25 @@
             cell = row * W + column;
           }
         }
-        const bit = val[cell];
+        let bit = val[cell];
         if (bit < 0) {
+          if (mixed?.bits[index]) continue;
           if (emptyMatches?.has(cell)) paintMatchedZero(pixels, priority, index, cell);
           else paintEmptyFill(pixels, priority, index, row, sampleColumn - origin, paint.emptyLayers, sideInks);
           continue;
         }
         if (hiddenCheckerBits && hidesCheckerCell(row, column, bit)) continue;
-        if (sideInks && !sequenceSearch?.has(field, frame, cell)) pixels[index] = sideInks[bit ^ invert];
+        if (mixed) {
+          // Empty cells contribute nothing. Keep the raw reduction so XNOR inverts once for 2–4 layers.
+          const previous = mixed.bits[index];
+          const reduced = !previous ? bit : mixed.mode === "and" ? (previous-1) & bit : (previous-1) ^ bit;
+          mixed.bits[index] = reduced + 1;
+          bit = reduced ^ Number(previous && mixed.mode === "xnor");
+          pixels[index] = 0;
+          if (paintBitTarget?.output === pixels) paintBitTarget.bits[index] = bit;
+        }
+        if (mixed && bit !== val[cell]) pixels[index] = screenInk(colorWords[bit], false, bit);
+        else if (sideInks && !sequenceSearch?.has(field, frame, cell)) pixels[index] = sideInks[bit ^ invert];
         else paintAssemblyCell(pixels, priority, index, row, column, bit, paint);
         if (glyphPixel) paintWaveDigitPixel(pixels, index, px, py, x + (offset + .5) * scale,
           y + (localRow + .5) * scale, glyphPixel, bit);
@@ -8686,10 +8788,13 @@
       }
       const scale = compare ? 1 : selectedScale;
       const cssScale = scale / ratio;
+      const canPan = canPanDraftField();
+      const centerLimit = canPan ? panCenter : boundCenter;
+      let centerOffset = 0;
       if (!fixedVideoFormat() && fieldTurn?.active) {
         fieldTurn.positionCamera(view,bounds,cssScale,fullHeight,fieldTopScrollSpace,boundCenter);
       } else if (!fixedVideoFormat()) {
-        view.x = bounds.left + boundCenter(view.x - bounds.left, viewWidth, rect.width / cssScale);
+        view.x = bounds.left + centerLimit(view.x - bounds.left, viewWidth, rect.width / cssScale);
         if (bookCamera) {
           // This viewport has its own centred origin, independent of page scrolling.
           view.y = bounds.top + boundCenter(view.y - bounds.top, viewHeight, rect.height / cssScale);
@@ -8700,12 +8805,13 @@
           const scrollsWithPage = fullHeight && (!draftTwo || wholeStudy || fieldTopScrollSpace > 0 || rect.height <= viewHeight * cssScale);
           view.y = scrollsWithPage
             ? bounds.top + (rect.top - fieldStage.getBoundingClientRect().top + rect.height / 2 - fieldTopScrollSpace) / cssScale
-            : bounds.top + boundCenter(view.y - bounds.top, viewHeight, rect.height / cssScale);
-          // Shrinking the space below the field keeps its original screen position.
-          view.y -= Math.max(0, fieldCenterReferenceHeight - rect.height) / (2 * cssScale);
+            : bounds.top + centerLimit(view.y - bounds.top, viewHeight, rect.height / cssScale);
+          // A layout inset must not accumulate in a movable camera on each repaint.
+          centerOffset = Math.max(0, fieldCenterReferenceHeight - rect.height) / 2;
+          if (!canPan) { view.y -= centerOffset / cssScale; centerOffset = 0; }
         }
       }
-      canvas.classList.toggle("romb-zoomed", !wholeStudy && (viewWidth * cssScale > rect.width + 0.5 ||
+      canvas.classList.toggle("romb-zoomed", !wholeStudy && (canPan || viewWidth * cssScale > rect.width + 0.5 ||
         viewHeight * cssScale > (fullHeight ? Math.min(innerHeight, rect.height) : rect.height) + 0.5));
       if ((wholeStudy || rhombLayout) && fieldStage.dataset.scrollSide !== "center") delete fieldStage.dataset.scrollSide;
 
@@ -8713,7 +8819,7 @@
       const h = Math.max(1, Math.round(rect.height * ratio));
       const center = horizontalCenter() - fieldColumns().origin;
       const x = Math.round(w / 2 - view.x * scale);
-      const y = Math.round(h / 2 - view.y * scale);
+      const y = Math.round(h / 2 - view.y * scale + centerOffset * ratio);
       const grid = {x,y,scale,width:w,height:h,center,square:options.square};
       const gridKey = JSON.stringify(grid);
       // Keep the previous composite until all layers share both this step and camera.
@@ -11672,6 +11778,49 @@
         : choices[(index + direction + choices.length) % choices.length];
       next?.focus();
     });
+  }
+
+  function mountSideWorkbench() {
+    const editor = window.MayatnikRhombFreePhases;
+    if (!draftTwo || !mainTab || !sideWorkbench || !editor) return;
+    sideLayouts.push("free");
+    sideEditor = editor.mount(sideEditorPanel, () => { save(); redraw(); },
+      {labels:sideLabels,colors:sideColors,initialLayout:sidePairs});
+    const layouts = byId("romb-side-layout"), blends = byId("romb-side-blend"), legend = byId("romb-side-origin");
+    for (const [layout,icon,caption,title] of [
+      ["column","☷","Столбец","Показать достройки одну под другой"],
+      ["free","✥","Конструктор","Двигать достроенные ромбы по одному или вместе"],
+      ["diamond","◇","Впритык","Сложить большой ромб по схеме «Впритык»"]
+    ]) {
+      const label = document.createElement("label");
+      const button = editor.diamond(label,icon,title,() => {
+        if (sideAssemblyLayout === layout) return;
+        sideAssemblyLayout = layout;
+        syncEdgeButtons();
+        save();
+        redraw();
+      });
+      button.setAttribute("aria-label",caption);
+      label.append(caption);
+      layouts.append(label);
+      sideChoices.push({button,layout});
+    }
+    for (const blend of ["xor","and","xnor"]) {
+      const name = blend.toUpperCase();
+      const button = editor.diamond(blends,name,"Наложение достроек по " + name,() => {
+        freeSideBlend = blend;
+        save();
+        redraw();
+      });
+      sideChoices.push({button,blend});
+    }
+    sideLabels.forEach((label,i) => {
+      const item = document.createElement("span");
+      item.style.color = sideColors[i];
+      item.textContent = (i+1) + " из " + label;
+      legend.append(item);
+    });
+    legend.append(document.createElement("small"));
   }
 
   function mountSideTileEditor(activate) {
@@ -15578,6 +15727,10 @@
       const scrollBuilder=element===canvas && builder?.active && event.pointerType==="touch" &&
         fieldBoard.classList.contains("romb-full-height");
       if (!scrollBuilder && !element.classList.contains("romb-zoomed")) return;
+      if (element === canvas && canPanDraftField()) {
+        event.preventDefault();
+        element.focus({preventScroll:true});
+      }
       element.setPointerCapture(event.pointerId);
       drag = {id: event.pointerId, x: event.clientX, y: event.clientY};
     });
@@ -15607,14 +15760,22 @@
         redraw();
         return;
       }
-      const scale = scaleFor(element.getBoundingClientRect(), camera, bounds());
+      const box = bounds();
+      const scale = scaleFor(element.getBoundingClientRect(), camera, box);
       if (element === canvas && fieldTurn?.active) {
         fieldTurn.pan(camera,event.clientX-drag.x,event.clientY-drag.y,scale,
           mainView && fieldBoard.classList.contains("romb-full-height"));
       } else {
         camera.x -= (event.clientX - drag.x) / scale;
-        if (mainView && fieldBoard.classList.contains("romb-full-height")) window.scrollBy(0, drag.y - event.clientY);
-        else camera.y -= (event.clientY - drag.y) / scale;
+        const panInside = element === canvas && canPanDraftField() && !fieldTopScrollSpace &&
+          !fieldBoard.hasAttribute("data-assembly-stack") &&
+          element.clientHeight > (box.bottom - box.top) * scale;
+        if (mainView && !panInside && fieldBoard.classList.contains("romb-full-height")) {
+          const delta = drag.y - event.clientY + (drag.remainder ?? 0);
+          const step = Math.round(delta);
+          drag.remainder = delta - step;
+          window.scrollBy({top:step, behavior:"instant"});
+        } else camera.y -= (event.clientY - drag.y) / scale;
       }
       drag.x = event.clientX;
       drag.y = event.clientY;
@@ -16088,6 +16249,7 @@
       redraw();
     });
   } else bookGroup?.remove();
+  mountSideWorkbench();
   if (separateHalfPhases) {
     if (phaseCycleButton) {
       phaseCycleButton.addEventListener("click", () => {

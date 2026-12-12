@@ -1,4 +1,4 @@
-/* Free placement of the four half-scale Rhomb Pendulum phases, v0.006. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.007. */
 (() => {
   "use strict";
 
@@ -110,7 +110,7 @@
     return () => { if (!start && (offset[0] || offset[1])) place(...offset); };
   }
 
-  function mount(root, change) {
+  function mount(root, change, options = {}) {
     const viewport = root.querySelector(".romb-free-phase-scroll");
     const surface = viewport.firstElementChild;
     const canvas = surface.querySelector("canvas");
@@ -130,12 +130,14 @@
       return el;
     }
     const orientation = [0,0,0,0];
-    const coordinates = ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
-    const layers = group("Фаза"), flip = group("Фигура"), layout = group("Раскладка");
+    const coordinates = options.labels ?? ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
+    const sides = !!options.labels;
+    const layers = group(sides ? "Ромб" : "Фаза"), flip = group("Фигура"), layout = group("Раскладка");
     const choices = coordinates.map((label,i) => {
-      const b = diamond(layers, String(i+1), "Выбрать и показать фазу " + label, () => {
+      const b = diamond(layers, String(i+1), (sides ? "Показать ромб из " : "Выбрать и показать фазу ") + label, () => {
         if (snapshot) { hand = false; showCell(i, snapshot.width / 2, snapshot.height / 2); }
       });
+      if (sides) b.style.setProperty("--side-color",options.colors[i]);
       b.dataset.freePhaseChoice = i;
       return b;
     });
@@ -152,10 +154,10 @@
     let magnet = true, together = false, hand = false;
     const undo = [], redo = [];
     const snapButton = diamond(flip,"⊙","Привязка к граням, вершинам, серединам и осям",() => {magnet = !magnet; select(active);});
-    const grid = diamond(layout,"⊞","Разложить фазы сеткой 2×2",() => arrange(false));
-    const back = diamond(layout,"↶","Отменить изменение фаз",() => travel(undo,redo));
-    const next = diamond(layout,"↷","Повторить изменение фаз",() => travel(redo,undo));
-    const stack = diamond(layout,"▣","Совместить все фазы с выбранной",() => arrange(true));
+    const grid = diamond(layout,"⊞",sides ? "Разложить ромбы парами" : "Разложить фазы сеткой 2×2",() => arrange(false));
+    const back = diamond(layout,"↶","Отменить изменение раскладки",() => travel(undo,redo));
+    const next = diamond(layout,"↷","Повторить изменение раскладки",() => travel(redo,undo));
+    const stack = diamond(layout,"▣",sides ? "Совместить все ромбы с выбранным" : "Совместить все фазы с выбранной",() => arrange(true));
     const row = document.createElement("div");
     row.className = "phase-diamonds";
     desk.append(row);
@@ -166,7 +168,7 @@
       label.append(caption);
       return b;
     }
-    const all = mode("⧉","Двигать четыре фазы вместе","Вместе",() => {together = !together; hand = false; select(active);});
+    const all = mode("⧉",sides ? "Двигать все достройки вместе" : "Двигать четыре фазы вместе","Вместе",() => {together = !together; hand = false; select(active);});
     const panButton = mode("✥","Двигать поле за любую область","Поле",() => {hand = !hand; select(active);});
     const center = mode("⌖","Показать центр всей раскладки","Центр",() => centre());
     const arrows = document.createElement("div");
@@ -175,13 +177,18 @@
     const stepButtons = [["←",-1,0],["↑",0,-1],["↓",0,1],["→",1,0]];
     for (const [symbol,x,y] of stepButtons) diamond(arrows,symbol,"На одну клетку " + symbol,() => nudge(active,x,y));
     for (const [name,b] of Object.entries({grid,back,next,stack,all,pan:panButton,center,snap:snapButton})) b.dataset.phaseAction = name;
-    const handles = coordinates.map(label => {
+    const handles = coordinates.map((label,i) => {
       const handle = document.createElement("button");
       handle.className = "romb-free-phase-handle";
       handle.type = "button";
-      handle.title = "Переместить фазу " + label;
+      handle.title = (sides ? "Переместить ромб из " : "Переместить фазу ") + label;
       const name = document.createElement("span");
-      name.textContent = label;
+      if (sides) {
+        handle.style.setProperty("--side-color",options.colors[i]);
+        handle.setAttribute("aria-label", handle.title);
+        handle.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="50,0 100,50 50,100 0,50" vector-effect="non-scaling-stroke"/></svg>';
+      }
+      name.textContent = sides ? String(i+1) : label;
       handle.append(name);
       surface.append(handle);
       return handle;
@@ -239,7 +246,7 @@
       if (!snapshot || !positions) return;
       const {width,height,ratio,cellSize} = snapshot;
       for (const [axis,size] of [viewport.clientWidth, viewport.clientHeight].entries()) {
-        const values = positions.map(p => p[axis]);
+        const values = positions.slice(0,snapshot.count).map(p => p[axis]);
         camera[axis] = Math.round((Math.min(...values)+Math.max(...values)+(axis ? height : width)-size*ratio/cellSize)/2);
       }
       schedule();
@@ -252,6 +259,7 @@
       commit();
     }
     function initialLayout({width,height,ratio,cellSize}) {
+      if (options.initialLayout) return options.initialLayout(width,height);
       const gap = Math.max(margin,Math.ceil(18 * ratio / cellSize));
       return handles.map((_,i) => [gap + (i%2)*(width+gap), gap + Math.floor(i/2)*(height+gap)]);
     }
@@ -262,7 +270,7 @@
       if (!positions) positions = initialLayout(snapshot);
       constrainDesk();
       const [x,y] = positions[active];
-      const line = "⠿  #" + (active+1) + " " + coordinates[active] + " · X " + x + "  Y " + y + " · " + width + " × " + height;
+      const line = "⠿  #" + (active+1) + (sides ? " из " : " ") + coordinates[active] + " · X " + x + "  Y " + y + " · " + width + " × " + height;
       if (info.textContent !== line) info.textContent = line;
       const zoom = cellSize / ratio;
       for (let i = 0; i < positions.length; i++) {
@@ -280,6 +288,17 @@
       const viewWidth = Math.round(viewport.clientWidth * ratio);
       const viewHeight = Math.round(viewport.clientHeight * ratio);
       if (!viewWidth || !viewHeight) return;
+      const originX = Math.round(camera[0] * cellSize), originY = Math.round(camera[1] * cellSize);
+      if (snapshot.draw) {
+        if (canvas.width !== viewWidth || canvas.height !== viewHeight) {
+          canvas.width = viewWidth;
+          canvas.height = viewHeight;
+          canvas.style.width = viewWidth / ratio + "px";
+          canvas.style.height = viewHeight / ratio + "px";
+        }
+        snapshot.draw(canvas, capture(), -originX, -originY);
+        return;
+      }
       if (!raster || raster.image.width !== viewWidth || raster.image.height !== viewHeight) {
         canvas.width = viewWidth;
         canvas.height = viewHeight;
@@ -289,7 +308,6 @@
         raster = {image, words:new Uint32Array(image.data.buffer), oneInks:new Uint32Array(viewWidth * viewHeight),
           cells:new Uint8Array(viewWidth * viewHeight)};
       }
-      const originX = Math.round(camera[0] * cellSize), originY = Math.round(camera[1] * cellSize);
       const {words, oneInks, cells} = raster;
       const inks = [words, oneInks], inputMask = [16, 32], overlap = 64;
       words.fill(0);
@@ -394,8 +412,9 @@
         select(index);
         handle.focus({preventScroll: true});
         handle.setPointerCapture(event.pointerId);
-        const shapes = together || !magnet ? [] : snapshot.tiles.map((tile,i) => outline(tile.freeCells, snapshot.width, snapshot.height)
-          .map(([x,y]) => [orientation[i] & 1 ? snapshot.width - x : x, orientation[i] & 2 ? snapshot.height - y : y]));
+        const shapes = together || !magnet ? [] : snapshot.shape ? Array(snapshot.count).fill(snapshot.shape)
+          : snapshot.tiles.map((tile,i) => outline(tile.freeCells, snapshot.width, snapshot.height)
+            .map(([x,y]) => [orientation[i] & 1 ? snapshot.width - x : x, orientation[i] & 2 ? snapshot.height - y : y]));
         const targets = shapes.flatMap((shape,i) => i === index ? [] : [geometry(shape, positions[i])]);
         targets.push({axes:[0,0], edges:[], anchors:[]});
         drag = {pointer:event.pointerId, index, before:capture(), together, start:positions[index], x:event.clientX, y:event.clientY,
@@ -469,6 +488,7 @@
       edgeFrame = 0;
       const previousDrag = drag;
       drag = null;
+      pan = null;
       if (previousDrag && handles[previousDrag.index].hasPointerCapture(previousDrag.pointer)) {
         handles[previousDrag.index].releasePointerCapture(previousDrag.pointer);
       }
@@ -479,12 +499,24 @@
     return {
       paint(value) {
         const cellSize = value.cellSize ?? 1;
-        if (!Number.isSafeInteger(cellSize) || cellSize < 1) {
+        if (value.draw ? !Number.isFinite(cellSize) || cellSize <= 0 : !Number.isSafeInteger(cellSize) || cellSize < 1) {
           throw new RangeError("Размер пикселя фазы должен быть целым числом от 1.");
         }
         const resize = snapshot && snapshot.cellSize / snapshot.ratio !== cellSize / value.ratio;
-        snapshot = {...value, cellSize};
-        if (resize && positions) showCell(active, value.width / 2, value.height / 2);
+        const count = value.count ?? handles.length;
+        const reframe = sides && (!snapshot || snapshot.count !== count || resize ||
+          snapshot.width !== value.width || snapshot.height !== value.height);
+        snapshot = {...value, cellSize, count};
+        if (reframe) {
+          for (let i = 0; i < handles.length; i++) handles[i].hidden = choices[i].hidden = i >= count;
+          if (active >= count) select(0);
+          positions ??= initialLayout(snapshot);
+          // At high magnification the gap between four diamonds can occupy the entire viewport.
+          if (value.width * cellSize > viewport.clientWidth * value.ratio ||
+              value.height * cellSize > viewport.clientHeight * value.ratio) {
+            showCell(active, value.width / 2, value.height / 2);
+          } else centre();
+        } else if (resize && positions) showCell(active, value.width / 2, value.height / 2);
         render();
       },
       showCell, clear,
