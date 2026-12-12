@@ -21,7 +21,16 @@
       t:p.cut==="bottom"?-gap:b, b:p.cut==="top"?-gap:b};
   }
   const limit = ({W,H}) => Math.min(4096, W + W%2, H);
+  // A split figure keeps its odd path in the original fields. Both paths share
+  // the shape, but have their own start, stroke, reflection and pivot.
   function normalize(item, field) {
+    const p = normalizeRoute(item, field);
+    if (item.evenRoute && typeof item.evenRoute === "object" && !Array.isArray(item.evenRoute)) {
+      p.evenRoute = normalizeRoute({...item.evenRoute, h:p.h, cut:p.cut}, field);
+    }
+    return p;
+  }
+  function normalizeRoute(item, field) {
     const {W,H} = field;
     const p = {h:clamp(integer(item.h), Math.min(3,limit(field)), limit(field)),
       cut:Object.hasOwn(cuts,item.cut) ? item.cut : "full",
@@ -57,9 +66,12 @@
     if (p.mode === "pendulum") return 2*n+1;
     return 2*n;
   }
+  function paths(p) {
+    return p.evenRoute ? [p, p.evenRoute] : [p];
+  }
   // Period of the motion phases only. Accumulated bit patterns can differ on the next pass.
   function motionPeriod(items) {
-    return items.reduce((cycle,p)=>{
+    return items.flatMap(paths).reduce((cycle,p)=>{
       const n=BigInt(period(p));
       let a=cycle,b=n;
       while (b) [a,b]=[b,a%b];
@@ -152,26 +164,36 @@
   // Merge only its change into the common result, as in simultaneousPasses.
   function makeRenderer(core = MAYATNIK) {
     let tile = new Int8Array(0), result;
-    return function advance(field, items, at, mode, draw, corners, offsets, seeds) {
+    return function advance(field, items, at, mode, draw, corners, offsets, seeds, rowOrigin=0) {
       const {W,H,val} = field;
-      const single=items.length===1 && corners.size===1 && offsets.length===1 &&
+      const single=items.length===1 && !items[0].evenRoute && corners.size===1 && offsets.length===1 &&
         !["double","inward"].includes(items[0].mode);
       if (!single && result?.length !== val.length) result = new Int8Array(val.length);
       const output=single ? val : result;
       if (!single) output.set(val);
       const inverse = Number(mode === "xnor"), parity = mode === "xor" || inverse;
       let first = H, last = 0, column = 0;
-      for (const p of items) {
+      for (const shape of items) for (const p of paths(shape)) {
+        // Index zero is the first (odd) field row. Test final coordinates, after
+        // vertical motion, clipping and reflection, never the local tile index.
+        const rowParity = shape.evenRoute ? (rowOrigin + Number(p !== shape)) & 1 : -1;
         const r = radius(p), w = 2*r+3, h = p.h, e=extent(p);
         if (tile.length < w*h) tile = new Int8Array(w*h);
         const local = {W:w,H:h,val:tile.subarray(0,w*h)};
         const sx = p.flipX ? -1 : 1, sy = p.flipY ? -1 : 1;
         for (const pos of positions(p,at)) for (const offset of offsets) {
           const x = clamp(pos.x+offset,e.l,W-e.r-1), top = pos.y-half(p);
-          first = Math.min(first,pos.y-e.t);
-          last = Math.max(last,pos.y+e.b+1);
+          let lo = pos.y-e.t, hi = pos.y+e.b;
+          if (rowParity >= 0) {
+            if ((lo & 1) !== rowParity) lo++;
+            if ((hi & 1) !== rowParity) hi--;
+            if (lo > hi) continue;
+          }
+          first = Math.min(first,lo);
+          last = Math.max(last,hi+1);
           column = x;
-          const origin = (p.flipY ? top+h-1 : top)*W + x;
+          const startRow = p.flipY ? top+h-1 : top;
+          const origin = startRow*W + x;
           for (const corner of corners) {
             for (let y=0; y<h; y++) {
               const row = origin+y*sy*W;
@@ -188,14 +210,15 @@
               const ax = corner === 1 ? r : corner === 2 ? -r : 0;
               const ay = corner === 3 ? h-1 : corner ? r : 0;
               const dy=(ay-half(p))*sy;
-              if (dy>=-e.t && dy<=e.b && ax*sx>=-e.l && ax*sx<=e.r) seeds.add(origin+ay*sy*W+ax*sx);
+              if (dy>=-e.t && dy<=e.b && ax*sx>=-e.l && ax*sx<=e.r &&
+                  (rowParity < 0 || ((startRow + ay*sy) & 1) === rowParity)) seeds.add(origin+ay*sy*W+ax*sx);
             }
             for (let y=0; y<h; y++) {
               const row = origin+y*sy*W, start = y*w+r+1, span = Math.min(r,y,h-1-y);
               // Crop the contribution itself. Hidden cells never enter the field,
               // its checkpoints, phase samples or the sequence search.
               const dy=(y-half(p))*sy;
-              if (dy < -e.t || dy > e.b) continue;
+              if (dy < -e.t || dy > e.b || (rowParity >= 0 && ((startRow + y*sy) & 1) !== rowParity)) continue;
               const left=Math.min(span,p.flipX?e.r:e.l), right=Math.min(span,p.flipX?e.l:e.r);
               for (let j=-left;j<=right;j++) {
                 const i = row+sx*j, next = tile[start+j], old = val[i];
@@ -229,11 +252,15 @@
     // A saved project still drives the generator while the editor is closed.
     let projectId = "";
     let menu = false, undo = [], redo = [], drag, camera, handles = [], snap, hovered = "";
-    const current = () => items[index];
-    const snapshot = () => ({items:items.map(p=>({...p})),index});
+    let rowRoute = "odd";
+    const editable = p => rowRoute === "even" && p?.evenRoute ? p.evenRoute : p;
+    const current = () => editable(items[index]);
+    const copyItem = p => p.evenRoute ? {...p,evenRoute:{...p.evenRoute}} : {...p};
+    const snapshot = () => ({items:items.map(copyItem),index,rowRoute});
     const capture = () => active ? {...snapshot(),magnet,guides,axes,...(projectId ? {projectId} : {})} : undefined;
     function read(state) {
-      items = Array.isArray(state?.items) ? state.items.filter(p=>p && typeof p==="object").slice(0,64).map(p=>({...p})) : [];
+      items = Array.isArray(state?.items) ? state.items.filter(p=>p && typeof p==="object").slice(0,64).map(copyItem) : [];
+      rowRoute = state?.rowRoute === "even" ? "even" : "odd";
       index = clamp(integer(state?.index),0,Math.max(0,items.length-1));
     }
     function restore(state) {
@@ -320,8 +347,14 @@
       const {W,H}=field(), empty=!items.length;
       const p=current() || {cut:"full",mode:"stop",dx:0,dy:0,h:""};
       height.disabled=empty;
-      for (const id of ["remove","mode","reverse","mirrorX","mirrorY","center","top","bottom","left","right","clear"])
+      for (const id of ["remove","mode","reverse","mirrorX","mirrorY","center","top","bottom","left","right","clear","rows-all","rows-even","rows-odd"])
         buttons[id].disabled=empty;
+      const split = !!items[index]?.evenRoute;
+      const selectedRows = split ? rowRoute : "all";
+      buttons["rows-swap"].disabled = !split;
+      for (const key of ["all","even","odd"]) {
+        buttons["rows-"+key].setAttribute("aria-pressed",String(!empty && key===selectedRows));
+      }
       for(const id of ["top","left","right"]) {
         const el=root.querySelector("#romb-triangle"+(id==="top"?"":"-"+id));
         el?.setAttribute("aria-pressed",String(p.cut===id));
@@ -331,14 +364,15 @@
       if (document.activeElement !== height) height.value = p.h;
       height.max = limit(field());
       const deg = direction(p);
-      info.textContent = empty ? "＋ или ▣" : modes[p.mode]+" · "+Number(Math.hypot(p.dx,p.dy).toFixed(1))+" ∠ "+deg+"°";
+      const prefix = split ? (rowRoute==="even" ? "Чёт" : "Нечёт")+" · " : "";
+      info.textContent = empty ? "＋ или ▣" : prefix+modes[p.mode]+" · "+Number(Math.hypot(p.dx,p.dy).toFixed(1))+" ∠ "+deg+"°";
       for (const id of Object.keys(cuts)) buttons[id].setAttribute("aria-pressed",String(p.cut===id));
       panel.classList.toggle("rb-compact",phases() || inWave());
       panel.classList.toggle("rb-menu",menu);
       const pressed = {phases:phases(),mode:!routes.hidden,menu,magnet,axes,guides,xor:buildMode()==="xor",xnor:buildMode()==="xnor"};
       for (const [id,on] of Object.entries(pressed)) buttons[id].setAttribute("aria-pressed",String(on));
       buttons.mode.querySelector("span").textContent = glyphs[p.mode];
-      buttons.mode.title = "Ход · "+modes[p.mode]+". Выбрать маршрут";
+      buttons.mode.title = "Ход · "+prefix+modes[p.mode]+". Выбрать маршрут";
       buttons.mode.setAttribute("aria-expanded",String(!routes.hidden));
       for (const id of Object.keys(modes)) buttons["route-"+id].setAttribute("aria-pressed",String(p.mode===id));
       buttons.mode.setAttribute("aria-label",buttons.mode.title);
@@ -381,7 +415,12 @@
     function edit(action) {
       const before = snapshot();
       stop();
-      action(current());
+      const item = items[index], p = current();
+      action(p);
+      if (item && item.evenRoute === p && items[index] === item) {
+        item.h = p.h;
+        item.cut = p.cut;
+      }
       changed(before);
     }
     function history(from,to) {
@@ -389,20 +428,33 @@
       stop(); to.push(snapshot()); read(from.pop()); fit(); change(); persist(); refresh();
     }
     function duplicate(copy) {
-      edit(p=>{
+      edit(()=>{
+        const p=items[index];
         if (!p) return addFirst();
         const {W,H}=field();
         const d = Math.max(2,p.h+1);
         const choices = [[d,0],[-d,0],[0,d],[0,-d],[d/2,d/2],[-d/2,-d/2],[d/2,-d/2],[-d/2,d/2]];
         // Prefer a free starting point where a copy retains the entire stroke.
+        function translated(x,y) {
+          const move=q=>({...q,x:q.x+x,y:q.y+y});
+          const next=move(p);
+          if (copy && p.evenRoute) next.evenRoute=move(p.evenRoute);
+          else delete next.evenRoute;
+          return normalize(next,field());
+        }
+        function preservesStroke(q) {
+          const same=(a,b)=>a.dx===b.dx && a.dy===b.dy;
+          return same(p,q) && (!p.evenRoute || (same(p.evenRoute,q.evenRoute) &&
+            q.x-p.x===q.evenRoute.x-p.evenRoute.x && q.y-p.y===q.evenRoute.y-p.evenRoute.y));
+        }
         const candidates=choices.flatMap(([x,y])=>{
-          const q=normalize({...p,x:p.x+x,y:p.y+y},field());
-          if (!copy || (q.dx===p.dx && q.dy===p.dy)) return [q];
+          const q=translated(x,y);
+          if (!copy || preservesStroke(q)) return [q];
           let lo=0,hi=1, best={...p};
           for(let k=0;k<14;k++) {
             const t=(lo+hi)/2;
-            const trial=normalize({...p,x:p.x+x*t,y:p.y+y*t},field());
-            if (trial.dx===p.dx && trial.dy===p.dy) {best=trial;lo=t;}
+            const trial=translated(x*t,y*t);
+            if (preservesStroke(trial)) {best=trial;lo=t;}
             else hi=t;
           }
           return [best];
@@ -510,6 +562,33 @@
       });
     }
     button("mode","⇄","Ход",()=>{routes.hidden=!routes.hidden;sync();});
+    function selectRows(key) {
+      if (!current()) return;
+      if (items[index].evenRoute) {
+        // Changing the editor target alone must not restart the construction.
+        view(()=>{rowRoute=key;});
+      } else {
+        edit(p=>{p.evenRoute={...p};rowRoute=key;});
+      }
+    }
+    button("rows-even","Чёт","Задать ход чётных строк поля · 2, 4, 6 и далее",()=>selectRows("even"));
+    button("rows-odd","Нечёт","Задать ход нечётных строк поля · 1, 3, 5 и далее",()=>selectRows("odd"));
+    button("rows-all","Все","Применить выбранный ход ко всем строкам ромба",()=>{
+      if (!items[index]?.evenRoute) return;
+      edit(p=>{
+        items[index]={...p};
+        delete items[index].evenRoute;
+        rowRoute="odd";
+      });
+    });
+    button("rows-swap","⇅","Поменять местами ходы чётных и нечётных строк",()=>{
+      const item=items[index];
+      if (!item?.evenRoute) return;
+      edit(()=>{
+        const {evenRoute,...odd}=item;
+        items[index]={...evenRoute,evenRoute:odd};
+      });
+    });
     for (const [id,name] of Object.entries(modes)) {
       button("route-"+id,glyphs[id],name,()=>pickRoute(id));
       routes.append(buttons["route-"+id]);
@@ -536,6 +615,7 @@
     group("Обрезка","top","left","right","bottom");
     group("Оси","axes","magnet","center","guides");
     group("Ход","mode","mirrorX","mirrorY","reverse");
+    group("Строки","rows-all","rows-even","rows-odd","rows-swap");
     group("Поле","phases","xor","xnor","wave");
     group("Анализ","search","findAxes","paint","menu");
     group("Проект","presets","undo","redo","clear");
@@ -625,9 +705,20 @@
         const labelY=offset && center.y+armPixels+36<canvas.height/ratio ? armPixels+21 : 21;
         label(pivot,"⊥ "+p.ox+" · "+p.oy,gold,0,labelY);
       }
-      for (const [i,q] of items.entries()) {
+      for (const [i,item] of items.entries()) {
+        const q=editable(item);
         const selected=i===index, color=selected?cyan:white;
-        const marks=outline(q,q,color,selected?[]:[5,4]);
+        if (item.evenRoute) {
+          const other = q===item ? item.evenRoute : item;
+          const secondary = selected ? "#b6a7ff" : "#8892ae";
+          if (other.x!==q.x || other.y!==q.y) outline(other,other,secondary,[3,4]);
+          line([other,end(other)],secondary,[5,4]);
+          if (frame>1 && !drag) for (const pos of positions(other,frame-1)) {
+            if (pos.x!==other.x || pos.y!==other.y) outline(other,pos,secondary,[2,5]);
+          }
+          if (selected) label(end(other),other===item ? "Нечёт" : "Чёт",secondary,0,20);
+        }
+        outline(q,q,color,selected?[]:[5,4]);
         if (frame>1 && !drag) for (const pos of positions(q,frame-1)) {
           if (pos.x!==q.x || pos.y!==q.y) outline(q,pos,pink,[3,3]);
         }
@@ -665,7 +756,8 @@
         projected.y+(projected.y<36 ? 18 : -18))) : target;
       if (grip!==target) line([target,grip],pink,[2,3]);
       dot(grip,"end",pink,6);
-      label(grip,"Δ "+inRows(p.dx,rows())+" · "+inRows(p.dy,rows()),pink,0,-20);
+      const prefix=items[index].evenRoute ? (rowRoute==="even" ? "Чёт" : "Нечёт")+" · " : "";
+      label(grip,prefix+"Δ "+inRows(p.dx,rows())+" · "+inRows(p.dy,rows()),pink,0,-20);
       if (snap) dot(snap,null,"#b4ff74",9,true);
       ctx.restore();
     }
@@ -681,7 +773,7 @@
       const q=camera.unproject(v);
       const order=[index,...items.map((_,i)=>i).reverse().filter(i=>i!==index)];
       for (const i of order) {
-        const p=items[i], span=radius(p), bounds=extent(p);
+        const p=editable(items[i]), span=radius(p), bounds=extent(p);
         const pad=6/camera.unit;
         if (q.x<p.x-bounds.l-pad || q.x>p.x+bounds.r+pad || q.y<p.y-bounds.t-pad || q.y>p.y+bounds.b+pad) continue;
         if (Math.abs(p.x-q.x)+Math.abs(p.y-q.y)<=span+6/camera.unit) return {kind:"move",index:i};
@@ -693,9 +785,10 @@
       const targets=[{x:(W-1)/2,y:(H-1)/2,label:"Центр поля"}],edges=[];
       for (const x of [0,(W-1)/2,W-1]) for (const y of [0,(H-1)/2,H-1])
         targets.push({x,y,label:"Граница поля"});
-      for (const [i,p] of items.entries()) {
-        if (i===index && excludeSelf) continue;
-        const shape=i===index?drag.original:p;
+      for (const [i,item] of items.entries()) for (const p of paths(item)) {
+        const self=i===index && p===current();
+        if (self && excludeSelf) continue;
+        const shape=self?drag.original:p;
         const corners=anchors(shape), n=cornersOf[shape.cut].length;
         for(let j=0;j<n;j++) edges.push([corners[j],corners[(j+1)%n],i+1]);
         corners.forEach((v,j)=>targets.push({...v,label:(j<n?"Вершина":j<2*n?"Середина грани":"Центр")+" №"+(i+1)}));
@@ -796,7 +889,9 @@
           if (Math.abs(a-b)<.075 || e.shiftKey) {p.dx=d*Math.cos(b);p.dy=d*Math.sin(b);}
         }
       }
-      items[index]=normalize(p,field());
+      const initial=drag.before.items[index];
+      items[index]=normalize(initial.evenRoute && rowRoute==="even"
+        ? {...initial,h:p.h,cut:p.cut,evenRoute:p} : p,field());
       canvas.style.cursor=cursor(kind);
       sync();refresh();
     },true);
@@ -884,9 +979,20 @@
         row.toggleAttribute("data-selected",i===index);
         const lines=describeShape(p,frame);
         lines[0]="№"+(i+1)+" · "+lines[0];
+        if (p.evenRoute) {
+          const even=describeShape(p.evenRoute,frame);
+          lines[1]="Нечётные · "+lines[1];
+          lines.push("Чётные · "+even[1],even[2],even[3]);
+        }
         const delta=(x,y)=>"X "+inRows(Math.abs(x),n)+", Y "+inRows(Math.abs(y),n);
-        lines.push("До осей · "+delta(p.x-p.ox,p.y-p.oy)+" · ход "+delta(p.dx,p.dy)+
-          (i ? " · от №1 "+delta(p.x-items[0].x,p.y-items[0].y) : ""));
+        for (const path of paths(p)) {
+          const reference=path===p ? items[0] : items[0].evenRoute ?? items[0];
+          const name=p.evenRoute ? (path===p ? "Нечёт" : "Чёт")+" · " : "";
+          lines.push(name+"До осей · "+delta(path.x-path.ox,path.y-path.oy)+" · ход "+delta(path.dx,path.dy)+
+            (i ? " · от №1 "+delta(path.x-reference.x,path.y-reference.y) : ""));
+        }
+        while (row.childElementCount<lines.length) row.append(document.createElement("span"));
+        while (row.childElementCount>lines.length) row.lastChild.remove();
         lines.forEach((value,k)=>{
           if (row.children[k].textContent!==value) row.children[k].textContent=value;
         });
@@ -904,7 +1010,7 @@
       },
       get side(){return current()?.cut;},clearCamera(){camera=null;canvas.style.cursor="";},
       get active(){return active;}, get count(){return items.length;},
-      key:()=>JSON.stringify(items),phase:at=>items.map(p=>at%period(p)).join("/"),
+      key:()=>JSON.stringify(items),phase:at=>items.flatMap(paths).map(p=>at%period(p)).join("/"),
       advance:(...args)=>render(field(),items,...args)};
   }
   function preview(items,width,height) {
@@ -916,15 +1022,17 @@
     ctx.translate(128-width*scale/2,128-height*scale/2);
     ctx.strokeStyle="#435663";ctx.lineWidth=2;
     ctx.strokeRect(0,0,width*scale,height*scale);
-    for (const p of items) {
+    for (const item of items) for (const p of paths(item)) {
       const vertices=anchors(p).slice(0,cornersOf[p.cut].length);
+      const even=p!==item;
+      ctx.setLineDash(even ? [4,3] : []);
       ctx.beginPath();
       for (const {x,y} of vertices) ctx.lineTo(x*scale,y*scale);
-      ctx.closePath();ctx.fillStyle="#70f4ed33";ctx.fill();
-      ctx.strokeStyle="#70f4ed";ctx.stroke();
+      ctx.closePath();ctx.fillStyle=even ? "#b6a7ff22" : "#70f4ed33";ctx.fill();
+      ctx.strokeStyle=even ? "#b6a7ff" : "#70f4ed";ctx.stroke();
       ctx.beginPath();ctx.moveTo(p.x*scale,p.y*scale);
       ctx.lineTo((p.x+p.dx)*scale,(p.y+p.dy)*scale);
-      ctx.strokeStyle="#ff92cb";ctx.stroke();
+      ctx.strokeStyle=even ? "#b6a7ff" : "#ff92cb";ctx.stroke();
     }
     return canvas;
   }

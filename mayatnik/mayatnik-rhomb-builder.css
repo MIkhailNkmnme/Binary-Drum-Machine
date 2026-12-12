@@ -4,7 +4,7 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
 #romb-builder-tools {
   --romb-mode-size:44px;
   position:fixed; cursor:move; margin:0; z-index:15; left:50%; top:calc(6px + env(safe-area-inset-top,0px));
-  transform:translateX(-50%); box-sizing:border-box; width:min(676px,100vw - 16px);
+  transform:translateX(-50%); box-sizing:border-box; width:min(770px,100vw - 16px);
   background:#101a24fa; border:1px solid #435663; color:#e0ebf5;
   padding:4px 8px 6px; user-select:none; font:12px/1.4 system-ui; font-variant-numeric:tabular-nums;
   max-height:calc(100dvh - 110px); overflow:auto; scrollbar-width:thin;
@@ -26,7 +26,7 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
 #romb-builder-tools button.romb-view-mode:focus-visible {color:white; outline:none}
 #romb-builder-tools button.romb-view-mode:focus-visible svg {stroke-dasharray:4 2}
 #romb-builder-tools button.romb-view-mode:is([aria-pressed=true],:active) {color:#70f4ed}
-#romb-builder-tools button:is([data-rb=xor],[data-rb=xnor]) {font:700 10px system-ui}
+#romb-builder-tools button:is([data-rb=xor],[data-rb=xnor],[data-rb=rows-all],[data-rb=rows-even],[data-rb=rows-odd]) {font:700 10px system-ui}
 #romb-builder-tools button:disabled {opacity:.36;cursor:default}
 #romb-builder-tools .rb-info {display:flex; align-items:center; justify-content:center; gap:12px; padding-top:4px}
 #romb-builder-tools .rb-info label {white-space:nowrap}
@@ -38,15 +38,12 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
 #rhomb-pendulum.rb-focus :is(.romb-draft-controls,.romb-zen-grid) {visibility:hidden!important;pointer-events:none!important}
 #rhomb-pendulum.rb-focus :is(.romb-draft-controls,.romb-zen-grid) * {visibility:hidden!important;pointer-events:none!important}
 #rhomb-pendulum.rb-focus.romb-draft-mobile .romb-draft-controls {display:none!important}
-@media(max-width:700px), (pointer:coarse) and (max-height:560px) {
+@media(max-width:790px), (pointer:coarse) and (max-height:560px) {
   #romb-builder-tools {width:min(324px,100vw - 12px);top:2px;padding-inline:4px}
   #romb-builder-tools .rb-strip {grid-template-columns:repeat(6,44px)}
   #romb-builder-tools .rb-tools {display:grid;grid-template-columns:repeat(6,44px);gap:2px 1px;justify-content:center}
   #romb-builder-tools :is(.rb-groups,.rb-info) {display:contents}
   #romb-builder-tools .rb-tip {grid-column:1/-1}
-  #romb-builder-tools .rb-group:last-child {display:contents}
-  #romb-builder-tools .rb-group:last-child::before {content:none}
-  #romb-builder-tools .rb-group:last-child > button {grid-area:auto}
   #romb-builder-tools .rb-group {grid-column:span 2;justify-self:center}
   #romb-builder-tools .rb-info label {grid-column:span 2;place-self:center}
 }
@@ -66,7 +63,7 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
 #romb-builder-tools button[data-rb=wave] {font:bold 12px system-ui}
 @media(max-width:360px) {#romb-builder-tools.rb-compact {right:32px}}
 
-@media(max-width:700px), (pointer:coarse) {
+@media(max-width:790px), (pointer:coarse) {
   .rb-focus #romb-builder-tools:not(.rb-compact) {
     /* Reserve the closed toolbar height even while the route picker is open. */
     --rb-inset:182px;
@@ -77,9 +74,9 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
   #romb-builder-tools .rb-tip {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #romb-builder-tools .rb-strip {column-gap:0}
   #romb-builder-tools .rb-motion {margin-left:3px}
-  @media(max-width:700px) {
+  @media(max-width:790px) {
     .rb-focus #romb-builder-tools:not(.rb-compact) {
-      --rb-inset:304px;
+      --rb-inset:358px;
       width:min(310px,100vw - 36px);left:calc(50% - 15px);
       padding-inline:4px;
     }

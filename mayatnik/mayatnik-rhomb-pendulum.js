@@ -616,9 +616,10 @@
     save();
     redraw();
   }
+  const compactBuilder = matchMedia("(max-width:790px), (pointer:coarse)");
   function fitBuilderField() {
     const bounds = projectedBounds();
-    const mobile = mobileDraft?.matches || matchMedia("(pointer:coarse)").matches;
+    const mobile = compactBuilder.matches;
     const width = mobile ? fieldStage.clientWidth - 16 : innerWidth - 90;
     const height = innerHeight - (mobile ? builder.inset + 84 : 260);
     const room = Math.min(Math.max(100,width)/(bounds.right-bounds.left),
@@ -3337,7 +3338,7 @@
         middleRowMode:singleMiddleRow ? (options.middleRowMode==="solid" ? "solid" : "single") : "duplicate"};
       const draw = from===3 ? drawUpwardPass : drawPass;
       draw(tile,d,d,d,options.buildMode,0,0,settings,from);
-    },corners,offsets,initialApexSeeds);
+    },corners,offsets,initialApexSeeds,fieldRowOrigin());
     column = pass.column;
     firstPaintedRow = Math.min(firstPaintedRow,pass.first);
     endPaintedRow = Math.max(endPaintedRow,pass.last);
@@ -16411,12 +16412,14 @@
       buildMode:()=>options.buildMode, chooseMode:mode=>byId("romb-build-"+mode).click(),
       locked:()=>Boolean(recording || liveRecorder?.active || fieldResize || libraryRestoring)
     });
-    let builderWidth = innerWidth;
+    let builderWidth = innerWidth, builderWasCompact = compactBuilder.matches;
     window.addEventListener("resize",()=>{
       const rotated = builderWidth !== innerWidth;
       builderWidth = innerWidth;
+      const refit = builderWasCompact || compactBuilder.matches;
+      builderWasCompact = compactBuilder.matches;
       if (rotated && builder.active && !multiplePhaseView() && !fieldWave?.values &&
-          (mobileDraft?.matches || matchMedia("(pointer:coarse)").matches)) {
+          refit) {
         fitBuilderField();
         redraw();
       }
