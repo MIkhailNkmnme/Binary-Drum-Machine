@@ -41,8 +41,8 @@
   const fieldHeightRuler = fieldActions?.querySelector("#romb-field-height");
   const dimensionLines = new Map();
   let fieldDimensions, measurePointer, highlightedMeasure;
-  let draftZoomBounds, transportStepTimer, waveRowSteps;
-  const waveRowButtons = [];
+  let draftZoomBounds, playSteps;
+  const playStepButtons = [];
   const assemblyGroup = byId("romb-assembly-group");
   const fourPendulums = window.MayatnikFourPendulums;
   const assemblyButtons = [["sides", byId("romb-assembly-sides")], ["square", byId("romb-assembly-square")],
@@ -5833,11 +5833,14 @@
     contours:[{}, {}]
   };
 
-  function phasePaintEnabled() {
-    return options.patternColors || options.searchAxes || options.apexPaint || options.markRepeats ||
+  function paintEnabled() {
+    return options.patternColors || options.apexPaint || options.markRepeats ||
       options.adjacentFill || options.largeAreaFill || options.colorHoleCounts || options.fillHoles ||
-      options.fillBetween || options.fillBetweenFour || showDiagonalFill || contourFillEnabled() ||
-      alternateRowColors || alternateFractalTiers;
+      options.fillBetween || options.fillBetweenFour || alternateRowColors;
+  }
+
+  function phasePaintEnabled() {
+    return paintEnabled() || options.searchAxes || showDiagonalFill || contourFillEnabled() || alternateFractalTiers;
   }
 
   let phaseAreaHistory = new WeakMap();
@@ -7761,17 +7764,18 @@
   }
 
   function syncWaveUnfoldButtons() {
-    waveOriginalButton?.setAttribute("aria-pressed", String(showWaveOriginal));
+    const active = root.hasAttribute("data-romb-wave");
+    waveOriginalButton?.setAttribute("aria-pressed", String(active && showWaveOriginal));
     syncWaveFoldColumnsButton();
     for (const button of waveUnfoldModeButtons) {
       const direction = button.dataset.waveUnfoldMode;
       const visible = waveUnfoldCopies ? waveUnfoldCopies === direction : direction === "up" ? showWaveUnfoldUp : showWaveUnfold;
-      button.setAttribute("aria-pressed", String(visible));
+      button.setAttribute("aria-pressed", String(active && visible));
     }
     waveUnfoldSections.forEach((section, index) => {
       waveUnfoldPlaceInputs[index].value = waveUnfoldPlaces[index];
       for (const button of section.querySelectorAll("[data-wave-unfold-effect]")) {
-        button.setAttribute("aria-pressed", String(waveUnfoldEffects[index][button.dataset.waveUnfoldEffect]));
+        button.setAttribute("aria-pressed", String(active && waveUnfoldEffects[index][button.dataset.waveUnfoldEffect]));
       }
     });
   }
@@ -14142,12 +14146,6 @@
     syncStepArrows();
     syncPhaseOrder();
     const wave = fieldWave?.values ? fieldWave : null;
-    if (waveRowSteps) {
-      waveRowSteps.hidden = !wave;
-      for (const [direction, button] of waveRowButtons) {
-        button.disabled = !wave?.canStepRow(direction) || Boolean(recording || liveRecorder?.active || fieldResize);
-      }
-    }
     const moving = wave ? wave.moving : playing || pending !== 0 || queuedSearchStep !== null;
     if (hubScene && sentHubPlaying !== moving) {
       sentHubPlaying = moving;
@@ -14177,6 +14175,16 @@
     const firstStep = (seekTarget ?? frame) === 0 && !(cycling && (subframe > 0 || noMotion || cycle?.lap > 0));
     stepButton.disabled = wave ? wave.busy || (wave.target ?? wave.transportFrame) >= maxFrame : resizing || (noMotion && !cycling) || lastStep;
     backButton.disabled = wave ? wave.busy || (wave.target ?? wave.transportFrame) === 0 : resizing || firstStep;
+    if (playSteps) {
+      const label = wave ? "Построчный шаг Аниматрицы" : "Шаг Маятника";
+      if (playSteps.getAttribute("aria-label") !== label) playSteps.setAttribute("aria-label",label);
+      for (const [direction, button, source] of playStepButtons) {
+        const title = (wave ? "Строка" : "Шаг") + (direction < 0 ? " назад" : " вперёд");
+        if (button.getAttribute("aria-label") !== title) button.setAttribute("aria-label",title);
+        button.disabled = wave ? !wave.canStepRow(direction) || Boolean(recording || liveRecorder?.active || fieldResize)
+          : source.disabled;
+      }
+    }
     const hubZen = document.documentElement.classList.contains("romb-hub-zen");
     for (const zone of root.querySelectorAll(".romb-frame-zone, .romb-brand-label")) {
       const blocked = zone.dataset.direction === "back" ? backButton.disabled : stepButton.disabled;
@@ -14207,10 +14215,48 @@
     syncMirrors();
   }
 
+  function revealPlaybackGroups() {
+    if (!draftTwo || !mainTab) return;
+    // A direction, palette or search filter can be remembered while its effect is off.
+    const enabled = {
+      animatrix:!!fieldWave?.values,
+      "axis-search":options.searchAxes,
+      paint:paintEnabled() || (showFrameDifference && !selectedAssembly),
+      boundaries:showBitContours || showCellContours || showDiagonalFill || showContourFill,
+      book:bookEnabled && frameSequenceActive(),
+      assemblies:!!selectedAssembly,
+      fractal:fractalActive(),
+      horizontal:isHorizontal(),
+      vertical:isVertical()
+    };
+    const boardTop = fieldBoard.getBoundingClientRect().top;
+    let opened = false;
+    const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not([hidden], [data-romb-exclusive=true])");
+    for (const group of groups) {
+      const head = group.querySelector(':scope > .zgh-head[aria-expanded="false"]');
+      if (!head) continue;
+      const active = enabled[group.dataset.rombGroup] ?? Array.from(
+        group.querySelectorAll('.romb-group-content button[aria-pressed="true"]:enabled')
+      ).some(button => !button.closest('.romb-group-content [hidden], .romb-route-options'));
+      if (active) {
+        head.click();
+        opened = true;
+      }
+    }
+    if (opened && mobileDraft?.matches && boardTop < innerHeight) {
+      // The mobile grid packs its columns after ResizeObserver measures the panels.
+      byId("romb-controls").addEventListener("romb-tab-layout", () => {
+        const shift = fieldBoard.getBoundingClientRect().top - boardTop;
+        if (shift > 0) window.scrollBy({top:shift, behavior:"instant"});
+      }, {once:true});
+    }
+  }
+
   function setPlaying(active) {
     if (active === playing) return;
     playing = active;
     if (!draftTwo) return;
+    if (active) revealPlaybackGroups();
     const now = performance.now();
     if (!active) {
       freezeVertexFlash(now);
@@ -15077,7 +15123,8 @@
     const left = Math.max(0, physical.left), right = Math.min(document.documentElement.clientWidth, physical.right);
     const dockTop = Math.min(innerHeight, dock?.height ? dock.top : innerHeight);
     const top = Math.max(0, physical.top), bottom = Math.min(physical.bottom, dockTop);
-    const lowerEnd = field ? lowerActionLimit(physical.bottom, dockTop) : bottom;
+    const sideEnd = field ? lowerActionLimit(physical.bottom, innerHeight) : bottom;
+    const lowerEnd = Math.min(sideEnd, dockTop);
     if (!field || right <= left || lowerEnd <= top) {
       draftZoomBounds = null;
       fieldActions.hidden = true;
@@ -15095,8 +15142,8 @@
     const diameter = Math.max(0, Math.min(192, lowerEnd - lowerTop,
       2 * (axis - left), 2 * (right - axis)));
     const zones = {
-      back:[left, lowerTop, axis, lowerEnd],
-      forward:[axis, lowerTop, right, lowerEnd],
+      back:[left, top, axis, sideEnd],
+      forward:[axis, top, right, sideEnd],
       play:[axis - diameter / 2, lowerEnd - diameter, axis + diameter / 2, lowerEnd]
     };
     draftZoomBounds = {left:backTo, right:forwardFrom};
@@ -15108,8 +15155,22 @@
       const width = edge - x, height = end - y;
       zone.hidden = width <= 0 || height <= 0;
       if (zone.hidden) continue;
-      const size = Math.round(Math.min(128, width * (zone.dataset.lowerZone ? .48 : .75), height * .8));
-      const style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px;--romb-field-action-size:${size}px`;
+      const side = zone.dataset.lowerZone;
+      const band = lowerEnd - lowerTop;
+      const size = Math.round(Math.min(128, width * (side ? .48 : .75), (side ? band : height) * .8));
+      let style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px;--romb-field-action-size:${size}px`;
+      if (side) {
+        // Cut the field and Play out of both the hit area and the hover background.
+        // Even-odd contours also work when a panned field lies entirely on one side.
+        const l = clamp(from - x, 0, width), r = clamp(to - x, 0, width);
+        const t = clamp(field.top - y, 0, height), b = clamp(lowerTop - y, 0, height);
+        const mid = axis - x, endY = lowerEnd - y;
+        const tip = mid + (side === "back" ? -1 : 1) * diameter / 2;
+        const cut = `polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,
+          ${l}px ${t}px,${r}px ${t}px,${r}px ${b}px,${l}px ${b}px,${l}px ${t}px,0 0,
+          ${mid}px ${endY-diameter}px,${tip}px ${endY-diameter/2}px,${mid}px ${endY}px,${mid}px ${endY-diameter}px)`;
+        style += `;--romb-side-clip:${cut};--romb-side-icon-y:${endY - (band + size) / 2}px`;
+      }
       if (zone.getAttribute("style") !== style) zone.setAttribute("style", style);
     }
     if (!fieldFramesVisible()) {
@@ -15665,7 +15726,11 @@
   }
 
   function togglePlay() {
-    if (fieldWave?.values) return fieldWave.togglePlayback();
+    if (fieldWave?.values) {
+      fieldWave.togglePlayback();
+      if (fieldWave.playbackState().running) revealPlaybackGroups();
+      return;
+    }
     if (fieldResize) return;
     if (hubFour) return toggleHubPlayback(playDirection);
     if (!canAdvanceFrames() && !frameSequenceActive()) return;
@@ -15720,16 +15785,8 @@
       if (source !== play) play.click();
     });
   }
-  for (const [direction, button, step] of [["back", backButton, stepBack], ["forward", stepButton, stepForward]]) {
-    button.addEventListener("click", () => {
-      if (draftTwo) {
-        clearTimeout(transportStepTimer);
-        root.dataset.rombStep = direction;
-        transportStepTimer = setTimeout(() => { delete root.dataset.rombStep; }, 260);
-      }
-      step();
-    });
-  }
+  backButton.addEventListener("click", () => stepBack());
+  stepButton.addEventListener("click", () => stepForward());
   document.addEventListener("keydown", event => {
     const target = event.target;
     if (assemblyFormat || variantDialog?.open || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
@@ -17270,22 +17327,21 @@
     play.before(playCell);
     playCell.append(play);
     if (draftTwo) {
-      waveRowSteps = document.createElement("div");
-      waveRowSteps.className = "romb-wave-row-steps";
-      waveRowSteps.hidden = true;
-      waveRowSteps.setAttribute("role", "group");
-      waveRowSteps.setAttribute("aria-label", "Построчный шаг Аниматрицы");
-      for (const [direction, side, action] of [[-1, "back", "Строка назад"], [1, "forward", "Строка вперёд"]]) {
+      playSteps = document.createElement("div");
+      playSteps.className = "romb-wave-row-steps";
+      playSteps.setAttribute("role", "group");
+      for (const [direction, side, source] of [[-1, "back", backButton], [1, "forward", stepButton]]) {
         const button = document.createElement("button");
         button.type = "button";
         button.dataset.direction = side;
-        button.title = action;
-        button.setAttribute("aria-label", action);
-        button.addEventListener("click", () => fieldWave?.stepRow(direction));
-        waveRowButtons.push([direction, button]);
-        waveRowSteps.append(button);
+        button.addEventListener("click", () => {
+          if (fieldWave?.values) fieldWave.stepRow(direction);
+          else source.click();
+        });
+        playStepButtons.push([direction, button, source]);
+        playSteps.append(button);
       }
-      playCell.append(waveRowSteps);
+      playCell.append(playSteps);
       if (mainTab) {
         plainPhaseButton = document.createElement("button");
         plainPhaseButton.type = "button";
@@ -17342,7 +17398,11 @@
     loopButton.className = "romb-transport-diamond";
     loopButton.innerHTML = '<span aria-hidden="true"></span>';
     loopButton.addEventListener("click", () => {
-      if (fieldWave?.values) return fieldWave.adjacent(true, 1);
+      if (fieldWave?.values) {
+        fieldWave.adjacent(true, 1);
+        if (fieldWave.playbackState().running) revealPlaybackGroups();
+        return;
+      }
       if (fieldResize) return;
       if (adjacentLoop) { stop(); announcePosition(); redraw(); return; }
       if (!canAdvanceFrames()) return;
@@ -17961,23 +18021,6 @@
       marker.id = "romb-brand-frame-marker";
       marker.setAttribute("aria-hidden", "true");
       brandAnchor.append(marker);
-      if (draftTwo) {
-        const clearFrameHover = () => { delete root.dataset.rombFrameHover; };
-        brandAnchor.addEventListener("pointermove", event => {
-          const track = frameSlider.getBoundingClientRect();
-          if (event.pointerType === "touch" || event.buttons || event.clientX < track.left ||
-              event.clientX > track.right || event.clientY < track.top || event.clientY > track.bottom) {
-            clearFrameHover();
-            return;
-          }
-          const handle = marker.getBoundingClientRect(), delta = event.clientX - (handle.left + handle.width / 2);
-          if (Math.abs(delta) < 1) clearFrameHover();
-          else root.dataset.rombFrameHover = delta < 0 ? "back" : "forward";
-        }, {passive:true});
-        for (const type of ["pointerleave", "pointercancel", "pointerdown"]) {
-          brandAnchor.addEventListener(type, clearFrameHover);
-        }
-      }
       const actualMarker = document.createElement("span");
       actualMarker.id = "romb-brand-actual-frame-marker";
       actualMarker.setAttribute("aria-hidden", "true");
@@ -17998,9 +18041,6 @@
       const targetText = targetFrame.appendChild(document.createElement("span"));
       const actualText = actualFrame.appendChild(document.createElement("span"));
       if (draftTwo) {
-        const grip = document.createElement("i");
-        grip.setAttribute("aria-hidden","true");
-        targetFrame.append(grip);
         let drag;
         targetFrame.addEventListener("pointerdown", event => {
           if (event.button || drag || frameSlider.disabled) return;
@@ -18053,7 +18093,7 @@
         if (draftTwo) {
           // Lift the pointer continuously over the central Play diamond.
           const distance = Math.abs(x-(playBounds.left+playBounds.right)/2);
-          return playBounds.height + Math.max(0, playBounds.height * .65 - distance);
+          return Math.max(playBounds.height / 2, playBounds.height - distance);
         }
         const overPlay = x + 1 > playBounds.left && x - 1 < playBounds.right;
         return playBounds.height * (overPlay ? 2 : 1);
@@ -18082,18 +18122,17 @@
         marker.style.height = height + "px";
         const actualHeight = frameMarkerHeight(actualX);
         const actualTop = playBounds.bottom - actualHeight;
-        const labelSpacing = draftTwo ? playBounds.labelHeight + 25 : 18;
+        const labelSpacing = draftTwo ? playBounds.labelHeight + 2 : 18;
         let labelLift = 0;
         if (!actualFrame.hidden && Math.abs(actualTop - markerTop) < labelSpacing) {
           const minDistance = draftTwo ? (actualFrame.offsetWidth + targetFrame.offsetWidth) / 2
             : (actualValue.length + targetValue.length) * 4 + 12;
           if (Math.abs(actualX - x) < minDistance) labelLift = labelSpacing;
         }
-        const tipOffset = draftTwo ? playBounds.height / 2 - 6 : -3;
+        const tipOffset = draftTwo ? 0 : -3;
         actualMarker.style.left = actualX - 1 + "px";
-        const lineLift = draftTwo ? 0 : labelLift;
-        actualMarker.style.top = actualTop - lineLift + "px";
-        actualMarker.style.height = actualHeight + lineLift + "px";
+        actualMarker.style.top = actualTop - labelLift + "px";
+        actualMarker.style.height = actualHeight + labelLift + "px";
         targetFrame.style.left = x + "px";
         targetFrame.style.top = markerTop + tipOffset + "px";
         actualFrame.style.left = actualX + "px";
@@ -18749,6 +18788,7 @@
       setActive(active) {
         if (active && !returnCamera) returnCamera = {x:view.x, y:view.y, scale:view.scale, scroll:window.scrollY};
         root.toggleAttribute("data-romb-wave", active);
+        syncWaveUnfoldButtons();
         if (builder?.active) builder.sync();
         if (waveUnfoldPicker) {
           waveUnfoldPicker.hidden = !active;

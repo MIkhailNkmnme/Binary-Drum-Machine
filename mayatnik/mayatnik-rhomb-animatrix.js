@@ -221,11 +221,11 @@
       const flow = queuedRequest?.kind === 'restore' ? queuedRequest.state :
         build?.state ?? (active ? {direction:sweepDirection, wrapRows} : preferences);
       for (const button of directionButtons) {
-        button.disabled = busy;
-        button.setAttribute('aria-pressed', String(button.dataset.rombWaveDirection === flow.direction));
+        button.disabled = !active || busy;
+        button.setAttribute('aria-pressed', String(active && button.dataset.rombWaveDirection === flow.direction));
       }
-      wrapButton.disabled = busy;
-      wrapButton.setAttribute('aria-pressed', String(flow.wrapRows));
+      wrapButton.disabled = !active || busy;
+      wrapButton.setAttribute('aria-pressed', String(active && flow.wrapRows));
       if (active) countInput.value = selectedPositions().length;
       const list = selectedPositions();
       if (rows.children.length !== list.length) {
@@ -258,7 +258,7 @@
         input.disabled = toggle.disabled = busy;
         back.disabled = busy || position.frame === 0;
         next.disabled = busy || position.frame === host.limit;
-        toggle.setAttribute('aria-pressed', String(controlSource === index));
+        toggle.setAttribute('aria-pressed', String(active && controlSource === index));
       });
       syncStartButtons(active, busy);
       status.hidden = !active && !error;
