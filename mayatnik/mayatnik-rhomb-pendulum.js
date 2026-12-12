@@ -16251,6 +16251,8 @@
   } else bookGroup?.remove();
   mountSideWorkbench();
   if (separateHalfPhases) {
+    // Draft 2 has its own phase panel. Keep legacy scene flags and the embedded Hub controls intact.
+    byId("romb-phase-layout")?.remove();
     if (phaseCycleButton) {
       phaseCycleButton.addEventListener("click", () => {
         leaveBook();
