@@ -225,8 +225,6 @@
   let frameDecoration, speedDecoration;
   let updateBrandFramePresentation;
   const centerScrollBandMaxWidth = 128;
-  let centerScrollFieldWidth = Infinity;
-  let centerScrollFieldHeight = 0;
   let fieldCenterReferenceHeight = 0;
   let fieldTopScrollSpace = 0;
   const frameControl = byId("romb-frame-control");
@@ -346,6 +344,8 @@
   const axisPattern = 3, adjacentPattern = 4;
   let patternThirdMode = false, patternFourthMode = false;
   const patternArea = byId("romb-pattern-area");
+  const symmetryButton = byId("romb-paint-symmetry");
+  let beforeSymmetry = null;
   const patternExcludeTopButton = byId("romb-pattern-exclude-top");
   const patternSkipRowsInput = byId("romb-pattern-skip-rows");
   const patternSideColumnsButton = byId("romb-pattern-side-columns");
@@ -546,7 +546,7 @@
   const fieldReadout = draftTwo && mainTab ? byId("romb-field-readout") : null;
   if (fieldReadout && statisticsButton) {
     statisticsButton.setAttribute("aria-controls", fieldReadout.id);
-    statisticsButton.title = "Показать или скрыть сведения под полем";
+    statisticsButton.title = "Показать сведения о постройке";
   }
   const fieldReadoutValues = new Map();
   let fieldReadoutColors, fieldReadoutHoleColors, fieldReadoutVisible = false;
@@ -575,7 +575,6 @@
   let liveInsetEnabled = false, liveInsetArea = null, liveCropSelected = 1;
   let field, depth, frame, column, branches, routeWrap;
   let builder, beforeBuilder, builderCamera;
-  const statisticsEnabled=()=>showStatistics || !!builder?.active;
   function toggleBuilderPhases() {
     if (!multiplePhaseView()) {
       builderCamera = {scale:view.scale,x:view.x,y:view.y,top:window.scrollY};
@@ -975,6 +974,7 @@
     if (Number.isSafeInteger(saved.speed)) speed.value = clamp(saved.speed, 0, Number(speed.max));
     if (["off", "overlay", "xor", "and"].includes(saved.combination)) combineMode.value = saved.combination;
     if (typeof saved.flipSecond === "boolean") flipSecond.checked = saved.flipSecond;
+    beforeSymmetry = null;
     if (patternArea && Array.from(patternArea.options).some(option => option.value === saved.patternArea)) {
       patternArea.value = saved.patternArea;
       patternMarks = null;
@@ -1223,7 +1223,7 @@
     fieldBackground = saved.fieldBackground === "white" || saved.fieldBackground === "black"
       ? saved.fieldBackground : "default";
     showOverview = saved.showOverview !== false;
-    showStatistics = saved.showStatistics === true || saved.showFrameInfo === true;
+    showStatistics = !fieldReadout && (saved.showStatistics === true || saved.showFrameInfo === true);
     options.showFrameInfo = showStatistics;
     showBitCenters = draftTwo && saved.showBitCenters === true;
     showBitDigits = !showBitCenters && saved.showBitDigits === true;
@@ -2352,6 +2352,9 @@
       if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
     }
     patternPalette.hidden = false;
+    const symmetryOn = options.patternColors && patternArea.value === "patterns";
+    symmetryButton?.setAttribute("aria-pressed", String(symmetryOn));
+    if (!symmetryOn) beforeSymmetry = null;
     patternBasicButton.setAttribute("aria-pressed", String(options.patternColors && !patternThirdMode));
     patternThirdButton.setAttribute("aria-pressed", String(options.patternColors && patternThirdMode && !patternFourthMode));
     patternFourthButton.setAttribute("aria-pressed", String(options.patternColors && patternFourthMode));
@@ -2413,15 +2416,26 @@
       button.setAttribute("aria-pressed", String(button.dataset.rombBackground === fieldBackground));
     }
     overviewButton?.setAttribute("aria-pressed", String(showOverview));
-    const showReadout=statisticsEnabled();
+    const showReadout = showStatistics;
     statisticsButton?.setAttribute("aria-pressed", String(showReadout));
     if (fieldReadout) {
       fieldReadout.hidden = !showReadout;
+      const dialog = fieldReadout.closest("dialog");
+      if (dialog && dialog.open !== showReadout) {
+        if (showReadout) {
+          dialog.showModal();
+          fieldReadout.scrollTop = 0;
+          if (mobileDraft?.matches) shadeUnusedControls(true);
+        } else {
+          shadeUnusedControls(false);
+          dialog.close();
+        }
+      }
       if (fieldReadout.hasAttribute("data-builder")!==!!builder?.active) {
         fieldReadout.toggleAttribute("data-builder",!!builder?.active);
         byId("romb-field-readout-title").textContent=builder?.active ? "Итог конструкции" : "Сведения";
         if (statisticsButton) {
-          const title=builder?.active ? "Итог конструкции · повтор для возврата к полю" : "Показать или скрыть сведения под полем";
+          const title=builder?.active ? "Показать итог конструкции" : "Показать сведения о постройке";
           statisticsButton.title=title;
           statisticsButton.setAttribute("aria-label",title);
         }
@@ -8366,7 +8380,7 @@
   }
 
   function updateWaveStatistics(items) {
-    if (!statisticsEnabled()) return;
+    if (!showStatistics) return;
     const key = `${fieldWave.revision}/${fieldWave.rowPreview?.row ?? 0}/${statisticsPaintRevision}/${colorKey}/${strobeRendering}/${strobeAuto}/${holeColorFocus}`;
     if (statisticsState?.waveKey === key) return;
     const total = {zero:0, one:0, cells:0, painted:0, left:0, right:-1, top:0, bottom:-1,
@@ -8722,10 +8736,6 @@
           baseBits:halfPhases && !cycling, plainSample:!!plainScreenSample(scale),
           composite:!wave && (cycling || isolated || four || rhombCopiesActive() || fullPhaseLayout() || wholeStudy || wholePair || cornersStudy)};
       }
-      if (draftTwo && mainTab) {
-        centerScrollFieldWidth = viewWidth * scale * rect.width / w;
-        centerScrollFieldHeight = pageFieldHeight ?? viewHeight * scale * rect.height / h;
-      }
       positionTransport(raster, scale, rect, w, h, wholeStudy || cycling);
       if (fieldActions) {
         const hasMainField = mainTab && !wave && !compare && !assembly && !isolated && !four && !wholeStudy && !rhombLayout && !cycling;
@@ -8772,10 +8782,11 @@
         framePrefix.textContent = "Аниматрица · проход " + formatter.format(fieldWave.pass) + " · ";
         frameScale.textContent = scaleLabel(scale);
         frameSuffix.textContent = fieldWave.blocks.length + " кадров";
-        if (statisticsEnabled() && items.length) {
+        if (showStatistics && items.length) {
           const sourceFrame = fieldWave.sourceControl === null ? items[0].block.run.frame : fieldWave.transportFrame;
           if (builder?.active && fieldReadoutVisible) builder.describe(sourceFrame);
           const row = fieldWave.rowPreview;
+          describePlayback(fieldWave.captureState(), items.map(({block}) => block.source));
           setStatisticsValues({
             frame: "Проход " + formatter.format(fieldWave.pass + Number(Boolean(row))),
             position: "Исходный кадр " + formatter.format(sourceFrame),
@@ -8791,7 +8802,7 @@
         syncFrameSlider();
         return;
       }
-      const marks = four || (halfPhases && !statisticsEnabled()) ? null : livePatternMarks();
+      const marks = four || (halfPhases && !showStatistics) ? null : livePatternMarks();
       updateStatistics(marks);
       if (halfPhases) paintHalfPhases(ratio);
       renderingPhaseSource = halfPhases && !cycling;
@@ -10479,8 +10490,158 @@
     }
   }
 
+  function describePlayback(wave, sources) {
+    if (!fieldReadout || !showStatistics) return;
+    const n = Number(size.value);
+    const dimensions = axis => {
+      const x = axis === "x", open = x ? openFieldWidth : openFieldHeight;
+      const lengths = new Set((sources || [field]).map(source => x ? source.W : source.H));
+      return [...lengths].map(length => {
+        if (open) return length + " · без ограничения";
+        if (!builder?.active && !fractalActive() && selectedAssembly !== "four" &&
+            (usesVertexRoute() || (x ? isHorizontal() : isVertical()))) {
+          const choice = x ? width : heightFactor;
+          if (choice.value === "fraction" && length === fractionLength(n, fractions[axis])) {
+            return length + " = ⌊" + fractionLabel(axis) + "⌋";
+          }
+          const formula = x ? widthPresetLabel(choice.value) : choice.selectedOptions[0]?.textContent;
+          if (Number(choice.value) && length === fieldLength(n, Number(choice.value),
+              x ? presetWidthSubtractsOne(choice.value, widthSubtractOne) : undefined)) return length + " = " + formula;
+        }
+        return window.MayatnikRhombBuilder?.inRows(length, n) ?? String(length);
+      }).join(" / ");
+    };
+    const free = builder?.active, fractal = fractalActive(), four = selectedAssembly === "four";
+    const figure = free ? "Фигур " + builder.count : fractal ? "Фрактал" :
+      four ? "Четыре ромба" : options.triangleOnly ?
+        ({left:"Левый треугольник",right:"Правый треугольник"}[triangleSide()] || "Треугольник") : "Ромб";
+    const vertex = {ordinary:"Обычный", cw:"По часовой ↻", ccw:"Против часовой ↺", lower:"Левая ↔ правая",
+      baseUp:"Снизу вверх ↑", topSides:"Верх ↔ бока", cwRhomb:"Ромб ↻", opposing:"Встречный обход"};
+    const axisText = (key, active, mode) => {
+      if (!active || free || four) return "—";
+      const name = {pendulum:"Маятник",recenter:"К центру ↺",sync:"Подряд",double:"2 подряд",inward:"Навстречу"}[mode];
+      return name + (options.triangleOnly ? "" : splitAxis(key) ? " · врозь" : " · вместе");
+    };
+    const border = (open, wrap) => open ? "без края" : wrap ? "сквозной" : "отражение";
+    const edges = [];
+    if (isHorizontal()) edges.push("X " + border(openFieldWidth,currentWrap()));
+    if (isVertical()) edges.push("Y " + border(openFieldHeight,currentWrapY()));
+    const route = free ? "По фигурам" : four ? "Четыре ромба" : fractal ? "Уровень " + options.fractalLevel :
+      vertex[options.vertexRoute];
+    const routeExtras = !free && !four && usesVertexRoute()
+      ? [options.vertexAntistep && "антиход", usesVertexSides() && "обе стороны"].filter(Boolean) : [];
+    const direction = wave ? wave.direction === "up" ? "↑ снизу вверх" : "↓ сверху вниз" :
+      free ? "По фигурам" : isJoint() ? routeNames[jointRoute?.value || "cw"] :
+      four || fractal || (!isHorizontal() && !isVertical()) ? "—" :
+      (isVertical() ? "↕ по вертикали" : "↔ по горизонтали");
+    setStatisticsValues({
+      figure, baseSize:String(n), fieldWidth:dimensions("x"), fieldHeight:dimensions("y"),
+      routing:[route,...routeExtras].join(" · "), axisX:axisText("x",isHorizontal(),horizontalMode()), axisY:axisText("y",isVertical(),verticalMotion.value),
+      direction, boundary:wave ? wave.wrapRows ? "Кольцо строк" : "Открытый" :
+        free || four ? "—" : edges.join(" · ") || "—",
+      contact:free || four || fractal ? "—" : bounceActive() ?
+        (insideBounceActive() ? outerBounceActive() ? "Отскок с двух сторон" : "Отскок внутри" : "Отскок снаружи") :
+        pairedMotion() && currentReverse() ? "Разворот" : "—",
+      axes:options.searchAxes ? "Включён" : "—",
+      paintArea:options.patternColors ? patternArea.selectedOptions[0].textContent : "—",
+      phases:multiplePhaseView() ? ({grid:"По экрану",free:"Конструктор",manual:"Вручную",column:"Столбец"}[halfPhaseLayout] || "Фазы") : "—",
+      step:String(stepCount()), assembly:assemblyNames[selectedAssembly] || "—",
+      layer:wave ? "Аниматрица · " + wave.rule.toUpperCase() : free ? "Конструктор" : bookEnabled ? "Книга" : "Маятник"
+    });
+  }
+
+  function shadeUnusedControls(on) {
+    const controls = byId("romb-controls");
+    for (const item of controls.querySelectorAll("[data-readout-dim]")) item.removeAttribute("data-readout-dim");
+    if (!on) return;
+    const groups = playbackGroupActivity();
+    const selected = {
+      "romb-size":true, "romb-width":isHorizontal() || usesVertexRoute(),
+      "romb-height":isVertical() || usesVertexRoute(), "romb-route":isJoint(),
+      "romb-horizontal-motion":isHorizontal(), "romb-vertical-motion":isVertical(),
+      "romb-pattern-area":!patternArea.disabled, "romb-area-fill-palette":options.largeAreaFill,
+      "romb-hole-count-palette":options.colorHoleCounts
+    };
+    const paintGaps = options.fillBetween || options.fillBetweenFour;
+    for (const group of controls.querySelectorAll(":scope > [data-romb-group]:not([hidden])")) {
+      const key = group.dataset.rombGroup;
+      const enabled = groups[key] !== false;
+      if (!enabled && !(usesVertexRoute() && ["horizontal", "vertical"].includes(key))) {
+        group.querySelector(".romb-group-panel")?.setAttribute("data-readout-dim","");
+        continue;
+      }
+      for (const item of group.querySelectorAll(".romb-group-content :is(button,summary,input,select:not([hidden]))")) {
+        if (item.hidden) continue;
+        const picker = item.closest("[data-romb-picker]")?.dataset.rombPicker;
+        let active = item.matches('[aria-pressed="true"], :checked');
+        if (item.matches("summary")) active = selected[picker] ?? !!item.nextElementSibling?.querySelector('[aria-pressed="true"]');
+        if (item.matches("input,select")) active = true;
+        if (item.matches("#romb-hole-count-max,#romb-hole-count-shift")) active = options.colorHoleCounts;
+        if (item.id === "romb-area-fill-min") active = options.largeAreaFill;
+        if (item.id === "romb-fractal-lower-rate") active = options.fractalLower;
+        if (item.closest("#romb-cell-contour-zero,#romb-cell-contour-one")) active &&= showCellContours;
+        if (item.closest("#romb-contour-fill-zero,#romb-contour-fill-one")) active &&= showContourFill;
+        if (item.matches("#romb-fill-between-vertical,#romb-fill-between-horizontal")) active &&= paintGaps;
+        if (item.matches("[data-romb-color-axis],#romb-pattern-only,#romb-pattern-transitions")) active &&= options.patternColors;
+        if (item.id === "romb-builder") active = !!builder?.active;
+        if (item.id === "romb-width-minus-one") active &&= !!Number(width.value);
+        if (item.id === "romb-vertex-ordinary" && builder?.active) active = false;
+        const used = (enabled || selected[picker] && item.matches("summary")) && active &&
+          !item.matches(':disabled,[aria-disabled="true"]');
+        item.toggleAttribute("data-readout-dim", !used);
+      }
+    }
+  }
+
+  function mountReadoutWindow() {
+    const dialog = document.createElement("dialog");
+    dialog.id = "romb-readout-window";
+    dialog.setAttribute("aria-labelledby", "romb-field-readout-title");
+    fieldReadout.before(dialog);
+    dialog.append(fieldReadout);
+    const close = () => setStatisticsVisible(false);
+    dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
+    dialog.addEventListener("keydown", event => event.stopPropagation());
+    dialog.addEventListener("click", event => {
+      if (event.target !== dialog) return;
+      const r = dialog.getBoundingClientRect();
+      if (event.clientX < r.left || event.clientX >= r.right || event.clientY < r.top || event.clientY >= r.bottom) close();
+    });
+    fieldReadout.addEventListener("pointerenter", () => shadeUnusedControls(true));
+    fieldReadout.addEventListener("pointerleave", event => {
+      if (event.pointerType !== "touch") shadeUnusedControls(false);
+    });
+    const closeButton = document.createElement("button");
+    closeButton.type = "button";
+    closeButton.className = "romb-readout-close";
+    closeButton.setAttribute("aria-label", "Закрыть сведения");
+    closeButton.textContent = "×";
+    closeButton.addEventListener("click", close);
+    fieldReadout.append(closeButton);
+    const summary = document.createElement("div");
+    summary.className = "romb-motion-summary";
+    for (const entries of [
+      {layer:"Режим",routing:"Ход",axisX:"Горизонталь",axisY:"Вертикаль",contact:"При встрече"},
+      {baseSize:"Размер N",fieldWidth:"Ширина, бит",fieldHeight:"Высота, строк",figure:"Фигура",phases:"Фазы"},
+      {direction:"Направление",boundary:"Край",step:"Шаг плеера",assembly:"Сборка",axes:"Поиск осей"}
+    ]) {
+      const list = document.createElement("dl");
+      for (const [key,label] of Object.entries(entries)) {
+        const row = document.createElement("div");
+        row.appendChild(document.createElement("dt")).textContent = label;
+        const value = row.appendChild(document.createElement("dd"));
+        value.dataset.statistic = key;
+        fieldReadoutValues.set(key,value);
+        list.append(row);
+      }
+      summary.append(list);
+    }
+    byId("romb-field-readout-title").after(summary);
+  }
+
   function mountFieldReadout() {
     if (!fieldReadout) return;
+    mountReadoutWindow();
     for (const side of ["left", "center", "right"]) {
       const group = "romb-info-" + side;
       const source = statisticsPanel.querySelector("." + group);
@@ -10490,6 +10651,7 @@
       if (charts) column.append(charts.cloneNode(true));
       const list = source.querySelector("dl").cloneNode(true);
       if (side==="right") {
+        list.insertAdjacentHTML("beforeend",'<div><dt>Раскраска осей</dt><dd data-statistic="paintArea"></dd></div>');
         list.insertAdjacentHTML("beforeend",'<div class="rb-total"><dt>Записано</dt><dd data-statistic="written"></dd></div>'+
           '<div class="rb-total"><dt>Заполнение</dt><dd data-statistic="coverage"></dd></div>');
       }
@@ -10508,7 +10670,7 @@
       }
       fieldReadout.append(column);
     }
-    fieldReadout.hidden = !statisticsEnabled();
+    fieldReadout.hidden = !showStatistics;
     new IntersectionObserver(([entry]) => {
       if (fieldReadoutVisible === entry.isIntersecting) return;
       fieldReadoutVisible = entry.isIntersecting;
@@ -10641,7 +10803,7 @@
     if (!statisticsPanel) return;
     const visible = showStatistics && !hubScene && !fieldReadout;
     statisticsPanel.hidden = !visible;
-    if (!visible && !(statisticsEnabled() && fieldReadoutVisible)) {
+    if (!visible && !(showStatistics && fieldReadoutVisible)) {
       statisticsState = null;
       return;
     }
@@ -11144,7 +11306,7 @@
         formatter.format(end) + " · " + formatter.format(end + 1) + " = " + formatter.format(cycle.start)
       : cycle ? "Проверка повтора от кадра " + formatter.format(cycle.start) : "");
     // Camera, seek target and status can change while bit counts stay cached on the same frame.
-    if ((statisticsEnabled() || fieldReadoutVisible) && !hubScene) {
+    if ((showStatistics || fieldReadoutVisible) && !hubScene) {
       const details = {
         frame: formatter.format(frame) + target,
         position: positionText().replace(/^ · /, "") || "—",
@@ -11156,6 +11318,7 @@
             ? "граница от " + scaleLabel(contourMinScale) : "",
           marksNote].filter(Boolean).join(" · ") || "—"
       };
+      describePlayback();
       setStatisticsValues(details);
       positionStatisticsPanel();
     }
@@ -14215,10 +14378,9 @@
     syncMirrors();
   }
 
-  function revealPlaybackGroups() {
-    if (!draftTwo || !mainTab) return;
+  function playbackGroupActivity() {
     // A direction, palette or search filter can be remembered while its effect is off.
-    const enabled = {
+    return {
       animatrix:!!fieldWave?.values,
       "axis-search":options.searchAxes,
       paint:paintEnabled() || (showFrameDifference && !selectedAssembly),
@@ -14229,6 +14391,11 @@
       horizontal:isHorizontal(),
       vertical:isVertical()
     };
+  }
+
+  function revealPlaybackGroups() {
+    if (!draftTwo || !mainTab) return;
+    const enabled = playbackGroupActivity();
     const boardTop = fieldBoard.getBoundingClientRect().top;
     let opened = false;
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not([hidden], [data-romb-exclusive=true])");
@@ -15133,10 +15300,6 @@
       return;
     }
     const from = clamp(field.left, left, right), to = clamp(field.right, left, right);
-    const minSide = (right - left) / 4;
-    const minCenter = Math.min(36, 2 * minSide);
-    const forwardFrom = clamp(to, left + minSide + minCenter, right - minSide);
-    const backTo = clamp(from, left + minSide, forwardFrom - minCenter);
     const lowerTop = clamp(Math.min(field.bottom, physical.bottom), top, lowerEnd);
     const axis = dock?.width ? dock.left + dock.width / 2 : (left + right) / 2;
     const diameter = Math.max(0, Math.min(192, lowerEnd - lowerTop,
@@ -15146,7 +15309,7 @@
       forward:[axis, top, right, sideEnd],
       play:[axis - diameter / 2, lowerEnd - diameter, axis + diameter / 2, lowerEnd]
     };
-    draftZoomBounds = {left:backTo, right:forwardFrom};
+    draftZoomBounds = {left:from, right:to};
     fieldActions.hidden = false;
     fieldStage.setAttribute("data-romb-field-actions", "");
     for (const button of fieldActionButtons) {
@@ -15194,8 +15357,7 @@
   function updateCenterScrollBand() {
     const overlay = byId("romb-scroll-center");
     if (!overlay) return null;
-    const fitsInViewport = draftTwo && centerScrollFieldHeight <= innerHeight;
-    if (!mainTab || fitsInViewport || view.gifCrop.enabled || fieldBoard.classList.contains("romb-phases-only")) {
+    if (!mainTab || view.gifCrop.enabled || fieldBoard.classList.contains("romb-phases-only")) {
       overlay.hidden = true;
       if (fieldStage.dataset.scrollSide === "center") delete fieldStage.dataset.scrollSide;
       return null;
@@ -15205,8 +15367,7 @@
     const center = button.width ? (button.left + button.right) / 2 : innerWidth / 2;
     const stop = button.width ? button.top : Math.min(source.bottom, innerHeight);
     const top = Math.max(0, source.top), bottom = Math.min(source.bottom, stop, innerHeight);
-    const bandWidth = draftTwo ? Math.min(centerScrollBandMaxWidth, centerScrollFieldWidth / 2)
-      : centerScrollBandMaxWidth;
+    const bandWidth = centerScrollBandMaxWidth;
     const left = Math.max(source.left, center - bandWidth / 2);
     const right = Math.min(source.right, center + bandWidth / 2);
     overlay.hidden = (!button.width && !zen) || right <= left || bottom <= top;
@@ -15222,9 +15383,10 @@
   }
 
   function scrollSideAt(x, y) {
-    const center = updateCenterScrollBand();
+    const center = !draftTwo && updateCenterScrollBand();
     if (center && x >= center.left && x < center.right && y >= center.top && y < center.bottom) return "center";
     if (hubScene || zen || fieldBoard.dataset.assembly || !wheelZoomZone || liveFixedStudy()) return "";
+    if (draftTwo && !draftZoomBounds) return "";
     const {left, right} = draftZoomBounds ?? wheelZoomZone.getBoundingClientRect();
     return x < left ? "left" : x >= right ? "right" : "";
   }
@@ -15653,19 +15815,7 @@
     mountStatisticsScrolling();
     mountFieldReadout();
     statisticsHoleColors?.addEventListener("click", selectStatisticsHole);
-    statisticsButton.addEventListener("click", () => {
-      if (builder?.active && fieldReadout) {
-        if (zen) leaveZen?.();
-        const atResults=fieldReadout.getBoundingClientRect().top <= 8 ||
-          (fieldStage.getBoundingClientRect().top < -8 && fieldReadout.getBoundingClientRect().bottom <= innerHeight);
-        (atResults ? fieldStage : fieldReadout).scrollIntoView({block:"start",behavior:"instant"});
-        return;
-      }
-      const open = !showStatistics;
-      if (open && fieldWave?.values && fieldReadout && zen) leaveZen?.();
-      setStatisticsVisible(open);
-      if (open && fieldWave?.values) fieldReadout?.scrollIntoView({block:"start"});
-    });
+    statisticsButton.addEventListener("click", () => setStatisticsVisible(!showStatistics));
     statisticsShareButton?.addEventListener("click", createShareLink);
     byId("romb-statistics-close").addEventListener("click", () => {
       setStatisticsVisible(false);
@@ -16708,6 +16858,7 @@
     for(const [key,value] of Object.entries(settings)) {
       if(key !== "singleMiddleRow" && Object.hasOwn(options,key) && typeof value==="boolean") options[key]=value;
     }
+    beforeSymmetry = null;
     const previousArea = patternArea.value;
     patternArea.value=settings.patternArea;
     patternThirdMode=settings.patternThirdMode;patternFourthMode=settings.patternFourthMode;
@@ -16842,7 +16993,23 @@
   }
   apexPaintButton?.addEventListener("click", () => toggleApexPaint(false));
   previousApexPaintButton?.addEventListener("click", () => toggleApexPaint(true));
+  symmetryButton?.addEventListener("click", () => {
+    if (options.patternColors && patternArea.value === "patterns") {
+      patternArea.value = beforeSymmetry?.area ?? "sides";
+      options.patternColors = beforeSymmetry?.enabled ?? false;
+      if (beforeSymmetry?.mask === 0 && patternAxisMask === null) patternAxisMask = 0;
+      beforeSymmetry = null;
+    } else {
+      beforeSymmetry = {area:patternArea.value, enabled:options.patternColors, mask:patternAxisMask};
+      patternArea.value = "patterns";
+      options.patternColors = true;
+      if (patternAxisMask === 0 && !options.searchAxes) patternAxisMask = null;
+    }
+    if (options.apexPaint) refreshApexPaint();
+    applyPatternSettings();
+  });
   patternArea?.addEventListener("change", () => {
+    beforeSymmetry = null;
     if (options.apexPaint) refreshApexPaint();
     applyPatternSettings();
   });
@@ -18007,13 +18174,15 @@
     footer.append(brandAnchor);
     host.append(footer);
     if (mainTab) {
-      const scrollBand = document.createElement("div");
-      scrollBand.id = "romb-scroll-center";
-      scrollBand.setAttribute("aria-hidden", "true");
-      scrollBand.hidden = true;
-      fieldStage.append(scrollBand);
-      window.addEventListener("resize", updateCenterScrollBand);
-      window.addEventListener("scroll", updateCenterScrollBand, {capture:true, passive:true});
+      if (!draftTwo) {
+        const scrollBand = document.createElement("div");
+        scrollBand.id = "romb-scroll-center";
+        scrollBand.setAttribute("aria-hidden", "true");
+        scrollBand.hidden = true;
+        fieldStage.append(scrollBand);
+        window.addEventListener("resize", updateCenterScrollBand);
+        window.addEventListener("scroll", updateCenterScrollBand, {capture:true, passive:true});
+      }
       // Keep the complete control tree: cycle marks and library markers retain their owning references.
       frameControl.classList.add("romb-brand-frame-scrubber");
       brandAnchor.append(frameControl);

@@ -866,14 +866,6 @@
         });
       });
     }
-    // Keep the fixed palette above the results while scrolling down the page.
-    function clearReadout() {
-      if (!active || grab) return;
-      const dy=!menu && readout && !readout.hidden && !panel.classList.contains("rb-compact")
-        ? Math.min(0,readout.getBoundingClientRect().top-panel.offsetTop-panel.offsetHeight-4) : 0;
-      panel.style.translate=dy ? "0 "+dy+"px" : "";
-    }
-    window.addEventListener("scroll",clearReadout,{passive:true});
     const render=makeRenderer();
     return {restore,fit,capture,sync,paint,pickRoute,cut,describe,persist,
       get motionPeriod(){return commonPeriod;},

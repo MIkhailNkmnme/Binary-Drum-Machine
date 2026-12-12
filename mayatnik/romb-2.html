@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.481</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.482</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -64,8 +64,8 @@
   <script defer src="mayatnik-rhomb-view-turn.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=5">
-  <script defer src="mayatnik-rhomb-builder.js?v=6"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=481"></script>
+  <script defer src="mayatnik-rhomb-builder.js?v=7"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=482"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1208,6 +1208,28 @@
       display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:12px 24px;
       margin-bottom:76px; background:#11232d; border-color:#365663;
     }
+    #romb-readout-window {
+      position:fixed; inset:0; margin:auto auto min(10dvh,80px); padding:0; border:0;
+      width:min(860px,calc(100% - 28px)); max-width:none; max-height:none;
+      background:transparent; color:inherit; overflow:visible;
+    }
+    #romb-readout-window::backdrop { background:transparent; }
+    #romb-readout-window #romb-field-readout:not([hidden]) {
+      position:relative; width:100%; margin:0; max-height:calc(88dvh - 12px);
+      overflow:auto; overscroll-behavior:contain; box-shadow:0 8px 28px #0008;
+      grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:12px 18px;
+    }
+    #romb-readout-window .romb-readout-close {
+      position:absolute; top:2px; right:4px; border:0; width:36px; height:36px;
+      background:none; color:#ff9e94; font:20px/1 monospace; cursor:pointer;
+    }
+    .romb-motion-summary {
+      grid-column:1/-1; display:grid; grid-template-columns:subgrid; gap:10px 18px;
+      border-bottom:1px solid #365663; padding-bottom:10px; align-items:start;
+    }
+    .romb-motion-summary dt { color:#85e8e6; }
+    #romb-readout-window .romb-field-readout dl > div { grid-template-columns:minmax(0,1fr) fit-content(60%); overflow-wrap:anywhere; }
+    #romb-controls [data-readout-dim] { opacity:.19!important; filter:grayscale(1); }
     .romb-field-readout h2 { grid-column:1/-1; margin:0; font-size:14px; color:var(--info-label); }
     .romb-field-readout dl { display:grid; gap:5px; margin:0; }
     .romb-field-readout dl > div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
@@ -3195,7 +3217,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=317">Инструкция</a>
+      <a href="romb-instruction.html?v=318">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3211,7 +3233,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.481</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.482</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -3324,6 +3346,10 @@
             </div>
           </details>
         </div>
+        <button type="button" class="gz-hx" id="romb-paint-symmetry" data-user-label aria-pressed="false" aria-controls="romb-field"
+          aria-label="Симметричные фигуры" title="Раскрасить целые фигуры, зеркально совпадающие относительно оси. Повторное нажатие возвращает прежнюю раскраску">
+          <span class="gz-nm" data-user-label>Симметрия</span>
+        </button>
         <div id="romb-pattern-mode" class="romb-pattern-modes" role="group" aria-label="Раскрасить узоры по осям">
         <div class="gz-hx gz-pair romb-mode-colors" role="group" aria-label="2 цвета и палитра">
           <details class="romb-route-picker romb-color-picker" data-romb-color="0">
@@ -4867,7 +4893,7 @@
       </div>
     </div>
     <noscript><p>Для построения поля нужен JavaScript.</p></noscript>
-    <p id="romb-zoom-help" class="hint"><span id="romb-legacy-phase-help">Двойной щелчок запускает и приостанавливает анимацию. По умолчанию уменьшение основного поля останавливается на 1/1. В режиме «&lt;1/1» при уменьшении видны только фазы: один отсчёт — один физический пиксель, без уменьшения самих фаз. Кнопка «1×1» увеличивает пиксели целыми квадратами 2×2, 3×3 и далее; повтор возвращает натуральный размер. Прокручивайте сетку, если фазы не помещаются; Ctrl с колесом меняет шаг выборки. Отдельный режим «−» уменьшает само поле и показывает масштаб красным.</span><span id="romb-half-phase-help" hidden>Двойной щелчок по полю ставит плеер на паузу или продолжает воспроизведение. На двух нижних образцах он переключает их общий плеер. Кнопка «&lt;1» сразу открывает минимум четыре фазы. Оригинал Маятника и Аниматрицы в этом режиме всегда показан в 1/1. Кнопка «1/1» разрешает увеличение от 1/1, а «−» уменьшает одно поле. Над фазами выберите ромб «Столбец», «По экрану», «Конструктор» или «Вручную». «Оригинал» растягивает выборку до масштаба исходного поля. В конструкторе двигайте четыре фазы по отдельности или вместе. Стрелки сдвигают на одну клетку. Для пересечений можно выбрать XOR, AND или XNOR. Поиск проверяет все фазы выбранного уровня. В режиме «Вручную» он проверяет только отмеченные фазы.</span> Режимы масштаба, миниатюра, цифры 1/0 и общая кнопка сведений «?» находятся справа, под «−». Координаты фаз отсчитываются от нуля. Над обычным полем колесо меняет масштаб, а по бокам прокручивает страницу. Полоса шириной до 128 CSS-пикселей прямо над центром пуска при наведении темнеет: колесо здесь прокручивает поле вверх и вниз вместо масштаба, включая Ctrl с колесом. В Дзене полоса тоже прокручивает поле; без кнопок она остаётся по центру окна. Вне неё сохраняется масштабирование. Увеличенное поле можно перетаскивать. С клавиатуры работают +, −, 1 для масштаба 1/1 и 0 для вписывания. Q открывает Дзен без кнопок, Esc возвращает меню. Нажатие колёсика переключает виды по циклу от Дзена с кнопками через Дзен без кнопок к обычному виду.</p>
+    <p id="romb-zoom-help" class="hint"><span id="romb-legacy-phase-help">Двойной щелчок запускает и приостанавливает анимацию. По умолчанию уменьшение основного поля останавливается на 1/1. В режиме «&lt;1/1» при уменьшении видны только фазы: один отсчёт — один физический пиксель, без уменьшения самих фаз. Кнопка «1×1» увеличивает пиксели целыми квадратами 2×2, 3×3 и далее; повтор возвращает натуральный размер. Прокручивайте сетку, если фазы не помещаются; Ctrl с колесом меняет шаг выборки. Отдельный режим «−» уменьшает само поле и показывает масштаб красным.</span><span id="romb-half-phase-help" hidden>Двойной щелчок по полю ставит плеер на паузу или продолжает воспроизведение. На двух нижних образцах он переключает их общий плеер. Кнопка «&lt;1» сразу открывает минимум четыре фазы. Оригинал Маятника и Аниматрицы в этом режиме всегда показан в 1/1. Кнопка «1/1» разрешает увеличение от 1/1, а «−» уменьшает одно поле. Над фазами выберите ромб «Столбец», «По экрану», «Конструктор» или «Вручную». «Оригинал» растягивает выборку до масштаба исходного поля. В конструкторе двигайте четыре фазы по отдельности или вместе. Стрелки сдвигают на одну клетку. Для пересечений можно выбрать XOR, AND или XNOR. Поиск проверяет все фазы выбранного уровня. В режиме «Вручную» он проверяет только отмеченные фазы.</span> Режимы масштаба, миниатюра, цифры 1/0 и общая кнопка сведений «?» находятся справа, под «−». Координаты фаз отсчитываются от нуля. Над обычным полем колесо меняет масштаб, а по бокам прокручивает страницу. Колесо над любой частью поля, включая центр, меняет масштаб. За боковыми границами поля колесо прокручивает страницу. Увеличенное поле можно перетаскивать. С клавиатуры работают +, −, 1 для масштаба 1/1 и 0 для вписывания. Q открывает Дзен без кнопок, Esc возвращает меню. Нажатие колёсика переключает виды по циклу от Дзена с кнопками через Дзен без кнопок к обычному виду.</p>
     <div class="legend" aria-label="Цвета поля">
       <span><i class="one" aria-hidden="true"></i>1</span>
       <span><i class="zero" aria-hidden="true"></i>0</span>
