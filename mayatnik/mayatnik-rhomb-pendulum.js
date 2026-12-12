@@ -453,7 +453,7 @@
   const reloadKey = draftTwo ? "zerk_mayatnik_rhomb_draft_two_reload" : "zerk_mayatnik_rhomb_reload";
   const mainTab = pairwiseLowerByDefault && window.parent === window && !assemblyFormat;
   const mobileDraft = draftTwo && mainTab
-    ? window.matchMedia?.("(max-width: 640px), (max-width: 900px) and (pointer: coarse)")
+    ? window.matchMedia?.("(max-width: 640px), (max-width: 900px) and (pointer: coarse), (max-width: 1024px) and (max-height: 640px) and (pointer: coarse)")
     : null;
   if (mobileDraft && window.visualViewport) {
     const updatePageZoom = () => root.toggleAttribute("data-romb-page-zoomed", window.visualViewport.scale > 1.01);
@@ -6914,7 +6914,9 @@
         if (top >= 0 && bottom < innerHeight) {
           const inset = builder?.editing ? Math.min(builder.inset, visibleHeight - cssHeight) : 0;
           fieldCenterReferenceHeight = visibleHeight + inset;
-          minHeight = Math.ceil(inset ? visibleHeight : (bottom + visibleHeight) / 2) + "px";
+          // Leave enough document height for the phone's "Field" jump to
+          // scroll the entire settings grid out of the way, even on frame 1.
+          minHeight = Math.ceil(inset || mobileDraft?.matches ? visibleHeight : (bottom + visibleHeight) / 2) + "px";
         }
       }
     }
@@ -7020,7 +7022,9 @@
     const button = draftTwo && mainTab && overviewButton?.getBoundingClientRect();
     const diamond = button && button.width > 0 && button.height > 0;
     overviewMap.toggleAttribute("data-diamond", !!diamond);
-    const space = diamond ? Math.max(1, Math.floor((button.left - 12)/2)) : viewport.clientWidth;
+    // Leave the centre of the phone screen clear when opening from the rail.
+    const margin = mobileDraft?.matches ? viewport.clientWidth / 2 + 12 : 12;
+    const space = diamond ? Math.max(1, Math.floor((button.left - margin)/2)) : viewport.clientWidth;
     const width = Math.min(overview.clientWidth, space);
     if (!width) return;
     const height = Math.max(1, Math.min(2048, Math.floor((viewport.clientHeight - 16) / (diamond ? 2 : 1))));
@@ -9676,7 +9680,7 @@
       ? raster.x + targetY - raster.y + Math.SQRT2 * axis * scale
       : raster.x + axis * scale;
     let screenX = rect.left + axisX * rect.width / width;
-    if (mainTab && innerWidth > 900) {
+    if (mainTab && innerWidth > 900 && !mobileDraft?.matches) {
       const min = byId("romb-hub-brand-left").offsetWidth - 14;
       const max = document.documentElement.clientWidth - byId("romb-hub-brand-right").offsetWidth + 14;
       screenX = max >= min ? clamp(screenX, min, max) : innerWidth / 2;
@@ -12332,7 +12336,8 @@
         const right = column.right + 2, left = column.left - width - 2;
         const fits = x => x >= edge && x + width <= innerWidth - edge;
         if (fits(right) || fits(left)) {
-          const top = clamp(anchor.top, 4, Math.max(4, innerHeight - list.scrollHeight - 4));
+          const height = list.scrollHeight + list.offsetHeight - list.clientHeight;
+          const top = clamp(anchor.top, 4, Math.max(4, innerHeight - height - 4));
           list.style.top = top + "px";
           list.style.left = (fits(right) ? right : left) + "px";
           list.style.maxHeight = Math.max(0, innerHeight - top - 4) + "px";
@@ -12367,7 +12372,10 @@
       else list.dataset.popupVisible = "";
       position();
     });
-    window.addEventListener("resize", () => { if (picker.open) position(); });
+    const reposition = () => { if (picker.open) position(); };
+    window.addEventListener("resize", reposition);
+    // On rotation the phone grid moves the anchor after the viewport resizes.
+    if (mobileDraft) byId("romb-controls").addEventListener("romb-tab-layout", reposition);
     window.addEventListener("scroll", event => {
       if (picker.open && !(event.target instanceof Node && list.contains(event.target))) position();
     }, {capture: true, passive: true});
@@ -19060,6 +19068,7 @@
     root.addEventListener("pointerover", event => { if (event.pointerType !== "touch") enter(event, 450); }, true);
     root.addEventListener("focusin", event => {
       // Keep tap targets uncovered on touchscreens, retain keyboard hints.
+      if (mobileDraft?.matches && !event.target.matches(":focus-visible")) { leave(); return; }
       if (event.target.closest?.(".phase-editor, .phase-diamonds, #romb-builder-tools, #romb-exact, #romb-plain-zoom, #romb-reduced-zoom, [data-romb-wave-rule]") &&
           !event.target.matches(":focus-visible")) return;
       enter(event, 350);

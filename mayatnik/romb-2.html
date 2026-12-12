@@ -5,7 +5,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.502</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.503</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -66,7 +66,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=6">
   <script defer src="mayatnik-rhomb-builder.js?v=9"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=502"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=503"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -779,6 +779,9 @@
     .romb-wave-unfold-grid { display:grid; grid-template-columns:repeat(2,minmax(0,var(--gz-w))); gap:2px; }
     .romb-wave-unfold-grid .gz-hx { width:100%; justify-content:center; }
     #romb-field-unfold-options { grid-template-columns:minmax(0,var(--gz-w)); }
+    #romb-field-unfold-options :is([data-field-unfold="original"],[data-field-unfold="sourceColor"]) .gz-nm {
+      letter-spacing:-1.15px;
+    }
     #romb-wave-unfold-add { grid-column:1 / -1; justify-self:center; }
     #romb-wave-unfold-add { --romb-mode-size:30px; font:19px/1 monospace; }
     .romb-wave-unfold-grid [data-wave-unfold-settings] { display:grid; gap:2px; padding-top:4px; }
@@ -2256,7 +2259,7 @@
     .romb-board .romb-zen-watermark canvas { width: auto; height: auto; }
     .romb-zen:not(.romb-watermark-hidden) .romb-zen-watermark { display: block; }
     .romb-zen-controls .romb-zen-watermark[data-branded-transport] { display: none; }
-    @media (max-width:900px) {
+    @media (max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse) {
       .romb-standalone-transport #romb-hub-brand-anchor {
         left:50%!important; bottom:max(1px,env(safe-area-inset-bottom));
         width:min(680px,calc(100% - 12px)); height:auto; display:grid; align-items:center; gap:2px;
@@ -2281,13 +2284,14 @@
     }
     :is(.romb-mobile-field-jump, .romb-mobile-groups-jump) { display:none; }
     #rhomb-pendulum.romb-draft-mobile:not(.romb-zen) > .romb-draft-controls[data-romb-draft-flow] {
-      position:relative; inset:auto; z-index:2; grid-column:1 / -1;
+      position:relative; inset:auto; z-index:35; grid-column:1 / -1;
       display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px 8px;
       padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px)
         0 env(safe-area-inset-left,0px);
       background:#101923; pointer-events:auto;
     }
     .romb-draft-controls[data-romb-draft-flow] > .romb-draft-name { position:static; }
+    .romb-draft-mobile #romb-hub-watermark.romb-standalone-transport { z-index:36; }
     #rhomb-pendulum.romb-draft-mobile:not(.romb-zen) .romb-draft-controls > #romb-controls {
       grid-column:1 / -1; justify-content:space-between; width:100%; height:auto; min-width:0;
       margin:0; padding:0; overflow:visible;
@@ -2372,7 +2376,7 @@
     }
     .romb-draft-mobile .romb-standalone-transport #romb-hub-brand-right > #romb-frame { display:none; }
 
-    @media (max-width:640px), (max-width:900px) and (pointer:coarse) {
+    @media (max-width:640px), (max-width:900px) and (pointer:coarse), (max-width:1024px) and (max-height:640px) and (pointer:coarse) {
       #romb-presets-gallery {
         width:100%; padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right))
           max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
@@ -3392,7 +3396,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.502</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.503</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
