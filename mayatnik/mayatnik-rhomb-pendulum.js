@@ -329,6 +329,7 @@
   const adjacentFillColor = byId("romb-adjacent-fill-color");
   const apexPaintButton = byId("romb-apex-paint");
   const previousApexPaintButton = byId("romb-apex-paint-previous");
+  const voidPaintButton = byId("romb-void-paint");
   const apexPaintColor = byId("romb-apex-paint-color");
   const defaultApexColor = "#ff0000";
   const secondApexPaintColor = byId("romb-apex-paint-color-second");
@@ -421,7 +422,7 @@
   const pairwiseLowerByDefault = !inline && !hubFour && !hubScene;
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false, bounceAtContact: false, bounceInsideAtContact: false,
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, colorHoleCounts: false, fillHoles: false, fillBetween: false, fillBetweenFour: false, fillBetweenVertical: true, fillBetweenHorizontal: true, showFrameInfo: false,
-    patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, apexPaint: false, apexPaintPrevious: false,
+    patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, voidPaint: false,
     searchAxes: false, cornerPhases: false, cornerGrid: false, cornerGridMirrorBottom: false, cornerGridBottomFirst: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: true,
     lowerPairXor: pairwiseLowerByDefault, lowerLeftTurn: false, reflectedLowerInverse: false, middleRowMode: "single",
@@ -1095,6 +1096,7 @@
     options.cornerGridMirrorBottom = options.cornerGrid && !options.cornerRhombs && saved.cornerGridMirrorBottom === true;
     options.cornerGridBottomFirst = options.cornerGridMirrorBottom && saved.cornerGridBottomFirst === true;
     options.apexPaintPrevious = options.apexPaint && saved.apexPaintPrevious === true;
+    options.voidPaint = draftTwo && !hubScene && !hubFour && saved.voidPaint === true && !options.apexPaint;
     options.colorHoleCounts = saved.colorHoleCounts === true;
     showFrameDifference = mainTab && saved.showFrameDifference === true;
     previousFrameBits = frameDifference = null;
@@ -1402,6 +1404,7 @@
     document.body.append(gallery);
     let opener, openerExpanded, applying = false;
     const storage="zerk_romb_builder_presets_v1";
+    const projects = byId("romb-builder-projects");
     const form=document.createElement("form");
     form.className="rb-preset-form";
     form.hidden=true;
@@ -1472,7 +1475,7 @@
       }
       return result;
     };
-    function addCard(preset) {
+    function addCard(preset, personal=false) {
       if (!preset?.scene?.settings || typeof preset.name !== "string") return;
       const button = document.createElement("button");
       button.type = "button";
@@ -1483,7 +1486,8 @@
       const caption = document.createElement("span");
       caption.className = "romb-preset-caption";
       caption.textContent = preset.shortName || preset.name;
-      button.addEventListener("click", async () => {
+      button.addEventListener("click", () => applyPreset(personal && !builder?.editing));
+      async function applyPreset(onField) {
         if (applying) return;
         applying = true;
         close.disabled = true;
@@ -1494,6 +1498,8 @@
           const source = JSON.parse(JSON.stringify(preset.scene));
           const settings = merge(JSON.parse(JSON.stringify(videoPresetDefaults)), source.settings);
           if (!source.settings.rhombBuilder) delete settings.rhombBuilder;
+          else if (onField) settings.rhombBuilder.projectId = preset.id;
+          else delete settings.rhombBuilder.projectId;
           // Keep the existing legacy migrations before restoring current controls.
           if (!Object.hasOwn(source.settings, "buildMode") && Object.hasOwn(source.settings, "buildAnd")) {
             settings.buildMode = source.settings.buildAnd ? "and" : "xor";
@@ -1516,7 +1522,7 @@
           liveRecorder?.dismiss();
           stop();
           resumeHubScene = false;
-          const adapt=builder?.active && !scene.settings.rhombBuilder;
+          const adapt=builder?.editing && !scene.settings.rhombBuilder;
           if (builder && !builder.active && scene.settings.rhombBuilder) switchBuilderScene(null);
           restore(scene.settings);
           if (adapt) buildPresetGeometry();
@@ -1525,7 +1531,7 @@
           else save();
           if (mainTab) saveReloadScene();
           showShareStatus((adapt ? "Начальная схема · " : "Заготовка · ") + preset.name);
-          gallery.close("preset");
+          if (gallery.open) gallery.close("preset");
         } catch (error) {
           const message = "Заготовка не открыта · " + (error.message || String(error));
           status.textContent = message;
@@ -1536,8 +1542,30 @@
           cards.forEach(card => { card.button.disabled = false; });
           if (gallery.open) close.focus({preventScroll:true});
         }
-      });
+      }
       if (preset.scene.settings.rhombBuilder) {
+        if (personal && projects && builder && preset.id) {
+          const launch = document.createElement("button"), label = document.createElement("span");
+          launch.type = "button";
+          launch.className = "gz-hx";
+          launch.dataset.builderProject = preset.id;
+          launch.dataset.userLabel = "";
+          launch.setAttribute("aria-pressed", String(builder.projectId === preset.id));
+          launch.title = preset.name + " · показать конструкцию на поле. Повторное нажатие возвращает прежний Маятник.";
+          launch.setAttribute("aria-label",preset.name);
+          label.className = "gz-nm";
+          label.textContent = preset.name;
+          launch.append(label);
+          launch.addEventListener("click", () => {
+            if (applying || recording || liveRecorder?.active || fieldResize || libraryRestoring) return;
+            if (builder.projectId === preset.id) {
+              builder.leave();
+              if (mainTab) saveReloadScene();
+            } else applyPreset(true);
+          });
+          projects.hidden = false;
+          (projects.querySelector(".romb-group-content") || projects).append(launch);
+        }
         const box=document.createElement("div");
         box.className="rb-saved";
         const scene=preset.scene, shapes=scene.settings.rhombBuilder.items;
@@ -1574,10 +1602,10 @@
       if (!preset?.scene?.settings?.rhombBuilder || builder) addCard(preset);
     }
     if (builder) {
-      try { for (const saved of localPresets()) addCard(saved); } catch {}
+      try { for (const saved of localPresets()) addCard(saved,true); } catch {}
       form.addEventListener("submit",event=>{
         event.preventDefault();
-        if (applying || !builder.active) return;
+        if (applying || !builder.editing) return;
         status.hidden=false;
         try {
           const entries=localPresets(), label=name.value.trim();
@@ -1586,11 +1614,15 @@
           const preset={id:"builder-"+Date.now(),theme:"builder",name:label,restoreView:true,
             width:field.W,height:field.H,scene:JSON.parse(JSON.stringify(captureShareScene()))};
           localStorage.setItem(storage,JSON.stringify([...entries,preset]));
-          addCard(preset);
-          selectTab("builder");
-          status.hidden=false;
+          addCard(preset,true);
+          builder.showProject(preset.id);
+          builder.persist();
+          if (mainTab) saveReloadScene();
           name.value="";
-          status.textContent="Сохранено в этом браузере · "+label;
+          gallery.close("preset");
+          projects?.querySelector(':scope > .zgh-head[aria-expanded="false"]')?.click();
+          showShareStatus("Конструктор · " + label);
+          redraw();
         } catch(error) {
           status.textContent="Не сохранено · "+error.message;
         }
@@ -1629,11 +1661,11 @@
       }
       panel.setAttribute("aria-labelledby", selected.tab.id);
       for (const {button,preset,box} of cards) (box||button).hidden=!selected.matches(preset);
-      form.hidden=!builder?.active && selected.id!=="builder";
-      name.hidden=form.querySelector("button").hidden=selected.id!=="builder" || !builder?.active;
+      form.hidden=!builder?.editing && selected.id!=="builder";
+      name.hidden=form.querySelector("button").hidden=selected.id!=="builder" || !builder?.editing;
       hint.textContent=selected.id!=="builder"
         ? "В конструктор загружается начальная схема с размерами и настройками, без монтажа и готовых кадров."
-        : builder?.active ? "Ваши кнопки хранятся в этом браузере. Для переноса скачайте JSON."
+        : builder?.editing ? "После сохранения конструкция появится на поле. Кнопки хранятся в этом браузере."
         : "Для сохранения новой кнопки откройте конструктор.";
       status.hidden=true;
       panel.scrollTop = 0;
@@ -2105,6 +2137,7 @@
   function initializeRun() {
     holeCountPainter?.clear();
     apexWave = null;
+    field.voidColours = options.voidPaint ? new Uint8Array(field.val.length).fill(1) : null;
     fieldAxisAOffset = 0;
     statisticsState = null;
     for (const {painter} of emptyFills) painter?.clear();
@@ -2238,7 +2271,7 @@
     }
     const {start, routePeriod, knownPeriod} = horizontalCycle(wrap, reverse);
     reportedCycle = {start, returned: start + knownPeriod};
-    if (options.buildMode === "and" || reverse || options.apexPaint) {
+    if (options.buildMode === "and" || reverse || options.apexPaint || options.voidPaint) {
       cycle = null;
       return;
     }
@@ -2393,7 +2426,8 @@
     adjacentFillButton.setAttribute("aria-pressed", String(options.adjacentFill));
     apexPaintButton?.setAttribute("aria-pressed", String(options.apexPaint && !options.apexPaintPrevious));
     previousApexPaintButton?.setAttribute("aria-pressed", String(options.apexPaint && options.apexPaintPrevious));
-    patternArea.disabled = !options.patternColors && !options.adjacentFill && !options.apexPaint && !options.searchAxes;
+    voidPaintButton?.setAttribute("aria-pressed", String(options.voidPaint));
+    patternArea.disabled = !options.patternColors && !options.adjacentFill && !options.apexPaint && !options.voidPaint && !options.searchAxes;
     edgeButtons.patternOnly.disabled = !options.patternColors;
     edgeButtons.patternTransitions.disabled = !options.patternColors;
     patternExcludeTopButton.disabled = !options.patternColors;
@@ -3161,6 +3195,9 @@
     try {
       advanceBits();
       if (options.apexPaint) advanceApexPaint();
+      if (options.voidPaint && field.voidColours) {
+        field.voidColours = window.MayatnikRhombAreaFill.advanceVoidPaint(field, field.voidColours, patternArea.value);
+      }
     } finally {
       initialApexSeeds = null;
     }
@@ -3493,7 +3530,8 @@
   }
 
   function updateCheckpointBudget() {
-    const bytes = field.val.length + (apexWave ?? []).reduce((bytes, wave) => bytes + (wave.cells.size + wave.front.size) * 32, 0);
+    const bytes = field.val.length * (options.voidPaint ? 2 : 1) +
+      (apexWave ?? []).reduce((bytes, wave) => bytes + (wave.cells.size + wave.front.size) * 32, 0);
     checkpointLimit = Math.min(12, Math.floor(96 * 1024 * 1024 / bytes));
     checkpointInterval = Math.max(16, Math.floor(field.W / (2 * Math.max(1, checkpointLimit))));
     while (checkpoints.size > checkpointLimit) checkpoints.delete(checkpoints.keys().next().value);
@@ -3537,6 +3575,10 @@
       throw error;
     }
     copyCenteredField(val, W, H, expanded);
+    if (field.voidColours) {
+      expanded.voidColours = new Uint8Array(expanded.val.length);
+      copyCenteredField(field.voidColours, W, H, {W:columns, H:rows, val:expanded.voidColours});
+    }
     const x = (columns - W) / 2, y = (rows - H) / 2;
     areaFillPainter?.inherit(field, expanded);
     field = expanded;
@@ -3597,7 +3639,7 @@
     if (field !== previous || options.apexPaint) updateCheckpointBudget();
     if (checkpointLimit && (adjacentLoop || frame % checkpointInterval === 0) && !checkpoints.has(frame)) {
       if (checkpoints.size === checkpointLimit) checkpoints.delete(checkpoints.keys().next().value);
-      checkpoints.set(frame, {...captureMotionState(), apexWave, bits: field.val.slice(), width: field.W, height: field.H});
+      checkpoints.set(frame, {...captureMotionState(), apexWave, voidColours:field.voidColours, bits: field.val.slice(), width: field.W, height: field.H});
     }
     observeCycle();
     if (previousBits) {
@@ -3999,6 +4041,14 @@
     fieldAxisAOffset = Number.isSafeInteger(checkpoint.fieldAxisAOffset) && Math.abs(checkpoint.fieldAxisAOffset) <= field.W
       ? checkpoint.fieldAxisAOffset : null;
     apexWave = options.apexPaint ? offsetApexWave(checkpoint.apexWave ?? null, checkpoint.width, x, y) : null;
+    if (options.voidPaint && checkpoint.voidColours) {
+      field.voidColours = checkpoint.voidColours;
+      if (x || y) {
+        field.voidColours = new Uint8Array(field.val.length);
+        copyCenteredField(checkpoint.voidColours,checkpoint.width,checkpoint.height,
+          {W:field.W,H:field.H,val:field.voidColours});
+      }
+    } else field.voidColours = null;
     if (x || y) {
       field.val.fill(-1);
       copyCenteredField(checkpoint.bits, checkpoint.width, checkpoint.height, field);
@@ -4023,7 +4073,7 @@
   function rememberAdjacentFrame() {
     if (!checkpointLimit || checkpoints.has(frame)) return;
     if (checkpoints.size >= checkpointLimit) checkpoints.delete(checkpoints.keys().next().value);
-    checkpoints.set(frame, {...captureMotionState(), apexWave, bits: field.val.slice(), width: field.W, height: field.H});
+    checkpoints.set(frame, {...captureMotionState(), apexWave, voidColours:field.voidColours, bits: field.val.slice(), width: field.W, height: field.H});
   }
 
   function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false, preserveWave = false) {
@@ -4819,7 +4869,7 @@
   }
 
   function canPanDraftField() {
-    return draftTwo && mainTab && !builder?.active && !fieldWave?.values && !fieldTurn?.active &&
+    return draftTwo && mainTab && !builder?.editing && !fieldWave?.values && !fieldTurn?.active &&
       (!options.cornerPhases || liveRhombPair()) && !rhombCopiesActive() && !frameSequenceActive() && !view.gifCrop.enabled &&
       !fixedVideoFormat() && (!selectedAssembly || selectedAssembly === "sides") &&
       !fieldBoard.classList.contains("romb-phases-only");
@@ -5083,15 +5133,21 @@
     return field === wavePaintSource ? wavePaintPass : frame;
   }
 
+  function areaPaletteInks() {
+    const name = areaFillPalette?.value || "rainbow";
+    if (name !== areaFillPaletteKey) {
+      areaFillInks = window.MayatnikRhombAreaFill.inks(name);
+      areaFillPaletteKey = name;
+    }
+    return areaFillInks;
+  }
+
   function largeAreaInk() {
     const painter = field.phaseRaster ? phasePaintTools.area : activeWaveBlock ? activeWaveBlock.areaPainter ??= waveAreaFillPainter : areaFillPainter;
     if (!options.largeAreaFill || !painter) return null;
     try {
-      const name = areaFillPalette?.value || "rainbow";
-      if (name !== areaFillPaletteKey) {
-        areaFillInks = window.MayatnikRhombAreaFill.inks(name);
-        areaFillPaletteKey = name;
-      }
+      areaPaletteInks();
+      const name = areaFillPaletteKey;
       const bounds = fieldColumns();
       bounds.axis = horizontalCenter() - bounds.origin;
       bounds.rowOrigin = fieldRowOrigin();
@@ -5167,6 +5223,14 @@
   }
 
   function paintEmptyFill(output, priority, index, row, displayed, layers, palette = colorWords) {
+    if (options.voidPaint && field.voidColours && !renderingPhaseSource) {
+      const col = sourceColumn(displayed + fieldColumns().origin,field.W);
+      const id = window.MayatnikRhombAreaFill.voidColour(field.voidColours[row*field.W+col]);
+      if (id) {
+        putPaintPixel(output, priority, index, screenInk(areaFillInks[(id-1)%areaFillInks.length],true), 0);
+        return;
+      }
+    }
     if (!layers) return;
     for (const layer of layers) {
       const bit = layer.at(row, displayed);
@@ -5226,6 +5290,13 @@
       putPaintPixel(output, priority, index, sequenceInks[bit + (sequenceSearch.selected(cell, field) ? 2 : 0)], 0);
       return;
     }
+    if (live && options.voidPaint && field.voidColours) {
+      const id = window.MayatnikRhombAreaFill.voidColour(field.voidColours[cell]);
+      if (id) {
+        putPaintPixel(output, priority, index, screenInk(areaFillInks[(id-1)%areaFillInks.length],true), 0);
+        return;
+      }
+    }
     const apex = live && options.apexPaint && apexWave?.find(wave => wave.cells.has(cell));
     if (apex) {
       // Sources are ordered top to bottom, then left to right; the first wins overlaps.
@@ -5268,6 +5339,7 @@
   }
 
   function prepareCellPaint(marks, regionShade, includeEmptyLayers = true) {
+    if (options.voidPaint) areaPaletteInks();
     const fillOnly = onlyContourCells();
     const fillInk = contourFillEnabled() && regionShade ? contourFillInk(regionShade, true) : null;
     const holeInk = regionHoleInk();
@@ -5840,7 +5912,7 @@
   }
 
   function sampleFieldColors(marks, difference) {
-    const paint = !difference && (marks || options.apexPaint || options.markRepeats || options.adjacentFill || options.largeAreaFill ||
+    const paint = !difference && (marks || options.apexPaint || options.voidPaint || options.markRepeats || options.adjacentFill || options.largeAreaFill ||
         options.colorHoleCounts || showDiagonalFill || contourFillEnabled() || alternateRowColors || alternateFractalTiers)
       ? prepareAssemblyPaint(marks, false) : null;
     const palette = [screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)];
@@ -5875,7 +5947,7 @@
   };
 
   function paintEnabled() {
-    return options.patternColors || options.apexPaint || options.markRepeats ||
+    return options.patternColors || options.apexPaint || options.voidPaint || options.markRepeats ||
       options.adjacentFill || options.largeAreaFill || options.colorHoleCounts || options.fillHoles ||
       options.fillBetween || options.fillBetweenFour || alternateRowColors;
   }
@@ -5921,6 +5993,7 @@
     const count = W * H;
     if (phaseBitBuffer.length < count) phaseBitBuffer = new Int8Array(count);
     const local = {W, H, val:phaseBitBuffer.subarray(0, count), phaseRaster:true};
+    if (options.voidPaint && source.voidColours) local.voidColours = new Uint8Array(count);
     const atFrame = paintFrame(), sourceWaves = apexWave;
     const key = [factor, offsetX, offsetY, W, H].join("/");
     if (options.largeAreaFill && phasePaintTools.area) {
@@ -5935,6 +6008,9 @@
       for (let col = 0, x = offsetX; col < W; col++, x += factor) {
         const bit = x < source.W && y < source.H ? source.val[y * source.W + x] : -1;
         local.val[row * W + col] = bit;
+        if (local.voidColours && x < source.W && y < source.H) {
+          local.voidColours[row * W + col] = source.voidColours[y * source.W + x];
+        }
         if (bit >= 0) { first = Math.min(first, row); end = row + 1; }
       }
     }
@@ -6372,7 +6448,7 @@
         const top = centeredTop + (printed.top - bounds.top) * scale;
         const bottom = Math.max(centeredTop + cssHeight, centeredTop + (printed.bottom - bounds.top) * scale);
         if (top >= 0 && bottom < innerHeight) {
-          const inset = builder?.active ? Math.min(builder.inset, visibleHeight - cssHeight) : 0;
+          const inset = builder?.editing ? Math.min(builder.inset, visibleHeight - cssHeight) : 0;
           fieldCenterReferenceHeight = visibleHeight + inset;
           minHeight = Math.ceil(inset ? visibleHeight : (bottom + visibleHeight) / 2) + "px";
         }
@@ -8868,7 +8944,7 @@
       positionTransport(raster, scale, rect, w, h, wholeStudy || cycling);
       if (fieldActions) {
         const hasMainField = mainTab && !wave && !compare && !assembly && !isolated && !four && !wholeStudy && !rhombLayout && !cycling;
-        const showActions = hasMainField && !builder?.active && !zen && !view.gifCrop.enabled;
+        const showActions = hasMainField && !builder?.editing && !zen && !view.gifCrop.enabled;
         const printedField = wave ? bounds : fullFieldBounds();
         const screen = hasMainField ? fieldScreenRect(rect, x, y, w, h, scale, printedField) : null;
         positionFieldAxes(rect, screen, x, y, w, h, scale, printedField);
@@ -10716,7 +10792,7 @@
       "romb-size":true, "romb-width":isHorizontal() || usesVertexRoute(),
       "romb-height":isVertical() || usesVertexRoute(), "romb-route":isJoint(),
       "romb-horizontal-motion":isHorizontal(), "romb-vertical-motion":isVertical(),
-      "romb-pattern-area":!patternArea.disabled, "romb-area-fill-palette":options.largeAreaFill,
+      "romb-pattern-area":!patternArea.disabled, "romb-area-fill-palette":options.largeAreaFill || options.voidPaint,
       "romb-hole-count-palette":options.colorHoleCounts
     };
     const paintGaps = options.fillBetween || options.fillBetweenFour;
@@ -10740,7 +10816,7 @@
         if (item.closest("#romb-contour-fill-zero,#romb-contour-fill-one")) active &&= showContourFill;
         if (item.matches("#romb-fill-between-vertical,#romb-fill-between-horizontal")) active &&= paintGaps;
         if (item.matches("[data-romb-color-axis],#romb-pattern-only,#romb-pattern-transitions")) active &&= options.patternColors;
-        if (item.id === "romb-builder") active = !!builder?.active;
+        if (item.id === "romb-builder") active = !!builder?.editing;
         if (item.id === "romb-width-minus-one") active &&= !!Number(width.value);
         if (item.id === "romb-vertex-ordinary" && builder?.active) active = false;
         const used = (enabled || selected[picker] && item.matches("summary")) && active &&
@@ -10975,7 +11051,7 @@
     if (!collect) statisticsState = {field, frame, lap, revision:statisticsPaintRevision, strobePhase, swapBitCounts, palette:colorKey};
     const {W, H, val} = field;
     const footprint = statisticsContourRows();
-    const paint = selectedAssembly !== "four" && (options.apexPaint || options.colorHoleCounts || options.markRepeats ||
+    const paint = selectedAssembly !== "four" && (options.apexPaint || options.voidPaint || options.colorHoleCounts || options.markRepeats ||
       options.patternColors || options.adjacentFill || options.largeAreaFill || showDiagonalFill || contourFillEnabled() ||
       alternateRowColors || (fractalActive() && alternateFractalTiers) || sequenceSearch?.capture().enabled)
       ? prepareAssemblyPaint(marks, false) : null;
@@ -13304,7 +13380,7 @@
 
   function validateFrameSettings(settings) {
     // Validate old buffers against their saved geometry before replaying them.
-    if (settings) settings = {bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false,
+    if (settings) settings = {bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, voidPaint:false,
       lowerLeftTurn: false, reflectedLowerInverse: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerGridMirrorBottom:false, cornerGridBottomFirst:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, fillBetweenVertical:true, fillBetweenHorizontal:true, colorHoleCounts:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
@@ -13500,7 +13576,7 @@
     const savedCycle = metadata.cycle ? {...metadata.cycle, reference: metadata.cycle.reference
       ? {...metadata.cycle.reference, bits: reference} : null} : null;
     restore(scene.settings);
-    if (legacyFour || legacyMiddleRow || options.apexPaint) reset(scene);
+    if (legacyFour || legacyMiddleRow || options.apexPaint || options.voidPaint) reset(scene);
     else reset(scene, {
       preparedField: {W:metadata.width, H:metadata.height, val:bits},
       savedRun: {...metadata.motion, sliderMax:metadata.sliderMax, cycle:savedCycle}
@@ -15775,7 +15851,7 @@
           return;
         }
       }
-      const scrollBuilder=element===canvas && builder?.active && event.pointerType==="touch" &&
+      const scrollBuilder=element===canvas && builder?.editing && event.pointerType==="touch" &&
         fieldBoard.classList.contains("romb-full-height");
       if (!scrollBuilder && !element.classList.contains("romb-zoomed")) return;
       if (element === canvas && canPanDraftField()) {
@@ -17092,7 +17168,7 @@
     areaFillThreshold=settings.areaFillThreshold;areaFillMin.value=areaFillThreshold;
     areaFillPalette.value=settings.areaFillPalette;
     patternPainter=patternMarks=null;clearAreaFillHistory();colorKey=null;
-    if (options.apexPaint && previousArea !== patternArea.value) refreshApexPaint();
+    if ((options.apexPaint || options.voidPaint) && previousArea !== patternArea.value) refreshApexPaint();
     else if (fieldWave?.values && options.largeAreaFill) fieldWave.rebuild();
     syncBitColors();applyPatternSettings();
   }
@@ -17189,10 +17265,11 @@
     if (fieldWave?.source) {
       replayApexAfterWave = true;
       fieldWave.rebuild({apexSeed:"first"});
-    } else if (options.apexPaint) {
+    } else if (options.apexPaint || options.voidPaint) {
       replayApexPaint();
     } else {
       apexWave = null;
+      field.voidColours = null;
       checkpoints.clear();
       configureCycle();
       updateCheckpointBudget();
@@ -17201,6 +17278,7 @@
 
   function toggleApexPaint(previous) {
     const active = options.apexPaint && options.apexPaintPrevious === previous;
+    options.voidPaint = false;
     options.apexPaint = !active;
     options.apexPaintPrevious = !active && previous;
     refreshApexPaint();
@@ -17208,6 +17286,12 @@
   }
   apexPaintButton?.addEventListener("click", () => toggleApexPaint(false));
   previousApexPaintButton?.addEventListener("click", () => toggleApexPaint(true));
+  voidPaintButton?.addEventListener("click", () => {
+    options.voidPaint = !options.voidPaint;
+    options.apexPaint = options.apexPaintPrevious = false;
+    refreshApexPaint();
+    applyPatternSettings();
+  });
   symmetryButton?.addEventListener("click", () => {
     if (options.patternColors && patternArea.value === "patterns") {
       patternArea.value = beforeSymmetry?.area ?? "sides";
@@ -17220,12 +17304,12 @@
       options.patternColors = true;
       if (patternAxisMask === 0 && !options.searchAxes) patternAxisMask = null;
     }
-    if (options.apexPaint) refreshApexPaint();
+    if (options.apexPaint || options.voidPaint) refreshApexPaint();
     applyPatternSettings();
   });
   patternArea?.addEventListener("change", () => {
     beforeSymmetry = null;
-    if (options.apexPaint) refreshApexPaint();
+    if (options.apexPaint || options.voidPaint) refreshApexPaint();
     applyPatternSettings();
   });
   for (const {key, button} of sideGapDirections) {
@@ -17494,7 +17578,7 @@
     clearErasureOrigin() { erasureOrigin = null; },
     erasureChanged(at, first) {
       discardCheckpointsFrom(at);
-      if (first) erasureOrigin = {at, ...captureMotionState(), apexWave, bits:field.val.slice(), width:field.W, height:field.H};
+      if (first) erasureOrigin = {at, ...captureMotionState(), apexWave, voidColours:field.voidColours, bits:field.val.slice(), width:field.W, height:field.H};
       patternMarks = null;
       patternPainter = null;
       constructionWidthCache = null;

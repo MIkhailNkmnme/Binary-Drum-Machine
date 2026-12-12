@@ -1,4 +1,4 @@
-/* Ромб · области одинаковых битов и пустоты v0.013 */
+/* Ромб · области одинаковых битов и пустоты v0.014 */
 (() => {
   'use strict';
   const palettes = {
@@ -389,9 +389,74 @@
     return {update, clear};
   }
 
+  // Low six bits are a palette index. Keep the previous plane immutable for
+  // rewind. The two flags distinguish a bit from a gap and mark the next wave.
+  const occupied = 128, fresh = 64, colour = 63;
+  function advanceVoidPaint({W,H,val}, previous, mode) {
+    const shades = new Uint8Array(val.length);
+    let needsColour = false;
+    for (let i=0; i<val.length; i++) {
+      if (val[i]<0) continue;
+      const old = previous[i];
+      if (!(old & colour)) { needsColour = true; continue; }
+      shades[i] = occupied | (old & colour) | (old & occupied ? 0 : fresh);
+    }
+    // A direct hit keeps its own colour even when its bit flips. Propagate one
+    // step per frame only to bits without an inherited colour (e.g. new space).
+    if (needsColour && mode!=="bit") {
+      const move = ({c,r},dx,dy) => {
+        c+=dx; r+=dy;
+        return c>=0 && c<W && r>=0 && r<H ? {c,r} : null;
+      };
+      for (let i=0; i<val.length; i++) {
+        if (!(previous[i]&fresh) || val[i]<0) continue;
+        const bit = val[i], match = ({c,r}) => val[r*W+c]===bit;
+        window.MayatnikCellArea.select({
+          seed:{c:i%W,r:Math.floor(i/W)}, topology:"square", bit, move, match,
+          mode:mode==="patterns" ? "corners" : mode,
+          flood:({seed,neighbours})=>neighbours(seed,cell=>{
+            const j=cell.r*W+cell.c;
+            if (!shades[j] && match(cell)) shades[j]=occupied|fresh|(previous[i]&colour);
+          })
+        });
+      }
+    }
+    // Scanline flood fill of strictly empty cells. A diagonal touch across
+    // two occupied neighbours cannot reconnect the regions. Use runs instead
+    // of storing every cell of the large exterior region in a queue.
+    const stack = [];
+    for (let start=0; start<val.length; start++) {
+      if (val[start]>=0 || shades[start]) continue;
+      const c = start%W, r = Math.floor(start/W);
+      // Stable for a stationary region, independent of splits in earlier rows.
+      const shade = 1 + ((Math.imul(c,2654435761) ^ Math.imul(r,2246822519)) >>> 0) % 56;
+      stack.push(start);
+      while (stack.length) {
+        const seed=stack.pop();
+        if (shades[seed]) continue;
+        const begin=seed-seed%W, end=begin+W;
+        let left=seed, right=seed+1;
+        while (left>begin && val[left-1]<0 && !shades[left-1]) left--;
+        while (right<end && val[right]<0 && !shades[right]) right++;
+        shades.fill(shade,left,right);
+        for (let offset=-W; offset<=W; offset+=2*W) {
+          if (begin+offset<0 || begin+offset>=val.length) continue;
+          let inside=false;
+          for (let j=left+offset; j<right+offset; j++) {
+            const empty=val[j]<0 && !shades[j];
+            if (empty && !inside) stack.push(j);
+            inside=empty;
+          }
+        }
+      }
+    }
+    return shades;
+  }
+
   const createHoles = () => emptyCellPainter(markHoles);
   const createSideGaps = () => emptyCellPainter(markSideGaps);
   window.MayatnikRhombAreaFill = {
-    create, createHoles, createSideGaps, createHoleCounts, holeCountInks, holeCountPaletteSize, maxHoleColors, inks, palettes
+    create, createHoles, createSideGaps, createHoleCounts, holeCountInks, holeCountPaletteSize, maxHoleColors, inks, palettes,
+    advanceVoidPaint, voidColour: value => value & colour
   };
 })();

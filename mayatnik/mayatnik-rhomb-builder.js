@@ -226,10 +226,12 @@
     const height = panel.querySelector("input"), title = panel.querySelector("output"), tip = panel.querySelector(".rb-tip");
     const buttons = {}, routes=panel.querySelector(".rb-routes");
     let active = false, items = [], index = 0, magnet = true, guides = true, axes = true;
+    // A saved project still drives the generator while the editor is closed.
+    let projectId = "";
     let menu = false, undo = [], redo = [], drag, camera, handles = [], snap, hovered = "";
     const current = () => items[index];
     const snapshot = () => ({items:items.map(p=>({...p})),index});
-    const capture = () => active ? {...snapshot(),magnet,guides,axes} : undefined;
+    const capture = () => active ? {...snapshot(),magnet,guides,axes,...(projectId ? {projectId} : {})} : undefined;
     function read(state) {
       items = Array.isArray(state?.items) ? state.items.filter(p=>p && typeof p==="object").slice(0,64).map(p=>({...p})) : [];
       index = clamp(integer(state?.index),0,Math.max(0,items.length-1));
@@ -238,6 +240,7 @@
       routes.hidden=true;
       read(state);
       active = Array.isArray(state?.items);
+      projectId = active && typeof state.projectId==="string" ? state.projectId : "";
       magnet = state?.magnet !== false;
       axes = state?.axes !== false;
       guides = state?.guides !== false;
@@ -255,19 +258,37 @@
       items.push({h,x:W/3,y:(H-1)/2,ox:(W-1)/2,oy:(H-1)/2,dx:Math.ceil(W/4),dy:0});
       index=0;
     }
+    function showProject(id) {
+      if (!active) return;
+      projectId = id;
+      camera = drag = snap = null;
+      routes.hidden = true;
+      sync();
+    }
+    function leave() {
+      if (locked() || !active) return;
+      persist();
+      active = false;
+      projectId = "";
+      sync();
+      switchScene(false);
+    }
     function toggleEditor() {
       if (locked()) return;
-      if (active) {
+      if (projectId) {
+        menu = false;
+        guides = true;
+        showProject("");
         persist();
-        active = false;
-        sync();
-        switchScene(false);
+        refresh();
         return;
       }
+      if (active) return leave();
       switchScene(null);
       let saved;
       try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
       restore(saved);
+      projectId = "";
       menu=false;
       if (!active) addFirst();
       active = true;
@@ -284,13 +305,18 @@
       save();
     }
     function sync() {
-      root.classList.toggle("rb-editing",active && guides && !phases() && !inWave());
-      root.classList.toggle("rb-focus", active && !menu);
-      if (!active || !guides || phases() || inWave()) canvas.style.cursor="";
-      toggle.setAttribute("aria-pressed",String(active));
-      panel.hidden = !active;
-      if (!active || menu || phases() || inWave()) panel.style.translate="";
-      if (!active || !field()) return;
+      const editing = active && !projectId;
+      root.classList.toggle("rb-editing",editing && guides && !phases() && !inWave());
+      root.classList.toggle("rb-focus", editing && !menu);
+      if (!editing || !guides || phases() || inWave()) canvas.style.cursor="";
+      toggle.setAttribute("aria-pressed",String(editing));
+      for (const button of root.querySelectorAll("[data-builder-project]")) {
+        const pressed = String(button.dataset.builderProject===projectId);
+        if (button.getAttribute("aria-pressed")!==pressed) button.setAttribute("aria-pressed",pressed);
+      }
+      panel.hidden = !editing;
+      if (!editing || menu || phases() || inWave()) panel.style.translate="";
+      if (!editing || !field()) return;
       const {W,H}=field(), empty=!items.length;
       const p=current() || {cut:"full",mode:"stop",dx:0,dy:0,h:""};
       height.disabled=empty;
@@ -398,7 +424,7 @@
       if (current() && !locked()) {e.preventDefault();resizeTo(current().h-Math.sign(e.deltaY)*(e.shiftKey?8:1));}
     },{passive:false});
     canvas.addEventListener("keydown",e=>{
-      if (!active || !guides || locked() || drag || phases() || inWave()) return;
+      if (!active || projectId || !guides || locked() || drag || phases() || inWave()) return;
       if (e.key==="Delete" && items.length>1) {e.preventDefault();buttons.remove.click();}
       if (e.ctrlKey || e.metaKey) {
         const id=e.code==="KeyZ" ? (e.shiftKey?"redo":"undo") : e.code==="KeyY"?"redo":e.code==="KeyD"?"copy":"";
@@ -522,7 +548,7 @@
     const touch=matchMedia("(pointer: coarse)");
     const cyan = "#70f4ed", gold = "#ffd471", white = "#e7f1ff", pink = "#ff92cb";
     function paint(ctx,frame,{x,y,scale,ratio,square,originX}) {
-      if (!active || !guides || phases() || locked()) {camera=null; return;}
+      if (!active || projectId || !guides || phases() || locked()) {camera=null; return;}
       const unit = scale/ratio, {W,H} = field();
       function project({x:a,y:b}) {
         a = a+.5-originX; b+=.5;
@@ -867,9 +893,11 @@
       });
     }
     const render=makeRenderer();
-    return {restore,fit,capture,sync,paint,pickRoute,cut,describe,persist,
+    return {restore,fit,capture,sync,paint,pickRoute,cut,describe,persist,showProject,leave,
+      get projectId(){return projectId;}, get editing(){return active && !projectId;},
       get motionPeriod(){return commonPeriod;},
       get inset() {
+        if (projectId) return 0;
         const style=getComputedStyle(panel);
         const space=parseFloat(style.getPropertyValue("--rb-inset"));
         return space ? space + (panel.style.top ? 3 : parseFloat(style.top)) : 0;
