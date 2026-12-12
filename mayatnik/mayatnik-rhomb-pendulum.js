@@ -4254,6 +4254,10 @@
       (!fieldWave?.values || showWaveOriginal);
   }
 
+  function useHalfPhaseGrid() {
+    return !mobileDraft?.matches && (halfPhaseLayout === "grid" || halfPhaseLayout === "manual");
+  }
+
   function halfPhaseMode() {
     return multiplePhaseView() && !frameSequenceActive();
   }
@@ -7833,7 +7837,7 @@
         return;
       }
       card.free?.clear();
-      card.cells.style.gridTemplateColumns = `repeat(${halfPhaseLayout === "grid" || manual ? Math.min(8, factor) : 1}, max-content)`;
+      card.cells.style.gridTemplateColumns = `repeat(${useHalfPhaseGrid() ? Math.min(8, factor) : 1}, max-content)`;
       if (card.canvases.length !== count || card.manual !== manual) {
         card.manual = manual;
         card.canvases = Array.from({length:count}, () => {
@@ -8106,7 +8110,7 @@
       phaseList.hidden = free;
       const manual = halfPhases && halfPhaseLayout === "manual";
       if (manualPhaseHint) manualPhaseHint.hidden = !manual;
-      phaseList.classList.toggle("romb-half-phase-grid", halfPhases && (halfPhaseLayout === "grid" || manual));
+      phaseList.classList.toggle("romb-half-phase-grid", halfPhases && useHalfPhaseGrid());
       if (!halfPhases) halfPhaseLayoutPicker.open = false;
       if (!free) freePhaseBlendPicker.open = false;
       fieldBoard.classList.toggle("romb-phases-only", compare);

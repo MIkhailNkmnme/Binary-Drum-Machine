@@ -62,7 +62,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-view-turn.css?v=001">
   <script defer src="mayatnik-rhomb-view-turn.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=469"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=470"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1313,7 +1313,7 @@
     .romb-phase-choice:is(:hover,:focus-visible,[aria-pressed="true"]) > span::before { background:var(--cyan); }
     .romb-phase-choice[aria-pressed="true"] > span { color:var(--cyan); }
     .romb-half-phases #romb-phase-list canvas { display:block; max-width:none; max-height:none; image-rendering:pixelated; }
-    #romb-phase-previews { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:10px auto; max-width:1050px; }
+    #romb-phase-previews { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; margin:10px auto; max-width:1050px; }
     #romb-phase-previews[hidden], #romb-phase-depth[hidden], #romb-lower-left-turn[hidden] { display:none!important; }
     #romb-phase-depth { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px; margin:8px auto; }
     #romb-phase-depth output { font-variant-numeric:tabular-nums; }
@@ -1335,7 +1335,7 @@
     #romb-phase-previews[data-original-size] canvas { max-width:none; width:var(--phase-original-width); }
     #romb-phase-previews figcaption { margin-bottom:3px; }
     #romb-phase-previews output { display:block; font-variant-numeric:tabular-nums; }
-    #romb-phase-previews canvas { display:block; margin:auto; max-width:100%; height:auto; image-rendering:pixelated; }
+    #romb-phase-previews canvas { display:block; margin:auto; width:auto; max-width:min(100%, 42vw, 256px); height:auto; image-rendering:pixelated; }
     .romb-draft-two #romb-board { --romb-bottom-space:calc(42px + env(safe-area-inset-bottom,0px)); }
     .romb-draft-two #romb-phase-panel { padding-bottom:var(--romb-bottom-space); }
     .romb-draft-two #rhomb-pendulum:not(.romb-zen) #romb-board { margin-bottom:var(--romb-bottom-space); }
@@ -3085,7 +3085,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=307">Инструкция</a>
+      <a href="romb-instruction.html?v=308">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -4595,7 +4595,7 @@
           <summary>Все фазы</summary>
           <header><span>Фаз <span id="romb-phase-count"></span></span>
             <select id="romb-half-phase-layout-choice" hidden aria-label="Вид фаз">
-              <option value="column">Столбец</option><option value="grid">2×2</option><option value="free">Свободное</option>
+              <option value="column">Столбец</option><option value="grid" title="На телефоне столбец, на компьютере сетка">По экрану</option><option value="free">Свободное</option>
               <option value="manual" title="Выбирать фазы по порядку для анимации и GIF">Вручную</option>
             </select>
             <details id="romb-half-phase-layout" class="romb-route-picker" data-fixed-label="Вид" hidden>
