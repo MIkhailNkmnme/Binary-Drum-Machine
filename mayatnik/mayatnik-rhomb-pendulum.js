@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.290 */
+/* Ромбовый Маятник v0.291 */
 (() => {
   "use strict";
 
@@ -10394,7 +10394,24 @@
       });
       return button;
     });
-    list.replaceChildren(...choices);
+    if (draftTwo && select === size && !hubScene) {
+      const rows = [];
+      for (let first = 0; first < choices.length;) {
+        const buttons = choices.slice(first, first + (first === 0 ? 3 : 2));
+        first += buttons.length;
+        if (buttons.length === 1) {
+          rows.push(buttons[0]);
+          continue;
+        }
+        const row = document.createElement("div");
+        row.className = "gz-hx gz-pair romb-size-row";
+        row.style.setProperty("--romb-size-columns", buttons.length);
+        for (const button of buttons) button.className = "gz-half";
+        row.append(...buttons);
+        rows.push(row);
+      }
+      list.replaceChildren(...rows);
+    } else list.replaceChildren(...choices);
     if (form) list.append(form);
     selectPickers.push({picker, summary, choices, select, title});
     summary.addEventListener("pointerdown", event => {

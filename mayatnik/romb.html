@@ -60,7 +60,7 @@
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=445"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=446"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2715,17 +2715,31 @@
       clip-path:polygon(0 0,calc(100% - 8px) 0,100% 100%,8px 100%);
     }
     .romb-pattern-modes { display:grid; gap:2px; width:var(--gz-w); }
-    .gz-hx.gz-pair.romb-mode-colors { display:grid; grid-template-columns:28px minmax(0,1fr) 28px; gap:0; width:var(--gz-w); height:var(--gz-h); padding:0; clip-path:none; background:transparent!important; }
-    .romb-mode-colors::before { content:none; }
+    .gz-hx.gz-pair:is(.romb-mode-colors,.romb-size-row) { display:grid; grid-template-columns:var(--romb-row-columns,28px minmax(0,1fr) 28px); gap:0; width:var(--gz-w); height:var(--gz-h); padding:0; clip-path:none; background:transparent!important; }
+    :is(.romb-mode-colors,.romb-size-row)::before { content:none; }
     .romb-mode-colors > .romb-color-picker { width:32px; min-width:0; }
     .romb-mode-colors > .romb-color-picker:last-child { justify-self:end; }
     .romb-mode-colors .romb-color-picker > summary { width:100%; height:var(--gz-h); padding:0; display:flex; align-items:center; justify-content:center; }
-    .romb-mode-colors > button.gz-half { position:relative; isolation:isolate; width:calc(100% + 8px); justify-self:center; padding:0; border:0; font-size:11px; background:var(--line); clip-path:polygon(0 0,calc(100% - 8px) 0,100% 100%,8px 100%); }
-    .romb-mode-colors .gz-half { position:relative; isolation:isolate; text-shadow:none!important; }
-    .romb-mode-colors > button.gz-half::before { inset:1px; background:var(--gz-bg); }
-    .romb-mode-colors > button.gz-half:is(:hover,:focus-visible,[aria-pressed="true"]) { background:var(--romb-group-color); }
-    .romb-mode-colors > button.gz-half[aria-pressed="true"]::before { inset:2px; }
-    .romb-mode-colors > button.gz-half:active::before { inset:3px; }
+    :is(.romb-mode-colors,.romb-size-row) > button.gz-half { position:relative; isolation:isolate; width:calc(100% + 8px); justify-self:center; padding:0; border:0; font-size:11px; background:var(--line); clip-path:polygon(0 0,calc(100% - 8px) 0,100% 100%,8px 100%); }
+    :is(.romb-mode-colors,.romb-size-row) .gz-half { position:relative; isolation:isolate; text-shadow:none!important; }
+    :is(.romb-mode-colors,.romb-size-row) > button.gz-half::before { inset:1px; background:var(--gz-bg); }
+    :is(.romb-mode-colors,.romb-size-row) > button.gz-half:is(:hover,:focus-visible,[aria-pressed="true"]) { background:var(--romb-group-color); }
+    :is(.romb-mode-colors,.romb-size-row) > button.gz-half[aria-pressed="true"]::before { inset:2px; }
+    :is(.romb-mode-colors,.romb-size-row) > button.gz-half:active::before { inset:3px; }
+    .romb-size-row {
+      --romb-row-columns:repeat(var(--romb-size-columns),minmax(0,1fr));
+      --gz-bg:radial-gradient(ellipse at center,#10151e 0%,#17202c 42%,#344351 100%);
+      cursor:default;
+    }
+    .romb-size-row > button.gz-half:first-child {
+      width:calc(100% + 4px); justify-self:start;
+      clip-path:polygon(0 50%,var(--gz-n) 0,calc(100% - 8px) 0,100% 100%,var(--gz-n) 100%);
+    }
+    .romb-size-row > button.gz-half:last-child {
+      width:calc(100% + 4px); justify-self:end;
+      clip-path:polygon(0 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,8px 100%);
+    }
+    .romb-draft-two [data-romb-picker="romb-size"] .romb-route-options > button.gz-hx { justify-content:center; }
     .romb-mode-colors .gz-h0 { clip-path:polygon(0 50%,var(--gz-n) 0,calc(100% - 8px) 0,100% 100%,var(--gz-n) 100%); }
     .romb-mode-colors .gz-h1 { clip-path:polygon(0 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,8px 100%); }
     .romb-strobe-group { --romb-group-color:#c5e882; }
@@ -2820,7 +2834,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=284">Инструкция</a>
+      <a href="romb-instruction.html?v=285">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
