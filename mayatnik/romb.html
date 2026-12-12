@@ -55,7 +55,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=019"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=007"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=008"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
@@ -66,7 +66,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=6">
   <script defer src="mayatnik-rhomb-builder.js?v=9"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=496"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=497"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1162,7 +1162,10 @@
       --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M40 12 78 50 40 88 M20 12 58 50 20 88' fill='none' stroke='black' stroke-width='6'/%3E%3C/svg%3E");
     }
     .romb-field-action[data-romb-field-action="play"] + .romb-field-shade {
-      --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M18 16v68 M37 16v68 M56 17 85 50 56 83' fill='none' stroke='black' stroke-width='7'/%3E%3C/svg%3E");
+      --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M28 16 84 50 28 84Z'/%3E%3C/svg%3E");
+    }
+    .romb-field-action[data-romb-field-action="play"][aria-pressed="true"] + .romb-field-shade {
+      --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M29 16h14v68H29z M57 16h14v68H57z'/%3E%3C/svg%3E");
     }
     .romb-field-action-zone[data-lower-zone] > * { clip-path:var(--romb-side-clip); }
     .romb-field-action-zone[data-lower-zone] .romb-field-shade {

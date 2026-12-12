@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.007. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.008. */
 (() => {
   "use strict";
 
@@ -135,7 +135,10 @@
     const layers = group(sides ? "Ромб" : "Фаза"), flip = group("Фигура"), layout = group("Раскладка");
     const choices = coordinates.map((label,i) => {
       const b = diamond(layers, String(i+1), (sides ? "Показать ромб из " : "Выбрать и показать фазу ") + label, () => {
-        if (snapshot) { hand = false; showCell(i, snapshot.width / 2, snapshot.height / 2); }
+        if (!snapshot) return;
+        hand = false;
+        if (overview) { select(i); schedule(); }
+        else showCell(i, snapshot.width / 2, snapshot.height / 2);
       });
       if (sides) b.style.setProperty("--side-color",options.colors[i]);
       b.dataset.freePhaseChoice = i;
@@ -170,7 +173,7 @@
     }
     const all = mode("⧉",sides ? "Двигать все достройки вместе" : "Двигать четыре фазы вместе","Вместе",() => {together = !together; hand = false; select(active);});
     const panButton = mode("✥","Двигать поле за любую область","Поле",() => {hand = !hand; select(active);});
-    const center = mode("⌖","Показать центр всей раскладки","Центр",() => centre());
+    const center = mode("⌖",sides ? "Показать центр всей раскладки" : "Показать все четыре фазы с отступами","Центр",() => centre());
     const arrows = document.createElement("div");
     arrows.className = "phase-arrows";
     row.append(arrows);
@@ -194,6 +197,8 @@
       return handle;
     });
     const margin = 24, camera = [0,0];
+    // Phase positions are always source cells. Only the view can be reduced.
+    let pixelsPerCell = 1, overview = false, lastWidth = 0, lastHeight = 0;
     let pan = null, edgeFrame = 0;
     let positions = null, active = 0, snapshot, raster, pending = 0, drag;
 
@@ -242,8 +247,37 @@
       centre();
       commit();
     }
+    function fitPhases(recenter) {
+      const w = viewport.clientWidth, h = viewport.clientHeight;
+      if (!w || !h) return;
+      const {width,height,ratio,cellSize} = snapshot;
+      const xs = positions.map(p => p[0]), ys = positions.map(p => p[1]);
+      const left = Math.min(...xs), right = Math.max(...xs) + width;
+      const top = Math.min(...ys), bottom = Math.max(...ys) + height;
+      const pad = Math.min(margin, w / 6, h / 6);
+      const bar = parseFloat(root.closest("#romb-board")?.style.getPropertyValue("--romb-bottom-space")) || 42;
+      const bottomPad = Math.max(pad, Math.min(h / 4, bar + 6));
+      const fit = Math.min(cellSize, (w - 2 * pad) * ratio / (right - left),
+        (h - pad - bottomPad) * ratio / (bottom - top));
+      // Keep the pointer scale stable during a gesture. On release move only
+      // the edges that would hide a phase, including its coordinate label.
+      pixelsPerCell = recenter ? fit : Math.min(pixelsPerCell, fit);
+      const cellsPerPx = ratio / pixelsPerCell;
+      function place(axis, low, high, end) {
+        const min = high - end * cellsPerPx, max = low - pad * cellsPerPx;
+        camera[axis] = recenter ? (min + max) / 2 : Math.max(min, Math.min(camera[axis], max));
+      }
+      place(0, left, right, w - pad);
+      place(1, top, bottom, h - bottomPad);
+    }
     function centre() {
       if (!snapshot || !positions) return;
+      if (!sides) {
+        overview = true;
+        fitPhases(true);
+        schedule();
+        return;
+      }
       const {width,height,ratio,cellSize} = snapshot;
       for (const [axis,size] of [viewport.clientWidth, viewport.clientHeight].entries()) {
         const values = positions.slice(0,snapshot.count).map(p => p[axis]);
@@ -266,29 +300,38 @@
 
     function render() {
       if (root.hidden || !snapshot) return;
-      const {width, height, ratio, tiles, palette, highlights, mode, cellSize} = snapshot;
+      const {width, height, ratio, tiles, palette, highlights, mode} = snapshot;
       if (!positions) positions = initialLayout(snapshot);
+      const w = viewport.clientWidth, h = viewport.clientHeight;
+      if (!sides && !drag && !pan && (w !== lastWidth || h !== lastHeight)) {
+        lastWidth = w;
+        lastHeight = h;
+        overview = true;
+        fitPhases(true);
+      }
+      if (!w || !h) return;
       constrainDesk();
       const [x,y] = positions[active];
-      const line = "⠿  #" + (active+1) + (sides ? " из " : " ") + coordinates[active] + " · X " + x + "  Y " + y + " · " + width + " × " + height;
+      const scaleLabel = pixelsPerCell < snapshot.cellSize ? " · обзор " + Math.round(100 * pixelsPerCell / snapshot.cellSize) + "%" : "";
+      const line = "⠿  #" + (active+1) + (sides ? " из " : " ") + coordinates[active] + " · X " + x + "  Y " + y + " · " + width + " × " + height + scaleLabel;
       if (info.textContent !== line) info.textContent = line;
-      const zoom = cellSize / ratio;
+      const zoom = pixelsPerCell / ratio;
+      const originX = Math.round(camera[0] * pixelsPerCell), originY = Math.round(camera[1] * pixelsPerCell);
       for (let i = 0; i < positions.length; i++) {
         const [x, y] = positions[i];
         const handle = handles[i];
-        handle.style.left = (x - camera[0]) * zoom + "px";
-        handle.style.top = (y - camera[1]) * zoom + "px";
-        handle.style.width = width * cellSize / ratio + "px";
-        handle.style.height = height * cellSize / ratio + "px";
+        handle.style.left = (x * pixelsPerCell - originX) / ratio + "px";
+        handle.style.top = (y * pixelsPerCell - originY) / ratio + "px";
+        handle.style.width = width * zoom + "px";
+        handle.style.height = height * zoom + "px";
       }
-      surface.style.setProperty("--romb-free-grid-size", 8 * zoom + "px");
-      surface.style.backgroundPosition = (-camera[0] % 8) * zoom + "px " + (-camera[1] % 8) * zoom + "px";
+      const gridSize = sides ? 8 * zoom : 8 * zoom * Math.max(1, Math.ceil(4 / (8 * zoom)));
+      surface.style.setProperty("--romb-free-grid-size", gridSize + "px");
+      surface.style.backgroundPosition = (-originX / ratio % gridSize) + "px " + (-originY / ratio % gridSize) + "px";
 
       // Paint only the visible part of the shared grid, even with far-apart phases.
-      const viewWidth = Math.round(viewport.clientWidth * ratio);
-      const viewHeight = Math.round(viewport.clientHeight * ratio);
+      const viewWidth = Math.round(w * ratio), viewHeight = Math.round(h * ratio);
       if (!viewWidth || !viewHeight) return;
-      const originX = Math.round(camera[0] * cellSize), originY = Math.round(camera[1] * cellSize);
       if (snapshot.draw) {
         if (canvas.width !== viewWidth || canvas.height !== viewHeight) {
           canvas.width = viewWidth;
@@ -306,24 +349,32 @@
         canvas.style.height = viewHeight / ratio + "px";
         const image = context.createImageData(viewWidth, viewHeight);
         raster = {image, words:new Uint32Array(image.data.buffer), oneInks:new Uint32Array(viewWidth * viewHeight),
+          columns:new Float64Array(viewWidth), rows:new Float64Array(viewHeight),
           cells:new Uint8Array(viewWidth * viewHeight)};
       }
-      const {words, oneInks, cells} = raster;
+      const {words, oneInks, cells, columns, rows} = raster;
+      // All phases sample the same world cell at each pixel centre, including
+      // fractional zoom. Never allocate a bitmap the size of the whole layout.
+      for (let col = 0; col < viewWidth; col++) columns[col] = Math.floor((originX + col + 0.5) / pixelsPerCell);
+      for (let row = 0; row < viewHeight; row++) rows[row] = Math.floor((originY + row + 0.5) / pixelsPerCell);
       const inks = [words, oneInks], inputMask = [16, 32], overlap = 64;
       words.fill(0);
       cells.fill(0);
       for (let i = 0; i < tiles.length; i++) {
-        const x = positions[i][0] * cellSize, y = positions[i][1] * cellSize;
+        const [x,y] = positions[i];
         const source = tiles[i], flipX = orientation[i] & 1, flipY = orientation[i] & 2;
-        const left = Math.max(0, originX - x), top = Math.max(0, originY - y);
-        const endX = Math.min(width * cellSize, originX + viewWidth - x);
-        const endY = Math.min(height * cellSize, originY + viewHeight - y);
-        for (let row = top; row < endY; row++) {
-          const sourceRow = Math.floor(row / cellSize);
+        let left = 0, endX = viewWidth;
+        while (left < endX && columns[left] < x) left++;
+        while (endX > left && columns[endX-1] >= x + width) endX--;
+        if (left === endX) continue;
+        for (let row = 0; row < viewHeight; row++) {
+          const sourceRow = rows[row] - y;
+          if (sourceRow < 0) continue;
+          if (sourceRow >= height) break;
           const src = (flipY ? height - 1 - sourceRow : sourceRow) * width;
-          const dst = (y + row - originY) * viewWidth + x - originX;
+          const dst = row * viewWidth;
           for (let col = left; col < endX; col++) {
-            const sourceCol = Math.floor(col / cellSize);
+            const sourceCol = columns[col] - x;
             const sourceIndex = src + (flipX ? width - 1 - sourceCol : sourceCol);
             const cell = source.freeCells[sourceIndex];
             const at = dst + col;
@@ -366,10 +417,16 @@
       if (pending) return;
       pending = requestAnimationFrame(() => { pending = 0; render(); });
     }
+    const resizeObserver = !sides && new ResizeObserver(() => {
+      if (!viewport.clientWidth || !viewport.clientHeight) lastWidth = lastHeight = 0;
+      else if (snapshot && (viewport.clientWidth !== lastWidth || viewport.clientHeight !== lastHeight)) schedule();
+    });
 
     function showCell(index, x, y) {
       if (!positions || !snapshot) return;
       select(index);
+      overview = false;
+      pixelsPerCell = snapshot.cellSize;
       const [left, top] = positions[index];
       if (orientation[index] & 1) x = snapshot.width - x;
       if (orientation[index] & 2) y = snapshot.height - y;
@@ -391,9 +448,9 @@
       remember();
       positions = positions.map(([x,y],i) => together || i === index ? [x+dx,y+dy] : [x,y]);
       select(index);
-      render();
-      const zoom = snapshot.cellSize / snapshot.ratio;
-      for (const [axis, size] of [viewport.clientWidth, viewport.clientHeight].entries()) {
+      const zoom = pixelsPerCell / snapshot.ratio;
+      if (overview) fitPhases(false);
+      else for (const [axis, size] of [viewport.clientWidth, viewport.clientHeight].entries()) {
         const center = positions[index][axis] + (axis ? snapshot.height : snapshot.width) / 2;
         if (center < camera[axis] || center > camera[axis] + size / zoom) camera[axis] = center - size / (2 * zoom);
       }
@@ -432,6 +489,7 @@
         drag = null;
         if (JSON.stringify(before) !== JSON.stringify(capture())) {
           remember(before);
+          if (overview) fitPhases(false);
           commit();
         }
       });
@@ -439,7 +497,7 @@
     function moveDragged() {
       edgeFrame = 0;
       if (!drag || !snapshot) return;
-      const box = viewport.getBoundingClientRect(), scale = snapshot.ratio / snapshot.cellSize;
+      const box = viewport.getBoundingClientRect(), scale = snapshot.ratio / pixelsPerCell;
       const scroll = (v, low, high) => v < low + 20 ? -6 : v > high - 20 ? 6 : 0;
       const dx = scroll(drag.pointerX, box.left, box.right), dy = scroll(drag.pointerY, box.top, box.bottom);
       camera[0] += dx * scale;
@@ -463,7 +521,8 @@
     });
     viewport.addEventListener("pointermove", event => {
       if (!snapshot || pan?.pointer !== event.pointerId) return;
-      const scale = snapshot.ratio / snapshot.cellSize;
+      overview = false;
+      const scale = snapshot.ratio / pixelsPerCell;
       camera[0] = pan.start[0] - (event.clientX-pan.x)*scale;
       camera[1] = pan.start[1] - (event.clientY-pan.y)*scale;
       schedule();
@@ -473,7 +532,8 @@
       if (event.ctrlKey || !snapshot) return;
       event.preventDefault();
       event.stopPropagation();
-      const scale = snapshot.ratio / snapshot.cellSize * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1);
+      overview = false;
+      const scale = snapshot.ratio / pixelsPerCell * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1);
       camera[0] += (event.deltaX || (event.shiftKey ? event.deltaY : 0)) * scale;
       camera[1] += (event.shiftKey ? 0 : event.deltaY) * scale;
       schedule();
@@ -493,6 +553,8 @@
         handles[previousDrag.index].releasePointerCapture(previousDrag.pointer);
       }
       snapshot = raster = null;
+      if (resizeObserver) resizeObserver.disconnect();
+      lastWidth = lastHeight = 0;
       canvas.width = canvas.height = 1;
     }
 
@@ -504,10 +566,12 @@
         }
         const resize = snapshot && snapshot.cellSize / snapshot.ratio !== cellSize / value.ratio;
         const count = value.count ?? handles.length;
-        const reframe = sides && (!snapshot || snapshot.count !== count || resize ||
-          snapshot.width !== value.width || snapshot.height !== value.height);
+        const reframe = !snapshot || snapshot.count !== count || snapshot.ratio !== value.ratio ||
+          snapshot.width !== value.width || snapshot.height !== value.height;
+        if (!snapshot && resizeObserver) resizeObserver.observe(viewport);
         snapshot = {...value, cellSize, count};
-        if (reframe) {
+        if (sides) pixelsPerCell = cellSize;
+        if (sides && (reframe || resize)) {
           for (let i = 0; i < handles.length; i++) handles[i].hidden = choices[i].hidden = i >= count;
           if (active >= count) select(0);
           positions ??= initialLayout(snapshot);
@@ -516,6 +580,8 @@
               value.height * cellSize > viewport.clientHeight * value.ratio) {
             showCell(active, value.width / 2, value.height / 2);
           } else centre();
+        } else if (reframe) {
+          lastWidth = lastHeight = 0;
         } else if (resize && positions) showCell(active, value.width / 2, value.height / 2);
         render();
       },
@@ -526,8 +592,7 @@
         undo.length = redo.length = 0;
         load(valid ? value : null);
         select(active);
-        camera[0] = valid ? positions[active][0] - margin : 0;
-        camera[1] = valid ? positions[active][1] - margin : 0;
+        camera[0] = camera[1] = 0;
         clear();
       }
     };
