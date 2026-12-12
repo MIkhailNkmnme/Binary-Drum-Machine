@@ -574,6 +574,7 @@
   let liveInsetEnabled = false, liveInsetArea = null, liveCropSelected = 1;
   let field, depth, frame, column, branches, routeWrap;
   let builder, beforeBuilder, builderCamera;
+  const statisticsEnabled=()=>showStatistics || !!builder?.active;
   function toggleBuilderPhases() {
     if (!multiplePhaseView()) {
       builderCamera = {scale:view.scale,x:view.x,y:view.y,top:window.scrollY};
@@ -2295,10 +2296,20 @@
       button.setAttribute("aria-pressed", String(button.dataset.rombBackground === fieldBackground));
     }
     overviewButton?.setAttribute("aria-pressed", String(showOverview));
-    statisticsButton?.setAttribute("aria-pressed", String(showStatistics));
+    const showReadout=statisticsEnabled();
+    statisticsButton?.setAttribute("aria-pressed", String(showReadout));
     if (fieldReadout) {
-      fieldReadout.hidden = !showStatistics;
-      statisticsButton?.setAttribute("aria-expanded", String(showStatistics));
+      fieldReadout.hidden = !showReadout;
+      if (fieldReadout.hasAttribute("data-builder")!==!!builder?.active) {
+        fieldReadout.toggleAttribute("data-builder",!!builder?.active);
+        byId("romb-field-readout-title").textContent=builder?.active ? "Итог конструкции" : "Сведения";
+        if (statisticsButton) {
+          const title=builder?.active ? "Итог конструкции · повтор для возврата к полю" : "Показать или скрыть сведения под полем";
+          statisticsButton.title=title;
+          statisticsButton.setAttribute("aria-label",title);
+        }
+      }
+      statisticsButton?.setAttribute("aria-expanded", String(showReadout));
     }
     fieldAxisAButton?.setAttribute("aria-pressed", String(showFieldAxisA));
     bitDigitsButton?.setAttribute("aria-pressed", String(showBitDigits));
@@ -8230,7 +8241,7 @@
   }
 
   function updateWaveStatistics(items) {
-    if (!showStatistics) return;
+    if (!statisticsEnabled()) return;
     const key = `${fieldWave.revision}/${fieldWave.rowPreview?.row ?? 0}/${statisticsPaintRevision}/${colorKey}/${strobeRendering}/${strobeAuto}/${holeColorFocus}`;
     if (statisticsState?.waveKey === key) return;
     const total = {zero:0, one:0, cells:0, painted:0, left:0, right:-1, top:0, bottom:-1,
@@ -8631,8 +8642,9 @@
         framePrefix.textContent = "Аниматрица · проход " + formatter.format(fieldWave.pass) + " · ";
         frameScale.textContent = scaleLabel(scale);
         frameSuffix.textContent = fieldWave.blocks.length + " кадров";
-        if (showStatistics && items.length) {
+        if (statisticsEnabled() && items.length) {
           const sourceFrame = fieldWave.sourceControl === null ? items[0].block.run.frame : fieldWave.transportFrame;
+          if (builder?.active && fieldReadoutVisible) builder.describe(sourceFrame);
           const row = fieldWave.rowPreview;
           setStatisticsValues({
             frame: "Проход " + formatter.format(fieldWave.pass + Number(Boolean(row))),
@@ -8649,7 +8661,7 @@
         syncFrameSlider();
         return;
       }
-      const marks = four || (halfPhases && !showStatistics) ? null : livePatternMarks();
+      const marks = four || (halfPhases && !statisticsEnabled()) ? null : livePatternMarks();
       updateStatistics(marks);
       if (halfPhases) paintHalfPhases(ratio);
       renderingPhaseSource = halfPhases && !cycling;
@@ -10234,8 +10246,8 @@
 
   function statisticsContourRows() {
     const {W, H} = field;
-    if (activeWaveBlock) {
-      const {start, end} = fieldColumns();
+    // Multiple moving shapes may leave bits anywhere, outside the ordinary pendulum.
+    if (activeWaveBlock || builder?.active) {
       return new Map(Array.from({length:H}, (_, row) => [row, [[0, W - 1]]]));
     }
     const four = selectedAssembly === "four";
@@ -10342,6 +10354,10 @@
       const charts = source.querySelector(".romb-bit-charts");
       if (charts) column.append(charts.cloneNode(true));
       const list = source.querySelector("dl").cloneNode(true);
+      if (side==="right") {
+        list.insertAdjacentHTML("beforeend",'<div class="rb-total"><dt>Записано</dt><dd data-statistic="written"></dd></div>'+
+          '<div class="rb-total"><dt>Заполнение</dt><dd data-statistic="coverage"></dd></div>');
+      }
       column.append(list);
       for (const element of list.querySelectorAll("[data-statistic]")) fieldReadoutValues.set(element.dataset.statistic, element);
       if (source.contains(statisticsColors)) {
@@ -10357,7 +10373,7 @@
       }
       fieldReadout.append(column);
     }
-    fieldReadout.hidden = !showStatistics;
+    fieldReadout.hidden = !statisticsEnabled();
     new IntersectionObserver(([entry]) => {
       if (fieldReadoutVisible === entry.isIntersecting) return;
       fieldReadoutVisible = entry.isIntersecting;
@@ -10481,7 +10497,7 @@
   function setStatisticsValues(values) {
     for (const [key, value] of Object.entries(values)) {
       const primary = statisticsValues.get(key), readout = fieldReadoutValues.get(key);
-      if (primary.textContent !== value) primary.textContent = value;
+      if (primary && primary.textContent !== value) primary.textContent = value;
       if (readout && readout.textContent !== value) readout.textContent = value;
     }
   }
@@ -10490,7 +10506,7 @@
     if (!statisticsPanel) return;
     const visible = showStatistics && !hubScene && !fieldReadout;
     statisticsPanel.hidden = !visible;
-    if (!visible && !(showStatistics && fieldReadoutVisible)) {
+    if (!visible && !(statisticsEnabled() && fieldReadoutVisible)) {
       statisticsState = null;
       return;
     }
@@ -10498,6 +10514,7 @@
     const lap = cycle?.lap ?? 0;
     const strobePhase = strobeRendering && (strobePaint || strobeBits);
     const swapBitCounts = draftTwo && !strobeAuto && strobeRendering && strobeBits;
+
     if (!collect && statisticsState?.field === field && statisticsState.frame === frame && statisticsState.lap === lap &&
         statisticsState.revision === statisticsPaintRevision && statisticsState.strobePhase === strobePhase &&
         statisticsState.swapBitCounts === swapBitCounts && statisticsState.palette === colorKey) return;
@@ -10594,6 +10611,7 @@
     }
     const values = {
       zero: bitCount(shownZero), one: bitCount(shownOne), difference: total ? differenceText : "—",
+      written:format(total), coverage:cells ? bitShareFormat.format(total/cells) : "—",
       painted: share(painted), empty: format(cells - total),
       contour: dimensions(cells ? fieldRight - fieldLeft + 1 : 0, footprint.size),
       filled: total ? dimensions(right - left + 1, bottom - top + 1) : "—",
@@ -10914,7 +10932,7 @@
   }
 
   function positionText() {
-    if (builder?.active) return " · Конструктор · ромбов "+builder.count;
+    if (builder?.active) return " · Фигур "+builder.count;
     if (selectedAssembly === "four") return " · четыре ромба";
     if (!frame) return "";
     if (fractalActive()) {
@@ -10959,6 +10977,7 @@
 
   function updateLabels(scale, comparisonScale, fillOnly) {
     updateZoomReadout(comparisonScale ?? scale);
+    if (builder?.active && fieldReadoutVisible) builder.describe(frame);
     const {W, H} = field;
     const vertical = isVertical();
     const four = selectedAssembly === "four";
@@ -10990,14 +11009,14 @@
         formatter.format(end) + " · " + formatter.format(end + 1) + " = " + formatter.format(cycle.start)
       : cycle ? "Проверка повтора от кадра " + formatter.format(cycle.start) : "");
     // Camera, seek target and status can change while bit counts stay cached on the same frame.
-    if ((showStatistics || fieldReadoutVisible) && !hubScene) {
+    if ((statisticsEnabled() || fieldReadoutVisible) && !hubScene) {
       const details = {
         frame: formatter.format(frame) + target,
         position: positionText().replace(/^ · /, "") || "—",
         scale: zoom,
         field: formatter.format(W) + " × " + formatter.format(H),
         operation: options.buildMode.toUpperCase() + (!four && options.square ? " · квадрат" : ""),
-        status: [contact.replace(/^ · /, ""), cycleText,
+        status: [contact.replace(/^ · /, ""), cycleText, builder?.active ? "Общий период ходов "+builder.motionPeriod : "",
           !fillOnly && (showBitContours || (showCellContours && cellContourBits)) && scale < contourMinScale
             ? "граница от " + scaleLabel(contourMinScale) : "",
           marksNote].filter(Boolean).join(" · ") || "—"
@@ -15123,7 +15142,9 @@
           return;
         }
       }
-      if (!element.classList.contains("romb-zoomed")) return;
+      const scrollBuilder=element===canvas && builder?.active && event.pointerType==="touch" &&
+        fieldBoard.classList.contains("romb-full-height");
+      if (!scrollBuilder && !element.classList.contains("romb-zoomed")) return;
       element.setPointerCapture(event.pointerId);
       drag = {id: event.pointerId, x: event.clientX, y: event.clientY};
     });
@@ -15361,6 +15382,13 @@
     mountFieldReadout();
     statisticsHoleColors?.addEventListener("click", selectStatisticsHole);
     statisticsButton.addEventListener("click", () => {
+      if (builder?.active && fieldReadout) {
+        if (zen) leaveZen?.();
+        const atResults=fieldReadout.getBoundingClientRect().top <= 8 ||
+          (fieldStage.getBoundingClientRect().top < -8 && fieldReadout.getBoundingClientRect().bottom <= innerHeight);
+        (atResults ? fieldStage : fieldReadout).scrollIntoView({block:"start",behavior:"instant"});
+        return;
+      }
       const open = !showStatistics;
       if (open && fieldWave?.values && fieldReadout && zen) leaveZen?.();
       setStatisticsVisible(open);

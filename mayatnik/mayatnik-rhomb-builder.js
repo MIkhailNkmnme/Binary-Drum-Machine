@@ -57,6 +57,18 @@
     if (p.mode === "pendulum") return 2*n+1;
     return 2*n;
   }
+  // Period of the motion phases only. Accumulated bit patterns can differ on the next pass.
+  function motionPeriod(items) {
+    return items.reduce((cycle,p)=>{
+      const n=BigInt(period(p));
+      let a=cycle,b=n;
+      while (b) [a,b]=[b,a%b];
+      return cycle/a*n;
+    },1n);
+  }
+  function direction(p) {
+    return (Math.round(Math.atan2(-p.dy,p.dx)*180/Math.PI)+360)%360;
+  }
   function positions(p, frame) {
     const n = length(p), t = frame % period(p);
     const at = d => point(p.x + Math.round(p.dx*d/n), p.y + Math.round(p.dy*d/n));
@@ -100,6 +112,23 @@
     });
     const centerOfMass=vertices.reduce((sum,v)=>point(sum.x+v.x,sum.y+v.y),point(0,0));
     return [...vertices,...mids,point(centerOfMass.x/vertices.length,centerOfMass.y/vertices.length)];
+  }
+
+  function describeShape(p,frame) {
+    const e=extent(p), pair=q=>"("+q.x+", "+q.y+")";
+    const kind=p.cut==="full" ? "Ромб" : "Треугольник "+cuts[p.cut][0];
+    const size=(e.l+e.r+1)+" × "+(e.t+e.b+1);
+    const reflection=[p.flipX?"слева направо":"",p.flipY?"сверху вниз":""].filter(Boolean);
+    const path=length(p) && p.mode!=="stop"
+      ? " · Δ "+pair({x:p.dx,y:p.dy})+" · длина "+Number(Math.hypot(p.dx,p.dy).toFixed(2))+" · "+direction(p)+"°"
+      : "";
+    return [
+      kind+" "+size+(p.cut==="full"?"":" из ромба высотой "+p.h),
+      "Начало "+pair(p)+(path?" → "+pair(end(p)):"")+" · центр осей "+pair({x:p.ox,y:p.oy}),
+      modes[p.mode]+path+" · период хода "+period(p),
+      "В кадре "+(frame ? positions(p,frame-1).map(pair).join(" и ") : "—")+
+        (reflection.length?" · отражение "+reflection.join(" и "):"")
+    ];
   }
 
   // Each pass reads the same previous field, including the halo of its cone.
@@ -239,9 +268,10 @@
     function sync() {
       root.classList.toggle("rb-editing",active && guides && !phases() && !inWave());
       root.classList.toggle("rb-focus", active && !menu);
-      if (!active) canvas.style.cursor="";
+      if (!active || !guides || phases() || inWave()) canvas.style.cursor="";
       toggle.setAttribute("aria-pressed",String(active));
       panel.hidden = !active;
+      if (!active || menu || phases() || inWave()) panel.style.translate="";
       if (!active || !current() || !field()) return;
       const {W,H} = field(), p = current();
       for(const id of ["top","left","right"]) {
@@ -251,7 +281,7 @@
       title.textContent = "№"+(index+1)+"/"+items.length+"  ·  "+W+" × "+H;
       if (document.activeElement !== height) height.value = p.h;
       height.max = limit(field());
-      const deg = (Math.round(Math.atan2(-p.dy,p.dx)*180/Math.PI)+360)%360;
+      const deg = direction(p);
       info.textContent = modes[p.mode]+" · "+Number(Math.hypot(p.dx,p.dy).toFixed(1))+" ∠ "+deg+"°";
       for (const id of Object.keys(cuts)) buttons[id].setAttribute("aria-pressed",String(p.cut===id));
       panel.classList.toggle("rb-compact",phases() || inWave());
@@ -268,6 +298,7 @@
       buttons.remove.disabled = buttons.next.disabled = items.length===1;
       buttons.add.disabled = buttons.copy.disabled = items.length>=64;
       hint();
+      if (!drag) describe();
     }
     function hint() {
       tip.textContent = snap?.label || hovered || (guides ? "Грань — сдвиг · вершина — размер · → ход" : "Разметка скрыта · ◉ показать");
@@ -434,6 +465,11 @@
     button("center","⌖","Совместить центр осей с центром ромба",()=>edit(p=>{p.ox=p.x;p.oy=p.y;}));
     button("menu","☰","Показать или скрыть обычные группы",()=>view(()=>menu=!menu));
     button("close","×","Вернуться к обычному маятнику, сохранив конструкцию",toggleEditor);
+
+    // Keep the same close action and accessible name outside the tool grid.
+    buttons.close.className="rb-close";
+    buttons.close.innerHTML='<svg viewBox="0 0 44 44" aria-hidden="true"><path d="M1 0.5H43.5V43Z"/><path d="M25 8l11 11m0-11L25 19"/></svg>';
+    panel.append(buttons.close);
 
     const touch=matchMedia("(pointer: coarse)");
     const cyan = "#70f4ed", gold = "#ffd471", white = "#e7f1ff", pink = "#ff92cb";
@@ -612,6 +648,20 @@
       }
       return best;
     }
+    const turnCursor='url("data:image/svg+xml,'+encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="none" stroke-linecap="round" stroke-linejoin="round">'+
+      '<path d="M5 15a9 9 0 1 1 9 8M1 10l4 5 5-4" stroke="black" stroke-width="5"/>'+
+      '<path d="M5 15a9 9 0 1 1 9 8M1 10l4 5 5-4" stroke="white" stroke-width="2"/></svg>')+'") 14 14, grab';
+    function cursor(kind) {
+      if (!kind) return "";
+      if (kind==="move" || kind==="pivot") return "move";
+      if (kind.startsWith("turn")) return turnCursor;
+      // Project the handle direction so that the cursor follows the square view too.
+      const p=current(), from=camera.project(p);
+      const to=camera.project(kind==="end" ? end(p) : anchors(p)[cornersOf[p.cut].indexOf(Number(kind.slice(4)))]);
+      const octant=Math.round(Math.atan2(to.y-from.y,to.x-from.x)*4/Math.PI);
+      return ["ew-resize","nwse-resize","ns-resize","nesw-resize"][(octant+4)%4];
+    }
     const consume=e=>{e.preventDefault();e.stopImmediatePropagation();};
     canvas.addEventListener("pointerdown",e=>{
       if (!active || !guides || !camera || locked() || drag || e.button!==0) return;
@@ -619,6 +669,7 @@
       if (!pick) return;
       consume(e); stop();
       index=pick.index;
+      canvas.style.cursor=cursor(pick.kind);
       canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);
       drag={id:e.pointerId,kind:pick.kind,start:camera.unproject(v),original:{...current()},before:snapshot()};
       sync();refresh();
@@ -627,7 +678,7 @@
       if (!active || !guides || !camera) return;
       const v=pointer(e);
       if (!drag) {
-        canvas.style.cursor=hit(v,false)?"grab":"";
+        canvas.style.cursor=cursor(hit(v,false)?.kind);
         return;
       }
       if (e.pointerId!==drag.id) return;
@@ -669,6 +720,7 @@
         }
       }
       items[index]=normalize(p,field());
+      canvas.style.cursor=cursor(kind);
       sync();refresh();
     },true);
     function finish(e) {
@@ -676,40 +728,105 @@
       const {before}=drag;
       drag=snap=null;
       if (e.type==="pointercancel") read(before);
+      if (e.pointerType==="touch" || e.type==="pointercancel") canvas.style.cursor="";
       changed(before);
     }
     for (const type of ["pointerup","pointercancel","lostpointercapture"]) canvas.addEventListener(type,finish,true);
-    const grip=panel.querySelector(".rb-grip");
     let grab;
-    grip.addEventListener("pointerdown",e=>{
-      const rect=panel.getBoundingClientRect();
-      grab={x:e.clientX-rect.left,y:e.clientY-rect.top};
-      grip.setPointerCapture(e.pointerId);
-    });
-    grip.addEventListener("pointermove",e=>{
-      if (!grab) return;
-      panel.style.left=clamp(e.clientX-grab.x,0,innerWidth-panel.offsetWidth)+"px";
-      panel.style.top=clamp(e.clientY-grab.y,0,innerHeight-panel.offsetHeight)+"px";
+    const canGrab=target=>!panel.classList.contains("rb-compact") && !target.closest("button,input,label");
+    // Leave native scroll available on controls when the route list overflows.
+    panel.addEventListener("touchstart",e=>{
+      if (canGrab(e.target) && e.cancelable) e.preventDefault();
+    },{passive:false});
+    function place(left,top) {
+      panel.style.left=clamp(left,0,Math.max(0,innerWidth-panel.offsetWidth))+"px";
+      panel.style.top=clamp(top,0,Math.max(0,innerHeight-panel.offsetHeight))+"px";
       panel.style.transform="none";
+      panel.style.bottom="auto";
+    }
+    panel.addEventListener("pointerdown",e=>{
+      if (grab || e.button!==0 || !canGrab(e.target)) return;
+      const rect=panel.getBoundingClientRect();
+      if (panel.scrollHeight>panel.clientHeight && e.clientX-rect.left>panel.clientWidth+1) return;
+      panel.style.translate="";
+      grab={id:e.pointerId,x:e.clientX-rect.left,y:e.clientY-rect.top};
+      panel.setPointerCapture(e.pointerId);
+      e.preventDefault();
     });
-    grip.addEventListener("lostpointercapture",()=>grab=null);
-    window.addEventListener("resize",()=>{
+    panel.addEventListener("pointermove",e=>{
+      if (grab?.id===e.pointerId) place(e.clientX-grab.x,e.clientY-grab.y);
+    });
+    panel.addEventListener("lostpointercapture",e=>{
+      if (grab?.id!==e.pointerId) return;
+      grab=null;
       if (!panel.style.left) return;
-      panel.style.left=panel.style.top=panel.style.transform="";
+      try {
+        localStorage.setItem(key+"_panel",JSON.stringify({
+          width:innerWidth,height:innerHeight,left:panel.offsetLeft,top:panel.offsetTop
+        }));
+      } catch {}
     });
+    function restorePanel() {
+      panel.style.left=panel.style.top=panel.style.transform=panel.style.bottom="";
+      try {
+        const pos=JSON.parse(localStorage.getItem(key+"_panel"));
+        if (pos?.width===innerWidth && pos.height===innerHeight &&
+            Number.isFinite(pos.left) && Number.isFinite(pos.top)) place(pos.left,pos.top);
+      } catch {}
+    }
+    restorePanel();
+    new ResizeObserver(()=>{
+      if (panel.style.left && !panel.hidden && !panel.classList.contains("rb-compact"))
+        place(panel.offsetLeft,panel.offsetTop);
+    }).observe(panel);
+    window.addEventListener("resize",restorePanel);
+    const report=document.createElement("div");
+    report.className="rb-report";
+    const readout=root.querySelector("#romb-field-readout");
+    readout?.append(report);
+    let lastFrame=0, lastSelection=-1, lastItems, commonPeriod;
+    function describe(frame=lastFrame) {
+      if (lastFrame===frame && lastSelection===index && lastItems===items) return;
+      if (lastItems!==items) commonPeriod=motionPeriod(items).toLocaleString("ru-RU");
+      lastFrame=frame;lastSelection=index;lastItems=items;
+      while (report.childElementCount>items.length) report.lastChild.remove();
+      items.forEach((p,i)=>{
+        let row=report.children[i];
+        if (!row) {
+          row=document.createElement("div");
+          row.innerHTML="<strong></strong><span></span><span></span><span></span>";
+          report.append(row);
+        }
+        row.toggleAttribute("data-selected",i===index);
+        const lines=describeShape(p,frame);
+        lines[0]="№"+(i+1)+" · "+lines[0];
+        lines.forEach((value,k)=>{
+          if (row.children[k].textContent!==value) row.children[k].textContent=value;
+        });
+      });
+    }
+    // Keep the fixed palette above the results while scrolling down the page.
+    function clearReadout() {
+      if (!active || grab) return;
+      const dy=!menu && readout && !readout.hidden && !panel.classList.contains("rb-compact")
+        ? Math.min(0,readout.getBoundingClientRect().top-panel.offsetTop-panel.offsetHeight-4) : 0;
+      panel.style.translate=dy ? "0 "+dy+"px" : "";
+    }
+    window.addEventListener("scroll",clearReadout,{passive:true});
     const render=makeRenderer();
-    return {restore,fit,capture,sync,paint,pickRoute,cut,
+    return {restore,fit,capture,sync,paint,pickRoute,cut,describe,
+      get motionPeriod(){return commonPeriod;},
       get inset() {
         const style=getComputedStyle(panel);
         const space=parseFloat(style.getPropertyValue("--rb-inset"));
-        return space ? space + parseFloat(style.top) : 0;
+        return space ? space + (panel.style.top ? 3 : parseFloat(style.top)) : 0;
       },
       get side(){return current()?.cut;},clearCamera(){camera=null;canvas.style.cursor="";},
       get active(){return active;}, get count(){return items.length;},
       key:()=>JSON.stringify(items),phase:at=>items.map(p=>at%period(p)).join("/"),
       advance:(...args)=>render(field(),items,...args)};
   }
-  const api={mount,normalize,positions,period,anchors,makeRenderer};
+  const api={mount,normalize,positions,period,anchors,makeRenderer,motionPeriod,describeShape};
   if (typeof module !== "undefined" && module.exports) module.exports=api;
   else window.MayatnikRhombBuilder=api;
 })();
