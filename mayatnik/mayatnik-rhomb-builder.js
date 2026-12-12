@@ -270,7 +270,7 @@
       hint();
     }
     function hint() {
-      tip.textContent = snap?.label || hovered || (guides ? "Грань — перенос · вершина — размер · стрелка — ход" : "Разметка скрыта · ◉ показать");
+      tip.textContent = snap?.label || hovered || (guides ? "Грань — сдвиг · вершина — размер · → ход" : "Разметка скрыта · ◉ показать");
     }
     function button(id,label,name,action) {
       const el = document.createElement("button");
@@ -435,6 +435,7 @@
     button("menu","☰","Показать или скрыть обычные группы",()=>view(()=>menu=!menu));
     button("close","×","Вернуться к обычному маятнику, сохранив конструкцию",toggleEditor);
 
+    const touch=matchMedia("(pointer: coarse)");
     const cyan = "#70f4ed", gold = "#ffd471", white = "#e7f1ff", pink = "#ff92cb";
     function paint(ctx,frame,{x,y,scale,ratio,square,originX}) {
       if (!active || !guides || phases() || locked()) {camera=null; return;}
@@ -495,10 +496,21 @@
         const reach=Math.hypot(W,H);
         line([ray(-reach),ray(reach)],gold,[7,5],1);
         line([ray(0,-reach),ray(0,reach)],gold,[3,5],1);
-        const arm=Math.max(34,Math.min(82,unit*Math.min(W,H)/4))/unit;
+        const armPixels=Math.max(34,Math.min(82,unit*Math.min(W,H)/4));
+        const arm=armPixels/unit;
         for (const sign of [-1,1]) dot(ray(0,sign*arm),"turn"+sign,gold,5,true);
-        dot(pivot,"pivot",gold,7);
-        label(pivot,"⊥ "+p.ox+" · "+p.oy,gold,0,21);
+        const center=project(pivot);
+        const offset=touch.matches && a.some(mark=>Math.hypot(mark.x-pivot.x,mark.y-pivot.y)*unit<25);
+        const side=center.x+68<canvas.width/ratio ? 1 : -1;
+        const handle=offset ? unproject(point(center.x+side*30,
+          center.y+(center.y+48<canvas.height/ratio ? 36 : -36))) : pivot;
+        if (offset) {
+          dot(pivot,null,gold,4);
+          line([pivot,handle],gold,[2,3]);
+        }
+        dot(handle,"pivot",gold,7);
+        const labelY=offset && center.y+armPixels+36<canvas.height/ratio ? armPixels+21 : 21;
+        label(pivot,"⊥ "+p.ox+" · "+p.oy,gold,0,labelY);
       }
       for (const [i,q] of items.entries()) {
         const selected=i===index, color=selected?cyan:white;
@@ -534,8 +546,10 @@
           point(target.x-u*(dir.x+dir.y*.55),target.y-u*(dir.y-dir.x*.55))],pink,[],2);
       }
       const projected=project(target);
-      const crowded=handles.some(h=>Math.hypot(h.x-projected.x,h.y-projected.y)<14);
-      const grip=crowded ? point(target.x+20/unit,target.y-18/unit):target;
+      const crowded=handles.some(h=>Math.hypot(h.x-projected.x,h.y-projected.y)<(touch.matches?24:14));
+      const grip=crowded ? unproject(point(
+        projected.x+(projected.x+58<canvas.width/ratio ? 20 : -20),
+        projected.y+(projected.y<36 ? 18 : -18))) : target;
       if (grip!==target) line([target,grip],pink,[2,3]);
       dot(grip,"end",pink,6);
       label(grip,"Δ "+p.dx+" · "+p.dy,pink,0,-20);
@@ -639,8 +653,9 @@
         p.h=i%2 ? 2*Math.round(Math.abs(target.x-o.x))+1 : Math.round(2*Math.abs(target.y-o.y))+1;
       } else {
         if (kind==="end") {
-          snap=nearest([q],true,free);
-          p.dx=(snap||q).x-p.x;p.dy=(snap||q).y-p.y;
+          const target=point(o.x+o.dx+dx,o.y+o.dy+dy);
+          snap=nearest([target],true,free);
+          p.dx=(snap||target).x-p.x;p.dy=(snap||target).y-p.y;
         } else {
           const sign=Number(kind.slice(4));
           const angle=Math.atan2(q.y-p.oy,q.x-p.ox)-sign*Math.PI/2;
@@ -683,7 +698,13 @@
       panel.style.left=panel.style.top=panel.style.transform="";
     });
     const render=makeRenderer();
-    return {restore,fit,capture,sync,paint,pickRoute,cut,get side(){return current()?.cut;},clearCamera(){camera=null;canvas.style.cursor="";},
+    return {restore,fit,capture,sync,paint,pickRoute,cut,
+      get inset() {
+        const style=getComputedStyle(panel);
+        const space=parseFloat(style.getPropertyValue("--rb-inset"));
+        return space ? space + parseFloat(style.top) : 0;
+      },
+      get side(){return current()?.cut;},clearCamera(){camera=null;canvas.style.cursor="";},
       get active(){return active;}, get count(){return items.length;},
       key:()=>JSON.stringify(items),phase:at=>items.map(p=>at%period(p)).join("/"),
       advance:(...args)=>render(field(),items,...args)};

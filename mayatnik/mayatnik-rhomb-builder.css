@@ -3,7 +3,7 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
 .rb-editing #romb-field {touch-action:none}
 #romb-builder-tools {
   --romb-mode-size:44px;
-  position:fixed; z-index:15; left:50%; top:calc(6px + env(safe-area-inset-top,0px));
+  position:fixed; margin:0; z-index:15; left:50%; top:calc(6px + env(safe-area-inset-top,0px));
   transform:translateX(-50%); box-sizing:border-box; width:min(512px,100vw - 16px);
   background:#101a24fa; border:1px solid #435663; color:#e0ebf5;
   padding:4px 8px 6px; user-select:none; font:12px/1.4 system-ui; font-variant-numeric:tabular-nums;
@@ -25,10 +25,12 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
 #rhomb-pendulum.rb-focus :is(.romb-draft-controls,.romb-zen-grid) {visibility:hidden!important;pointer-events:none!important}
 #rhomb-pendulum.rb-focus :is(.romb-draft-controls,.romb-zen-grid) * {visibility:hidden!important;pointer-events:none!important}
 #rhomb-pendulum.rb-focus.romb-draft-mobile .romb-draft-controls {display:none!important}
-@media(max-width:500px){
+@media(max-width:540px), (max-height:560px) and (max-width:640px), (pointer:coarse) and (max-height:560px) {
   #romb-builder-tools {width:min(342px,100vw - 12px);top:2px}
   #romb-builder-tools .rb-strip {grid-template-columns:repeat(6,44px)}
   #romb-builder-tools .rb-info {padding-inline:0;font-size:11px;flex-wrap:wrap}
+  #romb-builder-tools:not(.rb-compact) .rb-info {display:grid;grid-template-columns:repeat(6,44px)}
+  #romb-builder-tools .rb-info label {grid-column:span 2}
 }
 
 #romb-builder-tools .rb-routes[hidden] {display:none}
@@ -49,10 +51,38 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
 #romb-builder-tools.rb-compact .rb-grip + .rb-strip {display:contents!important}
 #romb-builder-tools.rb-menu:not(.rb-compact) {top:auto;bottom:112px}
 #romb-builder-tools .rb-info button {flex-shrink:0}
-@media (max-width:500px) {
-  #romb-builder-tools:not(.rb-compact) .rb-info {display:grid;grid-template-columns:repeat(6,44px)}
-  #romb-builder-tools .rb-info label {grid-column:span 2}
-}
 
 #romb-builder-tools button[data-rb=wave] {font:bold 12px system-ui}
 @media(max-width:360px) {#romb-builder-tools.rb-compact {right:32px}}
+
+@media(max-width:640px), (pointer:coarse) {
+  .rb-focus #romb-builder-tools:not(.rb-compact) {
+    /* Reserve the closed toolbar height even while the route picker is open. */
+    --rb-inset:202px;
+    top:max(3px,env(safe-area-inset-top));
+    max-height:calc(100dvh - 62px - env(safe-area-inset-top));
+  }
+  #romb-builder-tools input {font-size:16px;height:32px}
+  #romb-builder-tools .rb-tip {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #romb-builder-tools .rb-strip {column-gap:0}
+  #romb-builder-tools .rb-motion {margin-left:3px}
+  @media(max-width:540px) {
+    .rb-focus #romb-builder-tools:not(.rb-compact) {
+      --rb-inset:286px;
+      width:min(310px,100vw - 36px);left:calc(50% - 15px);
+      padding-inline:4px;
+    }
+  }
+  @media(min-width:541px) and (max-height:560px) {
+    .rb-focus #romb-builder-tools:not(.rb-compact) {
+      --rb-inset:0px;
+      left:max(3px,env(safe-area-inset-left));transform:none;width:290px;
+    }
+    #rhomb-pendulum.rb-focus:has(#romb-builder-tools:not(.rb-compact)) #romb-library-shortcuts {
+      left:calc(300px + env(safe-area-inset-left));
+    }
+    .rb-focus #romb-board:has(#romb-builder-tools:not(.rb-compact)) #romb-field-stage {
+      margin-left:calc(296px + env(safe-area-inset-left));
+    }
+  }
+}

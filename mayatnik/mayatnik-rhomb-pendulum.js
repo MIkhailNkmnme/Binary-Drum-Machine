@@ -595,6 +595,15 @@
     save();
     redraw();
   }
+  function fitBuilderField() {
+    const bounds = projectedBounds();
+    const mobile = mobileDraft?.matches || matchMedia("(pointer:coarse)").matches;
+    const width = mobile ? fieldStage.clientWidth - 16 : innerWidth - 90;
+    const height = innerHeight - (mobile ? builder.inset + 84 : 260);
+    const room = Math.min(Math.max(100,width)/(bounds.right-bounds.left),
+      Math.max(100,height)/(bounds.bottom-bounds.top)) * (devicePixelRatio||1);
+    fit(room>=1 ? Math.floor(room) : 1/Math.ceil(1/Math.max(.001,room)));
+  }
   function switchBuilderScene(enter,mode) {
     const key = storageKey + "_before_builder";
     if (enter === null) {
@@ -614,9 +623,7 @@
       samplePhaseFactor = 0;
       setFieldZoomMode("plain");
       reset();
-      const bounds = projectedBounds();
-      const room = Math.min((innerWidth-90)/(bounds.right-bounds.left), Math.max(100,innerHeight-260)/(bounds.bottom-bounds.top)) * (devicePixelRatio||1);
-      fit(room>=1 ? Math.floor(room) : 1/Math.ceil(1/Math.max(.001,room)));
+      fitBuilderField();
       if (!zen) fieldStage.scrollIntoView({block:"start"});
     } else {
       let prior = beforeBuilder;
@@ -6185,8 +6192,9 @@
         const top = centeredTop + (printed.top - bounds.top) * scale;
         const bottom = Math.max(centeredTop + cssHeight, centeredTop + (printed.bottom - bounds.top) * scale);
         if (top >= 0 && bottom < innerHeight) {
-          fieldCenterReferenceHeight = visibleHeight;
-          minHeight = Math.ceil((bottom + visibleHeight) / 2) + "px";
+          const inset = builder?.active ? Math.min(builder.inset, visibleHeight - cssHeight) : 0;
+          fieldCenterReferenceHeight = visibleHeight + inset;
+          minHeight = Math.ceil(inset ? visibleHeight : (bottom + visibleHeight) / 2) + "px";
         }
       }
     }
@@ -15327,6 +15335,16 @@
       phases:multiplePhaseView,togglePhases:toggleBuilderPhases,
       buildMode:()=>options.buildMode, chooseMode:mode=>byId("romb-build-"+mode).click(),
       locked:()=>Boolean(recording || liveRecorder?.active || fieldResize || libraryRestoring)
+    });
+    let builderWidth = innerWidth;
+    window.addEventListener("resize",()=>{
+      const rotated = builderWidth !== innerWidth;
+      builderWidth = innerWidth;
+      if (rotated && builder.active && !multiplePhaseView() && !fieldWave?.values &&
+          (mobileDraft?.matches || matchMedia("(pointer:coarse)").matches)) {
+        fitBuilderField();
+        redraw();
+      }
     });
   }
   const {zoomTo, zoomBy} = bindViewport(canvas, view, projectedBounds, fit);
