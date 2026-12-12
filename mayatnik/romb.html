@@ -53,14 +53,14 @@
   <script defer src="mayatnik-animatrix-excel-shapes.js?v=976"></script>
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
-  <script defer src="mayatnik-rhomb-animatrix.js?v=015"></script>
+  <script defer src="mayatnik-rhomb-animatrix.js?v=016"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-loupe.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=452"></script>
+  <script defer src="mayatnik-rhomb-loupe.js?v=002"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=453"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -97,11 +97,25 @@
       padding:0; border:0; outline:1px solid #9ed9eb; background:#0b1620;
       box-shadow:0 0 0 2px #10212d;
     }
-    .romb-field-loupe[hidden] { display:none!important; }
+    :is(.romb-field-loupe,.romb-loupe-crosshair)[hidden] { display:none!important; }
+    .romb-loupe-crosshair {
+      position:absolute; z-index:13; width:19px; height:19px;
+      transform:translate(-50%,-50%); pointer-events:none;
+    }
+    .romb-loupe-crosshair::before, .romb-loupe-crosshair::after {
+      content:""; position:absolute; background:#fff; box-shadow:0 0 0 1px #050a10;
+    }
+    .romb-loupe-crosshair::before { inset:9px 0; }
+    .romb-loupe-crosshair::after { inset:0 9px; }
+    #romb-field[data-romb-loupe-pointer]:not(:active) { cursor:none!important; }
     .romb-field-loupe > canvas {
       display:block; width:100%!important; height:100%!important; min-width:0!important; min-height:0!important;
       image-rendering:pixelated; pointer-events:none;
     }
+    .romb-draft-two #romb-compare-ring:not([hidden]) {
+      --romb-mode-size:32px; position:fixed; z-index:34; font:17px/1 system-ui,sans-serif;
+    }
+    #romb-compare-ring[hidden] { display:none!important; }
     #romb-wave-controls { display:grid; width:var(--gz-w); gap:2px; }
     #romb-wave-source-controls, #romb-wave-sources { display:grid; gap:2px; }
     .romb-wave-source-row { display:grid!important; grid-template-columns:24px 20px minmax(0,1fr) 20px; gap:0; padding:0!important; }
@@ -310,6 +324,18 @@
     .romb-variant-pane #romb-field { height: clamp(200px, calc(100dvh - 210px), 720px); }
     .romb-variant-pane #romb-frame-control { order: -1; }
     .romb-variant-pane :is(#romb-controls, #romb-frame-control, #romb-cycle-note, #romb-png-status) { margin-inline: 8px; }
+    html.romb-ring-comparison-pane body { margin:0; }
+    .romb-ring-comparison-pane #romb-board { margin:0; }
+    .romb-ring-comparison-pane #rhomb-pendulum > #romb-controls,
+    .romb-ring-comparison-pane #romb-board :is(#romb-wave-field-editor,#romb-wave-labels,#romb-overview) { display:none!important; }
+    .romb-ring-comparison-pane #romb-board :is(#romb-field-stage,#romb-field) { min-height:0!important; }
+    .romb-ring-comparison-pane #romb-field { height:100dvh; }
+    .romb-ring-comparison-pane :is(#romb-wave-status,#romb-share-status) {
+      position:absolute; z-index:1; left:6px; max-width:calc(100% - 12px); margin:0;
+      padding:2px 4px; background:#101923; color:var(--text); pointer-events:none;
+    }
+    .romb-ring-comparison-pane #romb-wave-status { top:6px; }
+    .romb-ring-comparison-pane #romb-share-status { bottom:6px; }
     .scale-comparison { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
     .scale-comparison figure { margin: 0; padding: 12px; background: #101c26; }
     .scale-comparison figcaption { font-weight: 600; }
@@ -2908,7 +2934,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=291">Инструкция</a>
+      <a href="romb-instruction.html?v=292">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3407,6 +3433,10 @@
           <button type="button" class="gz-hx" id="romb-wave-wrap-rows" aria-pressed="false" aria-controls="romb-field"
             title="Со второго прохода читать противоположную крайнюю строку предыдущего прохода"
             aria-label="Замкнуть первую и последнюю строки со второго прохода"><span class="gz-nm">Кольцо строк</span></button>
+          <button type="button" class="romb-view-mode" id="romb-compare-ring" aria-haspopup="dialog" aria-controls="romb-variant-dialog"
+            aria-label="Сравнить с кольцом строк и без кольца" title="Сравнить с кольцом строк и без кольца" hidden>
+            <svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/></svg><span aria-hidden="true">⇄</span>
+          </button>
           <label class="gz-hx romb-wave-count" title="Число независимых исходных кадров: от 1 до 32; общий бюджет снимков 192 МиБ"><span aria-hidden="true">N</span><input type="number" id="romb-wave-count" min="1" max="32" step="1" value="5" aria-label="Число исходных кадров Аниматрицы"></label>
           <div id="romb-wave-source-controls" role="group" aria-label="Начальные кадры независимых блоков Аниматрицы" hidden>
             <div id="romb-wave-sources"></div>
@@ -3509,8 +3539,6 @@
           <button type="button" class="gz-half gz-h1" data-romb-hide-checker="1" aria-pressed="false" aria-controls="romb-field"
             aria-label="Скрыть шахматки 1" title="Скрыть единицы, у которых нет соседней единицы по стороне"><span class="gz-nm">Шахм. 1</span></button>
         </div>
-        <button type="button" id="romb-loupe" class="gz-hx" aria-pressed="false" aria-keyshortcuts="L Escape" aria-controls="romb-field"
-          title="Квадратная лупа для битов под указателем. L — открыть, Esc — закрыть"><span class="gz-nm">Лупа</span></button>
         <button type="button" id="romb-field-axis-a" class="gz-hx" data-user-label aria-pressed="false" aria-controls="romb-field-axis" hidden
           title="Заменить вертикальный пунктир осью А между клетками. На нечётном шаге ось сохраняет положение чётного шага"><span class="gz-ic" aria-hidden="true">│</span><span class="gz-nm">Ось А</span></button>
         <div id="romb-phase-layout" class="gz-hx gz-pair gz-split romb-pattern-pair" role="group" aria-label="Четыре выборки 1/2: углы или сетка 2×2">
@@ -4147,6 +4175,8 @@
         title="Фиксировать 1/1: один бит на один физический пиксель. Повторное нажатие снимает фиксацию."><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">Фиксъ</span></button>
       <button type="button" class="romb-view-mode" id="romb-overview-toggle" aria-pressed="true" aria-controls="romb-overview"
         title="Показывать справа уменьшенную копию всего поля" aria-label="Миниатюра всего поля"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">▥</span></button>
+      <button type="button" class="romb-view-mode" id="romb-loupe" aria-pressed="false" aria-keyshortcuts="L Escape" aria-controls="romb-field"
+        aria-label="Лупа" title="Лупа с перекрестием. L — открыть, Esc — закрыть"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">⌕</span></button>
       <button type="button" class="romb-view-mode" id="romb-bit-digits" aria-pressed="false" aria-controls="romb-field"
         title="Показывать 1 и 0 в ячейках при масштабе от 8/1" aria-label="Цифры 1 и 0 на битах"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">1/0</span></button>
       <button type="button" class="romb-view-mode" id="romb-statistics-toggle" aria-pressed="false" aria-controls="romb-statistics"

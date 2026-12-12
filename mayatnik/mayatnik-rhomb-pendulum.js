@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.297 */
+/* Ромбовый Маятник v0.298 */
 (() => {
   "use strict";
 
@@ -386,7 +386,9 @@
   const inline = root.hasAttribute("data-romb-inline");
   const query = new URLSearchParams(location.search);
   const assemblyFormat = ["video", "gif"].includes(query.get("assemble")) ? query.get("assemble") : null;
-  const variantPane = !inline && window.parent !== window && query.get("compare-pane") === "1";
+  const comparePane = query.get("compare-pane");
+  const variantPane = !inline && window.parent !== window && ["1", "ring"].includes(comparePane);
+  const ringComparisonPane = variantPane && comparePane === "ring";
   const variantDialog = document.getElementById("romb-variant-dialog");
   const hubMode = query.get("hub");
   const hubFour = !inline && hubMode === "four";
@@ -922,7 +924,7 @@
       : saved.fractalMirrorDown === true ? "live" : "off";
     fractalMirrorRule = Object.hasOwn(fractalMirrorRules, saved.fractalMirrorRule) ? saved.fractalMirrorRule : "copy";
     const assembly = saved.selectedAssembly ?? (saved.showSideAssembly === true ? "sides" : "");
-    selectedAssembly = !inline && !hubScene && !hubFour && !variantPane && assemblyButtons.some(([id, button]) =>
+    selectedAssembly = !inline && !hubScene && !hubFour && (!variantPane || ringComparisonPane) && assemblyButtons.some(([id, button]) =>
       button && id === assembly && (id !== "four" || fourPendulums)) ? assembly : "";
     showAssemblyOnly = saved.showAssemblyOnly === true;
     // Legacy links with a horizontal strip now open the compact stationary stack.
@@ -11742,32 +11744,89 @@
     const button = byId("romb-compare-variants");
     if (!button || !variantDialog) return;
     const panes = [...variantDialog.querySelectorAll("iframe")];
-    button.addEventListener("click", () => {
-      if (fieldResize || variantDialog.open) return;
-      const scene = captureShareScene();
+    const labels = [...variantDialog.querySelectorAll(".romb-variant-grid h3")];
+    const ringButton = draftTwo && mainTab ? byId("romb-compare-ring") : null;
+    const ringTrigger = byId("romb-wave-wrap-rows");
+    let returnFocus;
+    function showVariants(scene, ring = false) {
       scene.cameras = [];
       scene.scrollTop = null;
       scene.settings.plainReducedZoom = true;
       scene.settings.allowReducedZoom = false;
       scene.settings.gifCrop = {...scene.settings.gifCrop, enabled: false};
-      let url;
+      if (ring) scene.settings.fixedExactZoom = false;
+      let urls;
       try {
-        url = new URL(sceneUrl(scene));
+        urls = (ring ? [true, false] : [null, null]).map(wrapRows => {
+          const variant = ring ? {...scene, animatrix:{...scene.animatrix, wrapRows}} : scene;
+          const url = new URL(sceneUrl(variant));
+          url.searchParams.set("compare-pane", ring ? "ring" : "1");
+          url.searchParams.set("v", "453");
+          return url.href;
+        });
       } catch (error) {
         cycleNote.textContent = "Сравнение недоступно · " + error.message;
         cycleNote.hidden = false;
         return;
       }
-      url.searchParams.set("compare-pane", "1");
-      url.searchParams.set("v", "153");
+      const names = ring ? ["Кольцо включено", "Кольцо выключено"] : ["Вариант А", "Вариант Б"];
+      byId("romb-variant-title").textContent = ring
+        ? "Кольцо строк · проход " + formatter.format(scene.animatrix.pass) : "Сравнение вариантов";
+      returnFocus = ring ? ringTrigger : null;
       stop();
+      if (ring && fieldWave?.values) fieldWave.pause();
       announcePosition();
+      panes.forEach((pane, index) => {
+        labels[index].textContent = names[index];
+        pane.title = "Поле · " + names[index];
+        pane.src = urls[index];
+      });
       variantDialog.showModal();
-      for (const pane of panes) pane.src = url.href;
+    }
+    button.addEventListener("click", () => {
+      if (!fieldResize && !variantDialog.open) showVariants(captureShareScene());
     });
+    if (ringButton) {
+      fieldBoard.append(ringButton);
+      function positionRingComparison() {
+        if (ringButton.hidden) return;
+        const rect = ringTrigger.getBoundingClientRect();
+        if (!rect.width || rect.bottom <= 0 || rect.top >= innerHeight) {
+          ringButton.hidden = true;
+          return;
+        }
+        const size = ringButton.offsetWidth, right = rect.right + 2;
+        const edge = document.documentElement.clientWidth - size - 4;
+        const left = right <= edge ? right : rect.left - size - 2;
+        ringButton.style.left = clamp(left, 4, edge) + "px";
+        ringButton.style.top = clamp(rect.top + (rect.height - size) / 2, 0, innerHeight - size) + "px";
+      }
+      const open = bindHoverShortcut(ringTrigger, ringButton, positionRingComparison);
+      window.addEventListener("scroll", positionRingComparison, {capture:true, passive:true});
+      ringTrigger.addEventListener("keydown", event => {
+        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+        event.preventDefault();
+        open();
+        if (!ringButton.hidden) ringButton.focus({preventScroll:true});
+      });
+      ringButton.addEventListener("click", () => {
+        if (!fieldWave || fieldResize || pendingAnimatrix || pending || seekTarget !== null ||
+            fieldWave.busy || fieldWave.rowPreview || recording || liveRecorder?.active || variantDialog.open) return;
+        const scene = captureShareScene();
+        if (!scene.animatrix) {
+          scene.animatrix = fieldWave.captureStartState();
+          const erasures = sequenceSearch?.captureManyErasures(scene);
+          if (erasures) scene.animatrix.erasures = erasures;
+        }
+        scene.animatrix.pass = Math.max(2, scene.animatrix.pass);
+        showVariants(scene, true);
+      });
+    }
     variantDialog.addEventListener("close", () => {
       if (variantDialog.open) return;
       for (const pane of panes) pane.removeAttribute("src");
+      returnFocus?.focus({preventScroll:true});
+      returnFocus = null;
     });
     window.addEventListener("message", event => {
       if (variantDialog.open && event.origin === location.origin && event.data === "romb-close-variant-comparison" &&
@@ -17074,7 +17133,7 @@
     splitPaintGroups(byId("romb-controls"));
     mountPatternColorPickers(byId("romb-controls"));
     if (mainTab) mountSideMenus();
-    if (draftTwo) {
+    if (draftTwo && !ringComparisonPane) {
       const overlay = document.createElement("div");
       overlay.className = "romb-draft-controls";
       const title = byId("romb-draft-name-template").content.firstElementChild.cloneNode(true);
@@ -17104,13 +17163,18 @@
     }
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
-    window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab, reorderTabs:!draftTwo});
+    if (!ringComparisonPane) window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab, reorderTabs:!draftTwo});
     bookGroup?.querySelector(".zgh-title")?.setAttribute("data-user-label", "");
     placeGifCount(gifCountLabel);
     if (variantPane) {
       document.documentElement.classList.add("romb-variant-pane");
-      const parameters = byId("romb-controls").querySelector('[data-romb-group="size"] .zgh-head[aria-expanded="false"]');
-      parameters?.click();
+      if (ringComparisonPane) {
+        document.documentElement.classList.add("romb-ring-comparison-pane");
+        fieldStage.append(byId("romb-wave-status"), shareStatus);
+      } else {
+        const parameters = byId("romb-controls").querySelector('[data-romb-group="size"] .zgh-head[aria-expanded="false"]');
+        parameters?.click();
+      }
       window.addEventListener("keydown", event => {
         if (event.key === "Escape" && !event.defaultPrevented && location.origin !== "null") {
           window.parent.postMessage("romb-close-variant-comparison", location.origin);
@@ -17307,6 +17371,7 @@
     });
     fieldWave = window.MayatnikRhombAnimatrix?.mount(root, {
       limit: maxFrame,
+      persistPreferences:!ringComparisonPane,
       position: () => ({frame, lap:cycle?.lap ?? 0}),
       sourceLap: destination => cycle && destination >= cycle.start ? cycle.lap : 0,
       prepareSources: prepareWaveSources,

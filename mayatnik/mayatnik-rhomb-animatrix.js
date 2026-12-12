@@ -1,4 +1,4 @@
-/* Ромбовая Аниматрица v0.015 */
+/* Ромбовая Аниматрица v0.016 */
 (() => {
   "use strict";
 
@@ -168,7 +168,9 @@
     }
     function rememberPreferences(changes) {
       preferences = {...preferences, ...changes};
-      try { localStorage.setItem('romb-wave-sources-v1', JSON.stringify(preferences)); } catch {}
+      if (host.persistPreferences !== false) {
+        try { localStorage.setItem('romb-wave-sources-v1', JSON.stringify(preferences)); } catch {}
+      }
     }
     function changeFlow(changes) {
       if (busyNow()) return;
@@ -869,16 +871,19 @@
       button.addEventListener('click', () => changeFlow({direction:button.dataset.rombWaveDirection}));
     }
     wrapButton.addEventListener('click', () => changeFlow({wrapRows:!(blocks.length ? wrapRows : preferences.wrapRows)}));
-    for (const button of starts) button.addEventListener('click', () => {
-      if (blocks.length || build) { close(); return; }
-      if (busyNow()) return;
+    function captureStartState(mode = 'mixed') {
       const position = host.position();
       const sources = Array.from({length:preferences.count}, (_, index) => {
         const frame = preferences.starts?.[index] ?? Math.min(host.limit, position.frame + index);
         return {frame, lap:host.sourceLap(frame)};
       });
-      restore({mode:button.dataset.rombWaveStart, apexSeed:'source', pass:0, sourceFrame:position.frame, sourceLap:position.lap,
-        sources, controlSource:null, direction:preferences.direction, wrapRows:preferences.wrapRows});
+      return {algorithm:'codeWave', mode, apexSeed:'source', pass:0, sourceFrame:position.frame, sourceLap:position.lap,
+        sources, controlSource:null, direction:preferences.direction, wrapRows:preferences.wrapRows};
+    }
+    for (const button of starts) button.addEventListener('click', () => {
+      if (blocks.length || build) { close(); return; }
+      if (busyNow()) return;
+      restore(captureStartState(button.dataset.rombWaveStart));
     });
     passButton?.addEventListener('click', () => selectTransport(null));
     window.addEventListener('pagehide', () => { running = false; });
@@ -899,7 +904,7 @@
       get computing() { return exportLocked || !!build || !!operation || preparingRows(); },
       get moving() { return !exportLocked && (running || busyNow()); },
       get suspended() { return suspended; },
-      captureState, captureReadyState, captureReadySnapshot, restoreReadySnapshot, releaseReadySnapshot, setFreePositions, suspend, restore, seek, togglePlayback, advance, close, rebuild, adjacent, pause,
+      captureState, captureStartState, captureReadyState, captureReadySnapshot, restoreReadySnapshot, releaseReadySnapshot, setFreePositions, suspend, restore, seek, togglePlayback, advance, close, rebuild, adjacent, pause,
       playbackState, lockExport, restorePlayback, createExportRun, discardPassHistory, canStepRow, stepRow
     };
   }

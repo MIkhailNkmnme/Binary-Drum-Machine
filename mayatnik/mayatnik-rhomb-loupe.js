@@ -4,7 +4,7 @@
 
   const cellSize = 8;
   const maxCells = 255;
-  const pointerGap = 14;
+  const pointerGap = 40;
 
   function mount({stage, fieldCanvas, button, sample}) {
     const lens = document.createElement("div");
@@ -13,8 +13,12 @@
     lens.setAttribute("aria-hidden", "true");
     const canvas = document.createElement("canvas");
     const context = canvas.getContext("2d");
+    const crosshair = document.createElement("span");
+    crosshair.className = "romb-loupe-crosshair";
+    crosshair.hidden = true;
+    crosshair.setAttribute("aria-hidden", "true");
     lens.append(canvas);
-    stage.append(lens);
+    stage.append(lens, crosshair);
 
     let enabled = false;
     let pointer = null;
@@ -53,34 +57,47 @@
       return max - position > position - min ? max - size : min;
     }
 
+    function hide() {
+      lens.hidden = crosshair.hidden = true;
+      fieldCanvas.removeAttribute("data-romb-loupe-pointer");
+    }
+
     function paint() {
       request = 0;
       if (!enabled || (!pointer && !useCenter) || !context) return;
       const box = visibleField();
       const width = box.right - box.left, height = box.bottom - box.top;
-      if (width < cellSize || height < cellSize) { lens.hidden = true; return; }
+      if (width < cellSize || height < cellSize) { hide(); return; }
       let point = pointer;
       if (!point || point.x < box.left || point.x >= box.right || point.y < box.top || point.y >= box.bottom) {
-        if (!useCenter) { lens.hidden = true; return; }
+        if (!useCenter) { hide(); return; }
         point = {x:(box.left + box.right) / 2, y:(box.top + box.bottom) / 2};
       }
-      const side = Math.min(Math.sqrt(width * height) / 2, width, height);
+      const side = Math.min(Math.sqrt(width * height) / 2, width, height) / 2;
       let cells = Math.min(maxCells, Math.max(1, Math.floor(side / cellSize)));
       if (cells % 2 === 0) cells--; // The pointer always selects the exact centre cell.
       const image = sample({clientX:point.x, clientY:point.y, columns:cells, rows:cells});
-      if (!image || image.width !== cells || image.height !== cells) { lens.hidden = true; return; }
+      if (!image || image.width !== cells || image.height !== cells) { hide(); return; }
       if (canvas.width !== cells || canvas.height !== cells) {
         canvas.width = canvas.height = cells;
         context.imageSmoothingEnabled = false;
       }
       context.putImageData(image instanceof ImageData ? image : new ImageData(image.data, cells, cells), 0, 0);
       const size = cells * cellSize, stageRect = stage.getBoundingClientRect();
+      const stageLeft = stageRect.left + stage.clientLeft - stage.scrollLeft;
+      const stageTop = stageRect.top + stage.clientTop - stage.scrollTop;
       const left = nearPointer(point.x, box.left, box.right, size);
       const top = nearPointer(point.y, box.top, box.bottom, size);
-      lens.style.left = Math.round(left - stageRect.left - stage.clientLeft + stage.scrollLeft) + "px";
-      lens.style.top = Math.round(top - stageRect.top - stage.clientTop + stage.scrollTop) + "px";
+      lens.style.left = Math.round(left - stageLeft) + "px";
+      lens.style.top = Math.round(top - stageTop) + "px";
       lens.style.width = lens.style.height = size + "px";
       lens.hidden = false;
+      crosshair.hidden = point !== pointer;
+      fieldCanvas.toggleAttribute("data-romb-loupe-pointer", !crosshair.hidden);
+      if (!crosshair.hidden) {
+        crosshair.style.left = Math.round(point.x - stageLeft) + "px";
+        crosshair.style.top = Math.round(point.y - stageTop) + "px";
+      }
     }
 
     function refresh() {
@@ -93,7 +110,7 @@
       button.setAttribute("aria-pressed", String(enabled));
       if (enabled) refresh();
       else {
-        lens.hidden = true;
+        hide();
         cancelAnimationFrame(request);
         request = 0;
       }
@@ -110,7 +127,7 @@
       if (!event.isPrimary || event.pointerType === "touch" && event.type !== "pointercancel") return;
       pointer = null;
       useCenter = false;
-      lens.hidden = true;
+      hide();
     }
 
     button.addEventListener("click", toggle);
