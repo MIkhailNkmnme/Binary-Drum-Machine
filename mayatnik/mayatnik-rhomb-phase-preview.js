@@ -333,7 +333,7 @@
       window.removeEventListener("resize", refresh);
     }
 
-    return {update, clear, destroy, play, get rate() { return rate; }, get delay() { return delay(); }};
+    return {update, clear, destroy, togglePlayback() { if (playing) stop(); else play(); }, get rate() { return rate; }, get delay() { return delay(); }};
   }
 
   window.MayatnikRhombPhasePreview = {mount};

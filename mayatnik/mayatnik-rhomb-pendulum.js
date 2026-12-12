@@ -15029,8 +15029,8 @@
     if (target.closest("#romb-overview, .romb-zen-watermark, #romb-hub-watermark")) return;
     event.preventDefault();
     event.stopPropagation();
-    if (target.closest("#romb-phase-previews")) phasePreviews?.play();
-    if (!play.disabled && !(fieldWave?.values ? fieldWave.moving : playing)) play.click();
+    if (target.closest("#romb-phase-previews")) phasePreviews?.togglePlayback();
+    else play.click();
   }, true);
 
   canvas.addEventListener("dblclick", event => {
