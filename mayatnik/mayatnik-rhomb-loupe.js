@@ -6,7 +6,7 @@
   const maxCells = 255;
   const pointerGap = 40;
 
-  function mount({stage, fieldCanvas, button, sample}) {
+  function mount({stage, fieldCanvas, button, sample, orientation}) {
     const lens = document.createElement("div");
     lens.className = "romb-field-loupe";
     lens.hidden = true;
@@ -27,7 +27,7 @@
     button.setAttribute("aria-pressed", "false");
 
     function visibleField() {
-      const field = fieldCanvas.getBoundingClientRect();
+      const field = orientation?.physicalRect() ?? fieldCanvas.getBoundingClientRect();
       const viewport = window.visualViewport;
       const vx = viewport?.offsetLeft ?? 0, vy = viewport?.offsetTop ?? 0;
       let left = Math.max(vx, field.left), top = Math.max(vy, field.top);
@@ -76,7 +76,9 @@
       const side = Math.min(Math.sqrt(width * height) / 2, width, height) / 2;
       let cells = Math.min(maxCells, Math.max(1, Math.floor(side / cellSize)));
       if (cells % 2 === 0) cells--; // The pointer always selects the exact centre cell.
-      const image = sample({clientX:point.x, clientY:point.y, columns:cells, rows:cells});
+      const source = orientation?.logicalPoint(point) ?? point;
+      const sampled = sample({clientX:source.x,clientY:source.y,columns:cells,rows:cells});
+      const image = orientation ? orientation.rotateImage(sampled) : sampled;
       if (!image || image.width !== cells || image.height !== cells) { hide(); return; }
       if (canvas.width !== cells || canvas.height !== cells) {
         canvas.width = canvas.height = cells;
@@ -118,7 +120,7 @@
 
     function track(event) {
       if (!event.isPrimary) return;
-      pointer = {x:event.clientX, y:event.clientY};
+      pointer = orientation?.physicalPoint(event) ?? {x:event.clientX, y:event.clientY};
       useCenter = false;
       refresh();
     }

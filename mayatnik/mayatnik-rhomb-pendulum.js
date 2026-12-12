@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.299 */
+/* Ромбовый Маятник v0.300 */
 (() => {
   "use strict";
 
@@ -14,6 +14,9 @@
   const byId = id => root.querySelector("#" + id);
   const canvas = byId("romb-field");
   const fieldBoard = byId("romb-board");
+  const turnFieldButton = draftTwo ? byId("romb-turn-field") : null;
+  const fieldAngleLabel = turnFieldButton?.querySelector("[data-field-angle]");
+  let fieldQuarterTurns = 0;
   const fieldBackgroundButtons = byId("romb-field-background").querySelectorAll("[data-romb-background]");
   const fieldStage = byId("romb-field-stage");
   const fieldAxis = draftTwo ? byId("romb-field-axis") : null;
@@ -427,10 +430,14 @@
     window.visualViewport.addEventListener("resize", updatePageZoom);
     updatePageZoom();
   }
+  // Both the standalone field and the ring comparison use the same viewport rotation.
+  const fieldTurn = draftTwo && (mainTab || ringComparisonPane)
+    ? window.MayatnikRhombViewTurn?.mount({root, board:fieldBoard, stage:fieldStage, canvas,
+      getTurns:() => fieldQuarterTurns}) : null;
   let loupeViewport;
   const loupeButton = byId("romb-loupe");
   const loupe = draftTwo && mainTab && loupeButton
-    ? window.MayatnikRhombLoupe?.mount({stage:fieldStage, fieldCanvas:canvas, button:loupeButton, sample:sampleLoupe})
+    ? window.MayatnikRhombLoupe?.mount({stage:fieldStage, fieldCanvas:canvas, button:loupeButton, sample:sampleLoupe, orientation:fieldTurn})
     : null;
   const hasFieldAxisA = Boolean(fieldAxisAButton && mainTab);
   const separateHalfPhases = draftTwo && mainTab;
@@ -565,6 +572,7 @@
   let fieldWave, waveExporter, wavePaintSource, wavePaintPass, activeWaveBlock, replayApexAfterWave = false;
   const waveUnfoldPicker = byId("romb-wave-unfold-picker");
   const waveOriginalButton = byId("romb-wave-unfold-original");
+  const waveFoldColumnsButton = draftTwo ? byId("romb-wave-fold-columns") : null;
   const waveUnfoldModeButtons = waveUnfoldPicker?.querySelectorAll("[data-wave-unfold-mode]") ?? [];
   const waveUnfoldSections = waveUnfoldPicker ? ["down", "up"].map(direction =>
     waveUnfoldPicker.querySelector(`[data-wave-unfold-settings="${direction}"]`)) : [];
@@ -575,6 +583,7 @@
   const waveLabels = draftTwo ? byId("romb-wave-labels") : null;
   const waveEditor = draftTwo ? byId("romb-wave-field-editor") : null;
   let showWaveUnfold = true, showWaveUnfoldUp = false, showWaveOriginal = true;
+  let waveColumnFolds = 0;
   let waveUnfoldCopies = null;
   let waveUnfoldPlaces = [...waveUnfoldPresets.vertical];
   let waveUnfoldEffects = waveUnfoldPlaces.map(() => ({mirrored:false, turned:false, xor:false}));
@@ -653,6 +662,12 @@
 
   function syncStepArrows() {
     const count = stepCount();
+    if (draftTwo) {
+      const digits = String(stepSize.value.length || 1);
+      if (stepSize.style.getPropertyValue("--romb-step-digits") !== digits) {
+        stepSize.style.setProperty("--romb-step-digits", digits);
+      }
+    }
     stepMinus.disabled = count <= 1;
     stepPlus.disabled = count >= maxStep;
     if (stepSize.getAttribute("aria-valuenow") !== String(count)) stepSize.setAttribute("aria-valuenow", String(count));
@@ -1034,6 +1049,7 @@
     patternPainter = patternMarks = null;
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
     showWaveOriginal = saved.showWaveOriginal !== false;
+    waveColumnFolds = Number.isSafeInteger(saved.waveColumnFolds) && saved.waveColumnFolds >= 0 ? saved.waveColumnFolds : 0;
     waveUnfoldCopies = ["up", "down"].includes(saved.waveUnfoldCopies) ? saved.waveUnfoldCopies : null;
     showWaveUnfoldUp = saved.waveUnfoldUp === true;
     showWaveUnfold = saved.showWaveUnfold === undefined ? !showWaveUnfoldUp : saved.showWaveUnfold !== false;
@@ -1079,6 +1095,7 @@
     samplePhaseFactor = Number.isSafeInteger(saved.samplePhaseFactor) && saved.samplePhaseFactor >= 2 && saved.samplePhaseFactor <= 64
       ? saved.samplePhaseFactor : 0;
     showRhombCopies = saved.showRhombCopies === true;
+    fieldQuarterTurns = draftTwo && [1, 2, 3].includes(saved.fieldQuarterTurns) ? saved.fieldQuarterTurns : 0;
     fieldBackground = saved.fieldBackground === "white" || saved.fieldBackground === "black"
       ? saved.fieldBackground : "default";
     showOverview = saved.showOverview !== false;
@@ -1135,7 +1152,7 @@
       cellContourBits, contourFillBits, contourFillColors, contourFillOnly,
       contourPaletteOpen, contourPalette: contourPalette.map(input => input.value),
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
-      fieldBackground, showVertexFlash, showVertexOutline, showVertexMeetingPoints,
+      ...(draftTwo ? {fieldQuarterTurns} : {}), fieldBackground, showVertexFlash, showVertexOutline, showVertexMeetingPoints,
       showFrameDifference, alternateRowColors, alternateFractalTiers, rowVisibility, hiddenCheckerBits,
       fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
@@ -1147,7 +1164,7 @@
       halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.capture(),
       ...(separateHalfPhases ? {phaseCycleEnabled, phaseOrder:[...phaseOrder], nestedPhaseFactor} : {}),
       ...(bookControls ? {rhombBook:{enabled:bookEnabled, offset:bookOffset, settings:bookControls.capture()}} : {}),
-      ...(draftTwo ? {showWaveUnfold, waveUnfoldUp:showWaveUnfoldUp, showWaveOriginal, waveUnfoldCopies,
+      ...(draftTwo ? {showWaveUnfold, waveUnfoldUp:showWaveUnfoldUp, showWaveOriginal, waveColumnFolds, waveUnfoldCopies,
         waveUnfoldLayout:currentWaveUnfoldLayout(), waveUnfoldPlaces:[...waveUnfoldPlaces],
         extraWaveUnfolds:extraWaveUnfolds.map(item => ({...item})), waveUnfoldOrder:[...waveUnfoldOrder],
         waveUnfoldEffects:waveUnfoldEffects.map(effect => ({...effect}))} : {}),
@@ -2142,6 +2159,14 @@
     plainZoomButton?.setAttribute("aria-pressed", String(zoomMode === "plain"));
     fixedExactZoomButton?.setAttribute("aria-pressed", String(zoomMode === "locked"));
     syncScaleModeCluster();
+    if (turnFieldButton && fieldTurn && fieldBoard.dataset.quarterTurns !== String(fieldQuarterTurns)) {
+      fieldBoard.dataset.quarterTurns = String(fieldQuarterTurns);
+      turnFieldButton.hidden = false;
+      fieldAngleLabel.textContent = fieldQuarterTurns * 90 + "°";
+      turnFieldButton.title = "Повернуть всё поле на 90° по часовой стрелке. Текущий угол " + fieldAngleLabel.textContent + ".";
+      turnFieldButton.setAttribute("aria-label", turnFieldButton.title);
+      turnFieldButton.setAttribute("aria-pressed", String(fieldQuarterTurns !== 0));
+    }
     if (fieldBoard.dataset.fieldBackground !== fieldBackground) fieldBoard.dataset.fieldBackground = fieldBackground;
     for (const button of fieldBackgroundButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.rombBackground === fieldBackground));
@@ -4297,10 +4322,14 @@
       return window.MayatnikRhombBook.fitViewport(field, bookControls.projection,
         Math.max(1, Math.round(rect.width * dpr)), Math.max(1, Math.round(rect.height * dpr))).scale;
     }
-    const across = Math.round(rect.width * dpr) / (bounds.right - bounds.left);
+    const turn = camera === view && fieldTurn?.active;
+    const screen = turn ? fieldTurn.physicalRect() : rect;
+    const across = Math.round((turn ? fieldStage.getBoundingClientRect().width : rect.width) * dpr) /
+      (turn && fieldTurn.odd ? bounds.bottom - bounds.top : bounds.right - bounds.left);
     const page = camera === view && pageField();
     const available = page && !camera.gifCrop.enabled && !isolatedAssembly() && selectedAssembly !== "four" ? across
-      : Math.min(across, Math.round((page ? innerHeight : rect.height) * dpr) / (bounds.bottom - bounds.top));
+      : Math.min(across, Math.round((page ? innerHeight : screen.height) * dpr) /
+        (turn && fieldTurn.odd ? bounds.right - bounds.left : bounds.bottom - bounds.top));
     if (available <= 0) return 1;
     const scale = available >= 1 ? Math.floor(available) : 1 / Math.ceil(1 / available);
     // Fit the adjacent columns together in auto zoom. A selected pixel lock still applies.
@@ -5654,7 +5683,7 @@
     if (fullHeight) {
       const rect = fieldStage.getBoundingClientRect(), ratio = devicePixelRatio || 1;
       const scale = scaleFor(rect, view, bounds);
-      cssHeight = (bounds.bottom - bounds.top) * scale;
+      cssHeight = (fieldTurn?.odd ? bounds.right - bounds.left : bounds.bottom - bounds.top) * scale;
       if (rhombStudy || cornersStudy) {
         const width = Math.max(1, Math.round(rect.width * ratio));
         const phases = window.MayatnikRhombCornerPhases;
@@ -5671,8 +5700,8 @@
       }
       const normalDraftField = draftTwo && mainTab && !wave && !selectedAssembly && !options.cornerPhases &&
         !view.gifCrop.enabled && !rhombCopiesActive();
-      if (normalDraftField && !mobileDraft?.matches && cssHeight > innerHeight) topScrollSpace = Math.round(innerHeight / 2);
-      if (normalDraftField && cssHeight < innerHeight) {
+      if (normalDraftField && !fieldTurn?.active && !mobileDraft?.matches && cssHeight > innerHeight) topScrollSpace = Math.round(innerHeight / 2);
+      if (normalDraftField && !fieldTurn?.active && cssHeight < innerHeight) {
         const centeredTop = (innerHeight - cssHeight) / 2;
         const printed = frameSequenceActive() ? bounds : fullFieldBounds();
         const top = centeredTop + (printed.top - bounds.top) * scale;
@@ -5851,8 +5880,9 @@
   function fieldScreenRect(rect, x, y, w, h, scale, field = fullFieldBounds()) {
     const screenX = column => rect.left + (x + column * scale) * rect.width / w;
     const screenY = row => rect.top + (y + row * scale) * rect.height / h;
-    return {left: screenX(field.left), right: screenX(field.right),
+    const result = {left: screenX(field.left), right: screenX(field.right),
       top: screenY(field.top), bottom: screenY(field.bottom)};
+    return fieldTurn?.active ? fieldTurn.screenRect(result) : result;
   }
 
   function syncOverviewWindow(map, rect, bounds, x, y, w, h, scale, fullHeight) {
@@ -5863,11 +5893,14 @@
     if (overviewPlacement) {
       overviewPlacement.update(fieldScreenRect(rect, x, y, w, h, scale, map.bounds));
     }
+    const clip = fieldTurn?.active ? fieldTurn.visibleLogicalRect() :
+      {left:Math.max(0,rect.left),right:Math.min(rect.right,document.documentElement.clientWidth),
+        top:Math.max(0,rect.top),bottom:Math.min(rect.bottom,innerHeight)};
     const visible = {
-      left: Math.max(bounds.left, (Math.max(0, -rect.left) * w / rect.width - x) / scale),
-      right: Math.min(bounds.right, (Math.min(rect.width, document.documentElement.clientWidth - rect.left) * w / rect.width - x) / scale),
-      top: Math.max(bounds.top, (Math.max(0, -rect.top) * h / rect.height - y) / scale),
-      bottom: Math.min(bounds.bottom, (Math.min(rect.height, innerHeight - rect.top) * h / rect.height - y) / scale)
+      left: Math.max(bounds.left, ((clip.left-rect.left) * w / rect.width - x) / scale),
+      right: Math.min(bounds.right, ((clip.right-rect.left) * w / rect.width - x) / scale),
+      top: Math.max(bounds.top, ((clip.top-rect.top) * h / rect.height - y) / scale),
+      bottom: Math.min(bounds.bottom, ((clip.bottom-rect.top) * h / rect.height - y) / scale)
     };
     overviewWindow.hidden = visible.left >= visible.right || visible.top >= visible.bottom;
     if (overviewWindow.hidden) {
@@ -5912,10 +5945,19 @@
       const {bounds, visible, cssScale} = navigation;
       const minTop = scrollY + fieldBoard.getBoundingClientRect().top;
       const pageTop = minTop + fieldTopScrollSpace;
-      const scrollTop = clamp(scrollY, minTop, pageTop) + (visible.top - bounds.top) * cssScale;
+      const scrollTop = fieldTurn?.active ? scrollY : clamp(scrollY, minTop, pageTop) + (visible.top - bounds.top) * cssScale;
       return {...navigation, x: view.x, y: view.y, minTop, pageTop, scrollTop};
     }
     function pan(start, dx, dy, revealField = false) {
+      if (fieldTurn?.active) {
+        view.x = start.x+dx; view.y = start.y+dy;
+        if (start.fullHeight) {
+          fieldTurn.anchorScroll({x:view.x,y:view.y},start.bounds,start.cssScale,
+            innerHeight/2,fieldTopScrollSpace);
+        }
+        redraw();
+        return;
+      }
       view.x = start.x + dx;
       if (start.fullHeight) {
         if (dy || start.scrolled || revealField) {
@@ -5939,7 +5981,7 @@
       const {map} = start;
       const x = ((event.clientX - rect.left) * map.w / rect.width - map.x) / map.scale;
       const y = ((event.clientY - rect.top) * map.h / rect.height - map.y) / map.scale;
-      const centerY = start.fullHeight
+      const centerY = start.fullHeight && !fieldTurn?.active
         ? start.bounds.top + (start.scrollTop - start.pageTop) / start.cssScale + start.visibleRows / 2 : start.y;
       overviewWindow.focus({preventScroll: true});
       pan(start, x - start.x, y - centerY, true);
@@ -6028,7 +6070,9 @@
     const copies = new Uint32Array(cornerCopyImage.data.buffer);
     copies.fill(0);
     const rectangles = composeCornerPhases(copies, {...geometry, width:copyWidth, height:copyHeight}, marks, words);
-    const frameRect = fieldScreenRect(rect, x, y, width, height, scale);
+    const screenFrameRect = fieldScreenRect(rect, x, y, width, height, scale);
+    // Placement is solved in source coordinates; finish() applies one screen turn.
+    const frameRect = fieldTurn?.active ? fieldTurn.logicalBox(screenFrameRect) : screenFrameRect;
     const stage = fieldStage.getBoundingClientRect();
     const ratio = devicePixelRatio || 1;
     const pair = wholePair ? triangleCornerLayout(width, scale) : null;
@@ -6138,7 +6182,9 @@
     screenHoleFocus = options.colorHoleCounts ? holeColorFocus : null;
     try {
       loupeViewport = null;
+      fieldTurn?.begin();
       paintScene();
+      fieldTurn?.finish();
       loupe?.refresh();
       if (separateHalfPhases) syncHalfPhaseRulerSpace();
     } finally {
@@ -6167,9 +6213,11 @@
         clientY < rect.top || clientY >= rect.bottom) return null;
     const px = (clientX - rect.left) * canvas.width / rect.width;
     const py = (clientY - rect.top) * canvas.height / rect.height;
-    const copy = document.elementFromPoint(clientX, clientY)?.closest(".romb-corner-copy")?.querySelector("canvas");
+    const screen = fieldTurn?.screenPoint({x:clientX,y:clientY}) ?? {x:clientX,y:clientY};
+    const copy = document.elementFromPoint(screen.x, screen.y)?.closest(".romb-corner-copy")?.querySelector("canvas");
     if (copy && fieldStage.contains(copy)) {
-      const box = copy.getBoundingClientRect();
+      const raw = copy.getBoundingClientRect();
+      const box = fieldTurn?.active ? fieldTurn.logicalBox(raw) : raw;
       if (box.width && box.height && clientX >= box.left && clientX < box.right && clientY >= box.top && clientY < box.bottom) {
         const inverted = copy.classList.contains("romb-corner-inverted");
         const col = Math.floor((clientX - box.left) * copy.width / box.width), row = Math.floor((clientY - box.top) * copy.height / box.height);
@@ -7054,9 +7102,9 @@
     panel.hidden = !selected;
     if (!selected) return;
     const caption = typeof selectedWaveUnfold.key === "number"
-      ? `Копия ${selectedWaveUnfold.key}` : selected.direction === "up" ? "Верхняя развёртка" : "Нижняя развёртка";
+      ? `Копия ${selectedWaveUnfold.key}` : selected.direction === "up" ? "Верхнее впрямление" : "Нижнее впрямление";
     const label = panel.querySelector("output");
-    const text = waveSwapPending ? "Выберите вторую развёртку" : caption;
+    const text = waveSwapPending ? "Выберите второе впрямление" : caption;
     if (label.textContent !== text) label.textContent = text;
     panel.querySelector("[data-wave-field-directions]").hidden = typeof selectedWaveUnfold.key !== "number";
     for (const button of panel.querySelectorAll("[data-wave-field-direction]")) {
@@ -7078,6 +7126,7 @@
 
   function syncWaveUnfoldButtons() {
     waveOriginalButton?.setAttribute("aria-pressed", String(showWaveOriginal));
+    syncWaveFoldColumnsButton();
     for (const button of waveUnfoldModeButtons) {
       const direction = button.dataset.waveUnfoldMode;
       const visible = waveUnfoldCopies ? waveUnfoldCopies === direction : direction === "up" ? showWaveUnfoldUp : showWaveUnfold;
@@ -7089,6 +7138,88 @@
         button.setAttribute("aria-pressed", String(waveUnfoldEffects[index][button.dataset.waveUnfoldEffect]));
       }
     });
+  }
+
+  // Cut one pair of world columns around the common axis after all blocks
+  // and copies have been placed. Code retains its complete source fields.
+  function foldWaveLayout(layout) {
+    const {bounds, items} = layout, width = bounds.right - bounds.left;
+    const pairs = draftTwo ? Math.min(waveColumnFolds, Math.floor(width / 2)) : 0;
+    if (!pairs) return layout;
+    const half = Math.floor(width / 2), flank = half - pairs, axis = width % 2;
+    const strips = [];
+    if (flank) strips.push({source:0, left:0, width:flank});
+    if (axis) strips.push({source:half, left:flank, width:1});
+    if (flank) strips.push({source:width - flank, left:flank + axis, width:flank});
+    const foldedBounds = {...bounds, left:bounds.left + pairs, right:bounds.right - pairs};
+    // Fully removed even-width constructions still have a valid empty canvas.
+    const canvasWidth = Math.max(1, width - pairs * 2);
+    const foldedItems = items.map(item => {
+      const parts = item.parts.map(part => {
+        const partLeft = item.left - item.bounds.left + part.left, retained = [];
+        for (const strip of strips) {
+          const from = Math.max(partLeft, bounds.left + strip.source);
+          const to = Math.min(partLeft + part.width, bounds.left + strip.source + strip.width);
+          if (from >= to) continue;
+          retained.push({source:from - partLeft,
+            left:strip.left + from - bounds.left - strip.source, width:to - from});
+        }
+        const left = retained[0]?.left ?? 0;
+        const partWidth = retained.length ? retained.at(-1).left + retained.at(-1).width - left : 0;
+        return {...part, left, width:partWidth,
+          bounds:{...part.bounds, right:part.bounds.left + partWidth},
+          foldColumns:{bounds:part.bounds, width:part.width, pairs,
+            strips:retained.map(strip => ({...strip, left:strip.left - left}))}};
+      });
+      return {...item, left:foldedBounds.left, width:canvasWidth, parts,
+        bounds:{...item.bounds, left:0, right:canvasWidth}};
+    });
+    return {items:foldedItems, bounds:{...foldedBounds, right:foldedBounds.left + canvasWidth},
+      foldColumns:{width, pairs}};
+  }
+
+  function wavePartStrips(part) {
+    return part.foldColumns?.strips ?? [{source:0, left:0, width:part.width}];
+  }
+
+  function foldedWaveColumn(part, column) {
+    if (!part?.foldColumns) return column;
+    const {bounds, strips} = part.foldColumns;
+    const offset = column - bounds.left;
+    for (const strip of strips) {
+      if (offset >= strip.source && offset < strip.source + strip.width)
+        return part.bounds.left + strip.left + offset - strip.source;
+    }
+    // A hidden hit has no visible cell; center the fold seam without changing it.
+    return part.bounds.left + part.width / 2;
+  }
+
+  function unfoldedWaveColumn(part, column) {
+    if (!part?.foldColumns) return column;
+    const {bounds, strips} = part.foldColumns;
+    const offset = column - part.bounds.left;
+    if (!strips.length) return bounds.left + part.foldColumns.width / 2;
+    const strip = strips.find(item => offset < item.left + item.width) ?? strips.at(-1);
+    return bounds.left + strip.source + offset - strip.left;
+  }
+
+  function waveColumnFoldLimit(layout) {
+    if (!fieldWave?.values) return 0;
+    layout ??= waveFieldLayout();
+    return Math.floor((layout.foldColumns?.width ?? layout.bounds.right - layout.bounds.left) / 2);
+  }
+
+  function syncWaveFoldColumnsButton(layout) {
+    if (!waveFoldColumnsButton) return;
+    const limit = waveColumnFoldLimit(layout), restore = waveColumnFolds > 0 && waveColumnFolds >= limit;
+    const label = restore ? "Вернуть столбцы" : "Свёртка";
+    const caption = waveFoldColumnsButton.querySelector(".gz-nm");
+    if (caption && caption.textContent !== label) caption.textContent = label;
+    waveFoldColumnsButton.setAttribute("aria-label", label);
+    waveFoldColumnsButton.disabled = !fieldWave?.values || (!limit && !waveColumnFolds);
+    const action = restore ? "Вернуть все скрытые столбцы: симметричные пары исчерпаны."
+      : "Убрать два симметричных центральных вертикальных столбца на общей оси всего построения Аниматрицы; все блоки и копии сдвигаются вместе. Осевой столбец нечётной ширины сохраняется.";
+    waveFoldColumnsButton.title = `${action} Свёрток: ${formatter.format(waveColumnFolds)}. Shift + нажатие — вернуть все столбцы.`;
   }
 
   function waveBlockParts(block, full, pass) {
@@ -7220,7 +7351,8 @@
   function waveSourcePlacement(item) {
     const source = item.parts?.find(part => part.kind === 'source');
     return source ? {bounds:source.bounds, left:item.left - item.bounds.left + source.left,
-      top:item.top - item.bounds.top + source.top, width:source.width, height:source.height} : null;
+      top:item.top - item.bounds.top + source.top, width:source.width, height:source.height,
+      part:source, foldColumns:source.foldColumns} : null;
   }
 
   function waveTopRows(block, pass) {
@@ -7316,65 +7448,70 @@
       renderRhombs = sourceRhombs();
       const marks = livePatternMarks();
       for (const part of parts) {
+        if (!part.width || !part.height) continue;
+        const nativeBounds = part.foldColumns?.bounds ?? part.bounds;
         const top = Math.max(0, Math.ceil(y + part.top * scale - .5));
         const bottom = Math.min(height, Math.ceil(y + (part.top + part.height) * scale - .5));
         if (bottom <= top) continue;
         const partX = x + part.left * scale;
-        const left = part.clipSideways ? Math.max(0, Math.ceil(partX - .5)) : 0;
-        const right = part.clipSideways ? Math.min(stride, Math.ceil(partX + part.width * scale - .5)) : stride;
-        if (right <= left) continue;
-        const width = right - left, h = bottom - top;
-        const outputRows = output.subarray(top * stride, bottom * stride);
-        const clipped = width !== stride;
-        let pixels = outputRows;
-        if (clipped) {
-          // Painters that clear whole rows must stay within the center column.
-          if (!scratch || scratch.length < width * h) {
-            scratch = new Uint32Array(width * h);
-            if (screenTop !== undefined) wavePartScratch = scratch;
+        for (const strip of wavePartStrips(part)) {
+          const clip = part.clipSideways || !!part.foldColumns;
+          const left = clip ? Math.max(0, Math.ceil(partX + strip.left * scale - .5)) : 0;
+          const right = clip ? Math.min(stride, Math.ceil(partX + (strip.left + strip.width) * scale - .5)) : stride;
+          if (right <= left) continue;
+          const width = right - left, h = bottom - top;
+          const outputRows = output.subarray(top * stride, bottom * stride);
+          const clipped = width !== stride;
+          let pixels = outputRows;
+          if (clipped) {
+            // Painters that clear whole rows must stay within the center column.
+            if (!scratch || scratch.length < width * h) {
+              scratch = new Uint32Array(width * h);
+              if (screenTop !== undefined) wavePartScratch = scratch;
+            }
+            pixels = scratch.subarray(0, width * h);
+            pixels.fill(0);
           }
-          pixels = scratch.subarray(0, width * h);
-          pixels.fill(0);
-        }
-        const gx = partX - part.bounds.left * scale - left;
-        const gy = y + (part.top - part.bounds.top) * scale - top;
-        const local = {width, height:h, x:gx, y:gy, scale, bounds:part.bounds};
-        if (part.kind === 'unfold') paintWaveUnfold(block, pass, local, marks, pixels, digits, part);
-        else if (part.kind === 'copies') paintRhombCopies(local, marks, pixels);
-        else if (part.kind === 'coin') paintCoinBits(pixels, width, h, gx, gy, scale, part.bounds);
-        else if (part.kind === 'side' || part.kind === 'sides') {
-          const paint = prepareAssemblyPaint(marks), raster = {pixels, width, height:h, digits};
-          if (part.kind === 'side') {
-            const source = sideAssemblySources()[part.sourceIndex];
-            paintSideAssemblyPixels(raster, part.side, scale, gx + (depth - 1) * scale, gy, paint, source);
-          } else paintSideAssemblyGrid(raster, gx, gy, scale, paint);
-        } else if (part.kind === 'center' || part.kind === 'four') {
-          if (!frame) continue;
-          const target = waveCompositionCanvas ??= document.createElement('canvas');
-          if (target.width !== width) target.width = width;
-          if (target.height !== h) target.height = h;
-          if (part.kind === 'four') paintFourPendulums(target, local, ratio, part.separated);
-          else paintIsolatedAssembly(target, 'center', local, ratio, marks);
-          const bytes = target.getContext('2d').getImageData(0, 0, width, h).data;
-          pixels.set(new Uint32Array(bytes.buffer, bytes.byteOffset, pixels.length));
-        } else {
-          const raster = fieldRaster(gx, gy, scale, part.bounds);
-          paintFieldColors(raster, scale, width, h, marks, pixels, samples);
-          paintScopedStrobe(raster, gx, gy, scale, width, h, marks, pixels);
-          if (!nativeCells && !(showContourFill && contourFillOnly) && (showBitDigits || showBitCenters) && scale >= digitMinScale) {
-            paintFieldBitMarks(raster, scale, {width, height:h, focusMask:holeFocusMasks.get(pixels),
-              data:new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.byteLength)});
-          }
-          if (!nativeCells && options.cornerPhases && !selectedAssembly) {
-            const boxes = composeCornerPhases(pixels, local, marks);
-            if (loupeViewport && screenTop !== undefined) {
-              loupeViewport.phaseBoxes ??= [];
-              for (const box of boxes) if (box.width && box.height) loupeViewport.phaseBoxes.push({...box, x:left + box.x, y:screenTop + top + box.y});
+          const gx = partX + (strip.left - strip.source - nativeBounds.left) * scale - left;
+          const gy = y + (part.top - nativeBounds.top) * scale - top;
+          const local = {width, height:h, x:gx, y:gy, scale, bounds:nativeBounds};
+          if (part.kind === 'unfold') paintWaveUnfold(block, pass, local, marks, pixels, digits, part);
+          else if (part.kind === 'copies') paintRhombCopies(local, marks, pixels);
+          else if (part.kind === 'coin') paintCoinBits(pixels, width, h, gx, gy, scale, nativeBounds);
+          else if (part.kind === 'side' || part.kind === 'sides') {
+            const paint = prepareAssemblyPaint(marks), raster = {pixels, width, height:h, digits};
+            if (part.kind === 'side') {
+              const source = sideAssemblySources()[part.sourceIndex];
+              paintSideAssemblyPixels(raster, part.side, scale, gx + (depth - 1) * scale, gy, paint, source);
+            } else paintSideAssemblyGrid(raster, gx, gy, scale, paint);
+          } else if (part.kind === 'center' || part.kind === 'four') {
+            if (!frame) continue;
+            const target = waveCompositionCanvas ??= document.createElement('canvas');
+            if (target.width !== width) target.width = width;
+            if (target.height !== h) target.height = h;
+            if (part.kind === 'four') paintFourPendulums(target, local, ratio, part.separated);
+            else paintIsolatedAssembly(target, 'center', local, ratio, marks);
+            const bytes = target.getContext('2d').getImageData(0, 0, width, h).data;
+            pixels.set(new Uint32Array(bytes.buffer, bytes.byteOffset, pixels.length));
+          } else {
+            const raster = fieldRaster(gx, gy, scale, nativeBounds);
+            paintFieldColors(raster, scale, width, h, marks, pixels, samples);
+            paintScopedStrobe(raster, gx, gy, scale, width, h, marks, pixels);
+            if (!nativeCells && !(showContourFill && contourFillOnly) && (showBitDigits || showBitCenters) && scale >= digitMinScale) {
+              paintFieldBitMarks(raster, scale, {width, height:h, focusMask:holeFocusMasks.get(pixels),
+                data:new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.byteLength)});
+            }
+            if (!nativeCells && options.cornerPhases && !selectedAssembly) {
+              const boxes = composeCornerPhases(pixels, local, marks);
+              if (loupeViewport && screenTop !== undefined) {
+                loupeViewport.phaseBoxes ??= [];
+                for (const box of boxes) if (box.width && box.height) loupeViewport.phaseBoxes.push({...box, x:left + box.x, y:screenTop + top + box.y});
+              }
             }
           }
-        }
-        if (clipped) for (let row = 0; row < h; row++) {
-          outputRows.set(pixels.subarray(row * width, (row + 1) * width), row * stride + left);
+          if (clipped) for (let row = 0; row < h; row++) {
+            outputRows.set(pixels.subarray(row * width, (row + 1) * width), row * stride + left);
+          }
         }
       }
     });
@@ -7394,10 +7531,10 @@
     if (single) {
       const item = items[0];
       item.left = item.bounds.left; item.top = item.bounds.top;
-      return {items, bounds:item.bounds};
+      return foldWaveLayout({items, bounds:item.bounds});
     }
     for (const item of items) item.left = Math.floor((widest - item.width) / 2);
-    return {items, bounds:{left:0, top:0, right:widest, bottom:Math.max(1, bottom - 8)}};
+    return foldWaveLayout({items, bounds:{left:0, top:0, right:widest, bottom:Math.max(1, bottom - 8)}});
   }
 
   function withWaveBlock(block, pass, action) {
@@ -7480,7 +7617,7 @@
         const previous = freeHalfPhases, savedX = view.x, savedY = view.y;
         try {
           const placement = waveSourcePlacement(item) ?? item;
-          view.x += placement.bounds.left - placement.left; view.y += placement.bounds.top - placement.top;
+          view.x = unfoldedWaveColumn(placement.part, view.x + placement.bounds.left - placement.left); view.y += placement.bounds.top - placement.top;
           freeHalfPhases = card.free;
           withWaveBlock(block, fieldWave.pass, () => paintHalfPhases(ratio, livePatternMarks()));
         } finally { freeHalfPhases = previous; view.x = savedX; view.y = savedY; }
@@ -7507,7 +7644,7 @@
       const savedX = view.x, savedY = view.y;
       try {
         const placement = waveSourcePlacement(item) ?? item;
-        view.x += placement.bounds.left - placement.left; view.y += placement.bounds.top - placement.top;
+        view.x = unfoldedWaveColumn(placement.part, view.x + placement.bounds.left - placement.left); view.y += placement.bounds.top - placement.top;
         withWaveBlock(block, fieldWave.pass, () => paintHalfPhases(ratio, livePatternMarks()));
       } finally { view.x = savedX; view.y = savedY; }
       phaseTiles.forEach((source, at) => {
@@ -7566,7 +7703,9 @@
   }
 
   function paintWaveField(raster, scale, width, height, ratio) {
-    const {items} = waveFieldLayout();
+    const layout = waveFieldLayout();
+    syncWaveFoldColumnsButton(layout);
+    const {items} = layout;
     if (loupeViewport) loupeViewport.waveItems = items;
     words.fill(0);
     for (const item of items) {
@@ -7589,7 +7728,7 @@
       const savedX = view.x, savedY = view.y;
       try {
         const placement = waveSourcePlacement(item) ?? item;
-        view.x += placement.bounds.left - placement.left;
+        view.x = unfoldedWaveColumn(placement.part, view.x + placement.bounds.left - placement.left);
         view.y += placement.bounds.top - placement.top;
         withWaveBlock(block, fieldWave.pass, () => {
           paintHalfPhases(ratio, livePatternMarks());
@@ -7618,7 +7757,7 @@
     const visible = !view.gifCrop.enabled && rect.bottom > 0 && rect.top < innerHeight;
     waveUnfoldViewport = visible ? {items, camera} : null;
     const item = items[selectedWaveUnfold?.block], part = item?.parts.find(piece => piece.unfoldKey === selectedWaveUnfold?.key);
-    waveEditor.hidden = !visible || !part;
+    waveEditor.hidden = !visible || !part?.width;
     if (waveEditor.hidden) return;
     const box = waveUnfoldScreenBox(item, part, camera);
     if (revealWaveUnfold) {
@@ -7643,8 +7782,10 @@
     waveLabels.style.inset = `${rect.top - stage.top}px auto auto ${rect.left - stage.left}px`;
     waveLabels.style.width = rect.width + "px";
     waveLabels.style.height = rect.height + "px";
-    const minX = Math.max(0, -rect.left), maxX = Math.min(rect.width, innerWidth - rect.left);
-    const minY = Math.max(0, -rect.top), maxY = Math.min(rect.height, innerHeight - rect.top);
+    const clip = fieldTurn?.active ? fieldTurn.visibleLogicalRect() :
+      {left:Math.max(0,rect.left),right:Math.min(innerWidth,rect.right),top:Math.max(0,rect.top),bottom:Math.min(innerHeight,rect.bottom)};
+    const minX = clip.left-rect.left, maxX = clip.right-rect.left;
+    const minY = clip.top-rect.top, maxY = clip.bottom-rect.top;
     const showSizes = fieldFramesVisible();
     const showUnfoldLabels = waveUnfoldPicker?.open && !waveUnfoldPicker.closest("[hidden]");
     let count = 0;
@@ -7652,18 +7793,19 @@
       const {block, parts, bounds} = item;
       let sizes;
       for (const part of parts) {
-        if (part.kind !== "source" && !(part.kind === "unfold" && showUnfoldLabels)) continue;
+        if (!part.width || (part.kind !== "source" && !(part.kind === "unfold" && showUnfoldLabels))) continue;
         const left = (x + (item.left - bounds.left + part.left) * scale) * sx;
         const top = (y + (item.top - bounds.top + part.top) * scale) * sy;
         const right = left + part.width * scale * sx, bottom = top + part.height * scale * sy;
         if (right <= minX || left >= maxX || bottom <= minY || top >= maxY) continue;
 
-        const name = part.kind === "source" ? "Оригинал" : part.upward ? "Развёртка вверх" : "Развёртка вниз";
+        const name = part.kind === "source" ? "Оригинал" : part.upward ? "Впрямление вверх" : "Впрямление вниз";
         let text = name;
         if (showSizes) {
           sizes ??= wavePartBitSizes(block, fieldWave.pass);
           const rows = part.kind === "source" ? sizes.sourceHeight : sizes.unfoldHeight;
-          text += ` · ${formatter.format(sizes.width)} × ${formatter.format(rows)}`;
+          const columns = part.foldColumns ? part.width : sizes.width;
+          text += ` · ${formatter.format(columns)} × ${formatter.format(rows)}`;
         }
         let label = waveLabels.children[count++];
         if (!label) label = waveLabels.appendChild(document.createElement("span"));
@@ -7784,6 +7926,7 @@
     if (shared && Number.isFinite(shared.scrollTop)) {
       window.scrollTo({top: shared.scrollTop + fieldTopScrollSpace + mobileFieldOffset(), behavior: "instant"});
     }
+    fieldTurn?.begin();
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const bookCamera = bookEnabled && cycling;
@@ -7799,7 +7942,9 @@
     const viewHeight = bounds.bottom - bounds.top;
     const scale = compare ? 1 : selectedScale;
     const cssScale = scale / ratio;
-    if (!fixedVideoFormat()) {
+    if (!fixedVideoFormat() && fieldTurn?.active) {
+      fieldTurn.positionCamera(view,bounds,cssScale,fullHeight,fieldTopScrollSpace,boundCenter);
+    } else if (!fixedVideoFormat()) {
       view.x = bounds.left + boundCenter(view.x - bounds.left, viewWidth, rect.width / cssScale);
       if (bookCamera) {
         // This viewport has its own centred origin, independent of page scrolling.
@@ -7871,13 +8016,18 @@
         const top = y + placement.top * scale, bottom = top + placement.height * scale;
         if (bottom < 0 || top > h) continue;
         withWaveBlock(item.block, fieldWave.pass, () => {
-          const local = fieldRaster(x + (placement.left - placement.bounds.left) * scale,
-            y + (placement.top - placement.bounds.top) * scale, scale, placement.bounds);
-          context.save();
-          context.beginPath(); context.rect(x + placement.left * scale, top, placement.width * scale, placement.height * scale); context.clip();
-          if (showBitGrid) paintBitCenterGrid(context, local, scale);
-          if (options.searchAxes) { livePatternMarks(); paintFieldGuides(context, local.x, local.y, scale, ratio, styles, patternPainter, false); }
-          context.restore();
+          const nativeBounds = placement.foldColumns?.bounds ?? placement.bounds;
+          for (const strip of wavePartStrips(placement.part)) {
+            const local = fieldRaster(x + (placement.left + strip.left - strip.source - nativeBounds.left) * scale,
+              y + (placement.top - nativeBounds.top) * scale, scale, nativeBounds);
+            context.save();
+            context.beginPath();
+            context.rect(x + (placement.left + strip.left) * scale, top, strip.width * scale, placement.height * scale);
+            context.clip();
+            if (showBitGrid) paintBitCenterGrid(context, local, scale);
+            if (options.searchAxes) { livePatternMarks(); paintFieldGuides(context, local.x, local.y, scale, ratio, styles, patternPainter, false); }
+            context.restore();
+          }
         });
       }
       const camera = {x, y, scale, width:w, height:h};
@@ -8009,6 +8159,12 @@
     if ((!hubScene && !mainTab) || hubTriangleFeed) return;
     const anchor = byId("romb-hub-brand-anchor");
     if (!anchor) return;
+    if (fieldTurn?.active) {
+      const screen = fieldTurn.physicalRect();
+      anchor.style.left = Math.max(24,Math.min(document.documentElement.clientWidth-24,screen.left+screen.width/2))+"px";
+      updateCenterScrollBand();
+      return;
+    }
     const four = selectedAssembly === "four";
     const axis = four ? (raster.bounds.left + raster.bounds.right) / 2 : field.W / 2 - fieldColumns().origin;
     // Fixed 36px play diamond, 1px above the viewport bottom. Intersect the
@@ -8516,6 +8672,7 @@
     }
     vertexFlashView = {...camera, pixelRatio:camera.width / rect.width};
     vertexOverlay.style.top = (rect.top - fieldStage.getBoundingClientRect().top) + "px";
+    vertexOverlay.style.width = fieldTurn?.active ? rect.width+"px" : "";
     vertexOverlay.style.height = rect.height + "px";
     if (vertexOverlay.width !== camera.width) vertexOverlay.width = camera.width;
     if (vertexOverlay.height !== camera.height) vertexOverlay.height = camera.height;
@@ -8740,7 +8897,7 @@
       const {block, parts, bounds} = item;
       withWaveBlock(block, fieldWave.pass, () => {
         for (const [partIndex, part] of parts.entries()) {
-          if (!["source", "copies", "side", "sides"].includes(part.kind)) continue;
+          if (!part.width || !["source", "copies", "side", "sides"].includes(part.kind)) continue;
           const left = camera.x + (item.left - bounds.left + part.left) * camera.scale;
           const top = camera.y + (item.top - bounds.top + part.top) * camera.scale;
           const width = part.width * camera.scale, height = part.height * camera.scale;
@@ -8788,17 +8945,21 @@
           }
           const time = state.pause?.time ?? now;
           state.flashes = state.flashes.filter(flash => time - flash.time < 1300);
-          state.camera = {...camera, pixelRatio:ratio,
-            x:left - part.bounds.left * camera.scale, y:top - part.bounds.top * camera.scale};
+          const nativeBounds = part.foldColumns?.bounds ?? part.bounds;
           state.placed = placed;
-          paintVertexFlashState(time, layer, state);
-          if (!layer.hidden) {
-            target.save();
-            target.beginPath();
-            target.rect(left, top, width, height);
-            target.clip();
-            target.drawImage(layer, 0, 0);
-            target.restore();
+          for (const strip of wavePartStrips(part)) {
+            state.camera = {...camera, pixelRatio:ratio,
+              x:left + (strip.left - strip.source - nativeBounds.left) * camera.scale,
+              y:top - nativeBounds.top * camera.scale};
+            paintVertexFlashState(time, layer, state);
+            if (!layer.hidden) {
+              target.save();
+              target.beginPath();
+              target.rect(left + strip.left * camera.scale, top, strip.width * camera.scale, height);
+              target.clip();
+              target.drawImage(layer, 0, 0);
+              target.restore();
+            }
           }
           fading ||= !!state.flashes.length && !state.pause;
         }
@@ -11762,7 +11923,7 @@
           const variant = ring ? {...scene, animatrix:{...scene.animatrix, wrapRows}} : scene;
           const url = new URL(sceneUrl(variant));
           url.searchParams.set("compare-pane", ring ? "ring" : "1");
-          url.searchParams.set("v", "454");
+          url.searchParams.set("v", "455");
           return url.href;
         });
       } catch (error) {
@@ -13458,7 +13619,10 @@
     fieldAxis.toggleAttribute("hidden", !screenField);
     if (!screenField) return;
     const dock = play.getBoundingClientRect();
-    const top = Math.max(0, rect.top), bottom = Math.min(rect.bottom, innerHeight, dock.width ? dock.top : innerHeight);
+    const clip = fieldTurn?.active ? fieldTurn.visibleLogicalRect(dock.width ? dock.top : innerHeight) :
+      {left:0,right:document.documentElement.clientWidth,top:0,bottom:Math.min(innerHeight,dock.width ? dock.top : innerHeight)};
+    if (fieldTurn?.active) screenField = fieldTurn.logicalBox(screenField);
+    const top = Math.max(clip.top, rect.top), bottom = Math.min(rect.bottom, clip.bottom);
     if (bottom <= top) { fieldAxis.setAttribute("hidden", ""); return; }
     const [column, row] = fieldMeasureCenter(bounds);
     let verticalColumn = column;
@@ -13472,13 +13636,15 @@
     const edgeTop = clamp(screenField.top, top, bottom), edgeBottom = clamp(screenField.bottom, top, bottom);
     const segment = (from, to) => from < to ? `M${at(from)} ${from}L${at(to)} ${to}` : "";
     const horizon = rect.top + (y + (options.square ? (row - column) * Math.SQRT1_2 : row) * scale) * rect.height / height;
-    const left = Math.max(0, rect.left), right = Math.min(rect.right, document.documentElement.clientWidth);
+    const left = Math.max(clip.left, rect.left), right = Math.min(rect.right, clip.right);
     const edgeLeft = clamp(screenField.left, left, right), edgeRight = clamp(screenField.right, left, right);
     const horizontal = (from, to) => horizon >= top && horizon <= bottom && from < to
       ? `M${from} ${horizon}H${to}` : "";
     const paths = [segment(top, edgeTop) + segment(edgeBottom, bottom), segment(edgeTop, edgeBottom),
       horizontal(left, edgeLeft) + horizontal(edgeRight, right), horizontal(edgeLeft, edgeRight)];
     paths.forEach((path, index) => {
+      if (fieldTurn?.active) fieldAxisPaths[index].setAttribute("transform",fieldTurn.screenMatrix());
+      else fieldAxisPaths[index].removeAttribute("transform");
       if (fieldAxisPaths[index].getAttribute("d") !== path) fieldAxisPaths[index].setAttribute("d", path);
     });
   }
@@ -13726,6 +13892,7 @@
         return {tangent:[x, y], normal:[-y, x], textAngle, textOffset:-10};
       })
     ];
+    if (fieldTurn?.active) for (const axis of axes) axis.textAngle = ((axis.textAngle+270)%180)-90;
     const dot = ([x, y], [u, v]) => x * u + y * v;
     const extents = axes.map(({normal}) => {
       const outer = corners.map(point => dot(point, normal));
@@ -13928,8 +14095,10 @@
     const project = ([col, row]) => {
       const x = options.square ? (col + row) * Math.SQRT1_2 : col;
       const y = options.square ? (row - col) * Math.SQRT1_2 : row;
-      return [rect.left + (camera.x + x * camera.scale) * rect.width / camera.width,
-        rect.top + (camera.y + y * camera.scale) * rect.height / camera.height];
+      const p = {x:rect.left+(camera.x+x*camera.scale)*rect.width/camera.width,
+        y:rect.top+(camera.y+y*camera.scale)*rect.height/camera.height};
+      const screen = fieldTurn?.screenPoint(p) ?? p;
+      return [screen.x,screen.y];
     };
     const format = formatVertexMeasure;
     const describe = (a, b) => format(Math.abs(a[0] - b[0])) + " · " + format(Math.abs(a[1] - b[1]));
@@ -14015,7 +14184,7 @@
     } else if (fieldDimensions) {
       planned.push(...fieldDimensions);
     }
-    paintDimensionRulers(planned, corners, viewport, options.square ? -45 : 0);
+    paintDimensionRulers(planned, corners, viewport, (options.square ? -45 : 0)+(fieldTurn?.turns ?? 0)*90);
     highlightMeasureLine();
   }
 
@@ -14030,8 +14199,9 @@
 
   function positionFieldActions(rect, field, dimensions) {
     const dock = field && play.parentElement.getBoundingClientRect();
-    const left = Math.max(0, rect.left), right = Math.min(document.documentElement.clientWidth, rect.right);
-    const top = Math.max(0, rect.top), bottom = Math.min(rect.bottom, innerHeight, dock?.height ? dock.top : innerHeight);
+    const physical = fieldTurn?.active ? fieldTurn.physicalRect() : rect;
+    const left = Math.max(0, physical.left), right = Math.min(document.documentElement.clientWidth, physical.right);
+    const top = Math.max(0, physical.top), bottom = Math.min(physical.bottom, innerHeight, dock?.height ? dock.top : innerHeight);
     if (!field || right <= left || bottom <= top) {
       draftZoomBounds = null;
       fieldActions.hidden = true;
@@ -14063,14 +14233,17 @@
       hideFieldDimensions();
       return;
     }
-    const corners = dimensionCorners(field);
+    const corners = fieldTurn?.active ? dimensionCorners(fieldTurn.logicalBox(field)).map(([x,y])=>{
+      const p = fieldTurn.screenPoint({x,y}); return [p.x,p.y];
+    }) : dimensionCorners(field);
     fieldDimensions = [
       {group:fieldWidthRuler, axis:0, preferred:1, anchors:[corners[3], corners[2]],
         label:formatter.format(Math.round(dimensions.right - dimensions.left)), description:"Ширина поля"},
       {group:fieldHeightRuler, axis:1, preferred:-1, anchors:[corners[0], corners[3]],
         label:formatter.format(Math.round(dimensions.bottom - dimensions.top)), description:"Высота поля"}
     ];
-    paintDimensionRulers(fieldDimensions, corners, {left:left + 4, right:right - 4, top:top + 4, bottom:bottom - 4});
+    paintDimensionRulers(fieldDimensions, corners, {left:left + 4, right:right - 4, top:top + 4, bottom:bottom - 4},
+      (fieldTurn?.turns ?? 0)*90);
     if (vertexMeasures.hasAttribute("hidden")) highlightMeasureLine();
   }
 
@@ -14083,7 +14256,7 @@
       if (fieldStage.dataset.scrollSide === "center") delete fieldStage.dataset.scrollSide;
       return null;
     }
-    const source = canvas.getBoundingClientRect();
+    const source = fieldTurn?.physicalRect() ?? canvas.getBoundingClientRect();
     const button = play.getBoundingClientRect();
     const center = button.width ? (button.left + button.right) / 2 : innerWidth / 2;
     const stop = button.width ? button.top : Math.min(source.bottom, innerHeight);
@@ -14113,7 +14286,8 @@
   }
 
   function paintScrollSide(event) {
-    let side = event.pointerType === "touch" ? "" : scrollSideAt(event.clientX, event.clientY);
+    const point = fieldTurn?.physicalPoint(event) ?? {x:event.clientX,y:event.clientY};
+    let side = event.pointerType === "touch" ? "" : scrollSideAt(point.x, point.y);
     if (side !== "center" && liveCornerRhombs()) side = "";
     if (fieldStage.dataset.scrollSide !== side) fieldStage.dataset.scrollSide = side;
   }
@@ -14134,18 +14308,30 @@
       if (!rect.width || !rect.height) return;
       const box = bounds();
       const old = scaleFor(rect, camera, box);
-      const visibleTop = Math.max(0, rect.top), visibleBottom = Math.min(innerHeight, rect.bottom);
+      const anchorRect = element === canvas && fieldTurn?.active ? fieldTurn.physicalRect() : rect;
+      const visibleTop = Math.max(0,anchorRect.top), visibleBottom = Math.min(innerHeight,anchorRect.bottom);
       const anchorWaveCenter = element === canvas && !!fieldWave?.values && !anchorPointer && visibleBottom > visibleTop;
-      if (anchorWaveCenter) py = (visibleTop + visibleBottom) / 2 - rect.top - rect.height / 2;
+      if (anchorWaveCenter && fieldTurn?.active) {
+        const source = fieldTurn.logicalPoint({x:anchorRect.left+anchorRect.width/2,y:(visibleTop+visibleBottom)/2});
+        px = source.x-rect.left-rect.width/2; py = source.y-rect.top-rect.height/2;
+      } else if (anchorWaveCenter) py = (visibleTop+visibleBottom)/2-rect.top-rect.height/2;
+      const sourcePoint = {x:camera.x+px/old,y:camera.y+py/old};
+      const anchorScreen = fieldTurn?.active && element === canvas
+        ? fieldTurn.screenPoint({x:rect.left+rect.width/2+px,y:rect.top+rect.height/2+py}) : null;
       const pointerRow = camera.y + py / old;
       camera.scale = limitPixelScale(physicalScale, camera);
       const shift = 1 / old - 1 / scaleFor(rect, camera, box);
       camera.x += px * shift;
       camera.y += py * shift;
       if ((anchorPointer || anchorWaveCenter) && mainView && !liveFixedStudy() && layoutFieldHeight(box) !== null) {
-        const projectedY = fieldBoard.getBoundingClientRect().top + fieldTopScrollSpace +
-          (pointerRow - box.top) * scaleFor(rect, camera, box);
-        window.scrollBy(0, projectedY - (rect.top + rect.height / 2 + py));
+        if (anchorScreen) {
+          fieldTurn.begin();
+          fieldTurn.anchorScroll(sourcePoint,box,scaleFor(rect,camera,box),anchorScreen.y,fieldTopScrollSpace);
+        } else {
+          const projectedY = fieldBoard.getBoundingClientRect().top + fieldTopScrollSpace +
+            (pointerRow - box.top) * scaleFor(rect, camera, box);
+          window.scrollBy(0, projectedY - (rect.top + rect.height / 2 + py));
+        }
       }
       redraw();
     }
@@ -14181,8 +14367,9 @@
       const phaseArea = event.currentTarget === comparison;
       const action = event.currentTarget.dataset.rombFieldAction;
       const waveOverview = event.currentTarget === overviewMap && !!fieldWave?.values;
+      const screen = fieldTurn?.physicalPoint(event) ?? {x:event.clientX,y:event.clientY};
       const side = element === canvas && !phaseArea && !action && !waveOverview
-        ? scrollSideAt(event.clientX, event.currentTarget === canvas ? event.clientY : undefined) : "";
+        ? scrollSideAt(screen.x, event.currentTarget === canvas ? screen.y : undefined) : "";
       if (side === "center") {
         wheelDistance = 0;
         fieldStage.dataset.scrollSide = "center";
@@ -14192,7 +14379,11 @@
           return;
         }
         event.preventDefault();
-        camera.y += delta / scaleFor(rect, camera, bounds());
+        const scale = scaleFor(rect,camera,bounds());
+        if (element === canvas && fieldTurn?.active) {
+          const direction = fieldTurn.vector(0,delta,true);
+          camera.x += direction.x/scale; camera.y += direction.y/scale;
+        } else camera.y += delta/scale;
         redraw();
         return;
       }
@@ -14209,7 +14400,10 @@
       const factor = wheelDistance < 0 ? 2 : wheelDistance > 0 ? 0.5 : 1;
       wheelDistance = 0;
       if (phaseArea || waveOverview) zoomBy(factor);
-      else zoomBy(factor, event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2, true);
+      else {
+        const source = element === canvas && fieldTurn?.active ? fieldTurn.logicalPoint(screen) : {x:event.clientX,y:event.clientY};
+        zoomBy(factor,source.x-rect.left-rect.width/2,source.y-rect.top-rect.height/2,true);
+      }
     }
     element.addEventListener("wheel", wheelZoom, {passive: false});
     if (element === canvas) {
@@ -14306,9 +14500,14 @@
         return;
       }
       const scale = scaleFor(element.getBoundingClientRect(), camera, bounds());
-      camera.x -= (event.clientX - drag.x) / scale;
-      if (mainView && fieldBoard.classList.contains("romb-full-height")) window.scrollBy(0, drag.y - event.clientY);
-      else camera.y -= (event.clientY - drag.y) / scale;
+      if (element === canvas && fieldTurn?.active) {
+        fieldTurn.pan(camera,event.clientX-drag.x,event.clientY-drag.y,scale,
+          mainView && fieldBoard.classList.contains("romb-full-height"));
+      } else {
+        camera.x -= (event.clientX - drag.x) / scale;
+        if (mainView && fieldBoard.classList.contains("romb-full-height")) window.scrollBy(0, drag.y - event.clientY);
+        else camera.y -= (event.clientY - drag.y) / scale;
+      }
       drag.x = event.clientX;
       drag.y = event.clientY;
       redraw();
@@ -14509,8 +14708,9 @@
     // Track the lines without taking canvas and playback clicks away from the field.
     fieldStage.addEventListener("pointermove", event => {
       const textRuler = event.target.closest(".romb-dimension-layer text")?.parentElement;
+      const screen = fieldTurn?.physicalPoint(event) ?? {x:event.clientX,y:event.clientY};
       measurePointer = event.pointerType !== "touch" && (textRuler || event.target.closest("#romb-field, .romb-field-action"))
-        ? [event.clientX, event.clientY, textRuler] : null;
+        ? [screen.x, screen.y, textRuler] : null;
       highlightMeasureLine();
     }, {passive:true});
     for (const type of ["pointerleave", "pointercancel"]) {
@@ -14625,9 +14825,15 @@
       const rect = canvas.getBoundingClientRect();
       const bounds = projectedBounds();
       const scale = scaleFor(rect, view, bounds);
-      if (!rect.height || (bounds.bottom - bounds.top) * scale <= rect.height) return;
+      const span = fieldTurn?.odd ? bounds.right-bounds.left : bounds.bottom-bounds.top;
+      const visibleHeight = fieldTurn?.active ? fieldTurn.physicalRect().height : rect.height;
+      if (!visibleHeight || span*scale <= visibleHeight) return;
       event.preventDefault();
-      view.y += (event.key === "ArrowUp" ? -40 : 40) / scale;
+      const delta = event.key === "ArrowUp" ? -40 : 40;
+      if (fieldTurn?.active) {
+        const direction = fieldTurn.vector(0,delta,true);
+        view.x += direction.x/scale; view.y += direction.y/scale;
+      } else view.y += delta/scale;
       redraw();
     }
   });
@@ -14791,6 +14997,12 @@
       save();
     });
   }
+  turnFieldButton?.addEventListener("click", () => {
+    fieldQuarterTurns = (fieldQuarterTurns + 1) % 4;
+    syncEdgeButtons();
+    save();
+    redraw();
+  });
   overviewButton?.addEventListener("click", () => {
     showOverview = !showOverview;
     save();
@@ -15820,7 +16032,8 @@
         scrollToHalfPhases = true;
         redraw(); return;
       }
-      view.x = placement.left - placement.bounds.left + (options.square ? (c + r) * Math.SQRT1_2 : c);
+      const projectedColumn = options.square ? (c + r) * Math.SQRT1_2 : c;
+      view.x = placement.left - placement.bounds.left + foldedWaveColumn(placement.part, projectedColumn);
       view.y = placement.top - placement.bounds.top + (options.square ? (r - c) * Math.SQRT1_2 : r);
       view.scale = limitPixelScale(Math.max(view.scale || 0, 4), view);
       const bounds = projectedBounds();
@@ -16649,7 +16862,19 @@
     brandLeft.id = "romb-hub-brand-left";
     brandAnchor.id = "romb-hub-brand-anchor";
     brandRight.id = "romb-hub-brand-right";
-    brandRight.append(brandDomain, stepSize.closest(".romb-step-count"), footerSpeed, loopMenu, byId("romb-reset"), frameLabel);
+    const stepCounter = stepSize.closest(".romb-step-count");
+    if (draftTwo) {
+      stepCounter.classList.add("romb-diamond-count");
+      const diamond = document.createElement("label");
+      diamond.htmlFor = stepSize.id;
+      diamond.title = stepSize.title;
+      stepCounter.prepend(diamond);
+      stepMinus.textContent = "−";
+      stepPlus.textContent = "+";
+      stepMinus.title = stepMinus.getAttribute("aria-label");
+      stepPlus.title = stepPlus.getAttribute("aria-label");
+    }
+    brandRight.append(brandDomain, stepCounter, footerSpeed, loopMenu, byId("romb-reset"), frameLabel);
     if (mainTab) brandLeft.append(mountStrobeShortcuts());
     brandLeft.append(frameControl, brandName);
     brandAnchor.append(brandLeft, playCell, brandRight);
@@ -17140,6 +17365,15 @@
       const title = byId("romb-draft-name-template").content.firstElementChild.cloneNode(true);
       document.title = document.title.replace(/v[\d.]+$/, "v" + title.querySelector("small").textContent);
       title.querySelector("button").addEventListener("click", () => location.reload());
+      const hubLink = title.querySelector(".romb-draft-hub");
+      hubLink.addEventListener("click", event => {
+        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const hubWindow = window.open("about:blank", "_blank", "popup");
+        if (!hubWindow) return;
+        hubWindow.opener = null;
+        hubWindow.location.replace(hubLink.href);
+        event.preventDefault();
+      });
       overlay.append(title, byId("romb-controls"));
       if (mobileDraft) {
         const fieldJump = document.createElement("button");
@@ -17214,6 +17448,13 @@
         waveUnfoldPicker.querySelector(".romb-route-options"), {fieldTarget:fieldStage});
       waveUnfoldPicker.addEventListener("toggle", redraw);
     }
+    waveFoldColumnsButton?.addEventListener("click", event => {
+      const limit = waveColumnFoldLimit();
+      if (event.shiftKey || (waveColumnFolds > 0 && waveColumnFolds >= limit)) waveColumnFolds = 0;
+      else if (waveColumnFolds < limit) waveColumnFolds++;
+      else return;
+      updateWaveUnfold();
+    });
     waveOriginalButton?.addEventListener("click", () => {
       showWaveOriginal = !showWaveOriginal;
       updateWaveUnfold();
@@ -17559,6 +17800,7 @@
   if (hubFour && window.parent === window) togglePlay();
   const observer = new ResizeObserver(redraw);
   observer.observe(canvas);
+  if (fieldTurn) observer.observe(fieldStage);
   if (!hubFour && !hubScene && !variantPane && coinSquareButton) observer.observe(combinedCanvas);
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
 })();

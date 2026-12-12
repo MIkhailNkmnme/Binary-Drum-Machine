@@ -1,0 +1,31 @@
+/* Only the source viewport changes orientation. Native page scrolling and
+   the fixed transport retain their normal screen coordinates. */
+.romb-draft-two #rhomb-pendulum #romb-board[data-field-turn] .romb-turn-viewport {
+  position:relative;
+  z-index:1;
+  width:100%;
+  height:clamp(200px,62vh,760px);
+  min-width:0;
+  overflow:clip;
+}
+.romb-draft-two #rhomb-pendulum:not(.romb-zen) #romb-board.romb-full-height[data-field-turn] .romb-turn-viewport {
+  position:sticky;
+  top:0;
+  height:min(var(--field-height),max(100vh,1200px));
+  min-height:min(var(--romb-field-min-height,100dvh),max(100vh,1200px));
+}
+.romb-draft-two #rhomb-pendulum.romb-zen #romb-board[data-field-turn] .romb-turn-viewport { height:100%; }
+.romb-ring-comparison-pane #rhomb-pendulum #romb-board[data-field-turn] .romb-turn-viewport { height:100dvh; }
+.romb-draft-two #rhomb-pendulum #romb-board[data-field-turn] .romb-turn-viewport > #romb-field {
+  position:absolute!important;
+  inset:0 auto auto 0!important;
+  margin:0!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-width:none!important;
+  max-height:none!important;
+  width:var(--turn-source-width)!important;
+  height:var(--turn-source-height)!important;
+  transform-origin:0 0!important;
+  transform:var(--turn-matrix)!important;
+}
