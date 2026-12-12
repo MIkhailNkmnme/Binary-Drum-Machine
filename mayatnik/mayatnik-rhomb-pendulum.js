@@ -18067,6 +18067,14 @@
         actualMarker.hidden = target === null || target === actual;
         actualFrame.hidden = actualMarker.hidden;
         if (!playBounds) return;
+        if (draftTwo) {
+          // Both positions already include the half-thumb inset and share the anchor origin.
+          frameControl.style.setProperty("--frame-gap-width", (actualMarker.hidden ? 0 : Math.abs(x-actualX)) + "px");
+          if (!actualMarker.hidden) {
+            frameControl.style.setProperty("--frame-gap-left", Math.min(x,actualX) - playBounds.trackLeft + "px");
+            frameControl.style.setProperty("--frame-gap-direction", actualX < x ? "90deg" : "270deg");
+          }
+        }
         const height = frameMarkerHeight(x);
         const markerTop = playBounds.bottom - height, y = markerTop + height / 2;
         marker.style.left = x - 1 + "px";
@@ -18118,7 +18126,7 @@
         frameControl.style.top = top - anchor.top + "px";
         frameControl.style.width = Math.max(name.right, domain.right) - start + "px";
         frameControl.style.height = Math.max(name.bottom, domain.bottom, playRect.bottom) - top + "px";
-        playBounds = {left:playRect.left-anchor.left, right:playRect.right-anchor.left,
+        playBounds = {trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
           bottom:playRect.bottom-anchor.top, height:playRect.height, labelHeight:targetFrame.offsetHeight, trackTop:top-anchor.top,
           trackCenter:(top+Math.max(name.bottom, domain.bottom, playRect.bottom))/2-anchor.top};
         frameControl.style.setProperty("--brand-track-height", playRect.height + "px");
