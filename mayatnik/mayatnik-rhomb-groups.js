@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  /* Group layout v0.094: new Hub groups start collapsed. */
+  /* Group layout v0.097. */
 
   const layoutVersion = 3;
   const canReorder = group => group.parentElement.matches(".romb-controls, .romb-hub-groups");
@@ -225,7 +225,7 @@
         const span = Math.ceil(height);
         group.style.gridColumn = String(column + 1);
         group.style.gridRow = `${bottoms[column]} / span ${span}`;
-        bottoms[column] += span + 2;
+        bottoms[column] += span + gap;
       }
       if (!moveToTab) grid.dispatchEvent(new Event("romb-tab-layout"));
     }

@@ -1,4 +1,4 @@
-/* Ромбовая Аниматрица v0.014 */
+/* Ромбовая Аниматрица v0.015 */
 (() => {
   "use strict";
 
@@ -126,6 +126,7 @@
     const wrapButton = get('wrap-rows');
     const passButton = get('play-passes');
     const status = get('status'), sourceControls = get('source-controls');
+    const [statusPosition, statusDetail, statusProgress] = status.children;
     const countInput = get('count'), rows = get('sources');
     const empty = new Int8Array(0);
     let blocks = [], positions = [], mode = 'mixed', apexSeed = 'source', pass = 0, controlSource = null;
@@ -137,6 +138,7 @@
     let rowDraft = null, rewindToRow = false;
     let queuedRequest = null;
     let exportLocked = false;
+    let busySince = null;
     const readySnapshots = new Set();
     const passHistory = new Map();
     const memoryLimit = 192 * 1024 * 1024;
@@ -251,13 +253,24 @@
         passButton.setAttribute('aria-pressed', String(controlSource === null));
       }
       const at = transportFrame(), target = transportTarget();
-      const position = target !== null && target !== at ? `${at} → ${target}` : String(at);
-      const counter = rowDraft ? `Проход ${pass + 1} · строка ${rowDraft.row}/${rowDraft.count}` :
-        controlSource === null ? `Проход ${position}` : `Маятник ${controlSource + 1} · кадр ${position}\nПроход ${pass}`;
+      const now = performance.now();
+      busySince = busy ? busySince ?? now : null;
+      const showProgress = busy && (!running || now - busySince >= 160);
+      const position = showProgress && target !== null && target !== at ? `${at} → ${target}` : String(at);
+      const counter = rowDraft ? `Проход ${pass + 1}` :
+        controlSource === null ? `Проход ${position}` : `Маятник ${controlSource + 1} · кадр ${position}`;
+      const detail = rowDraft ? `Строка ${rowDraft.row}/${rowDraft.count}` : controlSource === null ? '' : `Проход ${pass}`;
       const rewind = controlSource === null && operation && target < pass && operation.pass < target;
       const progress = rewind ? `Пересчёт ${operation.pass} → ${target}` : 'Расчёт…';
-      const message = error || counter + (busy ? '\n' + progress : '');
-      if (status.textContent !== message) status.textContent = message;
+      const progressText = !error && showProgress ? progress : '';
+      status.toggleAttribute('data-error', !!error);
+      for (const [line, text] of [[statusPosition, error || counter], [statusDetail, error ? '' : detail || progressText],
+        [statusProgress, detail ? progressText : '']]) {
+        if (line.textContent !== text) {
+          line.textContent = text;
+          line.title = text;
+        }
+      }
       if (active) host.transportLabel(controlSource === null ? 'Проход Аниматрицы' : `Кадр Маятника блока ${controlSource + 1}`);
     }
     function preparingRows() { return rowDraft !== null && rowDraft.row < rowDraft.target; }

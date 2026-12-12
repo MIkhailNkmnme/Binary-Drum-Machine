@@ -1,4 +1,4 @@
-/* Ромбовый Маятник v0.291 */
+/* Ромбовый Маятник v0.292 */
 (() => {
   "use strict";
 
@@ -10300,15 +10300,19 @@
     if (canPopover) list.popover = "manual";
     popupPickers.push(picker);
     function position() {
+      const avoidRail = draftTwo && mainTab && summary.closest(".romb-draft-controls, .romb-zen-grid");
+      const edge = avoidRail ? Math.min(48, Math.floor(innerWidth / 5)) : 4;
+      list.style.maxWidth = avoidRail ? `${innerWidth - 2 * edge}px` : "";
       const anchor = summary.getBoundingClientRect();
       const column = (anchorPanel ?? summary.closest(".romb-group-panel"))?.getBoundingClientRect();
       if (column) {
         const width = list.getBoundingClientRect().width;
         const right = column.right + 2, left = column.left - width - 2;
-        if (right + width <= innerWidth - 4 || left >= 4) {
+        const fits = x => x >= edge && x + width <= innerWidth - edge;
+        if (fits(right) || fits(left)) {
           const top = clamp(anchor.top, 4, Math.max(4, innerHeight - list.scrollHeight - 4));
           list.style.top = top + "px";
-          list.style.left = (right + width <= innerWidth - 4 ? right : left) + "px";
+          list.style.left = (fits(right) ? right : left) + "px";
           list.style.maxHeight = Math.max(0, innerHeight - top - 4) + "px";
           return;
         }
@@ -10326,7 +10330,7 @@
         list.style.maxHeight = Math.max(0, innerHeight - top - 4) + "px";
         list.style.top = top + "px";
       }
-      list.style.left = clamp(anchor.left, 4, Math.max(4, innerWidth - width - 4)) + "px";
+      list.style.left = clamp(anchor.left, edge, Math.max(edge, innerWidth - width - edge)) + "px";
     }
     picker.addEventListener("toggle", () => {
       if (!picker.open) {
@@ -14126,7 +14130,6 @@
       railTop = clamp(railTop, 32, Math.max(32, innerHeight - rail.offsetHeight - 32));
       rail.style.top = railTop + "px";
       rail.style.transform = "none";
-      if (statisticsEdge) rail.style.setProperty("--romb-view-panel-room", railTop + rail.offsetHeight - 8 + "px");
       positionStatisticsPanel();
     };
     keepRailPosition();
@@ -16077,21 +16080,14 @@
     if (libraryShareButton) mountLibraryShortcuts(library.parentElement);
 
     const presets = draftTwo ? byId("romb-side-presets") : null;
-    if (presets) {
-      byId("romb-presets-side-panel").append(byId("romb-video-presets"));
-      const trigger = presets.querySelector(":scope > summary");
-      trigger.setAttribute("aria-haspopup", "dialog");
-      trigger.setAttribute("aria-controls", "romb-presets-gallery");
-      trigger.addEventListener("click", event => {
-        event.preventDefault();
-        presetGallery?.open(trigger);
-      });
+    if (presets && presetGallery) {
+      byId("romb-video-presets")?.remove();
+      presets.hidden = false;
+      presets.addEventListener("click", () => presetGallery.open(presets));
     }
     const menuKey = draftTwo ? "romb-draft-two-side-menu" : "romb-side-menu";
     const modeKey = draftTwo ? "romb-draft-two-library-video-mode" : "romb-library-video-mode";
-    const allMenus = [...sideControls.querySelectorAll("details.romb-side-menu")];
-    if (presets) byId("romb-view-group").append(presets);
-    const menus = allMenus.filter(menu => menu.id !== "romb-side-presets");
+    const menus = [...sideControls.querySelectorAll("details.romb-side-menu")];
     if (draftTwo) {
       const pinKey = "romb-draft-two-pinned-side-menus";
       let savedPins = [];

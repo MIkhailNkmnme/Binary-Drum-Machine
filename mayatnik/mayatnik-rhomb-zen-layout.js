@@ -6,10 +6,12 @@
     const number = name => parseFloat(style.getPropertyValue(name)) || 0;
     const left = rect.left + number("padding-left");
     const top = rect.top + number("padding-top");
+    const gap = parseFloat(style.getPropertyValue("--romb-placement-gap") || "2");
+    const cellWidth = number("--gz-w");
     return {left, top, originLeft: rect.left, originTop: rect.top,
       width: Math.max(0, rect.right - number("padding-right") - left),
       height: Math.max(0, rect.bottom - number("padding-bottom") - top),
-      column: number("--gz-w") + 2, row: number("--gz-h") + 2};
+      cellWidth, column: cellWidth + gap, row: number("--gz-h") + gap};
   }
 
   function gridCell(col, row, box, rect) {
@@ -208,7 +210,7 @@
     }
 
     function position(element, col, row, box, rect = itemRect(element)) {
-      const size = groupsOnly ? {width:box.column - 2, height:rect.height} : rect;
+      const size = groupsOnly ? {width:box.cellWidth, height:rect.height} : rect;
       let cells = gridCell(col, row, box, size);
       if (reservesTitle && cells[0] === 0 && cells[1] === 0) {
         const nextColumn = gridCell(1, 0, box, size);
