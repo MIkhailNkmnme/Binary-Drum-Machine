@@ -1,0 +1,42 @@
+{
+  "youtube": {
+    "url": "https://youtu.be/cD2bwmtVDvM",
+    "sha256": "0a77e5a67430cf84d94cc99f89bd0cbb1a7a0326cfe7700879502a4cd2ab85b8",
+    "channel": "Mikhail Nikname",
+    "channelId": "UClRqXH-ow5WtTR8WXqZwE6w",
+    "title": "Ромбовый Маятник · СтороныЧерёд | 4096 кадров",
+    "privacy": "public",
+    "uploadStatus": "processed",
+    "processingStatus": "succeeded",
+    "duration": "PT13M40S",
+    "sourceStreams": [],
+    "oEmbed": 200,
+    "matchesTitle": true,
+    "matchesChannel": true
+  },
+  "github": {
+    "assets": [
+      {
+        "browser_download_url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-sides-19-4096-5fps-2026-12-13/results.json",
+        "digest": "sha256:ac67a5c9d67f79751a8f94498530a4211d0ad8c049e38f00f2e17d7b36421bf9",
+        "name": "results.json",
+        "size": 5719
+      },
+      {
+        "browser_download_url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-sides-19-4096-5fps-2026-12-13/side-constructor-4096-5fps.mov",
+        "digest": "sha256:8c326f3b96e46b0df364a4056e4f01361e456010aaf1bdc90622307425797b1b",
+        "name": "side-constructor-4096-5fps.mov",
+        "size": 1193613275
+      },
+      {
+        "browser_download_url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-sides-19-4096-5fps-2026-12-13/side-constructor-4096-5fps.mp4",
+        "digest": "sha256:0a77e5a67430cf84d94cc99f89bd0cbb1a7a0326cfe7700879502a4cd2ab85b8",
+        "name": "side-constructor-4096-5fps.mp4",
+        "size": 2066095259
+      }
+    ],
+    "draft": false,
+    "html_url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-sides-19-4096-5fps-2026-12-13"
+  },
+  "preset": "https://1001100.online/mayatnik/romb-2.html?v=543"
+}
