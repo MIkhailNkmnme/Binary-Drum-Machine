@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.534</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.535</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -70,18 +70,19 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=019"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=026"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=027"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
   <script defer src="mayatnik-rhomb-gif-order.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-phase-preview.js?v=006"></script>
+  <script defer src="mayatnik-rhomb-phase-preview.js?v=007"></script>
+  <script defer src="mayatnik-rhomb-phase-table.js?v=001"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-view-turn.css?v=001">
   <script defer src="mayatnik-rhomb-view-turn.js?v=002"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=7">
   <script defer src="mayatnik-rhomb-builder.js?v=14"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=534"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=535"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1495,8 +1496,9 @@
     #romb-gif-phase-order .romb-gif-order-actions { justify-self:center; }
     #romb-gif-phase-order :is([data-gif-order-status], [data-gif-order-feedback]) { overflow-wrap:anywhere; text-align:center; }
     #romb-gif-phase-order [data-gif-order-feedback]:empty { display:none; }
-    .romb-phase-views:not([hidden]) { display:grid; gap:2px; width:var(--gz-w); }
-    .romb-phase-views > button.gz-hx { width:100%; justify-content:center; }
+    #romb-phase-preview-controls[hidden], [data-romb-phase-menu] [hidden] { display:none!important; }
+    [data-romb-phase-menu] [data-phase-gif-status] { display:block; text-align:center; overflow-wrap:anywhere; font-size:11px; }
+    [data-romb-phase-menu] [data-phase-gif-status]:empty { display:none; }
     #romb-phase-panel .gz-hx {
       --c:#70d6dc; width:var(--gz-w,120px); height:var(--gz-h,24px); justify-content:center;
       background:var(--line); color:var(--text); font:12px/1.15 "OpenGost Type B",system-ui,sans-serif;
@@ -1511,19 +1513,19 @@
     #romb-phase-panel details[open] > summary.gz-hx::before { inset:2px; }
     #romb-phase-panel .gz-hx:disabled { opacity:.45; cursor:default; }
     #romb-phase-panel .gz-hx[hidden], #romb-phase-panel [data-phase-gif-range][hidden] { display:none!important; }
-    #romb-phase-panel .romb-phase-input { cursor:text; gap:3px; }
-    #romb-phase-panel .romb-phase-input input {
+    :is(#romb-phase-panel,[data-romb-phase-menu]) .romb-phase-input { cursor:text; gap:3px; }
+    :is(#romb-phase-panel,[data-romb-phase-menu]) .romb-phase-input input {
       box-sizing:border-box; flex:1; min-width:0; width:0; height:100%; padding:0; border:0; outline:none;
       appearance:textfield; color:inherit; background:transparent; font:inherit; font-variant-numeric:tabular-nums;
       text-align:center; user-select:text;
     }
-    #romb-phase-panel .romb-phase-input input::-webkit-inner-spin-button,
-    #romb-phase-panel .romb-phase-input input::-webkit-outer-spin-button { appearance:none; margin:0; }
-    #romb-phase-preview-controls .romb-phase-preview-actions, #romb-phase-panel [data-phase-gif-range] {
+    :is(#romb-phase-panel,[data-romb-phase-menu]) .romb-phase-input input::-webkit-inner-spin-button,
+    :is(#romb-phase-panel,[data-romb-phase-menu]) .romb-phase-input input::-webkit-outer-spin-button { appearance:none; margin:0; }
+    #romb-phase-preview-controls .romb-phase-preview-actions, :is(#romb-phase-panel,[data-romb-phase-menu]) [data-phase-gif-range] {
       display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:2px; max-width:100%; min-width:0;
     }
-    #romb-phase-panel [data-phase-gif-range] { margin:0; border:0; padding:0; }
-    #romb-phase-panel [data-phase-gif-range] legend { margin-inline:auto; padding:2px 0; }
+    :is(#romb-phase-panel,[data-romb-phase-menu]) [data-phase-gif-range] { margin:0; border:0; padding:0; }
+    :is(#romb-phase-panel,[data-romb-phase-menu]) [data-phase-gif-range] legend { margin-inline:auto; padding:2px 0; }
     #romb-phase-panel .romb-phase-preview-speed > summary { justify-content:space-between; }
     #romb-phase-panel .romb-phase-preview-speed .romb-route-options { gap:2px; }
     #romb-phase-previews [data-phase-gif-status]:empty { display:none; }
@@ -2050,14 +2052,31 @@
     .romb-side-command-grid {
       justify-self:center; width:90px; max-width:100%; margin:0 auto;
     }
-    .romb-draft-two .romb-side-command-grid button.romb-view-mode {
+    .romb-draft-two .romb-side-command-grid :is(button,summary,a).romb-view-mode {
       --romb-mode-size:44px; --romb-view-face:#101a24ed; margin:0;
       clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); color:#d4efff; font:19px/1 system-ui;
     }
-    .romb-draft-two .romb-side-command-grid button.romb-view-mode.small { font-size:11px; }
-    .romb-draft-two .romb-side-command-grid button.romb-view-mode:enabled:is(:hover,:focus-visible,[aria-pressed="true"]) {
+    .romb-draft-two .romb-side-command-grid :is(button,summary,a).romb-view-mode.small { font-size:11px; }
+    .romb-draft-two .romb-side-command-grid :is(button,summary,a).romb-view-mode:not(:disabled):is(:hover,:focus-visible,[aria-pressed="true"]) {
       color:#70d6dc; --romb-view-face:#101a24ed;
     }
+    [data-romb-phase-menu] .romb-side-command-grid > details { width:44px; height:44px; pointer-events:none; }
+    [data-romb-phase-menu] .romb-side-command-grid > details > * { pointer-events:auto; }
+    [data-romb-phase-menu] .romb-side-command-grid > details:nth-child(2) { grid-area:3/1/5/3; }
+    [data-romb-phase-menu] .romb-side-command-grid > :is(details,a):nth-child(4) { grid-area:4/2/6/4; }
+    [data-romb-phase-menu] :is(summary,a).romb-view-mode {
+      display:flex; justify-content:center; align-items:center; list-style:none; text-decoration:none;
+    }
+    .romb-draft-two [data-romb-phase-menu] .romb-phase-preview-speed .romb-view-mode { font-size:13px; }
+    [data-romb-phase-menu] .romb-phase-preview-speed .romb-route-options { grid-template-columns:repeat(4,44px); }
+    [data-romb-phase-menu] :is(details[open] > summary, [aria-expanded="true"]) .romb-view-inner { visibility:visible; }
+    [data-romb-phase-menu] [data-phase-gif-range] { font-size:12px; text-align:center; }
+    [data-romb-phase-menu] [data-phase-gif-range] .romb-phase-input { width:calc(50% - 1px); padding-inline:6px; gap:0; }
+    [data-romb-phase-menu] .romb-phase-input { width:var(--gz-w,120px); }
+    [data-romb-phase-menu] .romb-phase-input input { min-width:0; }
+    [data-romb-phase-menu] .romb-route-options { pointer-events:auto; }
+    #romb-gif-phase-order [data-phase-gif-editor] { padding:0; }
+    #romb-gif-phase-order form { margin:0; border:0; }
     .romb-side-command-grid .romb-view-mode:focus-visible svg { stroke-dasharray:4 2; }
     .romb-side-command-grid .romb-view-mode:disabled { opacity:.35; cursor:default; }
     #romb-free-sides .phase-desk {
@@ -3698,7 +3717,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=363">Инструкция</a>
+      <a href="romb-instruction.html?v=364">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3714,7 +3733,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.534</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.535</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -5358,6 +5377,9 @@
             <button type="button" class="gz-hx" id="romb-phase-shallower" aria-controls="romb-phase-list romb-phase-previews"
               title="Вернуться на предыдущий уровень вложенности"><span class="gz-nm">Выше</span></button>
             <button type="button" class="gz-hx" id="romb-phase-recolor" aria-pressed="true" aria-controls="romb-phase-list romb-free-phases romb-phase-previews" aria-label="Рассчитать раскраску каждой фазы отдельно" title="Заново рассчитать раскраску по битам каждой фазы. Выключите, чтобы взять цвета исходного поля"><span class="gz-nm">По фазам</span></button>
+            <label class="gz-hx romb-phase-input" id="romb-phase-table-limit" hidden title="Таблица всех фаз до кадра N включительно">
+              <span class="gz-nm">N</span><input type="number" min="0" step="1" value="64" required aria-label="Последний кадр таблицы фаз">
+            </label>
             <output id="romb-phase-depth-label" aria-live="polite"></output>
           </div>
           <div id="romb-phase-previews" role="group" aria-label="Анимации выбранного уровня вложенности" hidden>

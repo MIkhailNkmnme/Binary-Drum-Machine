@@ -289,16 +289,15 @@
   }
 
 
-  function diamond(parent, symbol, title, action) {
-    const button = document.createElement("button");
+  function diamond(parent, symbol, title, action, button = document.createElement("button")) {
     button.className = "romb-view-mode phase-diamond" + (symbol.length > 2 ? " small" : "");
-    button.type = "button";
+    if (button.tagName === "BUTTON") button.type = "button";
     button.title = title;
     button.setAttribute("aria-label", title);
     button.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg>';
     button.append(symbol);
     if (action) button.addEventListener("click", action);
-    parent.append(button);
+    if (button.parentElement !== parent) parent.append(button);
     return button;
   }
 
@@ -585,7 +584,10 @@
     }
     const orientation = [0,0,0,0];
     const orientationMarks = [null, ["↔","отражён слева направо"], ["↕","отражён сверху вниз"], ["↻","повёрнут на 180°"]];
-    if (!sides && menu) group("Вид фаз","layout","☷",options.layout);
+    if (!sides && menu) {
+      group("Вид фаз","layout","☷",options.layout);
+      options.mountGroups?.(group, diamond);
+    }
     const layers = !sides && group("Фаза","rhomb","◇");
     const flip = group("Фигура","shape","↕"), layout = group("Раскладка","arrangement","⊞");
     const motionGroup = sides && group("Сдвиги","side-motion","↔");

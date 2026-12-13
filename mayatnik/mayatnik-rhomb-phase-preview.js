@@ -436,6 +436,8 @@
     }
 
     return {update, clear, destroy,
+      get tableScene() { return scene; },
+      get originalSize() { return originalSize; },
       captureOrder:() => editor.capture(),
       restoreOrder(data) { editor.restore(data); refreshOrders(); },
       togglePlayback() { if (playing) stop(); else play(); },
