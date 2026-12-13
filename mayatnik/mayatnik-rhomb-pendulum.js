@@ -6882,7 +6882,8 @@
       requestAnimationFrame(() => {
         if (!multiplePhaseView()) return;
         if (!tile) {
-          (free ? freePhasePanel : comparison).scrollIntoView({block: "start", inline: "nearest"});
+          const start = free ? freePhasePanel : fieldBoard.hasAttribute("data-phase-list") ? phasePanel : comparison;
+          start.scrollIntoView({block:"start", inline:"nearest", behavior:"instant"});
           return;
         }
         const x = Math.floor((column - left) / factor) + 0.5;
@@ -6895,7 +6896,8 @@
         tile.figure.scrollIntoView({block: "nearest", inline: "nearest"});
         const panel = phasePanel.getBoundingClientRect(), rect = tile.canvas.getBoundingClientRect();
         phasePanel.scrollLeft += rect.left + x * cellSize / ratio - (panel.left + panel.width / 2);
-        window.scrollBy(0, rect.top + y * cellSize / ratio - innerHeight / 2);
+        const scroller = zen && fieldBoard.hasAttribute("data-phase-list") ? comparison : window;
+        scroller.scrollBy(0, rect.top + y * cellSize / ratio - innerHeight / 2);
       });
     }
   }
@@ -9588,8 +9590,16 @@
       }
       const free = halfPhases && halfPhaseLayout === "free";
       const phaseField = halfPhases && !wave && !frameSequenceActive();
+      const phaseListView = phaseField && !free;
+      // Start inside the scroll range, leaving room above row one. A search hit,
+      // shared position or GIF order request has its own destination.
+      if (phaseListView && !fieldBoard.hasAttribute("data-phase-list") &&
+          !scrollToHalfPhases && !revealGifOrder && !Number.isFinite(shared?.scrollTop)) {
+        halfPhaseFocus = null;
+        scrollToHalfPhases = true;
+      }
+      fieldBoard.toggleAttribute("data-phase-list",phaseListView);
       fieldBoard.toggleAttribute("data-phase-field",phaseField);
-      fieldBoard.toggleAttribute("data-phase-constructor",phaseField && free);
       for (const group of phaseMenuGroups) {
         const visible=group.dataset.rombPhaseMenu==="layout" ? halfPhases
           : group.dataset.rombPhaseMenu==="blend" ? free : phaseField && free;
@@ -17069,6 +17079,8 @@
       const focused = document.activeElement;
       const wasActive = mode !== 0;
       const active = next !== 0;
+      const phaseOffset = active && !wasActive && fieldBoard.hasAttribute("data-phase-list")
+        ? Math.max(0,-comparison.getBoundingClientRect().top) : null;
       layout?.cancel();
       normalLayout?.cancel();
       normalGrid?.toggleAttribute("hidden", active);
@@ -17087,6 +17099,7 @@
       keepRailPosition();
       grid.hidden = next !== 1;
       if (active && !wasActive) {
+        if (phaseOffset !== null) comparison.scrollTop = phaseOffset;
         previousView = {x: view.x, y: view.y, scale: view.scale};
         previousFocus = focused;
         placements.forEach(({element, holder}) => holder.append(element));
@@ -17486,6 +17499,42 @@
     plainZoomButton.title = "Уменьшить основное поле. Ромб над пуском переключает фазы выборки";
     plainZoomButton.setAttribute("aria-label", plainZoomButton.title);
     comparison.setAttribute("aria-label", "Поле фаз");
+    // Touch and wheel use native scrolling. For a mouse, wait for a drag
+    // before taking capture so a click still selects a manual phase.
+    let phasePan = null;
+    comparison.addEventListener("pointerdown", event => {
+      if (!fieldBoard.hasAttribute("data-phase-list") || event.pointerType !== "mouse" ||
+          event.button !== 0 || !event.isPrimary ||
+          event.target.closest("input, select, textarea, label, a, summary, button:not(.romb-phase-choice), [contenteditable=true]")) return;
+      const scroller = zen ? comparison : document.scrollingElement;
+      phasePan = {id:event.pointerId, x:event.clientX, y:event.clientY, scroller,
+        top:scroller.scrollTop, left:phasePanel.scrollLeft, active:false};
+    });
+    function finishPhasePan(event) {
+      if (!phasePan || (event.pointerId != null && event.pointerId !== phasePan.id)) return;
+      const {id}=phasePan;
+      phasePan=null;
+      comparison.removeAttribute("data-phase-panning");
+      if (comparison.hasPointerCapture(id)) comparison.releasePointerCapture(id);
+    }
+    window.addEventListener("pointermove", event => {
+      if (event.pointerId !== phasePan?.id) return;
+      if (!(event.buttons & 1) || !fieldBoard.hasAttribute("data-phase-list")) {
+        finishPhasePan(event);
+        return;
+      }
+      const dx=event.clientX-phasePan.x, dy=event.clientY-phasePan.y;
+      if (!phasePan.active) {
+        if (Math.hypot(dx,dy)<5) return;
+        comparison.setPointerCapture(event.pointerId);
+        comparison.setAttribute("data-phase-panning","");
+        phasePan.active=true;
+      }
+      phasePan.scroller.scrollTop=phasePan.top-dy;
+      phasePanel.scrollLeft=phasePan.left-dx;
+    });
+    for (const type of ["pointerup","pointercancel","blur"]) window.addEventListener(type,finishPhasePan);
+    comparison.addEventListener("lostpointercapture",finishPhasePan);
     byId("romb-legacy-phase-help").hidden = true;
     byId("romb-half-phase-help").hidden = false;
     const phaseMenu = byId("romb-controls");
@@ -17524,6 +17573,10 @@
       halfPhaseLayout = halfPhaseLayoutSelect.value;
       phasePanel.scrollLeft = 0;
       comparison.scrollTop = comparison.scrollLeft = 0;
+      if (halfPhaseMode() && !fieldWave?.values) {
+        halfPhaseFocus = null;
+        scrollToHalfPhases = true;
+      }
       syncEdgeButtons();
       save();
       redraw();

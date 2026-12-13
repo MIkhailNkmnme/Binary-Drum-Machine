@@ -81,7 +81,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=7">
   <script defer src="mayatnik-rhomb-builder.js?v=14"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=532"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=533"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1980,11 +1980,25 @@
       position:absolute; inset:0; width:100%; height:100%;
     }
     #romb-board[data-phase-field] > #romb-comparison {
-      width:100%; min-width:0; max-height:none; padding:36px 0 0; margin:0; border:0;
+      width:100%; min-width:0; max-height:none; padding:0; margin:0; border:0;
     }
     #romb-board[data-phase-field] #romb-phase-panel { width:100%; box-sizing:border-box; margin:0; border:0; }
     #romb-board[data-phase-field] #romb-phase-panel > header:not(:has(#romb-phase-pages:not([hidden]))) { display:none; }
-    #romb-board[data-phase-constructor] > #romb-comparison { padding-top:0; }
+    /* Retain scroll travel even if all 64 thumbnails fit on screen. */
+    #romb-board[data-phase-list] > #romb-comparison {
+      cursor:grab; user-select:none; -webkit-user-select:none;
+    }
+    #romb-board[data-phase-list] > #romb-comparison::before,
+    #romb-board[data-phase-list] > #romb-comparison::after {
+      content:""; display:block; height:60dvh;
+    }
+    #romb-board[data-phase-list] #romb-phase-panel {
+      min-height:40dvh; scroll-margin-block-start:clamp(48px,17dvh,160px);
+    }
+    #romb-board[data-phase-list] #romb-comparison :is(input,textarea) { user-select:text; -webkit-user-select:text; }
+    #romb-board[data-phase-list] #romb-comparison[data-phase-panning],
+    #romb-board[data-phase-list] #romb-comparison[data-phase-panning] * { cursor:grabbing; }
+    .romb-zen #romb-board[data-phase-list] > #romb-comparison { flex:1; min-height:0; overflow:auto; }
     #romb-free-phases { position:relative; }
     #romb-free-phases .romb-free-phase-scroll {
       position:relative; height:calc(100dvh - var(--romb-bottom-space,42px)); border:0;
@@ -3648,7 +3662,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=361">Инструкция</a>
+      <a href="romb-instruction.html?v=362">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
