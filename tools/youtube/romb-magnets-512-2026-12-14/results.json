@@ -1,0 +1,25 @@
+[
+  {
+    "first": 5,
+    "last": 1027,
+    "stride": 2,
+    "frames": 512,
+    "fps": 4,
+    "seconds": 128.0,
+    "pixels": [
+      1536,
+      1184
+    ],
+    "sourceBitsSHA256": "862fbefec2b3b32d632149157d41cc292a1855944ed0cb735fa6921e66bf4671",
+    "eventsSHA256": "7a1f86598f1ca35a8e0b1317ab9cab48da3f2d1e66fe82f72332158754be1129",
+    "rate": 48000,
+    "channels": 2,
+    "notes": 2048,
+    "inputAudioFiles": 0,
+    "numpy": "2.4.6",
+    "file": "Zerkalius-512-four-phases-512.mp4",
+    "bytes": 94604385,
+    "sha256": "e913cb04b4b205c72bf6406debe46980c09966439b6a23147efe44912abf63b5",
+    "rows": 512
+  }
+]
