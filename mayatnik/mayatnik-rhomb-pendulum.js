@@ -38,6 +38,7 @@
   let constructionWidthCache = null;
   const fieldActions = draftTwo ? byId("romb-field-actions") : null;
   const fieldActionButtons = fieldActions?.querySelectorAll("button") ?? [];
+  const fieldActionsNext = fieldActions?.nextElementSibling;
   const fieldWidthRuler = fieldActions?.querySelector("#romb-field-width");
   const fieldHeightRuler = fieldActions?.querySelector("#romb-field-height");
   const dimensionLines = new Map();
@@ -56,6 +57,7 @@
   const sideLayouts = ["column", "diagonal-left", "diagonal-right", "diamond"];
   const sideWorkbench = byId("romb-side-workbench"), sideEditorPanel = byId("romb-free-sides");
   const sideSourceButton = byId("romb-side-source");
+  const sideActionViewport = sideEditorPanel?.querySelector(".romb-free-phase-scroll");
   const sideBlendGroup = byId("romb-side-blend");
   let sideMenuGroups = [];
   const sideColors = ["#86efff", "#ffd38c", "#c8afff", "#ff9ea0"];
@@ -7750,6 +7752,16 @@
     }
     if (!editing) showSideSource = false;
     fieldBoard.toggleAttribute("data-side-source-hidden", editing);
+    if (fieldActions && sideActionViewport) {
+      const parent = editing ? sideActionViewport : fieldStage;
+      if (fieldActions.parentElement !== parent) {
+        fieldActions.hidden = true;
+        draftZoomBounds = null;
+        fieldStage.removeAttribute("data-romb-field-actions");
+        const next = fieldActionsNext?.parentElement === parent ? fieldActionsNext : null;
+        parent.insertBefore(fieldActions, next);
+      }
+    }
     if (sideSourceButton) {
       if (editing && sideSourceButton.getAttribute("aria-expanded") !== String(showSideSource)) {
         const label = showSideSource ? "Скрыть поле" : "Показать поле";
@@ -9719,7 +9731,8 @@
         const showActions = hasMainField && !builder?.editing && !zen && !view.gifCrop.enabled;
         const screen = hasMainField ? fieldScreenRect(rect, x, y, w, h, scale, printedField) : null;
         positionFieldAxes(rect, screen, x, y, w, h, scale, axes);
-        positionFieldActions(rect, showActions ? screen : null, printedField);
+        if (fieldActions.parentElement === fieldStage)
+          positionFieldActions(rect, showActions ? screen : null, printedField);
       }
       if (wave) {
         combinedView.hidden = true;
@@ -12839,6 +12852,11 @@
     sideEditor = editor.mount(sideEditorPanel, () => { save(); redraw(); }, {
       labels:sideLabels, colors:sideColors, initialLayout:sidePairs,
       onSelect:sideOriginMap.select, onHover:sideOriginMap.previewFromField,
+      onFieldView(rect, occupied) {
+        if (!fieldActions || fieldActions.parentElement !== sideActionViewport) return;
+        const show = !zen && !builder?.editing && !view.gifCrop.enabled;
+        positionFieldActions(rect, show ? occupied : null, null, true);
+      },
       menu, sourceControl:sideSourceButton
     });
     sideAssemblyLayout = "free";
@@ -16562,18 +16580,18 @@
     return limit;
   }
 
-  function positionFieldActions(rect, field, dimensions) {
+  function positionFieldActions(rect, field, dimensions, sideWorkspace = false) {
     const dock = field && play.getBoundingClientRect();
-    const physical = fieldTurn?.active ? fieldTurn.physicalRect() : rect;
+    const physical = !sideWorkspace && fieldTurn?.active ? fieldTurn.physicalRect() : rect;
     const left = Math.max(0, physical.left), right = Math.min(document.documentElement.clientWidth, physical.right);
     const dockTop = Math.min(innerHeight, dock?.height ? dock.top : innerHeight);
     const top = Math.max(0, physical.top), bottom = Math.min(physical.bottom, dockTop);
-    const sideEnd = field ? lowerActionLimit(physical.bottom, innerHeight) : bottom;
+    const sideEnd = field && !sideWorkspace ? lowerActionLimit(physical.bottom, innerHeight) : bottom;
     const lowerEnd = Math.min(sideEnd, dockTop);
     // The step zones can reach past a short board to the transport. Continue
     // its background into that empty space without shifting the canvas or phases.
     const boardRect = fieldBoard.getBoundingClientRect();
-    const tail = field && right > left && lowerEnd > top ? Math.max(0, sideEnd - boardRect.bottom) : 0;
+    const tail = !sideWorkspace && field && right > left && lowerEnd > top ? Math.max(0, sideEnd - boardRect.bottom) : 0;
     fieldBoard.toggleAttribute("data-field-background-tail", tail > 0);
     if (tail) {
       const height = boardRect.height + tail + "px";
@@ -16600,9 +16618,9 @@
       forward:[axis, top, right, sideEnd],
       play:[axis - diameter / 2, lowerEnd - diameter, axis + diameter / 2, lowerEnd]
     };
-    draftZoomBounds = {left:from, right:to, top:field.top, bottom:field.bottom};
+    draftZoomBounds = sideWorkspace ? null : {left:from, right:to, top:field.top, bottom:field.bottom};
     fieldActions.hidden = false;
-    fieldStage.setAttribute("data-romb-field-actions", "");
+    fieldStage.toggleAttribute("data-romb-field-actions", !sideWorkspace);
     for (const button of fieldActionButtons) {
       const zone = button.parentElement;
       const [x,y,edge,end] = zones[button.dataset.rombFieldAction];
@@ -16627,7 +16645,7 @@
       }
       if (zone.getAttribute("style") !== style) zone.setAttribute("style", style);
     }
-    if (!fieldFramesVisible()) {
+    if (!dimensions || !fieldFramesVisible()) {
       hideFieldDimensions();
       return;
     }
@@ -16765,7 +16783,8 @@
     function wheelZoom(event) {
       const ctrlZoom = draftTwo && event.ctrlKey;
       const sideEditorViewport = event.currentTarget === sideEditorPanel;
-      if (mainView && !sideEditorViewport && sideScrollWithoutZoom() && !ctrlZoom) {
+      if (mainView && !sideEditorViewport && sideScrollWithoutZoom() &&
+          (!ctrlZoom || event.currentTarget.hasAttribute("data-romb-field-action"))) {
         wheelDistance = 0;
         return;
       }
@@ -17175,7 +17194,7 @@
     canvas.addEventListener(type, () => { delete fieldStage.dataset.scrollSide; });
   }
   window.addEventListener("scroll", () => {
-    if (fieldBoard.classList.contains("romb-full-height") || halfPhaseMode()) redraw();
+    if (fieldBoard.classList.contains("romb-full-height") || halfPhaseMode() || constructorSideView()) redraw();
   }, {passive: true});
 
   root.querySelectorAll("[data-romb-zoom]").forEach(button => {
@@ -17248,9 +17267,13 @@
   for (const button of fieldActionButtons) {
     let press, stepTimer;
     const source = fieldActionSources[button.dataset.rombFieldAction];
-    button.addEventListener("pointerdown", event => { press = [event.clientX, event.clientY]; });
+    button.addEventListener("pointerdown", event => {
+      press = [event.clientX, event.clientY];
+      button.removeAttribute("data-field-action-dragged");
+    });
     button.addEventListener("click", event => {
-      if (event.detail && press && Math.hypot(event.clientX - press[0], event.clientY - press[1]) > 6) return;
+      if (event.detail && (button.hasAttribute("data-field-action-dragged") ||
+          (press && Math.hypot(event.clientX - press[0], event.clientY - press[1]) > 6))) return;
       if (source === play || !event.detail) {
         if (event.detail < 2) source.click();
       } else if (event.detail === 1) {
@@ -17260,7 +17283,7 @@
     button.addEventListener("dblclick", event => {
       event.preventDefault();
       clearTimeout(stepTimer);
-      if (source !== play) play.click();
+      if (source !== play && !button.hasAttribute("data-field-action-dragged")) play.click();
     });
   }
   backButton.addEventListener("click", () => stepBack());

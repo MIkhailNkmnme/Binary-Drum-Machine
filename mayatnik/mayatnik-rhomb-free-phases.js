@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.018. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.019. */
 (() => {
   "use strict";
 
@@ -847,6 +847,16 @@
           axes.style.backgroundPosition = (-originX / ratio % zoom) + "px " + (-originY / ratio % zoom) + "px";
         }
         paintMotionRoute(points, zoom, originX, originY);
+        if (options.onFieldView) {
+          const rect = viewport.getBoundingClientRect(), areas = sideAreas();
+          const occupied = areas.length ? {
+            left:rect.left + Math.min(...areas.map(area => area[0])) * zoom - originX / ratio,
+            top:rect.top + Math.min(...areas.map(area => area[1])) * zoom - originY / ratio,
+            right:rect.left + Math.max(...areas.map(area => area[2])) * zoom - originX / ratio,
+            bottom:rect.top + Math.max(...areas.map(area => area[3])) * zoom - originY / ratio
+          } : {left:rect.left + w/2, right:rect.left + w/2, top:rect.top + h/2, bottom:rect.top + h/2};
+          options.onFieldView(rect, occupied);
+        }
       } else {
         const gridSize = 8 * zoom * Math.max(1, Math.ceil(4 / (8 * zoom)));
         surface.style.setProperty("--romb-free-grid-size", gridSize + "px");
@@ -1131,17 +1141,26 @@
     }
     viewport.addEventListener("pointerdown", event => {
       if (!snapshot || drag || sourceDrag || pan || event.button !== 0) return;
-      event.preventDefault();
-      pan = {pointer:event.pointerId,x:event.clientX,y:event.clientY,start:camera.slice()};
-      viewport.setPointerCapture(event.pointerId);
+      const action = sides && event.target.closest("[data-romb-field-action]");
+      if (action?.dataset.rombFieldAction === "play") return;
+      // The side zones can also pan when dragged. Keep an ordinary tap on the button.
+      if (!action) event.preventDefault();
+      pan = {pointer:event.pointerId, x:event.clientX, y:event.clientY, start:camera.slice(), action};
+      (action || viewport).setPointerCapture(event.pointerId);
     });
     viewport.addEventListener("pointermove", event => {
       if (sides && event.pointerType !== "touch" && !pan) wheelZone(event.clientX, event.clientY);
       if (!snapshot || pan?.pointer !== event.pointerId) return;
+      const dx = event.clientX-pan.x, dy = event.clientY-pan.y;
+      if (pan.action && !pan.moved) {
+        if (Math.hypot(dx,dy) <= 6) return;
+        pan.moved = true;
+        pan.action.setAttribute("data-field-action-dragged", "");
+      }
       overview = false;
       const scale = snapshot.ratio / pixelsPerCell;
-      camera[0] = pan.start[0] - (event.clientX-pan.x)*scale;
-      camera[1] = pan.start[1] - (event.clientY-pan.y)*scale;
+      camera[0] = pan.start[0] - dx*scale;
+      camera[1] = pan.start[1] - dy*scale;
       schedule();
     });
     viewport.addEventListener("lostpointercapture", event => { if (pan?.pointer === event.pointerId) pan = null; });
