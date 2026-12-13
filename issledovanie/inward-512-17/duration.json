@@ -1,0 +1,165 @@
+{
+  "fps": 24,
+  "results": [
+    {
+      "n": 128,
+      "start": 65,
+      "route": 256,
+      "period": 16384,
+      "repeat": 16449,
+      "entered": 2,
+      "halfDiff": 1816,
+      "priorDiff": 8,
+      "runs": [
+        {
+          "perState": 1,
+          "cycle": 8192,
+          "beforeRepeat": 8224,
+          "throughFirst": 8225,
+          "throughGroup": 8225
+        },
+        {
+          "perState": 4,
+          "cycle": 32768,
+          "beforeRepeat": 32896,
+          "throughFirst": 32897,
+          "throughGroup": 32900
+        },
+        {
+          "perState": 16,
+          "cycle": 131072,
+          "beforeRepeat": 131584,
+          "throughFirst": 131585,
+          "throughGroup": 131600
+        },
+        {
+          "perState": 64,
+          "cycle": 524288,
+          "beforeRepeat": 526336,
+          "throughFirst": 526337,
+          "throughGroup": 526400
+        }
+      ]
+    },
+    {
+      "n": 256,
+      "start": 129,
+      "route": 512,
+      "period": 65536,
+      "repeat": 65665,
+      "entered": 2,
+      "halfDiff": 7080,
+      "priorDiff": 8,
+      "runs": [
+        {
+          "perState": 1,
+          "cycle": 32768,
+          "beforeRepeat": 32832,
+          "throughFirst": 32833,
+          "throughGroup": 32833
+        },
+        {
+          "perState": 4,
+          "cycle": 131072,
+          "beforeRepeat": 131328,
+          "throughFirst": 131329,
+          "throughGroup": 131332
+        },
+        {
+          "perState": 16,
+          "cycle": 524288,
+          "beforeRepeat": 525312,
+          "throughFirst": 525313,
+          "throughGroup": 525328
+        },
+        {
+          "perState": 64,
+          "cycle": 2097152,
+          "beforeRepeat": 2101248,
+          "throughFirst": 2101249,
+          "throughGroup": 2101312
+        }
+      ]
+    },
+    {
+      "n": 512,
+      "start": 257,
+      "route": 1024,
+      "period": 262144,
+      "repeat": 262401,
+      "entered": 2,
+      "halfDiff": 28232,
+      "priorDiff": 8,
+      "runs": [
+        {
+          "perState": 1,
+          "cycle": 131072,
+          "beforeRepeat": 131200,
+          "throughFirst": 131201,
+          "throughGroup": 131201
+        },
+        {
+          "perState": 4,
+          "cycle": 524288,
+          "beforeRepeat": 524800,
+          "throughFirst": 524801,
+          "throughGroup": 524804
+        },
+        {
+          "perState": 16,
+          "cycle": 2097152,
+          "beforeRepeat": 2099200,
+          "throughFirst": 2099201,
+          "throughGroup": 2099216
+        },
+        {
+          "perState": 64,
+          "cycle": 8388608,
+          "beforeRepeat": 8396800,
+          "throughFirst": 8396801,
+          "throughGroup": 8396864
+        }
+      ]
+    },
+    {
+      "n": 1024,
+      "start": 513,
+      "route": 2048,
+      "period": 1048576,
+      "repeat": 1049089,
+      "entered": 2,
+      "halfDiff": 114040,
+      "priorDiff": 8,
+      "runs": [
+        {
+          "perState": 1,
+          "cycle": 524288,
+          "beforeRepeat": 524544,
+          "throughFirst": 524545,
+          "throughGroup": 524545
+        },
+        {
+          "perState": 4,
+          "cycle": 2097152,
+          "beforeRepeat": 2098176,
+          "throughFirst": 2098177,
+          "throughGroup": 2098180
+        },
+        {
+          "perState": 16,
+          "cycle": 8388608,
+          "beforeRepeat": 8392704,
+          "throughFirst": 8392705,
+          "throughGroup": 8392720
+        },
+        {
+          "perState": 64,
+          "cycle": 33554432,
+          "beforeRepeat": 33570816,
+          "throughFirst": 33570817,
+          "throughGroup": 33570880
+        }
+      ]
+    }
+  ]
+}
