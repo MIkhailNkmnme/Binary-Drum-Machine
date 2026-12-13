@@ -53,7 +53,7 @@
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=102"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=103"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=103"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
@@ -83,7 +83,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
   <script defer src="mayatnik-rhomb-builder.js?v=17"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=546"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=547"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -476,6 +476,12 @@
     .romb-pendulum-route-group { --romb-group-color: #efbd83; }
     .romb-fractal-group { --romb-group-color: #78d9c7; }
     .romb-assembly-group { --romb-group-color: #a8d7ee; }
+    /* Preserve each group's own hidden state, position, pins and fold settings. */
+    #rhomb-pendulum[data-side-focus] :is(#romb-controls,.romb-zen-grid)
+      [data-romb-group]:not([data-romb-side-menu],[data-romb-phase-menu],[data-romb-group="assemblies"]),
+    #rhomb-pendulum[data-side-focus] #romb-assembly-group :is(#romb-assembly-square,#romb-assembly-center,#romb-assembly-four) {
+      display:none!important;
+    }
     .romb-presets-group { --romb-group-color: #8ddbc5; }
     .romb-control-group[data-romb-group="animatrix"] {
       --romb-group-color:#78a8ec;

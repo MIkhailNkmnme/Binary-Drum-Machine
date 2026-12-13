@@ -7846,6 +7846,8 @@
     }
     fieldBoard.toggleAttribute("data-assembly-stack", sides);
     fieldBoard.toggleAttribute("data-assembly-compact", compact);
+    // Keep the exit button available in both the side and phase workspaces.
+    root.toggleAttribute("data-side-focus",constructorSideView());
     const tools = sides && !!sideEditor;
     const editing = tools && sideAssemblyLayout === "free";
     fieldBoard.toggleAttribute("data-side-tools",tools);

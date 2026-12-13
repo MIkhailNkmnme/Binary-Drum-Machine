@@ -221,6 +221,27 @@
       const slots = Array.from({length:columns}, () => []);
       const title = desktop?.querySelector(":scope > .romb-draft-name");
       if (title) slots[0].push({top:0, end:Math.ceil(title.getBoundingClientRect().height)});
+      const sideFocus = desktop?.closest("[data-side-focus]");
+      if (sideFocus) {
+        // The caption extends beyond the nominal first track. Leave its exit
+        // controls and the movable map accessible when other groups disappear.
+        const box=grid.getBoundingClientRect();
+        const pitch=columns>1 ? (available-trackWidth)/(columns-1) : trackWidth;
+        const obstacles=[title?.querySelector(".romb-draft-caption"),
+          ...sideFocus.querySelectorAll("#romb-side-source,.romb-side-scheme,.romb-side-map-panel")];
+        for (const node of obstacles) {
+          const rect=node?.getBoundingClientRect();
+          if (!rect?.width || rect.bottom<=box.top) continue;
+          for (let i=0;i<columns;i++) {
+            const x=box.left+i*pitch;
+            if (x+trackWidth>rect.left && x<rect.right) {
+              const end=Math.ceil(rect.bottom-box.top+grid.scrollTop);
+              slots[i].push({top:0,end});
+            }
+          }
+        }
+        for (const slot of slots) slot.sort((a,b)=>a.end-b.end);
+      }
 
       // Find the nearest start that fits the entire panel between occupied intervals.
       // The last interval is unbounded so crowded columns remain scrollable.
