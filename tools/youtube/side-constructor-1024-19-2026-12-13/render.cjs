@@ -15,7 +15,7 @@ const source = file => execFileSync('git', ['show', revision + ':' + file], {
 const scene = JSON.parse(fs.readFileSync(path.join(__dirname, 'scene.json'), 'utf8'));
 const first = scene.frame, stride = scene.settings.step, total = 4096, fps = 5;
 
-function createModel(runtime) {
+function createModel(runtime, accelerated = true) {
   const local = createRequire(path.join(runtime, 'package.json'));
   const { JSDOM, VirtualConsole } = local('jsdom');
   const { createCanvas, ImageData, Path2D } = local('@napi-rs/canvas');
@@ -57,8 +57,11 @@ function createModel(runtime) {
   new Function('window','document',source('_js/zerkalius-watermark.js'))(window,document);
   window.MayatnikCellArea = moduleAt('mayatnik/mayatnik-cell-area.js');
   window.MayatnikFillPalette = moduleAt('mayatnik/mayatnik-fill-palette.js');
-  for (const name of ['color-presets','area-fill','pattern-colors','corner-phases','triangle-pair','four-pendulums','free-phases'])
-    new Function('window', 'document', source('mayatnik/mayatnik-rhomb-' + name + '.js'))(window, document);
+  for (const name of ['color-presets','area-fill','pattern-colors','corner-phases','triangle-pair','four-pendulums']) {
+    let script = source('mayatnik/mayatnik-rhomb-' + name + '.js');
+    if (name === 'pattern-colors' && accelerated) script = require('./fast-sides.cjs')(script);
+    new Function('window','document',script)(window,document);
+  }
   const engine = source('mayatnik/mayatnik-rhomb-pendulum.js');
   const boundary = engine.indexOf('  const {zoomTo, zoomBy} = bindViewport(canvas');
   if (boundary < 0) throw Error('Native renderer boundary missing');
@@ -106,8 +109,8 @@ function createModel(runtime) {
 
 async function main() {
   const [runtime, ffmpeg, destination, mode, rangeStart, rangeEnd] = process.argv.slice(2);
-  if (!runtime || !ffmpeg || !destination || !['preview','render'].includes(mode))
-    throw Error('Usage: node render.cjs RUNTIME FFMPEG OUTPUT preview|render [START_INDEX END_INDEX]');
+  if (!runtime || !ffmpeg || !destination || !['preview','render','verify'].includes(mode))
+    throw Error('Usage: node render.cjs RUNTIME FFMPEG OUTPUT preview|render|verify [START_INDEX END_INDEX]');
   const start = rangeStart === undefined ? 0 : Number(rangeStart);
   const end = rangeEnd === undefined ? total : Number(rangeEnd);
   if (![start,end].every(Number.isSafeInteger) || start < 0 || end > total || start >= end)
@@ -118,6 +121,20 @@ async function main() {
   try {
     const metadata = { revision, firstFrame:first, lastFrame:first+(total-1)*stride, frameCount:total,
       stride, fps, durationSeconds:total/fps, audio:false, width:model.width, height:model.height, crop:model.crop };
+    if (mode === 'verify') {
+      const stock = createModel(runtime,false), proofs=[];
+      try {
+        for (const frame of [19,83,255,651,1093]) {
+          const before = Date.now(), expected = Buffer.from(stock.render(frame)), stockMs = Date.now()-before;
+          const startFast = Date.now(), actual = model.render(frame), fastMs = Date.now()-startFast;
+          if (!actual.equals(expected)) throw Error('Optimised raster changed pixels at frame '+frame);
+          proofs.push({frame,stockMs,fastMs,sha256:createHash('sha256').update(actual).digest('hex')});
+          console.log(JSON.stringify(proofs.at(-1)));
+        }
+      } finally { stock.close(); }
+      fs.writeFileSync(path.join(destination,'acceleration.json'),JSON.stringify(proofs,null,2)+'\n');
+      return;
+    }
     if (mode === 'preview') {
       const rgba = model.render(first);
       model.movie.getContext('2d').putImageData(

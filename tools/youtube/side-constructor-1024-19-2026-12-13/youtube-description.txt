@@ -6,4 +6,4 @@ https://1001100.online/mayatnik/romb-2.html?v=543
 4096 состояний с кадра 19 по 8209, шаг 2. Частота 5 кадров/с. Длительность 13:39,2. Экспорт поля 1 бит на пиксель, без звуковой дорожки.
 
 Настройки и рецепт рендера
-https://1001100.online/tools/youtube/side-constructor-1024-19-2026-12-13/
+https://1001100.online/tools/youtube/side-constructor-1024-19-2026-12-13/scene.json
