@@ -411,7 +411,7 @@
     function sync() {
       const editing = active && !projectId;
       root.classList.toggle("rb-editing",editing && guides && !phases() && !inWave());
-      root.classList.toggle("rb-focus", editing && !menu);
+      root.classList.toggle("rb-focus", editing && !menu && !phases());
       if (!editing || !guides || phases() || inWave()) canvas.style.cursor="";
       toggle.setAttribute("aria-pressed",String(editing));
       for (const button of root.querySelectorAll("[data-builder-project]")) {
@@ -713,7 +713,12 @@
 
     const touch=matchMedia("(pointer: coarse)");
     const cyan = "#70f4ed", gold = "#ffd471", white = "#e7f1ff", pink = "#ff92cb";
-    function paint(ctx,frame,{x,y,scale,ratio,square,originX}) {
+    function paint(ctx,frame,{x,y,scale,ratio,square,originX,playing}) {
+      if (playing) {
+        camera=null;
+        canvas.style.cursor="";
+        return;
+      }
       if (!active || projectId || !guides || phases() || locked()) {camera=null; return;}
       const unit = scale/ratio, {W,H} = field();
       function project({x:a,y:b}) {

@@ -362,7 +362,7 @@
         grip:panel.querySelector(".romb-side-map-grip"), key:"romb-side-minimap-position",
         anchor:options.sourceControl
       })
-      : movableDesk(desk, root);
+      : menu ? null : movableDesk(desk, root);
     const info = document.createElement("output"), tools = menu ?? document.createElement("div");
     desk.append(info);
     const snapNote = panel && document.createElement("output");
@@ -454,15 +454,16 @@
       desk.append(measureText);
     }
     if (sides && !menu) tools.classList.add("romb-side-groups");
-    function group(name, id, icon) {
+    function group(name, id, icon, picker) {
       const el = document.createElement("div");
       el.setAttribute("role","group");
       el.setAttribute("aria-label",name);
-      if (sides) {
+      if (sides || menu) {
         el.className = "romb-control-group romb-side-command-group";
-        el.dataset.rombGroup = id;
+        el.dataset.rombGroup = sides ? id : "phase-"+id;
         if (menu) {
-          el.dataset.rombSideMenu = "";
+          if (sides) el.dataset.rombSideMenu = "";
+          else el.dataset.rombPhaseMenu = id;
           el.hidden = true;
         }
         const title = document.createElement("span");
@@ -472,14 +473,15 @@
         el.append(title);
       }
       tools.append(el);
-      if (!sides) return el;
-      const grid = document.createElement("div");
+      if (!sides && !menu) return el;
+      const grid = picker ?? document.createElement("div");
       grid.className = "romb-side-command-grid";
       el.append(grid);
       return grid;
     }
     const orientation = [0,0,0,0];
     const orientationMarks = [null, ["↔","отражён слева направо"], ["↕","отражён сверху вниз"], ["↻","повёрнут на 180°"]];
+    if (!sides && menu) group("Вид фаз","layout","☷",options.layout);
     const layers = !sides && group("Фаза","rhomb","◇");
     const flip = group("Фигура","shape","↕"), layout = group("Раскладка","arrangement","⊞");
     const motionGroup = sides && group("Сдвиги","side-motion","↔");
@@ -513,10 +515,13 @@
     const stack = diamond(layout,"▣",sides ? "Совместить все ромбы с выбранным" : "Совместить все фазы с выбранной",() => arrange(true));
     const actions = {grid,back,next,stack,snap:snapButton};
     if (!sides) {
-      const row = document.createElement("div");
-      row.className = "phase-diamonds";
-      desk.append(row);
+      const row = menu ? group("Перенос","move","✥") : document.createElement("div");
+      if (!menu) {
+        row.className = "phase-diamonds";
+        desk.append(row);
+      }
       function mode(symbol,title,caption,action) {
+        if (menu) return diamond(row,symbol,title,action);
         const label = document.createElement("label");
         row.append(label);
         const button = diamond(label,symbol,title,action);
@@ -526,10 +531,15 @@
       actions.all = mode("⧉","Двигать четыре фазы вместе","Вместе",() => {together = !together; hand = false; select(active);});
       actions.pan = mode("✥","Двигать поле за любую область","Поле",() => {hand = !hand; select(active);});
       actions.center = mode("⌖","Показать все четыре фазы с отступами","Центр",() => centre());
-      const arrows = document.createElement("div");
-      arrows.className = "phase-arrows";
-      row.append(arrows);
-      const steps = [["←",-1,0,"Влево"],["↑",0,-1,"Вверх"],["↓",0,1,"Вниз"],["→",1,0,"Вправо"]];
+      const arrows = menu ? group("На клетку","arrows","↕") : document.createElement("div");
+      if (!menu) {
+        arrows.className = "phase-arrows";
+        row.append(arrows);
+      }
+      const left = ["←",-1,0,"Влево"], up = ["↑",0,-1,"Вверх"];
+      const down = ["↓",0,1,"Вниз"], right = ["→",1,0,"Вправо"];
+      const steps = menu ? [up,left,right,down] : [left,up,down,right];
+      if (menu) group("Наложение","blend","⊕",options.blend);
       for (const [symbol,x,y,caption] of steps) diamond(arrows,symbol,caption + " на одну клетку",() => nudge(active,x,y));
     } else if (!menu) {
       window.MayatnikRhombGroups?.mount([...tools.children], "romb-side-editor-groups", {tabGrid:true, flowTabs:true});
@@ -1140,7 +1150,7 @@
       const position = "X " + x + "  Y " + y + " · " + width + " × " + height + scaleLabel;
       const badge = orientationMarks[orientation[active]];
       const line = sides ? (badge?.[0] ?? " ")+" X"+String(x).padStart(7)+" Y"+String(y).padStart(7)+" "+width+"×"+height
-        : "⠿  #" + (active+1) + " " + coordinates[active] + " · " + position;
+        : (menu ? "#" : "⠿  #") + (active+1) + " " + coordinates[active] + " · " + position;
       if (sides && info.title!==position) info.title=position;
       if (info.textContent !== line) info.textContent = line;
       const zoom = pixelsPerCell / ratio;
@@ -1185,30 +1195,33 @@
         if (sides && i < snapshot.count) centers.push({x:left+width*zoom/2, y:top+height*zoom/2});
       }
       if (sides) {
-        placeSideLabels(centers, width*zoom/2, height*zoom/2, w, h);
+        if (!snapshot.playing) placeSideLabels(centers, width*zoom/2, height*zoom/2, w, h);
         const showGrid = zoom >= 5;
         axes.toggleAttribute("data-bit-grid", showGrid);
         if (showGrid) {
           axes.style.backgroundSize = zoom + "px " + zoom + "px";
           axes.style.backgroundPosition = (-originX / ratio % zoom) + "px " + (-originY / ratio % zoom) + "px";
         }
-        paintMotionRoute(points, zoom, originX, originY);
-        paintInteraction(points,zoom,originX/ratio,originY/ratio,w,h);
-        paintSideMeasurements(points, zoom, originX, originY);
-        if (options.onFieldView) {
-          const rect = viewport.getBoundingClientRect(), areas = sideAreas();
-          const occupied = areas.length ? {
-            left:rect.left + Math.min(...areas.map(area => area[0])) * zoom - originX / ratio,
-            top:rect.top + Math.min(...areas.map(area => area[1])) * zoom - originY / ratio,
-            right:rect.left + Math.max(...areas.map(area => area[2])) * zoom - originX / ratio,
-            bottom:rect.top + Math.max(...areas.map(area => area[3])) * zoom - originY / ratio
-          } : {left:rect.left + w/2, right:rect.left + w/2, top:rect.top + h/2, bottom:rect.top + h/2};
-          options.onFieldView(rect, occupied);
+        if (!snapshot.playing) {
+          paintMotionRoute(points, zoom, originX, originY);
+          paintInteraction(points,zoom,originX/ratio,originY/ratio,w,h);
         }
-      } else {
+        paintSideMeasurements(points, zoom, originX, originY);
+      } else if (!menu) {
         const gridSize = 8 * zoom * Math.max(1, Math.ceil(4 / (8 * zoom)));
         surface.style.setProperty("--romb-free-grid-size", gridSize + "px");
         surface.style.backgroundPosition = (-originX / ratio % gridSize) + "px " + (-originY / ratio % gridSize) + "px";
+      }
+      if (options.onFieldView) {
+        const rect = viewport.getBoundingClientRect();
+        const areas = sides ? sideAreas() : points.map(([x,y])=>[x,y,x+width,y+height]);
+        const occupied = areas.length ? {
+          left:rect.left + Math.min(...areas.map(area => area[0])) * zoom - originX / ratio,
+          top:rect.top + Math.min(...areas.map(area => area[1])) * zoom - originY / ratio,
+          right:rect.left + Math.max(...areas.map(area => area[2])) * zoom - originX / ratio,
+          bottom:rect.top + Math.max(...areas.map(area => area[3])) * zoom - originY / ratio
+        } : {left:rect.left + w/2, right:rect.left + w/2, top:rect.top + h/2, bottom:rect.top + h/2};
+        options.onFieldView(rect, occupied);
       }
 
       // Paint only the visible part of the shared grid, even with far-apart phases.
@@ -1233,7 +1246,7 @@
           sourceHandle.style.height = source.height * zoom + "px";
           sourceOrigin = {left,top,worldX:sourcePosition[0],worldY:sourcePosition[1]};
         }
-        snapshot.draw(canvas, capture(points), -originX, -originY, sourceOrigin, schematic);
+        snapshot.draw(canvas, capture(points), -originX, -originY, sourceOrigin, schematic && !snapshot.playing);
         return;
       }
       if (!raster || raster.image.width !== viewWidth || raster.image.height !== viewHeight) {
@@ -1482,7 +1495,7 @@
     }
     viewport.addEventListener("pointerdown", event => {
       if (!snapshot || drag || motionDrag || sourceDrag || pan || event.button !== 0) return;
-      const action = sides && event.target.closest("[data-romb-field-action]");
+      const action = options.onFieldView && event.target.closest("[data-romb-field-action]");
       if (action?.dataset.rombFieldAction === "play") return;
       // The side zones can also pan when dragged. Keep an ordinary tap on the button.
       if (!action) event.preventDefault();
@@ -1568,6 +1581,11 @@
           snapshot.width !== value.width || snapshot.height !== value.height;
         if (!snapshot && resizeObserver) resizeObserver.observe(viewport);
         snapshot = {...value, cellSize, count};
+        root.toggleAttribute("data-phase-running",!!value.playing);
+        if (sides) {
+          schemeButton.disabled=!!value.playing;
+          if (value.playing) diagramOrder.hidden=true;
+        }
         if (sides) pixelsPerCell = cellSize;
         if (sides && (reframe || resize)) {
           for (let i = 0; i < handles.length; i++) handles[i].hidden = i >= count;
