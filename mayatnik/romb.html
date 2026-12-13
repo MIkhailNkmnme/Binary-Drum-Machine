@@ -62,15 +62,15 @@
   <script defer src="mayatnik-rhomb-link-library.js?v=001"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
   <script defer src="mayatnik-rhomb-four-pendulums.js?v=006"></script>
-  <script defer src="mayatnik-rhomb-video-presets.js?v=019"></script>
-  <script defer src="mayatnik-rhomb-preset-previews.js?v=012"></script>
+  <script defer src="mayatnik-rhomb-video-presets.js?v=020"></script>
+  <script defer src="mayatnik-rhomb-preset-previews.js?v=013"></script>
   <script defer src="mayatnik-animatrix-xoroorius.js?v=965"></script>
   <script defer src="mayatnik-animatrix-interxor.js?v=967"></script>
   <script defer src="mayatnik-animatrix-excel-shapes.js?v=976"></script>
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=020"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=029"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=031"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
@@ -83,7 +83,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
   <script defer src="mayatnik-rhomb-builder.js?v=17"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=548"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=553"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -477,9 +477,9 @@
     .romb-fractal-group { --romb-group-color: #78d9c7; }
     .romb-assembly-group { --romb-group-color: #a8d7ee; }
     /* Preserve each group's own hidden state, position, pins and fold settings. */
-    #rhomb-pendulum[data-side-focus] :is(#romb-controls,.romb-zen-grid)
+    #rhomb-pendulum[data-side-focus]:not([data-side-all-groups]) :is(#romb-controls,.romb-zen-grid)
       [data-romb-group]:not([data-romb-side-menu],[data-romb-phase-menu],[data-romb-group="assemblies"]),
-    #rhomb-pendulum[data-side-focus] #romb-assembly-group :is(#romb-assembly-square,#romb-assembly-center,#romb-assembly-four) {
+    #rhomb-pendulum[data-side-focus]:not([data-side-all-groups]) #romb-assembly-group :is(#romb-assembly-square,#romb-assembly-center,#romb-assembly-four) {
       display:none!important;
     }
     .romb-presets-group { --romb-group-color: #8ddbc5; }
@@ -796,6 +796,8 @@
     .romb-route-options:is(:popover-open, [data-popup-visible]) { display: grid; }
     .romb-wave-unfold-grid { display:grid; grid-template-columns:repeat(2,minmax(0,var(--gz-w))); gap:2px; }
     .romb-wave-unfold-grid .gz-hx { width:100%; justify-content:center; }
+    #romb-column-options > [role="group"] { display:grid; gap:2px; }
+    #romb-column-options > [role="group"] + [role="group"] { margin-top:3px; padding-top:4px; border-top:1px solid var(--line); }
     #romb-field-unfold-options { grid-template-columns:minmax(0,var(--gz-w)); }
     #romb-field-unfold-options :is([data-field-unfold="original"],[data-field-unfold="sourceColor"]) .gz-nm {
       letter-spacing:-1.15px;
@@ -2122,6 +2124,9 @@
     .romb-side-measure-text { white-space:pre-line; padding-top:3px; font:11px/1.4 monospace; }
     .romb-side-motion-route path.romb-side-measure-guide {
       stroke:#a9d1dc; stroke-width:1; stroke-dasharray:3 4; opacity:.65;
+    }
+    .romb-side-motion-route path.romb-side-vertex-guides {
+      stroke:#d1f5ff; stroke-width:1.4; stroke-dasharray:7 4; opacity:.85;
     }
     .romb-side-command-grid.romb-side-motion-group { width:100%; }
     .romb-side-motion {
@@ -4413,6 +4418,36 @@
         </div>
         <button type="button" class="gz-hx romb-board-parity" id="romb-board-previous" aria-pressed="false" aria-controls="romb-field"
           title="В скрытые клетки шахматной сетки взять те же места предыдущего кадра" aria-label="Шахматка из предыдущего кадра"><span class="gz-ic" aria-hidden="true">▦</span><span class="gz-nm">Пред. шахм.</span></button>
+        <details class="romb-route-picker" id="romb-column-picker" hidden>
+          <summary class="gz-hx" aria-controls="romb-column-options" aria-label="Прореживание столбцов от оси"
+            title="Прореживание столбцов от оси. Первый столбец по обе стороны оси считается нечётным.">
+            <span class="gz-nm">Столбцы</span><span class="gz-ic" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="romb-route-options" id="romb-column-options">
+            <div role="group" aria-label="Какие столбцы скрыть">
+              <button type="button" class="gz-hx" data-romb-column-parity="all" aria-pressed="true" aria-controls="romb-field"
+                aria-label="Показать все столбцы" title="Показать все столбцы"><span class="gz-nm">Все столбцы</span></button>
+              <button type="button" class="gz-hx" data-romb-column-parity="even" aria-pressed="false" aria-controls="romb-field"
+                aria-label="Скрыть чётные столбцы слева и справа от оси" title="Скрыть чётные столбцы слева и справа от оси"><span class="gz-nm">Чётные</span></button>
+              <button type="button" class="gz-hx" data-romb-column-parity="odd" aria-pressed="false" aria-controls="romb-field"
+                aria-label="Скрыть нечётные столбцы слева и справа от оси" title="Скрыть нечётные столбцы слева и справа от оси"><span class="gz-nm">Нечётные</span></button>
+              <button type="button" class="gz-hx" data-romb-column-parity="leftEven" aria-pressed="false" aria-controls="romb-field"
+                aria-label="Скрыть чётные столбцы слева и нечётные справа от оси" title="Скрыть чётные столбцы слева и нечётные справа от оси"><span class="gz-nm">Л чёт · П нечёт</span></button>
+              <button type="button" class="gz-hx" data-romb-column-parity="leftOdd" aria-pressed="false" aria-controls="romb-field"
+                aria-label="Скрыть нечётные столбцы слева и чётные справа от оси" title="Скрыть нечётные столбцы слева и чётные справа от оси"><span class="gz-nm">Л нечёт · П чёт</span></button>
+            </div>
+            <div role="group" aria-label="Что делать со скрытыми столбцами">
+              <button type="button" class="gz-hx" data-romb-column-action="hide" aria-pressed="true" aria-controls="romb-field"
+                aria-label="Оставить выбранные столбцы пустыми" title="Оставить выбранные столбцы пустыми"><span class="gz-nm">Пропуски</span></button>
+              <button type="button" class="gz-hx" data-romb-column-action="pack" aria-pressed="false" aria-controls="romb-field"
+                aria-label="Сдвинуть видимые столбцы к оси, убрав пропуски" title="Сдвинуть видимые столбцы к оси, убрав пропуски"><span class="gz-nm">Сжать к оси</span></button>
+              <button type="button" class="gz-hx" data-romb-column-action="copy" aria-pressed="false" aria-controls="romb-field"
+                aria-label="Заполнить пропуски копиями соседних столбцов по направлению к оси" title="Заполнить пропуски копиями соседних столбцов по направлению к оси"><span class="gz-nm">Копия к оси</span></button>
+              <button type="button" class="gz-hx" data-romb-column-action="previous" aria-pressed="false" aria-controls="romb-field"
+                aria-label="Подставить на место скрытых столбцов те же столбцы предыдущего кадра" title="Подставить на место скрытых столбцов те же столбцы предыдущего кадра"><span class="gz-nm">Пред. кадр</span></button>
+            </div>
+          </div>
+        </details>
         <div class="gz-hx gz-pair gz-split gz-wl romb-pattern-pair romb-skip-rows" id="romb-trim-controls" role="group" aria-label="Сдвинуть столбцы к оси">
           <button type="button" class="gz-half gz-h0" id="romb-trim-columns" aria-pressed="false" aria-controls="romb-field"
             title="Убрать по N столбцов слева и справа от оси и сдвинуть остальные к середине. Повторное нажатие возвращает все столбцы."
@@ -4975,6 +5010,16 @@
         <button type="button" class="gz-hx" id="romb-assembly-sides" aria-pressed="false" aria-controls="romb-assembly-left romb-assembly-field romb-assembly-extra"
           aria-label="Сборка 1 — СтороныЧерёд" data-assembly-help="На нечётных шагах достроить из каждого исходного ромба две зеркальные фигуры, по одной из каждой половины. На чётных шагах поля достройки пусты.">
           <span class="gz-nm">СтороныЧерёд</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-side-all-groups" aria-pressed="false"
+          aria-label="Показывать все группы кнопок в СтороныЧерёд"
+          title="Показывать остальные группы кнопок в СтороныЧерёд. Повторное нажатие возвращает группы конструктора." hidden>
+          <span class="gz-nm">Все группы</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-side-save-preset" aria-haspopup="dialog"
+          aria-controls="romb-presets-gallery" aria-label="Сохранить СтороныЧерёд в заготовки"
+          title="Сохранить текущий кадр и раскладку СтороныЧерёд в заготовки этого браузера" hidden>
+          <span class="gz-nm">В заготовки</span>
         </button>
         <details id="romb-assembly-side-layout-picker" class="romb-route-picker" hidden>
           <summary class="gz-hx" aria-controls="romb-side-tiles" aria-label="Положение и преобразования четырёх ромбов"
