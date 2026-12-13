@@ -6612,6 +6612,7 @@
       renderingPhaseTiles = true;
       renderingPhaseSource = false;
       strobeRendering = !exporting && phaseStrobe();
+      if (sample.sides) return paintSidePhaseTiles(tiles, sample, free);
       return drawSampledTiles(tiles, sample, free);
     } finally {
       renderingPhaseTiles = sampling;
@@ -6715,8 +6716,33 @@
     context.drawImage(cycleTile.canvas, screenX + left * scale, screenY + top * scale, width * scale, height * scale);
   }
 
+  function sidePhaseBounds() {
+    if (!constructorSideView() || activeWaveBlock || !halfPhaseMode()) return null;
+    const count = 2 * sideAssemblySources().length;
+    if (!count) return null;
+    const h = rhombRows(), w = 2 * Math.floor((h - 1) / 2) + 1;
+    const points = (sideEditor.capture() ?? sidePairs(w,h)).slice(0,count);
+    const motions = sideEditor.captureMotions();
+    // Reserve the entire path so the phase origins don't move between frames.
+    const areas = points.map(([x,y], i) => {
+      const m = motions?.[i];
+      const moving = m && m.mode !== "stop" && m.mode !== "shift";
+      const dx = moving ? m.x : 0, dy = moving ? m.y : 0;
+      return [x + Math.min(0,dx), y + Math.min(0,dy), x + w + Math.max(0,dx), y + h + Math.max(0,dy)];
+    });
+    const origin = showSideSource && sideEditor.captureSource();
+    const bounds = origin && projectedBounds();
+    if (origin) areas.push([origin[0], origin[1], origin[0]+Math.ceil(bounds.right-bounds.left),
+      origin[1]+Math.ceil(bounds.bottom-bounds.top)]);
+    const x = Math.min(...areas.map(a=>a[0])), y = Math.min(...areas.map(a=>a[1]));
+    return {x,y, W:Math.max(...areas.map(a=>a[2]))-x, H:Math.max(...areas.map(a=>a[3]))-y,
+      origin,bounds, blend:freeSideBlend, recolor:sideRecolor,
+      key:JSON.stringify([points,motions,origin,freeSideBlend,sideRecolor])};
+  }
+
   function maxNestedPhaseFactor() {
-    return Math.max(2, 2 ** Math.floor(Math.log2(Math.min(field.W, field.H))));
+    const {W,H} = sidePhaseBounds() ?? field;
+    return Math.max(2, 2 ** Math.floor(Math.log2(Math.min(W,H))));
   }
 
   // The low bits select the parent. Each new pair selects a child within that parent.
@@ -6749,17 +6775,18 @@
   }
 
   function phaseSampleWindow(factor) {
-    const {W, H} = field;
+    const sides = sidePhaseBounds();
+    const {W, H} = sides ?? field;
     const fullWidth = Math.ceil(W / factor), fullHeight = Math.ceil(H / factor);
     // Bound the preview buffers when one or both open field axes grow very large.
     const width = Math.min(fullWidth, 2048);
     const cellBudget = Math.floor(4194304 / Math.min(64, factor * factor));
     const height = Math.min(fullHeight, 2048, Math.max(1, Math.floor(cellBudget / width)));
-    const column = (halfPhaseFocus?.column ?? (options.square ? (view.x - view.y) * Math.SQRT1_2 : view.x)) + fieldColumns().origin;
-    const row = (halfPhaseFocus?.row ?? (options.square ? (view.x + view.y) * Math.SQRT1_2 : view.y)) + fieldRowOrigin();
+    const column = sides ? W / 2 : (halfPhaseFocus?.column ?? (options.square ? (view.x - view.y) * Math.SQRT1_2 : view.x)) + fieldColumns().origin;
+    const row = sides ? H / 2 : (halfPhaseFocus?.row ?? (options.square ? (view.x + view.y) * Math.SQRT1_2 : view.y)) + fieldRowOrigin();
     const left = factor * clamp(Math.floor(column / factor - width / 2), 0, fullWidth - width);
     const top = factor * clamp(Math.floor(row / factor - height / 2), 0, fullHeight - height);
-    return {factor, width, height, left, top, column, row};
+    return {factor, width, height, left, top, column, row, sides};
   }
 
   // One scratch image per window also covers phases outside the current page of the grid.
@@ -6781,8 +6808,8 @@
     const shown = phaseTiles, first = shown[0].dy * factor + shown[0].dx, scratch = {};
     const difference = screenDifference;
     phasePreviews.update({
-      layout:["field", halfPhaseLayout, factor].join("/"),
-      source:field, key:[factor, left, top, width, height,
+      layout:[sample.sides ? "sides" : "field", halfPhaseLayout, factor].join("/"),
+      source:field, key:[factor, left, top, width, height, sample.sides?.key,
         options.wrap, options.wrapY, options.reverseAtContact, options.bounceAtContact, options.bounceInsideAtContact].join("/"),
       paintKey:[statisticsPaintRevision, colorKey, phaseStrobe(), strobeBits, strobePaint, holeColorFocus, phaseRecolor].join("/"),
       frame, frameKey:frame, orderScope:"field", manual:halfPhaseLayout === "manual", range:gifRange, maxFrame, openRange:openPhaseRange,
@@ -6881,7 +6908,8 @@
         difference = bits ? {field, at:frame, bits, width:previous.W, height:previous.H,
           dx:(field.W - previous.W) / 2, dy:(field.H - previous.H) / 2} : null;
         renderRhombs = sourceRhombs();
-        sample = {...phaseSampleWindow(factor), width:scene.window.width, height:scene.window.height};
+        if (!scene.window.sides)
+          sample = {...phaseSampleWindow(factor), width:scene.window.width, height:scene.window.height};
       });
       return current();
     }
@@ -6919,7 +6947,10 @@
       syncPhaseOrder();
       phaseDouble.disabled = factor >= maxNestedPhaseFactor();
       phaseShallower.disabled = factor === 2;
-      const label = "1/" + factor + " · " + formatter.format(factor * factor) + (factor * factor % 10 === 4 ? " фазы" : " фаз");
+      const sourceName = sample.sides ? "СтороныЧерёд · " : "";
+      const emptyStep = sample.sides && !sample.sides.origin && sideAssemblyStep() % 2 === 0;
+      const label = sourceName + "1/" + factor + " · " + formatter.format(factor * factor) +
+        (factor * factor % 10 === 4 ? " фазы" : " фаз") + (emptyStep ? " · Чётный кадр без достроек" : "");
       if (phaseDepthLabel.value !== label) phaseDepthLabel.value = label;
       if (seekTarget === null) updatePhasePreviews(sample);
     }
@@ -8423,6 +8454,10 @@
           }
           const raster = assemblyRaster(element);
           const placement = freeSidePlacement(sources, positions, false);
+          const digits = showBitDigits && scale >= digitMinScale && !onlyContourCells();
+          // With inherited colours each visible layer already knows the reduced
+          // bit. Recolouring replaces the entire image, so mark that result last.
+          raster.digits = digits && !sideRecolor;
           if (sideRecolor) {
             let scene = null;
             const areas = positions.slice(0, 2 * sources.length).map(([x,y]) => [x,y,x+width,y+rows]);
@@ -8457,6 +8492,21 @@
               scene = {bits, W:raster.width, H:raster.height, x:0, y:0, scale:1};
             }
             paintSideCompositionColors(raster, scene);
+            if (digits && scene.scale === 1) {
+              // Very distant tiles use a viewport-sized bit plane. Its indices
+              // are pixels, but the glyphs still belong to the world cell grid.
+              const glyph = Math.floor(scale / 7);
+              for (let py = 0; py < raster.height; py++) {
+                const cy = top + (Math.floor((py + .5 - top) / scale) + .5) * scale;
+                if (Math.abs(py - cy) > 3 * glyph) continue;
+                for (let px = 0; px < raster.width; px++) {
+                  const index = py * raster.width + px, bit = scene.bits[index];
+                  if (bit < 0) continue;
+                  const cx = left + (Math.floor((px + .5 - left) / scale) + .5) * scale;
+                  paintWaveDigitPixel(raster.pixels, index, px, py, cx, cy, glyph, bit);
+                }
+              }
+            }
           } else {
             composeSideRaster(raster, left, top, scale, paint, marks, placement, original, false);
           }
@@ -8469,23 +8519,82 @@
     });
   }
 
-  function composeSideRaster(raster, x, y, scale, paint, marks, placement, original, recolor) {
+  let sidePhaseRaster;
+  function paintSidePhaseTiles(tiles, sample, free) {
+    const {factor,width,height,left,top,sides} = sample;
+    const placement = freeSidePlacement(sideAssemblySources(),sideEditor.captureFrame(sideAssemblyStep()),false);
+    placement.blend = sides.blend;
+    const palette = [screenInk(colorWords[0],false,0),screenInk(colorWords[1],false,1)];
+    const oldSample = paintScene.plainSample, oldDifference = screenDifference;
+    // Inherit the colours of the merged field, or run the colour rules on
+    // each sampled lattice. Avoid allocating a bitmap spanning distant tiles.
+    const full = !phaseRecolor && sides.recolor && sides.W * sides.H <= 4 * 1024 * 1024;
+    const W = full ? sides.W : width, H = full ? sides.H : height;
+    if (sidePhaseRaster?.width !== W || sidePhaseRaster.height !== H)
+      sidePhaseRaster = {width:W,height:H,pixels:new Uint32Array(W*H)};
+    const raster = sidePhaseRaster;
+    try {
+      screenDifference = null;
+      const recolor = phaseRecolor || sides.recolor;
+      const marks = !recolor && (options.patternColors || options.searchAxes)
+        ? updatePatternMarks(createPatternPainter()) : null;
+      const paint = prepareAssemblyPaint(marks);
+      function compose(dx,dy,stride) {
+        const unit = 1/stride;
+        const x = -(sides.x + (full ? 0 : left)) * unit;
+        const y = -(sides.y + (full ? 0 : top)) * unit;
+        paintScene.plainSample = stride === 1 ? null : {scale:unit,x:(dx+.5)*unit,y:(dy+.5)*unit};
+        const {origin,bounds} = sides;
+        const original = origin && fieldRaster(x+(origin[0]-bounds.left)*unit,
+          y+(origin[1]-bounds.top)*unit,unit,bounds);
+        const bits = composeSideRaster(raster,x,y,unit,paint,marks,placement,original,recolor,free);
+        if (recolor) paintSideCompositionColors(raster,{bits,W,H,x:0,y:0,scale:1});
+        return bits;
+      }
+      const whole = full && compose(0,0,1);
+      for (const tile of tiles) {
+        const bits = full ? whole : compose(tile.dx,tile.dy,factor);
+        if (free && tile.freeCells?.length !== tile.words.length) tile.freeCells = new Uint8Array(tile.words.length);
+        if (!full) {
+          tile.words.set(raster.pixels);
+          if (free) for (let i=0;i<bits.length;i++) tile.freeCells[i] = bits[i]+1;
+        } else {
+          tile.words.fill(0);
+          if (free) tile.freeCells.fill(0);
+          for (let r=0,y=top+tile.dy;r<height && y<H;r++,y+=factor) {
+            for (let c=0,x=left+tile.dx;c<width && x<W;c++,x+=factor) {
+              tile.words[r*width+c] = raster.pixels[y*W+x];
+              if (free) tile.freeCells[r*width+c] = bits[y*W+x]+1;
+            }
+          }
+        }
+        if (!free && tile.ctx) tile.ctx.putImageData(tile.image,0,0);
+      }
+      return palette;
+    } finally {
+      paintScene.plainSample = oldSample;
+      screenDifference = oldDifference;
+    }
+  }
+
+  function composeSideRaster(raster, x, y, scale, paint, marks, placement, original, recolor, capture = false) {
     const {pixels, width, height} = raster;
     let sourceBits = null;
     if (original) {
       raster.samples ??= createFlatSamples(width, true);
       paintFieldColors(original, scale, width, height, marks, pixels, raster.samples, undefined, true);
       sourceBits = paintBitPlanes.get(pixels);
+      if (raster.digits) paintFieldBitMarks(original, scale, raster.image);
     } else pixels.fill(0);
     let result = null;
-    if (recolor) {
+    if (recolor || capture) {
       result = sourceBits;
       if (!result) {
         raster.resultBits ??= new Int8Array(pixels.length);
         result = raster.resultBits.fill(-1);
       }
     }
-    paintSideAssemblyPlacement(raster, x, y, scale, paint, placement, sourceBits, result);
+    paintSideAssemblyPlacement(raster, x, y, scale, paint, placement, sourceBits, result, recolor);
     return result;
   }
 
@@ -8510,6 +8619,8 @@
       paintLocalField(local, first, end, paint => {
         paintFieldColors({x,y,bounds}, scale, raster.width, raster.height, paint.marks,
           raster.pixels, raster.samples, paint);
+        if (showBitDigits && scale >= digitMinScale && !onlyContourCells())
+          paintFieldBitMarks({x,y,bounds}, scale, raster.image);
       }, {factor:1, offsetX:0, offsetY:0});
     } finally {
       [options.square, options.markRepeats, rowVisibility, hiddenCheckerBits, paintScene.packed, screenDifference] = previous;
@@ -8554,14 +8665,14 @@
     return {width:2 * radius + 1 + right, height:Math.max(1, sources.length) * (pairHeight + 2) - 2, tiles};
   }
 
-  function paintSideAssemblyPlacement(raster, x, y, scale, paint, {tiles,blend}, sourceBits, resultBits) {
+  function paintSideAssemblyPlacement(raster, x, y, scale, paint, {tiles,blend}, sourceBits, resultBits, recolor) {
     let mixed;
     if (blend) {
       raster.coverage ??= new Uint8Array(raster.pixels.length);
       if (sourceBits) {
         for (let i = 0; i < sourceBits.length; i++) raster.coverage[i] = sourceBits[i] + 1;
       } else raster.coverage.fill(0);
-      mixed = {bits:raster.coverage, mode:blend, result:resultBits};
+      mixed = {bits:raster.coverage, mode:blend, result:resultBits, recolor};
     }
     for (const [center, top, side, source, transform] of tiles) {
       paintSideAssemblyPixels(raster, side, scale, x + center * scale, y + top * scale, paint, source, transform, mixed);
@@ -8645,7 +8756,7 @@
           bit = reduced ^ Number(previous && mixed.mode === "xnor");
           if (mixed.result) {
             mixed.result[index] = bit;
-            continue;
+            if (mixed.recolor) continue;
           }
           pixels[index] = 0;
           if (paintBitTarget?.output === pixels) paintBitTarget.bits[index] = bit;
@@ -17819,9 +17930,13 @@
     redraw();
   });
   bitDigitsButton?.addEventListener("click", () => {
-    showBitDigits = !showBitDigits;
+    // A saved scene can have digits enabled while zoomed out. The first
+    // click in that state should reveal the digits on the selected rhomb.
+    const sideZoom = constructorSideView() && !sideEditorPanel.hidden &&
+      zoomMode !== "locked" && selectedFieldScale(projectedBounds()) < digitMinScale;
+    showBitDigits = sideZoom || !showBitDigits;
     if (showBitDigits) showBitCenters = false;
-    if (showBitDigits && fieldWave?.values && zoomMode !== "locked" && selectedFieldScale(projectedBounds()) < digitMinScale) {
+    if (sideZoom || (showBitDigits && fieldWave?.values && zoomMode !== "locked" && selectedFieldScale(projectedBounds()) < digitMinScale)) {
       zoomTo(digitMinScale);
     }
     syncEdgeButtons();
