@@ -727,12 +727,16 @@
     function between(value, a, b) {
       return Math.max(Math.min(a,b), Math.min(value,Math.max(a,b)));
     }
-    function sideAxisCenter() {
+    function sideWindow() {
       const unit = snapshot.ratio / pixelsPerCell;
+      return sideLimits() ?? [0,viewport.clientHeight*unit];
+    }
+    function sideAxisCenter() {
+      const unit = snapshot.ratio / pixelsPerCell, [top,bottom]=sideWindow();
       const offsetX = snapshot.width / 2, offsetY = snapshot.height / 2;
-      // Keep the displayed guides on a cell centre that a diamond can reach.
+      // Choose the closest cell to the fixed crosshair, independently of the layout.
       return [Math.round(camera[0] + viewport.clientWidth * unit / 2 - offsetX) + offsetX,
-        Math.round(camera[1] + viewport.clientHeight * unit / 2 - offsetY) + offsetY];
+        Math.round(camera[1] + (top+bottom)/2 - offsetY) + offsetY];
     }
     // Work in cells, so zoom and device pixel ratio affect only the capture distance.
     function placeSide(raw,index,free,vectorOrigin=null) {
@@ -766,7 +770,7 @@
         }
       }
       const mx=Math.round(viewport.clientWidth*ratio/pixelsPerCell/4);
-      const my=Math.round(viewport.clientHeight*ratio/pixelsPerCell/4);
+      const [top,bottom]=sideWindow(), my=Math.round((bottom-top)/4);
       attract(fieldCenter.map((v,k)=>v-center[k]),-1,[[0,0],[mx,0],[-mx,0],[0,my],[0,-my]]);
       const marks=[[0,0],...tips.slice(1).map(t=>t.map(n=>Math.sign(n)*Math.round(Math.abs(n)/2))),...tips.slice(1)];
       for (let i=0;i<count;i++) {
@@ -842,14 +846,10 @@
       if (!limits || !areas.length) return;
       const top = Math.min(...areas.map(area => area[1]));
       const bottom = Math.max(...areas.map(area => area[3]));
-      camera[1] = between(camera[1], top - limits[0], bottom - limits[1]);
-    }
-    function limitSideObject(y, height) {
-      const limits = sideLimits();
-      if (!limits) return Math.round(y);
-      const a = camera[1] + limits[0], b = camera[1] + limits[1] - height;
-      const low = Math.ceil(Math.min(a,b)), high = Math.floor(Math.max(a,b));
-      return low <= high ? between(Math.round(y),low,high) : Math.round((a+b)/2);
+      // Keep a sliver of the scene reachable, without fitting all figures
+      // back inside the viewport after a drag.
+      const inset=Math.min((limits[1]-limits[0])/4,24*snapshot.ratio/pixelsPerCell,(bottom-top)/2);
+      camera[1] = between(camera[1],top+inset-limits[1],bottom-inset-limits[0]);
     }
     function wheelZone(clientX, clientY) {
       if (!sides || !snapshot || !positions) return "";
@@ -1102,8 +1102,9 @@
         }
         followMotionFrame = snapshot.at;
         const [axisX,axisY] = sideAxisCenter();
-        root.style.setProperty("--romb-side-axis-x", (axisX - camera[0]) * zoom + "px");
-        axes.style.setProperty("--romb-side-axis-y", (axisY - camera[1]) * zoom + "px");
+        const [first,last]=sideWindow();
+        root.style.setProperty("--romb-side-axis-x","50%");
+        axes.style.setProperty("--romb-side-axis-y",(first+last)*zoom/2+"px");
         const match = drag?.match ?? motionDrag?.preview?.match;
         const [dragX,dragY] = drag ? points[drag.index] : [];
         axes.toggleAttribute("data-snap-x", !!match && dragX + width / 2 === axisX);
@@ -1296,7 +1297,7 @@
       remember();
       if (sides) {
         const [left,top] = positionAt(index);
-        positions[index] = baseAt(index,[left + dx, dy ? limitSideObject(top + dy,snapshot.height) : top]);
+        positions[index] = baseAt(index,[left + dx, top + dy]);
       } else positions = positions.map(([x,y],i) => together || i === index ? [x+dx,y+dy] : [x,y]);
       select(index);
       const zoom = pixelsPerCell / snapshot.ratio;
@@ -1372,7 +1373,9 @@
       if (!drag || !snapshot) return;
       const box = viewport.getBoundingClientRect(), scale = snapshot.ratio / pixelsPerCell;
       const scroll = (v, low, high) => v < low + 20 ? -6 : v > high - 20 ? 6 : 0;
-      const dx = scroll(drag.pointerX, box.left, box.right), dy = sides ? 0 : scroll(drag.pointerY, box.top, box.bottom);
+      const [top,bottom]=sides ? sideWindow() : [0,box.height*scale];
+      const dx = scroll(drag.pointerX, box.left, box.right);
+      const dy = scroll(drag.pointerY,box.top+top/scale,box.top+bottom/scale);
       camera[0] += dx * scale;
       camera[1] += dy * scale;
       const position = [drag.start[0] + (drag.pointerX-drag.x)*scale + camera[0]-drag.camera[0],
@@ -1383,11 +1386,6 @@
       } else {
         if (sides) {
           const placement=placeSide(position,drag.index,drag.free);
-          const y=limitSideObject(placement.point[1],snapshot.height);
-          if (y!==placement.point[1]) {
-            placement.point[1]=y;
-            placement.match=null; placement.lines=[]; placement.mark=null;
-          }
           Object.assign(drag,placement);
         } else positions[drag.index]=drag.shape ? snap(drag.shape,position,drag.targets,6*scale) : position.map(Math.round);
       }
@@ -1407,7 +1405,7 @@
         if (event.pointerId !== sourceDrag?.pointer || !snapshot?.source) return;
         const unit = snapshot.ratio / pixelsPerCell;
         sourcePosition = [sourceDrag.before[0] + Math.round((event.clientX-sourceDrag.x)*unit),
-          limitSideObject(sourceDrag.before[1] + (event.clientY-sourceDrag.y)*unit, snapshot.source.height)];
+          Math.round(sourceDrag.before[1] + (event.clientY-sourceDrag.y)*unit)];
         schedule();
       });
       sourceHandle.addEventListener("lostpointercapture", event => {
@@ -1426,7 +1424,7 @@
         event.preventDefault();
         event.stopPropagation();
         remember();
-        sourcePosition = [sourcePosition[0]+dx,limitSideObject(sourcePosition[1]+dy,snapshot.source.height)];
+        sourcePosition = [sourcePosition[0]+dx,sourcePosition[1]+dy];
         commit();
       });
     }

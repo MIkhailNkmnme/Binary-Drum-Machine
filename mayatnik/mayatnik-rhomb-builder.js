@@ -149,6 +149,60 @@
     return [...vertices,...mids,point(centerOfMass.x/vertices.length,centerOfMass.y/vertices.length)];
   }
 
+  // Integer cell centres satisfy four pairs of bounds: x, y, x+y, x-y.
+  // This also covers half diamonds and legacy shapes with two middle rows.
+  function footprint(p,{x,y}=p) {
+    const e=extent(p), r=half(p), l=x-e.l, h=x+e.r, t=y-e.t, b=y+e.b;
+    return {l,h,t,b,lo:Math.max(x+y-r,l+t),hi:Math.min(x+y+r,h+b),
+      min:Math.max(x-y-r,l-b),max:Math.min(x-y+r,h-t)};
+  }
+  function commonRows(a,b,dx=0,dy=0) {
+    // Cells in a whose neighbour at (dx,dy) lies in b.
+    const l=Math.max(a.l,b.l-dx), h=Math.min(a.h,b.h-dx);
+    if (l>h || a.b<b.t-dy || a.t>b.b-dy) return;
+    const lo=Math.max(a.lo,b.lo-dx-dy), hi=Math.min(a.hi,b.hi-dx-dy);
+    const min=Math.max(a.min,b.min-dx+dy), max=Math.min(a.max,b.max-dx+dy);
+    if (lo>hi || min>max) return;
+    const t=Math.max(a.t,b.t-dy,lo-h,l-max,Math.ceil((lo-max)/2));
+    const bottom=Math.min(a.b,b.b-dy,hi-l,h-min,Math.floor((hi-min)/2));
+    if (t<=bottom) return {l,h,t,b:bottom,lo,hi,min,max};
+  }
+  const neighbours=[[1,0],[-1,0],[0,1],[0,-1]];
+  function containsCell(p,x,y) {
+    return x>=p.l && x<=p.h && y>=p.t && y<=p.b &&
+      x+y>=p.lo && x+y<=p.hi && x-y>=p.min && x-y<=p.max;
+  }
+  function traceSeams(shapes,segment) {
+    for (let i=0;i<shapes.length;i++) for (let j=i+1;j<shapes.length;j++) {
+      const a=shapes[i],b=shapes[j];
+      if (a.h+1<b.l || b.h+1<a.l || a.b+1<b.t || b.b+1<a.t || commonRows(a,b)) continue;
+      for (const [dx,dy] of neighbours) {
+        const rows=commonRows(a,b,dx,dy);
+        if (!rows) continue;
+        const masks=shapes.filter(c=>c!==a && c!==b && c.l<=rows.h+1 && c.h>=rows.l-1 &&
+          c.t<=rows.b+1 && c.b>=rows.t-1);
+        for (let y=rows.t;y<=rows.b;y++) {
+          const right=Math.min(rows.h,rows.hi-y,rows.max+y);
+          for (let x=Math.max(rows.l,rows.lo-y,rows.min+y);x<=right;x++) {
+            if (masks.some(c=>containsCell(c,x,y)||containsCell(c,x+dx,y+dy))) continue;
+            const u=x+dx/2,v=y+dy/2;
+            segment(point(u-dy/2,v-dx/2),point(u+dy/2,v+dx/2));
+          }
+        }
+      }
+    }
+  }
+
+  function axisMarks(p) {
+    const center=point(p.x,p.y);
+    const marks=[center];
+    for (const v of anchors(p).slice(0,cornersOf[p.cut].length)) {
+      const mid=d=>Math.sign(d)*Math.round(Math.abs(d)/2);
+      marks.push(point(center.x+mid(v.x-center.x),center.y+mid(v.y-center.y)));
+    }
+    return marks;
+  }
+
   function inRows(value,n) {
     if (!Number.isFinite(value) || !n || !value) return String(value);
     const amount=Math.abs(value);
@@ -761,6 +815,29 @@
         const e=extent(q);
         label(point(q.x,q.y-e.t),"№"+(i+1)+"  "+(e.l+e.r+1)+" × "+(e.t+e.b+1),color,0,-18);
       }
+      // Show the same poses as the outlines: initial geometry while dragging,
+      // current frame otherwise. Coincident odd/even paths share one contour.
+      const shapes=[];
+      for (const item of items) {
+        const seen=new Set();
+        for (const route of paths(item)) {
+          const poses=frame>1 && !drag ? positions(route,frame-1) : [route];
+          for (const pos of poses) {
+            const key=pos.x+","+pos.y;
+            if (!seen.has(key)) shapes.push(footprint(route,pos));
+            seen.add(key);
+          }
+        }
+      }
+      if (shapes.length>1) {
+        ctx.beginPath();ctx.setLineDash([]);
+        traceSeams(shapes,(a,b)=>{
+          const u=project(a),v=project(b);
+          ctx.moveTo(u.x,u.y);ctx.lineTo(v.x,v.y);
+        });
+        ctx.strokeStyle="#211606";ctx.lineWidth=6;ctx.stroke();
+        ctx.strokeStyle="#ffce42";ctx.lineWidth=3;ctx.stroke();
+      }
       const indices=cornersOf[p.cut];
       indices.forEach((k,i)=>dot(a[i],"size"+k,cyan,5,true));
       for (let i=indices.length;i<2*indices.length;i++) dot(a[i],null,cyan,3);
@@ -817,6 +894,8 @@
       const {W,H,val}=field(), threshold=Math.min(9/camera.unit,Math.max(1,radius(drag.original)/3));
       const targets=[{x:(W-1)/2,y:(H-1)/2,label:"Центр поля"}],edges=[];
       const centers=[{...targets[0],label:"поля"}];
+      const marks=[targets[0]], adjacent=[];
+      for (const [u,v] of neighbours) marks.push({x:(W-1)*(2+u)/4,y:(H-1)*(2+v)/4,label:"Середина полуоси поля"});
       for (const x of [0,(W-1)/2,W-1]) for (const y of [0,(H-1)/2,H-1])
         targets.push({x,y,label:"Граница поля"});
       for (const [i,item] of items.entries()) for (const p of paths(item)) {
@@ -824,6 +903,8 @@
         if (self && excludeSelf) continue;
         const shape=self?drag.original:p;
         centers.push({x:shape.x,y:shape.y,label:"№"+(i+1)});
+        axisMarks(shape).forEach((mark,j)=>marks.push({...mark,label:(j?"Середина полуоси":"Центр")+" №"+(i+1)}));
+        if (center) adjacent.push({bounds:footprint(shape),number:i+1});
         const corners=anchors(shape), n=cornersOf[shape.cut].length;
         for(let j=0;j<n;j++) edges.push([corners[j],corners[(j+1)%n],i+1]);
         corners.forEach((v,j)=>targets.push({...v,label:(j<n?"Вершина":j<2*n?"Середина грани":"Центр")+" №"+(i+1)}));
@@ -877,6 +958,35 @@
           const dx=aligned.x.delta, dy=aligned.y.delta;
           best={x:v.x+dx,y:v.y+dy,dx,dy,label:"Оси X и Y",rank:.125,d:Math.hypot(dx,dy),
             lines:[aligned.x.guide,aligned.y.guide]};
+        }
+      }
+      const vertices=center ? [point(center.x,center.y),...points.slice(0,cornersOf[o.cut].length)] : points;
+      for (const v of vertices) for (const mark of marks) offer(v,mark,0);
+      if (center) {
+        const base=point(integer(center.x),integer(center.y-half(o))+half(o));
+        const a=footprint(o,base);
+        // A geometric edge passes through bit centres. Place the next diamond
+        // one cell beyond that line and verify actual cell adjacency.
+        for (const {bounds:b,number} of adjacent) {
+          for (const [lo,hi,u,v] of [["l","h",1,0],["t","b",0,1],["lo","hi",1,1],["min","max",1,-1]]) {
+            for (const d of [b[lo]-a[hi]-1,b[hi]-a[lo]+1]) {
+              if (Math.abs(d)>threshold*2+2) continue;
+              const sx=u && v ? Math.round((d+center.x-base.x-v*(center.y-base.y))/2) : u*d;
+              const sy=v*(d-u*sx);
+              const pos=point(base.x+sx,base.y+sy);
+              const dx=pos.x-center.x,dy=pos.y-center.y,distance=Math.hypot(dx,dy);
+              if (distance>threshold || (best && best.rank<=0 && best.d<=distance)) continue;
+              const q=footprint(o,pos);
+              if (q.l<0 || q.t<0 || q.h>=W || q.b>=H || commonRows(q,b)) continue;
+              for (const [i,j] of neighbours) {
+                const row=commonRows(q,b,i,j);
+                if (!row) continue;
+                const x=Math.max(row.l,row.lo-row.t,row.min+row.t);
+                best={x:x+i/2,y:row.t+j/2,dx,dy,d:distance,rank:-1,label:"Стык с №"+number};
+                break;
+              }
+            }
+          }
         }
       }
       for (const v of points) {
