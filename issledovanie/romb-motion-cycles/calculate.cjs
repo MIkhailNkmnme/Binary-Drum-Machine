@@ -280,8 +280,48 @@ function linear(args,limit) {
 const sizes=Array.from({length:10},(_,i)=>8<<i);
 const modes={pendulum:"Маятник",recenter:"К центру",sync:"Подряд",double:"Два подряд",inward:"Навстречу",off:"Оси выключены"};
 const routes={ordinary:"Обычный",cw:"По часовой",ccw:"Против часовой",cwRhomb:"Ромб по часовой",opposing:"Встречный обход",lower:"Левая ↔ правая",baseUp:"Снизу вверх",topSides:"Верх ↔ бока"};
+function readResults() {
+  const source=fs.readFileSync(path.join(__dirname,"results.js"),"utf8").trim();
+  return JSON.parse(source.replace(/^window\.RhombMotionCycles\s*=\s*/,"").replace(/;$/,""));
+}
+
+// Independent return search: retain every complete state, without sampling
+// by route stride, polynomial reduction, formulas or hash comparisons.
+function verify({revision:version,rows,sizes}) {
+  const assert=require("node:assert/strict");
+  assert.equal(version,revision);
+  let checked=0,steps=0;
+  for (const [key,values] of Object.entries(rows)) {
+    const [mode,shape,route,flags]=key.split("/");
+    for (const [i,n] of sizes.entries()) {
+      const r=values[i];
+      if (n>64 || !r?.period || Number(r.period)>20000) continue;
+      const seen=new Map(), run=model(n,mode,route,shape==="triangle",Number(flags));
+      const start=Number(r.start), period=Number(r.period);
+      let firstRepeat=null;
+      for (let t=0;t<=start+period;t++) {
+        const state=run.key()+"|"+bytes(run).toString("base64");
+        if (seen.has(state)) {
+          firstRepeat=[seen.get(state),t-seen.get(state)];
+          break;
+        }
+        seen.set(state,t);
+        run.step();
+        steps++;
+      }
+      assert.deepEqual(firstRepeat,[start,period],key+" N="+n);
+      checked++;
+    }
+  }
+  assert.ok(checked>0);
+  console.log({checked,steps});
+}
+if (process.argv.includes("--verify")) {
+  verify(readResults());
+  return;
+}
 const rows={};
-const previous=process.argv.includes("--extend") ? JSON.parse(fs.readFileSync(path.join(__dirname,"results.js"),"utf8").split(" = ")[1].split(";")[0]).rows : {};
+const previous=process.argv.includes("--extend") ? readResults().rows : {};
 for(const mode in modes) for (const triangle of [false,true]) {
   for(const route in routes) {
     if ((triangle && route==="cwRhomb") || (!triangle && route==="baseUp") || (mode==="off" && route==="ordinary")) continue;

@@ -86,7 +86,8 @@
   </details>
   <footer><a href="calculate.cjs">Исходник расчёта</a><a href="results.js">Все результаты</a>
     <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/1ff62c76c410e3c081255cc3c087f9124ecf6676/mayatnik/mayatnik-rhomb-pendulum.js">Версия движка</a>
-    <small>Черновик · проверки пользователем</small></footer>
+    <small>Черновик · 115 циклов проверены покадрово</small></footer>
+  <p class="note">Для размеров 8, 16, 32 и 64 проверены все 115 найденных периодов до 20 000 кадров включительно. На каждом шаге сравнивали поле и фазу движения с предыдущими состояниями. Первый повтор во всех случаях подтвердил начало и период. Для воспроизведения в полной копии репозитория выполните <code>node issledovanie/romb-motion-cycles/calculate.cjs --verify</code>. Проверка использует тот же движок и отдельный поиск первого повтора.</p>
 </main>
 <script src="results.js?v=001"></script>
 <script>

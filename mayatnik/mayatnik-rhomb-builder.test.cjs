@@ -10,7 +10,10 @@ test("integer and half-row centres, vertices and midpoints",()=>{
     {x:20,y:12},{x:24,y:16},{x:20,y:20},{x:16,y:16},{x:22,y:14}
   ]);
   assert.equal(shape({h:8}).y,16.5);
-  assert.equal(shape({h:8000}).h,33);
+  // A forced resize picks the largest complete Sierpinski triangle.
+  assert.equal(shape({h:8000}).h,31);
+  assert.equal(normalize({h:8000},{W:41,H:30}).h,15);
+  assert.equal(shape({h:33}).h,33); // A legacy shape that still fits is preserved.
   assert.equal(shape({dx:40,dy:20}).dy,8);
 });
 
