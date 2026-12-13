@@ -6779,9 +6779,10 @@
     const {W, H} = sides ?? field;
     const fullWidth = Math.ceil(W / factor), fullHeight = Math.ceil(H / factor);
     // Bound the preview buffers when one or both open field axes grow very large.
+    const wholeAssembly = sides && factor === 2 && fullWidth <= 2048 && fullHeight <= 2048 && fullWidth * fullHeight <= 2097152;
     const width = Math.min(fullWidth, 2048);
     const cellBudget = Math.floor(4194304 / Math.min(64, factor * factor));
-    const height = Math.min(fullHeight, 2048, Math.max(1, Math.floor(cellBudget / width)));
+    const height = wholeAssembly ? fullHeight : Math.min(fullHeight, 2048, Math.max(1, Math.floor(cellBudget / width)));
     const column = sides ? W / 2 : (halfPhaseFocus?.column ?? (options.square ? (view.x - view.y) * Math.SQRT1_2 : view.x)) + fieldColumns().origin;
     const row = sides ? H / 2 : (halfPhaseFocus?.row ?? (options.square ? (view.x + view.y) * Math.SQRT1_2 : view.y)) + fieldRowOrigin();
     const left = factor * clamp(Math.floor(column / factor - width / 2), 0, fullWidth - width);
@@ -6938,7 +6939,7 @@
         tile.display.style.height = tile.canvas.style.height;
       }
     }
-    if (free) freeHalfPhases.paint({width, height, ratio, playing:fieldWave?.values ? fieldWave.moving : playing,
+    if (free) freeHalfPhases.paint({width, height, ratio, fitAfterPlacement:!!sample.sides, playing:fieldWave?.values ? fieldWave.moving : playing,
       tiles:activeWaveBlock ? phaseTiles.map(tile => ({...tile, words:tile.words.slice(), freeCells:tile.freeCells.slice()})) : phaseTiles,
       palette, highlights:sequenceInks, mode:freePhaseBlend, cellSize});
     if (!activeWaveBlock && !fieldWave?.values && separateHalfPhases && phaseDepthGroup) {
@@ -8419,6 +8420,21 @@
     return sideLabels.map((_,i) => [(i%2)*(width+24), Math.floor(i/2)*(height+24)]);
   }
 
+  function sideTriangleField(source, side, reversed, rows, radius) {
+    const {W,H,val} = field;
+    const foldX = foldsPassHorizontally(), foldY = narrowVertical();
+    return {W:2*radius+1,H:rows,bitAt(column,row) {
+      const distance = Math.abs(column-radius);
+      if (distance > Math.min(row,rows-1-row)) return -1;
+      const local = reversed ? rows-1-row : row;
+      const point = local < depth ? source.upper : source.lower;
+      const x = point.center + side * distance, y = point.top + local;
+      const cx = foldX ? MayatnikEdgeFlow.mapColumn(x,W,!routeWrap) : x;
+      const cy = foldY ? MayatnikEdgeFlow.mapColumn(y,H,!routeWrapY) : y;
+      return cx>=0 && cx<W && cy>=0 && cy<H ? val[cy*W+cx] : -1;
+    }};
+  }
+
   function paintSideEditor(ratio, scale, marks, strobePhase, paint, rows, radius, sources) {
     const bounds = showSideSource ? projectedBounds() : null;
     const source = bounds && {
@@ -8437,6 +8453,9 @@
     const width = 2 * radius + 1;
     sideEditor.paint({width, height:rows, ratio, cellSize:scale, count:2 * sources.length, source, at:sideAssemblyStep(), playing,
       shape:[[width/2,0],[width,rows/2],[width/2,rows],[0,rows/2]],
+      triangleField:(index, flip) => sideAssemblyStep() % 2 === 1 &&
+        sideTriangleField(sources[Math.floor(index/2)], index%2 ? 1 : -1,
+          Boolean(flip & 2), rows, radius),
       draw(element, positions, left, top, sourceOrigin, schematic) {
         const previous = [paintScene.packed, screenDifference, paintScene.plainSample, strobeRendering];
         try {
@@ -9761,6 +9780,7 @@
       }
       fieldBoard.toggleAttribute("data-phase-list",phaseListView);
       fieldBoard.toggleAttribute("data-phase-field",phaseField);
+      fieldBoard.toggleAttribute("data-phase-editor",phaseField && free);
       for (const group of phaseMenuGroups) {
         const visible=["layout","depth","preview","gif"].includes(group.dataset.rombPhaseMenu) ? halfPhases
           : group.dataset.rombPhaseMenu==="blend" ? free : phaseField && free;

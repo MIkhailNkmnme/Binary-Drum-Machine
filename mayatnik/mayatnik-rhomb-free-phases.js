@@ -71,6 +71,22 @@
     return position.map((coordinate,axis) => Math.round(coordinate + shift[axis]));
   }
 
+  function triangleSnap(anchors, raw, targets, tolerance) {
+    let best;
+    for (const {index, origin, nearest} of targets) {
+      if (!nearest) continue;
+      for (const [x, y] of anchors) {
+        const vertex = nearest(raw[0] + x - origin[0] - .5, raw[1] + y - origin[1] - .5, tolerance);
+        if (!vertex) continue;
+        const mark = vertex.map((v,k) => origin[k] + v + .5);
+        const distance = Math.hypot(mark[0] - raw[0] - x, mark[1] - raw[1] - y);
+        if (best && distance >= best.distance) continue;
+        best = {index, distance, mark, point:[Math.round(mark[0] - x), Math.round(mark[1] - y)]};
+      }
+    }
+    return best;
+  }
+
   function sideSnapMatch(shape, position, targets) {
     const moving = geometry(shape, position);
     const near = (a,b) => Math.abs(a - b) < 1e-6;
@@ -115,10 +131,12 @@
   // for the lifetime of one sample, including reflections of that sample.
   function phaseShape(tile,width,height,flip) {
     const cells=tile.freeCells;
-    function has(x,y) {
-      return x>=0 && y>=0 && x<width && y<height &&
-        !!cells[(flip&2 ? height-1-y : y)*width+(flip&1 ? width-1-x : x)];
+    function cellAt(x,y) {
+      if (x<0 || y<0 || x>=width || y>=height) return 0;
+      return cells[(flip&2 ? height-1-y : y)*width+(flip&1 ? width-1-x : x)];
     }
+    const has = (x,y) => !!cellAt(x,y);
+    const bitAt = (x,y) => (cellAt(x,y) & 3) - 1;
     function profile(length,span,at) {
       const lo=new Int32Array(length), hi=new Int32Array(length);
       for (let i=0;i<length;i++) {
@@ -143,7 +161,18 @@
         tips.push(p);
       }
     }
-    return {has,profiles:[rows,cols],polygon,axes,tips,edges:empty ? [] : edges,flip,empty};
+    const bitTips = [];
+    for (const [axis, {lo,hi}] of [rows,cols].entries()) {
+      const first = hi.findIndex(value => value >= 0);
+      if (first < 0) continue;
+      let last = hi.length-1;
+      while (hi[last] < 0) last--;
+      for (const edge of [first,last]) {
+        const midway = Math.round((lo[edge]+hi[edge])/2)+.5;
+        bitTips.push(axis ? [edge+.5,midway] : [midway,edge+.5]);
+      }
+    }
+    return {has,bitAt,profiles:[rows,cols],polygon,axes,tips,bitTips,edges:empty ? [] : edges,flip,empty};
   }
 
   // At a given transverse offset find the first translation that touches
@@ -614,7 +643,7 @@
     });
     let magnet = true, together = false, hand = false;
     const undo = [], redo = [];
-    const snapButton = diamond(flip,"⊙","Привязка к осям, центру, серединам полуосей, граням и вершинам. Alt временно отключает магнит",() => {magnet = !magnet; select(active); schedule();});
+    const snapButton = diamond(flip,"⊙","Привязка к осям, граням и вершинам, включая перевёрнутые треугольники. Alt временно отключает магнит",() => {magnet = !magnet; select(active); schedule();});
     const grid = diamond(layout,"⊞",sides ? "Разложить ромбы парами" : "Разложить фазы сеткой 2×2",() => arrange(false));
     const back = diamond(layout,"↶","Отменить изменение раскладки",() => travel(undo,redo));
     const next = diamond(layout,"↷","Повторить изменение раскладки",() => travel(redo,undo));
@@ -897,7 +926,8 @@
       const center=[width/2,height/2], tolerance=Math.min(9*ratio/pixelsPerCell,Math.max(1,width/6));
       const result={point:raw.map(Math.round),lines:[],match:null,mark:null};
       if (!magnet || free) return result;
-      const targets=[], axes=[null,null];
+      const targets=[], triangleTargets=[], axes=[null,null];
+      const gesture = drag ?? motionDrag;
       function align(p,id,tips) {
         for (let k=0;k<2;k++) {
           const span=k ? height : width;
@@ -930,6 +960,14 @@
         if (i===index) continue;
         const p=positionAt(i);
         targets.push({...geometry(shape,p),index:i});
+        if (snapshot.triangleField && gesture) {
+          const indexes = gesture.triangleIndexes ??= [];
+          if (!(i in indexes)) {
+            const bits = snapshot.triangleField(i, orientation[i]);
+            indexes[i] = bits && window.MayatnikRhombAreaFill?.triangleVertexIndex(bits);
+          }
+          triangleTargets.push({index:i, origin:p, nearest:indexes[i]});
+        }
         align(p,i,true);
         attract(p,i,marks);
         // Nearest lattice point on the outside of the other diamond.
@@ -951,7 +989,14 @@
         }
       }
       const axisPoint=raw.map((v,k)=>Math.round(v+(axes[k]?.d??0)));
-      if (landmark && (!contact || (landmark.d<contact.d && !landmark.tip))) {
+      const mid = Math.floor((height-1)/2) + .5;
+      const bitTips = [[width/2,.5],[width-.5,mid],[width/2,height-.5],[.5,mid]];
+      const triangle = triangleSnap(bitTips, raw, triangleTargets, tolerance);
+      if (triangle && triangle.distance <= Math.min(contact?.d ?? Infinity, landmark?.d ?? Infinity)) {
+        result.point = triangle.point;
+        result.mark = triangle.mark;
+        result.match = {index:triangle.index,label:"вершина перевёрнутого треугольника"};
+      } else if (landmark && (!contact || (landmark.d<contact.d && !landmark.tip))) {
         result.point=landmark.point;
         result.mark=landmark.mark;
         result.match={index:landmark.index,label:landmark.label};
@@ -1000,7 +1045,7 @@
     function placePhase(raw,index,free,all) {
       const result={point:raw.map(Math.round),lines:[],mark:null};
       if (!magnet || free) return result;
-      const shapes=phaseShapes(), moving=shapes[index], axes=[null,null], targets=[];
+      const shapes=phaseShapes(), moving=shapes[index], axes=[null,null], targets=[], triangleTargets=[];
       const zoom=pixelsPerCell/snapshot.ratio;
       const tolerance=Math.min(9/zoom,Math.max(1,Math.min(snapshot.width,snapshot.height)/6));
       let landmark, contact;
@@ -1025,13 +1070,23 @@
         if (i===index || shapes[i].empty) continue;
         const shape=shapes[i], p=positions[i], target=geometry(shape.polygon,p);
         targets.push(target);
+        if (drag) {
+          const indexes = drag.triangleIndexes ??= [];
+          indexes[i] ??= window.MayatnikRhombAreaFill?.triangleVertexIndex(
+            {W:snapshot.width,H:snapshot.height,bitAt:shape.bitAt});
+          triangleTargets.push({index:i,origin:p,nearest:indexes[i]});
+        }
         const marks=shape.tips.map(tip=>tip.map((v,k)=>p[k]+(v+shape.axes[k])/2));
         attract(target.axes,marks);
         const hit=phaseContact(moving,shape,p,raw,tolerance);
         if (hit && (!contact || hit.distance<contact.distance)) contact={...hit,i};
       }
       const aligned=raw.map((v,k)=>axes[k]?.value??Math.round(v));
-      if (landmark && (!contact || landmark.distance<contact.distance)) {
+      const triangle = triangleSnap(moving.bitTips, raw, triangleTargets, tolerance);
+      if (triangle && triangle.distance <= Math.min(contact?.distance ?? Infinity, landmark?.distance ?? Infinity)) {
+        result.point = triangle.point;
+        result.mark = triangle.mark;
+      } else if (landmark && (!contact || landmark.distance<contact.distance)) {
         result.point=landmark.point;
         result.mark=landmark.mark;
       } else if (contact) {
@@ -1602,7 +1657,7 @@
         drag = null;
         if (JSON.stringify(before) !== JSON.stringify(capture())) {
           remember(before);
-          if (overview) fitPhases(false);
+          if (overview || snapshot?.fitAfterPlacement) fitPhases(false);
           commit();
         } else schedule();
       });

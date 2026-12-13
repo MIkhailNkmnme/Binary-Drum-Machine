@@ -585,7 +585,7 @@
     });
     buttons.presets.setAttribute("aria-haspopup","dialog");
     button("axes","⊥","Перпендикулярные оси и центр отражения",()=>view(()=>axes=!axes));
-    button("magnet","⊙","Привязка к осям, центрам, граням, вершинам, границам поля и битам · Alt для свободного движения",()=>view(()=>magnet=!magnet));
+    button("magnet","⊙","Привязка к осям, граням, вершинам, битам и перевёрнутым треугольникам · Alt для свободного движения",()=>view(()=>magnet=!magnet));
     button("mirrorX","↔","Отразить слева направо через центр осей",()=>edit(p=>{p.x=2*p.ox-p.x;p.dx=-p.dx;p.flipX=!p.flipX;
       if(p.cut==="left"||p.cut==="right") p.cut=p.cut==="left"?"right":"left";
       reflectTurn(p);}));
@@ -974,6 +974,11 @@
         }
       }
       const vertices=center ? [point(center.x,center.y),...points.slice(0,cornersOf[o.cut].length)] : points;
+      const triangleVertex = drag.triangleVertex ??= window.MayatnikRhombAreaFill?.triangleVertexIndex({W,H,val});
+      if (triangleVertex) for (const v of vertices) {
+        const vertex = triangleVertex(v.x,v.y,threshold);
+        if (vertex) offer(v,{x:vertex[0],y:vertex[1],label:"Вершина перевёрнутого треугольника"},-.5);
+      }
       for (const v of vertices) for (const mark of marks) offer(v,mark,0);
       if (center) {
         const base=point(integer(center.x),integer(center.y-half(o))+half(o));
