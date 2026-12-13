@@ -1,15 +1,13 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.021. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.026. */
 (() => {
   "use strict";
 
   // Convex boundary of the occupied cells, including diagonal edges of the phase.
-  function outline(cells, width, height) {
+  function outline(rows, width, height) {
     const points = [];
     for (let y = 0; y < height; y++) {
-      let left = 0, right = width - 1;
-      while (left < width && !cells[y * width + left]) left++;
-      if (left === width) continue;
-      while (right > left && !cells[y * width + right]) right--;
+      const left=rows.lo[y], right=rows.hi[y];
+      if (right<0) continue;
       for (const x of [left, right + 1]) points.push([x, y], [x, y + 1]);
     }
     if (!points.length) return [[0,0],[width,0],[width,height],[0,height]];
@@ -113,6 +111,110 @@
   }
 
   // A second middle row adds one cell vertically, but none horizontally.
+  // Occupied cells stay in source coordinates. Cache the two outer profiles
+  // for the lifetime of one sample, including reflections of that sample.
+  function phaseShape(tile,width,height,flip) {
+    const cells=tile.freeCells;
+    function has(x,y) {
+      return x>=0 && y>=0 && x<width && y<height &&
+        !!cells[(flip&2 ? height-1-y : y)*width+(flip&1 ? width-1-x : x)];
+    }
+    function profile(length,span,at) {
+      const lo=new Int32Array(length), hi=new Int32Array(length);
+      for (let i=0;i<length;i++) {
+        let a=0,b=span-1;
+        while (a<span && !at(a,i)) a++;
+        while (b>=a && !at(b,i)) b--;
+        lo[i]=a;
+        hi[i]=a===span ? -1 : b;
+      }
+      return {lo,hi};
+    }
+    const rows=profile(height,width,has), cols=profile(width,height,(y,x)=>has(x,y));
+    const polygon=outline(rows,width,height);
+    const empty=rows.hi.every(x=>x<0);
+    const {axes,edges}=geometry(polygon,[0,0]);
+    const tips=[axes];
+    for (const k of [0,1]) {
+      const values=polygon.map(p=>p[k]);
+      for (const extreme of [Math.min(...values),Math.max(...values)]) {
+        const p=axes.slice();
+        p[k]=extreme;
+        tips.push(p);
+      }
+    }
+    return {has,profiles:[rows,cols],polygon,axes,tips,edges:empty ? [] : edges,flip,empty};
+  }
+
+  // At a given transverse offset find the first translation that touches
+  // the stationary phase without sharing any occupied cell.
+  function phaseContact(a,b,position,raw,tolerance) {
+    let best;
+    for (const k of [0,1]) {
+      const t=1-k, A=a.profiles[k], B=b.profiles[k], n=A.lo.length;
+      const base=raw[t]-position[t];
+      const radius=Math.min(24,Math.ceil(tolerance));
+      for (let d=Math.max(1-n,Math.round(base)-radius);d<=Math.min(n-1,Math.round(base)+radius);d++) {
+        if (Math.abs(d-base)>(best?.distance??tolerance)) continue;
+        let before=Infinity, after=-Infinity;
+        for (let i=Math.max(0,-d);i<Math.min(n,n-d);i++) {
+          if (A.hi[i]<0 || B.hi[i+d]<0) continue;
+          before=Math.min(before,B.lo[i+d]-A.hi[i]-1);
+          after=Math.max(after,B.hi[i+d]-A.lo[i]+1);
+        }
+        for (const shift of [before,after]) {
+          const distance=Math.hypot(shift+position[k]-raw[k],d-base);
+          if (distance>tolerance || (best && distance>=best.distance)) continue;
+          const point=position.slice();
+          point[k]+=shift;
+          point[t]+=d;
+          best={point,distance};
+        }
+      }
+    }
+    return best;
+  }
+
+  function phaseSeams(shapes,points,segment,corner) {
+    const occupied=(i,x,y)=>shapes[i].has(x-points[i][0],y-points[i][1]);
+    for (let i=0;i<points.length;i++) for (let j=i+1;j<points.length;j++) {
+      const [ax,ay]=points[i], [bx,by]=points[j];
+      const A=shapes[i].profiles[0], B=shapes[j].profiles[0];
+      const first=Math.max(ay,by-1), last=Math.min(ay+A.lo.length,by+B.lo.length+1);
+      const edges=[], corners=[];
+      const clear=(x,y)=>!points.some((_,k)=>k!==i && k!==j && occupied(k,x,y));
+      let overlap=false;
+      for (let y=first;y<last && !overlap;y++) {
+        if (A.hi[y-ay]<0) continue;
+        let lo=Infinity,hi=-Infinity;
+        for (let r=Math.max(0,y-by-1);r<=Math.min(B.lo.length-1,y-by+1);r++) {
+          if (B.hi[r]<0) continue;
+          lo=Math.min(lo,bx+B.lo[r]-1);
+          hi=Math.max(hi,bx+B.hi[r]+1);
+        }
+        const end=Math.min(ax+A.hi[y-ay],hi);
+        for (let x=Math.max(ax+A.lo[y-ay],lo);x<=end;x++) {
+          if (!occupied(i,x,y)) continue;
+          if (occupied(j,x,y)) { overlap=true; break; }
+          if (!clear(x,y)) continue;
+          for (const s of [-1,1]) {
+            const u=x+(s>0?1:0), v=y+(s>0?1:0);
+            if (occupied(j,x+s,y) && clear(x+s,y)) edges.push([u,y,u,y+1]);
+            if (occupied(j,x,y+s) && clear(x,y+s)) edges.push([x,v,x+1,v]);
+            for (const t of [-1,1]) {
+              if (occupied(j,x+s,y+t) && clear(x+s,y+t) &&
+                  !occupied(i,x+s,y) && !occupied(i,x,y+t) && !occupied(j,x+s,y) && !occupied(j,x,y+t)
+                  && clear(x+s,y) && clear(x,y+t)) corners.push([u,y+(t>0?1:0)]);
+            }
+          }
+        }
+      }
+      if (overlap) continue;
+      for (const edge of edges) segment(...edge,i,j);
+      for (const point of corners) corner(...point);
+    }
+  }
+
   function sideGap(a,b,width,height) {
     const dx=Math.abs(a[0]-b[0]), dy=Math.abs(a[1]-b[1]);
     return Math.max(dx-width,dx+dy-height);
@@ -389,6 +491,18 @@
       schemeButton.setAttribute("aria-pressed",String(value));
       root.toggleAttribute("data-side-schematic",value);
     }
+    const svg = "http://www.w3.org/2000/svg";
+    // A wave card can be cloned from the live phase editor.
+    surface.querySelector(".romb-side-motion-route")?.remove();
+    routes = document.createElementNS(svg, "svg");
+    routes.classList.add("romb-side-motion-route");
+    routes.setAttribute("aria-hidden", "true");
+    function overlay(name) {
+      const path=document.createElementNS(svg,"path");
+      path.setAttribute("class","romb-side-"+name);
+      routes.append(path);
+      return path;
+    }
     if (sides) {
       schemeButton = diamond(root,"Схема","Переключить схему расположения и движения",() => {
         setSchematic(!schematic);
@@ -410,32 +524,22 @@
       axes.className = "romb-side-center-axes";
       axes.setAttribute("aria-hidden", "true");
       surface.append(axes);
-      const svg = "http://www.w3.org/2000/svg";
-      routes = document.createElementNS(svg, "svg");
-      routes.classList.add("romb-side-motion-route");
-      routes.setAttribute("aria-hidden", "true");
-      routeBounds = document.createElementNS(svg, "path");
-      routeBounds.setAttribute("class", "romb-side-motion-bounds");
+      measureGuide=overlay("measure-guide");
+      routeBounds=overlay("motion-bounds");
       routeArrow = document.createElementNS(svg, "path");
-      measureGuide = document.createElementNS(svg, "path");
-      measureGuide.setAttribute("class", "romb-side-measure-guide");
-      function overlay(name) {
-        const path=document.createElementNS(svg,"path");
-        path.setAttribute("class","romb-side-"+name);
-        routes.append(path);
-        return path;
-      }
-      routes.append(measureGuide, routeBounds, routeArrow);
+      routes.append(routeArrow);
       vectorLine=overlay("vector");
-      snapLines=overlay("snap-lines");
-      for (const color of options.colors) {
-        const dots=overlay("edge-points");
-        dots.style.fill=color;
-        edgePoints.push(dots);
-      }
-      seam=overlay("seam");
-      seamPoints=overlay("seam-points");
-      surface.append(routes);
+    } else axes=overlay("phase-axes");
+    snapLines=overlay("snap-lines");
+    for (const color of options.colors ?? ["#70ecff","#ffce78","#bd9aff","#ff9898"]) {
+      const dots=overlay("edge-points");
+      dots.style.fill=color;
+      edgePoints.push(dots);
+    }
+    seam=overlay("seam");
+    seamPoints=overlay("seam-points");
+    surface.append(routes);
+    if (sides) {
       endGrip=diamond(surface,"↗","Конец хода · тяните по полю или используйте стрелки");
       endGrip.classList.add("romb-side-end-grip");
       stepGrip=diamond(surface,"1","Шаг в клетках за кадр · тяните вправо или влево, крутите колесо или нажимайте стрелки");
@@ -508,7 +612,7 @@
     });
     let magnet = true, together = false, hand = false;
     const undo = [], redo = [];
-    const snapButton = diamond(flip,"⊙","Привязка к граням, вершинам, серединам и осям",() => {magnet = !magnet; select(active);});
+    const snapButton = diamond(flip,"⊙","Привязка к осям, центру, серединам полуосей, граням и вершинам. Alt временно отключает магнит",() => {magnet = !magnet; select(active); schedule();});
     const grid = diamond(layout,"⊞",sides ? "Разложить ромбы парами" : "Разложить фазы сеткой 2×2",() => arrange(false));
     const back = diamond(layout,"↶","Отменить изменение раскладки",() => travel(undo,redo));
     const next = diamond(layout,"↷","Повторить изменение раскладки",() => travel(redo,undo));
@@ -878,6 +982,70 @@
       return result;
     }
 
+    function phaseShapes() {
+      const {tiles,width,height}=snapshot;
+      const cache=snapshot.shapes??=[];
+      return tiles.map((tile,i)=>{
+        if (cache[i]?.flip!==orientation[i]) cache[i]=phaseShape(tile,width,height,orientation[i]);
+        return cache[i];
+      });
+    }
+    function phaseFieldCenter() {
+      const zoom=pixelsPerCell/snapshot.ratio;
+      return [viewport.clientWidth,viewport.clientHeight].map((size,k)=>
+        (Math.round(camera[k]*pixelsPerCell)/snapshot.ratio+size/2)/zoom);
+    }
+    function placePhase(raw,index,free,all) {
+      const result={point:raw.map(Math.round),lines:[],mark:null};
+      if (!magnet || free) return result;
+      const shapes=phaseShapes(), moving=shapes[index], axes=[null,null], targets=[];
+      const zoom=pixelsPerCell/snapshot.ratio;
+      const tolerance=Math.min(9/zoom,Math.max(1,Math.min(snapshot.width,snapshot.height)/6));
+      let landmark, contact;
+      function attract(center,marks) {
+        for (const tip of moving.tips) {
+          for (const k of [0,1]) {
+            const delta=center[k]-raw[k]-tip[k], distance=Math.abs(delta);
+            if (distance<=tolerance && (!axes[k] || distance<axes[k].distance))
+              axes[k]={distance,value:Math.round(center[k]-tip[k]),line:center[k]};
+          }
+          for (const mark of marks) {
+            const point=mark.map((v,k)=>v-tip[k]);
+            const distance=Math.hypot(point[0]-raw[0],point[1]-raw[1]);
+            if (distance<=tolerance && (!landmark || distance<landmark.distance))
+              landmark={distance,point:point.map(Math.round),mark};
+          }
+        }
+      }
+      const center=phaseFieldCenter(), mx=viewport.clientWidth/(4*zoom), my=viewport.clientHeight/(4*zoom);
+      attract(center,[center,...[[mx,0],[-mx,0],[0,my],[0,-my]].map(d=>d.map((v,k)=>center[k]+v))]);
+      for (let i=0;i<shapes.length && !all && !moving.empty;i++) {
+        if (i===index || shapes[i].empty) continue;
+        const shape=shapes[i], p=positions[i], target=geometry(shape.polygon,p);
+        targets.push(target);
+        const marks=shape.tips.map(tip=>tip.map((v,k)=>p[k]+(v+shape.axes[k])/2));
+        attract(target.axes,marks);
+        const hit=phaseContact(moving,shape,p,raw,tolerance);
+        if (hit && (!contact || hit.distance<contact.distance)) contact={...hit,i};
+      }
+      const aligned=raw.map((v,k)=>axes[k]?.value??Math.round(v));
+      if (landmark && (!contact || landmark.distance<contact.distance)) {
+        result.point=landmark.point;
+        result.mark=landmark.mark;
+      } else if (contact) {
+        const {i}=contact;
+        const joint=phaseContact(moving,shapes[i],positions[i],aligned,tolerance);
+        const fits=joint && Math.hypot(joint.point[0]-raw[0],joint.point[1]-raw[1])<=tolerance &&
+          axes.some((axis,k)=>axis && joint.point[k]===axis.value);
+        result.point=fits ? joint.point : contact.point;
+      } else if (axes.some(Boolean)) result.point=aligned;
+      else if (targets.length) result.point=snap(moving.polygon,raw,targets,tolerance,true);
+      for (const [k,axis] of axes.entries()) if (axis && result.point[k]===axis.value) {
+        result.lines.push({p:k ? [0,axis.line] : [axis.line,0],u:k ? [1,0] : [0,1]});
+      }
+      return result;
+    }
+
     function keepMotionInView(index) {
       const [left,top] = positionAt(index);
       const {width,height,ratio} = snapshot;
@@ -1037,11 +1205,19 @@
       }
       path(snapLines,lines);
       const layout=points.slice(0,count);
+      const shapes=sides ? null : phaseShapes();
+      if (!sides) path(axes,magnet ? "M0 "+h/2+"H"+w+"M"+w/2+" 0V"+h : "");
       if (motionDrag?.preview && active<count) layout[active]=motionDrag.preview.point;
       const circle=(x,y,r)=>"M"+(x-r)+" "+y+"a"+r+" "+r+" 0 1 0 "+2*r+" 0a"+r+" "+r+" 0 1 0 "+(-2*r)+" 0Z";
       for (const [i,dots] of edgePoints.entries()) {
         let marks="";
-        if (i<count) {
+        if (shapes && i<count) {
+          const [x,y]=points[i];
+          for (const [a,b] of shapes[i].edges) {
+            const length=Math.hypot(a[0]-b[0],a[1]-b[1])*zoom;
+            if (length>=6) marks+=circle(...project([x+(a[0]+b[0])/2,y+(a[1]+b[1])/2]),Math.min(2.5,length/4));
+          }
+        } else if (i<count) {
           const [x,y]=center(points[i]), r=Math.min(2.5,width*zoom/10);
           for (const u of [-1,1]) for (const v of [-1,1])
             marks+=circle(x+u*width*zoom/4,y+v*height*zoom/4,r);
@@ -1049,16 +1225,19 @@
         path(dots,marks);
       }
       const markers=seamMarkers();
-      sideSeams(layout,width,height,-Infinity,Infinity,
-        (x,y,tx,ty,i,j)=>{
-          markers.add(i,j,x,y,tx,ty);
-          const [px,py]=project([x,y]);
-          if (px>=-zoom && px<=w+zoom && py>=-zoom && py<=h+zoom)
-            edges+="M"+px+" "+py+(tx===x ? "v" : "h")+zoom;
-        });
       let dots="";
-      markers.paint((x,y)=>{dots+=circle(...project([x,y]),3.5);});
+      const mark=(x,y)=>{dots+=circle(...project([x,y]),3.5);};
+      function segment(x,y,tx,ty,i,j) {
+        markers.add(i,j,x,y,tx,ty);
+        const [px,py]=project([x,y]);
+        if (px>=-zoom && px<=w+zoom && py>=-zoom && py<=h+zoom)
+          edges+="M"+px+" "+py+(tx===x ? "v" : "h")+zoom;
+      }
+      if (sides) sideSeams(layout,width,height,-Infinity,Infinity,segment);
+      else phaseSeams(shapes,layout,segment,mark);
+      markers.paint(mark);
       path(seam,edges); path(seamPoints,dots);
+      if (!sides) return;
       const motion=motionDrag?.value ?? motions[active];
       const editing=active<count && sideMotionRuns(motion) && !drag && !sourceDrag;
       endGrip.hidden=stepGrip.hidden=!editing;
@@ -1202,16 +1381,14 @@
           axes.style.backgroundSize = zoom + "px " + zoom + "px";
           axes.style.backgroundPosition = (-originX / ratio % zoom) + "px " + (-originY / ratio % zoom) + "px";
         }
-        if (!snapshot.playing) {
-          paintMotionRoute(points, zoom, originX, originY);
-          paintInteraction(points,zoom,originX/ratio,originY/ratio,w,h);
-        }
+        if (!snapshot.playing) paintMotionRoute(points, zoom, originX, originY);
         paintSideMeasurements(points, zoom, originX, originY);
       } else if (!menu) {
         const gridSize = 8 * zoom * Math.max(1, Math.ceil(4 / (8 * zoom)));
         surface.style.setProperty("--romb-free-grid-size", gridSize + "px");
         surface.style.backgroundPosition = (-originX / ratio % gridSize) + "px " + (-originY / ratio % gridSize) + "px";
       }
+      if (!snapshot.playing) paintInteraction(points,zoom,originX/ratio,originY/ratio,w,h);
       if (options.onFieldView) {
         const rect = viewport.getBoundingClientRect();
         const areas = sides ? sideAreas() : points.map(([x,y])=>[x,y,x+width,y+height]);
@@ -1404,14 +1581,9 @@
         select(index);
         handle.focus({preventScroll: true});
         handle.setPointerCapture(event.pointerId);
-        const shapes = sides || together || !magnet ? [] : snapshot.shape ? Array(snapshot.count).fill(snapshot.shape)
-          : snapshot.tiles.map((tile,i) => outline(tile.freeCells, snapshot.width, snapshot.height)
-            .map(([x,y]) => [orientation[i] & 1 ? snapshot.width - x : x, orientation[i] & 2 ? snapshot.height - y : y]));
         const points = shownPositions();
-        const targets = shapes.flatMap((shape,i) => i === index ? [] : [{...geometry(shape, points[i]), index:i}]);
-        targets.push({axes:sides ? sideAxisCenter() : [0,0], edges:[], anchors:[], index:-1});
         drag = {pointer:event.pointerId, index, before:capture(), together, start:points[index], x:event.clientX, y:event.clientY,
-          camera:camera.slice(), shape:shapes[index], targets};
+          camera:camera.slice()};
       });
       handle.addEventListener("pointermove", event => {
         if (drag?.pointer !== event.pointerId || drag.index !== index) return;
@@ -1430,7 +1602,7 @@
           remember(before);
           if (overview) fitPhases(false);
           commit();
-        } else if (sides) schedule();
+        } else schedule();
       });
     });
     function moveDragged() {
@@ -1445,14 +1617,14 @@
       camera[1] += dy * scale;
       const position = [drag.start[0] + (drag.pointerX-drag.x)*scale + camera[0]-drag.camera[0],
         drag.start[1] + (drag.pointerY-drag.y)*scale + camera[1]-drag.camera[1]];
-      if (drag.together) {
-        const [dx,dy] = position.map((v,i) => Math.round(v-drag.start[i]));
-        positions = drag.before.map(([x,y]) => [x+dx,y+dy]);
+      if (sides) {
+        Object.assign(drag,placeSide(position,drag.index,drag.free));
       } else {
-        if (sides) {
-          const placement=placeSide(position,drag.index,drag.free);
-          Object.assign(drag,placement);
-        } else positions[drag.index]=drag.shape ? snap(drag.shape,position,drag.targets,6*scale) : position.map(Math.round);
+        Object.assign(drag,placePhase(position,drag.index,drag.free,drag.together));
+        if (drag.together) {
+          const [dx,dy]=drag.point.map((v,i)=>v-drag.start[i]);
+          positions=drag.before.map(([x,y])=>[x+dx,y+dy]);
+        } else positions[drag.index]=drag.point;
       }
       schedule();
       if (dx || dy) edgeFrame = requestAnimationFrame(moveDragged);

@@ -193,13 +193,116 @@
       element.style.setProperty("--" + prefix + "-layer", String(++layer));
     }
 
+    // Store links separately from the original grid coordinates so a group
+    // can still be shown on its own when switching modes.
+    const parentOf = element => element.dataset.rombDraftUnder && items.get("group-"+element.dataset.rombDraftUnder);
+    function dock(element, parent) {
+      if (parent) element.dataset.rombDraftUnder=parent.dataset.rombGroup;
+      else delete element.dataset.rombDraftUnder;
+    }
+    if (groupsOnly) {
+      for (const [id,above] of Object.entries(positions.under ?? {})) {
+        const element=items.get(id), parent=items.get("group-"+above);
+        if (!element || !parent) continue;
+        let top=parent;
+        while (top && top!==element) top=parentOf(top);
+        if (!top) dock(element,parent);
+      }
+    }
+    // Pick up already aligned, manually placed panels from older layouts.
+    // Never turn a whole automatically packed menu into a single stack.
+    function collectBelow(first) {
+      const panels=[...items.values()].filter(node=>node.parentElement===draftControls && !node.hidden);
+      const linked=[], visited=new Set();
+      let upper=first;
+      while (upper && !visited.has(upper)) {
+        visited.add(upper);
+        const child=[...items.values()].find(node=>parentOf(node)===upper);
+        if (child) {
+          upper=panels.includes(child) ? child : null;
+          continue;
+        }
+        const box=upper.getBoundingClientRect();
+        const lower=panels.find(node=>{
+          if (visited.has(node) || !node.classList.contains(positioned) || parentOf(node)) return false;
+          const r=node.getBoundingClientRect();
+          return r.width && Math.abs(r.left-box.left)<2 && Math.abs(r.top-box.bottom)<=5;
+        });
+        if (lower) {
+          let ancestor=upper;
+          while (ancestor && ancestor!==lower) ancestor=parentOf(ancestor);
+          if (ancestor) break;
+          dock(lower,upper);
+          linked.push(lower);
+        }
+        upper=lower;
+      }
+      return linked;
+    }
+    function dockTargets(element) {
+      const blocked=new Set([element]);
+      for (const other of items.values()) {
+        if (other!==element && parentOf(other)) blocked.add(parentOf(other));
+      }
+      const targets=[];
+      for (const [id,other] of items) {
+        if (other.parentElement!==draftControls || other.hidden || blocked.has(other)) continue;
+        let top=other;
+        while (top && top!==element) top=parentOf(top);
+        if (top) continue;
+        const area=other.getBoundingClientRect();
+        if (area.width && area.height) targets.push({element:other,id,area});
+      }
+      return targets;
+    }
+    function previewDock(target) {
+      if (drag.target===target) return;
+      const old=drag.target;
+      if (old) {
+        old.element.removeAttribute("data-romb-dock-target");
+        if (old.anchor) old.element.classList.remove(positioned);
+      }
+      drag.target=target;
+      dock(drag.element,target?.element);
+      if (!target) return;
+      const {element,area}=target;
+      element.setAttribute("data-romb-dock-target","");
+      if (!element.classList.contains(positioned) && !parentOf(element)) {
+        // Pin an automatic panel before the packer makes room for its child.
+        const box=drag.box;
+        target.anchor=position(element,Math.round((area.left-box.left)/box.column),
+          Math.round((area.top+drag.scroll-box.top)/box.row),box);
+      }
+    }
     function save() {
+      if (groupsOnly) {
+        const links={...positions.under};
+        for (const [id,element] of items) {
+          if (element.dataset.rombDraftUnder) links[id]=element.dataset.rombDraftUnder;
+          else delete links[id];
+        }
+        positions.under=links;
+      }
       try { localStorage.setItem(key, JSON.stringify(positions)); } catch { /* Optional preferences. */ }
     }
 
     function finish(commit = false) {
       if (!drag) return false;
       const {element, id, pointer, active, cells} = drag;
+      if (active && groupsOnly) {
+        if (!commit) {
+          previewDock(null);
+          for (const lower of drag.collected) dock(lower,null);
+          dock(element,drag.previous);
+        } else if (drag.target) {
+          const target=drag.target;
+          target.element.removeAttribute("data-romb-dock-target");
+          if (target.anchor) {
+            positions[target.id]=target.anchor;
+            observer.observe(target.element);
+          }
+        }
+      }
       drag = null;
       if (!active) return false;
       suppressClick = true;
@@ -232,18 +335,40 @@
         grid.setPointerCapture(event.pointerId);
         grid.dataset.dragging = "";
         drag.active = true;
+        if (groupsOnly) {
+          drag.scroll=draftControls.scrollTop;
+          drag.previous=parentOf(drag.element);
+          drag.collected=event.altKey ? [] : collectBelow(drag.element);
+          drag.targets=dockTargets(drag.element);
+          dock(drag.element,null);
+        }
         lift(drag.element);
       }
       const {rect, element} = drag;
       const box = groupsOnly ? geometry() : drag.box;
       const scroll = draftControls?.scrollTop || 0;
-      drag.cells = position(element, Math.round((rect.left + dx - box.left) / box.column),
-        Math.round((rect.top + dy + scroll - box.top) / box.row), box, rect);
+      let x=rect.left+dx, y=rect.top+dy+scroll;
+      if (groupsOnly) {
+        let target=null, best=Infinity;
+        if (!event.altKey) for (const item of drag.targets) {
+          const deltaX=Math.abs(x-item.area.left), deltaY=Math.abs(y-item.area.bottom-drag.scroll);
+          if (deltaX>box.column*.4 || deltaY>box.row*.8) continue;
+          const score=deltaX+2*deltaY;
+          if (score<best) {target=item;best=score;}
+        }
+        previewDock(target);
+        if (target) {
+          x=target.area.left;
+          y=target.area.bottom+drag.scroll;
+        }
+      }
+      drag.cells = position(element, Math.round((x - box.left) / box.column),
+        Math.round((y - box.top) / box.row), box, rect);
       grid.style.setProperty("--romb-drop-column", box.column + "px");
       grid.style.setProperty("--romb-drop-row", box.row + "px");
       const {left, top} = cellPoint(box, drag.cells);
-      highlight.style.left = left + "px";
-      highlight.style.top = top - scroll + "px";
+      highlight.style.left = (drag.target ? x-box.originLeft : left) + "px";
+      highlight.style.top = (drag.target ? y-box.originTop-scroll : top-scroll) + "px";
       event.preventDefault();
     }, {passive: false});
     window.addEventListener("pointerup", event => {
@@ -280,6 +405,7 @@
       if (!item) return;
       const {element, id} = item;
       if (event.key === "Home") {
+        if (groupsOnly) dock(element,null);
         delete positions[id];
         element.classList.remove(positioned);
         observer.unobserve(element);
@@ -287,6 +413,7 @@
         const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
         const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
         if (!dx && !dy) return;
+        if (groupsOnly) dock(element,null);
         const box = geometry(), rect = itemRect(element);
         const col = Math.round((rect.left - box.left) / box.column);
         const row = Math.round((rect.top + (draftControls?.scrollTop || 0) - box.top) / box.row);

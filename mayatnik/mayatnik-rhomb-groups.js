@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  /* Group layout v0.101. */
+  /* Group layout v0.102. */
 
   const layoutVersion = 3;
   const canReorder = group => group.parentElement.matches(".romb-controls, .romb-hub-groups");
@@ -251,17 +251,39 @@
         const manual = !!desktop && group.classList.contains("romb-draft-positioned");
         visible.push({group, height, manual});
       }
-      // Reserve saved positions first, including ones restored from older layouts.
-      visible.sort((a, b) => Number(b.manual) - Number(a.manual));
-      for (const {group, height, manual} of visible) {
+      // A docked column occupies one interval. Its children keep their own
+      // saved anchors for layouts where the upper group is hidden.
+      const entries = new Map(visible.map(item => [item.group.dataset.rombGroup,item]));
+      if (desktop) for (const item of visible) {
+        const parent = entries.get(item.group.dataset.rombDraftUnder);
+        if (parent && !parent.child) {
+          parent.child = item;
+          item.docked = true;
+        }
+      }
+      const columnsToPlace = [], placed = new Set();
+      for (const first of [...visible.filter(item => !item.docked), ...visible]) {
+        if (placed.has(first)) continue;
+        const stack = [];
+        let height = 0;
+        for (let item=first;item && !placed.has(item);item=item.child) {
+          placed.add(item);
+          stack.push(item);
+          height+=item.height;
+        }
+        columnsToPlace.push({...first,stack,height});
+      }
+      columnsToPlace.sort((a,b)=>Number(b.manual)-Number(a.manual));
+      for (const {group, height, manual, stack} of columnsToPlace) {
         let column = 0, top;
         if (manual) {
           column = Math.min(columns - 1, Number(group.dataset.rombDraftColumn));
           const header = group.querySelector(".zgh-head").offsetHeight;
           const anchor = Number(group.dataset.rombDraftTop);
-          const up = anchor + height > grid.clientHeight && anchor > (grid.clientHeight - header) / 2;
+          const up = stack.length===1 && anchor + height > grid.clientHeight && anchor > (grid.clientHeight - header) / 2;
           group.toggleAttribute("data-romb-draft-open-up", up);
-          top = freeTop(column, up ? Math.max(0, anchor + header - height) : anchor, height);
+          const desired = stack.length>1 ? Math.min(anchor,Math.max(0,grid.clientHeight-height)) : anchor;
+          top = freeTop(column, up ? Math.max(0, anchor + header - height) : desired, height);
         } else {
           group.removeAttribute("data-romb-draft-open-up");
           top = freeTop(0, 0, height);
@@ -272,8 +294,12 @@
         }
         slots[column].push({top, end:top + height + gap});
         slots[column].sort((a, b) => a.top - b.top);
-        group.style.gridColumn = String(column + 1);
-        group.style.gridRow = `${top + 1} / span ${height}`;
+        for (const item of stack) {
+          if (item.group!==group) item.group.removeAttribute("data-romb-draft-open-up");
+          item.group.style.gridColumn = String(column + 1);
+          item.group.style.gridRow = `${top + 1} / span ${item.height}`;
+          top+=item.height;
+        }
       }
       if (!reorderTabs) grid.dispatchEvent(new Event("romb-tab-layout"));
     }
@@ -286,7 +312,7 @@
     const changes = new MutationObserver(queueLayout);
     changes.observe(grid, {childList:true});
     if (!reorderTabs) {
-      for (const group of byGroup.keys()) changes.observe(group, {attributeFilter:["class","data-romb-draft-column","data-romb-draft-top","hidden"]});
+      for (const group of byGroup.keys()) changes.observe(group, {attributeFilter:["class","data-romb-draft-column","data-romb-draft-top","data-romb-draft-under","hidden"]});
     }
     queueLayout();
   }
