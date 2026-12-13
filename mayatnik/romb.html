@@ -53,7 +53,7 @@
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=100"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=101"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=102"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
@@ -70,7 +70,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=019"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=009"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=010"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
@@ -81,7 +81,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=6">
   <script defer src="mayatnik-rhomb-builder.js?v=10"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=512"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=513"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1918,6 +1918,16 @@
     }
     #rhomb-pendulum #romb-board[data-side-tools] { grid-template-rows:auto auto auto var(--romb-assembly-divider) auto auto auto; }
     #rhomb-pendulum #romb-board[data-side-tools][data-assembly-compact] { grid-template-rows:auto auto auto auto; }
+    #rhomb-pendulum:not(.romb-zen) #romb-board[data-side-source-hidden] { position:relative; }
+    #rhomb-pendulum #romb-board[data-side-source-hidden] #romb-field-stage {
+      position:absolute; top:0; left:0; width:100%; margin:0; visibility:hidden; pointer-events:none;
+    }
+    #rhomb-pendulum #romb-board[data-side-source-hidden] #romb-field-stage,
+    #rhomb-pendulum #romb-board[data-side-source-hidden]:not([data-field-turn]) #romb-field {
+      height:min(var(--romb-side-source-height,var(--field-height)),100vh);
+    }
+    #romb-board[data-side-source-hidden] #romb-field-stage > .romb-zen-grid,
+    #romb-board[data-side-source-hidden] #romb-field-stage > #romb-hub-watermark { visibility:visible; }
     #romb-side-workbench { grid-area:2 / 1; min-width:0; border-block:1px solid var(--line); text-align:center; }
     #romb-side-workbench[hidden], #romb-side-workbench [hidden] { display:none!important; }
     .romb-side-toolbar-space > header {
@@ -1929,14 +1939,14 @@
       gap:2px; max-width:100%; padding:2px;
       justify-content:center; align-items:start;
     }
-    #romb-side-workbench .romb-side-command-group > button.gz-hx {
+    #romb-side-workbench .romb-side-command-group button.gz-hx {
       flex:0 0 auto; width:var(--gz-w); max-width:100%; text-shadow:none;
     }
-    #romb-side-workbench .romb-side-command-group > button.gz-hx:enabled:is(:hover,:focus-visible,:active) {
+    #romb-side-workbench .romb-side-command-group button.gz-hx:enabled:is(:hover,:focus-visible,:active) {
       --romb-button-outline:var(--c);
     }
-    #romb-side-workbench .romb-side-command-group > button.gz-hx:enabled:active::before { inset:3px; }
-    #romb-side-workbench .romb-side-command-group > button.gz-hx:disabled {
+    #romb-side-workbench .romb-side-command-group button.gz-hx:enabled:active::before { inset:3px; }
+    #romb-side-workbench .romb-side-command-group button.gz-hx:disabled {
       --romb-button-outline:var(--line);
       opacity:.55; cursor:default;
     }
@@ -1945,15 +1955,11 @@
     #romb-side-workbench button[data-free-phase-choice] { --c:var(--side-color); }
     #romb-free-sides .phase-desk { display:block; border:0; background:none; }
     #romb-free-sides .phase-tools { flex-wrap:wrap; gap:2px; align-items:start; }
-    #romb-free-sides .phase-tools > .romb-side-command-group {
-      display:flex; flex-direction:column; width:calc(var(--gz-w) + 4px); align-items:center;
-    }
-    #romb-free-sides .phase-tools > .romb-side-command-group::before {
-      content:""; background:#101a24fa;
-    }
-    #romb-free-sides .romb-side-command-group::after {
-      content:attr(aria-label); order:-1; color:var(--c); font:11px/16px system-ui;
-    }
+    #romb-free-sides .phase-tools > .romb-foldable { display:block; padding:0; }
+    #romb-free-sides .phase-tools > .romb-foldable::before { content:none; }
+    #romb-free-sides .romb-foldable .zgh-head { cursor:grab; touch-action:none; }
+    #romb-free-sides .romb-tab-dragging .zgh-head { cursor:grabbing; }
+    .romb-side-toolbar-space #romb-side-source { justify-content:center; width:var(--gz-w); }
     #romb-side-origin { flex-basis:100%; display:flex; flex-wrap:wrap; justify-content:center; gap:2px 10px; font:12px/1.4 system-ui; }
     #romb-side-origin > span { flex:1 1 13rem; min-width:0; overflow-wrap:break-word; }
     #romb-side-origin > small { flex-basis:100%; font:inherit; color:var(--muted); }
@@ -3441,7 +3447,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=342">Инструкция</a>
+      <a href="romb-instruction.html?v=343">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -5028,6 +5034,10 @@
           <header>
             <div class="romb-control-group romb-side-command-group" id="romb-side-layout" role="group" aria-label="Расположение достроек"></div>
             <div class="romb-control-group romb-side-command-group" id="romb-side-blend" role="group" aria-label="Наложение ромбов" hidden></div>
+            <div class="romb-control-group romb-side-command-group" id="romb-side-source-control" hidden>
+              <button type="button" class="gz-hx" id="romb-side-source" aria-controls="romb-field-stage" aria-expanded="false"
+                title="Показать исходное поле" aria-label="Показать поле"><span class="gz-nm">Показать поле</span></button>
+            </div>
             <div id="romb-side-origin" aria-label="Из каких половин достроены ромбы"></div>
           </header>
         </div>
@@ -5226,7 +5236,7 @@
       </div>
     </div>
     <noscript><p>Для построения поля нужен JavaScript.</p></noscript>
-    <p id="romb-zoom-help" class="hint"><span id="romb-legacy-phase-help">Двойной щелчок запускает и приостанавливает анимацию. По умолчанию уменьшение основного поля останавливается на 1/1. В режиме «&lt;1/1» при уменьшении видны только фазы: один отсчёт — один физический пиксель, без уменьшения самих фаз. Кнопка «1×1» увеличивает пиксели целыми квадратами 2×2, 3×3 и далее; повтор возвращает натуральный размер. Прокручивайте сетку, если фазы не помещаются; Ctrl с колесом меняет шаг выборки. Отдельный режим «−» уменьшает само поле и показывает масштаб красным.</span><span id="romb-half-phase-help" hidden>Двойной щелчок по полю ставит плеер на паузу или продолжает воспроизведение. На двух нижних образцах он переключает их общий плеер. Кнопка «&lt;1» сразу открывает минимум четыре фазы. Оригинал Маятника и Аниматрицы в этом режиме всегда показан в 1/1. Кнопка «1/1» разрешает увеличение от 1/1, а «−» уменьшает одно поле. Над фазами выберите ромб «Столбец», «По экрану», «Конструктор» или «Вручную». «Оригинал» растягивает выборку до масштаба исходного поля. В конструкторе двигайте четыре фазы по отдельности или вместе. Стрелки сдвигают на одну клетку. Для пересечений можно выбрать XOR, AND или XNOR. Поиск проверяет все фазы выбранного уровня. В режиме «Вручную» он проверяет только отмеченные фазы.</span> Режимы масштаба, миниатюра, цифры 1/0 и общая кнопка сведений «?» находятся справа, под «−». Координаты фаз отсчитываются от нуля. В Черновике 2 колесо над обычным полем меняет масштаб. В «СтороныЧерёд» используйте для масштаба кнопки на правой панели. Колесо прокручивает страницу или перемещает обзор конструктора. За боковыми границами поля колесо прокручивает страницу. В первой версии полоса над центром пуска служит для прокрутки без изменения масштаба. В Черновике 2 обычное поле и исходник «СтороныЧерёд» можно тянуть мышью в любую сторону даже при 1/1. Под исходным полем «СтороныЧерёд» выберите «Конструктор», чтобы двигать нижние ромбы. На обычном поле с клавиатуры работают +, −, 1 для масштаба 1/1 и 0 для вписывания. Q открывает Дзен без кнопок, Esc возвращает меню. Нажатие колёсика переключает виды по циклу от Дзена с кнопками через Дзен без кнопок к обычному виду.</p>
+    <p id="romb-zoom-help" class="hint"><span id="romb-legacy-phase-help">Двойной щелчок запускает и приостанавливает анимацию. По умолчанию уменьшение основного поля останавливается на 1/1. В режиме «&lt;1/1» при уменьшении видны только фазы: один отсчёт — один физический пиксель, без уменьшения самих фаз. Кнопка «1×1» увеличивает пиксели целыми квадратами 2×2, 3×3 и далее; повтор возвращает натуральный размер. Прокручивайте сетку, если фазы не помещаются; Ctrl с колесом меняет шаг выборки. Отдельный режим «−» уменьшает само поле и показывает масштаб красным.</span><span id="romb-half-phase-help" hidden>Двойной щелчок по полю ставит плеер на паузу или продолжает воспроизведение. На двух нижних образцах он переключает их общий плеер. Кнопка «&lt;1» сразу открывает минимум четыре фазы. Оригинал Маятника и Аниматрицы в этом режиме всегда показан в 1/1. Кнопка «1/1» разрешает увеличение от 1/1, а «−» уменьшает одно поле. Над фазами выберите ромб «Столбец», «По экрану», «Конструктор» или «Вручную». «Оригинал» растягивает выборку до масштаба исходного поля. В конструкторе двигайте четыре фазы по отдельности или вместе. Стрелки сдвигают на одну клетку. Для пересечений можно выбрать XOR, AND или XNOR. Поиск проверяет все фазы выбранного уровня. В режиме «Вручную» он проверяет только отмеченные фазы.</span> Режимы масштаба, миниатюра, цифры 1/0 и общая кнопка сведений «?» находятся справа, под «−». Координаты фаз отсчитываются от нуля. В Черновике 2 колесо над обычным полем меняет масштаб. В «СтороныЧерёд» используйте для масштаба кнопки на правой панели или Ctrl с колесом над полем. Колесо само по себе прокручивает страницу или перемещает обзор конструктора. За боковыми границами поля колесо прокручивает страницу. В первой версии полоса над центром пуска служит для прокрутки без изменения масштаба. В Черновике 2 обычное поле и исходник «СтороныЧерёд» можно тянуть мышью в любую сторону даже при 1/1. Под исходным полем «СтороныЧерёд» выберите «Конструктор», чтобы двигать нижние ромбы. На обычном поле с клавиатуры работают +, −, 1 для масштаба 1/1 и 0 для вписывания. Q открывает Дзен без кнопок, Esc возвращает меню. Нажатие колёсика переключает виды по циклу от Дзена с кнопками через Дзен без кнопок к обычному виду.</p>
     <div class="legend" aria-label="Цвета поля">
       <span><i class="one" aria-hidden="true"></i>1</span>
       <span><i class="zero" aria-hidden="true"></i>0</span>

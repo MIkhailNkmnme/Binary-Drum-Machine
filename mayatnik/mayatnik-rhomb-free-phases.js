@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.009. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.010. */
 (() => {
   "use strict";
 
@@ -120,7 +120,7 @@
       desk.style.translate = offset[0] + "px " + offset[1] + "px";
     }
     desk.addEventListener("pointerdown", e => {
-      if (start || e.button !== 0 || e.target.closest("button")) return;
+      if (start || e.button !== 0 || e.target.closest("button, .zgh-head")) return;
       start = {id:e.pointerId, x:e.clientX-offset[0], y:e.clientY-offset[1]};
       desk.setPointerCapture(e.pointerId);
     });
@@ -128,7 +128,7 @@
       if (start?.id === e.pointerId) place(e.clientX-start.x,e.clientY-start.y);
     });
     desk.addEventListener("lostpointercapture", e => { if (e.pointerId === start?.id) start = null; });
-    desk.addEventListener("dblclick", e => { if (!e.target.closest("button")) place(0,0); });
+    desk.addEventListener("dblclick", e => { if (!e.target.closest("button, .zgh-head")) place(0,0); });
     return () => { if (!start && (offset[0] || offset[1])) place(...offset); };
   }
 
@@ -149,16 +149,26 @@
     const addButton = (parent, symbol, title, action, caption) => sides
       ? command(parent, symbol, caption, title, action)
       : diamond(parent, symbol, title, action);
-    function group(name) {
+    if (sides) tools.classList.add("romb-side-groups");
+    function group(name, id, icon) {
       const el = document.createElement("div");
       el.setAttribute("role","group");
       el.setAttribute("aria-label",name);
-      if (sides) el.className = "romb-control-group romb-side-command-group";
+      if (sides) {
+        el.className = "romb-control-group romb-side-command-group";
+        el.dataset.rombGroup = id;
+        const title = document.createElement("span");
+        title.className = "romb-group-title";
+        title.dataset.icon = icon;
+        title.textContent = name;
+        el.append(title);
+      }
       tools.append(el);
       return el;
     }
     const orientation = [0,0,0,0];
-    const layers = group(sides ? "Ромб" : "Фаза"), flip = group("Фигура"), layout = group("Раскладка");
+    const layers = group(sides ? "Ромб" : "Фаза","rhomb","◇");
+    const flip = group("Фигура","shape","↕"), layout = group("Раскладка","arrangement","⊞");
     const choices = coordinates.map((label,i) => {
       const b = addButton(layers, sides ? "◇" : String(i+1), (sides ? "Показать ромб из " : "Выбрать и показать фазу ") + label, () => {
         if (!snapshot) return;
@@ -191,7 +201,7 @@
     const back = addButton(layout,"↶","Отменить изменение раскладки",() => travel(undo,redo),"Отмена");
     const next = addButton(layout,"↷","Повторить изменение раскладки",() => travel(redo,undo),"Повтор");
     const stack = addButton(layout,"▣",sides ? "Совместить все ромбы с выбранным" : "Совместить все фазы с выбранной",() => arrange(true),"Совместить");
-    const row = sides ? group("Перемещение") : document.createElement("div");
+    const row = sides ? group("Перемещение","movement","✥") : document.createElement("div");
     if (!sides) {
       row.className = "phase-diamonds";
       desk.append(row);
@@ -207,13 +217,15 @@
     const all = mode("⧉",sides ? "Двигать все достройки вместе" : "Двигать четыре фазы вместе","Вместе",() => {together = !together; hand = false; select(active);});
     const panButton = mode("✥","Двигать поле за любую область","Поле",() => {hand = !hand; select(active);});
     const center = mode("⌖",sides ? "Показать центр всей раскладки" : "Показать все четыре фазы с отступами","Центр",() => centre());
-    const arrows = sides ? group("На одну клетку") : document.createElement("div");
+    const arrows = sides ? group("На одну клетку","step","↔") : document.createElement("div");
     if (!sides) {
       arrows.className = "phase-arrows";
       row.append(arrows);
     }
     const stepButtons = [["←",-1,0,"Влево"],["↑",0,-1,"Вверх"],["↓",0,1,"Вниз"],["→",1,0,"Вправо"]];
     for (const [symbol,x,y,caption] of stepButtons) addButton(arrows,symbol,caption + " на одну клетку",() => nudge(active,x,y),caption);
+    if (sides) window.MayatnikRhombGroups?.mount([...tools.children], "romb-side-editor-groups",
+      {tabGrid:true, flowTabs:true});
     for (const [name,b] of Object.entries({grid,back,next,stack,all,pan:panButton,center,snap:snapButton})) b.dataset.phaseAction = name;
     const handles = coordinates.map((label,i) => {
       const handle = document.createElement("button");
@@ -234,7 +246,7 @@
     const margin = 24, camera = [0,0];
     // Phase positions are always source cells. Only the view can be reduced.
     let pixelsPerCell = 1, overview = false, lastWidth = 0, lastHeight = 0;
-    let pan = null, edgeFrame = 0;
+    let pan = null, edgeFrame = 0, zoomAnchor;
     let positions = null, active = 0, snapshot, raster, pending = 0, drag;
 
     function select(index) {
@@ -588,6 +600,7 @@
         handles[previousDrag.index].releasePointerCapture(previousDrag.pointer);
       }
       snapshot = raster = null;
+      zoomAnchor = null;
       if (resizeObserver) resizeObserver.disconnect();
       lastWidth = lastHeight = 0;
       canvas.width = canvas.height = 1;
@@ -599,7 +612,8 @@
         if (value.draw ? !Number.isFinite(cellSize) || cellSize <= 0 : !Number.isSafeInteger(cellSize) || cellSize < 1) {
           throw new RangeError("Размер пикселя фазы должен быть целым числом от 1.");
         }
-        const resize = snapshot && snapshot.cellSize / snapshot.ratio !== cellSize / value.ratio;
+        const previousScale = snapshot && snapshot.cellSize / snapshot.ratio;
+        const resize = snapshot && previousScale !== cellSize / value.ratio;
         const count = value.count ?? handles.length;
         const reframe = !snapshot || snapshot.count !== count || snapshot.ratio !== value.ratio ||
           snapshot.width !== value.width || snapshot.height !== value.height;
@@ -611,14 +625,23 @@
           if (active >= count) select(0);
           positions ??= initialLayout(snapshot);
           // At high magnification the gap between four diamonds can occupy the entire viewport.
-          if (value.width * cellSize > viewport.clientWidth * value.ratio ||
+          if (zoomAnchor && !reframe) {
+            const shift = 1 / previousScale - value.ratio / cellSize;
+            camera[0] += zoomAnchor.x * shift;
+            camera[1] += zoomAnchor.y * shift;
+          } else if (value.width * cellSize > viewport.clientWidth * value.ratio ||
               value.height * cellSize > viewport.clientHeight * value.ratio) {
             showCell(active, value.width / 2, value.height / 2);
           } else centre();
         } else if (reframe) {
           lastWidth = lastHeight = 0;
         } else if (resize && positions) showCell(active, value.width / 2, value.height / 2);
+        zoomAnchor = null;
         render();
+      },
+      anchorZoom(clientX, clientY) {
+        const rect = viewport.getBoundingClientRect();
+        zoomAnchor = {x:clientX - rect.left,y:clientY - rect.top};
       },
       showCell, clear,
       capture,

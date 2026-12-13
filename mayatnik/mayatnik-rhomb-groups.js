@@ -1,11 +1,11 @@
 (() => {
   "use strict";
-  /* Group layout v0.100. */
+  /* Group layout v0.101. */
 
   const layoutVersion = 3;
   const canReorder = group => group.parentElement.matches(".romb-controls, .romb-hub-groups");
 
-  function mount(groups, key, {tabGrid = false, startCollapsed = false, reorderTabs = true} = {}) {
+  function mount(groups, key, {tabGrid = false, startCollapsed = false, reorderTabs = true, flowTabs = false} = {}) {
     const grid = tabGrid ? groups[0]?.parentElement : null;
     grid?.classList.add("romb-tab-grid");
     let stored;
@@ -55,7 +55,7 @@
 
     for (const id of order) {
       const group = byId.get(id);
-      if (canReorder(group)) move(group, null);
+      if (canReorder(group) || (flowTabs && group.parentElement === grid)) move(group, null);
     }
 
     function save() {
@@ -197,12 +197,15 @@
       return entry;
     });
 
-    if (grid) mountTabGrid(grid, entries, reorderTabs ? moveToTab : null);
+    if (grid) {
+      const byGroup = new Map(entries.map(entry => [entry.group, entry]));
+      if (!flowTabs) mountPackedTabs(grid, byGroup, reorderTabs);
+      if (reorderTabs) bindTabReordering(grid, byGroup, moveToTab);
+    }
     sync();
   }
 
-  function mountTabGrid(grid, entries, moveToTab) {
-    const byGroup = new Map(entries.map(entry => [entry.group, entry]));
+  function mountPackedTabs(grid, byGroup, reorderTabs) {
     let layoutFrame = 0;
     function compact() {
       layoutFrame = 0;
@@ -272,7 +275,7 @@
         group.style.gridColumn = String(column + 1);
         group.style.gridRow = `${top + 1} / span ${height}`;
       }
-      if (!moveToTab) grid.dispatchEvent(new Event("romb-tab-layout"));
+      if (!reorderTabs) grid.dispatchEvent(new Event("romb-tab-layout"));
     }
     function queueLayout() {
       if (!layoutFrame) layoutFrame = requestAnimationFrame(compact);
@@ -282,12 +285,13 @@
     for (const group of byGroup.keys()) sizes.observe(group);
     const changes = new MutationObserver(queueLayout);
     changes.observe(grid, {childList:true});
-    if (!moveToTab) {
+    if (!reorderTabs) {
       for (const group of byGroup.keys()) changes.observe(group, {attributeFilter:["class","data-romb-draft-column","data-romb-draft-top","hidden"]});
     }
     queueLayout();
+  }
 
-    if (!moveToTab) return;
+  function bindTabReordering(grid, byGroup, moveToTab) {
     let drag = null, suppressClick = false;
 
     function cells() {

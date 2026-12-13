@@ -322,7 +322,7 @@
   // Ordinary controls use the browser's tap and scroll. Dedicated drag
   // surfaces opt out of panning so their pointermove/pointerup reach the app.
   var dragSelector = '.romb-free-phase-handle,.romb-free-phase-scroll,.phase-desk,.romb-phase-view-scroll,' +
-    '.romb-zen-grab,.rb-grip,.romb-color-plane,.romb-side-tile,.romb-corner-copy,' +
+    '.romb-zen-grab,.romb-side-groups .zgh-head,.rb-grip,.romb-color-plane,.romb-side-tile,.romb-corner-copy,' +
     '#romb-overview-grip,#romb-overview-window,#romb-overview-map,#romb-speed,#romb-speed-value,#romb-brand-target-frame';
   var canvases = '#romb-field,#romb-combined';
   var selector = dragSelector + ',' + canvases + ',dialog';

@@ -55,11 +55,12 @@
   const sideTileButtons = [...(sideLayoutPicker?.querySelectorAll(".romb-side-tile") ?? [])];
   const sideLayouts = ["column", "diagonal-left", "diagonal-right", "diamond"];
   const sideWorkbench = byId("romb-side-workbench"), sideEditorPanel = byId("romb-free-sides");
+  const sideSourceButton = byId("romb-side-source");
   const sideColors = ["#86efff", "#ffd38c", "#c8afff", "#ff9ea0"];
   const sideLabels = ["левой половины первого ромба", "правой половины первого ромба",
     "левой половины второго ромба", "правой половины второго ромба"];
   const sideChoices = [];
-  let sideEditor, freeSideBlend = "xor";
+  let sideEditor, showSideSource = false, freeSideBlend = "xor";
   const defaultSideTileOrder = [0, 2, 3, 1];
   const centerOptions = byId("romb-assembly-center-options");
   const centerExtendButton = byId("romb-center-extend");
@@ -6114,12 +6115,10 @@
   function paintPhaseViewer() {
     if (!phaseDialog?.open || !phaseViewerTile?.image) return;
     const tile = phaseViewerTile, box = tile.displayBox, factor = phaseFactor;
-    const width = box.width, height = box.height, ratio = devicePixelRatio || 1;
+    const width = box.width, height = box.height;
     if (phaseViewerCanvas.width !== width || phaseViewerCanvas.height !== height) {
       phaseViewerCanvas.width = width; phaseViewerCanvas.height = height;
     }
-    phaseViewerCanvas.style.width = width/ratio + "px";
-    phaseViewerCanvas.style.height = height/ratio + "px";
     const context = phaseViewerCanvas.getContext("2d");
     context.clearRect(0,0,width,height); context.imageSmoothingEnabled = false;
     context.drawImage(tile.canvas,box.offsetX,box.offsetY,tile.canvas.width*factor,tile.canvas.height*factor);
@@ -6127,17 +6126,20 @@
   }
 
   function installPhasePanning(viewport) {
-    let x = 0, y = 0, drag = null;
+    let x = 0, y = 0, zoom = 1, drag = null;
     const apply = () => {
       const ratio = devicePixelRatio || 1;
+      const width = phaseViewerCanvas.width * zoom, height = phaseViewerCanvas.height * zoom;
+      phaseViewerCanvas.style.width = width / ratio + "px";
+      phaseViewerCanvas.style.height = height / ratio + "px";
       // Keep the enlarged sample grid on physical pixels, including while dragging.
-      const left = Math.round((viewport.clientWidth*ratio-phaseViewerCanvas.width)/2+x*ratio)/ratio;
-      const top = Math.round((viewport.clientHeight*ratio-phaseViewerCanvas.height)/2+y*ratio)/ratio;
+      const left = Math.round((viewport.clientWidth*ratio-width)/2+x*ratio)/ratio;
+      const top = Math.round((viewport.clientHeight*ratio-height)/2+y*ratio)/ratio;
       viewport.style.setProperty("--phase-pan-x", left + "px");
       viewport.style.setProperty("--phase-pan-y", top + "px");
     };
     viewport.positionImage = apply;
-    viewport.resetPan = () => { x = y = 0; apply(); };
+    viewport.resetPan = () => { x = y = 0; zoom = 1; apply(); };
     viewport.addEventListener("pointerdown", event => {
       if (event.button !== 0 || drag) return;
       drag = {id:event.pointerId, x:event.clientX, y:event.clientY, left:x, top:y};
@@ -6160,7 +6162,21 @@
       if (!delta) return;
       x += delta[0]; y += delta[1]; apply(); event.preventDefault();
     });
-    viewport.addEventListener("wheel", event => { event.preventDefault(); event.stopPropagation(); }, {passive:false});
+    viewport.addEventListener("wheel", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!draftTwo || !event.ctrlKey || !event.deltaY || drag) return;
+      const level = zoom >= 1 ? zoom : 2 - Math.round(1 / zoom);
+      const next = clamp(level - Math.sign(event.deltaY), -2, 16);
+      const scale = next >= 1 ? next : 1 / (2 - next);
+      const rect = viewport.getBoundingClientRect();
+      const px = event.clientX - rect.left - rect.width / 2;
+      const py = event.clientY - rect.top - rect.height / 2;
+      x = px + (x - px) * scale / zoom;
+      y = py + (y - py) * scale / zoom;
+      zoom = scale;
+      apply();
+    }, {passive:false});
   }
 
   function openPhaseViewer(tile, opener) {
@@ -6933,7 +6949,7 @@
       if (normalDraftField && !builder?.editing && !frameSequenceActive() && cssHeight >= visibleHeight) {
         bottomScrollSpace = Math.ceil(Math.max(0, visibleHeight) / 2);
       }
-      if (!mobileDraft?.matches && !fieldTurn?.active &&
+      if (!mobileDraft?.matches && !fieldTurn?.active && !fieldBoard.hasAttribute("data-side-source-hidden") &&
           ((normalDraftField && cssHeight >= visibleHeight) ||
            (canPanDraftField() && (fieldBoard.hasAttribute("data-assembly-stack") || cssHeight >= visibleHeight)))) {
         topScrollSpace = Math.round(innerHeight / 2);
@@ -7714,6 +7730,18 @@
     const tools = sides && !!sideEditor;
     const editing = tools && sideAssemblyLayout === "free";
     fieldBoard.toggleAttribute("data-side-tools",tools);
+    if (!editing) showSideSource = false;
+    fieldBoard.toggleAttribute("data-side-source-hidden", editing && !showSideSource);
+    if (sideSourceButton) {
+      sideSourceButton.parentElement.hidden = !editing;
+      if (editing && sideSourceButton.getAttribute("aria-expanded") !== String(showSideSource)) {
+        const label = showSideSource ? "Скрыть поле" : "Показать поле";
+        sideSourceButton.setAttribute("aria-expanded", String(showSideSource));
+        sideSourceButton.setAttribute("aria-label", label);
+        sideSourceButton.title = showSideSource ? "Скрыть исходное поле" : "Показать исходное поле";
+        sideSourceButton.querySelector(".gz-nm").textContent = label;
+      }
+    }
     if (sideWorkbench) sideWorkbench.hidden = !tools;
     if (sideEditor && sideEditorPanel.hidden === editing) {
       sideEditorPanel.hidden = !editing;
@@ -8267,7 +8295,9 @@
           raster.context.putImageData(raster.image, 0, 0);
         }
       }
-      paintSideSourceFrames(sourceRaster, scale, source, sideColors.slice(2*index,2*index+2));
+      if (!editing || showSideSource) {
+        paintSideSourceFrames(sourceRaster, scale, source, sideColors.slice(2*index,2*index+2));
+      }
     }
   }
 
@@ -12590,6 +12620,10 @@
     sideLayouts.push("free");
     sideEditor = editor.mount(sideEditorPanel, () => { save(); redraw(); },
       {labels:sideLabels,colors:sideColors,initialLayout:sidePairs});
+    sideSourceButton.addEventListener("click", () => {
+      showSideSource = !showSideSource;
+      redraw();
+    });
     const layouts = byId("romb-side-layout"), blends = byId("romb-side-blend"), legend = byId("romb-side-origin");
     for (const [layout,icon,caption,title] of [
       ["column","☷","Столбец","Показать достройки одну под другой"],
@@ -12599,6 +12633,7 @@
       const button = editor.command(layouts,icon,caption,title,() => {
         if (sideAssemblyLayout === layout) return;
         sideAssemblyLayout = layout;
+        showSideSource = false;
         syncEdgeButtons();
         save();
         redraw();
@@ -16434,7 +16469,7 @@
     if (fieldStage.dataset.scrollSide !== side) fieldStage.dataset.scrollSide = side;
   }
 
-  function sideZoomButtonsOnly() {
+  function sideScrollWithoutZoom() {
     return draftTwo && mainTab && selectedAssembly === "sides" && !fieldWave?.values;
   }
 
@@ -16495,7 +16530,9 @@
       const maxDivisor = Math.ceil(Math.max(box.right - box.left, box.bottom - box.top));
       const nextScale = next >= 1 ? Math.min(next, Math.max(32, fitScale)) : 1 / Math.min(2 - next, maxDivisor);
       const scale = limitPixelScale(nextScale, camera);
-      if (scale !== current) zoomTo(scale, px, py, anchorPointer);
+      if (scale === current) return false;
+      zoomTo(scale, px, py, anchorPointer);
+      return true;
     }
 
     function fitView() {
@@ -16506,22 +16543,23 @@
 
     let wheelDistance = 0;
     function wheelZoom(event) {
-      if (mainView && sideZoomButtonsOnly()) {
+      const ctrlZoom = draftTwo && event.ctrlKey;
+      if (mainView && sideScrollWithoutZoom() && !ctrlZoom) {
         wheelDistance = 0;
-        if (event.ctrlKey) event.preventDefault();
         return;
       }
-      if (element === canvas && mobileDraft?.matches) return;
+      if (element === canvas && mobileDraft?.matches && !ctrlZoom) return;
       const rect = element.getBoundingClientRect();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
       const delta = event.deltaY * unit;
       const phaseArea = event.currentTarget === comparison;
       const action = event.currentTarget.dataset.rombFieldAction;
-      const waveOverview = event.currentTarget === overviewMap && !!fieldWave?.values;
+      const overviewZoom = event.currentTarget === overviewMap && (ctrlZoom || !!fieldWave?.values);
+      const sideEditorViewport = event.currentTarget === sideEditorPanel;
       const screen = fieldTurn?.physicalPoint(event) ?? {x:event.clientX,y:event.clientY};
-      const side = element === canvas && !phaseArea && !action && !waveOverview
+      const side = element === canvas && !phaseArea && !action && !overviewZoom
         ? scrollSideAt(screen.x, event.currentTarget === canvas ? screen.y : undefined) : "";
-      if (side === "center") {
+      if (!ctrlZoom && side === "center") {
         wheelDistance = 0;
         fieldStage.dataset.scrollSide = "center";
         if (!zen && fieldBoard.classList.contains("romb-full-height")) {
@@ -16539,7 +16577,7 @@
         return;
       }
       const outsideZoom = action || (draftZoomBounds && side);
-      if (outsideZoom || (element === canvas && !phaseArea && (liveFixedStudy() || side))) {
+      if (!ctrlZoom && (outsideZoom || (element === canvas && !phaseArea && (liveFixedStudy() || side)))) {
         wheelDistance = 0;
         if (outsideZoom && event.ctrlKey) { event.preventDefault(); window.scrollBy(0, delta); }
         return;
@@ -16550,7 +16588,9 @@
       if (Math.abs(wheelDistance) < 24 && event.deltaMode === 0) return;
       const factor = wheelDistance < 0 ? 2 : wheelDistance > 0 ? 0.5 : 1;
       wheelDistance = 0;
-      if (phaseArea || waveOverview) zoomBy(factor);
+      if (sideEditorViewport) {
+        if (zoomBy(factor)) sideEditor.anchorZoom(event.clientX,event.clientY);
+      } else if (phaseArea || overviewZoom || (ctrlZoom && action)) zoomBy(factor);
       else {
         const source = element === canvas && fieldTurn?.active ? fieldTurn.logicalPoint(screen) : {x:event.clientX,y:event.clientY};
         zoomBy(factor,source.x-rect.left-rect.width/2,source.y-rect.top-rect.height/2,true);
@@ -16561,8 +16601,11 @@
       for (const button of fieldActionButtons) button.addEventListener("wheel", wheelZoom, {passive:false});
     }
     if (element === canvas) overviewMap?.addEventListener("wheel", wheelZoom, {passive: false});
+    if (element === canvas) sideEditorPanel?.addEventListener("wheel", event => {
+      if (event.ctrlKey && event.target.closest(".romb-free-phase-scroll")) wheelZoom(event);
+    }, {passive:false});
     if (element === canvas) comparison?.addEventListener("wheel", event => {
-      if (event.ctrlKey && fieldBoard.classList.contains("romb-phases-only")) wheelZoom(event);
+      if (event.ctrlKey && (draftTwo || fieldBoard.classList.contains("romb-phases-only"))) wheelZoom(event);
     }, {passive:false});
     element.addEventListener("keydown", event => {
       if (canEditCrop()) {
@@ -16587,7 +16630,7 @@
         }
       }
       if (!["+", "=", "-", "−", "0", "1"].includes(event.key)) return;
-      if (mainView && sideZoomButtonsOnly()) return;
+      if (mainView && sideScrollWithoutZoom()) return;
       event.preventDefault();
       if (event.key === "0") fitView();
       else if (event.key === "1") {
@@ -16863,11 +16906,8 @@
     });
   }
   const {zoomTo, zoomBy} = bindViewport(canvas, view, projectedBounds, fit);
-  sideWorkbench?.addEventListener("wheel", event => {
-    if (event.ctrlKey && sideZoomButtonsOnly()) event.preventDefault();
-  }, {passive:false});
   comparison?.addEventListener("keydown", event => {
-    if (sideZoomButtonsOnly()) return;
+    if (sideScrollWithoutZoom()) return;
     if (event.target.closest("input, select, textarea") || !["+", "=", "-", "−", "0", "1"].includes(event.key)) return;
     event.preventDefault();
     if (event.key === "1") exactZoomButton?.click();
