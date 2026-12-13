@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Циклы ходов Маятника · 8–4096 · Зеркалиус</title>
+<style>
+  :root{color-scheme:dark;--line:#254554;--ink:#daf0f6;--mute:#94afbd;--cyan:#7de4e4}
+  *{box-sizing:border-box}
+  body{margin:0;background:#081620;color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+  main{max-width:1100px;padding:18px clamp(12px,4vw,42px) 54px;margin:auto}
+  a{color:var(--cyan);text-underline-offset:4px}
+  nav,footer,.filters,.bar{display:flex;gap:8px 20px;align-items:center;flex-wrap:wrap}
+  nav,footer{font-size:14px;color:var(--mute)}
+  nav a:last-child{margin-left:auto}
+  h1{font-size:clamp(26px,5vw,43px);line-height:1.12;letter-spacing:-.035em;margin:1em 0 .35em}
+  h1 span{color:var(--cyan);white-space:nowrap}
+  p{max-width:84ch;margin:.6em 0 1em}
+  .filters{padding:13px 0 18px;gap:10px}
+  label{flex:1 1 145px;font-size:13px;color:var(--mute)}
+  select{appearance:auto;display:block;width:100%;margin-top:4px;padding:8px;border:1px solid #407185;
+    background:#102c3a;color:var(--ink);font:inherit;font-size:15px;border-radius:3px}
+  .bar{justify-content:space-between;margin-bottom:8px;color:var(--cyan)}
+  #counts,small{font-size:13px;color:var(--mute)}
+  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;table-layout:fixed;font-size:14px}
+  th,td{text-align:right;padding:7px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+  th:first-child{width:9%;text-align:left;color:var(--cyan)}
+  th:last-child,td:last-child{text-align:left;width:14%}
+  td:last-child{color:var(--mute);font-size:12px}
+  td:nth-child(4){color:#f7cf82}
+  thead{background:#123442}
+  tbody tr:nth-child(even){background:#0d2330}
+  tbody tr:is(:hover,.focus){background:#183e49}
+  .note{font-size:14px;color:var(--mute)}
+  details{margin:16px 0;border-top:1px solid var(--line);padding-top:10px}
+  summary{cursor:pointer;color:var(--cyan);font-weight:600}
+  footer{margin-top:30px}
+  @media(max-width:620px){
+    th,td{padding:6px 3px;font-size:12px}
+    th:first-child{width:12%}
+    th:last-child,td:last-child{display:none}
+    .bar{gap:1px}
+  }
+</style>
+</head>
+<body>
+<main>
+  <nav><a href="../Zerkalius-issledovanie.html#romb-motion-cycles">← Исследования</a>
+    <span>13.12.2026 · расчётные данные</span><a href="../../mayatnik/romb-2.html?v=536">Открыть Маятник ↗</a></nav>
+  <h1>Циклы ходов Маятника <span>8–4096</span></h1>
+  <p>Первый полный цикл идёт от начала до конца включительно. Следующий кадр повторяет начало. В обычном ходе ромба при N = 8 это кадры <strong>9–136</strong>. На кадре 137 возвращаются и клетки, и положение ветвей с тем же направлением движения.</p>
+  <div class="filters">
+    <label>Горизонталь<select id="mode"></select></label>
+    <label>Фигура<select id="shape"><option value="rhomb">Ромб</option><option value="triangle">Треугольник</option></select></label>
+    <label>Ход маятника<select id="route"></select></label>
+    <label>Смещение<select id="flags"><option value="0">Без сдвига</option><option value="1">Антиход</option><option value="2">Обе стороны</option><option value="3">Оба варианта</option></select></label>
+  </div>
+  <div class="bar"><strong id="name"></strong><output id="counts" aria-live="polite"></output></div>
+  <table aria-labelledby="name">
+    <thead><tr><th>N</th><th>Начало</th><th>Конец</th><th>Период</th><th>Повтор</th><th>Метод</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <noscript>Для выбора ходов включите JavaScript. Данные доступны в файле results.js.</noscript>
+  <p class="note">Прочерк означает, что точное значение пока не получено. Если известно только начало, конец остаётся открытым. В таблице все числа приведены полностью. Метка «до» показывает последний просмотренный кадр при ограниченном переборе.</p>
+  <details open>
+    <summary>Для каких настроек верны числа</summary>
+    <p>Чистое поле, XOR, ширина 2N−1, отражение от края, половины вместе, без разворота при встрече. У ромба одна средняя строка и попарный XOR снизу. Высота занятой полосы равна N−1 для ромба и N/2 для треугольника. Дополнительные пустые строки ничего не меняют. Нет стирания клеток, ручной сборки и движения по вертикали. Считаются проходы от пустого кадра 0, независимо от шага плеера и цветов.</p>
+    <p>«Снизу вверх» включает треугольник. «Ромб по часовой» включает полный ромб и совпадает на нём с обычным обходом по часовой. Для «Антихода» и «Обеих сторон» расчёт ограничен режимом «Маятник». При выключенных осях меняются только вершины. Произвольные фигуры Конструктора требуют своего расчёта.</p>
+  </details>
+  <details>
+    <summary>Почему иногда известно только начало</summary>
+    <p>В одиночном проходе операция над уже занятой клеткой складывает её старый бит по XOR с вкладом соседей. Её можно обратить в обратном порядке клеток. Для двух одновременных проходов этот вывод используется только при общем порядке зависимостей, например при пересчёте обеих фигур сверху вниз. После заполнения всего следа и выхода такого маршрута на круг разгон закончен. До этого ещё появится новая занятая клетка.</p>
+    <p>Без дополнительных сдвигов крайнее положение впервые заполняется на кадре N+1 для «Маятника» и возврата в центр, 3N/2+1 для «Подряд», N/2+1 для двух одновременных ветвей и 1 для неподвижного центра. Для встречных обходов от разных вершин этот аргумент не применяется.</p>
+  </details>
+  <details>
+    <summary>Формулы для степеней двойки</summary>
+    <p>Пусть d = N/2. Для обычного маятника период движения равен 4N. За круг каждый центр встречается чётное число раз. В преобразовании I+D первое возможное изменение сдвигается на две строки. Для ромба нужно d кругов, для треугольника d/2. Получаются 2N² и N². <a href="../romb-cycle-4202/#formula">Доказательство для ромба</a> даёт и границу для треугольника. При вдвое меньшем количестве кругов остаётся изменение в строке d/2 у левого края верхнего конуса.</p>
+    <p>С возвратом в центр за N+1 ходов каждый центр посещён один раз. Здесь D переносит изменение как минимум на одну строку. У левой границы конуса крайнего центра на каждом шаге ровно один вклад. В строке d−1 он равен единице, а в двух клетках правее вклады двух центров сокращаются. В первой сужающейся строке d поэтому остаётся единица у левого края. Для ромба d кругов ещё недостаточно, 2d уже возвращают поле. Для треугольника достаточно d, а d/2 недостаточно по той же левой границе.</p>
+    <p>В ходе «Снизу вверх» основание треугольника состоит из единиц, поскольку d−1 в двоичной записи состоит из единиц. Два родителя каждой следующей клетки дают ноль. При последовательных проходах без сдвигов после заполнения остаётся период движения центров. Для одновременных проходов используется отдельный расчёт.</p>
+  </details>
+  <details>
+    <summary>Как считаются длинные периоды</summary>
+    <p>Для перебора запоминается фаза движения с координатами и направлениями обеих ветвей. На каждом полном круге сравнивается поле со значениями «пусто», 0 и 1. SHA-256 отбирает кандидатов, затем все байты сравниваются напрямую. Два расчёта со сдвигом на найденный период позволяют найти точное начало внутри круга.</p>
+    <p>Когда множество занятых клеток перестало меняться, один круг XOR задаёт аффинное преобразование. Дополнительный постоянный бит превращает его в линейное над GF(2). Первая зависимость последовательных векторов даёт минимальный многочлен орбиты xᵃq(x). Множитель xᵃ отвечает за разгон. Порядок x по модулю q, умноженный на длину круга, даёт период в кадрах.</p>
+    <p>Для частей степени k порядок делит 2ᵏ−1. Из этого числа удаляются лишние простые множители, затем учитываются кратности и берётся НОК. Если разложение не завершено или достигнут предел числа векторов, оценка за точный период не выдаётся. Ограничения по размерам, проходам и степеням записаны в исходнике. Числа больше предела перемотки можно читать в таблице.</p>
+  </details>
+  <footer><a href="calculate.cjs">Исходник расчёта</a><a href="results.js">Все результаты</a>
+    <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/1ff62c76c410e3c081255cc3c087f9124ecf6676/mayatnik/mayatnik-rhomb-pendulum.js">Версия движка</a>
+    <small>Черновик · проверки пользователем</small></footer>
+</main>
+<script src="results.js?v=001"></script>
+<script>
+  const data=window.RhombMotionCycles;
+  const [mode,shape,route,flags]=document.querySelectorAll("select");
+  const query=new URLSearchParams(location.search);
+  for(const [key,label] of Object.entries(data.modes)) mode.add(new Option(label,key));
+  for(const [key,label] of Object.entries(data.routes)) route.add(new Option(label,key));
+  for(const input of [mode,shape,route,flags]) {
+    if([...input.options].some(o=>o.value===query.get(input.id))) input.value=query.get(input.id);
+    input.addEventListener("change",()=>draw(input));
+  }
+  function draw(changed) {
+    if(changed===shape && ((shape.value==="rhomb" && route.value==="baseUp") ||
+        (shape.value==="triangle" && route.value==="cwRhomb"))) route.value="cw";
+    if(route.value==="baseUp") shape.value="triangle";
+    if(route.value==="cwRhomb") shape.value="rhomb";
+    route.options[0].disabled=mode.value==="off";
+    if(mode.value==="off" && route.value==="ordinary") route.value="cw";
+    flags.disabled=mode.value!=="pendulum" || route.value==="ordinary";
+    if(flags.disabled) flags.value="0";
+    const key=[mode,shape,route,flags].map(el=>el.value).join("/");
+    const rows=data.rows[key];
+    document.querySelector("#name").textContent=[mode,shape,route,flags].filter(el=>el!==flags || flags.value!=="0").map(el=>el.selectedOptions[0].text).join(" · ");
+    document.querySelector("#counts").textContent="Известно периодов "+rows.filter(v=>v?.period).length+" из "+rows.length;
+    const tbody=document.querySelector("tbody");
+    tbody.replaceChildren();
+    rows.forEach((row,index)=>{
+      const tr=tbody.insertRow(), n=data.sizes[index];
+      if(String(n)===query.get("n")) tr.className="focus";
+      const th=document.createElement("th");
+      th.scope="row";
+      th.textContent=n;
+      tr.append(th);
+      const start=row?.start, length=row?.period ? BigInt(row.period) : null;
+      const repeat=length ? BigInt(start)+length : null;
+      const method=row?.degree ? "GF(2) · "+row.degree : row?.formula ? "Формула" :
+        length ? "Перебор" : start ? "Начало" : row?.through ? "До "+row.through : "—";
+      for(const value of [start,repeat ? repeat-1n : null,length,repeat,method]) tr.insertCell().textContent=value??"—";
+    });
+    for(const el of [mode,shape,route,flags]) query.set(el.id,el.value);
+    history.replaceState(null,"","?"+query);
+  }
+  draw();
+</script>
+</body>
+</html>

@@ -5452,11 +5452,11 @@
     const before = x >= 0 && x < width && y >= 0 && y < height ? bits[y * width + x] : -1;
     // Animatrix's difference is a display layer too. Swap only written bits,
     // retaining -1 (empty) in both operands; never modify either source array.
-    const invertBits = activeWaveBlock && strobeRendering && strobeBits;
+    const invertBits = (activeWaveBlock || renderingPhaseTiles) && strobeRendering && strobeBits;
     const shownBefore = before >= 0 ? before ^ beforeXor ^ Number(!!invertBits) : before;
     const shownBit = invertBits && bit >= 0 ? bit ^ 1 : bit;
     let ink = differenceInks[3 * (shownBefore + 1) + shownBit + 1];
-    if (activeWaveBlock && strobeRendering && strobePaint && (ink >>> 24)) ink = (ink ^ 0x00ffffff) >>> 0;
+    if ((activeWaveBlock || renderingPhaseTiles) && strobeRendering && strobePaint && (ink >>> 24)) ink = (ink ^ 0x00ffffff) >>> 0;
     output[index] = ink;
     if (paintBitTarget?.output === output) paintBitTarget.bits[index] = bit;
   }
@@ -6595,7 +6595,26 @@
     return waves;
   }
 
-  function paintSampledTiles(tiles, {factor, left, top, width, height}, free = false) {
+  let renderingPhaseTiles = false;
+  function phaseStrobe() {
+    return (strobeActive() && strobe.inverted) || (strobeScope === "frame" && strobeFrameApplies());
+  }
+  function paintSampledTiles(tiles, sample, free = false, exporting = false) {
+    // Samples can be painted by the field, the private clock or a paused
+    // snapshot. Read the live channels even outside the main paint pass.
+    const prior = strobeRendering, base = renderingPhaseSource, sampling = renderingPhaseTiles;
+    try {
+      renderingPhaseTiles = true;
+      renderingPhaseSource = false;
+      strobeRendering = !exporting && phaseStrobe();
+      return drawSampledTiles(tiles, sample, free);
+    } finally {
+      renderingPhaseTiles = sampling;
+      renderingPhaseSource = base;
+      strobeRendering = prior;
+    }
+  }
+  function drawSampledTiles(tiles, {factor, left, top, width, height}, free) {
     const source = field, {W, H, val} = source;
     const originX = fieldColumns().origin % factor, originY = fieldRowOrigin() % factor;
     const parity = renderedRowParity(fieldRowOrigin()), atFrame = paintFrame();
@@ -6639,7 +6658,7 @@
             const selected = matched && sequenceSearch.selected(index, source);
             if (free) tile.freeCells[at] = (matchedZero ? 1 : bit + 1) | (matched ? 4 : 0) | (selected ? 8 : 0);
             if (matched) {
-              tile.words[at] = sequenceInks[(matchedZero ? 0 : bit) + (selected ? 2 : 0)];
+              tile.words[at] = screenInk(sequenceInks[(matchedZero ? 0 : bit) + (selected ? 2 : 0)], true);
             } else if (paint) {
               pixel[0] = priority[0] = 0;
               if (bit >= 0) paintAssemblyCell(pixel, priority, 0, row, col, bit, paint);
@@ -6739,7 +6758,7 @@
   }
 
   // One scratch image per window also covers phases outside the current page of the grid.
-  function previewTile(sample, id, scratch) {
+  function previewTile(sample, id, scratch, exporting = false) {
     const {factor, width, height} = sample;
     if (scratch.image?.width !== width || scratch.image.height !== height) {
       scratch.image = new ImageData(width, height);
@@ -6747,7 +6766,7 @@
     }
     scratch.dx = id % factor;
     scratch.dy = Math.floor(id / factor);
-    paintSampledTiles([scratch], sample);
+    paintSampledTiles([scratch], sample, false, exporting);
     return scratch.image;
   }
 
@@ -6755,25 +6774,23 @@
     if (!phasePreviews) return;
     const {factor, left, top, width, height} = sample;
     const shown = phaseTiles, first = shown[0].dy * factor + shown[0].dx, scratch = {};
-    const inverted = strobeRendering, difference = screenDifference;
+    const difference = screenDifference;
     phasePreviews.update({
       layout:["field", halfPhaseLayout, factor].join("/"),
       source:field, key:[factor, left, top, width, height,
         options.wrap, options.wrapY, options.reverseAtContact, options.bounceAtContact, options.bounceInsideAtContact].join("/"),
-      paintKey:[statisticsPaintRevision, colorKey, inverted, holeColorFocus, phaseRecolor].join("/"),
+      paintKey:[statisticsPaintRevision, colorKey, phaseStrobe(), strobeBits, strobePaint, holeColorFocus, phaseRecolor].join("/"),
       frame, frameKey:frame, orderScope:"field", manual:halfPhaseLayout === "manual", range:gifRange, maxFrame, openRange:openPhaseRange,
       order:halfPhaseLayout === "manual" ? manualPhaseOrder(factor) : nestedPhaseOrder(factor),
       delay, moving:playing, window:sample,
       getImage(id) {
         const tile = shown[id - first];
         if (tile) return tile.image;
-        const before = strobeRendering, previous = screenDifference;
+        const previous = screenDifference;
         try {
-          strobeRendering = inverted;
           screenDifference = difference;
           return previewTile(sample, id, scratch);
         } finally {
-          strobeRendering = before;
           screenDifference = previous;
         }
       }
@@ -6833,14 +6850,12 @@
           }
         }
         return withGifRun(job, () => {
-          const oldDifference = screenDifference, oldStrobe = strobeRendering;
+          const oldDifference = screenDifference;
           try {
             screenDifference = frameDifferenceEnabled() ? difference : null;
-            strobeRendering = !screenDifference && strobeActive() && strobe.inverted;
-            return previewTile(sample, id, scratch);
+            return previewTile(sample, id, scratch, exporting);
           } finally {
             screenDifference = oldDifference;
-            strobeRendering = oldStrobe;
           }
         });
       }};
@@ -7645,6 +7660,9 @@
 
   function screenInk(ink, painted, bit = 0) {
     if (!strobeRendering) return ink;
+    // In the phase view the two base swatches are the only colours on a
+    // plain tile. The colour-only switch must still affect that tile.
+    if (renderingPhaseTiles && strobePaint && !strobeBits && (ink >>> 24)) return (ink ^ 0x00ffffff) >>> 0;
     if (painted) return strobePaint ? (ink ^ 0x00ffffff) >>> 0 : ink;
     return strobeBits ? colorWords[1-bit] : ink;
   }
@@ -9197,15 +9215,9 @@
     const pass = fieldWave.pass;
     const sample = withWaveBlock(items[index].block, pass, () => phaseSampleWindow(factor));
     const scratch = {};
-    function sourceFor(block, frameKey) {
+    function sourceFor(block, frameKey, exporting = false) {
       return {frame:block.run.frame, frameKey, getImage(id) {
-        return withWaveBlock(block, pass, () => {
-          const previous = strobeRendering;
-          try {
-            strobeRendering = strobeActive() && strobe.inverted;
-            return previewTile(sample, id, scratch);
-          } finally { strobeRendering = previous; }
-        });
+        return withWaveBlock(block, pass, () => previewTile(sample, id, scratch, exporting));
       }, freeze() {
         return sourceFor({...block, source:copyPhaseSource(block.source),
           differenceBits:block.differenceBits?.slice()}, frameKey);
@@ -9218,14 +9230,14 @@
         if (exporting && (fieldWave.pass !== pass || fieldWave.revision !== revision)) {
           throw Error("Аниматрица изменилась. Остановите её и повторите сохранение.");
         }
-        return sourceFor(items[cursor].block, cursor + 1);
+        return sourceFor(items[cursor].block, cursor + 1, exporting);
       }
       return {current, next() { return ++cursor < items.length ? current() : null; }};
     }
     const source = sourceFor(items[index].block, index + 1), manual = halfPhaseLayout === "manual";
     phasePreviews.update({...source, orderScope:"wave", layout:["wave", halfPhaseLayout, factor, index, items.length].join("/"),
       key:[pass, fieldWave.revision].join("/"),
-      paintKey:[statisticsPaintRevision, colorKey, strobeRendering, holeColorFocus, phaseRecolor].join("/"),
+      paintKey:[statisticsPaintRevision, colorKey, phaseStrobe(), strobeBits, strobePaint, holeColorFocus, phaseRecolor].join("/"),
       manual, window:sample, moving:fieldWave.moving, order:manual ? manualPhaseOrder(factor) : nestedPhaseOrder(factor),
       minFrame:1, maxFrame:items.length, range:[1,items.length], rangeKind:"Блоки Аниматрицы для GIF",
       openSequence:() => series(index, false), openRange:(_, first) => series(first - 1, true)});
@@ -11573,6 +11585,44 @@
     }
   }
 
+  // Reference periods describe cells and the next move. They never control
+  // seeking or GIF duration, and may be much larger than Number.MAX_SAFE_INTEGER.
+  let motionCycleLink;
+  function describeMotionCycle(n, wave) {
+    const data = window.RhombMotionCycles;
+    const mode = horizontalMode(), vertex = options.vertexRoute;
+    const flags = usesVertexRoute() ? Number(options.vertexAntistep) + 2*Number(options.vertexBothSides) : 0;
+    const shape = options.triangleOnly ? "triangle" : "rhomb";
+    const key = [mode,shape,vertex,flags].join("/");
+    if (motionCycleLink) {
+      const params = data?.rows[key] ? new URLSearchParams({mode,shape,route:vertex,flags,n}) : "";
+      const href = "../issledovanie/romb-motion-cycles/" + (params ? "?"+params : "");
+      if (motionCycleLink.getAttribute("href") !== href) motionCycleLink.href = href;
+    }
+    const unavailable = {orbitStart:"—", orbitEnd:"—", orbitPeriod:"—", orbitReturn:"—"};
+    if (!draftTwo || !data || wave || !field || fieldError || builder?.active || selectedAssembly ||
+        fractalActive() || isVertical() || splitAxis("x") || openFieldWidth || openFieldHeight ||
+        sequenceSearch?.altersField() || legacyHorizontalEdges || options.apexPaint || alternatesDirection() ||
+        options.buildMode !== "xor" || triangleSide() !== "both" ||
+        (!options.triangleOnly && (!options.singleMiddleRow || !options.lowerPairXor || options.lowerLeftTurn ||
+          options.reflectedLowerInverse || options.middleRowMode !== "single" || options.zeroBottomTip)) ||
+        [routeChanges,verticalRouteChanges,reversalChanges,bounceChanges,insideBounceChanges]
+          .some(changes => !changes || changes.size !== 1 || changes.get(0) !== false)) return unavailable;
+    const regular = field.W === 2*n-1 && field.H >= rhombRows();
+    const record = regular ? data.rows[key]?.[data.sizes.indexOf(n)] : null;
+    // The published XOR proof also covers odd, wider fields with full rhombs.
+    const wider = !regular && vertex==="ordinary" && mode==="pendulum" && shape==="rhomb" &&
+      field.W > 2*n-1 && field.W%2===1 && data.sizes.includes(n);
+    const travel = field.W-n+1;
+    const start = wider ? travel+1 : record?.start;
+    const period = wider ? 2*n*travel : record?.period;
+    if (start == null) return unavailable;
+    if (!period) return {...unavailable,orbitStart:formatter.format(start)};
+    const length = BigInt(period), repeat = BigInt(start)+length;
+    return {orbitStart:formatter.format(start), orbitEnd:formatter.format(repeat-1n),
+      orbitPeriod:formatter.format(length), orbitReturn:formatter.format(repeat)};
+  }
+
   function describePlayback(wave, sources) {
     if (!fieldReadout || !showStatistics) return;
     const n = Number(size.value);
@@ -11618,6 +11668,7 @@
       four || fractal || (!isHorizontal() && !isVertical()) ? "—" :
       (isVertical() ? "↕ по вертикали" : "↔ по горизонтали");
     setStatisticsValues({
+      ...(draftTwo ? describeMotionCycle(n,wave) : {}),
       figure, baseSize:String(n), fieldWidth:dimensions("x"), fieldHeight:dimensions("y"),
       routing:[route,...routeExtras].join(" · "), axisX:axisText("x",isHorizontal(),horizontalMode()), axisY:axisText("y",isVertical(),verticalMotion.value),
       direction, boundary:wave ? wave.wrapRows ? "Кольцо строк" : "Открытый" :
@@ -11704,9 +11755,12 @@
     const summary = document.createElement("div");
     summary.className = "romb-motion-summary";
     for (const entries of [
-      {layer:"Режим",routing:"Ход",axisX:"Горизонталь",axisY:"Вертикаль",contact:"При встрече"},
-      {baseSize:"Размер N",fieldWidth:"Ширина, бит",fieldHeight:"Высота, строк",figure:"Фигура",phases:"Фазы"},
-      {direction:"Направление",boundary:"Край",step:"Шаг плеера",assembly:"Сборка",axes:"Поиск осей"}
+      {layer:"Режим",routing:"Ход",axisX:"Горизонталь",axisY:"Вертикаль",contact:"При встрече",
+        ...(draftTwo && {orbitStart:"Начало цикла",orbitEnd:"Конец цикла"})},
+      {baseSize:"Размер N",fieldWidth:"Ширина, бит",fieldHeight:"Высота, строк",figure:"Фигура",phases:"Фазы",
+        ...(draftTwo && {orbitPeriod:"Период, кадров"})},
+      {direction:"Направление",boundary:"Край",step:"Шаг плеера",assembly:"Сборка",axes:"Поиск осей",
+        ...(draftTwo && {orbitReturn:"Первый повтор"})}
     ]) {
       const list = document.createElement("dl");
       for (const [key,label] of Object.entries(entries)) {
@@ -11718,6 +11772,16 @@
         list.append(row);
       }
       summary.append(list);
+    }
+    if (draftTwo) {
+      const link=document.createElement("a");
+      link.href="../issledovanie/romb-motion-cycles/";
+      link.target="_blank";
+      link.rel="noopener";
+      link.textContent="Циклы ходов ↗";
+      link.title="Таблица и условия расчёта. Прочерк означает, что точного значения для этих настроек нет.";
+      motionCycleLink=link;
+      summary.append(link);
     }
     byId("romb-field-readout-title").after(summary);
   }
@@ -17606,7 +17670,7 @@
         last.max = scene.maxFrame;
         if (last.reportValidity()) {
           save();
-          window.MayatnikRhombPhaseTable.open(scene, last.valueAsNumber);
+          window.MayatnikRhombPhaseTable.open(scene, last.valueAsNumber, phasePreviews.rate);
         }
       };
       diamond(depth, "Таб", "Все фазы до кадра N включительно · открыть таблицу в новом окне", showTable);
@@ -17619,8 +17683,8 @@
       });
 
       const samples = group("Образцы","preview","▶");
-      move(samples, find("[data-phase-preview-play]"), "▶");
-      move(samples, find("[data-phase-preview-stop]"), "■");
+      const transport = find("[data-phase-preview-play]");
+      move(samples, transport, transport.getAttribute("aria-pressed")==="true" ? "■" : "▶");
       const scale = find("[data-phase-original-size]");
       scale.title = "Все фазы и оба образца в размере исходного поля. Нажмите ещё раз для уменьшения";
       scale.setAttribute("aria-controls","romb-phase-list romb-free-phases romb-phase-previews");

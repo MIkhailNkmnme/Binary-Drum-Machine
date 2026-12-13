@@ -21,7 +21,6 @@
       return {canvas, context:canvas.getContext("2d"), label:figure.querySelector("output")};
     });
     const playButton = root.querySelector("[data-phase-preview-play]");
-    const stopButton = root.querySelector("[data-phase-preview-stop]");
     const speed = root.querySelector("[data-phase-preview-speed]");
     const gifButton = root.querySelector("#romb-manual-phase-gif");
     const gifStatus = root.querySelector("[data-phase-gif-status]");
@@ -72,8 +71,13 @@
     function syncControls() {
       sizeButton.setAttribute("aria-pressed", String(originalSize));
       root.toggleAttribute("data-original-size", originalSize);
-      playButton?.setAttribute("aria-pressed", String(playing));
-      stopButton?.setAttribute("aria-pressed", String(!playing));
+      if (playButton) {
+        playButton.setAttribute("aria-pressed", String(playing));
+        playButton.title = playing ? "Остановить оба образца фаз" : "Продолжить оба образца фаз";
+        playButton.setAttribute("aria-label", playButton.title);
+        const label = playButton.querySelector(".gz-nm") ?? playButton.lastChild;
+        label.textContent = playing ? "■" : "▶";
+      }
       if (speed) {
         speed.value = String(rate);
         speed.title = `Скорость двух нижних образцов: ${rate} фаз/с. Скорость основного поля не меняется.`;
@@ -343,8 +347,8 @@
     sizeButton.addEventListener("click", toggleSize);
     rangeBox.addEventListener("input", rangeChanged);
     gifButton.addEventListener("click", saveSelectedGif);
-    playButton?.addEventListener("click", play);
-    stopButton?.addEventListener("click", stop);
+    function togglePlayback() { if (playing) stop(); else play(); }
+    playButton?.addEventListener("click", togglePlayback);
     speed?.addEventListener("change", changeSpeed);
     const intersection = "IntersectionObserver" in window ? new IntersectionObserver(([entry]) => {
       onScreen = entry.isIntersecting;
@@ -425,8 +429,7 @@
       rangeBox.removeEventListener("input", rangeChanged);
       gifButton.removeEventListener("click", saveSelectedGif);
       editor.destroy?.();
-      playButton?.removeEventListener("click", play);
-      stopButton?.removeEventListener("click", stop);
+      playButton?.removeEventListener("click", togglePlayback);
       speed?.removeEventListener("change", changeSpeed);
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("pagehide", pageHide);
@@ -440,7 +443,7 @@
       get originalSize() { return originalSize; },
       captureOrder:() => editor.capture(),
       restoreOrder(data) { editor.restore(data); refreshOrders(); },
-      togglePlayback() { if (playing) stop(); else play(); },
+      togglePlayback,
       get rate() { return rate; },
       get delay() { return delay(); }
     };
