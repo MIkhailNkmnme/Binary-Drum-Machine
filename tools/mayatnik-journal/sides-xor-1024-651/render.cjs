@@ -4,11 +4,14 @@ const fs=require("node:fs"), path=require("node:path"), {createRequire}=require(
 const {execFileSync,spawn}=require("node:child_process"), {once}=require("node:events");
 const crypto=require("node:crypto");
 const root=path.resolve(__dirname,"../../.."), revision="1d4ebd49ec1a32256e3b71fe8ae378d8dbc7a627";
-const scene=require("./scene.json");
+const firstFrame=Number(process.env.XOR_SCENE||651);
+if(![651,1093].includes(firstFrame))throw Error("Unknown XOR scene");
+const id="sides-xor-1024-"+firstFrame, width=1024;
+const scene=require("../"+id+"/scene.json");
+const rows=firstFrame===651?1056:1417, height=rows+(rows%2);
 const runtime=process.env.VIDEO_RUNTIME || path.join(process.env.LOCALAPPDATA,"Zerkalius/video-runtime-20261207");
 const ffmpeg=process.env.FFMPEG || path.join(process.env.LOCALAPPDATA,"Zerkalius/ffmpeg-runtime/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v7.1.exe");
-const destination=path.resolve(process.env.VIDEO_OUTPUT||path.join(root,"../archive/renders/sides-xor-1024-651"));
-const id="sides-xor-1024-651", width=1024, height=1056;
+const destination=path.resolve(process.env.VIDEO_OUTPUT||path.join(root,"../archive/renders",id));
 fs.mkdirSync(destination,{recursive:true});
 function source(file){
   if(process.env.RENDER_FROM_WORKTREE==="1")return fs.readFileSync(path.join(root,file),"utf8");
@@ -59,9 +62,9 @@ function createModel(){
     syncPalette(getComputedStyle(root));
     const sample=freeSidePlacement(sideAssemblySources(),scene.settings.freeSidePositions,true);
     const {width:W,height:H}=sample;
-    if(W!==1023||H!==1056||sample.tiles.length!==2||!sideRecolor||sample.blend!=="xor")throw Error("Unexpected geometry "+JSON.stringify([W,H,sample.tiles.length,sideRecolor,sample.blend]));
+    if(W!==1023||H!==${rows}||sample.tiles.length!==2||!sideRecolor||sample.blend!=="xor")throw Error("Unexpected geometry "+JSON.stringify([W,H,sample.tiles.length,sideRecolor,sample.blend]));
     const raster={width:W,height:H,pixels:new Uint32Array(W*H)};
-    const output=new Uint32Array(1024*1056);
+    const output=new Uint32Array(1024*${height});
     output.fill(0xff000000);
     return (target,transparent=false)=>{
       while(frame<target)advancePass();
@@ -84,12 +87,12 @@ function png(model,filename,words,w,h){
   fs.writeFileSync(filename,canvas.toBuffer("image/png"));
 }
 function makePoster(model,words){
-  png(model,path.join(destination,id+"-651.png"),words,width,height);
+  png(model,path.join(destination,id+"-"+scene.frame+".png"),words,width,height);
   const file=path.join(destination,id);
   const sha=b=>crypto.createHash("sha256").update(b).digest("hex");
   const rgba=Buffer.from(model.render(scene.frame,true).buffer);
   fs.writeFileSync(file+".rgba",rgba);
-  fs.writeFileSync(file+".json",JSON.stringify({id,width:1023,height,bounds:{left:0,top:0,right:1023,bottom:height},
+  fs.writeFileSync(file+".json",JSON.stringify({id,width:1023,height:rows,bounds:{left:0,top:0,right:1023,bottom:rows},
     fieldWidth:2047,fieldHeight:1023,frame:scene.frame,openingFrame:scene.frame,representativeReason:"saved XOR assembly",
     engineRevision:revision,engineSha256:sha(source("mayatnik/mayatnik-rhomb-pendulum.js")),sceneSha256:sha(JSON.stringify(scene)),
     rgbaSha256:sha(rgba)}));
