@@ -15716,7 +15716,10 @@
     if (active === playing) return;
     playing = active;
     if (!draftTwo) return;
-    if (active) revealPlaybackGroups();
+    if (active) {
+      sideEditor?.onPlaybackStart();
+      revealPlaybackGroups();
+    }
     const now = performance.now();
     if (!active) {
       freezeVertexFlash(now);

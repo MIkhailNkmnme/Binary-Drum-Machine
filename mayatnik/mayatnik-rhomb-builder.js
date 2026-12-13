@@ -186,7 +186,7 @@
           for (let x=Math.max(rows.l,rows.lo-y,rows.min+y);x<=right;x++) {
             if (masks.some(c=>containsCell(c,x,y)||containsCell(c,x+dx,y+dy))) continue;
             const u=x+dx/2,v=y+dy/2;
-            segment(point(u-dy/2,v-dx/2),point(u+dy/2,v+dx/2));
+            segment(point(u-dy/2,v-dx/2),point(u+dy/2,v+dx/2),i,j);
           }
         }
       }
@@ -730,10 +730,10 @@
       ctx.setTransform(ratio,0,0,ratio,0,0);
       ctx.lineJoin="round"; ctx.lineCap="round";
       ctx.font="bold 12px system-ui"; ctx.textBaseline="middle"; ctx.textAlign="center";
-      function line(points,color,dash=[],width=1.5) {
+      function line(points,color,dash=[],width=1.5,halo=true) {
         ctx.beginPath(); ctx.setLineDash(dash);
         points.map(project).forEach((v,i)=>i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y));
-        ctx.strokeStyle="#031019ba";ctx.lineWidth=width+2;ctx.stroke();
+        if (halo) {ctx.strokeStyle="#031019ba";ctx.lineWidth=width+2;ctx.stroke();}
         ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();ctx.setLineDash([]);
       }
       const labels=[];
@@ -757,8 +757,15 @@
         ctx.strokeStyle=color;ctx.lineWidth=2;ctx.fillStyle="#0a1420";ctx.fill();ctx.stroke();
         if (kind) handles.push({...v,kind});
       }
+      function marker(at,color,r) {
+        const v=project(at);
+        ctx.beginPath();ctx.setLineDash([]);ctx.arc(v.x,v.y,r,0,Math.PI*2);
+        ctx.fillStyle=color;ctx.fill();ctx.strokeStyle="#07131e";ctx.lineWidth=1;ctx.stroke();
+      }
       function outline(p,c,color,dash) {
-        const a=anchors(p,c);line([...a.slice(0,cornersOf[p.cut].length),a[0]],color,dash);
+        const a=anchors(p,c),n=cornersOf[p.cut].length;
+        line([...a.slice(0,n),a[0]],color,dash,1,false);
+        for (let i=n;i<2*n;i++) marker(a[i],color,Math.min(2.5,p.h*unit/10));
         return a;
       }
       const border=[point(-.5,-.5),point(W-.5,-.5),point(W-.5,H-.5),point(-.5,H-.5)];
@@ -829,18 +836,18 @@
           }
         }
       }
-      if (shapes.length>1) {
+      const contacts=shapes.length>1 ? window.MayatnikRhombFreePhases.seamMarkers() : null;
+      if (contacts) {
         ctx.beginPath();ctx.setLineDash([]);
-        traceSeams(shapes,(a,b)=>{
+        traceSeams(shapes,(a,b,i,j)=>{
+          contacts.add(i,j,a.x,a.y,b.x,b.y);
           const u=project(a),v=project(b);
           ctx.moveTo(u.x,u.y);ctx.lineTo(v.x,v.y);
         });
-        ctx.strokeStyle="#211606";ctx.lineWidth=6;ctx.stroke();
-        ctx.strokeStyle="#ffce42";ctx.lineWidth=3;ctx.stroke();
+        ctx.strokeStyle="#ffce42";ctx.lineWidth=1;ctx.stroke();
       }
       const indices=cornersOf[p.cut];
       indices.forEach((k,i)=>dot(a[i],"size"+k,cyan,5,true));
-      for (let i=indices.length;i<2*indices.length;i++) dot(a[i],null,cyan,3);
       if (p.cut!=="full") dot(a.at(-1),"move",cyan,4);
       dot(p,"move",cyan,4);
       const target=end(p);
@@ -868,7 +875,8 @@
       const prefix=items[index].evenRoute ? (rowRoute==="even" ? "Чёт" : "Нечёт")+" · " : "";
       label(grip,prefix+"Δ "+inRows(p.dx,rows())+" · "+inRows(p.dy,rows()),pink,0,-20);
       for (const guide of snap?.lines || []) line(guide,"#b4ff74",[5,4],1);
-      if (snap) dot(snap,null,"#b4ff74",9,true);
+      if (snap && snap.rank!==-1) dot(snap,null,"#b4ff74",9,true);
+      contacts?.paint((x,y)=>marker(point(x,y),"#ffce42",3.5));
       ctx.restore();
     }
     function pointer(e) {

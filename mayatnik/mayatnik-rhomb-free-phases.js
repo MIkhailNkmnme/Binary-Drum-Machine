@@ -139,17 +139,45 @@
         if (left && right) {
           const x=Math.max(left[0],right[0]);
           if (Math.min(left[1],right[1])+1===x && !covered(x-1,y) && !covered(x,y))
-            segment(x,y,x,y+1);
+            segment(x,y,x,y+1,i,j);
         }
         function across(top,bottom) {
           if (!top || !bottom) return;
           for (let x=Math.max(top[0],bottom[0]);x<=Math.min(top[1],bottom[1]);x++)
-            if (!covered(x,y) && !covered(x,y+1)) segment(x,y+1,x+1,y+1);
+            if (!covered(x,y) && !covered(x,y+1)) segment(x,y+1,x+1,y+1,i,j);
         }
         across(left,span(b,y+1));
         across(right,span(a,y+1));
       }
     }
+  }
+
+  // Shared by the SVG and canvas editors. Each pair has a monotone staircase
+  // or a straight row of unit edges. Occlusion can split it into several runs.
+  function seamMarkers() {
+    const pairs=new Map();
+    function add(i,j,x,y,u,v) {
+      const id=i+":"+j;
+      if (!pairs.has(id)) pairs.set(id,[]);
+      pairs.get(id).push([[x,y],[u,v]]);
+    }
+    function paint(mark) {
+      const joint=(a,b)=>a.find(p=>b.some(q=>p[0]===q[0] && p[1]===q[1]));
+      for (const edges of pairs.values()) {
+        edges.sort((a,b)=>a[0][1]+a[1][1]-b[0][1]-b[1][1] || a[0][0]+a[1][0]-b[0][0]-b[1][0]);
+        let start=0;
+        for (let k=1;k<=edges.length;k++) {
+          if (k<edges.length && joint(edges[k-1],edges[k])) continue;
+          const middle=Math.floor((start+k)/2);
+          if ((k-start)%2) {
+            const [a,b]=edges[middle];
+            mark((a[0]+b[0])/2,(a[1]+b[1])/2);
+          } else mark(...joint(edges[middle-1],edges[middle]));
+          start=k;
+        }
+      }
+    }
+    return {add,paint};
   }
 
   function validPositions(value) {
@@ -350,16 +378,20 @@
     const coordinates = options.labels ?? ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
     const sides = !!options.labels;
     let sourceHandle, sourcePosition, sourceDrag, axes, routes, routeBounds, routeArrow, diagramOrder;
-    let schemeButton, measureGuide, measureText, seam, seamShadow, snapLines, vectorLine;
+    let schemeButton, measureGuide, measureText, seam, seamPoints, snapLines, vectorLine;
+    const edgePoints=[];
     let endGrip, stepGrip, vectorLabel, motionDrag;
     let schematic = false, previewIndex = null, followMotionFrame;
     let motions = coordinates.map(() => null);
     const motionLimit = sides ? window.MayatnikEdgeFlow.MAX_FRAME : 0;
+    function setSchematic(value) {
+      schematic=value;
+      schemeButton.setAttribute("aria-pressed",String(value));
+      root.toggleAttribute("data-side-schematic",value);
+    }
     if (sides) {
       schemeButton = diamond(root,"Схема","Переключить схему расположения и движения",() => {
-        schematic = !schematic;
-        schemeButton.setAttribute("aria-pressed", String(schematic));
-        root.toggleAttribute("data-side-schematic", schematic);
+        setSchematic(!schematic);
         commit();
       });
       schemeButton.classList.add("romb-side-scheme");
@@ -396,8 +428,13 @@
       routes.append(measureGuide, routeBounds, routeArrow);
       vectorLine=overlay("vector");
       snapLines=overlay("snap-lines");
-      seamShadow=overlay("seam-shadow");
+      for (const color of options.colors) {
+        const dots=overlay("edge-points");
+        dots.style.fill=color;
+        edgePoints.push(dots);
+      }
       seam=overlay("seam");
+      seamPoints=overlay("seam-points");
       surface.append(routes);
       endGrip=diamond(surface,"↗","Конец хода · тяните по полю или используйте стрелки");
       endGrip.classList.add("romb-side-end-grip");
@@ -991,12 +1028,27 @@
       path(snapLines,lines);
       const layout=points.slice(0,count);
       if (motionDrag?.preview && active<count) layout[active]=motionDrag.preview.point;
-      sideSeams(layout,width,height,Math.floor(oy/zoom)-1,Math.ceil((oy+h)/zoom)+1,
-        (x,y,tx,ty)=>{
+      const circle=(x,y,r)=>"M"+(x-r)+" "+y+"a"+r+" "+r+" 0 1 0 "+2*r+" 0a"+r+" "+r+" 0 1 0 "+(-2*r)+" 0Z";
+      for (const [i,dots] of edgePoints.entries()) {
+        let marks="";
+        if (i<count) {
+          const [x,y]=center(points[i]), r=Math.min(2.5,width*zoom/10);
+          for (const u of [-1,1]) for (const v of [-1,1])
+            marks+=circle(x+u*width*zoom/4,y+v*height*zoom/4,r);
+        }
+        path(dots,marks);
+      }
+      const markers=seamMarkers();
+      sideSeams(layout,width,height,-Infinity,Infinity,
+        (x,y,tx,ty,i,j)=>{
+          markers.add(i,j,x,y,tx,ty);
           const [px,py]=project([x,y]);
-          if (px>=-zoom && px<=w+zoom) edges+="M"+px+" "+py+(tx===x ? "v" : "h")+zoom;
+          if (px>=-zoom && px<=w+zoom && py>=-zoom && py<=h+zoom)
+            edges+="M"+px+" "+py+(tx===x ? "v" : "h")+zoom;
         });
-      path(seamShadow,edges); path(seam,edges);
+      let dots="";
+      markers.paint((x,y)=>{dots+=circle(...project([x,y]),3.5);});
+      path(seam,edges); path(seamPoints,dots);
       const motion=motionDrag?.value ?? motions[active];
       const editing=active<count && sideMotionRuns(motion) && !drag && !sourceDrag;
       endGrip.hidden=stepGrip.hidden=!editing;
@@ -1550,6 +1602,11 @@
       captureSource() { return sourcePosition?.slice(); },
       captureMotions() { return motions.some(Boolean) ? motions : undefined; },
       get schematic() { return schematic; },
+      onPlaybackStart() {
+        if (!schematic || root.hidden || !sides) return;
+        setSchematic(false);
+        change();
+      },
       restore(value, source, savedMotions, diagram = false) {
         const valid = validPositions(value);
         undo.length = redo.length = 0;
@@ -1562,9 +1619,7 @@
             return [x,y,step,at].every(Number.isSafeInteger) && Math.max(Math.abs(x),Math.abs(y)) <= motionLimit &&
               step >= 1 && step <= motionLimit && at >= 0 ? {mode,x,y,step,at} : null;
           });
-          schematic = diagram === true;
-          root.toggleAttribute("data-side-schematic", schematic);
-          schemeButton.setAttribute("aria-pressed", String(schematic));
+          setSchematic(diagram === true);
           motionControls.sync(motions[active] ?? defaultMotion);
         }
         sourcePosition = Array.isArray(source) && source.length === 2 && source.every(Number.isSafeInteger)
@@ -1576,5 +1631,5 @@
     };
   }
 
-  window.MayatnikRhombFreePhases = {mount, validPositions, diamond};
+  window.MayatnikRhombFreePhases = {mount, validPositions, diamond, seamMarkers};
 })();

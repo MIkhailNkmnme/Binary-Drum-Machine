@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.529</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.530</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -70,7 +70,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=019"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=023"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=024"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
@@ -80,8 +80,8 @@
   <script defer src="mayatnik-rhomb-view-turn.js?v=002"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=7">
-  <script defer src="mayatnik-rhomb-builder.js?v=12"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=529"></script>
+  <script defer src="mayatnik-rhomb-builder.js?v=13"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=530"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2031,10 +2031,10 @@
     .romb-side-motion-mode { font:11px/1.3 system-ui; }
     .romb-side-motion-route path.romb-side-vector { stroke:#ff94cc; stroke-dasharray:6 3; }
     .romb-side-motion-route path.romb-side-snap-lines { stroke:#aaff71; stroke-width:2; }
-    .romb-side-motion-route path:is(.romb-side-seam,.romb-side-seam-shadow) {
-      stroke:#ffce42; stroke-width:3; stroke-linecap:round;
+    .romb-side-motion-route path.romb-side-seam { stroke:#ffce42; stroke-width:1; stroke-linecap:round; }
+    .romb-side-motion-route path:is(.romb-side-seam-points,.romb-side-edge-points) {
+      fill:#ffce42; stroke:#07131e; stroke-width:1;
     }
-    .romb-side-motion-route path.romb-side-seam-shadow { stroke:#211606; stroke-width:6; }
     #romb-free-sides .romb-free-phase-handle[data-snap-target] svg { opacity:1; stroke:#aaff71; }
     #romb-free-sides button:is(.romb-side-end-grip,.romb-side-step-grip) {
       position:absolute; z-index:4; transform:translate(-50%,-50%); --romb-mode-size:44px;
@@ -2110,13 +2110,16 @@
 
     #romb-board.romb-phases-only #romb-side-workbench { display:none; }
     #romb-side-workbench .phase-desk output { overflow-wrap:anywhere; }
-    #romb-free-sides .romb-free-phase-handle { clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); }
+    /* Leave the outside half of the non-scaling 1px SVG stroke visible. */
+    #romb-free-sides .romb-free-phase-handle {
+      clip-path:polygon(50% -1px,calc(100% + 1px) 50%,50% calc(100% + 1px),-1px 50%);
+    }
     #romb-free-sides .romb-free-phase-handle::before { display:none; }
-    #romb-free-sides .romb-free-phase-handle svg { position:absolute; inset:0; width:100%; height:100%; fill:none; stroke:var(--side-color); stroke-width:2; opacity:.5; }
-    #romb-free-sides .romb-free-phase-handle[aria-pressed=true] svg { opacity:1; stroke-width:4; }
+    #romb-free-sides .romb-free-phase-handle svg { position:absolute; inset:0; width:100%; height:100%; fill:none; stroke:var(--side-color); stroke-width:1; opacity:.65; }
+    #romb-free-sides .romb-free-phase-handle[aria-pressed=true] svg { opacity:1; }
     #romb-free-sides .romb-free-phase-handle[data-origin-preview] { z-index:2; }
     #romb-free-sides .romb-free-phase-handle:is([data-origin-preview],[data-snap-source],[data-snap-target]) svg {
-      opacity:1; stroke-width:7; filter:drop-shadow(0 0 1px #07131e);
+      opacity:1;
     }
     #romb-free-sides .romb-free-phase-handle[data-snap-target] svg { stroke-dasharray:5 3; }
     #romb-free-sides .romb-free-phase-handle svg { pointer-events:none; }
@@ -3630,7 +3633,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=358">Инструкция</a>
+      <a href="romb-instruction.html?v=359">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3646,7 +3649,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.529</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.530</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
