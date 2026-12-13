@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.011. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.012. */
 (() => {
   "use strict";
 
@@ -648,6 +648,9 @@
       anchorZoom(clientX, clientY) {
         const rect = viewport.getBoundingClientRect();
         zoomAnchor = {x:clientX - rect.left,y:clientY - rect.top};
+      },
+      highlightTile(index) {
+        for (const [i, handle] of handles.entries()) handle.toggleAttribute("data-origin-preview", i === index);
       },
       showCell, focusTile, clear,
       capture,

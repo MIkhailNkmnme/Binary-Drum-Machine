@@ -8159,7 +8159,7 @@
     return spans;
   }
 
-  function paintSideSourceFrames({x, y}, scale, {upper, lower}, colors) {
+  function paintSideSourceFrames({x, y}, scale, {upper, lower}, colors, highlightedHalf) {
     if (!frame || paintScene.packed?.unfold) return;
     const rows = rhombRows(), {H} = field;
     const foldedRows = narrowVertical();
@@ -8168,7 +8168,8 @@
     if (options.square) context.rotate(-Math.PI / 4);
     context.translate(-fieldColumns().origin, 0);
     context.lineJoin = "miter";
-    for (const [index, color] of colors.entries()) {
+    for (const index of highlightedHalf === 0 ? [1,0] : [0,1]) {
+      const emphasized = index === highlightedHalf;
       const side = index === 0 ? -1 : 1;
       const spansByRow = new Map();
       for (let local = 0; local < rows; local++) {
@@ -8215,10 +8216,10 @@
         }
       }
       context.strokeStyle = "#07131e";
-      context.lineWidth = 3 / scale;
+      context.lineWidth = (emphasized ? 6 : 3) / scale;
       context.stroke(path);
-      context.strokeStyle = color;
-      context.lineWidth = 1 / scale;
+      context.strokeStyle = colors[index];
+      context.lineWidth = (emphasized ? 3 : 1) / scale;
       context.stroke(path);
     }
     context.restore();
@@ -8281,7 +8282,6 @@
       raster.context.putImageData(raster.image, 0, 0);
     }
     const panels = [[assemblyLeftCanvas, assemblyCanvas], assemblyExtraCanvases];
-    const sourceRaster = fieldRaster(x, y, scale, projectedBounds());
     for (const [index, source] of sources.entries()) {
       if (!placement && !editing) {
         for (const [half, element] of panels[index].entries()) {
@@ -8292,8 +8292,16 @@
           raster.context.putImageData(raster.image, 0, 0);
         }
       }
-      if (!editing || showSideSource) {
-        paintSideSourceFrames(sourceRaster, scale, source, sideColors.slice(2*index,2*index+2));
+    }
+    if (!editing || showSideSource) {
+      const sourceRaster = fieldRaster(x, y, scale, projectedBounds());
+      const preview = sideOriginMap?.preview;
+      const hoveredSource = preview == null ? -1 : Math.floor(preview / 2);
+      for (const [index, source] of sources.entries()) {
+        if (index !== hoveredSource) paintSideSourceFrames(sourceRaster, scale, source, sideColors.slice(2*index,2*index+2));
+      }
+      if (sources[hoveredSource]) {
+        paintSideSourceFrames(sourceRaster, scale, sources[hoveredSource], sideColors.slice(2*hoveredSource,2*hoveredSource+2), preview % 2);
       }
     }
   }
@@ -12613,7 +12621,7 @@
 
   function mountSideOriginMap(map) {
     const pairs = [], buttons = [];
-    let selected = 0, preview = null, count = 0;
+    let selected = 0, preview = null, hovered = null, focused = null, count = 0;
     const description = document.createElement("span"), parity = document.createElement("small");
     const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
     const name = index => (index + 1) + " из " + sideLabels[index];
@@ -12628,6 +12636,15 @@
         if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
       }
       describe();
+    }
+    function syncPreview() {
+      const index = hovered ?? focused;
+      const next = index !== null && index < count ? index : null;
+      if (preview === next) return;
+      preview = next;
+      describe();
+      sideEditor?.highlightTile(preview);
+      redraw();
     }
     for (let source = 0; source < 2; source++) {
       const pair = document.createElement("div");
@@ -12649,14 +12666,24 @@
           select(i);
           if (sideAssemblyLayout === "free") sideEditor.focusTile(i);
         });
-        for (const event of ["pointerenter","focus"]) button.addEventListener(event, () => {
-          preview = i;
-          describe();
+        button.addEventListener("pointerenter", event => {
+          if (event.pointerType === "touch") return;
+          hovered = i;
+          syncPreview();
         });
-        for (const event of ["pointerleave","blur"]) button.addEventListener(event, () => {
-          if (preview !== i) return;
-          preview = null;
-          describe();
+        for (const event of ["pointerleave","pointercancel"]) button.addEventListener(event, () => {
+          if (hovered !== i) return;
+          hovered = null;
+          syncPreview();
+        });
+        button.addEventListener("focus", () => {
+          if (button.matches(":focus-visible")) focused = i;
+          syncPreview();
+        });
+        button.addEventListener("blur", () => {
+          if (focused !== i) return;
+          focused = null;
+          syncPreview();
         });
         buttons.push(button);
         pair.append(button);
@@ -12667,10 +12694,13 @@
     map.append(description, parity);
     return {
       select,
+      get preview() { return preview; },
       update(nextCount, odd) {
         if (count !== nextCount) {
           count = nextCount;
-          if (preview !== null && preview >= count) preview = null;
+          if (hovered !== null && hovered >= count) hovered = null;
+          if (focused !== null && focused >= count) focused = null;
+          syncPreview();
           for (const [index, pair] of pairs.entries()) pair.hidden = index * 2 >= count;
           select(selected < count ? selected : 0);
         }
