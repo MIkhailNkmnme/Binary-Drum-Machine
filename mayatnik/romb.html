@@ -44,7 +44,7 @@
   <script defer src="mayatnik-video-render.js?v=078"></script>
   <script defer src="mayatnik-lossless-video.js?v=001"></script>
   <script defer src="mayatnik-cell-area.js?v=658"></script>
-  <script defer src="mayatnik-rhomb-area-fill.js?v=016"></script>
+  <script defer src="mayatnik-rhomb-area-fill.js?v=017"></script>
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
@@ -81,7 +81,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=6">
   <script defer src="mayatnik-rhomb-builder.js?v=10"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=508"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=509"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -3405,7 +3405,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=338">Инструкция</a>
+      <a href="romb-instruction.html?v=339">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -4034,7 +4034,7 @@
         </div>
         <div class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair romb-toggle-color-pair" id="romb-field-unfold-controls" role="group" aria-label="Впрямление текущего поля">
           <button type="button" class="gz-half gz-h0" id="romb-field-unfold" data-user-label aria-pressed="false" aria-controls="romb-field"
-            title="Прижать строки или столбцы к выбранному краю поля. Нажмите ещё раз, чтобы вернуть исходный вид." aria-label="Впрямление текущего поля">
+            title="Прижать рисунок к краю или поднять узор под треугольниками. Нажмите ещё раз, чтобы вернуть исходный вид." aria-label="Впрямление текущего поля">
             <span class="gz-nm" data-user-label>Впрямление</span>
           </button>
           <details class="romb-route-picker romb-color-picker" id="romb-field-unfold-picker">
@@ -4046,6 +4046,8 @@
                 <button type="button" class="gz-half gz-h1" data-field-unfold="down" data-user-label aria-pressed="false" aria-controls="romb-field"
                   title="Прижать каждый столбец к нижнему краю по первому биту снизу"><span class="gz-nm">Низ</span></button>
               </div>
+              <button type="button" class="gz-hx" data-field-unfold="triangleUp" data-user-label aria-pressed="false" aria-controls="romb-field"
+                title="Поднять узор под каждым чёрным треугольником остриём вниз до его верхней грани" aria-label="Поднять узор под треугольниками вверх"><span class="gz-nm">▼ Вверх</span></button>
               <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Прижать строки">
                 <button type="button" class="gz-half gz-h0" data-field-unfold="left" data-user-label aria-pressed="false" aria-controls="romb-field"
                   title="Прижать каждую строку к левому краю по первому биту слева"><span class="gz-nm">Лево</span></button>

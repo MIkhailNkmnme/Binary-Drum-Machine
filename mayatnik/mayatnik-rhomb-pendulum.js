@@ -311,7 +311,7 @@
   let trimColumns = false, trimCount = 1;
   let rowFill = "off", boardVisibility = "all", boardPrevious = false;
   let pinnedRows = null, pendingRowPin = null;
-  const fieldUnfoldEdges = ["up", "down", "left", "right"];
+  const fieldUnfoldEdges = ["up", "down", "left", "right", "triangleUp"];
   const fieldUnfold = {enabled:false, edge:"down", mirrored:false, turned:false, xor:false, recolor:false};
   let hiddenCheckerBits = 0;
   const reflectedLowerButton = byId("romb-reflected-lower");
@@ -5555,18 +5555,29 @@
       !(options.fractalUpper && fractalMirrorMode!=="off");
   }
 
-  // The standalone field aligns complete lines. Only the empty margin on the
-  // requested edge is removed. A zero is a bit, and interior gaps stay intact.
   const previousAlignments = new WeakMap();
   function alignedField(block, previous) {
     const {edge, mirrored, turned, xor} = fieldUnfold;
     const {W, val} = block.source, sourceHeight = block.endRow - block.firstRow;
     const horizontal = edge === "left" || edge === "right";
     const reverseColumns = mirrored !== turned, reverseRows = turned;
+    const cached = previous && previousAlignments.get(previous);
+    if (edge === "triangleUp") {
+      let liftRows;
+      if (cached?.liftRows && cached.val === val && cached.at === previous.at && cached.reverseRows === reverseRows &&
+          cached.firstRow === block.firstRow && cached.endRow === block.endRow) {
+        liftRows = cached.liftRows;
+      } else {
+        liftRows = window.MayatnikRhombAreaFill.triangleLiftRows(block, reverseRows);
+        if (previous) previousAlignments.set(previous, {liftRows, val, reverseRows, at:previous.at,
+          firstRow:block.firstRow, endRow:block.endRow});
+      }
+      return {block, sourceHeight, reverseColumns, reverseRows, liftRows, xor};
+    }
+    // Edge alignment moves complete lines, preserving all interior gaps.
     const fromEnd = (edge === "right" || edge === "down") !== (horizontal ? reverseColumns : reverseRows);
     const count = horizontal ? sourceHeight : W, length = horizontal ? W : sourceHeight;
     const stride = horizontal ? 1 : W;
-    const cached = previous && previousAlignments.get(previous);
     let offsets;
     if (cached && cached.val === val && cached.horizontal === horizontal && cached.fromEnd === fromEnd &&
         cached.at === previous.at && cached.firstRow === block.firstRow && cached.length === length && cached.offsets.length === count) {
@@ -5590,9 +5601,15 @@
     const {block, sourceHeight, horizontal, reverseColumns, reverseRows, offsets} = layout;
     const W = block.source.W;
     let x = reverseColumns ? W - 1 - column : column;
+    if (layout.liftRows) {
+      line = layout.liftRows(line, x);
+      if (line < 0) return -1;
+    }
     let y = reverseRows ? sourceHeight - 1 - line : line;
-    if (horizontal) x += offsets[y];
-    else y += offsets[x];
+    if (offsets) {
+      if (horizontal) x += offsets[y];
+      else y += offsets[x];
+    }
     if (x < 0 || x >= W || y < 0 || y >= sourceHeight) return -1;
     return (block.firstRow + y) * W + x;
   }

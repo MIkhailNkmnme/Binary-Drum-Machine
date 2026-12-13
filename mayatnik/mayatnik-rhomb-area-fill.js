@@ -1,4 +1,4 @@
-/* Ромб · области одинаковых битов и уровни треугольников v0.016 */
+/* Ромб · области одинаковых битов и уровни треугольников v0.017 */
 (() => {
   'use strict';
   const palettes = {
@@ -453,10 +453,119 @@
     return levels;
   }
 
+  // Map a displayed row back to its original row after closing downward zero
+  // triangles. All outlines are found in the same, unmodified frame.
+  function triangleLiftRows({source:{W, val}, firstRow, endRow}, reverseRows) {
+    const height = endRow - firstRow;
+    const words = Math.ceil(height / 32);
+    let cuts;
+    function cutColumn(x, top, bottom) {
+      if (!cuts) cuts = new Uint32Array(W * words);
+      const last = bottom - 1, column = x * words;
+      for (let word = top >>> 5; word <= (last >>> 5); word++) {
+        const from = Math.max(0, top - word * 32), to = Math.min(31, last - word * 32);
+        cuts[column + word] |= (-1 << from) & (0xffffffff >>> (31 - to));
+      }
+    }
+
+    const rowOffset = row => (reverseRows ? endRow - 1 - row : firstRow + row) * W;
+    // Index each black run by twice its centre. Its sides must close at the
+    // same rate, including on fields where several rows repeat each step.
+    const centres = 2 * W + 1;
+    const latest = new Int32Array(centres).fill(-1), leftEdge = new Int32Array(centres);
+    const base = new Int32Array(centres), band = new Int32Array(centres), step = new Int32Array(centres);
+    function finish(centre) {
+      const last = latest[centre], top = base[centre], left = leftEdge[centre], right = centre - left;
+      const size = step[centre];
+      if (!size) {
+        // A single row has no slopes of its own. Only take the smallest
+        // enclosed tip, with pattern on both sides and above and below it.
+        if (last !== top || right - left > 2 || !top || last + 1 >= height) return;
+        const at = rowOffset(top), above = rowOffset(top - 1), below = rowOffset(top + 1);
+        const spacing = left > 0 && val[at + left - 1] < 0 ? 2 : 1;
+        if (left < spacing || right - 1 + spacing >= W ||
+            val[at + left - spacing] !== 1 || val[at + right - 1 + spacing] !== 1) return;
+        for (let x = left; x < right; x++) {
+          if (spacing === 1 && (val[above + x] !== 1 || val[below + x] !== 1)) return;
+          if (spacing === 2 && (val[above + x - 1] !== 1 || val[above + x + 1] !== 1 ||
+              val[below + x - 1] !== 1 || val[below + x + 1] !== 1)) return;
+        }
+        for (let x = left; x < right; x++) cutColumn(x, top, top + 1);
+        return;
+      }
+      if (right - left > 2 * size || last - band[centre] + 1 > size) return;
+      const baseLeft = left - (band[centre] - top), baseRight = centre - baseLeft;
+      for (let x = baseLeft; x < baseRight; x++) {
+        const inset = Math.min(x - baseLeft, baseRight - 1 - x);
+        const bottom = Math.min(last + 1, top + size * (1 + Math.floor(inset / size)));
+        cutColumn(x, top, bottom);
+      }
+    }
+    for (let row = 0; row < height; row++) {
+      const at = rowOffset(row);
+      for (let x = 0; x < W;) {
+        if (val[at + x] !== 0) { x++; continue; }
+        const left = x++;
+        while (x < W) {
+          if (val[at + x] === 0) x++;
+          else if (val[at + x] < 0 && x + 1 < W && val[at + x + 1] === 0) x += 2;
+          else break;
+        }
+        const centre = left + x, delta = left - leftEdge[centre];
+        const adjacent = latest[centre] >= 0 && latest[centre] === row - 1;
+        if (adjacent && delta > 0 && delta === row - band[centre] && (!step[centre] || step[centre] === delta)) {
+          step[centre] = delta;
+          band[centre] = row;
+        } else if (!adjacent || delta !== 0) {
+          if (latest[centre] >= 0) finish(centre);
+          base[centre] = band[centre] = row;
+          step[centre] = 0;
+        }
+        leftEdge[centre] = left;
+        latest[centre] = row;
+      }
+    }
+    for (let centre = 1; centre < centres; centre++) if (latest[centre] >= 0) finish(centre);
+    if (!cuts) return row => row;
+
+    // Store one count per 32 rows. Selecting a surviving row never requires
+    // a full-sized second copy of the frame or a scan from its top.
+    function bitCount(bits) {
+      bits -= (bits >>> 1) & 0x55555555;
+      bits = (bits & 0x33333333) + ((bits >>> 2) & 0x33333333);
+      return (((bits + (bits >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+    }
+    const kept = new Uint32Array(cuts.length);
+    for (let x = 0; x < W; x++) {
+      let removed = 0;
+      for (let word = 0; word < words; word++) {
+        const index = x * words + word;
+        removed += bitCount(cuts[index]);
+        kept[index] = Math.min(height, (word + 1) * 32) - removed;
+      }
+    }
+    return (row, x) => {
+      const start = x * words, count = kept[start + words - 1];
+      if (row >= count) return -1;
+      if (count === height) return row;
+      let low = 0, high = words - 1;
+      while (low < high) {
+        const mid = (low + high) >>> 1;
+        if (kept[start + mid] <= row) low = mid + 1;
+        else high = mid;
+      }
+      const rank = row - (low ? kept[start + low - 1] : 0);
+      let bits = ~cuts[start + low];
+      if (bits === -1) return low * 32 + rank;
+      for (let i = 0; i < rank; i++) bits &= bits - 1;
+      return low * 32 + 31 - Math.clz32(bits & -bits);
+    };
+  }
+
   const createHoles = () => emptyCellPainter(markHoles);
   const createSideGaps = () => emptyCellPainter(markSideGaps);
   window.MayatnikRhombAreaFill = {
     create, createHoles, createSideGaps, createHoleCounts, holeCountInks, holeCountPaletteSize, maxHoleColors, inks, palettes,
-    triangleLevels
+    triangleLevels, triangleLiftRows
   };
 })();
