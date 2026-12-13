@@ -59,7 +59,7 @@
   const sideColors = ["#86efff", "#ffd38c", "#c8afff", "#ff9ea0"];
   const sideLabels = ["левой половины первого ромба", "правой половины первого ромба",
     "левой половины второго ромба", "правой половины второго ромба"];
-  const sideChoices = [];
+  const sideBlendButtons = new Map();
   let sideEditor, sideOriginMap, showSideSource = false, freeSideBlend = "xor";
   const defaultSideTileOrder = [0, 2, 3, 1];
   const centerOptions = byId("romb-assembly-center-options");
@@ -1093,7 +1093,9 @@
     selectedAssembly = !inline && !hubScene && !hubFour && (!variantPane || ringComparisonPane) && assemblyButtons.some(([id, button]) =>
       button && id === assembly && (id !== "four" || fourPendulums)) ? assembly : "";
     showAssemblyOnly = saved.showAssemblyOnly === true;
-    sideAssemblyLayout = sideLayouts.includes(saved.sideAssemblyLayout) ? saved.sideAssemblyLayout : "column";
+    sideAssemblyLayout = sideEditor ? "free" :
+      sideLayouts.includes(saved.sideAssemblyLayout) ? saved.sideAssemblyLayout : "column";
+    showSideSource = false;
     freeSideBlend = ["xor","and","xnor"].includes(saved.freeSideBlend) ? saved.freeSideBlend : "xor";
     if (sideEditor) {
       const points = saved.freeSidePositions;
@@ -2385,11 +2387,12 @@
         button.setAttribute("aria-pressed", String(selectedAssembly === id && !unavailable));
       }
       if (assemblyOnlyButton) {
+        assemblyOnlyButton.hidden = constructorSideView();
         assemblyOnlyButton.disabled = !selectedAssembly || recordingLive;
         assemblyOnlyButton.setAttribute("aria-pressed", String(!!isolatedAssembly()));
       }
       if (sideLayoutPicker) {
-        sideLayoutPicker.hidden = selectedAssembly !== "sides";
+        sideLayoutPicker.hidden = selectedAssembly !== "sides" || !!sideEditor;
         const disabled = sideLayoutPicker.hidden || recordingLive;
         sideLayoutSummary.setAttribute("aria-disabled", String(disabled));
         if (disabled && sideLayoutPicker.open) sideLayoutPicker.open = false;
@@ -7609,8 +7612,12 @@
     return selectedAssembly === "center";
   }
 
+  function constructorSideView() {
+    return !!sideEditor && selectedAssembly === "sides" && !fieldWave?.values;
+  }
+
   function isolatedAssembly() {
-    return showAssemblyOnly ? selectedAssembly : "";
+    return showAssemblyOnly && !constructorSideView() ? selectedAssembly : "";
   }
 
   function centerExtent(level) {
@@ -8252,9 +8259,9 @@
       const odd = sideAssemblyStep() % 2 === 1;
       sideOriginMap.update(count, odd);
       byId("romb-side-blend").hidden = !editing;
-      for (const {button,layout,blend} of sideChoices) {
-        const selected = layout ? layout === sideAssemblyLayout : blend === freeSideBlend;
-        if (button.getAttribute("aria-pressed") !== String(selected)) button.setAttribute("aria-pressed", String(selected));
+      for (const [blend,button] of sideBlendButtons) {
+        const selected = String(blend === freeSideBlend);
+        if (button.getAttribute("aria-pressed") !== selected) button.setAttribute("aria-pressed", selected);
         if (button.disabled !== !!liveRecorder?.active) button.disabled = !!liveRecorder?.active;
       }
       if (sideEditorPanel.inert !== !!liveRecorder?.active) sideEditorPanel.inert = !!liveRecorder?.active;
@@ -12623,11 +12630,35 @@
     const pairs = [], buttons = [];
     let selected = 0, preview = null, hovered = null, focused = null, count = 0;
     const description = document.createElement("span"), parity = document.createElement("small");
+    const reflection = document.createElement("div");
+    reflection.className = "romb-side-reflection";
+    reflection.hidden = true;
+    reflection.innerHTML = `<svg viewBox="0 0 160 54" role="img">
+      <g>
+        <polygon class="romb-reflection-outline" points="26,3 50,27 26,51 2,27"/>
+        <polygon class="romb-reflection-source" points="26,3 2,27 26,51"/>
+        <path class="romb-reflection-axis" d="M26 2v50"/>
+      </g>
+      <path class="romb-reflection-arrow" d="M66 27h28m-6-6 6 6-6 6"/>
+      <g transform="translate(108 0)">
+        <polygon class="romb-reflection-copy" points="26,3 50,27 26,51"/>
+        <polygon class="romb-reflection-source" points="26,3 2,27 26,51"/>
+        <path class="romb-reflection-axis" d="M26 2v50"/>
+      </g>
+    </svg>`;
+    const diagram = reflection.firstElementChild;
+    const [sourceHalf, resultHalf] = diagram.querySelectorAll("g");
     const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
     const name = index => (index + 1) + " из " + sideLabels[index];
     function describe() {
-      text(description, count ? name(preview ?? selected) : "");
-      description.style.color = sideColors[preview ?? selected];
+      const index = preview ?? selected, right = index % 2 === 1;
+      text(description, count ? name(index) : "");
+      description.style.color = sideColors[index];
+      reflection.style.color = sideColors[index];
+      sourceHalf.setAttribute("transform", right ? "translate(52 0) scale(-1 1)" : "");
+      resultHalf.setAttribute("transform", right ? "translate(160 0) scale(-1 1)" : "translate(108 0)");
+      diagram.setAttribute("aria-label", right ? "Отразить правую половину влево через вертикальную ось"
+        : "Отразить левую половину вправо через вертикальную ось");
     }
     function select(index) {
       selected = index;
@@ -12691,7 +12722,7 @@
       pairs.push(pair);
       map.append(pair);
     }
-    map.append(description, parity);
+    map.append(description, reflection, parity);
     return {
       select,
       get preview() { return preview; },
@@ -12702,11 +12733,12 @@
           if (focused !== null && focused >= count) focused = null;
           syncPreview();
           for (const [index, pair] of pairs.entries()) pair.hidden = index * 2 >= count;
+          reflection.hidden = !count;
           select(selected < count ? selected : 0);
         }
         map.toggleAttribute("data-even", !odd);
-        text(parity, odd ? "Нечётный шаг · зеркальное отражение по вертикали"
-          : "Чётный шаг · достройки появятся на следующем шаге");
+        text(parity, odd ? "Нечётный шаг · достройка из текущей половины"
+          : "Чётный шаг · схема следующей достройки");
       }
     };
   }
@@ -12714,30 +12746,15 @@
   function mountSideWorkbench() {
     const editor = window.MayatnikRhombFreePhases;
     if (!draftTwo || !mainTab || !sideWorkbench || !editor) return;
-    sideLayouts.push("free");
     sideOriginMap = mountSideOriginMap(byId("romb-side-origin"));
     sideEditor = editor.mount(sideEditorPanel, () => { save(); redraw(); },
       {labels:sideLabels,colors:sideColors,initialLayout:sidePairs,onSelect:sideOriginMap.select});
+    sideAssemblyLayout = "free";
     sideSourceButton.addEventListener("click", () => {
       showSideSource = !showSideSource;
       redraw();
     });
-    const layouts = byId("romb-side-layout"), blends = byId("romb-side-blend");
-    for (const [layout,icon,caption,title] of [
-      ["column","☷","Столбец","Показать достройки одну под другой"],
-      ["free","✥","Конструктор","Двигать достроенные ромбы по одному или вместе"],
-      ["diamond","◇","Впритык","Сложить большой ромб по схеме «Впритык»"]
-    ]) {
-      const button = editor.command(layouts,icon,caption,title,() => {
-        if (sideAssemblyLayout === layout) return;
-        sideAssemblyLayout = layout;
-        showSideSource = false;
-        syncEdgeButtons();
-        save();
-        redraw();
-      });
-      sideChoices.push({button,layout});
-    }
+    const blends = byId("romb-side-blend");
     for (const blend of ["xor","and","xnor"]) {
       const name = blend.toUpperCase();
       const button = editor.command(blends,"",name,"Наложение достроек по " + name,() => {
@@ -12745,7 +12762,7 @@
         save();
         redraw();
       });
-      sideChoices.push({button,blend});
+      sideBlendButtons.set(blend,button);
     }
     placeSideToolbar();
   }
@@ -19950,7 +19967,7 @@
     if (mainTab && assemblyGroup) {
       assemblyGroup.hidden = false;
       mountCenterPickers();
-      mountSideTileEditor(() => {
+      if (!sideEditor) mountSideTileEditor(() => {
         if (sideAssemblyLayout === "diamond") return;
         sideAssemblyLayout = "diamond";
         if (isolatedAssembly() === "sides") resetAssemblyView();
