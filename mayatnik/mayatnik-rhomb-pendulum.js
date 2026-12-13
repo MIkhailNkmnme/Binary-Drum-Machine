@@ -149,6 +149,10 @@
   const phaseDepthGroup = byId("romb-phase-depth"), phaseDouble = byId("romb-phase-double");
   const phaseShallower = byId("romb-phase-shallower"), phaseDepthLabel = byId("romb-phase-depth-label");
   const phasePage = byId("romb-phase-page");
+  const phasePages = byId("romb-phase-pages");
+  const phasePageSize = 64;
+  let phasePrevious, phaseNext, phaseWindow = null, phaseJump = false;
+  let phasePan = null;
   const phaseSizeButton = byId("romb-phase-size");
   const halfPhaseLayoutPicker = byId("romb-half-phase-layout");
   const halfPhaseLayoutSelect = byId("romb-half-phase-layout-choice");
@@ -4897,7 +4901,7 @@
     const index = phase[1] * factor + phase[0];
     halfPhaseFocus = {column, row, index, block};
     phaseFactor = factor;
-    phasePage.value = String(Math.floor(index / 64) + 1);
+    phasePage.value = String(Math.floor(index / phasePageSize) + 1);
     scrollToHalfPhases = true;
     redraw();
   }
@@ -6311,24 +6315,35 @@
     if (phaseFactor !== factor) {
       phaseFactor = factor;
       phasePage.value = "1";
+      phaseJump = !!phaseWindow;
     }
     const total = factor * factor;
-    const pages = Math.ceil(total / 64);
-    const page = clamp(Math.round(phasePage.valueAsNumber) || 1, 1, pages);
+    const pages = Math.ceil(total / phasePageSize);
+    const editing = phaseWindow && document.activeElement === phasePage && !phaseJump && !scrollToHalfPhases;
+    const page = clamp(editing ? phaseWindow.page : Math.round(phasePage.valueAsNumber) || 1, 1, pages);
     const numbered = multiplePhaseView();
+    const continuous = pages > 1 && numbered && !aroundAssembly && !fieldWave?.values &&
+      fieldBoard.hasAttribute("data-phase-list");
+    const ahead = continuous ? Math.max(1, Math.ceil(innerHeight / (phaseWindow?.pitch || innerHeight))) : 0;
+    const firstPage = continuous ? Math.max(1, page - 1) : page;
+    const lastPage = Math.min(pages, page + ahead);
     const manual = numbered && halfPhaseLayout === "manual" && !fieldWave?.values;
-    const key = [factor, page, aroundAssembly, numbered, manual].join("/");
+    const key = [factor, page, firstPage, lastPage, aroundAssembly, numbered, manual, continuous].join("/");
     if (phaseKey !== key) {
       if (phaseDialog?.open) phaseDialog.close();
       phaseList.style.setProperty("--phase-columns", String(sidePhaseLayout ? Math.min(8, factor) : factor));
-      phasePage.max = String(pages);
-      phasePage.value = String(page);
-      byId("romb-phase-pages").hidden = pages === 1;
+      syncPhasePage(page, pages);
+      phaseList.toggleAttribute("data-continuous", continuous);
+      if (!continuous) {
+        phaseWindow = null;
+        phaseJump = false;
+        phasePages?.parentElement.style.removeProperty("--page-offset");
+      }
       byId("romb-phase-count").textContent = "· " + formatter.format(total);
       const destinations = aroundAssembly ? assemblyPhaseSlots : [phaseList];
       const fragments = destinations.map(() => document.createDocumentFragment());
       phaseTiles = [];
-      for (let i = (page - 1) * 64; i < Math.min(page * 64, total); i++) {
+      for (let i = (firstPage - 1) * phasePageSize; i < Math.min(lastPage * phasePageSize, total); i++) {
         const dx = i % factor, dy = Math.floor(i / factor);
         const figure = document.createElement("figure");
         const label = document.createElement("figcaption");
@@ -6367,6 +6382,7 @@
       destinations.forEach((element, index) => element.replaceChildren(fragments[index]));
       if (aroundAssembly) phaseList.replaceChildren();
       else for (const slot of assemblyPhaseSlots) slot.replaceChildren();
+      if (continuous) phaseWindow = {page, pages, firstPage, lastPage, pitch:phaseWindow?.pitch, base:phaseWindow?.base, measure:true};
       phaseKey = key;
     }
     if (!hubScene && !halfPhaseMode() && !averageTile) {
@@ -6797,7 +6813,7 @@
     // Bound the preview buffers when one or both open field axes grow very large.
     const wholeAssembly = sides && factor === 2 && fullWidth <= 2048 && fullHeight <= 2048 && fullWidth * fullHeight <= 2097152;
     const width = Math.min(fullWidth, 2048);
-    const cellBudget = Math.floor(4194304 / Math.min(64, factor * factor));
+    const cellBudget = Math.floor(4194304 / Math.min(phasePageSize, factor * factor));
     const height = wholeAssembly ? fullHeight : Math.min(fullHeight, 2048, Math.max(1, Math.floor(cellBudget / width)));
     const column = sides ? W / 2 : (halfPhaseFocus?.column ?? (options.square ? (view.x - view.y) * Math.SQRT1_2 : view.x)) + fieldColumns().origin;
     const row = sides ? H / 2 : (halfPhaseFocus?.row ?? (options.square ? (view.x + view.y) * Math.SQRT1_2 : view.y)) + fieldRowOrigin();
@@ -6955,6 +6971,7 @@
         tile.display.style.height = tile.canvas.style.height;
       }
     }
+    if (phaseWindow) layoutPhaseWindow(width, height, cellSize, ratio);
     if (free) freeHalfPhases.paint({width, height, ratio, fitAfterPlacement:!!sample.sides, playing:fieldWave?.values ? fieldWave.moving : playing,
       tiles:activeWaveBlock ? phaseTiles.map(tile => ({...tile, words:tile.words.slice(), freeCells:tile.freeCells.slice()})) : phaseTiles,
       palette, highlights:sequenceInks, mode:freePhaseBlend, cellSize});
@@ -6997,10 +7014,90 @@
     }
   }
 
-  phasePage?.addEventListener("change", () => {
-    phasePage.value = String(clamp(Math.round(phasePage.valueAsNumber) || 1, 1, Number(phasePage.max)));
+  function syncPhasePage(page, pages) {
+    phasePage.max = String(pages);
+    phasePage.value = String(page);
+    phasePages.hidden = pages === 1;
+    const total = byId("romb-phase-page-total");
+    if (total) total.textContent = "/ " + pages;
+    if (phasePrevious) phasePrevious.disabled = page <= 1;
+    if (phaseNext) phaseNext.disabled = page >= pages;
+  }
+
+  function goToPhasePage(number) {
+    const pages = Number(phasePage.max) || 1;
+    syncPhasePage(clamp(Math.round(number) || 1, 1, pages), pages);
+    phaseJump = !!phaseWindow;
     redraw();
-  });
+  }
+
+  phasePage?.addEventListener("change", () => goToPhasePage(phasePage.valueAsNumber));
+  if (phasePages && window.MayatnikRhombFreePhases?.diamond) {
+    const diamond = window.MayatnikRhombFreePhases.diamond;
+    phasePrevious = diamond(phasePages, "←", "Предыдущая страница фаз", () => goToPhasePage(phasePage.valueAsNumber - 1));
+    phaseNext = diamond(phasePages, "→", "Следующая страница фаз", () => goToPhasePage(phasePage.valueAsNumber + 1));
+    phasePages.prepend(phasePrevious);
+    for (const button of [phasePrevious, phaseNext]) button.setAttribute("aria-controls", "romb-phase-list");
+  }
+
+  // A continuous grid only needs canvases near the viewport. Use the actual
+  // distance between page starts, including captions, gaps and pixel scaling.
+  function layoutPhaseWindow(width, height, size, ratio) {
+    const view = phaseWindow;
+    const layout = [width, height, size, ratio, useHalfPhaseGrid(), innerHeight, innerWidth].join("/");
+    if (!view.measure && view.layout === layout && !phaseJump && !scrollToHalfPhases) return;
+    const first = phaseTiles[0].figure, next = phaseTiles[phasePageSize]?.figure;
+    if (!next) return;
+    const pitch = next.getBoundingClientRect().top - first.getBoundingClientRect().top;
+    if (!(pitch > 0)) return;
+    // Keep very deep lists below the browser's maximum layout height.
+    const limit = Math.max(1, Math.floor(8000000 / pitch));
+    const base = Math.max(1, view.firstPage - limit);
+    const before = (view.firstPage - base) * pitch;
+    const after = Math.min(limit, view.pages - view.lastPage) * pitch;
+    phaseList.style.setProperty("--phase-before", before + "px");
+    phaseList.style.setProperty("--phase-after", after + "px");
+    phaseList.style.setProperty("--phase-center", (view.page - base + .5) * pitch + "px");
+    const scroller = zen ? comparison : window;
+    const resized = view.pitch && Math.abs(view.pitch - pitch) > 1 && !view.measure;
+    const jump = phaseJump || (scrollToHalfPhases && !halfPhaseFocus) || (resized && !scrollToHalfPhases);
+    const shift = (view.base == null ? 0 : view.base - base) * pitch;
+    Object.assign(view, {pitch, base, layout, measure:false});
+    if (jump) {
+      phaseJump = false;
+      scrollToHalfPhases = false;
+      const top = phaseList.getBoundingClientRect().top + (view.page - base) * pitch;
+      scroller.scrollBy({top:top - phasePageAnchor(), behavior:"instant"});
+    } else if (shift) {
+      scroller.scrollBy({top:shift, behavior:"instant"});
+      if (phasePan) phasePan.top += shift;
+    }
+    if (view.lastPage < Math.min(view.pages, view.page + Math.ceil(innerHeight / pitch))) redraw();
+    if (!scrollToHalfPhases) followPhaseScroll();
+  }
+
+  function phasePageAnchor() {
+    const inset = zen ? comparison.getBoundingClientRect().top : 0;
+    return inset + clamp(innerHeight * .17, 48, 160) + phasePages.parentElement.offsetHeight + 8;
+  }
+
+  function followPhaseScroll() {
+    const view = phaseWindow;
+    if (!view?.pitch || view.measure || phaseJump || scrollToHalfPhases ||
+        !fieldBoard.hasAttribute("data-phase-list")) return;
+    const list = phaseList.getBoundingClientRect();
+    const offset = phasePageAnchor() - list.top;
+    const header = phasePages.parentElement;
+    header.style.setProperty("--page-offset", clamp(offset, 0, list.height) + "px");
+    const page = clamp(view.base + Math.floor((offset + 1) / view.pitch), 1, view.pages);
+    if (page !== phasePage.valueAsNumber && (page !== view.page || document.activeElement !== phasePage)) {
+      if (document.activeElement === phasePage) phasePage.blur();
+      syncPhasePage(page, view.pages);
+      redraw();
+    }
+  }
+  window.addEventListener("scroll", followPhaseScroll, {passive:true});
+  comparison?.addEventListener("scroll", followPhaseScroll, {passive:true});
   function changePhaseDepth(direction) {
     if (!halfPhaseMode() || !field || fieldWave?.values) return;
     const factor = halfPhaseLayout === "free" ? 2 : Math.min(nestedPhaseFactor, maxNestedPhaseFactor());
@@ -9410,8 +9507,8 @@
     if (free) freePhasePanel.hidden = true;
     const factor = free ? 2 : Math.max(2, samplePhaseFactor), total = factor * factor;
     if (phaseFactor !== factor) sampleTiles(factor, 1, 1, ratio, false);
-    const page = clamp(Math.round(phasePage.valueAsNumber) || 1, 1, Math.ceil(total / 64));
-    const first = (page - 1) * 64, count = Math.min(64, total - first);
+    const page = clamp(Math.round(phasePage.valueAsNumber) || 1, 1, Math.ceil(total / phasePageSize));
+    const first = (page - 1) * phasePageSize, count = Math.min(phasePageSize, total - first);
     const positions = manual && manualPhasePositions(factor);
     if (scrollToHalfPhases) {
       scrollToHalfPhases = false;
@@ -9459,7 +9556,7 @@
       const card = wavePhaseCards[index], {block} = item;
       const width = Math.min(Math.ceil(block.source.W / factor), 2048);
       const height = Math.min(Math.ceil(block.source.H / factor), 2048,
-        Math.max(1, Math.floor(4194304 / Math.min(64, total) / width)));
+        Math.max(1, Math.floor(4194304 / Math.min(phasePageSize, total) / width)));
       const size = phaseCellSize(factor);
       card.caption.textContent = `Блок ${index + 1} · кадр Маятника ${block.run.frame}`;
       card.cells.hidden = free;
@@ -17767,7 +17864,6 @@
     comparison.setAttribute("aria-label", "Поле фаз");
     // Touch and wheel use native scrolling. For a mouse, wait for a drag
     // before taking capture so a click still selects a manual phase.
-    let phasePan = null;
     comparison.addEventListener("pointerdown", event => {
       if (!fieldBoard.hasAttribute("data-phase-list") || event.pointerType !== "mouse" ||
           event.button !== 0 || !event.isPrimary ||

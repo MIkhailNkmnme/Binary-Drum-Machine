@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.547</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.548</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -83,7 +83,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
   <script defer src="mayatnik-rhomb-builder.js?v=17"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=547"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=548"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2034,7 +2034,20 @@
     }
     #romb-board[data-phase-field] #romb-phase-panel { width:100%; box-sizing:border-box; margin:0; border:0; }
     #romb-board[data-phase-field] #romb-phase-panel > header:not(:has(#romb-phase-pages:not([hidden]))) { display:none; }
-    /* Retain scroll travel even if all 64 thumbnails fit on screen. */
+    #romb-phase-pages:not([hidden]) { display:flex; align-items:center; justify-content:center; gap:2px; }
+    #romb-phase-pages[hidden] { display:none; }
+    #romb-phase-panel #romb-phase-pages label { display:flex; align-items:center; width:var(--gz-w,120px); }
+    #romb-phase-pages output { color:var(--muted); font-variant-numeric:tabular-nums; }
+    #romb-board[data-phase-list] #romb-phase-panel > header:has(#romb-phase-pages:not([hidden])) {
+      z-index:3; position:sticky; left:0; top:auto; width:fit-content; max-width:100%;
+      translate:0 var(--page-offset,0px); background:var(--gz-bg,#101a24);
+    }
+    #romb-board[data-phase-list] #romb-phase-list[data-continuous] {
+      padding-block:var(--phase-before,0px) var(--phase-after,0px);
+    }
+    #romb-board[data-phase-list] #romb-phase-list[data-continuous] figcaption { white-space:nowrap; }
+    #romb-board[data-phase-list] #romb-phase-list[data-continuous]::after { top:var(--phase-center,50%); }
+    /* Retain scroll travel even if all thumbnails fit on screen. */
     #romb-board[data-phase-list] > #romb-comparison {
       cursor:grab; user-select:none; -webkit-user-select:none;
     }
@@ -3751,7 +3764,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.547</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.548</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -5374,7 +5387,12 @@
               title="Один отсчёт фазы равен одному физическому пикселю. Нажмите для увеличения целыми квадратами; повтор вернёт 1×1." hidden>
               <span class="gz-nm">1×1</span>
             </button>
-            <label class="gz-hx romb-phase-input" id="romb-phase-pages" title="Страница списка фаз" hidden><span class="gz-nm">Стр.</span><input id="romb-phase-page" aria-label="Страница списка фаз" type="number" min="1" step="1" value="1"></label>
+            <div id="romb-phase-pages" role="group" aria-label="Страницы списка фаз" hidden>
+              <label class="gz-hx romb-phase-input" title="Страница списка фаз">
+                <span class="gz-nm">Стр.</span><input id="romb-phase-page" aria-label="Страница списка фаз" type="number" min="1" step="1" value="1">
+                <output id="romb-phase-page-total" for="romb-phase-page"></output>
+              </label>
+            </div>
           </header>
           <label class="gz-hx" id="romb-wave-phase-factor" hidden title="Точная выборка каждого k-го бита для всех блоков"><select aria-label="Уменьшение фаз Аниматрицы"><option value="2">1/2</option><option value="4">1/4</option><option value="8">1/8</option><option value="16">1/16</option><option value="32">1/32</option><option value="64">1/64</option></select></label>
           <p id="romb-wave-phase-source" hidden></p>
