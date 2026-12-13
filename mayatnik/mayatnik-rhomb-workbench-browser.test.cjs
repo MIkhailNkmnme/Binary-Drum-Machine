@@ -51,12 +51,20 @@ const {chromium}=require("playwright-core"), fs=require("node:fs"), path=require
     await click(one);
     assert.deepEqual(await widths(),Array(6).fill(1024));
     await click(one);
+    assert.equal(await zoom(),"1/2");
+    await click("#romb-zoom-in");
+    assert.equal(await zoom(),"1/1");
+    assert.deepEqual(await widths(),Array(6).fill(1024));
+    await click("#romb-zoom-out");
+    assert.equal(await zoom(),"1/2");
+    assert.deepEqual(await widths(),[512,512,512,512,256,256]);
     await p.mouse.move(800,630);
     await p.mouse.wheel(0,440);
     await p.waitForFunction(()=>scrollY>0);
     await p.mouse.wheel(0,-1600);
     await p.waitForFunction(()=>scrollY===0);
     await click("#romb-phase-double");
+    assert.equal(await zoom(),"1/4");
     assert.deepEqual((await widths()).slice(0,16),Array(16).fill(256));
     await click("#romb-phase-shallower");
     assert.equal(await p.locator(phase).count(),4);
@@ -146,6 +154,12 @@ const {chromium}=require("playwright-core"), fs=require("node:fs"), path=require
     assert.equal(await p.locator("[data-phase-gif-range] input:visible").count(),2);
     await click('[data-phase-option="manual"]');
     assert.equal(await p.locator("#romb-phase-list button").count(),4);
+    const choices=p.locator("#romb-phase-list .romb-phase-choice");
+    for (const i of [3,0,2,0]) {
+      await choices.nth(i).evaluate(el=>el.click());
+      await pause();
+    }
+    assert.deepEqual(await choices.evaluateAll(ns=>ns.map(n=>n.dataset.position)),["0","0","2","1"]);
     const recolor="#romb-phase-recolor", initial=await attr(recolor);
     await click(recolor);
     assert.notEqual(await attr(recolor),initial);
@@ -199,6 +213,10 @@ const {chromium}=require("playwright-core"), fs=require("node:fs"), path=require
     await drag(c[0]+54,c[1]+13,124,78);
     assert.ok((await checkDock())[0]>c[0]);
     log("OK panel docking and dragging the column");
+    await click("#romb-zoom-in");
+    assert.equal((await coords(free))[0][2],1024);
+    await click("#romb-zoom-out");
+    assert.equal((await coords(free))[0][2],512);
 
     await reset();
     await click("#romb-assembly-sides");
@@ -217,6 +235,10 @@ const {chromium}=require("playwright-core"), fs=require("node:fs"), path=require
     assert.ok((await coords(side))[2][1]>pos[1]);
     assert.deepEqual(await axes(),center);
     assert.deepEqual(await desk(),bounds);
+    await click("#romb-zoom-in");
+    assert.equal((await coords(side))[0][2],1022);
+    await click("#romb-zoom-out");
+    assert.equal((await coords(side))[0][2],511);
     log("OK sides, scheme, downward drag, fixed axes and readout");
 
     // Count actual canvas paints for the motion constructor, including the
@@ -255,7 +277,11 @@ const {chromium}=require("playwright-core"), fs=require("node:fs"), path=require
     const stopped=await paints();
     assert.ok(stopped.labels>running.labels && stopped.contacts>running.contacts);
     await drag(911,506,-83,3,async()=>assert.match(await p.locator(".rb-tip").textContent(),/Середина полуоси/));
-    log("OK motion, size, snapping, seam, playback");
+    await click("#romb-zoom-in");
+    assert.equal(await zoom(),"2/1");
+    await click("#romb-zoom-out");
+    assert.equal(await zoom(),"1/1");
+    log("OK motion, size, snapping, seam, playback, zoom");
 
     assert.deepEqual(errors,[]);
   } finally {await browser.close()}

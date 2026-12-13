@@ -482,6 +482,7 @@
   const hasFieldAxisA = Boolean(fieldAxisAButton && mainTab);
   const separateHalfPhases = draftTwo && mainTab;
   const phasePreviewRoot = byId("romb-phase-previews");
+  const phaseOriginalButton = phasePreviewRoot?.querySelector("[data-phase-original-size]");
   const gifOrderDetails = byId("romb-gif-phase-order");
   let revealGifOrder = false;
   const phasePreviews = separateHalfPhases && phasePreviewRoot
@@ -4960,6 +4961,10 @@
   }
 
   function updateZoomReadout(scale) {
+    if (draftTwo && fieldBoard.hasAttribute("data-phase-field") && phasePreviews) {
+      const factor = halfPhaseLayout === "free" ? 2 : Math.min(nestedPhaseFactor, maxNestedPhaseFactor());
+      scale = phaseCellSize(factor) / factor;
+    }
     shownScaleLabel = scaleLabel(scale);
     const readout = byId("romb-zoom-readout");
     if (readout) {
@@ -16879,6 +16884,14 @@
     }
 
     function zoomBy(factor, px = 0, py = 0, anchorPointer = false) {
+      // The source canvas is hidden here. Use the same two scales as the
+      // sample controls, without changing sampling depth or the field camera.
+      if (element === canvas && draftTwo && fieldBoard.hasAttribute("data-phase-field") &&
+          phaseOriginalButton && phasePreviews) {
+        if (factor === 1 || phasePreviews.originalSize === (factor > 1)) return false;
+        phaseOriginalButton.click();
+        return true;
+      }
       releaseSamplePhase();
       const box = bounds();
       const fitScale = fittedPixelScale(mainView && phaseList ? fieldFitRect() : element.getBoundingClientRect(), camera, box);
@@ -17685,7 +17698,7 @@
       const samples = group("Образцы","preview","▶");
       const transport = find("[data-phase-preview-play]");
       move(samples, transport, transport.getAttribute("aria-pressed")==="true" ? "■" : "▶");
-      const scale = find("[data-phase-original-size]");
+      const scale = phaseOriginalButton;
       scale.title = "Все фазы и оба образца в размере исходного поля. Нажмите ещё раз для уменьшения";
       scale.setAttribute("aria-controls","romb-phase-list romb-free-phases romb-phase-previews");
       move(samples, scale, "1/1").addEventListener("click", () => redraw());
