@@ -15327,6 +15327,8 @@
       }
     }
     frameSlider.disabled = resizing || !!wave?.busy;
+    const frameGrip = byId("romb-brand-frame-grip");
+    if (frameGrip && frameGrip.hidden !== frameSlider.disabled) frameGrip.hidden = frameSlider.disabled;
     for (const [direction, button] of hubPlayButtons) {
       const active = playing && playDirection === direction;
       const glyph = active ? "Ⅱ" : direction < 0 ? "◀" : "▶";
@@ -19390,6 +19392,11 @@
       const targetText = targetFrame.appendChild(document.createElement("span"));
       const actualText = actualFrame.appendChild(document.createElement("span"));
       if (draftTwo) {
+        const grip = document.createElement("i");
+        grip.id = "romb-brand-frame-grip";
+        grip.setAttribute("aria-hidden", "true");
+        grip.hidden = frameSlider.disabled;
+        targetFrame.append(grip);
         let drag;
         targetFrame.addEventListener("pointerdown", event => {
           if (event.button || drag || frameSlider.disabled) return;
@@ -19486,11 +19493,13 @@
         targetFrame.style.top = markerTop + tipOffset + "px";
         actualFrame.style.left = actualX + "px";
         actualFrame.style.top = actualTop + tipOffset - labelLift + "px";
-        // Keep the native drag handle reachable from the label above the Play button.
-        const topGrip = draftTwo ? Math.max(4, playBounds.labelHeight - tipOffset) : 4;
-        frameControl.style.setProperty("--brand-thumb-height", height + topGrip + 4 + "px");
-        frameControl.style.setProperty("--brand-thumb-margin", markerTop - playBounds.trackTop - topGrip + "px");
-        frameControl.style.setProperty("--brand-thumb-shift", y - playBounds.trackCenter + (4 - topGrip) / 2 + "px");
+        if (draftTwo) {
+          targetFrame.style.setProperty("--romb-stem-height", height + "px");
+        } else {
+          frameControl.style.setProperty("--brand-thumb-height", height + 8 + "px");
+          frameControl.style.setProperty("--brand-thumb-margin", markerTop - playBounds.trackTop - 4 + "px");
+          frameControl.style.setProperty("--brand-thumb-shift", y - playBounds.trackCenter + "px");
+        }
         const radius = height / 2;
         for (const {diamond, box, geometry} of textMasks) {
           if (!geometry) continue;

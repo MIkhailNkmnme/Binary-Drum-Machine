@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.509</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.510</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -81,7 +81,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=6">
   <script defer src="mayatnik-rhomb-builder.js?v=10"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=509"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=510"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2956,12 +2956,12 @@
     .romb-standalone-transport #romb-frame-control.romb-brand-frame-scrubber input::-webkit-slider-thumb {
       width:var(--slider-thumb-width)!important; height:var(--brand-thumb-height,44px)!important; margin-top:var(--brand-thumb-margin,-4px)!important; transform:none;
       border:0!important; border-radius:0!important; background:transparent!important; box-shadow:none!important;
-      pointer-events:auto; cursor:ew-resize;
+      pointer-events:var(--brand-native-thumb-events, auto); cursor:ew-resize;
     }
     .romb-standalone-transport #romb-frame-control.romb-brand-frame-scrubber input::-moz-range-thumb {
       width:var(--slider-thumb-width)!important; height:var(--brand-thumb-height,44px)!important; transform:translateY(var(--brand-thumb-shift,0px));
       border:0!important; border-radius:0!important; background:transparent!important; box-shadow:none!important;
-      pointer-events:auto; cursor:ew-resize;
+      pointer-events:var(--brand-native-thumb-events, auto); cursor:ew-resize;
     }
     .romb-draft-two #romb-hub-brand-anchor { --romb-step-track:calc(2 * var(--romb-play-size)); }
     #romb-hub-brand-anchor .romb-diamond-count {
@@ -3061,10 +3061,15 @@
     .romb-draft-two .romb-brand-frame-value {
       --romb-pointer-width:calc(1.25 * var(--romb-play-size)); --romb-pointer-inner-top:0px;
     }
+    .romb-draft-two .romb-brand-frame-scrubber { --brand-native-thumb-events:none; }
     .romb-draft-two #romb-hub-brand-anchor #romb-brand-target-frame {
-      pointer-events:auto; cursor:grab; touch-action:none; user-select:none;
+      pointer-events:none; cursor:ew-resize; touch-action:none; user-select:none;
     }
-    .romb-draft-two #romb-hub-brand-anchor #romb-brand-target-frame:active { cursor:grabbing; }
+    #romb-brand-frame-grip {
+      position:absolute; top:0; bottom:calc(0px - var(--romb-stem-height,0px)); left:50%;
+      width:calc(var(--romb-pointer-width) / 2); transform:translateX(-50%);
+      pointer-events:auto; cursor:ew-resize; touch-action:none;
+    }
     .romb-draft-two #romb-hub-brand-anchor #romb-brand-target-frame::before {
       background:repeating-conic-gradient(#fff 0 25%,#000 0 50%) center bottom / 4px 4px;
     }
@@ -3405,7 +3410,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=339">Инструкция</a>
+      <a href="romb-instruction.html?v=340">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3421,7 +3426,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.509</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.510</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
