@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.019. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.021. */
 (() => {
   "use strict";
 
@@ -165,23 +165,23 @@
     return [Math.sign(x) * Math.round(Math.abs(x) * progress), Math.sign(y) * Math.round(Math.abs(y) * progress)];
   }
 
-  function sideMotionControls(panel, limit, apply, toggleDiagram) {
+  function sideMotionControls(parent, limit, apply, refresh) {
     const form = document.createElement("form");
     form.className = "romb-side-motion";
     form.setAttribute("aria-label", "Движение выбранного ромба в битовых ячейках");
-    const mode = document.createElement("select");
-    mode.setAttribute("aria-label", "Режим движения");
-    for (const [key,label] of sideMotionModes) {
-      const option = document.createElement("option");
-      option.value = key;
-      option.textContent = label;
-      mode.append(option);
-    }
-    form.append(mode);
-    const run = diamond(form,"✓","Применить движение выбранного ромба");
-    run.type = "submit";
-    const scheme = diamond(form,"Схема","Показать схему расположения и движения",toggleDiagram);
-    scheme.setAttribute("aria-pressed", "false");
+    let mode = "shift";
+    const picker = document.createElement("div"), modeLabel = document.createElement("span");
+    picker.className = "romb-side-command-grid";
+    picker.setAttribute("role", "group");
+    picker.setAttribute("aria-label", "Режим движения");
+    modeLabel.className = "romb-side-motion-mode";
+    const symbols = ["→","⟳","↔","↶","⇥","■"];
+    const buttons = sideMotionModes.map(([id,label],index) => diamond(picker,symbols[index],label,() => {
+      mode = id;
+      syncMode();
+      refresh();
+    }));
+    form.append(picker,modeLabel);
     const lengths = document.createElement("div");
     lengths.className = "romb-side-motion-lengths";
     const inputs = [["ΔX","Смещение по X в битовых ячейках", -limit],
@@ -201,33 +201,39 @@
       return input;
     });
     form.append(lengths);
+    const run = diamond(form,"✓","Применить движение выбранного ромба");
+    run.type = "submit";
     const status = document.createElement("output");
     status.setAttribute("aria-live", "polite");
     form.append(status);
-    const syncMode = () => {
-      const stopped = mode.value === "stop";
+    function syncMode() {
+      const stopped = mode === "stop";
       inputs[0].disabled = inputs[1].disabled = stopped;
-      inputs[2].disabled = stopped || mode.value === "shift";
+      inputs[2].disabled = stopped || mode === "shift";
+      for (const [index,button] of buttons.entries()) {
+        const [id,label] = sideMotionModes[index];
+        button.setAttribute("aria-pressed", String(id === mode));
+        if (id === mode) modeLabel.textContent = label;
+      }
       status.textContent = "";
-    };
-    mode.addEventListener("change", syncMode);
-    form.addEventListener("input", () => { status.textContent = ""; });
-    form.addEventListener("keydown", event => event.stopPropagation());
+    }
+    form.addEventListener("input", () => { status.textContent = ""; refresh(); });
+    for (const type of ["pointerdown","keydown","wheel"])
+      form.addEventListener(type, event => event.stopPropagation());
     form.addEventListener("submit", event => {
       event.preventDefault();
       const [x,y,step] = inputs.map(input => input.valueAsNumber);
-      status.textContent = apply({mode:mode.value,x,y,step:Number.isSafeInteger(step) && step > 0 ? step : 1}) ?? "";
+      status.textContent = apply({mode,x,y,step:Number.isSafeInteger(step) && step > 0 ? step : 1}) ?? "";
     });
-    panel.append(form);
+    parent.append(form);
     return {
       sync(motion = defaultMotion) {
-        mode.value = motion.mode;
+        mode = motion.mode;
         inputs[0].value = motion.x;
         inputs[1].value = motion.y;
         inputs[2].value = motion.step;
         syncMode();
-      },
-      diagram(active) { scheme.setAttribute("aria-pressed", String(active)); }
+      }
     };
   }
 
@@ -352,18 +358,22 @@
     const coordinates = options.labels ?? ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
     const sides = !!options.labels;
     let sourceHandle, sourcePosition, sourceDrag, axes, routes, routeBounds, routeArrow, diagramOrder;
+    let schemeButton, measureGuide, measureText;
     let schematic = false, previewIndex = null, followMotionFrame;
     let motions = coordinates.map(() => null);
     const motionLimit = sides ? window.MayatnikEdgeFlow.MAX_FRAME : 0;
-    const motionControls = sides && sideMotionControls(panel, motionLimit, applyMotion, () => {
-      schematic = !schematic;
-      motionControls.diagram(schematic);
-      root.toggleAttribute("data-side-schematic", schematic);
-      commit();
-    });
     if (sides) {
-      sourceHandle = document.createElement("button");
-      sourceHandle.type = "button";
+      schemeButton = diamond(root,"Схема","Переключить схему расположения и движения",() => {
+        schematic = !schematic;
+        schemeButton.setAttribute("aria-pressed", String(schematic));
+        root.toggleAttribute("data-side-schematic", schematic);
+        commit();
+      });
+      schemeButton.classList.add("romb-side-scheme");
+      schemeButton.setAttribute("aria-pressed", "false");
+      sourceHandle = document.createElement("div");
+      sourceHandle.tabIndex = 0;
+      sourceHandle.setAttribute("role", "group");
       sourceHandle.id = "romb-side-origin-field";
       sourceHandle.className = "romb-side-source-handle";
       sourceHandle.setAttribute("aria-label", "Переместить исходное поле");
@@ -382,11 +392,18 @@
       routeBounds = document.createElementNS(svg, "path");
       routeBounds.setAttribute("class", "romb-side-motion-bounds");
       routeArrow = document.createElementNS(svg, "path");
-      routes.append(routeBounds, routeArrow);
+      measureGuide = document.createElementNS(svg, "path");
+      measureGuide.setAttribute("class", "romb-side-measure-guide");
+      routes.append(measureGuide, routeBounds, routeArrow);
       surface.append(routes);
       diagramOrder = document.createElement("output");
       diagramOrder.className = "romb-side-diagram-order";
       desk.append(diagramOrder);
+      measureText = document.createElement("div");
+      measureText.className = "romb-side-measure-text";
+      measureText.setAttribute("aria-label", "Размеры и расстояния между центрами ромбов");
+      measureText.hidden = true;
+      desk.append(measureText);
     }
     if (sides && !menu) tools.classList.add("romb-side-groups");
     function group(name, id, icon) {
@@ -414,8 +431,12 @@
       return grid;
     }
     const orientation = [0,0,0,0];
+    const orientationMarks = [null, ["↔","отражён слева направо"], ["↕","отражён сверху вниз"], ["↻","повёрнут на 180°"]];
     const layers = !sides && group("Фаза","rhomb","◇");
     const flip = group("Фигура","shape","↕"), layout = group("Раскладка","arrangement","⊞");
+    const motionGroup = sides && group("Сдвиги","side-motion","↔");
+    if (motionGroup) motionGroup.classList.add("romb-side-motion-group");
+    const motionControls = motionGroup && sideMotionControls(motionGroup,motionLimit,applyMotion,schedule);
     const choices = layers ? coordinates.map((label,i) => {
       const button = diamond(layers, String(i+1), "Выбрать и показать фазу " + label, () => focusTile(i));
       button.dataset.freePhaseChoice = i;
@@ -719,8 +740,14 @@
     }
 
     function placeSideLabels(centers, rx, ry, width, height) {
-      const halfWidth = 9, halfHeight = 7, gap = 4, occupied = [];
+      const halfHeight = 7, gap = 4, occupied = [];
       for (const [i, label] of sideLabels.entries()) {
+        const mark = orientationMarks[orientation[i]], halfWidth = mark ? 16 : 9;
+        const caption = String(i+1) + (mark ? " " + mark[0] : "");
+        if (label.textContent !== caption) label.textContent = caption;
+        label.toggleAttribute("data-reflected", !!mark);
+        const handleLabel = "Переместить ромб из " + coordinates[i] + (mark ? ", " + mark[1] : "");
+        if (handles[i].getAttribute("aria-label") !== handleLabel) handles[i].setAttribute("aria-label", handleLabel);
         const center = centers[i];
         let spot;
         if (center && center.x + rx > 0 && center.x - rx < width && center.y + ry > 0 && center.y - ry < height) {
@@ -728,8 +755,8 @@
           const edgeX = rx + halfWidth + gap, edgeY = ry + halfHeight + gap;
           const candidates = [[x,y-edgeY],[x+edgeX,y],[x-edgeX,y],[x,y+edgeY]];
           spot = candidates.find(([px,py]) => px >= halfWidth && px <= width - halfWidth &&
-            py >= halfHeight && py <= height - halfHeight && !occupied.some(([a,b]) =>
-              Math.abs(a-px) < 2 * halfWidth && Math.abs(b-py) < 2 * halfHeight) &&
+            py >= halfHeight && py <= height - halfHeight && !occupied.some(([a,b,otherHalfWidth]) =>
+              Math.abs(a-px) < halfWidth + otherHalfWidth && Math.abs(b-py) < 2 * halfHeight) &&
             !centers.some(({x,y}) => {
               const dx = Math.max(0, Math.abs(px-x) - halfWidth - 2);
               const dy = Math.max(0, Math.abs(py-y) - halfHeight - 2);
@@ -740,9 +767,36 @@
         if (spot) {
           label.style.left = spot[0] + "px";
           label.style.top = spot[1] + "px";
-          occupied.push(spot);
+          occupied.push([...spot,halfWidth]);
         }
       }
+    }
+
+    function paintSideMeasurements(points, zoom, originX, originY) {
+      const {count,width,height,ratio} = snapshot;
+      measureText.hidden = !schematic || active >= count;
+      if (measureText.hidden) {
+        if (measureGuide.hasAttribute("d")) measureGuide.removeAttribute("d");
+        return;
+      }
+      const [baseX,baseY] = points[active];
+      const center = ([x,y]) => [(x + width/2)*zoom - originX/ratio, (y + height/2)*zoom - originY/ratio];
+      const [x,y] = center(points[active]), hx = width*zoom/2, hy = height*zoom/2;
+      let path = "M" + (x-hx) + " " + y + "H" + (x+hx) + "M" + x + " " + (y-hy) + "V" + (y+hy);
+      const lines = ["Ромб " + (active+1) + " · " + width + " × " + height + " кл."];
+      const signed = value => value > 0 ? "+" + value : String(value);
+      for (let i = 0; i < count; i++) {
+        if (i === active) continue;
+        const [otherX,otherY] = points[i];
+        lines.push((active+1) + " → " + (i+1) + " · ΔX " + signed(otherX-baseX) + " · ΔY " + signed(otherY-baseY));
+        if (previewIndex == null || previewIndex === active || previewIndex === i) {
+          const [px,py] = center(points[i]);
+          path += "M" + x + " " + y + "H" + px + "V" + py;
+        }
+      }
+      const text = lines.join("\n");
+      if (measureText.textContent !== text) measureText.textContent = text;
+      if (measureGuide.getAttribute("d") !== path) measureGuide.setAttribute("d", path);
     }
 
     function paintMotionRoute(points, zoom, originX, originY) {
@@ -796,7 +850,8 @@
       const [x,y] = points[active];
       const scaleLabel = pixelsPerCell < snapshot.cellSize ? " · обзор " + Math.round(100 * pixelsPerCell / snapshot.cellSize) + "%" : "";
       const position = "X " + x + "  Y " + y + " · " + width + " × " + height + scaleLabel;
-      const line = sides ? position : "⠿  #" + (active+1) + " " + coordinates[active] + " · " + position;
+      const badge = orientationMarks[orientation[active]];
+      const line = sides ? (badge ? badge[0] + " · " : "") + position : "⠿  #" + (active+1) + " " + coordinates[active] + " · " + position;
       if (info.textContent !== line) info.textContent = line;
       const zoom = pixelsPerCell / ratio;
       if (sides) {
@@ -809,7 +864,7 @@
         }
         followMotionFrame = snapshot.at;
         const [axisX,axisY] = sideAxisCenter();
-        axes.style.setProperty("--romb-side-axis-x", (axisX - camera[0]) * zoom + "px");
+        root.style.setProperty("--romb-side-axis-x", (axisX - camera[0]) * zoom + "px");
         axes.style.setProperty("--romb-side-axis-y", (axisY - camera[1]) * zoom + "px");
         const match = drag?.match;
         const [dragX,dragY] = drag ? points[drag.index] : [];
@@ -847,6 +902,7 @@
           axes.style.backgroundPosition = (-originX / ratio % zoom) + "px " + (-originY / ratio % zoom) + "px";
         }
         paintMotionRoute(points, zoom, originX, originY);
+        paintSideMeasurements(points, zoom, originX, originY);
         if (options.onFieldView) {
           const rect = viewport.getBoundingClientRect(), areas = sideAreas();
           const occupied = areas.length ? {
@@ -1274,7 +1330,7 @@
           });
           schematic = diagram === true;
           root.toggleAttribute("data-side-schematic", schematic);
-          motionControls.diagram(schematic);
+          schemeButton.setAttribute("aria-pressed", String(schematic));
           motionControls.sync(motions[active] ?? defaultMotion);
         }
         sourcePosition = Array.isArray(source) && source.length === 2 && source.every(Number.isSafeInteger)
