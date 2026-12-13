@@ -51,6 +51,8 @@
     ["center", byId("romb-assembly-center")], ["four", byId("romb-assembly-four")]];
   const assemblyNames = {sides:"СтороныЧерёд", square:"РомбоКвадрат", center:"Центр", four:"Маятник"};
   const assemblyOnlyButton = byId("romb-assembly-only");
+  const sideGroupsButton = draftTwo ? byId("romb-side-all-groups") : null;
+  const sidePresetButton = draftTwo ? byId("romb-side-save-preset") : null;
   const sideLayoutPicker = byId("romb-assembly-side-layout-picker");
   const sideLayoutSummary = sideLayoutPicker?.querySelector("summary");
   const sideTileButtons = [...(sideLayoutPicker?.querySelectorAll(".romb-side-tile") ?? [])];
@@ -1473,7 +1475,7 @@
     header.append(tabs, close, status);
     gallery.append(title, header, panel);
     document.body.append(gallery);
-    let opener, openerExpanded, applying = false;
+    let opener, openerExpanded, applying = false, sidePresetDraft = null;
     const storage="zerk_romb_builder_presets_v1";
     const projects = byId("romb-builder-projects");
     const form=document.createElement("form");
@@ -1481,7 +1483,7 @@
     form.hidden=true;
     form.innerHTML='<input type="text" maxlength="72" placeholder="Название кнопки" aria-label="Название кнопки заготовки" required>'+
       '<button type="submit">Сохранить</button><span></span>';
-    const name=form.querySelector("input"), hint=form.querySelector("span");
+    const name=form.querySelector("input"), hint=form.querySelector("span"), submitPreset=form.querySelector("button");
     header.insertBefore(form,status);
     function localPresets() {
       const entries=JSON.parse(localStorage.getItem(storage) || "[]");
@@ -1507,13 +1509,27 @@
         tabs.querySelector('[aria-selected="true"]')?.scrollIntoView({block:"nearest", inline:"nearest"});
       }
     }
+    function saveSide(trigger) {
+      if (gallery.open || !constructorSideView() || !field) return;
+      const scene = JSON.parse(JSON.stringify(captureShareScene()));
+      sidePresetDraft = {scene,width:field.W,height:field.H,showSideSource};
+      open(trigger);
+      selectTab("motion");
+      name.value = "СтороныЧерёд · " + scene.settings.rows + " · " + scene.frame;
+      name.focus({preventScroll:true});
+      name.select();
+    }
     function dismiss() { if (!applying) gallery.close(); }
-    presetGallery = {open, get active() { return gallery.open; }};
+    presetGallery = {open, saveSide, get active() { return gallery.open; }};
     close.addEventListener("click", dismiss);
     gallery.addEventListener("cancel", event => { if (applying) event.preventDefault(); });
     gallery.addEventListener("keydown", event => event.stopPropagation());
     gallery.addEventListener("close", () => {
       if (gallery.open) return;
+      if (sidePresetDraft) {
+        sidePresetDraft = null;
+        name.value = "";
+      }
       document.body.classList.remove("romb-presets-gallery-open");
       if (gallery.parentNode !== document.body) document.body.append(gallery);
       if (openerExpanded === null) opener?.removeAttribute("aria-expanded");
@@ -1552,6 +1568,7 @@
     };
     function addCard(preset, personal=false) {
       if (!preset?.scene?.settings || typeof preset.name !== "string") return;
+      const sidePreset = personal && preset.theme === "motion" && preset.scene.settings.selectedAssembly === "sides";
       const button = document.createElement("button");
       button.type = "button";
       button.className = "romb-preset-card";
@@ -1561,7 +1578,7 @@
       const caption = document.createElement("span");
       caption.className = "romb-preset-caption";
       caption.textContent = preset.shortName || preset.name;
-      button.addEventListener("click", () => applyPreset(personal && !builder?.editing));
+      button.addEventListener("click", () => applyPreset(personal && !sidePreset && !builder?.editing));
       async function applyPreset(onField) {
         if (applying) return;
         applying = true;
@@ -1597,9 +1614,10 @@
           liveRecorder?.dismiss();
           stop();
           resumeHubScene = false;
-          const adapt=builder?.editing && !scene.settings.rhombBuilder;
+          const adapt=builder?.editing && !scene.settings.rhombBuilder && !sidePreset;
           if (builder && !builder.active && scene.settings.rhombBuilder) switchBuilderScene(null);
           restore(scene.settings);
+          if (sidePreset) showSideSource = preset.showSideSource === true;
           if (adapt) buildPresetGeometry();
           else reset(scene, {legacyEdges:false});
           if (builder?.active) builder.persist();
@@ -1618,7 +1636,7 @@
           if (gallery.open) close.focus({preventScroll:true});
         }
       }
-      if (preset.scene.settings.rhombBuilder) {
+      if (preset.scene.settings.rhombBuilder && !sidePreset) {
         if (personal && projects && builder && preset.id) {
           const launch = document.createElement("button"), label = document.createElement("span");
           launch.type = "button";
@@ -1671,34 +1689,45 @@
         button.append(preview);
       }
       button.append(caption);
-      panel.append(button);
+      if (sidePreset) panel.prepend(button);
+      else panel.append(button);
     }
     for (const preset of presets) {
       if (!preset?.scene?.settings?.rhombBuilder || builder) addCard(preset);
     }
-    if (builder) {
+    if (builder || sidePresetButton) {
       try { for (const saved of localPresets()) addCard(saved,true); } catch {}
       form.addEventListener("submit",event=>{
         event.preventDefault();
-        if (applying || !builder.editing) return;
+        const draft = sidePresetDraft;
+        if (applying || (!draft && !builder?.editing)) return;
         status.hidden=false;
         try {
           const entries=localPresets(), label=name.value.trim();
-          if (!label) throw Error("Введите название кнопки.");
+          if (!label) throw Error("Введите название заготовки.");
           if (entries.some(item=>item.name===label)) throw Error("Такое имя уже есть. Выберите другое название.");
-          const preset={id:"builder-"+Date.now(),theme:"builder",name:label,restoreView:true,
-            width:field.W,height:field.H,scene:JSON.parse(JSON.stringify(captureShareScene()))};
+          const preset = draft ? {
+            id:"sides-"+Date.now(),theme:"motion",name:label,restoreView:true,...draft,
+            description:"СтороныЧерёд · " + draft.scene.settings.rows + " строк · кадр " + draft.scene.frame
+          } : {
+            id:"builder-"+Date.now(),theme:"builder",name:label,restoreView:true,
+            width:field.W,height:field.H,scene:JSON.parse(JSON.stringify(captureShareScene()))
+          };
           localStorage.setItem(storage,JSON.stringify([...entries,preset]));
           addCard(preset,true);
-          builder.showProject(preset.id);
-          builder.persist();
-          if (mainTab) saveReloadScene();
+          if (draft) selectTab("motion");
+          else {
+            builder.showProject(preset.id);
+            builder.persist();
+            if (mainTab) saveReloadScene();
+            projects?.querySelector(':scope > .zgh-head[aria-expanded="false"]')?.click();
+          }
           name.value="";
           gallery.close("preset");
-          projects?.querySelector(':scope > .zgh-head[aria-expanded="false"]')?.click();
-          showShareStatus("Конструктор · " + label);
+          showShareStatus((draft ? "Заготовка · " : "Конструктор · ") + label);
           redraw();
         } catch(error) {
+          status.hidden=false;
           status.textContent="Не сохранено · "+error.message;
         }
       });
@@ -1736,12 +1765,13 @@
       }
       panel.setAttribute("aria-labelledby", selected.tab.id);
       for (const {button,preset,box} of cards) (box||button).hidden=!selected.matches(preset);
-      form.hidden=!builder?.editing && selected.id!=="builder";
-      name.hidden=form.querySelector("button").hidden=selected.id!=="builder" || !builder?.editing;
-      hint.textContent=selected.id!=="builder"
-        ? "В конструктор загружается начальная схема с размерами и настройками, без монтажа и готовых кадров."
-        : builder?.editing ? "После сохранения конструкция появится на поле. Кнопки хранятся в этом браузере."
-        : "Для сохранения новой кнопки откройте конструктор.";
+      form.hidden=!sidePresetDraft && !builder?.editing && selected.id!=="builder";
+      name.hidden=submitPreset.hidden=!sidePresetDraft && (selected.id!=="builder" || !builder?.editing);
+      hint.textContent=sidePresetDraft ? "Заготовка сохранится в этом браузере, во вкладке «Движение»."
+        : selected.id!=="builder"
+          ? "В конструктор загружается начальная схема с размерами и настройками, без монтажа и готовых кадров."
+          : builder?.editing ? "После сохранения конструкция появится на поле. Кнопки хранятся в этом браузере."
+          : "Для сохранения новой кнопки откройте конструктор.";
       status.hidden=true;
       panel.scrollTop = 0;
       try { localStorage.setItem(tabKey, selected.id); } catch { /* Optional preferences. */ }
@@ -7943,8 +7973,12 @@
     }
     fieldBoard.toggleAttribute("data-assembly-stack", sides);
     fieldBoard.toggleAttribute("data-assembly-compact", compact);
-    // Keep the exit button available in both the side and phase workspaces.
-    root.toggleAttribute("data-side-focus",constructorSideView());
+    // Keep the assembly controls available in both the side and phase workspaces.
+    const sideFocus = constructorSideView();
+    root.toggleAttribute("data-side-focus",sideFocus);
+    if (sideGroupsButton?.hidden === sideFocus) sideGroupsButton.hidden = !sideFocus;
+    const sideCanSave = sideFocus && !!presetGallery;
+    if (sidePresetButton?.hidden === sideCanSave) sidePresetButton.hidden = !sideCanSave;
     const tools = sides && !!sideEditor;
     const editing = tools && sideAssemblyLayout === "free";
     fieldBoard.toggleAttribute("data-side-tools",tools);
@@ -20629,6 +20663,21 @@
   } else if (!hubFour) {
     if (mainTab && assemblyGroup) {
       assemblyGroup.hidden = false;
+      if (sideGroupsButton) {
+        const preference = "romb-draft-two-side-all-groups";
+        const showGroups = show => {
+          root.toggleAttribute("data-side-all-groups",show);
+          sideGroupsButton.setAttribute("aria-pressed",String(show));
+        };
+        try { showGroups(localStorage.getItem(preference) === "1"); } catch { /* Optional preferences. */ }
+        sideGroupsButton.addEventListener("click", () => {
+          const show = !root.hasAttribute("data-side-all-groups");
+          showGroups(show);
+          try { localStorage.setItem(preference,show ? "1" : "0"); } catch { /* Optional preferences. */ }
+          redraw();
+        });
+      }
+      sidePresetButton?.addEventListener("click", () => presetGallery?.saveSide(sidePresetButton));
       mountCenterPickers();
       if (!sideEditor) mountSideTileEditor(() => {
         if (sideAssemblyLayout === "diamond") return;
