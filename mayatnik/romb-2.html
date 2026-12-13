@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.520</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.521</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -70,7 +70,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=019"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=015"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=016"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
@@ -81,7 +81,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=6">
   <script defer src="mayatnik-rhomb-builder.js?v=10"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=520"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=521"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1932,11 +1932,30 @@
     #romb-side-workbench { grid-area:2 / 1; min-width:0; text-align:center; }
     #romb-side-workbench[hidden], #romb-side-workbench [hidden] { display:none!important; }
     #romb-free-sides .romb-free-phase-scroll {
+      position:relative;
       height:calc(100vh - var(--romb-bottom-space,42px));
       height:calc(100dvh - var(--romb-bottom-space,42px));
       border:0;
     }
     #romb-free-sides .romb-free-phase-surface { background:none; }
+    #romb-free-sides .romb-free-phase-scroll:is([data-scroll-side="left"],[data-scroll-side="right"]) { cursor:ns-resize; }
+    #romb-free-sides .romb-free-phase-scroll:is([data-scroll-side="left"],[data-scroll-side="right"])::after {
+      content:""; position:absolute; inset-block:0; z-index:3; pointer-events:none; background:#0004;
+    }
+    #romb-free-sides .romb-free-phase-scroll[data-scroll-side="left"]::after {
+      left:0; width:var(--romb-side-left-band,0px);
+    }
+    #romb-free-sides .romb-free-phase-scroll[data-scroll-side="right"]::after {
+      right:0; width:var(--romb-side-right-band,0px);
+    }
+    #romb-free-sides .romb-side-source-handle {
+      position:absolute; box-sizing:border-box; border:1px solid #70d6dc60; padding:0;
+      background:none; cursor:grab; touch-action:none;
+    }
+    #romb-free-sides:not([hidden]) .romb-side-source-handle:focus-visible { outline:2px solid var(--cyan); }
+    #romb-free-sides .romb-side-source-handle:active { cursor:grabbing; }
+    #romb-free-sides .is-panning .romb-side-source-handle { pointer-events:none; }
+    #romb-free-sides .romb-side-snap-note { color:#d1f8f8; }
     .romb-side-map-panel {
       position:absolute; z-index:4; top:8px; right:8px; right:max(8px,calc((100% - 36rem) / 2));
       box-sizing:border-box; width:224px; max-width:calc(100% - 16px);
@@ -2023,9 +2042,10 @@
     #romb-free-sides .romb-free-phase-handle svg { position:absolute; inset:0; width:100%; height:100%; fill:none; stroke:var(--side-color); stroke-width:2; opacity:.5; }
     #romb-free-sides :is(.move-together .romb-free-phase-handle,.romb-free-phase-handle[aria-pressed=true]) svg { opacity:1; stroke-width:4; }
     #romb-free-sides .romb-free-phase-handle[data-origin-preview] { z-index:2; }
-    #romb-free-sides .romb-free-phase-handle[data-origin-preview] svg {
+    #romb-free-sides .romb-free-phase-handle:is([data-origin-preview],[data-snap-source],[data-snap-target]) svg {
       opacity:1; stroke-width:7; filter:drop-shadow(0 0 1px #07131e);
     }
+    #romb-free-sides .romb-free-phase-handle[data-snap-target] svg { stroke-dasharray:5 3; }
     #romb-free-sides .romb-free-phase-handle svg { pointer-events:none; }
     #romb-free-sides .romb-side-half-left, #romb-free-sides .romb-side-half-right {
       visibility:hidden; fill:var(--side-color); fill-opacity:.07; stroke:none;
@@ -3540,7 +3560,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.520</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.521</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -5119,7 +5139,7 @@
               title="Переместить мини-карту. Двойной щелчок возвращает на место">⠿</button>
             <div class="romb-control-group romb-side-command-group" id="romb-side-blend" role="group" aria-label="Наложение ромбов" hidden></div>
             <div class="romb-control-group romb-side-command-group" id="romb-side-source-control" hidden>
-              <button type="button" class="romb-view-mode" id="romb-side-source" aria-controls="romb-field-stage"
+              <button type="button" class="romb-view-mode" id="romb-side-source" aria-controls="romb-side-origin-field"
                 aria-expanded="false" aria-pressed="false" title="Показать исходное поле" aria-label="Показать поле">
                 <svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">▣</span>
               </button>

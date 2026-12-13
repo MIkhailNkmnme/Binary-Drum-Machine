@@ -62,7 +62,7 @@
   const sideLabels = ["левой половины первого ромба", "правой половины первого ромба",
     "левой половины второго ромба", "правой половины второго ромба"];
   const sideBlendButtons = new Map();
-  let sideEditor, sideOriginMap, showSideSource = false, freeSideBlend = "xor";
+  let sideEditor, sideOriginMap, sideRecolorButton, sideRecolor = false, showSideSource = false, freeSideBlend = "xor";
   const defaultSideTileOrder = [0, 2, 3, 1];
   const centerOptions = byId("romb-assembly-center-options");
   const centerExtendButton = byId("romb-center-extend");
@@ -1098,11 +1098,12 @@
     sideAssemblyLayout = sideEditor ? "free" :
       sideLayouts.includes(saved.sideAssemblyLayout) ? saved.sideAssemblyLayout : "column";
     showSideSource = false;
+    sideRecolor = saved.sideRecolor === true;
     freeSideBlend = ["xor","and","xnor"].includes(saved.freeSideBlend) ? saved.freeSideBlend : "xor";
     if (sideEditor) {
       const points = saved.freeSidePositions;
       sideEditor.restore(window.MayatnikRhombFreePhases.validPositions(points) &&
-        points.every(([x,y]) => Math.max(Math.abs(x), Math.abs(y)) <= maxFrame) ? points : null);
+        points.every(([x,y]) => Math.max(Math.abs(x), Math.abs(y)) <= maxFrame) ? points : null, saved.freeSideSourcePosition);
     }
     const tileOrder = saved.sideTileOrder;
     sideTileOrder = Array.isArray(tileOrder) && tileOrder.length === 4 && tileOrder.every(index => defaultSideTileOrder.includes(index))
@@ -1338,7 +1339,8 @@
       fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, sideAssemblyLayout, sideTileOrder:[...sideTileOrder],
-      ...(sideEditor ? {freeSideBlend, freeSidePositions:sideEditor.capture()} : {}),
+      ...(sideEditor ? {freeSideBlend, sideRecolor, freeSidePositions:sideEditor.capture(),
+        freeSideSourcePosition:sideEditor.captureSource()} : {}),
       sideTileTransforms:sideTileTransforms.map(tile => ({...tile})), showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator, strobeFrameMode, strobeScope,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
@@ -5777,12 +5779,12 @@
     return row - 1 >= first ? row - 1 : -1;
   }
 
-  function clearHiddenFieldRows(output, {x, y}, scale, width, height, parity) {
+  function clearHiddenFieldRows(output, {x, y}, scale, width, height, parity, blank = 0) {
     const sample = plainScreenSample(scale), sampleX = sample?.x ?? .5, sampleY = sample?.y ?? .5;
     if (!options.square) {
       for (let py = 0; py < height; py++) {
         if ((Math.floor((py + sampleY - y) / scale) & 1) !== parity) {
-          output.fill(0, py * width, (py + 1) * width);
+          output.fill(blank, py * width, (py + 1) * width);
         }
       }
       return;
@@ -5792,7 +5794,7 @@
       const v = (py + sampleY - y) * step, start = py * width;
       for (let px = 0; px < width; px++) {
         const row = Math.floor((px + sampleX - x) * step + v);
-        if ((row & 1) !== parity) output[start + px] = 0;
+        if ((row & 1) !== parity) output[start + px] = blank;
       }
     }
   }
@@ -5886,10 +5888,10 @@
     }
   }
 
-  function paintFieldColors(raster, scale, width, height, marks, output, samples, preparedPaint) {
+  function paintFieldColors(raster, scale, width, height, marks, output, samples, preparedPaint, captureBits = false) {
     const previousBitTarget=paintBitTarget;
     let bits=null;
-    if (rhombBlendActive()) {
+    if (captureBits || rhombBlendActive()) {
       bits=paintBitPlanes.get(output);
       if (!bits) { bits=new Int8Array(output.length); paintBitPlanes.set(output,bits); }
       bits.fill(-1);
@@ -5948,7 +5950,9 @@
     } finally {
       paintBitTarget=previousBitTarget;
       if (!raster.selection && !raster.unfold && !raster.bounds?.rowMap && rowVisibility !== "all" && (scale >= 1 || plainScreenSample(scale))) {
-        clearHiddenFieldRows(output, raster, scale, width, height, renderedRowParity(fieldRowOrigin()));
+        const parity = renderedRowParity(fieldRowOrigin());
+        clearHiddenFieldRows(output, raster, scale, width, height, parity);
+        if (captureBits) clearHiddenFieldRows(bits, raster, scale, width, height, parity, -1);
       }
     }
   }
@@ -7743,7 +7747,7 @@
       if (group.hidden === editing) group.hidden = !editing;
     }
     if (!editing) showSideSource = false;
-    fieldBoard.toggleAttribute("data-side-source-hidden", editing && !showSideSource);
+    fieldBoard.toggleAttribute("data-side-source-hidden", editing);
     if (sideSourceButton) {
       if (editing && sideSourceButton.getAttribute("aria-expanded") !== String(showSideSource)) {
         const label = showSideSource ? "Скрыть поле" : "Показать поле";
@@ -8170,7 +8174,7 @@
     return spans;
   }
 
-  function paintSideSourceFrames({x, y}, scale, {upper, lower}, colors, highlightedHalf) {
+  function paintSideSourceFrames({x, y}, scale, {upper, lower}, colors, highlightedHalf, context) {
     if (!frame || paintScene.packed?.unfold) return;
     const rows = rhombRows(), {H} = field;
     const foldedRows = narrowVertical();
@@ -8236,7 +8240,7 @@
     context.restore();
   }
 
-  function paintSideAssemblies(ratio, scale, x, y, marks) {
+  function paintSideAssemblies(ratio, scale, x, y, marks, strobePhase) {
     const paint = prepareAssemblyPaint(marks);
     const rows = rhombRows(), radius = Math.min(depth - 1, Math.floor((rows - 1) / 2));
     const sources = sideAssemblySources();
@@ -8270,17 +8274,9 @@
       const locked = !!liveRecorder?.active;
       if (sideEditorPanel.inert !== locked) sideEditorPanel.inert = locked;
       for (const group of sideMenuGroups) if (group.inert !== locked) group.inert = locked;
-      if (editing && count) {
-        // Paint just the viewport. A large N or a distant tile must not allocate a canvas for the whole layout.
-        sideEditor.paint({width:2*radius+1, height:rows, ratio, cellSize:scale, count,
-          shape:outlinePolygon({center:radius,top:0}),
-          draw(element, positions, left, top) {
-            const raster = assemblyRaster(element);
-            const placement = freeSidePlacement(sources, positions, false);
-            paintSideAssemblyPlacement(raster, left, top, scale, paint, placement);
-            raster.context.putImageData(raster.image, 0, 0);
-          }});
-      }
+      const recolorPressed = String(sideRecolor);
+      if (sideRecolorButton.getAttribute("aria-pressed") !== recolorPressed) sideRecolorButton.setAttribute("aria-pressed", recolorPressed);
+      if (editing) paintSideEditor(ratio,scale,marks,strobePhase,paint,rows,radius,sources);
     }
     // Use the selected physical pixel scale, including 1:1; never fit copies to a pane.
     for (const [name, cells] of [["width", placement?.width ?? 2 * radius + 1], ["height", placement?.height ?? displayRows]]) {
@@ -8305,21 +8301,141 @@
         }
       }
     }
-    if (!editing || showSideSource) {
-      const sourceRaster = fieldRaster(x, y, scale, projectedBounds());
-      const preview = sideOriginMap?.preview;
-      const hoveredSource = preview == null ? -1 : Math.floor(preview / 2);
-      for (const [index, source] of sources.entries()) {
-        if (index !== hoveredSource) paintSideSourceFrames(sourceRaster, scale, source, sideColors.slice(2*index,2*index+2));
-      }
-      if (sources[hoveredSource]) {
-        paintSideSourceFrames(sourceRaster, scale, sources[hoveredSource], sideColors.slice(2*hoveredSource,2*hoveredSource+2), preview % 2);
-      }
+    if (!editing) paintSideOriginFrames(fieldRaster(x,y,scale,projectedBounds()),scale,sources,context);
+  }
+
+  function paintSideOriginFrames(raster, scale, sources, target) {
+    const preview = sideOriginMap?.preview;
+    const hoveredSource = preview == null ? -1 : Math.floor(preview / 2);
+    for (const [index, source] of sources.entries()) {
+      if (index !== hoveredSource) paintSideSourceFrames(raster, scale, source, sideColors.slice(2*index,2*index+2), null, target);
+    }
+    if (sources[hoveredSource]) {
+      paintSideSourceFrames(raster, scale, sources[hoveredSource], sideColors.slice(2*hoveredSource,2*hoveredSource+2), preview % 2, target);
     }
   }
 
   function sidePairs(width, height) {
     return sideLabels.map((_,i) => [(i%2)*(width+24), Math.floor(i/2)*(height+24)]);
+  }
+
+  function paintSideEditor(ratio, scale, marks, strobePhase, paint, rows, radius, sources) {
+    const bounds = showSideSource ? projectedBounds() : null;
+    const source = bounds && {
+      width:Math.max(1, Math.ceil(bounds.right - bounds.left)),
+      height:Math.max(1, Math.ceil(bounds.bottom - bounds.top)),
+      anchors:sources.flatMap(({upper}) => {
+        const x = upper.center + .5 - fieldColumns().origin;
+        const centerRow = upper.top + rows / 2;
+        const y = (paintScene.packed?.slots[Math.floor(centerRow)] ?? centerRow) - fieldRowOrigin();
+        const point = projectBox(x, x, y, options.square, y);
+        const anchor = [point.left - bounds.left, point.top - bounds.top];
+        return [anchor, anchor];
+      })
+    };
+    const packed = paintScene.packed, difference = screenDifference, sample = paintScene.plainSample;
+    const width = 2 * radius + 1;
+    sideEditor.paint({width, height:rows, ratio, cellSize:scale, count:2 * sources.length, source,
+      shape:[[width/2,0],[width,rows/2],[width/2,rows],[0,rows/2]],
+      draw(element, positions, left, top, sourceOrigin) {
+        const previous = [paintScene.packed, screenDifference, paintScene.plainSample, strobeRendering];
+        try {
+          paintScene.packed = packed;
+          screenDifference = difference;
+          paintScene.plainSample = sample;
+          strobeRendering = strobePhase;
+          const raster = assemblyRaster(element);
+          const placement = freeSidePlacement(sources, positions, false);
+          const original = sourceOrigin && fieldRaster(sourceOrigin.left - bounds.left * scale,
+            sourceOrigin.top - bounds.top * scale, scale, bounds);
+          if (sideRecolor) {
+            let scene = null;
+            const areas = positions.slice(0, 2 * sources.length).map(([x,y]) => [x,y,x+width,y+rows]);
+            if (sourceOrigin) {
+              const {worldX:x, worldY:y} = sourceOrigin;
+              areas.push([x,y,x + source.width,y + source.height]);
+            }
+            if (areas.length) {
+              const x = Math.min(...areas.map(area => area[0]));
+              const y = Math.min(...areas.map(area => area[1]));
+              const W = Math.max(...areas.map(area => area[2])) - x;
+              const H = Math.max(...areas.map(area => area[3])) - y;
+              // Keep the pattern calculation at cell resolution for ordinary layouts.
+              // A very wide or tall arrangement can otherwise allocate an unbounded raster.
+              if (W * H <= 4 * 1024 * 1024) {
+                if (raster.composition?.width !== W || raster.composition.height !== H)
+                  raster.composition = {width:W, height:H, pixels:new Uint32Array(W * H)};
+                const grid = raster.composition;
+                const nativeSource = sourceOrigin && fieldRaster(sourceOrigin.worldX-x-bounds.left,
+                  sourceOrigin.worldY-y-bounds.top,1,bounds);
+                paintScene.plainSample = null;
+                const bits = composeSideRaster(grid, -x, -y, 1, paint, marks, placement, nativeSource, true);
+                paintScene.plainSample = sample;
+                scene = {bits, W, H, x:left + x*scale, y:top + y*scale, scale};
+              }
+            }
+            if (!scene) {
+              const bits = composeSideRaster(raster, left, top, scale, paint, marks, placement, original, true);
+              scene = {bits, W:raster.width, H:raster.height, x:0, y:0, scale:1};
+            }
+            paintSideCompositionColors(raster, scene);
+          } else {
+            composeSideRaster(raster, left, top, scale, paint, marks, placement, original, false);
+          }
+          raster.context.putImageData(raster.image, 0, 0);
+          if (original) paintSideOriginFrames(original, scale, sources, raster.context);
+        } finally {
+          [paintScene.packed, screenDifference, paintScene.plainSample, strobeRendering] = previous;
+        }
+      }
+    });
+  }
+
+  function composeSideRaster(raster, x, y, scale, paint, marks, placement, original, recolor) {
+    const {pixels, width, height} = raster;
+    let sourceBits = null;
+    if (original) {
+      raster.samples ??= createFlatSamples(width, true);
+      paintFieldColors(original, scale, width, height, marks, pixels, raster.samples, undefined, true);
+      sourceBits = paintBitPlanes.get(pixels);
+    } else pixels.fill(0);
+    let result = null;
+    if (recolor) {
+      result = sourceBits;
+      if (!result) {
+        raster.resultBits ??= new Int8Array(pixels.length);
+        result = raster.resultBits.fill(-1);
+      }
+    }
+    paintSideAssemblyPlacement(raster, x, y, scale, paint, placement, sourceBits, result);
+    return result;
+  }
+
+  function paintSideCompositionColors(raster, {bits, W, H, x, y, scale}) {
+    let firstCell = 0;
+    while (firstCell < bits.length && bits[firstCell] < 0) firstCell++;
+    if (firstCell === bits.length) { raster.pixels.fill(0); return; }
+    const first = Math.floor(firstCell / W);
+    let last = bits.length - 1;
+    while (bits[last] < 0) last--;
+    const end = 1 + Math.floor(last / W);
+    const local = {W, H, val:bits, phaseRaster:true};
+    const previous = [options.square, options.markRepeats, rowVisibility, hiddenCheckerBits,
+      paintScene.packed, screenDifference];
+    try {
+      options.square = options.markRepeats = false;
+      rowVisibility = "all";
+      hiddenCheckerBits = 0;
+      paintScene.packed = screenDifference = null;
+      raster.samples ??= createFlatSamples(raster.width, true);
+      const bounds = {left:0, top:0, right:W, bottom:H};
+      paintLocalField(local, first, end, paint => {
+        paintFieldColors({x,y,bounds}, scale, raster.width, raster.height, paint.marks,
+          raster.pixels, raster.samples, paint);
+      }, {factor:1, offsetX:0, offsetY:0});
+    } finally {
+      [options.square, options.markRepeats, rowVisibility, hiddenCheckerBits, paintScene.packed, screenDifference] = previous;
+    }
   }
 
   function freeSidePlacement(sources, positions, normalize) {
@@ -8360,12 +8476,14 @@
     return {width:2 * radius + 1 + right, height:Math.max(1, sources.length) * (pairHeight + 2) - 2, tiles};
   }
 
-  function paintSideAssemblyPlacement(raster, x, y, scale, paint, {tiles,blend}) {
+  function paintSideAssemblyPlacement(raster, x, y, scale, paint, {tiles,blend}, sourceBits, resultBits) {
     let mixed;
     if (blend) {
       raster.coverage ??= new Uint8Array(raster.pixels.length);
-      raster.coverage.fill(0);
-      mixed = {bits:raster.coverage, mode:blend};
+      if (sourceBits) {
+        for (let i = 0; i < sourceBits.length; i++) raster.coverage[i] = sourceBits[i] + 1;
+      } else raster.coverage.fill(0);
+      mixed = {bits:raster.coverage, mode:blend, result:resultBits};
     }
     for (const [center, top, side, source, transform] of tiles) {
       paintSideAssemblyPixels(raster, side, scale, x + center * scale, y + top * scale, paint, source, transform, mixed);
@@ -8447,11 +8565,18 @@
           const reduced = !previous ? bit : mixed.mode === "and" ? (previous-1) & bit : (previous-1) ^ bit;
           mixed.bits[index] = reduced + 1;
           bit = reduced ^ Number(previous && mixed.mode === "xnor");
+          if (mixed.result) {
+            mixed.result[index] = bit;
+            continue;
+          }
           pixels[index] = 0;
           if (paintBitTarget?.output === pixels) paintBitTarget.bits[index] = bit;
         }
         if (mixed && bit !== val[cell]) pixels[index] = screenInk(colorWords[bit], false, bit);
-        else if (sideInks && !sequenceSearch?.has(field, frame, cell)) pixels[index] = sideInks[bit ^ invert];
+        else if (sideInks && !sequenceSearch?.has(field, frame, cell)) {
+          const ink = sideInks[bit ^ invert];
+          pixels[index] = strobeRendering && strobePaint ? ink ^ 0x00ffffff : ink;
+        }
         else paintAssemblyCell(pixels, priority, index, row, column, bit, paint);
         if (glyphPixel) paintWaveDigitPixel(pixels, index, px, py, x + (offset + .5) * scale,
           y + (localRow + .5) * scale, glyphPixel, bit);
@@ -9728,6 +9853,7 @@
         }
       }
       if (compare && hubScene) paintSamples(Math.round(1/selectedScale),x,y,bounds,ratio,context.getImageData(0,0,w,h));
+      const sideStrobePhase = strobeRendering || (draftTwo && strobeFrameApplies());
       strobeRendering = false;
       if (!raster.unfold && !cornersStudy && centerSource && frame && centerAssemblyContains(centerAssemblyPointer)) {
         paintCenterSourceOutline(raster, scale, ratio, centerSource);
@@ -9735,7 +9861,7 @@
       paintGifCrop(context, canvas, view, x, y, scale, ratio);
       if (paintScene.packed || builder?.active || compare || wholeStudy || (options.cornerPhases && options.cornerRhombs)) clearVertexFlash();
       else paintVertexFlash({x, y, scale, width:w, height:h}, rect);
-      if (assembly === "sides" && !compare) paintSideAssemblies(ratio, scale, x, y, marks);
+      if (assembly === "sides" && !compare) paintSideAssemblies(ratio, scale, x, y, marks, sideStrobePhase);
       paintOverview(overviewFrame, marks, styles);
       syncOverviewWindow(overviewFrame, rect, bounds, x, y, w, h, scale, fullHeight);
       strobeRendering = strobeActive() && strobe.inverted;
@@ -12721,6 +12847,11 @@
       });
       sideBlendButtons.set(blend,button);
     }
+    sideRecolorButton = editor.command(sideBlendGroup,"↻","Раскрасить заново","Пересчитать раскраску по битам результата",() => {
+      sideRecolor = !sideRecolor;
+      save();
+      redraw();
+    });
     if (menu) {
       for (const [group,id,title,icon] of [
         [sideBlendGroup,"side-blend","Наложение","▣"],
@@ -16465,7 +16596,7 @@
       forward:[axis, top, right, sideEnd],
       play:[axis - diameter / 2, lowerEnd - diameter, axis + diameter / 2, lowerEnd]
     };
-    draftZoomBounds = {left:from, right:to};
+    draftZoomBounds = {left:from, right:to, top:field.top, bottom:field.bottom};
     fieldActions.hidden = false;
     fieldStage.setAttribute("data-romb-field-actions", "");
     for (const button of fieldActionButtons) {
@@ -16629,20 +16760,20 @@
     let wheelDistance = 0;
     function wheelZoom(event) {
       const ctrlZoom = draftTwo && event.ctrlKey;
-      if (mainView && sideScrollWithoutZoom() && !ctrlZoom) {
+      const sideEditorViewport = event.currentTarget === sideEditorPanel;
+      if (mainView && !sideEditorViewport && sideScrollWithoutZoom() && !ctrlZoom) {
         wheelDistance = 0;
         return;
       }
-      if (element === canvas && mobileDraft?.matches && !ctrlZoom) return;
+      if (element === canvas && mobileDraft?.matches && !sideEditorViewport && !ctrlZoom) return;
       const rect = element.getBoundingClientRect();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
       const delta = event.deltaY * unit;
       const phaseArea = event.currentTarget === comparison;
       const action = event.currentTarget.dataset.rombFieldAction;
       const overviewZoom = event.currentTarget === overviewMap && (ctrlZoom || !!fieldWave?.values);
-      const sideEditorViewport = event.currentTarget === sideEditorPanel;
       const screen = fieldTurn?.physicalPoint(event) ?? {x:event.clientX,y:event.clientY};
-      const side = element === canvas && !phaseArea && !action && !overviewZoom
+      const side = element === canvas && !phaseArea && !action && !overviewZoom && !sideEditorViewport
         ? scrollSideAt(screen.x, event.currentTarget === canvas ? screen.y : undefined) : "";
       if (!ctrlZoom && side === "center") {
         wheelDistance = 0;
@@ -16661,10 +16792,13 @@
         redraw();
         return;
       }
-      const outsideZoom = action || (draftZoomBounds && side);
-      if (!ctrlZoom && (outsideZoom || (element === canvas && !phaseArea && (liveFixedStudy() || side)))) {
+      const onDraftField = draftTwo && draftZoomBounds && (event.currentTarget === canvas || action);
+      const outsideDraftField = onDraftField && (side || action ||
+        screen.y < draftZoomBounds.top || screen.y >= draftZoomBounds.bottom);
+      if (outsideDraftField || (!ctrlZoom && (action ||
+          (element === canvas && !phaseArea && !sideEditorViewport && (liveFixedStudy() || side))))) {
         wheelDistance = 0;
-        if (outsideZoom && event.ctrlKey) { event.preventDefault(); window.scrollBy(0, delta); }
+        if (event.ctrlKey) { event.preventDefault(); window.scrollBy(0, delta); }
         return;
       }
       event.preventDefault();
@@ -16687,7 +16821,8 @@
     }
     if (element === canvas) overviewMap?.addEventListener("wheel", wheelZoom, {passive: false});
     if (element === canvas) sideEditorPanel?.addEventListener("wheel", event => {
-      if (event.ctrlKey && event.target.closest(".romb-free-phase-scroll")) wheelZoom(event);
+      if (event.target.closest(".romb-free-phase-scroll") && sideEditor?.wheelZone(event.clientX,event.clientY) === "inside")
+        wheelZoom(event);
     }, {passive:false});
     if (element === canvas) comparison?.addEventListener("wheel", event => {
       if (event.ctrlKey && (draftTwo || fieldBoard.classList.contains("romb-phases-only"))) wheelZoom(event);
@@ -19225,7 +19360,7 @@
     fieldBoard.append(box);
     let current, timer, placementFrame;
 
-    const players = [byId("romb-hub-watermark"), byId("romb-phase-preview-controls")].filter(Boolean);
+    const players = [byId("romb-hub-watermark"), byId("romb-phase-preview-controls"), sideEditorPanel, ...sideMenuGroups].filter(Boolean);
     function clearPlayerTitle(element) {
       if (!element.hasAttribute("title")) return;
       if (element.matches("button,input,select") && !element.hasAttribute("aria-label") && element.title)

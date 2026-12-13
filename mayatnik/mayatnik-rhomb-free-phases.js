@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.015. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.016. */
 (() => {
   "use strict";
 
@@ -41,11 +41,16 @@
     return {edges, anchors, axes};
   }
 
-  function snap(shape, position, targets, tolerance) {
+  function snap(shape, position, targets, tolerance, preferCenter = false) {
     const moving = geometry(shape, position);
-    let point, edge, bestPoint = tolerance, bestEdge = tolerance;
+    let center, point, edge, bestCenter = tolerance, bestPoint = tolerance, bestEdge = tolerance;
     const axisShift = [0,0], bestAxis = [tolerance,tolerance];
     for (const other of targets) {
+      if (preferCenter && other.index >= 0) {
+        const shift = other.axes.map((value, axis) => value - moving.axes[axis]);
+        const distance = Math.hypot(...shift);
+        if (distance <= bestCenter) { center = shift; bestCenter = distance; }
+      }
       for (const axis of [0,1]) {
         const d = other.axes[axis] - moving.axes[axis];
         if (Math.abs(d) <= bestAxis[axis]) { bestAxis[axis] = Math.abs(d); axisShift[axis] = d; }
@@ -64,8 +69,47 @@
         }
       }
     }
-    const shift = point ?? edge ?? axisShift;
+    const shift = center ?? point ?? edge ?? axisShift;
     return position.map((coordinate,axis) => Math.round(coordinate + shift[axis]));
+  }
+
+  function sideSnapMatch(shape, position, targets) {
+    const moving = geometry(shape, position);
+    const near = (a,b) => Math.abs(a - b) < 1e-6;
+    const samePoint = (a,b) => near(a[0],b[0]) && near(a[1],b[1]);
+    function projected(a, b, p) {
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      if (!near(dx * (p[1]-a[1]), dy * (p[0]-a[0]))) return NaN;
+      return ((p[0]-a[0])*dx + (p[1]-a[1])*dy) / (dx*dx + dy*dy);
+    }
+    let match;
+    function offer(index, priority, label) {
+      if (!match || match.priority < priority) match = {index,priority,label};
+    }
+    for (const other of targets) {
+      const {index} = other;
+      const vertical = near(other.axes[0], moving.axes[0]), horizontal = near(other.axes[1], moving.axes[1]);
+      if (vertical && horizontal) offer(index, 7, index < 0 ? "центр поля" : "центр к центру");
+      else if (vertical || horizontal) offer(index, 1, vertical ? "вертикальная ось" : "горизонтальная ось");
+      for (const [a,b] of other.edges) {
+        if (moving.edges.some(([p,q]) => {
+          const t = projected(a,b,p), u = projected(a,b,q);
+          return Math.min(1,Math.max(t,u)) - Math.max(0,Math.min(t,u)) > 1e-6;
+        })) offer(index, 6, "грань к грани");
+        for (const [i,p] of moving.anchors.entries()) {
+          const j = other.anchors.findIndex(q => samePoint(p,q));
+          if (j >= 0) {
+            if (i % 2 && j % 2) offer(index, 5, "середина к середине грани");
+            else if (i % 2 || j % 2) offer(index, 4, "вершина к середине грани");
+            else offer(index, 3, "вершина к вершине");
+          } else {
+            const t = projected(a,b,p);
+            if (t > 0 && t < 1) offer(index, 2, i % 2 ? "середина на грани" : "вершина на грани");
+          }
+        }
+      }
+    }
+    return match;
   }
 
   function validPositions(value) {
@@ -218,12 +262,30 @@
       : movableDesk(desk, root);
     const info = document.createElement("output"), tools = menu ?? document.createElement("div");
     desk.append(info);
+    const snapNote = panel && document.createElement("output");
+    if (snapNote) {
+      snapNote.className = "romb-side-snap-note";
+      snapNote.hidden = true;
+      desk.append(snapNote);
+    }
     if (!menu) {
       tools.className = "phase-tools";
       desk.append(tools);
     }
     const coordinates = options.labels ?? ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
     const sides = !!options.labels;
+    let sourceHandle, sourcePosition, sourceDrag;
+    if (sides) {
+      sourceHandle = document.createElement("button");
+      sourceHandle.type = "button";
+      sourceHandle.id = "romb-side-origin-field";
+      sourceHandle.className = "romb-side-source-handle";
+      sourceHandle.setAttribute("aria-label", "Переместить исходное поле");
+      sourceHandle.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowUp ArrowRight ArrowDown");
+      sourceHandle.setAttribute("touch-action", "none");
+      sourceHandle.hidden = true;
+      surface.prepend(sourceHandle);
+    }
     const addButton = (parent, symbol, title, action, caption) => sides
       ? command(parent, symbol, caption, title, action)
       : diamond(parent, symbol, title, action);
@@ -373,9 +435,9 @@
       positions = value?.map(point => point.slice(0,2)) ?? null;
       orientation.forEach((_,i) => { orientation[i] = value?.[i][2] ?? 0; });
     }
-    function remember(before = capture()) {
+    function remember(before = capture(), source = sourcePosition) {
       if (undo.length >= 80) undo.shift();
-      undo.push(before);
+      undo.push({positions:before, source});
       redo.length = 0;
     }
     function commit() {
@@ -385,8 +447,10 @@
     }
     function travel(from,to) {
       if (!from.length || !snapshot) return;
-      to.push(capture());
-      load(from.pop());
+      to.push({positions:capture(), source:sourcePosition});
+      const previous = from.pop();
+      load(previous.positions);
+      sourcePosition = previous.source;
       centre();
       commit();
     }
@@ -413,6 +477,59 @@
       place(0, left, right, w - pad);
       place(1, top, bottom, h - bottomPad);
     }
+    function sideAreas(includeSource = true, points = positions) {
+      const {count,width,height,source} = snapshot;
+      const areas = points.slice(0,count).map(([x,y]) => [x,y,x+width,y+height]);
+      if (includeSource && source && sourcePosition) {
+        const [x,y] = sourcePosition;
+        areas.push([x,y,x+source.width,y+source.height]);
+      }
+      return areas;
+    }
+    function sideLimits() {
+      const box = viewport.getBoundingClientRect();
+      const board = root.closest("#romb-board");
+      const footer = parseFloat(board?.style.getPropertyValue("--romb-bottom-space")) || 42;
+      const top = Math.max(0, -box.top);
+      const bottom = Math.min(viewport.clientHeight, innerHeight - footer - box.top);
+      if (bottom <= top) return null;
+      const unit = snapshot.ratio / pixelsPerCell;
+      return [top * unit, bottom * unit];
+    }
+    function between(value, a, b) {
+      return Math.max(Math.min(a,b), Math.min(value,Math.max(a,b)));
+    }
+    function limitSideCamera() {
+      const limits = sideLimits(), areas = sideAreas();
+      if (!limits || !areas.length) return;
+      const top = Math.min(...areas.map(area => area[1]));
+      const bottom = Math.max(...areas.map(area => area[3]));
+      camera[1] = between(camera[1], top - limits[0], bottom - limits[1]);
+    }
+    function limitSideObject(y, height) {
+      const limits = sideLimits();
+      if (!limits) return Math.round(y);
+      const a = camera[1] + limits[0], b = camera[1] + limits[1] - height;
+      const low = Math.ceil(Math.min(a,b)), high = Math.floor(Math.max(a,b));
+      return low <= high ? between(Math.round(y),low,high) : Math.round((a+b)/2);
+    }
+    function wheelZone(clientX, clientY) {
+      if (!sides || !snapshot || !positions) return "";
+      const rect = viewport.getBoundingClientRect(), areas = sideAreas();
+      if (!areas.length) return "";
+      const zoom = pixelsPerCell / snapshot.ratio;
+      const left = Math.min(...areas.map(area => area[0]));
+      const right = Math.max(...areas.map(area => area[2]));
+      const x = camera[0] + (clientX-rect.left)/zoom;
+      const y = camera[1] + (clientY-rect.top)/zoom;
+      const zone = x < left ? "left" : x >= right ? "right" :
+        areas.some(([l,t,r,b]) => x >= l && x < r && y >= t && y < b) ? "inside" : "";
+      viewport.style.setProperty("--romb-side-left-band", Math.max(0, Math.min(rect.width,(left-camera[0])*zoom)) + "px");
+      viewport.style.setProperty("--romb-side-right-band", Math.max(0, Math.min(rect.width,rect.width-(right-camera[0])*zoom)) + "px");
+      if (zone === "left" || zone === "right") viewport.dataset.scrollSide = zone;
+      else delete viewport.dataset.scrollSide;
+      return zone;
+    }
     function centre() {
       if (!snapshot || !positions) return;
       if (!sides) {
@@ -424,13 +541,23 @@
       const {width,height,ratio,cellSize} = snapshot;
       for (const [axis,size] of [viewport.clientWidth, viewport.clientHeight].entries()) {
         const values = positions.slice(0,snapshot.count).map(p => p[axis]);
-        camera[axis] = Math.round((Math.min(...values)+Math.max(...values)+(axis ? height : width)-size*ratio/cellSize)/2);
+        const ends = values.map(value => value + (axis ? height : width));
+        if (snapshot.source && sourcePosition) {
+          values.push(sourcePosition[axis]);
+          ends.push(sourcePosition[axis] + (axis ? snapshot.source.height : snapshot.source.width));
+        }
+        if (values.length) camera[axis] = Math.round((Math.min(...values)+Math.max(...ends)-size*ratio/cellSize)/2);
       }
       schedule();
     }
     function arrange(overlap) {
       if (!snapshot || !positions) return;
       remember();
+      if (overlap && snapshot.source) {
+        const [x,y] = positions[active], {source,width,height} = snapshot;
+        const anchor = source.anchors[active] ?? [source.width / 2, source.height / 2];
+        sourcePosition = [Math.round(x + width / 2 - anchor[0]), Math.round(y + height / 2 - anchor[1])];
+      }
       positions = overlap ? positions.map(() => positions[active].slice()) : initialLayout(snapshot);
       centre();
       commit();
@@ -487,6 +614,22 @@
       const line = sides ? position : "⠿  #" + (active+1) + " " + coordinates[active] + " · " + position;
       if (info.textContent !== line) info.textContent = line;
       const zoom = pixelsPerCell / ratio;
+      if (sides) {
+        if (snapshot.source) sourcePosition ??= [Math.round(camera[0] + w * .3 / zoom - snapshot.source.width / 2),
+          Math.round(camera[1] + h * .5 / zoom - snapshot.source.height / 2)];
+        limitSideCamera();
+        const match = drag?.match;
+        const target = match?.index < 0 ? "ось поля" : "ромб " + (match?.index + 1);
+        snapNote.hidden = !match;
+        if (match) {
+          const text = "Ромб " + (drag.index + 1) + " ↔ " + target + " · " + match.label;
+          if (snapNote.textContent !== text) snapNote.textContent = text;
+        }
+        for (const [index,handle] of handles.entries()) {
+          handle.toggleAttribute("data-snap-source", !!match && index === drag.index);
+          handle.toggleAttribute("data-snap-target", index === match?.index);
+        }
+      }
       const originX = Math.round(camera[0] * pixelsPerCell), originY = Math.round(camera[1] * pixelsPerCell);
       const centers = [];
       for (let i = 0; i < positions.length; i++) {
@@ -510,13 +653,25 @@
       const viewWidth = Math.round(w * ratio), viewHeight = Math.round(h * ratio);
       if (!viewWidth || !viewHeight) return;
       if (snapshot.draw) {
+        const {source} = snapshot;
+        if (sourceHandle) sourceHandle.hidden = !source;
         if (canvas.width !== viewWidth || canvas.height !== viewHeight) {
           canvas.width = viewWidth;
           canvas.height = viewHeight;
           canvas.style.width = viewWidth / ratio + "px";
           canvas.style.height = viewHeight / ratio + "px";
         }
-        snapshot.draw(canvas, capture(), -originX, -originY);
+        let sourceOrigin;
+        if (source) {
+          const left = Math.round(sourcePosition[0] * pixelsPerCell - originX);
+          const top = Math.round(sourcePosition[1] * pixelsPerCell - originY);
+          sourceHandle.style.left = left / ratio + "px";
+          sourceHandle.style.top = top / ratio + "px";
+          sourceHandle.style.width = source.width * zoom + "px";
+          sourceHandle.style.height = source.height * zoom + "px";
+          sourceOrigin = {left,top,worldX:sourcePosition[0],worldY:sourcePosition[1]};
+        }
+        snapshot.draw(canvas, capture(), -originX, -originY, sourceOrigin);
         return;
       }
       if (!raster || raster.image.width !== viewWidth || raster.image.height !== viewHeight) {
@@ -630,6 +785,13 @@
     function nudge(index, dx, dy) {
       if (!positions || !snapshot) return;
       remember();
+      if (sides && dy) {
+        if (together) {
+          const areas = sideAreas(false), top = Math.min(...areas.map(area => area[1]));
+          const bottom = Math.max(...areas.map(area => area[3]));
+          dy = limitSideObject(top + dy, bottom - top) - top;
+        } else dy = limitSideObject(positions[index][1] + dy, snapshot.height) - positions[index][1];
+      }
       positions = positions.map(([x,y],i) => together || i === index ? [x+dx,y+dy] : [x,y]);
       select(index);
       const zoom = pixelsPerCell / snapshot.ratio;
@@ -665,7 +827,7 @@
       handle.addEventListener("keydown", event => moveFromKey(event, index));
       handle.addEventListener("focus", () => select(index));
       handle.addEventListener("pointerdown", event => {
-        if (event.button !== 0 || !positions || drag || hand || pan || !snapshot) return;
+        if (event.button !== 0 || !positions || drag || sourceDrag || hand || pan || !snapshot) return;
         event.preventDefault();
         select(index);
         handle.focus({preventScroll: true});
@@ -673,8 +835,8 @@
         const shapes = together || !magnet ? [] : snapshot.shape ? Array(snapshot.count).fill(snapshot.shape)
           : snapshot.tiles.map((tile,i) => outline(tile.freeCells, snapshot.width, snapshot.height)
             .map(([x,y]) => [orientation[i] & 1 ? snapshot.width - x : x, orientation[i] & 2 ? snapshot.height - y : y]));
-        const targets = shapes.flatMap((shape,i) => i === index ? [] : [geometry(shape, positions[i])]);
-        targets.push({axes:[0,0], edges:[], anchors:[]});
+        const targets = shapes.flatMap((shape,i) => i === index ? [] : [{...geometry(shape, positions[i]), index:i}]);
+        targets.push({axes:[0,0], edges:[], anchors:[], index:-1});
         drag = {pointer:event.pointerId, index, before:capture(), together, start:positions[index], x:event.clientX, y:event.clientY,
           camera:camera.slice(), shape:shapes[index], targets};
       });
@@ -692,7 +854,7 @@
           remember(before);
           if (overview) fitPhases(false);
           commit();
-        }
+        } else if (sides) schedule();
       });
     });
     function moveDragged() {
@@ -700,27 +862,75 @@
       if (!drag || !snapshot) return;
       const box = viewport.getBoundingClientRect(), scale = snapshot.ratio / pixelsPerCell;
       const scroll = (v, low, high) => v < low + 20 ? -6 : v > high - 20 ? 6 : 0;
-      const dx = scroll(drag.pointerX, box.left, box.right), dy = scroll(drag.pointerY, box.top, box.bottom);
+      const dx = scroll(drag.pointerX, box.left, box.right), dy = sides ? 0 : scroll(drag.pointerY, box.top, box.bottom);
       camera[0] += dx * scale;
       camera[1] += dy * scale;
       const position = [drag.start[0] + (drag.pointerX-drag.x)*scale + camera[0]-drag.camera[0],
         drag.start[1] + (drag.pointerY-drag.y)*scale + camera[1]-drag.camera[1]];
       if (drag.together) {
-        const [dx,dy] = position.map((v,i) => Math.round(v-drag.start[i]));
+        let [dx,dy] = position.map((v,i) => Math.round(v-drag.start[i]));
+        if (sides) {
+          const areas = sideAreas(false,drag.before), top = Math.min(...areas.map(area => area[1]));
+          const bottom = Math.max(...areas.map(area => area[3]));
+          dy = limitSideObject(top + dy, bottom - top) - top;
+        }
         positions = drag.before.map(([x,y]) => [x+dx,y+dy]);
       } else {
-        positions[drag.index] = drag.shape ? snap(drag.shape, position, drag.targets, 6*scale) : position.map(Math.round);
+        const point = drag.shape ? snap(drag.shape, position, drag.targets, 6*scale, sides) : position.map(Math.round);
+        if (sides) {
+          point[1] = limitSideObject(point[1], snapshot.height);
+          const snapped = point.some((value,axis) => Math.abs(value - position[axis]) <= 6*scale);
+          drag.match = drag.shape && snapped ? sideSnapMatch(drag.shape, point, drag.targets) : null;
+        }
+        positions[drag.index] = point;
       }
       schedule();
       if (dx || dy) edgeFrame = requestAnimationFrame(moveDragged);
     }
+    if (sourceHandle) {
+      sourceHandle.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || !snapshot?.source || !sourcePosition || drag || sourceDrag || hand || pan) return;
+        event.preventDefault();
+        event.stopPropagation();
+        sourceHandle.focus({preventScroll:true});
+        sourceHandle.setPointerCapture(event.pointerId);
+        sourceDrag = {pointer:event.pointerId, x:event.clientX, y:event.clientY, before:sourcePosition};
+      });
+      sourceHandle.addEventListener("pointermove", event => {
+        if (event.pointerId !== sourceDrag?.pointer || !snapshot?.source) return;
+        const unit = snapshot.ratio / pixelsPerCell;
+        sourcePosition = [sourceDrag.before[0] + Math.round((event.clientX-sourceDrag.x)*unit),
+          limitSideObject(sourceDrag.before[1] + (event.clientY-sourceDrag.y)*unit, snapshot.source.height)];
+        schedule();
+      });
+      sourceHandle.addEventListener("lostpointercapture", event => {
+        if (event.pointerId !== sourceDrag?.pointer) return;
+        const before = sourceDrag.before;
+        sourceDrag = null;
+        if (sourcePosition[0] !== before[0] || sourcePosition[1] !== before[1]) {
+          remember(capture(), before);
+          commit();
+        }
+      });
+      sourceHandle.addEventListener("keydown", event => {
+        const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
+        const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
+        if ((!dx && !dy) || !sourcePosition || !snapshot?.source) return;
+        event.preventDefault();
+        event.stopPropagation();
+        remember();
+        sourcePosition = [sourcePosition[0]+dx,limitSideObject(sourcePosition[1]+dy,snapshot.source.height)];
+        commit();
+      });
+    }
     viewport.addEventListener("pointerdown", event => {
-      if (!snapshot || drag || pan || event.button !== 0) return;
+      if (!snapshot || drag || sourceDrag || pan || event.button !== 0) return;
       event.preventDefault();
       pan = {pointer:event.pointerId,x:event.clientX,y:event.clientY,start:camera.slice()};
       viewport.setPointerCapture(event.pointerId);
     });
     viewport.addEventListener("pointermove", event => {
+      if (sides && event.pointerType !== "touch" && !pan) wheelZone(event.clientX, event.clientY);
       if (!snapshot || pan?.pointer !== event.pointerId) return;
       overview = false;
       const scale = snapshot.ratio / pixelsPerCell;
@@ -729,8 +939,13 @@
       schedule();
     });
     viewport.addEventListener("lostpointercapture", event => { if (pan?.pointer === event.pointerId) pan = null; });
+    if (sides) viewport.addEventListener("pointerleave", () => { delete viewport.dataset.scrollSide; });
     viewport.addEventListener("wheel", event => {
-      if (event.ctrlKey || !snapshot) return;
+      if (!snapshot) return;
+      if (sides) {
+        // Leave wheel events inside the frame for the main pixel zoom.
+        if (wheelZone(event.clientX,event.clientY) === "inside") return;
+      } else if (event.ctrlKey) return;
       event.preventDefault();
       event.stopPropagation();
       overview = false;
@@ -750,6 +965,11 @@
       const previousDrag = drag;
       drag = null;
       pan = null;
+      if (sourceDrag) {
+        const {pointer} = sourceDrag;
+        sourceDrag = null;
+        if (sourceHandle.hasPointerCapture(pointer)) sourceHandle.releasePointerCapture(pointer);
+      }
       if (previousDrag && handles[previousDrag.index].hasPointerCapture(previousDrag.pointer)) {
         handles[previousDrag.index].releasePointerCapture(previousDrag.pointer);
       }
@@ -757,6 +977,7 @@
       for (const label of sideLabels) label.hidden = true;
       if (sides) {
         for (const handle of handles) delete handle.dataset.hoverHalf;
+        sourceHandle.hidden = true;
         options.onHover?.(null);
       }
       zoomAnchor = null;
@@ -788,8 +1009,8 @@
             const shift = 1 / previousScale - value.ratio / cellSize;
             camera[0] += zoomAnchor.x * shift;
             camera[1] += zoomAnchor.y * shift;
-          } else if (value.width * cellSize > viewport.clientWidth * value.ratio ||
-              value.height * cellSize > viewport.clientHeight * value.ratio) {
+          } else if (count && (value.width * cellSize > viewport.clientWidth * value.ratio ||
+              value.height * cellSize > viewport.clientHeight * value.ratio)) {
             showCell(active, value.width / 2, value.height / 2);
           } else centre();
         } else if (reframe) {
@@ -805,12 +1026,15 @@
       highlightTile(index) {
         for (const [i, handle] of handles.entries()) handle.toggleAttribute("data-origin-preview", i === index);
       },
-      showCell, focusTile, clear,
+      showCell, focusTile, clear, wheelZone,
       capture,
-      restore(value) {
+      captureSource() { return sourcePosition?.slice(); },
+      restore(value, source) {
         const valid = validPositions(value);
         undo.length = redo.length = 0;
         load(valid ? value : null);
+        sourcePosition = Array.isArray(source) && source.length === 2 && source.every(Number.isSafeInteger)
+          ? source.slice() : null;
         select(active);
         camera[0] = camera[1] = 0;
         clear();
