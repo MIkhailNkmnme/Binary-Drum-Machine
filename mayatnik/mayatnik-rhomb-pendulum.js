@@ -7748,9 +7748,9 @@
       if (editing && sideSourceButton.getAttribute("aria-expanded") !== String(showSideSource)) {
         const label = showSideSource ? "Скрыть поле" : "Показать поле";
         sideSourceButton.setAttribute("aria-expanded", String(showSideSource));
+        sideSourceButton.setAttribute("aria-pressed", String(showSideSource));
         sideSourceButton.setAttribute("aria-label", label);
         sideSourceButton.title = showSideSource ? "Скрыть исходное поле" : "Показать исходное поле";
-        sideSourceButton.querySelector(".gz-nm").textContent = label;
       }
     }
     if (sideWorkbench) sideWorkbench.hidden = !tools;
@@ -12702,8 +12702,11 @@
     if (!draftTwo || !mainTab || !sideWorkbench || !editor) return;
     const menu = !variantPane && !inline && !hubScene && !hubFour ? byId("romb-controls") : null;
     sideOriginMap = mountSideOriginMap(byId("romb-side-origin"));
-    sideEditor = editor.mount(sideEditorPanel, () => { save(); redraw(); },
-      {labels:sideLabels,colors:sideColors,initialLayout:sidePairs,onSelect:sideOriginMap.select, onHover:sideOriginMap.previewFromField, menu});
+    sideEditor = editor.mount(sideEditorPanel, () => { save(); redraw(); }, {
+      labels:sideLabels, colors:sideColors, initialLayout:sidePairs,
+      onSelect:sideOriginMap.select, onHover:sideOriginMap.previewFromField,
+      menu, sourceControl:menu ? sideSourceControl : null
+    });
     sideAssemblyLayout = "free";
     sideSourceButton.addEventListener("click", () => {
       showSideSource = !showSideSource;

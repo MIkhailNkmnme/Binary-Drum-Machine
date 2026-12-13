@@ -70,7 +70,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=019"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=014"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=015"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
@@ -81,7 +81,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=6">
   <script defer src="mayatnik-rhomb-builder.js?v=10"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=519"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=520"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1942,8 +1942,9 @@
       box-sizing:border-box; width:224px; max-width:calc(100% - 16px);
       display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px;
       padding:6px; border:1px solid #435663; background:#101a24f5;
-      color:#c3d7e4; user-select:none;
+      color:#c3d7e4; user-select:none; cursor:grab; touch-action:none;
     }
+    .romb-side-map-panel[data-moving], .romb-side-map-panel[data-moving] .romb-side-map-grip { cursor:grabbing; }
     .romb-side-map-grip {
       position:absolute; bottom:2px; left:2px; width:22px; height:22px; padding:0; border:0;
       background:transparent; color:inherit; font:16px/22px monospace; cursor:grab; touch-action:none;
@@ -1979,7 +1980,7 @@
     #romb-free-sides .phase-tools > .romb-foldable::before { content:none; }
     #romb-free-sides .romb-foldable .zgh-head { cursor:grab; touch-action:none; }
     #romb-free-sides .romb-tab-dragging .zgh-head { cursor:grabbing; }
-    .romb-side-map-panel #romb-side-source { justify-content:center; width:var(--gz-w); }
+    #romb-side-source { --romb-mode-size:44px; justify-self:center; font-size:16px; }
     #romb-side-origin {
       flex-basis:100%; display:flex; flex-wrap:wrap; justify-content:center; align-items:center;
       gap:2px 6px; min-width:0; font:11px/1.3 system-ui;
@@ -3523,7 +3524,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=349">Инструкция</a>
+      <a href="romb-instruction.html?v=350">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -5112,14 +5113,16 @@
               <canvas role="img" aria-label="Подвижные зеркальные достройки"></canvas>
             </div>
           </div>
-          <div class="romb-side-map-panel" role="group" aria-label="Мини-карта достроек">
+          <div class="romb-side-map-panel" touch-action="none" role="group" aria-label="Мини-карта достроек">
             <button type="button" class="romb-side-map-grip" touch-action="none"
               aria-label="Переместить мини-карту" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Alt+Home"
               title="Переместить мини-карту. Двойной щелчок возвращает на место">⠿</button>
             <div class="romb-control-group romb-side-command-group" id="romb-side-blend" role="group" aria-label="Наложение ромбов" hidden></div>
             <div class="romb-control-group romb-side-command-group" id="romb-side-source-control" hidden>
-              <button type="button" class="gz-hx" id="romb-side-source" aria-controls="romb-field-stage" aria-expanded="false"
-                title="Показать исходное поле" aria-label="Показать поле"><span class="gz-nm">Показать поле</span></button>
+              <button type="button" class="romb-view-mode" id="romb-side-source" aria-controls="romb-field-stage"
+                aria-expanded="false" aria-pressed="false" title="Показать исходное поле" aria-label="Показать поле">
+                <svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">▣</span>
+              </button>
             </div>
             <div id="romb-side-origin" aria-label="Из каких половин достроены ромбы"></div>
             <div class="phase-desk"></div>

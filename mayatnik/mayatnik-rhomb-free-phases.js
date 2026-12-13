@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.014. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.015. */
 (() => {
   "use strict";
 
@@ -110,37 +110,94 @@
     return button;
   }
 
-  function movableDesk(desk, root, grip = desk) {
-    let offset = [0,0], start;
-    function place(x, y) {
+  function movableDesk(desk, root, {grip = desk, key, anchor} = {}) {
+    let offset = [0,0], start, saved;
+    if (key) try {
+      const value = JSON.parse(localStorage.getItem(key));
+      if (Array.isArray(value) && value.length === 2 && value.every(Number.isFinite)) saved = value;
+    } catch { /* Optional preferences. */ }
+    function place(x, y, relativeToField = false) {
       const box = desk.getBoundingClientRect(), area = root.getBoundingClientRect();
       if (!box.width || !area.width) return;
       const left = box.left - offset[0], top = box.top - offset[1];
+      if (relativeToField) { x += area.left - left; y += area.top - top; }
       offset = [Math.max(area.left-left, Math.min(x, area.right-left-box.width)),
         Math.max(area.top-top, Math.min(y,area.bottom-top-box.height))];
       desk.style.transform = `translate(${offset[0]}px,${offset[1]}px)`;
     }
-    const onControl = event => grip === desk && event.target.closest("button, .zgh-head");
-    grip.addEventListener("pointerdown", e => {
+    function constrain() {
+      if (start) return;
+      if (saved) { place(...saved, true); return; }
+      const group = anchor?.getBoundingClientRect();
+      if (group?.width && group.height && desk.offsetWidth) {
+        const area = root.getBoundingClientRect(), editor = desk.parentElement.getBoundingClientRect();
+        const below = Math.max(editor.top + 8, group.bottom + 8);
+        const above = group.top - desk.offsetHeight - 8;
+        const top = below + desk.offsetHeight <= area.bottom || above < editor.top ? below : above;
+        place(group.left + (group.width - desk.offsetWidth) / 2 - area.left, top - area.top, true);
+      } else if (offset[0] || offset[1]) place(...offset);
+    }
+    function remember() {
+      if (!key) return;
+      const box = desk.getBoundingClientRect(), area = root.getBoundingClientRect();
+      saved = [Math.round(box.left - area.left), Math.round(box.top - area.top)];
+      try { localStorage.setItem(key, JSON.stringify(saved)); } catch { /* Optional preferences. */ }
+    }
+    function reset() {
+      saved = null;
+      if (key) try { localStorage.removeItem(key); } catch { /* Optional preferences. */ }
+      place(0,0);
+      constrain();
+    }
+    const onControl = event => {
+      const control = event.target.closest("button, .zgh-head");
+      return control && control !== grip;
+    };
+    desk.addEventListener("pointerdown", e => {
       if (start || e.button !== 0 || onControl(e)) return;
-      start = {id:e.pointerId, x:e.clientX-offset[0], y:e.clientY-offset[1]};
-      grip.setPointerCapture(e.pointerId);
+      start = {id:e.pointerId, x:e.clientX, y:e.clientY, offset, moved:false};
+      desk.setPointerCapture(e.pointerId);
     });
-    grip.addEventListener("pointermove", e => {
-      if (start?.id === e.pointerId) place(e.clientX-start.x,e.clientY-start.y);
+    desk.addEventListener("pointermove", e => {
+      if (start?.id !== e.pointerId) return;
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (!start.moved && Math.hypot(dx,dy) < 4) return;
+      start.moved = true;
+      desk.setAttribute("data-moving", "");
+      place(start.offset[0]+dx,start.offset[1]+dy);
     });
-    grip.addEventListener("lostpointercapture", e => { if (e.pointerId === start?.id) start = null; });
-    grip.addEventListener("dblclick", e => { if (!onControl(e)) place(0,0); });
+    function finish(event, save) {
+      if (event.pointerId !== start?.id) return;
+      const {moved, offset: before} = start;
+      start = null;
+      desk.removeAttribute("data-moving");
+      if (!moved) return;
+      if (save) remember();
+      else place(...before);
+      constrain();
+    }
+    desk.addEventListener("pointerup", event => finish(event,true));
+    for (const type of ["pointercancel","lostpointercapture"]) {
+      desk.addEventListener(type, event => finish(event,false));
+    }
+    desk.addEventListener("dblclick", e => { if (!onControl(e)) reset(); });
     if (grip !== desk) grip.addEventListener("keydown", event => {
       if (!event.altKey) return;
       const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
       const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
-      if (event.key === "Home") place(0,0);
-      else if (dx || dy) place(offset[0] + dx * 16, offset[1] + dy * 16);
+      if (event.key === "Home") reset();
+      else if (dx || dy) {
+        place(offset[0] + dx * 16, offset[1] + dy * 16);
+        remember();
+      }
       else return;
       event.preventDefault();
     });
-    return () => { if (!start && (offset[0] || offset[1])) place(...offset); };
+    if (key) {
+      const resize = new ResizeObserver(constrain);
+      for (const element of [desk,root,anchor]) if (element) resize.observe(element);
+    }
+    return constrain;
   }
 
   function mount(root, change, options = {}) {
@@ -154,7 +211,10 @@
     const menu = options.menu;
     const panel = root.querySelector(".romb-side-map-panel");
     const constrainDesk = panel
-      ? movableDesk(panel, root.closest("#romb-board") ?? root, panel.querySelector(".romb-side-map-grip"))
+      ? movableDesk(panel, root.closest("#romb-board") ?? root, {
+        grip:panel.querySelector(".romb-side-map-grip"), key:"romb-side-minimap-position",
+        anchor:options.sourceControl
+      })
       : movableDesk(desk, root);
     const info = document.createElement("output"), tools = menu ?? document.createElement("div");
     desk.append(info);
