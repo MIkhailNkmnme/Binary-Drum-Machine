@@ -12574,66 +12574,9 @@
     });
   }
 
-  function placeSideToolbar() {
-    const space = sideWorkbench.querySelector(".romb-side-toolbar-space"), header = space.firstElementChild;
-    let pending = false;
-    function position() {
-      pending = false;
-      const box = space.getBoundingClientRect();
-      if (!box.width || box.top > innerHeight || box.bottom < 0) return;
-      const menus = root.querySelector(zen ? ".romb-zen-grid" : ".romb-draft-controls:not([data-romb-draft-flow])");
-      const obstacles = [...(menus?.querySelectorAll("[data-romb-group], .romb-draft-caption") ?? [])].map(el => el.getBoundingClientRect())
-        .filter(r => r.width && r.height && r.bottom > 0 && r.top < innerHeight)
-        .sort((a, b) => a.left - b.left);
-      const start = Math.max(0, box.top), gap = 6;
-      const buttonWidth = parseFloat(getComputedStyle(header).getPropertyValue("--gz-w")) || 120;
-      const minWidth = Math.min(box.width, 2 * buttonWidth + 16);
-      let top = start, clearance = 1;
-      // Prefer room for two buttons per row between the open panels.
-      for (;;) {
-        let cursor = box.left, nextTop = Infinity;
-        let left = box.left, right = box.left;
-        function consider(end) {
-          if (end - cursor > right - left) { left = cursor; right = end; }
-        }
-        for (const r of obstacles) {
-          if (r.bottom + gap <= top || r.top >= top + clearance + gap ||
-              r.right <= box.left || r.left >= box.right) continue;
-          consider(Math.min(box.right, r.left - gap));
-          cursor = Math.max(cursor, r.right + gap);
-          nextTop = Math.min(nextTop, r.bottom + gap);
-        }
-        consider(box.right);
-        if (right - left < minWidth && nextTop !== Infinity) {
-          top = nextTop;
-          clearance = 1;
-          continue;
-        }
-        space.style.paddingLeft = Math.ceil(left - box.left) + "px";
-        space.style.paddingRight = Math.ceil(box.right - right) + "px";
-        // Wrapping can expose another panel below the first line of controls.
-        const height = header.offsetHeight;
-        if (height <= clearance) break;
-        clearance = height;
-      }
-      space.style.paddingTop = Math.ceil(top - start) + "px";
-    }
-    function queue() {
-      if (pending || sideWorkbench.hidden) return;
-      pending = true;
-      requestAnimationFrame(position);
-    }
-    new ResizeObserver(queue).observe(header);
-    byId("romb-controls").addEventListener("romb-tab-layout", queue);
-    root.addEventListener("pointerup", queue);
-    root.addEventListener("keyup", queue);
-    window.addEventListener("scroll", queue, {capture:true, passive:true});
-    window.addEventListener("resize", queue);
-  }
-
   function mountSideOriginMap(map) {
     const pairs = [], buttons = [];
-    let selected = 0, preview = null, hovered = null, focused = null, count = 0;
+    let selected = 0, preview = null, hovered = null, fieldHover = null, focused = null, count = 0;
     const description = document.createElement("span"), parity = document.createElement("small");
     const reflection = document.createElement("div");
     reflection.className = "romb-side-reflection";
@@ -12674,10 +12617,11 @@
       describe();
     }
     function syncPreview() {
-      const index = hovered ?? focused;
+      const index = hovered ?? fieldHover ?? focused;
       const next = index !== null && index < count ? index : null;
       if (preview === next) return;
       preview = next;
+      for (const [i, button] of buttons.entries()) button.toggleAttribute("data-origin-preview", i === preview);
       describe();
       sideEditor?.highlightTile(preview);
       redraw();
@@ -12730,11 +12674,16 @@
     map.append(description, reflection, parity);
     return {
       select,
+      previewFromField(index) {
+        fieldHover = index;
+        syncPreview();
+      },
       get preview() { return preview; },
       update(nextCount, odd) {
         if (count !== nextCount) {
           count = nextCount;
           if (hovered !== null && hovered >= count) hovered = null;
+          if (fieldHover !== null && fieldHover >= count) fieldHover = null;
           if (focused !== null && focused >= count) focused = null;
           syncPreview();
           for (const [index, pair] of pairs.entries()) pair.hidden = index * 2 >= count;
@@ -12754,7 +12703,7 @@
     const menu = !variantPane && !inline && !hubScene && !hubFour ? byId("romb-controls") : null;
     sideOriginMap = mountSideOriginMap(byId("romb-side-origin"));
     sideEditor = editor.mount(sideEditorPanel, () => { save(); redraw(); },
-      {labels:sideLabels,colors:sideColors,initialLayout:sidePairs,onSelect:sideOriginMap.select, menu});
+      {labels:sideLabels,colors:sideColors,initialLayout:sidePairs,onSelect:sideOriginMap.select, onHover:sideOriginMap.previewFromField, menu});
     sideAssemblyLayout = "free";
     sideSourceButton.addEventListener("click", () => {
       showSideSource = !showSideSource;
@@ -12789,7 +12738,6 @@
     } else {
       sideMenuGroups = [sideSourceControl, sideBlendGroup];
     }
-    placeSideToolbar();
   }
 
   function mountSideTileEditor(activate) {

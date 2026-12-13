@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.013. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.014. */
 (() => {
   "use strict";
 
@@ -110,25 +110,36 @@
     return button;
   }
 
-  function movableDesk(desk, root) {
+  function movableDesk(desk, root, grip = desk) {
     let offset = [0,0], start;
     function place(x, y) {
       const box = desk.getBoundingClientRect(), area = root.getBoundingClientRect();
+      if (!box.width || !area.width) return;
       const left = box.left - offset[0], top = box.top - offset[1];
       offset = [Math.max(area.left-left, Math.min(x, area.right-left-box.width)),
         Math.max(area.top-top, Math.min(y,area.bottom-top-box.height))];
-      desk.style.translate = offset[0] + "px " + offset[1] + "px";
+      desk.style.transform = `translate(${offset[0]}px,${offset[1]}px)`;
     }
-    desk.addEventListener("pointerdown", e => {
-      if (start || e.button !== 0 || e.target.closest("button, .zgh-head")) return;
+    const onControl = event => grip === desk && event.target.closest("button, .zgh-head");
+    grip.addEventListener("pointerdown", e => {
+      if (start || e.button !== 0 || onControl(e)) return;
       start = {id:e.pointerId, x:e.clientX-offset[0], y:e.clientY-offset[1]};
-      desk.setPointerCapture(e.pointerId);
+      grip.setPointerCapture(e.pointerId);
     });
-    desk.addEventListener("pointermove", e => {
+    grip.addEventListener("pointermove", e => {
       if (start?.id === e.pointerId) place(e.clientX-start.x,e.clientY-start.y);
     });
-    desk.addEventListener("lostpointercapture", e => { if (e.pointerId === start?.id) start = null; });
-    desk.addEventListener("dblclick", e => { if (!e.target.closest("button, .zgh-head")) place(0,0); });
+    grip.addEventListener("lostpointercapture", e => { if (e.pointerId === start?.id) start = null; });
+    grip.addEventListener("dblclick", e => { if (!onControl(e)) place(0,0); });
+    if (grip !== desk) grip.addEventListener("keydown", event => {
+      if (!event.altKey) return;
+      const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
+      const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
+      if (event.key === "Home") place(0,0);
+      else if (dx || dy) place(offset[0] + dx * 16, offset[1] + dy * 16);
+      else return;
+      event.preventDefault();
+    });
     return () => { if (!start && (offset[0] || offset[1])) place(...offset); };
   }
 
@@ -139,9 +150,12 @@
     const context = canvas.getContext("2d");
     const desk = root.querySelector(".phase-desk");
     desk.replaceChildren();
-    desk.style.translate = "";
+    desk.style.transform = "";
     const menu = options.menu;
-    const constrainDesk = menu ? null : movableDesk(desk, root);
+    const panel = root.querySelector(".romb-side-map-panel");
+    const constrainDesk = panel
+      ? movableDesk(panel, root.closest("#romb-board") ?? root, panel.querySelector(".romb-side-map-grip"))
+      : movableDesk(desk, root);
     const info = document.createElement("output"), tools = menu ?? document.createElement("div");
     desk.append(info);
     if (!menu) {
@@ -243,7 +257,13 @@
       if (sides) {
         handle.style.setProperty("--side-color",options.colors[i]);
         handle.setAttribute("aria-label", handle.title);
-        handle.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="50,0 100,50 50,100 0,50" vector-effect="non-scaling-stroke"/></svg>';
+        handle.dataset.sourceHalf = i % 2 ? "right" : "left";
+        handle.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <polygon class="romb-side-half-left" points="50,0 0,50 50,100"/>
+          <polygon class="romb-side-half-right" points="50,0 100,50 50,100"/>
+          <path class="romb-side-half-axis" d="M50 1v98" vector-effect="non-scaling-stroke"/>
+          <polygon points="50,0 100,50 50,100 0,50" vector-effect="non-scaling-stroke"/>
+        </svg>`;
         name.className = "romb-side-rhomb-number";
         name.setAttribute("aria-hidden", "true");
         name.style.setProperty("--side-color",options.colors[i]);
@@ -403,7 +423,8 @@
       constrainDesk?.();
       const [x,y] = positions[active];
       const scaleLabel = pixelsPerCell < snapshot.cellSize ? " · обзор " + Math.round(100 * pixelsPerCell / snapshot.cellSize) + "%" : "";
-      const line = "⠿  #" + (active+1) + (sides ? " из " : " ") + coordinates[active] + " · X " + x + "  Y " + y + " · " + width + " × " + height + scaleLabel;
+      const position = "X " + x + "  Y " + y + " · " + width + " × " + height + scaleLabel;
+      const line = sides ? position : "⠿  #" + (active+1) + " " + coordinates[active] + " · " + position;
       if (info.textContent !== line) info.textContent = line;
       const zoom = pixelsPerCell / ratio;
       const originX = Math.round(camera[0] * pixelsPerCell), originY = Math.round(camera[1] * pixelsPerCell);
@@ -419,9 +440,11 @@
         if (sides && i < snapshot.count) centers.push({x:left+width*zoom/2, y:top+height*zoom/2});
       }
       if (sides) placeSideLabels(centers, width*zoom/2, height*zoom/2, w, h);
-      const gridSize = sides ? 8 * zoom : 8 * zoom * Math.max(1, Math.ceil(4 / (8 * zoom)));
-      surface.style.setProperty("--romb-free-grid-size", gridSize + "px");
-      surface.style.backgroundPosition = (-originX / ratio % gridSize) + "px " + (-originY / ratio % gridSize) + "px";
+      if (!sides) {
+        const gridSize = 8 * zoom * Math.max(1, Math.ceil(4 / (8 * zoom)));
+        surface.style.setProperty("--romb-free-grid-size", gridSize + "px");
+        surface.style.backgroundPosition = (-originX / ratio % gridSize) + "px " + (-originY / ratio % gridSize) + "px";
+      }
 
       // Paint only the visible part of the shared grid, even with far-apart phases.
       const viewWidth = Math.round(w * ratio), viewHeight = Math.round(h * ratio);
@@ -560,6 +583,23 @@
     }
 
     handles.forEach((handle, index) => {
+      if (sides) {
+        const markHalf = event => {
+          if (event.pointerType === "touch" || drag) return;
+          const rect = handle.getBoundingClientRect();
+          const half = event.clientX < rect.left + rect.width / 2 ? "left" : "right";
+          if (handle.dataset.hoverHalf === half) return;
+          handle.dataset.hoverHalf = half;
+          options.onHover?.(index);
+        };
+        handle.addEventListener("pointerenter", markHalf);
+        handle.addEventListener("pointermove", markHalf);
+        for (const type of ["pointerleave","pointercancel","lostpointercapture"]) handle.addEventListener(type, () => {
+          if (!handle.hasAttribute("data-hover-half")) return;
+          delete handle.dataset.hoverHalf;
+          options.onHover?.(null);
+        });
+      }
 
       choices[index].addEventListener("keydown", event => moveFromKey(event, index));
       handle.addEventListener("keydown", event => moveFromKey(event, index));
@@ -655,6 +695,10 @@
       }
       snapshot = raster = null;
       for (const label of sideLabels) label.hidden = true;
+      if (sides) {
+        for (const handle of handles) delete handle.dataset.hoverHalf;
+        options.onHover?.(null);
+      }
       zoomAnchor = null;
       if (resizeObserver) resizeObserver.disconnect();
       lastWidth = lastHeight = 0;
