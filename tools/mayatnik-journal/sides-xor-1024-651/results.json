@@ -1,0 +1,66 @@
+{
+  "sceneSha256": "81be49f92d9acd39fcd9221bc6618eabd2dc7bb13b5069d0903abb3dd7c49fd0",
+  "engine": "1d4ebd49ec1a32256e3b71fe8ae378d8dbc7a627",
+  "first": 651,
+  "last": 8841,
+  "step": 2,
+  "frameCount": 4096,
+  "fps": 5,
+  "durationSeconds": 819.2,
+  "audio": false,
+  "master": {
+    "width": 2048,
+    "height": 2112,
+    "name": "sides-xor-651-4096-5fps-master.mp4",
+    "bytes": 4711062368,
+    "sha256": "6653ce3c20d93087fc369f6e7132146f6c69efc19900956354cca05043d0b77c"
+  },
+  "video": {
+    "width": 1024,
+    "height": 1056,
+    "name": "sides-xor-651-4096-5fps.mp4",
+    "bytes": 1399849214,
+    "sha256": "b7363512466a30656400a6959d2e4e0ab83ce879cd01214c7057300d35a230b4",
+    "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/sides-xor-651-5fps-2026-12-13/sides-xor-651-4096-5fps.mp4"
+  },
+  "segments": [
+    {
+      "first": 651,
+      "last": 2697,
+      "count": 1024,
+      "name": "part-0.mp4",
+      "bytes": 958068966,
+      "sha256": "d2a8203fcfd7af99ef6dc69a33ee418695068923c4d4ef3180ec0cfa1afa3599",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/sides-xor-651-5fps-2026-12-13/part-0.mp4"
+    },
+    {
+      "first": 2699,
+      "last": 4745,
+      "count": 1024,
+      "name": "part-1.mp4",
+      "bytes": 1229160395,
+      "sha256": "3d43d9db2a189617be062b4c9b94e2bfb0a737a5666f6032960a20c1087494d1",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/sides-xor-651-5fps-2026-12-13/part-1.mp4"
+    },
+    {
+      "first": 4747,
+      "last": 6793,
+      "count": 1024,
+      "name": "part-2.mp4",
+      "bytes": 1251904621,
+      "sha256": "16ecc80506f26602a65ea70b7a9dc8cd58584815d1f34c463766882f384e6d39",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/sides-xor-651-5fps-2026-12-13/part-2.mp4"
+    },
+    {
+      "first": 6795,
+      "last": 8841,
+      "count": 1024,
+      "name": "part-3.mp4",
+      "bytes": 1271907709,
+      "sha256": "a8cf8fabaf5bfe7d09638b5e34803b438e311ff3d6465030623094e5ed501725",
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/sides-xor-651-5fps-2026-12-13/part-3.mp4"
+    }
+  ],
+  "ffmpeg": "ffmpeg version 7.1-essentials_build-www.gyan.dev Copyright (c) 2000-2024 the FFmpeg developers",
+  "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/sides-xor-651-5fps-2026-12-13"
+}
