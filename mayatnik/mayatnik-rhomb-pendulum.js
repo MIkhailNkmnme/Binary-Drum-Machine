@@ -12527,6 +12527,63 @@
     });
   }
 
+  function placeSideToolbar() {
+    const space = sideWorkbench.querySelector(".romb-side-toolbar-space"), header = space.firstElementChild;
+    let pending = false;
+    function position() {
+      pending = false;
+      const box = space.getBoundingClientRect();
+      if (!box.width || box.top > innerHeight || box.bottom < 0) return;
+      const menus = root.querySelector(zen ? ".romb-zen-grid" : ".romb-draft-controls:not([data-romb-draft-flow])");
+      const obstacles = [...(menus?.querySelectorAll("[data-romb-group], .romb-draft-caption") ?? [])].map(el => el.getBoundingClientRect())
+        .filter(r => r.width && r.height && r.bottom > 0 && r.top < innerHeight)
+        .sort((a, b) => a.left - b.left);
+      const start = Math.max(0, box.top), gap = 6;
+      const minWidth = Math.min(box.width, 3 * 76 + 16);
+      let top = start, clearance = 1;
+      // Prefer a lane between the open panels. If even the three layout
+      // buttons cannot fit, try again below the first panel that ends.
+      for (;;) {
+        let cursor = box.left, nextTop = Infinity;
+        let left = box.left, right = box.left;
+        function consider(end) {
+          if (end - cursor > right - left) { left = cursor; right = end; }
+        }
+        for (const r of obstacles) {
+          if (r.bottom + gap <= top || r.top >= top + clearance + gap ||
+              r.right <= box.left || r.left >= box.right) continue;
+          consider(Math.min(box.right, r.left - gap));
+          cursor = Math.max(cursor, r.right + gap);
+          nextTop = Math.min(nextTop, r.bottom + gap);
+        }
+        consider(box.right);
+        if (right - left < minWidth && nextTop !== Infinity) {
+          top = nextTop;
+          clearance = 1;
+          continue;
+        }
+        space.style.paddingLeft = Math.ceil(left - box.left) + "px";
+        space.style.paddingRight = Math.ceil(box.right - right) + "px";
+        // Wrapping can expose another panel below the first line of controls.
+        const height = header.offsetHeight;
+        if (height <= clearance) break;
+        clearance = height;
+      }
+      space.style.paddingTop = Math.ceil(top - start) + "px";
+    }
+    function queue() {
+      if (pending || sideWorkbench.hidden) return;
+      pending = true;
+      requestAnimationFrame(position);
+    }
+    new ResizeObserver(queue).observe(header);
+    byId("romb-controls").addEventListener("romb-tab-layout", queue);
+    root.addEventListener("pointerup", queue);
+    root.addEventListener("keyup", queue);
+    window.addEventListener("scroll", queue, {capture:true, passive:true});
+    window.addEventListener("resize", queue);
+  }
+
   function mountSideWorkbench() {
     const editor = window.MayatnikRhombFreePhases;
     if (!draftTwo || !mainTab || !sideWorkbench || !editor) return;
@@ -12568,6 +12625,7 @@
       legend.append(item);
     });
     legend.append(document.createElement("small"));
+    placeSideToolbar();
   }
 
   function mountSideTileEditor(activate) {
@@ -16380,6 +16438,10 @@
     if (fieldStage.dataset.scrollSide !== side) fieldStage.dataset.scrollSide = side;
   }
 
+  function sideZoomButtonsOnly() {
+    return draftTwo && mainTab && selectedAssembly === "sides" && !fieldWave?.values;
+  }
+
   function bindViewport(element, camera, bounds, fitCamera, {fieldCopy = false} = {}) {
     const mainView = element === canvas || fieldCopy;
     const canEditCrop = () => !fieldCopy && canEditGifCrop(camera);
@@ -16448,6 +16510,11 @@
 
     let wheelDistance = 0;
     function wheelZoom(event) {
+      if (mainView && sideZoomButtonsOnly()) {
+        wheelDistance = 0;
+        if (event.ctrlKey) event.preventDefault();
+        return;
+      }
       if (element === canvas && mobileDraft?.matches) return;
       const rect = element.getBoundingClientRect();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
@@ -16524,6 +16591,7 @@
         }
       }
       if (!["+", "=", "-", "−", "0", "1"].includes(event.key)) return;
+      if (mainView && sideZoomButtonsOnly()) return;
       event.preventDefault();
       if (event.key === "0") fitView();
       else if (event.key === "1") {
@@ -16799,7 +16867,11 @@
     });
   }
   const {zoomTo, zoomBy} = bindViewport(canvas, view, projectedBounds, fit);
+  sideWorkbench?.addEventListener("wheel", event => {
+    if (event.ctrlKey && sideZoomButtonsOnly()) event.preventDefault();
+  }, {passive:false});
   comparison?.addEventListener("keydown", event => {
+    if (sideZoomButtonsOnly()) return;
     if (event.target.closest("input, select, textarea") || !["+", "=", "-", "−", "0", "1"].includes(event.key)) return;
     event.preventDefault();
     if (event.key === "1") exactZoomButton?.click();
