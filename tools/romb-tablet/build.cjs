@@ -50,11 +50,19 @@ function rewriteScriptUrls() {
   }}};
 }
 function transform(js, name) {
-  return babel.transformSync(js, {
+  // Classic scripts share their original globals (e.g. MAYATNIK) across files.
+  // Helpers introduced by Babel must remain private to the script that uses them.
+  let shared;
+  function rememberGlobals() {
+    return {visitor:{Program(program) { shared = Object.keys(program.scope.bindings); }}};
+  }
+  const {code} = babel.transformSync(js, {
     filename:name, sourceType:"script", babelrc:false, configFile:false, compact:true,
     comments:false, presets:[[require.resolve("@babel/preset-env"),{targets:{ios:"10"},modules:false,bugfixes:true}]],
-    plugins:[rewriteScriptUrls]
-  }).code;
+    plugins:[rememberGlobals, rewriteScriptUrls]
+  });
+  const publish = shared.map(key => "self." + key + "=" + key + ";").join("");
+  return "(function(){\n" + code + "\n" + publish + "\n}).call(self);";
 }
 
 fs.mkdirSync(outputDir, {recursive:true});
@@ -92,7 +100,8 @@ for (const relative of relatives) {
 for (const script of scripts) {
   const location = script.sourceCodeLocation;
   const url = attr(script, "src");
-  if (attr(script, "id") === "romb-tablet-entry" || url?.split("?")[0] === muxer) {
+  if (attr(script, "id") === "romb-tablet-entry") continue;
+  if (url?.split("?")[0] === muxer) {
     replace(location.startOffset, location.endOffset, "");
   } else if (url) {
     const src = location.attrs.src;
@@ -102,8 +111,10 @@ for (const script of scripts) {
     replace(location.startTag.endOffset, location.endTag.startOffset, transform(body,input));
   }
 }
-const firstScript = scripts[0].sourceCodeLocation.startOffset;
-replace(firstScript, firstScript, '<link rel="stylesheet" href="' + dialogStyle + '">\n  ' +
+// Select the entry point using native capabilities, before installing polyfills.
+const entry = scripts.find(node => attr(node, "id") === "romb-tablet-entry");
+const afterEntry = entry.sourceCodeLocation.endOffset;
+replace(afterEntry, afterEntry, '\n  <link rel="stylesheet" href="' + dialogStyle + '">\n  ' +
   '<script src="' + runtimeName + '"></script>\n  <script src="romb-tablet-dom.js?v=' + version + '"></script>\n  ');
 for (const [pattern, value] of [
   [/<html lang="ru" class="romb-draft-two">/, '<html lang="ru" class="romb-draft-two romb-tablet-compat">'],

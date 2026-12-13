@@ -6,9 +6,14 @@
     (function () {
       var appleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-      if (appleTouch && /\/romb-2\.html$/.test(location.pathname) &&
-          (!window.PointerEvent || typeof document.createElement("dialog").showModal !== "function" || !Object.hasOwn)) {
+      var android = /Android/i.test(navigator.userAgent);
+      if (!appleTouch && !android) return;
+      var needsCompat = !window.PointerEvent || !window.ResizeObserver || !Object.hasOwn ||
+        typeof document.createElement("dialog").showModal !== "function";
+      if (needsCompat && /\/romb-2\.html$/.test(location.pathname)) {
         location.replace("romb-2-tablet.html" + location.search + location.hash);
+      } else if (android && !needsCompat && /\/romb-2-tablet\.html$/.test(location.pathname)) {
+        location.replace("romb-2.html" + location.search + location.hash);
       }
     }());
   </script>
@@ -76,7 +81,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=6">
   <script defer src="mayatnik-rhomb-builder.js?v=10"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=505"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=506"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
