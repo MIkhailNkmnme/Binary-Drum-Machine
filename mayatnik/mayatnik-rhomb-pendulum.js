@@ -19945,9 +19945,11 @@
     fieldBoard.append(box);
     let current, timer, placementFrame;
 
-    const players = [byId("romb-hub-watermark"), byId("romb-phase-preview-controls"), sideEditorPanel, ...sideMenuGroups].filter(Boolean);
+    const sideCaptionButton = element =>
+      element.closest?.(".romb-side-command-group:not([data-romb-phase-menu]) button.phase-diamond");
+    const players = [byId("romb-hub-watermark"), byId("romb-phase-preview-controls"), sideEditorPanel].filter(Boolean);
     function clearPlayerTitle(element) {
-      if (!element.hasAttribute("title")) return;
+      if (!element.hasAttribute("title") || sideCaptionButton(element)) return;
       if (element.matches("button,input,select") && !element.hasAttribute("aria-label") && element.title)
         element.setAttribute("aria-label", element.title);
       element.removeAttribute("title");
@@ -20018,7 +20020,9 @@
       const obstacles = [...root.querySelectorAll(".zgh-head, .romb-view-mode, .romb-side-menu > :is(summary, button), .hubRgCell.full, #romb-play")]
         .filter(element => element.getClientRects().length && getComputedStyle(element).visibility !== "hidden")
         .map(element => element.getBoundingClientRect());
-      const fitting = [...sides, [centeredX, bottom + 8], [centeredX, top - height - 8]].filter(([x, y]) =>
+      const vertical = [[centeredX, bottom + 8], [centeredX, top - height - 8]];
+      const candidates = sideCaptionButton(current) ? [...vertical,...sides] : [...sides,...vertical];
+      const fitting = candidates.filter(([x, y]) =>
         x >= 4 && y >= 4 && x + width <= innerWidth - 4 && y + height <= innerHeight - 4);
       const position = fitting.find(([x, y]) =>
         obstacles.every(rect => x + width <= rect.left || x >= rect.right || y + height <= rect.top || y >= rect.bottom));
@@ -20028,7 +20032,8 @@
     }
 
     function enter(event, delay) {
-      if (players.some(player => player.contains(event.target))) { leave(); return; }
+      const sideControl = sideCaptionButton(event.target);
+      if (!sideControl && players.some(player => player.contains(event.target))) { leave(); return; }
       const control = event.target.closest?.("[title], [data-hub-tip]");
       if (!control) return;
       if (control === current) {
@@ -20039,7 +20044,7 @@
         current = control;
         takeTitle();
       }
-      timer = setTimeout(place, delay);
+      timer = setTimeout(place, sideControl ? 180 : delay);
     }
 
     function refreshPosition() {
