@@ -110,6 +110,10 @@ function calculate(n,mode,route,triangle,flags) {
 
 function extend(prior,n,mode,route,triangle,flags) {
   if(prior?.period) return prior;
+  if(n===512 && mode==="inward" && route==="ordinary" && !triangle && !flags) {
+    const {start,period}=require("../inward-512-17/cycle.json");
+    return {start,period};
+  }
   if(mode==="recenter" && route==="ordinary")
     return {start:n+1,period:(n+1)*(triangle?n/2:n),formula:true};
   const args=[n,mode,route,triangle,flags];

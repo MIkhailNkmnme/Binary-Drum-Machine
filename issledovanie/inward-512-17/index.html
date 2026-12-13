@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Навстречу · кадр 17 — исследования Зеркалиуса</title>
+<meta name="description" content="Ромбовый Маятник N = 512. Построение по шагам, 5 460 фаз кадра 17 в PNG и таблица полного цикла в 262 144 кадра.">
+<link rel="stylesheet" href="../../_js/grozd.css">
+<link rel="stylesheet" href="study.css">
+<script defer src="field.js"></script>
+<script defer src="frames.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<main>
+<nav><a href="../Zerkalius-issledovanie.html">◇ Зеркалиус / Исследования</a><a href="#phases">Фазы</a><a href="#data">Скачать</a><a href="#cycle">Цикл</a><a href="#table">Таблица</a></nav>
+<header>
+<div><div class="tag">Ромбовый Маятник　/　N = 512　/　XOR</div>
+<h1>Навстречу <span>· кадр 17</span></h1></div>
+<a id="open" href="../../mayatnik/romb-2.html" hidden>Открыть кадр 17 в Маятнике ↗</a>
+</header>
+<p class="lead">Два ромба сходятся на общем поле. Сборка «СтороныЧерёд» отражает их половины, а сетка 1/2 разделяет рисунок на четыре фазы. Полный рисунок повторяется каждые <a href="#cycle">262 144 кадра</a> после входа в цикл.</p>
+<noscript>Для просмотра шагов включите JavaScript. Архивы и границы цикла доступны ниже.</noscript>
+<section id="steps">
+<div class="bar">
+<strong>Кадр</strong>
+<label class="gz-hx"><input type="number" min="0" max="257" id="frame" value="17" title="Кадр от 0 до 257" aria-label="Кадр от 0 до 257"></label>
+<div class="keys" id="stepsList"></div>
+<span class="legend"><i></i> 0　<i></i> 1　<i></i> пусто</span>
+</div>
+<div class="triptych">
+<figure><figcaption><b>01</b> Поле <small>1 023 × 511</small></figcaption>
+<div class="screen"><canvas id="field" aria-label="Накопленное поле XOR"></canvas><div id="axes"></div></div>
+<output id="centers"></output>
+<p>На первом шаге центры B и A стоят в столбцах 255 и 767. С каждым шагом они сдвигаются на клетку навстречу друг другу.</p></figure>
+<figure><figcaption><b>02</b> СтороныЧерёд <small>1 046 × 1 046</small></figcaption>
+<div class="screen"><canvas id="assembly" aria-label="Сборка из четырёх отражённых половин"></canvas><span class="blank" hidden>Пустой кадр</span></div>
+<output id="total"></output>
+<p>Сверху показаны половины A, снизу — B. Каждая половина дополнена своим отражением. Между ромбами 24 клетки.</p></figure>
+<figure><figcaption><b>03</b> <span id="phaseTitle">Фаза 1</span> <small id="size"></small></figcaption>
+<div class="screen"><canvas id="phase" aria-label="Фаза, выбранная из сборки"></canvas><span class="blank" hidden>Пустая фаза</span></div>
+<output id="count"></output>
+<p id="sample"></p><a id="png" download>Скачать эту фазу в PNG ↓</a></figure>
+</div>
+<details><summary>Как считается каждая клетка</summary>
+<p>Нумерация координат начинается с нуля. На кадре 0 поле пустое. Вершина каждой ветви получает 1. На строке <code>y</code> радиус ромба равен <code>min(y, 510 − y)</code>. От левого края до правого берём клетки через одну.</p>
+<p><code>Новый бит = старый бит ⊕ верхний левый ⊕ верхний правый</code>. XOR даёт 1 при нечётном числе единиц. Соседи берутся из уже обновлённой строки своей ветви. Пустое место при счёте даёт 0. Обе ветви начинают с одного поля, в пересечении их изменения складываются по XOR. При совпадении центров проход один.</p>
+<p>На чётных кадрах «СтороныЧерёд» пропускает вывод. Само поле продолжает меняться. Сравните кадры 16, 17 и 18. Выбор другой фазы оставляет время на месте.</p>
+</details>
+</section>
+<section id="phases">
+<h2>Фазы одного кадра</h2>
+<div class="bar"><div id="scales" class="keys"></div>
+<strong>Фаза</strong><label class="gz-hx"><input id="number" type="number" min="1" max="4" value="1" aria-label="Номер фазы"></label>
+<span id="pager" class="keys"></span></div>
+<p id="path"></p>
+<div id="grid"></div>
+<p>При шаге 2 фаза 1 берёт чётные столбцы и чётные строки, фаза 2 — нечётные столбцы и чётные строки. Фазы 3 и 4 берут те же столбцы в нечётных строках. Соедините четыре выборки по их смещениям, и получится вся сборка.</p>
+<p>На каждом следующем уровне каждая фаза снова делится на четыре. Номер в сетке идёт по строкам. Путь показывает последовательность выборов от первого уровня к последнему.</p>
+</section>
+<section id="data">
+<h2>Скачать кадр 17</h2>
+<p>Архивы относятся к исходной сцене независимо от выбранного выше кадра. У каждого масштаба есть CSV с номером, порядком, путём, смещением и числом нулей и единиц каждой фазы.</p>
+<div class="downloads">
+<a href="phases-4.zip" download><strong>4 PNG ↓</strong>Сетка 1/2 · 29 КБ</a>
+<a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/inward-512-17-2026-12-14/phases-256.zip"><strong>256 PNG ↓</strong>Сетка 1/16 · 204 КБ</a>
+<a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/inward-512-17-2026-12-14/phases-5460.zip"><strong>5 460 PNG ↓</strong>Все шесть масштабов · 2,18 МБ</a>
+</div>
+<p>Полный архив включает 4 + 16 + 64 + 256 + 1 024 + 4 096 фаз, исходное поле, сборку и настройки. Для каждого масштаба из PNG собран обратно весь рисунок и проверено совпадение каждой клетки.</p>
+</section>
+<section id="cycle">
+<h2>Когда рисунок возвращается</h2>
+<p>Центры встречаются в столбце 511 на кадре 257. Через 1 024 шага повторяется движение. Для возврата всех битов поля нужно 256 таких кругов.</p>
+<div class="scroll"><table><thead><tr><th>Что сравниваем</th><th>Начало</th><th>Последний кадр</th><th>Период</th><th>Повтор начала</th></tr></thead>
+<tbody><tr><th>Поле и ход</th><td>257</td><td>262 400</td><td>262 144</td><td>262 401</td></tr>
+<tr><th>СтороныЧерёд</th><td>256</td><td>262 399</td><td>262 144</td><td>262 400</td></tr></tbody></table></div>
+<p>Кадры 256 и 262 400 оба пусты в сборке. Дальше совпадают все кадры. Шагом раньше во второй фазе ещё есть разница — 100 130 единиц на кадре 255 и 100 134 на кадре 262 399.</p>
+<details><summary>Почему период минимальный</summary>
+<p>На кадре 257 впервые заполнены две последние клетки. После этого маска занятых клеток постоянна. При каждом возврате хода сравниваем все биты с кадром 257. Первое полное совпадение приходится на 262 401.</p>
+<p>Период 262 144 равен 2¹⁸. Любой меньший период цикла делил бы и половину этого числа. Но при сдвиге на 131 072 у кадра 257 изменяются 38 766 клеток поля и 28 232 клетки сборки. В сборке клетка (192, 323) меняется с 1 на 0.</p></details>
+<a href="../romb-motion-cycles/?mode=inward&amp;shape=rhomb&amp;route=ordinary&amp;flags=0&amp;n=512">Сравнить с другими ходами Маятника ↗</a>
+</section>
+<section id="table">
+<h2>Таблица кадров</h2>
+<p><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/inward-512-17-2026-12-14/frames.zip">Скачать полную таблицу CSV · ZIP · 3,27 МБ ↓</a>　262 402 строки от кадра 0 до первого возврата поля включительно.</p>
+<p>Здесь показаны кадры 0–64 из настроек сцены. Выберите номер кадра, чтобы увидеть построение. В последних пяти столбцах указано количество единиц. Ф1–Ф4 относятся к сетке 1/2.</p>
+<div class="scroll short"><table><thead><tr><th>Кадр</th><th>Центр A</th><th>Центр B</th><th>Поле</th><th>Ф1</th><th>Ф2</th><th>Ф3</th><th>Ф4</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+<footer>14.12.2026　/　<a href="scene.json" download>Сцена</a><a href="cycle.json">Результаты</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/tree/main/issledovanie/inward-512-17">Исходники расчёта ↗</a></footer>
+</main></body></html>

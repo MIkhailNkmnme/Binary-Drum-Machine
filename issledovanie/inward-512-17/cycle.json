@@ -1,0 +1,32 @@
+{
+  "start": 257,
+  "routePeriod": 1024,
+  "reference": [
+    1,
+    2,
+    3,
+    17,
+    64,
+    256,
+    257,
+    258,
+    513,
+    514,
+    1025,
+    1281
+  ],
+  "field17": "341fdb96e616b9d167d15044942f163205f49cbf96300a3e5a949fac9fe0d993",
+  "state257": "6aa462aeb1e8f2a93d32f33be65ed250246f87cb16d58f155dfbdd852f050af4",
+  "lastNew": 2,
+  "halfFieldDiff": 38766,
+  "halfAssemblyDiff": 28232,
+  "period": 262144,
+  "repeat": 262401,
+  "returned": "6aa462aeb1e8f2a93d32f33be65ed250246f87cb16d58f155dfbdd852f050af4",
+  "halfway": [
+    192,
+    323,
+    1,
+    0
+  ]
+}
