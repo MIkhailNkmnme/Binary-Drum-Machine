@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.029. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.030. */
 (() => {
   "use strict";
 
@@ -85,6 +85,33 @@
       }
     }
     return best;
+  }
+
+  function sideVertexSegments(positions, shape) {
+    const axes = [new Map(), new Map()];
+    for (const [index, position] of positions.entries()) {
+      for (const [x, y] of shape) {
+        const point = [position[0] + x, position[1] + y];
+        for (const [axis, lines] of axes.entries()) {
+          const coordinate = point[axis], along = point[1-axis];
+          if (!lines.has(coordinate)) lines.set(coordinate, new Map());
+          const vertices = lines.get(coordinate);
+          if (!vertices.has(along)) vertices.set(along, {point, index});
+          else if (vertices.get(along).index !== index) vertices.get(along).index = -1;
+        }
+      }
+    }
+    const segments = [];
+    for (const lines of axes) for (const vertices of lines.values()) {
+      const ordered = [...vertices].sort(([a], [b]) => a - b);
+      // Join consecutive vertices so collinear guides never overdraw each other.
+      for (let i = 1; i < ordered.length; i++) {
+        const first = ordered[i-1][1], second = ordered[i][1];
+        if (first.index !== second.index || first.index === -1)
+          segments.push([first.point, second.point]);
+      }
+    }
+    return segments;
   }
 
   function sideSnapMatch(shape, position, targets) {
@@ -519,7 +546,7 @@
     const coordinates = options.labels ?? ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
     const sides = !!options.labels;
     let sourceHandle, sourcePosition, sourceDrag, axes, routes, routeBounds, routeArrow, diagramOrder;
-    let schemeButton, measureGuide, measureText, seam, seamPoints, snapLines, vectorLine;
+    let schemeButton, measureGuide, vertexGuides, measureText, seam, seamPoints, snapLines, vectorLine;
     const edgePoints=[];
     let endGrip, stepGrip, vectorLabel, motionDrag;
     let schematic = false, previewIndex = null, followMotionFrame;
@@ -564,6 +591,7 @@
       axes.setAttribute("aria-hidden", "true");
       surface.append(axes);
       measureGuide=overlay("measure-guide");
+      vertexGuides=overlay("vertex-guides");
       routeBounds=overlay("motion-bounds");
       routeArrow = document.createElementNS(svg, "path");
       routes.append(routeArrow);
@@ -1087,7 +1115,7 @@
     function placeSide(raw,index,free,vectorOrigin=null) {
       const {width,height,count,shape,ratio}=snapshot;
       const center=[width/2,height/2], tolerance=Math.min(9*ratio/pixelsPerCell,Math.max(1,width/6));
-      const result={point:raw.map(Math.round),lines:[],match:null,mark:null};
+      const result={point:raw.map(Math.round),lines:[],vertexLinks:[],match:null,mark:null};
       if (!magnet || free) return result;
       const targets=[], triangleTargets=[], axes=[null,null];
       const gesture = drag ?? motionDrag;
@@ -1098,6 +1126,22 @@
             const d=p[k]-offset-raw[k];
             if (Math.abs(d)>tolerance || (axes[k] && Math.abs(d)>=Math.abs(axes[k].d))) continue;
             axes[k]={d,id,line:p[k]+center[k],offset};
+          }
+        }
+      }
+      function alignVertices(position, targetIndex) {
+        for (const source of shape) for (const [x, y] of shape) {
+          const target = [position[0] + x, position[1] + y];
+          for (let axis = 0; axis < 2; axis++) {
+            const aligned = target[axis] - source[axis];
+            // A translation must land on the bit lattice and join the actual vertices.
+            if (!Number.isInteger(aligned)) continue;
+            const d = aligned - raw[axis], distance = Math.abs(d);
+            const current = axes[axis], currentDistance = current ? Math.abs(current.d) : Infinity;
+            const along = Math.abs(target[1-axis] - source[1-axis] - raw[1-axis]);
+            if (distance > tolerance || distance > currentDistance ||
+                (distance === currentDistance && along >= (current?.vertexLink?.along ?? Infinity))) continue;
+            axes[axis] = {d, id:targetIndex, vertexLink:{axis, source, target, along}};
           }
         }
       }
@@ -1125,6 +1169,7 @@
         targets.push({...geometry(shape,p),index:i});
         if (snapshot.triangleField && gesture) triangleTargets.push(triangleTarget(i,p));
         align(p,i,true);
+        alignVertices(p,i);
         attract(p,i,marks);
         // Nearest lattice point on the outside of the other diamond.
         const dx=raw[0]-p[0],dy=raw[1]-p[1];
@@ -1177,8 +1222,13 @@
       for (let k=0;k<2;k++) {
         const axis=axes[k];
         if (!axis || result.point[k]!==axisPoint[k]) continue;
-        result.lines.push({p:k ? [0,axis.line] : [axis.line,0],u:k ? [1,0] : [0,1]});
-        result.match??={index:axis.id,label:k ? "горизонталь" : "вертикаль"};
+        if (axis.vertexLink) {
+          result.vertexLinks.push(axis.vertexLink);
+          result.match??={index:axis.id,label:k ? "вершины по горизонтали" : "вершины по вертикали"};
+        } else {
+          result.lines.push({p:k ? [0,axis.line] : [axis.line,0],u:k ? [1,0] : [0,1]});
+          result.match??={index:axis.id,label:k ? "горизонталь" : "вертикаль"};
+        }
       }
       result.match??=sideSnapMatch(shape,result.point,targets);
       return result;
@@ -1366,26 +1416,27 @@
     }
 
     function paintSideMeasurements(points, zoom, originX, originY) {
-      const {count,width,height,ratio} = snapshot;
+      const {count,width,height,shape,ratio} = snapshot;
       measureText.hidden = !schematic || active >= count;
       if (measureText.hidden) {
-        if (measureGuide.hasAttribute("d")) measureGuide.removeAttribute("d");
+        measureGuide.removeAttribute("d");
+        vertexGuides.removeAttribute("d");
         return;
       }
+      const project = ([x,y]) => [x*zoom - originX/ratio, y*zoom - originY/ratio].join(" ");
+      const guides = sideVertexSegments(points.slice(0,count),shape)
+        .map(([from,to]) => "M" + project(from) + "L" + project(to)).join("");
+      if (vertexGuides.getAttribute("d") !== guides) vertexGuides.setAttribute("d", guides);
       const [baseX,baseY] = points[active];
       const center = ([x,y]) => [(x + width/2)*zoom - originX/ratio, (y + height/2)*zoom - originY/ratio];
       const [x,y] = center(points[active]), hx = width*zoom/2, hy = height*zoom/2;
-      let path = "M" + (x-hx) + " " + y + "H" + (x+hx) + "M" + x + " " + (y-hy) + "V" + (y+hy);
+      const path = "M" + (x-hx) + " " + y + "H" + (x+hx) + "M" + x + " " + (y-hy) + "V" + (y+hy);
       const lines = ["Ромб " + (active+1) + " · " + width + " × " + height + " кл."];
       const signed = value => (value > 0 ? "+" + value : String(value)).padStart(8);
       for (let i = 0; i < count; i++) {
         if (i === active) continue;
         const [otherX,otherY] = points[i];
         lines.push((active+1) + "→" + (i+1) + "  ΔX" + signed(otherX-baseX) + "  ΔY" + signed(otherY-baseY));
-        if (previewIndex == null || previewIndex === active || previewIndex === i) {
-          const [px,py] = center(points[i]);
-          path += "M" + x + " " + y + "H" + px + "V" + py;
-        }
       }
       const text = lines.join("\n");
       if (measureText.textContent !== text) measureText.textContent = text;
@@ -1411,11 +1462,18 @@
         const [x,y]=project(guide.mark);
         lines+="M"+x+" "+(y-7)+"l7 7 -7 7 -7 -7Z";
       }
-      path(snapLines,lines);
       const layout=points.slice(0,count);
       const shapes=sides ? null : phaseShapes();
       if (!sides) path(axes,magnet ? "M0 "+h/2+"H"+w+"M"+w/2+" 0V"+h : "");
       if (motionDrag?.preview && active<count) layout[active]=motionDrag.preview.point;
+      for (const {axis,source,target} of guide?.vertexLinks ?? []) {
+        const origin = layout[drag?.index ?? active];
+        if (!origin) continue;
+        const from = [origin[0] + source[0], origin[1] + source[1]];
+        if (from[axis] === target[axis] && from[1-axis] !== target[1-axis])
+          lines += "M" + project(from).join(" ") + "L" + project(target).join(" ");
+      }
+      path(snapLines,lines);
       const circle=(x,y,r)=>"M"+(x-r)+" "+y+"a"+r+" "+r+" 0 1 0 "+2*r+" 0a"+r+" "+r+" 0 1 0 "+(-2*r)+" 0Z";
       for (const [i,dots] of edgePoints.entries()) {
         let marks="";
