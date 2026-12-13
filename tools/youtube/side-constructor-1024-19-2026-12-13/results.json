@@ -1,0 +1,215 @@
+{
+  "revision": "1d4ebd49ec1a32256e3b71fe8ae378d8dbc7a627",
+  "firstFrame": 19,
+  "lastFrame": 8209,
+  "frameCount": 4096,
+  "stride": 2,
+  "fps": 5,
+  "durationSeconds": 819.2,
+  "audio": false,
+  "width": 1024,
+  "height": 1418,
+  "crop": {
+    "left": -1729,
+    "top": -123,
+    "right": -706,
+    "bottom": 1294
+  },
+  "preview": {
+    "factor": 12,
+    "dx": 6,
+    "dy": 6,
+    "sampleW": 85,
+    "sampleH": 118
+  },
+  "sceneSha256": "0b13ff990572ba4417a59f043f5da69972d67d2592079304c30c774468b37703",
+  "segments": [
+    {
+      "first": 19,
+      "last": 2065,
+      "master": {
+        "name": "side-constructor-4096-5fps.mov",
+        "width": 1024,
+        "height": 1418,
+        "codec": "png",
+        "frames": 1024,
+        "fps": 5,
+        "durationSeconds": 204.8,
+        "bytes": 183964554,
+        "sha256": "a6c5dfe02bd46eeb5649deda1bb4f16b629744e4c11cf0afc31936cfaa754148"
+      },
+      "mp4": {
+        "name": "side-constructor-4096-5fps.mp4",
+        "width": 1024,
+        "height": 1418,
+        "codec": "h264",
+        "frames": 1024,
+        "fps": 5,
+        "durationSeconds": 204.8,
+        "bytes": 286008571,
+        "sha256": "ea9879bdcec37065722b1dfbfefc1ad97e7c99c3c48891225b49c8ea6ea35753"
+      },
+      "representative": [
+        {
+          "frame": 19,
+          "rgbaSha256": "5818b08f40dbcc498cfb865b6dee01a752166f6a6321f2381185f8c0db17cfbb"
+        },
+        {
+          "frame": 529,
+          "rgbaSha256": "917f6a840caa677248dfd55de5c83997f9a4ffd108658b31656978f7941f2a83"
+        },
+        {
+          "frame": 2065,
+          "rgbaSha256": "fcfd43f6b784ad7e8097ad06c597be84aac60949aaa11fd2da7c4056397832dd"
+        }
+      ]
+    },
+    {
+      "first": 2067,
+      "last": 4113,
+      "master": {
+        "name": "side-constructor-4096-5fps.mov",
+        "width": 1024,
+        "height": 1418,
+        "codec": "png",
+        "frames": 1024,
+        "fps": 5,
+        "durationSeconds": 204.8,
+        "bytes": 324263049,
+        "sha256": "afa654b0e111f654e900795579ae871c8c8e5a5c98f35f1b0802a51719808437"
+      },
+      "mp4": {
+        "name": "side-constructor-4096-5fps.mp4",
+        "width": 1024,
+        "height": 1418,
+        "codec": "h264",
+        "frames": 1024,
+        "fps": 5,
+        "durationSeconds": 204.8,
+        "bytes": 568034735,
+        "sha256": "e64f7e8cbffa842248d7d5ed4bdbc1432af05fe9160cd417c6c06005bd293c56"
+      },
+      "representative": [
+        {
+          "frame": 4113,
+          "rgbaSha256": "906b88108e1a58adf04b61545d4d579e1c04afe52d9eb8d768d72be9ba24aeed"
+        }
+      ]
+    },
+    {
+      "first": 4115,
+      "last": 6161,
+      "master": {
+        "name": "side-constructor-4096-5fps.mov",
+        "width": 1024,
+        "height": 1418,
+        "codec": "png",
+        "frames": 1024,
+        "fps": 5,
+        "durationSeconds": 204.8,
+        "bytes": 337908529,
+        "sha256": "76d2aa42c36f62eff810ff4e106d514ecccf06cb6868d351d07d5a6598f9e808"
+      },
+      "mp4": {
+        "name": "side-constructor-4096-5fps.mp4",
+        "width": 1024,
+        "height": 1418,
+        "codec": "h264",
+        "frames": 1024,
+        "fps": 5,
+        "durationSeconds": 204.8,
+        "bytes": 596711542,
+        "sha256": "67104eeb29b69ca7b29083d11ea492131cd36eb2f742e38374e1861b3a4a2296"
+      },
+      "representative": []
+    },
+    {
+      "first": 6163,
+      "last": 8209,
+      "master": {
+        "name": "side-constructor-4096-5fps.mov",
+        "width": 1024,
+        "height": 1418,
+        "codec": "png",
+        "frames": 1024,
+        "fps": 5,
+        "durationSeconds": 204.8,
+        "bytes": 347479322,
+        "sha256": "75a569a24443d8f4baf223f3df6889e90c6f628d3af2b9f0066b8146a58eadfb"
+      },
+      "mp4": {
+        "name": "side-constructor-4096-5fps.mp4",
+        "width": 1024,
+        "height": 1418,
+        "codec": "h264",
+        "frames": 1024,
+        "fps": 5,
+        "durationSeconds": 204.8,
+        "bytes": 615342166,
+        "sha256": "d9cc5bd29032c335fa8f19a09145c34ce95898ed73c86006342284399e8d7742"
+      },
+      "representative": [
+        {
+          "frame": 8209,
+          "rgbaSha256": "7e55eb13ab0e34149b08711675ca26e1ad2976e0405fe5fd786694985411cde9"
+        }
+      ]
+    }
+  ],
+  "outputs": {
+    "mov": {
+      "name": "side-constructor-4096-5fps.mov",
+      "width": 1024,
+      "height": 1418,
+      "codec": "png",
+      "frames": 4096,
+      "fps": 5,
+      "durationSeconds": 819.2,
+      "bytes": 1193613275,
+      "sha256": "8c326f3b96e46b0df364a4056e4f01361e456010aaf1bdc90622307425797b1b"
+    },
+    "mp4": {
+      "name": "side-constructor-4096-5fps.mp4",
+      "width": 1024,
+      "height": 1418,
+      "codec": "h264",
+      "frames": 4096,
+      "fps": 5,
+      "durationSeconds": 819.2,
+      "bytes": 2066095259,
+      "sha256": "0a77e5a67430cf84d94cc99f89bd0cbb1a7a0326cfe7700879502a4cd2ab85b8"
+    }
+  },
+  "rgbaEquivalence": [
+    {
+      "frame": 19,
+      "stockMs": 4982,
+      "fastMs": 2135,
+      "sha256": "5818b08f40dbcc498cfb865b6dee01a752166f6a6321f2381185f8c0db17cfbb"
+    },
+    {
+      "frame": 83,
+      "stockMs": 3649,
+      "fastMs": 2294,
+      "sha256": "445cb5364f3ead998be60e2debfd3092875b264acceac792912a28d1ed10841b"
+    },
+    {
+      "frame": 255,
+      "stockMs": 6091,
+      "fastMs": 2686,
+      "sha256": "24bc973f5ccb39a9358b9d2aacfc43d24563f527f4e6cfa2c81f364c941550c2"
+    },
+    {
+      "frame": 651,
+      "stockMs": 16235,
+      "fastMs": 9728,
+      "sha256": "6540db40185792978c6bab18bc508a419d7f058990dd0648e871b1759201d7fc"
+    },
+    {
+      "frame": 1093,
+      "stockMs": 12104,
+      "fastMs": 9774,
+      "sha256": "4e01de4a937f5e7b648012aac8ef31f998150a081f9ea7d9c2d6d5bec78ea0ef"
+    }
+  ]
+}
