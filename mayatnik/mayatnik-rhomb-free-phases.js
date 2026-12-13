@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.030. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.031. */
 (() => {
   "use strict";
 
@@ -112,6 +112,45 @@
       }
     }
     return segments;
+  }
+
+  function sideEdges(shape) {
+    return shape.map((point,index) => {
+      const next = shape[(index+1)%shape.length];
+      const [from,to] = point[0] < next[0] ? [point,next] : [next,point];
+      // Double the half-cell outline coordinates before reducing the lattice step.
+      const dx = 2*(to[0]-from[0]), dy = 2*(to[1]-from[1]);
+      let divisor = dx, remainder = Math.abs(dy);
+      while (remainder) [divisor,remainder] = [remainder,divisor%remainder];
+      const step = [dx/divisor,dy/divisor];
+      const offset = step[1]*from[0]-step[0]*from[1];
+      return {from,to,step,offset};
+    });
+  }
+
+  function sideEdgeAxis(edge, [x,y]) {
+    return edge.offset + edge.step[1]*x - edge.step[0]*y;
+  }
+
+  function sideEdgeEndpoints(edge, [x,y]) {
+    return [[edge.from[0]+x,edge.from[1]+y],[edge.to[0]+x,edge.to[1]+y]];
+  }
+
+  function sideEdgeSegments(positions, edges) {
+    const axes = new Map();
+    for (const [index,position] of positions.entries()) for (const edge of edges) {
+      const key = edge.step.join(",") + ":" + sideEdgeAxis(edge,position);
+      const [from,to] = sideEdgeEndpoints(edge,position);
+      const line = axes.get(key);
+      if (!line) {
+        axes.set(key,{index,from,to,shared:false});
+        continue;
+      }
+      line.shared ||= line.index !== index;
+      if (from[0] < line.from[0]) line.from = from;
+      if (to[0] > line.to[0]) line.to = to;
+    }
+    return [...axes.values()].filter(line => line.shared).map(({from,to}) => [from,to]);
   }
 
   function sideSnapMatch(shape, position, targets) {
@@ -970,6 +1009,7 @@
         state.preview=placeSide(target,active,e.altKey,base);
         const delta=state.preview.point.map((v,k)=>between(v-base[k],Math.max(-motionLimit,-motionLimit-base[k]),
           Math.min(motionLimit,motionLimit-base[k])));
+        state.preview.point=delta.map((distance,k)=>base[k]+distance);
         state.value={...initial,x:delta[0],y:delta[1]};
       }
       schedule();
@@ -1118,7 +1158,8 @@
       const result={point:raw.map(Math.round),lines:[],vertexLinks:[],match:null,mark:null};
       if (!magnet || free) return result;
       const targets=[], triangleTargets=[], axes=[null,null];
-      const gesture = drag ?? motionDrag;
+      const gesture = drag ?? motionDrag, edges = snapshot.sideEdges ??= sideEdges(shape);
+      let contact,slant,landmark,edgeSnap;
       function align(p,id,tips) {
         for (let k=0;k<2;k++) {
           const span=k ? height : width;
@@ -1145,11 +1186,37 @@
           }
         }
       }
-      if (vectorOrigin) align(vectorOrigin,index,false);
+      function alignEdges(position, targetIndex) {
+        for (const moving of edges) for (const fixed of edges) {
+          const [dx,dy] = fixed.step;
+          if (moving.step[1] !== dy) continue;
+          // Parallel edges of identical rhombs share an integer X shift.
+          const start = [position[0]+(fixed.offset-moving.offset)/dy,position[1]];
+          if (!Number.isInteger(start[0])) continue;
+          const along = Math.round(((raw[0]-start[0])*dx+(raw[1]-start[1])*dy)/(dx*dx+dy*dy));
+          const point = [start[0]+along*dx,start[1]+along*dy];
+          const distance = Math.hypot(point[0]-raw[0],point[1]-raw[1]);
+          if (distance > tolerance || distance >= (edgeSnap?.distance ?? Infinity)) continue;
+          edgeSnap = {point,distance,index:targetIndex,moving,fixed,position};
+        }
+      }
+      function alignMotion(origin, dx, dy, label) {
+        const length = Math.hypot(dx,dy), ux = dx/length, uy = dy/length;
+        const normal = (raw[0]-origin[0])*uy-(raw[1]-origin[1])*ux;
+        const d = Math.abs(normal);
+        if (d <= tolerance && d < (slant?.d ?? Infinity)) {
+          const point = [Math.round(raw[0]-normal*uy),Math.round(raw[1]+normal*ux)];
+          slant = {d,point,origin,u:[ux,uy],label};
+        }
+      }
+      if (vectorOrigin) {
+        align(vectorOrigin,index,false);
+        for (const {step:[dx,dy]} of edges.slice(0,2))
+          alignMotion(vectorOrigin,dx,dy,"ход вдоль грани");
+      }
       const fieldCenter=sideAxisCenter();
       align(fieldCenter.map((v,k)=>v-center[k]),-1,true);
       const tips=[[0,0],[0,-Math.floor(height/2)],[Math.floor(width/2),0],[0,Math.floor(height/2)],[-Math.floor(width/2),0]];
-      let contact,slant,landmark;
       function attract(p,id,marks) {
         for (const [j,mark] of marks.entries()) for (const offset of tips) {
           const point=p.map((v,k)=>v+mark[k]-offset[k]);
@@ -1170,6 +1237,7 @@
         if (snapshot.triangleField && gesture) triangleTargets.push(triangleTarget(i,p));
         align(p,i,true);
         alignVertices(p,i);
+        alignEdges(p,i);
         attract(p,i,marks);
         // Nearest lattice point on the outside of the other diamond.
         const dx=raw[0]-p[0],dy=raw[1]-p[1];
@@ -1182,17 +1250,19 @@
       targets.push({axes:fieldCenter,index:-1,edges:[],anchors:[]});
       const motion=motions[index];
       if (!vectorOrigin && sideMotionRuns(motion) && motion.x && motion.y) {
-        const length=Math.hypot(motion.x,motion.y), base=positions[index];
-        for (const [ux,uy] of [[motion.x/length,motion.y/length],[-motion.y/length,motion.x/length]]) {
-          const d=(raw[0]-base[0])*uy-(raw[1]-base[1])*ux;
-          if (Math.abs(d)<=tolerance && (!slant || Math.abs(d)<slant.d))
-            slant={d:Math.abs(d),point:[Math.round(raw[0]-d*uy),Math.round(raw[1]+d*ux)],ux,uy};
-        }
+        const base = positions[index];
+        alignMotion(base,motion.x,motion.y,"ось хода");
+        alignMotion(base,-motion.y,motion.x,"ось хода");
       }
       const axisPoint=raw.map((v,k)=>Math.round(v+(axes[k]?.d??0)));
       const bitTips = sideBitTips(width,height);
       const triangle = triangleSnap(bitTips, raw, triangleTargets, tolerance);
-      if (triangle && triangle.distance <= Math.min(contact?.d ?? Infinity, landmark?.d ?? Infinity)) {
+      if (edgeSnap && edgeSnap.distance < Math.min(contact?.d ?? Infinity, landmark?.d ?? Infinity,
+          triangle?.distance ?? Infinity, slant?.d ?? Infinity) &&
+          axes.every(axis=>!axis || edgeSnap.distance < Math.abs(axis.d))) {
+        result.point = edgeSnap.point;
+        result.match = {index:edgeSnap.index,label:"общая линия граней"};
+      } else if (triangle && triangle.distance <= Math.min(contact?.d ?? Infinity, landmark?.d ?? Infinity)) {
         result.point = triangle.point;
         result.mark = triangle.mark;
         result.match = {index:triangle.index,label:"вершина перевёрнутого треугольника"};
@@ -1215,8 +1285,8 @@
         result.match={index:contact.index,label:"стык"};
       } else if (slant && axes.every(a=>!a || slant.d<Math.abs(a.d))) {
         result.point=slant.point;
-        result.lines.push({p:result.point.map((v,k)=>v+center[k]),u:[slant.ux,slant.uy]});
-        result.match={index,label:"ось хода"};
+        result.lines.push({p:slant.origin.map((v,k)=>v+center[k]),u:slant.u});
+        result.match={index,label:slant.label};
       } else if (axes.some(Boolean)) result.point=axisPoint;
       else result.point=snap(shape,raw,targets,tolerance,true);
       for (let k=0;k<2;k++) {
@@ -1230,6 +1300,8 @@
           result.match??={index:axis.id,label:k ? "горизонталь" : "вертикаль"};
         }
       }
+      if (edgeSnap && sideEdgeAxis(edgeSnap.moving,result.point) === sideEdgeAxis(edgeSnap.fixed,edgeSnap.position))
+        result.edgeLink = edgeSnap;
       result.match??=sideSnapMatch(shape,result.point,targets);
       return result;
     }
@@ -1424,8 +1496,10 @@
         return;
       }
       const project = ([x,y]) => [x*zoom - originX/ratio, y*zoom - originY/ratio].join(" ");
-      const guides = sideVertexSegments(points.slice(0,count),shape)
-        .map(([from,to]) => "M" + project(from) + "L" + project(to)).join("");
+      const positions = points.slice(0,count);
+      const edges = snapshot.sideEdges ??= sideEdges(shape);
+      const segments = [...sideVertexSegments(positions,shape),...sideEdgeSegments(positions,edges)];
+      const guides = segments.map(([from,to]) => "M" + project(from) + "L" + project(to)).join("");
       if (vertexGuides.getAttribute("d") !== guides) vertexGuides.setAttribute("d", guides);
       const [baseX,baseY] = points[active];
       const center = ([x,y]) => [(x + width/2)*zoom - originX/ratio, (y + height/2)*zoom - originY/ratio];
@@ -1472,6 +1546,14 @@
         const from = [origin[0] + source[0], origin[1] + source[1]];
         if (from[axis] === target[axis] && from[1-axis] !== target[1-axis])
           lines += "M" + project(from).join(" ") + "L" + project(target).join(" ");
+      }
+      if (guide?.edgeLink) {
+        const {moving,fixed,position} = guide.edgeLink;
+        const origin = layout[drag?.index ?? active];
+        if (origin && sideEdgeAxis(moving,origin) === sideEdgeAxis(fixed,position)) {
+          const [a,b] = sideEdgeEndpoints(moving,origin), [c,d] = sideEdgeEndpoints(fixed,position);
+          lines += "M" + project(a[0]<c[0] ? a : c).join(" ") + "L" + project(b[0]>d[0] ? b : d).join(" ");
+        }
       }
       path(snapLines,lines);
       const circle=(x,y,r)=>"M"+(x-r)+" "+y+"a"+r+" "+r+" 0 1 0 "+2*r+" 0a"+r+" "+r+" 0 1 0 "+(-2*r)+" 0Z";
