@@ -83,7 +83,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
   <script defer src="mayatnik-rhomb-builder.js?v=17"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=552"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=553"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -796,6 +796,8 @@
     .romb-route-options:is(:popover-open, [data-popup-visible]) { display: grid; }
     .romb-wave-unfold-grid { display:grid; grid-template-columns:repeat(2,minmax(0,var(--gz-w))); gap:2px; }
     .romb-wave-unfold-grid .gz-hx { width:100%; justify-content:center; }
+    #romb-column-options > [role="group"] { display:grid; gap:2px; }
+    #romb-column-options > [role="group"] + [role="group"] { margin-top:3px; padding-top:4px; border-top:1px solid var(--line); }
     #romb-field-unfold-options { grid-template-columns:minmax(0,var(--gz-w)); }
     #romb-field-unfold-options :is([data-field-unfold="original"],[data-field-unfold="sourceColor"]) .gz-nm {
       letter-spacing:-1.15px;
@@ -4416,6 +4418,36 @@
         </div>
         <button type="button" class="gz-hx romb-board-parity" id="romb-board-previous" aria-pressed="false" aria-controls="romb-field"
           title="В скрытые клетки шахматной сетки взять те же места предыдущего кадра" aria-label="Шахматка из предыдущего кадра"><span class="gz-ic" aria-hidden="true">▦</span><span class="gz-nm">Пред. шахм.</span></button>
+        <details class="romb-route-picker" id="romb-column-picker" hidden>
+          <summary class="gz-hx" aria-controls="romb-column-options" aria-label="Прореживание столбцов от оси"
+            title="Прореживание столбцов от оси. Первый столбец по обе стороны оси считается нечётным.">
+            <span class="gz-nm">Столбцы</span><span class="gz-ic" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="romb-route-options" id="romb-column-options">
+            <div role="group" aria-label="Какие столбцы скрыть">
+              <button type="button" class="gz-hx" data-romb-column-parity="all" aria-pressed="true" aria-controls="romb-field"
+                aria-label="Показать все столбцы" title="Показать все столбцы"><span class="gz-nm">Все столбцы</span></button>
+              <button type="button" class="gz-hx" data-romb-column-parity="even" aria-pressed="false" aria-controls="romb-field"
+                aria-label="Скрыть чётные столбцы слева и справа от оси" title="Скрыть чётные столбцы слева и справа от оси"><span class="gz-nm">Чётные</span></button>
+              <button type="button" class="gz-hx" data-romb-column-parity="odd" aria-pressed="false" aria-controls="romb-field"
+                aria-label="Скрыть нечётные столбцы слева и справа от оси" title="Скрыть нечётные столбцы слева и справа от оси"><span class="gz-nm">Нечётные</span></button>
+              <button type="button" class="gz-hx" data-romb-column-parity="leftEven" aria-pressed="false" aria-controls="romb-field"
+                aria-label="Скрыть чётные столбцы слева и нечётные справа от оси" title="Скрыть чётные столбцы слева и нечётные справа от оси"><span class="gz-nm">Л чёт · П нечёт</span></button>
+              <button type="button" class="gz-hx" data-romb-column-parity="leftOdd" aria-pressed="false" aria-controls="romb-field"
+                aria-label="Скрыть нечётные столбцы слева и чётные справа от оси" title="Скрыть нечётные столбцы слева и чётные справа от оси"><span class="gz-nm">Л нечёт · П чёт</span></button>
+            </div>
+            <div role="group" aria-label="Что делать со скрытыми столбцами">
+              <button type="button" class="gz-hx" data-romb-column-action="hide" aria-pressed="true" aria-controls="romb-field"
+                aria-label="Оставить выбранные столбцы пустыми" title="Оставить выбранные столбцы пустыми"><span class="gz-nm">Пропуски</span></button>
+              <button type="button" class="gz-hx" data-romb-column-action="pack" aria-pressed="false" aria-controls="romb-field"
+                aria-label="Сдвинуть видимые столбцы к оси, убрав пропуски" title="Сдвинуть видимые столбцы к оси, убрав пропуски"><span class="gz-nm">Сжать к оси</span></button>
+              <button type="button" class="gz-hx" data-romb-column-action="copy" aria-pressed="false" aria-controls="romb-field"
+                aria-label="Заполнить пропуски копиями соседних столбцов по направлению к оси" title="Заполнить пропуски копиями соседних столбцов по направлению к оси"><span class="gz-nm">Копия к оси</span></button>
+              <button type="button" class="gz-hx" data-romb-column-action="previous" aria-pressed="false" aria-controls="romb-field"
+                aria-label="Подставить на место скрытых столбцов те же столбцы предыдущего кадра" title="Подставить на место скрытых столбцов те же столбцы предыдущего кадра"><span class="gz-nm">Пред. кадр</span></button>
+            </div>
+          </div>
+        </details>
         <div class="gz-hx gz-pair gz-split gz-wl romb-pattern-pair romb-skip-rows" id="romb-trim-controls" role="group" aria-label="Сдвинуть столбцы к оси">
           <button type="button" class="gz-half gz-h0" id="romb-trim-columns" aria-pressed="false" aria-controls="romb-field"
             title="Убрать по N столбцов слева и справа от оси и сдвинуть остальные к середине. Повторное нажатие возвращает все столбцы."

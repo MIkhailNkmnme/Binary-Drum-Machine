@@ -287,6 +287,9 @@
   const packRowsButton = byId("romb-pack-rows");
   const trimColumnsButton = byId("romb-trim-columns");
   const trimColumnsInput = byId("romb-trim-count");
+  const columnPicker = byId("romb-column-picker");
+  const columnParityButtons = root.querySelectorAll("[data-romb-column-parity]");
+  const columnActionButtons = root.querySelectorAll("[data-romb-column-action]");
   const fieldUnfoldButton = byId("romb-field-unfold");
   const fieldUnfoldPicker = byId("romb-field-unfold-picker");
   const fieldUnfoldChoices = root.querySelectorAll("[data-field-unfold]");
@@ -324,6 +327,8 @@
   let alternateRowColors = false, alternateFractalTiers = false, rowVisibility = "all";
   let packRows = false, rowLayout;
   let trimColumns = false, trimCount = 1;
+  const columnParities = {even:[0,0], odd:[1,1], leftEven:[0,1], leftOdd:[1,0]};
+  let columnParity = "all", columnAction = "hide", columnLayout;
   let rowFill = "off", boardVisibility = "all", boardPrevious = false;
   let pinnedRows = null, pendingRowPin = null;
   const fieldUnfoldEdges = ["up", "down", "left", "right", "triangleUp"];
@@ -1098,6 +1103,9 @@
     trimColumns = draftTwo && mainTab && saved.trimColumns === true;
     trimCount = Number.isSafeInteger(saved.trimCount) && saved.trimCount > 0 ? saved.trimCount : 1;
     if (trimColumnsInput) trimColumnsInput.value = String(trimCount);
+    columnParity = draftTwo && mainTab && Object.hasOwn(columnParities, saved.columnParity) ? saved.columnParity : "all";
+    columnAction = columnParity !== "all" && ["pack","copy","previous"].includes(saved.columnAction)
+      ? saved.columnAction : "hide";
     rowFill = draftTwo && mainTab && !packRows && rowVisibility !== "all" &&
       ["down","previous"].includes(saved.rowFill) ? saved.rowFill : "off";
     boardVisibility = draftTwo && mainTab && ["even","odd"].includes(saved.boardVisibility) ? saved.boardVisibility : "all";
@@ -1361,7 +1369,7 @@
       showDiagonalFill, diagonalPalette: diagonalPalette.map(input => input.value),
       ...(draftTwo ? {fieldQuarterTurns} : {}), fieldBackground, showVertexFlash, showVertexOutline, showVertexMeetingPoints,
       showFrameDifference, alternateRowColors, alternateFractalTiers, rowVisibility, packRows, hiddenCheckerBits,
-      ...(draftTwo && mainTab ? {fieldUnfold:{...fieldUnfold}, rowFill, boardVisibility, boardPrevious, trimColumns, trimCount} : {}),
+      ...(draftTwo && mainTab ? {fieldUnfold:{...fieldUnfold}, rowFill, boardVisibility, boardPrevious, trimColumns, trimCount, columnParity, columnAction} : {}),
       fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, sideAssemblyLayout, sideTileOrder:[...sideTileOrder],
@@ -2677,6 +2685,13 @@
     rowColorsButton?.setAttribute("aria-pressed", String(alternateRowColors));
     packRowsButton?.setAttribute("aria-pressed", String(packRows));
     trimColumnsButton?.setAttribute("aria-pressed", String(trimColumns));
+    for (const button of columnParityButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.rombColumnParity === columnParity));
+    }
+    for (const button of columnActionButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.rombColumnAction === columnAction));
+      button.disabled = columnParity === "all";
+    }
     fieldUnfoldButton?.setAttribute("aria-pressed", String(fieldUnfold.enabled));
     for (const button of fieldUnfoldChoices) {
       const key = button.dataset.fieldUnfold;
@@ -3738,7 +3753,8 @@
   function needsPreviousRows() {
     return !privateRunDepth && !fieldWave?.values &&
       ((rowFill === "previous" && rowVisibility !== "all") ||
-       (boardPrevious && boardVisibility !== "all"));
+       (boardPrevious && boardVisibility !== "all") ||
+       (columnParity !== "all" && columnAction === "previous"));
   }
 
   function currentFrameDifference() {
@@ -3797,9 +3813,10 @@
         if (keepRows) {
           if (rowFill === "previous") rowFill = "off";
           boardPrevious = false;
+          if (columnAction === "previous") columnAction = "hide";
           syncEdgeButtons();
           save();
-          fieldError = "Не хватает памяти для строк предыдущего кадра.";
+          fieldError = "Не хватает памяти для подстановки из предыдущего кадра.";
         }
       }
     } else if (!showFrameDifference) previousFrameBits = frameDifference = null;
@@ -4393,20 +4410,72 @@
       range.start = -range.origin;
       range.end = columns - range.origin;
     }
-    if (!trimColumns || privateRunDepth || !field || field.phaseRaster || columns !== field.W || !canPackRows()) return range;
+    if ((!trimColumns && columnParity === "all") || privateRunDepth || !field ||
+        field.phaseRaster || columns !== field.W || !canPackRows()) return range;
     const axis = showFieldAxisA ? fieldAxisBoundary() : columns / 2;
     const left = Math.floor(axis), right = Math.ceil(axis);
-    const count = Math.min(trimCount, left, columns - right, Math.floor((columns - 1) / 2));
-    if (count < 1) return range;
-    range.start += count;
-    range.end -= count;
-    range.trim = {left, right, count};
+    const count = trimColumns ? Math.min(trimCount, left, columns - right, Math.floor((columns - 1) / 2)) : 0;
+    if (count > 0) {
+      range.start += count;
+      range.end -= count;
+      range.trim = {left, right, count};
+    }
+    if (columnParity !== "all") {
+      const from = range.start + range.origin, to = range.end + range.origin;
+      range.columns = projectedColumns(from, to, clamp(axis, from, to));
+      if (range.columns.kept) {
+        range.start = range.columns.start - range.origin;
+        range.end = range.start + Math.max(1, range.columns.kept.length);
+      }
+    }
     return range;
+  }
+
+  function hiddenColumn(layout, column) {
+    if (column < layout.left) return ((layout.left - column) & 1) === layout.leftParity;
+    if (column >= layout.right) return ((column - layout.right + 1) & 1) === layout.rightParity;
+    return false;
+  }
+
+  function projectedColumns(from, to, axis) {
+    const key = [from,to,axis,columnParity,columnAction].join(":");
+    if (columnLayout?.key === key) return columnLayout;
+    const [leftParity,rightParity] = columnParities[columnParity];
+    const layout = {key, from, to, left:Math.floor(axis), right:Math.ceil(axis), leftParity, rightParity, action:columnAction};
+    if (columnAction === "pack") {
+      const kept = [];
+      let leftCount = 0;
+      for (let col = from; col < to; col++) {
+        if (hiddenColumn(layout, col)) continue;
+        kept.push(col);
+        if (col < layout.left) leftCount++;
+      }
+      layout.kept = Int32Array.from(kept);
+      layout.start = layout.left - leftCount;
+    }
+    return columnLayout = layout;
+  }
+
+  function columnCopySource(layout, column) {
+    const leftSide = column < layout.left;
+    const outwards = leftSide ? column - 1 : column + 1;
+    if (outwards >= layout.from && outwards < layout.to) return outwards;
+    const inwards = leftSide ? column + 1 : column - 1;
+    if (inwards < layout.from || inwards >= layout.to || (leftSide ? inwards >= layout.right : inwards < layout.left)) return;
+    return inwards;
   }
 
   function removedColumn(trim, col) {
     return trim && ((col >= trim.left - trim.count && col < trim.left) ||
       (col >= trim.right && col < trim.right + trim.count));
+  }
+
+  function packedOutColumn(trim, columns, col) {
+    if (removedColumn(trim, col)) return true;
+    if (!columns || columns.action === "previous") return false;
+    const displayed = !trim ? col : col < trim.left ? col + trim.count
+      : col >= trim.right ? col - trim.count : col;
+    return hiddenColumn(columns, displayed);
   }
 
   function fullFieldBounds(columns = field.W, rows = field.H) {
@@ -5440,7 +5509,7 @@
       bounds.end = s.end;
       bounds.selection = {
         height:s.height, rows:s.rows, before:s.before?.val, rowSource:s.rowSource?.val,
-        key:[s.parity,s.board,s.rowZero,s.fill,boardPrevious,hiddenCheckerBits,s.trim?.left,s.trim?.count,
+        key:[s.parity,s.board,s.rowZero,s.fill,boardPrevious,hiddenCheckerBits,s.trim?.left,s.trim?.count,s.columns?.key,
           s.unfold && paintScene.packed?.key,s.before?.W,s.before?.H,s.rowSource?.W,s.rowSource?.H].join(":"),
         read:(line,column) => selectedFieldBit(s,line,column)
       };
@@ -5693,8 +5762,8 @@
   function packedFieldRows() {
     if ((!packRows && !fieldUnfold.enabled) || !field || !frame || privateRunDepth || field.phaseRaster || !canPackRows()) return null;
     const {W,H,val}=field, parity=renderedRowParity(fieldUnfold.enabled ? 0 : fieldRowOrigin());
-    const {start,end,origin,trim}=trimmedRange(W,fieldUnfold.enabled);
-    const key=[frame,cycle?.lap,parity,hiddenCheckerBits,start,end,origin,trim?.left,options.square,packRows,
+    const {start,end,origin,trim,columns}=trimmedRange(W,fieldUnfold.enabled);
+    const key=[frame,cycle?.lap,parity,hiddenCheckerBits,start,end,origin,trim?.left,columns?.key,options.square,packRows,
       fieldUnfold.enabled,fieldUnfold.edge,fieldUnfold.mirrored,fieldUnfold.turned,fieldUnfold.xor,
       rowFill,boardVisibility,boardPrevious].join("/");
     if (rowLayout?.source===field && rowLayout.key===key && rowLayout.bits===val) return rowLayout;
@@ -5710,7 +5779,7 @@
         for (let line = 0; line < height; line++) {
           if (parity >= 0 && (line & 1) !== parity) continue;
           for (let col = 0; col < W; col++) {
-            if (removedColumn(trim, col)) continue;
+            if (packedOutColumn(trim, columns, col)) continue;
             const at = alignedIndex(unfold,line,col);
             if (at < 0 || val[at] < 0) continue;
             if (hiddenCheckerBits && hidesCheckerCell(Math.floor(at / W), at % W, val[at])) continue;
@@ -5727,7 +5796,7 @@
       if (parity>=0 && (row&1)!==parity) continue;
       const offset=row*W;
       for (let col=0; col<W; col++) {
-        if (removedColumn(trim, col)) continue;
+        if (packedOutColumn(trim, columns, col)) continue;
         const bit=val[offset+col];
         if (bit<0 || (hiddenCheckerBits && hidesCheckerCell(row,col,bit))) continue;
         slots[row] = rows.length;
@@ -5765,12 +5834,12 @@
     const projection = paintScene.packed?.source === field ? paintScene.packed : null;
     const needsSelection = boardVisibility !== "all" || (thinRows && rowFill !== "off");
     const projectGaps = filtered || (fill && (projection || needsSelection));
-    if (!projection?.unfold && !projectGaps && !(frame && needsSelection) && !trimColumns) return null;
+    if (!projection?.unfold && !projectGaps && !(frame && needsSelection) && !trimColumns && columnParity === "all") return null;
     const unfold = projection?.unfold;
-    const {start, end, origin, trim} = trimmedRange(field.W, !!unfold);
+    const {start, end, origin, trim, columns} = trimmedRange(field.W, !!unfold);
     const before = needsPreviousRows() ? previousRowSource(recordedFrameDifference(),unfold) : null;
     const rowSource = rowFill === "previous" && pinnedRows ? previousRowSource(pinnedRows,unfold) : before;
-    return {unfold, before, rowSource, rows:projection?.rows, origin, fill:rowFill, start, end, trim,
+    return {unfold, before, rowSource, rows:projection?.rows, origin, fill:rowFill, start, end, trim, columns,
       height:projection?.rows?.length ?? unfold?.sourceHeight ?? field.H,
       parity:renderedRowParity(unfold ? 0 : fieldRowOrigin()), rowZero:projection ? 0 : fieldRowOrigin(),
       board:boardVisibility === "all" ? -1 : Number(boardVisibility === "odd")};
@@ -5797,9 +5866,19 @@
       if (source === current) source = s.before;
       row = s.rows ? s.rows[line] : line;
     }
-    if (!source) return -2;
-    const displayed = !s.trim ? visible : visible < s.trim.left ? visible - s.trim.count
-      : visible >= s.trim.right ? visible + s.trim.count : visible;
+    const columns = s.columns;
+    let projected = visible;
+    if (columns?.kept) projected = columns.kept[visible - columns.start];
+    else if (columns && hiddenColumn(columns, visible)) {
+      if (columns.action === "copy") projected = columnCopySource(columns, visible);
+      else if (columns.action === "previous") {
+        if (source === current) source = s.before;
+        row = s.rows ? s.rows[line] : line;
+      } else return -2;
+    }
+    if (!source || projected === undefined) return -2;
+    const displayed = !s.trim ? projected : projected < s.trim.left ? projected - s.trim.count
+      : projected >= s.trim.right ? projected + s.trim.count : projected;
     const old = source !== current;
     const dx = old ? source.dx : 0, dy = old ? source.dy : 0;
     let col = sourceColumn(displayed, current.W) - dx, invert = false;
@@ -6689,7 +6768,7 @@
     const difference = !free && screenDifference?.field === source ? screenDifference : null;
     const colorize = !difference && phasePaintEnabled();
     const localColors = colorize && phaseRecolor;
-    const selection = !difference && (fieldUnfold.enabled || trimColumns || (colorize && emptyFillEnabled())) ? fieldSelection() : null;
+    const selection = !difference && (fieldUnfold.enabled || trimColumns || columnParity !== "all" || (colorize && emptyFillEnabled())) ? fieldSelection() : null;
     // Inherit colors at the full-resolution coordinates. Preview frames use
     // a private source, so their pattern buffer must not reuse the live marks.
     let inherited = null;
@@ -7192,6 +7271,10 @@
           ((normalDraftField && cssHeight >= visibleHeight) ||
            (canPanDraftField() && (fieldBoard.hasAttribute("data-assembly-stack") || cssHeight >= visibleHeight)))) {
         topScrollSpace = Math.round(innerHeight / 2);
+      }
+      if (draftTwo && mainTab && wave) {
+        // Keep enough scroll range to bring either outer edge of the wave to mid-screen.
+        topScrollSpace = bottomScrollSpace = Math.ceil(innerHeight / 2);
       }
       if (normalDraftField && !fieldTurn?.active && cssHeight < visibleHeight) {
         const centeredTop = (visibleHeight - cssHeight) / 2;
@@ -9889,6 +9972,11 @@
         const maximum = String(Math.max(1, limit));
         if (trimColumnsInput.max !== maximum) trimColumnsInput.max = maximum;
       }
+      if (columnPicker) {
+        columnPicker.inert = rowControlsDisabled;
+        columnPicker.firstElementChild.setAttribute("aria-disabled", String(rowControlsDisabled));
+        if (rowControlsDisabled && columnPicker.open) columnPicker.open = false;
+      }
       for (const button of rowFillButtons) button.disabled = rowControlsDisabled || rowVisibility === "all";
       for (const button of boardVisibilityButtons) button.disabled = rowControlsDisabled;
       if (boardSwapButton) boardSwapButton.disabled = rowControlsDisabled;
@@ -10030,7 +10118,9 @@
           const scrollsWithPage = fullHeight && (!draftTwo || wholeStudy || fieldTopScrollSpace > 0 || fieldBottomScrollSpace > 0 || rect.height <= viewHeight * cssScale);
           view.y = scrollsWithPage
             ? bounds.top + (rect.top - fieldStage.getBoundingClientRect().top + rect.height / 2 - fieldTopScrollSpace) / cssScale
-            : bounds.top + centerLimit(view.y - bounds.top, viewHeight, rect.height / cssScale, hasMainField && scale >= 1);
+            : bounds.top + (wave && draftTwo && mainTab
+                ? clamp(view.y - bounds.top, 0, viewHeight)
+                : centerLimit(view.y - bounds.top, viewHeight, rect.height / cssScale, hasMainField && scale >= 1));
           // A layout inset must not accumulate in a movable camera on each repaint.
           centerOffset = Math.max(0, fieldCenterReferenceHeight - rect.height) / 2;
           if (!canPan) { view.y -= centerOffset / cssScale; centerOffset = 0; }
@@ -10047,7 +10137,8 @@
           view.x = axes.x + (rect.left + rect.width / 2 - (visible.left + visible.right) / 2) / cssScale;
         }
       }
-      canvas.classList.toggle("romb-zoomed", !wholeStudy && (canPan || viewWidth * cssScale > rect.width + 0.5 ||
+      canvas.classList.toggle("romb-zoomed", !wholeStudy && (canPan || (wave && draftTwo && mainTab) ||
+        viewWidth * cssScale > rect.width + 0.5 ||
         viewHeight * cssScale > (fullHeight ? Math.min(innerHeight, rect.height) : rect.height) + 0.5));
       if ((wholeStudy || rhombLayout) && fieldStage.dataset.scrollSide !== "center") delete fieldStage.dataset.scrollSide;
 
@@ -12381,8 +12472,8 @@
     context.lineWidth = ratio;
     context.strokeStyle = styles.getPropertyValue("--romb-border").trim();
     const rows = options.fractalUpper && fractalMirrorMode !== "off" ? depth + fractalTileHeight(depth) : H;
-    const inset = trimColumns ? trimmedRange().start - start : 0;
-    context.strokeRect(x + (start + inset) * scale, y, (end - start - 2 * inset) * scale, rows * scale);
+    const frameRange = trimmedRange();
+    context.strokeRect(x + frameRange.start * scale, y, (frameRange.end - frameRange.start) * scale, rows * scale);
     if(!packed && !renderingPhaseSource && options.searchAxes && painter?.foundAxes.length) {
       context.save();context.globalAlpha=.35;context.setLineDash([3*ratio,3*ratio]);context.beginPath();
       for(const found of painter.foundAxes) {
@@ -13422,16 +13513,21 @@
     group.dataset.rombGroup = "thinning";
     group.id = "romb-thinning-group";
     group.setAttribute("role", "group");
-    group.setAttribute("aria-label", "Прореживание строк и шахматной сетки");
+    group.setAttribute("aria-label", "Прореживание строк, столбцов и шахматной сетки");
     const title = document.createElement("div");
     title.className = "romb-group-title";
     title.dataset.icon = "▦";
     title.textContent = "Прорежи";
     // Move complete controls, including their popup, shortcuts and saved state.
     group.append(title, ...viewGroup.querySelectorAll(
-      ":scope > :is(.romb-parity, #romb-pack-rows, #romb-trim-controls, .romb-gap-pair, #romb-field-unfold-controls, .romb-board-parity)"
+      ":scope > :is(.romb-parity, #romb-pack-rows, #romb-trim-controls, #romb-column-picker, .romb-gap-pair, #romb-field-unfold-controls, .romb-board-parity)"
     ));
     viewGroup.after(group);
+    if (columnPicker) {
+      columnPicker.hidden = false;
+      mountPickerPopup(columnPicker, columnPicker.querySelector("summary"), columnPicker.querySelector(".romb-route-options"),
+        {fieldTarget:fieldStage});
+    }
   }
 
   function splitPaintGroups(container) {
@@ -16392,8 +16488,9 @@
   // One projected intersection drives both the camera and the dotted guides.
   function fieldAxesOrigin(bounds) {
     const [column, row] = fieldMeasureCenter(bounds);
+    const reducedColumns = trimColumns || (columnParity !== "all" && columnAction === "pack");
     const vertical = showFieldAxisA ? fieldAxisBoundary() - fieldColumns().origin :
-      trimColumns ? field.W / 2 - fieldColumns().origin : column;
+      reducedColumns ? field.W / 2 - fieldColumns().origin : column;
     const y = options.square ? (row - column) * Math.SQRT1_2 : row;
     return {column:vertical, x:options.square ? y + Math.SQRT2 * vertical : vertical, y};
   }
@@ -18354,6 +18451,15 @@
   });
   trimColumnsButton?.addEventListener("click", () => {
     trimColumns = !trimColumns;
+    updateRowDisplay();
+  });
+  for (const button of columnParityButtons) button.addEventListener("click", () => {
+    columnParity = button.dataset.rombColumnParity;
+    if (columnParity === "all") columnAction = "hide";
+    updateRowDisplay();
+  });
+  for (const button of columnActionButtons) button.addEventListener("click", () => {
+    columnAction = button.dataset.rombColumnAction;
     updateRowDisplay();
   });
   function updateColumnCount(commit) {
