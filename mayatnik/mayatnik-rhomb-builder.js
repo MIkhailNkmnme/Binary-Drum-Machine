@@ -341,7 +341,7 @@
     };
   }
 
-  function mount({root,board,canvas,toggle,field,rows,openPresets,refresh,change,save,stop,switchScene,buildMode,chooseMode,locked,phases,togglePhases}) {
+  function mount({root,board,canvas,toggle,field,rows,openPresets,refresh,change,resize,maxHeight,save,stop,switchScene,buildMode,chooseMode,locked,phases,togglePhases}) {
     const key = "zerk_romb_builder_v1";
     const panel = document.createElement("section");
     panel.id = "romb-builder-tools";
@@ -362,8 +362,8 @@
     const editable = p => rowRoute === "even" && p?.evenRoute ? p.evenRoute : p;
     const current = () => editable(items[index]);
     const copyItem = p => p.evenRoute ? {...p,evenRoute:{...p.evenRoute}} : {...p};
-    let links=[], showLinks=false;
-    const snapshot = () => ({items:items.map(copyItem),index,rowRoute,...(links.length ? {links:links.slice()} : {})});
+    let links=[], showLinks=false, extraRows=0;
+    const snapshot = () => ({items:items.map(copyItem),index,rowRoute,...(links.length ? {links:links.slice()} : {}),...(extraRows ? {extraRows} : {})});
     const capture = () => active ? {...snapshot(),magnet,guides,axes,...(showLinks ? {showLinks} : {}),...(projectId ? {projectId} : {})} : undefined;
     function linkedGroup(start) {
       const group=new Set([start]);
@@ -374,6 +374,8 @@
       return group;
     }
     function read(state) {
+      extraRows=Number.isSafeInteger(state?.extraRows) && state.extraRows>0 && state.extraRows<=maxHeight(1) &&
+        state.extraRows%4===0 ? state.extraRows : 0;
       items = Array.isArray(state?.items) ? state.items.filter(p=>p && typeof p==="object").slice(0,64).map(copyItem) : [];
       rowRoute = state?.rowRoute === "even" ? "even" : "odd";
       index = clamp(integer(state?.index),0,Math.max(0,items.length-1));
@@ -443,7 +445,8 @@
       if (!active) addFirst();
       active = true;
       guides = true;
-      fit();
+      // Don't clip a saved, taller project to the previous scene's dimensions.
+      if (!extraRows) fit();
       switchScene(true,saved?.mode);
       persist();
     }
@@ -504,6 +507,7 @@
       buttons.next.disabled=items.length<2;
       buttons.add.disabled=items.length>=64;
       buttons.copy.disabled=empty || items.length>=64;
+      updatePlacement();
       syncLinks();
       hint();
       if (!drag) describe();
@@ -530,13 +534,15 @@
       return el;
     }
     function changed(before) {
-      fit();
+      const resized=(before.extraRows||0)!==extraRows;
+      if (resized) resize();
+      else fit();
       if (JSON.stringify(before)!==JSON.stringify(snapshot())) {
         undo.push(before);
         if (undo.length>80) undo.shift();
         redo=[];
         // Fixing a pair is an editor operation, keep the displayed frame.
-        if (JSON.stringify(before.items)!==JSON.stringify(items)) change();
+        if (!resized && JSON.stringify(before.items)!==JSON.stringify(items)) change();
       }
       sync(); persist(); refresh();
     }
@@ -553,8 +559,12 @@
     }
     function history(from,to) {
       if (!from.length) return;
-      stop(); to.push(snapshot()); read(from.pop()); fit();
-      if (JSON.stringify(to.at(-1).items)!==JSON.stringify(items)) change();
+      stop(); to.push(snapshot()); read(from.pop());
+      if ((to.at(-1).extraRows||0)!==extraRows) resize();
+      else {
+        fit();
+        if (JSON.stringify(to.at(-1).items)!==JSON.stringify(items)) change();
+      }
       persist(); refresh();
     }
     function duplicate(copy) {
@@ -648,6 +658,58 @@
       showLinks=!showLinks;
       if (showLinks) {guides=true;routes.hidden=true;}
     })));
+    // Symmetric, even margins keep the centre and odd/even row routes intact.
+    function placement(direction) {
+      const item=items[index], p=current(), {W,H}=field();
+      if (!item) return {error:"Сначала добавьте ромб"};
+      let dx=0,dy=0, margin=2*Math.ceil(item.h/2), target;
+      if (direction) {
+        if (links.some(pair=>pair.includes(index))) return {error:"Сначала отцепите фигуру кнопкой ⛓"};
+        let best=Infinity;
+        for (const [i,other] of items.entries()) if (i!==index) {
+          const q=editable(other), distance=Math.hypot(p.x-q.x,p.y-q.y);
+          if (distance<best) {target=i;best=distance;}
+        }
+        if (target===undefined) return {error:"Добавьте вторую фигуру"};
+        const q=editable(items[target]), a=extent(p), b=extent(q);
+        dx=q.x-p.x;
+        dy=q.y-p.y+(direction<0 ? -b.t-a.b-1 : b.b+a.t+1);
+        let missing=0;
+        for (const route of paths(item)) {
+          const e=extent(route);
+          if (route.x+dx<e.l || route.x+dx+e.r>=W) return {error:"У края поля не хватает ширины"};
+          missing=Math.max(missing,e.t-route.y-dy,route.y+dy+e.b+1-H);
+        }
+        if (!missing) margin=0;
+        else margin=Math.max(margin,2*Math.ceil(missing/2));
+      }
+      if (margin && H+2*margin>maxHeight(W)) return {error:"Достигнут предел высоты поля"};
+      return {dx,dy,margin,target};
+    }
+    function placeVertically(direction) {
+      const move=placement(direction);
+      if (move.error) return;
+      edit(()=>{
+        extraRows+=2*move.margin;
+        for (const [i,item] of items.entries()) for (const route of paths(item)) {
+          route.y+=move.margin;
+          route.oy+=move.margin;
+          if (i===index) {route.x+=move.dx;route.y+=move.dy;}
+        }
+      });
+    }
+    const placementButtons=[["above","↑",-1],["grow","↕",0],["below","↓",1]];
+    for (const [id,sign,direction] of placementButtons) tip.before(button(id,sign,"",()=>placeVertically(direction)));
+    function updatePlacement() {
+      for (const [id,,direction] of placementButtons) {
+        const el=buttons[id], move=placement(direction);
+        el.disabled=!!move.error;
+        el.title=move.error ? (direction<0?"Поставить сверху":direction>0?"Поставить снизу":"Расширить поле")+" · "+move.error
+          : (direction ? "Поставить встык "+(direction<0?"над":"под")+" №"+(move.target+1)
+          : "Расширить поле сверху и снизу на "+move.margin+" строк · отмена ↶");
+        el.setAttribute("aria-label",el.title);
+      }
+    }
     function toggleLink(i) {
       const pair=links.find(pair=>pair.includes(index) && pair.includes(i));
       if (!pair && (linkedGroup(index).has(i) || !pairContact(current(),editable(items[i])))) return;
@@ -1349,14 +1411,15 @@
       get projectId(){return projectId;}, get editing(){return active && !projectId;},
       get motionPeriod(){return commonPeriod;},
       get inset() {
-        if (projectId) return 0;
-        const style=getComputedStyle(panel);
-        const space=parseFloat(style.getPropertyValue("--rb-inset"));
-        return space ? space + (panel.style.top ? 3 : parseFloat(style.top)) : 0;
+        if (projectId || menu || panel.hidden || panel.classList.contains("rb-compact")) return 0;
+        const rect=panel.getBoundingClientRect();
+        if (!rect.height || rect.top>innerHeight/3 || getComputedStyle(panel).getPropertyValue("--rb-side-panel")) return 0;
+        return Math.ceil(rect.bottom)+6;
       },
       get side(){return current()?.cut;},clearCamera(){camera=null;canvas.style.cursor="";},
       get active(){return active;}, get count(){return items.length;},
-      key:()=>JSON.stringify(items),phase:at=>items.flatMap(paths).map(p=>at%period(p)).join("/"),
+      get extraRows(){return active ? extraRows : 0;},
+      key:()=>JSON.stringify(extraRows ? [extraRows,items] : items),phase:at=>items.flatMap(paths).map(p=>at%period(p)).join("/"),
       advance:(...args)=>render(field(),items,...args)};
   }
   function preview(items,width,height) {

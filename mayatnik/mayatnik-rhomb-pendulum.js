@@ -639,11 +639,19 @@
   function fitBuilderField() {
     const bounds = projectedBounds();
     const mobile = compactBuilder.matches;
-    const width = mobile ? fieldStage.clientWidth - 16 : innerWidth - 90;
-    const height = innerHeight - (mobile ? builder.inset + 84 : 260);
-    const room = Math.min(Math.max(100,width)/(bounds.right-bounds.left),
-      Math.max(100,height)/(bounds.bottom-bounds.top)) * (devicePixelRatio||1);
+    const width = Math.min(fieldStage.clientWidth || innerWidth,innerWidth) - (mobile ? 16 : 90);
+    const height = innerHeight - builder.inset - 96;
+    const across=bounds.right-bounds.left, down=bounds.bottom-bounds.top;
+    const room = Math.min(Math.max(64,width)/(fieldTurn?.odd ? down : across),
+      Math.max(64,height)/(fieldTurn?.odd ? across : down)) * (devicePixelRatio||1);
     fit(room>=1 ? Math.floor(room) : 1/Math.ceil(1/Math.max(.001,room)));
+  }
+  function resizeBuilderField() {
+    setFieldZoomMode("plain");
+    reset();
+    fitBuilderField();
+    redraw();
+    if (!zen) fieldStage.scrollIntoView({block:"start",behavior:"instant"});
   }
   function switchBuilderScene(enter,mode) {
     const key = storageKey + "_before_builder";
@@ -1911,11 +1919,15 @@
       rows, widthChoice: axis === "x" ? choice : width.value, heightChoice: axis === "y" ? choice : heightFactor?.value,
       widthFraction: axis === "x" ? fraction : fractions.x, heightFraction: axis === "y" ? fraction : fractions.y,
       widthSubtractOne: subtractOne,
+      extraRows:builder?.extraRows,
       horizontal: isHorizontal() || usesVertexRoute(), vertical: isVertical() || usesVertexRoute(), rhombHeight: rhombRows(rows / 2)
     });
   }
 
-  function measureField({rows, widthChoice, heightChoice, widthFraction, heightFraction, widthSubtractOne, horizontal, vertical, rhombHeight}) {
+  function maxBuilderHeight(columns) {
+    return Math.min(maxFrame,Math.floor(MayatnikEdgeFlow.MAX_CELLS / columns));
+  }
+  function measureField({rows, widthChoice, heightChoice, widthFraction, heightFraction, widthSubtractOne, horizontal, vertical, rhombHeight, extraRows}) {
     const widthFactor = Number(widthChoice) || 2;
     const openWidth = horizontal && widthChoice === "unlimited";
     const openHeight = vertical && heightChoice === "unlimited";
@@ -1936,7 +1948,11 @@
     const heightError = customHeight && (requestedHeight < 1 || requestedHeight > heightLimit)
       ? "Дробь должна давать от 1 до " + formatter.format(heightLimit) + " строк." : "";
     const columns = horizontal && customWidth ? clamp(rawColumns, 1, widthLimit) : rawColumns;
-    const height = vertical && customHeight ? clamp(rawHeight, 1, heightLimit) : rawHeight;
+    let height = vertical && customHeight ? clamp(rawHeight, 1, heightLimit) : rawHeight;
+    if (Number.isSafeInteger(extraRows) && extraRows>0 && extraRows%4===0) {
+      const available = Math.max(0,4*Math.floor((maxBuilderHeight(columns)-height)/4));
+      height += Math.min(extraRows,available);
+    }
     const error = (horizontal && widthError) || (vertical && heightError) || "";
     return {rows, columns, height, openWidth, openHeight, widthError, heightError, error};
   }
@@ -14673,6 +14689,7 @@
       rows: settings.rows, widthChoice: settings.factor, heightChoice: settings.heightFactor,
       widthFraction: settings.widthFraction, heightFraction: settings.heightFraction,
       widthSubtractOne: settings.widthSubtractOne,
+      extraRows:settings.rhombBuilder?.extraRows,
       horizontal: vertex || (!fractal && settings.horizontalMotion !== "off"),
       vertical: vertex || (!fractal && settings.verticalMotion !== "off"),
       rhombHeight
@@ -17405,18 +17422,21 @@
       root, board:fieldBoard, canvas, toggle:byId("romb-builder"), field:()=>field,
       rows:()=>Number(size.value),openPresets:trigger=>presetGallery?.open(trigger,true),
       refresh:redraw, change:rebuildBuilder, save, stop, switchScene:switchBuilderScene,
+      resize:resizeBuilderField, maxHeight:maxBuilderHeight,
       phases:multiplePhaseView,togglePhases:toggleBuilderPhases,
       buildMode:()=>options.buildMode, chooseMode:mode=>byId("romb-build-"+mode).click(),
       locked:()=>Boolean(recording || liveRecorder?.active || fieldResize || libraryRestoring)
     });
-    let builderWidth = innerWidth, builderWasCompact = compactBuilder.matches;
+    let builderWidth = innerWidth, builderHeight = innerHeight, builderWasCompact = compactBuilder.matches;
     window.addEventListener("resize",()=>{
       const rotated = builderWidth !== innerWidth;
+      const smaller = innerWidth < builderWidth || innerHeight < builderHeight;
       builderWidth = innerWidth;
-      const refit = builderWasCompact || compactBuilder.matches;
+      builderHeight = innerHeight;
+      const refit = rotated && (builderWasCompact || compactBuilder.matches);
       builderWasCompact = compactBuilder.matches;
-      if (rotated && builder.active && !multiplePhaseView() && !fieldWave?.values &&
-          refit) {
+      if (builder.active && !multiplePhaseView() && !fieldWave?.values &&
+          (refit || (builder.editing && smaller && !compactBuilder.matches))) {
         fitBuilderField();
         redraw();
       }
