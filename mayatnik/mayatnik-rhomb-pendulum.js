@@ -56,7 +56,7 @@
   const sideLayouts = ["column", "diagonal-left", "diagonal-right", "diamond"];
   const sideWorkbench = byId("romb-side-workbench"), sideEditorPanel = byId("romb-free-sides");
   const sideSourceButton = byId("romb-side-source");
-  const sideSourceControl = byId("romb-side-source-control"), sideBlendGroup = byId("romb-side-blend");
+  const sideBlendGroup = byId("romb-side-blend");
   let sideMenuGroups = [];
   const sideColors = ["#86efff", "#ffd38c", "#c8afff", "#ff9ea0"];
   const sideLabels = ["левой половины первого ромба", "правой половины первого ромба",
@@ -12831,46 +12831,42 @@
     sideEditor = editor.mount(sideEditorPanel, () => { save(); redraw(); }, {
       labels:sideLabels, colors:sideColors, initialLayout:sidePairs,
       onSelect:sideOriginMap.select, onHover:sideOriginMap.previewFromField,
-      menu, sourceControl:menu ? sideSourceControl : null
+      menu, sourceControl:sideSourceButton
     });
     sideAssemblyLayout = "free";
     sideSourceButton.addEventListener("click", () => {
       showSideSource = !showSideSource;
       redraw();
     });
+    const blendCommands = document.createElement("div");
+    blendCommands.className = "romb-side-command-grid";
+    sideBlendGroup.append(blendCommands);
     for (const blend of ["xor","and","xnor"]) {
       const name = blend.toUpperCase();
-      const button = editor.command(sideBlendGroup,"",name,"Наложение достроек по " + name,() => {
+      const button = editor.diamond(blendCommands,name,"Наложение достроек по " + name,() => {
         freeSideBlend = blend;
         save();
         redraw();
       });
       sideBlendButtons.set(blend,button);
     }
-    sideRecolorButton = editor.command(sideBlendGroup,"↻","Раскрасить заново","Пересчитать раскраску по битам результата",() => {
+    sideRecolorButton = editor.diamond(blendCommands,"Цвет","Раскрасить заново по битам результата",() => {
       sideRecolor = !sideRecolor;
       save();
       redraw();
     });
     if (menu) {
-      for (const [group,id,title,icon] of [
-        [sideBlendGroup,"side-blend","Наложение","▣"],
-        [sideSourceControl,"side-source","Исходное поле","◇"]
-      ]) {
-        group.dataset.rombGroup = id;
-        group.dataset.rombSideMenu = "";
-        group.setAttribute("role", "group");
-        group.setAttribute("aria-label", title);
-        const heading = document.createElement("span");
-        heading.className = "romb-group-title";
-        heading.dataset.icon = icon;
-        heading.textContent = title;
-        group.prepend(heading);
-        menu.append(group);
-      }
+      sideBlendGroup.dataset.rombGroup = "side-blend";
+      sideBlendGroup.dataset.rombSideMenu = "";
+      const heading = document.createElement("span");
+      heading.className = "romb-group-title";
+      heading.dataset.icon = "▣";
+      heading.textContent = "Наложение";
+      sideBlendGroup.prepend(heading);
+      menu.append(sideBlendGroup);
       sideMenuGroups = [...menu.querySelectorAll("[data-romb-side-menu]")];
     } else {
-      sideMenuGroups = [sideSourceControl, sideBlendGroup];
+      sideMenuGroups = [sideBlendGroup];
     }
   }
 

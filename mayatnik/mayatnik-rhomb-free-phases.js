@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.016. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.017. */
 (() => {
   "use strict";
 
@@ -46,7 +46,7 @@
     let center, point, edge, bestCenter = tolerance, bestPoint = tolerance, bestEdge = tolerance;
     const axisShift = [0,0], bestAxis = [tolerance,tolerance];
     for (const other of targets) {
-      if (preferCenter && other.index >= 0) {
+      if (preferCenter) {
         const shift = other.axes.map((value, axis) => value - moving.axes[axis]);
         const distance = Math.hypot(...shift);
         if (distance <= bestCenter) { center = shift; bestCenter = distance; }
@@ -127,28 +127,6 @@
     button.setAttribute("aria-label", title);
     button.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg>';
     button.append(symbol);
-    button.addEventListener("click", action);
-    parent.append(button);
-    return button;
-  }
-
-  function command(parent, symbol, caption, title, action) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "gz-hx";
-    button.title = title;
-    button.setAttribute("aria-label", title);
-    if (symbol) {
-      const icon = document.createElement("span");
-      icon.className = "gz-ic";
-      icon.setAttribute("aria-hidden", "true");
-      icon.textContent = symbol;
-      button.append(icon);
-    }
-    const name = document.createElement("span");
-    name.className = "gz-nm";
-    name.textContent = caption;
-    button.append(name);
     button.addEventListener("click", action);
     parent.append(button);
     return button;
@@ -274,7 +252,7 @@
     }
     const coordinates = options.labels ?? ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
     const sides = !!options.labels;
-    let sourceHandle, sourcePosition, sourceDrag;
+    let sourceHandle, sourcePosition, sourceDrag, axes;
     if (sides) {
       sourceHandle = document.createElement("button");
       sourceHandle.type = "button";
@@ -285,10 +263,11 @@
       sourceHandle.setAttribute("touch-action", "none");
       sourceHandle.hidden = true;
       surface.prepend(sourceHandle);
+      axes = document.createElement("div");
+      axes.className = "romb-side-center-axes";
+      axes.setAttribute("aria-hidden", "true");
+      surface.append(axes);
     }
-    const addButton = (parent, symbol, title, action, caption) => sides
-      ? command(parent, symbol, caption, title, action)
-      : diamond(parent, symbol, title, action);
     if (sides && !menu) tools.classList.add("romb-side-groups");
     function group(name, id, icon) {
       const el = document.createElement("div");
@@ -308,67 +287,65 @@
         el.append(title);
       }
       tools.append(el);
-      return el;
+      if (!sides) return el;
+      const grid = document.createElement("div");
+      grid.className = "romb-side-command-grid";
+      el.append(grid);
+      return grid;
     }
     const orientation = [0,0,0,0];
-    const layers = group(sides ? "Ромб" : "Фаза","rhomb","◇");
+    const layers = !sides && group("Фаза","rhomb","◇");
     const flip = group("Фигура","shape","↕"), layout = group("Раскладка","arrangement","⊞");
-    const choices = coordinates.map((label,i) => {
-      const b = addButton(layers, sides ? "◇" : String(i+1), (sides ? "Показать ромб из " : "Выбрать и показать фазу ") + label, () => {
-        if (!snapshot) return;
-        focusTile(i);
-      }, "Ромб " + (i+1));
-      if (sides) b.style.setProperty("--side-color",options.colors[i]);
-      b.dataset.freePhaseChoice = i;
-      return b;
-    });
+    const choices = layers ? coordinates.map((label,i) => {
+      const button = diamond(layers, String(i+1), "Выбрать и показать фазу " + label, () => focusTile(i));
+      button.dataset.freePhaseChoice = i;
+      return button;
+    }) : [];
     const transforms = [
-      [2,"↕","Отразить сверху вниз","Верх / низ"],
-      [1,"↔","Отразить слева направо","Лево / право"],
-      [3,"180°","Повернуть на 180°","Поворот"]
-    ].map(([mask,symbol,title,caption]) => {
-      const b = addButton(flip,symbol,title,() => {
+      [2,"↕","Отразить сверху вниз"],
+      [1,"↔","Отразить слева направо"],
+      [3,"180°","Повернуть на 180°"]
+    ].map(([mask,symbol,title]) => {
+      const button = diamond(flip,symbol,title,() => {
         if (!positions || !snapshot) return;
         remember();
         orientation[active] ^= mask;
         commit();
-      },caption);
-      b.dataset.phaseTransform = mask;
-      return b;
+      });
+      button.dataset.phaseTransform = mask;
+      return button;
     });
     let magnet = true, together = false, hand = false;
     const undo = [], redo = [];
-    const snapButton = addButton(flip,"⊙","Привязка к граням, вершинам, серединам и осям",() => {magnet = !magnet; select(active);},"Привязка");
-    const grid = addButton(layout,"⊞",sides ? "Разложить ромбы парами" : "Разложить фазы сеткой 2×2",() => arrange(false),"Пары");
-    const back = addButton(layout,"↶","Отменить изменение раскладки",() => travel(undo,redo),"Отмена");
-    const next = addButton(layout,"↷","Повторить изменение раскладки",() => travel(redo,undo),"Повтор");
-    const stack = addButton(layout,"▣",sides ? "Совместить все ромбы с выбранным" : "Совместить все фазы с выбранной",() => arrange(true),"Совместить");
-    const row = sides ? group("Перемещение","movement","✥") : document.createElement("div");
+    const snapButton = diamond(flip,"⊙","Привязка к граням, вершинам, серединам и осям",() => {magnet = !magnet; select(active);});
+    const grid = diamond(layout,"⊞",sides ? "Разложить ромбы парами" : "Разложить фазы сеткой 2×2",() => arrange(false));
+    const back = diamond(layout,"↶","Отменить изменение раскладки",() => travel(undo,redo));
+    const next = diamond(layout,"↷","Повторить изменение раскладки",() => travel(redo,undo));
+    const stack = diamond(layout,"▣",sides ? "Совместить все ромбы с выбранным" : "Совместить все фазы с выбранной",() => arrange(true));
+    const actions = {grid,back,next,stack,snap:snapButton};
     if (!sides) {
+      const row = document.createElement("div");
       row.className = "phase-diamonds";
       desk.append(row);
-    }
-    function mode(symbol,title,caption,action) {
-      if (sides) return command(row,symbol,caption,title,action);
-      const label = document.createElement("label");
-      row.append(label);
-      const b = diamond(label,symbol,title,action);
-      label.append(caption);
-      return b;
-    }
-    const all = mode("⧉",sides ? "Двигать все достройки вместе" : "Двигать четыре фазы вместе","Вместе",() => {together = !together; hand = false; select(active);});
-    const panButton = mode("✥","Двигать поле за любую область","Поле",() => {hand = !hand; select(active);});
-    const center = mode("⌖",sides ? "Показать центр всей раскладки" : "Показать все четыре фазы с отступами","Центр",() => centre());
-    const arrows = sides ? group("На одну клетку","step","↔") : document.createElement("div");
-    if (!sides) {
+      function mode(symbol,title,caption,action) {
+        const label = document.createElement("label");
+        row.append(label);
+        const button = diamond(label,symbol,title,action);
+        label.append(caption);
+        return button;
+      }
+      actions.all = mode("⧉","Двигать четыре фазы вместе","Вместе",() => {together = !together; hand = false; select(active);});
+      actions.pan = mode("✥","Двигать поле за любую область","Поле",() => {hand = !hand; select(active);});
+      actions.center = mode("⌖","Показать все четыре фазы с отступами","Центр",() => centre());
+      const arrows = document.createElement("div");
       arrows.className = "phase-arrows";
       row.append(arrows);
+      const steps = [["←",-1,0,"Влево"],["↑",0,-1,"Вверх"],["↓",0,1,"Вниз"],["→",1,0,"Вправо"]];
+      for (const [symbol,x,y,caption] of steps) diamond(arrows,symbol,caption + " на одну клетку",() => nudge(active,x,y));
+    } else if (!menu) {
+      window.MayatnikRhombGroups?.mount([...tools.children], "romb-side-editor-groups", {tabGrid:true, flowTabs:true});
     }
-    const stepButtons = [["←",-1,0,"Влево"],["↑",0,-1,"Вверх"],["↓",0,1,"Вниз"],["→",1,0,"Вправо"]];
-    for (const [symbol,x,y,caption] of stepButtons) addButton(arrows,symbol,caption + " на одну клетку",() => nudge(active,x,y),caption);
-    if (sides && !menu) window.MayatnikRhombGroups?.mount([...tools.children], "romb-side-editor-groups",
-      {tabGrid:true, flowTabs:true});
-    for (const [name,b] of Object.entries({grid,back,next,stack,all,pan:panButton,center,snap:snapButton})) b.dataset.phaseAction = name;
+    for (const [name,button] of Object.entries(actions)) button.dataset.phaseAction = name;
     const sideLabels = [];
     const handles = coordinates.map((label,i) => {
       const handle = document.createElement("button");
@@ -412,8 +389,8 @@
       viewport.classList.toggle("move-together", together && !hand);
       viewport.classList.toggle("is-panning", hand);
       snapButton.setAttribute("aria-pressed",String(magnet));
-      all.setAttribute("aria-pressed",String(together && !hand));
-      panButton.setAttribute("aria-pressed",String(hand));
+      actions.all?.setAttribute("aria-pressed",String(together && !hand));
+      actions.pan?.setAttribute("aria-pressed",String(hand));
       back.disabled = !undo.length;
       next.disabled = !redo.length;
       for (const button of transforms) {
@@ -423,7 +400,7 @@
       for (let i = 0; i < handles.length; i++) {
         const pressed = String(i === active);
         handles[i].setAttribute("aria-pressed", pressed);
-        choices[i].setAttribute("aria-pressed", pressed);
+        choices[i]?.setAttribute("aria-pressed", pressed);
       }
     }
     select(active);
@@ -477,10 +454,10 @@
       place(0, left, right, w - pad);
       place(1, top, bottom, h - bottomPad);
     }
-    function sideAreas(includeSource = true, points = positions) {
+    function sideAreas() {
       const {count,width,height,source} = snapshot;
-      const areas = points.slice(0,count).map(([x,y]) => [x,y,x+width,y+height]);
-      if (includeSource && source && sourcePosition) {
+      const areas = positions.slice(0,count).map(([x,y]) => [x,y,x+width,y+height]);
+      if (source && sourcePosition) {
         const [x,y] = sourcePosition;
         areas.push([x,y,x+source.width,y+source.height]);
       }
@@ -498,6 +475,13 @@
     }
     function between(value, a, b) {
       return Math.max(Math.min(a,b), Math.min(value,Math.max(a,b)));
+    }
+    function sideAxisCenter() {
+      const unit = snapshot.ratio / pixelsPerCell;
+      const offsetX = snapshot.width / 2, offsetY = snapshot.height / 2;
+      // Keep the displayed guides on a cell centre that a diamond can reach.
+      return [Math.round(camera[0] + viewport.clientWidth * unit / 2 - offsetX) + offsetX,
+        Math.round(camera[1] + viewport.clientHeight * unit / 2 - offsetY) + offsetY];
     }
     function limitSideCamera() {
       const limits = sideLimits(), areas = sideAreas();
@@ -617,11 +601,17 @@
       if (sides) {
         if (snapshot.source) sourcePosition ??= [Math.round(camera[0] + w * .3 / zoom - snapshot.source.width / 2),
           Math.round(camera[1] + h * .5 / zoom - snapshot.source.height / 2)];
-        limitSideCamera();
+        if (!drag && !sourceDrag) limitSideCamera();
+        const [axisX,axisY] = sideAxisCenter();
+        axes.style.setProperty("--romb-side-axis-x", (axisX - camera[0]) * zoom + "px");
+        axes.style.setProperty("--romb-side-axis-y", (axisY - camera[1]) * zoom + "px");
         const match = drag?.match;
-        const target = match?.index < 0 ? "ось поля" : "ромб " + (match?.index + 1);
+        const [dragX,dragY] = drag ? positions[drag.index] : [];
+        axes.toggleAttribute("data-snap-x", !!match && dragX + width / 2 === axisX);
+        axes.toggleAttribute("data-snap-y", !!match && dragY + height / 2 === axisY);
         snapNote.hidden = !match;
         if (match) {
+          const target = match.index < 0 ? "оси поля" : "ромб " + (match.index + 1);
           const text = "Ромб " + (drag.index + 1) + " ↔ " + target + " · " + match.label;
           if (snapNote.textContent !== text) snapNote.textContent = text;
         }
@@ -785,13 +775,7 @@
     function nudge(index, dx, dy) {
       if (!positions || !snapshot) return;
       remember();
-      if (sides && dy) {
-        if (together) {
-          const areas = sideAreas(false), top = Math.min(...areas.map(area => area[1]));
-          const bottom = Math.max(...areas.map(area => area[3]));
-          dy = limitSideObject(top + dy, bottom - top) - top;
-        } else dy = limitSideObject(positions[index][1] + dy, snapshot.height) - positions[index][1];
-      }
+      if (sides && dy) dy = limitSideObject(positions[index][1] + dy, snapshot.height) - positions[index][1];
       positions = positions.map(([x,y],i) => together || i === index ? [x+dx,y+dy] : [x,y]);
       select(index);
       const zoom = pixelsPerCell / snapshot.ratio;
@@ -823,7 +807,7 @@
         });
       }
 
-      choices[index].addEventListener("keydown", event => moveFromKey(event, index));
+      choices[index]?.addEventListener("keydown", event => moveFromKey(event, index));
       handle.addEventListener("keydown", event => moveFromKey(event, index));
       handle.addEventListener("focus", () => select(index));
       handle.addEventListener("pointerdown", event => {
@@ -836,7 +820,7 @@
           : snapshot.tiles.map((tile,i) => outline(tile.freeCells, snapshot.width, snapshot.height)
             .map(([x,y]) => [orientation[i] & 1 ? snapshot.width - x : x, orientation[i] & 2 ? snapshot.height - y : y]));
         const targets = shapes.flatMap((shape,i) => i === index ? [] : [{...geometry(shape, positions[i]), index:i}]);
-        targets.push({axes:[0,0], edges:[], anchors:[], index:-1});
+        targets.push({axes:sides ? sideAxisCenter() : [0,0], edges:[], anchors:[], index:-1});
         drag = {pointer:event.pointerId, index, before:capture(), together, start:positions[index], x:event.clientX, y:event.clientY,
           camera:camera.slice(), shape:shapes[index], targets};
       });
@@ -868,14 +852,10 @@
       const position = [drag.start[0] + (drag.pointerX-drag.x)*scale + camera[0]-drag.camera[0],
         drag.start[1] + (drag.pointerY-drag.y)*scale + camera[1]-drag.camera[1]];
       if (drag.together) {
-        let [dx,dy] = position.map((v,i) => Math.round(v-drag.start[i]));
-        if (sides) {
-          const areas = sideAreas(false,drag.before), top = Math.min(...areas.map(area => area[1]));
-          const bottom = Math.max(...areas.map(area => area[3]));
-          dy = limitSideObject(top + dy, bottom - top) - top;
-        }
+        const [dx,dy] = position.map((v,i) => Math.round(v-drag.start[i]));
         positions = drag.before.map(([x,y]) => [x+dx,y+dy]);
       } else {
+        if (sides) drag.targets.at(-1).axes = sideAxisCenter();
         const point = drag.shape ? snap(drag.shape, position, drag.targets, 6*scale, sides) : position.map(Math.round);
         if (sides) {
           point[1] = limitSideObject(point[1], snapshot.height);
@@ -1001,7 +981,7 @@
         snapshot = {...value, cellSize, count};
         if (sides) pixelsPerCell = cellSize;
         if (sides && (reframe || resize)) {
-          for (let i = 0; i < handles.length; i++) handles[i].hidden = choices[i].hidden = i >= count;
+          for (let i = 0; i < handles.length; i++) handles[i].hidden = i >= count;
           if (active >= count) select(0);
           positions ??= initialLayout(snapshot);
           // At high magnification the gap between four diamonds can occupy the entire viewport.
@@ -1042,5 +1022,5 @@
     };
   }
 
-  window.MayatnikRhombFreePhases = {mount, validPositions, diamond, command};
+  window.MayatnikRhombFreePhases = {mount, validPositions, diamond};
 })();

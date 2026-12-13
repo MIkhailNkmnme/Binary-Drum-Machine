@@ -70,7 +70,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=019"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=016"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=017"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
@@ -81,7 +81,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=6">
   <script defer src="mayatnik-rhomb-builder.js?v=10"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=521"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=522"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1955,23 +1955,21 @@
       gap:2px; max-width:100%; padding:2px;
       justify-content:center; align-items:start;
     }
-    #romb-side-workbench .romb-side-command-group button.gz-hx {
-      flex:0 0 auto; width:var(--gz-w); max-width:100%; text-shadow:none;
-    }
-    #romb-side-workbench .romb-side-command-group button.gz-hx:enabled:is(:hover,:focus-visible,:active) {
-      --romb-button-outline:var(--c);
-    }
-    #romb-side-workbench .romb-side-command-group button.gz-hx:enabled:active::before { inset:3px; }
-    #romb-side-workbench .romb-side-command-group button.gz-hx:disabled {
-      --romb-button-outline:var(--line);
-      opacity:.55; cursor:default;
-    }
     [data-romb-side-menu] { --romb-group-color:#70d6dc; }
-    #romb-side-workbench .gz-ic, [data-romb-side-menu] .gz-ic { color:var(--side-color,var(--c)); }
-    #romb-free-sides [data-phase-transform="3"] > .gz-ic,
-    [data-romb-side-menu] [data-phase-transform="3"] > .gz-ic { width:25px; font-size:10px!important; }
-    #romb-side-workbench button[data-free-phase-choice],
-    [data-romb-side-menu] button[data-free-phase-choice] { --c:var(--side-color); }
+    .romb-side-command-grid {
+      display:flex; flex-wrap:wrap; justify-content:center; justify-self:center;
+      width:96px; max-width:100%; margin:0 auto;
+    }
+    .romb-draft-two .romb-side-command-grid button.romb-view-mode {
+      --romb-mode-size:44px; --romb-view-face:#101a24ed; margin:2px;
+      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); color:#d4efff; font:19px/1 system-ui;
+    }
+    .romb-draft-two .romb-side-command-grid button.romb-view-mode.small { font-size:11px; }
+    .romb-draft-two .romb-side-command-grid button.romb-view-mode:enabled:is(:hover,:focus-visible,[aria-pressed="true"]) {
+      color:#70d6dc; --romb-view-face:#101a24ed;
+    }
+    .romb-side-command-grid .romb-view-mode:focus-visible svg { stroke-dasharray:4 2; }
+    .romb-side-command-grid .romb-view-mode:disabled { opacity:.35; cursor:default; }
     #romb-free-sides .phase-desk {
       display:block; flex-basis:100%; min-width:0; margin:0; border:0; background:none;
     }
@@ -1980,7 +1978,24 @@
     #romb-free-sides .phase-tools > .romb-foldable::before { content:none; }
     #romb-free-sides .romb-foldable .zgh-head { cursor:grab; touch-action:none; }
     #romb-free-sides .romb-tab-dragging .zgh-head { cursor:grabbing; }
-    #romb-side-source { --romb-mode-size:44px; justify-self:center; font-size:16px; }
+    #romb-free-sides > #romb-side-source {
+      --romb-mode-size:44px; position:absolute; z-index:5; top:6px; left:50%;
+      transform:translateX(-50%); font-size:16px;
+      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    }
+    .romb-side-center-axes { position:absolute; inset:0; z-index:1; pointer-events:none; }
+    .romb-side-center-axes::before, .romb-side-center-axes::after {
+      content:""; position:absolute; border-color:#95c2cf88; border-style:dashed; border-width:0;
+    }
+    .romb-side-center-axes::before {
+      top:0; bottom:0; left:var(--romb-side-axis-x,50%); border-left-width:1px;
+    }
+    .romb-side-center-axes::after {
+      left:0; right:0; top:var(--romb-side-axis-y,50%); border-top-width:1px;
+    }
+    .romb-side-center-axes[data-snap-x]::before, .romb-side-center-axes[data-snap-y]::after {
+      border-color:#a6f7f4;
+    }
     #romb-side-origin {
       flex-basis:100%; display:flex; flex-wrap:wrap; justify-content:center; align-items:center;
       gap:2px 6px; min-width:0; font:11px/1.3 system-ui;
@@ -2021,7 +2036,7 @@
     #romb-free-sides .romb-free-phase-handle { clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); }
     #romb-free-sides .romb-free-phase-handle::before { display:none; }
     #romb-free-sides .romb-free-phase-handle svg { position:absolute; inset:0; width:100%; height:100%; fill:none; stroke:var(--side-color); stroke-width:2; opacity:.5; }
-    #romb-free-sides :is(.move-together .romb-free-phase-handle,.romb-free-phase-handle[aria-pressed=true]) svg { opacity:1; stroke-width:4; }
+    #romb-free-sides .romb-free-phase-handle[aria-pressed=true] svg { opacity:1; stroke-width:4; }
     #romb-free-sides .romb-free-phase-handle[data-origin-preview] { z-index:2; }
     #romb-free-sides .romb-free-phase-handle[data-origin-preview] svg {
       opacity:1; stroke-width:7; filter:drop-shadow(0 0 1px #07131e);
@@ -5113,17 +5128,15 @@
               <canvas role="img" aria-label="Подвижные зеркальные достройки"></canvas>
             </div>
           </div>
+          <button type="button" class="romb-view-mode" id="romb-side-source" aria-controls="romb-side-origin-field"
+            aria-expanded="false" aria-pressed="false" aria-label="Показать поле">
+            <svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">▣</span>
+          </button>
           <div class="romb-side-map-panel" touch-action="none" role="group" aria-label="Мини-карта достроек">
             <button type="button" class="romb-side-map-grip" touch-action="none"
               aria-label="Переместить мини-карту" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Alt+Home"
               title="Переместить мини-карту. Двойной щелчок возвращает на место">⠿</button>
             <div class="romb-control-group romb-side-command-group" id="romb-side-blend" role="group" aria-label="Наложение ромбов" hidden></div>
-            <div class="romb-control-group romb-side-command-group" id="romb-side-source-control" hidden>
-              <button type="button" class="romb-view-mode" id="romb-side-source" aria-controls="romb-field-stage"
-                aria-expanded="false" aria-pressed="false" title="Показать исходное поле" aria-label="Показать поле">
-                <svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">▣</span>
-              </button>
-            </div>
             <div id="romb-side-origin" aria-label="Из каких половин достроены ромбы"></div>
             <div class="phase-desk"></div>
           </div>
