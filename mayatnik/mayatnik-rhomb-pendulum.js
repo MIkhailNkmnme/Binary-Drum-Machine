@@ -56,6 +56,8 @@
   const sideLayouts = ["column", "diagonal-left", "diagonal-right", "diamond"];
   const sideWorkbench = byId("romb-side-workbench"), sideEditorPanel = byId("romb-free-sides");
   const sideSourceButton = byId("romb-side-source");
+  const sideSourceControl = byId("romb-side-source-control"), sideBlendGroup = byId("romb-side-blend");
+  let sideMenuGroups = [];
   const sideColors = ["#86efff", "#ffd38c", "#c8afff", "#ff9ea0"];
   const sideLabels = ["левой половины первого ромба", "правой половины первого ромба",
     "левой половины второго ромба", "правой половины второго ромба"];
@@ -7737,10 +7739,12 @@
     const tools = sides && !!sideEditor;
     const editing = tools && sideAssemblyLayout === "free";
     fieldBoard.toggleAttribute("data-side-tools",tools);
+    for (const group of sideMenuGroups) {
+      if (group.hidden === editing) group.hidden = !editing;
+    }
     if (!editing) showSideSource = false;
     fieldBoard.toggleAttribute("data-side-source-hidden", editing && !showSideSource);
     if (sideSourceButton) {
-      sideSourceButton.parentElement.hidden = !editing;
       if (editing && sideSourceButton.getAttribute("aria-expanded") !== String(showSideSource)) {
         const label = showSideSource ? "Скрыть поле" : "Показать поле";
         sideSourceButton.setAttribute("aria-expanded", String(showSideSource));
@@ -8258,13 +8262,14 @@
       const count = sources.length * 2;
       const odd = sideAssemblyStep() % 2 === 1;
       sideOriginMap.update(count, odd);
-      byId("romb-side-blend").hidden = !editing;
       for (const [blend,button] of sideBlendButtons) {
         const selected = String(blend === freeSideBlend);
         if (button.getAttribute("aria-pressed") !== selected) button.setAttribute("aria-pressed", selected);
         if (button.disabled !== !!liveRecorder?.active) button.disabled = !!liveRecorder?.active;
       }
-      if (sideEditorPanel.inert !== !!liveRecorder?.active) sideEditorPanel.inert = !!liveRecorder?.active;
+      const locked = !!liveRecorder?.active;
+      if (sideEditorPanel.inert !== locked) sideEditorPanel.inert = locked;
+      for (const group of sideMenuGroups) if (group.inert !== locked) group.inert = locked;
       if (editing && count) {
         // Paint just the viewport. A large N or a distant tile must not allocate a canvas for the whole layout.
         sideEditor.paint({width:2*radius+1, height:rows, ratio, cellSize:scale, count,
@@ -12746,23 +12751,43 @@
   function mountSideWorkbench() {
     const editor = window.MayatnikRhombFreePhases;
     if (!draftTwo || !mainTab || !sideWorkbench || !editor) return;
+    const menu = !variantPane && !inline && !hubScene && !hubFour ? byId("romb-controls") : null;
     sideOriginMap = mountSideOriginMap(byId("romb-side-origin"));
     sideEditor = editor.mount(sideEditorPanel, () => { save(); redraw(); },
-      {labels:sideLabels,colors:sideColors,initialLayout:sidePairs,onSelect:sideOriginMap.select});
+      {labels:sideLabels,colors:sideColors,initialLayout:sidePairs,onSelect:sideOriginMap.select, menu});
     sideAssemblyLayout = "free";
     sideSourceButton.addEventListener("click", () => {
       showSideSource = !showSideSource;
       redraw();
     });
-    const blends = byId("romb-side-blend");
     for (const blend of ["xor","and","xnor"]) {
       const name = blend.toUpperCase();
-      const button = editor.command(blends,"",name,"Наложение достроек по " + name,() => {
+      const button = editor.command(sideBlendGroup,"",name,"Наложение достроек по " + name,() => {
         freeSideBlend = blend;
         save();
         redraw();
       });
       sideBlendButtons.set(blend,button);
+    }
+    if (menu) {
+      for (const [group,id,title,icon] of [
+        [sideBlendGroup,"side-blend","Наложение","▣"],
+        [sideSourceControl,"side-source","Исходное поле","◇"]
+      ]) {
+        group.dataset.rombGroup = id;
+        group.dataset.rombSideMenu = "";
+        group.setAttribute("role", "group");
+        group.setAttribute("aria-label", title);
+        const heading = document.createElement("span");
+        heading.className = "romb-group-title";
+        heading.dataset.icon = icon;
+        heading.textContent = title;
+        group.prepend(heading);
+        menu.append(group);
+      }
+      sideMenuGroups = [...menu.querySelectorAll("[data-romb-side-menu]")];
+    } else {
+      sideMenuGroups = [sideSourceControl, sideBlendGroup];
     }
     placeSideToolbar();
   }
@@ -13173,6 +13198,7 @@
     const holder = byId("romb-coin-controls");
     if (!holder) return;
     const controls = byId("romb-controls").cloneNode(true);
+    for (const group of controls.querySelectorAll("[data-romb-side-menu]")) group.remove();
     controls.querySelector("#romb-area-fill-controls")?.remove();
     controls.querySelector("#romb-adjacent-fill-controls")?.remove();
     controls.querySelector("#romb-axis-search-controls")?.remove();

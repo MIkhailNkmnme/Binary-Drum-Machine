@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.012. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.013. */
 (() => {
   "use strict";
 
@@ -140,16 +140,20 @@
     const desk = root.querySelector(".phase-desk");
     desk.replaceChildren();
     desk.style.translate = "";
-    const constrainDesk = movableDesk(desk, root);
-    const info = document.createElement("output"), tools = document.createElement("div");
-    tools.className = "phase-tools";
-    desk.append(info, tools);
+    const menu = options.menu;
+    const constrainDesk = menu ? null : movableDesk(desk, root);
+    const info = document.createElement("output"), tools = menu ?? document.createElement("div");
+    desk.append(info);
+    if (!menu) {
+      tools.className = "phase-tools";
+      desk.append(tools);
+    }
     const coordinates = options.labels ?? ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
     const sides = !!options.labels;
     const addButton = (parent, symbol, title, action, caption) => sides
       ? command(parent, symbol, caption, title, action)
       : diamond(parent, symbol, title, action);
-    if (sides) tools.classList.add("romb-side-groups");
+    if (sides && !menu) tools.classList.add("romb-side-groups");
     function group(name, id, icon) {
       const el = document.createElement("div");
       el.setAttribute("role","group");
@@ -157,6 +161,10 @@
       if (sides) {
         el.className = "romb-control-group romb-side-command-group";
         el.dataset.rombGroup = id;
+        if (menu) {
+          el.dataset.rombSideMenu = "";
+          el.hidden = true;
+        }
         const title = document.createElement("span");
         title.className = "romb-group-title";
         title.dataset.icon = icon;
@@ -222,9 +230,10 @@
     }
     const stepButtons = [["←",-1,0,"Влево"],["↑",0,-1,"Вверх"],["↓",0,1,"Вниз"],["→",1,0,"Вправо"]];
     for (const [symbol,x,y,caption] of stepButtons) addButton(arrows,symbol,caption + " на одну клетку",() => nudge(active,x,y),caption);
-    if (sides) window.MayatnikRhombGroups?.mount([...tools.children], "romb-side-editor-groups",
+    if (sides && !menu) window.MayatnikRhombGroups?.mount([...tools.children], "romb-side-editor-groups",
       {tabGrid:true, flowTabs:true});
     for (const [name,b] of Object.entries({grid,back,next,stack,all,pan:panButton,center,snap:snapButton})) b.dataset.phaseAction = name;
+    const sideLabels = [];
     const handles = coordinates.map((label,i) => {
       const handle = document.createElement("button");
       handle.className = "romb-free-phase-handle";
@@ -235,9 +244,17 @@
         handle.style.setProperty("--side-color",options.colors[i]);
         handle.setAttribute("aria-label", handle.title);
         handle.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="50,0 100,50 50,100 0,50" vector-effect="non-scaling-stroke"/></svg>';
+        name.className = "romb-side-rhomb-number";
+        name.setAttribute("aria-hidden", "true");
+        name.style.setProperty("--side-color",options.colors[i]);
+        name.textContent = String(i+1);
+        name.hidden = true;
+        sideLabels.push(name);
+        surface.append(name);
+      } else {
+        name.textContent = label;
+        handle.append(name);
       }
-      name.textContent = sides ? String(i+1) : label;
-      handle.append(name);
       surface.append(handle);
       return handle;
     });
@@ -344,6 +361,33 @@
       return handles.map((_,i) => [gap + (i%2)*(width+gap), gap + Math.floor(i/2)*(height+gap)]);
     }
 
+    function placeSideLabels(centers, rx, ry, width, height) {
+      const halfWidth = 9, halfHeight = 7, gap = 4, occupied = [];
+      for (const [i, label] of sideLabels.entries()) {
+        const center = centers[i];
+        let spot;
+        if (center && center.x + rx > 0 && center.x - rx < width && center.y + ry > 0 && center.y - ry < height) {
+          const {x,y} = center;
+          const edgeX = rx + halfWidth + gap, edgeY = ry + halfHeight + gap;
+          const candidates = [[x,y-edgeY],[x+edgeX,y],[x-edgeX,y],[x,y+edgeY]];
+          spot = candidates.find(([px,py]) => px >= halfWidth && px <= width - halfWidth &&
+            py >= halfHeight && py <= height - halfHeight && !occupied.some(([a,b]) =>
+              Math.abs(a-px) < 2 * halfWidth && Math.abs(b-py) < 2 * halfHeight) &&
+            !centers.some(({x,y}) => {
+              const dx = Math.max(0, Math.abs(px-x) - halfWidth - 2);
+              const dy = Math.max(0, Math.abs(py-y) - halfHeight - 2);
+              return dx / rx + dy / ry <= 1;
+            }));
+        }
+        label.hidden = !spot;
+        if (spot) {
+          label.style.left = spot[0] + "px";
+          label.style.top = spot[1] + "px";
+          occupied.push(spot);
+        }
+      }
+    }
+
     function render() {
       if (root.hidden || !snapshot) return;
       const {width, height, ratio, tiles, palette, highlights, mode} = snapshot;
@@ -356,21 +400,25 @@
         fitPhases(true);
       }
       if (!w || !h) return;
-      constrainDesk();
+      constrainDesk?.();
       const [x,y] = positions[active];
       const scaleLabel = pixelsPerCell < snapshot.cellSize ? " · обзор " + Math.round(100 * pixelsPerCell / snapshot.cellSize) + "%" : "";
       const line = "⠿  #" + (active+1) + (sides ? " из " : " ") + coordinates[active] + " · X " + x + "  Y " + y + " · " + width + " × " + height + scaleLabel;
       if (info.textContent !== line) info.textContent = line;
       const zoom = pixelsPerCell / ratio;
       const originX = Math.round(camera[0] * pixelsPerCell), originY = Math.round(camera[1] * pixelsPerCell);
+      const centers = [];
       for (let i = 0; i < positions.length; i++) {
         const [x, y] = positions[i];
         const handle = handles[i];
-        handle.style.left = (x * pixelsPerCell - originX) / ratio + "px";
-        handle.style.top = (y * pixelsPerCell - originY) / ratio + "px";
+        const left = (x * pixelsPerCell - originX) / ratio, top = (y * pixelsPerCell - originY) / ratio;
+        handle.style.left = left + "px";
+        handle.style.top = top + "px";
         handle.style.width = width * zoom + "px";
         handle.style.height = height * zoom + "px";
+        if (sides && i < snapshot.count) centers.push({x:left+width*zoom/2, y:top+height*zoom/2});
       }
+      if (sides) placeSideLabels(centers, width*zoom/2, height*zoom/2, w, h);
       const gridSize = sides ? 8 * zoom : 8 * zoom * Math.max(1, Math.ceil(4 / (8 * zoom)));
       surface.style.setProperty("--romb-free-grid-size", gridSize + "px");
       surface.style.backgroundPosition = (-originX / ratio % gridSize) + "px " + (-originY / ratio % gridSize) + "px";
@@ -606,6 +654,7 @@
         handles[previousDrag.index].releasePointerCapture(previousDrag.pointer);
       }
       snapshot = raster = null;
+      for (const label of sideLabels) label.hidden = true;
       zoomAnchor = null;
       if (resizeObserver) resizeObserver.disconnect();
       lastWidth = lastHeight = 0;
