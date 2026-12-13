@@ -8,7 +8,23 @@ const firstFrame=Number(process.env.XOR_SCENE||651);
 if(![651,1093].includes(firstFrame))throw Error("Unknown XOR scene");
 const id="sides-xor-1024-"+firstFrame, width=1024;
 const scene=require("../"+id+"/scene.json");
+const recolor=firstFrame===1093 && process.argv[2]==="part" && Number(process.argv[3])>=2;
+if(recolor){
+  const {bitPalette,fieldBackground}=require("../"+id+"/color-scene.json").settings;
+  Object.assign(scene.settings,{bitPalette,fieldBackground});
+}
 const rows=firstFrame===651?1056:1417, height=rows+(rows%2);
+// CSS radial-gradient(ellipse at center, #094051, #0b1620 90%) on the field board.
+function fieldPixels(){
+  const background=new Uint32Array(width*height).fill(0xff000000);
+  if(scene.settings.fieldBackground==="default"){
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+      const t=Math.min(1,Math.hypot((2*x+1)/width-1,(2*y+1)/height-1)/(.9*Math.SQRT2));
+      background[y*width+x]=0xff000000 | Math.round(9+2*t) | Math.round(64-42*t)<<8 | Math.round(81-49*t)<<16;
+    }
+  }
+  return background;
+}
 const runtime=process.env.VIDEO_RUNTIME || path.join(process.env.LOCALAPPDATA,"Zerkalius/video-runtime-20261207");
 const ffmpeg=process.env.FFMPEG || path.join(process.env.LOCALAPPDATA,"Zerkalius/ffmpeg-runtime/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v7.1.exe");
 const destination=path.resolve(process.env.VIDEO_OUTPUT||path.join(root,"../archive/renders",id));
@@ -43,7 +59,7 @@ function createModel(){
     new Function("window",source("mayatnik/mayatnik-"+name+".js"))(window);
   const cssColors=Object.fromEntries(Array.from(html.matchAll(/(--romb-[\w-]+):\s*(#[0-9a-f]{6})/gi),([,key,value])=>[key,value]));
   const noop=()=>{};
-  const scope={window,document,ImageData,Path2D,URLSearchParams,URL,scene,matchMedia:()=>({matches:false,addEventListener:noop}),
+  const scope={window,document,ImageData,Path2D,URLSearchParams,URL,scene,fieldPixels,matchMedia:()=>({matches:false,addEventListener:noop}),
     MAYATNIK:moduleAt("mayatnik/mayatnik-core.js"),MayatnikEdgeFlow:moduleAt("mayatnik/mayatnik-edge-flow.js"),
     location:window.location,localStorage:window.localStorage,sessionStorage:window.sessionStorage,
     getComputedStyle:element=>({getPropertyValue:name=>element.style.getPropertyValue(name)||cssColors[name]||""}),
@@ -64,8 +80,7 @@ function createModel(){
     const {width:W,height:H}=sample;
     if(W!==1023||H!==${rows}||sample.tiles.length!==2||!sideRecolor||sample.blend!=="xor")throw Error("Unexpected geometry "+JSON.stringify([W,H,sample.tiles.length,sideRecolor,sample.blend]));
     const raster={width:W,height:H,pixels:new Uint32Array(W*H)};
-    const output=new Uint32Array(1024*${height});
-    output.fill(0xff000000);
+    const backdrop=fieldPixels(), output=backdrop.slice();
     return (target,transparent=false)=>{
       while(frame<target)advancePass();
       const layout=freeSidePlacement(sideAssemblySources(),scene.settings.freeSidePositions,true);
@@ -73,7 +88,10 @@ function createModel(){
       paintSideCompositionColors(raster,{bits,W,H,x:0,y:0,scale:1});
       if(transparent)return raster.pixels;
       for(let row=0;row<H;row++){
-        for(let col=0;col<W;col++)output[row*1024+col]=raster.pixels[row*W+col] | 0xff000000;
+        for(let col=0;col<W;col++){
+          const at=row*1024+col, pixel=raster.pixels[row*W+col];
+          output[at]=(pixel>>>24) ? pixel|0xff000000 : backdrop[at];
+        }
       }
       return output;
     };
@@ -124,7 +142,7 @@ async function encode(i) {
     const bytes=Buffer.from(words.buffer);
     await new Promise((resolve,reject)=>encoder.stdin.write(bytes,err=>err?reject(err):resolve()));
     if(n===0 || (n+1)%16===0) {
-      fs.writeFileSync(log,JSON.stringify({part:i,first,at,written:n+1,seconds:Math.round((Date.now()-start)/100)/10,
+      fs.writeFileSync(log,JSON.stringify({part:i,first,at,written:n+1,recolor,seconds:Math.round((Date.now()-start)/100)/10,
         bytes:fs.existsSync(partial)?fs.statSync(partial).size:0}));
     }
   }
