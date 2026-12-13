@@ -77,11 +77,11 @@
   <script defer src="mayatnik-rhomb-gif-order.js?v=001"></script>
   <script defer src="mayatnik-rhomb-phase-preview.js?v=006"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-view-turn.css?v=001">
-  <script defer src="mayatnik-rhomb-view-turn.js?v=001"></script>
+  <script defer src="mayatnik-rhomb-view-turn.js?v=002"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=6">
   <script defer src="mayatnik-rhomb-builder.js?v=10"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=507"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=508"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1414,7 +1414,8 @@
       height: 0; margin-inline: auto; pointer-events: none;
     }
     main:not(.romb-zen) .romb-full-height > #romb-field-stage {
-      height: calc(var(--field-height) + var(--romb-field-top-scroll-space, 0px)); overflow-anchor: none;
+      height: calc(var(--field-height) + var(--romb-field-top-scroll-space, 0px) + var(--romb-field-bottom-scroll-space, 0px));
+      overflow-anchor: none;
     }
     main:not(.romb-zen) .romb-full-height > #romb-field-stage:has(#romb-overview:not([hidden])) {
       min-height: calc(var(--romb-overview-height, 0px) + 16px);
@@ -3404,7 +3405,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=331">Инструкция</a>
+      <a href="romb-instruction.html?v=338">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>

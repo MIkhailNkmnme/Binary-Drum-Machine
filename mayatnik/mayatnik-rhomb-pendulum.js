@@ -233,7 +233,7 @@
   let updateBrandFramePresentation;
   const centerScrollBandMaxWidth = 128;
   let fieldCenterReferenceHeight = 0;
-  let fieldTopScrollSpace = 0;
+  let fieldTopScrollSpace = 0, fieldBottomScrollSpace = 0;
   const frameControl = byId("romb-frame-control");
   const frameControls = [frameControl];
   const cycleNote = byId("romb-cycle-note");
@@ -5011,10 +5011,11 @@
       !fieldBoard.classList.contains("romb-phases-only");
   }
 
-  function panCenter(center, extent, visible) {
+  function panCenter(center, extent, visible, allowBottomCenter = false) {
     // Keep the centre of a small drawing reachable, even at the edge of the viewport.
     const radius = Math.max(0, (extent - visible) / 2) + .4 * visible;
-    return clamp(center, extent / 2 - radius, extent / 2 + radius);
+    const last = extent / 2 + radius;
+    return clamp(center, extent / 2 - radius, allowBottomCenter ? Math.max(extent, last) : last);
   }
 
   function matchingBlock(row, col, firstCenter, secondCenter) {
@@ -6886,7 +6887,7 @@
     fieldCenterReferenceHeight = 0;
     let cssHeight = null;
     let minHeight = "";
-    let topScrollSpace = 0;
+    let topScrollSpace = 0, bottomScrollSpace = 0;
     if (fullHeight) {
       const rect = fieldStage.getBoundingClientRect(), ratio = devicePixelRatio || 1;
       const scale = scaleFor(rect, view, bounds);
@@ -6912,6 +6913,9 @@
       const normalDraftField = draftTwo && mainTab && !wave && !selectedAssembly && !options.cornerPhases &&
         !view.gifCrop.enabled && !rhombCopiesActive();
       const visibleHeight = innerHeight - (parseFloat(fieldBoard.style.getPropertyValue("--romb-bottom-space")) || 42);
+      if (normalDraftField && !builder?.editing && !frameSequenceActive() && cssHeight >= visibleHeight) {
+        bottomScrollSpace = Math.ceil(Math.max(0, visibleHeight) / 2);
+      }
       if (!mobileDraft?.matches && !fieldTurn?.active &&
           ((normalDraftField && cssHeight >= visibleHeight) ||
            (canPanDraftField() && (fieldBoard.hasAttribute("data-assembly-stack") || cssHeight >= visibleHeight)))) {
@@ -6939,6 +6943,10 @@
     }
     if (fieldBoard.style.getPropertyValue("--romb-field-min-height") !== minHeight) {
       fieldBoard.style.setProperty("--romb-field-min-height", minHeight);
+    }
+    if (bottomScrollSpace !== fieldBottomScrollSpace) {
+      fieldBottomScrollSpace = bottomScrollSpace;
+      fieldBoard.style.setProperty("--romb-field-bottom-scroll-space", bottomScrollSpace + "px");
     }
     if (scrollShift) {
       // Keep the same row on screen when changing the scroll range above it.
@@ -7228,7 +7236,9 @@
       if (start.fullHeight) {
         if (dy || start.scrolled || revealField) {
           const rows = start.bounds.bottom - start.bounds.top;
-          const limit = start.pageTop + Math.max(0, rows - start.visibleRows) * start.cssScale;
+          const limit = fieldBottomScrollSpace
+            ? start.pageTop + rows * start.cssScale - fieldBottomScrollSpace
+            : start.pageTop + Math.max(0, rows - start.visibleRows) * start.cssScale;
           const top = clamp(start.scrollTop + dy * start.cssScale, start.minTop, limit);
           if (revealField || scrollY >= start.minTop || top > start.minTop) {
             if (Math.abs(top - scrollY) >= 0.5) window.scrollTo({top, behavior: "instant"});
@@ -9404,6 +9414,9 @@
       const wholePair = !wave && !cornersStudy && liveTriangleCorners();
       const wholeStudy = wholeSingle || cornersStudy;
       const rhombLayout = !wave && liveCornerRhombs();
+      const hasMainField = fieldActions && mainTab && !wave && !compare && !assembly && !isolated && !four && !wholeStudy && !rhombLayout && !cycling;
+      const printedField = hasMainField ? fullFieldBounds() : null;
+      const axes = printedField && fieldAxesOrigin(printedField);
       const pageFieldHeight = layoutFieldHeight(bounds, selectedScale);
       if (assembly === "sides") {
         const value = Math.max(1, Math.ceil((bounds.bottom - bounds.top) * (compare ? 1 : selectedScale))) / ratio + "px";
@@ -9443,7 +9456,7 @@
       const centerLimit = canPan ? panCenter : boundCenter;
       let centerOffset = 0;
       if (!fixedVideoFormat() && fieldTurn?.active) {
-        fieldTurn.positionCamera(view,bounds,cssScale,fullHeight,fieldTopScrollSpace,boundCenter);
+        fieldTurn.positionCamera(view,bounds,cssScale,fullHeight,fieldTopScrollSpace,boundCenter,fieldBottomScrollSpace);
       } else if (!fixedVideoFormat()) {
         view.x = bounds.left + centerLimit(view.x - bounds.left, viewWidth, rect.width / cssScale);
         if (bookCamera) {
@@ -9453,13 +9466,24 @@
           // This canvas contains the whole bounds height, without viewport centering or scroll padding.
           view.y = (bounds.top + bounds.bottom) / 2;
         } else {
-          const scrollsWithPage = fullHeight && (!draftTwo || wholeStudy || fieldTopScrollSpace > 0 || rect.height <= viewHeight * cssScale);
+          const scrollsWithPage = fullHeight && (!draftTwo || wholeStudy || fieldTopScrollSpace > 0 || fieldBottomScrollSpace > 0 || rect.height <= viewHeight * cssScale);
           view.y = scrollsWithPage
             ? bounds.top + (rect.top - fieldStage.getBoundingClientRect().top + rect.height / 2 - fieldTopScrollSpace) / cssScale
-            : bounds.top + centerLimit(view.y - bounds.top, viewHeight, rect.height / cssScale);
+            : bounds.top + centerLimit(view.y - bounds.top, viewHeight, rect.height / cssScale, hasMainField && scale >= 1);
           // A layout inset must not accumulate in a movable camera on each repaint.
           centerOffset = Math.max(0, fieldCenterReferenceHeight - rect.height) / 2;
           if (!canPan) { view.y -= centerOffset / cssScale; centerOffset = 0; }
+        }
+      }
+      if (axes && scale < 1 && !builder?.editing && !view.gifCrop.enabled && !fixedVideoFormat() && !rhombCopiesActive()) {
+        // Only align across the screen. Its vertical direction still belongs to the scroll/pan camera.
+        const visible = fieldTurn?.active ? fieldTurn.visibleLogicalRect() :
+          {left:Math.max(0, rect.left), right:Math.min(document.documentElement.clientWidth, rect.right)};
+        if (fieldTurn?.odd) {
+          if (visible.bottom > visible.top) view.y = axes.y +
+            (rect.top + rect.height / 2 - (visible.top + visible.bottom) / 2) / cssScale;
+        } else if (visible.right > visible.left) {
+          view.x = axes.x + (rect.left + rect.width / 2 - (visible.left + visible.right) / 2) / cssScale;
         }
       }
       canvas.classList.toggle("romb-zoomed", !wholeStudy && (canPan || viewWidth * cssScale > rect.width + 0.5 ||
@@ -9495,11 +9519,9 @@
       }
       positionTransport(raster, scale, rect, w, h, wholeStudy || cycling);
       if (fieldActions) {
-        const hasMainField = mainTab && !wave && !compare && !assembly && !isolated && !four && !wholeStudy && !rhombLayout && !cycling;
         const showActions = hasMainField && !builder?.editing && !zen && !view.gifCrop.enabled;
-        const printedField = wave ? bounds : fullFieldBounds();
         const screen = hasMainField ? fieldScreenRect(rect, x, y, w, h, scale, printedField) : null;
-        positionFieldAxes(rect, screen, x, y, w, h, scale, printedField);
+        positionFieldAxes(rect, screen, x, y, w, h, scale, axes);
         positionFieldActions(rect, showActions ? screen : null, printedField);
       }
       if (wave) {
@@ -15608,7 +15630,16 @@
     return axis ? Math.floor(axis.position) - middleBoundary : 0;
   }
 
-  function positionFieldAxes(rect, screenField, x, y, width, height, scale, bounds) {
+  // One projected intersection drives both the camera and the dotted guides.
+  function fieldAxesOrigin(bounds) {
+    const [column, row] = fieldMeasureCenter(bounds);
+    const vertical = showFieldAxisA ? fieldAxisBoundary() - fieldColumns().origin :
+      trimColumns ? field.W / 2 - fieldColumns().origin : column;
+    const y = options.square ? (row - column) * Math.SQRT1_2 : row;
+    return {column:vertical, x:options.square ? y + Math.SQRT2 * vertical : vertical, y};
+  }
+
+  function positionFieldAxes(rect, screenField, x, y, width, height, scale, axes) {
     fieldAxis.toggleAttribute("hidden", !screenField);
     if (!screenField) return;
     const dock = play.getBoundingClientRect();
@@ -15617,15 +15648,12 @@
     if (fieldTurn?.active) screenField = fieldTurn.logicalBox(screenField);
     const top = Math.max(clip.top, rect.top), bottom = Math.min(rect.bottom, clip.bottom);
     if (bottom <= top) { fieldAxis.setAttribute("hidden", ""); return; }
-    const [column, row] = fieldMeasureCenter(bounds);
-    const verticalColumn = showFieldAxisA ? fieldAxisBoundary() - fieldColumns().origin :
-      trimColumns ? field.W / 2 - fieldColumns().origin : column;
     const at = row => rect.left + rect.width / width * (options.square
-      ? x + (row - rect.top) * height / rect.height - y + Math.SQRT2 * verticalColumn * scale
-      : x + verticalColumn * scale);
+      ? x + (row - rect.top) * height / rect.height - y + Math.SQRT2 * axes.column * scale
+      : x + axes.column * scale);
     const edgeTop = clamp(screenField.top, top, bottom), edgeBottom = clamp(screenField.bottom, top, bottom);
     const segment = (from, to) => from < to ? `M${at(from)} ${from}L${at(to)} ${to}` : "";
-    const horizon = rect.top + (y + (options.square ? (row - column) * Math.SQRT1_2 : row) * scale) * rect.height / height;
+    const horizon = rect.top + (y + axes.y * scale) * rect.height / height;
     const left = Math.max(clip.left, rect.left), right = Math.min(rect.right, clip.right);
     const edgeLeft = clamp(screenField.left, left, right), edgeRight = clamp(screenField.right, left, right);
     const horizontal = (from, to) => horizon >= top && horizon <= bottom && from < to
@@ -16553,7 +16581,7 @@
           mainView && fieldBoard.classList.contains("romb-full-height"));
       } else {
         camera.x -= (event.clientX - drag.x) / scale;
-        const panInside = element === canvas && canPanDraftField() && !fieldTopScrollSpace &&
+        const panInside = element === canvas && canPanDraftField() && !fieldTopScrollSpace && !fieldBottomScrollSpace &&
           !fieldBoard.hasAttribute("data-assembly-stack") &&
           element.clientHeight > (box.bottom - box.top) * scale;
         if (mainView && !panInside && fieldBoard.classList.contains("romb-full-height")) {

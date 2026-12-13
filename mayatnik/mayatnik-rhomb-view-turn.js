@@ -126,7 +126,7 @@
         Math.max(0,Math.min(innerWidth,r.right)-Math.max(0,r.left)),
         Math.max(0,Math.min(bottom,r.bottom)-Math.max(0,r.top))),logicalPoint);
     }
-    function positionCamera(camera,bounds,scale,fullHeight,topSpace,clampCenter) {
+    function positionCamera(camera,bounds,scale,fullHeight,topSpace,clampCenter,bottomSpace = 0) {
       const r = physicalRect(), source = logicalRect();
       const sx = bounds.right-bounds.left, sy = bounds.bottom-bounds.top;
       camera.x = bounds.left+clampCenter(camera.x-bounds.left,sx,source.width/scale);
@@ -134,7 +134,7 @@
       if (!fullHeight) return;
       const extent = (turns%2 ? sx : sy)*scale;
       const offset = r.top-stage.getBoundingClientRect().top-topSpace;
-      const distance = extent <= r.height ? extent/2 : offset+r.height/2;
+      const distance = extent <= r.height && !bottomSpace ? extent/2 : offset+r.height/2;
       if (turns === 1) camera.x = bounds.left+distance/scale;
       else if (turns === 2) camera.y = bounds.bottom-distance/scale;
       else if (turns === 3) camera.x = bounds.right-distance/scale;
