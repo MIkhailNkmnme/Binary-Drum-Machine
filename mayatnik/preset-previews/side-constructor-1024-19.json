@@ -1,0 +1,27 @@
+{
+  "id": "side-constructor-1024-19",
+  "file": "side-constructor-1024-19.png",
+  "size": {
+    "width": 128,
+    "height": 128
+  },
+  "phase": {
+    "factor": 12,
+    "dx": 6,
+    "dy": 6,
+    "width": 85,
+    "height": 118,
+    "pixelScale": 1
+  },
+  "frame": 19,
+  "source": {
+    "scene": "tools/youtube/side-constructor-1024-19-2026-12-13/scene.json",
+    "renderer": "tools/youtube/side-constructor-1024-19-2026-12-13/render.cjs",
+    "revision": "1d4ebd49ec1a32256e3b71fe8ae378d8dbc7a627",
+    "pixelSize": {
+      "width": 1024,
+      "height": 1418
+    }
+  },
+  "sha256": "7b790bfbb5a94c79ddaa36c9558ccb34d9c16fdd150dd4b097bfc7ad4ef7e037"
+}
