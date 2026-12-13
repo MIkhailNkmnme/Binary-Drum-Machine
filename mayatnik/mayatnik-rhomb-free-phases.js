@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.008. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.009. */
 (() => {
   "use strict";
 
@@ -88,6 +88,28 @@
     return button;
   }
 
+  function command(parent, symbol, caption, title, action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "gz-hx";
+    button.title = title;
+    button.setAttribute("aria-label", title);
+    if (symbol) {
+      const icon = document.createElement("span");
+      icon.className = "gz-ic";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = symbol;
+      button.append(icon);
+    }
+    const name = document.createElement("span");
+    name.className = "gz-nm";
+    name.textContent = caption;
+    button.append(name);
+    button.addEventListener("click", action);
+    parent.append(button);
+    return button;
+  }
+
   function movableDesk(desk, root) {
     let offset = [0,0], start;
     function place(x, y) {
@@ -122,49 +144,60 @@
     const info = document.createElement("output"), tools = document.createElement("div");
     tools.className = "phase-tools";
     desk.append(info, tools);
+    const coordinates = options.labels ?? ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
+    const sides = !!options.labels;
+    const addButton = (parent, symbol, title, action, caption) => sides
+      ? command(parent, symbol, caption, title, action)
+      : diamond(parent, symbol, title, action);
     function group(name) {
       const el = document.createElement("div");
       el.setAttribute("role","group");
       el.setAttribute("aria-label",name);
+      if (sides) el.className = "romb-control-group romb-side-command-group";
       tools.append(el);
       return el;
     }
     const orientation = [0,0,0,0];
-    const coordinates = options.labels ?? ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
-    const sides = !!options.labels;
     const layers = group(sides ? "Ромб" : "Фаза"), flip = group("Фигура"), layout = group("Раскладка");
     const choices = coordinates.map((label,i) => {
-      const b = diamond(layers, String(i+1), (sides ? "Показать ромб из " : "Выбрать и показать фазу ") + label, () => {
+      const b = addButton(layers, sides ? "◇" : String(i+1), (sides ? "Показать ромб из " : "Выбрать и показать фазу ") + label, () => {
         if (!snapshot) return;
         hand = false;
         if (overview) { select(i); schedule(); }
         else showCell(i, snapshot.width / 2, snapshot.height / 2);
-      });
+      }, "Ромб " + (i+1));
       if (sides) b.style.setProperty("--side-color",options.colors[i]);
       b.dataset.freePhaseChoice = i;
       return b;
     });
-    const transforms = [[2,"↕","Отразить сверху вниз"],[1,"↔","Отразить слева направо"],[3,"180°","Повернуть на 180°"]].map(([mask,symbol,title]) => {
-      const b = diamond(flip,symbol,title,() => {
+    const transforms = [
+      [2,"↕","Отразить сверху вниз","Верх / низ"],
+      [1,"↔","Отразить слева направо","Лево / право"],
+      [3,"180°","Повернуть на 180°","Поворот"]
+    ].map(([mask,symbol,title,caption]) => {
+      const b = addButton(flip,symbol,title,() => {
         if (!positions || !snapshot) return;
         remember();
         orientation[active] ^= mask;
         commit();
-      });
+      },caption);
       b.dataset.phaseTransform = mask;
       return b;
     });
     let magnet = true, together = false, hand = false;
     const undo = [], redo = [];
-    const snapButton = diamond(flip,"⊙","Привязка к граням, вершинам, серединам и осям",() => {magnet = !magnet; select(active);});
-    const grid = diamond(layout,"⊞",sides ? "Разложить ромбы парами" : "Разложить фазы сеткой 2×2",() => arrange(false));
-    const back = diamond(layout,"↶","Отменить изменение раскладки",() => travel(undo,redo));
-    const next = diamond(layout,"↷","Повторить изменение раскладки",() => travel(redo,undo));
-    const stack = diamond(layout,"▣",sides ? "Совместить все ромбы с выбранным" : "Совместить все фазы с выбранной",() => arrange(true));
-    const row = document.createElement("div");
-    row.className = "phase-diamonds";
-    desk.append(row);
+    const snapButton = addButton(flip,"⊙","Привязка к граням, вершинам, серединам и осям",() => {magnet = !magnet; select(active);},"Привязка");
+    const grid = addButton(layout,"⊞",sides ? "Разложить ромбы парами" : "Разложить фазы сеткой 2×2",() => arrange(false),"Пары");
+    const back = addButton(layout,"↶","Отменить изменение раскладки",() => travel(undo,redo),"Отмена");
+    const next = addButton(layout,"↷","Повторить изменение раскладки",() => travel(redo,undo),"Повтор");
+    const stack = addButton(layout,"▣",sides ? "Совместить все ромбы с выбранным" : "Совместить все фазы с выбранной",() => arrange(true),"Совместить");
+    const row = sides ? group("Перемещение") : document.createElement("div");
+    if (!sides) {
+      row.className = "phase-diamonds";
+      desk.append(row);
+    }
     function mode(symbol,title,caption,action) {
+      if (sides) return command(row,symbol,caption,title,action);
       const label = document.createElement("label");
       row.append(label);
       const b = diamond(label,symbol,title,action);
@@ -174,11 +207,13 @@
     const all = mode("⧉",sides ? "Двигать все достройки вместе" : "Двигать четыре фазы вместе","Вместе",() => {together = !together; hand = false; select(active);});
     const panButton = mode("✥","Двигать поле за любую область","Поле",() => {hand = !hand; select(active);});
     const center = mode("⌖",sides ? "Показать центр всей раскладки" : "Показать все четыре фазы с отступами","Центр",() => centre());
-    const arrows = document.createElement("div");
-    arrows.className = "phase-arrows";
-    row.append(arrows);
-    const stepButtons = [["←",-1,0],["↑",0,-1],["↓",0,1],["→",1,0]];
-    for (const [symbol,x,y] of stepButtons) diamond(arrows,symbol,"На одну клетку " + symbol,() => nudge(active,x,y));
+    const arrows = sides ? group("На одну клетку") : document.createElement("div");
+    if (!sides) {
+      arrows.className = "phase-arrows";
+      row.append(arrows);
+    }
+    const stepButtons = [["←",-1,0,"Влево"],["↑",0,-1,"Вверх"],["↓",0,1,"Вниз"],["→",1,0,"Вправо"]];
+    for (const [symbol,x,y,caption] of stepButtons) addButton(arrows,symbol,caption + " на одну клетку",() => nudge(active,x,y),caption);
     for (const [name,b] of Object.entries({grid,back,next,stack,all,pan:panButton,center,snap:snapButton})) b.dataset.phaseAction = name;
     const handles = coordinates.map((label,i) => {
       const handle = document.createElement("button");
@@ -598,5 +633,5 @@
     };
   }
 
-  window.MayatnikRhombFreePhases = {mount, validPositions, diamond};
+  window.MayatnikRhombFreePhases = {mount, validPositions, diamond, command};
 })();

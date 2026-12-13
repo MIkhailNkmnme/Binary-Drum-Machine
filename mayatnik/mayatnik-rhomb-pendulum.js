@@ -12539,10 +12539,10 @@
         .filter(r => r.width && r.height && r.bottom > 0 && r.top < innerHeight)
         .sort((a, b) => a.left - b.left);
       const start = Math.max(0, box.top), gap = 6;
-      const minWidth = Math.min(box.width, 3 * 76 + 16);
+      const buttonWidth = parseFloat(getComputedStyle(header).getPropertyValue("--gz-w")) || 120;
+      const minWidth = Math.min(box.width, 2 * buttonWidth + 16);
       let top = start, clearance = 1;
-      // Prefer a lane between the open panels. If even the three layout
-      // buttons cannot fit, try again below the first panel that ends.
+      // Prefer room for two buttons per row between the open panels.
       for (;;) {
         let cursor = box.left, nextTop = Infinity;
         let left = box.left, right = box.left;
@@ -12596,22 +12596,18 @@
       ["free","✥","Конструктор","Двигать достроенные ромбы по одному или вместе"],
       ["diamond","◇","Впритык","Сложить большой ромб по схеме «Впритык»"]
     ]) {
-      const label = document.createElement("label");
-      const button = editor.diamond(label,icon,title,() => {
+      const button = editor.command(layouts,icon,caption,title,() => {
         if (sideAssemblyLayout === layout) return;
         sideAssemblyLayout = layout;
         syncEdgeButtons();
         save();
         redraw();
       });
-      button.setAttribute("aria-label",caption);
-      label.append(caption);
-      layouts.append(label);
       sideChoices.push({button,layout});
     }
     for (const blend of ["xor","and","xnor"]) {
       const name = blend.toUpperCase();
-      const button = editor.diamond(blends,name,"Наложение достроек по " + name,() => {
+      const button = editor.command(blends,"",name,"Наложение достроек по " + name,() => {
         freeSideBlend = blend;
         save();
         redraw();
@@ -19213,7 +19209,7 @@
     root.addEventListener("focusin", event => {
       // Keep tap targets uncovered on touchscreens, retain keyboard hints.
       if (mobileDraft?.matches && !event.target.matches(":focus-visible")) { leave(); return; }
-      if (event.target.closest?.(".phase-editor, .phase-diamonds, #romb-builder-tools, #romb-exact, #romb-plain-zoom, #romb-reduced-zoom, [data-romb-wave-rule]") &&
+      if (event.target.closest?.(".phase-editor, .phase-diamonds, .romb-side-command-group, #romb-builder-tools, #romb-exact, #romb-plain-zoom, #romb-reduced-zoom, [data-romb-wave-rule]") &&
           !event.target.matches(":focus-visible")) return;
       enter(event, 350);
     });
