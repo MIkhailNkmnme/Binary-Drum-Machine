@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.526</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.527</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -79,9 +79,9 @@
   <link rel="stylesheet" href="mayatnik-rhomb-view-turn.css?v=001">
   <script defer src="mayatnik-rhomb-view-turn.js?v=002"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
-  <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=6">
-  <script defer src="mayatnik-rhomb-builder.js?v=10"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=526"></script>
+  <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=7">
+  <script defer src="mayatnik-rhomb-builder.js?v=11"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=527"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1984,11 +1984,10 @@
     }
     [data-romb-side-menu] { --romb-group-color:#70d6dc; }
     .romb-side-command-grid {
-      display:flex; flex-wrap:wrap; justify-content:center; justify-self:center;
-      width:96px; max-width:100%; margin:0 auto;
+      justify-self:center; width:90px; max-width:100%; margin:0 auto;
     }
     .romb-draft-two .romb-side-command-grid button.romb-view-mode {
-      --romb-mode-size:44px; --romb-view-face:#101a24ed; margin:2px;
+      --romb-mode-size:44px; --romb-view-face:#101a24ed; margin:0;
       clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); color:#d4efff; font:19px/1 system-ui;
     }
     .romb-draft-two .romb-side-command-grid button.romb-view-mode.small { font-size:11px; }
@@ -3618,7 +3617,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=350">Инструкция</a>
+      <a href="romb-instruction.html?v=356">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3634,7 +3633,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.526</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.527</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

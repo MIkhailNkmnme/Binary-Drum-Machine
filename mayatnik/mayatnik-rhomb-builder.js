@@ -21,6 +21,18 @@
       t:p.cut==="bottom"?-gap:b, b:p.cut==="top"?-gap:b};
   }
   const limit = ({W,H}) => Math.min(4096, W + W%2, H);
+  // A complete upper triangle has 2^k rows, including the shared middle row.
+  function triangleHeight(value, field, step=0) {
+    const max=limit(field);
+    const levels=[Math.min(3,max)];
+    while (2*levels.at(-1)+1<=max) levels.push(2*levels.at(-1)+1);
+    if (step>0) return levels.find(h=>h>value) ?? levels.at(-1);
+    if (step<0) {
+      for (let i=levels.length-1;i>=0;i--) if (levels[i]<value) return levels[i];
+      return levels[0];
+    }
+    return levels.reduce((a,b)=>Math.abs(value-a)<Math.abs(value-b) ? a : b);
+  }
   // A split figure keeps its odd path in the original fields. Both paths share
   // the shape, but have their own start, stroke, reflection and pivot.
   function normalize(item, field) {
@@ -32,7 +44,9 @@
   }
   function normalizeRoute(item, field) {
     const {W,H} = field;
-    const p = {h:clamp(integer(item.h), Math.min(3,limit(field)), limit(field)),
+    // Keep the geometry of older projects until resized or forced into a smaller field.
+    const max=limit(field);
+    const p = {h:item.h>max ? triangleHeight(max,field) : clamp(integer(item.h),Math.min(3,max),max),
       cut:Object.hasOwn(cuts,item.cut) ? item.cut : "full",
       mode:Object.hasOwn(modes,item.mode) ? item.mode : "sync",
       flipX:item.flipX === true, flipY:item.flipY === true};
@@ -290,7 +304,7 @@
       sync();
     }
     function addFirst() {
-      const {W,H}=field(),h=Math.max(3,2*Math.round(Math.min(W,H)/4)-1);
+      const {W,H}=field(),h=triangleHeight(Math.min(W,H)/2-1,field());
       items.push({h,x:W/3,y:(H-1)/2,ox:(W-1)/2,oy:(H-1)/2,dx:Math.ceil(W/4),dy:0});
       index=0;
     }
@@ -371,7 +385,7 @@
       title.textContent = (empty?"Пусто":"№"+(index+1)+"/"+items.length)+"  ·  "+W+" × "+H;
       title.title="N = "+rows()+" · ширина "+inRows(W,rows())+" · высота "+inRows(H,rows());
       if (document.activeElement !== height) height.value = p.h;
-      height.max = limit(field());
+      height.max = Math.max(p.h,triangleHeight(limit(field()),field()));
       const deg = direction(p);
       const prefix = split ? (rowRoute==="even" ? "Чёт" : "Нечёт")+" · " : "";
       info.textContent = empty ? "＋ или ▣" : prefix+modes[p.mode]+" · "+Number(Math.hypot(p.dx,p.dy).toFixed(1))+" ∠ "+deg+"°";
@@ -394,7 +408,9 @@
       if (!drag) describe();
     }
     function hint() {
-      tip.textContent = snap?.label || hovered || (guides ? "Грань — сдвиг · вершина — размер · → ход" : "Разметка скрыта · ◉ показать");
+      tip.textContent = snap?.label || hovered || (drag?.moved && drag.kind.startsWith("size")
+        ? "Серпинский · строк до середины "+((current().h+1)/2)
+        : guides ? "Грань — сдвиг · вершина — размер · → ход" : "Разметка скрыта · ◉ показать");
     }
     function button(id,label,name,action) {
       const el = document.createElement("button");
@@ -438,8 +454,8 @@
     }
     function duplicate(copy) {
       edit(()=>{
-        const p=items[index];
-        if (!p) return addFirst();
+        if (!items[index]) return addFirst();
+        const p={...items[index],h:triangleHeight(items[index].h,field())};
         const {W,H}=field();
         const d = Math.max(2,p.h+1);
         const choices = [[d,0],[-d,0],[0,d],[0,-d],[d/2,d/2],[-d/2,-d/2],[d/2,-d/2],[-d/2,d/2]];
@@ -474,15 +490,22 @@
         items.push(next); index=items.length-1;
       });
     }
-    function resizeTo(value) {
+    function resizeTo(value,step=0) {
       if (!current()) return;
-      if (!locked() && Number.isFinite(value)) edit(p=>{p.h=value;});
+      if (!locked() && Number.isFinite(value)) edit(p=>{p.h=triangleHeight(value,field(),step);});
       height.value=current().h;
     }
+    height.title="Высота ромба Серпинского · 3, 7, 15, 31, 63, 127, 255, 511… Колесо или ↑ ↓ меняют уровень";
     height.addEventListener("change",()=>resizeTo(height.valueAsNumber));
-    height.addEventListener("keydown",e=>{if(e.key==="Enter")height.blur();});
+    height.addEventListener("keydown",e=>{
+      if (e.key==="Enter") height.blur();
+      if (e.key==="ArrowUp" || e.key==="ArrowDown") {
+        e.preventDefault();
+        resizeTo(height.valueAsNumber,e.key==="ArrowUp"?1:-1);
+      }
+    });
     height.addEventListener("wheel",e=>{
-      if (current() && !locked()) {e.preventDefault();resizeTo(current().h-Math.sign(e.deltaY)*(e.shiftKey?8:1));}
+      if (current() && !locked() && e.deltaY) {e.preventDefault();resizeTo(current().h,-Math.sign(e.deltaY));}
     },{passive:false});
     canvas.addEventListener("keydown",e=>{
       if (!active || projectId || !guides || locked() || drag || phases() || inWave()) return;
@@ -508,7 +531,7 @@
     });
     buttons.presets.setAttribute("aria-haspopup","dialog");
     button("axes","⊥","Перпендикулярные оси и центр отражения",()=>view(()=>axes=!axes));
-    button("magnet","⊙","Привязка к границам, вершинам, серединам, центрам и битам",()=>view(()=>magnet=!magnet));
+    button("magnet","⊙","Привязка к осям, центрам, граням, вершинам, границам поля и битам · Alt для свободного движения",()=>view(()=>magnet=!magnet));
     button("mirrorX","↔","Отразить слева направо через центр осей",()=>edit(p=>{p.x=2*p.ox-p.x;p.dx=-p.dx;p.flipX=!p.flipX;
       if(p.cut==="left"||p.cut==="right") p.cut=p.cut==="left"?"right":"left";
       reflectTurn(p);}));
@@ -767,6 +790,7 @@
       dot(grip,"end",pink,6);
       const prefix=items[index].evenRoute ? (rowRoute==="even" ? "Чёт" : "Нечёт")+" · " : "";
       label(grip,prefix+"Δ "+inRows(p.dx,rows())+" · "+inRows(p.dy,rows()),pink,0,-20);
+      for (const guide of snap?.lines || []) line(guide,"#b4ff74",[5,4],1);
       if (snap) dot(snap,null,"#b4ff74",9,true);
       ctx.restore();
     }
@@ -788,27 +812,72 @@
         if (Math.abs(p.x-q.x)+Math.abs(p.y-q.y)<=span+6/camera.unit) return {kind:"move",index:i};
       }
     }
-    function nearest(points,excludeSelf,free) {
+    function nearest(points,excludeSelf,free,center) {
       if (free || !magnet) return;
       const {W,H,val}=field(), threshold=Math.min(9/camera.unit,Math.max(1,radius(drag.original)/3));
       const targets=[{x:(W-1)/2,y:(H-1)/2,label:"Центр поля"}],edges=[];
+      const centers=[{...targets[0],label:"поля"}];
       for (const x of [0,(W-1)/2,W-1]) for (const y of [0,(H-1)/2,H-1])
         targets.push({x,y,label:"Граница поля"});
       for (const [i,item] of items.entries()) for (const p of paths(item)) {
         const self=i===index && p===current();
         if (self && excludeSelf) continue;
         const shape=self?drag.original:p;
+        centers.push({x:shape.x,y:shape.y,label:"№"+(i+1)});
         const corners=anchors(shape), n=cornersOf[shape.cut].length;
         for(let j=0;j<n;j++) edges.push([corners[j],corners[(j+1)%n],i+1]);
         corners.forEach((v,j)=>targets.push({...v,label:(j<n?"Вершина":j<2*n?"Середина грани":"Центр")+" №"+(i+1)}));
         targets.push({...end(shape),label:"Конец хода №"+(i+1)});
       }
-      if (axes && drag.kind!=="pivot") targets.push({x:current().ox,y:current().oy,label:"Центр осей"});
+      const o=drag.original;
+      if (axes && drag.kind!=="pivot") targets.push({x:o.ox,y:o.oy,label:"Центр осей"});
       let best;
       function offer(v,t,rank) {
         const dx=t.x-v.x, dy=t.y-v.y, d=Math.hypot(dx,dy);
         if (d>threshold || (best && (rank>best.rank || (rank===best.rank && d>=best.d)))) return;
         best={...t,dx,dy,rank,d};
+      }
+      // Project onto the drawn axes in field coordinates. Use the original
+      // stroke so clipping at the edge cannot rotate the magnet mid-drag.
+      const aligned={};
+      function axis(v,origin,ux,uy,label,rank) {
+        const along=(v.x-origin.x)*ux+(v.y-origin.y)*uy;
+        const x=origin.x+along*ux,y=origin.y+along*uy;
+        if (Math.hypot(x-v.x,y-v.y)>threshold) return;
+        const reach=Math.hypot(W,H);
+        const guide=[point(x-ux*reach,y-uy*reach),point(x+ux*reach,y+uy*reach)];
+        offer(v,{x,y,label,lines:[guide]},rank);
+        if ((v===center || drag.kind==="pivot") && (!ux || !uy)) {
+          const key=ux ? "y" : "x", delta=ux ? y-v.y : x-v.x;
+          if (!aligned[key] || Math.abs(delta)<Math.abs(aligned[key].delta))
+            aligned[key]={delta,guide};
+        }
+      }
+      if (axes && drag.kind==="move") {
+        const pivot=point(o.ox,o.oy), d=Math.hypot(o.dx,o.dy);
+        const ux=d ? o.dx/d : 1, uy=d ? o.dy/d : 0;
+        for (const v of [center,...points.slice(0,cornersOf[o.cut].length)]) {
+          const rank=v===center ? .25 : .5;
+          axis(v,pivot,ux,uy,"Ось хода",rank);
+          axis(v,pivot,-uy,ux,"Поперечная ось",rank);
+        }
+      }
+      if (drag.kind==="move" || drag.kind==="pivot" || drag.kind==="end") {
+        const v=center || points[0];
+        if (drag.kind==="end") {
+          axis(v,o,1,0,"Горизонтальный ход",.125);
+          axis(v,o,0,1,"Вертикальный ход",.125);
+        }
+        for (const c of centers) {
+          axis(v,c,1,0,"Горизонталь "+c.label,.25);
+          axis(v,c,0,1,"Вертикаль "+c.label,.25);
+        }
+        // Allow the two coordinates to follow different figures.
+        if (aligned.x && aligned.y) {
+          const dx=aligned.x.delta, dy=aligned.y.delta;
+          best={x:v.x+dx,y:v.y+dy,dx,dy,label:"Оси X и Y",rank:.125,d:Math.hypot(dx,dy),
+            lines:[aligned.x.guide,aligned.y.guide]};
+        }
       }
       for (const v of points) {
         for (const t of targets) offer(v,t,0);
@@ -869,7 +938,7 @@
       snap=null;
       if (kind==="move") {
         p.x+=dx;p.y+=dy;
-        snap=nearest(anchors(p),true,free);
+        snap=nearest(anchors(p),true,free,p);
         p.x+=snap?.dx||0;p.y+=snap?.dy||0;
       } else if (kind==="pivot") {
         const center=point(o.ox+dx,o.oy+dy);
@@ -880,7 +949,8 @@
         const vertex=point(a.x+dx,a.y+dy);
         snap=nearest([vertex],true,free);
         const target=snap||vertex;
-        p.h=i%2 ? 2*Math.round(Math.abs(target.x-o.x))+1 : Math.round(2*Math.abs(target.y-o.y))+1;
+        const span=i%2 ? Math.abs(target.x-o.x) : Math.abs(target.y-o.y);
+        p.h=triangleHeight(2*span+1,field());
       } else {
         if (kind==="end") {
           const target=point(o.x+o.dx+dx,o.y+o.dy+dy);
@@ -901,6 +971,10 @@
       const initial=drag.before.items[index];
       items[index]=normalize(initial.evenRoute && rowRoute==="even"
         ? {...initial,h:p.h,cut:p.cut,evenRoute:p} : p,field());
+      if (snap && kind.startsWith("size")) {
+        const vertex=anchors(current())[cornersOf[p.cut].indexOf(Number(kind.slice(4)))];
+        if (Math.hypot(vertex.x-snap.x,vertex.y-snap.y)>.71) snap=null;
+      }
       canvas.style.cursor=cursor(kind);
       sync();refresh();
     },true);
