@@ -16214,6 +16214,19 @@
     const top = Math.max(0, physical.top), bottom = Math.min(physical.bottom, dockTop);
     const sideEnd = field ? lowerActionLimit(physical.bottom, innerHeight) : bottom;
     const lowerEnd = Math.min(sideEnd, dockTop);
+    // The step zones can reach past a short board to the transport. Continue
+    // its background into that empty space without shifting the canvas or phases.
+    const boardRect = fieldBoard.getBoundingClientRect();
+    const tail = field && right > left && lowerEnd > top ? Math.max(0, sideEnd - boardRect.bottom) : 0;
+    fieldBoard.toggleAttribute("data-field-background-tail", tail > 0);
+    if (tail) {
+      const height = boardRect.height + tail + "px";
+      if (fieldBoard.style.getPropertyValue("--romb-background-height") !== height)
+        fieldBoard.style.setProperty("--romb-background-height", height);
+      const extra = tail + "px";
+      if (fieldBoard.style.getPropertyValue("--romb-background-tail") !== extra)
+        fieldBoard.style.setProperty("--romb-background-tail", extra);
+    }
     if (!field || right <= left || lowerEnd <= top) {
       draftZoomBounds = null;
       fieldActions.hidden = true;

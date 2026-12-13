@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  /* Group layout v0.099. */
+  /* Group layout v0.100. */
 
   const layoutVersion = 3;
   const canReorder = group => group.parentElement.matches(".romb-controls, .romb-hub-groups");
@@ -214,10 +214,27 @@
       const available = grid.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
       const columns = Math.max(1, Math.floor((available + gap) / (trackWidth + gap)));
       grid.style.gridTemplateColumns = `repeat(${columns}, ${trackWidth}px)`;
-      const bottoms = Array(Math.max(1, columns)).fill(1);
-      const desktopOverlay = grid.closest(".romb-draft-controls:not([data-romb-draft-flow])");
-      const title = desktopOverlay?.querySelector(":scope > .romb-draft-name");
-      if (title) bottoms[0] += Math.ceil(title.getBoundingClientRect().height);
+      const desktop = grid.closest(".romb-draft-controls:not([data-romb-draft-flow])");
+      const slots = Array.from({length:columns}, () => []);
+      const title = desktop?.querySelector(":scope > .romb-draft-name");
+      if (title) slots[0].push({top:0, end:Math.ceil(title.getBoundingClientRect().height)});
+
+      // Find the nearest start that fits the entire panel between occupied intervals.
+      // The last interval is unbounded so crowded columns remain scrollable.
+      function freeTop(column, desired, height) {
+        let start = 0, best = Infinity;
+        for (const slot of slots[column]) {
+          if (start + height <= slot.top) {
+            const top = Math.max(start, Math.min(desired, slot.top - height));
+            if (Math.abs(top - desired) < Math.abs(best - desired)) best = top;
+          }
+          start = slot.end;
+        }
+        const tail = Math.max(desired, start);
+        return Math.abs(tail - desired) < Math.abs(best - desired) ? tail : best;
+      }
+
+      const visible = [];
       for (const group of byGroup.keys()) {
         if (group.parentElement !== grid) {
           group.style.removeProperty("grid-column");
@@ -225,14 +242,35 @@
         }
       }
       for (const group of grid.children) {
-        if (!byGroup.has(group) || group.hidden || group.classList.contains("romb-draft-positioned")) continue;
-        const height = group.getBoundingClientRect().height;
+        if (!byGroup.has(group) || group.hidden) continue;
+        const height = Math.ceil(group.getBoundingClientRect().height);
         if (!height) continue;
-        const column = bottoms.indexOf(Math.min(...bottoms));
-        const span = Math.ceil(height);
+        const manual = !!desktop && group.classList.contains("romb-draft-positioned");
+        visible.push({group, height, manual});
+      }
+      // Reserve saved positions first, including ones restored from older layouts.
+      visible.sort((a, b) => Number(b.manual) - Number(a.manual));
+      for (const {group, height, manual} of visible) {
+        let column = 0, top;
+        if (manual) {
+          column = Math.min(columns - 1, Number(group.dataset.rombDraftColumn));
+          const header = group.querySelector(".zgh-head").offsetHeight;
+          const anchor = Number(group.dataset.rombDraftTop);
+          const up = anchor + height > grid.clientHeight && anchor > (grid.clientHeight - header) / 2;
+          group.toggleAttribute("data-romb-draft-open-up", up);
+          top = freeTop(column, up ? Math.max(0, anchor + header - height) : anchor, height);
+        } else {
+          group.removeAttribute("data-romb-draft-open-up");
+          top = freeTop(0, 0, height);
+          for (let next = 1; next < columns; next++) {
+            const candidate = freeTop(next, 0, height);
+            if (candidate < top) { column = next; top = candidate; }
+          }
+        }
+        slots[column].push({top, end:top + height + gap});
+        slots[column].sort((a, b) => a.top - b.top);
         group.style.gridColumn = String(column + 1);
-        group.style.gridRow = `${bottoms[column]} / span ${span}`;
-        bottoms[column] += span + gap;
+        group.style.gridRow = `${top + 1} / span ${height}`;
       }
       if (!moveToTab) grid.dispatchEvent(new Event("romb-tab-layout"));
     }
@@ -245,7 +283,7 @@
     const changes = new MutationObserver(queueLayout);
     changes.observe(grid, {childList:true});
     if (!moveToTab) {
-      for (const group of byGroup.keys()) changes.observe(group, {attributeFilter:["class"]});
+      for (const group of byGroup.keys()) changes.observe(group, {attributeFilter:["class","data-romb-draft-column","data-romb-draft-top","hidden"]});
     }
     queueLayout();
 
