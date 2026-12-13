@@ -1111,7 +1111,7 @@
       const points = saved.freeSidePositions;
       sideEditor.restore(window.MayatnikRhombFreePhases.validPositions(points) &&
         points.every(([x,y]) => Math.max(Math.abs(x), Math.abs(y)) <= maxFrame) ? points : null,
-        saved.freeSideSourcePosition, saved.freeSideMotions, saved.freeSideSchematic);
+        saved.freeSideSourcePosition, saved.freeSideMotions, saved.freeSideSchematic, saved.freeSideLinks);
     }
     const tileOrder = saved.sideTileOrder;
     sideTileOrder = Array.isArray(tileOrder) && tileOrder.length === 4 && tileOrder.every(index => defaultSideTileOrder.includes(index))
@@ -1282,7 +1282,7 @@
     freePhaseBlend = ["xor", "and", "xnor"].includes(saved.freePhaseBlend) ? saved.freePhaseBlend : "xor";
     halfPhaseLayoutSelect.value = halfPhaseLayout;
     freePhaseBlendSelect.value = freePhaseBlend;
-    freeHalfPhases?.restore(saved.freePhasePositions);
+    freeHalfPhases?.restore(saved.freePhasePositions, null, null, false, saved.freePhaseLinks);
     halfPhaseFocus = null;
     samplePhaseFactor = Number.isSafeInteger(saved.samplePhaseFactor) && saved.samplePhaseFactor >= 2 && saved.samplePhaseFactor <= 64
       ? saved.samplePhaseFactor : 0;
@@ -1353,12 +1353,12 @@
       selectedAssembly, showAssemblyOnly, sideAssemblyLayout, sideTileOrder:[...sideTileOrder],
       ...(sideEditor ? {freeSideBlend, sideRecolor, freeSidePositions:sideEditor.capture(),
         freeSideSourcePosition:sideEditor.captureSource(), freeSideMotions:sideEditor.captureMotions(),
-        freeSideSchematic:sideEditor.schematic} : {}),
+        freeSideSchematic:sideEditor.schematic, freeSideLinks:sideEditor.captureLinks()} : {}),
       sideTileTransforms:sideTileTransforms.map(tile => ({...tile})), showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator, strobeFrameMode, strobeScope,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
-      halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.capture(),
+      halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.capture(), freePhaseLinks:freeHalfPhases?.captureLinks(),
       ...(separateHalfPhases ? {phaseRecolor, phaseTableEnd:phaseTableLimit?.valueAsNumber,
         manualPhaseOrders:Object.fromEntries(manualPhaseOrders), phaseGifOrder:phasePreviews?.captureOrder()} : {}),
       ...(separateHalfPhases ? {phaseCycleEnabled, phaseOrder:[...phaseOrder], nestedPhaseFactor, plainPhaseIndices:Object.fromEntries(plainPhaseIndices)} : {}),
@@ -9456,13 +9456,13 @@
           card.freePanel.hidden = false;
           card.section.append(card.freePanel);
           card.free = window.MayatnikRhombFreePhases.mount(card.freePanel, () => {
-            const positions = card.free.capture();
-            card.savedLayout = JSON.stringify(positions);
-            fieldWave.setFreePositions(index, positions); save(); redraw();
+            const positions = card.free.capture(), links = card.free.captureLinks();
+            card.savedLayout = JSON.stringify([positions,links]);
+            fieldWave.setFreePositions(index, positions, links); save(); redraw();
           });
         }
-        const positions = block.freePositions ?? null, key = JSON.stringify(positions);
-        if (card.savedLayout !== key) { card.free.restore(positions); card.savedLayout = key; }
+        const positions = block.freePositions ?? null, key = JSON.stringify([positions,block.freeLinks]);
+        if (card.savedLayout !== key) { card.free.restore(positions, null, null, false, block.freeLinks); card.savedLayout = key; }
         if (!card.visible) { card.free.clear(); return; }
         const previous = freeHalfPhases, savedX = view.x, savedY = view.y;
         try {
@@ -14563,7 +14563,7 @@
     }
     const code = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     if (code.length > shareCodeLimit) throw Error("История движения слишком велика для ссылки.");
-    const publicPage = scene.animatrix || scene.settings.rhombBuilder ? "romb-2.html" : "romb.html";
+    const publicPage = scene.animatrix || scene.settings.rhombBuilder || scene.settings.freeSideLinks || scene.settings.freePhaseLinks ? "romb-2.html" : "romb.html";
     const base = !inline && ["http:", "https:"].includes(location.protocol)
       ? location.origin + (tabletCompat ? location.pathname.replace(/romb-2-tablet\.html$/, "romb-2.html") : location.pathname)
       : "https://1001100.online/mayatnik/" + publicPage;
@@ -14604,7 +14604,8 @@
           !Number.isSafeInteger(wave.pass) || wave.pass < 0 || wave.pass > maxFrame ||
           (wave.sources !== undefined && (!Array.isArray(wave.sources) || wave.sources.length < 1 || wave.sources.length > 32 ||
             wave.sources.some(source => !source || typeof source !== "object" || Array.isArray(source) ||
-              Object.keys(source).some(key => !["frame", "lap", "freePositions"].includes(key)) ||
+              Object.keys(source).some(key => !["frame", "lap", "freePositions", "freeLinks"].includes(key)) ||
+              (source.freeLinks != null && (!Number.isInteger(source.freeLinks) || source.freeLinks < 0 || source.freeLinks > 127)) ||
               !Number.isSafeInteger(source.frame) || source.frame < 0 || source.frame > maxFrame ||
               !Number.isSafeInteger(source.lap) || source.lap < 0 ||
               (source.freePositions != null && !window.MayatnikRhombFreePhases?.validPositions(source.freePositions))))) ||

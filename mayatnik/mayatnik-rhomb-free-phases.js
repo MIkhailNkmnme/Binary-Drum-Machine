@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.026. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.029. */
 (() => {
   "use strict";
 
@@ -97,13 +97,13 @@
       return ((p[0]-a[0])*dx + (p[1]-a[1])*dy) / (dx*dx + dy*dy);
     }
     let match;
-    function offer(index, priority, label) {
-      if (!match || match.priority < priority) match = {index,priority,label};
+    function offer(index, priority, label, mark) {
+      if (!match || match.priority < priority) match = {index,priority,label,mark};
     }
     for (const other of targets) {
       const {index} = other;
       const vertical = near(other.axes[0], moving.axes[0]), horizontal = near(other.axes[1], moving.axes[1]);
-      if (vertical && horizontal) offer(index, 7, index < 0 ? "центр поля" : "центр к центру");
+      if (vertical && horizontal) offer(index, 7, index < 0 ? "центр поля" : "центр к центру",moving.axes);
       else if (vertical || horizontal) offer(index, 1, vertical ? "вертикальная ось" : "горизонтальная ось");
       for (const [a,b] of other.edges) {
         if (moving.edges.some(([p,q]) => {
@@ -113,12 +113,12 @@
         for (const [i,p] of moving.anchors.entries()) {
           const j = other.anchors.findIndex(q => samePoint(p,q));
           if (j >= 0) {
-            if (i % 2 && j % 2) offer(index, 5, "середина к середине грани");
-            else if (i % 2 || j % 2) offer(index, 4, "вершина к середине грани");
-            else offer(index, 3, "вершина к вершине");
+            if (i % 2 && j % 2) offer(index, 5, "середина к середине грани",p);
+            else if (i % 2 || j % 2) offer(index, 4, "вершина к середине грани",p);
+            else offer(index, 3, "вершина к вершине",p);
           } else {
             const t = projected(a,b,p);
-            if (t > 0 && t < 1) offer(index, 2, i % 2 ? "середина на грани" : "вершина на грани");
+            if (t > 0 && t < 1) offer(index, 2, i % 2 ? "середина на грани" : "вершина на грани",p);
           }
         }
       }
@@ -202,6 +202,17 @@
       }
     }
     return best;
+  }
+
+  function phaseOverlap(a,b,[ax,ay],[bx,by]) {
+    const A=a.profiles[0], B=b.profiles[0];
+    const last=Math.min(ay+A.lo.length,by+B.lo.length);
+    for (let y=Math.max(ay,by);y<last;y++) {
+      const end=Math.min(ax+A.hi[y-ay],bx+B.hi[y-by]);
+      for (let x=Math.max(ax+A.lo[y-ay],bx+B.lo[y-by]);x<=end;x++)
+        if (a.has(x-ax,y-ay) && b.has(x-bx,y-by)) return true;
+    }
+    return false;
   }
 
   function phaseSeams(shapes,points,segment,corner) {
@@ -644,11 +655,141 @@
     let magnet = true, together = false, hand = false;
     const undo = [], redo = [];
     const snapButton = diamond(flip,"⊙","Привязка к осям, граням и вершинам, включая перевёрнутые треугольники. Alt временно отключает магнит",() => {magnet = !magnet; select(active); schedule();});
-    const grid = diamond(layout,"⊞",sides ? "Разложить ромбы парами" : "Разложить фазы сеткой 2×2",() => arrange(false));
+    // The four slots have six possible undirected links. Bit 6 remembers the open inspector.
+    const pairs = [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
+    let links = 0, showLinks = false;
+    function linkedGroup(index) {
+      const group = new Set([index]);
+      for (const i of group) pairs.forEach(([a,b],k) => {
+        if (!(links & (1 << k)) || b >= snapshot.count) return;
+        if (i === a) group.add(b);
+        if (i === b) group.add(a);
+      });
+      return group;
+    }
+    const linkButton = diamond(flip,"⛓","Магниты · показать совпадения, закрепить или отцепить пары для переноса",() => {
+      showLinks = !showLinks;
+      commit();
+    });
+    // A wave card may be cloned from the main editor with an open panel.
+    root.querySelector(":scope > .phase-links")?.remove();
+    const inspector = document.createElement("section");
+    inspector.className = "phase-links";
+    inspector.setAttribute("aria-label","Магниты");
+    inspector.hidden = true;
+    root.append(inspector);
+    const heading = document.createElement("div");
+    heading.textContent = "Магниты · ⊙ закрепить · ⛓ отцепить";
+    inspector.append(heading);
+    diamond(heading,"×","Скрыть магниты",() => linkButton.click());
+    const linkRows = pairs.map(([a,b],k) => {
+      const row = document.createElement("div"), note = document.createElement("span");
+      const button = diamond(row,"⊙","",() => {
+        if (!snapshot || drag || motionDrag || b >= snapshot.count || button.disabled) return;
+        remember();
+        links ^= 1 << k;
+        commit();
+      });
+      row.append((a+1)+" ↔ "+(b+1),note);
+      inspector.append(row);
+      return {row,button,note};
+    });
+    const fixedLines = overlay("fixed-lines");
+    const pairLines = overlay("pair-lines");
+
+    // Use the same bit tips and triangle index for dragging and for restored scenes.
+    function triangleTarget(i,origin,shape) {
+      const cache = snapshot.triangleIndexes ??= [];
+      if (cache[i]?.flip !== orientation[i]) {
+        const bits = sides ? snapshot.triangleField?.(i,orientation[i])
+          : {W:snapshot.width,H:snapshot.height,bitAt:shape.bitAt};
+        cache[i] = {flip:orientation[i], nearest:bits && window.MayatnikRhombAreaFill?.triangleVertexIndex(bits)};
+      }
+      return {index:i,origin,nearest:cache[i].nearest};
+    }
+    function sideBitTips(width,height) {
+      const mid = Math.floor((height-1)/2) + .5;
+      return [[width/2,.5],[width-.5,mid],[width/2,height-.5],[.5,mid]];
+    }
+    function currentPairs(points) {
+      const {width,height,count,shape} = snapshot;
+      const shapes = sides ? null : phaseShapes();
+      const polygons = points.slice(0,count).map((_,i)=>sides ? shape : shapes[i].polygon);
+      const fields = polygons.map((polygon,i)=>geometry(polygon,points[i]));
+      const sideTips = sideBitTips(width,height);
+      return pairs.map(([a,b],k) => {
+        if (b >= count) return null;
+        const pinned = !!(links & (1 << k));
+        const labels = new Set(), marks = [];
+        const empty = shapes && (shapes[a].empty || shapes[b].empty);
+        if (!empty) {
+          if (sides ? sideGap(points[a],points[b],width,height)===0
+              : phaseContact(shapes[a],shapes[b],points[b],points[a],0)) labels.add("стык");
+          for (const [i,j] of [[a,b],[b,a]]) {
+            const moving = shapes?.[i], target = shapes?.[j];
+            const hit = triangleSnap(moving?.bitTips ?? sideTips,points[i],
+              [triangleTarget(j,points[j],target)],0);
+            if (hit) { labels.add("треугольник"); marks.push(hit.mark); }
+            const match = sideSnapMatch(polygons[i],points[i],[fields[j]]);
+            if (match?.priority > 1) labels.add(match.label);
+            if (match?.mark) marks.push(match.mark);
+            const center = fields[j].axes;
+            const tips = sides ? [[0,0],[0,Math.floor(height/2)],[0,-Math.floor(height/2)],
+              [Math.floor(width/2),0],[-Math.floor(width/2),0]] : null;
+            const anchors = sides ? tips.map(t=>t.map((v,d)=>fields[i].axes[d]+v))
+              : moving.tips.map(t=>t.map((v,d)=>points[i][d]+v));
+            const mids = sides ? tips.slice(1).map(t=>t.map((v,d)=>center[d]+Math.sign(v)*Math.round(Math.abs(v)/2)))
+              : target.tips.slice(1).map(t=>t.map((v,d)=>points[j][d]+(v+target.axes[d])/2));
+            for (const p of anchors) {
+              if (mids.some(m=>m[0]===p[0] && m[1]===p[1])) {
+                labels.add("полуось"); marks.push(p);
+              }
+              for (const d of [0,1]) if (p[d]===center[d]) labels.add(d ? "горизонталь" : "вертикаль");
+            }
+          }
+        }
+        const overlap = !empty && !labels.has("стык") && (sides
+          ? sideGap(points[a],points[b],width,height)<0
+          : phaseOverlap(shapes[a],shapes[b],points[a],points[b]));
+        return {a,b,pinned,marks,labels:[...labels],empty:!!empty,overlap};
+      });
+    }
+    function paintLinks(points,project,path,circle) {
+      let locked = "", available = "";
+      inspector.hidden = !showLinks;
+      if (showLinks) currentPairs(points).forEach((pair,k) => {
+        const {row,button,note} = linkRows[k];
+        row.hidden = !pair;
+        if (!pair) return;
+        const {a,b,pinned,labels,marks,empty} = pair;
+        const indirect = !pinned && linkedGroup(a).has(b);
+        const reason = [...labels,...(pair.overlap ? ["нахлёст"] : [])].join(" · ") ||
+          (empty ? "нет битов" : "нет совпадения");
+        const action = pinned ? "Отцепить" : indirect ? "Уже в цепочке" : labels.length ? "Закрепить" : "Нет магнита";
+        const title = action+" · №"+(a+1)+" ↔ №"+(b+1)+" · "+reason;
+        if (button.title!==title) {
+          button.title = title;
+          button.setAttribute("aria-label",title);
+          button.setAttribute("aria-pressed",String(pinned));
+          button.lastChild.textContent = pinned ? "⛓" : indirect ? "⋯" : "⊙";
+          button.disabled = !pinned && (indirect || !labels.length);
+          note.textContent = indirect && !labels.length && !pair.overlap ? "через другие фигуры" : reason;
+          row.dataset.state = pinned ? "fixed" : pair.overlap ? "overlap" : labels.length ? "exact" : "none";
+        }
+        if (!pinned && !labels.length) return;
+        const center = i => project([points[i][0]+snapshot.width/2,points[i][1]+snapshot.height/2]);
+        let line = "M"+center(a).join(" ")+"L"+center(b).join(" ");
+        for (const mark of marks) line+=circle(...project(mark),5);
+        if (pinned) locked+=line; else available+=line;
+      });
+      path(fixedLines,locked);
+      path(pairLines,available);
+    }
+    const grid = diamond(layout,"⊞",sides ? "Отцепить и разложить ромбы парами" : "Отцепить и разложить фазы сеткой 2×2",() => arrange(false));
     const back = diamond(layout,"↶","Отменить изменение раскладки",() => travel(undo,redo));
     const next = diamond(layout,"↷","Повторить изменение раскладки",() => travel(redo,undo));
-    const stack = diamond(layout,"▣",sides ? "Совместить все ромбы с выбранным" : "Совместить все фазы с выбранной",() => arrange(true));
-    const actions = {grid,back,next,stack,snap:snapButton};
+    const stack = diamond(layout,"▣",sides ? "Отцепить и совместить все ромбы с выбранным" : "Отцепить и совместить все фазы с выбранной",() => arrange(true));
+    const actions = {grid,back,next,stack,snap:snapButton,links:linkButton};
     if (!sides) {
       const row = menu ? group("Перенос","move","✥") : document.createElement("div");
       if (!menu) {
@@ -723,6 +864,8 @@
       options.onSelect?.(index);
       viewport.classList.toggle("move-together", together && !hand);
       viewport.classList.toggle("is-panning", hand);
+      linkButton.setAttribute("aria-expanded",String(showLinks));
+      linkButton.setAttribute("aria-pressed",String(showLinks));
       snapButton.setAttribute("aria-pressed",String(magnet));
       actions.all?.setAttribute("aria-pressed",String(together && !hand));
       actions.pan?.setAttribute("aria-pressed",String(hand));
@@ -753,8 +896,27 @@
         -motionLimit - Math.min(0,distances[axis]), motionLimit - Math.max(0,distances[axis])));
     }
     function shownPositions(at = snapshot?.at ?? 0, preview = false) {
-      return sides && positions ? positions.map((_, index) => preview && index === drag?.index && drag.point
-        ? drag.point : positionAt(index, at)) : positions;
+      if (!sides || !positions) return positions;
+      return positions.map((_,i) => {
+        const point = positionAt(i,at);
+        return preview && drag?.delta && drag.group.has(i) ? point.map((v,k)=>v+drag.delta[k]) : point;
+      });
+    }
+    function boundedDelta(group,delta) {
+      if (!sides) return delta;
+      // Apply one common displacement, even if one route reaches the field limit.
+      for (const i of group) {
+        const point = positionAt(i);
+        const base = baseAt(i,point.map((v,k)=>v+delta[k]));
+        delta = base.map((v,k)=>v-positions[i][k]);
+      }
+      return delta;
+    }
+    function translate(before,group,delta) {
+      positions = before.map(([x,y],i) => group.has(i) ? [x+delta[0],y+delta[1]] : [x,y]);
+    }
+    function movingGroup(index) {
+      return together ? new Set(positions.keys()) : linkedGroup(index);
     }
     function chooseMotion(mode) {
       if (!snapshot || !positions || active >= snapshot.count || drag || motionDrag) return;
@@ -845,7 +1007,7 @@
     }
     function remember(before = capture(), source = sourcePosition) {
       if (undo.length >= 80) undo.shift();
-      undo.push({positions:before, source, motions});
+      undo.push({positions:before, source, motions, links});
       redo.length = 0;
     }
     function commit() {
@@ -855,11 +1017,12 @@
     }
     function travel(from,to) {
       if (!from.length || !snapshot) return;
-      to.push({positions:capture(), source:sourcePosition, motions});
+      to.push({positions:capture(), source:sourcePosition, motions, links});
       const previous = from.pop();
       load(previous.positions);
       sourcePosition = previous.source;
       motions = previous.motions;
+      links = previous.links;
       motionControls?.sync?.(motions[active] ?? defaultMotion);
       centre();
       commit();
@@ -957,17 +1120,10 @@
       attract(fieldCenter.map((v,k)=>v-center[k]),-1,[[0,0],[mx,0],[-mx,0],[0,my],[0,-my]]);
       const marks=[[0,0],...tips.slice(1).map(t=>t.map(n=>Math.sign(n)*Math.round(Math.abs(n)/2))),...tips.slice(1)];
       for (let i=0;i<count;i++) {
-        if (i===index) continue;
+        if (i===index || drag?.group.has(i)) continue;
         const p=positionAt(i);
         targets.push({...geometry(shape,p),index:i});
-        if (snapshot.triangleField && gesture) {
-          const indexes = gesture.triangleIndexes ??= [];
-          if (!(i in indexes)) {
-            const bits = snapshot.triangleField(i, orientation[i]);
-            indexes[i] = bits && window.MayatnikRhombAreaFill?.triangleVertexIndex(bits);
-          }
-          triangleTargets.push({index:i, origin:p, nearest:indexes[i]});
-        }
+        if (snapshot.triangleField && gesture) triangleTargets.push(triangleTarget(i,p));
         align(p,i,true);
         attract(p,i,marks);
         // Nearest lattice point on the outside of the other diamond.
@@ -989,8 +1145,7 @@
         }
       }
       const axisPoint=raw.map((v,k)=>Math.round(v+(axes[k]?.d??0)));
-      const mid = Math.floor((height-1)/2) + .5;
-      const bitTips = [[width/2,.5],[width-.5,mid],[width/2,height-.5],[.5,mid]];
+      const bitTips = sideBitTips(width,height);
       const triangle = triangleSnap(bitTips, raw, triangleTargets, tolerance);
       if (triangle && triangle.distance <= Math.min(contact?.d ?? Infinity, landmark?.d ?? Infinity)) {
         result.point = triangle.point;
@@ -1067,15 +1222,10 @@
       const center=phaseFieldCenter(), mx=viewport.clientWidth/(4*zoom), my=viewport.clientHeight/(4*zoom);
       attract(center,[center,...[[mx,0],[-mx,0],[0,my],[0,-my]].map(d=>d.map((v,k)=>center[k]+v))]);
       for (let i=0;i<shapes.length && !all && !moving.empty;i++) {
-        if (i===index || shapes[i].empty) continue;
+        if (drag.group.has(i) || shapes[i].empty) continue;
         const shape=shapes[i], p=positions[i], target=geometry(shape.polygon,p);
         targets.push(target);
-        if (drag) {
-          const indexes = drag.triangleIndexes ??= [];
-          indexes[i] ??= window.MayatnikRhombAreaFill?.triangleVertexIndex(
-            {W:snapshot.width,H:snapshot.height,bitAt:shape.bitAt});
-          triangleTargets.push({index:i,origin:p,nearest:indexes[i]});
-        }
+        if (drag) triangleTargets.push(triangleTarget(i,p,shape));
         const marks=shape.tips.map(tip=>tip.map((v,k)=>p[k]+(v+shape.axes[k])/2));
         attract(target.axes,marks);
         const hit=phaseContact(moving,shape,p,raw,tolerance);
@@ -1164,6 +1314,7 @@
     function arrange(overlap) {
       if (!snapshot || !positions) return;
       remember();
+      links = 0;
       if (overlap && snapshot.source) {
         const [x,y] = positionAt(active), {source,width,height} = snapshot;
         const anchor = source.anchors[active] ?? [source.width / 2, source.height / 2];
@@ -1293,6 +1444,7 @@
       if (sides) sideSeams(layout,width,height,-Infinity,Infinity,segment);
       else phaseSeams(shapes,layout,segment,mark);
       markers.paint(mark);
+      paintLinks(points,project,path,circle);
       path(seam,edges); path(seamPoints,dots);
       if (!sides) return;
       const motion=motionDrag?.value ?? motions[active];
@@ -1594,10 +1746,8 @@
     function nudge(index, dx, dy) {
       if (!positions || !snapshot) return;
       remember();
-      if (sides) {
-        const [left,top] = positionAt(index);
-        positions[index] = baseAt(index,[left + dx, top + dy]);
-      } else positions = positions.map(([x,y],i) => together || i === index ? [x+dx,y+dy] : [x,y]);
+      const group = movingGroup(index);
+      translate(positions,group,boundedDelta(group,[dx,dy]));
       select(index);
       const zoom = pixelsPerCell / snapshot.ratio;
       if (overview) fitPhases(false);
@@ -1639,7 +1789,7 @@
         handle.focus({preventScroll: true});
         handle.setPointerCapture(event.pointerId);
         const points = shownPositions();
-        drag = {pointer:event.pointerId, index, before:capture(), together, start:points[index], x:event.clientX, y:event.clientY,
+        drag = {pointer:event.pointerId, index, before:capture(), together, group:movingGroup(index), start:points[index], x:event.clientX, y:event.clientY,
           camera:camera.slice()};
       });
       handle.addEventListener("pointermove", event => {
@@ -1651,9 +1801,8 @@
       });
       handle.addEventListener("lostpointercapture", event => {
         if (drag?.pointer !== event.pointerId || drag.index !== index) return;
-        const {before,point,start} = drag;
-        if (sides && point && (point[0] !== start[0] || point[1] !== start[1]))
-          positions[index] = baseAt(index,point);
+        const {before,group,delta} = drag;
+        if (sides && delta) translate(before,group,delta);
         drag = null;
         if (JSON.stringify(before) !== JSON.stringify(capture())) {
           remember(before);
@@ -1674,15 +1823,10 @@
       camera[1] += dy * scale;
       const position = [drag.start[0] + (drag.pointerX-drag.x)*scale + camera[0]-drag.camera[0],
         drag.start[1] + (drag.pointerY-drag.y)*scale + camera[1]-drag.camera[1]];
-      if (sides) {
-        Object.assign(drag,placeSide(position,drag.index,drag.free));
-      } else {
-        Object.assign(drag,placePhase(position,drag.index,drag.free,drag.together));
-        if (drag.together) {
-          const [dx,dy]=drag.point.map((v,i)=>v-drag.start[i]);
-          positions=drag.before.map(([x,y])=>[x+dx,y+dy]);
-        } else positions[drag.index]=drag.point;
-      }
+      Object.assign(drag,sides ? placeSide(position,drag.index,drag.free)
+        : placePhase(position,drag.index,drag.free,drag.together));
+      drag.delta = boundedDelta(drag.group,drag.point.map((v,k)=>v-drag.start[k]));
+      if (!sides) translate(drag.before,drag.group,drag.delta);
       schedule();
       if (dx || dy) edgeFrame = requestAnimationFrame(moveDragged);
     }
@@ -1845,6 +1989,7 @@
       },
       showCell, focusTile, clear, wheelZone,
       capture,
+      captureLinks() { return (links | (showLinks ? 64 : 0)) || undefined; },
       captureFrame(at) { return capture(shownPositions(at)); },
       captureSource() { return sourcePosition?.slice(); },
       captureMotions() { return motions.some(Boolean) ? motions : undefined; },
@@ -1854,10 +1999,14 @@
         setSchematic(false);
         change();
       },
-      restore(value, source, savedMotions, diagram = false) {
+      restore(value, source, savedMotions, diagram = false, savedLinks = 0) {
         const valid = validPositions(value);
         undo.length = redo.length = 0;
         load(valid ? value : null);
+        const mask = Number.isInteger(savedLinks) && savedLinks >= 0 && savedLinks < 128 ? savedLinks : 0;
+        links = valid ? mask & 63 : 0;
+        showLinks = !!(mask & 64);
+        inspector.hidden = !showLinks;
         if (sides) {
           motions = motions.map((_,index) => {
             const motion = savedMotions?.[index];

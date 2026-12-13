@@ -473,7 +473,7 @@
 
       // A consumed checkpoint becomes the writable bank; the displayed bits stay in place.
       const saved = takeCheckpoint(start).blocks.map((block, index) => ({
-        ...block, spare:blocks[index].spare, freePositions:positions[index].freePositions ?? null
+        ...block, spare:blocks[index].spare, freeLinks:positions[index].freeLinks, freePositions:positions[index].freePositions ?? null
       }));
       const job = work(saved, destination);
       job.pass = start;
@@ -653,7 +653,7 @@
               const fresh = captures.map((run, index) => {
                 const seed = run.field, values = new Int8Array(seed.val.length), spare = new Int8Array(seed.val.length);
                 return {run, seed, values, spare, differenceBits:host.needsPrevious?.() ? new Int8Array(seed.val.length) : null,
-                  source:{W:seed.W, H:seed.H, val:values}, apex:null, freePositions:build.positions[index].freePositions ?? null,
+                  source:{W:seed.W, H:seed.H, val:values}, apex:null, freeLinks:build.positions[index].freeLinks, freePositions:build.positions[index].freePositions ?? null,
                   firstCell:values.length, firstRow:seed.H, endRow:0};
               });
               build.work = work(fresh, build.target, true, build.state.mode, false, build.state.apexSeed, build.state);
@@ -772,9 +772,10 @@
       host.setActive(blocks.length > 0); host.restoreReadyHost?.(snapshot.hostState); render(); host.refresh();
     }
     function releaseReadySnapshot(snapshot) { readySnapshots.delete(snapshot); }
-    function setFreePositions(index, value) {
+    function setFreePositions(index, value, links) {
       if (!positions[index] || !blocks[index]) return;
       positions[index].freePositions = blocks[index].freePositions = value;
+      positions[index].freeLinks = blocks[index].freeLinks = links;
     }
     function suspend() { const state = captureState(); running = false; clearRowDraft(); suspended = true; render(); return state; }
     function rebuild(changes = {}) { const state = captureState(); if (state) restore({...state, ...changes}); }
@@ -821,7 +822,7 @@
               const seed = run.field, values = new Int8Array(seed.val.length), spare = new Int8Array(seed.val.length);
               return {run, seed, values, spare, source:{W:seed.W,H:seed.H,val:values}, apex:null,
                 differenceBits:host.needsPrevious?.() ? new Int8Array(seed.val.length) : null,
-                firstCell:values.length, firstRow:seed.H, endRow:0, freePositions:state.sources[index].freePositions ?? null};
+                firstCell:values.length, firstRow:seed.H, endRow:0, freeLinks:state.sources[index].freeLinks, freePositions:state.sources[index].freePositions ?? null};
             });
             job = work(fresh, state.pass, true, state.mode, false, state.apexSeed === 'first' ? 'first' : 'source', state);
             job.external = true;

@@ -203,6 +203,35 @@
     return marks;
   }
 
+  // Recheck the final grid coordinates, never the pre-rounding drag preview.
+  // Background bits and the field axes have no second movable figure.
+  function pairContact(p,q) {
+    const a=footprint(p), b=footprint(q);
+    if (!commonRows(a,b)) for (const [dx,dy] of neighbours) {
+      const rows=commonRows(a,b,dx,dy);
+      if (rows) return {name:"Стык",at:point(Math.max(rows.l,rows.lo-rows.t,rows.min+rows.t)+dx/2,rows.t+dy/2)};
+    }
+    const pa=anchors(p), qa=anchors(q);
+    const same=(v,w)=>v.x===w.x && v.y===w.y;
+    for (const [u,v,from,to] of [[p,q,pa,qa],[q,p,qa,pa]]) {
+      const marks=axisMarks(v), target=end(v);
+      for (const at of from) {
+        if (to.some(w=>same(at,w))) return {name:"Опорная точка",at};
+        if (same(at,target)) return {name:"Конец хода",at};
+      }
+      for (const at of [u,...from.slice(0,cornersOf[u.cut].length)])
+        if (marks.some(w=>same(at,w))) return {name:"Отметка оси",at};
+      const n=cornersOf[v.cut].length;
+      for (const at of from) for (let j=0;j<n;j++) {
+        const s=to[j], t=to[(j+1)%n];
+        if ((at.x-s.x)*(at.x-t.x)<=0 && (at.y-s.y)*(at.y-t.y)<=0 &&
+            Math.abs((at.x-s.x)*(t.y-s.y)-(at.y-s.y)*(t.x-s.x))<1e-8)
+          return {name:"Грань",at};
+      }
+    }
+    if (p.x===q.x || p.y===q.y) return {name:p.x===q.x?"Вертикаль":"Горизонталь"};
+  }
+
   function inRows(value,n) {
     if (!Number.isFinite(value) || !n || !value) return String(value);
     const amount=Math.abs(value);
@@ -333,12 +362,28 @@
     const editable = p => rowRoute === "even" && p?.evenRoute ? p.evenRoute : p;
     const current = () => editable(items[index]);
     const copyItem = p => p.evenRoute ? {...p,evenRoute:{...p.evenRoute}} : {...p};
-    const snapshot = () => ({items:items.map(copyItem),index,rowRoute});
-    const capture = () => active ? {...snapshot(),magnet,guides,axes,...(projectId ? {projectId} : {})} : undefined;
+    let links=[], showLinks=false;
+    const snapshot = () => ({items:items.map(copyItem),index,rowRoute,...(links.length ? {links:links.slice()} : {})});
+    const capture = () => active ? {...snapshot(),magnet,guides,axes,...(showLinks ? {showLinks} : {}),...(projectId ? {projectId} : {})} : undefined;
+    function linkedGroup(start) {
+      const group=new Set([start]);
+      for (const i of group) for (const [a,b] of links) {
+        if (a===i) group.add(b);
+        if (b===i) group.add(a);
+      }
+      return group;
+    }
     function read(state) {
       items = Array.isArray(state?.items) ? state.items.filter(p=>p && typeof p==="object").slice(0,64).map(copyItem) : [];
       rowRoute = state?.rowRoute === "even" ? "even" : "odd";
       index = clamp(integer(state?.index),0,Math.max(0,items.length-1));
+      links=[];
+      if (Array.isArray(state?.links)) for (const pair of state.links.slice(0,64)) {
+        if (!Array.isArray(pair)) continue;
+        const [a,b]=pair;
+        if (Number.isInteger(a) && Number.isInteger(b) && a>=0 && a<b && b<items.length && !linkedGroup(a).has(b))
+          links.push([a,b]);
+      }
     }
     function restore(state) {
       routes.hidden=true;
@@ -346,6 +391,7 @@
       active = Array.isArray(state?.items);
       projectId = active && typeof state.projectId==="string" ? state.projectId : "";
       magnet = state?.magnet !== false;
+      showLinks = state?.showLinks === true;
       axes = state?.axes !== false;
       guides = state?.guides !== false;
       drag = camera = snap = null;
@@ -458,6 +504,7 @@
       buttons.next.disabled=items.length<2;
       buttons.add.disabled=items.length>=64;
       buttons.copy.disabled=empty || items.length>=64;
+      syncLinks();
       hint();
       if (!drag) describe();
     }
@@ -480,6 +527,7 @@
       el.addEventListener("pointerenter",()=>{hovered=el.title;hint();});
       el.addEventListener("pointerleave",()=>{hovered="";hint();});
       buttons[id] = el;
+      return el;
     }
     function changed(before) {
       fit();
@@ -487,7 +535,8 @@
         undo.push(before);
         if (undo.length>80) undo.shift();
         redo=[];
-        change();
+        // Fixing a pair is an editor operation, keep the displayed frame.
+        if (JSON.stringify(before.items)!==JSON.stringify(items)) change();
       }
       sync(); persist(); refresh();
     }
@@ -504,7 +553,9 @@
     }
     function history(from,to) {
       if (!from.length) return;
-      stop(); to.push(snapshot()); read(from.pop()); fit(); change(); persist(); refresh();
+      stop(); to.push(snapshot()); read(from.pop()); fit();
+      if (JSON.stringify(to.at(-1).items)!==JSON.stringify(items)) change();
+      persist(); refresh();
     }
     function duplicate(copy) {
       edit(()=>{
@@ -574,11 +625,12 @@
     button("copy","⧉","Копировать ромб вместе с ходом",()=>duplicate(true));
     button("next","№","Выбрать следующий ромб",()=>view(()=>index=(index+1)%items.length));
     button("remove","−","Убрать выбранный ромб",()=>edit(()=>{items.splice(index,1);
+      links=links.filter(pair=>!pair.includes(index)).map(pair=>pair.map(i=>i>index ? i-1 : i));
       index=Math.max(0,Math.min(index,items.length-1));
       if (!items.length) routes.hidden=true;
     }));
     button("clear","∅","Очистить поле · отмена ↶",()=>edit(()=>{
-      items=[];index=0;routes.hidden=true;
+      items=[];links=[];index=0;routes.hidden=true;
     }));
     button("presets","▣","Заготовки · сохранить или открыть в конструкторе",()=>{
       stop();openPresets(buttons.presets);
@@ -586,6 +638,59 @@
     buttons.presets.setAttribute("aria-haspopup","dialog");
     button("axes","⊥","Перпендикулярные оси и центр отражения",()=>view(()=>axes=!axes));
     button("magnet","⊙","Привязка к осям, граням, вершинам, битам и перевёрнутым треугольникам · Alt для свободного движения",()=>view(()=>magnet=!magnet));
+    const linkList=document.createElement("div"), linkStatus=document.createElement("span");
+    linkList.className="rb-links";
+    linkList.setAttribute("role","group");
+    linkList.setAttribute("aria-label","Магниты выбранной фигуры");
+    linkList.append(linkStatus);
+    panel.append(linkList);
+    tip.before(button("links","⛓","Магниты выбранной фигуры · закрепить или отцепить для совместного переноса",()=>view(()=>{
+      showLinks=!showLinks;
+      if (showLinks) {guides=true;routes.hidden=true;}
+    })));
+    function toggleLink(i) {
+      const pair=links.find(pair=>pair.includes(index) && pair.includes(i));
+      if (!pair && (linkedGroup(index).has(i) || !pairContact(current(),editable(items[i])))) return;
+      edit(()=>{
+        if (pair) links=links.filter(edge=>edge!==pair);
+        else links.push([Math.min(index,i),Math.max(index,i)]);
+      });
+    }
+    let shownLinks=[];
+    function syncLinks() {
+      buttons.links.setAttribute("aria-pressed",String(showLinks));
+      buttons.links.setAttribute("aria-expanded",String(showLinks));
+      linkList.hidden=!showLinks;
+      shownLinks=[];
+      if (!showLinks) return;
+      const group=linkedGroup(index);
+      // Limit the list to the selected figure, even in a 64-figure project.
+      for (let i=0;i<items.length;i++) {
+        if (i===index) continue;
+        const q=editable(items[i]), p=current();
+        if (!Object.hasOwn(cornersOf,p.cut) || !Object.hasOwn(cornersOf,q.cut)) continue;
+        const contact=pairContact(p,q), pinned=links.some(pair=>pair.includes(index) && pair.includes(i));
+        if (!contact && !pinned) continue;
+        shownLinks.push({i,contact,pinned});
+      }
+      linkStatus.textContent=shownLinks.length ? "№"+(index+1)+" · ⊙ закрепить · ⛓ отцепить" : "У выбранной фигуры нет магнитов";
+      for (const child of linkList.querySelectorAll("button"))
+        child.hidden=!shownLinks.some(({i})=>child.dataset.rb==="link-"+i);
+      for (const {i,contact,pinned} of shownLinks) {
+        const key="link-"+i, indirect=!pinned && group.has(i);
+        const el=buttons[key] || button(key,"","",()=>toggleLink(i));
+        if (!el.parentNode) linkList.append(el);
+        const action=indirect?"Уже связаны через другие фигуры":pinned?"Отцепить":"Закрепить для переноса";
+        const name="№"+(index+1)+" ↔ №"+(i+1)+" · "+(contact?.name || "Смещены")+" · "+action;
+        if (hovered && hovered===el.title) hovered=name;
+        el.title=name;
+        el.setAttribute("aria-label",el.title);
+        el.setAttribute("aria-pressed",String(pinned));
+        el.querySelector("span").textContent=(pinned?"⛓":indirect?"⋯":"⊙")+(i+1);
+        el.disabled=indirect;
+        el.hidden=false;
+      }
+    }
     button("mirrorX","↔","Отразить слева направо через центр осей",()=>edit(p=>{p.x=2*p.ox-p.x;p.dx=-p.dx;p.flipX=!p.flipX;
       if(p.cut==="left"||p.cut==="right") p.cut=p.cut==="left"?"right":"left";
       reflectTurn(p);}));
@@ -882,6 +987,11 @@
       for (const guide of snap?.lines || []) line(guide,"#b4ff74",[5,4],1);
       if (snap && snap.rank!==-1) dot(snap,null,"#b4ff74",9,true);
       contacts?.paint((x,y)=>marker(point(x,y),"#ffce42",3.5));
+      for (const {i,contact,pinned} of shownLinks) {
+        const color=pinned ? cyan : "#b4ff74", other=editable(items[i]);
+        line(contact?.at ? [p,contact.at,other] : [p,other],color,pinned?[]:[4,4],1);
+        if (contact?.at) marker(contact.at,color,3.5);
+      }
       ctx.restore();
     }
     function pointer(e) {
@@ -912,6 +1022,7 @@
       for (const x of [0,(W-1)/2,W-1]) for (const y of [0,(H-1)/2,H-1])
         targets.push({x,y,label:"Граница поля"});
       for (const [i,item] of items.entries()) for (const p of paths(item)) {
+        if (drag.group?.has(i)) continue;
         const self=i===index && p===current();
         if (self && excludeSelf) continue;
         const shape=self?drag.original:p;
@@ -1048,6 +1159,10 @@
       canvas.style.cursor=cursor(pick.kind);
       canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);
       drag={id:e.pointerId,kind:pick.kind,start:camera.unproject(v),original:{...current()},before:snapshot()};
+      if (pick.kind==="move") {
+        const group=linkedGroup(index);
+        if (group.size>1) drag.group=group;
+      }
       sync();refresh();
     },true);
     canvas.addEventListener("pointermove",e=>{
@@ -1097,8 +1212,26 @@
         }
       }
       const initial=drag.before.items[index];
-      items[index]=normalize(initial.evenRoute && rowRoute==="even"
-        ? {...initial,h:p.h,cut:p.cut,evenRoute:p} : p,field());
+      if (drag.group) {
+        // Clamp one integer displacement for the entire component. Use the
+        // original paths on every move so clipping never accumulates.
+        const {W,H}=field();
+        let tx=integer(p.x-o.x),ty=integer(p.y-o.y);
+        for (const i of drag.group) for (const route of paths(drag.before.items[i])) {
+          const e=extent(route);
+          tx=clamp(tx,e.l-route.x,W-1-e.r-route.x);
+          ty=clamp(ty,e.t-route.y,H-1-e.b-route.y);
+        }
+        if (tx!==integer(p.x-o.x) || ty!==integer(p.y-o.y)) snap=null;
+        for (const i of drag.group) {
+          const item=copyItem(drag.before.items[i]);
+          for (const route of paths(item)) {route.x+=tx; route.y+=ty;}
+          items[i]=normalize(item,field());
+        }
+      } else {
+        items[index]=normalize(initial.evenRoute && rowRoute==="even"
+          ? {...initial,h:p.h,cut:p.cut,evenRoute:p} : p,field());
+      }
       if (snap && kind.startsWith("size")) {
         const vertex=anchors(current())[cornersOf[p.cut].indexOf(Number(kind.slice(4)))];
         if (Math.hypot(vertex.x-snap.x,vertex.y-snap.y)>.71) snap=null;
