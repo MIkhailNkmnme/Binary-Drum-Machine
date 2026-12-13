@@ -110,16 +110,16 @@
       <form novalidate>
         <small data-gif-order-hint></small>
         <label class="romb-gif-order-row">Порядок для всех кадров
-          <input type="text" data-gif-common autocomplete="off" placeholder="Как в образце">
+          <span class="gz-hx romb-phase-input"><input type="text" data-gif-common autocomplete="off" placeholder="Как в образце"></span>
         </label>
         <label class="romb-gif-order-row">Исключить из всего GIF
-          <input type="text" data-gif-excluded autocomplete="off" placeholder="Номера фаз">
+          <span class="gz-hx romb-phase-input"><input type="text" data-gif-excluded autocomplete="off" placeholder="Номера фаз"></span>
         </label>
         <label class="romb-gif-order-row"><span data-gif-frame-label>Кадр</span>
-          <input type="number" step="1" data-gif-frame>
+          <span class="gz-hx romb-phase-input"><input type="number" step="1" data-gif-frame></span>
         </label>
         <label class="romb-gif-order-row"><span data-gif-local-label>Порядок для этого кадра</span>
-          <input type="text" data-gif-local autocomplete="off" placeholder="Общий порядок">
+          <span class="gz-hx romb-phase-input"><input type="text" data-gif-local autocomplete="off" placeholder="Общий порядок"></span>
         </label>
         <div class="romb-gif-order-actions"><button type="submit" class="gz-hx" title="Применить порядок фаз GIF" aria-label="Применить порядок фаз GIF"><span class="gz-nm" data-user-label>Применить</span></button></div>
         <output data-gif-order-status aria-live="off"></output>
