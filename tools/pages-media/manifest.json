@@ -495,6 +495,30 @@
       "bytes": 1512822,
       "sha256": "d882824d2aa9075ed9e852a0e651d3ccf640d96064ed44d9c44a791a69988820",
       "url": "https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/30a2e1a9e62b9377ae920a13517cac84660f76d6/tools/youtube/phase-cycle-2026-12-11/results/render-video-frames.json.gz"
+    },
+    {
+      "path": "tools/youtube/side-constructor-1024-19-2026-12-13/fast-sides.cjs",
+      "bytes": 3125,
+      "sha256": "d7998a757ec7a09526fe4d0665a7da77df4e1b60da476e890135d46af37ae370",
+      "url": "https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/a4f835ff190ee8adf7d0e343a13aa17de7f5ea21/tools/youtube/side-constructor-1024-19-2026-12-13/fast-sides.cjs"
+    },
+    {
+      "path": "tools/youtube/side-constructor-1024-19-2026-12-13/finish.py",
+      "bytes": 3310,
+      "sha256": "61b9eeebccf8be34e7efcf497e4b87da5a40ca1a4c7cfc7177003cf33db9b226",
+      "url": "https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/a4f835ff190ee8adf7d0e343a13aa17de7f5ea21/tools/youtube/side-constructor-1024-19-2026-12-13/finish.py"
+    },
+    {
+      "path": "tools/youtube/side-constructor-1024-19-2026-12-13/render.cjs",
+      "bytes": 11108,
+      "sha256": "3bdae16d7abada9cf01c1254795131d0787eb0a8fd27a9c0d4061e04a51e18cb",
+      "url": "https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/a4f835ff190ee8adf7d0e343a13aa17de7f5ea21/tools/youtube/side-constructor-1024-19-2026-12-13/render.cjs"
+    },
+    {
+      "path": "tools/youtube/side-constructor-1024-19-2026-12-13/results.json",
+      "bytes": 5719,
+      "sha256": "ac67a5c9d67f79751a8f94498530a4211d0ad8c049e38f00f2e17d7b36421bf9",
+      "url": "https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/a4f835ff190ee8adf7d0e343a13aa17de7f5ea21/tools/youtube/side-constructor-1024-19-2026-12-13/results.json"
     }
   ]
 }

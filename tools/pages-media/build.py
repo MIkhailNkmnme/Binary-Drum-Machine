@@ -14,6 +14,10 @@ PINNED_SOURCE_PATHS = {
     'tools/youtube/fractal-rhombs-9128-2026-12-05/score-features.json',
     'tools/youtube/primary-lower-4096-2026-12-11/results/render.json',
     'tools/youtube/phase-cycle-2026-12-11/results/render-video-frames.json.gz',
+    'tools/youtube/side-constructor-1024-19-2026-12-13/fast-sides.cjs',
+    'tools/youtube/side-constructor-1024-19-2026-12-13/finish.py',
+    'tools/youtube/side-constructor-1024-19-2026-12-13/render.cjs',
+    'tools/youtube/side-constructor-1024-19-2026-12-13/results.json',
 }
 RAW_ROOT = 'https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/'
 
