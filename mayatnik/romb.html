@@ -70,7 +70,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=019"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=017"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=018"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
@@ -81,7 +81,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=6">
   <script defer src="mayatnik-rhomb-builder.js?v=10"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=522"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=523"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1984,6 +1984,38 @@
       clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
     }
     .romb-side-center-axes { position:absolute; inset:0; z-index:1; pointer-events:none; }
+    .romb-side-center-axes[data-bit-grid] {
+      background-image:linear-gradient(90deg,#acd9e326 1px,transparent 1px),linear-gradient(#acd9e326 1px,transparent 1px);
+    }
+    .romb-side-motion-route { position:absolute; inset:0; z-index:2; width:100%; height:100%; pointer-events:none; }
+    .romb-side-motion-route path { fill:none; stroke:currentColor; stroke-width:2; }
+    .romb-side-motion-route .romb-side-motion-bounds { stroke-dasharray:5 4; opacity:.65; }
+    .romb-side-diagram-order { color:#b4cfd7; }
+    .romb-side-motion {
+      display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:2px 4px;
+      flex-basis:100%; min-width:0; margin:0; padding:0; touch-action:manipulation;
+    }
+    .romb-side-motion-lengths {
+      flex-basis:100%; display:flex; gap:4px; align-items:center; justify-content:center;
+    }
+    .romb-side-motion-lengths label { display:flex; align-items:center; gap:3px; font:10px/1 system-ui; }
+    .romb-side-motion :is(input,select) {
+      box-sizing:border-box; min-width:0; width:41px; height:26px; padding:0 2px;
+      border:1px solid #526977; background:#121e2a; color:inherit; font:inherit; text-align:center;
+    }
+    .romb-side-motion select { width:94px; }
+    .romb-side-motion input:focus-visible, .romb-side-motion select:focus-visible { outline:1px solid #a6f7f4; }
+    .romb-side-motion input:disabled { opacity:.45; }
+    .romb-side-motion output { flex-basis:100%; color:#ffc996; font:11px/1.3 system-ui; }
+    .romb-side-motion output:empty { display:none; }
+    #romb-side-workbench .romb-side-motion button.phase-diamond {
+      --romb-mode-size:36px; font-size:15px;
+      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    }
+    #romb-side-workbench .romb-side-motion button.phase-diamond.small { --romb-mode-size:42px; font-size:10px; }
+    @media (pointer:coarse) {
+      .romb-side-motion :is(input,select) { font-size:16px; }
+    }
     .romb-side-center-axes::before, .romb-side-center-axes::after {
       content:""; position:absolute; border-color:#95c2cf88; border-style:dashed; border-width:0;
     }
@@ -2053,6 +2085,18 @@
     #romb-free-sides [data-origin-preview] .romb-side-half-axis {
       visibility:visible;
     }
+    #romb-free-sides[data-side-schematic] .romb-side-half-axis,
+    #romb-free-sides[data-side-schematic] .romb-side-half-left,
+    #romb-free-sides[data-side-schematic] .romb-side-half-right { visibility:visible; }
+    #romb-free-sides[data-side-schematic] [data-source-half="left"] .romb-side-half-right,
+    #romb-free-sides[data-side-schematic] [data-source-half="right"] .romb-side-half-left {
+      fill-opacity:.03; stroke:var(--side-color); stroke-width:1; stroke-dasharray:3 3;
+      vector-effect:non-scaling-stroke;
+    }
+    #romb-free-sides[data-side-schematic] :is([aria-pressed="true"],[data-origin-preview]) :is(.romb-side-half-left,.romb-side-half-right) {
+      fill-opacity:.23;
+    }
+    #romb-free-sides[data-side-schematic][data-side-even] .romb-free-phase-handle svg { stroke-dasharray:4 3; }
     #romb-free-sides [data-source-half="left"] .romb-side-half-left,
     #romb-free-sides [data-source-half="right"] .romb-side-half-right { fill-opacity:.14; }
     #romb-free-sides [data-hover-half="left"] .romb-side-half-left,

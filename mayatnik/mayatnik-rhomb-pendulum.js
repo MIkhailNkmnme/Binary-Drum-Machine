@@ -1103,7 +1103,8 @@
     if (sideEditor) {
       const points = saved.freeSidePositions;
       sideEditor.restore(window.MayatnikRhombFreePhases.validPositions(points) &&
-        points.every(([x,y]) => Math.max(Math.abs(x), Math.abs(y)) <= maxFrame) ? points : null, saved.freeSideSourcePosition);
+        points.every(([x,y]) => Math.max(Math.abs(x), Math.abs(y)) <= maxFrame) ? points : null,
+        saved.freeSideSourcePosition, saved.freeSideMotions, saved.freeSideSchematic);
     }
     const tileOrder = saved.sideTileOrder;
     sideTileOrder = Array.isArray(tileOrder) && tileOrder.length === 4 && tileOrder.every(index => defaultSideTileOrder.includes(index))
@@ -1340,7 +1341,8 @@
       fractalMirrorMode, fractalMirrorRule,
       selectedAssembly, showAssemblyOnly, sideAssemblyLayout, sideTileOrder:[...sideTileOrder],
       ...(sideEditor ? {freeSideBlend, sideRecolor, freeSidePositions:sideEditor.capture(),
-        freeSideSourcePosition:sideEditor.captureSource()} : {}),
+        freeSideSourcePosition:sideEditor.captureSource(), freeSideMotions:sideEditor.captureMotions(),
+        freeSideSchematic:sideEditor.schematic} : {}),
       sideTileTransforms:sideTileTransforms.map(tile => ({...tile})), showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator, strobeFrameMode, strobeScope,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
@@ -8335,19 +8337,25 @@
     };
     const packed = paintScene.packed, difference = screenDifference, sample = paintScene.plainSample;
     const width = 2 * radius + 1;
-    sideEditor.paint({width, height:rows, ratio, cellSize:scale, count:2 * sources.length, source,
+    sideEditor.paint({width, height:rows, ratio, cellSize:scale, count:2 * sources.length, source, at:sideAssemblyStep(),
       shape:[[width/2,0],[width,rows/2],[width/2,rows],[0,rows/2]],
-      draw(element, positions, left, top, sourceOrigin) {
+      draw(element, positions, left, top, sourceOrigin, schematic) {
         const previous = [paintScene.packed, screenDifference, paintScene.plainSample, strobeRendering];
         try {
           paintScene.packed = packed;
           screenDifference = difference;
           paintScene.plainSample = sample;
           strobeRendering = strobePhase;
-          const raster = assemblyRaster(element);
-          const placement = freeSidePlacement(sources, positions, false);
           const original = sourceOrigin && fieldRaster(sourceOrigin.left - bounds.left * scale,
             sourceOrigin.top - bounds.top * scale, scale, bounds);
+          if (schematic) {
+            const target = element.getContext("2d");
+            target.clearRect(0,0,element.width,element.height);
+            if (original) paintSideOriginFrames(original, scale, sources, target);
+            return;
+          }
+          const raster = assemblyRaster(element);
+          const placement = freeSidePlacement(sources, positions, false);
           if (sideRecolor) {
             let scene = null;
             const areas = positions.slice(0, 2 * sources.length).map(([x,y]) => [x,y,x+width,y+rows]);
@@ -8453,7 +8461,7 @@
   }
 
   function sideAssemblyPlacement(sources) {
-    if (sideAssemblyLayout === "free") return freeSidePlacement(sources, sideEditor.capture(), true);
+    if (sideAssemblyLayout === "free") return freeSidePlacement(sources, sideEditor.captureFrame(sideAssemblyStep()), true);
     const rows = rhombRows(), radius = Math.floor((rows - 1) / 2);
     // Two shared edges touch when their row and column offsets add up to the tile height.
     const downRight = radius + Number(rows % 2 === 0), right = rows - downRight;

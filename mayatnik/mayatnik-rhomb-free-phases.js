@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.017. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.018. */
 (() => {
   "use strict";
 
@@ -127,9 +127,108 @@
     button.setAttribute("aria-label", title);
     button.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg>';
     button.append(symbol);
-    button.addEventListener("click", action);
+    if (action) button.addEventListener("click", action);
     parent.append(button);
     return button;
+  }
+
+  const sideMotionModes = [
+    ["shift","Сдвиг"], ["cycle","Цикл"], ["back-and-forth","Туда-сюда"],
+    ["bounce","Отскоки"], ["wrap","Перескоки"], ["stop","Стоп"]
+  ];
+  const defaultMotion = {mode:"shift", x:0, y:0, step:1, at:0};
+
+  function sideMotionRuns(motion) {
+    return !!motion && motion.mode !== "shift" && motion.mode !== "stop";
+  }
+
+  function sideMotionOffset(motion, at) {
+    if (!sideMotionRuns(motion) || at <= motion.at) return [0,0];
+    const {mode,x,y,step} = motion, elapsed = at - motion.at;
+    if (mode === "bounce" || mode === "wrap") {
+      const bounce = mode === "bounce";
+      // Use the same reflection and wrap rules as the edges of the main field.
+      return [x,y].map(distance => {
+        const length = Math.abs(distance);
+        if (!length) return 0;
+        const period = bounce ? 2 * length : length + 1;
+        const distanceTravelled = (elapsed % period) * step;
+        return Math.sign(distance) * window.MayatnikEdgeFlow.mapColumn(distanceTravelled, length + 1, bounce);
+      });
+    }
+    const length = Math.max(Math.abs(x), Math.abs(y));
+    if (!length) return [0,0];
+    const leg = Math.ceil(length / step);
+    const phase = mode === "cycle" ? elapsed % (leg + 1)
+      : window.MayatnikEdgeFlow.mapColumn(elapsed, leg + 1, true);
+    const progress = Math.min(phase * step, length) / length;
+    return [Math.sign(x) * Math.round(Math.abs(x) * progress), Math.sign(y) * Math.round(Math.abs(y) * progress)];
+  }
+
+  function sideMotionControls(panel, limit, apply, toggleDiagram) {
+    const form = document.createElement("form");
+    form.className = "romb-side-motion";
+    form.setAttribute("aria-label", "Движение выбранного ромба в битовых ячейках");
+    const mode = document.createElement("select");
+    mode.setAttribute("aria-label", "Режим движения");
+    for (const [key,label] of sideMotionModes) {
+      const option = document.createElement("option");
+      option.value = key;
+      option.textContent = label;
+      mode.append(option);
+    }
+    form.append(mode);
+    const run = diamond(form,"✓","Применить движение выбранного ромба");
+    run.type = "submit";
+    const scheme = diamond(form,"Схема","Показать схему расположения и движения",toggleDiagram);
+    scheme.setAttribute("aria-pressed", "false");
+    const lengths = document.createElement("div");
+    lengths.className = "romb-side-motion-lengths";
+    const inputs = [["ΔX","Смещение по X в битовых ячейках", -limit],
+      ["ΔY","Смещение по Y в битовых ячейках", -limit],
+      ["Шаг","Шаг за кадр в битовых ячейках", 1]].map(([title,name,min]) => {
+      const label = document.createElement("label");
+      label.textContent = title;
+      const input = document.createElement("input");
+      input.type = "number";
+      input.min = min;
+      input.max = limit;
+      input.step = 1;
+      input.required = true;
+      input.setAttribute("aria-label", name);
+      label.append(input);
+      lengths.append(label);
+      return input;
+    });
+    form.append(lengths);
+    const status = document.createElement("output");
+    status.setAttribute("aria-live", "polite");
+    form.append(status);
+    const syncMode = () => {
+      const stopped = mode.value === "stop";
+      inputs[0].disabled = inputs[1].disabled = stopped;
+      inputs[2].disabled = stopped || mode.value === "shift";
+      status.textContent = "";
+    };
+    mode.addEventListener("change", syncMode);
+    form.addEventListener("input", () => { status.textContent = ""; });
+    form.addEventListener("keydown", event => event.stopPropagation());
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const [x,y,step] = inputs.map(input => input.valueAsNumber);
+      status.textContent = apply({mode:mode.value,x,y,step:Number.isSafeInteger(step) && step > 0 ? step : 1}) ?? "";
+    });
+    panel.append(form);
+    return {
+      sync(motion = defaultMotion) {
+        mode.value = motion.mode;
+        inputs[0].value = motion.x;
+        inputs[1].value = motion.y;
+        inputs[2].value = motion.step;
+        syncMode();
+      },
+      diagram(active) { scheme.setAttribute("aria-pressed", String(active)); }
+    };
   }
 
   function movableDesk(desk, root, {grip = desk, key, anchor} = {}) {
@@ -172,7 +271,7 @@
       constrain();
     }
     const onControl = event => {
-      const control = event.target.closest("button, .zgh-head");
+      const control = event.target.closest("button, form, .zgh-head");
       return control && control !== grip;
     };
     desk.addEventListener("pointerdown", e => {
@@ -252,7 +351,16 @@
     }
     const coordinates = options.labels ?? ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
     const sides = !!options.labels;
-    let sourceHandle, sourcePosition, sourceDrag, axes;
+    let sourceHandle, sourcePosition, sourceDrag, axes, routes, routeBounds, routeArrow, diagramOrder;
+    let schematic = false, previewIndex = null, followMotionFrame;
+    let motions = coordinates.map(() => null);
+    const motionLimit = sides ? window.MayatnikEdgeFlow.MAX_FRAME : 0;
+    const motionControls = sides && sideMotionControls(panel, motionLimit, applyMotion, () => {
+      schematic = !schematic;
+      motionControls.diagram(schematic);
+      root.toggleAttribute("data-side-schematic", schematic);
+      commit();
+    });
     if (sides) {
       sourceHandle = document.createElement("button");
       sourceHandle.type = "button";
@@ -267,6 +375,18 @@
       axes.className = "romb-side-center-axes";
       axes.setAttribute("aria-hidden", "true");
       surface.append(axes);
+      const svg = "http://www.w3.org/2000/svg";
+      routes = document.createElementNS(svg, "svg");
+      routes.classList.add("romb-side-motion-route");
+      routes.setAttribute("aria-hidden", "true");
+      routeBounds = document.createElementNS(svg, "path");
+      routeBounds.setAttribute("class", "romb-side-motion-bounds");
+      routeArrow = document.createElementNS(svg, "path");
+      routes.append(routeBounds, routeArrow);
+      surface.append(routes);
+      diagramOrder = document.createElement("output");
+      diagramOrder.className = "romb-side-diagram-order";
+      desk.append(diagramOrder);
     }
     if (sides && !menu) tools.classList.add("romb-side-groups");
     function group(name, id, icon) {
@@ -384,6 +504,7 @@
     let positions = null, active = 0, snapshot, raster, pending = 0, drag;
 
     function select(index) {
+      if (index !== active) motionControls?.sync?.(motions[index] ?? defaultMotion);
       active = index;
       options.onSelect?.(index);
       viewport.classList.toggle("move-together", together && !hand);
@@ -404,9 +525,39 @@
       }
     }
     select(active);
+    motionControls?.sync?.();
 
-    function capture() {
-      return positions?.map((p,i) => orientation[i] ? [...p,orientation[i]] : [...p]) ?? null;
+    function positionAt(index, at = snapshot?.at ?? 0) {
+      const [x,y] = positions[index];
+      const [dx,dy] = sideMotionOffset(motions[index], at);
+      return [x+dx,y+dy];
+    }
+    function baseAt(index, point) {
+      const motion = motions[index], offsets = sideMotionOffset(motion, snapshot.at);
+      const distances = sideMotionRuns(motion) ? [motion.x,motion.y] : [0,0];
+      return point.map((value,axis) => between(value - offsets[axis],
+        -motionLimit - Math.min(0,distances[axis]), motionLimit - Math.max(0,distances[axis])));
+    }
+    function shownPositions(at = snapshot?.at ?? 0, preview = false) {
+      return sides && positions ? positions.map((_, index) => preview && index === drag?.index && drag.point
+        ? drag.point : positionAt(index, at)) : positions;
+    }
+    function applyMotion({mode,x,y,step}) {
+      if (!snapshot || !positions || active >= snapshot.count || drag) return;
+      const origin = positionAt(active), stopped = mode === "stop";
+      if (!stopped && !x && !y) return "Задайте ΔX или ΔY";
+      const end = stopped ? origin : [origin[0]+x,origin[1]+y];
+      if (end.some(value => Math.abs(value) > motionLimit)) return "Сдвиг выходит за пределы координат";
+      remember();
+      positions[active] = mode === "shift" ? end : origin;
+      const next = {mode, x:stopped ? 0 : x, y:stopped ? 0 : y, step, at:snapshot.at};
+      motions = motions.map((motion,index) => index === active ? next : motion);
+      motionControls.sync(next);
+      if (mode === "shift") keepMotionInView(active);
+      commit();
+    }
+    function capture(points = positions) {
+      return points?.map((p,i) => orientation[i] ? [...p,orientation[i]] : [...p]) ?? null;
     }
     function load(value) {
       positions = value?.map(point => point.slice(0,2)) ?? null;
@@ -414,7 +565,7 @@
     }
     function remember(before = capture(), source = sourcePosition) {
       if (undo.length >= 80) undo.shift();
-      undo.push({positions:before, source});
+      undo.push({positions:before, source, motions});
       redo.length = 0;
     }
     function commit() {
@@ -424,10 +575,12 @@
     }
     function travel(from,to) {
       if (!from.length || !snapshot) return;
-      to.push({positions:capture(), source:sourcePosition});
+      to.push({positions:capture(), source:sourcePosition, motions});
       const previous = from.pop();
       load(previous.positions);
       sourcePosition = previous.source;
+      motions = previous.motions;
+      motionControls?.sync?.(motions[active] ?? defaultMotion);
       centre();
       commit();
     }
@@ -456,7 +609,7 @@
     }
     function sideAreas() {
       const {count,width,height,source} = snapshot;
-      const areas = positions.slice(0,count).map(([x,y]) => [x,y,x+width,y+height]);
+      const areas = shownPositions(undefined,true).slice(0,count).map(([x,y]) => [x,y,x+width,y+height]);
       if (source && sourcePosition) {
         const [x,y] = sourcePosition;
         areas.push([x,y,x+source.width,y+source.height]);
@@ -482,6 +635,16 @@
       // Keep the displayed guides on a cell centre that a diamond can reach.
       return [Math.round(camera[0] + viewport.clientWidth * unit / 2 - offsetX) + offsetX,
         Math.round(camera[1] + viewport.clientHeight * unit / 2 - offsetY) + offsetY];
+    }
+    function keepMotionInView(index) {
+      const [left,top] = positionAt(index);
+      const {width,height,ratio} = snapshot;
+      const [first,last] = sideLimits() ?? [0, viewport.clientHeight * ratio / pixelsPerCell];
+      const visibleWidth = viewport.clientWidth * ratio / pixelsPerCell;
+      if (left + width <= camera[0] || left >= camera[0] + visibleWidth)
+        camera[0] = left + (width - visibleWidth) / 2;
+      if (top + height <= camera[1] + first || top >= camera[1] + last)
+        camera[1] = top + (height - first - last) / 2;
     }
     function limitSideCamera() {
       const limits = sideLimits(), areas = sideAreas();
@@ -523,8 +686,9 @@
         return;
       }
       const {width,height,ratio,cellSize} = snapshot;
+      const points = shownPositions();
       for (const [axis,size] of [viewport.clientWidth, viewport.clientHeight].entries()) {
-        const values = positions.slice(0,snapshot.count).map(p => p[axis]);
+        const values = points.slice(0,snapshot.count).map(p => p[axis]);
         const ends = values.map(value => value + (axis ? height : width));
         if (snapshot.source && sourcePosition) {
           values.push(sourcePosition[axis]);
@@ -538,11 +702,13 @@
       if (!snapshot || !positions) return;
       remember();
       if (overlap && snapshot.source) {
-        const [x,y] = positions[active], {source,width,height} = snapshot;
+        const [x,y] = positionAt(active), {source,width,height} = snapshot;
         const anchor = source.anchors[active] ?? [source.width / 2, source.height / 2];
         sourcePosition = [Math.round(x + width / 2 - anchor[0]), Math.round(y + height / 2 - anchor[1])];
       }
-      positions = overlap ? positions.map(() => positions[active].slice()) : initialLayout(snapshot);
+      const target = sides ? positionAt(active) : positions[active];
+      const points = overlap ? positions.map(() => target.slice()) : initialLayout(snapshot);
+      positions = sides ? points.map((point,index) => baseAt(index, point)) : points;
       centre();
       commit();
     }
@@ -579,6 +745,40 @@
       }
     }
 
+    function paintMotionRoute(points, zoom, originX, originY) {
+      const {at,count,width,height,ratio} = snapshot;
+      const odd = at % 2 === 1;
+      root.toggleAttribute("data-side-even", !odd);
+      diagramOrder.hidden = !schematic || !count;
+      if (schematic && count) {
+        const order = "Порядок " + points.slice(0,count).map((_,i) => i+1).join(" → ") +
+          (odd ? " · нечётный шаг" : " · чётный шаг");
+        if (diagramOrder.textContent !== order) diagramOrder.textContent = order;
+      }
+      routes.style.display = schematic && count ? "" : "none";
+      if (!schematic || !count) return;
+      const index = previewIndex ?? active, motion = motions[index];
+      let bounds = "", arrow = "";
+      if (sideMotionRuns(motion) && index < count) {
+        const center = ([x,y]) => [(x + width/2)*zoom - originX/ratio, (y + height/2)*zoom - originY/ratio];
+        const [baseX,baseY] = positions[index], [x0,y0] = center(positions[index]);
+        const [x1,y1] = center([baseX + motion.x, baseY + motion.y]);
+        const independent = motion.mode === "bounce" || motion.mode === "wrap";
+        bounds = independent && motion.x && motion.y ? `M${x0} ${y0}H${x1}V${y1}H${x0}Z` : `M${x0} ${y0}L${x1} ${y1}`;
+        const [x,y] = center(points[index]);
+        const [nextX,nextY] = center(positionAt(index,at+1));
+        const length = Math.hypot(nextX-x,nextY-y);
+        if (length && drag?.index !== index) {
+          const dx = (nextX-x)/length, dy = (nextY-y)/length;
+          const reach = Math.max(18,Math.min(52,length)), tipX = x + reach*dx, tipY = y + reach*dy;
+          arrow = `M${x} ${y}L${tipX} ${tipY}m${-8*dx+4*dy} ${-8*dy-4*dx}l${8*dx-4*dy} ${8*dy+4*dx}l${-8*dx-4*dy} ${-8*dy+4*dx}`;
+        }
+        routes.style.color = options.colors[index];
+      }
+      routeBounds.setAttribute("d", bounds);
+      routeArrow.setAttribute("d", arrow);
+    }
+
     function render() {
       if (root.hidden || !snapshot) return;
       const {width, height, ratio, tiles, palette, highlights, mode} = snapshot;
@@ -592,7 +792,8 @@
       }
       if (!w || !h) return;
       constrainDesk?.();
-      const [x,y] = positions[active];
+      const points = shownPositions(undefined,true);
+      const [x,y] = points[active];
       const scaleLabel = pixelsPerCell < snapshot.cellSize ? " · обзор " + Math.round(100 * pixelsPerCell / snapshot.cellSize) + "%" : "";
       const position = "X " + x + "  Y " + y + " · " + width + " × " + height + scaleLabel;
       const line = sides ? position : "⠿  #" + (active+1) + " " + coordinates[active] + " · " + position;
@@ -601,12 +802,17 @@
       if (sides) {
         if (snapshot.source) sourcePosition ??= [Math.round(camera[0] + w * .3 / zoom - snapshot.source.width / 2),
           Math.round(camera[1] + h * .5 / zoom - snapshot.source.height / 2)];
-        if (!drag && !sourceDrag) limitSideCamera();
+        if (!drag && !sourceDrag) {
+          if (!pan && snapshot.at !== followMotionFrame && active < snapshot.count &&
+              sideMotionRuns(motions[active])) keepMotionInView(active);
+          limitSideCamera();
+        }
+        followMotionFrame = snapshot.at;
         const [axisX,axisY] = sideAxisCenter();
         axes.style.setProperty("--romb-side-axis-x", (axisX - camera[0]) * zoom + "px");
         axes.style.setProperty("--romb-side-axis-y", (axisY - camera[1]) * zoom + "px");
         const match = drag?.match;
-        const [dragX,dragY] = drag ? positions[drag.index] : [];
+        const [dragX,dragY] = drag ? points[drag.index] : [];
         axes.toggleAttribute("data-snap-x", !!match && dragX + width / 2 === axisX);
         axes.toggleAttribute("data-snap-y", !!match && dragY + height / 2 === axisY);
         snapNote.hidden = !match;
@@ -622,8 +828,8 @@
       }
       const originX = Math.round(camera[0] * pixelsPerCell), originY = Math.round(camera[1] * pixelsPerCell);
       const centers = [];
-      for (let i = 0; i < positions.length; i++) {
-        const [x, y] = positions[i];
+      for (let i = 0; i < points.length; i++) {
+        const [x, y] = points[i];
         const handle = handles[i];
         const left = (x * pixelsPerCell - originX) / ratio, top = (y * pixelsPerCell - originY) / ratio;
         handle.style.left = left + "px";
@@ -632,8 +838,16 @@
         handle.style.height = height * zoom + "px";
         if (sides && i < snapshot.count) centers.push({x:left+width*zoom/2, y:top+height*zoom/2});
       }
-      if (sides) placeSideLabels(centers, width*zoom/2, height*zoom/2, w, h);
-      if (!sides) {
+      if (sides) {
+        placeSideLabels(centers, width*zoom/2, height*zoom/2, w, h);
+        const showGrid = zoom >= 5;
+        axes.toggleAttribute("data-bit-grid", showGrid);
+        if (showGrid) {
+          axes.style.backgroundSize = zoom + "px " + zoom + "px";
+          axes.style.backgroundPosition = (-originX / ratio % zoom) + "px " + (-originY / ratio % zoom) + "px";
+        }
+        paintMotionRoute(points, zoom, originX, originY);
+      } else {
         const gridSize = 8 * zoom * Math.max(1, Math.ceil(4 / (8 * zoom)));
         surface.style.setProperty("--romb-free-grid-size", gridSize + "px");
         surface.style.backgroundPosition = (-originX / ratio % gridSize) + "px " + (-originY / ratio % gridSize) + "px";
@@ -661,7 +875,7 @@
           sourceHandle.style.height = source.height * zoom + "px";
           sourceOrigin = {left,top,worldX:sourcePosition[0],worldY:sourcePosition[1]};
         }
-        snapshot.draw(canvas, capture(), -originX, -originY, sourceOrigin);
+        snapshot.draw(canvas, capture(points), -originX, -originY, sourceOrigin, schematic);
         return;
       }
       if (!raster || raster.image.width !== viewWidth || raster.image.height !== viewHeight) {
@@ -756,7 +970,7 @@
       select(index);
       overview = false;
       pixelsPerCell = snapshot.cellSize;
-      const [left, top] = positions[index];
+      const [left, top] = sides ? positionAt(index) : positions[index];
       if (orientation[index] & 1) x = snapshot.width - x;
       if (orientation[index] & 2) y = snapshot.height - y;
       camera[0] = left + x - viewport.clientWidth * snapshot.ratio / (2 * snapshot.cellSize);
@@ -775,13 +989,16 @@
     function nudge(index, dx, dy) {
       if (!positions || !snapshot) return;
       remember();
-      if (sides && dy) dy = limitSideObject(positions[index][1] + dy, snapshot.height) - positions[index][1];
-      positions = positions.map(([x,y],i) => together || i === index ? [x+dx,y+dy] : [x,y]);
+      if (sides) {
+        const [left,top] = positionAt(index);
+        positions[index] = baseAt(index,[left + dx, dy ? limitSideObject(top + dy,snapshot.height) : top]);
+      } else positions = positions.map(([x,y],i) => together || i === index ? [x+dx,y+dy] : [x,y]);
       select(index);
       const zoom = pixelsPerCell / snapshot.ratio;
       if (overview) fitPhases(false);
       else for (const [axis, size] of [viewport.clientWidth, viewport.clientHeight].entries()) {
-        const center = positions[index][axis] + (axis ? snapshot.height : snapshot.width) / 2;
+        const point = sides ? positionAt(index) : positions[index];
+        const center = point[axis] + (axis ? snapshot.height : snapshot.width) / 2;
         if (center < camera[axis] || center > camera[axis] + size / zoom) camera[axis] = center - size / (2 * zoom);
       }
       schedule();
@@ -819,9 +1036,10 @@
         const shapes = together || !magnet ? [] : snapshot.shape ? Array(snapshot.count).fill(snapshot.shape)
           : snapshot.tiles.map((tile,i) => outline(tile.freeCells, snapshot.width, snapshot.height)
             .map(([x,y]) => [orientation[i] & 1 ? snapshot.width - x : x, orientation[i] & 2 ? snapshot.height - y : y]));
-        const targets = shapes.flatMap((shape,i) => i === index ? [] : [{...geometry(shape, positions[i]), index:i}]);
+        const points = shownPositions();
+        const targets = shapes.flatMap((shape,i) => i === index ? [] : [{...geometry(shape, points[i]), index:i}]);
         targets.push({axes:sides ? sideAxisCenter() : [0,0], edges:[], anchors:[], index:-1});
-        drag = {pointer:event.pointerId, index, before:capture(), together, start:positions[index], x:event.clientX, y:event.clientY,
+        drag = {pointer:event.pointerId, index, before:capture(), together, start:points[index], x:event.clientX, y:event.clientY,
           camera:camera.slice(), shape:shapes[index], targets};
       });
       handle.addEventListener("pointermove", event => {
@@ -832,7 +1050,9 @@
       });
       handle.addEventListener("lostpointercapture", event => {
         if (drag?.pointer !== event.pointerId || drag.index !== index) return;
-        const before = drag.before;
+        const {before,point,start} = drag;
+        if (sides && point && (point[0] !== start[0] || point[1] !== start[1]))
+          positions[index] = baseAt(index,point);
         drag = null;
         if (JSON.stringify(before) !== JSON.stringify(capture())) {
           remember(before);
@@ -855,14 +1075,20 @@
         const [dx,dy] = position.map((v,i) => Math.round(v-drag.start[i]));
         positions = drag.before.map(([x,y]) => [x+dx,y+dy]);
       } else {
-        if (sides) drag.targets.at(-1).axes = sideAxisCenter();
+        if (sides) {
+          const fieldAxes = drag.targets.at(-1);
+          fieldAxes.axes = sideAxisCenter();
+          drag.targets = drag.targets.slice(0,-1).map(({index}) =>
+            ({...geometry(drag.shape,positionAt(index)), index}));
+          drag.targets.push(fieldAxes);
+        }
         const point = drag.shape ? snap(drag.shape, position, drag.targets, 6*scale, sides) : position.map(Math.round);
         if (sides) {
           point[1] = limitSideObject(point[1], snapshot.height);
           const snapped = point.some((value,axis) => Math.abs(value - position[axis]) <= 6*scale);
           drag.match = drag.shape && snapped ? sideSnapMatch(drag.shape, point, drag.targets) : null;
-        }
-        positions[drag.index] = point;
+          drag.point = point;
+        } else positions[drag.index] = point;
       }
       schedule();
       if (dx || dy) edgeFrame = requestAnimationFrame(moveDragged);
@@ -954,6 +1180,8 @@
         handles[previousDrag.index].releasePointerCapture(previousDrag.pointer);
       }
       snapshot = raster = null;
+      previewIndex = null;
+      followMotionFrame = undefined;
       for (const label of sideLabels) label.hidden = true;
       if (sides) {
         for (const handle of handles) delete handle.dataset.hoverHalf;
@@ -1004,15 +1232,32 @@
         zoomAnchor = {x:clientX - rect.left,y:clientY - rect.top};
       },
       highlightTile(index) {
+        previewIndex = index;
         for (const [i, handle] of handles.entries()) handle.toggleAttribute("data-origin-preview", i === index);
       },
       showCell, focusTile, clear, wheelZone,
       capture,
+      captureFrame(at) { return capture(shownPositions(at)); },
       captureSource() { return sourcePosition?.slice(); },
-      restore(value, source) {
+      captureMotions() { return motions.some(Boolean) ? motions : undefined; },
+      get schematic() { return schematic; },
+      restore(value, source, savedMotions, diagram = false) {
         const valid = validPositions(value);
         undo.length = redo.length = 0;
         load(valid ? value : null);
+        if (sides) {
+          motions = motions.map((_,index) => {
+            const motion = savedMotions?.[index];
+            if (!motion || !sideMotionModes.some(([mode]) => mode === motion.mode)) return null;
+            const {mode,x,y,step,at} = motion;
+            return [x,y,step,at].every(Number.isSafeInteger) && Math.max(Math.abs(x),Math.abs(y)) <= motionLimit &&
+              step >= 1 && step <= motionLimit && at >= 0 ? {mode,x,y,step,at} : null;
+          });
+          schematic = diagram === true;
+          root.toggleAttribute("data-side-schematic", schematic);
+          motionControls.diagram(schematic);
+          motionControls.sync(motions[active] ?? defaultMotion);
+        }
         sourcePosition = Array.isArray(source) && source.length === 2 && source.every(Number.isSafeInteger)
           ? source.slice() : null;
         select(active);
