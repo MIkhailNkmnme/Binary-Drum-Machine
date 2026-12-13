@@ -8431,22 +8431,25 @@
               areas.push([x,y,x + source.width,y + source.height]);
             }
             if (areas.length) {
-              const x = Math.min(...areas.map(area => area[0]));
-              const y = Math.min(...areas.map(area => area[1]));
-              const W = Math.max(...areas.map(area => area[2])) - x;
-              const H = Math.max(...areas.map(area => area[3])) - y;
-              // Keep the pattern calculation at cell resolution for ordinary layouts.
+              // In plain 1/N mode the selected phase is the visible bit lattice.
+              // Blend on that lattice before finding axes and connected regions.
+              // Snap the bounds, not the tiles: odd offsets select different bits.
+              const unit = plainScreenSample(scale) ? scale : 1;
+              const x = Math.floor(Math.min(...areas.map(area => area[0])) * unit);
+              const y = Math.floor(Math.min(...areas.map(area => area[1])) * unit);
+              const W = Math.ceil(Math.max(...areas.map(area => area[2])) * unit) - x;
+              const H = Math.ceil(Math.max(...areas.map(area => area[3])) * unit) - y;
               // A very wide or tall arrangement can otherwise allocate an unbounded raster.
               if (W * H <= 4 * 1024 * 1024) {
                 if (raster.composition?.width !== W || raster.composition.height !== H)
                   raster.composition = {width:W, height:H, pixels:new Uint32Array(W * H)};
                 const grid = raster.composition;
-                const nativeSource = sourceOrigin && fieldRaster(sourceOrigin.worldX-x-bounds.left,
-                  sourceOrigin.worldY-y-bounds.top,1,bounds);
-                paintScene.plainSample = null;
-                const bits = composeSideRaster(grid, -x, -y, 1, paint, marks, placement, nativeSource, true);
-                paintScene.plainSample = sample;
-                scene = {bits, W, H, x:left + x*scale, y:top + y*scale, scale};
+                const gridSource = sourceOrigin && fieldRaster(
+                  Math.round(sourceOrigin.worldX * unit) - x - bounds.left * unit,
+                  Math.round(sourceOrigin.worldY * unit) - y - bounds.top * unit, unit, bounds);
+                const bits = composeSideRaster(grid, -x, -y, unit, paint, marks, placement, gridSource, true);
+                const zoom = scale / unit;
+                scene = {bits, W, H, x:left + x*zoom, y:top + y*zoom, scale:zoom};
               }
             }
             if (!scene) {
