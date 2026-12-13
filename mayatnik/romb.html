@@ -70,7 +70,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=019"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=010"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=011"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
@@ -81,7 +81,7 @@
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=6">
   <script defer src="mayatnik-rhomb-builder.js?v=10"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=513"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=514"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1960,9 +1960,29 @@
     #romb-free-sides .romb-foldable .zgh-head { cursor:grab; touch-action:none; }
     #romb-free-sides .romb-tab-dragging .zgh-head { cursor:grabbing; }
     .romb-side-toolbar-space #romb-side-source { justify-content:center; width:var(--gz-w); }
-    #romb-side-origin { flex-basis:100%; display:flex; flex-wrap:wrap; justify-content:center; gap:2px 10px; font:12px/1.4 system-ui; }
-    #romb-side-origin > span { flex:1 1 13rem; min-width:0; overflow-wrap:break-word; }
-    #romb-side-origin > small { flex-basis:100%; font:inherit; color:var(--muted); }
+    #romb-side-origin {
+      flex-basis:100%; display:flex; flex-wrap:wrap; justify-content:center; align-items:center;
+      gap:2px 12px; min-width:0; font:12px/1.4 system-ui;
+    }
+    #romb-side-origin > span, #romb-side-origin > small { flex-basis:100%; overflow-wrap:break-word; }
+    #romb-side-origin > small { font:inherit; color:var(--muted); }
+    .romb-side-origin-pair { display:flex; }
+    .romb-side-origin-half {
+      position:relative; width:26px; height:48px; margin:0; padding:0; border:0;
+      background:transparent; color:var(--side-color); cursor:pointer; touch-action:manipulation;
+    }
+    .romb-side-origin-half:first-child { clip-path:polygon(100% 0,0 50%,100% 100%); }
+    .romb-side-origin-half:last-child { clip-path:polygon(0 0,100% 50%,0 100%); }
+    .romb-side-origin-half svg { display:block; width:100%; height:100%; }
+    .romb-side-origin-half polygon { stroke:currentColor; stroke-width:1.5; fill:#102332; }
+    .romb-side-origin-half[aria-pressed="true"] polygon,
+    .romb-side-origin-half:hover polygon,
+    .romb-side-origin-half:focus-visible polygon { stroke-width:2.5; }
+    #romb-side-origin[data-even] polygon { stroke-dasharray:3 2; }
+    .romb-side-origin-half span {
+      position:absolute; top:50%; left:62%; transform:translate(-50%,-50%); font:bold 12px/1 monospace;
+    }
+    .romb-side-origin-half:last-child span { left:38%; }
     #romb-board.romb-phases-only #romb-side-workbench { display:none; }
     #romb-side-workbench .phase-desk output { overflow-wrap:anywhere; }
     #romb-free-sides .romb-free-phase-handle { clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); }
@@ -3447,7 +3467,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=343">Инструкция</a>
+      <a href="romb-instruction.html?v=344">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>

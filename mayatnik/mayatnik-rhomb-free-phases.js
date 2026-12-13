@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.010. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.011. */
 (() => {
   "use strict";
 
@@ -172,9 +172,7 @@
     const choices = coordinates.map((label,i) => {
       const b = addButton(layers, sides ? "◇" : String(i+1), (sides ? "Показать ромб из " : "Выбрать и показать фазу ") + label, () => {
         if (!snapshot) return;
-        hand = false;
-        if (overview) { select(i); schedule(); }
-        else showCell(i, snapshot.width / 2, snapshot.height / 2);
+        focusTile(i);
       }, "Ромб " + (i+1));
       if (sides) b.style.setProperty("--side-color",options.colors[i]);
       b.dataset.freePhaseChoice = i;
@@ -251,6 +249,7 @@
 
     function select(index) {
       active = index;
+      options.onSelect?.(index);
       viewport.classList.toggle("move-together", together && !hand);
       viewport.classList.toggle("is-panning", hand);
       snapButton.setAttribute("aria-pressed",String(magnet));
@@ -469,6 +468,13 @@
       else if (snapshot && (viewport.clientWidth !== lastWidth || viewport.clientHeight !== lastHeight)) schedule();
     });
 
+    function focusTile(index) {
+      if (!snapshot || index >= snapshot.count) return;
+      hand = false;
+      if (overview) { select(index); schedule(); }
+      else showCell(index, snapshot.width / 2, snapshot.height / 2);
+    }
+
     function showCell(index, x, y) {
       if (!positions || !snapshot) return;
       select(index);
@@ -643,7 +649,7 @@
         const rect = viewport.getBoundingClientRect();
         zoomAnchor = {x:clientX - rect.left,y:clientY - rect.top};
       },
-      showCell, clear,
+      showCell, focusTile, clear,
       capture,
       restore(value) {
         const valid = validPositions(value);

@@ -60,7 +60,7 @@
   const sideLabels = ["левой половины первого ромба", "правой половины первого ромба",
     "левой половины второго ромба", "правой половины второго ромба"];
   const sideChoices = [];
-  let sideEditor, showSideSource = false, freeSideBlend = "xor";
+  let sideEditor, sideOriginMap, showSideSource = false, freeSideBlend = "xor";
   const defaultSideTileOrder = [0, 2, 3, 1];
   const centerOptions = byId("romb-assembly-center-options");
   const centerExtendButton = byId("romb-center-extend");
@@ -8249,10 +8249,7 @@
     if (sideEditor) {
       const count = sources.length * 2;
       const odd = sideAssemblyStep() % 2 === 1;
-      const legend = byId("romb-side-origin");
-      for (let i = 0; i < 4; i++) legend.children[i].hidden = i >= count;
-      const hint = odd ? "Нечётный шаг · половины отражены по вертикальной оси" : "Чётный шаг · достройки появятся на следующем шаге";
-      if (legend.lastElementChild.textContent !== hint) legend.lastElementChild.textContent = hint;
+      sideOriginMap.update(count, odd);
       byId("romb-side-blend").hidden = !editing;
       for (const {button,layout,blend} of sideChoices) {
         const selected = layout ? layout === sideAssemblyLayout : blend === freeSideBlend;
@@ -12614,17 +12611,88 @@
     window.addEventListener("resize", queue);
   }
 
+  function mountSideOriginMap(map) {
+    const pairs = [], buttons = [];
+    let selected = 0, preview = null, count = 0;
+    const description = document.createElement("span"), parity = document.createElement("small");
+    const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+    const name = index => (index + 1) + " из " + sideLabels[index];
+    function describe() {
+      text(description, count ? name(preview ?? selected) : "");
+      description.style.color = sideColors[preview ?? selected];
+    }
+    function select(index) {
+      selected = index;
+      for (const [i, button] of buttons.entries()) {
+        const pressed = String(i === index);
+        if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
+      }
+      describe();
+    }
+    for (let source = 0; source < 2; source++) {
+      const pair = document.createElement("div");
+      pair.className = "romb-side-origin-pair";
+      pair.hidden = true;
+      pair.setAttribute("role", "group");
+      pair.setAttribute("aria-label", source ? "Второй исходный ромб" : "Первый исходный ромб");
+      for (let half = 0; half < 2; half++) {
+        const i = source * 2 + half, button = document.createElement("button");
+        button.type = "button";
+        button.className = "romb-side-origin-half";
+        button.title = name(i);
+        button.setAttribute("aria-label", button.title);
+        button.setAttribute("aria-pressed", "false");
+        button.style.setProperty("--side-color", sideColors[i]);
+        button.innerHTML = '<svg viewBox="0 0 26 48" aria-hidden="true"><polygon points="' +
+          (half ? '1,1 24,24 1,47' : '25,1 2,24 25,47') + '"/></svg><span>' + (i + 1) + '</span>';
+        button.addEventListener("click", () => {
+          select(i);
+          if (sideAssemblyLayout === "free") sideEditor.focusTile(i);
+        });
+        for (const event of ["pointerenter","focus"]) button.addEventListener(event, () => {
+          preview = i;
+          describe();
+        });
+        for (const event of ["pointerleave","blur"]) button.addEventListener(event, () => {
+          if (preview !== i) return;
+          preview = null;
+          describe();
+        });
+        buttons.push(button);
+        pair.append(button);
+      }
+      pairs.push(pair);
+      map.append(pair);
+    }
+    map.append(description, parity);
+    return {
+      select,
+      update(nextCount, odd) {
+        if (count !== nextCount) {
+          count = nextCount;
+          if (preview !== null && preview >= count) preview = null;
+          for (const [index, pair] of pairs.entries()) pair.hidden = index * 2 >= count;
+          select(selected < count ? selected : 0);
+        }
+        map.toggleAttribute("data-even", !odd);
+        text(parity, odd ? "Нечётный шаг · зеркальное отражение по вертикали"
+          : "Чётный шаг · достройки появятся на следующем шаге");
+      }
+    };
+  }
+
   function mountSideWorkbench() {
     const editor = window.MayatnikRhombFreePhases;
     if (!draftTwo || !mainTab || !sideWorkbench || !editor) return;
     sideLayouts.push("free");
+    sideOriginMap = mountSideOriginMap(byId("romb-side-origin"));
     sideEditor = editor.mount(sideEditorPanel, () => { save(); redraw(); },
-      {labels:sideLabels,colors:sideColors,initialLayout:sidePairs});
+      {labels:sideLabels,colors:sideColors,initialLayout:sidePairs,onSelect:sideOriginMap.select});
     sideSourceButton.addEventListener("click", () => {
       showSideSource = !showSideSource;
       redraw();
     });
-    const layouts = byId("romb-side-layout"), blends = byId("romb-side-blend"), legend = byId("romb-side-origin");
+    const layouts = byId("romb-side-layout"), blends = byId("romb-side-blend");
     for (const [layout,icon,caption,title] of [
       ["column","☷","Столбец","Показать достройки одну под другой"],
       ["free","✥","Конструктор","Двигать достроенные ромбы по одному или вместе"],
@@ -12649,13 +12717,6 @@
       });
       sideChoices.push({button,blend});
     }
-    sideLabels.forEach((label,i) => {
-      const item = document.createElement("span");
-      item.style.color = sideColors[i];
-      item.textContent = (i+1) + " из " + label;
-      legend.append(item);
-    });
-    legend.append(document.createElement("small"));
     placeSideToolbar();
   }
 
