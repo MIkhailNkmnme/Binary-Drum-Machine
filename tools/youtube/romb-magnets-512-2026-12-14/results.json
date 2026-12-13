@@ -20,6 +20,40 @@
     "file": "Zerkalius-512-four-phases-512.mp4",
     "bytes": 94604385,
     "sha256": "e913cb04b4b205c72bf6406debe46980c09966439b6a23147efe44912abf63b5",
-    "rows": 512
+    "rows": 512,
+    "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-voices-512-512-2026-12-14",
+    "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-voices-512-512-2026-12-14/Zerkalius-512-four-phases-512.mp4",
+    "githubDigest": "sha256:e913cb04b4b205c72bf6406debe46980c09966439b6a23147efe44912abf63b5",
+    "integratedLUFS": -11.3,
+    "truePeakDBTP": -1.4,
+    "youtube": "https://youtu.be/hyx8IW1uWTc"
+  },
+  {
+    "rows": 1024,
+    "first": 5,
+    "last": 8195,
+    "stride": 2,
+    "frames": 4096,
+    "fps": 4,
+    "seconds": 1024.0,
+    "pixels": [
+      1536,
+      1184
+    ],
+    "sourceBitsSHA256": "784025e6cfc8b575ea709334856adf578d3bf3a584c75bc4f020810ce84cc499",
+    "eventsSHA256": "0c5b27c61d1336dd90d63c1e24a1009ef16366e80ada5bb0de9776b6c17995b2",
+    "rate": 48000,
+    "channels": 2,
+    "notes": 16384,
+    "inputAudioFiles": 0,
+    "numpy": "2.4.6",
+    "file": "Zerkalius-1024-four-phases-4096.mp4",
+    "bytes": 1441418069,
+    "sha256": "e192a15b56afdc6229b320f367ec3d56157093717cfa7eb3a40d4d3f658ac91d",
+    "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/romb-voices-1024-4096-2026-12-14",
+    "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-voices-1024-4096-2026-12-14/Zerkalius-1024-four-phases-4096.mp4",
+    "githubDigest": "sha256:e192a15b56afdc6229b320f367ec3d56157093717cfa7eb3a40d4d3f658ac91d",
+    "integratedLUFS": -10.8,
+    "truePeakDBTP": -1.4
   }
 ]
