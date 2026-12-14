@@ -1288,6 +1288,6 @@ host.onload=async()=>{
     mountPaint();bind();lock(false);configure(+frame.value);
   }catch(e){message(e)}
 };
-host.src="../../../../mayatnik/romb-2.html?wallpaper=1093&v=569";
+host.src="/mayatnik/romb-2.html?wallpaper=1093&v=569";
 document.body.append(host);
 })();

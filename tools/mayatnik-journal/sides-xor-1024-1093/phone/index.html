@@ -25,7 +25,7 @@ footer a{display:inline-block;margin:5px}
 <header>
 <div><small>ЗЕРКАЛИУС　 /　 1080 × 2400</small><h1>XOR · 1093</h1>
 <p>Зеркалиус　/　1001100.online</p></div>
-<a id="open" href="player.html">▶ Поле и четыре фазы</a>
+<a id="open" href="../../../../player.html">▶ Поле и четыре фазы</a>
 <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-1093-phone-100-2026-12-14-signed/XOR-1093-100-Signed.zip">100 с подписями ↓ ZIP</a>
 </header>
 <div id="marks"></div><p id="info"></p><main></main>
@@ -41,12 +41,12 @@ function refresh(){
   const query=new URLSearchParams(styleState), plain=styleState.font===4;
   const standard=Object.keys(styleState).every(k=>styleState[k]===XorMark.defaults[k]);
   document.getElementById("info").textContent=(standard||plain?"Нажмите на рисунок для PNG. ":"Нажмите на рисунок для сборки своего PNG в плеере. ")+"ZIP содержит стандартную подпись.";
-  document.getElementById("open").href="player.html?"+query;
+  document.getElementById("open").href="../../../../player.html?"+query;
   for(const {a,play,overlay,name,i} of items){
     const ctx=overlay.getContext("2d");
     ctx.clearRect(0,0,overlay.width,overlay.height);
     XorMark.draw(ctx,XorColors.recipes[i].bright,styleState);
-    play.href="player.html?preset="+(i+1)+"&"+query;
+    play.href="../../../../player.html?preset="+(i+1)+"&"+query;
     a.href=standard?signed+name:plain?base+name:play.href+"&save=1";
   }
 }
@@ -65,7 +65,7 @@ for(const [i,n] of frames.entries()){
   image.src=base+"plate-"+(Math.floor(i/25)+1)+".jpg";
   a.querySelector("div").append(image);
   const cell=document.createElement("div"),play=document.createElement("a");
-  play.href="player.html?preset="+(i+1);
+  play.href="../../../../player.html?preset="+(i+1);
   play.title="Открыть в плеере с палитрой № "+number;
   play.textContent="▶　PNG / GIF";
   play.style.cssText="display:block;color:#92c9cd;font:12px/2.4 monospace";

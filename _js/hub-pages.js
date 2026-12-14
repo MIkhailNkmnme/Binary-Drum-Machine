@@ -12,7 +12,7 @@
   // значок — по адресу страницы (первое совпадение)
   const ICON = [['voice/','wave'],['wolfram/','grid4'],['wolfram-nks/','grid4'],['music/','wave'],['music-carpet','wave'],['treugolnik','tri'],['zazerkalius.html#','axes'],['zazerkalius','mirror'],['dnevnik','load'],['oboi','image'],['image-journal/','image'],['issledovanie','target'],['sravnenie','swap'],['rezultaty','play'],
     ['prosmotr','eye'],['code','bars'],['genezis','spiral'],['gpu','bolt'],['grid-module','grid4'],['kubits','cube'],['layers','nest'],['ascii','dots'],['oktaedr.html','half'],['lively','sun'],
-    ['hub-konus','curve'],['piramida','steps'],['sinhrofazotron','loop'],['/phone/player.html','play'],['mayatnik','wave'],['matryoshki','square'],['sinhroromb','star']];
+    ['hub-konus','curve'],['piramida','steps'],['sinhrofazotron','loop'],['player.html','play'],['mayatnik','wave'],['matryoshki','square'],['sinhroromb','star']];
   // длинные имена — короче, полное — в подсказке
   const SHORT = {'Музыкальный ковёр':'Муз. ковёр','Редакторам':'Редактор','Исследование':'Исследов.','Битмультфильмы':'Битмульт.','Просмотр GIF':'GIF','Ядро GPU + синт':'GPU + синт','Модуль сетки':'Сетка','Хаб с конусом':'Хаб-конус','Синхрофазотрон':'Синхрофаз.'};
   // подпись в свёрнутом меню — до 6 букв
