@@ -1,13 +1,13 @@
 @font-face{
-  font-family:"OpenGost Type B";
-  src:url("../../../../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
+  font-family:"Zerk Teletype";
+  src:url("../../../../_fonts/ZerkTeletype.ttf") format("truetype");
   font-style:normal;font-weight:400;font-display:swap
 }
-:root{--player-font:"OpenGost Type B",system-ui,sans-serif}
+:root{--player-font:"Zerk Teletype",monospace;font-synthesis:none}
 button,input,select,textarea,option,.zerk-watermark-dialog,#marks .key,#marks small{font-family:var(--player-font)}
 *{box-sizing:border-box}
 :root{color-scheme:dark;--ice:#89dfda;--line:#32434c;--gold:#f4c995;--muted:#a1b5bc}
-body{margin:0;background:#0d1319;color:#f5f1e7;font:17px/1.45 var(--player-font)}
+body{margin:0;background:#0d1319;color:#f5f1e7;font:16px/1.55 var(--player-font)}
 a{color:var(--ice);text-underline-offset:4px}
 a:hover{color:white}
 .zerk-watermark-dialog button{clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);border:0;background:linear-gradient(#324956,#112433,#263e48);color:white;font:inherit;cursor:pointer;min-width:100px;min-height:32px}
@@ -175,10 +175,10 @@ a:hover{color:white}
 i{color:var(--ice);font-weight:400;font-style:normal}
 small,#recipe{color:var(--muted);font-size:12px;line-height:1.5}
 fieldset{padding:12px 0 0;margin:0;border:none;border-top:1px solid var(--line);display:grid;gap:10px;min-width:0}
-legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:.06em}
+legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 .right{--ice:var(--gold)}
 .actions,.transport{display:flex;align-items:center;justify-content:space-between;gap:5px}
-.dock button,#openCode{font:600 13px var(--player-font);width:100%;height:32px;text-align:center;color:#eef6fb;background:linear-gradient(#243540,#0f1b25 50%,#1d2c38);border:none;clip-path:polygon(11px 0,calc(100% - 11px) 0,100% 50%,calc(100% - 11px) 100%,11px 100%,0 50%);cursor:pointer;padding:0 12px}
+.dock button,#openCode{font:600 12px var(--player-font);width:100%;height:32px;text-align:center;color:#eef6fb;background:linear-gradient(#243540,#0f1b25 50%,#1d2c38);border:none;clip-path:polygon(11px 0,calc(100% - 11px) 0,100% 50%,calc(100% - 11px) 100%,11px 100%,0 50%);cursor:pointer;padding:0 12px}
 #openCode:is(:hover,:focus-visible),.dock button:hover,.dock :focus-visible,.dock [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ice);color:var(--ice)}
 .dock button:disabled,#openCode:disabled{opacity:.42;cursor:default}
 .diamonds{display:grid;grid-template-columns:repeat(6,23px);grid-auto-rows:23px;place-content:center;place-items:center}
@@ -394,7 +394,7 @@ html{scrollbar-gutter:stable}
 #openCode svg{width:18px;height:18px;stroke-width:1.6}
 article{max-width:960px;margin:18px auto 72px;padding:0 24px;color:#c8d6da}
 h2,h3{line-height:1.25;color:#fff7eb;font-weight:550}
-h2{font-size:clamp(28px,4vw,48px);letter-spacing:-.035em}
+h2{font-size:clamp(28px,4vw,48px);letter-spacing:normal}
 h3{font-size:22px}
 article section{display:grid;grid-template-columns:30% 1fr;gap:36px;align-items:center;border-top:1px solid var(--line);padding:18px 0}
 svg{width:100%;stroke:var(--ice);fill:none}
@@ -454,7 +454,7 @@ footer{border-top:1px solid var(--line);margin-top:42px;padding:24px 0}
 #motion button:disabled{opacity:.35;cursor:default}
 #motionRange{display:block;width:calc(80% + 17px);margin:6px auto 2px}
 #motionStops{display:grid;grid-template-columns:repeat(5,1fr);color:var(--muted);font-size:clamp(11px,1.5vw,13px)}
-#motionStops button{margin:0 auto 2px;font:600 12px var(--player-font)}
+#motion #motionStops button{margin:0 auto 2px;font:600 12px var(--player-font)}
 #motionStops div:nth-child(even) button{color:var(--gold)}
 #motionStatus{margin:12px 0 4px;min-height:1.55em}
 @media(max-width:760px){
@@ -464,36 +464,86 @@ footer{border-top:1px solid var(--line);margin-top:42px;padding:24px 0}
  #motionStatus{min-height:3.1em;margin-bottom:0}
 }
 
-/* Frame history uses the stage as the first item, then earlier frames to its right. */
-#filmBar{display:flex;gap:3px}
-#filmBar button{padding:0;min-width:0}
-#filmBar #filmToggle{flex:1}
-#filmBar button:not(#filmToggle){width:clamp(23px,8vw,32px);font:600 19px var(--player-font)}
-#filmBar button:disabled{opacity:.38;cursor:default}
-#filmToggle[aria-pressed=true]{color:var(--ice);background:#24414d}
-#studio:has(.filmMode) :is(.trail,#phaseCount,#target,#samplePath,#sampleLabel){display:none}
-#pictures.filmMode{
-  --card-width:min(var(--w),var(--space));--overlap:0;
-  display:flex;align-items:stretch;gap:0;width:var(--space);min-width:0;
-  height:var(--h);overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;
-  scrollbar-width:thin;scrollbar-color:#80babd #101c23;isolation:isolate;overflow-anchor:none
+
+#rows button,#quality button,#views button,#motion #motionStops button{font-size:11px;text-shadow:0 1px 2px #07131f}
+#orbit,#recipe,#length,#resolution{overflow-wrap:anywhere}
+#guideToggle{height:auto;min-height:32px;padding-block:6px}
+@media(max-width:420px){
+  .playerTitle{flex-wrap:wrap}
+  .exact input{font-size:12px;padding-inline:1px;appearance:textfield}
+  .exact input::-webkit-inner-spin-button{appearance:none}
+  #views button{font-size:10px}
+  article{padding-inline:14px}
 }
-@media(min-width:1111px) and (min-height:501px){
-  #pictures.filmMode{height:calc(var(--h) - 48px);align-self:start}
+
+/* Film mode reserves the viewport for the centered frame and its contact strip. */
+html:has(#studio.filmActive){scrollbar-gutter:auto}
+#studio.filmActive{
+  --reel:clamp(86px,12dvh,122px);--keys:clamp(32px,5vw,50px);
+  grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) var(--reel);
+  height:100dvh;min-height:0;align-items:stretch;gap:6px;padding:5px 0 0
 }
+#studio.filmActive :is(.dock,#paletteBar),#studio.filmActive~#guide,
 #pictures.filmMode .family,#pictures.filmMode::before,#pictures.filmMode::after{display:none}
+#pictures.filmMode{
+  grid-area:1/1;display:block;width:100%;height:100%;overflow:clip;isolation:isolate;
+  container-type:size;--film-ratio:var(--aspect,.722);--pitch:1;touch-action:pinch-zoom;user-select:none
+}
+#pictures.filmMode.paper{--film-ratio:.45}
 #pictures.filmMode #filmFrames{display:contents}
 #pictures.filmMode :is(#stage,.pastFrame){
-  flex:0 0 var(--card-width);position:relative;width:var(--card-width);height:100%;min-width:0
+  --cell:min(calc(100cqh * var(--film-ratio)),92cqw);
+  position:absolute;left:calc(50% + var(--slot,0) * (var(--cell) * var(--pitch) + 3px));
+  top:50%;transform:translate(calc(-50% + var(--shift-x,0px)),calc(-50% + var(--shift-y,0px)));
+  width:var(--cell);height:min(100cqh,calc(92cqw / var(--film-ratio)));
+  min-width:0;grid-area:auto;justify-self:start
 }
-#pictures.filmMode #stage{z-index:14}
-#pictures.filmMode #stage [data-pic="0"]{touch-action:pan-x pan-y pinch-zoom;cursor:pointer}
+#pictures.filmMode #stage{z-index:var(--depth,30)}
+#pictures.filmMode #stage [data-pic="0"]{touch-action:pinch-zoom;cursor:grab}
+#pictures.filmMode .edge{touch-action:pinch-zoom}
+#pictures.filmMode.moving,#pictures.filmMode.moving *{cursor:grabbing}
+#pictures.filmMode.moving #transport{opacity:0;pointer-events:none}
+#pictures.filmMode #progress{z-index:calc(var(--depth,30) + 1)}
 #pictures .pastFrame{
-  margin-left:calc(var(--card-width) * var(--overlap));padding:0;border:0;cursor:pointer;
-  color:var(--ice);background:transparent;touch-action:pan-x pan-y pinch-zoom;
-  box-shadow:inset 1px 0 #07141d66
+  padding:0;border:0;cursor:pointer;color:var(--ice);background:transparent;
+  touch-action:pinch-zoom;box-shadow:inset 1px 0 #07141d66
 }
 #pictures .pastFrame canvas{width:100%;height:100%;display:block;pointer-events:none}
-#pictures .pastFrame:not(:disabled):is(:hover,:focus-visible){outline:2px solid var(--ice);outline-offset:-2px}
-#pictures .pastFrame:disabled{cursor:progress;background:#13242d}
-#pictures .pastFrame:disabled::after{content:attr(data-loading);position:absolute;right:8%;top:50%;font:17px var(--player-font)}
+#pictures .pastFrame:is(:hover,:focus-visible,.linked){outline:2px solid var(--ice);outline-offset:-2px}
+#pictures .pastFrame:empty{background:#13242d}
+#pictures .pastFrame:empty::after{content:attr(data-frame);font:18px var(--player-font);color:var(--muted)}
+#filmConsole{
+  grid-area:2/1;display:grid;grid-template-columns:var(--keys) var(--keys) minmax(0,1fr) var(--keys) var(--keys);
+  gap:clamp(2px,.45vw,8px);align-items:center;min-width:0;padding-inline:4px;background:#060d13
+}
+#filmConsole button{padding:0;border:none;color:#deedf0;cursor:pointer;font-family:var(--player-font);user-select:none}
+#filmConsole>button{
+  width:100%;aspect-ratio:1;position:relative;background:#152631;font-size:clamp(22px,3vw,30px);
+  line-height:1;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)
+}
+#filmConsole>button::before{content:"";position:absolute;inset:15%;border:1px solid;transform:rotate(45deg)}
+#filmConsole>button:is(:hover,:focus-visible){background:#294858;color:var(--ice)}
+#filmConsole>button:active{color:var(--gold)}
+#filmConsole>button:disabled{opacity:.35;cursor:default}
+#filmTrack{
+  position:relative;touch-action:pan-y pinch-zoom;--tile:clamp(68px,calc(var(--reel)*.64), 80px);
+  min-width:0;height:100%;display:flex;align-items:stretch;gap:5px;overflow-x:auto;
+  overscroll-behavior-x:contain;scrollbar-width:none;overflow-anchor:none;
+  padding:12px max(0px,calc(50% - var(--tile)/2));
+  background:repeating-linear-gradient(90deg,#788891 0 7px,transparent 7px 13px) left 3px/100% 5px no-repeat,
+    repeating-linear-gradient(90deg,#788891 0 7px,transparent 7px 13px) left bottom 3px/100% 5px no-repeat
+}
+#filmTrack::-webkit-scrollbar{display:none}
+#filmTrack button{
+  flex:0 0 var(--tile);min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 19px;place-items:center;
+  font-size:12px;line-height:1;background:#111d26;border-radius:2px;white-space:nowrap;overflow:hidden
+}
+#filmTrack canvas{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#filmTrack button:is(:hover,:focus-visible,.linked){color:var(--gold);outline:1px solid var(--gold);outline-offset:-1px}
+#filmTrack button[aria-current=true]{background:var(--ice);color:#04131d;outline:2px solid var(--ice);outline-offset:-1px}
+#filmTrack button[aria-busy=true] canvas{opacity:.24}
+#filmTrack button[aria-busy=true]{background:linear-gradient(135deg,#15242e,#263947)}
+@media(max-height:460px){
+  #studio.filmActive{--reel:74px}
+  #filmTrack{padding-block:10px}
+}

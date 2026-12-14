@@ -1064,13 +1064,14 @@ function paint(preview=false){
   phaseInfo();
   pictures.style.setProperty("--aspect",String(field.width/field.height));
   showView(true);
+  if(film)return;
   drawMap();
   if(!preview||bar.matches(":hover,:focus-within,.raised"))updateThumbnails();
 }
 function lock(value){
   busy=value;
   $("paletteBar").inert=value;
-  filmFrames.inert=value;
+  filmFrames.inert=$("filmConsole").inert=value;
   if(value)hidePalette();
   controls.forEach(el=>el.disabled=value);
   openCode.disabled=value||settings.font===4;
@@ -1240,32 +1241,25 @@ async function save(gif){
     if(notice)$("error").textContent=notice;
   }
 }
-// The strip keeps screen previews, not twelve full XOR fields. Its first item
-// is the live stage, so the transport and export always refer to the same frame.
+// Only the center uses the live engine buffers. Neighbors are display copies.
 const filmFrames=$("filmFrames"),filmToggle=$("filmToggle"),pitchButton=$("filmPitch");
-const historyLength=12;
-function filmEnds(){
-  if(!film)return;
-  $("filmLeft").disabled=pictures.scrollLeft<1;
-  $("filmRight").disabled=pictures.scrollLeft+pictures.clientWidth>=pictures.scrollWidth-1;
-}
+const filmTrack=$("filmTrack"),pitchFractions=[1,.5,.25];
 function filmPitch(){
-  const fraction=[1,.5,.25][filmDensity];
-  pictures.style.setProperty("--overlap",fraction-1);
+  pictures.style.setProperty("--pitch",pitchFractions[filmDensity]);
   pitchButton.textContent=["1","½","¼"][filmDensity];
   pitchButton.title=pitchButton.ariaLabel="Сдвиг кадров — "+pitchButton.textContent+" ширины. Изменить сдвиг";
-  return $("stage").offsetWidth*fraction;
 }
 function clearFilm(){
   film.job=null;
   film.images.clear();
   filmFrames.replaceChildren();
+  filmTrack.replaceChildren();
 }
 function toggleFilm(){
   if(busy||!field)return;
   stop();
   if(!film){
-    film={previous:{chain,selection,target:target.value,cx,cy,mode},images:new Map(),
+    film={shift:0,vertical:0,previous:{chain,selection,target:target.value,cx,cy,mode},images:new Map(),
       scratch:document.createElement("canvas"),signs:document.createElement("canvas")};
     chain=[];selection=[];
     if(film.previous.chain.length){cx=cy=.5;setMode("1")}
@@ -1282,48 +1276,119 @@ function toggleFilm(){
     }
   }
   sideFocus=drag=null;
+  pictures.classList.remove("moving");
   pictures.classList.toggle("filmMode",!!film);
   filmToggle.setAttribute("aria-pressed",String(!!film));
-  filmToggle.title=filmToggle.ariaLabel=film?"Вернуть фазы":"Показать ленту предыдущих кадров";
-  for(const el of [filmFrames,pitchButton,$("filmLeft"),$("filmRight")])el.hidden=!film;
-  if(film)filmPitch();
-  pictures.scrollLeft=0;
+  $("studio").classList.toggle("filmActive",!!film);
+  $("filmConsole").hidden=filmFrames.hidden=!film;
+  if(film){
+    motion.pause();hidePalette();bar.classList.remove("raised");
+    filmPitch();
+    $("studio").scrollIntoView({block:"start"});
+  }else{
+    updateEnds();
+    filmToggle.focus({preventScroll:true});
+  }
   selectPic(film?0:target.value);
   // Rejoin the last displayed frame even if an earlier seek was interrupted.
   launch(current);
 }
 function bindFilm(){
-  filmToggle.onclick=toggleFilm;
+  filmToggle.onclick=$("filmExit").onclick=toggleFilm;
   pitchButton.onclick=()=>{
-    const at=pictures.scrollLeft/filmPitch();
-    filmDensity=(filmDensity+1)%3;
-    pictures.scrollLeft=at*filmPitch();
-    filmEnds();
+    filmDensity=(filmDensity+1)%pitchFractions.length;
+    filmPitch();
+    showView(true);
   };
-  for(const [id,sign] of [["filmLeft",-1],["filmRight",1]]){
-    $(id).onclick=()=>pictures.scrollBy({left:sign*filmPitch(),behavior:"smooth"});
+  const move=sign=>$(sign<0?"back":"next").click();
+  $("filmLeft").onclick=()=>move(-1);
+  $("filmRight").onclick=()=>move(1);
+  for(const row of [filmTrack,filmFrames]){
+    row.onclick=e=>{
+      const card=e.target.closest("[data-frame]");
+      if(!film||busy||!card)return;
+      film.shift=film.vertical=0;
+      stop();launch(+card.dataset.frame);
+    };
+    const other=row===filmTrack?filmFrames:filmTrack;
+    const link=(e,on)=>{
+      const card=e.target.closest("[data-frame]");
+      if(!card)return;
+      other.querySelector('[data-frame="'+card.dataset.frame+'"]')?.classList.toggle("linked",on);
+    };
+    row.onpointerover=e=>link(e,true);
+    row.onpointerout=e=>link(e,false);
   }
-  pictures.addEventListener("scroll",filmEnds);
-  pictures.addEventListener("wheel",e=>{
-    if(!film||busy||e.ctrlKey||e.metaKey||e.shiftKey||e.defaultPrevented||
-       e.target.closest("#transport")||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
-    const old=pictures.scrollLeft;
-    pictures.scrollLeft+=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?pictures.clientWidth:1);
-    if(pictures.scrollLeft!==old)e.preventDefault();
+  let lastWheel=-Infinity,swipe,suppressClick=false;
+  for(const surface of [pictures,filmTrack])surface.addEventListener("wheel",e=>{
+    if(!film||busy||e.ctrlKey||e.metaKey||e.defaultPrevented||e.target.closest("#transport"))return;
+    const delta=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
+    if(!delta)return;
+    e.preventDefault();
+    if(e.timeStamp-lastWheel<85)return;
+    lastWheel=e.timeStamp;
+    move(Math.sign(delta));
   },{passive:false});
-  filmFrames.onclick=e=>{
-    const card=e.target.closest(".pastFrame");
-    if(!card||busy||card.disabled)return;
-    pictures.scrollLeft=0;
-    stop();launch(+card.dataset.frame);
-  };
+  // Move both rows at their respective pitches. On release the nearest
+  // frame takes over the transport, keeping the fractional displacement.
+  for(const row of [pictures,filmTrack]){
+    row.addEventListener("pointerdown",e=>{
+      suppressClick=false;
+      swipe=null;
+      if(!film?.pitch||busy||!e.isPrimary||e.button!==0||e.target.closest("#transport"))return;
+      swipe={id:e.pointerId,row,x:e.clientX,y:e.clientY,shift:film.shift,vertical:film.vertical,
+        scroll:filmTrack.scrollLeft,owner:film};
+    },true);
+    row.addEventListener("pointermove",e=>{
+      if(!swipe||swipe.id!==e.pointerId||swipe.owner!==film||swipe.row!==row)return;
+      if(!e.buttons){swipe=null;pictures.classList.remove("moving");return}
+      const dx=e.clientX-swipe.x,dy=row===pictures?e.clientY-swipe.y:0;
+      if(!suppressClick){
+        if(Math.hypot(dx,dy)<5)return;
+        suppressClick=true;
+        row.setPointerCapture(e.pointerId);
+        pictures.classList.add("moving");
+        if(playing||current!==+frame.value){stop();launch(current)}
+      }
+      const delta=dx/(row===pictures?film.pitch:film.tilePitch);
+      film.shift=clamp(swipe.shift+delta,-film.right-.45,film.left+.45);
+      if(row===pictures){
+        const offset=Math.sign(dy)*Math.max(0,Math.abs(dy)-Math.abs(dx)*.14);
+        film.vertical=clamp(swipe.vertical+offset/film.height,-.45,.45);
+      }
+      positionFilm();
+      filmTrack.scrollLeft=swipe.scroll-(film.shift-swipe.shift)*film.tilePitch;
+    });
+    function finish(e){
+      if(e.type==="lostpointercapture"&&e.target!==row)return;
+      if(!swipe||swipe.id!==e.pointerId||swipe.row!==row)return;
+      const owner=swipe.owner;
+      swipe=null;
+      pictures.classList.remove("moving");
+      if(!suppressClick||owner!==film)return;
+      const distance=Math.round(film.shift);
+      if(distance){
+        film.shift-=distance;
+        launch(current-distance*step);
+      }
+    }
+    for(const event of ["pointerup","pointercancel","lostpointercapture"])row.addEventListener(event,finish);
+    row.addEventListener("click",e=>{
+      if(suppressClick&&e.detail){e.preventDefault();e.stopImmediatePropagation();suppressClick=false}
+    },true);
+  }
+}
+function positionFilm(){
+  pictures.style.setProperty("--shift-x",film.shift*film.pitch+"px");
+  pictures.style.setProperty("--shift-y",film.vertical*film.height+"px");
 }
 // Flatten the clip and the signature at display resolution. Bound memory on
 // high-density screens without retaining the underlying per-cell bit planes.
-function filmImage(canvas,diamond){
+function filmImage(canvas,diamond,full=true){
   const {width:w,height:h}=canvas;
-  const scale=Math.min(1,Math.sqrt(1048576/(w*h)));
+  const scale=Math.min(1,Math.sqrt((full?1048576:16384)/(w*h)));
   const image=document.createElement("canvas");
+  image.dataset.full=full?"1":"0";
   image.width=Math.max(1,Math.round(w*scale));
   image.height=Math.max(1,Math.round(h*scale));
   const ctx=image.getContext("2d");
@@ -1356,39 +1421,80 @@ function showFilm(sample,zoom){
     film.scratch.width=w;film.scratch.height=h;
     delete film.signs.dataset.shape;
   }
-  const stamp=[version,current,step].join(":");
-  if(film.job?.stamp===stamp){filmEnds();return}
+  const {width,height}=$("stage").getBoundingClientRect();
+  const pitch=width*pitchFractions[filmDensity]+3;
+  const visible=Math.max(0,Math.ceil((pictures.clientWidth-width)/2/pitch));
+  const radius=Math.max(12,visible+1,Math.ceil(filmTrack.clientWidth/130));
+  pictures.style.setProperty("--depth",radius+1);
+  film.pitch=pitch;film.height=Math.max(1,height);
+  film.left=Math.min(radius,Math.floor(current/step));
+  film.right=Math.min(radius,Math.floor((orbit().last-current)/step));
+  const stamp=[version,current,step,visible,radius,filmTrack.clientWidth,filmDensity].join(":");
+  if(film.job?.stamp===stamp)return;
+  positionFilm();
   const job=film.job={stamp,id:version};
-  const images=film.images,missing=[],cards=[];
-  const count=Math.min(historyLength,Math.floor(current/step));
+  const images=film.images,missing=[],cards=[],tiles=[];
   for(const n of images.keys()){
-    if(n>current||n<current-count*step||(current-n)%step)images.delete(n);
+    if(Math.abs(n-current)>radius*step||(current-n)%step)images.delete(n);
   }
-  if(!images.has(current))images.set(current,filmImage(screen,pics[0].classList.contains("phaseDiamond")));
-  for(let i=1;i<=count;i++){
-    const n=current-i*step,card=document.createElement("button");
-    card.className="pastFrame";card.dataset.frame=n;card.style.zIndex=historyLength-i+1;
-    card.title="Кадр "+fmt(n);card.setAttribute("aria-label","Перейти к кадру "+n);
-    if(images.has(n))card.append(images.get(n));
-    else{
-      card.disabled=true;card.dataset.loading="…";
-      missing.push({n,card});
+  images.set(current,filmImage(screen,pics[0].classList.contains("phaseDiamond")));
+  const focus=filmTrack.contains(document.activeElement)||filmFrames.contains(document.activeElement);
+  let selected;
+  for(let i=-radius;i<=radius;i++){
+    const n=current+i*step;
+    if(n<0||n>orbit().last)continue;
+    const tile=document.createElement("button"),thumb=document.createElement("canvas");
+    const label=document.createElement("span");
+    label.textContent=String(n);
+    tile.dataset.frame=n;
+    tile.ariaLabel=tile.title="Кадр "+fmt(n);
+    if(!i){selected=tile;tile.setAttribute("aria-current","true")}
+    thumb.width=128;thumb.height=Math.round(128*h/w);
+    tile.append(thumb,label);
+    tiles.push(tile);
+    let card=null;
+    const full=Math.abs(i)<=visible+1;
+    if(i){
+      card=document.createElement("button");
+      card.className="pastFrame";card.dataset.frame=n;
+      card.style.setProperty("--slot",i);
+      card.style.zIndex=radius-Math.abs(i);
+      if(!full)card.tabIndex=-1;
+      card.ariaLabel=card.title=tile.title;
+      cards.push(card);
     }
-    cards.push(card);
+    const item={n,card,tile,thumb,full},image=images.get(n);
+    if(image)placeFilmImage(item,image);
+    if(!image||full&&image.dataset.full!=="1"){
+      if(!image)tile.setAttribute("aria-busy","true");
+      missing.push(item);
+    }
   }
   filmFrames.replaceChildren(...cards);
-  filmEnds();
-  if(!playing&&missing.length){
-    // Before the repeating orbit starts, compute forwards from the oldest
-    // requested frame so that the engine only has to rewind once.
-    if(missing[0].n<orbit().start)missing.reverse();
+  filmTrack.replaceChildren(...tiles);
+  film.tilePitch=selected.getBoundingClientRect().width+5;
+  filmTrack.scrollLeft=selected.offsetLeft-(filmTrack.clientWidth-selected.offsetWidth)/2-film.shift*film.tilePitch;
+  if(focus)selected.focus({preventScroll:true});
+  $("filmLeft").disabled=current===0;
+  if(missing.length){
+    // Fill visible neighbors first. Ascending passes avoid repeated rewinds
+    // before the start of the periodic part of the sequence.
+    missing.sort((a,b)=>Number(b.full)-Number(a.full)||
+      (playing?Number(a.n<current)-Number(b.n<current):0)||a.n-b.n);
     setTimeout(()=>fillFilm(job,missing,sample,zoom).catch(e=>{
-      if(film?.job===job&&valid(job.id))$("error").textContent=e.message;
-    }),60);
+      if(film?.job===job&&valid(job.id))status(e.message);
+    }),playing?0:50);
   }
 }
+function placeFilmImage({card,tile,thumb},image){
+  if(card)card.replaceChildren(image);
+  const ctx=thumb.getContext("2d");
+  ctx.clearRect(0,0,thumb.width,thumb.height);
+  ctx.drawImage(image,0,0,thumb.width,thumb.height);
+  tile.removeAttribute("aria-busy");
+}
 async function fillFilm(job,missing,sample,zoom){
-  const active=()=>film?.job===job&&valid(job.id)&&!busy&&!playing;
+  const active=()=>film?.job===job&&valid(job.id)&&!busy;
   if(!active())return;
   // render() reuses both typed arrays. Detach just the live image before
   // borrowing the engine, leaving export and navigation on that image.
@@ -1396,15 +1502,16 @@ async function fillFilm(job,missing,sample,zoom){
     rawField=field={...rawField,pixels:rawField.pixels.slice(),bits:rawField.bits?.slice(),detached:true};
   }
   const canvas=film.scratch,{width:w,height:h}=canvas;
-  for(const {n,card} of missing){
+  for(const item of missing){
+    const {n,full}=item;
     while(active()&&engine.advance(n,current)!==n)await wait();
     if(!active())return;
     const raw=engine.render();
     const grid=drawGrid(canvas,phaseField(raw,previewPath),sample,previewPath,null,!!zoom,n,raw);
     const diamond=setDiamond(null,0,w,h,grid.width,grid.height,grid.left,grid.top,zoom||1,n);
-    const image=filmImage(canvas,diamond);
+    const image=filmImage(canvas,diamond,full);
     film.images.set(n,image);
-    card.append(image);card.disabled=false;
+    placeFilmImage(item,image);
     await wait();
   }
   while(active()&&engine.advance(current,current)!==current)await wait();
@@ -1588,7 +1695,8 @@ function bind(){
     }
     if(!field||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.isContentEditable||e.target===openCode||e.target.closest(".phaseTile,#motion"))return;
     if(e.target.closest("textarea,select,input:not([type=range])"))return;
-    if(e.target.closest("#filmBar,.pastFrame"))return;
+    if(film&&e.key==="Escape"){e.preventDefault();toggleFilm();return}
+    if(e.key===" "&&e.target.closest("#filmToggle,#filmConsole button,.pastFrame"))return;
     if(e.target.closest(".stepAdjust")&&e.key===" ")return;
     if(e.code==="Space"||e.key===" "){
       e.preventDefault();
@@ -1691,7 +1799,7 @@ const prev=$("scrollBack"),next=$("scrollNext");
 // The field covers the strip at rest. Detect the strip even beneath the canvas.
 const wide=matchMedia("(min-width:1111px) and (min-height:501px)");
 $("studio").addEventListener("pointermove",e=>{
-  if(!wide.matches||e.pointerType!=="mouse"||e.buttons)return;
+  if(film||!wide.matches||e.pointerType!=="mouse"||e.buttons)return;
   const r=bar.getBoundingClientRect();
   bar.classList.toggle("raised",e.clientY>=r.top&&e.clientY<=r.bottom&&e.clientX>=r.left&&e.clientX<=r.right);
 });
