@@ -229,7 +229,6 @@ function setPalette(i,scroll=true){
   const b=cards[presetIndex].button;
   b.setAttribute("aria-pressed","true");
   if(scroll){
-    preset.scrollTop=b.offsetTop+(b.offsetHeight-preset.clientHeight)/2;
     preset.scrollLeft=b.offsetLeft+(b.offsetWidth-preset.clientWidth)/2;
   }
   recipe=recipes[presetIndex];
@@ -342,7 +341,7 @@ function background(w,gif,h=w*20/9){
 }
 // Sample parity on the unscaled composition. Downsampling must not turn the
 // whole picture into a single phase. At native resolution every cell is copied.
-function pixelsFor(picture,w,bg,gif=false,sourceField=field,native=paperWidth(),offset=null){
+function pixelsFor(picture,w,bg,gif=false,sourceField=field,native=paperWidth(),offset=null,ink=palette){
   const stride=picture?2:1, dx=picture?(picture-1)%2:0, dy=picture?(picture-1)>>1:0;
   const sw=Math.ceil((sourceField.width-dx)/stride), sh=Math.ceil((sourceField.height-dy)/stride);
   const ratio=native/stride/w;
@@ -359,13 +358,13 @@ function pixelsFor(picture,w,bg,gif=false,sourceField=field,native=paperWidth(),
         const s=gif&&sample>1?Math.floor(sample/2)-(y&1):0;
         const t=gif&&sample>1?Math.floor(sample/2)-(x&1):0;
         const c=sourceField.pixels[origin+(x*ratio+s<sw?s*stride:0)+(y*ratio+t<sh?t*pitch:0)];
-        if(c>>>24)out[k]=palette.get(c)??c;
+        if(c>>>24)out[k]=ink.get(c)??c;
         continue;
       }
       let r=0,g=0,b=0,n=0;
       for(let j=0;j<sample&&y*ratio+j<sh;j++)for(let i=0;i<sample&&x*ratio+i<sw;i++){
         const a=sourceField.pixels[origin+j*pitch+i*stride];
-        const c=a>>>24?(palette.get(a)??a):out[k];
+        const c=a>>>24?(ink.get(a)??a):out[k];
         r+=c&255;g+=(c>>>8)&255;b+=(c>>>16)&255;n++;
       }
       out[k]=0xff000000|Math.round(r/n)|Math.round(g/n)<<8|Math.round(b/n)<<16;
@@ -680,7 +679,8 @@ function paint(){
 }
 function lock(value){
   busy=value;
-  preset.inert=value;
+  $("paletteBar").inert=value;
+  if(value)hidePalette();
   controls.forEach(el=>el.disabled=value);
   pics.forEach(el=>el.disabled=value);
   for(const group of children)for(const b of group)b.disabled=value;
@@ -965,6 +965,7 @@ function updateThumbnails(){
     }
   }
   for(const card of cards)if(card.visible)drawCard(card);
+  if(peek)paintPalette();
 }
 const observer=window.IntersectionObserver&&new IntersectionObserver(entries=>{
   for(const entry of entries){
@@ -977,7 +978,6 @@ const cards=recipes.map((recipe,i)=>{
   const button=document.createElement("button"), c=document.createElement("canvas");
   c.width=tw;c.height=th;
   button.dataset.index=i;
-  button.dataset.number=num(i);
   button.setAttribute("aria-label",num(i)+" · "+recipe.name+" · "+(recipe.bright?"светлый":"тёмный")+" · "+recipe.direction);
   button.setAttribute("aria-pressed","false");
   button.append(c);
@@ -986,6 +986,62 @@ const cards=recipes.map((recipe,i)=>{
   observer?.observe(button);
   return {button,ctx:c.getContext("2d"),recipe,visible:!observer,colors:[null,...words(recipe.colors)]};
 });
+const bar=$("paletteBar"),popup=$("palettePopup"),sample=popup.querySelector("canvas");
+let peek=null;
+function paintPalette(){
+  if(!field||!peek)return;
+  const {recipe:r,colors}=peek,w=sample.width,h=sample.height;
+  const bg=gradient(r.tones,r.kind,r.variant,w,h);
+  const ink=new Map(source.map((v,i)=>[v,colors[i+1]]));
+  const ctx=sample.getContext("2d");
+  ctx.putImageData(new ImageData(pixelsFor(0,w,bg,false,field,paperWidth(),null,ink),w,h),0,0);
+  XorMark.draw(ctx,r.bright,settings);
+}
+function hidePalette(){
+  peek=null;popup.hidden=true;
+}
+function showPalette(b){
+  if(!b||!field||busy)return;
+  const i=+b.dataset.index;
+  peek=cards[i];
+  popup.lastElementChild.textContent=num(i)+" · "+peek.recipe.name;
+  paintPalette();
+  popup.hidden=false;
+  const r=b.getBoundingClientRect();
+  popup.style.left=clamp(r.left+(r.width-popup.offsetWidth)/2,5,document.documentElement.clientWidth-popup.offsetWidth-5)+"px";
+  const top=r.top-popup.offsetHeight-9;
+  popup.style.top=Math.max(4,top>0?top:Math.min(r.bottom+9,innerHeight-popup.offsetHeight-4))+"px";
+}
+const prev=$("scrollBack"),next=$("scrollNext");
+function updateEnds(){
+  prev.disabled=preset.scrollLeft<=1;
+  next.disabled=preset.scrollLeft+preset.clientWidth>=preset.scrollWidth-1;
+}
+for(const [b,direction] of [[prev,-1],[next,1]])b.onclick=()=>{
+  hidePalette();
+  preset.scrollBy({left:direction*Math.max(65,preset.clientWidth*.8),behavior:"smooth"});
+};
+bar.addEventListener("wheel",e=>{
+  if(e.ctrlKey||busy||preset.scrollWidth<=preset.clientWidth)return;
+  const delta=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
+  if(!delta)return;
+  e.preventDefault();
+  preset.scrollLeft+=delta*(e.deltaMode===1?20:e.deltaMode===2?preset.clientWidth:1);
+},{passive:false});
+preset.onpointerover=e=>{
+  if(e.pointerType==="mouse")showPalette(e.target.closest("button"));
+};
+preset.onpointerout=hidePalette;
+preset.addEventListener("focusin",e=>{if(e.target.matches(":focus-visible"))showPalette(e.target)});
+preset.addEventListener("focusout",hidePalette);
+preset.onscroll=()=>{
+  updateEnds();
+  if(peek&&!peek.button.matches(":hover,:focus-visible"))hidePalette();
+};
+window.addEventListener("resize",()=>{hidePalette();updateEnds()});
+window.addEventListener("scroll",hidePalette);
+window.addEventListener("blur",hidePalette);
+updateEnds();
 for(const [n,item] of Object.entries(XorPeriod)){
   const tr=$("periods").insertRow();
   for(const v of [+n,item.start,item.last,item.returned,item.period])tr.insertCell().textContent=fmt(v);
