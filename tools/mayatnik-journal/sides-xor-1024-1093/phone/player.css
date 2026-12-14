@@ -160,7 +160,10 @@ input::-moz-range-thumb{width:14px;height:14px;transform:rotate(45deg);border-ra
 #download{overflow-wrap:anywhere}
 #error{color:#ffad97;overflow-wrap:anywhere}
 #error:empty{display:none}
-#guideBar{margin:0 auto;max-height:none;padding:8px 0 12px;overflow:visible}
+html{scrollbar-gutter:stable}
+@media(min-width:1111px) and (min-height:736px){
+  .dock{overscroll-behavior-y:contain}
+}
 #guideToggle{color:var(--ice)}
 article{max-width:960px;margin:18px auto 72px;padding:0 24px;color:#c8d6da}
 h2,h3{line-height:1.25;color:#fff7eb;font-weight:550}

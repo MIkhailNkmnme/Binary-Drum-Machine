@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Зеркалиус · Обои XOR · Поле и четыре фазы</title>
-<link rel="stylesheet" href="player.css?v=10">
+<link rel="stylesheet" href="player.css?v=12">
 <script defer src="../../../../mayatnik/mayatnik-gif.js"></script>
 <script defer src="colors.js"></script>
 <script defer src="mark.js?v=2"></script>
 <script defer src="period.js"></script>
-<script defer src="player.js?v=11"></script>
+<script defer src="player.js?v=12"></script>
 </head>
 <body>
 <main>
@@ -17,6 +17,7 @@
 <aside id="preset" aria-label="100 палитр текущего кадра"></aside>
 <div class="dock left">
 <header><a href="./">← 100 обоев</a><h1>XOR <i>/</i> 1093</h1><small>СтороныЧерёд · 1/2</small></header>
+<button id="guideToggle" aria-expanded="false" aria-controls="guide">Схемы построения ↓</button>
 <fieldset disabled>
 <legend>Воспроизведение</legend>
 <small>Шаг показа и GIF</small>
@@ -59,7 +60,6 @@
 <div id="recipe"></div>
 <button id="original" title="Восстановить кадр и высоту из галереи"></button>
 </fieldset>
-<a href="#guide">Схемы построения ↓</a>
 </div>
 <div id="pictures" aria-label="Выберите поле или фазу для сохранения">
 <div id="stage">
@@ -109,9 +109,6 @@
 <a id="download" hidden>Скачать</a>
 </div>
 </section>
-<div class="dock" id="guideBar">
-<button id="guideToggle" aria-expanded="false" aria-controls="guide">Схемы построения ↓</button>
-</div>
 <article id="guide" hidden>
 <a href="#studio">↑ К полю</a>
 <h2>Из чего складывается кадр</h2>

@@ -1,7 +1,7 @@
 "use strict";
 (() => {
 const $=id=>document.getElementById(id);
-const guide=$("guide"),guideBar=$("guideBar"),guideToggle=$("guideToggle");
+const guide=$("guide"),guideToggle=$("guideToggle");
 function showGuide(open){
   guide.hidden=!open;
   guideToggle.setAttribute("aria-expanded",String(open));
@@ -11,23 +11,21 @@ function openGuideLink(){
   const hash=location.hash;
   if(hash!=="#guide"&&hash!=="#cycle")return;
   showGuide(true);
-  (hash==="#cycle"?$("cycle"):guideBar).scrollIntoView();
+  (hash==="#cycle"?$("cycle"):guide).scrollIntoView();
 }
 guideToggle.onclick=()=>{
   const open=guide.hidden;
   showGuide(open);
-  if(open)guideBar.scrollIntoView();
+  if(open)guide.scrollIntoView();
   else if(location.hash==="#guide"||location.hash==="#cycle")
     history.replaceState(history.state,"",location.pathname+location.search);
 };
 window.addEventListener("hashchange",openGuideLink);
-for(const link of document.querySelectorAll('a[href="#guide"],a[href="#cycle"]')){
-  link.addEventListener("click",e=>{
-    if(link.hash===location.hash&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){
-      e.preventDefault();openGuideLink();
-    }
-  });
-}
+$("orbit").addEventListener("click",e=>{
+  if(location.hash==="#cycle"&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){
+    e.preventDefault();openGuideLink();
+  }
+});
 const {recipes,source,words,gradient}=window.XorColors;
 const pics=Array.from(document.querySelectorAll("[data-pic]"));
 const children=pics.slice(1).map((parent,index)=>Array.from({length:4},(_,j)=>{
