@@ -431,12 +431,7 @@ function showSeek(resize=false){
   if(!resize&&band.dataset.target===key)return;
   band.dataset.target=key;
   const fraction=goal/frame.max;
-  const width=band.clientWidth;
-  // Track ends are inset by half a thumb. Reserve a diamond-shaped opening
-  // in the stop button so the native thumb remains draggable through it.
-  const offset=(fraction-.5)*width;
   $("timeline").style.setProperty("--goal",100*fraction+"%");
-  $("abortSeek").style.setProperty("--thumb",offset+"px");
 }
 function positionNumber(out,percent){
   out.style.justifySelf="start";
