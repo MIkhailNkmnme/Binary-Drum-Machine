@@ -442,10 +442,10 @@ function highlightSign(line){
   $("stage").classList.toggle("sign-hover",line>=0);
 }
 function stamp(ctx,preview=false){
-  if(ctx.canvas===screen&&settings.font===4)highlightSign(-1);
-  const main=ctx.canvas===screen;
+  const main=ctx.canvas===mainSigns;
+  if(main&&settings.font===4)highlightSign(-1);
   if(main)$("stage").classList.toggle("sign-center",signPosition==="center"&&settings.font!==4);
-  const style=main?{...settings,position:signPosition,hotLine,shade:true}:settings;
+  const style=main?{...settings,position:signPosition,hotLine,shade:true,diamond:pics[0].classList.contains("phaseDiamond")}:settings;
   XorMark.draw(ctx,recipe.bright,style,preview);
 }
 function showSample(){
@@ -598,6 +598,10 @@ function paintPng(canvas,picture,w){
   stamp(ctx);
 }
 const screen=pics[0].firstElementChild;
+const mainSigns=document.createElement("canvas");
+mainSigns.className="phaseSigns";
+mainSigns.setAttribute("aria-hidden","true");
+pics[0].append(mainSigns);
 const pictures=$("pictures"), map=$("map"), box=map.querySelector("i");
 const mapCanvas=map.querySelector("canvas"),mapGrid=$("mapGrid");
 const phaseMaps=new Map(),sideWindows=new Map();
@@ -680,6 +684,7 @@ function deviceSize(canvas){
   const h=Math.max(1,Math.round(r.bottom*d)-Math.round(r.top*d));
   if(canvas.width!==w)canvas.width=w;
   if(canvas.height!==h)canvas.height=h;
+  return Math.min(r.width,r.height)/2;
 }
 // Read only visible cells of the active phase from the original XOR bit plane.
 function drawCellDigits(rgba,w,h,left,top){
@@ -742,7 +747,6 @@ function drawGrid(canvas,src,step,path,mask=null,pan=false){
   if(canvas===screen&&step===1/8)drawCellDigits(rgba,w,h,left,top);
   ctx.putImageData(new ImageData(rgba,w,h),0,0);
   drawZero(ctx,left,top,step,path);
-  if(canvas!==mapCanvas)stamp(ctx);
   if(mask)Object.assign(mask.style,{
     left:left*100/w+"%",top:top*100/h+"%",width:width*100/w+"%",height:height*100/h+"%"
   });
@@ -767,17 +771,20 @@ function drawPhaseSigns(layer,w,h,diamond){
   if(font!==4)XorMark.draw(layer.getContext("2d"),recipe.bright,
     {...settings,position:signPosition,shade:true,phase:true,diamond});
 }
-// The two stacked rhombi are widest at their own midlines. The window
-// narrows linearly from its centre, so both of these rows must fit at 1:1.
-function fitsDiamond(w,h,W,H,left,top){
-  if(W>w||H>h)return false;
-  const halfWidth=Math.max(w/2-left,left+W-w/2);
-  const offset=Math.abs(top+H/2-h/2)+Math.max(0,H-W)/2+1; // allow for parity rounding
-  return halfWidth/(w/2)+offset/(h/2)<=1;
+// At 45 degrees each row loses one cell of room on each side per row
+// away from centre. The greatest extent occurs at one of the two midlines.
+function setDiamond(button,radius,w,h,W,H,left,top,scale=1){
+  const offset=Math.abs(left+W/2-w/2)+Math.abs(top+H/2-h/2);
+  const margin=Math.max(1,scale)+(current===0?2*devicePixelRatio:0);
+  const fits=(button!==pics[0]||mode!=="paper")&&
+    offset+Math.max(W,H)/2+margin<=Math.min(w,h)/2;
+  button.classList.toggle("phaseDiamond",fits);
+  if(fits)button.style.setProperty("--radius",radius+"px");
+  return fits;
 }
 function drawSide(button,path){
   const canvas=button.firstElementChild,mask=phaseMaps.get(button);
-  deviceSize(canvas);
+  const radius=deviceSize(canvas);
   const {width:w,height:h}=canvas,grid=phaseGrid(field,path);
   const {width:W,height:H,step}=grid;
   const fx=sideFocus?.x??(area.x+area.nx/2),fy=sideFocus?.y??(area.y+area.ny/2);
@@ -787,8 +794,7 @@ function drawSide(button,path){
   const data=pixelsFor(0,w,background(w,false,h),false,field,w*step,{left,top,grid});
   ctx.putImageData(new ImageData(data,w,h),0,0);
   drawZero(ctx,left,top,1,path);
-  const diamond=fitsDiamond(w,h,W,H,left,top);
-  button.classList.toggle("phaseDiamond",diamond);
+  const diamond=setDiamond(button,radius,w,h,W,H,left,top);
   drawPhaseSigns(mask.nextElementSibling,w,h,diamond);
   sideWindows.set(button,{left,top,w,h,W,H});
   button.classList.toggle("pannable",W>w||H>h);
@@ -801,13 +807,21 @@ function drawSide(button,path){
   mask.style.setProperty("--view-h",100*(bottom-y)/h+"%");
 }
 function drawSides(){
+  // The layout depends only on the available column width, never on a resized tile.
+  const span=[0,.9,.64,.5][visibleDepth];
+  for(const pic of pics.slice(1)){
+    const family=pic.closest(".family");
+    const width=family.getBoundingClientRect().width*devicePixelRatio;
+    const need=Math.ceil(Math.max(field.width,field.height)/2);
+    family.classList.toggle("squareGroup",span*width>=need+(6+4*devicePixelRatio)*2**(visibleDepth-1));
+  }
   for(const [button,path] of sidePaths){
     if(path.length<=visibleDepth)drawSide(button,path);
   }
 }
 function showView(refreshSides=false){
   if(!field)return;
-  deviceSize(screen);
+  const radius=deviceSize(screen);
   const {width:w,height:h}=screen;
   const W=field.width,H=field.height;
   const paper=mode==="paper",zoom=Number(mode)||0;
@@ -822,6 +836,12 @@ function showView(refreshSides=false){
   const src=phaseField(field,previewPath);
   const step=zoom?1/zoom:average?2**depth:1;
   const grid=drawGrid(screen,src,step,previewPath,null,!!zoom);
+  setDiamond(pics[0],radius,w,h,grid.width,grid.height,grid.left,grid.top,zoom||1);
+  if(mainSigns.width!==w)mainSigns.width=w;
+  if(mainSigns.height!==h)mainSigns.height=h;
+  const signs=mainSigns.getContext("2d");
+  signs.clearRect(0,0,w,h);
+  stamp(signs);
   const x=Math.max(0,-grid.left/grid.width),y=Math.max(0,-grid.top/grid.height);
   const ctx=screen.getContext("2d");
   const changed=!area||x!==area.x||y!==area.y||nx!==area.nx||ny!==area.ny;
