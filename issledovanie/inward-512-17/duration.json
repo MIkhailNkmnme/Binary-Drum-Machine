@@ -2,6 +2,170 @@
   "fps": 24,
   "results": [
     {
+      "n": 8,
+      "start": 5,
+      "route": 16,
+      "period": 64,
+      "repeat": 69,
+      "entered": 2,
+      "halfDiff": 0,
+      "halfFieldDiff": 4,
+      "priorDiff": 8,
+      "runs": [
+        {
+          "perState": 1,
+          "cycle": 32,
+          "beforeRepeat": 34,
+          "throughFirst": 35,
+          "throughGroup": 35
+        },
+        {
+          "perState": 4,
+          "cycle": 128,
+          "beforeRepeat": 136,
+          "throughFirst": 137,
+          "throughGroup": 140
+        },
+        {
+          "perState": 16,
+          "cycle": 512,
+          "beforeRepeat": 544,
+          "throughFirst": 545,
+          "throughGroup": 560
+        },
+        {
+          "perState": 64,
+          "cycle": 2048,
+          "beforeRepeat": 2176,
+          "throughFirst": 2177,
+          "throughGroup": 2240
+        }
+      ]
+    },
+    {
+      "n": 16,
+      "start": 9,
+      "route": 32,
+      "period": 256,
+      "repeat": 265,
+      "entered": 2,
+      "halfDiff": 16,
+      "halfFieldDiff": 38,
+      "priorDiff": 8,
+      "runs": [
+        {
+          "perState": 1,
+          "cycle": 128,
+          "beforeRepeat": 132,
+          "throughFirst": 133,
+          "throughGroup": 133
+        },
+        {
+          "perState": 4,
+          "cycle": 512,
+          "beforeRepeat": 528,
+          "throughFirst": 529,
+          "throughGroup": 532
+        },
+        {
+          "perState": 16,
+          "cycle": 2048,
+          "beforeRepeat": 2112,
+          "throughFirst": 2113,
+          "throughGroup": 2128
+        },
+        {
+          "perState": 64,
+          "cycle": 8192,
+          "beforeRepeat": 8448,
+          "throughFirst": 8449,
+          "throughGroup": 8512
+        }
+      ]
+    },
+    {
+      "n": 32,
+      "start": 17,
+      "route": 64,
+      "period": 1024,
+      "repeat": 1041,
+      "entered": 2,
+      "halfDiff": 48,
+      "halfFieldDiff": 124,
+      "priorDiff": 8,
+      "runs": [
+        {
+          "perState": 1,
+          "cycle": 512,
+          "beforeRepeat": 520,
+          "throughFirst": 521,
+          "throughGroup": 521
+        },
+        {
+          "perState": 4,
+          "cycle": 2048,
+          "beforeRepeat": 2080,
+          "throughFirst": 2081,
+          "throughGroup": 2084
+        },
+        {
+          "perState": 16,
+          "cycle": 8192,
+          "beforeRepeat": 8320,
+          "throughFirst": 8321,
+          "throughGroup": 8336
+        },
+        {
+          "perState": 64,
+          "cycle": 32768,
+          "beforeRepeat": 33280,
+          "throughFirst": 33281,
+          "throughGroup": 33344
+        }
+      ]
+    },
+    {
+      "n": 64,
+      "start": 33,
+      "route": 128,
+      "period": 4096,
+      "repeat": 4129,
+      "entered": 2,
+      "halfDiff": 376,
+      "halfFieldDiff": 608,
+      "priorDiff": 8,
+      "runs": [
+        {
+          "perState": 1,
+          "cycle": 2048,
+          "beforeRepeat": 2064,
+          "throughFirst": 2065,
+          "throughGroup": 2065
+        },
+        {
+          "perState": 4,
+          "cycle": 8192,
+          "beforeRepeat": 8256,
+          "throughFirst": 8257,
+          "throughGroup": 8260
+        },
+        {
+          "perState": 16,
+          "cycle": 32768,
+          "beforeRepeat": 33024,
+          "throughFirst": 33025,
+          "throughGroup": 33040
+        },
+        {
+          "perState": 64,
+          "cycle": 131072,
+          "beforeRepeat": 132096,
+          "throughFirst": 132097,
+          "throughGroup": 132160
+        }
+      ]
+    },
+    {
       "n": 128,
       "start": 65,
       "route": 256,
@@ -9,6 +173,7 @@
       "repeat": 16449,
       "entered": 2,
       "halfDiff": 1816,
+      "halfFieldDiff": 2436,
       "priorDiff": 8,
       "runs": [
         {
@@ -49,6 +214,7 @@
       "repeat": 65665,
       "entered": 2,
       "halfDiff": 7080,
+      "halfFieldDiff": 10156,
       "priorDiff": 8,
       "runs": [
         {

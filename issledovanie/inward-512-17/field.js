@@ -1,9 +1,9 @@
 "use strict";
 // N=512 by default, ordinary inward XOR, no edge folding. Pack even and odd x separately.
 function inwardField(n=512) {
-  if(![128,256,512,1024].includes(n))throw RangeError("Unsupported size");
+  if(![8,16,32,64,128,256,512,1024].includes(n))throw RangeError("Unsupported size");
   const radius=n/2-1, far=radius+n, pitch=n+23, size=2*n+22;
-  const H=n-1, W=2*n-1, stride=n/32, block=H*stride;
+  const H=n-1, W=2*n-1, stride=Math.ceil(n/32), block=H*stride;
   const bits=new Uint32Array(2*block), used=new Uint32Array(2*block);
   const mask=new Uint32Array((n+1)*block);
   const a=new Uint32Array(stride+2), b=new Uint32Array(stride+2);
