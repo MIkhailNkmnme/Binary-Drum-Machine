@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.031. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.032. */
 (() => {
   "use strict";
 
@@ -1627,7 +1627,7 @@
     function paintMotionRoute(points, zoom, originX, originY) {
       const {at,count,width,height,ratio} = snapshot;
       const odd = at % 2 === 1;
-      root.toggleAttribute("data-side-even", !odd);
+      root.toggleAttribute("data-side-skipped", snapshot.showTiles === false);
       diagramOrder.hidden = !schematic || !count;
       if (schematic && count) {
         const order = "Порядок " + points.slice(0,count).map((_,i) => i+1).join("→") +

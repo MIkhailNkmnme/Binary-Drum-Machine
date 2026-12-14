@@ -51,6 +51,8 @@
     ["center", byId("romb-assembly-center")], ["four", byId("romb-assembly-four")]];
   const assemblyNames = {sides:"СтороныЧерёд", square:"РомбоКвадрат", center:"Центр", four:"Маятник"};
   const assemblyOnlyButton = byId("romb-assembly-only");
+  const sideFrames = draftTwo ? byId("romb-side-frames") : null;
+  let sideFrameMode = draftTwo ? "all" : "odd";
   const sideGroupsButton = draftTwo ? byId("romb-side-all-groups") : null;
   const sidePresetButton = draftTwo ? byId("romb-side-save-preset") : null;
   const sideLayoutPicker = byId("romb-assembly-side-layout-picker");
@@ -1123,6 +1125,9 @@
     const assembly = saved.selectedAssembly ?? (saved.showSideAssembly === true ? "sides" : "");
     selectedAssembly = !inline && !hubScene && !hubFour && (!variantPane || ringComparisonPane) && assemblyButtons.some(([id, button]) =>
       button && id === assembly && (id !== "four" || fourPendulums)) ? assembly : "";
+    // Older side scenes always omitted the even steps. Keep their original timing.
+    sideFrameMode = draftTwo && ["all", "even", "odd"].includes(saved.sideFrameMode)
+      ? saved.sideFrameMode : draftTwo && assembly !== "sides" ? "all" : "odd";
     showAssemblyOnly = saved.showAssemblyOnly === true;
     sideAssemblyLayout = sideEditor ? "free" :
       sideLayouts.includes(saved.sideAssemblyLayout) ? saved.sideAssemblyLayout : "column";
@@ -1372,6 +1377,7 @@
       ...(draftTwo && mainTab ? {fieldUnfold:{...fieldUnfold}, rowFill, boardVisibility, boardPrevious, trimColumns, trimCount, columnParity, columnAction} : {}),
       fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
+      ...(draftTwo ? {sideFrameMode} : {}),
       selectedAssembly, showAssemblyOnly, sideAssemblyLayout, sideTileOrder:[...sideTileOrder],
       ...(sideEditor ? {freeSideBlend, sideRecolor, freeSidePositions:sideEditor.capture(),
         freeSideSourcePosition:sideEditor.captureSource(), freeSideMotions:sideEditor.captureMotions(),
@@ -1597,6 +1603,7 @@
         try {
           const source = JSON.parse(JSON.stringify(preset.scene));
           const settings = merge(JSON.parse(JSON.stringify(videoPresetDefaults)), source.settings);
+          if (!Object.hasOwn(source.settings, "sideFrameMode")) delete settings.sideFrameMode;
           if (!source.settings.rhombBuilder) delete settings.rhombBuilder;
           else if (onField) settings.rhombBuilder.projectId = preset.id;
           else delete settings.rhombBuilder.projectId;
@@ -2461,6 +2468,13 @@
         button.disabled = !!unavailable || recordingLive;
         button.title = unavailable || button.dataset.assemblyHelp;
         button.setAttribute("aria-pressed", String(selectedAssembly === id && !unavailable));
+      }
+      if (sideFrames) {
+        sideFrames.hidden = selectedAssembly !== "sides";
+        for (const button of sideFrames.children) {
+          button.disabled = recordingLive;
+          button.setAttribute("aria-pressed", String(button.dataset.sideFrame === sideFrameMode));
+        }
       }
       if (assemblyOnlyButton) {
         assemblyOnlyButton.hidden = constructorSideView();
@@ -6878,7 +6892,7 @@
     const x = Math.min(...areas.map(a=>a[0])), y = Math.min(...areas.map(a=>a[1]));
     return {x,y, W:Math.max(...areas.map(a=>a[2]))-x, H:Math.max(...areas.map(a=>a[3]))-y,
       origin,bounds, blend:freeSideBlend, recolor:sideRecolor,
-      key:JSON.stringify([points,motions,origin,freeSideBlend,sideRecolor])};
+      key:JSON.stringify([points,motions,origin,freeSideBlend,sideRecolor,sideFrameMode])};
   }
 
   function maxNestedPhaseFactor() {
@@ -7091,9 +7105,9 @@
       phaseDouble.disabled = factor >= maxNestedPhaseFactor();
       phaseShallower.disabled = factor === 2;
       const sourceName = sample.sides ? "СтороныЧерёд · " : "";
-      const emptyStep = sample.sides && !sample.sides.origin && sideAssemblyStep() % 2 === 0;
+      const emptyStep = sample.sides && !sample.sides.origin && !sideFrameVisible();
       const label = sourceName + "1/" + factor + " · " + formatter.format(factor * factor) +
-        (factor * factor % 10 === 4 ? " фазы" : " фаз") + (emptyStep ? " · Чётный кадр без достроек" : "");
+        (factor * factor % 10 === 4 ? " фазы" : " фаз") + (emptyStep ? " · " + sideStepLabel() + " без достроек" : "");
       if (phaseDepthLabel.value !== label) phaseDepthLabel.value = label;
       if (seekTarget === null) updatePhasePreviews(sample);
     }
@@ -8597,8 +8611,7 @@
     const placement = sideAssemblyLayout !== "column" && !editing ? sideAssemblyPlacement(sources) : null;
     if (sideEditor) {
       const count = sources.length * 2;
-      const odd = sideAssemblyStep() % 2 === 1;
-      sideOriginMap.update(count, odd);
+      sideOriginMap.update(count, sideFrameVisible());
       for (const [blend,button] of sideBlendButtons) {
         const selected = String(blend === freeSideBlend);
         if (button.getAttribute("aria-pressed") !== selected) button.setAttribute("aria-pressed", selected);
@@ -8683,9 +8696,9 @@
     };
     const packed = paintScene.packed, difference = screenDifference, sample = paintScene.plainSample;
     const width = 2 * radius + 1;
-    sideEditor.paint({width, height:rows, ratio, cellSize:scale, count:2 * sources.length, source, at:sideAssemblyStep(), playing,
+    sideEditor.paint({width, height:rows, ratio, cellSize:scale, count:2 * sources.length, source, at:sideAssemblyStep(), showTiles:sideFrameVisible(), playing,
       shape:[[width/2,0],[width,rows/2],[width/2,rows],[0,rows/2]],
-      triangleField:(index, flip) => sideAssemblyStep() % 2 === 1 &&
+      triangleField:(index, flip) => sideFrameVisible() &&
         sideTriangleField(sources[Math.floor(index/2)], index%2 ? 1 : -1,
           Boolean(flip & 2), rows, radius),
       draw(element, positions, left, top, sourceOrigin, schematic) {
@@ -8934,9 +8947,20 @@
     return frame + (cycle?.period || 0) * (cycle?.lap || 0);
   }
 
+  // Filter only the mirrored pieces. The original field and tile motion always advance.
+  function sideFrameVisible() {
+    const at = sideAssemblyStep();
+    return at > 0 && (sideFrameMode === "all" || at % 2 === Number(sideFrameMode === "odd"));
+  }
+
+  function sideStepLabel() {
+    const at = sideAssemblyStep();
+    return !at ? "Начальный кадр" : at % 2 ? "Нечётный кадр" : "Чётный кадр";
+  }
+
   function paintSideAssemblyPixels({pixels, width, height, digits}, side, scale, x, y, paint, sourcePair, transform, mixed) {
     const screenSample = plainScreenSample(scale), sampleX = screenSample?.x ?? .5, sampleY = screenSample?.y ?? .5;
-    if (!sourcePair || sideAssemblyStep() % 2 !== 1) return;
+    if (!sourcePair || !sideFrameVisible()) return;
     const {upper, lower} = sourcePair;
     // Each tile is already symmetric left to right, so only the vertical flip changes its samples.
     const reverseRows = transform && transform.mirrored !== transform.turned;
@@ -11042,7 +11066,7 @@
       }));
     }
     const sources = sideAssemblySources();
-    if (!(sideAssemblyStep() % 2) || !sources.length) return [];
+    if (!sideFrameVisible() || !sources.length) return [];
     if (part.kind === "side") return [{points:outlinePolygon({center:depth - 1, top:0}), side:Number(part.side > 0)}];
     const tiles = sideAssemblyLayout !== "column" ? sideAssemblyPlacement(sources).tiles
       : sources.flatMap((_, index) => [[depth - 1, index * (rhombRows() + 2), -1],
@@ -13322,7 +13346,7 @@
         syncPreview();
       },
       get preview() { return preview; },
-      update(nextCount, odd) {
+      update(nextCount, visible) {
         if (count !== nextCount) {
           count = nextCount;
           if (hovered !== null && hovered >= count) hovered = null;
@@ -13333,9 +13357,8 @@
           reflection.hidden = !count;
           select(selected < count ? selected : 0);
         }
-        map.toggleAttribute("data-even", !odd);
-        text(parity, odd ? "Нечётный шаг · достройка из текущей половины"
-          : "Чётный шаг · схема следующей достройки");
+        map.toggleAttribute("data-side-skipped", !visible);
+        text(parity, sideStepLabel() + (visible ? " · достройка из текущей половины" : " · только схема"));
       }
     };
   }
@@ -13344,6 +13367,23 @@
     const editor = window.MayatnikRhombFreePhases;
     if (!draftTwo || !mainTab || !sideWorkbench || !editor) return;
     const menu = !variantPane && !inline && !hubScene && !hubFour ? byId("romb-controls") : null;
+    if (sideFrames) {
+      for (const [mode, label, description] of [
+        ["all", "Все", "на каждом кадре"],
+        ["even", "Чёт", "только на чётных кадрах"],
+        ["odd", "Нечёт", "только на нечётных кадрах"]
+      ]) {
+        const button = editor.diamond(sideFrames, label, "Показывать достройки " + description, () => {
+          if (mode === sideFrameMode || liveRecorder?.active) return;
+          sideFrameMode = mode;
+          syncEdgeButtons();
+          save();
+          redraw();
+        });
+        button.dataset.sideFrame = mode;
+        button.id = "romb-side-frames-" + mode;
+      }
+    }
     sideOriginMap = mountSideOriginMap(byId("romb-side-origin"));
     sideEditor = editor.mount(sideEditorPanel, () => { save(); redraw(); }, {
       labels:sideLabels, colors:sideColors, initialLayout:sidePairs,

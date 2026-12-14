@@ -70,7 +70,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=020"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=031"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=032"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
@@ -83,7 +83,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
   <script defer src="mayatnik-rhomb-builder.js?v=17"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=555"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=556"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -475,6 +475,12 @@
     .romb-route-group { --romb-group-color: #c29bff; }
     .romb-pendulum-route-group { --romb-group-color: #efbd83; }
     .romb-fractal-group { --romb-group-color: #78d9c7; }
+    #romb-side-frames[hidden] { display:none!important; }
+    #romb-side-frames { --diamond-heading:15px; }
+    #romb-side-frames::before {
+      content:attr(data-label); grid-area:1/1/2/-1; justify-self:stretch;
+      text-align:center; font:11px/14px system-ui; color:#95b3c9;
+    }
     .romb-assembly-group { --romb-group-color: #a8d7ee; }
     /* Preserve each group's own hidden state, position, pins and fold settings. */
     #rhomb-pendulum[data-side-focus]:not([data-side-all-groups]) :is(#romb-controls,.romb-zen-grid)
@@ -2198,7 +2204,7 @@
     .romb-side-origin-half[data-origin-preview] polygon,
     .romb-side-origin-half:hover polygon,
     .romb-side-origin-half:focus-visible polygon { stroke-width:2.5; }
-    #romb-side-origin[data-even] polygon { stroke-dasharray:3 2; }
+    #romb-side-origin[data-side-skipped] polygon { stroke-dasharray:3 2; }
     .romb-side-origin-half span {
       position:absolute; top:50%; left:62%; transform:translate(-50%,-50%); font:bold 12px/1 monospace;
     }
@@ -2211,8 +2217,8 @@
     .romb-side-reflection .romb-reflection-copy { fill:currentColor; fill-opacity:.12; stroke-dasharray:3 2; }
     .romb-side-reflection .romb-reflection-axis { fill:none; stroke:#c8e1ea; stroke-dasharray:2 2; }
     .romb-side-reflection .romb-reflection-arrow { fill:none; }
-    #romb-side-origin[data-even] .romb-reflection-copy { fill-opacity:0; }
-    #romb-side-origin[data-even] .romb-reflection-arrow { stroke-dasharray:3 2; }
+    #romb-side-origin[data-side-skipped] .romb-reflection-copy { fill-opacity:0; }
+    #romb-side-origin[data-side-skipped] .romb-reflection-arrow { stroke-dasharray:3 2; }
 
     #romb-board.romb-phases-only #romb-side-workbench { display:none; }
     #romb-side-workbench .phase-desk output { overflow-wrap:anywhere; }
@@ -2250,7 +2256,7 @@
     #romb-free-sides[data-side-schematic] :is([aria-pressed="true"],[data-origin-preview]) :is(.romb-side-half-left,.romb-side-half-right) {
       fill-opacity:.23;
     }
-    #romb-free-sides[data-side-schematic][data-side-even] .romb-free-phase-handle svg { stroke-dasharray:4 3; }
+    #romb-free-sides[data-side-schematic][data-side-skipped] .romb-free-phase-handle svg { stroke-dasharray:4 3; }
     #romb-free-sides [data-source-half="left"] .romb-side-half-left,
     #romb-free-sides [data-source-half="right"] .romb-side-half-right { fill-opacity:.14; }
     #romb-free-sides [data-hover-half="left"] .romb-side-half-left,
@@ -3738,7 +3744,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=370">Инструкция</a>
+      <a href="romb-instruction.html?v=371">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -5008,9 +5014,11 @@
           <span class="gz-nm">Только сборка</span>
         </button>
         <button type="button" class="gz-hx" id="romb-assembly-sides" aria-pressed="false" aria-controls="romb-assembly-left romb-assembly-field romb-assembly-extra"
-          aria-label="Сборка 1 — СтороныЧерёд" data-assembly-help="На нечётных шагах достроить из каждого исходного ромба две зеркальные фигуры, по одной из каждой половины. На чётных шагах поля достройки пусты.">
+          aria-label="Сборка 1 — СтороныЧерёд" data-assembly-help="Достроить из каждого исходного ромба две зеркальные фигуры, по одной из каждой половины.">
           <span class="gz-nm">СтороныЧерёд</span>
         </button>
+        <div id="romb-side-frames" class="romb-side-command-grid" role="group" data-label="Кадры"
+          aria-label="На каких кадрах показывать достройки СтороныЧерёд" hidden></div>
         <button type="button" class="gz-hx" id="romb-side-all-groups" aria-pressed="false"
           aria-label="Показывать все группы кнопок в СтороныЧерёд"
           title="Показывать остальные группы кнопок в СтороныЧерёд. Повторное нажатие возвращает группы конструктора." hidden>
