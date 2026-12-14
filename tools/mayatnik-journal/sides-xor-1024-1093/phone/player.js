@@ -1,7 +1,8 @@
 "use strict";
 (() => {
 const $=id=>document.getElementById(id);
-const guide=$("guide"),guideToggle=$("guideToggle");
+const guide=$("guide"),guideToggle=$("guideToggle"),openCode=$("openCode");
+const guideLinks=["#guide","#cycle","#signatures"];
 function showGuide(open){
   guide.hidden=!open;
   guideToggle.setAttribute("aria-expanded",String(open));
@@ -9,15 +10,15 @@ function showGuide(open){
 }
 function openGuideLink(){
   const hash=location.hash;
-  if(hash!=="#guide"&&hash!=="#cycle")return;
+  if(!guideLinks.includes(hash))return;
   showGuide(true);
-  (hash==="#cycle"?$("cycle"):guide).scrollIntoView();
+  $(hash.slice(1)).scrollIntoView();
 }
 guideToggle.onclick=()=>{
   const open=guide.hidden;
   showGuide(open);
   if(open)guide.scrollIntoView();
-  else if(location.hash==="#guide"||location.hash==="#cycle")
+  else if(guideLinks.includes(location.hash))
     history.replaceState(history.state,"",location.pathname+location.search);
 };
 window.addEventListener("hashchange",openGuideLink);
@@ -127,6 +128,7 @@ const watermark=window.ZerkaliusWatermark;
 let openWatermarkDialog;
 function registerHide(isHidden,hide){
   openWatermarkDialog=watermark.mountCodeDialog(document.body,isHidden,hide);
+  openCode.onclick=openWatermarkDialog;
   return openWatermarkDialog;
 }
 const settings=XorMark.mount($("marks"),()=>{showSample();if(field)paint()},true,registerHide);
@@ -316,6 +318,7 @@ function stamp(ctx,preview=false){
   XorMark.draw(ctx,recipe.bright,style,preview);
 }
 function showSample(){
+  openCode.disabled=busy||settings.font===4;
   const c=$("signature"), ctx=c.getContext("2d");
   ctx.fillStyle="#"+recipe.tones.split(" ")[1];
   ctx.fillRect(0,0,c.width,c.height);
@@ -632,7 +635,7 @@ function showView(refreshSides=false){
   const snapX=!drag?.free&&aligned(cx,nx),snapY=!drag?.free&&aligned(cy,ny);
   map.classList.toggle("snap-x",snapX);
   map.classList.toggle("snap-y",snapY);
-  if(drag)drawGuides(ctx,w,h,nx,ny,snapX,snapY);
+  if(drag&&!drag.waitForPan)drawGuides(ctx,w,h,nx,ny,snapX,snapY);
   Object.assign(box.style,{left:x*100+"%",top:y*100+"%",width:nx*100+"%",height:ny*100+"%"});
   const label=zoom?zoom+":1":"1:"+2**depth;
   const first=zoom?Math.floor(Math.max(0,-grid.top)/zoom)+1:1;
@@ -668,6 +671,12 @@ function snapAxis(value,fraction,tolerance){
 }
 function navigate(e){
   if(!drag||drag.id!==e.pointerId||!field)return;
+  if(drag.waitForPan){
+    // Leave vertical gestures to the browser without moving the field first.
+    const dx=Math.abs(e.clientX-drag.x),dy=Math.abs(e.clientY-drag.y);
+    if(dx<8||dx<=dy)return;
+    drag.waitForPan=false;
+  }
   // Always measure from the original pointer anchor so the drag can exit a snap.
   drag.free=e.altKey;
   const radius=e.altKey?0:drag.mini?3.5:7;
@@ -686,10 +695,16 @@ function bindNavigation(){
     if(+mode)view(+mode*2);
     else detail();
   };
+  function captureDrag(el,e){
+    drag.waitForPan=el!==map&&e.pointerType==="touch"&&!wide.matches;
+    el.setPointerCapture(e.pointerId);
+    if(!drag.waitForPan)showView();
+  }
   function endDrag(e){
     if(!drag||(e.pointerId!==undefined&&e.pointerId!==drag.id))return;
+    const pending=drag.waitForPan;
     drag=null;
-    showView();
+    if(!pending)showView();
   }
   window.addEventListener("blur",endDrag);
   for(const el of [map,pics[0]]){
@@ -707,8 +722,7 @@ function bindNavigation(){
       }
       drag={id:e.pointerId,mini,free:e.altKey,x:e.clientX,y:e.clientY,cx,cy,
         sx:(mini?1:-area.nx)/r.width,sy:(mini?1:-area.ny)/r.height};
-      el.setPointerCapture(e.pointerId);
-      showView();
+      captureDrag(el,e);
     };
     el.onpointermove=navigate;
     el.onpointerup=el.onpointercancel=el.onlostpointercapture=endDrag;
@@ -751,8 +765,7 @@ function bindNavigation(){
         drag={id:e.pointerId,mini:true,free:e.altKey,x:e.clientX,y:e.clientY,
           cx:inside?cx:x,cy:inside?cy:y,sx:w/(r.width*W),sy:h/(r.height*H)};
       }
-      button.setPointerCapture(e.pointerId);
-      showView();
+      captureDrag(button,e);
     };
     button.onpointermove=e=>{
       if(!drag||drag.id!==e.pointerId)return;
@@ -800,6 +813,7 @@ function lock(value){
   $("paletteBar").inert=value;
   if(value)hidePalette();
   controls.forEach(el=>el.disabled=value);
+  openCode.disabled=value||settings.font===4;
   pics[0].disabled=value;
   for(const b of sidePaths.keys())b.disabled=value;
   $("leftStep").disabled=$("rightStep").disabled=value;
@@ -1102,7 +1116,7 @@ function bind(){
     if(watermark.isCodeShortcut(e)){
       e.preventDefault();openWatermarkDialog();return;
     }
-    if(!field||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.isContentEditable)return;
+    if(!field||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.isContentEditable||e.target===openCode)return;
     if(e.target.closest("textarea,select,input:not([type=range])"))return;
     if(e.code==="Space"||e.key===" "){
       e.preventDefault();
