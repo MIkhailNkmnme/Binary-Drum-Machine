@@ -28,16 +28,43 @@ $("orbit").addEventListener("click",e=>{
 });
 const {recipes,source,words,gradient}=window.XorColors;
 const pics=Array.from(document.querySelectorAll("[data-pic]"));
-const children=pics.slice(1).map((parent,index)=>Array.from({length:4},(_,j)=>{
-  const b=document.createElement("button"),path=[index+1,j+1];
-  b.dataset.sub=path.join("→");
-  b.title="Открыть фазу "+path.join(" → ");
-  b.setAttribute("aria-label",b.title);
-  b.append(document.createElement("canvas"));
-  b.onclick=()=>level(path);
-  parent.parentElement.append(b);
-  return b;
-}));
+const sidePaths=new Map(),levelButton=$("phaseCount");
+let preferredDepth=2,visibleDepth=0,lastAvailable=-1;
+const depthKey="xor.phone.sideDepth";
+try{
+  const saved=Number(localStorage.getItem(depthKey));
+  if([1,2,3].includes(saved))preferredDepth=saved;
+}catch{}
+function addCorners(parent,path){
+  sidePaths.set(parent,path);
+  if(path.length===3)return;
+  for(let i=1;i<=4;i++){
+    const next=[...path,i],button=document.createElement("button");
+    button.dataset.sub=next.join("→");
+    button.title="Открыть фазу "+next.join(" → ")+" · 1:1";
+    button.setAttribute("aria-label",button.title);
+    button.append(document.createElement("canvas"));
+    button.onclick=()=>level(next);
+    let container=parent.parentElement;
+    if(next.length===2){
+      container=document.createElement("div");
+      container.className="branch";
+      parent.parentElement.append(container);
+    }
+    container.append(button);
+    addCorners(button,next);
+  }
+}
+pics.slice(1).forEach((p,i)=>addCorners(p,[i+1]));
+function availableDepth(){
+  return Math.min(3,Math.floor(Math.log2(Math.min(field.width,field.height))));
+}
+levelButton.onclick=()=>{
+  if(!field||busy||availableDepth()<2)return;
+  preferredDepth=visibleDepth%availableDepth()+1;
+  try{localStorage.setItem(depthKey,String(preferredDepth))}catch{}
+  paint();
+};
 const controls=Array.from(document.querySelectorAll("fieldset"));
 const frame=$("frame"), from=$("from"), to=$("to"), preset=$("preset");
 function choices(id,values,initial,label,title,onchange){
@@ -143,12 +170,18 @@ function phaseInfo(){
   $("up").disabled=$("root").disabled=!depth;
   target.limit(canSplit()?4:0);
   pictures.classList.toggle("terminal",!canSplit());
-  for(let i=1;i<=4;i++){
-    pics[i].disabled=!canSplit();
-    const leaf=field.width-(i-1)%2<3||field.height-((i-1)>>1)<3;
-    pics[i].parentElement.classList.toggle("leaf",leaf);
-    for(const button of children[i-1])button.hidden=leaf;
+  const available=availableDepth(),shown=Math.min(preferredDepth,available);
+  if(shown!==visibleDepth||available!==lastAvailable){
+    lastAvailable=available;
+    visibleDepth=shown;
+    pictures.dataset.layers=shown;
+    levelButton.disabled=available<2;
+    levelButton.textContent=shown?4**shown:"–";
+    levelButton.title=available<2?"Для следующего уровня недостаточно клеток":
+      "Фазы на последнем уровне — "+4**shown+". Показать "+4**(shown%available+1);
+    levelButton.setAttribute("aria-label",levelButton.title);
   }
+  for(let i=1;i<=4;i++)pics[i].disabled=!canSplit();
 }
 const num=i=>String(i+1).padStart(3,"0");
 const galleryFrame=i=>i===26?1093:1+2*Math.round(i*2047/99);
@@ -435,7 +468,7 @@ const pictures=$("pictures"), map=$("map"), box=map.querySelector("i");
 const mapCanvas=map.querySelector("canvas"),mapGrid=$("mapGrid");
 const phaseMaps=new Map(),sideWindows=new Map();
 let sideFocus=null;
-for(const button of [...pics.slice(1),...children.flat()]){
+for(const button of sidePaths.keys()){
   const mask=document.createElement("i");
   mask.className="phaseMap";
   mask.setAttribute("aria-hidden","true");
@@ -537,7 +570,7 @@ function drawGrid(canvas,src,step,mask=null,pan=false){
   });
   return {left,top,width,height};
 }
-// Only the navigator needs the entire field. The twenty phase windows
+// Only the navigator needs the entire field. The phase windows
 // sample their own residue classes directly, one cell per device pixel.
 function drawMap(){
   deviceSize(mapCanvas);
@@ -568,12 +601,8 @@ function drawSide(button,path){
   mask.style.setProperty("--view-h",100*(bottom-y)/h+"%");
 }
 function drawSides(){
-  if(!canSplit())return;
-  for(let i=1;i<pics.length;i++){
-    drawSide(pics[i],[i]);
-    children[i-1].forEach((button,j)=>{
-      if(!button.hidden)drawSide(button,[i,j+1]);
-    });
+  for(const [button,path] of sidePaths){
+    if(path.length<=visibleDepth)drawSide(button,path);
   }
 }
 function showView(refreshSides=false){
@@ -756,7 +785,7 @@ function bindNavigation(){
   window.addEventListener("resize",resize);
   if(window.ResizeObserver){
     const observer=new ResizeObserver(resize);
-    for(const node of [map,pics[0],pics[1],children[0][0]])observer.observe(node);
+    for(const node of [map,pics[0],pics[1],pictures.querySelector("[data-sub]")])observer.observe(node);
   }
 }
 function paint(preview=false){
@@ -771,8 +800,8 @@ function lock(value){
   $("paletteBar").inert=value;
   if(value)hidePalette();
   controls.forEach(el=>el.disabled=value);
-  pics.forEach(el=>el.disabled=value);
-  for(const group of children)for(const b of group)b.disabled=value;
+  pics[0].disabled=value;
+  for(const b of sidePaths.keys())b.disabled=value;
   $("leftStep").disabled=$("rightStep").disabled=value;
   $("cancel").hidden=!value;
 }
