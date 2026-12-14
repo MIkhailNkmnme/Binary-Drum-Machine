@@ -304,16 +304,21 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
   content:"";position:absolute;left:30%;width:40%;bottom:22%;height:40%;background:currentColor;
   clip-path:polygon(0 83%,50% 0,100% 83%,92% 100%,50% 31%,8% 100%)
 }
-#transport #scaleControls{position:relative;z-index:1;justify-self:start;gap:0;transform-origin:left center}
+#transport #scaleControls{position:relative;z-index:1;justify-self:start;height:44px;padding-left:44px;gap:0;transform-origin:left center}
 #scaleRatio{min-width:4ch;text-align:center;font:bold 15px var(--player-font)}
-#scaleControls button{font-size:0}
-#scaleControls button::before{
-  content:"";position:absolute;inset:calc(50% - 8px);border:0;transform:none;
+/* Downward triangles flank the upper step tip without changing the rail height. */
+#transport .scaleAdjust{
+  position:absolute;z-index:2;top:0;left:0;width:50%;height:25%;padding:0;pointer-events:auto;font-size:0;
+  clip-path:polygon(0 0,100% 0,50% 100%)
+}
+#transport #more{left:50%}
+#transport .scaleAdjust::before{
+  content:"";position:absolute;left:39%;top:12%;width:22%;height:44%;border:0;transform:none;
   clip-path:polygon(0 41%,41% 41%,41% 0,59% 0,59% 41%,100% 41%,100% 59%,59% 59%,59% 100%,41% 100%,41% 59%,0 59%);
   background:currentColor
 }
-#scaleControls #less::before{clip-path:inset(41% 0)}
-#scaleControls button::after{content:none}
+#transport #less::before{clip-path:inset(41% 0)}
+#transport .scaleAdjust::after{content:none}
 #transport .track{ text-shadow:0 1px 2px #000,0 0 3px #000,0 0 5px #000 }
 @container (max-width:320px){
   #transport #scaleControls{transform:scale(.82)}
