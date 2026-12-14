@@ -18008,6 +18008,8 @@
 
   // Dedicated same-origin wallpaper player. No editor, URL restore, local preferences or transport.
   if (draftTwo && window.parent !== window && query.get("wallpaper") === "1093") {
+    // Only this isolated viewer offers a non-power-of-two height.
+    size.add(new Option("2096","2096"));
     window.xorWallpaper = fetch("../tools/mayatnik-journal/sides-xor-1024-1093/scene.json").then(async response => {
       if (!response.ok) throw Error("Сцена XOR недоступна.");
       const scene = await response.json();
@@ -18015,7 +18017,7 @@
       let raster, points;
       return {
         configure(rows) {
-          if (![512,1024,2048,4096].includes(rows)) throw Error("Неизвестный размер поля");
+          if (![512,1024,2048,2096].includes(rows)) throw Error("Неизвестный размер поля");
           raster = null;
           restore({...scene.settings, rows});
           reset({routes, frame:0}, {legacyEdges:false, wallpaper:true});

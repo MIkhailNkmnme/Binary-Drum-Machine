@@ -20,6 +20,8 @@ const sizeLabel=w=>w+" × "+w*20/9;
 const count=()=>1+(+to.value-from.value)/2;
 const pinned=()=> $("loop").getAttribute("aria-pressed")==="true";
 const valid=id=>id===version;
+// Both 2048 and 2096 fit at one cell per pixel inside the same 2160 px sheet.
+const paperWidth=()=>+rows.value<=1024?1080*rows.value/1024:2160;
 function updateTracks(){
   const labels=["XOR　"+frame.value+" \\ "+rows.value,"От　"+from.value,"До　"+to.value];
   [frame,from,to].forEach((el,i)=>{
@@ -39,9 +41,9 @@ function selectPic(i){
   target.selectedIndex=i;
   pics.forEach((p,n)=>p.setAttribute("aria-pressed",String(i===n)));
   const last=Number(quality.value)||1080;
-  const native=1080*rows.value/1024/(i?2:1);
+  const native=paperWidth()/(i?2:1);
   quality.replaceChildren();
-  for(const w of [270,540,1080,2160,4320]){
+  for(const w of [270,540,1080,2160]){
     if(w>native)break;
     quality.add(new Option(sizeLabel(w)+(w===native?"  ·  1:1":""),w));
   }
@@ -121,7 +123,7 @@ function background(w,gif){
 function pixelsFor(picture,w,bg,gif=false){
   const stride=picture?2:1, dx=picture?(picture-1)%2:0, dy=picture?(picture-1)>>1:0;
   const sw=Math.ceil((field.width-dx)/stride), sh=Math.ceil((field.height-dy)/stride);
-  const ratio=1080*rows.value/1024/stride/w;
+  const ratio=paperWidth()/stride/w;
   const width=Math.ceil(sw/ratio),height=Math.ceil(sh/ratio);
   const left=Math.floor((w-width)/2), top=Math.floor((w*20/9-height)/2);
   const out=bg.slice(), pitch=field.width*stride;
@@ -156,9 +158,105 @@ function paintCanvas(canvas,picture,w,save=false){
   ctx.putImageData(new ImageData(pixelsFor(picture,w,background(w,false)),w,h),0,0);
   if(save)stamp(ctx);
 }
+const sheet=document.createElement("canvas"), screen=pics[0].firstElementChild;
+const pictures=$("pictures"), map=$("map"), box=map.querySelector("i");
+const mapCanvas=map.querySelector("canvas");
+const views=[...document.querySelectorAll("[data-view]")];
+let mode="fit", cx=.5, cy=.5, area, drag;
+const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+function showView(){
+  if(!field)return;
+  const W=field.width,H=field.height;
+  const paper=mode==="paper", zoom=Number(mode)||0;
+  const left=Math.floor((sheet.width-W)/2), top=Math.floor((sheet.height-H)/2);
+  const rect=screen.getBoundingClientRect();
+  const w=Math.max(1,Math.round(rect.width*devicePixelRatio));
+  const h=Math.max(1,Math.round(rect.height*devicePixelRatio));
+  if(screen.width!==w||screen.height!==h){screen.width=w;screen.height=h}
+  const ctx=screen.getContext("2d",{alpha:false});
+  ctx.imageSmoothingEnabled=!zoom;
+  if(!zoom)ctx.imageSmoothingQuality="high";
+  if(paper)ctx.drawImage(sheet,0,0,w,h);
+  else if(!zoom)ctx.drawImage(sheet,left,top,W,H,0,0,w,h);
+  else{
+    cx=clamp(cx,Math.min(.5,w/(2*W*zoom)),Math.max(.5,1-w/(2*W*zoom)));
+    cy=clamp(cy,Math.min(.5,h/(2*H*zoom)),Math.max(.5,1-h/(2*H*zoom)));
+    // Integer output coordinates keep cell edges sharp even when the viewport is odd.
+    ctx.fillStyle="#101b23";
+    ctx.fillRect(0,0,w,h);
+    ctx.drawImage(sheet,Math.round(w/2-(left+cx*W)*zoom),Math.round(h/2-(top+cy*H)*zoom),
+      sheet.width*zoom,sheet.height*zoom);
+  }
+  const nx=zoom?Math.min(1,w/(W*zoom)):1, ny=zoom?Math.min(1,h/(H*zoom)):1;
+  const x=zoom?cx-nx/2:0,y=zoom?cy-ny/2:0;
+  area={x,y,nx,ny};
+  Object.assign(box.style,{left:x*100+"%",top:y*100+"%",width:nx*100+"%",height:ny*100+"%"});
+  const label=zoom?zoom+":1":Math.round(100*h/(paper?sheet.height:H))+"%";
+  $("viewLabel").textContent=label+"\n"+(1+Math.round(y*H))+"–"+Math.round((y+ny)*H);
+  $("less").disabled=!zoom;
+  $("more").disabled=zoom>=8;
+}
+function view(next){
+  mode=String(next);
+  pictures.classList.toggle("paper",mode==="paper");
+  pictures.classList.toggle("detail",!!Number(mode));
+  views.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===mode)));
+  showView();
+}
+function detail(){
+  if(!Number(mode))view(1);
+  while(area.nx===1&&area.ny===1&&+mode<8)view(+mode*2);
+}
+function navigate(e){
+  if(!drag||drag.id!==e.pointerId||!field)return;
+  cx=drag.cx+(e.clientX-drag.x)*drag.sx;
+  cy=drag.cy+(e.clientY-drag.y)*drag.sy;
+  showView();
+}
+function bindNavigation(){
+  views.forEach(b=>b.onclick=()=>view(b.dataset.view));
+  $("less").onclick=()=>view(+mode>1?+mode/2:"fit");
+  $("more").onclick=()=>{
+    if(!field)return;
+    if(+mode)view(+mode*2);
+    else detail();
+  };
+  for(const el of [map,pics[0]]){
+    el.onpointerdown=e=>{
+      if(!field||busy||e.button!==0||!e.isPrimary||drag)return;
+      const mini=el===map, r=el.getBoundingClientRect();
+      if(!mini&&!Number(mode))return;
+      if(mini){
+        const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+        if(!Number(mode)||area.nx===1&&area.ny===1||e.target!==box){
+          detail();cx=x;cy=y;showView();
+        }
+      }
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx,cy,
+        sx:(mini?1:-area.nx)/r.width,sy:(mini?1:-area.ny)/r.height};
+      el.setPointerCapture(e.pointerId);
+    };
+    el.onpointermove=navigate;
+    el.onlostpointercapture=()=>{drag=null};
+  }
+  map.onkeydown=e=>{
+    const delta={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+    if(!delta||!field||busy)return;
+    e.preventDefault();
+    detail();cx+=delta[0]*area.nx/5;cy+=delta[1]*area.ny/5;showView();
+  };
+  window.addEventListener("resize",showView);
+  if(window.ResizeObserver)new ResizeObserver(showView).observe(pics[0]);
+}
 function paint(){
-  const w=Math.min(1080,1080*rows.value/1024);
-  pics.forEach((p,i)=>paintCanvas(p.firstElementChild,i,i?w/2:w));
+  const w=paperWidth(),W=field.width,H=field.height;
+  pictures.style.setProperty("--aspect",String(W/H));
+  paintCanvas(sheet,0,w);
+  const ctx=mapCanvas.getContext("2d");
+  ctx.imageSmoothingQuality="high";
+  ctx.drawImage(sheet,Math.floor((w-W)/2),Math.floor((sheet.height-H)/2),W,H,0,0,mapCanvas.width,mapCanvas.height);
+  showView();
+  for(let i=1;i<pics.length;i++)paintCanvas(pics[i].firstElementChild,i,Math.min(540,w/2));
 }
 function lock(value){
   busy=value;
@@ -211,6 +309,8 @@ function tick(){
 function configure(at){
   stop();
   ++version;
+  drag=null;
+  backgrounds.clear();
   field=null;
   engine.configure(+rows.value);
   selectPic(target.selectedIndex);
@@ -295,6 +395,7 @@ async function save(gif){
   }
 }
 function bind(){
+  bindNavigation();
   pics.forEach((p,i)=>p.onclick=()=>selectPic(i));
   target.onchange=()=>selectPic(target.selectedIndex);
   rows.onchange=()=>configure(+frame.value);
@@ -345,6 +446,6 @@ host.onload=async()=>{
     bind();lock(false);configure(+frame.value);
   }catch(e){message(e)}
 };
-host.src="../../../../mayatnik/romb-2.html?wallpaper=1093&v=565";
+host.src="../../../../mayatnik/romb-2.html?wallpaper=1093&v=566";
 document.body.append(host);
 })();
