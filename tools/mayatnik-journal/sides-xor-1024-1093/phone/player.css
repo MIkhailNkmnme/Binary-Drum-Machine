@@ -42,6 +42,7 @@ a:hover{color:white}
 [data-pic="0"]{height:100%;aspect-ratio:auto;touch-action:pan-y}
 #pictures.detail [data-pic="0"]{cursor:grab;touch-action:none}
 #pictures.detail [data-pic="0"]:active{cursor:grabbing}
+#pictures #stage.sign-hover :is([data-pic="0"],.edge){cursor:pointer}
 #pictures canvas,#map canvas{image-rendering:pixelated}
 #sampling{display:grid;gap:4px;text-align:center;color:var(--ice);font:12px/1.4 monospace}
 #phasePick>div{display:flex;justify-content:center;gap:2px}

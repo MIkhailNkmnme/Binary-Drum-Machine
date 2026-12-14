@@ -275,9 +275,15 @@ function setPalette(i,scroll=true){
   if(field)paint();
 }
 
-let signsLow=false;
+let signPosition="split",hotLine=-1;
+function highlightSign(line){
+  if(line===hotLine)return;
+  hotLine=line;
+  $("stage").classList.toggle("sign-hover",line>=0);
+}
 function stamp(ctx,preview=false){
-  const style=signsLow&&ctx.canvas===screen?{...settings,lowered:true}:settings;
+  if(ctx.canvas===screen&&settings.font===4)highlightSign(-1);
+  const style=ctx.canvas===screen?{...settings,position:signPosition,hotLine}:settings;
   XorMark.draw(ctx,recipe.bright,style,preview);
 }
 function showSample(){
@@ -763,9 +769,9 @@ async function seek(at,id,info=""){
 }
 function launch(at){
   clearTimeout(timer);
-  if(signsLow&&(playing||at!==current||!field)){
-    signsLow=false;
-    if(field)showView();
+  if(at===0){
+    signPosition="split";
+    highlightSign(-1);
   }
   const id=++version;
   frame.value=at;
@@ -889,32 +895,45 @@ async function save(gif){
 function bindStage(){
   const stage=$("stage");
   let hideTimer,signPress;
+  function signAt(e){
+    if(!field||busy||settings.font===4||e.target.closest("#transport"))return -1;
+    const r=screen.getBoundingClientRect(),y=e.clientY-r.top;
+    const [top,bottom]=XorMark.centers(r.width,r.height,signPosition);
+    const line=y<(top+bottom)/2?0:1;
+    const width=settings.font<2?(line===0 ? .30 : .40):.43;
+    if(Math.abs(e.clientX-r.left-r.width/2)>r.width*width)return -1;
+    return Math.abs(y-(line===0?top:bottom))<=Math.max(9,r.width*.055)?line:-1;
+  }
+  function hover(line){
+    if(hotLine===line)return;
+    highlightSign(line);
+    if(!busy)showView();
+  }
   stage.addEventListener("pointerdown",e=>{
-    signPress=null;
-    if(!field||playing||busy||settings.font===4||signsLow||!e.isPrimary||e.button!==0||e.target.closest("#transport"))return;
-    const r=screen.getBoundingClientRect();
-    const x=Math.abs((e.clientX-r.left)/r.width-.5),y=(e.clientY-r.top)/r.height;
-    const pad=Math.max(8,r.width*.06)/r.height;
-    if((x<.33&&Math.abs(y-.077)<pad)||(x<.42&&y>=.923-pad))
-      signPress={x:e.clientX,y:e.clientY};
+    if(!e.isPrimary||e.button!==0)return;
+    const line=signAt(e);
+    signPress=line<0?null:{x:e.clientX,y:e.clientY,line};
   },true);
   stage.addEventListener("pointermove",e=>{
     if(signPress&&Math.hypot(e.clientX-signPress.x,e.clientY-signPress.y)>5)signPress=null;
+    if(e.pointerType==="mouse")hover(e.buttons&&!signPress?-1:signAt(e));
   });
-  stage.addEventListener("pointercancel",()=>{signPress=null});
+  stage.addEventListener("pointercancel",()=>{signPress=null;hover(-1)});
   stage.addEventListener("click",e=>{
     const start=signPress;
     signPress=null;
-    if(!start||!e.detail||playing||busy||Math.hypot(e.clientX-start.x,e.clientY-start.y)>5)return;
+    if(!start||!e.detail||Math.hypot(e.clientX-start.x,e.clientY-start.y)>5||signAt(e)!==start.line)return;
     e.stopPropagation();
-    signsLow=true;
+    const moveDown=signPosition==="split"?start.line===0:signPosition==="top";
+    signPosition=moveDown?"bottom":"top";
+    highlightSign(-1);
     showView();
   },true);
   stage.addEventListener("pointerenter",e=>{
     if(e.pointerType==="mouse")stage.classList.add("pointed");
   });
   stage.addEventListener("pointerleave",e=>{
-    if(e.pointerType==="mouse")stage.classList.remove("pointed");
+    if(e.pointerType==="mouse"){stage.classList.remove("pointed");hover(-1)}
   });
   stage.addEventListener("pointerdown",e=>{
     if(e.pointerType==="mouse"){stage.classList.add("pointed");return}
@@ -939,7 +958,7 @@ function bindStage(){
     if(e.timeStamp-lastToggle>600)play();
   };
   center.addEventListener("pointerdown",e=>{
-    down=e.isPrimary&&e.pointerType!=="mouse"?e:null;
+    down=!signPress&&e.isPrimary&&e.pointerType!=="mouse"?e:null;
   });
   center.addEventListener("pointercancel",()=>{down=lastTap=null});
   center.addEventListener("pointerup",e=>{

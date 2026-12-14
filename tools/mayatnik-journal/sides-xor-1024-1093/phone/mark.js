@@ -75,12 +75,18 @@ function checkedLine(Path,text,w,unit,{font,color,weight}){
   border.drawImage(inside.canvas,0,0);
   return border.canvas;
 }
+function centers(w,h,position,preview=false){
+  if(position==="top"||position==="bottom"){
+    const mid=h*(position==="top" ? .19 : .81);
+    return [mid-w*.055,mid+w*.055];
+  }
+  return [h*(preview ? .23:.077),h*(preview ? .77:.923)];
+}
 function draw(ctx,bright,options=defaults,preview=false,Path=root.Path2D){
   const {width:w,height:h}=ctx.canvas;
   const {font,color,weight}=options;
   if(font===4)return;
-  const top=options.lowered?h*.81-w*.055:h*(preview ? .23:.077);
-  const bottom=options.lowered?h*.81+w*.055:h*(preview ? .77:.923);
+  const [top,bottom]=centers(w,h,options.position,preview);
   const lines=[["Зеркалиус",top,w/158],["1001100.online",bottom,w/182]];
   ctx.save();
   if(options.outlined){
@@ -91,6 +97,13 @@ function draw(ctx,bright,options=defaults,preview=false,Path=root.Path2D){
       stamps.set(ctx.canvas,stamp);
     }
     stamp.strips.forEach((strip,i)=>ctx.drawImage(strip,0,Math.round(lines[i][1]-strip.height/2)));
+    if(lines[options.hotLine]){
+      const [text,y,unit]=lines[options.hotLine];
+      ctx.fillStyle=ctx.strokeStyle="#15202c";
+      lettering(ctx,Path,text,w,y,unit,font,weight,Math.max(2,unit*.65));
+      ctx.fillStyle=ctx.strokeStyle="#ffe278";
+      lettering(ctx,Path,text,w,y,unit,font,weight);
+    }
   }else{
     ctx.globalAlpha=preview ? .94:.68;
     ctx.fillStyle=ctx.strokeStyle=color==="auto"?(bright?"#102636":"#edfff9"):color;
@@ -165,7 +178,7 @@ function mount(host,change,outlined=false,registerHide=null){
   group("color",[outlined?"Чёрно-белый":"Авто","Белый","Тёмный","Золотой","Свой"],[...colors.slice(0,4),"custom"],[outlined?"Ч/Б":"А","","","", "+"],"Цвет");
   return state;
 }
-const api={draw,defaults,fonts,colors,weights,mount};
+const api={draw,centers,defaults,fonts,colors,weights,mount};
 if(typeof module==="object")module.exports=api;
 else root.XorMark=api;
 })(globalThis);
