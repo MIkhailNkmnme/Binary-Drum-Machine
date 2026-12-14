@@ -26,9 +26,10 @@ a:hover{color:white}
 #pictures.paper{--w:calc(var(--h)*.45)}
 .family{display:grid;grid-template-columns:1fr 2.14fr 1fr;grid-template-rows:1fr 1fr;gap:clamp(3px,.4vw,8px);align-items:center}
 .family [data-pic]{grid-area:1/2/3/3}
-.phaseMap{display:none;position:absolute;overflow:hidden;pointer-events:none}
-.cropped .phaseMap{display:block;cursor:grab;touch-action:none;user-select:none;pointer-events:auto}
-.cropped .family button:active,.cropped .family button:active .phaseMap{cursor:grabbing}
+.phaseMap{display:none;position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit}
+.cropped .phaseMap{display:block}
+.cropped .family button,.family button.pannable{cursor:grab;touch-action:none;user-select:none}
+.cropped .family button:active,.family button.pannable:active{cursor:grabbing}
 .phaseMap::after{content:"";position:absolute;left:var(--view-x);top:var(--view-y);width:var(--view-w);height:var(--view-h);box-shadow:inset 0 0 0 1px white,0 0 0 1px #07131f,0 0 0 100vmax #05142175}
 .cropped .family button:is(:hover,:focus-visible,:active) .phaseMap::after{box-shadow:inset 0 0 0 1px #ffcf58,0 0 0 1px #07131f,0 0 0 100vmax #05142185}
 .family [data-sub]{border-radius:3px;outline-offset:1px}

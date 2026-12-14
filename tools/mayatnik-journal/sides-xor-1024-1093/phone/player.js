@@ -133,7 +133,8 @@ function level(n){
     chain.push(...path);selection=selection.slice(path.length);
   }
   field=phaseField(rawField);
-  cx=cy=.5;drag=null;setMode("1");
+  cx=sideFocus?.x??cx;cy=sideFocus?.y??cy;
+  sideFocus=null;drag=null;setMode("1");
   selectPic(0);paint();
 }
 function phaseInfo(){
@@ -377,8 +378,7 @@ function background(w,gif,h=w*20/9){
 // Sample parity on the unscaled composition. Downsampling must not turn the
 // whole picture into a single phase. At native resolution every cell is copied.
 function pixelsFor(picture,w,bg,gif=false,sourceField=field,native=paperWidth(),offset=null,ink=palette){
-  const stride=picture?2:1, dx=picture?(picture-1)%2:0, dy=picture?(picture-1)>>1:0;
-  const sw=Math.ceil((sourceField.width-dx)/stride), sh=Math.ceil((sourceField.height-dy)/stride);
+  const {step:stride,dx,dy,width:sw,height:sh}=offset?.grid??phaseGrid(sourceField,picture?[picture]:[]);
   const ratio=native/stride/w;
   const width=Math.ceil(sw/ratio),height=Math.ceil(sh/ratio);
   const h=bg.length/w;
@@ -433,7 +433,8 @@ function paintPng(canvas,picture,w){
 const screen=pics[0].firstElementChild;
 const pictures=$("pictures"), map=$("map"), box=map.querySelector("i");
 const mapCanvas=map.querySelector("canvas"),mapGrid=$("mapGrid");
-const phaseMaps=new Map();
+const phaseMaps=new Map(),sideWindows=new Map();
+let sideFocus=null;
 for(const button of [...pics.slice(1),...children.flat()]){
   const mask=document.createElement("i");
   mask.className="phaseMap";
@@ -536,14 +537,46 @@ function drawGrid(canvas,src,step,mask=null,pan=false){
   });
   return {left,top,width,height};
 }
-function drawOverview(canvas,path,mask){
-  deviceSize(canvas);
-  const {width,height}=phaseGrid(field,path);
-  const depth=fitDepth(width,height,canvas.width,canvas.height);
-  const suffix=average?[]:Array.from({length:depth},(_,j)=>selection[j+path.length]||1);
-  drawGrid(canvas,phaseField(field,[...path,...suffix]),average?2**depth:1,mask);
+// Only the navigator needs the entire field. The twenty phase windows
+// sample their own residue classes directly, one cell per device pixel.
+function drawMap(){
+  deviceSize(mapCanvas);
+  const depth=fitDepth(field.width,field.height,mapCanvas.width,mapCanvas.height);
+  const path=average?[]:Array.from({length:depth},(_,j)=>selection[j]||1);
+  drawGrid(mapCanvas,phaseField(field,path),average?2**depth:1,mapGrid);
 }
-function showView(){
+function drawSide(button,path){
+  const canvas=button.firstElementChild,mask=phaseMaps.get(button);
+  deviceSize(canvas);
+  const {width:w,height:h}=canvas,grid=phaseGrid(field,path);
+  const {width:W,height:H,step}=grid;
+  const fx=sideFocus?.x??(area.x+area.nx/2),fy=sideFocus?.y??(area.y+area.ny/2);
+  const origin=(view,size,f)=>size<=view?Math.floor((view-size)/2):clamp(Math.round(view/2-size*f),view-size,0);
+  const left=origin(w,W,fx),top=origin(h,H,fy);
+  const ctx=canvas.getContext("2d",{alpha:false});
+  const data=pixelsFor(0,w,background(w,false,h),false,field,w*step,{left,top,grid});
+  ctx.putImageData(new ImageData(data,w,h),0,0);
+  stamp(ctx);
+  sideWindows.set(button,{left,top,w,h,W,H});
+  button.classList.toggle("pannable",W>w||H>h);
+  // The main viewport may itself be larger than this window.
+  const x=clamp(left+area.x*W,0,w),y=clamp(top+area.y*H,0,h);
+  const right=clamp(left+(area.x+area.nx)*W,0,w),bottom=clamp(top+(area.y+area.ny)*H,0,h);
+  mask.style.setProperty("--view-x",100*x/w+"%");
+  mask.style.setProperty("--view-y",100*y/h+"%");
+  mask.style.setProperty("--view-w",100*(right-x)/w+"%");
+  mask.style.setProperty("--view-h",100*(bottom-y)/h+"%");
+}
+function drawSides(){
+  if(!canSplit())return;
+  for(let i=1;i<pics.length;i++){
+    drawSide(pics[i],[i]);
+    children[i-1].forEach((button,j)=>{
+      if(!button.hidden)drawSide(button,[i,j+1]);
+    });
+  }
+}
+function showView(refreshSides=false){
   if(!field)return;
   deviceSize(screen);
   const {width:w,height:h}=screen;
@@ -562,14 +595,10 @@ function showView(){
   const grid=drawGrid(screen,src,step,null,!!zoom);
   const x=Math.max(0,-grid.left/grid.width),y=Math.max(0,-grid.top/grid.height);
   const ctx=screen.getContext("2d");
+  const changed=!area||x!==area.x||y!==area.y||nx!==area.nx||ny!==area.ny;
   area={x,y,nx,ny};
   pictures.classList.toggle("cropped",nx<1||ny<1);
-  if(nx<1||ny<1){
-    pictures.style.setProperty("--view-x",x*100+"%");
-    pictures.style.setProperty("--view-y",y*100+"%");
-    pictures.style.setProperty("--view-w",nx*100+"%");
-    pictures.style.setProperty("--view-h",ny*100+"%");
-  }
+  if(refreshSides||changed)drawSides();
   const aligned=(c,n)=>!!zoom&&n<1&&[c-n/2,c,c+n/2].some(t=>Math.abs(.5-t)<1e-8);
   const snapX=!drag?.free&&aligned(cx,nx),snapY=!drag?.free&&aligned(cy,ny);
   map.classList.toggle("snap-x",snapX);
@@ -591,6 +620,7 @@ function setMode(next){
   views.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===mode)));
 }
 function view(next){
+  sideFocus=null;
   setMode(next);
   if(field)paint();
 }
@@ -612,9 +642,12 @@ function navigate(e){
   // Always measure from the original pointer anchor so the drag can exit a snap.
   drag.free=e.altKey;
   const radius=e.altKey?0:drag.mini?3.5:7;
-  cx=snapAxis(drag.cx+(e.clientX-drag.x)*drag.sx,area.nx,radius*Math.abs(drag.sx));
-  cy=snapAxis(drag.cy+(e.clientY-drag.y)*drag.sy,area.ny,radius*Math.abs(drag.sy));
-  showView();
+  const nx=drag.side?.nx??area.nx,ny=drag.side?.ny??area.ny;
+  cx=snapAxis(drag.cx+(e.clientX-drag.x)*drag.sx,nx,radius*Math.abs(drag.sx));
+  cy=snapAxis(drag.cy+(e.clientY-drag.y)*drag.sy,ny,radius*Math.abs(drag.sy));
+  const hadFocus=!!sideFocus;
+  sideFocus=drag.side?{x:cx,y:cy}:null;
+  showView(!!drag.side||hadFocus);
 }
 function bindNavigation(){
   views.forEach(b=>b.onclick=()=>view(b.dataset.view));
@@ -635,6 +668,7 @@ function bindNavigation(){
       if(!field||busy||e.button!==0||!e.isPrimary||drag)return;
       const mini=el===map, r=(mini?mapGrid:el).getBoundingClientRect();
       if(!mini&&!Number(mode))return;
+      if(mini&&sideFocus){sideFocus=null;showView(true)}
       if(mini){
         const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
         if(!Number(mode)||area.nx===1&&area.ny===1||e.target!==box){
@@ -650,27 +684,44 @@ function bindNavigation(){
     el.onpointermove=navigate;
     el.onpointerup=el.onpointercancel=el.onlostpointercapture=endDrag;
   }
-  map.onkeydown=e=>{
+  function arrowDelta(e){
     if(!e.shiftKey||e.altKey||e.ctrlKey||e.metaKey)return;
     const delta={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
     if(!delta||!field||busy)return;
     e.preventDefault();
-    detail();cx+=delta[0]*area.nx/5;cy+=delta[1]*area.ny/5;showView();
+    return delta;
+  }
+  map.onkeydown=e=>{
+    const delta=arrowDelta(e);
+    if(!delta)return;
+    sideFocus=null;detail();cx+=delta[0]*area.nx/5;cy+=delta[1]*area.ny/5;showView(true);
   };
-  for(const [button,mask] of phaseMaps){
+  for(const button of phaseMaps.keys()){
     let moved=false;
     button.onpointerdown=e=>{
       if(!e.isPrimary||e.button!==0)return;
       moved=false;
-      if(!field||busy||drag||!pictures.classList.contains("cropped"))return;
-      const r=mask.getBoundingClientRect();
+      const win=sideWindows.get(button);
+      if(!field||busy||drag||!win)return;
+      const {left,top,w,h,W,H}=win,r=button.getBoundingClientRect();
       if(!r.width||!r.height)return;
-      const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
-      if(x<0||x>1||y<0||y>1)return;
-      // Preserve the grab offset inside the frame. A drag outside relocates it.
-      const inside=Math.abs(x-cx)<=area.nx/2&&Math.abs(y-cy)<=area.ny/2;
-      drag={id:e.pointerId,mini:true,free:e.altKey,x:e.clientX,y:e.clientY,
-        cx:inside?cx:x,cy:inside?cy:y,sx:1/r.width,sy:1/r.height};
+      if(W>w||H>h){
+        // Pan actual cells. Near an edge a smaller viewport can move farther
+        // than the main window, whose center is independently constrained.
+        drag={id:e.pointerId,mini:false,free:e.altKey,x:e.clientX,y:e.clientY,
+          side:{nx:Math.min(1,w/W),ny:Math.min(1,h/H)},
+          cx:W>w?(w/2-left)/W:cx,cy:H>h?(h/2-top)/H:cy,
+          sx:-w/(r.width*W),sy:-h/(r.height*H)};
+        if(W<=w){drag.side.nx=area.nx;drag.sx*=-1}
+        if(H<=h){drag.side.ny=area.ny;drag.sy*=-1}
+      }else{
+        if(!pictures.classList.contains("cropped"))return;
+        const x=((e.clientX-r.left)*w/r.width-left)/W,y=((e.clientY-r.top)*h/r.height-top)/H;
+        if(x<0||x>1||y<0||y>1)return;
+        const inside=Math.abs(x-cx)<=area.nx/2&&Math.abs(y-cy)<=area.ny/2;
+        drag={id:e.pointerId,mini:true,free:e.altKey,x:e.clientX,y:e.clientY,
+          cx:inside?cx:x,cy:inside?cy:y,sx:w/(r.width*W),sy:h/(r.height*H)};
+      }
       button.setPointerCapture(e.pointerId);
       showView();
     };
@@ -688,7 +739,14 @@ function bindNavigation(){
       }
     },true);
     button.onkeydown=e=>{
-      if(pictures.classList.contains("cropped"))map.onkeydown(e);
+      if(!button.classList.contains("pannable"))return map.onkeydown(e);
+      const delta=arrowDelta(e);
+      if(!delta)return;
+      const {left,top,w,h,W,H}=sideWindows.get(button);
+      if(W>w)cx=snapAxis((w/2-left+delta[0]*w/5)/W,w/W,0);
+      if(H>h)cy=snapAxis((h/2-top+delta[1]*h/5)/H,h/H,0);
+      sideFocus={x:cx,y:cy};
+      showView(true);
     };
   }
   function resize(){
@@ -704,14 +762,8 @@ function bindNavigation(){
 function paint(preview=false){
   phaseInfo();
   pictures.style.setProperty("--aspect",String(field.width/field.height));
-  showView();
-  drawOverview(mapCanvas,[],mapGrid);
-  if(canSplit())for(let i=1;i<pics.length;i++){
-    drawOverview(pics[i].firstElementChild,[i],phaseMaps.get(pics[i]));
-    children[i-1].forEach((button,j)=>{
-      if(!button.hidden)drawOverview(button.firstElementChild,[i,j+1],phaseMaps.get(button));
-    });
-  }
+  showView(true);
+  drawMap();
   if(!preview||bar.matches(":hover,:focus-within,.raised"))updateThumbnails();
 }
 function lock(value){
@@ -799,7 +851,7 @@ function configure(at){
   drag=null;
   backgrounds.clear();
   field=rawField=null;chain=[];selection=[];
-  cx=cy=.5;setMode("1");
+  cx=cy=.5;sideFocus=null;setMode("1");
   setLimits();
   at=Math.min(at,orbit().last);
   engine.configure(+rows.value);
