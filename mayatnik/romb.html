@@ -83,7 +83,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
   <script defer src="mayatnik-rhomb-builder.js?v=17"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=563"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=564"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -785,6 +785,7 @@
     .romb-motion-group > .gz-hx { align-self: end; }
     .romb-motion-group .romb-setting { min-width: 0; }
     .romb-draft-two .romb-motion-halves-label { display:none; }
+    html:not(.romb-draft-two) .romb-vertical-parts { display:none !important; }
     .romb-route-group { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: end; gap: 2px 12px; }
     .romb-route-group[hidden], .romb-controls [hidden] { display: none !important; }
     .romb-route-help { flex: 1 1 300px; margin: 0; color: var(--muted); font-size: 12px; }
@@ -3753,7 +3754,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=376">Инструкция</a>
+      <a href="romb-instruction.html?v=377">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -4899,6 +4900,14 @@
             <button type="button" class="gz-half gz-h0" id="romb-vertical-together" value="together" aria-pressed="true" disabled>Вместе</button>
             <button type="button" class="gz-half gz-h1" id="romb-vertical-apart" value="apart" aria-pressed="false" disabled>Врозь</button>
           </div>
+        </div>
+        <div class="gz-hx gz-pair gz-split romb-step-pair romb-exclusive-pair romb-vertical-parts" role="group" aria-label="Какие части ромба движутся в разные стороны">
+          <button type="button" class="gz-half gz-h0" data-vertical-cut="sides" aria-label="Левая и правая половины ромба движутся по вертикали в разные стороны" aria-pressed="false" disabled>Л/П</button>
+          <button type="button" class="gz-half gz-h1" data-vertical-cut="triangles" aria-label="Верхний и нижний треугольники движутся по вертикали в разные стороны" aria-pressed="false" disabled>В/Н</button>
+        </div>
+        <div class="gz-hx gz-pair gz-split romb-step-pair romb-exclusive-pair romb-vertical-parts" role="group" aria-label="Очередность вертикального движения">
+          <button type="button" class="gz-half gz-h0" data-vertical-pace="both" aria-label="Двигать обе части одновременно на каждом шаге" aria-pressed="false" disabled>Оба</button>
+          <button type="button" class="gz-half gz-h1" data-vertical-pace="alternate" aria-label="Двигать по очереди, сначала левую или верхнюю часть, затем правую или нижнюю" aria-pressed="false" disabled>Черед</button>
         </div>
         <div class="romb-setting">
           <select id="romb-height" hidden>

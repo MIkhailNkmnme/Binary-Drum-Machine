@@ -221,6 +221,9 @@
   const fractions = {x: defaultFraction, y: defaultFraction};
   const appliedSizes = {};
   const halves = {x: byId("romb-horizontal-halves"), y: byId("romb-vertical-halves")};
+  const verticalPartButtons = root.querySelectorAll("[data-vertical-cut], [data-vertical-pace]");
+  // An empty cut retains the original mirrored route, including old shared scenes.
+  let verticalCut = "", verticalPace = "both";
   const halfButtons = {
     x: root.querySelectorAll('[data-romb-halves="x"] button'),
     y: root.querySelectorAll('[data-romb-halves="y"] button')
@@ -1022,6 +1025,8 @@
         halves[key].value = saved.halves?.[key] ?? (["outward", "inward"].includes(legacy) ? "apart" : "together");
       }
     }
+    verticalCut = ["sides","triangles"].includes(saved.verticalCut) ? saved.verticalCut : "";
+    verticalPace = saved.verticalPace === "alternate" ? "alternate" : "both";
     fractions.x = restoreFraction(saved.widthFraction);
     fractions.y = restoreFraction(saved.heightFraction);
     if (heightFactor) heightFactor.value = fieldSizeOptions.includes(saved.heightFactor)
@@ -1359,6 +1364,7 @@
       rows: Number(size.value), factor: ["unlimited", "fraction"].includes(width.value) ? width.value : Number(width.value),
       step: stepCount(), speed: Number(speed.value),
       verticalMotion: verticalMotion.value, halves: {x: halves.x?.value, y: halves.y?.value},
+      ...(verticalCut ? {verticalCut, verticalPace} : {}),
       horizontalMotion: horizontalMode(),
       heightFactor: ["unlimited", "fraction"].includes(heightChoice) ? heightChoice : Number(heightChoice),
       widthFraction: fractions.x, heightFraction: fractions.y,
@@ -1844,6 +1850,15 @@
       (halves[key]?.value === "apart" || (key === "x" && !horizontalMotion && options.counterStep));
   }
 
+  function canMoveVerticalParts() {
+    return draftTwo && isVertical() && !isHorizontal() && !options.triangleOnly &&
+      !builder?.active && selectedAssembly !== "four" && !hubTriangleFeed;
+  }
+
+  function verticalParts() {
+    return verticalCut && splitAxis("y") && canMoveVerticalParts() ? verticalCut : "";
+  }
+
   function pairedMotion() {
     if (fractalActive()) return false;
     const mode = isVertical() ? verticalMotion.value : horizontalMode();
@@ -1903,6 +1918,7 @@
       heightFactor?.value, heightFactor?.value === "fraction" ? fractionLabel("y") : "",
       horizontalMode(), verticalMotion.value,
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges,
+      ...(verticalParts() ? [verticalCut, verticalPace] : []),
       options.triangleOnly, options.triangleSide, options.singleMiddleRow, options.lowerPairXor, options.zeroBottomTip, options.alternateXor,
       options.vertexRoute, options.vertexAntistep, options.vertexBothSides,
       options.fractalUpper, options.fractalLevel, options.fractalDownMode, ...(options.fractalLower ? ["lower", fractalLowerRate.numerator, fractalLowerRate.denominator] : []),
@@ -2833,6 +2849,15 @@
       select.title = both ? "При двух включённых осях движение задаёт общий маршрут. Этот одноосевой вариант сохранён."
         : key === "x" ? "Горизонтальный ход половин или целого ромба" : "Вертикальный ход половин или целого ромба";
     }
+    const cut = verticalParts();
+    for (const button of verticalPartButtons) {
+      button.disabled = !canMoveVerticalParts();
+      const chosen = button.dataset.verticalCut ? cut === button.dataset.verticalCut :
+        !!cut && verticalPace === button.dataset.verticalPace;
+      button.setAttribute("aria-pressed", String(chosen));
+      button.title = button.disabled ? "Для раздельного хода нужен целый ромб и только вертикальная ось"
+        : button.getAttribute("aria-label");
+    }
     if (byId("romb-route-group")) byId("romb-route-group").hidden = !both;
     if (hubScene) size.disabled = !!recording || !!liveRecorder?.active || !!fieldResize;
     syncSelectPickers(both);
@@ -2880,7 +2905,7 @@
   }
 
   function buildPass(upperColumn, lowerColumn, mode, upperTop = 0, lowerTop = 0,
-      corner = vertexCorner(options.vertexRoute, options.triangleOnly, frame)) {
+      corner = vertexCorner(options.vertexRoute, options.triangleOnly, frame), side = triangleSide()) {
     invalidateContourRegions();
     const radius = depth - 1;
     const foldX = foldsPassHorizontally() && (Math.min(upperColumn, lowerColumn) < radius ||
@@ -2896,8 +2921,8 @@
     const draw = rowVertexRoute() ? drawRowVertices
       : options.triangleOnly && options.vertexRoute === "baseUp" ? drawBaseUpTriangle
       : fromBottom ? drawUpwardPass : drawPass;
-    if (foldX || foldY || triangleSide() !== "both") {
-      drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw, corner);
+    if (foldX || foldY || side !== "both") {
+      drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw, corner, side);
     } else {
       draw(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, options, corner);
     }
@@ -2908,7 +2933,7 @@
         let y = (upper ? upperTop : lowerTop) + r;
         if (foldY) y = MayatnikEdgeFlow.mapColumn(y, field.H, !routeWrapY);
         for (const sign of [-1, 1]) {
-          if (distance && (triangleSide() === "left" ? sign > 0 : triangleSide() === "right" && sign < 0)) continue;
+          if (distance && (side === "left" ? sign > 0 : side === "right" && sign < 0)) continue;
           let x = center + sign * distance;
           if (foldX) x = MayatnikEdgeFlow.mapColumn(x, field.W, !routeWrap);
           if (x >= 0 && x < field.W && y >= 0 && y < field.H) initialApexSeeds.add(y * field.W + x);
@@ -2920,6 +2945,7 @@
         x = lowerColumn;
         y = lowerTop + rows - 1;
       } else if (corner === 1 || corner === 2) {
+        if ((corner === 1 && side === "left") || (corner === 2 && side === "right")) return;
         x += (corner === 1 ? 1 : -1) * radius;
         y += radius;
       }
@@ -2973,11 +2999,10 @@
     return options.triangleOnly && !fractalActive() ? options.triangleSide : "both";
   }
 
-  function drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw, corner) {
+  function drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw, corner, side) {
     const {W, H, val} = field;
     const rows = rhombRows();
     const padding = foldX ? depth - 1 : 0;
-    const side = triangleSide();
     const startColumn = side === "both" ? -padding : Math.max(-padding, upperColumn - depth + 1);
     const endColumn = side === "both" ? W + padding : Math.min(W + padding, upperColumn + depth);
     const wide = endColumn - startColumn;
@@ -3003,9 +3028,9 @@
         const band = rowVertexRoute() ? vertexRowBand(options.vertexRoute, depth, row) : null;
         const radius = band ? band.span : upper ? row : rows - 1 - row;
         const gap = band?.gap ?? 0;
-        const left = side === "right" ? center + (radius & 1) : center - radius;
-        const right = side === "left" ? center - (radius & 1) : center + radius;
         const step = !band && row === depth - 1 && options.middleRowMode === "solid" && !options.triangleOnly ? 1 : 2;
+        const left = side === "right" ? center + radius % step : center - radius;
+        const right = side === "left" ? center - radius % step : center + radius;
         const first = left < 0 ? (step === 1 ? 0 : left & 1) : left;
         const destinationRow = (upper ? upperTop : lowerTop) + row;
         const outside = destinationRow < 0 || destinationRow >= H;
@@ -3971,13 +3996,13 @@
     const counterCorner = options.vertexRoute === "opposing"
       ? vertexCorner("ccw", options.triangleOnly, frame) : corner;
     if (corner === counterCorner) {
-      buildPass(upper.center, lower.center, options.buildMode, upper.top, lower.top, corner);
+      buildPass(upper.center, lower.center, options.buildMode, upper.top, lower.top, corner, upper.cutSide);
       return;
     }
     // Shared vertices make one pass. Opposite vertices read the same field.
     simultaneousPasses(upper, upper, lower, lower,
-      (first, last) => buildPass(first.center, last.center, options.buildMode, first.top, last.top, corner),
-      (first, last) => buildPass(first.center, last.center, options.buildMode, first.top, last.top, counterCorner));
+      (first, last) => buildPass(first.center, last.center, options.buildMode, first.top, last.top, corner, first.cutSide),
+      (first, last) => buildPass(first.center, last.center, options.buildMode, first.top, last.top, counterCorner, first.cutSide));
   }
 
   function passAt(upper, lower = lowerPoint(upper)) {
@@ -4166,8 +4191,12 @@
     const wrap = vertical ? routeWrapY : routeWrap;
     const before = branches[0].column - branches[1].column;
     const split = splitAxis(vertical ? "y" : "x");
-    const upper = mode === "pendulum" ? branches[frame % 2] : branches[1];
-    const twoTracks = mode === "double" || mode === "inward" || (mode === "sync" && split);
+    const parts = verticalParts();
+    const alternate = parts && verticalPace === "alternate";
+    const moveFirst = !alternate || frame % 2 === 1;
+    const moveSecond = !alternate || frame % 2 === 0;
+    const upper = !parts && mode === "pendulum" ? branches[frame % 2] : branches[1];
+    const twoTracks = !!parts || mode === "double" || mode === "inward" || (mode === "sync" && split);
     const openAxis = vertical ? openFieldHeight : openFieldWidth;
     if (openAxis) {
       const center = vertical ? verticalCenter() : horizontalCenter();
@@ -4177,7 +4206,8 @@
           const delta = branch.column - center;
           return (vertical && (twoTracks || !split) ? Math.max(-delta, delta - 1) : Math.abs(delta)) + Number(frame > 0);
         }
-        const delta = branch.column + (frame ? branch.direction : 0) - center;
+        const moving = branch === upper ? moveFirst : moveSecond;
+        const delta = branch.column + (frame && moving ? branch.direction : 0) - center;
         return vertical && (twoTracks || !split) ? Math.max(-delta, delta - 1) : Math.abs(delta);
       };
       const reach = twoTracks ? Math.max(nextReach(upper), nextReach(branches[0])) : nextReach(upper);
@@ -4189,20 +4219,29 @@
     let moved = false, otherMoved = false;
     if (bounceActive()) advanceBouncingBranches(upper, twoTracks, positions, first);
     else {
-      moved = mode !== "off" && moveBranch(upper, positions, first, wrap);
-      otherMoved = twoTracks && moveBranch(branches[0], positions, first, wrap);
+      // Frame zero places both parts. The next step moves the left or upper one first.
+      moved = mode !== "off" && moveFirst && moveBranch(upper, positions, first, wrap);
+      otherMoved = twoTracks && moveSecond && moveBranch(branches[0], positions, first, wrap);
     }
     updateBounceContactSide();
     if (!twoTracks && mode !== "pendulum") branches[0] = {...upper};
     const point = axisPoint(upper);
     column = point.center;
-    if (mode === "double" || (mode === "inward" && !split)) simultaneousPasses(point, axisPoint(branches[0]));
+    if (parts === "sides") {
+      const other = axisPoint(branches[0]);
+      // At coincidence the shared spine must contribute only once.
+      if (point.top === other.top) passAt(point, point);
+      else {
+        const left = {...point, cutSide:"left"}, right = {...other, cutSide:"right"};
+        simultaneousPasses(left, right, left, right);
+      }
+    } else if (!parts && (mode === "double" || (mode === "inward" && !split))) simultaneousPasses(point, axisPoint(branches[0]));
     else if (twoTracks) passAt(point, axisPoint(branches[0]));
     else passAt(point);
     frame++;
-    if (!watchContact || !moved || (twoTracks && !otherMoved)) return false;
+    if (!watchContact || (moveFirst && !moved) || (twoTracks && moveSecond && !otherMoved)) return false;
     const after = branches[0].column - branches[1].column;
-    if (vertical && twoTracks && split && mode !== "double")
+    if (parts || (vertical && twoTracks && split && mode !== "double"))
       return before !== 0 && (after === 0 || Math.sign(after) !== Math.sign(before));
     const contact = (vertical ? rhombRows() : 2 * depth) - 1;
     return mode === "inward" ? Math.abs(before) > contact && Math.abs(after) <= contact
@@ -5357,6 +5396,12 @@
     const lastForBranch = i => Math.max(0, last - Number(i !== active && !(recenter && !phase)));
     const sides = points => usesVertexSides()
       ? points.flatMap(point => [offsetPass(point, -1), offsetPass(point, 1)]) : points;
+    if (verticalParts()) {
+      if (previous) return [];
+      const lateral = verticalCut === "sides";
+      return sides([{...axisPoint(branches[1], last), half:lateral ? "left" : "upper"},
+        {...axisPoint(branches[0], last), half:lateral ? "right" : "lower"}]);
+    }
     if (!isJoint() && split && (mode === "sync" || mode === "inward")) {
       const upper = axisPoint(branches[1], last);
       if (options.triangleOnly) return sides([upper]);
@@ -8588,6 +8633,11 @@
   }
 
   function pairSideSources(points) {
+    if (points[0]?.half === "left") {
+      const right = points.filter(point => point.half === "right");
+      return points.filter(point => point.half === "left").map((left, i) =>
+        ({upper:left, lower:right[i], lateral:true}));
+    }
     const upper = points.filter(point => point.half === "upper");
     const lower = points.filter(point => point.half === "lower");
     if (!upper.length) return points.map(point => ({upper:point, lower:point}));
@@ -8623,7 +8673,11 @@
     return spans;
   }
 
-  function paintSideSourceFrames({x, y}, scale, {upper, lower}, colors, highlightedHalf, context) {
+  function sideSourcePoint(source, side, row) {
+    return (source.lateral ? side < 0 : row < depth) ? source.upper : source.lower;
+  }
+
+  function paintSideSourceFrames({x, y}, scale, source, colors, highlightedHalf, context) {
     if (!frame || paintScene.packed?.unfold) return;
     const rows = rhombRows(), {H} = field;
     const foldedRows = narrowVertical();
@@ -8637,7 +8691,7 @@
       const side = index === 0 ? -1 : 1;
       const spansByRow = new Map();
       for (let local = 0; local < rows; local++) {
-        const point = local < depth ? upper : lower;
+        const point = sideSourcePoint(source, side, local);
         const worldRow = point.top + local;
         const row = foldedRows ? MayatnikEdgeFlow.mapColumn(worldRow, H, !routeWrapY) : worldRow;
         if (row < 0 || row >= H) continue;
@@ -8701,9 +8755,12 @@
       for (const source of sources) {
         const lines=[];
         for (let local=0; local<rows; local++) {
-          const world=(local<depth ? source.upper : source.lower).top+local;
-          const row=fold ? MayatnikEdgeFlow.mapColumn(world,field.H,!routeWrapY) : world;
-          if (row>=0 && row<field.H && paintScene.packed.slots[row]>=0) lines.push(local);
+          const visible = side => {
+            const world=sideSourcePoint(source,side,local).top+local;
+            const row=fold ? MayatnikEdgeFlow.mapColumn(world,field.H,!routeWrapY) : world;
+            return row>=0 && row<field.H && paintScene.packed.slots[row]>=0;
+          };
+          if (visible(-1) || (source.lateral && visible(1))) lines.push(local);
         }
         paint.sideRows.set(source,lines);
         displayRows=Math.max(displayRows,lines.length);
@@ -8774,7 +8831,7 @@
       const distance = Math.abs(column-radius);
       if (distance > Math.min(row,rows-1-row)) return -1;
       const local = reversed ? rows-1-row : row;
-      const point = local < depth ? source.upper : source.lower;
+      const point = sideSourcePoint(source, side, local);
       const x = point.center + side * distance, y = point.top + local;
       const cx = foldX ? MayatnikEdgeFlow.mapColumn(x,W,!routeWrap) : x;
       const cy = foldY ? MayatnikEdgeFlow.mapColumn(y,H,!routeWrapY) : y;
@@ -8787,14 +8844,14 @@
     const source = bounds && {
       width:Math.max(1, Math.ceil(bounds.right - bounds.left)),
       height:Math.max(1, Math.ceil(bounds.bottom - bounds.top)),
-      anchors:sources.flatMap(({upper}) => {
+      anchors:sources.flatMap(source => [-1,1].map(side => {
+        const upper = sideSourcePoint(source, side, 0);
         const x = upper.center + .5 - fieldColumns().origin;
         const centerRow = upper.top + rows / 2;
         const y = (paintScene.packed?.slots[Math.floor(centerRow)] ?? centerRow) - fieldRowOrigin();
         const point = projectBox(x, x, y, options.square, y);
-        const anchor = [point.left - bounds.left, point.top - bounds.top];
-        return [anchor, anchor];
-      })
+        return [point.left - bounds.left, point.top - bounds.top];
+      }))
     };
     const packed = paintScene.packed, difference = screenDifference, sample = paintScene.plainSample;
     const width = 2 * radius + 1;
@@ -9063,7 +9120,6 @@
   function paintSideAssemblyPixels({pixels, width, height, digits}, side, scale, x, y, paint, sourcePair, transform, mixed) {
     const screenSample = plainScreenSample(scale), sampleX = screenSample?.x ?? .5, sampleY = screenSample?.y ?? .5;
     if (!sourcePair || !sideFrameVisible()) return;
-    const {upper, lower} = sourcePair;
     // Each tile is already symmetric left to right, so only the vertical flip changes its samples.
     const reverseRows = transform && transform.mirrored !== transform.turned;
     const rows = rhombRows(), {W, H, val} = field;
@@ -9091,7 +9147,7 @@
       const localRow = lines ? lines[nearest] ?? -1 : sampleVisibleRow(nearest, 0, rows, scale, parity);
       if (localRow < 0) continue;
       const sourceRow = reverseRows ? rows - 1 - localRow : localRow;
-      const point = sourceRow < depth ? upper : lower;
+      const point = sideSourcePoint(sourcePair, side, sourceRow);
       const radius = Math.min(localRow, rows - 1 - localRow);
       const worldRow = point.top + sourceRow;
       const row = foldRows ? MayatnikEdgeFlow.mapColumn(worldRow, H, !routeWrapY) : worldRow;
@@ -10906,6 +10962,7 @@
       halves[part].push({tip, left, right});
     }
     for (const {points, half} of shapes) {
+      if (half === "left" || half === "right") continue;
       if (half) collect(points, Number(half === "lower"));
       else if (points.length === 4) {
         const [top, right, bottom, left] = points;
@@ -10976,7 +11033,8 @@
     return {
       points:normalizeVertexShape(outlinePolygon(point)),
       half:point.half || (upperTriangleOnly() ? "upper" : null),
-      side:point.center === center ? (index + frame) % 2 : Number(point.center > center)
+      side:point.half === "left" ? 0 : point.half === "right" ? 1 :
+        point.center === center ? (index + frame) % 2 : Number(point.center > center)
     };
   }
 
@@ -12059,11 +12117,12 @@
           ? vertexRowBand(options.vertexRoute, depth, offset) : null;
         const radius = band ? band.span : offset < upperHeight ? offset : height - 1 - offset;
         const gap = band?.gap ?? 0;
-        const left = center - (side === "right" ? 0 : radius);
-        const right = center + (side === "left" ? 0 : radius);
+        const cut = half === "left" || half === "right" ? half : side;
+        const left = center - (cut === "right" ? 0 : radius);
+        const right = center + (cut === "left" ? 0 : radius);
         if (gap) {
-          if (side !== "right") projectRange(row, left, center - gap);
-          if (side !== "left") projectRange(row, center + gap, right);
+          if (cut !== "right") projectRange(row, left, center - gap);
+          if (cut !== "left") projectRange(row, center + gap, right);
         } else projectRange(row, left, right);
       }
     }
@@ -12180,6 +12239,11 @@
       baseUp:"Снизу вверх ↑", topSides:"Верх ↔ бока", cwRhomb:"Ромб ↻", opposing:"Встречный обход"};
     const axisText = (key, active, mode) => {
       if (!active || free || four) return "—";
+      if (key === "y" && verticalParts()) {
+        return [mode === "inward" ? "Навстречу" : "От центра",
+          verticalCut === "sides" ? "левая и правая" : "верх и низ",
+          verticalPace === "alternate" ? "по очереди" : "одновременно"].join(" · ");
+      }
       const name = {pendulum:"Маятник",recenter:"К центру ↺",sync:"Подряд",double:"2 подряд",inward:"Навстречу"}[mode];
       return name + (options.triangleOnly ? "" : splitAxis(key) ? " · врозь" : " · вместе");
     };
@@ -12939,6 +13003,8 @@
       : formatter.format(point.center + columnOffset);
     if (points.length === 1) return (vertical ? " · вершина, строка " : " · столбец ") + position(points[0]);
     if (!points[0].half) return (vertical ? " · вершины, строки " : " · вершины, столбцы ") + points.map(position).join(", ");
+    if (points[0].half === "left") return " · слева " + points.filter(p => p.half === "left").map(position).join(", ") +
+      " · справа " + points.filter(p => p.half === "right").map(position).join(", ");
     return " · верх " + points.filter(p => p.half === "upper").map(position).join(", ") +
       " · низ " + points.filter(p => p.half === "lower").map(position).join(", ");
   }
@@ -12952,7 +13018,7 @@
     }
     if (!pairedMotion() || !currentReverse()) return "";
     const distance = separation();
-    if (isVertical() && splitAxis("y") && ["sync", "inward"].includes(verticalMotion.value))
+    if (verticalParts() || (isVertical() && splitAxis("y") && ["sync", "inward"].includes(verticalMotion.value)))
       return distance <= 1 ? " · касание" : "";
     const span = isVertical() ? rhombRows() : 2 * depth;
     if (distance === span - 1) return " · касание";
@@ -14430,7 +14496,8 @@
     const vertexPhase = frame % vertexSequence(options.vertexRoute, options.triangleOnly).length;
     if (!isJoint()) {
       const mode = isVertical() ? verticalMotion.value : horizontalMode();
-      const parity = mode === "pendulum" || bounceActive() || alternatesDirection() || (usesVertexRoute() && options.vertexAntistep) ? frame % 2 : 0;
+      const parity = (verticalParts() ? verticalPace === "alternate" : mode === "pendulum") ||
+        bounceActive() || alternatesDirection() || (usesVertexRoute() && options.vertexAntistep) ? frame % 2 : 0;
       const motionPhase = mode === "recenter" ? recenterPhase(frame) + "/" + parity : parity;
       return usesVertexRoute() ? motionPhase + "/" + vertexPhase : motionPhase;
     }
@@ -14501,6 +14568,7 @@
     const mode = isVertical() ? verticalMotion.value : horizontalMode();
     let reach = steps;
     if (isJoint()) reach = jointRoute.value.startsWith("spiral") ? Math.ceil(Math.sqrt(steps)) : Math.ceil(steps / 4);
+    else if (verticalParts()) reach = (verticalPace === "alternate" ? Math.ceil(steps / 2) : steps) + (mode === "inward" ? depth : 0);
     else if (mode === "recenter") reach = Math.min(recenterReach(), Math.ceil(steps / 2));
     else if (mode === "pendulum") reach = Math.ceil(steps / 2);
     else if (mode === "inward") reach += isVertical() ? depth : 2 * depth - 1;
@@ -15065,6 +15133,8 @@
         !validFraction(settings.widthFraction) || !validFraction(settings.heightFraction) ||
         !horizontalModes.includes(settings.horizontalMotion) || !motionModes.includes(settings.verticalMotion) ||
         !["together", "apart"].includes(settings.halves?.x) || !["together", "apart"].includes(settings.halves?.y) ||
+        (settings.verticalCut !== undefined && !["sides","triangles"].includes(settings.verticalCut)) ||
+        (settings.verticalPace !== undefined && !["both","alternate"].includes(settings.verticalPace)) ||
         !Object.hasOwn(routeNames, settings.jointRoute) || !Object.hasOwn(vertexOrders, settings.vertexRoute) ||
         !["both", "left", "right"].includes(settings.triangleSide) || !["xor", "xnor", "or", "and"].includes(settings.buildMode) ||
         !Number.isSafeInteger(settings.fractalLevel) || settings.fractalLevel < 1 || settings.fractalLevel > 10 ||
@@ -16194,6 +16264,8 @@
       if (side === "right") return [upper, right, axis];
       return [upper, right, left];
     }
+    if (half === "left") return [upper, lower, left];
+    if (half === "right") return [upper, right, lower];
     if (half === "upper") return [upper, right, left];
     if (half === "lower") return [right, lower, left];
     return [upper, right, lower, left];
@@ -19514,6 +19586,23 @@
       if (verticalMotion.value !== "off") rememberedModes.y = verticalMotion.value;
       save();
       rebuildForParameters();
+    });
+  }
+  for (const button of verticalPartButtons) {
+    button.addEventListener("click", () => {
+      if (!canMoveVerticalParts()) return;
+      const {verticalCut:cut, verticalPace:pace} = button.dataset;
+      if (pace && verticalParts() && pace === verticalPace) return;
+      pauseForPicker();
+      if (cut && cut === verticalParts()) {
+        verticalCut = "";
+        verticalPace = "both";
+      } else {
+        verticalCut = cut || verticalCut || "triangles";
+        verticalPace = pace || verticalPace;
+      }
+      halves.y.value = "apart";
+      halves.y.dispatchEvent(new Event("change", {bubbles:true}));
     });
   }
   for (const key of ["x", "y"]) for (const button of halfButtons[key]) {
