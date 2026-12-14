@@ -823,59 +823,7 @@ async function save(gif){
     if(notice)$("error").textContent=notice;
   }
 }
-function bindTransport(){
-  const panel=$("transport"), desktop=matchMedia("(min-width:761px) and (any-pointer:fine)");
-  const key="xor1093.transport";
-  let pos,hold;
-  try{
-    const saved=JSON.parse(localStorage.getItem(key));
-    if(Number.isFinite(saved?.x)&&Number.isFinite(saved?.y))pos=saved;
-  }catch{}
-  function place(){
-    panel.classList.toggle("movable",desktop.matches);
-    panel.style.translate="";
-    if(!desktop.matches||!pos)return;
-    const r=panel.getBoundingClientRect();
-    const x=clamp(pos.x,2,document.documentElement.clientWidth-r.width-2);
-    const y=clamp(pos.y,2,document.documentElement.scrollHeight-r.height-2);
-    panel.style.translate=(x-r.left-scrollX)+"px "+(y-r.top-scrollY)+"px";
-  }
-  function store(){
-    try{
-      if(pos)localStorage.setItem(key,JSON.stringify(pos));
-      else localStorage.removeItem(key);
-    }catch{}
-  }
-  const free=e=>desktop.matches&&!e.target.closest("button,input");
-  panel.onpointerdown=e=>{
-    if(!free(e)||e.button!==0||!e.isPrimary)return;
-    const r=panel.getBoundingClientRect();
-    hold={id:e.pointerId,x:e.clientX-r.left,y:e.clientY-r.top};
-    panel.setPointerCapture(e.pointerId);
-    panel.classList.add("dragging");
-  };
-  panel.onpointermove=e=>{
-    if(!hold||hold.id!==e.pointerId||!desktop.matches)return;
-    pos={x:e.pageX-hold.x,y:e.pageY-hold.y};
-    place();
-  };
-  panel.onlostpointercapture=()=>{
-    panel.classList.remove("dragging");
-    hold=null;store();
-  };
-  panel.ondblclick=e=>{
-    if(free(e)){pos=null;place();store()}
-  };
-  desktop.addEventListener("change",place);
-  window.addEventListener("resize",place);
-  if(window.ResizeObserver){
-    const layout=new ResizeObserver(place);
-    layout.observe($("stage"));layout.observe(document.body);
-  }
-  place();
-}
 function bindStage(){
-  bindTransport();
   const stage=$("stage");
   let hideTimer;
   stage.addEventListener("pointerenter",e=>{
