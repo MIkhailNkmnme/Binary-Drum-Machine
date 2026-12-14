@@ -80,7 +80,10 @@ def main():
             raise RuntimeError(f'Pages requires regular tracked files: {name}')
         target = output / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        if name in ('mayatnik/mayatnik-rhomb-video-presets.js',
+        if name == 'mayatnik/mayatnik-axis-4096-data.js':
+            # Only drop indentation before numeric array records in this generated catalogue.
+            target.write_bytes(re.sub(rb'(?m)^ +(?=\[\d+,)', b'', source.read_bytes()))
+        elif name in ('mayatnik/mayatnik-rhomb-video-presets.js',
                     'tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js'):
             content = re.sub(rb'(?m)^ +', b'', source.read_bytes())
             if name.endswith('video-presets.js'):

@@ -99,13 +99,17 @@ const quality=choices("quality",[135,270,540,1080,2160],1080,String,n=>n+" × "+
 const settings=XorMark.mount($("marks"),()=>{showSample();if(field)paint()},true);
 let presetIndex=0;
 let rawField,chain=[],autoSave=new URLSearchParams(location.search).get("save")==="1";
-function phaseField(source,path=chain){
-  if(!path.length)return source;
+function phaseGrid(source,path){
   let dx=0,dy=0,step=1;
   for(const n of path){
     dx+=((n-1)%2)*step;dy+=((n-1)>>1)*step;step*=2;
   }
   const width=Math.ceil((source.width-dx)/step),height=Math.ceil((source.height-dy)/step);
+  return {dx,dy,step,width,height};
+}
+function phaseField(source,path=chain){
+  if(!path.length)return source;
+  const {dx,dy,step,width,height}=phaseGrid(source,path);
   const pixels=new Uint32Array(width*height);
   for(let y=0,k=0;y<height;y++){
     let p=(dy+step*y)*source.width+dx;
@@ -123,9 +127,7 @@ function level(n){
     chain.push(...path);selection=selection.slice(path.length);
   }
   field=phaseField(rawField);
-  cx=cy=.5;drag=null;mode="fit";
-  pictures.classList.remove("paper","detail");
-  views.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view==="fit")));
+  cx=cy=.5;drag=null;setMode("1");
   selectPic(0);paint();
 }
 function phaseInfo(){
@@ -332,25 +334,26 @@ function mountPaint(){
   refresh.forEach(update=>update());
 }
 
-function background(w,gif){
-  const key=w+":"+gif;
+function background(w,gif,h=w*20/9){
+  const key=w+":"+h+":"+gif;
   if(!backgrounds.has(key))
-    backgrounds.set(key,gradient(recipe.tones,recipe.kind,recipe.variant,w,w*20/9,gif?192:2048));
+    backgrounds.set(key,gradient(recipe.tones,recipe.kind,recipe.variant,w,h,gif?192:2048));
   return backgrounds.get(key);
 }
 // Sample parity on the unscaled composition. Downsampling must not turn the
 // whole picture into a single phase. At native resolution every cell is copied.
-function pixelsFor(picture,w,bg,gif=false,sourceField=field,native=paperWidth()){
+function pixelsFor(picture,w,bg,gif=false,sourceField=field,native=paperWidth(),offset=null){
   const stride=picture?2:1, dx=picture?(picture-1)%2:0, dy=picture?(picture-1)>>1:0;
   const sw=Math.ceil((sourceField.width-dx)/stride), sh=Math.ceil((sourceField.height-dy)/stride);
   const ratio=native/stride/w;
   const width=Math.ceil(sw/ratio),height=Math.ceil(sh/ratio);
-  const left=Math.floor((w-width)/2), top=Math.floor((w*20/9-height)/2);
+  const h=bg.length/w;
+  const left=offset?.left??Math.floor((w-width)/2),top=offset?.top??Math.floor((h-height)/2);
   const out=bg.slice(), pitch=sourceField.width*stride;
   const sample=Math.max(1,ratio);
-  for(let y=0;y<height;y++){
+  for(let y=Math.max(0,-top);y<Math.min(height,h-top);y++){
     const line=(top+y)*w+left, base=(Math.floor(y*ratio)*stride+dy)*sourceField.width+dx;
-    for(let x=0;x<width;x++){
+    for(let x=Math.max(0,-left);x<Math.min(width,w-left);x++){
       const k=line+x, origin=base+Math.floor(x*ratio)*stride;
       if(sample===1||gif){
         const s=gif&&sample>1?Math.floor(sample/2)-(y&1):0;
@@ -385,17 +388,17 @@ function pixelsFor(picture,w,bg,gif=false,sourceField=field,native=paperWidth())
   }
   return new Uint8ClampedArray(out.buffer);
 }
-function paintCanvas(canvas,picture,w,save=false,src=field,native=paperWidth()){
+function paintPng(canvas,picture,w){
   const h=w*20/9;
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   const ctx=canvas.getContext("2d",{alpha:false});
   if(!ctx)throw Error("Браузеру не хватает памяти. Снизьте качество.");
-  ctx.putImageData(new ImageData(pixelsFor(picture,w,background(w,false),false,src,native),w,h),0,0);
-  if(save||picture)stamp(ctx);
+  ctx.putImageData(new ImageData(pixelsFor(picture,w,background(w,false)),w,h),0,0);
+  stamp(ctx);
 }
-const sheet=document.createElement("canvas"), screen=pics[0].firstElementChild;
+const screen=pics[0].firstElementChild;
 const pictures=$("pictures"), map=$("map"), box=map.querySelector("i");
-const mapCanvas=map.querySelector("canvas");
+const mapCanvas=map.querySelector("canvas"),mapGrid=$("mapGrid");
 const phaseMaps=new Map();
 for(const button of [...pics.slice(1),...children.flat()]){
   const mask=document.createElement("i");
@@ -405,24 +408,24 @@ for(const button of [...pics.slice(1),...children.flat()]){
   phaseMaps.set(button,mask);
 }
 const views=[...document.querySelectorAll("[data-view]")];
-let mode="fit", cx=.5, cy=.5, area, drag;
+let mode="1", cx=.5, cy=.5, area, drag;
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 // Display reduction chooses a single residue class per axis before drawing.
-let average=false, previewPath=[], selection=[], panelKey="", sheetKey="", crop;
+let average=false, previewPath=[], selection=[], panelKey="";
 function fitDepth(width,height,w,h){
-  if(average)return 0;
   return Math.max(0,Math.ceil(Math.log2(Math.max(width/w,height/h))));
 }
-function sampleControls(depth){
+function sampleControls(depth,partial){
+  if(average)depth=0;
   const count=Math.max(1,depth);
   previewPath=Array.from({length:depth},(_,i)=>selection[i]||1);
-  const key=[average,mode,depth,previewPath.join(""),canSplit()].join(":");
+  const key=[average,mode,depth,previewPath.join(""),canSplit(),partial].join(":");
   if(key===panelKey)return;
   panelKey=key;
   const holder=$("phasePick");
   holder.replaceChildren();
   $("sampleLabel").textContent=depth?"Фаза "+previewPath.join(" → ")+" · 1/"+2**depth:
-    average&&!Number(mode)?"Сглаживание":"Все клетки";
+    partial?"Видимый участок":average&&!Number(mode)?"Средний цвет":"Все клетки";
   $("enterPhase").hidden=!depth;
   if(!canSplit())return;
   for(let j=0;j<count;j++){
@@ -450,7 +453,6 @@ function bindSampling(){
   $("average").onclick=()=>{
     average=!average;
     $("average").setAttribute("aria-pressed",String(average));
-    pictures.classList.toggle("smooth",average);
     if(field)paint();
   };
   $("enterPhase").onclick=()=>{if(previewPath.length)level(previewPath)};
@@ -477,45 +479,55 @@ function drawGuides(ctx,w,h,nx,ny,snapX,snapY){
   if(ny<1)line(false,.5+(.5-cy)/ny,snapY?"#ffca52":"#76eaff",snapY);
   ctx.restore();
 }
+// Size each bitmap to the physical pixels covered by its CSS box.
+function deviceSize(canvas){
+  const r=canvas.getBoundingClientRect(),d=devicePixelRatio;
+  const w=Math.max(1,Math.round(r.right*d)-Math.round(r.left*d));
+  const h=Math.max(1,Math.round(r.bottom*d)-Math.round(r.top*d));
+  if(canvas.width!==w)canvas.width=w;
+  if(canvas.height!==h)canvas.height=h;
+}
+// One sample occupies one pixel. Explicit magnification repeats it an integer
+// number of times. The same bounds position the navigation frame and its hit area.
+function drawGrid(canvas,src,step,mask=null,pan=false){
+  const {width:w,height:h}=canvas;
+  const width=Math.ceil(src.width/step),height=Math.ceil(src.height/step);
+  const left=Math.round(w/2-width*(pan?cx:.5)),top=Math.round(h/2-height*(pan?cy:.5));
+  const ctx=canvas.getContext("2d",{alpha:false});
+  const rgba=pixelsFor(0,w,background(w,false,h),false,src,w*step,{left,top});
+  ctx.putImageData(new ImageData(rgba,w,h),0,0);
+  if(canvas!==mapCanvas)stamp(ctx);
+  if(mask)Object.assign(mask.style,{
+    left:left*100/w+"%",top:top*100/h+"%",width:width*100/w+"%",height:height*100/h+"%"
+  });
+  return {left,top,width,height};
+}
+function drawOverview(canvas,path,mask){
+  deviceSize(canvas);
+  const {width,height}=phaseGrid(field,path);
+  const depth=fitDepth(width,height,canvas.width,canvas.height);
+  const suffix=average?[]:Array.from({length:depth},(_,j)=>selection[j+path.length]||1);
+  drawGrid(canvas,phaseField(field,[...path,...suffix]),average?2**depth:1,mask);
+}
 function showView(){
   if(!field)return;
+  deviceSize(screen);
+  const {width:w,height:h}=screen;
   const W=field.width,H=field.height;
-  const paper=mode==="paper", zoom=Number(mode)||0;
-  const rect=screen.getBoundingClientRect();
-  const w=Math.max(1,Math.round(rect.width*devicePixelRatio));
-  const h=Math.max(1,Math.round(rect.height*devicePixelRatio));
-  if(screen.width!==w||screen.height!==h){screen.width=w;screen.height=h}
-  const ctx=screen.getContext("2d",{alpha:false});
+  const paper=mode==="paper",zoom=Number(mode)||0;
   const native=paperWidth();
-  const depth=zoom?0:fitDepth(paper?native:W,paper?native*20/9:H,w,h);
-  sampleControls(depth);
-  const pathKey=previewPath.join("")||"full";
-  if(sheetKey!==pathKey){
-    const src=phaseField(field,previewPath);
-    const width=native/2**depth, unit=Math.max(1,135/width);
-    paintCanvas(sheet,0,width*unit,false,src,width);
-    const sw=src.width*unit,sh=src.height*unit;
-    const mini=mapCanvas.getContext("2d");
-    mini.imageSmoothingEnabled=average;
-    crop=[Math.floor((sheet.width-sw)/2),Math.floor((sheet.height-sh)/2),sw,sh];
-    mini.drawImage(sheet,...crop,0,0,mapCanvas.width,mapCanvas.height);
-    sheetKey=pathKey;
+  const depth=zoom?0:fitDepth(paper?Math.max(W,native):W,paper?Math.max(H,native*20/9):H,w,h);
+  const nx=zoom?Math.min(1,w/(W*zoom)):1,ny=zoom?Math.min(1,h/(H*zoom)):1;
+  sampleControls(depth,nx<1||ny<1);
+  if(zoom){
+    cx=clamp(cx,nx/2,1-nx/2);
+    cy=clamp(cy,ny/2,1-ny/2);
   }
-  ctx.imageSmoothingEnabled=!zoom&&average;
-  if(ctx.imageSmoothingEnabled)ctx.imageSmoothingQuality="high";
-  if(paper)ctx.drawImage(sheet,0,0,w,h);
-  else if(!zoom)ctx.drawImage(sheet,...crop,0,0,w,h);
-  else{
-    cx=clamp(cx,Math.min(.5,w/(2*W*zoom)),Math.max(.5,1-w/(2*W*zoom)));
-    cy=clamp(cy,Math.min(.5,h/(2*H*zoom)),Math.max(.5,1-h/(2*H*zoom)));
-    // Integer output coordinates keep cell edges sharp even when the viewport is odd.
-    ctx.fillStyle="#101b23";
-    ctx.fillRect(0,0,w,h);
-    ctx.drawImage(sheet,...crop,Math.round(w/2-cx*W*zoom),Math.round(h/2-cy*H*zoom),W*zoom,H*zoom);
-  }
-  stamp(ctx);
-  const nx=zoom?Math.min(1,w/(W*zoom)):1, ny=zoom?Math.min(1,h/(H*zoom)):1;
-  const x=zoom?cx-nx/2:0,y=zoom?cy-ny/2:0;
+  const src=phaseField(field,previewPath);
+  const step=zoom?1/zoom:average?2**depth:1;
+  const grid=drawGrid(screen,src,step,null,!!zoom);
+  const x=Math.max(0,-grid.left/grid.width),y=Math.max(0,-grid.top/grid.height);
+  const ctx=screen.getContext("2d");
   area={x,y,nx,ny};
   pictures.classList.toggle("cropped",nx<1||ny<1);
   if(nx<1||ny<1){
@@ -530,21 +542,25 @@ function showView(){
   map.classList.toggle("snap-y",snapY);
   if(drag)drawGuides(ctx,w,h,nx,ny,snapX,snapY);
   Object.assign(box.style,{left:x*100+"%",top:y*100+"%",width:nx*100+"%",height:ny*100+"%"});
-  const label=zoom?zoom+":1":Math.round(100*h/(paper?native*20/9:H))+"%";
-  $("viewLabel").textContent=label+"\n"+(1+Math.round(y*H))+"–"+Math.round((y+ny)*H);
+  const label=zoom?zoom+":1":"1:"+2**depth;
+  const first=zoom?Math.floor(Math.max(0,-grid.top)/zoom)+1:1;
+  const last=zoom?Math.min(H,Math.ceil((h-grid.top)/zoom)):H;
+  $("viewLabel").textContent=label+"\n"+first+"–"+last;
   $("less").disabled=!zoom;
   $("more").disabled=zoom>=8;
 }
-function view(next){
+function setMode(next){
   mode=String(next);
   pictures.classList.toggle("paper",mode==="paper");
   pictures.classList.toggle("detail",!!Number(mode));
   views.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===mode)));
-  showView();
+}
+function view(next){
+  setMode(next);
+  if(field)paint();
 }
 function detail(){
   if(!Number(mode))view(1);
-  while(area.nx===1&&area.ny===1&&+mode<8)view(+mode*2);
 }
 function snapAxis(value,fraction,tolerance){
   const half=fraction/2;
@@ -582,7 +598,7 @@ function bindNavigation(){
   for(const el of [map,pics[0]]){
     el.onpointerdown=e=>{
       if(!field||busy||e.button!==0||!e.isPrimary||drag)return;
-      const mini=el===map, r=el.getBoundingClientRect();
+      const mini=el===map, r=(mini?mapGrid:el).getBoundingClientRect();
       if(!mini&&!Number(mode))return;
       if(mini){
         const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
@@ -639,38 +655,28 @@ function bindNavigation(){
       if(pictures.classList.contains("cropped"))map.onkeydown(e);
     };
   }
-  window.addEventListener("resize",()=>{if(field&&!busy)paint();if(!$("seekBand").hidden)showSeek()});
-  if(window.ResizeObserver)new ResizeObserver(showView).observe(pics[0]);
+  function resize(){
+    if(field&&!busy){backgrounds.clear();paint()}
+    if(!$("seekBand").hidden)showSeek();
+  }
+  window.addEventListener("resize",resize);
+  if(window.ResizeObserver){
+    const observer=new ResizeObserver(resize);
+    for(const node of [map,pics[0],pics[1],children[0][0]])observer.observe(node);
+  }
 }
 function paint(){
   phaseInfo();
   pictures.style.setProperty("--aspect",String(field.width/field.height));
-  sheetKey="";
   showView();
+  drawOverview(mapCanvas,[],mapGrid);
   if(canSplit())for(let i=1;i<pics.length;i++){
-    paintPreview(pics[i],[i]);
+    drawOverview(pics[i].firstElementChild,[i],phaseMaps.get(pics[i]));
     children[i-1].forEach((button,j)=>{
-      if(!button.hidden)paintPreview(button,[i,j+1]);
+      if(!button.hidden)drawOverview(button.firstElementChild,[i,j+1],phaseMaps.get(button));
     });
   }
   updateThumbnails();
-}
-function paintPreview(button,path){
-  const c=button.firstElementChild;
-  const width=paperWidth()/2**path.length;
-  const depth=fitDepth(width,width*20/9,Math.max(1,c.clientWidth*devicePixelRatio),Math.max(1,c.clientHeight*devicePixelRatio));
-  const suffix=Array.from({length:depth},(_,j)=>selection[j+path.length]||1);
-  const src=phaseField(field,[...path,...suffix]);
-  const native=width/2**depth;
-  paintCanvas(c,0,Math.max(135,Math.min(540,native)),true,src,native);
-  // The phase occupies only the middle of the 9:20 canvas, between the signatures.
-  const ratio=native/c.width;
-  const w=Math.ceil(src.width/ratio),h=Math.ceil(src.height/ratio);
-  const bounds=phaseMaps.get(button).style;
-  bounds.left=Math.floor((c.width-w)/2)*100/c.width+"%";
-  bounds.top=Math.floor((c.height-h)/2)*100/c.height+"%";
-  bounds.width=w*100/c.width+"%";
-  bounds.height=h*100/c.height+"%";
 }
 function lock(value){
   busy=value;
@@ -733,6 +739,7 @@ function configure(at){
   drag=null;
   backgrounds.clear();
   field=rawField=null;chain=[];selection=[];
+  cx=cy=.5;setMode("1");
   setLimits();
   at=Math.min(at,orbit().last);
   engine.configure(+rows.value);
@@ -790,7 +797,7 @@ async function save(gif){
     if(!valid(id))return;
     if(!gif){
       const c=document.createElement("canvas");
-      paintCanvas(c,i,w,true);
+      paintPng(c,i,w);
       const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));
       if(valid(id))offer(blob,name+"-"+at+".png");
       return;

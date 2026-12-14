@@ -32,7 +32,7 @@ a:hover{color:white}
 [data-pic="0"]{height:100%;aspect-ratio:auto;touch-action:pan-y}
 #pictures.detail [data-pic="0"]{cursor:grab;touch-action:none}
 #pictures.detail [data-pic="0"]:active{cursor:grabbing}
-#pictures:not(.smooth) canvas,#pictures.detail [data-pic="0"] canvas{image-rendering:pixelated}
+#pictures canvas,#map canvas{image-rendering:pixelated}
 #sampling{display:grid;gap:4px;text-align:center;color:var(--ice);font:12px/1.4 monospace}
 #phasePick>div{display:flex;justify-content:center;gap:2px}
 #phasePick button{position:relative;width:34px;height:34px;padding:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);box-shadow:none}
@@ -43,7 +43,8 @@ a:hover{color:white}
 #average,#enterPhase{font-size:12px;height:26px}
 .navigator{display:grid;grid-template-columns:43% 1fr;align-items:center;gap:10px}
 #map{position:relative;aspect-ratio:.722;touch-action:none;cursor:crosshair;overflow:hidden;background:#152631}
-#map canvas{position:absolute;width:100%;height:100%;pointer-events:none}
+#map canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#mapGrid{position:absolute;overflow:hidden}
 #map i{position:absolute;inset:0;box-shadow:inset 0 0 0 1px #fff,inset 0 0 0 2px #052729,0 0 0 180px #07152099;cursor:move}
 #map::after,#map::before,#map i::after,#map i::before{content:"";position:absolute;pointer-events:none;color:#90eeff;filter:drop-shadow(0 0 1px #000);z-index:1}
 #map::before,#map i::before{left:50%;top:0;bottom:0;border-left:1px dashed;transform:translateX(-.5px)}
