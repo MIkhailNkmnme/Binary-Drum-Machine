@@ -256,7 +256,18 @@ function registerHide(isHidden,hide){
   openCode.onclick=openWatermarkDialog;
   return openWatermarkDialog;
 }
-const settings=XorMark.mount($("marks"),()=>{showSample();if(field)paint()},true,registerHide);
+// Remember only the display choice in this tab. The code stays in the dialog.
+const hiddenKey="xor.phone.player.hideSigns";
+let restoreHidden=false;
+try{restoreHidden=sessionStorage.getItem(hiddenKey)==="1"}catch{}
+const settings=XorMark.mount($("marks"),()=>{
+  try{
+    if(settings.font===4)sessionStorage.setItem(hiddenKey,"1");
+    else sessionStorage.removeItem(hiddenKey);
+  }catch{}
+  showSample();
+  if(field)paint();
+},true,registerHide,restoreHidden);
 let presetIndex=0;
 let rawField,chain=[],autoSave=params.get("save")==="1";
 function phaseGrid(source,path){
@@ -1068,7 +1079,6 @@ function lock(value){
 function stop(){
   clearTimeout(timer);
   playing=false;
-  $("stage").classList.remove("running");
   $("play").setAttribute("aria-pressed","false");
   $("play").title="Пуск";
   $("play").ariaLabel="Пуск";
@@ -1154,7 +1164,6 @@ function play(){
   if(!field||busy)return;
   if(playing){stop();launch(reached);return}
   playing=true;
-  $("stage").classList.add("running");
   $("play").setAttribute("aria-pressed","true");
   $("play").title=$("play").ariaLabel="Пауза";
   tick();
@@ -1260,19 +1269,33 @@ function bindStage(){
     highlightSign(-1);
     showView(true);
   },true);
-  stage.addEventListener("pointerenter",e=>{
-    if(e.pointerType==="mouse")stage.classList.add("pointed");
-  });
-  stage.addEventListener("pointerleave",e=>{
-    if(e.pointerType==="mouse"){stage.classList.remove("pointed");hover(-1)}
-  });
-  stage.addEventListener("pointerdown",e=>{
-    if(e.pointerType==="mouse"){stage.classList.add("pointed");return}
+  stage.addEventListener("pointerleave",()=>hover(-1));
+  const transport=$("transport");
+  function pointAtControls(e){
+    if(e.pointerType!=="mouse")return;
     clearTimeout(hideTimer);
-    stage.classList.remove("pointed");
-    stage.classList.add("touch");
-    hideTimer=setTimeout(()=>stage.classList.remove("touch"),2500);
+    transport.classList.remove("touch");
+    transport.classList.add("pointed");
+  }
+  transport.addEventListener("pointerenter",pointAtControls);
+  transport.addEventListener("pointermove",pointAtControls);
+  transport.addEventListener("pointerleave",e=>{
+    if(e.pointerType==="mouse")transport.classList.remove("pointed");
   });
+  // The first touch on the hidden strip only reveals it. Keep it open during a drag.
+  document.addEventListener("pointerdown",e=>{
+    if(e.pointerType==="mouse")return;
+    clearTimeout(hideTimer);
+    transport.classList.remove("pointed");
+    transport.classList.toggle("touch",transport.contains(e.target));
+  },true);
+  function dismissAfterTouch(e){
+    if(e.pointerType==="mouse"||!transport.classList.contains("touch"))return;
+    clearTimeout(hideTimer);
+    hideTimer=setTimeout(()=>transport.classList.remove("touch"),2500);
+  }
+  document.addEventListener("pointerup",dismissAfterTouch,true);
+  document.addEventListener("pointercancel",dismissAfterTouch,true);
   for(const [edge,action] of [["leftStep","back"],["rightStep","next"]]){
     const strip=$(edge);
     strip.onclick=()=>{

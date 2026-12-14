@@ -150,7 +150,7 @@ function draw(ctx,bright,options=defaults,preview=false,Path=root.Path2D){
   }
   ctx.restore();
 }
-function mount(host,change,outlined=false,registerHide=null){
+function mount(host,change,outlined=false,registerHide=null,restoreHidden=false){
   const params=new URLSearchParams(location.search);
   const initial={...defaults};
   if(outlined)initial.outlined=true;
@@ -158,7 +158,10 @@ function mount(host,change,outlined=false,registerHide=null){
     const n=Number(params.get(key));
     if(params.has(key)&&Number.isInteger(n)&&(key==="font"?fonts:weights)[n])initial[key]=n;
   }
-  if(registerHide&&initial.font===4)initial.font=defaults.font;
+  if(registerHide){
+    if(restoreHidden)initial.font=4;
+    else if(initial.font===4)initial.font=defaults.font;
+  }
   const ink=params.get("color");
   if(/^#[0-9a-f]{6}$/i.test(ink))initial.color=ink;
   const state=initial;
