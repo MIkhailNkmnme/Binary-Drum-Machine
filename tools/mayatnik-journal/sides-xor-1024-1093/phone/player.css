@@ -19,7 +19,15 @@ a:hover{color:white}
 [data-pic="0"]{height:100%;aspect-ratio:auto;touch-action:pan-y}
 #pictures.detail [data-pic="0"]{cursor:grab;touch-action:none}
 #pictures.detail [data-pic="0"]:active{cursor:grabbing}
-#pictures.detail [data-pic="0"] canvas{image-rendering:pixelated}
+#pictures:not(.smooth) canvas,#pictures.detail [data-pic="0"] canvas{image-rendering:pixelated}
+#sampling{display:grid;gap:4px;text-align:center;color:var(--ice);font:12px/1.4 monospace}
+#phasePick>div{display:flex;justify-content:center;gap:2px}
+#phasePick button{position:relative;width:34px;height:34px;padding:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);box-shadow:none}
+#phasePick button:before,#phasePick button[aria-pressed=true]:after{content:"";position:absolute;inset:5.5px;border:1px solid;transform:rotate(45deg)}
+#phasePick button[aria-pressed=true]:after{inset:8px}
+#phasePick button:focus-visible{background:#375868}
+#sampleLabel{overflow-wrap:anywhere}
+#average,#enterPhase{font-size:12px;height:26px}
 .navigator{display:grid;grid-template-columns:43% 1fr;align-items:center;gap:10px}
 #map{position:relative;aspect-ratio:.722;touch-action:none;cursor:crosshair;overflow:hidden;background:#152631}
 #map canvas{position:absolute;width:100%;height:100%;pointer-events:none}

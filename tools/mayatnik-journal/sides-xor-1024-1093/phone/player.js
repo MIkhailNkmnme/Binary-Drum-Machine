@@ -64,10 +64,10 @@ const quality=choices("quality",[135,270,540,1080,2160],1080,String,n=>n+" × "+
 const settings=XorMark.mount($("marks"),()=>{showSample();if(field)paint()});
 let presetIndex=0;
 let rawField,chain=[],autoSave=new URLSearchParams(location.search).get("save")==="1";
-function phaseField(source){
-  if(!chain.length)return source;
+function phaseField(source,path=chain){
+  if(!path.length)return source;
   let dx=0,dy=0,step=1;
-  for(const n of chain){
+  for(const n of path){
     dx+=((n-1)%2)*step;dy+=((n-1)>>1)*step;step*=2;
   }
   const width=Math.ceil((source.width-dx)/step),height=Math.ceil((source.height-dy)/step);
@@ -80,8 +80,13 @@ function phaseField(source){
 }
 function canSplit(){return field&&field.width>=2&&field.height>=2}
 function level(n){
-  if(!field||busy||n>0&&!canSplit())return;
-  if(n===0)chain=[];else if(n===-1)chain.pop();else chain.push(n);
+  if(!field||busy||((Array.isArray(n)||n>0)&&!canSplit()))return;
+  if(n===0){selection=[...chain,...selection];chain=[]}
+  else if(n===-1){if(chain.length)selection.unshift(chain.pop())}
+  else{
+    const path=Array.isArray(n)?n:[n];
+    chain.push(...path);selection=selection.slice(path.length);
+  }
   field=phaseField(rawField);
   cx=cy=.5;drag=null;mode="fit";
   pictures.classList.remove("paper","detail");
@@ -90,7 +95,7 @@ function level(n){
 }
 function phaseInfo(){
   const depth=chain.length;
-  $("path").textContent=["Поле",...chain].join(" → ")+" · 1/"+2**depth;
+  $("path").textContent=depth?"Фаза "+chain.join(" → ")+" · 1/"+2**depth:"Поле";
   $("up").disabled=$("root").disabled=!depth;
   target.limit(canSplit()?4:0);
   pictures.classList.toggle("terminal",!canSplit());
@@ -116,7 +121,6 @@ const count=()=>1+Math.floor((+to.value-from.value)/step);
 const pinned=()=> $("loop").getAttribute("aria-pressed")==="true";
 const valid=id=>id===version;
 const paperWidth=()=>1080*rows.value/1024/2**chain.length;
-const sheetScale=()=>Math.max(1,135/paperWidth());
 function updateTracks(){
   const labels=["XOR　"+frame.value+" \\ "+rows.value,"От　"+from.value,"До　"+to.value];
   [frame,from,to].forEach((el,i)=>{
@@ -274,28 +278,28 @@ function background(w,gif){
 }
 // Sample parity on the unscaled composition. Downsampling must not turn the
 // whole picture into a single phase. At native resolution every cell is copied.
-function pixelsFor(picture,w,bg,gif=false){
+function pixelsFor(picture,w,bg,gif=false,sourceField=field,native=paperWidth()){
   const stride=picture?2:1, dx=picture?(picture-1)%2:0, dy=picture?(picture-1)>>1:0;
-  const sw=Math.ceil((field.width-dx)/stride), sh=Math.ceil((field.height-dy)/stride);
-  const ratio=paperWidth()/stride/w;
+  const sw=Math.ceil((sourceField.width-dx)/stride), sh=Math.ceil((sourceField.height-dy)/stride);
+  const ratio=native/stride/w;
   const width=Math.ceil(sw/ratio),height=Math.ceil(sh/ratio);
   const left=Math.floor((w-width)/2), top=Math.floor((w*20/9-height)/2);
-  const out=bg.slice(), pitch=field.width*stride;
+  const out=bg.slice(), pitch=sourceField.width*stride;
   const sample=Math.max(1,ratio);
   for(let y=0;y<height;y++){
-    const line=(top+y)*w+left, base=(Math.floor(y*ratio)*stride+dy)*field.width+dx;
+    const line=(top+y)*w+left, base=(Math.floor(y*ratio)*stride+dy)*sourceField.width+dx;
     for(let x=0;x<width;x++){
       const k=line+x, origin=base+Math.floor(x*ratio)*stride;
       if(sample===1||gif){
         const s=gif&&sample>1?Math.floor(sample/2)-(y&1):0;
         const t=gif&&sample>1?Math.floor(sample/2)-(x&1):0;
-        const c=field.pixels[origin+(x*ratio+s<sw?s*stride:0)+(y*ratio+t<sh?t*pitch:0)];
+        const c=sourceField.pixels[origin+(x*ratio+s<sw?s*stride:0)+(y*ratio+t<sh?t*pitch:0)];
         if(c>>>24)out[k]=palette.get(c)??c;
         continue;
       }
       let r=0,g=0,b=0,n=0;
       for(let j=0;j<sample&&y*ratio+j<sh;j++)for(let i=0;i<sample&&x*ratio+i<sw;i++){
-        const a=field.pixels[origin+j*pitch+i*stride];
+        const a=sourceField.pixels[origin+j*pitch+i*stride];
         const c=a>>>24?(palette.get(a)??a):out[k];
         r+=c&255;g+=(c>>>8)&255;b+=(c>>>16)&255;n++;
       }
@@ -319,12 +323,12 @@ function pixelsFor(picture,w,bg,gif=false){
   }
   return new Uint8ClampedArray(out.buffer);
 }
-function paintCanvas(canvas,picture,w,save=false){
+function paintCanvas(canvas,picture,w,save=false,src=field,native=paperWidth()){
   const h=w*20/9;
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   const ctx=canvas.getContext("2d",{alpha:false});
   if(!ctx)throw Error("Браузеру не хватает памяти. Снизьте качество.");
-  ctx.putImageData(new ImageData(pixelsFor(picture,w,background(w,false)),w,h),0,0);
+  ctx.putImageData(new ImageData(pixelsFor(picture,w,background(w,false),false,src,native),w,h),0,0);
   if(save||picture)stamp(ctx);
 }
 const signs=document.createElement("canvas");
@@ -334,27 +338,89 @@ const mapCanvas=map.querySelector("canvas");
 const views=[...document.querySelectorAll("[data-view]")];
 let mode="fit", cx=.5, cy=.5, area, drag;
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+// Display reduction chooses a single residue class per axis before drawing.
+let average=false, previewPath=[], selection=[], panelKey="", sheetKey="", crop;
+function fitDepth(width,height,w,h){
+  if(average)return 0;
+  return Math.max(0,Math.ceil(Math.log2(Math.max(width/w,height/h))));
+}
+function sampleControls(depth){
+  const count=Math.max(1,depth);
+  previewPath=Array.from({length:depth},(_,i)=>selection[i]||1);
+  const key=[average,mode,depth,previewPath.join(""),canSplit()].join(":");
+  if(key===panelKey)return;
+  panelKey=key;
+  const holder=$("phasePick");
+  holder.replaceChildren();
+  $("sampleLabel").textContent=depth?"Фаза "+previewPath.join(" → ")+" · 1/"+2**depth:
+    average&&!Number(mode)?"Сглаживание":"Все клетки";
+  $("enterPhase").hidden=!depth;
+  if(!canSplit())return;
+  for(let j=0;j<count;j++){
+    const group=document.createElement("div");
+    group.setAttribute("role","group");
+    group.setAttribute("aria-label",depth?"Уровень "+(j+1):"Перейти в фазу");
+    for(let n=1;n<=4;n++){
+      const b=document.createElement("button");
+      b.textContent=n;
+      b.title=(depth?"Уровень "+(j+1)+" · фаза ":"Открыть фазу ")+n;
+      b.setAttribute("aria-label",b.title);
+      b.setAttribute("aria-pressed",String(previewPath[j]===n));
+      b.onclick=()=>{
+        if(!depth){level(n);return}
+        selection[j]=n;
+        paint();
+        holder.children[j].children[n-1].focus({preventScroll:true});
+      };
+      group.append(b);
+    }
+    holder.append(group);
+  }
+}
+function bindSampling(){
+  $("average").onclick=()=>{
+    average=!average;
+    $("average").setAttribute("aria-pressed",String(average));
+    pictures.classList.toggle("smooth",average);
+    if(field)paint();
+  };
+  $("enterPhase").onclick=()=>{if(previewPath.length)level(previewPath)};
+}
 function showView(){
   if(!field)return;
   const W=field.width,H=field.height;
   const paper=mode==="paper", zoom=Number(mode)||0;
-  const unit=sheetScale(),left=Math.floor((sheet.width-W*unit)/2),top=Math.floor((sheet.height-H*unit)/2);
   const rect=screen.getBoundingClientRect();
   const w=Math.max(1,Math.round(rect.width*devicePixelRatio));
   const h=Math.max(1,Math.round(rect.height*devicePixelRatio));
   if(screen.width!==w||screen.height!==h){screen.width=w;screen.height=h}
   const ctx=screen.getContext("2d",{alpha:false});
-  ctx.imageSmoothingEnabled=!zoom&&(paper||w<W);
-  if(!zoom)ctx.imageSmoothingQuality="high";
+  const native=paperWidth();
+  const depth=zoom?0:fitDepth(paper?native:W,paper?native*20/9:H,w,h);
+  sampleControls(depth);
+  const pathKey=previewPath.join("")||"full";
+  if(sheetKey!==pathKey){
+    const src=phaseField(field,previewPath);
+    const width=native/2**depth, unit=Math.max(1,135/width);
+    paintCanvas(sheet,0,width*unit,false,src,width);
+    const sw=src.width*unit,sh=src.height*unit;
+    const mini=mapCanvas.getContext("2d");
+    mini.imageSmoothingEnabled=average;
+    crop=[Math.floor((sheet.width-sw)/2),Math.floor((sheet.height-sh)/2),sw,sh];
+    mini.drawImage(sheet,...crop,0,0,mapCanvas.width,mapCanvas.height);
+    sheetKey=pathKey;
+  }
+  ctx.imageSmoothingEnabled=!zoom&&average;
+  if(ctx.imageSmoothingEnabled)ctx.imageSmoothingQuality="high";
   if(paper)ctx.drawImage(sheet,0,0,w,h);
-  else if(!zoom)ctx.drawImage(sheet,left,top,W*unit,H*unit,0,0,w,h);
+  else if(!zoom)ctx.drawImage(sheet,...crop,0,0,w,h);
   else{
     cx=clamp(cx,Math.min(.5,w/(2*W*zoom)),Math.max(.5,1-w/(2*W*zoom)));
     cy=clamp(cy,Math.min(.5,h/(2*H*zoom)),Math.max(.5,1-h/(2*H*zoom)));
     // Integer output coordinates keep cell edges sharp even when the viewport is odd.
     ctx.fillStyle="#101b23";
     ctx.fillRect(0,0,w,h);
-    ctx.drawImage(sheet,left,top,W*unit,H*unit,Math.round(w/2-cx*W*zoom),Math.round(h/2-cy*H*zoom),W*zoom,H*zoom);
+    ctx.drawImage(sheet,...crop,Math.round(w/2-cx*W*zoom),Math.round(h/2-cy*H*zoom),W*zoom,H*zoom);
   }
   // The on-screen signature stays above the player even while the image is panned.
   const free=Math.max(1,h-Math.ceil(($("transport").offsetHeight+10)*devicePixelRatio));
@@ -370,7 +436,7 @@ function showView(){
   map.classList.toggle("snap-x",aligned(cx,nx));
   map.classList.toggle("snap-y",aligned(cy,ny));
   Object.assign(box.style,{left:x*100+"%",top:y*100+"%",width:nx*100+"%",height:ny*100+"%"});
-  const label=zoom?zoom+":1":Math.round(100*h/(paper?sheet.height:H))+"%";
+  const label=zoom?zoom+":1":Math.round(100*h/(paper?native*20/9:H))+"%";
   $("viewLabel").textContent=label+"\n"+(1+Math.round(y*H))+"–"+Math.round((y+ny)*H);
   $("less").disabled=!zoom;
   $("more").disabled=zoom>=8;
@@ -437,19 +503,26 @@ function bindNavigation(){
     e.preventDefault();
     detail();cx+=delta[0]*area.nx/5;cy+=delta[1]*area.ny/5;showView();
   };
-  window.addEventListener("resize",showView);
+  window.addEventListener("resize",()=>{if(field&&!busy)paint()});
   if(window.ResizeObserver)new ResizeObserver(showView).observe(pics[0]);
 }
 function paint(){
   phaseInfo();
-  const unit=sheetScale(),w=paperWidth()*unit,W=field.width*unit,H=field.height*unit;
-  pictures.style.setProperty("--aspect",String(W/H));
-  paintCanvas(sheet,0,w);
-  const ctx=mapCanvas.getContext("2d");
-  ctx.imageSmoothingQuality="high";
-  ctx.drawImage(sheet,Math.floor((w-W)/2),Math.floor((sheet.height-H)/2),W,H,0,0,mapCanvas.width,mapCanvas.height);
+  pictures.style.setProperty("--aspect",String(field.width/field.height));
+  sheetKey="";
   showView();
-  if(canSplit())for(let i=1;i<pics.length;i++)paintCanvas(pics[i].firstElementChild,i,Math.max(135,Math.min(540,w/2)));
+  if(canSplit())for(let i=1;i<pics.length;i++){
+    const c=pics[i].firstElementChild;
+    const width=paperWidth()/2;
+    if(average){
+      paintCanvas(c,i,Math.max(135,Math.min(540,width)));
+    }else{
+      const depth=fitDepth(width,width*20/9,Math.max(1,c.clientWidth*devicePixelRatio),Math.max(1,c.clientHeight*devicePixelRatio));
+      const src=phaseField(field,[i,...Array.from({length:depth},(_,j)=>selection[j+1]||1)]);
+      const native=width/2**depth;
+      paintCanvas(c,0,Math.max(135,native),true,src,native);
+    }
+  }
   updateThumbnails();
 }
 function lock(value){
@@ -509,7 +582,7 @@ function configure(at){
   ++version;
   drag=null;
   backgrounds.clear();
-  field=rawField=null;chain=[];
+  field=rawField=null;chain=[];selection=[];
   setLimits();
   at=Math.min(at,orbit().last);
   engine.configure(+rows.value);
@@ -631,6 +704,7 @@ function bindStage(){
 }
 function bind(){
   bindStage();
+  bindSampling();
   bindNavigation();
   pics.forEach((p,i)=>p.onclick=()=>i&&target.value===i?level(i):selectPic(i));
   $("up").onclick=()=>level(-1);
