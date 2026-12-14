@@ -250,7 +250,11 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 #play svg{stroke:none;fill:currentColor}
 #play .pauseIcon{fill:#181818}
 #play[aria-pressed=false] .pauseIcon{display:none}
-#playReadout{z-index:1}
+#transport #playBack{
+  position:absolute;z-index:2;left:0;top:0;width:27.857143%;height:100%;padding:0;pointer-events:auto;
+  clip-path:polygon(0 50%,100% 22.142857%,100% 77.857143%);background:#383838
+}
+#playReadout{z-index:3}
 #stepNumber{font:24px var(--player-font);stroke:none;fill:#f3f3f3}
 #transport #ready{height:20px;margin:-2px 0 7px}
 @keyframes seekBlink{

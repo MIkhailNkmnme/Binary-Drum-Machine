@@ -371,6 +371,7 @@ const galleryFrame=i=>i>=album.length?1489:i===26?1093:1+2*Math.round(i*2047/99)
 const initial=Number(params.get("preset"))-1;
 const start=recipes[initial]?initial:36;
 let engine,field,current=0,busy=false,playing=false,version=0,timer,exporter;
+let playDirection=1;
 let palette,recipe;
 const backgrounds=new Map();
 let reached=0,readyFrames=[0];
@@ -1179,6 +1180,8 @@ function stop(){
   playing=false;
   $("play").setAttribute("aria-pressed","false");
   $("play").ariaLabel="Пуск";
+  $("playBack").setAttribute("aria-pressed","false");
+  $("playBack").ariaLabel="Воспроизвести назад";
 }
 let nextPreviewAt=0;
 function displayReached(preview=false){
@@ -1215,7 +1218,7 @@ function launch(at){
   const id=++version;
   frame.value=at;
   updateTracks();
-  $("play").disabled=$("back").disabled=$("next").disabled=!field;
+  $("playBack").disabled=$("play").disabled=$("back").disabled=$("next").disabled=!field;
   $("gif").disabled=$("png").disabled=true;
   timer=setTimeout(async()=>{
     const started=performance.now();
@@ -1224,7 +1227,7 @@ function launch(at){
       displayReached();
       syncReady(true);
       status("");
-      $("play").disabled=$("back").disabled=$("next").disabled=false;
+      $("playBack").disabled=$("play").disabled=$("back").disabled=$("next").disabled=false;
       $("gif").disabled=$("png").disabled=false;
       if(autoSave){autoSave=false;save(false);return}
       if(openFilm){openFilm=false;toggleFilm();return}
@@ -1233,6 +1236,14 @@ function launch(at){
   },0);
 }
 function tick(){
+  if(playDirection<0){
+    if(pinned()){
+      const min=+from.value,max=+to.value;
+      launch(current>max||current-step<min?max:current-step);
+    }else if(current>0)launch(Math.max(0,current-step));
+    else stop();
+    return;
+  }
   if(!pinned()){launch(following(current));return}
   const min=+from.value,max=+to.value;
   launch(current<min||current+step>max?min:current+step);
@@ -1260,12 +1271,16 @@ function rangeStart(at){
   from.value=at;
   to.value=Math.min(orbit().last,at+31*step);
 }
-function play(){
+function play(direction=playDirection){
   if(!field||busy)return;
-  if(playing){stop();launch(reached);return}
+  if(playing&&direction===playDirection){stop();launch(reached);return}
+  clearTimeout(timer);
+  playDirection=direction;
   playing=true;
   $("play").setAttribute("aria-pressed","true");
-  $("play").ariaLabel="Пауза";
+  $("play").ariaLabel=direction>0?"Пауза":"Воспроизвести вперёд";
+  $("playBack").setAttribute("aria-pressed",String(direction<0));
+  $("playBack").ariaLabel=direction<0?"Пауза обратного воспроизведения":"Воспроизвести назад";
   tick();
 }
 
@@ -1831,7 +1846,8 @@ function bind(){
     input.onkeydown=e=>{if(e.key==="Enter")input.blur()};
   }
   frame.oninput=()=>{stop();launch(+frame.value)};
-  $("play").onclick=play;
+  $("play").onclick=()=>play(1);
+  $("playBack").onclick=()=>play(-1);
   $("loop").onclick=()=>{
     const active=!pinned();
     $("loop").setAttribute("aria-pressed",String(active));
@@ -1884,7 +1900,7 @@ function bind(){
     }
     if(film&&e.key==="Escape"){e.preventDefault();toggleFilm();return}
     if(e.key===" "&&e.target.closest("#filmToggle,#filmConsole button,.pastFrame"))return;
-    if(e.target.closest(".stepAdjust")&&e.key===" ")return;
+    if(e.target.closest(".stepAdjust,.scaleAdjust,#playBack,#play")&&e.key===" ")return;
     if(e.code==="Space"||e.key===" "){
       e.preventDefault();
       if(!e.repeat)play();
