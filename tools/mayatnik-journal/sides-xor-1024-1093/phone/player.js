@@ -65,8 +65,8 @@ let film=null,filmDensity=0,paintRevision=0;
 let preferredDepth=2,visibleDepth=0,lastAvailable=-1;
 const depthKey="xor.phone.sideDepth";
 try{
-  const saved=Number(localStorage.getItem(depthKey));
-  if([1,2,3].includes(saved))preferredDepth=saved;
+  const saved=localStorage.getItem(depthKey);
+  if(saved!==null&&[0,1,2,3].includes(Number(saved)))preferredDepth=Number(saved);
 }catch{}
 function addCorners(parent,path){
   sidePaths.set(parent,path);
@@ -106,9 +106,10 @@ function availableDepth(){
   return Math.min(3,Math.floor(Math.log2(Math.min(field.width,field.height))));
 }
 levelButton.onclick=()=>{
-  if(!field||busy||availableDepth()<2)return;
-  preferredDepth=visibleDepth%availableDepth()+1;
+  if(!field||busy||film||availableDepth()<1)return;
+  preferredDepth=(visibleDepth+1)%(availableDepth()+1);
   try{localStorage.setItem(depthKey,String(preferredDepth))}catch{}
+  if(!preferredDepth){sideFocus=null;selectPic(0)}
   paint();
 };
 const controls=Array.from(document.querySelectorAll("fieldset"));
@@ -350,19 +351,20 @@ function phaseInfo(){
   const depth=chain.length;
   $("path").textContent=depth?"Фаза "+chain.join(" → ")+" · 1/"+2**depth:"Поле";
   $("up").disabled=$("root").disabled=!depth;
-  target.limit(canSplit()?4:0);
   pictures.classList.toggle("terminal",!canSplit());
   const available=film?0:availableDepth(),shown=Math.min(preferredDepth,available);
+  target.limit(shown?4:0);
   if(shown!==visibleDepth||available!==lastAvailable){
     lastAvailable=available;
     visibleDepth=shown;
     pictures.dataset.layers=shown;
-    levelButton.disabled=available<2;
-    levelButton.textContent=shown?4**shown:"–";
-    levelButton.ariaLabel=available<2?"Для следующего уровня недостаточно клеток":
-      "Фазы на последнем уровне — "+4**shown+". Показать "+4**(shown%available+1);
+    levelButton.disabled=available<1;
+    levelButton.textContent=String(4**shown);
+    levelButton.ariaLabel=available<1?"Только основное поле. Для фаз недостаточно клеток":
+      (shown?"Фазы на последнем уровне — "+4**shown:"Только основное поле, без фаз")+
+      ". Показать "+4**((shown+1)%(available+1));
   }
-  for(let i=1;i<=4;i++)pics[i].disabled=phaseLinks[i-1].disabled=busy||!canSplit();
+  for(let i=1;i<=4;i++)pics[i].disabled=phaseLinks[i-1].disabled=busy||!shown||!canSplit();
 }
 const num=i=>String(i+1).padStart(3,"0");
 const galleryFrame=i=>i>=album.length?1489:i===26?1093:1+2*Math.round(i*2047/99);
@@ -502,7 +504,7 @@ function stamp(ctx,preview=false){
   const main=ctx.canvas===mainSigns;
   if(main&&settings.font===4)highlightSign(-1);
   if(main)$("stage").classList.toggle("sign-center",signPosition==="center"&&settings.font!==4);
-  const style=main?{...settings,position:signPosition,hotLine,shade:true,diamond:pics[0].classList.contains("phaseDiamond")}:settings;
+  const style=main?{...settings,position:signPosition,hotLine:-1,shade:true,diamond:pics[0].classList.contains("phaseDiamond")}:settings;
   XorMark.draw(ctx,recipe.bright,style,preview);
 }
 function showSample(){
