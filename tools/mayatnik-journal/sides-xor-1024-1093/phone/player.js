@@ -26,6 +26,38 @@ function choices(id,values,initial,label,title,onchange){
 }
 const rows=choices("rows",[256,512,1024,2048],1024,String,n=>n+" строк",()=>configure(+frame.value));
 const fps=choices("fps",[1,2,5,10,20],5,String,n=>"Кадров в секунду — "+n,updateTracks);
+let step=2;
+const stride=choices("stride",[1,2,3,4,8],step,String,n=>"Шаг "+n,setStep);
+const orbit=()=>XorPeriod[rows.value];
+const fmt=n=>n.toLocaleString("ru");
+function setStep(value){
+  step=Math.min(orbit().period,Math.max(1,Math.round(Number(value)||1)));
+  stride.value=step;
+  $("delta").value=step;
+  for(const [id,sign,title] of [["back","−","Назад"],["next","+","Вперёд"]]){
+    const b=$(id);
+    b.textContent=sign+step;
+    b.style.fontSize=(step>9999?7:step>99?10:step>9?12:15)+"px";
+    b.title=b.ariaLabel=title+" · "+step;
+    $(id==="back"?"leftStep":"rightStep").setAttribute("aria-label",b.title);
+  }
+  updateTracks();
+}
+function setLimits(){
+  const {start,last,period}=orbit();
+  for(const el of [frame,from,to,$("at"),$("begin"),$("end")]){
+    el.max=last;
+    if(+el.value>last)el.value=last;
+  }
+  $("delta").max=period;
+  $("orbit").textContent="Цикл "+fmt(start)+" – "+fmt(last)+"\nПериод "+fmt(period);
+  setStep(step);
+}
+function following(at){
+  const {start,period,last}=orbit();
+  const n=at+step;
+  return n>last?start+(n-start)%period:n;
+}
 const targetName=n=>n?"Фаза "+n:"Поле";
 const target=choices("target",[1,0,2,3,4],0,n=>n||"◇",targetName,selectPic);
 const quality=choices("quality",[135,270,540,1080,2160],1080,String,n=>n+" × "+n*20/9,showResolution);
@@ -71,11 +103,16 @@ const start=recipes[initial]?initial:36;
 let engine,field,current=0,busy=false,playing=false,version=0,timer,exporter;
 let palette,recipe;
 const backgrounds=new Map();
-const status=text=>$("progress").textContent=text;
+let reached=0;
+function status(text,canStop=false){
+  $("progress").hidden=!text;
+  $("notice").textContent=text;
+  $("seekActions").hidden=!canStop;
+}
 const wait=()=>new Promise(resolve=>setTimeout(resolve,0));
 const message=e=>status(e.message||"Ошибка расчёта. Уменьшите высоту или качество.");
 const sizeLabel=w=>w+" × "+w*20/9;
-const count=()=>1+(+to.value-from.value)/2;
+const count=()=>1+Math.floor((+to.value-from.value)/step);
 const pinned=()=> $("loop").getAttribute("aria-pressed")==="true";
 const valid=id=>id===version;
 const paperWidth=()=>1080*rows.value/1024/2**chain.length;
@@ -85,13 +122,16 @@ function updateTracks(){
   [frame,from,to].forEach((el,i)=>{
     const out=el.nextElementSibling;
     out.value=labels[i];
-    const percent=(el.value-1)/4094;
+    const percent=el.value/el.max;
+    const exact=$(["at","begin","end"][i]);
+    if(document.activeElement!==exact)exact.value=el.value;
     out.style.justifySelf="start";
     out.style.position="relative";
     out.style.left=percent*100+"%";
     out.style.transform="translateX(-"+percent*100+"%)";
   });
-  $("length").textContent=count()+" кадр.　·　"+(count()/fps.value).toLocaleString("ru")+" с";
+  const last=+from.value+(count()-1)*step;
+  $("length").textContent=fmt(count())+" кадр. · "+fmt(count()/fps.value)+" с · до "+fmt(last);
   const d=Math.round(394*rows.value/1024), n=rows.value-1;
   $("geometry").textContent="Сейчас Δ = "+d+", сборка "+n+" × "+(n+d)+" клеток.";
 }
@@ -285,8 +325,9 @@ function paintCanvas(canvas,picture,w,save=false){
   const ctx=canvas.getContext("2d",{alpha:false});
   if(!ctx)throw Error("Браузеру не хватает памяти. Снизьте качество.");
   ctx.putImageData(new ImageData(pixelsFor(picture,w,background(w,false)),w,h),0,0);
-  if(save||picture||canvas===sheet)stamp(ctx);
+  if(save||picture)stamp(ctx);
 }
+const signs=document.createElement("canvas");
 const sheet=document.createElement("canvas"), screen=pics[0].firstElementChild;
 const pictures=$("pictures"), map=$("map"), box=map.querySelector("i");
 const mapCanvas=map.querySelector("canvas");
@@ -315,6 +356,13 @@ function showView(){
     ctx.fillRect(0,0,w,h);
     ctx.drawImage(sheet,left,top,W*unit,H*unit,Math.round(w/2-cx*W*zoom),Math.round(h/2-cy*H*zoom),W*zoom,H*zoom);
   }
+  // The on-screen signature stays above the player even while the image is panned.
+  const free=Math.max(1,h-Math.ceil(($("transport").offsetHeight+10)*devicePixelRatio));
+  if(signs.width!==w||signs.height!==free){signs.width=w;signs.height=free}
+  const layer=signs.getContext("2d");
+  layer.clearRect(0,0,w,free);
+  stamp(layer);
+  ctx.drawImage(signs,0,0);
   const nx=zoom?Math.min(1,w/(W*zoom)):1, ny=zoom?Math.min(1,h/(H*zoom)):1;
   const x=zoom?cx-nx/2:0,y=zoom?cy-ny/2:0;
   area={x,y,nx,ny};
@@ -409,6 +457,7 @@ function lock(value){
   preset.inert=value;
   controls.forEach(el=>el.disabled=value);
   pics.forEach(el=>el.disabled=value);
+  $("leftStep").disabled=$("rightStep").disabled=value;
   $("cancel").hidden=!value;
 }
 function stop(){
@@ -421,9 +470,9 @@ function stop(){
 }
 async function seek(at,id,info=""){
   while(valid(id)){
-    const step=engine.advance(at,+from.value);
-    if(step===at)return true;
-    status(info+"Расчёт　"+step+" / "+at);
+    reached=engine.advance(at,+from.value);
+    if(reached===at)return true;
+    status(info+"Расчёт　"+reached+" / "+at,!busy);
     await wait();
   }
   return false;
@@ -451,8 +500,9 @@ function launch(at){
   },0);
 }
 function tick(){
-  const min=pinned()?+from.value:1,max=pinned()?+to.value:4095;
-  launch(current<min||current>=max?min:current+2);
+  if(!pinned()){launch(following(current));return}
+  const min=+from.value,max=+to.value;
+  launch(current<min||current+step>max?min:current+step);
 }
 function configure(at){
   stop();
@@ -460,18 +510,25 @@ function configure(at){
   drag=null;
   backgrounds.clear();
   field=rawField=null;chain=[];
+  setLimits();
+  at=Math.min(at,orbit().last);
   engine.configure(+rows.value);
   selectPic(target.value);
-  status("Расчёт　→ "+at);
+  reached=0;
+  status("Расчёт　→ "+at,true);
   launch(at);
 }
 function rangeStart(at){
   from.value=at;
-  to.value=Math.min(4095,at+62);
+  to.value=Math.min(orbit().last,at+31*step);
 }
 function play(){
-  if(!field)return;
-  if(playing){stop();launch(+frame.value);return}
+  if(!field||busy)return;
+  const pulse=$("pulse");
+  pulse.textContent=playing?"Ⅱ":"▶";
+  pulse.getAnimations().forEach(a=>a.cancel());
+  pulse.animate([{opacity:.88},{opacity:.88,offset:.35},{opacity:0}],650);
+  if(playing){stop();launch(reached);return}
   playing=true;
   $("play").setAttribute("aria-pressed","true");
   $("play").textContent="Ⅱ";
@@ -499,7 +556,7 @@ async function save(gif){
   if(!field||busy)return;
   stop();
   const id=++version, at=current, w=+quality.value,h=w*20/9, i=target.value;
-  const first=+from.value,last=+to.value;
+  const first=+from.value,last=first+(count()-1)*step;
   const name=["XOR",num(presetIndex),"N"+rows.value,chain.length||i?"P"+[...chain,...(i?[i]:[])].join("-"):"field",w].join("-");
   lock(true);
   let sink,notice="";
@@ -517,8 +574,8 @@ async function save(gif){
     exporter=await MayatnikGif.batch([{width:w,height:h}],{stream:true});
     sink=await MayatnikGif.squareSink([w]);
     const bg=background(w,true);
-    for(let n=first;n<=last;n+=2){
-      const info="GIF　"+(1+(n-first)/2)+" / "+count()+"　";
+    for(let n=first;n<=last;n+=step){
+      const info="GIF　"+(1+(n-first)/step)+" / "+count()+"　";
       status(info);
       if(!await seek(n,id,info)||!valid(id))return;
       rawField=engine.render();field=phaseField(rawField);
@@ -529,7 +586,7 @@ async function save(gif){
     await sink.append(await exporter.finish());
     const [blob]=await sink.finish();
     if(valid(id)){
-      offer(blob,name+"-"+first+"-"+last+".gif",sink);
+      offer(blob,name+"-"+first+"-"+last+"-step"+step+".gif",sink);
       sink=null;
     }
   }catch(e){if(valid(id))notice=e.message||"Уменьшите качество или длину отрезка."}
@@ -542,13 +599,63 @@ async function save(gif){
     if(notice)$("error").textContent=notice;
   }
 }
+function bindStage(){
+  for(const [edge,action] of [["leftStep","back"],["rightStep","next"]]){
+    const strip=$(edge);
+    strip.onclick=()=>{
+      if(!field||busy)return;
+      strip.animate([{backgroundColor:"#0008"},{backgroundColor:"transparent"}],240);
+      $(action).click();
+    };
+  }
+  // Double taps may also generate a synthetic dblclick. Respond only once.
+  const center=pics[0];
+  let down,lastTap,lastToggle=-Infinity;
+  center.ondblclick=e=>{
+    e.preventDefault();
+    if(e.timeStamp-lastToggle>600)play();
+  };
+  center.addEventListener("pointerdown",e=>{
+    down=e.isPrimary&&e.pointerType!=="mouse"?e:null;
+  });
+  center.addEventListener("pointercancel",()=>{down=lastTap=null});
+  center.addEventListener("pointerup",e=>{
+    const close=(p,px)=>p&&Math.hypot(p.clientX-e.clientX,p.clientY-e.clientY)<px;
+    if(!close(down,9)||down.pointerId!==e.pointerId||e.timeStamp-down.timeStamp>350){
+      lastTap=null;return;
+    }
+    if(close(lastTap,30)&&e.timeStamp-lastTap.timeStamp<360){
+      lastToggle=e.timeStamp;lastTap=null;play();
+    }else lastTap=e;
+  });
+}
 function bind(){
+  bindStage();
   bindNavigation();
   pics.forEach((p,i)=>p.onclick=()=>i&&target.value===i?level(i):selectPic(i));
   $("up").onclick=()=>level(-1);
   $("root").onclick=()=>level(0);
-  $("back").onclick=()=>{stop();launch(Math.max(1,current-2))};
-  $("next").onclick=()=>{stop();launch(Math.min(4095,current+2))};
+  function interrupt(at){
+    if(busy)return;
+    stop();autoSave=false;
+    $("loop").setAttribute("aria-pressed","false");
+    status("");
+    launch(at);
+  }
+  $("abortSeek").onclick=()=>interrupt(reached);
+  $("zero").onclick=$("seekZero").onclick=()=>interrupt(0);
+  $("back").onclick=()=>{stop();launch(Math.max(0,current-step))};
+  $("next").onclick=()=>{stop();launch(following(current))};
+  $("delta").onchange=()=>setStep($("delta").value);
+  for(const [id,slider] of [["at",frame],["begin",from],["end",to]]){
+    const input=$(id);
+    input.onchange=()=>{
+      slider.value=Math.round(+input.value||0);
+      input.value=slider.value;
+      slider.oninput();
+    };
+    input.onkeydown=e=>{if(e.key==="Enter")input.blur()};
+  }
   frame.oninput=()=>{stop();launch(+frame.value)};
   $("play").onclick=play;
   $("loop").onclick=()=>{
@@ -570,7 +677,7 @@ function bind(){
   $("gif").onclick=()=>{$("error").textContent="";save(true)};
   $("cancel").onclick=()=>{version++;exporter?.cancel();status("Отмена…")};
   document.addEventListener("keydown",e=>{
-    if(!busy&&e.code==="Space"&&!e.repeat&&e.target===document.body){e.preventDefault();play()}
+    if(!busy&&e.code==="Space"&&!e.repeat&&(e.target===document.body||e.target===pics[0])){e.preventDefault();play()}
   });
   for(const el of document.querySelectorAll("button[title]"))el.setAttribute("aria-label",el.title);
   window.addEventListener("pagehide",e=>{if(!e.persisted)release(previousFile)});
@@ -623,15 +730,20 @@ const cards=recipes.map((recipe,i)=>{
   const button=document.createElement("button"), c=document.createElement("canvas");
   c.width=tw;c.height=th;
   button.dataset.index=i;
-  button.title=num(i)+" · "+recipe.name+" · "+(recipe.bright?"светлый":"тёмный")+" · "+recipe.direction;
-  button.setAttribute("aria-label",button.title);
+  button.dataset.number=num(i);
+  button.setAttribute("aria-label",num(i)+" · "+recipe.name+" · "+(recipe.bright?"светлый":"тёмный")+" · "+recipe.direction);
   button.setAttribute("aria-pressed","false");
-  button.append(c,num(i));
+  button.append(c);
   button.onclick=()=>{if(!busy)setPalette(i,false)};
   preset.append(button);
   observer?.observe(button);
   return {button,ctx:c.getContext("2d"),recipe,visible:!observer,colors:[null,...words(recipe.colors)]};
 });
+for(const [n,item] of Object.entries(XorPeriod)){
+  const tr=$("periods").insertRow();
+  for(const v of [+n,item.start,item.last,item.returned,item.period])tr.insertCell().textContent=fmt(v);
+}
+setLimits();
 setPalette(start);
 rangeStart(galleryFrame(start));
 frame.value=from.value;
@@ -647,6 +759,6 @@ host.onload=async()=>{
     mountPaint();bind();lock(false);configure(+frame.value);
   }catch(e){message(e)}
 };
-host.src="../../../../mayatnik/romb-2.html?wallpaper=1093&v=567";
+host.src="../../../../mayatnik/romb-2.html?wallpaper=1093&v=568";
 document.body.append(host);
 })();

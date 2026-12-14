@@ -18011,8 +18011,27 @@
     window.xorWallpaper = fetch("../tools/mayatnik-journal/sides-xor-1024-1093/scene.json").then(async response => {
       if (!response.ok) throw Error("Сцена XOR недоступна.");
       const scene = await response.json();
+      // The original album sampled odd frames, but a unit step must also show even ones.
+      scene.settings.sideFrameMode="all";
       const routes = scene.routes.map(entries => new Map(entries));
-      let raster, points, colors={};
+      let raster, points, colors={}, start, period;
+      // Invert one ordinary XOR pass after coverage stops growing. The parent
+      // row still contains its new bits while we undo the rows bottom to top.
+      function previousWallpaperPass(){
+        const {W,H,val}=field, upper=branches[1].column, lower=branches[0].column;
+        for(let r=H-1;r>0;r--){
+          const center=r<depth?upper:lower, radius=Math.min(r,H-1-r);
+          const shift=r===depth?upper-lower:0;
+          for(let x=center-radius;x<=center+radius;x+=2)
+            val[r*W+x]^=neighboringXor(val,(r-1)*W,x+shift,W);
+        }
+        frame--;
+        const n=2*depth,t=(frame-1)%(2*n);
+        const direction=t<=depth||t>3*depth?-1:1;
+        column=n-1+(t<=depth?-t:t<=3*depth?t-n:2*n-t);
+        branches[1]={column,direction};
+        branches[0]={column:W-1-column,direction:-direction};
+      }
       return {
         presets:colorPresets,
         original:scene.settings,
@@ -18027,6 +18046,8 @@
         },
         configure(rows) {
           if (![256,512,1024,2048].includes(rows)) throw Error("Неизвестный размер поля");
+          start=3*rows/2+1;
+          period=2*rows*rows;
           raster = null;
           restore({...scene.settings,...colors,rows});
           reset({routes, frame:0}, {legacyEdges:false, wallpaper:true});
@@ -18039,12 +18060,32 @@
           raster = {width,height,pixels:new Uint32Array(width*height)};
         },
         advance(target, pin) {
-          const near = findCheckpoint(target, frame <= target ? frame : 0);
-          if (near) restoreCheckpoint(near.at,near.saved);
-          else if (frame > target) { field.val.fill(-1); initializeRun(); }
+          const distance=at=>{
+            if(target<start)return at>target?Infinity:target-at;
+            const d=Math.abs(target-Math.max(start,at));
+            return Math.max(0,start-at)+Math.min(d,period-d);
+          };
+          let best=frame,cost=distance(frame);
+          if(distance(0)<cost){best=0;cost=distance(0)}
+          for(const at of checkpoints.keys()){
+            const d=distance(at);
+            if(d<cost){best=at;cost=d}
+          }
+          if(best!==frame){
+            if(best)restoreCheckpoint(best,checkpoints.get(best));
+            else{field.val.fill(-1);initializeRun()}
+          }
           const end = performance.now()+18;
-          while (frame < target) {
-            advancePass();
+          while (frame !== target) {
+            const diff=target-frame;
+            const reverse=frame>=start&&(diff>period/2||(diff<0&&diff>=-period/2));
+            if(reverse){
+              if(frame===start)frame+=period;
+              previousWallpaperPass();
+            }else{
+              advancePass();
+              if(frame===start+period)frame=start;
+            }
             if (frame === pin || frame % 256 === 1) rememberAdjacentFrame();
             if (performance.now() >= end) break;
           }
@@ -18053,6 +18094,10 @@
         },
         render() {
           const {width:W,height:H} = raster;
+          if (!frame) {
+            raster.pixels.fill(0);
+            return {pixels:raster.pixels,width:W,height:H};
+          }
           const layout = freeSidePlacement(sideAssemblySources(),points,true);
           const bits = composeSideRaster(raster,0,0,1,{origin:0},null,layout,null,true);
           paintSideCompositionColors(raster,{bits,W,H,x:0,y:0,scale:1});

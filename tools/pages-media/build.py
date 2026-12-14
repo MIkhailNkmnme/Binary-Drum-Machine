@@ -85,14 +85,13 @@ def main():
             # indentation in the published copy, preserving every JSON string.
             target.write_bytes(re.sub(rb'(?m)^ +', b'', source.read_bytes()))
         elif name == 'mayatnik/romb.html':
-            # Both published drafts share this inline stylesheet. Keep all
-            # spaces within CSS lines and leave markup and scripts untouched.
+            # Both published drafts share this inline stylesheet.
             html = source.read_text(encoding='utf-8')
             start = html.index('<style>') + len('<style>')
             end = html.index('</style>', start)
             css = re.sub(r'(?m)^ +', '', html[start:end])
             # Preserve the line break and every text node inside the tags.
-            markup = re.sub(r'(?m)^ +(?=</?(?:div|button|label|span|option|input)\b)', '', html[end:])
+            markup = re.sub(r'(?m)^ +(?=</?[a-zA-Z]|(?:aria-[\w-]+|data-[\w-]+|title|id|type|class|value|name|role|style|tabindex|checked|hidden|disabled|min|max|step)=)', '', html[end:])
             target.write_text(html[:start] + css + markup, encoding='utf-8')
         else:
             shutil.copyfile(source, target)
