@@ -558,6 +558,36 @@ function deviceSize(canvas){
   if(canvas.width!==w)canvas.width=w;
   if(canvas.height!==h)canvas.height=h;
 }
+// Read only visible cells of the active phase from the original XOR bit plane.
+function drawCellDigits(rgba,w,h,left,top){
+  const {bits,width:pitch}=rawField;
+  if(!bits)return;
+  const {dx,dy,step,width,height}=phaseGrid(rawField,chain);
+  const {digitRows,darkDigit,lightDigit}=engine;
+  const pixels=new Uint32Array(rgba.buffer);
+  const x0=Math.max(0,Math.floor(-left/8)),x1=Math.min(width,Math.ceil((w-left)/8));
+  const y0=Math.max(0,Math.floor(-top/8)),y1=Math.min(height,Math.ceil((h-top)/8));
+  for(let y=y0;y<y1;y++){
+    const row=(dy+y*step)*pitch+dx,gy=top+y*8+2;
+    for(let x=x0;x<x1;x++){
+      const bit=bits[row+x*step];
+      if(bit<0)continue;
+      const gx=left+x*8+3,glyph=digitRows[bit];
+      const c=pixels[Math.max(0,gy-2)*w+Math.max(0,gx-3)];
+      const brightness=299*(c&255)+587*((c>>>8)&255)+114*((c>>>16)&255);
+      const ink=brightness<128000?lightDigit:darkDigit;
+      for(let j=0;j<5;j++){
+        const py=gy+j;
+        if(py<0||py>=h)continue;
+        for(let i=0;i<3;i++){
+          const px=gx+i;
+          if(px<0||px>=w||!(glyph[j]&(4>>i)))continue;
+          pixels[py*w+px]=ink;
+        }
+      }
+    }
+  }
+}
 // One sample occupies one pixel. Explicit magnification repeats it an integer
 // number of times. The same bounds position the navigation frame and its hit area.
 function drawGrid(canvas,src,step,mask=null,pan=false){
@@ -566,6 +596,7 @@ function drawGrid(canvas,src,step,mask=null,pan=false){
   const left=Math.round(w/2-width*(pan?cx:.5)),top=Math.round(h/2-height*(pan?cy:.5));
   const ctx=canvas.getContext("2d",{alpha:false});
   const rgba=pixelsFor(0,w,background(w,false,h),false,src,w*step,{left,top});
+  if(canvas===screen&&step===1/8)drawCellDigits(rgba,w,h,left,top);
   ctx.putImageData(new ImageData(rgba,w,h),0,0);
   if(canvas!==mapCanvas)stamp(ctx);
   if(mask)Object.assign(mask.style,{
@@ -1288,6 +1319,6 @@ host.onload=async()=>{
     mountPaint();bind();lock(false);configure(+frame.value);
   }catch(e){message(e)}
 };
-host.src="/mayatnik/romb-2.html?wallpaper=1093&v=569";
+host.src="/mayatnik/romb-2.html?wallpaper=1093&v=570";
 document.body.append(host);
 })();

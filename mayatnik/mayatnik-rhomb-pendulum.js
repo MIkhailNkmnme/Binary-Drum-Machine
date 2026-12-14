@@ -18033,6 +18033,7 @@
         branches[0]={column:W-1-column,direction:-direction};
       }
       return {
+        digitRows, darkDigit, lightDigit,
         presets:colorPresets,
         original:scene.settings,
         areas:Array.from(patternArea.options,item=>[item.value,item.textContent]),
@@ -18101,12 +18102,12 @@
           const {width:W,height:H} = raster;
           if (!frame) {
             raster.pixels.fill(0);
-            return {pixels:raster.pixels,width:W,height:H};
+            return {pixels:raster.pixels,bits:null,width:W,height:H};
           }
           const layout = freeSidePlacement(sideAssemblySources(),points,true);
           const bits = composeSideRaster(raster,0,0,1,{origin:0},null,layout,null,true);
           paintSideCompositionColors(raster,{bits,W,H,x:0,y:0,scale:1});
-          return {pixels:raster.pixels,width:W,height:H};
+          return {pixels:raster.pixels,bits,width:W,height:H};
         }
       };
     });
