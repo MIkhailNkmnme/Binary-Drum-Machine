@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Плеер v40 · Зеркалиус</title>
+<title>Плеер v41 · Зеркалиус</title>
 <link rel="stylesheet" href="_js/zerkalius-watermark.css?v=010">
-<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=38">
+<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=41">
 <script defer src="_js/zerkalius-watermark.js?v=012"></script>
 <script defer src="mayatnik/mayatnik-gif.js"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/colors.js"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/mark.js?v=8"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.js"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=40"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=41"></script>
 </head>
 <body>
 <main>
 <section id="studio" aria-label="Плеер обоев">
 <div class="dock left">
-<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v40</span></div><small>СтороныЧерёд · 1/2</small></header>
+<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v41</span></div><small>СтороныЧерёд · 1/2</small></header>
 <button id="guideToggle" aria-expanded="false" aria-controls="guide">Схемы построения ↓</button>
 <fieldset disabled>
 <legend>Воспроизведение</legend>
@@ -125,7 +125,7 @@
 </section>
 <figure id="palettePopup" hidden aria-hidden="true"><canvas width="135" height="300"></canvas><figcaption></figcaption></figure>
 <article id="guide" hidden>
-<a href="#studio">↑ К полю</a>
+<a href="#studio">↑ К полю</a>　<a href="#motion">Ход треугольников и сборка ромбов ↓</a>
 <h2>Из чего складывается кадр</h2>
 <p>Клавиши ← и ↓ делают шаг назад, → и ↑ — вперёд. Пробел переключает пуск и паузу. В полях ввода и на ползунках GIF стрелки меняют значение. Чтобы скрыть подписи, нажмите <a href="#signatures">«Пароль» в конце описания</a> или клавишу P в любой раскладке. На основном поле надпись под курсором подсвечивается золотым. Нажмите на любую надпись, чтобы сменить положение обеих по кругу. Сначала обе внизу, затем обе вверху, раздельно по краям и вместе в центре. Плеер запоминает выбор на устройстве. На миниатюрах подписи наложены поверх рисунка. Положение в PNG при этом не меняется.</p>
 <p>Дважды нажмите в центре поля, чтобы запустить или приостановить показ. Одно нажатие у левого края делает шаг назад, у правого — вперёд. Шаг в кадрах задаётся слева. Верхняя шкала переключает готовые кадры в памяти. Их номера идут по порядку, промежутки между номерами могут быть разными. Нижняя шкала охватывает все кадры от нуля до конца цикла. Кнопка «Остановить расчёт кадров» на этой шкале оставляет достигнутый кадр на экране. Во время расчёта значок в центре пульта мигает, если на устройстве разрешена анимация. Верхний ромб остаётся справа, под ним меняется номер достигнутого кадра. Нижний ромб отмечает цель, заливка идёт от начала шкалы до него. Под ромбом слева указан достигнутый кадр, справа — цель. Ромб 0 рядом с номером кадра выключает повтор отрезка и показывает пустое поле с границами двух ромбов. Верхний контур голубой, нижний — золотой. На первом ходу они исчезают. Нажмите ▶ для запуска. Пульт расположен посередине поля. Когда обе надписи в центре, пульт находится внизу. Большой ромб в центре пульта включает и останавливает показ. Обе шкалы проходят поверх него. Сверху находятся кнопки масштаба и шага. Между кнопками − и + виден текущий масштаб. На паузе пульт виден постоянно. Во время показа наведите мышь на поле или коснитесь его, чтобы увидеть кнопки и шкалы.</p>
@@ -141,14 +141,55 @@
 <div><h3>01　От вершины к основанию</h3>
 <p>Пустая вершина получает единицу. Для клетки следующей строки берутся два соседа сверху по диагонали. Разные биты дают 1, одинаковые дают 0. У края отсутствующий сосед считается нулём. Схема показывает первые пять строк на пустом месте.</p>
 <p>При новом проходе результат складывается с прежним битом по XOR. Единица меняет бит, ноль его сохраняет. Треугольник растёт до N/2 строк. После единственной широкой строки нижний треугольник сужается, используя попарный XOR. У ромба получается N − 1 строк.</p></div></section>
-<section><svg viewBox="0 0 300 220" role="img" aria-label="Ромбы смещены по вертикали. В середине показана зона XOR">
+<section id="motion" aria-labelledby="motionTitle">
+<h3 id="motionTitle">02　Два ромба одной сборки</h3>
+<div class="motionDemo">
+<strong id="motionField"></strong>
+<svg viewBox="0 0 432 250" role="img" aria-labelledby="motionDescription">
+<title id="motionDescription">Верхний и нижний треугольники движутся в разные стороны</title>
+<defs>
+<g id="motionHalf">
+<path d="M0 0 -100 98H0Z" fill="#6adad33d" stroke-width="1.5"/>
+<path d="M0 0 100 98H0Z" fill="#f3c68e38" stroke="#f3c68e" stroke-width="1.5"/>
+<path d="M0 0V98" stroke="#dce8e9" stroke-dasharray="3 4"/>
+<circle r="4" stroke="none" fill="#fff7eb"/>
+</g>
+<path id="motionArrow" d="M-18 0H18M9 -8 18 0 9 8" stroke="#fff7eb" stroke-width="3" stroke-linejoin="round"/>
+</defs>
+<g stroke="#58717d" stroke-dasharray="4 5">
+<path d="M16 123 116 25 216 123 316 25 416 123H16ZM16 127 116 225 216 127 316 225 416 127H16Z"/>
+<path d="M116 25V225M216 25V225M316 25V225"/>
+</g>
+<path d="M116 25H316M116 225H316M116 20V30M316 20V30M116 220V230M316 220V230" stroke="#bdccd2"/>
+<text id="motionMin" x="116" y="15"></text><text id="motionMid" x="216" y="15"></text><text id="motionMax" x="316" y="15"></text>
+<g id="motionTop"><use href="#motionHalf"/><use id="motionTopArrow" href="#motionArrow" y="65"/></g>
+<g id="motionBottom"><use href="#motionHalf" transform="scale(1 -1)"/><use id="motionBottomArrow" href="#motionArrow" y="-65"/></g>
+<text id="motionPositions" x="216" y="248"></text>
+</svg>
+<div class="motionControls" role="group" aria-label="Ход треугольников на схеме">
+<button id="motionBack" title="На один шаг назад">−1</button>
+<button id="motionPlay" title="Показать движение до конца круга" aria-pressed="false">▶</button>
+<button id="motionNext" title="На один шаг вперёд">+1</button>
+<output id="motionFrame" for="motionRange" aria-live="off"></output>
+</div>
+<input id="motionRange" type="range" min="1" max="2049" step="1" value="1" aria-label="Кадр одного круга движения">
+<div id="motionStops" role="group" aria-label="Перейти к положению на схеме"></div>
+<p id="motionStatus"></p>
+<a id="motionShow" href="#studio" hidden>Показать этот кадр на поле ↑</a>
+</div>
+<div class="motionResult">
+<strong id="geometry"></strong>
+<svg viewBox="0 0 300 220" role="img" aria-label="Два неподвижных ромба. В середине показана зона XOR">
 <path d="M150 7 224 81 150 155 76 81Z" fill="#6adad32b"/>
 <path d="M150 65 224 139 150 213 76 139Z" stroke="#f3c68e" fill="#f3c68e26"/>
 <path d="M150 7H257M150 65H257M247 7V65" stroke-dasharray="4 4"/>
 <text x="266" y="42">Δ</text><text x="150" y="115">XOR</text></svg>
-<div><h3>02　Два ромба одной сборки</h3>
-<p>В «СтороныЧерёд» верхняя и нижняя части движутся по горизонтали в разные стороны. Из левой половины строится первый ромб, из правой — второй. Для первой части задано отражение. Обе фигуры лежат на одной вертикали. Нижняя опущена на Δ = 394 строки при N = 1024. При смене N сдвиг умножается на N/1024 и округляется.</p>
-<p>Там, где обе фигуры заняли клетку, берётся XOR их битов. Если занята одна, остаётся её значение. Две пустые клетки пропускают фон. Затем вычисляются цвета общей сборки. <strong id="geometry"></strong></p></div></section>
+<p>В «СтороныЧерёд» верхний и нижний треугольники за шаг сдвигаются на одну клетку в разные стороны. Числа над схемой показывают столбцы вершин, считая слева с единицы. Пунктир показывает крайние положения. Стрелки указывают следующий ход.</p>
+<p>Каждую половину дополняем зеркальной копией. Из <span class="motionLeft">левых половин</span> получается верхний ромб с переворотом по вертикали, из <span class="motionRight">правых</span> — нижний. Оба остаются на месте. Нижний сдвинут на Δ строк вниз. При N = 1024 сдвиг равен 394, для других N берётся ближайшее целое к 394 × N/1024.</p>
+<p>Там, где заняты обе клетки, их биты складываются по XOR. Одна занятая клетка сохраняет свой бит, две пустые показывают фон. Цвета вычисляются для общей сборки.</p>
+</div>
+<p class="motionNote">Схема работает отдельно от плеера. Нажмите ▶ для показа всего круга или номер кадра для перехода к центру или краю. Через <span id="motionPeriod"></span> шагов вершины вернутся на свои места. Биты поля за это время меняются. <a href="#cycle">Когда повторится всё поле?</a></p>
+</section>
 <section><svg viewBox="0 0 300 182" role="img" aria-label="В каждом блоке два на два верхние фазы 1, 2, нижние 3, 4">
 <defs><g id="unit"><path d="M0 0H76V76H0Z M38 0V76M0 38H76"/>
 <text x="19" y="25">1</text><text x="57" y="25" fill="#ffcd92">2</text>

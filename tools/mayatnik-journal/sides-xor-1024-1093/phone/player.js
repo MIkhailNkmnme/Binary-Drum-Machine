@@ -2,8 +2,9 @@
 (() => {
 const $=id=>document.getElementById(id);
 const guide=$("guide"),guideToggle=$("guideToggle"),openCode=$("openCode");
-const guideLinks=["#guide","#cycle","#signatures"];
+const guideLinks=["#guide","#motion","#cycle","#signatures"];
 function showGuide(open){
+  if(!open)motion.pause();
   guide.hidden=!open;
   guideToggle.setAttribute("aria-expanded",String(open));
   guideToggle.textContent=open?"Скрыть схемы ↑":"Схемы построения ↓";
@@ -119,7 +120,112 @@ function setStep(value){
   }
   updateTracks();
 }
+// One round of the two source axes, independent of the much longer XOR period.
+function mountMotion(){
+  const section=$("motion"),range=$("motionRange"),toggle=$("motionPlay");
+  const stops=["Старт","Край","Центр","Край","Возврат"].map((name,i)=>{
+    const label=document.createElement("div"),button=document.createElement("button");
+    label.append(button,document.createTextNode(name));
+    $("motionStops").append(label);
+    button.onclick=()=>select(1+i*half);
+    return button;
+  });
+  const plural=new Intl.PluralRules("ru");
+  const steps={one:"шаг",few:"шага",many:"шагов"};
+  let half=0,animation=0;
+  function paintAt(at){
+    range.value=at;
+    const t=at-1, n=2*half;
+    // The first pass draws at the centre. At each limit point to the next step.
+    const x=t<=half?-t:t<=3*half?t-n:2*n-t;
+    const direction=t<half||t>=3*half?-1:1;
+    const upper=n+x,lower=n-x;
+    for(const [id,sign,y] of [["motionTop",1,25],["motionBottom",-1,225]]){
+      $(id).setAttribute("transform","translate("+(216+sign*100*x/half)+" "+y+")");
+      $(id+"Arrow").setAttribute("transform","scale("+sign*direction+" 1)");
+    }
+    $("motionPositions").textContent="Верх "+upper+"　·　Низ "+lower;
+    $("motionDescription").textContent="Столбцы вершин. Верхняя "+upper+
+      (direction<0?" идёт влево, нижняя "+lower+" вправо":" идёт вправо, нижняя "+lower+" влево");
+    $("motionFrame").value="Кадр "+at;
+    range.setAttribute("aria-valuetext","Кадр "+at+" из "+range.max);
+    $("motionBack").disabled=t===0;
+    $("motionNext").disabled=t===2*n;
+    stops.forEach((button,i)=>button.setAttribute("aria-pressed",String(t===i*half)));
+    const remaining=half-direction*x;
+    $("motionStatus").textContent=Math.abs(x)===half
+      ?"Разворот. Верх "+(x<0?"слева, низ справа.":"справа, низ слева.")
+      :(t===2*n?"Возврат в центр. ":x===0?"В центре. ":"")+
+        "До разворота — "+remaining+" "+steps[plural.select(remaining)]+".";
+  }
+  function setPlaying(on){
+    toggle.textContent=on?"Ⅱ":"▶";
+    toggle.setAttribute("aria-pressed",String(on));
+    toggle.title=toggle.ariaLabel=on?"Пауза на схеме":"Показать движение до конца круга";
+  }
+  function pause(){
+    if(!animation)return;
+    cancelAnimationFrame(animation);
+    animation=0;
+    setPlaying(false);
+  }
+  function select(at){
+    pause();
+    paintAt(Math.max(1,Math.min(+range.max,at)));
+  }
+  toggle.onclick=()=>{
+    if(animation){pause();return}
+    if(range.value===range.max)paintAt(1);
+    setPlaying(true);
+    let start=performance.now(),origin=+range.value;
+    function tick(now){
+      // Always land exactly on each landmark and hold it briefly.
+      const end=1+(Math.floor((origin-1)/half)+1)*half;
+      const at=Math.min(end,origin+Math.floor(Math.max(0,now-start)*half/2500));
+      if(at!==+range.value)paintAt(at);
+      if(at===+range.max){pause();return}
+      if(at===end){origin=end;start=now+500}
+      animation=requestAnimationFrame(tick);
+    }
+    animation=requestAnimationFrame(tick);
+  };
+  $("motionBack").onclick=()=>select(+range.value-1);
+  $("motionNext").onclick=()=>select(+range.value+1);
+  range.oninput=()=>select(+range.value);
+  section.onkeydown=e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+    const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:1,ArrowDown:-1}[e.key];
+    if(delta){e.preventDefault();select(+range.value+delta)}
+    if(e.code==="Space"&&e.target===range){
+      e.preventDefault();
+      if(!e.repeat)toggle.click();
+    }
+  };
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
+  if(window.IntersectionObserver){
+    new IntersectionObserver(([entry])=>{if(!entry.isIntersecting)pause()}).observe(section);
+  }
+  function configure(n){
+    half=n/2;
+    range.max=2*n+1;
+    $("motionMin").textContent=half;
+    $("motionMid").textContent=n;
+    $("motionMax").textContent=3*half;
+    $("motionField").textContent="Исходное поле "+(2*n-1)+" × "+(n-1);
+    $("motionPeriod").textContent=2*n;
+    const shift=Math.round(394*n/1024);
+    $("geometry").textContent="Сборка "+(n-1)+" × "+(n-1+shift)+" · Δ = "+shift;
+    const places=["Из центра","Первый разворот","Встреча в центре","Второй разворот","Возврат в центр"];
+    stops.forEach((button,i)=>{
+      button.textContent=1+i*half;
+      button.title=button.ariaLabel=places[i]+" · кадр "+button.textContent;
+    });
+    select(1);
+  }
+  return {configure,pause};
+}
 function setLimits(){
+  motion.configure(rows.value);
   const {start,last,period}=orbit();
   for(const el of [frame,from,to,$("at"),$("begin"),$("end")]){
     el.max=last;
@@ -275,8 +381,6 @@ function updateTracks(){
   });
   const last=+from.value+(count()-1)*step;
   $("length").textContent=fmt(count())+" кадр. · "+fmt(count()/fps.value)+" с · до "+fmt(last);
-  const d=Math.round(394*rows.value/1024), n=rows.value-1;
-  $("geometry").textContent="Сейчас Δ = "+d+", сборка "+n+" × "+(n+d)+" клеток.";
 }
 function selectPic(i){
   target.value=i;
@@ -894,6 +998,7 @@ function lock(value){
   if(value)hidePalette();
   controls.forEach(el=>el.disabled=value);
   openCode.disabled=value||settings.font===4;
+  $("motionShow").hidden=value;
   pics[0].disabled=value;
   for(const tile of sidePaths.keys())tile.inert=value;
   for(const go of phaseLinks)go.disabled=value||!canSplit();
@@ -1156,6 +1261,11 @@ function bind(){
   ready.oninput=()=>interrupt(readyFrames[+ready.value]);
   $("abortSeek").onclick=()=>interrupt(reached);
   $("zero").onclick=()=>interrupt(0);
+  $("motionShow").onclick=e=>{
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+    motion.pause();
+    interrupt(+$("motionRange").value);
+  };
   $("back").onclick=()=>{stop();launch(Math.max(0,current-step))};
   $("next").onclick=()=>{stop();launch(following(current))};
   $("delta").onchange=()=>setStep($("delta").value);
@@ -1193,7 +1303,7 @@ function bind(){
     if(watermark.isCodeShortcut(e)){
       e.preventDefault();openWatermarkDialog();return;
     }
-    if(!field||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.isContentEditable||e.target===openCode||e.target.closest(".phaseTile"))return;
+    if(!field||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.isContentEditable||e.target===openCode||e.target.closest(".phaseTile,#motion"))return;
     if(e.target.closest("textarea,select,input:not([type=range])"))return;
     if(e.code==="Space"||e.key===" "){
       e.preventDefault();
@@ -1348,6 +1458,7 @@ for(const [n,item] of Object.entries(XorPeriod)){
   const tr=$("periods").insertRow();
   for(const v of [+n,item.start,item.last,item.returned,item.period])tr.insertCell().textContent=fmt(v);
 }
+const motion=mountMotion();
 setLimits();
 setPalette(start);
 rangeStart(galleryFrame(start));

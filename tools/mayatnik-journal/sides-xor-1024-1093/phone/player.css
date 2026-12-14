@@ -345,3 +345,36 @@ footer{border-top:1px solid var(--line);margin-top:42px;padding:24px 0}
  .transport{gap:0}#signature{height:auto}
  .dock button{font-size:12px}
 }
+
+/* Section 02. The source moves, the assembled pair stays fixed. */
+#motion{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start;gap:20px 36px;font-variant-numeric:tabular-nums}
+#motion h3,.motionNote{grid-column:1/-1;margin:0}
+#motion h3{margin-top:12px}
+.motionDemo,.motionResult>strong{text-align:center}
+#motion strong{display:block;color:#fff7eb;font-size:15px}
+#motion svg{display:block;margin:18px auto;overflow:visible}
+.motionDemo svg{max-width:440px}
+.motionResult svg{max-width:270px}
+.motionResult p:last-child{margin-bottom:0}
+.motionLeft,#motionStatus{color:var(--ice)}
+.motionRight{color:var(--gold)}
+.motionNote{color:var(--muted)}
+.motionControls{display:flex;gap:6px;justify-content:center;align-items:center}
+#motionFrame{min-width:10ch;text-align:left;margin-left:6px;font:600 15px monospace;color:#fff7eb}
+#motion button{display:block;position:relative;width:44px;height:44px;padding:0;border:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);font:600 15px system-ui;color:#eef6fb;background:#152631;cursor:pointer;touch-action:manipulation;user-select:none}
+#motion button:before,#motion button:is([aria-pressed=true],:active):after{content:"";position:absolute;inset:7px;border:1px solid;transform:rotate(45deg)}
+#motion button:is([aria-pressed=true],:active):after{inset:10px}
+#motion button:is(:hover,:focus-visible,[aria-pressed=true]){color:var(--ice)}
+#motion button:focus-visible:before{border-style:dashed}
+#motion button:disabled{opacity:.35;cursor:default}
+#motionRange{display:block;width:calc(80% + 17px);margin:6px auto 2px}
+#motionStops{display:grid;grid-template-columns:repeat(5,1fr);color:var(--muted);font-size:clamp(11px,1.5vw,13px)}
+#motionStops button{margin:0 auto 2px;font:600 11px Arial,sans-serif}
+#motionStops div:nth-child(even) button{color:var(--gold)}
+#motionStatus{margin:12px 0 4px;min-height:1.55em}
+@media(max-width:760px){
+ #motion{display:flex;flex-direction:column;align-items:stretch;gap:22px}
+ .motionDemo{width:100%;max-width:460px;align-self:center}
+ .motionResult svg{max-width:230px}
+ #motionStatus{min-height:3.1em;margin-bottom:0}
+}
