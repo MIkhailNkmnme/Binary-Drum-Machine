@@ -128,8 +128,17 @@ a:hover{color:white}
 #seekBand{pointer-events:none;position:absolute;inset:0 8.5px;text-shadow:0 1px 2px black}
 #seekBand::before{content:"";position:absolute;left:0;top:10px;width:var(--goal);height:5px;background:#30d4d6;box-shadow:0 0 0 1px #0008}
 #timeline:has(#seekBand:not([hidden])) #frame{position:relative;z-index:1;background:linear-gradient(to right,transparent var(--goal),var(--line) var(--goal)) center/calc(100% - 17px) 2px no-repeat}
-#seekNumbers{position:absolute;bottom:0;font-weight:bold;white-space:nowrap}
-#actualNumber{display:inline-block;min-width:7ch;text-align:right;color:#69ffff}
+#transport .track{grid-template-columns:minmax(0,1fr) auto;column-gap:1ch}
+#transport .track input{grid-column:1/-1}
+#transport .track output,#seekNumbers{grid-area:2/1;justify-self:start}
+#readyCount,#allCount{grid-area:2/2;padding-left:.6ch;border-left:1px solid #ffffff70;font-weight:bold;white-space:nowrap}
+#readyTrack :is(output,#readyCount){position:relative;top:2px}
+#seekBand[hidden]+#seekNumbers{display:none}
+#seekNumbers{font-weight:bold;white-space:nowrap}
+@container (max-width:245px){
+  #transport #timeline{font-size:clamp(7px,4.8cqw,10px)}
+}
+#actualNumber{display:inline-block;min-width:8ch;text-align:right;color:#69ffff}
 #goalNumber{color:white}
 #zero{position:relative;padding:0;width:32px;height:32px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);color:var(--ice)}
 #zero:before{content:"";position:absolute;inset:5px;transform:rotate(45deg);border:1px solid}
@@ -189,14 +198,19 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:.06em}
   font-size:0;background:#081a244d;color:#fffd
 }
 #transport #play::before{content:"";position:absolute;inset:15%;border:1px solid;transform:rotate(45deg)}
-#transport #play::after{content:"";position:absolute;top:31%;left:37%;width:32%;height:38%;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
-#transport #play[aria-pressed=true]::after{left:34%;clip-path:none;background:linear-gradient(to right,currentColor 30%,transparent 30% 70%,currentColor 70%)}
+#play svg,#playReadout{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#play svg{stroke:currentColor;stroke-width:3;stroke-linejoin:round;fill:#081a2455}
+#play .pauseIcon{stroke-width:6;stroke-linecap:round}
+#play[aria-pressed=false] .pauseIcon,#play[aria-pressed=true] .startIcon{display:none}
+#playReadout{z-index:2}
+#playNumber{font:700 28px ui-monospace,monospace;stroke:#06151f;stroke-width:.19em;stroke-linejoin:round;paint-order:stroke fill}
+#transport #ready{height:20px;margin:-2px 0 7px}
 @keyframes seekBlink{
   0%,100%{opacity:1}
   50%{opacity:.15}
 }
 @media(prefers-reduced-motion:no-preference){
-  #transport:has(#abortSeek:not([hidden])) #play::after{animation:seekBlink 1s ease-in-out infinite}
+  #transport:has(#abortSeek:not([hidden])) #play svg{animation:seekBlink 1s ease-in-out infinite}
 }
 #transport #play:is(:hover,:focus-visible){background:#ffffff94;color:#07141d}
 #transport #play:active{background:#061521cc;color:var(--gold)}

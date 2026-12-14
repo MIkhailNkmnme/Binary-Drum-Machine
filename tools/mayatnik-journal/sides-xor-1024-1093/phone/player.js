@@ -235,6 +235,7 @@ function setLimits(){
     el.max=last;
     if(+el.value>last)el.value=last;
   }
+  $("allCount").textContent=fmt(last+1);
   $("delta").max=period;
   $("orbit").textContent="Цикл "+fmt(start)+" – "+fmt(last)+"\nПериод "+fmt(period);
   setStep(step);
@@ -315,8 +316,17 @@ let engine,field,current=0,busy=false,playing=false,version=0,timer,exporter;
 let palette,recipe;
 const backgrounds=new Map();
 let reached=0,readyFrames=[0];
-const ready=$("ready");
+const ready=$("ready"),playNumber=$("playNumber");
+function showPlayNumber(){
+  const number=String(reached);
+  if(number.length!==playNumber.textContent.length){
+    // Scale in the same 140-unit viewBox as the symbol, within its clear centre.
+    playNumber.style.fontSize=Math.min(30-2*number.length,80/number.length)+"px";
+  }
+  playNumber.textContent=number;
+}
 function syncReady(keep=false,seeking=false){
+  showPlayNumber();
   readyFrames=engine.readyFrames?.(keep)??(reached?[0,reached]:[0]);
   // During a seek the live state always occupies the last stop, even in reverse.
   if(seeking){
@@ -329,7 +339,8 @@ function syncReady(keep=false,seeking=false){
   ready.value=seeking?ready.max:i;
   ready.setAttribute("aria-valuetext","Готовый кадр "+reached);
   const out=ready.nextElementSibling;
-  out.value="В памяти　"+reached;
+  out.value=reached;
+  $("readyCount").textContent=readyFrames.length;
   positionNumber(out,seeking?1:i/Math.max(1,+ready.max));
 }
 function status(text,canStop=false){
@@ -357,9 +368,7 @@ function showSeek(resize=false){
   band.dataset.target=key;
   const fraction=goal/frame.max;
   $("goalNumber").textContent=goal;
-  const numbers=$("seekNumbers");
-  numbers.style.left=100*fraction+"%";
-  numbers.style.transform="translateX(-"+100*fraction+"%)";
+  positionNumber($("seekNumbers"),fraction);
   const width=band.clientWidth;
   // Track ends are inset by half a thumb. Reserve a diamond-shaped opening
   // in the stop button so the native thumb remains draggable through it.
@@ -381,7 +390,7 @@ function updateTracks(){
     const percent=el.value/el.max;
     const exact=$(["at","begin","end"][i]);
     if(document.activeElement!==exact)exact.value=el.value;
-    positionNumber(out,percent);
+    if(el!==frame)positionNumber(out,percent);
   });
   const last=+from.value+(count()-1)*step;
   $("length").textContent=fmt(count())+" кадр. · "+fmt(count()/fps.value)+" с · до "+fmt(last);
@@ -1014,7 +1023,6 @@ function stop(){
   playing=false;
   $("stage").classList.remove("running");
   $("play").setAttribute("aria-pressed","false");
-  $("play").textContent="▶";
   $("play").title="Пуск";
   $("play").ariaLabel="Пуск";
 }
@@ -1101,7 +1109,6 @@ function play(){
   playing=true;
   $("stage").classList.add("running");
   $("play").setAttribute("aria-pressed","true");
-  $("play").textContent="Ⅱ";
   $("play").title=$("play").ariaLabel="Пауза";
   tick();
 }
