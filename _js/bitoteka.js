@@ -105,6 +105,16 @@
     if(value==='Kraftwerk')return item.meta?.collection===value||item.meta?.folder===value;
     const path=String(item.meta?.folder||'');return path===value||path.startsWith(value+'/');
   }
+  // The catalogue still accepts only same-origin URLs. These two GIF series
+  // need readable bytes, which the inline R2 images do not expose to fetch().
+  function fetchProjectAsset(url){
+    const path=url.pathname;
+    const series=/^\/issledovanie\/wolfram-nks\/romb-gifs\/(sizes|contact)\/(8|16|32|64|128|256|512|1024|2048|4096)\.gif$/;
+    if(url.origin===location.origin&&series.test(path)&&location.hostname==='1001100.online'){
+      return fetch('https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/1362a6fe6da860e1c9883700166be5a081581ee3'+path);
+    }
+    return fetch(url);
+  }
   async function importProjectSources(){
     await retireProjectSources();
     if(sourceImport)return sourceImport;
@@ -129,7 +139,7 @@
           if(known)continue;
           const assetUrl=new URL(entry.url,catalogUrl);
           if(!['http:','https:'].includes(assetUrl.protocol)||assetUrl.origin!==catalogUrl.origin)throw Error('Недопустимый адрес файла источника');
-          const asset=await fetch(assetUrl);if(!asset.ok)throw Error('Файл источника: HTTP '+asset.status);
+          const asset=await fetchProjectAsset(assetUrl);if(!asset.ok)throw Error('Файл источника: HTTP '+asset.status);
           const blob=await asset.blob();if(!blob.size)throw Error('Пустой файл источника');
           const now=Date.now(),meta=structuredClone(entry.meta||{});
           if(typeof meta.openUrl==='string')meta.openUrl=new URL(meta.openUrl,catalogUrl).href;
@@ -260,6 +270,6 @@
     build();filter=options.kind||'';folder=options.folder==='Все'?'':String(options.folder||'');if(!view.dialog.open){returnFocus=document.activeElement;view.dialog.showModal();}await render();await refreshSources();
   }
   const readyPromise=db();readyPromise.catch(()=>{});
-  root.ZerkBitoteka={get readyPromise(){return db();},get ready(){return db();},save,list,get,remove,download,open,mount,close,subscribe(fn){if(typeof fn!=='function')throw TypeError('Ожидается обработчик');listeners.add(fn);return()=>listeners.delete(fn);},kinds:KINDS.slice()};
+  root.ZerkBitoteka={fetchProjectAsset,get readyPromise(){return db();},get ready(){return db();},save,list,get,remove,download,open,mount,close,subscribe(fn){if(typeof fn!=='function')throw TypeError('Ожидается обработчик');listeners.add(fn);return()=>listeners.delete(fn);},kinds:KINDS.slice()};
   root.dispatchEvent(new CustomEvent('zerk-bitoteka-ready'));
 })(window);

@@ -46,7 +46,8 @@
   const series = ['diamonds', 'axes'].includes(url.searchParams.get('series')) ? url.searchParams.get('series') : 'full';
   const phase = url.searchParams.get('phase') === 'before' ? 'before' : 'cycle';
   const folder = series === 'full' ? 'romb-gifs/' : 'romb-gifs/' + series + '/';
-  const source = folder + size + '-' + phase + '.gif';
+  const file = folder + size + '-' + phase + '.gif';
+  const source = window.pagesImageURL?.(file) || file;
   const names = {full: 'Черновик · поле целиком', diamonds: 'Два ромба', axes: 'Поле с центральными осями'};
   byId('gif-heading').textContent = names[series] + ' · ' + size + ' строк';
   byId('gif-back').href = 'romb-atlas.html?size=' + size;

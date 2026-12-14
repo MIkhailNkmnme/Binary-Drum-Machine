@@ -1297,7 +1297,8 @@ async function openPublishedRhomb() {
   }
   try {
     const folder = contact ? 'contact' : 'sizes';
-    const response = await fetch('../issledovanie/wolfram-nks/romb-gifs/' + folder + '/' + rows + '.gif');
+    const asset = new URL('../issledovanie/wolfram-nks/romb-gifs/' + folder + '/' + rows + '.gif', location.href);
+    const response = await (window.ZerkBitoteka?.fetchProjectAsset?.(asset) || fetch(asset));
     if (!response.ok) throw Error('HTTP ' + response.status);
     await openFiles([new File([await response.blob()], (contact ? 'romb-contact-' : 'romb-') + rows + '.gif', {type: 'image/gif'})], {originalPixels: true});
   } catch (error) {

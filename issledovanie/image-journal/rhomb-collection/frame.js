@@ -32,7 +32,8 @@ async function showFrame() {
   byId('frame-settings').textContent = `Поле ${item.width} × ${item.rows} · ${edges[item.edge]} · ${item.accumulation.toUpperCase()}`;
   byId('frame-gallery').href = (wallpaper ? 'wallpapers.html' : './') + '#' + item.id + '-' + palette.id;
   byId('frame-gallery').textContent = 'К кадрам серии';
-  byId('frame-download').href = base + image.file;
+  const original = window.pagesImageURL?.(base + image.file) || base + image.file;
+  byId('frame-download').href = original;
   byId('frame-gif').href = 'gifs.html#' + item.id;
 
   const picture = byId('frame-image');
@@ -45,7 +46,7 @@ async function showFrame() {
   });
   status.hidden = true;
   byId('frame-detail').hidden = false;
-  picture.src = base + image.file;
+  picture.src = original;
 }
 
 showFrame().catch(() => { status.textContent = 'Не удалось загрузить кадр. Обновите страницу.'; });

@@ -138,7 +138,8 @@
     animations.replaceChildren();
     if (gif) {
       const group = node('div', null, 'animation-group');
-      const download = link('romb-gifs/' + (contactAtlas ? 'contact/' : 'sizes/') + gif.file, 'Скачать GIF');
+      const path = 'romb-gifs/' + (contactAtlas ? 'contact/' : 'sizes/') + gif.file;
+      const download = link(window.pagesImageURL?.(path) || path, 'Скачать GIF');
       download.download = '';
       group.append(link('../../prosmotr/Zerkalius-prosmotr.html?rhomb=' + rows + (contactAtlas ? '&contact=1' : ''), rows + ' строк · открыть GIF'),
         download, node('span', gif.palette.name + ' палитра · ' + gif.frames.length + ' кадров', 'hint'));

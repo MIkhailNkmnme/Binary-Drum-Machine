@@ -6,7 +6,7 @@ import re
 import shutil
 import subprocess
 from pathlib import Path, PurePosixPath
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 
 PINNED_SOURCE_PATHS = {
@@ -22,6 +22,46 @@ PINNED_SOURCE_PATHS = {
 }
 CAPTURE = re.compile(r'issledovanie/kraftwerk-glyph15/captures/s[0-9]{4}\.png')
 RAW_ROOT = 'https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/'
+
+
+# Keep local generation paths intact. Published pages embed the verified R2
+# addresses, including those built dynamically by the frame and atlas viewers.
+IMAGE_COMMIT = '1362a6fe6da860e1c9883700166be5a081581ee3'
+IMAGE_PAGES = (
+    'issledovanie/desktop-wallpapers/index.html',
+    'issledovanie/desktop-wallpapers/rhomb-1024/index.html',
+    'issledovanie/image-journal/index.html',
+    'issledovanie/image-journal/rhomb-collection/wallpapers.html',
+    'issledovanie/image-journal/rhomb-collection/frame.html',
+    'issledovanie/wolfram-nks/romb-atlas.html',
+    'issledovanie/wolfram-nks/romb-contact-atlas.html',
+    'issledovanie/wolfram-nks/romb-gif-view.html',
+    'issledovanie/wolfram-nks/romb-search.html',
+)
+
+
+def image_links(output, excluded):
+    images = {'/' + name: record['url'] for name, record in excluded.items()
+              if name.startswith(('issledovanie/desktop-wallpapers/', 'issledovanie/wolfram-nks/romb-gifs/'))
+              and name.endswith(('.png', '.gif'))}
+    if not images:
+        return
+    script = output / 'tools/pages-media/images.js'
+    js = script.read_text(encoding='utf-8').replace('/* IMAGE_URLS */ {}', json.dumps(images))
+    js = js.replace('/* RAW_BASE */', RAW_ROOT + IMAGE_COMMIT)
+    script.write_text(js, encoding='utf-8')
+    version = hashlib.sha256(js.encode()).hexdigest()[:12]
+    tag = f'<script src="/tools/pages-media/images.js?v={version}"></script>'
+    for page in IMAGE_PAGES:
+        def replace_link(match):
+            target = urlsplit(urljoin('/' + page, match[2]))
+            if target.scheme or target.netloc or target.path not in images:
+                return match[0]
+            return match[1] + images[target.path] + '"'
+        path = output / page
+        html = path.read_text(encoding='utf-8')
+        html = re.sub(r'((?:href|src)=")([^"]+)"', replace_link, html)
+        path.write_text(html.replace('</head>', tag + '</head>', 1), encoding='utf-8')
 
 
 def main():
@@ -85,7 +125,9 @@ def main():
             raise RuntimeError(f'Pages requires regular tracked files: {name}')
         target = output / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        if name == 'mayatnik/mayatnik-axis-4096-data.js':
+        if source.suffix == '.html' and b'bitoteka.js?v=8' in (body := source.read_bytes()):
+            target.write_bytes(body.replace(b'bitoteka.js?v=8', b'bitoteka.js?v=9'))
+        elif name == 'mayatnik/mayatnik-axis-4096-data.js':
             # Only drop indentation before numeric array records in this generated catalogue.
             target.write_bytes(re.sub(rb'(?m)^ +(?=\[\d+,)', b'', source.read_bytes()))
         elif name in ('mayatnik/mayatnik-rhomb-video-presets.js',
@@ -109,6 +151,7 @@ def main():
             target.write_text(html[:start] + css + markup, encoding='utf-8')
         else:
             shutil.copyfile(source, target)
+    image_links(output, excluded)
     draft = output / 'mayatnik/romb-2.html'
     template = (output / 'mayatnik/romb.html').read_text(encoding='utf-8')
     html = template.replace('<html lang="ru">', '<html lang="ru" class="romb-draft-two">', 1)
