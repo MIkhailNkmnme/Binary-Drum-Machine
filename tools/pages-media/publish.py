@@ -1,4 +1,5 @@
 """v0.001: publish the explicit Pages media manifest; never overwrite R2 objects."""
+import argparse
 import hashlib
 import json
 import os
@@ -44,8 +45,33 @@ def public_digest(url):
     return digest.hexdigest(), size
 
 
+TYPES = {'.mp4': 'video/mp4', '.zip': 'application/zip', '.png': 'image/png', '.gif': 'image/gif'}
+
+
+def image_batch():
+    for pattern in ('issledovanie/desktop-wallpapers/**/media/**/*.png',
+                    'issledovanie/wolfram-nks/romb-gifs/**/*.gif'):
+        for path in sorted(ROOT.glob(pattern)):
+            if path.is_symlink() or not path.resolve().is_relative_to(ROOT):
+                raise RuntimeError('Unexpected image path')
+            digest = digest_file(path)
+            key = f'pages-media/{digest}/{path.name}'
+            yield dict(path=path.relative_to(ROOT).as_posix(), bytes=path.stat().st_size,
+                       sha256=digest, key=key, url=BASE + key)
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--images', action='store_true', help='Publish wallpaper PNG and Wolfram GIF only')
+    args = parser.parse_args()
     manifest = json.loads((HERE / 'manifest.json').read_text(encoding='utf-8'))
+    if args.images:
+        batch = list(image_batch())
+        current = {entry['path']: entry for entry in manifest['files']}
+        current.update((entry['path'], entry) for entry in batch)
+        manifest['files'] = list(current.values())
+    else:
+        batch = manifest['files']
     proof_path = HERE / 'results' / 'verified.json'
     proof = json.loads(proof_path.read_text(encoding='utf-8')) if proof_path.exists() else {'version': 1, 'files': []}
     verified = {item['path']: item for item in proof['files']}
@@ -61,7 +87,7 @@ def main():
     def publish_one(pair):
         index, item = pair
         source = (ROOT / item['path']).resolve(strict=True)
-        if not source.is_relative_to(ROOT) or source.suffix.lower() not in ('.zip', '.mp4'):
+        if not source.is_relative_to(ROOT) or source.suffix.lower() not in TYPES:
             raise RuntimeError('Unexpected source path')
         size, digest = source.stat().st_size, digest_file(source)
         key = f"pages-media/{digest}/{source.name}"
@@ -69,7 +95,7 @@ def main():
             raise RuntimeError('Manifest differs from source')
         previous = verified.get(item['path'])
         if previous and previous.get('verified') is True and previous.get('url') == item['url'] and previous.get('sha256') == digest and previous.get('publicSha256') == digest and previous.get('publicBytes') == size:
-            print(f"[{index}/{len(manifest['files'])}] already verified {item['path']}", flush=True)
+            print(f"[{index}/{len(batch)}] already verified {item['path']}", flush=True)
             return
         for attempt in range(1, 6):
             try:
@@ -80,10 +106,10 @@ def main():
                         raise
                     existing = None
                 if existing is None:
-                    print(f"[{index}/{len(manifest['files'])}] uploading {size} bytes: {item['path']}", flush=True)
+                    print(f"[{index}/{len(batch)}] uploading {size} bytes: {item['path']}", flush=True)
                     with source.open('rb') as stream:
                         client.put_object(Bucket=BUCKET, Key=key, Body=stream, ContentLength=size,
-                            ContentType='video/mp4' if source.suffix.lower() == '.mp4' else 'application/zip',
+                            ContentType=TYPES[source.suffix.lower()],
                             CacheControl='public, max-age=31536000, immutable',
                             Metadata={'sha256': digest}, IfNoneMatch='*')
                     existing = client.head_object(Bucket=BUCKET, Key=key)
@@ -97,19 +123,21 @@ def main():
                         publicBytes=public_size, verified=True, verifiedAt=datetime.now(timezone.utc).isoformat(), url=item['url'])
                     proof['files'] = list(verified.values())
                     save(proof_path, proof)
-                print(f"[{index}/{len(manifest['files'])}] verified {item['path']}", flush=True)
+                print(f"[{index}/{len(batch)}] verified {item['path']}", flush=True)
                 break
             except ValueError:
                 raise
             except Exception as exc:
                 # Do not print response bodies, credentials, or signed request data.
-                print(f"[{index}/{len(manifest['files'])}] attempt {attempt}: {type(exc).__name__}; resuming by HEAD", flush=True)
+                print(f"[{index}/{len(batch)}] attempt {attempt}: {type(exc).__name__}; resuming by HEAD", flush=True)
                 if attempt == 5:
                     raise RuntimeError('Transfer failed after five attempts; rerun safely resumes verified files') from None
                 time.sleep(min(15, attempt * 3))
     with ThreadPoolExecutor(max_workers=4, thread_name_prefix='r2') as executor:
-        list(executor.map(publish_one, enumerate(manifest['files'], 1)))
-    print(f"Complete: {len(manifest['files'])} public SHA-256 checks recorded", flush=True)
+        list(executor.map(publish_one, enumerate(batch, 1)))
+    if args.images:
+        save(HERE / 'manifest.json', manifest)
+    print(f"Complete: {len(batch)} public SHA-256 checks recorded", flush=True)
 
 
 if __name__ == '__main__':
