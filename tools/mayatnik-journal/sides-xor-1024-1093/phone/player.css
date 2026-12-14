@@ -48,7 +48,15 @@ a:hover{color:white}
 .phase-focus [data-pic][aria-pressed=false] span{color:#afbbc2}
 [data-pic]:hover,[data-pic]:focus-visible{outline:2px solid var(--gold)}
 #progress{z-index:2;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#081821ee;padding:10px 16px;color:var(--ice);max-width:90%;width:max-content;text-align:center;font:13px/1.5 monospace;pointer-events:none}
-#seekActions{display:flex;justify-content:center;gap:5px;margin-top:8px;pointer-events:auto}
+#progress:has(#seekActions:not([hidden])){background:none;padding:0}
+#seekActions{pointer-events:auto}
+#timeline{position:relative}
+#seekBand{pointer-events:none;position:absolute;inset:0 8.5px;text-shadow:0 1px 2px black}
+#seekBand i{position:absolute;top:10px;height:5px;min-width:2px;background:#30d4d6;box-shadow:0 0 0 1px #0008}
+#seekBand:before{content:"";position:absolute;left:var(--now);top:5px;width:3px;transform:translateX(-50%);height:15px;background:#69ffff;box-shadow:0 0 0 1px #06212e;z-index:1}
+#seekBand span{position:absolute;bottom:0;transform:translateX(-50%);font-weight:bold}
+#actualNumber{color:#69ffff}
+#goalNumber{color:white}
 #seekActions button{border:0;background:#365462;color:white;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);padding:7px 12px;cursor:pointer;font:600 12px system-ui;white-space:nowrap}
 #seekActions button:is(:hover,:focus-visible){color:black;background:var(--ice)}
 #zero{position:relative;padding:0;width:32px;height:32px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);color:var(--ice)}

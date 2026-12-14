@@ -137,9 +137,13 @@ let palette,recipe;
 const backgrounds=new Map();
 let reached=0;
 function status(text,canStop=false){
-  $("progress").hidden=!text;
+  $("progress").hidden=!text&&!canStop;
   $("notice").textContent=text;
   $("seekActions").hidden=!canStop;
+  $("seekBand").hidden=!canStop;
+  frame.nextElementSibling.style.visibility=canStop?"hidden":"";
+  if(canStop)showSeek();
+  else frame.removeAttribute("aria-valuetext");
 }
 const wait=()=>new Promise(resolve=>setTimeout(resolve,0));
 const message=e=>status(e.message||"Ошибка расчёта. Уменьшите высоту или качество.");
@@ -148,6 +152,24 @@ const count=()=>1+Math.floor((+to.value-from.value)/step);
 const pinned=()=> $("loop").getAttribute("aria-pressed")==="true";
 const valid=id=>id===version;
 const paperWidth=()=>1080*rows.value/1024/2**chain.length;
+function showSeek(){
+  const goal=+frame.value, band=$("seekBand");
+  const a=reached/frame.max,b=goal/frame.max;
+  const fill=band.firstElementChild;
+  band.style.setProperty("--now",100*a+"%");
+  fill.style.left=100*Math.min(a,b)+"%";
+  fill.style.width=100*Math.abs(a-b)+"%";
+  const actual=$("actualNumber"),target=$("goalNumber");
+  actual.textContent=reached;target.textContent=goal;
+  frame.setAttribute("aria-valuetext","Кадр "+reached+", цель "+goal);
+  // Keep the two labels apart even for a subpixel interval on a long cycle.
+  const [lo,hi]=a<b?[actual,target]:[target,actual];
+  const w=band.clientWidth,l=lo.offsetWidth/2,r=hi.offsetWidth/2;
+  const gap=l+r+6;
+  const x=clamp(w*Math.min(a,b),l-6,w+6-r-gap);
+  lo.style.left=x+"px";
+  hi.style.left=clamp(w*Math.max(a,b),x+gap,w+6-r)+"px";
+}
 function updateTracks(){
   const labels=["XOR　"+frame.value+" \\ "+rows.value,"От　"+from.value,"До　"+to.value];
   [frame,from,to].forEach((el,i)=>{
@@ -523,7 +545,7 @@ function bindNavigation(){
     e.preventDefault();
     detail();cx+=delta[0]*area.nx/5;cy+=delta[1]*area.ny/5;showView();
   };
-  window.addEventListener("resize",()=>{if(field&&!busy)paint()});
+  window.addEventListener("resize",()=>{if(field&&!busy)paint();if(!$("seekBand").hidden)showSeek()});
   if(window.ResizeObserver)new ResizeObserver(showView).observe(pics[0]);
 }
 function paint(){
@@ -565,7 +587,8 @@ async function seek(at,id,info=""){
   while(valid(id)){
     reached=engine.advance(at,+from.value);
     if(reached===at)return true;
-    status(info+"Расчёт　"+reached+" / "+at,!busy);
+    if(busy)status(info+"Расчёт　"+reached+" / "+at);
+    else status("",true);
     await wait();
   }
   return false;
@@ -608,8 +631,8 @@ function configure(at){
   engine.configure(+rows.value);
   selectPic(target.value);
   reached=0;
-  status("Расчёт　→ "+at,true);
   launch(at);
+  if(at)status("",true);
 }
 function rangeStart(at){
   from.value=at;
@@ -789,7 +812,7 @@ function bind(){
     launch(at);
   }
   $("abortSeek").onclick=()=>interrupt(reached);
-  $("zero").onclick=$("seekZero").onclick=()=>interrupt(0);
+  $("zero").onclick=()=>interrupt(0);
   $("back").onclick=()=>{stop();launch(Math.max(0,current-step))};
   $("next").onclick=()=>{stop();launch(following(current))};
   $("delta").onchange=()=>setStep($("delta").value);

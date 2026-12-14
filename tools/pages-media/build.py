@@ -80,9 +80,10 @@ def main():
             raise RuntimeError(f'Pages requires regular tracked files: {name}')
         target = output / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        if name == 'mayatnik/mayatnik-rhomb-video-presets.js':
-            # Data-only catalogue. Keep its readable source in Git and omit
-            # indentation in the published copy, preserving every JSON string.
+        if name in ('mayatnik/mayatnik-rhomb-video-presets.js',
+                    'tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js'):
+            # Neither script has multiline strings. Keep newlines and all
+            # spaces within lines, removing indentation only in Pages copies.
             target.write_bytes(re.sub(rb'(?m)^ +', b'', source.read_bytes()))
         elif name == 'mayatnik/romb.html':
             # Both published drafts share this inline stylesheet.
