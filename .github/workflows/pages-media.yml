@@ -1,5 +1,12 @@
-name: Pages media · wallpaper PNG and Wolfram GIF
-on: workflow_dispatch
+name: Pages media · R2
+on:
+  workflow_dispatch:
+    inputs:
+      batch:
+        type: choice
+        description: Files to publish
+        options: [images, research]
+        default: images
 permissions:
   contents: read
 concurrency:
@@ -19,13 +26,19 @@ jobs:
             tools/media-publish
             issledovanie/desktop-wallpapers
             issledovanie/wolfram-nks/romb-gifs
+            issledovanie/wolfram-nks/print/figures
+            issledovanie/image-journal/rhomb-collection/gifs
+            issledovanie/phone-theme/art
+            issledovanie/phone-theme/wallpapers
+            issledovanie/pendulum-music/berlin-cycle
+            issledovanie/kraftwerk-glyph22/drafts/witnesses
       - run: python3 -m pip install -r tools/media-publish/requirements.txt
       - name: Publish immutable objects and compare public SHA-256
         env:
           ZERKALIUS_R2_ENDPOINT: ${{ secrets.ZERKALIUS_R2_ENDPOINT }}
           ZERKALIUS_R2_ACCESS_ID: ${{ secrets.ZERKALIUS_R2_ACCESS_ID }}
           ZERKALIUS_R2_SECRET: ${{ secrets.ZERKALIUS_R2_SECRET }}
-        run: python3 tools/pages-media/publish.py --images
+        run: python3 tools/pages-media/publish.py --${{ inputs.batch == 'research' && 'research' || 'images' }}
       - uses: actions/upload-artifact@v4
         with:
           name: pages-images

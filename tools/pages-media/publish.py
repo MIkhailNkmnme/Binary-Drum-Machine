@@ -45,12 +45,37 @@ def public_digest(url):
     return digest.hexdigest(), size
 
 
-TYPES = {'.mp4': 'video/mp4', '.zip': 'application/zip', '.png': 'image/png', '.gif': 'image/gif'}
+TYPES = {'.mp4': 'video/mp4', '.zip': 'application/zip', '.png': 'image/png', '.gif': 'image/gif',
+         '.svg': 'image/svg+xml', '.pdf': 'application/pdf', '.webm': 'video/webm', '.wav': 'audio/wav'}
+
+RESEARCH = (
+    'issledovanie/image-journal/rhomb-collection/gifs/*.gif',
+    'issledovanie/phone-theme/wallpapers/*.png',
+    'issledovanie/phone-theme/art/*.svg',
+    'issledovanie/wolfram-nks/chapter-2-ru.pdf',
+    'issledovanie/wolfram-nks/chapter-2-ru-print.pdf',
+    'issledovanie/pendulum-music/berlin-cycle/berlin-cycle.wav',
+    'issledovanie/zerkalnaya-dvoichnost-20261028.webm',
+    'issledovanie/kraftwerk-glyph22/drafts/witnesses/*.png',
+    'issledovanie/wolfram-nks/print/figures/*.png',
+)
 
 
-def image_batch():
-    for pattern in ('issledovanie/desktop-wallpapers/**/media/**/*.png',
-                    'issledovanie/wolfram-nks/romb-gifs/**/*.gif'):
+def report_storage(client):
+    pages = client.get_paginator('list_objects_v2').paginate(Bucket=BUCKET)
+    count = size = 0
+    for page in pages:
+        for obj in page.get('Contents', []):
+            count += 1
+            size += obj['Size']
+    print(f'Bucket totals: {count} objects, {size} bytes', flush=True)
+
+
+
+def media_batch(research):
+    patterns = RESEARCH if research else ('issledovanie/desktop-wallpapers/**/media/**/*.png',
+                    'issledovanie/wolfram-nks/romb-gifs/**/*.gif')
+    for pattern in patterns:
         for path in sorted(ROOT.glob(pattern)):
             if path.is_symlink() or not path.resolve().is_relative_to(ROOT):
                 raise RuntimeError('Unexpected image path')
@@ -62,11 +87,13 @@ def image_batch():
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--images', action='store_true', help='Publish wallpaper PNG and Wolfram GIF only')
+    batch_flags = parser.add_mutually_exclusive_group()
+    batch_flags.add_argument('--research', action='store_true', help='Publish additional Pages research assets')
+    batch_flags.add_argument('--images', action='store_true', help='Publish wallpaper PNG and Wolfram GIF only')
     args = parser.parse_args()
     manifest = json.loads((HERE / 'manifest.json').read_text(encoding='utf-8'))
-    if args.images:
-        batch = list(image_batch())
+    if args.images or args.research:
+        batch = list(media_batch(args.research))
         current = {entry['path']: entry for entry in manifest['files']}
         current.update((entry['path'], entry) for entry in batch)
         manifest['files'] = list(current.values())
@@ -82,6 +109,8 @@ def main():
         aws_access_key_id=os.environ['ZERKALIUS_R2_ACCESS_ID'],
         aws_secret_access_key=os.environ['ZERKALIUS_R2_SECRET'],
         config=Config(connect_timeout=30, read_timeout=120, max_pool_connections=4, retries={'max_attempts': 3}))
+    if args.research:
+        report_storage(client)
     proof_lock = threading.Lock()
 
     def publish_one(pair):
@@ -135,8 +164,10 @@ def main():
                 time.sleep(min(15, attempt * 3))
     with ThreadPoolExecutor(max_workers=4, thread_name_prefix='r2') as executor:
         list(executor.map(publish_one, enumerate(batch, 1)))
-    if args.images:
+    if args.images or args.research:
         save(HERE / 'manifest.json', manifest)
+    if args.research:
+        report_storage(client)
     print(f"Complete: {len(batch)} public SHA-256 checks recorded", flush=True)
 
 
