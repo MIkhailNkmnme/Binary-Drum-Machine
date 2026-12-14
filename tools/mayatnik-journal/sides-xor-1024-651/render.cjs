@@ -116,7 +116,8 @@ function makePoster(model,words){
     rgbaSha256:sha(rgba)}));
   execFileSync(process.execPath,[path.join(__dirname,"../preset-previews/build.cjs"),runtime,destination,id],{stdio:"inherit"});
 }
-if(process.argv[2]==="poster"){
+module.exports={createModel};
+if(require.main===module && process.argv[2]==="poster"){
   const model=createModel();
   makePoster(model,model.render(scene.frame));
   model.close();
@@ -153,8 +154,8 @@ async function encode(i) {
   fs.renameSync(partial,part);
   console.log("Part",i,"ready",fs.statSync(part).size);
 }
-if(process.argv[2]==="part") encode(Number(process.argv[3])).catch(e=>{console.error(e);process.exitCode=1});
-if(process.argv[2]==="all"){
+if(require.main===module && process.argv[2]==="part") encode(Number(process.argv[3])).catch(e=>{console.error(e);process.exitCode=1});
+if(require.main===module && process.argv[2]==="all"){
   for(let i=0;i<partCount;i++){
     const child=spawn(process.execPath,[__filename,"part",String(i)],{stdio:"inherit",windowsHide:true});
     child.on("exit",code=>{if(code!==0)process.exitCode=1;});
