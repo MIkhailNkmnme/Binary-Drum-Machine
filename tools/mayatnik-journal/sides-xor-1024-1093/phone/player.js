@@ -1,6 +1,33 @@
 "use strict";
 (() => {
 const $=id=>document.getElementById(id);
+const guide=$("guide"),guideBar=$("guideBar"),guideToggle=$("guideToggle");
+function showGuide(open){
+  guide.hidden=!open;
+  guideToggle.setAttribute("aria-expanded",String(open));
+  guideToggle.textContent=open?"Скрыть схемы ↑":"Схемы построения ↓";
+}
+function openGuideLink(){
+  const hash=location.hash;
+  if(hash!=="#guide"&&hash!=="#cycle")return;
+  showGuide(true);
+  (hash==="#cycle"?$("cycle"):guideBar).scrollIntoView();
+}
+guideToggle.onclick=()=>{
+  const open=guide.hidden;
+  showGuide(open);
+  if(open)guideBar.scrollIntoView();
+  else if(location.hash==="#guide"||location.hash==="#cycle")
+    history.replaceState(history.state,"",location.pathname+location.search);
+};
+window.addEventListener("hashchange",openGuideLink);
+for(const link of document.querySelectorAll('a[href="#guide"],a[href="#cycle"]')){
+  link.addEventListener("click",e=>{
+    if(link.hash===location.hash&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){
+      e.preventDefault();openGuideLink();
+    }
+  });
+}
 const {recipes,source,words,gradient}=window.XorColors;
 const pics=Array.from(document.querySelectorAll("[data-pic]"));
 const controls=Array.from(document.querySelectorAll("fieldset"));
@@ -823,6 +850,7 @@ rangeStart(galleryFrame(start));
 frame.value=from.value;
 updateTracks();
 selectPic(0);
+openGuideLink();
 const host=document.createElement("iframe");
 host.hidden=true;
 host.title="Расчёт XOR";

@@ -140,7 +140,9 @@ input::-moz-range-thumb{width:14px;height:14px;transform:rotate(45deg);border-ra
 #download{overflow-wrap:anywhere}
 #error{color:#ffad97;overflow-wrap:anywhere}
 #error:empty{display:none}
-article{max-width:960px;margin:72px auto;padding:0 24px;color:#c8d6da}
+#guideBar{margin:0 auto;max-height:none;padding:8px 0 12px;overflow:visible}
+#guideToggle{color:var(--ice)}
+article{max-width:960px;margin:18px auto 72px;padding:0 24px;color:#c8d6da}
 h2,h3{line-height:1.25;color:#fff7eb;font-weight:550}
 h2{font-size:clamp(28px,4vw,48px);letter-spacing:-.035em}
 h3{font-size:22px}

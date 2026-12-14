@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Зеркалиус · Обои XOR · Поле и четыре фазы</title>
-<link rel="stylesheet" href="player.css?v=6">
+<link rel="stylesheet" href="player.css?v=7">
 <script defer src="../../../../mayatnik/mayatnik-gif.js"></script>
 <script defer src="colors.js"></script>
 <script defer src="mark.js?v=1"></script>
 <script defer src="period.js"></script>
-<script defer src="player.js?v=6"></script>
+<script defer src="player.js?v=7"></script>
 </head>
 <body>
 <main>
@@ -108,7 +108,10 @@
 <a id="download" hidden>Скачать</a>
 </div>
 </section>
-<article id="guide">
+<div class="dock" id="guideBar">
+<button id="guideToggle" aria-expanded="false" aria-controls="guide">Схемы построения ↓</button>
+</div>
+<article id="guide" hidden>
 <a href="#studio">↑ К полю</a>
 <h2>Из чего складывается кадр</h2>
 <p>Дважды нажмите в центре поля, чтобы запустить или приостановить показ. Одно нажатие у левого края делает шаг назад, у правого — вперёд. Шаг в кадрах задаётся слева. «Отмена» оставляет последний рассчитанный кадр. «С нуля» или ромб 0 рядом с номером кадра возвращает пустое поле и выключает повтор отрезка. Нажмите ▶ для запуска. Внизу поля можно перейти к нужному моменту ползунком.</p>
