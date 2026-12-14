@@ -1,6 +1,7 @@
-"""v0.001: publish the explicit Pages media manifest; never overwrite R2 objects."""
+"""v0.002: publish the explicit Pages media manifest; never overwrite R2 objects."""
 import argparse
 import hashlib
+import io
 import json
 import os
 import re
@@ -21,9 +22,18 @@ BUCKET = 'zerkalius-media'
 BASE = 'https://media.1001100.online/'
 
 
-def digest_file(path):
-    with path.open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
+def media_stream(path):
+    # Match Git's LF text when publishing SVG from a Windows checkout.
+    if path.suffix == '.svg':
+        return io.BytesIO(path.read_bytes().replace(b'\r\n', b'\n'))
+    return path.open('rb')
+
+
+def media_info(path):
+    with media_stream(path) as stream:
+        size = stream.seek(0, 2)
+        stream.seek(0)
+        return size, hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
 def save(path, value):
@@ -71,17 +81,18 @@ def report_storage(client):
     print(f'Bucket totals: {count} objects, {size} bytes', flush=True)
 
 
-
 def media_batch(research):
-    patterns = RESEARCH if research else ('issledovanie/desktop-wallpapers/**/media/**/*.png',
-                    'issledovanie/wolfram-nks/romb-gifs/**/*.gif')
+    patterns = RESEARCH if research else (
+        'issledovanie/desktop-wallpapers/**/media/**/*.png',
+        'issledovanie/wolfram-nks/romb-gifs/**/*.gif',
+    )
     for pattern in patterns:
         for path in sorted(ROOT.glob(pattern)):
             if path.is_symlink() or not path.resolve().is_relative_to(ROOT):
                 raise RuntimeError('Unexpected image path')
-            digest = digest_file(path)
+            size, digest = media_info(path)
             key = f'pages-media/{digest}/{path.name}'
-            yield dict(path=path.relative_to(ROOT).as_posix(), bytes=path.stat().st_size,
+            yield dict(path=path.relative_to(ROOT).as_posix(), bytes=size,
                        sha256=digest, key=key, url=BASE + key)
 
 
@@ -118,7 +129,7 @@ def main():
         source = (ROOT / item['path']).resolve(strict=True)
         if not source.is_relative_to(ROOT) or source.suffix.lower() not in TYPES:
             raise RuntimeError('Unexpected source path')
-        size, digest = source.stat().st_size, digest_file(source)
+        size, digest = media_info(source)
         key = f"pages-media/{digest}/{source.name}"
         if (item['bytes'], item['sha256'], item['key'], item['url']) != (size, digest, key, BASE + key):
             raise RuntimeError('Manifest differs from source')
@@ -136,7 +147,7 @@ def main():
                     existing = None
                 if existing is None:
                     print(f"[{index}/{len(batch)}] uploading {size} bytes: {item['path']}", flush=True)
-                    with source.open('rb') as stream:
+                    with media_stream(source) as stream:
                         client.put_object(Bucket=BUCKET, Key=key, Body=stream, ContentLength=size,
                             ContentType=TYPES[source.suffix.lower()],
                             CacheControl='public, max-age=31536000, immutable',

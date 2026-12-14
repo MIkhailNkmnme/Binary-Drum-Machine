@@ -1,11 +1,11 @@
-// Only included on image galleries by build.py. Local checkouts use their own files.
+// Included on galleries and download pages by build.py. Local checkouts use their own files.
 (() => {
   const files = /* IMAGE_URLS */ {};
   const byURL = new Map(Object.entries(files).map(([path, url]) => [url, path]));
   window.pagesImageURL = relative => files[new URL(relative, document.baseURI).pathname] || relative;
 
-  // The media domain serves images inline. Use the same pinned Git bytes for
-  // download links because cross-origin <a download> can open the picture instead.
+  // The media domain serves media inline. Use the same pinned Git bytes for
+  // download links because cross-origin <a download> can open the file instead.
   document.addEventListener('click', async event => {
     if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     const link = event.target.closest('a[download]');

@@ -26,8 +26,16 @@ RAW_ROOT = 'https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/
 
 # Keep local generation paths intact. Published pages embed the verified R2
 # addresses, including those built dynamically by the frame and atlas viewers.
-IMAGE_COMMIT = '1362a6fe6da860e1c9883700166be5a081581ee3'
-IMAGE_PAGES = (
+MEDIA_COMMIT = '1e45850d25e7c7c9d79bc376641a8af66582f4fe'
+STATIC_PAGES = (
+    'issledovanie/Zerkalius-issledovanie.html',
+    'issledovanie/wolfram-nks/index.html',
+    'issledovanie/wolfram-nks/reader.html',
+)
+MEDIA_PAGES = STATIC_PAGES + (
+    'issledovanie/image-journal/rhomb-collection/gifs.html',
+    'issledovanie/phone-theme/index.html',
+    'issledovanie/pendulum-music/index.html',
     'issledovanie/desktop-wallpapers/index.html',
     'issledovanie/desktop-wallpapers/rhomb-1024/index.html',
     'issledovanie/image-journal/index.html',
@@ -40,28 +48,64 @@ IMAGE_PAGES = (
 )
 
 
-def image_links(output, excluded):
-    images = {'/' + name: record['url'] for name, record in excluded.items()
-              if name.startswith(('issledovanie/desktop-wallpapers/', 'issledovanie/wolfram-nks/romb-gifs/'))
-              and name.endswith(('.png', '.gif'))}
-    if not images:
-        return
+MEDIA_CATALOGS = (
+    'music/catalog.json',
+    'issledovanie/phone-theme/wallpapers.json',
+    'issledovanie/phone-theme/wallpapers-geometric.json',
+    'issledovanie/image-journal/rhomb-collection/gifs/index.json',
+    'issledovanie/wolfram-nks/print/figure-manifest.json',
+    'issledovanie/kraftwerk-glyph22/drafts/witnesses/samples.json',
+    'issledovanie/pendulum-music/berlin-cycle/score.json',
+)
+
+
+def media_links(output, records):
+    files = {'/' + item['path']: item['url'] for item in records}
+
+    def resolve(page, value):
+        target = urlsplit(urljoin('/' + page, value.replace('\\', '/')))
+        if target.scheme or target.netloc or target.path not in files:
+            return value
+        return urlsplit(files[target.path])._replace(query=target.query, fragment=target.fragment).geturl()
+
+    # Local filenames stay available for generators. Public catalogs also give
+    # a direct URL for each archived source, including Windows-style paths.
+    def rewrite_catalog(page, data):
+        if isinstance(data, list):
+            for entry in data:
+                rewrite_catalog(page, entry)
+        elif isinstance(data, dict):
+            for key, value in list(data.items()):
+                if not isinstance(value, str):
+                    rewrite_catalog(page, value)
+                elif key in ('poster', 'url', 'thumb', 'svg', 'src'):
+                    data[key] = resolve(page, value)
+                elif key in ('file', 'path') and (url := resolve(page, value)) != value:
+                    data.setdefault('url', url)
+
+    for page in MEDIA_CATALOGS:
+        path = output / page
+        data = json.loads(path.read_text(encoding='utf-8-sig'))
+        rewrite_catalog(page, data)
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
+    downloads = {name: url for name, url in files.items()
+                 if name.endswith(('.png', '.gif', '.svg', '.wav'))}
     script = output / 'tools/pages-media/images.js'
-    js = script.read_text(encoding='utf-8').replace('/* IMAGE_URLS */ {}', json.dumps(images))
-    js = js.replace('/* RAW_BASE */', RAW_ROOT + IMAGE_COMMIT)
+    js = script.read_text(encoding='utf-8').replace('/* IMAGE_URLS */ {}', json.dumps(downloads))
+    js = js.replace('/* RAW_BASE */', RAW_ROOT + MEDIA_COMMIT)
     script.write_text(js, encoding='utf-8')
     version = hashlib.sha256(js.encode()).hexdigest()[:12]
     tag = f'<script src="/tools/pages-media/images.js?v={version}"></script>'
-    for page in IMAGE_PAGES:
+    for page in MEDIA_PAGES:
         def replace_link(match):
-            target = urlsplit(urljoin('/' + page, match[2]))
-            if target.scheme or target.netloc or target.path not in images:
-                return match[0]
-            return match[1] + images[target.path] + '"'
+            return match[1] + resolve(page, match[2]) + '"'
         path = output / page
         html = path.read_text(encoding='utf-8')
-        html = re.sub(r'((?:href|src)=")([^"]+)"', replace_link, html)
-        path.write_text(html.replace('</head>', tag + '</head>', 1), encoding='utf-8')
+        html = re.sub(r'(\b(?:href|src|poster)=")([^"]+)"', replace_link, html)
+        if page not in STATIC_PAGES:
+            html = html.replace('</head>', tag + '</head>', 1)
+        path.write_text(html, encoding='utf-8')
 
 
 def main():
@@ -101,9 +145,14 @@ def main():
             url = urlsplit(item['url'])
             if url.scheme != 'https' or url.netloc != 'media.1001100.online' or url.query or url.fragment:
                 raise RuntimeError(f'Unexpected public media URL: {path}')
-            size = source.stat().st_size
-            with source.open('rb') as stream:
-                digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+            if path.suffix == '.svg':
+                # Windows checkouts may use CRLF. R2 serves the original Git bytes.
+                original = subprocess.check_output(['git', 'show', ':' + str(path)], cwd=root)
+                size, digest = len(original), hashlib.sha256(original).hexdigest()
+            else:
+                size = source.stat().st_size
+                with source.open('rb') as stream:
+                    digest = hashlib.file_digest(stream, 'sha256').hexdigest()
         record = verified.get(str(path), {})
         if (size != item['bytes'] or digest != item['sha256'] or record.get('verified') is not True
                 or record.get('sha256') != digest or record.get('publicSha256') != digest
@@ -151,7 +200,7 @@ def main():
             target.write_text(html[:start] + css + markup, encoding='utf-8')
         else:
             shutil.copyfile(source, target)
-    image_links(output, excluded)
+    media_links(output, manifest['files'])
     draft = output / 'mayatnik/romb-2.html'
     template = (output / 'mayatnik/romb.html').read_text(encoding='utf-8')
     html = template.replace('<html lang="ru">', '<html lang="ru" class="romb-draft-two">', 1)

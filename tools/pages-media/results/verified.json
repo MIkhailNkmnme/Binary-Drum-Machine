@@ -7830,6 +7830,1806 @@
       "verified": true,
       "verifiedAt": "2026-12-14T20:30:57.189949+00:00",
       "url": "https://media.1001100.online/pages-media/76db308e36372a4bfc1b5aa17340ba1aa479d58417286cbd3b813c602696a1b0/4096.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/coin-overlay.gif",
+      "sha256": "4961dbfa38fb04d694e69f9d4b14670a1ca11b8b675d129d9f13c33e8ee27c66",
+      "publicSha256": "4961dbfa38fb04d694e69f9d4b14670a1ca11b8b675d129d9f13c33e8ee27c66",
+      "publicBytes": 1712405,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:36.278446+00:00",
+      "url": "https://media.1001100.online/pages-media/4961dbfa38fb04d694e69f9d4b14670a1ca11b8b675d129d9f13c33e8ee27c66/coin-overlay.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/coin-and-mirror.gif",
+      "sha256": "33cd6321ade677f6e44d2e19dfde818a686869f9a7d21dfb477110549d8cdbb4",
+      "publicSha256": "33cd6321ade677f6e44d2e19dfde818a686869f9a7d21dfb477110549d8cdbb4",
+      "publicBytes": 646565,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:36.282761+00:00",
+      "url": "https://media.1001100.online/pages-media/33cd6321ade677f6e44d2e19dfde818a686869f9a7d21dfb477110549d8cdbb4/coin-and-mirror.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/coin-and.gif",
+      "sha256": "5daddf4dacb4dc8a7956e9ec10b4313cf83de6e0df9783814e9403615c93711a",
+      "publicSha256": "5daddf4dacb4dc8a7956e9ec10b4313cf83de6e0df9783814e9403615c93711a",
+      "publicBytes": 678886,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:36.419657+00:00",
+      "url": "https://media.1001100.online/pages-media/5daddf4dacb4dc8a7956e9ec10b4313cf83de6e0df9783814e9403615c93711a/coin-and.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/coin-overlay-mirror.gif",
+      "sha256": "cf190156b16f2473dbe6b909f487239d04a237a7c918198e4fc6a44079b50776",
+      "publicSha256": "cf190156b16f2473dbe6b909f487239d04a237a7c918198e4fc6a44079b50776",
+      "publicBytes": 1388393,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:36.516769+00:00",
+      "url": "https://media.1001100.online/pages-media/cf190156b16f2473dbe6b909f487239d04a237a7c918198e4fc6a44079b50776/coin-overlay-mirror.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/coin-xor-mirror.gif",
+      "sha256": "d0526b71d47cf66f0784770b0bb5b0f1654fdd2e9d15a70dc877641a30c97ccb",
+      "publicSha256": "d0526b71d47cf66f0784770b0bb5b0f1654fdd2e9d15a70dc877641a30c97ccb",
+      "publicBytes": 817784,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:37.277351+00:00",
+      "url": "https://media.1001100.online/pages-media/d0526b71d47cf66f0784770b0bb5b0f1654fdd2e9d15a70dc877641a30c97ccb/coin-xor-mirror.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/coin-square.gif",
+      "sha256": "dbe4ff9cda18b89cd2d532ad00c064477d57d4bc06a7dee433a35941661bdaa7",
+      "publicSha256": "dbe4ff9cda18b89cd2d532ad00c064477d57d4bc06a7dee433a35941661bdaa7",
+      "publicBytes": 1623727,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:37.340800+00:00",
+      "url": "https://media.1001100.online/pages-media/dbe4ff9cda18b89cd2d532ad00c064477d57d4bc06a7dee433a35941661bdaa7/coin-square.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/field-2-bounce-and.gif",
+      "sha256": "325871c7f95c57f209b83e7c55050ebc8c150bc1a6a836b5a97b7b8a2567e51d",
+      "publicSha256": "325871c7f95c57f209b83e7c55050ebc8c150bc1a6a836b5a97b7b8a2567e51d",
+      "publicBytes": 314059,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:37.380584+00:00",
+      "url": "https://media.1001100.online/pages-media/325871c7f95c57f209b83e7c55050ebc8c150bc1a6a836b5a97b7b8a2567e51d/field-2-bounce-and.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/coin-xor.gif",
+      "sha256": "763b8cbeaa680a47d2a1eb791bc651f44a3d5482e99b314f99a267e75c1465a6",
+      "publicSha256": "763b8cbeaa680a47d2a1eb791bc651f44a3d5482e99b314f99a267e75c1465a6",
+      "publicBytes": 1296870,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:37.443168+00:00",
+      "url": "https://media.1001100.online/pages-media/763b8cbeaa680a47d2a1eb791bc651f44a3d5482e99b314f99a267e75c1465a6/coin-xor.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/field-2-reverse-and.gif",
+      "sha256": "36c0427eacd91d56cda717e13c436199ac95de2a836255bf7c2c10baed2d9319",
+      "publicSha256": "36c0427eacd91d56cda717e13c436199ac95de2a836255bf7c2c10baed2d9319",
+      "publicBytes": 325364,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:38.067750+00:00",
+      "url": "https://media.1001100.online/pages-media/36c0427eacd91d56cda717e13c436199ac95de2a836255bf7c2c10baed2d9319/field-2-reverse-and.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/field-2-bounce-xor.gif",
+      "sha256": "000e4ea0ae47dc67a5a8d7b255f006de22747a8a12d05bd9b2a99d382472192a",
+      "publicSha256": "000e4ea0ae47dc67a5a8d7b255f006de22747a8a12d05bd9b2a99d382472192a",
+      "publicBytes": 1765919,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:38.252732+00:00",
+      "url": "https://media.1001100.online/pages-media/000e4ea0ae47dc67a5a8d7b255f006de22747a8a12d05bd9b2a99d382472192a/field-2-bounce-xor.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/field-2-reverse-xor.gif",
+      "sha256": "3bea7b53c1d6829df3dd6981cfd68954c41edff82cb22c3f2b419fe2d56eb22f",
+      "publicSha256": "3bea7b53c1d6829df3dd6981cfd68954c41edff82cb22c3f2b419fe2d56eb22f",
+      "publicBytes": 2357958,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:38.403208+00:00",
+      "url": "https://media.1001100.online/pages-media/3bea7b53c1d6829df3dd6981cfd68954c41edff82cb22c3f2b419fe2d56eb22f/field-2-reverse-xor.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/field-2-wrap-and.gif",
+      "sha256": "40366c317172896c595bae2aa4c0fda0cdc86fa48edae4d35635faa84cdbaea4",
+      "publicSha256": "40366c317172896c595bae2aa4c0fda0cdc86fa48edae4d35635faa84cdbaea4",
+      "publicBytes": 315201,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:38.434602+00:00",
+      "url": "https://media.1001100.online/pages-media/40366c317172896c595bae2aa4c0fda0cdc86fa48edae4d35635faa84cdbaea4/field-2-wrap-and.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/field-4-bounce-and.gif",
+      "sha256": "eaa06460ad4f797e05716b82f71d069cb2365bb3703c3fbb1f306b90b7525bb4",
+      "publicSha256": "eaa06460ad4f797e05716b82f71d069cb2365bb3703c3fbb1f306b90b7525bb4",
+      "publicBytes": 350820,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:39.223032+00:00",
+      "url": "https://media.1001100.online/pages-media/eaa06460ad4f797e05716b82f71d069cb2365bb3703c3fbb1f306b90b7525bb4/field-4-bounce-and.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/field-4-reverse-and.gif",
+      "sha256": "687e23f1bab93adbf9a63a0eeac5d1825405cac6b0ed02af126bc9feddfd954b",
+      "publicSha256": "687e23f1bab93adbf9a63a0eeac5d1825405cac6b0ed02af126bc9feddfd954b",
+      "publicBytes": 330512,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:39.240239+00:00",
+      "url": "https://media.1001100.online/pages-media/687e23f1bab93adbf9a63a0eeac5d1825405cac6b0ed02af126bc9feddfd954b/field-4-reverse-and.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/field-4-bounce-xor.gif",
+      "sha256": "693cbcf99c530e17b66d0fdf75535814600066825360b89bcbc76ea5a614f4be",
+      "publicSha256": "693cbcf99c530e17b66d0fdf75535814600066825360b89bcbc76ea5a614f4be",
+      "publicBytes": 1881223,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:39.328564+00:00",
+      "url": "https://media.1001100.online/pages-media/693cbcf99c530e17b66d0fdf75535814600066825360b89bcbc76ea5a614f4be/field-4-bounce-xor.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/field-2-wrap-xor.gif",
+      "sha256": "4557057f531b162f2471fd513305f5fdceeb0aa27a27db668491f9557a8fa6ac",
+      "publicSha256": "4557057f531b162f2471fd513305f5fdceeb0aa27a27db668491f9557a8fa6ac",
+      "publicBytes": 1805875,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:39.537330+00:00",
+      "url": "https://media.1001100.online/pages-media/4557057f531b162f2471fd513305f5fdceeb0aa27a27db668491f9557a8fa6ac/field-2-wrap-xor.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/field-4-wrap-and.gif",
+      "sha256": "d85584057fe829072e9912a6ad96feb384619fbbd7bc117cc515c99561a6d2f4",
+      "publicSha256": "d85584057fe829072e9912a6ad96feb384619fbbd7bc117cc515c99561a6d2f4",
+      "publicBytes": 352134,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:40.109824+00:00",
+      "url": "https://media.1001100.online/pages-media/d85584057fe829072e9912a6ad96feb384619fbbd7bc117cc515c99561a6d2f4/field-4-wrap-and.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/field-4-wrap-xor.gif",
+      "sha256": "5abd0303cb81c8b3402ebe84102e009575f5ade447da7e25a83e165f3c83ca37",
+      "publicSha256": "5abd0303cb81c8b3402ebe84102e009575f5ade447da7e25a83e165f3c83ca37",
+      "publicBytes": 1964019,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:40.115158+00:00",
+      "url": "https://media.1001100.online/pages-media/5abd0303cb81c8b3402ebe84102e009575f5ade447da7e25a83e165f3c83ca37/field-4-wrap-xor.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/field-4-reverse-xor.gif",
+      "sha256": "b6c25c74a5c9966873c6ddec8254451a04a9f4a47f4a0000c85b72e70199b02f",
+      "publicSha256": "b6c25c74a5c9966873c6ddec8254451a04a9f4a47f4a0000c85b72e70199b02f",
+      "publicBytes": 2370185,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:40.249311+00:00",
+      "url": "https://media.1001100.online/pages-media/b6c25c74a5c9966873c6ddec8254451a04a9f4a47f4a0000c85b72e70199b02f/field-4-reverse-xor.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/field-axes.gif",
+      "sha256": "0173e0e3b3473b42b579e1aae8ec278eb08c3feb400ede353f33e1a5a67c2376",
+      "publicSha256": "0173e0e3b3473b42b579e1aae8ec278eb08c3feb400ede353f33e1a5a67c2376",
+      "publicBytes": 1916816,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:40.396145+00:00",
+      "url": "https://media.1001100.online/pages-media/0173e0e3b3473b42b579e1aae8ec278eb08c3feb400ede353f33e1a5a67c2376/field-axes.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/hub-four-axes.gif",
+      "sha256": "26573497329eae6498a419c894d60430bc473b669074b9ddb31c84e4c31bbfa5",
+      "publicSha256": "26573497329eae6498a419c894d60430bc473b669074b9ddb31c84e4c31bbfa5",
+      "publicBytes": 2028291,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:41.221661+00:00",
+      "url": "https://media.1001100.online/pages-media/26573497329eae6498a419c894d60430bc473b669074b9ddb31c84e4c31bbfa5/hub-four-axes.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/hub-vertical-axes.gif",
+      "sha256": "695a460ad36d3e8369f6107bbd247e9db09ed515d170b40dc34dc27dc404195a",
+      "publicSha256": "695a460ad36d3e8369f6107bbd247e9db09ed515d170b40dc34dc27dc404195a",
+      "publicBytes": 2046576,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:41.350970+00:00",
+      "url": "https://media.1001100.online/pages-media/695a460ad36d3e8369f6107bbd247e9db09ed515d170b40dc34dc27dc404195a/hub-vertical-axes.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/hub-vertical.gif",
+      "sha256": "8cf8485a6366223dab953c044926e2a0e37ea4fb42e7009d8d994ec5519c3aa9",
+      "publicSha256": "8cf8485a6366223dab953c044926e2a0e37ea4fb42e7009d8d994ec5519c3aa9",
+      "publicBytes": 2032293,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:41.409981+00:00",
+      "url": "https://media.1001100.online/pages-media/8cf8485a6366223dab953c044926e2a0e37ea4fb42e7009d8d994ec5519c3aa9/hub-vertical.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/hub-four.gif",
+      "sha256": "2efbabc9eb5027219be99965e138b60e806637a24ab962defe715db546bb05aa",
+      "publicSha256": "2efbabc9eb5027219be99965e138b60e806637a24ab962defe715db546bb05aa",
+      "publicBytes": 1959810,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:41.555847+00:00",
+      "url": "https://media.1001100.online/pages-media/2efbabc9eb5027219be99965e138b60e806637a24ab962defe715db546bb05aa/hub-four.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/join-both.gif",
+      "sha256": "3adfdf59ff618a2da7d832f694f231be1cb24a171d6c077eee15ce43ad4c753a",
+      "publicSha256": "3adfdf59ff618a2da7d832f694f231be1cb24a171d6c077eee15ce43ad4c753a",
+      "publicBytes": 4397259,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:42.373266+00:00",
+      "url": "https://media.1001100.online/pages-media/3adfdf59ff618a2da7d832f694f231be1cb24a171d6c077eee15ce43ad4c753a/join-both.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/join-left.gif",
+      "sha256": "7f132613acec8c39914a60adcad7be181d572a18b8b6f4bb3b07e5126410f779",
+      "publicSha256": "7f132613acec8c39914a60adcad7be181d572a18b8b6f4bb3b07e5126410f779",
+      "publicBytes": 3314108,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:42.442703+00:00",
+      "url": "https://media.1001100.online/pages-media/7f132613acec8c39914a60adcad7be181d572a18b8b6f4bb3b07e5126410f779/join-left.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/pair.gif",
+      "sha256": "85b12f9cd9598e752aff7aad50f78d981d81ba05a3251537e0d86e2ce93fa439",
+      "publicSha256": "85b12f9cd9598e752aff7aad50f78d981d81ba05a3251537e0d86e2ce93fa439",
+      "publicBytes": 1939690,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:42.489244+00:00",
+      "url": "https://media.1001100.online/pages-media/85b12f9cd9598e752aff7aad50f78d981d81ba05a3251537e0d86e2ce93fa439/pair.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/join-right.gif",
+      "sha256": "6dbf1d91f1fe60af5b9121ce39924453d144ea66fe065626f1fb2317772194f9",
+      "publicSha256": "6dbf1d91f1fe60af5b9121ce39924453d144ea66fe065626f1fb2317772194f9",
+      "publicBytes": 2941748,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:42.830548+00:00",
+      "url": "https://media.1001100.online/pages-media/6dbf1d91f1fe60af5b9121ce39924453d144ea66fe065626f1fb2317772194f9/join-right.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/repeats.gif",
+      "sha256": "9c817460f60869f9137a32120cd696babadef706fbe752e2d0421251f1dc6e8c",
+      "publicSha256": "9c817460f60869f9137a32120cd696babadef706fbe752e2d0421251f1dc6e8c",
+      "publicBytes": 2419158,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:43.338775+00:00",
+      "url": "https://media.1001100.online/pages-media/9c817460f60869f9137a32120cd696babadef706fbe752e2d0421251f1dc6e8c/repeats.gif"
+    },
+    {
+      "path": "issledovanie/image-journal/rhomb-collection/gifs/square.gif",
+      "sha256": "444b6d4ea1630ec89aeadd19f05b6cc301bff3becfb384f22239d1798fc8d702",
+      "publicSha256": "444b6d4ea1630ec89aeadd19f05b6cc301bff3becfb384f22239d1798fc8d702",
+      "publicBytes": 1823154,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:43.373000+00:00",
+      "url": "https://media.1001100.online/pages-media/444b6d4ea1630ec89aeadd19f05b6cc301bff3becfb384f22239d1798fc8d702/square.gif"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/crystal-color-thumb.png",
+      "sha256": "993ae7288668eb2d2919b2737b08b1cc7185b44cb43ca820b0cc32fe39880244",
+      "publicSha256": "993ae7288668eb2d2919b2737b08b1cc7185b44cb43ca820b0cc32fe39880244",
+      "publicBytes": 239256,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:43.407819+00:00",
+      "url": "https://media.1001100.online/pages-media/993ae7288668eb2d2919b2737b08b1cc7185b44cb43ca820b0cc32fe39880244/crystal-color-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/crystal-color.png",
+      "sha256": "cc0202c557634704461bbb09b294b869aabcc78aef169036a81d4ef6b57be654",
+      "publicSha256": "cc0202c557634704461bbb09b294b869aabcc78aef169036a81d4ef6b57be654",
+      "publicBytes": 1522997,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:43.743937+00:00",
+      "url": "https://media.1001100.online/pages-media/cc0202c557634704461bbb09b294b869aabcc78aef169036a81d4ef6b57be654/crystal-color.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/crystal-mono-thumb.png",
+      "sha256": "d4eb60b973eee8bfe257948cbcd3b801caa6219f7cefe102adc71b585be94f11",
+      "publicSha256": "d4eb60b973eee8bfe257948cbcd3b801caa6219f7cefe102adc71b585be94f11",
+      "publicBytes": 175013,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:44.127284+00:00",
+      "url": "https://media.1001100.online/pages-media/d4eb60b973eee8bfe257948cbcd3b801caa6219f7cefe102adc71b585be94f11/crystal-mono-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/crystal-mono.png",
+      "sha256": "217127f9491e8ed2ccfb95f4ff213daf8524b2a52f6fd607de355c4e1f694ca2",
+      "publicSha256": "217127f9491e8ed2ccfb95f4ff213daf8524b2a52f6fd607de355c4e1f694ca2",
+      "publicBytes": 1215303,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:44.187565+00:00",
+      "url": "https://media.1001100.online/pages-media/217127f9491e8ed2ccfb95f4ff213daf8524b2a52f6fd607de355c4e1f694ca2/crystal-mono.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/eight-winds-color-thumb.png",
+      "sha256": "c5955da360807b8cacf85bbb707b5f782381680003b89722cf206ffd266bf590",
+      "publicSha256": "c5955da360807b8cacf85bbb707b5f782381680003b89722cf206ffd266bf590",
+      "publicBytes": 217267,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:44.231614+00:00",
+      "url": "https://media.1001100.online/pages-media/c5955da360807b8cacf85bbb707b5f782381680003b89722cf206ffd266bf590/eight-winds-color-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/eight-winds-color.png",
+      "sha256": "31c5f5201dd68358228013f9d401f249b858e4862be961c326a8bfaefbbfb58c",
+      "publicSha256": "31c5f5201dd68358228013f9d401f249b858e4862be961c326a8bfaefbbfb58c",
+      "publicBytes": 2726070,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:44.852021+00:00",
+      "url": "https://media.1001100.online/pages-media/31c5f5201dd68358228013f9d401f249b858e4862be961c326a8bfaefbbfb58c/eight-winds-color.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/eight-winds-mono-thumb.png",
+      "sha256": "3da5670743a62cc82df7cd913ee052a2690eec1caa434254ee64f8107ebca720",
+      "publicSha256": "3da5670743a62cc82df7cd913ee052a2690eec1caa434254ee64f8107ebca720",
+      "publicBytes": 121937,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:44.868937+00:00",
+      "url": "https://media.1001100.online/pages-media/3da5670743a62cc82df7cd913ee052a2690eec1caa434254ee64f8107ebca720/eight-winds-mono-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/fault-color-thumb.png",
+      "sha256": "dbcf17ffbaf489bcdac1ebb8e5c6c48ff22057ae890f0bba0cc45fadb57989dd",
+      "publicSha256": "dbcf17ffbaf489bcdac1ebb8e5c6c48ff22057ae890f0bba0cc45fadb57989dd",
+      "publicBytes": 137569,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:45.107609+00:00",
+      "url": "https://media.1001100.online/pages-media/dbcf17ffbaf489bcdac1ebb8e5c6c48ff22057ae890f0bba0cc45fadb57989dd/fault-color-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/eight-winds-mono.png",
+      "sha256": "727a016d53bd739b960f8a84ac54d9a014301cfe3ff9688be68b70bbb5ee97b3",
+      "publicSha256": "727a016d53bd739b960f8a84ac54d9a014301cfe3ff9688be68b70bbb5ee97b3",
+      "publicBytes": 1716288,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:45.162032+00:00",
+      "url": "https://media.1001100.online/pages-media/727a016d53bd739b960f8a84ac54d9a014301cfe3ff9688be68b70bbb5ee97b3/eight-winds-mono.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/fault-mono-thumb.png",
+      "sha256": "103b09b510e6d0510d7fdaf14fdca6e5b2dceeee41a959b9fca9e7193d168393",
+      "publicSha256": "103b09b510e6d0510d7fdaf14fdca6e5b2dceeee41a959b9fca9e7193d168393",
+      "publicBytes": 82676,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:45.624712+00:00",
+      "url": "https://media.1001100.online/pages-media/103b09b510e6d0510d7fdaf14fdca6e5b2dceeee41a959b9fca9e7193d168393/fault-mono-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/fault-color.png",
+      "sha256": "984c23fdf3d6dfb8579b3fbae687c96d1164cee88e7831ae7ab0434480a015cb",
+      "publicSha256": "984c23fdf3d6dfb8579b3fbae687c96d1164cee88e7831ae7ab0434480a015cb",
+      "publicBytes": 1468355,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:45.813006+00:00",
+      "url": "https://media.1001100.online/pages-media/984c23fdf3d6dfb8579b3fbae687c96d1164cee88e7831ae7ab0434480a015cb/fault-color.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/fault-mono.png",
+      "sha256": "c8f6484f15fc2a09620aa740478a652cdf16c1d074dfc29371787e8e84563eb0",
+      "publicSha256": "c8f6484f15fc2a09620aa740478a652cdf16c1d074dfc29371787e8e84563eb0",
+      "publicBytes": 1001094,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:46.096793+00:00",
+      "url": "https://media.1001100.online/pages-media/c8f6484f15fc2a09620aa740478a652cdf16c1d074dfc29371787e8e84563eb0/fault-mono.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-animatrix-excel-thumb.png",
+      "sha256": "5adfd3910984429a80433a38e04f74bab08547108240dce52e1449f5d6234e8a",
+      "publicSha256": "5adfd3910984429a80433a38e04f74bab08547108240dce52e1449f5d6234e8a",
+      "publicBytes": 208649,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:46.100624+00:00",
+      "url": "https://media.1001100.online/pages-media/5adfd3910984429a80433a38e04f74bab08547108240dce52e1449f5d6234e8a/geometric-animatrix-excel-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-animatrix-gaps-thumb.png",
+      "sha256": "981eb57e2b947fc21f1c3fc57fed7379e2109cfd36c0792eedb5bc69a5a265fb",
+      "publicSha256": "981eb57e2b947fc21f1c3fc57fed7379e2109cfd36c0792eedb5bc69a5a265fb",
+      "publicBytes": 180213,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:46.647921+00:00",
+      "url": "https://media.1001100.online/pages-media/981eb57e2b947fc21f1c3fc57fed7379e2109cfd36c0792eedb5bc69a5a265fb/geometric-animatrix-gaps-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-animatrix-wave-thumb.png",
+      "sha256": "196e80668c2d0c5fe37371321eb73b9ca44bd093ffff87b4f9dcf3cdac66fdee",
+      "publicSha256": "196e80668c2d0c5fe37371321eb73b9ca44bd093ffff87b4f9dcf3cdac66fdee",
+      "publicBytes": 170895,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:46.971302+00:00",
+      "url": "https://media.1001100.online/pages-media/196e80668c2d0c5fe37371321eb73b9ca44bd093ffff87b4f9dcf3cdac66fdee/geometric-animatrix-wave-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-animatrix-gaps.png",
+      "sha256": "0823b3f523c0d804a75ec4c47f7e897de86162b93b39ee018bc00d7839eb4048",
+      "publicSha256": "0823b3f523c0d804a75ec4c47f7e897de86162b93b39ee018bc00d7839eb4048",
+      "publicBytes": 874817,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:46.985573+00:00",
+      "url": "https://media.1001100.online/pages-media/0823b3f523c0d804a75ec4c47f7e897de86162b93b39ee018bc00d7839eb4048/geometric-animatrix-gaps.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-animatrix-excel.png",
+      "sha256": "461047e2037eaef1bbec0f2ed65593421c3542ec8bfda47309aa1e60a002f761",
+      "publicSha256": "461047e2037eaef1bbec0f2ed65593421c3542ec8bfda47309aa1e60a002f761",
+      "publicBytes": 373198,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:47.224073+00:00",
+      "url": "https://media.1001100.online/pages-media/461047e2037eaef1bbec0f2ed65593421c3542ec8bfda47309aa1e60a002f761/geometric-animatrix-excel.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-pendulums-counter-thumb.png",
+      "sha256": "09b02ef859247c8477bebc574e2236fee4c9f6702e92f928f377fd23504254a3",
+      "publicSha256": "09b02ef859247c8477bebc574e2236fee4c9f6702e92f928f377fd23504254a3",
+      "publicBytes": 184425,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:47.650413+00:00",
+      "url": "https://media.1001100.online/pages-media/09b02ef859247c8477bebc574e2236fee4c9f6702e92f928f377fd23504254a3/geometric-pendulums-counter-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-pendulums-counter.png",
+      "sha256": "e423e9996fc82821f60e685f1ad53d7646ac01efc6aa41380ac9d00844fd8a10",
+      "publicSha256": "e423e9996fc82821f60e685f1ad53d7646ac01efc6aa41380ac9d00844fd8a10",
+      "publicBytes": 324218,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:47.926220+00:00",
+      "url": "https://media.1001100.online/pages-media/e423e9996fc82821f60e685f1ad53d7646ac01efc6aa41380ac9d00844fd8a10/geometric-pendulums-counter.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-pendulums-duet-thumb.png",
+      "sha256": "5fc3e6f8983840ed8723865d3178f794266abc9c0de38ad4d773ee59550370d3",
+      "publicSha256": "5fc3e6f8983840ed8723865d3178f794266abc9c0de38ad4d773ee59550370d3",
+      "publicBytes": 226696,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:47.944308+00:00",
+      "url": "https://media.1001100.online/pages-media/5fc3e6f8983840ed8723865d3178f794266abc9c0de38ad4d773ee59550370d3/geometric-pendulums-duet-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-pendulums-duet.png",
+      "sha256": "6d44e90b6480949185c0ed5140b0f6e9ab582a72703b9d2aa46fe895d3cd617a",
+      "publicSha256": "6d44e90b6480949185c0ed5140b0f6e9ab582a72703b9d2aa46fe895d3cd617a",
+      "publicBytes": 318685,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:48.459054+00:00",
+      "url": "https://media.1001100.online/pages-media/6d44e90b6480949185c0ed5140b0f6e9ab582a72703b9d2aa46fe895d3cd617a/geometric-pendulums-duet.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-animatrix-wave.png",
+      "sha256": "96e4fb7e1a8746ff8ca6a7d64c7d8662986e3874c0b09a9eb628a8be3a088c1d",
+      "publicSha256": "96e4fb7e1a8746ff8ca6a7d64c7d8662986e3874c0b09a9eb628a8be3a088c1d",
+      "publicBytes": 316364,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:48.682486+00:00",
+      "url": "https://media.1001100.online/pages-media/96e4fb7e1a8746ff8ca6a7d64c7d8662986e3874c0b09a9eb628a8be3a088c1d/geometric-animatrix-wave.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-pendulums-trail.png",
+      "sha256": "f9150f488f6f3df86cc17545e9d528e0aeb9bc3f88e0c033194e33a33cf570cd",
+      "publicSha256": "f9150f488f6f3df86cc17545e9d528e0aeb9bc3f88e0c033194e33a33cf570cd",
+      "publicBytes": 422485,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:48.786166+00:00",
+      "url": "https://media.1001100.online/pages-media/f9150f488f6f3df86cc17545e9d528e0aeb9bc3f88e0c033194e33a33cf570cd/geometric-pendulums-trail.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-pendulums-trail-thumb.png",
+      "sha256": "d8be613937be183b26fc78a639fe091735559cb3773b0cd411621540d18e8389",
+      "publicSha256": "d8be613937be183b26fc78a639fe091735559cb3773b0cd411621540d18e8389",
+      "publicBytes": 232119,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:48.817826+00:00",
+      "url": "https://media.1001100.online/pages-media/d8be613937be183b26fc78a639fe091735559cb3773b0cd411621540d18e8389/geometric-pendulums-trail-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-rgb-prism-thumb.png",
+      "sha256": "2b648180009cc785a2f0a29b3ae8c67e9a131e0a9c390b94ec72578735c86f01",
+      "publicSha256": "2b648180009cc785a2f0a29b3ae8c67e9a131e0a9c390b94ec72578735c86f01",
+      "publicBytes": 79637,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:49.122077+00:00",
+      "url": "https://media.1001100.online/pages-media/2b648180009cc785a2f0a29b3ae8c67e9a131e0a9c390b94ec72578735c86f01/geometric-rgb-prism-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-rgb-prism.png",
+      "sha256": "7f2688509ffc261dc3813d17e7556d1a9a24dd6e420f06cbe8b3f57484b6d9ad",
+      "publicSha256": "7f2688509ffc261dc3813d17e7556d1a9a24dd6e420f06cbe8b3f57484b6d9ad",
+      "publicBytes": 241374,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:49.404243+00:00",
+      "url": "https://media.1001100.online/pages-media/7f2688509ffc261dc3813d17e7556d1a9a24dd6e420f06cbe8b3f57484b6d9ad/geometric-rgb-prism.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-rgb-stereo-thumb.png",
+      "sha256": "ed9770dca414c08108c3f4dcb638cb73b9c4113f9f3257544c070f1626791e7c",
+      "publicSha256": "ed9770dca414c08108c3f4dcb638cb73b9c4113f9f3257544c070f1626791e7c",
+      "publicBytes": 96796,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:49.533394+00:00",
+      "url": "https://media.1001100.online/pages-media/ed9770dca414c08108c3f4dcb638cb73b9c4113f9f3257544c070f1626791e7c/geometric-rgb-stereo-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-rgb-stereo.png",
+      "sha256": "d3bbae5392c57eb6485e452b68cb7f93949fdd6aebbb0a59a1455633c8cb5b87",
+      "publicSha256": "d3bbae5392c57eb6485e452b68cb7f93949fdd6aebbb0a59a1455633c8cb5b87",
+      "publicBytes": 149548,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:49.551451+00:00",
+      "url": "https://media.1001100.online/pages-media/d3bbae5392c57eb6485e452b68cb7f93949fdd6aebbb0a59a1455633c8cb5b87/geometric-rgb-stereo.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-rgb-triad-thumb.png",
+      "sha256": "592eb2186dca8bff81dd3bd93c44ddd6fb1c649db372ca7c0160f0e570785b38",
+      "publicSha256": "592eb2186dca8bff81dd3bd93c44ddd6fb1c649db372ca7c0160f0e570785b38",
+      "publicBytes": 137258,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:49.876863+00:00",
+      "url": "https://media.1001100.online/pages-media/592eb2186dca8bff81dd3bd93c44ddd6fb1c649db372ca7c0160f0e570785b38/geometric-rgb-triad-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-rgb-triad.png",
+      "sha256": "50d62a9075db8e0df39643a3685877807416fbd5c58074f77d0d44a9b6b8462c",
+      "publicSha256": "50d62a9075db8e0df39643a3685877807416fbd5c58074f77d0d44a9b6b8462c",
+      "publicBytes": 318764,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:50.177690+00:00",
+      "url": "https://media.1001100.online/pages-media/50d62a9075db8e0df39643a3685877807416fbd5c58074f77d0d44a9b6b8462c/geometric-rgb-triad.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-rhombi-aurora.png",
+      "sha256": "103afc734f5cd1e79307ee125518eee3534dc2188b19f0f37ec8d90c42f47bfc",
+      "publicSha256": "103afc734f5cd1e79307ee125518eee3534dc2188b19f0f37ec8d90c42f47bfc",
+      "publicBytes": 557013,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:50.333909+00:00",
+      "url": "https://media.1001100.online/pages-media/103afc734f5cd1e79307ee125518eee3534dc2188b19f0f37ec8d90c42f47bfc/geometric-rhombi-aurora.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-rhombi-aurora-thumb.png",
+      "sha256": "cc9b2aa2e6b26d11b075f2b08654c1a355db1f2aa13b7abdd8ceb2eafe0c7688",
+      "publicSha256": "cc9b2aa2e6b26d11b075f2b08654c1a355db1f2aa13b7abdd8ceb2eafe0c7688",
+      "publicBytes": 146625,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:50.537764+00:00",
+      "url": "https://media.1001100.online/pages-media/cc9b2aa2e6b26d11b075f2b08654c1a355db1f2aa13b7abdd8ceb2eafe0c7688/geometric-rhombi-aurora-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-rhombi-axes-thumb.png",
+      "sha256": "ed691394f6c655551a279abcddf4be0e4094d9214ba494701b782a1b504ec06f",
+      "publicSha256": "ed691394f6c655551a279abcddf4be0e4094d9214ba494701b782a1b504ec06f",
+      "publicBytes": 164660,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:51.036428+00:00",
+      "url": "https://media.1001100.online/pages-media/ed691394f6c655551a279abcddf4be0e4094d9214ba494701b782a1b504ec06f/geometric-rhombi-axes-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-rhombi-axes.png",
+      "sha256": "f35562097cdc9247adc0edaa15fbd49dc53d40438918d32d806652d5137f6570",
+      "publicSha256": "f35562097cdc9247adc0edaa15fbd49dc53d40438918d32d806652d5137f6570",
+      "publicBytes": 591342,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:51.261457+00:00",
+      "url": "https://media.1001100.online/pages-media/f35562097cdc9247adc0edaa15fbd49dc53d40438918d32d806652d5137f6570/geometric-rhombi-axes.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-rhombi-mosaic-thumb.png",
+      "sha256": "f0a2110c8467f6913e738265096aa8d78928ddf85fe15209ec8f6910edf895e7",
+      "publicSha256": "f0a2110c8467f6913e738265096aa8d78928ddf85fe15209ec8f6910edf895e7",
+      "publicBytes": 193423,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:51.362965+00:00",
+      "url": "https://media.1001100.online/pages-media/f0a2110c8467f6913e738265096aa8d78928ddf85fe15209ec8f6910edf895e7/geometric-rhombi-mosaic-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-rhombi-mosaic.png",
+      "sha256": "eee8ef0b4cc2d5242f0598527d1e81965ba635e8ef363bb67783c7ab8e20c391",
+      "publicSha256": "eee8ef0b4cc2d5242f0598527d1e81965ba635e8ef363bb67783c7ab8e20c391",
+      "publicBytes": 971132,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:51.608800+00:00",
+      "url": "https://media.1001100.online/pages-media/eee8ef0b4cc2d5242f0598527d1e81965ba635e8ef363bb67783c7ab8e20c391/geometric-rhombi-mosaic.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-sierpinski-electric-thumb.png",
+      "sha256": "3ab41af758d1f702b7b82d12e058f799fa9a13a2e575f1e4a5977209d308c638",
+      "publicSha256": "3ab41af758d1f702b7b82d12e058f799fa9a13a2e575f1e4a5977209d308c638",
+      "publicBytes": 146922,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:51.842408+00:00",
+      "url": "https://media.1001100.online/pages-media/3ab41af758d1f702b7b82d12e058f799fa9a13a2e575f1e4a5977209d308c638/geometric-sierpinski-electric-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-sierpinski-interference-thumb.png",
+      "sha256": "42a214e90c7888d1db50353bbe2ed66a3449d399ec25673e1595ef46c28429c8",
+      "publicSha256": "42a214e90c7888d1db50353bbe2ed66a3449d399ec25673e1595ef46c28429c8",
+      "publicBytes": 157693,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:52.122608+00:00",
+      "url": "https://media.1001100.online/pages-media/42a214e90c7888d1db50353bbe2ed66a3449d399ec25673e1595ef46c28429c8/geometric-sierpinski-interference-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-sierpinski-electric.png",
+      "sha256": "798e2bd025bc1957bfd3616fb8329f856e098469c15b679d2ad9a5074497b4b0",
+      "publicSha256": "798e2bd025bc1957bfd3616fb8329f856e098469c15b679d2ad9a5074497b4b0",
+      "publicBytes": 642378,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:52.189607+00:00",
+      "url": "https://media.1001100.online/pages-media/798e2bd025bc1957bfd3616fb8329f856e098469c15b679d2ad9a5074497b4b0/geometric-sierpinski-electric.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-sierpinski-interference.png",
+      "sha256": "b80fa8af6b0f8690990eb1203f1afc2f50f7520659e3258f6ad3f272192a85db",
+      "publicSha256": "b80fa8af6b0f8690990eb1203f1afc2f50f7520659e3258f6ad3f272192a85db",
+      "publicBytes": 339671,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:52.426051+00:00",
+      "url": "https://media.1001100.online/pages-media/b80fa8af6b0f8690990eb1203f1afc2f50f7520659e3258f6ad3f272192a85db/geometric-sierpinski-interference.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-sierpinski-solar-thumb.png",
+      "sha256": "465ad789fe7e1d6555317767b77e36c77a667104a75edbbab6f2a266fb6f0722",
+      "publicSha256": "465ad789fe7e1d6555317767b77e36c77a667104a75edbbab6f2a266fb6f0722",
+      "publicBytes": 101647,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:52.555200+00:00",
+      "url": "https://media.1001100.online/pages-media/465ad789fe7e1d6555317767b77e36c77a667104a75edbbab6f2a266fb6f0722/geometric-sierpinski-solar-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/geometric-sierpinski-solar.png",
+      "sha256": "bd4dbc10fb2029ba31427959889c4d78753291975f4277af9e9233aec2b3fbc9",
+      "publicSha256": "bd4dbc10fb2029ba31427959889c4d78753291975f4277af9e9233aec2b3fbc9",
+      "publicBytes": 376494,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:52.935862+00:00",
+      "url": "https://media.1001100.online/pages-media/bd4dbc10fb2029ba31427959889c4d78753291975f4277af9e9233aec2b3fbc9/geometric-sierpinski-solar.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/meridian-color-thumb.png",
+      "sha256": "fcea2c035032aa846f85917fe3dd1538877d57def0143a9ddc32da54c1a41e8b",
+      "publicSha256": "fcea2c035032aa846f85917fe3dd1538877d57def0143a9ddc32da54c1a41e8b",
+      "publicBytes": 221306,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:53.028832+00:00",
+      "url": "https://media.1001100.online/pages-media/fcea2c035032aa846f85917fe3dd1538877d57def0143a9ddc32da54c1a41e8b/meridian-color-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/meridian-color.png",
+      "sha256": "ac180e3e197630e6904e4d1226b3cc3338f3faf3483f07e96b7c59bc907febed",
+      "publicSha256": "ac180e3e197630e6904e4d1226b3cc3338f3faf3483f07e96b7c59bc907febed",
+      "publicBytes": 1885005,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:53.383865+00:00",
+      "url": "https://media.1001100.online/pages-media/ac180e3e197630e6904e4d1226b3cc3338f3faf3483f07e96b7c59bc907febed/meridian-color.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/meridian-mono-thumb.png",
+      "sha256": "dc4b42f5dc9c333e7ca65abad32a3cabefb37507a83543d884ff9bfb32324169",
+      "publicSha256": "dc4b42f5dc9c333e7ca65abad32a3cabefb37507a83543d884ff9bfb32324169",
+      "publicBytes": 117308,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:53.393122+00:00",
+      "url": "https://media.1001100.online/pages-media/dc4b42f5dc9c333e7ca65abad32a3cabefb37507a83543d884ff9bfb32324169/meridian-mono-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/shadow-color-thumb.png",
+      "sha256": "639ea3698208e2f8a0639aa249b35f9a8a6c381e057bc8ae139d3ff03e282ae1",
+      "publicSha256": "639ea3698208e2f8a0639aa249b35f9a8a6c381e057bc8ae139d3ff03e282ae1",
+      "publicBytes": 214941,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:53.790654+00:00",
+      "url": "https://media.1001100.online/pages-media/639ea3698208e2f8a0639aa249b35f9a8a6c381e057bc8ae139d3ff03e282ae1/shadow-color-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/meridian-mono.png",
+      "sha256": "14f7bf18df0f12c58f8b79d02f8abc73f73d150baafcbfaccc51e1cd6af417a5",
+      "publicSha256": "14f7bf18df0f12c58f8b79d02f8abc73f73d150baafcbfaccc51e1cd6af417a5",
+      "publicBytes": 1145946,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:53.903376+00:00",
+      "url": "https://media.1001100.online/pages-media/14f7bf18df0f12c58f8b79d02f8abc73f73d150baafcbfaccc51e1cd6af417a5/meridian-mono.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/shadow-mono-thumb.png",
+      "sha256": "c2ad30151507e1087dd7c7dcbf95694fead28b5f63ef5f9a8ee4872db421f94e",
+      "publicSha256": "c2ad30151507e1087dd7c7dcbf95694fead28b5f63ef5f9a8ee4872db421f94e",
+      "publicBytes": 134329,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:54.268504+00:00",
+      "url": "https://media.1001100.online/pages-media/c2ad30151507e1087dd7c7dcbf95694fead28b5f63ef5f9a8ee4872db421f94e/shadow-mono-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/shadow-color.png",
+      "sha256": "78404adde9cd4169a512e545b61d132d32e37a8402163cba85f09fb1d21a340f",
+      "publicSha256": "78404adde9cd4169a512e545b61d132d32e37a8402163cba85f09fb1d21a340f",
+      "publicBytes": 1715676,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:54.341496+00:00",
+      "url": "https://media.1001100.online/pages-media/78404adde9cd4169a512e545b61d132d32e37a8402163cba85f09fb1d21a340f/shadow-color.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/two-rivers-color-thumb.png",
+      "sha256": "ec3f550bb103e98937cc366e8bc4145edf30b9cf639157a99a1c157469385efc",
+      "publicSha256": "ec3f550bb103e98937cc366e8bc4145edf30b9cf639157a99a1c157469385efc",
+      "publicBytes": 176553,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:54.670740+00:00",
+      "url": "https://media.1001100.online/pages-media/ec3f550bb103e98937cc366e8bc4145edf30b9cf639157a99a1c157469385efc/two-rivers-color-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/shadow-mono.png",
+      "sha256": "dd1eef6a65202a4acea24ff8a0756a5c36b2fd0f739977e554e15a2559275cb9",
+      "publicSha256": "dd1eef6a65202a4acea24ff8a0756a5c36b2fd0f739977e554e15a2559275cb9",
+      "publicBytes": 1179418,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:54.712664+00:00",
+      "url": "https://media.1001100.online/pages-media/dd1eef6a65202a4acea24ff8a0756a5c36b2fd0f739977e554e15a2559275cb9/shadow-mono.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/two-rivers-mono-thumb.png",
+      "sha256": "d1bf09f227703303e52e7672394b2ddd637140724d82c3c6c82ccf6d456d34d3",
+      "publicSha256": "d1bf09f227703303e52e7672394b2ddd637140724d82c3c6c82ccf6d456d34d3",
+      "publicBytes": 113228,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:55.005706+00:00",
+      "url": "https://media.1001100.online/pages-media/d1bf09f227703303e52e7672394b2ddd637140724d82c3c6c82ccf6d456d34d3/two-rivers-mono-thumb.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/two-rivers-color.png",
+      "sha256": "7bbf6c5f503a27a86bc7e0c0d5713799eab9bb3ea48acfbca58ca9b777809262",
+      "publicSha256": "7bbf6c5f503a27a86bc7e0c0d5713799eab9bb3ea48acfbca58ca9b777809262",
+      "publicBytes": 2138855,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:55.385389+00:00",
+      "url": "https://media.1001100.online/pages-media/7bbf6c5f503a27a86bc7e0c0d5713799eab9bb3ea48acfbca58ca9b777809262/two-rivers-color.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/wallpapers/two-rivers-mono.png",
+      "sha256": "d75c29b3c734e448f12cdcaf82307c0c7befac778408e55563aa1edfe64712b1",
+      "publicSha256": "d75c29b3c734e448f12cdcaf82307c0c7befac778408e55563aa1edfe64712b1",
+      "publicBytes": 1592110,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:55.720108+00:00",
+      "url": "https://media.1001100.online/pages-media/d75c29b3c734e448f12cdcaf82307c0c7befac778408e55563aa1edfe64712b1/two-rivers-mono.png"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/crystal-mono.svg",
+      "sha256": "1fa458671b396888c5ad825c433e1b66510f6000bc89250ca012446d402cbbef",
+      "publicSha256": "1fa458671b396888c5ad825c433e1b66510f6000bc89250ca012446d402cbbef",
+      "publicBytes": 702174,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:55.798459+00:00",
+      "url": "https://media.1001100.online/pages-media/1fa458671b396888c5ad825c433e1b66510f6000bc89250ca012446d402cbbef/crystal-mono.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/crystal-color.svg",
+      "sha256": "48e7f33ecfe580bc32c11ea4bebfc5b4c69652709f14e9e7dab243a6323e417b",
+      "publicSha256": "48e7f33ecfe580bc32c11ea4bebfc5b4c69652709f14e9e7dab243a6323e417b",
+      "publicBytes": 702174,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:55.842678+00:00",
+      "url": "https://media.1001100.online/pages-media/48e7f33ecfe580bc32c11ea4bebfc5b4c69652709f14e9e7dab243a6323e417b/crystal-color.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/eight-winds-color.svg",
+      "sha256": "88a9e25f75e3b3d956b87295982736d466e6e4e87f21c0267d4e65f9fd903020",
+      "publicSha256": "88a9e25f75e3b3d956b87295982736d466e6e4e87f21c0267d4e65f9fd903020",
+      "publicBytes": 3137076,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:56.422677+00:00",
+      "url": "https://media.1001100.online/pages-media/88a9e25f75e3b3d956b87295982736d466e6e4e87f21c0267d4e65f9fd903020/eight-winds-color.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/eight-winds-mono.svg",
+      "sha256": "f67557eda3dfcd2100bf31abf6cf5ebfdde3b757bb7e2bde44bfc23e4d7acb6e",
+      "publicSha256": "f67557eda3dfcd2100bf31abf6cf5ebfdde3b757bb7e2bde44bfc23e4d7acb6e",
+      "publicBytes": 3137076,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:56.607401+00:00",
+      "url": "https://media.1001100.online/pages-media/f67557eda3dfcd2100bf31abf6cf5ebfdde3b757bb7e2bde44bfc23e4d7acb6e/eight-winds-mono.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/fault-mono.svg",
+      "sha256": "bdfbed81f7334b156c462e6956232f2f4c5986d26832724a920ef3d100665b6a",
+      "publicSha256": "bdfbed81f7334b156c462e6956232f2f4c5986d26832724a920ef3d100665b6a",
+      "publicBytes": 1782246,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:56.613519+00:00",
+      "url": "https://media.1001100.online/pages-media/bdfbed81f7334b156c462e6956232f2f4c5986d26832724a920ef3d100665b6a/fault-mono.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/fault-color.svg",
+      "sha256": "36f2446c51fd7f6089a191627fa88525aae4fa9080657f640f00187aee47e1d5",
+      "publicSha256": "36f2446c51fd7f6089a191627fa88525aae4fa9080657f640f00187aee47e1d5",
+      "publicBytes": 1782246,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:56.822451+00:00",
+      "url": "https://media.1001100.online/pages-media/36f2446c51fd7f6089a191627fa88525aae4fa9080657f640f00187aee47e1d5/fault-color.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/geometric-animatrix-excel.svg",
+      "sha256": "4ba14654a07be9312ae7571e8db0ed618c629fba39735c0685adcba78b106c12",
+      "publicSha256": "4ba14654a07be9312ae7571e8db0ed618c629fba39735c0685adcba78b106c12",
+      "publicBytes": 181202,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:57.210574+00:00",
+      "url": "https://media.1001100.online/pages-media/4ba14654a07be9312ae7571e8db0ed618c629fba39735c0685adcba78b106c12/geometric-animatrix-excel.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/geometric-animatrix-gaps.svg",
+      "sha256": "e7ceb31dad3478a4d9a96a41109af2ae9ec9192999d6b6a6f9273c23524050ab",
+      "publicSha256": "e7ceb31dad3478a4d9a96a41109af2ae9ec9192999d6b6a6f9273c23524050ab",
+      "publicBytes": 99259,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:57.333849+00:00",
+      "url": "https://media.1001100.online/pages-media/e7ceb31dad3478a4d9a96a41109af2ae9ec9192999d6b6a6f9273c23524050ab/geometric-animatrix-gaps.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/geometric-animatrix-wave.svg",
+      "sha256": "7a04ca7a612bfda0d5815ba81e28b3397652d02f4bc923d2bbdb263d468b69c0",
+      "publicSha256": "7a04ca7a612bfda0d5815ba81e28b3397652d02f4bc923d2bbdb263d468b69c0",
+      "publicBytes": 233861,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:57.485386+00:00",
+      "url": "https://media.1001100.online/pages-media/7a04ca7a612bfda0d5815ba81e28b3397652d02f4bc923d2bbdb263d468b69c0/geometric-animatrix-wave.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/geometric-pendulums-duet.svg",
+      "sha256": "b020602f32f904c92ded92830837cceca4115012919203c390cf98de90ede22e",
+      "publicSha256": "b020602f32f904c92ded92830837cceca4115012919203c390cf98de90ede22e",
+      "publicBytes": 145658,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:57.887921+00:00",
+      "url": "https://media.1001100.online/pages-media/b020602f32f904c92ded92830837cceca4115012919203c390cf98de90ede22e/geometric-pendulums-duet.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/geometric-pendulums-counter.svg",
+      "sha256": "e8776788df628bcacd3c8b07a3f4271f82f1779547cb1ed3996fddb92dad32f7",
+      "publicSha256": "e8776788df628bcacd3c8b07a3f4271f82f1779547cb1ed3996fddb92dad32f7",
+      "publicBytes": 232725,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:57.946234+00:00",
+      "url": "https://media.1001100.online/pages-media/e8776788df628bcacd3c8b07a3f4271f82f1779547cb1ed3996fddb92dad32f7/geometric-pendulums-counter.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/geometric-rgb-prism.svg",
+      "sha256": "c218f5bfe3977078232dbcc525a3ea9db5a766b5a035de36ff3f2613312902ec",
+      "publicSha256": "c218f5bfe3977078232dbcc525a3ea9db5a766b5a035de36ff3f2613312902ec",
+      "publicBytes": 33576,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:58.168112+00:00",
+      "url": "https://media.1001100.online/pages-media/c218f5bfe3977078232dbcc525a3ea9db5a766b5a035de36ff3f2613312902ec/geometric-rgb-prism.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/geometric-pendulums-trail.svg",
+      "sha256": "e904e318ad312b81b863c7b0190bb930e65898a57fe0b11581a38fab5417282f",
+      "publicSha256": "e904e318ad312b81b863c7b0190bb930e65898a57fe0b11581a38fab5417282f",
+      "publicBytes": 199775,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:58.320601+00:00",
+      "url": "https://media.1001100.online/pages-media/e904e318ad312b81b863c7b0190bb930e65898a57fe0b11581a38fab5417282f/geometric-pendulums-trail.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/geometric-rgb-triad.svg",
+      "sha256": "43e25705562c82e99e2f206a5ca89a5845deb024ad243da124bfc28061c73a56",
+      "publicSha256": "43e25705562c82e99e2f206a5ca89a5845deb024ad243da124bfc28061c73a56",
+      "publicBytes": 76573,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:58.628337+00:00",
+      "url": "https://media.1001100.online/pages-media/43e25705562c82e99e2f206a5ca89a5845deb024ad243da124bfc28061c73a56/geometric-rgb-triad.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/geometric-rgb-stereo.svg",
+      "sha256": "146623b7f68834dce1c275eb53abefd3d3db4df6f494d5e3dce8d5a167baa0bc",
+      "publicSha256": "146623b7f68834dce1c275eb53abefd3d3db4df6f494d5e3dce8d5a167baa0bc",
+      "publicBytes": 108529,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:58.753796+00:00",
+      "url": "https://media.1001100.online/pages-media/146623b7f68834dce1c275eb53abefd3d3db4df6f494d5e3dce8d5a167baa0bc/geometric-rgb-stereo.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/geometric-rhombi-aurora.svg",
+      "sha256": "d8beb658c5c29a667b9b504b2b4b379d8d6c22839be44366f3723b65bcc2b367",
+      "publicSha256": "d8beb658c5c29a667b9b504b2b4b379d8d6c22839be44366f3723b65bcc2b367",
+      "publicBytes": 31892,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:58.844687+00:00",
+      "url": "https://media.1001100.online/pages-media/d8beb658c5c29a667b9b504b2b4b379d8d6c22839be44366f3723b65bcc2b367/geometric-rhombi-aurora.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/geometric-rhombi-axes.svg",
+      "sha256": "5b93cc4074b74702d80b50dc4e675542d41fd9f3ffb617180433060c02f4a763",
+      "publicSha256": "5b93cc4074b74702d80b50dc4e675542d41fd9f3ffb617180433060c02f4a763",
+      "publicBytes": 93306,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:59.109246+00:00",
+      "url": "https://media.1001100.online/pages-media/5b93cc4074b74702d80b50dc4e675542d41fd9f3ffb617180433060c02f4a763/geometric-rhombi-axes.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/geometric-rhombi-mosaic.svg",
+      "sha256": "400d16deefe4627acfccf8cb418dc4f89c218158975d9d98d7c3301d9096983e",
+      "publicSha256": "400d16deefe4627acfccf8cb418dc4f89c218158975d9d98d7c3301d9096983e",
+      "publicBytes": 120771,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:59.362516+00:00",
+      "url": "https://media.1001100.online/pages-media/400d16deefe4627acfccf8cb418dc4f89c218158975d9d98d7c3301d9096983e/geometric-rhombi-mosaic.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/geometric-sierpinski-electric.svg",
+      "sha256": "e449b1ff52e10e051add4533bad1c58d04564b1eaca16862bc43a815f36d0753",
+      "publicSha256": "e449b1ff52e10e051add4533bad1c58d04564b1eaca16862bc43a815f36d0753",
+      "publicBytes": 62001,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:59.401143+00:00",
+      "url": "https://media.1001100.online/pages-media/e449b1ff52e10e051add4533bad1c58d04564b1eaca16862bc43a815f36d0753/geometric-sierpinski-electric.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/geometric-sierpinski-interference.svg",
+      "sha256": "cd1c6dcd0ae3be02a5a225b1316783d2a765476fbd7b555cb6c1f20fc75dd845",
+      "publicSha256": "cd1c6dcd0ae3be02a5a225b1316783d2a765476fbd7b555cb6c1f20fc75dd845",
+      "publicBytes": 50900,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:59.599585+00:00",
+      "url": "https://media.1001100.online/pages-media/cd1c6dcd0ae3be02a5a225b1316783d2a765476fbd7b555cb6c1f20fc75dd845/geometric-sierpinski-interference.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/geometric-sierpinski-solar.svg",
+      "sha256": "16340468ed9e33647455e07377d04738416de695342a91373ea5eaf713f213f5",
+      "publicSha256": "16340468ed9e33647455e07377d04738416de695342a91373ea5eaf713f213f5",
+      "publicBytes": 9273,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:21:59.837566+00:00",
+      "url": "https://media.1001100.online/pages-media/16340468ed9e33647455e07377d04738416de695342a91373ea5eaf713f213f5/geometric-sierpinski-solar.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/meridian-mono.svg",
+      "sha256": "6efb82842594a80046c35f325610126ee1a7f527635d4959d33f4a4d02159874",
+      "publicSha256": "6efb82842594a80046c35f325610126ee1a7f527635d4959d33f4a4d02159874",
+      "publicBytes": 1041580,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:00.193820+00:00",
+      "url": "https://media.1001100.online/pages-media/6efb82842594a80046c35f325610126ee1a7f527635d4959d33f4a4d02159874/meridian-mono.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/meridian-color.svg",
+      "sha256": "6196153043d6897bb6ce8eeb95e6cdd9689a62045762ca8337a00492b6bd556e",
+      "publicSha256": "6196153043d6897bb6ce8eeb95e6cdd9689a62045762ca8337a00492b6bd556e",
+      "publicBytes": 1041580,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:00.320782+00:00",
+      "url": "https://media.1001100.online/pages-media/6196153043d6897bb6ce8eeb95e6cdd9689a62045762ca8337a00492b6bd556e/meridian-color.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/shadow-color.svg",
+      "sha256": "75200678cf74eff31e4abcb97cda8872d6e1aa950a42989ae2523680cd0ab9ce",
+      "publicSha256": "75200678cf74eff31e4abcb97cda8872d6e1aa950a42989ae2523680cd0ab9ce",
+      "publicBytes": 1739618,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:00.412629+00:00",
+      "url": "https://media.1001100.online/pages-media/75200678cf74eff31e4abcb97cda8872d6e1aa950a42989ae2523680cd0ab9ce/shadow-color.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/shadow-mono.svg",
+      "sha256": "b9e10da58d11288511cd29dc8710d1daf3a87df101e51afbe5136a7bc59f61fb",
+      "publicSha256": "b9e10da58d11288511cd29dc8710d1daf3a87df101e51afbe5136a7bc59f61fb",
+      "publicBytes": 1739618,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:00.851261+00:00",
+      "url": "https://media.1001100.online/pages-media/b9e10da58d11288511cd29dc8710d1daf3a87df101e51afbe5136a7bc59f61fb/shadow-mono.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/two-rivers-color.svg",
+      "sha256": "ae3801789d46c0f8bfa3fbd599f9bc1343e03e758637533b30dbeb4e4d8e02b1",
+      "publicSha256": "ae3801789d46c0f8bfa3fbd599f9bc1343e03e758637533b30dbeb4e4d8e02b1",
+      "publicBytes": 2612945,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:01.045489+00:00",
+      "url": "https://media.1001100.online/pages-media/ae3801789d46c0f8bfa3fbd599f9bc1343e03e758637533b30dbeb4e4d8e02b1/two-rivers-color.svg"
+    },
+    {
+      "path": "issledovanie/phone-theme/art/two-rivers-mono.svg",
+      "sha256": "bcb4f01021c111778aa8f339858466f603af5c7d60cce1cd9553ec5b0f07087d",
+      "publicSha256": "bcb4f01021c111778aa8f339858466f603af5c7d60cce1cd9553ec5b0f07087d",
+      "publicBytes": 2612945,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:01.693575+00:00",
+      "url": "https://media.1001100.online/pages-media/bcb4f01021c111778aa8f339858466f603af5c7d60cce1cd9553ec5b0f07087d/two-rivers-mono.svg"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/chapter-2-ru.pdf",
+      "sha256": "041fdfd54aa0badaf14c9c2aa22c2d693d3ce7cebbb495b8dd8d7955741a561c",
+      "publicSha256": "041fdfd54aa0badaf14c9c2aa22c2d693d3ce7cebbb495b8dd8d7955741a561c",
+      "publicBytes": 10203774,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:01.913320+00:00",
+      "url": "https://media.1001100.online/pages-media/041fdfd54aa0badaf14c9c2aa22c2d693d3ce7cebbb495b8dd8d7955741a561c/chapter-2-ru.pdf"
+    },
+    {
+      "path": "issledovanie/pendulum-music/berlin-cycle/berlin-cycle.wav",
+      "sha256": "085b6c479891e36fee79c35400f687ea0e3a9cb582e9529fac37f0a1abdb3214",
+      "publicSha256": "085b6c479891e36fee79c35400f687ea0e3a9cb582e9529fac37f0a1abdb3214",
+      "publicBytes": 14515560,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:02.594325+00:00",
+      "url": "https://media.1001100.online/pages-media/085b6c479891e36fee79c35400f687ea0e3a9cb582e9529fac37f0a1abdb3214/berlin-cycle.wav"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0028.png",
+      "sha256": "afd04f9cb86b2ad339f74e8bc01993f503abfa4b64282023fde3f76a7078c0fb",
+      "publicSha256": "afd04f9cb86b2ad339f74e8bc01993f503abfa4b64282023fde3f76a7078c0fb",
+      "publicBytes": 748664,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:02.760060+00:00",
+      "url": "https://media.1001100.online/pages-media/afd04f9cb86b2ad339f74e8bc01993f503abfa4b64282023fde3f76a7078c0fb/0028.png"
+    },
+    {
+      "path": "issledovanie/zerkalnaya-dvoichnost-20261028.webm",
+      "sha256": "a6f4a9d62bafe6248c08a70ee3f83f0365d01fdff5ce5d6a8617a74de757e493",
+      "publicSha256": "a6f4a9d62bafe6248c08a70ee3f83f0365d01fdff5ce5d6a8617a74de757e493",
+      "publicBytes": 13663895,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:03.942333+00:00",
+      "url": "https://media.1001100.online/pages-media/a6f4a9d62bafe6248c08a70ee3f83f0365d01fdff5ce5d6a8617a74de757e493/zerkalnaya-dvoichnost-20261028.webm"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/chapter-2-ru-print.pdf",
+      "sha256": "358baf9e4b2a85602ecf908ef4058fa97d69ccac9fb8550fa4b98d0f9f725e4a",
+      "publicSha256": "358baf9e4b2a85602ecf908ef4058fa97d69ccac9fb8550fa4b98d0f9f725e4a",
+      "publicBytes": 13783317,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:03.952116+00:00",
+      "url": "https://media.1001100.online/pages-media/358baf9e4b2a85602ecf908ef4058fa97d69ccac9fb8550fa4b98d0f9f725e4a/chapter-2-ru-print.pdf"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0067.png",
+      "sha256": "5fc0924ae35bf449df8dae939116c956770dc5650a4461e5fe4a5c9f70d6467c",
+      "publicSha256": "5fc0924ae35bf449df8dae939116c956770dc5650a4461e5fe4a5c9f70d6467c",
+      "publicBytes": 765910,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:03.980375+00:00",
+      "url": "https://media.1001100.online/pages-media/5fc0924ae35bf449df8dae939116c956770dc5650a4461e5fe4a5c9f70d6467c/0067.png"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0095.png",
+      "sha256": "1f61303b6fe231f69fb0bf42dcd3ba6f95f69596fc14a47068308164d7a08693",
+      "publicSha256": "1f61303b6fe231f69fb0bf42dcd3ba6f95f69596fc14a47068308164d7a08693",
+      "publicBytes": 769608,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:04.059567+00:00",
+      "url": "https://media.1001100.online/pages-media/1f61303b6fe231f69fb0bf42dcd3ba6f95f69596fc14a47068308164d7a08693/0095.png"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0196.png",
+      "sha256": "20dca9cdb0cebeb4dfb3d5a6a4ac3f9b7f2b1a56b9683354172b9a93c16d4255",
+      "publicSha256": "20dca9cdb0cebeb4dfb3d5a6a4ac3f9b7f2b1a56b9683354172b9a93c16d4255",
+      "publicBytes": 1072185,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:04.762136+00:00",
+      "url": "https://media.1001100.online/pages-media/20dca9cdb0cebeb4dfb3d5a6a4ac3f9b7f2b1a56b9683354172b9a93c16d4255/0196.png"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0117.png",
+      "sha256": "a88d2b75f12749d8d682d78311deea20f4e75bdba832daeb47e39384bc0cc0a8",
+      "publicSha256": "a88d2b75f12749d8d682d78311deea20f4e75bdba832daeb47e39384bc0cc0a8",
+      "publicBytes": 773535,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:04.818634+00:00",
+      "url": "https://media.1001100.online/pages-media/a88d2b75f12749d8d682d78311deea20f4e75bdba832daeb47e39384bc0cc0a8/0117.png"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0149.png",
+      "sha256": "ab449fa2539926127e5139263d0582148ef69a3b6ea3a2f067e70e4aa690fcf7",
+      "publicSha256": "ab449fa2539926127e5139263d0582148ef69a3b6ea3a2f067e70e4aa690fcf7",
+      "publicBytes": 845603,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:04.942227+00:00",
+      "url": "https://media.1001100.online/pages-media/ab449fa2539926127e5139263d0582148ef69a3b6ea3a2f067e70e4aa690fcf7/0149.png"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0226.png",
+      "sha256": "a9a65e0332603399f320f0a11b1630b6c881340d4ca3e2ee7c17ad0f43de8cf2",
+      "publicSha256": "a9a65e0332603399f320f0a11b1630b6c881340d4ca3e2ee7c17ad0f43de8cf2",
+      "publicBytes": 1077567,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:04.985566+00:00",
+      "url": "https://media.1001100.online/pages-media/a9a65e0332603399f320f0a11b1630b6c881340d4ca3e2ee7c17ad0f43de8cf2/0226.png"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0287.png",
+      "sha256": "13bf6780f7008e915967c03ecfc93da0f11db3268e265261f26ce7446f3d28e4",
+      "publicSha256": "13bf6780f7008e915967c03ecfc93da0f11db3268e265261f26ce7446f3d28e4",
+      "publicBytes": 991801,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:05.615276+00:00",
+      "url": "https://media.1001100.online/pages-media/13bf6780f7008e915967c03ecfc93da0f11db3268e265261f26ce7446f3d28e4/0287.png"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0248.png",
+      "sha256": "9115818d10699fc17a22fc4da4f5ee224c3133d6e25f5fcc11f7d131f093b446",
+      "publicSha256": "9115818d10699fc17a22fc4da4f5ee224c3133d6e25f5fcc11f7d131f093b446",
+      "publicBytes": 1068628,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:05.683348+00:00",
+      "url": "https://media.1001100.online/pages-media/9115818d10699fc17a22fc4da4f5ee224c3133d6e25f5fcc11f7d131f093b446/0248.png"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0319.png",
+      "sha256": "aac3c256c1c3252458f06e1ed00866685a5c0aaded96bf4cf72920a16040550d",
+      "publicSha256": "aac3c256c1c3252458f06e1ed00866685a5c0aaded96bf4cf72920a16040550d",
+      "publicBytes": 854775,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:05.718242+00:00",
+      "url": "https://media.1001100.online/pages-media/aac3c256c1c3252458f06e1ed00866685a5c0aaded96bf4cf72920a16040550d/0319.png"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0334.png",
+      "sha256": "93a0e85de8ad7326e80e876f855bdd16cae0b4bdfd2ad7146012b1da0dcca1c8",
+      "publicSha256": "93a0e85de8ad7326e80e876f855bdd16cae0b4bdfd2ad7146012b1da0dcca1c8",
+      "publicBytes": 718134,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:05.922609+00:00",
+      "url": "https://media.1001100.online/pages-media/93a0e85de8ad7326e80e876f855bdd16cae0b4bdfd2ad7146012b1da0dcca1c8/0334.png"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0382.png",
+      "sha256": "abcc2674d342a0e170b840ffea537095b9f65fddb0f98a43874e78d239f063c2",
+      "publicSha256": "abcc2674d342a0e170b840ffea537095b9f65fddb0f98a43874e78d239f063c2",
+      "publicBytes": 410849,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:06.265240+00:00",
+      "url": "https://media.1001100.online/pages-media/abcc2674d342a0e170b840ffea537095b9f65fddb0f98a43874e78d239f063c2/0382.png"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0408.png",
+      "sha256": "6af432544ccc0eab505b91bdf0818e4e19c7860dbb8c6ba8f0f2cc998f549a68",
+      "publicSha256": "6af432544ccc0eab505b91bdf0818e4e19c7860dbb8c6ba8f0f2cc998f549a68",
+      "publicBytes": 412936,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:06.511667+00:00",
+      "url": "https://media.1001100.online/pages-media/6af432544ccc0eab505b91bdf0818e4e19c7860dbb8c6ba8f0f2cc998f549a68/0408.png"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0444.png",
+      "sha256": "9b304be526c38a1c55f044fb5ca4ec6bacd87b99a5b453091b71ef349f2dc8d1",
+      "publicSha256": "9b304be526c38a1c55f044fb5ca4ec6bacd87b99a5b453091b71ef349f2dc8d1",
+      "publicBytes": 421284,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:06.684263+00:00",
+      "url": "https://media.1001100.online/pages-media/9b304be526c38a1c55f044fb5ca4ec6bacd87b99a5b453091b71ef349f2dc8d1/0444.png"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0422.png",
+      "sha256": "7eb79d1c5f4808241dc7685891e45fe58220dc5beffe5f7f9ece2c42db94240a",
+      "publicSha256": "7eb79d1c5f4808241dc7685891e45fe58220dc5beffe5f7f9ece2c42db94240a",
+      "publicBytes": 421176,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:06.801927+00:00",
+      "url": "https://media.1001100.online/pages-media/7eb79d1c5f4808241dc7685891e45fe58220dc5beffe5f7f9ece2c42db94240a/0422.png"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0457.png",
+      "sha256": "06178f3f18d0242a3c267ddeab80e1c4f8e80ba6906501494b947706ffdde4b9",
+      "publicSha256": "06178f3f18d0242a3c267ddeab80e1c4f8e80ba6906501494b947706ffdde4b9",
+      "publicBytes": 455950,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:07.154895+00:00",
+      "url": "https://media.1001100.online/pages-media/06178f3f18d0242a3c267ddeab80e1c4f8e80ba6906501494b947706ffdde4b9/0457.png"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0461.png",
+      "sha256": "60d00b8d50e5bd050639ee24837b757c466df0578733e6845339994f3293e85a",
+      "publicSha256": "60d00b8d50e5bd050639ee24837b757c466df0578733e6845339994f3293e85a",
+      "publicBytes": 499334,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:07.294855+00:00",
+      "url": "https://media.1001100.online/pages-media/60d00b8d50e5bd050639ee24837b757c466df0578733e6845339994f3293e85a/0461.png"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0538.png",
+      "sha256": "75391d7df89c106c411384e558aad2f312685fb5a119d9b212bfd7f2937fabcf",
+      "publicSha256": "75391d7df89c106c411384e558aad2f312685fb5a119d9b212bfd7f2937fabcf",
+      "publicBytes": 514023,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:07.554096+00:00",
+      "url": "https://media.1001100.online/pages-media/75391d7df89c106c411384e558aad2f312685fb5a119d9b212bfd7f2937fabcf/0538.png"
+    },
+    {
+      "path": "issledovanie/kraftwerk-glyph22/drafts/witnesses/0561.png",
+      "sha256": "44ef266c196388bee347134323c363a9fe52cddf059223c66ecc6cab1280bcb8",
+      "publicSha256": "44ef266c196388bee347134323c363a9fe52cddf059223c66ecc6cab1280bcb8",
+      "publicBytes": 662309,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:07.718882+00:00",
+      "url": "https://media.1001100.online/pages-media/44ef266c196388bee347134323c363a9fe52cddf059223c66ecc6cab1280bcb8/0561.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/bitwise-curves.png",
+      "sha256": "caf4cfe74defabead44604dceaa1c8eb663d6ca5371ecbd4a4af6841861e782e",
+      "publicSha256": "caf4cfe74defabead44604dceaa1c8eb663d6ca5371ecbd4a4af6841861e782e",
+      "publicBytes": 10464,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:07.803642+00:00",
+      "url": "https://media.1001100.online/pages-media/caf4cfe74defabead44604dceaa1c8eb663d6ca5371ecbd4a4af6841861e782e/bitwise-curves.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/bitwise-squares.png",
+      "sha256": "062fb697bf48a40a54e3d1a80efbc99743c302af13d50cc1c09e1b8b6b256887",
+      "publicSha256": "062fb697bf48a40a54e3d1a80efbc99743c302af13d50cc1c09e1b8b6b256887",
+      "publicBytes": 8866,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:07.993057+00:00",
+      "url": "https://media.1001100.online/pages-media/062fb697bf48a40a54e3d1a80efbc99743c302af13d50cc1c09e1b8b6b256887/bitwise-squares.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/bitwise-surfaces.png",
+      "sha256": "191b20ceb098ce077200576548bcc87c7db77d8c962d62208f0f35e2e087789f",
+      "publicSha256": "191b20ceb098ce077200576548bcc87c7db77d8c962d62208f0f35e2e087789f",
+      "publicBytes": 99528,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:08.228639+00:00",
+      "url": "https://media.1001100.online/pages-media/191b20ceb098ce077200576548bcc87c7db77d8c962d62208f0f35e2e087789f/bitwise-surfaces.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/ca-program-output.png",
+      "sha256": "a944e6816c1120f946cf2b9676e3fbe4f12ffb7d6010c4d18142750f593329a9",
+      "publicSha256": "a944e6816c1120f946cf2b9676e3fbe4f12ffb7d6010c4d18142750f593329a9",
+      "publicBytes": 2167,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:08.364449+00:00",
+      "url": "https://media.1001100.online/pages-media/a944e6816c1120f946cf2b9676e3fbe4f12ffb7d6010c4d18142750f593329a9/ca-program-output.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/cantor-mappings.png",
+      "sha256": "e59c9037e99d9fbfd59c1cc4f639d966a6b3447aaa325e81163ecc61fc615bd8",
+      "publicSha256": "e59c9037e99d9fbfd59c1cc4f639d966a6b3447aaa325e81163ecc61fc615bd8",
+      "publicBytes": 40049,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:08.496680+00:00",
+      "url": "https://media.1001100.online/pages-media/e59c9037e99d9fbfd59c1cc4f639d966a6b3447aaa325e81163ecc61fc615bd8/cantor-mappings.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/celtic-circles.png",
+      "sha256": "e510b8d0d8dd53ad1caa32a97187ec1d793534f9b9b5d6ce054509e31fc63050",
+      "publicSha256": "e510b8d0d8dd53ad1caa32a97187ec1d793534f9b9b5d6ce054509e31fc63050",
+      "publicBytes": 30153,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:08.736513+00:00",
+      "url": "https://media.1001100.online/pages-media/e510b8d0d8dd53ad1caa32a97187ec1d793534f9b9b5d6ce054509e31fc63050/celtic-circles.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/chapter-vignette.png",
+      "sha256": "c313c34b0a08f9180b0d827c81f13208557d5d6a6926ae6fa2f66f2b4768882c",
+      "publicSha256": "c313c34b0a08f9180b0d827c81f13208557d5d6a6926ae6fa2f66f2b4768882c",
+      "publicBytes": 107073,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:08.991028+00:00",
+      "url": "https://media.1001100.online/pages-media/c313c34b0a08f9180b0d827c81f13208557d5d6a6926ae6fa2f66f2b4768882c/chapter-vignette.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/code-10-small.png",
+      "sha256": "e2f4fb8576cd59ed7013af311b8f29a48cc2a6b874bd2b6a10d20f8033594ae1",
+      "publicSha256": "e2f4fb8576cd59ed7013af311b8f29a48cc2a6b874bd2b6a10d20f8033594ae1",
+      "publicBytes": 14377,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:09.118681+00:00",
+      "url": "https://media.1001100.online/pages-media/e2f4fb8576cd59ed7013af311b8f29a48cc2a6b874bd2b6a10d20f8033594ae1/code-10-small.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/code-10-large.png",
+      "sha256": "feeac4e3e9bb7ad4a95862d04d5ce671af5d61b07f21432e6b963fd672df4b10",
+      "publicSha256": "feeac4e3e9bb7ad4a95862d04d5ce671af5d61b07f21432e6b963fd672df4b10",
+      "publicBytes": 346058,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:09.187523+00:00",
+      "url": "https://media.1001100.online/pages-media/feeac4e3e9bb7ad4a95862d04d5ce671af5d61b07f21432e6b963fd672df4b10/code-10-large.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/example-10.png",
+      "sha256": "30f837bcb35aa44b660d9029f224e1d52299093a2cb2f24bcb1b322d5b9345c9",
+      "publicSha256": "30f837bcb35aa44b660d9029f224e1d52299093a2cb2f24bcb1b322d5b9345c9",
+      "publicBytes": 11867,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:09.650549+00:00",
+      "url": "https://media.1001100.online/pages-media/30f837bcb35aa44b660d9029f224e1d52299093a2cb2f24bcb1b322d5b9345c9/example-10.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/example-11.png",
+      "sha256": "12b8a45541b7e3e1acc52354aebfb9f3231b688ecb1ab26fcaf6ad12d0a1dfdc",
+      "publicSha256": "12b8a45541b7e3e1acc52354aebfb9f3231b688ecb1ab26fcaf6ad12d0a1dfdc",
+      "publicBytes": 1892,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:09.793460+00:00",
+      "url": "https://media.1001100.online/pages-media/12b8a45541b7e3e1acc52354aebfb9f3231b688ecb1ab26fcaf6ad12d0a1dfdc/example-11.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/example-12.png",
+      "sha256": "669bb0f5b4b33f9a9fe70fb5631104bffee1d5dfda6f6bcdfe072d37f463f4b2",
+      "publicSha256": "669bb0f5b4b33f9a9fe70fb5631104bffee1d5dfda6f6bcdfe072d37f463f4b2",
+      "publicBytes": 1896,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:09.896754+00:00",
+      "url": "https://media.1001100.online/pages-media/669bb0f5b4b33f9a9fe70fb5631104bffee1d5dfda6f6bcdfe072d37f463f4b2/example-12.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/example-13.png",
+      "sha256": "9e77b86fccc0e95d287bc59bd151244a116999153f7ff3cb7d522dad561bba1c",
+      "publicSha256": "9e77b86fccc0e95d287bc59bd151244a116999153f7ff3cb7d522dad561bba1c",
+      "publicBytes": 5775,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:10.343846+00:00",
+      "url": "https://media.1001100.online/pages-media/9e77b86fccc0e95d287bc59bd151244a116999153f7ff3cb7d522dad561bba1c/example-13.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/cosmati-nesting.png",
+      "sha256": "fac9e2a9a2c50a6625c16f79b6914a9633f5e91da205c2be5f813bfcb95877b8",
+      "publicSha256": "fac9e2a9a2c50a6625c16f79b6914a9633f5e91da205c2be5f813bfcb95877b8",
+      "publicBytes": 24638,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:10.368627+00:00",
+      "url": "https://media.1001100.online/pages-media/fac9e2a9a2c50a6625c16f79b6914a9633f5e91da205c2be5f813bfcb95877b8/cosmati-nesting.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/example-4.png",
+      "sha256": "13d459979df0ce2252385923a4ad7503b5b8407cb3c12259bfa53090ae231189",
+      "publicSha256": "13d459979df0ce2252385923a4ad7503b5b8407cb3c12259bfa53090ae231189",
+      "publicBytes": 1388,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:10.601429+00:00",
+      "url": "https://media.1001100.online/pages-media/13d459979df0ce2252385923a4ad7503b5b8407cb3c12259bfa53090ae231189/example-4.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/example-2.png",
+      "sha256": "530c8525618451f1395aa6769bcdfe66c9f19ad08a6cb2261f273833e8c1f844",
+      "publicSha256": "530c8525618451f1395aa6769bcdfe66c9f19ad08a6cb2261f273833e8c1f844",
+      "publicBytes": 1579,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:10.677045+00:00",
+      "url": "https://media.1001100.online/pages-media/530c8525618451f1395aa6769bcdfe66c9f19ad08a6cb2261f273833e8c1f844/example-2.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/example-6.png",
+      "sha256": "8ea532ed2a0fd05937c3ba6758920724af3703d44ba39e0e957f535c75399452",
+      "publicSha256": "8ea532ed2a0fd05937c3ba6758920724af3703d44ba39e0e957f535c75399452",
+      "publicBytes": 2234,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:10.992507+00:00",
+      "url": "https://media.1001100.online/pages-media/8ea532ed2a0fd05937c3ba6758920724af3703d44ba39e0e957f535c75399452/example-6.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/example-5.png",
+      "sha256": "a41d3a77e171c4db5d6d1711e23fa4454b0d8ccf9bef9968d88468193182898f",
+      "publicSha256": "a41d3a77e171c4db5d6d1711e23fa4454b0d8ccf9bef9968d88468193182898f",
+      "publicBytes": 1831,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:11.073972+00:00",
+      "url": "https://media.1001100.online/pages-media/a41d3a77e171c4db5d6d1711e23fa4454b0d8ccf9bef9968d88468193182898f/example-5.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/example-9.png",
+      "sha256": "da39afffcbe825853e881a3c367270483d3c3ea9c49995b630e31af8aaac20ff",
+      "publicSha256": "da39afffcbe825853e881a3c367270483d3c3ea9c49995b630e31af8aaac20ff",
+      "publicBytes": 1959,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:11.280921+00:00",
+      "url": "https://media.1001100.online/pages-media/da39afffcbe825853e881a3c367270483d3c3ea9c49995b630e31af8aaac20ff/example-9.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/integer-functions.png",
+      "sha256": "2fcc435f5888484fd8c67d397c797608ebaed776b1a15d4c71d503254db905db",
+      "publicSha256": "2fcc435f5888484fd8c67d397c797608ebaed776b1a15d4c71d503254db905db",
+      "publicBytes": 7911,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:11.323031+00:00",
+      "url": "https://media.1001100.online/pages-media/2fcc435f5888484fd8c67d397c797608ebaed776b1a15d4c71d503254db905db/integer-functions.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/kufic-calligraphy.png",
+      "sha256": "7fb3ed7acda98804db3bee6fa02fc9bfabda777c47f33ee5bb28e8de1436fba5",
+      "publicSha256": "7fb3ed7acda98804db3bee6fa02fc9bfabda777c47f33ee5bb28e8de1436fba5",
+      "publicBytes": 31939,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:11.686608+00:00",
+      "url": "https://media.1001100.online/pages-media/7fb3ed7acda98804db3bee6fa02fc9bfabda777c47f33ee5bb28e8de1436fba5/kufic-calligraphy.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/labyrinths.png",
+      "sha256": "9dff9a41b8f6763d9d8c713603aa4a92f1c30fd1e1b84aaa5c926f0c73c6d77e",
+      "publicSha256": "9dff9a41b8f6763d9d8c713603aa4a92f1c30fd1e1b84aaa5c926f0c73c6d77e",
+      "publicBytes": 10807,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:11.733522+00:00",
+      "url": "https://media.1001100.online/pages-media/9dff9a41b8f6763d9d8c713603aa4a92f1c30fd1e1b84aaa5c926f0c73c6d77e/labyrinths.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/munching-squares.png",
+      "sha256": "e2266b9fecbb8a4b21e9f1cf9ab421499cdb6875698959bce5b72415ef3e6763",
+      "publicSha256": "e2266b9fecbb8a4b21e9f1cf9ab421499cdb6875698959bce5b72415ef3e6763",
+      "publicBytes": 14923,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:11.956317+00:00",
+      "url": "https://media.1001100.online/pages-media/e2266b9fecbb8a4b21e9f1cf9ab421499cdb6875698959bce5b72415ef3e6763/munching-squares.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/ornament-03.png",
+      "sha256": "2124faf2015a9dc95a58e4824e9bd62880c8119b95d2d8f35bea77c428ef84ef",
+      "publicSha256": "2124faf2015a9dc95a58e4824e9bd62880c8119b95d2d8f35bea77c428ef84ef",
+      "publicBytes": 215857,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:12.422164+00:00",
+      "url": "https://media.1001100.online/pages-media/2124faf2015a9dc95a58e4824e9bd62880c8119b95d2d8f35bea77c428ef84ef/ornament-03.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/ornament-02.png",
+      "sha256": "34e3573e3f4809b7a95a31df781fc4fa5cbb9de7f32cb1067fb6035d6ceed9ff",
+      "publicSha256": "34e3573e3f4809b7a95a31df781fc4fa5cbb9de7f32cb1067fb6035d6ceed9ff",
+      "publicBytes": 219264,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:12.516340+00:00",
+      "url": "https://media.1001100.online/pages-media/34e3573e3f4809b7a95a31df781fc4fa5cbb9de7f32cb1067fb6035d6ceed9ff/ornament-02.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/ornament-01.png",
+      "sha256": "52d618ad3a921b3a59fa6c0aeb760f04aa57b4c8e3c8c1ecf491a52ff50ea1d0",
+      "publicSha256": "52d618ad3a921b3a59fa6c0aeb760f04aa57b4c8e3c8c1ecf491a52ff50ea1d0",
+      "publicBytes": 184570,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:12.562835+00:00",
+      "url": "https://media.1001100.online/pages-media/52d618ad3a921b3a59fa6c0aeb760f04aa57b4c8e3c8c1ecf491a52ff50ea1d0/ornament-01.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/ornament-04.png",
+      "sha256": "ce0009fdc577f82bb147a3a84acdec21bcc650c21f034f5544636e9b4134c18a",
+      "publicSha256": "ce0009fdc577f82bb147a3a84acdec21bcc650c21f034f5544636e9b4134c18a",
+      "publicBytes": 184907,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:12.714706+00:00",
+      "url": "https://media.1001100.online/pages-media/ce0009fdc577f82bb147a3a84acdec21bcc650c21f034f5544636e9b4134c18a/ornament-04.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/ornament-05.png",
+      "sha256": "f7cca01e221e97ae5841c66725a04b7af81fa19248afa3612c5fd3ec69bd1413",
+      "publicSha256": "f7cca01e221e97ae5841c66725a04b7af81fa19248afa3612c5fd3ec69bd1413",
+      "publicBytes": 161711,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:13.121991+00:00",
+      "url": "https://media.1001100.online/pages-media/f7cca01e221e97ae5841c66725a04b7af81fa19248afa3612c5fd3ec69bd1413/ornament-05.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/ornament-06.png",
+      "sha256": "e5cb4ab72e4f2368f8446f85b9862899edaddf5a6d2c94d2182044427c0a014a",
+      "publicSha256": "e5cb4ab72e4f2368f8446f85b9862899edaddf5a6d2c94d2182044427c0a014a",
+      "publicBytes": 170189,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:13.217499+00:00",
+      "url": "https://media.1001100.online/pages-media/e5cb4ab72e4f2368f8446f85b9862899edaddf5a6d2c94d2182044427c0a014a/ornament-06.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/ornament-07.png",
+      "sha256": "65173ee06b662e447ee76276270cedafd10086a352b5d3611169c14732005a60",
+      "publicSha256": "65173ee06b662e447ee76276270cedafd10086a352b5d3611169c14732005a60",
+      "publicBytes": 159685,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:13.414454+00:00",
+      "url": "https://media.1001100.online/pages-media/65173ee06b662e447ee76276270cedafd10086a352b5d3611169c14732005a60/ornament-07.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/ornament-08.png",
+      "sha256": "244a201035c2ae50c09a248dd2f49dae29e0ac79f6e11552ef7170e38fa1a6fe",
+      "publicSha256": "244a201035c2ae50c09a248dd2f49dae29e0ac79f6e11552ef7170e38fa1a6fe",
+      "publicBytes": 178447,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:13.634572+00:00",
+      "url": "https://media.1001100.online/pages-media/244a201035c2ae50c09a248dd2f49dae29e0ac79f6e11552ef7170e38fa1a6fe/ornament-08.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/ornament-09.png",
+      "sha256": "b40988600ea24ad0ddc810568e7f410b7f7bb9fe5cd84b31150e9dc78656d8e8",
+      "publicSha256": "b40988600ea24ad0ddc810568e7f410b7f7bb9fe5cd84b31150e9dc78656d8e8",
+      "publicBytes": 44536,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:13.828228+00:00",
+      "url": "https://media.1001100.online/pages-media/b40988600ea24ad0ddc810568e7f410b7f7bb9fe5cd84b31150e9dc78656d8e8/ornament-09.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/ornament-11.png",
+      "sha256": "4986da2f92bae67c3cf996dd5c2b675ac7aa1c4a01e660dced82d671de06548f",
+      "publicSha256": "4986da2f92bae67c3cf996dd5c2b675ac7aa1c4a01e660dced82d671de06548f",
+      "publicBytes": 165765,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:14.166224+00:00",
+      "url": "https://media.1001100.online/pages-media/4986da2f92bae67c3cf996dd5c2b675ac7aa1c4a01e660dced82d671de06548f/ornament-11.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/ornament-10.png",
+      "sha256": "cbb8137217c78af0fcfc524b4b57fc0c849b1cc5f3481af3c2696d01ee184f2d",
+      "publicSha256": "cbb8137217c78af0fcfc524b4b57fc0c849b1cc5f3481af3c2696d01ee184f2d",
+      "publicBytes": 210227,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:14.172598+00:00",
+      "url": "https://media.1001100.online/pages-media/cbb8137217c78af0fcfc524b4b57fc0c849b1cc5f3481af3c2696d01ee184f2d/ornament-10.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/ornament-12.png",
+      "sha256": "872e835a7af6369c3dd1e12bcca44a1bbadb7e176b5e6e551a9074e6cb2ea53c",
+      "publicSha256": "872e835a7af6369c3dd1e12bcca44a1bbadb7e176b5e6e551a9074e6cb2ea53c",
+      "publicBytes": 139819,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:14.419134+00:00",
+      "url": "https://media.1001100.online/pages-media/872e835a7af6369c3dd1e12bcca44a1bbadb7e176b5e6e551a9074e6cb2ea53c/ornament-12.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/ornament-13.png",
+      "sha256": "9b4e43161ae90d19ba9377f9e63834ceff6f200ac3aaab7cee9cd890809da066",
+      "publicSha256": "9b4e43161ae90d19ba9377f9e63834ceff6f200ac3aaab7cee9cd890809da066",
+      "publicBytes": 173441,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:14.479920+00:00",
+      "url": "https://media.1001100.online/pages-media/9b4e43161ae90d19ba9377f9e63834ceff6f200ac3aaab7cee9cd890809da066/ornament-13.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/ornament-14.png",
+      "sha256": "da6180a26137d53c5d773d6e0982b86cf60849ff159b1737ca440e6c337a6147",
+      "publicSha256": "da6180a26137d53c5d773d6e0982b86cf60849ff159b1737ca440e6c337a6147",
+      "publicBytes": 127196,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:14.940976+00:00",
+      "url": "https://media.1001100.online/pages-media/da6180a26137d53c5d773d6e0982b86cf60849ff159b1737ca440e6c337a6147/ornament-14.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/ornament-15.png",
+      "sha256": "36480443f4dac6a702734f15a83cdb5053234ef9fbc630a739cc89d090718551",
+      "publicSha256": "36480443f4dac6a702734f15a83cdb5053234ef9fbc630a739cc89d090718551",
+      "publicBytes": 194725,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:15.030575+00:00",
+      "url": "https://media.1001100.online/pages-media/36480443f4dac6a702734f15a83cdb5053234ef9fbc630a739cc89d090718551/ornament-15.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/ornament-16.png",
+      "sha256": "8f7e1c089fecfa6e1c89feb0f28deda9f3112703f9e626e55b574642a9fe5c27",
+      "publicSha256": "8f7e1c089fecfa6e1c89feb0f28deda9f3112703f9e626e55b574642a9fe5c27",
+      "publicBytes": 143031,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:15.079654+00:00",
+      "url": "https://media.1001100.online/pages-media/8f7e1c089fecfa6e1c89feb0f28deda9f3112703f9e626e55b574642a9fe5c27/ornament-16.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/publication-chart.png",
+      "sha256": "005cd5b0e61e5bbebcadaf9ab8c669850532706d5312c039d16d6bf70cd8f829",
+      "publicSha256": "005cd5b0e61e5bbebcadaf9ab8c669850532706d5312c039d16d6bf70cd8f829",
+      "publicBytes": 9298,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:15.102951+00:00",
+      "url": "https://media.1001100.online/pages-media/005cd5b0e61e5bbebcadaf9ab8c669850532706d5312c039d16d6bf70cd8f829/publication-chart.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/roman-circles.png",
+      "sha256": "a30820f0ee318a07e8979781a51baa05dc3004b9ab60fd5daa4ec3f83d935f65",
+      "publicSha256": "a30820f0ee318a07e8979781a51baa05dc3004b9ab60fd5daa4ec3f83d935f65",
+      "publicBytes": 73468,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:15.591526+00:00",
+      "url": "https://media.1001100.online/pages-media/a30820f0ee318a07e8979781a51baa05dc3004b9ab60fd5daa4ec3f83d935f65/roman-circles.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-110-33.png",
+      "sha256": "e83dd2002648c9752271427ad6003a4b4302a0431045f3d30b74eed5ea0897f3",
+      "publicSha256": "e83dd2002648c9752271427ad6003a4b4302a0431045f3d30b74eed5ea0897f3",
+      "publicBytes": 140900,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:15.850674+00:00",
+      "url": "https://media.1001100.online/pages-media/e83dd2002648c9752271427ad6003a4b4302a0431045f3d30b74eed5ea0897f3/rule-110-33.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rope-nesting.png",
+      "sha256": "001549681d12a190c2d0f44b8ee5d734f259a1a65c7d3c14082f64e93c013f25",
+      "publicSha256": "001549681d12a190c2d0f44b8ee5d734f259a1a65c7d3c14082f64e93c013f25",
+      "publicBytes": 98642,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:15.874704+00:00",
+      "url": "https://media.1001100.online/pages-media/001549681d12a190c2d0f44b8ee5d734f259a1a65c7d3c14082f64e93c013f25/rope-nesting.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-110-34.png",
+      "sha256": "1d6fcbed317233d237eddaa71601ae5381fdd2aeef94e086931f809b615deffb",
+      "publicSha256": "1d6fcbed317233d237eddaa71601ae5381fdd2aeef94e086931f809b615deffb",
+      "publicBytes": 157953,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:15.936543+00:00",
+      "url": "https://media.1001100.online/pages-media/1d6fcbed317233d237eddaa71601ae5381fdd2aeef94e086931f809b615deffb/rule-110-34.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-110-35.png",
+      "sha256": "7770780eadbd711b47234d87382a8e8bd37a80c858f7b4dea9f831e6ba6a5fbd",
+      "publicSha256": "7770780eadbd711b47234d87382a8e8bd37a80c858f7b4dea9f831e6ba6a5fbd",
+      "publicBytes": 138950,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:16.296387+00:00",
+      "url": "https://media.1001100.online/pages-media/7770780eadbd711b47234d87382a8e8bd37a80c858f7b4dea9f831e6ba6a5fbd/rule-110-35.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-110-37.png",
+      "sha256": "ab4659cd76dae88f79a20c7e573423ae7843b4a0076bbdc77c2d99a0197ccadc",
+      "publicSha256": "ab4659cd76dae88f79a20c7e573423ae7843b4a0076bbdc77c2d99a0197ccadc",
+      "publicBytes": 152570,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:16.561567+00:00",
+      "url": "https://media.1001100.online/pages-media/ab4659cd76dae88f79a20c7e573423ae7843b4a0076bbdc77c2d99a0197ccadc/rule-110-37.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-110-36.png",
+      "sha256": "5da1b27d6bef8003b73b229ce963d089a86f092119604f944cbf48860013131a",
+      "publicSha256": "5da1b27d6bef8003b73b229ce963d089a86f092119604f944cbf48860013131a",
+      "publicBytes": 136808,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:16.574394+00:00",
+      "url": "https://media.1001100.online/pages-media/5da1b27d6bef8003b73b229ce963d089a86f092119604f944cbf48860013131a/rule-110-36.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-110-38.png",
+      "sha256": "a0fbf81feb2661d63ba8dbf8f0e1661233aa24fa6c75caf60794767c25d725eb",
+      "publicSha256": "a0fbf81feb2661d63ba8dbf8f0e1661233aa24fa6c75caf60794767c25d725eb",
+      "publicBytes": 2967704,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:16.889514+00:00",
+      "url": "https://media.1001100.online/pages-media/a0fbf81feb2661d63ba8dbf8f0e1661233aa24fa6c75caf60794767c25d725eb/rule-110-38.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-110-pattern.png",
+      "sha256": "d94b17a1b8ad1353c29beb561af92645346214387a866de2d4795dbbb15ee8b3",
+      "publicSha256": "d94b17a1b8ad1353c29beb561af92645346214387a866de2d4795dbbb15ee8b3",
+      "publicBytes": 100719,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:16.938441+00:00",
+      "url": "https://media.1001100.online/pages-media/d94b17a1b8ad1353c29beb561af92645346214387a866de2d4795dbbb15ee8b3/rule-110-pattern.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-110.png",
+      "sha256": "029f5b7db94e0136bbc47fa5cf906abe0ed02a5ba98c91512a80969c0adedcb9",
+      "publicSha256": "029f5b7db94e0136bbc47fa5cf906abe0ed02a5ba98c91512a80969c0adedcb9",
+      "publicBytes": 1740,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:17.169876+00:00",
+      "url": "https://media.1001100.online/pages-media/029f5b7db94e0136bbc47fa5cf906abe0ed02a5ba98c91512a80969c0adedcb9/rule-110.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-250-pattern.png",
+      "sha256": "4480bb985c5cb740384c175e2c481d8d2eba1b7516c60845f8d8ae1b4ae46e30",
+      "publicSha256": "4480bb985c5cb740384c175e2c481d8d2eba1b7516c60845f8d8ae1b4ae46e30",
+      "publicBytes": 7870,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:17.247789+00:00",
+      "url": "https://media.1001100.online/pages-media/4480bb985c5cb740384c175e2c481d8d2eba1b7516c60845f8d8ae1b4ae46e30/rule-250-pattern.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-250.png",
+      "sha256": "0205843219cb31d9e493abf4a2e0e5274f39811b4ba712e0152ca32d9053c8c5",
+      "publicSha256": "0205843219cb31d9e493abf4a2e0e5274f39811b4ba712e0152ca32d9053c8c5",
+      "publicBytes": 1641,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:17.531779+00:00",
+      "url": "https://media.1001100.online/pages-media/0205843219cb31d9e493abf4a2e0e5274f39811b4ba712e0152ca32d9053c8c5/rule-250.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-254.png",
+      "sha256": "73b1066a2b377b5fe6095f92620c2ed35d58198c3912d93460bed5e0603a47af",
+      "publicSha256": "73b1066a2b377b5fe6095f92620c2ed35d58198c3912d93460bed5e0603a47af",
+      "publicBytes": 1995,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:17.777537+00:00",
+      "url": "https://media.1001100.online/pages-media/73b1066a2b377b5fe6095f92620c2ed35d58198c3912d93460bed5e0603a47af/rule-254.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-30-500.png",
+      "sha256": "10d4b55f6e9734245d76858ecf073cff86ffc698908af131f68c28e8882fd753",
+      "publicSha256": "10d4b55f6e9734245d76858ecf073cff86ffc698908af131f68c28e8882fd753",
+      "publicBytes": 184191,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:17.974218+00:00",
+      "url": "https://media.1001100.online/pages-media/10d4b55f6e9734245d76858ecf073cff86ffc698908af131f68c28e8882fd753/rule-30-500.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-30-1500.png",
+      "sha256": "dd7e46da591e4775ccdebb98ca4c6df089b3da10485d38931897d0747b081d32",
+      "publicSha256": "dd7e46da591e4775ccdebb98ca4c6df089b3da10485d38931897d0747b081d32",
+      "publicBytes": 2935119,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:18.169611+00:00",
+      "url": "https://media.1001100.online/pages-media/dd7e46da591e4775ccdebb98ca4c6df089b3da10485d38931897d0747b081d32/rule-30-1500.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-30-boundary.png",
+      "sha256": "d51c42d186c30b0cdce02246089637c0d39179666e8c4ff332f43fc4e7ca8ec8",
+      "publicSha256": "d51c42d186c30b0cdce02246089637c0d39179666e8c4ff332f43fc4e7ca8ec8",
+      "publicBytes": 17679,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:18.264834+00:00",
+      "url": "https://media.1001100.online/pages-media/d51c42d186c30b0cdce02246089637c0d39179666e8c4ff332f43fc4e7ca8ec8/rule-30-boundary.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-30-column.png",
+      "sha256": "d1fffd7575d4649ba3fa00234837068102f849eef556e2937868675f87a60c01",
+      "publicSha256": "d1fffd7575d4649ba3fa00234837068102f849eef556e2937868675f87a60c01",
+      "publicBytes": 24107,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:18.517780+00:00",
+      "url": "https://media.1001100.online/pages-media/d1fffd7575d4649ba3fa00234837068102f849eef556e2937868675f87a60c01/rule-30-column.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-30-pattern.png",
+      "sha256": "ae119e19242c2c0fcc016b3ae4145dd6ff28313be7ed9669ff7c824cc74ed3dc",
+      "publicSha256": "ae119e19242c2c0fcc016b3ae4145dd6ff28313be7ed9669ff7c824cc74ed3dc",
+      "publicBytes": 47366,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:18.738778+00:00",
+      "url": "https://media.1001100.online/pages-media/ae119e19242c2c0fcc016b3ae4145dd6ff28313be7ed9669ff7c824cc74ed3dc/rule-30-pattern.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-30.png",
+      "sha256": "66c6bc6949485d4e2b2b1e1da7cee910b7af6a1f27d392e513fcb4a781460572",
+      "publicSha256": "66c6bc6949485d4e2b2b1e1da7cee910b7af6a1f27d392e513fcb4a781460572",
+      "publicBytes": 1594,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:18.902566+00:00",
+      "url": "https://media.1001100.online/pages-media/66c6bc6949485d4e2b2b1e1da7cee910b7af6a1f27d392e513fcb4a781460572/rule-30.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-90-alternate-initial.png",
+      "sha256": "fcb0ffcc19caffd87a69dc6e6dbd8a817f8275e3912cb25e5287632e29bdbd01",
+      "publicSha256": "fcb0ffcc19caffd87a69dc6e6dbd8a817f8275e3912cb25e5287632e29bdbd01",
+      "publicBytes": 22312,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:18.964503+00:00",
+      "url": "https://media.1001100.online/pages-media/fcb0ffcc19caffd87a69dc6e6dbd8a817f8275e3912cb25e5287632e29bdbd01/rule-90-alternate-initial.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-90-k-colors.png",
+      "sha256": "88414975f75f5b4e0b7cac6185753ebf36adf54b4948d6528b7702fcefab4053",
+      "publicSha256": "88414975f75f5b4e0b7cac6185753ebf36adf54b4948d6528b7702fcefab4053",
+      "publicBytes": 9897,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:19.218327+00:00",
+      "url": "https://media.1001100.online/pages-media/88414975f75f5b4e0b7cac6185753ebf36adf54b4948d6528b7702fcefab4053/rule-90-k-colors.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-90-large.png",
+      "sha256": "8395bcffca02e7ee47d833590cf889d10de2a525a3d9ea2ab843adbce0115be3",
+      "publicSha256": "8395bcffca02e7ee47d833590cf889d10de2a525a3d9ea2ab843adbce0115be3",
+      "publicBytes": 25839,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:19.402086+00:00",
+      "url": "https://media.1001100.online/pages-media/8395bcffca02e7ee47d833590cf889d10de2a525a3d9ea2ab843adbce0115be3/rule-90-large.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-90.png",
+      "sha256": "b61f87441b3aca96acab73210946f82014f5ce530bbffb73dfc65aff268d3e16",
+      "publicSha256": "b61f87441b3aca96acab73210946f82014f5ce530bbffb73dfc65aff268d3e16",
+      "publicBytes": 1799,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:19.642327+00:00",
+      "url": "https://media.1001100.online/pages-media/b61f87441b3aca96acab73210946f82014f5ce530bbffb73dfc65aff268d3e16/rule-90.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/rule-90-pattern.png",
+      "sha256": "554b9175e0e4b9b8ef8699127e148d3d8cc9ad0818b7be086473fc5b61eb0482",
+      "publicSha256": "554b9175e0e4b9b8ef8699127e148d3d8cc9ad0818b7be086473fc5b61eb0482",
+      "publicBytes": 40376,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:19.659423+00:00",
+      "url": "https://media.1001100.online/pages-media/554b9175e0e4b9b8ef8699127e148d3d8cc9ad0818b7be086473fc5b61eb0482/rule-90-pattern.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/steps-combined.png",
+      "sha256": "3641f09249f410b59dd0b0c68c27b592c4c2627ca51218c12a46df0975a4f4fb",
+      "publicSha256": "3641f09249f410b59dd0b0c68c27b592c4c2627ca51218c12a46df0975a4f4fb",
+      "publicBytes": 9992,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:19.886712+00:00",
+      "url": "https://media.1001100.online/pages-media/3641f09249f410b59dd0b0c68c27b592c4c2627ca51218c12a46df0975a4f4fb/steps-combined.png"
+    },
+    {
+      "path": "issledovanie/wolfram-nks/print/figures/steps-separate.png",
+      "sha256": "d6671a62dcb87496cc24669973da747d089798bf294f7b019a0876525a797dec",
+      "publicSha256": "d6671a62dcb87496cc24669973da747d089798bf294f7b019a0876525a797dec",
+      "publicBytes": 5486,
+      "verified": true,
+      "verifiedAt": "2026-12-14T23:22:20.234255+00:00",
+      "url": "https://media.1001100.online/pages-media/d6671a62dcb87496cc24669973da747d089798bf294f7b019a0876525a797dec/steps-separate.png"
     }
   ]
 }
