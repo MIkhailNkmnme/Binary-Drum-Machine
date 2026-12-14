@@ -1,4 +1,4 @@
-"""v0.002: publish the explicit Pages media manifest; never overwrite R2 objects."""
+"""v0.003: publish the explicit Pages media manifest; never overwrite R2 objects."""
 import argparse
 import hashlib
 import io
@@ -56,7 +56,8 @@ def public_digest(url):
 
 
 TYPES = {'.mp4': 'video/mp4', '.zip': 'application/zip', '.png': 'image/png', '.gif': 'image/gif',
-         '.svg': 'image/svg+xml', '.pdf': 'application/pdf', '.webm': 'video/webm', '.wav': 'audio/wav'}
+         '.svg': 'image/svg+xml', '.pdf': 'application/pdf', '.webm': 'video/webm', '.wav': 'audio/wav',
+         '.mp3': 'audio/mpeg', '.m4r': 'audio/mp4', '.webp': 'image/webp', '.txt': 'text/plain'}
 
 RESEARCH = (
     'issledovanie/image-journal/rhomb-collection/gifs/*.gif',
@@ -81,12 +82,20 @@ def report_storage(client):
     print(f'Bucket totals: {count} objects, {size} bytes', flush=True)
 
 
-def media_batch(research):
+def media_batch(research, collection):
     patterns = RESEARCH if research else (
         'issledovanie/desktop-wallpapers/**/media/**/*.png',
         'issledovanie/wolfram-nks/romb-gifs/**/*.gif',
     )
+    if collection:
+        patterns = (HERE / 'collection.txt').read_text(encoding='utf-8').splitlines()
+        if len(patterns) != len(set(patterns)):
+            raise RuntimeError('Duplicate collection entry')
     for pattern in patterns:
+        if collection and (not re.fullmatch(r'[A-Za-z0-9_./-]+', pattern)
+                           or '..' in Path(pattern).parts or Path(pattern).is_absolute()
+                           or not (ROOT / pattern).is_file()):
+            raise RuntimeError('Invalid or missing collection file: ' + pattern)
         for path in sorted(ROOT.glob(pattern)):
             if path.is_symlink() or not path.resolve().is_relative_to(ROOT):
                 raise RuntimeError('Unexpected image path')
@@ -99,12 +108,13 @@ def media_batch(research):
 def main():
     parser = argparse.ArgumentParser()
     batch_flags = parser.add_mutually_exclusive_group()
+    batch_flags.add_argument('--collection', action='store_true', help='Publish only the approved collection.txt paths')
     batch_flags.add_argument('--research', action='store_true', help='Publish additional Pages research assets')
     batch_flags.add_argument('--images', action='store_true', help='Publish wallpaper PNG and Wolfram GIF only')
     args = parser.parse_args()
     manifest = json.loads((HERE / 'manifest.json').read_text(encoding='utf-8'))
-    if args.images or args.research:
-        batch = list(media_batch(args.research))
+    if args.images or args.research or args.collection:
+        batch = list(media_batch(args.research, args.collection))
         current = {entry['path']: entry for entry in manifest['files']}
         current.update((entry['path'], entry) for entry in batch)
         manifest['files'] = list(current.values())
@@ -120,7 +130,7 @@ def main():
         aws_access_key_id=os.environ['ZERKALIUS_R2_ACCESS_ID'],
         aws_secret_access_key=os.environ['ZERKALIUS_R2_SECRET'],
         config=Config(connect_timeout=30, read_timeout=120, max_pool_connections=4, retries={'max_attempts': 3}))
-    if args.research:
+    if args.research or args.collection:
         report_storage(client)
     proof_lock = threading.Lock()
 
@@ -175,9 +185,9 @@ def main():
                 time.sleep(min(15, attempt * 3))
     with ThreadPoolExecutor(max_workers=4, thread_name_prefix='r2') as executor:
         list(executor.map(publish_one, enumerate(batch, 1)))
-    if args.images or args.research:
+    if args.images or args.research or args.collection:
         save(HERE / 'manifest.json', manifest)
-    if args.research:
+    if args.research or args.collection:
         report_storage(client)
     print(f"Complete: {len(batch)} public SHA-256 checks recorded", flush=True)
 
