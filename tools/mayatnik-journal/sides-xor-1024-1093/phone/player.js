@@ -158,16 +158,21 @@ let palette,recipe;
 const backgrounds=new Map();
 let reached=0,readyFrames=[0];
 const ready=$("ready");
-function syncReady(keep=false){
+function syncReady(keep=false,seeking=false){
   readyFrames=engine.readyFrames?.(keep)??(reached?[0,reached]:[0]);
+  // During a seek the live state always occupies the last stop, even in reverse.
+  if(seeking){
+    readyFrames=readyFrames.filter(n=>n!==reached);
+    readyFrames.push(reached);
+  }
   const i=readyFrames.indexOf(reached);
-  ready.max=readyFrames.length-1;
+  ready.max=Math.max(seeking?1:0,readyFrames.length-1);
   ready.disabled=readyFrames.length<2;
-  ready.value=i;
+  ready.value=seeking?ready.max:i;
   ready.setAttribute("aria-valuetext","Готовый кадр "+reached);
   const out=ready.nextElementSibling;
   out.value="В памяти　"+reached;
-  positionNumber(out,i/Math.max(1,+ready.max));
+  positionNumber(out,seeking?1:i/Math.max(1,+ready.max));
 }
 function status(text,canStop=false){
   $("progress").hidden=!text;
@@ -176,7 +181,7 @@ function status(text,canStop=false){
   $("seekBand").hidden=!canStop;
   frame.nextElementSibling.style.visibility=canStop?"hidden":"";
   if(canStop)showSeek();
-  else frame.removeAttribute("aria-valuetext");
+  else{frame.removeAttribute("aria-valuetext");delete $("seekBand").dataset.target}
 }
 const wait=()=>new Promise(resolve=>setTimeout(resolve,0));
 const message=e=>status(e.message||"Ошибка расчёта. Уменьшите высоту или качество.");
@@ -185,34 +190,24 @@ const count=()=>1+Math.floor((+to.value-from.value)/step);
 const pinned=()=> $("loop").getAttribute("aria-pressed")==="true";
 const valid=id=>id===version;
 const paperWidth=()=>1080*rows.value/1024/2**chain.length;
-function showSeek(){
-  const goal=+frame.value, band=$("seekBand");
-  const a=reached/frame.max,b=goal/frame.max;
-  const fill=band.firstElementChild;
-  band.style.setProperty("--now",100*a+"%");
-  fill.style.left=100*Math.min(a,b)+"%";
-  fill.style.width=100*Math.abs(a-b)+"%";
-  // Put the button on a free stretch of the rail, clear of both markers.
-  const left=Math.min(a,b),right=Math.max(a,b);
-  const [x1,x2]=[[0,left],[left,right],[right,1]].sort((u,v)=>(v[1]-v[0])-(u[1]-u[0]))[0];
-  const cancel=$("abortSeek");
-  if(!cancel.matches(":active")){
-    const room=(x2-x1)*band.clientWidth;
-    cancel.classList.toggle("compact",room<210);
-    cancel.classList.toggle("small",room<123);
-    const half=cancel.offsetWidth/2;
-    cancel.style.left=clamp(band.offsetLeft+(x1+x2)*band.clientWidth/2,half,frame.clientWidth-half)+"px";
-  }
-  const actual=$("actualNumber"),target=$("goalNumber");
-  actual.textContent=reached;target.textContent=goal;
+function showSeek(resize=false){
+  const goal=+frame.value,band=$("seekBand");
+  $("actualNumber").textContent=reached;
   frame.setAttribute("aria-valuetext","Кадр "+reached+", цель "+goal);
-  // Keep the two labels apart even for a subpixel interval on a long cycle.
-  const [lo,hi]=a<b?[actual,target]:[target,actual];
-  const w=band.clientWidth,l=lo.offsetWidth/2,r=hi.offsetWidth/2;
-  const gap=l+r+6;
-  const x=clamp(w*Math.min(a,b),l-6,w+6-r-gap);
-  lo.style.left=x+"px";
-  hi.style.left=clamp(w*Math.max(a,b),x+gap,w+6-r)+"px";
+  const key=goal+"/"+frame.max;
+  if(!resize&&band.dataset.target===key)return;
+  band.dataset.target=key;
+  const fraction=goal/frame.max;
+  $("goalNumber").textContent=goal;
+  const numbers=$("seekNumbers");
+  numbers.style.left=100*fraction+"%";
+  numbers.style.transform="translateX(-"+100*fraction+"%)";
+  const width=band.clientWidth;
+  // Track ends are inset by half a thumb. Reserve a diamond-shaped opening
+  // in the stop button so the native thumb remains draggable through it.
+  const offset=(fraction-.5)*width;
+  $("timeline").style.setProperty("--goal",100*fraction+"%");
+  $("abortSeek").style.setProperty("--thumb",offset+"px");
 }
 function positionNumber(out,percent){
   out.style.justifySelf="start";
@@ -584,6 +579,7 @@ function showView(){
   const label=zoom?zoom+":1":"1:"+2**depth;
   const first=zoom?Math.floor(Math.max(0,-grid.top)/zoom)+1:1;
   const last=zoom?Math.min(H,Math.ceil((h-grid.top)/zoom)):H;
+  $("scaleRatio").textContent=label;
   $("viewLabel").textContent=label+"\n"+first+"–"+last;
   $("less").disabled=!zoom;
   $("more").disabled=zoom>=8;
@@ -697,7 +693,7 @@ function bindNavigation(){
   }
   function resize(){
     if(field&&!busy){backgrounds.clear();paint()}
-    if(!$("seekBand").hidden)showSeek();
+    if(!$("seekBand").hidden)showSeek(true);
   }
   window.addEventListener("resize",resize);
   if(window.ResizeObserver){
@@ -759,7 +755,7 @@ async function seek(at,id,info=""){
     if(reached===at)return true;
     if(busy)status(info+"Расчёт　"+reached+" / "+at);
     else{
-      syncReady();
+      syncReady(false,true);
       status("",true);
       previewSeek();
     }
@@ -810,7 +806,7 @@ function configure(at){
   nextPreviewAt=0;
   selectPic(target.value);
   reached=0;
-  syncReady();
+  syncReady(false,at!==0);
   launch(at);
   if(at)status("",true);
 }

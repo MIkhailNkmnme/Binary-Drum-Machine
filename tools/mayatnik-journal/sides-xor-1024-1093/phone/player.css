@@ -63,7 +63,6 @@ a:hover{color:white}
 #map i::after,#map i::before{color:#fff;z-index:2}
 #map.snap-x::before,#map.snap-y::after{color:#ffca52;z-index:3;filter:drop-shadow(0 0 1px #381e00)}
 #viewLabel{display:block;white-space:pre-line;color:var(--ice);font:12px/1.5 monospace;text-align:center;margin-bottom:6px}
-.navigator .actions button{font-size:18px;padding:0}
 #views button{font-size:12px}
 :is([data-pic],[data-sub]) canvas{width:100%;height:100%;display:block;border-radius:inherit;position:absolute;inset:0}
 [data-pic] span{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);white-space:nowrap;color:#dfeae9;font:12px/16px monospace;padding:0 6px}
@@ -79,10 +78,10 @@ a:hover{color:white}
 #ready:disabled{opacity:.45;cursor:default}
 #timeline{position:relative}
 #seekBand{pointer-events:none;position:absolute;inset:0 8.5px;text-shadow:0 1px 2px black}
-#seekBand i{position:absolute;top:10px;height:5px;min-width:2px;background:#30d4d6;box-shadow:0 0 0 1px #0008}
-#seekBand:before{content:"";position:absolute;left:var(--now);top:5px;width:3px;transform:translateX(-50%);height:15px;background:#69ffff;box-shadow:0 0 0 1px #06212e;z-index:1}
-#seekBand span{position:absolute;bottom:0;transform:translateX(-50%);font-weight:bold}
-#actualNumber{color:#69ffff}
+#seekBand::before{content:"";position:absolute;left:0;top:10px;width:var(--goal);height:5px;background:#30d4d6;box-shadow:0 0 0 1px #0008}
+#timeline:has(#seekBand:not([hidden])) #frame{position:relative;z-index:1;background:linear-gradient(to right,transparent var(--goal),var(--line) var(--goal)) center/calc(100% - 17px) 2px no-repeat}
+#seekNumbers{position:absolute;bottom:0;font-weight:bold;white-space:nowrap}
+#actualNumber{display:inline-block;min-width:7ch;text-align:right;color:#69ffff}
 #goalNumber{color:white}
 #zero{position:relative;padding:0;width:32px;height:32px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);color:var(--ice)}
 #zero:before{content:"";position:absolute;inset:5px;transform:rotate(45deg);border:1px solid}
@@ -131,7 +130,19 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:.06em}
 .transport [aria-pressed=true]:after,#loop[aria-pressed=true]:after,.transport button:focus-visible:after,#loop:focus-visible:after{content:"";position:absolute;inset:10px;border:1px solid;transform:rotate(45deg)}
 #transport{position:absolute;left:0;top:50%;transform:translateY(-50%);width:100%;padding:4px 12px;grid-template-columns:minmax(0,1fr);gap:2px;user-select:none;align-items:center;border:0;border-block:1px solid #fffc;box-shadow:0 0 0 1px #0009;color:#fff;text-shadow:0 1px 2px black;--line:#fffd;--ice:white;transition:opacity .16s}
 #transport::before{content:"";position:absolute;inset:0;pointer-events:none;background:#000a;mask-image:linear-gradient(black,black),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 44'%3E%3Cpath d='M22 0L44 22 22 44 0 22Z M70 0L92 22 70 44 48 22Z M118 0L140 22 118 44 96 22Z'/%3E%3C/svg%3E");mask-repeat:no-repeat;mask-size:100% 100%,140px 44px;mask-position:center,center 4px;mask-composite:exclude}
+#playerButtons{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
 #transport .transport{gap:4px;position:relative;justify-self:center}
+#transport #scaleControls{justify-self:start;gap:0}
+#scaleRatio{min-width:4ch;text-align:center;font:bold 13px monospace}
+#scaleControls button:disabled{opacity:.4;cursor:default}
+@container (max-width:440px){
+  #playerButtons{grid-template-columns:auto auto;justify-content:space-between}
+  #transport::before{mask-image:none}
+}
+@container (max-width:300px){
+  #playerButtons{grid-template-columns:auto;justify-content:center}
+  #transport #scaleControls{justify-self:center}
+}
 #stage.running:not(.pointed,.touch) #transport:not(:active,:has(:focus-visible,#abortSeek:not([hidden]))){opacity:0;pointer-events:none}
 #timeline,#frame{min-width:0}
 #transport button:before{box-shadow:0 0 0 1px #000b,inset 0 0 0 1px #000b}
@@ -139,10 +150,17 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:.06em}
 #transport button:is(:hover,:focus-visible){background:#fffd;color:black;text-shadow:none}
 #transport button:active{background:#000;color:var(--gold)}
 #transport input{height:25px}
-#transport #abortSeek{position:absolute;top:-2px;transform:translateX(-50%);height:29px;width:max-content;padding:0 14px;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);background:linear-gradient(#476171,#112433 55%,#365462);font:600 12px/1.1 system-ui;white-space:nowrap}
-#transport #abortSeek.compact{padding-inline:10px;font-size:11px}
-#abortSeek.compact span{display:block}
-#transport #abortSeek.small{font-size:9px}
+#transport #abortSeek{
+  position:absolute;z-index:2;left:50%;top:-2px;transform:translateX(-50%);height:29px;
+  width:max-content;padding:0 14px;background:linear-gradient(#476171,#112433 55%,#365462);
+  font:600 12px/1.1 system-ui;white-space:nowrap;--x:calc(50% + var(--thumb,0px));
+  clip-path:polygon(evenodd,10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%,10px 0,
+    var(--x) 1px,calc(var(--x) + 14px) 50%,var(--x) calc(100% - 1px),calc(var(--x) - 14px) 50%,var(--x) 1px,10px 0)
+}
+@container (max-width:250px){
+  #transport #abortSeek{padding-inline:10px;font-size:11px}
+  #abortSeek span{display:block}
+}
 #transport #abortSeek:is(:hover,:focus-visible){color:#07131f;background:#8ff9f9}
 #transport output{white-space:nowrap}
 #stage .edge{position:absolute;top:0;bottom:0;width:16%;padding:0;border:0;background:transparent;cursor:pointer;touch-action:manipulation}
