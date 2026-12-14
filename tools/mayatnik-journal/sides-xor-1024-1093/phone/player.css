@@ -324,10 +324,17 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:.06em}
 #transport #abortSeek:is(:hover,:focus-visible){color:#07131f;background:#8ff9f9}
 #transport output{white-space:nowrap}
 #stage .edge{position:absolute;top:0;bottom:0;width:16%;padding:0;border:0;background:transparent;cursor:pointer;touch-action:manipulation}
-#stage .edge:active{background:#0007}
+/* Keep hover on its own layer so the click flash fades back to it. */
+@media (any-hover:hover){
+  #stage:not(.sign-hover) .edge:enabled:hover::before{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:linear-gradient(var(--inward),#8ff9f938,transparent 80%),#0004
+  }
+}
+#stage:not(.sign-hover) .edge:enabled:active{background:#0007}
 #stage .edge:focus-visible{outline:1px dashed white;outline-offset:-4px}
-#leftStep{left:0;border-radius:5px 0 0 5px}
-#rightStep{right:0;border-radius:0 5px 5px 0}
+#leftStep{--inward:to right;left:0;border-radius:5px 0 0 5px}
+#rightStep{--inward:to left;right:0;border-radius:0 5px 5px 0}
 @container (max-width:315px){
  #transport{padding-inline:6px;gap:0}
  #transport .track{font-size:10px}
