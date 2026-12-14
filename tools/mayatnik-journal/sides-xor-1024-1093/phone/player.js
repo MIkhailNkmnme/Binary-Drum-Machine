@@ -158,12 +158,7 @@ function setStep(value){
     number.setAttribute("textLength","28");
   }else number.removeAttribute("textLength");
   number.setAttribute("aria-label","Шаг в кадрах — "+step);
-  for(const [id,title] of [["back","Назад"],["next","Вперёд"]]){
-    const b=$(id);
-    const label=title+" · "+step;
-    b.setAttribute("aria-label",label);
-    $(id==="back"?"leftStep":"rightStep").setAttribute("aria-label",label);
-  }
+  updateStepTargets();
   updateTracks();
   if(field)showView(true);
 }
@@ -286,6 +281,14 @@ function following(at){
   const {start,period,last}=orbit();
   const n=at+step;
   return n>last?start+(n-start)%period:n;
+}
+function updateStepTargets(){
+  for(const [id,title,at] of [["back","Назад",Math.max(0,current-step)],["next","Вперёд",following(current)]]){
+    $(id+"Frame").textContent=String(at);
+    const label=title+" · кадр "+at+" · шаг "+step;
+    $(id).setAttribute("aria-label",label);
+    $(id==="back"?"leftStep":"rightStep").setAttribute("aria-label",label);
+  }
 }
 const targetName=n=>n?"Фаза "+n:"Поле";
 const target=choices("target",[1,0,2,3,4],0,n=>n||"◇",targetName,selectPic);
@@ -1148,6 +1151,7 @@ function bindNavigation(){
   }
 }
 function paint(preview=false){
+  updateStepTargets();
   phaseInfo();
   pictures.style.setProperty("--aspect",String(field.width/field.height));
   showView(true);
