@@ -358,7 +358,6 @@ function paintCanvas(canvas,picture,w,save=false,src=field,native=paperWidth()){
   ctx.putImageData(new ImageData(pixelsFor(picture,w,background(w,false),false,src,native),w,h),0,0);
   if(save||picture)stamp(ctx);
 }
-const signs=document.createElement("canvas");
 const sheet=document.createElement("canvas"), screen=pics[0].firstElementChild;
 const pictures=$("pictures"), map=$("map"), box=map.querySelector("i");
 const mapCanvas=map.querySelector("canvas");
@@ -449,13 +448,7 @@ function showView(){
     ctx.fillRect(0,0,w,h);
     ctx.drawImage(sheet,...crop,Math.round(w/2-cx*W*zoom),Math.round(h/2-cy*H*zoom),W*zoom,H*zoom);
   }
-  // The on-screen signature stays above the player even while the image is panned.
-  const free=Math.max(1,h-Math.ceil(($("transport").offsetHeight+10)*devicePixelRatio));
-  if(signs.width!==w||signs.height!==free){signs.width=w;signs.height=free}
-  const layer=signs.getContext("2d");
-  layer.clearRect(0,0,w,free);
-  stamp(layer);
-  ctx.drawImage(signs,0,0);
+  stamp(ctx);
   const nx=zoom?Math.min(1,w/(W*zoom)):1, ny=zoom?Math.min(1,h/(H*zoom)):1;
   const x=zoom?cx-nx/2:0,y=zoom?cy-ny/2:0;
   area={x,y,nx,ny};
@@ -699,7 +692,59 @@ async function save(gif){
     if(notice)$("error").textContent=notice;
   }
 }
+function bindTransport(){
+  const panel=$("transport"), desktop=matchMedia("(min-width:761px) and (any-pointer:fine)");
+  const key="xor1093.transport";
+  let pos,hold;
+  try{
+    const saved=JSON.parse(localStorage.getItem(key));
+    if(Number.isFinite(saved?.x)&&Number.isFinite(saved?.y))pos=saved;
+  }catch{}
+  function place(){
+    panel.classList.toggle("movable",desktop.matches);
+    panel.style.translate="";
+    if(!desktop.matches||!pos)return;
+    const r=panel.getBoundingClientRect();
+    const x=clamp(pos.x,2,document.documentElement.clientWidth-r.width-2);
+    const y=clamp(pos.y,2,document.documentElement.scrollHeight-r.height-2);
+    panel.style.translate=(x-r.left-scrollX)+"px "+(y-r.top-scrollY)+"px";
+  }
+  function store(){
+    try{
+      if(pos)localStorage.setItem(key,JSON.stringify(pos));
+      else localStorage.removeItem(key);
+    }catch{}
+  }
+  const free=e=>desktop.matches&&!e.target.closest("button,input");
+  panel.onpointerdown=e=>{
+    if(!free(e)||e.button!==0||!e.isPrimary)return;
+    const r=panel.getBoundingClientRect();
+    hold={id:e.pointerId,x:e.clientX-r.left,y:e.clientY-r.top};
+    panel.setPointerCapture(e.pointerId);
+    panel.classList.add("dragging");
+  };
+  panel.onpointermove=e=>{
+    if(!hold||hold.id!==e.pointerId||!desktop.matches)return;
+    pos={x:e.pageX-hold.x,y:e.pageY-hold.y};
+    place();
+  };
+  panel.onlostpointercapture=()=>{
+    panel.classList.remove("dragging");
+    hold=null;store();
+  };
+  panel.ondblclick=e=>{
+    if(free(e)){pos=null;place();store()}
+  };
+  desktop.addEventListener("change",place);
+  window.addEventListener("resize",place);
+  if(window.ResizeObserver){
+    const layout=new ResizeObserver(place);
+    layout.observe($("stage"));layout.observe(document.body);
+  }
+  place();
+}
 function bindStage(){
+  bindTransport();
   for(const [edge,action] of [["leftStep","back"],["rightStep","next"]]){
     const strip=$(edge);
     strip.onclick=()=>{
