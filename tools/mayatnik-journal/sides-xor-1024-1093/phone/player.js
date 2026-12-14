@@ -118,7 +118,7 @@ function setStep(value){
   for(const [id,sign,title] of [["back","−","Назад"],["next","+","Вперёд"]]){
     const b=$(id);
     b.textContent=sign+step;
-    b.style.fontSize=(step>9999?7:step>99?10:step>9?12:15)+"px";
+    b.style.fontSize=(step>9999?8:step>99?11:step>9?14:18)+"px";
     b.title=b.ariaLabel=title+" · "+step;
     $(id==="back"?"leftStep":"rightStep").setAttribute("aria-label",b.title);
   }
@@ -326,6 +326,20 @@ function showPlayNumber(){
   }
   playNumber.textContent=number;
 }
+// The native thumb travels between two insets of half its own width.
+function syncThumb(input){
+  input.style.setProperty("--fraction",input.max>0 ? input.value/input.max : .5);
+}
+function syncRailGaps(){
+  const radius=$("play").offsetHeight/2;
+  for(const input of [ready,frame]){
+    const track=input.parentElement;
+    const y=track.offsetTop+input.offsetTop+input.offsetHeight/2;
+    // At this row the two edges of the square diamond are 45 degrees.
+    const half=Math.max(0,radius-Math.abs(y-radius));
+    track.style.setProperty("--gap-radius",half+"px");
+  }
+}
 function syncReady(keep=false,seeking=false){
   showPlayNumber();
   readyFrames=engine.readyFrames?.(keep)??(reached?[0,reached]:[0]);
@@ -338,6 +352,7 @@ function syncReady(keep=false,seeking=false){
   ready.max=Math.max(seeking?1:0,readyFrames.length-1);
   ready.disabled=readyFrames.length<2;
   ready.value=seeking?ready.max:i;
+  syncThumb(ready);
   ready.setAttribute("aria-valuetext","Готовый кадр "+reached);
 }
 function status(text,canStop=false){
@@ -376,6 +391,7 @@ function positionNumber(out,percent){
   out.style.transform="translateX(-"+percent*100+"%)";
 }
 function updateTracks(){
+  syncThumb(frame);
   for(const [el,id,label] of [[frame,"at"],[from,"begin","От"],[to,"end","До"]]){
     const exact=$(id);
     if(document.activeElement!==exact)exact.value=el.value;
@@ -1002,13 +1018,15 @@ function bindNavigation(){
     };
   }
   function resize(){
+    syncRailGaps();
     if(field&&!busy){backgrounds.clear();paint()}
     if(!$("seekBand").hidden)showSeek(true);
   }
+  syncRailGaps();
   window.addEventListener("resize",resize);
   if(window.ResizeObserver){
     const observer=new ResizeObserver(resize);
-    for(const node of [map,pics[0],pics[1],pictures.querySelector("[data-sub]")])observer.observe(node);
+    for(const node of [map,pics[0],pics[1],pictures.querySelector("[data-sub]"),$("transport")])observer.observe(node);
   }
 }
 function paint(preview=false){
@@ -1282,7 +1300,7 @@ function bind(){
     status("");
     launch(at);
   }
-  ready.oninput=()=>interrupt(readyFrames[+ready.value]);
+  ready.oninput=()=>{syncThumb(ready);interrupt(readyFrames[+ready.value])};
   $("abortSeek").onclick=()=>interrupt(reached);
   $("zero").onclick=()=>interrupt(0);
   $("motionShow").onclick=e=>{
