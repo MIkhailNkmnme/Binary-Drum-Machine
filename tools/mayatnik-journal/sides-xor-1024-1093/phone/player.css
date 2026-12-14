@@ -3,6 +3,8 @@
 body{margin:0;background:#0d1319;color:#f5f1e7;font:15px/1.55 system-ui,sans-serif}
 a{color:var(--ice);text-underline-offset:4px}
 a:hover{color:white}
+.zerk-watermark-dialog button{clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);border:0;background:linear-gradient(#324956,#112433,#263e48);color:white;font:inherit;cursor:pointer;min-width:100px;min-height:32px}
+.zerk-watermark-dialog button:is(:hover,:focus-visible){background:var(--ice);color:#07131f}
 #studio{--available:calc(100svh - 64px);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:var(--available) 44px;align-items:center;gap:8px 12px;min-height:100svh;padding:6px 12px;background:radial-gradient(ellipse,#182831,#090e13 80%)}
 #paletteBar{grid-column:1/-1;min-width:0;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:5px;align-items:center}
 #paletteBar>button{position:relative;border:0;background:#152631;color:white;cursor:pointer;width:44px;height:44px;padding:0;font:24px/1 system-ui;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}

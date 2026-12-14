@@ -69,7 +69,7 @@ function draw(ctx,bright,options=defaults,preview=false,Path=root.Path2D){
   line("1001100.online",h*(preview ? .77:.923),w/182);
   ctx.restore();
 }
-function mount(host,change,outlined=false){
+function mount(host,change,outlined=false,registerHide=null){
   const params=new URLSearchParams(location.search);
   const initial={...defaults};
   if(outlined)initial.outlined=true;
@@ -77,6 +77,7 @@ function mount(host,change,outlined=false){
     const n=Number(params.get(key));
     if(params.has(key)&&Number.isInteger(n)&&(key==="font"?fonts:weights)[n])initial[key]=n;
   }
+  if(registerHide&&initial.font===4)initial.font=defaults.font;
   const ink=params.get("color");
   if(/^#[0-9a-f]{6}$/i.test(ink))initial.color=ink;
   const state=initial;
@@ -116,6 +117,10 @@ function mount(host,change,outlined=false){
         input.type="color";input.setAttribute("aria-label",names[i]);
         input.value=state.color==="auto"?"#41d7d2":state.color;
         input.oninput=()=>set(input.value);el.append(input);
+      }else if(registerHide&&key==="font"&&v===4){
+        el.setAttribute("aria-keyshortcuts","P");
+        el.title="Скрыть подписи по коду · P";
+        el.onclick=registerHide(()=>state.font===4,()=>set(4));
       }else el.onclick=()=>set(v);
       line.append(el);return el;
     });

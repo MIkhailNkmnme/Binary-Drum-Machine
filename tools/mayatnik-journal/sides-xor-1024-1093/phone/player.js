@@ -96,7 +96,13 @@ function following(at){
 const targetName=n=>n?"Фаза "+n:"Поле";
 const target=choices("target",[1,0,2,3,4],0,n=>n||"◇",targetName,selectPic);
 const quality=choices("quality",[135,270,540,1080,2160],1080,String,n=>n+" × "+n*20/9,showResolution);
-const settings=XorMark.mount($("marks"),()=>{showSample();if(field)paint()},true);
+const watermark=window.ZerkaliusWatermark;
+let openWatermarkDialog;
+function registerHide(isHidden,hide){
+  openWatermarkDialog=watermark.mountCodeDialog(document.body,isHidden,hide);
+  return openWatermarkDialog;
+}
+const settings=XorMark.mount($("marks"),()=>{showSample();if(field)paint()},true,registerHide);
 let presetIndex=0;
 let rawField,chain=[],autoSave=new URLSearchParams(location.search).get("save")==="1";
 function phaseGrid(source,path){
@@ -615,6 +621,7 @@ function bindNavigation(){
     el.onpointerup=el.onpointercancel=el.onlostpointercapture=endDrag;
   }
   map.onkeydown=e=>{
+    if(!e.shiftKey||e.altKey||e.ctrlKey||e.metaKey)return;
     const delta={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
     if(!delta||!field||busy)return;
     e.preventDefault();
@@ -924,7 +931,22 @@ function bind(){
   $("gif").onclick=()=>{$("error").textContent="";save(true)};
   $("cancel").onclick=()=>{version++;exporter?.cancel();status("Отмена…")};
   document.addEventListener("keydown",e=>{
-    if(!busy&&e.code==="Space"&&!e.repeat&&(e.target===document.body||e.target===pics[0])){e.preventDefault();play()}
+    if(busy||e.defaultPrevented||e.isComposing||document.querySelector("dialog[open]"))return;
+    if(watermark.isCodeShortcut(e)){
+      e.preventDefault();openWatermarkDialog();return;
+    }
+    if(!field||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.isContentEditable)return;
+    if(e.target.closest("textarea,select,input:not([type=range])"))return;
+    if(e.code==="Space"||e.key===" "){
+      e.preventDefault();
+      if(!e.repeat)play();
+      return;
+    }
+    if(e.target===from||e.target===to)return;
+    const action={ArrowLeft:"back",ArrowDown:"back",ArrowRight:"next",ArrowUp:"next"}[e.key];
+    if(!action)return;
+    e.preventDefault();
+    if(!e.repeat||+frame.value===current)$(action).click();
   });
   for(const el of document.querySelectorAll("button[title]"))el.setAttribute("aria-label",el.title);
   window.addEventListener("pagehide",e=>{if(!e.persisted)release(previousFile)});
