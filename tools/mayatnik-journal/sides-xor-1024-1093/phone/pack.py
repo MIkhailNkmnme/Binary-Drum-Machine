@@ -16,11 +16,17 @@ HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[3]
 OUT=Path(os.getenv('PHONE_OUTPUT',ROOT.parent/'archive/renders/sides-xor-1024-1093/phone'))
 TAG='xor-1093-phone-100-2026-12-14'
+SIGNED='--signed' in sys.argv
+if SIGNED:
+    sys.argv.remove('--signed')
+    OUT=OUT/'signed'
+    TAG+='-signed'
 REPO='MIkhailNkmnme/Binary-Drum-Machine'
 API=f'https://api.github.com/repos/{REPO}/releases'
-ZIP=OUT/'XOR-1093-100-Wallpapers.zip'
+ZIP=OUT/('XOR-1093-100-Signed.zip' if SIGNED else 'XOR-1093-100-Wallpapers.zip')
 SHEETS=[OUT/'overview.jpg']+[OUT/f'plate-{i}.jpg' for i in range(1,5)]
-with (HERE/'catalog.csv').open(encoding='utf8') as stream:
+catalog=HERE/('signed.csv' if SIGNED else 'catalog.csv')
+with catalog.open(encoding='utf8') as stream:
     rows=list(csv.reader(stream,delimiter=';'))[1:]
 images=[OUT/'PNG'/row[0] for row in rows]
 
@@ -38,8 +44,12 @@ def pack():
             archive.writestr("PNG/"+file.name,data)
         for file in SHEETS:
             archive.write(file,file.name)
+        (OUT/'catalog.csv').write_bytes(catalog.read_bytes())
+        page='<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Зеркалиус · 1001100.online</title><style>body{background:#101419;color:white;font:16px system-ui}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px}a{color:#aff}img{width:100%}</style><h1>Зеркалиус · 1001100.online</h1><main>'
+        for i,row in enumerate(rows,1):
+            page+=f'<a href="PNG/{row[0]}"><img loading="lazy" src="PNG/{row[0]}">{i:03} · Кадр {row[1]}</a>'
+        (OUT/'index.html').write_text(page+'</main></html>',encoding='utf8')
         for name in ['catalog.csv','index.html']:
-            (OUT/name).write_bytes((HERE/name).read_bytes())
             archive.write(OUT/name,name)
     print(ZIP,ZIP.stat().st_size,sha(ZIP))
 
@@ -60,10 +70,10 @@ def publish():
         revision=subprocess.check_output(["git","log","-1","--format=%H","--",str(HERE/'render.cjs')],cwd=ROOT,text=True).strip()
         if len(revision)!=40: raise ValueError("Commit the generator first")
         details=dict(tag_name=TAG,target_commitish=revision,make_latest="false",
-            name="XOR · 1093 · 100 обоев для телефона",
+            name="XOR · 1093 · 100 обоев для телефона"+(" · Зеркалиус и 1001100.online" if SIGNED else ""),
             body=("100 PNG, 1080 × 2400, десять палитр. Кадры 1–4095 из сцены СтороныЧерёд. "
                   "№ 027 соответствует кадру 1093 в исходной палитре.\n\n"
-                  "[Скачать ZIP](https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-1093-phone-100-2026-12-14/XOR-1093-100-Wallpapers.zip) · "
+                  f"[Скачать ZIP](https://github.com/{REPO}/releases/download/{TAG}/{ZIP.name}) · "
                   "[Выбрать обои](https://1001100.online/tools/mayatnik-journal/sides-xor-1024-1093/phone/) · "
                   f"[Исходники](https://github.com/{REPO}/tree/main/{HERE.relative_to(ROOT).as_posix()})"))
         release=send(API,json.dumps(details).encode())
@@ -96,7 +106,7 @@ def publish():
         if i%10==0: print(i,flush=True)
     result["images"]=len(images)
     result["imageBytes"]=sum(file.stat().st_size for file in images)
-    (HERE/'release.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf8')
+    ((OUT if SIGNED else HERE)/'release.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf8')
 
 if __name__=='__main__':
     if sys.argv[1:]==['pack']: pack()

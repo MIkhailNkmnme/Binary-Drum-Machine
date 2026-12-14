@@ -91,7 +91,9 @@ def main():
             start = html.index('<style>') + len('<style>')
             end = html.index('</style>', start)
             css = re.sub(r'(?m)^ +', '', html[start:end])
-            target.write_text(html[:start] + css + html[end:], encoding='utf-8')
+            # Preserve the line break and every text node inside the tags.
+            markup = re.sub(r'(?m)^ +(?=</?(?:div|button|label|span|option|input)\b)', '', html[end:])
+            target.write_text(html[:start] + css + markup, encoding='utf-8')
         else:
             shutil.copyfile(source, target)
         total += target.stat().st_size

@@ -3,8 +3,10 @@ const fs=require("node:fs"), path=require("node:path"), crypto=require("node:cry
 process.env.XOR_SCENE="1093";
 delete process.env.RENDER_FROM_WORKTREE;
 const {createModel}=require("../../sides-xor-1024-651/render.cjs");
-const out=path.resolve(process.env.PHONE_OUTPUT || path.join(__dirname,"../../../../../archive/renders/sides-xor-1024-1093/phone"));
-const cache=path.join(out,"fields"), pngDir=path.join(out,"PNG");
+const signed=process.argv[2]==="signed";
+const root=path.resolve(process.env.PHONE_OUTPUT || path.join(__dirname,"../../../../../archive/renders/sides-xor-1024-1093/phone"));
+const out=signed?path.join(root,"signed"):root;
+const cache=path.join(root,"fields"), pngDir=path.join(out,"PNG");
 for(const dir of [cache,pngDir])fs.mkdirSync(dir,{recursive:true});
 const number=i=>String(i+1).padStart(3,"0");
 const frames=Array.from({length:100},(_,i)=>i===26 ? 1093 : 1+2*Math.round(i*2047/99));
@@ -31,7 +33,7 @@ const W=1080,H=2400;
 const {recipes,directions,source,words,gradient}=require("./colors.js");
 function wallpapers(){
   const runtime=process.env.VIDEO_RUNTIME||path.join(process.env.LOCALAPPDATA,"Zerkalius/video-runtime-20261207");
-  const {createCanvas,ImageData}=require(require.resolve("@napi-rs/canvas",{paths:[runtime]}));
+  const {createCanvas,ImageData,Path2D}=require(require.resolve("@napi-rs/canvas",{paths:[runtime]}));
   const paper=createCanvas(W,H),ctx=paper.getContext("2d"),catalog=[];
   const sheet=createCanvas(1600,3650),g=sheet.getContext("2d");
   const small=createCanvas(270,600),pen=small.getContext("2d");
@@ -49,6 +51,10 @@ function wallpapers(){
       if(key>>>24)pixels[(y+oy)*W+x+ox]=palette.get(key)??key;
     }
     ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer),W,H),0,0);
+    if(signed){
+      require("./mark.js").draw(ctx,bright,undefined,false,Path2D);
+      pixels.set(new Uint32Array(ctx.getImageData(0,0,W,H).data.buffer));
+    }
     const file="XOR-"+number(i)+"-"+String(f).padStart(4,"0")+".png";
     const bytes=paper.toBuffer("image/png"),id=hash(bytes);
     if(good.has(id))throw Error("Duplicate "+file);
@@ -82,6 +88,6 @@ function wallpapers(){
     }
   }
   fs.writeFileSync(path.join(out,"overview.jpg"),tiny.toBuffer("image/jpeg",93));
-  fs.writeFileSync(path.join(__dirname,"catalog.csv"),"Файл;Кадр;Палитра;Тон;Градиент;SHA256\n"+catalog.map(row=>row.join(";")).join("\n")+"\n");
+  fs.writeFileSync(path.join(__dirname,signed?"signed.csv":"catalog.csv"),"Файл;Кадр;Палитра;Тон;Градиент;SHA256\n"+catalog.map(row=>row.join(";")).join("\n")+"\n");
 }
-if(process.argv[2]==="png")wallpapers();
+if(process.argv[2]==="png"||signed)wallpapers();
