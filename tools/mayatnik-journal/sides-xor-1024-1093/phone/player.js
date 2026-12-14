@@ -1326,6 +1326,26 @@ function bind(){
   };
   $("back").onclick=()=>{stop();launch(Math.max(0,current-step))};
   $("next").onclick=()=>{stop();launch(following(current))};
+  for(const control of document.querySelectorAll(".stepControl")){
+    for(const arrow of control.querySelectorAll(".stepAdjust")){
+      arrow.onclick=()=>setStep(step+Number(arrow.dataset.change));
+    }
+    let scroll=0,lastWheel=-Infinity,lastDirection=0;
+    control.addEventListener("wheel",e=>{
+      if(busy||$("transport").disabled||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||
+         !e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+      e.preventDefault();
+      // Group small touchpad movements, but keep one step per mouse notch.
+      const direction=Math.sign(e.deltaY);
+      const first=e.timeStamp-lastWheel>180||direction!==lastDirection;
+      lastWheel=e.timeStamp;
+      lastDirection=direction;
+      scroll+=Math.abs(e.deltaY);
+      if(!first&&e.deltaMode===0&&scroll<16)return;
+      setStep(step-direction);
+      scroll=0;
+    },{passive:false});
+  }
   $("delta").onchange=()=>setStep($("delta").value);
   for(const [id,slider] of [["at",frame],["begin",from],["end",to]]){
     const input=$(id);
@@ -1363,6 +1383,7 @@ function bind(){
     }
     if(!field||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.isContentEditable||e.target===openCode||e.target.closest(".phaseTile,#motion"))return;
     if(e.target.closest("textarea,select,input:not([type=range])"))return;
+    if(e.target.closest(".stepAdjust")&&e.key===" ")return;
     if(e.code==="Space"||e.key===" "){
       e.preventDefault();
       if(!e.repeat)play();
