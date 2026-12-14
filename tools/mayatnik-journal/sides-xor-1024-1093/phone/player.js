@@ -594,9 +594,29 @@ function drawCellDigits(rgba,w,h,left,top){
     }
   }
 }
+// Project the two source diamonds through the same phase and zoom as the cells.
+function drawZero(ctx,left,top,step,path){
+  if(current!==0)return;
+  const {dx,dy,step:stride}=phaseGrid(rawField,[...chain,...path]);
+  const scale=1/(step*stride),mid=(rawField.width-1)/2;
+  const x=left+.5/step+(mid-dx)*scale,r=rawField.width*scale/2;
+  const line=ctx.canvas===screen?Math.max(1,devicePixelRatio):1;
+  ctx.save();
+  ctx.lineJoin="round";
+  for(const lower of [false,true]){
+    const shift=lower?rawField.height-rawField.width:0;
+    const y=top+.5/step+(mid+shift-dy)*scale;
+    ctx.beginPath();
+    ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);
+    ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath();
+    ctx.lineWidth=3*line;ctx.strokeStyle="#07131fd9";ctx.stroke();
+    ctx.lineWidth=line;ctx.strokeStyle=lower?"#ffce90":"#8ff9f9";ctx.stroke();
+  }
+  ctx.restore();
+}
 // One sample occupies one pixel. Explicit magnification repeats it an integer
 // number of times. The same bounds position the navigation frame and its hit area.
-function drawGrid(canvas,src,step,mask=null,pan=false){
+function drawGrid(canvas,src,step,path,mask=null,pan=false){
   const {width:w,height:h}=canvas;
   const width=Math.ceil(src.width/step),height=Math.ceil(src.height/step);
   const left=Math.round(w/2-width*(pan?cx:.5)),top=Math.round(h/2-height*(pan?cy:.5));
@@ -604,6 +624,7 @@ function drawGrid(canvas,src,step,mask=null,pan=false){
   const rgba=pixelsFor(0,w,background(w,false,h),false,src,w*step,{left,top});
   if(canvas===screen&&step===1/8)drawCellDigits(rgba,w,h,left,top);
   ctx.putImageData(new ImageData(rgba,w,h),0,0);
+  drawZero(ctx,left,top,step,path);
   if(canvas!==mapCanvas)stamp(ctx);
   if(mask)Object.assign(mask.style,{
     left:left*100/w+"%",top:top*100/h+"%",width:width*100/w+"%",height:height*100/h+"%"
@@ -616,7 +637,7 @@ function drawMap(){
   deviceSize(mapCanvas);
   const depth=fitDepth(field.width,field.height,mapCanvas.width,mapCanvas.height);
   const path=average?[]:Array.from({length:depth},(_,j)=>selection[j]||1);
-  drawGrid(mapCanvas,phaseField(field,path),average?2**depth:1,mapGrid);
+  drawGrid(mapCanvas,phaseField(field,path),average?2**depth:1,path,mapGrid);
 }
 // Keep the labels above both the sampled cells and the viewport mask.
 function drawPhaseSigns(layer,w,h,diamond){
@@ -648,6 +669,7 @@ function drawSide(button,path){
   const ctx=canvas.getContext("2d",{alpha:false});
   const data=pixelsFor(0,w,background(w,false,h),false,field,w*step,{left,top,grid});
   ctx.putImageData(new ImageData(data,w,h),0,0);
+  drawZero(ctx,left,top,1,path);
   const diamond=fitsDiamond(w,h,W,H,left,top);
   button.classList.toggle("phaseDiamond",diamond);
   drawPhaseSigns(mask.nextElementSibling,w,h,diamond);
@@ -682,7 +704,7 @@ function showView(refreshSides=false){
   }
   const src=phaseField(field,previewPath);
   const step=zoom?1/zoom:average?2**depth:1;
-  const grid=drawGrid(screen,src,step,null,!!zoom);
+  const grid=drawGrid(screen,src,step,previewPath,null,!!zoom);
   const x=Math.max(0,-grid.left/grid.width),y=Math.max(0,-grid.top/grid.height);
   const ctx=screen.getContext("2d");
   const changed=!area||x!==area.x||y!==area.y||nx!==area.nx||ny!==area.ny;
