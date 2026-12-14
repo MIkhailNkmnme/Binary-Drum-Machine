@@ -61,8 +61,8 @@ const phaseLinks=pics.slice(1).map((pic,i)=>{
   addCorners(pic,[n]);
   const tile=document.createElement("div"),go=document.createElement("button");
   tile.className="phaseTile";
-  go.className="phaseGo gz-hx";
-  go.textContent="Перейти в фазу";
+  go.className="phaseGo";
+  go.textContent="Перейти\nв фазу";
   go.setAttribute("aria-label","Перейти в фазу "+n);
   go.onclick=()=>level(n);
   go.disabled=true;
