@@ -1,4 +1,4 @@
-/* Ромб · области одинаковых битов и уровни треугольников v0.019 */
+/* Ромб · области одинаковых битов и уровни треугольников и пустот v0.020 */
 (() => {
   'use strict';
   const palettes = {
@@ -397,6 +397,58 @@
     return {update, clear};
   }
 
+  // Each cell remembers the colour it had before a bit occupied it. A one
+  // hides that colour. Checkpoints share these immutable byte planes.
+  function voidLevels({W,val}, previous) {
+    const occupied=8, pending=16, mask=7;
+    previous ??= new Uint8Array(val.length).fill(1);
+    let changed=false;
+    for (let i=0; i<val.length; i++) {
+      if ((val[i]>=0) !== !!(previous[i]&occupied)) { changed=true; break; }
+    }
+    if (!changed) return previous;
+    const next=new Uint8Array(val.length), stack=[];
+    // Flood horizontal runs, linking only across shared sides.
+    function flood(start, open, ink) {
+      stack.push(start);
+      while (stack.length) {
+        const seed=stack.pop();
+        if (!open(seed)) continue;
+        const begin=seed-seed%W, end=begin+W;
+        let left=seed, right=seed+1;
+        while (left>begin && open(left-1)) left--;
+        while (right<end && open(right)) right++;
+        next.fill(ink,left,right);
+        for (let offset=-W; offset<=W; offset+=2*W) {
+          if (begin+offset<0 || begin+offset>=val.length) continue;
+          let inside=false;
+          for (let j=left+offset; j<right+offset; j++) {
+            const empty=open(j);
+            if (empty && !inside) stack.push(j);
+            inside=empty;
+          }
+        }
+      }
+    }
+    const oldGap=i=>!(previous[i]&occupied) && !next[i];
+    const newGap=i=>next[i]&pending;
+    // Tag the old region through any newly written bits. Its first surviving
+    // cell anchors the original shade. Disconnected pieces advance one level.
+    for (let i=0; i<val.length; i++) {
+      if (val[i]<0 && oldGap(i)) {
+        flood(i,oldGap,pending | (previous[i]%palettes.rainbow.length+1));
+        next[i]=pending | previous[i];
+      }
+    }
+    for (let i=0; i<val.length; i++) {
+      const ink=previous[i]&mask;
+      if (val[i]>=0) next[i]=occupied | ink;
+      else if (!next[i]) next[i]=pending | ink;
+    }
+    for (let i=0; i<val.length; i++) if (newGap(i)) flood(i,newGap,next[i]&mask);
+    return next;
+  }
+
   // The cone writes either every cell or every second cell. In both cases
   // a side of a triangle moves one column per row. Trace the two sides from
   // a solid base towards the tip. Only write colours after validation.
@@ -616,6 +668,6 @@
   const createSideGaps = () => emptyCellPainter(markSideGaps);
   window.MayatnikRhombAreaFill = {
     create, createHoles, createSideGaps, createHoleCounts, holeCountInks, holeCountPaletteSize, maxHoleColors, inks, palettes,
-    triangleLevels, triangleLiftRows, triangleVertexIndex
+    voidLevels, triangleLevels, triangleLiftRows, triangleVertexIndex
   };
 })();

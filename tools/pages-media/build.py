@@ -80,7 +80,12 @@ def main():
             raise RuntimeError(f'Pages requires regular tracked files: {name}')
         target = output / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, target)
+        if name == 'mayatnik/mayatnik-rhomb-video-presets.js':
+            # Data-only catalogue. Keep its readable source in Git and omit
+            # indentation in the published copy, preserving every JSON string.
+            target.write_bytes(re.sub(rb'(?m)^ +', b'', source.read_bytes()))
+        else:
+            shutil.copyfile(source, target)
         total += target.stat().st_size
         count += 1
     draft = output / 'mayatnik/romb-2.html'
