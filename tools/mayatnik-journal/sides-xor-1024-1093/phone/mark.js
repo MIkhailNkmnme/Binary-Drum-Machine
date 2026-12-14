@@ -70,9 +70,8 @@ function checkedLine(Path,text,w,unit,{font,color,weight}){
     ctx.fillRect(0,0,w,h);
   }
   pattern(border,"#000","#fff");
-  pattern(inside,color==="auto"?"#fff":color);
+  pattern(inside,color==="auto"?"#000":color);
   border.globalCompositeOperation="source-over";
-  border.globalAlpha=.55;
   border.drawImage(inside.canvas,0,0);
   return border.canvas;
 }
