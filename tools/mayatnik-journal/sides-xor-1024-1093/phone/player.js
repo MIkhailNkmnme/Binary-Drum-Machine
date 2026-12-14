@@ -118,8 +118,7 @@ function choices(id,values,initial,label,title,onchange){
   const buttons=values.map(value=>{
     const b=document.createElement("button");
     b.textContent=label(value);
-    b.title=title(value);
-    b.setAttribute("aria-label",b.title);
+    b.setAttribute("aria-label",title(value));
     b.onclick=()=>{if(value!==state.value){state.value=value;onchange(value)}};
     group.append(b);
     return b;
@@ -160,8 +159,9 @@ function setStep(value){
   number.setAttribute("aria-label","Шаг в кадрах — "+step);
   for(const [id,title] of [["back","Назад"],["next","Вперёд"]]){
     const b=$(id);
-    b.title=b.ariaLabel=title+" · "+step;
-    $(id==="back"?"leftStep":"rightStep").setAttribute("aria-label",b.title);
+    const label=title+" · "+step;
+    b.setAttribute("aria-label",label);
+    $(id==="back"?"leftStep":"rightStep").setAttribute("aria-label",label);
   }
   updateTracks();
   if(field)showView(true);
@@ -308,6 +308,11 @@ const settings=XorMark.mount($("marks"),()=>{
   showSample();
   if(field)paint();
 },true,registerHide,restoreHidden);
+// The signature picker is shared with pages that still use native tooltips.
+for(const key of $("marks").querySelectorAll(".key[title]")){
+  key.setAttribute("aria-label",key.title);
+  key.removeAttribute("title");
+}
 let presetIndex=0;
 let rawField,chain=[],autoSave=params.get("save")==="1";
 function phaseGrid(source,path){
@@ -354,9 +359,8 @@ function phaseInfo(){
     pictures.dataset.layers=shown;
     levelButton.disabled=available<2;
     levelButton.textContent=shown?4**shown:"–";
-    levelButton.title=available<2?"Для следующего уровня недостаточно клеток":
+    levelButton.ariaLabel=available<2?"Для следующего уровня недостаточно клеток":
       "Фазы на последнем уровне — "+4**shown+". Показать "+4**(shown%available+1);
-    levelButton.setAttribute("aria-label",levelButton.title);
   }
   for(let i=1;i<=4;i++)pics[i].disabled=phaseLinks[i-1].disabled=busy||!canSplit();
 }
@@ -580,7 +584,7 @@ function mountPaint(){
   }
   function button(host,icon,title,pressed,click){
     const b=document.createElement("button");
-    b.textContent=icon;b.title=title;b.setAttribute("aria-label",title);
+    b.textContent=icon;b.setAttribute("aria-label",title);
     b.onclick=click;host.append(b);
     refresh.push(()=>b.setAttribute("aria-pressed",String(!!pressed())));
   }
@@ -633,7 +637,7 @@ function mountPaint(){
     ["patternPalette",0,"Узор 1"],["patternPalette",1,"Узор 2"],["patternAxisColor",null,"Ось"],
     ["patternFourthColor",null,"Четвёртый цвет"],["transitionPalette",0,"Переход 1"],["transitionPalette",1,"Переход 2"]]){
     const wrap=document.createElement("label"), input=document.createElement("input");
-    wrap.title=title;input.type="color";input.setAttribute("aria-label",title);
+    input.type="color";input.setAttribute("aria-label",title);
     input.onchange=()=>{
       const value=index===null?input.value:[...state(key)];
       if(index!==null)value[index]=input.value;
@@ -1174,7 +1178,6 @@ function stop(){
   clearTimeout(timer);
   playing=false;
   $("play").setAttribute("aria-pressed","false");
-  $("play").title="Пуск";
   $("play").ariaLabel="Пуск";
 }
 let nextPreviewAt=0;
@@ -1262,7 +1265,7 @@ function play(){
   if(playing){stop();launch(reached);return}
   playing=true;
   $("play").setAttribute("aria-pressed","true");
-  $("play").title=$("play").ariaLabel="Пауза";
+  $("play").ariaLabel="Пауза";
   tick();
 }
 
@@ -1337,7 +1340,7 @@ const reel={images:new Map(),scratch:document.createElement("canvas"),signs:docu
 function filmPitch(){
   pictures.style.setProperty("--pitch",pitchFractions[filmDensity]);
   pitchButton.textContent=["1","½","¼"][filmDensity];
-  pitchButton.title=pitchButton.ariaLabel="Сдвиг кадров — "+pitchButton.textContent+" ширины. Изменить сдвиг";
+  pitchButton.ariaLabel="Сдвиг кадров — "+pitchButton.textContent+" ширины. Изменить сдвиг";
 }
 function clearFilm(){
   reel.job=null;
@@ -1553,7 +1556,7 @@ function showFilm(sample,zoom){
     const label=document.createElement("span");
     label.textContent=String(n);
     tile.dataset.frame=n;
-    tile.ariaLabel=tile.title="Кадр "+fmt(n);
+    tile.ariaLabel="Кадр "+fmt(n);
     if(!i){selected=tile;tile.setAttribute("aria-current","true")}
     thumb.width=128;thumb.height=Math.round(128*h/w);
     tile.append(thumb,label);
@@ -1566,7 +1569,7 @@ function showFilm(sample,zoom){
       card.style.setProperty("--slot",i);
       card.style.zIndex=radius-Math.abs(i);
       if(!full)card.tabIndex=-1;
-      card.ariaLabel=card.title=tile.title;
+      card.ariaLabel=tile.ariaLabel;
       cards.push(card);
     }
     const item={n,card,tile,thumb,full},image=images.get(n);
@@ -1827,7 +1830,7 @@ function bind(){
     e.preventDefault();
     if(!e.repeat||+frame.value===current)$(action).click();
   });
-  for(const el of document.querySelectorAll("button[title]"))el.setAttribute("aria-label",el.title);
+  for(const el of guide.querySelectorAll("button[title]"))el.setAttribute("aria-label",el.title);
   window.addEventListener("pagehide",e=>{if(!e.persisted)release(previousFile)});
 }
 // Cache a small palette-index grid once per frame. Only visible cards are coloured.

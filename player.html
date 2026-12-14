@@ -3,31 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Плеер v60 · Зеркалиус</title>
+<title>Плеер v61 · Зеркалиус</title>
 <link rel="preload" href="_fonts/ZerkTeletype.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="_js/zerkalius-watermark.css?v=010">
-<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=60">
+<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=61">
 <script defer src="_js/zerkalius-watermark.js?v=012"></script>
 <script defer src="mayatnik/mayatnik-gif.js"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/colors.js"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/mark.js?v=9"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.js?v=42"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=60"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=61"></script>
 </head>
 <body>
 <main>
 <section id="studio" aria-label="Плеер обоев">
 <div class="leftPanel">
 <div class="dock left">
-<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v60</span></div><small>СтороныЧерёд · 1/2</small></header>
+<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v61</span></div><small>СтороныЧерёд · 1/2</small></header>
 <button id="guideToggle" aria-expanded="false" aria-controls="guide">Схемы построения ↓</button>
 <fieldset disabled>
 <legend>Воспроизведение</legend>
 <small>Шаг показа и GIF</small>
 <div class="diamonds" role="group" id="stride" aria-label="Показывать каждый N-й кадр"></div>
 <label class="exact">Свой шаг<input type="number" id="delta" value="2" min="1" step="1" aria-label="Точный шаг в кадрах"></label>
-<div class="exact"><button id="zero" title="Вернуться к кадру 0">0</button><label for="at">Кадр</label><input id="at" type="number" step="1" min="0" value="1489"></div>
-<button id="filmToggle" aria-pressed="false" aria-controls="pictures filmConsole" title="Показать киноленту с соседними кадрами">Лента</button>
+<div class="exact"><button id="zero" aria-label="Вернуться к кадру 0">0</button><label for="at">Кадр</label><input id="at" type="number" step="1" min="0" value="1489"></div>
+<button id="filmToggle" aria-pressed="false" aria-controls="pictures filmConsole" aria-label="Показать киноленту с соседними кадрами">Лента</button>
 <a id="orbit" href="#cycle"></a>
 <small>Высота N</small>
 <div class="diamonds" role="group" id="rows" aria-label="Высота в строках"></div>
@@ -36,15 +36,15 @@
 </fieldset>
 <fieldset disabled>
 <legend>Область показа</legend>
-<div class="actions trail"><button id="up" title="На уровень вверх" disabled>↑</button><output id="path">Поле</output><button id="root" title="К исходному полю">⌂</button></div>
+<div class="actions trail"><button id="up" aria-label="На уровень вверх" disabled>↑</button><output id="path">Поле</output><button id="root" aria-label="К исходному полю">⌂</button></div>
 <div class="transport" id="views">
-<button data-view="fit" aria-pressed="false" title="Обзор целиком без растягивания">↕</button>
-<button data-view="1" aria-pressed="true" title="Одна клетка на пиксель">1:1</button>
-<button data-view="paper" aria-pressed="false" title="Обои с полями">9:20</button>
-<button id="phaseCount" title="Число фаз на последнем уровне · 4 → 16 → 64">16</button>
+<button data-view="fit" aria-pressed="false" aria-label="Обзор целиком без растягивания">↕</button>
+<button data-view="1" aria-pressed="true" aria-label="Одна клетка на пиксель">1:1</button>
+<button data-view="paper" aria-pressed="false" aria-label="Обои с полями">9:20</button>
+<button id="phaseCount" aria-label="Число фаз на последнем уровне · 4 → 16 → 64">16</button>
 </div>
 <div id="sampling">
-<button id="average" aria-pressed="false" title="Смешивать соседние цвета при уменьшении">Средний цвет</button>
+<button id="average" aria-pressed="false" aria-label="Смешивать соседние цвета при уменьшении">Средний цвет</button>
 <output id="sampleLabel"></output>
 <div id="samplePath" hidden></div>
 </div>
@@ -57,30 +57,30 @@
 </fieldset>
 <fieldset disabled>
 <legend>Палитра и фон</legend>
-<button id="paintToggle" aria-expanded="false" aria-controls="paintBox" title="Показать или скрыть группу Раскраска">◈ Раскраска</button>
+<button id="paintToggle" aria-expanded="false" aria-controls="paintBox" aria-label="Показать или скрыть группу Раскраска">◈ Раскраска</button>
 <div id="paintBox" hidden></div>
-<div class="transport"><button id="prevColor" title="Предыдущий пресет">‹</button><span id="tones"></span><button id="nextColor" title="Следующий пресет">›</button></div>
+<div class="transport"><button id="prevColor" aria-label="Предыдущий пресет">‹</button><span id="tones"></span><button id="nextColor" aria-label="Следующий пресет">›</button></div>
 <div id="recipe"></div>
-<button id="original" title="Восстановить кадр и высоту из галереи"></button>
+<button id="original" aria-label="Восстановить кадр и высоту из галереи"></button>
 </fieldset>
 </div>
 <aside id="paletteBar" aria-label="103 палитры текущего кадра">
 <div id="basicPalettes" role="group" aria-label="Чёрно-белая, серая и RGB с чёрным и белым"></div>
-<button id="scrollBack" title="Прокрутить палитры вверх" aria-label="Прокрутить палитры вверх" aria-controls="preset"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M22 14l-8 8 8 8 M30 14l-8 8 8 8"/></svg></button>
+<button id="scrollBack" aria-label="Прокрутить палитры вверх" aria-controls="preset"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M22 14l-8 8 8 8 M30 14l-8 8 8 8"/></svg></button>
 <div id="preset"></div>
-<button id="scrollNext" title="Прокрутить палитры вниз" aria-label="Прокрутить палитры вниз" aria-controls="preset"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M14 14l8 8-8 8 M22 14l8 8-8 8"/></svg></button>
+<button id="scrollNext" aria-label="Прокрутить палитры вниз" aria-controls="preset"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M14 14l8 8-8 8 M22 14l8 8-8 8"/></svg></button>
 </aside>
 </div>
 <div id="pictures" class="detail" aria-label="Выберите поле или фазу для сохранения">
 <div id="stage">
-<button data-pic="0" aria-pressed="true" title="Выбрать поле. Двойное нажатие — пуск или пауза"><canvas></canvas></button>
+<button data-pic="0" aria-pressed="true" aria-label="Выбрать поле. Двойное нажатие — пуск или пауза"><canvas></canvas></button>
 <button class="edge" id="leftStep" aria-label="Шаг назад" disabled></button>
 <button class="edge" id="rightStep" aria-label="Шаг вперёд" disabled></button>
 <fieldset id="transport" aria-label="Воспроизведение" disabled>
-<button class="stepZone" id="back" aria-keyshortcuts="ArrowLeft ArrowDown" title="Назад" aria-label="Шаг назад"></button>
-<button class="stepZone" id="next" aria-keyshortcuts="ArrowRight ArrowUp" title="Вперёд" aria-label="Шаг вперёд"></button>
+<button class="stepZone" id="back" aria-keyshortcuts="ArrowLeft ArrowDown" aria-label="Шаг назад"></button>
+<button class="stepZone" id="next" aria-keyshortcuts="ArrowRight ArrowUp" aria-label="Шаг вперёд"></button>
 <div id="playDiamond">
-<button id="play" aria-keyshortcuts="Space" title="Пуск" aria-pressed="false" aria-describedby="stepNumber">
+<button id="play" aria-keyshortcuts="Space" aria-label="Пуск" aria-pressed="false" aria-describedby="stepNumber">
 <svg viewBox="0 0 140 140" aria-hidden="true">
 <path class="startIcon" d="M39 36 136 70 39 104Z"/>
 <path class="pauseIcon" d="M60 55V85M80 55V85"/>
@@ -88,20 +88,20 @@
 <svg id="playReadout" viewBox="0 0 140 140" aria-hidden="true">
 <text id="stepNumber" x="24" y="70" dy=".375em" fill="white">2</text>
 </svg>
-<button class="stepAdjust" data-change="1" title="Увеличить шаг на один кадр"></button>
-<button class="stepAdjust" data-change="-1" title="Уменьшить шаг на один кадр"></button>
+<button class="stepAdjust" data-change="1" aria-label="Увеличить шаг на один кадр"></button>
+<button class="stepAdjust" data-change="-1" aria-label="Уменьшить шаг на один кадр"></button>
 </div>
 <div class="transport" id="scaleControls" role="group" aria-label="Масштаб">
-<button id="less" title="Уменьшить масштаб">−</button>
+<button id="less" aria-label="Уменьшить масштаб">−</button>
 <output id="scaleRatio" aria-label="Текущий масштаб">1:1</output>
-<button id="more" title="Увеличить масштаб">+</button>
+<button id="more" aria-label="Увеличить масштаб">+</button>
 </div>
 <div class="track" id="readyTrack">
-<input type="range" id="ready" min="0" max="0" value="0" step="1" disabled aria-label="Готовые кадры" title="Перейти к сохранённому в памяти кадру">
+<input type="range" id="ready" min="0" max="0" value="0" step="1" disabled aria-label="Готовые кадры">
 </div>
-<div class="track" id="timeline"><input type="range" id="frame" min="0" max="2098688" step="1" value="1489" aria-label="Кадр всего цикла" title="Выбрать кадр во всём диапазоне">
+<div class="track" id="timeline"><input type="range" id="frame" min="0" max="2098688" step="1" value="1489" aria-label="Кадр всего цикла">
 <div id="seekBand" aria-hidden="true" hidden></div>
-<button id="abortSeek" hidden title="Остановить расчёт кадров">Остановить <span>расчёт кадров</span></button></div>
+<button id="abortSeek" hidden aria-label="Остановить расчёт кадров">Остановить <span>расчёт кадров</span></button></div>
 </fieldset>
 </div>
 <div id="filmFrames" hidden></div>
@@ -122,7 +122,7 @@
 <output id="resolution"></output>
 <div id="marks"></div>
 <canvas id="signature" width="380" height="106" aria-label="Образец надписей"></canvas>
-<button id="png" title="Сохранить выбранный рисунок как PNG">↓ PNG</button>
+<button id="png" aria-label="Сохранить выбранный рисунок как PNG">↓ PNG</button>
 </fieldset>
 <fieldset disabled>
 <legend>Отрезок GIF</legend>
@@ -131,18 +131,18 @@
 <label class="exact">От<input type="number" id="begin" min="0" step="1" value="1489"></label>
 <label class="exact">До<input type="number" id="end" min="0" step="1" value="1551"></label>
 <small id="length"></small>
-<div class="actions"><button id="loop" title="Повторять отрезок" aria-pressed="false">↻</button><button id="gif" title="Сохранить выбранный отрезок как GIF">↓ GIF</button></div>
+<div class="actions"><button id="loop" aria-label="Повторять отрезок" aria-pressed="false">↻</button><button id="gif" aria-label="Сохранить выбранный отрезок как GIF">↓ GIF</button></div>
 </fieldset>
-<button id="cancel" title="Отменить сохранение" hidden>×</button>
+<button id="cancel" aria-label="Отменить сохранение" hidden>×</button>
 <div id="error" role="alert"></div>
 <a id="download" hidden>Скачать</a>
 </div>
 <aside id="filmConsole" aria-label="Кинолента">
-<button id="filmExit" title="Выйти из ленты и вернуть меню · Esc">×</button>
-<button id="filmLeft" title="Предыдущий кадр с выбранным шагом">‹</button>
+<button id="filmExit" aria-label="Выйти из ленты и вернуть меню · Esc">×</button>
+<button id="filmLeft" aria-label="Предыдущий кадр с выбранным шагом">‹</button>
 <div id="filmTrack" role="group" aria-label="Кадры по порядку"></div>
-<button id="filmRight" title="Следующий кадр с выбранным шагом">›</button>
-<button id="filmPitch" title="Сдвиг кадров в ленте">1</button>
+<button id="filmRight" aria-label="Следующий кадр с выбранным шагом">›</button>
+<button id="filmPitch" aria-label="Сдвиг кадров в ленте">1</button>
 </aside>
 
 </section>
@@ -235,7 +235,7 @@
 <p>При включённой кнопке «№» область одного бита получает цвет по числу замкнутых отверстий внутри неё. Он заменяет цвет узора. В исходной сцене учитываются от одного до четырёх отверстий. Для остальных областей действуют обычные правила. Жёлтый повторяется дважды, поэтому в четырёх нижних строках семь разных цветов.</p>
 <p>На паузе откройте «Раскраску», чтобы увидеть фактические цвета клеток поля или открытой фазы. Пустые клетки, фон, подписи и сглаживание в подсчёт не входят. Несколько исходных красок могут стать одним цветом в новой палитре.</p>
 <p>Выберите рисунок и разрешение. PNG сохраняет текущий кадр с выбранной подписью. Для GIF передвиньте «От» и «До» или уточните границу стрелками клавиатуры. Включите ↻ для повтора. Шаг 1 показывает все кадры, шаг 2 — каждый второй. Можно указать любое целое число в пределах цикла. При шаге 3 из отрезка 10–17 сохранятся 10, 13, 16. Частота кадров задаёт скорость показа этих изображений.</p>
-<p>GIF упрощает градиент и при необходимости сокращает палитру до 256 цветов. Частота задаёт длительность кадра, при медленном расчёте просмотр может отставать. Для длинных записей на телефоне начните с 270 × 600. Максимальная высота в плеере — <a href="?v=60&amp;n=4096&amp;preset=1">N = 4096</a>. Размер сборки при этой высоте — 4095 × 5671. Для расчёта требуется больше памяти и времени. На телефоне начните с меньшей высоты.</p>
+<p>GIF упрощает градиент и при необходимости сокращает палитру до 256 цветов. Частота задаёт длительность кадра, при медленном расчёте просмотр может отставать. Для длинных записей на телефоне начните с 270 × 600. Максимальная высота в плеере — <a href="?v=61&amp;n=4096&amp;preset=1">N = 4096</a>. Размер сборки при этой высоте — 4095 × 5671. Для расчёта требуется больше памяти и времени. На телефоне начните с меньшей высоты.</p>
 <h3 id="cycle">05　Когда повторяется поле</h3>
 <p>Здесь «Подряд · врозь», N — степень двойки, ширина 2N − 1. Таблица относится к состоянию исходного поля вместе с положениями и направлениями обеих ветвей. Кадры считаются с единицы. Совпадение отдельных фрагментов, фаз или их цветов может наступить раньше.</p>
 <div class="periods"><table><thead><tr><th>N</th><th>Начало</th><th>Последний</th><th>Возврат</th><th>Период</th></tr></thead><tbody id="periods"></tbody></table></div>
