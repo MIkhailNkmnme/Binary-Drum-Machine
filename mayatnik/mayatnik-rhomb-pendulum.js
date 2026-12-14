@@ -7398,9 +7398,9 @@
         if (top >= 0 && bottom < innerHeight) {
           const inset = builder?.editing ? Math.min(builder.inset, visibleHeight - cssHeight) : 0;
           fieldCenterReferenceHeight = visibleHeight + inset;
-          // Leave enough document height for the phone's "Field" jump to
-          // scroll the entire settings grid out of the way, even on frame 1.
-          minHeight = Math.ceil(inset || mobileDraft?.matches ? visibleHeight : (bottom + visibleHeight) / 2) + "px";
+          // A short field still moves within the viewport. Keep its canvas
+          // tall enough to paint that movement all the way to the transport.
+          minHeight = Math.ceil(visibleHeight) + "px";
         }
       }
     }
@@ -10250,6 +10250,19 @@
           // A layout inset must not accumulate in a movable camera on each repaint.
           centerOffset = Math.max(0, fieldCenterReferenceHeight - rect.height) / 2;
           if (!canPan) { view.y -= centerOffset / cssScale; centerOffset = 0; }
+          if (!scrollsWithPage && canPan && printedField && fieldCenterReferenceHeight) {
+            const dock = play.getBoundingClientRect();
+            const dockTop = dock.height ? dock.top : innerHeight;
+            const visibleBottom = Math.min(rect.bottom, innerHeight, dockTop) - 1 / ratio;
+            const visibleTop = Math.max(rect.top, 0);
+            const printedHeight = (printedField.bottom - printedField.top) * cssScale;
+            if (printedHeight <= visibleBottom - visibleTop) {
+              // The frame fits above the player. Stop a downward drag before its bottom is clipped.
+              const canvasCenter = rect.top + rect.height / 2 + centerOffset;
+              const minCameraY = printedField.bottom + (canvasCenter - visibleBottom) / cssScale;
+              view.y = Math.max(view.y, minCameraY);
+            }
+          }
         }
       }
       if (axes && scale < 1 && !builder?.editing && !view.gifCrop.enabled && !fixedVideoFormat() && !rhombCopiesActive()) {
