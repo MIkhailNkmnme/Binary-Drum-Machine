@@ -117,7 +117,9 @@ function setStep(value){
   $("delta").value=step;
   const number=$("stepNumber");
   number.textContent=String(step);
-  number.style.fontSize=Math.min(22,42/number.textContent.length)+"px";
+  const digits=number.textContent.length;
+  number.style.fontSize=Math.min(30-2*digits,80/digits)+"px";
+  number.setAttribute("aria-label","Шаг в кадрах — "+step);
   for(const [id,title] of [["back","Назад"],["next","Вперёд"]]){
     const b=$(id);
     b.title=b.ariaLabel=title+" · "+step;
@@ -236,7 +238,6 @@ function setLimits(){
     el.max=last;
     if(+el.value>last)el.value=last;
   }
-  $("allCount").textContent=fmt(last+1);
   $("delta").max=period;
   $("orbit").textContent="Цикл "+fmt(start)+" – "+fmt(last)+"\nПериод "+fmt(period);
   setStep(step);
@@ -328,15 +329,7 @@ let engine,field,current=0,busy=false,playing=false,version=0,timer,exporter;
 let palette,recipe;
 const backgrounds=new Map();
 let reached=0,readyFrames=[0];
-const ready=$("ready"),playNumber=$("playNumber");
-function showPlayNumber(){
-  const number=String(reached);
-  if(number.length!==playNumber.textContent.length){
-    // Scale in the same 140-unit viewBox as the symbol, within its clear centre.
-    playNumber.style.fontSize=Math.min(30-2*number.length,80/number.length)+"px";
-  }
-  playNumber.textContent=number;
-}
+const ready=$("ready");
 // The native thumb travels between two insets of half its own width.
 function syncThumb(input){
   input.style.setProperty("--fraction",input.max>0 ? input.value/input.max : .5);
@@ -352,7 +345,6 @@ function syncRailGaps(){
   }
 }
 function syncReady(keep=false,seeking=false){
-  showPlayNumber();
   readyFrames=engine.readyFrames?.(keep)??(reached?[0,reached]:[0]);
   // During a seek the live state always occupies the last stop, even in reverse.
   if(seeking){

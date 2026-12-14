@@ -157,11 +157,10 @@ a:hover{color:white}
 /* Leave the centre number clear between the two tracks. */
 #readyTrack{padding-bottom:calc(1.2em + 12px)}
 #ready:disabled{opacity:.45;cursor:default}
-#timeline{position:relative;grid-template-columns:minmax(0,1fr)}
+#timeline{position:relative;grid-template-columns:minmax(0,1fr);padding-bottom:calc(1.2em + 2px)}
 #seekBand{pointer-events:none;position:absolute;inset:0 8.5px;mask-image:var(--rail-mask)}
 #seekBand::before{content:"";position:absolute;left:0;top:10px;width:var(--goal);height:5px;background:#30d4d6;box-shadow:0 0 0 1px #0008}
 #timeline:has(#seekBand:not([hidden])) #frame{position:relative;z-index:1}
-#allCount{justify-self:end;font-weight:bold;white-space:nowrap}
 @container (max-width:245px){
   #transport #timeline{font-size:clamp(7px,4.8cqw,10px)}
 }
@@ -229,10 +228,10 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:.06em}
 #transport #play::before{content:"";position:absolute;inset:15%;border:1px solid;transform:rotate(45deg)}
 #play svg,#playReadout{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #play svg{stroke:currentColor;stroke-width:3;stroke-linejoin:round;fill:#081a2455}
-#play .pauseIcon{stroke-width:6;stroke-linecap:round}
-#play[aria-pressed=false] .pauseIcon,#play[aria-pressed=true] .startIcon{display:none}
+#play .pauseIcon{stroke-width:7;stroke-linecap:round;opacity:.68}
+#play[aria-pressed=false] .pauseIcon{display:none}
 #playReadout{z-index:1}
-#playNumber,#stepNumber{font:700 28px var(--player-font);stroke:#06151f;stroke-width:.16em;stroke-linejoin:round;paint-order:stroke fill}
+#stepNumber{font:700 28px var(--player-font);stroke:#06151f;stroke-width:.16em;stroke-linejoin:round;paint-order:stroke fill}
 #transport #ready{height:20px;margin:-2px 0 7px}
 @keyframes seekBlink{
   0%,100%{opacity:1}
