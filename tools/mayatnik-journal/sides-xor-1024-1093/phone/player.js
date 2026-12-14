@@ -911,7 +911,7 @@ async function seek(at,id,info=""){
     else{
       syncReady(false,true);
       status("",true);
-      previewSeek();
+      if(playing)previewSeek();
     }
     await wait();
   }

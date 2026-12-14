@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Плеер v38 · Зеркалиус</title>
+<title>Плеер v39 · Зеркалиус</title>
 <link rel="stylesheet" href="_js/zerkalius-watermark.css?v=010">
 <link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=38">
 <script defer src="_js/zerkalius-watermark.js?v=012"></script>
@@ -11,13 +11,13 @@
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/colors.js"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/mark.js?v=8"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.js"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=37"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=39"></script>
 </head>
 <body>
 <main>
 <section id="studio" aria-label="Плеер обоев">
 <div class="dock left">
-<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v38</span></div><small>СтороныЧерёд · 1/2</small></header>
+<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v39</span></div><small>СтороныЧерёд · 1/2</small></header>
 <button id="guideToggle" aria-expanded="false" aria-controls="guide">Схемы построения ↓</button>
 <fieldset disabled>
 <legend>Воспроизведение</legend>
@@ -170,7 +170,7 @@
 <p>Обе ветви идут от середины в разные стороны. Обозначим d = N/2. Верхняя вершина впервые доходит до ближнего края за d перемещений и до противоположного ещё за N. С учётом первого кадра получается S = 3N/2 + 1. До этого кадра в будущем ещё добавится хотя бы одна занятая клетка. После него каждый возможный центр посещён и множество занятых клеток постоянно.</p>
 <p>Возврат позиций и направлений требует целого числа кругов по 2N ходов. Над двоичным полем один круг имеет вид T = I ⊕ D. Каждая клетка сохраняет свой старый бит и прибавляет по XOR биты из более высоких строк. Поэтому действие D переносит изменения хотя бы на строку вниз. Строк N − 1, значит D в степени N даёт ноль. В характеристике 2 последовательные возведения в квадрат дают T в степени N = I ⊕ D в степени N = I.</p>
 <p>Почему не хватит половины этого срока? В строку d после d применений D попадает только вклад нулевой строки. Все вершины на ней уже равны 1. На каждом шаге берём XOR диагональных соседей и суммируем по XOR маски посещённых центров полного круга. На первом сужении переносим вклад на ось нижней половины. Во всех четырёх размерах изменяется клетка (1, d) при нумерации от нуля. Следовательно, T в степени d не возвращает поле. Число кругов делит N, а все собственные делители N делят d. Минимум равен N кругам, то есть 2N² ходам.</p>
-<p>Плеер доходит до S + 2N² − 1, затем продолжает с начала цикла с учётом выбранного шага. Ползунки можно уточнить вводом номера. При переходе к далёкому кадру поле и боковые фазы показывают промежуточные состояния до пяти раз в секунду. На больших полях плеер может обновлять картинку реже. Номер рассчитанного кадра может опережать картинку. В скрытой вкладке промежуточный показ отключается. <a href="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.cjs">Расчёт по битовым маскам</a> · <a href="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.js">Числа и координаты</a></p>
+<p>Плеер доходит до S + 2N² − 1, затем продолжает с начала цикла с учётом выбранного шага. Ползунки можно уточнить вводом номера. На паузе во время расчёта меняются только показатели прогресса и мигает значок пуска. Поле и фазы обновляются при достижении цели или остановке расчёта. При включённом воспроизведении плеер показывает промежуточные кадры до пяти раз в секунду. На больших полях плеер может обновлять картинку реже. Номер рассчитанного кадра может опережать картинку. В скрытой вкладке промежуточный показ отключается. <a href="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.cjs">Расчёт по битовым маскам</a> · <a href="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.js">Числа и координаты</a></p>
 <p id="signatures"><button id="openCode" class="gz-hx" type="button" aria-haspopup="dialog" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="9" rx="2"/><path d="M6 9V6a4 4 0 0 1 8 0v3M10 12v3"/></svg>Пароль</button> Введите код, чтобы скрыть подписи в плеере и новых PNG. Чтобы вернуть подписи, выберите шрифт в разделе «Сохранение».</p>
 <footer><a href="tools/mayatnik-journal/sides-xor-1024-1093/phone/">Все 100 обоев</a> · <a href="tools/mayatnik-journal/sides-xor-1024-1093/scene.json">Параметры сцены</a> · <a href="issledovanie/">Исследования</a></footer>
 </article>
