@@ -30,6 +30,16 @@ for(const link of document.querySelectorAll('a[href="#guide"],a[href="#cycle"]')
 }
 const {recipes,source,words,gradient}=window.XorColors;
 const pics=Array.from(document.querySelectorAll("[data-pic]"));
+const children=pics.slice(1).map((parent,index)=>Array.from({length:4},(_,j)=>{
+  const b=document.createElement("button"),path=[index+1,j+1];
+  b.dataset.sub=path.join("→");
+  b.title="Открыть фазу "+path.join(" → ");
+  b.setAttribute("aria-label",b.title);
+  b.append(document.createElement("canvas"));
+  b.onclick=()=>level(path);
+  parent.parentElement.append(b);
+  return b;
+}));
 const controls=Array.from(document.querySelectorAll("fieldset"));
 const frame=$("frame"), from=$("from"), to=$("to"), preset=$("preset");
 function choices(id,values,initial,label,title,onchange){
@@ -126,7 +136,12 @@ function phaseInfo(){
   $("up").disabled=$("root").disabled=!depth;
   target.limit(canSplit()?4:0);
   pictures.classList.toggle("terminal",!canSplit());
-  for(let i=1;i<=4;i++)pics[i].disabled=!canSplit();
+  for(let i=1;i<=4;i++){
+    pics[i].disabled=!canSplit();
+    const leaf=field.width-(i-1)%2<3||field.height-((i-1)>>1)<3;
+    pics[i].parentElement.classList.toggle("leaf",leaf);
+    for(const button of children[i-1])button.hidden=leaf;
+  }
 }
 const num=i=>String(i+1).padStart(3,"0");
 const galleryFrame=i=>i===26?1093:1+2*Math.round(i*2047/99);
@@ -554,24 +569,28 @@ function paint(){
   sheetKey="";
   showView();
   if(canSplit())for(let i=1;i<pics.length;i++){
-    const c=pics[i].firstElementChild;
-    const width=paperWidth()/2;
-    if(average){
-      paintCanvas(c,i,Math.max(135,Math.min(540,width)));
-    }else{
-      const depth=fitDepth(width,width*20/9,Math.max(1,c.clientWidth*devicePixelRatio),Math.max(1,c.clientHeight*devicePixelRatio));
-      const src=phaseField(field,[i,...Array.from({length:depth},(_,j)=>selection[j+1]||1)]);
-      const native=width/2**depth;
-      paintCanvas(c,0,Math.max(135,native),true,src,native);
-    }
+    paintPreview(pics[i],[i]);
+    children[i-1].forEach((button,j)=>{
+      if(!button.hidden)paintPreview(button,[i,j+1]);
+    });
   }
   updateThumbnails();
+}
+function paintPreview(button,path){
+  const c=button.firstElementChild;
+  const width=paperWidth()/2**path.length;
+  const depth=fitDepth(width,width*20/9,Math.max(1,c.clientWidth*devicePixelRatio),Math.max(1,c.clientHeight*devicePixelRatio));
+  const suffix=Array.from({length:depth},(_,j)=>selection[j+path.length]||1);
+  const src=phaseField(field,[...path,...suffix]);
+  const native=width/2**depth;
+  paintCanvas(c,0,Math.max(135,Math.min(540,native)),true,src,native);
 }
 function lock(value){
   busy=value;
   preset.inert=value;
   controls.forEach(el=>el.disabled=value);
   pics.forEach(el=>el.disabled=value);
+  for(const group of children)for(const b of group)b.disabled=value;
   $("leftStep").disabled=$("rightStep").disabled=value;
   $("cancel").hidden=!value;
 }

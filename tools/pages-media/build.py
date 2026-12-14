@@ -82,9 +82,14 @@ def main():
         target.parent.mkdir(parents=True, exist_ok=True)
         if name in ('mayatnik/mayatnik-rhomb-video-presets.js',
                     'tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js'):
-            # Neither script has multiline strings. Keep newlines and all
-            # spaces within lines, removing indentation only in Pages copies.
-            target.write_bytes(re.sub(rb'(?m)^ +', b'', source.read_bytes()))
+            content = re.sub(rb'(?m)^ +', b'', source.read_bytes())
+            if name.endswith('video-presets.js'):
+                # Compact only the JSON array. Preserve the JS header, including
+                # line comments, and every byte inside the original JSON strings.
+                header, marker, data = content.partition(b'window.MayatnikRhombVideoPresets = ')
+                data = re.sub(rb'(?m)^("[A-Za-z0-9_-]+":) +', rb'\1', data)
+                content = header + marker + b''.join(data.splitlines()) + b'\n'
+            target.write_bytes(content)
         elif name == 'mayatnik/romb.html':
             # Both published drafts share this inline stylesheet.
             html = source.read_text(encoding='utf-8')
