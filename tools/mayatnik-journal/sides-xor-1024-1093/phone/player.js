@@ -106,7 +106,7 @@ function availableDepth(){
   return Math.min(3,Math.floor(Math.log2(Math.min(field.width,field.height))));
 }
 levelButton.onclick=()=>{
-  if(!field||busy||film||availableDepth()<1)return;
+  if(!field||busy||availableDepth()<1)return;
   preferredDepth=(visibleDepth+1)%(availableDepth()+1);
   try{localStorage.setItem(depthKey,String(preferredDepth))}catch{}
   if(!preferredDepth){sideFocus=null;selectPic(0)}
@@ -355,8 +355,9 @@ function phaseInfo(){
   $("path").textContent=depth?"Фаза "+chain.join(" → ")+" · 1/"+2**depth:"Поле";
   $("up").disabled=$("root").disabled=!depth;
   pictures.classList.toggle("terminal",!canSplit());
-  const available=film?0:availableDepth(),shown=Math.min(preferredDepth,available);
-  target.limit(shown?4:0);
+  const available=availableDepth(),shown=Math.min(preferredDepth,available);
+  target.limit(!film&&shown?4:0);
+  pictures.style.setProperty("--film-stack",String(1+shown));
   if(shown!==visibleDepth||available!==lastAvailable){
     lastAvailable=available;
     visibleDepth=shown;
@@ -367,6 +368,10 @@ function phaseInfo(){
       (shown?"Фазы на последнем уровне — "+4**shown:"Только основное поле, без фаз")+
       ". Показать "+4**((shown+1)%(available+1));
   }
+  $("filmPhases").textContent=String(4**shown);
+  $("filmPhases").disabled=levelButton.disabled;
+  $("filmPhases").ariaLabel=levelButton.ariaLabel;
+  $("filmAverage").setAttribute("aria-pressed",String(mode==="fit"&&average));
   for(let i=1;i<=4;i++)pics[i].disabled=phaseLinks[i-1].disabled=busy||!shown||!canSplit();
 }
 const num=i=>String(i+1).padStart(3,"0");
@@ -887,7 +892,7 @@ function drawPhaseSigns(layer,w,h,diamond){
 // away from centre. The greatest extent occurs at one of the two midlines.
 function setDiamond(button,radius,w,h,W,H,left,top,scale=1,at=current){
   const main=!button||button===pics[0];
-  const offset=Math.abs(left+W/2-w/2)+Math.abs(top+H/2-h/2);
+  const offset=film&&main?0:Math.abs(left+W/2-w/2)+Math.abs(top+H/2-h/2);
   const line=main?Math.max(1,devicePixelRatio):1;
   const pad=at===0?Math.ceil(2*line):0;
   const margin=Math.max(1,scale)+pad;
@@ -958,13 +963,14 @@ function showView(refreshSides=false){
   const depth=zoom?0:fitDepth(paper?Math.max(W,native):W,paper?Math.max(H,native*20/9):H,w,h);
   const nx=zoom?Math.min(1,w/(W*zoom)):1,ny=zoom?Math.min(1,h/(H*zoom)):1;
   sampleControls(depth,nx<1||ny<1);
-  if(zoom){
+  if(zoom&&!film){
     cx=clamp(cx,nx/2,1-nx/2);
     cy=clamp(cy,ny/2,1-ny/2);
   }
   const src=phaseField(field,previewPath);
   const step=zoom?1/zoom:average?2**depth:1;
-  const grid=drawGrid(screen,src,step,previewPath,null,!!zoom);
+  const grid=drawGrid(screen,src,step,previewPath,null,!!zoom||!!film);
+  if(film){film.gridWidth=grid.width;film.gridHeight=grid.height}
   setDiamond(pics[0],radius,w,h,grid.width,grid.height,grid.left,grid.top,zoom||1);
   if(mainSigns.width!==w)mainSigns.width=w;
   if(mainSigns.height!==h)mainSigns.height=h;
@@ -1350,7 +1356,7 @@ async function save(gif){
 // Only the center uses the live engine buffers. Neighbors are display copies.
 const filmFrames=$("filmFrames"),filmToggle=$("filmToggle"),pitchButton=$("filmPitch");
 const filmTrack=$("filmTrack"),pitchFractions=[1,.5,.25];
-const reel={tiles:new Map(),images:new Map(),scratch:document.createElement("canvas"),signs:document.createElement("canvas")};
+const reel={tiles:new Map(),images:new Map(),phases:new Map(),scratch:document.createElement("canvas"),signs:document.createElement("canvas")};
 function filmPitch(){
   pictures.style.setProperty("--pitch",pitchFractions[filmDensity]);
   pitchButton.textContent=["1","½","¼"][filmDensity];
@@ -1358,7 +1364,8 @@ function filmPitch(){
 }
 function clearFilm(){
   reel.job=null;reel.layout=null;reel.view=null;
-  reel.tiles.clear();reel.images.clear();
+  reel.tiles.clear();reel.images.clear();reel.phases.clear();
+  $("stage").querySelector(".filmPhases")?.remove();
   filmFrames.replaceChildren();
   filmTrack.replaceChildren();
 }
@@ -1371,6 +1378,7 @@ function toggleFilm(){
     if(film.previous.chain.length){cx=cy=.5;setMode("1")}
     field=rawField;
   }else{
+    $("stage").querySelector(".filmPhases")?.remove();
     filmFrames.replaceChildren();
     const prev=film.previous;
     film=null;
@@ -1383,6 +1391,8 @@ function toggleFilm(){
   }
   sideFocus=drag=null;
   pictures.classList.remove("moving");
+  pictures.style.removeProperty("--pan-preview-x");
+  pictures.style.removeProperty("--pan-preview-y");
   pictures.classList.toggle("filmMode",!!film);
   filmToggle.setAttribute("aria-pressed",String(!!film));
   $("studio").classList.toggle("filmActive",!!film);
@@ -1400,6 +1410,11 @@ function toggleFilm(){
 }
 function bindFilm(){
   filmToggle.onclick=$("filmExit").onclick=toggleFilm;
+  $("filmPhases").onclick=()=>levelButton.click();
+  $("filmAverage").onclick=()=>{
+    average=true;$("average").setAttribute("aria-pressed","true");
+    cx=cy=.5;view("fit");
+  };
   pitchButton.onclick=()=>{
     filmDensity=(filmDensity+1)%pitchFractions.length;
     filmPitch();
@@ -1450,43 +1465,58 @@ function bindFilm(){
     filmTrack.scrollLeft=scrub.scroll-dx;
   });
   filmTrack.onpointerup=filmTrack.onpointercancel=()=>{scrub=null};
-  // Move both rows at their respective pitches. On release the nearest
-  // frame takes over the transport, keeping the fractional displacement.
+  // Large windows pan their shared camera. Only the contact strip changes frames.
   for(const row of [pictures,filmTrack]){
     row.addEventListener("pointerdown",e=>{
       suppressClick=false;
       swipe=null;
       if(!film?.pitch||busy||!e.isPrimary||e.button!==0||e.target.closest("#transport"))return;
+      const r=$("stage").getBoundingClientRect();
       swipe={id:e.pointerId,row,x:e.clientX,y:e.clientY,shift:film.shift,vertical:film.vertical,
+        cx,cy,sx:screen.width/r.width/film.gridWidth,sy:screen.height/r.height/film.gridHeight,
         scroll:filmTrack.scrollLeft,owner:film};
     },true);
     row.addEventListener("pointermove",e=>{
       if(!swipe||swipe.id!==e.pointerId||swipe.owner!==film||swipe.row!==row)return;
-      if(!e.buttons){swipe=null;pictures.classList.remove("moving");return}
+      if(!e.buttons){finish(e);return}
       const dx=e.clientX-swipe.x,dy=row===pictures?e.clientY-swipe.y:0;
       if(!suppressClick){
         if(Math.hypot(dx,dy)<5)return;
         suppressClick=true;
         row.setPointerCapture(e.pointerId);
         pictures.classList.add("moving");
-        if(playing||current!==+frame.value){stop();launch(current)}
+        if(row===pictures){stop();++version;reel.job=null;frame.value=current;updateTracks()}
+        else if(playing||current!==+frame.value){stop();launch(current)}
       }
-      const delta=dx/(row===pictures?film.pitch:film.tilePitch);
-      film.shift=clamp(swipe.shift+delta,-film.right-.45,film.left+.45);
       if(row===pictures){
-        const offset=Math.sign(dy)*Math.max(0,Math.abs(dy)-Math.abs(dx)*.14);
-        film.vertical=clamp(swipe.vertical+offset/film.height,-.45,.45);
+        swipe.dx=dx;swipe.dy=dy;
+        pictures.style.setProperty("--pan-preview-x",dx+"px");
+        pictures.style.setProperty("--pan-preview-y",dy+"px");
+        return;
       }
+      const delta=dx/film.tilePitch;
+      film.shift=clamp(swipe.shift+delta,-film.right-.45,film.left+.45);
       positionFilm();
       filmTrack.scrollLeft=swipe.scroll-(film.shift-swipe.shift)*film.tilePitch;
     });
     function finish(e){
       if(e.type==="lostpointercapture"&&e.target!==row)return;
       if(!swipe||swipe.id!==e.pointerId||swipe.row!==row)return;
-      const owner=swipe.owner;
+      const gesture=swipe,owner=swipe.owner;
       swipe=null;
       pictures.classList.remove("moving");
       if(!suppressClick||owner!==film)return;
+      if(row===pictures){
+        if(e.type!=="pointercancel"){
+          cx=gesture.cx-(gesture.dx||0)*gesture.sx;
+          cy=gesture.cy-(gesture.dy||0)*gesture.sy;
+          film.preview={images:new Map(reel.images),phases:new Map(reel.phases),dx:gesture.dx||0,dy:gesture.dy||0};
+        }
+        pictures.style.removeProperty("--pan-preview-x");
+        pictures.style.removeProperty("--pan-preview-y");
+        showView();
+        return;
+      }
       const distance=Math.round(film.shift);
       if(distance){
         film.shift-=distance;
@@ -1510,6 +1540,7 @@ function filmImage(canvas,diamond,full=true){
   const scale=Math.min(1,Math.sqrt((full?1048576:16384)/(w*h)));
   const image=document.createElement("canvas");
   image.dataset.full=full?"1":"0";
+  image.dataset.diamond=String(diamond);
   image.width=Math.max(1,Math.round(w*scale));
   image.height=Math.max(1,Math.round(h*scale));
   const ctx=image.getContext("2d");
@@ -1532,6 +1563,38 @@ function filmImage(canvas,diamond,full=true){
     ctx.drawImage(layer,0,0);
   }
   return image;
+}
+function filmPhaseWindows(raw,n,sample){
+  const host=document.createElement("div");
+  host.className="filmPhases";host.setAttribute("aria-hidden","true");
+  function add(path,col,row,bottom){
+    const depth=path.length,size=1/2**depth;
+    const tile=document.createElement("div"),canvas=document.createElement("canvas");
+    tile.className="filmPhase";
+    tile.style.cssText="left:"+col*size*100+"%;top:"+
+      ((bottom?1+(depth-1)/2:-depth/2)+row*size)*100+"%;width:"+size*100+"%;height:"+size*100+"%;--phase-size:"+size;
+    canvas.width=Math.max(1,Math.round(screen.width*size));
+    canvas.height=Math.max(1,Math.round(screen.height*size));
+    drawGrid(canvas,phaseField(raw,path),sample,path,null,true,n,raw);
+    tile.append(canvas);host.append(tile);
+    if(depth<visibleDepth)for(let next=1;next<=4;next++)
+      add([...path,next],col*2+(next-1)%2,row*2+((next-1)>>1),bottom);
+  }
+  if(visibleDepth)for(let first=1;first<=4;first++)add([first],(first-1)%2,0,first>2);
+  return host;
+}
+function mountFilmCard(card,image,phases){
+  card.style.removeProperty("--pan-base-x");
+  card.style.removeProperty("--pan-base-y");
+  const viewport=document.createElement("span");
+  viewport.className="filmViewport";viewport.append(image);
+  if(image.dataset.diamond==="true"){
+    const x=50*Math.min(image.width,image.height)/image.width;
+    const y=50*Math.min(image.width,image.height)/image.height;
+    viewport.style.clipPath="polygon(50% "+(50-y)+"%,"+(50+x)+"% 50%,50% "+(50+y)+"%,"+(50-x)+"% 50%)";
+  }
+  card.replaceChildren(viewport);
+  if(phases)card.append(phases);
 }
 // Partition the complete raster into contiguous blocks. Even at odd sizes,
 // each cell contributes once, including the last row and column.
@@ -1585,10 +1648,11 @@ function showFilm(sample,zoom){
   if(reel.colors!==colors){
     clearFilm();reel.colors=colors;
   }
-  const view=film?[w,h,mode,cx,cy,previewPath.join(""),sample].join(":"):"";
+  const view=film?[w,h,mode,cx,cy,previewPath.join(""),sample,visibleDepth].join(":"):"";
   if(reel.view!==view){
     reel.view=view;
     reel.images.clear();
+    reel.phases.clear();
     reel.scratch.width=film?w:1;reel.scratch.height=film?h:1;
     delete reel.signs.dataset.shape;
   }
@@ -1610,13 +1674,18 @@ function showFilm(sample,zoom){
   const images=reel.images,missing=[],cards=[],tiles=[];
   for(const n of reel.tiles.keys()){
     if(Math.abs(n-current)>radius*step||(current-n)%step){
-      reel.tiles.delete(n);images.delete(n);
+      reel.tiles.delete(n);images.delete(n);reel.phases.delete(n);
     }
   }
   const focus=filmTrack.contains(document.activeElement)||filmFrames.contains(document.activeElement);
   const selected=filmTile(current);
   if(selected.hasAttribute("aria-busy"))paintFilmTile(selected,rawField,current);
-  if(film)images.set(current,filmImage(screen,pics[0].classList.contains("phaseDiamond")));
+  if(film){
+    images.set(current,filmImage(screen,pics[0].classList.contains("phaseDiamond")));
+    if(!reel.phases.has(current))reel.phases.set(current,filmPhaseWindows(rawField,current,sample));
+    $("stage").querySelector(".filmPhases")?.remove();
+    $("stage").append(reel.phases.get(current));
+  }
   for(let i=-radius;i<=radius;i++){
     const n=current+i*step;
     if(n<0||n>orbit().last)continue;
@@ -1632,12 +1701,17 @@ function showFilm(sample,zoom){
       if(!full)card.tabIndex=-1;
       card.ariaLabel=tile.ariaLabel;
       cards.push(card);
-      if(images.has(n))card.append(images.get(n));
+      if(images.has(n))mountFilmCard(card,images.get(n),reel.phases.get(n));
+      else if(film.preview?.images.has(n)){
+        mountFilmCard(card,film.preview.images.get(n),film.preview.phases.get(n));
+        card.style.setProperty("--pan-base-x",film.preview.dx+"px");
+        card.style.setProperty("--pan-base-y",film.preview.dy+"px");
+      }
     }
-    const needsCard=card&&(!images.has(n)||full&&images.get(n).dataset.full!=="1");
+    const needsCard=card&&(!images.has(n)||full&&(images.get(n).dataset.full!=="1"||!reel.phases.has(n)));
     if(needsCard||tile.hasAttribute("aria-busy"))missing.push({n,card,tile,full});
   }
-  if(film)filmFrames.replaceChildren(...cards);
+  if(film){filmFrames.replaceChildren(...cards);film.preview=null}
   if(reel.layout!==layout){
     reel.layout=layout;
     for(const tile of tiles){
@@ -1681,11 +1755,12 @@ async function fillFilm(job,missing,sample,zoom){
     const raw=engine.render();
     if(item.tile.hasAttribute("aria-busy"))paintFilmTile(item.tile,raw,n);
     if(item.card){
-      const grid=drawGrid(canvas,phaseField(raw,previewPath),sample,previewPath,null,!!zoom,n,raw);
+      const grid=drawGrid(canvas,phaseField(raw,previewPath),sample,previewPath,null,true,n,raw);
       const diamond=setDiamond(null,0,w,h,grid.width,grid.height,grid.left,grid.top,zoom||1,n);
       const image=filmImage(canvas,diamond,full);
       reel.images.set(n,image);
-      item.card.replaceChildren(image);
+      if(full)reel.phases.set(n,filmPhaseWindows(raw,n,sample));
+      mountFilmCard(item.card,image,reel.phases.get(n));
     }
     await wait();
   }
