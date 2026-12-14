@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.559</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.560</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -83,7 +83,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
   <script defer src="mayatnik-rhomb-builder.js?v=17"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=559"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=560"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -464,7 +464,7 @@
     .romb-edge-group { --romb-group-color: #78a8ec; }
     .romb-paint-group { --romb-group-color: #ff9b50; }
     .romb-view-group { --romb-group-color: #91a5ff; }
-    html:not(.romb-draft-two) :is(#romb-triangle-levels,#romb-pack-rows,#romb-trim-controls,#romb-field-unfold-controls) { display:none!important; }
+    html:not(.romb-draft-two) :is(#romb-triangle-levels,#romb-triangle-ones,#romb-pack-rows,#romb-trim-controls,#romb-field-unfold-controls) { display:none!important; }
     #romb-builder-projects .gz-nm {
       max-width:calc(100% - 12px); overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
     }
@@ -3760,7 +3760,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=373">Инструкция</a>
+      <a href="romb-instruction.html?v=374">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3776,7 +3776,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.559</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.560</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -4148,8 +4148,11 @@
           title="Передавать цвет соседям текущего кадра по прежнему значению окрашенной клетки, даже если она изменилась."
           aria-label="Раскраска от начальных вершин по значению предыдущего кадра"><span class="gz-nm">Съ пред. кадра</span></button>
         <button type="button" class="gz-hx" id="romb-triangle-levels" data-user-label aria-pressed="false"
-          title="Единицы контура и нули внутри треугольника получают один цвет. Вершины на одной строке дают одинаковый цвет. Семь цветов сверху вниз по кругу."
-          aria-label="Семь цветов по уровням треугольников"><span class="gz-ic" aria-hidden="true">△</span><span class="gz-nm">Урвни 7</span></button>
+          title="Уровни 7 · Семь цветов сверху вниз по кругу. Красить нули внутри треугольника, сохраняя цвет единиц контура."
+          aria-label="Уровни 7 · Красить нули внутри треугольника"><span class="gz-ic" aria-hidden="true">△</span><span class="gz-nm">Урвни 7</span></button>
+        <button type="button" class="gz-hx" id="romb-triangle-ones" data-user-label aria-pressed="false"
+          title="Уровни 7-1 · Красить единицы контура вместе с нулями в цвет треугольника. Семь цветов сверху вниз по кругу."
+          aria-label="Уровни 7-1 · Красить нули и единицы контура"><span class="gz-ic" aria-hidden="true">▲</span><span class="gz-nm">Урвни 7-1</span></button>
         <div id="romb-adjacent-fill-controls" class="gz-hx gz-pair gz-split romb-pattern-pair romb-color-pair romb-toggle-color-pair" role="group" aria-label="Заливка неокрашенных соседей">
           <button type="button" id="romb-adjacent-fill" class="gz-half gz-h0" aria-pressed="false"
             title="Залить неокрашенные области одинаковых битов, прилегающие к уже раскрашенным. Правило соприкосновения — в списке Область."

@@ -372,6 +372,7 @@
   const apexPaintButton = byId("romb-apex-paint");
   const previousApexPaintButton = byId("romb-apex-paint-previous");
   const triangleLevelsButton = byId("romb-triangle-levels");
+  const triangleOnesButton = byId("romb-triangle-ones");
   const apexPaintColor = byId("romb-apex-paint-color");
   const defaultApexColor = "#ff0000";
   const secondApexPaintColor = byId("romb-apex-paint-color-second");
@@ -464,7 +465,7 @@
   const pairwiseLowerByDefault = !inline && !hubFour && !hubScene;
   const options = {wrap: false, wrapY: false, joinLeft: false, joinRight: false, reverseAtContact: false, bounceAtContact: false, bounceInsideAtContact: false,
     markRepeats: false, patternColors: false, patternOnly: false, patternTransitions: false, largeAreaFill: false, colorHoleCounts: false, fillHoles: false, fillBetween: false, fillBetweenFour: false, fillBetweenVertical: true, fillBetweenHorizontal: true, showFrameInfo: false,
-    patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, triangleLevels: false,
+    patternExcludeTop: false, patternSideColumns: false, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, triangleLevels: false, triangleOnes: false,
     searchAxes: false, cornerPhases: false, cornerGrid: false, cornerGridMirrorBottom: false, cornerGridBottomFirst: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: true,
     lowerPairXor: pairwiseLowerByDefault, lowerLeftTurn: false, reflectedLowerInverse: false, middleRowMode: "single",
@@ -1175,6 +1176,7 @@
     options.cornerGridBottomFirst = options.cornerGridMirrorBottom && saved.cornerGridBottomFirst === true;
     options.apexPaintPrevious = options.apexPaint && saved.apexPaintPrevious === true;
     options.triangleLevels = draftTwo && !hubScene && !hubFour && (saved.triangleLevels ?? saved.voidPaint) === true && !options.apexPaint;
+    options.triangleOnes = options.triangleLevels && saved.triangleOnes === true;
     options.colorHoleCounts = saved.colorHoleCounts === true;
     showFrameDifference = mainTab && saved.showFrameDifference === true;
     previousFrameBits = frameDifference = null;
@@ -2574,7 +2576,8 @@
     adjacentFillButton.setAttribute("aria-pressed", String(options.adjacentFill));
     apexPaintButton?.setAttribute("aria-pressed", String(options.apexPaint && !options.apexPaintPrevious));
     previousApexPaintButton?.setAttribute("aria-pressed", String(options.apexPaint && options.apexPaintPrevious));
-    triangleLevelsButton?.setAttribute("aria-pressed", String(options.triangleLevels));
+    triangleLevelsButton?.setAttribute("aria-pressed", String(options.triangleLevels && !options.triangleOnes));
+    triangleOnesButton?.setAttribute("aria-pressed", String(options.triangleOnes));
     patternArea.disabled = !options.patternColors && !options.adjacentFill && !options.apexPaint && !options.searchAxes;
     edgeButtons.patternOnly.disabled = !options.patternColors;
     edgeButtons.patternTransitions.disabled = !options.patternColors;
@@ -5692,7 +5695,7 @@
       putPaintPixel(output, priority, index, sequenceInks[bit + (sequenceSearch.selected(searchCell, searchField) ? 2 : 0)], 0);
       return;
     }
-    const triangleInk = live && levelInk?.(cell);
+    const triangleInk = live && (bit===0 || options.triangleOnes) && levelInk?.(cell);
     if (triangleInk) {
       putPaintPixel(output, priority, index, screenInk(triangleInk, true), 0);
       return;
@@ -15010,7 +15013,7 @@
 
   function validateFrameSettings(settings) {
     // Validate old buffers against their saved geometry before replaying them.
-    if (settings) settings = {bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, triangleLevels:false,
+    if (settings) settings = {bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, triangleLevels:false, triangleOnes:false,
       lowerLeftTurn: false, reflectedLowerInverse: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerGridMirrorBottom:false, cornerGridBottomFirst:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, fillBetweenVertical:true, fillBetweenHorizontal:true, colorHoleCounts:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
@@ -19292,7 +19295,7 @@
 
   function toggleApexPaint(previous) {
     const active = options.apexPaint && options.apexPaintPrevious === previous;
-    options.triangleLevels = false;
+    options.triangleLevels = options.triangleOnes = false;
     options.apexPaint = !active;
     options.apexPaintPrevious = !active && previous;
     refreshApexPaint();
@@ -19300,14 +19303,17 @@
   }
   apexPaintButton?.addEventListener("click", () => toggleApexPaint(false));
   previousApexPaintButton?.addEventListener("click", () => toggleApexPaint(true));
-  triangleLevelsButton?.addEventListener("click", () => {
-    options.triangleLevels = !options.triangleLevels;
+  function toggleTriangleLevels(withOnes) {
+    options.triangleLevels = !options.triangleLevels || options.triangleOnes !== withOnes;
+    options.triangleOnes = options.triangleLevels && withOnes;
     if (options.apexPaint) {
       options.apexPaint = options.apexPaintPrevious = false;
       refreshApexPaint();
     }
     applyPatternSettings();
-  });
+  }
+  triangleLevelsButton?.addEventListener("click", () => toggleTriangleLevels(false));
+  triangleOnesButton?.addEventListener("click", () => toggleTriangleLevels(true));
   symmetryButton?.addEventListener("click", () => {
     if (options.patternColors && patternArea.value === "patterns") {
       patternArea.value = beforeSymmetry?.area ?? "sides";
