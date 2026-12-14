@@ -157,13 +157,11 @@ a:hover{color:white}
 /* Leave the centre number clear between the two tracks. */
 #readyTrack{padding-bottom:calc(1.2em + 12px)}
 #ready:disabled{opacity:.45;cursor:default}
-#timeline{position:relative;grid-template-columns:minmax(0,1fr) auto;column-gap:1ch}
+#timeline{position:relative;grid-template-columns:minmax(0,1fr)}
 #seekBand{pointer-events:none;position:absolute;inset:0 8.5px;mask-image:var(--rail-mask)}
 #seekBand::before{content:"";position:absolute;left:0;top:10px;width:var(--goal);height:5px;background:#30d4d6;box-shadow:0 0 0 1px #0008}
 #timeline:has(#seekBand:not([hidden])) #frame{position:relative;z-index:1}
-#frame{grid-column:1/-1}
-#fieldHeight{grid-area:2/1;justify-self:start}
-#allCount{grid-area:2/2;font-weight:bold;white-space:nowrap}
+#allCount{justify-self:end;font-weight:bold;white-space:nowrap}
 @container (max-width:245px){
   #transport #timeline{font-size:clamp(7px,4.8cqw,10px)}
 }

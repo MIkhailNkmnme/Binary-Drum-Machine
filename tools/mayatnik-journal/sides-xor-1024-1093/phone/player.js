@@ -236,7 +236,6 @@ function setLimits(){
     el.max=last;
     if(+el.value>last)el.value=last;
   }
-  $("fieldHeight").value="N = "+rows.value;
   $("allCount").textContent=fmt(last+1);
   $("delta").max=period;
   $("orbit").textContent="Цикл "+fmt(start)+" – "+fmt(last)+"\nПериод "+fmt(period);
