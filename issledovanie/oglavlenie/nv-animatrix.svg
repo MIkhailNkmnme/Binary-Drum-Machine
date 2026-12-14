@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <title>Кадр 1. Разгон и первый цикл в проходах для 512 и 1024 строк</title>
+  <rect width="320" height="200" fill="#0a121c"/>
+  <path fill="#ffbd65" d="M20 35h28v36H20zM20 115h56v36H20z"/>
+  <path fill="#7cd4ff" d="M48 35h112v36H48zM76 115h224v36H76z"/>
+  <g fill="#e1eef7" font-family="monospace" font-size="17">
+    <text x="20" y="93">128 + 512</text>
+    <text x="20" y="173">256 + 1024</text>
+  </g>
+</svg>

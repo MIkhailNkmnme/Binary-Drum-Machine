@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <title>Построение влево из битов 1, 0, 1, 1</title>
+  <rect width="320" height="200" fill="#0a121c"/>
+  <path fill="none" stroke="#ffbd65" stroke-width="7" d="M110 100H36m25-24-25 24 25 24"/>
+  <g fill="#7cd4ff">
+    <path d="M237 10h24v24h-24zM203 36h24v24h-24zM135 88h24v24h-24zM203 88h24v24h-24zM169 114h24v24h-24zM237 114h24v24h-24zM237 166h24v24h-24z"/>
+    <path fill="#3c536b" d="M169 62h24v24h-24zM237 62h24v24h-24zM203 140h24v24h-24z"/>
+  </g>
+</svg>

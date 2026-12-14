@@ -1,3 +1,4 @@
+<!-- v0.202 · Даты и картинки новых публикаций, ссылки на Битмультфильмы и Борт-журнал в подвале. -->
 <!-- v0.201 · Расчёт периода обоев XOR. -->
 <!-- v0.200 · Плеер обоев XOR. -->
 <!-- v0.199 · Метраж до первого возврата. -->
@@ -126,7 +127,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Исследования · v0.201</title>
+<title>Zerkalius Исследования · v0.202</title>
 <style>
   :root{ --bg:#12141a; --panel:#1a1d26; --line:#2b3040; --fg:#d8dce6; --dim:#7d8598;
     --up:#7cd4ff; --dn:#ffcf6b; --mem:#ff5d5d; --pink:#ff8a8a; --gold:#ffcc00; }
@@ -203,22 +204,32 @@
   #toTop{ position:fixed; right:14px; bottom:14px; z-index:40; background:var(--panel); color:var(--dim); text-decoration:none;
     border:1px solid var(--line); border-radius:4px; padding:4px 10px; font-size:12px; }
   #toTop:hover{ color:var(--gold); border-color:var(--gold); }
-  /* v0.052: «Новое» — столбиком на левую половину, справа картинка последнего раздела. */
-  .novoe{ position:relative; display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:start; margin:0 0 18px; }
+  /* Дата напротив первой строки, справа крупный просмотр выбранной публикации. */
+  .novoe{ position:relative; display:grid; grid-template-columns:minmax(0,1fr) 30%; gap:30px; align-items:start; margin:18px 0; }
   /* v0.068: горизонтальная линия продолжается в прямоугольник на 5 px снаружи медиа. */
   .nv-connector{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; color:var(--up); }
   .nv-connector[hidden]{ display:none; }
   .novoe .nv-h{ margin:0 0 4px; border:0; padding:0; }
   .novoe ol{ list-style:none; margin:0; padding:0; }
-  .novoe li{ font-size:13px; margin:0 0 4px; }
+  .novoe li{
+    --thumb:60px; --gap:12px;
+    display:grid; grid-template-columns:minmax(0,1fr) max-content; gap:var(--gap); align-items:start;
+    position:relative; padding:6px 0 6px calc(var(--thumb) + var(--gap)); min-height:calc(var(--thumb) * .65);
+    margin:0; font-size:13px; line-height:20px; border-bottom:1px solid var(--line);
+  }
+  .nv-title{ overflow-wrap:anywhere; }
+  .nv-thumb{ position:absolute; left:0; top:6px; width:var(--thumb); height:auto; aspect-ratio:60 / 39;
+    object-fit:contain; background:#080a0e; border-radius:3px; }
+  .novoe li:is(:hover,:focus-within) .nv-thumb{ outline:1px solid var(--up); }
   .novoe li a{ color:var(--up); }
-  .novoe time, #toc time{ color:var(--dim); font-size:12px; white-space:nowrap; margin-inline-start:.4em; }
+  .novoe time{ font-size:12px; color:#acb5c6; white-space:nowrap; font-variant-numeric:tabular-nums; text-align:right; }
+  #toc time{ color:var(--dim); font-size:12px; white-space:nowrap; margin-inline-start:.4em; }
   .toc-heading{ display:flex; flex-wrap:wrap; gap:8px 18px; align-items:baseline; }
   .toc-heading p{ margin:0; }
   .nv-pic img{ display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:4px; background:#000; }
   .nv-pic:hover img{ border-color:var(--gold); }
-  @media (max-width:760px){ .novoe{ grid-template-columns:1fr; } }
-  /* v0.053: полоса малых картинок вверху — «Битмультфильмы» и борт-журнал. */
+
+  /* v0.053: полоса малых картинок в подвале — «Битмультфильмы» и борт-журнал. */
   .polosa{ display:flex; flex-wrap:wrap; gap:8px; margin:0 0 14px; }
   .pl{ display:block; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:5px 7px; text-decoration:none; }
   .pl:hover{ border-color:var(--gold); }
@@ -238,16 +249,15 @@
   h2.tb span{ display:block; font-size:13px; color:var(--dim); letter-spacing:.3px; margin-top:3px; }
   .tn{ font-style:normal; color:var(--dim); font-weight:400; margin-right:8px; }
   h2.tb + h2{ border-top:0; margin-top:14px; }
-  /* v0.057: текст под заголовком и полоса картинок — один блок, картинки по центру ширины. */
-  .intro{ background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 14px; margin:0 0 16px; }
+  /* v0.057: пояснение и полоса картинок — один блок, картинки по центру ширины. */
+  .intro{ background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 14px; margin:32px 0 0; }
   .intro .sub{ margin:0 0 10px; }
   .intro .polosa{ justify-content:center; gap:22px; margin:0; }
   .intro .pl{ background:none; border:0; padding:0; text-align:center; }
   .intro .pl b{ text-align:center; }
   .intro .pl span{ justify-content:center; }
   .intro .pl:hover img{ border-color:var(--gold); }
-  /* v0.058: разделы пронумерованы внутри тем (1.1, 1.2…); картинка «Нового» вдвое меньше. */
-  .nv-pic{ justify-self:center; width:50%; display:block; aspect-ratio:1400 / 880; }
+  .nv-pic{ position:sticky; top:18px; justify-self:center; width:100%; display:block; aspect-ratio:1400 / 880; }
   .nv-pic img{ width:100%; height:100%; object-fit:contain; box-sizing:border-box; }
   .nv-image-link{ display:block; width:100%; height:100%; }
   .nv-video{ display:block; width:100%; height:100%; object-fit:contain; box-sizing:border-box; border:1px solid var(--line); border-radius:4px; background:#000; }
@@ -258,6 +268,13 @@
     background:rgba(26,29,38,.88); color:#fff; box-shadow:0 2px 10px rgba(0,0,0,.6); }
   #viewer .bar button.act, #viewer .bar button:hover{ border-color:var(--gold); color:var(--gold); background:rgba(26,29,38,.95); }
   #viewer .bar .nm{ pointer-events:auto; font-size:13px; color:var(--fg); text-shadow:0 1px 3px #000, 0 0 6px #000; }
+  @media (max-width:760px){
+    .novoe{ grid-template-columns:minmax(0,1fr); gap:12px; }
+    .novoe li{ --thumb:44px; --gap:8px; }
+    .novoe time{ font-size:11px; }
+    .nv-connector{ display:none; }
+    .nv-pic{ position:static; max-width:340px; }
+  }
   /* v0.061: телефон — ничего не шире экрана. */
   @media (max-width:560px){
     .wrap{ padding:22px 14px 70px; }
@@ -285,61 +302,51 @@
   <a href="#toc">Оглавление</a>
   <a href="image-journal/">Журнал картинок</a>
 </nav>
-<div class="intro">
-<p class="sub">Щелчок по картинке — в полный размер (и ×2, ×4). Цикл Аниматрицы в <a href="../Zerkalius-code.html">Zerkalius Code</a> на сцене «1» — что нашлось, 2026-09-24.
-Кратко то же — в <a href="../Zerkalius-dnevnik.html">борт-журнале</a> (v0.089, запись после Code 35.55, и словарь).
-Готовым к просмотру, без разбора — <a href="../rezultaty/Zerkalius-rezultaty.html">«Битмультфильмы»</a>.</p>
-
-<div class="polosa">
-  <a class="pl" href="../rezultaty/Zerkalius-rezultaty.html"><b>Битмультфильмы</b><span><img src="oglavlenie/b-tri-zerkala.webp" alt="Три зеркала" title="Три зеркала" width="320" height="200"><img src="oglavlenie/b-mayatnik.webp" alt="Маятник 2024" title="Маятник 2024" width="320" height="200"><img src="oglavlenie/b-cikl.webp" alt="Цикл 1024" title="Цикл 1024" width="320" height="200"><img src="oglavlenie/b-kraska.webp" alt="Маятник: краска" title="Маятник: краска" width="320" height="200"></span></a>
-  <a class="pl" href="../Zerkalius-dnevnik.html"><b>Борт-журнал</b><span><img src="../oktaedr/zerkalius-logo.svg" alt="Знак Zerkalius" class="lg"></span></a>
-</div>
-</div>
 <section class="novoe" id="recent" aria-labelledby="recent-title">
   <div><h2 class="sub nv-h" id="recent-title">Новые публикации</h2>
   <ol>
-    <li><a href="../tools/mayatnik-journal/sides-xor-1024-1093/phone/player.html?v=5">Обои XOR · поле и четыре фазы, 100 палитр, PNG и GIF</a> · <a href="../tools/mayatnik-journal/sides-xor-1024-1093/phone/player.html?v=5#cycle">Расчёт периода для четырёх высот</a> <time datetime="2026-12-14">14.12.2026</time></li>
-    <li><a href="inward-512-17/#film">Навстречу · сколько длится показ с первого кадра до повтора</a> <time datetime="2026-12-14">14.12.2026</time></li>
-    <li><a href="inward-512-17/">Навстречу · кадр 17 · построение, фазы и полный цикл</a> <time datetime="2026-12-14">14.12.2026</time></li>
-    <li><a href="romb-motion-cycles/">Ходы Маятника · начало и конец цикла от 8 до 4096</a> <time datetime="2026-12-13">13.12.2026</time></li>
-    <li><a href="animatrix-example/" data-preview="animatrix-example/figures/original.png">Как работает Аниматрица Code · разбор ромба по клеткам</a> <time datetime="2026-12-12">12.12.2026</time></li>
-    <li><a href="animatrix-letters/#frame-1-video">Аниматрица кадра 1 · разгон и первый цикл на 512 и 1024 строках</a> <time datetime="2026-12-11">11.12.2026</time></li>
-    <li><a href="animatrix-letters/#cycle-877">Аниматрица · Цикл кадра 333 и проход 877</a> <time datetime="2026-12-11">11.12.2026</time></li>
-    <li><a href="animatrix-letters/#scene-436" data-preview="animatrix-letters/figures/observation-436.png">Аниматрица · Кадры 333 и 334, проход 436</a> <time datetime="2026-12-11">11.12.2026</time></li>
-    <li><a href="romb-planar-turns/">Плоские развороты ромба · кадр 262</a> <time datetime="2026-12-11">11.12.2026</time></li>
-    <li><a href="bitnokol/control/lower-1024-1025/">XOR-бинокль · Нижние кадры 1024 и 1025</a> <time datetime="2026-12-09">09.12.2026</time></li>
-    <li><a href="romb-cycle-4202/#formula">Ромбовый Маятник · Формула цикла для чётного N</a> <time datetime="2026-12-09">09.12.2026</time></li>
-    <li><a href="romb-ramki-50/">Ромбовый Маятник · Рамки на кадре 50</a> <time datetime="2026-12-09">09.12.2026</time></li>
-    <li><a href="bitnokol/color/holes-255/" data-preview="bitnokol/color/holes-255/figures/frame-1569.png">Цветной XOR-бинокль · Дырки 255 · новая сборка</a> <time datetime="2026-12-07">07.12.2026</time></li>
-    <li><a href="bitnokol/color/phases/" data-preview="bitnokol/color/phases/frame-512-4x4.png">Цветной XOR-бинокль · 4 угла и 16 фаз</a> <time datetime="2026-12-06">06.12.2026</time></li>
-    <li><a href="bitnokol/color/" data-preview="bitnokol/color/figures/frame-1569.png">Цветной XOR-бинокль с музыкой</a> <time datetime="2026-12-06">06.12.2026</time></li>
-    <li><a href="image-journal/#xor-binokl-keyframes" data-preview="bitnokol/color/figures/frame-1569.png">XOR-бинокль в Журнале картинок</a> <time datetime="2026-12-06">06.12.2026</time></li>
-    <li><a href="bitnokol/control/" data-preview="bitnokol/control/figures/together-1024.png">XOR-бинокль ЧБ · Сравнение ширины и стыка</a> <time datetime="2026-12-06">06.12.2026</time></li>
-    <li><a href="bitnokol/" data-preview="bitnokol/figures/together-1024.png">XOR-бинокль ЧБ · Черновой расчёт</a> <time datetime="2026-12-06">06.12.2026</time></li>
-    <li><a href="romb-403-xor/">Один ромб из двух фаз · кадр 403</a> <time datetime="2026-12-06">06.12.2026</time></li>
-    <li><a href="fractal-pendulum/">Фрактальный Маятник · Кадр 301 и периоды</a> <time datetime="2026-12-02">02.12.2026</time></li>
-    <li><a href="pixel-reduction/#phases">Масштабы: все фазы и формула последовательных выборок</a> <time datetime="2026-12-01">01.12.2026</time></li>
-    <li><a href="#mayatnik-auto-axes-mask-152">Маятник: маска внизу поля на кадре 152</a> <time datetime="2026-11-21">21.11.2026</time></li>
-    <li><a href="#mayatnik-auto-axes-gif">Маятник: автооси и автоокраска в движении</a> <time datetime="2026-11-21">21.11.2026</time></li>
-    <li><a href="#kraftwerk-singles">Kraftwerk: отдельные выпуски, версии и продолжения</a> <time datetime="2026-11-21">21.11.2026</time></li>
-    <li><a href="#kraftwerk-albums">Kraftwerk: десять альбомов и все композиции</a> <time datetime="2026-11-21">21.11.2026</time></li>
-    <li><a href="#kraftwerk-man-machine">«Человек–машина»: все шесть композиций</a> <time datetime="2026-11-20">20.11.2026</time></li>
-    <li><a href="#kraftwerk-new-era">8.3. Kraftwerk: четыре вестника новой эры</a> <time datetime="2026-11-19">19.11.2026</time></li>
-    <li><a href="#zeros-new-frame">8.3. Из нулей — новый кадр</a> <time datetime="2026-11-17">17.11.2026</time></li>
-    <li><a href="#pendulum-scores">8.2. Маятники, мелодии и картины</a> <time datetime="2026-11-13">13.11.2026</time></li>
-    <li><a href="#excel-vstyk-2x2">7.14. Встык 2 × 2</a> <time datetime="2026-11-11">11.11.2026</time></li>
-    <li><a href="#excel-colours">7.13. Цвета клеток и совпадений из Excel</a> <time datetime="2026-11-11">11.11.2026</time></li>
-    <li><a href="#excel-animatrix">7.12. Аниматрица из Excel: девять построений</a> <time datetime="2026-11-10">10.11.2026</time></li>
-    <li><a href="#xorrom-music-carpet">8.1. Xorrom: от битового поля к музыке</a> <time datetime="2026-11-03">03.11.2026</time></li>
-    <li><a href="#zerkalno-dvoichny-ekran">7.10. Зеркально-двоичный экран: возникающие образы</a> <time datetime="2026-10-27">27.10.2026</time></li>
-    <li><a href="#mayatnik-1093-places">7.9. Маятник: найденная карта 1093 мест и сроки жизни</a> <time datetime="2026-10-27">27.10.2026</time></li>
-    <li><a href="#mayatnik-auto-axes">7.8. Маятник: автооси между нулевыми треугольниками</a> <time datetime="2026-10-27">27.10.2026</time></li>
-    <li><a href="#serpinski-pikseli">7.7. Серпинский: увеличение и наложение</a> <time datetime="2026-10-23">23.10.2026</time></li>
-    <li><a href="#tochka-os-1">7.6. Маятник: раскраска по Точке Оси — вариант 1</a> <time datetime="2026-10-21">21.10.2026</time></li>
-    <li><a href="#mayatnik-boka">7.5. Маятник: одинаковые узоры по бокам по всей длине</a> <time datetime="2026-10-20">20.10.2026</time></li>
-    <li><a href="#mayatnik-zerkala">7.4. Маятник: подсветка, зеркало в чёрных треугольниках и застывшая зона</a> <time datetime="2026-10-17">17.10.2026</time></li>
+    <li><span class="nv-title"><a href="../player.html"><img class="nv-thumb" src="../mayatnik/preset-previews/sides-xor-1024-1093.png" width="60" height="39" loading="lazy" decoding="async" alt="">Обои XOR · поле и четыре фазы, 100 палитр, PNG и GIF</a> · <a href="../player.html#cycle">Расчёт периода для четырёх высот</a></span> <time datetime="2026-12-14">14.12.2026</time></li>
+    <li><span class="nv-title"><a href="inward-512-17/#film"><img class="nv-thumb" src="oglavlenie/nv-inward-film.png" width="60" height="39" loading="lazy" decoding="async" alt="">Навстречу · сколько длится показ с первого кадра до повтора</a></span> <time datetime="2026-12-14">14.12.2026</time></li>
+    <li><span class="nv-title"><a href="inward-512-17/"><img class="nv-thumb" src="../mayatnik/preset-previews/side-inward-512-17.png" width="60" height="39" loading="lazy" decoding="async" alt="">Навстречу · кадр 17 · построение, фазы и полный цикл</a></span> <time datetime="2026-12-14">14.12.2026</time></li>
+    <li><span class="nv-title"><a href="romb-motion-cycles/"><img class="nv-thumb" src="oglavlenie/t-cikl.webp" width="60" height="39" loading="lazy" decoding="async" alt="">Ходы Маятника · начало и конец цикла от 8 до 4096</a></span> <time datetime="2026-12-13">13.12.2026</time></li>
+    <li><span class="nv-title"><a href="animatrix-example/"><img class="nv-thumb" src="animatrix-example/figures/original.png" width="60" height="39" loading="lazy" decoding="async" alt="">Как работает Аниматрица Code · разбор ромба по клеткам</a></span> <time datetime="2026-12-12">12.12.2026</time></li>
+    <li><span class="nv-title"><a href="animatrix-letters/#frame-1-video"><img class="nv-thumb" src="oglavlenie/nv-animatrix.svg" width="60" height="39" loading="lazy" decoding="async" alt="">Аниматрица кадра 1 · разгон и первый цикл на 512 и 1024 строках</a></span> <time datetime="2026-12-11">11.12.2026</time></li>
+    <li><span class="nv-title"><a href="animatrix-letters/#cycle-877"><img class="nv-thumb" src="../mayatnik/preset-previews/green-gold-512-333.png" width="60" height="39" loading="lazy" decoding="async" alt="">Аниматрица · Цикл кадра 333 и проход 877</a></span> <time datetime="2026-12-11">11.12.2026</time></li>
+    <li><span class="nv-title"><a href="animatrix-letters/#scene-436"><img class="nv-thumb" src="animatrix-letters/figures/observation-436.png" width="60" height="39" loading="lazy" decoding="async" alt="">Аниматрица · Кадры 333 и 334, проход 436</a></span> <time datetime="2026-12-11">11.12.2026</time></li>
+    <li><span class="nv-title"><a href="romb-planar-turns/"><img class="nv-thumb" src="oglavlenie/nv-turns.svg" width="60" height="39" loading="lazy" decoding="async" alt="">Плоские развороты ромба · кадр 262</a></span> <time datetime="2026-12-11">11.12.2026</time></li>
+    <li><span class="nv-title"><a href="bitnokol/control/lower-1024-1025/"><img class="nv-thumb" src="bitnokol/control/figures/lower-1024.png" width="60" height="39" loading="lazy" decoding="async" alt="">XOR-бинокль · Нижние кадры 1024 и 1025</a></span> <time datetime="2026-12-09">09.12.2026</time></li>
+    <li><span class="nv-title"><a href="romb-cycle-4202/#formula"><img class="nv-thumb" src="oglavlenie/nv-4202.svg" width="60" height="39" loading="lazy" decoding="async" alt="">Ромбовый Маятник · Формула цикла для чётного N</a></span> <time datetime="2026-12-09">09.12.2026</time></li>
+    <li><span class="nv-title"><a href="romb-ramki-50/"><img class="nv-thumb" src="oglavlenie/nv-ramki.svg" width="60" height="39" loading="lazy" decoding="async" alt="">Ромбовый Маятник · Рамки на кадре 50</a></span> <time datetime="2026-12-09">09.12.2026</time></li>
+    <li><span class="nv-title"><a href="bitnokol/color/holes-255/"><img class="nv-thumb" src="bitnokol/color/holes-255/figures/frame-1569.png" width="60" height="39" loading="lazy" decoding="async" alt="">Цветной XOR-бинокль · Дырки 255 · новая сборка</a></span> <time datetime="2026-12-07">07.12.2026</time></li>
+    <li><span class="nv-title"><a href="bitnokol/color/phases/"><img class="nv-thumb" src="bitnokol/color/phases/frame-512-4x4.png" width="60" height="39" loading="lazy" decoding="async" alt="">Цветной XOR-бинокль · 4 угла и 16 фаз</a></span> <time datetime="2026-12-06">06.12.2026</time></li>
+    <li><span class="nv-title"><a href="bitnokol/color/"><img class="nv-thumb" src="bitnokol/color/figures/frame-1569.png" width="60" height="39" loading="lazy" decoding="async" alt="">Цветной XOR-бинокль с музыкой</a></span> <time datetime="2026-12-06">06.12.2026</time></li>
+    <li><span class="nv-title"><a href="image-journal/#xor-binokl-keyframes"><img class="nv-thumb" src="bitnokol/color/figures/full-256.png" width="60" height="39" loading="lazy" decoding="async" alt="">XOR-бинокль в Журнале картинок</a></span> <time datetime="2026-12-06">06.12.2026</time></li>
+    <li><span class="nv-title"><a href="bitnokol/control/"><img class="nv-thumb" src="bitnokol/control/figures/together-1024.png" width="60" height="39" loading="lazy" decoding="async" alt="">XOR-бинокль ЧБ · Сравнение ширины и стыка</a></span> <time datetime="2026-12-06">06.12.2026</time></li>
+    <li><span class="nv-title"><a href="bitnokol/"><img class="nv-thumb" src="bitnokol/figures/motion.png" width="60" height="39" loading="lazy" decoding="async" alt="">XOR-бинокль ЧБ · Черновой расчёт</a></span> <time datetime="2026-12-06">06.12.2026</time></li>
+    <li><span class="nv-title"><a href="romb-403-xor/"><img class="nv-thumb" src="romb-403-xor/rhombs.png" width="60" height="39" loading="lazy" decoding="async" alt="">Один ромб из двух фаз · кадр 403</a></span> <time datetime="2026-12-06">06.12.2026</time></li>
+    <li><span class="nv-title"><a href="fractal-pendulum/"><img class="nv-thumb" src="fractal-pendulum/frame-0301.png" width="60" height="39" loading="lazy" decoding="async" alt="">Фрактальный Маятник · Кадр 301 и периоды</a></span> <time datetime="2026-12-02">02.12.2026</time></li>
+    <li><span class="nv-title"><a href="pixel-reduction/#phases"><img class="nv-thumb" src="pixel-reduction/checker.svg" width="60" height="39" loading="lazy" decoding="async" alt="">Масштабы: все фазы и формула последовательных выборок</a></span> <time datetime="2026-12-01">01.12.2026</time></li>
+    <li><span class="nv-title"><a href="#mayatnik-auto-axes-mask-152"><img class="nv-thumb" src="mayatnik-auto-axes-mask-152.png" width="60" height="39" loading="lazy" decoding="async" alt="">Маятник: маска внизу поля на кадре 152</a></span> <time datetime="2026-11-21">21.11.2026</time></li>
+    <li><span class="nv-title"><a href="#mayatnik-auto-axes-gif"><img class="nv-thumb" src="../mayatnik/preset-previews/axes-film-1024.png" width="60" height="39" loading="lazy" decoding="async" alt="">Маятник: автооси и автоокраска в движении</a></span> <time datetime="2026-11-21">21.11.2026</time></li>
+    <li><span class="nv-title"><a href="#kraftwerk-singles"><img class="nv-thumb" src="bit-music/kraftwerk-spectrum.png" width="60" height="39" loading="lazy" decoding="async" alt="">Kraftwerk: отдельные выпуски, версии и продолжения</a></span> <time datetime="2026-11-21">21.11.2026</time></li>
+    <li><span class="nv-title"><a href="#kraftwerk-albums"><img class="nv-thumb" src="xor-bitglyphs/assets/kraftwerk-3d-the-catalogue-cover.png" width="60" height="39" loading="lazy" decoding="async" alt="">Kraftwerk: десять альбомов и все композиции</a></span> <time datetime="2026-11-21">21.11.2026</time></li>
+    <li><span class="nv-title"><a href="#kraftwerk-man-machine"><img class="nv-thumb" src="../azbuk/reference/kraftwerk-digits.png" width="60" height="39" loading="lazy" decoding="async" alt="">«Человек–машина»: все шесть композиций</a></span> <time datetime="2026-11-20">20.11.2026</time></li>
+    <li><span class="nv-title"><a href="#kraftwerk-new-era"><img class="nv-thumb" src="oglavlenie/nv-four.svg" width="60" height="39" loading="lazy" decoding="async" alt="">8.3. Kraftwerk: четыре вестника новой эры</a></span> <time datetime="2026-11-19">19.11.2026</time></li>
+    <li><span class="nv-title"><a href="#zeros-new-frame"><img class="nv-thumb" src="oglavlenie/t-xor.webp" width="60" height="39" loading="lazy" decoding="async" alt="">8.3. Из нулей — новый кадр</a></span> <time datetime="2026-11-17">17.11.2026</time></li>
+    <li><span class="nv-title"><a href="#pendulum-scores"><img class="nv-thumb" src="../mayatnik/synthesis-album/pendulum-drive-cover.jpg" width="60" height="39" loading="lazy" decoding="async" alt="">8.2. Маятники, мелодии и картины</a></span> <time datetime="2026-11-13">13.11.2026</time></li>
+    <li><span class="nv-title"><a href="#excel-vstyk-2x2"><img class="nv-thumb" src="animatrix-excel/vstyk-2x2.svg" width="60" height="39" loading="lazy" decoding="async" alt="">7.14. Встык 2 × 2</a></span> <time datetime="2026-11-11">11.11.2026</time></li>
+    <li><span class="nv-title"><a href="#excel-colours"><img class="nv-thumb" src="animatrix-excel/zero-palette.svg" width="60" height="39" loading="lazy" decoding="async" alt="">7.13. Цвета клеток и совпадений из Excel</a></span> <time datetime="2026-11-11">11.11.2026</time></li>
+    <li><span class="nv-title"><a href="#excel-animatrix"><img class="nv-thumb" src="animatrix-excel/romb.svg" width="60" height="39" loading="lazy" decoding="async" alt="">7.12. Аниматрица из Excel: девять построений</a></span> <time datetime="2026-11-10">10.11.2026</time></li>
+    <li><span class="nv-title"><a href="#xorrom-music-carpet"><img class="nv-thumb" src="../mayatnik/audio-examples/source-field.svg" width="60" height="39" loading="lazy" decoding="async" alt="">8.1. Xorrom: от битового поля к музыке</a></span> <time datetime="2026-11-03">03.11.2026</time></li>
+    <li><span class="nv-title"><a href="#zerkalno-dvoichny-ekran"><img class="nv-thumb" src="mayatnik-ekran-1024/pair-field-1024-k008.png" width="60" height="39" loading="lazy" decoding="async" alt="">7.10. Зеркально-двоичный экран: возникающие образы</a></span> <time datetime="2026-10-27">27.10.2026</time></li>
+    <li><span class="nv-title"><a href="#mayatnik-1093-places"><img class="nv-thumb" src="mayatnik-1093-places/all-1093-places.svg" width="60" height="39" loading="lazy" decoding="async" alt="">7.9. Маятник: найденная карта 1093 мест и сроки жизни</a></span> <time datetime="2026-10-27">27.10.2026</time></li>
+    <li><span class="nv-title"><a href="#mayatnik-auto-axes"><img class="nv-thumb" src="mayatnik-auto-axes-map.png" width="60" height="39" loading="lazy" decoding="async" alt="">7.8. Маятник: автооси между нулевыми треугольниками</a></span> <time datetime="2026-10-27">27.10.2026</time></li>
+    <li><span class="nv-title"><a href="#serpinski-pikseli"><img class="nv-thumb" src="serpinski-pikseli-nalozhenie.png" width="60" height="39" loading="lazy" decoding="async" alt="">7.7. Серпинский: увеличение и наложение</a></span> <time datetime="2026-10-23">23.10.2026</time></li>
+    <li><span class="nv-title"><a href="#tochka-os-1"><img class="nv-thumb" src="../rezultaty/mayatnik-tochka-os-1.jpg" width="60" height="39" loading="lazy" decoding="async" alt="">7.6. Маятник: раскраска по Точке Оси — вариант 1</a></span> <time datetime="2026-10-21">21.10.2026</time></li>
+    <li><span class="nv-title"><a href="#mayatnik-boka"><img class="nv-thumb" src="mayatnik-boka-povtor.png" width="60" height="39" loading="lazy" decoding="async" alt="">7.5. Маятник: одинаковые узоры по бокам по всей длине</a></span> <time datetime="2026-10-20">20.10.2026</time></li>
+    <li><span class="nv-title"><a href="#mayatnik-zerkala"><img class="nv-thumb" src="mayatnik-podsvetka-2.png" width="60" height="39" loading="lazy" decoding="async" alt="">7.4. Маятник: подсветка, зеркало в чёрных треугольниках и застывшая зона</a></span> <time datetime="2026-10-17">17.10.2026</time></li>
   </ol></div>
-  <div class="nv-pic"><a class="nv-image-link" href="#mayatnik-1093-places" title="7.9. Маятник: найденная карта 1093 мест и сроки жизни"><img src="mayatnik-1093-places/all-1093-places.svg" alt="Предоставленная пользователем карта всех 1093 исходных мест треугольных пустот"></a><video class="nv-video" controls playsinline muted loop preload="metadata" hidden></video></div>
+  <div class="nv-pic"><a class="nv-image-link" href="../player.html"><img src="../mayatnik/preset-previews/sides-xor-1024-1093.png" alt="Обои XOR · поле и четыре фазы"></a><video class="nv-video" controls playsinline muted loop preload="metadata" hidden></video></div>
 </section>
 
 <nav id="toc" aria-labelledby="toc-title">
@@ -3057,6 +3064,17 @@ const result = A.analyze(f, {minHeight: 4});
 <p class="sub"><a href="kraftwerk-albums/non-album-releases.json">Исходник авторского текста, каталог и источники (JSON)</a> · <a href="#kraftwerk-new-era">Четыре вестника новой эры</a> · <a href="#kraftwerk-all-albums-line">Общая линия десяти альбомов</a>.</p>
 
 </section>
+
+<footer class="intro" id="research-footer">
+<p class="sub">Щелчок по картинке — в полный размер (и ×2, ×4). Цикл Аниматрицы в <a href="../Zerkalius-code.html">Zerkalius Code</a> на сцене «1» — что нашлось, 2026-09-24.
+Кратко то же — в <a href="../Zerkalius-dnevnik.html">борт-журнале</a> (v0.089, запись после Code 35.55, и словарь).
+Готовым к просмотру, без разбора — <a href="../rezultaty/Zerkalius-rezultaty.html">«Битмультфильмы»</a>.</p>
+
+<div class="polosa">
+  <a class="pl" href="../rezultaty/Zerkalius-rezultaty.html"><b>Битмультфильмы</b><span><img src="oglavlenie/b-tri-zerkala.webp" alt="Три зеркала" title="Три зеркала" width="320" height="200"><img src="oglavlenie/b-mayatnik.webp" alt="Маятник 2024" title="Маятник 2024" width="320" height="200"><img src="oglavlenie/b-cikl.webp" alt="Цикл 1024" title="Цикл 1024" width="320" height="200"><img src="oglavlenie/b-kraska.webp" alt="Маятник: краска" title="Маятник: краска" width="320" height="200"></span></a>
+  <a class="pl" href="../Zerkalius-dnevnik.html"><b>Борт-журнал</b><span><img src="../oktaedr/zerkalius-logo.svg" alt="Знак Zerkalius" class="lg"></span></a>
+</div>
+</footer>
 </div>
 <div id="viewer"><div class="bar">
   <button data-z="1" class="act">1:1</button><button data-z="2">×2</button><button data-z="4">×4</button>
@@ -3089,7 +3107,7 @@ const result = A.analyze(f, {minHeight: 4});
 })();
 </script>
 <a id="toTop" href="#toc" title="К оглавлению">↑ Оглавление</a>
-<script src="research-news-preview.js?v=165"></script>
+<script src="research-news-preview.js?v=202"></script>
 <script src="../_js/hub-link.js?v=6"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {

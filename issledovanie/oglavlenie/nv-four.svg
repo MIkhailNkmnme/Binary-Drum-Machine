@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <title>Четыре вестника · схема</title>
+  <rect width="320" height="200" fill="#100e12"/>
+  <g id="voice" transform="translate(0 30)">
+    <path fill="#f7ead4" d="M32 8h24v24H32z"/>
+    <path fill="#f44437" d="M16 50l16-12h24l16 12v36H16z"/>
+    <path fill="#171214" d="M39 38h10l-3 9 3 28-5 6-5-6 3-28z"/>
+    <path stroke="#f7ead4" stroke-width="4" d="M11 94h66M19 99v38M69 99v38"/>
+  </g>
+  <use href="#voice" x="77"/><use href="#voice" x="154"/><use href="#voice" x="231"/>
+</svg>
