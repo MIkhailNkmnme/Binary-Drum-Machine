@@ -336,13 +336,18 @@ function syncThumb(input){
 }
 function syncRailGaps(){
   const radius=$("play").offsetHeight/2;
+  const panel=$("transport").style;
+  panel.setProperty("--play-radius",radius+"px");
+  let middle=0;
   for(const input of [ready,frame]){
     const track=input.parentElement;
     const y=track.offsetTop+input.offsetTop+input.offsetHeight/2;
+    middle+=y/2;
     // At this row the two edges of the square diamond are 45 degrees.
     const half=Math.max(0,radius-Math.abs(y-radius));
     track.style.setProperty("--gap-radius",half+"px");
   }
+  panel.setProperty("--step-y",middle+"px");
 }
 function syncReady(keep=false,seeking=false){
   readyFrames=engine.readyFrames?.(keep)??(reached?[0,reached]:[0]);

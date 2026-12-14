@@ -258,17 +258,25 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:.06em}
     var(--a) -4px,var(--b) -4px,var(--b) 125%,var(--a) 125%,var(--a) -4px,
     var(--right) -4px,100% -4px,100% 125%,var(--right) 125%,var(--right) -4px);
 }
-#playerButtons,#transport .track{position:relative;z-index:1;pointer-events:none}
-#playerButtons button,#transport input,#transport #abortSeek{pointer-events:auto}
-#playerButtons{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
-#transport #steps{gap:68px;justify-self:center}
-@container (min-width:460px){
-  #transport #steps{height:44px}
-  #steps button{width:56px;height:56px;transform:translateY(4px)}
-  #steps button:before{inset:14.65%}
-  #steps button:focus-visible:after{inset:20%}
+/* Each side reaches the sloping edge of Play. Controls above it take their own clicks. */
+#transport .track{position:relative;z-index:1;pointer-events:none}
+#transport input,#transport #abortSeek{pointer-events:auto}
+#transport .stepZone{
+  position:absolute;top:0;left:0;width:50%;height:100%;padding:0;outline:none;
+  clip-path:polygon(0 0,100% 0,calc(100% - var(--play-radius,68px)) 50%,100% 100%,0 100%)
 }
-#steps :is(#back,#next){font-size:20px}
+#transport #next{left:50%;transform:scaleX(-1)}
+#transport .stepZone::after{
+  content:"";position:absolute;top:var(--step-y,59%);
+  left:max(10px,calc((100% - var(--play-radius,68px) + 12px)/2));
+  transform:translate(-50%,-50%);width:clamp(10px,3cqw,17px);aspect-ratio:2/3;
+  background:currentColor;clip-path:polygon(82% 0,100% 10%,32% 50%,100% 90%,82% 100%,0 50%)
+}
+#transport .stepZone:enabled:is(:hover,:focus-visible){
+  color:#8ff9f9;background:linear-gradient(to right,#8ff9f938,#8ff9f910)
+}
+#transport .stepZone:enabled:active{color:var(--gold);background:#0007}
+#transport .stepZone:disabled{background:transparent;color:#fff6;cursor:default}
 /* Use the two empty tips of the play diamond. The triangle remains a separate target. */
 #transport .stepAdjust{
   position:absolute;z-index:2;left:25%;width:50%;height:25%;padding:0;pointer-events:auto;
@@ -282,21 +290,15 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:.06em}
 }
 #transport .stepAdjust:is(:hover,:focus-visible){background:#8ff9f9;color:#07141d}
 #transport .stepAdjust:active{background:var(--gold);color:#07141d}
-#transport #scaleControls{justify-self:start;gap:0}
+#transport #scaleControls{position:relative;z-index:1;justify-self:start;gap:0;transform-origin:left center}
 #scaleRatio{min-width:4ch;text-align:center;font:bold 15px var(--player-font)}
 #scaleControls button:disabled{opacity:.4;cursor:default}
 #transport .track{ text-shadow:0 1px 2px #000,0 0 3px #000,0 0 5px #000 }
-@container (max-width:440px){
-  #playerButtons{grid-template-columns:1fr 1fr;gap:58px}
-  #transport #steps{gap:4px;justify-self:end}
-}
 @container (max-width:320px){
-  #playerButtons{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
-  #transport #scaleControls{transform-origin:left center;transform:scale(.82)}
-  #transport #steps{transform-origin:right center;transform:scale(.82)}
+  #transport #scaleControls{transform:scale(.82)}
 }
 @container (max-width:260px){
-  #transport #scaleControls,#transport #steps{transform:scale(.66)}
+  #transport #scaleControls{transform:scale(.66)}
 }
 /* The transparent strip is its own hover target, including while paused. */
 #transport:not(.pointed,.touch,:active,:has(:focus-visible)){opacity:0}
