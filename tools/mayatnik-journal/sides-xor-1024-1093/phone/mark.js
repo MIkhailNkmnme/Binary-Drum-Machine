@@ -20,53 +20,83 @@ const fonts=["Чертёжный","Наклонный","Гротеск","С за
 const colors=["auto","#ffffff","#111725","#ffcd72","#7debe6"];
 const weights=[.85,1.35,1.82];
 const defaults={font:0,color:"auto",weight:1};
+// Each cached strip holds only the lettering. All cutouts are made on a
+// transparent layer so they reveal the current frame without erasing its bits.
+const stamps=new WeakMap();
+function lettering(ctx,Path,text,w,y,unit,font,weight,outline=0){
+  ctx.save();
+  ctx.translate(w/2,y);
+  ctx.lineJoin=ctx.lineCap="round";
+  if(font<2){
+    ctx.scale(unit,unit);
+    if(font===1)ctx.transform(1,0,-.23,1,0,0);
+    ctx.lineWidth=weights[weight]+outline/unit;
+    ctx.translate(-((text.length-1)*10+6)/2,-5);
+    for(const c of text){ctx.stroke(new Path(paths[c]));ctx.translate(10,0)}
+  }else{
+    ctx.font=[400,700,900][weight]+" "+unit*14+"px "+(font===2?"Arial, sans-serif":"Georgia, serif");
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(text,0,0,w*.84);
+    if(outline||weight===2){
+      ctx.lineWidth=outline+(weight===2?unit*.52:0);
+      ctx.strokeText(text,0,0,w*.84);
+    }
+  }
+  ctx.restore();
+}
+function layer(w,h){
+  const c=document.createElement("canvas");
+  c.width=w;c.height=h;
+  return c.getContext("2d");
+}
+function checkedLine(Path,text,w,unit,{font,color,weight}){
+  const size=Math.max(1,Math.round(unit*.55)),h=Math.ceil(unit*24+6);
+  const border=layer(w,h),inside=layer(w,h),tile=layer(size*2,size*2);
+  const args=[Path,text,w,h/2,unit,font,weight];
+  lettering(border,...args,Math.max(1.5,unit*1.5));
+  lettering(inside,...args);
+  border.globalCompositeOperation="destination-out";
+  border.drawImage(inside.canvas,0,0);
+  function pattern(ctx,a,b){
+    tile.clearRect(0,0,2*size,2*size);
+    tile.fillStyle=a;
+    tile.fillRect(0,0,size,size);tile.fillRect(size,size,size,size);
+    if(b){
+      tile.fillStyle=b;
+      tile.fillRect(size,0,size,size);tile.fillRect(0,size,size,size);
+    }
+    ctx.globalCompositeOperation="source-in";
+    ctx.fillStyle=ctx.createPattern(tile.canvas,"repeat");
+    ctx.fillRect(0,0,w,h);
+  }
+  pattern(border,"#000","#fff");
+  pattern(inside,color==="auto"?"#fff":color);
+  border.globalCompositeOperation="source-over";
+  border.globalAlpha=.55;
+  border.drawImage(inside.canvas,0,0);
+  return border.canvas;
+}
 function draw(ctx,bright,options=defaults,preview=false,Path=root.Path2D){
   const {width:w,height:h}=ctx.canvas;
   const {font,color,weight}=options;
   if(font===4)return;
+  const top=options.lowered?h*.81-w*.055:h*(preview ? .23:.077);
+  const bottom=options.lowered?h*.81+w*.055:h*(preview ? .77:.923);
+  const lines=[["Зеркалиус",top,w/158],["1001100.online",bottom,w/182]];
   ctx.save();
-  const contrast=options.outlined&&color==="auto";
-  ctx.globalAlpha=preview||contrast ? .94:.68;
-  ctx.fillStyle=ctx.strokeStyle=color==="auto"?(bright?"#102636":"#edfff9"):color;
-  if(contrast)ctx.fillStyle=ctx.strokeStyle="#fff";
-  ctx.lineJoin=ctx.lineCap="round";
-  function line(text,y,unit){
-    ctx.save();
-    ctx.translate(w/2,y);
-    if(font<2){
-      ctx.scale(unit,unit);
-      if(font===1)ctx.transform(1,0,-.23,1,0,0);
-      ctx.lineWidth=weights[weight];
-      ctx.translate(-((text.length-1)*10+6)/2,-5);
-      for(const c of text){
-        const path=new Path(paths[c]);
-        if(contrast){
-          ctx.save();
-          ctx.strokeStyle="#000";
-          ctx.lineWidth+=Math.max(1.45,1.4/unit);
-          ctx.stroke(path);
-          ctx.restore();
-        }
-        ctx.stroke(path);
-        ctx.translate(10,0);
-      }
-    }else{
-      ctx.font=[400,700,900][weight]+" "+unit*14+"px "+(font===2?"Arial, sans-serif":"Georgia, serif");
-      ctx.textAlign="center";ctx.textBaseline="middle";
-      if(contrast){
-        ctx.save();
-        ctx.strokeStyle="#000";
-        ctx.lineWidth=Math.max(1.5,unit*(weight===2?2:1.5));
-        ctx.strokeText(text,0,0,w*.84);
-        ctx.restore();
-      }
-      ctx.fillText(text,0,0,w*.84);
-      if(weight===2){ctx.lineWidth=unit*.52;ctx.strokeText(text,0,0,w*.84)}
+  if(options.outlined){
+    const key=[w,font,color,weight].join(":");
+    let stamp=stamps.get(ctx.canvas);
+    if(stamp?.key!==key){
+      stamp={key,strips:lines.map(([text,,unit])=>checkedLine(Path,text,w,unit,options))};
+      stamps.set(ctx.canvas,stamp);
     }
-    ctx.restore();
+    stamp.strips.forEach((strip,i)=>ctx.drawImage(strip,0,Math.round(lines[i][1]-strip.height/2)));
+  }else{
+    ctx.globalAlpha=preview ? .94:.68;
+    ctx.fillStyle=ctx.strokeStyle=color==="auto"?(bright?"#102636":"#edfff9"):color;
+    for(const [text,y,unit] of lines)lettering(ctx,Path,text,w,y,unit,font,weight);
   }
-  line("Зеркалиус",h*(preview ? .23:.077),w/158);
-  line("1001100.online",h*(preview ? .77:.923),w/182);
   ctx.restore();
 }
 function mount(host,change,outlined=false,registerHide=null){

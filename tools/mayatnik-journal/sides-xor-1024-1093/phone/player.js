@@ -249,8 +249,10 @@ function setPalette(i,scroll=true){
   if(field)paint();
 }
 
+let signsLow=false;
 function stamp(ctx,preview=false){
-  XorMark.draw(ctx,recipe.bright,settings,preview);
+  const style=signsLow&&ctx.canvas===screen?{...settings,lowered:true}:settings;
+  XorMark.draw(ctx,recipe.bright,style,preview);
 }
 function showSample(){
   const c=$("signature"), ctx=c.getContext("2d");
@@ -715,6 +717,10 @@ async function seek(at,id,info=""){
 }
 function launch(at){
   clearTimeout(timer);
+  if(signsLow&&(playing||at!==current||!field)){
+    signsLow=false;
+    if(field)showView();
+  }
   const id=++version;
   frame.value=at;
   updateTracks();
@@ -839,7 +845,28 @@ async function save(gif){
 }
 function bindStage(){
   const stage=$("stage");
-  let hideTimer;
+  let hideTimer,signPress;
+  stage.addEventListener("pointerdown",e=>{
+    signPress=null;
+    if(!field||playing||busy||settings.font===4||signsLow||!e.isPrimary||e.button!==0||e.target.closest("#transport"))return;
+    const r=screen.getBoundingClientRect();
+    const x=Math.abs((e.clientX-r.left)/r.width-.5),y=(e.clientY-r.top)/r.height;
+    const pad=Math.max(8,r.width*.06)/r.height;
+    if((x<.33&&Math.abs(y-.077)<pad)||(x<.42&&y>=.923-pad))
+      signPress={x:e.clientX,y:e.clientY};
+  },true);
+  stage.addEventListener("pointermove",e=>{
+    if(signPress&&Math.hypot(e.clientX-signPress.x,e.clientY-signPress.y)>5)signPress=null;
+  });
+  stage.addEventListener("pointercancel",()=>{signPress=null});
+  stage.addEventListener("click",e=>{
+    const start=signPress;
+    signPress=null;
+    if(!start||!e.detail||playing||busy||Math.hypot(e.clientX-start.x,e.clientY-start.y)>5)return;
+    e.stopPropagation();
+    signsLow=true;
+    showView();
+  },true);
   stage.addEventListener("pointerenter",e=>{
     if(e.pointerType==="mouse")stage.classList.add("pointed");
   });
