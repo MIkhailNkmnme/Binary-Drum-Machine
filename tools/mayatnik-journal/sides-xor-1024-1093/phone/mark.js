@@ -25,8 +25,10 @@ function draw(ctx,bright,options=defaults,preview=false,Path=root.Path2D){
   const {font,color,weight}=options;
   if(font===4)return;
   ctx.save();
-  ctx.globalAlpha=preview ? .94:.68;
+  const contrast=options.outlined&&color==="auto";
+  ctx.globalAlpha=preview||contrast ? .94:.68;
   ctx.fillStyle=ctx.strokeStyle=color==="auto"?(bright?"#102636":"#edfff9"):color;
+  if(contrast)ctx.fillStyle=ctx.strokeStyle="#fff";
   ctx.lineJoin=ctx.lineCap="round";
   function line(text,y,unit){
     ctx.save();
@@ -36,10 +38,28 @@ function draw(ctx,bright,options=defaults,preview=false,Path=root.Path2D){
       if(font===1)ctx.transform(1,0,-.23,1,0,0);
       ctx.lineWidth=weights[weight];
       ctx.translate(-((text.length-1)*10+6)/2,-5);
-      for(const c of text){ctx.stroke(new Path(paths[c]));ctx.translate(10,0)}
+      for(const c of text){
+        const path=new Path(paths[c]);
+        if(contrast){
+          ctx.save();
+          ctx.strokeStyle="#000";
+          ctx.lineWidth+=Math.max(1.45,1.4/unit);
+          ctx.stroke(path);
+          ctx.restore();
+        }
+        ctx.stroke(path);
+        ctx.translate(10,0);
+      }
     }else{
       ctx.font=[400,700,900][weight]+" "+unit*14+"px "+(font===2?"Arial, sans-serif":"Georgia, serif");
       ctx.textAlign="center";ctx.textBaseline="middle";
+      if(contrast){
+        ctx.save();
+        ctx.strokeStyle="#000";
+        ctx.lineWidth=Math.max(1.5,unit*(weight===2?2:1.5));
+        ctx.strokeText(text,0,0,w*.84);
+        ctx.restore();
+      }
       ctx.fillText(text,0,0,w*.84);
       if(weight===2){ctx.lineWidth=unit*.52;ctx.strokeText(text,0,0,w*.84)}
     }
@@ -49,9 +69,10 @@ function draw(ctx,bright,options=defaults,preview=false,Path=root.Path2D){
   line("1001100.online",h*(preview ? .77:.923),w/182);
   ctx.restore();
 }
-function mount(host,change){
+function mount(host,change,outlined=false){
   const params=new URLSearchParams(location.search);
   const initial={...defaults};
+  if(outlined)initial.outlined=true;
   for(const key of ["font","weight"]){
     const n=Number(params.get(key));
     if(params.has(key)&&Number.isInteger(n)&&(key==="font"?fonts:weights)[n])initial[key]=n;
@@ -107,7 +128,7 @@ function mount(host,change){
   }
   group("font",fonts,[0,1,2,3,4],["Ⅰ","Ⅱ","Ⅲ","Ⅳ","–"],"Шрифт");
   group("weight",["Обычная","Жирная","Сверхжирная"],[0,1,2],["1","2","3"],"Толщина");
-  group("color",["Авто","Белый","Тёмный","Золотой","Свой"],[...colors.slice(0,4),"custom"],["А","","","", "+"],"Цвет");
+  group("color",[outlined?"Чёрно-белый":"Авто","Белый","Тёмный","Золотой","Свой"],[...colors.slice(0,4),"custom"],[outlined?"Ч/Б":"А","","","", "+"],"Цвет");
   return state;
 }
 const api={draw,defaults,fonts,colors,weights,mount};

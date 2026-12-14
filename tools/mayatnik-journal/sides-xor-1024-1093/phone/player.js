@@ -98,7 +98,7 @@ function following(at){
 const targetName=n=>n?"Фаза "+n:"Поле";
 const target=choices("target",[1,0,2,3,4],0,n=>n||"◇",targetName,selectPic);
 const quality=choices("quality",[135,270,540,1080,2160],1080,String,n=>n+" × "+n*20/9,showResolution);
-const settings=XorMark.mount($("marks"),()=>{showSample();if(field)paint()});
+const settings=XorMark.mount($("marks"),()=>{showSample();if(field)paint()},true);
 let presetIndex=0;
 let rawField,chain=[],autoSave=new URLSearchParams(location.search).get("save")==="1";
 function phaseField(source,path=chain){
@@ -449,6 +449,28 @@ function bindSampling(){
   };
   $("enterPhase").onclick=()=>{if(previewPath.length)level(previewPath)};
 }
+// Guides are drawn on the screen only, after the image and its signatures.
+function drawGuides(ctx,w,h,nx,ny,snapX,snapY){
+  const d=devicePixelRatio;
+  ctx.save();
+  ctx.scale(d,d);
+  function line(vertical,pos,color,snap=false){
+    if(pos<0||pos>1)return;
+    const size=(vertical?w:h)/d;
+    const p=clamp(Math.round(pos*size)+.5,1.5,size-1.5);
+    ctx.beginPath();
+    if(vertical){ctx.moveTo(p,0);ctx.lineTo(p,h/d)}
+    else{ctx.moveTo(0,p);ctx.lineTo(w/d,p)}
+    ctx.setLineDash(snap?[9,3]:[5,4]);
+    ctx.strokeStyle="#000c";ctx.lineWidth=3;ctx.stroke();
+    ctx.strokeStyle=color;ctx.lineWidth=1;ctx.stroke();
+  }
+  line(true,.5,"#fff");
+  line(false,.5,"#fff");
+  if(nx<1)line(true,.5+(.5-cx)/nx,snapX?"#ffca52":"#76eaff",snapX);
+  if(ny<1)line(false,.5+(.5-cy)/ny,snapY?"#ffca52":"#76eaff",snapY);
+  ctx.restore();
+}
 function showView(){
   if(!field)return;
   const W=field.width,H=field.height;
@@ -490,8 +512,10 @@ function showView(){
   const x=zoom?cx-nx/2:0,y=zoom?cy-ny/2:0;
   area={x,y,nx,ny};
   const aligned=(c,n)=>!!zoom&&n<1&&[c-n/2,c,c+n/2].some(t=>Math.abs(.5-t)<1e-8);
-  map.classList.toggle("snap-x",aligned(cx,nx));
-  map.classList.toggle("snap-y",aligned(cy,ny));
+  const snapX=!drag?.free&&aligned(cx,nx),snapY=!drag?.free&&aligned(cy,ny);
+  map.classList.toggle("snap-x",snapX);
+  map.classList.toggle("snap-y",snapY);
+  if(drag)drawGuides(ctx,w,h,nx,ny,snapX,snapY);
   Object.assign(box.style,{left:x*100+"%",top:y*100+"%",width:nx*100+"%",height:ny*100+"%"});
   const label=zoom?zoom+":1":Math.round(100*h/(paper?native*20/9:H))+"%";
   $("viewLabel").textContent=label+"\n"+(1+Math.round(y*H))+"–"+Math.round((y+ny)*H);
@@ -522,6 +546,7 @@ function snapAxis(value,fraction,tolerance){
 function navigate(e){
   if(!drag||drag.id!==e.pointerId||!field)return;
   // Always measure from the original pointer anchor so the drag can exit a snap.
+  drag.free=e.altKey;
   const radius=e.altKey?0:drag.mini?3.5:7;
   cx=snapAxis(drag.cx+(e.clientX-drag.x)*drag.sx,area.nx,radius*Math.abs(drag.sx));
   cy=snapAxis(drag.cy+(e.clientY-drag.y)*drag.sy,area.ny,radius*Math.abs(drag.sy));
@@ -535,6 +560,12 @@ function bindNavigation(){
     if(+mode)view(+mode*2);
     else detail();
   };
+  function endDrag(e){
+    if(!drag||(e.pointerId!==undefined&&e.pointerId!==drag.id))return;
+    drag=null;
+    showView();
+  }
+  window.addEventListener("blur",endDrag);
   for(const el of [map,pics[0]]){
     el.onpointerdown=e=>{
       if(!field||busy||e.button!==0||!e.isPrimary||drag)return;
@@ -547,12 +578,13 @@ function bindNavigation(){
           cy=snapAxis(y,area.ny,e.altKey?0:3.5/r.height);showView();
         }
       }
-      drag={id:e.pointerId,mini,x:e.clientX,y:e.clientY,cx,cy,
+      drag={id:e.pointerId,mini,free:e.altKey,x:e.clientX,y:e.clientY,cx,cy,
         sx:(mini?1:-area.nx)/r.width,sy:(mini?1:-area.ny)/r.height};
       el.setPointerCapture(e.pointerId);
+      showView();
     };
     el.onpointermove=navigate;
-    el.onlostpointercapture=()=>{drag=null};
+    el.onpointerup=el.onpointercancel=el.onlostpointercapture=endDrag;
   }
   map.onkeydown=e=>{
     const delta={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
