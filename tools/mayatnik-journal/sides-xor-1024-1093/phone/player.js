@@ -699,7 +699,7 @@ function bindNavigation(){
     for(const node of [map,pics[0],pics[1],children[0][0]])observer.observe(node);
   }
 }
-function paint(){
+function paint(preview=false){
   phaseInfo();
   pictures.style.setProperty("--aspect",String(field.width/field.height));
   showView();
@@ -710,7 +710,7 @@ function paint(){
       if(!button.hidden)drawOverview(button.firstElementChild,[i,j+1],phaseMaps.get(button));
     });
   }
-  updateThumbnails();
+  if(!preview||bar.matches(":hover,:focus-within,.raised"))updateThumbnails();
 }
 function lock(value){
   busy=value;
@@ -731,12 +731,32 @@ function stop(){
   $("play").title="Пуск";
   $("play").ariaLabel="Пуск";
 }
+let nextPreviewAt=0;
+function displayReached(preview=false){
+  rawField=engine.render();
+  field=phaseField(rawField);
+  current=reached;
+  paint(preview);
+}
+function previewSeek(){
+  const start=performance.now();
+  if(start<nextPreviewAt||document.hidden||autoSave)return;
+  displayReached(true);
+  // Leave at least nine times the synchronous drawing cost for the next
+  // calculation batches. Share the deadline across repeated slider inputs.
+  const end=performance.now();
+  nextPreviewAt=end+Math.max(200,9*(end-start));
+}
 async function seek(at,id,info=""){
   while(valid(id)){
     reached=engine.advance(at,+from.value);
     if(reached===at)return true;
     if(busy)status(info+"Расчёт　"+reached+" / "+at);
-    else{syncReady();status("",true)}
+    else{
+      syncReady();
+      status("",true);
+      previewSeek();
+    }
     await wait();
   }
   return false;
@@ -756,10 +776,8 @@ function launch(at){
     const started=performance.now();
     try{
       if(!await seek(at,id)||!valid(id))return;
-      rawField=engine.render();field=phaseField(rawField);
-      current=at;
+      displayReached();
       syncReady(true);
-      paint();
       status("");
       $("play").disabled=$("back").disabled=$("next").disabled=false;
       $("gif").disabled=$("png").disabled=false;
@@ -783,6 +801,7 @@ function configure(at){
   setLimits();
   at=Math.min(at,orbit().last);
   engine.configure(+rows.value);
+  nextPreviewAt=0;
   selectPic(target.value);
   reached=0;
   syncReady();
