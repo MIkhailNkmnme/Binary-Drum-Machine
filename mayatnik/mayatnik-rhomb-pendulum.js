@@ -18059,6 +18059,11 @@
             throw Error("Не удалось восстановить раскладку XOR.");
           raster = {width,height,pixels:new Uint32Array(width*height)};
         },
+        readyFrames(keep=false) {
+          // Retain displayed states within the existing checkpoint budget.
+          if(keep && frame)rememberAdjacentFrame();
+          return Array.from(new Set([0,frame,...checkpoints.keys()])).sort((a,b)=>a-b);
+        },
         advance(target, pin) {
           const distance=at=>{
             if(target<start)return at>target?Infinity:target-at;

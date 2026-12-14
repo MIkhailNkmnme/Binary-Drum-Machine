@@ -156,11 +156,23 @@ const start=recipes[initial]?initial:36;
 let engine,field,current=0,busy=false,playing=false,version=0,timer,exporter;
 let palette,recipe;
 const backgrounds=new Map();
-let reached=0;
+let reached=0,readyFrames=[0];
+const ready=$("ready");
+function syncReady(keep=false){
+  readyFrames=engine.readyFrames?.(keep)??(reached?[0,reached]:[0]);
+  const i=readyFrames.indexOf(reached);
+  ready.max=readyFrames.length-1;
+  ready.disabled=readyFrames.length<2;
+  ready.value=i;
+  ready.setAttribute("aria-valuetext","Готовый кадр "+reached);
+  const out=ready.nextElementSibling;
+  out.value="В памяти　"+reached;
+  positionNumber(out,i/Math.max(1,+ready.max));
+}
 function status(text,canStop=false){
-  $("progress").hidden=!text&&!canStop;
+  $("progress").hidden=!text;
   $("notice").textContent=text;
-  $("seekActions").hidden=!canStop;
+  $("abortSeek").hidden=!canStop;
   $("seekBand").hidden=!canStop;
   frame.nextElementSibling.style.visibility=canStop?"hidden":"";
   if(canStop)showSeek();
@@ -180,6 +192,11 @@ function showSeek(){
   band.style.setProperty("--now",100*a+"%");
   fill.style.left=100*Math.min(a,b)+"%";
   fill.style.width=100*Math.abs(a-b)+"%";
+  // Put the button on a free stretch of the rail, clear of both markers.
+  const left=Math.min(a,b),right=Math.max(a,b);
+  const [x1,x2]=[[0,left],[left,right],[right,1]].sort((u,v)=>(v[1]-v[0])-(u[1]-u[0]))[0];
+  const cancel=$("abortSeek");
+  if(!cancel.matches(":active"))cancel.style.left="clamp(34px,"+50*(x1+x2)+"%,100% - 34px)";
   const actual=$("actualNumber"),target=$("goalNumber");
   actual.textContent=reached;target.textContent=goal;
   frame.setAttribute("aria-valuetext","Кадр "+reached+", цель "+goal);
@@ -191,6 +208,12 @@ function showSeek(){
   lo.style.left=x+"px";
   hi.style.left=clamp(w*Math.max(a,b),x+gap,w+6-r)+"px";
 }
+function positionNumber(out,percent){
+  out.style.justifySelf="start";
+  out.style.position="relative";
+  out.style.left=percent*100+"%";
+  out.style.transform="translateX(-"+percent*100+"%)";
+}
 function updateTracks(){
   const labels=["XOR　"+frame.value+" \\ "+rows.value,"От　"+from.value,"До　"+to.value];
   [frame,from,to].forEach((el,i)=>{
@@ -199,10 +222,7 @@ function updateTracks(){
     const percent=el.value/el.max;
     const exact=$(["at","begin","end"][i]);
     if(document.activeElement!==exact)exact.value=el.value;
-    out.style.justifySelf="start";
-    out.style.position="relative";
-    out.style.left=percent*100+"%";
-    out.style.transform="translateX(-"+percent*100+"%)";
+    positionNumber(out,percent);
   });
   const last=+from.value+(count()-1)*step;
   $("length").textContent=fmt(count())+" кадр. · "+fmt(count()/fps.value)+" с · до "+fmt(last);
@@ -710,7 +730,7 @@ async function seek(at,id,info=""){
     reached=engine.advance(at,+from.value);
     if(reached===at)return true;
     if(busy)status(info+"Расчёт　"+reached+" / "+at);
-    else status("",true);
+    else{syncReady();status("",true)}
     await wait();
   }
   return false;
@@ -732,6 +752,7 @@ function launch(at){
       if(!await seek(at,id)||!valid(id))return;
       rawField=engine.render();field=phaseField(rawField);
       current=at;
+      syncReady(true);
       paint();
       status("");
       $("play").disabled=$("back").disabled=$("next").disabled=false;
@@ -758,6 +779,7 @@ function configure(at){
   engine.configure(+rows.value);
   selectPic(target.value);
   reached=0;
+  syncReady();
   launch(at);
   if(at)status("",true);
 }
@@ -767,10 +789,6 @@ function rangeStart(at){
 }
 function play(){
   if(!field||busy)return;
-  const pulse=$("pulse");
-  pulse.textContent=playing?"Ⅱ":"▶";
-  pulse.getAnimations().forEach(a=>a.cancel());
-  pulse.animate([{opacity:.88},{opacity:.88,offset:.35},{opacity:0}],650);
   if(playing){stop();launch(reached);return}
   playing=true;
   $("stage").classList.add("running");
@@ -923,6 +941,7 @@ function bind(){
     status("");
     launch(at);
   }
+  ready.oninput=()=>interrupt(readyFrames[+ready.value]);
   $("abortSeek").onclick=()=>interrupt(reached);
   $("zero").onclick=()=>interrupt(0);
   $("back").onclick=()=>{stop();launch(Math.max(0,current-step))};
@@ -969,7 +988,7 @@ function bind(){
       if(!e.repeat)play();
       return;
     }
-    if(e.target===from||e.target===to)return;
+    if(e.target===from||e.target===to||e.target===ready)return;
     const action={ArrowLeft:"back",ArrowDown:"back",ArrowRight:"next",ArrowUp:"next"}[e.key];
     if(!action)return;
     e.preventDefault();
@@ -1050,7 +1069,7 @@ function hidePalette(){
   peek=null;popup.hidden=true;
 }
 function showPalette(b){
-  if(!b||!field||busy)return;
+  if(!b||!field||busy||b.classList.contains("clipped"))return;
   const i=+b.dataset.index;
   peek=cards[i];
   popup.lastElementChild.textContent=num(i)+" · "+peek.recipe.name;
@@ -1062,13 +1081,30 @@ function showPalette(b){
   popup.style.top=Math.max(4,top>0?top:Math.min(r.bottom+9,innerHeight-popup.offsetHeight-4))+"px";
 }
 const prev=$("scrollBack"),next=$("scrollNext");
+// The field covers the strip at rest. Detect the strip even beneath the canvas.
+const wide=matchMedia("(min-width:1111px) and (min-height:501px)");
+$("studio").addEventListener("pointermove",e=>{
+  if(!wide.matches||e.pointerType!=="mouse"||e.buttons)return;
+  const r=bar.getBoundingClientRect();
+  bar.classList.toggle("raised",e.clientY>=r.top&&e.clientY<=r.bottom&&e.clientX>=r.left&&e.clientX<=r.right);
+});
+$("studio").addEventListener("pointerleave",()=>bar.classList.remove("raised"));
+const cardPitch=()=>cards[1].button.offsetLeft-cards[0].button.offsetLeft;
+let alignTimer;
 function updateEnds(){
+  const offset=preset.scrollLeft,width=preset.clientWidth;
+  const pitch=cardPitch(),first=cards[0].button.offsetLeft,cardWidth=cards[0].button.offsetWidth;
+  for(let i=0;i<cards.length;i++){
+    const x=first+i*pitch-offset;
+    cards[i].button.classList.toggle("clipped",x<-.5||x+cardWidth>width+.5);
+  }
   prev.disabled=preset.scrollLeft<=1;
   next.disabled=preset.scrollLeft+preset.clientWidth>=preset.scrollWidth-1;
 }
 for(const [b,direction] of [[prev,-1],[next,1]])b.onclick=()=>{
   hidePalette();
-  preset.scrollBy({left:direction*Math.max(65,preset.clientWidth*.8),behavior:"smooth"});
+  const pitch=cardPitch(),page=Math.max(1,Math.floor(preset.clientWidth/pitch));
+  preset.scrollTo({left:(Math.round(preset.scrollLeft/pitch)+direction*page)*pitch,behavior:"smooth"});
 };
 bar.addEventListener("wheel",e=>{
   if(e.ctrlKey||busy||preset.scrollWidth<=preset.clientWidth)return;
@@ -1085,7 +1121,12 @@ preset.addEventListener("focusin",e=>{if(e.target.matches(":focus-visible"))show
 preset.addEventListener("focusout",hidePalette);
 preset.onscroll=()=>{
   updateEnds();
-  if(peek&&!peek.button.matches(":hover,:focus-visible"))hidePalette();
+  clearTimeout(alignTimer);
+  alignTimer=setTimeout(()=>{
+    const pitch=cardPitch();
+    if(pitch)preset.scrollLeft=Math.round(preset.scrollLeft/pitch)*pitch;
+  },130);
+  if(peek&&(peek.button.classList.contains("clipped")||!peek.button.matches(":hover,:focus-visible")))hidePalette();
 };
 window.addEventListener("resize",()=>{hidePalette();updateEnds()});
 window.addEventListener("scroll",hidePalette);
@@ -1112,6 +1153,6 @@ host.onload=async()=>{
     mountPaint();bind();lock(false);configure(+frame.value);
   }catch(e){message(e)}
 };
-host.src="../../../../mayatnik/romb-2.html?wallpaper=1093&v=568";
+host.src="../../../../mayatnik/romb-2.html?wallpaper=1093&v=569";
 document.body.append(host);
 })();

@@ -10,8 +10,11 @@ a:hover{color:white}
 #paletteBar>button{position:relative;border:0;background:#152631;color:white;cursor:pointer;width:44px;height:44px;padding:0;font:24px/1 system-ui;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 #paletteBar>button::before{content:"";position:absolute;inset:7px;transform:rotate(45deg);border:1px solid}
 #paletteBar>button:is(:hover,:focus-visible){background:#274456;color:var(--ice)}
-#paletteBar>button:disabled{opacity:.3;cursor:default}
+#paletteBar>button:disabled{background:#0c171e;color:#ffffff50;cursor:default}
+#paletteBar>button svg{display:block;width:44px;height:44px;stroke:white;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
 #preset{position:relative;display:flex;gap:7px;align-items:center;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;padding:5px;scroll-padding:5px}
+#paletteBar{width:100%;max-width:max(166px,calc(round(down,100% - 101px,65px) + 101px));justify-self:center}
+#preset button.clipped canvas{opacity:0}
 #preset::-webkit-scrollbar{display:none}
 #preset button{flex:0 0 58px;min-width:0;height:30px;border:none;background:none;cursor:pointer;padding:0;outline:none}
 #preset canvas{display:block;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:5px;outline-offset:2px}
@@ -69,8 +72,10 @@ a:hover{color:white}
 .phase-focus [data-pic][aria-pressed=false] span{color:#afbbc2}
 [data-pic]:hover,[data-pic]:focus-visible{outline:2px solid var(--gold)}
 #progress{z-index:2;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#081821ee;padding:10px 16px;color:var(--ice);max-width:90%;width:max-content;text-align:center;font:13px/1.5 monospace;pointer-events:none}
-#progress:has(#seekActions:not([hidden])){top:calc(50% - 72px);background:none;padding:0}
-#seekActions{pointer-events:auto}
+#readyTrack{color:#8ff9f9;--ice:#8ff9f9;--line:#8ff9f9;min-width:0}
+#ready{min-width:0}
+#readyTrack output{line-height:1.2}
+#ready:disabled{opacity:.45;cursor:default}
 #timeline{position:relative}
 #seekBand{pointer-events:none;position:absolute;inset:0 8.5px;text-shadow:0 1px 2px black}
 #seekBand i{position:absolute;top:10px;height:5px;min-width:2px;background:#30d4d6;box-shadow:0 0 0 1px #0008}
@@ -78,8 +83,6 @@ a:hover{color:white}
 #seekBand span{position:absolute;bottom:0;transform:translateX(-50%);font-weight:bold}
 #actualNumber{color:#69ffff}
 #goalNumber{color:white}
-#seekActions button{border:0;background:#365462;color:white;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);padding:7px 12px;cursor:pointer;font:600 12px system-ui;white-space:nowrap}
-#seekActions button:is(:hover,:focus-visible){color:black;background:var(--ice)}
 #zero{position:relative;padding:0;width:32px;height:32px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);color:var(--ice)}
 #zero:before{content:"";position:absolute;inset:5px;transform:rotate(45deg);border:1px solid}
 [hidden]{display:none!important}
@@ -128,20 +131,21 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:.06em}
 #transport{position:absolute;left:0;top:50%;transform:translateY(-50%);width:100%;padding:4px 12px;grid-template-columns:minmax(0,1fr);gap:2px;user-select:none;align-items:center;border:0;border-block:1px solid #fffc;box-shadow:0 0 0 1px #0009;color:#fff;text-shadow:0 1px 2px black;--line:#fffd;--ice:white;transition:opacity .16s}
 #transport::before{content:"";position:absolute;inset:0;pointer-events:none;background:#000a;mask-image:linear-gradient(black,black),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 44'%3E%3Cpath d='M22 0L44 22 22 44 0 22Z M70 0L92 22 70 44 48 22Z M118 0L140 22 118 44 96 22Z'/%3E%3C/svg%3E");mask-repeat:no-repeat;mask-size:100% 100%,140px 44px;mask-position:center,center 4px;mask-composite:exclude}
 #transport .transport{gap:4px;position:relative;justify-self:center}
-#stage.running:not(.pointed,.touch) #transport:not(:active,:has(:focus-visible)){opacity:0;pointer-events:none}
+#stage.running:not(.pointed,.touch) #transport:not(:active,:has(:focus-visible,#abortSeek:not([hidden]))){opacity:0;pointer-events:none}
 #timeline,#frame{min-width:0}
 #transport button:before{box-shadow:0 0 0 1px #000b,inset 0 0 0 1px #000b}
 #transport button{background:transparent;color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000,1px 0 1px #000,-1px 0 1px #000;cursor:pointer;border:none;font-weight:600;touch-action:manipulation}
 #transport button:is(:hover,:focus-visible){background:#fffd;color:black;text-shadow:none}
 #transport button:active{background:#000;color:var(--gold)}
 #transport input{height:25px}
+#transport #abortSeek{position:absolute;top:-2px;transform:translateX(-50%);height:29px;width:68px;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);background:linear-gradient(#476171,#112433 55%,#365462);font:600 12px system-ui;white-space:nowrap}
+#transport #abortSeek:is(:hover,:focus-visible){color:#07131f;background:#8ff9f9}
 #transport output{white-space:nowrap}
 #stage .edge{position:absolute;top:0;bottom:0;width:16%;padding:0;border:0;background:transparent;cursor:pointer;touch-action:manipulation}
 #stage .edge:active{background:#0007}
 #stage .edge:focus-visible{outline:1px dashed white;outline-offset:-4px}
 #leftStep{left:0;border-radius:5px 0 0 5px}
 #rightStep{right:0;border-radius:0 5px 5px 0}
-#pulse{z-index:1;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:clamp(50px,18cqw,100px);aspect-ratio:1;pointer-events:none;opacity:0;background:#0009;color:white;border:1px solid #fffc;border-radius:50%;font:600 clamp(24px,8cqw,48px)/1 system-ui}
 @container (max-width:315px){
  #transport{padding-inline:6px;gap:0}
  #transport .track{font-size:10px}
@@ -175,7 +179,11 @@ input::-moz-range-thumb{width:14px;height:14px;transform:rotate(45deg);border-ra
 #error:empty{display:none}
 html{scrollbar-gutter:stable}
 @media(min-width:1111px) and (min-height:501px){
-  .dock{overscroll-behavior-y:contain}
+  #studio{--available:calc(100svh - 12px);position:relative;grid-template-rows:var(--available)}
+  #pictures{--h:min(var(--available),calc(var(--space) / (var(--aspect,.722) + .3)));z-index:1}
+  .dock{overscroll-behavior-y:contain;align-self:start;max-height:calc(var(--available) - 50px)}
+  #paletteBar{position:absolute;bottom:4px;z-index:0;width:calc(100% - 24px);max-width:calc(round(down,100% - 125px,65px) + 101px)}
+  #paletteBar:is(:hover,:has(:focus-visible),.raised){z-index:5;background:#07131ff2;box-shadow:0 0 0 4px #07131ff2}
 }
 #guideToggle{color:var(--ice)}
 article{max-width:960px;margin:18px auto 72px;padding:0 24px;color:#c8d6da}
@@ -203,7 +211,7 @@ footer{border-top:1px solid var(--line);margin-top:42px;padding:24px 0}
  #pictures.terminal{grid-template-rows:var(--h)}
  #pictures.terminal .family{display:none}
  .family [data-pic] span{top:calc(100% + 2px);bottom:auto}
- article section{display:block}svg{max-width:230px;margin:auto;display:block}
+ article section{display:block}article svg{max-width:230px;margin:auto;display:block}
  [data-pic] span{font-size:clamp(7px,2vw,10px);padding:0 2px}
  .navigator{grid-template-columns:40% 1fr;gap:6px}
  #viewLabel{font-size:10px}

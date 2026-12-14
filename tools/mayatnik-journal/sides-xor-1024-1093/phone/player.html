@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Зеркалиус · Обои XOR · Поле и четыре фазы</title>
 <link rel="stylesheet" href="../../../../_js/zerkalius-watermark.css?v=010">
-<link rel="stylesheet" href="player.css?v=18">
+<link rel="stylesheet" href="player.css?v=20">
 <script defer src="../../../../_js/zerkalius-watermark.js?v=012"></script>
 <script defer src="../../../../mayatnik/mayatnik-gif.js"></script>
 <script defer src="colors.js"></script>
 <script defer src="mark.js?v=4"></script>
 <script defer src="period.js"></script>
-<script defer src="player.js?v=19"></script>
+<script defer src="player.js?v=20"></script>
 </head>
 <body>
 <main>
@@ -67,14 +67,17 @@
 <button data-pic="0" aria-pressed="true" title="Выбрать поле. Двойное нажатие — пуск или пауза"><canvas></canvas></button>
 <button class="edge" id="leftStep" aria-label="Шаг назад" disabled></button>
 <button class="edge" id="rightStep" aria-label="Шаг вперёд" disabled></button>
-<div id="pulse" aria-hidden="true"></div>
 <fieldset id="transport" aria-label="Воспроизведение" disabled>
 <div class="transport">
 <button id="back" aria-keyshortcuts="ArrowLeft ArrowDown" title="Назад">−2</button>
 <button id="play" aria-keyshortcuts="Space" title="Пуск" aria-pressed="false">▶</button>
 <button id="next" aria-keyshortcuts="ArrowRight ArrowUp" title="Вперёд">+2</button></div>
-<div class="track" id="timeline"><input type="range" id="frame" min="0" max="2098688" step="1" value="1489" aria-label="Кадр"><output for="frame"></output>
-<div id="seekBand" aria-hidden="true" hidden><i></i><span id="actualNumber"></span><span id="goalNumber"></span></div></div>
+<div class="track" id="readyTrack">
+<input type="range" id="ready" min="0" max="0" value="0" step="1" disabled aria-label="Готовые кадры" title="Перейти к сохранённому в памяти кадру"><output for="ready">В памяти　0</output>
+</div>
+<div class="track" id="timeline"><input type="range" id="frame" min="0" max="2098688" step="1" value="1489" aria-label="Кадр всего цикла" title="Выбрать кадр во всём диапазоне"><output for="frame"></output>
+<div id="seekBand" aria-hidden="true" hidden><i></i><span id="actualNumber"></span><span id="goalNumber"></span></div>
+<button id="abortSeek" hidden title="Остановиться на рассчитанном кадре">Отмена</button></div>
 </fieldset>
 </div>
 <div class="family"><button data-pic="1" title="Открыть фазу 1"><canvas></canvas><span>1</span></button></div>
@@ -82,7 +85,7 @@
 <div class="family"><button data-pic="3" title="Открыть фазу 3"><canvas></canvas><span>3</span></button></div>
 <div class="family"><button data-pic="4" title="Открыть фазу 4"><canvas></canvas><span>4</span></button></div>
 <div id="progress"><div id="notice" role="status">Подключение поля…</div>
-<div id="seekActions" hidden><button id="abortSeek" title="Остановиться на рассчитанном кадре">Отмена</button></div></div>
+</div>
 </div>
 <div class="dock right">
 <fieldset disabled>
@@ -110,9 +113,9 @@
 <a id="download" hidden>Скачать</a>
 </div>
 <aside id="paletteBar" aria-label="100 палитр текущего кадра">
-<button id="scrollBack" title="Прокрутить палитры влево" aria-controls="preset">‹</button>
+<button id="scrollBack" title="Прокрутить палитры влево" aria-label="Прокрутить палитры влево" aria-controls="preset"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M22 14l-8 8 8 8 M30 14l-8 8 8 8"/></svg></button>
 <div id="preset"></div>
-<button id="scrollNext" title="Прокрутить палитры вправо" aria-controls="preset">›</button>
+<button id="scrollNext" title="Прокрутить палитры вправо" aria-label="Прокрутить палитры вправо" aria-controls="preset"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M14 14l8 8-8 8 M22 14l8 8-8 8"/></svg></button>
 </aside>
 </section>
 <figure id="palettePopup" hidden aria-hidden="true"><canvas width="135" height="300"></canvas><figcaption></figcaption></figure>
@@ -120,7 +123,7 @@
 <a href="#studio">↑ К полю</a>
 <h2>Из чего складывается кадр</h2>
 <p>Клавиши ← и ↓ делают шаг назад, → и ↑ — вперёд. Пробел переключает пуск и паузу. В полях ввода и на ползунках GIF стрелки меняют значение. Нажмите P в любой раскладке для ввода кода скрытия подписей. На паузе нажмите на одну из надписей основного поля, чтобы собрать обе внизу по центру. Следующий шаг или пуск вернёт их на место. Положение в PNG при этом не меняется.</p>
-<p>Дважды нажмите в центре поля, чтобы запустить или приостановить показ. Одно нажатие у левого края делает шаг назад, у правого — вперёд. Шаг в кадрах задаётся слева. «Отмена» оставляет последний рассчитанный кадр. При расчёте бирюзовый маркер показывает достигнутый кадр, белый ромб — цель. Заливка между ними отмечает оставшийся отрезок. Ромб 0 рядом с номером кадра возвращает пустое поле и выключает повтор отрезка. Нажмите ▶ для запуска. Пульт закреплён посередине поля. Сверху расположены кнопки шага и воспроизведения, под ними — ползунок кадра. На паузе он виден постоянно. Во время показа наведите мышь на поле или коснитесь его, чтобы увидеть кнопки и ползунок.</p>
+<p>Дважды нажмите в центре поля, чтобы запустить или приостановить показ. Одно нажатие у левого края делает шаг назад, у правого — вперёд. Шаг в кадрах задаётся слева. Верхняя шкала переключает готовые кадры в памяти. Их номера идут по порядку, промежутки между номерами могут быть разными. Нижняя шкала охватывает все кадры от нуля до конца цикла. Кнопка «Отмена» на этой шкале останавливает расчёт на достигнутом кадре. При расчёте бирюзовый маркер показывает достигнутый кадр, белый ромб — цель. Заливка между ними отмечает оставшийся отрезок. Ромб 0 рядом с номером кадра возвращает пустое поле и выключает повтор отрезка. Нажмите ▶ для запуска. Пульт закреплён посередине поля. Сверху расположены кнопки шага и воспроизведения, под ними — обе шкалы. На паузе пульт виден постоянно. Во время показа наведите мышь на поле или коснитесь его, чтобы увидеть кнопки и шкалы.</p>
 <p>Поле и открытые фазы начинаются в режиме 1:1. Каждой клетке соответствует один пиксель экрана. Если рисунок меньше окна, он остаётся в центре. Если больше, видна часть рисунка. Выберите место на миниатюре слева, передвигайте рамку или тяните само поле. Когда поле не помещается целиком, на четырёх фазах и их подфазах рамка показывает видимый участок. Перетащите её на любой из этих картинок или выберите картинку клавишей Tab и нажимайте стрелки с зажатой клавишей Shift. Обычное нажатие по-прежнему выбирает или открывает фазу. Кнопки − и + переключают обзор и целые увеличения 1:1, 2:1, 4:1 и 8:1. Подпись возле миниатюры показывает видимые строки сборки, начиная с первой.</p>
 <p>Кнопка ↕ показывает обзор, а 9:20 — обзор с полями обоев. Для обзора и миниатюр плеер выбирает строки и столбцы с шагом 2, 4, 8 и далее до тех пор, пока рисунок не поместится целиком. Например, из 2835 строк в окне высотой 880 пикселей видны 709 строк первой выборки с шагом 4. Они занимают 709 пикселей. Ряды ромбов задают путь к нужной фазе. «Войти в фазу» открывает её в центре для просмотра и сохранения. «Средний цвет» позволяет усреднять блоки клеток вместо выбора одной клетки каждого блока. Кнопка 1:1 возвращает исходные клетки текущего уровня.</p>
 <p>Пока вы держите и перемещаете поле или рамку на миниатюре, в центре видны пунктирные оси. Белые линии отмечают середины окна, голубые — оси поля. При отпускании линии в основном окне исчезают. Когда край или середина рамки прилипает к центральной оси, она становится золотой. Удерживайте Alt при перемещении для свободной установки. Во время воспроизведения область остаётся на месте. Рамка и оси служат только для просмотра. PNG и GIF сохраняют выбранное поле или фазу целиком в формате 9:20.</p>
