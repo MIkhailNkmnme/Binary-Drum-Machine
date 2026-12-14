@@ -830,9 +830,9 @@ function drawCellDigits(rgba,w,h,left,top,raw=rawField){
   }
 }
 // Project the two source diamonds through the same phase and zoom as the cells.
-function drawZero(ctx,left,top,step,path,at=current){
+function drawZero(ctx,left,top,step,path,at=current,base=chain){
   if(at!==0)return;
-  const {dx,dy,step:stride}=phaseGrid(rawField,[...chain,...path]);
+  const {dx,dy,step:stride}=phaseGrid(rawField,[...base,...path]);
   const scale=1/(step*stride),mid=(rawField.width-1)/2;
   const x=left+.5/step+(mid-dx)*scale,r=rawField.width*scale/2;
   const line=(ctx.canvas===screen||ctx.canvas===reel.scratch)?Math.max(1,devicePixelRatio):1;
@@ -1336,15 +1336,15 @@ async function save(gif){
 // Only the center uses the live engine buffers. Neighbors are display copies.
 const filmFrames=$("filmFrames"),filmToggle=$("filmToggle"),pitchButton=$("filmPitch");
 const filmTrack=$("filmTrack"),pitchFractions=[1,.5,.25];
-const reel={images:new Map(),scratch:document.createElement("canvas"),signs:document.createElement("canvas")};
+const reel={tiles:new Map(),images:new Map(),scratch:document.createElement("canvas"),signs:document.createElement("canvas")};
 function filmPitch(){
   pictures.style.setProperty("--pitch",pitchFractions[filmDensity]);
   pitchButton.textContent=["1","½","¼"][filmDensity];
   pitchButton.ariaLabel="Сдвиг кадров — "+pitchButton.textContent+" ширины. Изменить сдвиг";
 }
 function clearFilm(){
-  reel.job=null;
-  reel.images.clear();
+  reel.job=null;reel.layout=null;reel.view=null;
+  reel.tiles.clear();reel.images.clear();
   filmFrames.replaceChildren();
   filmTrack.replaceChildren();
 }
@@ -1357,7 +1357,7 @@ function toggleFilm(){
     if(film.previous.chain.length){cx=cy=.5;setMode("1")}
     field=rawField;
   }else{
-    clearFilm();
+    filmFrames.replaceChildren();
     const prev=film.previous;
     film=null;
     if(prev){
@@ -1400,6 +1400,7 @@ function bindFilm(){
       const card=e.target.closest("[data-frame]");
       if(busy||!field||!card)return;
       if(film)film.shift=film.vertical=0;
+      reel.layout=null;
       stop();launch(+card.dataset.frame);
     };
     const other=row===filmTrack?filmFrames:filmTrack;
@@ -1519,13 +1520,63 @@ function filmImage(canvas,diamond,full=true){
   }
   return image;
 }
+// Partition the complete raster into contiguous blocks. Even at odd sizes,
+// each cell contributes once, including the last row and column.
+function paintFilmTile(tile,raw,n){
+  const {width:W,height:H,pixels}=raw;
+  const thumb=tile.firstElementChild;
+  const w=thumb.width=128,h=thumb.height=Math.round(H*w/W);
+  const ctx=thumb.getContext("2d",{alpha:false}),image=ctx.createImageData(w,h);
+  const out=new Uint32Array(image.data.buffer),bg=background(w,false,h);
+  const edges=Array.from({length:w+1},(_,x)=>Math.round(x*W/w));
+  for(let y=0;y<h;y++){
+    const start=Math.round(y*H/h),end=Math.round((y+1)*H/h);
+    for(let x=0;x<w;x++){
+      const left=edges[x],right=edges[x+1],k=y*w+x;
+      const count=(right-left)*(end-start);
+      let red=0,green=0,blue=0;
+      for(let row=start;row<end;row++){
+        const limit=row*W+right;
+        for(let i=row*W+left;i<limit;i++){
+          const cell=pixels[i],c=cell>>>24?(palette.get(cell)??cell):bg[k];
+          red+=c&255;green+=c>>>8&255;blue+=c>>>16&255;
+        }
+      }
+      out[k]=0xff000000|Math.round(red/count)|Math.round(green/count)<<8|Math.round(blue/count)<<16;
+    }
+  }
+  ctx.putImageData(image,0,0);
+  drawZero(ctx,0,0,W/w,[],n,[]);
+  XorMark.draw(ctx,recipe.bright,{...settings,position:signPosition,shade:true,phase:true});
+  tile.removeAttribute("aria-busy");
+}
+function filmTile(n){
+  let tile=reel.tiles.get(n);
+  if(!tile){
+    tile=document.createElement("button");
+    const label=document.createElement("span");
+    label.textContent=String(n);
+    tile.dataset.frame=n;
+    tile.ariaLabel="Кадр "+fmt(n);
+    tile.setAttribute("aria-busy","true");
+    tile.append(document.createElement("canvas"),label);
+    reel.tiles.set(n,tile);
+  }
+  return tile;
+}
 function showFilm(sample,zoom){
   const {width:w,height:h}=screen;
-  const key=[!!film,chain.join(""),rows.value,w,h,mode,cx,cy,previewPath.join(""),sample,presetIndex,paintRevision,
-    signPosition,settings.font,settings.color,settings.weight].join(":");
-  if(reel.key!==key){
-    clearFilm();reel.key=key;
-    reel.scratch.width=w;reel.scratch.height=h;
+  // Only the large copies depend on the viewport. Moving the camera must
+  // neither replace the contact strip nor cancel a pending thumbnail.
+  const colors=[rows.value,presetIndex,paintRevision,signPosition,settings.font,settings.color,settings.weight].join(":");
+  if(reel.colors!==colors){
+    clearFilm();reel.colors=colors;
+  }
+  const view=film?[w,h,mode,cx,cy,previewPath.join(""),sample].join(":"):"";
+  if(reel.view!==view){
+    reel.view=view;
+    reel.images.clear();
+    reel.scratch.width=film?w:1;reel.scratch.height=film?h:1;
     delete reel.signs.dataset.shape;
   }
   const {width,height}=$("stage").getBoundingClientRect();
@@ -1538,28 +1589,25 @@ function showFilm(sample,zoom){
     film.left=Math.min(radius,Math.floor(current/step));
     film.right=Math.min(radius,Math.floor((orbit().last-current)/step));
   }
-  const stamp=[version,current,step,visible,radius,filmTrack.clientWidth,filmDensity].join(":");
+  const layout=[current,step,radius,filmTrack.clientWidth].join(":");
+  const stamp=[version,layout,view,visible,filmDensity].join("|");
   if(reel.job?.stamp===stamp)return;
   if(film)positionFilm();
   const job=reel.job={stamp,id:version};
   const images=reel.images,missing=[],cards=[],tiles=[];
-  for(const n of images.keys()){
-    if(Math.abs(n-current)>radius*step||(current-n)%step)images.delete(n);
+  for(const n of reel.tiles.keys()){
+    if(Math.abs(n-current)>radius*step||(current-n)%step){
+      reel.tiles.delete(n);images.delete(n);
+    }
   }
-  images.set(current,filmImage(screen,pics[0].classList.contains("phaseDiamond"),!!film));
   const focus=filmTrack.contains(document.activeElement)||filmFrames.contains(document.activeElement);
-  let selected;
+  const selected=filmTile(current);
+  if(selected.hasAttribute("aria-busy"))paintFilmTile(selected,rawField,current);
+  if(film)images.set(current,filmImage(screen,pics[0].classList.contains("phaseDiamond")));
   for(let i=-radius;i<=radius;i++){
     const n=current+i*step;
     if(n<0||n>orbit().last)continue;
-    const tile=document.createElement("button"),thumb=document.createElement("canvas");
-    const label=document.createElement("span");
-    label.textContent=String(n);
-    tile.dataset.frame=n;
-    tile.ariaLabel="Кадр "+fmt(n);
-    if(!i){selected=tile;tile.setAttribute("aria-current","true")}
-    thumb.width=128;thumb.height=Math.round(128*h/w);
-    tile.append(thumb,label);
+    const tile=filmTile(n);
     tiles.push(tile);
     let card=null;
     const full=!!film&&Math.abs(i)<=visible+1;
@@ -1571,37 +1619,37 @@ function showFilm(sample,zoom){
       if(!full)card.tabIndex=-1;
       card.ariaLabel=tile.ariaLabel;
       cards.push(card);
+      if(images.has(n))card.append(images.get(n));
     }
-    const item={n,card,tile,thumb,full},image=images.get(n);
-    if(image)placeFilmImage(item,image);
-    if(!image||full&&image.dataset.full!=="1"){
-      if(!image)tile.setAttribute("aria-busy","true");
-      missing.push(item);
-    }
+    const needsCard=card&&(!images.has(n)||full&&images.get(n).dataset.full!=="1");
+    if(needsCard||tile.hasAttribute("aria-busy"))missing.push({n,card,tile,full});
   }
-  filmFrames.replaceChildren(...cards);
-  filmTrack.replaceChildren(...tiles);
+  if(film)filmFrames.replaceChildren(...cards);
+  if(reel.layout!==layout){
+    reel.layout=layout;
+    for(const tile of tiles){
+      tile.classList.remove("linked");
+      if(tile===selected)tile.setAttribute("aria-current","true");
+      else tile.removeAttribute("aria-current");
+    }
+    filmTrack.replaceChildren(...tiles);
+    const tilePitch=selected.getBoundingClientRect().width+5;
+    filmTrack.scrollLeft=selected.offsetLeft-(filmTrack.clientWidth-selected.offsetWidth)/2-(film?film.shift*tilePitch:0);
+    if(focus)selected.focus({preventScroll:true});
+  }
   if(film)film.tilePitch=selected.getBoundingClientRect().width+5;
-  filmTrack.scrollLeft=selected.offsetLeft-(filmTrack.clientWidth-selected.offsetWidth)/2-(film?film.shift*film.tilePitch:0);
-  if(focus)selected.focus({preventScroll:true});
   $("filmLeft").disabled=current===0;
   if(missing.length){
     // Fill visible neighbors first. Ascending passes avoid repeated rewinds
     // before the start of the periodic part of the sequence.
+    const reversible=missing[0].n>=orbit().start;
     missing.sort((a,b)=>Number(b.full)-Number(a.full)||
-      (current>=orbit().start?Math.abs(a.n-current)-Math.abs(b.n-current):0)||
+      (reversible?Math.abs(a.n-current)-Math.abs(b.n-current):0)||
       (playing?Number(a.n<current)-Number(b.n<current):0)||a.n-b.n);
     setTimeout(()=>fillFilm(job,missing,sample,zoom).catch(e=>{
       if(reel.job===job&&valid(job.id))status(e.message);
     }),playing?0:50);
   }
-}
-function placeFilmImage({card,tile,thumb},image){
-  if(card)card.replaceChildren(image);
-  const ctx=thumb.getContext("2d");
-  ctx.clearRect(0,0,thumb.width,thumb.height);
-  ctx.drawImage(image,0,0,thumb.width,thumb.height);
-  tile.removeAttribute("aria-busy");
 }
 async function fillFilm(job,missing,sample,zoom){
   const active=()=>reel.job===job&&valid(job.id)&&!busy;
@@ -1618,11 +1666,14 @@ async function fillFilm(job,missing,sample,zoom){
     while(active()&&engine.advance(n,current)!==n)await wait();
     if(!active())return;
     const raw=engine.render();
-    const grid=drawGrid(canvas,phaseField(raw,[...chain,...previewPath]),sample,previewPath,null,!!zoom,n,raw);
-    const diamond=setDiamond(null,0,w,h,grid.width,grid.height,grid.left,grid.top,zoom||1,n);
-    const image=filmImage(canvas,diamond,full);
-    reel.images.set(n,image);
-    placeFilmImage(item,image);
+    if(item.tile.hasAttribute("aria-busy"))paintFilmTile(item.tile,raw,n);
+    if(item.card){
+      const grid=drawGrid(canvas,phaseField(raw,previewPath),sample,previewPath,null,!!zoom,n,raw);
+      const diamond=setDiamond(null,0,w,h,grid.width,grid.height,grid.left,grid.top,zoom||1,n);
+      const image=filmImage(canvas,diamond,full);
+      reel.images.set(n,image);
+      item.card.replaceChildren(image);
+    }
     await wait();
   }
   while(active()&&engine.advance(current,current)!==current)await wait();
