@@ -17681,6 +17681,15 @@
       openWatermarkDialog();
     });
     const zenButton = byId("romb-zen");
+    const zenReturn = draftTwo ? document.createElement("button") : null;
+    if (zenReturn) {
+      // Use the signature area as the touch exit, including when the watermark is hidden.
+      zenReturn.type = "button";
+      zenReturn.className = "romb-zen-return";
+      zenReturn.setAttribute("aria-label", "Выйти из Дзена");
+      zenReturn.hidden = true;
+      board.append(zenReturn);
+    }
     const zenActions = ["Открыть Дзен с кнопками", "Скрыть панели", "Вернуть обычный вид"];
     const grid = document.createElement("div");
     grid.className = "romb-zen-grid";
@@ -17755,6 +17764,10 @@
       zenButton.title = zenActions[next];
       keepRailPosition();
       grid.hidden = next !== 1;
+      if (zenReturn) zenReturn.hidden = next !== 2;
+      const sideFieldFocus = sideEditorPanel?.hidden === false && sideEditorPanel.querySelector(".romb-free-phase-scroll");
+      const fieldFocus = sideFieldFocus || canvas;
+      const activeFocus = focused === zenButton && !(zenReturn && next === 2) ? zenButton : fieldFocus;
       if (active && !wasActive) {
         if (phaseOffset !== null) comparison.scrollTop = phaseOffset;
         previousView = {x: view.x, y: view.y, scale: view.scale};
@@ -17762,7 +17775,7 @@
         placements.forEach(({element, holder}) => holder.append(element));
         layout ??= window.MayatnikRhombZenLayout?.mount(grid, mainTab ? null : timeline);
         fit();
-        (focused === zenButton ? zenButton : canvas).focus({preventScroll: true});
+        activeFocus.focus({preventScroll: true});
         if (!mobileDraft?.matches) board.requestFullscreen?.()?.catch(() => {});
       } else if (!active) {
         nativeZen = false;
@@ -17774,7 +17787,7 @@
         target.focus({preventScroll: true});
       } else {
         // Focus must not remain inside the controls when they become hidden.
-        (focused === zenButton ? zenButton : canvas).focus({preventScroll: true});
+        activeFocus.focus({preventScroll: true});
       }
       redraw();
     }
@@ -17782,6 +17795,7 @@
     leaveZen = () => setZen(0);
     const cycleZen = () => setZen((mode + 1) % 3);
     zenButton.addEventListener("click", cycleZen);
+    zenReturn?.addEventListener("click", leaveZen);
     // Cancel native middle-button autoscroll on press; switch once on release.
     root.addEventListener("mousedown", event => {
       if (event.button === 1) event.preventDefault();
