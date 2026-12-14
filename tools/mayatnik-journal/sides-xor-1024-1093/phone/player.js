@@ -56,7 +56,20 @@ function addCorners(parent,path){
     addCorners(button,next);
   }
 }
-pics.slice(1).forEach((p,i)=>addCorners(p,[i+1]));
+const phaseLinks=pics.slice(1).map((pic,i)=>{
+  const n=i+1;
+  addCorners(pic,[n]);
+  const tile=document.createElement("div"),go=document.createElement("button");
+  tile.className="phaseTile";
+  go.className="phaseGo gz-hx";
+  go.textContent="Перейти в фазу";
+  go.setAttribute("aria-label","Перейти в фазу "+n);
+  go.onclick=()=>level(n);
+  go.disabled=true;
+  pic.replaceWith(tile);
+  tile.append(pic,go);
+  return go;
+});
 function availableDepth(){
   return Math.min(3,Math.floor(Math.log2(Math.min(field.width,field.height))));
 }
@@ -183,7 +196,7 @@ function phaseInfo(){
       "Фазы на последнем уровне — "+4**shown+". Показать "+4**(shown%available+1);
     levelButton.setAttribute("aria-label",levelButton.title);
   }
-  for(let i=1;i<=4;i++)pics[i].disabled=!canSplit();
+  for(let i=1;i<=4;i++)pics[i].disabled=phaseLinks[i-1].disabled=busy||!canSplit();
 }
 const num=i=>String(i+1).padStart(3,"0");
 const galleryFrame=i=>i===26?1093:1+2*Math.round(i*2047/99);
@@ -271,7 +284,7 @@ function selectPic(i){
   pictures.classList.toggle("phase-focus",i!==0||chain.length>0);
   for(let n=1;n<pics.length;n++){
     const action=(i===n?"Открыть подфазы фазы ":"Выбрать фазу ")+n;
-    pics[n].title=action;
+    pics[n].removeAttribute("title");
     pics[n].setAttribute("aria-label",action);
   }
   $("chosen").textContent=chain.length?"Фаза "+[...chain,...(i?[i]:[])].join(" → "):targetName(i);
@@ -488,36 +501,27 @@ function fitDepth(width,height,w,h){
 }
 function sampleControls(depth,partial){
   if(average)depth=0;
-  const count=Math.max(1,depth);
   previewPath=Array.from({length:depth},(_,i)=>selection[i]||1);
   const key=[average,mode,depth,previewPath.join(""),canSplit(),partial].join(":");
   if(key===panelKey)return;
   panelKey=key;
-  const holder=$("phasePick");
+  const holder=$("samplePath");
+  holder.hidden=!depth;
   holder.replaceChildren();
   $("sampleLabel").textContent=depth?"Фаза "+previewPath.join(" → ")+" · 1/"+2**depth:
     partial?"Видимый участок":average&&!Number(mode)?"Средний цвет":"Все клетки";
   $("enterPhase").hidden=!depth;
-  if(!canSplit())return;
-  for(let j=0;j<count;j++){
-    const group=document.createElement("div");
-    group.setAttribute("role","group");
-    group.setAttribute("aria-label",depth?"Уровень "+(j+1):"Перейти в фазу");
-    for(let n=1;n<=4;n++){
-      const b=document.createElement("button");
-      b.textContent=n;
-      b.title=(depth?"Уровень "+(j+1)+" · фаза ":"Открыть фазу ")+n;
-      b.setAttribute("aria-label",b.title);
-      b.setAttribute("aria-pressed",String(previewPath[j]===n));
-      b.onclick=()=>{
-        if(!depth){level(n);return}
-        selection[j]=n;
-        paint();
-        holder.children[j].children[n-1].focus({preventScroll:true});
-      };
-      group.append(b);
-    }
-    holder.append(group);
+  for(let j=0;j<depth;j++){
+    const select=document.createElement("select");
+    select.setAttribute("aria-label","Фаза обзора на уровне "+(j+1));
+    for(let n=1;n<=4;n++)select.add(new Option(String(n),String(n)));
+    select.value=String(previewPath[j]);
+    select.onchange=()=>{
+      selection[j]=Number(select.value);
+      paint();
+      holder.children[j].focus({preventScroll:true});
+    };
+    holder.append(select);
   }
 }
 function bindSampling(){
@@ -847,6 +851,7 @@ function lock(value){
   openCode.disabled=value||settings.font===4;
   pics[0].disabled=value;
   for(const b of sidePaths.keys())b.disabled=value;
+  for(const go of phaseLinks)go.disabled=value||!canSplit();
   $("leftStep").disabled=$("rightStep").disabled=value;
   $("cancel").hidden=!value;
 }
@@ -1147,7 +1152,7 @@ function bind(){
     if(watermark.isCodeShortcut(e)){
       e.preventDefault();openWatermarkDialog();return;
     }
-    if(!field||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.isContentEditable||e.target===openCode)return;
+    if(!field||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.isContentEditable||e.target===openCode||e.target.matches(".phaseGo"))return;
     if(e.target.closest("textarea,select,input:not([type=range])"))return;
     if(e.code==="Space"||e.key===" "){
       e.preventDefault();
