@@ -684,6 +684,7 @@ function lock(value){
 function stop(){
   clearTimeout(timer);
   playing=false;
+  $("stage").classList.remove("running");
   $("play").setAttribute("aria-pressed","false");
   $("play").textContent="▶";
   $("play").title="Пуск";
@@ -752,6 +753,7 @@ function play(){
   pulse.animate([{opacity:.88},{opacity:.88,offset:.35},{opacity:0}],650);
   if(playing){stop();launch(reached);return}
   playing=true;
+  $("stage").classList.add("running");
   $("play").setAttribute("aria-pressed","true");
   $("play").textContent="Ⅱ";
   $("play").title=$("play").ariaLabel="Пауза";
@@ -874,6 +876,21 @@ function bindTransport(){
 }
 function bindStage(){
   bindTransport();
+  const stage=$("stage");
+  let hideTimer;
+  stage.addEventListener("pointerenter",e=>{
+    if(e.pointerType==="mouse")stage.classList.add("pointed");
+  });
+  stage.addEventListener("pointerleave",e=>{
+    if(e.pointerType==="mouse")stage.classList.remove("pointed");
+  });
+  stage.addEventListener("pointerdown",e=>{
+    if(e.pointerType==="mouse"){stage.classList.add("pointed");return}
+    clearTimeout(hideTimer);
+    stage.classList.remove("pointed");
+    stage.classList.add("touch");
+    hideTimer=setTimeout(()=>stage.classList.remove("touch"),2500);
+  });
   for(const [edge,action] of [["leftStep","back"],["rightStep","next"]]){
     const strip=$(edge);
     strip.onclick=()=>{
