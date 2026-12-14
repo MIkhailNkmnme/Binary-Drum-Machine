@@ -215,7 +215,6 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 @container (max-height:300px){
   #stage.sign-center #transport{transform:scale(.6)}
 }
-#transport::before{content:"";position:absolute;inset:0;pointer-events:none;background:#000a;mask-image:linear-gradient(black,black),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Cpath d='M50 0L100 50 50 100 0 50Z'/%3E%3C/svg%3E");mask-repeat:no-repeat;mask-size:100% 100%,auto 100%;mask-position:center;mask-composite:exclude}
 #playDiamond{
   position:absolute;left:50%;top:0;transform:translateX(-50%);height:100%;aspect-ratio:1;
   pointer-events:none
@@ -258,25 +257,33 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
     var(--a) -4px,var(--b) -4px,var(--b) 125%,var(--a) 125%,var(--a) -4px,
     var(--right) -4px,100% -4px,100% 125%,var(--right) 125%,var(--right) -4px);
 }
-/* Each side reaches the sloping edge of Play. Controls above it take their own clicks. */
+/* The clipped button itself paints the wing, including its hover state.
+   The mirror shares the outline, chevrons and hit testing of the left side. */
 #transport .track{position:relative;z-index:1;pointer-events:none}
 #transport input,#transport #abortSeek{pointer-events:auto}
 #transport .stepZone{
+  --room:max(0px,calc(100% - var(--play-radius,68px)));
+  --bend:max(16%,calc(var(--room) - 10cqw));
+  --tip:min(11%,24px);
   position:absolute;top:0;left:0;width:50%;height:100%;padding:0;outline:none;
-  clip-path:polygon(0 0,100% 0,calc(100% - var(--play-radius,68px)) 50%,100% 100%,0 100%)
+  background:#000a;color:#fff;
+  clip-path:polygon(0 50%,var(--tip) 30%,var(--bend) 30%,var(--room) 0,
+    100% 0,var(--room) 50%,100% 100%,var(--room) 100%,
+    var(--bend) 70%,var(--tip) 70%)
 }
 #transport #next{left:50%;transform:scaleX(-1)}
 #transport .stepZone::after{
   content:"";position:absolute;top:var(--step-y,59%);
-  left:max(10px,calc((100% - var(--play-radius,68px) + 12px)/2));
-  transform:translate(-50%,-50%);width:clamp(10px,3cqw,17px);aspect-ratio:2/3;
-  background:currentColor;clip-path:polygon(82% 0,100% 10%,32% 50%,100% 90%,82% 100%,0 50%)
+  left:max(calc(var(--room) * .5),calc(var(--room) - clamp(19px,8cqw,58px)));
+  width:min(calc(var(--room) * .8),clamp(18px,7cqw,38px));aspect-ratio:1.2;
+  transform:translate(-50%,-50%);background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 30'%3E%3Cpath d='M15 3 3 15l12 12M33 3 21 15l12 12' fill='none' stroke='black' stroke-width='3.6' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat
 }
 #transport .stepZone:enabled:is(:hover,:focus-visible){
-  color:#8ff9f9;background:linear-gradient(to right,#8ff9f938,#8ff9f910)
+  color:#8ff9f9;background:linear-gradient(to right,#143f4bea,#07181ed9)
 }
-#transport .stepZone:enabled:active{color:var(--gold);background:#0007}
-#transport .stepZone:disabled{background:transparent;color:#fff6;cursor:default}
+#transport .stepZone:enabled:active{color:var(--gold);background:#07131fe8}
+#transport .stepZone:disabled{background:#0008;color:#fff6;cursor:default}
 /* Use the two empty tips of the play diamond. The triangle remains a separate target. */
 #transport .stepAdjust{
   position:absolute;z-index:2;left:25%;width:50%;height:25%;padding:0;pointer-events:auto;
@@ -290,7 +297,7 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 }
 #transport .stepAdjust:is(:hover,:focus-visible){background:#8ff9f9;color:#07141d}
 #transport .stepAdjust:active{background:var(--gold);color:#07141d}
-#transport #scaleControls{position:relative;z-index:1;justify-self:start;gap:0;transform-origin:left center}
+#transport #scaleControls{position:relative;z-index:1;justify-self:start;gap:0;transform-origin:left center;filter:drop-shadow(0 1px 2px #000)}
 #scaleRatio{min-width:4ch;text-align:center;font:bold 15px var(--player-font)}
 #scaleControls button:disabled{opacity:.4;cursor:default}
 #transport .track{ text-shadow:0 1px 2px #000,0 0 3px #000,0 0 5px #000 }
