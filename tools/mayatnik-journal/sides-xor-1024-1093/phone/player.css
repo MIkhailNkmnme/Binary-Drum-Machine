@@ -297,12 +297,15 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 }
 #transport #next{left:50%;transform:scaleX(-1)}
 #transport .stepCue{
-  position:absolute;top:var(--step-y,59%);left:calc(var(--room) * .5);
+  position:absolute;z-index:2;top:50%;left:max(0px,calc(25% - var(--play-radius,68px) * .5));
   transform:translate(-50%,-50%);display:flex;align-items:center;gap:clamp(2px,.7cqw,4px);
-  font:clamp(6px,2.3cqw,13px)/1 var(--player-font);white-space:nowrap;pointer-events:none
+  padding:3px 5px;background:#181818;color:#ddd;text-shadow:none;
+  font:clamp(6px,2.3cqw,13px)/1 var(--player-font);white-space:nowrap;cursor:pointer;touch-action:manipulation
 }
-#transport #next .stepCue{transform:translate(-50%,-50%) scaleX(-1);flex-direction:row-reverse}
-#transport #next .stepArrow{transform:scaleX(-1)}
+#transport .stepCue[for="next"]{left:auto;right:max(0px,calc(25% - var(--play-radius,68px) * .5));transform:translate(50%,-50%);flex-direction:row-reverse}
+#transport .stepCue[for="next"] .stepArrow{transform:scaleX(-1)}
+#transport .stepCue:is(:hover,:active){filter:brightness(.88)}
+#transport:has(#back:disabled) .stepCue[for="back"],#transport:has(#next:disabled) .stepCue[for="next"]{opacity:.5;pointer-events:none}
 #transport .stepArrow{
   flex:none;width:clamp(8px,3cqw,18px);aspect-ratio:.6;background:currentColor;
   clip-path:polygon(67% 0,100% 0,33% 50%,100% 100%,67% 100%,0 50%)
