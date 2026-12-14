@@ -319,7 +319,12 @@ function setPalette(i,scroll=true){
   if(field)paint();
 }
 
+const signPositions=["bottom","top","split","center"],signKey="xor.phone.signPosition";
 let signPosition="split",hotLine=-1;
+try{
+  const saved=localStorage.getItem(signKey);
+  if(signPositions.includes(saved))signPosition=saved;
+}catch{}
 function highlightSign(line){
   if(line===hotLine)return;
   hotLine=line;
@@ -327,7 +332,9 @@ function highlightSign(line){
 }
 function stamp(ctx,preview=false){
   if(ctx.canvas===screen&&settings.font===4)highlightSign(-1);
-  const style=ctx.canvas===screen?{...settings,position:signPosition,hotLine}:settings;
+  const main=ctx.canvas===screen;
+  if(main)$("stage").classList.toggle("sign-center",signPosition==="center"&&settings.font!==4);
+  const style=main?{...settings,position:signPosition,hotLine,shade:true}:settings;
   XorMark.draw(ctx,recipe.bright,style,preview);
 }
 function showSample(){
@@ -488,7 +495,10 @@ for(const button of sidePaths.keys()){
   const mask=document.createElement("i");
   mask.className="phaseMap";
   mask.setAttribute("aria-hidden","true");
-  button.append(mask);
+  const signs=document.createElement("canvas");
+  signs.className="phaseSigns";
+  signs.setAttribute("aria-hidden","true");
+  button.append(mask,signs);
   phaseMaps.set(button,mask);
 }
 const views=[...document.querySelectorAll("[data-view]")];
@@ -616,6 +626,17 @@ function drawMap(){
   const path=average?[]:Array.from({length:depth},(_,j)=>selection[j]||1);
   drawGrid(mapCanvas,phaseField(field,path),average?2**depth:1,mapGrid);
 }
+// Keep the labels above both the sampled cells and the viewport mask.
+function drawPhaseSigns(layer,w,h){
+  const {font,weight,color}=settings;
+  const key=[w,h,signPosition,font,weight,color].join(":");
+  if(layer.dataset.stamp===key)return;
+  layer.dataset.stamp=key;
+  layer.width=w;
+  layer.height=h;
+  if(font!==4)XorMark.draw(layer.getContext("2d"),recipe.bright,
+    {...settings,position:signPosition,shade:true,phase:true});
+}
 function drawSide(button,path){
   const canvas=button.firstElementChild,mask=phaseMaps.get(button);
   deviceSize(canvas);
@@ -627,7 +648,7 @@ function drawSide(button,path){
   const ctx=canvas.getContext("2d",{alpha:false});
   const data=pixelsFor(0,w,background(w,false,h),false,field,w*step,{left,top,grid});
   ctx.putImageData(new ImageData(data,w,h),0,0);
-  stamp(ctx);
+  drawPhaseSigns(mask.nextElementSibling,w,h);
   sideWindows.set(button,{left,top,w,h,W,H});
   button.classList.toggle("pannable",W>w||H>h);
   // The main viewport may itself be larger than this window.
@@ -896,10 +917,6 @@ async function seek(at,id,info=""){
 }
 function launch(at){
   clearTimeout(timer);
-  if(at===0){
-    signPosition="split";
-    highlightSign(-1);
-  }
   const id=++version;
   frame.value=at;
   updateTracks();
@@ -1051,10 +1068,10 @@ function bindStage(){
     signPress=null;
     if(!start||!e.detail||Math.hypot(e.clientX-start.x,e.clientY-start.y)>5||signAt(e)!==start.line)return;
     e.stopPropagation();
-    const moveDown=signPosition==="split"?start.line===0:signPosition==="top";
-    signPosition=moveDown?"bottom":"top";
+    signPosition=signPositions[(signPositions.indexOf(signPosition)+1)%signPositions.length];
+    try{localStorage.setItem(signKey,signPosition)}catch{}
     highlightSign(-1);
-    showView();
+    showView(true);
   },true);
   stage.addEventListener("pointerenter",e=>{
     if(e.pointerType==="mouse")stage.classList.add("pointed");

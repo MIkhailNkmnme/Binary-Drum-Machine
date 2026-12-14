@@ -76,11 +76,22 @@ function checkedLine(Path,text,w,unit,{font,color,weight}){
   return border.canvas;
 }
 function centers(w,h,position,preview=false){
-  if(position==="top"||position==="bottom"){
-    const mid=h*(position==="top" ? .19 : .81);
+  if(position==="top"||position==="bottom"||position==="center"){
+    const mid=h*(position==="center" ? .5 : position==="top" ? .19 : .81);
     return [mid-w*.055,mid+w*.055];
   }
   return [h*(preview ? .23:.077),h*(preview ? .77:.923)];
+}
+function shade(ctx,w,first,last){
+  const fade=w*.12,from=first-fade,to=last+fade;
+  const gradient=ctx.createLinearGradient(0,from,0,to);
+  const edge=fade*.72/(to-from);
+  gradient.addColorStop(0,"#0000");
+  gradient.addColorStop(edge,"#0009");
+  gradient.addColorStop(1-edge,"#0009");
+  gradient.addColorStop(1,"#0000");
+  ctx.fillStyle=gradient;
+  ctx.fillRect(0,from,w,to-from);
 }
 function draw(ctx,bright,options=defaults,preview=false,Path=root.Path2D){
   const {width:w,height:h}=ctx.canvas;
@@ -89,7 +100,25 @@ function draw(ctx,bright,options=defaults,preview=false,Path=root.Path2D){
   const [top,bottom]=centers(w,h,options.position,preview);
   const lines=[["Зеркалиус",top,w/158],["1001100.online",bottom,w/182]];
   ctx.save();
-  if(options.outlined){
+  if(options.shade){
+    if(options.position==="split"){
+      shade(ctx,w,top,top);
+      shade(ctx,w,bottom,bottom);
+    }else shade(ctx,w,top,bottom);
+  }
+  // On small phase tiles the checker pattern would be larger than the letters.
+  if(options.phase&&w<240){
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    ctx.fillStyle=color==="auto"?"#fff":color;
+    ctx.strokeStyle="#fff";
+    ctx.lineWidth=1.5;
+    ctx.font=(font===1?"italic ":"")+[500,600,700][weight]+" "+Math.max(5,Math.round(w*.09))+"px "+(font===3?"Georgia, serif":"Arial, sans-serif");
+    for(const [text,y] of lines){
+      if(color==="#111725")ctx.strokeText(text,w/2,Math.round(y),w*.94);
+      ctx.fillText(text,w/2,Math.round(y),w*.94);
+    }
+  }else if(options.outlined){
     const key=[w,font,color,weight].join(":");
     let stamp=stamps.get(ctx.canvas);
     if(stamp?.key!==key){
