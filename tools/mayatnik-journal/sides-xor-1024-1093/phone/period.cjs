@@ -28,7 +28,7 @@ function witness(N){
   return a?{x:(a&-a).toString(2).length-1,y:d}:null;
 }
 const records={};
-for(const N of [256,512,1024,2048]){
+for(const N of [256,512,1024,2048,4096]){
   const changed=witness(N);
   if(!changed)throw Error("No certificate in row d for "+N);
   const start=3*N/2+1,period=2*N*N;

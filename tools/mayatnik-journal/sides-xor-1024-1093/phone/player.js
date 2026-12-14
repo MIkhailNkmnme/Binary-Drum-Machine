@@ -101,7 +101,11 @@ function choices(id,values,initial,label,title,onchange){
   state.value=initial;
   return state;
 }
-const rows=choices("rows",[256,512,1024,2048],1024,String,n=>n+" строк",()=>configure(+frame.value));
+const params=new URLSearchParams(location.search);
+const heights=Object.keys(XorPeriod).map(Number);
+const requestedHeight=Number(params.get("n"));
+const rows=choices("rows",heights,heights.includes(requestedHeight)?requestedHeight:1024,
+  String,n=>n+" строк",()=>configure(+frame.value));
 const fps=choices("fps",[1,2,5,10,20],5,String,n=>"Кадров в секунду — "+n,updateTracks);
 let step=2;
 const stride=choices("stride",[1,2,3,4,8],step,String,n=>"Шаг "+n,setStep);
@@ -252,7 +256,7 @@ function registerHide(isHidden,hide){
 }
 const settings=XorMark.mount($("marks"),()=>{showSample();if(field)paint()},true,registerHide);
 let presetIndex=0;
-let rawField,chain=[],autoSave=new URLSearchParams(location.search).get("save")==="1";
+let rawField,chain=[],autoSave=params.get("save")==="1";
 function phaseGrid(source,path){
   let dx=0,dy=0,step=1;
   for(const n of path){
@@ -305,7 +309,7 @@ function phaseInfo(){
 }
 const num=i=>String(i+1).padStart(3,"0");
 const galleryFrame=i=>i===26?1093:1+2*Math.round(i*2047/99);
-const initial=Number(new URLSearchParams(location.search).get("preset"))-1;
+const initial=Number(params.get("preset"))-1;
 const start=recipes[initial]?initial:36;
 let engine,field,current=0,busy=false,playing=false,version=0,timer,exporter;
 let palette,recipe;
@@ -1476,6 +1480,6 @@ host.onload=async()=>{
     mountPaint();bind();lock(false);configure(+frame.value);
   }catch(e){message(e)}
 };
-host.src="/mayatnik/romb-2.html?wallpaper=1093&v=570";
+host.src="/mayatnik/romb-2.html?wallpaper=1093&v=571";
 document.body.append(host);
 })();

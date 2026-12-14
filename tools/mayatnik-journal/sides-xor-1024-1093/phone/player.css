@@ -158,11 +158,6 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:.06em}
 .diamonds button[aria-pressed=true]:after{inset:10px}
 .diamonds button[aria-pressed=true]{color:var(--ice);background:#203746}
 .diamonds button:focus-visible{background:#405365}
-#rows{grid-template-columns:repeat(4,23px)}
-#rows button:first-child{grid-column:2/span 2}
-#rows button:nth-child(2){grid-area:2/1/span 2/span 2}
-#rows button:nth-child(3){grid-area:2/3/span 2/span 2}
-#rows button:nth-child(4){grid-area:3/2/span 2/span 2}
 #rows button,#quality button{font:600 10px Arial,sans-serif}
 #resolution,.dock fieldset>small{text-align:center}
 #resolution{font:12px monospace;color:var(--gold)}

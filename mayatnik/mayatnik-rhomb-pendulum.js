@@ -18046,7 +18046,7 @@
           syncPalette(getComputedStyle(root));
         },
         configure(rows) {
-          if (![256,512,1024,2048].includes(rows)) throw Error("Неизвестный размер поля");
+          if (![256,512,1024,2048,4096].includes(rows)) throw Error("Неизвестный размер поля");
           start=3*rows/2+1;
           period=2*rows*rows;
           raster = null;
