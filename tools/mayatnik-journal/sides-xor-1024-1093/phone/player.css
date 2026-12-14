@@ -141,24 +141,19 @@ a:hover{color:white}
 #progress{z-index:2;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#081821ee;padding:10px 16px;color:var(--ice);max-width:90%;width:max-content;text-align:center;font:13px/1.5 monospace;pointer-events:none}
 #readyTrack{color:#8ff9f9;--ice:#8ff9f9;--line:#8ff9f9;min-width:0}
 #ready{min-width:0}
-#readyTrack output{line-height:1.2}
+/* Leave the centre number clear between the two tracks. */
+#readyTrack{padding-bottom:calc(1.2em + 2px)}
 #ready:disabled{opacity:.45;cursor:default}
-#timeline{position:relative}
+#timeline{position:relative;grid-template-columns:minmax(0,1fr) auto;column-gap:1ch}
 #seekBand{pointer-events:none;position:absolute;inset:0 8.5px;text-shadow:0 1px 2px black}
 #seekBand::before{content:"";position:absolute;left:0;top:10px;width:var(--goal);height:5px;background:#30d4d6;box-shadow:0 0 0 1px #0008}
 #timeline:has(#seekBand:not([hidden])) #frame{position:relative;z-index:1;background:linear-gradient(to right,transparent var(--goal),var(--line) var(--goal)) center/calc(100% - 17px) 2px no-repeat}
-#transport .track{grid-template-columns:minmax(0,1fr) auto;column-gap:1ch}
-#transport .track input{grid-column:1/-1}
-#transport .track output,#seekNumbers{grid-area:2/1;justify-self:start}
-#readyCount,#allCount{grid-area:2/2;padding-left:.6ch;border-left:1px solid #ffffff70;font-weight:bold;white-space:nowrap}
-#readyTrack :is(output,#readyCount){position:relative;top:2px}
-#seekBand[hidden]+#seekNumbers{display:none}
-#seekNumbers{font-weight:bold;white-space:nowrap}
+#frame{grid-column:1/-1}
+#fieldHeight{grid-area:2/1;justify-self:start}
+#allCount{grid-area:2/2;font-weight:bold;white-space:nowrap}
 @container (max-width:245px){
   #transport #timeline{font-size:clamp(7px,4.8cqw,10px)}
 }
-#actualNumber{display:inline-block;min-width:8ch;text-align:right;color:#69ffff}
-#goalNumber{color:white}
 #zero{position:relative;padding:0;width:32px;height:32px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);color:var(--ice)}
 #zero:before{content:"";position:absolute;inset:5px;transform:rotate(45deg);border:1px solid}
 [hidden]{display:none!important}

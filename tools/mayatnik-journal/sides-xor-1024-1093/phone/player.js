@@ -235,6 +235,7 @@ function setLimits(){
     el.max=last;
     if(+el.value>last)el.value=last;
   }
+  $("fieldHeight").value="N = "+rows.value;
   $("allCount").textContent=fmt(last+1);
   $("delta").max=period;
   $("orbit").textContent="Цикл "+fmt(start)+" – "+fmt(last)+"\nПериод "+fmt(period);
@@ -338,17 +339,12 @@ function syncReady(keep=false,seeking=false){
   ready.disabled=readyFrames.length<2;
   ready.value=seeking?ready.max:i;
   ready.setAttribute("aria-valuetext","Готовый кадр "+reached);
-  const out=ready.nextElementSibling;
-  out.value=reached;
-  $("readyCount").textContent=readyFrames.length;
-  positionNumber(out,seeking?1:i/Math.max(1,+ready.max));
 }
 function status(text,canStop=false){
   $("progress").hidden=!text;
   $("notice").textContent=text;
   $("abortSeek").hidden=!canStop;
   $("seekBand").hidden=!canStop;
-  frame.nextElementSibling.style.visibility=canStop?"hidden":"";
   if(canStop)showSeek();
   else{frame.removeAttribute("aria-valuetext");delete $("seekBand").dataset.target}
 }
@@ -361,14 +357,11 @@ const valid=id=>id===version;
 const paperWidth=()=>1080*rows.value/1024/2**chain.length;
 function showSeek(resize=false){
   const goal=+frame.value,band=$("seekBand");
-  $("actualNumber").textContent=reached;
   frame.setAttribute("aria-valuetext","Кадр "+reached+", цель "+goal);
   const key=goal+"/"+frame.max;
   if(!resize&&band.dataset.target===key)return;
   band.dataset.target=key;
   const fraction=goal/frame.max;
-  $("goalNumber").textContent=goal;
-  positionNumber($("seekNumbers"),fraction);
   const width=band.clientWidth;
   // Track ends are inset by half a thumb. Reserve a diamond-shaped opening
   // in the stop button so the native thumb remains draggable through it.
@@ -383,15 +376,15 @@ function positionNumber(out,percent){
   out.style.transform="translateX(-"+percent*100+"%)";
 }
 function updateTracks(){
-  const labels=["XOR　"+frame.value+" \\ "+rows.value,"От　"+from.value,"До　"+to.value];
-  [frame,from,to].forEach((el,i)=>{
-    const out=el.nextElementSibling;
-    out.value=labels[i];
-    const percent=el.value/el.max;
-    const exact=$(["at","begin","end"][i]);
+  for(const [el,id,label] of [[frame,"at"],[from,"begin","От"],[to,"end","До"]]){
+    const exact=$(id);
     if(document.activeElement!==exact)exact.value=el.value;
-    if(el!==frame)positionNumber(out,percent);
-  });
+    if(label){
+      const out=el.nextElementSibling;
+      out.value=label+"　"+el.value;
+      positionNumber(out,el.value/el.max);
+    }
+  }
   const last=+from.value+(count()-1)*step;
   $("length").textContent=fmt(count())+" кадр. · "+fmt(count()/fps.value)+" с · до "+fmt(last);
 }
