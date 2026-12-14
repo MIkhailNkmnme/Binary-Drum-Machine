@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.564</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.565</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -83,7 +83,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
   <script defer src="mayatnik-rhomb-builder.js?v=17"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=564"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=565"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -484,9 +484,11 @@
     html:not(.romb-draft-two) [data-romb-row-vertices] { display:none!important; }
     .romb-assembly-group { --romb-group-color: #a8d7ee; }
     /* Preserve each group's own hidden state, position, pins and fold settings. */
-    #rhomb-pendulum[data-side-focus]:not([data-side-all-groups]) :is(#romb-controls,.romb-zen-grid)
-      [data-romb-group]:not([data-romb-side-menu],[data-romb-phase-menu],[data-romb-group="assemblies"]),
-    #rhomb-pendulum[data-side-focus]:not([data-side-all-groups]) #romb-assembly-group :is(#romb-assembly-square,#romb-assembly-center,#romb-assembly-four) {
+    #rhomb-pendulum[data-workspace]:not([data-main-groups]) :is(#romb-controls,.romb-zen-grid)
+      [data-romb-group]:not([data-romb-side-menu],[data-romb-phase-menu],[data-romb-group="assemblies"],[data-romb-group="animatrix"]),
+    #rhomb-pendulum[data-workspace]:not([data-main-groups],[data-side-focus]) #romb-assembly-group,
+    #rhomb-pendulum[data-workspace]:not([data-main-groups],[data-romb-wave]) [data-romb-group="animatrix"],
+    #rhomb-pendulum[data-side-focus]:not([data-main-groups]) #romb-assembly-group :is(#romb-assembly-square,#romb-assembly-center,#romb-assembly-four) {
       display:none!important;
     }
     .romb-presets-group { --romb-group-color: #8ddbc5; }
@@ -1606,6 +1608,27 @@
     }
     #romb-zoom-readout[data-reduced="true"] { top:calc(100% + 4px); bottom:auto; color:#ff7272; }
     .romb-draft-two #romb-zoom-readout { right:var(--romb-rail-recess); }
+    .romb-draft-two #rhomb-pendulum[data-workspace] #romb-view-group {
+      max-height:calc(100dvh - 104px - env(safe-area-inset-bottom,0px));
+    }
+    #romb-workspace[hidden] { display:none!important; }
+    #romb-workspace {
+      width:var(--romb-mode-size); flex:none; display:flex; flex-direction:column;
+      align-items:flex-end; gap:3px; pointer-events:none;
+    }
+    #romb-workspace-name {
+      box-sizing:border-box; flex:none; margin-right:var(--romb-rail-recess); width:56px;
+      height:52px; display:grid; place-content:center; text-align:center; white-space:pre;
+      font:600 10.5px/12px Arial,sans-serif; font-variant-numeric:tabular-nums;
+      color:#9ce5eb; background:#0b1721f2; user-select:none;
+    }
+    #romb-workspace-name[data-editor] { color:#d7b7ff; }
+    #romb-main-groups { font-size:17px; }
+    #romb-view-group > #romb-side-presets { flex:none; }
+    @media (max-height:360px) {
+      #romb-workspace-name { font-size:10px; line-height:10px; height:40px; }
+      .romb-draft-two #rhomb-pendulum[data-workspace] #romb-view-group { max-height:calc(100dvh - 68px); }
+    }
     .romb-view-frame-defs { position:absolute; width:0; height:0; }
     .romb-view-mode {
       position: relative; isolation: isolate;
@@ -3769,7 +3792,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=377">Инструкция</a>
+      <a href="romb-instruction.html?v=378">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3785,7 +3808,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.564</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.565</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -5170,6 +5193,13 @@
       </div>
       <button type="button" class="romb-view-mode" id="romb-side-presets" aria-label="Заготовки" title="Заготовки"
         aria-controls="romb-presets-gallery" aria-haspopup="dialog" aria-expanded="false" hidden><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">▣</span></button>
+      <div id="romb-workspace" hidden>
+        <output id="romb-workspace-name" aria-live="off" aria-label="Текущий режим"></output>
+        <button type="button" class="romb-view-mode" id="romb-main-groups" aria-pressed="false"
+          aria-controls="romb-controls" aria-describedby="romb-workspace-name" aria-label="Показать основные группы">
+          <svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">☰</span>
+        </button>
+      </div>
     </div>
     <div id="romb-bit-mark-shortcuts" role="group" aria-label="Квадратные метки и сетка" hidden>
       <button type="button" class="romb-view-mode" id="romb-bit-centers" aria-pressed="false" aria-controls="romb-field"

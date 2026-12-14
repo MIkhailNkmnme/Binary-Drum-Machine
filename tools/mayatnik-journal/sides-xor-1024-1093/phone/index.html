@@ -19,7 +19,8 @@ footer{border-top:1px solid #39414a;padding-top:24px}footer a{text-decoration:un
 </style>
 <header>
 <div><small>ЗЕРКАЛИУС　 /　 1080 × 2400</small><h1>XOR · 1093</h1>
-<p>100 обоев для телефона. Нажмите на рисунок, чтобы открыть PNG.</p></div>
+<p>Нажмите на рисунок для PNG или выберите ▶ для запуска с теми же цветами.</p></div>
+<a href="player.html">▶ Поле и четыре фазы</a>
 <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-1093-phone-100-2026-12-14/XOR-1093-100-Wallpapers.zip">Скачать все ↓ ZIP</a>
 </header>
 <main></main>
@@ -41,7 +42,13 @@ for(const [i,n] of frames.entries()){
   image.onerror=()=>{image.onerror=null;image.className="";image.src=a.href};
   image.src=base+"plate-"+(Math.floor(i/25)+1)+".jpg";
   a.querySelector("div").append(image);
-  document.querySelector("main").append(a);
+  const cell=document.createElement("div"),play=document.createElement("a");
+  play.href="player.html?preset="+(i+1);
+  play.title="Открыть в плеере с палитрой № "+number;
+  play.textContent="▶　PNG / GIF";
+  play.style.cssText="display:block;color:#92c9cd;font:12px/2.4 monospace";
+  cell.append(a,play);
+  document.querySelector("main").append(cell);
 }
 </script>
 </html>

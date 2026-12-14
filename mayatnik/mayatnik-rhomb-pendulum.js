@@ -54,6 +54,9 @@
   const sideFrames = draftTwo ? byId("romb-side-frames") : null;
   let sideFrameMode = draftTwo ? "all" : "odd";
   const sideGroupsButton = draftTwo ? byId("romb-side-all-groups") : null;
+  const workspace = draftTwo ? byId("romb-workspace") : null;
+  const workspaceName = byId("romb-workspace-name"), mainGroupsButton = byId("romb-main-groups");
+  const workspaceGroups = new Map();
   const sidePresetButton = draftTwo ? byId("romb-side-save-preset") : null;
   const sideLayoutPicker = byId("romb-assembly-side-layout-picker");
   const sideLayoutSummary = sideLayoutPicker?.querySelector("summary");
@@ -2030,7 +2033,7 @@
     return {rows, columns, height, openWidth, openHeight, widthError, heightError, error};
   }
 
-  function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false} = {}) {
+  function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false, wallpaper = false} = {}) {
     phasePreviews?.clear();
     pinnedRows = pendingRowPin = null;
     subframe = 0;
@@ -2048,7 +2051,7 @@
     clearAreaFillHistory();
     pendingSharedView = shared ?? null;
     fieldResize = null;
-    stop();
+    if (!wallpaper) stop();
     fieldError = "";
     patternMarks = null;
     const {rows, columns, height, openWidth, openHeight, error} = fieldSize();
@@ -2078,6 +2081,11 @@
     updateCheckpointBudget();
     normalSliderMax = savedRun?.sliderMax ?? Math.min(maxFrame, (isJoint() ? 4 : 2) * Math.max(columns, height) + 1);
     cycle = null;
+    if (wallpaper) {
+      initializeRun();
+      pendingSharedView = null;
+      return;
+    }
     configureCycle();
     initializeRun();
     if (savedRun) {
@@ -5217,12 +5225,102 @@
     return n1 > 0 && d1 > 0 ? n1 + "/" + d1 : "1/" + Math.round(inverse);
   }
 
+  function workspacePreference(id) {
+    return id === "sides" ? "romb-draft-two-side-all-groups" : "romb-draft-two-groups-" + id;
+  }
+
+  function builderMenuButton() {
+    return builder?.editing && byId("romb-builder-tools")?.querySelector('[data-rb="menu"]');
+  }
+
+  function toggleWorkspaceGroups() {
+    const id = root.dataset.workspace;
+    if (!id) return;
+    const menu = builderMenuButton();
+    if (menu) {
+      menu.click();
+      return;
+    }
+    const show = !root.hasAttribute("data-main-groups");
+    workspaceGroups.set(id, show);
+    try { localStorage.setItem(workspacePreference(id), show ? "1" : "0"); } catch {}
+    redraw();
+  }
+
+  function syncWorkspace(scale, factor) {
+    if (!workspace || !mainTab || privateRunDepth) return;
+    // A shared scene stores inactive layouts too. Use the visible layer first.
+    const sides = constructorSideView(), motion = builder?.active, wave = !!fieldWave?.values;
+    const source = wave ? "Аниматрица" : sides ? "СтороныЧерёд" : motion ? "Конструктор хода" : "Поле";
+    let id = "", lines, description, editor = false;
+    if (factor) {
+      const free = halfPhaseLayout === "free";
+      const layout = free ? "Конструктор фаз" : halfPhaseLayout === "manual" ? "Вручную"
+        : useHalfPhaseGrid() ? "Сетка" : "Столбец";
+      id = free ? "phase-editor" : "phases";
+      editor = free;
+      const at = "1/" + factor;
+      const blend = free ? freePhaseBlend.toUpperCase() : "";
+      const from = wave ? "Аниматр." : sides ? "Стороны" : motion ? "Ход" : "";
+      lines = [from, free ? "Констр." : "Фазы", free ? "фаз" : layout, at + (blend ? " " + blend : "")];
+      description = [source, free ? layout : "Фазы · " + layout, "выборка " + at, blend].filter(Boolean).join(" → ");
+    } else if (sides) {
+      id = "sides";
+      editor = true;
+      lines = ["Констр.", "Стороны", "Черёд", freeSideBlend.toUpperCase()];
+      description = "Конструктор СтороныЧерёд · " + freeSideBlend.toUpperCase();
+    } else if (motion && !wave) {
+      id = "motion";
+      editor = true;
+      lines = ["Констр.", "хода", builder.editing ? "" : "Проект"];
+      description = source + (builder.editing ? "" : " · просмотр проекта");
+    } else if (zoomMode === "plain" && scale < 1) {
+      id = "reduced";
+      const name = wave ? "Аниматр." : selectedAssembly ? "Сборка" : "Поле";
+      lines = [name, "без фаз", "↓"];
+      description = name + " · уменьшение без фаз";
+    }
+    if (!id) {
+      if (!workspace.hidden) {
+        workspace.hidden = true;
+        delete root.dataset.workspace;
+        root.removeAttribute("data-main-groups");
+      }
+      return;
+    }
+    if (root.dataset.workspace !== id) root.dataset.workspace = id;
+    if (workspace.hidden) workspace.hidden = false;
+    if (!workspaceGroups.has(id)) {
+      let show = false;
+      try { show = localStorage.getItem(workspacePreference(id)) === "1"; } catch {}
+      workspaceGroups.set(id,show);
+    }
+    const menu = builderMenuButton();
+    const show = menu ? menu.getAttribute("aria-pressed") === "true" : workspaceGroups.get(id);
+    root.toggleAttribute("data-main-groups", show);
+    const label = lines.filter(Boolean).join("\n");
+    if (workspaceName.textContent !== label) workspaceName.textContent = label;
+    workspaceName.toggleAttribute("data-editor", editor);
+    const action = (show ? "Скрыть" : "Показать") + " основные группы";
+    const hint = description + " · масштаб " + shownScaleLabel + " · " + action;
+    if (mainGroupsButton.title !== hint) {
+      mainGroupsButton.title = hint;
+      mainGroupsButton.setAttribute("aria-label", action);
+      mainGroupsButton.setAttribute("aria-pressed", String(show));
+      workspaceName.setAttribute("aria-label", description);
+    }
+    if (sides && sideGroupsButton?.getAttribute("aria-pressed") !== String(show))
+      sideGroupsButton?.setAttribute("aria-pressed",String(show));
+  }
+
   function updateZoomReadout(scale) {
-    if (draftTwo && fieldBoard.hasAttribute("data-phase-field") && phasePreviews) {
-      const factor = halfPhaseLayout === "free" ? 2 : Math.min(nestedPhaseFactor, maxNestedPhaseFactor());
+    const factor = !multiplePhaseView() ? 0 : halfPhaseLayout === "free" ? 2 :
+      fieldWave?.values ? Math.max(2, samplePhaseFactor) : Math.min(nestedPhaseFactor, maxNestedPhaseFactor());
+    if (factor && draftTwo && fieldBoard.hasAttribute("data-phase-field") && phasePreviews) {
       scale = phaseCellSize(factor) / factor;
     }
     shownScaleLabel = scaleLabel(scale);
+    syncWorkspace(scale, factor);
     const readout = byId("romb-zoom-readout");
     if (readout) {
       if (readout.textContent !== shownScaleLabel) readout.textContent = shownScaleLabel;
@@ -16435,7 +16533,7 @@
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not([hidden], [data-romb-exclusive=true])");
     for (const group of groups) {
       const head = group.querySelector(':scope > .zgh-head[aria-expanded="false"]');
-      if (!head) continue;
+      if (!head || !group.getClientRects().length) continue;
       const active = enabled[group.dataset.rombGroup] ?? Array.from(
         group.querySelectorAll('.romb-group-content button[aria-pressed="true"]:enabled')
       ).some(button => !button.closest('.romb-group-content [hidden], .romb-route-options'));
@@ -17734,12 +17832,21 @@
     const rail = byId("romb-view-group");
     let railTop = rail.getBoundingClientRect().top;
     const keepRailPosition = () => {
-      railTop = clamp(railTop, 32, Math.max(32, innerHeight - rail.offsetHeight - 32));
+      const bottom = workspace && !workspace.hidden && innerHeight > 360 ? 68 : 32;
+      railTop = clamp(railTop, 32, Math.max(32, innerHeight - rail.offsetHeight - bottom));
       rail.style.top = railTop + "px";
       rail.style.transform = "none";
       positionStatisticsPanel();
     };
     keepRailPosition();
+    if (workspace && mainTab && window.ResizeObserver) {
+      // Keep the scale controls on screen as the workspace label enters or leaves the rail.
+      const preferredTop = railTop;
+      new ResizeObserver(() => {
+        railTop = preferredTop;
+        keepRailPosition();
+      }).observe(rail);
+    }
     window.addEventListener("resize", keepRailPosition);
     const signature = document.createElement("div");
     signature.className = "zerk-watermark-signature romb-zen-watermark";
@@ -17897,6 +18004,52 @@
         setZen(zen ? 0 : 2);
       }
     });
+  }
+
+  // Dedicated same-origin wallpaper player. No editor, URL restore, local preferences or transport.
+  if (draftTwo && window.parent !== window && query.get("wallpaper") === "1093") {
+    window.xorWallpaper = fetch("../tools/mayatnik-journal/sides-xor-1024-1093/scene.json").then(async response => {
+      if (!response.ok) throw Error("Сцена XOR недоступна.");
+      const scene = await response.json();
+      const routes = scene.routes.map(entries => new Map(entries));
+      let raster, points;
+      return {
+        configure(rows) {
+          if (![512,1024,2048,4096].includes(rows)) throw Error("Неизвестный размер поля");
+          raster = null;
+          restore({...scene.settings, rows});
+          reset({routes, frame:0}, {legacyEdges:false, wallpaper:true});
+          syncPalette(getComputedStyle(root));
+          const [[,y,flip],[,other]] = scene.settings.freeSidePositions;
+          points = [[0,0,flip],[0,Math.round((other-y)*rows/1024)]];
+          const {width,height,tiles,blend} = freeSidePlacement(sideAssemblySources(),points,true);
+          if (tiles.length !== 2 || width !== rows-1 || blend !== "xor" || !sideRecolor)
+            throw Error("Не удалось восстановить раскладку XOR.");
+          raster = {width,height,pixels:new Uint32Array(width*height)};
+        },
+        advance(target, pin) {
+          const near = findCheckpoint(target, frame <= target ? frame : 0);
+          if (near) restoreCheckpoint(near.at,near.saved);
+          else if (frame > target) { field.val.fill(-1); initializeRun(); }
+          const end = performance.now()+18;
+          while (frame < target) {
+            advancePass();
+            if (frame === pin || frame % 256 === 1) rememberAdjacentFrame();
+            if (performance.now() >= end) break;
+          }
+          if (frame === pin) rememberAdjacentFrame();
+          return frame;
+        },
+        render() {
+          const {width:W,height:H} = raster;
+          const layout = freeSidePlacement(sideAssemblySources(),points,true);
+          const bits = composeSideRaster(raster,0,0,1,{origin:0},null,layout,null,true);
+          paintSideCompositionColors(raster,{bits,W,H,x:0,y:0,scale:1});
+          return {pixels:raster.pixels,width:W,height:H};
+        }
+      };
+    });
+    return;
   }
 
   if (draftTwo && !hubScene && !hubFour && !inline && window.MayatnikRhombBuilder && byId("romb-builder")) {
@@ -21058,20 +21211,8 @@
   } else if (!hubFour) {
     if (mainTab && assemblyGroup) {
       assemblyGroup.hidden = false;
-      if (sideGroupsButton) {
-        const preference = "romb-draft-two-side-all-groups";
-        const showGroups = show => {
-          root.toggleAttribute("data-side-all-groups",show);
-          sideGroupsButton.setAttribute("aria-pressed",String(show));
-        };
-        try { showGroups(localStorage.getItem(preference) === "1"); } catch { /* Optional preferences. */ }
-        sideGroupsButton.addEventListener("click", () => {
-          const show = !root.hasAttribute("data-side-all-groups");
-          showGroups(show);
-          try { localStorage.setItem(preference,show ? "1" : "0"); } catch { /* Optional preferences. */ }
-          redraw();
-        });
-      }
+      sideGroupsButton?.addEventListener("click", toggleWorkspaceGroups);
+      mainGroupsButton?.addEventListener("click", toggleWorkspaceGroups);
       sidePresetButton?.addEventListener("click", () => presetGallery?.saveSide(sidePresetButton));
       mountCenterPickers();
       if (!sideEditor) mountSideTileEditor(() => {

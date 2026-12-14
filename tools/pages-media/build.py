@@ -84,6 +84,14 @@ def main():
             # Data-only catalogue. Keep its readable source in Git and omit
             # indentation in the published copy, preserving every JSON string.
             target.write_bytes(re.sub(rb'(?m)^ +', b'', source.read_bytes()))
+        elif name == 'mayatnik/romb.html':
+            # Both published drafts share this inline stylesheet. Keep all
+            # spaces within CSS lines and leave markup and scripts untouched.
+            html = source.read_text(encoding='utf-8')
+            start = html.index('<style>') + len('<style>')
+            end = html.index('</style>', start)
+            css = re.sub(r'(?m)^ +', '', html[start:end])
+            target.write_text(html[:start] + css + html[end:], encoding='utf-8')
         else:
             shutil.copyfile(source, target)
         total += target.stat().st_size

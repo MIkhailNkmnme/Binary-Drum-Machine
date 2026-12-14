@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Зеркалиус · Обои XOR · Поле и четыре фазы</title>
+<link rel="stylesheet" href="player.css">
+<script defer src="../../../../mayatnik/mayatnik-gif.js"></script>
+<script defer src="colors.js"></script>
+<script defer src="player.js"></script>
+</head>
+<body>
+<main>
+<section id="studio" aria-label="Плеер обоев">
+<div class="dock left">
+<header><a href="./">← 100 обоев</a><h1>XOR <i>/</i> 1093</h1><small>СтороныЧерёд · 1/2</small></header>
+<fieldset disabled>
+<legend>Воспроизведение</legend>
+<div class="transport">
+<button id="back" title="Предыдущий нечётный кадр">−2</button>
+<button id="play" title="Пуск" aria-pressed="false">▶</button>
+<button id="next" title="Следующий нечётный кадр">+2</button></div>
+<div class="track"><input type="range" id="frame" min="1" max="4095" step="2" value="1489" aria-label="Кадр"><output for="frame"></output></div>
+<label>Высота N<select id="rows" title="Высота в строках"><option>512</option><option selected>1024</option><option>2048</option><option>4096</option></select></label>
+<label>Кадров/с<select id="fps"><option>1</option><option>2</option><option selected>5</option><option>10</option><option>20</option></select></label>
+</fieldset>
+<fieldset disabled>
+<legend>Палитра и фон</legend>
+<select id="preset" aria-label="Цветовой пресет из ста обоев"></select>
+<div class="transport"><button id="prevColor" title="Предыдущий пресет">‹</button><span id="tones"></span><button id="nextColor" title="Следующий пресет">›</button></div>
+<div id="recipe"></div>
+<button id="original" title="Восстановить кадр и высоту из галереи"></button>
+</fieldset>
+<a href="#guide">Схемы построения ↓</a>
+</div>
+<div id="pictures" aria-label="Выберите поле или фазу для сохранения">
+<button data-pic="0" aria-pressed="true" title="Выбрать полное поле"><canvas></canvas></button>
+<button data-pic="1" title="Выбрать фазу 1"><canvas></canvas><span>1　(0, 0)</span></button>
+<button data-pic="2" title="Выбрать фазу 2"><canvas></canvas><span>2　(1, 0)</span></button>
+<button data-pic="3" title="Выбрать фазу 3"><canvas></canvas><span>3　(0, 1)</span></button>
+<button data-pic="4" title="Выбрать фазу 4"><canvas></canvas><span>4　(1, 1)</span></button>
+<div id="progress" role="status">Подключение поля…</div>
+</div>
+<div class="dock right">
+<fieldset disabled>
+<legend>Сохранение</legend>
+<small>Нажмите на рисунок</small>
+<select id="target" aria-label="Что сохранить"><option>Поле</option><option>Фаза 1</option><option>Фаза 2</option><option>Фаза 3</option><option>Фаза 4</option></select>
+<label class="stack">Качество PNG и GIF<select id="quality"></select></label>
+<label class="stack">Подпись PNG<select id="letter"><option value="0">Ⅰ　Прямая</option><option value="1">Ⅱ　Наклонная</option><option value="2">Ⅲ　Контурная</option><option value="3">—</option></select></label>
+<canvas id="signature" width="340" height="64" aria-label="Образец надписей"></canvas>
+<button id="png" title="Сохранить выбранный рисунок как PNG">↓ PNG</button>
+</fieldset>
+<fieldset disabled>
+<legend>Отрезок GIF</legend>
+<div class="track"><input type="range" id="from" min="1" max="4095" step="2" value="1489" aria-label="Начало GIF"><output for="from"></output></div>
+<div class="track"><input type="range" id="to" min="1" max="4095" step="2" value="1551" aria-label="Конец GIF"><output for="to"></output></div>
+<small id="length"></small>
+<div class="actions"><button id="loop" title="Повторять отрезок" aria-pressed="false">↻</button><button id="gif" title="Сохранить выбранный отрезок как GIF">↓ GIF</button></div>
+</fieldset>
+<button id="cancel" title="Отменить сохранение" hidden>×</button>
+<div id="error" role="alert"></div>
+<a id="download" hidden>Скачать</a>
+</div>
+</section>
+<article id="guide">
+<a href="#studio">↑ К полю</a>
+<h2>Из чего складывается кадр</h2>
+<p>Откройте <a href="?preset=37">№ 037</a> и остановите кадр 1489. «1093» в названии обозначает исходную сцену. Номер обоев задаёт сочетание красок, а номер кадра — состояние маятника. В плеере их можно менять независимо.</p>
+<section><svg viewBox="0 0 300 182" role="img" aria-label="Пять строк XOR от вершины до основания">
+<path d="M150 12 23 157H277Z M150 12V157" stroke-dasharray="3 5"/>
+<text x="150" y="35">1</text><text x="150" y="62">1　1</text><text x="150" y="89">1　0　1</text>
+<text x="150" y="116">1　1　1　1</text><text x="150" y="143">1　0　0　0　1</text></svg>
+<div><h3>01　От вершины к основанию</h3>
+<p>Пустая вершина получает единицу. Для клетки следующей строки берутся два соседа сверху по диагонали. Разные биты дают 1, одинаковые дают 0. У края отсутствующий сосед считается нулём. Схема показывает первые пять строк на пустом месте.</p>
+<p>При новом проходе результат складывается с прежним битом по XOR. Единица меняет бит, ноль его сохраняет. Треугольник растёт до N/2 строк. После единственной широкой строки нижний треугольник сужается, используя попарный XOR. У ромба получается N − 1 строк.</p></div></section>
+<section><svg viewBox="0 0 300 220" role="img" aria-label="Ромбы смещены по вертикали. В середине показана зона XOR">
+<path d="M150 7 224 81 150 155 76 81Z" fill="#6adad32b"/>
+<path d="M150 65 224 139 150 213 76 139Z" stroke="#f3c68e" fill="#f3c68e26"/>
+<path d="M150 7H257M150 65H257M247 7V65" stroke-dasharray="4 4"/>
+<text x="266" y="42">Δ</text><text x="150" y="115">XOR</text></svg>
+<div><h3>02　Два ромба одной сборки</h3>
+<p>В «СтороныЧерёд» верхняя и нижняя части движутся по горизонтали в разные стороны. Из левой половины строится первый ромб, из правой — второй. Для первой части задано отражение. Обе фигуры лежат на одной вертикали. Нижняя опущена на Δ = 394 строки при N = 1024. При смене N сдвиг умножается на N/1024 и округляется.</p>
+<p>Там, где обе фигуры заняли клетку, берётся XOR их битов. Если занята одна, остаётся её значение. Две пустые клетки пропускают фон. Затем вычисляются цвета общей сборки. <strong id="geometry"></strong></p></div></section>
+<section><svg viewBox="0 0 300 182" role="img" aria-label="В каждом блоке два на два верхние фазы 1, 2, нижние 3, 4">
+<defs><g id="unit"><path d="M0 0H76V76H0Z M38 0V76M0 38H76"/>
+<text x="19" y="25">1</text><text x="57" y="25" fill="#ffcd92">2</text>
+<text x="19" y="63" fill="#c6a7ff">3</text><text x="57" y="63" fill="#ff9aab">4</text></g></defs>
+<use href="#unit" x="70" y="11"/><use href="#unit" x="154" y="11"/><use href="#unit" x="70" y="95"/><use href="#unit" x="154" y="95"/></svg>
+<div><h3>03　Четыре фазы одного момента</h3>
+<p>Разделите сборку на квадраты 2 × 2, начиная с левого верхнего угла. Фаза 1 собирает верхние левые клетки, 2 — верхние правые, 3 — нижние левые, 4 — нижние правые. В каждой фазе сохраняется цвет выбранной клетки.</p>
+<p>Если смещение фазы равно (a, b), то её точка (x, y) берётся из (2x + a, 2y + b). По краям пропускаются отсутствующие клетки. Все пять изображений показывают один момент. Масштаб при пуске сохраняется.</p></div></section>
+<h3>04　От палитры до файла</h3>
+<p>Десять палитр сочетаются с десятью направлениями градиента. Каждая палитра заменяет тринадцать исходных цветов. Фон плавно проходит через три оттенка. У № 037 палитра «Исток» сохраняет краски поля, а свет расходится от боковых сторон.</p>
+<p>Выберите рисунок и разрешение. PNG сохраняет текущий кадр с выбранной подписью. Для GIF передвиньте «От» и «До» или уточните границу стрелками клавиатуры. Включите ↻ для повтора. Достройка в этой серии видна на нечётных шагах, поэтому между соседними изображениями два прохода, включая промежуточный чётный. Обе границы входят в файл.</p>
+<p>GIF сохраняет цвета поля и упрощает градиент под ограничение в 256 цветов. Частота задаёт длительность кадра, при медленном расчёте просмотр может отставать. Для длинных записей на телефоне начните с 270 × 600. При N = 4096 расчёт требует больше времени и памяти.</p>
+<footer><a href="./">Все 100 обоев</a> · <a href="../scene.json">Параметры сцены</a> · <a href="../../../../issledovanie/">Исследования</a></footer>
+</article>
+</main>
+</body></html>
