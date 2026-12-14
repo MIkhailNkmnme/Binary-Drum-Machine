@@ -40,20 +40,20 @@ function addCorners(parent,path){
   sidePaths.set(parent,path);
   if(path.length===3)return;
   for(let i=1;i<=4;i++){
-    const next=[...path,i],button=document.createElement("button");
-    button.dataset.sub=next.join("→");
-    button.title="Открыть фазу "+next.join(" → ")+" · 1:1";
-    button.setAttribute("aria-label",button.title);
-    button.append(document.createElement("canvas"));
-    button.onclick=()=>level(next);
+    const next=[...path,i],tile=document.createElement("div");
+    tile.dataset.sub=next.join("→");
+    tile.tabIndex=0;
+    tile.setAttribute("role","img");
+    tile.setAttribute("aria-label","Подфаза "+next.join(" → ")+" · 1:1");
+    tile.append(document.createElement("canvas"));
     let container=parent.parentElement;
     if(next.length===2){
       container=document.createElement("div");
       container.className="branch";
       parent.parentElement.append(container);
     }
-    container.append(button);
-    addCorners(button,next);
+    container.append(tile);
+    addCorners(tile,next);
   }
 }
 const phaseLinks=pics.slice(1).map((pic,i)=>{
@@ -167,12 +167,11 @@ function phaseField(source,path=chain){
 }
 function canSplit(){return field&&field.width>=2&&field.height>=2}
 function level(n){
-  if(!field||busy||((Array.isArray(n)||n>0)&&!canSplit()))return;
+  if(!field||busy||(n>0&&!canSplit()))return;
   if(n===0){selection=[...chain,...selection];chain=[]}
   else if(n===-1){if(chain.length)selection.unshift(chain.pop())}
   else{
-    const path=Array.isArray(n)?n:[n];
-    chain.push(...path);selection=selection.slice(path.length);
+    chain.push(n);selection=selection.slice(1);
   }
   field=phaseField(rawField);
   cx=sideFocus?.x??cx;cy=sideFocus?.y??cy;
@@ -282,11 +281,6 @@ function updateTracks(){
 function selectPic(i){
   target.value=i;
   pictures.classList.toggle("phase-focus",i!==0||chain.length>0);
-  for(let n=1;n<pics.length;n++){
-    const action=(i===n?"Открыть подфазы фазы ":"Выбрать фазу ")+n;
-    pics[n].removeAttribute("title");
-    pics[n].setAttribute("aria-label",action);
-  }
   $("chosen").textContent=chain.length?"Фаза "+[...chain,...(i?[i]:[])].join(" → "):targetName(i);
   pics.forEach((p,n)=>p.setAttribute("aria-pressed",String(i===n)));
   const last=Number(quality.value)||1080;
@@ -520,7 +514,6 @@ function sampleControls(depth,partial){
   holder.replaceChildren();
   $("sampleLabel").textContent=depth?"Фаза "+previewPath.join(" → ")+" · 1/"+2**depth:
     partial?"Видимый участок":average&&!Number(mode)?"Средний цвет":"Все клетки";
-  $("enterPhase").hidden=!depth;
   for(let j=0;j<depth;j++){
     const select=document.createElement("select");
     select.setAttribute("aria-label","Фаза обзора на уровне "+(j+1));
@@ -540,7 +533,6 @@ function bindSampling(){
     $("average").setAttribute("aria-pressed",String(average));
     if(field)paint();
   };
-  $("enterPhase").onclick=()=>{if(previewPath.length)level(previewPath)};
 }
 // Guides are drawn on the screen only, after the image and its signatures.
 function drawGuides(ctx,w,h,nx,ny,snapX,snapY){
@@ -627,15 +619,23 @@ function drawMap(){
   drawGrid(mapCanvas,phaseField(field,path),average?2**depth:1,mapGrid);
 }
 // Keep the labels above both the sampled cells and the viewport mask.
-function drawPhaseSigns(layer,w,h){
+function drawPhaseSigns(layer,w,h,diamond){
   const {font,weight,color}=settings;
-  const key=[w,h,signPosition,font,weight,color].join(":");
+  const key=[w,h,diamond,signPosition,font,weight,color].join(":");
   if(layer.dataset.stamp===key)return;
   layer.dataset.stamp=key;
   layer.width=w;
   layer.height=h;
   if(font!==4)XorMark.draw(layer.getContext("2d"),recipe.bright,
-    {...settings,position:signPosition,shade:true,phase:true});
+    {...settings,position:signPosition,shade:true,phase:true,diamond});
+}
+// The two stacked rhombi are widest at their own midlines. The window
+// narrows linearly from its centre, so both of these rows must fit at 1:1.
+function fitsDiamond(w,h,W,H,left,top){
+  if(W>w||H>h)return false;
+  const halfWidth=Math.max(w/2-left,left+W-w/2);
+  const offset=Math.abs(top+H/2-h/2)+Math.max(0,H-W)/2+1; // allow for parity rounding
+  return halfWidth/(w/2)+offset/(h/2)<=1;
 }
 function drawSide(button,path){
   const canvas=button.firstElementChild,mask=phaseMaps.get(button);
@@ -648,7 +648,9 @@ function drawSide(button,path){
   const ctx=canvas.getContext("2d",{alpha:false});
   const data=pixelsFor(0,w,background(w,false,h),false,field,w*step,{left,top,grid});
   ctx.putImageData(new ImageData(data,w,h),0,0);
-  drawPhaseSigns(mask.nextElementSibling,w,h);
+  const diamond=fitsDiamond(w,h,W,H,left,top);
+  button.classList.toggle("phaseDiamond",diamond);
+  drawPhaseSigns(mask.nextElementSibling,w,h,diamond);
   sideWindows.set(button,{left,top,w,h,W,H});
   button.classList.toggle("pannable",W>w||H>h);
   // The main viewport may itself be larger than this window.
@@ -871,7 +873,7 @@ function lock(value){
   controls.forEach(el=>el.disabled=value);
   openCode.disabled=value||settings.font===4;
   pics[0].disabled=value;
-  for(const b of sidePaths.keys())b.disabled=value;
+  for(const tile of sidePaths.keys())tile.inert=value;
   for(const go of phaseLinks)go.disabled=value||!canSplit();
   $("leftStep").disabled=$("rightStep").disabled=value;
   $("cancel").hidden=!value;
@@ -1119,7 +1121,7 @@ function bind(){
   bindStage();
   bindSampling();
   bindNavigation();
-  pics.forEach((p,i)=>p.onclick=()=>i&&target.value===i?level(i):selectPic(i));
+  pics.forEach((p,i)=>p.onclick=()=>selectPic(i));
   $("up").onclick=()=>level(-1);
   $("root").onclick=()=>level(0);
   function interrupt(at){
@@ -1169,7 +1171,7 @@ function bind(){
     if(watermark.isCodeShortcut(e)){
       e.preventDefault();openWatermarkDialog();return;
     }
-    if(!field||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.isContentEditable||e.target===openCode||e.target.matches(".phaseGo"))return;
+    if(!field||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.isContentEditable||e.target===openCode||e.target.closest(".phaseTile"))return;
     if(e.target.closest("textarea,select,input:not([type=range])"))return;
     if(e.code==="Space"||e.key===" "){
       e.preventDefault();

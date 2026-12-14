@@ -105,6 +105,16 @@ function draw(ctx,bright,options=defaults,preview=false,Path=root.Path2D){
       shade(ctx,w,top,top);
       shade(ctx,w,bottom,bottom);
     }else shade(ctx,w,top,bottom);
+    if(options.diamond){
+      // Fade the backing at the sides without clipping the letters to the tips.
+      const sides=ctx.createLinearGradient(0,0,w,0);
+      sides.addColorStop(0,"#0000");sides.addColorStop(.22,"#000");
+      sides.addColorStop(.78,"#000");sides.addColorStop(1,"#0000");
+      ctx.globalCompositeOperation="destination-in";
+      ctx.fillStyle=sides;
+      ctx.fillRect(0,0,w,h);
+      ctx.globalCompositeOperation="source-over";
+    }
   }
   // On small phase tiles the checker pattern would be larger than the letters.
   if(options.phase&&w<240){

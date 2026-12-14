@@ -48,28 +48,43 @@ a:hover{color:white}
   .phaseTile [aria-pressed=true]+.phaseGo:enabled{opacity:1;pointer-events:auto}
 }
 .branch{min-width:0}
-.branch>button:not(:first-child){display:none}
+.branch>[data-sub]:not(:first-child){display:none}
 #pictures[data-layers="1"] .family{display:flex;justify-content:center}
 #pictures[data-layers="1"] .phaseTile{width:50%}
 #pictures[data-layers="1"] .branch{display:none}
 #pictures[data-layers="3"] .family{grid-template-columns:1fr 1.62fr 1fr}
 #pictures[data-layers="3"] .branch{display:grid;grid-template-columns:1fr 1.85fr 1fr;grid-template-rows:1fr 1fr;align-items:center;gap:2px}
-#pictures[data-layers="3"] .branch>button{display:block}
-#pictures[data-layers="3"] .branch>button:first-child{grid-area:1/2/3/3}
+#pictures[data-layers="3"] .branch>[data-sub]{display:block}
+#pictures[data-layers="3"] .branch>[data-sub]:first-child{grid-area:1/2/3/3}
 .phaseSigns{pointer-events:none}
 .phaseMap{display:none;position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit}
 .cropped .phaseMap{display:block}
-.cropped .family button:not(.phaseGo),.family button.pannable{cursor:grab;touch-action:none;user-select:none}
-.cropped .family button:not(.phaseGo):active,.family button.pannable:active{cursor:grabbing}
+.cropped .family :is([data-pic],[data-sub]),.family .pannable{cursor:grab;touch-action:none;user-select:none}
+.cropped .family :is([data-pic],[data-sub]):active,.family .pannable:active{cursor:grabbing}
 .phaseMap::after{content:"";position:absolute;left:var(--view-x);top:var(--view-y);width:var(--view-w);height:var(--view-h);box-shadow:inset 0 0 0 1px white,0 0 0 1px #07131f,0 0 0 100vmax #05142175}
-.cropped .family button:is(:hover,:focus-visible,:active) .phaseMap::after{box-shadow:inset 0 0 0 1px #ffcf58,0 0 0 1px #07131f,0 0 0 100vmax #05142185}
+.cropped .family :is(:hover,:focus-visible,:active) .phaseMap::after{box-shadow:inset 0 0 0 1px #ffcf58,0 0 0 1px #07131f,0 0 0 100vmax #05142185}
 .family [data-sub]{border-radius:3px;outline-offset:1px}
 .family [data-sub]:is(:hover,:focus-visible){outline:1px solid var(--gold)}
 .family [data-sub]:is(:hover,:focus-visible) canvas{filter:none}
 .family [data-sub]:is(:hover,:focus-visible)::after{content:attr(data-sub);position:absolute;top:100%;left:50%;transform:translateX(-50%);background:#0b151d;color:var(--gold);white-space:nowrap;font:11px/16px monospace;z-index:1;pointer-events:none}
 .branch:nth-child(-n+3)>[data-sub]::after{top:auto;bottom:100%}
 .phase-focus [data-sub] canvas:first-child{filter:brightness(.36)}
-:is([data-pic],[data-sub]){position:relative;display:block;width:100%;aspect-ratio:9/20;padding:0;border:0;background:#152631;cursor:pointer;outline-offset:3px;border-radius:5px}
+:is([data-pic],[data-sub]){position:relative;display:block;width:100%;aspect-ratio:9/20;padding:0;border:0;background:#152631;outline-offset:3px;border-radius:5px}
+[data-pic]{cursor:pointer}
+/* Clip the picture and viewport, leaving the number and lettering above them. */
+.family .phaseDiamond{
+  --window:polygon(50% 0,100% 50%,50% 100%,0 50%);
+  background:transparent;border-radius:0;outline:none
+}
+.phaseDiamond>canvas:first-child,.phaseDiamond>.phaseMap{clip-path:var(--window)}
+.family .phaseDiamond:is(:hover,:focus-visible,[aria-pressed=true]){outline:none}
+.phaseDiamond:is(:hover,:focus-visible,[aria-pressed=true])::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:var(--gold);
+  clip-path:polygon(evenodd,50% 0,100% 50%,50% 100%,0 50%,50% 0,
+    50% 4px,2px 50%,50% calc(100% - 4px),calc(100% - 2px) 50%,50% 4px)
+}
+.phaseDiamond[aria-pressed=true]:not(:hover,:focus-visible)::before{background:var(--ice)}
 #stage{z-index:1;grid-column:2;grid-row:1/3;position:relative;height:100%;min-width:0;min-height:0;container-type:size}
 [data-pic="0"]{height:100%;aspect-ratio:auto;touch-action:pan-y}
 #pictures.detail [data-pic="0"]{cursor:grab;touch-action:none}
@@ -80,7 +95,7 @@ a:hover{color:white}
 #samplePath{display:flex;justify-content:center;flex-wrap:wrap;gap:3px}
 #samplePath select{background:#152631;color:inherit;border:1px solid var(--line);height:28px;font:inherit}
 #sampleLabel{overflow-wrap:anywhere}
-#average,#enterPhase{font-size:12px;height:26px}
+#average{font-size:12px;height:26px}
 .navigator{display:grid;grid-template-columns:43% 1fr;align-items:center;gap:10px}
 #map{position:relative;aspect-ratio:.722;touch-action:none;cursor:crosshair;overflow:hidden;background:#152631}
 #map canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -304,7 +319,7 @@ footer{border-top:1px solid var(--line);margin-top:42px;padding:24px 0}
 @media(max-width:1110px),(max-height:500px){
  #studio{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto 44px;align-items:start;gap:24px 14px}
  #paletteBar{grid-row:3}
- #pictures.detail [data-pic="0"],#pictures .family button{touch-action:pan-y pinch-zoom}
+ #pictures.detail [data-pic="0"],#pictures .family :is(button,[data-sub]){touch-action:pan-y pinch-zoom}
  #pictures{--space:calc(100vw - 52px);--h:min(calc(100svh - 20px),calc(var(--space)*.89));grid-column:1/-1;grid-row:1;justify-self:center;align-self:center}
  .dock{width:min(230px,100%)}
 }
