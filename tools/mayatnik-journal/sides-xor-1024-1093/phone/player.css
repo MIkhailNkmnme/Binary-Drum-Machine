@@ -181,6 +181,24 @@ html{scrollbar-gutter:stable}
 @media(min-width:1111px) and (min-height:501px){
   #studio{--available:calc(100svh - 12px);position:relative;grid-template-rows:var(--available)}
   #pictures{--h:min(var(--available),calc(var(--space) / (var(--aspect,.722) + .3)));z-index:1}
+  /* Keep the shadow between the palette and the canvases, even in portrait mode. */
+  #pictures::before,#pictures:not(.terminal)::after{
+    content:"";position:absolute;z-index:-1;pointer-events:none;inset-inline:0;bottom:-2px;
+    height:clamp(0px,calc(44px - (var(--available) - var(--h)) / 2),44px);
+  }
+  #pictures::before{
+    --edge:calc((100% - var(--w)) / 2);
+    --fade:min(88px,var(--edge));
+    background:linear-gradient(to right,transparent calc(var(--edge) - var(--fade)),
+      #060e14f5 var(--edge),#060e14f5 calc(100% - var(--edge)),
+      transparent calc(100% - var(--edge) + var(--fade)));
+  }
+  #pictures:not(.terminal)::after{
+    background:linear-gradient(#060e14cc,transparent 90%);
+    mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent);
+  }
+  #studio:has(#paletteBar:hover,#paletteBar.raised,#paletteBar :focus-visible) #pictures::before,
+  #studio:has(#paletteBar:hover,#paletteBar.raised,#paletteBar :focus-visible) #pictures::after{opacity:0}
   .dock{overscroll-behavior-y:contain;align-self:start;max-height:calc(var(--available) - 50px)}
   #paletteBar{position:absolute;bottom:4px;z-index:0;width:calc(100% - 24px);max-width:calc(round(down,100% - 125px,65px) + 101px)}
   #paletteBar:is(:hover,:has(:focus-visible),.raised){z-index:5;background:#07131ff2;box-shadow:0 0 0 4px #07131ff2}
