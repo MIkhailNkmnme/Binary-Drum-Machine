@@ -24,14 +24,46 @@ function choices(id,values,initial,label,title,onchange){
   state.value=initial;
   return state;
 }
-const rows=choices("rows",[512,1024,2096],1024,String,n=>n+" строк",()=>configure(+frame.value));
+const rows=choices("rows",[256,512,1024,2048],1024,String,n=>n+" строк",()=>configure(+frame.value));
 const fps=choices("fps",[1,2,5,10,20],5,String,n=>"Кадров в секунду — "+n,updateTracks);
 const targetName=n=>n?"Фаза "+n:"Поле";
 const target=choices("target",[1,0,2,3,4],0,n=>n||"◇",targetName,selectPic);
-const quality=choices("quality",[270,540,1080,2160],1080,String,n=>n+" × "+n*20/9,showResolution);
-const styles=["Прямая","Наклонная","Контурная","Без подписи"];
-const letter=choices("letter",[0,1,2,3],0,n=>["Ⅰ","Ⅱ","Ⅲ","–"][n],n=>styles[n],showSample);
+const quality=choices("quality",[135,270,540,1080,2160],1080,String,n=>n+" × "+n*20/9,showResolution);
+const settings=XorMark.mount($("marks"),()=>{showSample();if(field)paint()});
 let presetIndex=0;
+let rawField,chain=[],autoSave=new URLSearchParams(location.search).get("save")==="1";
+function phaseField(source){
+  if(!chain.length)return source;
+  let dx=0,dy=0,step=1;
+  for(const n of chain){
+    dx+=((n-1)%2)*step;dy+=((n-1)>>1)*step;step*=2;
+  }
+  const width=Math.ceil((source.width-dx)/step),height=Math.ceil((source.height-dy)/step);
+  const pixels=new Uint32Array(width*height);
+  for(let y=0,k=0;y<height;y++){
+    let p=(dy+step*y)*source.width+dx;
+    for(let x=0;x<width;x++,p+=step)pixels[k++]=source.pixels[p];
+  }
+  return {pixels,width,height};
+}
+function canSplit(){return field&&field.width>=2&&field.height>=2}
+function level(n){
+  if(!field||busy||n>0&&!canSplit())return;
+  if(n===0)chain=[];else if(n===-1)chain.pop();else chain.push(n);
+  field=phaseField(rawField);
+  cx=cy=.5;drag=null;mode="fit";
+  pictures.classList.remove("paper","detail");
+  views.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view==="fit")));
+  selectPic(0);paint();
+}
+function phaseInfo(){
+  const depth=chain.length;
+  $("path").textContent=["Поле",...chain].join(" → ")+" · 1/"+2**depth;
+  $("up").disabled=$("root").disabled=!depth;
+  target.limit(canSplit()?4:0);
+  pictures.classList.toggle("terminal",!canSplit());
+  for(let i=1;i<=4;i++)pics[i].disabled=!canSplit();
+}
 const num=i=>String(i+1).padStart(3,"0");
 const galleryFrame=i=>i===26?1093:1+2*Math.round(i*2047/99);
 const initial=Number(new URLSearchParams(location.search).get("preset"))-1;
@@ -46,8 +78,8 @@ const sizeLabel=w=>w+" × "+w*20/9;
 const count=()=>1+(+to.value-from.value)/2;
 const pinned=()=> $("loop").getAttribute("aria-pressed")==="true";
 const valid=id=>id===version;
-// The 2096-row field fits in the 2160 px sheet without resampling.
-const paperWidth=()=>+rows.value<=1024?1080*rows.value/1024:2160;
+const paperWidth=()=>1080*rows.value/1024/2**chain.length;
+const sheetScale=()=>Math.max(1,135/paperWidth());
 function updateTracks(){
   const labels=["XOR　"+frame.value+" \\ "+rows.value,"От　"+from.value,"До　"+to.value];
   [frame,from,to].forEach((el,i)=>{
@@ -65,17 +97,23 @@ function updateTracks(){
 }
 function selectPic(i){
   target.value=i;
-  $("chosen").textContent=targetName(i);
+  pictures.classList.toggle("phase-focus",i!==0||chain.length>0);
+  for(let n=1;n<pics.length;n++){
+    const action=(i===n?"Открыть подфазы фазы ":"Выбрать фазу ")+n;
+    pics[n].title=action;
+    pics[n].setAttribute("aria-label",action);
+  }
+  $("chosen").textContent=chain.length?"Фаза "+[...chain,...(i?[i]:[])].join(" → "):targetName(i);
   pics.forEach((p,n)=>p.setAttribute("aria-pressed",String(i===n)));
   const last=Number(quality.value)||1080;
   const native=paperWidth()/(i?2:1);
-  quality.limit(native);
-  quality.value=Math.min(last,native);
+  quality.limit(Math.max(135,native));
+  quality.value=Math.max(135,Math.min(last,native));
   showResolution();
 }
 function showResolution(){
   const native=paperWidth()/(target.value?2:1);
-  $("resolution").textContent=sizeLabel(quality.value)+(quality.value===native?" · 1:1":"");
+  $("resolution").textContent=sizeLabel(quality.value)+(quality.value===native?" · 1:1":quality.value>native?" · ×"+quality.value/native:"");
 }
 function setPalette(i,scroll=true){
   cards[presetIndex].button.setAttribute("aria-pressed","false");
@@ -98,54 +136,94 @@ function setPalette(i,scroll=true){
   if(field)paint();
 }
 
-// Monoline drafting strokes in a six-by-ten grid, independent of installed fonts.
-const letters={
-  Z:"M0 0H6L0 10H6",e:"M0 7H6V5L5 4H1L0 5V9L1 10H6",
-  r:"M0 10V4M0 6L2 4H5L6 5",k:"M0 0V10M6 4L0 8M2.5 6.4L6 10",
-  a:"M0 4H5L6 5V10H1L0 9V8L1 7H6",l:"M2 0V9L3 10H5",
-  i:"M3 4V10M3 1V1.4",u:"M0 4V9L1 10H5L6 9V4M6 9V10",
-  s:"M6 4H1L0 5V6L1 7H5L6 8V9L5 10H0",
-  1:"M1 2L3 0V10M0 10H6",0:"M0 2L2 0H4L6 2V8L4 10H2L0 8ZM1 9L5 1"
-};
-function word(ctx,text,x,y,unit){
-  const style=+letter.value;
-  if(style===3)return;
-  ctx.save();
-  ctx.translate(x,y);
-  ctx.scale(unit*(style===2 ? .84 : 1),unit);
-  ctx.transform(1,0,style===1 ? -.23 : 0,1,0,0);
-  ctx.lineWidth=style===2 ? .36 : .68;
-  ctx.lineJoin=ctx.lineCap="round";
-  const advance=style===2?13:10;
-  ctx.translate(-((text.length-1)*advance+6)/2,-5);
-  for(const c of text){
-    const path=new Path2D(letters[c]);
-    ctx.stroke(path);
-    if(style===2){ctx.translate(1,0);ctx.stroke(path);ctx.translate(-1,0)}
-    ctx.translate(advance,0);
-  }
-  ctx.restore();
-}
 function stamp(ctx,preview=false){
-  const {width:w,height:h}=ctx.canvas;
-  ctx.save();
-  ctx.strokeStyle=recipe.bright?"#0d2733":"#eefff9";
-  ctx.globalAlpha=preview ? .85 : .48;
-  if(preview){
-    word(ctx,"Zerkalius",w*.27,h/2,w/210);
-    word(ctx,"1001100",w*.77,h/2,w/210);
-  }else{
-    word(ctx,"Zerkalius",w/2,h*.065,w/284);
-    word(ctx,"1001100",w/2,h*.935,w/284);
-  }
-  ctx.restore();
+  XorMark.draw(ctx,recipe.bright,settings,preview);
 }
 function showSample(){
-  $("styleName").textContent="PNG · "+styles[letter.value];
   const c=$("signature"), ctx=c.getContext("2d");
   ctx.fillStyle="#"+recipe.tones.split(" ")[1];
   ctx.fillRect(0,0,c.width,c.height);
   stamp(ctx,true);
+}
+
+function mountPaint(){
+  const panel=$("paintBox"), toggle=$("paintToggle"), original=engine.original;
+  let changes={}, active=-1;
+  toggle.onclick=()=>{
+    panel.hidden=!panel.hidden;
+    toggle.setAttribute("aria-expanded",String(!panel.hidden));
+  };
+  const state=key=>changes[key]??original[key];
+  const refresh=[];
+  function apply(patch){
+    Object.assign(changes,patch);
+    engine.recolor(changes);
+    refresh.forEach(update=>update());
+    launch(+frame.value);
+  }
+  function group(title){
+    const text=document.createElement("small"),group=document.createElement("div");
+    text.textContent=title;panel.append(text,group);
+    return group;
+  }
+  function button(host,icon,title,pressed,click){
+    const b=document.createElement("button");
+    b.textContent=icon;b.title=title;b.setAttribute("aria-label",title);
+    b.onclick=click;host.append(b);
+    refresh.push(()=>b.setAttribute("aria-pressed",String(!!pressed())));
+  }
+  const presets=group("Рецепты Ромба");
+  engine.presets.forEach(({name,description,settings},i)=>{
+    button(presets,i+1,name+" · "+description,()=>active===i,()=>{
+      active=i;changes={colorHoleCounts:false};apply(settings);
+    });
+  });
+  const caption=document.createElement("output");panel.append(caption);
+  refresh.push(()=>caption.textContent=engine.presets[active]?.name||"СтороныЧерёд");
+  const modes=group("Цвета симметрии");
+  button(modes,"↺","Восстановить раскраску обоев",()=>false,()=>{active=-1;changes={};apply({})});
+  const count=()=>!state("patternColors")?0:state("patternFourthMode")?4:state("patternThirdMode")?3:2;
+  for(const n of [2,3,4])button(modes,n,"Число цветов — "+n,()=>count()===n,()=>{
+    const on=count()!==n;
+    apply({patternColors:on,patternThirdMode:on&&n>=3,patternFourthMode:on&&n===4});
+  });
+  const areas=group("Область");
+  engine.areas.forEach(([key,title],i)=>button(areas,["✚","✳","×","▦","1","◇"][i],title,
+    ()=>state("patternArea")===key,()=>apply({patternArea:key,patternColors:true})));
+  const area=document.createElement("output");panel.append(area);
+  refresh.push(()=>area.textContent=engine.areas.find(([key])=>key===state("patternArea"))?.[1]||"");
+  const fill=group("Ряды, заливки и переходы");
+  for(const [key,icon,title] of [
+    ["alternateRowColors","≡","Цвет рядов"],["patternOnly","◈","Только раскрашенные клетки"],
+    ["patternSideColumns","↔","Боковые столбцы"],["patternExcludeTop","△","Исключить верхние строки"],
+    ["patternTransitions","⇆","Переходы"],["largeAreaFill","▰","Заливка областей"],
+    ["fillHoles","●","Закрасить дырки"],["colorHoleCounts","№","Цвет по числу дырок"],
+    ["fillBetween","↕","Между областями"],["fillBetweenFour","✜","Между с четырёх сторон"],
+    ["adjacentFill","✣","Соседние клетки"],["showDiagonalFill","╱","Диагонали"]
+  ])button(fill,icon,title,()=>state(key),()=>{
+    const patch={[key]:!state(key)};
+    if(key==="fillBetweenFour"||key==="fillBetween"){
+      patch[key==="fillBetween"?"fillBetweenFour":"fillBetween"]=false;
+      patch.fillBetweenHorizontal=patch.fillBetweenVertical=true;
+    }
+    if(key==="patternTransitions"&&!state("transitionLevels"))patch.transitionLevels=2;
+    apply(patch);
+  });
+  const swatches=group("Биты 0, 1 и узоры");
+  for(const [key,index,title] of [["bitPalette",0,"Бит 0"],["bitPalette",1,"Бит 1"],
+    ["patternPalette",0,"Узор 1"],["patternPalette",1,"Узор 2"],["patternAxisColor",null,"Ось"],
+    ["patternFourthColor",null,"Четвёртый цвет"],["transitionPalette",0,"Переход 1"],["transitionPalette",1,"Переход 2"]]){
+    const wrap=document.createElement("label"), input=document.createElement("input");
+    wrap.title=title;input.type="color";input.setAttribute("aria-label",title);
+    input.onchange=()=>{
+      const value=index===null?input.value:[...state(key)];
+      if(index!==null)value[index]=input.value;
+      apply({[key]:value});
+    };
+    refresh.push(()=>input.value=index===null?state(key):state(key)[index]);
+    wrap.append(input);swatches.append(wrap);
+  }
+  refresh.forEach(update=>update());
 }
 
 function background(w,gif){
@@ -163,11 +241,11 @@ function pixelsFor(picture,w,bg,gif=false){
   const width=Math.ceil(sw/ratio),height=Math.ceil(sh/ratio);
   const left=Math.floor((w-width)/2), top=Math.floor((w*20/9-height)/2);
   const out=bg.slice(), pitch=field.width*stride;
-  const sample=ratio;
+  const sample=Math.max(1,ratio);
   for(let y=0;y<height;y++){
-    const line=(top+y)*w+left, base=(y*ratio*stride+dy)*field.width+dx;
+    const line=(top+y)*w+left, base=(Math.floor(y*ratio)*stride+dy)*field.width+dx;
     for(let x=0;x<width;x++){
-      const k=line+x, origin=base+x*ratio*stride;
+      const k=line+x, origin=base+Math.floor(x*ratio)*stride;
       if(sample===1||gif){
         const s=gif&&sample>1?Math.floor(sample/2)-(y&1):0;
         const t=gif&&sample>1?Math.floor(sample/2)-(x&1):0;
@@ -184,6 +262,21 @@ function pixelsFor(picture,w,bg,gif=false){
       out[k]=0xff000000|Math.round(r/n)|Math.round(g/n)<<8|Math.round(b/n)<<16;
     }
   }
+  if(gif){
+    // Extended colour recipes may exceed the GIF table. Leave smaller palettes exact.
+    const seen=new Set();
+    for(const px of out){
+      seen.add(px);
+      if(seen.size>256){
+        for(let j=0;j<out.length;j++){
+          const c=out[j];
+          out[j]=0xff000000|Math.round((c&255)*7/255)*36|
+            (Math.round((c>>>8&255)*7/255)*36)<<8|(Math.round((c>>>16&255)/85)*85)<<16;
+        }
+        break;
+      }
+    }
+  }
   return new Uint8ClampedArray(out.buffer);
 }
 function paintCanvas(canvas,picture,w,save=false){
@@ -192,7 +285,7 @@ function paintCanvas(canvas,picture,w,save=false){
   const ctx=canvas.getContext("2d",{alpha:false});
   if(!ctx)throw Error("Браузеру не хватает памяти. Снизьте качество.");
   ctx.putImageData(new ImageData(pixelsFor(picture,w,background(w,false)),w,h),0,0);
-  if(save)stamp(ctx);
+  if(save||picture||canvas===sheet)stamp(ctx);
 }
 const sheet=document.createElement("canvas"), screen=pics[0].firstElementChild;
 const pictures=$("pictures"), map=$("map"), box=map.querySelector("i");
@@ -204,28 +297,30 @@ function showView(){
   if(!field)return;
   const W=field.width,H=field.height;
   const paper=mode==="paper", zoom=Number(mode)||0;
-  const left=Math.floor((sheet.width-W)/2), top=Math.floor((sheet.height-H)/2);
+  const unit=sheetScale(),left=Math.floor((sheet.width-W*unit)/2),top=Math.floor((sheet.height-H*unit)/2);
   const rect=screen.getBoundingClientRect();
   const w=Math.max(1,Math.round(rect.width*devicePixelRatio));
   const h=Math.max(1,Math.round(rect.height*devicePixelRatio));
   if(screen.width!==w||screen.height!==h){screen.width=w;screen.height=h}
   const ctx=screen.getContext("2d",{alpha:false});
-  ctx.imageSmoothingEnabled=!zoom;
+  ctx.imageSmoothingEnabled=!zoom&&(paper||w<W);
   if(!zoom)ctx.imageSmoothingQuality="high";
   if(paper)ctx.drawImage(sheet,0,0,w,h);
-  else if(!zoom)ctx.drawImage(sheet,left,top,W,H,0,0,w,h);
+  else if(!zoom)ctx.drawImage(sheet,left,top,W*unit,H*unit,0,0,w,h);
   else{
     cx=clamp(cx,Math.min(.5,w/(2*W*zoom)),Math.max(.5,1-w/(2*W*zoom)));
     cy=clamp(cy,Math.min(.5,h/(2*H*zoom)),Math.max(.5,1-h/(2*H*zoom)));
     // Integer output coordinates keep cell edges sharp even when the viewport is odd.
     ctx.fillStyle="#101b23";
     ctx.fillRect(0,0,w,h);
-    ctx.drawImage(sheet,Math.round(w/2-(left+cx*W)*zoom),Math.round(h/2-(top+cy*H)*zoom),
-      sheet.width*zoom,sheet.height*zoom);
+    ctx.drawImage(sheet,left,top,W*unit,H*unit,Math.round(w/2-cx*W*zoom),Math.round(h/2-cy*H*zoom),W*zoom,H*zoom);
   }
   const nx=zoom?Math.min(1,w/(W*zoom)):1, ny=zoom?Math.min(1,h/(H*zoom)):1;
   const x=zoom?cx-nx/2:0,y=zoom?cy-ny/2:0;
   area={x,y,nx,ny};
+  const aligned=(c,n)=>!!zoom&&n<1&&[c-n/2,c,c+n/2].some(t=>Math.abs(.5-t)<1e-8);
+  map.classList.toggle("snap-x",aligned(cx,nx));
+  map.classList.toggle("snap-y",aligned(cy,ny));
   Object.assign(box.style,{left:x*100+"%",top:y*100+"%",width:nx*100+"%",height:ny*100+"%"});
   const label=zoom?zoom+":1":Math.round(100*h/(paper?sheet.height:H))+"%";
   $("viewLabel").textContent=label+"\n"+(1+Math.round(y*H))+"–"+Math.round((y+ny)*H);
@@ -243,10 +338,22 @@ function detail(){
   if(!Number(mode))view(1);
   while(area.nx===1&&area.ny===1&&+mode<8)view(+mode*2);
 }
+function snapAxis(value,fraction,tolerance){
+  const half=fraction/2;
+  let position=clamp(value,half,1-half),distance=tolerance;
+  for(const candidate of [.5,.5-half,.5+half]){
+    if(candidate<half||candidate>1-half)continue;
+    const d=Math.abs(candidate-value);
+    if(d<distance){position=candidate;distance=d}
+  }
+  return position;
+}
 function navigate(e){
   if(!drag||drag.id!==e.pointerId||!field)return;
-  cx=drag.cx+(e.clientX-drag.x)*drag.sx;
-  cy=drag.cy+(e.clientY-drag.y)*drag.sy;
+  // Always measure from the original pointer anchor so the drag can exit a snap.
+  const radius=e.altKey?0:drag.mini?3.5:7;
+  cx=snapAxis(drag.cx+(e.clientX-drag.x)*drag.sx,area.nx,radius*Math.abs(drag.sx));
+  cy=snapAxis(drag.cy+(e.clientY-drag.y)*drag.sy,area.ny,radius*Math.abs(drag.sy));
   showView();
 }
 function bindNavigation(){
@@ -265,10 +372,11 @@ function bindNavigation(){
       if(mini){
         const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
         if(!Number(mode)||area.nx===1&&area.ny===1||e.target!==box){
-          detail();cx=x;cy=y;showView();
+          detail();cx=snapAxis(x,area.nx,e.altKey?0:3.5/r.width);
+          cy=snapAxis(y,area.ny,e.altKey?0:3.5/r.height);showView();
         }
       }
-      drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx,cy,
+      drag={id:e.pointerId,mini,x:e.clientX,y:e.clientY,cx,cy,
         sx:(mini?1:-area.nx)/r.width,sy:(mini?1:-area.ny)/r.height};
       el.setPointerCapture(e.pointerId);
     };
@@ -285,14 +393,15 @@ function bindNavigation(){
   if(window.ResizeObserver)new ResizeObserver(showView).observe(pics[0]);
 }
 function paint(){
-  const w=paperWidth(),W=field.width,H=field.height;
+  phaseInfo();
+  const unit=sheetScale(),w=paperWidth()*unit,W=field.width*unit,H=field.height*unit;
   pictures.style.setProperty("--aspect",String(W/H));
   paintCanvas(sheet,0,w);
   const ctx=mapCanvas.getContext("2d");
   ctx.imageSmoothingQuality="high";
   ctx.drawImage(sheet,Math.floor((w-W)/2),Math.floor((sheet.height-H)/2),W,H,0,0,mapCanvas.width,mapCanvas.height);
   showView();
-  for(let i=1;i<pics.length;i++)paintCanvas(pics[i].firstElementChild,i,Math.min(540,w/2));
+  if(canSplit())for(let i=1;i<pics.length;i++)paintCanvas(pics[i].firstElementChild,i,Math.max(135,Math.min(540,w/2)));
   updateThumbnails();
 }
 function lock(value){
@@ -330,12 +439,13 @@ function launch(at){
     const started=performance.now();
     try{
       if(!await seek(at,id)||!valid(id))return;
-      field=engine.render();
+      rawField=engine.render();field=phaseField(rawField);
       current=at;
       paint();
       status("");
       $("play").disabled=$("back").disabled=$("next").disabled=false;
       $("gif").disabled=$("png").disabled=false;
+      if(autoSave){autoSave=false;save(false);return}
       if(playing)timer=setTimeout(tick,Math.max(0,1000/fps.value-(performance.now()-started)));
     }catch(e){stop();message(e)}
   },0);
@@ -349,7 +459,7 @@ function configure(at){
   ++version;
   drag=null;
   backgrounds.clear();
-  field=null;
+  field=rawField=null;chain=[];
   engine.configure(+rows.value);
   selectPic(target.value);
   status("Расчёт　→ "+at);
@@ -390,7 +500,7 @@ async function save(gif){
   stop();
   const id=++version, at=current, w=+quality.value,h=w*20/9, i=target.value;
   const first=+from.value,last=+to.value;
-  const name=["XOR",num(presetIndex),"N"+rows.value,i?"P"+i:"field",w].join("-");
+  const name=["XOR",num(presetIndex),"N"+rows.value,chain.length||i?"P"+[...chain,...(i?[i]:[])].join("-"):"field",w].join("-");
   lock(true);
   let sink,notice="";
   try{
@@ -411,7 +521,7 @@ async function save(gif){
       const info="GIF　"+(1+(n-first)/2)+" / "+count()+"　";
       status(info);
       if(!await seek(n,id,info)||!valid(id))return;
-      field=engine.render();
+      rawField=engine.render();field=phaseField(rawField);
       const rgba=pixelsFor(i,w,bg,true);
       await sink.append(await exporter.add([rgba],100/fps.value));
       if(!valid(id))return;
@@ -434,7 +544,9 @@ async function save(gif){
 }
 function bind(){
   bindNavigation();
-  pics.forEach((p,i)=>p.onclick=()=>selectPic(i));
+  pics.forEach((p,i)=>p.onclick=()=>i&&target.value===i?level(i):selectPic(i));
+  $("up").onclick=()=>level(-1);
+  $("root").onclick=()=>level(0);
   $("back").onclick=()=>{stop();launch(Math.max(1,current-2))};
   $("next").onclick=()=>{stop();launch(Math.min(4095,current+2))};
   frame.oninput=()=>{stop();launch(+frame.value)};
@@ -464,7 +576,7 @@ function bind(){
   window.addEventListener("pagehide",e=>{if(!e.persisted)release(previousFile)});
 }
 // Cache a small palette-index grid once per frame. Only visible cards are coloured.
-const tw=72,th=160,indices=new Uint8Array(tw*th*9);
+const tw=72,th=160,indices=new Uint32Array(tw*th*9);
 const keys=new Map(source.map((pixel,i)=>[pixel,i+1]));
 function drawCard(card){
   const r=card.recipe;
@@ -474,12 +586,13 @@ function drawCard(card){
   for(let k=0;k<out.length;k++){
     let red=0,green=0,blue=0;
     for(let t=9*k;t<9*k+9;t++){
-      const pixel=colors[indices[t]]??card.bg[k];
+      const key=indices[t],pixel=key>255?key:(colors[key]??card.bg[k]);
       red+=pixel&255;green+=pixel>>>8&255;blue+=pixel>>>16&255;
     }
     out[k]=0xff000000|Math.round(red/9)|Math.round(green/9)<<8|Math.round(blue/9)<<16;
   }
   card.ctx.putImageData(image,0,0);
+  XorMark.draw(card.ctx,r.bright,settings);
 }
 function updateThumbnails(){
   const w=paperWidth(), x0=Math.floor((w-field.width)/2),y0=Math.floor((w*20/9-field.height)/2);
@@ -493,7 +606,8 @@ function updateThumbnails(){
       const col=Math.floor((x+.5)*step)-x0-(x&1)*shift;
       if(col<0||col>=field.width)continue;
       const k=(Math.floor(y/3)*tw+Math.floor(x/3))*9+(y%3)*3+x%3;
-      indices[k]=keys.get(field.pixels[row*field.width+col])||0;
+      const pixel=field.pixels[row*field.width+col];
+      indices[k]=pixel>>>24?(keys.get(pixel)??pixel):0;
     }
   }
   for(const card of cards)if(card.visible)drawCard(card);
@@ -530,9 +644,9 @@ host.onload=async()=>{
   try{
     engine=await host.contentWindow.xorWallpaper;
     if(!engine)throw Error("Движок временно недоступен. Обновите страницу.");
-    bind();lock(false);configure(+frame.value);
+    mountPaint();bind();lock(false);configure(+frame.value);
   }catch(e){message(e)}
 };
-host.src="../../../../mayatnik/romb-2.html?wallpaper=1093&v=566";
+host.src="../../../../mayatnik/romb-2.html?wallpaper=1093&v=567";
 document.body.append(host);
 })();

@@ -18008,18 +18008,27 @@
 
   // Dedicated same-origin wallpaper player. No editor, URL restore, local preferences or transport.
   if (draftTwo && window.parent !== window && query.get("wallpaper") === "1093") {
-    // Only this isolated viewer offers a non-power-of-two height.
-    size.add(new Option("2096","2096"));
     window.xorWallpaper = fetch("../tools/mayatnik-journal/sides-xor-1024-1093/scene.json").then(async response => {
       if (!response.ok) throw Error("Сцена XOR недоступна.");
       const scene = await response.json();
       const routes = scene.routes.map(entries => new Map(entries));
-      let raster, points;
+      let raster, points, colors={};
       return {
+        presets:colorPresets,
+        original:scene.settings,
+        areas:Array.from(patternArea.options,item=>[item.value,item.textContent]),
+        recolor(settings){
+          // Rebuild only the local paint layers. Retain the motion and checkpoints.
+          colors=settings;
+          restore({...scene.settings,...colors,rows:Number(size.value)});
+          clearAreaFillHistory();
+          invalidateContourRegions();
+          syncPalette(getComputedStyle(root));
+        },
         configure(rows) {
-          if (![512,1024,2048,2096].includes(rows)) throw Error("Неизвестный размер поля");
+          if (![256,512,1024,2048].includes(rows)) throw Error("Неизвестный размер поля");
           raster = null;
-          restore({...scene.settings, rows});
+          restore({...scene.settings,...colors,rows});
           reset({routes, frame:0}, {legacyEdges:false, wallpaper:true});
           syncPalette(getComputedStyle(root));
           const [[,y,flip],[,other]] = scene.settings.freeSidePositions;

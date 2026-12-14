@@ -49,7 +49,68 @@ function draw(ctx,bright,options=defaults,preview=false,Path=root.Path2D){
   line("1001100.online",h*(preview ? .77:.923),w/182);
   ctx.restore();
 }
-const api={draw,defaults,fonts,colors,weights};
+function mount(host,change){
+  const params=new URLSearchParams(location.search);
+  const initial={...defaults};
+  for(const key of ["font","weight"]){
+    const n=Number(params.get(key));
+    if(params.has(key)&&Number.isInteger(n)&&(key==="font"?fonts:weights)[n])initial[key]=n;
+  }
+  const ink=params.get("color");
+  if(/^#[0-9a-f]{6}$/i.test(ink))initial.color=ink;
+  const state=initial;
+  const css=document.createElement("style");
+  css.textContent=`
+  .marks{display:flex;gap:12px 20px;flex-wrap:wrap;align-items:start;justify-content:center}
+  .marks>div{display:grid;justify-items:center;gap:3px}
+  .marks small{font:12px/1.4 system-ui;color:#b3c7cd}
+  .marks section{display:flex;justify-content:center;align-items:center}
+  .marks .key{position:relative;display:grid;place-content:center;margin:0;border:0;padding:0;width:38px;height:38px;background:#12202b;color:#deedf0;font:600 13px system-ui;cursor:pointer;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+  .marks .key:before,.marks .key[aria-pressed=true]:after{content:"";position:absolute;inset:6px;transform:rotate(45deg);border:1px solid currentColor}
+  .marks .key[aria-pressed=true]:after{inset:9px}
+  .marks .key:is([aria-pressed=true],:hover,:focus-visible){color:#ffc982;background:#263747}
+  .marks .key i{width:12px;height:12px;transform:rotate(45deg)}
+  .marks input[type=color]{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}
+  .marks .key:focus-within{color:#fff;background:#366977}
+  .right .marks{gap:4px}
+  @media(max-width:1500px){.right .marks .key{width:33px;height:33px;font-size:11px}}
+  @media(max-width:385px){.right .marks .key{width:28px;height:28px;font-size:10px}}
+  `;
+  document.head.append(css);
+  host.classList.add("marks");
+  function group(key,names,values,symbols,caption){
+    const wrap=document.createElement("div"),label=document.createElement("small"),line=document.createElement("section");
+    wrap.append(label,line);host.append(wrap);
+    const keys=values.map((v,i)=>{
+      const custom=v==="custom";
+      const el=document.createElement(custom?"label":"button");
+      el.className="key";el.title=names[i];el.setAttribute("aria-label",names[i]);
+      el.textContent=symbols[i];
+      if(key==="color"&&i>0&&!custom){
+        const patch=document.createElement("i");patch.style.background=v;el.append(patch);
+      }
+      function set(value){state[key]=value;sync();change()}
+      if(custom){
+        const input=document.createElement("input");
+        input.type="color";input.setAttribute("aria-label",names[i]);
+        input.value=state.color==="auto"?"#41d7d2":state.color;
+        input.oninput=()=>set(input.value);el.append(input);
+      }else el.onclick=()=>set(v);
+      line.append(el);return el;
+    });
+    function sync(){
+      const i=values.indexOf(state[key]);
+      label.textContent=caption+" · "+(i<0?state[key]:names[i]);
+      keys.forEach((el,j)=>el.setAttribute("aria-pressed",String(j===(i<0?keys.length-1:i))));
+    }
+    sync();
+  }
+  group("font",fonts,[0,1,2,3,4],["Ⅰ","Ⅱ","Ⅲ","Ⅳ","–"],"Шрифт");
+  group("weight",["Обычная","Жирная","Сверхжирная"],[0,1,2],["1","2","3"],"Толщина");
+  group("color",["Авто","Белый","Тёмный","Золотой","Свой"],[...colors.slice(0,4),"custom"],["А","","","", "+"],"Цвет");
+  return state;
+}
+const api={draw,defaults,fonts,colors,weights,mount};
 if(typeof module==="object")module.exports=api;
 else root.XorMark=api;
 })(globalThis);

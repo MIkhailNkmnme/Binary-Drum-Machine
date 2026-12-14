@@ -16,18 +16,40 @@ img{display:block;width:100%}img.sheet{position:absolute;width:592.592593%;max-w
 figcaption{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-top:9px;font-size:12px}
 b{color:#f8f1de;font-size:14px}a:hover b{color:#a5f6d9}
 footer{border-top:1px solid #39414a;padding-top:24px}footer a{text-decoration:underline}
+figure div canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#marks{margin:20px 0 12px}
+#info{font-size:14px;text-align:center}
+footer a{display:inline-block;margin:5px}
 </style>
+<script src="colors.js"></script><script src="mark.js?v=1"></script>
 <header>
 <div><small>ЗЕРКАЛИУС　 /　 1080 × 2400</small><h1>XOR · 1093</h1>
-<p>Нажмите на рисунок для PNG или выберите ▶ для запуска с теми же цветами.</p></div>
-<a href="player.html">▶ Поле и четыре фазы</a>
-<a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-1093-phone-100-2026-12-14/XOR-1093-100-Wallpapers.zip">Скачать все ↓ ZIP</a>
+<p>Зеркалиус　/　1001100.online</p></div>
+<a id="open" href="player.html">▶ Поле и четыре фазы</a>
+<a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-1093-phone-100-2026-12-14-signed/XOR-1093-100-Signed.zip">100 с подписями ↓ ZIP</a>
 </header>
-<main></main>
-<footer><a href="catalog.csv">Кадры, цвета и контрольные суммы</a></footer>
+<div id="marks"></div><p id="info"></p><main></main>
+<footer><a href="signed.csv">Кадры, цвета и контрольные суммы</a>
+<a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-1093-phone-100-2026-12-14/XOR-1093-100-Wallpapers.zip">Исходный ZIP без подписей</a></footer>
 <script>
 const local=location.protocol==="file:",base=local?"":"https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-1093-phone-100-2026-12-14/";
 const frames=[1,43,83,125,167,207,249,291,331,373,415,455,497,539,579,621,663,705,745,787,829,869,911,953,993,1035,1093,1117,1159,1201,1241,1283,1325,1365,1407,1449,1489,1531,1573,1613,1655,1697,1737,1779,1821,1861,1903,1945,1985,2027,2069,2111,2151,2193,2235,2275,2317,2359,2399,2441,2483,2523,2565,2607,2647,2689,2731,2771,2813,2855,2895,2937,2979,3019,3061,3103,3143,3185,3227,3267,3309,3351,3391,3433,3475,3517,3557,3599,3641,3681,3723,3765,3805,3847,3889,3929,3971,4013,4053,4095];
+const signed=base.replace("2026-12-14/","2026-12-14-signed/");
+const items=[];
+const styleState=XorMark.mount(document.getElementById("marks"),refresh);
+function refresh(){
+  const query=new URLSearchParams(styleState), plain=styleState.font===4;
+  const standard=Object.keys(styleState).every(k=>styleState[k]===XorMark.defaults[k]);
+  document.getElementById("info").textContent=(standard||plain?"Нажмите на рисунок для PNG. ":"Нажмите на рисунок для сборки своего PNG в плеере. ")+"ZIP содержит стандартную подпись.";
+  document.getElementById("open").href="player.html?"+query;
+  for(const {a,play,overlay,name,i} of items){
+    const ctx=overlay.getContext("2d");
+    ctx.clearRect(0,0,overlay.width,overlay.height);
+    XorMark.draw(ctx,XorColors.recipes[i].bright,styleState);
+    play.href="player.html?preset="+(i+1)+"&"+query;
+    a.href=standard?signed+name:plain?base+name:play.href+"&save=1";
+  }
+}
 for(const [i,n] of frames.entries()){
   const number=String(i+1).padStart(3,"0"),name="XOR-"+number+"-"+String(n).padStart(4,"0")+".png";
   const a=document.createElement("a");
@@ -39,7 +61,7 @@ for(const [i,n] of frames.entries()){
   image.className="sheet";
   image.style.left=-(45+i%5*310)/270*100+"%";
   image.style.top=-(130+Math.floor(i%25/5)*700)/600*100+"%";
-  image.onerror=()=>{image.onerror=null;image.className="";image.src=a.href};
+  image.onerror=()=>{image.onerror=null;image.className="";image.src=base+name};
   image.src=base+"plate-"+(Math.floor(i/25)+1)+".jpg";
   a.querySelector("div").append(image);
   const cell=document.createElement("div"),play=document.createElement("a");
@@ -47,8 +69,12 @@ for(const [i,n] of frames.entries()){
   play.title="Открыть в плеере с палитрой № "+number;
   play.textContent="▶　PNG / GIF";
   play.style.cssText="display:block;color:#92c9cd;font:12px/2.4 monospace";
+  const overlay=document.createElement("canvas");overlay.width=180;overlay.height=400;
+  a.querySelector("div").append(overlay);
+  items.push({a,play,overlay,name,i});
   cell.append(a,play);
   document.querySelector("main").append(cell);
 }
+refresh();
 </script>
 </html>
