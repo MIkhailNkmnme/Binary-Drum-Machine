@@ -345,7 +345,7 @@
   const vertexAntistepButton = byId("romb-vertex-antistep");
   const vertexBothSidesButton = byId("romb-vertex-both-sides");
   const clockwiseVertices = [0, 1, 3, 2], clockwiseTriangle = [0, 1, 2];
-  const vertexOrders = {ordinary: [0], cw: clockwiseVertices, ccw: [0, 2, 3, 1],
+  const vertexOrders = {ordinary: [0], ...(draftTwo ? {rowInward:[0], rowOutward:[0]} : {}), cw: clockwiseVertices, ccw: [0, 2, 3, 1],
     lower: [1, 2], baseUp: [0], topSides: [0, 2, 0, 1], cwRhomb: clockwiseVertices, opposing: clockwiseVertices};
   const triangleVertexOrders = {cw: clockwiseTriangle, ccw: [0, 2, 1], opposing: clockwiseTriangle};
   const vertexCombinedControls = byId("romb-vertex-combined");
@@ -1219,6 +1219,10 @@
     }
     options.vertexAntistep = !hubFour && saved.vertexAntistep === true;
     options.vertexBothSides = !hubFour && saved.vertexBothSides === true;
+    if (rowVertexRoute()) {
+      options.vertexBothSides = options.vertexAntistep = false;
+      setMiddleRowMode("single");
+    }
     options.fractalUpper = !hubFour && saved.fractalUpper === true;
     options.fractalLower = !hubFour && !hubTriangleFeed && saved.fractalLower === true;
     options.fractalDownMode = !hubFour && !hubTriangleFeed && ["parallel", "cascade"].includes(saved.fractalDownMode) ? saved.fractalDownMode : "off";
@@ -2769,8 +2773,8 @@
       button.disabled = fractalActive();
       button.setAttribute("aria-pressed", String((builder?.active ? builder.side : triangleSide()) === button.dataset.rombTriangleSide));
     }
-    reflectedLowerButton.disabled = fractalActive() || options.triangleOnly;
-    reflectedLowerButton.setAttribute("aria-pressed", String(!options.lowerPairXor && !options.reflectedLowerInverse));
+    reflectedLowerButton.disabled = fractalActive() || options.triangleOnly || rowVertexRoute();
+    reflectedLowerButton.setAttribute("aria-pressed", String(!rowVertexRoute() && !options.lowerPairXor && !options.reflectedLowerInverse));
     if (lowerLeftTurnButton) {
       lowerLeftTurnButton.disabled = !canTurnLowerLeft();
       lowerLeftTurnButton.setAttribute("aria-pressed", String(options.lowerLeftTurn && !lowerLeftTurnButton.disabled));
@@ -2779,7 +2783,7 @@
         : "От центра вниз скопировать биты левой половины среднего ряда и строить XOR влево";
     }
     reflectedLowerInverseButton.disabled = reflectedLowerButton.disabled || selectedAssembly === "four";
-    reflectedLowerInverseButton.setAttribute("aria-pressed", String(options.reflectedLowerInverse));
+    reflectedLowerInverseButton.setAttribute("aria-pressed", String(!rowVertexRoute() && options.reflectedLowerInverse));
     for (const [button, mode] of middleRowButtons) {
       button.disabled = reflectedLowerInverseButton.disabled || (mode === "duplicate" && options.lowerPairXor);
       button.setAttribute("aria-pressed", String(!button.disabled && options.middleRowMode === mode));
@@ -2799,8 +2803,8 @@
       button.setAttribute("aria-pressed", String(button.dataset.rombVertexCombined === options.vertexRoute));
     }
     for (const [button, key] of [[vertexAntistepButton, "vertexAntistep"], [vertexBothSidesButton, "vertexBothSides"]]) {
-      button.disabled = fractalActive() || !usesVertexRoute();
-      button.setAttribute("aria-pressed", String(usesVertexRoute() && options[key]));
+      button.disabled = fractalActive() || !usesVertexRoute() || rowVertexRoute();
+      button.setAttribute("aria-pressed", String(!button.disabled && options[key]));
     }
     const both = isJoint();
     for (const [key, select, id] of [["x", horizontalMotion, "romb-horizontal-enabled"], ["y", verticalMotion, "romb-vertical-enabled"]]) {
@@ -2882,14 +2886,28 @@
     endPaintedRow = foldY ? field.H : Math.max(endPaintedRow, bottom);
     const fromBottom = corner === 3 ||
       (alternatesDirection() && frame % 2 === 1);
-    const draw = options.triangleOnly && options.vertexRoute === "baseUp" ? drawBaseUpTriangle
+    const draw = rowVertexRoute() ? drawRowVertices
+      : options.triangleOnly && options.vertexRoute === "baseUp" ? drawBaseUpTriangle
       : fromBottom ? drawUpwardPass : drawPass;
     if (foldX || foldY || triangleSide() !== "both") {
       drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw, corner);
     } else {
       draw(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, options, corner);
     }
-    if (initialApexSeeds) {
+    if (initialApexSeeds && rowVertexRoute()) {
+      for (let r = 0; r < rows; r++) {
+        const upper = r < depth, center = upper ? upperColumn : lowerColumn;
+        const {distance} = vertexRowBand(options.vertexRoute, depth, r);
+        let y = (upper ? upperTop : lowerTop) + r;
+        if (foldY) y = MayatnikEdgeFlow.mapColumn(y, field.H, !routeWrapY);
+        for (const sign of [-1, 1]) {
+          if (distance && (triangleSide() === "left" ? sign > 0 : triangleSide() === "right" && sign < 0)) continue;
+          let x = center + sign * distance;
+          if (foldX) x = MayatnikEdgeFlow.mapColumn(x, field.W, !routeWrap);
+          if (x >= 0 && x < field.W && y >= 0 && y < field.H) initialApexSeeds.add(y * field.W + x);
+        }
+      }
+    } else if (initialApexSeeds) {
       let x = upperColumn, y = upperTop;
       if (fromBottom) {
         x = lowerColumn;
@@ -2917,6 +2935,10 @@
 
   function alternatesDirection() {
     return options.alternateXor && canAlternateDirection();
+  }
+
+  function rowVertexRoute(route = options.vertexRoute) {
+    return route === "rowInward" || route === "rowOutward";
   }
 
   function usesVertexRoute() {
@@ -2971,10 +2993,12 @@
       for (let row = 0; row < rows; row++) {
         const upper = row < depth;
         const center = upper ? upperColumn : lowerColumn;
-        const radius = upper ? row : rows - 1 - row;
+        const band = rowVertexRoute() ? vertexRowBand(options.vertexRoute, depth, row) : null;
+        const radius = band ? band.span : upper ? row : rows - 1 - row;
+        const gap = band?.gap ?? 0;
         const left = side === "right" ? center + (radius & 1) : center - radius;
         const right = side === "left" ? center - (radius & 1) : center + radius;
-        const step = row === depth - 1 && options.middleRowMode === "solid" && !options.triangleOnly ? 1 : 2;
+        const step = !band && row === depth - 1 && options.middleRowMode === "solid" && !options.triangleOnly ? 1 : 2;
         const first = left < 0 ? (step === 1 ? 0 : left & 1) : left;
         const destinationRow = (upper ? upperTop : lowerTop) + row;
         const outside = destinationRow < 0 || destinationRow >= H;
@@ -2982,7 +3006,9 @@
         if (!fold) {
           if (!outside) {
             const world = destinationRow * W;
-            for (let c = first; c <= right && c < W; c += step) val[world + c] = working[source + c];
+            for (let c = first; c <= right && c < W; c += step) {
+              if (Math.abs(c - center) >= gap) val[world + c] = working[source + c];
+            }
           }
           continue;
         }
@@ -2991,7 +3017,7 @@
         const start = foldX ? left : first;
         const end = foldX ? right : Math.min(right, W - 1);
         for (let c = start; c <= end; c += step) {
-          if (!outside && c >= 0 && c < W) continue;
+          if (Math.abs(c - center) < gap || (!outside && c >= 0 && c < W)) continue;
           const bit = working[source + c];
           if (bit < 0) continue;
           const i = world + MayatnikEdgeFlow.mapColumn(c, W, !routeWrap);
@@ -3006,6 +3032,44 @@
     const leftBit = left >= 0 && left < width && bits[row + left] === 1;
     const rightBit = right >= 0 && right < width && bits[row + right] === 1;
     return leftBit ^ rightBit;
+  }
+
+  // Row phase starts again for every pass. The endpoints are inclusive:
+  // 0..d-1,0.. for growing amplitude and d-1..0,d-1.. for inward motion.
+  function vertexRowBand(route, d, r) {
+    const phase = r % d, limit = d - 1, inward = route === "rowInward";
+    const distance = inward ? limit - phase : phase;
+    // Preserve the diagonal lattice reached by previous rows when the tips
+    // wrap. The next pair does not erase the already propagating XOR.
+    const span = !inward && r < d ? distance : limit - ((limit - distance) & 1);
+    const gap = inward && r < d ? distance : 0;
+    return {distance, span, gap};
+  }
+
+  function drawRowVertices({W, val}, d, upperColumn, lowerColumn, mode, upperTop, lowerTop, settings) {
+    const rows = settings.triangleOnly ? d : 2*d - Number(settings.singleMiddleRow);
+    let parent = 0, previousCenter = upperColumn;
+    for (let r = 0; r < rows; r++) {
+      const upper = r < d, center = upper ? upperColumn : lowerColumn;
+      const row = ((upper ? upperTop : lowerTop) + r) * W;
+      const {distance, span, gap} = vertexRowBand(settings.vertexRoute, d, r);
+      // Split halves can put the first lower row over its own parent.
+      const sameRow = r > 0 && row === parent;
+      const source = sameRow ? val.slice(parent, parent + W) : val;
+      const base = sameRow ? 0 : parent, shift = previousCenter - center;
+      const left = center - span, right = Math.min(W - 1, center + span);
+      for (let x = left < 0 ? left & 1 : left; x <= right; x += 2) {
+        const dx = Math.abs(x - center);
+        if (dx < gap) continue;
+        const i = row + x;
+        // The two tips are fixed ones, never an extra XOR contribution.
+        // At the centre the loop visits the shared tip exactly once.
+        if (dx === distance) val[i] = 1;
+        else if (r) val[i] = MAYATNIK.accumulateBit(val[i], neighboringXor(source, base, x + shift, W), mode);
+      }
+      parent = row;
+      previousCenter = center;
+    }
   }
 
   function drawCornerCone(field, center, tipRow, length, corner, mode) {
@@ -3466,7 +3530,7 @@
       const singleMiddleRow = tile.H%2 === 1;
       const settings = {...options,triangleOnly:false,singleMiddleRow,lowerLeftTurn:false,
         middleRowMode:singleMiddleRow ? (options.middleRowMode==="solid" ? "solid" : "single") : "duplicate"};
-      const draw = from===3 ? drawUpwardPass : drawPass;
+      const draw = rowVertexRoute() ? drawRowVertices : from===3 ? drawUpwardPass : drawPass;
       draw(tile,d,d,d,options.buildMode,0,0,settings,from);
     },corners,offsets,initialApexSeeds,fieldRowOrigin());
     column = pass.column;
@@ -3479,7 +3543,9 @@
     if (builder?.active) return advanceBuilder();
     if (selectedAssembly === "four") {
       fourPendulums.advance(field, frame, (pass, extent) => {
-        drawPass(pass, extent, extent, extent, options.buildMode, 0, 0, {singleMiddleRow: true, lowerPairXor: true});
+        const draw = rowVertexRoute() ? drawRowVertices : drawPass;
+        draw(pass, extent, extent, extent, options.buildMode, 0, 0,
+          {singleMiddleRow:true, lowerPairXor:true, vertexRoute:rowVertexRoute() ? options.vertexRoute : "ordinary"});
       });
       frame++;
       return;
@@ -3931,11 +3997,12 @@
       const lowerRow = row - lower.top;
       let left = W, right = -1;
       if (upperRow >= 0 && upperRow < depth) {
-        left = first.center - upperRow;
-        right = first.center + upperRow;
+        const radius = rowVertexRoute() ? depth - 1 : upperRow;
+        left = first.center - radius;
+        right = first.center + radius;
       }
       if (lowerRow >= depth && lowerRow < rows) {
-        const radius = rows - lowerRow - 1;
+        const radius = rowVertexRoute() ? depth - 1 : rows - lowerRow - 1;
         left = Math.min(left, lower.center - radius);
         right = Math.max(right, lower.center + radius);
       }
@@ -8008,11 +8075,13 @@
     const radius = depth - 1, side = 2 * radius + 1;
     const {singleMiddleRow, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip, buildMode} = options;
     const lowerLeftTurn = options.lowerLeftTurn && canTurnLowerLeft();
-    const key = [side, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip, buildMode, lowerLeftTurn].join("/");
+    const vertexRoute = rowVertexRoute() ? options.vertexRoute : "ordinary";
+    const key = [side, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip, buildMode, lowerLeftTurn, vertexRoute].join("/");
     if (squareSeedCache?.key === key) return squareSeedCache;
     const source = MAYATNIK.field(side, rhombRows(), "empty");
-    drawPass(source, depth, radius, radius, buildMode, 0, 0,
-      {singleMiddleRow, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip, lowerLeftTurn});
+    const draw = rowVertexRoute() ? drawRowVertices : drawPass;
+    draw(source, depth, radius, radius, buildMode, 0, 0,
+      {singleMiddleRow, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip, lowerLeftTurn, vertexRoute});
     const bits = new Int8Array(side * side);
     for (let row = 0; row < side; row++) {
       const dy = row - radius;
@@ -11911,35 +11980,45 @@
       ranges.get(row).push([left, right]);
     }
 
+    function projectRange(row, left, right) {
+      if (!foldX || (left >= 0 && right < W)) {
+        addRange(row, Math.max(0, left), Math.min(W - 1, right));
+      } else if (W === 1 || (routeWrap && right - left + 1 >= W)) {
+        addRange(row, 0, W - 1);
+      } else if (routeWrap) {
+        const wrappedLeft = map(left, W), wrappedRight = map(right, W);
+        if (wrappedLeft <= wrappedRight) addRange(row, wrappedLeft, wrappedRight);
+        else {
+          addRange(row, 0, wrappedRight);
+          addRange(row, wrappedLeft, W - 1);
+        }
+      } else {
+        // Reflection maps a contiguous segment to a contiguous segment, with
+        // possible extrema where it touches either edge of the field.
+        const edge = W - 1, period = 2 * edge;
+        const a = map(left, W, true), b = map(right, W, true);
+        const touchesLeft = Math.ceil(left / period) * period <= right;
+        const touchesRight = Math.ceil((left - edge) / period) * period + edge <= right;
+        addRange(row, touchesLeft ? 0 : Math.min(a, b), touchesRight ? edge : Math.max(a, b));
+      }
+    }
+
     for (const {center, top, half} of sources) {
       const start = half === "lower" ? upperHeight : 0;
       const end = half === "upper" ? upperHeight : height;
       for (let offset = start; offset < end; offset++) {
         const row = foldY ? map(top + offset, H, !routeWrapY) : top + offset;
         if (row < 0 || row >= H) continue;
-        const radius = offset < upperHeight ? offset : height - 1 - offset;
+        const band = !four && !fractalActive() && rowVertexRoute()
+          ? vertexRowBand(options.vertexRoute, depth, offset) : null;
+        const radius = band ? band.span : offset < upperHeight ? offset : height - 1 - offset;
+        const gap = band?.gap ?? 0;
         const left = center - (side === "right" ? 0 : radius);
         const right = center + (side === "left" ? 0 : radius);
-        if (!foldX || (left >= 0 && right < W)) {
-          addRange(row, Math.max(0, left), Math.min(W - 1, right));
-        } else if (W === 1 || (routeWrap && right - left + 1 >= W)) {
-          addRange(row, 0, W - 1);
-        } else if (routeWrap) {
-          const wrappedLeft = map(left, W), wrappedRight = map(right, W);
-          if (wrappedLeft <= wrappedRight) addRange(row, wrappedLeft, wrappedRight);
-          else {
-            addRange(row, 0, wrappedRight);
-            addRange(row, wrappedLeft, W - 1);
-          }
-        } else {
-          // Reflection maps a contiguous segment to a contiguous segment, with
-          // possible extrema where it touches either edge of the field.
-          const edge = W - 1, period = 2 * edge;
-          const a = map(left, W, true), b = map(right, W, true);
-          const touchesLeft = Math.ceil(left / period) * period <= right;
-          const touchesRight = Math.ceil((left - edge) / period) * period + edge <= right;
-          addRange(row, touchesLeft ? 0 : Math.min(a, b), touchesRight ? edge : Math.max(a, b));
-        }
+        if (gap) {
+          if (side !== "right") projectRange(row, left, center - gap);
+          if (side !== "left") projectRange(row, center + gap, right);
+        } else projectRange(row, left, right);
       }
     }
     return ranges;
@@ -12003,7 +12082,7 @@
       if (motionCycleLink.getAttribute("href") !== href) motionCycleLink.href = href;
     }
     const unavailable = {orbitStart:"—", orbitEnd:"—", orbitPeriod:"—", orbitReturn:"—"};
-    if (!draftTwo || !data || wave || !field || fieldError || builder?.active || selectedAssembly ||
+    if (!draftTwo || !data || wave || !field || fieldError || builder?.active || selectedAssembly || rowVertexRoute() ||
         fractalActive() || isVertical() || splitAxis("x") || openFieldWidth || openFieldHeight ||
         sequenceSearch?.altersField() || legacyHorizontalEdges || options.apexPaint || alternatesDirection() ||
         options.buildMode !== "xor" || triangleSide() !== "both" ||
@@ -12051,7 +12130,7 @@
     const figure = free ? "Фигур " + builder.count : fractal ? "Фрактал" :
       four ? "Четыре ромба" : options.triangleOnly ?
         ({left:"Левый треугольник",right:"Правый треугольник"}[triangleSide()] || "Треугольник") : "Ромб";
-    const vertex = {ordinary:"Обычный", cw:"По часовой ↻", ccw:"Против часовой ↺", lower:"Левая ↔ правая",
+    const vertex = {ordinary:"Обычный", rowInward:"По строкам · навстречу →←", rowOutward:"По строкам · размах ←→", cw:"По часовой ↻", ccw:"Против часовой ↺", lower:"Левая ↔ правая",
       baseUp:"Снизу вверх ↑", topSides:"Верх ↔ бока", cwRhomb:"Ромб ↻", opposing:"Встречный обход"};
     const axisText = (key, active, mode) => {
       if (!active || free || four) return "—";
@@ -18789,6 +18868,11 @@
       options.triangleSide = "both";
     }
     if (route === "baseUp") options.triangleOnly = true;
+    if (rowVertexRoute(route)) {
+      options.buildMode = "xor";
+      options.vertexBothSides = options.vertexAntistep = false;
+      setMiddleRowMode("single");
+    }
     if (combinedVertexRoutes.includes(route)) combinedVertexRoute = route;
     options.vertexRoute = route;
   }
@@ -18810,7 +18894,7 @@
     button.addEventListener("click", () => {
       const route = button.dataset.rombVertexRoute;
       if (route !== "cw" && route !== "ccw") {
-        chooseVertexRoute(route);
+        chooseVertexRoute(rowVertexRoute(route) && options.vertexRoute === route ? "ordinary" : route);
         return;
       }
       const opposite = route === "cw" ? "ccw" : "cw";
