@@ -475,9 +475,7 @@ function setPalette(i,scroll=true){
   presetIndex=(i+recipes.length)%recipes.length;
   const b=cards[presetIndex].button;
   b.setAttribute("aria-pressed","true");
-  if(scroll&&b.parentElement===preset){
-    preset.scrollTop=b.offsetTop+(b.offsetHeight-preset.clientHeight)/2;
-  }
+  if(scroll)revealPalette(b);
   recipe=recipes[presetIndex];
   palette=cards[presetIndex].ink;
   backgrounds.clear();
@@ -1378,7 +1376,6 @@ function toggleFilm(){
     filmPitch();
     $("studio").scrollIntoView({block:"start"});
   }else{
-    updateEnds();
     filmToggle.focus({preventScroll:true});
   }
   selectPic(film?0:target.value);
@@ -1858,12 +1855,28 @@ function bind(){
     }
     if(!field||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.isContentEditable||e.target===openCode||e.target.closest(".phaseTile,#motion"))return;
     if(e.target.closest("textarea,select,input:not([type=range])"))return;
-    if(e.target.closest("#paletteBar")){
-      const button=e.target.closest("[data-index]");
-      if(button&&(e.key==="ArrowUp"||e.key==="ArrowDown")){
+    if(bar.contains(e.target)){
+      if(e.key==="Escape"&&!preset.hidden){
         e.preventDefault();
-        const neighbor=e.key==="ArrowUp"?button.previousElementSibling:button.nextElementSibling;
-        neighbor?.focus();
+        showPalettes(false);
+        paletteToggle.focus();
+      }
+      const button=e.target.closest("[data-index]");
+      const delta={ArrowUp:-3,ArrowDown:3,ArrowLeft:-1,ArrowRight:1}[e.key];
+      if(e.target===paletteToggle&&(delta===-3||delta===3)){
+        e.preventDefault();
+        if(delta<0)$("basicPalettes").firstElementChild.focus();
+        else{
+          if(preset.hidden)showPalettes(true);
+          (preset.querySelector('[aria-pressed="true"]')||preset.firstElementChild).focus();
+        }
+      }else if(button&&delta){
+        e.preventDefault();
+        const group=button.parentElement;
+        const index=Number(button.dataset.index)-(group===preset?0:album.length);
+        if(delta===-3&&index<3&&group===preset)paletteToggle.focus();
+        else if(delta===3&&group!==preset)paletteToggle.focus();
+        else group.children[index+delta]?.focus();
       }
       return;
     }
@@ -1969,39 +1982,36 @@ function showPalette(b){
   paintPalette();
   popup.hidden=false;
   const r=b.getBoundingClientRect();
-  const x=r.right+popup.offsetWidth+12<innerWidth?r.right+9:r.left-popup.offsetWidth-9;
+  const bounds=bar.getBoundingClientRect();
+  const x=bounds.right+popup.offsetWidth+12<innerWidth?bounds.right+9:bounds.left-popup.offsetWidth-9;
   popup.style.left=Math.max(4,x)+"px";
   popup.style.top=clamp(r.top+(r.height-popup.offsetHeight)/2,4,innerHeight-popup.offsetHeight-4)+"px";
 }
-const prev=$("scrollBack"),next=$("scrollNext");
 const wide=matchMedia("(min-width:1111px) and (min-height:501px)");
-function updateEnds(){
-  prev.disabled=preset.scrollTop<=1;
-  next.disabled=preset.scrollTop+preset.clientHeight>=preset.scrollHeight-1;
+const paletteToggle=$("paletteToggle");
+function revealPalette(button){
+  if(!preset.hidden&&button.parentElement===preset)
+    preset.scrollTop=button.offsetTop+(button.offsetHeight-preset.clientHeight)/2;
 }
-for(const [b,direction] of [[prev,-1],[next,1]])b.onclick=()=>{
+function showPalettes(open){
   hidePalette();
-  const pitch=cards[1].button.offsetTop-cards[0].button.offsetTop;
-  if(!pitch)return;
-  const page=Math.max(1,Math.floor(preset.clientHeight/pitch));
-  preset.scrollBy({top:direction*page*pitch,behavior:"smooth"});
-};
-bar.addEventListener("wheel",e=>{
-  if(preset.contains(e.target)||e.ctrlKey||e.metaKey||busy||!e.deltaY)return;
-  e.preventDefault();
-  preset.scrollTop+=e.deltaY*(e.deltaMode===1?20:e.deltaMode===2?preset.clientHeight:1);
-},{passive:false});
+  preset.hidden=!open;
+  paletteToggle.setAttribute("aria-expanded",String(open));
+  paletteToggle.textContent=open?"Свернуть ↑":"Все палитры ↓";
+  if(open)revealPalette(cards[presetIndex].button);
+}
+paletteToggle.onclick=()=>showPalettes(preset.hidden);
 bar.onpointerover=e=>{
   if(e.pointerType==="mouse")showPalette(e.target.closest("[data-index]"));
 };
 bar.onpointerout=hidePalette;
 bar.addEventListener("focusin",e=>{if(e.target.matches("[data-index]:focus-visible"))showPalette(e.target)});
 bar.addEventListener("focusout",hidePalette);
-preset.onscroll=()=>{updateEnds();hidePalette()};
-window.addEventListener("resize",()=>{hidePalette();updateEnds()});
+preset.onscroll=hidePalette;
+bar.closest(".dock").addEventListener("scroll",hidePalette);
+window.addEventListener("resize",hidePalette);
 window.addEventListener("scroll",hidePalette);
 window.addEventListener("blur",hidePalette);
-updateEnds();
 for(const [n,item] of Object.entries(XorPeriod)){
   const tr=$("periods").insertRow();
   for(const v of [+n,item.start,item.last,item.returned,item.period])tr.insertCell().textContent=fmt(v);
