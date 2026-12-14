@@ -784,11 +784,24 @@ function drawPhaseSigns(layer,w,h,diamond){
 // away from centre. The greatest extent occurs at one of the two midlines.
 function setDiamond(button,radius,w,h,W,H,left,top,scale=1){
   const offset=Math.abs(left+W/2-w/2)+Math.abs(top+H/2-h/2);
-  const margin=Math.max(1,scale)+(current===0?2*devicePixelRatio:0);
+  const line=button===pics[0]?Math.max(1,devicePixelRatio):1;
+  const pad=current===0?Math.ceil(2*line):0;
+  const margin=Math.max(1,scale)+pad;
   const fits=(button!==pics[0]||mode!=="paper")&&
     offset+Math.max(W,H)/2+margin<=Math.min(w,h)/2;
   button.classList.toggle("phaseDiamond",fits);
-  if(fits)button.style.setProperty("--radius",radius+"px");
+  if(fits){
+    button.style.setProperty("--radius",radius+"px");
+    // Shade only the display bitmap, keeping the full cell rectangle and zero outlines.
+    const ctx=button.firstElementChild.getContext("2d");
+    ctx.save();
+    ctx.fillStyle="rgba(4,12,20,.66)";
+    ctx.beginPath();
+    ctx.rect(0,0,w,h);
+    ctx.rect(left-pad,top-pad,W+2*pad,H+2*pad);
+    ctx.fill("evenodd");
+    ctx.restore();
+  }
   return fits;
 }
 function drawSide(button,path){
@@ -816,13 +829,16 @@ function drawSide(button,path){
   mask.style.setProperty("--view-h",100*(bottom-y)/h+"%");
 }
 function drawSides(){
-  // The layout depends only on the available column width, never on a resized tile.
-  const span=[0,.9,.64,.5][visibleDepth];
+  if(!visibleDepth)return;
+  // Fractions of the column occupied by each generation in .squareGroup.
+  const spans=[[],[.90],[.64,.32],[.58,.44*.69,.44*.38]][visibleDepth];
+  const longest=Math.max(field.width,field.height);
+  // Allow for device-pixel rounding and the zero-frame outline even during playback.
+  const minWidth=Math.max(...spans.map((span,i)=>(Math.ceil(longest/2**(i+1))+9)/span));
   for(const pic of pics.slice(1)){
     const family=pic.closest(".family");
     const width=family.getBoundingClientRect().width*devicePixelRatio;
-    const need=Math.ceil(Math.max(field.width,field.height)/2);
-    family.classList.toggle("squareGroup",span*width>=need+(6+4*devicePixelRatio)*2**(visibleDepth-1));
+    family.classList.toggle("squareGroup",width>=minWidth);
   }
   for(const [button,path] of sidePaths){
     if(path.length<=visibleDepth)drawSide(button,path);

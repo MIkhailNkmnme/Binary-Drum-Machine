@@ -101,12 +101,18 @@ a:hover{color:white}
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64%
 }
 #pictures[data-layers="1"] .squareGroup .phaseTile{width:90%}
-#pictures[data-layers="3"] .squareGroup .phaseTile{width:50%}
+#pictures[data-layers="3"] .family.squareGroup{aspect-ratio:1/1.23}
+#pictures[data-layers="3"] .squareGroup .phaseTile{width:58%}
 #pictures .squareGroup :is([data-pic],[data-sub]){aspect-ratio:1}
 #pictures .squareGroup .branch,#pictures[data-layers="3"] .squareGroup .branch>[data-sub]:not(:first-child){
   position:absolute;width:32%
 }
-#pictures[data-layers="3"] .squareGroup .branch{width:40%;position:absolute}
+#pictures[data-layers="3"] .squareGroup .branch{width:44%;aspect-ratio:1;position:absolute}
+#pictures[data-layers="3"] .squareGroup .branch>[data-sub]:first-child{width:69%}
+#pictures[data-layers="3"] .squareGroup .branch>[data-sub]:not(:first-child){width:38%}
+/* Overlapping transparent corners must pass through to the neighbouring diamond. */
+.squareGroup :is(.branch,.phaseTile){pointer-events:none}
+.squareGroup :is([data-pic],[data-sub])>canvas:first-child{pointer-events:auto}
 .squareGroup :is(.branch,[data-sub]):nth-child(even){left:0}
 .squareGroup :is(.branch,[data-sub]):nth-child(odd){right:0}
 .squareGroup :is(.branch,[data-sub]):nth-child(-n+3){top:0}
