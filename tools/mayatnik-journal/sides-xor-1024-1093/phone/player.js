@@ -115,10 +115,11 @@ function setStep(value){
   step=Math.min(orbit().period,Math.max(1,Math.round(Number(value)||1)));
   stride.value=step;
   $("delta").value=step;
-  for(const [id,sign,title] of [["back","−","Назад"],["next","+","Вперёд"]]){
+  const number=$("stepNumber");
+  number.textContent=String(step);
+  number.style.fontSize=Math.min(22,42/number.textContent.length)+"px";
+  for(const [id,title] of [["back","Назад"],["next","Вперёд"]]){
     const b=$(id);
-    b.textContent=sign+step;
-    b.style.fontSize=(step>9999?8:step>99?11:step>9?14:18)+"px";
     b.title=b.ariaLabel=title+" · "+step;
     $(id==="back"?"leftStep":"rightStep").setAttribute("aria-label",b.title);
   }
@@ -1349,10 +1350,10 @@ function bind(){
   };
   $("back").onclick=()=>{stop();launch(Math.max(0,current-step))};
   $("next").onclick=()=>{stop();launch(following(current))};
-  for(const control of document.querySelectorAll(".stepControl")){
-    for(const arrow of control.querySelectorAll(".stepAdjust")){
-      arrow.onclick=()=>setStep(step+Number(arrow.dataset.change));
-    }
+  for(const arrow of document.querySelectorAll("#playDiamond .stepAdjust")){
+    arrow.onclick=()=>setStep(step+Number(arrow.dataset.change));
+  }
+  for(const control of [$("playDiamond"),$("back"),$("next")]){
     let scroll=0,lastWheel=-Infinity,lastDirection=0;
     control.addEventListener("wheel",e=>{
       if(busy||$("transport").disabled||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||
