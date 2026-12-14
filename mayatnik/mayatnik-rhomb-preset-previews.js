@@ -660,7 +660,8 @@
   },
   "side-constructor-1024-19": {"frame": 19, "factor": 12, "dx": 6, "dy": 6, "axis": [], "basis": "rendered composition", "rgbaAxes": []},
   "side-constructor-512-321": {"frame": 321, "factor": 9, "dx": 3, "dy": 3, "axis": ["vertical"], "basis": "rendered occupied mask", "rgbaAxes": ["vertical"]},
-  "side-inward-512-17": {"frame": 17, "factor": 17, "dx": 4, "dy": 15, "axis": ["vertical"], "basis": "rendered occupied mask", "rgbaAxes": []}
+  "side-inward-512-17": {"frame": 17, "factor": 17, "dx": 4, "dy": 15, "axis": ["vertical"], "basis": "rendered occupied mask", "rgbaAxes": []},
+  "side-inward-512-1": {"frame": 1, "factor": 17, "dx": 11, "dy": 1, "axis": [], "basis": "rendered occupied mask", "rgbaAxes": []}
 };
   const base = new URL('preset-previews/', document.currentScript.src);
   function create(preset) {
