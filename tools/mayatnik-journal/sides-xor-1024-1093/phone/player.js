@@ -31,6 +31,7 @@ $("orbit").addEventListener("click",e=>{
 const {recipes,source,words,gradient}=window.XorColors;
 const pics=Array.from(document.querySelectorAll("[data-pic]"));
 const sidePaths=new Map(),levelButton=$("phaseCount");
+let film=null,filmDensity=0,paintRevision=0;
 let preferredDepth=2,visibleDepth=0,lastAvailable=-1;
 const depthKey="xor.phone.sideDepth";
 try{
@@ -104,6 +105,7 @@ function choices(id,values,initial,label,title,onchange){
 const params=new URLSearchParams(location.search);
 const heights=Object.keys(XorPeriod).map(Number);
 const requestedHeight=Number(params.get("n"));
+let openFilm=params.get("film")==="1";
 const rows=choices("rows",heights,heights.includes(requestedHeight)?requestedHeight:1024,
   String,n=>n+" строк",()=>configure(+frame.value));
 const fps=choices("fps",[1,2,5,10,20],5,String,n=>"Кадров в секунду — "+n,updateTracks);
@@ -126,6 +128,7 @@ function setStep(value){
     $(id==="back"?"leftStep":"rightStep").setAttribute("aria-label",b.title);
   }
   updateTracks();
+  if(film&&field)showView(true);
 }
 // One round of the two source axes, independent of the much longer XOR period.
 function mountMotion(){
@@ -289,7 +292,7 @@ function phaseField(source,path=chain){
   }
   return {pixels,width,height};
 }
-function canSplit(){return field&&field.width>=2&&field.height>=2}
+function canSplit(){return !film&&field&&field.width>=2&&field.height>=2}
 function level(n){
   if(!field||busy||(n>0&&!canSplit()))return;
   if(n===0){selection=[...chain,...selection];chain=[]}
@@ -308,7 +311,7 @@ function phaseInfo(){
   $("up").disabled=$("root").disabled=!depth;
   target.limit(canSplit()?4:0);
   pictures.classList.toggle("terminal",!canSplit());
-  const available=availableDepth(),shown=Math.min(preferredDepth,available);
+  const available=film?0:availableDepth(),shown=Math.min(preferredDepth,available);
   if(shown!==visibleDepth||available!==lastAvailable){
     lastAvailable=available;
     visibleDepth=shown;
@@ -485,6 +488,7 @@ function mountPaint(){
   function apply(patch){
     Object.assign(changes,patch);
     engine.recolor(changes);
+    paintRevision++;
     refresh.forEach(update=>update());
     launch(+frame.value);
   }
@@ -704,10 +708,10 @@ function deviceSize(canvas){
   return Math.min(r.width,r.height)/2;
 }
 // Read only visible cells of the active phase from the original XOR bit plane.
-function drawCellDigits(rgba,w,h,left,top){
-  const {bits,width:pitch}=rawField;
+function drawCellDigits(rgba,w,h,left,top,raw=rawField){
+  const {bits,width:pitch}=raw;
   if(!bits)return;
-  const {dx,dy,step,width,height}=phaseGrid(rawField,chain);
+  const {dx,dy,step,width,height}=phaseGrid(raw,chain);
   const {digitRows,darkDigit,lightDigit}=engine;
   const pixels=new Uint32Array(rgba.buffer);
   const x0=Math.max(0,Math.floor(-left/8)),x1=Math.min(width,Math.ceil((w-left)/8));
@@ -734,12 +738,12 @@ function drawCellDigits(rgba,w,h,left,top){
   }
 }
 // Project the two source diamonds through the same phase and zoom as the cells.
-function drawZero(ctx,left,top,step,path){
-  if(current!==0)return;
+function drawZero(ctx,left,top,step,path,at=current){
+  if(at!==0)return;
   const {dx,dy,step:stride}=phaseGrid(rawField,[...chain,...path]);
   const scale=1/(step*stride),mid=(rawField.width-1)/2;
   const x=left+.5/step+(mid-dx)*scale,r=rawField.width*scale/2;
-  const line=ctx.canvas===screen?Math.max(1,devicePixelRatio):1;
+  const line=(ctx.canvas===screen||ctx.canvas===film?.scratch)?Math.max(1,devicePixelRatio):1;
   ctx.save();
   ctx.lineJoin="round";
   for(const lower of [false,true]){
@@ -755,15 +759,15 @@ function drawZero(ctx,left,top,step,path){
 }
 // One sample occupies one pixel. Explicit magnification repeats it an integer
 // number of times. The same bounds position the navigation frame and its hit area.
-function drawGrid(canvas,src,step,path,mask=null,pan=false){
+function drawGrid(canvas,src,step,path,mask=null,pan=false,at=current,raw=rawField){
   const {width:w,height:h}=canvas;
   const width=Math.ceil(src.width/step),height=Math.ceil(src.height/step);
   const left=Math.round(w/2-width*(pan?cx:.5)),top=Math.round(h/2-height*(pan?cy:.5));
   const ctx=canvas.getContext("2d",{alpha:false});
   const rgba=pixelsFor(0,w,background(w,false,h),false,src,w*step,{left,top});
-  if(canvas===screen&&step===1/8)drawCellDigits(rgba,w,h,left,top);
+  if(!mask&&step===1/8)drawCellDigits(rgba,w,h,left,top,raw);
   ctx.putImageData(new ImageData(rgba,w,h),0,0);
-  drawZero(ctx,left,top,step,path);
+  drawZero(ctx,left,top,step,path,at);
   if(mask)Object.assign(mask.style,{
     left:left*100/w+"%",top:top*100/h+"%",width:width*100/w+"%",height:height*100/h+"%"
   });
@@ -790,18 +794,19 @@ function drawPhaseSigns(layer,w,h,diamond){
 }
 // At 45 degrees each row loses one cell of room on each side per row
 // away from centre. The greatest extent occurs at one of the two midlines.
-function setDiamond(button,radius,w,h,W,H,left,top,scale=1){
+function setDiamond(button,radius,w,h,W,H,left,top,scale=1,at=current){
+  const main=!button||button===pics[0];
   const offset=Math.abs(left+W/2-w/2)+Math.abs(top+H/2-h/2);
-  const line=button===pics[0]?Math.max(1,devicePixelRatio):1;
-  const pad=current===0?Math.ceil(2*line):0;
+  const line=main?Math.max(1,devicePixelRatio):1;
+  const pad=at===0?Math.ceil(2*line):0;
   const margin=Math.max(1,scale)+pad;
-  const fits=(button!==pics[0]||mode!=="paper")&&
+  const fits=(!main||mode!=="paper")&&
     offset+Math.max(W,H)/2+margin<=Math.min(w,h)/2;
-  button.classList.toggle("phaseDiamond",fits);
+  button?.classList.toggle("phaseDiamond",fits);
   if(fits){
-    button.style.setProperty("--radius",radius+"px");
+    button?.style.setProperty("--radius",radius+"px");
     // Shade only the display bitmap, keeping the full cell rectangle and zero outlines.
-    const ctx=button.firstElementChild.getContext("2d");
+    const ctx=(button?.firstElementChild??film.scratch).getContext("2d");
     ctx.save();
     ctx.fillStyle="rgba(4,12,20,.66)";
     ctx.beginPath();
@@ -880,7 +885,9 @@ function showView(refreshSides=false){
   const changed=!area||x!==area.x||y!==area.y||nx!==area.nx||ny!==area.ny;
   area={x,y,nx,ny};
   pictures.classList.toggle("cropped",nx<1||ny<1);
-  if(refreshSides||changed)drawSides();
+  if(film){
+    if(!drag&&!busy&&current===+frame.value)showFilm(step,zoom);
+  }else if(refreshSides||changed)drawSides();
   const aligned=(c,n)=>!!zoom&&n<1&&[c-n/2,c,c+n/2].some(t=>Math.abs(.5-t)<1e-8);
   const snapX=!drag?.free&&aligned(cx,nx),snapY=!drag?.free&&aligned(cy,ny);
   map.classList.toggle("snap-x",snapX);
@@ -961,7 +968,7 @@ function bindNavigation(){
     el.onpointerdown=e=>{
       if(!field||busy||e.button!==0||!e.isPrimary||drag)return;
       const mini=el===map, r=(mini?mapGrid:el).getBoundingClientRect();
-      if(!mini&&!Number(mode))return;
+      if(!mini&&(film||!Number(mode)))return;
       if(mini&&sideFocus){sideFocus=null;showView(true)}
       if(mini){
         const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
@@ -1063,6 +1070,7 @@ function paint(preview=false){
 function lock(value){
   busy=value;
   $("paletteBar").inert=value;
+  filmFrames.inert=value;
   if(value)hidePalette();
   controls.forEach(el=>el.disabled=value);
   openCode.disabled=value||settings.font===4;
@@ -1127,6 +1135,7 @@ function launch(at){
       $("play").disabled=$("back").disabled=$("next").disabled=false;
       $("gif").disabled=$("png").disabled=false;
       if(autoSave){autoSave=false;save(false);return}
+      if(openFilm){openFilm=false;toggleFilm();return}
       if(playing)timer=setTimeout(tick,Math.max(0,1000/fps.value-(performance.now()-started)));
     }catch(e){stop();message(e)}
   },0);
@@ -1142,6 +1151,7 @@ function configure(at){
   drag=null;
   backgrounds.clear();
   field=rawField=null;chain=[];selection=[];
+  if(film){film.previous=null;clearFilm()}
   cx=cy=.5;sideFocus=null;setMode("1");
   setLimits();
   at=Math.min(at,orbit().last);
@@ -1225,8 +1235,182 @@ async function save(gif){
     await sink?.dispose();
     backgrounds.clear();
     lock(false);status("");
-    if(gif){field=null;launch(at)}
+    if(gif)field=null;
+    if(gif||film)launch(at);
     if(notice)$("error").textContent=notice;
+  }
+}
+// The strip keeps screen previews, not twelve full XOR fields. Its first item
+// is the live stage, so the transport and export always refer to the same frame.
+const filmFrames=$("filmFrames"),filmToggle=$("filmToggle"),pitchButton=$("filmPitch");
+const historyLength=12;
+function filmEnds(){
+  if(!film)return;
+  $("filmLeft").disabled=pictures.scrollLeft<1;
+  $("filmRight").disabled=pictures.scrollLeft+pictures.clientWidth>=pictures.scrollWidth-1;
+}
+function filmPitch(){
+  const fraction=[1,.5,.25][filmDensity];
+  pictures.style.setProperty("--overlap",fraction-1);
+  pitchButton.textContent=["1","½","¼"][filmDensity];
+  pitchButton.title=pitchButton.ariaLabel="Сдвиг кадров — "+pitchButton.textContent+" ширины. Изменить сдвиг";
+  return $("stage").offsetWidth*fraction;
+}
+function clearFilm(){
+  film.job=null;
+  film.images.clear();
+  filmFrames.replaceChildren();
+}
+function toggleFilm(){
+  if(busy||!field)return;
+  stop();
+  if(!film){
+    film={previous:{chain,selection,target:target.value,cx,cy,mode},images:new Map(),
+      scratch:document.createElement("canvas"),signs:document.createElement("canvas")};
+    chain=[];selection=[];
+    if(film.previous.chain.length){cx=cy=.5;setMode("1")}
+    field=rawField;
+  }else{
+    clearFilm();
+    const prev=film.previous;
+    film=null;
+    if(prev){
+      chain=prev.chain;selection=prev.selection;
+      if(chain.length){cx=prev.cx;cy=prev.cy;setMode(prev.mode)}
+      field=phaseField(rawField);
+      target.value=prev.target;
+    }
+  }
+  sideFocus=drag=null;
+  pictures.classList.toggle("filmMode",!!film);
+  filmToggle.setAttribute("aria-pressed",String(!!film));
+  filmToggle.title=filmToggle.ariaLabel=film?"Вернуть фазы":"Показать ленту предыдущих кадров";
+  for(const el of [filmFrames,pitchButton,$("filmLeft"),$("filmRight")])el.hidden=!film;
+  if(film)filmPitch();
+  pictures.scrollLeft=0;
+  selectPic(film?0:target.value);
+  // Rejoin the last displayed frame even if an earlier seek was interrupted.
+  launch(current);
+}
+function bindFilm(){
+  filmToggle.onclick=toggleFilm;
+  pitchButton.onclick=()=>{
+    const at=pictures.scrollLeft/filmPitch();
+    filmDensity=(filmDensity+1)%3;
+    pictures.scrollLeft=at*filmPitch();
+    filmEnds();
+  };
+  for(const [id,sign] of [["filmLeft",-1],["filmRight",1]]){
+    $(id).onclick=()=>pictures.scrollBy({left:sign*filmPitch(),behavior:"smooth"});
+  }
+  pictures.addEventListener("scroll",filmEnds);
+  pictures.addEventListener("wheel",e=>{
+    if(!film||busy||e.ctrlKey||e.metaKey||e.shiftKey||e.defaultPrevented||
+       e.target.closest("#transport")||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+    const old=pictures.scrollLeft;
+    pictures.scrollLeft+=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?pictures.clientWidth:1);
+    if(pictures.scrollLeft!==old)e.preventDefault();
+  },{passive:false});
+  filmFrames.onclick=e=>{
+    const card=e.target.closest(".pastFrame");
+    if(!card||busy||card.disabled)return;
+    pictures.scrollLeft=0;
+    stop();launch(+card.dataset.frame);
+  };
+}
+// Flatten the clip and the signature at display resolution. Bound memory on
+// high-density screens without retaining the underlying per-cell bit planes.
+function filmImage(canvas,diamond){
+  const {width:w,height:h}=canvas;
+  const scale=Math.min(1,Math.sqrt(1048576/(w*h)));
+  const image=document.createElement("canvas");
+  image.width=Math.max(1,Math.round(w*scale));
+  image.height=Math.max(1,Math.round(h*scale));
+  const ctx=image.getContext("2d");
+  ctx.scale(image.width/w,image.height/h);
+  ctx.save();
+  if(diamond){
+    const r=Math.min(w,h)/2;
+    ctx.beginPath();ctx.moveTo(w/2,h/2-r);ctx.lineTo(w/2+r,h/2);
+    ctx.lineTo(w/2,h/2+r);ctx.lineTo(w/2-r,h/2);ctx.closePath();ctx.clip();
+  }
+  ctx.drawImage(canvas,0,0);
+  ctx.restore();
+  if(settings.font!==4){
+    const layer=film.signs;
+    if(layer.dataset.shape!==String(diamond)){
+      layer.dataset.shape=String(diamond);
+      layer.width=w;layer.height=h;
+      XorMark.draw(layer.getContext("2d"),recipe.bright,{...settings,position:signPosition,shade:true,diamond});
+    }
+    ctx.drawImage(layer,0,0);
+  }
+  return image;
+}
+function showFilm(sample,zoom){
+  const {width:w,height:h}=screen;
+  const key=[rows.value,w,h,mode,cx,cy,previewPath.join(""),sample,presetIndex,paintRevision,
+    signPosition,settings.font,settings.color,settings.weight].join(":");
+  if(film.key!==key){
+    clearFilm();film.key=key;
+    film.scratch.width=w;film.scratch.height=h;
+    delete film.signs.dataset.shape;
+  }
+  const stamp=[version,current,step].join(":");
+  if(film.job?.stamp===stamp){filmEnds();return}
+  const job=film.job={stamp,id:version};
+  const images=film.images,missing=[],cards=[];
+  const count=Math.min(historyLength,Math.floor(current/step));
+  for(const n of images.keys()){
+    if(n>current||n<current-count*step||(current-n)%step)images.delete(n);
+  }
+  if(!images.has(current))images.set(current,filmImage(screen,pics[0].classList.contains("phaseDiamond")));
+  for(let i=1;i<=count;i++){
+    const n=current-i*step,card=document.createElement("button");
+    card.className="pastFrame";card.dataset.frame=n;card.style.zIndex=historyLength-i+1;
+    card.title="Кадр "+fmt(n);card.setAttribute("aria-label","Перейти к кадру "+n);
+    if(images.has(n))card.append(images.get(n));
+    else{
+      card.disabled=true;card.dataset.loading="…";
+      missing.push({n,card});
+    }
+    cards.push(card);
+  }
+  filmFrames.replaceChildren(...cards);
+  filmEnds();
+  if(!playing&&missing.length){
+    // Before the repeating orbit starts, compute forwards from the oldest
+    // requested frame so that the engine only has to rewind once.
+    if(missing[0].n<orbit().start)missing.reverse();
+    setTimeout(()=>fillFilm(job,missing,sample,zoom).catch(e=>{
+      if(film?.job===job&&valid(job.id))$("error").textContent=e.message;
+    }),60);
+  }
+}
+async function fillFilm(job,missing,sample,zoom){
+  const active=()=>film?.job===job&&valid(job.id)&&!busy&&!playing;
+  if(!active())return;
+  // render() reuses both typed arrays. Detach just the live image before
+  // borrowing the engine, leaving export and navigation on that image.
+  if(!rawField.detached){
+    rawField=field={...rawField,pixels:rawField.pixels.slice(),bits:rawField.bits?.slice(),detached:true};
+  }
+  const canvas=film.scratch,{width:w,height:h}=canvas;
+  for(const {n,card} of missing){
+    while(active()&&engine.advance(n,current)!==n)await wait();
+    if(!active())return;
+    const raw=engine.render();
+    const grid=drawGrid(canvas,phaseField(raw,previewPath),sample,previewPath,null,!!zoom,n,raw);
+    const diamond=setDiamond(null,0,w,h,grid.width,grid.height,grid.left,grid.top,zoom||1,n);
+    const image=filmImage(canvas,diamond);
+    film.images.set(n,image);
+    card.append(image);card.disabled=false;
+    await wait();
+  }
+  while(active()&&engine.advance(current,current)!==current)await wait();
+  if(active()){
+    rawField=field=engine.render();
+    syncReady(true);
   }
 }
 function bindStage(){
@@ -1324,6 +1508,7 @@ function bindStage(){
 }
 function bind(){
   bindStage();
+  bindFilm();
   bindSampling();
   bindNavigation();
   pics.forEach((p,i)=>p.onclick=()=>selectPic(i));
@@ -1403,6 +1588,7 @@ function bind(){
     }
     if(!field||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.isContentEditable||e.target===openCode||e.target.closest(".phaseTile,#motion"))return;
     if(e.target.closest("textarea,select,input:not([type=range])"))return;
+    if(e.target.closest("#filmBar,.pastFrame"))return;
     if(e.target.closest(".stepAdjust")&&e.key===" ")return;
     if(e.code==="Space"||e.key===" "){
       e.preventDefault();
