@@ -196,7 +196,13 @@ function showSeek(){
   const left=Math.min(a,b),right=Math.max(a,b);
   const [x1,x2]=[[0,left],[left,right],[right,1]].sort((u,v)=>(v[1]-v[0])-(u[1]-u[0]))[0];
   const cancel=$("abortSeek");
-  if(!cancel.matches(":active"))cancel.style.left="clamp(34px,"+50*(x1+x2)+"%,100% - 34px)";
+  if(!cancel.matches(":active")){
+    const room=(x2-x1)*band.clientWidth;
+    cancel.classList.toggle("compact",room<210);
+    cancel.classList.toggle("small",room<123);
+    const half=cancel.offsetWidth/2;
+    cancel.style.left=clamp(band.offsetLeft+(x1+x2)*band.clientWidth/2,half,frame.clientWidth-half)+"px";
+  }
   const actual=$("actualNumber"),target=$("goalNumber");
   actual.textContent=reached;target.textContent=goal;
   frame.setAttribute("aria-valuetext","Кадр "+reached+", цель "+goal);

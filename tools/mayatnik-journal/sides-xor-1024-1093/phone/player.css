@@ -138,7 +138,10 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:.06em}
 #transport button:is(:hover,:focus-visible){background:#fffd;color:black;text-shadow:none}
 #transport button:active{background:#000;color:var(--gold)}
 #transport input{height:25px}
-#transport #abortSeek{position:absolute;top:-2px;transform:translateX(-50%);height:29px;width:68px;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);background:linear-gradient(#476171,#112433 55%,#365462);font:600 12px system-ui;white-space:nowrap}
+#transport #abortSeek{position:absolute;top:-2px;transform:translateX(-50%);height:29px;width:max-content;padding:0 14px;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);background:linear-gradient(#476171,#112433 55%,#365462);font:600 12px/1.1 system-ui;white-space:nowrap}
+#transport #abortSeek.compact{padding-inline:10px;font-size:11px}
+#abortSeek.compact span{display:block}
+#transport #abortSeek.small{font-size:9px}
 #transport #abortSeek:is(:hover,:focus-visible){color:#07131f;background:#8ff9f9}
 #transport output{white-space:nowrap}
 #stage .edge{position:absolute;top:0;bottom:0;width:16%;padding:0;border:0;background:transparent;cursor:pointer;touch-action:manipulation}
