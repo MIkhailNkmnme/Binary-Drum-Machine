@@ -4,8 +4,34 @@ const $=id=>document.getElementById(id);
 const {recipes,source,words,gradient}=window.XorColors;
 const pics=Array.from(document.querySelectorAll("[data-pic]"));
 const controls=Array.from(document.querySelectorAll("fieldset"));
-const rows=$("rows"), frame=$("frame"), from=$("from"), to=$("to"), preset=$("preset");
-const quality=$("quality"), target=$("target"), letter=$("letter"), fps=$("fps");
+const frame=$("frame"), from=$("from"), to=$("to"), preset=$("preset");
+function choices(id,values,initial,label,title,onchange){
+  const group=$(id);
+  const buttons=values.map(value=>{
+    const b=document.createElement("button");
+    b.textContent=label(value);
+    b.title=title(value);
+    b.setAttribute("aria-label",b.title);
+    b.onclick=()=>{if(value!==state.value){state.value=value;onchange(value)}};
+    group.append(b);
+    return b;
+  });
+  const state={
+    get value(){return values[buttons.findIndex(b=>b.getAttribute("aria-pressed")==="true")]},
+    set value(n){buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(values[i]===Number(n))))},
+    limit(n){buttons.forEach((b,i)=>b.disabled=values[i]>n)}
+  };
+  state.value=initial;
+  return state;
+}
+const rows=choices("rows",[512,1024,2096],1024,String,n=>n+" строк",()=>configure(+frame.value));
+const fps=choices("fps",[1,2,5,10,20],5,String,n=>"Кадров в секунду — "+n,updateTracks);
+const targetName=n=>n?"Фаза "+n:"Поле";
+const target=choices("target",[1,0,2,3,4],0,n=>n||"◇",targetName,selectPic);
+const quality=choices("quality",[270,540,1080,2160],1080,String,n=>n+" × "+n*20/9,showResolution);
+const styles=["Прямая","Наклонная","Контурная","Без подписи"];
+const letter=choices("letter",[0,1,2,3],0,n=>["Ⅰ","Ⅱ","Ⅲ","–"][n],n=>styles[n],showSample);
+let presetIndex=0;
 const num=i=>String(i+1).padStart(3,"0");
 const galleryFrame=i=>i===26?1093:1+2*Math.round(i*2047/99);
 const initial=Number(new URLSearchParams(location.search).get("preset"))-1;
@@ -20,7 +46,7 @@ const sizeLabel=w=>w+" × "+w*20/9;
 const count=()=>1+(+to.value-from.value)/2;
 const pinned=()=> $("loop").getAttribute("aria-pressed")==="true";
 const valid=id=>id===version;
-// Both 2048 and 2096 fit at one cell per pixel inside the same 2160 px sheet.
+// The 2096-row field fits in the 2160 px sheet without resampling.
 const paperWidth=()=>+rows.value<=1024?1080*rows.value/1024:2160;
 function updateTracks(){
   const labels=["XOR　"+frame.value+" \\ "+rows.value,"От　"+from.value,"До　"+to.value];
@@ -38,27 +64,36 @@ function updateTracks(){
   $("geometry").textContent="Сейчас Δ = "+d+", сборка "+n+" × "+(n+d)+" клеток.";
 }
 function selectPic(i){
-  target.selectedIndex=i;
+  target.value=i;
+  $("chosen").textContent=targetName(i);
   pics.forEach((p,n)=>p.setAttribute("aria-pressed",String(i===n)));
   const last=Number(quality.value)||1080;
   const native=paperWidth()/(i?2:1);
-  quality.replaceChildren();
-  for(const w of [270,540,1080,2160]){
-    if(w>native)break;
-    quality.add(new Option(sizeLabel(w)+(w===native?"  ·  1:1":""),w));
-  }
-  quality.value=String(Math.min(last,native));
+  quality.limit(native);
+  quality.value=Math.min(last,native);
+  showResolution();
 }
-function setPalette(i){
-  preset.selectedIndex=(i+100)%100;
-  recipe=recipes[preset.selectedIndex];
+function showResolution(){
+  const native=paperWidth()/(target.value?2:1);
+  $("resolution").textContent=sizeLabel(quality.value)+(quality.value===native?" · 1:1":"");
+}
+function setPalette(i,scroll=true){
+  cards[presetIndex].button.setAttribute("aria-pressed","false");
+  presetIndex=(i+100)%100;
+  const b=cards[presetIndex].button;
+  b.setAttribute("aria-pressed","true");
+  if(scroll){
+    preset.scrollTop=b.offsetTop+(b.offsetHeight-preset.clientHeight)/2;
+    preset.scrollLeft=b.offsetLeft+(b.offsetWidth-preset.clientWidth)/2;
+  }
+  recipe=recipes[presetIndex];
   const colors=words(recipe.colors);
   palette=new Map(source.map((key,n)=>[key,colors[n]]));
   backgrounds.clear();
   $("tones").style.background="linear-gradient(to right,"+recipe.colors.split(" ").slice(0,6)
     .map((c,n)=>"#"+c+" "+n*100/6+"% "+(n+1)*100/6+"%").join(",")+")";
-  $("recipe").textContent=(recipe.bright?"Светлый":"Тёмный")+" · "+recipe.direction.toLowerCase();
-  $("original").textContent="↺　№ "+num(preset.selectedIndex)+" · "+galleryFrame(preset.selectedIndex);
+  $("recipe").textContent=recipe.name+" · "+(recipe.bright?"светлый":"тёмный")+" · "+recipe.direction.toLowerCase();
+  $("original").textContent="↺　№ "+num(presetIndex)+" · "+galleryFrame(presetIndex);
   showSample();
   if(field)paint();
 }
@@ -106,6 +141,7 @@ function stamp(ctx,preview=false){
   ctx.restore();
 }
 function showSample(){
+  $("styleName").textContent="PNG · "+styles[letter.value];
   const c=$("signature"), ctx=c.getContext("2d");
   ctx.fillStyle="#"+recipe.tones.split(" ")[1];
   ctx.fillRect(0,0,c.width,c.height);
@@ -257,9 +293,11 @@ function paint(){
   ctx.drawImage(sheet,Math.floor((w-W)/2),Math.floor((sheet.height-H)/2),W,H,0,0,mapCanvas.width,mapCanvas.height);
   showView();
   for(let i=1;i<pics.length;i++)paintCanvas(pics[i].firstElementChild,i,Math.min(540,w/2));
+  updateThumbnails();
 }
 function lock(value){
   busy=value;
+  preset.inert=value;
   controls.forEach(el=>el.disabled=value);
   pics.forEach(el=>el.disabled=value);
   $("cancel").hidden=!value;
@@ -313,7 +351,7 @@ function configure(at){
   backgrounds.clear();
   field=null;
   engine.configure(+rows.value);
-  selectPic(target.selectedIndex);
+  selectPic(target.value);
   status("Расчёт　→ "+at);
   launch(at);
 }
@@ -350,9 +388,9 @@ function offer(blob,name,sink){
 async function save(gif){
   if(!field||busy)return;
   stop();
-  const id=++version, at=current, w=+quality.value,h=w*20/9, i=target.selectedIndex;
+  const id=++version, at=current, w=+quality.value,h=w*20/9, i=target.value;
   const first=+from.value,last=+to.value;
-  const name=["XOR",num(preset.selectedIndex),"N"+rows.value,i?"P"+i:"field",w].join("-");
+  const name=["XOR",num(presetIndex),"N"+rows.value,i?"P"+i:"field",w].join("-");
   lock(true);
   let sink,notice="";
   try{
@@ -397,8 +435,6 @@ async function save(gif){
 function bind(){
   bindNavigation();
   pics.forEach((p,i)=>p.onclick=()=>selectPic(i));
-  target.onchange=()=>selectPic(target.selectedIndex);
-  rows.onchange=()=>configure(+frame.value);
   $("back").onclick=()=>{stop();launch(Math.max(1,current-2))};
   $("next").onclick=()=>{stop();launch(Math.min(4095,current+2))};
   frame.oninput=()=>{stop();launch(+frame.value)};
@@ -412,15 +448,12 @@ function bind(){
     if(+from.value>+to.value)(el===from?to:from).value=el.value;
     stop();launch(+el.value);
   };
-  fps.onchange=updateTracks;
-  preset.onchange=()=>setPalette(preset.selectedIndex);
-  $("prevColor").onclick=()=>setPalette(preset.selectedIndex-1);
-  $("nextColor").onclick=()=>setPalette(preset.selectedIndex+1);
+  $("prevColor").onclick=()=>setPalette(presetIndex-1);
+  $("nextColor").onclick=()=>setPalette(presetIndex+1);
   $("original").onclick=()=>{
-    const n=galleryFrame(preset.selectedIndex);
+    const n=galleryFrame(presetIndex);
     rangeStart(n);rows.value="1024";configure(n);
   };
-  letter.onchange=showSample;
   $("png").onclick=()=>{$("error").textContent="";save(false)};
   $("gif").onclick=()=>{$("error").textContent="";save(true)};
   $("cancel").onclick=()=>{version++;exporter?.cancel();status("Отмена…")};
@@ -430,7 +463,61 @@ function bind(){
   for(const el of document.querySelectorAll("button[title]"))el.setAttribute("aria-label",el.title);
   window.addEventListener("pagehide",e=>{if(!e.persisted)release(previousFile)});
 }
-recipes.forEach(({name,bright},i)=>preset.add(new Option(num(i)+"　"+name+(bright?"　☼":"　☾"),i)));
+// Cache a small palette-index grid once per frame. Only visible cards are coloured.
+const tw=72,th=160,indices=new Uint8Array(tw*th*9);
+const keys=new Map(source.map((pixel,i)=>[pixel,i+1]));
+function drawCard(card){
+  const r=card.recipe;
+  card.bg??=gradient(r.tones,r.kind,r.variant,tw,th);
+  const image=card.ctx.createImageData(tw,th), out=new Uint32Array(image.data.buffer);
+  const colors=card.colors;
+  for(let k=0;k<out.length;k++){
+    let red=0,green=0,blue=0;
+    for(let t=9*k;t<9*k+9;t++){
+      const pixel=colors[indices[t]]??card.bg[k];
+      red+=pixel&255;green+=pixel>>>8&255;blue+=pixel>>>16&255;
+    }
+    out[k]=0xff000000|Math.round(red/9)|Math.round(green/9)<<8|Math.round(blue/9)<<16;
+  }
+  card.ctx.putImageData(image,0,0);
+}
+function updateThumbnails(){
+  const w=paperWidth(), x0=Math.floor((w-field.width)/2),y0=Math.floor((w*20/9-field.height)/2);
+  // An even sampling stride would show only one of the four phases.
+  const step=w/(tw*3), shift=step%2===0?1:0;
+  indices.fill(0);
+  for(let y=0;y<th*3;y++){
+    const row=Math.floor((y+.5)*step)-y0-(y&1)*shift;
+    if(row<0||row>=field.height)continue;
+    for(let x=0;x<tw*3;x++){
+      const col=Math.floor((x+.5)*step)-x0-(x&1)*shift;
+      if(col<0||col>=field.width)continue;
+      const k=(Math.floor(y/3)*tw+Math.floor(x/3))*9+(y%3)*3+x%3;
+      indices[k]=keys.get(field.pixels[row*field.width+col])||0;
+    }
+  }
+  for(const card of cards)if(card.visible)drawCard(card);
+}
+const observer=window.IntersectionObserver&&new IntersectionObserver(entries=>{
+  for(const entry of entries){
+    const card=cards[entry.target.dataset.index];
+    card.visible=entry.isIntersecting;
+    if(card.visible)drawCard(card);
+  }
+},{root:preset,rootMargin:"90px"});
+const cards=recipes.map((recipe,i)=>{
+  const button=document.createElement("button"), c=document.createElement("canvas");
+  c.width=tw;c.height=th;
+  button.dataset.index=i;
+  button.title=num(i)+" · "+recipe.name+" · "+(recipe.bright?"светлый":"тёмный")+" · "+recipe.direction;
+  button.setAttribute("aria-label",button.title);
+  button.setAttribute("aria-pressed","false");
+  button.append(c,num(i));
+  button.onclick=()=>{if(!busy)setPalette(i,false)};
+  preset.append(button);
+  observer?.observe(button);
+  return {button,ctx:c.getContext("2d"),recipe,visible:!observer,colors:[null,...words(recipe.colors)]};
+});
 setPalette(start);
 rangeStart(galleryFrame(start));
 frame.value=from.value;
