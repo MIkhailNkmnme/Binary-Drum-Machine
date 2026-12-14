@@ -2,7 +2,16 @@
 (() => {
   const files = /* IMAGE_URLS */ {};
   const byURL = new Map(Object.entries(files).map(([path, url]) => [url, path]));
-  window.pagesImageURL = relative => files[new URL(relative, document.baseURI).pathname] || relative;
+  const rawBase = '/* RAW_BASE */';
+  function localPath(value) {
+    const url = new URL(value, document.baseURI);
+    return url.origin === location.origin ? url.pathname : '';
+  }
+  window.pagesMediaURL = window.pagesImageURL = value => files[localPath(value)] || value;
+  window.pagesMediaBytesURL = value => {
+    const path = byURL.get(value) || localPath(value);
+    return files[path] ? rawBase + path : value;
+  };
 
   // The media domain serves media inline. Use the same pinned Git bytes for
   // download links because cross-origin <a download> can open the file instead.
@@ -13,7 +22,7 @@
     if (!path) return;
     event.preventDefault();
     try {
-      const response = await fetch('/* RAW_BASE */' + path);
+      const response = await fetch(rawBase + path);
       if (!response.ok) throw Error('HTTP ' + response.status);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(await response.blob());

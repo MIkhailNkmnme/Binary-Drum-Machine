@@ -59,7 +59,8 @@ async function loadStudy() {
     document.querySelector("#phase-size").textContent =
       size + " клеток · холст " + width + " × " + height + " · изменений " + numbers.format(row.changed);
     for (const [index, suffix] of ["1024", "1025", "difference"].entries()) {
-      const url = "enlarged/" + phase.value + "-" + suffix + ".png";
+      const file = "enlarged/" + phase.value + "-" + suffix + ".png";
+      const url = window.pagesMediaURL?.(file) || file;
       images[index].src = url;
       images[index].width = width;
       images[index].height = height;

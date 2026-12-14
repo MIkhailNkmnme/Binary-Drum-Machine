@@ -8,7 +8,10 @@
   const request=requestFrame||win.requestAnimationFrame.bind(win),cancel=cancelFrame||win.cancelAnimationFrame.bind(win);
   let selected=null,prepared=null,active=audio,generation=0,raf=null,disposed=false,drag=null,drawKey='',resizeObserver;
   const entries=new Map(bank.map(entry=>[entry.id,entry])),listeners=[],buttons=new Map();
-  const asset=name=>new win.URL('../'+name,doc.baseURI).href;
+  const asset=name=>{
+    const url=new win.URL('../'+name,doc.baseURI).href;
+    return win.pagesMediaURL?.(url)||url;
+  };
   function listen(target,type,handler,options){target.addEventListener(type,handler,options);listeners.push(()=>target.removeEventListener(type,handler,options));}
   function stopRAF(){if(raf!==null){cancel(raf);raf=null;}}
   function pause(media){try{media.pause();}catch(_){}}

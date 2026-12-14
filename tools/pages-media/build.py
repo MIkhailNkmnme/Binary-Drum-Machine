@@ -26,13 +26,13 @@ RAW_ROOT = 'https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/
 
 # Keep local generation paths intact. Published pages embed the verified R2
 # addresses, including those built dynamically by the frame and atlas viewers.
-MEDIA_COMMIT = '1e45850d25e7c7c9d79bc376641a8af66582f4fe'
-STATIC_PAGES = (
-    'issledovanie/Zerkalius-issledovanie.html',
-    'issledovanie/wolfram-nks/index.html',
-    'issledovanie/wolfram-nks/reader.html',
-)
-MEDIA_PAGES = STATIC_PAGES + (
+MEDIA_COMMIT = '2616551accd61351aa64119b874163db4dd19030'
+# These pages also construct URLs at runtime or need readable media bytes.
+MEDIA_PAGES = (
+    'rezultaty/Zerkalius-rezultaty.html',
+    'issledovanie/bitnokol/control/lower-1024-1025/index.html',
+    'issledovanie/horrorius-screen-symmetry/index.html',
+    'mayatnik/music-carpet/index.html',
     'issledovanie/image-journal/rhomb-collection/gifs.html',
     'issledovanie/phone-theme/index.html',
     'issledovanie/pendulum-music/index.html',
@@ -50,6 +50,16 @@ MEDIA_PAGES = STATIC_PAGES + (
 
 MEDIA_CATALOGS = (
     'music/catalog.json',
+    'issledovanie/phone-theme/music.json',
+    'issledovanie/phone-theme/sms.json',
+    'issledovanie/phone-theme/live/manifest.json',
+    'issledovanie/horrorius-full-N2048-n96/manifest.json',
+    'issledovanie/horrorius-scale-N2048-n96/manifest.json',
+    'issledovanie/horrorius-scale-N2048-n96/one-motif-selection.json',
+    'issledovanie/horrorius-screen-symmetry/report.json',
+    'issledovanie/image-journal/atlas/recordings/manifest.json',
+    'mayatnik/audio-examples/videos.json',
+    'wolfram/community-images.json',
     'issledovanie/phone-theme/wallpapers.json',
     'issledovanie/phone-theme/wallpapers-geometric.json',
     'issledovanie/image-journal/rhomb-collection/gifs/index.json',
@@ -63,8 +73,12 @@ def media_links(output, records):
     files = {'/' + item['path']: item['url'] for item in records}
 
     def resolve(page, value):
+        if not re.search(r'\.(?:png|gif|svg|mp[34]|m4r|wav|pdf|webm|webp|zip|txt)(?:[?#]|$)', value):
+            return value
         target = urlsplit(urljoin('/' + page, value.replace('\\', '/')))
-        if target.scheme or target.netloc or target.path not in files:
+        if target.path not in files or (target.netloc and target.netloc != '1001100.online'):
+            return value
+        if target.scheme not in ('', 'https'):
             return value
         return urlsplit(files[target.path])._replace(query=target.query, fragment=target.fragment).geturl()
 
@@ -78,34 +92,53 @@ def media_links(output, records):
             for key, value in list(data.items()):
                 if not isinstance(value, str):
                     rewrite_catalog(page, value)
-                elif key in ('poster', 'url', 'thumb', 'svg', 'src'):
+                elif key in ('poster', 'url', 'thumb', 'svg', 'src', 'mp3', 'm4r', 'wav'):
                     data[key] = resolve(page, value)
-                elif key in ('file', 'path') and (url := resolve(page, value)) != value:
-                    data.setdefault('url', url)
+                elif key in ('file', 'path', 'tileFile', 'inputFile', 'source'):
+                    url = resolve(page, value)
+                    if url != value:
+                        data.setdefault('url' if key in ('file', 'path') else key + 'Url', url)
 
     for page in MEDIA_CATALOGS:
         path = output / page
         data = json.loads(path.read_text(encoding='utf-8-sig'))
-        rewrite_catalog(page, data)
+        # These two catalogs store paths relative to their parent section.
+        base = {'mayatnik/audio-examples/videos.json': 'mayatnik/',
+                'issledovanie/phone-theme/live/manifest.json': 'issledovanie/phone-theme/'}
+        rewrite_catalog(base.get(page, page), data)
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
-    downloads = {name: url for name, url in files.items()
-                 if name.endswith(('.png', '.gif', '.svg', '.wav'))}
+    downloads = {name: url for name, url in files.items() if not name.endswith('.zip')}
     script = output / 'tools/pages-media/images.js'
     js = script.read_text(encoding='utf-8').replace('/* IMAGE_URLS */ {}', json.dumps(downloads))
     js = js.replace('/* RAW_BASE */', RAW_ROOT + MEDIA_COMMIT)
     script.write_text(js, encoding='utf-8')
     version = hashlib.sha256(js.encode()).hexdigest()[:12]
     tag = f'<script src="/tools/pages-media/images.js?v={version}"></script>'
-    for page in MEDIA_PAGES:
+    # Resolve literal references relative to the page, including cross-section links.
+    attr = re.compile(r"""(\b(?:href|src|poster)=)(["'])([^"'<>]+)\2""")
+    for path in output.rglob('*.html'):
+        page = path.relative_to(output).as_posix()
         def replace_link(match):
-            return match[1] + resolve(page, match[2]) + '"'
-        path = output / page
-        html = path.read_text(encoding='utf-8')
-        html = re.sub(r'(\b(?:href|src|poster)=")([^"]+)"', replace_link, html)
-        if page not in STATIC_PAGES:
-            html = html.replace('</head>', tag + '</head>', 1)
-        path.write_text(html, encoding='utf-8')
+            prefix, quote, value = match.groups()
+            return prefix + quote + resolve(page, value) + quote
+        original = path.read_text(encoding='utf-8')
+        html = attr.sub(replace_link, original)
+        panel = 'mayatnik-template-panel.js?v=' in html
+        if panel:
+            html = re.sub(r'(mayatnik-template-panel\.js\?v=\d+)', r'\1&amp;media=' + version, html)
+        if page in MEDIA_PAGES or panel or (html != original and ' download' in html):
+            # Several research documents omit the optional <head> tags.
+            html, count = re.subn(r'<meta\s+charset=[^>]+>', lambda m: m[0] + tag, html, count=1, flags=re.I)
+            if not count:
+                raise RuntimeError(f'Unable to install the media resolver on {page}')
+        if html != original:
+            path.write_text(html, encoding='utf-8')
+
+    css = output / 'issledovanie/image-journal/style.css'
+    text = css.read_text(encoding='utf-8')
+    sprite = resolve('issledovanie/image-journal/style.css', 'xoroxorius-frames.gif')
+    css.write_text(text.replace('url("xoroxorius-frames.gif")', f'url("{sprite}")'), encoding='utf-8')
 
 
 def main():

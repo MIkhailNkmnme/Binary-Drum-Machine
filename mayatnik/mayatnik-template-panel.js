@@ -274,7 +274,7 @@
         const control=button(label,description+': '+entry.name,()=>musicAction(action,entry.id));control.dataset.musicAction=action;control.disabled=!!state.busy;if(action==='open')control.setAttribute('aria-pressed',String(entry.id===state.selectedId));actions.append(control);
       }
       for(const [href,label,title,download]of [['music-carpet/?track='+encodeURIComponent(entry.id),'◇ Ковёр','Открыть Музыкальный ковёр с этим примером',false],['audio-examples/'+entry.id+'.mp4','↓ Видео','Скачать видео с подсветкой битов',true]]){
-        const link=doc.createElement('a');link.className='mtp-command';link.href=href;link.textContent=label;link.title=title+': '+entry.name;link.setAttribute('aria-label',link.title);link.dataset.musicLink=download?'video':'carpet';if(download)link.download=entry.id+'.mp4';else{link.target='_blank';link.rel='noopener';link.addEventListener('click',stopMusicPreview);}actions.append(link);
+        const link=doc.createElement('a');link.className='mtp-command';link.href=root.pagesMediaURL?.(href)||href;link.textContent=label;link.title=title+': '+entry.name;link.setAttribute('aria-label',link.title);link.dataset.musicLink=download?'video':'carpet';if(download)link.download=entry.id+'.mp4';else{link.target='_blank';link.rel='noopener';link.addEventListener('click',stopMusicPreview);}actions.append(link);
       }
       card.append(title,badge);
       if(entry.frame&&typeof entry.thumbnail==='string'){

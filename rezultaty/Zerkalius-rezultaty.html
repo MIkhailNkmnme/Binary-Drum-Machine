@@ -589,7 +589,7 @@ GIF хранит картинку; <a href="../issledovanie/horrorius-scale-lab.
     v.classList.add('on'); v.scrollTop = 0; v.scrollLeft = 0; document.body.style.overflow = 'hidden';
     if (!/\.gif$/i.test(src)) return;
     const my = token;
-    fetch(src).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(ab => {
+    fetch(window.pagesMediaBytesURL?.(src) || src).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(ab => {
       if (my !== token) return;
       const g = parseGif(new Uint8Array(ab)); if (!g || g.F.length < 2) return;
       cv.width = g.W; cv.height = g.H;

@@ -33,11 +33,17 @@
     return catalog;
   }
 
+  // The backup must also work when both journal hosts are offline.
+  function backupURL(key) {
+    const local = new URL(key, backup.source).href;
+    return window.pagesMediaBytesURL?.(local) || local;
+  }
+
   function mediaLink(source) {
     const url = new URL(source, location.href);
     const key = url.pathname.slice(1);
     if (backup?.active && hosts.includes(url.origin) && backup.catalog.media.has(key)) {
-      return new URL(key, backup.source).href;
+      return backupURL(key);
     }
     return url.href;
   }
@@ -223,7 +229,7 @@
     },
     async scene(digest) {
       if (backup?.active && backup.catalog.scenes.has(digest)) {
-        const response = await fetch(new URL('scenes/' + digest + '.txt', backup.source), {signal:AbortSignal.timeout(5500)});
+        const response = await fetch(backupURL('scenes/' + digest + '.txt'), {signal:AbortSignal.timeout(5500)});
         if (!response.ok) throw Error('Параметры кадра не загрузились.');
         return response.text();
       }
