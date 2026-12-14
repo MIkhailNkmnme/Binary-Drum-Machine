@@ -120,7 +120,13 @@ function setStep(value){
   const number=$("stepNumber");
   number.textContent=String(step);
   const digits=number.textContent.length;
-  number.style.fontSize=Math.min(30-2*digits,80/digits)+"px";
+  // Fit the run between the sloping left tip and the vertical Play edge at x=39.
+  number.setAttribute("x",digits===1?24:digits===2?23:21);
+  number.style.fontSize=Math.max(9,Math.min(24,39/digits))+"px";
+  if(digits>4){
+    number.setAttribute("lengthAdjust","spacingAndGlyphs");
+    number.setAttribute("textLength","28");
+  }else number.removeAttribute("textLength");
   number.setAttribute("aria-label","Шаг в кадрах — "+step);
   for(const [id,title] of [["back","Назад"],["next","Вперёд"]]){
     const b=$(id);

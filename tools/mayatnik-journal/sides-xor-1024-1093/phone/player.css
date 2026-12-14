@@ -230,7 +230,7 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 #play .pauseIcon{stroke-width:7;stroke-linecap:round;opacity:.68}
 #play[aria-pressed=false] .pauseIcon{display:none}
 #playReadout{z-index:1}
-#stepNumber{font:700 28px var(--player-font);stroke:#06151f;stroke-width:.16em;stroke-linejoin:round;paint-order:stroke fill}
+#stepNumber{font:24px var(--player-font);stroke:#06151f;stroke-width:.13em;stroke-linejoin:round;paint-order:stroke fill}
 #transport #ready{height:20px;margin:-2px 0 7px}
 @keyframes seekBlink{
   0%,100%{opacity:1}
