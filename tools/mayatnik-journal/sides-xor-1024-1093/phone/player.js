@@ -396,6 +396,14 @@ function paintCanvas(canvas,picture,w,save=false,src=field,native=paperWidth()){
 const sheet=document.createElement("canvas"), screen=pics[0].firstElementChild;
 const pictures=$("pictures"), map=$("map"), box=map.querySelector("i");
 const mapCanvas=map.querySelector("canvas");
+const phaseMaps=new Map();
+for(const button of [...pics.slice(1),...children.flat()]){
+  const mask=document.createElement("i");
+  mask.className="phaseMap";
+  mask.setAttribute("aria-hidden","true");
+  button.append(mask);
+  phaseMaps.set(button,mask);
+}
 const views=[...document.querySelectorAll("[data-view]")];
 let mode="fit", cx=.5, cy=.5, area, drag;
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
@@ -509,6 +517,13 @@ function showView(){
   const nx=zoom?Math.min(1,w/(W*zoom)):1, ny=zoom?Math.min(1,h/(H*zoom)):1;
   const x=zoom?cx-nx/2:0,y=zoom?cy-ny/2:0;
   area={x,y,nx,ny};
+  pictures.classList.toggle("cropped",nx<1||ny<1);
+  if(nx<1||ny<1){
+    pictures.style.setProperty("--view-x",x*100+"%");
+    pictures.style.setProperty("--view-y",y*100+"%");
+    pictures.style.setProperty("--view-w",nx*100+"%");
+    pictures.style.setProperty("--view-h",ny*100+"%");
+  }
   const aligned=(c,n)=>!!zoom&&n<1&&[c-n/2,c,c+n/2].some(t=>Math.abs(.5-t)<1e-8);
   const snapX=!drag?.free&&aligned(cx,nx),snapY=!drag?.free&&aligned(cy,ny);
   map.classList.toggle("snap-x",snapX);
@@ -590,6 +605,40 @@ function bindNavigation(){
     e.preventDefault();
     detail();cx+=delta[0]*area.nx/5;cy+=delta[1]*area.ny/5;showView();
   };
+  for(const [button,mask] of phaseMaps){
+    let moved=false;
+    button.onpointerdown=e=>{
+      if(!e.isPrimary||e.button!==0)return;
+      moved=false;
+      if(!field||busy||drag||!pictures.classList.contains("cropped"))return;
+      const r=mask.getBoundingClientRect();
+      if(!r.width||!r.height)return;
+      const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+      if(x<0||x>1||y<0||y>1)return;
+      // Preserve the grab offset inside the frame. A drag outside relocates it.
+      const inside=Math.abs(x-cx)<=area.nx/2&&Math.abs(y-cy)<=area.ny/2;
+      drag={id:e.pointerId,mini:true,free:e.altKey,x:e.clientX,y:e.clientY,
+        cx:inside?cx:x,cy:inside?cy:y,sx:1/r.width,sy:1/r.height};
+      button.setPointerCapture(e.pointerId);
+      showView();
+    };
+    button.onpointermove=e=>{
+      if(!drag||drag.id!==e.pointerId)return;
+      if(!moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4)return;
+      moved=true;
+      navigate(e);
+    };
+    button.onpointerup=button.onpointercancel=button.onlostpointercapture=endDrag;
+    button.addEventListener("click",e=>{
+      if(moved&&e.detail){
+        e.preventDefault();e.stopImmediatePropagation();
+        moved=false;
+      }
+    },true);
+    button.onkeydown=e=>{
+      if(pictures.classList.contains("cropped"))map.onkeydown(e);
+    };
+  }
   window.addEventListener("resize",()=>{if(field&&!busy)paint();if(!$("seekBand").hidden)showSeek()});
   if(window.ResizeObserver)new ResizeObserver(showView).observe(pics[0]);
 }
@@ -614,6 +663,14 @@ function paintPreview(button,path){
   const src=phaseField(field,[...path,...suffix]);
   const native=width/2**depth;
   paintCanvas(c,0,Math.max(135,Math.min(540,native)),true,src,native);
+  // The phase occupies only the middle of the 9:20 canvas, between the signatures.
+  const ratio=native/c.width;
+  const w=Math.ceil(src.width/ratio),h=Math.ceil(src.height/ratio);
+  const bounds=phaseMaps.get(button).style;
+  bounds.left=Math.floor((c.width-w)/2)*100/c.width+"%";
+  bounds.top=Math.floor((c.height-h)/2)*100/c.height+"%";
+  bounds.width=w*100/c.width+"%";
+  bounds.height=h*100/c.height+"%";
 }
 function lock(value){
   busy=value;
