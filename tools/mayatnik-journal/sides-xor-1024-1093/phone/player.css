@@ -196,6 +196,13 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:.06em}
 #transport #play::before{content:"";position:absolute;inset:15%;border:1px solid;transform:rotate(45deg)}
 #transport #play::after{content:"";position:absolute;top:31%;left:37%;width:32%;height:38%;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
 #transport #play[aria-pressed=true]::after{left:34%;clip-path:none;background:linear-gradient(to right,currentColor 30%,transparent 30% 70%,currentColor 70%)}
+@keyframes seekBlink{
+  0%,100%{opacity:1}
+  50%{opacity:.15}
+}
+@media(prefers-reduced-motion:no-preference){
+  #transport:has(#abortSeek:not([hidden])) #play::after{animation:seekBlink 1s ease-in-out infinite}
+}
 #transport #play:is(:hover,:focus-visible){background:#ffffff94;color:#07141d}
 #transport #play:active{background:#061521cc;color:var(--gold)}
 /* Let clicks reach the diamond through the gaps, but keep both inputs in front. */
