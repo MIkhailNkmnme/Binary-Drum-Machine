@@ -5692,7 +5692,7 @@
       putPaintPixel(output, priority, index, sequenceInks[bit + (sequenceSearch.selected(searchCell, searchField) ? 2 : 0)], 0);
       return;
     }
-    const triangleInk = live && bit===0 && levelInk?.(cell);
+    const triangleInk = live && levelInk?.(cell);
     if (triangleInk) {
       putPaintPixel(output, priority, index, screenInk(triangleInk, true), 0);
       return;

@@ -1,4 +1,4 @@
-/* Ромб · области одинаковых битов и уровни треугольников v0.017 */
+/* Ромб · области одинаковых битов и уровни треугольников v0.019 */
 (() => {
   'use strict';
   const palettes = {
@@ -399,7 +399,7 @@
 
   // The cone writes either every cell or every second cell. In both cases
   // a side of a triangle moves one column per row. Trace the two sides from
-  // a solid base towards the tip, leaving the original ones untouched.
+  // a solid base towards the tip. Only write colours after validation.
   function triangleLevels({W,H,val}, buffer) {
     const levels = buffer?.length===val.length ? buffer : new Uint8Array(val.length);
     levels.fill(0);
@@ -420,9 +420,19 @@
         for (let x=a+step; x<=b-step; x+=step) if (val[line+x]!==0) return false;
       }
       if (!paint) byApex[apex]=1;
-      else for (let k=0; k<depth; k++) {
-        const line=(row+k*direction)*W;
-        levels.fill(byApex[apex],line+left+k+step,line+right-k-step+1);
+      else {
+        const ink = byApex[apex];
+        // Shared contour ones keep the first triangle in scan order.
+        for (let x=left+1; x<right; x+=step) levels[base*W+x] ||= ink;
+        levels[tip*W+middle-step+1] ||= ink;
+        levels[tip*W+middle+step-1] ||= ink;
+        for (let k=0; k<depth; k++) {
+          const line=(row+k*direction)*W, a=line+left+k, b=line+right-k;
+          levels[a] ||= ink;
+          levels[b] ||= ink;
+          // Keep the gaps between zeros, skipping unrelated ones on the other lattice.
+          for (let i=a+step; i<=b-step; i++) if (val[i]!==1) levels[i]=ink;
+        }
       }
       return true;
     }
