@@ -20,6 +20,7 @@ PINNED_SOURCE_PATHS = {
     'tools/youtube/side-constructor-1024-19-2026-12-13/render.cjs',
     'tools/youtube/side-constructor-1024-19-2026-12-13/results.json',
 }
+CAPTURE = re.compile(r'issledovanie/kraftwerk-glyph15/captures/s[0-9]{4}\.png')
 RAW_ROOT = 'https://raw.githubusercontent.com/MIkhailNkmnme/Binary-Drum-Machine/'
 
 
@@ -34,6 +35,8 @@ def main():
     manifest = json.loads((root / 'tools/pages-media/manifest.json').read_text(encoding='utf-8-sig'))
     proof = json.loads((root / 'tools/pages-media/results/verified.json').read_text(encoding='utf-8-sig'))
     verified = {item['path']: item for item in proof['files']}
+    # Retain any study frame used inline, including posters and future changes.
+    study = (root / 'issledovanie/kraftwerk-glyph15/index.html').read_text(encoding='utf-8')
     excluded = {}
     entries = [(item, False) for item in manifest['files']]
     entries.extend((item, True) for item in manifest.get('pinnedSources', []))
@@ -46,8 +49,11 @@ def main():
             raise RuntimeError(f'Invalid media source: {path}')
         if pinned:
             expected = re.escape(RAW_ROOT) + '[0-9a-f]{40}/' + re.escape(str(path))
-            if str(path) not in PINNED_SOURCE_PATHS or not re.fullmatch(expected, item['url']):
+            capture = CAPTURE.fullmatch(str(path))
+            if not (capture or str(path) in PINNED_SOURCE_PATHS) or not re.fullmatch(expected, item['url']):
                 raise RuntimeError(f'Unexpected pinned Git source: {path}')
+            if capture and path.name in study:
+                continue
             # Raw serves the Git blob, including LF on Windows checkouts.
             original = subprocess.check_output(['git', 'show', ':' + str(path)], cwd=root)
             size, digest = len(original), hashlib.sha256(original).hexdigest()
@@ -69,7 +75,6 @@ def main():
     if missing:
         raise RuntimeError(f'Manifest originals must remain tracked: {sorted(missing)}')
     output.mkdir(parents=True)
-    total = count = 0
     for name in tracked:
         # The repository includes a directly openable draft. Published copies
         # are always generated below from the current shared template.
@@ -104,8 +109,6 @@ def main():
             target.write_text(html[:start] + css + markup, encoding='utf-8')
         else:
             shutil.copyfile(source, target)
-        total += target.stat().st_size
-        count += 1
     draft = output / 'mayatnik/romb-2.html'
     template = (output / 'mayatnik/romb.html').read_text(encoding='utf-8')
     html = template.replace('<html lang="ru">', '<html lang="ru" class="romb-draft-two">', 1)
@@ -120,24 +123,26 @@ def main():
     html = re.sub(r'<title>Зеркалиус · Ромбовый Маятник v[0-9.]+</title>',
                   f'<title>Ромбовый Маятник · Черновик 2 v{version}</title>', html, count=1)
     draft.write_text(html, encoding='utf-8')
-    total += draft.stat().st_size
-    count += 1
     # All entry points and workers resolve relative to the same /mayatnik/ directory.
-    # Count the compatibility assets in the site's existing publication budget.
-    before = set(draft.parent.iterdir())
     subprocess.run(['node', str(root / 'tools/romb-tablet/build.cjs'),
                     str(draft), str(draft.parent)], cwd=root, check=True)
-    generated = set(draft.parent.iterdir()) - before
-    total += sum(path.stat().st_size for path in generated)
-    count += len(generated)
     redirects = {('/' + name): item['url'] for name, item in excluded.items()}
     (output / 'asset-redirects.json').write_text(json.dumps(redirects, ensure_ascii=False) + '\n', encoding='utf-8')
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
-    report = {'version': 1, 'commit': commit, 'files': count, 'bytes': total,
+    # Measure the finished tree, including generated compatibility assets, redirects
+    # and the report itself. Its byte count can change the number of digits.
+    sizes = [p.stat().st_size for p in output.rglob('*') if p.is_file()]
+    total = sum(sizes)
+    report = {'version': 1, 'commit': commit, 'files': len(sizes) + 1, 'bytes': total,
               'offloadedFiles': len(excluded), 'offloadedBytes': sum(item['bytes'] for item in excluded.values())}
-    (output / 'pages-build.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
-    if total >= 980_000_000:
-        raise RuntimeError(f'Staging exceeds the 980 MB budget: {total}')
+    while True:
+        payload = (json.dumps(report, indent=2) + '\n').encode('utf-8')
+        if report['bytes'] == total + len(payload):
+            break
+        report['bytes'] = total + len(payload)
+    (output / 'pages-build.json').write_bytes(payload)
+    if report['bytes'] >= 980_000_000:
+        raise RuntimeError(f"Staging exceeds the 980 MB budget: {report['bytes']}")
     print(json.dumps(report))
 
 

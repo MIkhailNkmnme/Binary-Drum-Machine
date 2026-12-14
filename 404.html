@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Zerkalius media redirect v0.002 -->
+<!-- Zerkalius media redirect v0.003 -->
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -20,11 +20,11 @@
     const mapping = await response.json();
     const path = decodeURIComponent(location.pathname);
     const destination = Object.hasOwn(mapping, path) ? new URL(mapping[path]) : null;
-    const pinnedScore = /^https:\/\/raw\.githubusercontent\.com\/MIkhailNkmnme\/Binary-Drum-Machine\/[0-9a-f]{40}(\/tools\/youtube\/fractal(?:-rhombs)?-9128-2026-12-05\/score-features\.json)$/.exec(destination?.href);
+    const pinned = /^https:\/\/raw\.githubusercontent\.com\/MIkhailNkmnme\/Binary-Drum-Machine\/[0-9a-f]{40}(\/(?:tools\/youtube\/.+|issledovanie\/kraftwerk-glyph15\/captures\/s[0-9]{4}\.png))$/.exec(destination?.href);
     if (!destination || destination.protocol !== 'https:' ||
-        (destination.host !== 'media.1001100.online' && pinnedScore?.[1] !== path)) throw new Error('Unknown path');
+        (destination.host !== 'media.1001100.online' && pinned?.[1] !== path)) throw new Error('Unknown path');
     destination.hash = location.hash;
-    title.textContent = pinnedScore ? 'Открываем исходный файл в GitHub' : 'Материал переехал в медиахранилище';
+    title.textContent = pinned ? 'Открываем исходный файл в GitHub' : 'Материал переехал в медиахранилище';
     message.textContent = '';
     const link = document.createElement('a');
     link.href = destination.href;
