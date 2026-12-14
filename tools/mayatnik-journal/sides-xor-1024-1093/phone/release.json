@@ -1,0 +1,37 @@
+{
+  "release": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/xor-1093-phone-100-2026-12-14",
+  "files": [
+    {
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-1093-phone-100-2026-12-14/XOR-1093-100-Wallpapers.zip",
+      "bytes": 50156946,
+      "sha256": "095ab4cf4b86b8c0c71f9f96e71ba1f3f41c033ac8303e074c9ff20c664345da"
+    },
+    {
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-1093-phone-100-2026-12-14/overview.jpg",
+      "bytes": 828036,
+      "sha256": "59d39c1fcaa3d706b0bde29fae3c4214575464d28a296009c56d249145098e17"
+    },
+    {
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-1093-phone-100-2026-12-14/plate-1.jpg",
+      "bytes": 940242,
+      "sha256": "c2fa2501233236e10e59041fe684c631d794fdee1ada942ce8ccff4837396f29"
+    },
+    {
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-1093-phone-100-2026-12-14/plate-2.jpg",
+      "bytes": 1388795,
+      "sha256": "3dbeaae7de3c42ee0c0794138b40697ce198e47df98c0c8c82116818c8d8b659"
+    },
+    {
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-1093-phone-100-2026-12-14/plate-3.jpg",
+      "bytes": 1452166,
+      "sha256": "7cc109222ca19a889333816d6d04642f6c3ba9abec44542aed3c8fae0d2a30fe"
+    },
+    {
+      "url": "https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/xor-1093-phone-100-2026-12-14/plate-4.jpg",
+      "bytes": 1462231,
+      "sha256": "9a087b206d57ff0dfd834f91a0b963e8eef2f668eada7b44a671d2b3b558f735"
+    }
+  ],
+  "images": 100,
+  "imageBytes": 44056541
+}
