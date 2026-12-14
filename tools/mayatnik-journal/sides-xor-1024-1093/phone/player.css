@@ -84,8 +84,9 @@ a:hover{filter:brightness(.88)}
 .family [data-sub]{border-radius:3px;outline-offset:1px}
 .family [data-sub]:is(:hover,:focus-visible){outline:1px solid #bbb}
 .family [data-sub]:is(:hover,:focus-visible) canvas{filter:none}
-.family [data-sub]:is(:hover,:focus-visible)::after{content:attr(data-sub);position:absolute;top:100%;left:50%;transform:translateX(-50%);background:#181818;color:#ccc;white-space:nowrap;font:11px/16px var(--player-font);z-index:1;pointer-events:none}
-.branch:nth-child(-n+3)>[data-sub]::after{top:auto;bottom:100%}
+.family [data-sub]>.phaseTag{display:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);background:#181818;color:#ccc;white-space:nowrap;font:11px/16px var(--player-font);z-index:1;pointer-events:none}
+.family [data-sub]:is(:hover,:focus-visible)>.phaseTag{display:inline-flex}
+.branch:nth-child(-n+3)>[data-sub]>.phaseTag{top:auto;bottom:100%}
 .phase-focus [data-sub] canvas:first-child{filter:brightness(.36)}
 :is([data-pic],[data-sub]){position:relative;display:block;width:100%;aspect-ratio:9/20;padding:0;border:0;background:#152631;outline-offset:3px;border-radius:5px}
 [data-pic]{cursor:pointer}
@@ -157,8 +158,12 @@ a:hover{filter:brightness(.88)}
 #views button[aria-pressed=true]::after,#views button:focus-visible::after{inset:23%}
 #views #phaseCount{color:var(--gold)}
 :is([data-pic],[data-sub]) canvas{width:100%;height:100%;display:block;border-radius:inherit;position:absolute;inset:0}
-[data-pic] span{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);white-space:nowrap;color:#dfeae9;font:12px/16px var(--player-font);padding:0 6px}
-[data-pic="3"] span,[data-pic="4"] span{top:auto;bottom:calc(100% + 3px)}
+[data-pic]>span{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);white-space:nowrap;color:#dfeae9;font:12px/16px var(--player-font);padding:0 6px}
+[data-pic="3"]>span,[data-pic="4"]>span{top:auto;bottom:calc(100% + 3px)}
+.phaseTag{display:inline-flex;align-items:center;justify-content:center;gap:4px;pointer-events:none}
+.phaseBits{display:grid;grid-template-columns:repeat(2,.35em);gap:1px;flex:none}
+.phaseBits i{display:block;aspect-ratio:1;background:#333;border:1px solid #777}
+.phaseBits i[data-picked]{background:#eee;border-color:#eee}
 [data-pic][aria-pressed=true]{outline:1px solid var(--ice)}
 .phase-focus [data-pic][aria-pressed=false] canvas:first-child{filter:brightness(.36)}
 .phase-focus [data-pic][aria-pressed=false] span{color:#afbbc2}
@@ -464,9 +469,9 @@ footer{border-top:1px solid var(--line);margin-top:42px;padding:24px 0}
  #pictures.terminal,#pictures[data-layers="0"]{grid-template-rows:var(--h)}
  #pictures.terminal #stage,#pictures[data-layers="0"] #stage{grid-row:1}
  #pictures.terminal .family{display:none}
- .family [data-pic] span{top:calc(100% + 2px);bottom:auto}
+ .family [data-pic]>span{top:calc(100% + 2px);bottom:auto}
  article section{display:block}article svg{max-width:230px;margin:auto;display:block}
- [data-pic] span{font-size:clamp(7px,2vw,10px);padding:0 2px}
+ [data-pic]>span{font-size:clamp(7px,2vw,10px);padding:0 2px}
  .navigator{grid-template-columns:40% 1fr;gap:6px}
  #viewLabel{font-size:10px}
  .dock{font-size:12px;gap:12px}fieldset{gap:7px}
@@ -551,7 +556,8 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 .filmViewport{position:absolute;inset:0;display:block;overflow:clip;background:#181818}
 #pictures.filmMode #stage>[data-pic="0"]>canvas:first-child,.filmViewport>canvas{transform:translate(calc(var(--pan-preview-x) + var(--pan-base-x,0px)),calc(var(--pan-preview-y) + var(--pan-base-y,0px)))}
 .filmPhases{position:absolute;inset:0;pointer-events:none}
-.filmPhase{position:absolute;overflow:clip;background:#181818;border:1px solid #555}
+.filmPhase{position:absolute;overflow:clip;background:#181818;border:1px solid #555;container-type:inline-size}
+.filmPhase>.phaseTag{position:absolute;z-index:1;bottom:0;left:0;right:0;gap:2px;padding:1px;background:#181818d9;color:#ddd;font:clamp(4px,18cqw,10px)/1.1 var(--player-font)}
 #pictures .filmPhase canvas{display:block;width:100%;height:100%;transform:translate(calc((var(--pan-preview-x) + var(--pan-base-x,0px)) * var(--phase-size)),calc((var(--pan-preview-y) + var(--pan-base-y,0px)) * var(--phase-size)))}
 #pictures.filmMode .edge{touch-action:pinch-zoom}
 #pictures.filmMode.moving,#pictures.filmMode.moving *{cursor:grabbing}

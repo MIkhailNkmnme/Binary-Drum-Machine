@@ -68,6 +68,20 @@ try{
   const saved=localStorage.getItem(depthKey);
   if(saved!==null&&[0,1,2,3].includes(Number(saved)))preferredDepth=Number(saved);
 }catch{}
+const phaseRomans=["","I","II","III","IV"];
+function phaseTag(path,full=true){
+  const tag=document.createElement("span"),name=document.createElement("span"),bits=document.createElement("span");
+  tag.className="phaseTag";name.className="phaseRoman";bits.className="phaseBits";
+  name.textContent=(full?path:[path.at(-1)]).map(n=>phaseRomans[n]).join(" → ");
+  bits.setAttribute("aria-hidden","true");
+  for(let cell=1;cell<=4;cell++){
+    const bit=document.createElement("i");
+    if(cell===path.at(-1))bit.dataset.picked="";
+    bits.append(bit);
+  }
+  tag.append(name,bits);
+  return tag;
+}
 function addCorners(parent,path){
   sidePaths.set(parent,path);
   if(path.length===3)return;
@@ -76,8 +90,8 @@ function addCorners(parent,path){
     tile.dataset.sub=next.join("→");
     tile.tabIndex=0;
     tile.setAttribute("role","img");
-    tile.setAttribute("aria-label","Подфаза "+next.join(" → ")+" · 1:1");
-    tile.append(document.createElement("canvas"));
+    tile.setAttribute("aria-label","Подфаза "+next.map(n=>phaseRomans[n]).join(" → ")+" · 1:1");
+    tile.append(document.createElement("canvas"),phaseTag(next));
     let container=parent.parentElement;
     if(next.length===2){
       container=document.createElement("div");
@@ -90,12 +104,13 @@ function addCorners(parent,path){
 }
 const phaseLinks=pics.slice(1).map((pic,i)=>{
   const n=i+1;
+  pic.querySelector("span").replaceWith(phaseTag([n]));
   addCorners(pic,[n]);
   const tile=document.createElement("div"),go=document.createElement("button");
   tile.className="phaseTile";
   go.className="phaseGo";
   go.textContent="Перейти\nв фазу";
-  go.setAttribute("aria-label","Перейти в фазу "+n);
+  go.setAttribute("aria-label","Перейти в фазу "+phaseRomans[n]);
   go.onclick=()=>level(n);
   go.disabled=true;
   pic.replaceWith(tile);
@@ -290,8 +305,8 @@ function updateStepTargets(){
     $(id==="back"?"leftStep":"rightStep").setAttribute("aria-label",label);
   }
 }
-const targetName=n=>n?"Фаза "+n:"Поле";
-const target=choices("target",[1,0,2,3,4],0,n=>n||"◇",targetName,selectPic);
+const targetName=n=>n?"Фаза "+phaseRomans[n]:"Поле";
+const target=choices("target",[1,0,2,3,4],0,n=>phaseRomans[n]||"◇",targetName,selectPic);
 const quality=choices("quality",[135,270,540,1080,2160],1080,String,n=>n+" × "+n*20/9,showResolution);
 const watermark=window.ZerkaliusWatermark;
 let openWatermarkDialog;
@@ -352,7 +367,7 @@ function level(n){
 }
 function phaseInfo(){
   const depth=chain.length;
-  $("path").textContent=depth?"Фаза "+chain.join(" → ")+" · 1/"+2**depth:"Поле";
+  $("path").textContent=depth?"Фаза "+chain.map(n=>phaseRomans[n]).join(" → ")+" · 1/"+2**depth:"Поле";
   $("up").disabled=$("root").disabled=!depth;
   pictures.classList.toggle("terminal",!canSplit());
   const available=availableDepth(),shown=Math.min(preferredDepth,available);
@@ -464,7 +479,7 @@ function updateTracks(){
 function selectPic(i){
   target.value=i;
   pictures.classList.toggle("phase-focus",i!==0||chain.length>0);
-  $("chosen").textContent=chain.length?"Фаза "+[...chain,...(i?[i]:[])].join(" → "):targetName(i);
+  $("chosen").textContent=chain.length?"Фаза "+[...chain,...(i?[i]:[])].map(n=>phaseRomans[n]).join(" → "):targetName(i);
   pics.forEach((p,n)=>p.setAttribute("aria-pressed",String(i===n)));
   const last=Number(quality.value)||1080;
   const native=paperWidth()/(i?2:1);
@@ -750,12 +765,12 @@ function sampleControls(depth,partial){
   const holder=$("samplePath");
   holder.hidden=!depth;
   holder.replaceChildren();
-  $("sampleLabel").textContent=depth?"Фаза "+previewPath.join(" → ")+" · 1/"+2**depth:
+  $("sampleLabel").textContent=depth?"Фаза "+previewPath.map(n=>phaseRomans[n]).join(" → ")+" · 1/"+2**depth:
     partial?"Видимый участок":average&&!Number(mode)?"Средний цвет":"Все клетки";
   for(let j=0;j<depth;j++){
     const select=document.createElement("select");
     select.setAttribute("aria-label","Фаза обзора на уровне "+(j+1));
-    for(let n=1;n<=4;n++)select.add(new Option(String(n),String(n)));
+    for(let n=1;n<=4;n++)select.add(new Option(phaseRomans[n],String(n)));
     select.value=String(previewPath[j]);
     select.onchange=()=>{
       selection[j]=Number(select.value);
@@ -1576,7 +1591,7 @@ function filmPhaseWindows(raw,n,sample){
     canvas.width=Math.max(1,Math.round(screen.width*size));
     canvas.height=Math.max(1,Math.round(screen.height*size));
     drawGrid(canvas,phaseField(raw,path),sample,path,null,true,n,raw);
-    tile.append(canvas);host.append(tile);
+    tile.append(canvas,phaseTag(path,false));host.append(tile);
     if(depth<visibleDepth)for(let next=1;next<=4;next++)
       add([...path,next],col*2+(next-1)%2,row*2+((next-1)>>1),bottom);
   }
