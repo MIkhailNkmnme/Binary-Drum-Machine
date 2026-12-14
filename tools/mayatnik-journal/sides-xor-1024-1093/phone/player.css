@@ -231,15 +231,17 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 #transport #play{
   position:absolute;inset:0;width:100%;height:100%;pointer-events:auto;
   clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);padding:0;display:grid;place-items:center;
-  font-size:0;background:#081a244d;color:#fffd
+  font-size:0
 }
-#transport #play::before{content:"";position:absolute;inset:15%;border:1px solid;transform:rotate(45deg)}
 #play svg,#playReadout{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#play svg{stroke:currentColor;stroke-width:3;stroke-linejoin:round;fill:#081a2455}
-#play .pauseIcon{stroke-width:7;stroke-linecap:round;opacity:.68}
+#play svg{stroke:none;fill:currentColor}
+#play .pauseIcon{fill:#142e3c}
+#play:enabled:is(:hover,:focus-visible,:active) .pauseIcon{fill:var(--key-highlight)}
+#play:enabled:active .pauseIcon{fill:var(--key-press)}
 #play[aria-pressed=false] .pauseIcon{display:none}
 #playReadout{z-index:1}
-#stepNumber{font:24px var(--player-font);stroke:#06151f;stroke-width:.13em;stroke-linejoin:round;paint-order:stroke fill}
+#stepNumber{font:24px var(--player-font);stroke:none;fill:#f3fffe}
+#play:enabled:is(:hover,:focus-visible,:active) + #playReadout #stepNumber{fill:var(--key-dark)}
 #transport #ready{height:20px;margin:-2px 0 7px}
 @keyframes seekBlink{
   0%,100%{opacity:1}
@@ -248,8 +250,6 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 @media(prefers-reduced-motion:no-preference){
   #transport:has(#abortSeek:not([hidden])) #play svg{animation:seekBlink 1s ease-in-out infinite}
 }
-#transport #play:is(:hover,:focus-visible){background:#ffffff94;color:#07141d}
-#transport #play:active{background:#061521cc;color:var(--gold)}
 /* Keep the rails behind the diamond. Only the native thumb and its grab
    area cross the centre, leaving the rest of the play button clickable. */
 #transport .track{
@@ -275,7 +275,6 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
   --bend:max(16%,calc(var(--room) - 10cqw));
   --tip:min(11%,24px);
   position:absolute;top:0;left:0;width:50%;height:100%;padding:0;outline:none;
-  background:#000a;color:#fff;
   clip-path:polygon(0 50%,var(--tip) 30%,var(--bend) 30%,var(--room) 0,
     100% 0,var(--room) 50%,100% 100%,var(--room) 100%,
     var(--bend) 70%,var(--tip) 70%)
@@ -286,17 +285,12 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
   left:max(calc(var(--room) * .5),calc(var(--room) - clamp(19px,8cqw,58px)));
   width:min(calc(var(--room) * .8),clamp(18px,7cqw,38px));aspect-ratio:1.2;
   transform:translate(-50%,-50%);background:currentColor;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 30'%3E%3Cpath d='M15 3 3 15l12 12M33 3 21 15l12 12' fill='none' stroke='black' stroke-width='3.6' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 30'%3E%3Cpath d='M12 0H18L6 15 18 30H12L0 15ZM30 0H36L24 15 36 30H30L18 15Z'/%3E%3C/svg%3E") center/contain no-repeat
 }
-#transport .stepZone:enabled:is(:hover,:focus-visible){
-  color:#8ff9f9;background:linear-gradient(to right,#143f4bea,#07181ed9)
-}
-#transport .stepZone:enabled:active{color:var(--gold);background:#07131fe8}
-#transport .stepZone:disabled{background:#0008;color:#fff6;cursor:default}
 /* Use the two empty tips of the play diamond. The triangle remains a separate target. */
 #transport .stepAdjust{
   position:absolute;z-index:2;left:25%;width:50%;height:25%;padding:0;pointer-events:auto;
-  clip-path:polygon(50% 0,100% 100%,0 100%);background:transparent;outline:none
+  clip-path:polygon(50% 0,100% 100%,0 100%);outline:none
 }
 #transport .stepAdjust[data-change="1"]{top:0}
 #transport .stepAdjust[data-change="-1"]{bottom:0;transform:rotate(180deg)}
@@ -304,11 +298,16 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
   content:"";position:absolute;left:30%;width:40%;bottom:22%;height:40%;background:currentColor;
   clip-path:polygon(0 83%,50% 0,100% 83%,92% 100%,50% 31%,8% 100%)
 }
-#transport .stepAdjust:is(:hover,:focus-visible){background:#8ff9f9;color:#07141d}
-#transport .stepAdjust:active{background:var(--gold);color:#07141d}
-#transport #scaleControls{position:relative;z-index:1;justify-self:start;gap:0;transform-origin:left center;filter:drop-shadow(0 1px 2px #000)}
+#transport #scaleControls{position:relative;z-index:1;justify-self:start;gap:0;transform-origin:left center}
 #scaleRatio{min-width:4ch;text-align:center;font:bold 15px var(--player-font)}
-#scaleControls button:disabled{opacity:.4;cursor:default}
+#scaleControls button{font-size:0}
+#scaleControls button::before{
+  content:"";position:absolute;inset:calc(50% - 8px);border:0;transform:none;
+  clip-path:polygon(0 41%,41% 41%,41% 0,59% 0,59% 41%,100% 41%,100% 59%,59% 59%,59% 100%,41% 100%,41% 59%,0 59%);
+  background:currentColor
+}
+#scaleControls #less::before{clip-path:inset(41% 0)}
+#scaleControls button::after{content:none}
 #transport .track{ text-shadow:0 1px 2px #000,0 0 3px #000,0 0 5px #000 }
 @container (max-width:320px){
   #transport #scaleControls{transform:scale(.82)}
@@ -320,14 +319,29 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 #transport:not(.pointed,.touch,:active,:has(:focus-visible)){opacity:0}
 #stage #transport:not(.pointed,.touch,:active,:has(:focus-visible)) *{pointer-events:none}
 #timeline,#frame{min-width:0}
-#transport button:before{box-shadow:0 0 0 1px #000b,inset 0 0 0 1px #000b}
-#transport button{background:transparent;color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000,1px 0 1px #000,-1px 0 1px #000;cursor:pointer;border:none;font-weight:600;touch-action:manipulation}
-#transport button:is(:hover,:focus-visible){background:#fffd;color:black;text-shadow:none}
-#transport button:active{background:#000;color:var(--gold)}
+/* Use the hit area's fill for feedback, with the same contrast on each control. */
+#transport,#filmConsole{--key-dark:#071820;--key-highlight:#92ebe5;--key-press:#ffd08a}
+#transport button{
+  border:0;box-shadow:none;outline:none;text-shadow:none;cursor:pointer;font-weight:600;touch-action:manipulation;
+  background:#06141dd9;color:#d8eeee
+}
+#transport button:where(#play){background:#234353ec;color:#defffb}
+#transport button.stepAdjust{background:#122d3c;color:#b6dfdf}
+#transport button:disabled{color:#96afb6;background:#0a17229c;cursor:default}
+#transport button:enabled:is(:hover,:focus-visible),#filmConsole>button:enabled:is(:hover,:focus-visible){
+  background:var(--key-highlight);color:var(--key-dark)
+}
+#transport button:enabled:active,#filmConsole>button:enabled:active{
+  background:var(--key-press);color:var(--key-dark)
+}
 #transport input{height:25px}
+#transport input::-webkit-slider-thumb{border:0;background:var(--ice)}
+#transport input::-moz-range-thumb{border:0;background:var(--ice)}
+#transport input:is(:hover,:focus-visible)::-webkit-slider-thumb{background:var(--key-press)}
+#transport input:is(:hover,:focus-visible)::-moz-range-thumb{background:var(--key-press)}
 #transport #abortSeek{
   position:absolute;z-index:2;left:50%;top:-2px;transform:translateX(-50%);height:29px;
-  width:max-content;padding:0 14px;background:linear-gradient(#476171,#112433 55%,#365462);
+  width:max-content;padding:0 14px;background:#173342;
   font:600 12px/1.1 var(--player-font);white-space:nowrap;--x:calc(50% + var(--thumb,0px));
   clip-path:polygon(evenodd,10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%,10px 0,
     var(--x) 1px,calc(var(--x) + 14px) 50%,var(--x) calc(100% - 1px),calc(var(--x) - 14px) 50%,var(--x) 1px,10px 0)
@@ -336,7 +350,7 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
   #transport #abortSeek{padding-inline:10px;font-size:11px}
   #abortSeek span{display:block}
 }
-#transport #abortSeek:is(:hover,:focus-visible){color:#07131f;background:#8ff9f9}
+#transport #abortSeek:is(:hover,:focus-visible){color:var(--key-dark);background:var(--key-highlight)}
 #transport output{white-space:nowrap}
 #stage .edge{position:absolute;top:0;bottom:0;width:16%;padding:0;border:0;background:transparent;cursor:pointer;touch-action:manipulation}
 /* Keep hover on its own layer so the click flash fades back to it. */
@@ -347,7 +361,7 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
   }
 }
 #stage:not(.sign-hover) .edge:enabled:active{background:#0007}
-#stage .edge:focus-visible{outline:1px dashed white;outline-offset:-4px}
+#stage .edge:focus-visible{outline:none;background:#78e6dd66}
 #leftStep{--inward:to right;left:0;border-radius:5px 0 0 5px}
 #rightStep{--inward:to left;right:0;border-radius:0 5px 5px 0}
 @container (max-width:315px){
@@ -506,10 +520,11 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 #pictures.filmMode #progress{z-index:calc(var(--depth,30) + 1)}
 #pictures .pastFrame{
   padding:0;border:0;cursor:pointer;color:var(--ice);background:transparent;
-  touch-action:pinch-zoom;box-shadow:inset 1px 0 #07141d66
+  touch-action:pinch-zoom;outline:none
 }
 #pictures .pastFrame canvas{width:100%;height:100%;display:block;pointer-events:none}
-#pictures .pastFrame:is(:hover,:focus-visible,.linked){outline:2px solid var(--ice);outline-offset:-2px}
+#pictures .pastFrame:is(:hover,:focus-visible,.linked){background:var(--ice)}
+#pictures .pastFrame:is(:hover,:focus-visible,.linked) canvas{opacity:.86}
 #pictures .pastFrame:empty{background:#13242d}
 #pictures .pastFrame:empty::after{content:attr(data-frame);font:18px var(--player-font);color:var(--muted)}
 #studio:not(.filmActive) :is(#filmExit,#filmPitch){display:none}
@@ -520,12 +535,19 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 }
 #filmConsole button{padding:0;border:none;color:#deedf0;cursor:pointer;font-family:var(--player-font);user-select:none}
 #filmConsole>button{
-  width:100%;aspect-ratio:1;position:relative;background:#152631;font-size:clamp(22px,3vw,30px);
+  outline:none;width:100%;aspect-ratio:1;position:relative;background:#152631;font-size:clamp(22px,3vw,30px);
   line-height:1;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)
 }
-#filmConsole>button::before{content:"";position:absolute;inset:15%;border:1px solid;transform:rotate(45deg)}
-#filmConsole>button:is(:hover,:focus-visible){background:#294858;color:var(--ice)}
-#filmConsole>button:active{color:var(--gold)}
+#filmConsole :is(#filmLeft,#filmRight,#filmExit){font-size:0}
+#filmConsole :is(#filmLeft,#filmRight,#filmExit)::before{
+  content:"";position:absolute;inset:30%;background:currentColor;
+  clip-path:polygon(70% 0,95% 0,38% 50%,95% 100%,70% 100%,12% 50%)
+}
+#filmConsole #filmRight::before{transform:scaleX(-1)}
+#filmConsole #filmExit::before{
+  clip-path:polygon(0 41%,41% 41%,41% 0,59% 0,59% 41%,100% 41%,100% 59%,59% 59%,59% 100%,41% 100%,41% 59%,0 59%);
+  transform:rotate(45deg)
+}
 #filmConsole>button:disabled{opacity:.35;cursor:default}
 #filmTrack{
   position:relative;touch-action:pan-y pinch-zoom;--tile:clamp(68px,calc(var(--reel)*.64), 80px);
@@ -539,13 +561,13 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 #filmTrack::-webkit-scrollbar{display:none}
 #filmTrack button{
   flex:0 0 var(--tile);min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 19px;place-items:center;
-  font-size:12px;line-height:1;background:#111d26;border-radius:2px;white-space:nowrap;overflow:hidden
+  font-size:12px;line-height:1;background:#111d26;outline:none;border-radius:2px;white-space:nowrap;overflow:hidden
 }
 #filmTrack canvas{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
-#filmTrack button:is(:hover,:focus-visible,.linked){color:var(--gold);outline:1px solid var(--gold);outline-offset:-1px}
-#filmTrack button[aria-current=true]{background:var(--ice);color:#04131d;outline:2px solid var(--ice);outline-offset:-1px}
+#filmTrack button[aria-current=true]{background:var(--ice);color:#04131d}
 #filmTrack button[aria-busy=true] canvas{opacity:.24}
-#filmTrack button[aria-busy=true]{background:linear-gradient(135deg,#15242e,#263947)}
+#filmTrack button[aria-busy=true]{background:#1e313e}
+#filmTrack button:is(:hover,:focus-visible,.linked){color:var(--key-dark);background:var(--key-press)}
 @media(max-height:460px){
   #studio,#studio.filmActive{--reel:74px}
   #filmTrack{padding-block:10px}

@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Плеер v61 · Зеркалиус</title>
+<title>Плеер v62 · Зеркалиус</title>
 <link rel="preload" href="_fonts/ZerkTeletype.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="_js/zerkalius-watermark.css?v=010">
-<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=61">
+<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=62">
 <script defer src="_js/zerkalius-watermark.js?v=012"></script>
 <script defer src="mayatnik/mayatnik-gif.js"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/colors.js"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/mark.js?v=9"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.js?v=42"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=61"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=62"></script>
 </head>
 <body>
 <main>
 <section id="studio" aria-label="Плеер обоев">
 <div class="leftPanel">
 <div class="dock left">
-<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v61</span></div><small>СтороныЧерёд · 1/2</small></header>
+<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v62</span></div><small>СтороныЧерёд · 1/2</small></header>
 <button id="guideToggle" aria-expanded="false" aria-controls="guide">Схемы построения ↓</button>
 <fieldset disabled>
 <legend>Воспроизведение</legend>
@@ -83,7 +83,7 @@
 <button id="play" aria-keyshortcuts="Space" aria-label="Пуск" aria-pressed="false" aria-describedby="stepNumber">
 <svg viewBox="0 0 140 140" aria-hidden="true">
 <path class="startIcon" d="M39 36 136 70 39 104Z"/>
-<path class="pauseIcon" d="M60 55V85M80 55V85"/>
+<path class="pauseIcon" d="M56 55H64V85H56ZM76 55H84V85H76Z"/>
 </svg></button>
 <svg id="playReadout" viewBox="0 0 140 140" aria-hidden="true">
 <text id="stepNumber" x="24" y="70" dy=".375em" fill="white">2</text>
@@ -235,7 +235,7 @@
 <p>При включённой кнопке «№» область одного бита получает цвет по числу замкнутых отверстий внутри неё. Он заменяет цвет узора. В исходной сцене учитываются от одного до четырёх отверстий. Для остальных областей действуют обычные правила. Жёлтый повторяется дважды, поэтому в четырёх нижних строках семь разных цветов.</p>
 <p>На паузе откройте «Раскраску», чтобы увидеть фактические цвета клеток поля или открытой фазы. Пустые клетки, фон, подписи и сглаживание в подсчёт не входят. Несколько исходных красок могут стать одним цветом в новой палитре.</p>
 <p>Выберите рисунок и разрешение. PNG сохраняет текущий кадр с выбранной подписью. Для GIF передвиньте «От» и «До» или уточните границу стрелками клавиатуры. Включите ↻ для повтора. Шаг 1 показывает все кадры, шаг 2 — каждый второй. Можно указать любое целое число в пределах цикла. При шаге 3 из отрезка 10–17 сохранятся 10, 13, 16. Частота кадров задаёт скорость показа этих изображений.</p>
-<p>GIF упрощает градиент и при необходимости сокращает палитру до 256 цветов. Частота задаёт длительность кадра, при медленном расчёте просмотр может отставать. Для длинных записей на телефоне начните с 270 × 600. Максимальная высота в плеере — <a href="?v=61&amp;n=4096&amp;preset=1">N = 4096</a>. Размер сборки при этой высоте — 4095 × 5671. Для расчёта требуется больше памяти и времени. На телефоне начните с меньшей высоты.</p>
+<p>GIF упрощает градиент и при необходимости сокращает палитру до 256 цветов. Частота задаёт длительность кадра, при медленном расчёте просмотр может отставать. Для длинных записей на телефоне начните с 270 × 600. Максимальная высота в плеере — <a href="?v=62&amp;n=4096&amp;preset=1">N = 4096</a>. Размер сборки при этой высоте — 4095 × 5671. Для расчёта требуется больше памяти и времени. На телефоне начните с меньшей высоты.</p>
 <h3 id="cycle">05　Когда повторяется поле</h3>
 <p>Здесь «Подряд · врозь», N — степень двойки, ширина 2N − 1. Таблица относится к состоянию исходного поля вместе с положениями и направлениями обеих ветвей. Кадры считаются с единицы. Совпадение отдельных фрагментов, фаз или их цветов может наступить раньше.</p>
 <div class="periods"><table><thead><tr><th>N</th><th>Начало</th><th>Последний</th><th>Возврат</th><th>Период</th></tr></thead><tbody id="periods"></tbody></table></div>
