@@ -604,6 +604,8 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
   line-height:1;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)
 }
 #filmConsole :is(#filmLeft,#filmRight,#filmExit){font-size:0}
+#filmConsole :is(#filmLeft,#filmRight){height:calc(100% - 8px);aspect-ratio:auto;clip-path:polygon(100% 0,0 50%,100% 100%)}
+#filmConsole #filmRight{clip-path:polygon(0 0,100% 50%,0 100%)}
 #filmConsole :is(#filmLeft,#filmRight,#filmExit)::before{
   content:"";position:absolute;inset:30%;background:currentColor;
   clip-path:polygon(70% 0,95% 0,38% 50%,95% 100%,70% 100%,12% 50%)
