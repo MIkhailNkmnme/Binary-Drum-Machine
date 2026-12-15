@@ -114,6 +114,13 @@ a:hover{filter:brightness(.88)}
     50% calc(var(--near) + 2px),calc(var(--near) + 2px) 50%,50% calc(var(--far) - 2px),calc(var(--far) - 2px) 50%,50% calc(var(--near) + 2px))
 }
 #pictures .phaseDiamond[aria-pressed=true]:not(:hover,:focus-visible)::before{background:var(--ice)}
+/* Keep the innermost corners of the 64 phases clear of the main tips.
+   The two rows leave room for each tip to extend a little into the gap. */
+@media(min-width:601px){
+  #pictures[data-layers="3"]:not(.filmMode,.paper){
+    --w:max(calc(var(--h)*var(--aspect,.722)),min(calc(var(--main-span,0px) - var(--h)*.075),calc(var(--space) - var(--h)*.3)))
+  }
+}
 #pictures.wideDiamond #stage{justify-self:center;width:max(var(--w),var(--fit-diameter))}
 #pictures.wideDiamond .family{z-index:2;pointer-events:none}
 #pictures.wideDiamond .family:not(.squareGroup) :is([data-pic],[data-sub]){pointer-events:auto}

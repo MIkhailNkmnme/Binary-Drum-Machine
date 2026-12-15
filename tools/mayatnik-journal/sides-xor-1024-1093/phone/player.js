@@ -1036,20 +1036,26 @@ function sideLayout(radius,stride){
   const pixels=Math.floor(2*radius*devicePixelRatio);
   const span=Math.max(1,pixels-9);
   const longest=Math.ceil(Math.max(field.width,field.height)/stride);
-  const sample=diamondWindows?2**fitDepth(longest,longest,span,span):1;
+  // At 64 phases a power-of-two jump can leave half a slot empty.
+  // Use the exact averaging bounds of pixelsFor, without enlarging native cells.
+  const sample=!diamondWindows?1:visibleDepth===3
+    ?Math.max(1,longest/span):2**fitDepth(longest,longest,span,span);
   // Bound setDiamond's rim even on frame zero: two pixels for the outline,
   // one for the margin and one for combined rounding of both axes per tip.
-  const diameter=Math.ceil(longest/sample)+8;
+  const diameter=Math.ceil(longest/sample-1e-9)+8;
   return {sample,rim:diameter<=pixels?radius*diameter/pixels:null};
 }
 // Let the two horizontal tips use the space between the upper and lower phase tiles.
-// The grid tracks stay fixed, so expanding the stage cannot push the phases away.
+// Reserve room before measuring the corners. The final stage width does not move the tracks.
 function fitMainDiamond(W,H,scale){
   const stage=$("stage"),d=devicePixelRatio;
   let diameter=0;
-  if(diamondWindows&&!film&&mode!=="paper"){
+  const required=diamondWindows&&!film&&mode!=="paper"
+    ?Math.ceil((Math.max(W,H)*scale+2*(scale+Math.ceil(2*Math.max(1,d))+1))/d):0;
+  const reserve=visibleDepth===3&&required&&required<=stage.getBoundingClientRect().height;
+  pictures.style.setProperty("--main-span",(reserve?required:0)+"px");
+  if(required){
     const frame=stage.getBoundingClientRect();
-    const required=Math.ceil((Math.max(W,H)*scale+2*(scale+Math.ceil(2*Math.max(1,d))+1))/d);
     if(required<=frame.height&&required<=pictures.clientWidth){
       const x=frame.left+frame.width/2,y=frame.top+frame.height/2;
       diameter=required;
@@ -1102,7 +1108,7 @@ function drawSide(button,path){
   const radius=deviceSize(canvas);
   const {width:w,height:h}=canvas,grid=phaseGrid(field,path);
   const {sample}=sideLayout(radius,grid.step);
-  const W=Math.ceil(grid.width/sample),H=Math.ceil(grid.height/sample);
+  const W=Math.ceil(grid.width/sample-1e-9),H=Math.ceil(grid.height/sample-1e-9);
   const fx=sideFocus?.x??(area.x+area.nx/2),fy=sideFocus?.y??(area.y+area.ny/2);
   const origin=(view,size,f)=>size<=view?Math.floor((view-size)/2):clamp(Math.round(view/2-size*f),view-size,0);
   const left=origin(w,W,fx),top=origin(h,H,fy);
