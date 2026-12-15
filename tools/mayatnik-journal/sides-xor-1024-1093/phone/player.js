@@ -512,7 +512,7 @@ function status(text,canStop=false){
   if(canStop)showSeek();
   else{frame.removeAttribute("aria-valuetext");delete $("seekBand").dataset.target}
 }
-const wait=()=>new Promise(resolve=>setTimeout(resolve,0));
+const wait=(ms=0)=>new Promise(resolve=>setTimeout(resolve,ms));
 const message=e=>status(e.message||"Ошибка расчёта. Уменьшите высоту или качество.");
 const sizeLabel=w=>w+" × "+w*20/9;
 const count=()=>1+Math.floor((+to.value-from.value)/step);
@@ -1053,7 +1053,10 @@ function sideLayout(radius,stride){
 }
 // In coordinates u=x+y and v=x-y a diamond is a square. A child sits
 // along one of those axes. Reserve its entire inward branch, not just its rim.
-let board=null;
+let board=null,boardIdleAt=0;
+function deferLargeThumbnails(){
+  return board&&!playing&&Number(rows.value)>=2048;
+}
 function diamondBoard(zoom){
   const d=devicePixelRatio,w=Math.round(pictures.clientWidth*d),h=Math.round(pictures.clientHeight*d);
   // Keep the same arrangement when zooming in on a panned phase.
@@ -1316,6 +1319,7 @@ function drawBoard(){
   map.classList.remove("snap-x","snap-y");
   setMapWindow(x,y,area.nx,area.ny);
   updateScale(step,zoom,{width:W,height:H,left:-x0,top:-y0},h);
+  if(deferLargeThumbnails())boardIdleAt=performance.now()+750;
 }
 function showView(refreshSides=false){
   if(!field)return;
@@ -2416,6 +2420,11 @@ async function fillFilm(job,missing,sample,zoom){
   const canvas=reel.scratch,{width:w,height:h}=canvas;
   for(const item of missing){
     const {n,full}=item;
+    // A full render for a single thumbnail can take seconds. Wait for a pause
+    // in zooming or panning before borrowing the engine for the next frame.
+    while(active()&&deferLargeThumbnails()&&performance.now()<boardIdleAt){
+      await wait(boardIdleAt-performance.now());
+    }
     while(active()&&engine.advance(n,current)!==n)await wait();
     if(!active())return;
     const raw=engine.render();
@@ -2441,7 +2450,7 @@ async function fillFilm(job,missing,sample,zoom){
       mountFilmCard(item.card,image,reel.phases.get(n));
       item.card.classList.remove("panPending");
     }
-    await wait();
+    await wait(deferLargeThumbnails()?80:0);
   }
   while(active()&&engine.advance(current,current)!==current)await wait();
   if(active()){
