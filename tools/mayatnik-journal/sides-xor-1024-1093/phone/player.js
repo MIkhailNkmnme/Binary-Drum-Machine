@@ -1626,7 +1626,7 @@ function bindNavigation(){
   }
   pictures.addEventListener("pointerdown",e=>{
     blockClick=false;
-    if(!board||busy||!e.isPrimary||e.button!==0)return;
+    if(!board||busy||!e.isPrimary||e.button!==0||e.target.closest("#transport"))return;
     if(!board.limitX&&!board.limitY)return;
     pan={id:e.pointerId,x:e.clientX,y:e.clientY,cx,cy,moved:false};
   },true);
@@ -2646,6 +2646,75 @@ async function fillFilm(job,missing,sample,zoom){
     checkpointUI?.queueAuto();
   }
 }
+function bindTransportPosition(stage,transport){
+  const key="xor.phone.transportY";
+  let press=null,blockClick=false;
+  function place(y){
+    if(y===null)transport.style.removeProperty("--transport-y");
+    else transport.style.setProperty("--transport-y",y+"%");
+  }
+  function save(y){
+    place(y);
+    try{
+      if(y===null)localStorage.removeItem(key);
+      else localStorage.setItem(key,String(y));
+    }catch{}
+  }
+  try{
+    const value=localStorage.getItem(key);
+    if(value!==null&&+value>=0&&+value<=100)place(+value);
+  }catch{}
+  // Measure the visible centre, including any automatic shift for the captions.
+  function position(){
+    const area=stage.getBoundingClientRect(),r=transport.getBoundingClientRect();
+    return {center:r.top+r.height/2-area.top,height:area.height};
+  }
+  transport.addEventListener("pointerdown",e=>{
+    if(!e.isPrimary||e.button!==0||press)return;
+    blockClick=false;
+    if(transport.disabled||e.target.closest("#abortSeek"))return;
+    const {center,height}=position();
+    if(!height)return;
+    press={id:e.pointerId,start:e.clientY,center,height,before:transport.style.getPropertyValue("--transport-y")};
+  });
+  document.addEventListener("pointermove",e=>{
+    if(!press||press.id!==e.pointerId||!e.buttons)return;
+    const dy=e.clientY-press.start;
+    if(!blockClick){
+      if(Math.abs(dy)<6)return;
+      transport.setPointerCapture(e.pointerId);
+      transport.classList.add("dragging");
+      blockClick=true;
+    }
+    press.y=clamp((press.center+dy)*100/press.height,0,100);
+    place(press.y);
+  },true);
+  function finish(e){
+    if(!press||press.id!==e.pointerId)return;
+    if(blockClick){
+      if(e.type==="pointerup")save(press.y);
+      else transport.style.setProperty("--transport-y",press.before);
+      transport.classList.remove("dragging");
+    }
+    press=null;
+  }
+  document.addEventListener("pointerup",finish,true);
+  document.addEventListener("pointercancel",finish,true);
+  // Touch transfers implicit capture from the pressed button to the strip.
+  transport.addEventListener("lostpointercapture",e=>{if(e.target===transport)finish(e)});
+  transport.addEventListener("click",e=>{
+    if(blockClick&&e.detail){e.preventDefault();e.stopImmediatePropagation();blockClick=false}
+  },true);
+  transport.addEventListener("keydown",e=>{
+    if(!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||press)return;
+    if(e.key==="Home")save(null);
+    else if(e.key==="ArrowUp"||e.key==="ArrowDown"){
+      const {center,height}=position();
+      save(clamp(center*100/height+(e.key==="ArrowUp"?-5:5),0,100));
+    }else return;
+    e.preventDefault();
+  });
+}
 function bindStage(){
   const stage=$("stage");
   let hideTimer,signPress;
@@ -2685,6 +2754,7 @@ function bindStage(){
   },true);
   stage.addEventListener("pointerleave",()=>hover(-1));
   const transport=$("transport");
+  bindTransportPosition(stage,transport);
   function pointAtControls(e){
     if(e.pointerType!=="mouse")return;
     clearTimeout(hideTimer);
