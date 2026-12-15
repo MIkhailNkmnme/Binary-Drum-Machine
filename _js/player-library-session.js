@@ -19,7 +19,9 @@
       const version=revision;
       let response;
       try{response=await fetch(primary+path,{...init,credentials:auth?'include':'omit',cache:'no-store'})}
-      catch{if(auth)throw Error('Сервер входа недоступен. Проверьте соединение.')}
+      catch(cause){
+        if(auth)throw Object.assign(Error('Не удалось подключиться к media.1001100.online. Проверьте соединение.',{cause}),{network:true});
+      }
       if(!auth&&(!response||response.status>=500))response=await fetch(backup+path,init);
       const data=await response.json();
       if(!response.ok){
@@ -177,11 +179,24 @@
         }
         timer=setTimeout(poll,1800);
       }
-      try{
-        const path=byMessage?(spare?'electrum-link':'electrum'):(spare?'link':'start');
-        const data=await post('/bitcoin/'+path);
-        if(active())present(data);
-      }catch(error){failed(error)}
+      const path=byMessage?(spare?'electrum-link':'electrum'):(spare?'link':'start');
+      // Only retry the initial challenge. Never replay a signature or confirmation.
+      async function begin(canRetry){
+        if(!active())return;
+        try{
+          const data=await post('/bitcoin/'+path);
+          if(active())present(data);
+        }catch(error){
+          if(!active())return;
+          if(canRetry&&error.network&&navigator.onLine){
+            status.textContent='Связь прервалась. Повторяю запрос…';
+            timer=setTimeout(()=>begin(false),1200);
+            return;
+          }
+          failed(error);
+        }
+      }
+      await begin(true);
     }
     if(link)link.onclick=()=>{
       if(user?.linked&&!confirm('Заменить резервный кошелёк? После подтверждения останутся текущий и новый кошельки. Остальные сеансы завершатся.'))return;
