@@ -416,20 +416,8 @@ const ready=$("ready");
 function syncThumb(input){
   input.style.setProperty("--fraction",input.max>0 ? input.value/input.max : .5);
 }
-function syncRailGaps(){
-  const radius=$("play").offsetHeight/2;
-  const panel=$("transport").style;
-  panel.setProperty("--play-radius",radius+"px");
-  let middle=0;
-  for(const input of [ready,frame]){
-    const track=input.parentElement;
-    const y=track.offsetTop+input.offsetTop+input.offsetHeight/2;
-    middle+=y/2;
-    // At this row the two edges of the square diamond are 45 degrees.
-    const half=Math.max(0,radius-Math.abs(y-radius));
-    track.style.setProperty("--gap-radius",half+"px");
-  }
-  panel.setProperty("--step-y",middle+"px");
+function syncPlayRadius(){
+  $("transport").style.setProperty("--play-radius",$("play").offsetHeight/2+"px");
 }
 function syncReady(keep=false,seeking=false){
   readyFrames=engine.readyFrames?.(keep)??(reached?[0,reached]:[0]);
@@ -476,7 +464,6 @@ function positionNumber(out,percent){
   out.style.transform="translateX(-"+percent*100+"%)";
 }
 function updateTracks(){
-  syncThumb(frame);
   for(const [el,id,label] of [[frame,"at"],[from,"begin","От"],[to,"end","До"]]){
     const exact=$(id);
     if(document.activeElement!==exact)exact.value=el.value;
@@ -1244,11 +1231,11 @@ function bindNavigation(){
     };
   }
   function resize(){
-    syncRailGaps();
+    syncPlayRadius();
     if(field&&!busy){backgrounds.clear();paint()}
     if(!$("seekBand").hidden)showSeek(true);
   }
-  syncRailGaps();
+  syncPlayRadius();
   window.addEventListener("resize",resize);
   if(window.ResizeObserver){
     const observer=new ResizeObserver(resize);
