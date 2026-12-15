@@ -142,6 +142,10 @@ a:hover{filter:brightness(.88)}
 #samplePath select{background:#152631;color:inherit;border:1px solid var(--line);height:28px;font:inherit}
 #sampleLabel{overflow-wrap:anywhere}
 #average{font-size:12px;height:26px}
+#average[aria-pressed=true]{background:#444;box-shadow:inset 0 0 0 2px #ddd;color:#eee}
+#pictures.averaged #stage{outline:2px solid #f33;outline-offset:-2px}
+#pictures.averaged .pastFrame{outline:2px solid #f33;outline-offset:-2px}
+#pictures.averaged .filmPhase{border-color:#f33}
 .navigator{display:grid;grid-template-columns:43% 1fr;align-items:center;gap:10px}
 #map{position:relative;aspect-ratio:.722;touch-action:none;cursor:crosshair;overflow:hidden;background:#152631}
 #map canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -576,7 +580,11 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 #pictures .pastFrame:empty{background:#13242d}
 #pictures .pastFrame:empty::after{content:attr(data-frame);font:18px var(--player-font);color:var(--muted)}
 #studio:not(.filmActive) :is(#filmExit,#filmPitch,#filmPhases,#filmAverage){display:none}
-#studio:not(.filmActive) #filmConsole{grid-template-columns:var(--keys) minmax(0,1fr) var(--keys)}
+#studio.filmActive #filmToggle{display:none}
+#filmConsole :is(#filmToggle,#filmExit){grid-area:1/1}
+#filmConsole #filmToggle{font-size:clamp(7px,1.4vw,10px)}
+#filmCount{width:56%;min-width:0;height:26px;background:#222;color:#ddd;border:1px solid #555;font:12px var(--player-font)}
+#studio:not(.filmActive) #filmConsole{grid-template-columns:var(--keys) var(--keys) minmax(0,1fr) var(--keys)}
 #filmConsole{
   grid-area:2/1/3/-1;height:var(--reel);display:grid;grid-template-columns:var(--keys) var(--keys) minmax(0,1fr) repeat(4,var(--keys));
   gap:clamp(2px,.45vw,8px);align-items:center;min-width:0;padding-inline:4px;background:#060d13

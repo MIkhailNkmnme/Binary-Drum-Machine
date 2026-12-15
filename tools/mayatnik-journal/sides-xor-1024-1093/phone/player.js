@@ -977,6 +977,11 @@ function showView(refreshSides=false){
   const native=paperWidth();
   const depth=zoom?0:fitDepth(paper?Math.max(W,native):W,paper?Math.max(H,native*20/9):H,w,h);
   const nx=zoom?Math.min(1,w/(W*zoom)):1,ny=zoom?Math.min(1,h/(H*zoom)):1;
+  const reduced=zoom>0?zoom<1:depth>0;
+  if(reduced)average=true;
+  pictures.classList.toggle("averaged",reduced&&average);
+  $("average").setAttribute("aria-pressed",String(reduced&&average));
+  $("filmAverage").setAttribute("aria-pressed",String(reduced&&average));
   sampleControls(depth,nx<1||ny<1);
   if(zoom&&!film){
     cx=clamp(cx,nx/2,1-nx/2);
@@ -1371,6 +1376,22 @@ async function save(gif){
 // Only the center uses the live engine buffers. Neighbors are display copies.
 const filmFrames=$("filmFrames"),filmToggle=$("filmToggle"),pitchButton=$("filmPitch");
 const filmTrack=$("filmTrack"),pitchFractions=[1,.5,.25];
+const filmCount=$("filmCount"),filmCountKey="xor.phone.filmNeighbors";
+let filmNeighborCount=0;
+try{
+  const saved=Number(localStorage.getItem(filmCountKey));
+  if(Number.isInteger(saved)&&saved>=2&&saved<=128&&saved%2===0)filmNeighborCount=saved;
+}catch{}
+function filmCountOptions(maximum){
+  if(filmCount.dataset.maximum===String(maximum))return;
+  filmCount.dataset.maximum=String(maximum);
+  const options=[new Option("Максимум ("+maximum+")","0")];
+  for(let n=2;n<=Math.max(maximum,filmNeighborCount);n+=2){
+    const option=new Option(String(n),String(n));
+    option.disabled=n>maximum;options.push(option);
+  }
+  filmCount.replaceChildren(...options);filmCount.value=String(filmNeighborCount);
+}
 const reel={tiles:new Map(),images:new Map(),phases:new Map(),scratch:document.createElement("canvas"),signs:document.createElement("canvas")};
 function filmPitch(){
   pictures.style.setProperty("--pitch",pitchFractions[filmDensity]);
@@ -1426,6 +1447,12 @@ function toggleFilm(){
 }
 function bindFilm(){
   filmToggle.onclick=$("filmExit").onclick=toggleFilm;
+  filmCount.onchange=()=>{
+    filmNeighborCount=Number(filmCount.value);
+    try{localStorage.setItem(filmCountKey,String(filmNeighborCount))}catch{}
+    reel.layout=null;
+    if(field)showView();
+  };
   $("filmPhases").onclick=()=>levelButton.click();
   $("filmAverage").onclick=()=>{
     average=true;$("average").setAttribute("aria-pressed","true");
@@ -1684,7 +1711,12 @@ function showFilm(sample,zoom){
   }
   const {width,height}=$("stage").getBoundingClientRect();
   const pitch=width*pitchFractions[filmDensity]+3;
-  const visible=film?Math.max(0,Math.ceil((pictures.clientWidth-width)/2/pitch)):0;
+  const filmAspect=mode==="paper" ? .45 : field.width/field.height;
+  const predictedWidth=Math.min((innerHeight-clamp(innerHeight*.12,86,122)-11)/(1+visibleDepth)*filmAspect,innerWidth*.92);
+  const limitWidth=film?width:predictedWidth,stripWidth=film?pictures.clientWidth:innerWidth;
+  const maximum=2*Math.max(1,Math.ceil((stripWidth-limitWidth)/2/(limitWidth*pitchFractions[filmDensity]+3)));
+  filmCountOptions(maximum);
+  const visible=film?Math.min(maximum/2,filmNeighborCount?filmNeighborCount/2:Infinity):0;
   const radius=Math.max(12,visible+1,Math.ceil(filmTrack.clientWidth/130));
   if(film){
     pictures.style.setProperty("--depth",radius+1);
@@ -1692,7 +1724,7 @@ function showFilm(sample,zoom){
     film.left=Math.min(radius,Math.floor(current/step));
     film.right=Math.min(radius,Math.floor((orbit().last-current)/step));
   }
-  const layout=[current,step,radius,filmTrack.clientWidth].join(":");
+  const layout=[current,step,radius,filmTrack.clientWidth,visible,filmNeighborCount].join(":");
   const stamp=[version,layout,view,visible,filmDensity].join("|");
   if(reel.job?.stamp===stamp)return;
   if(film)positionFilm();
@@ -1724,7 +1756,7 @@ function showFilm(sample,zoom){
     tiles.push(tile);
     let card=null;
     const full=!!film&&Math.abs(i)<=visible+1;
-    if(i&&film){
+    if(i&&film&&Math.abs(i)<=visible){
       card=document.createElement("button");
       card.className="pastFrame";card.dataset.frame=n;
       card.style.setProperty("--slot",i);
