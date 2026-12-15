@@ -53,6 +53,10 @@ def build_reader(root, draft):
         html = re.sub(r'<link rel="stylesheet" href="([^"]+)"[^>]*>', style, html)
         html = re.sub(r'<script (?:defer )?src="([^"]+)"([^>]*)></script>', script, html)
         if not engine:
+            for diagram in ('motion', 'shift'):
+                path = f'issledovanie/turns-256/{diagram}.svg'
+                data = base64.b64encode((root / path).read_bytes()).decode('ascii')
+                html = html.replace(f'src="{path}"', f'src="data:image/svg+xml;base64,{data}"')
             html = html.replace('<a href="index.html">← В Хаб</a>', '<strong>Автономно</strong>', 1)
             html = re.sub(r'<p>Для сохранения в <a href="player-library.html">.+?</p>', '', html, count=1)
             html = re.sub(r'«Скачать рукопись» сохраняет.*?</p>', 'Откройте .zkwork или .zkframe. Результат можно сохранить в .zkframe.</p>', html, count=1)

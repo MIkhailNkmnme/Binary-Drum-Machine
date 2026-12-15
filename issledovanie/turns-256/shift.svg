@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 324" role="img" aria-label="Два ромба по 255 строк со смещением 99 и обмен чётностью фаз">
+<title>Два ромба по 255 строк со смещением 99 и обмен чётностью фаз</title>
+<style>text{font:18px Arial,sans-serif;fill:#e4eef1;text-anchor:middle}.sub{font-size:16px;fill:#a6bbc4}.a{fill:#72ece0}.b{fill:#ffc27a}.p{fill:#fba6be}.grid{fill:none;stroke:#344655;stroke-dasharray:4 5}.line{fill:none;stroke-width:3;stroke-linejoin:round}</style>
+<rect width="600" height="324" rx="12" fill="#0b151e"/>
+<g transform="translate(21 19) scale(.8)">
+<path d="M127 0 254 127 127 254 0 127Z" stroke="#72ece0" fill="#123939" stroke-width="2"/>
+<path d="M127 99 254 226 127 353 0 226Z" stroke="#ffc27a" fill="#ffc27a" fill-opacity=".17" stroke-width="2"/>
+<path d="M127 99 204.5 176.5 127 254 49.5 176.5Z" fill="#fba6be" opacity=".24"/>
+<path d="M127 0H289M127 99H289M127 254H289M127 353H289" class="grid"/>
+<path d="M265 0V99M259 0H271M259 99H271" stroke="#ffc27a" fill="none" stroke-width="2"/>
+</g>
+<text x="122" y="77" class="a">A</text><text x="122" y="166">XOR</text><text x="122" y="257" class="b">B</text>
+<text x="271" y="64" class="b">99</text><text x="271" y="86" class="sub">строк</text>
+<text x="439" y="42">Сдвиг на нечётное число</text><text x="439" y="66">строк меняет фазу</text>
+<g transform="translate(315 99)">
+<path d="M0 0H102V102H0ZM148 0H250V102H148Z M51 0V102M199 0V102M0 51H102M148 51H250" stroke="#73909b" fill="none"/>
+<path d="M51 0h51v51H51ZM0 51h51v51H0Z" fill="#72ece0" opacity=".18"/>
+<path d="M148 0h51v51h-51ZM199 51h51v51h-51Z" fill="#ffc27a" opacity=".18"/>
+<text x="26" y="32">I</text><text x="77" y="32" class="a">II</text><text x="26" y="83" class="a">III</text><text x="77" y="83">IV</text>
+<text x="174" y="32" class="b">I</text><text x="225" y="32">II</text><text x="174" y="83">III</text><text x="225" y="83" class="b">IV</text>
+<path d="M113 51h23l-8-7m8 7-8 7" stroke="#d5e2ef" stroke-width="2" fill="none"/>
+</g>
+<text x="366" y="227" class="sub">До сдвига</text><text x="514" y="227" class="sub">После</text>
+<text x="439" y="267">I ↔ III　·　II ↔ IV</text><text class="sub" x="439" y="296">В пересечении 156 строк</text>
+</svg>

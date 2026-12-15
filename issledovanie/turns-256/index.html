@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Два разворота и 256 кругов · Зеркалиус</title>
+<style>
+:root{color-scheme:dark;--a:#72ece0;--b:#ffc27a;--p:#fba6be;--muted:#aac0cb;--line:#2c404c}
+*{box-sizing:border-box}body{margin:0 auto;max-width:1040px;padding:24px clamp(14px,4vw,42px) 60px;background:#080f15;color:#e4ecf1;font:17px/1.56 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+nav,footer,.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px}
+nav,footer,small,.muted,figcaption{font-size:14px;color:var(--muted)}
+a,.a{color:var(--a)}a{text-underline-offset:4px}.b{color:var(--b)}.p{color:var(--p)}
+header{margin:48px 0 26px}h1,h2,h3{line-height:1.15;text-wrap:balance}h1{font-size:clamp(32px,6vw,59px);letter-spacing:-.04em;margin:12px 0}h2{font-size:clamp(24px,4vw,34px);margin:0 0 20px}h3{font-size:20px}
+header p{font-size:clamp(18px,2.4vw,22px)}section,footer{border-top:1px solid var(--line);margin-top:34px;padding-top:30px}
+p{max-width:80ch}figure{margin:0}img{display:block;width:100%;height:auto}
+.split{display:grid;grid-template-columns:1.45fr 1fr;gap:26px;align-items:center}.split p:first-child{margin-top:0}
+.eq{font:clamp(14px,2vw,18px)/1.7 monospace;color:var(--a);border-left:2px solid;padding:4px 14px;overflow-wrap:anywhere}
+.actions{gap:6px;margin-bottom:16px}button{cursor:pointer;padding:8px 11px;font:inherit;border:1px solid var(--line);background:#11232f;color:#e3edf0;border-radius:5px}button[aria-pressed=true],button:hover{background:var(--a);color:#07141c}button:focus-visible{outline:2px solid white;outline-offset:2px}
+#plates{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}#plates canvas{image-rendering:pixelated;width:100%;display:block;background:#0b151e;margin:8px auto}
+#plates strong{display:block;font-size:22px}#counts{color:var(--muted);margin:12px 0}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:clamp(13px,1.8vw,16px)}td,th{border-bottom:1px solid var(--line);padding:7px 4px}th{color:var(--muted);font-weight:500}td:first-child,th:first-child{text-align:left}
+.bar{display:block;height:10px;background:linear-gradient(90deg,var(--a) var(--k),#593747 var(--k))}
+@media(max-width:760px){.split{display:block}.split img{margin-bottom:18px}#plates{grid-template-columns:repeat(2,1fr)}.actions button{font-size:15px}body{font-size:16px}header{margin-top:30px}}
+</style></head>
+<body>
+<nav><a href="../Zerkalius-issledovanie.html">← Исследования</a><a href="../../player.html?v=108#turns">Схемы в плеере</a><a href="#pictures">Ромбы и XOR</a><a href="#cycles">Периоды</a></nav>
+<header><small>ЗЕРКАЛИУС　/　СТОРОНЫЧЕРЁД　/　N = 256</small>
+<h1>Два разворота и 256 кругов</h1>
+<p>На кадре <b class="a">23169</b> верхняя вершина доходит до левого края своего пути. На <b class="b">23425</b> она достигает правого. На <b>23426</b> уже виден первый шаг обратно. Рисунок при этом продолжает меняться, даже когда оси проходят знакомые места.</p></header>
+<div class="split"><img src="motion.svg" width="600" height="284" alt="Ход двух вершин с кадра 23041 до 23553. Встреча в центре на 23297.">
+<div><p>Один ход сдвигает вершины на один столбец в противоположных направлениях. Центры встречаются через 128 шагов после каждого разворота и проходят друг сквозь друга.</p>
+<p>На 23168 и 23170 координаты одинаковы. Направления и накопленные биты различаются. То же видно на 23424 и 23426.</p></div></div>
+<h3>Как найти любой разворот</h3>
+<p>Для номера кадра f берём остаток t = (f − 1) mod 512. Позиции в исходном поле шириной 511 столбцов считаем с единицы. Удобная формула смещения верхней вершины от центра</p>
+<p class="eq">x = |((t + 128) mod 512) − 256| − 128</p>
+<p id="law">Верхняя вершина находится в столбце 256 + x, нижняя в 256 − x. Левый край верхней вершины наступает на 129 + 512k, правый на 385 + 512k, где k = 0, 1, 2, …</p>
+<p>При k = 45 получаем 23169 и 23425. Расстояние между крайними положениями равно 256. Наблюдаемые 257 шагов включают первый шаг после второго разворота. При просмотре с шагом 2 из нечётного кадра видны оба края, а из чётного — соседние положения до и после края.</p>
+<section id="pictures"><h2>Как складывается рисунок</h2>
+<div class="split"><img src="shift.svg" width="600" height="324" alt="Второй ромб сдвинут на 99 строк вниз. При сдвиге на нечётное число строк III меняется с I, II с IV.">
+<div><p>Из левых частей поля плеер собирает <b class="a">ромб A</b> и переворачивает его по вертикали. Из правых получается <b class="b">ромб B</b>. Каждый имеет размер 255 × 255. Сдвиг B равен округлённому 394 × 256 / 1024 = 98,5, то есть 99 строк.</p>
+<p>У сборки 354 строки. Общие строки 100–255 занимают 156 рядов. Внутри них ширина пересечения меняется.</p></div></div>
+<h3>Сравните исходные биты до раскраски</h3>
+<p>Выберите положение около края или центра. На третьем рисунке выделены только пары единиц. В результате XOR на их месте образуются нули. В плеере можно увеличить итоговую сборку и рассмотреть её фазы.</p>
+<div class="actions" id="frames" role="group" aria-label="Номер кадра"></div>
+<p id="where" aria-live="polite"></p>
+<div id="plates">
+<figure><figcaption class="a">Ромб A</figcaption><canvas width="255" height="354" aria-label="Единицы первого ромба"></canvas><strong class="a"></strong></figure>
+<figure><figcaption class="b">Ромб B</figcaption><canvas width="255" height="354" aria-label="Единицы второго ромба"></canvas><strong class="b"></strong></figure>
+<figure><figcaption class="p">Погашено пар</figcaption><canvas width="255" height="354" aria-label="Пары совпавших единиц"></canvas><strong class="p"></strong></figure>
+<figure><figcaption>Осталось после XOR</figcaption><canvas width="255" height="354" aria-label="Сумма ромбов по XOR"></canvas><strong></strong></figure>
+</div>
+<p id="counts"></p><a id="link" href="../../player.html?v=108&amp;n=256&amp;at=23169&amp;spirals=1">Открыть кадр в «Спиралях» →</a>
+<h3>Почему рядом оказываются II–III и I–IV</h3>
+<p>В блоке 2 × 2 первая диагональ I, IV имеет чётную сумму координат, вторая II, III — нечётную. При каждом ходе обе оси смещаются на единицу. В исходном поле меняется очередь двух шахматных групп клеток. У каждой свой накопленный рисунок.</p>
+<p>В координатах сборки u, v от нуля центр ромба находится в столбце 127. Для A расстояние до оси равно |u − 127|, а исходная строка равна 254 − v. На текущем проходе обновляются позиции, где их сумма чётна, то есть u + v нечётно. Это <b class="a">II и III</b>. Для B исходная строка v − 99, поэтому очередь у <b class="b">I и IV</b>. В обоих случаях речь о попадании под правило пересчёта. Бит может остаться прежним.</p>
+<p>Нечётный вертикальный сдвиг меняет I ↔ III и II ↔ IV. Это объясняет связь диагоналей. Сходство конкретных узоров зависит ещё от накопленных битов и наложения. Для наблюдения в «Спиралях» выбрана последовательность 32 | 14 сверху и 14 | 32 снизу. Полное совпадение двух последовательностей на всём цикле остаётся гипотезой.</p></section>
+<section id="cycles"><h2>Какие периоды вложены в общий цикл</h2>
+<p>У рисунка два источника изменений. Оси определяют, <b>куда</b> попадает следующий проход. Сохранённые биты определяют, <b>что</b> он меняет. Внутри прохода строки считаются сверху вниз, поэтому родители уже обновлены.</p>
+<p class="eq">новый бит = старый бит ⊕ левый родитель ⊕ правый родитель</p>
+<p>На каждом ряду пересчитывается одна клетка из двух в пределах текущего конуса. Вершина даёт единицу. На первом сужении, в строке 128 от нуля, расчёт переходит с верхней оси на нижнюю. Здесь к столбцу перед выбором обоих родителей добавляется разность позиций верхней и нижней осей. За пределами прохода клетки сохраняются. При сборке экрана XOR применяется ещё раз, уже между ромбами A и B.</p>
+<h3>Возвращаем оси на одно и то же место</h3>
+<p>Начинаем с кадра 385, когда все возможные вершины уже посещены. Сравниваем биты исходного поля 511 × 255 с тем же положением и направлением осей через выбранное число кругов. Бирюзовая часть полосы показывает, сколько верхних строк целиком вернулось к исходному состоянию до первого отличия.</p>
+<table><thead><tr><th>Круги</th><th>Шаги</th><th>Строки<br>сверху</th><th>Отличий<br>в битах</th><th style="width:26%">Из 255 строк</th></tr></thead><tbody id="layers"></tbody></table>
+<p>Например, для первых 64 строк вместе с фазой движения период равен 32 768 шагам. Для первых 128 строк — 65 536. Для 129-й строки нужно уже 131 072 шага. Такой же период у всего поля. Первый полный цикл занимает кадры <b>385–131456</b>, на 131457 возвращается состояние 385.</p>
+<h3>Формула для верхней части поля</h3>
+<p>Обозначим через T один круг из 512 ходов, а через D изменение за этот круг. При фиксированной фазе движения T = I ⊕ D, где I сохраняет поле. Каждый член D переносит вклад хотя бы на строку вниз. При сложении по модулю два одинаковые вклады исчезают, поэтому</p>
+<p class="eq">T² = I ⊕ D²　·　T⁴ = I ⊕ D⁴　·　T<sup>2ᵐ</sup> = I ⊕ D<sup>2ᵐ</sup></p>
+<p>Через 2ᵐ кругов первые 2ᵐ строк обязательно совпадают. В таблице первое отличие каждый раз находится ровно в следующей строке, пока она существует. Поэтому здесь для первых h строк с учётом направления осей, от 1 до 255, точный период равен</p>
+<p class="eq">P(h) = 512 × 2<sup>⌈log₂ h⌉</sup></p>
+<p>Эта формула описывает непрерывную группу строк от вершины. Отдельная клетка, фаза или раскрашенный фрагмент могут повториться раньше.</p>
+<h3>Что сложилось к 45-му кругу</h3>
+<p>От первого правого разворота до кадра 23425 прошло ровно 45 кругов. На верхнем уровне разбиваем 45 на 32 + 8 + 4 + 1. Соответствующие промежутки равны 16 384, 4 096, 2 048 и 512 шагам.</p>
+<p class="eq">S<sub>23425</sub> = (I ⊕ D³²)(I ⊕ D⁸)(I ⊕ D⁴)(I ⊕ D) S<sub>385</sub></p>
+<p>После раскрытия скобок остаются 16 вкладов. Их степени одновременно указывают первые затронутые строки при отсчёте от нуля. Для степени 0 это само исходное состояние.</p>
+<p id="terms" class="eq"></p>
+<p>Следующий проход даёт 23426. Для 23169 берём 44 полных круга от 385 и ещё 256 шагов. Разворот задаёт граница хода. Внутренние периоды отвечают за различия узора при очередном приходе к этой границе.</p>
+</section>
+<footer><a href="calculate.py">Расчёт на Python</a><a href="data.js">Биты и таблицы</a><a href="../../tools/mayatnik-journal/sides-xor-1024-1093/scene.json">Сцена</a><a href="../../player.html?v=108#cycle">Периоды плеера</a></footer>
+<p class="muted">15 декабря 2026 · СтороныЧерёд, N = 256, «Подряд · врозь». Числа получены отдельным расчётом по правилам <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/8af90d07/mayatnik/mayatnik-core.js">ядра</a> и <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/8af90d07/mayatnik/mayatnik-rhomb-pendulum.js">сборки</a>. Цветами отмечены единицы до применения палитры. Визуальная сверка с плеером остаётся открытой.</p>
+<script src="data.js"></script>
+<script>
+const byId=id=>document.getElementById(id),fmt=n=>n.toLocaleString("ru-RU");
+const decoded=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const plates=[...document.querySelectorAll("#plates figure")];
+function select(pic){
+  for(const b of byId("frames").children)b.setAttribute("aria-pressed",String(+b.textContent===pic.frame));
+  const a=decoded(pic.a),b=decoded(pic.b);
+  const colors=[[114,236,224],[255,194,122],[251,166,190],[234,245,251]];
+  const contexts=plates.map(p=>p.querySelector("canvas").getContext("2d"));
+  const images=contexts.map(ctx=>ctx.createImageData(255,354));
+  for(let y=0;y<354;y++)for(let x=0;x<255;x++){
+    const d=Math.abs(127-x),i=y*16+(d>>3),bit=1<<(d%8);
+    const A=a[i]&bit,B=b[i]&bit;
+    const ma=Math.abs(y-127)+d<=127,mb=Math.abs(y-226)+d<=127;
+    const show=[A,B,A&B,A^B],area=[ma,mb,ma&&mb,ma||mb];
+    for(let j=0;j<4;j++)if(area[j]){
+      const p=4*(255*y+x),rgba=images[j].data;
+      if(show[j])rgba.set(colors[j],p);
+      rgba[p+3]=255;
+    }
+  }
+  plates.forEach((p,i)=>{
+    contexts[i].putImageData(images[i],0,0);
+    p.querySelector("strong").textContent=fmt(pic.counts[i]);
+  });
+  const [u,l]=pic.axes,[na,nb,pairs,total]=pic.counts.map(fmt);
+  byId("where").textContent="Кадр "+pic.frame+"　·　верх "+u+"　·　низ "+l;
+  byId("counts").textContent=na+" + "+nb+" − 2 × "+pairs+" = "+total+" единиц";
+  byId("link").href="../../player.html?v=108&n=256&at="+pic.frame+"&spirals=1";
+}
+for(const pic of turns.pics){
+  const button=document.createElement("button");
+  button.textContent=pic.frame;button.onclick=()=>select(pic);
+  byId("frames").append(button);
+}
+select(turns.pics.find(p=>p.frame===23169));
+for(const [laps,steps,first,bits] of turns.layers){
+  const row=byId("layers").insertRow();
+  for(const n of [laps,steps,first??255,bits])row.insertCell().textContent=fmt(n);
+  const bar=document.createElement("span");bar.className="bar";
+  bar.style.setProperty("--k",(first??255)/255*100+"%");
+  row.insertCell().append(bar);
+}
+byId("terms").textContent=turns.terms.map(([j])=>j).join(" · ");
+</script></body></html>

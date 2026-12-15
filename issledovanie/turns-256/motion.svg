@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 284" role="img" aria-label="Два разворота осей за 512 шагов при N = 256">
+<title>Два разворота осей за 512 шагов при N = 256</title>
+<style>text{font:18px Arial,sans-serif;fill:#e4eef1;text-anchor:middle}.sub{font-size:16px;fill:#a6bbc4}.a{fill:#72ece0}.b{fill:#ffc27a}.p{fill:#fba6be}.grid{fill:none;stroke:#344655;stroke-dasharray:4 5}.line{fill:none;stroke-width:3;stroke-linejoin:round}</style>
+<rect width="600" height="284" rx="12" fill="#0b151e"/>
+<text x="103" y="29" class="sub">Столбец вершины</text>
+<text x="310" y="29" class="a">● Верхняя</text><text x="471" y="29" class="b">◆ Нижняя</text>
+<path class="grid" d="M60 60H550M60 135H550M60 210H550M70 46V224M190 46V224M310 46V224M430 46V224M550 46V224"/>
+<text class="sub" x="32" y="66">128</text><text class="sub" x="32" y="141">256</text><text class="sub" x="32" y="216">384</text>
+<path d="M70 135L190 60 430 210 550 135" class="line" stroke="#72ece0"/>
+<path d="M70 135L190 210 430 60 550 135" class="line" stroke="#ffc27a"/>
+<path d="M190 201l9 9-9 9-9-9zM430 51l9 9-9 9-9-9z" fill="#ffc27a"/>
+<g fill="#72ece0"><circle cx="190" cy="60" r="7"/><circle cx="430" cy="210" r="7"/></g>
+<text class="a" x="189" y="105">Разворот</text><text class="b" x="430" y="105">Разворот</text>
+<text x="70" y="247">23041</text><text x="190" y="247" class="a">23169</text><text x="310" y="247">23297</text><text x="430" y="247" class="b">23425</text><text x="550" y="247">23553</text>
+<text x="70" y="270" class="sub">Центр</text><text x="190" y="270" class="sub">Край</text><text x="310" y="270" class="sub">Центр</text><text x="430" y="270" class="sub">Край</text><text x="550" y="270" class="sub">Центр</text>
+</svg>

@@ -2,7 +2,7 @@
 (() => {
 const $=id=>document.getElementById(id);
 const guide=$("guide"),guideToggle=$("guideToggle"),openCode=$("openCode");
-const guideLinks=["#guide","#motion","#cycle","#inks","#signatures"];
+const guideLinks=["#guide","#motion","#turns","#cycle","#inks","#signatures"];
 function showGuide(open){
   if(!open)motion.pause();
   guide.hidden=!open;
