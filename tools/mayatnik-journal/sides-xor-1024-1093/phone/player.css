@@ -109,6 +109,10 @@ a:hover{filter:brightness(.88)}
     50% calc(var(--near) + 2px),calc(var(--near) + 2px) 50%,50% calc(var(--far) - 2px),calc(var(--far) - 2px) 50%,50% calc(var(--near) + 2px))
 }
 #pictures .phaseDiamond[aria-pressed=true]:not(:hover,:focus-visible)::before{background:var(--ice)}
+#pictures.wideDiamond #stage{justify-self:center;width:max(var(--w),var(--fit-diameter))}
+#pictures.wideDiamond .family{z-index:2;pointer-events:none}
+#pictures.wideDiamond .family:not(.squareGroup) :is([data-pic],[data-sub]){pointer-events:auto}
+#pictures .family .phaseDiamond>.phaseTag{right:calc(50% - var(--radius) + 2px)}
 #stage [data-pic="0"]{isolation:isolate}
 /* When all the samples fit, make use of the space between the four corner phases. */
 #pictures .family.squareGroup,#pictures[data-layers="3"] .squareGroup .branch{

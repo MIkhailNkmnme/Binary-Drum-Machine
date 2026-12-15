@@ -1009,6 +1009,34 @@ function drawPhaseSigns(layer,w,h,diamond,gridWidth){
   XorMark.draw(layer.getContext("2d"),imageBright(recipe),
     {...settings,position:signPosition,shade:true,phase:true,diamond});
 }
+// Let the two horizontal tips use the space between the upper and lower phase tiles.
+// The grid tracks stay fixed, so expanding the stage cannot push the phases away.
+function fitMainDiamond(W,H,scale){
+  const stage=$("stage"),d=devicePixelRatio;
+  let diameter=0;
+  if(!film&&mode!=="paper"){
+    const frame=stage.getBoundingClientRect();
+    const required=Math.ceil((Math.max(W,H)*scale+2*(scale+Math.ceil(2*Math.max(1,d))+1))/d);
+    if(required<=frame.height&&required<=pictures.clientWidth){
+      const x=frame.left+frame.width/2,y=frame.top+frame.height/2;
+      diameter=required;
+      for(const [button,path] of sidePaths){
+        if(path.length>visibleDepth)continue;
+        const r=button.getBoundingClientRect();
+        if(!r.width||!r.height)continue;
+        // A rectangular window must clear the tip with its closest corner.
+        // For square groups the transparent corners of the phase can overlap.
+        const dx=Math.abs(r.left+r.width/2-x),dy=Math.abs(r.top+r.height/2-y);
+        const clearance=button.closest(".squareGroup")
+          ?dx+dy-Math.min(r.width,r.height)/2
+          :Math.max(0,dx-r.width/2)+Math.max(0,dy-r.height/2);
+        if(clearance<required/2+2){diameter=0;break}
+      }
+    }
+  }
+  stage.style.setProperty("--fit-diameter",diameter+"px");
+  pictures.classList.toggle("wideDiamond",diameter>0);
+}
 // At 45 degrees each row loses one cell of room on each side per row
 // away from centre. The greatest extent occurs at one of the two midlines.
 function setDiamond(button,radius,w,h,W,H,left,top,scale=1,at=current){
@@ -1017,11 +1045,13 @@ function setDiamond(button,radius,w,h,W,H,left,top,scale=1,at=current){
   const line=main?Math.max(1,devicePixelRatio):1;
   const pad=at===0?Math.ceil(2*line):0;
   const margin=Math.max(1,scale)+pad;
-  const fits=(!main||mode!=="paper")&&
-    offset+Math.max(W,H)/2+margin<=Math.min(w,h)/2;
+  const extent=offset+Math.max(W,H)/2+margin;
+  const fits=(!main||mode!=="paper")&&extent<=Math.min(w,h)/2;
   button?.classList.toggle("phaseDiamond",fits);
   if(fits){
-    button?.style.setProperty("--radius",radius+"px");
+    // Only the film uses the full slot for its own clipping and spacing.
+    const rim=film&&main?radius:radius*2*extent/Math.min(w,h);
+    button?.style.setProperty("--radius",rim+"px");
     // Shade only the display bitmap, keeping the full cell rectangle and zero outlines.
     const ctx=(button?.firstElementChild??reel.scratch).getContext("2d");
     ctx.save();
@@ -1058,7 +1088,7 @@ function drawSide(button,path){
   mask.style.setProperty("--view-w",100*(right-x)/w+"%");
   mask.style.setProperty("--view-h",100*(bottom-y)/h+"%");
 }
-function drawSides(){
+function layoutSideGroups(){
   if(!visibleDepth)return;
   // Fractions of the column occupied by each generation in .squareGroup.
   const spans=[[],[.90],[.64,.32],[.58,.44*.69,.44*.38]][visibleDepth];
@@ -1070,6 +1100,8 @@ function drawSides(){
     const width=family.getBoundingClientRect().width*devicePixelRatio;
     family.classList.toggle("squareGroup",width>=minWidth);
   }
+}
+function drawSides(){
   for(const [button,path] of sidePaths){
     if(path.length<=visibleDepth)drawSide(button,path);
   }
@@ -1108,7 +1140,7 @@ function drawMainSigns(w,h,grid,diamond,step){
   let width=w,height=h,lowerControls=signPosition==="center";
   const inside=diamond&&!film&&signPosition==="split";
   if(inside){
-    const radius=Math.min(w,h)/2;
+    const radius=Math.min(w,h,Math.max(grid.width,grid.height))/2;
     // At distance d from the centre the diamond is 2*(radius-d) wide.
     // Leave room for the longer address and its strokes on both sides.
     width=Math.floor(Math.min(radius,grid.width));
@@ -1136,6 +1168,10 @@ function showView(refreshSides=false){
     pictures.style.setProperty("--film-width",layout.width+"px");
     pictures.style.setProperty("--film-height",layout.height+"px");
     pictures.classList.toggle("compactFilm",layout.compact);
+  }
+  if(refreshSides){
+    if(!film)layoutSideGroups();
+    fitMainDiamond(W,H,zoom||1);
   }
   const radius=deviceSize(screen);
   const {width:w,height:h}=screen;
