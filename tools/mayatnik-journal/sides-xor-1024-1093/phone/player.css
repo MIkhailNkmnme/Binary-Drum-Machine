@@ -401,7 +401,9 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 }
 /* Keep hover on its own layer so the click flash fades back to it. */
 @media (any-hover:hover){
-  #stage:not(.sign-hover) .edge:enabled:hover::before{
+  #stage:not(.sign-hover) .edge:enabled:hover::before,
+  #stage:has(#back:enabled:hover,.stepCue[for="back"]:hover) #leftStep:enabled::before,
+  #stage:has(#next:enabled:hover,.stepCue[for="next"]:hover) #rightStep:enabled::before{
     content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
     background:var(--edge-shade)
   }
