@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   const offline=window.ZKOffline;
-  const codec=offline?.codec||import('./player-checkpoint-codec.mjs?v=1');
+  const codec=offline?.codec||import('./player-checkpoint-codec.mjs?v=2');
   const librarySession=window.ZerkaliusLibrarySession;
   let database;
   function db(){

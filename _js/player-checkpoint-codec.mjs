@@ -16,7 +16,7 @@ export async function checkpointHeader(blob) {
   try { metadata = JSON.parse(await blob.slice(12,12+length).text()); } catch { throw Error('Не удалось прочитать параметры кадра.'); }
   if (metadata?.version !== 1 || metadata.scene !== CHECKPOINT_SCENE ||
       !/^[a-f0-9]{64}$/.test(metadata.modelId||'') ||
-      ![256,512,1024,2048,4096].includes(metadata.rows) || !Number.isSafeInteger(metadata.frame) || metadata.frame < 0 ||
+      ![8,16,32,64,128,256,512,1024,2048,4096].includes(metadata.rows) || !Number.isSafeInteger(metadata.frame) || metadata.frame < 0 ||
       !Number.isSafeInteger(metadata.cells) || metadata.cells < 1 || metadata.cells > 256*1024*1024 ||
       metadata.width!==2*metadata.rows-1 || metadata.height!==metadata.rows-1 || metadata.width*metadata.height !== metadata.cells ||
       !Number.isSafeInteger(metadata.payloadBytes) || metadata.payloadBytes < Math.ceil(metadata.cells/4) ||

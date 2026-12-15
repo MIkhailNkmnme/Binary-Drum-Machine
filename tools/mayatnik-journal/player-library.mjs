@@ -3,6 +3,7 @@ const ROOT='/mayatnik-api/checkpoints';
 const PREFIX='player-checkpoints/';
 const ORIGIN='https://1001100.online';
 const ID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const HEIGHTS=[8,16,32,64,128,256,512,1024,2048,4096];
 const MAX_STATE=80*1024*1024;
 function indexKey(id,created){
   const reverse=String(9999999999999-Date.parse(created)).padStart(13,'0');
@@ -30,7 +31,7 @@ async function peekState(reader,total){
   }
   const metadata=JSON.parse(await new Blob(chunks).slice(12,need).text());
   const n=metadata.rows;
-  if(metadata.version!==1||metadata.scene!=='sides-xor-1024-1093:1'||!/^[a-f0-9]{64}$/.test(metadata.modelId||'')||![256,512,1024,2048,4096].includes(n)||
+  if(metadata.version!==1||metadata.scene!=='sides-xor-1024-1093:1'||!/^[a-f0-9]{64}$/.test(metadata.modelId||'')||!HEIGHTS.includes(n)||
     !Number.isSafeInteger(metadata.frame)||metadata.frame<0||metadata.frame>3*n/2+2*n*n||
     metadata.width!==2*n-1||metadata.height!==n-1||metadata.cells!==metadata.width*metadata.height||
     !Number.isSafeInteger(metadata.payloadBytes)||metadata.payloadBytes<Math.ceil(metadata.cells/4)||metadata.checksum!=='SHA-256'||need+metadata.payloadBytes+32!==total)
@@ -91,7 +92,7 @@ export async function checkpointRoute(request,env,url){
   }
   if(!path.length){
     const body=await jsonBody(request);
-    if(![256,512,1024,2048,4096].includes(body.rows)||!Number.isSafeInteger(body.frame)||body.frame<0||
+    if(!HEIGHTS.includes(body.rows)||!Number.isSafeInteger(body.frame)||body.frame<0||
        !Number.isSafeInteger(body.bytes)||body.bytes<12||body.bytes>MAX_STATE||typeof body.title!=='string'||body.title.length>160||typeof body.description!=='string'||body.description.length>4000)
       return reply({error:'Некорректное описание или слишком большой кадр (до 80 МиБ).'},400);
     const ip=request.headers.get('CF-Connecting-IP');if(!ip)return reply({},403);

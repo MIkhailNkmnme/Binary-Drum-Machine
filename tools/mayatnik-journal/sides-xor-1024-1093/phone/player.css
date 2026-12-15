@@ -237,6 +237,11 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 .diamonds button:nth-child(3){grid-column:5/span 2}
 .diamonds button:nth-child(4){grid-area:2/2/span 2/span 2}
 .diamonds button:nth-child(5){grid-area:2/4/span 2/span 2}
+#rows button:nth-child(6){grid-area:3/1/span 2/span 2}
+#rows button:nth-child(7){grid-area:3/3/span 2/span 2}
+#rows button:nth-child(8){grid-area:3/5/span 2/span 2}
+#rows button:nth-child(9){grid-area:4/2/span 2/span 2}
+#rows button:nth-child(10){grid-area:4/4/span 2/span 2}
 .diamonds button:before,.diamonds button[aria-pressed=true]:after{content:"";position:absolute;inset:7px;border:1px solid;transform:rotate(45deg)}
 .diamonds button[aria-pressed=true]:after{inset:10px}
 .diamonds button[aria-pressed=true]{color:var(--ice);background:#203746}

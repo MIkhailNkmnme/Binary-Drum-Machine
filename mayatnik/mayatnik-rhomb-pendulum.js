@@ -18016,6 +18016,7 @@
       const modelHash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify({settings:scene.settings,routes:scene.routes})));
       const modelId=Array.from(new Uint8Array(modelHash),value=>value.toString(16).padStart(2,"0")).join("");
       const routes = scene.routes.map(entries => new Map(entries));
+      const wallpaperRows = Array.from(size.options, option => Number(option.value));
       let raster, points, colors={}, start, period;
       // Invert one ordinary XOR pass after coverage stops growing. The parent
       // row still contains its new bits while we undo the rows bottom to top.
@@ -18048,7 +18049,7 @@
           syncPalette(getComputedStyle(root));
         },
         configure(rows) {
-          if (![256,512,1024,2048,4096].includes(rows)) throw Error("Неизвестный размер поля");
+          if (!wallpaperRows.includes(rows)) throw Error("Неизвестный размер поля");
           start=3*rows/2+1;
           period=2*rows*rows;
           raster = null;
@@ -18072,7 +18073,7 @@
         restoreState(saved) {
           const rows=saved?.rows, at=saved?.frame, motion=saved?.motion;
           if(saved?.modelId!==modelId)throw Error("Состояние относится к другой версии схемы расчёта.");
-          if (![256,512,1024,2048,4096].includes(rows) || !Number.isSafeInteger(at) || at<0 || at>3*rows/2+2*rows*rows ||
+          if (!wallpaperRows.includes(rows) || !Number.isSafeInteger(at) || at<0 || at>3*rows/2+2*rows*rows ||
               saved.width!==2*rows-1 || saved.height!==rows-1 || Object.prototype.toString.call(saved.bits)!=='[object Int8Array]' || saved.bits.length!==saved.width*saved.height ||
               !motion || !Array.isArray(motion.branches) || motion.branches.length!==2 || !Array.isArray(motion.jointPoints) || motion.jointPoints.length!==2 ||
               !motion.spiral || !Number.isSafeInteger(motion.column) || Math.abs(motion.column)>saved.width ||

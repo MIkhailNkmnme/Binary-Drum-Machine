@@ -1568,8 +1568,10 @@ function configure(at){
   if(film)film.previous=null;
   clearFilm();
   cx=cy=.5;sideFocus=null;setMode("1");
+  const resetRange=+from.value>orbit().last;
   setLimits();
-  at=Math.min(at,orbit().last);
+  at=following(at,0);
+  if(resetRange)rangeStart(at);
   engine.configure(+rows.value);
   nextPreviewAt=0;
   selectPic(target.value);
@@ -2633,7 +2635,7 @@ setLimits();
 setPalette(start);
 const requestedFrame=params.has("at")?Number(params.get("at")):NaN;
 rangeStart(Number.isSafeInteger(requestedFrame)&&requestedFrame>=0&&requestedFrame<=orbit().last
-  ?requestedFrame:galleryFrame(start));
+  ?requestedFrame:following(galleryFrame(start),0));
 frame.value=from.value;
 updateTracks();
 selectPic(0);
@@ -2737,6 +2739,6 @@ host.onload=async()=>{
   }catch(e){message(e)}
 };
 if(window.ZKOffline)host.srcdoc=window.ZKOffline.engine;
-else host.src="/mayatnik/romb-2.html?wallpaper=1093&v=572";
+else host.src="/mayatnik/romb-2.html?wallpaper=1093&v=573";
 document.body.append(host);
 })();
