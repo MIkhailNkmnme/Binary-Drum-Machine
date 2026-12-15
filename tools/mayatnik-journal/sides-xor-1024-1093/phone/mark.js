@@ -93,15 +93,47 @@ function shade(ctx,w,first,last){
   ctx.fillStyle=gradient;
   ctx.fillRect(0,from,w,to-from);
 }
+// Include the outline and descenders, but exclude the transparent strip margins.
+function inkRows(strip){
+  const {width:w,height:h}=strip;
+  const pixels=strip.getContext("2d").getImageData(0,0,w,h).data;
+  let first=3,last=pixels.length-1;
+  while(first<=last&&!pixels[first])first+=4;
+  while(last>=first&&!pixels[last])last-=4;
+  return [Math.floor(first/(4*w)),Math.floor(last/(4*w))];
+}
+function shadeLine(ctx,w,y,[first,last]){
+  if(last<=first)return;
+  const gradient=ctx.createLinearGradient(0,y+first+.5,0,y+last+.5);
+  gradient.addColorStop(0,"#0000");
+  gradient.addColorStop(.5,"#0009");
+  gradient.addColorStop(1,"#0000");
+  ctx.fillStyle=gradient;
+  ctx.fillRect(0,y+first,w,last-first+1);
+}
 function draw(ctx,bright,options=defaults,preview=false,Path=root.Path2D){
   const {width:w,height:h}=ctx.canvas;
   const {font,color,weight}=options;
   if(font===4)return;
   const [top,bottom]=centers(w,h,options.position,preview);
   const lines=[["Зеркалиус",top,w/158],["1001100.online",bottom,w/182]];
+  const compact=options.phase&&w<240;
+  let stamp;
+  if(options.outlined&&!compact){
+    const key=[w,font,color,weight].join(":");
+    stamp=stamps.get(ctx.canvas);
+    if(stamp?.key!==key){
+      stamp={key,strips:lines.map(([text,,unit])=>checkedLine(Path,text,w,unit,options))};
+      stamps.set(ctx.canvas,stamp);
+    }
+  }
+  const stripY=(strip,i)=>Math.round(lines[i][1]-strip.height/2);
   ctx.save();
   if(options.shade){
-    if(options.position==="split"){
+    if(options.diamond&&stamp){
+      stamp.rows??=stamp.strips.map(inkRows);
+      stamp.strips.forEach((strip,i)=>shadeLine(ctx,w,stripY(strip,i),stamp.rows[i]));
+    }else if(options.position==="split"){
       shade(ctx,w,top,top);
       shade(ctx,w,bottom,bottom);
     }else shade(ctx,w,top,bottom);
@@ -117,7 +149,7 @@ function draw(ctx,bright,options=defaults,preview=false,Path=root.Path2D){
     }
   }
   // On small phase tiles the checker pattern would be larger than the letters.
-  if(options.phase&&w<240){
+  if(compact){
     ctx.textAlign="center";
     ctx.textBaseline="middle";
     ctx.fillStyle=color==="auto"?"#fff":color;
@@ -128,14 +160,8 @@ function draw(ctx,bright,options=defaults,preview=false,Path=root.Path2D){
       if(color==="#111725")ctx.strokeText(text,w/2,Math.round(y),w*.94);
       ctx.fillText(text,w/2,Math.round(y),w*.94);
     }
-  }else if(options.outlined){
-    const key=[w,font,color,weight].join(":");
-    let stamp=stamps.get(ctx.canvas);
-    if(stamp?.key!==key){
-      stamp={key,strips:lines.map(([text,,unit])=>checkedLine(Path,text,w,unit,options))};
-      stamps.set(ctx.canvas,stamp);
-    }
-    stamp.strips.forEach((strip,i)=>ctx.drawImage(strip,0,Math.round(lines[i][1]-strip.height/2)));
+  }else if(stamp){
+    stamp.strips.forEach((strip,i)=>ctx.drawImage(strip,0,stripY(strip,i)));
     if(lines[options.hotLine]){
       const [text,y,unit]=lines[options.hotLine];
       ctx.fillStyle=ctx.strokeStyle="#15202c";
