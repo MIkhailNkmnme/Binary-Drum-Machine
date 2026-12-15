@@ -1043,6 +1043,7 @@ function showView(refreshSides=false){
   const first=zoom?Math.floor(Math.max(0,-grid.top)/zoom)+1:1;
   const last=zoom?Math.min(H,Math.ceil((h-grid.top)/zoom)):H;
   $("scaleRatio").textContent=label;
+  $("filmScale").textContent=label;
   $("viewLabel").textContent=label+"\n"+first+"–"+last;
   const minimum=Math.min(1,8/H);
   $("less").disabled=film?1/step<=minimum*(1+1e-9):zoom<=1;
