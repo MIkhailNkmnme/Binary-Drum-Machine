@@ -341,6 +341,9 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 }
 #transport #scaleControls{position:absolute;z-index:2;left:50%;bottom:calc(100% + 4px);height:20px;padding:0;gap:0;transform:translateX(-50%);transform-origin:center bottom;pointer-events:none}
 #scaleRatio{min-width:4ch;text-align:center;font:bold 15px var(--player-font)}
+:is(#scaleRatio,#filmScale)[data-scale="native"]{color:#fff}
+:is(#scaleRatio,#filmScale)[data-scale="down"]{color:#ff927f}
+:is(#scaleRatio,#filmScale)[data-scale="up"]{color:#76eed5}
 /* Downward triangles flank the upper step tip without changing the rail height. */
 #transport .scaleAdjust{
   position:absolute;z-index:2;top:0;left:0;width:50%;height:25%;padding:0;pointer-events:auto;font-size:0;

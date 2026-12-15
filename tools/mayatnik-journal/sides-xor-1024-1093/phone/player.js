@@ -1034,11 +1034,15 @@ function showView(refreshSides=false){
   if(drag&&!drag.waitForPan)drawGuides(ctx,w,h,nx,ny,snapX,snapY);
   if(film&&drag)updateFilmMaps();
   else setMapWindow(x,y,nx,ny);
-  const label=zoom>=1?zoom+":1":"1:"+Number((zoom?1/zoom:step).toFixed(3));
+  const scale=1/step;
+  const label=scale===1?"1":scale>1?"×"+scale:"/"+Number(step.toFixed(3));
+  const direction=scale===1?"native":scale>1?"up":"down";
   const first=zoom?Math.floor(Math.max(0,-grid.top)/zoom)+1:1;
   const last=zoom?Math.min(H,Math.ceil((h-grid.top)/zoom)):H;
-  $("scaleRatio").textContent=label;
-  $("filmScale").textContent=label;
+  for(const output of [$("scaleRatio"),$("filmScale")]){
+    output.textContent=label;
+    output.dataset.scale=direction;
+  }
   $("filmScale").style.setProperty("--digits",label.length);
   map.title="Масштаб "+label+" · строки "+first+"–"+last;
   const minimum=Math.min(1,8/H);
