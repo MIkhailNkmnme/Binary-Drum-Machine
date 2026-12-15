@@ -91,7 +91,7 @@ function addCorners(parent,path){
     tile.tabIndex=0;
     tile.setAttribute("role","img");
     tile.setAttribute("aria-label","Подфаза "+next.map(n=>phaseRomans[n]).join(" → ")+" · 1:1");
-    tile.append(document.createElement("canvas"),phaseTag(next));
+    tile.append(document.createElement("canvas"),phaseTag(next,false));
     let container=parent.parentElement;
     if(next.length===2){
       container=document.createElement("div");
