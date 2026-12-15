@@ -29,6 +29,14 @@ $("orbit").addEventListener("click",e=>{
   }
 });
 const {recipes:album,source,words,gradient}=window.XorColors;
+const invertKey="xor.phone.invertColors";
+let inverted=false;
+try{inverted=localStorage.getItem(invertKey)==="1"}catch{}
+$("invert").setAttribute("aria-pressed",String(inverted));
+function invertPixels(pixels){
+  if(inverted)for(let i=0;i<pixels.length;i++)pixels[i]=(pixels[i]^0x00ffffff)>>>0;
+}
+const imageBright=r=>inverted?!r.bright:r.bright;
 // Preserve the album's one-based public IDs. The extra inks belong to the player.
 const recipes=[...album,
   {tag:"Ч/Б",name:"Чёрно-белая",bright:true,direction:"Белый фон",kind:0,variant:0,
@@ -507,6 +515,7 @@ function setPalette(i,scroll=true){
   backgrounds.clear();
   $("tones").style.background="linear-gradient(to right,"+recipe.colors.split(" ").slice(0,6)
     .map((c,n)=>"#"+c+" "+n*100/6+"% "+(n+1)*100/6+"%").join(",")+")";
+  $("tones").style.filter=inverted?"invert(1)":"none";
   $("recipe").textContent=recipe.name+" · "+(recipe.bright?"светлый":"тёмный")+" · "+recipe.direction.toLowerCase();
   $("original").textContent="↺　№ "+num(presetIndex)+" · "+galleryFrame(presetIndex);
   showSample();
@@ -529,12 +538,13 @@ function stamp(ctx,preview=false){
   if(main&&settings.font===4)highlightSign(-1);
   if(main)$("stage").classList.toggle("sign-center",signPosition==="center"&&settings.font!==4);
   const style=main?{...settings,position:signPosition,hotLine:-1,shade:true,diamond:pics[0].classList.contains("phaseDiamond")}:settings;
-  XorMark.draw(ctx,recipe.bright,style,preview);
+  XorMark.draw(ctx,imageBright(recipe),style,preview);
 }
 function showSample(){
   openCode.disabled=busy||settings.font===4;
   const c=$("signature"), ctx=c.getContext("2d");
-  ctx.fillStyle="#"+recipe.tones.split(" ")[1];
+  const tone=parseInt(recipe.tones.split(" ")[1],16);
+  ctx.fillStyle="#"+(inverted?tone^0xffffff:tone).toString(16).padStart(6,"0");
   ctx.fillRect(0,0,c.width,c.height);
   stamp(ctx,true);
 }
@@ -576,7 +586,8 @@ function countCellColors(){
       const pixel=pixels[i];
       if(!(pixel>>>24)||pixel===pixels[i-1]||seen.has(pixel))continue;
       seen.add(pixel);
-      colors.add(palette.get(pixel)??pixel);
+      const mapped=palette.get(pixel)??pixel;
+      colors.add(inverted?(mapped^0xffffff)>>>0:mapped);
     }
     out.textContent="Кадр "+fmt(current)+" · цветов клеток "+colors.size;
     const chips=document.createElement("span");
@@ -684,15 +695,17 @@ function background(w,gif,h=w*20/9){
 function pixelsFor(picture,w,bg,gif=false,sourceField=field,native=paperWidth(),offset=null,ink=palette){
   const {step:stride,dx,dy,width:sw,height:sh}=offset?.grid??phaseGrid(sourceField,picture?[picture]:[]);
   const ratio=native/stride/w;
-  const width=Math.ceil(sw/ratio),height=Math.ceil(sh/ratio);
+  const epsilon=offset?.averageExact?1e-9:0;
+  const width=Math.ceil(sw/ratio-epsilon),height=Math.ceil(sh/ratio-epsilon);
   const h=bg.length/w;
   const left=offset?.left??Math.floor((w-width)/2),top=offset?.top??Math.floor((h-height)/2);
   const out=bg.slice(), pitch=sourceField.width*stride;
   const sample=Math.max(1,ratio);
   for(let y=Math.max(0,-top);y<Math.min(height,h-top);y++){
-    const line=(top+y)*w+left, base=(Math.floor(y*ratio)*stride+dy)*sourceField.width+dx;
+    const y0=Math.floor(y*ratio+epsilon);
+    const line=(top+y)*w+left, base=(y0*stride+dy)*sourceField.width+dx;
     for(let x=Math.max(0,-left);x<Math.min(width,w-left);x++){
-      const k=line+x, origin=base+Math.floor(x*ratio)*stride;
+      const x0=Math.floor(x*ratio+epsilon),k=line+x,origin=base+x0*stride;
       if(sample===1||gif){
         const s=gif&&sample>1?Math.floor(sample/2)-(y&1):0;
         const t=gif&&sample>1?Math.floor(sample/2)-(x&1):0;
@@ -701,7 +714,9 @@ function pixelsFor(picture,w,bg,gif=false,sourceField=field,native=paperWidth(),
         continue;
       }
       let r=0,g=0,b=0,n=0;
-      for(let j=0;j<sample&&y*ratio+j<sh;j++)for(let i=0;i<sample&&x*ratio+i<sw;i++){
+      const rows=offset?.averageExact?Math.min(sh,Math.floor((y+1)*ratio+epsilon))-y0:Math.min(sample,sh-y*ratio);
+      const cols=offset?.averageExact?Math.min(sw,Math.floor((x+1)*ratio+epsilon))-x0:Math.min(sample,sw-x*ratio);
+      for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
         const a=sourceField.pixels[origin+j*pitch+i*stride];
         const c=a>>>24?(ink.get(a)??a):out[k];
         r+=c&255;g+=(c>>>8)&255;b+=(c>>>16)&255;n++;
@@ -724,6 +739,7 @@ function pixelsFor(picture,w,bg,gif=false,sourceField=field,native=paperWidth(),
       }
     }
   }
+  invertPixels(out);
   return new Uint8ClampedArray(out.buffer);
 }
 function paintPng(canvas,picture,w){
@@ -877,10 +893,10 @@ function drawZero(ctx,left,top,step,path,at=current,base=chain){
 // number of times. The same bounds position the navigation frame and its hit area.
 function drawGrid(canvas,src,step,path,mask=null,pan=false,at=current,raw=rawField){
   const {width:w,height:h}=canvas;
-  const width=Math.ceil(src.width/step),height=Math.ceil(src.height/step);
+  const width=Math.ceil(src.width/step-1e-9),height=Math.ceil(src.height/step-1e-9);
   const left=Math.round(w/2-width*(pan?cx:.5)),top=Math.round(h/2-height*(pan?cy:.5));
   const ctx=canvas.getContext("2d",{alpha:false});
-  const rgba=pixelsFor(0,w,background(w,false,h),false,src,w*step,{left,top});
+  const rgba=pixelsFor(0,w,background(w,false,h),false,src,w*step,{left,top,averageExact:step>1});
   if(!mask&&step===1/8)drawCellDigits(rgba,w,h,left,top,raw);
   ctx.putImageData(new ImageData(rgba,w,h),0,0);
   drawZero(ctx,left,top,step,path,at);
@@ -900,12 +916,12 @@ function drawMap(){
 // Keep the labels above both the sampled cells and the viewport mask.
 function drawPhaseSigns(layer,w,h,diamond){
   const {font,weight,color}=settings;
-  const key=[w,h,diamond,signPosition,font,weight,color,recipe.bright].join(":");
+  const key=[w,h,diamond,signPosition,font,weight,color,recipe.bright,inverted].join(":");
   if(layer.dataset.stamp===key)return;
   layer.dataset.stamp=key;
   layer.width=w;
   layer.height=h;
-  if(font!==4)XorMark.draw(layer.getContext("2d"),recipe.bright,
+  if(font!==4)XorMark.draw(layer.getContext("2d"),imageBright(recipe),
     {...settings,position:signPosition,shade:true,phase:true,diamond});
 }
 // At 45 degrees each row loses one cell of room on each side per row
@@ -984,16 +1000,18 @@ function showView(refreshSides=false){
   const nx=zoom?Math.min(1,w/(W*zoom)):1,ny=zoom?Math.min(1,h/(H*zoom)):1;
   const reduced=zoom>0?zoom<1:depth>0;
   if(reduced)average=true;
-  pictures.classList.toggle("averaged",reduced&&average);
-  $("average").setAttribute("aria-pressed",String(reduced&&average));
-  $("filmAverage").setAttribute("aria-pressed",String(reduced&&average));
   sampleControls(depth,nx<1||ny<1);
   if(zoom&&!film){
     cx=clamp(cx,nx/2,1-nx/2);
     cy=clamp(cy,ny/2,1-ny/2);
   }
   const src=phaseField(field,previewPath);
-  const step=zoom?1/zoom:average?2**depth:1;
+  const overviewStep=film?Math.min(2**depth,Math.max(1,H/8)):2**depth;
+  const step=zoom?1/zoom:average?overviewStep:1;
+  pictures.classList.toggle("averaged",step>1);
+  $("average").setAttribute("aria-pressed",String(step>1));
+  $("filmAverage").setAttribute("aria-pressed",String(step>1));
+  if(film)film.currentScale=1/step;
   const grid=drawGrid(screen,src,step,previewPath,null,!!zoom||!!film);
   if(film){film.gridWidth=grid.width;film.gridHeight=grid.height}
   setDiamond(pics[0],radius,w,h,grid.width,grid.height,grid.left,grid.top,zoom||1);
@@ -1015,13 +1033,16 @@ function showView(refreshSides=false){
   map.classList.toggle("snap-y",snapY);
   if(drag&&!drag.waitForPan)drawGuides(ctx,w,h,nx,ny,snapX,snapY);
   Object.assign(box.style,{left:x*100+"%",top:y*100+"%",width:nx*100+"%",height:ny*100+"%"});
-  const label=zoom?zoom+":1":"1:"+2**depth;
+  const label=zoom>=1?zoom+":1":"1:"+Number((zoom?1/zoom:step).toFixed(3));
   const first=zoom?Math.floor(Math.max(0,-grid.top)/zoom)+1:1;
   const last=zoom?Math.min(H,Math.ceil((h-grid.top)/zoom)):H;
   $("scaleRatio").textContent=label;
   $("viewLabel").textContent=label+"\n"+first+"–"+last;
-  $("less").disabled=!zoom;
-  $("more").disabled=zoom>=8;
+  const minimum=Math.min(1,8/H);
+  $("less").disabled=film?1/step<=minimum*(1+1e-9):!zoom;
+  $("more").disabled=film?1/step>=8:zoom>=8;
+  $("filmLess").disabled=!film||1/step<=minimum*(1+1e-9);
+  $("filmMore").disabled=!film||1/step>=8;
 }
 function setMode(next){
   mode=String(next);
@@ -1067,9 +1088,10 @@ function navigate(e){
 }
 function bindNavigation(){
   views.forEach(b=>b.onclick=()=>view(b.dataset.view));
-  $("less").onclick=()=>view(+mode>1?+mode/2:"fit");
+  $("less").onclick=()=>{if(film)changeFilmScale(-1);else view(+mode>1?+mode/2:"fit")};
   $("more").onclick=()=>{
     if(!field)return;
+    if(film){changeFilmScale(1);return}
     if(+mode)view(+mode*2);
     else detail();
   };
@@ -1450,8 +1472,18 @@ function toggleFilm(){
   // Rejoin the last displayed frame even if an earlier seek was interrupted.
   launch(current);
 }
+function changeFilmScale(direction){
+  if(!film||!field||busy)return;
+  const scale=film.currentScale||1,minimum=Math.min(1,8/field.height);
+  let next=direction<0?Math.max(minimum,scale/2):Math.min(8,scale*2);
+  if(direction>0&&scale<1&&next>1)next=1;
+  if(next<1)average=true;
+  view(next);
+}
 function bindFilm(){
   filmToggle.onclick=$("filmExit").onclick=toggleFilm;
+  $("filmLess").onclick=()=>changeFilmScale(-1);
+  $("filmMore").onclick=()=>changeFilmScale(1);
   filmCount.onchange=()=>{
     filmNeighborCount=Number(filmCount.value);
     try{localStorage.setItem(filmCountKey,String(filmNeighborCount))}catch{}
@@ -1545,6 +1577,7 @@ function bindFilm(){
         swipe.dx=dx;swipe.dy=dy;
         pictures.style.setProperty("--pan-preview-x",dx+"px");
         pictures.style.setProperty("--pan-preview-y",dy+"px");
+        updateFilmMaps(swipe.cx-dx*swipe.sx,swipe.cy-dy*swipe.sy);
         return;
       }
       const delta=dx/film.tilePitch;
@@ -1615,7 +1648,7 @@ function filmImage(canvas,diamond,full=true){
     if(layer.dataset.shape!==String(diamond)){
       layer.dataset.shape=String(diamond);
       layer.width=w;layer.height=h;
-      XorMark.draw(layer.getContext("2d"),recipe.bright,{...settings,position:signPosition,shade:true,diamond});
+      XorMark.draw(layer.getContext("2d"),imageBright(recipe),{...settings,position:signPosition,shade:true,diamond});
     }
     ctx.drawImage(layer,0,0);
   }
@@ -1678,10 +1711,27 @@ function paintFilmTile(tile,raw,n){
       out[k]=0xff000000|Math.round(red/count)|Math.round(green/count)<<8|Math.round(blue/count)<<16;
     }
   }
+  invertPixels(out);
   ctx.putImageData(image,0,0);
   drawZero(ctx,0,0,W/w,[],n,[]);
-  XorMark.draw(ctx,recipe.bright,{...settings,position:signPosition,shade:true,phase:true});
+  XorMark.draw(ctx,imageBright(recipe),{...settings,position:signPosition,shade:true,phase:true});
   tile.removeAttribute("aria-busy");
+  if(tile.isConnected)updateFilmMaps(cx,cy,tile);
+}
+function updateFilmMaps(centerX=cx,centerY=cy,only=null){
+  const nx=film?screen.width/film.gridWidth:1,ny=film?screen.height/film.gridHeight:1;
+  for(const tile of only?[only]:filmTrack.children){
+    const marker=tile.querySelector(".filmMiniMap");
+    if(!marker)continue;
+    const x0=clamp(centerX-nx/2,0,1),x1=clamp(centerX+nx/2,0,1);
+    const y0=clamp(centerY-ny/2,0,1),y1=clamp(centerY+ny/2,0,1);
+    marker.hidden=!film||ny>=1-1e-9||x1<=x0||y1<=y0;
+    if(marker.hidden)continue;
+    const canvas=tile.firstElementChild,r=canvas.getBoundingClientRect();
+    const scale=Math.min(r.width/canvas.width,r.height/canvas.height);
+    const width=canvas.width*scale,height=canvas.height*scale;
+    Object.assign(marker.style,{left:((r.width-width)/2+x0*width)+"px",top:((r.height-height)/2+y0*height)+"px",width:(x1-x0)*width+"px",height:(y1-y0)*height+"px"});
+  }
 }
 function filmTile(n){
   let tile=reel.tiles.get(n);
@@ -1692,7 +1742,9 @@ function filmTile(n){
     tile.dataset.frame=n;
     tile.ariaLabel="Кадр "+fmt(n);
     tile.setAttribute("aria-busy","true");
-    tile.append(document.createElement("canvas"),label);
+    const marker=document.createElement("i");
+    marker.className="filmMiniMap";marker.hidden=true;marker.setAttribute("aria-hidden","true");
+    tile.append(document.createElement("canvas"),label,marker);
     reel.tiles.set(n,tile);
   }
   return tile;
@@ -1794,6 +1846,7 @@ function showFilm(sample,zoom){
     filmTrack.scrollLeft=selected.offsetLeft-(filmTrack.clientWidth-selected.offsetWidth)/2-(film?film.shift*tilePitch:0);
     if(focus)selected.focus({preventScroll:true});
   }
+  updateFilmMaps();
   if(film)film.tilePitch=selected.getBoundingClientRect().width+5;
   $("filmLeft").disabled=current===0;
   if(missing.length){
@@ -1948,6 +2001,14 @@ function bind(){
   bindFilm();
   bindSampling();
   bindNavigation();
+  $("invert").onclick=()=>{
+    if(busy)return;
+    inverted=!inverted;
+    $("invert").setAttribute("aria-pressed",String(inverted));
+    try{localStorage.setItem(invertKey,inverted?"1":"0")}catch{}
+    paintRevision++;
+    setPalette(presetIndex,false);
+  };
   pics.forEach((p,i)=>p.onclick=()=>selectPic(i));
   $("up").onclick=()=>level(-1);
   $("root").onclick=()=>level(0);
@@ -2084,8 +2145,9 @@ function drawCard(card){
     }
     out[k]=0xff000000|Math.round(red/9)|Math.round(green/9)<<8|Math.round(blue/9)<<16;
   }
+  invertPixels(out);
   card.ctx.putImageData(image,0,0);
-  XorMark.draw(card.ctx,r.bright,settings);
+  XorMark.draw(card.ctx,imageBright(r),settings);
 }
 function updateThumbnails(){
   const w=paperWidth(), x0=Math.floor((w-field.width)/2),y0=Math.floor((w*20/9-field.height)/2);
@@ -2140,7 +2202,7 @@ function paintPalette(){
   const bg=gradient(r.tones,r.kind,r.variant,w,h);
   const ctx=sample.getContext("2d");
   ctx.putImageData(new ImageData(pixelsFor(0,w,bg,false,field,paperWidth(),null,ink),w,h),0,0);
-  XorMark.draw(ctx,r.bright,settings);
+  XorMark.draw(ctx,imageBright(r),settings);
 }
 function hidePalette(){
   peek=null;popup.hidden=true;

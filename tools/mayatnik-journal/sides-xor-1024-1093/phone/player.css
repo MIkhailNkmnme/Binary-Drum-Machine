@@ -36,8 +36,9 @@ a:hover{filter:brightness(.88)}
 }
 #basicPalettes button[aria-pressed=true] span{background:var(--ice);color:#06151f}
 #paletteBar [data-index] canvas{display:block;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:4px;outline-offset:1px}
-#palettePopup{position:fixed;z-index:50;pointer-events:none;margin:0;background:#07131f;border:1px solid #c1e6ed;border-radius:8px;overflow:hidden;box-shadow:0 6px 26px #000b;text-align:center;font:12px/24px var(--player-font);color:white}
-#palettePopup canvas{display:block;width:min(135px,calc(45svh - 46px));height:auto}
+#palettePopup{position:fixed;z-index:50;pointer-events:none;margin:0;width:min(135px,calc(45svh - 46px));background:#07131f;border:1px solid #c1e6ed;border-radius:8px;overflow:hidden;box-shadow:0 6px 26px #000b;text-align:center;font:12px/24px var(--player-font);color:white}
+#palettePopup canvas{display:block;width:100%;height:auto}
+#palettePopup figcaption{max-width:100%;padding:4px 5px;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 #paletteBar button:is(:hover,:focus-visible) canvas{outline:1px solid #f8f7ef}
 #paletteBar button[aria-pressed=true] canvas{outline:2px solid var(--ice)}
 #pictures{--space:calc(100vw - 488px);--h:min(var(--available),calc(var(--space)*.88));--w:calc(var(--h)*var(--aspect,.722));--side:min(calc(var(--h)*.39),calc((var(--space) - var(--w))*.5));display:grid;grid-template-columns:var(--side) var(--w) var(--side);grid-template-rows:1fr 1fr;height:var(--h);gap:12px;align-items:center;position:relative}
@@ -141,6 +142,9 @@ a:hover{filter:brightness(.88)}
 #sampleLabel{overflow-wrap:anywhere}
 #average{font-size:12px;height:26px}
 #average[aria-pressed=true]{background:#444;box-shadow:inset 0 0 0 2px #ddd;color:#eee}
+#invert{background:#303030;color:#ddd}
+#invert[aria-pressed=true]{background:#484848;box-shadow:inset 0 0 0 2px #ddd;color:#eee}
+#invert:is(:hover,:focus-visible){background:#555;filter:none}
 #pictures.averaged #stage{outline:2px solid #f33;outline-offset:-2px}
 #pictures.averaged .pastFrame{outline:2px solid #f33;outline-offset:-2px}
 #pictures.averaged .filmPhase{border-color:#f33}
@@ -375,10 +379,10 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 #transport button:where(#play){background:var(--key-state,#484848ec);color:#eee;--key-hover:#3c3c3c;--key-active:#303030}
 #transport button.stepAdjust{background:var(--key-state,#303030);color:#ccc;--key-hover:#454545}
 #transport button:disabled{color:#aaa;background:#1818189c;cursor:default}
-#transport button:enabled:is(:hover,:focus-visible),#filmConsole>button:enabled:is(:hover,:focus-visible){
+#transport button:enabled:is(:hover,:focus-visible),#filmConsole>button:enabled:is(:hover,:focus-visible),#filmZoom button:enabled:is(:hover,:focus-visible){
   --key-state:var(--key-hover,#333)
 }
-#transport button:enabled:active,#filmConsole>button:enabled:active{
+#transport button:enabled:active,#filmConsole>button:enabled:active,#filmZoom button:enabled:active{
   --key-state:var(--key-active,#202020)
 }
 #transport input{height:25px}
@@ -581,14 +585,14 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 #pictures .pastFrame:is(:hover,:focus-visible,.linked) canvas{opacity:.86}
 #pictures .pastFrame:empty{background:#13242d}
 #pictures .pastFrame:empty::after{content:attr(data-frame);font:18px var(--player-font);color:var(--muted)}
-#studio:not(.filmActive) :is(#filmExit,#filmPitch,#filmPhases,#filmAverage){display:none}
+#studio:not(.filmActive) :is(#filmExit,#filmPitch,#filmPhases,#filmAverage,#filmZoom){display:none}
 #studio.filmActive #filmToggle{display:none}
 #filmConsole :is(#filmToggle,#filmExit){grid-area:1/1}
 #filmConsole #filmToggle{font-size:clamp(7px,1.4vw,10px)}
 #filmCount{width:56%;min-width:0;height:26px;background:#222;color:#ddd;border:1px solid #555;font:12px var(--player-font)}
 #studio:not(.filmActive) #filmConsole{grid-template-columns:var(--keys) var(--keys) minmax(0,1fr) var(--keys)}
 #filmConsole{
-  grid-area:2/1/3/-1;height:var(--reel);display:grid;grid-template-columns:var(--keys) var(--keys) minmax(0,1fr) var(--keys) var(--keys) 90px var(--keys);
+  position:relative;grid-area:2/1/3/-1;height:var(--reel);display:grid;grid-template-columns:var(--keys) var(--keys) minmax(0,1fr) var(--keys) var(--keys) 90px var(--keys);
   gap:clamp(2px,.45vw,8px);align-items:center;min-width:0;padding-inline:4px;background:#060d13
 }
 #filmConsole button{padding:0;border:none;color:#ddd;cursor:pointer;font-family:var(--player-font);user-select:none}
@@ -609,6 +613,9 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 #filmConsole>button:disabled{opacity:.35;cursor:default}
 #filmConsole #filmPhases{display:grid;grid-template-columns:44px 44px;width:90px;height:90px;gap:2px}
 #filmConsole #filmAverage[aria-pressed=true]{background:var(--key-state,#555);--key-hover:#666;--key-active:#444}
+#filmZoom{position:absolute;z-index:5;right:4px;bottom:calc(100% + 4px);display:flex;gap:2px}
+#filmZoom button{width:44px;height:44px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:var(--key-state,#303030);--key-hover:#454545;font-size:24px}
+#filmZoom button:disabled{opacity:.35;cursor:default}
 #filmTrack{
   position:relative;touch-action:pan-y pinch-zoom;--tile:clamp(68px,calc(var(--reel)*.64), 80px);
   min-width:0;height:100%;display:flex;align-items:stretch;gap:5px;overflow-x:auto;
@@ -625,6 +632,7 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 }
 #filmTrack button>span{position:absolute;top:calc(100% + 10px);left:0;width:100%;height:19px;display:grid;place-items:center;background:inherit}
 #filmTrack canvas{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#filmTrack .filmMiniMap{position:absolute;z-index:1;display:block;border:1px solid #fff;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #0008;pointer-events:none}
 #filmTrack button[aria-current=true]{background:#ccc;color:#111}
 #filmTrack button[aria-busy=true] canvas{opacity:.24}
 #filmTrack button[aria-busy=true]{background:#1e313e}
