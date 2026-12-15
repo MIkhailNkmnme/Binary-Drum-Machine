@@ -1298,6 +1298,16 @@ function diamondBoard(zoom){
     tile.region={left,top,width:size,height:size};
     tile.empty=empty;
   }
+  if(bitsOnly&&w&&h){
+    // One stroke in device pixels keeps shared edges as thin as exposed edges.
+    const edges=$("diamondEdges");
+    edges.setAttribute("viewBox",`0 0 ${w} ${h}`);
+    const path=[main,...tiles].filter(tile=>!tile.empty).map(({x,y,r})=>{
+      const a=centerX+x,b=centerY+y;
+      return `M${a} ${b-r}L${a+r} ${b} ${a} ${b+r} ${a-r} ${b}Z`;
+    }).join("");
+    edges.firstElementChild.setAttribute("d",path);
+  }
   return {main,tiles,w,h,W,H,limitX,limitY,centerX,centerY,zoom};
 }
 function boardBackground(w,h,region){
@@ -1493,6 +1503,8 @@ function showView(refreshSides=false){
   const W=field.width,H=field.height;
   const paper=mode==="paper",zoom=film?Number(mode)||0:Math.max(1,Number(mode)||1);
   const whole=diamondWindows&&!film&&!paper;
+  // A one-pixel inset normal to a 45° edge spans √2 pixels along either axis.
+  if(bitsOnly&&!whole)pictures.style.setProperty("--bit-rim",Math.SQRT2/devicePixelRatio+"px");
   if(whole&&!board)for(const pic of pics.slice(1))pic.closest(".family").classList.remove("squareGroup");
   pictures.classList.toggle("board",whole);
   if(whole){
