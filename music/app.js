@@ -143,7 +143,7 @@
   async function load() {
     $('retry').hidden = true; $('loading').hidden = false; $('loading').textContent = 'Загрузка каталога…';
     try {
-      const response = await fetch('catalog.json?v=1'); if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const response = await fetch('catalog.json?v=2'); if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       if (!Array.isArray(data.items) || !Array.isArray(data.groups)) throw new Error('Неизвестный формат каталога');
       catalog = data;

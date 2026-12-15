@@ -92,9 +92,9 @@ def media_links(output, records):
             for key, value in list(data.items()):
                 if not isinstance(value, str):
                     rewrite_catalog(page, value)
-                elif key in ('poster', 'url', 'thumb', 'svg', 'src', 'mp3', 'm4r', 'wav'):
+                elif key in ('poster', 'url', 'thumb', 'svg', 'src', 'mp3', 'm4r', 'wav', 'audio', 'video'):
                     data[key] = resolve(page, value)
-                elif key in ('file', 'path', 'tileFile', 'inputFile', 'source'):
+                elif key in ('file', 'path', 'tileFile', 'inputFile', 'source', 'caseFile', 'output', 'pixelDuplicateOf'):
                     url = resolve(page, value)
                     if url != value:
                         data.setdefault('url' if key in ('file', 'path') else key + 'Url', url)
