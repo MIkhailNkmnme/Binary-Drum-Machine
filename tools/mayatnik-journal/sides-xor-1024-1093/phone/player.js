@@ -596,9 +596,12 @@ function highlightSign(line){
   hotLine=line;
   $("stage").classList.toggle("sign-hover",line>=0);
 }
+function screenMarkStyle(diamond){
+  return {...settings,position:signPosition,hotLine:-1,shade:true,diamond};
+}
 function stamp(ctx,preview=false){
   const main=ctx.canvas===mainSigns;
-  const style=main?{...settings,position:signPosition,hotLine:-1,shade:true,diamond:pics[0].classList.contains("phaseDiamond")}:settings;
+  const style=main?screenMarkStyle(pics[0].classList.contains("phaseDiamond")):settings;
   XorMark.draw(ctx,imageBright(recipe),style,preview);
 }
 function showSample(){
@@ -1024,13 +1027,15 @@ function drawPhaseSigns(layer,w,h,diamond,gridWidth,sample,viewWidth=w){
   layer.hidden=!showScreenSigns(viewWidth,gridWidth,sample);
   if(layer.hidden)return;
   const {font,weight,color}=settings;
-  const key=[w,h,diamond,signPosition,font,weight,color,recipe.bright,inverted].join(":");
+  const key=[w,h,diamond,!!board,signPosition,font,weight,color,recipe.bright,inverted].join(":");
   if(layer.dataset.stamp===key)return;
   layer.dataset.stamp=key;
   layer.width=w;
   layer.height=h;
-  XorMark.draw(layer.getContext("2d"),imageBright(recipe),
-    {...settings,position:signPosition,shade:true,phase:true,diamond});
+  // The compact text fallback is for rectangular previews, not the 1:1 board.
+  const style=screenMarkStyle(diamond);
+  if(!board)style.phase=true;
+  XorMark.draw(layer.getContext("2d"),imageBright(recipe),style);
 }
 // Use the same reduction for placement and painting, including odd-sized siblings.
 function sideLayout(radius,stride){
