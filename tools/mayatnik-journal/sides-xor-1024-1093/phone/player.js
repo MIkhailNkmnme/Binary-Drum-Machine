@@ -1032,7 +1032,7 @@ function drawPhaseSigns(layer,w,h,diamond,gridWidth,sample,viewWidth=w){
   layer.dataset.stamp=key;
   layer.width=w;
   layer.height=h;
-  // The compact text fallback is for rectangular previews, not the 1:1 board.
+  // The compact text fallback is for rectangular previews, not the diamond board.
   const style=screenMarkStyle(diamond);
   if(!board)style.phase=true;
   XorMark.draw(layer.getContext("2d"),imageBright(recipe),style);
@@ -1054,8 +1054,9 @@ function sideLayout(radius,stride){
 // In coordinates u=x+y and v=x-y a diamond is a square. A child sits
 // along one of those axes. Reserve its entire inward branch, not just its rim.
 let board=null;
-function diamondBoard(){
+function diamondBoard(zoom){
   const d=devicePixelRatio,w=Math.round(pictures.clientWidth*d),h=Math.round(pictures.clientHeight*d);
+  // Keep the same arrangement when zooming in on a panned phase.
   const gap=2,radii=[],offsets=[];
   const longest=Math.max(field.width,field.height);
   for(let i=0;i<=visibleDepth;i++){
@@ -1069,11 +1070,12 @@ function diamondBoard(){
     // Slide along the edge at constant clearance, using the longer screen axis.
     const ideal=Math.round((distance+halfHeight-halfWidth+(w-h)/2)/2);
     const dx=i===1?clamp(ideal,halfWidth+1,distance-halfHeight-1):Math.floor(distance/2);
-    offsets[i]=[dx,distance-dx];
+    offsets[i]=[dx*zoom,(distance-dx)*zoom];
     halfWidth+=dx;
     halfHeight+=distance-dx;
     reach+=distance;
   }
+  for(let i=0;i<radii.length;i++)radii[i]*=zoom;
   const extent=[radii[0],radii[0]],tiles=[];
   for(const [button,path] of sidePaths){
     const node=path.length===1?button.parentElement:button;
@@ -1089,8 +1091,8 @@ function diamondBoard(){
     extent[1]=Math.max(extent[1],Math.abs(y)+r);
     tiles.push({button,node,path,x,y,r});
   }
-  const W=field.width,H=field.height;
-  const limitX=Math.max(0,extent[0]+gap-w/2),limitY=Math.max(0,extent[1]+gap-h/2);
+  const W=field.width*zoom,H=field.height*zoom;
+  const limitX=Math.max(0,extent[0]+gap*zoom-w/2),limitY=Math.max(0,extent[1]+gap*zoom-h/2);
   pictures.classList.toggle("verticalPan",limitY>0);
   const shiftX=Math.round(clamp((cx-.5)*W,-limitX,limitX));
   const shiftY=Math.round(clamp((cy-.5)*H,-limitY,limitY));
@@ -1126,7 +1128,7 @@ function diamondBoard(){
     tile.region={left,top,width:size,height:size};
     tile.empty=empty;
   }
-  return {main,tiles,w,h,W,H,limitX,limitY,centerX,centerY};
+  return {main,tiles,w,h,W,H,limitX,limitY,centerX,centerY,zoom};
 }
 function boardBackground(w,h,region){
   if(w===region.width&&h===region.height)return background(w,false,h);
@@ -1142,24 +1144,25 @@ function shadeCorners(ctx,left,top,W,H,pad){
   ctx.restore();
 }
 function drawBoardSides(){
-  const {tiles}=board;
+  const {tiles,zoom}=board,step=1/zoom;
   for(const {button,path,r,region,empty} of tiles){
     const canvas=button.firstElementChild,{width:w,height:h}=canvas;
-    const grid=phaseGrid(field,path),W=grid.width,H=grid.height;
+    const grid=phaseGrid(field,path),W=grid.width*zoom,H=grid.height*zoom;
     const left=r-Math.floor(W/2)-region.left,top=r-Math.floor(H/2)-region.top;
     sideWindows.set(button,{left,top,w,h,W,H});
     const signs=phaseMaps.get(button).nextElementSibling;
     if(empty){signs.hidden=true;continue}
-    const data=pixelsFor(0,w,boardBackground(w,h,region),false,field,w*grid.step,{left,top,grid});
+    const data=pixelsFor(0,w,boardBackground(w,h,region),false,field,w*grid.step*step,{left,top,grid});
+    if(zoom===8)drawCellDigits(data,w,h,left,top,rawField,null,path);
     const ctx=canvas.getContext("2d",{alpha:false});
     ctx.putImageData(new ImageData(data,w,h),0,0);
-    drawZero(ctx,left,top,1,path);
+    drawZero(ctx,left,top,step,path);
     shadeCorners(ctx,left,top,W,H,current===0?2:0);
     // Draw at the actual pixel size of the inscribed square. Shrinking the
     // checker strokes with pixelated interpolation loses parts of the letters.
-    const side=r-3;
+    const side=r-3*zoom,bitmap=Math.min(1536,side);
     signs.style.setProperty("--sign-side",side/devicePixelRatio+"px");
-    drawPhaseSigns(signs,side,side,true,W,1,2*r);
+    drawPhaseSigns(signs,bitmap,bitmap,true,W,step,2*r);
   }
 }
 // At 45 degrees each row loses one cell of room on each side per row
@@ -1291,26 +1294,28 @@ function drawMainSigns(w,h,grid,diamond,step){
   stamp(signs);
 }
 function drawBoard(){
-  const {main:{r,region},W,H,w,h,centerX,centerY}=board;
+  const {main:{r,region},W,H,w,h,centerX,centerY,zoom}=board,step=1/zoom;
   const left=r-Math.floor(W/2)-region.left,top=r-Math.floor(H/2)-region.top;
   const ctx=screen.getContext("2d",{alpha:false});
   const data=pixelsFor(0,screen.width,boardBackground(screen.width,screen.height,region),
-    false,field,screen.width,{left,top});
-  if(compareMode&&rawField.bits)compareVisible(data,screen.width,screen.height,left,top,1,field,rawField);
+    false,field,screen.width*step,{left,top});
+  const xorAt=compareMode&&rawField.bits
+    ?compareVisible(data,screen.width,screen.height,left,top,step,field,rawField):null;
+  if(zoom===8)drawCellDigits(data,screen.width,screen.height,left,top,rawField,xorAt);
   ctx.putImageData(new ImageData(data,screen.width,screen.height),0,0);
-  drawZero(ctx,left,top,1,[]);
+  drawZero(ctx,left,top,step,[]);
   shadeCorners(ctx,left,top,W,H,current===0?Math.ceil(2*devicePixelRatio):0);
-  drawMainSigns(2*r,2*r,{width:W,height:H},true,1);
+  drawMainSigns(2*r,2*r,{width:W,height:H},true,step);
   drawBoardSides();
   const x0=Math.floor(W/2)-centerX,y0=Math.floor(H/2)-centerY;
   const x=clamp(x0/W,0,1),y=clamp(y0/H,0,1);
   area={x,y,nx:clamp((x0+w)/W,0,1)-x,ny:clamp((y0+h)/H,0,1)-y};
   pictures.classList.remove("cropped","averaged");
   sampleControls(0,false);
-  if(!drag&&!busy&&!autoSave&&current===+frame.value)showFilm(1,1);
+  if(!drag&&!busy&&!autoSave&&current===+frame.value)showFilm(step,zoom);
   map.classList.remove("snap-x","snap-y");
   setMapWindow(x,y,area.nx,area.ny);
-  updateScale(1,1,{width:W,height:H,left:-x0,top:-y0},h);
+  updateScale(step,zoom,{width:W,height:H,left:-x0,top:-y0},h);
 }
 function showView(refreshSides=false){
   if(!field)return;
@@ -1320,7 +1325,7 @@ function showView(refreshSides=false){
   if(whole&&!board)for(const pic of pics.slice(1))pic.closest(".family").classList.remove("squareGroup");
   pictures.classList.toggle("board",whole);
   if(whole){
-    board=diamondBoard();
+    board=diamondBoard(zoom);
     drawBoard();
     return;
   }
@@ -1402,13 +1407,13 @@ function updateScale(step,zoom,grid,h){
   }
   map.title="Масштаб "+label+" · строки "+first+"–"+last;
   $("less").disabled=film?atMinimum:zoom<=1;
-  $("more").disabled=!!board||scale>=8;
+  $("more").disabled=scale>=8;
   $("average").disabled=!!board;
   $("filmLess").disabled=!film||atMinimum;
   $("filmMore").disabled=!film||scale>=8;
 }
 function setMode(next){
-  mode=diamondWindows&&!film&&next!=="paper"?"1":String(next);
+  mode=String(next);
   if(!film&&mode!=="paper"&&!(Number(mode)>=1))mode="1";
   if(film&&field&&Number(mode)>0){
     mode=String(Math.max(filmMinScale(field.width,field.height),Number(mode)));
@@ -1419,7 +1424,7 @@ function setMode(next){
 }
 function view(next){
   sideFocus=null;
-  if(!film&&(diamondWindows||next==="fit"||next==="paper"))cx=cy=.5;
+  if(!film&&((diamondWindows&&next==="1")||next==="fit"||next==="paper"))cx=cy=.5;
   setMode(next);
   if(field)paint();
 }

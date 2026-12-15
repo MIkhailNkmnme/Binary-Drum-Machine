@@ -126,8 +126,9 @@ a:hover{filter:brightness(.88)}
 #pictures.board .family .phaseSigns{width:var(--sign-side);height:var(--sign-side);margin:auto;image-rendering:auto}
 #pictures.board #stage{
   position:absolute;inset:0;margin:auto;width:min(100%,max(280px,var(--center)));
-  pointer-events:none
+  pointer-events:none;z-index:auto
 }
+#pictures.board #transport{z-index:3}
 #pictures.board #stage :is(#transport,.edge){pointer-events:auto}
 #pictures.board #stage .edge{width:min(6%,36px)}
 #pictures.board .family,#pictures.board .family .branch{display:contents}

@@ -122,7 +122,45 @@ if(!sizes.length)sizes.push(8,16,32,64,128,256,512,1024,2048,4096);
         assert.equal(await page.locator("#more").getAttribute("data-level"),"1");
         await page.locator('[data-shape="diamond"]').evaluate(b=>b.click());
         assert.equal(await page.locator("#more").getAttribute("data-level"),null);
-        assert.ok(await page.locator("#more").isDisabled());
+        const plus=page.locator("#more"),minus=page.locator("#less");
+        assert.ok(await minus.isDisabled());
+        const native=await page.evaluate(()=>[probe().board.main,...probe().board.tiles].map(({x,y,r})=>[x,y,r]));
+        for(const zoom of [2,4,8,4,2,1]){
+          const button=(await page.evaluate(()=>probe().board.zoom))<zoom?plus:minus;
+          const rect=await button.boundingBox();
+          await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);
+          await button.click({timeout:3000});
+          const scaled=await page.evaluate(()=>{
+            const {board,field,sideWindows,phaseField}=probe();
+            const tiles=[board.main,...board.tiles];
+            for(const {button,path} of board.tiles){
+              const {W,H}=sideWindows.get(button),phase=phaseField(field,path);
+              if(W!==phase.width*board.zoom||H!==phase.height*board.zoom)throw Error("Phase zoom "+path);
+            }
+            return {zoom:board.zoom,W:board.W,H:board.H,boxes:tiles.map(({x,y,r})=>[x,y,r])};
+          });
+          assert.equal(scaled.zoom,zoom);
+          assert.deepEqual([scaled.W,scaled.H],[result.w*zoom,result.h*zoom]);
+          assert.deepEqual(scaled.boxes,native.map(box=>box.map(v=>v*zoom)));
+          assert.equal(await plus.getAttribute("data-level"),zoom===1?null:String(Math.log2(zoom)));
+          assert.equal(await minus.isDisabled(),zoom===1);
+          assert.equal(await plus.isDisabled(),zoom===8);
+          if(process.env.SHOTS&&zoom===8)await page.screenshot({path:path.join(process.env.SHOTS,"zoom-"+n+".png")});
+        }
+        await plus.evaluate(b=>b.click());
+        if(n===512&&!process.env.WIDTH&&!process.env.DPR){
+          await plus.evaluate(b=>b.click());
+          const steps=await page.evaluate(()=>{
+            const {tiles,w,h}=probe().board;
+            return [Math.round(-tiles[0].x*5/w),Math.round(-tiles[0].y*5/h)];
+          });
+          for(let i=0;i<steps[0];i++)await plus.press("Shift+ArrowLeft");
+          for(let i=0;i<steps[1];i++)await plus.press("Shift+ArrowUp");
+          await minus.click({timeout:3000});
+          assert.equal(await page.evaluate(()=>probe().board.zoom),2);
+        }
+        await page.locator('#views [data-view="1"]').evaluate(b=>b.click());
+        assert.equal(await page.evaluate(()=>probe().board.zoom),1);
         await page.locator('#views [data-view="paper"]').evaluate(b=>b.click());
         assert.equal(await page.locator("#pictures.paper").count(),1);
         await page.locator('#views [data-view="1"]').evaluate(b=>b.click());
