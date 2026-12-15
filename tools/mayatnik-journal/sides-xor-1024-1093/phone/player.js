@@ -412,10 +412,6 @@ let palette,recipe;
 const backgrounds=new Map();
 let reached=0,readyFrames=[0];
 const ready=$("ready");
-// The native thumb travels between two insets of half its own width.
-function syncThumb(input){
-  input.style.setProperty("--fraction",input.max>0 ? input.value/input.max : .5);
-}
 function syncPlayRadius(){
   $("transport").style.setProperty("--play-radius",$("play").offsetHeight/2+"px");
 }
@@ -430,7 +426,6 @@ function syncReady(keep=false,seeking=false){
   ready.max=Math.max(seeking?1:0,readyFrames.length-1);
   ready.disabled=readyFrames.length<2;
   ready.value=seeking?ready.max:i;
-  syncThumb(ready);
   ready.setAttribute("aria-valuetext","Готовый кадр "+reached);
 }
 function status(text,canStop=false){
@@ -2092,7 +2087,7 @@ function bind(){
     status("");
     launch(at);
   }
-  ready.oninput=()=>{syncThumb(ready);interrupt(readyFrames[+ready.value])};
+  ready.oninput=()=>interrupt(readyFrames[+ready.value]);
   $("abortSeek").onclick=()=>interrupt(reached);
   $("zero").onclick=()=>interrupt(0);
   $("motionShow").onclick=e=>{
