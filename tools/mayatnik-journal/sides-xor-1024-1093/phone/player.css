@@ -52,12 +52,17 @@ a:hover{filter:brightness(.88)}
 .family{display:grid;grid-template-columns:1fr 2.14fr 1fr;grid-template-rows:1fr 1fr;gap:clamp(3px,.4vw,8px);align-items:center}
 .phaseTile{grid-area:1/2/3/3;position:relative;min-width:0;container-type:inline-size}
 .phaseGo{
-  position:absolute;top:50%;left:0;transform:translateY(-50%);z-index:1;
-  width:100%;aspect-ratio:1;padding:0;border:0;display:grid;place-content:center;
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1;
+  width:calc(2 * var(--go-half,25cqw));aspect-ratio:1;padding:0;border:0;
+  display:grid;place-items:center;container-type:inline-size;
   clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
   background:#07131fda;color:white;--rim:var(--ice);
-  white-space:pre-line;text-align:center;font:600 min(14cqw,19px)/1.12 var(--player-font);
-  cursor:pointer;user-select:none;opacity:0;pointer-events:none
+  cursor:pointer;user-select:none;opacity:var(--go-opacity,0);pointer-events:var(--go-hit,none)
+}
+.phaseGo>span{white-space:pre;text-align:center;font:600 13.5cqw/1.1 var(--player-font)}
+@container (max-width:72px){
+  .phaseGo>span{font-size:0}
+  .phaseGo>span::before{content:"↗";font:600 43cqw/1 Arial,sans-serif}
 }
 .phaseGo::before,.phaseGo:active::after{
   content:"";position:absolute;inset:14.65%;box-sizing:border-box;
@@ -65,12 +70,12 @@ a:hover{filter:brightness(.88)}
 }
 .phaseGo:active::after{inset:19%}
 .phaseGo:is(:hover,:focus-visible){--rim:#bbb;background:#181818da}
-.phaseTile:has(:focus-visible) .phaseGo:enabled{opacity:1;pointer-events:auto}
+.phaseTile:has(:focus-visible):has(.phaseGo:enabled){--go-opacity:1;--go-hit:auto;--go-info:inline-flex}
 @media(hover:hover){
-  .phaseTile:hover .phaseGo:enabled{opacity:1;pointer-events:auto}
+  .phaseTile:hover:has(.phaseGo:enabled){--go-opacity:1;--go-hit:auto;--go-info:inline-flex}
 }
 @media(any-pointer:coarse),(hover:none){
-  .phaseTile [aria-pressed=true]+.phaseGo:enabled{opacity:1;pointer-events:auto}
+  .phaseTile:has([aria-pressed=true]+.phaseGo:enabled){--go-opacity:1;--go-hit:auto;--go-info:inline-flex}
 }
 .branch{min-width:0}
 .branch>[data-sub]:not(:first-child){display:none}
@@ -195,6 +200,14 @@ a:hover{filter:brightness(.88)}
 .phase-focus :is([data-pic][aria-pressed=false],[data-sub])>canvas:first-child{filter:brightness(.36)}
 .phase-focus :is([data-pic][aria-pressed=false],[data-sub])>.phaseTag{display:inline-flex}
 .phase-focus [data-pic][aria-pressed=false] span{color:#afbbc2}
+/* The caption belongs to the selectable preview, outside the smaller entry button. */
+#pictures .phaseTile:is(:hover,:has(:focus-visible),:has([aria-pressed=true]))>[data-pic]>.phaseTag{
+  display:var(--go-info,none);top:calc(50% - var(--go-half,25cqw) - 3px);right:auto;left:50%;
+  transform:translate(-50%,-100%);font:clamp(8px,10cqw,13px)/1.2 var(--player-font);
+  background:#07131ff2;padding:2px 4px;gap:4px
+}
+.phaseTile:is(:hover,:has(:focus-visible),:has([aria-pressed=true])) .phaseRoman::before{content:"Фаза "}
+#pictures .phaseTile:is(:hover,:has(:focus-visible),:has([aria-pressed=true])) .phaseTag span{color:#fff}
 [data-pic]:hover,[data-pic]:focus-visible{outline:2px solid #bbb}
 #progress{z-index:2;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#081821ee;padding:10px 16px;color:var(--ice);max-width:90%;width:max-content;text-align:center;font:13px/1.5 var(--player-font);pointer-events:none}
 #zero{position:relative;padding:0;width:32px;height:32px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);color:var(--ice)}

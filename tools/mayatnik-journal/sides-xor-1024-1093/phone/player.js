@@ -125,7 +125,9 @@ const phaseLinks=pics.slice(1).map((pic,i)=>{
   const tile=document.createElement("div"),go=document.createElement("button");
   tile.className="phaseTile";
   go.className="phaseGo";
-  go.textContent="Перейти\nв фазу";
+  const caption=document.createElement("span");
+  caption.textContent="Перейти\nв фазу";
+  go.append(caption);
   go.setAttribute("aria-label","Перейти в фазу "+phaseRomans[n]);
   go.onclick=()=>level(n);
   go.disabled=true;
@@ -1077,6 +1079,10 @@ function drawSide(button,path){
   ctx.putImageData(new ImageData(data,w,h),0,0);
   drawZero(ctx,left,top,1,path);
   const diamond=setDiamond(button,radius,w,h,W,H,left,top);
+  if(path.length===1){
+    const rim=diamond?parseFloat(button.style.getPropertyValue("--radius")):radius;
+    button.parentElement.style.setProperty("--go-half",Math.min(52,radius*.5,rim*.55)+"px");
+  }
   drawPhaseSigns(mask.nextElementSibling,w,h,diamond,W);
   sideWindows.set(button,{left,top,w,h,W,H});
   button.classList.toggle("pannable",W>w||H>h);
