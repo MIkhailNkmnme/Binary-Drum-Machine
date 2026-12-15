@@ -347,6 +347,11 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
   clip-path:polygon(0 0,100% 0,50% 100%)
 }
 #transport #more{left:50%}
+/* Extend the numbered triangle upward, keeping its lower tip in place. */
+#transport .scaleAdjust[data-level]{
+  top:-25%;height:50%;padding:0;align-items:center;
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)
+}
 #transport .scaleAdjust::before{
   content:"";width:15px;height:15px;
   clip-path:polygon(0 41%,41% 41%,41% 0,59% 0,59% 41%,100% 41%,100% 59%,59% 59%,59% 100%,41% 100%,41% 59%,0 59%);
