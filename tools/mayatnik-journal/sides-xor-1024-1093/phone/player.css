@@ -636,6 +636,34 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 #filmZoom button[data-level]{display:flex;align-items:center;justify-content:center;font:bold 15px/1 var(--player-font)}
 #filmZoom button:disabled{cursor:default}
 #filmZoom button:disabled:not([data-level]){opacity:.35}
+/* Each level repeats the two spiral rows within its parent. */
+#studio:not(.filmActive) #filmSpirals{display:none}
+#filmConsole #filmSpirals{
+  position:absolute;z-index:5;bottom:calc(100% + 6px);left:6px;
+  width:106px;height:28px;aspect-ratio:auto;font-size:12px;
+  clip-path:polygon(11px 0,calc(100% - 11px) 0,100% 50%,calc(100% - 11px) 100%,11px 100%,0 50%)
+}
+#filmConsole #filmSpirals[aria-pressed=true]{background:var(--ice);color:#101b23;--key-hover:#a6e2e4}
+#filmConsole #filmSpirals:focus-visible{box-shadow:inset 0 0 0 2px white}
+#filmConsole #spiralOrder{grid-area:1/5;display:grid;gap:6px;justify-items:center;color:var(--ice);font:14px/1.2 var(--player-font);white-space:pre}
+#spiralPath{height:14px;font-size:10px;color:#76eed5}
+#filmConsole:has(#filmSpirals[aria-pressed=true]) #filmPitch{display:none}
+@media(max-width:600px){
+  #filmConsole:has(#filmSpirals[aria-pressed=true]){grid-template-columns:var(--keys) var(--keys) minmax(0,1fr) var(--keys) 64px 90px}
+  #filmConsole #spiralOrder{font-size:12px}
+  #spiralPath{font-size:8px}
+}
+#pictures.spirals #stage>[data-pic="0"]{background:transparent;outline:none}
+#pictures.spirals #stage>[data-pic="0"]>canvas{visibility:hidden}
+#pictures.spirals .filmPhase{width:calc(100% * var(--phase-size));height:calc(100% * var(--phase-size));border:0;background:transparent}
+#pictures.spirals .spiralDiamond{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+#pictures.spirals .spiralDiamond>.phaseTag{right:10%}
+#pictures.spirals #stage .filmPhase{cursor:grab}
+#pictures.spirals #stage :is(.edge,#transport){z-index:2}
+#pictures.spirals .stepAdjust{display:none}
+#pictures.spirals .filmPhase:hover>.phaseTag{opacity:1}
+#pictures.spirals #stage .filmPhases::after{content:"";position:absolute;inset:auto 0 0;height:2px;background:var(--ice);pointer-events:none}
+#pictures.spirals .pastFrame:focus-visible{outline:1px solid var(--ice)}
 /* Both rails stay fixed while the thumbnails and their numbers scroll together. */
 #timeline,#readyTrack,#filmTrack{grid-area:1/3}
 #timeline,#readyTrack{
