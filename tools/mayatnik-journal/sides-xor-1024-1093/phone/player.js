@@ -382,7 +382,58 @@ function level(n){
   sideFocus=null;drag=null;setMode("1");
   selectPic(0);paint();
 }
+// Comparison is a display layer. Neither the calculation nor the export target is replaced.
+const compareModes={overlay:$("overlayPhase"),xor:$("xorPhase")};
+let compareMode="",compareDepth=1,comparePath=[],compareKey="";
+function setComparison(next,depth=compareDepth){
+  if(!field||busy||film)return;
+  if(!compareMode&&target.value)comparePath[0]=target.value;
+  compareMode=next;
+  compareDepth=depth;
+  syncComparison();
+  showView();
+}
+for(const [name,button] of Object.entries(compareModes)){
+  button.onclick=()=>setComparison(compareMode===name?"":name);
+}
+function syncComparison(){
+  const limit=Math.floor(Math.log2(Math.min(field.width,field.height)));
+  if(!limit)compareMode="";
+  compareDepth=Math.min(compareDepth,Math.max(1,limit));
+  while(comparePath.length<compareDepth)comparePath.push(1);
+  const key=[limit,compareMode,compareDepth,comparePath.join(""),!!film,inverted].join(":");
+  if(key===compareKey)return;
+  compareKey=key;
+  const factors=$("phaseFactors"),path=$("comparePath"),hint=$("compareHint");
+  $("phaseCompare").hidden=!limit;
+  pictures.classList.toggle("comparing",!!compareMode&&!film);
+  for(const [name,button] of Object.entries(compareModes))button.setAttribute("aria-pressed",String(compareMode===name));
+  if(factors.childElementCount!==limit){
+    factors.replaceChildren();
+    for(let d=1;d<=limit;d++){
+      const b=document.createElement("button");
+      b.textContent="×"+2**d;
+      b.title="Фаза уровня "+d+" на поле, блок "+2**d+"×"+2**d;
+      b.onclick=()=>setComparison(d===compareDepth&&compareMode?"":compareMode||"overlay",d);
+      factors.append(b);
+    }
+  }
+  [...factors.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(!!compareMode&&i+1===compareDepth)));
+  path.hidden=hint.hidden=!compareMode;
+  if(!compareMode)return;
+  while(path.childElementCount>compareDepth)path.lastElementChild.remove();
+  while(path.childElementCount<compareDepth){
+    const level=path.childElementCount,select=document.createElement("select");
+    select.setAttribute("aria-label","Фаза наложения, уровень "+(level+1));
+    for(let n=1;n<=4;n++)select.add(new Option(phaseRomans[n],String(n)));
+    select.onchange=()=>{comparePath[level]=Number(select.value);setComparison(compareMode)};
+    path.append(select);
+  }
+  [...path.children].forEach((s,i)=>s.value=String(comparePath[i]));
+  hint.textContent=compareMode==="overlay"?"Поле 50% · Фаза 50%":inverted?"0 светлый · 1 тёмный":"0 тёмный · 1 светлый";
+}
 function phaseInfo(){
+  syncComparison();
   const depth=chain.length;
   $("path").textContent=depth?"Фаза "+chain.map(n=>phaseRomans[n]).join(" → ")+" · 1/"+2**depth:"Поле";
   $("up").disabled=$("root").disabled=!depth;
@@ -475,6 +526,11 @@ function updateTracks(){
 }
 function selectPic(i){
   target.value=i;
+  if(i&&compareMode&&field&&!film){
+    comparePath[0]=i;
+    syncComparison();
+    showView();
+  }
   pictures.classList.toggle("phase-focus",i!==0||chain.length>0);
   $("chosen").textContent=chain.length?"Фаза "+[...chain,...(i?[i]:[])].map(n=>phaseRomans[n]).join(" → "):targetName(i);
   pics.forEach((p,n)=>p.setAttribute("aria-pressed",String(i===n)));
@@ -827,8 +883,53 @@ function deviceSize(canvas){
   if(canvas.height!==h)canvas.height=h;
   return Math.min(r.width,r.height)/2;
 }
-// Read only visible cells of the active phase from the original XOR bit plane.
-function drawCellDigits(rgba,w,h,left,top,raw=rawField){
+// Find the phase cell in the same power-of-two block, including the last partial block.
+// Map through the opened phase to read the original bits before any palette is applied.
+function compareVisible(rgba,w,h,left,top,step,src,raw){
+  const {dx,dy,step:size}=phaseGrid(src,comparePath.slice(0,compareDepth));
+  const base=phaseGrid(raw,chain),pitch=raw.width;
+  const index=(x,y)=>(base.dy+y*base.step)*pitch+base.dx+x*base.step;
+  const residue=(v,offset)=>Math.floor(v/size)*size+offset;
+  function xorAt(x,y){
+    const sx=residue(x,dx),sy=residue(y,dy);
+    const a=raw.bits[index(x,y)];
+    const b=sx<src.width&&sy<src.height?raw.bits[index(sx,sy)]:-1;
+    return a<0?b:b<0?a:a^b;
+  }
+  const xor=compareMode==="xor",out=new Uint32Array(rgba.buffer);
+  const scale=1/step,flip=inverted?0xffffff:0;
+  const firstX=Math.max(0,Math.floor(-left*step)),lastX=Math.min(src.width,Math.ceil((w-left)*step));
+  const firstY=Math.max(0,Math.floor(-top*step)),lastY=Math.min(src.height,Math.ceil((h-top)*step));
+  for(let y=firstY;y<lastY;y++){
+    const sy=residue(y,dy),py=top+y*scale;
+    for(let x=firstX;x<lastX;x++){
+      let color;
+      if(xor){
+        const bit=xorAt(x,y);
+        if(bit<0)continue;
+        color=(bit?0xfff4f4f4:0xff141414)^flip;
+      }else{
+        const sx=residue(x,dx);
+        if(sx>=src.width||sy>=src.height)continue;
+        const sample=src.pixels[sy*src.width+sx];
+        if(!(sample>>>24))continue;
+        color=(palette.get(sample)??sample)^flip;
+      }
+      const px=left+x*scale;
+      for(let j=Math.max(0,py);j<Math.min(h,py+scale);j++){
+        const end=j*w+Math.min(w,px+scale);
+        for(let p=j*w+Math.max(0,px);p<end;p++){
+          // Average channels separately, without carry across byte boundaries.
+          const original=out[p];
+          out[p]=xor?color:(original&color)+(((original^color)>>>1)&0x7f7f7f7f);
+        }
+      }
+    }
+  }
+  return xor?xorAt:null;
+}
+// At maximum zoom the digits follow the displayed XOR result.
+function drawCellDigits(rgba,w,h,left,top,raw=rawField,xorAt=null){
   const {bits,width:pitch}=raw;
   if(!bits)return;
   const {dx,dy,step,width,height}=phaseGrid(raw,chain);
@@ -839,7 +940,7 @@ function drawCellDigits(rgba,w,h,left,top,raw=rawField){
   for(let y=y0;y<y1;y++){
     const row=(dy+y*step)*pitch+dx,gy=top+y*8+2;
     for(let x=x0;x<x1;x++){
-      const bit=bits[row+x*step];
+      const bit=xorAt?xorAt(x,y):bits[row+x*step];
       if(bit<0)continue;
       const gx=left+x*8+3,glyph=digitRows[bit];
       const c=pixels[Math.max(0,gy-2)*w+Math.max(0,gx-3)];
@@ -885,7 +986,9 @@ function drawGrid(canvas,src,step,path,pan=false,at=current,raw=rawField){
   const left=Math.round(w/2-width*(pan?cx:.5)),top=Math.round(h/2-height*(pan?cy:.5));
   const ctx=canvas.getContext("2d",{alpha:false});
   const rgba=pixelsFor(0,w,background(w,false,h),false,src,w*step,{left,top,averageExact:step>1});
-  if(step===1/8)drawCellDigits(rgba,w,h,left,top,raw);
+  const xorAt=canvas===screen&&!film&&compareMode&&raw.bits
+    ?compareVisible(rgba,w,h,left,top,step,src,raw):null;
+  if(step===1/8)drawCellDigits(rgba,w,h,left,top,raw,xorAt);
   ctx.putImageData(new ImageData(rgba,w,h),0,0);
   drawZero(ctx,left,top,step,path,at);
   return {left,top,width,height};

@@ -141,6 +141,15 @@ a:hover{filter:brightness(.88)}
 #pictures #stage.sign-hover :is([data-pic="0"],.edge){cursor:pointer}
 #stage.sign-hover .phaseSigns{filter:brightness(.88)}
 #pictures canvas{image-rendering:pixelated}
+#phaseCompare{display:grid;gap:4px;min-width:0}
+#phaseCompare button{height:25px;min-width:0;padding:0 5px}
+#phaseCompare button[aria-pressed=true]{background:var(--ice);color:#07131f}
+#phaseCompare button:focus-visible{box-shadow:inset 0 0 0 2px white}
+#phaseFactors,#comparePath{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:3px}
+#phaseFactors button{font-size:11px}
+#comparePath select{min-width:0;color:var(--ice);background:#152631;border:1px solid var(--line);font:12px var(--player-font);height:25px;text-align:center}
+#compareHint{text-align:center;font-size:11px}
+#pictures.comparing #stage>[data-pic]>canvas:first-child{filter:none}
 #sampling{display:grid;gap:4px;text-align:center;color:var(--ice);font:12px/1.4 var(--player-font)}
 #samplePath{display:flex;justify-content:center;flex-wrap:wrap;gap:3px}
 #samplePath select{background:#152631;color:inherit;border:1px solid var(--line);height:28px;font:inherit}
