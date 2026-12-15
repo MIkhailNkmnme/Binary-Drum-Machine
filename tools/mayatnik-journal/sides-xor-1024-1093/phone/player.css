@@ -366,7 +366,13 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
   #abortSeek span{display:block}
 }
 #transport output{white-space:nowrap}
-#stage .edge{position:absolute;top:0;bottom:0;width:16%;padding:0;border:0;background:transparent;cursor:pointer;touch-action:manipulation}
+#stage .edge{
+  position:absolute;top:0;bottom:0;width:16%;padding:0;border:0;border-radius:5px 0 0 5px;
+  background:transparent;cursor:pointer;touch-action:manipulation;
+  /* Cut through hover, focus and the click flash without shrinking the hit area. */
+  mask:linear-gradient(#000 0 0),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20'%3E%3Cpath d='M8 0h4L4 10l8 10H8L0 10Z'/%3E%3C/svg%3E") center / min(45%,24px) auto no-repeat;
+  mask-composite:exclude
+}
 /* Keep hover on its own layer so the click flash fades back to it. */
 @media (any-hover:hover){
   #stage:not(.sign-hover) .edge:enabled:hover::before{
@@ -376,8 +382,8 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 }
 #stage:not(.sign-hover) .edge:enabled:active{background:var(--edge-press)}
 #stage .edge:focus-visible{outline:none;background:var(--edge-shade)}
-#leftStep{--inward:to right;left:0;border-radius:5px 0 0 5px}
-#rightStep{--inward:to left;right:0;border-radius:0 5px 5px 0}
+#leftStep{left:0}
+#rightStep{right:0;transform:scaleX(-1)}
 .exact{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px}
 .exact input{width:56%;min-width:0;text-align:right;font:13px var(--player-font);padding:3px;border:1px solid #405766;background:#111d28;color:#fff;border-radius:3px}
 #orbit{text-align:center;white-space:pre-line;font:12px/1.6 var(--player-font)}
