@@ -93,7 +93,6 @@ a:hover{filter:brightness(.88)}
 .family [data-sub]:is(:hover,:focus-visible){outline:1px solid #bbb}
 .family [data-sub]:is(:hover,:focus-visible) canvas{filter:none}
 .family [data-sub]>.phaseTag{position:absolute;top:50%;right:2px;transform:translateY(-50%);padding:1px 2px;background:#181818d9;color:#ddd;white-space:nowrap;font:clamp(4px,16cqw,10px)/1.1 var(--player-font);z-index:3;gap:2px}
-.phase-focus [data-sub] canvas:first-child{filter:brightness(.36)}
 :is([data-pic],[data-sub]){position:relative;display:block;width:100%;aspect-ratio:9/20;padding:0;border:0;background:#152631;outline-offset:3px;border-radius:5px}
 [data-pic]{cursor:pointer}
 /* Clip the picture and viewport, leaving the number and lettering above them. */
@@ -179,7 +178,9 @@ a:hover{filter:brightness(.88)}
 .phaseBits i{display:block;aspect-ratio:1;background:#333;border:1px solid #777}
 .phaseBits i[data-picked]{background:#eee;border-color:#eee}
 [data-pic][aria-pressed=true]{outline:1px solid var(--ice)}
-.phase-focus [data-pic][aria-pressed=false] canvas:first-child{filter:brightness(.36)}
+.family .phaseTag{display:none}
+.phase-focus :is([data-pic][aria-pressed=false],[data-sub])>canvas:first-child{filter:brightness(.36)}
+.phase-focus :is([data-pic][aria-pressed=false],[data-sub])>.phaseTag{display:inline-flex}
 .phase-focus [data-pic][aria-pressed=false] span{color:#afbbc2}
 [data-pic]:hover,[data-pic]:focus-visible{outline:2px solid #bbb}
 #progress{z-index:2;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#081821ee;padding:10px 16px;color:var(--ice);max-width:90%;width:max-content;text-align:center;font:13px/1.5 var(--player-font);pointer-events:none}
