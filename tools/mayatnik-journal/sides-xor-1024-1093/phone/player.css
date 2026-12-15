@@ -276,12 +276,10 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
    The mirror shares the outline, chevrons and hit testing of the left side. */
 #transport .stepZone{
   --room:max(0px,calc(100% - var(--play-radius,68px)));
-  --bend:max(16%,calc(var(--room) - 10cqw));
-  --tip:min(11%,24px);
+  --shoulder:min(72%,var(--room));
   position:absolute;top:0;left:0;width:50%;height:100%;padding:0;outline:none;
-  clip-path:polygon(0 50%,var(--tip) 30%,var(--bend) 30%,var(--room) 0,
-    100% 0,var(--room) 50%,100% 100%,var(--room) 100%,
-    var(--bend) 70%,var(--tip) 70%)
+  clip-path:polygon(0 50%,var(--shoulder) 25%,100% 0,
+    var(--room) 50%,100% 100%,var(--shoulder) 75%)
 }
 #transport #next{left:50%;transform:scaleX(-1)}
 #transport .stepCue{
