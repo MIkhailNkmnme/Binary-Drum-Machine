@@ -1406,6 +1406,7 @@ function toggleFilm(){
   }
   sideFocus=drag=null;
   pictures.classList.remove("moving");
+  $("stage").classList.remove("panPending");
   pictures.style.removeProperty("--pan-preview-x");
   pictures.style.removeProperty("--pan-preview-y");
   pictures.classList.toggle("filmMode",!!film);
@@ -1488,6 +1489,7 @@ function bindFilm(){
       if(!film?.pitch||busy||!e.isPrimary||e.button!==0||e.target.closest("#transport"))return;
       const r=$("stage").getBoundingClientRect();
       swipe={id:e.pointerId,row,x:e.clientX,y:e.clientY,shift:film.shift,vertical:film.vertical,
+        priority:Number(e.target.closest("[data-frame]")?.dataset.frame??current),
         cx,cy,sx:screen.width/r.width/film.gridWidth,sy:screen.height/r.height/film.gridHeight,
         scroll:filmTrack.scrollLeft,owner:film};
     },true);
@@ -1500,7 +1502,12 @@ function bindFilm(){
         suppressClick=true;
         row.setPointerCapture(e.pointerId);
         pictures.classList.add("moving");
-        if(row===pictures){stop();++version;reel.job=null;frame.value=current;updateTracks()}
+        if(row===pictures){
+          stop();++version;reel.job=null;frame.value=current;updateTracks();
+          film.panPriority=swipe.priority;
+          $("stage").classList.toggle("panPending",current!==swipe.priority);
+          for(const card of filmFrames.children)card.classList.toggle("panPending",+card.dataset.frame!==swipe.priority);
+        }
         else if(playing||current!==+frame.value){stop();launch(current)}
       }
       if(row===pictures){
@@ -1526,6 +1533,10 @@ function bindFilm(){
           cx=gesture.cx-(gesture.dx||0)*gesture.sx;
           cy=gesture.cy-(gesture.dy||0)*gesture.sy;
           film.preview={images:new Map(reel.images),phases:new Map(reel.phases),dx:gesture.dx||0,dy:gesture.dy||0};
+        }else{
+          delete film.panPriority;
+          $("stage").classList.remove("panPending");
+          for(const card of filmFrames.children)card.classList.remove("panPending");
         }
         pictures.style.removeProperty("--pan-preview-x");
         pictures.style.removeProperty("--pan-preview-y");
@@ -1696,10 +1707,15 @@ function showFilm(sample,zoom){
   const selected=filmTile(current);
   if(selected.hasAttribute("aria-busy"))paintFilmTile(selected,rawField,current);
   if(film){
+    const deferMain=film.panPriority!==undefined&&film.panPriority!==current&&!images.has(film.panPriority);
     images.set(current,filmImage(screen,pics[0].classList.contains("phaseDiamond")));
-    if(!reel.phases.has(current))reel.phases.set(current,filmPhaseWindows(rawField,current,sample));
-    $("stage").querySelector(".filmPhases")?.remove();
-    $("stage").append(reel.phases.get(current));
+    if(deferMain)missing.push({n:current,tile:selected,main:true,full:true});
+    else{
+      if(!reel.phases.has(current))reel.phases.set(current,filmPhaseWindows(rawField,current,sample));
+      $("stage").querySelector(".filmPhases")?.remove();
+      $("stage").append(reel.phases.get(current));
+    }
+    $("stage").classList.toggle("panPending",deferMain);
   }
   for(let i=-radius;i<=radius;i++){
     const n=current+i*step;
@@ -1719,9 +1735,12 @@ function showFilm(sample,zoom){
       if(images.has(n))mountFilmCard(card,images.get(n),reel.phases.get(n));
       else if(film.preview?.images.has(n)){
         mountFilmCard(card,film.preview.images.get(n),film.preview.phases.get(n));
-        card.style.setProperty("--pan-base-x",film.preview.dx+"px");
-        card.style.setProperty("--pan-base-y",film.preview.dy+"px");
+        if(n===film.panPriority){
+          card.style.setProperty("--pan-base-x",film.preview.dx+"px");
+          card.style.setProperty("--pan-base-y",film.preview.dy+"px");
+        }
       }
+      card.classList.toggle("panPending",film.panPriority!==undefined&&!images.has(n));
     }
     const needsCard=card&&(!images.has(n)||full&&(images.get(n).dataset.full!=="1"||!reel.phases.has(n)));
     if(needsCard||tile.hasAttribute("aria-busy"))missing.push({n,card,tile,full});
@@ -1745,13 +1764,13 @@ function showFilm(sample,zoom){
     // Fill visible neighbors first. Ascending passes avoid repeated rewinds
     // before the start of the periodic part of the sequence.
     const reversible=missing[0].n>=orbit().start;
-    missing.sort((a,b)=>Number(b.full)-Number(a.full)||
+    missing.sort((a,b)=>Number(b.n===film?.panPriority)-Number(a.n===film?.panPriority)||Number(b.full)-Number(a.full)||
       (reversible?Math.abs(a.n-current)-Math.abs(b.n-current):0)||
       (playing?Number(a.n<current)-Number(b.n<current):0)||a.n-b.n);
     setTimeout(()=>fillFilm(job,missing,sample,zoom).catch(e=>{
       if(reel.job===job&&valid(job.id))status(e.message);
-    }),playing?0:50);
-  }
+    }),playing||film?.panPriority!==undefined?0:50);
+  }else if(film)delete film.panPriority;
 }
 async function fillFilm(job,missing,sample,zoom){
   const active=()=>reel.job===job&&valid(job.id)&&!busy;
@@ -1769,6 +1788,13 @@ async function fillFilm(job,missing,sample,zoom){
     if(!active())return;
     const raw=engine.render();
     if(item.tile.hasAttribute("aria-busy"))paintFilmTile(item.tile,raw,n);
+    if(item.main){
+      const phases=filmPhaseWindows(raw,n,sample);
+      reel.phases.set(n,phases);
+      $("stage").querySelector(".filmPhases")?.remove();
+      $("stage").append(phases);
+      $("stage").classList.remove("panPending");
+    }
     if(item.card){
       const grid=drawGrid(canvas,phaseField(raw,previewPath),sample,previewPath,null,true,n,raw);
       const diamond=setDiamond(null,0,w,h,grid.width,grid.height,grid.left,grid.top,zoom||1,n);
@@ -1776,11 +1802,13 @@ async function fillFilm(job,missing,sample,zoom){
       reel.images.set(n,image);
       if(full)reel.phases.set(n,filmPhaseWindows(raw,n,sample));
       mountFilmCard(item.card,image,reel.phases.get(n));
+      item.card.classList.remove("panPending");
     }
     await wait();
   }
   while(active()&&engine.advance(current,current)!==current)await wait();
   if(active()){
+    if(film)delete film.panPriority;
     rawField=engine.render();
     if(!chain.length)field=rawField;
     syncReady(true);
@@ -2048,7 +2076,7 @@ const observer=window.IntersectionObserver&&new IntersectionObserver(entries=>{
     card.visible=entry.isIntersecting;
     if(card.visible)drawCard(card);
   }
-},{root:preset,rootMargin:"90px"});
+},{rootMargin:"90px"});
 const cards=recipes.map((recipe,i)=>{
   const button=document.createElement("button"), c=document.createElement("canvas");
   c.width=tw;c.height=th;
@@ -2097,7 +2125,7 @@ function showPalette(b){
 const wide=matchMedia("(min-width:1111px) and (min-height:501px)");
 const paletteToggle=$("paletteToggle");
 function revealPalette(button){
-  if(!preset.hidden&&button.parentElement===preset)
+  if(!preset.hidden&&button.parentElement===preset&&preset.scrollHeight>preset.clientHeight)
     preset.scrollTop=button.offsetTop+(button.offsetHeight-preset.clientHeight)/2;
 }
 function showPalettes(open){
@@ -2107,18 +2135,23 @@ function showPalettes(open){
   paletteToggle.textContent=open?"Свернуть ↑":"Все палитры ↓";
   if(open)revealPalette(cards[presetIndex].button);
 }
-paletteToggle.onclick=()=>showPalettes(preset.hidden);
+paletteToggle.onclick=e=>{
+  const hoverClick=e.detail&&matchMedia("(hover:hover)").matches&&paletteToggle.matches(":hover");
+  showPalettes(hoverClick||preset.hidden);
+};
+paletteToggle.addEventListener("pointerenter",e=>{if(e.pointerType==="mouse"&&!busy)showPalettes(true)});
+bar.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse")showPalettes(false)});
 bar.onpointerover=e=>{
   if(e.pointerType==="mouse")showPalette(e.target.closest("[data-index]"));
 };
 bar.onpointerout=hidePalette;
 bar.addEventListener("focusin",e=>{if(e.target.matches("[data-index]:focus-visible"))showPalette(e.target)});
-bar.addEventListener("focusout",hidePalette);
+bar.addEventListener("focusout",e=>{hidePalette();if(!bar.contains(e.relatedTarget))showPalettes(false)});
 preset.onscroll=hidePalette;
 bar.closest(".dock").addEventListener("scroll",hidePalette);
 window.addEventListener("resize",hidePalette);
 window.addEventListener("scroll",hidePalette);
-window.addEventListener("blur",hidePalette);
+window.addEventListener("blur",()=>showPalettes(false));
 for(const [n,item] of Object.entries(XorPeriod)){
   const tr=$("periods").insertRow();
   for(const v of [+n,item.start,item.last,item.returned,item.period])tr.insertCell().textContent=fmt(v);
