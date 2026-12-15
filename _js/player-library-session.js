@@ -3,7 +3,7 @@
   const primary='https://media.1001100.online/mayatnik-api/checkpoints';
   const backup='https://zerkalius-mayatnik-journal.zerkalius-1001100.workers.dev/mayatnik-api/checkpoints';
   function bind(button,message,changed){
-    let user=null,generation=0,revision=0,timer;
+    let user=null,generation=0,revision=0,timer,opening;
     const link=document.getElementById('librarySpare');
     function update(next){
       button.textContent=next?'Выйти из библиотеки':'Войти через Bitcoin';
@@ -23,7 +23,12 @@
         if(auth)throw Object.assign(Error('Не удалось подключиться к media.1001100.online. Проверьте соединение.',{cause}),{network:true});
       }
       if(!auth&&(!response||response.status>=500))response=await fetch(backup+path,init);
-      const data=await response.json();
+      let data;
+      try{data=await response.json()}
+      catch(cause){
+        if(init.signal?.aborted)throw cause;
+        throw Error('Сервер библиотеки вернул неожиданный ответ (HTTP '+response.status+').',{cause});
+      }
       if(!response.ok){
         if(response.status===401&&auth&&revision===version)update(null);
         throw Object.assign(Error(data.error||'Библиотека временно недоступна.'),{status:response.status});
@@ -31,10 +36,21 @@
       return data;
     }
     const post=(path,body)=>request(path,{method:'POST',body},true);
+    // Only bound the initial challenge and the session lookup. A signature,
+    // confirmation or upload must never be submitted again automatically.
+    async function connect(path,controller=new AbortController()){
+      const timeout=setTimeout(()=>controller.abort(),8000);
+      try{
+        return await request(path,{method:'POST',signal:controller.signal},true);
+      }catch(error){
+        if(!controller.signal.aborted)throw error;
+        throw Object.assign(Error('Сервер media.1001100.online не ответил за 8 секунд.'),{network:true});
+      }finally{clearTimeout(timeout)}
+    }
     async function refresh(){
       const version=++revision;
       try{
-        const result=await post('/session');
+        const result=await connect('/session');
         if(version===revision)update(result.account?result:null);
       }catch{/* Keep the current view during a network outage. */}
     }
@@ -80,6 +96,7 @@
       open.hidden=false;
     }
     function stop(){
+      opening?.abort();opening=null;
       generation++;clearTimeout(timer);open.hidden=form.hidden=true;open.removeAttribute('href');
       address.value=challenge.value=signature.value='';
       form.onsubmit=address.oninput=null;
@@ -184,16 +201,17 @@
       async function begin(canRetry){
         if(!active())return;
         try{
-          const data=await post('/bitcoin/'+path);
+          opening=new AbortController();
+          const data=await connect('/bitcoin/'+path,opening);
           if(active())present(data);
         }catch(error){
           if(!active())return;
           if(canRetry&&error.network&&navigator.onLine){
-            status.textContent='Связь прервалась. Повторяю запрос…';
+            status.textContent='Нет ответа от media.1001100.online. Вторая попытка из двух…';
             timer=setTimeout(()=>begin(false),1200);
             return;
           }
-          failed(error);
+          failed(error.network?Error(error.message+' Проверьте подключение или попробуйте другую сеть. Кошелёк пока не нужен.'):error);
         }
       }
       await begin(true);

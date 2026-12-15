@@ -123,7 +123,7 @@ a:hover{filter:brightness(.88)}
 #pictures.board .outside{display:none!important}
 #pictures.board:not(.verticalPan),#pictures.board:not(.verticalPan) :is(.phaseDiamond,.edge){touch-action:pan-y pinch-zoom}
 #pictures.board .phaseDiamond>.phaseSigns[hidden]{display:none}
-#pictures.board .family .phaseSigns{width:48%;height:48%;margin:auto}
+#pictures.board .family .phaseSigns{width:var(--sign-side);height:var(--sign-side);margin:auto;image-rendering:auto}
 #pictures.board #stage{
   position:absolute;inset:0;margin:auto;width:min(100%,max(280px,var(--center)));
   pointer-events:none

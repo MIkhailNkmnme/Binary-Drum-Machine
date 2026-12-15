@@ -1020,8 +1020,8 @@ function drawGrid(canvas,src,step,path,pan=false,at=current,raw=rawField){
 function showScreenSigns(viewWidth,gridWidth,step=1){
   return settings.font!==4&&step<=1&&Math.min(viewWidth,gridWidth)>=160*devicePixelRatio;
 }
-function drawPhaseSigns(layer,w,h,diamond,gridWidth,sample){
-  layer.hidden=!showScreenSigns(w,gridWidth,sample);
+function drawPhaseSigns(layer,w,h,diamond,gridWidth,sample,viewWidth=w){
+  layer.hidden=!showScreenSigns(viewWidth,gridWidth,sample);
   if(layer.hidden)return;
   const {font,weight,color}=settings;
   const key=[w,h,diamond,signPosition,font,weight,color,recipe.bright,inverted].join(":");
@@ -1150,8 +1150,11 @@ function drawBoardSides(){
     ctx.putImageData(new ImageData(data,w,h),0,0);
     drawZero(ctx,left,top,1,path);
     shadeCorners(ctx,left,top,W,H,current===0?2:0);
-    const side=Math.min(2*r,1536);
-    drawPhaseSigns(signs,side,side,true,W,1);
+    // Draw at the actual pixel size of the inscribed square. Shrinking the
+    // checker strokes with pixelated interpolation loses parts of the letters.
+    const side=r-3;
+    signs.style.setProperty("--sign-side",side/devicePixelRatio+"px");
+    drawPhaseSigns(signs,side,side,true,W,1,2*r);
   }
 }
 // At 45 degrees each row loses one cell of room on each side per row
