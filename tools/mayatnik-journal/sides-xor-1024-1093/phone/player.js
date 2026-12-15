@@ -1412,7 +1412,8 @@ async function save(gif){
   }
 }
 // Only the center uses the live engine buffers. Neighbors are display copies.
-const filmFrames=$("filmFrames"),filmToggle=$("filmToggle"),pitchButton=$("filmPitch");
+const filmFrames=$("filmFrames"),filmToggle=$("filmToggle");
+const pitchButtons=[...document.querySelectorAll("#filmPitch button")];
 const filmTrack=$("filmTrack"),pitchFractions=[1,.5,.25];
 const filmCount=$("filmCount"),filmCountKey="xor.phone.filmNeighbors";
 let filmNeighborCount=0;
@@ -1433,8 +1434,7 @@ function filmCountOptions(maximum){
 const reel={tiles:new Map(),images:new Map(),phases:new Map(),scratch:document.createElement("canvas"),signs:document.createElement("canvas")};
 function filmPitch(){
   pictures.style.setProperty("--pitch",pitchFractions[filmDensity]);
-  pitchButton.textContent=["1","½","¼"][filmDensity];
-  pitchButton.ariaLabel="Сдвиг кадров — "+pitchButton.textContent+" ширины. Изменить сдвиг";
+  pitchButtons.forEach((button,index)=>button.setAttribute("aria-pressed",String(index===filmDensity)));
 }
 function clearFilm(){
   reel.job=null;reel.layout=null;reel.view=null;
@@ -1510,11 +1510,12 @@ function bindFilm(){
     average=true;$("average").setAttribute("aria-pressed","true");
     cx=cy=.5;view("fit");
   };
-  pitchButton.onclick=()=>{
-    filmDensity=(filmDensity+1)%pitchFractions.length;
+  pitchButtons.forEach((button,index)=>button.onclick=()=>{
+    if(!film||busy||index===filmDensity)return;
+    filmDensity=index;
     filmPitch();
     showView(true);
-  };
+  });
   const move=sign=>$(sign<0?"back":"next").click();
   $("filmLeft").onclick=()=>move(-1);
   $("filmRight").onclick=()=>move(1);
