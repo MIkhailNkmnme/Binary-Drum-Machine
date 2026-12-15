@@ -1107,23 +1107,36 @@ function compareVisible(rgba,w,h,left,top,step,src,raw){
   }
   return xor?xorAt:null;
 }
-// At maximum zoom the digits follow the displayed XOR result.
-function drawCellDigits(rgba,w,h,left,top,raw=rawField,xorAt=null,path=[]){
-  if(scheme)return;
+// RGBA bytes packed as ABGR. I, II, III, IV follow phaseGrid's x/y parity.
+const phaseRims=[0xffe0d540,0xff58adff,0xfff28ab4,0xff80da68];
+function drawCellDetails(rgba,w,h,left,top,zoom,raw=rawField,xorAt=null,path=[]){
+  if(scheme||zoom<4)return;
   const {bits,width:pitch}=raw;
   if(!bits)return;
   const {dx,dy,step,width,height}=phaseGrid(raw,[...chain,...path]);
   const {digitRows,darkDigit,lightDigit}=engine;
   const pixels=new Uint32Array(rgba.buffer);
-  const x0=Math.max(0,Math.floor(-left/8)),x1=Math.min(width,Math.ceil((w-left)/8));
-  const y0=Math.max(0,Math.floor(-top/8)),y1=Math.min(height,Math.ceil((h-top)/8));
+  const x0=Math.max(0,Math.floor(-left/zoom)),x1=Math.min(width,Math.ceil((w-left)/zoom));
+  const y0=Math.max(0,Math.floor(-top/zoom)),y1=Math.min(height,Math.ceil((h-top)/zoom));
   for(let y=y0;y<y1;y++){
-    const row=(dy+y*step)*pitch+dx,gy=top+y*8+2;
+    const row=(dy+y*step)*pitch+dx,t=top+y*zoom,b=t+zoom-1;
     for(let x=x0;x<x1;x++){
       const bit=xorAt?xorAt(x,y):bits[row+x*step];
       if(bit<0)continue;
-      const gx=left+x*8+3,glyph=digitRows[bit];
-      const c=pixels[Math.max(0,gy-2)*w+Math.max(0,gx-3)];
+      const l=left+x*zoom,r=l+zoom-1;
+      // A sampled tile retains its parent phase colour even when panned.
+      const phase=path.length?path[0]-1:(x&1)+2*(y&1);
+      const rim=phaseRims[phase],start=Math.max(0,l),end=Math.min(w,r+1);
+      const c=pixels[Math.max(0,t)*w+start];
+      // Only paint true cell edges, never the viewport cut through a cell.
+      if(t>=0)pixels.fill(rim,t*w+start,t*w+end);
+      if(b<h)pixels.fill(rim,b*w+start,b*w+end);
+      for(let j=Math.max(0,t+1);j<Math.min(h,b);j++){
+        if(l>=0)pixels[j*w+l]=rim;
+        if(r<w)pixels[j*w+r]=rim;
+      }
+      if(zoom!==8)continue;
+      const gx=l+3,gy=t+2,glyph=digitRows[bit];
       const brightness=299*(c&255)+587*((c>>>8)&255)+114*((c>>>16)&255);
       const ink=brightness<128000?lightDigit:darkDigit;
       for(let j=0;j<5;j++){
@@ -1168,7 +1181,7 @@ function drawGrid(canvas,src,step,path,pan=false,at=current,raw=rawField){
   const rgba=viewPixels(w,h,src,w*step,{left,top,averageExact:step>1});
   const xorAt=canvas===screen&&!film&&compareMode&&raw.bits
     ?compareVisible(rgba,w,h,left,top,step,src,raw):null;
-  if(step===1/8)drawCellDigits(rgba,w,h,left,top,raw,xorAt,path);
+  drawCellDetails(rgba,w,h,left,top,1/step,raw,xorAt,path);
   ctx.putImageData(new ImageData(rgba,w,h),0,0);
   drawZero(ctx,left,top,step,path,at);
   return {left,top,width,height};
@@ -1214,19 +1227,19 @@ function deferLargeThumbnails(){
 function diamondBoard(zoom){
   const d=devicePixelRatio,w=Math.round(pictures.clientWidth*d),h=Math.round(pictures.clientHeight*d);
   // Keep the same arrangement when zooming in on a panned phase.
-  const gap=2,radii=[],offsets=[];
+  const radii=[],offsets=[];
   const longest=Math.max(field.width,field.height);
   for(let i=0;i<=visibleDepth;i++){
     // Same bounds on frame zero, including its stroke and odd parity samples.
-    radii.push(Math.ceil(longest/2**(i+1))+1+Math.ceil(2*d));
+    radii.push(Math.ceil(longest/2**(i+1))+1+(bitsOnly?0:Math.ceil(2*d)));
   }
   let reach=radii[visibleDepth];
   let halfWidth=reach,halfHeight=reach;
   for(let i=visibleDepth;i>0;i--){
-    const distance=radii[i-1]+gap+reach;
+    const distance=radii[i-1]+reach;
     // Slide along the edge at constant clearance, using the longer screen axis.
     const ideal=Math.round((distance+halfHeight-halfWidth+(w-h)/2)/2);
-    const dx=i===1?clamp(ideal,halfWidth+1,distance-halfHeight-1):Math.floor(distance/2);
+    const dx=i===1?clamp(ideal,halfWidth,distance-halfHeight):Math.floor(distance/2);
     offsets[i]=[dx*zoom,(distance-dx)*zoom];
     halfWidth+=dx;
     halfHeight+=distance-dx;
@@ -1249,7 +1262,7 @@ function diamondBoard(zoom){
     tiles.push({button,node,path,x,y,r});
   }
   const W=field.width*zoom,H=field.height*zoom;
-  const limitX=Math.max(0,extent[0]+gap*zoom-w/2),limitY=Math.max(0,extent[1]+gap*zoom-h/2);
+  const limitX=Math.max(0,extent[0]-w/2),limitY=Math.max(0,extent[1]-h/2);
   pictures.classList.toggle("verticalPan",limitY>0);
   const shiftX=Math.round(clamp((cx-.5)*W,-limitX,limitX));
   const shiftY=Math.round(clamp((cy-.5)*H,-limitY,limitY));
@@ -1311,14 +1324,14 @@ function drawBoardSides(){
     const signs=phaseMaps.get(button).nextElementSibling;
     if(empty){signs.hidden=true;continue}
     const data=viewPixels(w,h,field,w*grid.step*step,{left,top,grid},region);
-    if(zoom===8)drawCellDigits(data,w,h,left,top,rawField,null,path);
+    drawCellDetails(data,w,h,left,top,zoom,rawField,null,path);
     const ctx=canvas.getContext("2d");
     ctx.putImageData(new ImageData(data,w,h),0,0);
     drawZero(ctx,left,top,step,path);
     shadeCorners(ctx,left,top,W,H,scheme||current===0?2:0);
     // Draw at the actual pixel size of the inscribed square. Shrinking the
     // checker strokes with pixelated interpolation loses parts of the letters.
-    const side=r-3*zoom,bitmap=Math.min(1536,side);
+    const side=Math.max(1,r-3*zoom),bitmap=Math.min(1536,side);
     signs.style.setProperty("--sign-side",side/devicePixelRatio+"px");
     drawPhaseSigns(signs,bitmap,bitmap,true,W,step,2*r);
   }
@@ -1458,7 +1471,7 @@ function drawBoard(){
   const data=viewPixels(screen.width,screen.height,field,screen.width*step,{left,top},region);
   const xorAt=compareMode&&rawField.bits
     ?compareVisible(data,screen.width,screen.height,left,top,step,field,rawField):null;
-  if(zoom===8)drawCellDigits(data,screen.width,screen.height,left,top,rawField,xorAt);
+  drawCellDetails(data,screen.width,screen.height,left,top,zoom,rawField,xorAt);
   ctx.putImageData(new ImageData(data,screen.width,screen.height),0,0);
   drawZero(ctx,left,top,step,[]);
   shadeCorners(ctx,left,top,W,H,scheme||current===0?Math.ceil(2*devicePixelRatio):0);
@@ -2332,7 +2345,7 @@ function spiralFrame(raw,n,sample){
     // Read the residue class directly without allocating intermediate fields.
     const rgba=viewPixels(w,h,raw,w*sample*grid.step,
       {left,top,grid,averageExact:sample>1});
-    if(sample===1/8)drawCellDigits(rgba,w,h,left,top,raw,null,path);
+      drawCellDetails(rgba,w,h,left,top,1/sample,raw,null,path);
     const ctx=canvas.getContext("2d");
     ctx.putImageData(new ImageData(rgba,w,h),0,0);
     drawZero(ctx,left,top,sample,path,n,[]);

@@ -25,7 +25,7 @@ if(!sizes.length)sizes.push(8,16,32,64,128,256,512,1024,2048,4096);
     });
     for(const n of sizes){
       const at=Number(process.env.AT??Math.min(2*n+1,65));
-      await page.goto("http://localhost/player.html?n="+n+"&at="+at+"&phases="+(process.env.PHASES||64));
+      await page.goto("http://localhost/player.html?n="+n+"&at="+at+"&phases="+(process.env.PHASES||64)+(process.env.BITS?"&bits=1":""));
       await page.waitForFunction(at=>window.probe?.().field&&!probe().busy&&probe().current===at,at,{timeout:120000});
       const result=await page.evaluate(()=>{
         const {field,phaseField,sideWindows,sidePaths,board,palette,inverted}=probe();
@@ -81,7 +81,7 @@ if(!sizes.length)sizes.push(8,16,32,64,128,256,512,1024,2048,4096);
       console.log(n,JSON.stringify(result));
       assert.equal(result.w,n-1);
       assert.equal(result.stats.length,4);
-      assert.ok(Math.abs(result.minGap-2)<.15);
+      assert.ok(Math.abs(result.minGap)<.15);
       for(const s of result.stats){
         assert.equal(s.wrong,0);
         assert.equal(s.shown,Math.ceil((result.w-(s.i-1)%2)/2)+"x"+Math.ceil((result.h-((s.i-1)>>1))/2));

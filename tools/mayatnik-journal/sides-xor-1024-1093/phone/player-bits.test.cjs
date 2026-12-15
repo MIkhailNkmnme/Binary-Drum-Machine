@@ -31,7 +31,8 @@ const root=path.resolve(__dirname,"../../../..");
       console.log(await page.evaluate(()=>{
         const {board,rawField:raw,chain,palette,inverted,bitsOnly,current}=probe();
         if(!bitsOnly||!board)throw Error("Expected transparent board");
-        let empty=0,zeros=0,ones=0;
+        let empty=0,zeros=0,ones=0,rims=0;
+        const colors=[0xffe0d540,0xff58adff,0xfff28ab4,0xff80da68];
         for(const {path,button,r,region,empty:outside} of [board.main,...board.tiles]){
           if(outside)continue;
           let dx=0,dy=0,stride=1;
@@ -56,11 +57,17 @@ const root=path.resolve(__dirname,"../../../..");
             }else{
               if(bit)ones++;else zeros++;
               const src=raw.pixels[k],color=((palette.get(src)??src)^(inverted?0xffffff:0))>>>0;
-              if(pixel>>>24!==255||z<8&&pixel!==color)throw Error("Cell colour mismatch "+[path,x,y,bit]);
+              const u=(i-left)%z,v=(j-top)%z;
+              const border=z>=4&&Math.min(u,v,z-u-1,z-v-1)===0;
+              const digit=z===8&&u>=3&&u<=5&&v>=2&&v<=6;
+              const phase=path.length?path[0]-1:x%2+y%2*2;
+              if(border)rims++;
+              if(pixel>>>24!==255||!digit&&pixel!==(border?colors[phase]:color))throw Error("Cell colour mismatch "+[path,x,y,bit,u,v]);
             }
           }
         }
-        return {current,zoom:board.zoom,empty,zeros,ones};
+        if(board.zoom>=4&&current&&!rims)throw Error("Missing phase outlines");
+        return {current,zoom:board.zoom,empty,zeros,ones,rims};
       }));
     }
     await load(512,503);
@@ -83,6 +90,12 @@ const root=path.resolve(__dirname,"../../../..");
     }
     await click('[data-shape="diamond"]');
     await page.reload();await ready(503);await check();
+    await load(64,65);
+    for(let z=2;z<=8;z*=2){
+      await click("#more");await check();
+      if(z>=4)await shot("bits-rims-"+z);
+    }
+    await load(512,503);
     await click("#filmToggle");
     await page.waitForSelector(".pastFrame .filmViewport canvas");
     assert.equal(await page.locator('#stage>[data-pic="0"], .pastFrame .filmViewport').evaluateAll(
