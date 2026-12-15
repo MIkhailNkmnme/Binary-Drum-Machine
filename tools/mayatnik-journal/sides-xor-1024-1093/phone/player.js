@@ -1010,6 +1010,10 @@ function showView(refreshSides=false){
   const src=phaseField(field,previewPath);
   const overviewStep=film?Math.min(2**depth,Math.max(1,H/8)):2**depth;
   const step=zoom?1/zoom:average?overviewStep:1;
+  if(film){
+    cx=clampViewCenter(cx,w/Math.ceil(src.width/step-1e-9));
+    cy=clampViewCenter(cy,h/Math.ceil(src.height/step-1e-9));
+  }
   pictures.classList.toggle("averaged",step>1);
   $("average").setAttribute("aria-pressed",String(step>1));
   $("filmAverage").setAttribute("aria-pressed",String(step>1));
@@ -1487,6 +1491,10 @@ function changeFilmScale(direction){
   if(next<1)average=true;
   view(next);
 }
+function clampViewCenter(value,fraction){
+  const half=Math.min(1,fraction)/2;
+  return clamp(value,half,1-half);
+}
 function bindFilm(){
   filmToggle.onclick=$("filmExit").onclick=toggleFilm;
   $("filmLess").onclick=()=>changeFilmScale(-1);
@@ -1581,10 +1589,12 @@ function bindFilm(){
         else if(playing||current!==+frame.value){stop();launch(current)}
       }
       if(row===pictures){
-        swipe.dx=dx;swipe.dy=dy;
-        pictures.style.setProperty("--pan-preview-x",dx+"px");
-        pictures.style.setProperty("--pan-preview-y",dy+"px");
-        updateFilmMaps(swipe.cx-dx*swipe.sx,swipe.cy-dy*swipe.sy);
+        const x=clampViewCenter(swipe.cx-dx*swipe.sx,screen.width/film.gridWidth);
+        const y=clampViewCenter(swipe.cy-dy*swipe.sy,screen.height/film.gridHeight);
+        swipe.dx=(swipe.cx-x)/swipe.sx;swipe.dy=(swipe.cy-y)/swipe.sy;
+        pictures.style.setProperty("--pan-preview-x",swipe.dx+"px");
+        pictures.style.setProperty("--pan-preview-y",swipe.dy+"px");
+        updateFilmMaps(x,y);
         return;
       }
       const delta=dx/film.tilePitch;
@@ -1726,18 +1736,18 @@ function paintFilmTile(tile,raw,n){
   if(tile.isConnected)updateFilmMaps(cx,cy,tile);
 }
 function updateFilmMaps(centerX=cx,centerY=cy,only=null){
-  const nx=film?screen.width/film.gridWidth:1,ny=film?screen.height/film.gridHeight:1;
+  const nx=film?Math.min(1,screen.width/film.gridWidth):1;
+  const ny=film?Math.min(1,screen.height/film.gridHeight):1;
+  const x0=clampViewCenter(centerX,nx)-nx/2,y0=clampViewCenter(centerY,ny)-ny/2;
   for(const tile of only?[only]:filmTrack.children){
     const marker=tile.querySelector(".filmMiniMap");
     if(!marker)continue;
-    const x0=clamp(centerX-nx/2,0,1),x1=clamp(centerX+nx/2,0,1);
-    const y0=clamp(centerY-ny/2,0,1),y1=clamp(centerY+ny/2,0,1);
-    marker.hidden=!film||ny>=1-1e-9||x1<=x0||y1<=y0;
+    marker.hidden=!film||ny>=1-1e-9;
     if(marker.hidden)continue;
     const canvas=tile.firstElementChild,r=canvas.getBoundingClientRect();
     const scale=Math.min(r.width/canvas.width,r.height/canvas.height);
     const width=canvas.width*scale,height=canvas.height*scale;
-    Object.assign(marker.style,{left:((r.width-width)/2+x0*width)+"px",top:((r.height-height)/2+y0*height)+"px",width:(x1-x0)*width+"px",height:(y1-y0)*height+"px"});
+    Object.assign(marker.style,{left:((r.width-width)/2+x0*width)+"px",top:((r.height-height)/2+y0*height)+"px",width:nx*width+"px",height:ny*height+"px"});
   }
 }
 function filmTile(n){
