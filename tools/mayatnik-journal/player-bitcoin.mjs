@@ -2,6 +2,7 @@
 import { secp256k1 } from '@noble/curves/secp256k1.js';
 import { bech32, hex } from '@scure/base';
 import qrcode from 'qrcode-generator';
+import { isElectrum, electrumRequest, verifyElectrum } from './electrum-message.mjs';
 
 const endpoint='https://media.1001100.online/mayatnik-api/checkpoints/bitcoin';
 const encoder=new TextEncoder();
@@ -16,7 +17,7 @@ function read(request,name){
   return TOKEN.test(value)?value:'';
 }
 const reply=(data,status=200,headers={})=>Response.json(data,{status,headers});
-const expired=()=>reply({error:'Срок QR-кода истёк. Откройте новый код.'},410);
+const expired=()=>reply({error:'Запрос истёк или открыт в другом браузере. Начните заново.'},410);
 const denied=()=>reply({error:'Войдите через Bitcoin.'},401);
 function encodeQR(k1,action){
   const url=endpoint+'/callback?tag=login&k1='+k1+'&action='+action;
@@ -62,20 +63,24 @@ export function walletStore(storage,op,args){
       run('DELETE FROM challenges WHERE expires<=?',now);
       run('DELETE FROM logins WHERE expires<=?',now);
       if(args.link&&!user)return false;
-      run('INSERT INTO challenges VALUES(?,?,?,NULL,?,?,NULL)',k,browser,now+120000,args.link?'backup':'login',args.link?session:'');
+      run('INSERT INTO challenges VALUES(?,?,?,NULL,?,?,NULL)',k,browser,now+(isElectrum(k)?300000:120000),args.link?'backup':'login',args.link?session:'');
       return true;
     }
     if(op==='poll'){
       const challenge=one('SELECT * FROM challenges WHERE k=? AND browser=? AND expires>?',k,browser,now);
       if(!challenge||challenge.session&&(!user||challenge.session!==session))return null;
-      if(!challenge.pub)return {pending:true};
+      // LNURL keys come only from the wallet callback. Electrum proof and redemption
+      // are processed together, bound to the original browser and exact challenge.
+      const key=isElectrum(k)?pub:challenge.pub;
+      if(!key)return {pending:true};
       run('DELETE FROM challenges WHERE k=?',k);
-      const key=challenge.pub;
       const existing=one('SELECT owner FROM wallet_keys WHERE pub=?',key);
       if(challenge.purpose==='backup'){
         if(existing)return {error:'Этот кошелёк уже связан с библиотекой. Выберите новый кошелёк.'};
-        run("INSERT INTO challenges VALUES(?,?,?,NULL,'confirm',?,?)",args.next,browser,now+120000,session,key);
-        return {confirm:true};
+        const byMessage=user.pub.startsWith('electrum:');
+        const next=(byMessage?'electrum-confirm-':'')+args.next;
+        run("INSERT INTO challenges VALUES(?,?,?,NULL,'confirm',?,?)",next,browser,now+(byMessage?300000:120000),session,key);
+        return {confirm:true,k:next};
       }
       if(challenge.purpose==='confirm'){
         if(user.pub!==key||one('SELECT 1 FROM wallet_keys WHERE pub=?',challenge.backup))
@@ -126,6 +131,7 @@ export async function bitcoinRoute(request,env,url,path){
   if(action==='bitcoin/callback'&&request.method==='GET'){
     const fail=()=>reply({status:'ERROR',reason:'Invalid or expired login. Request a new QR code.'});
     const q=url.searchParams,k=q.get('k1'),key=q.get('key'),sig=q.get('sig');
+    if(q.get('tag')==='login'&&!key&&!sig)return reply({status:'ERROR',reason:'LNURL-auth required. For Electrum select Electrum on 1001100.online and sign the message.'});
     if(q.get('tag')!=='login'||!TOKEN.test(k)||!/^0[23][a-f0-9]{64}$/i.test(key)||!/^(?:[a-f0-9]{2}){8,72}$/i.test(sig))return fail();
     try{
       // LUD-04 signs 32 raw bytes. DER signatures may use either S value.
@@ -143,31 +149,51 @@ export async function bitcoinRoute(request,env,url,path){
     const user=await call('session');
     return user?reply({ok:true,linked:user.linked,account:user.owner.slice(0,10)}):denied();
   }
-  if(action==='bitcoin/start'||action==='bitcoin/link'){
+  const sign=action==='bitcoin/verify';
+  const addressMode=action==='bitcoin/electrum'||action==='bitcoin/electrum-link';
+  const begin=addressMode||action==='bitcoin/start'||action==='bitcoin/link';
+  if(begin||sign){
     const ip=request.headers.get('CF-Connecting-IP');
     if(!ip)return reply({},403);
     const delay=await env.LIMITS.get(env.LIMITS.idFromName('wallet:'+ip)).reserve();
-    if(delay)return reply({error:'Новый QR-код будет доступен через '+delay+' с.'},429);
-    const link=action==='bitcoin/link',k=random(),secret=random(),browser=await digest(secret);
-    if(!await call('start',{k,browser,link}))return denied();
-    return reply({k,...encodeQR(k,link?'link':'login')},200,{'Set-Cookie':cookie(PENDING,secret,300)});
+    if(delay)return reply({error:'Повторите запрос через '+delay+' с.'},429);
   }
-  if(action==='bitcoin/poll'){
+  if(begin){
+    const link=action==='bitcoin/link'||action==='bitcoin/electrum-link';
+    const k=(addressMode?(link?'electrum-backup-':'electrum-login-'):'')+random();
+    const secret=random(),browser=await digest(secret);
+    if(!await call('start',{k,browser,link}))return denied();
+    const challenge=addressMode?electrumRequest(k):{k,...encodeQR(k,link?'link':'login')};
+    return reply(challenge,200,{'Set-Cookie':cookie(PENDING,secret,600)});
+  }
+  if(sign||action==='bitcoin/poll'){
     const secret=read(request,PENDING);
-    if(!secret||!request.body||Number(request.headers.get('Content-Length'))>64)return expired();
-    const input=request.body.getReader();
-    let k='';
+    if(!secret||!request.body)return expired();
+    const input=request.body.getReader(),limit=sign?512:64;
+    let body='';
     for(;;){
       const {value,done}=await input.read();if(done)break;
-      if(k.length+value.length>64){await input.cancel();return expired()}
-      k+=new TextDecoder().decode(value);
+      if(body.length+value.length>limit){await input.cancel();return reply({},400)}
+      body+=new TextDecoder().decode(value);
     }
-    if(!TOKEN.test(k))return expired();
-    const next=random(),token=random();
-    const result=await call('poll',{k,browser:await digest(secret),next,fresh:await digest('wallet:'+token)});
+    let k=body,pub=null;
+    if(sign){
+      let data;
+      try{data=JSON.parse(body)}catch{return reply({},400)}
+      k=data?.k;
+      if(!isElectrum(k))return expired();
+      pub=verifyElectrum(k,data.address,data.signature);
+      if(!pub)return reply({error:'Подпись не совпала. Сверьте адрес и подпишите текущее сообщение целиком.'},422);
+    }else if(!TOKEN.test(k))return expired();
+    const token=random();
+    const result=await call('poll',{k,browser:await digest(secret),pub,next:random(),fresh:await digest('wallet:'+token)});
     if(!result)return expired();
     if(result.error)return reply(result,409);
-    if(result.confirm)return reply({confirm:true,k:next,...encodeQR(next,'auth')});
+    if(result.confirm){
+      const next=result.k;
+      const challenge=isElectrum(next)?electrumRequest(next):{k:next,...encodeQR(next,'auth')};
+      return reply({confirm:true,...challenge},200,{'Set-Cookie':cookie(PENDING,secret,600)});
+    }
     if(!result.ok)return reply(result);
     return reply(result,200,{'Set-Cookie':cookie(COOKIE,token,lifetime)});
   }

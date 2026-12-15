@@ -50,3 +50,16 @@
 .walletLogin small{display:block;color:#ccc}
 .walletLogin button{width:100%}
 #checkpointControls [hidden]{display:none!important}
+
+.checkpointDialog.walletLogin{width:490px;overflow:auto;overscroll-behavior:contain}
+.walletLogin[open]{grid-template-columns:minmax(0,1fr)}
+.walletLogin .walletWays{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+.walletLogin .walletWays button[aria-pressed=true],.walletLogin button[type=submit]{background:#22423f;color:#94f9eb}
+.walletLogin form{width:100%;min-width:0;text-align:left;grid-template-columns:minmax(0,1fr);gap:7px}
+.walletLogin label{display:grid;min-width:0;gap:4px}
+.walletLogin form :is(input,textarea){min-width:0;width:100%;font:13px/1.4 monospace;overflow-wrap:anywhere;resize:vertical}
+.walletLogin textarea[readonly]{color:#a4e8e2}
+.walletLogin output{overflow-wrap:anywhere}
+.walletLogin .walletCancel{background:transparent;color:#ccc}
+.walletLogin :focus-visible{outline:2px solid #84e3d8;outline-offset:-2px}
+@media(max-width:460px){.walletLogin .walletWays button{padding-inline:8px;font-size:12px}.checkpointDialog.walletLogin{padding:12px}}
