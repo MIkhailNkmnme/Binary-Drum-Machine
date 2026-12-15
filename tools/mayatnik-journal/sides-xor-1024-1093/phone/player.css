@@ -340,9 +340,8 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
   content:"";position:absolute;left:30%;width:40%;bottom:22%;height:40%;background:currentColor;
   clip-path:polygon(0 83%,50% 0,100% 83%,92% 100%,50% 31%,8% 100%)
 }
-/* The neutral value sits above the step arrow. Signed levels share the button. */
-#scaleRatio{position:absolute;z-index:3;top:0;left:50%;transform:translateX(-50%);color:#fff;font:bold 13px/14px var(--player-font);pointer-events:none}
-:is(#scaleRatio,#filmScale).onButton{opacity:0;pointer-events:none}
+/* Keep scale readouts for screen readers. Only nonzero levels appear on the buttons. */
+#scaleRatio,#filmZoom #filmScale{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);pointer-events:none}
 #transport #less,#filmConsole #filmLess{color:#ff927f}
 #transport #more,#filmConsole #filmMore{color:#76eed5}
 :is(#transport,#filmZoom) button[data-level]::after{content:attr(data-level);font:bold 15px/1 var(--player-font)}
@@ -626,13 +625,12 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 #filmConsole :is(#filmPitch,#filmPhases,#filmZoom){
   display:grid;grid-template-columns:repeat(4,21px);grid-auto-rows:21px;gap:2px;width:90px
 }
-#filmPitch button:nth-child(4),#filmPhases [data-depth="3"],#filmScale{grid-area:1/2/span 2/span 2}
+#filmPitch button:nth-child(4),#filmPhases [data-depth="3"]{grid-area:1/2/span 2/span 2}
 #filmPitch button:nth-child(1),#filmPhases [data-depth="0"],#filmLess{grid-area:2/1/span 2/span 2}
 #filmPitch button:nth-child(2),#filmPhases [data-depth="1"],#filmMore{grid-area:2/3/span 2/span 2}
 #filmPitch button:nth-child(3),#filmPhases [data-depth="2"],#filmAverage{grid-area:3/2/span 2/span 2}
 #filmZoom{position:absolute;z-index:5;right:4px;bottom:calc(100% + 4px);pointer-events:none}
 #filmZoom>*{width:44px;height:44px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);pointer-events:auto}
-#filmScale{display:grid;place-items:center;color:#ddd;background:#181818d9;font:15px/1 var(--player-font);white-space:nowrap}
 #filmZoom button{background:var(--key-state,#303030);--key-hover:#454545;font-size:24px;line-height:1}
 #filmZoom #filmAverage[aria-pressed=true]{background:var(--key-state,#555);--key-hover:#666;--key-active:#444}
 #filmZoom button[data-level]{display:flex;align-items:center;justify-content:center;font:bold 15px/1 var(--player-font)}

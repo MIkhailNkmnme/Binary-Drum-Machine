@@ -1072,7 +1072,6 @@ function showView(refreshSides=false){
     const output=$(id);
     if(output.title===hint)continue;
     if(output.textContent!==label)output.textContent=label;
-    output.classList.toggle("onButton",level!==0);
     output.title=hint;
     for(const button of [$(minus),$(plus)]){
       const active=level!==0&&button.id===(level<0?minus:plus);
