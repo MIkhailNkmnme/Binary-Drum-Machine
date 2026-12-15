@@ -1031,6 +1031,17 @@ function drawPhaseSigns(layer,w,h,diamond,gridWidth,sample){
   XorMark.draw(layer.getContext("2d"),imageBright(recipe),
     {...settings,position:signPosition,shade:true,phase:true,diamond});
 }
+// Use the same reduction for placement and painting, including odd-sized siblings.
+function sideLayout(radius,stride){
+  const pixels=Math.floor(2*radius*devicePixelRatio);
+  const span=Math.max(1,pixels-9);
+  const longest=Math.ceil(Math.max(field.width,field.height)/stride);
+  const sample=diamondWindows?2**fitDepth(longest,longest,span,span):1;
+  // Bound setDiamond's rim even on frame zero: two pixels for the outline,
+  // one for the margin and one for combined rounding of both axes per tip.
+  const diameter=Math.ceil(longest/sample)+8;
+  return {sample,rim:diameter<=pixels?radius*diameter/pixels:null};
+}
 // Let the two horizontal tips use the space between the upper and lower phase tiles.
 // The grid tracks stay fixed, so expanding the stage cannot push the phases away.
 function fitMainDiamond(W,H,scale){
@@ -1046,12 +1057,12 @@ function fitMainDiamond(W,H,scale){
         if(path.length>visibleDepth)continue;
         const r=button.getBoundingClientRect();
         if(!r.width||!r.height)continue;
-        // A rectangular window must clear the tip with its closest corner.
-        // For square groups the transparent corners of the phase can overlap.
+        // Only the painted diamond obstructs a tip, not the empty space in its slot.
         const dx=Math.abs(r.left+r.width/2-x),dy=Math.abs(r.top+r.height/2-y);
-        const clearance=button.closest(".squareGroup")
-          ?dx+dy-Math.min(r.width,r.height)/2
-          :Math.max(0,dx-r.width/2)+Math.max(0,dy-r.height/2);
+        const {rim}=sideLayout(Math.min(r.width,r.height)/2,2**path.length);
+        const clearance=rim===null
+          ?Math.max(0,dx-r.width/2)+Math.max(0,dy-r.height/2)
+          :dx+dy-rim;
         if(clearance<required/2+2){diameter=0;break}
       }
     }
@@ -1090,11 +1101,7 @@ function drawSide(button,path){
   const canvas=button.firstElementChild,mask=phaseMaps.get(button);
   const radius=deviceSize(canvas);
   const {width:w,height:h}=canvas,grid=phaseGrid(field,path);
-  // Equal-size siblings must not jump a zoom level because one has an extra row.
-  // Reserve the outline of frame zero and the half-pixel rounding at each edge.
-  const span=Math.max(1,Math.floor(2*radius*devicePixelRatio)-9);
-  const longest=Math.ceil(Math.max(field.width,field.height)/grid.step);
-  const sample=diamondWindows?2**fitDepth(longest,longest,span,span):1;
+  const {sample}=sideLayout(radius,grid.step);
   const W=Math.ceil(grid.width/sample),H=Math.ceil(grid.height/sample);
   const fx=sideFocus?.x??(area.x+area.nx/2),fy=sideFocus?.y??(area.y+area.ny/2);
   const origin=(view,size,f)=>size<=view?Math.floor((view-size)/2):clamp(Math.round(view/2-size*f),view-size,0);
