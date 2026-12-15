@@ -827,3 +827,77 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
   #studio{--tile-height:33px}
   #studio.filmActive{--tile-height:55px}
 }
+
+/* The constructor has a separate camera and a fixed-size navigation area. */
+#studio #layoutOpen{background:#303030;color:#eee;filter:none;min-height:32px;padding:0 5px}
+#studio #layoutOpen:is(:hover,:focus-visible){background:#444}
+html:has(#layoutEditor[open]){overflow:hidden}
+#layoutEditor{
+  --key:clamp(34px,5.4svh,48px);--panel:#161b20;
+  width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;
+  border:0;background:#0d1319;color:#eee;font:13px/1.3 var(--player-font)
+}
+#layoutEditor[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#layoutEditor header,#layoutTools{
+  display:flex;align-items:center;justify-content:center;gap:5px;background:var(--panel);
+  padding:5px max(5px,env(safe-area-inset-right)) 5px max(5px,env(safe-area-inset-left))
+}
+#layoutEditor header{padding-top:max(5px,env(safe-area-inset-top))}
+#layoutHeading{font-size:14px;font-weight:400}
+#layoutFrame{margin-right:auto;padding-inline:8px;font-variant-numeric:tabular-nums}
+#layoutEditor :is(button,select){
+  min-width:0;height:var(--key);font:20px/1 var(--player-font);background:#303438;color:#eee;
+  border:0;border-radius:5px;padding:0;cursor:pointer;touch-action:manipulation;user-select:none
+}
+#layoutEditor button{width:var(--key)}
+#layoutEditor button[aria-pressed=true]{background:#585858;box-shadow:inset 0 0 0 1px #ddd}
+#layoutEditor button:enabled:is(:hover,:focus-visible){background:#464646}
+#layoutEditor button:active{background:#222}
+#layoutEditor button:disabled{opacity:.38;cursor:default}
+#layoutArea{position:relative;overflow:hidden}
+#layoutCanvas,#layoutMap{display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none}
+#layoutCanvas{position:absolute;inset:0;image-rendering:pixelated;outline:none}
+#layoutCanvas:active{cursor:grabbing}
+#layoutPoint,#layoutTip{position:absolute;pointer-events:none;transform:translate(-50%,-50%)}
+#layoutPoint{width:15px;height:15px;filter:drop-shadow(0 0 1px black) drop-shadow(0 0 2px black)}
+#layoutPoint::before,#layoutPoint::after{content:"";position:absolute;inset:7px 0;background:white}
+#layoutPoint::after{inset:0 7px}
+#layoutTip{
+  top:8px;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;text-align:center;
+  background:#191d21e8;color:#ddd;border-radius:5px;padding:6px 10px;font-size:12px
+}
+#layoutTools{gap:clamp(6px,3vw,44px);padding-block:6px max(6px,env(safe-area-inset-bottom))}
+#layoutOverview{
+  width:clamp(110px,34vw,260px);height:calc(3 * var(--key) + 6px);min-width:0;
+  display:grid;grid-template-rows:minmax(0,1fr) 17px;gap:2px
+}
+#layoutMap{background:#0b1015;cursor:crosshair;min-height:0;min-width:0;border-radius:5px}
+#layoutLegend{display:flex;align-items:center;justify-content:space-around;font-size:clamp(8px,2.4vw,11px)}
+#layoutPad{display:grid;grid-template:repeat(3,var(--key))/repeat(3,var(--key));gap:3px}
+#layoutPad [data-act=up]{grid-area:1/2}
+#layoutPad [data-act=left]{grid-area:2/1}
+#layoutPad [data-act=turn]{grid-area:2/2;font-size:26px}
+#layoutPad [data-act=right]{grid-area:2/3}
+#layoutPad [data-act=down]{grid-area:3/2}
+#layoutDetails{display:grid;width:clamp(108px,30vw,190px);gap:3px;min-width:0}
+#layoutDetails #layoutPhase{width:100%;font-size:12px;height:28px;padding:0 4px}
+#layoutDetails>div{display:flex;gap:3px}
+#layoutDetails button{flex:1;height:clamp(32px,4.8svh,42px)}
+#layoutDetails [data-act=center]{font-size:13px}
+#layoutPose{font-size:clamp(9px,2.7vw,12px);text-align:center;white-space:nowrap}
+@media(max-width:520px){
+  #layoutEditor{--key:clamp(31px,9.7vw,42px)}
+  #layoutHeading{display:none}
+  #layoutTools{gap:5px}
+  #layoutOverview,#layoutDetails{flex:1}
+  #layoutFrame{font-size:12px;padding-inline:3px}
+}
+@media(max-height:460px) and (orientation:landscape){
+  #layoutEditor[open]{grid-template: auto minmax(0,1fr)/minmax(0,1fr) 165px;--key:31px}
+  #layoutEditor header{grid-area:1/1}
+  #layoutArea{grid-area:2/1}
+  #layoutTools{grid-area:1/2/3/3;flex-direction:column;gap:4px;overflow:auto;justify-content:safe center}
+  #layoutOverview{width:100%;flex:1;min-height:78px}
+  #layoutDetails{width:100%}
+  #layoutHeading{display:none}
+}

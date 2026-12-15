@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Плеер v126 · Зеркалиус</title>
+<title>Плеер v127 · Зеркалиус</title>
 <link rel="preload" href="_fonts/ZerkTeletype.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="_js/zerkalius-watermark.css?v=010">
 <link rel="stylesheet" href="_js/player-library.css?v=4">
-<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=126">
+<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=127">
 <script defer src="_js/zerkalius-watermark.js?v=013"></script>
 <script defer src="_js/player-library-session.js?v=6"></script>
 <script defer src="_js/player-work.js?v=2"></script>
@@ -16,19 +16,21 @@
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/colors.js?v=114"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/mark.js?v=10"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.js?v=112"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=126"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-layout.js?v=127"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=127"></script>
 </head>
 <body>
 <main>
 <section id="studio" aria-label="Плеер обоев">
 <div class="dock left">
-<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v126</span></div><small>СтороныЧерёд · 1/2</small></header>
+<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v127</span></div><small>СтороныЧерёд · 1/2</small></header>
 <aside id="paletteBar" aria-label="Палитры текущего кадра">
 <div id="basicPalettes" role="group" aria-label="Чёрно-белая, серая и RGB с чёрным и белым"></div>
 <button id="paletteToggle" aria-expanded="false" aria-controls="preset">Все палитры ↓</button>
 <div id="preset" role="group" aria-label="100 дополнительных палитр" hidden></div>
 </aside>
 <button id="guideToggle" aria-expanded="false" aria-controls="guide">Схемы построения ↓</button>
+<button type="button" id="layoutOpen" aria-haspopup="dialog" aria-controls="layoutEditor" aria-label="Конструктор вида" title="Конструктор вида без фона и границ ромбов" disabled>✥ Конструктор вида</button>
 <div id="windowShape" role="group" aria-label="Форма поля и фаз">
 <button type="button" data-shape="diamond" aria-pressed="true" aria-controls="pictures">Ромб</button>
 <button type="button" data-shape="rectangle" aria-pressed="false" aria-controls="pictures">Прямоугольник</button>
@@ -300,4 +302,42 @@
 <footer><a href="tools/mayatnik-journal/sides-xor-1024-1093/phone/">Все 100 обоев</a> · <a href="tools/mayatnik-journal/sides-xor-1024-1093/scene.json">Параметры сцены</a> · <a href="issledovanie/">Исследования</a></footer>
 </article>
 </main>
+<dialog id="layoutEditor" aria-labelledby="layoutHeading">
+  <header>
+    <strong id="layoutHeading">Конструктор вида</strong>
+    <output id="layoutFrame" aria-live="off"></output>
+    <button data-act="back" aria-label="Предыдущий кадр">❘◀</button>
+    <button data-act="play" aria-label="Пуск">▶</button>
+    <button data-act="next" aria-label="Следующий кадр">▶❘</button>
+    <button data-act="close" aria-label="Закрыть конструктор">×</button>
+  </header>
+  <div id="layoutArea">
+    <canvas id="layoutCanvas" tabindex="0" aria-label="Сборка без фона. Выберите фазу и перетащите её или используйте стрелки. R поворачивает на 90 градусов."></canvas>
+    <span id="layoutPoint" hidden></span>
+    <output id="layoutTip">Выберите фазу на поле или на карте. Перетащите или сдвигайте стрелками. При наложении битов — XOR.</output>
+  </div>
+  <section id="layoutTools" aria-label="Управление сборкой">
+    <div id="layoutOverview">
+      <canvas id="layoutMap" aria-label="Миникарта всей сборки. Нажмите на фазу, чтобы перейти к ней."></canvas>
+      <div id="layoutLegend"><span>0°</span><span>90°</span><span>180°</span><span>270°</span></div>
+    </div>
+    <div id="layoutPad" role="group" aria-label="Сдвиг на одну клетку и поворот">
+      <button data-act="up" aria-label="Вверх на клетку">↑</button>
+      <button data-act="left" aria-label="Влево на клетку">←</button>
+      <button data-act="turn" aria-label="Повернуть на 90 градусов по часовой стрелке">↻</button>
+      <button data-act="right" aria-label="Вправо на клетку">→</button>
+      <button data-act="down" aria-label="Вниз на клетку">↓</button>
+    </div>
+    <div id="layoutDetails">
+      <select id="layoutPhase" aria-label="Выбранная фаза"></select>
+      <output id="layoutPose"></output>
+      <div><button data-act="minus" aria-label="Уменьшить">−</button>
+        <button data-act="center" aria-label="Перейти к выбранной фазе">1×</button>
+        <button data-act="plus" aria-label="Увеличить">+</button></div>
+      <div><button data-act="undo" aria-label="Отменить последнее изменение">↶</button>
+        <button data-act="reset" aria-label="Восстановить исходную сборку">⌂</button>
+        <button data-act="pan" aria-label="Передвигать обзор без перемещения фаз" aria-pressed="false">✥</button></div>
+    </div>
+  </section>
+</dialog>
 </body></html>

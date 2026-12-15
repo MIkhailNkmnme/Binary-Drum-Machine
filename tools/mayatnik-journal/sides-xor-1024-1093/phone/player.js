@@ -1235,18 +1235,17 @@ let board=null,boardIdleAt=0;
 function deferLargeThumbnails(){
   return !scheme&&board&&!playing&&Number(rows.value)>=2048;
 }
-function diamondBoard(zoom){
-  const d=devicePixelRatio,w=Math.round(pictures.clientWidth*d),h=Math.round(pictures.clientHeight*d);
+function diamondPositioner(w,h,depth,zoom,pad){
   // Keep the same arrangement when zooming in on a panned phase.
   const radii=[],offsets=[];
   const longest=Math.max(field.width,field.height);
-  for(let i=0;i<=visibleDepth;i++){
+  for(let i=0;i<=depth;i++){
     // Same bounds on frame zero, including its stroke and odd parity samples.
-    radii.push(Math.ceil(longest/2**(i+1))+1+(bitsOnly?0:Math.ceil(2*d)));
+    radii.push(Math.ceil(longest/2**(i+1))+1+pad);
   }
-  let reach=radii[visibleDepth];
+  let reach=radii[depth];
   let halfWidth=reach,halfHeight=reach;
-  for(let i=visibleDepth;i>0;i--){
+  for(let i=depth;i>0;i--){
     const distance=radii[i-1]+reach;
     // Slide along the edge at constant clearance, using the longer screen axis.
     const ideal=Math.round((distance+halfHeight-halfWidth+(w-h)/2)/2);
@@ -1257,17 +1256,26 @@ function diamondBoard(zoom){
     reach+=distance;
   }
   for(let i=0;i<radii.length;i++)radii[i]*=zoom;
-  const extent=[radii[0],radii[0]],tiles=[];
-  for(const [button,path] of sidePaths){
-    const node=path.length===1?button.parentElement:button;
-    node.classList.toggle("outside",path.length>visibleDepth);
-    if(path.length>visibleDepth)continue;
+  return path=>{
     let x=0,y=0;
     path.forEach((n,i)=>{
       const [dx,dy]=offsets[i+1];
       x+=n%2?-dx:dx;y+=n<=2?-dy:dy;
     });
     const r=radii[path.length];
+    return {x,y,r};
+  };
+}
+function diamondBoard(zoom){
+  const d=devicePixelRatio,w=Math.round(pictures.clientWidth*d),h=Math.round(pictures.clientHeight*d);
+  const position=diamondPositioner(w,h,visibleDepth,zoom,bitsOnly?0:Math.ceil(2*d));
+  const radius=position([]).r;
+  const extent=[radius,radius],tiles=[];
+  for(const [button,path] of sidePaths){
+    const node=path.length===1?button.parentElement:button;
+    node.classList.toggle("outside",path.length>visibleDepth);
+    if(path.length>visibleDepth)continue;
+    const {x,y,r}=position(path);
     extent[0]=Math.max(extent[0],Math.abs(x)+r);
     extent[1]=Math.max(extent[1],Math.abs(y)+r);
     tiles.push({button,node,path,x,y,r});
@@ -1278,9 +1286,9 @@ function diamondBoard(zoom){
   const shiftX=Math.round(clamp((cx-.5)*W,-limitX,limitX));
   const shiftY=Math.round(clamp((cy-.5)*H,-limitY,limitY));
   cx=.5+shiftX/W;cy=.5+shiftY/H;
-  pictures.style.setProperty("--center",2*radii[0]/d+"px");
+  pictures.style.setProperty("--center",2*radius/d+"px");
   const centerX=Math.floor(w/2)-shiftX,centerY=Math.floor(h/2)-shiftY;
-  const main={button:pics[0],node:pics[0],path:[],x:0,y:0,r:radii[0]};
+  const main={button:pics[0],node:pics[0],path:[],x:0,y:0,r:radius};
   const viewport=pictures.getBoundingClientRect(),stage=$("stage").getBoundingClientRect();
   const originX=Math.round(viewport.left*d)/d,originY=Math.round(viewport.top*d)/d;
   for(const tile of [main,...tiles]){
@@ -1828,18 +1836,46 @@ function bindNavigation(){
     for(const node of [pictures,filmTrack,pics[0],pics[1],pictures.querySelector("[data-sub]"),$("transport")])observer.observe(node);
   }
 }
+// Use the original bit plane, including the complete path of the opened phase.
+// The editor owns its camera and layout, leaving the ordinary board untouched.
+let layoutEditor,openLayoutOnLoad=params.get("layout")==="1";
+function stepFrame(direction){
+  stop();
+  launch(direction<0?Math.max(0,current-step):following(current));
+}
+function openLayout(){
+  if(!field||busy||film)return;
+  layoutEditor??=window.XorPlayerLayout.mount({
+    frame:()=>({raw:rawField,current,palette,inverted,playing,engine}),
+    transport:action=>action==="play"?play():stepFrame(action==="back"?-1:1),
+    onClose:()=>{if(field)paint()}
+  });
+  const depth=Math.min(availableDepth(),Math.max(1,visibleDepth)),d=devicePixelRatio;
+  const position=diamondPositioner(Math.round(pictures.clientWidth*d),Math.round(pictures.clientHeight*d),depth,1,0);
+  const tiles=[[],...[...sidePaths.values()].filter(path=>path.length<=depth)].map(path=>({
+    ...position(path),grid:phaseGrid(rawField,[...chain,...path]),name:schemeLabel(path)
+  }));
+  layoutEditor.open(tiles,[rows.value,chain.join(""),depth].join(":"),Number(mode)||1);
+}
 function paint(preview=false){
+  $("layoutOpen").disabled=busy||!field;
+  if(layoutEditor?.active){layoutEditor.refresh();return}
   checkpointUI?.queueAuto();
   updateStepTargets();
   phaseInfo();
   pictures.style.setProperty("--aspect",String(field.width/field.height));
   showView(true);
   if(film)return;
+  if(openLayoutOnLoad&&!busy&&!preview&&!openFilm&&!autoSave&&current===+frame.value){
+    openLayoutOnLoad=false;
+    openLayout();
+  }
   if(!preview)countCellColors();
   if(!preview||bar.matches(":hover,:focus-within"))updateThumbnails();
 }
 function lock(value){
   busy=value;
+  $("layoutOpen").disabled=busy||!field;
   schemeButton.disabled=bitsButton.disabled=edgesButton.disabled=value;
   $("paletteBar").inert=value;
   filmFrames.inert=$("filmConsole").inert=value;
@@ -1934,6 +1970,7 @@ function configure(at){
   drag=null;
   backgrounds.clear();
   field=rawField=null;chain=[];selection=[];
+  $("layoutOpen").disabled=true;
   if(film)film.previous=null;
   clearFilm();
   cx=cy=.5;sideFocus=null;setMode("1");
@@ -2847,6 +2884,7 @@ function bindStage(){
   });
 }
 function bind(){
+  $("layoutOpen").onclick=openLayout;
   bindStage();
   bindFilm();
   bindSampling();
@@ -2894,8 +2932,8 @@ function bind(){
     motion.pause();
     interrupt(+$("motionRange").value);
   };
-  $("back").onclick=()=>{stop();launch(Math.max(0,current-step))};
-  $("next").onclick=()=>{stop();launch(following(current))};
+  $("back").onclick=()=>stepFrame(-1);
+  $("next").onclick=()=>stepFrame(1);
   for(const arrow of document.querySelectorAll("#playDiamond .stepAdjust")){
     arrow.onclick=()=>setStep(step+Number(arrow.dataset.change));
   }
