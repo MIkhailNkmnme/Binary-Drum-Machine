@@ -389,7 +389,6 @@ function phaseInfo(){
   pictures.classList.toggle("terminal",!canSplit());
   const available=availableDepth(),shown=Math.min(preferredDepth,available);
   target.limit(!film&&shown?4:0);
-  pictures.style.setProperty("--film-stack",String(1+shown));
   if(shown!==visibleDepth||available!==lastAvailable){
     lastAvailable=available;
     visibleDepth=shown;
@@ -985,14 +984,40 @@ function drawSides(){
     if(path.length<=visibleDepth)drawSide(button,path);
   }
 }
+function filmMinScale(height){
+  return Math.min(1,8/height);
+}
+// Fit against the full slot, never the previously compacted window. Keep
+// the same padding for all frames, including the outlines on frame zero.
+function filmLayout(W,H,zoom,paper,native){
+  const d=devicePixelRatio;
+  const availableW=film?pictures.clientWidth:innerWidth;
+  const availableH=film?pictures.clientHeight:innerHeight-clamp(innerHeight*.12,98,122)-11;
+  const ratio=paper ? .45 : W/H;
+  const height=Math.max(1,Math.min(availableH/(1+visibleDepth),availableW*.92/ratio));
+  const width=height*ratio;
+  const depth=zoom?0:fitDepth(paper?Math.max(W,native):W,paper?Math.max(H,native*20/9):H,
+    Math.max(1,Math.round(width*d)),Math.max(1,Math.round(height*d)));
+  const step=zoom?1/zoom:Math.min(2**depth,1/filmMinScale(H));
+  const margin=Math.max(1,zoom)+Math.ceil(2*Math.max(1,d));
+  const diagonal=Math.ceil(Math.max(W,H)/step-1e-9)+2*margin+1;
+  const compact=!paper&&diagonal<=Math.min(width,height)*d;
+  const side=diagonal/d;
+  return {width:compact?side:width,height:compact?side:height,depth,step,compact};
+}
 function showView(refreshSides=false){
   if(!field)return;
-  const radius=deviceSize(screen);
-  const {width:w,height:h}=screen;
   const W=field.width,H=field.height;
   const paper=mode==="paper",zoom=film?Number(mode)||0:Math.max(1,Number(mode)||1);
-  const native=paperWidth();
-  const depth=zoom?0:fitDepth(paper?Math.max(W,native):W,paper?Math.max(H,native*20/9):H,w,h);
+  const layout=film?filmLayout(W,H,zoom,paper,paperWidth()):null;
+  if(layout){
+    pictures.style.setProperty("--film-width",layout.width+"px");
+    pictures.style.setProperty("--film-height",layout.height+"px");
+    pictures.classList.toggle("compactFilm",layout.compact);
+  }
+  const radius=deviceSize(screen);
+  const {width:w,height:h}=screen;
+  const depth=layout?.depth??0;
   const nx=zoom?Math.min(1,w/(W*zoom)):1,ny=zoom?Math.min(1,h/(H*zoom)):1;
   const reduced=zoom>0?zoom<1:depth>0;
   if(reduced)average=true;
@@ -1002,8 +1027,7 @@ function showView(refreshSides=false){
     cy=clamp(cy,ny/2,1-ny/2);
   }
   const src=phaseField(field,previewPath);
-  const overviewStep=film?Math.min(2**depth,Math.max(1,H/8)):2**depth;
-  const step=zoom?1/zoom:average?overviewStep:1;
+  const step=layout?.step??(1/zoom);
   if(film){
     cx=clampViewCenter(cx,w/Math.ceil(src.width/step-1e-9));
     cy=clampViewCenter(cy,h/Math.ceil(src.height/step-1e-9));
@@ -1044,8 +1068,9 @@ function showView(refreshSides=false){
     output.dataset.scale=direction;
   }
   $("filmScale").style.setProperty("--digits",label.length);
+  $("filmScale").title="Масштаб "+label+" · строк "+grid.height+(grid.height===8?" (минимум)":"");
   map.title="Масштаб "+label+" · строки "+first+"–"+last;
-  const minimum=Math.min(1,8/H);
+  const minimum=filmMinScale(H);
   $("less").disabled=film?1/step<=minimum*(1+1e-9):zoom<=1;
   $("more").disabled=film?1/step>=8:zoom>=8;
   $("filmLess").disabled=!film||1/step<=minimum*(1+1e-9);
@@ -1054,6 +1079,7 @@ function showView(refreshSides=false){
 function setMode(next){
   mode=String(next);
   if(!film&&mode!=="paper"&&!(Number(mode)>=1))mode="1";
+  if(film&&field&&Number(mode)>0)mode=String(Math.max(filmMinScale(field.height),Number(mode)));
   pictures.classList.toggle("paper",mode==="paper");
   pictures.classList.toggle("detail",!!Number(mode));
   views.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===mode)));
@@ -1211,7 +1237,7 @@ function bindNavigation(){
   window.addEventListener("resize",resize);
   if(window.ResizeObserver){
     const observer=new ResizeObserver(resize);
-    for(const node of [filmTrack,pics[0],pics[1],pictures.querySelector("[data-sub]"),$("transport")])observer.observe(node);
+    for(const node of [pictures,filmTrack,pics[0],pics[1],pictures.querySelector("[data-sub]"),$("transport")])observer.observe(node);
   }
 }
 function paint(preview=false){
@@ -1489,9 +1515,12 @@ function toggleFilm(){
 }
 function changeFilmScale(direction){
   if(!film||!field||busy)return;
-  const scale=film.currentScale||1,minimum=Math.min(1,8/field.height);
-  let next=direction<0?Math.max(minimum,scale/2):Math.min(8,scale*2);
-  if(direction>0&&scale<1&&next>1)next=1;
+  const scale=film.currentScale||1,minimum=filmMinScale(field.height);
+  if(direction<0&&scale<=minimum*(1+1e-9))return;
+  // The last step may be fractional. Return to the power of two just above it.
+  const power=Math.log2(scale);
+  const next=direction<0?Math.max(minimum,2**(Math.ceil(power-1e-9)-1)):
+    Math.min(8,2**(Math.floor(power+1e-9)+1));
   if(next<1)average=true;
   view(next);
 }
@@ -1797,9 +1826,9 @@ function showFilm(sample,zoom){
   }
   const {width,height}=$("stage").getBoundingClientRect();
   const pitch=width*pitchFractions[filmDensity]+3;
-  const filmAspect=mode==="paper" ? .45 : field.width/field.height;
-  const predictedWidth=Math.min((innerHeight-clamp(innerHeight*.12,98,122)-11)/(1+visibleDepth)*filmAspect,innerWidth*.92);
-  const limitWidth=film?width:predictedWidth,stripWidth=film?pictures.clientWidth:innerWidth;
+  const limitWidth=film?width:filmLayout(rawField.width,rawField.height,chain.length?1:zoom,
+    !chain.length&&mode==="paper",paperWidth()).width;
+  const stripWidth=film?pictures.clientWidth:innerWidth;
   const maximum=2*Math.max(1,Math.ceil((stripWidth-limitWidth)/2/(limitWidth*pitchFractions[filmDensity]+3)));
   filmCountOptions(maximum);
   const visible=film?Math.min(maximum/2,filmNeighborCount?filmNeighborCount/2:Infinity):0;

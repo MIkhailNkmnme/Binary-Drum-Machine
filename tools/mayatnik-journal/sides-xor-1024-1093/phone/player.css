@@ -543,19 +543,28 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 #pictures.filmMode .family,#pictures.filmMode::before,#pictures.filmMode::after{display:none}
 #pictures.filmMode{
   grid-area:1/1;display:block;width:100%;height:100%;overflow:clip;isolation:isolate;
-  container-type:size;--film-ratio:var(--aspect,.722);--pitch:1;touch-action:pinch-zoom;user-select:none;
+  container-type:size;--pitch:1;touch-action:pinch-zoom;user-select:none;
   --pan-preview-x:0px;--pan-preview-y:0px
 }
-#pictures.filmMode.paper{--film-ratio:.45}
 #pictures.filmMode #filmFrames{display:contents}
 #pictures.filmMode :is(#stage,.pastFrame){
-  --cell:min(calc(100cqh / var(--film-stack,1) * var(--film-ratio)),92cqw);
+  --cell:var(--film-width);
   position:absolute;left:calc(50% + var(--slot,0) * (var(--cell) * var(--pitch) + 3px));
   top:50%;transform:translate(calc(-50% + var(--shift-x,0px)),calc(-50% + var(--shift-y,0px)));
-  width:var(--cell);height:min(calc(100cqh / var(--film-stack,1)),calc(92cqw / var(--film-ratio)));
+  width:var(--cell);height:var(--film-height);
   min-width:0;grid-area:auto;justify-self:start
 }
 #pictures.filmMode #stage{z-index:var(--depth,30)}
+/* Keep the hidden controls inside the central frame. Expand on demand only. */
+#pictures.filmMode.compactFilm #transport:is(.pointed,.touch,:focus-within,:has(#abortSeek:not([hidden]))){
+  left:50%;translate:-50% 0;min-width:min(280px,90vw)
+}
+#pictures.filmMode.compactFilm.averaged :is(#stage,.pastFrame){outline:none}
+#pictures.filmMode.compactFilm.averaged :is(.filmViewport,[data-pic="0"])::after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:#f33;
+  clip-path:polygon(evenodd,50% 0,100% 50%,50% 100%,0 50%,50% 0,
+    50% 2px,2px 50%,50% calc(100% - 2px),calc(100% - 2px) 50%,50% 2px)
+}
 #pictures.filmMode #stage [data-pic="0"]{touch-action:pinch-zoom;cursor:grab}
 #pictures.filmMode #stage>[data-pic="0"]{overflow:clip;background:#181818}
 #pictures.filmMode #stage>[data-pic="0"].phaseDiamond{clip-path:var(--window)}
