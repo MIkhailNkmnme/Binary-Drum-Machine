@@ -60,7 +60,7 @@ function paletteMap(r){
   }};
 }
 const pics=Array.from(document.querySelectorAll("[data-pic]"));
-const sidePaths=new Map(),levelButton=$("phaseCount");
+const sidePaths=new Map();
 let film=null,filmDensity=0,paintRevision=0;
 let preferredDepth=2,visibleDepth=0,lastAvailable=-1;
 const depthKey="xor.phone.sideDepth";
@@ -68,6 +68,14 @@ try{
   const saved=localStorage.getItem(depthKey);
   if(saved!==null&&[0,1,2,3].includes(Number(saved)))preferredDepth=Number(saved);
 }catch{}
+const phaseDepthButtons=[$("phaseCount"),$("filmPhases")].flatMap(group=>[0,1,2,3].map(depth=>{
+  const button=document.createElement("button");
+  button.dataset.depth=String(depth);button.textContent=String(4**depth);
+  button.setAttribute("aria-label",depth?"Показать "+4**depth+" фаз на последнем уровне":"Только поле, без фаз");
+  button.setAttribute("aria-pressed",String(depth===preferredDepth));
+  button.onclick=()=>choosePhaseDepth(depth);group.append(button);
+  return button;
+}));
 const phaseRomans=["","I","II","III","IV"];
 function phaseTag(path,full=true){
   const tag=document.createElement("span"),name=document.createElement("span"),bits=document.createElement("span");
@@ -120,13 +128,13 @@ const phaseLinks=pics.slice(1).map((pic,i)=>{
 function availableDepth(){
   return Math.min(3,Math.floor(Math.log2(Math.min(field.width,field.height))));
 }
-levelButton.onclick=()=>{
-  if(!field||busy||availableDepth()<1)return;
-  preferredDepth=(visibleDepth+1)%(availableDepth()+1);
+function choosePhaseDepth(depth){
+  if(!field||busy||depth>availableDepth()||depth===preferredDepth)return;
+  preferredDepth=depth;
   try{localStorage.setItem(depthKey,String(preferredDepth))}catch{}
   if(!preferredDepth){sideFocus=null;selectPic(0)}
   paint();
-};
+}
 const controls=Array.from(document.querySelectorAll("fieldset"));
 const frame=$("frame"), from=$("from"), to=$("to"), preset=$("preset");
 function choices(id,values,initial,label,title,onchange){
@@ -377,15 +385,12 @@ function phaseInfo(){
     lastAvailable=available;
     visibleDepth=shown;
     pictures.dataset.layers=shown;
-    levelButton.disabled=available<1;
-    levelButton.textContent=String(4**shown);
-    levelButton.ariaLabel=available<1?"Только основное поле. Для фаз недостаточно клеток":
-      (shown?"Фазы на последнем уровне — "+4**shown:"Только основное поле, без фаз")+
-      ". Показать "+4**((shown+1)%(available+1));
   }
-  $("filmPhases").textContent=String(4**shown);
-  $("filmPhases").disabled=levelButton.disabled;
-  $("filmPhases").ariaLabel=levelButton.ariaLabel;
+  for(const button of phaseDepthButtons){
+    const depth=Number(button.dataset.depth);
+    button.disabled=depth>available;
+    button.setAttribute("aria-pressed",String(depth===shown));
+  }
   $("filmAverage").setAttribute("aria-pressed",String(mode==="fit"&&average));
   for(let i=1;i<=4;i++)pics[i].disabled=phaseLinks[i-1].disabled=busy||!shown||!canSplit();
 }
@@ -1453,7 +1458,6 @@ function bindFilm(){
     reel.layout=null;
     if(field)showView();
   };
-  $("filmPhases").onclick=()=>levelButton.click();
   $("filmAverage").onclick=()=>{
     average=true;$("average").setAttribute("aria-pressed","true");
     cx=cy=.5;view("fit");
@@ -1712,7 +1716,7 @@ function showFilm(sample,zoom){
   const {width,height}=$("stage").getBoundingClientRect();
   const pitch=width*pitchFractions[filmDensity]+3;
   const filmAspect=mode==="paper" ? .45 : field.width/field.height;
-  const predictedWidth=Math.min((innerHeight-clamp(innerHeight*.12,86,122)-11)/(1+visibleDepth)*filmAspect,innerWidth*.92);
+  const predictedWidth=Math.min((innerHeight-clamp(innerHeight*.12,98,122)-11)/(1+visibleDepth)*filmAspect,innerWidth*.92);
   const limitWidth=film?width:predictedWidth,stripWidth=film?pictures.clientWidth:innerWidth;
   const maximum=2*Math.max(1,Math.ceil((stripWidth-limitWidth)/2/(limitWidth*pitchFractions[filmDensity]+3)));
   filmCountOptions(maximum);
@@ -2048,7 +2052,7 @@ function bind(){
       return;
     }
     if(film&&e.key==="Escape"){e.preventDefault();toggleFilm();return}
-    if(e.key===" "&&e.target.closest("#filmToggle,#filmConsole button,.pastFrame"))return;
+    if(e.key===" "&&e.target.closest("#filmToggle,#filmConsole button,.phaseDepths button,.pastFrame"))return;
     if(e.target.closest(".stepAdjust,.scaleAdjust,#playBack,#play")&&e.key===" ")return;
     if(e.code==="Space"||e.key===" "){
       e.preventDefault();
