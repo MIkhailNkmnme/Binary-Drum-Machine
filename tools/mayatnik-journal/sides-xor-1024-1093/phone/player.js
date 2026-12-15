@@ -984,8 +984,10 @@ function drawSides(){
     if(path.length<=visibleDepth)drawSide(button,path);
   }
 }
-function filmMinScale(height){
-  return Math.min(1,8/height);
+// Stop while at least one whole square of source cells fits in both axes.
+function filmMinScale(width,height){
+  const exponent=Math.floor(Math.log2(Math.min(width,height)));
+  return 1/(2**exponent);
 }
 // Fit against the full slot, never the previously compacted window. Keep
 // the same padding for all frames, including the outlines on frame zero.
@@ -998,7 +1000,7 @@ function filmLayout(W,H,zoom,paper,native){
   const width=height*ratio;
   const depth=zoom?0:fitDepth(paper?Math.max(W,native):W,paper?Math.max(H,native*20/9):H,
     Math.max(1,Math.round(width*d)),Math.max(1,Math.round(height*d)));
-  const step=zoom?1/zoom:Math.min(2**depth,1/filmMinScale(H));
+  const step=zoom?1/zoom:Math.min(2**depth,1/filmMinScale(W,H));
   const margin=Math.max(1,zoom)+Math.ceil(2*Math.max(1,d));
   const diagonal=Math.ceil(Math.max(W,H)/step-1e-9)+2*margin+1;
   const compact=!paper&&diagonal<=Math.min(width,height)*d;
@@ -1059,7 +1061,7 @@ function showView(refreshSides=false){
   if(film&&drag)updateFilmMaps();
   else setMapWindow(x,y,nx,ny);
   const scale=1/step;
-  const label=scale===1?"1":scale>1?"×"+scale:"/"+Number(step.toFixed(3));
+  const label=scale===1?"1":scale>1?"×"+scale:"/"+step;
   const direction=scale===1?"native":scale>1?"up":"down";
   const first=zoom?Math.floor(Math.max(0,-grid.top)/zoom)+1:1;
   const last=zoom?Math.min(H,Math.ceil((h-grid.top)/zoom)):H;
@@ -1068,18 +1070,20 @@ function showView(refreshSides=false){
     output.dataset.scale=direction;
   }
   $("filmScale").style.setProperty("--digits",label.length);
-  $("filmScale").title="Масштаб "+label+" · строк "+grid.height+(grid.height===8?" (минимум)":"");
+  const atMinimum=!!film&&scale<=filmMinScale(W,H);
+  $("filmScale").title="Масштаб "+label+" · строк "+grid.height+(atMinimum?" (минимум)":"");
   map.title="Масштаб "+label+" · строки "+first+"–"+last;
-  const minimum=filmMinScale(H);
-  $("less").disabled=film?1/step<=minimum*(1+1e-9):zoom<=1;
-  $("more").disabled=film?1/step>=8:zoom>=8;
-  $("filmLess").disabled=!film||1/step<=minimum*(1+1e-9);
-  $("filmMore").disabled=!film||1/step>=8;
+  $("less").disabled=film?atMinimum:zoom<=1;
+  $("more").disabled=scale>=8;
+  $("filmLess").disabled=!film||atMinimum;
+  $("filmMore").disabled=!film||scale>=8;
 }
 function setMode(next){
   mode=String(next);
   if(!film&&mode!=="paper"&&!(Number(mode)>=1))mode="1";
-  if(film&&field&&Number(mode)>0)mode=String(Math.max(filmMinScale(field.height),Number(mode)));
+  if(film&&field&&Number(mode)>0){
+    mode=String(Math.max(filmMinScale(field.width,field.height),Number(mode)));
+  }
   pictures.classList.toggle("paper",mode==="paper");
   pictures.classList.toggle("detail",!!Number(mode));
   views.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===mode)));
@@ -1515,12 +1519,9 @@ function toggleFilm(){
 }
 function changeFilmScale(direction){
   if(!film||!field||busy)return;
-  const scale=film.currentScale||1,minimum=filmMinScale(field.height);
-  if(direction<0&&scale<=minimum*(1+1e-9))return;
-  // The last step may be fractional. Return to the power of two just above it.
-  const power=Math.log2(scale);
-  const next=direction<0?Math.max(minimum,2**(Math.ceil(power-1e-9)-1)):
-    Math.min(8,2**(Math.floor(power+1e-9)+1));
+  const scale=film.currentScale||1;
+  const next=direction<0?scale/2:scale*2;
+  if(next<filmMinScale(field.width,field.height)||next>8)return;
   if(next<1)average=true;
   view(next);
 }
@@ -2383,7 +2384,9 @@ async function restorePlayerCheckpoint(saved){
     preferredDepth=[0,1,2,3].includes(view.phaseDepth)?view.phaseDepth:2;
     cx=Number.isFinite(view.cx)&&Math.abs(view.cx)<1e6?view.cx:.5;cy=Number.isFinite(view.cy)&&Math.abs(view.cy)<1e6?view.cy:.5;
     const zoom=Number(view.mode);
-    const savedMode=["fit","paper"].includes(view.mode)?view.mode:zoom>0&&zoom<=8?zoom:1;
+    // Older checkpoints may contain a fractional divisor from the old zoom limit.
+    const savedMode=["fit","paper"].includes(view.mode)?view.mode:
+      zoom>0&&zoom<=8?2**Math.round(Math.log2(zoom)):1;
     setMode(savedMode);
     inverted=view.inverted===true;$("invert").setAttribute("aria-pressed",String(inverted));
     if(signPositions.includes(view.signPosition))signPosition=view.signPosition;
