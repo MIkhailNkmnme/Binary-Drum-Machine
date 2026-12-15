@@ -400,7 +400,8 @@ function level(n){
     chain.push(n);selection=selection.slice(1);
   }
   field=phaseField(rawField);
-  cx=sideFocus?.x??cx;cy=sideFocus?.y??cy;
+  if(board)cx=cy=.5;
+  else{cx=sideFocus?.x??cx;cy=sideFocus?.y??cy}
   sideFocus=null;drag=null;setMode("1");
   selectPic(0);paint();
 }
@@ -1045,36 +1046,113 @@ function sideLayout(radius,stride){
   const diameter=Math.ceil(longest/sample-1e-9)+8;
   return {sample,rim:diameter<=pixels?radius*diameter/pixels:null};
 }
-// Let the two horizontal tips use the space between the upper and lower phase tiles.
-// Reserve room before measuring the corners. The final stage width does not move the tracks.
-function fitMainDiamond(W,H,scale){
-  const stage=$("stage"),d=devicePixelRatio;
-  let diameter=0;
-  const required=diamondWindows&&!film&&mode!=="paper"
-    ?Math.ceil((Math.max(W,H)*scale+2*(scale+Math.ceil(2*Math.max(1,d))+1))/d):0;
-  const reserve=visibleDepth===3&&required&&required<=stage.getBoundingClientRect().height;
-  pictures.style.setProperty("--main-span",(reserve?required:0)+"px");
-  if(required){
-    const frame=stage.getBoundingClientRect();
-    if(required<=frame.height&&required<=pictures.clientWidth){
-      const x=frame.left+frame.width/2,y=frame.top+frame.height/2;
-      diameter=required;
-      for(const [button,path] of sidePaths){
-        if(path.length>visibleDepth)continue;
-        const r=button.getBoundingClientRect();
-        if(!r.width||!r.height)continue;
-        // Only the painted diamond obstructs a tip, not the empty space in its slot.
-        const dx=Math.abs(r.left+r.width/2-x),dy=Math.abs(r.top+r.height/2-y);
-        const {rim}=sideLayout(Math.min(r.width,r.height)/2,2**path.length);
-        const clearance=rim===null
-          ?Math.max(0,dx-r.width/2)+Math.max(0,dy-r.height/2)
-          :dx+dy-rim;
-        if(clearance<required/2+2){diameter=0;break}
-      }
-    }
+// In coordinates u=x+y and v=x-y a diamond is a square. A child sits
+// along one of those axes. Reserve its entire inward branch, not just its rim.
+let board=null;
+function diamondBoard(){
+  const d=devicePixelRatio,w=Math.round(pictures.clientWidth*d),h=Math.round(pictures.clientHeight*d);
+  const gap=2,radii=[],offsets=[];
+  const longest=Math.max(field.width,field.height);
+  for(let i=0;i<=visibleDepth;i++){
+    // Same bounds on frame zero, including its stroke and odd parity samples.
+    radii.push(Math.ceil(longest/2**(i+1))+1+Math.ceil(2*d));
   }
-  stage.style.setProperty("--fit-diameter",diameter+"px");
-  pictures.classList.toggle("wideDiamond",diameter>0);
+  let reach=radii[visibleDepth];
+  let halfWidth=reach,halfHeight=reach;
+  for(let i=visibleDepth;i>0;i--){
+    const distance=radii[i-1]+gap+reach;
+    // Slide along the edge at constant clearance, using the longer screen axis.
+    const ideal=Math.round((distance+halfHeight-halfWidth+(w-h)/2)/2);
+    const dx=i===1?clamp(ideal,halfWidth+1,distance-halfHeight-1):Math.floor(distance/2);
+    offsets[i]=[dx,distance-dx];
+    halfWidth+=dx;
+    halfHeight+=distance-dx;
+    reach+=distance;
+  }
+  const extent=[radii[0],radii[0]],tiles=[];
+  for(const [button,path] of sidePaths){
+    const node=path.length===1?button.parentElement:button;
+    node.classList.toggle("outside",path.length>visibleDepth);
+    if(path.length>visibleDepth)continue;
+    let x=0,y=0;
+    path.forEach((n,i)=>{
+      const [dx,dy]=offsets[i+1];
+      x+=n%2?-dx:dx;y+=n<=2?-dy:dy;
+    });
+    const r=radii[path.length];
+    extent[0]=Math.max(extent[0],Math.abs(x)+r);
+    extent[1]=Math.max(extent[1],Math.abs(y)+r);
+    tiles.push({button,node,path,x,y,r});
+  }
+  const W=field.width,H=field.height;
+  const limitX=Math.max(0,extent[0]+gap-w/2),limitY=Math.max(0,extent[1]+gap-h/2);
+  pictures.classList.toggle("verticalPan",limitY>0);
+  const shiftX=Math.round(clamp((cx-.5)*W,-limitX,limitX));
+  const shiftY=Math.round(clamp((cy-.5)*H,-limitY,limitY));
+  cx=.5+shiftX/W;cy=.5+shiftY/H;
+  pictures.style.setProperty("--center",2*radii[0]/d+"px");
+  const centerX=Math.floor(w/2)-shiftX,centerY=Math.floor(h/2)-shiftY;
+  const main={button:pics[0],node:pics[0],path:[],x:0,y:0,r:radii[0]};
+  const viewport=pictures.getBoundingClientRect(),stage=$("stage").getBoundingClientRect();
+  const originX=Math.round(viewport.left*d)/d,originY=Math.round(viewport.top*d)/d;
+  for(const tile of [main,...tiles]){
+    const {button,node,path,r}=tile,size=2*r;
+    const x=centerX+tile.x-r,y=centerY+tile.y-r;
+    const parent=path.length?viewport:stage;
+    node.style.setProperty("--x",(x/d+originX-parent.left)+"px");
+    node.style.setProperty("--y",(y/d+originY-parent.top)+"px");
+    node.style.setProperty("--size",size/d+"px");
+    button.classList.add("phaseDiamond");
+    button.style.removeProperty("--radius");
+    button.classList.remove("pannable");
+    if(path.length===1)node.style.setProperty("--go-half",Math.min(52,r/d*.48)+"px");
+    // Keep the DOM diamond intact. Only allocate the intersection with the viewport.
+    const left=clamp(-x,0,size),top=clamp(-y,0,size);
+    const width=clamp(w-x,0,size)-left,height=clamp(h-y,0,size)-top;
+    const canvas=button.firstElementChild;
+    const empty=!width||!height;
+    const sw=empty?1:width,sh=empty?1:height;
+    if(canvas.width!==sw)canvas.width=sw;
+    if(canvas.height!==sh)canvas.height=sh;
+    canvas.style.setProperty("--slice-x",left/d+"px");
+    canvas.style.setProperty("--slice-y",top/d+"px");
+    canvas.style.setProperty("--slice-w",(empty?0:sw/d)+"px");
+    canvas.style.setProperty("--slice-h",(empty?0:sh/d)+"px");
+    tile.region={left,top,width:size,height:size};
+    tile.empty=empty;
+  }
+  return {main,tiles,w,h,W,H,limitX,limitY,centerX,centerY};
+}
+function boardBackground(w,h,region){
+  if(w===region.width&&h===region.height)return background(w,false,h);
+  return gradient(recipe.tones,recipe.kind,recipe.variant,w,h,2048,region);
+}
+function shadeCorners(ctx,left,top,W,H,pad){
+  ctx.save();
+  ctx.fillStyle="rgba(4,12,20,.66)";
+  ctx.beginPath();
+  ctx.rect(0,0,ctx.canvas.width,ctx.canvas.height);
+  ctx.rect(left-pad,top-pad,W+2*pad,H+2*pad);
+  ctx.fill("evenodd");
+  ctx.restore();
+}
+function drawBoardSides(){
+  const {tiles}=board;
+  for(const {button,path,r,region,empty} of tiles){
+    const canvas=button.firstElementChild,{width:w,height:h}=canvas;
+    const grid=phaseGrid(field,path),W=grid.width,H=grid.height;
+    const left=r-Math.floor(W/2)-region.left,top=r-Math.floor(H/2)-region.top;
+    sideWindows.set(button,{left,top,w,h,W,H});
+    const signs=phaseMaps.get(button).nextElementSibling;
+    if(empty){signs.hidden=true;continue}
+    const data=pixelsFor(0,w,boardBackground(w,h,region),false,field,w*grid.step,{left,top,grid});
+    const ctx=canvas.getContext("2d",{alpha:false});
+    ctx.putImageData(new ImageData(data,w,h),0,0);
+    drawZero(ctx,left,top,1,path);
+    shadeCorners(ctx,left,top,W,H,current===0?2:0);
+    const side=Math.min(2*r,1536);
+    drawPhaseSigns(signs,side,side,true,W,1);
+  }
 }
 // At 45 degrees each row loses one cell of room on each side per row
 // away from centre. The greatest extent occurs at one of the two midlines.
@@ -1092,14 +1170,7 @@ function setDiamond(button,radius,w,h,W,H,left,top,scale=1,at=current){
     const rim=film&&main?radius:radius*2*extent/Math.min(w,h);
     button?.style.setProperty("--radius",rim+"px");
     // Shade only the display bitmap, keeping the full cell rectangle and zero outlines.
-    const ctx=(button?.firstElementChild??reel.scratch).getContext("2d");
-    ctx.save();
-    ctx.fillStyle="rgba(4,12,20,.66)";
-    ctx.beginPath();
-    ctx.rect(0,0,w,h);
-    ctx.rect(left-pad,top-pad,W+2*pad,H+2*pad);
-    ctx.fill("evenodd");
-    ctx.restore();
+    shadeCorners((button?.firstElementChild??reel.scratch).getContext("2d"),left,top,W,H,pad);
   }
   return fits;
 }
@@ -1186,8 +1257,8 @@ function drawMainSigns(w,h,grid,diamond,step){
     return;
   }
   let width=w,height=h,lowerControls=signPosition==="center";
-  const inside=diamond&&!film&&signPosition==="split";
-  if(inside){
+  const inside=diamond&&!film&&(board||signPosition==="split");
+  if(inside&&signPosition==="split"){
     const radius=Math.min(w,h,Math.max(grid.width,grid.height))/2;
     // At distance d from the centre the diamond is 2*(radius-d) wide.
     // Leave room for the longer address and its strokes on both sides.
@@ -1196,10 +1267,14 @@ function drawMainSigns(w,h,grid,diamond,step){
     const [top,bottom]=XorMark.centers(1,1,"split");
     height=Math.round(2*distance/(bottom-top));
     lowerControls=distance<playRadius*devicePixelRatio+Math.max(9*devicePixelRatio,width*.055);
+  }else if(inside){
+    width=height=Math.floor(Math.min(w,h)/2);
   }
   $("stage").classList.toggle("sign-center",lowerControls);
-  if(mainSigns.width!==width)mainSigns.width=width;
-  if(mainSigns.height!==height)mainSigns.height=height;
+  const ratio=board?Math.min(1,1536/Math.max(width,height)):1;
+  const bitmapWidth=Math.round(width*ratio),bitmapHeight=Math.round(height*ratio);
+  if(mainSigns.width!==bitmapWidth)mainSigns.width=bitmapWidth;
+  if(mainSigns.height!==bitmapHeight)mainSigns.height=bitmapHeight;
   mainSigns.style.width=inside?100*width/w+"%":"";
   mainSigns.style.height=inside?100*height/h+"%":"";
   mainSigns.style.margin=inside?"auto":"";
@@ -1207,20 +1282,48 @@ function drawMainSigns(w,h,grid,diamond,step){
   signs.clearRect(0,0,width,height);
   stamp(signs);
 }
+function drawBoard(){
+  const {main:{r,region},W,H,w,h,centerX,centerY}=board;
+  const left=r-Math.floor(W/2)-region.left,top=r-Math.floor(H/2)-region.top;
+  const ctx=screen.getContext("2d",{alpha:false});
+  const data=pixelsFor(0,screen.width,boardBackground(screen.width,screen.height,region),
+    false,field,screen.width,{left,top});
+  if(compareMode&&rawField.bits)compareVisible(data,screen.width,screen.height,left,top,1,field,rawField);
+  ctx.putImageData(new ImageData(data,screen.width,screen.height),0,0);
+  drawZero(ctx,left,top,1,[]);
+  shadeCorners(ctx,left,top,W,H,current===0?Math.ceil(2*devicePixelRatio):0);
+  drawMainSigns(2*r,2*r,{width:W,height:H},true,1);
+  drawBoardSides();
+  const x0=Math.floor(W/2)-centerX,y0=Math.floor(H/2)-centerY;
+  const x=clamp(x0/W,0,1),y=clamp(y0/H,0,1);
+  area={x,y,nx:clamp((x0+w)/W,0,1)-x,ny:clamp((y0+h)/H,0,1)-y};
+  pictures.classList.remove("cropped","averaged");
+  sampleControls(0,false);
+  if(!drag&&!busy&&!autoSave&&current===+frame.value)showFilm(1,1);
+  map.classList.remove("snap-x","snap-y");
+  setMapWindow(x,y,area.nx,area.ny);
+  updateScale(1,1,{width:W,height:H,left:-x0,top:-y0},h);
+}
 function showView(refreshSides=false){
   if(!field)return;
   const W=field.width,H=field.height;
   const paper=mode==="paper",zoom=film?Number(mode)||0:Math.max(1,Number(mode)||1);
+  const whole=diamondWindows&&!film&&!paper;
+  if(whole&&!board)for(const pic of pics.slice(1))pic.closest(".family").classList.remove("squareGroup");
+  pictures.classList.toggle("board",whole);
+  if(whole){
+    board=diamondBoard();
+    drawBoard();
+    return;
+  }
+  board=null;
   const layout=film?filmLayout(W,H,zoom,paper,paperWidth()):null;
   if(layout){
     pictures.style.setProperty("--film-width",layout.width+"px");
     pictures.style.setProperty("--film-height",layout.height+"px");
     pictures.classList.toggle("compactFilm",layout.compact);
   }
-  if(refreshSides){
-    if(!film)layoutSideGroups();
-    fitMainDiamond(W,H,zoom||1);
-  }
+  if(refreshSides&&!film)layoutSideGroups();
   const radius=deviceSize(screen);
   const {width:w,height:h}=screen;
   const depth=layout?.depth??0;
@@ -1262,6 +1365,10 @@ function showView(refreshSides=false){
   if(drag&&!drag.waitForPan)drawGuides(ctx,w,h,nx,ny,snapX,snapY);
   if(film&&drag)updateFilmMaps();
   else setMapWindow(x,y,nx,ny);
+  updateScale(step,zoom,grid,h);
+}
+function updateScale(step,zoom,grid,h){
+  const W=field.width,H=field.height;
   const scale=1/step;
   const level=Math.log2(scale);
   const label=level===0?"1":level>0?"+"+level:"−"+Math.abs(level);
@@ -1287,12 +1394,13 @@ function showView(refreshSides=false){
   }
   map.title="Масштаб "+label+" · строки "+first+"–"+last;
   $("less").disabled=film?atMinimum:zoom<=1;
-  $("more").disabled=scale>=8;
+  $("more").disabled=!!board||scale>=8;
+  $("average").disabled=!!board;
   $("filmLess").disabled=!film||atMinimum;
   $("filmMore").disabled=!film||scale>=8;
 }
 function setMode(next){
-  mode=String(next);
+  mode=diamondWindows&&!film&&next!=="paper"?"1":String(next);
   if(!film&&mode!=="paper"&&!(Number(mode)>=1))mode="1";
   if(film&&field&&Number(mode)>0){
     mode=String(Math.max(filmMinScale(field.width,field.height),Number(mode)));
@@ -1303,7 +1411,7 @@ function setMode(next){
 }
 function view(next){
   sideFocus=null;
-  if(!film&&(next==="fit"||next==="paper"))cx=cy=.5;
+  if(!film&&(diamondWindows||next==="fit"||next==="paper"))cx=cy=.5;
   setMode(next);
   if(field)paint();
 }
@@ -1339,6 +1447,49 @@ function navigate(e){
   showView(!!drag.side||hadFocus);
 }
 function bindNavigation(){
+  let pan=null,blockClick=false;
+  function endPan(){
+    if(!pan)return;
+    if(pan.moved)blockClick=true;
+    pan=null;
+  }
+  pictures.addEventListener("pointerdown",e=>{
+    blockClick=false;
+    if(!board||busy||!e.isPrimary||e.button!==0)return;
+    if(!board.limitX&&!board.limitY)return;
+    pan={id:e.pointerId,x:e.clientX,y:e.clientY,cx,cy,moved:false};
+  },true);
+  pictures.addEventListener("pointermove",e=>{
+    if(!board||!pan||e.pointerId!==pan.id||!e.buttons)return;
+    const dx=e.clientX-pan.x,dy=e.clientY-pan.y;
+    if(!pan.moved){
+      if(Math.hypot(dx,dy)<4)return;
+      pictures.setPointerCapture(e.pointerId);
+      pan.moved=true;
+    }
+    cx=pan.cx-dx*devicePixelRatio/board.W;
+    cy=pan.cy-dy*devicePixelRatio/board.H;
+    showView();
+  },true);
+  // Touch moves implicit capture from the pressed tile to the whole board.
+  // Its first lostpointercapture must not end the gesture on the new owner.
+  pictures.addEventListener("lostpointercapture",e=>{
+    if(e.target===pictures&&e.pointerId===pan?.id)endPan();
+  });
+  for(const event of ["pointerup","pointercancel"])
+    window.addEventListener(event,e=>{if(e.pointerId===pan?.id)endPan()},true);
+  window.addEventListener("blur",endPan);
+  pictures.addEventListener("click",e=>{
+    if(blockClick&&e.detail){e.preventDefault();e.stopImmediatePropagation();blockClick=false}
+  },true);
+  pictures.addEventListener("keydown",e=>{
+    if(!board)return;
+    const delta=arrowDelta(e);
+    if(!delta)return;
+    e.stopPropagation();
+    cx+=delta[0]*board.w/board.W/5;cy+=delta[1]*board.h/board.H/5;
+    showView();
+  },true);
   for(const button of shapeButtons)button.onclick=()=>{
     const next=button.dataset.shape==="diamond";
     if(next===diamondWindows)return;
@@ -1346,6 +1497,8 @@ function bindNavigation(){
     syncWindowShape();
     try{localStorage.setItem(shapeKey,button.dataset.shape)}catch{}
     sideFocus=drag=null;
+    cx=cy=.5;
+    if(next&&!film)setMode("1");
     if(field)showView(true);
   };
   views.forEach(b=>b.onclick=()=>view(b.dataset.view));
@@ -1371,7 +1524,7 @@ function bindNavigation(){
     el.onpointerdown=e=>{
       if(!field||busy||e.button!==0||!e.isPrimary||drag)return;
       const mini=el===map, r=el.getBoundingClientRect();
-      if(!mini&&(film||!Number(mode)))return;
+      if(!mini&&(board||film||!Number(mode)))return;
       if(mini&&sideFocus){sideFocus=null;showView(true)}
       if(mini){
         const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
@@ -1407,6 +1560,7 @@ function bindNavigation(){
     button.onpointerdown=e=>{
       if(!e.isPrimary||e.button!==0)return;
       moved=false;
+      if(board){moved=false;return}
       const win=sideWindows.get(button);
       if(!field||busy||drag||!win)return;
       const {left,top,w,h,W,H}=win,r=button.getBoundingClientRect();

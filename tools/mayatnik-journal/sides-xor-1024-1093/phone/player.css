@@ -114,17 +114,38 @@ a:hover{filter:brightness(.88)}
     50% calc(var(--near) + 2px),calc(var(--near) + 2px) 50%,50% calc(var(--far) - 2px),calc(var(--far) - 2px) 50%,50% calc(var(--near) + 2px))
 }
 #pictures .phaseDiamond[aria-pressed=true]:not(:hover,:focus-visible)::before{background:var(--ice)}
-/* Keep the innermost corners of the 64 phases clear of the main tips.
-   The two rows leave room for each tip to extend a little into the gap. */
-@media(min-width:601px){
-  #pictures[data-layers="3"]:not(.filmMode,.paper){
-    --w:max(calc(var(--h)*var(--aspect,.722)),min(calc(var(--main-span,0px) - var(--h)*.075),calc(var(--space) - var(--h)*.3)))
-  }
+/* The board is a viewport. Each tile keeps its own full, unclipped coordinates. */
+#pictures.board{
+  width:var(--space);height:var(--available);display:block;overflow:clip;
+  isolation:isolate;touch-action:none;cursor:grab
 }
-#pictures.wideDiamond #stage{justify-self:center;width:max(var(--w),var(--fit-diameter))}
-#pictures.wideDiamond .family{z-index:2;pointer-events:none}
-#pictures.wideDiamond .family:not(.squareGroup) :is([data-pic],[data-sub]){pointer-events:auto}
-#pictures .family .phaseDiamond>.phaseTag{right:calc(50% - var(--radius) + 2px)}
+#pictures.board:active{cursor:grabbing}
+#pictures.board .outside{display:none!important}
+#pictures.board:not(.verticalPan),#pictures.board:not(.verticalPan) :is(.phaseDiamond,.edge){touch-action:pan-y pinch-zoom}
+#pictures.board .phaseDiamond>.phaseSigns[hidden]{display:none}
+#pictures.board .family .phaseSigns{width:48%;height:48%;margin:auto}
+#pictures.board #stage{
+  position:absolute;inset:0;margin:auto;width:min(100%,max(280px,var(--center)));
+  pointer-events:none
+}
+#pictures.board #stage :is(#transport,.edge){pointer-events:auto}
+#pictures.board #stage .edge{width:min(6%,36px)}
+#pictures.board .family,#pictures.board .family .branch{display:contents}
+#pictures.board :is(.phaseTile,[data-sub],[data-pic="0"]){
+  position:absolute;left:var(--x);top:var(--y);width:var(--size);height:var(--size);
+  aspect-ratio:auto;transform:none
+}
+#pictures.board .phaseTile{pointer-events:none;z-index:2}
+#pictures.board .phaseTile>[data-pic]{height:100%;aspect-ratio:auto}
+#pictures.board .family [data-sub]{display:block;z-index:2}
+#pictures.board .phaseDiamond{
+  --radius:50%;clip-path:var(--window);pointer-events:auto;cursor:inherit;touch-action:none
+}
+#pictures.board .phaseDiamond>canvas:first-child{
+  inset:auto;left:var(--slice-x);top:var(--slice-y);width:var(--slice-w);height:var(--slice-h);clip-path:none
+}
+#pictures.board .phaseMap{display:none}
+#pictures.board .family .phaseDiamond>.phaseTag{right:2px}
 #stage [data-pic="0"]{isolation:isolate}
 /* When all the samples fit, make use of the space between the four corner phases. */
 #pictures .family.squareGroup,#pictures[data-layers="3"] .squareGroup .branch{

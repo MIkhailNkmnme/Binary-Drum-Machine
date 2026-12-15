@@ -18,7 +18,7 @@ const rgb=code=>[0,2,4].map(i=>parseInt(code.slice(i,i+2),16));
 const pack=([r,g,b])=>(0xff000000 | b<<16 | g<<8 | r)>>>0;
 const words=s=>s.split(" ").map(hex=>pack(rgb(hex)));
 const source=words(native);
-function gradient(tones,kind,variant,W=1080,H=2400,levels=2048){
+function gradient(tones,kind,variant,W=1080,H=2400,levels=2048,region=null){
   const colors=tones.split(" ").map(rgb),lut=new Uint32Array(2049);
   const pivot=.36+variant*.026;
   for(let j=0;j<=2048;j++){
@@ -26,11 +26,12 @@ function gradient(tones,kind,variant,W=1080,H=2400,levels=2048){
     const t=s*(.55+.45*s*(3-2*s));
     lut[j]=pack(colors[k].map((v,c)=>Math.round(v+(colors[k+1][c]-v)*t)));
   }
+  const {left=0,top=0,width=W,height=H}=region??{};
   const pixels=new Uint32Array(W*H);
   for(let y=0;y<H;y++){
-    const v=(y+.5)/H,dy=2*v-1;
+    const v=(top+y+.5)/height,dy=2*v-1;
     for(let x=0;x<W;x++){
-      const u=(x+.5)/W,dx=2*u-1;
+      const u=(left+x+.5)/width,dx=2*u-1;
       let t;
       switch(kind){
         case 0:t=Math.sqrt(.45*dx*dx+.72*dy*dy);break;
