@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { editorRoute, JournalEditor } from './editor.mjs';
+import { checkpointRoute } from './player-library.mjs';
 import { getFormat, uploadFile, freshFile, mediaType, isPublicMediaKey, serveMedia, uploadMedia } from './media.mjs';
 export { JournalEditor };
 
@@ -146,10 +147,17 @@ export default {
     const url = new URL(request.url);
     try {
       if (request.method === 'OPTIONS' && url.pathname.startsWith('/mayatnik-api/')) {
-        return reply({}, 200, {'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type'});
+        return reply({}, 200, {'Access-Control-Allow-Methods':'GET, HEAD, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization'});
       }
       if (request.method === 'POST' && request.headers.get('Origin') !== ORIGIN) {
         return reply({error:'Откройте Маятник или журнал на 1001100.online.'}, 403);
+      }
+      if (url.pathname==='/mayatnik-api/checkpoints'||url.pathname.startsWith('/mayatnik-api/checkpoints/')) {
+        const response=await checkpointRoute(request,env,url);
+        const headers=new Headers(response.headers);
+        headers.set('Access-Control-Allow-Origin',ORIGIN);
+        if(!headers.has('Cache-Control'))headers.set('Cache-Control','no-store');
+        return new Response(response.body,{status:response.status,headers});
       }
       if (url.pathname.startsWith('/mayatnik-api/editor/')) {
         const response = await editorRoute(request, env, url);

@@ -297,7 +297,7 @@
       !event.target.closest?.('input:not([type="range"]), textarea, select');
   }
 
-  function mountCodeDialog(host, isHidden, hide) {
+  function mountCodeDialog(host, isHidden, hide, onVerified) {
     const dialog = document.createElement('dialog');
     dialog.className = 'zerk-watermark-dialog';
     dialog.dataset.noRec = '';
@@ -344,6 +344,12 @@
         input.focus();
         return;
       }
+      if (onVerified) {
+        submit.disabled = true;
+        try { await onVerified(new TextDecoder().decode(code)); } catch { /* The sign dialog still works if the library is offline. */ }
+        finally { code.fill(0); submit.disabled = false; }
+      }
+      if (!dialog.open || version !== attempt) return;
       hide();
       dialog.close();
     });

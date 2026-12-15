@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 
 import { isUploadKey } from './media.mjs';
+import { verifyPlayerPassword } from './player-password.mjs';
 
 const ARCHIVE = /^image-journal-\d{4}-\d{2}-\d{2}\/[a-z0-9-]+\.(?:png|webp|gif)$/;
 const tokenPattern = /^[a-f0-9]{64}$/;
@@ -27,6 +28,7 @@ export class JournalEditor extends DurableObject {
     return this.sql.exec('SELECT 1 FROM sessions WHERE id = ? AND expires > ?', id, Date.now()).toArray().length === 1;
   }
   end(id) { this.sql.exec('DELETE FROM sessions WHERE id = ?', id); }
+  async verifyPlayerPassword(password) { return await verifyPlayerPassword(password); }
   hide(key) { this.sql.exec('INSERT OR IGNORE INTO withdrawn VALUES (?)', key); }
   hidden() { return this.sql.exec('SELECT key FROM withdrawn').toArray().map(row => row.key); }
 }

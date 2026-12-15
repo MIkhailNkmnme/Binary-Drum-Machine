@@ -18013,6 +18013,8 @@
       const scene = await response.json();
       // The original album sampled odd frames, but a unit step must also show even ones.
       scene.settings.sideFrameMode="all";
+      const modelHash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify({settings:scene.settings,routes:scene.routes})));
+      const modelId=Array.from(new Uint8Array(modelHash),value=>value.toString(16).padStart(2,"0")).join("");
       const routes = scene.routes.map(entries => new Map(entries));
       let raster, points, colors={}, start, period;
       // Invert one ordinary XOR pass after coverage stops growing. The parent
@@ -18059,6 +18061,45 @@
           if (tiles.length !== 2 || width !== rows-1 || blend !== "xor" || !sideRecolor)
             throw Error("Не удалось восстановить раскладку XOR.");
           raster = {width,height,pixels:new Uint32Array(width*height)};
+        },
+        get calculatedFrame() { return frame; },
+        captureState(expectedFrame=frame) {
+          if (!raster || frame !== expectedFrame) return null;
+          return {modelId,rows:Number(size.value), frame, width:field.W, height:field.H,
+            colors:structuredClone(colors), bits:field.val.slice(),
+            motion:structuredClone({...captureMotionState(),apexWave,voidLevels:field.voidLevels})};
+        },
+        restoreState(saved) {
+          const rows=saved?.rows, at=saved?.frame, motion=saved?.motion;
+          if(saved?.modelId!==modelId)throw Error("Состояние относится к другой версии схемы расчёта.");
+          if (![256,512,1024,2048,4096].includes(rows) || !Number.isSafeInteger(at) || at<0 || at>3*rows/2+2*rows*rows ||
+              saved.width!==2*rows-1 || saved.height!==rows-1 || Object.prototype.toString.call(saved.bits)!=='[object Int8Array]' || saved.bits.length!==saved.width*saved.height ||
+              !motion || !Array.isArray(motion.branches) || motion.branches.length!==2 || !Array.isArray(motion.jointPoints) || motion.jointPoints.length!==2 ||
+              !motion.spiral || !Number.isSafeInteger(motion.column) || Math.abs(motion.column)>saved.width ||
+              !Number.isSafeInteger(motion.firstPaintedRow) || motion.firstPaintedRow<0 || motion.firstPaintedRow>saved.height ||
+              !Number.isSafeInteger(motion.endPaintedRow) || motion.endPaintedRow<0 || motion.endPaintedRow>saved.height)
+            throw Error("Несовместимое состояние рассчитанного кадра.");
+          for (const branch of motion.branches)
+            if (!Number.isSafeInteger(branch.column) || Math.abs(branch.column)>saved.width || ![-1,1].includes(branch.direction))
+              throw Error("Повреждено положение маятника.");
+          for (const point of motion.jointPoints)
+            if (!Number.isFinite(point.center) || !Number.isFinite(point.top) || Math.abs(point.center)>saved.width*2 || Math.abs(point.top)>saved.height*2)
+              throw Error("Повреждены вершины маятника.");
+          for (const bit of saved.bits) if (bit!==-1 && bit!==0 && bit!==1) throw Error("Повреждены клетки рассчитанного кадра.");
+          if (motion.voidLevels!=null && (Object.prototype.toString.call(motion.voidLevels)!=='[object Uint8Array]' || motion.voidLevels.length!==saved.bits.length))
+            throw Error("Повреждены уровни поля.");
+          const incoming=saved.colors??{};
+          if(!incoming||Object.prototype.toString.call(incoming)!=='[object Object]')throw Error("Повреждены параметры раскраски.");
+          for(const key of ["factor","widthSubtractOne","horizontalMotion","verticalMotion","triangleOnly","triangleSide","singleMiddleRow","buildMode"])
+            if(Object.hasOwn(incoming,key)&&incoming[key]!==scene.settings[key])throw Error("Состояние относится к другой схеме расчёта.");
+          colors=structuredClone(incoming);
+          this.configure(rows);
+          if(field.W!==saved.width || field.H!==saved.height)throw Error("Изменился формат поля.");
+          const checkpoint={...structuredClone(motion),bits:saved.bits,width:saved.width,height:saved.height};
+          restoreCheckpoint(at,checkpoint);
+          if(checkpointLimit)checkpoints.set(at,checkpoint);
+          clearAreaFillHistory();invalidateContourRegions();
+          return frame;
         },
         readyFrames(keep=false) {
           // Retain displayed states within the existing checkpoint budget.

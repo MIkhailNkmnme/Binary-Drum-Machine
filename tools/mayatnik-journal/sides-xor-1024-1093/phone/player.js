@@ -326,8 +326,9 @@ const target=choices("target",[1,0,2,3,4],0,n=>phaseRomans[n]||"◇",targetName,
 const quality=choices("quality",[135,270,540,1080,2160],1080,String,n=>n+" × "+n*20/9,showResolution);
 const watermark=window.ZerkaliusWatermark;
 let openWatermarkDialog;
+let checkpointUI=null,paintState={};
 function registerHide(isHidden,hide){
-  openWatermarkDialog=watermark.mountCodeDialog(document.body,isHidden,hide);
+  openWatermarkDialog=watermark.mountCodeDialog(document.body,isHidden,hide,code=>checkpointUI?.login(code));
   openCode.onclick=openWatermarkDialog;
   return openWatermarkDialog;
 }
@@ -597,7 +598,7 @@ function countCellColors(){
 }
 function mountPaint(){
   const panel=$("paintBox"), toggle=$("paintToggle"), original=engine.original;
-  let changes={}, active=-1;
+  let changes={...paintState}, active=-1;
   toggle.onclick=()=>{
     panel.hidden=!panel.hidden;
     toggle.setAttribute("aria-expanded",String(!panel.hidden));
@@ -607,6 +608,7 @@ function mountPaint(){
   const refresh=[];
   function apply(patch){
     Object.assign(changes,patch);
+    paintState={...changes};
     engine.recolor(changes);
     paintRevision++;
     refresh.forEach(update=>update());
@@ -1204,6 +1206,7 @@ function bindNavigation(){
   }
 }
 function paint(preview=false){
+  checkpointUI?.queueAuto();
   updateStepTargets();
   phaseInfo();
   pictures.style.setProperty("--aspect",String(field.width/field.height));
@@ -1234,6 +1237,7 @@ function stop(){
   $("play").ariaLabel="Пуск";
   $("playBack").setAttribute("aria-pressed","false");
   $("playBack").ariaLabel="Воспроизвести назад";
+  checkpointUI?.queueAuto();
 }
 let nextPreviewAt=0;
 function displayReached(preview=false){
@@ -1278,6 +1282,7 @@ function launch(at){
       if(!await seek(at,id)||!valid(id))return;
       displayReached();
       syncReady(true);
+      checkpointUI?.queueAuto();
       status("");
       $("playBack").disabled=$("play").disabled=$("back").disabled=$("next").disabled=false;
       $("gif").disabled=$("png").disabled=false;
@@ -1901,6 +1906,7 @@ async function fillFilm(job,missing,sample,zoom){
     rawField=engine.render();
     if(!chain.length)field=rawField;
     syncReady(true);
+    checkpointUI?.queueAuto();
   }
 }
 function bindStage(){
@@ -2262,6 +2268,83 @@ frame.value=from.value;
 updateTracks();
 selectPic(0);
 openGuideLink();
+function checkpointView(){
+  return {preset:presetIndex,mode,cx,cy,chain:[...chain],selection:[...selection],phaseDepth:preferredDepth,
+    step,fps:fps.value,from:+from.value,to:+to.value,inverted,signPosition,film:!!film,filmNeighborCount,filmDensity};
+}
+function canCaptureCheckpoint(){
+  return !!field&&!busy&&!playing&&current===+frame.value&&engine?.calculatedFrame===current;
+}
+async function checkpointPreview(){
+  const canvas=document.createElement("canvas"),w=Math.min(384,rawField.width),h=Math.max(1,Math.round(rawField.height*w/rawField.width));
+  canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext("2d",{alpha:false});
+  ctx.putImageData(new ImageData(pixelsFor(0,w,background(w,false,h),false,rawField,rawField.width),w,h),0,0);
+  XorMark.draw(ctx,imageBright(recipe),{...settings,position:signPosition},true);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+  if(!blob)throw Error("Не удалось подготовить превью кадра.");
+  return blob;
+}
+async function captureCheckpoint(automatic){
+  if(!engine?.captureState)throw Error("Обновите плеер для сохранения рассчитанных кадров.");
+  if(automatic){
+    if(!canCaptureCheckpoint())return null;
+    const snapshot=engine.captureState(current);
+    return snapshot?{snapshot,view:checkpointView()}:null;
+  }
+  if(!field||busy)throw Error("Дождитесь окончания расчёта.");
+  stop();const at=current,id=++version;reel.job=null;lock(true);
+  try{
+    if(!await seek(at,id,"Подготовка состояния… "))throw Error("Сохранение отменено.");
+    rawField=engine.render();field=phaseField(rawField);
+    const snapshot=engine.captureState(at);
+    if(!snapshot)throw Error("Расчёт кадра ещё не закончен.");
+    const view=checkpointView(),preview=await checkpointPreview();
+    return {snapshot,view,preview};
+  }finally{
+    lock(false);status("");reached=engine.calculatedFrame;frame.value=reached;
+    updateTracks();displayReached();syncReady(true);
+  }
+}
+async function restorePlayerCheckpoint(saved){
+  stop();++version;reel.job=null;lock(true);
+  try{
+    engine.restoreState(saved);
+    film=null;filmFrames.hidden=true;filmToggle.setAttribute("aria-pressed","false");
+    $("studio").classList.remove("filmActive");pictures.classList.remove("filmMode","moving");
+    $("stage").classList.remove("panPending");pictures.style.removeProperty("--pan-preview-x");pictures.style.removeProperty("--pan-preview-y");
+    clearFilm();rows.value=saved.rows;
+    const view=saved.view||{};
+    paintState=saved.colors||{};$("paintBox").replaceChildren();mountPaint();paintRevision++;
+    reached=current=saved.frame;rawField=engine.render();chain=[];
+    let source=rawField;
+    if(Array.isArray(view.chain))for(const n of view.chain.slice(0,12)){
+      if(![1,2,3,4].includes(n)||source.width<2||source.height<2)break;
+      chain.push(n);source=phaseField(rawField,chain);
+    }
+    field=source;selection=Array.isArray(view.selection)?view.selection.filter(n=>[1,2,3,4].includes(n)).slice(0,12):[];
+    preferredDepth=[0,1,2,3].includes(view.phaseDepth)?view.phaseDepth:2;
+    cx=Number.isFinite(view.cx)&&Math.abs(view.cx)<1e6?view.cx:.5;cy=Number.isFinite(view.cy)&&Math.abs(view.cy)<1e6?view.cy:.5;
+    const zoom=Number(view.mode);
+    setMode(["fit","paper"].includes(view.mode)?view.mode:zoom>0&&zoom<=8?zoom:1);
+    inverted=view.inverted===true;$("invert").setAttribute("aria-pressed",String(inverted));
+    if(signPositions.includes(view.signPosition))signPosition=view.signPosition;
+    filmNeighborCount=Number.isInteger(view.filmNeighborCount)&&view.filmNeighborCount>=0&&view.filmNeighborCount<=128&&view.filmNeighborCount%2===0?view.filmNeighborCount:0;
+    delete filmCount.dataset.maximum;filmDensity=[0,1,2].includes(view.filmDensity)?view.filmDensity:0;
+    sideFocus=drag=null;phaseInfo();setLimits();setStep(Number.isInteger(view.step)?view.step:2);
+    if([1,2,5,10,20].includes(Number(view.fps)))fps.value=view.fps;
+    from.value=Number.isSafeInteger(view.from)?view.from:current;
+    to.value=Number.isSafeInteger(view.to)?Math.max(+from.value,view.to):Math.min(orbit().last,current+31*step);
+    frame.value=current;selectPic(0);
+    setPalette(Number.isInteger(view.preset)&&recipes[view.preset]?view.preset:start,false);
+    lock(false);status("");updateTracks();displayReached();syncReady(true);
+    if(params.get("film")==="1"||view.film===true)toggleFilm();
+    checkpointUI?.queueAuto();
+  }finally{lock(false)}
+}
+checkpointUI=window.ZerkaliusPlayerCheckpoints.mount({root:$("checkpointControls"),capture:captureCheckpoint,
+  restore:restorePlayerCheckpoint,preview:checkpointPreview,canCapture:canCaptureCheckpoint,loadError:message,
+  current:()=>({frame:current,rows:rows.value}),stamp:()=>JSON.stringify({frame:current,rows:rows.value,view:checkpointView(),paint:paintState})});
 const host=document.createElement("iframe");
 host.hidden=true;
 host.title="Расчёт XOR";
@@ -2269,9 +2352,10 @@ host.onload=async()=>{
   try{
     engine=await host.contentWindow.xorWallpaper;
     if(!engine)throw Error("Движок временно недоступен. Обновите страницу.");
-    mountPaint();bind();lock(false);configure(+frame.value);
+    mountPaint();bind();lock(false);
+    if(!await checkpointUI.start())configure(+frame.value);
   }catch(e){message(e)}
 };
-host.src="/mayatnik/romb-2.html?wallpaper=1093&v=571";
+host.src="/mayatnik/romb-2.html?wallpaper=1093&v=572";
 document.body.append(host);
 })();
