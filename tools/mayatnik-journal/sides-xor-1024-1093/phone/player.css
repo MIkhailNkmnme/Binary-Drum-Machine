@@ -569,8 +569,10 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 #pictures.filmMode #stage.panPending>[data-pic="0"],#pictures.filmMode .panPending>.filmViewport,#pictures.filmMode .panPending>.filmPhases{filter:brightness(.35)}
 #pictures.filmMode #stage>[data-pic="0"]>canvas:first-child,.filmViewport>canvas{transform:translate(calc(var(--pan-preview-x) + var(--pan-base-x,0px)),calc(var(--pan-preview-y) + var(--pan-base-y,0px)))}
 .filmPhases{position:absolute;inset:0;pointer-events:none}
-.filmPhase{position:absolute;overflow:clip;background:#181818;border:1px solid #555;container-type:inline-size}
+.filmPhase{position:absolute;overflow:clip;background:#181818;border:1px solid #555;container-type:inline-size;pointer-events:auto}
 .filmPhase>.phaseTag{position:absolute;z-index:1;top:50%;right:2px;transform:translateY(-50%);gap:2px;padding:1px;background:#181818d9;color:#ddd;font:clamp(4px,18cqw,10px)/1.1 var(--player-font)}
+.filmPhase>.phaseTag{opacity:0}
+.filmPhase:hover>.phaseTag{opacity:1}
 #pictures .filmPhase canvas{display:block;width:100%;height:100%;transform:translate(calc((var(--pan-preview-x) + var(--pan-base-x,0px)) * var(--phase-size)),calc((var(--pan-preview-y) + var(--pan-base-y,0px)) * var(--phase-size)))}
 #pictures.filmMode .edge{touch-action:pinch-zoom}
 #pictures.filmMode.moving,#pictures.filmMode.moving *{cursor:grabbing}
@@ -584,7 +586,8 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 #pictures .pastFrame:is(:hover,:focus-visible,.linked){background:#222}
 #pictures .pastFrame:is(:hover,:focus-visible,.linked) canvas{opacity:.86}
 #pictures .pastFrame:empty{background:#13242d}
-#pictures .pastFrame:empty::after{content:attr(data-frame);font:18px var(--player-font);color:var(--muted)}
+#pictures .pastFrame:empty::after{content:attr(data-frame);font:18px var(--player-font);color:var(--muted);opacity:0}
+#pictures .pastFrame:empty:is(:hover,:focus-visible)::after{opacity:1}
 #studio:not(.filmActive) :is(#filmExit,#filmPitch,#filmPhases,#filmAverage,#filmZoom){display:none}
 #studio.filmActive #filmToggle{display:none}
 #filmConsole :is(#filmToggle,#filmExit){grid-area:1/1}
@@ -630,7 +633,8 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
   position:relative;flex:0 0 var(--tile);min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;
   font-size:12px;line-height:1;background:#111d26;outline:none;border-radius:2px;white-space:nowrap;overflow:visible
 }
-#filmTrack button>span{position:absolute;top:calc(100% + 10px);left:0;width:100%;height:19px;display:grid;place-items:center;background:inherit}
+#filmTrack button>span{position:absolute;top:calc(100% + 10px);left:0;width:100%;height:19px;display:grid;place-items:center;background:inherit;opacity:0}
+#filmTrack button:is(:hover,:focus-visible)>span{opacity:1}
 #filmTrack canvas{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #filmTrack .filmMiniMap{position:absolute;z-index:1;display:block;border:1px solid #fff;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #0008;pointer-events:none}
 #filmTrack button[aria-current=true]{background:#ccc;color:#111}

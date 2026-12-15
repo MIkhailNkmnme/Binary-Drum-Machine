@@ -996,7 +996,7 @@ function showView(refreshSides=false){
   const radius=deviceSize(screen);
   const {width:w,height:h}=screen;
   const W=field.width,H=field.height;
-  const paper=mode==="paper",zoom=Number(mode)||0;
+  const paper=mode==="paper",zoom=film?Number(mode)||0:Math.max(1,Number(mode)||1);
   const native=paperWidth();
   const depth=zoom?0:fitDepth(paper?Math.max(W,native):W,paper?Math.max(H,native*20/9):H,w,h);
   const nx=zoom?Math.min(1,w/(W*zoom)):1,ny=zoom?Math.min(1,h/(H*zoom)):1;
@@ -1041,19 +1041,21 @@ function showView(refreshSides=false){
   $("scaleRatio").textContent=label;
   $("viewLabel").textContent=label+"\n"+first+"–"+last;
   const minimum=Math.min(1,8/H);
-  $("less").disabled=film?1/step<=minimum*(1+1e-9):!zoom;
+  $("less").disabled=film?1/step<=minimum*(1+1e-9):zoom<=1;
   $("more").disabled=film?1/step>=8:zoom>=8;
   $("filmLess").disabled=!film||1/step<=minimum*(1+1e-9);
   $("filmMore").disabled=!film||1/step>=8;
 }
 function setMode(next){
   mode=String(next);
+  if(!film&&mode!=="paper"&&!(Number(mode)>=1))mode="1";
   pictures.classList.toggle("paper",mode==="paper");
   pictures.classList.toggle("detail",!!Number(mode));
   views.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===mode)));
 }
 function view(next){
   sideFocus=null;
+  if(!film&&(next==="fit"||next==="paper"))cx=cy=.5;
   setMode(next);
   if(field)paint();
 }
@@ -1090,12 +1092,11 @@ function navigate(e){
 }
 function bindNavigation(){
   views.forEach(b=>b.onclick=()=>view(b.dataset.view));
-  $("less").onclick=()=>{if(film)changeFilmScale(-1);else view(+mode>1?+mode/2:"fit")};
+  $("less").onclick=()=>{if(film)changeFilmScale(-1);else view(Math.max(1,(+mode||1)/2))};
   $("more").onclick=()=>{
     if(!field)return;
     if(film){changeFilmScale(1);return}
-    if(+mode)view(+mode*2);
-    else detail();
+    view(Math.min(8,(+mode||1)*2));
   };
   function captureDrag(el,e){
     drag.waitForPan=el!==map&&e.pointerType==="touch"&&!wide.matches;
@@ -1456,6 +1457,7 @@ function toggleFilm(){
       field=phaseField(rawField);
       target.value=prev.target;
     }
+    setMode(mode);
   }
   sideFocus=drag=null;
   pictures.classList.remove("moving");
@@ -2326,7 +2328,8 @@ async function restorePlayerCheckpoint(saved){
     preferredDepth=[0,1,2,3].includes(view.phaseDepth)?view.phaseDepth:2;
     cx=Number.isFinite(view.cx)&&Math.abs(view.cx)<1e6?view.cx:.5;cy=Number.isFinite(view.cy)&&Math.abs(view.cy)<1e6?view.cy:.5;
     const zoom=Number(view.mode);
-    setMode(["fit","paper"].includes(view.mode)?view.mode:zoom>0&&zoom<=8?zoom:1);
+    const savedMode=["fit","paper"].includes(view.mode)?view.mode:zoom>0&&zoom<=8?zoom:1;
+    setMode(savedMode);
     inverted=view.inverted===true;$("invert").setAttribute("aria-pressed",String(inverted));
     if(signPositions.includes(view.signPosition))signPosition=view.signPosition;
     filmNeighborCount=Number.isInteger(view.filmNeighborCount)&&view.filmNeighborCount>=0&&view.filmNeighborCount<=128&&view.filmNeighborCount%2===0?view.filmNeighborCount:0;
@@ -2338,7 +2341,11 @@ async function restorePlayerCheckpoint(saved){
     frame.value=current;selectPic(0);
     setPalette(Number.isInteger(view.preset)&&recipes[view.preset]?view.preset:start,false);
     lock(false);status("");updateTracks();displayReached();syncReady(true);
-    if(params.get("film")==="1"||view.film===true)toggleFilm();
+    if(params.get("film")==="1"||view.film===true){
+      toggleFilm();
+      setMode(savedMode);
+      showView(true);
+    }
     checkpointUI?.queueAuto();
   }finally{lock(false)}
 }
