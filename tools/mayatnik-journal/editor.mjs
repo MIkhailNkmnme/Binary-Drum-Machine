@@ -19,10 +19,10 @@ export class JournalEditor extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS withdrawn (key TEXT PRIMARY KEY)');
   }
-  start(id) {
+  start(id, lifetime = ttl) {
     const now = Date.now();
     this.sql.exec('DELETE FROM sessions WHERE expires <= ?', now);
-    this.sql.exec('INSERT INTO sessions VALUES (?, ?)', id, now + ttl);
+    this.sql.exec('INSERT INTO sessions VALUES (?, ?)', id, now + lifetime);
   }
   valid(id) {
     return this.sql.exec('SELECT 1 FROM sessions WHERE id = ? AND expires > ?', id, Date.now()).toArray().length === 1;

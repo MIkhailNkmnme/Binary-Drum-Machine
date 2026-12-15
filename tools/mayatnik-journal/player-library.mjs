@@ -4,6 +4,13 @@ const ORIGIN='https://1001100.online';
 const ID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const TOKEN=/^[a-f0-9]{64}$/;
 const MAX_STATE=80*1024*1024;
+const COOKIE='__Host-zerkalius-player';
+const REMEMBER_SECONDS=30*24*60*60;
+const sessionCookie=(token,seconds)=>COOKIE+'='+token+'; Path=/; Max-Age='+seconds+'; Secure; HttpOnly; SameSite=Strict';
+function indexKey(id,created){
+  const reverse=String(9999999999999-Date.parse(created)).padStart(13,'0');
+  return PREFIX+'index/'+reverse+'-'+id+'.json';
+}
 const reply=(body,status=200,headers={})=>Response.json(body,{status,headers});
 const sha=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
 async function jsonBody(request,limit=24576){
@@ -57,6 +64,8 @@ export async function checkpointRoute(request,env,url){
   }
   if(request.method!=='POST')return reply({},405);
   if(request.headers.get('Origin')!==ORIGIN)return reply({error:'Откройте библиотеку на 1001100.online.'},403);
+  const cookie=(request.headers.get('Cookie')||'').split(';').map(part=>part.trim())
+    .find(part=>part.startsWith(COOKIE+'='))?.slice(COOKIE.length+1)||'';
   if(path.length===1&&path[0]==='login'){
     const body=await jsonBody(request,2048),ip=request.headers.get('CF-Connecting-IP');
     if(!ip)return reply({error:'Вход временно недоступен.'},503);
@@ -64,14 +73,39 @@ export async function checkpointRoute(request,env,url){
     if(delay)return reply({error:'Повторите вход через '+delay+' с.'},429,{'Retry-After':String(delay)});
     if(!await editor.verifyPlayerPassword(body.password))return reply({error:'Проверьте пароль.'},401);
     const token=(crypto.randomUUID()+crypto.randomUUID()).replaceAll('-','');
-    await editor.start(await sha('player:'+token));
+    const id=await sha('player:'+token);
+    if(body.remember===true){
+      if(TOKEN.test(cookie))await editor.end(await sha('player:'+cookie));
+      await editor.start(id,REMEMBER_SECONDS*1000);
+      return reply({ok:true},200,{'Set-Cookie':sessionCookie(token,REMEMBER_SECONDS)});
+    }
+    await editor.start(id);
     return reply({token,expires:Date.now()+4*60*60*1000});
   }
-  const token=(request.headers.get('Authorization')||'').replace(/^Bearer /,'');
-  if(!TOKEN.test(token))return reply({error:'Для сохранения введите пароль.'},401);
+  const bearer=(request.headers.get('Authorization')||'').replace(/^Bearer /,'');
+  const token=bearer||cookie;
+  if(path.length===1&&path[0]==='logout'){
+    for(const value of new Set([bearer,cookie])){
+      if(TOKEN.test(value))await editor.end(await sha('player:'+value));
+    }
+    return reply({ok:true},200,{'Set-Cookie':sessionCookie('',0)});
+  }
+  if(!TOKEN.test(token))return reply({error:'Введите пароль библиотеки.'},401);
   const session=await sha('player:'+token);
   if(!await editor.valid(session))return reply({error:'Сеанс завершён. Введите пароль ещё раз.'},401);
   if(path.length===1&&path[0]==='session')return reply({ok:true});
+  if(path.length===2&&path[1]==='delete'&&ID.test(path[0])){
+    const id=path[0],key=PREFIX+'manifests/'+id+'.json';
+    const manifest=await env.MEDIA.get(key);
+    if(!manifest)return reply({error:'Кадр не найден в библиотеке.'},404);
+    const entry=JSON.parse(await manifest.text());
+    if(entry.id!==id||!Number.isFinite(Date.parse(entry.created)))return reply({error:'Неверная карточка кадра.'},409);
+    // Keep the manifest until the other keys are gone so a retry can finish cleanup.
+    await env.MEDIA.delete([indexKey(id,entry.created),PREFIX+'states/'+id+'.zkframe',
+      PREFIX+'previews/'+id+'.png',PREFIX+'drafts/'+id+'.json']);
+    await env.MEDIA.delete(key);
+    return reply({deleted:id});
+  }
   if(!path.length){
     const body=await jsonBody(request);
     if(![256,512,1024,2048,4096].includes(body.rows)||!Number.isSafeInteger(body.frame)||body.frame<0||
@@ -110,8 +144,7 @@ export async function checkpointRoute(request,env,url){
   const entry={id,version:1,frame:draft.frame,rows:draft.rows,title:draft.title,description:draft.description,created:draft.created,bytes:state.size,preview:base+'/preview',state:base+'/state',url:ORIGIN+'/player.html?checkpoint='+id};
   const text=JSON.stringify(entry),options={httpMetadata:{contentType:'application/json; charset=utf-8'}};
   await env.MEDIA.put(PREFIX+'manifests/'+id+'.json',text,options);
-  const reverse=String(9999999999999-Date.parse(draft.created)).padStart(13,'0');
-  await env.MEDIA.put(PREFIX+'index/'+reverse+'-'+id+'.json',text,options);
+  await env.MEDIA.put(indexKey(id,draft.created),text,options);
   await env.MEDIA.delete(PREFIX+'drafts/'+id+'.json');
   return reply(entry,201);
 }

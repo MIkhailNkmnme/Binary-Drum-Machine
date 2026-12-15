@@ -145,17 +145,20 @@ async function readPng(data) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const checkpoints=url.pathname==='/mayatnik-api/checkpoints'||url.pathname.startsWith('/mayatnik-api/checkpoints/');
+    const credentials=checkpoints?{'Access-Control-Allow-Credentials':'true'}:{};
     try {
       if (request.method === 'OPTIONS' && url.pathname.startsWith('/mayatnik-api/')) {
-        return reply({}, 200, {'Access-Control-Allow-Methods':'GET, HEAD, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization'});
+        return reply({}, 200, {...credentials,'Access-Control-Allow-Methods':'GET, HEAD, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization'});
       }
       if (request.method === 'POST' && request.headers.get('Origin') !== ORIGIN) {
         return reply({error:'Откройте Маятник или журнал на 1001100.online.'}, 403);
       }
-      if (url.pathname==='/mayatnik-api/checkpoints'||url.pathname.startsWith('/mayatnik-api/checkpoints/')) {
+      if (checkpoints) {
         const response=await checkpointRoute(request,env,url);
         const headers=new Headers(response.headers);
         headers.set('Access-Control-Allow-Origin',ORIGIN);
+        headers.set('Access-Control-Allow-Credentials','true');
         if(!headers.has('Cache-Control'))headers.set('Cache-Control','no-store');
         return new Response(response.body,{status:response.status,headers});
       }
@@ -247,7 +250,7 @@ export default {
       }});
       return reply({url:url.origin + '/' + key}, saved ? 201 : 200);
     } catch {
-      return reply({error:'Сервис журнала временно недоступен.'}, 503);
+      return reply({error:'Сервис журнала временно недоступен.'}, 503, credentials);
     }
   }
 };
