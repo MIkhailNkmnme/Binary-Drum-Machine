@@ -74,7 +74,9 @@ const shapeKey="xor.phone.windowShape";
 const shapeButtons=[...$("windowShape").querySelectorAll("button")];
 let diamondWindows=true;
 try{diamondWindows=localStorage.getItem(shapeKey)!=="rectangle"}catch{}
+if(["rectangle","diamond"].includes(params.get("shape")))diamondWindows=params.get("shape")==="diamond";
 function syncWindowShape(){
+  $("pictures").classList.toggle("rectangles",!diamondWindows);
   for(const button of shapeButtons)
     button.setAttribute("aria-pressed",String((button.dataset.shape==="diamond")===diamondWindows));
 }

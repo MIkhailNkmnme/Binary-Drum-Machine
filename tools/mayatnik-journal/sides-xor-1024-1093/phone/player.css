@@ -543,6 +543,27 @@ footer{border-top:1px solid var(--line);margin-top:42px;padding:24px 0}
  .dock button{font-size:12px}
 }
 
+/* Keep the grid gutters independent of the 9:20 wallpaper export format.
+   Each extra level adds two half-size branches around its parent window. */
+#pictures.rectangles:not(.filmMode){
+  --family-width:calc((var(--w) - 2px)/2);
+  --side:min(var(--family-width),calc((var(--space) - var(--w))/2));
+  gap:2px
+}
+#pictures.rectangles[data-layers="2"]{--family-width:var(--w)}
+#pictures.rectangles[data-layers="3"]{--family-width:calc(1.5*var(--w))}
+#pictures.rectangles:not(.filmMode) .family{
+  height:calc((var(--h) - 2px)/2);min-height:0;min-width:0;
+  grid-template-columns:1fr 2fr 1fr;align-items:stretch;gap:2px
+}
+#pictures.rectangles[data-layers="3"]:not(.filmMode) .family{grid-template-columns:repeat(3,minmax(0,1fr))}
+#pictures.rectangles[data-layers="3"]:not(.filmMode) .branch{grid-template-columns:1fr 2fr 1fr;align-items:stretch}
+#pictures.rectangles[data-layers="1"]:not(.filmMode) .phaseTile{width:100%}
+#pictures.rectangles:not(.filmMode) .family :is(.phaseTile,.branch,[data-pic],[data-sub]){
+  aspect-ratio:auto;min-height:0;min-width:0;height:100%
+}
+#pictures.rectangles:not(.filmMode) :is([data-pic],[data-sub]){outline-offset:-1px}
+
 /* Section 02. The source moves, the assembled pair stays fixed. */
 #motion{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start;gap:20px 36px;font-variant-numeric:tabular-nums}
 #motion h3,.motionNote{grid-column:1/-1;margin:0}
