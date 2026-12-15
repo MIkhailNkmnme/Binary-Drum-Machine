@@ -901,3 +901,80 @@ html:has(#layoutEditor[open]){overflow:hidden}
   #layoutDetails{width:100%}
   #layoutHeading{display:none}
 }
+
+/* The two film modes share the first track, including on narrow screens. */
+#studio.filmActive #verticalOpen{display:none}
+#filmConsole #verticalOpen{
+  grid-area:1/1;width:var(--keys);justify-self:start;margin-left:calc(var(--keys) + 4px);
+  display:grid;align-content:center;justify-items:center;font-size:clamp(13px,1.5vw,18px);line-height:1
+}
+#verticalOpen small{font-size:clamp(7px,1vw,10px);color:inherit;line-height:1}
+@media(max-width:1110px),(max-height:500px){
+  #studio:not(.filmActive) #filmConsole :is(#filmToggle,#verticalOpen){width:min(100%,calc(var(--reel)/2 - 2px));justify-self:center}
+  #filmConsole #filmToggle{transform:translateY(-52%)}
+  #filmConsole #verticalOpen{margin-left:0;transform:translateY(52%)}
+}
+html:has(#verticalFilm[open]){overflow:hidden}
+#verticalFilm{
+  --key:clamp(34px,5.2svh,44px);--surface:#181b1e;--ice:#ddd;--line:#888;
+  width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;
+  background:#0d1319;color:#eee;font:13px/1.25 var(--player-font)
+}
+#verticalFilm[open]{display:grid;grid-template: auto auto minmax(0,1fr) auto/minmax(0,1fr)}
+#verticalFilm :is(header,.verticalPins,#verticalControls){background:var(--surface);padding:5px 10px}
+#verticalFilm :is(header,.verticalPins),#verticalControls>div,#verticalPins{display:flex;align-items:center;gap:5px;min-width:0}
+#verticalFilm header{padding-top:max(5px,env(safe-area-inset-top))}
+#verticalTitle{font:inherit;font-size:clamp(12px,3.5vw,16px);margin:0 auto 0 0}
+#verticalFilm :is(button,select,input[type=number]){
+  padding:0 6px;height:var(--key);min-width:0;background:#343434;color:#eee;
+  font:inherit;border:0;border-radius:5px;cursor:pointer;touch-action:manipulation
+}
+#verticalFilm button{min-width:var(--key);font-size:18px;user-select:none}
+#verticalFilm button[aria-pressed=true]{background:#505050;box-shadow:inset 0 0 0 1px #ddd}
+#verticalFilm button:enabled:is(:hover,:focus-visible){background:#494949}
+#verticalFilm button:enabled:active{background:#242424}
+#verticalFilm button:disabled{opacity:.48;cursor:default}
+#verticalFilm .verticalPins{border-top:1px solid #333;gap:10px;color:#c9c9c9}
+#verticalPins{overflow-x:auto;scrollbar-width:thin}
+#verticalPins button{height:30px;white-space:nowrap;font-size:12px;padding-inline:10px}
+#verticalPins button:only-child{opacity:1}
+#verticalStage{position:relative;overflow:hidden;touch-action:none;user-select:none;cursor:ns-resize}
+#verticalScreen{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:block;
+  image-rendering:pixelated;outline:none;pointer-events:auto
+}
+#verticalNotice{
+  position:absolute;top:8px;left:50%;transform:translateX(-50%);padding:6px 10px;border-radius:4px;
+  width:max-content;max-width:96%;background:#222e;pointer-events:none;text-align:center
+}
+#verticalFilm #verticalControls{
+  display:grid;grid-template-columns:minmax(0,390px) minmax(0,390px);justify-content:center;
+  gap:6px 20px;padding-bottom:max(6px,env(safe-area-inset-bottom))
+}
+#verticalFilm label,#verticalOffset{color:#ccc;font-size:12px;white-space:nowrap}
+#verticalRuleInfo{grid-column:1/-1;text-align:center;color:#ccc;font-size:11px}
+#verticalColor,#verticalNumber,#verticalTravel{flex:1;min-width:0;width:0}
+#verticalFilm #verticalNumber{text-align:center;cursor:text;appearance:textfield;padding:0 2px}
+#verticalNumber::-webkit-inner-spin-button{appearance:none}
+#verticalFilm :is([data-v=pin],[data-v=replace],[data-v=invert],[data-v=zoom]){font-size:13px}
+#verticalFilm [data-v=play]{width:calc(var(--key)*1.4)}
+#verticalOffset{width:6.5em}
+#verticalFilm #verticalTravel{accent-color:#ddd;touch-action:none}
+#verticalFilm #verticalRate{margin-left:auto}
+#verticalFilm .verticalPlayback{justify-content:center}
+@media(max-width:745px){
+  #verticalFilm #verticalControls{grid-template-columns:minmax(0,440px);gap:4px;padding-inline:6px}
+  #verticalFilm{font-size:clamp(11px,3.3vw,13px)}
+  #verticalFilm .verticalFrames{gap:3px;grid-row:3}
+  #verticalRuleInfo{grid-row:2}
+}
+@media(max-height:490px) and (orientation:landscape){
+  #verticalFilm[open]{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) clamp(284px,39vw,352px);--key:32px}
+  #verticalStage{grid-area:1/1/4/2}
+  #verticalFilm header,#verticalFilm .verticalPins,#verticalFilm #verticalControls{grid-column:2;padding-inline:5px}
+  #verticalFilm #verticalControls{grid-template-columns:minmax(0,1fr);gap:4px;align-content:center;overflow-y:auto}
+  #verticalTitle{font-size:12px}
+  #verticalFilm .verticalFrames{grid-row:3}
+  #verticalRuleInfo{grid-row:2}
+  #verticalFilm{font-size:11px}
+}

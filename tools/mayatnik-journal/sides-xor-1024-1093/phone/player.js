@@ -220,6 +220,7 @@ const requestedHeight=Number(params.get("n"));
 const requestedSpiralDepth=Number(params.get("spirals"));
 let openSpirals=[1,2,3].includes(requestedSpiralDepth);
 let openFilm=openSpirals||params.get("film")==="1";
+let vertical,openVerticalOnLoad=!openFilm&&(params.get("vertical")==="1"||params.get("film")==="vertical");
 const rows=choices("rows",heights,heights.includes(requestedHeight)?requestedHeight:1024,
   String,n=>n+" строк",()=>configure(+frame.value));
 const fps=choices("fps",[1,2,5,10,20],5,String,n=>"Кадров в секунду — "+n,updateTracks);
@@ -1518,7 +1519,7 @@ function drawBoard(){
   if(deferLargeThumbnails())boardIdleAt=performance.now()+750;
 }
 function showView(refreshSides=false){
-  if(!field)return;
+  if(!field||vertical?.active)return;
   const W=field.width,H=field.height;
   const paper=mode==="paper",zoom=film?Number(mode)||0:Math.max(1,Number(mode)||1);
   const whole=diamondWindows&&!film&&!paper;
@@ -1838,7 +1839,7 @@ function bindNavigation(){
 }
 // Use the original bit plane, including the complete path of the opened phase.
 // The editor owns its camera and layout, leaving the ordinary board untouched.
-let layoutEditor,openLayoutOnLoad=params.get("layout")==="1";
+let layoutEditor,openLayoutOnLoad=!openVerticalOnLoad&&params.get("layout")==="1";
 function stepFrame(direction){
   stop();
   launch(direction<0?Math.max(0,current-step):following(current));
@@ -1858,7 +1859,8 @@ function openLayout(){
   layoutEditor.open(tiles,[rows.value,chain.join(""),depth].join(":"),Number(mode)||1);
 }
 function paint(preview=false){
-  $("layoutOpen").disabled=busy||!field;
+  if(vertical?.active)return;
+  $("verticalOpen").disabled=$("layoutOpen").disabled=busy||!field;
   if(layoutEditor?.active){layoutEditor.refresh();return}
   checkpointUI?.queueAuto();
   updateStepTargets();
@@ -1875,7 +1877,7 @@ function paint(preview=false){
 }
 function lock(value){
   busy=value;
-  $("layoutOpen").disabled=busy||!field;
+  $("verticalOpen").disabled=$("layoutOpen").disabled=busy||!field;
   schemeButton.disabled=bitsButton.disabled=edgesButton.disabled=value;
   $("paletteBar").inert=value;
   filmFrames.inert=$("filmConsole").inert=value;
@@ -1947,6 +1949,7 @@ function launch(at){
       $("gif").disabled=$("png").disabled=false;
       if(autoSave){autoSave=false;save(false);return}
       if(openFilm){openFilm=false;toggleFilm();return}
+      if(openVerticalOnLoad&&!layoutEditor?.active){openVertical();return}
       if(playing)timer=setTimeout(tick,Math.max(0,1000/fps.value-(performance.now()-started)));
     }catch(e){stop();message(e)}
   },0);
@@ -1970,7 +1973,7 @@ function configure(at){
   drag=null;
   backgrounds.clear();
   field=rawField=null;chain=[];selection=[];
-  $("layoutOpen").disabled=true;
+  $("verticalOpen").disabled=$("layoutOpen").disabled=true;
   if(film)film.previous=null;
   clearFilm();
   cx=cy=.5;sideFocus=null;setMode("1");
@@ -2193,7 +2196,31 @@ function clampViewCenter(value,fraction){
   const half=Math.min(1,fraction)/2;
   return clamp(value,half,1-half);
 }
+// Suspend thumbnail rendering while the vertical strip borrows the same engine.
+// The selected frame stays the player's return point throughout the pass.
+function openVertical(){
+  if(!rawField||busy||film||vertical?.active||layoutEditor?.active)return;
+  openVerticalOnLoad=false;
+  stop();++version;reel.job=null;
+  motion.pause();hidePalette();
+  if(engine.calculatedFrame===current)engine.readyFrames(true);
+  detachDisplayedFrame();
+  vertical??=window.XorVerticalFilm.mount({
+    async read(n,active){
+      while(active()&&engine.advance(n,current)!==n)await wait();
+      if(active())return {raw:engine.render(),palette,inverted};
+    },
+    leave:()=>launch(current)
+  });
+  try{vertical.open({raw:rawField,palette,inverted,current},orbit())}
+  catch(error){
+    if(vertical.active)$("verticalFilm").close();
+    else launch(current);
+    message(error);
+  }
+}
 function bindFilm(){
+  $("verticalOpen").onclick=openVertical;
   filmToggle.onclick=$("filmExit").onclick=toggleFilm;
   $("filmSpirals").onclick=()=>{
     if(!film||busy||!field)return;
@@ -2663,15 +2690,17 @@ function showFilm(sample,zoom){
     }),playing||film?.panPriority!==undefined?0:50);
   }else if(film)delete film.panPriority;
 }
+// render() reuses both typed arrays. Preserve the live image while either
+// strip borrows the engine so the player always returns to the selected frame.
+function detachDisplayedFrame(){
+  if(rawField.detached)return;
+  rawField={...rawField,pixels:rawField.pixels.slice(),bits:rawField.bits?.slice(),detached:true};
+  if(!chain.length)field=rawField;
+}
 async function fillFilm(job,missing,sample,zoom){
   const active=()=>reel.job===job&&valid(job.id)&&!busy;
   if(!active())return;
-  // render() reuses both typed arrays. Detach just the live image before
-  // borrowing the engine, leaving export and navigation on that image.
-  if(!scheme&&!rawField.detached){
-    rawField={...rawField,pixels:rawField.pixels.slice(),bits:rawField.bits?.slice(),detached:true};
-    if(!chain.length)field=rawField;
-  }
+  if(!scheme)detachDisplayedFrame();
   const canvas=reel.scratch,{width:w,height:h}=canvas;
   for(const item of missing){
     const {n,full}=item;
@@ -3175,7 +3204,7 @@ function checkpointView(){
     step:view.step,fps:fps.value,from:+from.value,to:+to.value,inverted,signPosition,film:!!film,filmNeighborCount,filmDensity};
 }
 function canCaptureCheckpoint(){
-  return !!field&&!busy&&!playing&&current===+frame.value&&engine?.calculatedFrame===current;
+  return !!field&&!busy&&!playing&&!vertical?.active&&current===+frame.value&&engine?.calculatedFrame===current;
 }
 async function checkpointPreview(){
   const canvas=document.createElement("canvas"),w=Math.min(384,rawField.width),h=Math.max(1,Math.round(rawField.height*w/rawField.width));
@@ -3245,7 +3274,8 @@ async function restorePlayerCheckpoint(saved){
     frame.value=current;selectPic(0);
     setPalette(Number.isInteger(view.preset)&&recipes[view.preset]?view.preset:start,false);
     lock(false);status("");updateTracks();displayReached();syncReady(true);
-    if(openFilm||view.film===true){
+    if(openVerticalOnLoad&&!layoutEditor?.active)openVertical();
+    else if(openFilm||view.film===true){
       openFilm=false;
       toggleFilm();
       if(!film.spirals)setMode(savedMode);

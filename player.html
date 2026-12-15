@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Плеер v127 · Зеркалиус</title>
+<title>Плеер v128 · Зеркалиус</title>
 <link rel="preload" href="_fonts/ZerkTeletype.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="_js/zerkalius-watermark.css?v=010">
 <link rel="stylesheet" href="_js/player-library.css?v=4">
-<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=127">
+<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=128">
 <script defer src="_js/zerkalius-watermark.js?v=013"></script>
 <script defer src="_js/player-library-session.js?v=6"></script>
 <script defer src="_js/player-work.js?v=2"></script>
@@ -17,13 +17,14 @@
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/mark.js?v=10"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.js?v=112"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-layout.js?v=127"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=127"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-vertical.js?v=128"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=128"></script>
 </head>
 <body>
 <main>
 <section id="studio" aria-label="Плеер обоев">
 <div class="dock left">
-<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v127</span></div><small>СтороныЧерёд · 1/2</small></header>
+<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v128</span></div><small>СтороныЧерёд · 1/2</small></header>
 <aside id="paletteBar" aria-label="Палитры текущего кадра">
 <div id="basicPalettes" role="group" aria-label="Чёрно-белая, серая и RGB с чёрным и белым"></div>
 <button id="paletteToggle" aria-expanded="false" aria-controls="preset">Все палитры ↓</button>
@@ -160,6 +161,7 @@
 </div>
 <aside id="filmConsole" aria-label="Кинолента">
 <button id="filmToggle" aria-pressed="false" aria-controls="pictures filmConsole" aria-label="Показать киноленту с соседними кадрами">Лента</button>
+<button id="verticalOpen" aria-haspopup="dialog" aria-controls="verticalFilm" aria-label="Вертикальная лента" title="Вертикальная лента с XOR" disabled>↑<small>XOR</small></button>
 <button id="filmExit" aria-label="Выйти из ленты и вернуть меню · Esc">×</button>
 <button id="filmSpirals" aria-pressed="false" aria-controls="pictures" title="Два ряда фаз соседних кадров без оригинала">⇄ Спирали</button>
 <div id="spiralOrder" aria-label="Порядок фаз от нечётного кадра" hidden><span>32 · 14</span><span>14 · 32</span><span id="spiralPath"></span></div>
@@ -302,6 +304,55 @@
 <footer><a href="tools/mayatnik-journal/sides-xor-1024-1093/phone/">Все 100 обоев</a> · <a href="tools/mayatnik-journal/sides-xor-1024-1093/scene.json">Параметры сцены</a> · <a href="issledovanie/">Исследования</a></footer>
 </article>
 </main>
+<dialog id="verticalFilm" aria-labelledby="verticalTitle">
+  <header>
+    <h2 id="verticalTitle">Вертикальная лента</h2>
+    <button data-v="zoom" aria-label="Увеличить центральный кадр" aria-pressed="false">1×</button>
+    <button data-v="close" aria-label="Закрыть вертикальную ленту">×</button>
+  </header>
+  <div class="verticalPins">
+    <span>Закреплены</span>
+    <div id="verticalPins" role="group" aria-label="Закреплённые кадры"></div>
+  </div>
+  <div id="verticalStage">
+    <canvas id="verticalScreen" tabindex="0" aria-label="Проход кадра снизу вверх. Нажатие ставит на паузу, перетаскивание сдвигает кадр по строкам."></canvas>
+    <output id="verticalNotice" role="status" hidden></output>
+  </div>
+  <div id="verticalControls">
+    <div class="verticalRule">
+      <label for="verticalColor">XOR</label>
+      <select id="verticalColor" aria-label="Цвет при наложении битов">
+        <option value="moving">Въезжающий / пусто</option>
+        <option value="fixed">Закреплённый / пусто</option>
+        <option value="both">Въезжающий / закреплённый</option>
+      </select>
+      <button data-v="invert" aria-pressed="false" aria-label="Поменять местами значения XOR 1 и 0">1 ↔ 0</button>
+    </div>
+    <div class="verticalFrames">
+      <label for="verticalNumber">↑ Кадр</label>
+      <button data-v="prev" aria-label="Предыдущий въезжающий кадр">‹</button>
+      <input type="number" id="verticalNumber" min="0" step="1" inputmode="numeric" aria-label="Номер въезжающего кадра">
+      <button data-v="next" aria-label="Следующий въезжающий кадр">›</button>
+      <button data-v="pin" aria-label="Закрепить въезжающий кадр в центре и пропустить через него следующий">+ ◆</button>
+      <button data-v="replace" aria-label="Оставить в центре только въезжающий кадр">= ◆</button>
+    </div>
+    <output id="verticalRuleInfo" for="verticalColor"></output>
+    <div class="verticalRows">
+      <output id="verticalOffset" for="verticalTravel" aria-live="off"></output>
+      <input id="verticalTravel" type="range" min="0" step="1" aria-label="Положение по строкам">
+      <button data-v="align" aria-label="Совместить кадры по центру">◎</button>
+    </div>
+    <div class="verticalPlayback">
+      <button data-v="down" aria-label="На одну строку вниз">↓</button>
+      <button data-v="play" aria-label="Пауза">Ⅱ</button>
+      <button data-v="up" aria-label="На одну строку вверх">↑</button>
+      <select id="verticalRate" aria-label="Скорость в строках за секунду">
+        <option>1</option><option>5</option><option>15</option><option>30</option><option selected>60</option><option>120</option><option>240</option><option>480</option><option>960</option>
+      </select>
+      <label for="verticalRate">стр/с</label>
+    </div>
+  </div>
+</dialog>
 <dialog id="layoutEditor" aria-labelledby="layoutHeading">
   <header>
     <strong id="layoutHeading">Конструктор вида</strong>
