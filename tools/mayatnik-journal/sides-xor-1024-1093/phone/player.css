@@ -276,7 +276,8 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
   50%{opacity:.15}
 }
 @media(prefers-reduced-motion:no-preference){
-  #transport:has(#abortSeek:not([hidden])) #play svg{animation:seekBlink 1s ease-in-out infinite}
+  #play[aria-pressed="true"] svg,
+  #transport:has(#abortSeek:not([hidden])) #play svg,
   #transport #abortSeek:not([hidden]){animation:seekBlink 1s ease-in-out infinite}
 }
 /* Keep the rails behind the diamond. Only the native thumb and its grab
