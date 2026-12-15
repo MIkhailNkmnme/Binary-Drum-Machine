@@ -539,13 +539,13 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 #pictures.filmMode .family,#pictures.filmMode::before,#pictures.filmMode::after{display:none}
 #pictures.filmMode{
   grid-area:1/1;display:block;width:100%;height:100%;overflow:clip;isolation:isolate;
-  container-type:size;--pitch:1;touch-action:pinch-zoom;user-select:none;
+  container-type:size;touch-action:pinch-zoom;user-select:none;
   --pan-preview-x:0px;--pan-preview-y:0px
 }
 #pictures.filmMode #filmFrames{display:contents}
 #pictures.filmMode :is(#stage,.pastFrame){
   --cell:var(--film-width);
-  position:absolute;left:calc(50% + var(--slot,0) * (var(--cell) * var(--pitch) + 3px));
+  position:absolute;left:calc(50% + var(--slot,0) * var(--film-pitch,0px));
   top:50%;transform:translate(calc(-50% + var(--shift-x,0px)),calc(-50% + var(--shift-y,0px)));
   width:var(--cell);height:var(--film-height);
   min-width:0;grid-area:auto;justify-self:start
@@ -587,6 +587,11 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 #pictures .pastFrame:is(:hover,:focus-visible,.linked){background:#222}
 #pictures .pastFrame:is(:hover,:focus-visible,.linked) canvas{opacity:.86}
 #pictures .pastFrame:empty{background:#13242d}
+/* Keep overlapping tips transparent over the next frame's raster. */
+#pictures.filmMode.compactFilm.safeOverlap :is(.pastFrame,.filmViewport,#stage>[data-pic="0"]){background:transparent}
+#pictures.filmMode.compactFilm.safeOverlap :is(.filmViewport,#stage>[data-pic="0"])>canvas:first-child{
+  clip-path:inset(0 max(0px,calc((100% - var(--film-pitch)) / 2)))
+}
 #pictures .pastFrame:empty::after{content:attr(data-frame);font:18px var(--player-font);color:var(--muted);opacity:0}
 #pictures .pastFrame:empty:is(:hover,:focus-visible)::after{opacity:1}
 #studio:not(.filmActive) :is(#filmExit,#filmPitch,#filmPhases,#filmZoom){display:none}
@@ -621,13 +626,10 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 #filmConsole :is(#filmPitch,#filmPhases,#filmZoom){
   display:grid;grid-template-columns:repeat(4,21px);grid-auto-rows:21px;gap:2px;width:90px
 }
-#filmPitch button:first-child{grid-area:1/1/span 2/span 2}
-#filmPitch button:nth-child(2){grid-area:1/3/span 2/span 2}
-#filmPitch button:last-child{grid-area:2/2/span 2/span 2}
-#filmPhases [data-depth="3"],#filmScale{grid-area:1/2/span 2/span 2}
-#filmPhases [data-depth="0"],#filmLess{grid-area:2/1/span 2/span 2}
-#filmPhases [data-depth="1"],#filmMore{grid-area:2/3/span 2/span 2}
-#filmPhases [data-depth="2"],#filmAverage{grid-area:3/2/span 2/span 2}
+#filmPitch button:nth-child(4),#filmPhases [data-depth="3"],#filmScale{grid-area:1/2/span 2/span 2}
+#filmPitch button:nth-child(1),#filmPhases [data-depth="0"],#filmLess{grid-area:2/1/span 2/span 2}
+#filmPitch button:nth-child(2),#filmPhases [data-depth="1"],#filmMore{grid-area:2/3/span 2/span 2}
+#filmPitch button:nth-child(3),#filmPhases [data-depth="2"],#filmAverage{grid-area:3/2/span 2/span 2}
 #filmZoom{position:absolute;z-index:5;right:4px;bottom:calc(100% + 4px);pointer-events:none}
 #filmZoom>*{width:44px;height:44px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);pointer-events:auto}
 #filmScale{display:grid;place-items:center;color:#ddd;background:#181818d9;font:15px/1 var(--player-font);white-space:nowrap}

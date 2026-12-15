@@ -32,3 +32,8 @@
 .frameLibrary button:hover,.frameLibrary .action:hover{background:#444}
 #libraryMore{margin:20px auto}
 .frameLibrary [hidden]{display:none!important}
+#libraryAccount{display:block;color:#ccc;margin-top:8px;font-size:12px}
+#libraryAccount:empty,#libraryFrames:not(.signedIn) .deleteFrame{display:none}
+.frameLibrary button:disabled{opacity:.6;cursor:default}
+.frameLibrary .deleteFrame{background:#292929}
+.frameLibrary .deleteFrame:is(:hover,:focus-visible){background:#484848}

@@ -1,9 +1,7 @@
 "use strict";
 (() => {
   const codec=import('./player-checkpoint-codec.mjs?v=1');
-  const API='https://media.1001100.online/mayatnik-api/checkpoints';
-  const BACKUP='https://zerkalius-mayatnik-journal.zerkalius-1001100.workers.dev/mayatnik-api/checkpoints';
-  const TOKEN_KEY='zerkalius.player.librarySession';
+  const librarySession=window.ZerkaliusLibrarySession;
   let database;
   function db(){
     return database??=new Promise((resolve,reject)=>{
@@ -32,40 +30,14 @@
     const share=element('input',null,{type:'url',readonly:'',hidden:'','aria-label':'Ссылка на рассчитанный кадр'}),copy=element('button','Копировать ссылку',{hidden:''});
     root.append(autoLabel,save,open,resume,loginButton,publish,library,file,status,share,copy);
     status.className='checkpointStatus';share.className='checkpointShare';
-    let session=null,api=API,operation=false,timer,autoBusy=false,lastSaved='',destroyed=false,pendingCloud=null;
-    try{const saved=JSON.parse(sessionStorage.getItem(TOKEN_KEY));if(saved?.expires>Date.now()&&/^[a-f0-9]{64}$/.test(saved.token))session=saved}catch{}
-    let authenticated=false;
+    let operation=false,timer,autoBusy=false,lastSaved='',destroyed=false,pendingCloud=null;
     function message(text){status.textContent=text}
-    function actions(){for(const button of [save,open,resume,loginButton])button.disabled=operation;publish.disabled=operation||!authenticated}
-    function forget(){session=null;authenticated=false;try{sessionStorage.removeItem(TOKEN_KEY)}catch{}actions()}
-    async function request(path='',init={},auth=false){
-      const headers=new Headers(init.headers);
-      const usedToken=session?.token;
-      if(auth){if(!session)throw Error('Введите пароль библиотеки.');headers.set('Authorization','Bearer '+session.token)}
-      let response;
-      try{response=await fetch(api+path,{...init,headers})}catch(error){if(api!==API)throw error;api=BACKUP;response=await fetch(api+path,{...init,headers})}
-      if(response.status>=500&&api===API){api=BACKUP;response=await fetch(api+path,{...init,headers})}
-      const result=await response.json().catch(()=>({}));
-      if(!response.ok){if(response.status===401&&(!auth||session?.token===usedToken))forget();throw Error(result.error||'Библиотека временно недоступна.')}
-      return result;
+    const session=librarySession.bind(loginButton,message,actions);
+    const {login,request}=session;
+    function actions(){
+      for(const button of [save,open,resume,loginButton])button.disabled=operation;
+      publish.disabled=operation||!session.authenticated;
     }
-    async function login(password){
-      message('Проверяю пароль библиотеки…');
-      try{
-        session=await request('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});
-        authenticated=true;try{sessionStorage.setItem(TOKEN_KEY,JSON.stringify(session))}catch{}
-        message('Пароль принят. Сохранение в библиотеку доступно.');actions();
-      }catch(error){message(error.message);throw error}
-    }
-    const loginDialog=element('dialog',null,{class:'checkpointDialog'}),loginForm=element('form'),password=element('input',null,{type:'password',autocomplete:'current-password',required:'','aria-label':'Пароль библиотеки'});
-    const loginText=element('output',null,{role:'status'}),loginSubmit=element('button','Войти',{type:'submit'}),loginCancel=element('button','Отмена',{type:'button'});
-    loginForm.append(element('p','Пароль тот же, что в плеере.'),password,loginText,loginSubmit,loginCancel);loginDialog.append(loginForm);document.body.append(loginDialog);
-    loginButton.onclick=()=>{password.value='';loginText.textContent='';loginDialog.showModal();password.focus()};
-    loginCancel.onclick=()=>loginDialog.close();loginDialog.onclose=()=>{password.value=''};
-    loginForm.onsubmit=async event=>{
-      event.preventDefault();const value=password.value;password.value='';loginSubmit.disabled=true;
-      try{await login(value);loginDialog.close()}catch(error){loginText.textContent=error.message;password.focus()}finally{loginSubmit.disabled=false}
-    };
     const describe=element('dialog',null,{class:'checkpointDialog'}),form=element('form'),title=element('input',null,{maxlength:'160',required:'','aria-label':'Название кадра'}),description=element('textarea',null,{maxlength:'4000',rows:'5','aria-label':'Описание кадра'}),send=element('button','Сохранить в библиотеку',{type:'submit'}),cancel=element('button','Отмена',{type:'button'}),cloudStatus=element('output',null,{role:'status'});
     form.append(element('h2','Кадр в библиотеке'),element('label','Название'),title,element('label','Описание'),description,cloudStatus,send,cancel);describe.append(form);document.body.append(describe);cancel.onclick=()=>describe.close();
     publish.onclick=()=>run(async()=>{
@@ -123,12 +95,16 @@
       },delay);
     }
     async function start(){
-      if(session)request('/session',{method:'POST'},true).then(()=>{authenticated=true;actions()}).catch(()=>forget());
+      session.refresh();
       const params=new URLSearchParams(location.search),id=params.get('checkpoint');
       if(id){
         if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)){const error=Error('Некорректная ссылка на кадр.');message(error.message);options.loadError?.(error);return true}
         try{
-          const entry=await request('/'+id),response=await fetch(api+'/'+id+'/state');
+          const entry=await request('/'+id);
+          const path='/'+id+'/state';
+          let response;
+          try{response=await fetch(librarySession.primary+path)}catch{}
+          if(!response||response.status>=500)response=await fetch(librarySession.backup+path);
           if(!response.ok)throw Error('Состояние кадра недоступно.');
           const blob=await response.blob();await restore(blob);share.hidden=copy.hidden=false;share.value=entry.url;lastSaved=options.stamp();return true;
         }catch(error){message(error.message);options.loadError?.(error);return true}
@@ -140,7 +116,7 @@
     actions();
     window.addEventListener('pagehide',()=>{destroyed=true;clearTimeout(timer)});
     window.addEventListener('pageshow',()=>{destroyed=false;queueAuto()});
-    return {login,start,queueAuto};
+    return {login,start,queueAuto,get authenticated(){return session.authenticated}};
   }
   window.ZerkaliusPlayerCheckpoints={mount};
 })();

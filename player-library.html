@@ -1,8 +1,12 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Библиотека кадров · Зеркалиус</title>
-<link rel="stylesheet" href="_js/player-library.css?v=1"><script defer src="_js/player-library.js?v=1"></script></head>
+<link rel="stylesheet" href="_js/player-library.css?v=2">
+<script defer src="_js/player-library-session.js?v=1"></script>
+<script defer src="_js/player-library.js?v=2"></script></head>
 <body class="frameLibrary"><main><header><a href="player.html">← В плеер</a><h1>Библиотека кадров</h1>
-<p>Рассчитанные кадры с описаниями. Откройте кадр, чтобы продолжить расчёт с сохранённого состояния.</p></header>
+<p>Рассчитанные кадры с описаниями. Откройте кадр, чтобы продолжить расчёт с сохранённого состояния.</p>
+<button id="libraryLogin" type="button">Пароль библиотеки</button>
+<output id="libraryAccount" role="status">Для удаления кадров войдите в библиотеку.</output></header>
 <output id="libraryStatus" role="status">Загрузка библиотеки…</output><section id="libraryFrames" aria-label="Сохранённые кадры"></section>
 <button id="libraryMore" hidden>Ещё кадры</button></main></body></html>

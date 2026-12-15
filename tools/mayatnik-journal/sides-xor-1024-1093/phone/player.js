@@ -328,7 +328,8 @@ const watermark=window.ZerkaliusWatermark;
 let openWatermarkDialog;
 let checkpointUI=null,paintState={};
 function registerHide(isHidden,hide){
-  openWatermarkDialog=watermark.mountCodeDialog(document.body,isHidden,hide,code=>checkpointUI?.login(code));
+  const prompt=watermark.mountCodeDialog(document.body,isHidden,hide,code=>checkpointUI?.login(code));
+  openWatermarkDialog=()=>checkpointUI?.authenticated?hide():prompt();
   openCode.onclick=openWatermarkDialog;
   return openWatermarkDialog;
 }
@@ -1458,7 +1459,8 @@ async function save(gif){
 // Only the center uses the live engine buffers. Neighbors are display copies.
 const filmFrames=$("filmFrames"),filmToggle=$("filmToggle");
 const pitchButtons=[...document.querySelectorAll("#filmPitch button")];
-const filmTrack=$("filmTrack"),pitchFractions=[1,.5,.25];
+// The first three indices are part of saved checkpoints.
+const filmTrack=$("filmTrack"),pitchFractions=[1,.5,.25,.75];
 const filmCount=$("filmCount"),filmCountKey="xor.phone.filmNeighbors";
 let filmNeighborCount=0;
 try{
@@ -1477,7 +1479,7 @@ function filmCountOptions(maximum){
 }
 const reel={tiles:new Map(),images:new Map(),phases:new Map(),scratch:document.createElement("canvas"),signs:document.createElement("canvas")};
 function filmPitch(){
-  pictures.style.setProperty("--pitch",pitchFractions[filmDensity]);
+  pictures.classList.toggle("safeOverlap",pitchFractions[filmDensity]===.75);
   pitchButtons.forEach((button,index)=>button.setAttribute("aria-pressed",String(index===filmDensity)));
 }
 function clearFilm(){
@@ -1838,16 +1840,26 @@ function showFilm(sample,zoom){
     delete reel.signs.dataset.shape;
   }
   const {width,height}=$("stage").getBoundingClientRect();
-  const pitch=width*pitchFractions[filmDensity]+3;
-  const limitWidth=film?width:filmLayout(rawField.width,rawField.height,chain.length?1:zoom,
-    !chain.length&&mode==="paper",paperWidth()).width;
+  const predicted=film?null:filmLayout(rawField.width,rawField.height,chain.length?1:zoom,
+    !chain.length&&mode==="paper",paperWidth());
+  const limitWidth=film?width:predicted.width;
+  const fraction=pitchFractions[filmDensity];
+  let spacing=limitWidth*fraction;
+  if(fraction===.75){
+    // Keep the last partial column inside the spacing between centres.
+    const columns=film?film.gridWidth:Math.ceil(rawField.width/predicted.step-1e-9);
+    const compact=film?pictures.classList.contains("compactFilm"):predicted.compact;
+    spacing=compact?Math.max(spacing,Math.ceil(columns/devicePixelRatio)):limitWidth;
+  }
+  const pitch=spacing+3;
   const stripWidth=film?pictures.clientWidth:innerWidth;
-  const maximum=2*Math.max(1,Math.ceil((stripWidth-limitWidth)/2/(limitWidth*pitchFractions[filmDensity]+3)));
+  const maximum=2*Math.max(1,Math.ceil((stripWidth-limitWidth)/2/pitch));
   filmCountOptions(maximum);
   const visible=film?Math.min(maximum/2,filmNeighborCount?filmNeighborCount/2:Infinity):0;
   const radius=Math.max(12,visible+1,Math.ceil(filmTrack.clientWidth/130));
   if(film){
     pictures.style.setProperty("--depth",radius+1);
+    pictures.style.setProperty("--film-pitch",pitch+"px");
     film.pitch=pitch;film.height=Math.max(1,height);
     film.left=Math.min(radius,Math.floor(current/step));
     film.right=Math.min(radius,Math.floor((orbit().last-current)/step));
@@ -2403,7 +2415,7 @@ async function restorePlayerCheckpoint(saved){
     inverted=view.inverted===true;$("invert").setAttribute("aria-pressed",String(inverted));
     if(signPositions.includes(view.signPosition))signPosition=view.signPosition;
     filmNeighborCount=Number.isInteger(view.filmNeighborCount)&&view.filmNeighborCount>=0&&view.filmNeighborCount<=128&&view.filmNeighborCount%2===0?view.filmNeighborCount:0;
-    delete filmCount.dataset.maximum;filmDensity=[0,1,2].includes(view.filmDensity)?view.filmDensity:0;
+    delete filmCount.dataset.maximum;filmDensity=Number.isInteger(view.filmDensity)&&pitchFractions[view.filmDensity]?view.filmDensity:0;
     sideFocus=drag=null;phaseInfo();setLimits();setStep(Number.isInteger(view.step)?view.step:2);
     if([1,2,5,10,20].includes(Number(view.fps)))fps.value=view.fps;
     from.value=Number.isSafeInteger(view.from)?view.from:current;
