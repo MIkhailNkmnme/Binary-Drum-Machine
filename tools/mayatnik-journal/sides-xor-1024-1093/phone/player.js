@@ -79,6 +79,16 @@ function syncWindowShape(){
     button.setAttribute("aria-pressed",String((button.dataset.shape==="diamond")===diamondWindows));
 }
 syncWindowShape();
+const schemeKey="xor.phone.showScheme",schemeButton=$("schemeToggle");
+let scheme=false,schemeStatsKey="";
+try{scheme=localStorage.getItem(schemeKey)==="1"}catch{}
+if(params.has("scheme"))scheme=params.get("scheme")==="1";
+function syncScheme(){
+  schemeButton.setAttribute("aria-pressed",String(scheme));
+  schemeButton.title=scheme?"Вернуть рисунок с битами":"Показать рамки ромбов без битов и размеры фаз";
+  $("schemeStats").hidden=!scheme;
+}
+syncScheme();
 let film=null,filmDensity=0,paintRevision=0;
 let preferredDepth=2,visibleDepth=0,lastAvailable=-1;
 const depthKey="xor.phone.sideDepth";
@@ -381,6 +391,93 @@ function phaseGrid(source,path){
   const width=Math.ceil((source.width-dx)/step),height=Math.ceil((source.height-dy)/step);
   return {dx,dy,step,width,height};
 }
+// Count sampled rows in half-open intervals of the original field. The lower
+// diamond can start on a different residue even at the same phase depth.
+function schemeMeasures(path){
+  const {width,height,dy,dx,step}=phaseGrid(rawField,path);
+  const size=rawField.width,shift=rawField.height-size;
+  const before=end=>Math.max(0,Math.ceil((end-dy)/step));
+  const upper=before(size),offset=before(shift),lower=height-offset;
+  return {width,height,dx,dy,step,upper,lower,offset,overlap:Math.max(0,upper-offset)};
+}
+function schemeLabel(path){
+  return path.length?path.map(n=>phaseRomans[n]).join("·"):"Поле";
+}
+// Count every sampled cell once. Shallower phases sum the corresponding
+// residue classes of the deepest visible level, including odd final rows.
+function schemeCounts(base,depth){
+  const {width,height,dx,dy,step}=phaseGrid(rawField,base);
+  const size=2**depth,mask=size-1,counts=new Uint32Array(size*size*2);
+  const {bits,width:pitch}=rawField;
+  if(bits)for(let y=0;y<height;y++){
+    const bucket=(y&mask)*size;
+    let p=(dy+y*step)*pitch+dx;
+    for(let x=0;x<width;x++,p+=step){
+      const bit=bits[p];
+      if(bit===0||bit===1)counts[2*(bucket+(x&mask))+bit]++;
+    }
+  }
+  return path=>{
+    const grid=phaseGrid({width,height},path);
+    let zeros=0,ones=0;
+    for(let y=grid.dy;y<size;y+=grid.step)for(let x=grid.dx;x<size;x+=grid.step){
+      const k=2*(y*size+x);
+      zeros+=counts[k];ones+=counts[k+1];
+    }
+    return [zeros,ones];
+  };
+}
+const schemeRows=[];
+function schemeDetails(path){
+  const {width,height,upper,lower,offset,overlap,dx,dy,step}=schemeMeasures(path);
+  const parity=n=>n%2?"Н":"Ч",measure=n=>n+parity(n);
+  const main=path.length===chain.length;
+  const row=document.createElement(main?"div":"details"),heading=document.createElement(main?"strong":"summary");
+  heading.textContent=schemeLabel(path)+"  "+measure(width)+" × "+measure(height);
+  row.append(heading);
+  if(main)row.append(document.createElement("br"));
+  const top=document.createElement("span"),bottom=document.createElement("span");
+  top.className="upper";bottom.className="lower";
+  top.textContent="↑ "+measure(upper);bottom.textContent="↓ "+measure(lower);
+  row.append(top,"  ",bottom,document.createElement("br"),"Δ "+measure(offset)+" · XOR "+measure(overlap));
+  const split=n=>"Ч "+Math.floor(n/2)+" · Н "+Math.ceil(n/2);
+  row.append(document.createElement("br"),"Строки "+split(height),
+    document.createElement("br"),"Столбцы "+split(width));
+  if(step>1)row.append(document.createElement("br"),"Начало "+measure(dy+1)+" / "+measure(dx+1)+" · ×"+step);
+  const output=document.createElement("span");
+  output.className="counts";
+  row.append(output);
+  schemeRows.push({output,path:path.slice(chain.length)});
+  row.title="Ширина × высота. Высоты верхнего и нижнего ромбов, сдвиг и перекрытие в строках."+
+    (step>1?" Первая строка "+(dy+1)+", первый столбец "+(dx+1)+", шаг "+step+".":"");
+  return row;
+}
+function updateSchemeStats(){
+  if(!scheme||!rawField)return;
+  const key=[rawField.width,rawField.height,chain.join(""),visibleDepth].join(":");
+  if(key!==schemeStatsKey){
+    schemeStatsKey=key;
+    schemeRows.length=0;
+    $("schemeField").replaceChildren(schemeDetails(chain));
+    const list=$("schemePhases"),items=[];
+    for(let depth=1;depth<=visibleDepth;depth++){
+      for(const path of sidePaths.values())if(path.length===depth)items.push(schemeDetails([...chain,...path]));
+    }
+    list.replaceChildren(...items);
+    list.scrollTop=0;
+  }
+  const counts=schemeCounts(chain,visibleDepth);
+  for(const {output,path} of schemeRows){
+    const [zeros,ones]=counts(path);
+    output.textContent="0 × "+zeros+" · 1 × "+ones;
+  }
+}
+function placeSchemePanel(){
+  const panel=$("schemePanel");
+  if(film)$("studio").append(panel);
+  else $("windowShape").after(panel);
+  $("schemeStats").open=!film;
+}
 function phaseField(source,path=chain){
   if(!path.length)return source;
   const {dx,dy,step,width,height}=phaseGrid(source,path);
@@ -474,6 +571,7 @@ function phaseInfo(){
     button.setAttribute("aria-pressed",String(depth===shown));
   }
   $("filmAverage").setAttribute("aria-pressed",String(mode==="fit"&&average));
+  updateSchemeStats();
   for(let i=1;i<=4;i++)pics[i].disabled=phaseLinks[i-1].disabled=busy||!shown||!canSplit();
 }
 const num=i=>String(i+1).padStart(3,"0");
@@ -749,10 +847,10 @@ function mountPaint(){
   refresh.forEach(update=>update());
 }
 
-function background(w,gif,h=w*20/9){
-  const key=w+":"+h+":"+gif;
+function background(w,gif,h=w*20/9,levels=gif?192:2048){
+  const key=w+":"+h+":"+levels;
   if(!backgrounds.has(key))
-    backgrounds.set(key,gradient(recipe.tones,recipe.kind,recipe.variant,w,h,gif?192:2048));
+    backgrounds.set(key,gradient(recipe.tones,recipe.kind,recipe.variant,w,h,levels));
   return backgrounds.get(key);
 }
 // Sample parity on the unscaled composition. Downsampling must not turn the
@@ -807,12 +905,46 @@ function pixelsFor(picture,w,bg,gif=false,sourceField=field,native=paperWidth(),
   invertPixels(out);
   return new Uint8ClampedArray(out.buffer);
 }
+// Keep the schematic layer separate from saved images and the simulation.
+function viewPixels(w,bg,src,native,offset){
+  if(!scheme)return pixelsFor(0,w,bg,false,src,native,offset);
+  const out=bg.slice();
+  invertPixels(out);
+  return new Uint8ClampedArray(out.buffer);
+}
+function paintScheme(ctx,picture,at,gif){
+  const {width:w,height:h}=ctx.canvas;
+  const path=picture?[...chain,picture]:chain;
+  const {width,height,upper,lower,offset,overlap}=schemeMeasures(path);
+  const [zeros,ones]=schemeCounts(path,0)([]);
+  // Leave half of the GIF palette for lettering and outlines.
+  const bg=background(w,gif,h,gif?127:2048).slice();
+  invertPixels(bg);
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(bg.buffer),w,h),0,0);
+  const {step:stride,dx,dy}=phaseGrid(rawField,path);
+  const scale=Math.min(w*.9*stride/rawField.width,h*.62*stride/rawField.height);
+  const origin=(length,start,span)=>length/2-((span-1)/2-start+stride/2)*scale/stride;
+  drawZero(ctx,origin(w,dx,rawField.width),origin(h,dy,rawField.height),1/scale,path,at,[],Math.max(1,w/500));
+  ctx.save();
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.font=Math.max(7,w/23)+"px 'Zerk Teletype',monospace";
+  ctx.fillStyle=imageBright(recipe)?"#102636":"#edfff9";
+  const label=(text,y)=>ctx.fillText(text,w/2,h*y,w*.94);
+  const value=n=>n+(n%2?"Н":"Ч");
+  label("N "+rows.value+" · "+schemeLabel(path)+" · № "+value(at),.147);
+  label(value(width)+" × "+value(height),.18);
+  label("↑ "+value(upper)+"  ↓ "+value(lower)+"  Δ "+value(offset)+"  XOR "+value(overlap),.813);
+  label("0 × "+zeros+"   1 × "+ones,.85);
+  ctx.restore();
+  return bg;
+}
 function paintPng(canvas,picture,w){
   const h=w*20/9;
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   const ctx=canvas.getContext("2d",{alpha:false});
   if(!ctx)throw Error("Браузеру не хватает памяти. Снизьте качество.");
-  ctx.putImageData(new ImageData(pixelsFor(picture,w,background(w,false)),w,h),0,0);
+  if(scheme)paintScheme(ctx,picture,current,false);
+  else ctx.putImageData(new ImageData(pixelsFor(picture,w,background(w,false)),w,h),0,0);
   stamp(ctx);
 }
 const screen=pics[0].firstElementChild;
@@ -912,6 +1044,7 @@ function deviceSize(canvas){
 // Find the phase cell in the same power-of-two block, including the last partial block.
 // Map through the opened phase to read the original bits before any palette is applied.
 function compareVisible(rgba,w,h,left,top,step,src,raw){
+  if(scheme)return null;
   const {dx,dy,step:size}=phaseGrid(src,comparePath.slice(0,compareDepth));
   const base=phaseGrid(raw,chain),pitch=raw.width;
   const index=(x,y)=>(base.dy+y*base.step)*pitch+base.dx+x*base.step;
@@ -956,6 +1089,7 @@ function compareVisible(rgba,w,h,left,top,step,src,raw){
 }
 // At maximum zoom the digits follow the displayed XOR result.
 function drawCellDigits(rgba,w,h,left,top,raw=rawField,xorAt=null,path=[]){
+  if(scheme)return;
   const {bits,width:pitch}=raw;
   if(!bits)return;
   const {dx,dy,step,width,height}=phaseGrid(raw,[...chain,...path]);
@@ -985,12 +1119,12 @@ function drawCellDigits(rgba,w,h,left,top,raw=rawField,xorAt=null,path=[]){
   }
 }
 // Project the two source diamonds through the same phase and zoom as the cells.
-function drawZero(ctx,left,top,step,path,at=current,base=chain){
-  if(at!==0)return;
+function drawZero(ctx,left,top,step,path,at=current,base=chain,stroke=0){
+  if(!scheme&&at!==0)return;
   const {dx,dy,step:stride}=phaseGrid(rawField,[...base,...path]);
   const scale=1/(step*stride),mid=(rawField.width-1)/2;
   const x=left+.5/step+(mid-dx)*scale,r=rawField.width*scale/2;
-  const line=(ctx.canvas===screen||ctx.canvas===reel.scratch)?Math.max(1,devicePixelRatio):1;
+  const line=stroke||((ctx.canvas===screen||ctx.canvas===reel.scratch)?Math.max(1,devicePixelRatio):1);
   ctx.save();
   ctx.lineJoin="round";
   for(const lower of [false,true]){
@@ -1011,7 +1145,7 @@ function drawGrid(canvas,src,step,path,pan=false,at=current,raw=rawField){
   const width=Math.ceil(src.width/step-1e-9),height=Math.ceil(src.height/step-1e-9);
   const left=Math.round(w/2-width*(pan?cx:.5)),top=Math.round(h/2-height*(pan?cy:.5));
   const ctx=canvas.getContext("2d",{alpha:false});
-  const rgba=pixelsFor(0,w,background(w,false,h),false,src,w*step,{left,top,averageExact:step>1});
+  const rgba=viewPixels(w,background(w,false,h),src,w*step,{left,top,averageExact:step>1});
   const xorAt=canvas===screen&&!film&&compareMode&&raw.bits
     ?compareVisible(rgba,w,h,left,top,step,src,raw):null;
   if(step===1/8)drawCellDigits(rgba,w,h,left,top,raw,xorAt,path);
@@ -1021,7 +1155,7 @@ function drawGrid(canvas,src,step,path,pan=false,at=current,raw=rawField){
 }
 // Keep the labels above both the sampled cells and the viewport mask.
 function showScreenSigns(viewWidth,gridWidth,step=1){
-  return settings.font!==4&&step<=1&&Math.min(viewWidth,gridWidth)>=160*devicePixelRatio;
+  return !scheme&&settings.font!==4&&step<=1&&Math.min(viewWidth,gridWidth)>=160*devicePixelRatio;
 }
 function drawPhaseSigns(layer,w,h,diamond,gridWidth,sample,viewWidth=w){
   layer.hidden=!showScreenSigns(viewWidth,gridWidth,sample);
@@ -1055,7 +1189,7 @@ function sideLayout(radius,stride){
 // along one of those axes. Reserve its entire inward branch, not just its rim.
 let board=null,boardIdleAt=0;
 function deferLargeThumbnails(){
-  return board&&!playing&&Number(rows.value)>=2048;
+  return !scheme&&board&&!playing&&Number(rows.value)>=2048;
 }
 function diamondBoard(zoom){
   const d=devicePixelRatio,w=Math.round(pictures.clientWidth*d),h=Math.round(pictures.clientHeight*d);
@@ -1155,12 +1289,12 @@ function drawBoardSides(){
     sideWindows.set(button,{left,top,w,h,W,H});
     const signs=phaseMaps.get(button).nextElementSibling;
     if(empty){signs.hidden=true;continue}
-    const data=pixelsFor(0,w,boardBackground(w,h,region),false,field,w*grid.step*step,{left,top,grid});
+    const data=viewPixels(w,boardBackground(w,h,region),field,w*grid.step*step,{left,top,grid});
     if(zoom===8)drawCellDigits(data,w,h,left,top,rawField,null,path);
     const ctx=canvas.getContext("2d",{alpha:false});
     ctx.putImageData(new ImageData(data,w,h),0,0);
     drawZero(ctx,left,top,step,path);
-    shadeCorners(ctx,left,top,W,H,current===0?2:0);
+    shadeCorners(ctx,left,top,W,H,scheme||current===0?2:0);
     // Draw at the actual pixel size of the inscribed square. Shrinking the
     // checker strokes with pixelated interpolation loses parts of the letters.
     const side=r-3*zoom,bitmap=Math.min(1536,side);
@@ -1174,7 +1308,7 @@ function setDiamond(button,radius,w,h,W,H,left,top,scale=1,at=current){
   const main=!button||button===pics[0];
   const offset=film&&main?0:Math.abs(left+W/2-w/2)+Math.abs(top+H/2-h/2);
   const line=main?Math.max(1,devicePixelRatio):1;
-  const pad=at===0?Math.ceil(2*line):0;
+  const pad=scheme||at===0?Math.ceil(2*line):0;
   const margin=Math.max(1,scale)+pad;
   const extent=offset+Math.max(W,H)/2+margin;
   const fits=diamondWindows&&(!main||mode!=="paper")&&extent<=Math.min(w,h)/2;
@@ -1198,7 +1332,7 @@ function drawSide(button,path){
   const origin=(view,size,f)=>size<=view?Math.floor((view-size)/2):clamp(Math.round(view/2-size*f),view-size,0);
   const left=origin(w,W,fx),top=origin(h,H,fy);
   const ctx=canvas.getContext("2d",{alpha:false});
-  const data=pixelsFor(0,w,background(w,false,h),false,field,w*grid.step*sample,
+  const data=viewPixels(w,background(w,false,h),field,w*grid.step*sample,
     {left,top,grid,averageExact:sample>1});
   ctx.putImageData(new ImageData(data,w,h),0,0);
   drawZero(ctx,left,top,sample,path);
@@ -1300,14 +1434,14 @@ function drawBoard(){
   const {main:{r,region},W,H,w,h,centerX,centerY,zoom}=board,step=1/zoom;
   const left=r-Math.floor(W/2)-region.left,top=r-Math.floor(H/2)-region.top;
   const ctx=screen.getContext("2d",{alpha:false});
-  const data=pixelsFor(0,screen.width,boardBackground(screen.width,screen.height,region),
-    false,field,screen.width*step,{left,top});
+  const data=viewPixels(screen.width,boardBackground(screen.width,screen.height,region),
+    field,screen.width*step,{left,top});
   const xorAt=compareMode&&rawField.bits
     ?compareVisible(data,screen.width,screen.height,left,top,step,field,rawField):null;
   if(zoom===8)drawCellDigits(data,screen.width,screen.height,left,top,rawField,xorAt);
   ctx.putImageData(new ImageData(data,screen.width,screen.height),0,0);
   drawZero(ctx,left,top,step,[]);
-  shadeCorners(ctx,left,top,W,H,current===0?Math.ceil(2*devicePixelRatio):0);
+  shadeCorners(ctx,left,top,W,H,scheme||current===0?Math.ceil(2*devicePixelRatio):0);
   drawMainSigns(2*r,2*r,{width:W,height:H},true,step);
   drawBoardSides();
   const x0=Math.floor(W/2)-centerX,y0=Math.floor(H/2)-centerY;
@@ -1649,6 +1783,7 @@ function paint(preview=false){
 }
 function lock(value){
   busy=value;
+  schemeButton.disabled=value;
   $("paletteBar").inert=value;
   filmFrames.inert=$("filmConsole").inert=value;
   if(value)hidePalette();
@@ -1795,7 +1930,7 @@ async function save(gif){
   stop();
   const id=++version, at=current, w=+quality.value,h=w*20/9, i=target.value;
   const first=+from.value,last=first+(count()-1)*step;
-  const name=["XOR",num(presetIndex),"N"+rows.value,chain.length||i?"P"+[...chain,...(i?[i]:[])].join("-"):"field",w].join("-");
+  const name=[scheme?"XOR-scheme":"XOR",num(presetIndex),"N"+rows.value,chain.length||i?"P"+[...chain,...(i?[i]:[])].join("-"):"field",w].join("-");
   lock(true);
   let sink,notice="";
   try{
@@ -1811,14 +1946,30 @@ async function save(gif){
     }
     exporter=await MayatnikGif.batch([{width:w,height:h}],{stream:true});
     sink=await MayatnikGif.squareSink([w]);
-    const bg=background(w,true);
+    const bg=scheme?null:background(w,true);
+    const diagram=scheme?Object.assign(document.createElement("canvas"),{width:w,height:h})
+      .getContext("2d",{alpha:false,willReadFrequently:true}):null;
     for(let n=first;n<=last;n+=step){
       const info="GIF　"+(1+(n-first)/step)+" / "+count()+"　";
       status(info);
       if(!await seek(n,id,info)||!valid(id))return;
       rawField=engine.render();field=phaseField(rawField);
-      const rgba=pixelsFor(i,w,bg,true);
-      await sink.append(await exporter.add([rgba],100/fps.value));
+      let rgba;
+      if(diagram){
+        const backing=paintScheme(diagram,i,n,true);
+        rgba=diagram.getImageData(0,0,w,h).data;
+        // Preserve all 128 gradient colours. Only quantize the antialiased ink.
+        const pixels=new Uint32Array(rgba.buffer);
+        for(let p=0;p<pixels.length;p++){
+          if(pixels[p]===backing[p])continue;
+          const k=4*p;
+          rgba[k]=Math.round(rgba[k]*3/255)*85;
+          rgba[k+1]=Math.round(rgba[k+1]*7/255)*255/7;
+          rgba[k+2]=Math.round(rgba[k+2]*3/255)*85;
+        }
+      }else rgba=pixelsFor(i,w,bg,true);
+      const {blobs}=await exporter.add([rgba],100/fps.value);
+      await sink.append(blobs);
       if(!valid(id))return;
     }
     await sink.append(await exporter.finish());
@@ -1923,6 +2074,7 @@ function toggleFilm(){
   pictures.classList.toggle("filmMode",!!film);
   filmToggle.setAttribute("aria-pressed",String(!!film));
   $("studio").classList.toggle("filmActive",!!film);
+  placeSchemePanel();
   filmFrames.hidden=!film;
   if(film){
     motion.pause();hidePalette();
@@ -2158,7 +2310,7 @@ function spiralFrame(raw,n,sample){
     const width=Math.ceil(grid.width/sample),height=Math.ceil(grid.height/sample);
     const left=Math.round(w/2-width*cx),top=Math.round(h/2-height*cy);
     // Read the residue class directly without allocating intermediate fields.
-    const rgba=pixelsFor(0,w,background(w,false,h),false,raw,w*sample*grid.step,
+    const rgba=viewPixels(w,background(w,false,h),raw,w*sample*grid.step,
       {left,top,grid,averageExact:sample>1});
     if(sample===1/8)drawCellDigits(rgba,w,h,left,top,raw,null,path);
     const ctx=canvas.getContext("2d",{alpha:false});
@@ -2182,7 +2334,7 @@ function filmPhaseWindows(raw,n,sample){
       ((bottom?1+(depth-1)/2:-depth/2)+row*size)*100+"%;width:"+size*100+"%;height:"+size*100+"%;--phase-size:"+size;
     canvas.width=Math.max(1,Math.round(screen.width*size));
     canvas.height=Math.max(1,Math.round(screen.height*size));
-    drawGrid(canvas,phaseField(raw,path),sample,path,true,n,raw);
+    drawGrid(canvas,scheme?phaseGrid(raw,path):phaseField(raw,path),sample,path,true,n,raw);
     tile.append(canvas,phaseTag(path,false));host.append(tile);
     if(depth<visibleDepth)for(let next=1;next<=4;next++)
       add([...path,next],col*2+(next-1)%2,row*2+((next-1)>>1),bottom);
@@ -2213,7 +2365,8 @@ function paintFilmTile(tile,raw,n){
   const ctx=thumb.getContext("2d",{alpha:false}),image=ctx.createImageData(w,h);
   const out=new Uint32Array(image.data.buffer),bg=background(w,false,h);
   const edges=Array.from({length:w+1},(_,x)=>Math.round(x*W/w));
-  for(let y=0;y<h;y++){
+  if(scheme)out.set(bg);
+  else for(let y=0;y<h;y++){
     const start=Math.round(y*H/h),end=Math.round((y+1)*H/h);
     for(let x=0;x<w;x++){
       const left=edges[x],right=edges[x+1],k=y*w+x;
@@ -2413,7 +2566,7 @@ async function fillFilm(job,missing,sample,zoom){
   if(!active())return;
   // render() reuses both typed arrays. Detach just the live image before
   // borrowing the engine, leaving export and navigation on that image.
-  if(!rawField.detached){
+  if(!scheme&&!rawField.detached){
     rawField={...rawField,pixels:rawField.pixels.slice(),bits:rawField.bits?.slice(),detached:true};
     if(!chain.length)field=rawField;
   }
@@ -2425,9 +2578,10 @@ async function fillFilm(job,missing,sample,zoom){
     while(active()&&deferLargeThumbnails()&&performance.now()<boardIdleAt){
       await wait(boardIdleAt-performance.now());
     }
-    while(active()&&engine.advance(n,current)!==n)await wait();
+    while(active()&&!scheme&&engine.advance(n,current)!==n)await wait();
     if(!active())return;
-    const raw=engine.render();
+    // In the schematic view all frames share the same two outlines.
+    const raw=scheme?rawField:engine.render();
     if(item.tile.hasAttribute("aria-busy"))paintFilmTile(item.tile,raw,n);
     if(item.main){
       const phases=filmPhaseWindows(raw,n,sample);
@@ -2442,7 +2596,8 @@ async function fillFilm(job,missing,sample,zoom){
       mountFilmCard(item.card,image);
       item.card.classList.remove("panPending");
     }else if(item.card){
-      const grid=drawGrid(canvas,phaseField(raw,previewPath),sample,previewPath,true,n,raw);
+      const src=scheme?phaseGrid(raw,previewPath):phaseField(raw,previewPath);
+      const grid=drawGrid(canvas,src,sample,previewPath,true,n,raw);
       const diamond=setDiamond(null,0,w,h,grid.width,grid.height,grid.left,grid.top,zoom||1,n);
       const image=filmImage(canvas,diamond,full);
       reel.images.set(n,image);
@@ -2455,8 +2610,10 @@ async function fillFilm(job,missing,sample,zoom){
   while(active()&&engine.advance(current,current)!==current)await wait();
   if(active()){
     if(film)delete film.panPriority;
-    rawField=engine.render();
-    if(!chain.length)field=rawField;
+    if(!scheme||rawField.detached){
+      rawField=engine.render();
+      if(!chain.length)field=rawField;
+    }
     syncReady(true);
     checkpointUI?.queueAuto();
   }
@@ -2559,6 +2716,14 @@ function bind(){
   bindFilm();
   bindSampling();
   bindNavigation();
+  schemeButton.onclick=()=>{
+    if(busy)return;
+    scheme=!scheme;
+    try{localStorage.setItem(schemeKey,scheme?"1":"0")}catch{}
+    syncScheme();
+    clearFilm();
+    if(field)paint();
+  };
   $("invert").onclick=()=>{
     if(busy)return;
     inverted=!inverted;
@@ -2868,6 +3033,7 @@ async function restorePlayerCheckpoint(saved){
     if(film?.spirals)setSpirals(false);
     film=null;filmFrames.hidden=true;filmToggle.setAttribute("aria-pressed","false");
     $("studio").classList.remove("filmActive");pictures.classList.remove("filmMode","moving");
+    placeSchemePanel();
     $("stage").classList.remove("panPending");pictures.style.removeProperty("--pan-preview-x");pictures.style.removeProperty("--pan-preview-y");
     clearFilm();rows.value=saved.rows;
     const view=saved.view||{};
