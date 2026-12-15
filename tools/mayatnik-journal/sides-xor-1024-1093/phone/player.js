@@ -83,14 +83,25 @@ function syncWindowShape(){
 syncWindowShape();
 const schemeKey="xor.phone.showScheme",schemeButton=$("schemeToggle");
 const bitsKey="xor.phone.bitsOnly",bitsButton=$("bitsOnly");
+const edgesKey="xor.phone.diamondEdges",edgesButton=$("diamondEdgesToggle");
+let showEdges=true;
 let scheme=false,bitsOnly=false,schemeStatsKey="";
 try{
   scheme=localStorage.getItem(schemeKey)==="1";
   bitsOnly=!scheme&&localStorage.getItem(bitsKey)==="1";
+  showEdges=localStorage.getItem(edgesKey)!=="0";
 }catch{}
 if(params.has("scheme")){scheme=params.get("scheme")==="1";bitsOnly=false}
 if(params.has("bits")){bitsOnly=params.get("bits")==="1";scheme=false}
+function syncDiamondEdges(){
+  edgesButton.hidden=!bitsOnly||!diamondWindows;
+  edgesButton.setAttribute("aria-pressed",String(showEdges));
+  edgesButton.title=showEdges?"Скрыть границы ромбов":"Показать границы ромбов толщиной в один пиксель";
+  edgesButton.textContent=showEdges?"◇ 1 px":"◇ 0 px";
+  $("pictures").classList.toggle("hideDiamondEdges",!showEdges);
+}
 function syncDisplayModes(){
+  syncDiamondEdges();
   $("studio").classList.toggle("bitsOnly",bitsOnly);
   bitsButton.setAttribute("aria-pressed",String(bitsOnly));
   bitsButton.title=bitsOnly?"Вернуть фон и подписи":"Убрать фон и оставить только ячейки битов";
@@ -1691,6 +1702,7 @@ function bindNavigation(){
     if(next===diamondWindows)return;
     diamondWindows=next;
     syncWindowShape();
+    syncDiamondEdges();
     try{localStorage.setItem(shapeKey,button.dataset.shape)}catch{}
     sideFocus=drag=null;
     cx=cy=.5;
@@ -1828,7 +1840,7 @@ function paint(preview=false){
 }
 function lock(value){
   busy=value;
-  schemeButton.disabled=bitsButton.disabled=value;
+  schemeButton.disabled=bitsButton.disabled=edgesButton.disabled=value;
   $("paletteBar").inert=value;
   filmFrames.inert=$("filmConsole").inert=value;
   if(value)hidePalette();
@@ -2839,6 +2851,11 @@ function bind(){
   bindFilm();
   bindSampling();
   bindNavigation();
+  edgesButton.onclick=()=>{
+    showEdges=!showEdges;
+    try{localStorage.setItem(edgesKey,showEdges?"1":"0")}catch{}
+    syncDiamondEdges();
+  };
   for(const button of [schemeButton,bitsButton])button.onclick=()=>{
     if(busy)return;
     scheme=button===schemeButton&&!scheme;
