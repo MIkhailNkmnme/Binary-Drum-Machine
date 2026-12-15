@@ -34,7 +34,7 @@ let inverted=false;
 try{inverted=localStorage.getItem(invertKey)==="1"}catch{}
 $("invert").setAttribute("aria-pressed",String(inverted));
 function invertPixels(pixels){
-  if(inverted)for(let i=0;i<pixels.length;i++)pixels[i]=(pixels[i]^0x00ffffff)>>>0;
+  if(inverted)for(let i=0;i<pixels.length;i++)if(pixels[i]>>>24)pixels[i]=(pixels[i]^0x00ffffff)>>>0;
 }
 const imageBright=r=>inverted?!r.bright:r.bright;
 // Preserve the album's one-based public IDs. The extra inks belong to the player.
@@ -82,15 +82,23 @@ function syncWindowShape(){
 }
 syncWindowShape();
 const schemeKey="xor.phone.showScheme",schemeButton=$("schemeToggle");
-let scheme=false,schemeStatsKey="";
-try{scheme=localStorage.getItem(schemeKey)==="1"}catch{}
-if(params.has("scheme"))scheme=params.get("scheme")==="1";
-function syncScheme(){
+const bitsKey="xor.phone.bitsOnly",bitsButton=$("bitsOnly");
+let scheme=false,bitsOnly=false,schemeStatsKey="";
+try{
+  scheme=localStorage.getItem(schemeKey)==="1";
+  bitsOnly=!scheme&&localStorage.getItem(bitsKey)==="1";
+}catch{}
+if(params.has("scheme")){scheme=params.get("scheme")==="1";bitsOnly=false}
+if(params.has("bits")){bitsOnly=params.get("bits")==="1";scheme=false}
+function syncDisplayModes(){
+  $("studio").classList.toggle("bitsOnly",bitsOnly);
+  bitsButton.setAttribute("aria-pressed",String(bitsOnly));
+  bitsButton.title=bitsOnly?"Вернуть фон и подписи":"Убрать фон и оставить только ячейки битов";
   schemeButton.setAttribute("aria-pressed",String(scheme));
   schemeButton.title=scheme?"Вернуть рисунок с битами":"Показать рамки ромбов без битов и размеры фаз";
   $("schemeStats").hidden=!scheme;
 }
-syncScheme();
+syncDisplayModes();
 let film=null,filmDensity=0,paintRevision=0;
 let preferredDepth=2,visibleDepth=0,lastAvailable=-1;
 const depthKey="xor.phone.sideDepth";
@@ -862,9 +870,9 @@ function pixelsFor(picture,w,bg,gif=false,sourceField=field,native=paperWidth(),
   const ratio=native/stride/w;
   const epsilon=offset?.averageExact?1e-9:0;
   const width=Math.ceil(sw/ratio-epsilon),height=Math.ceil(sh/ratio-epsilon);
-  const h=bg.length/w;
+  const h=bg?bg.length/w:offset?.height??w*20/9;
   const left=offset?.left??Math.floor((w-width)/2),top=offset?.top??Math.floor((h-height)/2);
-  const out=bg.slice(), pitch=sourceField.width*stride;
+  const out=bg?bg.slice():new Uint32Array(w*h), pitch=sourceField.width*stride;
   const sample=Math.max(1,ratio);
   for(let y=Math.max(0,-top);y<Math.min(height,h-top);y++){
     const y0=Math.floor(y*ratio+epsilon);
@@ -883,20 +891,27 @@ function pixelsFor(picture,w,bg,gif=false,sourceField=field,native=paperWidth(),
       const cols=offset?.averageExact?Math.min(sw,Math.floor((x+1)*ratio+epsilon))-x0:Math.min(sample,sw-x*ratio);
       for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
         const a=sourceField.pixels[origin+j*pitch+i*stride];
+        if(!bg&&!(a>>>24))continue;
         const c=a>>>24?(ink.get(a)??a):out[k];
         r+=c&255;g+=(c>>>8)&255;b+=(c>>>16)&255;n++;
       }
-      out[k]=0xff000000|Math.round(r/n)|Math.round(g/n)<<8|Math.round(b/n)<<16;
+      if(n)out[k]=0xff000000|Math.round(r/n)|Math.round(g/n)<<8|Math.round(b/n)<<16;
     }
   }
   if(gif){
     // Extended colour recipes may exceed the GIF table. Leave smaller palettes exact.
     const seen=new Set();
+    if(!bg)seen.add(0);
     for(const px of out){
       seen.add(px);
       if(seen.size>256){
         for(let j=0;j<out.length;j++){
           const c=out[j];
+          if(!bg){
+            if(c>>>24)out[j]=0xff000000|Math.round((c&255)/51)*51|
+              (Math.round((c>>>8&255)*6/255)*42)<<8|(Math.round((c>>>16&255)/51)*51)<<16;
+            continue;
+          }
           out[j]=0xff000000|Math.round((c&255)*7/255)*36|
             (Math.round((c>>>8&255)*7/255)*36)<<8|(Math.round((c>>>16&255)/85)*85)<<16;
         }
@@ -908,7 +923,9 @@ function pixelsFor(picture,w,bg,gif=false,sourceField=field,native=paperWidth(),
   return new Uint8ClampedArray(out.buffer);
 }
 // Keep the schematic layer separate from saved images and the simulation.
-function viewPixels(w,bg,src,native,offset){
+function viewPixels(w,h,src,native,offset,region){
+  if(bitsOnly)return pixelsFor(0,w,null,false,src,native,{...offset,height:h});
+  const bg=region?boardBackground(w,h,region):background(w,false,h);
   if(!scheme)return pixelsFor(0,w,bg,false,src,native,offset);
   const out=bg.slice();
   invertPixels(out);
@@ -943,11 +960,11 @@ function paintScheme(ctx,picture,at,gif){
 function paintPng(canvas,picture,w){
   const h=w*20/9;
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-  const ctx=canvas.getContext("2d",{alpha:false});
+  const ctx=canvas.getContext("2d");
   if(!ctx)throw Error("Браузеру не хватает памяти. Снизьте качество.");
   if(scheme)paintScheme(ctx,picture,current,false);
-  else ctx.putImageData(new ImageData(pixelsFor(picture,w,background(w,false)),w,h),0,0);
-  stamp(ctx);
+  else ctx.putImageData(new ImageData(pixelsFor(picture,w,bitsOnly?null:background(w,false)),w,h),0,0);
+  if(!bitsOnly)stamp(ctx);
 }
 const screen=pics[0].firstElementChild;
 const mainSigns=document.createElement("canvas");
@@ -1082,6 +1099,7 @@ function compareVisible(rgba,w,h,left,top,step,src,raw){
         for(let p=j*w+Math.max(0,px);p<end;p++){
           // Average channels separately, without carry across byte boundaries.
           const original=out[p];
+          if(bitsOnly&&!xor&&!(original>>>24))continue;
           out[p]=xor?color:(original&color)+(((original^color)>>>1)&0x7f7f7f7f);
         }
       }
@@ -1122,7 +1140,7 @@ function drawCellDigits(rgba,w,h,left,top,raw=rawField,xorAt=null,path=[]){
 }
 // Project the two source diamonds through the same phase and zoom as the cells.
 function drawZero(ctx,left,top,step,path,at=current,base=chain,stroke=0){
-  if(!scheme&&at!==0)return;
+  if(bitsOnly||(!scheme&&at!==0))return;
   const {dx,dy,step:stride}=phaseGrid(rawField,[...base,...path]);
   const scale=1/(step*stride),mid=(rawField.width-1)/2;
   const x=left+.5/step+(mid-dx)*scale,r=rawField.width*scale/2;
@@ -1146,8 +1164,8 @@ function drawGrid(canvas,src,step,path,pan=false,at=current,raw=rawField){
   const {width:w,height:h}=canvas;
   const width=Math.ceil(src.width/step-1e-9),height=Math.ceil(src.height/step-1e-9);
   const left=Math.round(w/2-width*(pan?cx:.5)),top=Math.round(h/2-height*(pan?cy:.5));
-  const ctx=canvas.getContext("2d",{alpha:false});
-  const rgba=viewPixels(w,background(w,false,h),src,w*step,{left,top,averageExact:step>1});
+  const ctx=canvas.getContext("2d");
+  const rgba=viewPixels(w,h,src,w*step,{left,top,averageExact:step>1});
   const xorAt=canvas===screen&&!film&&compareMode&&raw.bits
     ?compareVisible(rgba,w,h,left,top,step,src,raw):null;
   if(step===1/8)drawCellDigits(rgba,w,h,left,top,raw,xorAt,path);
@@ -1157,7 +1175,7 @@ function drawGrid(canvas,src,step,path,pan=false,at=current,raw=rawField){
 }
 // Keep the labels above both the sampled cells and the viewport mask.
 function showScreenSigns(viewWidth,gridWidth,step=1){
-  return !scheme&&settings.font!==4&&step<=1&&Math.min(viewWidth,gridWidth)>=160*devicePixelRatio;
+  return !scheme&&!bitsOnly&&settings.font!==4&&step<=1&&Math.min(viewWidth,gridWidth)>=160*devicePixelRatio;
 }
 function drawPhaseSigns(layer,w,h,diamond,gridWidth,sample,viewWidth=w){
   layer.hidden=!showScreenSigns(viewWidth,gridWidth,sample);
@@ -1274,6 +1292,7 @@ function boardBackground(w,h,region){
   return gradient(recipe.tones,recipe.kind,recipe.variant,w,h,2048,region);
 }
 function shadeCorners(ctx,left,top,W,H,pad){
+  if(bitsOnly)return;
   ctx.save();
   ctx.fillStyle="rgba(4,12,20,.66)";
   ctx.beginPath();
@@ -1291,9 +1310,9 @@ function drawBoardSides(){
     sideWindows.set(button,{left,top,w,h,W,H});
     const signs=phaseMaps.get(button).nextElementSibling;
     if(empty){signs.hidden=true;continue}
-    const data=viewPixels(w,boardBackground(w,h,region),field,w*grid.step*step,{left,top,grid});
+    const data=viewPixels(w,h,field,w*grid.step*step,{left,top,grid},region);
     if(zoom===8)drawCellDigits(data,w,h,left,top,rawField,null,path);
-    const ctx=canvas.getContext("2d",{alpha:false});
+    const ctx=canvas.getContext("2d");
     ctx.putImageData(new ImageData(data,w,h),0,0);
     drawZero(ctx,left,top,step,path);
     shadeCorners(ctx,left,top,W,H,scheme||current===0?2:0);
@@ -1333,8 +1352,8 @@ function drawSide(button,path){
   const fx=sideFocus?.x??(area.x+area.nx/2),fy=sideFocus?.y??(area.y+area.ny/2);
   const origin=(view,size,f)=>size<=view?Math.floor((view-size)/2):clamp(Math.round(view/2-size*f),view-size,0);
   const left=origin(w,W,fx),top=origin(h,H,fy);
-  const ctx=canvas.getContext("2d",{alpha:false});
-  const data=viewPixels(w,background(w,false,h),field,w*grid.step*sample,
+  const ctx=canvas.getContext("2d");
+  const data=viewPixels(w,h,field,w*grid.step*sample,
     {left,top,grid,averageExact:sample>1});
   ctx.putImageData(new ImageData(data,w,h),0,0);
   drawZero(ctx,left,top,sample,path);
@@ -1435,9 +1454,8 @@ function drawMainSigns(w,h,grid,diamond,step){
 function drawBoard(){
   const {main:{r,region},W,H,w,h,centerX,centerY,zoom}=board,step=1/zoom;
   const left=r-Math.floor(W/2)-region.left,top=r-Math.floor(H/2)-region.top;
-  const ctx=screen.getContext("2d",{alpha:false});
-  const data=viewPixels(screen.width,boardBackground(screen.width,screen.height,region),
-    field,screen.width*step,{left,top});
+  const ctx=screen.getContext("2d");
+  const data=viewPixels(screen.width,screen.height,field,screen.width*step,{left,top},region);
   const xorAt=compareMode&&rawField.bits
     ?compareVisible(data,screen.width,screen.height,left,top,step,field,rawField):null;
   if(zoom===8)drawCellDigits(data,screen.width,screen.height,left,top,rawField,xorAt);
@@ -1785,7 +1803,7 @@ function paint(preview=false){
 }
 function lock(value){
   busy=value;
-  schemeButton.disabled=value;
+  schemeButton.disabled=bitsButton.disabled=value;
   $("paletteBar").inert=value;
   filmFrames.inert=$("filmConsole").inert=value;
   if(value)hidePalette();
@@ -1932,7 +1950,7 @@ async function save(gif){
   stop();
   const id=++version, at=current, w=+quality.value,h=w*20/9, i=target.value;
   const first=+from.value,last=first+(count()-1)*step;
-  const name=[scheme?"XOR-scheme":"XOR",num(presetIndex),"N"+rows.value,chain.length||i?"P"+[...chain,...(i?[i]:[])].join("-"):"field",w].join("-");
+  const name=[scheme?"XOR-scheme":bitsOnly?"XOR-bits":"XOR",num(presetIndex),"N"+rows.value,chain.length||i?"P"+[...chain,...(i?[i]:[])].join("-"):"field",w].join("-");
   lock(true);
   let sink,notice="";
   try{
@@ -1946,9 +1964,9 @@ async function save(gif){
       if(valid(id))offer(blob,name+"-"+at+".png");
       return;
     }
-    exporter=await MayatnikGif.batch([{width:w,height:h}],{stream:true});
+    exporter=await MayatnikGif.batch([{width:w,height:h}],{stream:true,transparent:bitsOnly});
     sink=await MayatnikGif.squareSink([w]);
-    const bg=scheme?null:background(w,true);
+    const bg=scheme||bitsOnly?null:background(w,true);
     const diagram=scheme?Object.assign(document.createElement("canvas"),{width:w,height:h})
       .getContext("2d",{alpha:false,willReadFrequently:true}):null;
     for(let n=first;n<=last;n+=step){
@@ -2312,10 +2330,10 @@ function spiralFrame(raw,n,sample){
     const width=Math.ceil(grid.width/sample),height=Math.ceil(grid.height/sample);
     const left=Math.round(w/2-width*cx),top=Math.round(h/2-height*cy);
     // Read the residue class directly without allocating intermediate fields.
-    const rgba=viewPixels(w,background(w,false,h),raw,w*sample*grid.step,
+    const rgba=viewPixels(w,h,raw,w*sample*grid.step,
       {left,top,grid,averageExact:sample>1});
     if(sample===1/8)drawCellDigits(rgba,w,h,left,top,raw,null,path);
-    const ctx=canvas.getContext("2d",{alpha:false});
+    const ctx=canvas.getContext("2d");
     ctx.putImageData(new ImageData(rgba,w,h),0,0);
     drawZero(ctx,left,top,sample,path,n,[]);
     if(diamondWindows&&Math.max(width,height)+2*Math.max(1,1/sample)<=Math.min(w,h))tile.classList.add("spiralDiamond");
@@ -2361,10 +2379,23 @@ function mountFilmCard(card,image,phases){
 // Partition the complete raster into contiguous blocks. Even at odd sizes,
 // each cell contributes once, including the last row and column.
 function paintFilmTile(tile,raw,n){
-  const {width:W,height:H,pixels}=raw;
+  const {width:W,height:H}=raw;
   const thumb=tile.firstElementChild;
   const w=thumb.width=128,h=thumb.height=Math.round(H*w/W);
-  const ctx=thumb.getContext("2d",{alpha:false}),image=ctx.createImageData(w,h);
+  const ctx=thumb.getContext("2d"),image=ctx.createImageData(w,h);
+  if(bitsOnly){
+    const rgba=viewPixels(w,h,raw,W,{left:0,top:0,averageExact:true});
+    image.data.set(rgba);
+  }else{
+    paintFilmBackground(image,raw);
+  }
+  ctx.putImageData(image,0,0);
+  drawZero(ctx,0,0,W/w,[],n,[]);
+  tile.removeAttribute("aria-busy");
+  if(tile.isConnected)updateFilmMaps(cx,cy,tile);
+}
+function paintFilmBackground(image,{width:W,height:H,pixels}){
+  const {width:w,height:h}=image;
   const out=new Uint32Array(image.data.buffer),bg=background(w,false,h);
   const edges=Array.from({length:w+1},(_,x)=>Math.round(x*W/w));
   if(scheme)out.set(bg);
@@ -2385,11 +2416,6 @@ function paintFilmTile(tile,raw,n){
     }
   }
   invertPixels(out);
-  ctx.putImageData(image,0,0);
-  drawZero(ctx,0,0,W/w,[],n,[]);
-  // The contact strip always uses miniature previews without lettering.
-  tile.removeAttribute("aria-busy");
-  if(tile.isConnected)updateFilmMaps(cx,cy,tile);
 }
 function setMapWindow(x,y,nx,ny){
   Object.assign(box.style,{left:x*100+"%",top:y*100+"%",width:nx*100+"%",height:ny*100+"%"});
@@ -2718,11 +2744,15 @@ function bind(){
   bindFilm();
   bindSampling();
   bindNavigation();
-  schemeButton.onclick=()=>{
+  for(const button of [schemeButton,bitsButton])button.onclick=()=>{
     if(busy)return;
-    scheme=!scheme;
-    try{localStorage.setItem(schemeKey,scheme?"1":"0")}catch{}
-    syncScheme();
+    scheme=button===schemeButton&&!scheme;
+    bitsOnly=button===bitsButton&&!bitsOnly;
+    try{
+      localStorage.setItem(schemeKey,scheme?"1":"0");
+      localStorage.setItem(bitsKey,bitsOnly?"1":"0");
+    }catch{}
+    syncDisplayModes();
     clearFilm();
     if(field)paint();
   };
@@ -2838,7 +2868,7 @@ function bind(){
       return;
     }
     if(film&&e.key==="Escape"){e.preventDefault();toggleFilm();return}
-    if(e.key===" "&&e.target.closest("#filmToggle,#filmConsole button,#windowShape button,.phaseDepths button,.pastFrame"))return;
+    if(e.key===" "&&e.target.closest("#filmToggle,#filmConsole button,#windowShape button,#displayModes button,.phaseDepths button,.pastFrame"))return;
     if(e.target.closest(".stepAdjust,.scaleAdjust,#playBack,#play")&&e.key===" ")return;
     if(e.code==="Space"||e.key===" "){
       e.preventDefault();

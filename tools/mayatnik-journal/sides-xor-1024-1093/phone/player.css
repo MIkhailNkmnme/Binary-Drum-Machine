@@ -491,10 +491,21 @@ html{scrollbar-gutter:stable}
 #schemePanel{min-width:0;display:grid;justify-items:center;gap:2px}
 #studio.filmActive #schemePanel{position:fixed;top:4px;right:6px;z-index:50;width:min(192px,48vw);font-size:12px}
 #studio.filmActive #schemeStats{background:#0d1319f5;max-height:calc(100svh - 50px);overflow:auto}
-#studio.filmActive #schemeToggle{border:0;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);background:#25323a;color:#eee;cursor:pointer}
-#studio.filmActive #schemeToggle:hover{background:#353535}
-#schemeToggle{width:min(120px,100%);height:24px;user-select:none}
-#studio #schemeToggle[aria-pressed=true]{background:#224149;color:var(--ice)}
+#displayModes{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:100%;container-type:inline-size}
+#studio.filmActive #displayModes button{border:0;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%);background:#25323a;color:#eee;cursor:pointer}
+#displayModes button{width:100%;min-width:0;height:24px;padding:0 6px;user-select:none;font-size:clamp(8px,5.8cqw,12px);white-space:nowrap}
+#studio #displayModes button[aria-pressed=true]{background:#224149;color:var(--ice)}
+#studio #displayModes button:enabled:is(:hover,:focus-visible){background:#393939;color:#eee;filter:none}
+#studio.bitsOnly #pictures #stage>[data-pic="0"],
+#studio.bitsOnly #pictures :is([data-pic],[data-sub],.filmViewport,.filmPhase,.pastFrame),
+#studio.bitsOnly #filmTrack button{background:transparent}
+#studio.bitsOnly #pictures .filmPhase{border-color:transparent}
+#studio.bitsOnly #pictures :is(#stage,.pastFrame),
+#studio.bitsOnly #pictures :is([data-pic],[data-sub]):not(:hover,:focus-visible){outline:none}
+#studio.bitsOnly #pictures :is(.filmViewport,[data-pic="0"],.filmPhases)::after,
+#studio.bitsOnly #pictures .phaseDiamond:not(:hover,:focus-visible)::before,
+#studio.bitsOnly #pictures .phaseMap{display:none}
+#studio.bitsOnly #filmTrack button[aria-current=true]>span{background:#ccc}
 #schemeStats{width:100%;min-width:0;font-size:11px;line-height:1.45;text-align:center;color:var(--muted)}
 #schemeField{padding-block:4px}
 #schemePhases{max-height:min(24svh,210px);overflow:auto;scrollbar-width:thin;scrollbar-color:#3c525c transparent}

@@ -8,7 +8,7 @@
     // and the local palette and descriptor in every frame.
     return frames===null || 33+frames*(2*width*height+1024)>memoryLimit;
   }
-  function encoder(width,height,{trim=false,mergeEqual=true}={}){
+  function encoder(width,height,{trim=false,mergeEqual=true,transparent=false}={}){
     if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>65535||height>65535)throw Error('Некорректный размер GIF.');
     const chunks=[],word=n=>[n&255,n>>8&255];
     // Every image owns its palette, including independently exported frame().
@@ -37,8 +37,11 @@
       }
       const frameWidth=box.right-box.left,frameHeight=box.bottom-box.top;
       const pixels=new Uint8Array(frameWidth*frameHeight),indices=new Map(),colours=[];let same=mergeEqual&&!!previous&&previous.box.left===box.left&&previous.box.top===box.top&&previous.box.right===box.right&&previous.box.bottom===box.bottom&&previous.box.empty===box.empty;
+      // Keep an opaque black cell distinct from the transparent index.
+      if(transparent){indices.set(-1,0);colours.push(-1);}
       for(let i=0;i<pixels.length;i++){
-        const j=((Math.floor(i/frameWidth)+box.top)*width+i%frameWidth+box.left)*4,rgb=(rgba[j]<<16)|(rgba[j+1]<<8)|rgba[j+2];let index=indices.get(rgb);
+        const j=((Math.floor(i/frameWidth)+box.top)*width+i%frameWidth+box.left)*4;
+        const rgb=transparent&&rgba[j+3]===0?-1:(rgba[j]<<16)|(rgba[j+1]<<8)|rgba[j+2];let index=indices.get(rgb);
         if(index===undefined){
           if(colours.length===256)throw Object.assign(Error('В кадре GIF больше 256 цветов (обнаружено не менее 257). Точное сохранение этого кадра в GIF недоступно.'),{code:'GIF_PALETTE_OVERFLOW',colourCount:257});
           index=colours.length;indices.set(rgb,index);colours.push(rgb);
@@ -49,7 +52,8 @@
       }
       delay=Math.max(1,Math.min(65535,Math.round(delay)));
       if(mergeEqual&&same&&lastControl){const total=lastControl[4]+(lastControl[5]<<8)+delay;if(total<=65535){lastControl[4]=total&255;lastControl[5]=total>>8;return;}}
-      previous={pixels,colours,box};lastControl=Uint8Array.from([33,249,4,trim?8:4,...word(delay),0,0]);chunks.push(lastControl);
+      // Restore the cleared background before compositing a new transparent frame.
+      previous={pixels,colours,box};lastControl=Uint8Array.from([33,249,4,transparent?9:trim?8:4,...word(delay),0,0]);chunks.push(lastControl);
       lastImageStart=chunks.length;
       const tableBits=Math.max(1,Math.ceil(Math.log2(colours.length))),palette=new Uint8Array(3*(1<<tableBits));
       for(let i=0;i<colours.length;i++){palette[i*3]=colours[i]>>>16;palette[i*3+1]=(colours[i]>>>8)&255;palette[i*3+2]=colours[i]&255;}
@@ -109,14 +113,14 @@
     try{pending=take();}catch(error){Promise.resolve().then(()=>fail(error));}
     return {width:w,height:h,stop(){if(stopping||closed)return;stopping=true;stopAt=performance.now();clearTimeout(timer);finish();}};
   }
-  async function batch(sizes,{stream=false}={}){
+  async function batch(sizes,{stream=false,transparent=false}={}){
     const code=`${workerEncoder()}
       let gifs,stream;
       onmessage=e=>{try{
         const {type,sizes,frames,delay}=e.data;
         if(type==='start'){
           stream=e.data.stream;
-          gifs=sizes.map(({width,height})=>encoder(width,height,{trim:!stream,mergeEqual:false}));
+          gifs=sizes.map(({width,height})=>encoder(width,height,{trim:!stream,mergeEqual:false,transparent:e.data.transparent}));
           postMessage({});
         }
         else if(type==='frame'){
@@ -152,7 +156,7 @@
     };
     worker.onerror=event=>close(Error(event.message||'Ошибка кодировщика GIF.'));
     worker.onmessageerror=()=>close(Error('Ошибка передачи кадра GIF.'));
-    await exchange({type:'start',sizes,stream});
+    await exchange({type:'start',sizes,stream,transparent});
     return {
       add(frames,delay){return exchange({type:'frame',frames,delay},frames.map(frame=>frame.buffer));},
       async finish(){try{return (await exchange({type:'stop'})).blobs;}finally{close();}},
