@@ -135,7 +135,7 @@ a:hover{filter:brightness(.88)}
 #pictures.detail [data-pic="0"]:active{cursor:grabbing}
 #pictures #stage.sign-hover :is([data-pic="0"],.edge){cursor:pointer}
 #stage.sign-hover .phaseSigns{filter:brightness(.88)}
-#pictures canvas,#map canvas{image-rendering:pixelated}
+#pictures canvas{image-rendering:pixelated}
 #sampling{display:grid;gap:4px;text-align:center;color:var(--ice);font:12px/1.4 var(--player-font)}
 #samplePath{display:flex;justify-content:center;flex-wrap:wrap;gap:3px}
 #samplePath select{background:#152631;color:inherit;border:1px solid var(--line);height:28px;font:inherit}
@@ -148,17 +148,13 @@ a:hover{filter:brightness(.88)}
 #pictures.averaged #stage{outline:2px solid #f33;outline-offset:-2px}
 #pictures.averaged .pastFrame{outline:2px solid #f33;outline-offset:-2px}
 #pictures.averaged .filmPhase{border-color:#f33}
-.navigator{display:grid;grid-template-columns:43% 1fr;align-items:center;gap:10px}
-#map{position:relative;aspect-ratio:.722;touch-action:none;cursor:crosshair;overflow:hidden;background:#152631}
-#map canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#mapGrid{position:absolute;overflow:hidden}
+#map{position:absolute;z-index:1;overflow:hidden;touch-action:none;cursor:crosshair}
 #map i{position:absolute;inset:0;box-shadow:inset 0 0 0 1px #fff,inset 0 0 0 2px #052729,0 0 0 180px #07152099;cursor:move}
 #map::after,#map::before,#map i::after,#map i::before{content:"";position:absolute;pointer-events:none;color:#90eeff;filter:drop-shadow(0 0 1px #000);z-index:1}
 #map::before,#map i::before{left:50%;top:0;bottom:0;border-left:1px dashed;transform:translateX(-.5px)}
 #map::after,#map i::after{top:50%;left:0;right:0;border-top:1px dashed;transform:translateY(-.5px)}
 #map i::after,#map i::before{color:#fff;z-index:2}
 #map.snap-x::before,#map.snap-y::after{color:#ffca52;z-index:3;filter:drop-shadow(0 0 1px #381e00)}
-#viewLabel{display:block;white-space:pre-line;color:var(--ice);font:12px/1.5 var(--player-font);text-align:center;margin-bottom:6px}
 #views{gap:1px}
 #views button{font-size:12px;width:min(44px,24%);height:auto;aspect-ratio:1}
 #views button::before{inset:16%}
@@ -465,7 +461,6 @@ svg text:not([fill]){fill:var(--ice)}
 footer{border-top:1px solid var(--line);margin-top:42px;padding:24px 0}
 @media(max-height:945px){
  .dock{gap:7px}fieldset{gap:5px;padding-top:6px}
- .navigator{grid-template-columns:34% 1fr}
 }
 @media(max-width:1110px),(max-height:500px){
  #studio{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto var(--reel) auto;align-items:start;gap:14px}
@@ -483,8 +478,6 @@ footer{border-top:1px solid var(--line);margin-top:42px;padding:24px 0}
  #pictures.terminal .family{display:none}
  article section{display:block}article svg{max-width:230px;margin:auto;display:block}
  [data-pic]>.phaseTag{right:2px;font-size:clamp(7px,2vw,10px);padding:1px 2px}
- .navigator{grid-template-columns:40% 1fr;gap:6px}
- #viewLabel{font-size:10px}
  .dock{font-size:12px;gap:12px}fieldset{gap:7px}
  .transport{gap:0}#signature{height:auto}
  .dock button{font-size:12px}
@@ -588,14 +581,14 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 #pictures .pastFrame:empty{background:#13242d}
 #pictures .pastFrame:empty::after{content:attr(data-frame);font:18px var(--player-font);color:var(--muted);opacity:0}
 #pictures .pastFrame:empty:is(:hover,:focus-visible)::after{opacity:1}
-#studio:not(.filmActive) :is(#filmExit,#filmPitch,#filmPhases,#filmAverage,#filmZoom){display:none}
+#studio:not(.filmActive) :is(#filmExit,#filmPitch,#filmPhases,#filmZoom){display:none}
 #studio.filmActive #filmToggle{display:none}
 #filmConsole :is(#filmToggle,#filmExit){grid-area:1/1}
 #filmConsole #filmToggle{font-size:clamp(7px,1.4vw,10px)}
 #filmCount{width:56%;min-width:0;height:26px;background:#222;color:#ddd;border:1px solid #555;font:12px var(--player-font)}
 #studio:not(.filmActive) #filmConsole{grid-template-columns:var(--keys) var(--keys) minmax(0,1fr) var(--keys)}
 #filmConsole{
-  position:relative;grid-area:2/1/3/-1;height:var(--reel);display:grid;grid-template-columns:var(--keys) var(--keys) minmax(0,1fr) var(--keys) 90px 90px var(--keys);
+  position:relative;grid-area:2/1/3/-1;height:var(--reel);display:grid;grid-template-columns:var(--keys) var(--keys) minmax(0,1fr) var(--keys) 90px 90px;
   gap:clamp(2px,.45vw,8px);align-items:center;min-width:0;padding-inline:4px;background:#060d13
 }
 #filmConsole button{padding:0;border:none;color:#ddd;cursor:pointer;font-family:var(--player-font);user-select:none}
@@ -616,11 +609,22 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
   transform:rotate(45deg)
 }
 #filmConsole>button:disabled{opacity:.35;cursor:default}
-#filmConsole :is(#filmPitch,#filmPhases){display:grid;grid-template-columns:44px 44px;grid-template-rows:44px 44px;width:90px;height:90px;gap:2px}
-#filmConsole #filmAverage[aria-pressed=true]{background:var(--key-state,#555);--key-hover:#666;--key-active:#444}
-#filmZoom{position:absolute;z-index:5;right:4px;bottom:calc(100% + 4px);display:flex;gap:2px}
-#filmScale{display:grid;place-items:center;min-width:5ch;padding:0 4px;color:#ddd;background:#181818d9;font:12px/1 var(--player-font);white-space:nowrap}
-#filmZoom button{width:44px;height:44px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:var(--key-state,#303030);--key-hover:#454545;font-size:24px}
+/* A diamond spans two tracks. Stagger adjacent centres by 23px on each axis. */
+#filmConsole :is(#filmPitch,#filmPhases,#filmZoom){
+  display:grid;grid-template-columns:repeat(4,21px);grid-auto-rows:21px;gap:2px;width:90px
+}
+#filmPitch button:first-child{grid-area:1/1/span 2/span 2}
+#filmPitch button:nth-child(2){grid-area:1/3/span 2/span 2}
+#filmPitch button:last-child{grid-area:2/2/span 2/span 2}
+#filmPhases [data-depth="3"],#filmScale{grid-area:1/2/span 2/span 2}
+#filmPhases [data-depth="0"],#filmLess{grid-area:2/1/span 2/span 2}
+#filmPhases [data-depth="1"],#filmMore{grid-area:2/3/span 2/span 2}
+#filmPhases [data-depth="2"],#filmAverage{grid-area:3/2/span 2/span 2}
+#filmZoom{position:absolute;z-index:5;right:4px;bottom:calc(100% + 4px);pointer-events:none}
+#filmZoom>*{width:44px;height:44px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);pointer-events:auto}
+#filmScale{display:grid;place-items:center;color:#ddd;background:#181818d9;font:min(12px,calc(48px / var(--digits,3)))/1 var(--player-font);white-space:nowrap}
+#filmZoom button{background:var(--key-state,#303030);--key-hover:#454545;font-size:24px;line-height:1}
+#filmZoom #filmAverage[aria-pressed=true]{background:var(--key-state,#555);--key-hover:#666;--key-active:#444}
 #filmZoom button:disabled{opacity:.35;cursor:default}
 #filmTrack{
   position:relative;touch-action:pan-y pinch-zoom;--tile:clamp(68px,calc(var(--reel)*.64), 80px);
@@ -636,8 +640,7 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
   position:relative;flex:0 0 var(--tile);min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;
   font-size:12px;line-height:1;background:#111d26;outline:none;border-radius:2px;white-space:nowrap;overflow:visible
 }
-#filmTrack button>span{position:absolute;top:calc(100% + 10px);left:0;width:100%;height:19px;display:grid;place-items:center;background:inherit;opacity:0}
-#filmTrack button:is(:hover,:focus-visible)>span{opacity:1}
+#filmTrack button>span{position:absolute;top:calc(100% + 10px);left:0;width:100%;height:19px;display:grid;place-items:center;background:inherit;color:inherit}
 #filmTrack canvas{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #filmTrack .filmMiniMap{position:absolute;z-index:1;display:block;border:1px solid #fff;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #0008;pointer-events:none}
 #filmTrack button[aria-current=true]{background:#ccc;color:#111}

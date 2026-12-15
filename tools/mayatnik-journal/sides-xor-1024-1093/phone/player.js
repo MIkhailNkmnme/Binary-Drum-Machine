@@ -757,8 +757,12 @@ const mainSigns=document.createElement("canvas");
 mainSigns.className="phaseSigns";
 mainSigns.setAttribute("aria-hidden","true");
 pics[0].append(mainSigns);
-const pictures=$("pictures"), map=$("map"), box=map.querySelector("i");
-const mapCanvas=map.querySelector("canvas"),mapGrid=$("mapGrid");
+const pictures=$("pictures");
+// The current thumbnail supplies the image. Move one interactive overlay with it.
+const map=document.createElement("i"),box=document.createElement("i");
+map.id="map";
+map.setAttribute("aria-hidden","true");
+map.append(box);
 const phaseMaps=new Map(),sideWindows=new Map();
 let sideFocus=null;
 for(const button of sidePaths.keys()){
@@ -788,8 +792,9 @@ function sampleControls(depth,partial){
   const holder=$("samplePath");
   holder.hidden=!depth;
   holder.replaceChildren();
+  $("sampleLabel").hidden=partial&&!depth;
   $("sampleLabel").textContent=depth?"Фаза "+previewPath.map(n=>phaseRomans[n]).join(" → ")+" · 1/"+2**depth:
-    partial?"Видимый участок":average&&!Number(mode)?"Средний цвет":"Все клетки";
+    average&&!Number(mode)?"Средний цвет":"Все клетки";
   for(let j=0;j<depth;j++){
     const select=document.createElement("select");
     select.setAttribute("aria-label","Фаза обзора на уровне "+(j+1));
@@ -892,28 +897,17 @@ function drawZero(ctx,left,top,step,path,at=current,base=chain){
   ctx.restore();
 }
 // One sample occupies one pixel. Explicit magnification repeats it an integer
-// number of times. The same bounds position the navigation frame and its hit area.
-function drawGrid(canvas,src,step,path,mask=null,pan=false,at=current,raw=rawField){
+// number of times. The returned bounds locate the visible part of the grid.
+function drawGrid(canvas,src,step,path,pan=false,at=current,raw=rawField){
   const {width:w,height:h}=canvas;
   const width=Math.ceil(src.width/step-1e-9),height=Math.ceil(src.height/step-1e-9);
   const left=Math.round(w/2-width*(pan?cx:.5)),top=Math.round(h/2-height*(pan?cy:.5));
   const ctx=canvas.getContext("2d",{alpha:false});
   const rgba=pixelsFor(0,w,background(w,false,h),false,src,w*step,{left,top,averageExact:step>1});
-  if(!mask&&step===1/8)drawCellDigits(rgba,w,h,left,top,raw);
+  if(step===1/8)drawCellDigits(rgba,w,h,left,top,raw);
   ctx.putImageData(new ImageData(rgba,w,h),0,0);
   drawZero(ctx,left,top,step,path,at);
-  if(mask)Object.assign(mask.style,{
-    left:left*100/w+"%",top:top*100/h+"%",width:width*100/w+"%",height:height*100/h+"%"
-  });
   return {left,top,width,height};
-}
-// Only the navigator needs the entire field. The phase windows
-// sample their own residue classes directly, one cell per device pixel.
-function drawMap(){
-  deviceSize(mapCanvas);
-  const depth=fitDepth(field.width,field.height,mapCanvas.width,mapCanvas.height);
-  const path=average?[]:Array.from({length:depth},(_,j)=>selection[j]||1);
-  drawGrid(mapCanvas,phaseField(field,path),average?2**depth:1,path,mapGrid);
 }
 // Keep the labels above both the sampled cells and the viewport mask.
 function drawPhaseSigns(layer,w,h,diamond){
@@ -1018,7 +1012,7 @@ function showView(refreshSides=false){
   $("average").setAttribute("aria-pressed",String(step>1));
   $("filmAverage").setAttribute("aria-pressed",String(step>1));
   if(film)film.currentScale=1/step;
-  const grid=drawGrid(screen,src,step,previewPath,null,!!zoom||!!film);
+  const grid=drawGrid(screen,src,step,previewPath,!!zoom||!!film);
   if(film){film.gridWidth=grid.width;film.gridHeight=grid.height}
   setDiamond(pics[0],radius,w,h,grid.width,grid.height,grid.left,grid.top,zoom||1);
   if(mainSigns.width!==w)mainSigns.width=w;
@@ -1038,13 +1032,15 @@ function showView(refreshSides=false){
   map.classList.toggle("snap-x",snapX);
   map.classList.toggle("snap-y",snapY);
   if(drag&&!drag.waitForPan)drawGuides(ctx,w,h,nx,ny,snapX,snapY);
-  Object.assign(box.style,{left:x*100+"%",top:y*100+"%",width:nx*100+"%",height:ny*100+"%"});
+  if(film&&drag)updateFilmMaps();
+  else setMapWindow(x,y,nx,ny);
   const label=zoom>=1?zoom+":1":"1:"+Number((zoom?1/zoom:step).toFixed(3));
   const first=zoom?Math.floor(Math.max(0,-grid.top)/zoom)+1:1;
   const last=zoom?Math.min(H,Math.ceil((h-grid.top)/zoom)):H;
   $("scaleRatio").textContent=label;
   $("filmScale").textContent=label;
-  $("viewLabel").textContent=label+"\n"+first+"–"+last;
+  $("filmScale").style.setProperty("--digits",label.length);
+  map.title="Масштаб "+label+" · строки "+first+"–"+last;
   const minimum=Math.min(1,8/H);
   $("less").disabled=film?1/step<=minimum*(1+1e-9):zoom<=1;
   $("more").disabled=film?1/step>=8:zoom>=8;
@@ -1118,7 +1114,7 @@ function bindNavigation(){
   for(const el of [map,pics[0]]){
     el.onpointerdown=e=>{
       if(!field||busy||e.button!==0||!e.isPrimary||drag)return;
-      const mini=el===map, r=(mini?mapGrid:el).getBoundingClientRect();
+      const mini=el===map, r=el.getBoundingClientRect();
       if(!mini&&(film||!Number(mode)))return;
       if(mini&&sideFocus){sideFocus=null;showView(true)}
       if(mini){
@@ -1142,11 +1138,14 @@ function bindNavigation(){
     e.preventDefault();
     return delta;
   }
-  map.onkeydown=e=>{
+  filmTrack.addEventListener("keydown",e=>{
+    if(e.target===map.parentElement)moveMap(e);
+  });
+  function moveMap(e){
     const delta=arrowDelta(e);
     if(!delta)return;
     sideFocus=null;detail();cx+=delta[0]*area.nx/5;cy+=delta[1]*area.ny/5;showView(true);
-  };
+  }
   for(const button of phaseMaps.keys()){
     let moved=false;
     button.onpointerdown=e=>{
@@ -1189,7 +1188,7 @@ function bindNavigation(){
       }
     },true);
     button.onkeydown=e=>{
-      if(!button.classList.contains("pannable"))return map.onkeydown(e);
+      if(!button.classList.contains("pannable"))return moveMap(e);
       const delta=arrowDelta(e);
       if(!delta)return;
       const {left,top,w,h,W,H}=sideWindows.get(button);
@@ -1208,7 +1207,7 @@ function bindNavigation(){
   window.addEventListener("resize",resize);
   if(window.ResizeObserver){
     const observer=new ResizeObserver(resize);
-    for(const node of [map,pics[0],pics[1],pictures.querySelector("[data-sub]"),$("transport")])observer.observe(node);
+    for(const node of [filmTrack,pics[0],pics[1],pictures.querySelector("[data-sub]"),$("transport")])observer.observe(node);
   }
 }
 function paint(preview=false){
@@ -1218,7 +1217,6 @@ function paint(preview=false){
   pictures.style.setProperty("--aspect",String(field.width/field.height));
   showView(true);
   if(film)return;
-  drawMap();
   if(!preview)countCellColors();
   if(!preview||bar.matches(":hover,:focus-within"))updateThumbnails();
 }
@@ -1441,6 +1439,7 @@ function clearFilm(){
   reel.tiles.clear();reel.images.clear();reel.phases.clear();
   $("stage").querySelector(".filmPhases")?.remove();
   filmFrames.replaceChildren();
+  map.remove();
   filmTrack.replaceChildren();
 }
 function toggleFilm(){
@@ -1522,7 +1521,7 @@ function bindFilm(){
   for(const row of [filmTrack,filmFrames]){
     row.onclick=e=>{
       const card=e.target.closest("[data-frame]");
-      if(busy||!field||!card)return;
+      if(busy||!field||!card||map.contains(e.target))return;
       if(film)film.shift=film.vertical=0;
       reel.layout=null;
       stop();launch(+card.dataset.frame);
@@ -1549,7 +1548,7 @@ function bindFilm(){
   // Mouse scrubbing in the docked strip. Touch uses native horizontal scroll.
   let scrub;
   filmTrack.addEventListener("pointerdown",e=>{
-    if(!film&&!busy&&e.pointerType==="mouse"&&e.button===0)
+    if(!film&&!busy&&!map.contains(e.target)&&e.pointerType==="mouse"&&e.button===0)
       scrub={x:e.clientX,scroll:filmTrack.scrollLeft};
   });
   filmTrack.addEventListener("pointermove",e=>{
@@ -1566,7 +1565,7 @@ function bindFilm(){
     row.addEventListener("pointerdown",e=>{
       suppressClick=false;
       swipe=null;
-      if(!film?.pitch||busy||!e.isPrimary||e.button!==0||e.target.closest("#transport"))return;
+      if(!film?.pitch||busy||!e.isPrimary||e.button!==0||e.target.closest("#transport,#map"))return;
       const r=$("stage").getBoundingClientRect();
       swipe={id:e.pointerId,row,x:e.clientX,y:e.clientY,shift:film.shift,vertical:film.vertical,
         priority:Number(e.target.closest("[data-frame]")?.dataset.frame??current),
@@ -1684,7 +1683,7 @@ function filmPhaseWindows(raw,n,sample){
       ((bottom?1+(depth-1)/2:-depth/2)+row*size)*100+"%;width:"+size*100+"%;height:"+size*100+"%;--phase-size:"+size;
     canvas.width=Math.max(1,Math.round(screen.width*size));
     canvas.height=Math.max(1,Math.round(screen.height*size));
-    drawGrid(canvas,phaseField(raw,path),sample,path,null,true,n,raw);
+    drawGrid(canvas,phaseField(raw,path),sample,path,true,n,raw);
     tile.append(canvas,phaseTag(path,false));host.append(tile);
     if(depth<visibleDepth)for(let next=1;next<=4;next++)
       add([...path,next],col*2+(next-1)%2,row*2+((next-1)>>1),bottom);
@@ -1737,19 +1736,27 @@ function paintFilmTile(tile,raw,n){
   tile.removeAttribute("aria-busy");
   if(tile.isConnected)updateFilmMaps(cx,cy,tile);
 }
+function setMapWindow(x,y,nx,ny){
+  Object.assign(box.style,{left:x*100+"%",top:y*100+"%",width:nx*100+"%",height:ny*100+"%"});
+}
 function updateFilmMaps(centerX=cx,centerY=cy,only=null){
   const nx=film?Math.min(1,screen.width/film.gridWidth):1;
   const ny=film?Math.min(1,screen.height/film.gridHeight):1;
   const x0=clampViewCenter(centerX,nx)-nx/2,y0=clampViewCenter(centerY,ny)-ny/2;
+  if(film&&!only)setMapWindow(x0,y0,nx,ny);
   for(const tile of only?[only]:filmTrack.children){
     const marker=tile.querySelector(".filmMiniMap");
     if(!marker)continue;
-    marker.hidden=!film||ny>=1-1e-9;
-    if(marker.hidden)continue;
+    const active=tile===map.parentElement;
+    marker.hidden=active||!film||ny>=1-1e-9;
+    if(!active&&marker.hidden)continue;
     const canvas=tile.firstElementChild,r=canvas.getBoundingClientRect();
     const scale=Math.min(r.width/canvas.width,r.height/canvas.height);
     const width=canvas.width*scale,height=canvas.height*scale;
-    Object.assign(marker.style,{left:((r.width-width)/2+x0*width)+"px",top:((r.height-height)/2+y0*height)+"px",width:nx*width+"px",height:ny*height+"px"});
+    // Match object-fit:contain, excluding the empty margins on either side.
+    const left=(r.width-width)/2,top=(r.height-height)/2;
+    if(active)Object.assign(map.style,{left:left+"px",top:top+"px",width:width+"px",height:height+"px"});
+    else Object.assign(marker.style,{left:(left+x0*width)+"px",top:(top+y0*height)+"px",width:nx*width+"px",height:ny*height+"px"});
   }
 }
 function filmTile(n){
@@ -1799,7 +1806,7 @@ function showFilm(sample,zoom){
     film.left=Math.min(radius,Math.floor(current/step));
     film.right=Math.min(radius,Math.floor((orbit().last-current)/step));
   }
-  const layout=[current,step,radius,filmTrack.clientWidth,visible,filmNeighborCount].join(":");
+  const layout=[current,step,radius,filmTrack.clientWidth,filmTrack.clientHeight,visible,filmNeighborCount].join(":");
   const stamp=[version,layout,view,visible,filmDensity].join("|");
   if(reel.job?.stamp===stamp)return;
   if(film)positionFilm();
@@ -1860,6 +1867,9 @@ function showFilm(sample,zoom){
       if(tile===selected)tile.setAttribute("aria-current","true");
       else tile.removeAttribute("aria-current");
     }
+    map.parentElement?.removeAttribute("aria-description");
+    selected.append(map);
+    selected.setAttribute("aria-description","Миникарта. Перетащите рамку или двигайте её сочетанием Shift и стрелок.");
     filmTrack.replaceChildren(...tiles);
     const tilePitch=selected.getBoundingClientRect().width+5;
     filmTrack.scrollLeft=selected.offsetLeft-(filmTrack.clientWidth-selected.offsetWidth)/2-(film?film.shift*tilePitch:0);
@@ -1904,7 +1914,7 @@ async function fillFilm(job,missing,sample,zoom){
       $("stage").classList.remove("panPending");
     }
     if(item.card){
-      const grid=drawGrid(canvas,phaseField(raw,previewPath),sample,previewPath,null,true,n,raw);
+      const grid=drawGrid(canvas,phaseField(raw,previewPath),sample,previewPath,true,n,raw);
       const diamond=setDiamond(null,0,w,h,grid.width,grid.height,grid.left,grid.top,zoom||1,n);
       const image=filmImage(canvas,diamond,full);
       reel.images.set(n,image);
