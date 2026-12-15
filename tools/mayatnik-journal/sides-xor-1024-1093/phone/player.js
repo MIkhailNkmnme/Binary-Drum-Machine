@@ -1061,17 +1061,29 @@ function showView(refreshSides=false){
   if(film&&drag)updateFilmMaps();
   else setMapWindow(x,y,nx,ny);
   const scale=1/step;
-  const label=scale===1?"1":scale>1?"×"+scale:"/"+step;
-  const direction=scale===1?"native":scale>1?"up":"down";
+  const level=Math.log2(scale);
+  const label=level===0?"1":level>0?"+"+level:"−"+Math.abs(level);
   const first=zoom?Math.floor(Math.max(0,-grid.top)/zoom)+1:1;
   const last=zoom?Math.min(H,Math.ceil((h-grid.top)/zoom)):H;
-  for(const output of [$("scaleRatio"),$("filmScale")]){
-    output.textContent=label;
-    output.dataset.scale=direction;
-  }
-  $("filmScale").style.setProperty("--digits",label.length);
   const atMinimum=!!film&&scale<=filmMinScale(W,H);
-  $("filmScale").title="Масштаб "+label+" · строк "+grid.height+(atMinimum?" (минимум)":"");
+  const hint="Масштаб "+label+" · строк "+grid.height+(atMinimum?" (минимум)":"");
+  for(const [id,minus,plus] of [["scaleRatio","less","more"],["filmScale","filmLess","filmMore"]]){
+    const output=$(id);
+    if(output.title===hint)continue;
+    if(output.textContent!==label)output.textContent=label;
+    output.classList.toggle("onButton",level!==0);
+    output.title=hint;
+    for(const button of [$(minus),$(plus)]){
+      const active=level!==0&&button.id===(level<0?minus:plus);
+      if(active){
+        button.dataset.level=String(Math.abs(level));
+        button.title=hint;
+      }else{
+        button.removeAttribute("data-level");
+        button.removeAttribute("title");
+      }
+    }
+  }
   map.title="Масштаб "+label+" · строки "+first+"–"+last;
   $("less").disabled=film?atMinimum:zoom<=1;
   $("more").disabled=scale>=8;

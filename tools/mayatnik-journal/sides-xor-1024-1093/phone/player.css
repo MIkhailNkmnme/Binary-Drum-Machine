@@ -339,31 +339,26 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
   content:"";position:absolute;left:30%;width:40%;bottom:22%;height:40%;background:currentColor;
   clip-path:polygon(0 83%,50% 0,100% 83%,92% 100%,50% 31%,8% 100%)
 }
-#transport #scaleControls{position:absolute;z-index:2;left:50%;bottom:calc(100% + 4px);height:20px;padding:0;gap:0;transform:translateX(-50%);transform-origin:center bottom;pointer-events:none}
-#scaleRatio{min-width:4ch;text-align:center;font:bold 15px var(--player-font)}
-:is(#scaleRatio,#filmScale)[data-scale="native"]{color:#fff}
-:is(#scaleRatio,#filmScale)[data-scale="down"]{color:#ff927f}
-:is(#scaleRatio,#filmScale)[data-scale="up"]{color:#76eed5}
+/* The neutral value sits above the step arrow. Signed levels share the button. */
+#scaleRatio{position:absolute;z-index:3;top:0;left:50%;transform:translateX(-50%);color:#fff;font:bold 13px/14px var(--player-font);pointer-events:none}
+:is(#scaleRatio,#filmScale).onButton{opacity:0;pointer-events:none}
+#transport #less,#filmConsole #filmLess{color:#ff927f}
+#transport #more,#filmConsole #filmMore{color:#76eed5}
+:is(#transport,#filmZoom) button[data-level]::after{content:attr(data-level);font:bold 15px/1 var(--player-font)}
 /* Downward triangles flank the upper step tip without changing the rail height. */
 #transport .scaleAdjust{
-  position:absolute;z-index:2;top:0;left:0;width:50%;height:25%;padding:0;pointer-events:auto;font-size:0;
+  position:absolute;z-index:2;top:0;left:0;width:50%;height:25%;padding:5px 0 0;pointer-events:auto;font-size:0;
+  display:flex;align-items:flex-start;justify-content:center;gap:2px;
   clip-path:polygon(0 0,100% 0,50% 100%)
 }
 #transport #more{left:50%}
 #transport .scaleAdjust::before{
-  content:"";position:absolute;left:39%;top:12%;width:22%;height:44%;border:0;transform:none;
+  content:"";width:15px;height:15px;
   clip-path:polygon(0 41%,41% 41%,41% 0,59% 0,59% 41%,100% 41%,100% 59%,59% 59%,59% 100%,41% 100%,41% 59%,0 59%);
   background:currentColor
 }
 #transport #less::before{clip-path:inset(41% 0)}
-#transport .scaleAdjust::after{content:none}
 #transport .track{ text-shadow:0 1px 2px #000,0 0 3px #000,0 0 5px #000 }
-@container (max-width:320px){
-  #transport #scaleControls{transform:translateX(-50%) scale(.82)}
-}
-@container (max-width:260px){
-  #transport #scaleControls{transform:translateX(-50%) scale(.66)}
-}
 /* The transparent strip is its own hover target, including while paused. */
 #transport:not(.pointed,.touch,:active,:has(:focus-visible),:has(#abortSeek:not([hidden]))){opacity:0}
 #stage #transport:not(.pointed,.touch,:active,:has(:focus-visible),:has(#abortSeek:not([hidden]))) *{pointer-events:none}
@@ -634,10 +629,12 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 #filmPhases [data-depth="2"],#filmAverage{grid-area:3/2/span 2/span 2}
 #filmZoom{position:absolute;z-index:5;right:4px;bottom:calc(100% + 4px);pointer-events:none}
 #filmZoom>*{width:44px;height:44px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);pointer-events:auto}
-#filmScale{display:grid;place-items:center;color:#ddd;background:#181818d9;font:min(12px,calc(48px / var(--digits,3)))/1 var(--player-font);white-space:nowrap}
+#filmScale{display:grid;place-items:center;color:#ddd;background:#181818d9;font:15px/1 var(--player-font);white-space:nowrap}
 #filmZoom button{background:var(--key-state,#303030);--key-hover:#454545;font-size:24px;line-height:1}
 #filmZoom #filmAverage[aria-pressed=true]{background:var(--key-state,#555);--key-hover:#666;--key-active:#444}
-#filmZoom button:disabled{opacity:.35;cursor:default}
+#filmZoom button[data-level]{display:flex;align-items:center;justify-content:center;font:bold 15px/1 var(--player-font)}
+#filmZoom button:disabled{cursor:default}
+#filmZoom button:disabled:not([data-level]){opacity:.35}
 #filmTrack{
   position:relative;touch-action:pan-y pinch-zoom;--tile:clamp(68px,calc(var(--reel)*.64), 80px);
   min-width:0;height:100%;display:flex;align-items:stretch;gap:5px;overflow-x:auto;
