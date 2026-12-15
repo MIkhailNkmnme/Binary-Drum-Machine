@@ -68,7 +68,17 @@ function paletteMap(r){
   }};
 }
 const pics=Array.from(document.querySelectorAll("[data-pic]"));
+const params=new URLSearchParams(location.search);
 const sidePaths=new Map();
+const shapeKey="xor.phone.windowShape";
+const shapeButtons=[...$("windowShape").querySelectorAll("button")];
+let diamondWindows=true;
+try{diamondWindows=localStorage.getItem(shapeKey)!=="rectangle"}catch{}
+function syncWindowShape(){
+  for(const button of shapeButtons)
+    button.setAttribute("aria-pressed",String((button.dataset.shape==="diamond")===diamondWindows));
+}
+syncWindowShape();
 let film=null,filmDensity=0,paintRevision=0;
 let preferredDepth=2,visibleDepth=0,lastAvailable=-1;
 const depthKey="xor.phone.sideDepth";
@@ -76,6 +86,8 @@ try{
   const saved=localStorage.getItem(depthKey);
   if(saved!==null&&[0,1,2,3].includes(Number(saved)))preferredDepth=Number(saved);
 }catch{}
+const requestedDepth=[1,4,16,64].indexOf(Number(params.get("phases")));
+if(requestedDepth>=0)preferredDepth=requestedDepth;
 const phaseDepthButtons=[$("phaseCount"),$("filmPhases")].flatMap(group=>[0,1,2,3].map(depth=>{
   const button=document.createElement("button");
   button.dataset.depth=String(depth);button.textContent=String(4**depth);
@@ -106,7 +118,7 @@ function addCorners(parent,path){
     tile.dataset.sub=next.join("→");
     tile.tabIndex=0;
     tile.setAttribute("role","img");
-    tile.setAttribute("aria-label","Подфаза "+next.map(n=>phaseRomans[n]).join(" → ")+" · 1:1");
+    tile.setAttribute("aria-label","Подфаза "+next.map(n=>phaseRomans[n]).join(" → "));
     tile.append(document.createElement("canvas"),phaseTag(next,false));
     let container=parent.parentElement;
     if(next.length===2){
@@ -172,7 +184,6 @@ function choices(id,values,initial,label,title,onchange){
   state.value=initial;
   return state;
 }
-const params=new URLSearchParams(location.search);
 const heights=Object.keys(XorPeriod).map(Number);
 const requestedHeight=Number(params.get("n"));
 const requestedSpiralDepth=Number(params.get("spirals"));
@@ -1008,8 +1019,8 @@ function drawGrid(canvas,src,step,path,pan=false,at=current,raw=rawField){
 function showScreenSigns(viewWidth,gridWidth,step=1){
   return settings.font!==4&&step<=1&&Math.min(viewWidth,gridWidth)>=160*devicePixelRatio;
 }
-function drawPhaseSigns(layer,w,h,diamond,gridWidth){
-  layer.hidden=!showScreenSigns(w,gridWidth);
+function drawPhaseSigns(layer,w,h,diamond,gridWidth,sample){
+  layer.hidden=!showScreenSigns(w,gridWidth,sample);
   if(layer.hidden)return;
   const {font,weight,color}=settings;
   const key=[w,h,diamond,signPosition,font,weight,color,recipe.bright,inverted].join(":");
@@ -1025,7 +1036,7 @@ function drawPhaseSigns(layer,w,h,diamond,gridWidth){
 function fitMainDiamond(W,H,scale){
   const stage=$("stage"),d=devicePixelRatio;
   let diameter=0;
-  if(!film&&mode!=="paper"){
+  if(diamondWindows&&!film&&mode!=="paper"){
     const frame=stage.getBoundingClientRect();
     const required=Math.ceil((Math.max(W,H)*scale+2*(scale+Math.ceil(2*Math.max(1,d))+1))/d);
     if(required<=frame.height&&required<=pictures.clientWidth){
@@ -1057,7 +1068,7 @@ function setDiamond(button,radius,w,h,W,H,left,top,scale=1,at=current){
   const pad=at===0?Math.ceil(2*line):0;
   const margin=Math.max(1,scale)+pad;
   const extent=offset+Math.max(W,H)/2+margin;
-  const fits=(!main||mode!=="paper")&&extent<=Math.min(w,h)/2;
+  const fits=diamondWindows&&(!main||mode!=="paper")&&extent<=Math.min(w,h)/2;
   button?.classList.toggle("phaseDiamond",fits);
   if(fits){
     // Only the film uses the full slot for its own clipping and spacing.
@@ -1079,20 +1090,26 @@ function drawSide(button,path){
   const canvas=button.firstElementChild,mask=phaseMaps.get(button);
   const radius=deviceSize(canvas);
   const {width:w,height:h}=canvas,grid=phaseGrid(field,path);
-  const {width:W,height:H,step}=grid;
+  // Equal-size siblings must not jump a zoom level because one has an extra row.
+  // Reserve the outline of frame zero and the half-pixel rounding at each edge.
+  const span=Math.max(1,Math.floor(2*radius*devicePixelRatio)-9);
+  const longest=Math.ceil(Math.max(field.width,field.height)/grid.step);
+  const sample=diamondWindows?2**fitDepth(longest,longest,span,span):1;
+  const W=Math.ceil(grid.width/sample),H=Math.ceil(grid.height/sample);
   const fx=sideFocus?.x??(area.x+area.nx/2),fy=sideFocus?.y??(area.y+area.ny/2);
   const origin=(view,size,f)=>size<=view?Math.floor((view-size)/2):clamp(Math.round(view/2-size*f),view-size,0);
   const left=origin(w,W,fx),top=origin(h,H,fy);
   const ctx=canvas.getContext("2d",{alpha:false});
-  const data=pixelsFor(0,w,background(w,false,h),false,field,w*step,{left,top,grid});
+  const data=pixelsFor(0,w,background(w,false,h),false,field,w*grid.step*sample,
+    {left,top,grid,averageExact:sample>1});
   ctx.putImageData(new ImageData(data,w,h),0,0);
-  drawZero(ctx,left,top,1,path);
+  drawZero(ctx,left,top,sample,path);
   const diamond=setDiamond(button,radius,w,h,W,H,left,top);
   if(path.length===1){
     const rim=diamond?parseFloat(button.style.getPropertyValue("--radius")):radius;
     button.parentElement.style.setProperty("--go-half",Math.min(52,radius*.5,rim*.55)+"px");
   }
-  drawPhaseSigns(mask.nextElementSibling,w,h,diamond,W);
+  drawPhaseSigns(mask.nextElementSibling,w,h,diamond,W,sample);
   sideWindows.set(button,{left,top,w,h,W,H});
   button.classList.toggle("pannable",W>w||H>h);
   // The main viewport may itself be larger than this window.
@@ -1104,17 +1121,8 @@ function drawSide(button,path){
   mask.style.setProperty("--view-h",100*(bottom-y)/h+"%");
 }
 function layoutSideGroups(){
-  if(!visibleDepth)return;
-  // Fractions of the column occupied by each generation in .squareGroup.
-  const spans=[[],[.90],[.64,.32],[.58,.44*.69,.44*.38]][visibleDepth];
-  const longest=Math.max(field.width,field.height);
-  // Allow for device-pixel rounding and the zero-frame outline even during playback.
-  const minWidth=Math.max(...spans.map((span,i)=>(Math.ceil(longest/2**(i+1))+9)/span));
-  for(const pic of pics.slice(1)){
-    const family=pic.closest(".family");
-    const width=family.getBoundingClientRect().width*devicePixelRatio;
-    family.classList.toggle("squareGroup",width>=minWidth);
-  }
+  for(const pic of pics.slice(1))
+    pic.closest(".family").classList.toggle("squareGroup",diamondWindows&&visibleDepth>0);
 }
 function drawSides(){
   for(const [button,path] of sidePaths){
@@ -1139,7 +1147,7 @@ function filmLayout(W,H,zoom,paper,native){
     const step=zoom?1/zoom:Math.min(2**depth,1/filmMinScale(W,H));
     const cells=2**visibleDepth;
     const side=cells*(Math.ceil(Math.ceil(Math.max(W,H)/cells)/step)+2*Math.max(1,zoom)+2)/d;
-    const square=side<=Math.min(width,height);
+    const square=diamondWindows&&side<=Math.min(width,height);
     // Keep whole device pixels per cell even on the deepest level.
     const span=(limit,length)=>cells*Math.max(1,Math.min(Math.floor(limit*d/cells),Math.ceil(Math.ceil(length/cells)/step)))/d;
     return {width:square?side:span(width,W),height:square?side:span(height,H),depth,step,compact:false};
@@ -1152,7 +1160,7 @@ function filmLayout(W,H,zoom,paper,native){
   const step=zoom?1/zoom:Math.min(2**depth,1/filmMinScale(W,H));
   const margin=Math.max(1,zoom)+Math.ceil(2*Math.max(1,d));
   const diagonal=Math.ceil(Math.max(W,H)/step-1e-9)+2*margin+1;
-  const compact=!paper&&diagonal<=Math.min(width,height)*d;
+  const compact=diamondWindows&&!paper&&diagonal<=Math.min(width,height)*d;
   const side=diagonal/d;
   return {width:compact?side:width,height:compact?side:height,depth,step,compact};
 }
@@ -1318,6 +1326,15 @@ function navigate(e){
   showView(!!drag.side||hadFocus);
 }
 function bindNavigation(){
+  for(const button of shapeButtons)button.onclick=()=>{
+    const next=button.dataset.shape==="diamond";
+    if(next===diamondWindows)return;
+    diamondWindows=next;
+    syncWindowShape();
+    try{localStorage.setItem(shapeKey,button.dataset.shape)}catch{}
+    sideFocus=drag=null;
+    if(field)showView(true);
+  };
   views.forEach(b=>b.onclick=()=>view(b.dataset.view));
   $("less").onclick=()=>{if(film)changeFilmScale(-1);else view(Math.max(1,(+mode||1)/2))};
   $("more").onclick=()=>{
@@ -1961,7 +1978,7 @@ function spiralFrame(raw,n,sample){
     const ctx=canvas.getContext("2d",{alpha:false});
     ctx.putImageData(new ImageData(rgba,w,h),0,0);
     drawZero(ctx,left,top,sample,path,n,[]);
-    if(Math.max(width,height)+2*Math.max(1,1/sample)<=Math.min(w,h))tile.classList.add("spiralDiamond");
+    if(diamondWindows&&Math.max(width,height)+2*Math.max(1,1/sample)<=Math.min(w,h))tile.classList.add("spiralDiamond");
     tile.append(canvas,phaseTag(path,false));
     host.append(tile);
   }
@@ -2080,7 +2097,7 @@ function showFilm(sample,zoom){
   if(reel.colors!==colors){
     clearFilm();reel.colors=colors;
   }
-  const view=film?[w,h,mode,cx,cy,previewPath.join(""),sample,visibleDepth,mainSigns.hidden,!!film.spirals].join(":"):"";
+  const view=film?[w,h,mode,cx,cy,previewPath.join(""),sample,visibleDepth,mainSigns.hidden,!!film.spirals,diamondWindows].join(":"):"";
   if(reel.view!==view){
     reel.view=view;
     reel.images.clear();
@@ -2463,7 +2480,7 @@ function bind(){
       return;
     }
     if(film&&e.key==="Escape"){e.preventDefault();toggleFilm();return}
-    if(e.key===" "&&e.target.closest("#filmToggle,#filmConsole button,.phaseDepths button,.pastFrame"))return;
+    if(e.key===" "&&e.target.closest("#filmToggle,#filmConsole button,#windowShape button,.phaseDepths button,.pastFrame"))return;
     if(e.target.closest(".stepAdjust,.scaleAdjust,#playBack,#play")&&e.key===" ")return;
     if(e.code==="Space"||e.key===" "){
       e.preventDefault();
@@ -2607,9 +2624,9 @@ for(const [n,item] of Object.entries(XorPeriod)){
 const motion=mountMotion();
 setLimits();
 setPalette(start);
-const firstSpiralFrame=openSpirals&&params.has("at")?Number(params.get("at")):NaN;
-rangeStart(Number.isSafeInteger(firstSpiralFrame)&&firstSpiralFrame>=0&&firstSpiralFrame<=orbit().last
-  ?firstSpiralFrame:galleryFrame(start));
+const requestedFrame=params.has("at")?Number(params.get("at")):NaN;
+rangeStart(Number.isSafeInteger(requestedFrame)&&requestedFrame>=0&&requestedFrame<=orbit().last
+  ?requestedFrame:galleryFrame(start));
 frame.value=from.value;
 updateTracks();
 selectPic(0);

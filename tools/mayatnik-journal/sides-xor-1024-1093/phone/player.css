@@ -443,6 +443,12 @@ html{scrollbar-gutter:stable}
   .dock{overscroll-behavior-y:contain;align-self:start}
 }
 #guideToggle{color:var(--ice)}
+#windowShape{display:grid;grid-template-columns:1fr 1.95fr;gap:2px;min-width:0;container-type:inline-size}
+#windowShape button{display:flex;align-items:center;justify-content:center;gap:5px;padding:0 6px;height:28px;font-size:clamp(9px,5.6cqw,12px)}
+#windowShape button::before{content:"";width:7px;height:10px;border:1px solid currentColor;flex:none}
+#windowShape [data-shape="diamond"]::before{height:7px;transform:rotate(45deg)}
+#windowShape [aria-pressed=true]{background:#224149;color:var(--ice);box-shadow:none}
+#windowShape button:focus-visible{box-shadow:inset 0 0 0 2px white}
 #openCode{display:inline-flex;align-items:center;justify-content:center;gap:6px;vertical-align:middle;margin-right:6px;width:120px;height:40px;user-select:none}
 #openCode svg{width:18px;height:18px;stroke-width:1.6}
 article{max-width:960px;margin:18px auto 72px;padding:0 24px;color:#c8d6da}
