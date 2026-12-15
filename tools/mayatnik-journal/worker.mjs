@@ -159,6 +159,8 @@ export default {
         const headers=new Headers(response.headers);
         headers.set('Access-Control-Allow-Origin',ORIGIN);
         headers.set('Access-Control-Allow-Credentials','true');
+        headers.set('Referrer-Policy','no-referrer');
+        headers.set('X-Content-Type-Options','nosniff');
         if(!headers.has('Cache-Control'))headers.set('Cache-Control','no-store');
         return new Response(response.body,{status:response.status,headers});
       }

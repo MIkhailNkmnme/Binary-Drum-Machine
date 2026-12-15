@@ -1,18 +1,14 @@
+import { bitcoinRoute, walletContext } from './player-bitcoin.mjs';
 const ROOT='/mayatnik-api/checkpoints';
 const PREFIX='player-checkpoints/';
 const ORIGIN='https://1001100.online';
 const ID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
-const TOKEN=/^[a-f0-9]{64}$/;
 const MAX_STATE=80*1024*1024;
-const COOKIE='__Host-zerkalius-player';
-const REMEMBER_SECONDS=30*24*60*60;
-const sessionCookie=(token,seconds)=>COOKIE+'='+token+'; Path=/; Max-Age='+seconds+'; Secure; HttpOnly; SameSite=Strict';
 function indexKey(id,created){
   const reverse=String(9999999999999-Date.parse(created)).padStart(13,'0');
   return PREFIX+'index/'+reverse+'-'+id+'.json';
 }
 const reply=(body,status=200,headers={})=>Response.json(body,{status,headers});
-const sha=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
 async function jsonBody(request,limit=24576){
   const reader=request.body?.getReader();if(!reader)throw Error('Пустой запрос.');
   const chunks=[];let size=0;
@@ -43,7 +39,8 @@ async function peekState(reader,total){
 }
 export async function checkpointRoute(request,env,url){
   const path=url.pathname.slice(ROOT.length).split('/').filter(Boolean);
-  const editor=env.EDITOR.get(env.EDITOR.idFromName('journal'));
+  if(['bitcoin','session','logout'].includes(path[0]))return bitcoinRoute(request,env,url,path);
+  if(path[0]==='login')return reply({error:'Обновите плеер для входа через Bitcoin.'},410);
   if(request.method==='GET'||request.method==='HEAD'){
     if(!path.length){
       const page=await env.MEDIA.list({prefix:PREFIX+'index/',limit:24,cursor:url.searchParams.get('cursor')||undefined});
@@ -64,36 +61,21 @@ export async function checkpointRoute(request,env,url){
   }
   if(request.method!=='POST')return reply({},405);
   if(request.headers.get('Origin')!==ORIGIN)return reply({error:'Откройте библиотеку на 1001100.online.'},403);
-  const cookie=(request.headers.get('Cookie')||'').split(';').map(part=>part.trim())
-    .find(part=>part.startsWith(COOKIE+'='))?.slice(COOKIE.length+1)||'';
-  if(path.length===1&&path[0]==='login'){
-    const body=await jsonBody(request,2048),ip=request.headers.get('CF-Connecting-IP');
-    if(!ip)return reply({error:'Вход временно недоступен.'},503);
-    const delay=await env.LIMITS.get(env.LIMITS.idFromName('player-login:'+ip)).reserve();
-    if(delay)return reply({error:'Повторите вход через '+delay+' с.'},429,{'Retry-After':String(delay)});
-    if(!await editor.verifyPlayerPassword(body.password))return reply({error:'Проверьте пароль.'},401);
-    const token=(crypto.randomUUID()+crypto.randomUUID()).replaceAll('-','');
-    const id=await sha('player:'+token);
-    if(body.remember===true){
-      if(TOKEN.test(cookie))await editor.end(await sha('player:'+cookie));
-      await editor.start(id,REMEMBER_SECONDS*1000);
-      return reply({ok:true},200,{'Set-Cookie':sessionCookie(token,REMEMBER_SECONDS)});
-    }
-    await editor.start(id);
-    return reply({token,expires:Date.now()+4*60*60*1000});
+  const {session,call}=await walletContext(request,env);
+  if(!session||!await call('session'))return reply({error:'Войдите через Bitcoin.'},401);
+  if(path.length===1&&path[0]==='mine'){
+    const offset=Number(url.searchParams.get('cursor')||0);
+    if(!Number.isSafeInteger(offset)||offset<0||offset>128)return reply({},400);
+    const page=await call('mine',{offset});
+    if(!page)return reply({},401);
+    const entries=await Promise.all(page.slice(0,24).map(async ({id})=>{
+      const record=await env.MEDIA.get(PREFIX+'manifests/'+id+'.json');
+      return record?JSON.parse(await record.text()):null;
+    }));
+    return reply({frames:entries.filter(Boolean),cursor:page.length>24?String(offset+24):null});
   }
-  const bearer=(request.headers.get('Authorization')||'').replace(/^Bearer /,'');
-  const token=bearer||cookie;
-  if(path.length===1&&path[0]==='logout'){
-    for(const value of new Set([bearer,cookie])){
-      if(TOKEN.test(value))await editor.end(await sha('player:'+value));
-    }
-    return reply({ok:true},200,{'Set-Cookie':sessionCookie('',0)});
-  }
-  if(!TOKEN.test(token))return reply({error:'Введите пароль библиотеки.'},401);
-  const session=await sha('player:'+token);
-  if(!await editor.valid(session))return reply({error:'Сеанс завершён. Введите пароль ещё раз.'},401);
-  if(path.length===1&&path[0]==='session')return reply({ok:true});
+  if(path.length&&(!ID.test(path[0])||!await call('owns',{id:path[0]})))
+    return reply({error:'Кадр не принадлежит этой библиотеке.'},403);
   if(path.length===2&&path[1]==='delete'&&ID.test(path[0])){
     const id=path[0],key=PREFIX+'manifests/'+id+'.json';
     const manifest=await env.MEDIA.get(key);
@@ -104,6 +86,7 @@ export async function checkpointRoute(request,env,url){
     await env.MEDIA.delete([indexKey(id,entry.created),PREFIX+'states/'+id+'.zkframe',
       PREFIX+'previews/'+id+'.png',PREFIX+'drafts/'+id+'.json']);
     await env.MEDIA.delete(key);
+    await call("remove",{id});
     return reply({deleted:id});
   }
   if(!path.length){
@@ -115,11 +98,13 @@ export async function checkpointRoute(request,env,url){
     const delay=await env.LIMITS.get(env.LIMITS.idFromName('player-save:'+ip)).reserve();
     if(delay)return reply({error:'Повторите сохранение через '+delay+' с.'},429,{'Retry-After':String(delay)});
     const id=crypto.randomUUID(),draft={session,frame:body.frame,rows:body.rows,bytes:body.bytes,title:body.title.trim()||'Кадр '+body.frame,description:body.description.trim(),created:new Date().toISOString()};
-    await env.MEDIA.put(PREFIX+'drafts/'+id+'.json',JSON.stringify(draft),{httpMetadata:{contentType:'application/json'}});
+    if(!await call('reserve',{id,bytes:draft.bytes}))return reply({error:'Лимит библиотеки — 128 кадров или 512 МиБ состояний.'},409);
+    try{await env.MEDIA.put(PREFIX+'drafts/'+id+'.json',JSON.stringify(draft),{httpMetadata:{contentType:'application/json'}})}
+    catch(error){await call('remove',{id});throw error}
     return reply({id},201);
   }
   const [id,kind]=path;if(!ID.test(id)||path.length!==2||!['state','preview'].includes(kind))return reply({},404);
-  if(await env.MEDIA.head(PREFIX+'manifests/'+id+'.json'))return reply({error:'Кадр уже опубликован.'},409);
+  if(!await call('draft',{id})||await env.MEDIA.head(PREFIX+'manifests/'+id+'.json'))return reply({error:'Кадр уже опубликован.'},409);
   const object=await env.MEDIA.get(PREFIX+'drafts/'+id+'.json');if(!object)return reply({error:'Сохранение не найдено.'},404);
   const draft=JSON.parse(await object.text());
   if(draft.session!==session||Date.now()-Date.parse(draft.created)>4*60*60*1000)return reply({error:'Сохранение устарело. Начните заново.'},403);
@@ -144,7 +129,8 @@ export async function checkpointRoute(request,env,url){
   const entry={id,version:1,frame:draft.frame,rows:draft.rows,title:draft.title,description:draft.description,created:draft.created,bytes:state.size,preview:base+'/preview',state:base+'/state',url:ORIGIN+'/player.html?checkpoint='+id};
   const text=JSON.stringify(entry),options={httpMetadata:{contentType:'application/json; charset=utf-8'}};
   await env.MEDIA.put(PREFIX+'manifests/'+id+'.json',text,options);
-  await env.MEDIA.put(indexKey(id,draft.created),text,options);
+  // Personal collections are indexed by the authenticated owner, never in the public feed.
+  if(!await call('finish',{id}))return reply({error:'Вход устарел.'},401);
   await env.MEDIA.delete(PREFIX+'drafts/'+id+'.json');
   return reply(entry,201);
 }

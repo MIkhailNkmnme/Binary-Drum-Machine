@@ -328,8 +328,7 @@ const watermark=window.ZerkaliusWatermark;
 let openWatermarkDialog;
 let checkpointUI=null,paintState={};
 function registerHide(isHidden,hide){
-  const prompt=watermark.mountCodeDialog(document.body,isHidden,hide,code=>checkpointUI?.login(code));
-  openWatermarkDialog=()=>checkpointUI?.authenticated?hide():prompt();
+  openWatermarkDialog=watermark.mountCodeDialog(document.body,isHidden,hide);
   openCode.onclick=openWatermarkDialog;
   return openWatermarkDialog;
 }
@@ -2441,9 +2440,10 @@ host.onload=async()=>{
     engine=await host.contentWindow.xorWallpaper;
     if(!engine)throw Error("Движок временно недоступен. Обновите страницу.");
     mountPaint();bind();lock(false);
-    if(!await checkpointUI.start())configure(+frame.value);
+    if(!await checkpointUI.start())configure(window.ZKOffline?0:+frame.value);
   }catch(e){message(e)}
 };
-host.src="/mayatnik/romb-2.html?wallpaper=1093&v=572";
+if(window.ZKOffline)host.srcdoc=window.ZKOffline.engine;
+else host.src="/mayatnik/romb-2.html?wallpaper=1093&v=572";
 document.body.append(host);
 })();

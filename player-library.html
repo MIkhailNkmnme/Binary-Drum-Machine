@@ -1,12 +1,15 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Библиотека кадров · Зеркалиус</title>
-<link rel="stylesheet" href="_js/player-library.css?v=2">
-<script defer src="_js/player-library-session.js?v=1"></script>
-<script defer src="_js/player-library.js?v=2"></script></head>
+<link rel="stylesheet" href="_js/player-library.css?v=3">
+<script defer src="_js/player-library-session.js?v=3"></script>
+<script defer src="_js/player-work.js?v=1"></script>
+<script defer src="_js/player-library.js?v=3"></script></head>
 <body class="frameLibrary"><main><header><a href="player.html">← В плеер</a><h1>Библиотека кадров</h1>
-<p>Рассчитанные кадры с описаниями. Откройте кадр, чтобы продолжить расчёт с сохранённого состояния.</p>
-<button id="libraryLogin" type="button">Пароль библиотеки</button>
-<output id="libraryAccount" role="status">Для удаления кадров войдите в библиотеку.</output></header>
+<p>Скачайте рукопись с состоянием расчёта, превью и автономным плеером. Для работы без сети сохраните и <a href="player-offline.html?v=93" download="player-offline.html">автономный плеер</a>. Откройте его и выберите файл .zkwork.</p>
+<div class="libraryTools"><button id="libraryLogin" type="button">Войти через Bitcoin</button>
+<button id="librarySpare" type="button" hidden>Добавить резервный кошелёк</button></div>
+<output id="libraryAccount" role="status">Для доступа к своим кадрам войдите через Lightning-кошелёк с LNURL-auth.</output>
+<div class="libraryTools"><button id="mine" hidden aria-pressed="false">Мои кадры</button><button id="public" aria-pressed="true">Общие кадры</button></div></header>
 <output id="libraryStatus" role="status">Загрузка библиотеки…</output><section id="libraryFrames" aria-label="Сохранённые кадры"></section>
 <button id="libraryMore" hidden>Ещё кадры</button></main></body></html>

@@ -1,6 +1,7 @@
 "use strict";
 (() => {
-  const codec=import('./player-checkpoint-codec.mjs?v=1');
+  const offline=window.ZKOffline;
+  const codec=offline?.codec||import('./player-checkpoint-codec.mjs?v=1');
   const librarySession=window.ZerkaliusLibrarySession;
   let database;
   function db(){
@@ -25,21 +26,27 @@
     const autoLabel=element('label','Автосохранение в браузере');autoLabel.prepend(auto);
     autoLabel.className='checkpointAuto';
     const save=element('button','Сохранить файл'),open=element('button','Открыть файл'),resume=element('button','Из браузера');
-    const loginButton=element('button','Пароль библиотеки'),publish=element('button','В библиотеку');
-    const library=element('a','Библиотека кадров',{href:'player-library.html'}),file=element('input',null,{type:'file',accept:'.zkframe,application/octet-stream',hidden:''});
+    const work=element('button','Скачать рукопись · .zkwork');
+    const reader=element('a','Автономный плеер ↓',{href:'player-offline.html?v=93',download:'player-offline.html'});
+    const loginButton=element('button','Войти через Bitcoin'),publish=element('button','В библиотеку');
+    const library=element('a','Библиотека кадров',{href:'player-library.html'}),file=element('input',null,{type:'file',accept:'.zkframe,.zkwork,application/octet-stream,application/zip',hidden:''});
     const share=element('input',null,{type:'url',readonly:'',hidden:'','aria-label':'Ссылка на рассчитанный кадр'}),copy=element('button','Копировать ссылку',{hidden:''});
-    root.append(autoLabel,save,open,resume,loginButton,publish,library,file,status,share,copy);
+    if(offline){
+      auto.checked=false;root.append(open,save,file,status);
+      messageOffline();
+    }else root.append(autoLabel,work,open,reader,save,resume,loginButton,publish,library,file,status,share,copy);
+    function messageOffline(){status.textContent='Откройте .zkwork или .zkframe. Расчёт выполняется на устройстве.'}
     status.className='checkpointStatus';share.className='checkpointShare';
     let operation=false,timer,autoBusy=false,lastSaved='',destroyed=false,pendingCloud=null;
     function message(text){status.textContent=text}
-    const session=librarySession.bind(loginButton,message,actions);
-    const {login,request}=session;
+    const session=offline?{refresh(){},authenticated:false}:librarySession.bind(loginButton,message,actions);
+    const {request}=session;
     function actions(){
-      for(const button of [save,open,resume,loginButton])button.disabled=operation;
+      for(const button of [save,work,open,resume,loginButton])button.disabled=operation;
       publish.disabled=operation||!session.authenticated;
     }
     const describe=element('dialog',null,{class:'checkpointDialog'}),form=element('form'),title=element('input',null,{maxlength:'160',required:'','aria-label':'Название кадра'}),description=element('textarea',null,{maxlength:'4000',rows:'5','aria-label':'Описание кадра'}),send=element('button','Сохранить в библиотеку',{type:'submit'}),cancel=element('button','Отмена',{type:'button'}),cloudStatus=element('output',null,{role:'status'});
-    form.append(element('h2','Кадр в библиотеке'),element('label','Название'),title,element('label','Описание'),description,cloudStatus,send,cancel);describe.append(form);document.body.append(describe);cancel.onclick=()=>describe.close();
+    form.append(element('h2','Кадр в библиотеке'),element('small','Кадр увидят все, у кого есть ссылка. В общей ленте он не появится.'),element('label','Название'),title,element('label','Описание'),description,cloudStatus,send,cancel);describe.append(form);document.body.append(describe);cancel.onclick=()=>describe.close();
     publish.onclick=()=>run(async()=>{
       message('Подготавливаю кадр для библиотеки…');pendingCloud=await capture();
       title.value='Кадр '+pendingCloud.frame+' · N '+pendingCloud.rows;description.value='';cloudStatus.textContent='';describe.showModal();title.focus();
@@ -55,14 +62,45 @@
       if(operation)return;operation=true;actions();
       try{await action()}catch(error){message(error.message||'Не удалось сохранить кадр.')}finally{operation=false;actions()}
     }
+    work.onclick=()=>run(async()=>{
+      message('Собираю рукопись с автономным плеером…');
+      const value=await capture();
+      await window.ZKWork.save({...value,title:workTitle,description:workDescription});
+      message('Рукопись передана браузеру. Для открытия без сети сохраните автономный плеер.');
+    });
+    let workTitle='',workDescription='';
     save.onclick=()=>run(async()=>{message('Подготавливаю рассчитанный кадр…');const value=await capture();download(value.blob,'zerkalius-N'+value.rows+'-frame-'+value.frame+'.zkframe');message('Файл состояния передан браузеру.')});
     open.onclick=()=>{file.value='';file.click()};
+    let welcome;
+    if(offline){
+      welcome=element('dialog',null,{class:'checkpointDialog'});
+      const choose=element('button','Открыть рукопись'),skip=element('button','Перейти к плееру');
+      choose.onclick=open.onclick;skip.onclick=()=>welcome.close();
+      welcome.append(element('h2','Рукописи, которые не горят'),element('p','Выберите .zkwork или .zkframe. Интернет и кошелёк не нужны.'),choose,skip);
+      document.body.append(welcome);
+    }
     async function restore(blob){
       message('Восстанавливаю рассчитанный кадр…');const saved=await (await codec).decodeCheckpoint(blob);
       await options.restore(saved);message('Кадр '+saved.frame+' восстановлен. Можно продолжать расчёт.');return saved;
     }
     function clearStateLocator(){const url=new URL(location.href);for(const key of ['checkpoint','n','preset','at','save'])url.searchParams.delete(key);history.replaceState(history.state,'',url)}
-    file.onchange=()=>{const chosen=file.files?.[0];if(chosen)run(async()=>{const saved=await restore(chosen);clearStateLocator();await localState({blob:chosen,frame:saved.frame,rows:saved.rows,created:new Date().toISOString()});lastSaved=options.stamp()})};
+    file.onchange=()=>{
+      const chosen=file.files?.[0];if(!chosen)return;
+      welcome?.close();
+      run(async()=>{
+        message('Проверяю целостность файла…');
+        const zip=/\.zkwork$/i.test(chosen.name)||(await chosen.slice(0,2).text())==='PK';
+        const {blob,manifest}=zip?await window.ZKWork.unpack(chosen):{blob:chosen};
+        const saved=await restore(blob);
+        workTitle=manifest?.title||'';workDescription=manifest?.description||'';
+        if(manifest)message('Целостность проверена · '+workTitle+' · кадр '+saved.frame+(workDescription?' · '+workDescription:''));
+        if(!offline){
+          clearStateLocator();
+          try{await localState({blob,frame:saved.frame,rows:saved.rows,created:new Date().toISOString()});lastSaved=options.stamp()}
+          catch{message('Кадр восстановлен. Не удалось записать копию в браузере.')}
+        }
+      });
+    };
     resume.onclick=()=>run(async()=>{const value=await localState();if(!value)throw Error('В этом браузере ещё нет сохранённого кадра.');await restore(value.blob);clearStateLocator();lastSaved=options.stamp()});
     form.onsubmit=event=>{event.preventDefault();run(async()=>{
       send.disabled=cancel.disabled=true;
@@ -95,12 +133,14 @@
       },delay);
     }
     async function start(){
+      if(offline){welcome.showModal();return false}
       session.refresh();
       const params=new URLSearchParams(location.search),id=params.get('checkpoint');
       if(id){
         if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)){const error=Error('Некорректная ссылка на кадр.');message(error.message);options.loadError?.(error);return true}
         try{
           const entry=await request('/'+id);
+          workTitle=entry.title;workDescription=entry.description;
           const path='/'+id+'/state';
           let response;
           try{response=await fetch(librarySession.primary+path)}catch{}
@@ -116,7 +156,7 @@
     actions();
     window.addEventListener('pagehide',()=>{destroyed=true;clearTimeout(timer)});
     window.addEventListener('pageshow',()=>{destroyed=false;queueAuto()});
-    return {login,start,queueAuto,get authenticated(){return session.authenticated}};
+    return {start,queueAuto,get authenticated(){return session.authenticated}};
   }
   window.ZerkaliusPlayerCheckpoints={mount};
 })();

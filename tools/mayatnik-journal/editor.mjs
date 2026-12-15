@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 
 import { isUploadKey } from './media.mjs';
-import { verifyPlayerPassword } from './player-password.mjs';
+import { walletStore } from './player-bitcoin.mjs';
 
 const ARCHIVE = /^image-journal-\d{4}-\d{2}-\d{2}\/[a-z0-9-]+\.(?:png|webp|gif)$/;
 const tokenPattern = /^[a-f0-9]{64}$/;
@@ -28,7 +28,29 @@ export class JournalEditor extends DurableObject {
     return this.sql.exec('SELECT 1 FROM sessions WHERE id = ? AND expires > ?', id, Date.now()).toArray().length === 1;
   }
   end(id) { this.sql.exec('DELETE FROM sessions WHERE id = ?', id); }
-  async verifyPlayerPassword(password) { return await verifyPlayerPassword(password); }
+  wallet(op,args) {
+    if(!this.walletReady){
+      walletStore(this.ctx.storage,'init',{});
+      this.walletReady=true;
+    }
+    const result=walletStore(this.ctx.storage,op,args);
+    if(op==='reserve'&&result)this.ctx.waitUntil(this.ensureCleanup());
+    return result;
+  }
+  async ensureCleanup(){
+    if(await this.ctx.storage.getAlarm()===null)await this.ctx.storage.setAlarm(Date.now()+6*3600000);
+  }
+  async alarm(){
+    const stale=this.wallet('expired',{});
+    for(const {id} of stale){
+      // Completed and legacy work is never selected. The upload window closes after four hours.
+      if(!this.wallet('discard',{id}))continue;
+      await this.env.MEDIA.delete(['drafts/'+id+'.json','states/'+id+'.zkframe','previews/'+id+'.png','manifests/'+id+'.json']
+        .map(path=>'player-checkpoints/'+path));
+    }
+    if(this.sql.exec('SELECT 1 FROM works WHERE complete=0 LIMIT 1').toArray().length)
+      await this.ctx.storage.setAlarm(Date.now()+(stale.length===12?60000:6*3600000));
+  }
   hide(key) { this.sql.exec('INSERT OR IGNORE INTO withdrawn VALUES (?)', key); }
   hidden() { return this.sql.exec('SELECT key FROM withdrawn').toArray().map(row => row.key); }
 }

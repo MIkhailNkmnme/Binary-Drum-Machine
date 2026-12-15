@@ -37,3 +37,16 @@
 .frameLibrary button:disabled{opacity:.6;cursor:default}
 .frameLibrary .deleteFrame{background:#292929}
 .frameLibrary .deleteFrame:is(:hover,:focus-visible){background:#484848}
+
+.libraryTools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.libraryTools button[aria-pressed=true],#libraryLogin{color:#83efe0;background:#203533}
+.libraryTools button[aria-pressed=true]{box-shadow:inset 0 -2px #83efe0}
+.checkpointDialog.walletLogin{box-sizing:border-box;max-height:94dvh;padding:18px;text-align:center;color-scheme:dark}
+.walletLogin[open]{display:grid;gap:10px;justify-items:center}
+.walletLogin [hidden]{display:none!important}
+.walletLogin p{margin:0;color:#eee}
+.walletLogin strong,.walletLogin a{color:#83efe0}
+.walletLogin canvas{display:block;width:min(300px,68vw,44dvh);height:auto;margin:0 auto 8px;image-rendering:pixelated}
+.walletLogin small{display:block;color:#ccc}
+.walletLogin button{width:100%}
+#checkpointControls [hidden]{display:none!important}

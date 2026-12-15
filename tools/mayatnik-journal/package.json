@@ -2,5 +2,10 @@
   "name": "zerkalius-journal-worker",
   "private": true,
   "type": "module",
-  "dependencies": { "@noble/hashes": "2.0.1" }
+  "dependencies": {
+    "@noble/curves": "2.0.1",
+    "@noble/hashes": "2.0.1",
+    "@scure/base": "2.0.0",
+    "qrcode-generator": "2.0.4"
+  }
 }

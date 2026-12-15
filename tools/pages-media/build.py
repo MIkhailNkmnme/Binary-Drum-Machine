@@ -251,6 +251,8 @@ def main():
     # All entry points and workers resolve relative to the same /mayatnik/ directory.
     subprocess.run(['node', str(root / 'tools/romb-tablet/build.cjs'),
                     str(draft), str(draft.parent)], cwd=root, check=True)
+    from player_offline import build_reader
+    build_reader(output, draft)
     redirects = {('/' + name): item['url'] for name, item in excluded.items()}
     (output / 'asset-redirects.json').write_text(json.dumps(redirects, ensure_ascii=False) + '\n', encoding='utf-8')
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
