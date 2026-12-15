@@ -412,8 +412,10 @@ let palette,recipe;
 const backgrounds=new Map();
 let reached=0,readyFrames=[0];
 const ready=$("ready");
+let playRadius=0;
 function syncPlayRadius(){
-  $("transport").style.setProperty("--play-radius",$("play").offsetHeight/2+"px");
+  playRadius=$("play").offsetHeight/2;
+  $("transport").style.setProperty("--play-radius",playRadius+"px");
 }
 function syncReady(keep=false,seeking=false){
   readyFrames=engine.readyFrames?.(keep)??(reached?[0,reached]:[0]);
@@ -517,8 +519,6 @@ function highlightSign(line){
 }
 function stamp(ctx,preview=false){
   const main=ctx.canvas===mainSigns;
-  if(main&&settings.font===4)highlightSign(-1);
-  if(main)$("stage").classList.toggle("sign-center",signPosition==="center"&&settings.font!==4);
   const style=main?{...settings,position:signPosition,hotLine:-1,shade:true,diamond:pics[0].classList.contains("phaseDiamond")}:settings;
   XorMark.draw(ctx,imageBright(recipe),style,preview);
 }
@@ -891,14 +891,19 @@ function drawGrid(canvas,src,step,path,pan=false,at=current,raw=rawField){
   return {left,top,width,height};
 }
 // Keep the labels above both the sampled cells and the viewport mask.
-function drawPhaseSigns(layer,w,h,diamond){
+function showScreenSigns(viewWidth,gridWidth,step=1){
+  return settings.font!==4&&step<=1&&Math.min(viewWidth,gridWidth)>=160*devicePixelRatio;
+}
+function drawPhaseSigns(layer,w,h,diamond,gridWidth){
+  layer.hidden=!showScreenSigns(w,gridWidth);
+  if(layer.hidden)return;
   const {font,weight,color}=settings;
   const key=[w,h,diamond,signPosition,font,weight,color,recipe.bright,inverted].join(":");
   if(layer.dataset.stamp===key)return;
   layer.dataset.stamp=key;
   layer.width=w;
   layer.height=h;
-  if(font!==4)XorMark.draw(layer.getContext("2d"),imageBright(recipe),
+  XorMark.draw(layer.getContext("2d"),imageBright(recipe),
     {...settings,position:signPosition,shade:true,phase:true,diamond});
 }
 // At 45 degrees each row loses one cell of room on each side per row
@@ -939,7 +944,7 @@ function drawSide(button,path){
   ctx.putImageData(new ImageData(data,w,h),0,0);
   drawZero(ctx,left,top,1,path);
   const diamond=setDiamond(button,radius,w,h,W,H,left,top);
-  drawPhaseSigns(mask.nextElementSibling,w,h,diamond);
+  drawPhaseSigns(mask.nextElementSibling,w,h,diamond,W);
   sideWindows.set(button,{left,top,w,h,W,H});
   button.classList.toggle("pannable",W>w||H>h);
   // The main viewport may itself be larger than this window.
@@ -989,6 +994,36 @@ function filmLayout(W,H,zoom,paper,native){
   const side=diagonal/d;
   return {width:compact?side:width,height:compact?side:height,depth,step,compact};
 }
+// Center the split labels over the actual cells, not the empty margins of the stage.
+function drawMainSigns(w,h,grid,diamond,step){
+  mainSigns.hidden=!showScreenSigns(w,grid.width,step);
+  if(mainSigns.hidden){
+    highlightSign(-1);
+    $("stage").classList.remove("sign-center");
+    return;
+  }
+  let width=w,height=h,lowerControls=signPosition==="center";
+  const inside=diamond&&!film&&signPosition==="split";
+  if(inside){
+    const radius=Math.min(w,h)/2;
+    // At distance d from the centre the diamond is 2*(radius-d) wide.
+    // Leave room for the longer address and its strokes on both sides.
+    width=Math.floor(Math.min(radius,grid.width));
+    const distance=Math.min(Math.max(grid.height*.35,width*.25),radius-width/2);
+    const [top,bottom]=XorMark.centers(1,1,"split");
+    height=Math.round(2*distance/(bottom-top));
+    lowerControls=distance<playRadius*devicePixelRatio+Math.max(9*devicePixelRatio,width*.055);
+  }
+  $("stage").classList.toggle("sign-center",lowerControls);
+  if(mainSigns.width!==width)mainSigns.width=width;
+  if(mainSigns.height!==height)mainSigns.height=height;
+  mainSigns.style.width=inside?100*width/w+"%":"";
+  mainSigns.style.height=inside?100*height/h+"%":"";
+  mainSigns.style.margin=inside?"auto":"";
+  const signs=mainSigns.getContext("2d");
+  signs.clearRect(0,0,width,height);
+  stamp(signs);
+}
 function showView(refreshSides=false){
   if(!field)return;
   const W=field.width,H=field.height;
@@ -1022,12 +1057,8 @@ function showView(refreshSides=false){
   if(film)film.currentScale=1/step;
   const grid=drawGrid(screen,src,step,previewPath,!!zoom||!!film);
   if(film){film.gridWidth=grid.width;film.gridHeight=grid.height}
-  setDiamond(pics[0],radius,w,h,grid.width,grid.height,grid.left,grid.top,zoom||1);
-  if(mainSigns.width!==w)mainSigns.width=w;
-  if(mainSigns.height!==h)mainSigns.height=h;
-  const signs=mainSigns.getContext("2d");
-  signs.clearRect(0,0,w,h);
-  stamp(signs);
+  const diamond=setDiamond(pics[0],radius,w,h,grid.width,grid.height,grid.left,grid.top,zoom||1);
+  drawMainSigns(w,h,grid,diamond,step);
   const x=Math.max(0,-grid.left/grid.width),y=Math.max(0,-grid.top/grid.height);
   const ctx=screen.getContext("2d");
   const changed=!area||x!==area.x||y!==area.y||nx!==area.nx||ny!==area.ny;
@@ -1689,7 +1720,7 @@ function filmImage(canvas,diamond,full=true){
   }
   ctx.drawImage(canvas,0,0);
   ctx.restore();
-  if(settings.font!==4){
+  if(!mainSigns.hidden){
     const layer=reel.signs;
     if(layer.dataset.shape!==String(diamond)){
       layer.dataset.shape=String(diamond);
@@ -1760,7 +1791,7 @@ function paintFilmTile(tile,raw,n){
   invertPixels(out);
   ctx.putImageData(image,0,0);
   drawZero(ctx,0,0,W/w,[],n,[]);
-  XorMark.draw(ctx,imageBright(recipe),{...settings,position:signPosition,shade:true,phase:true});
+  // The contact strip always uses miniature previews without lettering.
   tile.removeAttribute("aria-busy");
   if(tile.isConnected)updateFilmMaps(cx,cy,tile);
 }
@@ -1811,7 +1842,7 @@ function showFilm(sample,zoom){
   if(reel.colors!==colors){
     clearFilm();reel.colors=colors;
   }
-  const view=film?[w,h,mode,cx,cy,previewPath.join(""),sample,visibleDepth].join(":"):"";
+  const view=film?[w,h,mode,cx,cy,previewPath.join(""),sample,visibleDepth,mainSigns.hidden].join(":"):"";
   if(reel.view!==view){
     reel.view=view;
     reel.images.clear();
@@ -1975,8 +2006,8 @@ function bindStage(){
   const stage=$("stage");
   let hideTimer,signPress;
   function signAt(e){
-    if(!field||busy||settings.font===4||e.target.closest("#transport"))return -1;
-    const r=screen.getBoundingClientRect(),y=e.clientY-r.top;
+    if(!field||busy||mainSigns.hidden||e.target.closest("#transport"))return -1;
+    const r=mainSigns.getBoundingClientRect(),y=e.clientY-r.top;
     const [top,bottom]=XorMark.centers(r.width,r.height,signPosition);
     const line=y<(top+bottom)/2?0:1;
     const width=settings.font<2?(line===0 ? .30 : .40):.43;
