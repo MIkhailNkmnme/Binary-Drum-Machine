@@ -287,15 +287,11 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 #transport .stepCue{
   position:absolute;z-index:2;top:50%;left:max(0px,calc(25% - var(--play-radius,68px) * .5));
   transform:translate(-50%,-50%);display:flex;align-items:center;gap:clamp(2px,.7cqw,4px);
-  padding:3px 5px;background:#181818;color:#ddd;text-shadow:none;
+  padding:3px 5px;color:#ddd;text-shadow:none;
   font:clamp(6px,2.3cqw,13px)/1 var(--player-font);white-space:nowrap;cursor:pointer;touch-action:manipulation
 }
 #transport .stepCue[for="next"]{left:auto;right:max(0px,calc(25% - var(--play-radius,68px) * .5));transform:translate(50%,-50%);flex-direction:row-reverse}
 #transport .stepCue[for="next"] .stepArrow{transform:scaleX(-1)}
-#transport .stepCue:hover,
-#transport:has(#back:enabled:is(:hover,:focus-visible)) .stepCue[for="back"],
-#transport:has(#next:enabled:is(:hover,:focus-visible)) .stepCue[for="next"]{background:#333}
-#transport .stepCue:active{background:#101010}
 #transport:has(.stepCue[for="back"]:hover) #back:enabled,
 #transport:has(.stepCue[for="next"]:hover) #next:enabled{--key-state:#333}
 #transport:has(#back:disabled) .stepCue[for="back"],#transport:has(#next:disabled) .stepCue[for="next"]{opacity:.5;pointer-events:none}
