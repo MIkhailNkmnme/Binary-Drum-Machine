@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Плеер v131 · Зеркалиус</title>
+<title>Плеер v132 · Зеркалиус</title>
 <link rel="preload" href="_fonts/ZerkTeletype.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="_js/zerkalius-watermark.css?v=010">
 <link rel="stylesheet" href="_js/player-library.css?v=4">
-<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=131">
+<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=132">
 <script defer src="_js/zerkalius-watermark.js?v=013"></script>
 <script defer src="_js/player-library-session.js?v=6"></script>
 <script defer src="_js/player-work.js?v=2"></script>
@@ -16,15 +16,16 @@
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/colors.js?v=114"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/mark.js?v=10"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.js?v=112"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-layout.js?v=131"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-layout-motion.js?v=132"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-layout.js?v=132"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-vertical.js?v=128"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=130"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=132"></script>
 </head>
 <body>
 <main>
 <section id="studio" aria-label="Плеер обоев">
 <div class="dock left">
-<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v131</span></div><small>СтороныЧерёд · 1/2</small></header>
+<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v132</span></div><small>СтороныЧерёд · 1/2</small></header>
 <aside id="paletteBar" aria-label="Палитры текущего кадра">
 <div id="basicPalettes" role="group" aria-label="Чёрно-белая, серая и RGB с чёрным и белым"></div>
 <button id="paletteToggle" aria-expanded="false" aria-controls="preset">Все палитры ↓</button>
@@ -203,6 +204,9 @@
 <p>Кнопка ↕ центрирует рисунок, а 9:20 показывает его с полями обоев. При уменьшении «Средний цвет» включается автоматически и показывает активное состояние. Рамки кадров в этом режиме красные. При уменьшении в обычном виде и в Ленте усредняется весь рисунок, отдельная фаза не подставляется. Боковые окна сохраняют исходные клетки своих фаз. Кнопка 1 в группе «Область показа» возвращает исходные клетки текущего уровня.</p>
 <p>Пока вы держите и перемещаете поле или рамку на миниатюре, в центре видны пунктирные оси. Белые линии отмечают середины окна, голубые — оси поля. При отпускании линии в основном окне исчезают. Когда край или середина рамки прилипает к центральной оси, она становится золотой. Удерживайте Alt при перемещении для свободной установки. Во время воспроизведения область остаётся на месте. Рамка и оси служат только для просмотра. PNG и GIF сохраняют выбранное поле или фазу целиком в формате 9:20.</p>
 <p>Откройте <a href="?preset=37">№ 037</a> и остановите кадр 1489. Плеер использует исходную сцену XOR / 1093. Номер обоев задаёт сочетание красок, а номер кадра — состояние маятника. В плеере их можно менять независимо.</p>
+<p>В «Конструкторе вида» выберите поле или фазу касанием, на миникарте или кнопкой с названием фазы. Перетаскивайте её по клеткам. Кнопка ⊙ включает привязку. Бирюзовый пунктир показывает общую ось, золотой цвет — границу, розовое кольцо — совмещённые вершины. Удерживайте Alt для свободного перемещения. Стрелки всегда сдвигают на одну клетку.</p>
+<p>Кнопка «Ход» открывает настройки выбранной фазы. Для движения по оси выберите стрелку и длину. Режим «Снаружи» ведёт фазу вдоль внешних граней другой фигуры, «Центром» ведёт её центр по контуру. Кнопка с именем задаёт опорную фазу. На границе «Цикл» обходит весь контур, «Отскок» разворачивается на концах ближайшей грани. Пунктир показывает траекторию центра, золотая точка — старт. Скорость для каждой фазы задаётся в клетках за секунду.</p>
+<p>Нажмите «Задать» и настройте следующие фазы. Кнопка ▷ рядом с «Ход» запускает или останавливает все маршруты при неподвижном кадре. Чтобы убрать один маршрут, выберите его фазу, откройте «Ход» и нажмите «Снять». Кнопка ⌂ возвращает исходную сборку без маршрутов, ↶ отменяет последнее изменение.</p>
 <p>«◇ Схема» под выбором формы показывает контуры двух ромбов. Внутри их перекрытия показан ход двух треугольников на исходном поле. Белые точки отмечают вершины, стрелки — направление следующего шага по возрастанию номера кадра. Цветные половины показывают, из каких частей получаются ромбы. В «Размеры и биты» видны номера столбцов вершин. На нулевом кадре проход ещё не начался. Цвета стрелок ↑ и ↓ соответствуют этим ромбам. Δ показывает сдвиг, XOR — высоту перекрытия. Размеры указаны в клетках каждой фазы. Ч и Н обозначают чётные и нечётные значения. Строки и столбцы в самой фазе считаются с единицы. Пустые клетки в число нулей и единиц не входят. Разверните строку фазы для подробностей. Пока схема включена, PNG и GIF тоже показывают контуры и подсчёты. Повторное нажатие возвращает обычный рисунок и сохранение.</p>
 <p>«Без фона» оставляет только занятые клетки, включая нули и единицы. Пустые места в PNG и GIF прозрачны. На нулевом кадре клеток ещё нет. Повторное нажатие возвращает обычный вид. Выбор сохраняется на устройстве.</p>
 <section><svg id="xorTriangle" viewBox="0 0 300 182" role="img" aria-label="Пять строк XOR от вершины до основания">
@@ -365,6 +369,7 @@
   <header>
     <strong id="layoutHeading">Конструктор вида</strong>
     <output id="layoutFrame" aria-live="off"></output>
+    <button data-act="snap" aria-label="Привязка к осям, границам и вершинам. Alt временно отключает привязку" aria-pressed="true">⊙</button>
     <button data-act="back" aria-label="Предыдущий кадр">❘◀</button>
     <button data-act="play" aria-label="Пуск">▶</button>
     <button data-act="next" aria-label="Следующий кадр">▶❘</button>
@@ -373,8 +378,31 @@
   <div id="layoutArea">
     <canvas id="layoutCanvas" tabindex="0" aria-label="Сборка без фона. Выберите фазу и перетащите её или используйте стрелки. R поворачивает на 90 градусов."></canvas>
     <span id="layoutPoint" hidden></span>
-    <output id="layoutTip">Выберите фазу на поле или на карте. Перетащите или сдвигайте стрелками. Масштаб — колёсиком или кнопками − и +. При наложении битов — XOR.</output>
+    <output id="layoutTip">Выберите фазу на поле или на карте. Перетащите фазу или сдвигайте стрелками. ⊙ — привязка к осям, границам и вершинам. Alt — свободный ход. Масштаб — колёсиком или кнопками − и +. «Ход» задаёт движение на неподвижном кадре. При наложении битов — XOR.</output>
+    <output id="layoutSnap" hidden></output>
     <output id="layoutAverage" hidden>Усреднение цветов</output>
+    <section id="routePanel" aria-labelledby="routeTitle" hidden>
+      <div class="routeRow"><strong id="routeTitle">Ход</strong><button type="button" id="routeClose" aria-label="Закрыть настройки движения">×</button></div>
+      <div class="routeRow" id="routeModes">
+        <button data-mode="axis">По оси</button><button data-mode="outside" title="Скользить снаружи вдоль границ">Снаружи</button><button data-mode="center" title="Центр движется по границе">Центром</button>
+      </div>
+      <div id="routeAxis">
+        <div id="routeDirections" aria-label="Направление движения" role="group">
+          <button data-dir="5" aria-label="Влево вверх">↖</button><button data-dir="6" aria-label="Вверх">↑</button><button data-dir="7" aria-label="Вправо вверх">↗</button>
+          <button data-dir="4" aria-label="Влево">←</button><span>·</span><button data-dir="0" aria-label="Вправо">→</button>
+          <button data-dir="3" aria-label="Влево вниз">↙</button><button data-dir="2" aria-label="Вниз">↓</button><button data-dir="1" aria-label="Вправо вниз">↘</button>
+        </div>
+        <label>Длина в клетках<input id="routeLength" type="number" min="1" max="65536" inputmode="numeric" value="64"></label>
+      </div>
+      <div id="routeBorder" hidden>
+        <button id="routeTarget" aria-haspopup="dialog" aria-controls="layoutChooser"></button>
+        <button id="routeReverse" aria-pressed="false">↻ По часовой</button>
+      </div>
+      <div class="routeRow"><button id="routeCycle">Цикл</button><button id="routeBounce">Отскок</button></div>
+      <label>Клеток в секунду<input id="routeSpeed" type="number" min="1" max="8192" value="30" inputmode="numeric"></label>
+      <output id="routeInfo"></output>
+      <div class="routeRow"><button id="routeRemove">Снять</button><button id="routeApply">Задать</button><button id="routeStart">▷ Пуск</button></div>
+    </section>
   </div>
   <section id="layoutTools" aria-label="Управление сборкой">
     <div id="layoutOverview">
@@ -382,6 +410,8 @@
       <div id="layoutLegend"><span>0°</span><span>90°</span><span>180°</span><span>270°</span></div>
     </div>
     <div id="layoutPad" role="group" aria-label="Сдвиг на одну клетку и поворот">
+      <button data-act="route" aria-label="Ход выбранной фазы" aria-controls="routePanel" aria-expanded="false">Ход</button>
+      <button data-act="run" aria-label="Запустить движение фаз на неподвижном кадре" aria-pressed="false">▷</button>
       <button data-act="up" aria-label="Вверх на клетку">↑</button>
       <button data-act="left" aria-label="Влево на клетку">←</button>
       <button data-act="turn" aria-label="Повернуть на 90 градусов по часовой стрелке">↻</button>

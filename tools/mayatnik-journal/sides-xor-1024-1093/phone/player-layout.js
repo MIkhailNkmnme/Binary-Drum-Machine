@@ -19,6 +19,104 @@ window.XorPlayerLayout=(()=>{
     return {first,across,down,width,height,x:tile.x-Math.floor(width/2),y:tile.y-Math.floor(height/2)};
   }
 
+  // In u=x+y, v=x-y the two diamonds are rectangles. Project onto the
+  // sampled cell lattice before adding the half-cell clearance for contact.
+  function snapShape(tile,raw){
+    const {dx,dy,step,width,height}=tile.grid;
+    const r=(raw.width-1)/2,span=r/step;
+    const boxes=[r,raw.height-1-r].map(row=>{
+      let x=(r-dx)/step,y=(row-dy)/step,w=width,h=height;
+      for(let i=0;i<tile.turn;i++)[x,y,w,h]=[h-1-y,x,h,w];
+      x+=tile.x-Math.floor(w/2);y+=tile.y-Math.floor(h/2);
+      return [x+y,x-y].map(c=>[Math.ceil(c-span)-.5,Math.floor(c+span)+.5]);
+    });
+    const edges=[],tips=[];
+    for(const [i,box] of boxes.entries()){
+      const other=boxes[1-i];
+      for(const k of [0,1])for(const c of box[k]){
+        let [a,b]=box[1-k];
+        // Omit the portion of this edge buried inside the other diamond.
+        if(c>other[k][0]&&c<other[k][1]){
+          const [lo,hi]=other[1-k];
+          if(lo<=a)a=Math.max(a,hi);
+          if(hi>=b)b=Math.min(b,lo);
+        }
+        if(b>a)edges.push({k,c,a,b});
+      }
+      for(const u of box[0])for(const v of box[1]){
+        if(other[0][0]<u&&u<other[0][1]&&other[1][0]<v&&v<other[1][1])continue;
+        // Use the nearest vertex cell for a point-to-point snap.
+        const du=u===box[0][0]?1:-1,dv=v===box[1][0]?1:-1;
+        let a=u+du/2,b=v+dv/2;
+        if((a+b)%2){
+          if(box[0][1]-box[0][0]>1)a+=du;
+          else if(box[1][1]-box[1][0]>1)b+=dv;
+          else continue;
+        }
+        tips.push([(a+b)/2,(a-b)/2]);
+      }
+    }
+    const grid=raster(tile,raw.width);
+    return {boxes,edges,tips,center:[tile.x,tile.y],bounds:[
+      [grid.x-.5,grid.x+grid.width-.5],[grid.y-.5,grid.y+grid.height-.5]
+    ]};
+  }
+
+  function snapTargets(tiles,moving,raw,camera){
+    return {shape:snapShape(moving,raw),origin:[moving.x,moving.y],
+      axes:[Math.round(camera.x),Math.round(camera.y)],
+      others:tiles.filter(t=>t!==moving).map(t=>snapShape(t,raw))};
+  }
+
+  // Solve from the unmodified pointer displacement on every move. This lets
+  // a phase slide along a guide and leave it without accumulating offsets.
+  function snapPosition(targets,x,y,tolerance){
+    const {shape,origin,axes,others}=targets;
+    const delta=[x-origin[0],y-origin[1]],aligned=[null,null];
+    let vertex=null,edge=null;
+    function align(k,d,line,border=false){
+      if(Math.abs(d)<=tolerance&&(!aligned[k]||Math.abs(d)<Math.abs(aligned[k].d)))
+        aligned[k]={d,line,border};
+    }
+    for(const k of [0,1])align(k,axes[k]-origin[k]-delta[k],axes[k]);
+    for(const other of others){
+      for(const k of [0,1]){
+        const c=other.center[k];
+        align(k,c-origin[k]-delta[k],c);
+        for(const from of shape.bounds[k])for(const to of other.bounds[k])
+          align(k,to-from-delta[k],to,true);
+      }
+      for(const [px,py] of shape.tips)for(const [qx,qy] of other.tips){
+        const dx=qx-px-delta[0],dy=qy-py-delta[1],dist=dx*dx+dy*dy;
+        if(dist<=tolerance*tolerance&&(!vertex||dist<vertex.dist))vertex={dx,dy,dist,qx,qy};
+      }
+      for(const a of shape.edges)for(const b of other.edges){
+        if(a.k!==b.k)continue;
+        const sign=a.k?-1:1,d=b.c-a.c-delta[0]-sign*delta[1];
+        if(Math.abs(d)>Math.SQRT2*tolerance)continue;
+        // The normal displacement can be odd. Split it between the two
+        // integer axes and measure the actual shared segment after rounding.
+        const dx=Math.round(d/2),dy=sign*(d-dx),dist=dx*dx+dy*dy;
+        const shift=delta[0]+dx-sign*(delta[1]+dy);
+        const start=Math.max(a.a+shift,b.a),end=Math.min(a.b+shift,b.b);
+        if(end<=start||dist>tolerance*tolerance)continue;
+        if(!edge||dist<edge.dist||dist===edge.dist&&end-start>edge.end-edge.start)
+          edge={dx,dy,dist,start,end,c:b.c,sign};
+      }
+    }
+    const guides={lines:[],point:null,segment:null};
+    const shift=vertex?[vertex.dx,vertex.dy]:edge?[edge.dx,edge.dy]:aligned.map(a=>a?.d??0);
+    for(const [k,a] of aligned.entries()){
+      if(a&&a.d===shift[k])guides.lines.push({k,line:a.line,border:a.border});
+    }
+    if(vertex)guides.point=[vertex.qx,vertex.qy];
+    if(edge&&shift[0]===edge.dx&&shift[1]===edge.dy){
+      const at=t=>[(edge.c+t)/2,edge.sign*(edge.c-t)/2];
+      guides.segment=[at(edge.start),at(edge.end)];
+    }
+    return {x:x+shift[0],y:y+shift[1],guides};
+  }
+
   // A zero is an occupied cell. Keep the bit separate from colour and transparency.
   // Only the visible rectangle is allocated, even for widely separated phases.
   function compose(tiles,frame,left,top,w,h,values,ink){
@@ -85,10 +183,43 @@ window.XorPlayerLayout=(()=>{
     }
   }
 
-  function mount({frame,transport,onClose}){
+  function drawGuides(ctx,guides,scale,ox,oy,small=false){
+    if(!guides)return;
+    const d=devicePixelRatio,{width,height}=ctx.canvas;
+    const project=([x,y])=>[ox+x*scale,oy+y*scale];
+    ctx.save();
+    ctx.lineCap="round";
+    function stroke(color,width){
+      ctx.strokeStyle="#04121be6";ctx.lineWidth=(width+2)*d;ctx.stroke();
+      ctx.strokeStyle=color;ctx.lineWidth=width*d;ctx.stroke();
+    }
+    for(const {k,line,border} of guides.lines){
+      const p=(k?oy:ox)+line*scale;
+      ctx.beginPath();
+      if(k){ctx.moveTo(0,p);ctx.lineTo(width,p)}
+      else{ctx.moveTo(p,0);ctx.lineTo(p,height)}
+      ctx.setLineDash((small?[3,3]:[8,5]).map(n=>n*d));
+      stroke(border?"#ffcf54":"#64f8ff",1);
+    }
+    ctx.setLineDash([]);
+    if(guides.segment){
+      const [a,b]=guides.segment.map(project);
+      ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);stroke("#ffcf54",small?2:2.5);
+    }
+    if(guides.point){
+      const p=project(guides.point);
+      ctx.beginPath();ctx.arc(...p,(small?3:7)*d,0,Math.PI*2);stroke("#ff8bcc",2);
+      ctx.beginPath();ctx.arc(...p,1.5*d,0,Math.PI*2);ctx.fillStyle="white";ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function mount({frame,transport,freeze,onClose}){
     const dialog=$("layoutEditor"),canvas=$("layoutCanvas"),map=$("layoutMap");
     const phase=$("layoutPhase"),point=$("layoutPoint"),tip=$("layoutTip");
     const chooser=$("layoutChooser"),choices=$("layoutChoices");
+    const motion=window.XorLayoutMotion,panel=$("routePanel");
+    let draft,preview,running=false,lastTime=0;
     const buttons=Object.fromEntries([...dialog.querySelectorAll("[data-act]")].map(b=>[b.dataset.act,b]));
     for(const b of Object.values(buttons))b.title=b.getAttribute("aria-label");
     [...$("layoutLegend").children].forEach((item,i)=>item.style.color=colors[i]);
@@ -96,14 +227,31 @@ window.XorPlayerLayout=(()=>{
     const cells=document.createElement("canvas"),cellCtx=cells.getContext("2d");
     let tiles=[],chosen=0,key,zoom=1,camera={x:0,y:0},view,overview,drag,hand=false;
     let image,ink,values,request=0,history=[];
+    let magnet=true,guides=null,guideTimer;
+    const magnetKey="xor.phone.layout.magnet";
+    try{magnet=localStorage.getItem(magnetKey)!=="0"}catch{}
+    function clearGuides(){
+      clearTimeout(guideTimer);
+      guides=null;
+    }
+    function fadeGuides(){
+      if(guides)guideTimer=setTimeout(()=>{guides=null;schedule()},700);
+    }
     const scratch={bits:new Int8Array(blockSide**2),colors:new Uint32Array(blockSide**2)};
     const initialTip=tip.textContent;
     const selected=()=>tiles[chosen];
-    const positions=()=>tiles.map(({x,y,turn})=>[x,y,turn]);
+    const positions=()=>tiles.map(({x,y,turn,route})=>route?[x,y,turn,{...route}]:[x,y,turn]);
     function restore(list){
-      if(!Array.isArray(list)||list.length!==tiles.length||!list.every(p=>Array.isArray(p)&&p.length===3&&
-        p.every(Number.isSafeInteger)&&p[2]>=0&&p[2]<4))return;
-      tiles.forEach((tile,i)=>{[tile.x,tile.y,tile.turn]=list[i]});
+      if(!Array.isArray(list)||list.length!==tiles.length||!list.every(p=>Array.isArray(p)&&(p.length===3||p.length===4)&&
+        p.slice(0,3).every(Number.isSafeInteger)&&p[2]>=0&&p[2]<4))return;
+      tiles.forEach((tile,i)=>{
+        [tile.x,tile.y,tile.turn]=list[i];
+        tile.route=tile.path=null;
+      });
+      tiles.forEach((tile,i)=>{
+        const r=list[i][3];
+        if(motion.valid(tiles,i,r))install(tile,{...r},plan(tile,r));
+      });
     }
     function save(){
       try{localStorage.setItem(key,JSON.stringify(positions()))}catch{
@@ -120,6 +268,8 @@ window.XorPlayerLayout=(()=>{
       camera={x:selected().x,y:selected().y};
     }
     function select(index,focus=false){
+      closeRoutes();
+      clearGuides();
       chosen=index;
       phase.textContent=phaseName(index);
       tip.hidden=true;
@@ -127,6 +277,137 @@ window.XorPlayerLayout=(()=>{
       hand=false;
       schedule();
     }
+    function plan(tile,r){
+      const raw=frame().raw;
+      return motion.plan(r,i=>snapShape({...(i===null?tile:tiles[i]),x:0,y:0},raw).boxes);
+    }
+    function install(tile,r,path){
+      tile.path=path;
+      tile.route=path?r:null;
+    }
+    function rebase(tile,r){
+      const ref=tiles[r.anchor];
+      r.x=tile.x-(ref?.x??0);r.y=tile.y-(ref?.y??0);r.travel=0;
+    }
+    function updatePaths(moved){
+      for(const t of tiles){
+        if(!t.route||t!==moved&&tiles[t.route.anchor]!==moved)continue;
+        if(t===moved)rebase(t,t.route);
+        install(t,t.route,plan(t,t.route));
+      }
+    }
+    function pauseRoutes(){
+      if(!running)return;
+      running=false;
+      save();
+      schedule();
+    }
+    function runRoutes(){
+      if(!tiles.some(t=>t.route)){openRoutes();return}
+      freeze();
+      closeRoutes();
+      clearGuides();
+      tip.hidden=true;
+      running=true;
+      lastTime=performance.now();
+      motion.advance(tiles,0);
+      schedule();
+    }
+    function closeRoutes(){
+      panel.hidden=true;
+      buttons.route.setAttribute("aria-expanded","false");
+      draft=preview=null;
+      schedule();
+    }
+    function openRoutes(){
+      pauseRoutes();freeze();clearGuides();
+      tip.hidden=true;
+      const t=selected();
+      draft=t.route?{...t.route}:{mode:"axis",direction:0,bounce:true,reverse:false,
+        length:Math.max(1,Math.round(t.r/2)),speed:30,anchor:null};
+      $("routeTitle").textContent="Ход · "+phaseName(chosen);
+      $("routeLength").value=draft.length;
+      $("routeSpeed").value=draft.speed;
+      $("routeRemove").disabled=!t.route;
+      panel.hidden=false;
+      buttons.route.setAttribute("aria-expanded","true");
+      updatePreview();
+    }
+    function updatePreview(){
+      if(!draft)return;
+      const axis=draft.mode==="axis";
+      const ref=tiles.findIndex((t,i)=>motion.canFollow(tiles,chosen,i));
+      if(axis){draft.anchor=null;draft.reverse=false}
+      else if(draft.anchor===null)draft.anchor=ref;
+      $("routeAxis").hidden=!axis;
+      $("routeBorder").hidden=axis;
+      for(const b of panel.querySelectorAll("[data-mode]")){
+        b.disabled=b.dataset.mode!=="axis"&&ref<0;
+        b.setAttribute("aria-pressed",String(b.dataset.mode===draft.mode));
+      }
+      for(const b of panel.querySelectorAll("[data-dir]"))
+        b.setAttribute("aria-pressed",String(+b.dataset.dir===draft.direction));
+      $("routeTarget").textContent=axis?"":phaseName(draft.anchor)+" ▦";
+      $("routeReverse").textContent=draft.reverse?"↺ Против":"↻ По часовой";
+      $("routeReverse").setAttribute("aria-pressed",String(draft.reverse));
+      $("routeBounce").setAttribute("aria-pressed",String(draft.bounce));
+      $("routeCycle").setAttribute("aria-pressed",String(!draft.bounce));
+      draft.speed=+$("routeSpeed").value;
+      if(axis)draft.length=+$("routeLength").value;
+      else if(!$("routeLength").checkValidity()||!draft.length)draft.length=64;
+      rebase(selected(),draft);
+      const valid=motion.valid(tiles,chosen,draft);
+      preview=valid?plan(selected(),draft):null;
+      $("routeStart").disabled=$("routeApply").disabled=!preview;
+      $("routeInfo").textContent=!valid?"Целая длина 1–65536, скорость 1–8192.":!preview?
+        "Грань слишком короткая. Выберите другую фазу.":(axis?"От текущего положения":
+        draft.bounce?"По ближайшей грани":"По всему контуру")+" · "+
+        (draft.bounce?2*(preview.size-1):preview.size)+" шагов за цикл";
+      schedule();
+    }
+    function drawPath(context,scale,ox,oy,small){
+      if(!preview)return;
+      const d=devicePixelRatio,ref=tiles[draft.anchor];
+      const point=(x,y)=>[ox+(x+(ref?.x??0))*scale,oy+(y+(ref?.y??0))*scale];
+      context.save();
+      context.beginPath();
+      for(const [i,l] of preview.legs.entries()){
+        if(!i)context.moveTo(...point(l.x,l.y));
+        else context.lineTo(...point(l.x,l.y));
+        context.lineTo(...point(l.x+l.dx*(l.length-1),l.y+l.dy*(l.length-1)));
+      }
+      if(preview.legs.length>1)context.closePath();
+      context.strokeStyle="#07131c";context.lineWidth=3*d;context.stroke();
+      context.setLineDash(small?[3*d,2*d]:[7*d,4*d]);
+      context.strokeStyle="#9dfff0";context.lineWidth=1.5*d;context.stroke();
+      context.beginPath();context.arc(...point(...motion.position(draft,preview)),(small?3:5)*d,0,Math.PI*2);
+      context.fillStyle="#ffcf54";context.fill();context.restore();
+    }
+    function assignRoute(start){
+      if(!preview)return;
+      const previous=positions();
+      install(selected(),draft,preview);
+      motion.advance(tiles,0);
+      remember(previous);
+      closeRoutes();
+      if(start)runRoutes();
+    }
+    for(const b of panel.querySelectorAll("[data-mode]"))
+      b.onclick=()=>{draft.mode=b.dataset.mode;updatePreview()};
+    for(const b of panel.querySelectorAll("[data-dir]"))
+      b.onclick=()=>{draft.direction=+b.dataset.dir;updatePreview()};
+    $("routeCycle").onclick=()=>{draft.bounce=false;updatePreview()};
+    $("routeBounce").onclick=()=>{draft.bounce=true;updatePreview()};
+    $("routeReverse").onclick=()=>{draft.reverse=!draft.reverse;updatePreview()};
+    $("routeLength").oninput=$("routeSpeed").oninput=updatePreview;
+    $("routeTarget").onclick=()=>pickPhase(true);
+    $("routeClose").onclick=closeRoutes;
+    $("routeStart").onclick=()=>assignRoute(true);
+    $("routeApply").onclick=()=>assignRoute(false);
+    $("routeRemove").onclick=()=>{
+      const previous=positions();
+      install(selected(),null,null);remember(previous);closeRoutes();
+    };
     function size(surface){
       const w=Math.max(1,Math.round(surface.clientWidth*devicePixelRatio));
       const h=Math.max(1,Math.round(surface.clientHeight*devicePixelRatio));
@@ -140,6 +421,16 @@ window.XorPlayerLayout=(()=>{
       for(const tile of tiles){
         l=Math.min(l,tile.x-tile.r);r=Math.max(r,tile.x+tile.r);
         t=Math.min(t,tile.y-tile.r);b=Math.max(b,tile.y+tile.r);
+        const editing=tile===selected()&&preview;
+        const route=editing?draft:tile.route,path=editing?preview:tile.path;
+        if(!path)continue;
+        const ref=tiles[route.anchor];
+        for(const leg of path.legs){
+          const x=leg.x+(ref?.x??0),y=leg.y+(ref?.y??0);
+          const x2=x+leg.dx*(leg.length-1),y2=y+leg.dy*(leg.length-1);
+          l=Math.min(l,Math.min(x,x2)-tile.r);r=Math.max(r,Math.max(x,x2)+tile.r);
+          t=Math.min(t,Math.min(y,y2)-tile.r);b=Math.max(b,Math.max(y,y2)+tile.r);
+        }
       }
       const scale=Math.max(1e-8,Math.min((w-10*d)/(r-l),(h-10*d)/(b-t)));
       const x=w/2-(l+r)/2*scale,y=h/2-(t+b)/2*scale;
@@ -164,9 +455,18 @@ window.XorPlayerLayout=(()=>{
         mini.stroke();
       }
       mini.restore();
+      drawPath(mini,scale,x,y,true);
+      drawGuides(mini,guides,scale,x,y,true);
     }
     function render(){
       if(!dialog.open)return;
+      if(running){
+        const now=performance.now(),elapsed=now-lastTime;
+        if(elapsed<1000/30){schedule();return}
+        lastTime=now;
+        motion.advance(tiles,Math.min(elapsed,250)/1000);
+        schedule();
+      }
       const f=frame(),[width,height]=size(canvas);
       // Snap to screen pixels when enlarged, and to source cells when reduced.
       const origin=(c,length)=>zoom>1?Math.round((c+.5)*zoom-length/2)/zoom:
@@ -203,8 +503,22 @@ window.XorPlayerLayout=(()=>{
           }
         }
       }
+      drawPath(ctx,zoom,(.5-left)*zoom,(.5-top)*zoom,false);
+      drawGuides(ctx,guides,zoom,(.5-left)*zoom,(.5-top)*zoom);
       const tile=selected();
-      point.hidden=hand||f.playing;
+      buttons.route.classList.toggle("assigned",!!tile.route);
+      buttons.run.setAttribute("aria-pressed",String(running));
+      buttons.run.textContent=running?"Ⅱ":"▷";
+      buttons.run.title=running?"Остановить движение фаз":"Запустить движение фаз на неподвижном кадре";
+      buttons.run.setAttribute("aria-label",buttons.run.title);
+      buttons.snap.setAttribute("aria-pressed",String(magnet));
+      const note=$("layoutSnap");
+      const kind=guides?.point?"Вершины":guides?.segment||guides?.lines.some(a=>a.border)?"Граница":
+        guides?.lines.length===2?"Оси X и Y":guides?.lines.length?(guides.lines[0].k?"Горизонталь":"Вертикаль"):"";
+      note.hidden=!kind;
+      if(note.textContent!==kind)note.textContent=kind;
+      note.style.color=guides?.point?"#ff8bcc":kind==="Граница"?"#ffcf54":"#64f8ff";
+      point.hidden=hand||f.playing||running;
       point.style.left=(tile.x-left+.5)*zoom/width*100+"%";
       point.style.top=(tile.y-top+.5)*zoom/height*100+"%";
       $("layoutPose").textContent=tile.x+", "+tile.y+" · "+tile.turn*90+"°";
@@ -282,16 +596,20 @@ window.XorPlayerLayout=(()=>{
     },{passive:false});
     canvas.onpointerdown=e=>{
       if(!e.isPrimary||e.button!==0||drag||!view)return;
+      clearGuides();
       e.preventDefault();
       canvas.focus({preventScroll:true});
       canvas.setPointerCapture(e.pointerId);
       const p=world(canvas,e),hits=hand?[]:hit(p.x,p.y,false);
+      if(hits.length){pauseRoutes();closeRoutes()}
       const active=hits.includes(chosen);
       if(hits.length&&!active)select(hits[0]);
       const target=hits.length?selected():camera;
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,baseX:target.x,baseY:target.y,
         target,previous:positions(),hits,active,moved:false};
+      if(magnet&&target!==camera)drag.targets=snapTargets(tiles,target,frame().raw,camera);
       tip.hidden=true;
+      schedule();
     };
     function move(e){
       if(!drag||drag.id!==e.pointerId)return;
@@ -302,16 +620,24 @@ window.XorPlayerLayout=(()=>{
       const delta=pixels=>direction<0?-pixels/zoom:Math.round(pixels/zoom);
       drag.target.x=drag.baseX+delta(dx*canvas.width/canvas.clientWidth);
       drag.target.y=drag.baseY+delta(dy*canvas.height/canvas.clientHeight);
+      guides=null;
+      if(drag.targets&&!e.altKey){
+        const pixels=e.pointerType==="touch"?12:8;
+        const tolerance=Math.min(pixels*devicePixelRatio/zoom,Math.max(1,drag.target.r/5));
+        const result=snapPosition(drag.targets,drag.target.x,drag.target.y,tolerance);
+        drag.target.x=result.x;drag.target.y=result.y;guides=result.guides;
+      }
       schedule();
     }
     function endDrag(cancel){
       if(!drag)return;
       const {target,baseX,baseY,previous,hits,moved,active}=drag;
       drag=null;
-      if(cancel){target.x=baseX;target.y=baseY}
+      if(cancel){target.x=baseX;target.y=baseY;clearGuides()}
       else if(target!==camera){
-        if(target.x!==baseX||target.y!==baseY)remember(previous);
+        if(target.x!==baseX||target.y!==baseY){updatePaths(target);remember(previous)}
         else if(!moved&&active&&hits.length>1)select(hits[(hits.indexOf(chosen)+1)%hits.length]);
+        fadeGuides();
       }
       schedule();
     }
@@ -326,25 +652,30 @@ window.XorPlayerLayout=(()=>{
     };
     // Keep the choices in the page, without a separate browser menu window.
     const phaseName=i=>i?"Фаза "+tiles[i].name:tiles[i].name;
-    phase.onclick=()=>{
+    phase.onclick=()=>pickPhase(false);
+    function pickPhase(reference){
       endDrag(false);
+      const current=reference?draft.anchor:chosen;
+      $("layoutChoiceTitle").textContent=reference?"По границе какой фазы?":"Выбор фазы";
       choices.replaceChildren(...tiles.map((tile,i)=>{
         const b=document.createElement("button");
         b.type="button";
         b.textContent=phaseName(i);
         b.title=b.textContent+" · "+tile.turn*90+"°";
         b.style.color=colors[tile.turn];
-        b.setAttribute("aria-pressed",String(i===chosen));
+        b.disabled=reference&&!motion.canFollow(tiles,chosen,i);
+        b.setAttribute("aria-pressed",String(i===current));
         b.onclick=()=>{
-          select(i,true);
           chooser.close();
+          if(reference){draft.anchor=i;updatePreview();return}
+          select(i,true);
           canvas.focus({preventScroll:true});
         };
         return b;
       }));
       chooser.showModal();
-      choices.children[chosen].focus();
-    };
+      choices.children[current].focus();
+    }
     chooser.querySelector("header button").onclick=()=>chooser.close();
     chooser.onclick=e=>{
       if(e.target!==chooser)return;
@@ -358,13 +689,30 @@ window.XorPlayerLayout=(()=>{
       const next={ArrowLeft:i-1,ArrowRight:i+1,ArrowUp:i-cols,ArrowDown:i+cols,Home:0,End:tiles.length-1}[e.key];
       if(next===undefined)return;
       e.preventDefault();
-      choices.children[clamp(next,0,tiles.length-1)].focus();
+      let j=clamp(next,0,tiles.length-1);
+      while(choices.children[j]?.disabled)j+=next>i?1:-1;
+      choices.children[j]?.focus();
     };
     function action(name){
       endDrag(false);
+      clearGuides();
       tip.hidden=true;
       if(name==="close"){dialog.close();return}
+      if(name==="run"){
+        if(running)pauseRoutes();
+        else if(draft)assignRoute(true);
+        else runRoutes();
+        return;
+      }
+      if(name==="route"){if(panel.hidden)openRoutes();else closeRoutes();return}
+      if(!["pan","center","plus","minus","snap"].includes(name)&&!(hand&&moves[name])){
+        pauseRoutes();closeRoutes();
+      }
       if(["back","play","next"].includes(name))transport(name);
+      else if(name==="snap"){
+        magnet=!magnet;
+        try{localStorage.setItem(magnetKey,magnet?"1":"0")}catch{}
+      }
       else if(name==="pan")hand=!hand;
       else if(name==="center")center();
       else if(hand&&moves[name]){
@@ -380,18 +728,26 @@ window.XorPlayerLayout=(()=>{
       }else{
         const previous=positions(),tile=selected();
         if(name==="reset"){
-          for(const t of tiles){t.x=t.startX;t.y=t.startY;t.turn=0}
+          for(const t of tiles){t.x=t.startX;t.y=t.startY;t.turn=0;install(t,null,null)}
           camera={x:0,y:0};
         }else if(name==="turn")tile.turn=(tile.turn+1)%4;
         else if(moves[name]){
           const [dx,dy]=moves[name];tile.x+=dx;tile.y+=dy;
         }else return;
+        if(name!=="reset")updatePaths(tile);
         remember(previous);
+        if(magnet&&name!=="reset"){
+          const targets=snapTargets(tiles,tile,frame().raw,camera);
+          guides=snapPosition(targets,tile.x,tile.y,0).guides;
+          fadeGuides();
+        }
       }
       schedule();
     }
     for(const [name,b] of Object.entries(buttons))b.onclick=()=>action(name);
     dialog.addEventListener("keydown",e=>{
+      if(e.key==="Escape"&&!panel.hidden){e.preventDefault();closeRoutes();return}
+      if(panel.contains(e.target))return;
       if(e.defaultPrevented||e.isComposing||e.altKey||e.target===phase)return;
       const command=e.metaKey||e.ctrlKey;
       const name=command?(e.code==="KeyZ"?"undo":null):
@@ -403,7 +759,9 @@ window.XorPlayerLayout=(()=>{
     });
     dialog.addEventListener("close",()=>{
       if(chooser.open)chooser.close();
+      pauseRoutes();closeRoutes();
       endDrag(false);
+      clearGuides();
       cancelAnimationFrame(request);request=0;
       image=ink=values=view=overview=null;
       canvas.width=cells.width=1;
@@ -420,7 +778,7 @@ window.XorPlayerLayout=(()=>{
       open(initial,id,scale){
         if(dialog.open)return;
         key="xor.phone.layout.1:"+id;
-        tiles=initial.map(t=>({...t,turn:0,startX:t.x,startY:t.y}));
+        tiles=initial.map(t=>({...t,turn:0,startX:t.x,startY:t.y,route:null,path:null}));
         try{restore(JSON.parse(localStorage.getItem(key)))}catch{}
         history=[];chosen=0;hand=false;
         center();zoom=clamp(scale,minZoom,maxZoom);

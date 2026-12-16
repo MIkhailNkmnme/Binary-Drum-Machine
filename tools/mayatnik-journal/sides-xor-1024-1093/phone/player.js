@@ -2045,6 +2045,10 @@ function openLayout(){
   if(!field||busy||film)return;
   layoutEditor??=window.XorPlayerLayout.mount({
     frame:()=>({raw:rawField,current,palette,inverted,playing,engine}),
+    freeze:()=>{
+      stop();
+      if(current!==+frame.value)launch(current);
+    },
     transport:action=>action==="play"?play():stepFrame(action==="back"?-1:1),
     onClose:()=>{if(field)paint()}
   });
