@@ -77,13 +77,13 @@ window.XorPlayerScheme=(()=>{
             if(plain?v>=0:v){sum+=v;count++}
           }
         }
-        if(count)rgba[j*w+i]=plain?tones[Math.round(255*sum/count)]:sum>0?0xff94ff55:sum<0?0xff9462ff:0xfff4f4f4;
+        if(count)rgba[j*w+i]=mask.silhouette?0xff655143:plain?tones[Math.round(255*sum/count)]:sum>0?0xff94ff55:sum<0?0xff9462ff:0xfff4f4f4;
       }
     }
     ink.putImageData(image,0,0);
     ctx.save();ctx.imageSmoothingEnabled=false;
     ctx.drawImage(scratch,left+x0*scale,top+y0*scale,sw*scale,sh*scale);
-    if(plain&&scale>=13*devicePixelRatio){
+    if(plain&&!mask.silhouette&&scale>=13*devicePixelRatio){
       ctx.font=Math.floor(scale*.68)+'px "Zerk Teletype",monospace';
       ctx.textBaseline="middle";ctx.textAlign="center";
       for(let j=0;j<h;j++)for(let i=0;i<w;i++){

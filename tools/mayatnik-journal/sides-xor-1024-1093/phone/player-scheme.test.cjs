@@ -94,6 +94,7 @@ if(!sizes.length)sizes.push(8,16,32,64,128,256,512,1024,2048,4096);
       }
     });
     await click("#schemeToggle");
+    await click("#phaseView");
     for(let i=0;i<3;i++)await click("#more");
     assert.equal(await page.evaluate(()=>probe().board.zoom),8);
     await click('#views [data-view="1"]');

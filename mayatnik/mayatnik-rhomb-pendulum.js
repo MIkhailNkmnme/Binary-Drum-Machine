@@ -8609,7 +8609,7 @@
     return {active, path};
   }
 
-  function paintCenterPlacement({pixels, width, height}, priority, path, {unit, originX, originY, phase}, paint, active, level, seams) {
+  function paintCenterPlacement({pixels, width, height}, priority, path, {unit, originX, originY, phase}, paint, active, level, seams, capture) {
     const screenSample = plainScreenSample(unit), sampleX = screenSample?.x ?? .5, sampleY = screenSample?.y ?? .5;
     const d = depth * unit;
     const extent = centerExtent(level) * depth, halfWidth = extent * unit;
@@ -8668,7 +8668,8 @@
         const mode = centerPieces[part], output = py * width + px;
         if (mode === "empty" || mode === "none") continue;
         if (mode === "zero" || mode === "one") {
-          pixels[output] = forcedInks[mode];
+          if (capture) capture[output]=Number(mode==="one");
+          else pixels[output] = forcedInks[mode];
           continue;
         }
         if ((part === "center") === (mode === "mirror")) u = -u;
@@ -8686,6 +8687,7 @@
           column -= Math.sign(offset);
           bit = val[row * W + column];
         }
+        if (capture) { capture[output]=bit; continue; }
         if (bit < 0) {
           paintEmptyFill(pixels, priority, output, row, sampleColumn - paint.origin, paint.emptyLayers);
           continue;
@@ -8695,6 +8697,7 @@
         paintAssemblyCell(pixels, priority, output, row, column, bit, paint, pattern);
       }
     }
+    if (capture) return;
     for (const {part, points} of centerOutlines(level)) {
       if (centerPieces[part] !== "none") {
         traceOutline(path, points.map(([x, y]) => [originX + x * d, originY + (y + 1) * d]));
@@ -18018,6 +18021,17 @@
       const routes = scene.routes.map(entries => new Map(entries));
       const wallpaperRows = Array.from(size.options, option => Number(option.value));
       let raster, points, assemblePlayer, colors={}, start, period;
+      let playerMode="sides";
+      const variants={
+        sides:{},
+        pendulum:{selectedAssembly:"",horizontalMotion:"pendulum"},
+        square:{selectedAssembly:"square",horizontalMotion:"pendulum"},
+        center:{selectedAssembly:"center",horizontalMotion:"pendulum",triangleOnly:true},
+        four:{selectedAssembly:"four"}
+      };
+      function playerSettings(rows){
+        return {...scene.settings,...colors,...variants[playerMode],rows};
+      }
       // Invert one ordinary XOR pass after coverage stops growing. The parent
       // row still contains its new bits while we undo the rows bottom to top.
       function previousWallpaperPass(){
@@ -18043,19 +18057,28 @@
         recolor(settings){
           // Rebuild only the local paint layers. Retain the motion and checkpoints.
           colors=settings;
-          restore({...scene.settings,...colors,rows:Number(size.value)});
+          restore(playerSettings(Number(size.value)));
           clearAreaFillHistory();
           invalidateContourRegions();
           syncPalette(getComputedStyle(root));
         },
-        configure(rows) {
+        configure(rows, variant="sides") {
+          if(!Object.hasOwn(variants,variant))throw Error("Неизвестная сборка");
+          playerMode=variant;
           if (!wallpaperRows.includes(rows)) throw Error("Неизвестный размер поля");
           start=3*rows/2+1;
           period=2*rows*rows;
           raster = null;
-          restore({...scene.settings,...colors,rows});
+          restore(playerSettings(rows));
           reset({routes, frame:0}, {legacyEdges:false, wallpaper:true});
           syncPalette(getComputedStyle(root));
+          if(playerMode!=="sides"){
+            const width=playerMode==="center"?rows:field.W;
+            const height=playerMode==="center"?3*depth:field.H;
+            raster={width,height,pixels:new Uint32Array(width*height)};
+            assemblePlayer=null;
+            return;
+          }
           const [[,y,flip],[,other]] = scene.settings.freeSidePositions;
           points = [[0,0,flip],[0,Math.round((other-y)*rows/1024)]];
           const {width,height,tiles,blend} = freeSidePlacement(sideAssemblySources(),points,true);
@@ -18074,15 +18097,19 @@
         get calculatedFrame() { return frame; },
         captureState(expectedFrame=frame) {
           if (!raster || frame !== expectedFrame) return null;
-          return {modelId,rows:Number(size.value), frame, width:field.W, height:field.H,
+          return {modelId,playerMode,rows:Number(size.value), frame, width:field.W, height:field.H,
             colors:structuredClone(colors), bits:field.val.slice(),
             motion:structuredClone({...captureMotionState(),apexWave,voidLevels:field.voidLevels})};
         },
         restoreState(saved) {
           const rows=saved?.rows, at=saved?.frame, motion=saved?.motion;
+          const variant=saved?.playerMode??"sides";
+          if(!Object.hasOwn(variants,variant))throw Error("Неизвестная сборка кадра");
+          const w=variant==="four"?rows+1:2*rows-1;
+          const h=variant==="four"?rows+1:variant==="center"?rows/2:rows-1;
           if(saved?.modelId!==modelId)throw Error("Состояние относится к другой версии схемы расчёта.");
           if (!wallpaperRows.includes(rows) || !Number.isSafeInteger(at) || at<0 || at>3*rows/2+2*rows*rows ||
-              saved.width!==2*rows-1 || saved.height!==rows-1 || Object.prototype.toString.call(saved.bits)!=='[object Int8Array]' || saved.bits.length!==saved.width*saved.height ||
+              saved.width!==w || saved.height!==h || Object.prototype.toString.call(saved.bits)!=='[object Int8Array]' || saved.bits.length!==saved.width*saved.height ||
               !motion || !Array.isArray(motion.branches) || motion.branches.length!==2 || !Array.isArray(motion.jointPoints) || motion.jointPoints.length!==2 ||
               !motion.spiral || !Number.isSafeInteger(motion.column) || Math.abs(motion.column)>saved.width ||
               !Number.isSafeInteger(motion.firstPaintedRow) || motion.firstPaintedRow<0 || motion.firstPaintedRow>saved.height ||
@@ -18102,7 +18129,7 @@
           for(const key of ["factor","widthSubtractOne","horizontalMotion","verticalMotion","triangleOnly","triangleSide","singleMiddleRow","buildMode"])
             if(Object.hasOwn(incoming,key)&&incoming[key]!==scene.settings[key])throw Error("Состояние относится к другой схеме расчёта.");
           colors=structuredClone(incoming);
-          this.configure(rows);
+          this.configure(rows,variant);
           if(field.W!==saved.width || field.H!==saved.height)throw Error("Изменился формат поля.");
           const checkpoint={...structuredClone(motion),bits:saved.bits,width:saved.width,height:saved.height};
           restoreCheckpoint(at,checkpoint);
@@ -18117,7 +18144,7 @@
         },
         advance(target, pin) {
           const distance=at=>{
-            if(target<start)return at>target?Infinity:target-at;
+            if(playerMode!=="sides"||target<start)return at>target?Infinity:target-at;
             const d=Math.abs(target-Math.max(start,at));
             return Math.max(0,start-at)+Math.min(d,period-d);
           };
@@ -18134,13 +18161,13 @@
           const end = performance.now()+18;
           while (frame !== target) {
             const diff=target-frame;
-            const reverse=frame>=start&&(diff>period/2||(diff<0&&diff>=-period/2));
+            const reverse=playerMode==="sides"&&frame>=start&&(diff>period/2||(diff<0&&diff>=-period/2));
             if(reverse){
               if(frame===start)frame+=period;
               previousWallpaperPass();
             }else{
               advancePass();
-              if(frame===start+period)frame=start;
+              if(playerMode==="sides"&&frame===start+period)frame=start;
             }
             if (frame === pin || frame % 256 === 1) rememberAdjacentFrame();
             if (performance.now() >= end) break;
@@ -18155,7 +18182,15 @@
             return {pixels:raster.pixels,bits:null,width:W,height:H};
           }
           let bits;
-          if (assemblePlayer) {
+          if(playerMode!=="sides"){
+            raster.pixels.fill(0);
+            bits=(raster.resultBits??=new Int8Array(W*H));
+            if(playerMode==="center"){
+              bits.fill(-1);
+              paintCenterPlacement(raster,null,null,{unit:1,originX:depth,originY:depth},
+                null,sourceRhombs(false)[0],0,null,bits);
+            }else bits.set(field.val);
+          } else if (assemblePlayer) {
             raster.pixels.fill(0);
             bits=(raster.resultBits??=new Int8Array(W*H));
             assemblePlayer(field.val,bits,W,{upper:branches[1].column+1,lower:branches[0].column+1});

@@ -14,11 +14,13 @@ export async function checkpointHeader(blob) {
   if (!length || length > CHECKPOINT_HEADER_LIMIT || 12+length > blob.size) throw Error('Повреждён заголовок кадра.');
   let metadata;
   try { metadata = JSON.parse(await blob.slice(12,12+length).text()); } catch { throw Error('Не удалось прочитать параметры кадра.'); }
-  if (metadata?.version !== 1 || metadata.scene !== CHECKPOINT_SCENE ||
+  const mode=metadata?.playerMode??"sides",n=metadata?.rows;
+  const width=mode==="four"?n+1:2*n-1,height=mode==="four"?n+1:mode==="center"?n/2:n-1;
+  if (!["sides","pendulum","square","center","four"].includes(mode)||metadata?.version !== 1 || metadata.scene !== CHECKPOINT_SCENE ||
       !/^[a-f0-9]{64}$/.test(metadata.modelId||'') ||
       ![8,16,32,64,128,256,512,1024,2048,4096].includes(metadata.rows) || !Number.isSafeInteger(metadata.frame) || metadata.frame < 0 ||
       !Number.isSafeInteger(metadata.cells) || metadata.cells < 1 || metadata.cells > 256*1024*1024 ||
-      metadata.width!==2*metadata.rows-1 || metadata.height!==metadata.rows-1 || metadata.width*metadata.height !== metadata.cells ||
+      metadata.width!==width || metadata.height!==height || metadata.width*metadata.height !== metadata.cells ||
       !Number.isSafeInteger(metadata.payloadBytes) || metadata.payloadBytes < Math.ceil(metadata.cells/4) ||
       metadata.checksum!=='SHA-256' || 12+length+metadata.payloadBytes+32 !== blob.size) throw Error('Несовместимые или повреждённые параметры кадра.');
   return {metadata,offset:12+length};

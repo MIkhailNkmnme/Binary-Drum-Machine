@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   const offline=window.ZKOffline;
-  const codec=offline?.codec||import('./player-checkpoint-codec.mjs?v=2');
+  const codec=offline?.codec||import('./player-checkpoint-codec.mjs?v=3');
   const librarySession=window.ZerkaliusLibrarySession;
   let database;
   function db(){
@@ -27,7 +27,7 @@
     autoLabel.className='checkpointAuto';
     const save=element('button','Сохранить файл'),open=element('button','Открыть файл'),resume=element('button','Из браузера');
     const work=element('button','Скачать рукопись · .zkwork');
-    const reader=element('a','Автономный плеер ↓',{href:'player-offline.html?v=93',download:'player-offline.html'});
+    const reader=element('a','Автономный плеер ↓',{href:'player-offline.html?v=141',download:'player-offline.html'});
     const loginButton=element('button','Войти через Bitcoin'),publish=element('button','В библиотеку');
     const library=element('a','Библиотека кадров',{href:'player-library.html'}),file=element('input',null,{type:'file',accept:'.zkframe,.zkwork,application/octet-stream,application/zip',hidden:''});
     const share=element('input',null,{type:'url',readonly:'',hidden:'','aria-label':'Ссылка на рассчитанный кадр'}),copy=element('button','Копировать ссылку',{hidden:''});
@@ -83,7 +83,7 @@
       message('Восстанавливаю рассчитанный кадр…');const saved=await (await codec).decodeCheckpoint(blob);
       await options.restore(saved);message('Кадр '+saved.frame+' восстановлен. Можно продолжать расчёт.');return saved;
     }
-    function clearStateLocator(){const url=new URL(location.href);for(const key of ['checkpoint','n','preset','at','save'])url.searchParams.delete(key);history.replaceState(history.state,'',url)}
+    function clearStateLocator(){const url=new URL(location.href);for(const key of ['checkpoint','n','preset','at','save','model'])url.searchParams.delete(key);history.replaceState(history.state,'',url)}
     file.onchange=()=>{
       const chosen=file.files?.[0];if(!chosen)return;
       welcome?.close();
@@ -149,7 +149,7 @@
           const blob=await response.blob();await restore(blob);share.hidden=copy.hidden=false;share.value=entry.url;lastSaved=options.stamp();return true;
         }catch(error){message(error.message);options.loadError?.(error);return true}
       }
-      if(!auto.checked||['n','preset','at','save'].some(key=>params.has(key)))return false;
+      if(!auto.checked||['n','preset','at','save','model'].some(key=>params.has(key)))return false;
       try{const value=await localState();if(value){await restore(value.blob);lastSaved=options.stamp();return true}}catch(error){message('Автовосстановление: '+error.message)}
       return false;
     }

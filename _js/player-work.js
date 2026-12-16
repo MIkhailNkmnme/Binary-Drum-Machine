@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   // A strict, uncompressed ZIP subset. Import never loads executable content from a file.
-  const codec=window.ZKOffline?.codec||import('./player-checkpoint-codec.mjs?v=2');
+  const codec=window.ZKOffline?.codec||import('./player-checkpoint-codec.mjs?v=3');
   const bytes=new TextEncoder();
   const names=['manifest.json','state.zkframe','preview.png','player-offline.html'];
   const limits=[65536,256*1024*1024,2*1024*1024,48*1024*1024];
@@ -54,7 +54,7 @@
   }
   async function save({blob,preview,title,description}){
     const identity=await stateInfo(blob);
-    const source=await fetch('player-offline.html?v=93',{cache:'no-cache',credentials:'omit'});
+    const source=await fetch('player-offline.html?v=141',{cache:'no-cache',credentials:'omit'});
     if(!source.ok)throw Error('Автономный плеер недоступен. Повторите загрузку.');
     const reader=await source.blob();
     if(!(await reader.slice(0,1024).text()).includes('name="zkwork-reader" content="1"'))throw Error('Не удалось получить автономный плеер.');
