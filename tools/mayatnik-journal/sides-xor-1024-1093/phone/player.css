@@ -47,7 +47,8 @@ a:hover{filter:brightness(.88)}
 #palettePopup figcaption{max-width:100%;padding:4px 5px;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 #paletteBar button:is(:hover,:focus-visible) canvas{outline:1px solid #f8f7ef}
 #paletteBar button[aria-pressed=true] canvas{outline:2px solid var(--ice)}
-#pictures{--space:calc(100vw - 488px);--h:min(var(--available),calc(var(--space)*.88));--w:calc(var(--h)*var(--aspect,.722));--side:min(calc(var(--h)*.39),calc((var(--space) - var(--w))*.5));display:grid;grid-template-columns:var(--side) var(--w) var(--side);grid-template-rows:1fr 1fr;height:var(--h);gap:12px;align-items:center;position:relative}
+#studio{--space:calc(100vw - 488px)}
+#pictures{--h:min(var(--available),calc(var(--space)*.88));--w:calc(var(--h)*var(--aspect,.722));--side:min(calc(var(--h)*.39),calc((var(--space) - var(--w))*.5));display:grid;grid-template-columns:var(--side) var(--w) var(--side);grid-template-rows:1fr 1fr;height:var(--h);gap:12px;align-items:center;position:relative}
 #pictures.paper{--w:calc(var(--h)*.45)}
 .family{display:grid;grid-template-columns:1fr 2.14fr 1fr;grid-template-rows:1fr 1fr;gap:clamp(3px,.4vw,8px);align-items:center}
 .phaseTile{grid-area:1/2/3/3;position:relative;min-width:0;container-type:inline-size}
@@ -303,15 +304,23 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 /* Keep the controls over the centre column, outside the clipped picture. */
 #transportRail{
   --edge-shade:#0003;--edge-press:#0007;
-  position:fixed;top:0;left:0;width:0;height:100dvh;container-type:size;
+  position:fixed;top:0;inset-inline:0;margin-inline:auto;height:100dvh;container-type:size;
+  width:min(var(--space),max(280px,var(--transport-reference,714px)));
   z-index:40;pointer-events:none
 }
 #transport{
   pointer-events:auto;--size:min(156px,60cqh);--scale:1;--body-height:calc(var(--size) * var(--scale));--cap:0px;
-  position:absolute;left:0;width:100%;height:var(--size);transform-origin:top;transform:scale(var(--scale));
+  position:absolute;left:0;width:100%;min-inline-size:0;height:var(--size);transform-origin:top;transform:scale(var(--scale));
   top:clamp(var(--cap),calc(var(--transport-y,0%) - var(--body-height) / 2),calc(100% - var(--body-height)));
   padding:0;gap:0;user-select:none;touch-action:none;align-items:center;border:none;box-shadow:none;
   color:#fff;text-shadow:0 1px 2px black;--line:#fffd;--ice:white;transition:opacity .16s
+}
+/* Follow the mobile layout even when the film takes over the viewport. */
+@media (max-width:1110px),(max-height:500px){
+  #transportRail{width:100%}
+  @media (orientation:landscape){
+    #transportRail{width:50%}
+  }
 }
 /* At magnification the scale controls extend above the play diamond. */
 #transport:has(.scaleAdjust[data-level]){--cap:calc(var(--body-height) * .25)}
@@ -558,11 +567,11 @@ footer{border-top:1px solid var(--line);margin-top:42px;padding:24px 0}
  .dock{gap:7px}fieldset{gap:5px;padding-top:6px}
 }
 @media(max-width:1110px),(max-height:500px){
- #studio{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto var(--reel) auto;align-items:start;gap:14px}
+ #studio{--space:calc(100vw - 52px);grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto var(--reel) auto;align-items:start;gap:14px}
  #studio:not(.filmActive) #filmConsole{position:sticky;bottom:0;z-index:4}
 
  #pictures.detail [data-pic="0"],#pictures .family :is(button,[data-sub]){touch-action:pan-y pinch-zoom}
- #pictures{--space:calc(100vw - 52px);--h:min(calc(var(--available) - 12px),calc(var(--space)*.89));grid-column:1/-1;grid-row:1;justify-self:center;align-self:center}
+ #pictures{--h:min(calc(var(--available) - 12px),calc(var(--space)*.89));grid-column:1/-1;grid-row:1;justify-self:center;align-self:center}
  .dock{width:min(230px,100%)}
 }
 @media(max-width:600px){
@@ -668,10 +677,6 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
   min-width:0;grid-area:auto;justify-self:start
 }
 #pictures.filmMode #stage{z-index:var(--depth,30)}
-/* Keep the hidden controls inside the central frame. Expand on demand only. */
-#pictures.filmMode.compactFilm ~ #transportRail #transport:is(.pointed,.touch,:focus-within,:has(#abortSeek:not([hidden]))){
-  left:50%;translate:-50% 0;min-width:min(280px,90vw)
-}
 #pictures.filmMode.compactFilm.averaged :is(#stage,.pastFrame){outline:none}
 #pictures.filmMode.compactFilm.averaged :is(.filmViewport,[data-pic="0"])::after{
   content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:#f33;

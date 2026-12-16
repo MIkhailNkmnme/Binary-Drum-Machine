@@ -783,8 +783,11 @@ let palette,recipe;
 const backgrounds=new Map();
 let reached=0,readyFrames=[0];
 const ready=$("ready");
-let syncTransportRail=()=>{};
 function syncPlayRadius(){
+  // Native N=512 diamond: 511 rows plus a 197-row offset and the outline.
+  const d=devicePixelRatio;
+  const reference=2*diamondRadius(708,0,Math.ceil(2*d))/d;
+  $("transportRail").style.setProperty("--transport-reference",reference+"px");
   const playRadius=$("play").offsetHeight/2;
   $("transport").style.setProperty("--play-radius",playRadius+"px");
 }
@@ -1420,13 +1423,16 @@ let board=null,boardIdleAt=0;
 function deferLargeThumbnails(){
   return !scheme&&board&&!playing&&Number(rows.value)>=2048;
 }
+function diamondRadius(longest,level,pad){
+  return Math.ceil(longest/2**(level+1))+1+pad;
+}
 function diamondPositioner(w,h,depth,zoom,pad){
   // Keep the same arrangement when zooming in on a panned phase.
   const radii=[],offsets=[];
   const longest=Math.max(field.width,field.height);
   for(let i=0;i<=depth;i++){
     // Same bounds on frame zero, including its stroke and odd parity samples.
-    radii.push(Math.ceil(longest/2**(i+1))+1+pad);
+    radii.push(diamondRadius(longest,i,pad));
   }
   let reach=radii[depth];
   let halfWidth=reach,halfHeight=reach;
@@ -2601,7 +2607,6 @@ function bindFilm(){
 function positionFilm(){
   pictures.style.setProperty("--shift-x",film.shift*film.pitch+"px");
   pictures.style.setProperty("--shift-y",film.vertical*film.height+"px");
-  syncTransportRail();
 }
 // Flatten the clip and the signature at display resolution. Bound memory on
 // high-density screens without retaining the underlying per-cell bit planes.
@@ -3089,19 +3094,19 @@ function bindStage(){
   let cursorX=null;
   function trackColumn(){
     if(cursorX===null)return;
-    // Compact film controls can extend past the frame. Keep their wings usable.
-    const bounds=transport.getBoundingClientRect();
+    const bounds=rail.getBoundingClientRect();
     transport.classList.toggle("pointed",cursorX>=bounds.left&&cursorX<bounds.right);
   }
-  syncTransportRail=()=>{
-    const {left,width,top,bottom}=stage.getBoundingClientRect();
-    rail.style.left=left+"px";
-    rail.style.width=width+"px";
+  function syncTransportRail(){
+    const {top,bottom}=pictures.getBoundingClientRect();
     rail.classList.toggle("offscreen",bottom<=0||top>=innerHeight);
     trackColumn();
-  };
+  }
   syncTransportRail();
-  if(window.ResizeObserver)new ResizeObserver(syncTransportRail).observe(stage);
+  if(window.ResizeObserver){
+    const observer=new ResizeObserver(syncTransportRail);
+    observer.observe(rail);observer.observe(pictures);
+  }
   window.addEventListener("resize",syncTransportRail);
   window.addEventListener("scroll",syncTransportRail,{passive:true});
   function pointAtControls(e){
