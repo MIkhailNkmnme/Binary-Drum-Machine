@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 120 78">
+<defs>
+<linearGradient id="n" x2="0" y2="1"><stop stop-color="#040917"/><stop offset="1" stop-color="#301637"/></linearGradient>
+<linearGradient id="lit" x2="0" y2="1"><stop stop-color="#edfffd"/><stop offset=".35" stop-color="#29f9e6"/><stop offset=".68" stop-color="#388fff"/><stop offset="1" stop-color="#bc66ff"/></linearGradient>
+<path id="one" d="M0 0h2v3H0Z"/>
+<g id="a"><use xlink:href="#one"/><use xlink:href="#one" x="-3" y="4"/><use xlink:href="#one" x="3" y="4"/></g>
+<g id="b"><use xlink:href="#a"/><use xlink:href="#a" x="-6" y="8"/><use xlink:href="#a" x="6" y="8"/></g>
+<g id="c"><use xlink:href="#b"/><use xlink:href="#b" x="-12" y="16"/><use xlink:href="#b" x="12" y="16"/></g>
+<g id="d"><use xlink:href="#c"/><use xlink:href="#c" x="-24" y="32"/><use xlink:href="#c" x="24" y="32"/></g>
+<filter id="blur"><feGaussianBlur stdDeviation="1.8"/></filter>
+</defs>
+<path fill="url(#n)" d="M0 0h120v78H0z"/>
+<use xlink:href="#d" x="59" y="6" fill="#24baff" filter="url(#blur)"/>
+<mask id="m"><use xlink:href="#d" x="59" y="6" fill="white"/></mask>
+<path d="M0 0h120v78H0z" fill="url(#lit)" mask="url(#m)"/>
+<path d="M21 14v8m-4-4h8m72 7v6m-3-3h6M12 38h2m89 10h2M70 8h2" stroke="#ffd8aa"/>
+</svg>

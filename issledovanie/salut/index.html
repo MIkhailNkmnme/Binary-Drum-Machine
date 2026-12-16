@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050914">
+<title>Салют · Зеркалиус</title>
+<link rel="icon" href="preview.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../_js/grozd.css">
+<link rel="stylesheet" href="../../_js/zz-pult.css">
+<link rel="stylesheet" href="salut.css?v=1">
+<script defer src="../../mayatnik/mayatnik-core.js"></script>
+<script defer src="../../_js/zz-pult.js"></script>
+<script defer src="salut.js?v=1"></script>
+</head>
+<body>
+<main id="scene">
+<canvas id="sky" aria-hidden="true"></canvas>
+<canvas id="light" aria-label="Ночной салют. Единицы взлетают по столбцам, образуют треугольник и падают. Щелчок добавляет единицу в выбранный столбец."></canvas>
+<header>
+  <a href="../../player.html" title="Вернуться к плееру">‹ Зеркалиус</a>
+  <h1>Салют</h1>
+  <div class="tools">
+    <button class="gz-hx" id="about" aria-label="Как устроен салют" title="Как устроен салют"><span>?</span></button>
+    <button class="gz-hx" id="sound" aria-label="Звук из битов" title="Звук из битов" aria-pressed="false">
+      <svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path class="off" d="m16 9 6 6m-6 0 6-6"/><path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
+    </button>
+    <button class="gz-hx" id="expand" aria-label="Полный экран" title="Полный экран · F"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
+  </div>
+</header>
+<div id="annotation" hidden></div>
+<footer>
+  <div id="waves">
+    <output id="waveName">Серпинский</output>
+    <div class="tools" role="group" aria-label="Перейти к вершине волны">
+      <button class="gz-hx" title="Шкалы вверх" aria-label="Шкалы вверх"><span>▲</span></button>
+      <button class="gz-hx" title="Серпинский" aria-label="Серпинский"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 2 7 11H17ZM7 11 2 20H12ZM17 11 12 20H22Z"/></svg></button>
+      <button class="gz-hx" title="Серпинский вниз" aria-label="Серпинский вниз"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 22 7 13H17ZM7 13 2 4H12ZM17 13 12 4H22Z"/></svg></button>
+      <button class="gz-hx" title="Шкалы вниз" aria-label="Шкалы вниз"><span>▼</span></button>
+    </div>
+  </div>
+  <div id="tempo" class="zz-pult">
+    <button id="prev" class="zz-pult-back" aria-label="На один шаг назад" title="Шаг назад · ←"></button>
+    <input id="rate" type="range" class="zz-pult-range" min="-3" max="2" value="0" step="1" aria-label="Скорость">
+    <button class="zz-pult-play" id="play" aria-label="Пауза">Ⅱ</button>
+    <output class="zz-pult-value" id="speed" for="rate"></output>
+    <button id="next" class="zz-pult-fwd" aria-label="На один шаг вперёд" title="Шаг вперёд · →"></button>
+  </div>
+  <div id="bits">
+    <output id="counts"></output>
+    <div class="tools">
+      <button id="xor" class="gz-hx" aria-pressed="true" title="Гасить совпавшие пары" aria-label="Гасить совпавшие пары"><span>XOR</span></button>
+      <button id="pairs" class="gz-hx" aria-pressed="false" title="Показать совпадения розовым" aria-label="Показать совпадения розовым"><span>1+1</span></button>
+      <button id="floor" class="gz-hx" title="Высота исчезновения при падении" aria-label="Высота исчезновения при падении"><span>↓ 0</span></button>
+    </div>
+  </div>
+</footer>
+<dialog id="help" aria-labelledby="title">
+<form method="dialog"><button class="gz-hx" aria-label="Закрыть"><span>×</span></button></form>
+<h2 id="title">Салют из единиц</h2>
+<p>В 127 столбцах летят единицы. Каждая поднимается до своей высоты и падает в том же столбце. Нажмите на небо, чтобы добавить единицу. На паузе можно поставить две прямо друг на друга.</p>
+<p><b>XOR</b> оставляет свет там, где единиц нечётное число. При встрече двух клетка гаснет, после расхождения обе единицы снова видны. <b>1+1</b> отмечает совпадения розовым. Выключите XOR, чтобы увидеть все занятые клетки.</p>
+<p>Для двух волн Серпинского ядро Маятника строит 64 строки. Каждая единица родительской строки даёт вклад в две соседние позиции следующей. Два вклада сходятся в одной клетке на вершине полёта. В перевёрнутой волне меняется порядок высот.</p>
+<p>Четыре треугольника останавливают волну в верхней точке. Ромб запускает и останавливает движение, перетаскивание меняет темп. Стрелки листают по одному шагу. Кнопка ↓ меняет уровень исчезновения падающих единиц. Следы и искры служат подсветкой и в XOR не участвуют.</p>
+<p>Пробел — пауза, F — полный экран, H — скрыть или вернуть пульт. Звук создаётся в браузере из числа и положения единиц текущей волны.</p>
+<a href="../Zerkalius-issledovanie.html">Исследования Зеркалиуса →</a>
+</dialog>
+</main>
+</body></html>
