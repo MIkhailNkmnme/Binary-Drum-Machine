@@ -86,6 +86,18 @@ const bitsKey="xor.phone.bitsOnly",bitsButton=$("bitsOnly");
 const edgesKey="xor.phone.diamondEdges",edgesButton=$("diamondEdgesToggle");
 let showEdges=true;
 let scheme=false,bitsOnly=false,schemeStatsKey="";
+const passPair=XorPlayerScheme.mount(()=>{if(!busy)play()});
+let passWanted=params.get("diagram")!=="phases",changesOn=params.get("changes")==="1";
+let changes=null;
+function syncPass(){
+  const show=scheme&&passWanted&&!film;
+  pictures.classList.toggle("passView",show);
+  $("schemePair").hidden=!show;
+  $("passView").setAttribute("aria-pressed",String(passWanted));
+  $("phaseView").setAttribute("aria-pressed",String(!passWanted));
+  if(!show)passPair.clear();
+  return show;
+}
 try{
   scheme=localStorage.getItem(schemeKey)==="1";
   bitsOnly=!scheme&&localStorage.getItem(bitsKey)==="1";
@@ -109,6 +121,10 @@ function syncDisplayModes(){
   schemeButton.setAttribute("aria-pressed",String(scheme));
   schemeButton.title=scheme?"Вернуть рисунок с битами":"Показать движение треугольников, контуры ромбов и размеры фаз";
   $("schemeStats").hidden=!scheme;
+  $("schemeTools").hidden=!scheme;
+  $("bitChanges").setAttribute("aria-pressed",String(changesOn));
+  $("changeLegend").hidden=!changesOn;
+  if(!scheme||!changesOn)changes=null;
 }
 syncDisplayModes();
 let film=null,filmDensity=0,paintRevision=0;
@@ -189,6 +205,10 @@ function choosePhaseDepth(depth){
     film.spirals.depth=depth;
     paint();
     return;
+  }
+  if(scheme&&passWanted&&!film){
+    passWanted=false;
+    if(depth===preferredDepth)paint();
   }
   if(depth===preferredDepth)return;
   preferredDepth=depth;
@@ -487,6 +507,8 @@ function schemeDetails(path){
 }
 function updateSchemeStats(){
   if(!scheme||!rawField)return;
+  if(changesOn)$("changeFrames").textContent=!current?"До первого прохода":
+    changes?.at===current?(current-1)+" → "+current:"Расчёт изменений…";
   const {upper,lower,direction}=triangleMotion(current,rawField.width+1);
   $("schemeMotion").textContent=current
     ?"Верх "+upper+(direction<0?" ←":" →")+" · Низ "+lower+(direction<0?" →":" ←")
@@ -546,7 +568,7 @@ function schemeDrawing(item,w,h,box,diamond,detail=false){
     const maxH=diamond?Math.min(h,(b-t)*.44):h;
     const x=clamp(cx,maxW/2,w-maxW/2),y=clamp(cy,maxH/2,h-maxH/2);
     const content=[title,"↑ "+m(upper)+"   ↓ "+m(lower),"Δ "+m(offset)+" · XOR "+m(overlap),...lines,output.textContent];
-    // Reserve the middle of the overlap for the moving source triangles.
+    // Keep labels clear of the shared XOR region.
     const gap=fs*1.35,space=(firstEnd-second)/4+fs;
     const room=diamond?Math.min((b-t)*.31,y,h-y):Math.min(y,h-y);
     if(maxW>=fs*14&&room>=space+3.5*gap){
@@ -611,7 +633,12 @@ function enlargeScheme(key){
   writeScheme(svg,item,364,460,box,false,true);
   const ctx=schemeDetail.querySelector("canvas").getContext("2d");
   ctx.clearRect(0,0,728,920);
-  drawTriangleMotion(ctx,current,364,418,box.firstEnd-box.second,2);
+  XorPlayerScheme.regions(ctx,364,120+2*radius,2*radius,596-4*radius);
+  if(changesOn&&changes?.at===current){
+    const grid=phaseGrid(rawField,[...chain,...item.path]);
+    const scale=596*grid.step/rawField.height;
+    XorPlayerScheme.marked(ctx,changes.result,364-grid.width*scale/2,418-grid.height*scale/2,scale,grid);
+  }
   if(!schemeDetail.open)schemeDetail.showModal();
 }
 function annotateScheme(ctx,path,x,y,r,shift,line){
@@ -1313,62 +1340,22 @@ function drawCellDetails(rgba,w,h,left,top,zoom,raw=rawField,xorAt=null,path=[])
     }
   }
 }
-// The assembled diamonds are stationary. Show the original two moving passes
-// at a common scale inside their intersection, including in film thumbnails.
-function drawTriangleMotion(ctx,at,cx,cy,reach,line){
-  if(!at||reach<5||cx+reach<0||cy+reach/2<0||
-      cx-reach>ctx.canvas.width||cy-reach/2>ctx.canvas.height)return;
-  const n=rawField.width+1,{x,direction}=triangleMotion(at,n);
-  const extent=reach*.92,unit=extent/(n-1),size=unit*(n/2-1);
-  const pen=Math.min(size/8,Math.max(line,Math.min(2*line,size/29)));
-  ctx.save();
-  ctx.translate(cx,cy);
-  ctx.lineJoin="round";ctx.lineCap="round";
-  if(size>=14*line){
-    ctx.strokeStyle="#34465499";ctx.lineWidth=pen;
-    ctx.setLineDash([3*pen,4*pen]);
-    ctx.beginPath();
-    ctx.moveTo(-extent,0);ctx.lineTo(extent,0);
-    ctx.moveTo(0,-size);ctx.lineTo(0,size);
-    ctx.stroke();ctx.setLineDash([]);
-  }
-  for(const sign of [1,-1]){
-    ctx.save();
-    ctx.translate(sign*x*unit,0);ctx.scale(1,sign);
-    const height=sign>0?size:size-unit;
-    const base=sign>0?0:-unit;
-    for(const side of [-1,1]){
-      ctx.beginPath();ctx.moveTo(0,-size);ctx.lineTo(side*height,base);ctx.lineTo(0,base);ctx.closePath();
-      ctx.fillStyle=side<0?"#087b82d9":"#b65a19df";ctx.fill();
-    }
-    ctx.beginPath();ctx.moveTo(0,-size);ctx.lineTo(-height,base);ctx.lineTo(height,base);ctx.closePath();
-    ctx.strokeStyle="#0c1d2a";ctx.lineWidth=2*pen;ctx.stroke();
-    ctx.strokeStyle="#fff5dd";ctx.lineWidth=pen*.8;ctx.stroke();
-    if(size>=8*line){
-      const a=height*.29,y=-size+height*.68;
-      ctx.save();ctx.scale(sign*direction,1);
-      ctx.beginPath();ctx.moveTo(-a,y);ctx.lineTo(a,y);
-      ctx.moveTo(.44*a,y-.5*a);ctx.lineTo(a,y);ctx.lineTo(.44*a,y+.5*a);
-      ctx.strokeStyle="#142331";ctx.lineWidth=pen*3;ctx.stroke();
-      ctx.strokeStyle="#fff";ctx.lineWidth=pen*1.5;ctx.stroke();
-      ctx.restore();
-      ctx.beginPath();ctx.arc(0,-size,pen*2,0,2*Math.PI);
-      ctx.fillStyle="white";ctx.fill();ctx.strokeStyle="#0b2430";ctx.lineWidth=pen;ctx.stroke();
-    }
-    ctx.restore();
-  }
-  ctx.restore();
-}
 // Project the two source diamonds through the same phase and zoom as the cells.
 function drawZero(ctx,left,top,step,path,at=current,base=chain,stroke=0){
   if(bitsOnly||(!scheme&&at!==0))return;
-  const {dx,dy,step:stride}=phaseGrid(rawField,[...base,...path]);
+  const grid=phaseGrid(rawField,[...base,...path]);
+  const {dx,dy,step:stride}=grid;
   const scale=1/(step*stride),mid=(rawField.width-1)/2;
   const x=left+.5/step+(mid-dx)*scale,r=rawField.width*scale/2;
   const upperY=top+.5/step+(mid-dy)*scale,shift=(rawField.height-rawField.width)*scale;
   const line=stroke||((ctx.canvas===screen||ctx.canvas===reel.scratch)?Math.max(1,devicePixelRatio):1);
   ctx.save();
   ctx.lineJoin="round";
+  if(scheme){
+    XorPlayerScheme.regions(ctx,x,upperY,r,shift);
+    if(changesOn&&changes?.at===at&&(ctx.canvas===screen||sidePaths.has(ctx.canvas.parentElement)))
+      XorPlayerScheme.marked(ctx,changes.result,left,top,1/step,grid);
+  }
   for(const lower of [false,true]){
     const y=upperY+(lower?shift:0);
     ctx.beginPath();
@@ -1378,10 +1365,7 @@ function drawZero(ctx,left,top,step,path,at=current,base=chain,stroke=0){
     ctx.lineWidth=line;ctx.strokeStyle=lower?"#ffce90":"#8ff9f9";ctx.stroke();
   }
   ctx.restore();
-  if(scheme){
-    drawTriangleMotion(ctx,at,x,upperY+shift/2,r-shift/2,line);
-    annotateScheme(ctx,path,x,upperY,r,shift,line);
-  }
+  if(scheme)annotateScheme(ctx,path,x,upperY,r,shift,line);
 }
 // One sample occupies one pixel. Explicit magnification repeats it an integer
 // number of times. The returned bounds locate the visible part of the grid.
@@ -1717,6 +1701,18 @@ function drawBoard(){
 }
 function showView(refreshSides=false){
   if(!field||vertical?.active)return;
+  if(syncPass()){
+    board=null;
+    area={x:0,y:0,nx:1,ny:1};
+    setMapWindow(0,0,1,1);
+    pictures.classList.remove("board","averaged","cropped");
+    $("less").disabled=$("more").disabled=false;
+    $("less").removeAttribute("data-level");$("more").removeAttribute("data-level");
+    passPair.render({raw:rawField,at:current,motion:triangleMotion(current,rawField.width+1),
+      changes:changesOn&&changes?.at===current?changes:null});
+    if(!busy&&!autoSave&&current===+frame.value)showFilm(1,1);
+    return;
+  }
   const W=field.width,H=field.height;
   const paper=mode==="paper",zoom=film?Number(mode)||0:Math.max(1,Number(mode)||1);
   const whole=diamondWindows&&!film&&!paper;
@@ -1905,6 +1901,10 @@ function bindNavigation(){
   },true);
   for(const button of shapeButtons)button.onclick=()=>{
     const next=button.dataset.shape==="diamond";
+    if(scheme&&passWanted&&!film){
+      passWanted=false;
+      if(next===diamondWindows)paint();
+    }
     if(next===diamondWindows)return;
     diamondWindows=next;
     syncWindowShape();
@@ -1916,9 +1916,14 @@ function bindNavigation(){
     if(field)showView(true);
   };
   views.forEach(b=>b.onclick=()=>view(b.dataset.view));
-  $("less").onclick=()=>{if(film)changeFilmScale(-1);else view(Math.max(1,(+mode||1)/2))};
+  $("less").onclick=()=>{
+    if(!$("schemePair").hidden)passPair.scaleBy(.5);
+    else if(film)changeFilmScale(-1);
+    else view(Math.max(1,(+mode||1)/2));
+  };
   $("more").onclick=()=>{
     if(!field)return;
+    if(!$("schemePair").hidden){passPair.scaleBy(2);return}
     if(film){changeFilmScale(1);return}
     view(Math.min(8,(+mode||1)*2));
   };
@@ -1936,7 +1941,7 @@ function bindNavigation(){
   window.addEventListener("blur",endDrag);
   for(const el of [map,pics[0]]){
     el.onpointerdown=e=>{
-      if(!field||busy||e.button!==0||!e.isPrimary||drag)return;
+      if(!field||busy||e.button!==0||!e.isPrimary||drag||!$("schemePair").hidden)return;
       const mini=el===map, r=el.getBoundingClientRect();
       if(!mini&&(board||film||!Number(mode)))return;
       if(mini&&sideFocus){sideFocus=null;showView(true)}
@@ -2050,7 +2055,10 @@ function openLayout(){
       if(current!==+frame.value)launch(current);
     },
     transport:action=>action==="play"?play():stepFrame(action==="back"?-1:1),
-    onClose:()=>{if(field)paint()}
+    onClose:()=>{
+      if(field)paint();
+      if(scheme&&changesOn&&current&&changes?.at!==current)launch(current);
+    }
   });
   const depth=Math.min(availableDepth(),Math.max(1,visibleDepth)),d=devicePixelRatio;
   const position=diamondPositioner(Math.round(pictures.clientWidth*d),Math.round(pictures.clientHeight*d),depth,1,0);
@@ -2102,8 +2110,16 @@ function stop(){
   checkpointUI?.queueAuto();
 }
 let nextPreviewAt=0;
-function displayReached(preview=false){
+function displayReached(preview=false,before=null){
   rawField=engine.render();
+  if(changes?.at!==reached||changes?.result?.width!==rawField.width)changes=null;
+  if(before&&scheme&&changesOn&&before.at===reached-1){
+    const now=engine.captureState(reached);
+    changes={at:reached,
+      source:XorPlayerScheme.difference(before.source,now?.bits,2*rawField.width+1),
+      result:before.result?XorPlayerScheme.difference(before.result,rawField.bits,rawField.width):
+        {up:0,down:0,width:rawField.width,height:0}};
+  }
   field=phaseField(rawField);
   current=reached;
   paint(preview);
@@ -2141,8 +2157,18 @@ function launch(at){
   timer=setTimeout(async()=>{
     const started=performance.now();
     try{
+      // Compare consecutive engine states regardless of playback stride,
+      // direction or the order in which the user selects frames.
+      let before=null;
+      if(scheme&&changesOn&&at>0&&!layoutEditor?.active){
+        if(!await seek(at-1,id)||!valid(id))return;
+        const reuse=rawField&&current===at-1;
+        if(rawField&&!reuse)detachDisplayedFrame();
+        before={at:at-1,source:engine.captureState(at-1)?.bits,
+          result:(reuse?rawField:engine.render()).bits?.slice()};
+      }
       if(!await seek(at,id)||!valid(id))return;
-      displayReached();
+      displayReached(false,before);
       syncReady(true);
       checkpointUI?.queueAuto();
       status("");
@@ -3164,6 +3190,18 @@ function bind(){
     try{localStorage.setItem(edgesKey,showEdges?"1":"0")}catch{}
     syncDiamondEdges();
   };
+  for(const b of [$("passView"),$("phaseView")])b.onclick=()=>{
+    if(busy||!field)return;
+    passWanted=b===$("passView");
+    paint();
+  };
+  $("bitChanges").onclick=()=>{
+    if(busy||!field)return;
+    changesOn=!changesOn;
+    syncDisplayModes();
+    paint();
+    if(changesOn)launch(current);
+  };
   for(const button of [schemeButton,bitsButton])button.onclick=()=>{
     if(busy)return;
     scheme=button===schemeButton&&!scheme;
@@ -3175,6 +3213,7 @@ function bind(){
     syncDisplayModes();
     clearFilm();
     if(field)paint();
+    if(field&&scheme&&changesOn)launch(current);
   };
   $("invert").onclick=()=>{
     if(busy)return;
@@ -3521,7 +3560,7 @@ async function restorePlayerCheckpoint(saved){
       toggleFilm();
       if(!film.spirals)setMode(savedMode);
       showView(true);
-    }
+    }else if(scheme&&changesOn&&current&&changes?.at!==current)launch(current);
     checkpointUI?.queueAuto();
   }finally{lock(false)}
 }

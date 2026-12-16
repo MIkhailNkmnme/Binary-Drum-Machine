@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Плеер v132 · Зеркалиус</title>
+<title>Плеер v133 · Зеркалиус</title>
 <link rel="preload" href="_fonts/ZerkTeletype.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="_js/zerkalius-watermark.css?v=010">
 <link rel="stylesheet" href="_js/player-library.css?v=4">
-<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=132">
+<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=133">
 <script defer src="_js/zerkalius-watermark.js?v=013"></script>
 <script defer src="_js/player-library-session.js?v=6"></script>
 <script defer src="_js/player-work.js?v=2"></script>
@@ -19,13 +19,14 @@
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-layout-motion.js?v=132"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-layout.js?v=132"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-vertical.js?v=128"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=132"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-scheme.js?v=133"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=133"></script>
 </head>
 <body>
 <main>
 <section id="studio" aria-label="Плеер обоев">
 <div class="dock left">
-<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v132</span></div><small>СтороныЧерёд · 1/2</small></header>
+<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v133</span></div><small>СтороныЧерёд · 1/2</small></header>
 <aside id="paletteBar" aria-label="Палитры текущего кадра">
 <div id="basicPalettes" role="group" aria-label="Чёрно-белая, серая и RGB с чёрным и белым"></div>
 <button id="paletteToggle" aria-expanded="false" aria-controls="preset">Все палитры ↓</button>
@@ -42,6 +43,12 @@
 <button type="button" id="schemeToggle" aria-pressed="false" aria-controls="pictures filmTrack schemeStats" title="Показать движение треугольников, контуры ромбов и размеры фаз" aria-label="Схема движения треугольников и размеры фаз">◇ Схема</button>
 <button type="button" id="bitsOnly" aria-pressed="false" aria-controls="pictures filmTrack" title="Убрать фон и оставить только ячейки битов" aria-label="Без фона, только ячейки битов">Без фона</button>
 <button type="button" id="diamondEdgesToggle" hidden aria-pressed="true" aria-controls="pictures" title="Скрыть границы ромбов" aria-label="Границы ромбов">◇ 1 px</button>
+</div>
+<div id="schemeTools" hidden>
+  <button type="button" id="passView" aria-pressed="true" aria-controls="schemePair" title="Исходное поле и сборка XOR в общем масштабе">Проход</button>
+  <button type="button" id="phaseView" aria-pressed="false" aria-controls="pictures" title="Сборка и выборки её клеток">Фазы</button>
+  <button type="button" id="bitChanges" aria-pressed="false" title="Выделить изменения битов относительно предыдущего номера кадра">Изменения битов</button>
+  <div id="changeLegend" hidden><span class="rise">0 → 1</span> · <span class="fall">1 → 0</span><br><span id="changeFrames"></span></div>
 </div>
 <details id="schemeStats" hidden open>
 <summary>Размеры и биты</summary>
@@ -109,6 +116,24 @@
 <div class="family"><button data-pic="3" aria-label="Выбрать фазу 3"><canvas></canvas><span></span></button></div>
 <div class="family"><button data-pic="4" aria-label="Выбрать фазу 4"><canvas></canvas><span></span></button></div>
 <svg id="diamondEdges" aria-hidden="true" preserveAspectRatio="none" stroke-width="1"><path/></svg>
+<section id="schemePair" hidden aria-label="Исходный проход и сборка в одном масштабе">
+  <div id="schemeScale">
+    <button id="passFit" type="button" title="Поместить обе схемы целиком">Вписать</button>
+    <button id="passMinus" type="button" aria-label="Уменьшить обе схемы">−</button>
+    <button id="passNative" type="button" title="Одна клетка на пиксель">1:1</button>
+    <button id="passPlus" type="button" aria-label="Увеличить обе схемы">+</button>
+    <output id="passRatio"></output>
+  </div>
+  <div id="passDiagrams">
+    <figure><figcaption id="sourceSize"></figcaption>
+      <canvas id="sourcePass" aria-label="Исходное поле с движущимися треугольниками"></canvas>
+      <div id="sourceNote"></div></figure>
+    <figure><figcaption id="resultSize"></figcaption>
+      <canvas id="resultPass" aria-label="Два неподвижных ромба и область сложения по XOR"></canvas>
+      <div id="resultNote"></div></figure>
+  </div>
+  <div id="passKey"><span>Левые половины</span><span>Правые половины</span><span>Область XOR</span></div>
+</section>
 <div id="progress"><div id="notice" role="status">Подключение поля…</div>
 </div>
 </div>
@@ -207,7 +232,8 @@
 <p>В «Конструкторе вида» выберите поле или фазу касанием, на миникарте или кнопкой с названием фазы. Перетаскивайте её по клеткам. Кнопка ⊙ включает привязку. Бирюзовый пунктир показывает общую ось, золотой цвет — границу, розовое кольцо — совмещённые вершины. Удерживайте Alt для свободного перемещения. Стрелки всегда сдвигают на одну клетку.</p>
 <p>Кнопка «Ход» открывает настройки выбранной фазы. Для движения по оси выберите стрелку и длину. Режим «Снаружи» ведёт фазу вдоль внешних граней другой фигуры, «Центром» ведёт её центр по контуру. Кнопка с именем задаёт опорную фазу. На границе «Цикл» обходит весь контур, «Отскок» разворачивается на концах ближайшей грани. Пунктир показывает траекторию центра, золотая точка — старт. Скорость для каждой фазы задаётся в клетках за секунду.</p>
 <p>Нажмите «Задать» и настройте следующие фазы. Кнопка ▷ рядом с «Ход» запускает или останавливает все маршруты при неподвижном кадре. Чтобы убрать один маршрут, выберите его фазу, откройте «Ход» и нажмите «Снять». Кнопка ⌂ возвращает исходную сборку без маршрутов, ↶ отменяет последнее изменение.</p>
-<p>«◇ Схема» под выбором формы показывает контуры двух ромбов. Внутри их перекрытия показан ход двух треугольников на исходном поле. Белые точки отмечают вершины, стрелки — направление следующего шага по возрастанию номера кадра. Цветные половины показывают, из каких частей получаются ромбы. В «Размеры и биты» видны номера столбцов вершин. На нулевом кадре проход ещё не начался. Цвета стрелок ↑ и ↓ соответствуют этим ромбам. Δ показывает сдвиг, XOR — высоту перекрытия. Размеры указаны в клетках каждой фазы. Ч и Н обозначают чётные и нечётные значения. Строки и столбцы в самой фазе считаются с единицы. Пустые клетки в число нулей и единиц не входят. Разверните строку фазы для подробностей. Пока схема включена, PNG и GIF тоже показывают контуры и подсчёты. Повторное нажатие возвращает обычный рисунок и сохранение.</p>
+<p>В «◇ Схеме» режим «Проход» показывает в одном масштабе исходное поле и собранные ромбы. Стрелки указывают следующий ход по возрастанию номера кадра. Из бирюзовых левых половин получается верхний ромб с переворотом по вертикали, из оранжевых правых — нижний. Сиреневым выделена общая область XOR. «1:1» задаёт один пиксель на клетку. Для перемещения увеличенного рисунка потяните его. «Фазы» возвращает сборку с выборками. Кнопка «Изменения битов» сравнивает текущий кадр с предыдущим номером независимо от шага показа. Зелёный означает смену 0 → 1, розовый — 1 → 0. При уменьшении виден преобладающий переход, а белый означает поровну переходов в обе стороны. Незаполненные клетки в сравнении пропускаются. Подсветка действует на текущем кадре на экране.</p>
+<p>Цвета стрелок ↑ и ↓ соответствуют этим ромбам. Δ показывает сдвиг, XOR — высоту перекрытия. Размеры указаны в клетках каждой фазы. Ч и Н обозначают чётные и нечётные значения. Строки и столбцы в самой фазе считаются с единицы. Пустые клетки в число нулей и единиц не входят. Разверните строку фазы для подробностей. Пока схема включена, PNG и GIF тоже показывают контуры и подсчёты. Повторное нажатие возвращает обычный рисунок и сохранение.</p>
 <p>«Без фона» оставляет только занятые клетки, включая нули и единицы. Пустые места в PNG и GIF прозрачны. На нулевом кадре клеток ещё нет. Повторное нажатие возвращает обычный вид. Выбор сохраняется на устройстве.</p>
 <section><svg id="xorTriangle" viewBox="0 0 300 182" role="img" aria-label="Пять строк XOR от вершины до основания">
 <path d="M150 12 23 157H277Z M150 12V20 M150 40V74 M150 94V128 M150 148V157" stroke-dasharray="3 5"/>

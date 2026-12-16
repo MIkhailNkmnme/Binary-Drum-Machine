@@ -1072,3 +1072,51 @@ html:has(#verticalFilm[open]){overflow:hidden}
 #routePanel input{width:84px;height:32px;min-width:0;border:1px solid #54616a;background:#0d1319;color:white;text-align:center;font-size:14px}
 #routeInfo{color:#b0c9d1;font-size:12px}
 #routePanel #routeStart{color:#95e7df}
+
+/* Compare the source and assembly in a common cell scale. */
+#schemeTools{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:3px}
+#studio :is(#schemeTools,#schemeScale) button{
+  border:0;border-radius:4px;min-width:0;height:28px;padding:0 6px;cursor:pointer;
+  clip-path:none;background:#303030;color:#eee;font-size:12px;filter:none
+}
+#studio :is(#schemeTools,#schemeScale) button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #87ddd9;color:#87ddd9}
+#studio :is(#schemeTools,#schemeScale) button:enabled:is(:hover,:focus-visible){background:#484848}
+#studio :is(#schemeTools,#schemeScale) button:disabled{opacity:.5;cursor:default}
+#bitChanges,#changeLegend{grid-column:1/-1}
+#changeLegend{text-align:center;font-size:11px;color:#ccd9df}
+#studio .rise{color:#55ff94}
+#studio .fall{color:#ff6294}
+#pictures.passView{
+  display:block;width:var(--space);height:var(--available);overflow:hidden;isolation:isolate;
+  background:#0b131b;cursor:auto
+}
+#pictures.passView #stage{visibility:hidden;position:absolute;inset:0;margin:auto;width:min(100%,max(265px,32%));height:100%}
+#pictures.passView .family,#pictures.passView::after,#pictures.passView::before{display:none}
+#pictures.passView #progress{z-index:8}
+#schemePair{
+  position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  gap:8px;padding:6px;z-index:3;color:#dbe8ef;font-size:clamp(10px,1.1vw,14px)
+}
+#schemeScale,#passKey{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#schemeScale{justify-content:flex-start}
+#schemeScale button{min-width:32px!important}
+#passRatio{font-size:11px;color:#c2d4df}
+#passDiagrams{display:grid;min-height:0;min-width:0;gap:9px}
+#passDiagrams figure{
+  margin:0;min-height:0;min-width:0;text-align:center;display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto;gap:5px;line-height:1.35
+}
+#passDiagrams canvas{display:block;width:100%;height:100%;min-width:0;min-height:0;touch-action:pan-y pinch-zoom}
+#passDiagrams canvas.panPass{touch-action:none;cursor:grab}
+#passDiagrams canvas.panPass:active{cursor:grabbing}
+#passDiagrams figcaption{color:#f3f7fb}
+#passDiagrams figure>div{font-size:clamp(10px,1vw,12px);color:#bbd1dc}
+#passKey{justify-content:center;column-gap:14px;font-size:clamp(10px,1vw,12px)}
+#passKey span{color:#84e3e2}
+#passKey span:nth-child(2){color:#ffbc7b}
+#passKey span:last-child{color:#d2acff}
+#passKey span::before{content:"";display:inline-block;width:8px;height:8px;background:currentColor;margin-right:4px}
+#studio.filmActive #schemeTools{background:#0b131bf0}
+#studio.filmActive #schemeTools :is(#passView,#phaseView){display:none}
+#schemeDetail svg{position:relative;z-index:1}
+#schemeDetail button{z-index:2}
