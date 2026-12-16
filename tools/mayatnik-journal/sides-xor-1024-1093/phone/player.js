@@ -2,29 +2,48 @@
 (() => {
 const $=id=>document.getElementById(id);
 const guide=$("guide"),guideToggle=$("guideToggle"),openCode=$("openCode");
-const guideLinks=["#guide","#motion","#turns","#cycle","#inks","#signatures"];
-function showGuide(open){
-  if(!open)motion.pause();
+const general=$("general"),modelGuide=$("modelGuide");
+const guideLinks=new Set(["#guide","#motion","#turns","#cycle","#general","#signatures","#filesGuide",
+  "#controlsGuide","#fieldGuide","#phasesGuide","#layoutGuide","#paletteGuide","#inks"]);
+function guideSize(){
+  if(!rawField||modelGuide.hidden||guide.hidden)return;
+  const size=$("modelSize"),{width,height}=rawField;
+  const text="N = "+rows.value+" · Поле "+width+" × "+height+(sidesMode()?" · Δ "+(height-width):"");
+  if(size.textContent!==text)size.textContent=text;
+  if(size.hidden)size.hidden=false;
+}
+function showGuide(open,common=false){
+  if(!open||common)motion.pause();
   guide.hidden=!open;
   guideToggle.setAttribute("aria-expanded",String(open));
-  guideToggle.textContent=open?"Скрыть схемы ↑":"Схемы построения ↓";
+  guideToggle.textContent=open?"Скрыть описание ↑":"Описание и схемы ↓";
+  if(!open)return;
+  general.hidden=!common;
+  modelGuide.hidden=common;
+  $(common?"aboutPlayer":"aboutModel").setAttribute("aria-current","page");
+  $(common?"aboutModel":"aboutPlayer").removeAttribute("aria-current");
+  guideSize();
 }
 function openGuideLink(){
-  const hash=location.hash;
-  if(!guideLinks.includes(hash))return;
-  showGuide(true);
-  $(hash.slice(1)).scrollIntoView();
+  if(!guideLinks.has(location.hash))return;
+  const target=$(location.hash.slice(1));
+  showGuide(true,general.contains(target));
+  // Old links to the two moving triangles belong only to СтороныЧерёд.
+  const top=target===general||target.closest("[data-guide-model][hidden]");
+  (top?guide:target).scrollIntoView();
 }
 guideToggle.onclick=()=>{
   const open=guide.hidden;
+  if(guideLinks.has(location.hash))history.replaceState(history.state,"",location.pathname+location.search);
   showGuide(open);
   if(open)guide.scrollIntoView();
-  else if(guideLinks.includes(location.hash))
-    history.replaceState(history.state,"",location.pathname+location.search);
 };
 window.addEventListener("hashchange",openGuideLink);
-$("orbit").addEventListener("click",e=>{
-  if(location.hash==="#cycle"&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){
+document.addEventListener("click",e=>{
+  const link=e.target.closest("a[href^='#']");
+  if(!link||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  if(link.hash==="#studio"&&guide.contains(link))showGuide(false);
+  if(link.hash===location.hash&&guideLinks.has(link.hash)){
     e.preventDefault();openGuideLink();
   }
 });
@@ -74,6 +93,10 @@ const modeNames=new Map(modeButtons.map(b=>[b.dataset.model,b.textContent]));
 let model=modeNames.has(params.get("model"))?params.get("model"):"sides";
 const sidesMode=()=>model==="sides";
 function showModel(){
+  for(const part of modelGuide.querySelectorAll("[data-guide-model]"))part.hidden=part.dataset.guideModel!==model;
+  $("modelTitle").textContent=modeNames.get(model);
+  $("modelSize").hidden=true;
+  $("orbit").href=sidesMode()?"#cycle":"#guide";
   modePicker.querySelector("span").textContent=modeNames.get(model);
   modePicker.querySelector("summary").setAttribute("aria-label","Сборка · "+modeNames.get(model));
   for(const b of modeButtons)b.setAttribute("aria-pressed",String(b.dataset.model===model));
@@ -467,6 +490,8 @@ function setLimits(){
     if(+el.value>last)el.value=last;
   }
   $("delta").max=period;
+  $("modelRange").hidden=sidesMode();
+  $("modelRange").textContent="Для N = "+rows.value+" доступны кадры от 0 до "+fmt(last)+". Период этой сборки не определён.";
   $("orbit").textContent=sidesMode()?"Цикл "+fmt(start)+" – "+fmt(last)+"\nПериод "+fmt(period):"Кадры 0 – "+fmt(last);
   setStep(step);
 }
@@ -2304,6 +2329,7 @@ function openLayout(){
   layoutEditor.open(tiles,[rows.value,chain.join(""),depth].join(":"),Number(mode)||1);
 }
 function paint(preview=false){
+  if(!guide.hidden)guideSize();
   if(vertical?.active)return;
   $("verticalOpen").disabled=$("layoutOpen").disabled=busy||!field;
   if(layoutEditor?.active){layoutEditor.refresh();return}

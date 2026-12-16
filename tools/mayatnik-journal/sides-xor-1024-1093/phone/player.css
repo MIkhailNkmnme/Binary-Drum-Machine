@@ -1222,3 +1222,21 @@ html:has(#verticalFilm[open]){overflow:hidden}
 #studio #playerMode :is(summary,button):is(:hover,:focus-visible){background:#393939;filter:none}
 #studio #playerMode button:disabled{opacity:.55;cursor:default}
 @media(max-width:600px){#playerMode summary,#studio #playerMode button{min-height:36px}}
+
+#guide .guideNav,#guide .guideLinks{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px}
+#guide .guideNav{border-bottom:1px solid var(--line);gap:4px 8px;padding-bottom:10px}
+#guide .guideNav a{padding:7px 10px;border-radius:4px;text-decoration:none}
+#guide .guideNav a[aria-current]{background:#383838;color:#fff7eb}
+#guide .guideNav a:is(:hover,:focus-visible){background:#303030;color:white;filter:none}
+#guide .guideLinks a{padding:4px 0}
+#guide h2{margin:24px 0 12px;overflow-wrap:anywhere}
+#modelSize{color:var(--gold);margin:0 0 18px}
+#modelRange{color:var(--muted)}
+#guide [id]{scroll-margin-top:12px}
+#guide #openCode svg{display:inline-block;vertical-align:middle}
+@media(max-width:600px){
+  #guide .guideNav{gap:3px;font-size:clamp(12px,3.35vw,15px)}
+  #guide .guideNav a{padding:9px 5px}
+  #guide .guideLinks{gap:0 14px;font-size:14px}
+  #guide h2{font-size:clamp(21px,6.2vw,30px)}
+}
