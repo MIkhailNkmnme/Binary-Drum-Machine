@@ -31,7 +31,7 @@ const root=path.resolve(__dirname,"../../../..");
         for(const bit of raw.bits){hash=(Math.imul(hash,31)+bit)|0;if(bit>=0)occupied++}
         return [raw.width,raw.height,occupied,hash];
       });
-      const modes={pendulum:[127,63],center:[64,64],four:[65,65],sides:[63,88]};
+      const modes={pendulum:[127,63],center:[64,64],four:[65,65],sidesAll:[126,94],sides:[63,88]};
       const grid=()=>page.evaluate(()=>{
         const {board}=probe(),colors=[0xffe0d540,0xff58adff,0xfff28ab4,0xff80da68];
         let rims=0,ink=0;
@@ -68,6 +68,24 @@ const root=path.resolve(__dirname,"../../../..");
           const expected=reference.render();
           if(expected.bits.length!==rawField.bits.length||
             expected.bits.some((v,i)=>v!==rawField.bits[i]))throw Error("Wrong frame "+id+" "+at);
+          if(id==="sidesAll"){
+            // Independently reconstruct the saved layout at N=64, including blank cells.
+            const {bits,width,height,motion}=reference.captureState(at);
+            if(width!==95||height!==63)throw Error("Wrong sidesAll source dimensions");
+            const first=motion.branches[(at-1)%2].column,second=motion.branches[at%2].column;
+            const tiles=[[0,0,first,-1],[63,31,first,1],[62,1,second,-1],[0,31,second,1]];
+            for(let y=0;y<94;y++)for(let x=0;x<126;x++){
+              let count=0,xor=0;
+              for(const [left,top,axis,side] of tiles){
+                const row=y-top,dist=Math.abs(x-left-31);
+                if(dist>Math.min(row,62-row))continue;
+                const bit=bits[(side>0?62-row:row)*width+axis+side*dist];
+                if(bit>=0){count++;xor^=bit}
+              }
+              const bit=count?xor^Number(count>1):-1;
+              if(rawField.bits[y*126+x]!==bit)throw Error("Wrong sidesAll cell "+[at,x,y]);
+            }
+          }
           if(id==="center"){
             if(reference.captureState(at).width!==95)throw Error("Wrong center source width");
             if(document.querySelector("#motionRange").max!=="129"||
@@ -77,7 +95,7 @@ const root=path.resolve(__dirname,"../../../..");
           const tiles=[board.main,...board.tiles];
           for(const a of tiles){
             const square=getComputedStyle(a.button).clipPath.startsWith("inset");
-            if(square!==(id==="center"))throw Error("Unexpected frame shape "+id);
+            if(square!==(id==="center"||id==="sidesAll"))throw Error("Unexpected frame shape "+id);
             for(const b of tiles){
               if(a===b)continue;
               const dx=Math.abs(a.x-b.x),dy=Math.abs(a.y-b.y);
@@ -102,7 +120,7 @@ const root=path.resolve(__dirname,"../../../..");
           await verify(id,97);
           if(!mobile){
             for(const key of ["ArrowRight","ArrowUp","ArrowRight","ArrowLeft"])await page.keyboard.press(key);
-            await verify(id,101);
+            await verify(id,id==="sidesAll"?99:101);
             for(const key of ["ArrowDown","ArrowLeft"])await page.keyboard.press(key);
             await verify(id,97);
           }
@@ -112,6 +130,7 @@ const root=path.resolve(__dirname,"../../../..");
           assert(before[2]>0);
           unique.add(before[3]);
           const step=await page.evaluate(()=>probe().step);
+          assert.equal(step,id==="sidesAll"?1:2);
           await click("#next");await verify(id,97+step);
           assert.notDeepEqual(await bits(),before);
           await click("#back");await ready(id,97);

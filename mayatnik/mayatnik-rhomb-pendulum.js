@@ -18024,6 +18024,10 @@
       let playerMode="sides";
       const variants={
         sides:{},
+        sidesAll:{selectedAssembly:"sides",sideAssemblyLayout:"free",sideFrameMode:"all",
+          horizontalMotion:"pendulum",verticalMotion:"off",halves:{x:"together",y:"together"},
+          factor:1.5,widthSubtractOne:true,triangleOnly:false,fractalRhombs:false,
+          cornerRhombBlend:"off",freeSideBlend:"xnor",sideRecolor:true},
         pendulum:{selectedAssembly:"",horizontalMotion:"pendulum"},
         square:{selectedAssembly:"square",horizontalMotion:"pendulum"},
         // A single upper pass, with its four placements taken from the shared Center scene.
@@ -18034,8 +18038,12 @@
         centerLegacy:{selectedAssembly:"center",horizontalMotion:"pendulum",triangleOnly:true},
         four:{selectedAssembly:"four"}
       };
+      const sideLayoutMode=()=>playerMode==="sides"||playerMode==="sidesAll";
+      const allSidePaint={...scene.settings,patternColors:false,colorHoleCounts:false,
+        patternArea:"diagonal",patternThirdMode:false,patternFourthMode:false};
+      const originalPaint=mode=>mode==="sidesAll"?allSidePaint:scene.settings;
       function playerSettings(rows){
-        return {...scene.settings,...colors,...variants[playerMode],rows};
+        return {...originalPaint(playerMode),...colors,...variants[playerMode],rows};
       }
       // Invert one ordinary XOR pass after coverage stops growing. The parent
       // row still contains its new bits while we undo the rows bottom to top.
@@ -18057,7 +18065,7 @@
       return {
         digitRows, darkDigit, lightDigit,
         presets:colorPresets,
-        original:scene.settings,
+        original:scene.settings,originalPaint,
         areas:Array.from(patternArea.options,item=>[item.value,item.textContent]),
         recolor(settings){
           // Rebuild only the local paint layers. Retain the motion and checkpoints.
@@ -18077,18 +18085,25 @@
           restore(playerSettings(rows));
           reset({routes, frame:0}, {legacyEdges:false, wallpaper:true});
           syncPalette(getComputedStyle(root));
-          if(playerMode!=="sides"){
+          if(!sideLayoutMode()){
             const width=playerMode==="center"||playerMode==="centerLegacy"?rows:field.W;
             const height=playerMode==="center"?rows:playerMode==="centerLegacy"?3*depth:field.H;
             raster={width,height,pixels:new Uint32Array(width*height)};
             assemblePlayer=null;
             return;
           }
-          const [[,y,flip],[,other]] = scene.settings.freeSidePositions;
-          points = [[0,0,flip],[0,Math.round((other-y)*rows/1024)]];
+          const all=playerMode==="sidesAll";
+          if(all){
+            // N=256, relative to (-313,12). Preserve the one-cell stagger at every size.
+            const span=rows-1, drop=depth-1;
+            points=[[0,0],[span,drop,2],[span-1,1],[0,drop,2]];
+          }else{
+            const [[,y,flip],[,other]]=scene.settings.freeSidePositions;
+            points=[[0,0,flip],[0,Math.round((other-y)*rows/1024)]];
+          }
           const {width,height,tiles,blend} = freeSidePlacement(sideAssemblySources(),points,true);
-          if (tiles.length !== 2 || width !== rows-1 || blend !== "xor" || !sideRecolor)
-            throw Error("Не удалось восстановить раскладку XOR.");
+          if(tiles.length!==points.length||width!==(all?2:1)*(rows-1)||blend!==(all?"xnor":"xor")||!sideRecolor)
+            throw Error("Не удалось восстановить раскладку сторон.");
           raster = {width,height,pixels:new Uint32Array(width*height)};
           assemblePlayer = null;
         },
@@ -18111,7 +18126,7 @@
           // The old five-piece Center used a wider source. Never resume it on the new grid.
           const variant=saved?.playerMode==="center"&&saved.width===2*rows-1?"centerLegacy":saved?.playerMode??"sides";
           if(!Object.hasOwn(variants,variant))throw Error("Неизвестная сборка кадра");
-          const w=variant==="four"?rows+1:variant==="center"?3*rows/2-1:2*rows-1;
+          const w=variant==="four"?rows+1:variants[variant].factor===1.5?3*rows/2-1:2*rows-1;
           const h=variant==="four"?rows+1:variants[variant].triangleOnly?rows/2:rows-1;
           if(saved?.modelId!==modelId)throw Error("Состояние относится к другой версии схемы расчёта.");
           if (!wallpaperRows.includes(rows) || !Number.isSafeInteger(at) || at<0 || at>3*rows/2+2*rows*rows ||
@@ -18188,7 +18203,7 @@
             return {pixels:raster.pixels,bits:null,width:W,height:H};
           }
           let bits;
-          if(playerMode!=="sides"){
+          if(!sideLayoutMode()){
             raster.pixels.fill(0);
             bits=(raster.resultBits??=new Int8Array(W*H));
             if(playerMode==="center"||playerMode==="centerLegacy"){

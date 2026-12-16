@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Плеер v145 · Зеркалиус</title>
+<title>Плеер v146 · Зеркалиус</title>
 <link rel="preload" href="_fonts/ZerkTeletype.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="_js/zerkalius-watermark.css?v=010">
 <link rel="stylesheet" href="_js/player-library.css?v=4">
-<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=144">
+<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=146">
 <script defer src="_js/zerkalius-watermark.js?v=013"></script>
 <script defer src="_js/player-library-session.js?v=6"></script>
-<script defer src="_js/player-work.js?v=4"></script>
-<script defer src="_js/player-checkpoints.js?v=6"></script>
+<script defer src="_js/player-work.js?v=5"></script>
+<script defer src="_js/player-checkpoints.js?v=7"></script>
 <script defer src="mayatnik/mayatnik-gif.js?v=122"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/colors.js?v=114"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/mark.js?v=10"></script>
@@ -21,17 +21,18 @@
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-vertical.js?v=128"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-assembly.js?v=138"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-scheme.js?v=141"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=145"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=146"></script>
 </head>
 <body>
 <main>
 <section id="studio" aria-label="Плеер обоев">
 <div class="dock left">
-<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v145</span></div>
+<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v146</span></div>
 <details id="playerMode">
   <summary aria-label="Выбор маятника и сборки"><span>СтороныЧерёд · 1/2</span></summary>
   <div role="group" aria-label="Расчёт поля">
     <button type="button" data-model="sides">СтороныЧерёд · 1/2</button>
+    <button type="button" data-model="sidesAll">СтороныВсе</button>
     <button type="button" data-model="pendulum">Обычный маятник</button>
     <button type="button" data-model="center">Центр</button>
     <button type="button" data-model="four">Четыре ромба</button>
@@ -391,6 +392,21 @@
       <circle r="4"/><circle r="4"/><circle r="4"/><circle r="4"/><circle r="4"/>
     </g>
   </svg>
+  <svg id="allCopies" viewBox="-6 -6 522 394" role="img" aria-label="Четыре ромба. Левые стороны сверху, правые снизу с переворотом. В пересечениях XNOR" hidden>
+    <defs>
+      <path id="allDiamond" d="M127 0 254 127 127 254 0 127Z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="3"/>
+    </defs>
+    <g id="allPrimary">
+      <use href="#allDiamond"/><use href="#allDiamond" x="255" y="127"/>
+      <text x="127" y="95">Л</text><text x="382" y="306">П ↓</text>
+    </g>
+    <g id="allSecondary">
+      <use href="#allDiamond" x="254" y="1"/><use href="#allDiamond" y="127"/>
+      <text x="381" y="96">Л</text><text x="127" y="306">П ↓</text>
+    </g>
+    <path d="M64 191 127 127 191 191 127 254Z M319 191 381 128 445 191 382 255Z" fill="#e597ff55" stroke="#d8afff" stroke-width="2"/>
+    <g fill="#fff7eb"><text x="127" y="200">XNOR</text><text x="382" y="200">XNOR</text></g>
+  </svg>
   <p id="passLegend"></p>
   <p id="passHint"></p>
 </div>
@@ -416,6 +432,14 @@
 <p>Возврат позиций и направлений требует целого числа кругов по 2N ходов. Над двоичным полем один круг имеет вид T = I ⊕ D. Каждая клетка сохраняет свой старый бит и прибавляет по XOR биты из более высоких строк. Поэтому действие D переносит изменения хотя бы на строку вниз. Строк N − 1, значит D в степени N даёт ноль. В характеристике 2 последовательные возведения в квадрат дают T в степени N = I ⊕ D в степени N = I.</p>
 <p>Почему не хватит половины этого срока? В строку d после d применений D попадает только вклад нулевой строки. Все вершины на ней уже равны 1. На каждом шаге берём XOR диагональных соседей и суммируем по XOR маски посещённых центров полного круга. На первом сужении переносим вклад на ось нижней половины. Для всех десяти высот изменяется клетка (1, d) при нумерации от нуля. Следовательно, T в степени d не возвращает поле. Число кругов делит N, а все собственные делители N делят d. Минимум равен N кругам, то есть 2N² ходам.</p>
 <p>Плеер доходит до S + 2N² − 1, затем продолжает с начала цикла с учётом выбранного шага. Ползунки можно уточнить вводом номера. На паузе во время расчёта меняются только показатели прогресса и мигает значок пуска. Поле и фазы обновляются при достижении цели или остановке расчёта. При включённом воспроизведении плеер показывает промежуточные кадры до пяти раз в секунду. На больших полях плеер может обновлять картинку реже. Номер рассчитанного кадра может опережать картинку. В скрытой вкладке промежуточный показ отключается. <a href="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.cjs">Расчёт по битовым маскам</a> · <a href="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.js?v=112">Числа и координаты</a></p>
+</div>
+<div data-guide-model="sidesAll" hidden>
+<p>Плеер показывает чётные и нечётные кадры подряд. Шаг при выборе сборки равен 1. Две ветви маятника ходят по очереди. Верхняя и нижняя половины каждого ромба движутся вместе.</p>
+<div data-motion-slot></div>
+<h3>Как соединены четыре ромба</h3>
+<p>Левая сторона каждого прохода образует верхний ромб, правая — нижний с обратным порядком строк. У текущей ветви верхний ромб слева, нижний справа. В следующем кадре ветви меняются местами.</p>
+<p>При N = 256 поле маятника занимает 383 × 255 клеток. Четыре ромба по 255 × 255 образуют сборку 510 × 382. Нижняя пара сдвинута вниз на 127 строк. Верхний правый ромб смещён на клетку влево и вниз.</p>
+<p>В местах наложения работает XNOR. Два одинаковых бита дают 1, разные дают 0. Если в клетке есть только один бит, он сохраняется. Пустые клетки в расчёте не участвуют.</p>
 </div>
 <div data-guide-model="pendulum" hidden>
 <p>В первом кадре по центру поля появляется один ромб. От верхней вершины он расширяется до средней строки, затем сужается к нижней вершине. Два прохода чередуются. Верхняя и нижняя половины каждого прохода смещаются зеркально. У края каждая ветвь меняет направление.</p>

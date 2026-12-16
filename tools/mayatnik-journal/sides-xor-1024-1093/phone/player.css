@@ -1264,3 +1264,11 @@ html:has(#verticalFilm[open]){overflow:hidden}
   box-shadow:inset 0 0 0 var(--rim-inset,2px) var(--ice)
 }
 #windowShape.squareWindows [data-shape="diamond"]::before{transform:none}
+
+#motion #allCopies{font-size:26px;text-anchor:middle}
+#allPrimary,#allSecondary{fill:currentColor}
+#allPrimary{color:#82e2df}
+#allSecondary{color:#ffbd75}
+#allCopies.even #allPrimary{color:#ffbd75}
+#allCopies.even #allSecondary{color:#82e2df}
+#motion.running #allCopies :is(#allPrimary,#allSecondary){color:#acc6cf}
