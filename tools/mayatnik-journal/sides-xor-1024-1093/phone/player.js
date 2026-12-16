@@ -2122,6 +2122,9 @@ function displayReached(preview=false,before=null){
   if(before&&scheme&&changesOn&&before.at===reached-1){
     const now=engine.captureState(reached);
     changes={at:reached,
+      // Read both planes before difference() reuses the previous one.
+      halves:passWanted&&reached>1?XorPlayerScheme.halfChanges(before.source,now?.bits,rawField.width,
+        triangleMotion(reached-1,rawField.width+1),triangleMotion(reached,rawField.width+1)):null,
       source:XorPlayerScheme.difference(before.source,now?.bits,2*rawField.width+1),
       result:before.result?XorPlayerScheme.difference(before.result,rawField.bits,rawField.width):
         {up:0,down:0,width:rawField.width,height:0}};
@@ -3199,6 +3202,7 @@ function bind(){
     if(busy||!field)return;
     passWanted=b===$("passView");
     paint();
+    if(passWanted&&changesOn&&current>1&&!changes?.halves)launch(current);
   };
   $("bitChanges").onclick=()=>{
     if(busy||!field)return;

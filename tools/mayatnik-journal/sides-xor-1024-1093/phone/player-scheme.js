@@ -18,12 +18,32 @@ window.XorPlayerScheme=(()=>{
     }
     return {data:before,width,height:before.length/width,up,down};
   }
+  // Register the two passes on their moving axes before comparing bits.
+  // Store each source half once. The middle column belongs to both sides.
+  function halfChanges(before,after,size,previous,current){
+    const pitch=2*size+1,r=(size-1)/2;
+    if(before?.length!==pitch*size||after?.length!==before.length)return null;
+    const data=new Int8Array(size*size);
+    let up=0,down=0;
+    for(let y=0;y<size;y++){
+      const key=y<=r?"upper":"lower",radius=Math.min(y,size-1-y);
+      const a=y*pitch+previous[key]-1,b=y*pitch+current[key]-1;
+      for(let dx=-radius;dx<=radius;dx++){
+        const old=before[a+dx],next=after[b+dx];
+        if(old<0||next<0||old===next)continue;
+        data[y*size+r+dx]=next-old;
+        if(next)up++;else down++;
+      }
+    }
+    return {data,width:size,height:size,up,down};
+  }
   // Only rasterize visible cells. At reduced scales choose the predominant
   // transition per pixel and use white when both directions occur equally.
   function marked(ctx,mask,left,top,scale,grid){
     if(!mask?.data||!(mask.up||mask.down))return;
     const {data,width:pitch}=mask;
-    const {width,height,dx=0,dy=0,step=1}=grid||mask;
+    const {width,height,dx=0,dy=0,step=1,mirror=0}=grid||mask;
+    const axis=(pitch-1)/2;
     const x0=Math.max(0,Math.floor(-left/scale)),y0=Math.max(0,Math.floor(-top/scale));
     const x1=Math.min(width,Math.ceil((ctx.canvas.width-left)/scale));
     const y1=Math.min(height,Math.ceil((ctx.canvas.height-top)/scale));
@@ -39,9 +59,10 @@ window.XorPlayerScheme=(()=>{
         const start=x0+Math.floor(i*sw/w),stop=x0+Math.floor((i+1)*sw/w);
         let count=0,sum=0;
         for(let y=first;y<end;y++){
-          let k=(dy+step*y)*pitch+dx+step*start;
+          const row=(mirror<0?height-1-y:dy+step*y)*pitch;
+          let k=row+dx+step*start;
           for(let x=start;x<stop;x++,k+=step){
-            const v=data[k];
+            const v=data[mirror?row+axis+mirror*Math.abs(x-axis):k];
             if(v){sum+=v;count++}
           }
         }
@@ -66,6 +87,18 @@ window.XorPlayerScheme=(()=>{
     }
     ctx.restore();
   }
+  function partNumber(ctx,x,y,reach,number,copy=false){
+    const d=devicePixelRatio,r=Math.min(10*d,reach*.15);
+    if(r<5*d)return;
+    const color=number%2?aqua:gold;
+    ctx.save();
+    ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);
+    ctx.fillStyle=copy?"#0b131b":color;ctx.fill();
+    ctx.lineWidth=1.5*d;ctx.strokeStyle=copy?color:"#0b131b";ctx.stroke();
+    ctx.fillStyle=copy?color:"#0b131b";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.font="bold "+1.4*r+"px sans-serif";ctx.fillText(number,x,y+.05*r);
+    ctx.restore();
+  }
   function source(ctx,n,at,motion,x,y,scale,mask){
     const d=devicePixelRatio,h=n-1,w=2*n-1;
     ctx.save();
@@ -77,6 +110,7 @@ window.XorPlayerScheme=(()=>{
       ctx.setLineDash([4*d,5*d]);ctx.beginPath();
       ctx.moveTo(x,mid);ctx.lineTo(x+w*scale,mid);
       ctx.moveTo(x+w*scale/2,y);ctx.lineTo(x+w*scale/2,y+h*scale);ctx.stroke();ctx.setLineDash([]);
+      marked(ctx,mask,x,y,scale);
       for(const sign of [1,-1]){
         const u=x+((sign>0?upper:lower)-.5)*scale;
         const apex=y+(sign>0 ? .5 : h-.5)*scale;
@@ -84,19 +118,49 @@ window.XorPlayerScheme=(()=>{
         const base=mid+(sign<0?scale:0),reach=Math.abs(base-apex);
         for(const side of [-1,1]){
           ctx.beginPath();ctx.moveTo(u,apex);ctx.lineTo(u+side*reach,base);ctx.lineTo(u,base);ctx.closePath();
-          ctx.fillStyle=side<0?"#209eab66":"#e48a3c66";ctx.fill();
+          ctx.save();ctx.globalCompositeOperation="destination-over";
+          ctx.fillStyle=side<0?"#209eab66":"#e48a3c66";ctx.fill();ctx.restore();
           ctx.strokeStyle=side<0?aqua:gold;ctx.stroke();
+          partNumber(ctx,u+side*reach*.4,apex+(base-apex)*.74,reach,(sign>0?1:3)+(side>0?1:0));
         }
-        const dir=sign*direction,len=Math.min(reach*.24,19*d);
+        const dir=sign*direction,len=Math.min(reach*.19,19*d);
         if(len>=3*d){
-          const v=apex+(base-apex)*.64,a=u+dir*len;
+          const v=apex+(base-apex)*.48,a=u+dir*len;
           ctx.beginPath();ctx.moveTo(u-dir*len,v);ctx.lineTo(a,v);
           ctx.moveTo(a-dir*len*.5,v-len*.45);ctx.lineTo(a,v);ctx.lineTo(a-dir*len*.5,v+len*.45);
+          ctx.strokeStyle="#0b131b";ctx.lineWidth=4*d;ctx.stroke();
           ctx.strokeStyle="#f5f9ff";ctx.lineWidth=2*d;ctx.stroke();ctx.lineWidth=d;
         }
         ctx.beginPath();ctx.arc(u,apex,3*d,0,Math.PI*2);ctx.fillStyle="white";ctx.fill();
       }
-      marked(ctx,mask,x,y,scale);
+    }
+    ctx.restore();
+  }
+  function joined(ctx,size,x,y,scale,side,mask){
+    const d=devicePixelRatio,r=size*scale/2,cx=x+r,cy=y+r;
+    const color=side<0?aqua:gold;
+    ctx.save();
+    for(const half of [-1,1]){
+      ctx.beginPath();ctx.moveTo(cx,y);ctx.lineTo(cx+half*r,cy);ctx.lineTo(cx,cy+r);ctx.closePath();
+      ctx.fillStyle=color+(half===side?"66":"26");ctx.fill();
+    }
+    marked(ctx,mask,x,y,scale,{width:size,height:size,mirror:side});
+    // The widest row is part of the upper pass, also after the vertical flip.
+    const seam=cy+side*scale/2;
+    ctx.beginPath();ctx.moveTo(cx,y);ctx.lineTo(cx,cy+r);
+    for(const dashed of [false,true]){
+      if(dashed){
+        ctx.setLineDash([4*d,3*d]);ctx.beginPath();
+        ctx.moveTo(x+scale/2,seam);ctx.lineTo(x+2*r-scale/2,seam);
+      }
+      ctx.lineWidth=3*d;ctx.strokeStyle="#0b131bc0";ctx.stroke();
+      ctx.lineWidth=d;ctx.strokeStyle="#f5f9ff";ctx.stroke();
+    }
+    ctx.setLineDash([]);diamond(ctx,cx,cy,r);ctx.strokeStyle=color;ctx.stroke();
+    for(const half of [-1,1]){
+      const px=cx+half*r*.4;
+      partNumber(ctx,px,cy-r*.26,r,side<0?3:2,half!==side);
+      partNumber(ctx,px,cy+r*.26,r,side<0?1:4,half!==side);
     }
     ctx.restore();
   }
@@ -112,35 +176,63 @@ window.XorPlayerScheme=(()=>{
   }
   function mount(onPlay){
     const pair=$("schemePair"),diagrams=$("passDiagrams");
-    const views=[$("sourcePass"),$("resultPass")].map(canvas=>({canvas,ctx:canvas.getContext("2d"),x:0,y:0}));
+    const views=[$("sourcePass"),$("halvesPass"),$("resultPass")].map(canvas=>({
+      canvas,figure:canvas.parentElement,ctx:canvas.getContext("2d"),x:0,y:0
+    }));
     let zoom=0,fit=1,scene,drag;
-    const counts=m=>m?' · <span class="rise">0 → 1 × '+m.up+'</span> · <span class="fall">1 → 0 × '+m.down+'</span>':"";
+    const counts=m=>m?' <span class="counts"><span class="rise">0 → 1 × '+m.up+'</span> · <span class="fall">1 → 0 × '+m.down+'</span></span>':"";
+    function layout(w,h,height){
+      const W=diagrams.clientWidth,H=diagrams.clientHeight,d=devicePixelRatio;
+      const gap=parseFloat(getComputedStyle(diagrams).gap),pad=10,join=14;
+      // Stack the two intermediate diamonds across a wide screen, and
+      // put them side by side when the three stages run down the page.
+      const across=Math.min((W-2*gap-3*pad)/(w+2*h),(H-86-join)/(2*h));
+      const stacked=Math.min((W-pad-join)/(2*h),(H-2*gap-180)/(2*h+height));
+      const wide=across>=stacked;
+      diagrams.classList.toggle("stacked",!wide);
+      const sizes=wide?[[w,h],[h,2*h],[h,height]]:[[w,h],[2*h,h],[h,height]];
+      const maxScale=Math.max(0,(W-2*gap-3*pad)/(w+2*h));
+      const desired=zoom?zoom/d:Math.min(64/d,Math.max(0,(H-40-join)/(2*h)));
+      for(const [i,v] of views.entries()){
+        [v.w,v.h]=sizes[i];
+        v.gapX=i===1&&!wide?join:0;
+        v.gapY=i===1&&wide?join:0;
+        // Shrink each viewport with its drawing. Leave room for its caption
+        // and keep the full available viewport for panning at high zoom.
+        v.limit=wide?Math.floor(v.w*maxScale+pad):W;
+        const label=[170,116,148][i];
+        const width=wide?Math.min(v.limit,Math.max(label,Math.ceil(v.w*desired)+pad)):W;
+        v.figure.style.width=width+"px";
+      }
+      // Read wrapped label heights only after setting all three widths.
+      for(const v of views){
+        v.labels=v.figure.firstElementChild.offsetHeight+v.figure.lastElementChild.offsetHeight+9;
+      }
+      const free=H-2*gap-3*pad-views.reduce((sum,v)=>sum+v.labels,0);
+      const stackScale=Math.max(0,free/(2*h+height));
+      fit=64;
+      for(const v of views){
+        v.room=wide?H-v.labels:Math.floor(stackScale*v.h)+pad;
+        fit=Math.min(fit,Math.max(1,v.limit-pad-v.gapX)*d/v.w,Math.max(1,v.room-pad-v.gapY)*d/v.h);
+      }
+      const scale=zoom||fit;
+      for(const v of views){
+        const box=Math.min(v.room,Math.ceil(v.h*scale/d)+pad+v.gapY);
+        v.figure.style.height=v.labels+Math.max(1,box)+"px";
+      }
+      return {wide,scale};
+    }
     function draw(){
       if(!scene||pair.hidden)return;
       const {raw,at,motion,changes}=scene;
-      const n=raw.width+1,w=2*n-1,h=n-1,shift=raw.height-h;
-      const W=diagrams.clientWidth,H=diagrams.clientHeight,d=devicePixelRatio;
-      const across=Math.min((W-36)/(w+h),(H-82)/raw.height);
-      const stacked=Math.min((W-16)/w,(H-148)/(h+raw.height));
-      const wide=across>=stacked;
-      diagrams.style.gridTemplateColumns=wide?"minmax(0,2fr) minmax(0,1fr)":"minmax(0,1fr)";
-      diagrams.style.gridTemplateRows=wide?"minmax(0,1fr)":"minmax(0,1fr) minmax(0,1.35fr)";
+      const n=raw.width+1,w=2*n-1,h=n-1,shift=raw.height-h,d=devicePixelRatio;
       $("sourceSize").textContent="Проход "+at+" · "+w+" × "+h;
       $("resultSize").textContent="Сборка · "+h+" × "+raw.height;
       const arrow=motion.direction<0?[" ←"," →"]:[" →"," ←"];
       const src=at?"Верх "+motion.upper+arrow[0]+" · Низ "+motion.lower+arrow[1]:"До первого прохода";
       $("sourceNote").innerHTML=src+counts(changes?.source);
       $("resultNote").innerHTML="Δ "+shift+" · XOR "+(h-shift)+counts(changes?.result);
-      fit=Infinity;
-      for(const [i,v] of views.entries()){
-        const a=Math.max(1,Math.round(v.canvas.clientWidth*d)),b=Math.max(1,Math.round(v.canvas.clientHeight*d));
-        if(v.canvas.width!==a)v.canvas.width=a;
-        if(v.canvas.height!==b)v.canvas.height=b;
-        v.w=i?h:w;v.h=i?raw.height:h;
-        fit=Math.min(fit,Math.max(1,a-12*d)/v.w,Math.max(1,b-12*d)/v.h);
-      }
-      fit=Math.min(fit,64);
-      const scale=zoom||fit;
+      const {wide,scale}=layout(w,h,raw.height);
       $("passNative").setAttribute("aria-pressed",String(zoom===1));
       $("passFit").setAttribute("aria-pressed",String(!zoom));
       $("passRatio").textContent=Number(scale.toFixed(3))+"×";
@@ -148,13 +240,21 @@ window.XorPlayerScheme=(()=>{
       $("passMinus").disabled=scale<=Math.min(fit,1/64);
       for(const [i,v] of views.entries()){
         const {canvas:c,ctx}=v;
-        ctx.clearRect(0,0,c.width,c.height);
-        const mx=Math.max(0,(v.w*scale-c.width)/2+3*d),my=Math.max(0,(v.h*scale-c.height)/2+3*d);
+        const a=Math.max(1,Math.round(c.clientWidth*d)),b=Math.max(1,Math.round(c.clientHeight*d));
+        if(c.width!==a)c.width=a;
+        if(c.height!==b)c.height=b;
+        ctx.clearRect(0,0,a,b);
+        const width=v.w*scale+v.gapX*d,height=v.h*scale+v.gapY*d;
+        const mx=Math.max(0,(width-a)/2+3*d),my=Math.max(0,(height-b)/2+3*d);
         v.x=clamp(v.x,-mx,mx);v.y=clamp(v.y,-my,my);
         c.classList.toggle("panPass",mx>0||my>0);
-        const x=Math.round((c.width-v.w*scale)/2+v.x),y=Math.round((c.height-v.h*scale)/2+v.y);
-        if(i)result(ctx,raw,x,y,scale,changes?.result);
-        else source(ctx,n,at,motion,x,y,scale,changes?.source);
+        const x=Math.round((a-width)/2+v.x),y=Math.round((b-height)/2+v.y);
+        if(i===0)source(ctx,n,at,motion,x,y,scale,changes?.source);
+        else if(i===1){
+          const step=Math.round(h*scale+(v.gapX+v.gapY)*d);
+          joined(ctx,h,x,y,scale,-1,changes?.halves);
+          joined(ctx,h,x+(wide?0:step),y+(wide?step:0),scale,1,changes?.halves);
+        }else result(ctx,raw,x,y,scale,changes?.result);
       }
     }
     function setZoom(next){
@@ -189,5 +289,5 @@ window.XorPlayerScheme=(()=>{
     }
     return {render(next){scene=next;draw()},clear(){scene=drag=null},scaleBy};
   }
-  return {mount,difference,regions,marked};
+  return {mount,difference,halfChanges,regions,marked};
 })();
