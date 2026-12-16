@@ -292,6 +292,19 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 #paintBox input{width:20px;height:20px;cursor:pointer;padding:0;border:0}
 #paintBox output{font:12px/1.4 var(--player-font);color:var(--ice)}
 #paintBox small{line-height:1.2}
+#paintBox .paintLinks{align-items:center;gap:4px;font-size:11px;line-height:1.25}
+#paintBox #paintHelp{width:29px;height:29px;background:#aaa;font-size:14px}
+#paintBox #paintHelp[aria-pressed=true]{background:#eee}
+#paintBox #paintHelp[aria-pressed=true]::before{background:#464646}
+#paintBox :is(button,label):is(:hover,:focus-visible,:has(:focus-visible))::before{background:#353535}
+#paintBox [aria-pressed=true]:hover::before{background:#494949}
+#paintBox .inkChip{cursor:help}
+#paintHint{
+  position:fixed;z-index:60;pointer-events:none;width:max-content;max-width:min(260px,calc(100vw - 16px));
+  padding:6px 9px;border-radius:4px;background:#24282c;color:#f3f5f6;
+  font:12px/1.4 var(--player-font);overflow-wrap:anywhere;text-align:left;box-shadow:0 2px 9px #0008
+}
+#paintHint strong{display:block;color:#ffbd86;font-weight:400}
 #cellColors span{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-top:6px}
 .inkChip{display:inline-block;width:16px;height:16px;border:1px solid #81949e;vertical-align:middle;border-radius:2px}
 #inkTable caption{color:var(--ice);text-align:left;padding-bottom:10px}

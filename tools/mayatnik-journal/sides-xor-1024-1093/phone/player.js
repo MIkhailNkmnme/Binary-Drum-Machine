@@ -992,14 +992,89 @@ function countCellColors(){
     }
     out.textContent="Кадр "+fmt(current)+" · цветов клеток "+colors.size;
     const chips=document.createElement("span");
-    for(const pixel of colors)chips.append(swatch(pixel));
+    for(const pixel of colors){
+      const chip=swatch(pixel);
+      chip.title="";
+      chips.append(chip);
+    }
     out.append(chips);
   },120);
 }
+// The panel is rebuilt on checkpoint restore. Keep one hint outside the
+// scrolling dock and delegate events to the permanent panel.
+const paintHints=(()=>{
+  const panel=$("paintBox"),hint=$("paintHint");
+  let active=null,timer,help=false;
+  const control=node=>node?.closest?.("button,label,.inkChip");
+  function hide(){
+    clearTimeout(timer);hint.hidden=true;active=null;
+  }
+  function mode(on){
+    hide();help=on;
+    const button=$("paintHelp");
+    if(!button)return;
+    button.textContent=on?"×":"?";
+    button.setAttribute("aria-pressed",String(on));
+    button.setAttribute("aria-label",on?"Выйти из подсказок":"Подсказки без изменения раскраски");
+  }
+  function show(el,touch=false){
+    if(!el||panel.hidden)return;
+    hide();active=el;
+    const target=el.querySelector("input")||el;
+    const heading=document.createElement("strong");
+    const state=target.getAttribute("aria-pressed");
+    const suffix=target.type==="color"?" · "+target.value.toUpperCase():
+      el.dataset.switch&&state!==null?(state==="true"?" · вкл.":" · вык."):"";
+    heading.textContent=target.getAttribute("aria-label")+suffix;
+    hint.replaceChildren(heading);
+    if(el.id==="paintHelp")hint.append(help?"Теперь нажатия только показывают пояснения. Нажмите × для выхода.":"Включите, чтобы читать пояснения без смены настроек.");
+    else if(target.dataset.detail)hint.append(target.dataset.detail);
+    hint.hidden=false;
+    const box=el.getBoundingClientRect(),dock=panel.getBoundingClientRect();
+    const w=hint.offsetWidth,h=hint.offsetHeight,W=document.documentElement.clientWidth;
+    let x=(box.left+box.right-w)/2,y=box.top-h-7;
+    if(!touch&&dock.right+w+14<=W){x=dock.right+7;y=(box.top+box.bottom-h)/2}
+    else if(!touch&&dock.left>=w+14){x=dock.left-w-7;y=(box.top+box.bottom-h)/2}
+    else if(y<6)y=box.bottom+7;
+    hint.style.left=clamp(x,6,W-w-6)+"px";
+    hint.style.top=clamp(y,6,innerHeight-h-6)+"px";
+    if(touch)timer=setTimeout(hide,help?5000:2800);
+  }
+  panel.addEventListener("pointerover",e=>{
+    if(e.pointerType!=="touch"&&control(e.target)!==active)show(control(e.target));
+  });
+  panel.addEventListener("pointerout",e=>{
+    if(e.pointerType!=="touch"&&control(e.relatedTarget)!==active)hide();
+  });
+  panel.addEventListener("focusin",e=>{if(e.target.matches(":focus-visible"))show(control(e.target))});
+  panel.addEventListener("focusout",hide);
+  const touched=e=>e.pointerType==="touch"||(!e.pointerType&&e.detail>0&&matchMedia("(pointer:coarse)").matches);
+  panel.addEventListener("click",e=>{
+    const el=control(e.target);
+    if(!help||!el||el.id==="paintHelp")return;
+    e.preventDefault();e.stopPropagation();
+    show(el,touched(e));
+  },true);
+  // Show the updated on/off state after a normal button has run.
+  panel.addEventListener("click",e=>{
+    const el=control(e.target);
+    if(el?.id==="paintHelp")mode(!help);
+    show(el,touched(e));
+  });
+  document.addEventListener("pointerdown",e=>{
+    if((active||help)&&!panel.contains(e.target))mode(false);
+  },true);
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(help||active))mode(false)});
+  document.addEventListener("scroll",hide,true);
+  window.addEventListener("resize",hide);
+  window.addEventListener("blur",hide);
+  return {reset:()=>mode(false),refresh(){if(active?.matches("label"))show(active,true)}};
+})();
 function mountPaint(){
   const panel=$("paintBox"), toggle=$("paintToggle"), original=engine.original;
   let changes={...paintState}, active=-1;
   toggle.onclick=()=>{
+    paintHints.reset();
     panel.hidden=!panel.hidden;
     toggle.setAttribute("aria-expanded",String(!panel.hidden));
     countCellColors();
@@ -1019,9 +1094,11 @@ function mountPaint(){
     text.textContent=title;panel.append(text,group);
     return group;
   }
-  function button(host,icon,title,pressed,click){
+  function button(host,icon,title,pressed,click,detail=""){
     const b=document.createElement("button");
-    b.textContent=icon;b.setAttribute("aria-label",title);
+    b.type="button";b.textContent=icon;b.setAttribute("aria-label",title);
+    if(detail){b.dataset.detail=detail;b.setAttribute("aria-description",detail)}
+    if(host.dataset.switch)b.dataset.switch="1";
     b.onclick=click;host.append(b);
     refresh.push(()=>b.setAttribute("aria-pressed",String(!!pressed())));
   }
@@ -1031,12 +1108,15 @@ function mountPaint(){
   panel.append(counter);
   const info=document.createElement("a");
   info.href="#inks";info.textContent="Состав палитры ↓";
-  panel.append(info);
+  const links=document.createElement("div"),help=document.createElement("button");
+  links.className="paintLinks";help.id="paintHelp";help.type="button";
+  links.append(info,help);panel.append(links);
+  paintHints.reset();
   const presets=group("Рецепты Ромба");
   engine.presets.forEach(({name,description,settings},i)=>{
-    button(presets,i+1,name+" · "+description,()=>active===i,()=>{
+    button(presets,i+1,(i+1)+" · "+name,()=>active===i,()=>{
       active=i;changes={colorHoleCounts:false};apply(settings);
-    });
+    },description.replace(/[;:] /g," · "));
   });
   const caption=document.createElement("output");panel.append(caption);
   refresh.push(()=>caption.textContent=engine.presets[active]?.name||"СтороныЧерёд");
@@ -1046,20 +1126,35 @@ function mountPaint(){
   for(const n of [2,3,4])button(modes,n,"Число цветов — "+n,()=>count()===n,()=>{
     const on=count()!==n;
     apply({patternColors:on,patternThirdMode:on&&n>=3,patternFourthMode:on&&n===4});
-  });
+  },"Повторное нажатие выключает раскраску симметрии.");
   const areas=group("Область");
+  const areaHelp={
+    sides:"Соединять одинаковые биты по общей стороне.",
+    corners:"Соединять одинаковые биты по сторонам и углам.",
+    diagonal:"Соединять одинаковые биты только по диагонали.",
+    chess0:"Связывать диагональные цепочки нулей и по бокам.",
+    bit:"Красить только клетки, которых касается ось.",
+    patterns:"Красить целые симметричные фигуры от четырёх клеток."
+  };
   engine.areas.forEach(([key,title],i)=>button(areas,["✚","✳","×","▦","1","◇"][i],title,
-    ()=>state("patternArea")===key,()=>apply({patternArea:key,patternColors:true})));
+    ()=>state("patternArea")===key,()=>apply({patternArea:key,patternColors:true}),areaHelp[key]));
   const area=document.createElement("output");panel.append(area);
   refresh.push(()=>area.textContent=engine.areas.find(([key])=>key===state("patternArea"))?.[1]||"");
   const fill=group("Ряды, заливки и переходы");
-  for(const [key,icon,title] of [
-    ["alternateRowColors","≡","Цвет рядов"],["patternOnly","◈","Только раскрашенные клетки"],
-    ["patternSideColumns","↔","Боковые столбцы"],["patternExcludeTop","△","Исключить верхние строки"],
-    ["patternTransitions","⇆","Переходы"],["largeAreaFill","▰","Заливка областей"],
-    ["fillHoles","●","Закрасить дырки"],["colorHoleCounts","№","Цвет по числу дырок"],
-    ["fillBetween","↕","Между областями"],["fillBetweenFour","✜","Между с четырёх сторон"],
-    ["adjacentFill","✣","Соседние клетки"],["showDiagonalFill","╱","Диагонали"]
+  fill.dataset.switch="1";
+  for(const [key,icon,title,detail] of [
+    ["alternateRowColors","≡","Цвет рядов","Меняет цвета местами в каждой второй строке."],
+    ["patternOnly","◈","Только узор","Скрывает клетки вне раскрашенного узора."],
+    ["patternSideColumns","↔","Боковые столбцы","Начинает с двух столбцов по бокам от центрального бита."],
+    ["patternExcludeTop","△","Пропуск сверху","Исключает первые строки из раскраски."],
+    ["patternTransitions","⇆","Переходы","Красит соседей одинаковых битов, зеркальных относительно оси."],
+    ["largeAreaFill","▰","Заливка пар","Даёт один цвет двум зеркальным замкнутым областям."],
+    ["fillHoles","●","Заполнить дырки","Заполняет пустую клетку, если все восемь соседей одинаковы."],
+    ["colorHoleCounts","№","Цвет по числу дырок","Считает замкнутые участки противоположного бита внутри области."],
+    ["fillBetween","↕","Между областями","Заполняет промежутки между одинаковыми битами по горизонтали и вертикали."],
+    ["fillBetweenFour","✜","С четырёх сторон","Заполняет клетку, если ближайшие биты со всех четырёх сторон одинаковы."],
+    ["adjacentFill","✣","Соседние клетки","Красит области, которые касаются уже окрашенных."],
+    ["showDiagonalFill","╱","Диагонали","Заливает области вдоль диагональной границы нулей и единиц."]
   ])button(fill,icon,title,()=>state(key),()=>{
     const patch={[key]:!state(key)};
     if(key==="fillBetweenFour"||key==="fillBetween"){
@@ -1068,7 +1163,7 @@ function mountPaint(){
     }
     if(key==="patternTransitions"&&!state("transitionLevels"))patch.transitionLevels=2;
     apply(patch);
-  });
+  },detail);
   const swatches=group("Биты 0, 1 и узоры");
   for(const [key,index,title] of [["bitPalette",0,"Бит 0"],["bitPalette",1,"Бит 1"],
     ["patternPalette",0,"Узор 1"],["patternPalette",1,"Узор 2"],["patternAxisColor",null,"Ось"],
@@ -1079,6 +1174,7 @@ function mountPaint(){
       const value=index===null?input.value:[...state(key)];
       if(index!==null)value[index]=input.value;
       apply({[key]:value});
+      paintHints.refresh();
     };
     refresh.push(()=>input.value=index===null?state(key):state(key)[index]);
     wrap.append(input);swatches.append(wrap);
@@ -3641,6 +3737,7 @@ host.onload=async()=>{
     engine=await host.contentWindow.xorWallpaper;
     if(!engine)throw Error("Движок временно недоступен. Обновите страницу.");
     mountPaint();bind();lock(false);
+    if(params.get("paint")==="1"&&$("paintBox").hidden)$("paintToggle").click();
     if(!await checkpointUI.start())configure(window.ZKOffline?0:+frame.value);
   }catch(e){message(e)}
 };
