@@ -11,13 +11,31 @@
       request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
     });
   }
+  let binaryOnly=false;
   async function localState(value){
     const store=await db();
-    return await new Promise((resolve,reject)=>{
-      const tx=store.transaction('states',value?'readwrite':'readonly');
-      const request=value?tx.objectStore('states').put(value,'latest'):tx.objectStore('states').get('latest');
-      tx.oncomplete=()=>resolve(value||request.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
-    });
+    function transfer(record){
+      return new Promise((resolve,reject)=>{
+        const tx=store.transaction('states',record?'readwrite':'readonly');
+        const states=tx.objectStore('states');
+        const request=record?states.put(record,'latest'):states.get('latest');
+        tx.oncomplete=()=>resolve(record||request.result);
+        tx.onabort=()=>reject(tx.error||request.error||Error('Операция с хранилищем прервана.'));
+      });
+    }
+    if(!value){
+      const saved=await transfer();
+      if(saved?.blob instanceof ArrayBuffer)saved.blob=new Blob([saved.blob],{type:'application/octet-stream'});
+      return saved;
+    }
+    // Some WebKit stores support binary buffers but reject Blob records.
+    if(!binaryOnly){
+      try{return await transfer(value)}
+      catch(error){if(!(value.blob instanceof Blob)||error?.name==='QuotaExceededError')throw error}
+    }
+    const saved=await transfer({...value,blob:await value.blob.arrayBuffer()});
+    binaryOnly=true;
+    return saved;
   }
   function element(tag,text,attrs={}){const node=document.createElement(tag);if(text!=null)node.textContent=text;for(const [key,value]of Object.entries(attrs))node.setAttribute(key,value);return node}
   function mount(options){

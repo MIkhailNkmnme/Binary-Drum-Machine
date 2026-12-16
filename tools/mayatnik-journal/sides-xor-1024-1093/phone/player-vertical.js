@@ -41,7 +41,7 @@ window.XorVerticalFilm=(()=>{
     const travel=$("verticalTravel"),rate=$("verticalRate"),number=$("verticalNumber"),color=$("verticalColor");
     const buttons=Object.fromEntries([...dialog.querySelectorAll("[data-v]")].map(b=>[b.dataset.v,b]));
     for(const b of Object.values(buttons))b.title=b.getAttribute("aria-label");
-    let pins=[],moving,orbit,width,height,limit,mode=color.value,pass=1,zoom=1;
+    let pins=[],moving,previous,next,tail,orbit,width,height,limit,mode=color.value,pass=1,zoom=1;
     let pixels,image,base,display,columns,rows,scale;
     let loading=false,playing=false,token=0,raf=0,clock=0,credit=0,offset=0,drag;
     function message(text=""){
@@ -92,10 +92,13 @@ window.XorVerticalFilm=(()=>{
       pixels.fill(0);
       pixels.set(display,first*w);
       if(moving){
-        const {cells,colors}=moving;
+        // Divide in source rows, before sampling. Every boundary belongs to
+        // exactly one frame, including when an odd height is reduced for display.
         for(let y=0;y<canvas.height;y++){
-          const row=rows[y]-offset;
-          if(row<0||row>=height)continue;
+          const position=rows[y]-offset,index=Math.floor(position/height);
+          const tile=index===-1?previous:index===0?moving:index===1?next:index===2?tail:null;
+          if(!tile)continue;
+          const {cells,colors}=tile,row=position-index*height;
           const start=row*width,inside=y>=first&&y<end;
           for(let x=0,k=y*w,j=(y-first)*w;x<w;x++,k++,j++){
             const top=colors[cells[start+columns[x]]];
@@ -144,7 +147,8 @@ window.XorVerticalFilm=(()=>{
       controls();rebuild();
     }
     function nextFrame(n){
-      return n===orbit.last?orbit.start:n+1;
+      // Frame zero is the empty initial state, not an extra blank strip.
+      return n===orbit.last?Math.max(1,orbit.start):n+1;
     }
     function schedule(){
       if(!raf&&dialog.open&&playing&&!loading&&moving)raf=requestAnimationFrame(tick);
@@ -152,6 +156,8 @@ window.XorVerticalFilm=(()=>{
     function play(active){
       playing=active;clock=credit=0;
       cancelAnimationFrame(raf);raf=0;
+      // Retry a failed prefetch before the next transition.
+      if(active&&!loading&&moving&&!tail){load(moving.number,offset,true);return}
       controls();schedule();
     }
     function tick(now){
@@ -163,24 +169,46 @@ window.XorVerticalFilm=(()=>{
       const distance=Number(rate.value)<=60?Math.min(1,Math.floor(credit)):Math.floor(credit);
       if(distance){
         credit%=1;
-        offset=Math.max(-limit,offset-distance);
+        offset-=Math.min(distance,height);
+        if(offset<=-height){
+          // The next tile is already at the centre. Keep the outgoing top
+          // edge visible and carry any extra rows from a fast refresh.
+          offset+=height;
+          previous=moving;moving=next;next=tail;tail=null;
+          number.value=String(moving.number);
+          draw();
+          load(moving.number,offset,true);
+          return;
+        }
         draw();
-        if(offset===-limit){load(nextFrame(moving.number),limit);return}
       }
       schedule();
     }
-    async function load(n,position=height){
+    async function load(n,position=height,continuing=false){
       const id=++token;
       const active=()=>dialog.open&&id===token;
       cancelAnimationFrame(raf);raf=0;clock=credit=0;
       loading=true;drag=null;
       number.value=String(n);
       controls();
-      message("Кадр "+n+"…");
+      if(!continuing)message("Кадр "+n+"…");
+      // The renderer borrows one engine. Snapshot each frame before reading
+      // the next. Reuse already prepared neighbours when stepping by hand.
+      async function get(at){
+        const cached=[moving,next,tail,previous,...pins].find(tile=>tile?.number===at);
+        if(cached)return cached;
+        const result=await read(at,active);
+        if(active())return snapshot(result.raw,result.palette,result.inverted,at);
+      }
       try{
-        const result=await read(n,active);
+        const current=await get(n);
         if(!active())return;
-        moving=snapshot(result.raw,result.palette,result.inverted,n);
+        const following=await get(nextFrame(n));
+        if(!active())return;
+        const last=await get(nextFrame(following.number));
+        if(!active())return;
+        if(!continuing)previous=null;
+        moving=current;next=following;tail=last;
         offset=position;
         message();draw();
       }catch(error){
@@ -267,7 +295,7 @@ window.XorVerticalFilm=(()=>{
     dialog.addEventListener("close",()=>{
       ++token;cancelAnimationFrame(raf);raf=0;
       playing=loading=false;
-      pins=[];moving=drag=base=display=image=pixels=columns=rows=null;
+      pins=[];moving=previous=next=tail=drag=base=display=image=pixels=columns=rows=null;
       list.replaceChildren();
       canvas.width=canvas.height=1;
       leave();
@@ -281,7 +309,7 @@ window.XorVerticalFilm=(()=>{
         mode=color.value;orbit=cycle;number.max=String(orbit.last);
         width=source.raw.width;height=source.raw.height;
         pins=[snapshot(source.raw,source.palette,source.inverted,source.current)];
-        limit=height+Math.ceil(height/2);
+        limit=height;
         travel.max=String(2*limit);
         offset=height;
         dialog.showModal();
