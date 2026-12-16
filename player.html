@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Плеер v129 · Зеркалиус</title>
+<title>Плеер v130 · Зеркалиус</title>
 <link rel="preload" href="_fonts/ZerkTeletype.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="_js/zerkalius-watermark.css?v=010">
 <link rel="stylesheet" href="_js/player-library.css?v=4">
-<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=129">
+<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=130">
 <script defer src="_js/zerkalius-watermark.js?v=013"></script>
 <script defer src="_js/player-library-session.js?v=6"></script>
 <script defer src="_js/player-work.js?v=2"></script>
@@ -18,13 +18,13 @@
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.js?v=112"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-layout.js?v=129"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-vertical.js?v=128"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=129"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=130"></script>
 </head>
 <body>
 <main>
 <section id="studio" aria-label="Плеер обоев">
 <div class="dock left">
-<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v129</span></div><small>СтороныЧерёд · 1/2</small></header>
+<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v130</span></div><small>СтороныЧерёд · 1/2</small></header>
 <aside id="paletteBar" aria-label="Палитры текущего кадра">
 <div id="basicPalettes" role="group" aria-label="Чёрно-белая, серая и RGB с чёрным и белым"></div>
 <button id="paletteToggle" aria-expanded="false" aria-controls="preset">Все палитры ↓</button>
@@ -38,12 +38,13 @@
 </div>
 <div id="schemePanel">
 <div id="displayModes" role="group" aria-label="Вид рисунка">
-<button type="button" id="schemeToggle" aria-pressed="false" aria-controls="pictures filmTrack schemeStats" title="Показать рамки ромбов без битов и размеры фаз" aria-label="Схема без битов и размеры фаз">◇ Схема</button>
+<button type="button" id="schemeToggle" aria-pressed="false" aria-controls="pictures filmTrack schemeStats" title="Показать движение треугольников, контуры ромбов и размеры фаз" aria-label="Схема движения треугольников и размеры фаз">◇ Схема</button>
 <button type="button" id="bitsOnly" aria-pressed="false" aria-controls="pictures filmTrack" title="Убрать фон и оставить только ячейки битов" aria-label="Без фона, только ячейки битов">Без фона</button>
 <button type="button" id="diamondEdgesToggle" hidden aria-pressed="true" aria-controls="pictures" title="Скрыть границы ромбов" aria-label="Границы ромбов">◇ 1 px</button>
 </div>
 <details id="schemeStats" hidden open>
 <summary>Размеры и биты</summary>
+<div id="schemeMotion" title="Столбцы вершин на исходном поле и направление следующего шага"></div>
 <div id="schemeField"></div>
 <div id="schemePhases" tabindex="0" role="region" aria-label="Размеры и чётность фаз"></div>
 </details>
@@ -202,7 +203,7 @@
 <p>Кнопка ↕ центрирует рисунок, а 9:20 показывает его с полями обоев. При уменьшении «Средний цвет» включается автоматически и показывает активное состояние. Рамки кадров в этом режиме красные. При уменьшении в обычном виде и в Ленте усредняется весь рисунок, отдельная фаза не подставляется. Боковые окна сохраняют исходные клетки своих фаз. Кнопка 1 в группе «Область показа» возвращает исходные клетки текущего уровня.</p>
 <p>Пока вы держите и перемещаете поле или рамку на миниатюре, в центре видны пунктирные оси. Белые линии отмечают середины окна, голубые — оси поля. При отпускании линии в основном окне исчезают. Когда край или середина рамки прилипает к центральной оси, она становится золотой. Удерживайте Alt при перемещении для свободной установки. Во время воспроизведения область остаётся на месте. Рамка и оси служат только для просмотра. PNG и GIF сохраняют выбранное поле или фазу целиком в формате 9:20.</p>
 <p>Откройте <a href="?preset=37">№ 037</a> и остановите кадр 1489. Плеер использует исходную сцену XOR / 1093. Номер обоев задаёт сочетание красок, а номер кадра — состояние маятника. В плеере их можно менять независимо.</p>
-<p>«◇ Схема» под выбором формы оставляет контуры верхнего и нижнего ромбов на текущем кадре. Цвета стрелок ↑ и ↓ соответствуют этим ромбам. Δ показывает сдвиг, XOR — высоту перекрытия. Размеры указаны в клетках каждой фазы. Ч и Н обозначают чётные и нечётные значения. Строки и столбцы в самой фазе считаются с единицы. Пустые клетки в число нулей и единиц не входят. Разверните строку фазы для подробностей. Пока схема включена, PNG и GIF тоже показывают контуры и подсчёты. Повторное нажатие возвращает обычный рисунок и сохранение.</p>
+<p>«◇ Схема» под выбором формы показывает контуры двух ромбов. Внутри их перекрытия показан ход двух треугольников на исходном поле. Белые точки отмечают вершины, стрелки — направление следующего шага по возрастанию номера кадра. Цветные половины показывают, из каких частей получаются ромбы. В «Размеры и биты» видны номера столбцов вершин. На нулевом кадре проход ещё не начался. Цвета стрелок ↑ и ↓ соответствуют этим ромбам. Δ показывает сдвиг, XOR — высоту перекрытия. Размеры указаны в клетках каждой фазы. Ч и Н обозначают чётные и нечётные значения. Строки и столбцы в самой фазе считаются с единицы. Пустые клетки в число нулей и единиц не входят. Разверните строку фазы для подробностей. Пока схема включена, PNG и GIF тоже показывают контуры и подсчёты. Повторное нажатие возвращает обычный рисунок и сохранение.</p>
 <p>«Без фона» оставляет только занятые клетки, включая нули и единицы. Пустые места в PNG и GIF прозрачны. На нулевом кадре клеток ещё нет. Повторное нажатие возвращает обычный вид. Выбор сохраняется на устройстве.</p>
 <section><svg id="xorTriangle" viewBox="0 0 300 182" role="img" aria-label="Пять строк XOR от вершины до основания">
 <path d="M150 12 23 157H277Z M150 12V20 M150 40V74 M150 94V128 M150 148V157" stroke-dasharray="3 5"/>
@@ -258,7 +259,7 @@
 <p>Каждую половину дополняем зеркальной копией. Из <span class="motionLeft">левых половин</span> получается верхний ромб с переворотом по вертикали, из <span class="motionRight">правых</span> — нижний. Оба остаются на месте. Нижний сдвинут на Δ строк вниз. При N = 1024 сдвиг равен 394, для других N берётся ближайшее целое к 394 × N/1024.</p>
 <p>Там, где заняты обе клетки, их биты складываются по XOR. Одна занятая клетка сохраняет свой бит, две пустые показывают фон. Цвета вычисляются для общей сборки.</p>
 </div>
-<p class="motionNote">Схема работает отдельно от плеера. Нажмите ▶ для показа всего круга или номер кадра для перехода к центру или краю. Через <span id="motionPeriod"></span> шагов вершины вернутся на свои места. Биты поля за это время меняются. <a href="#cycle">Когда повторится всё поле?</a></p>
+<p class="motionNote">Этот учебный пример работает отдельно от плеера. Нажмите ▶ для показа всего круга или номер кадра для перехода к центру или краю. Через <span id="motionPeriod"></span> шагов вершины вернутся на свои места. Биты поля за это время меняются. <a href="#cycle">Когда повторится всё поле?</a></p>
 </section>
 <div id="turns">
 <h3>Два разворота и сдвиг на 99 строк · N = 256</h3>
@@ -309,6 +310,7 @@
 <dialog id="schemeDetail" aria-label="Размеры фазы">
   <button type="button" title="Закрыть размеры фазы" aria-label="Закрыть размеры фазы">×</button>
   <svg role="img" viewBox="0 0 364 460"></svg>
+  <canvas width="728" height="920" aria-hidden="true"></canvas>
 </dialog>
 <dialog id="verticalFilm" aria-labelledby="verticalTitle">
   <header>

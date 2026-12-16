@@ -107,7 +107,7 @@ function syncDisplayModes(){
   bitsButton.setAttribute("aria-pressed",String(bitsOnly));
   bitsButton.title=bitsOnly?"Вернуть фон и подписи":"Убрать фон и оставить только ячейки битов";
   schemeButton.setAttribute("aria-pressed",String(scheme));
-  schemeButton.title=scheme?"Вернуть рисунок с битами":"Показать рамки ромбов без битов и размеры фаз";
+  schemeButton.title=scheme?"Вернуть рисунок с битами":"Показать движение треугольников, контуры ромбов и размеры фаз";
   $("schemeStats").hidden=!scheme;
 }
 syncDisplayModes();
@@ -249,6 +249,12 @@ function setStep(value,redraw=true){
   if(field&&redraw)showView(true);
 }
 // One round of the two source axes, independent of the much longer XOR period.
+// One pass per frame. The two source columns reflect at opposite ends.
+function triangleMotion(at,n){
+  const half=n/2,t=(at-1)%(2*n);
+  const x=t<=half?-t:t<=3*half?t-n:2*n-t;
+  return {x,direction:t<half||t>=3*half?-1:1,upper:n+x,lower:n-x};
+}
 function mountMotion(){
   const section=$("motion"),range=$("motionRange"),toggle=$("motionPlay");
   const stops=["Старт","Край","Центр","Край","Возврат"].map((name,i)=>{
@@ -265,9 +271,7 @@ function mountMotion(){
     range.value=at;
     const t=at-1, n=2*half;
     // The first pass draws at the centre. At each limit point to the next step.
-    const x=t<=half?-t:t<=3*half?t-n:2*n-t;
-    const direction=t<half||t>=3*half?-1:1;
-    const upper=n+x,lower=n-x;
+    const {x,direction,upper,lower}=triangleMotion(at,n);
     for(const [id,sign,y] of [["motionTop",1,25],["motionBottom",-1,225]]){
       $(id).setAttribute("transform","translate("+(216+sign*100*x/half)+" "+y+")");
       $(id+"Arrow").setAttribute("transform","scale("+sign*direction+" 1)");
@@ -483,6 +487,10 @@ function schemeDetails(path){
 }
 function updateSchemeStats(){
   if(!scheme||!rawField)return;
+  const {upper,lower,direction}=triangleMotion(current,rawField.width+1);
+  $("schemeMotion").textContent=current
+    ?"Верх "+upper+(direction<0?" ←":" →")+" · Низ "+lower+(direction<0?" →":" ←")
+    :"До первого прохода";
   const key=[rawField.width,rawField.height,chain.join(""),visibleDepth].join(":");
   if(key!==schemeStatsKey){
     schemeStatsKey=key;
@@ -538,10 +546,17 @@ function schemeDrawing(item,w,h,box,diamond,detail=false){
     const maxH=diamond?Math.min(h,(b-t)*.44):h;
     const x=clamp(cx,maxW/2,w-maxW/2),y=clamp(cy,maxH/2,h-maxH/2);
     const content=[title,"↑ "+m(upper)+"   ↓ "+m(lower),"Δ "+m(offset)+" · XOR "+m(overlap),...lines,output.textContent];
-    if(maxW>=fs*14&&maxH>=fs*content.length*1.4){
-      content.forEach((label,i)=>text(label,x,y+(i-(content.length-1)/2)*fs*1.4,ink,false,maxW-6));
-    }else if(maxW>=42&&maxH>fs*1.4){
-      text(title,x,y,ink,false,maxW-4);
+    // Reserve the middle of the overlap for the moving source triangles.
+    const gap=fs*1.35,space=(firstEnd-second)/4+fs;
+    const room=diamond?Math.min((b-t)*.31,y,h-y):Math.min(y,h-y);
+    if(maxW>=fs*14&&room>=space+3.5*gap){
+      content.forEach((label,i)=>{
+        const dy=i<3?-space-(2-i)*gap:space+(i-3)*gap;
+        const limit=diamond?Math.min(maxW,b-t-2*Math.abs(dy)-2*fs):maxW;
+        text(label,x,y+dy,ink,false,limit-6);
+      });
+    }else if(maxW>=42&&maxH>fs*1.4&&room>fs){
+      text(title,x,y-Math.min(space,room-fs),ink,false,maxW-4);
     }
     return parts.join("");
   }
@@ -594,6 +609,9 @@ function enlargeScheme(key){
   const box={l:182-radius,r:182+radius,t:60,b:358,second:358-2*radius,firstEnd:60+2*radius};
   svg.setAttribute("aria-label",item.title);
   writeScheme(svg,item,364,460,box,false,true);
+  const ctx=schemeDetail.querySelector("canvas").getContext("2d");
+  ctx.clearRect(0,0,728,920);
+  drawTriangleMotion(ctx,current,364,418,box.firstEnd-box.second,2);
   if(!schemeDetail.open)schemeDetail.showModal();
 }
 function annotateScheme(ctx,path,x,y,r,shift,line){
@@ -1295,6 +1313,52 @@ function drawCellDetails(rgba,w,h,left,top,zoom,raw=rawField,xorAt=null,path=[])
     }
   }
 }
+// The assembled diamonds are stationary. Show the original two moving passes
+// at a common scale inside their intersection, including in film thumbnails.
+function drawTriangleMotion(ctx,at,cx,cy,reach,line){
+  if(!at||reach<5||cx+reach<0||cy+reach/2<0||
+      cx-reach>ctx.canvas.width||cy-reach/2>ctx.canvas.height)return;
+  const n=rawField.width+1,{x,direction}=triangleMotion(at,n);
+  const extent=reach*.92,unit=extent/(n-1),size=unit*(n/2-1);
+  const pen=Math.min(size/8,Math.max(line,Math.min(2*line,size/29)));
+  ctx.save();
+  ctx.translate(cx,cy);
+  ctx.lineJoin="round";ctx.lineCap="round";
+  if(size>=14*line){
+    ctx.strokeStyle="#34465499";ctx.lineWidth=pen;
+    ctx.setLineDash([3*pen,4*pen]);
+    ctx.beginPath();
+    ctx.moveTo(-extent,0);ctx.lineTo(extent,0);
+    ctx.moveTo(0,-size);ctx.lineTo(0,size);
+    ctx.stroke();ctx.setLineDash([]);
+  }
+  for(const sign of [1,-1]){
+    ctx.save();
+    ctx.translate(sign*x*unit,0);ctx.scale(1,sign);
+    const height=sign>0?size:size-unit;
+    const base=sign>0?0:-unit;
+    for(const side of [-1,1]){
+      ctx.beginPath();ctx.moveTo(0,-size);ctx.lineTo(side*height,base);ctx.lineTo(0,base);ctx.closePath();
+      ctx.fillStyle=side<0?"#087b82d9":"#b65a19df";ctx.fill();
+    }
+    ctx.beginPath();ctx.moveTo(0,-size);ctx.lineTo(-height,base);ctx.lineTo(height,base);ctx.closePath();
+    ctx.strokeStyle="#0c1d2a";ctx.lineWidth=2*pen;ctx.stroke();
+    ctx.strokeStyle="#fff5dd";ctx.lineWidth=pen*.8;ctx.stroke();
+    if(size>=8*line){
+      const a=height*.29,y=-size+height*.68;
+      ctx.save();ctx.scale(sign*direction,1);
+      ctx.beginPath();ctx.moveTo(-a,y);ctx.lineTo(a,y);
+      ctx.moveTo(.44*a,y-.5*a);ctx.lineTo(a,y);ctx.lineTo(.44*a,y+.5*a);
+      ctx.strokeStyle="#142331";ctx.lineWidth=pen*3;ctx.stroke();
+      ctx.strokeStyle="#fff";ctx.lineWidth=pen*1.5;ctx.stroke();
+      ctx.restore();
+      ctx.beginPath();ctx.arc(0,-size,pen*2,0,2*Math.PI);
+      ctx.fillStyle="white";ctx.fill();ctx.strokeStyle="#0b2430";ctx.lineWidth=pen;ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
 // Project the two source diamonds through the same phase and zoom as the cells.
 function drawZero(ctx,left,top,step,path,at=current,base=chain,stroke=0){
   if(bitsOnly||(!scheme&&at!==0))return;
@@ -1314,7 +1378,10 @@ function drawZero(ctx,left,top,step,path,at=current,base=chain,stroke=0){
     ctx.lineWidth=line;ctx.strokeStyle=lower?"#ffce90":"#8ff9f9";ctx.stroke();
   }
   ctx.restore();
-  if(scheme)annotateScheme(ctx,path,x,upperY,r,shift,line);
+  if(scheme){
+    drawTriangleMotion(ctx,at,x,upperY+shift/2,r-shift/2,line);
+    annotateScheme(ctx,path,x,upperY,r,shift,line);
+  }
 }
 // One sample occupies one pixel. Explicit magnification repeats it an integer
 // number of times. The returned bounds locate the visible part of the grid.
@@ -2842,7 +2909,7 @@ async function fillFilm(job,missing,sample,zoom){
     }
     while(active()&&!scheme&&engine.advance(n,current)!==n)await wait();
     if(!active())return;
-    // In the schematic view all frames share the same two outlines.
+    // The outlines share dimensions. The triangle positions come from n.
     const raw=scheme?rawField:engine.render();
     if(item.tile.hasAttribute("aria-busy"))paintFilmTile(item.tile,raw,n);
     if(item.main){

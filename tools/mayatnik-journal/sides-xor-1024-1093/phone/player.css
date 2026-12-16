@@ -535,6 +535,7 @@ html{scrollbar-gutter:stable}
 #schemePhases:empty{display:none}
 #schemePhases>details{border-top:1px solid var(--line);padding-block:3px}
 #schemeStats summary{cursor:pointer;color:var(--ice);user-select:none}
+#schemeMotion{color:#ffe2b4;font-variant-numeric:tabular-nums}
 #schemeStats strong{font-weight:normal;color:#f3f7fa}
 #schemeStats .counts{display:block;color:#f3f7fa}
 #schemeStats .upper{color:var(--ice)}
@@ -1013,6 +1014,7 @@ html:has(#verticalFilm[open]){overflow:hidden}
 }
 #schemeDetail::backdrop{background:#02080dc9}
 #schemeDetail svg{display:block;height:auto;width:100%;pointer-events:none}
+#schemeDetail canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #schemeDetail svg .shape{stroke-width:1.6}
 #schemeDetail button{
   position:absolute;right:4px;top:4px;width:34px;height:34px;border:0;border-radius:50%;
