@@ -88,6 +88,7 @@ window.XorPlayerLayout=(()=>{
   function mount({frame,transport,onClose}){
     const dialog=$("layoutEditor"),canvas=$("layoutCanvas"),map=$("layoutMap");
     const phase=$("layoutPhase"),point=$("layoutPoint"),tip=$("layoutTip");
+    const chooser=$("layoutChooser"),choices=$("layoutChoices");
     const buttons=Object.fromEntries([...dialog.querySelectorAll("[data-act]")].map(b=>[b.dataset.act,b]));
     for(const b of Object.values(buttons))b.title=b.getAttribute("aria-label");
     [...$("layoutLegend").children].forEach((item,i)=>item.style.color=colors[i]);
@@ -120,7 +121,7 @@ window.XorPlayerLayout=(()=>{
     }
     function select(index,focus=false){
       chosen=index;
-      phase.selectedIndex=index;
+      phase.textContent=phaseName(index);
       tip.hidden=true;
       if(focus)center();
       hand=false;
@@ -323,9 +324,41 @@ window.XorPlayerLayout=(()=>{
       if(!hand&&hits.length)select(hits[(hits.indexOf(chosen)+1)%hits.length],true);
       else{camera={x:Math.round(p.x),y:Math.round(p.y)};schedule()}
     };
-    phase.onchange=()=>{
-      endDrag(false);select(phase.selectedIndex,true);
-      canvas.focus({preventScroll:true});
+    // Keep the choices in the page, without a separate browser menu window.
+    const phaseName=i=>i?"Фаза "+tiles[i].name:tiles[i].name;
+    phase.onclick=()=>{
+      endDrag(false);
+      choices.replaceChildren(...tiles.map((tile,i)=>{
+        const b=document.createElement("button");
+        b.type="button";
+        b.textContent=phaseName(i);
+        b.title=b.textContent+" · "+tile.turn*90+"°";
+        b.style.color=colors[tile.turn];
+        b.setAttribute("aria-pressed",String(i===chosen));
+        b.onclick=()=>{
+          select(i,true);
+          chooser.close();
+          canvas.focus({preventScroll:true});
+        };
+        return b;
+      }));
+      chooser.showModal();
+      choices.children[chosen].focus();
+    };
+    chooser.querySelector("header button").onclick=()=>chooser.close();
+    chooser.onclick=e=>{
+      if(e.target!==chooser)return;
+      const r=chooser.getBoundingClientRect();
+      if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)chooser.close();
+    };
+    choices.onkeydown=e=>{
+      const i=Array.prototype.indexOf.call(choices.children,e.target);
+      if(i<0)return;
+      const cols=getComputedStyle(choices).gridTemplateColumns.split(" ").length;
+      const next={ArrowLeft:i-1,ArrowRight:i+1,ArrowUp:i-cols,ArrowDown:i+cols,Home:0,End:tiles.length-1}[e.key];
+      if(next===undefined)return;
+      e.preventDefault();
+      choices.children[clamp(next,0,tiles.length-1)].focus();
     };
     function action(name){
       endDrag(false);
@@ -369,6 +402,7 @@ window.XorPlayerLayout=(()=>{
       if(!e.repeat||Object.hasOwn(moves,name))action(name);
     });
     dialog.addEventListener("close",()=>{
+      if(chooser.open)chooser.close();
       endDrag(false);
       cancelAnimationFrame(request);request=0;
       image=ink=values=view=overview=null;
@@ -390,8 +424,7 @@ window.XorPlayerLayout=(()=>{
         try{restore(JSON.parse(localStorage.getItem(key)))}catch{}
         history=[];chosen=0;hand=false;
         center();zoom=clamp(scale,minZoom,maxZoom);
-        phase.replaceChildren(...tiles.map((t,i)=>new Option(i?"Фаза "+t.name:t.name,String(i))));
-        phase.selectedIndex=0;
+        phase.textContent=phaseName(0);
         tip.textContent=initialTip;tip.hidden=false;
         dialog.showModal();
         canvas.focus({preventScroll:true});

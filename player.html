@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Плеер v130 · Зеркалиус</title>
+<title>Плеер v131 · Зеркалиус</title>
 <link rel="preload" href="_fonts/ZerkTeletype.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="_js/zerkalius-watermark.css?v=010">
 <link rel="stylesheet" href="_js/player-library.css?v=4">
-<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=130">
+<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=131">
 <script defer src="_js/zerkalius-watermark.js?v=013"></script>
 <script defer src="_js/player-library-session.js?v=6"></script>
 <script defer src="_js/player-work.js?v=2"></script>
@@ -16,7 +16,7 @@
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/colors.js?v=114"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/mark.js?v=10"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.js?v=112"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-layout.js?v=129"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-layout.js?v=131"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-vertical.js?v=128"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=130"></script>
 </head>
@@ -24,7 +24,7 @@
 <main>
 <section id="studio" aria-label="Плеер обоев">
 <div class="dock left">
-<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v130</span></div><small>СтороныЧерёд · 1/2</small></header>
+<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v131</span></div><small>СтороныЧерёд · 1/2</small></header>
 <aside id="paletteBar" aria-label="Палитры текущего кадра">
 <div id="basicPalettes" role="group" aria-label="Чёрно-белая, серая и RGB с чёрным и белым"></div>
 <button id="paletteToggle" aria-expanded="false" aria-controls="preset">Все палитры ↓</button>
@@ -389,7 +389,7 @@
       <button data-act="down" aria-label="Вниз на клетку">↓</button>
     </div>
     <div id="layoutDetails">
-      <select id="layoutPhase" aria-label="Выбранная фаза"></select>
+      <button type="button" id="layoutPhase" aria-haspopup="dialog" aria-controls="layoutChooser" title="Выбрать поле или фазу">Поле</button>
       <output id="layoutPose"></output>
       <div><button data-act="minus" aria-label="Уменьшить масштаб сборки вдвое">−</button>
         <button data-act="center" aria-label="Перейти к выбранной фазе">1×</button>
@@ -399,5 +399,11 @@
         <button data-act="pan" aria-label="Передвигать обзор без перемещения фаз" aria-pressed="false">✥</button></div>
     </div>
   </section>
+</dialog>
+<dialog id="layoutChooser" aria-labelledby="layoutChoiceTitle">
+  <header><span id="layoutChoiceTitle">Выбор фазы</span>
+    <button type="button" aria-label="Закрыть выбор фазы" title="Закрыть выбор фазы">×</button>
+  </header>
+  <div id="layoutChoices"></div>
 </dialog>
 </body></html>

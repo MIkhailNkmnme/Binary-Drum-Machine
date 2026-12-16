@@ -845,7 +845,7 @@ html:has(#layoutEditor[open]){overflow:hidden}
 #layoutEditor header{padding-top:max(5px,env(safe-area-inset-top))}
 #layoutHeading{font-size:14px;font-weight:400}
 #layoutFrame{margin-right:auto;padding-inline:8px;font-variant-numeric:tabular-nums}
-#layoutEditor :is(button,select){
+#layoutEditor button,#layoutChooser button{
   min-width:0;height:var(--key);font:20px/1 var(--player-font);background:#303438;color:#eee;
   border:0;border-radius:5px;padding:0;cursor:pointer;touch-action:manipulation;user-select:none
 }
@@ -881,7 +881,28 @@ html:has(#layoutEditor[open]){overflow:hidden}
 #layoutPad [data-act=right]{grid-area:2/3}
 #layoutPad [data-act=down]{grid-area:3/2}
 #layoutDetails{display:grid;width:clamp(108px,30vw,190px);gap:3px;min-width:0}
-#layoutDetails #layoutPhase{width:100%;font-size:12px;height:28px;padding:0 4px}
+#layoutDetails #layoutPhase{
+  display:flex;align-items:center;justify-content:space-between;gap:3px;
+  width:100%;font-size:12px;height:30px;padding:0 7px
+}
+#layoutPhase::after{content:"▦";font-size:16px;color:#ddd}
+#layoutChooser{
+  width:min(94vw,540px);max-width:none;max-height:82dvh;margin:auto;padding:10px;
+  color:#eee;background:#161b20;border:1px solid #45494b;border-radius:8px;
+  font:14px/1.3 var(--player-font)
+}
+#layoutChooser[open]{display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px}
+#layoutChooser::backdrop{background:#04080dbb}
+#layoutChooser header{display:flex;align-items:center;justify-content:space-between;padding-left:6px}
+#layoutChooser button{height:40px;padding:0 4px;font-size:13px;background:#303030}
+#layoutChooser header button{width:38px;height:38px;font-size:22px}
+#layoutChoices{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr));
+  overflow:auto;overscroll-behavior:contain;gap:5px;min-height:0;padding:2px
+}
+#layoutChoices button[aria-pressed=true]{box-shadow:inset 0 0 0 2px currentColor}
+#layoutChooser button:is(:hover,:focus-visible){background:#494949}
+#layoutChooser button:focus-visible{outline:1px solid white;outline-offset:1px}
 #layoutDetails>div{display:flex;gap:3px}
 #layoutDetails button{flex:1;height:clamp(32px,4.8svh,42px)}
 #layoutDetails [data-act=center]{font-size:13px}
