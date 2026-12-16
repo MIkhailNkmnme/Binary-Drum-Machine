@@ -132,8 +132,7 @@ a:hover{filter:brightness(.88)}
   position:absolute;inset:0;margin:auto;width:min(100%,max(280px,var(--center)));
   pointer-events:none;z-index:auto
 }
-#pictures.board #transport{z-index:3}
-#pictures.board #stage :is(#transport,.edge){pointer-events:auto}
+#pictures.board #stage .edge{pointer-events:auto}
 #pictures.board #stage .edge{width:min(6%,36px)}
 #pictures.board .family,#pictures.board .family .branch{display:contents}
 #pictures.board :is(.phaseTile,[data-sub],[data-pic="0"]){
@@ -301,22 +300,21 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 .transport button,.actions #loop,#cancel{flex:none;width:44px;height:44px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);padding:0;font-size:16px;background:linear-gradient(135deg,#1b2d3a,#101b23);position:relative}
 .transport button:before,.actions #loop:before,#cancel:before{content:"";position:absolute;inset:7px;border:1px solid;transform:rotate(45deg)}
 .transport [aria-pressed=true]:after,#loop[aria-pressed=true]:after,.transport button:focus-visible:after,#loop:focus-visible:after{content:"";position:absolute;inset:10px;border:1px solid;transform:rotate(45deg)}
+/* Keep the controls over the centre column, outside the clipped picture. */
+#transportRail{
+  --edge-shade:#0003;--edge-press:#0007;
+  position:fixed;top:0;left:0;width:0;height:100dvh;container-type:size;
+  z-index:40;pointer-events:none
+}
 #transport{
-  --size:min(156px,60cqh);--scale:1;--body-height:calc(var(--size) * var(--scale));--cap:0px;
+  pointer-events:auto;--size:min(156px,60cqh);--scale:1;--body-height:calc(var(--size) * var(--scale));--cap:0px;
   position:absolute;left:0;width:100%;height:var(--size);transform-origin:top;transform:scale(var(--scale));
-  top:clamp(var(--cap),calc(var(--transport-y,var(--auto-y,50%)) - var(--body-height) / 2),calc(100% - var(--body-height)));
+  top:clamp(var(--cap),calc(var(--transport-y,0%) - var(--body-height) / 2),calc(100% - var(--body-height)));
   padding:0;gap:0;user-select:none;touch-action:none;align-items:center;border:none;box-shadow:none;
   color:#fff;text-shadow:0 1px 2px black;--line:#fffd;--ice:white;transition:opacity .16s
 }
 /* At magnification the scale controls extend above the play diamond. */
 #transport:has(.scaleAdjust[data-level]){--cap:calc(var(--body-height) * .25)}
-#stage.sign-center #transport{--auto-y:100%}
-@container (max-height:380px){
-  #stage.sign-center #transport{--scale:.78}
-}
-@container (max-height:300px){
-  #stage.sign-center #transport{--scale:.6}
-}
 #playDiamond{
   position:absolute;left:50%;top:0;transform:translateX(-50%);height:100%;aspect-ratio:1;
   pointer-events:none
@@ -404,10 +402,11 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
   background:currentColor
 }
 #transport #less::before{clip-path:inset(41% 0)}
-/* The transparent strip is its own hover target, including while paused. */
+/* Keep a first-touch target while the controls are hidden. */
+#transportRail.offscreen #transport:not(.pointed,.dragging,.touch,:focus-within,:has(#abortSeek:not([hidden]))){pointer-events:none}
 #transport:not(.pointed,.touch,.dragging,:active,:has(:focus-visible),:has(#abortSeek:not([hidden]))){opacity:0}
-#stage #transport:not(.pointed,.touch,.dragging,:active,:has(:focus-visible),:has(#abortSeek:not([hidden]))) *{pointer-events:none}
-#stage #transport.dragging,#stage #transport.dragging *{cursor:grabbing}
+#transportRail #transport:not(.pointed,.touch,.dragging,:active,:has(:focus-visible),:has(#abortSeek:not([hidden]))) *{pointer-events:none}
+#transportRail #transport.dragging,#transportRail #transport.dragging *{cursor:grabbing}
 /* Keep the field visible through the transport, as at the two edges. */
 #transport,#filmConsole{--ice:#eee;--line:#ddd}
 #transport{--key-hover:#0005;--key-active:var(--edge-press)}
@@ -454,8 +453,8 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 /* Keep hover on its own layer so the click flash fades back to it. */
 @media (any-hover:hover){
   #stage:not(.sign-hover) .edge:enabled:hover::before,
-  #stage:has(#back:enabled:hover,.stepCue[for="back"]:hover) #leftStep:enabled::before,
-  #stage:has(#next:enabled:hover,.stepCue[for="next"]:hover) #rightStep:enabled::before{
+  #studio:has(#back:enabled:hover,.stepCue[for="back"]:hover) #leftStep:enabled::before,
+  #studio:has(#next:enabled:hover,.stepCue[for="next"]:hover) #rightStep:enabled::before{
     content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
     background:var(--edge-shade)
   }
@@ -669,7 +668,7 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 }
 #pictures.filmMode #stage{z-index:var(--depth,30)}
 /* Keep the hidden controls inside the central frame. Expand on demand only. */
-#pictures.filmMode.compactFilm #transport:is(.pointed,.touch,:focus-within,:has(#abortSeek:not([hidden]))){
+#pictures.filmMode.compactFilm ~ #transportRail #transport:is(.pointed,.touch,:focus-within,:has(#abortSeek:not([hidden]))){
   left:50%;translate:-50% 0;min-width:min(280px,90vw)
 }
 #pictures.filmMode.compactFilm.averaged :is(#stage,.pastFrame){outline:none}
@@ -694,7 +693,7 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 #pictures .filmPhase canvas{display:block;width:100%;height:100%;transform:translate(calc((var(--pan-preview-x) + var(--pan-base-x,0px)) * var(--phase-size)),calc((var(--pan-preview-y) + var(--pan-base-y,0px)) * var(--phase-size)))}
 #pictures.filmMode .edge{touch-action:pinch-zoom}
 #pictures.filmMode.moving,#pictures.filmMode.moving *{cursor:grabbing}
-#pictures.filmMode.moving #transport{opacity:0;pointer-events:none}
+#pictures.filmMode.moving ~ #transportRail #transport:not(.pointed,.dragging){opacity:0;pointer-events:none}
 #pictures.filmMode #progress{z-index:calc(var(--depth,30) + 1)}
 #pictures .pastFrame{
   padding:0;border:0;cursor:pointer;color:var(--ice);background:transparent;
@@ -784,8 +783,8 @@ html:has(#studio.filmActive){scrollbar-gutter:auto}
 #pictures.spirals .spiralDiamond{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 #pictures.spirals .spiralDiamond>.phaseTag{right:10%}
 #pictures.spirals #stage .filmPhase{cursor:grab}
-#pictures.spirals #stage :is(.edge,#transport){z-index:2}
-#pictures.spirals .stepAdjust{display:none}
+#pictures.spirals #stage .edge{z-index:2}
+#pictures.spirals ~ #transportRail .stepAdjust{display:none}
 #pictures.spirals .filmPhase:hover>.phaseTag{opacity:1}
 #pictures.spirals #stage .filmPhases::after{content:"";position:absolute;inset:auto 0 0;height:2px;background:var(--ice);pointer-events:none}
 #pictures.spirals .pastFrame:focus-visible{outline:1px solid var(--ice)}
@@ -862,10 +861,11 @@ html:has(#layoutEditor[open]){overflow:hidden}
 #layoutPoint{width:15px;height:15px;filter:drop-shadow(0 0 1px black) drop-shadow(0 0 2px black)}
 #layoutPoint::before,#layoutPoint::after{content:"";position:absolute;inset:7px 0;background:white}
 #layoutPoint::after{inset:0 7px}
-#layoutTip{
+#layoutTip,#layoutAverage{
   top:8px;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;text-align:center;
   background:#191d21e8;color:#ddd;border-radius:5px;padding:6px 10px;font-size:12px
 }
+#layoutAverage{position:absolute;pointer-events:none;top:auto;bottom:8px;color:#a4e8e2}
 #layoutTools{gap:clamp(6px,3vw,44px);padding-block:6px max(6px,env(safe-area-inset-bottom))}
 #layoutOverview{
   width:clamp(110px,34vw,260px);height:calc(3 * var(--key) + 6px);min-width:0;
@@ -977,4 +977,48 @@ html:has(#verticalFilm[open]){overflow:hidden}
   #verticalFilm .verticalFrames{grid-row:3}
   #verticalRuleInfo{grid-row:2}
   #verticalFilm{font-size:11px}
+}
+
+/* Coordinate labels are independent of the bitmap and its export size. */
+.schemeDimensions{display:none}
+#studio.measured #pictures:not(.spirals) .schemeDimensions{
+  position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none;
+  z-index:1;overflow:hidden
+}
+#studio.measured #pictures.board .schemeDimensions{
+  inset:auto;left:var(--slice-x);top:var(--slice-y);width:var(--slice-w);height:var(--slice-h)
+}
+#studio.measured #pictures.rectangles:not(.filmMode) :is([data-pic],[data-sub]){
+  background:transparent;border-radius:0;outline:none
+}
+#studio.measured #pictures.rectangles:not(.filmMode) :is([data-pic],[data-sub]):focus-visible{
+  outline:1px dashed #ddd
+}
+#studio.measured #pictures.rectangles:not(.filmMode) .phaseMap,
+#studio.measured #pictures:not(.filmMode) .phaseTag{display:none}
+#studio.measured #pictures:not(.filmMode) .phaseTile .phaseGo{z-index:3}
+#studio.measured #pictures:not(.filmMode) :is([data-pic]:not([data-pic="0"]),[data-sub]){cursor:zoom-in}
+:is(.schemeDimensions,#schemeDetail svg) text{
+  font-family:var(--player-font);text-anchor:middle;dominant-baseline:central;
+  paint-order:stroke fill;stroke:#08141e;stroke-width:3.5px;stroke-linejoin:round
+}
+:is(.schemeDimensions,#schemeDetail svg) path{
+  fill:none;stroke-width:1;stroke-linecap:round;vector-effect:non-scaling-stroke;
+  filter:drop-shadow(0 0 1px #06121f)
+}
+:is(.schemeDimensions,#schemeDetail svg) .guide{opacity:.55;stroke-dasharray:3 4;filter:none}
+#schemeDetail{
+  margin:auto;padding:0;border:1px solid var(--line);border-radius:8px;color:#fff;
+  width:min(94vw,70svh,520px);max-width:none;max-height:none;background:#101d26
+}
+#schemeDetail::backdrop{background:#02080dc9}
+#schemeDetail svg{display:block;height:auto;width:100%;pointer-events:none}
+#schemeDetail svg .shape{stroke-width:1.6}
+#schemeDetail button{
+  position:absolute;right:4px;top:4px;width:34px;height:34px;border:0;border-radius:50%;
+  font:22px/1 var(--player-font);color:#eee;background:#303030;cursor:pointer
+}
+#schemeDetail button:is(:hover,:focus-visible){background:#454545}
+#studio.measured #pictures:not(.filmMode) [data-pic="0"] .schemeDimensions text{
+  pointer-events:visiblePainted;cursor:zoom-in
 }

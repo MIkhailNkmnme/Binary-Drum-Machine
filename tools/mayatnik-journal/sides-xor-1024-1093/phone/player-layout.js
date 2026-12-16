@@ -4,6 +4,7 @@ window.XorPlayerLayout=(()=>{
   const moves={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
   const $=id=>document.getElementById(id);
   const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+  const minZoom=1/256,maxZoom=256,blockSide=256;
 
   // Source address of the upper left cell and the strides for the two screen axes.
   // Recompute from the original samples on every turn, including odd-sized phases.
@@ -48,6 +49,42 @@ window.XorPlayerLayout=(()=>{
     }
   }
 
+  // Each block is aligned with output pixels at every reduction level.
+  // Visit only blocks containing phases, even if the view spans millions of cells.
+  function reduce(tiles,f,left,top,width,height,sample,out,scratch){
+    out.fill(0);
+    const side=blockSide,span=side/sample,columns=Math.ceil(width/span);
+    const blocks=new Set();
+    for(const tile of tiles){
+      const a=raster(tile,f.raw.width);
+      const x=a.x-left,y=a.y-top;
+      const endX=Math.min(columns,Math.ceil((x+a.width)/side));
+      const endY=Math.min(Math.ceil(height/span),Math.ceil((y+a.height)/side));
+      for(let j=Math.max(0,Math.floor(y/side));j<endY;j++){
+        for(let i=Math.max(0,Math.floor(x/side));i<endX;i++)blocks.add(j*columns+i);
+      }
+    }
+    const {bits,colors}=scratch;
+    for(const block of blocks){
+      const x=block%columns*span,y=Math.floor(block/columns)*span;
+      const w=Math.min(span,width-x),h=Math.min(span,height-y),pitch=w*sample;
+      compose(tiles,f,left+x*sample,top+y*sample,pitch,h*sample,bits,colors);
+      // Resolve XOR per cell first. Empty cells contribute no colour or weight.
+      for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+        let r=0,g=0,b=0,n=0;
+        for(let row=0;row<sample;row++){
+          let p=(j*sample+row)*pitch+i*sample;
+          for(let col=0;col<sample;col++,p++){
+            if(bits[p]<0)continue;
+            const c=colors[p];
+            r+=c&255;g+=c>>>8&255;b+=c>>>16&255;n++;
+          }
+        }
+        if(n)out[(y+j)*width+x+i]=0xff000000|Math.round(r/n)|Math.round(g/n)<<8|Math.round(b/n)<<16;
+      }
+    }
+  }
+
   function mount({frame,transport,onClose}){
     const dialog=$("layoutEditor"),canvas=$("layoutCanvas"),map=$("layoutMap");
     const phase=$("layoutPhase"),point=$("layoutPoint"),tip=$("layoutTip");
@@ -58,6 +95,7 @@ window.XorPlayerLayout=(()=>{
     const cells=document.createElement("canvas"),cellCtx=cells.getContext("2d");
     let tiles=[],chosen=0,key,zoom=1,camera={x:0,y:0},view,overview,drag,hand=false;
     let image,ink,values,request=0,history=[];
+    const scratch={bits:new Int8Array(blockSide**2),colors:new Uint32Array(blockSide**2)};
     const initialTip=tip.textContent;
     const selected=()=>tiles[chosen];
     const positions=()=>tiles.map(({x,y,turn})=>[x,y,turn]);
@@ -129,29 +167,38 @@ window.XorPlayerLayout=(()=>{
     function render(){
       if(!dialog.open)return;
       const f=frame(),[width,height]=size(canvas);
-      const w=Math.ceil(width/zoom),h=Math.ceil(height/zoom);
-      const left=camera.x-Math.floor(w/2),top=camera.y-Math.floor(h/2);
-      view={left,top,w,h};
+      // Snap to screen pixels when enlarged, and to source cells when reduced.
+      const origin=(c,length)=>zoom>1?Math.round((c+.5)*zoom-length/2)/zoom:
+        Math.round(c)-Math.floor(length/2)/zoom-Math.floor(.5/zoom);
+      const left=origin(camera.x,width),top=origin(camera.y,height);
+      view={left,top,w:width/zoom,h:height/zoom};
+      const x0=Math.floor(left),y0=Math.floor(top);
+      const dx=(x0-left)*zoom,dy=(y0-top)*zoom;
+      const w=zoom<1?width:Math.ceil((width-dx)/zoom);
+      const h=zoom<1?height:Math.ceil((height-dy)/zoom);
       if(!image||image.width!==w||image.height!==h){
         cells.width=w;cells.height=h;
         image=cellCtx.createImageData(w,h);
         ink=new Uint32Array(image.data.buffer);values=new Int8Array(w*h);
       }
-      compose(tiles,f,left,top,w,h,values,ink);
-      if(zoom===1)ctx.putImageData(image,0,0);
+      if(zoom<1)reduce(tiles,f,left,top,w,h,1/zoom,ink,scratch);
+      else compose(tiles,f,x0,y0,w,h,values,ink);
+      if(zoom<=1)ctx.putImageData(image,0,0);
       else{
         cellCtx.putImageData(image,0,0);
         ctx.imageSmoothingEnabled=false;
         ctx.clearRect(0,0,width,height);
-        ctx.drawImage(cells,0,0,w*zoom,h*zoom);
-        if(zoom===8){
+        ctx.drawImage(cells,dx,dy,w*zoom,h*zoom);
+        if(zoom>=8){
           const {digitRows}=f.engine;
+          const unit=zoom/8;
           for(let p=0;p<values.length;p++){
             const bit=values[p];
             if(bit<0)continue;
-            const c=ink[p],glyph=digitRows[bit],x=p%w*8+3,y=Math.floor(p/w)*8+2;
+            const c=ink[p],glyph=digitRows[bit];
+            const x=dx+p%w*zoom+Math.round(2.5*unit),y=dy+Math.floor(p/w)*zoom+Math.round(1.5*unit);
             ctx.fillStyle=299*(c&255)+587*(c>>>8&255)+114*(c>>>16&255)<128000?"white":"black";
-            for(let j=0;j<5;j++)for(let i=0;i<3;i++)if(glyph[j]&(4>>i))ctx.fillRect(x+i,y+j,1,1);
+            for(let j=0;j<5;j++)for(let i=0;i<3;i++)if(glyph[j]&(4>>i))ctx.fillRect(x+i*unit,y+j*unit,unit,unit);
           }
         }
       }
@@ -165,8 +212,12 @@ window.XorPlayerLayout=(()=>{
       buttons.play.textContent=f.playing?"Ⅱ":"▶";
       buttons.play.title=f.playing?"Пауза":"Пуск";
       buttons.play.setAttribute("aria-label",buttons.play.title);
-      buttons.minus.disabled=zoom<=1;buttons.plus.disabled=zoom>=8;
-      buttons.center.textContent=zoom+"×";
+      buttons.minus.disabled=zoom<=minZoom;buttons.plus.disabled=zoom>=maxZoom;
+      const level=Math.log2(zoom),ratio=zoom<1?"1/"+(1/zoom):String(zoom);
+      buttons.center.textContent=level<0?"−"+(-level):level>0?"+"+level:"1×";
+      buttons.center.title="Масштаб "+ratio+"×. Перейти к выбранной фазе";
+      buttons.center.setAttribute("aria-label",buttons.center.title);
+      $("layoutAverage").hidden=zoom>=1;
       buttons.undo.disabled=!history.length;
       if(buttons.pan.getAttribute("aria-pressed")!==String(hand)){
         buttons.pan.setAttribute("aria-pressed",String(hand));
@@ -202,6 +253,32 @@ window.XorPlayerLayout=(()=>{
       return surface===map?{x:(u-overview.x)/overview.scale,y:(v-overview.y)/overview.scale}:
         {x:view.left+u/zoom,y:view.top+v/zoom};
     }
+    function changeZoom(direction,event){
+      const next=clamp(zoom*2**direction,minZoom,maxZoom);
+      if(next===zoom)return;
+      if(event){
+        const rect=canvas.getBoundingClientRect();
+        const shift=1/zoom-1/next;
+        camera.x+=((event.clientX-rect.left)/rect.width-.5)*canvas.width*shift;
+        camera.y+=((event.clientY-rect.top)/rect.height-.5)*canvas.height*shift;
+      }
+      zoom=next;
+      tip.hidden=true;
+      schedule();
+    }
+    let wheelSum=0,lastWheel=-Infinity;
+    canvas.addEventListener("wheel",e=>{
+      if(e.ctrlKey||e.metaKey||!e.deltaY)return;
+      e.preventDefault();
+      if(drag)return;
+      const first=e.timeStamp-lastWheel>180;
+      if(first||Math.sign(wheelSum)!==Math.sign(e.deltaY))wheelSum=0;
+      lastWheel=e.timeStamp;
+      wheelSum+=e.deltaY;
+      if(!first&&!e.deltaMode&&Math.abs(wheelSum)<40)return;
+      changeZoom(-Math.sign(wheelSum),e);
+      wheelSum=0;
+    },{passive:false});
     canvas.onpointerdown=e=>{
       if(!e.isPrimary||e.button!==0||drag||!view)return;
       e.preventDefault();
@@ -221,8 +298,9 @@ window.XorPlayerLayout=(()=>{
       if(!drag.moved&&Math.hypot(dx,dy)<(e.pointerType==="touch"?4:1))return;
       drag.moved=true;
       const direction=drag.target===camera?-1:1;
-      drag.target.x=drag.baseX+direction*Math.round(dx*canvas.width/canvas.clientWidth/zoom);
-      drag.target.y=drag.baseY+direction*Math.round(dy*canvas.height/canvas.clientHeight/zoom);
+      const delta=pixels=>direction<0?-pixels/zoom:Math.round(pixels/zoom);
+      drag.target.x=drag.baseX+delta(dx*canvas.width/canvas.clientWidth);
+      drag.target.y=drag.baseY+delta(dy*canvas.height/canvas.clientHeight);
       schedule();
     }
     function endDrag(cancel){
@@ -262,7 +340,7 @@ window.XorPlayerLayout=(()=>{
         camera.y+=dy*Math.max(1,Math.round(view.h/5));
       }else if(hand&&name==="turn")return;
       else if(name==="plus"||name==="minus"){
-        zoom=clamp(zoom*(name==="plus"?2:.5),1,8);
+        changeZoom(name==="plus"?1:-1);
       }else if(name==="undo"){
         const last=history.pop();
         if(last){restore(last.previous);select(last.chosen,true);save()}
@@ -311,7 +389,7 @@ window.XorPlayerLayout=(()=>{
         tiles=initial.map(t=>({...t,turn:0,startX:t.x,startY:t.y}));
         try{restore(JSON.parse(localStorage.getItem(key)))}catch{}
         history=[];chosen=0;hand=false;
-        center();zoom=clamp(scale,1,8);
+        center();zoom=clamp(scale,minZoom,maxZoom);
         phase.replaceChildren(...tiles.map((t,i)=>new Option(i?"Фаза "+t.name:t.name,String(i))));
         phase.selectedIndex=0;
         tip.textContent=initialTip;tip.hidden=false;

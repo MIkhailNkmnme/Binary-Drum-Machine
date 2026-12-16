@@ -103,6 +103,7 @@ function syncDiamondEdges(){
 function syncDisplayModes(){
   syncDiamondEdges();
   $("studio").classList.toggle("bitsOnly",bitsOnly);
+  $("studio").classList.toggle("measured",scheme);
   bitsButton.setAttribute("aria-pressed",String(bitsOnly));
   bitsButton.title=bitsOnly?"Вернуть фон и подписи":"Убрать фон и оставить только ячейки битов";
   schemeButton.setAttribute("aria-pressed",String(scheme));
@@ -449,10 +450,13 @@ function schemeCounts(base,depth){
     return [zeros,ones];
   };
 }
-const schemeRows=[];
+const schemeRows=[],schemeIndex=new Map();
+const schemeMeasure=n=>n+(n%2?"Н":"Ч");
+const schemeDetail=$("schemeDetail");
+let enlargedPhase=null;
 function schemeDetails(path){
   const {width,height,upper,lower,offset,overlap,dx,dy,step}=schemeMeasures(path);
-  const parity=n=>n%2?"Н":"Ч",measure=n=>n+parity(n);
+  const measure=schemeMeasure;
   const main=path.length===chain.length;
   const row=document.createElement(main?"div":"details"),heading=document.createElement(main?"strong":"summary");
   heading.textContent=schemeLabel(path)+"  "+measure(width)+" × "+measure(height);
@@ -463,13 +467,16 @@ function schemeDetails(path){
   top.textContent="↑ "+measure(upper);bottom.textContent="↓ "+measure(lower);
   row.append(top,"  ",bottom,document.createElement("br"),"Δ "+measure(offset)+" · XOR "+measure(overlap));
   const split=n=>"Ч "+Math.floor(n/2)+" · Н "+Math.ceil(n/2);
-  row.append(document.createElement("br"),"Строки "+split(height),
-    document.createElement("br"),"Столбцы "+split(width));
-  if(step>1)row.append(document.createElement("br"),"Начало "+measure(dy+1)+" / "+measure(dx+1)+" · ×"+step);
+  const lines=["Строки "+split(height),"Столбцы "+split(width)];
+  if(step>1)lines.push("Начало "+measure(dy+1)+" / "+measure(dx+1)+" · ×"+step);
+  for(const line of lines)row.append(document.createElement("br"),line);
   const output=document.createElement("span");
   output.className="counts";
   row.append(output);
-  schemeRows.push({output,path:path.slice(chain.length)});
+  const item={output,path:path.slice(chain.length),title:heading.textContent,lines,
+    width,height,upper,lower,offset,overlap};
+  schemeRows.push(item);
+  schemeIndex.set(item.path.join(""),item);
   row.title="Ширина × высота. Высоты верхнего и нижнего ромбов, сдвиг и перекрытие в строках."+
     (step>1?" Первая строка "+(dy+1)+", первый столбец "+(dx+1)+", шаг "+step+".":"");
   return row;
@@ -479,7 +486,7 @@ function updateSchemeStats(){
   const key=[rawField.width,rawField.height,chain.join(""),visibleDepth].join(":");
   if(key!==schemeStatsKey){
     schemeStatsKey=key;
-    schemeRows.length=0;
+    schemeRows.length=0;schemeIndex.clear();
     $("schemeField").replaceChildren(schemeDetails(chain));
     const list=$("schemePhases"),items=[];
     for(let depth=1;depth<=visibleDepth;depth++){
@@ -493,6 +500,131 @@ function updateSchemeStats(){
     const [zeros,ones]=counts(path);
     output.textContent="0 × "+zeros+" · 1 × "+ones;
   }
+  if(schemeDetail.open)enlargeScheme(enlargedPhase);
+}
+// The dimensions refer to the sampled rows, while the extension lines follow
+// the exact projected tips (including half-cell offsets in even phases).
+function schemeDrawing(item,w,h,box,diamond,detail=false){
+  const {title,lines,output,width,height,upper,lower,offset,overlap}=item;
+  const {l,r,t,b,second,firstEnd}=box,m=schemeMeasure;
+  const cx=(l+r)/2,cy=(t+b)/2,ink="#f2f7fb",blue="#8ff9f9",orange="#ffce90";
+  const fs=detail?13:clamp(Math.min(w/23,h/27),9,14);
+  const parts=[];
+  function text(label,x,y,color=ink,vertical=false,max=w-8){
+    const length=label.length*fs*.75;
+    const fit=length>max?' textLength="'+Math.max(1,max)+'" lengthAdjust="spacingAndGlyphs"':"";
+    const counts=label===output.textContent?' class="schemeBitCount"':"";
+    parts.push('<text'+counts+' transform="translate('+x+' '+y+')'+(vertical?' rotate(-90)':'')+
+      '" fill="'+color+'" style="font-size:'+fs+'px"'+fit+'>'+label+'</text>');
+  }
+  function line(d,color,kind=""){
+    parts.push('<path class="'+kind+'" d="'+d+'" stroke="'+color+'"/>');
+  }
+  // End ticks remain visible for spans too short for an internal arrow.
+  function dim(x,y,end,vertical,label,color){
+    const start=vertical?y:x,span=end-start;
+    if(span<=0)return;
+    const point=(a,c)=>vertical?(x+c)+" "+a:a+" "+(y+c);
+    const tick=a=>"M"+point(a,-4)+" L"+point(a,4);
+    const arrow=(a,s)=>"M"+point(a+s,-2.5)+" L"+point(a,0)+" L"+point(a+s,2.5);
+    line("M"+point(start,0)+" L"+point(end,0)+tick(start)+tick(end)+
+      (span>18?arrow(start,5)+arrow(end,-5):""),color);
+    if(span>=fs*2)text(label,vertical?x:(x+end)/2,vertical?(y+end)/2:y,color,vertical,span-10);
+  }
+  const compact=diamond||w<150||h<158||r-l<fs*7||b-t<fs*10||l<0||r>w||t<0||b>h;
+  if(compact){
+    // Keep text inside the inscribed square of a clipped diamond.
+    const maxW=diamond?Math.min(w,(b-t)*.54):w;
+    const maxH=diamond?Math.min(h,(b-t)*.44):h;
+    const x=clamp(cx,maxW/2,w-maxW/2),y=clamp(cy,maxH/2,h-maxH/2);
+    const content=[title,"↑ "+m(upper)+"   ↓ "+m(lower),"Δ "+m(offset)+" · XOR "+m(overlap),...lines,output.textContent];
+    if(maxW>=fs*14&&maxH>=fs*content.length*1.4){
+      content.forEach((label,i)=>text(label,x,y+(i-(content.length-1)/2)*fs*1.4,ink,false,maxW-6));
+    }else if(maxW>=42&&maxH>fs*1.4){
+      text(title,x,y,ink,false,maxW-4);
+    }
+    return parts.join("");
+  }
+  if(detail){
+    for(const [a,z,color] of [[t,firstEnd,blue],[second,b,orange]]){
+      const mid=(a+z)/2;
+      line("M"+cx+" "+a+" L"+r+" "+mid+" L"+cx+" "+z+" L"+l+" "+mid+"Z",color,"shape");
+    }
+  }
+  const gap=fs*1.55,outer=Math.min(l,w-r)>=gap*2.3;
+  const ax=outer?l-gap:gap*.6,bx=outer?r+gap:w-gap*.6;
+  const left=ax+(outer?-gap:gap),right=bx+(outer?gap:-gap);
+  const head=t>=2.8*fs?t-1.5*fs:fs*1.3;
+  const footer=Math.min(b+gap,h-gap*lines.length-fs);
+  const outside=outer&&t>=2.8*fs&&footer>b;
+  if(outside){
+    const guide=(a,y,z)=>"M"+a+" "+y+" H"+z;
+    line("M"+l+" "+head+" V"+(t+firstEnd)/2+" M"+r+" "+head+" V"+(second+b)/2+
+      guide(left,t,right)+guide(left,b,right)+guide(cx,second,right)+guide(ax,firstEnd,right),ink,"guide");
+  }
+  dim(l,head,r,false,m(width),ink);
+  dim(left,t,b,true,m(height),ink);
+  dim(ax,t,firstEnd,true,"↑ "+m(upper),blue);
+  dim(bx,second,b,true,"↓ "+m(lower),orange);
+  dim(right,t,second,true,"Δ "+m(offset),ink);
+  dim(right,second,firstEnd,true,"XOR "+m(overlap),ink);
+  const space=Math.max(fs*8,Math.min(w-8,outer?w-8:w-5*gap));
+  if(head>=2.4*fs)text(title,w/2,head-gap,ink,false,w-8);
+  else text(title,w/2,head+gap,ink,false,space);
+  [...lines,output.textContent].forEach((label,i)=>text(label,w/2,footer+i*gap,i===lines.length?ink:"#c2d7e7",false,space));
+  return parts.join("");
+}
+// On a new frame only the two counts change. Keep the dimension lines in place.
+function writeScheme(svg,item,w,h,box,diamond,detail=false){
+  const stamp=[schemeStatsKey,item.title,w,h,...Object.values(box),diamond,detail,item.output.textContent.length].join(":");
+  if(svg.dataset.geometry!==stamp){
+    svg.dataset.geometry=stamp;
+    svg.innerHTML=schemeDrawing(item,w,h,box,diamond,detail);
+  }else{
+    const counts=svg.querySelector(".schemeBitCount");
+    if(counts&&counts.textContent!==item.output.textContent)counts.textContent=item.output.textContent;
+  }
+}
+function enlargeScheme(key){
+  const item=schemeIndex.get(key);
+  if(!item)return;
+  enlargedPhase=key;
+  const svg=schemeDetail.querySelector("svg");
+  const radius=149*rawField.width/rawField.height;
+  const box={l:182-radius,r:182+radius,t:60,b:358,second:358-2*radius,firstEnd:60+2*radius};
+  svg.setAttribute("aria-label",item.title);
+  writeScheme(svg,item,364,460,box,false,true);
+  if(!schemeDetail.open)schemeDetail.showModal();
+}
+function annotateScheme(ctx,path,x,y,r,shift,line){
+  const canvas=ctx.canvas,button=canvas.parentElement;
+  if(canvas!==screen&&!sidePaths.has(button))return;
+  const w=canvas.width,h=canvas.height,d=devicePixelRatio;
+  const l=x-r,t=y-r,right=x+r,b=y+r+shift;
+  if(!diamondWindows&&!film){
+    // Keep the dark outer stroke at each tip. The canvas and hit area retain
+    // their coordinates, so dragging and zooming still use the original grid.
+    const pad=Math.ceil(1.5*line)+1;
+    const a=clamp(Math.floor(l)-pad,0,w),z=clamp(Math.ceil(right)+pad,0,w);
+    const u=clamp(Math.floor(t)-pad,0,h),v=clamp(Math.ceil(b)+pad,0,h);
+    ctx.clearRect(0,0,w,u);ctx.clearRect(0,v,w,h-v);
+    ctx.clearRect(0,u,a,v-u);ctx.clearRect(z,u,w-z,v-u);
+  }
+  const key=path.join(""),item=schemeIndex.get(key);
+  if(!item)return;
+  let svg=button.querySelector(".schemeDimensions");
+  if(!svg){
+    svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    svg.classList.add("schemeDimensions");
+    svg.setAttribute("aria-hidden","true");
+    button.append(svg);
+  }
+  svg.dataset.phase=key;
+  svg.setAttribute("viewBox","0 0 "+w/d+" "+h/d);
+  if(board)svg.style.cssText=canvas.style.cssText;
+  else svg.removeAttribute("style");
+  const box={l:l/d,r:right/d,t:t/d,b:b/d,second:(t+shift)/d,firstEnd:(y+r)/d};
+  writeScheme(svg,item,w/d,h/d,box,!!board);
 }
 function placeSchemePanel(){
   const panel=$("schemePanel");
@@ -606,9 +738,9 @@ let palette,recipe;
 const backgrounds=new Map();
 let reached=0,readyFrames=[0];
 const ready=$("ready");
-let playRadius=0;
+let syncTransportRail=()=>{};
 function syncPlayRadius(){
-  playRadius=$("play").offsetHeight/2;
+  const playRadius=$("play").offsetHeight/2;
   $("transport").style.setProperty("--play-radius",playRadius+"px");
 }
 function syncReady(keep=false,seeking=false){
@@ -1169,12 +1301,12 @@ function drawZero(ctx,left,top,step,path,at=current,base=chain,stroke=0){
   const {dx,dy,step:stride}=phaseGrid(rawField,[...base,...path]);
   const scale=1/(step*stride),mid=(rawField.width-1)/2;
   const x=left+.5/step+(mid-dx)*scale,r=rawField.width*scale/2;
+  const upperY=top+.5/step+(mid-dy)*scale,shift=(rawField.height-rawField.width)*scale;
   const line=stroke||((ctx.canvas===screen||ctx.canvas===reel.scratch)?Math.max(1,devicePixelRatio):1);
   ctx.save();
   ctx.lineJoin="round";
   for(const lower of [false,true]){
-    const shift=lower?rawField.height-rawField.width:0;
-    const y=top+.5/step+(mid+shift-dy)*scale;
+    const y=upperY+(lower?shift:0);
     ctx.beginPath();
     ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);
     ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath();
@@ -1182,6 +1314,7 @@ function drawZero(ctx,left,top,step,path,at=current,base=chain,stroke=0){
     ctx.lineWidth=line;ctx.strokeStyle=lower?"#ffce90":"#8ff9f9";ctx.stroke();
   }
   ctx.restore();
+  if(scheme)annotateScheme(ctx,path,x,upperY,r,shift,line);
 }
 // One sample occupies one pixel. Explicit magnification repeats it an integer
 // number of times. The returned bounds locate the visible part of the grid.
@@ -1465,10 +1598,9 @@ function drawMainSigns(w,h,grid,diamond,step){
   mainSigns.hidden=!!film?.spirals||!showScreenSigns(w,grid.width,step);
   if(mainSigns.hidden){
     highlightSign(-1);
-    $("stage").classList.remove("sign-center");
     return;
   }
-  let width=w,height=h,lowerControls=signPosition==="center";
+  let width=w,height=h;
   const inside=diamond&&!film&&(board||signPosition==="split");
   if(inside&&signPosition==="split"){
     const radius=Math.min(w,h,Math.max(grid.width,grid.height))/2;
@@ -1478,11 +1610,9 @@ function drawMainSigns(w,h,grid,diamond,step){
     const distance=Math.min(Math.max(grid.height*.35,width*.25),radius-width/2);
     const [top,bottom]=XorMark.centers(1,1,"split");
     height=Math.round(2*distance/(bottom-top));
-    lowerControls=distance<playRadius*devicePixelRatio+Math.max(9*devicePixelRatio,width*.055);
   }else if(inside){
     width=height=Math.floor(Math.min(w,h)/2);
   }
-  $("stage").classList.toggle("sign-center",lowerControls);
   const ratio=board?Math.min(1,1536/Math.max(width,height)):1;
   const bitmapWidth=Math.round(width*ratio),bitmapHeight=Math.round(height*ratio);
   if(mainSigns.width!==bitmapWidth)mainSigns.width=bitmapWidth;
@@ -2131,7 +2261,7 @@ function setSpirals(active,depth=1){
   film.preview=null;
   delete film.panPriority;
   pics[0].classList.remove("phaseDiamond");
-  $("stage").classList.remove("panPending","sign-center");
+  $("stage").classList.remove("panPending");
   clearFilm();
   if(active){
     cx=cy=.5;average=true;setMode("fit");setStep(1,false);
@@ -2374,6 +2504,7 @@ function bindFilm(){
 function positionFilm(){
   pictures.style.setProperty("--shift-x",film.shift*film.pitch+"px");
   pictures.style.setProperty("--shift-y",film.vertical*film.height+"px");
+  syncTransportRail();
 }
 // Flatten the clip and the signature at display resolution. Bound memory on
 // high-density screens without retaining the underlying per-cell bit planes.
@@ -2749,7 +2880,7 @@ async function fillFilm(job,missing,sample,zoom){
     checkpointUI?.queueAuto();
   }
 }
-function bindTransportPosition(stage,transport){
+function bindTransportPosition(rail,transport){
   const key="xor.phone.transportY";
   let press=null,blockClick=false;
   function place(y){
@@ -2767,9 +2898,9 @@ function bindTransportPosition(stage,transport){
     const value=localStorage.getItem(key);
     if(value!==null&&+value>=0&&+value<=100)place(+value);
   }catch{}
-  // Measure the visible centre, including any automatic shift for the captions.
+  // Store the actual centre as a percentage of the browser viewport.
   function position(){
-    const area=stage.getBoundingClientRect(),r=transport.getBoundingClientRect();
+    const area=rail.getBoundingClientRect(),r=transport.getBoundingClientRect();
     return {center:r.top+r.height/2-area.top,height:area.height};
   }
   transport.addEventListener("pointerdown",e=>{
@@ -2856,24 +2987,49 @@ function bindStage(){
     showView(true);
   },true);
   stage.addEventListener("pointerleave",()=>hover(-1));
-  const transport=$("transport");
-  bindTransportPosition(stage,transport);
+  const transport=$("transport"),rail=$("transportRail");
+  bindTransportPosition(rail,transport);
+  let cursorX=null;
+  function trackColumn(){
+    if(cursorX===null)return;
+    // Compact film controls can extend past the frame. Keep their wings usable.
+    const bounds=transport.getBoundingClientRect();
+    transport.classList.toggle("pointed",cursorX>=bounds.left&&cursorX<bounds.right);
+  }
+  syncTransportRail=()=>{
+    const {left,width,top,bottom}=stage.getBoundingClientRect();
+    rail.style.left=left+"px";
+    rail.style.width=width+"px";
+    rail.classList.toggle("offscreen",bottom<=0||top>=innerHeight);
+    trackColumn();
+  };
+  syncTransportRail();
+  if(window.ResizeObserver)new ResizeObserver(syncTransportRail).observe(stage);
+  window.addEventListener("resize",syncTransportRail);
+  window.addEventListener("scroll",syncTransportRail,{passive:true});
   function pointAtControls(e){
     if(e.pointerType!=="mouse")return;
     clearTimeout(hideTimer);
     transport.classList.remove("touch");
-    transport.classList.add("pointed");
+    cursorX=e.clientX;
+    trackColumn();
   }
-  transport.addEventListener("pointerenter",pointAtControls);
-  transport.addEventListener("pointermove",pointAtControls);
-  transport.addEventListener("pointerleave",e=>{
-    if(e.pointerType==="mouse")transport.classList.remove("pointed");
+  function leaveColumn(){
+    cursorX=null;
+    transport.classList.remove("pointed");
+  }
+  document.addEventListener("pointerover",pointAtControls,true);
+  document.addEventListener("pointermove",pointAtControls,true);
+  document.addEventListener("pointerdown",pointAtControls,true);
+  document.documentElement.addEventListener("pointerleave",e=>{
+    if(e.pointerType==="mouse")leaveColumn();
   });
+  window.addEventListener("blur",leaveColumn);
   // The first touch on the hidden strip only reveals it. Keep it open during a drag.
   document.addEventListener("pointerdown",e=>{
     if(e.pointerType==="mouse")return;
     clearTimeout(hideTimer);
-    transport.classList.remove("pointed");
+    leaveColumn();
     transport.classList.toggle("touch",transport.contains(e.target));
   },true);
   function dismissAfterTouch(e){
@@ -2913,6 +3069,20 @@ function bindStage(){
   });
 }
 function bind(){
+  schemeDetail.querySelector("button").onclick=()=>schemeDetail.close();
+  schemeDetail.onclick=e=>{if(e.target===schemeDetail)schemeDetail.close()};
+  pictures.addEventListener("click",e=>{
+    if(!scheme||busy||film)return;
+    const tile=e.target.closest("[data-pic],[data-sub]");
+    const layer=tile?.querySelector(".schemeDimensions");
+    if(!layer||tile===pics[0]&&!e.target.closest(".schemeDimensions"))return;
+    enlargeScheme(layer.dataset.phase);
+  });
+  pictures.addEventListener("keydown",e=>{
+    if(!scheme||film||busy||e.key!=="Enter"||!e.target.matches("[data-sub]"))return;
+    const layer=e.target.querySelector(".schemeDimensions");
+    if(layer){e.preventDefault();enlargeScheme(layer.dataset.phase)}
+  });
   $("layoutOpen").onclick=openLayout;
   bindStage();
   bindFilm();
