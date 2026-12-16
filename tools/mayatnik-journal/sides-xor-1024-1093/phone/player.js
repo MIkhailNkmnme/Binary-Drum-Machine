@@ -95,6 +95,9 @@ const sidesMode=()=>model==="sides";
 function showModel(){
   for(const part of modelGuide.querySelectorAll("[data-guide-model]"))part.hidden=part.dataset.guideModel!==model;
   modelGuide.querySelector('[data-guide-model="'+model+'"] [data-motion-slot]').append($("motion"));
+  $("pictures").classList.toggle("squareWindows",model==="square");
+  $("windowShape").classList.toggle("squareWindows",model==="square");
+  document.querySelector('#windowShape [data-shape="diamond"]').textContent=model==="square"?"Квадрат":"Ромб";
   $("modelTitle").textContent=modeNames.get(model);
   $("modelSize").hidden=true;
   $("orbit").href=sidesMode()?"#cycle":"#guide";
@@ -111,14 +114,14 @@ modePicker.addEventListener("toggle",()=>{
 });
 modePicker.addEventListener("keydown",e=>{
   if(e.key==="Escape"){modePicker.open=false;modePicker.querySelector("summary").focus()}
-  e.stopPropagation();
+  if(modePicker.open||!e.key.startsWith("Arrow"))e.stopPropagation();
 });
 document.addEventListener("pointerdown",e=>{if(!modePicker.contains(e.target))modePicker.open=false});
 for(const button of modeButtons)button.onclick=()=>{
   if(!field||busy||film||vertical?.active||layoutEditor?.active)return;
   const next=button.dataset.model;
   if(next===model){modePicker.open=false;return}
-  const at=current;
+  const at=stepOrigin();
   model=next;showModel();syncDisplayModes();
   editingAssembly=false;changes=null;schemeStatsKey="";
   if(schemeDetail.open)schemeDetail.close();
@@ -615,8 +618,14 @@ function following(at,count=1){
   const n=at+step*count;
   return n>last?start+(n-start)%period:n;
 }
+// Advance from the last requested step even while the engine is still seeking.
+let queuedStep=null;
+function stepOrigin(){
+  return queuedStep?.id===version?queuedStep.at:current;
+}
 function updateStepTargets(){
-  for(const [id,title,at] of [["back","Назад",Math.max(0,current-step)],["next","Вперёд",following(current)]]){
+  const origin=stepOrigin();
+  for(const [id,title,at] of [["back","Назад",Math.max(0,origin-step)],["next","Вперёд",following(origin)]]){
     $(id+"Frame").textContent=String(at);
     const label=title+" · кадр "+at+" · шаг "+step;
     $(id).setAttribute("aria-label",label);
@@ -1803,6 +1812,46 @@ function diamondPositioner(w,h,depth,zoom,pad){
     // Same bounds on frame zero, including its stroke and odd parity samples.
     radii.push(diamondRadius(longest,i,pad));
   }
+  if(model==="square"){
+    // Put each generation in two strips outside the previous one. Keep
+    // the top-left, top-right, bottom-left, bottom-right order on rotation.
+    const portrait=h>w;
+    const [root,first,second]=radii;
+    const long=root+2*first,short=Math.max(root,2*first);
+    // In a shallow viewport, use the long ends instead of clipping two rows.
+    const ends=depth>=2&&Math.min(w,h)<2*(short+2*second)&&
+      Math.max(w,h)/(long+4*second)>Math.min(w,h)/(short+2*second);
+    const code=(path,vertical)=>path.reduce((v,k)=>2*v+(vertical?Number(k>2):(k-1)%2),0);
+    return path=>{
+      const level=path.length,r=radii[level];
+      let x=0,y=0;
+      if(level){
+        const u=code(path,portrait),v=code(path,!portrait);
+        const side=u<2**(level-1)?-1:1,edge=v<2**(level-1)?-1:1;
+        if(level===1){
+          x=side*(root+r);y=edge*r;
+        }else if(level===2){
+          if(ends){
+            x=side*(long+(2*(u%2)+1)*r);
+            y=(2*v-3)*r;
+          }else{
+            x=(4*u+2*(v%2)-7)*r;
+            y=edge*(short+r);
+          }
+        }else{
+          if(ends){
+            x=(2*u-7)*r;
+            y=edge*(Math.max(short,4*second)+(2*(v%4)+1)*r);
+          }else{
+            x=side*(Math.max(long,8*second)+(2*(u%4)+1)*r);
+            y=(2*v-7)*r;
+          }
+        }
+        if(portrait)[x,y]=[y,x];
+      }
+      return {x:x*zoom,y:y*zoom,r:r*zoom};
+    };
+  }
   let reach=radii[depth];
   let halfWidth=reach,halfHeight=reach;
   for(let i=depth;i>0;i--){
@@ -1883,6 +1932,7 @@ function diamondBoard(zoom){
     edges.setAttribute("viewBox",`0 0 ${w} ${h}`);
     const path=[main,...tiles].filter(tile=>!tile.empty).map(({x,y,r})=>{
       const a=centerX+x,b=centerY+y;
+      if(model==="square")return `M${a-r+.5} ${b-r+.5}h${2*r-1}v${2*r-1}h${1-2*r}Z`;
       return `M${a} ${b-r}L${a+r} ${b} ${a} ${b+r} ${a-r} ${b}Z`;
     }).join("");
     edges.firstElementChild.setAttribute("d",path);
@@ -2420,8 +2470,10 @@ function bindNavigation(){
 // The editor owns its camera and layout, leaving the ordinary board untouched.
 let layoutEditor,openLayoutOnLoad=!openVerticalOnLoad&&params.get("layout")==="1";
 function stepFrame(direction){
+  if(!field||busy)return;
+  const origin=stepOrigin();
   stop();
-  launch(direction<0?Math.max(0,current-step):following(current));
+  launch(direction<0?Math.max(0,origin-step):following(origin),true);
 }
 function openLayout(){
   if(!field||busy||film)return;
@@ -2508,6 +2560,7 @@ function displayReached(preview=false,before=null){
   field=phaseField(rawField);
   current=reached;
   paint(preview);
+  pictures.classList.remove("changingModel");
 }
 function previewSeek(){
   const start=performance.now();
@@ -2532,9 +2585,11 @@ async function seek(at,id,info=""){
   }
   return false;
 }
-function launch(at){
+function launch(at,stepping=false){
   clearTimeout(timer);
   const id=++version;
+  queuedStep=stepping?{id,at}:null;
+  updateStepTargets();
   frame.value=at;
   updateTracks();
   $("playBack").disabled=$("play").disabled=$("back").disabled=$("next").disabled=!field;
@@ -2553,6 +2608,7 @@ function launch(at){
           result:(reuse?rawField:engine.render()).bits?.slice()};
       }
       if(!await seek(at,id)||!valid(id))return;
+      queuedStep=null;
       displayReached(false,before);
       syncReady(true);
       checkpointUI?.queueAuto();
@@ -2585,6 +2641,8 @@ function configure(at){
   drag=null;
   backgrounds.clear();
   sourceCache=null;field=rawField=null;chain=[];selection=[];
+  board=null;
+  pictures.classList.add("changingModel");
   $("verticalOpen").disabled=$("layoutOpen").disabled=true;
   if(film)film.previous=null;
   clearFilm();
@@ -3082,7 +3140,7 @@ function mountFilmCard(card,image,phases){
   if(film?.spirals){card.replaceChildren(image);return}
   const viewport=document.createElement("span");
   viewport.className="filmViewport";viewport.append(image);
-  if(image.dataset.diamond==="true"){
+  if(image.dataset.diamond==="true"&&model!=="square"){
     const x=50*Math.min(image.width,image.height)/image.width;
     const y=50*Math.min(image.width,image.height)/image.height;
     viewport.style.clipPath="polygon(50% "+(50-y)+"%,"+(50+x)+"% 50%,50% "+(50+y)+"%,"+(50-x)+"% 50%)";
@@ -3174,7 +3232,7 @@ function showFilm(sample,zoom){
   const {width:w,height:h}=screen;
   // Only the large copies depend on the viewport. Moving the camera must
   // neither replace the contact strip nor cancel a pending thumbnail.
-  const colors=[rows.value,presetIndex,paintRevision,signPosition,settings.font,settings.color,settings.weight].join(":");
+  const colors=[model,rows.value,presetIndex,paintRevision,signPosition,settings.font,settings.color,settings.weight].join(":");
   if(reel.colors!==colors){
     clearFilm();reel.colors=colors;
   }

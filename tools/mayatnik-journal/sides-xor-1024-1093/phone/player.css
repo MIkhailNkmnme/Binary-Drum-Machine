@@ -1253,3 +1253,14 @@ html:has(#verticalFilm[open]){overflow:hidden}
 #motion #motionStops button{font-size:clamp(10px,2.75vw,12px)}
 #motion:not(.running) #centerCopies g:not(.current){opacity:.3}
 #motion #squareSeed:not(.initial)>path:first-child{fill:none}
+
+/* A hidden board must not leave the old frame or transport over the guide. */
+#pictures.changingModel{visibility:hidden}
+#transportRail.offscreen:not(:has(.dragging)){visibility:hidden}
+#pictures.squareWindows .phaseDiamond{--window:inset(var(--near))}
+#pictures.squareWindows.spirals .spiralDiamond{clip-path:none}
+#pictures.squareWindows .phaseDiamond::before{
+  clip-path:none!important;inset:var(--near);background:transparent!important;
+  box-shadow:inset 0 0 0 var(--rim-inset,2px) var(--ice)
+}
+#windowShape.squareWindows [data-shape="diamond"]::before{transform:none}

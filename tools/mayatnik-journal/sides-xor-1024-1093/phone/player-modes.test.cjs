@@ -49,6 +49,37 @@ const root=path.resolve(__dirname,"../../../..");
       await page.goto("http://localhost/player.html?n=64&at=97&phases=4&bits=1");
       await ready("sides",97);
       const initial=await bits();
+      // Calculate the same frame in an isolated engine without the player's film cache.
+      await page.evaluate(async()=>{
+        const host=document.createElement("iframe");
+        host.hidden=true;
+        const loaded=new Promise(resolve=>host.onload=resolve);
+        host.src=document.querySelector("iframe").src;
+        document.body.append(host);
+        await loaded;
+        window.reference=await host.contentWindow.xorWallpaper;
+      });
+      const verify=async(id,at)=>{
+        await ready(id,at);
+        await page.evaluate(([id,at])=>{
+          const {rawField,board}=probe();
+          reference.configure(64,id);
+          while(reference.advance(at,0)!==at){}
+          const expected=reference.render();
+          if(expected.bits.length!==rawField.bits.length||
+            expected.bits.some((v,i)=>v!==rawField.bits[i]))throw Error("Wrong frame "+id+" "+at);
+          const tiles=[board.main,...board.tiles];
+          for(const a of tiles){
+            const square=getComputedStyle(a.button).clipPath.startsWith("inset");
+            if(square!==(id==="square"))throw Error("Unexpected frame shape "+id);
+            for(const b of tiles){
+              if(a===b)continue;
+              const dx=Math.abs(a.x-b.x),dy=Math.abs(a.y-b.y);
+              if((square?Math.max(dx,dy):dx+dy)<a.r+b.r)throw Error("Overlapping windows "+id);
+            }
+          }
+        },[id,at]);
+      };
       const sizes=mobile?[[390,844],[844,390]]:[[1460,880]];
       for(const [width,height] of sizes){
         await page.setViewportSize({width,height});
@@ -61,14 +92,20 @@ const root=path.resolve(__dirname,"../../../..");
           });
           await shot(width+"-menu");
           await press('[data-model="'+id+'"]');
-          await ready(id,97);
+          await verify(id,97);
+          if(!mobile){
+            for(const key of ["ArrowRight","ArrowUp","ArrowRight","ArrowLeft"])await page.keyboard.press(key);
+            await verify(id,101);
+            for(const key of ["ArrowDown","ArrowLeft"])await page.keyboard.press(key);
+            await verify(id,97);
+          }
           const before=await bits();
           console.log(width,id,before);
           assert.deepEqual(before.slice(0,2),dims);
           assert(before[2]>0);
           unique.add(before[3]);
           const step=await page.evaluate(()=>probe().step);
-          await click("#next");await ready(id,97+step);
+          await click("#next");await verify(id,97+step);
           assert.notDeepEqual(await bits(),before);
           await click("#back");await ready(id,97);
           assert.deepEqual(await bits(),before);
