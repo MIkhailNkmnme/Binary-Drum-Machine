@@ -88,14 +88,34 @@ let showEdges=true;
 let scheme=false,bitsOnly=false,schemeStatsKey="";
 const passPair=XorPlayerScheme.mount(()=>{if(!busy)play()});
 let passWanted=params.get("diagram")!=="phases",changesOn=params.get("changes")==="1";
-let changes=null;
+let changes=null,editingAssembly=params.get("assembly")==="1";
+const assembly=XorAssembly.mount(state=>{
+  if(!field||busy)return;
+  stop();
+  assembly.install(engine,rawField.width,state);
+  const bounds={width:state.size,height:state.size+state.shift};
+  while(chain.length&&!phaseGrid(bounds,chain).height)selection.unshift(chain.pop());
+  changes=null;schemeStatsKey="";paintRevision++;clearFilm();
+  launch(current);
+},()=>{editingAssembly=false;paint();$("assemblyOpen").focus()});
+$("assemblyField").onclick=()=>schemeButton.click();
+$("assemblyPhases").onclick=()=>$("phaseView").click();
+$("assemblyOpen").onclick=()=>{
+  if(!field||busy)return;
+  stop();editingAssembly=true;paint();
+  $("assemblyClose").focus({preventScroll:true});
+};
 function syncPass(){
   const show=scheme&&passWanted&&!film;
   pictures.classList.toggle("passView",show);
   $("schemePair").hidden=!show;
   $("passView").setAttribute("aria-pressed",String(passWanted));
   $("phaseView").setAttribute("aria-pressed",String(!passWanted));
-  if(!show)passPair.clear();
+  if(!show)editingAssembly=false;
+  $("assemblyEdit").hidden=!editingAssembly;
+  $("schemePair").classList.toggle("editing",editingAssembly);
+  if(!show||editingAssembly)passPair.clear();
+  if(!editingAssembly)assembly.clear();
   return show;
 }
 try{
@@ -104,6 +124,7 @@ try{
   showEdges=localStorage.getItem(edgesKey)!=="0";
 }catch{}
 if(params.has("scheme")){scheme=params.get("scheme")==="1";bitsOnly=false}
+if(editingAssembly){scheme=passWanted=true;bitsOnly=false}
 if(params.has("bits")){bitsOnly=params.get("bits")==="1";scheme=false}
 function syncDiamondEdges(){
   edgesButton.hidden=!bitsOnly||!diamondWindows;
@@ -476,6 +497,7 @@ function schemeCounts(base,depth){
 }
 const schemeRows=[],schemeIndex=new Map();
 const schemeMeasure=n=>n+(n%2?"Н":"Ч");
+const overlapLabel=(upper,offset)=>offset>upper?"Зазор "+schemeMeasure(offset-upper):"XOR "+schemeMeasure(upper-offset);
 const schemeDetail=$("schemeDetail");
 let enlargedPhase=null;
 function schemeDetails(path){
@@ -489,7 +511,7 @@ function schemeDetails(path){
   const top=document.createElement("span"),bottom=document.createElement("span");
   top.className="upper";bottom.className="lower";
   top.textContent="↑ "+measure(upper);bottom.textContent="↓ "+measure(lower);
-  row.append(top,"  ",bottom,document.createElement("br"),"Δ "+measure(offset)+" · XOR "+measure(overlap));
+  row.append(top,"  ",bottom,document.createElement("br"),"Δ "+measure(offset)+" · "+overlapLabel(upper,offset));
   const split=n=>"Ч "+Math.floor(n/2)+" · Н "+Math.ceil(n/2);
   const lines=["Строки "+split(height),"Столбцы "+split(width)];
   if(step>1)lines.push("Начало "+measure(dy+1)+" / "+measure(dx+1)+" · ×"+step);
@@ -567,9 +589,9 @@ function schemeDrawing(item,w,h,box,diamond,detail=false){
     const maxW=diamond?Math.min(w,(b-t)*.54):w;
     const maxH=diamond?Math.min(h,(b-t)*.44):h;
     const x=clamp(cx,maxW/2,w-maxW/2),y=clamp(cy,maxH/2,h-maxH/2);
-    const content=[title,"↑ "+m(upper)+"   ↓ "+m(lower),"Δ "+m(offset)+" · XOR "+m(overlap),...lines,output.textContent];
+    const content=[title,"↑ "+m(upper)+"   ↓ "+m(lower),"Δ "+m(offset)+" · "+overlapLabel(upper,offset),...lines,output.textContent];
     // Keep labels clear of the shared XOR region.
-    const gap=fs*1.35,space=(firstEnd-second)/4+fs;
+    const gap=fs*1.35,space=Math.max(0,firstEnd-second)/4+fs;
     const room=diamond?Math.min((b-t)*.31,y,h-y):Math.min(y,h-y);
     if(maxW>=fs*14&&room>=space+3.5*gap){
       content.forEach((label,i)=>{
@@ -603,8 +625,9 @@ function schemeDrawing(item,w,h,box,diamond,detail=false){
   dim(left,t,b,true,m(height),ink);
   dim(ax,t,firstEnd,true,"↑ "+m(upper),blue);
   dim(bx,second,b,true,"↓ "+m(lower),orange);
-  dim(right,t,second,true,"Δ "+m(offset),ink);
-  dim(right,second,firstEnd,true,"XOR "+m(overlap),ink);
+  dim(right,t,Math.min(firstEnd,second),true,(firstEnd<second?"↑ "+m(upper):"Δ "+m(offset)),ink);
+  if(firstEnd<second)dim(right,firstEnd,second,true,overlapLabel(upper,offset),ink);
+  else dim(right,second,firstEnd,true,"XOR "+m(overlap),ink);
   const space=Math.max(fs*8,Math.min(w-8,outer?w-8:w-5*gap));
   if(head>=2.4*fs)text(title,w/2,head-gap,ink,false,w-8);
   else text(title,w/2,head+gap,ink,false,space);
@@ -818,7 +841,7 @@ const sizeLabel=w=>w+" × "+w*20/9;
 const count=()=>1+Math.floor((+to.value-from.value)/step);
 const pinned=()=> $("loop").getAttribute("aria-pressed")==="true";
 const valid=id=>id===version;
-const paperWidth=()=>1080*rows.value/1024/2**chain.length;
+const paperWidth=()=>Math.max(1080*rows.value/1024/2**chain.length,(field?.height||0)*9/20);
 function showSeek(resize=false){
   const goal=+frame.value,band=$("seekBand");
   frame.setAttribute("aria-valuetext","Кадр "+reached+", цель "+goal);
@@ -1144,7 +1167,7 @@ function paintScheme(ctx,picture,at,gif){
   const value=n=>n+(n%2?"Н":"Ч");
   label("N "+rows.value+" · "+schemeLabel(path)+" · № "+value(at),.147);
   label(value(width)+" × "+value(height),.18);
-  label("↑ "+value(upper)+"  ↓ "+value(lower)+"  Δ "+value(offset)+"  XOR "+value(overlap),.813);
+  label("↑ "+value(upper)+"  ↓ "+value(lower)+"  Δ "+value(offset)+"  "+overlapLabel(upper,offset),.813);
   label("0 × "+zeros+"   1 × "+ones,.85);
   ctx.restore();
   return bg;
@@ -1714,7 +1737,8 @@ function showView(refreshSides=false){
     pictures.classList.remove("board","averaged","cropped");
     $("less").disabled=$("more").disabled=false;
     $("less").removeAttribute("data-level");$("more").removeAttribute("data-level");
-    passPair.render({raw:rawField,at:current,motion:triangleMotion(current,rawField.width+1),
+    if(editingAssembly)assembly.render(rawField);
+    else passPair.render({raw:rawField,at:current,order:assembly.order,motion:triangleMotion(current,rawField.width+1),
       changes:changesOn&&changes?.at===current?changes:null});
     if(!busy&&!autoSave&&current===+frame.value)showFilm(1,1);
     return;
@@ -2092,6 +2116,7 @@ function paint(preview=false){
 }
 function lock(value){
   busy=value;
+  $("assemblyEdit").inert=value;
   $("verticalOpen").disabled=$("layoutOpen").disabled=busy||!field;
   schemeButton.disabled=bitsButton.disabled=edgesButton.disabled=value;
   $("paletteBar").inert=value;
@@ -2124,7 +2149,7 @@ function displayReached(preview=false,before=null){
     changes={at:reached,
       // Read both planes before difference() reuses the previous one.
       halves:passWanted&&reached>1?XorPlayerScheme.halfChanges(before.source,now?.bits,rawField.width,
-        triangleMotion(reached-1,rawField.width+1),triangleMotion(reached,rawField.width+1)):null,
+        triangleMotion(reached-1,rawField.width+1),triangleMotion(reached,rawField.width+1),assembly.order):null,
       source:XorPlayerScheme.difference(before.source,now?.bits,2*rawField.width+1),
       result:before.result?XorPlayerScheme.difference(before.result,rawField.bits,rawField.width):
         {up:0,down:0,width:rawField.width,height:0}};
@@ -2218,6 +2243,7 @@ function configure(at){
   at=following(at,0);
   if(resetRange)rangeStart(at);
   engine.configure(+rows.value);
+  assembly.install(engine,+rows.value-1,assembly.snapshot());
   nextPreviewAt=0;
   selectPic(target.value);
   reached=0;
@@ -3200,7 +3226,7 @@ function bind(){
   };
   for(const b of [$("passView"),$("phaseView")])b.onclick=()=>{
     if(busy||!field)return;
-    passWanted=b===$("passView");
+    editingAssembly=false;passWanted=b===$("passView");
     paint();
     if(passWanted&&changesOn&&current>1&&!changes?.halves)launch(current);
   };
@@ -3336,7 +3362,7 @@ function bind(){
       return;
     }
     if(film&&e.key==="Escape"){e.preventDefault();toggleFilm();return}
-    if(e.key===" "&&e.target.closest("#filmToggle,#filmConsole button,#windowShape button,#displayModes button,.phaseDepths button,.pastFrame"))return;
+    if(e.key===" "&&e.target.closest("#schemePair button,#filmToggle,#filmConsole button,#windowShape button,#displayModes button,.phaseDepths button,.pastFrame"))return;
     if(e.target.closest(".stepAdjust,.scaleAdjust,#playBack,#play")&&e.key===" ")return;
     if(e.code==="Space"||e.key===" "){
       e.preventDefault();
@@ -3489,7 +3515,7 @@ selectPic(0);
 openGuideLink();
 function checkpointView(){
   const view=film?.spirals||{mode,cx,cy,step};
-  return {preset:presetIndex,mode:view.mode,cx:view.cx,cy:view.cy,chain:[...chain],selection:[...selection],phaseDepth:preferredDepth,
+  return {assembly:assembly.snapshot(),preset:presetIndex,mode:view.mode,cx:view.cx,cy:view.cy,chain:[...chain],selection:[...selection],phaseDepth:preferredDepth,
     step:view.step,fps:fps.value,from:+from.value,to:+to.value,inverted,signPosition,film:!!film,filmNeighborCount,filmDensity};
 }
 function canCaptureCheckpoint(){
@@ -3530,6 +3556,7 @@ async function restorePlayerCheckpoint(saved){
   stop();++version;reel.job=null;lock(true);
   try{
     engine.restoreState(saved);
+    assembly.install(engine,saved.rows-1,saved.view?.assembly);changes=null;
     if(film?.spirals)setSpirals(false);
     film=null;filmFrames.hidden=true;filmToggle.setAttribute("aria-pressed","false");
     $("studio").classList.remove("filmActive");pictures.classList.remove("filmMode","moving");
@@ -3588,6 +3615,6 @@ host.onload=async()=>{
   }catch(e){message(e)}
 };
 if(window.ZKOffline)host.srcdoc=window.ZKOffline.engine;
-else host.src="/mayatnik/romb-2.html?wallpaper=1093&v=573";
+else host.src="/mayatnik/romb-2.html?wallpaper=1093&v=574";
 document.body.append(host);
 })();

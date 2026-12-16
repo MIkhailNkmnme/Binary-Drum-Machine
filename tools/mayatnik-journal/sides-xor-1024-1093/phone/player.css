@@ -1141,3 +1141,32 @@ html:has(#verticalFilm[open]){overflow:hidden}
 #studio.filmActive #schemeTools :is(#passView,#phaseView){display:none}
 #schemeDetail svg{position:relative;z-index:1}
 #schemeDetail button{z-index:2}
+
+/* On-field assembly drawing. Keep the transport clear of drag handles. */
+#schemePair.editing>#schemeScale,#schemePair.editing>#passDiagrams,#schemePair.editing>#passKey,
+#studio:has(#schemePair.editing:not([hidden])) #transportRail{display:none}
+#assemblyEdit{
+  grid-row:1/-1;min-width:0;min-height:0;display:grid;gap:5px;
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;
+  color:#dbe8ef;font-size:clamp(10px,1vw,13px)
+}
+#assemblyDrawing{display:block;width:100%;height:100%;min-height:0;min-width:0;touch-action:none;cursor:ns-resize}
+.assemblyBar{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
+#studio .assemblyBar button,#assemblyOffset{
+  height:30px;min-width:30px;padding:0 7px;border:0;border-radius:4px;clip-path:none;
+  background:#303030;color:#eee;font:12px var(--player-font);cursor:pointer;filter:none
+}
+#studio .assemblyBar button:enabled:is(:hover,:focus-visible){background:#484848}
+#studio .assemblyBar button:disabled{opacity:.5;cursor:default}
+#studio #assemblySlots button{color:var(--piece);font-size:15px}
+#studio #assemblySlots button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--piece)}
+#assemblySlots span+button+button+span{margin-left:10px}
+#assemblyOffset{width:68px;text-align:center;cursor:text;appearance:textfield}
+#assemblyOffset::-webkit-inner-spin-button{appearance:none}
+#assemblyOverlap{color:#d2acff}
+#assemblyHint{text-align:center;line-height:1.35;color:#bbd1dc}
+@media(max-height:460px) and (orientation:landscape){
+  #assemblyEdit{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr)}
+  #assemblyDrawing{grid-column:2;grid-row:1/-1}
+  #assemblyEdit>:not(canvas){max-width:240px;grid-column:1}
+}

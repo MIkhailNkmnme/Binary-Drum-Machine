@@ -20,9 +20,14 @@ window.XorPlayerScheme=(()=>{
   }
   // Register the two passes on their moving axes before comparing bits.
   // Store each source half once. The middle column belongs to both sides.
-  function halfChanges(before,after,size,previous,current){
+  function halfChanges(before,after,size,previous,current,order){
     const pitch=2*size+1,r=(size-1)/2;
     if(before?.length!==pitch*size||after?.length!==before.length)return null;
+    if(order.join("")!=="3124"){
+      // Keep the two diamonds apart to compare their actual pre-XOR rows.
+      const plane=(bits,motion)=>XorAssembly.compose(bits,new Int8Array(2*size*size),size,motion,order,size);
+      return difference(plane(before,previous),plane(after,current),size);
+    }
     const data=new Int8Array(size*size);
     let up=0,down=0;
     for(let y=0;y<size;y++){
@@ -140,17 +145,19 @@ window.XorPlayerScheme=(()=>{
     }
     ctx.restore();
   }
-  function joined(ctx,size,x,y,scale,side,mask,labels){
+  function joined(ctx,size,x,y,scale,side,mask,labels,parts){
     const d=devicePixelRatio,r=size*scale/2,cx=x+r,cy=y+r;
-    const color=side<0?aqua:gold;
     ctx.save();
-    for(const half of [-1,1]){
-      ctx.beginPath();ctx.moveTo(cx,y);ctx.lineTo(cx+half*r,cy);ctx.lineTo(cx,cy+r);ctx.closePath();
-      ctx.fillStyle=color+(half===side?"66":"26");ctx.fill();
+    for(const [j,n] of parts.entries()){
+      const original=n%2?-1:1,tone=n%2?aqua:gold;
+      for(const half of [-1,1]){
+        ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+half*r,cy);ctx.lineTo(cx,cy+(j?1:-1)*r);ctx.closePath();
+        ctx.fillStyle=tone+(half===original?"66":"26");ctx.fill();
+      }
     }
-    marked(ctx,mask,x,y,scale,{width:size,height:size,mirror:side});
-    // The widest row is part of the upper pass, also after the vertical flip.
-    const seam=cy+side*scale/2;
+    const grid=mask?.height===2*size?{width:size,height:size,dy:side<0?0:size}:{width:size,height:size,mirror:side};
+    marked(ctx,mask,x,y,scale,grid);
+    const seam=cy+(Number(parts[0]<=2)-Number(parts[1]<=2))*scale/2;
     ctx.beginPath();ctx.moveTo(cx,y);ctx.lineTo(cx,cy+r);
     for(const dashed of [false,true]){
       if(dashed){
@@ -160,11 +167,15 @@ window.XorPlayerScheme=(()=>{
       ctx.lineWidth=3*d;ctx.strokeStyle="#0b131bc0";ctx.stroke();
       ctx.lineWidth=d;ctx.strokeStyle="#f5f9ff";ctx.stroke();
     }
-    ctx.setLineDash([]);diamond(ctx,cx,cy,r);ctx.strokeStyle=color;ctx.stroke();
-    for(const half of [-1,1]){
-      const px=cx+half*r*(labels==="outside" ? .72 : .4),offset=r*(labels==="outside" ? .72 : .26);
-      partNumber(ctx,px,cy-offset,r,side<0?3:2,half!==side,labels);
-      partNumber(ctx,px,cy+offset,r,side<0?1:4,half!==side,labels);
+    ctx.setLineDash([]);
+    for(const [j,n] of parts.entries()){
+      const dir=j?1:-1;
+      ctx.beginPath();ctx.moveTo(x,cy);ctx.lineTo(cx,cy+dir*r);ctx.lineTo(cx+r,cy);
+      ctx.strokeStyle=n%2?aqua:gold;ctx.stroke();
+      for(const half of [-1,1]){
+        const px=cx+half*r*(labels==="outside" ? .72 : .4),offset=r*(labels==="outside" ? .72 : .26);
+        partNumber(ctx,px,cy+dir*offset,r,n,half!==(n%2?-1:1),labels);
+      }
     }
     ctx.restore();
   }
@@ -174,6 +185,7 @@ window.XorPlayerScheme=(()=>{
     marked(ctx,mask,x,y,scale);
     ctx.lineWidth=devicePixelRatio;
     for(const [offset,color] of [[0,aqua],[shift,gold],[shift/2,violet]]){
+      if(color===violet&&shift>=2*r)continue;
       diamond(ctx,x+r,y+r+offset,color===violet?r-shift/2:r);
       ctx.strokeStyle=color;ctx.stroke();
     }
@@ -181,7 +193,7 @@ window.XorPlayerScheme=(()=>{
   function mount(onPlay){
     const pair=$("schemePair"),diagrams=$("passDiagrams");
     const mobile=matchMedia("(max-width:1110px),(max-height:500px),(pointer:coarse)");
-    const halvesNote=$("halvesNote"),plainHalves=halvesNote.innerHTML;
+    const halvesNote=$("halvesNote");
     const badge=(n,copy=false)=>'<b class="partBadge '+(n%2?"leftPart":"rightPart")+(copy?" copy":"")+'">'+n+'</b>';
     const mirrored=n=>n%2?badge(n)+badge(n,true):badge(n,true)+badge(n);
     const halfKey=(a,b)=>'<span class="partKey">'+mirrored(a)+' над '+mirrored(b)+'</span>';
@@ -233,15 +245,18 @@ window.XorPlayerScheme=(()=>{
     }
     function draw(){
       if(!scene||pair.hidden)return;
-      const {raw,at,motion,changes}=scene;
+      const {raw,at,motion,changes,order}=scene;
       const n=raw.width+1,w=2*n-1,h=n-1,shift=raw.height-h,d=devicePixelRatio;
       $("sourceSize").textContent="Проход "+at+" · "+w+" × "+h;
       $("resultSize").textContent="Сборка · "+h+" × "+raw.height;
       const arrow=motion.direction<0?[" ←"," →"]:[" →"," ←"];
       const src=at?"Верх "+motion.upper+arrow[0]+" · Низ "+motion.lower+arrow[1]:"До первого прохода";
       $("sourceNote").innerHTML=src+counts(changes?.source);
-      halvesNote.innerHTML=plainHalves;
-      $("resultNote").innerHTML="Δ "+shift+" · XOR "+(h-shift)+counts(changes?.result);
+      const [a1,b1,a2,b2]=order;
+      const caption=n=>'<span style="color:'+(n%2?aqua:gold)+'">'+n+'</span>';
+      halvesNote.innerHTML=caption(a1)+" над "+caption(b1)+" · "+caption(a2)+" над "+caption(b2);
+      $("halvesPass").setAttribute("aria-label","Верхний ромб "+a1+" над "+b1+", нижний "+a2+" над "+b2);
+      $("resultNote").innerHTML="Δ "+shift+(shift>h?" · Зазор "+(shift-h):" · XOR "+(h-shift))+counts(changes?.result);
       let {wide,scale}=layout(w,h,raw.height);
       const diameter=h*scale/d;
       let labels=mobile.matches||scale/d<=1||diameter<280?"outside":"inside";
@@ -254,7 +269,7 @@ window.XorPlayerScheme=(()=>{
           const lower='<span class="partKey">'+badge(3)+badge(4)+' Низ '+motion.lower+arrow[1]+'</span>';
           $("sourceNote").innerHTML=upper+' '+lower+counts(changes?.source);
         }
-        halvesNote.innerHTML=halfKey(3,1)+' '+halfKey(2,4);
+        halvesNote.innerHTML=halfKey(a1,b1)+' '+halfKey(a2,b2);
         scale=layout(w,h,raw.height).scale;
       }
       $("passNative").setAttribute("aria-pressed",String(zoom===1));
@@ -276,8 +291,8 @@ window.XorPlayerScheme=(()=>{
         if(i===0)source(ctx,n,at,motion,x,y,scale,changes?.source,labels);
         else if(i===1){
           const step=Math.round(h*scale+(v.gapX+v.gapY)*d);
-          joined(ctx,h,x,y,scale,-1,changes?.halves,labels);
-          joined(ctx,h,x+(wide?0:step),y+(wide?step:0),scale,1,changes?.halves,labels);
+          joined(ctx,h,x,y,scale,-1,changes?.halves,labels,[a1,b1]);
+          joined(ctx,h,x+(wide?0:step),y+(wide?step:0),scale,1,changes?.halves,labels,[a2,b2]);
         }else result(ctx,raw,x,y,scale,changes?.result);
       }
     }

@@ -18017,7 +18017,7 @@
       const modelId=Array.from(new Uint8Array(modelHash),value=>value.toString(16).padStart(2,"0")).join("");
       const routes = scene.routes.map(entries => new Map(entries));
       const wallpaperRows = Array.from(size.options, option => Number(option.value));
-      let raster, points, colors={}, start, period;
+      let raster, points, assemblePlayer, colors={}, start, period;
       // Invert one ordinary XOR pass after coverage stops growing. The parent
       // row still contains its new bits while we undo the rows bottom to top.
       function previousWallpaperPass(){
@@ -18062,6 +18062,14 @@
           if (tiles.length !== 2 || width !== rows-1 || blend !== "xor" || !sideRecolor)
             throw Error("Не удалось восстановить раскладку XOR.");
           raster = {width,height,pixels:new Uint32Array(width*height)};
+          assemblePlayer = null;
+        },
+        setAssembly(offset, compose) {
+          const width=raster.width;
+          if (!Number.isInteger(offset) || offset<0 || offset>2*width) throw Error("Недопустимый сдвиг ромбов");
+          const height=width+offset;
+          if (height!==raster.height) raster={width,height,pixels:new Uint32Array(width*height)};
+          assemblePlayer=compose;
         },
         get calculatedFrame() { return frame; },
         captureState(expectedFrame=frame) {
@@ -18146,8 +18154,15 @@
             raster.pixels.fill(0);
             return {pixels:raster.pixels,bits:null,width:W,height:H};
           }
-          const layout = freeSidePlacement(sideAssemblySources(),points,true);
-          const bits = composeSideRaster(raster,0,0,1,{origin:0},null,layout,null,true);
+          let bits;
+          if (assemblePlayer) {
+            raster.pixels.fill(0);
+            bits=(raster.resultBits??=new Int8Array(W*H));
+            assemblePlayer(field.val,bits,W,{upper:branches[1].column+1,lower:branches[0].column+1});
+          } else {
+            const layout = freeSidePlacement(sideAssemblySources(),points,true);
+            bits = composeSideRaster(raster,0,0,1,{origin:0},null,layout,null,true);
+          }
           paintSideCompositionColors(raster,{bits,W,H,x:0,y:0,scale:1});
           return {pixels:raster.pixels,bits,width:W,height:H};
         }
