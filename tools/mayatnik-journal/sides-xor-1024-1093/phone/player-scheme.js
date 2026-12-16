@@ -42,11 +42,17 @@ window.XorPlayerScheme=(()=>{
     }
     return {data,width:size,height:size,up,down};
   }
+  const ordinary=(data,width)=>data?{data,width,height:data.length/width,plain:true}:null;
+  // Average occupied samples only. An empty cell is distinct from a zero.
+  const tones=Uint32Array.from({length:256},(_,i)=>{
+    const mix=(a,b)=>Math.round(a+(b-a)*i/255);
+    return 0xff000000|mix(39,226)|mix(55,247)<<8|mix(67,246)<<16;
+  });
   // Only rasterize visible cells. At reduced scales choose the predominant
   // transition per pixel and use white when both directions occur equally.
   function marked(ctx,mask,left,top,scale,grid){
-    if(!mask?.data||!(mask.up||mask.down))return;
-    const {data,width:pitch}=mask;
+    if(!mask?.data||!(mask.plain||mask.up||mask.down))return;
+    const {data,width:pitch,plain}=mask;
     const {width,height,dx=0,dy=0,step=1,mirror=0}=grid||mask;
     const axis=(pitch-1)/2;
     const x0=Math.max(0,Math.floor(-left/scale)),y0=Math.max(0,Math.floor(-top/scale));
@@ -68,15 +74,26 @@ window.XorPlayerScheme=(()=>{
           let k=row+dx+step*start;
           for(let x=start;x<stop;x++,k+=step){
             const v=data[mirror?row+axis+mirror*Math.abs(x-axis):k];
-            if(v){sum+=v;count++}
+            if(plain?v>=0:v){sum+=v;count++}
           }
         }
-        if(count)rgba[j*w+i]=sum>0?0xff94ff55:sum<0?0xff9462ff:0xfff4f4f4;
+        if(count)rgba[j*w+i]=plain?tones[Math.round(255*sum/count)]:sum>0?0xff94ff55:sum<0?0xff9462ff:0xfff4f4f4;
       }
     }
     ink.putImageData(image,0,0);
     ctx.save();ctx.imageSmoothingEnabled=false;
     ctx.drawImage(scratch,left+x0*scale,top+y0*scale,sw*scale,sh*scale);
+    if(plain&&scale>=13*devicePixelRatio){
+      ctx.font=Math.floor(scale*.68)+'px "Zerk Teletype",monospace';
+      ctx.textBaseline="middle";ctx.textAlign="center";
+      for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+        const pixel=rgba[j*w+i];
+        if(!pixel)continue;
+        const bit=Number(pixel===tones[255]);
+        ctx.fillStyle=bit?"#0b131b":"#e2f7f6";
+        ctx.fillText(bit,left+(x0+i+.5)*scale,top+(y0+j+.5)*scale);
+      }
+    }
     ctx.restore();
   }
   function diamond(ctx,x,y,r){
@@ -246,6 +263,7 @@ window.XorPlayerScheme=(()=>{
     function draw(){
       if(!scene||pair.hidden)return;
       const {raw,at,motion,changes,order}=scene;
+      const layers=scene.bits||changes;
       const n=raw.width+1,w=2*n-1,h=n-1,shift=raw.height-h,d=devicePixelRatio;
       $("sourceSize").textContent="Проход "+at+" · "+w+" × "+h;
       $("resultSize").textContent="Сборка · "+h+" × "+raw.height;
@@ -259,7 +277,7 @@ window.XorPlayerScheme=(()=>{
       $("resultNote").innerHTML="Δ "+shift+(shift>h?" · Зазор "+(shift-h):" · XOR "+(h-shift))+counts(changes?.result);
       let {wide,scale}=layout(w,h,raw.height);
       const diameter=h*scale/d;
-      let labels=mobile.matches||scale/d<=1||diameter<280?"outside":"inside";
+      let labels=scene.bits||mobile.matches||scale/d<=1||diameter<280?"outside":"inside";
       // Outside the diagonals the clear corners begin at |dx| + |dy| > r.
       // For very small or cropped drawings keep a readable key below instead.
       if(labels==="outside"&&(diameter<80||h<31||scale>fit)){
@@ -288,12 +306,12 @@ window.XorPlayerScheme=(()=>{
         v.x=clamp(v.x,-mx,mx);v.y=clamp(v.y,-my,my);
         c.classList.toggle("panPass",mx>0||my>0);
         const x=Math.round((a-width)/2+v.x),y=Math.round((b-height)/2+v.y);
-        if(i===0)source(ctx,n,at,motion,x,y,scale,changes?.source,labels);
+        if(i===0)source(ctx,n,at,motion,x,y,scale,layers?.source,labels);
         else if(i===1){
           const step=Math.round(h*scale+(v.gapX+v.gapY)*d);
-          joined(ctx,h,x,y,scale,-1,changes?.halves,labels,[a1,b1]);
-          joined(ctx,h,x+(wide?0:step),y+(wide?step:0),scale,1,changes?.halves,labels,[a2,b2]);
-        }else result(ctx,raw,x,y,scale,changes?.result);
+          joined(ctx,h,x,y,scale,-1,layers?.halves,labels,[a1,b1]);
+          joined(ctx,h,x+(wide?0:step),y+(wide?step:0),scale,1,layers?.halves,labels,[a2,b2]);
+        }else result(ctx,raw,x,y,scale,layers?.result);
       }
     }
     function setZoom(next){
@@ -326,7 +344,17 @@ window.XorPlayerScheme=(()=>{
         e.preventDefault();scaleBy(e.deltaY<0?2:.5);
       },{passive:false});
     }
-    return {render(next){scene=next;draw()},clear(){scene=drag=null},scaleBy};
+    function render(next){
+      const {plane,raw,motion,order}=next;
+      if(plane){
+        const size=raw.width;
+        const halves=scene?.plane===plane&&scene.order===order?scene.bits.halves:
+          ordinary(XorAssembly.compose(plane,new Int8Array(2*size*size),size,motion,order,size),size);
+        next.bits={source:ordinary(plane,2*size+1),halves,result:ordinary(raw.bits,size)};
+      }
+      scene=next;draw();
+    }
+    return {render,clear(){scene=drag=null},scaleBy};
   }
-  return {mount,difference,halfChanges,regions,marked};
+  return {mount,difference,halfChanges,regions,marked,ordinary};
 })();

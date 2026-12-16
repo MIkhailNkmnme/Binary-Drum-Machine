@@ -1087,8 +1087,8 @@ html:has(#verticalFilm[open]){overflow:hidden}
 #studio :is(#schemeTools,#schemeScale) button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #87ddd9;color:#87ddd9}
 #studio :is(#schemeTools,#schemeScale) button:enabled:is(:hover,:focus-visible){background:#484848}
 #studio :is(#schemeTools,#schemeScale) button:disabled{opacity:.5;cursor:default}
-#bitChanges,#changeLegend{grid-column:1/-1}
-#changeLegend{text-align:center;font-size:11px;color:#ccd9df}
+#ordinaryBits,#ordinaryLegend,#bitChanges,#changeLegend{grid-column:1/-1}
+#ordinaryLegend,#changeLegend{text-align:center;font-size:11px;color:#ccd9df}
 #studio .rise{color:#55ff94}
 #studio .fall{color:#ff6294}
 #pictures.passView{
@@ -1167,6 +1167,29 @@ html:has(#verticalFilm[open]){overflow:hidden}
 #assemblyHint{text-align:center;line-height:1.35;color:#bbd1dc}
 @media(max-height:460px) and (orientation:landscape){
   #assemblyEdit{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr)}
-  #assemblyDrawing{grid-column:2;grid-row:1/-1}
-  #assemblyEdit>:not(canvas){max-width:240px;grid-column:1}
+  #assemblyBody{grid-column:2;grid-row:1/-1}
+  #assemblyEdit>:not(#assemblyBody){max-width:240px;grid-column:1}
 }
+#ordinaryLegend span{display:inline-block;min-width:16px;background:#273743;color:#eef8ff}
+#ordinaryLegend span+span{background:#e2f7f6;color:#101820}
+#assemblyBody{display:grid;min-width:0;min-height:0;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+#assemblyBody.split{grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px}
+#assemblyGallery{
+  min-width:0;min-height:0;display:grid;gap:3px;overflow:auto;overscroll-behavior:contain;
+  grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));grid-template-rows:repeat(var(--rows,6),minmax(47px,1fr))
+}
+#studio #assemblyGallery button{
+  display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);
+  width:100%;height:100%;min-width:0;min-height:0;padding:4px 2px 2px;gap:1px;
+  border:0;border-radius:4px;clip-path:none;background:#20272d;cursor:pointer;filter:none;
+  color:#b3bac0;line-height:1.1;font-size:clamp(10px,1vw,13px);touch-action:manipulation
+}
+#studio #assemblyGallery button:enabled:is(:hover,:focus-visible){background:#383e42}
+#studio #assemblyGallery button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #f1f3f5;background:#41464a}
+#assemblyGallery canvas{display:block;width:100%;height:100%;min-width:0;min-height:0;pointer-events:none}
+#assemblyGallery span{white-space:nowrap;text-align:center}
+#assemblyGallery b{font-weight:normal;color:var(--part)}
+#assemblyGallery b+b{margin-left:2px}
+#studio #assemblyToggle{box-shadow:inset 0 0 0 1px #91999d}
+
+@media(min-width:1111px) and (min-height:501px){#passBits{display:none}}

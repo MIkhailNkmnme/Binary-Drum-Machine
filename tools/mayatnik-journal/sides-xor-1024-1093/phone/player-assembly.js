@@ -6,19 +6,26 @@ window.XorAssembly=(()=>{
   const defaultShift=size=>Math.round(394*(size+1)/1024);
   // Preserve the actual row count of each piece. Only 1 and 2 own a
   // widest row. When paired, both contribute to the same row by XOR.
-  function compose(input,out,size,motion,order,shift){
+  function compose(input,out,size,motion,order,shift,sample){
     out.fill(-1);
     const pitch=2*size+1,r=(size-1)/2;
+    const width=sample?.width??size,middle=(width-1)/2;
     for(let slot=0;slot<4;slot++){
       const n=order[slot],upper=n<=2,side=n%2?-1:1;
       const axis=(upper?motion.upper:motion.lower)-1;
       const origin=slot<2?0:shift;
-      for(let radius=0;radius<r+Number(upper);radius++){
+      const rows=r+Number(upper);
+      for(let j=0;j<(sample?sample.y.length:rows);j++){
+        const y=sample?sample.y[j]-origin:j;
+        const radius=sample&&slot%2?size-1-y:y;
+        if(radius<0||radius>=rows)continue;
         const row=upper?radius:size-1-radius;
         const src=row*pitch+axis;
-        const dest=(origin+(slot%2?size-1-radius:radius))*size+r;
-        for(let dx=0;dx<=radius;dx++){
-          const bit=input[src+side*dx];
+        const dest=(sample?j:origin+(slot%2?size-1-radius:radius))*width+middle;
+        for(let dx=0;dx<=(sample?middle:radius);dx++){
+          const distance=sample?sample.x[dx]:dx;
+          if(distance>radius)break;
+          const bit=input[src+side*distance];
           if(bit<0)continue;
           const prior=out[dest+dx];
           out[dest-dx]=out[dest+dx]=prior<0?bit:prior^bit;
@@ -27,11 +34,92 @@ window.XorAssembly=(()=>{
     }
     return out;
   }
+  function permutations(parts){
+    if(!parts.length)return [[]];
+    return parts.flatMap(n=>permutations(parts.filter(k=>k!==n)).map(tail=>[n,...tail]));
+  }
+  function mountGallery(choose){
+    const body=$("assemblyBody"),grid=$("assemblyGallery"),toggle=$("assemblyToggle");
+    const tiles=permutations([1,2,3,4]).map(parts=>{
+      const button=document.createElement("button"),picture=document.createElement("canvas");
+      const label=document.createElement("span");
+      button.type="button";
+      button.setAttribute("aria-label","Верх "+parts[0]+" над "+parts[1]+", низ "+parts[2]+" над "+parts[3]);
+      parts.forEach((n,i)=>{
+        if(i===2)label.append(" · ");
+        const digit=document.createElement("b");digit.textContent=n;
+        digit.style.setProperty("--part",color(n));label.append(digit);
+      });
+      button.append(picture,label);grid.append(button);
+      button.onclick=()=>choose(parts);
+      return {button,picture,parts};
+    });
+    let previous,key;
+    function layout(canvas){
+      const split=!grid.hidden&&body.clientWidth>=740&&body.clientHeight>=270;
+      body.classList.toggle("split",split);
+      canvas.hidden=!grid.hidden&&!split;
+      $("assemblyPairs").hidden=!grid.hidden;
+      toggle.textContent=grid.hidden?"24 варианта":"Чертёж";
+      toggle.setAttribute("aria-expanded",String(!grid.hidden));
+      if(grid.hidden)return;
+      const ratio=grid.clientWidth/Math.max(1,grid.clientHeight);
+      const cols=ratio>=2.1?8:ratio>=.95?6:ratio>=.43?4:3;
+      grid.style.setProperty("--cols",cols);
+      grid.style.setProperty("--rows",24/cols);
+    }
+    function paint(plane,motion,size,shift,order){
+      if(grid.hidden)return;
+      for(const {button,parts} of tiles)button.setAttribute("aria-pressed",String(parts.every((n,i)=>n===order[i])));
+      const first=tiles[0].picture;
+      const d=Math.min(2,devicePixelRatio,180/first.clientWidth,230/first.clientHeight);
+      const w=Math.round(first.clientWidth*d),h=Math.round(first.clientHeight*d);
+      if(w<4||h<4)return;
+      const stamp=[size,shift,w,h,motion.upper,motion.lower].join("/");
+      if(plane===previous&&stamp===key)return;
+      previous=plane;key=stamp;
+      // Sample the same source cells for every permutation. An odd width
+      // keeps the centre column shared by both mirrored sides.
+      const scale=Math.min((w-2)/size,(h-2)/(size+shift));
+      const width=Math.max(1,Math.floor(size*scale)|1),height=Math.max(1,Math.round((size+shift)*scale));
+      const sample={width,
+        x:Int32Array.from({length:(width+1)/2},(_,i)=>Math.round(i*size/width)),
+        y:Int32Array.from({length:height},(_,j)=>Math.floor((j+.5)*(size+shift)/height))};
+      const bits=new Int8Array(width*height),image=new ImageData(width,height);
+      const pixels=new Uint32Array(image.data.buffer),left=Math.floor((w-width)/2),top=Math.floor((h-height)/2);
+      for(const {picture,parts} of tiles){
+        if(picture.width!==w)picture.width=w;
+        if(picture.height!==h)picture.height=h;
+        const ctx=picture.getContext("2d");
+        ctx.clearRect(0,0,w,h);
+        if(plane){
+          compose(plane,bits,size,motion,parts,shift,sample);
+          for(let i=0;i<bits.length;i++)pixels[i]=bits[i]<0?0:bits[i]?0xfff6f7e2:0xff433727;
+          ctx.putImageData(image,left,top);
+        }
+        const x=left+width/2,r=width/2;
+        for(let slot=0;slot<4;slot++){
+          const mid=top+(slot<2?r:height-r);
+          ctx.beginPath();ctx.moveTo(x-r,mid);
+          ctx.lineTo(x,mid+(slot%2?r:-r));ctx.lineTo(x+r,mid);
+          ctx.strokeStyle=color(parts[slot]);ctx.lineWidth=Math.max(.75,d);ctx.stroke();
+        }
+      }
+    }
+    return {layout,paint,clear(){previous=key=null;grid.hidden=false}};
+  }
   function mount(commit,close){
     const panel=$("assemblyEdit"),canvas=$("assemblyDrawing"),ctx=canvas.getContext("2d");
     const buttons=Array.from($("assemblySlots").querySelectorAll("button"));
     const input=$("assemblyOffset"),hint=$("assemblyHint");
     let size=0,order=original.slice(),shift=0,selected=-1,drag,raw,handles=[],geometry;
+    let plane,motion;
+    const gallery=mountGallery(parts=>change(shift,parts));
+    $("assemblyToggle").onclick=()=>{
+      const grid=$("assemblyGallery");
+      grid.hidden=!grid.hidden;
+      draw();
+    };
     const snapshot=()=>({size,order:order.slice(),shift});
     function install(engine,width,state){
       size=width;
@@ -79,20 +167,24 @@ window.XorAssembly=(()=>{
     }
     function draw(){
       if(panel.hidden||!raw||!size)return;
-      const W=canvas.clientWidth,H=canvas.clientHeight,d=devicePixelRatio;
-      if(!W||!H)return;
+      gallery.layout(canvas);
       const delta=drag?.preview??shift,overlap=size-delta;
       input.max=2*size;
       if(document.activeElement!==input||drag)input.value=delta;
       $("assemblyMinus").disabled=delta===0;$("assemblyPlus").disabled=delta===2*size;
       $("assemblyOverlap").textContent=overlap<0?"Зазор "+(-overlap):"XOR "+overlap;
-      hint.textContent=selected<0?"Поменять части — нажмите две цифры. Тяните ромб по вертикали. Размеры в клетках.":
+      const help=canvas.hidden?"Нажмите миниатюру. Слева пара верхнего ромба, справа — нижнего.":
+        "Нажмите две цифры для обмена или тяните ромб по вертикали. Размеры в клетках.";
+      hint.textContent=selected<0?help:
         "Выбрана часть "+order[selected]+". Нажмите другую цифру для обмена.";
       buttons.forEach((button,i)=>{
         button.textContent=order[i];button.style.setProperty("--piece",color(order[i]));
         button.setAttribute("aria-pressed",String(selected===i));
         button.setAttribute("aria-label",(i<2?"Верхний":"Нижний")+" ромб, "+(i%2?"низ":"верх")+", часть "+order[i]);
       });
+      if(!drag)gallery.paint(plane,motion,size,shift,order);
+      const W=canvas.clientWidth,H=canvas.clientHeight,d=devicePixelRatio;
+      if(!W||!H)return;
       const a=Math.round(W*d),b=Math.round(H*d);
       if(canvas.width!==a)canvas.width=a;
       if(canvas.height!==b)canvas.height=b;
@@ -187,9 +279,9 @@ window.XorAssembly=(()=>{
     input.onkeydown=e=>{e.stopPropagation();if(e.key==="Enter")input.blur()};
     $("assemblyClose").onclick=close;
     panel.onkeydown=e=>{if(e.key==="Escape"){e.stopPropagation();close()}};
-    if(window.ResizeObserver)new ResizeObserver(draw).observe(canvas);
-    return {install,snapshot,get order(){return order},render(next){raw=next;draw()},
-      clear(){drag=null;selected=-1;raw=null;geometry=null}};
+    if(window.ResizeObserver)new ResizeObserver(draw).observe($("assemblyBody"));
+    return {install,snapshot,get order(){return order},render(next,source,axes){raw=next;plane=source;motion=axes;draw()},
+      clear(){drag=null;selected=-1;raw=plane=geometry=null;gallery.clear()}};
   }
   return {mount,compose};
 })();

@@ -88,6 +88,16 @@ let showEdges=true;
 let scheme=false,bitsOnly=false,schemeStatsKey="";
 const passPair=XorPlayerScheme.mount(()=>{if(!busy)play()});
 let passWanted=params.get("diagram")!=="phases",changesOn=params.get("changes")==="1";
+let ordinaryOn=!changesOn&&params.get("ordinary")==="1",sourceCache=null;
+function currentPlane(){
+  if(!current||!rawField.bits)return null;
+  if(sourceCache?.at!==current||sourceCache.width!==rawField.width){
+    const bits=engine.captureState(current)?.bits;
+    if(!bits)return null;
+    sourceCache={at:current,width:rawField.width,bits};
+  }
+  return sourceCache.bits;
+}
 let changes=null,editingAssembly=params.get("assembly")==="1";
 const assembly=XorAssembly.mount(state=>{
   if(!field||busy)return;
@@ -112,6 +122,7 @@ function syncPass(){
   $("passView").setAttribute("aria-pressed",String(passWanted));
   $("phaseView").setAttribute("aria-pressed",String(!passWanted));
   if(!show)editingAssembly=false;
+  if(!show||(!editingAssembly&&!ordinaryOn))sourceCache=null;
   $("assemblyEdit").hidden=!editingAssembly;
   $("schemePair").classList.toggle("editing",editingAssembly);
   if(!show||editingAssembly)passPair.clear();
@@ -143,6 +154,9 @@ function syncDisplayModes(){
   schemeButton.title=scheme?"Вернуть рисунок с битами":"Показать движение треугольников, контуры ромбов и размеры фаз";
   $("schemeStats").hidden=!scheme;
   $("schemeTools").hidden=!scheme;
+  $("ordinaryBits").setAttribute("aria-pressed",String(ordinaryOn));
+  $("passBits").setAttribute("aria-pressed",String(ordinaryOn));
+  $("ordinaryLegend").hidden=!ordinaryOn;
   $("bitChanges").setAttribute("aria-pressed",String(changesOn));
   $("changeLegend").hidden=!changesOn;
   if(!scheme||!changesOn)changes=null;
@@ -657,10 +671,10 @@ function enlargeScheme(key){
   const ctx=schemeDetail.querySelector("canvas").getContext("2d");
   ctx.clearRect(0,0,728,920);
   XorPlayerScheme.regions(ctx,364,120+2*radius,2*radius,596-4*radius);
-  if(changesOn&&changes?.at===current){
+  if(ordinaryOn||(changesOn&&changes?.at===current)){
     const grid=phaseGrid(rawField,[...chain,...item.path]);
     const scale=596*grid.step/rawField.height;
-    XorPlayerScheme.marked(ctx,changes.result,364-grid.width*scale/2,418-grid.height*scale/2,scale,grid);
+    XorPlayerScheme.marked(ctx,ordinaryOn?XorPlayerScheme.ordinary(rawField.bits,rawField.width):changes.result,364-grid.width*scale/2,418-grid.height*scale/2,scale,grid);
   }
   if(!schemeDetail.open)schemeDetail.showModal();
 }
@@ -1379,8 +1393,12 @@ function drawZero(ctx,left,top,step,path,at=current,base=chain,stroke=0){
   ctx.lineJoin="round";
   if(scheme){
     XorPlayerScheme.regions(ctx,x,upperY,r,shift);
-    if(changesOn&&changes?.at===at&&(ctx.canvas===screen||sidePaths.has(ctx.canvas.parentElement)))
-      XorPlayerScheme.marked(ctx,changes.result,left,top,1/step,grid);
+    if(ctx.canvas===screen||sidePaths.has(ctx.canvas.parentElement)){
+      if(ordinaryOn&&at===current)
+        XorPlayerScheme.marked(ctx,XorPlayerScheme.ordinary(rawField.bits,rawField.width),left,top,1/step,grid);
+      else if(changesOn&&changes?.at===at)
+        XorPlayerScheme.marked(ctx,changes.result,left,top,1/step,grid);
+    }
   }
   for(const lower of [false,true]){
     const y=upperY+(lower?shift:0);
@@ -1737,8 +1755,9 @@ function showView(refreshSides=false){
     pictures.classList.remove("board","averaged","cropped");
     $("less").disabled=$("more").disabled=false;
     $("less").removeAttribute("data-level");$("more").removeAttribute("data-level");
-    if(editingAssembly)assembly.render(rawField);
-    else passPair.render({raw:rawField,at:current,order:assembly.order,motion:triangleMotion(current,rawField.width+1),
+    const motion=triangleMotion(current,rawField.width+1);
+    if(editingAssembly)assembly.render(rawField,currentPlane(),motion);
+    else passPair.render({raw:rawField,at:current,order:assembly.order,motion,plane:ordinaryOn?currentPlane():null,
       changes:changesOn&&changes?.at===current?changes:null});
     if(!busy&&!autoSave&&current===+frame.value)showFilm(1,1);
     return;
@@ -2146,6 +2165,8 @@ function displayReached(preview=false,before=null){
   if(changes?.at!==reached||changes?.result?.width!==rawField.width)changes=null;
   if(before&&scheme&&changesOn&&before.at===reached-1){
     const now=engine.captureState(reached);
+    if(editingAssembly&&now?.bits&&sourceCache?.at!==reached)
+      sourceCache={at:reached,width:rawField.width,bits:now.bits};
     changes={at:reached,
       // Read both planes before difference() reuses the previous one.
       halves:passWanted&&reached>1?XorPlayerScheme.halfChanges(before.source,now?.bits,rawField.width,
@@ -2233,7 +2254,7 @@ function configure(at){
   ++version;
   drag=null;
   backgrounds.clear();
-  field=rawField=null;chain=[];selection=[];
+  sourceCache=null;field=rawField=null;chain=[];selection=[];
   $("verticalOpen").disabled=$("layoutOpen").disabled=true;
   if(film)film.previous=null;
   clearFilm();
@@ -3230,9 +3251,18 @@ function bind(){
     paint();
     if(passWanted&&changesOn&&current>1&&!changes?.halves)launch(current);
   };
+  $("passBits").onclick=$("ordinaryBits").onclick=()=>{
+    if(busy||!field)return;
+    ordinaryOn=!ordinaryOn;
+    if(ordinaryOn)changesOn=false;
+    syncDisplayModes();
+    paint();
+    if(ordinaryOn&&engine.calculatedFrame!==current)launch(current);
+  };
   $("bitChanges").onclick=()=>{
     if(busy||!field)return;
     changesOn=!changesOn;
+    if(changesOn)ordinaryOn=false;
     syncDisplayModes();
     paint();
     if(changesOn)launch(current);
@@ -3248,7 +3278,7 @@ function bind(){
     syncDisplayModes();
     clearFilm();
     if(field)paint();
-    if(field&&scheme&&changesOn)launch(current);
+    if(field&&scheme&&(changesOn||engine.calculatedFrame!==current))launch(current);
   };
   $("invert").onclick=()=>{
     if(busy)return;
@@ -3555,7 +3585,7 @@ async function captureCheckpoint(automatic){
 async function restorePlayerCheckpoint(saved){
   stop();++version;reel.job=null;lock(true);
   try{
-    engine.restoreState(saved);
+    engine.restoreState(saved);sourceCache=null;
     assembly.install(engine,saved.rows-1,saved.view?.assembly);changes=null;
     if(film?.spirals)setSpirals(false);
     film=null;filmFrames.hidden=true;filmToggle.setAttribute("aria-pressed","false");
