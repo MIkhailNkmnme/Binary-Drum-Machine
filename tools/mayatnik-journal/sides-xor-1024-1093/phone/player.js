@@ -84,7 +84,8 @@ syncWindowShape();
 const schemeKey="xor.phone.showScheme",schemeButton=$("schemeToggle");
 const bitsKey="xor.phone.bitsOnly",bitsButton=$("bitsOnly");
 const edgesKey="xor.phone.diamondEdges",edgesButton=$("diamondEdgesToggle");
-let showEdges=true;
+const cellGridKey="xor.phone.cellGrid",cellGridButton=$("cellGridToggle");
+let showEdges=true,showCellGrid=true;
 let scheme=false,bitsOnly=false,schemeStatsKey="";
 const passPair=XorPlayerScheme.mount(()=>{if(!busy)play()});
 let passWanted=params.get("diagram")!=="phases",changesOn=params.get("changes")==="1";
@@ -133,6 +134,7 @@ try{
   scheme=localStorage.getItem(schemeKey)==="1";
   bitsOnly=!scheme&&localStorage.getItem(bitsKey)==="1";
   showEdges=localStorage.getItem(edgesKey)!=="0";
+  showCellGrid=localStorage.getItem(cellGridKey)!=="0";
 }catch{}
 if(params.has("scheme")){scheme=params.get("scheme")==="1";bitsOnly=false}
 if(editingAssembly){scheme=passWanted=true;bitsOnly=false}
@@ -144,8 +146,15 @@ function syncDiamondEdges(){
   edgesButton.textContent=showEdges?"◇ 1 px":"◇ 0 px";
   $("pictures").classList.toggle("hideDiamondEdges",!showEdges);
 }
+function syncCellGrid(){
+  cellGridButton.hidden=scheme;
+  cellGridButton.setAttribute("aria-pressed",String(showCellGrid));
+  cellGridButton.textContent=showCellGrid?"Сетка вкл":"Сетка выкл";
+  cellGridButton.title=(showCellGrid?"Скрыть":"Показать")+" границы ячеек при увеличении 4× и 8×";
+}
 function syncDisplayModes(){
   syncDiamondEdges();
+  syncCellGrid();
   $("studio").classList.toggle("bitsOnly",bitsOnly);
   $("studio").classList.toggle("measured",scheme);
   bitsButton.setAttribute("aria-pressed",String(bitsOnly));
@@ -1435,7 +1444,7 @@ function compareVisible(rgba,w,h,left,top,step,src,raw){
 // RGBA bytes packed as ABGR. I, II, III, IV follow phaseGrid's x/y parity.
 const phaseRims=[0xffe0d540,0xff58adff,0xfff28ab4,0xff80da68];
 function drawCellDetails(rgba,w,h,left,top,zoom,raw=rawField,xorAt=null,path=[]){
-  if(scheme||zoom<4)return;
+  if(scheme||zoom<4||(!showCellGrid&&zoom!==8))return;
   const {bits,width:pitch}=raw;
   if(!bits)return;
   const {dx,dy,step,width,height}=phaseGrid(raw,[...chain,...path]);
@@ -1449,16 +1458,19 @@ function drawCellDetails(rgba,w,h,left,top,zoom,raw=rawField,xorAt=null,path=[])
       const bit=xorAt?xorAt(x,y):bits[row+x*step];
       if(bit<0)continue;
       const l=left+x*zoom,r=l+zoom-1;
-      // A sampled tile retains its parent phase colour even when panned.
-      const phase=path.length?path[0]-1:(x&1)+2*(y&1);
-      const rim=phaseRims[phase],start=Math.max(0,l),end=Math.min(w,r+1);
+      const start=Math.max(0,l),end=Math.min(w,r+1);
       const c=pixels[Math.max(0,t)*w+start];
-      // Only paint true cell edges, never the viewport cut through a cell.
-      if(t>=0)pixels.fill(rim,t*w+start,t*w+end);
-      if(b<h)pixels.fill(rim,b*w+start,b*w+end);
-      for(let j=Math.max(0,t+1);j<Math.min(h,b);j++){
-        if(l>=0)pixels[j*w+l]=rim;
-        if(r<w)pixels[j*w+r]=rim;
+      if(showCellGrid){
+        // A sampled tile retains its parent phase colour even when panned.
+        const phase=path.length?path[0]-1:(x&1)+2*(y&1);
+        const rim=phaseRims[phase];
+        // Only paint true cell edges, never the viewport cut through a cell.
+        if(t>=0)pixels.fill(rim,t*w+start,t*w+end);
+        if(b<h)pixels.fill(rim,b*w+start,b*w+end);
+        for(let j=Math.max(0,t+1);j<Math.min(h,b);j++){
+          if(l>=0)pixels[j*w+l]=rim;
+          if(r<w)pixels[j*w+r]=rim;
+        }
       }
       if(zoom!==8)continue;
       const gx=l+3,gy=t+2,glyph=digitRows[bit];
@@ -2233,7 +2245,7 @@ function lock(value){
   busy=value;
   $("assemblyEdit").inert=value;
   $("verticalOpen").disabled=$("layoutOpen").disabled=busy||!field;
-  schemeButton.disabled=bitsButton.disabled=edgesButton.disabled=value;
+  schemeButton.disabled=bitsButton.disabled=edgesButton.disabled=cellGridButton.disabled=value;
   $("paletteBar").inert=value;
   filmFrames.inert=$("filmConsole").inert=value;
   if(value)hidePalette();
@@ -2944,7 +2956,7 @@ function showFilm(sample,zoom){
   if(reel.colors!==colors){
     clearFilm();reel.colors=colors;
   }
-  const view=film?[w,h,mode,cx,cy,previewPath.join(""),sample,visibleDepth,mainSigns.hidden,!!film.spirals,diamondWindows].join(":"):"";
+  const view=film?[w,h,mode,cx,cy,previewPath.join(""),sample,visibleDepth,mainSigns.hidden,!!film.spirals,diamondWindows,showCellGrid].join(":"):"";
   if(reel.view!==view){
     reel.view=view;
     reel.images.clear();
@@ -3336,6 +3348,12 @@ function bind(){
   bindFilm();
   bindSampling();
   bindNavigation();
+  cellGridButton.onclick=()=>{
+    showCellGrid=!showCellGrid;
+    try{localStorage.setItem(cellGridKey,showCellGrid?"1":"0")}catch{}
+    syncCellGrid();
+    showView(true);
+  };
   edgesButton.onclick=()=>{
     showEdges=!showEdges;
     try{localStorage.setItem(edgesKey,showEdges?"1":"0")}catch{}
