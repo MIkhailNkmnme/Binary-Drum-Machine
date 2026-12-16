@@ -1116,6 +1116,15 @@ html:has(#verticalFilm[open]){overflow:hidden}
 #passDiagrams .counts span{white-space:nowrap}
 #halvesNote span:first-child{color:#84e3e2}
 #halvesNote span:last-child{color:#ffbc7b}
+#passDiagrams .partKey{display:inline-block;white-space:nowrap;line-height:20px}
+#passDiagrams .partBadge{
+  display:inline-grid;place-items:center;vertical-align:middle;width:16px;height:16px;
+  border-radius:50%;border:1px solid var(--part);margin:0 1px;background:var(--part);
+  font:bold 11px/1 sans-serif;color:#0b131b
+}
+#passDiagrams .leftPart{--part:#84e3e2}
+#passDiagrams .rightPart{--part:#ffbc7b}
+#passDiagrams .partBadge.copy{background:transparent;color:var(--part)}
 #passDiagrams canvas{display:block;width:100%;height:100%;min-width:0;min-height:0;touch-action:pan-y pinch-zoom}
 #passDiagrams canvas.panPass{touch-action:none;cursor:grab}
 #passDiagrams canvas.panPass:active{cursor:grabbing}

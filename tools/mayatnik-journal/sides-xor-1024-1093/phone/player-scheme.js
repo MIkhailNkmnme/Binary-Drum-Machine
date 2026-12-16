@@ -87,9 +87,9 @@ window.XorPlayerScheme=(()=>{
     }
     ctx.restore();
   }
-  function partNumber(ctx,x,y,reach,number,copy=false){
-    const d=devicePixelRatio,r=Math.min(10*d,reach*.15);
-    if(r<5*d)return;
+  function partNumber(ctx,x,y,reach,number,copy,labels){
+    if(labels==="key")return;
+    const d=devicePixelRatio,r=Math.min(10*d,reach*(labels==="outside" ? .19 : .15));
     const color=number%2?aqua:gold;
     ctx.save();
     ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);
@@ -99,7 +99,7 @@ window.XorPlayerScheme=(()=>{
     ctx.font="bold "+1.4*r+"px sans-serif";ctx.fillText(number,x,y+.05*r);
     ctx.restore();
   }
-  function source(ctx,n,at,motion,x,y,scale,mask){
+  function source(ctx,n,at,motion,x,y,scale,mask,labels){
     const d=devicePixelRatio,h=n-1,w=2*n-1;
     ctx.save();
     ctx.lineWidth=d;ctx.strokeStyle="#546576";
@@ -121,10 +121,14 @@ window.XorPlayerScheme=(()=>{
           ctx.save();ctx.globalCompositeOperation="destination-over";
           ctx.fillStyle=side<0?"#209eab66":"#e48a3c66";ctx.fill();ctx.restore();
           ctx.strokeStyle=side<0?aqua:gold;ctx.stroke();
-          partNumber(ctx,u+side*reach*.4,apex+(base-apex)*.74,reach,(sign>0?1:3)+(side>0?1:0));
+          const number=(sign>0?1:3)+(side>0?1:0);
+          if(labels==="outside"){
+            const r=h*scale/2;
+            partNumber(ctx,u+side*r*.72,mid-sign*r*.72,r,number,false,labels);
+          }else partNumber(ctx,u+side*reach*.4,apex+(base-apex)*.74,reach,number,false,labels);
         }
         const dir=sign*direction,len=Math.min(reach*.19,19*d);
-        if(len>=3*d){
+        if(labels==="inside"&&len>=3*d){
           const v=apex+(base-apex)*.48,a=u+dir*len;
           ctx.beginPath();ctx.moveTo(u-dir*len,v);ctx.lineTo(a,v);
           ctx.moveTo(a-dir*len*.5,v-len*.45);ctx.lineTo(a,v);ctx.lineTo(a-dir*len*.5,v+len*.45);
@@ -136,7 +140,7 @@ window.XorPlayerScheme=(()=>{
     }
     ctx.restore();
   }
-  function joined(ctx,size,x,y,scale,side,mask){
+  function joined(ctx,size,x,y,scale,side,mask,labels){
     const d=devicePixelRatio,r=size*scale/2,cx=x+r,cy=y+r;
     const color=side<0?aqua:gold;
     ctx.save();
@@ -158,9 +162,9 @@ window.XorPlayerScheme=(()=>{
     }
     ctx.setLineDash([]);diamond(ctx,cx,cy,r);ctx.strokeStyle=color;ctx.stroke();
     for(const half of [-1,1]){
-      const px=cx+half*r*.4;
-      partNumber(ctx,px,cy-r*.26,r,side<0?3:2,half!==side);
-      partNumber(ctx,px,cy+r*.26,r,side<0?1:4,half!==side);
+      const px=cx+half*r*(labels==="outside" ? .72 : .4),offset=r*(labels==="outside" ? .72 : .26);
+      partNumber(ctx,px,cy-offset,r,side<0?3:2,half!==side,labels);
+      partNumber(ctx,px,cy+offset,r,side<0?1:4,half!==side,labels);
     }
     ctx.restore();
   }
@@ -176,6 +180,11 @@ window.XorPlayerScheme=(()=>{
   }
   function mount(onPlay){
     const pair=$("schemePair"),diagrams=$("passDiagrams");
+    const mobile=matchMedia("(max-width:1110px),(max-height:500px),(pointer:coarse)");
+    const halvesNote=$("halvesNote"),plainHalves=halvesNote.innerHTML;
+    const badge=(n,copy=false)=>'<b class="partBadge '+(n%2?"leftPart":"rightPart")+(copy?" copy":"")+'">'+n+'</b>';
+    const mirrored=n=>n%2?badge(n)+badge(n,true):badge(n,true)+badge(n);
+    const halfKey=(a,b)=>'<span class="partKey">'+mirrored(a)+' над '+mirrored(b)+'</span>';
     const views=[$("sourcePass"),$("halvesPass"),$("resultPass")].map(canvas=>({
       canvas,figure:canvas.parentElement,ctx:canvas.getContext("2d"),x:0,y:0
     }));
@@ -231,8 +240,23 @@ window.XorPlayerScheme=(()=>{
       const arrow=motion.direction<0?[" ←"," →"]:[" →"," ←"];
       const src=at?"Верх "+motion.upper+arrow[0]+" · Низ "+motion.lower+arrow[1]:"До первого прохода";
       $("sourceNote").innerHTML=src+counts(changes?.source);
+      halvesNote.innerHTML=plainHalves;
       $("resultNote").innerHTML="Δ "+shift+" · XOR "+(h-shift)+counts(changes?.result);
-      const {wide,scale}=layout(w,h,raw.height);
+      let {wide,scale}=layout(w,h,raw.height);
+      const diameter=h*scale/d;
+      let labels=mobile.matches||scale/d<=1||diameter<280?"outside":"inside";
+      // Outside the diagonals the clear corners begin at |dx| + |dy| > r.
+      // For very small or cropped drawings keep a readable key below instead.
+      if(labels==="outside"&&(diameter<80||h<31||scale>fit)){
+        labels="key";
+        if(at){
+          const upper='<span class="partKey">'+badge(1)+badge(2)+' Верх '+motion.upper+arrow[0]+'</span>';
+          const lower='<span class="partKey">'+badge(3)+badge(4)+' Низ '+motion.lower+arrow[1]+'</span>';
+          $("sourceNote").innerHTML=upper+' '+lower+counts(changes?.source);
+        }
+        halvesNote.innerHTML=halfKey(3,1)+' '+halfKey(2,4);
+        scale=layout(w,h,raw.height).scale;
+      }
       $("passNative").setAttribute("aria-pressed",String(zoom===1));
       $("passFit").setAttribute("aria-pressed",String(!zoom));
       $("passRatio").textContent=Number(scale.toFixed(3))+"×";
@@ -249,11 +273,11 @@ window.XorPlayerScheme=(()=>{
         v.x=clamp(v.x,-mx,mx);v.y=clamp(v.y,-my,my);
         c.classList.toggle("panPass",mx>0||my>0);
         const x=Math.round((a-width)/2+v.x),y=Math.round((b-height)/2+v.y);
-        if(i===0)source(ctx,n,at,motion,x,y,scale,changes?.source);
+        if(i===0)source(ctx,n,at,motion,x,y,scale,changes?.source,labels);
         else if(i===1){
           const step=Math.round(h*scale+(v.gapX+v.gapY)*d);
-          joined(ctx,h,x,y,scale,-1,changes?.halves);
-          joined(ctx,h,x+(wide?0:step),y+(wide?step:0),scale,1,changes?.halves);
+          joined(ctx,h,x,y,scale,-1,changes?.halves,labels);
+          joined(ctx,h,x+(wide?0:step),y+(wide?step:0),scale,1,changes?.halves,labels);
         }else result(ctx,raw,x,y,scale,changes?.result);
       }
     }
