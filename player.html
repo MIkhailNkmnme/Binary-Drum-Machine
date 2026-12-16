@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Плеер v142 · Зеркалиус</title>
+<title>Плеер v143 · Зеркалиус</title>
 <link rel="preload" href="_fonts/ZerkTeletype.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="_js/zerkalius-watermark.css?v=010">
 <link rel="stylesheet" href="_js/player-library.css?v=4">
-<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=142">
+<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=143">
 <script defer src="_js/zerkalius-watermark.js?v=013"></script>
 <script defer src="_js/player-library-session.js?v=6"></script>
 <script defer src="_js/player-work.js?v=3"></script>
@@ -21,13 +21,13 @@
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-vertical.js?v=128"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-assembly.js?v=138"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-scheme.js?v=141"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=142"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=143"></script>
 </head>
 <body>
 <main>
 <section id="studio" aria-label="Плеер обоев">
 <div class="dock left">
-<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v142</span></div>
+<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v143</span></div>
 <details id="playerMode">
   <summary aria-label="Выбор маятника и сборки"><span>СтороныЧерёд · 1/2</span></summary>
   <div role="group" aria-label="Расчёт поля">
@@ -281,6 +281,7 @@
 <p>«Сборка ↗» показывает 24 варианта текущего кадра. Нажмите миниатюру, чтобы применить её к полю и фазам с прежним Δ. Под рисунком слева указан порядок частей верхнего ромба, справа — нижнего. «Чертёж» открывает размеры на всё поле, «24 варианта» возвращает миниатюры. Нажмите две цифры на поле или в верхнем ряду, чтобы поменять части местами. В каждой паре первая часть идёт сверху. Тяните ромб вверх или вниз. Δ задаёт расстояние между центрами, кнопки − и + меняют его на одну клетку. Изменения действуют на поле и фазы. «Сброс» возвращает исходные пары 3–1, 2–4 и исходное расстояние. При совмещении двух широких строк их биты складываются по XOR. Если ни одна из частей не содержит широкую строку, она остаётся пустой.</p>
 <p>Включите «Изменения битов». В «Проходе» сравниваются клетки исходного поля, в «Половинках» — клетки относительно движущихся осей до XOR, а в «Сборке» — результат после XOR.</p>
 <p>Цвета стрелок ↑ и ↓ соответствуют верхнему и нижнему ромбам. Δ показывает сдвиг, XOR — высоту перекрытия в строках.</p>
+<div data-motion-slot></div>
 <section id="motion" aria-labelledby="motionTitle">
 <h3 id="motionTitle">Два ромба «СтороныЧерёд»</h3>
 <div class="motionDemo">
@@ -294,8 +295,9 @@
 <path d="M0 0V98" stroke="#dce8e9" stroke-dasharray="3 4"/>
 <circle r="4" stroke="none" fill="#fff7eb"/>
 </g>
-<path id="motionArrow" d="M-18 0H18M9 -8 18 0 9 8" stroke="#fff7eb" stroke-width="3" stroke-linejoin="round"/>
+<path id="motionArrow" fill="none" d="M-18 0H18M9 -8 18 0 9 8" stroke="#fff7eb" stroke-width="3" stroke-linejoin="round"/>
 </defs>
+<g id="sideTracks">
 <g stroke="#58717d" stroke-dasharray="4 5">
 <path d="M16 123 116 25 216 123 316 25 416 123H16ZM16 127 116 225 216 127 316 225 416 127H16Z"/>
 <path d="M116 25V225M216 25V225M316 25V225"/>
@@ -304,9 +306,56 @@
 <text id="motionMin" x="116" y="15"></text><text id="motionMid" x="216" y="15"></text><text id="motionMax" x="316" y="15"></text>
 <g id="motionTop"><use href="#motionHalf"/><use id="motionTopArrow" href="#motionArrow" y="65"/></g>
 <g id="motionBottom"><use href="#motionHalf" transform="scale(1 -1)"/><use id="motionBottomArrow" href="#motionArrow" y="-65"/></g>
+</g>
+<g id="pendulumTracks" hidden>
+  <path id="sweepOutline" fill="#172832" stroke="#617e89" stroke-dasharray="5 4"/>
+  <g id="squareSeed" hidden>
+    <path d="M216 25 316 125 216 225 116 125Z" stroke="#82e2df" fill="#82e2df38"/>
+    <g id="squareFolds" fill="#e597ff52" stroke="#e9baff">
+      <path d="M216 25V125H116Z"/>
+      <path d="M216 25V125H316Z"/>
+      <path d="M216 225V125H116Z"/>
+      <path d="M216 225V125H316Z"/>
+    </g>
+    <path d="M116 25H316V225H116Z" fill="#c5a2ff24" stroke="#cfb2fe" stroke-width="1.6"/>
+    <path d="M216 25V225M116 125H316M116 125 216 25 316 125 216 225Z" stroke="#cfb2fe" stroke-dasharray="4 3"/>
+  </g>
+  <path id="trackAxes" stroke="#6e858e" stroke-dasharray="3 4"/>
+  <g id="oddTrack" stroke="#82e2df" fill="#82e2df" class="motionTrack">
+    <path d="M0 0 -100 99H100Z"/><circle r="4"/>
+    <use href="#motionArrow" y="64"/>
+    <g id="oddLower" transform="rotate(180)"><path d="M0 0 -100 99H100Z"/><circle r="4"/><use href="#motionArrow" y="64"/></g>
+  </g>
+  <g id="evenTrack" stroke="#ffbd75" fill="#ffbd75" class="motionTrack">
+    <path d="M0 0 -100 99H100Z"/><circle r="4"/>
+    <use href="#motionArrow" y="64"/>
+    <g id="evenLower" transform="rotate(180)"><path d="M0 0 -100 99H100Z"/><circle r="4"/><use href="#motionArrow" y="64"/></g>
+  </g>
+</g>
+<g id="fourTracks" transform="translate(216 116)" hidden>
+  <defs>
+    <clipPath id="fourLimit"><path d="M0 -104 104 0 0 104 -104 0Z"/></clipPath>
+    <g id="fourSector">
+      <path d="M0 0 -52 -52 0 -104 52 -52Z" fill="#1a343d" stroke="#61878f"/>
+      <path d="M-52 -52H52" stroke="#789199" stroke-dasharray="3 4"/>
+    </g>
+    <g id="fourStamp">
+      <path d="M0 -26 26 0 0 26 -26 0Z" stroke="currentColor" fill="currentColor" fill-opacity=".4" stroke-width="1.6"/>
+      <circle r="3" stroke="none" fill="#fff7eb"/>
+    </g>
+  </defs>
+  <use href="#fourSector"/><use href="#fourSector" transform="rotate(90)"/>
+  <use href="#fourSector" transform="rotate(180)"/><use href="#fourSector" transform="rotate(270)"/>
+  <path id="fourSeed" d="M0 0 -52 -52 52 -52Z M0 0 52 -52 52 52Z M0 0 52 52 -52 52Z M0 0 -52 52 -52 -52Z" fill="#83dadb44"/>
+  <g clip-path="url(#fourLimit)" id="fourPasses">
+    <use href="#fourStamp" color="#80e1da"/><use href="#fourStamp" color="#ffbd75"/>
+    <use href="#fourStamp" color="#fc93bf"/><use href="#fourStamp" color="#baacff"/>
+  </g>
+  <g id="fourArrows"><use href="#motionArrow"/><use href="#motionArrow"/><use href="#motionArrow"/><use href="#motionArrow"/></g>
+</g>
 <text id="motionPositions" x="216" y="248"></text>
 </svg>
-<div class="motionControls" role="group" aria-label="Ход треугольников на схеме">
+<div class="motionControls" role="group" aria-label="Движение на схеме">
 <button id="motionBack" title="На один шаг назад">−1</button>
 <button id="motionPlay" title="Показать движение до конца круга" aria-pressed="false">▶</button>
 <button id="motionNext" title="На один шаг вперёд">+1</button>
@@ -317,7 +366,7 @@
 <p id="motionStatus"></p>
 <a id="motionShow" href="#studio" hidden>Показать этот кадр на поле ↑</a>
 </div>
-<div class="motionResult">
+<div class="motionResult" id="sideResult">
 <strong id="geometry"></strong>
 <svg viewBox="0 0 300 220" role="img" aria-label="Два неподвижных ромба. В середине показана зона XOR">
 <path d="M150 7 224 81 150 155 76 81Z" fill="#6adad32b"/>
@@ -328,7 +377,23 @@
 <p>Каждую половину дополняем зеркальной копией. Из <span class="motionLeft">левых половин</span> получается верхний ромб с переворотом по вертикали, из <span class="motionRight">правых</span> — нижний. Оба остаются на месте. Нижний сдвинут на Δ строк вниз. В исходной раскладке при N = 1024 сдвиг равен 394. Для других N берётся ближайшее целое к 394 × N/1024.</p>
 <p>Там, где заняты обе клетки, их биты складываются по XOR. Одна занятая клетка сохраняет свой бит, две пустые показывают фон. Цвета вычисляются для общей сборки.</p>
 </div>
-<p class="motionNote">Этот учебный пример работает отдельно от плеера. Нажмите ▶ для показа всего круга или номер кадра для перехода к центру или краю. Через <span id="motionPeriod"></span> шагов вершины вернутся на свои места. Биты поля за это время меняются. <a href="#cycle">Когда повторится всё поле?</a></p>
+<div class="motionResult" id="passResult" hidden>
+  <strong id="passGeometry"></strong>
+  <svg id="centerCopies" viewBox="0 0 240 240" role="img" aria-label="Треугольник в центре и четыре его отражения" hidden>
+    <path d="M48 80 120 8 192 80Z M48 80 120 152 48 224Z M192 80 120 152 192 224Z M48 224 120 152 192 224Z" fill="#ffbd7528" stroke="#ffbd75"/>
+    <path d="M48 80H192L120 152Z" fill="#80e1da44" stroke="#80e1da"/>
+    <g id="evenCopies" fill="#ffbd75" stroke="#09202e" stroke-width="1.5">
+      <circle r="4"/><circle r="4"/><circle r="4"/><circle r="4"/><circle r="4"/>
+    </g>
+    <g id="oddCopies" fill="#82e2df" stroke="#09202e" stroke-width="1.5">
+      <circle r="4"/><circle r="4"/><circle r="4"/><circle r="4"/><circle r="4"/>
+    </g>
+  </svg>
+  <p id="passLegend"></p>
+  <p id="passHint"></p>
+</div>
+<p class="motionNote" id="passNote" hidden>Нажмите ▶ для показа движения. Кнопки −1 и +1 меняют кадр по одному, номера под ползунком ведут к поворотам. Схема работает отдельно от плеера. Возврат маятников на свои места не означает повторения битов.</p>
+<p class="motionNote" id="sideNote">Этот учебный пример работает отдельно от плеера. Нажмите ▶ для показа всего круга или номер кадра для перехода к центру или краю. Через <span id="motionPeriod"></span> шагов вершины вернутся на свои места. Биты поля за это время меняются. <a href="#cycle">Когда повторится всё поле?</a></p>
 </section>
 <div id="turns">
 <h3>Два разворота и сдвиг на 99 строк · N = 256</h3>
@@ -351,25 +416,29 @@
 <p>Плеер доходит до S + 2N² − 1, затем продолжает с начала цикла с учётом выбранного шага. Ползунки можно уточнить вводом номера. На паузе во время расчёта меняются только показатели прогресса и мигает значок пуска. Поле и фазы обновляются при достижении цели или остановке расчёта. При включённом воспроизведении плеер показывает промежуточные кадры до пяти раз в секунду. На больших полях плеер может обновлять картинку реже. Номер рассчитанного кадра может опережать картинку. В скрытой вкладке промежуточный показ отключается. <a href="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.cjs">Расчёт по битовым маскам</a> · <a href="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.js?v=112">Числа и координаты</a></p>
 </div>
 <div data-guide-model="pendulum" hidden>
-<p>В первом кадре по центру поля появляется один ромб. От верхней вершины он расширяется до средней строки, затем сужается к нижней вершине. Обе половины движутся вместе по горизонтали. У края маятник меняет направление.</p>
+<p>В первом кадре по центру поля появляется один ромб. От верхней вершины он расширяется до средней строки, затем сужается к нижней вершине. Два прохода чередуются. Верхняя и нижняя половины каждого прохода смещаются зеркально. У края каждая ветвь меняет направление.</p>
+<div data-motion-slot></div>
 <h3>Почему остаётся след</h3>
 <p>Маятник проходит по уже заполненным клеткам. В каждой такой клетке результат нового прохода складывается с прежним битом по XOR. Единица меняет значение, ноль сохраняет его. При обратном ходе маятник снова проходит по этому следу.</p>
 <p>Поле имеет ширину 2N − 1 и высоту N − 1. Чтобы увидеть один ход, поставьте шаг 1 и сравните первые два кадра в «Схеме» с включённой подсветкой изменений.</p>
 </div>
 <div data-guide-model="square" hidden>
 <p>В первом кадре ромб достраивается до квадрата со стороной N − 1. В каждой четверти рисунок поворачивается на 180° вокруг центра этой четверти. Так заполняются четыре угла за границами ромба.</p>
+<div data-motion-slot></div>
 <h3>Что меняет квадрат</h3>
 <p>Со второго кадра по полю ходит обычный маятник. В углах уже есть биты, с которыми взаимодействует новый проход. Как и у обычного маятника, ширина поля равна 2N − 1, а высота — N − 1.</p>
 <p>Откройте кадр 1, включите «Схему» и «Обычные биты». Переключитесь между «РомбоКвадратом» и «Обычным маятником» при том же N. Разницу сразу видно по углам.</p>
 </div>
 <div data-guide-model="center" hidden>
 <p>Здесь маятник рассчитывает один треугольник высотой N/2. Из него складываются пять частей. В середине лежит треугольник вершиной вниз, над ним — треугольник вершиной вверх. Ещё три части заполняют левую, правую и нижнюю стороны.</p>
+<div data-motion-slot></div>
 <h3>Как связаны части</h3>
 <p>Все пять частей берут биты из одного прохода. При повороте и отражении клетка оказывается в разных местах сборки. Поэтому одно изменение в исходном треугольнике можно увидеть сразу в нескольких частях.</p>
 <p>Ширина сборки равна N, высота — 3N/2. Включите «Схему» и «Изменения битов», затем пройдите несколько кадров с шагом 1. Сравните рисунок в центре и по краям.</p>
 </div>
 <div data-guide-model="four" hidden>
 <p>Из общей центральной клетки в четырёх направлениях расходятся треугольники. Вершины четырёх ромбов сходятся в центре. Верхний и нижний маятники перемещаются по горизонтали, левый и правый — по вертикали.</p>
+<div data-motion-slot></div>
 <h3>Что происходит на стыках</h3>
 <p>В начале каждого шага все четыре маятника читают одно и то же состояние поля. Затем каждый записывает результат своего прохода. Проход может пересечь границу соседнего ромба, поэтому рисунки по обе стороны стыка связаны.</p>
 <p>Сторона общего поля равна N + 1. Включите «Схему» и «Изменения битов», выберите шаг 1 и посмотрите, как одновременно меняются клетки вокруг центра.</p>

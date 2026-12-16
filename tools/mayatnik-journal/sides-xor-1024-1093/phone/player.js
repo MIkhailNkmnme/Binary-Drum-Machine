@@ -28,7 +28,7 @@ function openGuideLink(){
   if(!guideLinks.has(location.hash))return;
   const target=$(location.hash.slice(1));
   showGuide(true,general.contains(target));
-  // Old links to the two moving triangles belong only to СтороныЧерёд.
+  // The turn example and period table belong only to СтороныЧерёд.
   const top=target===general||target.closest("[data-guide-model][hidden]");
   (top?guide:target).scrollIntoView();
 }
@@ -94,6 +94,7 @@ let model=modeNames.has(params.get("model"))?params.get("model"):"sides";
 const sidesMode=()=>model==="sides";
 function showModel(){
   for(const part of modelGuide.querySelectorAll("[data-guide-model]"))part.hidden=part.dataset.guideModel!==model;
+  modelGuide.querySelector('[data-guide-model="'+model+'"] [data-motion-slot]').append($("motion"));
   $("modelTitle").textContent=modeNames.get(model);
   $("modelSize").hidden=true;
   $("orbit").href=sidesMode()?"#cycle":"#guide";
@@ -382,19 +383,101 @@ function triangleMotion(at,n){
 }
 function mountMotion(){
   const section=$("motion"),range=$("motionRange"),toggle=$("motionPlay");
-  const stops=["Старт","Край","Центр","Край","Возврат"].map((name,i)=>{
+  const names=["Старт","Край","Центр","Край","Возврат"];
+  let n,half,marks,animation=0;
+  const stops=names.map((name,i)=>{
     const label=document.createElement("div"),button=document.createElement("button");
     label.append(button,document.createTextNode(name));
     $("motionStops").append(label);
-    button.onclick=()=>select(1+i*half);
+    button.onclick=()=>select(marks[i]);
     return button;
   });
   const plural=new Intl.PluralRules("ru");
   const steps={one:"шаг",few:"шага",many:"шагов"};
-  let half=0,animation=0;
+  const hide=(id,hidden)=>$(id).toggleAttribute("hidden",hidden);
+  const transform=(node,value)=>node.setAttribute("transform",value);
+  const tracks=["oddTrack","evenTrack"].map(id=>{
+    const group=$(id);
+    return {group,lower:group.querySelector("g")};
+  });
+  function foldSquare(progress){
+    const angle=180*progress*progress*(3-2*progress);
+    for(let i=0;i<4;i++){
+      const x=i%2?266:166,y=i<2?75:175;
+      transform($("squareFolds").children[i],"rotate("+angle+" "+x+" "+y+")");
+    }
+  }
+  function paintPendulum(at){
+    // Each branch moves only on its own turn. Its lower vertex is mirrored.
+    const center=model==="center",square=model==="square";
+    const active=(at-1)%2;
+    const axes=[];
+    tracks.forEach(({group,lower},i)=>{
+      const pass=triangleMotion(1+Math.floor((at-1+i)/2),n);
+      const sign=i?1:-1,dx=sign*pass.x,dir=sign*pass.direction;
+      const x=100*dx/half;
+      transform(group,"translate("+(216+x)+" "+(center?74:25)+") scale("+dir+" 1)");
+      transform(lower,"translate("+(-2*x*dir)+" 200) rotate(180)");
+      group.toggleAttribute("hidden",at===1&&(square||i===1));
+      group.classList.toggle("current",i===active);
+      axes.push(dx);
+      if(center){
+        // Map a point on the central source column into all five local triangles.
+        const u=-dx/half,v=(1-Math.abs(u))/2;
+        const points=[[u,v],[u,-v],[u,2-v],[v-1,1+u],[1-v,1-u]];
+        const copies=$(i?"evenCopies":"oddCopies");
+        copies.classList.toggle("current",i===active);
+        copies.toggleAttribute("hidden",at===1&&i===1);
+        points.forEach(([a,b],k)=>transform(copies.children[k],"translate("+(120+a*72)+" "+(80+b*72)+")"));
+      }
+    });
+    if(square){
+      $("squareSeed").classList.toggle("initial",at===1);
+      hide("squareFolds",at!==1);
+      if(at===1)foldSquare(1);
+    }
+    const axis=axes[active];
+    if(section.classList.contains("running")&&at>1){
+      $("motionPositions").textContent="Нечётный "+(n+axes[0])+"　·　Чётный "+(n+axes[1]);
+      $("motionStatus").textContent=at===marks[1]||at===marks[3]?"Разворот обеих ветвей.":at===marks[2]?"Встреча в центре.":"Столбцы верхних вершин";
+      return;
+    }
+    const label=square&&at===1?"Начальный квадрат":center?"Вершина "+(n+axis):
+      "Верх "+(n+axis)+"　·　Низ "+(n-axis);
+    $("motionPositions").textContent=label;
+    $("motionDescription").textContent=label+". "+$("passLegend").textContent;
+    $("motionStatus").textContent=square&&at===1?"Квадрат из четырёх повёрнутых четвертей.":
+      (active?"Чётный":"Нечётный")+" проход · "+(Math.abs(axis)===half?"разворот":axis===0?"центр":"смещение "+(axis>0?"+":"")+axis);
+  }
+  function paintFour(at){
+    // Frame 1 seeds the four cones. Frame 2 is the first centred stamp.
+    const radius=n/4,t=Math.max(0,at-2);
+    const col=radius-Math.abs((t+radius)%n-2*radius);
+    const dir=t<radius||t>=3*radius?1:-1;
+    hide("fourSeed",at!==1);
+    hide("fourPasses",at===1);
+    hide("fourArrows",at===1);
+    for(let i=0;i<4;i++){
+      const turn="rotate("+90*i+") ",x=-52*col/radius;
+      transform($("fourPasses").children[i],turn+"translate("+x+" -52)");
+      transform($("fourArrows").children[i],turn+"translate("+x+" -52) scale("+(-dir*.8)+" .8)");
+    }
+    const label=at===1?"Четыре исходных треугольника":"Сдвиг "+(col>0?"+":"")+col+"　·　Радиус "+radius;
+    $("motionPositions").textContent=label;
+    $("motionDescription").textContent=label+". Четыре прохода с разворотом у границ поля.";
+    $("motionStatus").textContent=at===1?"Старт из общего центра.":(Math.abs(col)===radius?"Разворот. ":"")+
+      (dir>0?"Сверху ←  справа ↑  снизу →  слева ↓":"Сверху →  справа ↓  снизу ←  слева ↑");
+  }
   function paintAt(at){
     range.value=at;
-    const t=at-1, n=2*half;
+    $("motionFrame").value="Кадр "+at;
+    range.setAttribute("aria-valuetext","Кадр "+at+" из "+range.max);
+    $("motionBack").disabled=at===1;
+    $("motionNext").disabled=at===+range.max;
+    stops.forEach((button,i)=>button.setAttribute("aria-pressed",String(at===marks[i])));
+    if(model==="four")return paintFour(at);
+    if(!sidesMode())return paintPendulum(at);
+    const t=at-1;
     // The first pass draws at the centre. At each limit point to the next step.
     const {x,direction,upper,lower}=triangleMotion(at,n);
     for(const [id,sign,y] of [["motionTop",1,25],["motionBottom",-1,225]]){
@@ -404,11 +487,6 @@ function mountMotion(){
     $("motionPositions").textContent="Верх "+upper+"　·　Низ "+lower;
     $("motionDescription").textContent="Столбцы вершин. Верхняя "+upper+
       (direction<0?" идёт влево, нижняя "+lower+" вправо":" идёт вправо, нижняя "+lower+" влево");
-    $("motionFrame").value="Кадр "+at;
-    range.setAttribute("aria-valuetext","Кадр "+at+" из "+range.max);
-    $("motionBack").disabled=t===0;
-    $("motionNext").disabled=t===2*n;
-    stops.forEach((button,i)=>button.setAttribute("aria-pressed",String(t===i*half)));
     const remaining=half-direction*x;
     $("motionStatus").textContent=Math.abs(x)===half
       ?"Разворот. Верх "+(x<0?"слева, низ справа.":"справа, низ слева.")
@@ -416,6 +494,7 @@ function mountMotion(){
         "До разворота — "+remaining+" "+steps[plural.select(remaining)]+".";
   }
   function setPlaying(on){
+    section.classList.toggle("running",on);
     toggle.textContent=on?"Ⅱ":"▶";
     toggle.setAttribute("aria-pressed",String(on));
     toggle.title=toggle.ariaLabel=on?"Пауза на схеме":"Показать движение до конца круга";
@@ -425,6 +504,7 @@ function mountMotion(){
     cancelAnimationFrame(animation);
     animation=0;
     setPlaying(false);
+    paintAt(+range.value);
   }
   function select(at){
     pause();
@@ -434,11 +514,17 @@ function mountMotion(){
     if(animation){pause();return}
     if(range.value===range.max)paintAt(1);
     setPlaying(true);
-    let start=performance.now(),origin=+range.value;
+    let origin=+range.value;
+    const seed=origin===1&&(model==="square"||model==="four");
+    const begin=performance.now(),fold=seed&&model==="square";
+    let start=begin+(fold?1350:seed?650:0);
+    if(fold)foldSquare(0);
+    const speed=(marks[2]-marks[1])/2500;
     function tick(now){
+      if(fold&&origin===1&&+range.value===1)foldSquare(clamp((now-begin)/1050,0,1));
       // Always land exactly on each landmark and hold it briefly.
-      const end=1+(Math.floor((origin-1)/half)+1)*half;
-      const at=Math.min(end,origin+Math.floor(Math.max(0,now-start)*half/2500));
+      const end=model==="four"&&origin===1?2:marks.find(mark=>mark>origin);
+      const at=Math.min(end,origin+Math.floor(Math.max(0,now-start)*speed));
       if(at!==+range.value)paintAt(at);
       if(at===+range.max){pause();return}
       if(at===end){origin=end;start=now+500}
@@ -462,20 +548,49 @@ function mountMotion(){
   if(window.IntersectionObserver){
     new IntersectionObserver(([entry])=>{if(!entry.isIntersecting)pause()}).observe(section);
   }
-  function configure(n){
+  function configure(rows){
+    pause();
+    n=Number(rows);
     half=n/2;
-    range.max=2*n+1;
+    const sides=sidesMode(),four=model==="four",center=model==="center",square=model==="square";
+    const stride=four?n/4:sides?half:n;
+    marks=names.map((_,i)=>1+i*stride+(four&&i>0?1:0));
+    range.max=marks[4];
+    hide("sideTracks",!sides);
+    hide("pendulumTracks",sides||four);
+    hide("fourTracks",!four);
+    hide("sideResult",!sides);
+    hide("sideNote",!sides);
+    hide("passResult",sides);
+    hide("passNote",sides);
+    hide("squareSeed",!square);
+    hide("centerCopies",!center);
+    hide("oddLower",center);
+    hide("evenLower",center);
+    $("motionTitle").textContent=sides?"Два ромба «СтороныЧерёд»":"Ход · "+modeNames.get(model);
+    $("motionField").textContent=four?"Общее поле "+(n+1)+" × "+(n+1):
+      "Исходное поле "+(2*n-1)+" × "+(center?half:n-1);
     $("motionMin").textContent=half;
     $("motionMid").textContent=n;
     $("motionMax").textContent=3*half;
-    $("motionField").textContent="Исходное поле "+(2*n-1)+" × "+(n-1);
     $("motionPeriod").textContent=2*n;
     const shift=Math.round(394*n/1024);
     $("geometry").textContent="Сборка "+(n-1)+" × "+(n-1+shift)+" · Δ = "+shift;
-    const places=["Из центра","Первый разворот","Встреча в центре","Второй разворот","Возврат в центр"];
+    $("sweepOutline").setAttribute("d",center?"M16 173 116 74H316L416 173Z":"M16 125 116 25H316L416 125 316 225H116Z");
+    $("trackAxes").setAttribute("d",center?"M116 74V173M216 74V173M316 74V173":"M116 25V225M216 25V225M316 25V225M16 125H416");
+    $("passGeometry").textContent=four?"Четыре прохода · шаг 1":center?"Сборка "+n+" × "+(3*half):
+      square?"Стартовый квадрат "+(n-1)+" × "+(n-1):"Размах от "+half+" до "+(3*half);
+    $("passLegend").textContent=four?"Четыре цветных ромба двигаются одновременно. Каждый следующий повёрнут на 90°. У внешнего контура видна только часть прохода внутри поля.":
+      "Бирюзовая ветвь работает на нечётных кадрах, оранжевая — на чётных. Стрелка показывает следующий шаг своей ветви. На паузе текущий проход выделен ярче.";
+    $("passHint").textContent=four?"Кадр 1 задаёт начальные биты. С кадра 2 положения повторяются через "+n+" шагов.":
+      (center?"Точки одного цвета показывают одну и ту же позицию в пяти частях сборки. Цвет соответствует ветви. ":
+       square?"На старте четыре четверти поворачиваются на 180° и заполняют углы квадрата. Со второго кадра по нему идут проходы. ":
+       "У каждой ветви верхняя и нижняя вершины расходятся в разные стороны и встречаются в середине. ")+
+      "На полный ход обеих ветвей уходит "+(4*n)+" шагов.";
+    const places=["Старт","Первый разворот","Середина","Второй разворот","Возврат"];
     stops.forEach((button,i)=>{
-      button.textContent=1+i*half;
-      button.title=button.ariaLabel=places[i]+" · кадр "+button.textContent;
+      button.textContent=marks[i];
+      button.title=button.ariaLabel=places[i]+" · кадр "+marks[i];
     });
     select(1);
   }
@@ -483,7 +598,7 @@ function mountMotion(){
 }
 function setLimits(){
   motion.configure(rows.value);
-  $("motionShow").hidden=busy||!sidesMode();
+  $("motionShow").hidden=busy;
   const {start,last,period}=orbit();
   for(const el of [frame,from,to,$("at"),$("begin"),$("end")]){
     el.max=last;
@@ -1654,8 +1769,9 @@ function drawPhaseSigns(layer,w,h,diamond,gridWidth,sample,viewWidth=w){
 }
 // Use the same reduction for placement and painting, including odd-sized siblings.
 function diamondSpan(width,height){
-  // Swept fields and the bottom corners of Center can reach the rectangle corners.
-  return sidesMode()||model==="four"?Math.max(width,height):width+height;
+  // The swept rhombus reaches the horizontal tips only at its middle row.
+  // Even the square seed fits this diagonal. Center has two full bottom corners.
+  return model==="center"?width+height:Math.max(width,height);
 }
 function sideLayout(radius,stride){
   const pixels=Math.floor(2*radius*devicePixelRatio);
@@ -2357,7 +2473,7 @@ function lock(value){
   if(value)hidePalette();
   controls.forEach(el=>el.disabled=value);
   openCode.disabled=value||settings.font===4;
-  $("motionShow").hidden=value||!sidesMode();
+  $("motionShow").hidden=value;
   pics[0].disabled=value;
   for(const tile of sidePaths.keys())tile.inert=value;
   for(const go of phaseLinks)go.disabled=value||!canSplit();

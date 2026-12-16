@@ -1240,3 +1240,16 @@ html:has(#verticalFilm[open]){overflow:hidden}
   #guide .guideLinks{gap:0 14px;font-size:14px}
   #guide h2{font-size:clamp(21px,6.2vw,30px)}
 }
+
+#motion .motionTrack{stroke-width:1.6;fill-opacity:.25}
+#motion .motionTrack circle{fill-opacity:1;stroke:none}
+#motion .motionTrack use{fill-opacity:1}
+#motion:not(.running) .motionTrack:not(.current){opacity:.34}
+#motion:not(.running) .motionTrack.current{stroke-width:2.2}
+#motion #squareSeed:not(.initial){opacity:.55}
+#motion #motionPositions{font-size:15px}
+#motion #centerCopies{max-width:210px}
+#motion .motionControls{flex-wrap:wrap}
+#motion #motionStops button{font-size:clamp(10px,2.75vw,12px)}
+#motion:not(.running) #centerCopies g:not(.current){opacity:.3}
+#motion #squareSeed:not(.initial)>path:first-child{fill:none}
