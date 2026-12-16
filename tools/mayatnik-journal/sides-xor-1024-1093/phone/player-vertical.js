@@ -24,7 +24,13 @@ window.XorVerticalFilm=(()=>{
       }
       cells[i]=index;
     }
-    return {number,cells,colors:Uint32Array.from(table)};
+    // Keep the native coordinate system for XOR, but skip exterior rows
+    // without any cells (including the margins of the four-pendulum field).
+    let a=0,b=cells.length;
+    while(a<b&&!cells[a])a++;
+    while(b>a&&!cells[b-1])b--;
+    const start=a===b?0:Math.floor(a/raw.width),end=a===b?raw.height:Math.ceil(b/raw.width);
+    return {number,cells,start,end,colors:Uint32Array.from(table)};
   }
 
   // A transparent XOR result still participates in the next overlap.
@@ -41,7 +47,7 @@ window.XorVerticalFilm=(()=>{
     const travel=$("verticalTravel"),rate=$("verticalRate"),number=$("verticalNumber"),color=$("verticalColor");
     const buttons=Object.fromEntries([...dialog.querySelectorAll("[data-v]")].map(b=>[b.dataset.v,b]));
     for(const b of Object.values(buttons))b.title=b.getAttribute("aria-label");
-    let pins=[],moving,previous,next,tail,orbit,width,height,limit,mode=color.value,pass=1,zoom=1;
+    let pins=[],moving,previous,next,tail,orbit,width,height,limit,advance,mode=color.value,pass=1,zoom=1;
     let pixels,image,base,display,columns,rows,scale;
     let loading=false,playing=false,token=0,raf=0,clock=0,credit=0,offset=0,drag;
     function message(text=""){
@@ -89,16 +95,31 @@ window.XorVerticalFilm=(()=>{
     }
     function draw(){
       const w=canvas.width,first=Math.floor(canvas.height/4),end=first+canvas.height/2;
+      if(moving){
+        limit=Math.max(0,Math.max(...pins.map(p=>p.end))-moving.start);
+        advance=Math.max(1,moving.end-next.start);
+        travel.max=String(limit+advance);
+        offset=clamp(offset,-advance,limit);
+      }
       pixels.fill(0);
       pixels.set(display,first*w);
       if(moving){
-        // Divide in source rows, before sampling. Every boundary belongs to
-        // exactly one frame, including when an odd height is reduced for display.
+        // Each seam belongs to exactly one frame, before display sampling.
+        const following=offset+advance;
+        const after=following+next.end;
         for(let y=0;y<canvas.height;y++){
-          const position=rows[y]-offset,index=Math.floor(position/height);
-          const tile=index===-1?previous:index===0?moving:index===1?next:index===2?tail:null;
-          if(!tile)continue;
-          const {cells,colors}=tile,row=position-index*height;
+          const source=rows[y];
+          let tile=moving,row=source-offset;
+          if(row<moving.start){
+            if(!previous)continue;
+            tile=previous;row+=previous.end-moving.start;
+          }else if(row>=moving.end){
+            if(source<after){tile=next;row=source-following}
+            else if(tail){tile=tail;row=source-after+tail.start}
+            else continue;
+          }
+          if(row<tile.start||row>=tile.end)continue;
+          const {cells,colors}=tile;
           const start=row*width,inside=y>=first&&y<end;
           for(let x=0,k=y*w,j=(y-first)*w;x<w;x++,k++,j++){
             const top=colors[cells[start+columns[x]]];
@@ -169,11 +190,11 @@ window.XorVerticalFilm=(()=>{
       const distance=Number(rate.value)<=60?Math.min(1,Math.floor(credit)):Math.floor(credit);
       if(distance){
         credit%=1;
-        offset-=Math.min(distance,height);
-        if(offset<=-height){
+        offset-=Math.min(distance,advance);
+        if(offset<=-advance){
           // The next tile is already at the centre. Keep the outgoing top
           // edge visible and carry any extra rows from a fast refresh.
-          offset+=height;
+          offset+=advance;
           previous=moving;moving=next;next=tail;tail=null;
           number.value=String(moving.number);
           draw();
@@ -223,7 +244,7 @@ window.XorVerticalFilm=(()=>{
     function setRow(value){
       if(loading||!moving)return;
       play(false);
-      offset=clamp(Math.round(value),-limit,limit);
+      offset=clamp(Math.round(value),-advance,limit);
       draw();
     }
     function action(name){
@@ -271,7 +292,7 @@ window.XorVerticalFilm=(()=>{
       const distance=e.clientY-drag.y;
       if(!drag.moved&&Math.abs(distance)<3)return;
       drag.moved=true;
-      offset=clamp(drag.offset+Math.round(distance/scale),-limit,limit);
+      offset=clamp(drag.offset+Math.round(distance/scale),-advance,limit);
       draw();
     };
     stage.onpointerup=e=>{
@@ -309,7 +330,7 @@ window.XorVerticalFilm=(()=>{
         mode=color.value;orbit=cycle;number.max=String(orbit.last);
         width=source.raw.width;height=source.raw.height;
         pins=[snapshot(source.raw,source.palette,source.inverted,source.current)];
-        limit=height;
+        advance=limit=height;
         travel.max=String(2*limit);
         offset=height;
         dialog.showModal();

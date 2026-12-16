@@ -101,6 +101,8 @@ let model=modeNames.has(requestedModel)?requestedModel:"sides";
 modeNames.set("square","РомбоКвадрат · архив");
 modeNames.set("centerLegacy","Центр · архив");
 const allSides=()=>model==="sidesAll";
+const pairMode=()=>model==="sidesPair";
+const unitStepMode=id=>id==="sidesAll"||id==="sidesPair";
 const squareWindows=()=>allSides()||model==="center"||model==="square";
 const centerMode=()=>model==="center"||model==="centerLegacy";
 const sidesMode=()=>model==="sides";
@@ -135,8 +137,10 @@ for(const button of modeButtons)button.onclick=()=>{
   if(next===model){modePicker.open=false;return}
   const at=stepOrigin();
   const changeSides=allSides()||next==="sidesAll";
-  if(next==="sidesAll"){previousStep=step;previousPalette=presetIndex;step=1}
-  else if(allSides())step=previousStep;
+  if(!unitStepMode(model)&&unitStepMode(next))previousStep=step;
+  if(next==="sidesAll")previousPalette=presetIndex;
+  if(unitStepMode(next))step=1;
+  else if(unitStepMode(model))step=previousStep;
   model=next;showModel();syncDisplayModes();
   if(changeSides){
     setPalette(allSides()?allSidePreset:previousPalette,false,false);
@@ -365,10 +369,10 @@ const requestedSpiralDepth=Number(params.get("spirals"));
 let openSpirals=[1,2,3].includes(requestedSpiralDepth);
 let openFilm=openSpirals||params.get("film")==="1";
 let vertical,openVerticalOnLoad=!openFilm&&(params.get("vertical")==="1"||params.get("film")==="vertical");
-const rows=choices("rows",heights,heights.includes(requestedHeight)?requestedHeight:allSides()?256:1024,
+const rows=choices("rows",heights,heights.includes(requestedHeight)?requestedHeight:pairMode()?512:allSides()?256:1024,
   String,n=>n+" строк",()=>configure(+frame.value));
 const fps=choices("fps",[1,2,5,10,20],5,String,n=>"Кадров в секунду — "+n,updateTracks);
-let previousStep=2,step=allSides()?1:2;
+let previousStep=2,step=unitStepMode(model)?1:2;
 const stride=choices("stride",[1,2,3,4,8],step,String,n=>"Шаг "+n,setStep);
 // Only the original assembly has a verified period table. For other
 // calculations use the same frame limits as a finite playback window.
@@ -506,7 +510,14 @@ function mountMotion(){
     $("motionNext").disabled=at===+range.max;
     stops.forEach((button,i)=>button.setAttribute("aria-pressed",String(at===marks[i])));
     if(model==="four")return paintFour(at);
-    if(!sidesMode())return paintPendulum(at);
+    if(!sidesMode()&&!pairMode())return paintPendulum(at);
+    hide("motionPrior",!pairMode()||at<2);
+    if(pairMode()){
+      const shift=100*triangleMotion(Math.max(1,at-1),n).x/half;
+      transform($("priorUpper"),"translate("+(216+shift)+" 25)");
+      transform($("priorLower"),"translate("+(216-shift)+" 225) scale(1 -1)");
+      $("pairMotionNote").textContent="Слева кадр "+(at-1)+", справа "+at+". Пунктир показывает предыдущее положение треугольников.";
+    }
     const t=at-1;
     // The first pass draws at the centre. At each limit point to the next step.
     const {x,direction,upper,lower}=triangleMotion(at,n);
@@ -514,7 +525,7 @@ function mountMotion(){
       $(id).setAttribute("transform","translate("+(216+sign*100*x/half)+" "+y+")");
       $(id+"Arrow").setAttribute("transform","scale("+sign*direction+" 1)");
     }
-    $("motionPositions").textContent="Верх "+upper+"　·　Низ "+lower;
+    $("motionPositions").textContent=(pairMode()?(at-1)+" | "+at+" · ":"")+"Верх "+upper+"　·　Низ "+lower;
     $("motionDescription").textContent="Столбцы вершин. Верхняя "+upper+
       (direction<0?" идёт влево, нижняя "+lower+" вправо":" идёт вправо, нижняя "+lower+" влево");
     const remaining=half-direction*x;
@@ -582,7 +593,7 @@ function mountMotion(){
     pause();
     n=Number(rows);
     half=n/2;
-    const sides=sidesMode(),four=model==="four",center=centerMode(),square=model==="square";
+    const sides=sidesMode()||pairMode(),four=model==="four",center=centerMode(),square=model==="square";
     const all=allSides(),compact=model==="center"||all;
     const stride=four?n/4:sides||compact?half:n;
     marks=names.map((_,i)=>1+i*stride+(four&&i>0?1:0));
@@ -602,15 +613,18 @@ function mountMotion(){
     $("centerCopies").setAttribute("aria-label",compact?"Квадрат из двух боковых копий и двух отражений":"Треугольник в центре и четыре его отражения");
     hide("oddLower",center);
     hide("evenLower",center);
-    $("motionTitle").textContent=sides?"Два ромба «СтороныЧерёд»":"Ход · "+modeNames.get(model);
+    $("motionTitle").textContent=pairMode()?"Предыдущий и текущий кадры":sides?"Два ромба «СтороныЧерёд»":"Ход · "+modeNames.get(model);
     $("motionField").textContent=four?"Общее поле "+(n+1)+" × "+(n+1):
       "Исходное поле "+(compact?3*half-1:2*n-1)+" × "+(center?half:n-1);
     $("motionMin").textContent=half;
     $("motionMid").textContent=n;
     $("motionMax").textContent=3*half;
     $("motionPeriod").textContent=2*n;
-    const shift=Math.round(394*n/1024);
-    $("geometry").textContent="Сборка "+(n-1)+" × "+(n-1+shift)+" · Δ = "+shift;
+    const base=pairMode()?512:1024,shift=Math.round(394*n/base);
+    $("motionShift").textContent="При N = "+base+" сдвиг равен 394. Для других N берётся ближайшее целое к 394 × N/"+base+".";
+    hide("pairMotionNote",!pairMode());
+    $("sideResult").querySelector("svg").toggleAttribute("hidden",pairMode());
+    $("geometry").textContent=(pairMode()?"Пара ":"Сборка ")+((pairMode()?2:1)*(n-1))+" × "+(n-1+shift)+" · Δ = "+shift;
     $("sweepOutline").setAttribute("d",all?"M66 125 166 25H266L366 125 266 225H166Z":compact?"M66 173 166 74H266L366 173Z":center?"M16 173 116 74H316L416 173Z":"M16 125 116 25H316L416 125 316 225H116Z");
     $("trackAxes").setAttribute("d",all?"M166 25V225M216 25V225M266 25V225M66 125H366":compact?"M166 74V173M216 74V173M266 74V173":center?"M116 74V173M216 74V173M316 74V173":"M116 25V225M216 25V225M316 25V225M16 125H416");
     $("passGeometry").textContent=all?"Сборка "+(2*n-2)+" × "+(3*half-2)+" · XNOR":four?"Четыре прохода · шаг 1":center?"Сборка "+n+" × "+(compact?n:3*half):
@@ -1170,7 +1184,7 @@ function setPalette(i,scroll=true,redraw=true){
     .map((c,n)=>"#"+c+" "+n*100/6+"% "+(n+1)*100/6+"%").join(",")+")";
   $("tones").style.filter=inverted?"invert(1)":"none";
   $("recipe").textContent=recipe.name+" · "+(recipe.bright?"светлый":"тёмный")+" · "+recipe.direction.toLowerCase();
-  $("original").textContent="↺　№ "+num(presetIndex)+" · "+(allSides()?665:galleryFrame(presetIndex));
+  $("original").textContent="↺　№ "+num(presetIndex)+" · "+(pairMode()?37:allSides()?665:galleryFrame(presetIndex));
   showSample();
   if(field&&redraw)paint();
 }
@@ -2510,10 +2524,45 @@ function stepFrame(direction){
   stop();
   launch(direction<0?Math.max(0,origin-step):following(origin),true);
 }
+function assemblyParts(){
+  const {width:w,height:h,bits}=rawField;
+  if(pairMode()||allSides())return engine.sidePieces();
+  if(sidesMode()){
+    const {order,shift}=assembly.snapshot(),input=currentPlane();
+    return order.map((part,i)=>{
+      const layer=new Int8Array(w*w).fill(-1);
+      if(input)XorAssembly.compose(input,layer,w,triangleMotion(current,w+1),order,0,null,i);
+      const height=(w-1)/2+Number(part<=2),top=i%2?w-height:0;
+      return {bits:layer.subarray(top*w,(top+height)*w),width:w,height,left:0,
+        top:top+(i<2?0:shift),triangle:i%2?0:2,name:"Часть "+part};
+    });
+  }
+  // Split the shared lattice along the same seams as the source renderer.
+  // A cell on a seam belongs to just one piece.
+  const center=centerMode(),four=model==="four";
+  const names=center?["Середина","Справа","Снизу","Слева"]:four?["Верх","Справа","Низ","Слева"]:["Верх","Низ"];
+  const middle=Math.ceil(h/2),half=Math.ceil(w/2);
+  const boxes=center||four?[[0,0,w,middle],[w-half,0,half,h],[0,h-middle,w,middle],[0,0,half,h]]:
+    [[0,0,w,middle],[0,middle,w,h-middle]];
+  const parts=boxes.map(([left,top,width,height],i)=>({name:names[i],triangle:center||four?i:null,left,top,width,height,bits:new Int8Array(width*height).fill(-1)}));
+  if(bits)for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const u=2*x+1-w,v=2*y+1-h;
+    const i=center||four?(Math.abs(u)>Math.abs(v)?(u>0?1:3):(v>0?2:0)):+(y>=middle);
+    const t=parts[i];
+    t.bits[(y-t.top)*t.width+x-t.left]=bits[y*w+x];
+  }
+  return parts;
+}
 function openLayout(){
   if(!field||busy||film)return;
+  stop();
+  reel.job=null;
+  if(engine.calculatedFrame!==current){
+    openLayoutOnLoad=true;launch(current);return;
+  }
   layoutEditor??=window.XorPlayerLayout.mount({
-    frame:()=>({raw:rawField,current,palette,inverted,playing,engine}),
+    assemblyParts,phaseGrid,
+    frame:()=>({raw:rawField,current,palette,inverted,playing,engine,model}),
     freeze:()=>{
       stop();
       if(current!==+frame.value)launch(current);
@@ -2527,9 +2576,11 @@ function openLayout(){
   const depth=Math.min(availableDepth(),Math.max(1,visibleDepth)),d=devicePixelRatio;
   const position=diamondPositioner(Math.round(pictures.clientWidth*d),Math.round(pictures.clientHeight*d),depth,1,0);
   const tiles=[[],...[...sidePaths.values()].filter(path=>path.length<=depth)].map(path=>({
-    ...position(path),grid:phaseGrid(rawField,[...chain,...path]),name:schemeLabel(path)
+    ...position(path),pathSteps:[...chain,...path],grid:phaseGrid(rawField,[...chain,...path]),name:schemeLabel(path)
   }));
-  layoutEditor.open(tiles,[rows.value,chain.join(""),depth].join(":"),Number(mode)||1);
+  const base=[model,rows.value,rawField.width,rawField.height].join(":");
+  const phaseKey=[rows.value,chain.join(""),depth].join(":");
+  layoutEditor.open(tiles,sidesMode()?phaseKey:model+":"+phaseKey,Number(mode)||1,base);
 }
 function paint(preview=false){
   if(!guide.hidden)guideSize();
@@ -3458,7 +3509,7 @@ async function fillFilm(job,missing,sample,zoom){
 }
 function bindTransportPosition(rail,transport){
   const key="xor.phone.transportY";
-  let press=null,blockClick=false;
+  let press=null,blockClick=false,revealing=false;
   function place(y){
     if(y===null)transport.style.removeProperty("--transport-y");
     else transport.style.setProperty("--transport-y",y+"%");
@@ -3482,6 +3533,9 @@ function bindTransportPosition(rail,transport){
   transport.addEventListener("pointerdown",e=>{
     if(!e.isPrimary||e.button!==0||press)return;
     blockClick=false;
+    // WebKit may retarget the release to a newly visible button.
+    // A contact that began on the bare strip only reveals the controls.
+    revealing=e.pointerType!=="mouse"&&e.target===transport;
     if(transport.disabled||e.target.closest("#abortSeek"))return;
     const {center,height}=position();
     if(!height)return;
@@ -3513,7 +3567,9 @@ function bindTransportPosition(rail,transport){
   // Touch transfers implicit capture from the pressed button to the strip.
   transport.addEventListener("lostpointercapture",e=>{if(e.target===transport)finish(e)});
   transport.addEventListener("click",e=>{
-    if(blockClick&&e.detail){e.preventDefault();e.stopImmediatePropagation();blockClick=false}
+    if((blockClick||revealing)&&e.detail){
+      e.preventDefault();e.stopImmediatePropagation();blockClick=revealing=false;
+    }
   },true);
   transport.addEventListener("keydown",e=>{
     if(!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||press)return;
@@ -3783,8 +3839,8 @@ function bind(){
   $("prevColor").onclick=()=>setPalette(presetIndex-1);
   $("nextColor").onclick=()=>setPalette(presetIndex+1);
   $("original").onclick=()=>{
-    const n=allSides()?665:galleryFrame(presetIndex);
-    rangeStart(n);rows.value=allSides()?"256":"1024";configure(n);
+    const n=pairMode()?37:allSides()?665:galleryFrame(presetIndex);
+    rangeStart(n);rows.value=pairMode()?"512":allSides()?"256":"1024";configure(n);
   };
   $("png").onclick=()=>{$("error").textContent="";save(false)};
   $("gif").onclick=()=>{$("error").textContent="";save(true)};
@@ -3968,7 +4024,7 @@ setLimits();
 setPalette(start);
 const requestedFrame=params.has("at")?Number(params.get("at")):NaN;
 rangeStart(Number.isSafeInteger(requestedFrame)&&requestedFrame>=0&&requestedFrame<=orbit().last
-  ?requestedFrame:following(allSides()?665:galleryFrame(start),0));
+  ?requestedFrame:following(pairMode()?37:allSides()?665:galleryFrame(start),0));
 frame.value=from.value;
 updateTracks();
 selectPic(0);
@@ -4016,7 +4072,8 @@ async function restorePlayerCheckpoint(saved){
   stop();++version;reel.job=null;lock(true);
   try{
     engine.restoreState(saved);sourceCache=null;
-    if(saved.playerMode==="sidesAll"&&!allSides()){previousStep=step;previousPalette=presetIndex}
+    if(unitStepMode(saved.playerMode)&&!unitStepMode(model))previousStep=step;
+    if(saved.playerMode==="sidesAll"&&!allSides())previousPalette=presetIndex;
     model=saved.playerMode==="center"&&saved.width===2*saved.rows-1?"centerLegacy":saved.playerMode??"sides";
     showModel();syncDisplayModes();editingAssembly=false;
     if(sidesMode())assembly.install(engine,saved.rows-1,saved.view?.assembly);
@@ -4047,7 +4104,7 @@ async function restorePlayerCheckpoint(saved){
     if(signPositions.includes(view.signPosition))signPosition=view.signPosition;
     filmNeighborCount=Number.isInteger(view.filmNeighborCount)&&view.filmNeighborCount>=0&&view.filmNeighborCount<=128&&view.filmNeighborCount%2===0?view.filmNeighborCount:0;
     delete filmCount.dataset.maximum;filmDensity=Number.isInteger(view.filmDensity)&&pitchFractions[view.filmDensity]?view.filmDensity:0;
-    sideFocus=drag=null;phaseInfo();setLimits();setStep(Number.isInteger(view.step)?view.step:allSides()?1:2);
+    sideFocus=drag=null;phaseInfo();setLimits();setStep(Number.isInteger(view.step)?view.step:unitStepMode(model)?1:2);
     if([1,2,5,10,20].includes(Number(view.fps)))fps.value=view.fps;
     from.value=Number.isSafeInteger(view.from)?view.from:current;
     to.value=Number.isSafeInteger(view.to)?Math.max(+from.value,view.to):Math.min(orbit().last,current+31*step);
@@ -4080,6 +4137,6 @@ host.onload=async()=>{
   }catch(e){message(e)}
 };
 if(window.ZKOffline)host.srcdoc=window.ZKOffline.engine;
-else host.src="/mayatnik/romb-2.html?wallpaper=1093&v=577";
+else host.src="/mayatnik/romb-2.html?wallpaper=1093&v=578";
 document.body.append(host);
 })();

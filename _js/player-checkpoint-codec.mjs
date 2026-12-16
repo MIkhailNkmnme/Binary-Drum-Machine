@@ -19,7 +19,7 @@ export async function checkpointHeader(blob) {
   const narrow=mode==="sidesAll"||(mode==="center"&&metadata.width!==2*n-1);
   const width=mode==="four"?n+1:narrow?3*n/2-1:2*n-1;
   const height=mode==="four"?n+1:mode==="center"?n/2:n-1;
-  if (!["sides","sidesAll","pendulum","square","center","four"].includes(mode)||metadata?.version !== 1 || metadata.scene !== CHECKPOINT_SCENE ||
+  if (!["sides","sidesAll","sidesPair","pendulum","square","center","four"].includes(mode)||metadata?.version !== 1 || metadata.scene !== CHECKPOINT_SCENE ||
       !/^[a-f0-9]{64}$/.test(metadata.modelId||'') ||
       ![8,16,32,64,128,256,512,1024,2048,4096].includes(metadata.rows) || !Number.isSafeInteger(metadata.frame) || metadata.frame < 0 ||
       !Number.isSafeInteger(metadata.cells) || metadata.cells < 1 || metadata.cells > 256*1024*1024 ||

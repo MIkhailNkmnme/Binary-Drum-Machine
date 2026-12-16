@@ -6,11 +6,12 @@ window.XorAssembly=(()=>{
   const defaultShift=size=>Math.round(394*(size+1)/1024);
   // Preserve the actual row count of each piece. Only 1 and 2 own a
   // widest row. When paired, both contribute to the same row by XOR.
-  function compose(input,out,size,motion,order,shift,sample){
+  function compose(input,out,size,motion,order,shift,sample,onlySlot){
     out.fill(-1);
     const pitch=2*size+1,r=(size-1)/2;
     const width=sample?.width??size,middle=(width-1)/2;
     for(let slot=0;slot<4;slot++){
+      if(onlySlot!=null&&slot!==onlySlot)continue;
       const n=order[slot],upper=n<=2,side=n%2?-1:1;
       const axis=(upper?motion.upper:motion.lower)-1;
       const origin=slot<2?0:shift;

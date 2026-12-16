@@ -1121,6 +1121,10 @@
     function sideAreas() {
       const {count,width,height,source} = snapshot;
       const areas = shownPositions(undefined,true).slice(0,count).map(([x,y]) => [x,y,x+width,y+height]);
+      if (snapshot.paired && areas.length) {
+        const span = Math.max(...areas.map(a=>a[2])) - Math.min(...areas.map(a=>a[0]));
+        for (const a of areas) a[0]-=span;
+      }
       if (source && sourcePosition) {
         const [x,y] = sourcePosition;
         areas.push([x,y,x+source.width,y+source.height]);
@@ -1425,6 +1429,7 @@
       for (const [axis,size] of [viewport.clientWidth, viewport.clientHeight].entries()) {
         const values = points.slice(0,snapshot.count).map(p => p[axis]);
         const ends = values.map(value => value + (axis ? height : width));
+        if (!axis && snapshot.paired && values.length) values.push(2*Math.min(...values)-Math.max(...ends));
         if (snapshot.source && sourcePosition) {
           values.push(sourcePosition[axis]);
           ends.push(sourcePosition[axis] + (axis ? snapshot.source.height : snapshot.source.width));
@@ -2090,7 +2095,7 @@
         const previousScale = snapshot && snapshot.cellSize / snapshot.ratio;
         const resize = snapshot && previousScale !== cellSize / value.ratio;
         const count = value.count ?? handles.length;
-        const reframe = !snapshot || snapshot.count !== count || snapshot.ratio !== value.ratio ||
+        const reframe = !snapshot || snapshot.paired !== value.paired || snapshot.count !== count || snapshot.ratio !== value.ratio ||
           snapshot.width !== value.width || snapshot.height !== value.height;
         if (!snapshot && resizeObserver) resizeObserver.observe(viewport);
         snapshot = {...value, cellSize, count};

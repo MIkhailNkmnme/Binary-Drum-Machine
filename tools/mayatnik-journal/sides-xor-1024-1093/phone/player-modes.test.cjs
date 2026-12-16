@@ -31,7 +31,7 @@ const root=path.resolve(__dirname,"../../../..");
         for(const bit of raw.bits){hash=(Math.imul(hash,31)+bit)|0;if(bit>=0)occupied++}
         return [raw.width,raw.height,occupied,hash];
       });
-      const modes={pendulum:[127,63],center:[64,64],four:[65,65],sidesAll:[126,94],sides:[63,88]};
+      const modes={pendulum:[127,63],center:[64,64],four:[65,65],sidesAll:[126,94],sidesPair:[126,112],sides:[63,88]};
       const grid=()=>page.evaluate(()=>{
         const {board}=probe(),colors=[0xffe0d540,0xff58adff,0xfff28ab4,0xff80da68];
         let rims=0,ink=0;
@@ -86,6 +86,14 @@ const root=path.resolve(__dirname,"../../../..");
               if(rawField.bits[y*126+x]!==bit)throw Error("Wrong sidesAll cell "+[at,x,y]);
             }
           }
+          if(id==="sidesPair"){
+            while(reference.advance(at-1,0)!==at-1){}
+            const previous=reference.render();
+            for(let y=0;y<112;y++)for(let x=0;x<63;x++){
+              const cell=y*126+x;
+              if(rawField.bits[cell]!==previous.bits[cell+63])throw Error("Wrong previous frame "+[at,x,y]);
+            }
+          }
           if(id==="center"){
             if(reference.captureState(at).width!==95)throw Error("Wrong center source width");
             if(document.querySelector("#motionRange").max!=="129"||
@@ -95,7 +103,7 @@ const root=path.resolve(__dirname,"../../../..");
           const tiles=[board.main,...board.tiles];
           for(const a of tiles){
             const square=getComputedStyle(a.button).clipPath.startsWith("inset");
-            if(square!==(id==="center"||id==="sidesAll"))throw Error("Unexpected frame shape "+id);
+            if(square!==(id==="center"||id==="sidesAll"||id==="sidesPair"))throw Error("Unexpected frame shape "+id);
             for(const b of tiles){
               if(a===b)continue;
               const dx=Math.abs(a.x-b.x),dy=Math.abs(a.y-b.y);
@@ -120,7 +128,7 @@ const root=path.resolve(__dirname,"../../../..");
           await verify(id,97);
           if(!mobile){
             for(const key of ["ArrowRight","ArrowUp","ArrowRight","ArrowLeft"])await page.keyboard.press(key);
-            await verify(id,id==="sidesAll"?99:101);
+            await verify(id,["sidesAll","sidesPair"].includes(id)?99:101);
             for(const key of ["ArrowDown","ArrowLeft"])await page.keyboard.press(key);
             await verify(id,97);
           }
@@ -130,7 +138,7 @@ const root=path.resolve(__dirname,"../../../..");
           assert(before[2]>0);
           unique.add(before[3]);
           const step=await page.evaluate(()=>probe().step);
-          assert.equal(step,id==="sidesAll"?1:2);
+          assert.equal(step,["sidesAll","sidesPair"].includes(id)?1:2);
           await click("#next");await verify(id,97+step);
           assert.notDeepEqual(await bits(),before);
           await click("#back");await ready(id,97);

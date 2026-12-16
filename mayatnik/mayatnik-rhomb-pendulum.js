@@ -1136,7 +1136,7 @@
     selectedAssembly = !inline && !hubScene && !hubFour && (!variantPane || ringComparisonPane) && assemblyButtons.some(([id, button]) =>
       button && id === assembly && (id !== "four" || fourPendulums)) ? assembly : "";
     // Older side scenes always omitted the even steps. Keep their original timing.
-    sideFrameMode = draftTwo && ["all", "even", "odd"].includes(saved.sideFrameMode)
+    sideFrameMode = draftTwo && ["all", "pair", "even", "odd"].includes(saved.sideFrameMode)
       ? saved.sideFrameMode : draftTwo && assembly !== "sides" ? "all" : "odd";
     showAssemblyOnly = saved.showAssemblyOnly === true;
     sideAssemblyLayout = sideEditor ? "free" :
@@ -2302,6 +2302,7 @@
   }
 
   function initializeRun() {
+    sideHistory.delete(field);
     rowLayout = null;
     holeCountPainter?.clear();
     apexWave = null;
@@ -3464,7 +3465,23 @@
     });
   }
 
-  function advancePass() {
+  // The preceding pass has its own axes. Capture them before advancing the
+  // field, independently of the display step and the last frame on screen.
+  const sideHistory = new WeakMap();
+  function pairingSides() {
+    return selectedAssembly === "sides" && sideFrameMode === "pair";
+  }
+  function sideBefore() {
+    const prior = field && sideHistory.get(field);
+    return prior?.at === frame ? prior : null;
+  }
+  function advancePass(keepSide = true) {
+    if (keepSide && pairingSides() && frame > 0) {
+      const old = sideHistory.get(field);
+      const bits = old?.bits.length === field.val.length ? old.bits : new Int8Array(field.val.length);
+      bits.set(field.val);
+      sideHistory.set(field,{at:frame+1,bits,sources:sideAssemblySources()});
+    } else sideHistory.delete(field);
     initialApexSeeds = options.apexPaint && !apexWave ? new Set() : null;
     try {
       advanceBits();
@@ -4367,6 +4384,7 @@
   }
 
   function restoreCheckpoint(at, checkpoint) {
+    sideHistory.delete(field);
     rowLayout = null;
     holeCountPainter?.clear();
     if (!collectingWaveSource) sequenceSearch?.invalidate();
@@ -4422,7 +4440,8 @@
     if (cycle) cycle.lap = lap;
     // A checkpoint at the target does not contain the preceding frame.
     const keepAnchor = target === frame && target === differenceAnchor;
-    const needPrevious = (frameDifferenceEnabled() || needsPreviousRows()) && target > 0 && !keepAnchor &&
+    const needPrevious = (pairingSides() && target > 1 && (frame !== target || !sideBefore())) ||
+      (frameDifferenceEnabled() || needsPreviousRows()) && target > 0 && !keepAnchor &&
       (frame !== target || !recordedFrameDifference());
     const latest = needPrevious ? target - 1 : target;
     const current = frame <= latest ? frame : 0;
@@ -7128,6 +7147,10 @@
       const dx = moving ? m.x : 0, dy = moving ? m.y : 0;
       return [x + Math.min(0,dx), y + Math.min(0,dy), x + w + Math.max(0,dx), y + h + Math.max(0,dy)];
     });
+    if (pairingSides()) {
+      const span=Math.max(...areas.map(a=>a[2]))-Math.min(...areas.map(a=>a[0]));
+      for (const area of areas) area[0]-=span;
+    }
     const origin = showSideSource && sideEditor.captureSource();
     const bounds = origin && projectedBounds();
     if (origin) areas.push([origin[0], origin[1], origin[0]+Math.ceil(bounds.right-bounds.left),
@@ -8956,7 +8979,7 @@
     };
     const packed = paintScene.packed, difference = screenDifference, sample = paintScene.plainSample;
     const width = 2 * radius + 1;
-    sideEditor.paint({width, height:rows, ratio, cellSize:scale, count:2 * sources.length, source, at:sideAssemblyStep(), showTiles:sideFrameVisible(), playing,
+    sideEditor.paint({width, paired:pairingSides(), height:rows, ratio, cellSize:scale, count:2 * sources.length, source, at:sideAssemblyStep(), showTiles:sideFrameVisible(), playing,
       shape:[[width/2,0],[width,rows/2],[width/2,rows],[0,rows/2]],
       triangleField:(index, flip) => sideFrameVisible() &&
         sideTriangleField(sources[Math.floor(index/2)], index%2 ? 1 : -1,
@@ -8985,6 +9008,7 @@
           if (sideRecolor) {
             let scene = null;
             const areas = positions.slice(0, 2 * sources.length).map(([x,y]) => [x,y,x+width,y+rows]);
+            if (placement.stride) for(const area of areas) area[0]-=placement.stride;
             if (sourceOrigin) {
               const {worldX:x, worldY:y} = sourceOrigin;
               areas.push([x,y,x + source.width,y + source.height]);
@@ -9157,12 +9181,14 @@
     if (!points.length) return {width,height,tiles:[]};
     const xs = points.map(p=>p[0]), ys = points.map(p=>p[1]);
     // The editor has an independent camera. The assembled result starts at its first occupied bounding box.
-    const left = normalize ? Math.min(...xs) : 0, top = normalize ? Math.min(...ys) : 0;
+    const span = width + Math.max(...xs) - Math.min(...xs);
+    const stride = pairingSides() ? span : 0;
+    const left = normalize ? Math.min(...xs) - stride : 0, top = normalize ? Math.min(...ys) : 0;
     const tiles = points.map(([x,y,flip=0],i) => [
       x-left+radius, y-top, i%2 ? 1 : -1, sources[Math.floor(i/2)],
       {mirrored:!!(flip & 2),turned:false}
     ]);
-    return {width:width+Math.max(...xs)-Math.min(...xs), height:height+Math.max(...ys)-Math.min(...ys), tiles, blend:freeSideBlend};
+    return {width:span+stride, stride, height:height+Math.max(...ys)-Math.min(...ys), tiles, blend:freeSideBlend};
   }
 
   function sideAssemblyPlacement(sources) {
@@ -9189,14 +9215,23 @@
     return {width:2 * radius + 1 + right, height:Math.max(1, sources.length) * (pairHeight + 2) - 2, tiles};
   }
 
-  function paintSideAssemblyPlacement(raster, x, y, scale, paint, {tiles,blend}, sourceBits, resultBits, recolor) {
+  function paintSideAssemblyPlacement(raster, x, y, scale, paint, {tiles,blend,stride}, sourceBits, resultBits, recolor) {
     let mixed;
+    const prior = stride && sideBefore();
     if (blend) {
       raster.coverage ??= new Uint8Array(raster.pixels.length);
       if (sourceBits) {
         for (let i = 0; i < sourceBits.length; i++) raster.coverage[i] = sourceBits[i] + 1;
       } else raster.coverage.fill(0);
       mixed = {bits:raster.coverage, mode:blend, result:resultBits, recolor};
+    }
+    if (prior) {
+      const sources = [...new Set(tiles.map(tile=>tile[3]))];
+      for (const [center, top, side, source, transform] of tiles) {
+        const before = prior.sources[sources.indexOf(source)];
+        if (before) paintSideAssemblyPixels(raster, side, scale, x + (center-stride) * scale, y + top * scale,
+          paint, before, transform, mixed, prior.bits);
+      }
     }
     for (const [center, top, side, source, transform] of tiles) {
       paintSideAssemblyPixels(raster, side, scale, x + center * scale, y + top * scale, paint, source, transform, mixed);
@@ -9210,7 +9245,7 @@
   // Filter only the mirrored pieces. The original field and tile motion always advance.
   function sideFrameVisible() {
     const at = sideAssemblyStep();
-    return at > 0 && (sideFrameMode === "all" || at % 2 === Number(sideFrameMode === "odd"));
+    return at > 0 && (sideFrameMode === "all" || sideFrameMode === "pair" || at % 2 === Number(sideFrameMode === "odd"));
   }
 
   function sideStepLabel() {
@@ -9218,12 +9253,12 @@
     return !at ? "Начальный кадр" : at % 2 ? "Нечётный кадр" : "Чётный кадр";
   }
 
-  function paintSideAssemblyPixels({pixels, width, height, digits}, side, scale, x, y, paint, sourcePair, transform, mixed) {
+  function paintSideAssemblyPixels({pixels, width, height, digits}, side, scale, x, y, paint, sourcePair, transform, mixed, values = field.val) {
     const screenSample = plainScreenSample(scale), sampleX = screenSample?.x ?? .5, sampleY = screenSample?.y ?? .5;
     if (!sourcePair || !sideFrameVisible()) return;
     // Each tile is already symmetric left to right, so only the vertical flip changes its samples.
     const reverseRows = transform && transform.mirrored !== transform.turned;
-    const rows = rhombRows(), {W, H, val} = field;
+    const rows = rhombRows(), {W, H} = field, val = values;
     const emptyMatches = !renderingPhaseSource && activeWaveBlock ? sequenceSearch?.emptyMarks(field, paintFrame()) : null;
     const {origin} = paint;
     const sideInks = (renderingPhaseSource ? null : sideBitPalettes[side < 0 ? 0 : 1])?.map(tone => {
@@ -13650,7 +13685,7 @@
           select(selected < count ? selected : 0);
         }
         map.toggleAttribute("data-side-skipped", !visible);
-        text(parity, sideStepLabel() + (visible ? " · достройка из текущей половины" : " · только схема"));
+        text(parity, pairingSides() && visible ? (frame > 1 ? "Слева " + (frame-1) + " · справа " + frame : "Кадр 1") : sideStepLabel() + (visible ? " · достройка из текущей половины" : " · только схема"));
       }
     };
   }
@@ -13663,11 +13698,14 @@
       for (const [mode, label, description] of [
         ["all", "Все", "на каждом кадре"],
         ["even", "Чёт", "только на чётных кадрах"],
-        ["odd", "Нечёт", "только на нечётных кадрах"]
+        ["odd", "Нечёт", "только на нечётных кадрах"],
+        ["pair", "Пара", "предыдущего кадра слева, текущего справа"]
       ]) {
         const button = editor.diamond(sideFrames, label, "Показывать достройки " + description, () => {
           if (mode === sideFrameMode || liveRecorder?.active) return;
           sideFrameMode = mode;
+          if (mode === "pair" && frame > 1 && !sideBefore()) seek(frame, undefined, true);
+          if (mode !== "pair") sideHistory.delete(field);
           syncEdgeButtons();
           save();
           redraw();
@@ -18024,6 +18062,9 @@
       let playerMode="sides";
       const variants={
         sides:{},
+        sidesPair:{selectedAssembly:"sides",sideAssemblyLayout:"free",sideFrameMode:"pair",
+          horizontalMotion:"sync",verticalMotion:"off",halves:{x:"apart",y:"together"},
+          factor:2,widthSubtractOne:true,triangleOnly:false,freeSideBlend:"xor",sideRecolor:true},
         sidesAll:{selectedAssembly:"sides",sideAssemblyLayout:"free",sideFrameMode:"all",
           horizontalMotion:"pendulum",verticalMotion:"off",halves:{x:"together",y:"together"},
           factor:1.5,widthSubtractOne:true,triangleOnly:false,fractalRhombs:false,
@@ -18038,7 +18079,7 @@
         centerLegacy:{selectedAssembly:"center",horizontalMotion:"pendulum",triangleOnly:true},
         four:{selectedAssembly:"four"}
       };
-      const sideLayoutMode=()=>playerMode==="sides"||playerMode==="sidesAll";
+      const sideLayoutMode=()=>playerMode==="sides"||playerMode==="sidesAll"||playerMode==="sidesPair";
       const allSidePaint={...scene.settings,patternColors:false,colorHoleCounts:false,
         patternArea:"diagonal",patternThirdMode:false,patternFourthMode:false};
       const originalPaint=mode=>mode==="sidesAll"?allSidePaint:scene.settings;
@@ -18097,12 +18138,15 @@
             // N=256, relative to (-313,12). Preserve the one-cell stagger at every size.
             const span=rows-1, drop=depth-1;
             points=[[0,0],[span,drop,2],[span-1,1],[0,drop,2]];
+          }else if(playerMode==="sidesPair"){
+            // The two active tiles in the N=512 scene share x and start at -123 and 271.
+            points=[[0,0,2],[0,Math.round(394*rows/512)]];
           }else{
             const [[,y,flip],[,other]]=scene.settings.freeSidePositions;
             points=[[0,0,flip],[0,Math.round((other-y)*rows/1024)]];
           }
           const {width,height,tiles,blend} = freeSidePlacement(sideAssemblySources(),points,true);
-          if(tiles.length!==points.length||width!==(all?2:1)*(rows-1)||blend!==(all?"xnor":"xor")||!sideRecolor)
+          if(tiles.length!==points.length||width!==(all||playerMode==="sidesPair"?2:1)*(rows-1)||blend!==(all?"xnor":"xor")||!sideRecolor)
             throw Error("Не удалось восстановить раскладку сторон.");
           raster = {width,height,pixels:new Uint32Array(width*height)};
           assemblePlayer = null;
@@ -18115,11 +18159,33 @@
           assemblePlayer=compose;
         },
         get calculatedFrame() { return frame; },
+        // Unmixed layers for the constructor. Keep both inputs at a crossing
+        // so moving a diamond reveals the original cells under it.
+        sidePieces(){
+          const size=rhombRows(),radius=(size-1)/2;
+          const {tiles,stride}=freeSidePlacement(sideAssemblySources(),points,true);
+          const layers=[],prior=stride && sideBefore();
+          const target={width:size,height:size,pixels:new Uint32Array(size*size)};
+          for(const old of stride?[true,false]:[false]){
+            for(const [i,[x,y,side,source,flip]] of tiles.entries()){
+              const bits=new Int8Array(size*size).fill(-1);
+              if(frame && (!old||prior)){
+                const input=old?prior.sources[Math.floor(i/2)]:source;
+                paintSideAssemblyPixels(target,side,1,radius,0,{origin:0},input,flip,
+                  {bits:new Uint8Array(bits.length),mode:"xor",recolor:true,result:bits},old?prior.bits:field.val);
+              }
+              const label=stride?(old?"Пред. ":"Тек. ")+(i?"низ":"верх"):"Ромб "+(i+1);
+              layers.push({bits,left:x-radius-(old?stride:0),top:y,width:size,height:size,name:label});
+            }
+          }
+          return layers;
+        },
         captureState(expectedFrame=frame) {
           if (!raster || frame !== expectedFrame) return null;
           return {modelId,playerMode:playerMode==="centerLegacy"?"center":playerMode,rows:Number(size.value), frame, width:field.W, height:field.H,
             colors:structuredClone(colors), bits:field.val.slice(),
-            motion:structuredClone({...captureMotionState(),apexWave,voidLevels:field.voidLevels})};
+            motion:structuredClone({...captureMotionState(),apexWave,voidLevels:field.voidLevels,
+              ...(playerMode==="sidesPair" ? {prior:sideBefore()} : {})})};
         },
         restoreState(saved) {
           const rows=saved?.rows, at=saved?.frame, motion=saved?.motion;
@@ -18150,10 +18216,22 @@
           for(const key of ["factor","widthSubtractOne","horizontalMotion","verticalMotion","triangleOnly","triangleSide","singleMiddleRow","buildMode"])
             if(Object.hasOwn(incoming,key)&&incoming[key]!==scene.settings[key])throw Error("Состояние относится к другой схеме расчёта.");
           colors=structuredClone(incoming);
+          if (variant==="sidesPair" && at>1) {
+            const prior=motion.prior, source=prior?.sources?.[0];
+            if(prior?.at!==at || Object.prototype.toString.call(prior.bits)!=="[object Int8Array]" ||
+               prior.bits.length!==saved.bits.length || !Array.isArray(prior.sources) || prior.sources.length!==1 ||
+               ![source?.upper,source?.lower].every(point=>Number.isInteger(point?.center) &&
+                 Math.abs(point.center)<=saved.width && point.top===0) ||
+               prior.bits.some(bit=>bit < -1 || bit > 1)) throw Error("Повреждён предыдущий кадр пары.");
+          }
           this.configure(rows,variant);
           if(field.W!==saved.width || field.H!==saved.height)throw Error("Изменился формат поля.");
           const checkpoint={...structuredClone(motion),bits:saved.bits,width:saved.width,height:saved.height};
           restoreCheckpoint(at,checkpoint);
+          if(variant==="sidesPair" && at>1) {
+            sideHistory.set(field,checkpoint.prior);
+            delete checkpoint.prior;
+          }
           if(checkpointLimit)checkpoints.set(at,checkpoint);
           clearAreaFillHistory();invalidateContourRegions();
           return frame;
@@ -18164,7 +18242,12 @@
           return Array.from(new Set([0,frame,...checkpoints.keys()])).sort((a,b)=>a-b);
         },
         advance(target, pin) {
+          if(frame===target && (playerMode!=="sidesPair" || target<2 || sideBefore())) {
+            if(frame===pin)rememberAdjacentFrame();
+            return frame;
+          }
           const distance=at=>{
+            if(playerMode==="sidesPair" && target>1 && at===target)return Infinity;
             if(playerMode!=="sides"||target<start)return at>target?Infinity:target-at;
             const d=Math.abs(target-Math.max(start,at));
             return Math.max(0,start-at)+Math.min(d,period-d);
@@ -18187,7 +18270,7 @@
               if(frame===start)frame+=period;
               previousWallpaperPass();
             }else{
-              advancePass();
+              advancePass(frame+1===target);
               if(playerMode==="sides"&&frame===start+period)frame=start;
             }
             if (frame === pin || frame % 256 === 1) rememberAdjacentFrame();

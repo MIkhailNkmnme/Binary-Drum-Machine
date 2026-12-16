@@ -10,6 +10,7 @@ window.XorPlayerLayout=(()=>{
   // Recompute from the original samples on every turn, including odd-sized phases.
   function raster(tile,pitch){
     const {dx,dy,width:w,height:h,step:s}=tile.grid;
+    if(tile.part!=null)pitch=w;
     const origin=dy*pitch+dx,row=pitch*s,right=(w-1)*s,bottom=(h-1)*row;
     const [first,across,down]=[
       [origin,s,row],[origin+bottom,-row,s],
@@ -23,8 +24,9 @@ window.XorPlayerLayout=(()=>{
   // sampled cell lattice before adding the half-cell clearance for contact.
   function snapShape(tile,raw){
     const {dx,dy,step,width,height}=tile.grid;
+    if(tile.part!=null)raw={width,height};
     const r=(raw.width-1)/2,span=r/step;
-    const boxes=[r,raw.height-1-r].map(row=>{
+    const boxes=(tile.part!=null?[(height-1)/2]:[r,raw.height-1-r]).map(row=>{
       let x=(r-dx)/step,y=(row-dy)/step,w=width,h=height;
       for(let i=0;i<tile.turn;i++)[x,y,w,h]=[h-1-y,x,h,w];
       x+=tile.x-Math.floor(w/2);y+=tile.y-Math.floor(h/2);
@@ -32,7 +34,7 @@ window.XorPlayerLayout=(()=>{
     });
     const edges=[],tips=[];
     for(const [i,box] of boxes.entries()){
-      const other=boxes[1-i];
+      const other=boxes[1-i]??[[Infinity,Infinity],[Infinity,Infinity]];
       for(const k of [0,1])for(const c of box[k]){
         let [a,b]=box[1-k];
         // Omit the portion of this edge buried inside the other diamond.
@@ -125,6 +127,7 @@ window.XorPlayerLayout=(()=>{
     ink.fill(0);
     if(!raw.bits)return;
     for(const tile of tiles){
+      const part=frame.sheets?.[tile.part],plane=part?.bits??raw.bits;
       const {first,across,down,width,height,x,y}=raster(tile,raw.width);
       const l=x-left,t=y-top,x0=Math.max(0,-l),x1=Math.min(width,w-l);
       const y0=Math.max(0,-t),y1=Math.min(height,h-t);
@@ -132,14 +135,15 @@ window.XorPlayerLayout=(()=>{
       for(let j=y0;j<y1;j++){
         let source=first+j*down+x0*across,dest=(t+j)*w+l+x0;
         for(let i=x0;i<x1;i++,source+=across,dest++){
-          const bit=raw.bits[source];
+          const bit=plane[source];
           if(bit<0)continue;
           if(values[dest]===-1){
             values[dest]=bit;
-            const c=raw.pixels[source];
+            const original=part?(part.top+Math.floor(source/part.width))*raw.width+part.left+source%part.width:source;
+            const c=raw.pixels[original];
             ink[dest]=(palette.get(c)??c)^flip;
           }else{
-            values[dest]^=bit;
+            values[dest]^=bit^Number(!!part&&frame.model==="sidesAll");
             ink[dest]=(values[dest]?0xfff4f4f4:0xff141414)^flip;
           }
         }
@@ -214,7 +218,34 @@ window.XorPlayerLayout=(()=>{
     ctx.restore();
   }
 
-  function mount({frame,transport,freeze,onClose}){
+  function mount({frame:readFrame,transport,freeze,onClose,assemblyParts,phaseGrid}){
+    let partsMode=false,phaseTiles,partTiles,partsKey,phaseKey,initialScale,sheets,cache,composite;
+    const partsButton=$("layoutParts"),phasesButton=$("layoutPhases");
+    function frame(){
+      const f=readFrame();
+      if(cache!==f.raw){
+        sheets=null;composite=null;cache=f.raw;
+      }
+      if(partsMode)return {...f,sheets:sheets??=assemblyParts()};
+      if(!partTiles||!partTiles.some(t=>t.x!==t.startX||t.y!==t.startY||t.turn))return f;
+      if(!composite){
+        // Re-sample the edited assembly before extracting each phase. Keep
+        // the source colours here. The chosen palette is applied at display.
+        const boxes=partTiles.map(t=>raster(t,f.raw.width));
+        const left=Math.min(...boxes.map(b=>b.x)),top=Math.min(...boxes.map(b=>b.y));
+        const width=Math.max(...boxes.map(b=>b.x+b.width))-left;
+        const height=Math.max(...boxes.map(b=>b.y+b.height))-top;
+        if(width*height>Math.max(16777216,f.raw.width*f.raw.height*1.5)){
+          tip.textContent="Части слишком далеко друг от друга. Сблизьте их для пересчёта фаз.";
+          tip.hidden=false;return f;
+        }
+        const bits=new Int8Array(width*height),pixels=new Uint32Array(width*height);
+        compose(partTiles,{...f,sheets:sheets??=assemblyParts(),palette:new Map(),inverted:false},left,top,width,height,bits,pixels);
+        composite={width,height,bits,pixels};
+        for(const t of phaseTiles)t.grid=phaseGrid(composite,t.pathSteps);
+      }
+      return {...f,raw:composite};
+    }
     const dialog=$("layoutEditor"),canvas=$("layoutCanvas"),map=$("layoutMap");
     const phase=$("layoutPhase"),point=$("layoutPoint"),tip=$("layoutTip");
     const chooser=$("layoutChooser"),choices=$("layoutChoices");
@@ -446,7 +477,19 @@ window.XorPlayerLayout=(()=>{
       for(const tile of [...tiles.filter(tile=>tile!==selected()),selected()]){
         const active=tile===selected(),u=tile.x*scale,v=tile.y*scale,a=tile.r*scale;
         mini.beginPath();
-        mini.moveTo(u,v-a);mini.lineTo(u+a,v);mini.lineTo(u,v+a);mini.lineTo(u-a,v);mini.closePath();
+        if(tile.part==null||tile.triangle==null&&tile.grid.width===tile.grid.height){
+          mini.moveTo(u,v-a);mini.lineTo(u+a,v);mini.lineTo(u,v+a);mini.lineTo(u-a,v);
+        }else{
+          const w=scale*tile.grid.width/2,h=scale*tile.grid.height/2;
+          const corners=tile.triangle==null?[[-1,-1],[1,-1],[1,1],[-1,1]]:[[-1,-1],[1,-1],[0,1]];
+          mini.save();mini.translate(u,v);mini.rotate(tile.turn*Math.PI/2);
+          for(let [x,y] of corners){
+            for(let i=0;i<tile.triangle;i++)[x,y]=[-y,x];
+            mini.lineTo(x*w,y*h);
+          }
+          mini.restore();
+        }
+        mini.closePath();
         mini.strokeStyle=colors[tile.turn];mini.lineWidth=(active?2:1)*d;
         if(active){
           mini.fillStyle=colors[tile.turn]+"40";mini.fill();
@@ -523,7 +566,7 @@ window.XorPlayerLayout=(()=>{
       point.style.top=(tile.y-top+.5)*zoom/height*100+"%";
       $("layoutPose").textContent=tile.x+", "+tile.y+" · "+tile.turn*90+"°";
       $("layoutPose").style.color=colors[tile.turn];
-      $("layoutFrame").textContent="Кадр "+f.current;
+      $("layoutFrame").textContent=f.model==="sidesPair"&&f.current?"Кадры "+(f.current-1)+" | "+f.current:"Кадр "+f.current;
       buttons.play.textContent=f.playing?"Ⅱ":"▶";
       buttons.play.title=f.playing?"Пауза":"Пуск";
       buttons.play.setAttribute("aria-label",buttons.play.title);
@@ -551,13 +594,13 @@ window.XorPlayerLayout=(()=>{
       request=requestAnimationFrame(()=>{request=0;render()});
     }
     function hit(x,y,onMap){
-      const {raw}=frame(),occupied=[],inside=[];
+      const {raw,sheets}=frame(),occupied=[],inside=[];
       for(let i=tiles.length-1;i>=0;i--){
         const tile=tiles[i];
         if(Math.abs(x-tile.x)+Math.abs(y-tile.y)<=tile.r)inside.push(i);
         if(onMap||!raw.bits)continue;
         const a=raster(tile,raw.width),u=Math.floor(x)-a.x,v=Math.floor(y)-a.y;
-        if(u>=0&&u<a.width&&v>=0&&v<a.height&&raw.bits[a.first+u*a.across+v*a.down]>=0)occupied.push(i);
+        if(u>=0&&u<a.width&&v>=0&&v<a.height&&(sheets?.[tile.part]?.bits??raw.bits)[a.first+u*a.across+v*a.down]>=0)occupied.push(i);
       }
       return occupied.length?occupied:inside;
     }
@@ -651,12 +694,12 @@ window.XorPlayerLayout=(()=>{
       else{camera={x:Math.round(p.x),y:Math.round(p.y)};schedule()}
     };
     // Keep the choices in the page, without a separate browser menu window.
-    const phaseName=i=>i?"Фаза "+tiles[i].name:tiles[i].name;
+    const phaseName=i=>i&&!partsMode?"Фаза "+tiles[i].name:tiles[i].name;
     phase.onclick=()=>pickPhase(false);
     function pickPhase(reference){
       endDrag(false);
       const current=reference?draft.anchor:chosen;
-      $("layoutChoiceTitle").textContent=reference?"По границе какой фазы?":"Выбор фазы";
+      $("layoutChoiceTitle").textContent=partsMode?(reference?"По границе какой части?":"Выбор части"):reference?"По границе какой фазы?":"Выбор фазы";
       choices.replaceChildren(...tiles.map((tile,i)=>{
         const b=document.createElement("button");
         b.type="button";
@@ -763,7 +806,8 @@ window.XorPlayerLayout=(()=>{
       endDrag(false);
       clearGuides();
       cancelAnimationFrame(request);request=0;
-      image=ink=values=view=overview=null;
+      image=ink=values=view=overview=sheets=cache=composite=phaseTiles=partTiles=null;
+      tiles=[];
       canvas.width=cells.width=1;
       onClose();
     });
@@ -772,21 +816,61 @@ window.XorPlayerLayout=(()=>{
       observer.observe(canvas);observer.observe(map);
     }
     window.addEventListener("resize",schedule);
+    function initTiles(initial){
+      return initial.map(t=>({...t,turn:0,startX:t.x,startY:t.y,route:null,path:null}));
+    }
+    function chooseLayer(parts){
+      if(chooser.open)chooser.close();
+      pauseRoutes();closeRoutes();endDrag(false);clearGuides();
+      partsMode=parts;
+      composite=null;
+      if(parts&&!partTiles){
+        const f=frame(),cx=Math.floor(f.raw.width/2),cy=Math.floor(f.raw.height/2);
+        partTiles=initTiles(f.sheets.map(({name,width,height,left,top,triangle},part)=>({
+          part,triangle,name,x:left+Math.floor(width/2)-cx,y:top+Math.floor(height/2)-cy,
+          r:Math.max(width,height)/2,grid:{dx:0,dy:0,width,height,step:1}
+        })));
+      }
+      key=parts?partsKey:phaseKey;
+      tiles=parts?partTiles:phaseTiles;
+      if(!parts)for(const t of tiles)t.grid=phaseGrid(readFrame().raw,t.pathSteps);
+      if(!tiles[0].loaded){
+        try{restore(JSON.parse(localStorage.getItem(key)))}catch{}
+        tiles[0].loaded=true;
+      }
+      history=[];chosen=0;hand=false;
+      partsButton.setAttribute("aria-pressed",String(parts));
+      phasesButton.setAttribute("aria-pressed",String(!parts));
+      phase.title=parts?"Выбрать часть сборки":"Выбрать поле или фазу";
+      phase.textContent=phaseName(0);
+      tip.textContent=parts?"Выберите часть на поле или в списке. Перетащите её, сдвиньте стрелками или поверните. «Фазы» покажут результат.":initialTip;
+      tip.hidden=false;
+      camera={x:0,y:0};
+      zoom=clamp(initialScale,minZoom,maxZoom);
+      if(parts){
+        const {raw}=readFrame();
+        const fit=Math.min(canvas.clientWidth*devicePixelRatio/raw.width,canvas.clientHeight*devicePixelRatio/raw.height);
+        zoom=clamp(2**Math.floor(Math.log2(fit)),minZoom,maxZoom);
+      }
+      canvas.focus({preventScroll:true});
+      render();
+    }
+    partsButton.onclick=()=>{if(!partsMode)chooseLayer(true)};
+    phasesButton.onclick=()=>{if(partsMode)chooseLayer(false)};
     return {
       get active(){return dialog.open},
       refresh:schedule,
-      open(initial,id,scale){
+      open(initial,id,scale,base){
         if(dialog.open)return;
-        key="xor.phone.layout.1:"+id;
-        tiles=initial.map(t=>({...t,turn:0,startX:t.x,startY:t.y,route:null,path:null}));
-        try{restore(JSON.parse(localStorage.getItem(key)))}catch{}
-        history=[];chosen=0;hand=false;
-        center();zoom=clamp(scale,minZoom,maxZoom);
-        phase.textContent=phaseName(0);
-        tip.textContent=initialTip;tip.hidden=false;
+        phaseKey="xor.phone.layout.1:"+id;
+        partsKey="xor.phone.parts.1:"+base;
+        initialScale=scale;
+        phaseTiles=initTiles(initial);
         dialog.showModal();
-        canvas.focus({preventScroll:true});
-        render();
+        let saved=false;
+        try{saved=!!localStorage.getItem(partsKey)}catch{}
+        if(saved)chooseLayer(true);
+        chooseLayer(false);
       }
     };
   }

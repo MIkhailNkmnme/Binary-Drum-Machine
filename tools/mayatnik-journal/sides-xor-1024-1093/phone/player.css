@@ -863,6 +863,14 @@ html:has(#layoutEditor[open]){overflow:hidden}
 }
 #layoutEditor header{padding-top:max(5px,env(safe-area-inset-top))}
 #layoutHeading{font-size:14px;font-weight:400}
+#layoutLayers{display:flex;gap:3px}
+#layoutEditor #layoutLayers button{width:auto;padding:0 9px;font-size:13px}
+@media(max-width:700px){
+  #layoutEditor #layoutHeading{display:none}
+  #layoutEditor header{flex-wrap:wrap}
+  #layoutEditor #layoutLayers button{padding:0 6px;font-size:12px}
+}
+@media(max-width:420px){#layoutEditor #layoutFrame{order:2;width:100%;text-align:center}}
 #layoutFrame{margin-right:auto;padding-inline:8px;font-variant-numeric:tabular-nums}
 #layoutEditor button,#layoutChooser button{
   min-width:0;height:var(--key);font:20px/1 var(--player-font);background:#303438;color:#eee;
