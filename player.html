@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Плеер v144 · Зеркалиус</title>
+<title>Плеер v145 · Зеркалиус</title>
 <link rel="preload" href="_fonts/ZerkTeletype.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="_js/zerkalius-watermark.css?v=010">
 <link rel="stylesheet" href="_js/player-library.css?v=4">
 <link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=144">
 <script defer src="_js/zerkalius-watermark.js?v=013"></script>
 <script defer src="_js/player-library-session.js?v=6"></script>
-<script defer src="_js/player-work.js?v=3"></script>
-<script defer src="_js/player-checkpoints.js?v=5"></script>
+<script defer src="_js/player-work.js?v=4"></script>
+<script defer src="_js/player-checkpoints.js?v=6"></script>
 <script defer src="mayatnik/mayatnik-gif.js?v=122"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/colors.js?v=114"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/mark.js?v=10"></script>
@@ -21,19 +21,18 @@
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-vertical.js?v=128"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-assembly.js?v=138"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-scheme.js?v=141"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=144"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=145"></script>
 </head>
 <body>
 <main>
 <section id="studio" aria-label="Плеер обоев">
 <div class="dock left">
-<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v144</span></div>
+<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v145</span></div>
 <details id="playerMode">
   <summary aria-label="Выбор маятника и сборки"><span>СтороныЧерёд · 1/2</span></summary>
   <div role="group" aria-label="Расчёт поля">
     <button type="button" data-model="sides">СтороныЧерёд · 1/2</button>
     <button type="button" data-model="pendulum">Обычный маятник</button>
-    <button type="button" data-model="square">РомбоКвадрат</button>
     <button type="button" data-model="center">Центр</button>
     <button type="button" data-model="four">Четыре ромба</button>
   </div>
@@ -380,7 +379,9 @@
 <div class="motionResult" id="passResult" hidden>
   <strong id="passGeometry"></strong>
   <svg id="centerCopies" viewBox="0 0 240 240" role="img" aria-label="Треугольник в центре и четыре его отражения" hidden>
-    <path d="M48 80 120 8 192 80Z M48 80 120 152 48 224Z M192 80 120 152 192 224Z M48 224 120 152 192 224Z" fill="#ffbd7528" stroke="#ffbd75"/>
+    <path id="centerCap" d="M48 80 120 8 192 80Z" fill="#ffbd7528" stroke="#ffbd75"/>
+    <path d="M48 80 120 152 48 224Z M192 80 120 152 192 224Z" fill="#ffbd7528" stroke="#ffbd75"/>
+    <path d="M48 224 120 152 192 224Z" fill="#80e1da44" stroke="#80e1da"/>
     <path d="M48 80H192L120 152Z" fill="#80e1da44" stroke="#80e1da"/>
     <g id="evenCopies" fill="#ffbd75" stroke="#09202e" stroke-width="1.5">
       <circle r="4"/><circle r="4"/><circle r="4"/><circle r="4"/><circle r="4"/>
@@ -427,9 +428,16 @@
 <div data-motion-slot></div>
 <h3>Что меняет квадрат</h3>
 <p>Со второго кадра по полю ходит обычный маятник. В углах уже есть биты, с которыми взаимодействует новый проход. Как и у обычного маятника, ширина поля равна 2N − 1, а высота — N − 1.</p>
-<p>Откройте кадр 1, включите «Схему» и «Обычные биты». Переключитесь между «РомбоКвадратом» и «Обычным маятником» при том же N. Разницу сразу видно по углам.</p>
+<p>Этот режим доступен при открытии старых кадров. Для новой квадратной сборки выберите «Центр».</p>
 </div>
 <div data-guide-model="center" hidden>
+<p>Маятник проводит один треугольник по полю шириной 3N/2 − 1 и высотой N/2. Для N = 256 это 383 × 128 клеток. Вершина движется между столбцами 128 и 256 через середину в столбце 192.</p>
+<div data-motion-slot></div>
+<h3>Как получается квадрат</h3>
+<p>Из одного прохода складываются четыре треугольника. Слева и справа стоят копии, в центре и снизу — отражения. Верхняя часть отключена. Четыре вершины сходятся в середине квадрата N × N.</p>
+<p>При N = 256 основное поле занимает 256 × 256 клеток, каждая из четырёх первых фаз — 128 × 128. В «Схеме» включите «Изменения битов» и пройдите несколько кадров с шагом 1, чтобы проследить одну клетку во всех четырёх частях.</p>
+</div>
+<div data-guide-model="centerLegacy" hidden>
 <p>Здесь маятник рассчитывает один треугольник высотой N/2. Из него складываются пять частей. В середине лежит треугольник вершиной вниз, над ним — треугольник вершиной вверх. Ещё три части заполняют левую, правую и нижнюю стороны.</p>
 <div data-motion-slot></div>
 <h3>Как связаны части</h3>

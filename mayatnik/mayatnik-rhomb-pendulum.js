@@ -18026,7 +18026,12 @@
         sides:{},
         pendulum:{selectedAssembly:"",horizontalMotion:"pendulum"},
         square:{selectedAssembly:"square",horizontalMotion:"pendulum"},
-        center:{selectedAssembly:"center",horizontalMotion:"pendulum",triangleOnly:true},
+        // A single upper pass, with its four placements taken from the shared Center scene.
+        center:{selectedAssembly:"center",horizontalMotion:"pendulum",triangleOnly:true,
+          factor:1.5,widthSubtractOne:true,halves:{x:"together",y:"together"},
+          cornerRhombBlend:"off",fractalRhombs:false,
+          centerPieces:{center:"mirror",top:"none",left:"copy",right:"copy",bottom:"mirror"}},
+        centerLegacy:{selectedAssembly:"center",horizontalMotion:"pendulum",triangleOnly:true},
         four:{selectedAssembly:"four"}
       };
       function playerSettings(rows){
@@ -18073,8 +18078,8 @@
           reset({routes, frame:0}, {legacyEdges:false, wallpaper:true});
           syncPalette(getComputedStyle(root));
           if(playerMode!=="sides"){
-            const width=playerMode==="center"?rows:field.W;
-            const height=playerMode==="center"?3*depth:field.H;
+            const width=playerMode==="center"||playerMode==="centerLegacy"?rows:field.W;
+            const height=playerMode==="center"?rows:playerMode==="centerLegacy"?3*depth:field.H;
             raster={width,height,pixels:new Uint32Array(width*height)};
             assemblePlayer=null;
             return;
@@ -18097,16 +18102,17 @@
         get calculatedFrame() { return frame; },
         captureState(expectedFrame=frame) {
           if (!raster || frame !== expectedFrame) return null;
-          return {modelId,playerMode,rows:Number(size.value), frame, width:field.W, height:field.H,
+          return {modelId,playerMode:playerMode==="centerLegacy"?"center":playerMode,rows:Number(size.value), frame, width:field.W, height:field.H,
             colors:structuredClone(colors), bits:field.val.slice(),
             motion:structuredClone({...captureMotionState(),apexWave,voidLevels:field.voidLevels})};
         },
         restoreState(saved) {
           const rows=saved?.rows, at=saved?.frame, motion=saved?.motion;
-          const variant=saved?.playerMode??"sides";
+          // The old five-piece Center used a wider source. Never resume it on the new grid.
+          const variant=saved?.playerMode==="center"&&saved.width===2*rows-1?"centerLegacy":saved?.playerMode??"sides";
           if(!Object.hasOwn(variants,variant))throw Error("Неизвестная сборка кадра");
-          const w=variant==="four"?rows+1:2*rows-1;
-          const h=variant==="four"?rows+1:variant==="center"?rows/2:rows-1;
+          const w=variant==="four"?rows+1:variant==="center"?3*rows/2-1:2*rows-1;
+          const h=variant==="four"?rows+1:variants[variant].triangleOnly?rows/2:rows-1;
           if(saved?.modelId!==modelId)throw Error("Состояние относится к другой версии схемы расчёта.");
           if (!wallpaperRows.includes(rows) || !Number.isSafeInteger(at) || at<0 || at>3*rows/2+2*rows*rows ||
               saved.width!==w || saved.height!==h || Object.prototype.toString.call(saved.bits)!=='[object Int8Array]' || saved.bits.length!==saved.width*saved.height ||
@@ -18185,9 +18191,10 @@
           if(playerMode!=="sides"){
             raster.pixels.fill(0);
             bits=(raster.resultBits??=new Int8Array(W*H));
-            if(playerMode==="center"){
+            if(playerMode==="center"||playerMode==="centerLegacy"){
               bits.fill(-1);
-              paintCenterPlacement(raster,null,null,{unit:1,originX:depth,originY:depth},
+              // The omitted top triangle occupied the first depth rows.
+              paintCenterPlacement(raster,null,null,{unit:1,originX:depth,originY:playerMode==="center"?0:depth},
                 null,sourceRhombs(false)[0],0,null,bits);
             }else bits.set(field.val);
           } else if (assemblePlayer) {

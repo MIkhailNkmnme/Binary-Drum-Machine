@@ -31,7 +31,7 @@ const root=path.resolve(__dirname,"../../../..");
         for(const bit of raw.bits){hash=(Math.imul(hash,31)+bit)|0;if(bit>=0)occupied++}
         return [raw.width,raw.height,occupied,hash];
       });
-      const modes={pendulum:[127,63],square:[127,63],center:[64,96],four:[65,65],sides:[63,88]};
+      const modes={pendulum:[127,63],center:[64,64],four:[65,65],sides:[63,88]};
       const grid=()=>page.evaluate(()=>{
         const {board}=probe(),colors=[0xffe0d540,0xff58adff,0xfff28ab4,0xff80da68];
         let rims=0,ink=0;
@@ -68,10 +68,16 @@ const root=path.resolve(__dirname,"../../../..");
           const expected=reference.render();
           if(expected.bits.length!==rawField.bits.length||
             expected.bits.some((v,i)=>v!==rawField.bits[i]))throw Error("Wrong frame "+id+" "+at);
+          if(id==="center"){
+            if(reference.captureState(at).width!==95)throw Error("Wrong center source width");
+            if(document.querySelector("#motionRange").max!=="129"||
+               document.querySelectorAll("#oddCopies circle:not([hidden])").length!==4)
+              throw Error("Wrong center motion");
+          }
           const tiles=[board.main,...board.tiles];
           for(const a of tiles){
             const square=getComputedStyle(a.button).clipPath.startsWith("inset");
-            if(square!==(id==="square"))throw Error("Unexpected frame shape "+id);
+            if(square!==(id==="center"))throw Error("Unexpected frame shape "+id);
             for(const b of tiles){
               if(a===b)continue;
               const dx=Math.abs(a.x-b.x),dy=Math.abs(a.y-b.y);
@@ -80,6 +86,7 @@ const root=path.resolve(__dirname,"../../../..");
           }
         },[id,at]);
       };
+      assert.equal(await page.locator("#playerMode [data-model=square]").count(),0);
       const sizes=mobile?[[390,844],[844,390]]:[[1460,880]];
       for(const [width,height] of sizes){
         await page.setViewportSize({width,height});
@@ -139,7 +146,7 @@ const root=path.resolve(__dirname,"../../../..");
           assert.deepEqual(await bits(),before);
           assert.deepEqual(errors,[]);
         }
-        assert.equal(unique.size,5);assert.deepEqual(await bits(),initial);
+        assert.equal(unique.size,Object.keys(modes).length);assert.deepEqual(await bits(),initial);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
       }
       await press("#cellGridToggle");

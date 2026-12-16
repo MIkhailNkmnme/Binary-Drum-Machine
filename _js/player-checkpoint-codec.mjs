@@ -15,7 +15,9 @@ export async function checkpointHeader(blob) {
   let metadata;
   try { metadata = JSON.parse(await blob.slice(12,12+length).text()); } catch { throw Error('Не удалось прочитать параметры кадра.'); }
   const mode=metadata?.playerMode??"sides",n=metadata?.rows;
-  const width=mode==="four"?n+1:2*n-1,height=mode==="four"?n+1:mode==="center"?n/2:n-1;
+  // A five-piece Center checkpoint has the original 2N − 1 columns.
+  const width=mode==="four"?n+1:mode==="center"&&metadata.width!==2*n-1?3*n/2-1:2*n-1;
+  const height=mode==="four"?n+1:mode==="center"?n/2:n-1;
   if (!["sides","pendulum","square","center","four"].includes(mode)||metadata?.version !== 1 || metadata.scene !== CHECKPOINT_SCENE ||
       !/^[a-f0-9]{64}$/.test(metadata.modelId||'') ||
       ![8,16,32,64,128,256,512,1024,2048,4096].includes(metadata.rows) || !Number.isSafeInteger(metadata.frame) || metadata.frame < 0 ||
