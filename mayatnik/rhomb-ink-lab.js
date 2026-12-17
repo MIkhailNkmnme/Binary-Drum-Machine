@@ -1,0 +1,345 @@
+/* Эксперимент с краской для второго черновика. У пигмента своя память.
+   Старшие биты отделяют пустоту и отсутствие краски от чёрного RGB. */
+(() => {
+  'use strict';
+  const ZERO=0x1000000, ONE=0x2000000, P=0x4000000, RGB=0xffffff;
+  const painted=v=>!!(v&P), one=v=>!!(v&ONE);
+  const pigment=v=>v&(P|RGB);
+  const fromHex=s=>P|parseInt(s.slice(5),16)<<16|parseInt(s.slice(3,5),16)<<8|parseInt(s.slice(1,3),16);
+  const hex=v=>'#'+[0,8,16].map(k=>((v>>>k)&255).toString(16).padStart(2,'0')).join('');
+  const defaults={
+    mode:'off', transfer:'one', empty:'strip', pale:'trace', zero:'passive', repeat:'replace',
+    zeroOne:'keep', zeroZero:'keep', zeroEmpty:'bare', noInk:'keep', pair:'trace',
+    charge:'tip', clock:'row', order:'forward', palette:'layer', mix:'mean',
+    a:'#ff0000', b:'#00ff00', c:'#0000ff'
+  };
+  const menus={
+    mode:['Краска', ['off','Выкл.'],['color','Только цвет'],['bits','Менять биты']],
+    transfer:['Доноры', ['one','Единицы'],['both','Единицы и цель'],['weighted','1 и 0 (2 к 1)']],
+    empty:['1 → ∅', ['strip','Обесцветить'],['keep','Передать'],['fade','Ослабить']],
+    pale:['1 + 1т', ['trace','Окрасить 0'],['erase','Снять цвет'],['charge','Зарядить 1']],
+    zero:['1 → 0', ['passive','Окрасить 0'],['activate','Зарядить 1'],['rule','По правилу']],
+    repeat:['1 → 0p', ['replace','Заменить'],['mix','Смешать'],['lock','Блокировка']],
+    zeroOne:['0p → 1', ['keep','Оставить 1'],['kill','Погасить'],['mix','Передать']],
+    zeroZero:['0p → 0', ['keep','Сохранить'],['wash','Смыть'],['mix','Смешать']],
+    zeroEmpty:['0 → ∅', ['bare','Ноль'],['skip','Пустота'],['carry','Перенос']],
+    pair:['Две 1', ['trace','След на 0'],['retain','Бит цели'],['drop','Без цвета']],
+    noInk:['Без цвета', ['keep','Сохранить'],['wash','Смыть'],['fade','Ослабить']],
+    charge:['Заряд', ['tip','Вершины'],['birth','Рождение 1'],['first','Один раз']],
+    clock:['Обновлять', ['row','По строкам'],['frame','По кадрам'],['pass','По ширине']],
+    order:['Слои', ['forward','Вход на цель'],['reverse','Цель на вход'],['together','Вместе']],
+    palette:['Палитра', ['layer','По слою'],['roles','По ролям'],['phase','По фазе'],['time','По времени']],
+    mix:['Смешение', ['mean','Среднее'],['sum','Сумма'],['max','Максимум'],['xor','XOR'],['first','Вход'],['last','Цель']]
+  };
+  function mix(o,a,b=0,c=0) {
+    if (!a) {a=b;b=c;c=0;}
+    if (!b) {b=c;c=0;}
+    if (!a) return b;
+    if (!b || o.mix==='first') return a;
+    if (o.mix==='last') return c || b;
+    if (o.mix==='xor') return P|((a^b^c)&RGB);
+    let out=P;
+    for (let k=0;k<=16;k+=8) {
+      const x=(a>>k)&255, y=(b>>k)&255, z=(c>>k)&255;
+      const value=o.mix==='sum' ? Math.min(255,x+y+z) : o.mix==='max' ? Math.max(x,y,z) :
+        Math.round((x+y+z)/(c ? 3 : 2));
+      out |= value<<k;
+    }
+    return out;
+  }
+  const fade=v=>v ? P|((v&0xfefefe)>>>1) : 0;
+  function collision(o,incoming,target,raw,a,b,donor=0) {
+    if (!incoming) return target;
+    if (!target) {
+      if (one(incoming)) return ONE|(o.empty==='strip'?0:o.empty==='fade'?fade(a):a);
+      return o.zeroEmpty==='skip'?0:ZERO|(o.zeroEmpty==='carry'?a:0);
+    }
+    if (!one(incoming)) {
+      const option=one(target)?o.zeroOne:o.zeroZero;
+      if (a && option==='kill') return ZERO|b;
+      if (a && option==='wash') return ZERO;
+      if (a && (option==='mix' || o.transfer==='weighted')) {
+        return (one(target)?ONE:ZERO)|mix(o,a,b,o.transfer==='weighted' && one(target)?b:0);
+      }
+      if (donor) return (one(target)?ONE:ZERO)|donor;
+      return (one(target)?ONE:ZERO)|(o.noInk==='wash'?0:o.noInk==='fade'?fade(b):b);
+    }
+    if (one(target)) {
+      if (!!a!==!!b) {
+        if (o.pale==='erase') return ZERO;
+        if (o.pale==='charge') return ONE|(a||b);
+      }
+      return ZERO|mix(o,a,b);
+    }
+    if (!a) return ZERO|(o.noInk==='wash'?0:o.noInk==='fade'?fade(b):b);
+    if (b && o.repeat==='lock') return ZERO|b;
+    const bit=o.zero==='activate' || (o.zero==='rule' && raw===1) ? ONE : ZERO;
+    return bit|(b && o.repeat==='mix' ? mix(o,a,b) : a);
+  }
+
+  // Сначала объединяются два родителя, затем их вклад встречается
+  // с прежней клеткой. Пигмент от погасшей пары действует один раз.
+  function contact(o,left,right,target,raw) {
+    if (!left && !right) return target;
+    const roles=o.palette==='roles', L=one(left), R=one(right);
+    const u=painted(left)?(roles?o.red:pigment(left)):0;
+    const v=painted(right)?(roles?o.green:pigment(right)):0;
+    const b=painted(target)?(roles && one(target)?o.blue:pigment(target)):0;
+    if (L && R) {
+      if (o.pair==='drop' || !(u||v)) return collision(o,ZERO,target,raw,0,b);
+      if (!target) return o.zeroEmpty==='skip'?0:ZERO|(o.zeroEmpty==='carry'?mix(o,u,v):0);
+      const retained=one(target) && o.pair==='retain';
+      const color=one(target) || o.repeat==='mix' ? mix(o,u,v,b) :
+        b && o.repeat==='lock' ? b : mix(o,u,v);
+      return (retained?ONE:ZERO)|color;
+    }
+    let a=L?u:R?v:mix(o,u,v);
+    if (o.transfer==='weighted' && (L||R) && (L?v:u)) a=mix(o,a,a,L?v:u);
+    if (o.transfer==='both' && one(target) && b && !a && (L||R)) a=b;
+    const incoming=(L||R?ONE:ZERO)|a;
+    if (o.order==='reverse' && target) return collision(o,target,incoming,raw,b,a);
+    if (o.order==='together' && target) {
+      const color=mix(o,(L||R||o.transfer==='weighted')?a:0,one(target)||o.transfer==='weighted'?b:0);
+      return (raw===1?ONE:ZERO)|(color || b);
+    }
+    return collision(o,incoming,target,raw,a,b,o.transfer==='both' && one(target)?b:0);
+  }
+
+  function settings(saved={}) {
+    const o={...defaults};
+    for (const [key,menu] of Object.entries(menus)) {
+      if (menu.slice(1).some(pair=>pair[0]===saved?.[key])) o[key]=saved[key];
+    }
+    for (const k of ['a','b','c']) if (/^#[0-9a-f]{6}$/i.test(saved?.[k])) o[k]=saved[k];
+    o.red=fromHex(o.a); o.green=fromHex(o.b); o.blue=fromHex(o.c);
+    return o;
+  }
+
+  function create() {
+    const storage='zerk.romb2.ink.v1';
+    let o=settings(), branch=0, at=0, drew=false;
+    try { o=settings(JSON.parse(localStorage.getItem(storage))); } catch {}
+    function reset(f) {
+      f.ink=o.mode==='off'?null:new Uint32Array(f.val.length);
+      f.inkInput=null;
+    }
+    function restore(f,saved,w,h,copy) {
+      reset(f);
+      if (!f.ink || !saved?.ink) return;
+      copy(saved.ink,w,h,{W:f.W,H:f.H,val:f.ink});
+      if (saved.inkInput) {
+        f.inkInput=new Uint32Array(f.val.length);
+        copy(saved.inkInput,w,h,{W:f.W,H:f.H,val:f.inkInput});
+      }
+    }
+    function begin(f,t) {
+      at=t; branch=0; drew=false;
+      if (!f.ink) reset(f);
+      if (o.clock==='frame' || (o.clock==='pass' && (!f.inkInput || t%f.W===0))) f.inkInput=f.ink.slice();
+    }
+    function tint(x,y) {
+      const i=o.palette==='phase'?((x&1)+2*(y&1)) : o.palette==='time'?at : o.palette==='layer'?branch:0;
+      return i===3 && o.palette==='phase'?mix(o,o.red,o.green,o.blue) : i%3===0?o.red:i%3===1?o.green:o.blue;
+    }
+    function apply(f,k,l,r,tip,x,y) {
+      const bit=f.val[k], old=f.ink[k];
+      if (bit<0) { f.ink[k]=0; return; }
+      let next;
+      if (tip) {
+        const emit=o.charge==='tip'||(o.charge==='first' && at===0)||o.charge==='birth';
+        next=ONE|(emit?tint(x,y):pigment(old));
+      } else {
+        next=contact(o,l,r,old,bit);
+        if (!l && !r && !old) next=bit?ONE:ZERO;
+        if (o.charge==='birth' && bit===1 && !one(old)) next=ONE|tint(x,y);
+      }
+      f.ink[k]=next;
+      if (o.mode==='bits') f.val[k]=!next?-1:one(next)?1:0;
+    }
+    function pass(f,g) {
+      if (!f.ink) reset(f);
+      const {W,H}=f, {depth:d,rows,upper,lower,top,bottom,corner,up,side,band,mapX,mapY}=g;
+      const input=f.inkInput || f.ink;
+      const address=(x,y)=>{
+        if (x<0 || x>=W) { if (!mapX) return -1; x=mapX(x); }
+        if (y<0 || y>=H) { if (!mapY) return -1; y=mapY(y); }
+        return y*W+x;
+      };
+      const read=(x,y)=>input[address(x,y)] || 0;
+      const across=!band && (corner===1 || corner===2);
+      if (across) {
+        const sign=corner===1?-1:1;
+        for (let distance=0;distance<2*d-1;distance++) {
+          const offset=sign*(distance-d+1);
+          if ((side==='left' && offset>0)||(side==='right' && offset<0)) continue;
+          const radius=d-1-Math.abs(offset);
+          for (let r=d-1-radius;r<=Math.min(rows-1,d-1+radius);r+=2) {
+            const x=(r<d?upper:lower)+offset,y=(r<d?top:bottom)+r,k=address(x,y);
+            if (k>=0) apply(f,k,read(x-sign,y-1),read(x-sign,y+1),distance===0,x,y);
+          }
+        }
+      } else {
+        let previousCenter=0,previousY=0;
+        for (let step=0;step<rows;step++) {
+          const r=up ? rows-1-step:step;
+          const center=r<d?upper:lower, y=(r<d?top:bottom)+r;
+          const bounds=band?.(r), radius=bounds?bounds.span:r<d?r:rows-1-r;
+          const same=step && previousY===y && input===f.ink;
+          const row=same?input.slice(y*W,(y+1)*W):null;
+          for (let off=-radius;off<=radius;off+=2) {
+            if (bounds && Math.abs(off)<bounds.gap) continue;
+            if ((side==='left' && off>0)||(side==='right' && off<0)) continue;
+            const x=center+off,k=address(x,y);
+            if (k<0) continue;
+            const seed=bounds ? Math.abs(off)===bounds.distance : step===0;
+            const parent=previousCenter+off;
+            const duplicate=rows===2*d && step===d;
+            const left=parent-(duplicate?0:1);
+            const l=!step?0:row?row[left]||0:read(left,previousY);
+            const right=!step||duplicate?0:row?row[parent+1]||0:read(parent+1,previousY);
+            apply(f,k,l,right,seed,x,y);
+          }
+          previousCenter=center; previousY=y;
+        }
+      }
+      branch++;
+      drew=true;
+    }
+    // У готовых сборок нет единого маршрута вершин. Применяем контакты
+    // к их фактическим занятым клеткам сверху вниз.
+    function finish(f) {
+      if (drew) return;
+      if (!f.ink) reset(f);
+      const {W,val}=f,input=f.inkInput||f.ink;
+      for (let k=0;k<val.length;k++) {
+        if (val[k]<0) { f.ink[k]=0; continue; }
+        const x=k%W, y=Math.floor(k/W);
+        const l=y && x ? input[k-W-1]:0, r=y && x+1<W?input[k-W+1]:0;
+        apply(f,k,l,r,!l && !r && val[k]===1,x,y);
+      }
+    }
+    function join(f,before,first) {
+      for (let k=0;k<first.length;k++) {
+        if (first[k]===before[k]) continue;
+        const second=f.ink[k];
+        if (second===before[k]) f.ink[k]=first[k];
+        else f.ink[k]=contact(o,second,0,first[k],f.val[k]);
+        if (o.mode==='bits') f.val[k]=!f.ink[k]?-1:one(f.ink[k])?1:0;
+      }
+    }
+
+    function mount(anchor,change) {
+      const el=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs);
+      const box=el('div',{id:'romb-ink-lab',className:'romb-control-group'});
+      box.dataset.rombGroup='pigment';
+      box.setAttribute('role','group'); box.setAttribute('aria-label','Краска');
+      const heading=el('div',{className:'romb-group-title',textContent:'Краска'});
+      heading.dataset.icon='◒';
+      const css=el('style',{textContent:`
+        #romb-ink-lab{--ink-edge:#67dedb}
+        #romb-ink-lab #romb-ink-reset{height:24px;min-height:24px;max-height:24px;flex:none}
+        #romb-ink-lab .ink-list{display:flex;flex-direction:column;gap:2px;width:120px}
+        #romb-ink-lab .ink-list[hidden]{display:none}
+        #romb-ink-lab .ink-select{box-sizing:border-box;position:relative;display:flex;align-items:center;width:120px;height:24px;min-height:24px;background:#1b2430;color:#e3eff5;clip-path:polygon(10px 0,110px 0,120px 50%,110px 100%,10px 100%,0 50%);font:11px/1.1 "Segoe UI",sans-serif;user-select:none}
+        #romb-ink-lab .ink-select:focus-within,#romb-ink-lab .ink-select:hover{background:var(--ink-edge)}
+        #romb-ink-lab .ink-select span{position:absolute;display:flex;align-items:center;justify-content:space-between;gap:2px;inset:1px;padding:0 9px;background:#1b2430;clip-path:inherit;pointer-events:none}
+        #romb-ink-lab .ink-select b{font-weight:400;white-space:nowrap;color:#92dbeb}
+        #romb-ink-lab .ink-select i{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:normal;color:#ffdc8a}
+        #romb-ink-lab .ink-select select{appearance:auto;display:block;opacity:0;position:absolute;inset:0;width:120px;height:24px;cursor:pointer;font:14px "Segoe UI",sans-serif;color:#e3eff5;background:#16202c}
+        #romb-ink-lab .ink-trio{display:flex;gap:2px;height:24px}
+        #romb-ink-lab .ink-trio>*{flex:1;min-width:0;width:38px;height:24px;cursor:pointer;border:0;padding:0;background:#1b2430;color:white;font:12px monospace}
+        #romb-ink-lab .ink-result{display:block;width:120px;text-align:center;font:12px/24px monospace;height:24px;background:#101824;color:#eee}
+      `});
+      document.head.append(css);
+      box.append(heading);
+      const list=el('div',{className:'ink-list'}), body=el('div',{className:'ink-list'});
+      const elements={}, sample=[2,0,3];
+      const compact={'Только цвет':'Цвет','Менять биты':'Биты','Единицы и цель':'1 + цель',
+        '1 и 0 (2 к 1)':'1×2 + 0','Единицы':'1','Обесцветить':'1т','Передать':'Цвет',
+        'Окрасить 0':'0p','Снять цвет':'∅ RGB','Зарядить 1':'1 RGB','По правилу':'Бит',
+        'Сохранить':'Хран.','Оставить 1':'1','Блокировка':'Запрет','Перенос':'Цвет',
+        'След на 0':'0p','Без цвета':'∅ RGB','Рождение 1':'Все 1','Вершины':'Все',
+        'Обновлять':'Такт','По строкам':'Строка','По кадрам':'Кадр','По ширине':'Проход',
+        'Вход на цель':'Вход ↓','Цель на вход':'Цель ↑','Вместе':'Вместе',
+        'По времени':'Время','По ролям':'Роли','По фазе':'Фаза','По слою':'Слой',
+        'Палитра':'RGB','Смешение':'Смесь','Максимум':'Max','Один раз':'Старт','Доноры':'Донор'};
+      const short=s=>window.HubButtonText?.shortCaption(compact[s]||s)??(compact[s]||s);
+      const states=['∅','1т','1','0','0p'];
+      const demo=el('div',{className:'ink-trio'}), result=el('output',{id:'romb-ink-output',className:'ink-result'});
+      function preview() {
+        const bits=sample.map((n,i)=>{
+          const color=[o.red,o.green,o.blue][i];
+          const item=demo.children[i];
+          item.textContent=states[n];
+          item.style.color=(n===2 || n===4)?hex(color):'#d6ebf5';
+          return [0,ONE,ONE|color,ZERO,ZERO|color][n];
+        });
+        const [l,r,t]=bits, raw=Number(one(l))^Number(one(r))^Number(one(t));
+        const v=contact(o,l,r,t,raw);
+        const name=!v?'∅':one(v)?painted(v)?'1':'1т':painted(v)?'0p':'0';
+        result.textContent='→ '+name+(painted(v)?' '+hex(v):'');
+        result.style.color=painted(v)?hex(v):'#e0ebef';
+        result.style.background=painted(v) && ((v&255)+((v>>8)&255)*2+((v>>16)&255))<280?'#e7f2f5':'#101824';
+        result.title='Проба контакта. Два входа слева, принимающая клетка справа. Цифра на поле при раздельной краске определяется построением.';
+      }
+      function update(next) {
+        const prior=o.mode;
+        o=settings(next);
+        try { localStorage.setItem(storage,JSON.stringify(o)); } catch {}
+        render();
+        if (prior!=='off' || o.mode!=='off') change();
+      }
+      for (const [key,[label,...choices]] of Object.entries(menus)) {
+        const wrap=el('label',{className:'ink-select'}), face=el('span');
+        const select=el('select',{id:'romb-ink-'+key});
+        select.setAttribute('aria-label',label);
+        for (const [val,text] of choices) select.add(new Option(text,val));
+        select.onchange=()=>update({...o,[key]:select.value});
+        face.append(el('b',{textContent:short(label)}),el('i'));
+        wrap.append(face,select);
+        (key==='mode'?list:body).append(wrap);
+        elements[key]=select;
+      }
+      const colors=el('div',{className:'ink-trio'});
+      for (const [i,key] of ['a','b','c'].entries()) {
+        const input=el('input',{id:'romb-ink-'+key,type:'color',title:['A · левый вход','B · правый вход','C · принимающая клетка'][i]});
+        input.setAttribute('aria-label',input.title);
+        input.onchange=()=>update({...o,[key]:input.value});
+        elements[key]=input;
+        colors.append(input);
+        const b=el('button',{type:'button',title:input.title+' · сменить состояние'});
+        b.setAttribute('aria-label',b.title);
+        b.onclick=()=>{sample[i]=(sample[i]+1)%states.length;preview();};
+        demo.append(b);
+      }
+      const resetBtn=el('button',{id:'romb-ink-reset',className:'gz-hx',type:'button',title:'Сбросить только экспериментальную краску и выключить её'});
+      resetBtn.append(el('span',{className:'gz-nm',textContent:short('Сброс краски')}));
+      resetBtn.onclick=()=>update(defaults);
+      body.append(colors,demo,result,resetBtn);
+      list.append(body); box.append(list);
+      function render() {
+        for (const [key,s] of Object.entries(elements)) {
+          s.value=o[key];
+          if (s.tagName!=='SELECT') continue;
+          const value=s.selectedOptions[0].text;
+          s.parentNode.querySelector('i').textContent=short(value);
+          s.title=s.parentNode.title=menus[key][0]+' · '+value;
+          s.setAttribute('aria-description',value);
+        }
+        body.hidden=o.mode==='off';
+        preview();
+      }
+      render();
+      anchor.after(box);
+    }
+    return {mount,reset,restore,begin,pass,finish,join,
+      get active(){return o.mode!=='off';},
+      get changesBits(){return o.mode==='bits';},
+      get bytes(){return o.mode==='off'?0:o.clock==='row'?4:8;},
+      ink(f,k) {
+        const v=f.ink?.[k];
+        return painted(v)?(0xff000000|(v&RGB))>>>0:0;
+      }};
+  }
+  window.RhombInkLab={create,settings,contact,mix};
+})();
