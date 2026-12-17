@@ -1,317 +1,773 @@
 "use strict";
 (() => {
-const $=id=>document.getElementById(id);
-const scene=$("scene"),light=$("light"),ctx=light.getContext("2d"),help=$("help");
-const N=64,period=2*(N-1),stepsPerSecond=8;
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const triangle=Array.from({length:N},(_,row)=>
-  Uint8Array.from({length:row+1},(_,k)=>MAYATNIK.seedConeBit(row,k)));
+  const $ = (id) => document.getElementById(id),
+    R = (id) => $("romb-" + id);
+  const root = $("rhomb-pendulum"),
+    board = R("board"),
+    stage = R("field-stage"),
+    canvas = R("field");
+  const ctx = canvas.getContext("2d"),
+    map = R("overview"),
+    mini = map.getContext("2d");
+  const buffer = document.createElement("canvas"),
+    pen = buffer.getContext("2d");
+  const groupRoot = R("controls"),
+    style = document.createElement("style");
+  style.textContent = SalutUI.css;
+  $("sceneStyles").before(style);
+  groupRoot.insertAdjacentHTML("beforeend", SalutUI.view);
+  root.insertAdjacentHTML("beforeend", SalutUI.rail);
+  const group = R("field-view-group");
+  group
+    .querySelector(".romb-group-title")
+    .after(document.createRange().createContextualFragment(SalutUI.void));
+  function split(id, name, icon, selector) {
+    const section = document.createElement("div");
+    section.className = "romb-control-group romb-view-group";
+    section.dataset.rombGroup = id;
+    section.setAttribute("aria-label", name);
+    const heading = document.createElement("div");
+    heading.className = "romb-group-title";
+    heading.dataset.icon = icon;
+    heading.textContent = name;
+    section.append(heading, ...group.querySelectorAll(":scope > :is(" + selector + ")"));
+    groupRoot.append(section);
+  }
+  split(
+    "thinning",
+    "Прорежи",
+    "▦",
+    ".romb-parity,#romb-pack-rows,#romb-trim-controls,#romb-column-picker,.romb-gap-pair,#romb-field-unfold-controls,.romb-board-parity",
+  );
+  split(
+    "phases",
+    "Фазы",
+    "◫",
+    "#romb-phase-layout,#romb-phase-cycle-controls,#romb-corner-tips-down,#romb-phase-rhomb-controls,#romb-copy-rhombs",
+  );
+  for (const id of [
+    "column-picker",
+    "turn-field",
+    "field-axis-a",
+    "phase-cycle-controls",
+    "vertex-meeting",
+    "bit-grid",
+  ])
+    R(id).hidden = false;
+  for (const id of ["side-palette-target", "side-bit-palette", "side-presets", "workspace"]) R(id).remove();
+  root.querySelector(".romb-view-buttons").append(...R("bit-mark-shortcuts").children);
+  R("bit-mark-shortcuts").remove();
+  const actions = R("field-actions"),
+    fieldPlay = actions.querySelector('[data-romb-field-action="play"]');
+  actions.hidden = false;
+  actions.querySelector("svg").remove();
+  for (const button of actions.querySelectorAll("button")) {
+    const action = button.dataset.rombFieldAction;
+    button.onclick = () =>
+      action === "play" ? transport.toggle() : transport.step(action === "back" ? -1 : 1);
+  }
+  R("row-pin").removeAttribute("popover");
+  R("field-axis-a").setAttribute("aria-controls", "romb-field");
+  R("reduced-zoom").setAttribute("aria-controls", "romb-field");
+  R("settings-reset").removeAttribute("data-reset-all-settings");
+  R("settings-reset").title = "Вернуть настройки Салюта к исходным";
+  R("settings-reset").setAttribute("aria-label", R("settings-reset").title);
+  R("vertex-meeting").title = "Показать место встречи двух волн";
+  R("vertex-outline").title = "Отметить границы строки каждой волны";
+  R("vertex-flash").title = "Подсветить единицы, которые переместились на этом шаге";
+  R("field-axis-a").title = "Показать центральную ось поля";
+  R("vertex-flash").querySelector(".gz-nm").textContent = "Всп.";
+  R("corner-phases").title = "Четыре выборки через один бит по углам";
+  R("phase-cycle").title = "Перебирать заполненные фазы текущего кадра при воспроизведении";
+  R("bit-digits").title = "Показывать 1 и 0 в ячейках. При мелком масштабе приблизить до 8/1";
+  R("statistics-toggle").title = "Показать количество единиц, нулей и пустот текущего кадра";
+  R("corner-tips-down").title = "Повернуть две угловые фазы вершинами вниз";
+  R("phase-grid").title = "Разложить четыре выборки поля в сетку 2 × 2";
+  const defaults = {
+    duet: false,
+    lattice: true,
+    blend: false,
+    zeroColor: "#21627e",
+    one: "#e1f2ec",
+    other: "#ffac62",
+    background: "default",
+    speed: 48,
+    step: 1,
+    evenRow: true,
+    oddRow: true,
+    evenBoard: true,
+    oddBoard: true,
+    fill: "",
+    pack: false,
+    boardPrev: false,
+    columns: "all",
+    columnAction: "hide",
+    trim: false,
+    trimCount: 1,
+    hide0: false,
+    hide1: false,
+    direction: "up",
+    unfold: false,
+    mirrored: false,
+    turned: false,
+    xor: false,
+    recolor: false,
+    axis: false,
+    turn: 0,
+    layout: "",
+    copy: false,
+    down: false,
+    flash: false,
+    outline: false,
+    meeting: false,
+    stride: 2,
+    digits: true,
+    centers: false,
+    grid: false,
+    overview: false,
+    levels: false,
+    fixed: false,
+  };
+  const state = { ...defaults },
+    key = "zerk.salut.4";
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) || localStorage.getItem("zerk.salut.display")) || {};
+    for (const k of Object.keys(defaults)) if (typeof saved[k] === typeof defaults[k]) state[k] = saved[k];
+  } catch {}
+  const save = () => {
+    try {
+      localStorage.setItem(key, JSON.stringify(state));
+    } catch {}
+  };
+  const press = (el, on) => el.setAttribute("aria-pressed", String(!!on));
+  const syncers = [];
+  let transport,
+    loupe,
+    pinned = null,
+    image,
+    previousBits,
+    raw,
+    pixels,
+    zoom = state.fixed ? 1 : null,
+    panX = 0,
+    panY = 0;
+  let phaseCount = 1,
+    cell = 1,
+    left = 0,
+    top = 0,
+    ratio = 1,
+    drag = null,
+    quiet = false,
+    zen = false;
+  const update = () => {
+    save();
+    for (const sync of syncers) sync();
+    transport.refresh();
+  };
+  function bind(el, fn, selected) {
+    if (typeof el === "string") el = R(el);
+    el.onclick = () => {
+      fn();
+      update();
+    };
+    if (selected) syncers.push(() => press(el, selected()));
+  }
+  function toggle(el, prop, after) {
+    bind(
+      el,
+      () => {
+        state[prop] = !state[prop];
+        after?.();
+      },
+      () => state[prop],
+    );
+  }
+  function fit() {
+    panX = panY = 0;
+    zoom = null;
+    state.fixed = false;
+  }
+  for (const id of ["duet", "lattice", "blend"])
+    toggle($(id), id, () => {
+      pinned = null;
+      if (id === "lattice") fit();
+    });
+  for (const [id, k] of Object.entries({
+    "void-levels": "levels",
+    "field-axis-a": "axis",
+    "vertex-flash": "flash",
+    "vertex-outline": "outline",
+    "vertex-meeting": "meeting",
+    "bit-digits": "digits",
+    "bit-centers": "centers",
+    "bit-grid": "grid",
+    "overview-toggle": "overview",
+    "board-previous": "boardPrev",
+    "trim-columns": "trim",
+    "field-unfold": "unfold",
+  }))
+    toggle(id, k, () => {
+      if (k === "digits" || k === "centers" || k === "grid") {
+        const min = k === "grid" ? 16 : 8;
+        if (cell < min) {
+          state[k] = true;
+          zoom = min;
+          state.fixed = false;
+        }
+      }
+      if (k === "meeting" && state.meeting) state.duet = true;
+    });
+  bind(
+    "turn-field",
+    () => {
+      state.turn = (state.turn + 1) % 4;
+      fit();
+    },
+    () => state.turn,
+  );
+  function readColor(el, k) {
+    el.oninput = () => {
+      state[k] = el.value;
+      if (k === "zeroColor") state.blend = false;
+      update();
+    };
+    syncers.push(() => {
+      el.value = state[k];
+    });
+  }
+  readColor($("other"), "other");
+  for (const [id, k] of [
+    ["bit-zero", "zeroColor"],
+    ["bit-one", "one"],
+  ]) {
+    const el = R(id),
+      label = document.createElement("label");
+    const details = el.closest("details");
+    label.className = "gz-half";
+    label.title = details.querySelector("summary").title;
+    label.textContent = k === "one" ? "1" : "0";
+    el.type = "color";
+    el.setAttribute("aria-label", label.title);
+    label.append(el);
+    details.replaceWith(label);
+    readColor(el, k);
+  }
+  bind("bit-palette-swap", () => {
+    [state.one, state.zeroColor] = [state.zeroColor, state.one];
+    state.blend = false;
+  });
+  function eachData(attr, fn) {
+    for (const button of groupRoot.querySelectorAll("[data-" + attr + "]"))
+      fn(button, button.getAttribute("data-" + attr));
+  }
+  for (const [attr, k] of [
+    ["romb-background", "background"],
+    ["romb-column-parity", "columns"],
+    ["romb-column-action", "columnAction"],
+  ]) {
+    eachData(attr, (el, val) =>
+      bind(
+        el,
+        () => {
+          state[k] = val;
+        },
+        () => state[k] === val,
+      ),
+    );
+  }
+  for (const [attr, suffix, id] of [
+    ["romb-row-visibility", "Row", "row-swap"],
+    ["board-visibility", "Board", "board-swap"],
+  ]) {
+    const e = "even" + suffix,
+      o = "odd" + suffix;
+    eachData(attr, (el, v) =>
+      toggle(el, v + suffix, () => {
+        if (!state[e] && !state[o]) state[v === "even" ? o : e] = true;
+      }),
+    );
+    bind(id, () => {
+      state[e] = state[o];
+      state[o] = !state[e];
+    });
+  }
+  eachData("romb-hide-checker", (el, val) => toggle(el, "hide" + val));
+  eachData("row-fill", (el, val) =>
+    bind(
+      el,
+      () => {
+        state.fill = state.fill === val ? "" : val;
+        state.pack = false;
+        pinned = null;
+        if (state.fill && state.evenRow && state.oddRow) state.evenRow = false;
+      },
+      () => state.fill === val,
+    ),
+  );
+  toggle("pack-rows", "pack", () => {
+    state.fill = "";
+    pinned = null;
+    if (state.pack && state.evenRow && state.oddRow) state.evenRow = false;
+  });
+  bind(
+    "row-pin",
+    () => (pinned = pinned ? null : SalutField.frame(Math.max(0, transport.frame - 1), state)),
+    () => pinned,
+  );
+  R("trim-count").onchange = () => {
+    state.trimCount = Math.min(31, Math.max(1, Math.round(+R("trim-count").value) || 1));
+    state.trim = true;
+    update();
+  };
+  eachData("field-unfold", (el, val) => {
+    const effect = ["mirrored", "turned", "xor"].includes(val);
+    bind(
+      el,
+      () => {
+        state.unfold = val !== "original";
+        if (effect) state[val] = !state[val];
+        else if (["sourceColor", "recolor"].includes(val)) state.recolor = val === "recolor";
+        else if (state.unfold) state.direction = val;
+      },
+      () =>
+        val === "original"
+          ? !state.unfold
+          : val === "sourceColor"
+            ? !state.recolor
+            : val === "recolor"
+              ? state.recolor
+              : effect
+                ? state[val]
+                : state.direction === val,
+    );
+  });
+  for (const [id, name] of Object.entries({
+    "corner-phases": "corners",
+    "phase-grid": "grid",
+    "phase-cycle": "cycle",
+    "phase-rhombs": "rhombs",
+    "phase-blend-xor": "xor",
+    "phase-blend-xnor": "xnor",
+    "reduced-zoom": "sample",
+  })) {
+    bind(
+      id,
+      () => {
+        state.layout = state.layout === name ? "" : name;
+        fit();
+        if (state.layout !== "rhombs") state.copy = false;
+        if (state.layout !== "corners") state.down = false;
+        if (state.layout === "sample") zoom = 1;
+      },
+      () => state.layout === name,
+    );
+  }
+  toggle("corner-tips-down", "down", () => {
+    state.layout = "corners";
+    fit();
+  });
+  toggle("copy-rhombs", "copy", () => {
+    state.layout = "rhombs";
+    fit();
+  });
+  syncers.push(() => {
+    board.style.background =
+      state.background === "default"
+        ? "radial-gradient(ellipse at center,#094051,#0b1620 90%)"
+        : state.background;
+    $("position").style.color = state.background === "white" ? "#19354a" : "#adcedf";
+    R("trim-count").value = state.trimCount;
+    R("row-pin").hidden = state.fill !== "previous";
+    R("row-previous").setAttribute("aria-expanded", String(!R("row-pin").hidden));
+    R("turn-field").querySelector("[data-field-angle]").textContent = state.turn * 90 + "°";
+    R("turn-field").title = "Повернуть поле на 90°. Текущий угол " + state.turn * 90 + "°";
+    R("turn-field").setAttribute("aria-label", R("turn-field").title);
+    R("corner-tips-down").disabled = false;
+    R("phase-order").hidden = state.layout !== "cycle";
+    R("phase-cycle").setAttribute("aria-expanded", String(state.layout === "cycle"));
+    map.hidden = !state.overview;
+  });
+  for (const picker of groupRoot.querySelectorAll("details")) {
+    const placePicker = () => {
+      if (!picker.open) return;
+      const popup = picker.querySelector(".romb-route-options");
+      const rect = picker.getBoundingClientRect();
+      popup.style.left = (rect.right + 140 < innerWidth ? rect.right + 4 : rect.left - 136) + "px";
+      popup.style.top =
+        Math.max(2, Math.min(picker.getBoundingClientRect().top, innerHeight - popup.offsetHeight - 4)) +
+        "px";
+    };
+    picker.ontoggle = placePicker;
+    picker.querySelector("summary").addEventListener("click", () => requestAnimationFrame(placePicker));
+    window.addEventListener("resize", placePicker);
+    document.addEventListener("pointerdown", (e) => {
+      if (!picker.contains(e.target)) picker.open = false;
+    });
+  }
+  MayatnikRhombGroups.mount([...groupRoot.children], "salut-groups-4");
+  HubButtonText.observe(document);
+  $("collapse").onclick = () => $("menu").classList.toggle("open");
+  root.querySelector(".romb-draft-reload").onclick = () => location.reload();
+  R("settings-reset").onclick = () => {
+    Object.assign(state, defaults);
+    pinned = null;
+    fit();
+    save();
+    try {
+      localStorage.removeItem("salut-groups-4");
+    } catch {}
+    location.reload();
+  };
 
-// Store one row per column. A zero keeps the position from the row below.
-// In duet mode sample every other column. Centre odd-width rows on that
-// parity so that the apex and the odd-width rows cannot fall between lanes.
-function buildFrames(paired){
-  const frames=[];
-  for(let row=N-1;row>=0;row--){
-    const positions=row===N-1?new Uint8Array(N):frames[row+1].positions.slice();
-    let offset=Math.floor((N-1-row)/2);
-    if(paired && row%2===0 && offset%2===1)offset++;
-    let ones=0;
-    for(let k=0;k<=row;k++){
-      const c=k+offset;
-      if(triangle[row][k]===1 && (!paired || c%2===0)){
-        positions[c]=row;
-        ones++;
+  function render(at, sub, strobe, moved) {
+    const f = SalutField.frame(at, state),
+      old = pinned || SalutField.frame(Math.max(0, at - 1), state);
+    const levels = state.levels ? SalutField.levels(at, state) : null;
+    raw = SalutView.project(f, old, state, levels, strobe);
+    const view = SalutView.layout(raw, state, sub);
+    phaseCount = view.phases || 1;
+    image = SalutView.rotate(view, state.turn);
+    if (state.flash && at) {
+      const prior = SalutField.frame(at - 1, state);
+      const projected = SalutView.project(prior, prior, state, null, strobe);
+      previousBits = SalutView.rotate(SalutView.layout(projected, state, sub), state.turn).bits;
+    }
+    const { W, H, words } = image;
+    if (buffer.width !== W || buffer.height !== H) {
+      buffer.width = W;
+      buffer.height = H;
+    }
+    pixels = new ImageData(new Uint8ClampedArray(words.buffer), W, H);
+    pen.putImageData(pixels, 0, 0);
+    press($("origin"), at === 0);
+    const direction = at <= 64 ? "↑" : "↓";
+    const stages = at
+      ? direction +
+        " " +
+        (f.rows[0] + 1) +
+        (state.duet ? "  ·  " + (at <= 64 ? "↓ " : "↑ ") + (f.rows[1] + 1) : "")
+      : "Треугольник";
+    $("position").textContent =
+      "Салют  ·  " + f.W + " × " + f.H + "  ·  " + stages + "  ·  " + at + " / " + SalutField.period;
+    R("phase-order").textContent = "Фаза " + ((sub % phaseCount) + 1) + " / " + phaseCount;
+    if (R("statistics").open) statistics(f);
+    canvas.setAttribute("aria-label", $("position").textContent);
+    draw();
+    if (moved && audioOn) chime(f);
+  }
+  function statistics(f) {
+    const count = [0, 0, 0];
+    for (const b of f.val) count[b + 1]++;
+    $("numbers").textContent = [
+      "Кадр       " + f.at + " / 126",
+      "Поле       " + f.W + " × " + f.H,
+      "Единицы    " + count[2],
+      "Нули       " + count[1],
+      "Пустоты    " + count[0],
+      "Всего      " + f.val.length,
+    ].join("\n");
+  }
+  function draw() {
+    if (!image) return;
+    const { W, H, bits, words } = image;
+    const w = canvas.width,
+      h = canvas.height;
+    cell = zoom ?? Math.max(1, Math.floor(Math.min(w / W, h / H)));
+    panX = Math.max((-W * cell) / 2, Math.min((W * cell) / 2, panX));
+    panY = Math.max((-H * cell) / 2, Math.min((H * cell) / 2, panY));
+    left = Math.round((w - W * cell) / 2 + panX);
+    top = Math.round((h - H * cell) / 2 + panY);
+    ctx.clearRect(0, 0, w, h);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(buffer, left, top, W * cell, H * cell);
+    const at = transport.frame;
+    actions.querySelector('[data-romb-field-action="back"]').disabled = at === 0;
+    press(fieldPlay, transport.playing);
+    const f = SalutField.frame(at, state);
+    if (
+      bits &&
+      ((cell >= 8 && (state.digits || state.centers)) || (cell >= 16 && state.grid) || state.flash)
+    ) {
+      ctx.font = "bold " + Math.floor(cell * 0.84) + "px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let y = Math.max(0, Math.floor(-top / cell)); y < Math.min(H, (h - top) / cell); y++) {
+        for (let x = Math.max(0, Math.floor(-left / cell)); x < Math.min(W, (w - left) / cell); x++) {
+          const i = y * W + x,
+            b = bits[i],
+            v = words[i];
+          if (b < 0 || !v) continue;
+          const px = left + x * cell,
+            py = top + y * cell;
+          const color =
+            (v & 255) * 0.299 + ((v >>> 8) & 255) * 0.587 + ((v >>> 16) & 255) * 0.114 > 135
+              ? "#09101a"
+              : "#e8f8ff";
+          ctx.fillStyle = ctx.strokeStyle = color;
+          if (state.digits && cell >= 8) ctx.fillText(String(b), px + cell / 2, py + cell * 0.54);
+          if (state.centers && cell >= 8) {
+            const a = cell / 4;
+            if (b) ctx.fillRect(px + 1, py + 1, a, a);
+            else ctx.strokeRect(px + 1.5, py + 1.5, a, a);
+          }
+          if (state.grid && cell >= 16) {
+            ctx.globalAlpha = 0.35;
+            for (let j = 0; j < 4; j++) {
+              ctx.fillRect(px + (cell * j) / 4, py, 1, cell);
+              ctx.fillRect(px, py + (cell * j) / 4, cell, 1);
+            }
+            ctx.globalAlpha = 1;
+          }
+          if (state.flash && b === 1 && at && previousBits[i] !== 1) {
+            ctx.strokeStyle = "#ff5fb6";
+            ctx.lineWidth = Math.max(1, cell / 6);
+            ctx.strokeRect(px + 1, py + 1, cell - 2, cell - 2);
+            ctx.lineWidth = 1;
+          }
+        }
       }
     }
-    frames[row]={positions,ones};
+    if (state.axis) {
+      ctx.fillStyle = "#ff7171";
+      if (state.turn % 2) ctx.fillRect(left, top + (H * cell) / 2, W * cell, 1);
+      else ctx.fillRect(left + (W * cell) / 2, top, 1, H * cell);
+    }
+    if (at && (state.outline || state.meeting)) {
+      const meet = state.meeting && state.duet && Math.abs(f.rows[0] - f.rows[1]) <= 1;
+      if (state.outline || meet)
+        f.rows.forEach((r, k) => {
+          const t = state.turn >= 2 ? 63 - r : r;
+          ctx.strokeStyle = meet ? "#ff4040" : k ? state.other : "#6cdffd";
+          ctx.setLineDash(meet ? [] : [4, 3]);
+          if (state.turn % 2) ctx.strokeRect(left + (W - 1 - t) * cell + 0.5, top + 0.5, cell, H * cell);
+          else ctx.strokeRect(left + 0.5, top + t * cell + 0.5, W * cell, cell);
+          ctx.setLineDash([]);
+        });
+    }
+    if (state.overview) {
+      const d = Math.min(1.5, (stage.clientWidth * 0.25) / W, (stage.clientHeight * 0.25) / H);
+      map.width = Math.ceil(W * d);
+      map.height = Math.ceil(H * d);
+      mini.imageSmoothingEnabled = false;
+      mini.drawImage(buffer, 0, 0, map.width, map.height);
+      mini.strokeStyle = "#ffdf63";
+      mini.strokeRect(
+        Math.max(0.5, (-left * d) / cell),
+        Math.max(0.5, (-top * d) / cell),
+        Math.min(map.width - 1, (w * d) / cell),
+        Math.min(map.height - 1, (h * d) / cell),
+      );
+    }
+    R("zoom-readout").textContent =
+      state.layout === "sample" ? "÷" + state.stride : cell >= 1 ? cell + "/1" : "1/" + Math.round(1 / cell);
+    R("zoom-readout").dataset.reduced = String(cell < 1);
+    press(R("exact"), cell === 1);
+    press(R("plain-zoom"), cell < 1);
+    press(R("fixed-exact-zoom"), state.fixed);
+    R("zoom-in").disabled = state.fixed || cell >= 128;
+    R("zoom-out").disabled = state.fixed || cell <= 1;
+    R("plain-zoom").disabled = state.fixed || cell <= 0.125;
+    loupe?.refresh();
   }
-  return frames;
-}
-const single=buildFrames(false),paired=buildFrames(true);
-// The full triangle precedes the repeating 126-step motion.
-let phase=-1,playing=!matchMedia("(prefers-reduced-motion: reduce)").matches;
-let opening=playing;
-const currentRow=()=>Math.abs(N-1-phase);
-const prefs="zerk.salut.2";
-let power=0,duet=false,blend=false,zeroColor=$("zeroColor").value;
-try{
-  const saved=Number(localStorage.getItem(prefs));
-  if(Number.isInteger(saved))power=clamp(saved,-3,2);
-  const options=JSON.parse(localStorage.getItem("zerk.salut.display"))||{};
-  duet=options.duet===true;
-  blend=options.blend===true;
-  if(/^#[0-9a-f]{6}$/i.test(options.zeroColor))zeroColor=options.zeroColor;
-}catch{}
-function save(){
-  try{
-    localStorage.setItem(prefs,String(power));
-    localStorage.setItem("zerk.salut.display",JSON.stringify({duet,blend,zeroColor}));
-  }catch{}
-}
-let frameId=0,last=null,elapsed=0,hideTimer,drag,quiet=false;
-let width,height,scale,left,top,dx,dy,unit;
-let zeros,seedZeros,seedOnes;
-const zeroLayer=document.createElement("canvas");
-function paintZeros(){
-  zeroLayer.width=light.width;
-  zeroLayer.height=light.height;
-  const pen=zeroLayer.getContext("2d");
-  pen.setTransform(scale,0,0,scale,0,0);
-  pen.fillStyle=zeroColor;
-  pen.fill(zeros,"evenodd");
-}
-function glyph(path,c,r,bit){
-  const x=left+(c+.5)*dx,y=top+(r+.5)*dy;
-  const stroke=Math.max(.85/scale,unit*.14),w=Math.min(dx*.72,unit*.56),h=unit*.8;
-  if(bit){
-    path.rect(x-stroke/2,y-h/2,stroke,h);
-    path.rect(x-w*.42,y-h*.32,w*.42,stroke);
-    path.rect(x-w/2,y+h/2-stroke,w,stroke);
-  }else{
-    const rim=Math.min(stroke,w*.27,h*.25);
-    path.rect(x-w/2,y-h/2,w,h);
-    path.rect(x-w/2+rim,y-h/2+rim,w-2*rim,h-2*rim);
+  function resize() {
+    ratio = devicePixelRatio || 1;
+    canvas.width = Math.max(1, Math.round(stage.clientWidth * ratio));
+    canvas.height = Math.max(1, Math.round(stage.clientHeight * ratio));
+    draw();
   }
-}
-function prepareDigits(){
-  zeros=new Path2D();
-  seedZeros=new Path2D();
-  seedOnes=new Path2D();
-  for(let r=0;r<N;r++){
-    for(let c=0;c<N;c++)glyph(zeros,c,r,0);
-    const offset=Math.floor((N-1-r)/2);
-    triangle[r].forEach((bit,k)=>glyph(bit?seedOnes:seedZeros,offset+k,r,bit));
+  function magnify(factor, min = 1, x = 0, y = 0) {
+    if (state.fixed) return;
+    zoom = Math.max(min, Math.min(128, cell * factor));
+    panX = x + ((panX - x) * zoom) / cell;
+    panY = y + ((panY - y) * zoom) / cell;
+    draw();
   }
-}
-function resize(){
-  width=scene.clientWidth;height=scene.clientHeight;
-  scale=Math.min(devicePixelRatio||1,2,Math.sqrt(3800000/(width*height)));
-  light.width=Math.ceil(width*scale);light.height=Math.ceil(height*scale);
-  ctx.setTransform(scale,0,0,scale,0,0);
-  top=scene.querySelector("header").getBoundingClientRect().bottom+10;
-  const bottom=scene.querySelector("footer").getBoundingClientRect().top-10;
-  dy=Math.max(1,(bottom-top)/N);
-  dx=Math.min(dy*1.8,(width-24)/N);
-  left=(width-N*dx)/2;
-  unit=Math.min(dx*1.35,dy);
-  prepareDigits();paintZeros();syncSpeed();draw();
-}
-function draw(){
-  const origin=phase===-1;
-  ctx.clearRect(0,0,width,height);
-  ctx.shadowBlur=0;
-  if(!blend){
-    ctx.fillStyle=zeroColor;
-    if(origin)ctx.fill(seedZeros,"evenodd");
-    else ctx.drawImage(zeroLayer,0,0,light.width/scale,light.height/scale);
-  }
-  $("origin").setAttribute("aria-pressed",String(origin));
-  scene.classList.toggle("duet",duet&&!origin);
-  if(origin){
-    ctx.fillStyle="#94eeff";
-    ctx.fill(seedOnes);
-    $("firstLabel").textContent="Серпинский";
-    $("secondLabel").textContent="Треугольник";
-    $("waveName").textContent="Шаг 0";
-    $("counts").textContent="64 строки";
-    light.setAttribute("aria-label","Шаг 0. Полный треугольник Серпинского.");
-    return;
-  }
-  const row=currentRow(),other=N-1-row,up=phase<N-1;
-  const first=(duet?paired:single)[row];
-  const second=paired[other];
-  ctx.shadowBlur=unit*scale*.5;
-  for(let c=0;c<N;c++){
-    // Odd indices use the reflected track, half a period later.
-    const orange=duet && c%2===1;
-    const r=orange?second.positions[N-1-c]:first.positions[c];
-    const level=1-r/(N-1);
-    if(!blend)ctx.clearRect(left+c*dx,top+r*dy,dx,dy);
-    ctx.shadowColor=orange?"#ff843d":"#398fff";
-    ctx.fillStyle=orange?"hsl(28 100% "+(65+level*14)+"%)":
-      "hsl("+(207-level*44)+" 100% "+(70+level*22)+"%)";
-    ctx.beginPath();
-    glyph(ctx,c,r,1);
-    ctx.fill();
-  }
-  $("firstLabel").textContent=duet?"Первая волна":"Серпинский";
-  $("secondLabel").textContent=duet?"Вторая волна":"64 столбца";
-  $("waveName").textContent=(up?"↑ ":"↓ ")+"Строка "+(row+1);
-  $("counts").textContent=duet?(up?"↓ ":"↑ ")+"Строка "+(other+1):"В строке "+first.ones+" из "+N;
-  light.setAttribute("aria-label",duet?"Две встречные волны, по одной единице в каждом столбце.":"Волна Серпинского, по одной единице в каждом столбце.");
-}
-function syncDisplay(){
-  $("duet").setAttribute("aria-pressed",String(duet));
-  $("blend").setAttribute("aria-pressed",String(blend));
-  $("zeroColor").value=zeroColor;
-  $("swatch").style.backgroundColor=zeroColor;
-}
-function updateDisplay(){
-  syncDisplay();save();draw();reveal();
-}
-$("duet").onclick=()=>{duet=!duet;updateDisplay()};
-$("blend").onclick=()=>{blend=!blend;updateDisplay()};
-$("zeroColor").oninput=e=>{zeroColor=e.target.value;blend=false;updateDisplay()};
-$("origin").onclick=()=>stopAt(-1);
-let audio,master,enabled=false;
-function silence(){
-  if(!master)return;
-  master.gain.cancelScheduledValues(audio.currentTime);
-  master.gain.setTargetAtTime(0,audio.currentTime,.025);
-}
-function chime(){
-  if(!enabled||!audio||!master||document.hidden||phase===-1)return;
-  master.gain.setTargetAtTime(.22,audio.currentTime,.008);
-  const row=currentRow();
-  if(duet){
-    tone(row,paired[row].ones/(N/2),.5);
-    tone(N-1-row,paired[N-1-row].ones/(N/2),.5);
-  }else tone(row,single[row].ones/N,1);
-}
-function tone(row,density,volume){
-  const now=audio.currentTime;
-  const pitch=110*2**(2*(N-1-row)/(N-1));
-  const decay=Math.min(.36,1.6/(stepsPerSecond*2**power));
-  for(const [ratio,gain] of [[1,.16],[2,.08*density],[3,.035]]){
-    const osc=audio.createOscillator(),amp=audio.createGain();
-    osc.frequency.value=pitch*ratio;
-    amp.gain.setValueAtTime(0,now);
-    amp.gain.linearRampToValueAtTime(gain*volume,now+.006);
-    amp.gain.exponentialRampToValueAtTime(.0001,now+decay);
-    osc.connect(amp).connect(master);
-    osc.start(now);osc.stop(now+decay);
-    osc.onended=()=>{osc.disconnect();amp.disconnect()};
-  }
-}
-$("sound").onclick=async()=>{
-  if(enabled){enabled=false;silence()}
-  else{
-    try{
-      if(!audio){
-        audio=new AudioContext();
-        master=audio.createGain();master.gain.value=0;master.connect(audio.destination);
-      }
-      await audio.resume();
-      enabled=true;chime();
-    }catch{note("Звук недоступен в этом браузере")}
-  }
-  $("sound").setAttribute("aria-pressed",String(enabled));
-};
-function showPhase(value){
-  opening=false;
-  phase=value===-1?-1:(value+period)%period;
-  draw();chime();
-}
-function loop(now){
-  frameId=0;
-  if(!playing||document.hidden)return;
-  // No skipped rows, including after a slow frame.
-  const interval=opening?2400:1000/(stepsPerSecond*2**power);
-  if(last!==null)elapsed+=now-last;
-  last=now;
-  if(elapsed>=interval){
-    elapsed=opening?0:elapsed%interval;
-    showPhase(phase+1);
-  }
-  frameId=requestAnimationFrame(loop);
-}
-function syncPlay(){
-  $("play").textContent=playing?"Ⅱ":"▶";
-  $("play").setAttribute("aria-pressed",String(playing));
-  $("play").setAttribute("aria-label",playing?"Пауза":"Пуск");
-  $("play").title=(playing?"Пауза":"Пуск")+" · Пробел";
-  if(frameId)cancelAnimationFrame(frameId);
-  last=null;elapsed=frameId=0;
-  if(playing&&!document.hidden)frameId=requestAnimationFrame(loop);
-  else silence();
-}
-function stopAt(value){
-  playing=false;syncPlay();reveal();showPhase(value);
-}
-function step(delta){
-  const value=phase+delta;
-  stopAt(value<-1?period-1:value===period?-1:value);
-}
-$("prev").onclick=()=>step(-1);
-$("next").onclick=()=>step(1);
-$("play").onclick=()=>{opening=false;playing=!playing;syncPlay();reveal()};
-function syncSpeed(){
-  $("rate").value=power;
-  $("speed").textContent=ZerkPult.label(2**power);
-  $("rate").setAttribute("aria-valuetext",$("speed").textContent);
-  $("speed").title=(stepsPerSecond*2**power)+" шаг/с";
-  ZerkPult.sync($("tempo"),(power+3)/5);
-}
-$("rate").oninput=()=>{power=+$("rate").value;syncSpeed();save()};
-$("play").onpointerdown=e=>{
-  if(e.button!==0)return;
-  drag={id:e.pointerId,x:e.clientX,start:power,moved:false};
-  $("play").setPointerCapture(e.pointerId);
-};
-$("play").onpointermove=e=>{
-  if(!drag||drag.id!==e.pointerId)return;
-  const shift=e.clientX-drag.x;
-  if(Math.abs(shift)<5&&!drag.moved)return;
-  drag.moved=true;
-  power=clamp(drag.start+Math.round(5*shift/ZerkPult.trackWidth($("tempo"))),-3,2);
-  syncSpeed();
-};
-$("play").onpointerup=$("play").onpointercancel=e=>{
-  if(!drag||e.pointerId!==drag.id)return;
-  if(drag.moved){
+  R("zoom-in").onclick = () => magnify(2);
+  R("zoom-out").onclick = () => magnify(0.5);
+  R("plain-zoom").onclick = () => magnify(0.5, 0.125);
+  R("exact").onclick = () => {
+    panX = panY = 0;
+    zoom = 1;
+    draw();
+  };
+  R("fixed-exact-zoom").onclick = () => {
+    state.fixed = !state.fixed;
+    if (state.fixed) zoom = 1;
     save();
-    const suppress=click=>{click.stopImmediatePropagation();click.preventDefault()};
-    $("play").addEventListener("click",suppress,{once:true,capture:true});
-    setTimeout(()=>$("play").removeEventListener("click",suppress,true),0);
+    draw();
+  };
+  $("fit").onclick = () => {
+    fit();
+    draw();
+    save();
+  };
+  canvas.onwheel = (e) => {
+    e.preventDefault();
+    if (e.ctrlKey && state.layout === "sample") {
+      state.stride = Math.max(2, Math.min(16, state.stride * (e.deltaY < 0 ? 0.5 : 2)));
+      update();
+      return;
+    }
+    magnify(
+      e.deltaY < 0 ? 2 : 0.5,
+      0.125,
+      (e.offsetX - stage.clientWidth / 2) * ratio,
+      (e.offsetY - stage.clientHeight / 2) * ratio,
+    );
+  };
+  canvas.onpointerdown = (e) => {
+    if (e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, px: panX, py: panY };
+  };
+  canvas.onpointermove = (e) => {
+    if (drag?.id !== e.pointerId) return;
+    panX = drag.px + (e.clientX - drag.x) * ratio;
+    panY = drag.py + (e.clientY - drag.y) * ratio;
+    draw();
+  };
+  canvas.onlostpointercapture = () => {
+    drag = null;
+  };
+  canvas.ondblclick = () => transport.toggle();
+  canvas.onclick = () => {
+    if (quiet) showUI(false, false);
+    $("menu").classList.remove("open");
+  };
+  map.onclick = (e) => {
+    panX = (0.5 - e.offsetX / map.clientWidth) * image.W * cell;
+    panY = (0.5 - e.offsetY / map.clientHeight) * image.H * cell;
+    draw();
+  };
+  loupe = MayatnikRhombLoupe.mount({
+    stage,
+    fieldCanvas: canvas,
+    button: R("loupe"),
+    sample({ clientX, clientY, columns, rows }) {
+      const rect = canvas.getBoundingClientRect();
+      const x = Math.floor(((clientX - rect.x) * ratio - left) / cell),
+        y = Math.floor(((clientY - rect.y) * ratio - top) / cell);
+      return pen.getImageData(x - (columns >> 1), y - (rows >> 1), columns, rows);
+    },
+  });
+  function showUI(full, hide) {
+    zen = full;
+    quiet = hide;
+    root.classList.toggle("zen", zen);
+    root.classList.toggle("quiet", quiet);
+    press(R("zen"), zen);
+    resize();
   }
-  drag=null;
-};
-let noteId=0;
-function note(text){
-  $("annotation").textContent=text;$("annotation").hidden=false;
-  clearTimeout(noteId);noteId=setTimeout(()=>$("annotation").hidden=true,1650);
-}
-light.onclick=()=>quiet?reveal():hide();
-function hide(){
-  clearTimeout(hideTimer);
-  if(help.open)return;
-  quiet=true;scene.classList.add("quiet");
-}
-function reveal(){
-  quiet=false;scene.classList.remove("quiet");
-  clearTimeout(hideTimer);
-  if(document.fullscreenElement&&playing&&!help.open)hideTimer=setTimeout(hide,3400);
-}
-function full(){
-  if(document.fullscreenElement)document.exitFullscreen();
-  else if(scene.requestFullscreen)scene.requestFullscreen().catch(()=>note("Полный экран недоступен"));
-  else hide();
-}
-$("expand").onclick=full;
-document.addEventListener("fullscreenchange",()=>{reveal();resize()});
-scene.addEventListener("pointermove",e=>{if(document.fullscreenElement&&e.pointerType==="mouse")reveal()});
-let resume=false;
-$("about").onclick=()=>{resume=playing;playing=false;syncPlay();help.showModal()};
-help.onclose=()=>{playing=resume;syncPlay();reveal()};
-document.addEventListener("keydown",e=>{
-  if(help.open||e.altKey||e.ctrlKey||e.metaKey)return;
-  if(e.target===$("zeroColor"))return;
-  if(e.code==="KeyH"){quiet?reveal():hide();return}
-  if(e.code==="KeyF"){full();return}
-  if(e.key==="Escape")reveal();
-  if(e.code==="Space"&&!e.target.closest("header button,a")){
-    e.preventDefault();if(!e.repeat)$("play").click();
+  R("zen").onclick = () => showUI(!zen, false);
+  async function fullscreen() {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else
+      try {
+        await document.documentElement.requestFullscreen();
+      } catch {
+        showUI(true, true);
+      }
   }
-  if(e.target===$("rate"))return;
-  if(e.key==="Home"||e.key==="End"){
-    e.preventDefault();stopAt(e.key==="Home"?-1:N-1);return;
+  $("expand").onclick = fullscreen;
+  document.onfullscreenchange = () => {
+    press($("expand"), document.fullscreenElement);
+    resize();
+  };
+  function modal(dialog) {
+    const running = transport.playing;
+    transport.pause();
+    dialog.showModal();
+    dialog.onclose = () => {
+      if (running) transport.run();
+    };
   }
-  if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
-    e.preventDefault();step(e.key==="ArrowLeft"?-1:1);
+  R("statistics-toggle").onclick = () => {
+    statistics(SalutField.frame(transport.frame, state));
+    modal(R("statistics"));
+  };
+  $("about").onclick = () => modal($("help"));
+
+  let audio,
+    audioOn = false;
+  function chime(f) {
+    if (!audioOn || !f.at || document.hidden) return;
+    const now = audio.currentTime;
+    const decay = Math.max(0.04, Math.min(0.36, RhombTransport.delayAt(state.speed) * 0.0016));
+    f.rows.forEach((row, k) => {
+      const pitch = 110 * 2 ** ((2 * (63 - row)) / 63);
+      const density = f.hits[k] / Math.ceil(f.W / f.rows.length);
+      for (const [multiple, volume] of [
+        [1, 0.035],
+        [2, 0.018 * density],
+        [3, 0.008],
+      ]) {
+        if (!volume) continue;
+        const osc = audio.createOscillator(),
+          gain = audio.createGain();
+        osc.frequency.value = pitch * multiple;
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(volume / f.rows.length, now + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.00001, now + decay);
+        osc.connect(gain).connect(audio.destination);
+        osc.start(now);
+        osc.stop(now + decay);
+        osc.onended = () => {
+          osc.disconnect();
+          gain.disconnect();
+        };
+      }
+    });
   }
-});
-document.addEventListener("visibilitychange",syncPlay);
-window.addEventListener("resize",resize);
-syncDisplay();resize();syncPlay();
+  $("sound").onclick = async () => {
+    try {
+      audio ??= new AudioContext();
+      await audio.resume();
+      audioOn = !audioOn;
+      press($("sound"), audioOn);
+      chime(SalutField.frame(transport.frame, state));
+    } catch {
+      $("sound").title = "Звук недоступен в этом браузере";
+    }
+  };
+  transport = mountSalutTransport({
+    root,
+    state,
+    save,
+    render,
+    subframes: () => (state.layout === "cycle" ? phaseCount : 1),
+  });
+  $("origin").onclick = () => transport.seek(0);
+  document.addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || document.querySelector("dialog[open]"))
+      return;
+    if (e.key === "Escape") {
+      for (const el of groupRoot.querySelectorAll("details[open]")) el.open = false;
+      showUI(false, false);
+      return;
+    }
+    if (e.target.matches("input:not([type=range]),select,textarea")) return;
+    if (
+      e.code === "Space" &&
+      !e.target.closest("button:not([data-romb-field-action]),a,summary,[role=button]")
+    ) {
+      e.preventDefault();
+      if (!e.repeat) transport.toggle();
+    }
+    if (e.code === "KeyH") showUI(!quiet, !quiet);
+    if (e.code === "KeyF") fullscreen();
+    if (e.target.matches("input[type=range]") && !["Home", "End"].includes(e.key)) return;
+    if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      transport.seek(e.key === "Home" ? 0 : 64);
+    }
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      transport.step(e.key === "ArrowLeft" ? -1 : 1);
+    }
+  });
+  new ResizeObserver(resize).observe(stage);
+  window.addEventListener("resize", resize);
+  resize();
+  update();
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) transport.run(2400);
 })();

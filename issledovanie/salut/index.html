@@ -1,70 +1,75 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" class="romb-draft-two">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#050914">
-<title>Салют · Зеркалиус</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1119">
+<title>Салют · Зеркалиус v0.004</title>
 <link rel="icon" href="preview.svg?v=3" type="image/svg+xml">
 <link rel="stylesheet" href="../../_js/grozd.css">
-<link rel="stylesheet" href="../../_js/zz-pult.css">
-<link rel="stylesheet" href="salut.css?v=3">
-<script defer src="../../mayatnik/mayatnik-core.js?v=6d8df693"></script>
-<script defer src="../../_js/zz-pult.js"></script>
-<script defer src="salut.js?v=3"></script>
+<link rel="stylesheet" href="../../_js/hub-rhomb-ui.css?v=002">
+<link rel="stylesheet" href="../../wolfram/style.css?v=001">
+<link rel="stylesheet" href="../../_js/group-header.css?v=2">
+<link rel="stylesheet" href="../../_js/zerkalius-watermark.css?v=010">
+<link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1">
+<script defer src="../../_js/zerkalius-watermark.js?v=013"></script>
+<script defer src="../../_js/group-header.js?v=2"></script>
+<script defer src="../../_js/hub-button-text.js?v=504"></script>
+<script defer src="../../mayatnik/mayatnik-core.js?v=1109"></script>
+<script defer src="../../mayatnik/mayatnik-rhomb-groups.js?v=103"></script>
+<script defer src="../../mayatnik/mayatnik-rhomb-area-fill.js?v=020"></script>
+<script defer src="../../mayatnik/mayatnik-rhomb-corner-phases.js?v=014"></script>
+<script defer src="../../mayatnik/mayatnik-rhomb-loupe.js?v=003"></script>
+<script defer src="../../mayatnik/rhomb-transport.js?v=1"></script>
+<script defer src="rhomb-ui.js?v=4"></script>
+<script defer src="field.js?v=4"></script>
+<script defer src="transport.js?v=4"></script>
+<script defer src="view.js?v=4"></script>
+<script defer src="salut.js?v=4"></script>
+<link id="sceneStyles" rel="stylesheet" href="salut.css?v=4">
 </head>
-<body>
-<main id="scene">
-<canvas id="light" aria-label="Шаг 0. Полный треугольник Серпинского из единиц и нулей."></canvas>
-<header>
-  <a href="../../player.html" title="Вернуться к плееру">‹<span> Зеркалиус</span></a>
-  <h1>Салют</h1>
-  <div class="tools">
-    <button class="gz-hx" id="origin" aria-label="Шаг 0" title="Шаг 0 · весь треугольник · Home" aria-pressed="true">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l8 15H4z"/></svg><span>0</span>
-    </button>
-    <button class="gz-hx" id="duet" aria-label="Две волны" title="Две волны · встречное движение" aria-pressed="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10q4-4 8 0t8 0M4 16q4-4 8 0t8 0"/></svg><span>2</span>
-    </button>
-    <label class="gz-hx" id="paint" title="Цвет нулей">
-      <span>0</span><span id="swatch"></span>
-      <input id="zeroColor" type="color" value="#405979" aria-label="Цвет нулей">
-    </label>
-    <button class="gz-hx" id="blend" aria-label="Нули в цвет фона" title="Нули в цвет фона · повторно — вернуть цвет" aria-pressed="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="6" ry="9"/><path d="M3 21 21 3"/></svg>
-    </button>
-    <button class="gz-hx" id="about" aria-label="Как устроен салют" title="Как устроен салют"><span>?</span></button>
-    <button class="gz-hx" id="sound" aria-label="Звук из битов" title="Звук из битов" aria-pressed="false">
-      <svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path class="off" d="m16 9 6 6m-6 0 6-6"/><path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
-    </button>
-    <button class="gz-hx" id="expand" aria-label="Полный экран" title="Полный экран · F"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
+<body data-mi-scope="mayatnik">
+<div id="playerRhomb">
+<main id="rhomb-pendulum">
+<div id="romb-board">
+  <div id="romb-field-stage"><canvas id="romb-field" aria-label="Салют Серпинского"></canvas></div>
+  <canvas id="romb-overview" hidden aria-label="Миникарта"></canvas>
+  <output id="position" aria-live="off"></output>
+</div>
+<div id="menu">
+  <h1 class="romb-draft-name">
+    <a class="romb-draft-hub" href="../../index.html" title="Открыть Хаб" aria-label="Хаб"><span>⌂</span></a>
+    <button class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Салют <small>0.004</small></span></button>
+  </h1>
+  <button id="collapse" class="gz-hx" aria-label="Группы" title="Показать или скрыть группы"><span>☰</span></button>
+  <div id="romb-controls" class="romb-controls">
+    <div class="romb-control-group" data-romb-group="salut" aria-label="Салют">
+      <div class="romb-group-title" data-icon="△">Салют</div>
+      <button class="gz-hx" id="origin" title="Шаг 0 · весь треугольник · Home"><span class="gz-ic">△</span><span class="gz-nm">Шаг 0</span></button>
+      <button class="gz-hx" id="duet" title="Две волны · встречное движение" aria-label="Две волны"><span class="gz-ic">≈</span><span class="gz-nm">2 волны</span></button>
+      <button class="gz-hx" id="lattice" title="Решётка Ромба-2 с пустотами между битами. Выключите для плотных строк"><span class="gz-ic">◇</span><span class="gz-nm">Пустоты</span></button>
+      <button class="gz-hx" id="blend" title="Нули в цвет фона · повторно вернуть выбранный цвет"><span class="gz-ic">∅</span><span class="gz-nm">0 в фон</span></button>
+      <label class="gz-hx" title="Цвет встречной волны"><span class="gz-ic">≈</span><span class="gz-nm">Цвет 2</span><input type="color" id="other" aria-label="Цвет второй волны"></label>
+      <button class="gz-hx" id="fit" title="Вписать всё поле в окно"><span class="gz-ic">⛶</span><span class="gz-nm">Вписать</span></button>
+      <button class="gz-hx" id="sound" title="Звук из битов"><span class="gz-ic">♫</span><span class="gz-nm">Звук</span></button>
+      <button class="gz-hx" id="expand" title="Полный экран · F"><span class="gz-ic">⛶</span><span class="gz-nm">Экран</span></button>
+      <button class="gz-hx" id="about" title="Как устроен Салют"><span class="gz-ic">?</span><span class="gz-nm">Справка</span></button>
+      <a class="gz-hx" href="../../player.html" title="Обратно в плеер"><span class="gz-ic">‹</span><span class="gz-nm">Плеер</span></a>
+    </div>
   </div>
-</header>
-<div id="annotation" hidden></div>
-<footer>
-  <div id="waves"><span id="firstLabel">Серпинский</span><output id="waveName" aria-live="off"></output></div>
-  <div id="tempo" class="zz-pult">
-    <button id="prev" class="zz-pult-back" aria-label="На один шаг назад" title="Шаг назад · ←"></button>
-    <input id="rate" type="range" class="zz-pult-range" min="-3" max="2" value="0" step="1" aria-label="Скорость">
-    <button class="zz-pult-play" id="play" aria-label="Пауза">Ⅱ</button>
-    <output class="zz-pult-value" id="speed" for="rate"></output>
-    <button id="next" class="zz-pult-fwd" aria-label="На один шаг вперёд" title="Шаг вперёд · →"></button>
-  </div>
-  <div id="bits"><span id="secondLabel">64 столбца</span><output id="counts" aria-live="off"></output></div>
-</footer>
+</div>
 <dialog id="help" aria-labelledby="title">
-<form method="dialog"><button class="gz-hx" aria-label="Закрыть"><span>×</span></button></form>
-<h2 id="title">Волна Серпинского</h2>
-<p><b>Шаг 0.</b> Кнопка с треугольником и цифрой 0 показывает исходные 64 строки целиком. Нажмите ▶ или →, чтобы перейти к движению.</p>
-<p><b>Цвет нулей.</b> Нажмите на цветной квадрат рядом с нулём. Кнопка с перечёркнутым нулём сливает нули с фоном. Повторное нажатие возвращает выбранный цвет.</p>
-<p><b>Одна волна.</b> В начале все 64 единицы стоят внизу. За один шаг читаем одну строку треугольника, от 64-й к первой. В каждом столбце всегда видна ровно одна единица.</p>
-<p><b>0</b> оставляет единицу на месте. <b>1</b> переносит её в текущую строку того же столбца. Например, на 63-й строке поднимаются 32 единицы, остальные 32 остаются внизу. Во время движения остальные клетки поля показывают 0.</p>
-<p>У вершины волна разворачивается. Все положения повторяются в обратном порядке до нижней строки. Затем начинается новый подъём.</p>
-<p><b>Две волны.</b> Нажмите кнопку с двумя волнами и цифрой 2. Голубая волна занимает нечётные столбцы, оранжевая — чётные. Пока одна спускается, вторая поднимается. У каждой по 32 единицы. Слева и справа от пульта показаны направления и номера строк.</p>
-<p>Повторное нажатие вернёт одну волну на том же шаге. Выбор сохраняется.</p>
-<p>Стрелки ← и → листают по одной строке. Ромб или пробел ставит волну на паузу и продолжает движение. Перетащите ромб, чтобы изменить скорость. Home показывает шаг 0, End — вершину первой волны.</p>
-<p>F включает полный экран, H скрывает и возвращает пульт. Если включить звук, браузер на каждом шаге создаёт для каждой волны тон по высоте строки и числу единиц в ней.</p>
-<a href="../Zerkalius-issledovanie.html">Исследования Зеркалиуса →</a>
+  <form method="dialog"><button class="gz-hx" aria-label="Закрыть">×</button></form>
+  <h2 id="title">Салют Серпинского</h2>
+  <p>На шаге 0 видны все 64 строки. После пуска каждая новая строка с единицей переносит огонёк в её клетку. На нуле он ждёт. При спуске кадры идут обратно.</p>
+  <p>«Пустоты» строят исходную решётку Ромба-2 шириной 127 клеток. В ней столбец загорается при первой встреченной единице. Промежутки остаются пустыми, цвет нулей на них не влияет. Выключите «Пустоты» для плотных 64 столбцов. Две волны делят столбцы через один.</p>
+  <p>Пуск и пауза — центральный ромб или пробел. Стрелки листают на заданный шаг. Потяните номер кадра над надписью для перемотки. Жёлтый ромб меняет размер шага, ползунок рядом — скорость. Два соседних кадра можно чередовать вручную или автоматически. Сброс возвращает шаг 0. В конце шкалы скорости сначала включается ход в темпе экрана. Ещё одна протяжка вправо включает четыре шага за кадр экрана.</p>
+  <p>Молния меняет фазу стробоскопа и открывает выбор каналов. ЧБ меняет базовые цвета, Цвет инвертирует раскраску. Авто переключает их с заданной частотой по кадрам. По умолчанию стробоскоп выключен.</p>
+  <p>Колесо меняет масштаб. Перетаскивание двигает поле. Двойной щелчок запускает или останавливает движение. L — лупа, F — полный экран, H — спрятать панели, Esc — выйти. Нажатие на чистое поле возвращает кнопки.</p>
+  <a href="../../mayatnik/romb-2.html">Ромб-2</a> · <a href="../Zerkalius-issledovanie.html">Исследования</a>
 </dialog>
+<dialog id="romb-statistics"><form method="dialog"><button class="gz-hx" aria-label="Закрыть">×</button></form><h2>Поле Салюта</h2><pre id="numbers"></pre></dialog>
 </main>
-</body></html>
+</div>
+</body>
+</html>
