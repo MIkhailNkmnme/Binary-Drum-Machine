@@ -7,7 +7,7 @@
 <meta name="description" content="Полный цикл ручного хода вниз при N = 512. Видео в две высоты, 256 снимков ромбов, покадровая GIF и сравнение всех клеток.">
 <link rel="canonical" href="https://1001100.online/issledovanie/romb-down-256/n512/">
 <link rel="stylesheet" href="../study.css?v=3">
-<link rel="stylesheet" href="../assembly.css?v=4">
+<link rel="stylesheet" href="../assembly.css?v=5">
 </head>
 <body class="color" data-first-frame="767" data-height="511" data-shots="256" data-deltas='{"768":430,"769":2820,"66301":101250,"131835":0}'>
 <main>
@@ -81,8 +81,19 @@
  <div><b id="where" aria-live="polite">Снимок 1 · кадр 1&#8239;278</b><input id="photoIndex" type="range" min="1" max="256" value="1" aria-label="Номер снимка"><a id="save" download href="shots/romb-00001-f1278.png">Скачать этот PNG ↓</a></div></div>
  <div id="assembly">
   <h3>Сборка фаз</h3>
-  <div class="choices"><button id="openSquare" disabled>Автоквадрат</button><button id="openFree" disabled>Вручную</button><button id="openTriangles" disabled>32 треуг.</button></div>
-  <p class="muted">Выберите 4 или 16 фаз выше. «Автоквадрат» подбирает соседей по битам и цвету на стыках. «Вручную» позволяет двигать, поворачивать и отражать ромбы. «32 треуг.» делит каждую из 16 фаз по вертикали. Можно подобрать соседей для половинок и изменить средние столбцы.</p>
+  <div class="choices"><button id="openSquare" disabled>Автоквадрат</button><button id="openFree" disabled>Вручную</button><button id="openTriangles" disabled>32 треуг.</button><button id="open128" disabled>128 треуг.</button><button id="open168" disabled>168 треуг.</button></div>
+  <p class="muted">Выберите 4 или 16 фаз выше. «Автоквадрат» подбирает соседей по битам и цвету на стыках. «Вручную» позволяет двигать, поворачивать и отражать ромбы. Для 32 треугольников берём 16 фаз, для 128 — 64 мелкие фазы. В режиме 168 объединяем три уровня. В центре 4 крупные фазы, по краям 16 средних, по углам 64 мелкие.</p>
+  <div class="triangle-pair">
+   <figure>
+    <a href="?assembly=128&amp;shot=66"><img src="triangles-128.png" width="320" height="320" loading="lazy" alt="Открыть сборку из 128 треугольников, снимок № 66"></a>
+    <figcaption><b>128 △ · 64 малые фазы</b><a href="triangles-128.png" download>PNG ↓</a></figcaption>
+   </figure>
+   <figure>
+    <a href="?assembly=168&amp;shot=66"><img src="triangles-168.png" width="320" height="320" loading="lazy" alt="Открыть сборку из 168 треугольников, снимок № 66"></a>
+    <figcaption><b>168 △ · 4 + 16 + 64 фазы</b><a href="triangles-168.png" download>PNG ↓</a></figcaption>
+   </figure>
+  </div>
+  <p class="muted">Снимок № 66. Нажмите на квадрат, чтобы открыть сборку. Размещение деталей сохраняется отдельно для каждого режима.</p>
   <div class="assembly-samples">
    <a href="?assembly=square&amp;shot=66"><img src="square-66.png" alt="Квадрат из 16 фаз" loading="lazy">Снимок № 66 ↗</a>
    <a href="?assembly=square&amp;shot=144"><img src="square-144.png" alt="Квадрат из 16 фаз" loading="lazy">Снимок № 144 ↗</a>
@@ -121,6 +132,6 @@
 </main>
 <script src="layout.js"></script>
 <script src="../study.js?v=3"></script>
-<script src="../triangles.js?v=1"></script>
-<script src="../assembly.js?v=4"></script>
+<script src="../triangles.js?v=2"></script>
+<script src="../assembly.js?v=5"></script>
 </body></html>

@@ -52,17 +52,21 @@ body:has(#workbench[open]){overflow:hidden}
 #galleryMode:not([hidden]){display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--mint)}
 #galleryShots{accent-color:var(--mint);width:16px;height:16px}
 
-#workbench #triangleMode{font-size:12px}
-#workbench #triangleMode[aria-pressed=false]{grid-column:1/-1;width:100%}
+#workbench .triangle-sizes{display:flex;justify-content:center;gap:3px;grid-column:1/-1;width:100%}
+#workbench .triangle-sizes button{width:80px;font-size:13px}
+#workbench .triangle-sizes button[aria-pressed=true]{background:var(--mint);color:var(--bg)}
+#workbench #scaleNote{color:var(--gold);font:13px/1.4 monospace;margin:6px 0}
+#workbench #scaleNote:empty{display:none}
+#workbench .triangle-sizes button:focus-visible{outline:2px solid var(--gold)}
 #workbench #axisControls label{display:flex;justify-content:space-between;align-items:center;margin:5px 0;color:var(--mint);font-size:13px}
 #axisControls select{width:130px;background:#122433;color:var(--ink);border:1px solid var(--line);padding:4px;font:13px monospace}
 #workbench #axisControls:not([hidden])~#score{font-size:13px;margin:8px 0;line-height:1.45}
 #workbench #benchTitle{font-size:15px}
 @media(max-width:720px) and (orientation:portrait){
-  #workbench #triangleMode{flex-basis:120px}
+  #workbench .choices .triangle-sizes button{flex:1 1 80px;max-width:110px}
 }
 
-#workbench #axisTest{font-size:12px}
+#workbench #axisTest{font-size:12px;grid-column:1/-1;width:100%}
 #workbench .choices [hidden]{display:none}
 #axisTable table{width:100%;font-size:12px;margin:7px auto}
 #axisTable caption{color:var(--muted);line-height:1.4;text-align:left;padding:5px}
@@ -70,3 +74,15 @@ body:has(#workbench[open]){overflow:hidden}
 #axisTable button.lowest{color:var(--mint);font-weight:bold}
 #axisTable button[aria-pressed=true]{outline:1px solid var(--gold)}
 #axisTable button:hover,#axisTable button:focus-visible{background:#396692}
+
+.triangle-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:820px}
+.triangle-pair img{width:100%;height:auto;outline:1px solid var(--line)}
+.triangle-pair a:hover img,.triangle-pair a:focus-visible img{outline-color:var(--mint)}
+.triangle-pair figcaption{gap:4px}
+@media(max-width:650px){
+  #assembly .choices button:nth-child(n+3){width:calc((100% - 12px)/3);font-size:13px}
+}
+@media(max-width:500px){
+  .triangle-pair{gap:10px}
+  .triangle-pair figcaption{font-size:12px}
+}

@@ -141,19 +141,24 @@
         <button id="playShots">▶ Плей</button>
         <button id="shotRate" title="Сменить скорость показа">5 снимков/с</button>
         <button id="freeMode">Ромбы</button><button id="squareMode">Квадрат</button>
-        <button id="triangleMode" title="Разделить 16 фаз на левые и правые половины">32 треугольника</button>
+        <div class="triangle-sizes" role="group" aria-label="Число треугольников">
+          <button id="triangleMode" title="16 фаз второго уровня">32 △</button>
+          <button id="triangle128" title="64 фазы третьего уровня">128 △</button>
+          <button id="triangle168" title="4, 16 и 64 фазы вместе">168 △</button>
+        </div>
         <button id="solve">Подобрать</button><button id="marks">Стыки</button>
         <button id="axisTest" hidden title="Сравнить девять сочетаний средних столбцов в текущей раскладке">Сравнить оси</button>
       </div>
       <label id="galleryMode" hidden><input id="galleryShots" type="checkbox"> Сборки из галереи</label>
+      <p id="scaleNote" role="status"></p>
       <div id="axisControls" hidden>
         <label>Диагонали
           <select id="cuts"><option value="1">Чередовать</option><option value="2">Наоборот</option><option value="0">Параллельно</option><option value="3" disabled>Вручную</option></select>
         </label>
-        <label title="II·II, II·IV, IV·II и IV·IV">Столбец 0
+        <label title="Куда отдать средний столбец фазы нечётной ширины">Столбец 0
           <select id="singleAxis"><option value="left">Слева</option><option value="right">Справа</option><option value="omit">Убрать</option></select>
         </label>
-        <label title="II·I, II·III, IV·I и IV·III">Два равных
+        <label title="Как использовать два одинаковых столбца по сторонам от оси">Два равных
           <select id="doubleAxis"><option value="both">Оставить оба</option><option value="left">Только левый</option><option value="right">Только правый</option></select>
         </label>
       </div>
@@ -189,13 +194,12 @@
   let square, layout, sources, offset, side, length, pairs, edges, state, selected, drag;
   let history=[], marks=false, outline=false, showSelection=false;
   const defaultAxis=()=>({single:'left',double:'both'});
-  let triangles=false, puzzle, axis=defaultAxis(), restored=false;
-  const storageKey=()=>['romb-assembly',size,grid,triangles?'triangles':square?'square':'free'].join('-');
+  let triangles=false, pieceCount=32, puzzle, axis=defaultAxis(), restored=false;
+  const storageKey=()=>['romb-assembly',size,grid,triangles?'triangles'+(pieceCount===32?'':pieceCount):square?'square':'free'].join('-');
   function slope(slot,pattern) {
-    const cell=slot>>1;
-    return pattern===0?0:((cell+Math.floor(cell/4)+pattern-1)&1);
+    return pattern===0?0:((layout.tiles[slot>>1].parity+pattern-1)&1);
   }
-  const initial=()=>triangles?Array.from({length:32},(_,i)=>({pose:i*2,rot:slope(i,1)})):sources.map((c,i)=>{
+  const initial=()=>triangles?Array.from({length:pieceCount},(_,i)=>({pose:i*2,rot:slope(i,1)})):sources.map((c,i)=>{
     const t=layout.tiles[i+offset];
     return {pose:i*8,x:t.left+t.w/2,y:t.top+t.h/2};
   });
@@ -216,9 +220,9 @@
     try {
       const data=JSON.parse(localStorage.getItem(storageKey()));
       const saved=data?.state;
-      const count=triangles?32:sources.length, shift=triangles?1:3;
-      if(saved?.length===count && saved.every(p=>Number.isInteger(p.pose) &&
-        p.pose>=0 && p.pose<(count<<shift) && (triangles?[0,1,2,3].includes(p.rot):Number.isFinite(p.x) && Number.isFinite(p.y))) &&
+      const count=triangles?pieceCount:sources.length, shift=triangles?1:3;
+      if(saved?.length===count && saved.every((p,i)=>Number.isInteger(p.pose) &&
+        p.pose>=0 && p.pose<(count<<shift) && (triangles?[0,1,2,3].includes(p.rot) && layout.tiles[p.pose>>2].d===layout.tiles[i>>1].d:Number.isFinite(p.x) && Number.isFinite(p.y))) &&
         new Set(saved.map(p=>p.pose>>shift)).size===count) {
         if(triangles && ['left','right','omit'].includes(data.axis?.single) &&
             ['both','left','right'].includes(data.axis?.double)) axis=data.axis;
@@ -259,30 +263,45 @@
     if(history.length>100) history.shift();
   }
   function prepare() {
-    layout=window.diamondLayouts[grid];
-    offset=square?layout.tiles.length-grid*grid:0;
-    side=Math.ceil(size/grid)*(triangles?2:1);
-    length=square?side*grid:layout.side;
-    sources=Array.from(phases.children,b=>b.firstChild).slice(offset);
+    const all=Array.from(phases.children,b=>b.firstChild);
     if(triangles) {
-      puzzle??=TriangleAssembly.create(side,layout.tiles.slice(offset),pixels);
+      if(!puzzle) {
+        layout=TriangleAssembly.scene(size,pieceCount,window.diamondLayouts[4].tiles);
+        puzzle=TriangleAssembly.create(layout,pixels);
+      }
+      offset=0;
+      side=layout.tiles[0].d;
+      length=layout.side;
+      sources=TriangleAssembly.split(all,pieceCount,pixels);
       puzzle.load(sources,axis);
-    } else if(square) {
+    } else {
+      layout=window.diamondLayouts[grid];
+      offset=square?layout.tiles.length-grid*grid:0;
+      side=Math.ceil(size/grid);
+      length=square?side*grid:layout.side;
+      sources=all.slice(offset);
+    }
+    if(square && !triangles) {
       sources=sources.map(c=>unfold(c,side));
       edges=Array.from({length:sources.length*8},(_,i)=>borders(sources[i>>3],i));
       pairs=seams(grid);
     }
-    $('benchTitle').textContent=triangles?'32 треугольника':'Сборка · '+grid*grid+(grid===4?' фаз':' фазы');
+    $('benchTitle').textContent=triangles?pieceCount+(pieceCount===32?' треугольника':' треугольников'):'Сборка · '+grid*grid+(grid===4?' фаз':' фазы');
     $('benchShot').textContent=$('where').textContent;
     $('prevShot').disabled=Number(slider.value)===1;
     $('nextShot').disabled=Number(slider.value)===Number(shots);
     $('how').textContent=triangles?
-      'Л и П — исходные половины. Перетащите одну на другую для обмена. Зеркало разворачивает одну деталь, поворот — пару. «Столбец 0» задаёт сторону оси у четырёх фаз нечётной ширины. «Два равных» управляет одинаковыми столбцами ещё у четырёх фаз. После изменения нажмите «Подобрать». Красные стыки отмечают разные биты, жёлтые — только цвет.':
+      (pieceCount===168?'В центре 4, на сторонах 16, в углах 64 фазы. Размеры сторон 8, 4 и 1. Меняйте местами детали одного размера. ':pieceCount===128?'У каждой из 16 фаз ещё четыре дочерние. ':'')+
+      'Л и П — исходные половины. Перетащите одну на другую для обмена. Зеркало разворачивает одну деталь, поворот — пару. «Столбец 0» задаёт сторону оси у фаз нечётной ширины. «Два равных» управляет одинаковыми столбцами по сторонам оси. После изменения нажмите «Подобрать». Красные стыки отмечают разные биты, жёлтые — только цвет.':
       square?
       'Перетащите фазу на соседнюю для обмена. Ромбы развёрнуты на 45°. Промежутки сетки заполнены ближайшей клеткой. «Стыки» покажут разные биты красным и разный цвет при равных битах жёлтым.':
       'Перетащите любой ромб. Стрелки сдвигают его на клетку, с Shift — на десять. В списке можно выбрать и перекрытую деталь.';
   }
   function position(i) {
+    if(triangles) {
+      const {ox,oy,d}=layout.tiles[i>>1];
+      return {x:ox+d/2,y:oy+d/2};
+    }
     if(square) return {x:(i%grid+0.5)*side,y:(Math.floor(i/grid)+0.5)*side};
     return state[i];
   }
@@ -341,7 +360,7 @@
     });
     if(square && drag && drag.to>=0 && drag.to!==selected) {
       const {x,y}=position(drag.to);
-      ctx.strokeStyle='#83e3d9';ctx.lineWidth=2;
+      ctx.strokeStyle=triangles && layout.tiles[selected>>1].d!==layout.tiles[drag.to>>1].d?'#ff345d':'#83e3d9';ctx.lineWidth=2;
       if(triangles) return puzzle.trace(ctx,state,drag.to);
       ctx.strokeRect(x-side/2,y-side/2,side,side);
     }
@@ -358,7 +377,7 @@
     }
     $('undoPart').disabled=!history.length || gallery.checked;
     $('marks').disabled=!square;
-    for(const [id,on] of Object.entries({freeMode:!square,squareMode:square&&!triangles,triangleMode:triangles,marks:marks&&square,outline})) {
+    for(const [id,on] of Object.entries({freeMode:!square,squareMode:square&&!triangles,triangleMode:triangles&&pieceCount===32,triangle128:triangles&&pieceCount===128,triangle168:triangles&&pieceCount===168,marks:marks&&square,outline})) {
       $(id).setAttribute('aria-pressed',String(on));
     }
     paint();
@@ -374,11 +393,14 @@
     paint();
   }
   new ResizeObserver(resize).observe(board.parentElement);
-  function mode(isSquare,auto=false,halves=false) {
+  function mode(isSquare,auto=false,halves=0) {
     pause();
     gallery.checked=false;
     manual=null;
-    triangles=halves;
+    triangles=!!halves;
+    pieceCount=halves||32;
+    puzzle=null;
+    $('scaleNote').textContent='';
     if(triangles && grid!==4) document.querySelector('[data-grid="4"]').click();
     $('axisControls').hidden=$('axisTest').hidden=!triangles;
     $('galleryMode').hidden=!(isSquare && !triangles && grid===4 && $('allSquares'));
@@ -396,12 +418,9 @@
     showSelection=!square;
     if(triangles) axis=defaultAxis();
     prepare();
-    selected=Math.max(0,chosen-offset)*(triangles?2:1);
+    selected=triangles?0:Math.max(0,chosen-offset);
     state=restore();
-    if(triangles) {
-      selected=Math.min(selected,31);
-      puzzle.load(sources,axis);
-    }
+    if(triangles && restored) puzzle.load(sources,axis);
     history=[];
     if(!dialog.open) dialog.showModal();
     resize();
@@ -427,6 +446,7 @@
     refresh();
   }
   function focusPart(i) {
+    $('scaleNote').textContent='';
     showSelection=true;
     if(!square && i!==state.length-1) {
       snapshot();
@@ -456,6 +476,10 @@
   }
   function swap(i) {
     if(i===selected || i<0 || i>=state.length) return;
+    if(triangles && layout.tiles[selected>>1].d!==layout.tiles[i>>1].d) {
+      $('scaleNote').textContent='Для обмена выберите деталь того же размера.';
+      return;
+    }
     snapshot();
     if(triangles) [state[selected].pose,state[i].pose]=[state[i].pose,state[selected].pose];
     else [state[selected],state[i]]=[state[i],state[selected]];
@@ -497,9 +521,23 @@
     showSelection=true;
     const [dx,dy]=delta, n=e.shiftKey?10:1;
     if(square) {
-      const col=(triangles?selected>>1:selected)%grid;
+      if(triangles) {
+        const from=layout.tiles[selected>>1];
+        let next=-1,nearest=Infinity;
+        layout.tiles.forEach(({ox,oy,d},i)=>{
+          if(d!==from.d) return;
+          const x=ox-from.ox, y=oy-from.oy;
+          if(x*dx+y*dy<=0 || x*dy!==y*dx) return;
+          const dist=Math.abs(x)+Math.abs(y);
+          if(dist<nearest) {nearest=dist;next=i*2+(selected&1);}
+        });
+        swap(next);
+        refresh();
+        return;
+      }
+      const col=selected%grid;
       if(col+dx<0 || col+dx>=grid) return;
-      swap(selected+(dx+dy*grid)*(triangles?2:1));
+      swap(selected+dx+dy*grid);
     } else {
       snapshot();
       move(state[selected].x+dx*n,state[selected].y+dy*n);
@@ -597,13 +635,16 @@
   $('saveParts').onclick=()=>{
     const png=canvas(length), a=document.createElement('a');
     drawPieces(png.getContext('2d'));
-    a.download='romb-'+(start+size*Number(slider.value))+'-'+(triangles?'32-triangles':grid*grid+(square?'-square':'-free'))+'.png';
+    a.download='romb-'+(start+size*Number(slider.value))+'-'+(triangles?pieceCount+'-triangles':grid*grid+(square?'-square':'-free'))+'.png';
     a.href=png.toDataURL();
     a.click();
   };
   $('solve').onclick=solve;
-  $('triangleMode').onclick=()=>mode(true,false,true);
-  $('openTriangles').onclick=()=>mode(true,false,true);
+  $('triangleMode').onclick=()=>mode(true,false,32);
+  $('openTriangles').onclick=()=>mode(true,false,32);
+  for(const count of [128,168]) {
+    $('open'+count).onclick=$('triangle'+count).onclick=()=>mode(true,false,count);
+  }
   $('squareMode').onclick=()=>mode(true);
   $('freeMode').onclick=()=>mode(false);
   $('finish').onclick=()=>dialog.close();
@@ -660,7 +701,7 @@
   const shot=Number(params.get('shot'));
   if(Number.isInteger(shot) && shot>1 && shot<=Number(shots)) choose(shot,true);
   function loaded() {
-    $('openTriangles').disabled=$('openSquare').disabled=$('openFree').disabled=$('saveParts').disabled=false;
+    $('open128').disabled=$('open168').disabled=$('openTriangles').disabled=$('openSquare').disabled=$('openFree').disabled=$('saveParts').disabled=false;
     if(dialog.open) {
       $('axisTable').hidden=true;
       prepare();
@@ -668,7 +709,10 @@
       else paint();
       schedule();
     }
-    else if(direct==='triangles') {mode(true,false,true);direct=null;}
+    else if(['triangles','128','168'].includes(direct)) {
+      mode(true,false,direct==='triangles'?32:Number(direct));
+      direct=null;
+    }
     else if(direct==='square' || direct==='free') {launch(direct==='square');direct=null;}
   }
   original.addEventListener('load',loaded);
