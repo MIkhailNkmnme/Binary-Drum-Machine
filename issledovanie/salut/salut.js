@@ -85,6 +85,8 @@
   R("phase-grid").title = "Разложить четыре выборки поля в сетку 2 × 2";
   const defaults = {
     duet: false,
+    collision: "",
+    interval: 16,
     lattice: true,
     centered: false,
     previousLattice: false,
@@ -149,7 +151,7 @@
     image,
     previousBits,
     rowShifts,
-    seam,
+    seams = new Map(),
     raw,
     pixels,
     zoom = state.fixed ? 1 : null,
@@ -191,7 +193,42 @@
     zoom = null;
     state.fixed = false;
   }
-  for (const id of ["duet", "lattice", "blend"])
+  bind(
+    $("duet"),
+    () => {
+      state.duet = state.collision ? true : !state.duet;
+      state.collision = "";
+      pinned = null;
+    },
+    () => state.duet && !state.collision,
+  );
+  for (const mode of ["cancel", "split"]) {
+    bind(
+      $(mode + "-waves"),
+      () => {
+        state.collision = state.collision === mode ? "" : mode;
+        pinned = null;
+      },
+      () => state.collision === mode,
+    );
+  }
+  const interval = $("launch-interval");
+  interval.onchange = () => {
+    state.interval = Math.min(64, Math.max(1, Math.round(+interval.value) || 1));
+    pinned = null;
+    update();
+  };
+  interval.onkeydown = (e) => {
+    if (e.key === "Enter") interval.blur();
+  };
+  syncers.push(() => {
+    interval.value = state.interval;
+    $("launch-settings").hidden = !state.collision;
+    R("vertex-meeting").title = state.collision
+      ? "Отметить клетки столкновений"
+      : "Показать место встречи двух волн";
+  });
+  for (const id of ["lattice", "blend"])
     toggle($(id), id, () => {
       pinned = null;
       if (id === "lattice") {
@@ -228,7 +265,7 @@
           state.fixed = false;
         }
       }
-      if (k === "meeting" && state.meeting) state.duet = true;
+      if (k === "meeting" && state.meeting && !state.collision) state.duet = true;
     });
   bind(
     "turn-field",
@@ -441,15 +478,29 @@
     const view = SalutView.layout(raw, state, sub);
     phaseCount = view.phases || 1;
     image = SalutView.rotate(view, state.turn);
-    seam = null;
-    if (rowShifts && f.center?.seam && !state.unfold && !state.pack && !state.trim && state.columns === "all") {
-      const { x, row } = f.center;
-      const far = f.W - 1;
-      const point = (c) => [[c, row], [far - row, c], [far - c, far - row], [row, far - c]][state.turn];
-      const [cx, cy] = point(x), [nx, ny] = point(x + 1);
-      const i = cy * image.W + cx, j = ny * image.W + nx;
-      if (image.bits[i] === 1 && image.bits[j] >= 0)
-        seam = { cx, cy, nx, ny, i, j, x: (cx + nx) / 2, y: (cy + ny) / 2 };
+    seams.clear();
+    if (rowShifts && !state.unfold && !state.pack && !state.trim && state.columns === "all") {
+      for (const center of f.centers || [f.center]) {
+        if (!center?.seam) continue;
+        const { x, row } = center;
+        const far = f.W - 1;
+        const point = (c) =>
+          [
+            [c, row],
+            [far - row, c],
+            [far - c, far - row],
+            [row, far - c],
+          ][state.turn];
+        const [cx, cy] = point(x),
+          [nx, ny] = point(x + 1);
+        const i = cy * image.W + cx,
+          j = ny * image.W + nx;
+        if (image.bits[i] === 1 && image.bits[j] >= 0) {
+          const seam = { cx, cy, nx, ny, i, j, x: (cx + nx) / 2, y: (cy + ny) / 2 };
+          seams.set(i, seam);
+          seams.set(j, seam);
+        }
+      }
     }
     if (state.flash && at) {
       const prior = SalutField.frame(at - 1, state);
@@ -465,11 +516,22 @@
     pen.putImageData(pixels, 0, 0);
     press($("origin"), at === 0);
     const rising = at < SalutField.N || at >= SalutField.period + 1;
-    const stages = at
-      ? f.rows.map((row, wave) => ((wave ? !rising : rising) ? "↑ " : "↓ ") + (row + 1)).join("  ·  ")
-      : "Треугольник";
+    const stages =
+      f.stream && at
+        ? "Волн " + f.rows.length + "  ·  Встреч " + f.meetings.length
+        : at
+          ? f.rows.map((row, wave) => ((wave ? !rising : rising) ? "↑ " : "↓ ") + (row + 1)).join("  ·  ")
+          : "Треугольник";
     $("position").textContent =
-      "Салют  ·  " + f.W + " × " + f.H + "  ·  " + stages + "  ·  " + at + " / " + SalutField.lastFrame(state);
+      "Салют  ·  " +
+      f.W +
+      " × " +
+      f.H +
+      "  ·  " +
+      stages +
+      "  ·  " +
+      at +
+      (f.stream ? " / ∞" : " / " + SalutField.lastFrame(state));
     R("phase-order").textContent = "Фаза " + ((sub % phaseCount) + 1) + " / " + phaseCount;
     if (R("statistics").open) statistics(f);
     canvas.setAttribute("aria-label", $("position").textContent);
@@ -480,12 +542,20 @@
     const count = [0, 0, 0];
     for (const b of f.val) count[b + 1]++;
     $("numbers").textContent = [
-      "Кадр       " + f.at + " / " + SalutField.lastFrame(state),
+      "Кадр       " + f.at + (f.stream ? " / ∞" : " / " + SalutField.lastFrame(state)),
       "Поле       " + f.W + " × " + f.H,
       "Единицы    " + count[2],
       "Нули       " + count[1],
       "Пустоты    " + count[0],
       "Всего      " + f.val.length,
+      ...(f.stream
+        ? [
+            "Запусков   " + f.launches,
+            "Волн       " + f.rows.length,
+            "Встреч     " + f.meetings.length,
+            "Диагонали  " + f.rayCount,
+          ]
+        : []),
     ].join("\n");
   }
   // A row keeps the same coordinates as in frame zero, including when
@@ -504,7 +574,8 @@
       context.drawImage(buffer, x, y, width, height);
       return;
     }
-    const dx = width / W, dy = height / H;
+    const dx = width / W,
+      dy = height / H;
     if (state.turn % 2) {
       for (let i = 0; i < W; i++)
         context.drawImage(buffer, i, 0, 1, H, x + i * dx, y + rowOffset(i, dy), dx, height);
@@ -514,7 +585,8 @@
     }
     // In an even-length row the axis passes between the middle cells.
     // Keep the returning one on that axis instead of alternating left/right.
-    if (seam && image.bits[seam.j] === 0) {
+    for (const [index, seam] of seams) {
+      if (index !== seam.i || image.bits[seam.j] !== 0) continue;
       const { cx, cy, nx, ny } = seam;
       context.clearRect(x + cx * dx, y + cy * dy, dx, dy);
       context.drawImage(buffer, nx, ny, 1, 1, x + cx * dx, y + cy * dy, dx, dy);
@@ -550,6 +622,7 @@
           const i = y * W + x,
             b = bits[i],
             v = words[i];
+          const seam = seams.get(i);
           if (b < 0 || !v || i === seam?.j) continue;
           const px = left + (i === seam?.i ? seam.x : x) * cell + (state.turn % 2 ? 0 : rowOffset(y, cell)),
             py = top + (i === seam?.i ? seam.y : y) * cell + (state.turn % 2 ? rowOffset(x, cell) : 0);
@@ -592,7 +665,19 @@
       else ctx.fillRect(left + (W * cell) / 2, top, 1, H * cell);
     }
     if (at && (state.outline || state.meeting)) {
-      const meet = state.meeting && f.rows.length === 2 && Math.abs(f.rows[0] - f.rows[1]) <= 1;
+      if (state.meeting && f.stream && !state.layout && !state.unfold) {
+        ctx.strokeStyle = "#ff5475";
+        for (const i of f.meetings) {
+          const u = i % f.W,
+            v = Math.floor(i / f.W);
+          const x = [u, f.H - 1 - v, f.W - 1 - u, v][state.turn];
+          const y = [v, u, f.H - 1 - v, f.W - 1 - u][state.turn];
+          const px = left + x * cell + (state.turn % 2 ? 0 : rowOffset(y, cell));
+          const py = top + y * cell + (state.turn % 2 ? rowOffset(x, cell) : 0);
+          ctx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1);
+        }
+      }
+      const meet = state.meeting && !f.stream && f.rows.length === 2 && Math.abs(f.rows[0] - f.rows[1]) <= 1;
       if (state.outline || meet)
         f.rows.forEach((r, k) => {
           const t = state.turn >= 2 ? 63 - r : r;
@@ -704,7 +789,8 @@
     button: R("loupe"),
     sample({ clientX, clientY, columns, rows }) {
       const rect = canvas.getBoundingClientRect();
-      const px = (clientX - rect.x) * ratio - left, py = (clientY - rect.y) * ratio - top;
+      const px = (clientX - rect.x) * ratio - left,
+        py = (clientY - rect.y) * ratio - top;
       const x = Math.floor((px - (state.turn % 2 ? 0 : rowOffset(Math.floor(py / cell), cell))) / cell);
       const y = Math.floor((py - (state.turn % 2 ? rowOffset(Math.floor(px / cell), cell) : 0)) / cell);
       return pen.getImageData(x - (columns >> 1), y - (rows >> 1), columns, rows);
@@ -754,8 +840,9 @@
     const now = audio.currentTime;
     const decay = Math.max(0.04, Math.min(0.36, RhombTransport.delayAt(state.speed) * 0.0016));
     f.rows.forEach((row, k) => {
+      if (f.stream && !f.hits[k]) return;
       const pitch = 110 * 2 ** ((2 * (63 - row)) / 63);
-      const density = f.hits[k] / (state.centered ? f.W : Math.ceil(f.W / f.rows.length));
+      const density = f.hits[k] / (state.centered || f.stream ? f.W : Math.ceil(f.W / f.rows.length));
       for (const [multiple, volume] of [
         [1, 0.035],
         [2, 0.018 * density],

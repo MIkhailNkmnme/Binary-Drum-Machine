@@ -4,7 +4,7 @@ const assert = require("node:assert/strict"),
 (async () => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH });
   try {
-    for (const suite of ["transport", "view", "field"]) {
+    for (const suite of ["waves", "transport", "view", "field"]) {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
       let errors = [];
       page.on("pageerror", (e) => {
@@ -23,7 +23,60 @@ const assert = require("node:assert/strict"),
       const click = async (id) => page.locator(id).first().click();
       await page.goto(dest, { timeout: 30000 });
       await page.waitForTimeout(240);
-      if (suite === "transport") {
+      if (suite === "waves") {
+        const slider = page.locator("#romb-frame-slider");
+        const go = n => slider.evaluate((input, at) => {
+          input.value = at;
+          input.dispatchEvent(new Event("input"));
+        }, n);
+        const checkPosition = async pattern => assert.match(await page.locator("#position").textContent(), pattern);
+        const bits = () => page.locator("#romb-field").evaluate(canvas => canvas.toDataURL());
+        await click("#cancel-waves");
+        await go(65);
+        await checkPosition(/Волн 2.+Встреч 2.+65 \/ ∞/);
+        const cancelled = await bits();
+        await click("#split-waves");
+        assert.ok(cancelled !== await bits());
+        await go(125);
+        await checkPosition(/Волн 5/);
+        const first = await bits();
+        await screenshot("waves");
+        await go(256);
+        await page.keyboard.press("ArrowRight");
+        assert.equal(await slider.inputValue(), "257");
+        await go(510);
+        await go(125);
+        assert.ok(first === await bits(), "rewound frame");
+        await click("#romb-vertex-meeting");
+        await click("#romb-statistics-toggle");
+        assert.match(await page.locator("#numbers").textContent(), /Запусков\s+5/);
+        await click("#romb-statistics button");
+        const interval = page.locator("#launch-interval");
+        await interval.fill("8");
+        await interval.press("Enter");
+        await checkPosition(/Волн 9/);
+        await page.reload({timeout:30000});
+        assert.equal(await interval.inputValue(), "8");
+        assert.equal(await page.locator("#split-waves").getAttribute("aria-pressed"), "true");
+        await go(125);
+        await checkPosition(/Волн 9/);
+        await click("#romb-void-levels");
+        await click("#romb-void-levels");
+        await click("#centered");
+        await click("#blend");
+        await go(96);
+        await checkPosition(/Встреч [1-9]/);
+        await click("#romb-reset");
+        await page.setViewportSize({width:390,height:844});
+        await click("#collapse");
+        await click("#cancel-waves");
+        await click("#collapse");
+        await go(125);
+        await checkPosition(/Волн 9/);
+        await click("#collapse");
+        await click("#cancel-waves");
+        assert.equal(await slider.getAttribute("max"), "126");
+      } else if (suite === "transport") {
         const at = () => page.locator("#romb-frame-slider").evaluate((e) => +e.value);
         const frame = async (n) => {
           assert.equal(await at(), n);

@@ -169,3 +169,7 @@ body{overflow:hidden;--cyan:#65d8e1;--text:#e1f2ec;--line:#526370;--gz-bg:#101a2
 @media(pointer:coarse){
  #playerRhomb .romb-shared-transport #romb-adjacent-loop{visibility:visible;pointer-events:auto;bottom:54%;left:54%}
 }
+#romb-controls #launch-settings{gap:4px}
+#romb-controls #launch-settings .gz-nm{font-size:11px}
+#launch-interval{width:40px;font:12px Consolas,monospace;color:var(--text);background:#0b1824;border:1px solid #406078;text-align:center;padding:1px}
+@media(max-width:650px){#position{font-size:10px}}

@@ -1,0 +1,156 @@
+// A stream advances one cell at a time, even when the player skips frames.
+// Phase identities survive reflection, colour changes and diagonal travel.
+window.SalutWaves = (() => {
+  "use strict";
+  const HISTORY = 320;
+  let current;
+
+  function create(solo, interval, split, centered, levels) {
+    const { W, H } = solo[0];
+    const period = solo.length - 1;
+    const size = W * H;
+    // A written zero is occupied. Only a true gap may receive a lateral bit.
+    const masks = solo.slice(0, H + 1).map(({ val }) => val.map((b) => (b < 0 ? -1 : 0)));
+    const cells = solo.map(({ val }) => {
+      const one = [];
+      val.forEach((b, i) => {
+        if (b === 1) one.push(i);
+      });
+      return one;
+    });
+    const history = new Map();
+    let tick, launches, waves, rays, previous;
+    function reset() {
+      tick = launches = 0;
+      waves = [];
+      rays = [];
+      history.clear();
+      previous = levels ? MayatnikRhombAreaFill.voidLevels(solo[0]) : null;
+      history.set(0, { ...solo[0], levels: previous, stream: true, meetings: [], rayCount: 0, launches });
+    }
+    reset();
+
+    function advance() {
+      tick++;
+      waves = waves.filter((w) => tick - w.start < period);
+      if (tick === 1 || (tick > H && (tick - H - 1) % interval === 0)) {
+        waves.push({ id: launches++, start: tick, lost: new Uint8Array(W) });
+      }
+      const sources = waves.map((w) => solo[tick - w.start + 1]);
+      const rows = sources.map((f) => f.rows[0]);
+      const val = masks[H - Math.min(...rows)].slice();
+      const waveOf = new Uint8Array(size);
+      const meetings = [];
+      const slots = new Map();
+      const exits = [];
+      const hits = rows.map(() => 0);
+      function remove(bit) {
+        // In the compact centred construction the next row creates new
+        // bits. In the column construction the same bit moves or waits.
+        if (bit.owner && !centered) bit.owner.lost[bit.i % W] = 1;
+      }
+      function enter(bit) {
+        const { i } = bit;
+        val[i] = 0;
+        const other = slots.get(i);
+        if (!other) {
+          slots.set(i, bit);
+        } else if (other.id !== bit.id) {
+          slots.delete(i);
+          remove(other);
+          remove(bit);
+          meetings.push(i);
+          if (split) exits.push({ i, left: other.id, right: bit.id });
+        }
+      }
+
+      for (let k = 0; k < waves.length; k++) {
+        const owner = waves[k],
+          source = sources[k];
+        for (const i of cells[source.at]) {
+          if (owner.lost[i % W]) continue;
+          enter({ i, owner, id: owner.id, k });
+        }
+      }
+      for (const bit of rays) {
+        const x = bit.i % W,
+          y = Math.floor(bit.i / W);
+        if (x + bit.dx < 0 || x + bit.dx >= W) bit.dx *= -1;
+        if (y + bit.dy < 0 || y + bit.dy >= H) bit.dy *= -1;
+        bit.i += bit.dy * W + bit.dx;
+        enter(bit);
+      }
+      // Resolve a whole batch before checking the next one. Two newborn
+      // bits targeting the same hole meet on this step. Every new batch
+      // consumes previously empty cells, so a chain always terminates.
+      let begin = 0;
+      while (begin < exits.length) {
+        const newborn = [];
+        const end = exits.length;
+        while (begin < end) {
+          const { i, left, right } = exits[begin++];
+          const x = i % W;
+          if (x > 0 && val[i - 1] === -1) newborn.push({ i: i - 1, id: left, dx: -1, dy: -1 });
+          if (x + 1 < W && val[i + 1] === -1) newborn.push({ i: i + 1, id: right, dx: 1, dy: 1 });
+        }
+        for (const bit of newborn) enter(bit);
+      }
+      rays = [];
+      const centers = [];
+      for (const [i, bit] of slots) {
+        val[i] = 1;
+        waveOf[i] = bit.id % 2;
+        if (!bit.owner) {
+          rays.push(bit);
+          continue;
+        }
+        const source = sources[bit.k];
+        if (Math.floor(i / W) === rows[bit.k]) hits[bit.k]++;
+        if (source.center?.index === i) centers.push(source.center);
+      }
+      const f = {
+        W,
+        H,
+        at: tick,
+        val,
+        rows,
+        hits,
+        waveOf,
+        centers,
+        stream: true,
+        meetings,
+        launches,
+        rayCount: rays.length,
+      };
+      if (levels) f.levels = previous = MayatnikRhombAreaFill.voidLevels(f, previous);
+      history.set(tick, f);
+      history.delete(tick - HISTORY);
+    }
+    return {
+      solo,
+      interval,
+      split,
+      levels,
+      frame(n) {
+        if (n <= tick && !history.has(n)) reset();
+        while (tick < n) advance();
+        return history.get(n);
+      },
+    };
+  }
+
+  function frame(n, state, solo) {
+    const interval = Math.max(1, Math.min(64, Math.round(state.interval) || 16));
+    const split = state.collision === "split";
+    if (
+      current?.solo !== solo ||
+      current.interval !== interval ||
+      current.split !== split ||
+      current.levels !== state.levels
+    ) {
+      current = create(solo, interval, split, state.centered, state.levels);
+    }
+    return current.frame(n);
+  }
+  return { frame };
+})();
