@@ -197,7 +197,7 @@ window.RhombFieldStack=(()=>{
           follow();
         } catch(e) { failed(row,e); }
       };
-      pane.src="romb-2.html?player=stack&v=589";
+      pane.src="romb-2.html?player=stack&v=590";
       tile.append(pane,mark);
       row.remove=removeButton(tile,row);
       stack.append(tile);

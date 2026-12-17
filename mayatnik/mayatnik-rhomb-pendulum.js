@@ -4210,10 +4210,11 @@
     sequenceSearch?.replayErasure(field, frame);
     if (field !== previous) patternPainter = null;
     if (field !== previous || options.apexPaint) updateCheckpointBudget();
-    if (checkpointLimit && (adjacentLoop || frame % checkpointInterval === 0) && !checkpoints.has(frame)) {
-      if (checkpoints.size === checkpointLimit) checkpoints.delete(checkpoints.keys().next().value);
-      checkpoints.set(frame, {...captureMotionState(), apexWave, ink:field.ink?.slice(), inkInput:field.inkInput?.slice(), voidLevels:field.voidLevels, bits: field.val.slice(), width: field.W, height: field.H});
-    }
+    // Ближайшие шаги назад при тяжёлом пересчёте остаются в общем бюджете снимков.
+    const distance = seekTarget !== null ? seekTarget-frame : 0;
+    const nearTarget = draftTwo && mainTab && !privateRunDepth && distance>0 &&
+      distance<=Math.min(6,Math.floor(checkpointLimit/2))*stepCount() && distance%stepCount()===0;
+    if (adjacentLoop || frame % checkpointInterval === 0 || nearTarget) rememberAdjacentFrame();
     observeCycle();
     if (previousBits) {
       frameDifference = {field, at:frame, lap:cycle?.lap ?? 0, bits:previousBits, width:previous.W, height:previous.H, firstRow, endRow,
@@ -4739,9 +4740,29 @@
     return true;
   }
 
+  // При перемотке frame может быть промежуточным кадром пересчёта от снимка.
+  // Повторные нажатия и смена направления отсчитываются от последней цели.
+  function stepPosition() {
+    if (seekTarget !== null) return seekTarget;
+    if ((playing || finishStepBeforePainting) && !adjacentLoop && !handLoop) return clamp(frame+pending,0,maxFrame);
+    return frame;
+  }
+
+  function stepBy(direction) {
+    if (!pending && !playing && frame>0) rememberAdjacentFrame();
+    const period=cycle?.period || 0;
+    const position=stepPosition()+(period ? cycle.lap*period : 0);
+    const target=clamp(position+direction*stepCount(),0,maxFrame);
+    const lap=period ? Math.max(0,Math.floor((target-cycle.start)/period)) : 0;
+    seek(target-period*lap,lap);
+    finishStepBeforePainting = pending !== 0;
+    syncFrameSlider();
+  }
+
   function stepForward() {
     if (fieldWave?.values) return fieldWave.seek(Math.min(maxFrame, (fieldWave.target ?? fieldWave.transportFrame) + stepCount()));
     if (deferStepForSearch(stepForward)) return;
+    if (draftTwo && mainTab && !frameSequenceActive()) return stepBy(1);
     if (frameSequenceActive()) {
       if (pending) return;
       stop();
@@ -4767,6 +4788,7 @@
   function stepBack() {
     if (fieldWave?.values) return fieldWave.seek(Math.max(0, (fieldWave.target ?? fieldWave.transportFrame) - stepCount()));
     if (deferStepForSearch(stepBack)) return;
+    if (draftTwo && mainTab && !frameSequenceActive()) return stepBy(-1);
     const cycling = frameSequenceActive();
     if (cycling) {
       if (pending) return;
@@ -15359,7 +15381,8 @@
     if (scenePlayer) return;
     try {
       const scene = captureShareScene();
-      if (!scene.animatrix) scene.frame = seekTarget ?? scene.frame;
+      if (!scene.animatrix) scene.frame = draftTwo && mainTab && !frameSequenceActive()
+        ? stepPosition() : seekTarget ?? scene.frame;
       if (pendingSharedView) {
         scene.cameras = pendingSharedView.cameras;
         scene.scrollTop = pendingSharedView.scrollTop;
@@ -15922,6 +15945,7 @@
     syncMirrors();
     try {
       const scene = captureShareScene();
+      if (draftTwo && mainTab && !scene.animatrix && !frameSequenceActive()) scene.frame=stepPosition();
       const url = sceneUrl(scene);
       const copied = copyShareUrl(url);
       // Start the clipboard and TXT actions in the click event even if storage is unavailable.
@@ -16814,7 +16838,7 @@
     const manualButton = byId("romb-adjacent-manual");
     if (manualButton) manualButton.disabled = wave ? wave.busy : resizing || noMotion;
     const cycling = frameSequenceActive();
-    const lastStep = (hubFour ? seekTarget ?? frame : frame) === maxFrame && !(cycling && (subframe < lastSubframe() || noMotion));
+    const lastStep = (hubFour || (draftTwo && mainTab) ? seekTarget ?? frame : frame) === maxFrame && !(cycling && (subframe < lastSubframe() || noMotion));
     const firstStep = (seekTarget ?? frame) === 0 && !(cycling && (subframe > 0 || noMotion || cycle?.lap > 0));
     stepButton.disabled = wave ? wave.busy || (wave.target ?? wave.transportFrame) >= maxFrame : resizing || (noMotion && !cycling) || lastStep;
     backButton.disabled = wave ? wave.busy || (wave.target ?? wave.transportFrame) === 0 : resizing || firstStep;
@@ -18833,10 +18857,13 @@
   stepButton.addEventListener("click", () => stepForward());
   document.addEventListener("keydown", event => {
     const target = event.target;
+    const frameKey = target===frameSlider && (
+      (steering && canSteer() && event.key.startsWith("Arrow")) ||
+      (draftTwo && mainTab && (event.key==="ArrowLeft" || event.key==="ArrowRight"))
+    );
     if (assemblyFormat || variantDialog?.open || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
         event.shiftKey || target.isContentEditable ||
-        (target.closest?.("input, select, textarea, .romb-route-picker[open]") &&
-         !(steering && canSteer() && target.id==="romb-frame-slider" && event.key.startsWith("Arrow")))) return;
+        (!frameKey && target.closest?.("input, select, textarea, .romb-route-picker[open]"))) return;
     if (fieldWave?.values && event.key === "Escape") {
       event.preventDefault();
       fieldWave.close(true);
