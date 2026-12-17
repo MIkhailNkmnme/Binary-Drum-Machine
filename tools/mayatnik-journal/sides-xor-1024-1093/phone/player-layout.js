@@ -219,32 +219,39 @@ window.XorPlayerLayout=(()=>{
   }
 
   function mount({frame:readFrame,transport,freeze,onClose,onViewChange,assemblyParts,phaseGrid}){
-    let partsMode=false,phaseTiles,partTiles,partsKey,phaseKey,initialScale,sheets,cache,composite;
+    let partsMode=false,phaseTiles,partTiles,partsKey,phaseKey,initialScale,initialPhases;
+    let cache={},revision=0;
     const partsButton=$("layoutParts"),phasesButton=$("layoutPhases");
+    function bounds(list,f){
+      const boxes=list.map(t=>raster(t,f.raw.width));
+      const x=Math.min(...boxes.map(b=>b.x)),y=Math.min(...boxes.map(b=>b.y));
+      return {x,y,width:Math.max(...boxes.map(b=>b.x+b.width))-x,
+        height:Math.max(...boxes.map(b=>b.y+b.height))-y};
+    }
     function frame(){
       const f=readFrame();
-      if(cache!==f.raw){
-        sheets=null;composite=null;cache=f.raw;
-      }
-      if(partsMode)return {...f,sheets:sheets??=assemblyParts()};
+      if(cache.raw!==f.raw)cache={raw:f.raw};
+      return buildFrame(f,cache);
+    }
+    // Neighboring frames borrow the engine but never the displayed frame's buffers.
+    function buildFrame(f,buffers){
+      const pieces=()=>buffers.sheets??=assemblyParts(f.raw,f.current);
+      if(partsMode)return {...f,sheets:pieces()};
       if(!partTiles||!partTiles.some(t=>t.x!==t.startX||t.y!==t.startY||t.turn))return f;
-      if(!composite){
+      if(!buffers.composite){
         // Re-sample the edited assembly before extracting each phase. Keep
         // the source colours here. The chosen palette is applied at display.
-        const boxes=partTiles.map(t=>raster(t,f.raw.width));
-        const left=Math.min(...boxes.map(b=>b.x)),top=Math.min(...boxes.map(b=>b.y));
-        const width=Math.max(...boxes.map(b=>b.x+b.width))-left;
-        const height=Math.max(...boxes.map(b=>b.y+b.height))-top;
+        const {x:left,y:top,width,height}=bounds(partTiles,f);
         if(width*height>Math.max(16777216,f.raw.width*f.raw.height*1.5)){
           tip.textContent="Части слишком далеко друг от друга. Сблизьте их для пересчёта фаз.";
           tip.hidden=false;return f;
         }
         const bits=new Int8Array(width*height),pixels=new Uint32Array(width*height);
-        compose(partTiles,{...f,sheets:sheets??=assemblyParts(),palette:new Map(),inverted:false},left,top,width,height,bits,pixels);
-        composite={width,height,bits,pixels};
-        for(const t of phaseTiles)t.grid=phaseGrid(composite,t.pathSteps);
+        compose(partTiles,{...f,sheets:pieces(),palette:new Map(),inverted:false},left,top,width,height,bits,pixels);
+        buffers.composite={width,height,bits,pixels};
+        if(buffers===cache)for(const t of phaseTiles)t.grid=phaseGrid(buffers.composite,t.pathSteps);
       }
-      return {...f,raw:composite};
+      return {...f,raw:buffers.composite};
     }
     const dialog=$("layoutEditor"),canvas=$("layoutCanvas"),map=$("layoutMap");
     const phase=$("layoutPhase"),point=$("layoutPoint"),tip=$("layoutTip");
@@ -818,10 +825,10 @@ window.XorPlayerLayout=(()=>{
       savedHere.set(selectionKey,choice);
       try{localStorage.setItem(selectionKey,JSON.stringify(choice))}catch{}
     }
-    function readLayer(){
-      if(savedHere.has(selectionKey))return savedHere.get(selectionKey);
+    function readLayer(key){
+      if(savedHere.has(key))return savedHere.get(key);
       try{
-        const choice=JSON.parse(localStorage.getItem(selectionKey));
+        const choice=JSON.parse(localStorage.getItem(key));
         if(typeof choice?.parts==="boolean"&&typeof choice.enabled==="boolean")return choice;
       }catch{}
       return null;
@@ -833,15 +840,25 @@ window.XorPlayerLayout=(()=>{
       if(!applied||dialog.open||output.hidden||!tiles.length)return;
       const [w,h]=size(output);
       const f=frame();
-      const boxes=tiles.map(t=>raster(t,f.raw.width));
-      const x=Math.min(...boxes.map(b=>b.x)),y=Math.min(...boxes.map(b=>b.y));
-      const width=Math.max(...boxes.map(b=>b.x+b.width))-x;
-      const height=Math.max(...boxes.map(b=>b.y+b.height))-y;
+      const {x,y,width,height}=bounds(tiles,f);
       previewCenter??={x:x+Math.floor(width/2),y:y+Math.floor(height/2)};
       const fit=Math.min(w/Math.max(1,width),h/Math.max(1,height));
       previewZoom??=clamp(2**Math.floor(Math.log2(fit)),minZoom,8);
       paintTiles(output,output.getContext("2d"),previewCenter,previewZoom);
       return {zoom:previewZoom,height};
+    }
+    function drawThumbnail(canvas,raw,current){
+      const source=readFrame();
+      const f=raw===source.raw&&current===source.current?frame():buildFrame({...source,raw,current},{});
+      const {x,y,width,height}=bounds(tiles,f);
+      const sample=clamp(2**Math.ceil(Math.log2(Math.max(width,height)/192)),1,blockSide);
+      const w=canvas.width=clamp(Math.ceil(width/sample),1,1024);
+      const h=canvas.height=clamp(Math.ceil(height/sample),1,1024);
+      const ctx=canvas.getContext("2d"),image=ctx.createImageData(w,h);
+      const pixels=new Uint32Array(image.data.buffer);
+      if(sample===1)compose(tiles,f,x,y,w,h,new Int8Array(w*h),pixels);
+      else reduce(tiles,f,x,y,w,h,sample,pixels,scratch);
+      ctx.putImageData(image,0,0);
     }
     function changeOutputZoom(dir,e){
       const previous=previewZoom;
@@ -891,6 +908,7 @@ window.XorPlayerLayout=(()=>{
       cancelAnimationFrame(request);request=0;
       save();
       available=applied=true;
+      revision++;
       rememberLayer();
       resetView();
       view=overview=null;
@@ -910,7 +928,7 @@ window.XorPlayerLayout=(()=>{
       if(chooser.open)chooser.close();
       pauseRoutes();closeRoutes();endDrag(false);clearGuides();
       partsMode=parts;
-      composite=null;
+      cache.composite=null;
       if(parts&&!partTiles){
         const f=frame(),cx=Math.floor(f.raw.width/2),cy=Math.floor(f.raw.height/2);
         partTiles=initTiles(f.sheets.map(({name,width,height,left,top,triangle},part)=>({
@@ -918,9 +936,15 @@ window.XorPlayerLayout=(()=>{
           r:Math.max(width,height)/2,grid:{dx:0,dy:0,width,height,step:1}
         })));
       }
+      if(!parts){
+        // Parts may have moved since the dialog opened. Rebuild the defaults
+        // from their new extent before restoring any hand-placed phases.
+        const source=readFrame();
+        phaseTiles=initTiles(initialPhases(partTiles?bounds(partTiles,source):source.raw));
+        frame();
+      }
       key=parts?partsKey:phaseKey;
       tiles=parts?partTiles:phaseTiles;
-      if(!parts)for(const t of tiles)t.grid=phaseGrid(readFrame().raw,t.pathSteps);
       if(!tiles[0].loaded){
         try{restore(savedHere.get(key)??JSON.parse(localStorage.getItem(key)))}catch{}
         tiles[0].loaded=true;
@@ -949,19 +973,25 @@ window.XorPlayerLayout=(()=>{
       const context=base+"/"+id;
       if(contextKey!==context){
         contextKey=context;
-        selectionKey="xor.phone.applied.1:"+context;
+        // The choice follows the assembly across depths. Phase positions
+        // still belong to their own depth, since the number of tiles changes.
+        const path=context.slice(0,context.lastIndexOf(":"));
+        selectionKey="xor.phone.applied.2:"+path;
         phaseKey="xor.phone.layout.1:"+id;
         partsKey="xor.phone.parts.1:"+base;
-        phaseTiles=partTiles=sheets=cache=composite=null;
+        phaseTiles=partTiles=null;
+        cache={};
+        revision++;
         tiles=[];key=null;
         resetView();
-        const choice=readLayer();
+        const choice=readLayer(selectionKey)??readLayer("xor.phone.applied.1:"+context)??
+          [1,2,3].map(d=>readLayer("xor.phone.applied.1:"+path+":"+d)).find(c=>c?.enabled);
         available=!!choice;
         applied=!!choice?.enabled;
         partsMode=!!choice?.parts;
       }
-      if(!phaseTiles&&(opening||applied)){
-        phaseTiles=initTiles(initial());
+      if(!tiles.length&&(opening||applied)){
+        initialPhases=initial;
         const parts=partsMode;
         let saved=savedHere.has(partsKey);
         try{saved||=!!localStorage.getItem(partsKey)}catch{}
@@ -972,6 +1002,15 @@ window.XorPlayerLayout=(()=>{
     return {
       get active(){return dialog.open},
       get showing(){return applied&&!output.hidden},
+      get showingParts(){return this.showing&&partsMode},
+      get filmKey(){return this.showing?revision:""},
+      drawThumbnail,
+      selectDepth(depth){
+        if(!this.showing)return;
+        partsMode=depth===0;
+        rememberLayer();
+        contextKey=null;
+      },
       refresh:schedule,
       resetView,changeOutputZoom,drawOutput,
       show(id,base,initial,suspended){

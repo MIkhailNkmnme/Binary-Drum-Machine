@@ -2630,7 +2630,13 @@
         padding-top:calc(env(safe-area-inset-top,0px) + 56px);
       }
       .romb-hub-scene .romb-hub-groups { max-width:calc(100% - 52px); margin-right:52px; }
-      .romb-hub-scene #romb-view-group :is(#romb-zoom-readout,#romb-zoom-in,#romb-zoom-out,#romb-zen) { display:none; }
+    }
+    /* The host owns zoom and Zen for all layers, including on desktop. */
+    .romb-hub-scene #romb-view-group :is(#romb-zoom-readout,#romb-zoom-in,#romb-zoom-out,#romb-zen) { display:none; }
+    @media (max-height:500px) {
+      .romb-hub-scene #romb-view-group { right:calc(max(8px,env(safe-area-inset-right)) + 48px); }
+    }
+    @media (min-height:501px) {
       .romb-hub-scene #romb-view-group {
         top:auto!important; bottom:calc(50% + 100px); transform:none!important;
       }

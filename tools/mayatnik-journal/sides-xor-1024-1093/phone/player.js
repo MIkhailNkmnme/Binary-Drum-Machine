@@ -339,11 +339,15 @@ function choosePhaseDepth(depth){
     passWanted=false;
     if(depth===preferredDepth)paint();
   }
-  if(depth===preferredDepth)return;
+  if(depth===preferredDepth&&(!layoutEditor?.showing||layoutEditor.showingParts===(depth===0)))return;
+  layoutEditor?.selectDepth(depth);
   preferredDepth=depth;
   try{localStorage.setItem(depthKey,String(preferredDepth))}catch{}
   if(!preferredDepth){sideFocus=null;selectPic(0)}
-  paint();
+  if(layoutEditor?.showing&&engine.calculatedFrame!==current){
+    reel.job=null;
+    launch(current);
+  }else paint();
 }
 const controls=Array.from(document.querySelectorAll("fieldset"));
 const frame=$("frame"), from=$("from"), to=$("to"), preset=$("preset");
@@ -1857,10 +1861,10 @@ function deferLargeThumbnails(){
 function diamondRadius(longest,level,pad){
   return Math.ceil(longest/2**(level+1))+1+pad;
 }
-function diamondPositioner(w,h,depth,zoom,pad){
+function diamondPositioner(w,h,depth,zoom,pad,source=field){
   // Keep the same arrangement when zooming in on a panned phase.
   const radii=[],offsets=[];
-  const longest=diamondSpan(field.width,field.height);
+  const longest=diamondSpan(source.width,source.height);
   for(let i=0;i<=depth;i++){
     // Same bounds on frame zero, including its stroke and odd parity samples.
     radii.push(diamondRadius(longest,i,pad));
@@ -2719,14 +2723,15 @@ function stepFrame(direction){
   stop();
   launch(direction<0?Math.max(0,origin-step):following(origin),true);
 }
-function assemblyParts(){
-  const {width:w,height:h,bits}=rawField;
+function assemblyParts(raw,at){
+  const {width:w,height:h,bits}=raw;
   if(pairMode()||allSides())return engine.sidePieces();
   if(sidesMode()){
-    const {order,shift}=assembly.snapshot(),input=currentPlane();
+    const {order,shift}=assembly.snapshot();
+    const input=at===current?currentPlane():at?engine.captureState(at)?.bits:null;
     return order.map((part,i)=>{
       const layer=new Int8Array(w*w).fill(-1);
-      if(input)XorAssembly.compose(input,layer,w,triangleMotion(current,w+1),order,0,null,i);
+      if(input)XorAssembly.compose(input,layer,w,triangleMotion(at,w+1),order,0,null,i);
       const height=(w-1)/2+Number(part<=2),top=i%2?w-height:0;
       return {bits:layer.subarray(top*w,(top+height)*w),width:w,height,left:0,
         top:top+(i<2?0:shift),triangle:i%2?0:2,name:"Часть "+part};
@@ -2779,8 +2784,8 @@ function layoutContext(){
     }
   });
   const depth=Math.min(availableDepth(),Math.max(1,visibleDepth)),d=devicePixelRatio;
-  function initial(){
-    const position=diamondPositioner(Math.round(pictures.clientWidth*d),Math.round(pictures.clientHeight*d),depth,1,0);
+  function initial(source){
+    const position=diamondPositioner(Math.round(pictures.clientWidth*d),Math.round(pictures.clientHeight*d),depth,1,0,phaseGrid(source,chain));
     return [[],...[...sidePaths.values()].filter(path=>path.length<=depth)].map(path=>({
       ...position(path),pathSteps:[...chain,...path],grid:phaseGrid(rawField,[...chain,...path]),name:schemeLabel(path)
     }));
@@ -2793,6 +2798,9 @@ function showLayout(){
   const {initial,id,base}=layoutContext();
   const visible=layoutEditor.show(id,base,initial,!!film||editingAssembly);
   pictures.classList.toggle("customLayout",visible);
+  filmTrack.classList.toggle("customLayout",visible);
+  const shown=visible?(layoutEditor.showingParts?0:Math.min(availableDepth(),Math.max(1,visibleDepth))):visibleDepth;
+  for(const button of phaseDepthButtons)button.setAttribute("aria-pressed",String(+button.dataset.depth===shown));
   if(!visible)return false;
   board=null;
   pictures.classList.remove("board","cropped","averaged","passView");
@@ -3482,6 +3490,11 @@ function mountFilmCard(card,image,phases){
 function paintFilmTile(tile,raw,n){
   const {width:W,height:H}=raw;
   const thumb=tile.firstElementChild;
+  if(layoutEditor?.showing){
+    layoutEditor.drawThumbnail(thumb,raw,n);
+    tile.removeAttribute("aria-busy");
+    return;
+  }
   const w=thumb.width=128,h=thumb.height=Math.round(H*w/W);
   const ctx=thumb.getContext("2d"),image=ctx.createImageData(w,h);
   if(bitsOnly){
@@ -3561,7 +3574,7 @@ function showFilm(sample,zoom){
   const {width:w,height:h}=screen;
   // Only the large copies depend on the viewport. Moving the camera must
   // neither replace the contact strip nor cancel a pending thumbnail.
-  const colors=[model,rows.value,presetIndex,paintRevision,signPosition,settings.font,settings.color,settings.weight].join(":");
+  const colors=[model,rows.value,presetIndex,paintRevision,signPosition,settings.font,settings.color,settings.weight,layoutEditor?.filmKey].join(":");
   if(reel.colors!==colors){
     clearFilm();reel.colors=colors;
   }
@@ -3700,7 +3713,7 @@ function detachDisplayedFrame(){
 async function fillFilm(job,missing,sample,zoom){
   const active=()=>reel.job===job&&valid(job.id)&&!busy;
   if(!active())return;
-  const outlinesOnly=scheme&&sidesMode();
+  const outlinesOnly=scheme&&sidesMode()&&!layoutEditor?.showing;
   if(!outlinesOnly)detachDisplayedFrame();
   const canvas=reel.scratch,{width:w,height:h}=canvas;
   for(const item of missing){
