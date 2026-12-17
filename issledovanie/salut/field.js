@@ -4,6 +4,12 @@ window.SalutField = (() => {
   const N = 64,
     period = 2 * (N - 1),
     cache = new Map();
+  // Only an explicit return to frame zero replays the solo ascent.
+  const lastFrame = (state) => period + (state.duet ? N - 1 : 0);
+  function wrap(at, state) {
+    const start = state.duet ? N : 1;
+    return at > lastFrame(state) ? start + ((at - start) % period) : at;
+  }
   const firstCol = (r) => Math.floor((N - 1 - r) / 2);
 
   function centeredFrames(seed, duet) {
@@ -95,11 +101,46 @@ window.SalutField = (() => {
     }
     return result;
   }
-  function frame(at, state) {
+  // The apex belongs to the returning wave, even on a row whose middle
+  // would normally be a gap or zero. Do not move a second bit into its lane.
+  function descend(f, state) {
+    const wave = f.at > period ? 1 : 0;
+    const row = f.rows[wave];
+    const x = state.lattice ? N - 1 : N / 2 - 1 + Number(!state.centered && state.duet && !wave);
+    const index = row * f.W + x;
+    if (!state.centered) {
+      for (let i = x; i < f.val.length; i += f.W) {
+        if (i !== index && f.val[i] === 1) f.val[i] = 0;
+      }
+    }
+    const added = f.val[index] !== 1;
+    if (added) f.hits[wave]++;
+    f.val[index] = 1;
+    if (f.waveOf) f.waveOf[index] = wave;
+    f.center = { index, row, x, wave, seam: state.centered && row % 2 === 1 };
+  }
+  function sequence(state) {
     const centered = state.centered && !state.lattice;
     const key = (centered ? 4 : state.lattice ? 2 : 0) + Number(state.duet);
-    if (!cache.has(key)) cache.set(key, build(state.lattice, state.duet, centered));
-    return cache.get(key)[at];
+    if (!cache.has(key)) {
+      const frames = build(state.lattice, state.duet, centered);
+      if (state.duet) {
+        const solo = sequence({ ...state, duet: false });
+        for (let i = 1; i < N; i++) {
+          // Store the second half of the steady loop before replacing
+          // frames 1..63. Keep the history of void levels independent.
+          frames.push({ ...frames[i], at: period + i });
+          const { W, H, val, rows, hits } = solo[i];
+          frames[i] = { W, H, val, rows, hits, at: i };
+        }
+      }
+      for (let i = N; i < frames.length; i++) descend(frames[i], state);
+      cache.set(key, frames);
+    }
+    return cache.get(key);
+  }
+  function frame(at, state) {
+    return sequence(state)[at];
   }
   function levels(at, state) {
     for (let i = 0; i <= at; i++) {
@@ -108,5 +149,5 @@ window.SalutField = (() => {
     }
     return frame(at, state).levels;
   }
-  return { N, period, frame, levels };
+  return { N, period, lastFrame, wrap, frame, levels };
 })();

@@ -149,6 +149,7 @@
     image,
     previousBits,
     rowShifts,
+    seam,
     raw,
     pixels,
     zoom = state.fixed ? 1 : null,
@@ -440,6 +441,16 @@
     const view = SalutView.layout(raw, state, sub);
     phaseCount = view.phases || 1;
     image = SalutView.rotate(view, state.turn);
+    seam = null;
+    if (rowShifts && f.center?.seam && !state.unfold && !state.pack && !state.trim && state.columns === "all") {
+      const { x, row } = f.center;
+      const far = f.W - 1;
+      const point = (c) => [[c, row], [far - row, c], [far - c, far - row], [row, far - c]][state.turn];
+      const [cx, cy] = point(x), [nx, ny] = point(x + 1);
+      const i = cy * image.W + cx, j = ny * image.W + nx;
+      if (image.bits[i] === 1 && image.bits[j] >= 0)
+        seam = { cx, cy, nx, ny, i, j, x: (cx + nx) / 2, y: (cy + ny) / 2 };
+    }
     if (state.flash && at) {
       const prior = SalutField.frame(at - 1, state);
       const projected = SalutView.project(prior, prior, state, null, strobe);
@@ -453,15 +464,12 @@
     pixels = new ImageData(new Uint8ClampedArray(words.buffer), W, H);
     pen.putImageData(pixels, 0, 0);
     press($("origin"), at === 0);
-    const direction = at <= 64 ? "↑" : "↓";
+    const rising = at < SalutField.N || at >= SalutField.period + 1;
     const stages = at
-      ? direction +
-        " " +
-        (f.rows[0] + 1) +
-        (state.duet ? "  ·  " + (at <= 64 ? "↓ " : "↑ ") + (f.rows[1] + 1) : "")
+      ? f.rows.map((row, wave) => ((wave ? !rising : rising) ? "↑ " : "↓ ") + (row + 1)).join("  ·  ")
       : "Треугольник";
     $("position").textContent =
-      "Салют  ·  " + f.W + " × " + f.H + "  ·  " + stages + "  ·  " + at + " / " + SalutField.period;
+      "Салют  ·  " + f.W + " × " + f.H + "  ·  " + stages + "  ·  " + at + " / " + SalutField.lastFrame(state);
     R("phase-order").textContent = "Фаза " + ((sub % phaseCount) + 1) + " / " + phaseCount;
     if (R("statistics").open) statistics(f);
     canvas.setAttribute("aria-label", $("position").textContent);
@@ -472,7 +480,7 @@
     const count = [0, 0, 0];
     for (const b of f.val) count[b + 1]++;
     $("numbers").textContent = [
-      "Кадр       " + f.at + " / 126",
+      "Кадр       " + f.at + " / " + SalutField.lastFrame(state),
       "Поле       " + f.W + " × " + f.H,
       "Единицы    " + count[2],
       "Нули       " + count[1],
@@ -488,7 +496,7 @@
     const reversed = state.turn === 1 || state.turn === 2;
     const row = reversed ? rowShifts.length - 1 - line : line;
     const offset = (state.turn >= 2 ? -1 : 1) * rowShifts[row];
-    return Math.round(size * offset);
+    return size * offset;
   }
   function paintField(context, x, y, width, height) {
     const { W, H } = image;
@@ -503,6 +511,14 @@
     } else {
       for (let i = 0; i < H; i++)
         context.drawImage(buffer, 0, i, W, 1, x + rowOffset(i, dx), y + i * dy, width, dy);
+    }
+    // In an even-length row the axis passes between the middle cells.
+    // Keep the returning one on that axis instead of alternating left/right.
+    if (seam && image.bits[seam.j] === 0) {
+      const { cx, cy, nx, ny } = seam;
+      context.clearRect(x + cx * dx, y + cy * dy, dx, dy);
+      context.drawImage(buffer, nx, ny, 1, 1, x + cx * dx, y + cy * dy, dx, dy);
+      context.drawImage(buffer, cx, cy, 1, 1, x + seam.x * dx, y + seam.y * dy, dx, dy);
     }
   }
   function draw() {
@@ -534,14 +550,19 @@
           const i = y * W + x,
             b = bits[i],
             v = words[i];
-          if (b < 0 || !v) continue;
-          const px = left + x * cell + (state.turn % 2 ? 0 : rowOffset(y, cell)),
-            py = top + y * cell + (state.turn % 2 ? rowOffset(x, cell) : 0);
+          if (b < 0 || !v || i === seam?.j) continue;
+          const px = left + (i === seam?.i ? seam.x : x) * cell + (state.turn % 2 ? 0 : rowOffset(y, cell)),
+            py = top + (i === seam?.i ? seam.y : y) * cell + (state.turn % 2 ? rowOffset(x, cell) : 0);
           const color =
             (v & 255) * 0.299 + ((v >>> 8) & 255) * 0.587 + ((v >>> 16) & 255) * 0.114 > 135
               ? "#09101a"
               : "#e8f8ff";
           ctx.fillStyle = ctx.strokeStyle = color;
+          if (i === seam?.i && bits[seam.j] === 1 && cell >= 8) {
+            ctx.globalAlpha = 0.36;
+            ctx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1);
+            ctx.globalAlpha = 1;
+          }
           if (state.digits && cell >= 8) ctx.fillText(String(b), px + cell / 2, py + cell * 0.54);
           if (state.centers && cell >= 8) {
             const a = cell / 4;
@@ -571,7 +592,7 @@
       else ctx.fillRect(left + (W * cell) / 2, top, 1, H * cell);
     }
     if (at && (state.outline || state.meeting)) {
-      const meet = state.meeting && state.duet && Math.abs(f.rows[0] - f.rows[1]) <= 1;
+      const meet = state.meeting && f.rows.length === 2 && Math.abs(f.rows[0] - f.rows[1]) <= 1;
       if (state.outline || meet)
         f.rows.forEach((r, k) => {
           const t = state.turn >= 2 ? 63 - r : r;

@@ -5,7 +5,7 @@ window.mountSalutTransport = function ({ root, state, save, render, subframes })
   const ui = RhombTransport,
     $ = (id) => document.getElementById("romb-" + id);
   const byId = (id) => document.getElementById(id);
-  const last = SalutField.period;
+  let last = SalutField.lastFrame(state);
   root.insertAdjacentHTML("beforeend", SalutUI.transport);
   const play = $("play"),
     slider = $("frame-slider"),
@@ -175,6 +175,14 @@ window.mountSalutTransport = function ({ root, state, save, render, subframes })
   speed.value = state.speed;
   new ResizeObserver(syncSpeed).observe(speed);
   function sync() {
+    if (last !== SalutField.lastFrame(state)) {
+      last = SalutField.lastFrame(state);
+      slider.max = last;
+      at = SalutField.wrap(at, state);
+      state.step = clamp(state.step, last);
+      adjacent = manualPair = null;
+      save();
+    }
     slider.value = at;
     slider.setAttribute("aria-valuetext", "Кадр " + at + " из " + last);
     const x = track.offsetLeft + ui.sliderThumbX(slider.clientWidth, (100 * at) / last);
@@ -227,7 +235,7 @@ window.mountSalutTransport = function ({ root, state, save, render, subframes })
   }
   function step(dir) {
     const next = at + dir * state.step;
-    seek(next > last ? 1 + ((next - 1) % last) : next);
+    seek(SalutField.wrap(next, state));
   }
   function tick(now) {
     if (!playing || document.hidden) return;
@@ -236,7 +244,7 @@ window.mountSalutTransport = function ({ root, state, save, render, subframes })
       else if (++sub >= subframes()) {
         sub = 0;
         const passes = +speed.value === 117 ? 4 : 1;
-        at = 1 + ((at + state.step * passes - 1) % last);
+        at = SalutField.wrap(at + state.step * passes, state);
       }
       refresh(true);
       deadline = now + ui.delayAt(+speed.value);

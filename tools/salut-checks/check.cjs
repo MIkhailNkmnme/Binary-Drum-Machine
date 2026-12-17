@@ -188,82 +188,79 @@ const assert = require("node:assert/strict"),
           function check(value, label) {
             if (!value) throw Error(label);
           }
-          for (const lattice of [true, false])
-            for (const duet of [true, false]) {
-              const state = { lattice, duet };
+          let count = 0;
+          for (const mode of ["lattice", "dense", "centered"]) {
+            for (const duet of [false, true]) {
+              const lattice = mode === "lattice", centered = mode === "centered";
+              const state = { lattice, centered, duet };
               const full = SalutField.frame(0, state);
               const { W, H } = full;
+              const last = duet ? 189 : 126;
+              check(SalutField.lastFrame(state) === last, "duration");
+              check(SalutField.wrap(last + 1, state) === (duet ? 64 : 1), "repeat after intro");
               check(H === 64 && W === (lattice ? 127 : 64), "dimensions");
               check(full.val.filter((b) => b === 1).length === 729, "full ones");
               check(full.val.filter((b) => b === 0).length === 1351, "full zeros");
-              for (let n = 1; n <= 126; n++) {
+              for (let n = 0; n <= last; n++) {
+                count++;
                 const f = SalutField.frame(n, state);
-                const row = Math.abs(64 - n);
-                check(f.rows[0] === row && (!duet || f.rows[1] === 63 - row), "wave position");
+                if (!n) continue;
+                const paired = duet && n >= 64;
+                const first = n <= 64 ? 64 - n : n <= 127 ? n - 64 : 190 - n;
+                const rows = paired ? [first, 63 - first] : [first];
+                check(f.at === n && String(f.rows) === String(rows), "wrong launch or return " + n);
+                if (duet && !paired) {
+                  const solo = SalutField.frame(n, { ...state, duet: false });
+                  check(f.val.every((v, i) => v === solo.val[i]), "second wave launched early");
+                }
+                const wave = n >= 127 ? 1 : 0;
+                const cx = n < 64 ? -1 : lattice ? 63 : centered || !paired || wave ? 31 : 32;
+                if (n >= 64) {
+                  const cy = n < 127 ? n - 64 : n - 127;
+                  const i = cy * W + cx;
+                  check(f.val[i] === 1 && f.center.index === i && f.center.wave === wave, "apex lost " + mode + n);
+                }
+                const totals = rows.map(() => 0);
                 for (let x = 0; x < W; x++) {
-                  let count = 0,
-                    expected = -1;
-                  const start = f.rows[duet ? x % 2 : 0];
+                  let ones = 0, expected = -1;
+                  const start = rows[paired ? x % 2 : 0];
                   for (let y = 0; y < H; y++) {
-                    const i = y * W + x,
-                      b = f.val[i];
+                    const i = y * W + x, b = f.val[i];
                     check(b === -1 || b === 0 || b === 1, "invalid bit");
-                    if (y < start) check(b === -1, "ahead of wave");
-                    if (b === 1) count++;
-                    if (lattice || !duet) {
-                      if (y >= start && full.val[i] === 1 && expected < 0) expected = y;
-                      check((b === 1) === (y === expected), "waiting or transfer");
-                      if (y >= start) check(full.val[i] < 0 === b < 0, "gap");
+                    if (centered) {
+                      const k = x - ((63 - y) >> 1);
+                      const outside = k < 0 || k > y || y < Math.min(...rows);
+                      const active = rows.indexOf(y);
+                      const bit = outside ? -1 : Number(active >= 0 && ((k & y) === k || (x === cx && active === wave)));
+                      if (b !== bit) throw Error("centred frame " + n + " at " + x + "," + y);
+                      if (b === 1) {
+                        totals[active]++;
+                        if (paired) check(f.waveOf[i] === active, "wave colour");
+                        if (!paired && y < 63) {
+                          const child = (y + 1) * W + ((62 - y) >> 1) + k;
+                          check(f.val[child] === 0 && f.val[child + 1] === 0, "both children");
+                        }
+                      }
+                    } else {
+                      if (b === 1) ones++;
+                      if (x === cx) continue;
+                      if (y < start) check(b === -1, "ahead of wave");
+                      if (lattice || !paired) {
+                        if (y >= start && full.val[i] === 1 && expected < 0) expected = y;
+                        check((b === 1) === (y === expected), "waiting or transfer");
+                        if (y >= start) check((full.val[i] < 0) === (b < 0), "gap");
+                      }
                     }
                   }
-                  check(lattice ? count <= 1 : count === 1, "column " + x + " frame " + n);
+                  if (!centered) check(lattice ? ones <= 1 : ones === 1, "column " + x + " frame " + n);
                 }
-                if (n > 64) {
-                  const back = SalutField.frame(128 - n, state);
-                  check(
-                    f.val.every((v, i) => v === back.val[i]),
-                    "reverse",
-                  );
-                }
-              }
-            }
-          // Independent Pascal parity check for every centred frame. The
-          // two lower neighbours of an upper bit k are k and k+1. Pascal
-          // XOR ensures every previous 1 has exactly one lit parent.
-          for (const duet of [false, true]) {
-            const state = { lattice: false, centered: true, duet };
-            for (let n = 0; n <= 126; n++) {
-              const f = SalutField.frame(n, state);
-              const row = Math.abs(64 - n);
-              const waves = duet ? [row, 63 - row] : [row];
-              const totals = waves.map(() => 0);
-              for (let y = 0; y < 64; y++) {
-                const first = (63 - y) >> 1;
-                const wave = waves.indexOf(y);
-                for (let x = 0; x < 64; x++) {
-                  const i = y * 64 + x, k = x - first;
-                  const outside = k < 0 || k > y || (n > 0 && y < Math.min(...waves));
-                  const expected = outside ? -1 : Number((!n || wave >= 0) && (k & y) === k);
-                  if (f.val[i] !== expected) throw Error("centred frame " + n + " at " + x + "," + y);
-                  if (n && expected === 1) {
-                    totals[wave]++;
-                    if (duet) check(f.waveOf[i] === wave, "wave colour");
-                    if (!duet && y < 63) {
-                      const child = (y + 1) * 64 + ((62 - y) >> 1) + k;
-                      check(f.val[child] === 0 && f.val[child + 1] === 0, "both children");
-                    }
-                  }
-                }
-              }
-              if (n) check(totals.every((count, k) => f.hits[k] === count), "row hits");
-              if (n > 64) {
-                const back = SalutField.frame(128 - n, state);
-                check(f.val.every((v, i) => v === back.val[i]), "centred reverse");
+                if (centered) check(totals.every((v, k) => f.hits[k] === v), "row hits");
               }
             }
           }
+          check(count === 951, "frame coverage");
         });
-        console.log("OK: 762 frames");
+        console.log("OK: 951 frames");
         const read = () =>
           page.evaluate(() => {
             const canvas = document.getElementById("romb-field");
@@ -319,6 +316,33 @@ const assert = require("node:assert/strict"),
         await visibleOnes(34);
         await page.keyboard.press("ArrowLeft");
         await visibleOnes(65);
+        // Inspect the rendered axis, including lines where its neighbours
+        // are zeros, and the two handovers between successive waves.
+        await page.evaluate(() => {
+          const slider = document.getElementById("romb-frame-slider");
+          const c = document.getElementById("romb-field");
+          const ctx = c.getContext("2d");
+          const seek = (n) => {
+            slider.value = n;
+            slider.dispatchEvent(new Event("input"));
+          };
+          for (let n = 64; n <= 189; n++) {
+            seek(n);
+            const y = (n - 64) % 63;
+            const data = ctx.getImageData(c.width / 2 - 3, c.height / 2 - 320 + y * 10 + 1, 1, 1).data;
+            const wanted = n < 127 ? [225, 242, 236, 255] : [255, 172, 98, 255];
+            if (!wanted.every((v, k) => data[k] === v)) throw Error("axis colour at " + n);
+          }
+        });
+        await page.keyboard.press("ArrowRight");
+        assert.equal(await page.locator("#romb-frame-slider").inputValue(), "64");
+        await click("#origin");
+        await page.keyboard.press("ArrowRight");
+        await visibleOnes(64);
+        assert.match(await page.locator("#position").textContent(), /↑ 64  ·  1 \/ 189/);
+        await page.keyboard.press("ArrowRight");
+        await visibleOnes(32);
+        await page.keyboard.press("End");
         await click("#duet");
         await click("#origin");
         await click("#blend");
@@ -372,7 +396,9 @@ const assert = require("node:assert/strict"),
         await click("#romb-play");
         await page.waitForTimeout(420);
         await click("#romb-play");
-        assert.match(await page.locator("#position").textContent(), /64 × 64.+↑.+↓/);
+        assert.match(await page.locator("#position").textContent(), /64 × 64.+↑[^↓]+$/);
+        await page.keyboard.press("End");
+        assert.match(await page.locator("#position").textContent(), /↓ 1.+↑ 64/);
         await screenshot("mobile");
         assert.deepEqual(errors, []);
       }

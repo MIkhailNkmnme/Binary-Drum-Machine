@@ -47,8 +47,8 @@ window.SalutView = (() => {
       if (b === 0 && s.blend) return 0;
       if (b < 1 && levels) return rainbow[(levels[i] & 7 || 1) - 1];
       if (b < 0) return 0;
-      const wave = source.waveOf?.[i] ?? (i % W) % 2;
-      return b === 1 && s.duet && source.at && wave ? base[2] : base[b];
+      const wave = source.center?.index === i ? source.center.wave : (source.waveOf?.[i] ?? (i % W) % 2);
+      return b === 1 && source.rows.length === 2 && wave ? base[2] : base[b];
     }
     for (let y = 0; y < rows.length; y++)
       for (let x = 0; x < W; x++) {
