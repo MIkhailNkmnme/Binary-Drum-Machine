@@ -89,11 +89,26 @@ window.RhombManualFilm=(()=>{
       } catch (e) {status.textContent=e.message;}
       finally {busy=false;controls();}
     });
+    const actions=make("div",rail);
+    actions.className="rf-actions";
+    const halt=button(actions,"stop","Стоп","Выключить рамку и остановить съёмку, сохранив снимки",off);
+    const reset=button(actions,"reset","Сброс","Отключить рамку, удалить снимки и закрыть ленту",()=>{
+      if (busy || (shots.length && !confirm("Удалить все снимки из ленты и выключить рамку? Запись ходов и построение сохранятся."))) return;
+      start=null;
+      closed=false;
+      for (const shot of shots) if (shot.url) URL.revokeObjectURL(shot.url);
+      shots.length=0;
+      track.replaceChildren();
+      status.textContent="";
+      controls();redraw();
+    });
     const fold=button(rail,"fold","−","Свернуть или показать ленту ромбов",()=>{
       closed=!closed;controls();
     });
     function controls() {
       rail.hidden=!start && !shots.length;
+      halt.disabled=!start;
+      reset.disabled=busy;
       rail.classList.toggle("rf-folded",closed);
       toggle.setAttribute("aria-pressed",String(!!start));
       count.textContent="Ромбы · "+shots.length;
@@ -128,12 +143,13 @@ window.RhombManualFilm=(()=>{
       shots.push(shot);controls();
       track.scrollLeft=track.scrollWidth;
       image.toBlob(file=>{
+        if (a.parentNode!==track) return;
         if (!file) {
           shots.splice(shots.indexOf(shot),1);a.remove();
           return fail(Error("Не удалось создать PNG"));
         }
         shot.file=file;
-        a.href=img.src=URL.createObjectURL(file);
+        a.href=img.src=shot.url=URL.createObjectURL(file);
         controls();
       },"image/png");
     }

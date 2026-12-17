@@ -22,7 +22,7 @@ window.RhombFieldStack=(()=>{
     }
     box.addEventListener("pointerdown",e=>{
       moved=false;
-      if (e.button!==0 || !e.isPrimary || pad.hidden) return;
+      if (e.button!==0 || !e.isPrimary || pad.hidden || e.target.closest("input,select,label")) return;
       const r=box.getBoundingClientRect();
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:r.left,top:r.top};
       e.stopPropagation();

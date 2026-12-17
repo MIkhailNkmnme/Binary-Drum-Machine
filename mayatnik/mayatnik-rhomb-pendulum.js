@@ -497,7 +497,7 @@
   const inkLab = draftTwo && mainTab && (!scenePlayer || stackPane) ? window.RhombInkLab?.create() : null;
   // Ручной ход заменяет один автоматический проход, обе координаты относятся
   // к одному кадру. Позиции сохраняются относительно середины поля.
-  let manualTurns=[],manualFilm,triangleGuides=true,guideButton;
+  let manualTurns=[],manualFilm,manualRoute,manualSegment,triangleGuides=true,guideButton;
   let wholeSource=false, wholeButton, stamping=false;
   const moveButtons=[];
   let steering=false, steeringButton, steeringPad, steeringPosition;
@@ -512,6 +512,7 @@
     steeringPad.hidden=!active;
     steeringPad.style.display=active?"grid":"none";
     if (!active) { cancelStroke(); manualFilm?.off(); return; }
+    manualRoute?.sync();
     moveButtons[4].disabled=!manualTurns.length;
     wholeButton.setAttribute("aria-pressed",String(wholeSource));
     guideButton.setAttribute("aria-pressed",String(triangleGuides));
@@ -608,21 +609,14 @@
     return {center:clamp(horizontalCenter()+turn[1],0,field.W-1),
       top:clamp(verticalCenter()+turn[2],verticalFirst(),verticalFirst()+verticalPositions()-1),dx:turn[3]};
   }
-  function steer(dx,dy) {
-    if (!steering || !canSteer()) return;
-    stop();
+  function appendManualStep(dx,dy) {
     const from=sourceRhombs(false)[0] ?? {center:column,top:verticalCenter()};
     const x=from.center+dx, y=from.top+dy;
     const turn=[frame+1,x-horizontalCenter(),y-verticalCenter(),dx];
     if (wholeSource) turn.push(1);
-    const next=manualTurns.filter(p=>p[0]<=frame);
-    next.push(turn);
-    try { expandForTurn(turn); }
-    catch(error) {
-      if (!(error instanceof RangeError)) throw error;
-      fieldError=error.message;redraw();return;
-    }
-    manualTurns=next;
+    expandForTurn(turn);
+    if (manualTurns.at(-1)?.[0]>frame) manualTurns=manualTurns.filter(p=>p[0]<=frame);
+    manualTurns.push(turn);
     if (handLoop) {
       if (frame<handLoop.first || frame>handLoop.last) handLoop={first:frame,last:frame};
       if (frame===handLoop.first) {
@@ -631,6 +625,17 @@
       }
       handLoop.last=frame+1;
     }
+  }
+  function steer(dx,dy) {
+    if (!steering || !canSteer() || manualSegment) return;
+    stop();
+    const count=manualRoute.count(dx,dy);
+    if (!count || count>maxFrame-frame) return;
+    try { appendManualStep(dx,dy); }
+    catch(error) {
+      if (!(error instanceof RangeError)) throw error;
+      fieldError=error.message;redraw();return;
+    }
     for (const t of checkpoints.keys()) if (t>frame) checkpoints.delete(t);
     phasePreviews?.clear();
     sequenceSearch?.invalidate();
@@ -638,9 +643,14 @@
     subframe=0;
     fieldError="";
     advanceFrame();
+    if (count>1) {
+      manualSegment={dx,dy};
+      pending=count-1;
+    }
     syncTransport();syncEdgeButtons();announcePosition();redraw();
   }
   function clearTurns() {
+    manualRoute?.restore(null);
     handLoop=null;
     if (!manualTurns.length) return;
     if (!manualField() || fieldWave?.values || !field) {
@@ -674,7 +684,7 @@
   function drawTriangleGuides(ctx,x,y,scale,ratio,w,h) {
     const p=filmPosition();
     if (!p || p.height*scale<3) return;
-    const anchor=manualFilm?.anchor;
+    const anchor=manualFilm?.anchor || manualRoute?.origin;
     const top=verticalCenter()+(anchor?.y ?? 0)-fieldRowOrigin();
     const cx=horizontalCenter()+(anchor?.x ?? p.x)+.5-fieldColumns().origin;
     const project=(col,row)=>{
@@ -712,6 +722,10 @@
       ctx.strokeStyle=active ? "#ffc269" : at>current ? "#77d5df" : "#7cf4e4";
       ctx.stroke();
     }
+    const at=top+Math.floor((current-top)/p.height)*p.height;
+    if (at>=top+first*p.height && at<=top+last*p.height)
+      window.RhombManualRoute.dimensions(ctx,{project,cx,at,n:depth,radius,
+        middle:at+(upperTriangleOnly()?depth:p.height/2),scale,ratio,w,h});
     ctx.restore();
   }
   function filmPhoto(p) {
@@ -756,7 +770,7 @@
       if (!steering && !canSteer()) return;
       cancelStroke();
       steering=!steering;
-      if (!steering) handLoop=null;
+      if (!steering) {handLoop=null;manualRoute.restore(null);}
       if (!steering && manualTurns.length) {
         clearTurns();
         return;
@@ -810,7 +824,10 @@
     rec.className="gz-nm";rec.dataset.userLabel="";rec.textContent="Запись";loopButton.append(rec);
     loopButton.onclick=beginHandLoop;
     pad.append(steeringPosition,wholeButton,loopButton,hint);
-    manualFilm=window.RhombManualFilm.mount({pad,hint,stop,redraw,position:filmPosition,photo:filmPhoto,download:downloadFrameFile});
+    manualFilm=window.RhombManualFilm.mount({pad,hint,stop,redraw:()=>{
+      manualRoute?.sync();
+      redraw();
+    },position:filmPosition,photo:filmPhoto,download:downloadFrameFile});
     guideButton=document.createElement("button");
     guideButton.type="button";guideButton.id="romb-manual-guides";
     guideButton.className="gz-hx";guideButton.style.gridColumn="1 / -1";
@@ -820,6 +837,13 @@
     guideName.textContent="△ Границы";guideButton.append(guideName);
     guideButton.onclick=()=>{triangleGuides=!triangleGuides;syncSteering();redraw();};
     pad.insertBefore(guideButton,hint);
+    manualRoute=window.RhombManualRoute.mount({pad,hint,arrows:moveButtons,redraw,
+      showGuides:()=>{triangleGuides=true;guideButton.setAttribute("aria-pressed","true");},
+      read:()=>{
+        const p=filmPosition();
+        return p && {...p,anchor:manualFilm.anchor,left:maxFrame-frame,busy:!!manualSegment};
+      }
+    });
     anchor.after(toggle,pad);
     window.RhombFieldStack.draggable(toggle,pad);
   }
@@ -2305,6 +2329,7 @@
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false, wallpaper = false} = {}) {
     manualFilm?.off();
+    manualRoute?.restore(shared?.manual?.origin);
     handLoop=null;
     if (shared?.manual && manualField()) {
       const {turns,whole,loop}=shared.manual;
@@ -13364,6 +13389,14 @@
     const parity = !area?.rowMap && scale < 1 ? renderedRowParity(fieldRowOrigin()) : -1;
     const preferAxis = searchPixel && marks.axis?.size;
     const priority = paintPriorities.get(output);
+    // Для обычной ручной записи проверяем отсутствие раскраски и поиска
+    // один раз на кадр. Выбор фазы, соседней клетки и палитра остаются общими.
+    const plainHand=steering && !activeWaveBlock && !renderingPhaseSource && !hiddenCheckerBits &&
+      !marks && !difference && !emptyLayers && !paintBitTarget && !paint.holeInk && !paint.levelInk &&
+      !paint.areaInk && !paint.fillInk && !paint.fillOnly && !paint.searchSelection &&
+      !options.markRepeats && !options.apexPaint && !inkLab?.active && !onlyPatternCells() &&
+      !sequenceSearch?.altersField() && !sequenceSearch?.capture().enabled;
+    const zero=screenInk(colorWords[0],false,0),one=screenInk(colorWords[1],false,1);
     for (let px = firstX; px < lastX; px++) {
       const displayed = clamp(Math.floor((px + sampleX - x) / scale), left, right - 1);
       const col = sourceColumn(displayed + origin, W);
@@ -13399,6 +13432,10 @@
         if (bit < 0 && pairs[px]) {
           displayed++;
           bit = val[sourceRow + ++col];
+        }
+        if (plainHand) {
+          if (bit>=0) putPaintPixel(output,priority,out+px,bit?one:zero,baseBitRank);
+          continue;
         }
         // Keep a thin marked line visible when the field is fitted to the canvas.
         let color = patternColor(marks, patternRow + displayed, displayed - start, sourceRow + col, displayWidth, W);
@@ -15542,6 +15579,7 @@
     const scene=captureShareScene();
     if (manualField() && (manualTurns.length || handLoop) && !scene.animatrix) {
       scene.manual={turns:manualTurns,whole:wholeSource,guides:triangleGuides};
+      if (manualRoute?.origin) scene.manual.origin=manualRoute.origin;
       if (handLoop) {
         const {first,last}=handLoop;
         scene.manual.loop={first,last};
@@ -15735,7 +15773,9 @@
       window.MayatnikRhombSequenceSearch?.validateWaveErasures(wave.erasures, wave);
     }
     if (scene.manual!==undefined) {
-      const {turns,whole,loop}=scene.manual || {};
+      const {turns,whole,loop,origin}=scene.manual || {};
+      if (origin!==undefined && ![origin?.x,origin?.y].every(v=>Number.isSafeInteger(v) && Math.abs(v)<=maxFrame))
+        throw Error("В ссылке повреждена привязка границ.");
       if (!validTurns(turns) || typeof whole!=="boolean" || scene.animatrix ||
           (loop!==undefined && (!Number.isSafeInteger(loop?.first) || !Number.isSafeInteger(loop.last) ||
             loop.first<0 || loop.first>loop.last || loop.last>maxFrame ||
@@ -17145,6 +17185,7 @@
     adjacentLoop = null;
     manualAdjacentBase = null;
     pending = 0;
+    manualSegment=null;
     queuedSearchStep = null;
     finishStepBeforePainting = false;
     seekTarget = null;
@@ -17244,7 +17285,9 @@
       const boundary = reversing ? 0 : maxFrame;
       // Only the new detent batches complete playback steps. Search, recording,
       // reverse playback and synchronized Hub layers retain their paint barriers.
-      const unlimitedBatch = !handLoop && !fieldStack?.active && speed.valueAsNumber === 117 && playing && !frameSequenceActive() && !continuingStep && !reversing && seekTarget === null &&
+      // У ручной записи один такт равен одной стрелке даже при большом шаге плеера.
+      const repeatHand=playing && manualLoopReady();
+      const unlimitedBatch = (!handLoop || repeatHand) && !fieldStack?.active && speed.valueAsNumber === 117 && playing && !frameSequenceActive() && !continuingStep && !reversing && seekTarget === null &&
         !adjacentLoop && !queuedSearchStep && !sequenceSearch?.waitsForFrames() &&
         !recording && !liveRecorder?.active && !hubFour && !hubTriangleFeed &&
         !(hubScene && (hubLayers.triangle.enabled || hubLayers.compare.enabled));
@@ -17256,8 +17299,11 @@
           waitingForErasure = hasSequenceField() && sequenceSearch?.blocksEraseStep(field, frame, cycle?.lap ?? 0);
           if (waitingForErasure) break;
           try {
+            // В запись попадают только пройденные клетки, включая остановку посреди отрезка.
+            if (manualSegment) appendManualStep(manualSegment.dx,manualSegment.dy);
             advanceFrame();
             pending--;
+            if (!pending) manualSegment=null;
           } catch (error) {
             if (!(error instanceof RangeError) || !(openFieldWidth || openFieldHeight || manualTurns.length)) throw error;
             fieldError = error.message;
@@ -17269,7 +17315,7 @@
           }
         }
         if (!pending && unlimitedBatch && playing && frame !== boundary && performance.now() < deadline) {
-          pending = stepCount();
+          pending = repeatHand ? 1 : stepCount();
         }
       } while (pending && frame !== boundary && performance.now() < deadline);
       if (!pending) {
@@ -18948,6 +18994,7 @@
     }
     if (fieldResize) return;
     if (hubFour) return toggleHubPlayback(playDirection);
+    if (manualSegment) {stop();redraw();return;}
     if (steering && handLoop) {
       if (playing || pending) {stop();redraw();return;}
       if (!manualLoopReady()) return;

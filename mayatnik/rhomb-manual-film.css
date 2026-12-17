@@ -45,3 +45,13 @@
 body:has(#romb-manual-toggle[aria-pressed="true"]) #romb-brand-target-frame #romb-brand-frame-grip {
   height:18px!important;bottom:auto!important;top:0!important;
 }
+
+#romb-manual-film .rf-actions {display:grid;gap:3px}
+#romb-manual-film.rf-folded .rf-actions {display:flex}
+#romb-manual-film #romb-film-reset {color:#ffcd90}
+@media (max-width:570px) {
+  #romb-manual-film:not([hidden]) {max-width:calc(100vw - 8px);gap:3px;padding:4px}
+  #romb-manual-film .rf-frames {min-width:0}
+  #romb-manual-film button {width:52px}
+  #romb-manual-film strong,#romb-manual-film small {font-size:10px}
+}
