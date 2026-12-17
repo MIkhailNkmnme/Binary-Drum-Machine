@@ -138,9 +138,12 @@
       <div id="benchShot"></div>
       <div class="choices">
         <button id="prevShot">← Снимок</button><button id="nextShot">Снимок →</button>
+        <button id="playShots">▶ Плей</button>
+        <button id="shotRate" title="Сменить скорость показа">5 снимков/с</button>
         <button id="freeMode">Ромбы</button><button id="squareMode">Квадрат</button>
         <button id="solve">Подобрать</button><button id="marks">Стыки</button>
       </div>
+      <label id="galleryMode" hidden><input id="galleryShots" type="checkbox"> Сборки из галереи</label>
       <output id="score"></output>
       <div class="bench-heading"><label for="partList">Деталь</label><select id="partList"></select></div>
       <div class="choices">
@@ -200,7 +203,32 @@
     } catch {}
     return initial();
   }
+  let playing=false, timer, rate=5, manual=null;
+  const gallery=$('galleryShots');
+  function useGallery() {
+    const sample=document.querySelector('[data-square="'+slider.value+'"]');
+    const poses=sample.dataset.poses.split(',').map(Number);
+    state=state.map((item,i)=>({...item,pose:poses[i]}));
+  }
+  gallery.onchange=()=>{
+    pause();
+    if(gallery.checked) {
+      manual=state;
+      useGallery();
+      showSelection=false;
+    } else {
+      state=manual;
+      manual=null;
+    }
+    refresh();
+  };
   function snapshot() {
+    pause();
+    if(gallery.checked) {
+      gallery.checked=false;
+      history.push({state:manual,selected});
+      manual=null;
+    }
     history.push({state:state.map(item=>({...item})),selected});
     if(history.length>100) history.shift();
   }
@@ -280,13 +308,14 @@
   function refresh() {
     list.replaceChildren(...state.map((item,i)=>new Option(label(item),i)));
     list.value=selected;
-    $('undoPart').disabled=!history.length;
+    $('undoPart').disabled=!history.length || gallery.checked;
     $('marks').disabled=!square;
     for(const [id,on] of Object.entries({freeMode:!square,squareMode:square,marks:marks&&square,outline})) {
       $(id).setAttribute('aria-pressed',String(on));
     }
     paint();
-    remember();
+    if(gallery.checked) $('storageNote').textContent='Снимите галочку, чтобы вернуть свою расстановку.';
+    else remember();
   }
   function resize() {
     if(!dialog.open) return;
@@ -298,6 +327,10 @@
   }
   new ResizeObserver(resize).observe(board.parentElement);
   function mode(isSquare,auto=false) {
+    pause();
+    gallery.checked=false;
+    manual=null;
+    $('galleryMode').hidden=!(isSquare && grid===4 && $('allSquares'));
     square=isSquare;
     showSelection=!square;
     prepare();
@@ -306,7 +339,16 @@
     history=[];
     if(!dialog.open) dialog.showModal();
     resize();
-    if(auto) solve();
+    // Open the exact saved example, independent of the last manual layout.
+    const sample=auto && direct==='square' && grid===4 &&
+      (params.get('fixed')==='1' ? $('fixedExample') : document.querySelector('[data-square="'+shot+'"]'));
+    if(sample) {
+      const poses=sample.dataset.poses.split(',').map(Number);
+      snapshot();
+      state.forEach((item,i)=>item.pose=poses[i]);
+      selected=0;
+      refresh();
+    } else if(auto) solve();
     else refresh();
   }
   function solve() {
@@ -352,6 +394,7 @@
   }
   board.onpointerdown=e=>{
     if(drag || e.button!==0) return;
+    pause();
     const p=point(e), i=hit(p);
     if(i<0 || i>=state.length) return;
     const prev=history.at(-1);
@@ -381,6 +424,7 @@
     const delta={ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowRight:[1,0],ArrowDown:[0,1]}[e.key];
     if(!delta) return;
     e.preventDefault();
+    pause();
     showSelection=true;
     const [dx,dy]=delta, n=e.shiftKey?10:1;
     if(square) {
@@ -409,6 +453,7 @@
   $('marks').onclick=()=>{marks=!marks;showSelection=false;refresh()};
   $('resetParts').onclick=()=>{snapshot();state=initial();selected=0;refresh()};
   $('undoPart').onclick=()=>{
+    pause();
     if(history.length) {({state,selected}=history.pop());refresh();}
   };
   $('saveParts').onclick=()=>{
@@ -422,13 +467,43 @@
   $('squareMode').onclick=()=>mode(true);
   $('freeMode').onclick=()=>mode(false);
   $('finish').onclick=()=>dialog.close();
-  dialog.onclose=()=>{drag=null};
+  function updatePlay() {
+    $('playShots').textContent=playing?'Ⅱ Пауза':'▶ Плей';
+    $('playShots').title=playing?'Остановить показ':'Показывать снимки по кругу';
+    $('playShots').setAttribute('aria-pressed',String(playing));
+  }
+  function pause() {
+    clearTimeout(timer);
+    playing=false;
+    updatePlay();
+  }
   function changeShot(delta) {
     $('prevShot').disabled=$('nextShot').disabled=$('saveParts').disabled=true;
-    choose(Number(slider.value)+delta,true);
+    const n=Number(slider.value)+delta;
+    choose(n>Number(shots)?1:n,true);
   }
-  $('prevShot').onclick=()=>changeShot(-1);
-  $('nextShot').onclick=()=>changeShot(1);
+  // Start the next interval only after the requested image has finished loading.
+  function schedule() {
+    clearTimeout(timer);
+    if(!playing || !dialog.open || !original.complete) return;
+    timer=setTimeout(()=>{
+      if(playing && dialog.open) changeShot(1);
+    },1000/rate);
+  }
+  $('playShots').onclick=()=>{
+    playing=!playing;
+    updatePlay();
+    schedule();
+  };
+  $('shotRate').onclick=()=>{
+    const rates=[1,2,5,10];
+    rate=rates[(rates.indexOf(rate)+1)%rates.length];
+    $('shotRate').textContent=rate+' снимк'+(rate===1?'ок':rate===2?'а':'ов')+'/с';
+    schedule();
+  };
+  dialog.onclose=()=>{drag=null;pause()};
+  $('prevShot').onclick=()=>{pause();changeShot(-1)};
+  $('nextShot').onclick=()=>{pause();changeShot(1)};
   function launch(auto) {
     if(!original.complete || !original.naturalWidth) {
       direct=auto?'square':'free';
@@ -445,12 +520,18 @@
   if(Number.isInteger(shot) && shot>1 && shot<=Number(shots)) choose(shot,true);
   function loaded() {
     $('openSquare').disabled=$('openFree').disabled=$('saveParts').disabled=false;
-    if(dialog.open) {prepare();refresh();}
+    if(dialog.open) {
+      prepare();
+      if(gallery.checked) {useGallery();refresh();}
+      else paint();
+      schedule();
+    }
     else if(direct==='square' || direct==='free') {launch(direct==='square');direct=null;}
   }
   original.addEventListener('load',loaded);
   original.addEventListener('error',()=>{
     if(dialog.open) {
+      pause();
       $('benchShot').textContent='Снимок не загрузился';
       $('prevShot').disabled=Number(slider.value)===1;
       $('nextShot').disabled=Number(slider.value)===Number(shots);

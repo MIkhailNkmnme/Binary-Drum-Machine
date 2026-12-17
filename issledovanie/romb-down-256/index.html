@@ -7,7 +7,7 @@
 <meta name="description" content="Полный цикл ручного хода вниз при N = 256. Видео в две высоты, 64 снимка ромбов, покадровая GIF и сравнение всех клеток.">
 <link rel="canonical" href="https://1001100.online/issledovanie/romb-down-256/">
 <link rel="stylesheet" href="study.css?v=3">
-<link rel="stylesheet" href="assembly.css?v=1">
+<link rel="stylesheet" href="assembly.css?v=3">
 </head>
 <body data-first-frame="751" data-height="255" data-shots="64" data-deltas='{"752":24,"753":96,"8942":18484,"17133":0}'>
 <main>
@@ -82,9 +82,96 @@
   <h3>Сборка фаз</h3>
   <div class="choices"><button id="openSquare" disabled>Автоквадрат</button><button id="openFree" disabled>Вручную</button></div>
   <p class="muted">Выберите 4 или 16 фаз выше. «Автоквадрат» подбирает соседей по битам и цвету на стыках. «Вручную» позволяет двигать, поворачивать и отражать ромбы.</p>
-  <div class="assembly-samples">
-   <a href="?assembly=square&amp;shot=34"><img src="square-34.png" alt="Квадрат из 16 фаз" loading="lazy">Снимок № 34 ↗</a>
+  <h3>Одна раскладка или подбор для каждого снимка?</h3>
+  <p class="muted">В первом GIF все 16 фаз сохраняют свои места, повороты и отражения. Во втором раскладка может меняться. Обе ленты показывают 64 снимка по порядку со скоростью 5 снимков в секунду.</p>
+  <div class="square-films">
+   <figure>
+    <a href="squares-fixed.gif"><img width="256" height="256" src="squares-fixed.gif" loading="lazy" alt="Одна раскладка на весь цикл"></a>
+    <figcaption><b>Одна раскладка</b><a href="squares-fixed.gif" download>GIF ↓</a></figcaption>
+    <small>Совпало 95,08% пар на стыках за весь цикл. Расхождений на снимок от 12 до 310.</small>
+    <a id="fixedExample" data-poses="68,0,123,45,79,9,63,105,27,53,83,88,18,102,34,118" href="?assembly=square&amp;shot=1&amp;fixed=1">Проверить по снимкам ↗</a>
+   </figure>
+   <figure>
+    <a href="squares-best.gif"><img width="256" height="256" src="squares-best.gif" loading="lazy" alt="Свой подбор соседей для каждого из 64 снимков"></a>
+    <figcaption><b>Отдельный подбор</b><a href="squares-best.gif" download>GIF ↓</a></figcaption>
+    <small>Совпало 96,90% пар на стыках за весь цикл. Расхождений на снимок от 9 до 188.</small>
+    <a href="#squaresGallery">Открыть галерею ↓</a>
+   </figure>
   </div>
+  <h3 id="squaresGallery">64 квадрата из 16 фаз</h3>
+  <p class="muted">Под каждым квадратом указано число несовпадений на стыках. Нажмите на рисунок, чтобы открыть эту сборку, проверить стыки и переставить детали.</p>
+  <div class="assembly-samples">
+   <a href="?assembly=square&amp;shot=16" data-square="16" data-poses="10,65,26,57,83,5,19,125,119,97,74,105,35,48,92,45"><img src="square-16.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 16 ↗ <span>· 9 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=34" data-square="34" data-poses="77,27,37,51,9,66,102,119,93,20,0,84,41,63,121,111"><img src="square-34.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 34 ↗ <span>· 10 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=38" data-square="38" data-poses="10,65,26,57,83,5,19,125,119,97,74,105,35,48,92,45"><img src="square-38.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 38 ↗ <span>· 12 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=62" data-square="62" data-poses="10,65,7,78,100,53,115,45,26,94,34,121,83,21,107,56"><img src="square-62.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 62 ↗ <span>· 16 из 1 536</span></a>
+  </div>
+  <div class="links"><a href="squares-16.zip" download>Скачать все 64 квадрата в PNG ↓ ZIP</a></div>
+  <details id="allSquares">
+   <summary>Остальные квадраты · 60</summary>
+   <div class="assembly-samples">
+   <a href="?assembly=square&amp;shot=1" data-square="1" data-poses="38,87,94,55,101,3,8,116,17,74,65,26,109,60,40,124"><img src="square-1.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 1 ↗ <span>· 18 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=2" data-square="2" data-poses="3,21,28,88,71,14,39,54,107,40,84,117,122,62,79,102"><img src="square-2.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 2 ↗ <span>· 15 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=3" data-square="3" data-poses="38,87,94,55,101,3,8,116,17,74,65,26,125,60,40,108"><img src="square-3.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 3 ↗ <span>· 29 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=4" data-square="4" data-poses="68,0,123,45,79,9,63,110,27,48,83,88,18,102,119,38"><img src="square-4.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 4 ↗ <span>· 44 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=5" data-square="5" data-poses="118,87,94,55,101,3,8,36,17,74,65,26,61,108,40,124"><img src="square-5.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 5 ↗ <span>· 51 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=6" data-square="6" data-poses="75,0,123,45,18,9,63,110,27,117,83,88,66,102,50,38"><img src="square-6.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 6 ↗ <span>· 23 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=7" data-square="7" data-poses="38,87,94,55,101,3,8,116,17,74,65,26,125,60,40,108"><img src="square-7.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 7 ↗ <span>· 30 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=8" data-square="8" data-poses="68,0,123,45,79,9,63,110,27,48,83,88,18,102,119,38"><img src="square-8.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 8 ↗ <span>· 21 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=9" data-square="9" data-poses="38,10,1,23,112,83,125,107,54,90,62,47,101,67,72,28"><img src="square-9.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 9 ↗ <span>· 38 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=10" data-square="10" data-poses="68,0,123,45,79,9,63,110,27,48,83,88,18,102,119,38"><img src="square-10.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 10 ↗ <span>· 24 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=11" data-square="11" data-poses="113,10,1,23,37,83,125,107,54,90,62,47,101,67,72,28"><img src="square-11.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 11 ↗ <span>· 28 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=12" data-square="12" data-poses="11,0,123,61,79,70,42,110,27,48,83,88,18,102,119,38"><img src="square-12.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 12 ↗ <span>· 96 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=13" data-square="13" data-poses="38,10,1,23,112,83,125,107,54,90,62,47,101,67,72,28"><img src="square-13.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 13 ↗ <span>· 88 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=14" data-square="14" data-poses="75,0,123,45,18,9,63,110,27,117,83,88,66,102,50,38"><img src="square-14.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 14 ↗ <span>· 21 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=15" data-square="15" data-poses="38,87,94,55,101,3,8,116,17,74,65,26,109,60,40,124"><img src="square-15.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 15 ↗ <span>· 16 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=17" data-square="17" data-poses="65,26,17,103,56,123,85,116,41,106,94,55,5,76,8,35"><img src="square-17.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 17 ↗ <span>· 23 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=18" data-square="18" data-poses="91,48,116,37,79,102,87,30,20,0,107,40,66,9,122,57"><img src="square-18.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 18 ↗ <span>· 12 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=19" data-square="19" data-poses="10,65,26,57,83,5,19,125,119,97,74,105,35,48,92,45"><img src="square-19.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 19 ↗ <span>· 12 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=20" data-square="20" data-poses="125,84,48,115,41,66,102,34,109,4,16,11,57,95,25,79"><img src="square-20.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 20 ↗ <span>· 32 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=21" data-square="21" data-poses="21,99,117,36,78,71,94,50,40,108,125,84,57,2,9,31"><img src="square-21.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 21 ↗ <span>· 82 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=22" data-square="22" data-poses="75,0,123,45,18,9,111,57,27,117,83,88,66,102,50,38"><img src="square-22.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 22 ↗ <span>· 19 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=23" data-square="23" data-poses="36,29,20,77,114,89,63,105,51,80,124,40,98,9,2,70"><img src="square-23.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 23 ↗ <span>· 18 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=24" data-square="24" data-poses="20,0,123,45,79,9,63,110,27,48,83,88,66,102,119,38"><img src="square-24.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 24 ↗ <span>· 32 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=25" data-square="25" data-poses="21,99,117,36,78,71,81,50,40,108,125,91,57,2,9,31"><img src="square-25.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 25 ↗ <span>· 91 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=26" data-square="26" data-poses="68,0,123,45,79,9,63,110,27,48,83,88,18,102,119,38"><img src="square-26.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 26 ↗ <span>· 47 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=27" data-square="27" data-poses="113,10,1,23,37,83,125,107,54,90,62,47,101,67,72,28"><img src="square-27.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 27 ↗ <span>· 22 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=28" data-square="28" data-poses="46,66,6,15,56,20,96,115,105,31,49,39,76,125,80,91"><img src="square-28.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 28 ↗ <span>· 133 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=29" data-square="29" data-poses="112,83,120,44,49,90,57,106,5,28,21,67,14,39,97,74"><img src="square-29.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 29 ↗ <span>· 136 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=30" data-square="30" data-poses="77,27,80,60,9,18,6,111,32,100,64,43,49,119,89,127"><img src="square-30.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 30 ↗ <span>· 22 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=31" data-square="31" data-poses="38,87,94,55,101,3,8,116,17,74,65,26,109,60,40,124"><img src="square-31.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 31 ↗ <span>· 13 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=32" data-square="32" data-poses="91,48,116,37,79,102,87,30,20,0,107,40,66,9,122,57"><img src="square-32.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 32 ↗ <span>· 12 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=33" data-square="33" data-poses="65,26,17,103,56,123,85,116,41,106,94,55,5,76,8,35"><img src="square-33.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 33 ↗ <span>· 17 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=35" data-square="35" data-poses="77,27,37,51,9,66,102,119,93,20,0,84,41,63,121,111"><img src="square-35.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 35 ↗ <span>· 10 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=36" data-square="36" data-poses="56,43,120,107,89,15,22,79,117,51,29,68,33,98,6,82"><img src="square-36.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 36 ↗ <span>· 12 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=37" data-square="37" data-poses="65,26,17,103,56,123,85,116,41,106,94,55,5,76,8,35"><img src="square-37.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 37 ↗ <span>· 28 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=39" data-square="39" data-poses="113,10,1,23,37,83,125,107,54,90,62,47,101,67,72,28"><img src="square-39.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 39 ↗ <span>· 12 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=40" data-square="40" data-poses="91,48,116,37,79,102,87,30,20,0,107,40,66,9,122,57"><img src="square-40.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 40 ↗ <span>· 12 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=41" data-square="41" data-poses="65,26,17,103,56,123,85,116,41,106,94,55,5,76,8,35"><img src="square-41.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 41 ↗ <span>· 20 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=42" data-square="42" data-poses="38,87,94,55,101,3,8,116,17,74,65,26,109,60,40,124"><img src="square-42.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 42 ↗ <span>· 14 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=43" data-square="43" data-poses="38,87,94,55,101,3,8,116,17,74,65,26,109,60,40,124"><img src="square-43.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 43 ↗ <span>· 22 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=44" data-square="44" data-poses="48,12,120,4,30,23,62,82,104,44,88,116,70,79,102,34"><img src="square-44.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 44 ↗ <span>· 36 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=45" data-square="45" data-poses="48,12,120,4,30,23,62,82,104,44,88,116,70,79,102,34"><img src="square-45.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 45 ↗ <span>· 93 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=46" data-square="46" data-poses="27,112,52,101,95,33,87,17,75,13,108,56,122,41,66,6"><img src="square-46.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 46 ↗ <span>· 61 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=47" data-square="47" data-poses="38,87,94,55,101,3,8,116,17,74,65,26,125,60,40,108"><img src="square-47.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 47 ↗ <span>· 75 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=48" data-square="48" data-poses="11,0,123,45,79,70,63,110,27,48,83,88,18,102,119,38"><img src="square-48.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 48 ↗ <span>· 67 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=49" data-square="49" data-poses="48,12,120,4,30,23,62,82,104,44,88,116,70,79,102,34"><img src="square-49.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 49 ↗ <span>· 106 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=50" data-square="50" data-poses="91,112,52,101,31,33,87,17,75,13,108,56,122,41,66,6"><img src="square-50.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 50 ↗ <span>· 78 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=51" data-square="51" data-poses="38,87,94,55,101,3,8,116,17,74,65,26,125,60,40,108"><img src="square-51.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 51 ↗ <span>· 85 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=52" data-square="52" data-poses="11,0,123,61,79,70,42,110,27,48,83,88,18,102,119,38"><img src="square-52.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 52 ↗ <span>· 131 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=53" data-square="53" data-poses="48,12,120,4,30,23,62,82,104,44,88,116,73,66,102,34"><img src="square-53.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 53 ↗ <span>· 137 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=54" data-square="54" data-poses="68,0,123,45,79,9,63,105,27,53,83,88,18,102,34,118"><img src="square-54.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 54 ↗ <span>· 35 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=55" data-square="55" data-poses="36,29,20,77,114,89,63,105,51,80,124,40,98,9,2,70"><img src="square-55.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 55 ↗ <span>· 49 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=56" data-square="56" data-poses="68,0,123,45,79,9,63,110,27,48,83,88,18,102,119,38"><img src="square-56.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 56 ↗ <span>· 79 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=57" data-square="57" data-poses="7,14,55,28,123,88,116,34,66,73,47,81,100,16,107,61"><img src="square-57.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 57 ↗ <span>· 141 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=58" data-square="58" data-poses="91,112,52,101,31,33,87,17,75,13,108,56,122,41,66,6"><img src="square-58.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 58 ↗ <span>· 77 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=59" data-square="59" data-poses="10,1,26,57,43,109,123,85,79,70,95,38,20,96,115,53"><img src="square-59.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 59 ↗ <span>· 43 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=60" data-square="60" data-poses="11,0,123,61,79,70,42,110,27,48,83,88,18,102,119,38"><img src="square-60.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 60 ↗ <span>· 188 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=61" data-square="61" data-poses="55,118,10,1,91,80,124,61,71,46,111,78,19,24,99,37"><img src="square-61.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 61 ↗ <span>· 98 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=63" data-square="63" data-poses="38,87,94,55,101,3,8,116,17,74,65,26,109,60,40,124"><img src="square-63.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 63 ↗ <span>· 13 из 1 536</span></a>
+   <a href="?assembly=square&amp;shot=64" data-square="64" data-poses="77,27,80,60,9,2,22,111,32,100,64,43,49,119,89,127"><img src="square-64.png" width="256" height="256" alt="Квадрат из 16 фаз" loading="lazy">№ 64 ↗ <span>· 17 из 1 536</span></a>
+   </div>
+  </details>
  </div>
  <div id="slice">
   <div id="phaseTiles" role="group" aria-label="Фазы выбранного снимка"></div>
@@ -117,5 +204,5 @@
 </main>
 <script src="layout.js"></script>
 <script src="study.js?v=3"></script>
-<script src="assembly.js?v=1"></script>
+<script src="assembly.js?v=3"></script>
 </body></html>
