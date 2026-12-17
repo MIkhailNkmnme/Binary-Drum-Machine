@@ -270,7 +270,7 @@
   // Merge only its change into the common result, as in simultaneousPasses.
   function makeRenderer(core = MAYATNIK) {
     let tile = new Int8Array(0), result;
-    return function advance(field, items, at, mode, draw, corners, offsets, seeds, rowOrigin=0, zeroPairEmpty=false, gateZeros=false) {
+    return function advance(field, items, at, mode, draw, corners, offsets, seeds, rowOrigin=0, zeroPairEmpty=false, gateZeros=false, zeroVoidEmpty=false) {
       const {W,H,val} = field;
       const single=items.length===1 && !items[0].evenRoute && corners.size===1 && offsets.length===1 &&
         !["double","inward"].includes(items[0].mode);
@@ -334,7 +334,7 @@
                 if (zeroPairEmpty && next < 0 && old === 0 && output[i] === 0) output[i] = -1;
                 if (old === next || next < 0) continue;
                 const bit = old >= 0 && parity ? old ^ next ^ inverse : next;
-                output[i] = single ? next : core.accumulateBit(output[i],bit,mode,zeroPairEmpty);
+                output[i] = single ? next : core.accumulateBit(output[i],bit,mode,zeroPairEmpty,null,i,zeroVoidEmpty);
               }
             }
           }

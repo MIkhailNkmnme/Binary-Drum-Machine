@@ -75,7 +75,7 @@ window.RhombFieldStack=(()=>{
     for (const k of transport) delete params[k];
     return JSON.stringify([params,scene.ink]);
   }
-  function mount({anchor,board,read,position,move,refresh,pause}) {
+  function mount({anchor,board,read,position,move,refresh,pause,adopt}) {
     const toggle=document.createElement("button");
     toggle.id="romb-stack-toggle";
     toggle.type="button";
@@ -97,6 +97,42 @@ window.RhombFieldStack=(()=>{
     board.append(active);
     let baseline, signature, queued=false, wanted=0, raf=0, armed=false;
     const rows=[];
+    let adopting=false;
+    function removeButton(parent,row) {
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="romb-stack-remove";
+      button.textContent="×";
+      button.addEventListener("pointerdown",e=>e.stopPropagation());
+      button.onclick=e=>{
+        e.stopPropagation();
+        if (!rows.length || adopting) return;
+        const index=row ? rows.indexOf(row) : rows.length-1;
+        if (index<0) return;
+        // Нижнее поле живёт в основном окне. Его место занимает сосед сверху.
+        if (!row) {
+          adopting=true;
+          try {
+            adopt(structuredClone(rows[index].scene),wanted);
+            baseline=read();
+            signature=keyOf(baseline);
+          } finally { adopting=false; }
+        }
+        const [removed]=rows.splice(index,1);
+        removed.pane.onload=null;
+        removed.tile.remove();
+        layout();
+        follow();
+      };
+      parent.append(button);
+      return button;
+    }
+    function numberButton(button,n) {
+      button.title="Удалить поле "+n;
+      button.setAttribute("aria-label",button.title);
+    }
+    const removeActive=removeButton(board,null);
+    removeActive.hidden=true;
     function label() {
       caption.textContent=armed ? "Поля "+(rows.length+1)+"/3" : "+ Поле";
       toggle.setAttribute("aria-pressed",String(armed));
@@ -104,7 +140,14 @@ window.RhombFieldStack=(()=>{
     }
     function layout() {
       const count=rows.length+1;
-      stack.hidden=active.hidden=count===1;
+      stack.hidden=active.hidden=removeActive.hidden=count===1;
+      numberButton(removeActive,count);
+      rows.forEach((row,i)=>{
+        row.number=i+1;
+        row.pane.title="Поле "+row.number;
+        if (!row.player && !row.error) row.mark.textContent=row.number+" · Загрузка…";
+        numberButton(row.remove,row.number);
+      });
       board.toggleAttribute("data-romb-stack",count>1);
       board.style.setProperty("--stack-count",count);
       label();
@@ -133,7 +176,7 @@ window.RhombFieldStack=(()=>{
     function add(scene) {
       const tile=document.createElement("div"), pane=document.createElement("iframe");
       const mark=document.createElement("output");
-      const row={pane,mark,number:rows.length+1};
+      const row={pane,mark,tile,scene,number:rows.length+1};
       rows.push(row);
       tile.className="romb-stack-row";
       mark.textContent=row.number+" · Загрузка…";
@@ -154,8 +197,9 @@ window.RhombFieldStack=(()=>{
           follow();
         } catch(e) { failed(row,e); }
       };
-      pane.src="romb-2.html?player=stack&v=588";
+      pane.src="romb-2.html?player=stack&v=589";
       tile.append(pane,mark);
+      row.remove=removeButton(tile,row);
       stack.append(tile);
       layout();
     }
@@ -167,7 +211,7 @@ window.RhombFieldStack=(()=>{
       follow();
     }
     function changed() {
-      if (!armed || queued) return;
+      if (!armed || queued || adopting) return;
       queued=true;
       queueMicrotask(()=>{
         queued=false;

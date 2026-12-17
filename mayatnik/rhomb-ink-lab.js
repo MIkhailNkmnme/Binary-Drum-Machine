@@ -117,7 +117,7 @@
 
   function create() {
     const storage='zerk.romb2.ink.v1';
-    let o=settings(), branch=0, at=0, drew=false;
+    let o=settings(), branch=0, at=0, drew=false, refreshControls;
     try { o=settings(JSON.parse(localStorage.getItem(storage))); } catch {}
     function reset(f) {
       f.ink=o.mode==='off'?null:new Uint32Array(f.val.length);
@@ -381,6 +381,7 @@
         body.hidden=o.mode==='off';
         preview();
       }
+      refreshControls=render;
       render();
       const simple=el('div',{id:'romb-simple-ink',className:'romb-control-group'});
       simple.dataset.rombGroup='simple-ink';
@@ -409,7 +410,13 @@
       anchor.after(box,simple);
     }
     return {mount,reset,restore,begin,pass,finish,join,waveStep,
-      capture:()=>({...o}),load:value=>{o=settings(value);},
+      capture:()=>({...o}),load:value=>{
+        o=settings(value);
+        if (refreshControls) {
+          refreshControls();
+          try { localStorage.setItem(storage,JSON.stringify(o)); } catch {}
+        }
+      },
       get active(){return o.mode!=='off';},
       get holdsInput(){return o.mode!=='off' && o.clock==='pass';},
       get changesBits(){return o.mode==='bits';},
