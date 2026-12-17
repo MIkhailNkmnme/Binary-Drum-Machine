@@ -94,6 +94,27 @@ code{color:#ffce79}summary{cursor:pointer}footer{margin-top:48px;border-top:1px 
 </dl>
 </section>
 <section>
+<h2>Как меняется доля мигающих клеток</h2>
+<p>К середине фильма золотая полоса по краям становится шире, а вдоль оси тянется тонкая цветная нить. Эти участки сохраняют свою окраску при переключении ЧБ. Основание фигуры продолжает расти.</p>
+<div class="split">
+<figure><a href="388-A.png"><img src="388-A.png" alt="Кадр 388. Золотая кайма вокруг узора и тонкая центральная ось" width="3840" height="2160" loading="lazy"></a><figcaption>04:00 · кадр 388 · меняется 16,99 % клеток</figcaption></figure>
+<figure><a href="706-A.png"><img src="706-A.png" alt="Кадр 706. Широкие золотые края окружают пирамиду с уступами" width="3840" height="2160" loading="lazy"></a><figcaption>07:58,5 · кадр 706 · меняется 13,59 % клеток</figcaption></figure>
+</div>
+<p>В кадре 706 меняют оттенок 240 660 клеток. Это на 31 288 больше, чем в кадре 68. Но за те же восемь минут общее число занятых клеток выросло с 1 117 184 до 1 770 496. Поэтому доля переключающихся клеток к концу фильма стала меньше.</p>
+<figure id="chart" hidden>
+<svg viewBox="0 0 720 222" width="100%" role="img" aria-label="Доля клеток, меняющих оттенок при переключении ЧБ, в каждом из 320 рисунков">
+<g font-size="16" fill="#a7c0cd">
+<path stroke="#2a4553" d="M58 24H698M58 78H698M58 132H698M58 186H698"/>
+<text x="8" y="30">30 %</text><text x="8" y="84">20 %</text><text x="8" y="138">10 %</text><text x="18" y="192">0 %</text>
+<g text-anchor="middle"><text x="58" y="214">0:00</text><text x="218" y="214">2:00</text><text x="378" y="214">4:00</text><text x="538" y="214">6:00</text><text x="698" y="214">8:00</text></g>
+</g>
+<path id="fractions" stroke="#ffb000" fill="none" stroke-linejoin="round" stroke-width="1.8"/>
+</svg>
+<figcaption>По горизонтали идёт время фильма, по вертикали — доля клеток, изменивших оттенок в паре фаз. Каждый замер сделан до увеличения изображения.</figcaption>
+</figure>
+<p>Больше всего клеток переключается в кадре 74 (288 228), меньше всего — в кадре 86 (196 880). <a href="counts.csv">Скачать все 320 измерений в CSV</a>.</p>
+</section>
+<section>
 <h2>Как устроены восемь минут</h2>
 <p>В фильме 320 рисунков. Между 68 и 70 движок вычисляет проход 69, хотя зритель его пропускает. Так сохраняется история поля. Каждый рисунок занимает 36 видеокадров при 24 кадрах/с. Сначала идут 18 кадров исходной фазы, затем 18 кадров с инверсией ЧБ.</p>
 <p><strong>00:00</strong> · 68 &nbsp; / &nbsp; <strong>02:00</strong> · 228 &nbsp; / &nbsp; <strong>04:00</strong> · 388 &nbsp; / &nbsp; <strong>06:00</strong> · 548 &nbsp; / &nbsp; <strong>07:58,5</strong> · 706</p>
@@ -121,5 +142,12 @@ async function difference(){
  ctx.putImageData(left,0,0);ready=true;
 }
 addEventListener('hashchange',difference);difference();
+fetch('counts.csv').then(r=>r.text()).then(text=>{
+ const rows=text.trim().split(/\r?\n/).slice(1).map(s=>s.split(',').map(Number));
+ if(rows.length!==320||rows.some(([n,size,hits],i)=>n!==68+2*i||!(hits>0&&size>hits)))return;
+ document.querySelector('#fractions').setAttribute('d',rows.map(([,size,hits],i)=>
+  (i?'L':'M')+(58+i*2)+' '+(186-540*hits/size).toFixed(2)).join(' '));
+ document.querySelector('#chart').hidden=false;
+}).catch(()=>{});
 </script>
 </html>

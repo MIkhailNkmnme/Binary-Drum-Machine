@@ -1,0 +1,19 @@
+{
+  "file": "Zerkalius-68-706-4K.mp4",
+  "bytes": 1122375263,
+  "sha256": "1ad3ebb5a38be03c9229fe56ada529ebea67618aaf42092df26d2a4375e9b516",
+  "first": 68,
+  "last": 706,
+  "step": 2,
+  "phaseFrames": 18,
+  "images": 320,
+  "stream": {
+    "codec_name": "hevc",
+    "width": 3840,
+    "height": 2160,
+    "pix_fmt": "yuv420p",
+    "r_frame_rate": "24/1",
+    "nb_frames": "11520",
+    "duration": "480.000000"
+  }
+}

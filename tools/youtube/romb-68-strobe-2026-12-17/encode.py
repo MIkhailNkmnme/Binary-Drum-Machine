@@ -57,4 +57,25 @@ def encode():
                 images=320,stream={k:s[k] for k in ['codec_name','width','height','pix_fmt','r_frame_rate','nb_frames','duration']})
     print(record)
     Path(__file__).with_name('results.json').write_text(json.dumps(record,indent=2)+'\n')
-if __name__ == '__main__': encode()
+
+
+def measure():
+    """Count pixels in the native cell mask before scaling or HEVC encoding."""
+    rows=[]
+    for i in range(320):
+        n=68+2*i
+        a,b=[np.asarray(Image.open(root/f"{2*i+j}.png")) for j in (0,1)]
+        inside=a[:,:,3]==255
+        if not np.array_equal(inside,b[:,:,3]==255):raise ValueError('Outline changed')
+        size=int(inside.sum())
+        changed=int((inside & (a.view('<u4')[:,:,0]!=b.view('<u4')[:,:,0])).sum())
+        assert size==(n+1023)*1024 and 0<changed<size
+        rows.append((n,size,changed))
+    lines=['frame,cells,changed']+[f'{n},{size},{count}' for n,size,count in rows]
+    study=Path(__file__).resolve().parents[3]/'issledovanie'/'romb-68'
+    (study/'counts.csv').write_text('\n'.join(lines)+'\n',encoding='utf8')
+    print('frames',len(rows),'min',min(rows,key=lambda x:x[2]),'max',max(rows,key=lambda x:x[2]))
+
+if __name__ == '__main__':
+    if '--measure' in sys.argv: measure()
+    else: encode()
