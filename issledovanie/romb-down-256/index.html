@@ -7,7 +7,7 @@
 <meta name="description" content="Полный цикл ручного хода вниз при N = 256. Видео в две высоты, 64 снимка ромбов, покадровая GIF и сравнение всех клеток.">
 <link rel="canonical" href="https://1001100.online/issledovanie/romb-down-256/">
 <link rel="stylesheet" href="study.css?v=3">
-<link rel="stylesheet" href="assembly.css?v=3">
+<link rel="stylesheet" href="assembly.css?v=4">
 </head>
 <body data-first-frame="751" data-height="255" data-shots="64" data-deltas='{"752":24,"753":96,"8942":18484,"17133":0}'>
 <main>
@@ -80,8 +80,8 @@
  <div><b id="where" aria-live="polite">Снимок 1 · кадр 1&#8239;006</b><input id="photoIndex" type="range" min="1" max="64" value="1" aria-label="Номер снимка"><a id="save" download href="shots/romb-00001-f1006.png">Скачать этот PNG ↓</a></div></div>
  <div id="assembly">
   <h3>Сборка фаз</h3>
-  <div class="choices"><button id="openSquare" disabled>Автоквадрат</button><button id="openFree" disabled>Вручную</button></div>
-  <p class="muted">Выберите 4 или 16 фаз выше. «Автоквадрат» подбирает соседей по битам и цвету на стыках. «Вручную» позволяет двигать, поворачивать и отражать ромбы.</p>
+  <div class="choices"><button id="openSquare" disabled>Автоквадрат</button><button id="openFree" disabled>Вручную</button><button id="openTriangles" disabled>32 треуг.</button></div>
+  <p class="muted">Выберите 4 или 16 фаз выше. «Автоквадрат» подбирает соседей по битам и цвету на стыках. «Вручную» позволяет двигать, поворачивать и отражать ромбы. «32 треуг.» делит каждую из 16 фаз по вертикали. Можно подобрать соседей для половинок и изменить средние столбцы.</p>
   <h3>Одна раскладка или подбор для каждого снимка?</h3>
   <p class="muted">В первом GIF все 16 фаз сохраняют свои места, повороты и отражения. Во втором раскладка может меняться. Обе ленты показывают 64 снимка по порядку со скоростью 5 снимков в секунду.</p>
   <div class="square-films">
@@ -204,5 +204,6 @@
 </main>
 <script src="layout.js"></script>
 <script src="study.js?v=3"></script>
-<script src="assembly.js?v=3"></script>
+<script src="triangles.js?v=1"></script>
+<script src="assembly.js?v=4"></script>
 </body></html>
