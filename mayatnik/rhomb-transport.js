@@ -1,0 +1,625 @@
+// Shared by the pendulum, the embedded Hub scene and the wallpaper player.
+// Each host owns its simulation, play loop and saved state.
+window.RhombTransport = (() => {
+  "use strict";
+  const clamp = (n,min,max) => Math.min(max,Math.max(min,n));
+  const formatter = new Intl.NumberFormat("ru", {maximumFractionDigits:2});
+  const hubSliderThumbWidth = 24;
+  const hubSliderThumbHalf = hubSliderThumbWidth / 2;
+  function mountSliderOutline(slider) {
+    const track = slider.parentElement;
+    const clip = slider.id + "-grip-clip";
+    track.classList.add("romb-slider-track");
+    track.style.setProperty("--slider-thumb-width", `${hubSliderThumbWidth}px`);
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.classList.add("romb-slider-outline");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = `
+      <defs>
+        <clipPath id="${clip}">
+          <rect y="0" width="${hubSliderThumbWidth}" height="28"/>
+        </clipPath>
+      </defs>
+      <path class="romb-slider-underlay"/>
+      <path class="romb-slider-fill-back"/>
+      <path class="romb-slider-fill-forward"/>
+      <path class="romb-slider-fill-grip" clip-path="url(#${clip})"/>
+      <path class="romb-slider-edge"/>`;
+    const [underlay, back, forward, grip, stroke] = svg.querySelectorAll("path");
+    slider.before(svg);
+    return {track, svg, underlay,
+      back, forward, grip, gripWindow:svg.querySelector("rect"), stroke, thumbX:hubSliderThumbHalf};
+  }
+
+  function sliderThumbX(width, percent) {
+    return hubSliderThumbHalf + Math.max(0, width - hubSliderThumbWidth) * percent / 100;
+  }
+
+  function syncSliderOutline(decoration, width, percent) {
+    if (decoration.width === width && decoration.percent === percent) return decoration.thumbX;
+    const {track, svg, underlay, back, forward, grip, gripWindow, stroke} = decoration;
+    const left = hubSliderThumbHalf;
+    const center = sliderThumbX(width, percent);
+    decoration.width = width;
+    decoration.percent = percent;
+    decoration.thumbX = center;
+    track.style.setProperty("--slider-thumb-x", center + "px");
+    if (width > 0) {
+      const right = sliderThumbX(width, 100);
+      const outline = `M${left} 14 L${center} 1 L${right} 14 L${center} 27 Z`;
+      svg.setAttribute("viewBox", `0 0 ${width} 28`);
+      underlay.setAttribute("d", outline);
+      back.setAttribute("d", `M${left} 14 L${center} 1 V27 Z`);
+      forward.setAttribute("d", `M${right} 14 L${center} 1 V27 Z`);
+      gripWindow.setAttribute("x", center - left);
+      grip.setAttribute("d", outline);
+      stroke.setAttribute("d", outline);
+    }
+    return center;
+  }
+  function mountStepEditor(input, minus, plus, draftTwo, stepCount, limit) {
+    let place = 0;
+    function rememberPlace() {
+      place = clamp(input.value.length - input.selectionStart, 0, 3);
+    }
+    function adjust(direction) {
+      const value = clamp(stepCount() + direction * 10 ** place, 1, limit());
+      input.value = String(value);
+      input.dispatchEvent(new Event("change", {bubbles: true}));
+      const caret = Math.max(0, input.value.length - place);
+      input.setSelectionRange(caret, caret);
+    }
+    if (draftTwo) {
+      input.title = "Число проходов за шаг. Стрелки и колёсико меняют число на единицу.";
+      minus.title = "Уменьшить число проходов на один";
+      plus.title = "Увеличить число проходов на один";
+      minus.setAttribute("aria-label", minus.title);
+      plus.setAttribute("aria-label", plus.title);
+    } else {
+      input.addEventListener("pointerup", rememberPlace);
+      input.addEventListener("keyup", event => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") rememberPlace();
+      });
+    }
+    input.addEventListener("input", () => {
+      const text = input.value;
+      const digits = text.replace(/[^0-9]/g, "");
+      if (text !== digits) {
+        const caret = text.slice(0, input.selectionStart).replace(/[^0-9]/g, "").length;
+        input.value = digits;
+        input.setSelectionRange(caret, caret);
+      }
+      if (!draftTwo) rememberPlace();
+    }, true);
+    input.addEventListener("keydown", event => {
+      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+      event.preventDefault();
+      adjust(event.key === "ArrowUp" ? 1 : -1);
+    });
+    input.closest(".romb-step-count").addEventListener("wheel", event => {
+      if (!event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
+          event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest(".romb-frame-step")) return;
+      event.preventDefault();
+      const increase = event.deltaY < 0;
+      if (!(increase ? plus : minus).disabled) adjust(increase ? 1 : -1);
+    }, {passive: false});
+    for (const [button, direction] of [[minus, -1], [plus, 1]]) {
+      button.addEventListener("pointerdown", event => {
+        if (event.button === 0 && document.activeElement === input) event.preventDefault();
+      });
+      button.addEventListener("click", () => adjust(direction));
+    }
+  }
+
+  function bindSpeed(speed, speedValue, modern) {
+    // The old maximum has its own landing; the final zone snaps to unlimited.
+    // Numeric values and native keyboard increments remain 0…117.
+    let speedPointer = null, speedGrip = null, speedLimit = 117;
+    // A new drag starting at the display refresh rate unlocks the last stop.
+    // The limit is fixed for the whole gesture, including pointerup.
+    const moveSpeedPointer = event => {
+      const rect = speed.getBoundingClientRect();
+      if (!rect.width) return;
+      const x = (event.clientX - rect.left) * speed.clientWidth / rect.width;
+      const travel = speed.clientWidth - hubSliderThumbWidth;
+      // Keep the initial value under any part of the pointer. Very narrow mobile
+      // tracks still allow a full sweep with a relative horizontal gesture.
+      const position = clamp(speedGrip
+        ? speedGrip.start + (x - speedGrip.x) / Math.max(90, travel)
+        : (x - hubSliderThumbHalf) / Math.max(1, travel), 0, 1);
+      const value = position >= 0.96 ? speedLimit : Math.round(Math.min(1, position / 0.92) * 116);
+      if (speed.valueAsNumber === value) return;
+      speed.value = String(value);
+      speed.dispatchEvent(new Event("input", {bubbles:true}));
+    };
+    function startSpeedDrag(event) {
+      if (Number(speed.max) !== 117 || event.button !== 0 || speed.disabled || speedPointer!==null) return;
+      event.preventDefault();
+      speedLimit = modern && speed.valueAsNumber < 116 ? 116 : 117;
+      const atScreen = modern && speed.valueAsNumber === 116;
+      if (event.currentTarget === speedValue || (atScreen &&
+          event.clientX >= speed.getBoundingClientRect().right - hubSliderThumbWidth)) {
+        const rect=speed.getBoundingClientRect();
+        if (!rect.width) return;
+        speedGrip={x:(event.clientX-rect.left)*speed.clientWidth/rect.width,
+          start:speed.valueAsNumber===117 ? 1 : .92*speed.valueAsNumber/116};
+      }
+      speedPointer = event.pointerId;
+      speed.focus({preventScroll:true});
+      speed.setPointerCapture(event.pointerId);
+      moveSpeedPointer(event);
+    }
+    speed.addEventListener("pointerdown",startSpeedDrag);
+    if (modern) speedValue.addEventListener("pointerdown",startSpeedDrag);
+    speed.addEventListener("pointermove", event => {
+      if (event.pointerId === speedPointer) moveSpeedPointer(event);
+    });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) speed.addEventListener(type, event => {
+      if (event.pointerId !== speedPointer) return;
+      if (type === "pointerup") moveSpeedPointer(event);
+      speedPointer = speedGrip = null;
+      if (speed.hasPointerCapture(event.pointerId)) speed.releasePointerCapture(event.pointerId);
+      speed.dispatchEvent(new Event("change", {bubbles:true}));
+    });
+    if (Number(speed.max) === 117) speed.style.touchAction = "var(--romb-touch-drag, none)";
+  }
+
+  function mountControls({byId, draftTwo, modern, mountLibraryMarkerJump, stepRow, addPhase, toggleAdjacent, stepAdjacent}) {
+    const speed=byId("romb-speed"), speedValue=byId("romb-speed-value");
+    const frameControl=byId("romb-frame-control"), frameSlider=byId("romb-frame-slider");
+    const play=byId("romb-play"), stepButton=byId("romb-step"), backButton=byId("romb-step-back");
+    const stepMinus=byId("romb-step-minus"), stepPlus=byId("romb-step-plus");
+    const playStepButtons=[];
+    let playSteps;
+    frameControl.classList.add("romb-shared-transport");
+    const speedTrack = speed.parentElement;
+    speedTrack.classList.remove("gz-hx");
+    if (modern) speedValue.replaceChildren();
+    speedTrack.append(speedValue);
+    speedValue.classList.add("romb-slider-value");
+    const speedProgress = document.createElement("span");
+    speedProgress.className = "romb-speed-progress";
+    speedProgress.setAttribute("aria-hidden", "true");
+    speed.before(speedProgress);
+    const speedDecoration = mountSliderOutline(speed);
+    function updateSpeedHover(event) {
+      const bounds = speed.getBoundingClientRect();
+      if (!bounds.width) return;
+      const offset = (event.clientX - bounds.left) * speed.clientWidth / bounds.width - speedDecoration.thumbX;
+      speedTrack.dataset.sliderHover = offset < -hubSliderThumbHalf ? "back" : offset > hubSliderThumbHalf ? "forward" : "grip";
+    }
+    for (const type of ["pointerenter", "pointermove", "pointerup"]) speed.addEventListener(type, updateSpeedHover);
+    speed.addEventListener("pointerleave", () => { delete speedTrack.dataset.sliderHover; });
+    speed.addEventListener("pointercancel", () => { delete speedTrack.dataset.sliderHover; });
+    const inlineFrame = document.createElement("span");
+    inlineFrame.id = "romb-frame-inline-value";
+    inlineFrame.className = "romb-slider-value";
+    inlineFrame.setAttribute("aria-hidden", "true");
+    const frameProgress = document.createElement("span");
+    frameProgress.className = "romb-frame-progress";
+    frameProgress.setAttribute("aria-hidden", "true");
+    frameSlider.before(frameProgress);
+    const frameTrack = frameSlider.parentElement;
+    const frameDecoration = mountSliderOutline(frameSlider);
+    mountLibraryMarkerJump?.(frameTrack);
+    for (const [direction, sourceButton, label] of [["back",backButton,"Шаг назад"],["forward",stepButton,"Шаг вперёд"]]) {
+      const zone = document.createElement("button");
+      zone.type = "button"; zone.className = "romb-frame-zone"; zone.dataset.direction = direction;
+      zone.setAttribute("aria-label",label); zone.title = label;
+      zone.addEventListener("click", event => { event.stopPropagation(); sourceButton.click(); });
+      frameTrack.append(zone);
+    }
+    frameSlider.parentElement.append(inlineFrame);
+    const targetFrame = document.createElement("span");
+    targetFrame.id = "romb-frame-target-value"; targetFrame.className = "romb-slider-value"; targetFrame.hidden = true;
+    targetFrame.title = "Заданный кадр"; targetFrame.setAttribute("aria-hidden", "true");
+    frameSlider.parentElement.append(targetFrame);
+    const transport = play.closest(".romb-play-reset");
+    transport.classList.remove("gz-hx", "gz-pair", "gz-split", "romb-step-pair");
+    for (const button of [play, byId("romb-reset")]) {
+      button.classList.remove("gz-half", "gz-h0", "gz-h1");
+      button.classList.add("romb-transport-diamond");
+    }
+    const playCell = document.createElement("div");
+    playCell.className = "romb-play-cell";
+    play.before(playCell);
+    playCell.append(play);
+    if (draftTwo) {
+      playSteps = document.createElement("div");
+      playSteps.className = "romb-wave-row-steps";
+      playSteps.setAttribute("role", "group");
+      for (const [direction, side, source] of [[-1, "back", backButton], [1, "forward", stepButton]]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.direction = side;
+        button.addEventListener("click", () => stepRow(direction, source));
+        playStepButtons.push([direction, button, source]);
+        playSteps.append(button);
+      }
+      playCell.append(playSteps);
+      addPhase?.(playCell);
+    }
+    const scrubber = frameSlider.closest(".romb-frame-scrubber");
+    scrubber.prepend(backButton); scrubber.append(stepButton);
+    for (const button of [backButton, stepButton]) button.classList.add("romb-transport-diamond");
+    stepMinus.textContent = ""; stepPlus.textContent = "";
+    for (const button of [play, byId("romb-reset"), backButton, stepButton]) {
+      button.classList.add("romb-double-diamond");
+      const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", "0 0 36 36"); svg.setAttribute("preserveAspectRatio", "none");
+      svg.setAttribute("aria-hidden", "true"); svg.classList.add("romb-diamond-outlines");
+      const outlines = button === play ? ["18,1 35,18 18,35 1,18"]
+        : ["18,1 35,18 18,35 1,18", "18,5 31,18 18,31 5,18"];
+      for (const points of outlines) {
+        const polygon = document.createElementNS(ns, "polygon");
+        polygon.setAttribute("points", points); polygon.setAttribute("vector-effect", "non-scaling-stroke");
+        const underlay = polygon.cloneNode(); underlay.classList.add("romb-outline-underlay");
+        svg.append(underlay, polygon);
+      }
+      if (button !== byId("romb-reset")) {
+        button.classList.add("romb-filled-arrow");
+        const fill = document.createElementNS(ns, "polygon");
+        fill.setAttribute("points", button === backButton || button === stepMinus ? "18,7 18,29 7,18" : "18,7 29,18 18,29");
+        fill.setAttribute("class", "romb-arrow-fill"); svg.append(fill);
+      }
+      if (button === play) {
+        const pause = document.createElementNS(ns, "path");
+        pause.setAttribute("d", "M18 5 11.5 11.5 17 17Z M18 31 24.5 24.5 19 19Z");
+        pause.setAttribute("class", "romb-pause-mark"); svg.append(pause);
+      }
+      button.prepend(svg);
+    }
+    byId("romb-reset").setAttribute("aria-label", "Сброс");
+    byId("romb-reset").title = "Сброс";
+    const loopButton = document.createElement("button");
+    loopButton.type = "button";
+    loopButton.id = "romb-adjacent-loop";
+    loopButton.className = "romb-transport-diamond";
+    loopButton.innerHTML = '<span aria-hidden="true"></span>';
+    loopButton.addEventListener("click", toggleAdjacent);
+    const manualButton = document.createElement("button");
+    manualButton.type = "button";
+    manualButton.id = "romb-adjacent-manual";
+    manualButton.className = "romb-transport-diamond";
+    manualButton.title = "Переключать два кадра вручную с выбранным шагом";
+    manualButton.setAttribute("aria-label", manualButton.title);
+    manualButton.innerHTML = '<span aria-hidden="true"></span>';
+    manualButton.addEventListener("click", stepAdjacent);
+    for (const button of [manualButton, loopButton]) {
+      button.classList.add("romb-double-diamond");
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 36 36"); svg.setAttribute("aria-hidden", "true");
+      svg.classList.add("romb-diamond-outlines");
+      svg.innerHTML = '<polygon class="romb-outline-underlay" points="18,1 35,18 18,35 1,18"/><polygon points="18,1 35,18 18,35 1,18"/>';
+      button.prepend(svg);
+    }
+    const loopMenu = document.createElement("div");
+    loopMenu.className = "romb-adjacent-menu";
+    loopMenu.append(manualButton, loopButton);
+    const footerSpeed = speed.closest(".romb-frame-speed");
+    return {speedDecoration, frameDecoration, playSteps, playStepButtons, transport, playCell, loopMenu, footerSpeed};
+  }
+
+  function mountStrobe({root, byId, draftTwo, manual, auto, fieldId="romb-field"}) {
+    const controls = document.createElement("div");
+    controls.className = "romb-strobe-shortcuts";
+    controls.setAttribute("role", "group");
+    controls.setAttribute("aria-label", "Стробоскоп");
+
+    function button(label, description, action) {
+      const control = document.createElement("button");
+      control.type = "button";
+      control.className = "romb-transport-diamond";
+      control.textContent = label;
+      control.title = description;
+      control.setAttribute("aria-label", description);
+      control.setAttribute("aria-controls", fieldId);
+      control.setAttribute("aria-pressed", "false");
+      control.addEventListener("click", action);
+      return control;
+    }
+
+    const strobeManualButton = button("ϟ", "Вручную сменить фазу выбранных каналов стробоскопа", manual);
+    const strobeAutoButton = button("Авто", "Включить или выключить автоматический стробоскоп", auto);
+    const channels = byId("romb-strobe-invert");
+    const frequency = byId("romb-strobe-frequency");
+    if (draftTwo) {
+      controls.classList.add("romb-strobe-standard");
+      frequency.classList.remove("romb-transport-diamond");
+
+      strobeManualButton.className = "romb-strobe-divider romb-strobe-manual";
+      frequency.querySelector(".romb-strobe-divider").remove();
+      frequency.prepend(strobeManualButton);
+      strobeAutoButton.classList.add("romb-strobe-auto");
+
+      channels.className = "romb-strobe-options";
+      channels.setAttribute("aria-label", "Каналы и автоматический режим стробоскопа");
+      channels.hidden = true;
+      for (const control of channels.children) control.className = "romb-transport-diamond";
+      channels.append(strobeAutoButton);
+      for (const control of [strobeManualButton, ...channels.children]) {
+        const outline = document.createElement("span");
+        outline.className = "romb-strobe-inner-outline";
+        outline.setAttribute("aria-hidden", "true");
+        control.append(outline);
+      }
+      frequency.append(channels);
+      controls.append(frequency);
+
+      function showOptions(open) {
+        channels.hidden = !open;
+        strobeManualButton.setAttribute("aria-expanded", String(open));
+      }
+      strobeManualButton.title = "Вручную сменить фазу и открыть ЧБ, Цвет и Авто";
+      strobeManualButton.setAttribute("aria-label", strobeManualButton.title);
+      strobeManualButton.setAttribute("aria-controls", `${fieldId} ${channels.id}`);
+      showOptions(false);
+      strobeManualButton.addEventListener("click", () => showOptions(true));
+      root.addEventListener("pointerdown", event => {
+        if (!channels.hidden && !frequency.contains(event.target)) showOptions(false);
+      }, {capture:true, passive:true});
+      frequency.addEventListener("keydown", event => {
+        if (event.key !== "Escape" || channels.hidden) return;
+        event.preventDefault();
+        event.stopPropagation();
+        showOptions(false);
+        strobeManualButton.focus({preventScroll:true});
+      });
+    } else {
+      strobeAutoButton.classList.add("romb-strobe-auto");
+      channels.className = "romb-strobe-channels";
+      for (const control of channels.children) control.className = "romb-transport-diamond";
+      const automatic = document.createElement("div");
+      automatic.className = "romb-strobe-auto-block";
+      automatic.append(frequency, channels, strobeAutoButton);
+      controls.append(strobeManualButton, automatic);
+    }
+    byId("romb-strobe-group").remove();
+    return {controls, strobeManualButton, strobeAutoButton};
+  }
+
+  function mountBrand({host, byId, draftTwo, branded, controls, mountStrobeShortcuts,
+                       onAnchor, getFrames, syncFrameSlider, fieldBoard}) {
+    const {transport,playCell,loopMenu,footerSpeed}=controls;
+    const frameControl=byId("romb-frame-control"), frameSlider=byId("romb-frame-slider");
+    const frameLabel=byId("romb-frame"), speed=byId("romb-speed"), play=byId("romb-play");
+    const stepButton=byId("romb-step"), backButton=byId("romb-step-back");
+    const stepSize=byId("romb-step-size"), stepMinus=byId("romb-step-minus"), stepPlus=byId("romb-step-plus");
+    let updateBrandFramePresentation;
+    const footer = document.createElement("div");
+    footer.id = "romb-hub-watermark";
+    footer.className = "romb-shared-transport";
+    footer.classList.toggle("romb-standalone-transport", branded);
+    footer.setAttribute("role", "group");
+    footer.setAttribute("aria-label", "Кадры и воспроизведение");
+    byId("romb-speed-caption").textContent = "Скорость";
+    speed.setAttribute("aria-label", "Скорость воспроизведения");
+    function brandArrow(name, direction, action, step) {
+      const button = document.createElement("button"), label = document.createElement("span");
+      button.type = "button";
+      button.className = "romb-brand-label";
+      button.dataset.direction = direction;
+      button.title = action;
+      button.setAttribute("aria-label", name + " — " + action.toLowerCase());
+      window.ZerkaliusWatermark.mountPixelBrand(label, name);
+      label.setAttribute("aria-hidden", "true");
+      button.append(label);
+      button.addEventListener("click", step);
+      return button;
+    }
+    const brandName = brandArrow("Зеркалиус", "back", "Шаг назад", () => backButton.click());
+    const brandDomain = brandArrow("1001100.online", "forward", "Шаг вперёд", () => stepButton.click());
+    const brandAnchor = document.createElement("div"), brandRight = document.createElement("div");
+    const brandLeft = document.createElement("div");
+    brandLeft.id = "romb-hub-brand-left";
+    brandAnchor.id = "romb-hub-brand-anchor";
+    brandRight.id = "romb-hub-brand-right";
+    const stepCounter = stepSize.closest(".romb-step-count");
+    if (draftTwo) {
+      stepCounter.classList.add("romb-diamond-count");
+      const diamond = document.createElement("label");
+      diamond.htmlFor = stepSize.id;
+      diamond.title = stepSize.title;
+      stepCounter.prepend(diamond);
+      stepMinus.textContent = "−";
+      stepPlus.textContent = "+";
+      stepMinus.title = stepMinus.getAttribute("aria-label");
+      stepPlus.title = stepPlus.getAttribute("aria-label");
+    }
+    brandRight.append(brandDomain, stepCounter, footerSpeed, loopMenu, byId("romb-reset"), frameLabel);
+    if (branded) brandLeft.append(mountStrobeShortcuts());
+    brandLeft.append(frameControl, brandName);
+    brandAnchor.append(brandLeft, playCell, brandRight);
+    onAnchor?.(brandAnchor);
+    frameControl.querySelector(".romb-run-steps").remove();
+    transport.remove();
+    footer.append(brandAnchor);
+    host.append(footer);
+    if (branded) {
+      // Keep the complete control tree: cycle marks and library markers retain their owning references.
+      frameControl.classList.add("romb-brand-frame-scrubber");
+      brandAnchor.append(frameControl);
+      const marker = document.createElement("span");
+      marker.id = "romb-brand-frame-marker";
+      marker.setAttribute("aria-hidden", "true");
+      brandAnchor.append(marker);
+      const actualMarker = document.createElement("span");
+      actualMarker.id = "romb-brand-actual-frame-marker";
+      actualMarker.setAttribute("aria-hidden", "true");
+      actualMarker.style.pointerEvents = "none";
+      actualMarker.hidden = true;
+      brandAnchor.append(actualMarker);
+      const targetFrame = document.createElement("output");
+      targetFrame.id = "romb-brand-target-frame";
+      targetFrame.className = "romb-brand-frame-value";
+      targetFrame.setAttribute("aria-label", "Намеченный кадр");
+      targetFrame.setAttribute("aria-live", "off");
+      const actualFrame = document.createElement("output");
+      actualFrame.id = "romb-brand-actual-frame";
+      actualFrame.className = "romb-brand-frame-value";
+      actualFrame.setAttribute("aria-label", "Рассчитанный кадр");
+      actualFrame.setAttribute("aria-live", "off");
+      actualFrame.hidden = true;
+      const targetText = targetFrame.appendChild(document.createElement("span"));
+      const actualText = actualFrame.appendChild(document.createElement("span"));
+      if (draftTwo) {
+        const grip = document.createElement("i");
+        grip.id = "romb-brand-frame-grip";
+        grip.setAttribute("aria-hidden", "true");
+        grip.hidden = frameSlider.disabled;
+        targetFrame.append(grip);
+        let drag;
+        targetFrame.addEventListener("pointerdown", event => {
+          if (event.button || drag || frameSlider.disabled) return;
+          const travel = frameSlider.getBoundingClientRect().width - hubSliderThumbWidth;
+          if (travel <= 0) return;
+          event.preventDefault();
+          drag = {id:event.pointerId, x:event.clientX, value:frameSlider.valueAsNumber,
+            scale:(Number(frameSlider.max)-Number(frameSlider.min))/travel};
+          targetFrame.setPointerCapture(event.pointerId);
+          frameSlider.focus({preventScroll:true});
+        });
+        const moveFrame = event => {
+          if (event.pointerId !== drag?.id) return;
+          const next = Math.round(drag.value + (event.clientX-drag.x)*drag.scale);
+          if (next === frameSlider.valueAsNumber) return;
+          frameSlider.valueAsNumber = next;
+          frameSlider.dispatchEvent(new Event("input",{bubbles:true}));
+        };
+        targetFrame.addEventListener("pointermove", moveFrame);
+        targetFrame.addEventListener("pointerup", moveFrame);
+        targetFrame.addEventListener("lostpointercapture", event => {
+          if (event.pointerId !== drag?.id) return;
+          drag = null;
+          frameSlider.dispatchEvent(new Event("change",{bubbles:true}));
+        });
+      }
+      brandAnchor.append(targetFrame, actualFrame);
+      const ns = "http://www.w3.org/2000/svg";
+      const textMasks = [brandName, brandDomain].map((button, index) => {
+        const svg = button.querySelector("svg"), glyphs = svg?.querySelector("path");
+        if (!svg || !glyphs) return null;
+        const box = svg.viewBox.baseVal;
+        const defs = document.createElementNS(ns, "defs"), mask = document.createElementNS(ns, "mask");
+        const base = document.createElementNS(ns, "rect"), diamond = document.createElementNS(ns, "polygon");
+        mask.id = "romb-brand-frame-text-mask-" + index;
+        mask.setAttribute("maskUnits", "userSpaceOnUse");
+        mask.setAttribute("x", box.x); mask.setAttribute("y", box.y);
+        mask.setAttribute("width", box.width); mask.setAttribute("height", box.height);
+        mask.style.maskType = "luminance";
+        base.setAttribute("x", box.x); base.setAttribute("y", box.y);
+        base.setAttribute("width", box.width); base.setAttribute("height", box.height);
+        base.setAttribute("fill", "white");
+        diamond.setAttribute("fill", "black"); diamond.setAttribute("fill-opacity", ".75");
+        mask.append(base, diamond); defs.append(mask); svg.append(defs);
+        glyphs.setAttribute("mask", "url(#" + mask.id + ")");
+        return {svg, diamond, box, geometry:null};
+      }).filter(Boolean);
+      let playBounds;
+      function frameMarkerHeight(x) {
+        if (draftTwo) {
+          // Lift the pointer continuously over the central Play diamond.
+          const distance = Math.abs(x-(playBounds.left+playBounds.right)/2);
+          return Math.max(playBounds.height / 2, playBounds.height - distance);
+        }
+        const overPlay = x + 1 > playBounds.left && x - 1 < playBounds.right;
+        return playBounds.height * (overPlay ? 2 : 1);
+      }
+      updateBrandFramePresentation = (x, actualX = x) => {
+        const {actual,target} = getFrames();
+        const targetValue = formatter.format(target ?? actual), actualValue = formatter.format(actual);
+        if (targetText.textContent !== targetValue) targetText.textContent = targetValue;
+        if (actualText.textContent !== actualValue) actualText.textContent = actualValue;
+        actualMarker.hidden = target === null || target === actual;
+        actualFrame.hidden = actualMarker.hidden;
+        if (!playBounds) return;
+        if (draftTwo) {
+          // Both positions already include the half-thumb inset and share the anchor origin.
+          frameControl.style.setProperty("--frame-gap-width", (actualMarker.hidden ? 0 : Math.abs(x-actualX)) + "px");
+          if (!actualMarker.hidden) {
+            frameControl.style.setProperty("--frame-gap-left", Math.min(x,actualX) - playBounds.trackLeft + "px");
+            frameControl.style.setProperty("--frame-gap-direction", actualX < x ? "90deg" : "270deg");
+          }
+        }
+        const height = frameMarkerHeight(x);
+        const markerTop = playBounds.bottom - height, y = markerTop + height / 2;
+        marker.style.left = x - 1 + "px";
+        marker.style.top = markerTop + "px";
+        marker.style.height = height + "px";
+        const actualHeight = frameMarkerHeight(actualX);
+        const actualTop = playBounds.bottom - actualHeight;
+        const labelSpacing = draftTwo ? playBounds.labelHeight + 2 : 18;
+        let labelLift = 0;
+        if (!actualFrame.hidden && Math.abs(actualTop - markerTop) < labelSpacing) {
+          const minDistance = draftTwo ? (actualFrame.offsetWidth + targetFrame.offsetWidth) / 2
+            : (actualValue.length + targetValue.length) * 4 + 12;
+          if (Math.abs(actualX - x) < minDistance) labelLift = labelSpacing;
+        }
+        const tipOffset = draftTwo ? 0 : -3;
+        actualMarker.style.left = actualX - 1 + "px";
+        actualMarker.style.top = actualTop - labelLift + "px";
+        actualMarker.style.height = actualHeight + labelLift + "px";
+        targetFrame.style.left = x + "px";
+        targetFrame.style.top = markerTop + tipOffset + "px";
+        actualFrame.style.left = actualX + "px";
+        actualFrame.style.top = actualTop + tipOffset - labelLift + "px";
+        if (draftTwo) {
+          targetFrame.style.setProperty("--romb-stem-height", height + "px");
+        } else {
+          frameControl.style.setProperty("--brand-thumb-height", height + 8 + "px");
+          frameControl.style.setProperty("--brand-thumb-margin", markerTop - playBounds.trackTop - 4 + "px");
+          frameControl.style.setProperty("--brand-thumb-shift", y - playBounds.trackCenter + "px");
+        }
+        const radius = height / 2;
+        for (const {diamond, box, geometry} of textMasks) {
+          if (!geometry) continue;
+          const {left, top, sx, sy} = geometry;
+          diamond.setAttribute("points", [[x,y-radius],[x+radius,y],[x,y+radius],[x-radius,y]]
+            .map(([px,py]) => (box.x + (px-left)*sx) + "," + (box.y + (py-top)*sy)).join(" "));
+        }
+      };
+      const positionBrandScrubber = () => {
+        const name = brandName.getBoundingClientRect(), domain = brandDomain.getBoundingClientRect();
+        const anchor = brandAnchor.getBoundingClientRect(), playRect = playCell.getBoundingClientRect();
+        const start = Math.min(name.left, domain.left), top = Math.min(name.top, domain.top, playRect.top);
+        if (!name.width || !domain.width) return;
+        if (draftTwo && fieldBoard) {
+          const clearance = Math.max(42, Math.ceil(innerHeight - anchor.top) + 6);
+          const value = clearance + "px";
+          if (fieldBoard.style.getPropertyValue("--romb-bottom-space") !== value)
+            fieldBoard.style.setProperty("--romb-bottom-space", value);
+        }
+        frameControl.style.left = start - anchor.left + "px";
+        frameControl.style.top = top - anchor.top + "px";
+        frameControl.style.width = Math.max(name.right, domain.right) - start + "px";
+        frameControl.style.height = Math.max(name.bottom, domain.bottom, playRect.bottom) - top + "px";
+        playBounds = {trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
+          bottom:playRect.bottom-anchor.top, height:playRect.height, labelHeight:targetFrame.offsetHeight, trackTop:top-anchor.top,
+          trackCenter:(top+Math.max(name.bottom, domain.bottom, playRect.bottom))/2-anchor.top};
+        frameControl.style.setProperty("--brand-track-height", playRect.height + "px");
+        for (const entry of textMasks) {
+          const rect = entry.svg.getBoundingClientRect();
+          entry.geometry = rect.width && rect.height ? {left:rect.left-anchor.left, top:rect.top-anchor.top,
+            sx:entry.box.width/rect.width, sy:entry.box.height/rect.height} : null;
+        }
+        syncFrameSlider();
+      };
+      const brandResize = new ResizeObserver(positionBrandScrubber);
+      for (const element of [brandName, brandDomain, brandAnchor, play]) brandResize.observe(element);
+      window.addEventListener("resize", positionBrandScrubber);
+      document.addEventListener("fullscreenchange", positionBrandScrubber);
+      requestAnimationFrame(positionBrandScrubber);
+    }
+    return updateBrandFramePresentation;
+  }
+
+  function delayAt(speedStep) {
+    const position = speedStep / 50 - 1;
+    // Keep existing slider settings; the extra 16 positions count down to zero.
+    return speedStep > 100 ? Math.max(0, 16 - (speedStep - 100))
+      : Math.round(115 * (position <= 0 ? 16 ** -position : (16 / 115) ** position));
+  }
+
+  return {delayAt,hubSliderThumbWidth,hubSliderThumbHalf,sliderThumbX,syncSliderOutline,
+          mountControls,mountStrobe,mountBrand,mountStepEditor,bindSpeed};
+})();

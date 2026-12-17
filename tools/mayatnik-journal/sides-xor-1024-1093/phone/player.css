@@ -1280,3 +1280,49 @@ html:has(#verticalFilm[open]){overflow:hidden}
 #allCopies.even #allPrimary{color:#ffbd75}
 #allCopies.even #allSecondary{color:#82e2df}
 #motion.running #allCopies :is(#allPrimary,#allSecondary){color:#acc6cf}
+
+/* Reserve the space under the filmstrip while keeping the player above the scene. */
+body:has(#playerRhomb:not([hidden])) {
+  --bottom-player:calc(65px + env(safe-area-inset-bottom));
+  padding-bottom:var(--bottom-player);
+}
+@media (max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse) {
+  body:has(#playerRhomb:not([hidden])) { --bottom-player:calc(103px + env(safe-area-inset-bottom)); }
+}
+body:has(#playerRhomb:not([hidden])) #studio {
+  --available:max(120px,calc(100svh - var(--reel) - 20px - var(--bottom-player)));
+  min-height:calc(100svh - var(--bottom-player));
+}
+body:has(#playerRhomb:not([hidden])) #studio.filmActive {
+  min-height:0; height:calc(100dvh - var(--bottom-player));
+}
+#studio:not(.filmActive) #filmConsole { bottom:var(--bottom-player,0px); }
+@media (min-width:1111px) and (min-height:501px) {
+  #studio:not(.filmActive) #filmConsole { bottom:auto; }
+}
+#playerRhomb {
+  position:fixed; inset:0; z-index:100; pointer-events:none;
+  --gz-h:24px; --gz-bg:#0b1117; --text:#eef9ff; --bg:#0b1117; --cyan:#65d8e1;
+}
+#playerRhomb #rhomb-pendulum { line-height:1; }
+#playerRhomb .romb-frame-slider { appearance:none; touch-action:none; }
+#playerRhomb .romb-frame-track { position:relative; }
+#playerRhomb .romb-strobe-frequency input { appearance:textfield; }
+#playerRhomb .romb-strobe-options[hidden] { display:none; }
+#pictures.previewInverted :is(#stage,.family,.pastFrame) { filter:invert(1); }
+
+#studio #layoutToggle{background:#303030;color:#eee;min-height:32px;padding:0 5px}
+#studio #layoutToggle:enabled:is(:hover,:focus-visible){background:#444}
+#pictures.customLayout {
+  display:block; position:relative; isolation:isolate; overflow:hidden;
+  width:var(--space);height:var(--available);min-width:0;
+}
+#pictures.customLayout > :not(#layoutOutput,#progress),
+#pictures.customLayout::before,#pictures.customLayout::after {visibility:hidden;pointer-events:none}
+#pictures.customLayout #layoutOutput {
+  display:block;position:absolute;inset:0;width:100%;height:100%;cursor:grab;
+  touch-action:none;image-rendering:pixelated;background:#0c1117;
+}
+#pictures.customLayout #layoutOutput:active{cursor:grabbing}
+#pictures.previewInverted #layoutOutput{filter:invert(1)}
+#pictures.customLayout #progress{z-index:2}

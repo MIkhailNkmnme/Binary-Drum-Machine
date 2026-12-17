@@ -218,7 +218,7 @@ window.XorPlayerLayout=(()=>{
     ctx.restore();
   }
 
-  function mount({frame:readFrame,transport,freeze,onClose,assemblyParts,phaseGrid}){
+  function mount({frame:readFrame,transport,freeze,onClose,onViewChange,assemblyParts,phaseGrid}){
     let partsMode=false,phaseTiles,partTiles,partsKey,phaseKey,initialScale,sheets,cache,composite;
     const partsButton=$("layoutParts"),phasesButton=$("layoutPhases");
     function frame(){
@@ -285,8 +285,10 @@ window.XorPlayerLayout=(()=>{
       });
     }
     function save(){
-      try{localStorage.setItem(key,JSON.stringify(positions()))}catch{
-        tip.textContent="Память браузера недоступна. Сборка сохранится только до закрытия.";
+      const list=positions();
+      savedHere.set(key,list);
+      try{localStorage.setItem(key,JSON.stringify(list))}catch{
+        tip.textContent="Память браузера недоступна. Сборка сохранится до перезагрузки страницы.";
         tip.hidden=false;
       }
     }
@@ -501,21 +503,13 @@ window.XorPlayerLayout=(()=>{
       drawPath(mini,scale,x,y,true);
       drawGuides(mini,guides,scale,x,y,true);
     }
-    function render(){
-      if(!dialog.open)return;
-      if(running){
-        const now=performance.now(),elapsed=now-lastTime;
-        if(elapsed<1000/30){schedule();return}
-        lastTime=now;
-        motion.advance(tiles,Math.min(elapsed,250)/1000);
-        schedule();
-      }
-      const f=frame(),[width,height]=size(canvas);
+    // Both surfaces sample the original cells. Never re-use a screenshot of the editor.
+    function paintTiles(surface,ctx,camera,zoom){
+      const f=frame(),[width,height]=size(surface);
       // Snap to screen pixels when enlarged, and to source cells when reduced.
       const origin=(c,length)=>zoom>1?Math.round((c+.5)*zoom-length/2)/zoom:
         Math.round(c)-Math.floor(length/2)/zoom-Math.floor(.5/zoom);
       const left=origin(camera.x,width),top=origin(camera.y,height);
-      view={left,top,w:width/zoom,h:height/zoom};
       const x0=Math.floor(left),y0=Math.floor(top);
       const dx=(x0-left)*zoom,dy=(y0-top)*zoom;
       const w=zoom<1?width:Math.ceil((width-dx)/zoom);
@@ -546,6 +540,20 @@ window.XorPlayerLayout=(()=>{
           }
         }
       }
+      return {left,top,width,height};
+    }
+    function render(){
+      if(!dialog.open)return;
+      if(running){
+        const now=performance.now(),elapsed=now-lastTime;
+        if(elapsed<1000/30){schedule();return}
+        lastTime=now;
+        motion.advance(tiles,Math.min(elapsed,250)/1000);
+        schedule();
+      }
+      const {left,top,width,height}=paintTiles(canvas,ctx,camera,zoom);
+      view={left,top,w:width/zoom,h:height/zoom};
+      const f=readFrame();
       drawPath(ctx,zoom,(.5-left)*zoom,(.5-top)*zoom,false);
       drawGuides(ctx,guides,zoom,(.5-left)*zoom,(.5-top)*zoom);
       const tile=selected();
@@ -800,15 +808,94 @@ window.XorPlayerLayout=(()=>{
       e.preventDefault();
       if(!e.repeat||Object.hasOwn(moves,name))action(name);
     });
+    const output=$("layoutOutput"),toggle=$("layoutToggle");
+    let contextKey,selectionKey,applied=false,available=false,pan;
+    let previewCenter,previewZoom;
+    // The same positions remain usable when browser storage is disabled.
+    const savedHere=new Map();
+    function rememberLayer(){
+      const choice={parts:partsMode,enabled:applied};
+      savedHere.set(selectionKey,choice);
+      try{localStorage.setItem(selectionKey,JSON.stringify(choice))}catch{}
+    }
+    function readLayer(){
+      if(savedHere.has(selectionKey))return savedHere.get(selectionKey);
+      try{
+        const choice=JSON.parse(localStorage.getItem(selectionKey));
+        if(typeof choice?.parts==="boolean"&&typeof choice.enabled==="boolean")return choice;
+      }catch{}
+      return null;
+    }
+    function resetView(){
+      previewCenter=previewZoom=null;
+    }
+    function drawOutput(){
+      if(!applied||dialog.open||output.hidden||!tiles.length)return;
+      const [w,h]=size(output);
+      const f=frame();
+      const boxes=tiles.map(t=>raster(t,f.raw.width));
+      const x=Math.min(...boxes.map(b=>b.x)),y=Math.min(...boxes.map(b=>b.y));
+      const width=Math.max(...boxes.map(b=>b.x+b.width))-x;
+      const height=Math.max(...boxes.map(b=>b.y+b.height))-y;
+      previewCenter??={x:x+Math.floor(width/2),y:y+Math.floor(height/2)};
+      const fit=Math.min(w/Math.max(1,width),h/Math.max(1,height));
+      previewZoom??=clamp(2**Math.floor(Math.log2(fit)),minZoom,8);
+      paintTiles(output,output.getContext("2d"),previewCenter,previewZoom);
+      return {zoom:previewZoom,height};
+    }
+    function changeOutputZoom(dir,e){
+      const previous=previewZoom;
+      if(!dir||!previous)resetView();
+      else{
+        previewZoom=clamp(previous*2**dir,minZoom,8);
+        if(e){
+          const rect=output.getBoundingClientRect(),shift=1/previous-1/previewZoom;
+          previewCenter.x+=((e.clientX-rect.left)/rect.width-.5)*output.width*shift;
+          previewCenter.y+=((e.clientY-rect.top)/rect.height-.5)*output.height*shift;
+        }
+      }
+      onViewChange();
+    }
+    output.addEventListener("wheel",e=>{
+      if(e.ctrlKey||e.metaKey||!e.deltaY)return;
+      e.preventDefault();
+      changeOutputZoom(-Math.sign(e.deltaY),e);
+    },{passive:false});
+    output.onpointerdown=e=>{
+      if(e.button||!e.isPrimary||!previewCenter)return;
+      output.setPointerCapture(e.pointerId);
+      pan={id:e.pointerId,x:e.clientX,y:e.clientY,origin:{...previewCenter}};
+    };
+    output.onpointermove=e=>{
+      if(pan?.id!==e.pointerId)return;
+      previewCenter={x:pan.origin.x-(e.clientX-pan.x)*devicePixelRatio/previewZoom,
+        y:pan.origin.y-(e.clientY-pan.y)*devicePixelRatio/previewZoom};
+      drawOutput();
+    };
+    output.onlostpointercapture=()=>{pan=null};
+    output.ondblclick=()=>transport("play");
+    toggle.onclick=()=>{
+      applied=!applied;
+      rememberLayer();
+      onViewChange();
+    };
+    const entry="xorLayoutEditor";
+    window.addEventListener("popstate",()=>{
+      if(dialog.open&&!window.history.state?.[entry])dialog.close();
+    });
     dialog.addEventListener("close",()=>{
       if(chooser.open)chooser.close();
       pauseRoutes();closeRoutes();
       endDrag(false);
       clearGuides();
       cancelAnimationFrame(request);request=0;
-      image=ink=values=view=overview=sheets=cache=composite=phaseTiles=partTiles=null;
-      tiles=[];
-      canvas.width=cells.width=1;
+      save();
+      available=applied=true;
+      rememberLayer();
+      resetView();
+      view=overview=null;
+      canvas.width=1;
+      if(window.history.state?.[entry])window.history.back();
       onClose();
     });
     if(window.ResizeObserver){
@@ -819,7 +906,7 @@ window.XorPlayerLayout=(()=>{
     function initTiles(initial){
       return initial.map(t=>({...t,turn:0,startX:t.x,startY:t.y,route:null,path:null}));
     }
-    function chooseLayer(parts){
+    function chooseLayer(parts,show=true){
       if(chooser.open)chooser.close();
       pauseRoutes();closeRoutes();endDrag(false);clearGuides();
       partsMode=parts;
@@ -835,10 +922,11 @@ window.XorPlayerLayout=(()=>{
       tiles=parts?partTiles:phaseTiles;
       if(!parts)for(const t of tiles)t.grid=phaseGrid(readFrame().raw,t.pathSteps);
       if(!tiles[0].loaded){
-        try{restore(JSON.parse(localStorage.getItem(key)))}catch{}
+        try{restore(savedHere.get(key)??JSON.parse(localStorage.getItem(key)))}catch{}
         tiles[0].loaded=true;
       }
       history=[];chosen=0;hand=false;
+      if(!show)return;
       partsButton.setAttribute("aria-pressed",String(parts));
       phasesButton.setAttribute("aria-pressed",String(!parts));
       phase.title=parts?"Выбрать часть сборки":"Выбрать поле или фазу";
@@ -857,20 +945,54 @@ window.XorPlayerLayout=(()=>{
     }
     partsButton.onclick=()=>{if(!partsMode)chooseLayer(true)};
     phasesButton.onclick=()=>{if(partsMode)chooseLayer(false)};
-    return {
-      get active(){return dialog.open},
-      refresh:schedule,
-      open(initial,id,scale,base){
-        if(dialog.open)return;
+    function prepare(id,base,initial,opening){
+      const context=base+"/"+id;
+      if(contextKey!==context){
+        contextKey=context;
+        selectionKey="xor.phone.applied.1:"+context;
         phaseKey="xor.phone.layout.1:"+id;
         partsKey="xor.phone.parts.1:"+base;
+        phaseTiles=partTiles=sheets=cache=composite=null;
+        tiles=[];key=null;
+        resetView();
+        const choice=readLayer();
+        available=!!choice;
+        applied=!!choice?.enabled;
+        partsMode=!!choice?.parts;
+      }
+      if(!phaseTiles&&(opening||applied)){
+        phaseTiles=initTiles(initial());
+        const parts=partsMode;
+        let saved=savedHere.has(partsKey);
+        try{saved||=!!localStorage.getItem(partsKey)}catch{}
+        if(saved||parts)chooseLayer(true,false);
+        if(!parts)chooseLayer(false,false);
+      }
+    }
+    return {
+      get active(){return dialog.open},
+      get showing(){return applied&&!output.hidden},
+      refresh:schedule,
+      resetView,changeOutputZoom,drawOutput,
+      show(id,base,initial,suspended){
+        if(dialog.open)return false;
+        if(!suspended)prepare(id,base,initial,false);
+        toggle.hidden=suspended||!available;
+        toggle.setAttribute("aria-pressed",String(applied));
+        const caption=applied?"Исходный вид":"Моя сборка";
+        if(toggle.textContent!==caption)toggle.textContent=caption;
+        output.hidden=suspended||!applied;
+        return !output.hidden;
+      },
+      open(initial,id,scale,base){
+        if(dialog.open)return;
+        prepare(id,base,initial,true);
         initialScale=scale;
-        phaseTiles=initTiles(initial);
         dialog.showModal();
-        let saved=false;
-        try{saved=!!localStorage.getItem(partsKey)}catch{}
-        if(saved)chooseLayer(true);
-        chooseLayer(false);
+        try{
+          if(!window.history.state?.[entry])window.history.pushState({...window.history.state,[entry]:true},"");
+        }catch{}
+        chooseLayer(partsMode);
       }
     };
   }

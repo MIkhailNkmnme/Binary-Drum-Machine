@@ -1,6 +1,7 @@
 "use strict";
 (() => {
 const $=id=>document.getElementById(id);
+let bottomTransport,adjacentPair=null;
 const guide=$("guide"),guideToggle=$("guideToggle"),openCode=$("openCode");
 const general=$("general"),modelGuide=$("modelGuide");
 const guideLinks=new Set(["#guide","#motion","#turns","#cycle","#general","#signatures","#filesGuide",
@@ -236,6 +237,7 @@ function syncCellGrid(){
   cellGridButton.title=(showCellGrid?"Скрыть":"Показать")+" границы ячеек при увеличении 4× и 8×";
 }
 function syncDisplayModes(){
+  bottomTransport?.sync();
   syncDiamondEdges();
   syncCellGrid();
   $("studio").classList.toggle("bitsOnly",bitsOnly);
@@ -1107,6 +1109,7 @@ function syncReady(keep=false,seeking=false){
   ready.disabled=readyFrames.length<2;
   ready.value=seeking?ready.max:i;
   ready.setAttribute("aria-valuetext","Готовый кадр "+reached);
+  bottomTransport?.sync();
 }
 function status(text,canStop=false){
   $("progress").hidden=!text;
@@ -1139,6 +1142,7 @@ function positionNumber(out,percent){
   out.style.transform="translateX(-"+percent*100+"%)";
 }
 function updateTracks(){
+  bottomTransport?.sync();
   for(const [el,id,label] of [[frame,"at"],[from,"begin","От"],[to,"end","До"]]){
     const exact=$(id);
     if(document.activeElement!==exact)exact.value=el.value;
@@ -2175,6 +2179,7 @@ function drawBoard(){
 }
 function showView(refreshSides=false){
   if(!field||vertical?.active)return;
+  if($("layoutOutput")&&showLayout())return;
   if(syncPass()){
     board=null;
     area={x:0,y:0,nx:1,ny:1};
@@ -2391,13 +2396,18 @@ function bindNavigation(){
     if(next&&!film)setMode("1");
     if(field)showView(true);
   };
-  views.forEach(b=>b.onclick=()=>view(b.dataset.view));
+  views.forEach(b=>b.onclick=()=>{
+    if(layoutEditor?.showing)layoutEditor.resetView();
+    view(b.dataset.view);
+  });
   $("less").onclick=()=>{
+    if(layoutEditor?.showing){layoutEditor.changeOutputZoom(-1);return}
     if(!$("schemePair").hidden)passPair.scaleBy(.5);
     else if(film)changeFilmScale(-1);
     else view(Math.max(1,(+mode||1)/2));
   };
   $("more").onclick=()=>{
+    if(layoutEditor?.showing){layoutEditor.changeOutputZoom(1);return}
     if(!field)return;
     if(!$("schemePair").hidden){passPair.scaleBy(2);return}
     if(film){changeFilmScale(1);return}
@@ -2505,6 +2515,7 @@ function bindNavigation(){
   }
   function resize(){
     syncPlayRadius();
+    if(layoutEditor?.showing)layoutEditor.resetView();
     if(field&&!busy){backgrounds.clear();paint()}
     if(!$("seekBand").hidden)showSeek(true);
   }
@@ -2518,6 +2529,176 @@ function bindNavigation(){
 // Use the original bit plane, including the complete path of the opened phase.
 // The editor owns its camera and layout, leaving the ordinary board untouched.
 let layoutEditor,openLayoutOnLoad=!openVerticalOnLoad&&params.get("layout")==="1";
+// Use the same template and controls as romb-2, without loading another engine.
+// Only the markup crosses the document boundary. Events belong to this player.
+function mountBottomTransport(template){
+  const ui=window.RhombTransport,host=$("playerRhomb");
+  const root=document.createElement("div");
+  root.id="rhomb-pendulum";
+  for(const id of ["romb-frame-control","romb-strobe-group"]){
+    root.append(document.importNode(template.getElementById(id),true));
+  }
+  host.append(root);
+  const byId=id=>root.querySelector("#"+id);
+  const playButton=byId("romb-play"),slider=byId("romb-frame-slider");
+  const speed=byId("romb-speed"),rate=byId("romb-speed-value");
+  const input=byId("romb-step-size"),minus=byId("romb-step-minus"),plus=byId("romb-step-plus");
+  const back=byId("romb-step-back"),next=byId("romb-step");
+  const reset=byId("romb-reset"),info=byId("romb-frame");
+  let manualPair=null;
+  function pair(at,delta){
+    const low=at===orbit().last?Math.max(0,at-delta):at;
+    return [low,Math.min(orbit().last,low+delta)];
+  }
+  function stepAdjacent(){
+    const at=stepOrigin();
+    if(!manualPair||manualPair.delta!==step||!manualPair.frames.includes(at)||manualPair.last!==orbit().last)
+      manualPair={frames:pair(at,step),delta:step,last:orbit().last};
+    const [a,b]=manualPair.frames;
+    stop();
+    launch(at===a?b:a,true);
+  }
+  function toggleAdjacent(){
+    if(adjacentPair){play();return}
+    stop();
+    adjacentPair=pair(current,1);
+    play(1);
+  }
+  ui.mountStepEditor(input,minus,plus,true,()=>step,()=>orbit().period);
+  input.maxLength=10;
+  input.oninput=()=>input.style.setProperty("--romb-step-digits",input.value.length||1);
+  input.onchange=()=>{setStep(input.value);input.value=step;input.oninput()};
+  input.onkeydown=e=>{if(e.key==="Enter")input.blur()};
+  ui.bindSpeed(speed,rate,true);
+  const controls=ui.mountControls({byId,draftTwo:true,modern:true,stepRow:(_,source)=>source.click(),
+    toggleAdjacent,stepAdjacent});
+  const strobe=mountPreviewStrobe(root,byId);
+  const present=ui.mountBrand({host:root,byId,draftTwo:true,branded:true,controls,
+    mountStrobeShortcuts:()=>strobe.controls,getFrames:()=>({actual:reached,target:+frame.value}),
+    syncFrameSlider:sync});
+  info.hidden=true;
+  controls.playSteps.setAttribute("aria-label","Шаг по кадрам");
+  const loop=byId("romb-adjacent-loop"),manual=byId("romb-adjacent-manual");
+  for(const [dir,button] of controls.playStepButtons){
+    button.title=dir<0?"Шаг назад":"Шаг вперёд";
+    button.setAttribute("aria-label",button.title);
+  }
+  const labels=root.querySelectorAll(".romb-brand-label");
+  const count=rate.appendChild(document.createElement("span"));
+  const grip=byId("romb-brand-frame-grip"),track=byId("romb-frame-control");
+  playButton.onclick=()=>play(playing?playDirection:1);
+  back.onclick=()=>stepFrame(-1);
+  next.onclick=()=>stepFrame(1);
+  reset.onclick=()=>$("zero").click();
+  slider.oninput=()=>{frame.value=slider.value;frame.oninput()};
+  slider.setAttribute("aria-label","Перемотка по надписи");
+  byId("romb-brand-target-frame").title="Потяните номер кадра вдоль надписи";
+  let customDelay=null;
+  function setRate(){
+    const ms=customDelay??1000/fps.value;
+    const unlimited=speed.valueAsNumber===117;
+    const text=unlimited?"макс.":ms?(1000/ms).toLocaleString("ru",{maximumFractionDigits:1}):"экран";
+    root.classList.toggle("romb-speed-unlimited",unlimited);
+    count.textContent=text;
+    rate.title=speed.title=ms?"Просмотр · "+text+" кадр/с":unlimited?"Максимальная скорость":"В темпе экрана";
+    speed.setAttribute("aria-valuetext",speed.title);
+    const progress=unlimited?100:92*speed.valueAsNumber/116;
+    const width=speed.clientWidth;
+    speed.style.setProperty("--speed-thumb-shift",((progress/100-speed.valueAsNumber/117)*Math.max(0,width-ui.hubSliderThumbWidth))+"px");
+    rate.style.left=ui.syncSliderOutline(controls.speedDecoration,width,progress)+"px";
+    controls.speedDecoration.track.style.setProperty("--speed-progress",progress+"%");
+  }
+  function usePreset(){
+    customDelay=null;
+    let best=0;
+    for(let i=1;i<=115;i++){
+      if(Math.abs(ui.delayAt(i)-1000/fps.value)<Math.abs(ui.delayAt(best)-1000/fps.value))best=i;
+    }
+    speed.value=best;
+    setRate();
+  }
+  speed.oninput=()=>{customDelay=ui.delayAt(speed.valueAsNumber);setRate()};
+  $("fps").addEventListener("click",e=>{if(e.target.closest("button"))usePreset()});
+  new ResizeObserver(setRate).observe(speed);
+  usePreset();
+  function sync(){
+    const unavailable=busy||!field;
+    host.inert=busy;
+    slider.max=frame.max;
+    slider.value=frame.value;
+    slider.disabled=grip.hidden=busy;
+    slider.setAttribute("aria-valuetext","Кадр "+reached+", цель "+frame.value);
+    const left=track.offsetLeft,width=slider.clientWidth;
+    const position=at=>left+ui.sliderThumbX(width,100*at/Math.max(1,+frame.max));
+    present(position(+frame.value),position(reached));
+    if(document.activeElement!==input)input.value=step;
+    input.oninput();
+    input.setAttribute("aria-valuemax",orbit().period);
+    input.setAttribute("aria-valuenow",step);
+    input.disabled=!!film?.spirals;
+    minus.disabled=input.disabled||step<=1;
+    plus.disabled=input.disabled||step>=orbit().period;
+    playButton.disabled=next.disabled=loop.disabled=manual.disabled=unavailable;
+    back.disabled=unavailable||stepOrigin()===0;
+    for(const label of labels)label.disabled=(label.dataset.direction==="back"?back:next).disabled;
+    for(const [,button,source] of controls.playStepButtons)button.disabled=source.disabled;
+    playButton.setAttribute("aria-pressed",String(playing));
+    playButton.title=playing?"Пауза":"Пуск";
+    playButton.setAttribute("aria-label",playButton.title);
+    loop.setAttribute("aria-pressed",String(!!adjacentPair));
+    loop.title=adjacentPair?"Остановить чередование":"Чередовать соседние кадры";
+    loop.setAttribute("aria-label",loop.title);
+    strobe.sync();
+  }
+  host.hidden=false;
+  sync();
+  return {sync,usePreset,delay:()=>customDelay??1000/fps.value,screenRate:()=>speed.valueAsNumber===116};
+}
+
+// Keep preview inversion separate from the user's palette, checkpoints and GIF.
+function mountPreviewStrobe(root,byId){
+  const bits=byId("romb-strobe-bits"),paint=byId("romb-strobe-paint");
+  const numerator=byId("romb-strobe-numerator"),denominator=byId("romb-strobe-denominator");
+  const frequency=byId("romb-strobe-frequency");
+  let auto=false,phase=0,last=current;
+  const active=button=>button.getAttribute("aria-pressed")==="true";
+  const press=(button,on)=>button.setAttribute("aria-pressed",String(on));
+  function choose(){
+    if(!active(bits)&&!active(paint))press(bitsOnly||scheme?bits:paint,true);
+  }
+  const {controls,strobeManualButton,strobeAutoButton}=RhombTransport.mountStrobe({
+    root:document,byId,draftTwo:true,fieldId:"pictures",
+    manual(){choose();auto=false;phase=phase>=1?0:1;sync()},
+    auto(){choose();auto=!auto;phase=0;sync()}
+  });
+  for(const button of [bits,paint]){
+    button.setAttribute("aria-controls","pictures");
+    button.onclick=()=>{
+      press(button,!active(button));
+      if(!active(bits)&&!active(paint)){auto=false;phase=0}
+      sync();
+    };
+  }
+  bits.title="Инверсия в режимах битов и схемы";
+  paint.title="Инверсия в цветном режиме";
+  denominator.parentElement.title="Число показанных кадров";
+  for(const el of [numerator,denominator]){
+    el.onchange=()=>{el.value=Math.min(9999,Math.max(1,Math.round(+el.value)||1));phase=0;sync()};
+    el.oninput=()=>frequency.style.setProperty("--romb-strobe-digits",Math.max(1,numerator.value.length,denominator.value.length));
+  }
+  function sync(){
+    if(auto&&current!==last)phase=(phase+(+numerator.value||1)/(+denominator.value||1))%2;
+    last=current;
+    const enabled=active(bits)||active(paint),on=phase>=1&&active(bitsOnly||scheme?bits:paint);
+    press(strobeManualButton,!auto&&enabled&&phase>=1);
+    press(strobeAutoButton,auto);
+    root.toggleAttribute("data-romb-strobe-active",enabled);
+    root.toggleAttribute("data-romb-strobe-inverted",on);
+    pictures.classList.toggle("previewInverted",on);
+  }
+  return {controls,sync};
+}
+
 function stepFrame(direction){
   if(!field||busy)return;
   const origin=stepOrigin();
@@ -2560,6 +2741,10 @@ function openLayout(){
   if(engine.calculatedFrame!==current){
     openLayoutOnLoad=true;launch(current);return;
   }
+  const {initial,id,base}=layoutContext();
+  layoutEditor.open(initial,id,Number(mode)||1,base);
+}
+function layoutContext(){
   layoutEditor??=window.XorPlayerLayout.mount({
     assemblyParts,phaseGrid,
     frame:()=>({raw:rawField,current,palette,inverted,playing,engine,model}),
@@ -2568,19 +2753,48 @@ function openLayout(){
       if(current!==+frame.value)launch(current);
     },
     transport:action=>action==="play"?play():stepFrame(action==="back"?-1:1),
+    onViewChange:()=>{
+      if(!field||busy)return;
+      if(engine.calculatedFrame!==current){reel.job=null;launch(current)}
+      else showView(true);
+    },
     onClose:()=>{
+      editingAssembly=false;
       if(field)paint();
       if(scheme&&changesOn&&current&&changes?.at!==current)launch(current);
     }
   });
   const depth=Math.min(availableDepth(),Math.max(1,visibleDepth)),d=devicePixelRatio;
-  const position=diamondPositioner(Math.round(pictures.clientWidth*d),Math.round(pictures.clientHeight*d),depth,1,0);
-  const tiles=[[],...[...sidePaths.values()].filter(path=>path.length<=depth)].map(path=>({
-    ...position(path),pathSteps:[...chain,...path],grid:phaseGrid(rawField,[...chain,...path]),name:schemeLabel(path)
-  }));
+  function initial(){
+    const position=diamondPositioner(Math.round(pictures.clientWidth*d),Math.round(pictures.clientHeight*d),depth,1,0);
+    return [[],...[...sidePaths.values()].filter(path=>path.length<=depth)].map(path=>({
+      ...position(path),pathSteps:[...chain,...path],grid:phaseGrid(rawField,[...chain,...path]),name:schemeLabel(path)
+    }));
+  }
   const base=[model,rows.value,rawField.width,rawField.height].join(":");
   const phaseKey=[rows.value,chain.join(""),depth].join(":");
-  layoutEditor.open(tiles,sidesMode()?phaseKey:model+":"+phaseKey,Number(mode)||1,base);
+  return {initial,id:sidesMode()?phaseKey:model+":"+phaseKey,base};
+}
+function showLayout(){
+  const {initial,id,base}=layoutContext();
+  const visible=layoutEditor.show(id,base,initial,!!film||editingAssembly);
+  pictures.classList.toggle("customLayout",visible);
+  if(!visible)return false;
+  board=null;
+  pictures.classList.remove("board","cropped","averaged","passView");
+  $("schemePair").hidden=true;
+  // A filmstrip thumbnail can temporarily own the engine. Keep the last
+  // displayed construction until its source frame has returned.
+  if(engine.calculatedFrame===current){
+    const pose=layoutEditor.drawOutput();
+    if(pose){
+      updateScale(1/pose.zoom,0,{height:pose.height},pose.height);
+      $("less").disabled=pose.zoom<=1/256;
+      $("more").disabled=pose.zoom>=8;
+    }
+    if(!busy&&!autoSave&&current===+frame.value)showFilm(1,1);
+  }
+  return true;
 }
 function paint(preview=false){
   if(!guide.hidden)guideSize();
@@ -2602,9 +2816,11 @@ function paint(preview=false){
 }
 function lock(value){
   busy=value;
+  bottomTransport?.sync();
   $("assemblyEdit").inert=value;
   modeButtons.forEach(b=>b.disabled=value);
   $("verticalOpen").disabled=$("layoutOpen").disabled=busy||!field;
+  if($("layoutToggle"))$("layoutToggle").disabled=busy;
   schemeButton.disabled=bitsButton.disabled=edgesButton.disabled=cellGridButton.disabled=value;
   $("paletteBar").inert=value;
   filmFrames.inert=$("filmConsole").inert=value;
@@ -2621,6 +2837,8 @@ function lock(value){
 function stop(){
   clearTimeout(timer);
   playing=false;
+  adjacentPair=null;
+  bottomTransport?.sync();
   $("play").setAttribute("aria-pressed","false");
   $("play").ariaLabel="Пуск";
   $("playBack").setAttribute("aria-pressed","false");
@@ -2704,11 +2922,21 @@ function launch(at,stepping=false){
       if(autoSave){autoSave=false;save(false);return}
       if(openFilm){openFilm=false;toggleFilm();return}
       if(openVerticalOnLoad&&!layoutEditor?.active){openVertical();return}
-      if(playing)timer=setTimeout(tick,Math.max(0,1000/fps.value-(performance.now()-started)));
+      if(playing){
+        const interval=bottomTransport?.delay()??1000/fps.value;
+        if(interval===0&&bottomTransport?.screenRate()){
+          requestAnimationFrame(()=>{if(playing&&valid(id))tick()});
+        }else timer=setTimeout(tick,Math.max(0,interval-(performance.now()-started)));
+      }
     }catch(e){stop();message(e)}
   },0);
 }
 function tick(){
+  if(adjacentPair){
+    const [a,b]=adjacentPair;
+    launch(current===a?b:a);
+    return;
+  }
   if(playDirection<0){
     if(pinned()){
       const min=+from.value,max=+to.value;
@@ -2754,6 +2982,7 @@ function play(direction=playDirection){
   if(!field||busy)return;
   if(playing&&direction===playDirection){stop();launch(reached);return}
   clearTimeout(timer);
+  if(playing)adjacentPair=null;
   playDirection=direction;
   playing=true;
   $("play").setAttribute("aria-pressed","true");
@@ -3847,6 +4076,8 @@ function bind(){
   $("cancel").onclick=()=>{version++;exporter?.cancel();status("Отмена…")};
   document.addEventListener("keydown",e=>{
     if(busy||e.defaultPrevented||e.isComposing||document.querySelector("dialog[open]"))return;
+    if(e.target.closest("#playerRhomb input"))return;
+    if(e.key===" "&&e.target.closest("#playerRhomb button,#layoutToggle"))return;
     if(watermark.isCodeShortcut(e)){
       e.preventDefault();openWatermarkDialog();return;
     }
@@ -4106,6 +4337,7 @@ async function restorePlayerCheckpoint(saved){
     delete filmCount.dataset.maximum;filmDensity=Number.isInteger(view.filmDensity)&&pitchFractions[view.filmDensity]?view.filmDensity:0;
     sideFocus=drag=null;phaseInfo();setLimits();setStep(Number.isInteger(view.step)?view.step:unitStepMode(model)?1:2);
     if([1,2,5,10,20].includes(Number(view.fps)))fps.value=view.fps;
+    bottomTransport?.usePreset();
     from.value=Number.isSafeInteger(view.from)?view.from:current;
     to.value=Number.isSafeInteger(view.to)?Math.max(+from.value,view.to):Math.min(orbit().last,current+31*step);
     frame.value=current;selectPic(0);
@@ -4131,12 +4363,17 @@ host.onload=async()=>{
   try{
     engine=await host.contentWindow.xorWallpaper;
     if(!engine)throw Error("Движок временно недоступен. Обновите страницу.");
-    mountPaint();bind();lock(false);
+    mountPaint();bind();
+    if($("playerRhomb")){
+      try{bottomTransport=mountBottomTransport(host.contentDocument)}
+      catch(error){console.error("Не удалось подключить нижний пульт",error)}
+    }
+    lock(false);
     if(params.get("paint")==="1"&&$("paintBox").hidden)$("paintToggle").click();
     if(!await checkpointUI.start())configure(window.ZKOffline?0:+frame.value);
   }catch(e){message(e)}
 };
 if(window.ZKOffline)host.srcdoc=window.ZKOffline.engine;
-else host.src="/mayatnik/romb-2.html?wallpaper=1093&v=578";
+else host.src="/mayatnik/romb-2.html?wallpaper=1093&v=579";
 document.body.append(host);
 })();
