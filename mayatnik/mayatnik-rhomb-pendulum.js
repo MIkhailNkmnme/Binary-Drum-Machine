@@ -549,13 +549,30 @@
   function beginHandLoop() {
     stop();
     if (handLoop) handLoop=null;
-    else handLoop={first:frame,last:frame,base:handLoopBase()};
+    else handLoop={first:frame,last:frame};
     syncTransport();
   }
-  function handLoopBase() {
-    return {...captureMotionState(),width:field.W,height:field.H,
-      bits:field.val.slice(),apexWave:structuredClone(apexWave),voidLevels:field.voidLevels?.slice(),
-      ink:field.ink?.slice(),inkInput:field.inkInput?.slice()};
+  // Повторяем записанные смещения. Положение и накопленные биты продолжают
+  // меняться, даже если в записи всего одна стрелка.
+  function extendHandLoop() {
+    if (!manualField() || privateRunDepth) return;
+    const {first,last}=handLoop;
+    if (frame===first && handLoop.x===undefined) {
+      const point=sourceRhombs(false)[0] ?? {center:column,top:verticalCenter()};
+      handLoop.x=point.center-horizontalCenter();
+      handLoop.y=point.top-verticalCenter();
+    }
+    if (frame<last || last<=first || manualTurns.at(-1)?.[0]>frame) return;
+    const length=last-first;
+    const slot=first+1+(frame-last)%length;
+    const source=turnAt(slot), end=turnAt(last);
+    if (source?.[0]!==slot || !end || handLoop.x===undefined) return;
+    const repeats=Math.floor((frame-first)/length);
+    const turn=source.slice();
+    turn[0]=frame+1;
+    turn[1]+=repeats*(end[1]-handLoop.x);
+    turn[2]+=repeats*(end[2]-handLoop.y);
+    manualTurns.push(turn);
   }
   function manualLoopReady() {
     return steering && handLoop && handLoop.last>handLoop.first && canSteer();
@@ -572,15 +589,6 @@
     const x=openFieldWidth ? 0 : dw/2, y=openFieldHeight ? 0 : dh/2;
     view.x+=options.square ? (x+y)*Math.SQRT1_2 : x;
     view.y+=options.square ? (y-x)*Math.SQRT1_2 : y;
-  }
-  function rewindHandLoop() {
-    const {base,first}=handLoop;
-    if (!base) return seek(first,0,true);
-    resizeForReplay(base.width,base.height);
-    restoreCheckpoint(first,base);
-    frameDifference=previousFrameBits=differenceAnchor=null;
-    subframe=0;
-    syncTransport();redraw();
   }
   // Прибавляем целые пары с обеих сторон, чтобы сохранить фазы решётки
   // и чётность размеров, в том числе при дробной ширине.
@@ -615,8 +623,12 @@
     }
     manualTurns=next;
     if (handLoop) {
-      if (frame<handLoop.first || frame>handLoop.last) handLoop=null;
-      else handLoop.last=frame+1;
+      if (frame<handLoop.first || frame>handLoop.last) handLoop={first:frame,last:frame};
+      if (frame===handLoop.first) {
+        handLoop.x=turn[1]-dx;
+        handLoop.y=turn[2]-dy;
+      }
+      handLoop.last=frame+1;
     }
     for (const t of checkpoints.keys()) if (t>frame) checkpoints.delete(t);
     phasePreviews?.clear();
@@ -708,7 +720,7 @@
     loopButton=document.createElement("button");
     loopButton.id="romb-manual-record";loopButton.className="gz-hx";loopButton.type="button";
     loopButton.style.gridColumn="1 / -1";
-    loopButton.title="Запомнить ходы от этого кадра. После стрелок нажмите ▶ для повтора по кругу. Повторное нажатие на запись снимает цикл.";
+    loopButton.title="Запишите стрелки и нажмите ▶. Движение продолжится с последней позиции. Одна ↓ повторяется вниз на каждом кадре. Чтобы завершить запись, нажмите эту кнопку ещё раз.";
     loopButton.setAttribute("aria-label","Запись ручных ходов для повтора по кругу");
     const rec=document.createElement("span");
     rec.className="gz-nm";rec.dataset.userLabel="";rec.textContent="Запись";loopButton.append(rec);
@@ -2201,10 +2213,10 @@
     handLoop=null;
     if (shared?.manual && manualField()) {
       const {turns,whole,loop}=shared.manual;
-      manualTurns=turns;
+      manualTurns=turns.slice();
       wholeSource=whole;
       steering=!scenePlayer && mainTab;
-      if (steering && loop) handLoop={first:loop.first,last:loop.last,base:null};
+      if (loop) handLoop={first:loop.first,last:loop.last};
     }
     phasePreviews?.clear();
     pinnedRows = pendingRowPin = null;
@@ -4186,8 +4198,7 @@
   }
 
   function advanceFrame() {
-    // При открытии ссылки восстанавливаем матрицу старта повтора из самого построения.
-    if (handLoop && !handLoop.base && frame===handLoop.first && !privateRunDepth) handLoop.base=handLoopBase();
+    if (handLoop) extendHandLoop();
     patternMarks = null;
     const previous = field;
     let previousBits = null;
@@ -15409,7 +15420,12 @@
     const scene=captureShareScene();
     if (manualField() && (manualTurns.length || handLoop) && !scene.animatrix) {
       scene.manual={turns:manualTurns,whole:wholeSource};
-      if (handLoop) scene.manual.loop={first:handLoop.first,last:handLoop.last};
+      if (handLoop) {
+        const {first,last}=handLoop;
+        scene.manual.loop={first,last};
+        // Автоматические повторения восстанавливаются по номеру кадра.
+        if (last>first) scene.manual.turns=manualTurns.filter(t=>t[0]<=last);
+      }
     }
     return scene;
   }
@@ -17081,8 +17097,7 @@
     const waitingForSearch = readyForStep && searchBlocksStep();
     if (readyForStep && !waitingForSearch) {
       if (playing && manualLoopReady()) {
-        if (frame>=handLoop.last) { rewindHandLoop(); nextBatchAt=now+delay; }
-        else pending=1;
+        pending=1;
       } else if (queuedSearchStep) {
         const step = queuedSearchStep;
         queuedSearchStep = null;
@@ -17122,7 +17137,7 @@
             advanceFrame();
             pending--;
           } catch (error) {
-            if (!(error instanceof RangeError) || !(openFieldWidth || openFieldHeight)) throw error;
+            if (!(error instanceof RangeError) || !(openFieldWidth || openFieldHeight || manualTurns.length)) throw error;
             fieldError = error.message;
             if (hubTriangleFeed && feedRequest) {
               window.parent.postMessage({type:"zerk-hub-layer-error",request:feedRequest.request,message:fieldError}, location.origin === "null" ? "*" : location.origin);
@@ -18814,7 +18829,6 @@
     if (steering && handLoop) {
       if (playing || pending) {stop();redraw();return;}
       if (!manualLoopReady()) return;
-      if (frame<handLoop.first || frame>=handLoop.last) rewindHandLoop();
       beginPlayback(1);
       nextBatchAt=performance.now()+delay;
       return;
