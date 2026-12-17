@@ -697,12 +697,23 @@ $('frame').onchange = e => {
   else e.target.value=project.t;
 };
 document.addEventListener('keydown',e => {
-  if (e.target.matches('input,select,textarea') || e.altKey || e.metaKey || e.ctrlKey) return;
-  if (e.code === 'Space' && (!e.target.closest('button') || e.target.closest('#strip,.transport'))) toggle();
-  else if (e.key === 'ArrowRight') move(1);
-  else if (e.key === 'ArrowLeft') move(-1);
-  else return;
-  e.preventDefault();
+  if (e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey) return;
+  const direction = e.key==='ArrowRight' || e.key==='ArrowUp' ? 1 :
+    e.key==='ArrowLeft' || e.key==='ArrowDown' ? -1 : 0;
+  if (direction) {
+    // В раскрытом списке стрелки перемещают выделение до подтверждения.
+    if (e.target.matches('select') && CSS.supports('selector(:open)') && e.target.matches(':open')) return;
+    e.preventDefault();
+    // Сначала применяем ввод, чтобы шаг считался от набранного кадра.
+    if (e.target.matches('input,select,textarea')) e.target.blur();
+    move(direction);
+    return;
+  }
+  if (e.target.matches('input,select,textarea')) return;
+  if (e.code === 'Space' && (!e.target.closest('button') || e.target.closest('#strip,.transport'))) {
+    e.preventDefault();
+    toggle();
+  }
 });
 
 function download(blob,ext,t) {
