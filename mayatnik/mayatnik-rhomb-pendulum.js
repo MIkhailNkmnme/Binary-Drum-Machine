@@ -558,7 +558,6 @@
         scene.frame=frame+1;
         scene.lap=0;
         reset(scene,{keepScale:true});
-        save();
         return;
       }
       if(H>field.H) {
@@ -576,24 +575,28 @@
     subframe=0;
     fieldError="";
     advanceFrame();
-    syncTransport();syncEdgeButtons();save();announcePosition();redraw();
+    syncTransport();syncEdgeButtons();announcePosition();redraw();
   }
   function clearTurns() {
-    if (!manualTurns.length || !canSteer()) return;
+    if (!manualTurns.length) return;
+    if (!manualField() || fieldWave?.values || !field) {
+      manualTurns=[];
+      syncSteering();
+      return;
+    }
     stop();
     manualTurns=[];
     const scene=captureShareScene();
     scene.routes=scene.routes.map(entries=>new Map(entries));
     scene.lap=0;
     reset(scene,{keepScale:true});
-    save();
   }
   function mountSteering(anchor) {
     const toggle=steeringButton=document.createElement("button");
     toggle.type="button";
     toggle.id="romb-manual-toggle";
     toggle.className="gz-hx";
-    toggle.title="Включить или выключить ручной ход Серпинского от текущего кадра. Стрелки сдвигают источник на одну клетку.";
+    toggle.title="Временные ходы Серпинского от выбранного кадра. При выключении пульта, открытии ссылки или обновлении страницы кадр строится без ручных ходов.";
     toggle.setAttribute("aria-controls","romb-manual-pad");
     toggle.setAttribute("aria-pressed","false");
     toggle.setAttribute("aria-expanded","false");
@@ -604,8 +607,12 @@
       if (!steering && !canSteer()) return;
       cancelStroke();
       steering=!steering;
+      if (!steering && manualTurns.length) {
+        clearTurns();
+        return;
+      }
       stop();
-      syncSteering();save();redraw();
+      syncSteering();redraw();
     };
     const pad=steeringPad=document.createElement("div");
     pad.id="romb-manual-pad";
@@ -630,6 +637,10 @@
     steeringPosition=document.createElement("output");
     steeringPosition.style.cssText="grid-column:1 / -1;text-align:center;color:#a6e9e5;font:12px/16px monospace";
     steeringPosition.title="Положение источника от центра поля. X растёт вправо, Y вниз.";
+    const hint=document.createElement("small");
+    hint.style.cssText="grid-column:1 / -1;text-align:center;color:#ffc269;font:11px/15px system-ui";
+    hint.textContent="До выключения";
+    hint.title=toggle.title;
     wholeButton=document.createElement("button");
     wholeButton.type="button";wholeButton.id="romb-manual-whole";
     wholeButton.className="gz-hx";wholeButton.style.gridColumn="1 / -1";
@@ -638,9 +649,9 @@
     name.className="gz-nm";name.textContent="Целиком";wholeButton.append(name);
     wholeButton.onclick=()=>{
       stop();wholeSource=!wholeSource;
-      syncSteering();save();
+      syncSteering();
     };
-    pad.append(steeringPosition,wholeButton);
+    pad.append(steeringPosition,wholeButton,hint);
     anchor.after(toggle,pad);
   }
   const zeroButtons=new Map();
@@ -1282,9 +1293,12 @@
     options.fillBetweenVertical = saved.fillBetweenVertical !== false;
     options.fillBetweenHorizontal = saved.fillBetweenHorizontal !== false;
     options.zeroPairEmpty = draftTwo && saved.zeroPairEmpty === true;
-    steering=!!steeringButton && saved.steering===true;
-    wholeSource=!!wholeButton && saved.wholeSource===true;
-    manualTurns=draftTwo && validTurns(saved.manualTurns) ? saved.manualTurns : [];
+    // Временные ходы живут только до выхода из ручного режима.
+    // В том числе не воспроизводим историю из ссылок 0.584–0.586.
+    cancelStroke();
+    steering=false;
+    wholeSource=false;
+    manualTurns=[];
     options.zeroFrontOne = draftTwo && saved.zeroFrontOne === true;
     options.zeroNeedsOne = draftTwo && saved.zeroNeedsOne === true;
     options.buildMode = ["xor", "xnor", "or", "and"].includes(saved.buildMode) ? saved.buildMode
@@ -1447,9 +1461,6 @@
     const heightChoice = heightFactor?.value || width.value;
     return {
       ...(builder?.active ? {rhombBuilder:builder.capture()} : {}),
-      ...(steering ? {steering:true} : {}),
-      ...(wholeSource ? {wholeSource:true} : {}),
-      ...(manualTurns.length ? {manualTurns} : {}),
       rows: Number(size.value), factor: ["unlimited", "fraction"].includes(width.value) ? width.value : Number(width.value),
       step: stepCount(), speed: Number(speed.value),
       verticalMotion: verticalMotion.value, halves: {x: halves.x?.value, y: halves.y?.value},
@@ -15245,6 +15256,18 @@
     } catch { /* Fall back to the live previous frame. */ }
   }
 
+  // Старые локальные настройки могли содержать даже уже выключенный пульт.
+  function forgetStoredTurns() {
+    if (!steeringButton) return;
+    try {
+      const saved=JSON.parse(localStorage.getItem(storageKey));
+      if (!saved || !("manualTurns" in saved || "steering" in saved || "wholeSource" in saved)) return;
+      delete saved.manualTurns;
+      delete saved.steering;
+      delete saved.wholeSource;
+      localStorage.setItem(storageKey,JSON.stringify(saved));
+    } catch { /* Настройки могут быть недоступны. */ }
+  }
   function saveReloadScene() {
     if (scenePlayer) return;
     try {
@@ -18752,7 +18775,12 @@
       redraw();
     }
   });
-  byId("romb-reset").addEventListener("click", () => fieldWave?.values ? fieldWave.seek(0) : reset(undefined, {keepScale:true}));
+  byId("romb-reset").addEventListener("click", () => {
+    if (fieldWave?.values) return fieldWave.seek(0);
+    cancelStroke();
+    manualTurns=[];
+    reset(undefined, {keepScale:true});
+  });
   byId("romb-copy-rhombs")?.addEventListener("click", () => {
     if (rhombCopiesUnavailable() || recording || liveRecorder?.active) return;
     showRhombCopies = !showRhombCopies;
@@ -20498,6 +20526,7 @@
       }
     });
   } else {
+    forgetStoredTurns();
     const reloadScene = mainTab && !scenePlayer ? readReloadScene() : null;
     if (reloadScene) {
       sharedScene = reloadScene;
