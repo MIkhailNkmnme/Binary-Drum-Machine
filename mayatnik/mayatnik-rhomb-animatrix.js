@@ -1,4 +1,4 @@
-/* Ромбовая Аниматрица v0.018 */
+/* Ромбовая Аниматрица v0.019 */
 (() => {
   "use strict";
 
@@ -307,11 +307,14 @@
     }
 
     function startRowDraft(count, target = 0) {
-      const preview = blocks.map(block => {
+      const preview = blocks.map((block,index) => {
         // The spare bank is idle while an ordinary pass is paused.
         block.spare.set(block.values);
-        return {...block, values:block.spare, source:{...block.source, val:block.spare},
+        const draft={...block, values:block.spare, source:{...block.source, val:block.spare},
           areaPainter:null, differenceBits:null, changedBounds:new Map()};
+        if (host.inkLab?.active) draft.paintCell=host.inkLab.waveStep(draft,block.source,false,
+          pass+1,sweepDirection==='up',wrapRows && pass>0,index,true);
+        return draft;
       });
       rowDraft = {blocks:preview, row:0, count, target};
     }
@@ -335,7 +338,10 @@
         if (direction > 0) {
           const {firstCell, firstRow, endRow} = draft;
           for (let cell = from; cell < end; cell++) {
-            const bit = nextValue(inputFromSweep(draft.values, original.values, cell, -stride * W, loop), original.values[cell], rule);
+            const input=inputFromSweep(draft.values,original.values,cell,-stride*W,loop);
+            const old=original.values[cell];
+            let bit=nextValue(input,old,rule);
+            if (draft.paintCell) bit=draft.paintCell(cell,input,old,bit);
             draft.values[cell] = bit;
             if (bit >= 0) {
               draft.firstCell = Math.min(draft.firstCell, cell);
@@ -348,6 +354,7 @@
           }
         } else {
           draft.values.set(original.values.subarray(from, end), from);
+          if (draft.paintCell && original.source.ink) draft.source.ink.set(original.source.ink.subarray(from,end),from);
           const bounds = draft.changedBounds.get(row);
           if (bounds) {
             Object.assign(draft, bounds);
@@ -395,7 +402,7 @@
       flow = {direction:sweepDirection, wrapRows}) {
       const pending = isolated ? items.map(block => ({...block, previous:block.values,
         differenceBits:host.needsPrevious?.() ? new Int8Array(block.values.length) : null,
-        values:block.spare, source:{W:block.source.W, H:block.source.H, val:block.spare}})) : items;
+        values:block.spare, source:{W:block.source.W,H:block.source.H,val:block.spare,ink:block.source.ink,inkInput:block.source.inkInput}})) : items;
       if (isolated) pending.forEach((block, index) => host.prepareStep?.(block, items[index]));
       return {blocks:pending, pass:initial ? -1 : pass, target, phase:initial ? 'rewind' : null,
         block:0, cell:0, first:0, last:-1, zeroes:0, mode:waveMode, apexSeed:seedMode,
@@ -405,7 +412,7 @@
       return (lanes ?? []).reduce((total, lane) => total + (lane.cells.size + lane.front.size) * 32, 0);
     }
     function memoryBytes(items) {
-      return items.reduce((sum, block) => sum + block.seed.val.length + block.values.length + block.spare.length +
+      return items.reduce((sum, block) => sum + block.seed.val.length + block.values.length + block.spare.length + (block.seed.ink?.byteLength ?? 0) + (block.seed.inkInput?.byteLength ?? 0) +
         (block.differenceBits?.length ?? 0) + apexBytes(block.run.apexWave) + apexBytes(block.apex), 0) + paintMemoryBytes(items);
     }
     function retainedSnapshotBytes() {
@@ -424,7 +431,8 @@
         if (!painters.has(block.areaPainter)) painters.set(block.areaPainter, []);
         painters.get(block.areaPainter).push(block.source);
       }
-      return [...painters].reduce((sum, [painter, sources]) => sum + (painter.memoryBytes?.(sources) ?? 0), 0);
+      const inkBytes=items.reduce((n,b)=>n+(b.source.ink?.byteLength??0)+(b.source.inkInput?.byteLength??0),0);
+      return inkBytes+[...painters].reduce((sum, [painter, sources]) => sum + (painter.memoryBytes?.(sources) ?? 0), 0);
     }
     function takeCheckpoint(at) {
       const checkpoint = passHistory.get(at);
@@ -452,7 +460,7 @@
       try {
         const snapshot = items.map(({values, spare, previous, source, ...block}, index) => {
           const bits = values.slice();
-          const copy = {...block, values:bits, source:{W:source.W, H:source.H, val:bits},
+          const copy = {...block, values:bits, source:{W:source.W,H:source.H,val:bits,ink:source.ink,inkInput:source.inkInput},
             differenceBits:block.differenceBits?.slice() ?? null};
           host.prepareStep?.(copy, items[index]);
           return copy;
@@ -499,14 +507,20 @@
         // Pass zero is the source. The first pass has an open boundary at its starting edge.
         const loop = job.wrapRows && job.pass > 0;
         const previous = block.previous ?? values;
+        if (!job.cell && host.inkLab?.active) {
+          job.paintCell=host.inkLab.waveStep(block,block.source,rewind,rewind?0:job.pass+1,up,loop,job.block);
+        }
         for (let cell = job.cell; cell < end; cell++) {
           const i = up ? values.length - 1 - cell : cell;
           if (block.differenceBits) block.differenceBits[i] = rewind ? -1 : previous[i];
           if (rewind) {
             values[i] = block.seed.val[i];
             if (job.mode === 'pure' && values[i] === 0) values[i] = 1;
+            if (job.paintCell) job.paintCell(i,-1,-1,values[i]);
           } else {
-            values[i] = nextValue(inputFromSweep(values, previous, i, up ? W : -W, loop), previous[i], job.rule);
+            const input=inputFromSweep(values,previous,i,up ? W : -W,loop);
+            const old=previous[i], bit=nextValue(input,old,job.rule);
+            values[i]=job.paintCell ? job.paintCell(i,input,old,bit) : bit;
           }
           if (values[i] >= 0) {
             job.first = Math.min(job.first, i);
@@ -516,6 +530,7 @@
         }
         job.cell = end;
         if (end < values.length) continue;
+        job.paintCell=null;
         block.firstCell = job.first;
         block.firstRow = Math.floor(job.first / W);
         block.endRow = Math.ceil((job.last + 1) / W);
@@ -811,7 +826,7 @@
               const collector = host.prepareSources(state.sources, memoryBytes(blocks) + retainedSnapshotBytes());
               while (!captures) { cancelled(); captures = collector.advance(performance.now() + 10); if (!captures) await yieldFrame(); }
             }
-            const required = captures.reduce((sum, run) => sum + run.field.val.length * (host.needsPrevious?.() ? 4 : 3) +
+            const required = captures.reduce((sum, run) => sum + run.field.val.length * ((host.needsPrevious?.() ? 4 : 3)+(host.inkLab?.active ? 8+(host.inkLab.holdsInput ? 8 : 0) : 0)) +
               (run.apexWave ?? []).reduce((size, lane) => size + (lane.cells.size + lane.front.size) * 64, 0), 0);
             const totalBytes = memoryBytes(blocks) + retainedSnapshotBytes() + required;
             trimHistory(memoryLimit - totalBytes);

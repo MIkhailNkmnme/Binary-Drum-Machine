@@ -730,6 +730,7 @@
     redraw();
   }
   let showFrameDifference = false, previousFrameBits, frameDifference, screenDifference, differenceAnchor = null;
+  let replayInkAfterWave = false;
   let fieldWave, waveExporter, wavePaintSource, wavePaintPass, activeWaveBlock, replayApexAfterWave = false;
   const waveUnfoldPicker = byId("romb-wave-unfold-picker");
   const waveOriginalButton = byId("romb-wave-unfold-original");
@@ -4311,7 +4312,7 @@
       ? checkpoint.fieldAxisAOffset : null;
     apexWave = options.apexPaint ? offsetApexWave(checkpoint.apexWave ?? null, checkpoint.width, x, y) : null;
     triangleLevelCache.delete(field);
-    inkLab?.restore(field,checkpoint,checkpoint.width,checkpoint.height,copyCenteredField);
+    inkLab?.restore(field,checkpoint.ink ? checkpoint : checkpoint.field,checkpoint.width,checkpoint.height,copyCenteredField);
     field.voidLevels = centeredVoidLevels(checkpoint.voidLevels ?? checkpoint.field?.voidLevels, checkpoint.width, checkpoint.height, field);
     if (x || y) {
       field.val.fill(-1);
@@ -15689,8 +15690,8 @@
       reversalChanges: new Map(wholeCycle ? [[0, currentReverse()]] : reversalChanges),
       bounceChanges: new Map(wholeCycle ? [[0, currentBounce()]] : bounceChanges),
       insideBounceChanges: new Map(wholeCycle ? [[0, currentInsideBounce()]] : insideBounceChanges)};
-    const useLive = !wholeCycle && live.frame <= first;
-    const checkpoint = wholeCycle ? null : findCheckpoint(first, useLive ? live.frame : 0);
+    const useLive = !wholeCycle && !replayInkAfterWave && live.frame <= first;
+    const checkpoint = wholeCycle || replayInkAfterWave ? null : findCheckpoint(first, useLive ? live.frame : 0);
     withGifRun(job, () => {
       if (checkpoint) restoreCheckpoint(checkpoint.at, checkpoint.saved);
       else if (useLive) restoreCheckpoint(live.frame, {...live, bits: live.field.val, width: live.field.W, height: live.field.H});
@@ -15716,7 +15717,8 @@
     const checkBudget = extra => {
       if (bytes + extra > budget) throw new RangeError("Для выбранных кадров нужно больше 192 МиБ. Уменьшите число кадров или размер поля.");
     };
-    const buffers = (showFrameDifference ? 4 : 3) + (options.voidLevels ? 2 : 0);
+    const buffers = (showFrameDifference ? 4 : 3) + (options.voidLevels ? 2 : 0) +
+      (inkLab?.active ? 8+(inkLab.holdsInput ? 8 : 0) : 0);
     const reusedBufferBytes = captures.reduce((sum, run) => sum + (buffers - 1) * run.field.val.length, 0);
     checkBudget(field.val.length * (buffers * ordered.length + 1) + reusedBufferBytes);
     bytes += reusedBufferBytes;
@@ -15749,7 +15751,9 @@
               const apexBytes = estimateApex(apexWave);
               checkBudget((buffers + 1) * field.val.length + 2 * apexBytes);
               const captured = {...runState(), ...captureMotionState(),
-                field:{W:field.W, H:field.H, val:field.val.slice(), voidLevels:field.voidLevels}, apexWave, sourceLap:position.lap};
+                field:{W:field.W, H:field.H, val:field.val.slice(), voidLevels:field.voidLevels,
+                  ink:field.ink?.slice(),inkInput:inkLab?.holdsInput ? field.inkInput : null},
+                apexWave, sourceLap:position.lap};
               captures[position.index] = captured;
               bytes += buffers * field.val.length + 2 * apexBytes;
               cursor++;
@@ -21133,7 +21137,11 @@
       if (!field) return;
       stop();
       phasePreviews?.clear();
-      replayApexPaint();
+      if (fieldWave?.values) {
+        replayInkAfterWave=true;
+        checkpoints.clear();
+        fieldWave.rebuild();
+      } else replayApexPaint();
       applyPatternSettings();
     });
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
@@ -21357,6 +21365,7 @@
       save(); redraw();
     });
     fieldWave = window.MayatnikRhombAnimatrix?.mount(root, {
+      inkLab,
       limit: maxFrame,
       persistPreferences:!ringComparisonPane,
       position: () => ({frame, lap:cycle?.lap ?? 0}),
@@ -21425,7 +21434,11 @@
               if (!fieldWave?.values) window.scrollTo({top:camera.scroll, behavior:"instant"});
             });
           }
-          if (replayApexAfterWave) {
+          if (replayInkAfterWave) {
+            replayInkAfterWave=false;
+            replayApexAfterWave=false;
+            replayApexPaint();
+          } else if (replayApexAfterWave) {
             replayApexAfterWave = false;
             refreshApexPaint();
           }

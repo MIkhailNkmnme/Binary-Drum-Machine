@@ -228,6 +228,57 @@
       }
     }
 
+
+    // Аниматрица берёт один вход из соседней строки. Состояние хранится
+    // у своего блока и проходит тот же маршрут, что и значения битов.
+    function waveStep(block, prior, rewind, pass, up, wrap, index, preview=false) {
+      const source=block.source, {W,H}=source, size=W*H;
+      const seed=block.seed.ink;
+      const previous=prior?.ink;
+      const opt=o;
+      const current=source.ink=preview && previous ? previous.slice() : new Uint32Array(size);
+      const offset=up ? W : -W;
+      // При открытой границе первый проход не получает вход с обратного края.
+      const held=opt.clock==='pass' && !rewind ?
+        ((pass-1)%W===0 ? previous : prior?.inkInput ?? previous) : null;
+      source.inkInput=held;
+      const zero=ZERO, unit=ONE;
+      const layerColor=index%3===0 ? opt.red : index%3===1 ? opt.green : opt.blue;
+      const timeColor=pass%3===0 ? opt.red : pass%3===1 ? opt.green : opt.blue;
+      function paint(i) {
+        if (opt.palette==='layer') return layerColor;
+        if (opt.palette==='time') return timeColor;
+        if (opt.palette==='roles') return up ? opt.green : opt.red;
+        const phase=(i%W&1)+2*(Math.floor(i/W)&1);
+        return phase===0?opt.red:phase===1?opt.green:phase===2?opt.blue:mix(opt,opt.red,opt.green,opt.blue);
+      }
+      if (rewind) return (i,input,old,bit)=>{
+        if (bit<0) return bit;
+        const original=seed?.[i] || 0;
+        current[i]=original && block.seed.val[i]===bit ? original :
+          (bit===1?unit:zero)|(pigment(original) || (bit===1 && opt.charge==='birth'?paint(i):0));
+        return bit;
+      };
+      return (i,input,old,bit)=>{
+        const target=old<0?0:previous?.[i] || (old===1?unit:zero);
+        let state=target;
+        let p=i+offset;
+        const edge=p<0 || p>=size;
+        if (edge && wrap) p+=p<0?size:-size;
+        if (input>=0 && (!edge || wrap)) {
+          const donors=held || (opt.clock==='frame' || edge ? previous : current);
+          const priorState=donors?.[p] || 0;
+          const moving=priorState || (input===1 ? unit : zero);
+          state=up ? contact(opt,0,moving,target,bit) : contact(opt,moving,0,target,bit);
+        }
+        if (opt.charge==='birth' && bit===1 && old!==1) state=unit|paint(i);
+        if (opt.charge==='tip' && input<0 && bit===1 && !painted(state)) state=unit|paint(i);
+        if (opt.mode==='bits') bit=!state ? -1 : one(state)?1:0;
+        current[i]=bit<0 ? 0 : state;
+        return bit;
+      };
+    }
+
     function mount(anchor,change) {
       const el=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs);
       const box=el('div',{id:'romb-ink-lab',className:'romb-control-group'});
@@ -332,8 +383,9 @@
       render();
       anchor.after(box);
     }
-    return {mount,reset,restore,begin,pass,finish,join,
+    return {mount,reset,restore,begin,pass,finish,join,waveStep,
       get active(){return o.mode!=='off';},
+      get holdsInput(){return o.mode!=='off' && o.clock==='pass';},
       get changesBits(){return o.mode==='bits';},
       get bytes(){return o.mode==='off'?0:o.clock==='row'?4:8;},
       ink(f,k) {
