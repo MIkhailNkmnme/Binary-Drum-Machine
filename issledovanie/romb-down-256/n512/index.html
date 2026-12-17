@@ -7,6 +7,7 @@
 <meta name="description" content="Полный цикл ручного хода вниз при N = 512. Видео в две высоты, 256 снимков ромбов, покадровая GIF и сравнение всех клеток.">
 <link rel="canonical" href="https://1001100.online/issledovanie/romb-down-256/n512/">
 <link rel="stylesheet" href="../study.css?v=3">
+<link rel="stylesheet" href="../assembly.css?v=1">
 </head>
 <body class="color" data-first-frame="767" data-height="511" data-shots="256" data-deltas='{"768":430,"769":2820,"66301":101250,"131835":0}'>
 <main>
@@ -19,7 +20,7 @@
   <p>Внизу закреплена рамка 511 × 511 клеток. Над ней виден такой же участок пройденного пути. На каждом шаге верхняя строка рамки уходит в след и больше не меняется.</p>
   <p class="muted">Цвет единицы зависит от двух соседей в строке. Без соседних единиц она коралловая, с одной — бирюзовая, с двумя — золотая.</p>
   <div class="legend"><span><i></i>Единица</span><span><i></i>Ноль</span><span><i></i>Пустота</span></div>
-  <div class="links"><a href="#frames">Видео и все кадры</a><a href="#phases">16 фаз</a><a href="#shots">Снимки ромбов</a></div>
+  <div class="links"><a href="#frames">Видео и все кадры</a><a href="#phases">16 фаз</a><a href="#assembly">Сборка фаз</a><a href="#shots">Снимки ромбов</a></div>
   <p class="muted">Кадры 767 и 131&#8239;835 совпадают в обеих половинах. В фильме 131&#8239;068 кадров без дублирования последнего совпадения.</p>
  </div>
  <figure class="viewer">
@@ -78,6 +79,16 @@
  <div class="rail" id="rail"></div>
  <div class="inspect"><img src="shots/romb-00001-f1278.png" width="511" height="511" id="photo" alt="Выбранный ромб">
  <div><b id="where" aria-live="polite">Снимок 1 · кадр 1&#8239;278</b><input id="photoIndex" type="range" min="1" max="256" value="1" aria-label="Номер снимка"><a id="save" download href="shots/romb-00001-f1278.png">Скачать этот PNG ↓</a></div></div>
+ <div id="assembly">
+  <h3>Сборка фаз</h3>
+  <div class="choices"><button id="openSquare" disabled>Автоквадрат</button><button id="openFree" disabled>Вручную</button></div>
+  <p class="muted">Выберите 4 или 16 фаз выше. «Автоквадрат» подбирает соседей по битам и цвету на стыках. «Вручную» позволяет двигать, поворачивать и отражать ромбы.</p>
+  <div class="assembly-samples">
+   <a href="?assembly=square&amp;shot=66"><img src="square-66.png" alt="Квадрат из 16 фаз" loading="lazy">Снимок № 66 ↗</a>
+   <a href="?assembly=square&amp;shot=144"><img src="square-144.png" alt="Квадрат из 16 фаз" loading="lazy">Снимок № 144 ↗</a>
+   <a href="?assembly=square&amp;shot=256"><img src="square-256.png" alt="Квадрат из 16 фаз" loading="lazy">Снимок № 256 ↗</a>
+  </div>
+ </div>
  <div id="slice">
   <div id="phaseTiles" role="group" aria-label="Фазы выбранного снимка"></div>
   <figure><canvas id="enlarged" aria-label="Выбранная фаза крупно"></canvas>
@@ -110,4 +121,5 @@
 </main>
 <script src="layout.js"></script>
 <script src="../study.js?v=3"></script>
+<script src="../assembly.js?v=1"></script>
 </body></html>
