@@ -8,21 +8,21 @@ const palettes = [
   ['#000000','#000000','#ffffff','#ffffff']
 ];
 const source = () => ({
-  phase:null, visible:true, colors:null, x:0, y:0, turn:0, mirror:false, extra:0, seed:'1', rule:90, mode:'xor', growth:0, path:'pend', hold:1, shift:0, flip:false, blend:'xor'
+  phase:null, contact:'mix', visible:true, colors:null, x:0, y:0, turn:0, mirror:false, extra:0, seed:'1', rule:90, mode:'xor', growth:0, path:'pend', hold:1, shift:0, flip:false, blend:'xor'
 });
 const initial = () => ({
-  version:4, marks:[], onlyMarks:false, digits:false, time:Phases.temporal(), view:Phases.view(), paint:-1, n:64, layers:[source()], active:0, colors:[...palettes[0]], gradient:true,
+  version:5, marks:[], onlyMarks:false, digits:false, time:Phases.temporal(), view:Phases.view(), paint:-1, n:64, layers:[source()], active:0, colors:[...palettes[0]], gradient:true,
   t:1, duration:'fixed', finals:false, fps:6, cycles:16, loop:true, reverse:false, tab:'build'
 });
 const options = {
   n:[8,16,32,64,128,256], rule:[90,30,60,110,126,150], mode:['xor','or','and','xnor'],
   growth:[0,1,2,4,8,16], hold:[1,2,4,8], path:['pend','pendR','right','left','still'],
-  flip:[false,true], blend:['xor','over','or','and','xnor'], fps:[1,2,4,6,8,12,16,24]
+  contact:['mix','under','erase','zeros'], flip:[false,true], blend:['xor','over','or','and','xnor'], fps:[1,2,4,6,8,12,16,24]
 };
 const names = {
   path:['↙ ↗ Маятник','↘ ↖ Маятник','→','←','• Стоп'],
   flip:['↑ Сверху','↓ Снизу'], growth:['Сразу','1','2','4','8','16'],
-  blend:['XOR','Поверх','OR','AND','XNOR']
+  contact:['Смешать','Нижний','Стереть','0+0 → П'], blend:['XOR','Поверх','OR','AND','XNOR']
 };
 const width = (p = project) => 2*p.n - 1;
 // Конец отрезка воспроизведения и положение ползунка независимы.
@@ -107,7 +107,7 @@ function startResearch() {
   scaleEnd=0;
   scanState='search';
   $('searchInfo').textContent='Расчёт с кадра 1…';
-  const task=research=new Worker('cycle.js?v=6');
+  const task=research=new Worker('cycle.js?v=7');
   task.onerror=()=>{if (research===task) failResearch('Ошибка расчёта цикла');};
   task.onmessage=({data})=>{
     if (task!==research) return;
@@ -164,12 +164,12 @@ function readProject(text) {
   const int = (x,min,max) => Number.isInteger(x) && x>=min && x<=max;
   const path = a => Array.isArray(a) && a.length<=10 && a.every(x=>int(x,0,3));
   const colors = a => Array.isArray(a) && a.length===4 && a.every(c=>typeof c==='string' && /^#[a-f0-9]{6}$/i.test(c));
-  check([1,2,3,4].includes(p.version) && Array.isArray(p.layers) && int(p.layers.length,1,Phases.limit));
+  check([1,2,3,4,5].includes(p.version) && Array.isArray(p.layers) && int(p.layers.length,1,Phases.limit));
   if (p.version===1) {
     p.layers = p.layers.map(l=>({...source(),...l,phase:null}));
     Object.assign(p,{version:2,time:Phases.temporal(),view:Phases.view(),paint:-1,digits:false});
   }
-  p.version=4;
+  p.version=5;
   check(typeof p.digits==="boolean");
   check(int(p.active,0,p.layers.length-1) && ['build','paint','play','phase'].includes(p.tab));
   for (const k of ['n','fps']) check(options[k].includes(p[k]));
@@ -188,7 +188,9 @@ function readProject(text) {
   check(['field','single','grid','overlay','xor'].includes(v.mode));
   check(colors(p.colors) && p.layers.filter(l=>!l.phase).length<=4);
   for (const [i,l] of p.layers.entries()) {
-    for (const k of ['path','rule','mode','growth','hold','flip','blend']) check(options[k].includes(l[k]));
+    l.contact ??= 'mix';
+    if (l.barrier!==undefined) check(l.barrier && int(l.barrier.id,0,i-1) && ['stop','bounce'].includes(l.barrier.mode));
+    for (const k of ['contact','path','rule','mode','growth','hold','flip','blend']) check(options[k].includes(l[k]));
     check(typeof l.seed==='string' && /^[01.]+$/.test(l.seed) && l.seed.length<=width(p));
     check(int(l.shift,1-p.n,p.n-1) && int(l.turn,0,3) && int(l.x,-1024,1024) && int(l.y,-1024,1024));
     check(int(l.extra,0,p.n) && typeof l.visible==='boolean' && typeof l.mirror==='boolean');
@@ -202,6 +204,8 @@ function readProject(text) {
     if (!l.phase) continue;
     const s = l.phase;
     check(path(s.path) && (s.path.length || s.snap || s.group) && int(s.t,1,Phases.maxT));
+    if (s.romb) check(s.snap && int(s.romb.frame,0,Phases.maxT) && typeof s.romb.link==='string' &&
+      (!s.romb.link || s.romb.link.startsWith('#romb=')));
     if (s.drawn) check(s.drawn===true && !s.path.length && s.snap);
     if (s.group) check(s.group===true && !s.path.length && !s.snap && !l.extra && Array.isArray(s.ids) &&
       s.ids.length>=2 && s.ids.every((id,j)=>!j || id>s.ids[j-1]));
@@ -334,6 +338,7 @@ function drawSlot(slot) {
   }
 }
 function invalidate() {
+  Phases.clearContacts();
   for (const item of cache.values()) item.scene = null;
 }
 function samplePath(k) {
@@ -378,6 +383,7 @@ function gallery(src) {
   }
 }
 function render(data) {
+  $('contactInfo').textContent=layer().visible ? 'Пересечений · '+data.pieces[project.active].hits : 'Слой скрыт';
   const v = project.view, main = v.mode==='field' && v.source<0 && !v.path.length;
   const {src,parent,a,b} = inspection(data);
   const multi = v.mode==='grid';
@@ -512,8 +518,8 @@ function refresh() {
   $('progress').textContent = 'Проход ' + Math.ceil(t/w) + '   ·   ' + ((t-1)%w+1) + ' / ' + w;
   const l = layer();
   if(l.route) {
-    const [dx,dy]=Phases.travel(l,t),plan=Phases.routePlan(l.route);
-    const label={loop:'Круг',bounce:'Отскок',stop:'До конца'}[l.route.mode];
+    const [dx,dy]=Phases.travel(l,t,project),plan=Phases.motionPlan(project,l);
+    const label=plan.hit===0 ? 'Наложение в начале' : plan.hit!=null ? (plan.period?'Отскок':'Стоп')+' у преграды' : {loop:'Круг',bounce:'Отскок',stop:'До конца'}[l.route.mode];
     $('routeStatus').textContent=label+' · X '+dx+' · Y '+dy+' · '+(plan.period ?
       plan.period*l.hold+' ход.' : 'стоп '+(1+plan.length*l.hold));
   }
@@ -649,6 +655,7 @@ function layerName(l) {
   const s=l.phase;
   if (!s) return 'R'+l.rule;
   if (s.group) return 'Группа '+s.ids.map(id=>id+1).join('+');
+  if (s.romb) return 'Ромб 2 · кадр '+s.romb.frame;
   if (s.drawn) return 'Деталь '+s.snap.w+' × '+s.snap.h;
   return Phases.name(s.path);
 }
@@ -665,7 +672,20 @@ function sync() {
   $('add').disabled = project.layers.length >= Phases.limit || (!l.phase && project.layers.filter(o=>!o.phase).length>=4);
   $('remove').disabled = project.layers.length === 1;
   $('add').title = $('add').disabled ? 'До четырёх исходных слоёв и двенадцати слоёв всего' : 'Добавить копию слоя';
-  $('mix').hidden = project.active === 0;
+  $('mix').hidden = $('contactPanel').hidden = project.active === 0;
+  $('blend').disabled=['under','erase'].includes(l.contact);
+  const walls=$('barrier');
+  walls.replaceChildren(new Option('Нет',''));
+  project.layers.slice(0,project.active).forEach((item,i)=>{
+    const valid=Phases.rigid(item) && !item.route;
+    if (valid || l.barrier?.id===i) walls.add(new Option('Слой '+(i+1)+(valid?'':' · пауза'),i));
+  });
+  $('barrierPanel').hidden=!l.barrier && !(l.route && Phases.rigid(l) && project.active);
+  walls.value=String(l.barrier?.id ?? '');
+  $('responseRow').hidden=!l.barrier;
+  $('response').value=l.barrier?.mode ?? 'stop';
+  $('barrierHint').hidden=walls.length>1 && (!l.barrier || (l.route && Phases.rigid(l) &&
+    Phases.rigid(project.layers[l.barrier.id]) && !project.layers[l.barrier.id].route));
   $('layers').replaceChildren(...project.layers.map((item,i) => {
     const b = hex(button(String(i+1),'Слой ' + (i+1) + ' · ' + (item.phase ? layerName(item) : item.seed),() => {
       project.active = i;
@@ -720,6 +740,11 @@ $('add').onclick = () => edit(() => {
   project.active = project.layers.length-1;
   project.paint = layer().phase ? project.active : -1;
 });
+$('barrier').onchange=()=>edit(()=>{
+  if ($('barrier').value==='') delete layer().barrier;
+  else layer().barrier={id:+$('barrier').value,mode:$('response').value};
+},false);
+$('response').onchange=()=>edit(()=>layer().barrier.mode=$('response').value,false);
 $('remove').onclick = ()=>removeLayer();
 $('seed').onchange = e => {
   const value = e.target.value.trim();
@@ -807,7 +832,7 @@ $('frame').onchange = e => {
   else e.target.value=project.t;
 };
 document.addEventListener('keydown',e => {
-  if ($('partsDialog').open) return;
+  if (document.querySelector('dialog[open]')) return;
   if (e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey) return;
   const direction = e.key==='ArrowRight' || e.key==='ArrowUp' ? 1 :
     e.key==='ArrowLeft' || e.key==='ArrowDown' ? -1 : 0;
@@ -860,7 +885,7 @@ $('file').onchange = async e => {
     if (file.size > 16*1024*1024) return message('Размер файла проекта превышает 16 МиБ');
     const data = readProject(await file.text());
     edit(() => project = data);
-  } catch { message('Нужен JSON Битполевого конструктора версий 1–4'); }
+  } catch { message('Нужен JSON Битполевого конструктора версий 1–5'); }
 };
 function changeView(changes,tab) {
   Object.assign(project.view,changes);
@@ -911,7 +936,7 @@ function syncPhase() {
   $('rule').disabled = $('growth').disabled = !!s && !l.extra;
   if (s) {
     $('extra').parentElement.hidden=!!s.group;
-    $('origin').textContent = s.group || s.drawn ? layerName(l) : (s.snap ? 'Кадр '+s.t : s.ids ? 'Слои '+s.ids.map(k=>k+1).join('+') : 'Слой '+(s.source+1))+
+    $('origin').textContent = s.group || s.drawn || s.romb ? layerName(l) : (s.snap ? 'Кадр '+s.t : s.ids ? 'Слои '+s.ids.map(k=>k+1).join('+') : 'Слой '+(s.source+1))+
       ' → '+Phases.name(s.path);
     selected($('mirror'),l.mirror);
     for (const id of ['x','y','extra']) Object.assign($(id),{min:id==='extra'?0:-1024,max:id==='extra'?project.n:1024,value:l[id]});
@@ -962,6 +987,8 @@ function newPiece(freeze,pair=false) {
 }
 function removeLayer(unpack=false) {
   const k = project.active;
+  const dependent=project.layers.findIndex(l=>l.barrier?.id===k);
+  if (dependent>=0) return message('Сначала снимите преграду у слоя '+(dependent+1));
   const uses = project.layers.findIndex(l=>l.phase && !l.phase.snap &&
     (l.phase.ids?.includes(k) || l.phase.source===k));
   if (uses>=0) return message('Этот источник нужен живому слою '+(uses+1));
@@ -969,6 +996,7 @@ function removeLayer(unpack=false) {
     if (unpack) for (const id of layer().phase.ids) project.layers[id].visible=true;
     project.layers.splice(k,1);
     for (const l of project.layers) {
+      if (l.barrier?.id>k) l.barrier.id--;
       const s = l.phase;
       if (!s || s.snap) continue;
       if (s.ids) s.ids = s.ids.map(i=>i>k ? i-1 : i);
@@ -1113,6 +1141,7 @@ $('viewport').onpointermove = e => {
     shiftLayer('x',drag.left+dx/cell);
     shiftLayer('y',drag.top+dy/cell);
     $('x').value = layer().x; $('y').value = layer().y;
+    Phases.clearContacts();
     cache.get(project.t).scene = null;
     render(scene());
   } else {

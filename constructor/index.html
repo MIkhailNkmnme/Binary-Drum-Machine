@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Битполевой конструктор Зеркалиус</title>
 <link rel="stylesheet" href="../_js/grozd.css">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <script defer src="../_js/hub-button-text.js?v=547"></script>
 <script defer src="../mayatnik/mayatnik-core.js?v=1107"></script>
-<script defer src="phases.js?v=6"></script>
-<script defer src="app.js?v=6"></script>
+<script defer src="phases.js?v=7"></script>
+<script defer src="app.js?v=7"></script>
 <script defer src="parts.js?v=6"></script>
+<script defer src="bridge.js?v=7"></script>
 </head>
 <body>
 <header>
@@ -18,7 +19,7 @@
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="currentColor" d="M18 1 35 18 18 35 1 18Z M10 10 26 26 M26 10 10 26"/><path fill="currentColor" d="M18 1 26 10 10 10Z M1 18 10 10 10 26Z M35 18 26 26 26 10Z"/><path fill="#ffc269" d="M10 26H26L18 35Z"/></svg>
     <span>Хаб</span>
   </a>
-  <h1>Битполевой конструктор Зеркалиус</h1><small>0.006</small>
+  <h1>Битполевой конструктор Зеркалиус</h1><small>0.007</small>
   <div class="actions">
     <button id="undo" title="Отменить правку">↶</button>
     <button id="open" title="Открыть проект из файла JSON">↥ JSON</button>
@@ -48,8 +49,19 @@
       <div class="row"><button id="add" title="Добавить копию слоя">+ Слой</button><button id="remove" title="Удалить выбранный слой">− Слой</button></div>
       <div class="row"><button id="visible" title="Показать выбранный слой в сборке">Виден</button><button id="solo" title="Оставить только этот слой или вернуть все слои">Соло</button></div>
       <div class="row"><button id="newPart" title="Нарисовать новую двумерную деталь">+ Деталь</button><button id="newGroup" title="Собрать выбранные слои в живую группу">+ Группа</button></div>
+      <div class="row"><button id="openRhomb" title="Открыть сцену РомбоМаятника 2 и перенести её кадр в слой">Ромб 2</button></div>
       <div class="row"><button id="routeEdit" title="Задать маршрут выбранного слоя">Маршрут</button><button id="editPart" title="Редактировать биты детали или снимка" hidden>Рисунок</button><button id="ungroup" title="Убрать группу и показать её исходные слои" hidden>Разобрать</button></div>
       <output id="routeStatus" hidden></output>
+      <div id="barrierPanel" hidden>
+        <div class="row"><label for="barrier">Преграда</label><select id="barrier"></select></div>
+        <div class="row" id="responseRow"><label for="response">У преграды</label><select id="response"><option value="stop">Стоп</option><option value="bounce">Отскок</option></select></div>
+        <output id="barrierHint">Для преграды нужна неподвижная деталь ниже, для хода — деталь с маршрутом без достройки.</output>
+      </div>
+      <div id="contactPanel" hidden>
+        <div class="row"><label for="contact">При контакте</label><select id="contact" title="Когда две занятые клетки совпали, смешать биты, сохранить нижний, стереть оба или стереть только два нуля"></select></div>
+        <output id="contactInfo"></output>
+      </div>
+      <div class="row" id="mix"><label for="blend">С нижними</label><select id="blend"></select></div>
       <div id="piece" hidden>
         <output id="origin"></output>
         <div class="row"><button id="rotate" title="Повернуть на 90 градусов по часовой стрелке">↻ 90°</button><button id="mirror" title="Отразить по горизонтали">↔ Отразить</button></div>
@@ -67,7 +79,6 @@
       <div class="row"><label for="hold">Ходов на месте</label><select id="hold"></select></div>
       <div class="row generator"><label for="shift">Сдвиг по X</label><input id="shift" type="number" step="1"></div>
       <div class="row"><label for="flip">По вертикали</label><select id="flip"></select></div>
-      <div class="row" id="mix"><label for="blend">С нижними</label><select id="blend"></select></div>
     </div>
     <div id="phase" class="panel" hidden>
       <div class="row"><label for="pickSource">Источник</label><select id="pickSource"></select></div>
@@ -159,6 +170,26 @@
     <input id="frame" type="number" aria-label="Общий кадр" title="Общий кадр">
   </div>
 </footer>
+<dialog id="rhombDialog" aria-labelledby="rhombTitle">
+  <div class="row"><h2 id="rhombTitle">РомбоМаятник 2</h2><button id="rhombClose" title="Закрыть без переноса">×</button></div>
+  <div class="rhombTools">
+    <input id="rhombInput" type="text" spellcheck="false" placeholder="Ссылка с #romb= или JSON сцены" aria-label="Ссылка или JSON сцены РомбоМаятника">
+    <button id="rhombLoad" title="Открыть ссылку или JSON во встроенном плеере">Открыть</button>
+    <button id="rhombFileBtn" title="Открыть файл сцены или опорного кадра">Файл</button>
+    <input id="rhombFile" type="file" accept=".json,.txt,.zerkframe" hidden>
+    <button id="rhombOriginal" title="Повторно открыть сцену, из которой получен слой">Исходник</button>
+  </div>
+  <div id="rhombStage"></div>
+  <div class="rhombTools">
+    <label>В слой <select id="rhombFit"><option value="phase">Вписать фазой</option><option value="full">Все биты 1:1</option><option value="center">Центр поля</option></select></label>
+    <label><input type="checkbox" id="rhombSolo" checked> Скрыть остальные слои</label>
+    <button id="rhombScale" title="Вписать сцену в окно плеера">Вписать</button>
+    <button id="rhombTake" title="Перенести биты текущего кадра в независимый слой">Взять кадр</button>
+  </div>
+  <output id="rhombInfo"></output>
+  <output id="rhombError" role="alert"></output>
+  <p>Переносятся 1, 0 и пустоты выбранного блока без раскраски. Фаза выбирает клетки через центр с шагом 1, 2, 4, 8 или больше. При 1:1 края за полем сохраняются в слое.</p>
+</dialog>
 <dialog id="partsDialog" aria-labelledby="partsTitle">
   <div class="row"><h2 id="partsTitle"></h2><button id="partsClose" title="Закрыть без изменений">×</button></div>
   <section id="drawTools">

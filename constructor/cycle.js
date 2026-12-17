@@ -1,6 +1,6 @@
 'use strict';
 // Отдельный поток. Матрицы и правила хода те же, что при воспроизведении.
-importScripts('engine.js?v=3','phases.js?v=6');
+importScripts('engine.js?v=3','phases.js?v=7');
 let project, motion, grown, lastReport=0;
 function setup(p) {
   project=p;
@@ -17,7 +17,7 @@ function setup(p) {
   for (const l of p.layers) {
     if (l.path!=='still') include(W*l.hold);
     if (l.route) {
-      const {period,length}=Phases.routePlan(l.route);
+      const {period,length}=Phases.motionPlan(p,l);
       if (period) include(period*l.hold);
       else grown=Math.max(grown,1+length*l.hold);
     }

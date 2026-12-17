@@ -176,8 +176,8 @@ nav .gz-hx{font-size:12px;padding:0 5px}
 
 #routeStatus,#partReadout,#routeList,#routeInfo,#partError{display:block;font-size:13px;color:var(--mint);overflow-wrap:anywhere}
 #routeStatus{margin:4px 0}
-#partsDialog{width:min(680px,96vw);max-width:96vw;max-height:94dvh;color:var(--ink);background:#101920;border:1px solid #46717b;padding:12px 16px;scrollbar-width:thin}
-#partsDialog::backdrop{background:#04090ed9}
+#partsDialog,#rhombDialog{width:min(680px,96vw);max-width:96vw;max-height:94dvh;color:var(--ink);background:#101920;border:1px solid #46717b;padding:12px 16px;scrollbar-width:thin}
+#partsDialog::backdrop,#rhombDialog::backdrop{background:#04090ed9}
 #partsTitle{margin:0;flex:1;font-size:16px}
 #partsDialog p{font-size:13px;color:#b5cbd4;margin:6px 0}
 #partsDialog .part-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}
@@ -204,3 +204,17 @@ nav .gz-hx{font-size:12px;padding:0 5px}
  #partsDialog .part-tools{font-size:13px}
  #partsDialog #routeRemove{font-size:12px}
 }
+
+#contactInfo,#barrierHint,#rhombInfo,#rhombError{display:block;font-size:13px;color:var(--mint)}
+#rhombDialog{width:min(1060px,96vw);padding:10px 14px}
+#rhombTitle{font-size:16px;margin:0}
+#rhombDialog #rhombClose{width:40px}
+#rhombStage iframe{width:100%;height:clamp(240px,52dvh,660px);display:block;border:none;background:var(--bg)}
+#rhombDialog .rhombTools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:8px 0}
+#rhombDialog .rhombTools button{width:auto;padding:0 16px}
+#rhombDialog #rhombInput{flex:1 1 260px;width:auto;cursor:text;user-select:text}
+#rhombDialog select{width:152px}
+#rhombDialog label{display:flex;align-items:center;gap:6px}
+#rhombTake{margin-left:auto;--c:var(--mint);color:var(--mint)}
+#rhombDialog p{margin:6px 0 0;font-size:13px;color:#b5cbd4}
+#rhombError,#barrierHint{color:var(--gold)}

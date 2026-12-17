@@ -134,8 +134,69 @@ const Phases = (() => {
     routes.set(route,plan);
     return plan;
   }
-  function travel(l,t) {
-    return l.route ? routePlan(l.route).at(Math.floor((t-1)/l.hold)) : [0,0];
+  // Один снимок может встретиться в десятках кадров ленты. Перемещение
+  // меняет координаты, а уже повёрнутый массив клеток остаётся общим.
+  const snapshots=new WeakMap();
+  function snapshotPart(l,i) {
+    const {snap}=l.phase;
+    const key=[i,l.turn,l.flip,l.mirror].join('/');
+    let entry=snapshots.get(snap);
+    if (entry?.key!==key) {
+      entry={key,part:transformed(unpack(snap),l,i)};
+      snapshots.set(snap,entry);
+    }
+    return {...entry.part};
+  }
+  let collisions = new WeakMap();
+  function clearContacts() { collisions = new WeakMap(); }
+  function rigid(l) { return !!l?.phase?.snap && !l.extra && l.path==='still'; }
+  function motionPlan(p,l) {
+    const plan=routePlan(l.route);
+    if (!p || !l.barrier || !rigid(l)) return plan;
+    const wall=p.layers[l.barrier.id];
+    if (!rigid(wall) || wall.route) return plan;
+    if (collisions.has(l)) return collisions.get(l);
+    // Контакт вычисляем по исходным битам двух деталей до смешивания краски.
+    const w=2*p.n-1, h=p.n;
+    function place(item) {
+      const part=transformed(unpack(item.phase.snap),item,0);
+      part.x=Math.floor((w-part.w)/2)+item.x;
+      part.y=Math.floor((h-part.h)/2)+item.y;
+      return part;
+    }
+    const a=place(l), b=place(wall), occupied=[];
+    for (let y=Math.max(0,b.y);y<Math.min(h,b.y+b.h);y++) {
+      for (let x=Math.max(0,b.x);x<Math.min(w,b.x+b.w);x++)
+        if (b.bits[(y-b.y)*b.w+x-b.x]>=0) occupied.push(y*w+x);
+    }
+    const seen=new Set();
+    function touches(dx,dy) {
+      const x=a.x+dx, y=a.y+dy;
+      if (x>=b.x+b.w || x+a.w<=b.x || y>=b.y+b.h || y+a.h<=b.y) return false;
+      const key=dy*4096+dx;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      for (const index of occupied) {
+        const u=index%w-x, v=Math.floor(index/w)-y;
+        if (u>=0 && u<a.w && v>=0 && v<a.h && a.bits[v*a.w+u]>=0) return true;
+      }
+      return false;
+    }
+    let result=plan;
+    for (let k=0;occupied.length && k<=plan.length;k++) {
+      if (!touches(...plan.at(k))) continue;
+      const length=Math.max(0,k-1), period=l.barrier.mode==='bounce'?2*length:0;
+      result={length,period,hit:k,at(i) {
+        const d=period ? i%period : Math.min(i,length);
+        return plan.at(d>length ? period-d : d);
+      }};
+      break;
+    }
+    collisions.set(l,result);
+    return result;
+  }
+  function travel(l,t,p) {
+    return l.route ? motionPlan(p,l).at(Math.floor((t-1)/l.hold)) : [0,0];
   }
   function transformed(src,l,owner) {
     const {w,h} = src;
@@ -151,17 +212,28 @@ const Phases = (() => {
     if (!keepInk) out.ink.fill(owner);
     return out;
   }
-  function merge(out,piece,blend) {
+  function merge(out,piece,blend,contact='mix') {
+    let hits=0;
     const {w,h,bits,ink,x,y} = piece;
     for (let r=Math.max(0,-y);r<Math.min(h,out.h-y);r++) {
       for (let c=Math.max(0,-x);c<Math.min(w,out.w-x);c++) {
         const i = r*w+c, p = (r+y)*out.w+c+x, v = bits[i];
         if (v<0) continue;
         const old = out.bits[p];
+        if (old>=0) {
+          hits++;
+          if (contact==='under') continue;
+          if (contact==='erase' || (contact==='zeros' && old===0 && v===0)) {
+            out.bits[p]=-1;
+            out.ink[p]=0;
+            continue;
+          }
+        }
         out.bits[p] = old<0 || blend==='over' ? v : MAYATNIK.accumulateBit(old,v,blend);
         out.ink[p] = ink[i];
       }
     }
+    return hits;
   }
   function assemble(project,frames,t) {
     const n = project.n, w = 2*n-1;
@@ -169,28 +241,29 @@ const Phases = (() => {
     const layers = project.layers;
     const stack = ids => {
       const base = field(w,n);
-      for (const i of ids) merge(base,pieces[i],layers[i].blend);
+      for (const i of ids) merge(base,pieces[i],layers[i].blend,layers[i].contact);
       return base;
     };
     for (let i=0;i<layers.length;i++) {
       const l = layers[i], s = l.phase;
       let src, dx = 0;
       if (s) {
-        if (s.snap) src = unpack(s.snap);
-        else src = sample(s.ids ? stack(s.ids) : pieces[s.source],s.path);
-        src = extend(src,l,t,n);
+        if (!s.snap || l.extra) {
+          src=s.snap ? unpack(s.snap) : sample(s.ids ? stack(s.ids) : pieces[s.source],s.path);
+          src=extend(src,l,t,n);
+        }
         const k = Math.floor((t-1)/l.hold)%w;
         dx = l.path==='right' ? k-n+1 : l.path==='left' ? n-1-k : MAYATNIK.offset(l.path,k);
       } else src = {w,h:n,bits:frames[i]};
-      const part = transformed(src,l,i);
+      const part = src ? transformed(src,l,i) : snapshotPart(l,i);
       part.x = s ? Math.floor((w-part.w)/2)+l.x+dx : 0;
       part.y = s ? Math.floor((n-part.h)/2)+l.y : 0;
       if (l.route) {
-        const [rx,ry]=travel(l,t);
+        const [rx,ry]=travel(l,t,project);
         part.x+=rx; part.y+=ry;
       }
       pieces.push(part);
-      if (l.visible) merge(main,part,l.blend);
+      part.hits=l.visible ? merge(main,part,l.blend,l.contact) : 0;
     }
     return {main,pieces};
   }
@@ -200,5 +273,5 @@ const Phases = (() => {
     merge(out,{...b,x:0,y:0},mode);
     return out;
   }
-  return {routePlan,travel,limit,maxT,view,temporal,timeline,pathFor,name,grid,sample,snapshot,assemble,compare};
+  return {routePlan,travel,rigid,motionPlan,clearContacts,limit,maxT,view,temporal,timeline,pathFor,name,grid,sample,snapshot,assemble,compare};
 })();
