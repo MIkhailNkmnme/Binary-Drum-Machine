@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.591</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.592</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -87,8 +87,9 @@
   <script defer src="rhomb-ink-lab.js?v=589"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=591">
   <script defer src="rhomb-field-analysis.js?v=591"></script>
-  <script defer src="rhomb-field-stack.js?v=591"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=591"></script>
+  <link rel="stylesheet" href="rhomb-field-stack.css?v=592">
+  <script defer src="rhomb-field-stack.js?v=592"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=592"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -325,10 +326,10 @@
     #romb-video-frames figcaption { margin-top: 6px; font-size: 12px; }
     #romb-video-frame-detail { min-height: 2.6em; margin: 6px 0; font-size: 12px; }
     #romb-assembly-start { width: max-content; min-width: 120px; padding-inline: 18px; }
-    /* Предыдущие варианты занимают верхние строки. Нижняя остаётся рабочей. */
+    /* Рабочая строка выбирается без перестановки вариантов. */
     #romb-board[data-romb-stack] {
       --stack-row:calc((100dvh - var(--romb-bottom-space,43px)) / var(--stack-count));
-      --stack-top:calc((var(--stack-count) - 1) * var(--stack-row));
+      --stack-top:calc(var(--live-slot) * var(--stack-row));
       height:calc(100dvh - var(--romb-bottom-space,43px)) !important;
       min-height:0 !important;
     }
@@ -340,8 +341,8 @@
       height:100% !important;min-height:0 !important;position:relative !important;
     }
     #romb-stack:not([hidden]) {
-      position:absolute;inset:var(--stack-head,0px) 0 auto;height:var(--stack-top);z-index:5;
-      display:grid;grid-auto-rows:minmax(0,1fr);pointer-events:none;background:#07131a;
+      position:absolute;inset:var(--stack-head,0px) 0 auto;height:calc(var(--stack-count)*var(--stack-row));z-index:5;
+      display:grid;grid-template-rows:repeat(var(--stack-count),minmax(0,1fr));pointer-events:none;
     }
     .romb-stack-row { position:relative;min-height:0;box-shadow:inset 0 -1px #4c8996; }
     .romb-stack-row iframe { width:100%;height:calc(100% - 1px);display:block;border:0; }
@@ -354,7 +355,7 @@
     .romb-stack-pane :is(.romb-draft-controls,#romb-hub-watermark,#romb-field-actions,#romb-overview,.romb-zen-watermark),
     #romb-board[data-romb-stack] :is(#romb-overview,#romb-field-actions) { display:none !important; }
     .romb-stack-pane #rhomb-pendulum.romb-zen #romb-board {padding-bottom:0 !important}
-    #romb-stack-active {left:32px}
+    #romb-stack-active {left:32px;bottom:calc(6px + (var(--stack-count) - 1 - var(--live-slot))*var(--stack-row));z-index:7}
     #romb-board .romb-stack-remove:not([hidden]) {
       position:absolute;left:8px;top:50%;transform:translateY(-50%);z-index:6;
       display:grid;place-items:center;pointer-events:auto;cursor:pointer;touch-action:manipulation;
@@ -3084,7 +3085,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.591</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.592</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

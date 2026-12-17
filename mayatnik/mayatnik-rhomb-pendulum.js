@@ -485,7 +485,12 @@
   // Hub layers, comparison panes and the wallpaper engine retain their own modes.
   const stackPane=draftTwo && query.get("player")==="stack" && window.frameElement?.hasAttribute("data-romb-stack-pane");
   if (stackPane) document.documentElement.classList.add("romb-stack-pane");
-  let fieldStack=null;
+  let fieldStack=null, stackCamera=null;
+  function applyStackCamera(camera) {
+    stackCamera=camera;
+    if (!camera) updateViewBounds(true);
+    redraw();
+  }
   const scenePlayer = stackPane || draftTwo && query.get("player") === "universal" &&
     window.frameElement?.id === "universalStage";
   const mainTab = pairwiseLowerByDefault && (window.parent === window || scenePlayer) && !assemblyFormat;
@@ -544,13 +549,13 @@
   function beginHandLoop() {
     stop();
     if (handLoop) handLoop=null;
-    else {
-      // Номер и матрица старта живут только в этой вкладке.
-      handLoop={first:frame,last:frame,base:{...captureMotionState(),width:field.W,height:field.H,
-        bits:field.val.slice(),apexWave:structuredClone(apexWave),voidLevels:field.voidLevels?.slice(),
-        ink:field.ink?.slice(),inkInput:field.inkInput?.slice()}};
-    }
+    else handLoop={first:frame,last:frame,base:handLoopBase()};
     syncTransport();
+  }
+  function handLoopBase() {
+    return {...captureMotionState(),width:field.W,height:field.H,
+      bits:field.val.slice(),apexWave:structuredClone(apexWave),voidLevels:field.voidLevels?.slice(),
+      ink:field.ink?.slice(),inkInput:field.inkInput?.slice()};
   }
   function manualLoopReady() {
     return steering && handLoop && handLoop.last>handLoop.first && canSteer();
@@ -570,6 +575,7 @@
   }
   function rewindHandLoop() {
     const {base,first}=handLoop;
+    if (!base) return seek(first,0,true);
     resizeForReplay(base.width,base.height);
     restoreCheckpoint(first,base);
     frameDifference=previousFrameBits=differenceAnchor=null;
@@ -643,7 +649,7 @@
     toggle.type="button";
     toggle.id="romb-manual-toggle";
     toggle.className="gz-hx";
-    toggle.title="Временные ходы Серпинского от выбранного кадра. При выключении пульта, открытии ссылки или обновлении страницы кадр строится без ручных ходов.";
+    toggle.title="Чтобы сохранить путь, нажмите «Ссылка» до выключения пульта. Выключение очищает ручные ходы.";
     toggle.setAttribute("aria-controls","romb-manual-pad");
     toggle.setAttribute("aria-pressed","false");
     toggle.setAttribute("aria-expanded","false");
@@ -687,7 +693,7 @@
     steeringPosition.title="Положение источника от центра поля. X растёт вправо, Y вниз.";
     const hint=document.createElement("small");
     hint.style.cssText="grid-column:1 / -1;text-align:center;color:#ffc269;font:11px/15px system-ui";
-    hint.textContent="До выключения";
+    hint.textContent="Сохранить → Ссылка";
     hint.title=toggle.title;
     wholeButton=document.createElement("button");
     wholeButton.type="button";wholeButton.id="romb-manual-whole";
@@ -1352,8 +1358,7 @@
     options.fillBetweenHorizontal = saved.fillBetweenHorizontal !== false;
     options.zeroVoidEmpty = draftTwo && saved.zeroVoidEmpty === true;
     options.zeroPairEmpty = draftTwo && saved.zeroPairEmpty === true;
-    // Временные ходы живут только до выхода из ручного режима.
-    // В том числе не воспроизводим историю из ссылок 0.584–0.586.
+    // Настройки по умолчанию и старые ссылки 0.584–0.586 не включают пульт.
     cancelStroke();
     steering=false;
     handLoop=null;
@@ -2194,6 +2199,13 @@
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false, wallpaper = false} = {}) {
     handLoop=null;
+    if (shared?.manual && manualField()) {
+      const {turns,whole,loop}=shared.manual;
+      manualTurns=turns;
+      wholeSource=whole;
+      steering=!scenePlayer && mainTab;
+      if (steering && loop) handLoop={first:loop.first,last:loop.last,base:null};
+    }
     phasePreviews?.clear();
     pinnedRows = pendingRowPin = null;
     subframe = 0;
@@ -4174,6 +4186,8 @@
   }
 
   function advanceFrame() {
+    // При открытии ссылки восстанавливаем матрицу старта повтора из самого построения.
+    if (handLoop && !handLoop.base && frame===handLoop.first && !privateRunDepth) handLoop.base=handLoopBase();
     patternMarks = null;
     const previous = field;
     let previousBits = null;
@@ -5323,7 +5337,7 @@
   }
 
   function multiplePhaseView() {
-    return separateHalfPhases && zoomMode === "compare" && !(bookEnabled && frameSequenceActive()) &&
+    return !stackPane && !fieldStack?.active && separateHalfPhases && zoomMode === "compare" && !(bookEnabled && frameSequenceActive()) &&
       (!fieldWave?.values || showWaveOriginal);
   }
 
@@ -5511,6 +5525,7 @@
 
   function selectedFieldScale(bounds, rect) {
     if (stackPane || fieldStack?.active) {
+      if (stackCamera) return stackCamera.scale;
       const box=fieldStage.getBoundingClientRect();
       const w=bounds.right-bounds.left, h=bounds.bottom-bounds.top;
       const scale=Math.min(box.width/Math.max(1,w),box.height/Math.max(1,h))*(devicePixelRatio||1);
@@ -10719,7 +10734,7 @@
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const bookCamera = bookEnabled && cycling;
-      if (bookCamera && view.scale === null) selectedScale = fittedPixelScale(rect, view, bounds);
+      if (!stackCamera && bookCamera && view.scale === null) selectedScale = fittedPixelScale(rect, view, bounds);
       if (bookCamera && scrollToBook) {
         scrollToBook = false;
         if (!zen && (rect.top < -1 || rect.bottom > innerHeight + 1)) {
@@ -10777,7 +10792,11 @@
           }
         }
       }
-      if (axes && scale < 1 && !builder?.editing && !view.gifCrop.enabled && !fixedVideoFormat() && !rhombCopiesActive()) {
+      if (stackCamera) {
+        view.x=(bounds.left+bounds.right)/2+stackCamera.x;
+        view.y=(bounds.top+bounds.bottom)/2+stackCamera.y;
+        centerOffset=0;
+      } else if (axes && scale < 1 && !builder?.editing && !view.gifCrop.enabled && !fixedVideoFormat() && !rhombCopiesActive()) {
         // Only align across the screen. Its vertical direction still belongs to the scroll/pan camera.
         const visible = fieldTurn?.active ? fieldTurn.visibleLogicalRect() :
           {left:Math.max(0, rect.left), right:Math.min(document.documentElement.clientWidth, rect.right)};
@@ -14717,7 +14736,7 @@
     }
     if (separateHalfPhases) {
       for (const button of buttons) button.addEventListener("click", event => {
-        if (!event.isTrusted || button !== center) return;
+        if (fieldStack?.active || !event.isTrusted || button !== center) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         open();
@@ -15385,10 +15404,20 @@
       localStorage.setItem(storageKey,JSON.stringify(saved));
     } catch { /* Настройки могут быть недоступны. */ }
   }
+  // Храним ходы с номером кадра и смещением, без копии растущей матрицы.
+  function capturePathScene() {
+    const scene=captureShareScene();
+    if (manualField() && (manualTurns.length || handLoop) && !scene.animatrix) {
+      scene.manual={turns:manualTurns,whole:wholeSource};
+      if (handLoop) scene.manual.loop={first:handLoop.first,last:handLoop.last};
+    }
+    return scene;
+  }
+
   function saveReloadScene() {
     if (scenePlayer) return;
     try {
-      const scene = captureShareScene();
+      const scene = capturePathScene();
       if (!scene.animatrix) scene.frame = draftTwo && mainTab && !frameSequenceActive()
         ? stepPosition() : seekTarget ?? scene.frame;
       if (pendingSharedView) {
@@ -15515,7 +15544,7 @@
     }
     const code = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     if (code.length > shareCodeLimit) throw Error("История движения слишком велика для ссылки.");
-    const publicPage = scene.animatrix || scene.settings.rhombBuilder || scene.settings.freeSideLinks || scene.settings.freePhaseLinks ? "romb-2.html" : "romb.html";
+    const publicPage = scene.manual || scene.animatrix || scene.settings.rhombBuilder || scene.settings.freeSideLinks || scene.settings.freePhaseLinks ? "romb-2.html" : "romb.html";
     const base = !inline && ["http:", "https:"].includes(location.protocol)
       ? location.origin + (tabletCompat ? location.pathname.replace(/romb-2-tablet\.html$/, "romb-2.html") : location.pathname)
       : "https://1001100.online/mayatnik/" + publicPage;
@@ -15566,6 +15595,15 @@
         throw Error("В ссылке повреждены параметры Аниматрицы.");
       }
       window.MayatnikRhombSequenceSearch?.validateWaveErasures(wave.erasures, wave);
+    }
+    if (scene.manual!==undefined) {
+      const {turns,whole,loop}=scene.manual || {};
+      if (!validTurns(turns) || typeof whole!=="boolean" || scene.animatrix ||
+          (loop!==undefined && (!Number.isSafeInteger(loop?.first) || !Number.isSafeInteger(loop.last) ||
+            loop.first<0 || loop.first>loop.last || loop.last>maxFrame ||
+            (loop.last>loop.first && !turns.some(t=>t[0]===loop.last))))) {
+        throw Error("В ссылке повреждён путь ручного хода.");
+      }
     }
     if (scene.settings.manualTurns!==undefined && !validTurns(scene.settings.manualTurns))
       throw Error("В ссылке повреждены ручные ходы.");
@@ -15952,7 +15990,7 @@
     syncShareControls();
     syncMirrors();
     try {
-      const scene = captureShareScene();
+      const scene = capturePathScene();
       if (draftTwo && mainTab && !scene.animatrix && !frameSequenceActive()) scene.frame=stepPosition();
       const url = sceneUrl(scene);
       const copied = copyShareUrl(url);
@@ -17959,6 +17997,7 @@
       save();
     }
     function zoomTo(physicalScale, px = 0, py = 0, anchorPointer = false) {
+      if (element===canvas && fieldStack?.active) return fieldStack.camera.zoom(physicalScale,px,py,true);
       releaseSamplePhase();
       const rect = element.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
@@ -17993,6 +18032,7 @@
     }
 
     function zoomBy(factor, px = 0, py = 0, anchorPointer = false) {
+      if (element===canvas && fieldStack?.active) return fieldStack.camera.zoom(factor,px,py);
       // The source canvas is hidden here. Use the same two scales as the
       // sample controls, without changing sampling depth or the field camera.
       if (element === canvas && draftTwo && fieldBoard.hasAttribute("data-phase-field") &&
@@ -18019,6 +18059,7 @@
     }
 
     function fitView() {
+      if (element===canvas && fieldStack?.active) return fieldStack.camera.fit();
       releaseSamplePhase();
       fitCamera();
       redraw();
@@ -18190,7 +18231,9 @@
       }
       const box = bounds();
       const scale = scaleFor(element.getBoundingClientRect(), camera, box);
-      if (element === canvas && fieldTurn?.active) {
+      if (element===canvas && fieldStack?.active) {
+        fieldStack.camera.pan(event.clientX-drag.x,event.clientY-drag.y);
+      } else if (element === canvas && fieldTurn?.active) {
         fieldTurn.pan(camera,event.clientX-drag.x,event.clientY-drag.y,scale,
           mainView && fieldBoard.classList.contains("romb-full-height"));
       } else {
@@ -18926,6 +18969,7 @@
     redraw();
   });
   exactZoomButton?.addEventListener("click", () => {
+    if (fieldStack?.active) return fieldStack.camera.zoom(1,0,0,true);
     samplePhaseFactor = 0;
     if (separateHalfPhases) leaveBook();
     setFieldZoomMode("fixed");
@@ -18936,6 +18980,7 @@
     redraw();
   });
   reducedZoomButton?.addEventListener("click", () => {
+    if (fieldStack?.active) return fieldStack.camera.zoom(.5,0,0,true);
     if (separateHalfPhases) {
       leaveBook();
       phaseCycleEnabled = false;
@@ -18978,6 +19023,7 @@
     });
   }
   plainZoomButton?.addEventListener("click", () => {
+    if (fieldStack?.active) return fieldStack.camera.zoom(.5);
     samplePhaseFactor = 0;
     if (separateHalfPhases) leaveBook();
     const selected = selectedFieldScale(projectedBounds());
@@ -22019,8 +22065,9 @@
   if (draftTwo && mainTab && !scenePlayer) {
     fieldStack=window.RhombFieldStack.mount({
       anchor:byId("romb-compare-variants"),board:fieldBoard,
-      read:()=>JSON.parse(JSON.stringify({...captureShareScene(),ink:inkLab?.capture()})),
+      read:()=>JSON.parse(JSON.stringify({...capturePathScene(),ink:inkLab?.capture()})),
       position:stackFrame,inspect:inspectStackFrame,
+      applyCamera:applyStackCamera,scale:()=>selectedFieldScale(projectedBounds()),
       pauseForAnalysis:()=>{
         if (fieldWave?.values) return fieldWave.pause();
         if (!pending) return stop();
@@ -22114,7 +22161,7 @@
         restore(scene.settings);
         reset(scene);
       },
-      ...(stackPane?{inspect:inspectStackFrame,follow(t) {
+      ...(stackPane?{inspect:inspectStackFrame,stackCamera:applyStackCamera,follow(t) {
         const wave=fieldWave?.values ? fieldWave : null;
         if (!pendingSharedView && !pendingAnimatrix && !wave?.busy && !fieldError && stackFrame()!==t) {
           if (wave) {
@@ -22135,7 +22182,7 @@
       },
       link() {
         if (!canShareScene() || seekTarget !== null) throw Error("Дождитесь расчёта кадра.");
-        return sceneUrl(captureShareScene());
+        return sceneUrl(capturePathScene());
       },
       zoom(factor) {
         if (factor) zoomBy(factor);

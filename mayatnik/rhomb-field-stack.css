@@ -1,0 +1,42 @@
+/* Настройки каждой строки остаются на её месте при смене рабочего поля. */
+#romb-stack .romb-stack-row {pointer-events:auto;background:#07131a;touch-action:none;cursor:grab}
+#romb-stack .romb-stack-row:active {cursor:grabbing}
+#romb-stack .romb-stack-row iframe {pointer-events:none}
+#romb-stack-tools:not([hidden]) {
+  position:absolute;inset:var(--stack-head,0px) auto auto 0;z-index:7;pointer-events:none;
+}
+.romb-stack-tools {
+  position:absolute;left:4px;top:calc(var(--stack-row)*var(--slot) + 6px);
+  display:flex;flex-flow:column wrap;align-items:flex-start;gap:2px;
+  max-height:calc(var(--stack-row) - 44px);width:120px;
+}
+#romb-stack-tools :is(button,select),#romb-stack-fit {
+  box-sizing:border-box;pointer-events:auto;position:relative;isolation:isolate;cursor:pointer;
+  flex:none;border:0;color:#ccdae6;background:#4b6677;min-width:0;width:120px;max-width:120px;
+  height:24px;min-height:24px;margin:0;padding:0 9px;font:12px/1.1 monospace;
+  clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%);
+}
+#romb-stack-tools select {background:#172c38}
+#romb-stack-tools button::before,#romb-stack-fit::before {
+  content:"";position:absolute;inset:1px;z-index:-1;clip-path:inherit;background:#142634;
+}
+#romb-stack-tools button:is(:hover,:focus-visible,[aria-pressed=true]),#romb-stack-fit:is(:hover,:focus-visible) {
+  background:#73caff;color:#d3f8ff;
+}
+#romb-stack-tools button:is(:focus-visible,[aria-pressed=true])::before {inset:2px}
+#romb-stack-tools .romb-stack-select {color:#82efea;background:#45898e}
+#romb-stack-tools .romb-stack-select[aria-pressed=true] {color:#ffcb72;background:#ffcb72}
+#romb-stack-fit {width:40px;max-width:40px;font-size:16px}
+#romb-board[data-romb-stack] .romb-stack-row .romb-stack-remove:not([hidden]) {top:18px}
+#romb-board[data-romb-stack] > .romb-stack-remove:not([hidden]) {
+  top:calc(var(--stack-head,0px) + var(--stack-top) + 18px)
+}
+#romb-stack-tools .romb-stack-select {margin-left:44px;width:76px;padding:0 5px}
+@media (hover:hover) {
+  #romb-board[data-romb-stack] .romb-group-panel button.romb-stack-pin {visibility:visible}
+}
+@media (max-width:700px) {
+  .romb-stack-tools {left:4px;width:102px;max-height:calc(var(--stack-row)/2 - 14px)}
+  #romb-stack-tools :is(button,select) {width:102px;font-size:11px}
+  #romb-stack-active:not([hidden]) {gap:3px;padding:0 3px}
+}

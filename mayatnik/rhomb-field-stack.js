@@ -75,12 +75,69 @@ window.RhombFieldStack=(()=>{
     for (const k of transport) delete params[k];
     return JSON.stringify([params,scene.ink]);
   }
-  function mount({anchor,board,read,position,move,refresh,pause,adopt,inspect,pauseForAnalysis}) {
+  // Один физический масштаб и одно смещение от центра у всех вариантов.
+  function commonCamera(board,rows,active,scale,apply) {
+    let camera=null, wheel=0, drag;
+    function broadcast(next) {
+      camera=next;
+      apply(next);
+      for (const row of rows) row.player?.stackCamera(next);
+    }
+    function zoom(factor,px=0,py=0,exact=false) {
+      const old=camera?.scale ?? scale();
+      const level=old>=1 ? old : 2-Math.round(1/old);
+      const step=level+(factor>1?1:-1);
+      const next=exact ? factor : step>=1 ? Math.min(64,step) : 1/Math.min(8192,2-step);
+      if (old===next && camera) return false;
+      const shift=(devicePixelRatio||1)*(1/old-1/next);
+      broadcast({scale:next,x:(camera?.x||0)+px*shift,y:(camera?.y||0)+py*shift});
+      return true;
+    }
+    const fit=document.createElement("button");
+    fit.type="button";fit.id="romb-stack-fit";fit.textContent="▣";
+    fit.title="Вписать все поля и вернуть центр";
+    fit.setAttribute("aria-label",fit.title);
+    fit.onclick=()=>broadcast(null);
+    active.append(fit);
+    const area=e=>rows.length && !e.target.closest("button,input,select,.romb-control-group") &&
+      e.target.closest(".romb-stack-row,#romb-field-stage");
+    board.addEventListener("wheel",e=>{
+      const pane=area(e);
+      if (!pane || !e.deltaY) return;
+      e.preventDefault();e.stopPropagation();
+      const rect=pane.getBoundingClientRect();
+      if (Math.sign(wheel)!==Math.sign(e.deltaY)) wheel=0;
+      wheel+=e.deltaY;
+      if (!e.deltaMode && Math.abs(wheel)<24) return;
+      zoom(wheel<0?2:.5,e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2);
+      wheel=0;
+    },{capture:true,passive:false});
+    // Перемещение верхних полей и движение нижнего холста используют те же координаты.
+    function pan(dx,dy) {
+      const k=camera?.scale ?? scale();
+      const ratio=(devicePixelRatio||1)/k;
+      broadcast({scale:k,x:(camera?.x||0)-dx*ratio,y:(camera?.y||0)-dy*ratio});
+    }
+    board.addEventListener("pointerdown",e=>{
+      const pane=area(e);
+      if (!pane || !pane.matches(".romb-stack-row") || e.button!==0 || !e.isPrimary) return;
+      e.preventDefault();pane.setPointerCapture(e.pointerId);
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+    });
+    board.addEventListener("pointermove",e=>{
+      if (!drag || drag.id!==e.pointerId) return;
+      pan(e.clientX-drag.x,e.clientY-drag.y);
+      drag.x=e.clientX;drag.y=e.clientY;
+    });
+    board.addEventListener("lostpointercapture",e=>{if (drag?.id===e.pointerId) drag=null;});
+    return {zoom,pan,fit:fit.onclick,get current(){return camera;}};
+  }
+  function mount({anchor,board,read,position,move,refresh,pause,adopt,inspect,pauseForAnalysis,applyCamera,scale}) {
     const toggle=document.createElement("button");
     toggle.id="romb-stack-toggle";
     toggle.type="button";
     toggle.className="gz-hx";
-    toggle.title="При изменении параметра добавить поле снизу. До трёх полей с общим плеером. Выключить — оставить последнее.";
+    toggle.title="При изменении параметра добавить поле снизу. До трёх полей с общим плеером. Выключить — оставить выбранное поле.";
     toggle.setAttribute("aria-label","Сравнивать до трёх полей по вертикали");
     toggle.setAttribute("aria-pressed","false");
     const caption=document.createElement("span");
@@ -112,36 +169,156 @@ window.RhombFieldStack=(()=>{
         fields.push(field);
       }
       if (!fields.length) throw Error("Для анализа нужны два поля.");
-      return [...fields,current];
+      fields.splice(live,0,current);
+      return fields;
     });
     updateAnalysis(1);
-    let adopting=false;
-    function removeButton(parent,row) {
-      const button=document.createElement("button");
-      button.type="button";
-      button.className="romb-stack-remove";
-      button.textContent="×";
-      button.addEventListener("pointerdown",e=>e.stopPropagation());
-      button.onclick=e=>{
-        e.stopPropagation();
-        if (!rows.length || adopting) return;
-        const index=row ? rows.indexOf(row) : rows.length-1;
-        if (index<0) return;
-        // Нижнее поле живёт в основном окне. Его место занимает сосед сверху.
-        if (!row) {
-          adopting=true;
-          try {
-            adopt(structuredClone(rows[index].scene),wanted);
-            baseline=read();
-            signature=keyOf(baseline);
-          } finally { adopting=false; }
+    // Порядок полей на экране не зависит от того, какое открыто для правки.
+    let live=0, editing=false, adopting=false;
+    const camera=commonCamera(board,rows,active,scale,applyCamera);
+    const pins=new Map();
+    const strip=document.createElement("div");
+    strip.id="romb-stack-tools";
+    strip.hidden=true;
+    board.append(strip);
+    const ordered=()=>{const list=rows.slice();list.splice(live,0,null);return list;};
+    function dispose(index) {
+      const [row]=rows.splice(index,1);
+      row.pane.onload=null;
+      row.tile.remove();
+      return row;
+    }
+    function activate(index) {
+      const t=wanted;
+      adopting=true;
+      try {
+        adopt(structuredClone(rows[index].scene),t);
+        baseline=read();
+        signature=keyOf(baseline);
+      } finally { adopting=false; }
+      wanted=t;
+      dispose(index);
+    }
+    function select(slot) {
+      editing=true;
+      if (slot!==live) {
+        const old=read(),oldIndex=live;
+        activate(slot<live?slot:slot-1);
+        live=slot;
+        add(old,oldIndex>slot?oldIndex-1:oldIndex);
+      }
+      layout();
+      follow();
+    }
+    function remove(slot) {
+      if (!rows.length || adopting) return;
+      if (slot===live) {
+        live=Math.max(0,live-1);
+        activate(live);
+      } else {
+        dispose(slot<live?slot:slot-1);
+        if (slot<live) live--;
+      }
+      if (!rows.length) editing=false;
+      layout();
+      follow();
+    }
+    function control(text,title,action) {
+      const b=document.createElement("button");
+      b.type="button";
+      b.textContent=text;b.dataset.userLabel="";
+      b.title=title;b.setAttribute("aria-label",title);
+      b.onpointerdown=e=>e.stopPropagation();
+      b.onclick=e=>{e.stopPropagation();action();};
+      return b;
+    }
+    const known={
+      zeroPairEmpty:["romb-zero-empty","0 на 0 → ∅"],
+      zeroVoidEmpty:["romb-zero-void","0 на ∅ → ∅"],
+      zeroFrontOne:["romb-zero-front","1 спереди"],
+      zeroNeedsOne:["romb-zero-push","1 сзади"],
+      triangleOnly:["romb-triangle","Треугольник"],
+      lowerPairXor:["romb-reflected-lower","Низ зерк."],
+      buildMode:["romb-build-xor","XOR"],
+      factor:["romb-width","Ширина"],
+      heightFactor:["romb-height","Высота"],
+      widthSubtractOne:["romb-width-minus-one","Ширина −1"],
+      horizontalMotion:["romb-horizontal-motion","Горизонталь"],
+      verticalMotion:["romb-vertical-motion","Вертикаль"],
+      rows:["romb-size","Строки"]
+    };
+    function remember(before,after) {
+      for (const key of Object.keys(after)) {
+        if (transport.has(key) || before[key]===after[key] || pins.has(key)) continue;
+        const [id,caption]=known[key] || ["romb-"+key.replace(/[A-Z]/g,c=>"-"+c.toLowerCase())];
+        const node=document.getElementById(id);
+        if (key==="buildMode") {
+          const group=[...document.querySelectorAll("button[data-romb-build-mode]")];
+          pins.set(key,{caption,group});
+        } else if (typeof after[key]==="boolean" && node?.matches("button")) {
+          const name=caption || node.querySelector(".gz-nm")?.textContent.trim() || node.getAttribute("aria-label") || node.title;
+          if (name) pins.set(key,{caption:name,node});
+        } else if (node?.matches("select") && ["string","number"].includes(typeof after[key])) {
+          pins.set(key,{caption:caption || node.getAttribute("aria-label") || "",node});
         }
-        const [removed]=rows.splice(index,1);
-        removed.pane.onload=null;
-        removed.tile.remove();
-        layout();
-        follow();
-      };
+      }
+      for (const pin of pins.values()) for (const node of pin.group || [pin.node]) node.classList.add("romb-stack-pin");
+    }
+    function renderTools() {
+      strip.hidden=!rows.length;
+      strip.replaceChildren();
+      if (strip.hidden) return;
+      ordered().forEach((row,index)=>{
+        const tools=document.createElement("div"), n=index+1;
+        tools.className="romb-stack-tools";
+        tools.style.setProperty("--slot",index);
+        tools.dataset.field=n;
+        const chosen=index===live && editing;
+        const pick=control(chosen?"✓ Поле "+n:"✎ Поле "+n,
+          chosen?"Завершить правку поля "+n:"Изменить поле "+n,()=>{
+            if (chosen) { editing=false;renderTools(); }
+            else select(index);
+          });
+        pick.className="romb-stack-select";
+        pick.setAttribute("aria-pressed",String(chosen));
+        tools.append(pick);
+        const settings=(row?.scene || baseline).settings;
+        for (const [key,{caption,node,group}] of pins) {
+          const value=settings[key];
+          if (node?.matches("select")) {
+            const box=document.createElement("select");
+            box.dataset.setting=key;
+            box.title=caption;box.setAttribute("aria-label",caption+" · поле "+n);
+            for (const opt of node.options) {
+              const copy=new Option(opt.text,opt.value);
+              copy.disabled=opt.disabled;
+              box.add(copy);
+            }
+            box.value=String(value);
+            box.onchange=()=>{
+              select(index);
+              node.value=box.value;
+              node.dispatchEvent(new Event("change",{bubbles:true}));
+            };
+            tools.append(box);
+            continue;
+          }
+          const text=group ? String(value).toUpperCase() : caption;
+          const button=control(text,"Поле "+n+" · "+text,()=>{
+            select(index);
+            const source=group ? group[(group.findIndex(b=>b.dataset.rombBuildMode===value)+1)%group.length] : node;
+            source?.click();
+          });
+          button.dataset.setting=key;
+          if (!group) button.setAttribute("aria-pressed",String(!!value));
+          tools.append(button);
+        }
+        strip.append(tools);
+      });
+    }
+    function removeButton(parent,row) {
+      const button=control("×","Удалить поле",()=>remove(row ? row.number-1 : live));
+      button.className="romb-stack-remove";
       parent.append(button);
       return button;
     }
@@ -154,14 +331,16 @@ window.RhombFieldStack=(()=>{
     function label() {
       caption.textContent=armed ? "Поля "+(rows.length+1)+"/3" : "+ Поле";
       toggle.setAttribute("aria-pressed",String(armed));
-      activeLabel.textContent="Поле "+(rows.length+1)+" · Кадр "+wanted;
+      activeLabel.textContent="Поле "+(live+1)+" · Кадр "+wanted;
     }
     function layout() {
       const count=rows.length+1;
       stack.hidden=active.hidden=removeActive.hidden=count===1;
       updateAnalysis(count);
-      numberButton(removeActive,count);
-      rows.forEach((row,i)=>{
+      numberButton(removeActive,live+1);
+      ordered().forEach((row,i)=>{
+        if (!row) return;
+        row.tile.style.gridRow=i+1;
         row.number=i+1;
         row.pane.title="Поле "+row.number;
         if (!row.player && !row.error) row.mark.textContent=row.number+" · Загрузка…";
@@ -169,6 +348,13 @@ window.RhombFieldStack=(()=>{
       });
       board.toggleAttribute("data-romb-stack",count>1);
       board.style.setProperty("--stack-count",count);
+      board.style.setProperty("--live-slot",live);
+      if (count===1) {
+        camera.fit();
+        document.querySelectorAll(".romb-stack-pin").forEach(b=>b.classList.remove("romb-stack-pin"));
+        pins.clear();
+      }
+      renderTools();
       label();
       refresh();
     }
@@ -192,11 +378,11 @@ window.RhombFieldStack=(()=>{
       row.mark.textContent=row.number+" · "+e.message;
       row.mark.classList.add("error");
     }
-    function add(scene) {
+    function add(scene,index) {
       const tile=document.createElement("div"), pane=document.createElement("iframe");
       const mark=document.createElement("output");
       const row={pane,mark,tile,scene,number:rows.length+1};
-      rows.push(row);
+      rows.splice(index,0,row);
       tile.className="romb-stack-row";
       mark.textContent=row.number+" · Загрузка…";
       pane.title="Поле "+row.number;
@@ -213,14 +399,14 @@ window.RhombFieldStack=(()=>{
           await player.open(JSON.stringify(scene));
           if (!rows.includes(row)) return;
           row.player=player;
+          player.stackCamera(camera.current);
           follow();
         } catch(e) { failed(row,e); }
       };
-      pane.src="romb-2.html?player=stack&v=591";
+      pane.src="romb-2.html?player=stack&v=592";
       tile.append(pane,mark);
       row.remove=removeButton(tile,row);
       stack.append(tile);
-      layout();
     }
     function sync(t) {
       if (!armed) return;
@@ -241,7 +427,13 @@ window.RhombFieldStack=(()=>{
         baseline=current;signature=key;
         const at=wanted;
         pause();
-        if (rows.length<2) add(old);
+        remember(old.settings,current.settings);
+        if (rows.length<2 && (!editing || !rows.length)) {
+          const index=live;
+          live=rows.length+1;
+          add(old,index);
+          layout();
+        } else renderTools();
         move(at);
         sync(at);
       });
@@ -256,13 +448,13 @@ window.RhombFieldStack=(()=>{
       } else {
         cancelAnimationFrame(raf);raf=0;
         baseline=signature=null;
-        rows.length=0;
+        live=0;editing=false;rows.length=0;
         stack.replaceChildren();
         layout();
       }
     };
     label();
-    return {sync,changed,get active(){return rows.length>0;},
+    return {sync,changed,camera,get active(){return rows.length>0;},
       waiting:()=>rows.some(r=>!r.error && (!r.player || r.player.state.busy || r.player.state.target!=null))};
   }
   return {draggable,mount};
