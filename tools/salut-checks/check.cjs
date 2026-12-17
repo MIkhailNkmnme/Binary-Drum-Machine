@@ -235,6 +235,46 @@ const assert = require("node:assert/strict"),
             const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
             return new Uint32Array(data.buffer).reduce((n, v) => n + Number(!!v), 0);
           });
+        // At this viewport a compact cell is ten pixels wide. Every row
+        // should have the same midpoint, even after rotating the view.
+        const midpoints = (vertical) =>
+          page.locator("#romb-field").evaluate((canvas, vertical) => {
+            const { width, height } = canvas;
+            const rgba = canvas.getContext("2d").getImageData(0, 0, width, height).data;
+            const lines = vertical ? width : height, span = vertical ? height : width;
+            const centers = new Set();
+            for (let i = 0; i < lines; i++) {
+              const drawn = (j) => rgba[4 * (vertical ? j * width + i : i * width + j) + 3];
+              let a = 0, b = span - 1;
+              while (a < span && !drawn(a)) a++;
+              if (a === span) continue;
+              while (!drawn(b)) b--;
+              centers.add((a + b + 1) / 2);
+            }
+            return centers.size;
+          }, vertical);
+        await click("#centered");
+        assert.equal(await midpoints(false), 1);
+        await click("#centered");
+        assert.equal(await page.locator("#lattice").getAttribute("aria-pressed"), "true");
+        await click("#lattice");
+        assert.equal(await midpoints(false), 2);
+        await click("#centered");
+        for (let turn = 0; turn < 4; turn++) {
+          assert.equal(await midpoints(Boolean(turn % 2)), 1);
+          await click("#romb-turn-field");
+        }
+        await click("#blend");
+        assert.equal(await midpoints(false), 1);
+        await click("#blend");
+        await click("#duet");
+        await page.keyboard.press("End");
+        assert.equal(await midpoints(false), 1);
+        await click("#centered");
+        assert.equal(await page.locator("#romb-frame-slider").inputValue(), "64");
+        await click("#duet");
+        await click("#origin");
+        await click("#lattice");
         const pixels = await read();
         assert.ok(pixels > 0);
         for (const mode of [

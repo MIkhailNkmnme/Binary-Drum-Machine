@@ -86,6 +86,8 @@
   const defaults = {
     duet: false,
     lattice: true,
+    centered: false,
+    previousLattice: false,
     blend: false,
     zeroColor: "#21627e",
     one: "#e1f2ec",
@@ -146,6 +148,7 @@
     pinned = null,
     image,
     previousBits,
+    rowShifts,
     raw,
     pixels,
     zoom = state.fixed ? 1 : null,
@@ -190,8 +193,17 @@
   for (const id of ["duet", "lattice", "blend"])
     toggle($(id), id, () => {
       pinned = null;
-      if (id === "lattice") fit();
+      if (id === "lattice") {
+        state.centered = false;
+        fit();
+      }
     });
+  toggle($("centered"), "centered", () => {
+    if (state.centered) state.previousLattice = state.lattice;
+    const lattice = state.centered ? false : state.previousLattice;
+    if (state.lattice !== lattice) pinned = null;
+    state.lattice = lattice;
+  });
   for (const [id, k] of Object.entries({
     "void-levels": "levels",
     "field-axis-a": "axis",
@@ -423,6 +435,7 @@
     const f = SalutField.frame(at, state),
       old = pinned || SalutField.frame(Math.max(0, at - 1), state);
     const levels = state.levels ? SalutField.levels(at, state) : null;
+    rowShifts = state.centered && !state.layout ? centerRows(f) : null;
     raw = SalutView.project(f, old, state, levels, strobe);
     const view = SalutView.layout(raw, state, sub);
     phaseCount = view.phases || 1;
@@ -467,6 +480,42 @@
       "Всего      " + f.val.length,
     ].join("\n");
   }
+  // Use written cells including hidden zeros. With two waves a row can
+  // be occupied on only one parity, and the second wave is mirrored.
+  function centerRows({ W, H, val }) {
+    const shifts = new Float32Array(H);
+    for (let r = 0; r < H; r++) {
+      const start = r * W;
+      let first = 0, last = W - 1;
+      while (first < W && val[start + first] < 0) first++;
+      if (first === W) continue;
+      while (val[start + last] < 0) last--;
+      shifts[r] = (W - 1 - first - last) / 2;
+    }
+    return shifts;
+  }
+  function rowOffset(line, size) {
+    if (!rowShifts || line < 0 || line >= rowShifts.length) return 0;
+    const reversed = state.turn === 1 || state.turn === 2;
+    const row = reversed ? rowShifts.length - 1 - line : line;
+    const offset = (state.turn >= 2 ? -1 : 1) * rowShifts[row];
+    return Math.round(size * offset);
+  }
+  function paintField(context, x, y, width, height) {
+    const { W, H } = image;
+    if (!rowShifts) {
+      context.drawImage(buffer, x, y, width, height);
+      return;
+    }
+    const dx = width / W, dy = height / H;
+    if (state.turn % 2) {
+      for (let i = 0; i < W; i++)
+        context.drawImage(buffer, i, 0, 1, H, x + i * dx, y + rowOffset(i, dy), dx, height);
+    } else {
+      for (let i = 0; i < H; i++)
+        context.drawImage(buffer, 0, i, W, 1, x + rowOffset(i, dx), y + i * dy, width, dy);
+    }
+  }
   function draw() {
     if (!image) return;
     const { W, H, bits, words } = image;
@@ -479,7 +528,7 @@
     top = Math.round((h - H * cell) / 2 + panY);
     ctx.clearRect(0, 0, w, h);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(buffer, left, top, W * cell, H * cell);
+    paintField(ctx, left, top, W * cell, H * cell);
     const at = transport.frame;
     actions.querySelector('[data-romb-field-action="back"]').disabled = at === 0;
     press(fieldPlay, transport.playing);
@@ -491,14 +540,14 @@
       ctx.font = "bold " + Math.floor(cell * 0.84) + "px monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      for (let y = Math.max(0, Math.floor(-top / cell)); y < Math.min(H, (h - top) / cell); y++) {
-        for (let x = Math.max(0, Math.floor(-left / cell)); x < Math.min(W, (w - left) / cell); x++) {
+      for (let y = Math.max(0, Math.floor(-top / cell) - 1); y < Math.min(H, (h - top) / cell + 1); y++) {
+        for (let x = Math.max(0, Math.floor(-left / cell) - 1); x < Math.min(W, (w - left) / cell + 1); x++) {
           const i = y * W + x,
             b = bits[i],
             v = words[i];
           if (b < 0 || !v) continue;
-          const px = left + x * cell,
-            py = top + y * cell;
+          const px = left + x * cell + (state.turn % 2 ? 0 : rowOffset(y, cell)),
+            py = top + y * cell + (state.turn % 2 ? rowOffset(x, cell) : 0);
           const color =
             (v & 255) * 0.299 + ((v >>> 8) & 255) * 0.587 + ((v >>> 16) & 255) * 0.114 > 135
               ? "#09101a"
@@ -549,7 +598,7 @@
       map.width = Math.ceil(W * d);
       map.height = Math.ceil(H * d);
       mini.imageSmoothingEnabled = false;
-      mini.drawImage(buffer, 0, 0, map.width, map.height);
+      paintField(mini, 0, 0, map.width, map.height);
       mini.strokeStyle = "#ffdf63";
       mini.strokeRect(
         Math.max(0.5, (-left * d) / cell),
@@ -645,8 +694,9 @@
     button: R("loupe"),
     sample({ clientX, clientY, columns, rows }) {
       const rect = canvas.getBoundingClientRect();
-      const x = Math.floor(((clientX - rect.x) * ratio - left) / cell),
-        y = Math.floor(((clientY - rect.y) * ratio - top) / cell);
+      const px = (clientX - rect.x) * ratio - left, py = (clientY - rect.y) * ratio - top;
+      const x = Math.floor((px - (state.turn % 2 ? 0 : rowOffset(Math.floor(py / cell), cell))) / cell);
+      const y = Math.floor((py - (state.turn % 2 ? rowOffset(Math.floor(px / cell), cell) : 0)) / cell);
       return pen.getImageData(x - (columns >> 1), y - (rows >> 1), columns, rows);
     },
   });
