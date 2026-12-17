@@ -5,22 +5,34 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#050914">
 <title>Салют · Зеркалиус</title>
-<link rel="icon" href="preview.svg?v=2" type="image/svg+xml">
+<link rel="icon" href="preview.svg?v=3" type="image/svg+xml">
 <link rel="stylesheet" href="../../_js/grozd.css">
 <link rel="stylesheet" href="../../_js/zz-pult.css">
-<link rel="stylesheet" href="salut.css?v=2">
+<link rel="stylesheet" href="salut.css?v=3">
 <script defer src="../../mayatnik/mayatnik-core.js?v=6d8df693"></script>
 <script defer src="../../_js/zz-pult.js"></script>
-<script defer src="salut.js?v=2"></script>
+<script defer src="salut.js?v=3"></script>
 </head>
 <body>
 <main id="scene">
-<canvas id="sky" aria-hidden="true"></canvas>
-<canvas id="light" aria-label="Волна Серпинского. В каждом из 64 столбцов одна единица. Строки меняются от 64 до 1 и обратно."></canvas>
+<canvas id="light" aria-label="Шаг 0. Полный треугольник Серпинского из единиц и нулей."></canvas>
 <header>
-  <a href="../../player.html" title="Вернуться к плееру">‹ Зеркалиус</a>
+  <a href="../../player.html" title="Вернуться к плееру">‹<span> Зеркалиус</span></a>
   <h1>Салют</h1>
   <div class="tools">
+    <button class="gz-hx" id="origin" aria-label="Шаг 0" title="Шаг 0 · весь треугольник · Home" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l8 15H4z"/></svg><span>0</span>
+    </button>
+    <button class="gz-hx" id="duet" aria-label="Две волны" title="Две волны · встречное движение" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10q4-4 8 0t8 0M4 16q4-4 8 0t8 0"/></svg><span>2</span>
+    </button>
+    <label class="gz-hx" id="paint" title="Цвет нулей">
+      <span>0</span><span id="swatch"></span>
+      <input id="zeroColor" type="color" value="#405979" aria-label="Цвет нулей">
+    </label>
+    <button class="gz-hx" id="blend" aria-label="Нули в цвет фона" title="Нули в цвет фона · повторно — вернуть цвет" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="6" ry="9"/><path d="M3 21 21 3"/></svg>
+    </button>
     <button class="gz-hx" id="about" aria-label="Как устроен салют" title="Как устроен салют"><span>?</span></button>
     <button class="gz-hx" id="sound" aria-label="Звук из битов" title="Звук из битов" aria-pressed="false">
       <svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path class="off" d="m16 9 6 6m-6 0 6-6"/><path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
@@ -30,7 +42,7 @@
 </header>
 <div id="annotation" hidden></div>
 <footer>
-  <div id="waves"><span>Серпинский</span><output id="waveName" aria-live="off"></output></div>
+  <div id="waves"><span id="firstLabel">Серпинский</span><output id="waveName" aria-live="off"></output></div>
   <div id="tempo" class="zz-pult">
     <button id="prev" class="zz-pult-back" aria-label="На один шаг назад" title="Шаг назад · ←"></button>
     <input id="rate" type="range" class="zz-pult-range" min="-3" max="2" value="0" step="1" aria-label="Скорость">
@@ -38,16 +50,20 @@
     <output class="zz-pult-value" id="speed" for="rate"></output>
     <button id="next" class="zz-pult-fwd" aria-label="На один шаг вперёд" title="Шаг вперёд · →"></button>
   </div>
-  <div id="bits"><span>64 столбца</span><output id="counts" aria-live="off"></output></div>
+  <div id="bits"><span id="secondLabel">64 столбца</span><output id="counts" aria-live="off"></output></div>
 </footer>
 <dialog id="help" aria-labelledby="title">
 <form method="dialog"><button class="gz-hx" aria-label="Закрыть"><span>×</span></button></form>
 <h2 id="title">Волна Серпинского</h2>
-<p>В начале все 64 единицы стоят внизу. За один шаг читаем одну строку треугольника, от 64-й к первой. В каждом столбце всегда видна ровно одна единица.</p>
-<p><b>0</b> оставляет единицу на месте. <b>1</b> переносит её в текущую строку того же столбца. Например, на 63-й строке поднимаются 32 единицы, остальные 32 остаются внизу. Сами нули скрыты.</p>
+<p><b>Шаг 0.</b> Кнопка с треугольником и цифрой 0 показывает исходные 64 строки целиком. Нажмите ▶ или →, чтобы перейти к движению.</p>
+<p><b>Цвет нулей.</b> Нажмите на цветной квадрат рядом с нулём. Кнопка с перечёркнутым нулём сливает нули с фоном. Повторное нажатие возвращает выбранный цвет.</p>
+<p><b>Одна волна.</b> В начале все 64 единицы стоят внизу. За один шаг читаем одну строку треугольника, от 64-й к первой. В каждом столбце всегда видна ровно одна единица.</p>
+<p><b>0</b> оставляет единицу на месте. <b>1</b> переносит её в текущую строку того же столбца. Например, на 63-й строке поднимаются 32 единицы, остальные 32 остаются внизу. Во время движения остальные клетки поля показывают 0.</p>
 <p>У вершины волна разворачивается. Все положения повторяются в обратном порядке до нижней строки. Затем начинается новый подъём.</p>
-<p>Стрелки ← и → листают по одной строке. Ромб или пробел ставит волну на паузу и продолжает движение. Перетащите ромб, чтобы изменить скорость. Home вернёт к основанию, End покажет вершину.</p>
-<p>F включает полный экран, H скрывает и возвращает пульт. Если включить звук, браузер на каждом шаге создаёт тон по высоте строки и числу единиц в ней.</p>
+<p><b>Две волны.</b> Нажмите кнопку с двумя волнами и цифрой 2. Голубая волна занимает нечётные столбцы, оранжевая — чётные. Пока одна спускается, вторая поднимается. У каждой по 32 единицы. Слева и справа от пульта показаны направления и номера строк.</p>
+<p>Повторное нажатие вернёт одну волну на том же шаге. Выбор сохраняется.</p>
+<p>Стрелки ← и → листают по одной строке. Ромб или пробел ставит волну на паузу и продолжает движение. Перетащите ромб, чтобы изменить скорость. Home показывает шаг 0, End — вершину первой волны.</p>
+<p>F включает полный экран, H скрывает и возвращает пульт. Если включить звук, браузер на каждом шаге создаёт для каждой волны тон по высоте строки и числу единиц в ней.</p>
 <a href="../Zerkalius-issledovanie.html">Исследования Зеркалиуса →</a>
 </dialog>
 </main>

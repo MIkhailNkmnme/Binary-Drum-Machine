@@ -1,12 +1,12 @@
 @font-face{font-family:Zerk;src:url("../../_fonts/ZerkTeletype.ttf") format("truetype");font-display:swap}
 :root{color-scheme:dark;--c:#81efe6;--gz-n:12px;--gz-h:34px;--gz-bg:#1b2430;--pearl:#e6f6ff}
 *{box-sizing:border-box}
-body{margin:0;background:#040712;color:var(--pearl);font:14px/1.35 Zerk,monospace}
+body{margin:0;background:#050914;color:var(--pearl);font:14px/1.35 Zerk,monospace}
 #scene,canvas{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
 #scene{isolation:isolate}
 header,footer{position:absolute;display:grid;align-items:center;pointer-events:none;padding-inline:clamp(12px,3vw,58px);width:100%;transition:opacity .45s;user-select:none}
 header{top:max(14px,env(safe-area-inset-top));grid-template-columns:auto 1fr auto;gap:20px}
-header a,header button,footer>div{pointer-events:auto}
+header a,header button,header label,footer>div{pointer-events:auto}
 a{color:#a1d4dd;text-decoration:none}
 a:hover,a:focus-visible{color:white;text-decoration:underline;text-underline-offset:5px}
 h1{font:inherit;font-size:clamp(16px,2vw,22px);letter-spacing:.12em;margin:0;border-left:1px solid #3e5065;padding-left:20px}
@@ -21,6 +21,15 @@ footer{bottom:max(14px,env(safe-area-inset-bottom));grid-template-columns:1fr mi
 #scene .gz-hx:active{--edge:3px;background:var(--c)}
 #scene .gz-hx[hidden],#sound[aria-pressed=true] .off,#sound[aria-pressed=false] .on{display:none}
 .gz-hx svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#scene :is(#duet,#origin,#paint){gap:1px}
+#scene #paint{gap:4px}
+#swatch{width:14px;height:14px;background:#405979;border:1px solid #a1b2ca}
+#zeroColor{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#scene #paint:focus-within{--edge:1px;background:var(--c)}
+#scene #blend[aria-pressed=true] svg{color:var(--c)}
+#duet[aria-pressed=true] svg{color:#ffad68}
+#scene.duet #bits{--c:#ffad68}
+#scene.duet #waveName{color:#8cdcff}
 #bits{justify-self:end;text-align:right}
 #waves{justify-self:start}
 #waves,#bits{color:#92aabe;font-size:12px;white-space:nowrap}
@@ -44,8 +53,19 @@ dialog b{color:var(--c)}
  #waves,#bits{font-size:10px}
  #waveName,#counts{font-size:12px}
 }
+@media(max-width:660px){
+ header{grid-template-columns:1fr auto}
+ h1{display:none}
+}
+@media(max-width:435px){
+ header a{font:24px system-ui;width:22px}
+ header a span{display:none}
+}
 @media(max-width:355px){
- #scene .gz-hx{width:35px}
+ header{gap:4px;padding-inline:6px}
+ #scene .gz-hx{width:clamp(30px,10.7vw,35px)}
+ #scene :is(#duet,#origin) svg{width:16px}
+ #scene #paint{gap:2px}
 }
 @media(max-height:480px){
  header{top:5px}footer{bottom:4px;gap:3px;grid-template-columns:auto minmax(155px,320px) auto;justify-content:space-between}
