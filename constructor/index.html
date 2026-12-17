@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Битполевой конструктор Зеркалиус</title>
+<link rel="stylesheet" href="../_js/grozd.css">
+<link rel="stylesheet" href="style.css?v=1">
+<script defer src="../_js/hub-button-text.js?v=547"></script>
+<script defer src="app.js?v=1"></script>
+</head>
+<body>
+<header>
+  <a href="../" class="brand" title="Вернуться в Хаб" aria-label="Вернуться в Хаб">
+    <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="currentColor" d="M18 1 35 18 18 35 1 18Z M10 10 26 26 M26 10 10 26"/><path fill="currentColor" d="M18 1 26 10 10 10Z M1 18 10 10 10 26Z M35 18 26 26 26 10Z"/><path fill="#ffc269" d="M10 26H26L18 35Z"/></svg>
+    <span>Хаб</span>
+  </a>
+  <h1>Битполевой конструктор Зеркалиус</h1><small>0.001</small>
+  <div class="actions">
+    <button id="undo" title="Отменить правку">↶</button>
+    <button id="open" title="Открыть проект из файла JSON">↥ JSON</button>
+    <input type="file" id="file" hidden accept=".json,application/json">
+    <button id="save" title="Сохранить проект в файл JSON">↧ JSON</button>
+    <button id="png" title="Сохранить этот кадр как PNG">↧ PNG</button>
+    <button id="reset" title="Сбросить проект к начальным настройкам">Сброс</button>
+  </div>
+</header>
+<main>
+  <aside>
+    <nav aria-label="Этапы проекта">
+      <button data-tab="build" title="Конструктор">Конструктор</button>
+      <button data-tab="paint" title="Раскраска">Раскраска</button>
+      <button data-tab="play" title="Плеер">Плеер</button>
+    </nav>
+    <div id="build" class="panel">
+      <div class="row"><label for="preset">Заготовка</label><select id="preset">
+        <option value="">Своя</option><option value="triangle">Серпинский</option>
+        <option value="mirror">Два встречных</option><option value="lace">Кружево · 150</option>
+        <option value="chaos">Волна · 30</option>
+      </select></div>
+      <div class="row"><label for="n">Высота N</label><select id="n"></select></div>
+      <h2>Слои <span id="count"></span></h2>
+      <div id="layers"></div>
+      <div class="row"><button id="add" title="Добавить копию слоя">+ Слой</button><button id="remove" title="Удалить выбранный слой">− Слой</button></div>
+      <div class="row"><label for="seed">Исходные биты</label><input id="seed" spellcheck="false" autocomplete="off" title="Введите 0, 1 и точки на месте пустых клеток"></div>
+      <div id="bits" aria-label="Редактор исходных битов"></div>
+      <div class="row"><label for="rule">Правило</label><select id="rule"></select></div>
+      <div class="row"><label for="mode">Накопление</label><select id="mode"></select></div>
+      <div class="row"><label for="growth">Рост за ход</label><select id="growth"></select></div>
+      <div class="row"><label for="path">Движение</label><select id="path"></select></div>
+      <div class="row"><label for="hold">Ходов на месте</label><select id="hold"></select></div>
+      <div class="row"><label for="shift">Сдвиг по X</label><input id="shift" type="number" step="1"></div>
+      <div class="row"><label for="flip">Вершина</label><select id="flip"></select></div>
+      <div class="row" id="mix"><label for="blend">С нижними</label><select id="blend"></select></div>
+    </div>
+    <div id="paint" class="panel" hidden>
+      <h2>Цвета поля</h2>
+      <div id="colors"></div>
+      <div class="row"><label for="gradient">По высоте</label><input id="gradient" type="checkbox"></div>
+      <h2>Палитры</h2>
+      <div id="palettes"></div>
+    </div>
+    <div id="play" class="panel" hidden>
+      <h2>Время</h2>
+      <div class="row"><label for="cycles">Проходов</label><select id="cycles"></select></div>
+      <div class="row"><label for="fps">Кадров в сек.</label><select id="fps"></select></div>
+      <div class="row"><label for="reverse">Обратно</label><input type="checkbox" id="reverse"></div>
+      <div class="row"><label for="loop">Повтор</label><input type="checkbox" id="loop"></div>
+      <h2>Концы проходов</h2>
+      <output id="ends"></output>
+      <p>Один проход равен ширине поля в ходах. Каждый слой при этом движется в своём темпе.</p>
+      <p>Пробел — пуск и пауза. Стрелки ← → листают выбранные кадры.</p>
+    </div>
+  </aside>
+  <section class="stage" aria-label="Поле построения">
+    <div class="readout"><span id="size"></span><span id="progress"></span><strong id="now"></strong></div>
+    <div class="space">
+      <div id="board"><canvas id="field" aria-label="Общий кадр"></canvas></div>
+      <div id="message" role="status"></div>
+    </div>
+    <div class="readout stats"><span id="detail"></span><span id="numbers"></span></div>
+  </section>
+</main>
+<footer>
+  <div id="strip" aria-label="Лента кадров"></div>
+  <div class="transport">
+    <div class="steps"><button id="each" title="Показывать каждый ход">Каждый ход</button><button id="finals" title="Показывать только концы проходов по ширине поля">Концы проходов</button></div>
+    <div class="keys"><button id="first" title="Первый кадр">|◀</button><button id="back" title="Предыдущий кадр">◀</button><button id="toggle" title="Воспроизвести">▶</button><button id="next" title="Следующий кадр">▶</button><button id="last" title="Последний кадр">▶|</button></div>
+    <input id="seek" type="range" min="1" step="1" aria-label="Перемотать по ленте">
+    <input id="frame" type="number" aria-label="Общий кадр" title="Общий кадр">
+  </div>
+</footer>
+</body>
+</html>
