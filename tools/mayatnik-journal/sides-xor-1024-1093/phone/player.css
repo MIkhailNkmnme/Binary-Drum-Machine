@@ -1310,6 +1310,19 @@ html:has(#verticalFilm[open]){overflow:hidden}
   --gz-h:24px; --gz-bg:#0b1117; --text:#eef9ff; --bg:#0b1117; --cyan:#65d8e1;
 }
 #playerRhomb #rhomb-pendulum { line-height:1; }
+/* The desktop wings extend beyond the central play button. On narrow
+   screens both wings use display:contents and the anchor spans both rows. */
+#playerRhomb :is(#romb-hub-brand-left,#romb-hub-brand-right)::before,
+#playerRhomb #romb-hub-brand-anchor::before {
+  position:absolute; inset:-7px -6px -2px; z-index:-1; pointer-events:none;
+  background:rgb(0 0 0 / 88%);
+}
+#playerRhomb #romb-hub-brand-left::before { content:""; right:-18px; }
+#playerRhomb #romb-hub-brand-right::before { content:""; left:-18px; }
+@media (max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse) {
+  #playerRhomb :is(#romb-hub-brand-left,#romb-hub-brand-right)::before { content:none; }
+  #playerRhomb #romb-hub-brand-anchor::before { content:""; inset-inline:-4px; }
+}
 #playerRhomb .romb-frame-slider { appearance:none; touch-action:none; }
 #playerRhomb .romb-frame-track { position:relative; }
 #playerRhomb .romb-strobe-frequency input { appearance:textfield; }

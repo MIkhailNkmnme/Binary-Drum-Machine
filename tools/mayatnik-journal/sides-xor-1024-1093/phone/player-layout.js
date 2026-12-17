@@ -850,14 +850,17 @@ window.XorPlayerLayout=(()=>{
     function drawThumbnail(canvas,raw,current){
       const source=readFrame();
       const f=raw===source.raw&&current===source.current?frame():buildFrame({...source,raw,current},{});
-      const {x,y,width,height}=bounds(tiles,f);
+      // The first phase tile is the main field. Its grid and rotation still
+      // apply, but surrounding phases must not affect the crop or the pixels.
+      const main=partsMode?partTiles:[phaseTiles[0]];
+      const {x,y,width,height}=bounds(main,f);
       const sample=clamp(2**Math.ceil(Math.log2(Math.max(width,height)/192)),1,blockSide);
       const w=canvas.width=clamp(Math.ceil(width/sample),1,1024);
       const h=canvas.height=clamp(Math.ceil(height/sample),1,1024);
       const ctx=canvas.getContext("2d"),image=ctx.createImageData(w,h);
       const pixels=new Uint32Array(image.data.buffer);
-      if(sample===1)compose(tiles,f,x,y,w,h,new Int8Array(w*h),pixels);
-      else reduce(tiles,f,x,y,w,h,sample,pixels,scratch);
+      if(sample===1)compose(main,f,x,y,w,h,new Int8Array(w*h),pixels);
+      else reduce(main,f,x,y,w,h,sample,pixels,scratch);
       ctx.putImageData(image,0,0);
     }
     function changeOutputZoom(dir,e){
