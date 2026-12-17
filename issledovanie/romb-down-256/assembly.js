@@ -699,7 +699,6 @@
   const params=new URLSearchParams(location.search);
   let direct=params.get('assembly');
   const shot=Number(params.get('shot'));
-  if(Number.isInteger(shot) && shot>1 && shot<=Number(shots)) choose(shot,true);
   function loaded() {
     $('open128').disabled=$('open168').disabled=$('openTriangles').disabled=$('openSquare').disabled=$('openFree').disabled=$('saveParts').disabled=false;
     if(dialog.open) {
@@ -724,5 +723,8 @@
       $('nextShot').disabled=Number(slider.value)===Number(shots);
     }
   });
-  if(original.complete && original.naturalWidth) loaded();
+  // For a cached shot complete may already be true before study.js has
+  // rebuilt the phase canvases. Its load listener must finish first.
+  if(Number.isInteger(shot) && shot>1 && shot<=Number(shots)) choose(shot,true);
+  else if(original.complete && original.naturalWidth) loaded();
 })();
