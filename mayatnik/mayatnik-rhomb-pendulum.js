@@ -483,10 +483,13 @@
   const reloadKey = draftTwo ? "zerk_mayatnik_rhomb_draft_two_reload" : "zerk_mayatnik_rhomb_reload";
   // Only the dedicated same-origin player needs the full second-draft renderer.
   // Hub layers, comparison panes and the wallpaper engine retain their own modes.
-  const scenePlayer = draftTwo && query.get("player") === "universal" &&
+  const stackPane=draftTwo && query.get("player")==="stack" && window.frameElement?.hasAttribute("data-romb-stack-pane");
+  if (stackPane) document.documentElement.classList.add("romb-stack-pane");
+  let fieldStack=null;
+  const scenePlayer = stackPane || draftTwo && query.get("player") === "universal" &&
     window.frameElement?.id === "universalStage";
   const mainTab = pairwiseLowerByDefault && (window.parent === window || scenePlayer) && !assemblyFormat;
-  const inkLab = draftTwo && mainTab && !scenePlayer ? window.RhombInkLab?.create() : null;
+  const inkLab = draftTwo && mainTab && (!scenePlayer || stackPane) ? window.RhombInkLab?.create() : null;
   // Ручной ход заменяет один автоматический проход, обе координаты относятся
   // к одному кадру. Позиции сохраняются относительно середины поля.
   let manualTurns=[];
@@ -506,6 +509,8 @@
     if (!active) { cancelStroke(); return; }
     moveButtons[4].disabled=!manualTurns.length;
     wholeButton.setAttribute("aria-pressed",String(wholeSource));
+    loopButton.setAttribute("aria-pressed",String(!!handLoop));
+    loopButton.firstChild.textContent=handLoop ? "● "+(handLoop.last-handLoop.first)+" · ▶" : "Запись";
     const point=sourceRhombs(false)[0];
     steeringPosition.textContent=point ? "X "+(point.center-horizontalCenter())+" · Y "+(point.top-verticalCenter()) : "";
   }
@@ -535,6 +540,55 @@
     return mainTab && !scenePlayer && manualField() && field && !fieldWave?.values &&
       !fieldResize && !recording && !liveRecorder?.active && frame<maxFrame;
   }
+  let handLoop=null, loopButton;
+  function beginHandLoop() {
+    stop();
+    if (handLoop) handLoop=null;
+    else {
+      // Номер и матрица старта живут только в этой вкладке.
+      handLoop={first:frame,last:frame,base:{...captureMotionState(),width:field.W,height:field.H,
+        bits:field.val.slice(),apexWave:structuredClone(apexWave),voidLevels:field.voidLevels?.slice(),
+        ink:field.ink?.slice(),inkInput:field.inkInput?.slice()}};
+    }
+    syncTransport();
+  }
+  function manualLoopReady() {
+    return steering && handLoop && handLoop.last>handLoop.first && canSteer();
+  }
+  function resizeForReplay(w,h) {
+    if (w===field.W && h===field.H) return;
+    const next=MAYATNIK.field(w,h,"empty");
+    shiftManualCamera(w-field.W,h-field.H);
+    field=next;
+    patternPainter=null;
+    updateCheckpointBudget();
+  }
+  function shiftManualCamera(dw,dh) {
+    const x=openFieldWidth ? 0 : dw/2, y=openFieldHeight ? 0 : dh/2;
+    view.x+=options.square ? (x+y)*Math.SQRT1_2 : x;
+    view.y+=options.square ? (y-x)*Math.SQRT1_2 : y;
+  }
+  function rewindHandLoop() {
+    const {base,first}=handLoop;
+    resizeForReplay(base.width,base.height);
+    restoreCheckpoint(first,base);
+    frameDifference=previousFrameBits=differenceAnchor=null;
+    subframe=0;
+    syncTransport();redraw();
+  }
+  // Прибавляем целые пары с обеих сторон, чтобы сохранить фазы решётки
+  // и чётность размеров, в том числе при дробной ширине.
+  function expandForTurn(turn) {
+    const x=horizontalCenter()+turn[1], y=verticalCenter()+turn[2];
+    const radius=depth-1+vertexSideReach();
+    const dw=4*Math.ceil(Math.max(0,radius-x,x+radius+1-field.W)/2);
+    const dh=4*Math.ceil(Math.max(0,-y,y+rhombRows()-field.H)/2);
+    if (!dw && !dh) return;
+    growFieldToReach(null,null,field.H+dh,field.W+dw);
+    shiftManualCamera(dw,dh);
+    updateCheckpointBudget();
+    patternPainter=null;
+  }
   function manualPoint(turn) {
     return {center:clamp(horizontalCenter()+turn[1],0,field.W-1),
       top:clamp(verticalCenter()+turn[2],verticalFirst(),verticalFirst()+verticalPositions()-1),dx:turn[3]};
@@ -548,26 +602,16 @@
     if (wholeSource) turn.push(1);
     const next=manualTurns.filter(p=>p[0]<=frame);
     next.push(turn);
-    if(!isVertical() && !usesVertexRoute()) {
-      const H=rhombRows()+turnPadding(next);
-      if (H>maxBuilderHeight(field.W)) {fieldError="Для ручного хода не хватает места в поле.";redraw();return;}
-      if (H<field.H) {
-        manualTurns=next;
-        const scene=captureShareScene();
-        scene.routes=scene.routes.map(entries=>new Map(entries));
-        scene.frame=frame+1;
-        scene.lap=0;
-        reset(scene,{keepScale:true});
-        return;
-      }
-      if(H>field.H) {
-        growFieldToReach(null,null,H);
-        updateCheckpointBudget();
-      }
+    try { expandForTurn(turn); }
+    catch(error) {
+      if (!(error instanceof RangeError)) throw error;
+      fieldError=error.message;redraw();return;
     }
-    if (openFieldWidth) growFieldToReach(Math.abs(turn[1])+vertexSideReach(),null);
-    if (openFieldHeight) growFieldToReach(null,Math.abs(turn[2]));
     manualTurns=next;
+    if (handLoop) {
+      if (frame<handLoop.first || frame>handLoop.last) handLoop=null;
+      else handLoop.last=frame+1;
+    }
     for (const t of checkpoints.keys()) if (t>frame) checkpoints.delete(t);
     phasePreviews?.clear();
     sequenceSearch?.invalidate();
@@ -578,6 +622,7 @@
     syncTransport();syncEdgeButtons();announcePosition();redraw();
   }
   function clearTurns() {
+    handLoop=null;
     if (!manualTurns.length) return;
     if (!manualField() || fieldWave?.values || !field) {
       manualTurns=[];
@@ -586,6 +631,8 @@
     }
     stop();
     manualTurns=[];
+    const original=fieldSize();
+    shiftManualCamera(original.columns-field.W,original.height-field.H);
     const scene=captureShareScene();
     scene.routes=scene.routes.map(entries=>new Map(entries));
     scene.lap=0;
@@ -607,6 +654,7 @@
       if (!steering && !canSteer()) return;
       cancelStroke();
       steering=!steering;
+      if (!steering) handLoop=null;
       if (!steering && manualTurns.length) {
         clearTurns();
         return;
@@ -651,8 +699,17 @@
       stop();wholeSource=!wholeSource;
       syncSteering();
     };
-    pad.append(steeringPosition,wholeButton,hint);
+    loopButton=document.createElement("button");
+    loopButton.id="romb-manual-record";loopButton.className="gz-hx";loopButton.type="button";
+    loopButton.style.gridColumn="1 / -1";
+    loopButton.title="Запомнить ходы от этого кадра. После стрелок нажмите ▶ для повтора по кругу. Повторное нажатие на запись снимает цикл.";
+    loopButton.setAttribute("aria-label","Запись ручных ходов для повтора по кругу");
+    const rec=document.createElement("span");
+    rec.className="gz-nm";rec.dataset.userLabel="";rec.textContent="Запись";loopButton.append(rec);
+    loopButton.onclick=beginHandLoop;
+    pad.append(steeringPosition,wholeButton,loopButton,hint);
     anchor.after(toggle,pad);
+    window.RhombFieldStack.draggable(toggle,pad);
   }
   const zeroButtons=new Map();
   if (draftTwo && mainTab && !scenePlayer) {
@@ -1297,6 +1354,7 @@
     // В том числе не воспроизводим историю из ссылок 0.584–0.586.
     cancelStroke();
     steering=false;
+    handLoop=null;
     wholeSource=false;
     manualTurns=[];
     options.zeroFrontOne = draftTwo && saved.zeroFrontOne === true;
@@ -1522,6 +1580,7 @@
       try { localStorage.setItem(hubStepKey, String(stepCount())); } catch { /* Optional preferences. */ }
       return;
     }
+    fieldStack?.changed();
     const settings = currentSettings();
     if (inline) {
       window.openai?.setWidgetState?.({modelContent: settings})?.catch(() => {});
@@ -2093,7 +2152,7 @@
       rows, widthChoice: axis === "x" ? choice : width.value, heightChoice: axis === "y" ? choice : heightFactor?.value,
       widthFraction: axis === "x" ? fraction : fractions.x, heightFraction: axis === "y" ? fraction : fractions.y,
       widthSubtractOne: subtractOne,
-      extraRows:builder?.extraRows || (manualField() && !isVertical() && !usesVertexRoute()?turnPadding(manualTurns):0),
+      extraRows:builder?.extraRows || 0,
       horizontal: isHorizontal() || usesVertexRoute(), vertical: isVertical() || usesVertexRoute(), rhombHeight: rhombRows(rows / 2)
     });
   }
@@ -2132,6 +2191,7 @@
   }
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false, wallpaper = false} = {}) {
+    handLoop=null;
     phasePreviews?.clear();
     pinnedRows = pendingRowPin = null;
     subframe = 0;
@@ -3752,8 +3812,7 @@
   function advanceBits() {
     const turn=manualTurns.length && manualField() && turnAt(frame+1);
     if (turn && turn[0]===frame+1) {
-      if (openFieldWidth) growFieldToReach(Math.abs(turn[1])+vertexSideReach(),null);
-      if (openFieldHeight) growFieldToReach(null,Math.abs(turn[2]));
+      expandForTurn(turn);
       routeWrap=currentWrap();routeWrapY=currentWrapY();
       const point=manualPoint(turn);
       column=point.center;
@@ -4021,15 +4080,15 @@
     return maximum % 2 ? maximum : maximum - 1;
   }
 
-  function growFieldToReach(xReach, yReach, manualHeight=0) {
+  function growFieldToReach(xReach, yReach, manualHeight=0, manualWidth=0) {
     const {W, H, val} = field;
-    const needWidth = xReach == null ? W : 2 * (xReach + depth - 1) + 1;
+    const needWidth = manualWidth || (xReach == null ? W : 2 * (xReach + depth - 1) + 1);
     const needHeight = manualHeight || (yReach == null ? H : 2 * (yReach + depth) + 1);
     if (needWidth <= W && needHeight <= H) return;
     const message = "Достигнут предел памяти для растущего поля. Уменьшите высоту ромба или размер поля.";
     const widthLimit = unlimitedSizeLimit(Math.max(H, needHeight));
     if (needWidth > widthLimit && needWidth > W) throw new RangeError(message);
-    const columns = needWidth > W ? Math.min(widthLimit, Math.max(needWidth, 2 * W + 1)) : W;
+    const columns = manualWidth || (needWidth > W ? Math.min(widthLimit, Math.max(needWidth, 2 * W + 1)) : W);
     const heightLimit = manualHeight ? maxBuilderHeight(columns) : unlimitedSizeLimit(columns);
     if (needHeight > heightLimit && needHeight > H) throw new RangeError(message);
     const rows = manualHeight || (needHeight > H ? Math.min(heightLimit, Math.max(needHeight, 2 * H + 1)) : H);
@@ -4637,9 +4696,14 @@
     const retreat = hubFour && target < frame && frame - target < target - start;
     if (target !== frame || needPrevious) frameDifference = differenceAnchor = null;
     if (!retreat && checkpoint) {
+      if (manualTurns.length && manualField()) resizeForReplay(checkpoint.saved.width,checkpoint.saved.height);
       restoreCheckpoint(start, checkpoint.saved);
       sequenceSearch?.replayErasure(field, frame);
     } else if (!retreat && frame > latest) {
+      if (manualTurns.length && manualField()) {
+        const size=fieldSize();
+        resizeForReplay(size.columns,size.height);
+      }
       field.val.fill(-1);
       initializeRun();
     }
@@ -4713,6 +4777,7 @@
 
   function chooseBuildMode(mode, toggleZero) {
     if (!toggleZero && mode === options.buildMode) return;
+    handLoop=null;
     if (toggleZero) {
       options[toggleZero]=!options[toggleZero];
       phasePreviews?.clear();
@@ -4737,7 +4802,7 @@
   }
 
   function pageField() {
-    return !zen && !hubFour && !hubScene && !inline && !variantPane;
+    return !fieldStack?.active && !zen && !hubFour && !hubScene && !inline && !variantPane;
   }
 
   function fieldColumns(columns = field.W) {
@@ -5219,6 +5284,7 @@
   }
 
   function canCompareScale() {
+    if (stackPane || fieldStack?.active) return false;
     if (separateHalfPhases || fieldWave?.values) return false;
     if (isolatedAssembly() && !assemblyPhaseSlots.length) return false;
     return zoomMode === "compare" && !hubTriangleFeed && !view.gifCrop.enabled && !!comparison;
@@ -5412,6 +5478,12 @@
   }
 
   function selectedFieldScale(bounds, rect) {
+    if (stackPane || fieldStack?.active) {
+      const box=fieldStage.getBoundingClientRect();
+      const w=bounds.right-bounds.left, h=bounds.bottom-bounds.top;
+      const scale=Math.min(box.width/Math.max(1,w),box.height/Math.max(1,h))*(devicePixelRatio||1);
+      return scale>=1 ? Math.floor(scale) : 1/Math.ceil(1/Math.max(0.001,scale));
+    }
     const scale = view.scale !== null ? limitPixelScale(view.scale, view)
       : fittedPixelScale(phaseList ? fieldFitRect() : rect ?? canvas.getBoundingClientRect(), view, bounds);
     if (liveRhombPair() && !(scale < 1 && canCompareScale())) return Math.max(1, Math.floor(scale));
@@ -8288,7 +8360,12 @@
   }
 
   // Strobe applies only to screen rasters; exporters use the original palette.
+  function stackFrame() {
+    return fieldWave?.values ? fieldWave.transportFrame : sideAssemblyStep();
+  }
+
   function paint() {
+    if (!pending && !fieldResize && !pendingAnimatrix) fieldStack?.sync(stackFrame());
     beginStrobeFrame(performance.now());
     // Each committed wave block installs its own previous-pass comparison.
     // The dormant native Pendulum difference must not suppress the N rasters.
@@ -16748,6 +16825,7 @@
       zone.disabled = blocked || (hubZen && zone.classList.contains("romb-brand-label"));
     }
     play.disabled = wave ? wave.suspended || (!moving && wave.transportFrame >= maxFrame) : resizing || (noMotion && !cycling) || (!moving && (hubFour && playDirection < 0 ? firstStep : lastStep));
+    if (steering && handLoop) play.disabled=!playing && !manualLoopReady();
     for (const button of fieldActionButtons) {
       const source = fieldActionSources[button.dataset.rombFieldAction];
       button.setAttribute("aria-disabled", String(source.disabled && (source===play || !manualStep)));
@@ -16918,11 +16996,14 @@
     const continuingStep = pending !== 0;
     layerCommit = false;
     if (committingLayers) nextBatchAt = now + delay;
-    const readyForStep = !committingLayers && !pending && !sequenceJustEnabled && (queuedSearchStep !== null || (playing && now >= nextBatchAt));
+    const readyForStep = !fieldStack?.waiting() && !committingLayers && !pending && !sequenceJustEnabled && (queuedSearchStep !== null || (playing && now >= nextBatchAt));
     sequenceJustEnabled = false;
     const waitingForSearch = readyForStep && searchBlocksStep();
     if (readyForStep && !waitingForSearch) {
-      if (queuedSearchStep) {
+      if (playing && manualLoopReady()) {
+        if (frame>=handLoop.last) { rewindHandLoop(); nextBatchAt=now+delay; }
+        else pending=1;
+      } else if (queuedSearchStep) {
         const step = queuedSearchStep;
         queuedSearchStep = null;
         step();
@@ -16946,7 +17027,7 @@
       const boundary = reversing ? 0 : maxFrame;
       // Only the new detent batches complete playback steps. Search, recording,
       // reverse playback and synchronized Hub layers retain their paint barriers.
-      const unlimitedBatch = speed.valueAsNumber === 117 && playing && !frameSequenceActive() && !continuingStep && !reversing && seekTarget === null &&
+      const unlimitedBatch = !handLoop && !fieldStack?.active && speed.valueAsNumber === 117 && playing && !frameSequenceActive() && !continuingStep && !reversing && seekTarget === null &&
         !adjacentLoop && !queuedSearchStep && !sequenceSearch?.waitsForFrames() &&
         !recording && !liveRecorder?.active && !hubFour && !hubTriangleFeed &&
         !(hubScene && (hubLayers.triangle.enabled || hubLayers.compare.enabled));
@@ -18645,6 +18726,14 @@
     }
     if (fieldResize) return;
     if (hubFour) return toggleHubPlayback(playDirection);
+    if (steering && handLoop) {
+      if (playing || pending) {stop();redraw();return;}
+      if (!manualLoopReady()) return;
+      if (frame<handLoop.first || frame>=handLoop.last) rewindHandLoop();
+      beginPlayback(1);
+      nextBatchAt=performance.now()+delay;
+      return;
+    }
     if (!canAdvanceFrames() && !frameSequenceActive()) return;
     if (frame === maxFrame && !playing && !pending && !queuedSearchStep &&
         !(frameSequenceActive() && (subframe < lastSubframe() || bookHoldsFrame() || !canAdvanceFrames()))) return;
@@ -21469,7 +21558,8 @@
       if (bitCentersButton) mountBitCenterShortcut();
       mountDraftTips();
     }
-    inkLab?.mount(byId("romb-paint-group"),()=>{
+    if (!stackPane) inkLab?.mount(byId("romb-paint-group"),()=>{
+      fieldStack?.changed();
       if (!field) return;
       stop();
       phasePreviews?.clear();
@@ -21881,6 +21971,20 @@
   mountTogglePointerState();
   updateSpeed();
   reset(referenceFrame ? undefined : sharedScene);
+  if (draftTwo && mainTab && !scenePlayer) {
+    fieldStack=window.RhombFieldStack.mount({
+      anchor:byId("romb-compare-variants"),board:fieldBoard,
+      read:()=>JSON.parse(JSON.stringify({...captureShareScene(),ink:inkLab?.capture()})),
+      position:stackFrame,
+      pause:()=>{ if (fieldWave?.values) fieldWave.pause(); else stop(); },
+      refresh:()=>{ updateViewBounds(true);redraw(); },
+      move:t=>{
+        if (fieldWave?.values) fieldWave.seek(t);
+        else if (frame!==t || pending) seek(t,0);
+        else redraw();
+      }
+    });
+  }
   if (reloadRowPin && !referenceFrame) restorePinnedRows(reloadRowPin);
   if (mainTab && builder && !builder.active && !sharedScene && !referenceFrame && query.get("builder")==="1") {
     byId("romb-builder").click();
@@ -21915,6 +22019,7 @@
         if (text.startsWith("{")) {
           const data = JSON.parse(text);
           scene = validateSharedScene(data.scene ?? data);
+          if (stackPane) inkLab?.load(scene.ink);
         } else {
           const start = text.indexOf("#romb=");
           if (start < 0) throw Error("Нужна ссылка на построение с #romb= или файл РомбоМаятника.");
@@ -21925,6 +22030,20 @@
         restore(scene.settings);
         reset(scene);
       },
+      ...(stackPane?{follow(t) {
+        const wave=fieldWave?.values ? fieldWave : null;
+        if (!pendingSharedView && !pendingAnimatrix && !wave?.busy && !fieldError && stackFrame()!==t) {
+          if (wave) {
+            if (wave.target!==t) wave.seek(t);
+          } else if (seekTarget!==t) {
+            if (!pending && t===stackFrame()+1) {
+              advanceFrame();
+              paint();
+            } else seek(t,0);
+          }
+        }
+        return {frame:stackFrame(),ready:!pending && !pendingSharedView && !pendingAnimatrix && !wave?.busy && stackFrame()===t,error:fieldError};
+      }}:{}),
       get state() {
         return {rows:size.value, frame:fieldWave?.values ? fieldWave.transportFrame : frame,
           target:seekTarget, busy:!!(pendingSharedView || pendingAnimatrix || fieldWave?.computing),

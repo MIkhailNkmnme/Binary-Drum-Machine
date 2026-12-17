@@ -409,6 +409,7 @@
       anchor.after(box,simple);
     }
     return {mount,reset,restore,begin,pass,finish,join,waveStep,
+      capture:()=>({...o}),load:value=>{o=settings(value);},
       get active(){return o.mode!=='off';},
       get holdsInput(){return o.mode!=='off' && o.clock==='pass';},
       get changesBits(){return o.mode==='bits';},

@@ -84,8 +84,9 @@
   <script defer src="mayatnik-rhomb-builder.js?v=19"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
   <script defer src="rhomb-transport.js?v=1"></script>
-  <script defer src="rhomb-ink-lab.js?v=584"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=587"></script>
+  <script defer src="rhomb-ink-lab.js?v=588"></script>
+  <script defer src="rhomb-field-stack.js?v=588"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=588"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -322,6 +323,52 @@
     #romb-video-frames figcaption { margin-top: 6px; font-size: 12px; }
     #romb-video-frame-detail { min-height: 2.6em; margin: 6px 0; font-size: 12px; }
     #romb-assembly-start { width: max-content; min-width: 120px; padding-inline: 18px; }
+    /* Предыдущие варианты занимают верхние строки. Нижняя остаётся рабочей. */
+    #romb-board[data-romb-stack] {
+      --stack-row:calc((100dvh - var(--romb-bottom-space,43px)) / var(--stack-count));
+      --stack-top:calc((var(--stack-count) - 1) * var(--stack-row));
+      height:calc(100dvh - var(--romb-bottom-space,43px)) !important;
+      min-height:0 !important;
+    }
+    #rhomb-pendulum #romb-board[data-romb-stack] > #romb-field-stage {
+      position:absolute !important;top:calc(var(--stack-head,0px) + var(--stack-top)) !important;left:0;width:100%;
+      height:var(--stack-row) !important;min-height:0 !important;
+    }
+    #rhomb-pendulum #romb-board[data-romb-stack] #romb-field {
+      height:100% !important;min-height:0 !important;position:relative !important;
+    }
+    #romb-stack:not([hidden]) {
+      position:absolute;inset:var(--stack-head,0px) 0 auto;height:var(--stack-top);z-index:5;
+      display:grid;grid-auto-rows:minmax(0,1fr);pointer-events:none;background:#07131a;
+    }
+    .romb-stack-row { position:relative;min-height:0;box-shadow:inset 0 -1px #4c8996; }
+    .romb-stack-row iframe { width:100%;height:calc(100% - 1px);display:block;border:0; }
+    #romb-stack-active,.romb-stack-row output {
+      position:absolute;left:6px;bottom:6px;color:#abf8fa;background:#08131bee;
+      font:13px/20px monospace;padding:0 7px;z-index:5;pointer-events:none;
+    }
+    #romb-stack-active {color:#ffcc70}
+    .romb-stack-row output.error {color:#ff9673}
+    .romb-stack-pane :is(.romb-draft-controls,#romb-hub-watermark,#romb-field-actions,#romb-overview,.romb-zen-watermark),
+    #romb-board[data-romb-stack] :is(#romb-overview,#romb-field-actions) { display:none !important; }
+    .romb-stack-pane #rhomb-pendulum.romb-zen #romb-board {padding-bottom:0 !important}
+    #romb-stack-active {left:32px}
+    #romb-handset:popover-open {visibility:visible!important;pointer-events:auto}
+    #romb-handset button:disabled {pointer-events:none}
+    #romb-handset:has(#romb-manual-record[aria-pressed="true"]) #romb-manual-record {color:#ffc269}
+    @media (hover:hover) {
+      #romb-board[data-romb-stack]:has(.romb-draft-controls:not([data-romb-draft-flow])) {
+        --stack-head:54px;
+        --stack-row:calc((100dvh - var(--stack-head) - var(--romb-bottom-space,43px)) / var(--stack-count));
+      }
+      #romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow]) .romb-control-group > .romb-group-panel {
+        position:absolute !important;top:100%;left:0;width:120px;max-height:calc(100dvh - 100px)
+      }
+      #romb-board[data-romb-stack] .romb-draft-controls .romb-control-group:is(:hover,:has(:focus-visible, [open])) {z-index:45}
+      #romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow]) .romb-control-group:not(:hover,:has(:focus-visible, [open])) > .romb-group-panel {
+        visibility:hidden;
+      }
+    }
     #romb-variant-dialog {
       box-sizing: border-box; width: calc(100% - 24px); height: calc(100% - 24px);
       max-width: none; max-height: none; padding: 12px; overflow: hidden;
