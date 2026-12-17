@@ -341,7 +341,7 @@
     };
   }
 
-  function mount({root,board,canvas,toggle,field,rows,openPresets,refresh,change,resize,maxHeight,save,stop,switchScene,buildMode,chooseMode,locked,phases,togglePhases}) {
+  function mount({root,board,canvas,toggle,field,rows,readOnly=false,openPresets,refresh,change,resize,maxHeight,save,stop,switchScene,buildMode,chooseMode,locked,phases,togglePhases}) {
     const key = "zerk_romb_builder_v1";
     const panel = document.createElement("section");
     panel.id = "romb-builder-tools";
@@ -451,14 +451,15 @@
       persist();
     }
     toggle.hidden = false;
-    toggle.addEventListener("click",toggleEditor);
+    if (!readOnly) toggle.addEventListener("click",toggleEditor);
 
     function persist() {
+      if (readOnly) return;
       if (active) try { localStorage.setItem(key,JSON.stringify({...capture(),mode:buildMode()})); } catch {}
       save();
     }
     function sync() {
-      const editing = active && !projectId;
+      const editing = active && !readOnly && !projectId;
       root.classList.toggle("rb-editing",editing && guides && !phases() && !inWave());
       root.classList.toggle("rb-focus", editing && !menu && !phases());
       if (!editing || !guides || phases() || inWave()) canvas.style.cursor="";
@@ -623,7 +624,7 @@
       if (current() && !locked() && e.deltaY) {e.preventDefault();resizeTo(current().h,-Math.sign(e.deltaY));}
     },{passive:false});
     canvas.addEventListener("keydown",e=>{
-      if (!active || projectId || !guides || locked() || drag || phases() || inWave()) return;
+      if (readOnly || !active || projectId || !guides || locked() || drag || phases() || inWave()) return;
       if (e.key==="Delete" && items.length>1) {e.preventDefault();buttons.remove.click();}
       if (e.ctrlKey || e.metaKey) {
         const id=e.code==="KeyZ" ? (e.shiftKey?"redo":"undo") : e.code==="KeyY"?"redo":e.code==="KeyD"?"copy":"";
@@ -886,7 +887,7 @@
         canvas.style.cursor="";
         return;
       }
-      if (!active || projectId || !guides || phases() || locked()) {camera=null; return;}
+      if (readOnly || !active || projectId || !guides || phases() || locked()) {camera=null; return;}
       const unit = scale/ratio, {W,H} = field();
       function project({x:a,y:b}) {
         a = a+.5-originX; b+=.5;
@@ -1408,7 +1409,7 @@
     }
     const render=makeRenderer();
     return {restore,fit,capture,sync,paint,pickRoute,cut,describe,persist,showProject,leave,
-      get projectId(){return projectId;}, get editing(){return active && !projectId;},
+      get projectId(){return projectId;}, get editing(){return active && !readOnly && !projectId;},
       get motionPeriod(){return commonPeriod;},
       get inset() {
         if (projectId || menu || panel.hidden || panel.classList.contains("rb-compact")) return 0;

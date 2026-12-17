@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090e14">
+<title>Универсальный плеер · РомбоМаятник 2 · Зеркалиус</title>
+<link rel="stylesheet" href="_js/universal-player.css?v=1">
+<script defer src="_js/universal-player.js?v=1"></script>
+</head>
+<body>
+<header>
+  <a class="key" href="index.html" title="Вернуться в Хаб">← Хаб</a>
+  <h1>Плеер Ромба</h1>
+  <output id="position" aria-live="off"></output>
+  <nav aria-label="Вид поля">
+    <button class="key" id="minus" title="Уменьшить" aria-label="Уменьшить">−</button>
+    <button class="key" id="fit" title="Вписать поле в окно">Вписать</button>
+    <button class="key" id="plus" title="Увеличить" aria-label="Увеличить">+</button>
+  </nav>
+  <button class="key" id="edit" title="Открыть текущий кадр в РомбоМаятнике 2">В Маятник</button>
+  <button class="key accent" id="open" aria-haspopup="dialog">Открыть</button>
+  <button class="key" id="full" aria-label="Во весь экран" title="Во весь экран">⛶</button>
+</header>
+<main>
+  <iframe id="universalStage" referrerpolicy="same-origin" title="Поле и пульт РомбоМаятника 2" allowfullscreen></iframe>
+  <div id="status" role="status">Загрузка РомбоМаятника…</div>
+</main>
+<dialog id="picker" aria-labelledby="heading">
+  <div class="line">
+    <a href="index.html" class="back">← Хаб</a>
+    <span>Зеркалиус · РомбоМаятник 2</span>
+    <button class="key" id="close" aria-label="Вернуться к просмотру" hidden>×</button>
+  </div>
+  <svg class="emblem" viewBox="0 0 260 80" fill="none" aria-hidden="true">
+    <defs>
+      <path id="facet" d="M0 -8 8 0 0 8 -8 0Z" fill="currentColor"/>
+      <g id="cluster"><use href="#facet" x="-9"/><use href="#facet" x="9"/><use href="#facet" y="-9"/><use href="#facet" y="9"/></g>
+    </defs>
+    <path stroke="#365358" d="M0 40H260M40 40 130 3 220 40 130 77Z"/>
+    <g transform="translate(130 40)" color="#62c9c4">
+      <use href="#cluster" x="-63" opacity=".5"/><use href="#cluster" x="63" opacity=".5"/>
+      <use href="#cluster" x="-18"/><use href="#cluster" x="18"/>
+      <use href="#cluster" y="-18"/><use href="#cluster" y="18"/>
+      <path fill="#101920" stroke="#b2f9f3" d="M0 -18 18 0 0 18 -18 0Z"/>
+      <path fill="#ffdc76" d="M-4 -8 8 0 -4 8Z"/>
+    </g>
+  </svg>
+  <h2 id="heading">Универсальный плеер</h2>
+  <form id="import">
+    <label for="source">Ссылка на построение из РомбоМаятника 2</label>
+    <textarea id="source" rows="3" placeholder="https://1001100.online/mayatnik/romb-2.html#romb=…" spellcheck="false" autocomplete="off" autocapitalize="off" autofocus></textarea>
+    <div class="actions">
+      <button class="key accent" type="submit">▶ Открыть</button>
+      <button class="key" id="choose" type="button">Выбрать файл</button>
+      <input type="file" id="file" accept=".json,.txt,.zerkframe" hidden>
+    </div>
+  </form>
+  <p id="hint">Можно перетащить сюда TXT, JSON или .zerkframe</p>
+  <p id="error" role="alert" hidden></p>
+  <button id="sample">Открыть пример · Центръ ↺ · 256</button>
+</dialog>
+</body>
+</html>

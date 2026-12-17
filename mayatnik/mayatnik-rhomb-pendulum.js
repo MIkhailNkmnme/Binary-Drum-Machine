@@ -481,7 +481,11 @@
   const overviewContext = !hubFour ? overviewCanvas?.getContext("2d") : null;
   const storageKey = draftTwo ? "zerk_mayatnik_rhomb_draft_two" : hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
   const reloadKey = draftTwo ? "zerk_mayatnik_rhomb_draft_two_reload" : "zerk_mayatnik_rhomb_reload";
-  const mainTab = pairwiseLowerByDefault && window.parent === window && !assemblyFormat;
+  // Only the dedicated same-origin player needs the full second-draft renderer.
+  // Hub layers, comparison panes and the wallpaper engine retain their own modes.
+  const scenePlayer = draftTwo && query.get("player") === "universal" &&
+    window.frameElement?.id === "universalStage";
+  const mainTab = pairwiseLowerByDefault && (window.parent === window || scenePlayer) && !assemblyFormat;
   const modernTransport = (draftTwo && mainTab) || (hubScene && !hubTriangleFeed);
   const mobileDraft = draftTwo && mainTab
     ? window.matchMedia?.(tabletCompat ? "all" : "(max-width: 640px), (max-width: 900px) and (pointer: coarse), (max-width: 1024px) and (max-height: 640px) and (pointer: coarse)")
@@ -1315,7 +1319,7 @@
 
   function save() {
     statisticsPaintRevision++;
-    if (assemblyFormat || variantPane) return;
+    if (assemblyFormat || variantPane || scenePlayer) return;
     if (hubFour) {
       try { localStorage.setItem(hubStepKey, String(stepCount())); } catch { /* Optional preferences. */ }
       return;
@@ -14949,6 +14953,7 @@
   }
 
   function saveReloadScene() {
+    if (scenePlayer) return;
     try {
       const scene = captureShareScene();
       if (!scene.animatrix) scene.frame = seekTarget ?? scene.frame;
@@ -16462,7 +16467,7 @@
   }
 
   function revealPlaybackGroups() {
-    if (!draftTwo || !mainTab) return;
+    if (!draftTwo || !mainTab || scenePlayer) return;
     const enabled = playbackGroupActivity();
     const boardTop = fieldBoard.getBoundingClientRect().top;
     let opened = false;
@@ -18208,7 +18213,7 @@
 
   if (draftTwo && !hubScene && !hubFour && !inline && window.MayatnikRhombBuilder && byId("romb-builder")) {
     builder = window.MayatnikRhombBuilder.mount({
-      root, board:fieldBoard, canvas, toggle:byId("romb-builder"), field:()=>field,
+      root, board:fieldBoard, canvas, toggle:byId("romb-builder"), field:()=>field, readOnly:scenePlayer,
       rows:()=>Number(size.value),openPresets:trigger=>presetGallery?.open(trigger,true),
       refresh:redraw, change:rebuildBuilder, save, stop, switchScene:switchBuilderScene,
       resize:resizeBuilderField, maxHeight:maxBuilderHeight,
@@ -19358,6 +19363,23 @@
   }
   pngButton.addEventListener("click", () => saveFramePng());
   shareButton.addEventListener("click", createShareLink);
+  if (draftTwo && mainTab && !scenePlayer) {
+    const sendToPlayer = document.createElement("button");
+    sendToPlayer.type = "button";
+    sendToPlayer.className = "gz-hx";
+    sendToPlayer.id = "romb-open-player";
+    sendToPlayer.title = "Открыть текущее построение в универсальном плеере";
+    sendToPlayer.innerHTML = '<span class="gz-ic" aria-hidden="true">▷</span><span class="gz-nm">В плеер</span>';
+    shareButton.after(sendToPlayer);
+    sendToPlayer.addEventListener("click", () => {
+      try {
+        if (!canShareScene() || seekTarget !== null) throw Error("Дождитесь расчёта кадра.");
+        const target = new URL("../universal-player.html", location.href);
+        target.hash = new URL(sceneUrl(captureShareScene())).hash;
+        window.open(target.href, "_blank", "noopener");
+      } catch (error) { showShareStatus(error.message); }
+    });
+  }
   gifCropButton.addEventListener("click", () => toggleGifCrop(view, canvas));
   gifCropLockButton.addEventListener("click", () => toggleGifCropLock(view, canvas));
   recordButton?.addEventListener("click", () => toggleRecording());
@@ -20139,12 +20161,12 @@
       }
     });
   } else {
-    const reloadScene = mainTab ? readReloadScene() : null;
+    const reloadScene = mainTab && !scenePlayer ? readReloadScene() : null;
     if (reloadScene) {
       sharedScene = reloadScene;
       restore(sharedScene.settings);
     } else sharedScene = loadShareScene();
-    if (!sharedScene && !variantPane) {
+    if (!sharedScene && !variantPane && !scenePlayer) {
       try {
         const saved = JSON.parse(localStorage.getItem(storageKey)) ??
           {rows: Number(localStorage.getItem("zerk_mayatnik_rhomb_depth")) * 2};
@@ -21081,7 +21103,7 @@
       mountDraftTips();
     }
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
-    const groupsKey = draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
+    const groupsKey = scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
     if (!ringComparisonPane) window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab, reorderTabs:!draftTwo});
     bookGroup?.querySelector(".zgh-title")?.setAttribute("data-user-label", "");
     placeGifCount(gifCountLabel);
@@ -21099,6 +21121,11 @@
           window.parent.postMessage("romb-close-variant-comparison", location.origin);
         }
       });
+    } else if (scenePlayer) {
+      // Use the full field and native transport without entering browser fullscreen.
+      zen = true;
+      root.classList.add("romb-zen", "romb-zen-controls", "romb-scene-player");
+      document.documentElement.classList.add("romb-zen-open");
     } else {
       mountZen();
       if (!draftTwo) {
@@ -21489,7 +21516,49 @@
     byId("romb-frame-library-save").disabled = false;
     byId("romb-frame-library-load").disabled = false;
   }
-  if (mainTab) window.addEventListener("pagehide", saveReloadScene);
+  if (scenePlayer) {
+    // Native validation converts the route arrays into Maps. Parse a fresh
+    // copy on every import, including presets downloaded from the builder.
+    window.RhombScenePlayer = Object.freeze({
+      async open(input) {
+        shareStatus.hidden = true;
+        if (typeof input !== "string") {
+          if (!frameLibrary?.openFile) throw Error("Загрузка опорных кадров недоступна.");
+          await frameLibrary.openFile(new Blob([input]));
+          return;
+        }
+        const text = input.trim();
+        let scene;
+        if (text.startsWith("{")) {
+          const data = JSON.parse(text);
+          scene = validateSharedScene(data.scene ?? data);
+        } else {
+          const start = text.indexOf("#romb=");
+          if (start < 0) throw Error("Нужна ссылка на построение с #romb= или файл РомбоМаятника.");
+          scene = readShareScene(text.slice(start));
+        }
+        if (!scene) throw Error("Не удалось прочитать построение.");
+        stop();
+        restore(scene.settings);
+        reset(scene);
+      },
+      get state() {
+        return {rows:size.value, frame:fieldWave?.values ? fieldWave.transportFrame : frame,
+          target:seekTarget, busy:!!(pendingSharedView || pendingAnimatrix || fieldWave?.computing),
+          error:fieldError || (shareStatus.hidden ? "" : shareStatus.textContent)};
+      },
+      link() {
+        if (!canShareScene() || seekTarget !== null) throw Error("Дождитесь расчёта кадра.");
+        return sceneUrl(captureShareScene());
+      },
+      zoom(factor) {
+        if (factor) zoomBy(factor);
+        else { fit(); redraw(); }
+      },
+      play:togglePlay,
+      focus() { canvas.focus({preventScroll:true}); }
+    });
+  } else if (mainTab) window.addEventListener("pagehide", saveReloadScene);
   if (hubScene) syncFrameSlider();
   if (hubFour && window.parent === window) togglePlay();
   const observer = new ResizeObserver(redraw);

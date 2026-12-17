@@ -477,6 +477,10 @@
     refresh();
     return {
       open,
+      async openFile(file) {
+        const { metadata, bits, reference } = await decode(file, validate, true);
+        await restore(metadata, bits, { persisted:false }, reference);
+      },
       destroy() {
         destroyed = true;
         refreshSerial++;
