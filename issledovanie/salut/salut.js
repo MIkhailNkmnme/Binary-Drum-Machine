@@ -201,7 +201,7 @@
   toggle($("centered"), "centered", () => {
     if (state.centered) state.previousLattice = state.lattice;
     const lattice = state.centered ? false : state.previousLattice;
-    if (state.lattice !== lattice) pinned = null;
+    pinned = null;
     state.lattice = lattice;
   });
   for (const [id, k] of Object.entries({
@@ -435,7 +435,7 @@
     const f = SalutField.frame(at, state),
       old = pinned || SalutField.frame(Math.max(0, at - 1), state);
     const levels = state.levels ? SalutField.levels(at, state) : null;
-    rowShifts = state.centered && !state.layout ? centerRows(f) : null;
+    rowShifts = state.centered && !state.layout ? centeredOffsets : null;
     raw = SalutView.project(f, old, state, levels, strobe);
     const view = SalutView.layout(raw, state, sub);
     phaseCount = view.phases || 1;
@@ -480,20 +480,9 @@
       "Всего      " + f.val.length,
     ].join("\n");
   }
-  // Use written cells including hidden zeros. With two waves a row can
-  // be occupied on only one parity, and the second wave is mirrored.
-  function centerRows({ W, H, val }) {
-    const shifts = new Float32Array(H);
-    for (let r = 0; r < H; r++) {
-      const start = r * W;
-      let first = 0, last = W - 1;
-      while (first < W && val[start + first] < 0) first++;
-      if (first === W) continue;
-      while (val[start + last] < 0) last--;
-      shifts[r] = (W - 1 - first - last) / 2;
-    }
-    return shifts;
-  }
+  // A row keeps the same coordinates as in frame zero, including when
+  // only one wave has reached it or the user has hidden all zeros.
+  const centeredOffsets = Float32Array.from({ length: SalutField.N }, (_, r) => (r % 2 ? 0 : 0.5));
   function rowOffset(line, size) {
     if (!rowShifts || line < 0 || line >= rowShifts.length) return 0;
     const reversed = state.turn === 1 || state.turn === 2;
@@ -745,7 +734,7 @@
     const decay = Math.max(0.04, Math.min(0.36, RhombTransport.delayAt(state.speed) * 0.0016));
     f.rows.forEach((row, k) => {
       const pitch = 110 * 2 ** ((2 * (63 - row)) / 63);
-      const density = f.hits[k] / Math.ceil(f.W / f.rows.length);
+      const density = f.hits[k] / (state.centered ? f.W : Math.ceil(f.W / f.rows.length));
       for (const [multiple, volume] of [
         [1, 0.035],
         [2, 0.018 * density],

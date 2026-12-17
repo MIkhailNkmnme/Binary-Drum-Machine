@@ -227,8 +227,43 @@ const assert = require("node:assert/strict"),
                 }
               }
             }
+          // Independent Pascal parity check for every centred frame. The
+          // two lower neighbours of an upper bit k are k and k+1. Pascal
+          // XOR ensures every previous 1 has exactly one lit parent.
+          for (const duet of [false, true]) {
+            const state = { lattice: false, centered: true, duet };
+            for (let n = 0; n <= 126; n++) {
+              const f = SalutField.frame(n, state);
+              const row = Math.abs(64 - n);
+              const waves = duet ? [row, 63 - row] : [row];
+              const totals = waves.map(() => 0);
+              for (let y = 0; y < 64; y++) {
+                const first = (63 - y) >> 1;
+                const wave = waves.indexOf(y);
+                for (let x = 0; x < 64; x++) {
+                  const i = y * 64 + x, k = x - first;
+                  const outside = k < 0 || k > y || (n > 0 && y < Math.min(...waves));
+                  const expected = outside ? -1 : Number((!n || wave >= 0) && (k & y) === k);
+                  if (f.val[i] !== expected) throw Error("centred frame " + n + " at " + x + "," + y);
+                  if (n && expected === 1) {
+                    totals[wave]++;
+                    if (duet) check(f.waveOf[i] === wave, "wave colour");
+                    if (!duet && y < 63) {
+                      const child = (y + 1) * 64 + ((62 - y) >> 1) + k;
+                      check(f.val[child] === 0 && f.val[child + 1] === 0, "both children");
+                    }
+                  }
+                }
+              }
+              if (n) check(totals.every((count, k) => f.hits[k] === count), "row hits");
+              if (n > 64) {
+                const back = SalutField.frame(128 - n, state);
+                check(f.val.every((v, i) => v === back.val[i]), "centred reverse");
+              }
+            }
+          }
         });
-        console.log("OK: 508 frames");
+        console.log("OK: 762 frames");
         const read = () =>
           page.evaluate(() => {
             const canvas = document.getElementById("romb-field");
@@ -266,6 +301,26 @@ const assert = require("node:assert/strict"),
         }
         await click("#blend");
         assert.equal(await midpoints(false), 1);
+        const visibleOnes = async (count) => {
+          // Zeros are transparent. Count opaque pixels on the real canvas.
+          assert.equal(await read(), count * 100);
+        };
+        await page.keyboard.press("ArrowRight");
+        await visibleOnes(64);
+        await page.keyboard.press("ArrowRight");
+        await visibleOnes(32);
+        await page.keyboard.press("ArrowLeft");
+        await visibleOnes(64);
+        await page.keyboard.press("End");
+        await visibleOnes(1);
+        await page.keyboard.press("ArrowRight");
+        await visibleOnes(2);
+        await click("#duet");
+        await visibleOnes(34);
+        await page.keyboard.press("ArrowLeft");
+        await visibleOnes(65);
+        await click("#duet");
+        await click("#origin");
         await click("#blend");
         await click("#duet");
         await page.keyboard.press("End");

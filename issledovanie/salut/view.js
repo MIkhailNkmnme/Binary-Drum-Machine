@@ -43,11 +43,12 @@ window.SalutView = (() => {
     }
     const bits = new Int8Array(size).fill(-1),
       words = new Uint32Array(size);
-    function color(b, i) {
+    function color(b, i, source = f) {
       if (b === 0 && s.blend) return 0;
       if (b < 1 && levels) return rainbow[(levels[i] & 7 || 1) - 1];
       if (b < 0) return 0;
-      return b === 1 && s.duet && f.at && (i % W) % 2 ? base[2] : base[b];
+      const wave = source.waveOf?.[i] ?? (i % W) % 2;
+      return b === 1 && s.duet && source.at && wave ? base[2] : base[b];
     }
     for (let y = 0; y < rows.length; y++)
       for (let x = 0; x < W; x++) {
@@ -72,7 +73,7 @@ window.SalutView = (() => {
             continue;
         }
         bits[i] = b;
-        words[i] = color(b, j);
+        words[i] = color(b, j, source);
       }
     if (s.unfold) {
       const src = bits.slice(),
