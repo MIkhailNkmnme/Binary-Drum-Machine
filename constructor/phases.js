@@ -65,11 +65,13 @@ const Phases = (() => {
     if (!path.length) return src;
     const {w,h,x,y,step} = grid(src,path);
     const out = field(w,h);
+    if (src.rgb) out.rgb = new Uint32Array(w*h);
     for (let r=0,i=0;r<h;r++) {
       let p = (y+r*step)*src.w+x;
       for (let c=0;c<w;c++,p+=step,i++) {
         out.bits[i] = src.bits[p];
         out.ink[i] = src.ink[p];
+        if (src.rgb) out.rgb[i] = src.rgb[p];
       }
     }
     return out;
@@ -137,12 +139,12 @@ const Phases = (() => {
   // Один снимок может встретиться в десятках кадров ленты. Перемещение
   // меняет координаты, а уже повёрнутый массив клеток остаётся общим.
   const snapshots=new WeakMap();
-  function snapshotPart(l,i) {
+  function snapshotPart(l,i,project) {
     const {snap}=l.phase;
-    const key=[i,l.turn,l.flip,l.mirror].join('/');
+    const key=[i,l.turn,l.flip,l.mirror,project.paintMix,project.gradient,l.colors || project.colors].join('/');
     let entry=snapshots.get(snap);
     if (entry?.key!==key) {
-      entry={key,part:transformed(unpack(snap),l,i)};
+      entry={key,part:transformed(unpack(snap),l,i,project)};
       snapshots.set(snap,entry);
     }
     return {...entry.part};
@@ -198,21 +200,53 @@ const Phases = (() => {
   function travel(l,t,p) {
     return l.route ? motionPlan(p,l).at(Math.floor((t-1)/l.hold)) : [0,0];
   }
-  function transformed(src,l,owner) {
+  // Цвет кодируется как 0xRRGGBB. Пустоту определяет только массив битов.
+  function palette(colors) {
+    return colors.map(hex=>parseInt(hex.slice(1),16));
+  }
+  function oneColor(colors,y,h,gradient) {
+    const a=colors[2], b=colors[3];
+    if (!gradient || h<2) return a;
+    const f=y/(h-1);
+    let result=0;
+    for (let k=0;k<24;k+=8) result |= Math.round(((a>>k)&255)*(1-f)+((b>>k)&255)*f)<<k;
+    return result;
+  }
+  function mixColor(a,b,mode) {
+    if (mode==='lower') return a;
+    if (mode==='xor') return a^b;
+    if (mode==='mean' || mode==='add') {
+      let result=0;
+      for (let k=0;k<24;k+=8) {
+        const sum=((a>>k)&255)+((b>>k)&255);
+        result |= (mode==='mean' ? Math.round(sum/2) : Math.min(255,sum))<<k;
+      }
+      return result;
+    }
+    return b;
+  }
+  function transformed(src,l,owner,project={}) {
     const {w,h} = src;
     const out = l.turn%2 ? field(h,w) : field(w,h);
     const keepInk=l.phase?.group && !l.colors && !l.extra;
+    const before=project.paintMix && project.paintMix!=='after';
+    const colors=before && !(keepInk && src.rgb) ? palette(l.colors || project.colors) : null;
+    if (before) out.rgb=new Uint32Array(w*h);
+    let one;
     for (let y=0,i=0;y<h;y++) for (let x=0;x<w;x++,i++) {
+      if (colors && !x) one=oneColor(colors,y,h,project.gradient);
       const u = l.mirror ? w-1-x : x, v = l.flip ? h-1-y : y;
       const p = l.turn===0 ? v*w+u : l.turn===1 ? u*h+h-1-v :
         l.turn===2 ? (h-1-v)*w+w-1-u : (w-1-u)*h+v;
       out.bits[p] = src.bits[i];
       if (keepInk) out.ink[p]=src.ink[i];
+      if (before && src.bits[i]>=0) out.rgb[p]=colors ? (src.bits[i] ? one : colors[1]) : src.rgb[i];
     }
     if (!keepInk) out.ink.fill(owner);
     return out;
   }
-  function merge(out,piece,blend,contact='mix') {
+  function merge(out,piece,blend,contact='mix',paintMix='top') {
+    if (piece.rgb && !out.rgb) out.rgb=new Uint32Array(out.bits.length);
     let hits=0;
     const {w,h,bits,ink,x,y} = piece;
     for (let r=Math.max(0,-y);r<Math.min(h,out.h-y);r++) {
@@ -226,11 +260,13 @@ const Phases = (() => {
           if (contact==='erase' || (contact==='zeros' && old===0 && v===0)) {
             out.bits[p]=-1;
             out.ink[p]=0;
+            if (out.rgb) out.rgb[p]=0;
             continue;
           }
         }
         out.bits[p] = old<0 || blend==='over' ? v : MAYATNIK.accumulateBit(old,v,blend);
         out.ink[p] = ink[i];
+        if (piece.rgb) out.rgb[p]=old<0 ? piece.rgb[i] : mixColor(out.rgb[p],piece.rgb[i],paintMix);
       }
     }
     return hits;
@@ -241,7 +277,7 @@ const Phases = (() => {
     const layers = project.layers;
     const stack = ids => {
       const base = field(w,n);
-      for (const i of ids) merge(base,pieces[i],layers[i].blend,layers[i].contact);
+      for (const i of ids) merge(base,pieces[i],layers[i].blend,layers[i].contact,project.paintMix);
       return base;
     };
     for (let i=0;i<layers.length;i++) {
@@ -255,7 +291,7 @@ const Phases = (() => {
         const k = Math.floor((t-1)/l.hold)%w;
         dx = l.path==='right' ? k-n+1 : l.path==='left' ? n-1-k : MAYATNIK.offset(l.path,k);
       } else src = {w,h:n,bits:frames[i]};
-      const part = src ? transformed(src,l,i) : snapshotPart(l,i);
+      const part = src ? transformed(src,l,i,project) : snapshotPart(l,i,project);
       part.x = s ? Math.floor((w-part.w)/2)+l.x+dx : 0;
       part.y = s ? Math.floor((n-part.h)/2)+l.y : 0;
       if (l.route) {
@@ -263,14 +299,14 @@ const Phases = (() => {
         part.x+=rx; part.y+=ry;
       }
       pieces.push(part);
-      part.hits=l.visible ? merge(main,part,l.blend,l.contact) : 0;
+      part.hits=l.visible ? merge(main,part,l.blend,l.contact,project.paintMix) : 0;
     }
     return {main,pieces};
   }
-  function compare(a,b,mode) {
+  function compare(a,b,mode,paintMix) {
     const out = field(Math.max(a.w,b.w),Math.max(a.h,b.h));
     merge(out,{...a,x:0,y:0},'over');
-    merge(out,{...b,x:0,y:0},mode);
+    merge(out,{...b,x:0,y:0},mode,'mix',paintMix);
     return out;
   }
   return {routePlan,travel,rigid,motionPlan,clearContacts,limit,maxT,view,temporal,timeline,pathFor,name,grid,sample,snapshot,assemble,compare};

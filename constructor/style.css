@@ -50,11 +50,11 @@ p{color:var(--muted);line-height:1.6}
 .readout{padding:10px 18px;justify-content:space-between;color:var(--muted);flex-wrap:wrap}
 #now{color:var(--gold);font-weight:normal}
 .space{display:grid;place-items:center;position:relative;min-height:0;container-type:size;background-image:radial-gradient(#203039 0.8px,transparent 1px);background-size:16px 16px}
-#board{position:relative;width:min(94cqw,calc(94cqh * var(--ratio,1.98)));aspect-ratio:var(--ratio,1.98);outline:1px solid #25343e}
+#board{position:absolute;left:0;top:0;outline:1px solid #25343e}
 #board::after,#board::before{content:"";position:absolute;width:14px;height:14px;pointer-events:none;border-color:var(--mint);border-style:solid}
 #board::before{top:-4px;left:-4px;border-width:1px 0 0 1px}
 #board::after{bottom:-4px;right:-4px;border-width:0 1px 1px 0}
-#field{display:block;width:100%;height:100%;image-rendering:pixelated}
+#field{display:block;transform-origin:0 0;image-rendering:pixelated}
 #message:not(:empty){position:absolute;bottom:10px;background:#14212b;color:var(--gold);padding:6px 14px}
 #numbers{color:var(--mint)}
 footer{background:#101920;border-top:1px solid var(--line);padding:8px 14px 12px;display:grid;gap:10px;min-width:0}
@@ -62,7 +62,7 @@ footer{background:#101920;border-top:1px solid var(--line);padding:8px 14px 12px
 #strip::before,#strip::after{content:"";position:absolute;height:3px;width:100%;background:repeating-linear-gradient(90deg,#44545c 0 6px,transparent 6px 12px)}
 #strip::before{top:0}#strip::after{bottom:0}
 #strip button{flex:1;min-width:0;max-width:148px;height:auto;display:grid;gap:2px;color:var(--muted);font-size:12px;outline:1px solid transparent}
-#strip canvas{width:100%;aspect-ratio:2;display:block;background:#0a1218}
+#strip canvas{width:100%;aspect-ratio:2;object-fit:contain;display:block;background:#0a1218}
 #strip button:is(:hover,:focus-visible){outline-color:var(--mint)}
 #strip button[aria-current=true]{outline:2px solid var(--gold);background:var(--gold);color:#0d171e}
 .transport{gap:12px;justify-content:center}
@@ -119,7 +119,6 @@ nav .gz-hx{width:100%;min-width:0}
 #viewport,#gallery{position:absolute;inset:0;overflow:hidden}
 #viewport.pannable{cursor:grab;touch-action:none}
 #viewport.pannable:active{cursor:grabbing}
-#viewport #board{position:absolute;aspect-ratio:auto}
 #handle{position:absolute;outline:1px dashed var(--gold);box-shadow:0 0 0 2px #0007;touch-action:none;cursor:move}
 #handle::before,#handle::after{content:"";position:absolute;height:6px;width:6px;background:var(--gold)}
 #handle::before{top:-3px;left:-3px}

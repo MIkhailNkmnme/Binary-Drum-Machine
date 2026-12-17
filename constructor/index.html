@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Битполевой конструктор Зеркалиус</title>
 <link rel="stylesheet" href="../_js/grozd.css">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <script defer src="../_js/hub-button-text.js?v=547"></script>
 <script defer src="../mayatnik/mayatnik-core.js?v=1107"></script>
-<script defer src="phases.js?v=7"></script>
-<script defer src="app.js?v=7"></script>
+<script defer src="phases.js?v=8"></script>
+<script defer src="app.js?v=8"></script>
 <script defer src="parts.js?v=6"></script>
 <script defer src="bridge.js?v=7"></script>
 </head>
@@ -19,7 +19,7 @@
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="currentColor" d="M18 1 35 18 18 35 1 18Z M10 10 26 26 M26 10 10 26"/><path fill="currentColor" d="M18 1 26 10 10 10Z M1 18 10 10 10 26Z M35 18 26 26 26 10Z"/><path fill="#ffc269" d="M10 26H26L18 35Z"/></svg>
     <span>Хаб</span>
   </a>
-  <h1>Битполевой конструктор Зеркалиус</h1><small>0.007</small>
+  <h1>Битполевой конструктор Зеркалиус</h1><small>0.008</small>
   <div class="actions">
     <button id="undo" title="Отменить правку">↶</button>
     <button id="open" title="Открыть проект из файла JSON">↥ JSON</button>
@@ -102,6 +102,9 @@
       <h2 id="colorTitle">Цвета поля</h2>
       <div id="colors"></div>
       <div class="row"><label for="gradient">По высоте</label><input id="gradient" type="checkbox"></div>
+      <h2>Смешивание слоёв</h2>
+      <div class="row"><label for="paintMix">Цвет</label><select id="paintMix" aria-describedby="paintInfo"></select></div>
+      <output id="paintInfo"></output>
       <h2>Палитры</h2>
       <div id="palettes"></div>
     </div>

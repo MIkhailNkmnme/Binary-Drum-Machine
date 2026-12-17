@@ -1,6 +1,6 @@
 'use strict';
 // Отдельный поток. Матрицы и правила хода те же, что при воспроизведении.
-importScripts('engine.js?v=3','phases.js?v=7');
+importScripts('engine.js?v=3','phases.js?v=8');
 let project, motion, grown, lastReport=0;
 function setup(p) {
   project=p;

@@ -11,15 +11,17 @@ const source = () => ({
   phase:null, contact:'mix', visible:true, colors:null, x:0, y:0, turn:0, mirror:false, extra:0, seed:'1', rule:90, mode:'xor', growth:0, path:'pend', hold:1, shift:0, flip:false, blend:'xor'
 });
 const initial = () => ({
-  version:5, marks:[], onlyMarks:false, digits:false, time:Phases.temporal(), view:Phases.view(), paint:-1, n:64, layers:[source()], active:0, colors:[...palettes[0]], gradient:true,
+  version:6, paintMix:'after', marks:[], onlyMarks:false, digits:false, time:Phases.temporal(), view:Phases.view(), paint:-1, n:64, layers:[source()], active:0, colors:[...palettes[0]], gradient:true,
   t:1, duration:'fixed', finals:false, fps:6, cycles:16, loop:true, reverse:false, tab:'build'
 });
 const options = {
+  paintMix:['after','top','lower','mean','add','xor'],
   n:[8,16,32,64,128,256], rule:[90,30,60,110,126,150], mode:['xor','or','and','xnor'],
   growth:[0,1,2,4,8,16], hold:[1,2,4,8], path:['pend','pendR','right','left','still'],
   contact:['mix','under','erase','zeros'], flip:[false,true], blend:['xor','over','or','and','xnor'], fps:[1,2,4,6,8,12,16,24]
 };
 const names = {
+  paintMix:['По итогу','Верхний','Нижний','Среднее','Сумма','XOR RGB'],
   path:['↙ ↗ Маятник','↘ ↖ Маятник','→','←','• Стоп'],
   flip:['↑ Сверху','↓ Снизу'], growth:['Сразу','1','2','4','8','16'],
   contact:['Смешать','Нижний','Стереть','0+0 → П'], blend:['XOR','Поверх','OR','AND','XNOR']
@@ -107,7 +109,7 @@ function startResearch() {
   scaleEnd=0;
   scanState='search';
   $('searchInfo').textContent='Расчёт с кадра 1…';
-  const task=research=new Worker('cycle.js?v=7');
+  const task=research=new Worker('cycle.js?v=8');
   task.onerror=()=>{if (research===task) failResearch('Ошибка расчёта цикла');};
   task.onmessage=({data})=>{
     if (task!==research) return;
@@ -164,12 +166,14 @@ function readProject(text) {
   const int = (x,min,max) => Number.isInteger(x) && x>=min && x<=max;
   const path = a => Array.isArray(a) && a.length<=10 && a.every(x=>int(x,0,3));
   const colors = a => Array.isArray(a) && a.length===4 && a.every(c=>typeof c==='string' && /^#[a-f0-9]{6}$/i.test(c));
-  check([1,2,3,4,5].includes(p.version) && Array.isArray(p.layers) && int(p.layers.length,1,Phases.limit));
+  check([1,2,3,4,5,6].includes(p.version) && Array.isArray(p.layers) && int(p.layers.length,1,Phases.limit));
   if (p.version===1) {
     p.layers = p.layers.map(l=>({...source(),...l,phase:null}));
     Object.assign(p,{version:2,time:Phases.temporal(),view:Phases.view(),paint:-1,digits:false});
   }
-  p.version=5;
+  p.version=6;
+  p.paintMix ??= 'after';
+  check(options.paintMix.includes(p.paintMix));
   check(typeof p.digits==="boolean");
   check(int(p.active,0,p.layers.length-1) && ['build','paint','play','phase'].includes(p.tab));
   for (const k of ['n','fps']) check(options[k].includes(p[k]));
@@ -307,6 +311,14 @@ function image(src) {
     const f = project.gradient && h>1 ? y/(h-1) : 0;
     for (let x=0;x<w;x++,i++) {
       const v = bits[i], c = table[ink[i]];
+      if (v>=0 && src.rgb) {
+        const color=src.rgb[i];
+        out.data[i*4]=color>>16;
+        out.data[i*4+1]=(color>>8)&255;
+        out.data[i*4+2]=color&255;
+        out.data[i*4+3]=255;
+        continue;
+      }
       for (let k=0;k<3;k++) out.data[i*4+k] = v<0 ? base[0][k] : v===0 ? c[1][k] : c[2][k]*(1-f)+c[3][k]*f;
       out.data[i*4+3] = 255;
     }
@@ -388,7 +400,7 @@ function render(data) {
   const {src,parent,a,b} = inspection(data);
   const multi = v.mode==='grid';
   const pic = v.mode==='field' || multi ? parent : v.mode==='single' ? a :
-    Phases.compare(a,b,v.mode==='xor'?'xor':'over');
+    Phases.compare(a,b,v.mode==='xor'?'xor':'over',project.paintMix);
   const valid = Boolean(pic.w && pic.h);
   if (v.mode==='overlay') pic.pair = [a,b];
   $('viewport').hidden = multi;
@@ -398,13 +410,9 @@ function render(data) {
   $('png').disabled = !valid;
   if (multi) gallery(src);
   else {
-    $('board').style.setProperty('--ratio',valid ? pic.w/pic.h : 1);
     put($('field'),v.mode==='overlay' ? overlay(a,b) : image(pic));
   }
-  const changed = !display || display.w!==pic.w || display.h!==pic.h;
   display = multi ? null : pic;
-  layoutBoard();
-  if (changed && !multi && valid) fitDigits();
   const title = main ? '2N − 1' : v.mode==='grid' ? (4**v.depth)+' фаз' :
     v.mode==='single' ? Phases.name(samplePath(v.a)) : v.mode==='overlay' ? 'А + Б' :
     v.mode==='xor' ? 'А XOR Б' : (v.source<0 ? 'Поле' : 'Слой '+(1+v.source));
@@ -430,6 +438,9 @@ function render(data) {
     width:100*part.w/data.main.w+'%',height:100*part.h/data.main.h+'%'
   });
   if (layer().phase) $('detail').textContent = 'Слой '+(project.active+1)+' · '+part.w+' × '+part.h+' · '+layer().turn*90+'°';
+  // Сначала обновляем подписи, на узком экране они могут занять вторую строку.
+  layoutBoard();
+  if (digitFitPending && !multi && valid) fitDigits();
 }
 function markFrames(...frames) {
   project.marks=[...new Set([...project.marks,...frames])].sort((a,b)=>a-b);
@@ -726,6 +737,9 @@ function sync() {
   Object.assign($('shift'),{min:1-project.n,max:project.n-1,value:l.shift});
   project.colors.forEach((c,i) => $('color'+i).value = c);
   $('color3').disabled = !project.gradient;
+  $('paintInfo').textContent = project.paintMix==='after'
+    ? 'Цвет по итоговому биту. Градиент по высоте поля.'
+    : 'Каждый слой окрашен до наложения. На пересечении меняется цвет, правило битов остаётся прежним.';
   syncPhase();
   syncResearch();
   syncTime();
@@ -768,11 +782,12 @@ for (const [id,values] of Object.entries(options)) $(id).onchange = e => {
     if (id in project) project[id] = value;
     else layer()[id] = value;
     if (id === 'n') {
+      resetCamera();
       if (project.finals) project.t = (project.t/oldW)*width();
       for (const l of project.layers) { l.shift = clamp(l.shift,1-value,value-1); l.extra = Math.min(value,l.extra); }
     }
     project.cycles = Math.min(project.cycles,limitPasses(project));
-  },id !== 'fps');
+  },id !== 'fps' && id !== 'paintMix');
 };
 $('preset').onchange = e => {
   const preset = e.target.value;
@@ -811,12 +826,14 @@ palettes.forEach((colors,i) => {
 $('undo').onclick = () => {
   if (!historyStack.length) return;
   stop();
-  project = readProject(historyStack.pop());
+  const previous = readProject(historyStack.pop());
+  if (previous.n!==project.n || JSON.stringify(previous.view)!==JSON.stringify(project.view)) resetCamera();
+  project = previous;
   syncResearch(); normalizeTime();
   configure();
   sync();
 };
-$('reset').onclick = () => edit(() => project = initial());
+$('reset').onclick = () => edit(() => { project = initial(); resetCamera(); });
 $('first').onclick = () => jump(line().first);
 $('last').onclick = () => jump(line().last);
 $('back').onclick = () => move(-1);
@@ -884,8 +901,8 @@ $('file').onchange = async e => {
   try {
     if (file.size > 16*1024*1024) return message('Размер файла проекта превышает 16 МиБ');
     const data = readProject(await file.text());
-    edit(() => project = data);
-  } catch { message('Нужен JSON Битполевого конструктора версий 1–5'); }
+    edit(() => { project = data; resetCamera(); });
+  } catch { message('Нужен JSON Битполевого конструктора версий 1–6'); }
 };
 function changeView(changes,tab) {
   Object.assign(project.view,changes);
@@ -1005,6 +1022,7 @@ function removeLayer(unpack=false) {
     project.active = Math.max(0,k-1);
     project.paint = layer().phase ? project.active : -1;
     project.view = Phases.view();
+    resetCamera();
   });
 }
 function paintColors() {
@@ -1050,8 +1068,11 @@ $('solo').onclick = () => edit(()=>{
 },false);
 for (const id of ['x','y','extra']) $(id).onchange = () => edit(()=>shiftLayer(id,+$(id).value),false);
 let display, drag, zoom = 1, panX = 0, panY = 0, cell = 1;
+// Ожидание расчёта кадра временно очищает display, но не меняет вид.
+let digitFitPending = true, zoomBase = 0;
 function resetCamera() {
-  zoom = 1; panX = panY = 0;
+  digitFitPending = true;
+  zoomBase = 0; zoom = 1; panX = panY = 0;
 }
 function layoutBoard() {
   const area = $('viewport'), canvas = $('digits');
@@ -1063,14 +1084,20 @@ function layoutBoard() {
   const {w,h,bits} = display;
   const W = area.clientWidth, H = area.clientHeight;
   if (!W || !H) return;
-  const fit = Math.min(W/w,H/h)*.94;
-  cell = fit*zoom;
+  // Один бит занимает одинаковое целое число физических пикселей по обеим осям.
+  const dpr = window.devicePixelRatio || 1;
+  if (!zoomBase) zoomBase = Math.max(1,Math.floor(Math.min(W/w,H/h)*.94*dpr));
+  cell = Math.round(zoomBase*zoom)/dpr;
   const xMax = Math.max(0,(w*cell-W)/2), yMax = Math.max(0,(h*cell-H)/2);
   panX = clamp(panX,-xMax,xMax);
   panY = clamp(panY,-yMax,yMax);
-  const x = (W-w*cell)/2+panX, y = (H-h*cell)/2+panY;
-  Object.assign($('board').style,{left:x+'px',top:y+'px',width:w*cell+'px',height:h*cell+'px'});
-  area.classList.toggle('pannable',zoom>1);
+  const rect=area.getBoundingClientRect();
+  const x = Math.round((rect.left+(W-w*cell)/2+panX)*dpr)/dpr-rect.left;
+  const y = Math.round((rect.top+(H-h*cell)/2+panY)*dpr)/dpr-rect.top;
+  // Раздельные перенос и масштаб не дают браузеру округлять края холста по отдельности.
+  Object.assign($('board').style,{transform:'translate('+x+'px,'+y+'px)',width:w*cell+'px',height:h*cell+'px'});
+  $('field').style.transform='scale('+cell+')';
+  area.classList.toggle('pannable',xMax>0 || yMax>0);
   $('zoomOut').disabled = zoom<=1;
   $('zoomIn').disabled = zoom>=128;
   if (canvas.hidden) return;
@@ -1098,29 +1125,40 @@ function layoutBoard() {
   }
 }
 function magnify(value,px=0,py=0) {
-  const before = zoom;
-  zoom = clamp(value,1,128);
-  panX = px+(panX-px)*zoom/before;
-  panY = py+(panY-py)*zoom/before;
+  digitFitPending = false;
+  if (zoomBase) {
+    const before=Math.round(zoomBase*zoom);
+    const step=Math.round(zoomBase*value);
+    const target=value>zoom ? Math.max(before+1,step) : value<zoom ? Math.min(before-1,step) : step;
+    zoom=clamp(target/zoomBase,1,128);
+    panX = px+(panX-px)*zoomBase*zoom/before;
+    panY = py+(panY-py)*zoomBase*zoom/before;
+  }
   layoutBoard();
   if (project.digits && cell<8) message('Увеличьте поле для показа цифр');
 }
 function fitDigits() {
-  if (project.digits && display?.w && display.h && cell>0 && cell<12) magnify(zoom*16/cell);
+  digitFitPending = project.digits && !(display?.w && display.h);
+  if (project.digits && !digitFitPending && cell>0 && cell<12) magnify(zoom*16/cell);
 }
 $('digitsButton').onclick = () => {
   project.digits = !project.digits;
   if (project.view.mode==='grid' && project.digits) changeView({mode:'single'});
   layoutBoard();
   if (project.digits) fitDigits();
-  else magnify(1);
+  else fitBoard();
   save();
 };
 $('zoomIn').onclick = () => magnify(zoom*1.5);
 $('zoomOut').onclick = () => magnify(zoom/1.5);
-$('fit').onclick = () => magnify(1);
+function fitBoard() {
+  resetCamera();
+  digitFitPending = false;
+  layoutBoard();
+}
+$('fit').onclick = fitBoard;
 $('viewport').addEventListener('wheel',e=>{
-  if (!display || e.ctrlKey) return;
+  if (!display || !zoomBase || e.ctrlKey) return;
   e.preventDefault();
   const box = $('viewport').getBoundingClientRect();
   magnify(zoom*(e.deltaY<0?1.25:.8),e.clientX-box.left-box.width/2,e.clientY-box.top-box.height/2);
@@ -1128,7 +1166,7 @@ $('viewport').addEventListener('wheel',e=>{
 $('viewport').onpointerdown = e => {
   if (!display || drag || e.button!==0) return;
   const moving = !e.shiftKey && e.target===$('handle');
-  if (!moving && zoom===1) return;
+  if (!moving && !$('viewport').classList.contains('pannable')) return;
   stop();
   drag = {id:e.pointerId,moving,x:e.clientX,y:e.clientY,px:panX,py:panY,
     left:layer().x,top:layer().y,before:JSON.stringify(project)};
@@ -1191,7 +1229,7 @@ $('goRepeat').onclick=()=>cycleFrame(cycle.repeat);
 let resizeTimer;
 window.addEventListener('resize',() => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(refresh,120);
+  resizeTimer = setTimeout(() => { zoomBase=0; refresh(); },120);
 });
 configure();
 sync();
