@@ -147,6 +147,7 @@
           <button id="triangle168" title="4, 16 и 64 фазы вместе">168 △</button>
         </div>
         <button id="solve">Подобрать</button><button id="marks">Стыки</button>
+        <button id="benchFour" hidden title="Показать четыре квадрата из текущей сборки">4 квадрата</button>
         <button id="axisTest" hidden title="Сравнить девять сочетаний средних столбцов в текущей раскладке">Сравнить оси</button>
       </div>
       <label id="galleryMode" hidden><input id="galleryShots" type="checkbox"> Сборки из галереи</label>
@@ -402,6 +403,7 @@
     puzzle=null;
     $('scaleNote').textContent='';
     if(triangles && grid!==4) document.querySelector('[data-grid="4"]').click();
+    $('benchFour').hidden=!(triangles && pieceCount===168);
     $('axisControls').hidden=$('axisTest').hidden=!triangles;
     $('galleryMode').hidden=!(isSquare && !triangles && grid===4 && $('allSquares'));
     for(const [id,text,title] of [
@@ -645,6 +647,10 @@
   for(const count of [128,168]) {
     $('open'+count).onclick=$('triangle'+count).onclick=()=>mode(true,false,count);
   }
+  $('benchFour').onclick=()=>{
+    pause();
+    FourSquares.open(state,axis);
+  };
   $('squareMode').onclick=()=>mode(true);
   $('freeMode').onclick=()=>mode(false);
   $('finish').onclick=()=>dialog.close();
@@ -659,7 +665,7 @@
     updatePlay();
   }
   function changeShot(delta) {
-    $('prevShot').disabled=$('nextShot').disabled=$('saveParts').disabled=true;
+    $('benchFour').disabled=$('prevShot').disabled=$('nextShot').disabled=$('saveParts').disabled=true;
     const n=Number(slider.value)+delta;
     choose(n>Number(shots)?1:n,true);
   }
@@ -700,7 +706,7 @@
   let direct=params.get('assembly');
   const shot=Number(params.get('shot'));
   function loaded() {
-    $('open128').disabled=$('open168').disabled=$('openTriangles').disabled=$('openSquare').disabled=$('openFree').disabled=$('saveParts').disabled=false;
+    $('openFour').disabled=$('benchFour').disabled=$('open128').disabled=$('open168').disabled=$('openTriangles').disabled=$('openSquare').disabled=$('openFree').disabled=$('saveParts').disabled=false;
     if(dialog.open) {
       $('axisTable').hidden=true;
       prepare();
@@ -708,6 +714,7 @@
       else paint();
       schedule();
     }
+    else if(direct==='four') {direct=null;FourSquares.open();}
     else if(['triangles','128','168'].includes(direct)) {
       mode(true,false,direct==='triangles'?32:Number(direct));
       direct=null;

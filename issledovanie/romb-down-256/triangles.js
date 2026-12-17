@@ -193,7 +193,7 @@ const TriangleAssembly = (() => {
       }
       dirty=true;
     }
-    function draw(target,state) {
+    function raster(state) {
       geometry(state);
       const poses=state.map(t=>t.pose);
       if(dirty || poses.some((p,i)=>records[i]!==p)) {
@@ -211,7 +211,10 @@ const TriangleAssembly = (() => {
         records.splice(0,count,...poses);
         dirty=false;
       }
-      target.drawImage(canvas,0,0);
+      return canvas;
+    }
+    function draw(target,state) {
+      target.drawImage(raster(state),0,0);
     }
     function trace(target,state,i) {
       const cell=i>>1, r=(state[2*cell].rot+2*(i%2))%4;
@@ -329,7 +332,7 @@ const TriangleAssembly = (() => {
       } while(low<previous);
       return best;
     }
-    return {load,draw,at,inspect,trace,solve};
+    return {load,draw,at,inspect,trace,solve,raster,part:pose=>parts[pose]};
   }
   return {create,cutRange,scene,split};
 })();

@@ -7,7 +7,7 @@
 <meta name="description" content="Полный цикл ручного хода вниз при N = 256. Видео в две высоты, 64 снимка ромбов, покадровая GIF и сравнение всех клеток.">
 <link rel="canonical" href="https://1001100.online/issledovanie/romb-down-256/">
 <link rel="stylesheet" href="study.css?v=3">
-<link rel="stylesheet" href="assembly.css?v=5">
+<link rel="stylesheet" href="assembly.css?v=6">
 </head>
 <body data-first-frame="751" data-height="255" data-shots="64" data-deltas='{"752":24,"753":96,"8942":18484,"17133":0}'>
 <main>
@@ -80,8 +80,9 @@
  <div><b id="where" aria-live="polite">Снимок 1 · кадр 1&#8239;006</b><input id="photoIndex" type="range" min="1" max="64" value="1" aria-label="Номер снимка"><a id="save" download href="shots/romb-00001-f1006.png">Скачать этот PNG ↓</a></div></div>
  <div id="assembly">
   <h3>Сборка фаз</h3>
-  <div class="choices"><button id="openSquare" disabled>Автоквадрат</button><button id="openFree" disabled>Вручную</button><button id="openTriangles" disabled>32 треуг.</button><button id="open128" disabled>128 треуг.</button><button id="open168" disabled>168 треуг.</button></div>
-  <p class="muted">Выберите 4 или 16 фаз выше. «Автоквадрат» подбирает соседей по битам и цвету на стыках. «Вручную» позволяет двигать, поворачивать и отражать ромбы. Для 32 треугольников берём 16 фаз, для 128 — 64 мелкие фазы. В режиме 168 объединяем три уровня. В центре 4 крупные фазы, по краям 16 средних, по углам 64 мелкие.</p>
+  <div class="choices"><button id="openSquare" disabled>Автоквадрат</button><button id="openFree" disabled>Вручную</button><button id="openTriangles" disabled>32 треуг.</button><button id="open128" disabled>128 треуг.</button><button id="open168" disabled>168 треуг.</button><button id="openFour" disabled>4 квадрата</button></div>
+  <p class="muted">Выберите 4 или 16 фаз выше. «Автоквадрат» подбирает соседей по битам и цвету на стыках. «Вручную» позволяет двигать, поворачивать и отражать ромбы. Для 32 треугольников берём 16 фаз, для 128 — 64 мелкие фазы. В режиме 168 объединяем три уровня. В центре 4 крупные фазы, по краям 16 средних, по углам 64 мелкие. «4 квадрата» показывает отдельно центр, соединённые углы и две пары полос.</p>
+  <div class="links"><a href="?assembly=four&amp;shot=34">4 квадрата · снимок № 34 ↗</a><a href="four.png" download>Общий PNG ↓</a></div>
   <div class="triangle-pair">
    <figure>
     <a href="?assembly=128&amp;shot=34"><img src="triangles-128.png" width="320" height="320" loading="lazy" alt="Открыть сборку из 128 треугольников, снимок № 34"></a>
@@ -215,6 +216,7 @@
 </main>
 <script src="layout.js"></script>
 <script src="study.js?v=3"></script>
-<script src="triangles.js?v=2"></script>
-<script src="assembly.js?v=6"></script>
+<script src="triangles.js?v=3"></script>
+<script src="four.js?v=1"></script>
+<script src="assembly.js?v=7"></script>
 </body></html>

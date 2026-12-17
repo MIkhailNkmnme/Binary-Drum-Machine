@@ -86,3 +86,38 @@ body:has(#workbench[open]){overflow:hidden}
   .triangle-pair{gap:10px}
   .triangle-pair figcaption{font-size:12px}
 }
+
+body:has(#fourViewer[open]){overflow:hidden}
+#fourViewer{max-width:none;max-height:none;width:100%;height:100dvh;background:var(--bg);color:var(--ink);border:0;padding:0}
+#fourViewer[open]{display:grid;grid-template-columns:minmax(0,1fr) 292px;align-items:center;overflow:hidden}
+#fourPanel{padding:14px 18px;font:14px/1.5 monospace;align-self:stretch;overflow:auto;border-left:1px solid var(--line)}
+#fourClose{background:#213746;width:38px;height:35px;font-size:22px}
+#fourShot{margin-top:8px}
+#fourPanel .choices{gap:6px;justify-content:center;margin:12px 0}
+#fourPanel p{font:14px/1.45 system-ui,sans-serif;margin:12px 0}
+#fourFit{width:246px}
+#fourViewer button:disabled{opacity:.5;cursor:default}
+.four-key{display:grid;grid-template-columns:repeat(2,30px);gap:2px;text-align:center;color:var(--mint)}
+.four-key b{background:#213746;padding:3px}
+#fourGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;justify-self:center;width:min(calc(100% - 24px),calc(100dvh - 104px))}
+#fourGrid.one{grid-template-columns:1fr;width:min(calc(100% - 24px),calc(100dvh - 60px))}
+#fourGrid .fourImage,#fourGrid canvas{display:block;width:100%;height:auto;aspect-ratio:1;background:#070c1a;image-rendering:pixelated}
+#fourGrid .fourImage{cursor:zoom-in}
+#fourGrid.one .fourImage{cursor:zoom-out}
+#fourGrid .fourImage:is(:hover,:focus-visible){outline:1px solid var(--mint)}
+#fourGrid figcaption{margin:4px 0 0;gap:4px;font:13px/1.5 monospace}
+#fourGrid figcaption b{color:var(--gold)}
+#fourGrid .fourPNG{color:var(--mint);background:none;text-decoration:underline;text-underline-offset:3px}
+#fourClose:hover,#fourGrid .fourPNG:hover{background:#396692}
+#openFour,#workbench #benchFour{background:#225b61}
+#workbench #benchFour{grid-column:1/-1;width:100%}
+#workbench #benchFour:hover,#openFour:hover{background:#396692}
+@media(max-width:1020px){#fourGrid figcaption span{display:none}}
+@media(max-width:760px) and (orientation:portrait){
+ #fourViewer[open]{display:flex;flex-direction:column;overflow:auto}
+ #fourGrid,#fourGrid.one{margin:10px auto;width:min(calc(100% - 16px),56dvh);gap:8px}
+ #fourGrid figcaption{font-size:11px}
+ #fourPanel{padding:8px 12px;overflow:visible;border:0;border-top:1px solid var(--line)}
+ #fourPanel .choices button{flex:1 1 105px;max-width:146px;height:35px;font-size:13px}
+ #fourPanel .choices #fourFit{flex-basis:180px;max-width:245px}
+}
