@@ -1,0 +1,14 @@
+{
+  "name": "Zerkalius-256-16382-64.mp4",
+  "sha256": "62f22268f2e17b65d7bad214aaacd9c17e6af8cf469ac0a7245dd87529221ba1",
+  "bytes": 78027845,
+  "width": 512,
+  "height": 1024,
+  "fps": 50,
+  "duration": 340.44,
+  "originalSha256": "3785d1883684886581df07c0613fb70f7b1fa3095b22ba7087d8a819cccf06bd",
+  "originalFrames": 16382,
+  "shots": 64,
+  "framesPerShot": 10,
+  "allDecodedFramesMatched": 17022
+}
