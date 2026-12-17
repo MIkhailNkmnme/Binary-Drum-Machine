@@ -75,7 +75,7 @@ window.RhombFieldStack=(()=>{
     for (const k of transport) delete params[k];
     return JSON.stringify([params,scene.ink]);
   }
-  function mount({anchor,board,read,position,move,refresh,pause,adopt}) {
+  function mount({anchor,board,read,position,move,refresh,pause,adopt,inspect,pauseForAnalysis}) {
     const toggle=document.createElement("button");
     toggle.id="romb-stack-toggle";
     toggle.type="button";
@@ -91,12 +91,30 @@ window.RhombFieldStack=(()=>{
     stack.id="romb-stack";
     stack.hidden=true;
     board.append(stack);
-    const active=document.createElement("output");
+    const active=document.createElement("div");
+    const activeLabel=document.createElement("output");
+    active.append(activeLabel);
     active.id="romb-stack-active";
     active.hidden=true;
     board.append(active);
     let baseline, signature, queued=false, wanted=0, raf=0, armed=false;
     const rows=[];
+    const updateAnalysis=window.RhombFieldAnalysis.mount(toggle,active,pauseForAnalysis,()=>{
+      const current=inspect();
+      if (!current) return null;
+      if (current.frame!==wanted) sync(current.frame);
+      const fields=[];
+      for (const row of rows) {
+        if (row.error) throw Error(row.mark.textContent);
+        if (!row.player) return null;
+        const field=row.player.inspect();
+        if (!field || field.frame!==current.frame) return null;
+        fields.push(field);
+      }
+      if (!fields.length) throw Error("Для анализа нужны два поля.");
+      return [...fields,current];
+    });
+    updateAnalysis(1);
     let adopting=false;
     function removeButton(parent,row) {
       const button=document.createElement("button");
@@ -136,11 +154,12 @@ window.RhombFieldStack=(()=>{
     function label() {
       caption.textContent=armed ? "Поля "+(rows.length+1)+"/3" : "+ Поле";
       toggle.setAttribute("aria-pressed",String(armed));
-      active.textContent="Поле "+(rows.length+1)+" · Кадр "+wanted;
+      activeLabel.textContent="Поле "+(rows.length+1)+" · Кадр "+wanted;
     }
     function layout() {
       const count=rows.length+1;
       stack.hidden=active.hidden=removeActive.hidden=count===1;
+      updateAnalysis(count);
       numberButton(removeActive,count);
       rows.forEach((row,i)=>{
         row.number=i+1;
@@ -197,7 +216,7 @@ window.RhombFieldStack=(()=>{
           follow();
         } catch(e) { failed(row,e); }
       };
-      pane.src="romb-2.html?player=stack&v=590";
+      pane.src="romb-2.html?player=stack&v=591";
       tile.append(pane,mark);
       row.remove=removeButton(tile,row);
       stack.append(tile);

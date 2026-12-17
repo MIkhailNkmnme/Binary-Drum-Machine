@@ -8392,6 +8392,14 @@
   }
 
   // Strobe applies only to screen rasters; exporters use the original palette.
+  // Только для синхронного анализа остановленных полей. Не копируем большие
+  // матрицы и не храним ссылки на них после подсчёта.
+  function inspectStackFrame() {
+    if (fieldError) throw Error(fieldError);
+    if (pending || fieldResize || pendingSharedView || pendingAnimatrix || fieldWave?.busy || fieldWave?.computing) return null;
+    const source=fieldWave?.source || field;
+    return {frame:stackFrame(),w:source.W,h:source.H,bits:source.val,settings:options};
+  }
   function stackFrame() {
     return fieldWave?.values ? fieldWave.transportFrame : sideAssemblyStep();
   }
@@ -22012,7 +22020,14 @@
     fieldStack=window.RhombFieldStack.mount({
       anchor:byId("romb-compare-variants"),board:fieldBoard,
       read:()=>JSON.parse(JSON.stringify({...captureShareScene(),ink:inkLab?.capture()})),
-      position:stackFrame,
+      position:stackFrame,inspect:inspectStackFrame,
+      pauseForAnalysis:()=>{
+        if (fieldWave?.values) return fieldWave.pause();
+        if (!pending) return stop();
+        setPlaying(false);
+        finishStepBeforePainting=true;
+        schedule();
+      },
       adopt:(scene,t)=>{
         const wave=fieldWave?.values ? fieldWave : null;
         const running=wave ? wave.playbackState().running : playing;
@@ -22099,7 +22114,7 @@
         restore(scene.settings);
         reset(scene);
       },
-      ...(stackPane?{follow(t) {
+      ...(stackPane?{inspect:inspectStackFrame,follow(t) {
         const wave=fieldWave?.values ? fieldWave : null;
         if (!pendingSharedView && !pendingAnimatrix && !wave?.busy && !fieldError && stackFrame()!==t) {
           if (wave) {

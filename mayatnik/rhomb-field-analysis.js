@@ -1,0 +1,164 @@
+/* Сравнение матриц одного кадра. Цвет поля и масштаб камеры здесь не участвуют. */
+window.RhombFieldAnalysis=(()=>{
+  "use strict";
+  const format=n=>n.toLocaleString("ru-RU");
+  const flags=[["zeroPairEmpty","0 на 0 → ∅"],["zeroVoidEmpty","0 на ∅ → ∅"],
+    ["zeroFrontOne","1 спереди"],["zeroNeedsOne","1 сзади"]];
+  // Индекс — пара значений в порядке ∅, 0, 1. Отличия при уменьшении
+  // перекрывают совпадения, чтобы на карте оставались даже одиночные точки.
+  const types=[0,3,4,3,1,5,4,5,2];
+  const colors=["#071219","#162f3d","#335467","#ee82bd","#59edde","#ffbf54"];
+  function compare(a,b,limit=960,maxHeight=limit/2) {
+    const w=Math.min(a.w,b.w), h=Math.min(a.h,b.h);
+    const start=f=>Math.floor((f.h-h)/2)*f.w+Math.floor((f.w-w)/2);
+    const startA=start(a), startB=start(b), cells=w*h;
+    const scale=Math.min(1,limit/w,maxHeight/h);
+    const width=Math.max(1,Math.round(w*scale)), height=Math.max(1,Math.round(h*scale));
+    const map=new Uint8Array(width*height), counts=Array(9).fill(0);
+    const columns=new Uint32Array(w);
+    for (let x=0;x<w;x++) columns[x]=Math.floor(x*width/w);
+    for (let y=0;y<h;y++) {
+      const row=Math.floor(y*height/h)*width;
+      let ai=startA+y*a.w, bi=startB+y*b.w;
+      for (let x=0;x<w;x++,ai++,bi++) {
+        const code=3*(a.bits[ai]+1)+b.bits[bi]+1;
+        counts[code]++;
+        const i=row+columns[x];
+        if (types[code]>map[i]) map[i]=types[code];
+      }
+    }
+    const diff=cells-counts[0]-counts[4]-counts[8];
+    return {w,h,width,height,map,counts,cells,diff,ones:diff-counts[1]-counts[3],
+      cropped:a.w!==b.w || a.h!==b.h};
+  }
+  function el(tag,cls,text) {
+    const node=document.createElement(tag);
+    if (cls) node.className=cls;
+    if (text!=null) node.textContent=text;
+    return node;
+  }
+  function button(title,text,action) {
+    const btn=el("button","gz-hx");
+    btn.type="button";
+    btn.title=title;
+    btn.setAttribute("aria-label",title);
+    const label=el("span","gz-nm",text);
+    label.dataset.userLabel="";
+    btn.append(label);
+    btn.onclick=action;
+    return btn;
+  }
+  function draw(canvas,result) {
+    const {width,height,map}=result;
+    canvas.width=width;canvas.height=height;
+    const ctx=canvas.getContext("2d"), img=ctx.createImageData(width,height);
+    const rgb=colors.map(c=>parseInt(c.slice(1),16));
+    for (let i=0;i<map.length;i++) {
+      const c=rgb[map[i]], k=i*4;
+      img.data[k]=c>>16;img.data[k+1]=(c>>8)&255;img.data[k+2]=c&255;img.data[k+3]=255;
+    }
+    ctx.putImageData(img,0,0);
+  }
+  function explanation(a,b,r) {
+    const s=a.settings,t=b.settings;
+    const gate=s.zeroFrontOne!==t.zeroFrontOne || s.zeroNeedsOne!==t.zeroNeedsOne;
+    if (!r.diff && gate && [s,t].every(o=>o.buildMode==="xor" && o.zeroVoidEmpty && !o.zeroPairEmpty))
+      return "При XOR входящий 0 сохраняет записанный бит. С правилом «0 на ∅ → ∅» он сохраняет и пустоту. Поэтому проверка единицы спереди или сзади здесь не меняет результат.";
+    if (!r.diff) return "Все сопоставленные клетки совпадают. Цвета, масштаб и поворот экрана в расчёт не входят.";
+    if (!r.ones) return "Единицы совпадают. Разница только между нулём и пустотой. При одинаковом цвете их не видно.";
+    return "В "+format(r.ones)+" клетках единица есть только в одном из полей. Приглушённым цветом показаны совпадения.";
+  }
+  function render(body,fields,frame) {
+    const choices=el("div","analysis-pairs"), detail=el("div","analysis-detail");
+    const limit=Math.max(120,Math.min(960,body.clientWidth-12));
+    const pairs=[];
+    for (let i=0;i<fields.length;i++) for (let j=i+1;j<fields.length;j++) {
+      const a=fields[i], b=fields[j], r=compare(a,b,limit,Math.floor(window.innerHeight*.35));
+      const name=(i+1)+" ↔ "+(j+1);
+      const tab=button("Поля "+(i+1)+" и "+(j+1)+" · отличий "+format(r.diff),name,()=>show(pair));
+      tab.append(el("strong","","Δ "+format(r.diff)));
+      const pair={i,j,r,tab,note:explanation(a,b,r)};
+      choices.append(tab);pairs.push(pair);
+    }
+    const info=el("div","analysis-settings");
+    fields.forEach(({w,h,settings:s},i)=>{
+      const line=el("div");
+      line.append(el("b","","Поле "+(i+1)),el("span","",format(w)+" × "+format(h)),
+        el("span","",[s.buildMode.toUpperCase(),...flags.filter(([k])=>s[k]).map(([,name])=>name)].join(" · ")));
+      info.append(line);
+    });
+    body.replaceChildren(choices,detail,info);
+    function show(pair) {
+      const {i,j,r,note}=pair;
+      for (const p of pairs) p.tab.setAttribute("aria-pressed",String(p===pair));
+      const pct=(100*r.diff/r.cells).toLocaleString("ru-RU",{maximumFractionDigits:3});
+      const percent=r.diff && pct==="0"?"< 0,001":pct;
+      const total=el("div","analysis-total",r.diff ?
+        "Различаются "+format(r.diff)+" из "+format(r.cells)+" · "+percent+" %" :
+        (r.cropped?"Общая область совпадает":"Поля совпадают")+" · "+format(r.cells)+" клеток");
+      const canvas=el("canvas");
+      canvas.setAttribute("aria-label","Карта отличий полей "+(i+1)+" и "+(j+1)+", кадр "+frame);
+      draw(canvas,r);
+      const legend=el("div","analysis-legend");
+      for (const [label,code,rev] of [["0 ↔ ∅",3,1],["1 ↔ ∅",6,2],["1 ↔ 0",7,5]]) {
+        const cell=el("div"), [left,right]=label.split(" ↔ ");
+        cell.style.setProperty("--mark",colors[types[code]]);
+        cell.append(el("b","",label+" · "+format(r.counts[code]+r.counts[rev])),
+          el("span","",left+" → "+right+"   "+format(r.counts[code])),
+          el("span","",right+" → "+left+"   "+format(r.counts[rev])));
+        legend.append(cell);
+      }
+      detail.replaceChildren(total,el("p","analysis-note",note),canvas,
+        el("div","analysis-order","Клетки поля "+(i+1)+" → поля "+(j+1)),legend);
+      if (r.cropped) detail.prepend(el("p","analysis-warning","Размеры разные. Сравнён общий центр "+r.w+" × "+r.h+". Края вне него не учтены."));
+    }
+    show(pairs[0]);
+  }
+  function mount(toggle,active,pause,collect) {
+    const dialog=el("dialog");
+    dialog.id="romb-analysis";
+    dialog.setAttribute("aria-labelledby","romb-analysis-title");
+    const head=el("div","analysis-head"), title=el("strong","","Анализ полей");
+    title.id="romb-analysis-title";
+    head.append(title,button("Закрыть анализ","×",()=>dialog.close()));
+    const body=el("div","analysis-body");
+    dialog.append(head,body);
+    document.body.append(dialog);
+    dialog.addEventListener("keydown",e=>e.stopPropagation());
+    let raf;
+    dialog.onclose=()=>{cancelAnimationFrame(raf);body.replaceChildren();};
+    function open() {
+      if (dialog.open) return;
+      pause();
+      title.textContent="Анализ полей";
+      body.textContent="Жду общий кадр…";
+      dialog.showModal();
+      const until=performance.now()+90000;
+      function check() {
+        if (!dialog.open) return;
+        try {
+          const fields=collect();
+          if (!fields) {
+            if (performance.now()>until) throw Error("Расчёт ещё идёт. Дождитесь общего кадра и повторите анализ.");
+            raf=requestAnimationFrame(check);
+            return;
+          }
+          title.textContent="Анализ полей · Кадр "+format(fields[0].frame);
+          render(body,fields,fields[0].frame);
+        } catch(e) {body.textContent=e.message;}
+      }
+      raf=requestAnimationFrame(check);
+    }
+    const text="Сравнить клетки всех полей на одном кадре";
+    const menu=button(text,"Анализ",open), quick=button(text,"Анализ",open);
+    menu.id="romb-stack-analysis";
+    quick.id="romb-stack-quick";
+    toggle.after(menu);
+    active.append(quick);
+    return count=>{
+      menu.disabled=quick.hidden=count<2;
+      menu.title=menu.disabled?"Сначала включите «+ Поле» и измените параметр":text;
+    };
+  }
+  return {mount,compare};
+})();

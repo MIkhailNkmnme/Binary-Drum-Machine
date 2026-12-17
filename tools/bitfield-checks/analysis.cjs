@@ -1,0 +1,27 @@
+// node tools/bitfield-checks/analysis.cjs
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const window={};
+vm.runInNewContext(fs.readFileSync("mayatnik/rhomb-field-analysis.js","utf8"),{window});
+const {compare}=window.RhombFieldAnalysis;
+const field=(w,h,data)=>({w,h,bits:Int8Array.from(data)});
+const a=field(3,3,[-1,-1,-1,0,0,0,1,1,1]);
+const b=field(3,3,[-1,0,1,-1,0,1,-1,0,1]);
+const r=compare(a,b);
+assert.deepEqual([...r.counts],Array(9).fill(1));
+assert.deepEqual([...r.map],[0,3,4,3,1,5,4,5,2]);
+assert.equal(r.diff,6);
+assert.equal(r.ones,4);
+assert.equal(compare(a,a).diff,0);
+const inner=field(1,1,[0]);
+assert.equal(compare(a,inner).diff,0);
+assert.equal(compare(a,inner).cropped,true);
+assert.equal(compare(a,inner).cells,1);
+const large=field(1023,511,new Int8Array(1023*511)),change={...large,bits:large.bits.slice()};
+change.bits[10101]=-1;
+const single=compare(large,change,120);
+assert.equal(single.diff,1);
+assert.equal(single.ones,0);
+assert.equal(single.counts[3],1);
+assert.equal(compare(change,large).counts[1],1);
+assert(single.map.includes(3));
+console.log("Field analysis: 9 bit pairs, center crop, equality, single changed zero and downsampling OK");

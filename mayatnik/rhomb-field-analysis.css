@@ -1,0 +1,62 @@
+/* РомбоМаятник 2 · попарный анализ общего кадра */
+#romb-stack-active:not([hidden]) {display:flex;align-items:center;gap:8px}
+#romb-board #romb-stack-quick:not([hidden]) {
+  pointer-events:auto;position:relative;width:80px;max-width:80px;height:24px;min-height:24px;
+  font:13px/1 monospace;padding:0;cursor:pointer;background:#86d5de;color:#bdf5f5;
+}
+#romb-analysis {
+  box-sizing:border-box;width:min(840px,calc(100vw - 20px));max-width:none;max-height:calc(100dvh - 24px);
+  margin:auto;overflow:auto;overscroll-behavior:contain;padding:0;color:#dceef3;background:#0a1923;
+  border:1px solid #446878;box-shadow:0 14px 65px #0009;font:14px/1.4 "Segoe UI",sans-serif;
+  font-variant-numeric:tabular-nums;--edge:#375562;
+}
+#romb-analysis::backdrop {background:#01070dcc}
+#romb-analysis .analysis-head {
+  position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;
+  padding:10px 16px;background:#102735;border-bottom:1px solid #345160;color:#e6faff;font-size:18px;
+}
+#romb-analysis .analysis-body {padding:14px 16px}
+#romb-analysis button,#romb-board #romb-stack-quick {
+  isolation:isolate;position:relative;display:flex;justify-content:center;align-items:center;gap:4px;
+  border:none;padding:0;min-width:0;background:var(--edge,#508b9a);color:#c7e2eb;cursor:pointer;font:inherit;
+  clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);
+}
+#romb-board #romb-stack-quick[hidden] {display:none}
+#romb-analysis button::before,#romb-board #romb-stack-quick::before {
+  content:"";position:absolute;inset:1px;clip-path:inherit;background:#152836;z-index:-1;
+}
+#romb-analysis button:is(:hover,:focus-visible,[aria-pressed=true]),#romb-board #romb-stack-quick:is(:focus-visible,:hover) {
+  background:#69ecde;color:#7ff6e8;
+}
+#romb-analysis button:is([aria-pressed=true],:active,:focus-visible)::before,#romb-board #romb-stack-quick:active::before {inset:2px}
+#romb-analysis .analysis-head button {width:42px;max-width:42px;height:30px;font-size:22px}
+#romb-analysis .analysis-pairs {display:flex;gap:6px}
+#romb-analysis .analysis-pairs button {flex:1;height:42px;gap:14px}
+#romb-analysis .analysis-pairs .gz-nm {font:16px monospace}
+#romb-analysis .analysis-total {margin:14px 0 2px;color:#ffd083;font-size:17px;font-weight:600}
+#romb-analysis p {margin:4px 0 10px;color:#b5d2df;font:inherit}
+#romb-analysis p.analysis-warning {color:#ffae74;margin-top:10px}
+#romb-analysis canvas {
+  display:block;box-sizing:border-box;width:100%;height:auto;max-height:36dvh;
+  object-fit:contain;image-rendering:pixelated;background:#071219;outline:1px solid #284451;
+}
+#romb-analysis .analysis-order {margin:12px 0 6px;color:#a7c7d5;font-size:13px}
+#romb-analysis .analysis-legend {display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#romb-analysis .analysis-legend div {display:grid;gap:2px;border-top:3px solid var(--mark);padding:5px 0}
+#romb-analysis .analysis-legend b {color:var(--mark)}
+#romb-analysis .analysis-legend span {white-space:pre;font:13px/1.4 monospace}
+#romb-analysis .analysis-settings {margin-top:10px;color:#a3c1ce;font-size:13px}
+#romb-analysis .analysis-settings div {display:grid;grid-template-columns:65px 120px 1fr;gap:6px;padding:5px 0;border-top:1px solid #294450}
+#romb-analysis .analysis-settings b {color:#c6e1e9}
+@media(max-width:640px) {
+  #romb-analysis .analysis-body,#romb-analysis .analysis-head {padding:10px}
+  #romb-analysis .analysis-head {font-size:16px}
+  #romb-analysis .analysis-pairs {gap:3px}
+  #romb-analysis .analysis-pairs button {flex-direction:column;height:52px;gap:0;font-size:12px}
+  #romb-analysis .analysis-total {font-size:15px}
+  #romb-analysis .analysis-legend {grid-template-columns:1fr;gap:2px}
+  #romb-analysis .analysis-legend div {grid-template-columns:1fr 1fr;border-top-width:1px}
+  #romb-analysis .analysis-legend b {grid-column:1/-1}
+  #romb-analysis .analysis-settings div {grid-template-columns:60px 1fr;gap:2px}
+  #romb-analysis .analysis-settings span:last-child {grid-column:1/-1}
+}
