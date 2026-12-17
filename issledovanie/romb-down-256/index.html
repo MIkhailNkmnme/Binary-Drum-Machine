@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>16 382 хода вниз · РомбоМаятник 2 · Исследования Зеркалиуса</title>
+<meta name="description" content="Полный цикл ручного хода вниз при N = 256. Видео в две высоты, 64 снимка ромбов, покадровая GIF и сравнение всех клеток.">
+<link rel="canonical" href="https://1001100.online/issledovanie/romb-down-256/">
+<link rel="stylesheet" href="study.css">
+</head>
+<body data-first-frame="751" data-height="255" data-shots="64" data-deltas='{"752":24,"753":96,"8942":18484,"17133":0}'>
+<main>
+<nav><a href="../Zerkalius-issledovanie.html#romb-down-256">← Исследования Зеркалиуса</a><span>18.12.2026</span></nav>
+<header>
+ <div class="intro">
+  <div class="tag">РомбоМаятник 2　/　N = 256　/　XOR</div>
+  <h1>16&#8239;382 <span>хода вниз</span></h1>
+  <p class="lead">На каждом ходу ромб опускается на одну клетку. Если двигаться вместе с ним, рисунок вернётся в точности через 16&#8239;382 шага.</p>
+  <p>Внизу закреплена рамка 255 × 255 клеток. Над ней виден такой же участок пройденного пути. На каждом шаге верхняя строка рамки уходит в след и больше не меняется.</p>
+  <div class="legend"><span><i></i>Единица</span><span><i></i>Ноль</span><span><i></i>Пустота</span></div>
+  <div class="links"><a href="double.mp4" download>Скачать видео ↓</a><a href="#frames">Все кадры</a><a href="#shots">Снимки ромбов</a></div>
+  <p class="muted">Один цикл от кадра 751 до 17&#8239;132 включительно. В следующем кадре обе половины возвращаются к началу видео.</p>
+ </div>
+ <figure class="viewer">
+  <div class="film">
+   <video id="film" width="512" height="1024" controls loop muted playsinline preload="none" poster="poster.png" src="double.mp4" aria-label="Весь цикл в две высоты"></video>
+   <span>След</span><span>Рамка</span>
+  </div>
+  <figcaption><b id="frame">Кадр 751</b><span>50 кадр/с · 5 мин 28 с</span></figcaption>
+ </figure>
+</header>
+<section id="compare">
+ <div class="tag">01　/　Проверка</div>
+ <h2>Когда рисунок возвращается</h2>
+ <p>В квадрате рамки 65&#8239;025 клеток. Между соседними кадрами 751 и 752 меняются всего 24. Выберите интервал, чтобы сравнить те же клетки спустя несколько тысяч ходов.</p>
+ <div class="choices" role="group" aria-label="Сравнить с кадром 751">
+  <button type="button" data-t="752" aria-pressed="false">+1 ход</button>
+  <button type="button" data-t="753" aria-pressed="false">+2 хода</button>
+  <button type="button" data-t="8942" aria-pressed="true">Полцикла</button>
+  <button type="button" data-t="17133" aria-pressed="false">Весь цикл</button>
+ </div>
+ <div class="plates">
+  <figure><img src="f751.png" alt="Исходное окно" width="255" height="255"><figcaption>Кадр 751</figcaption></figure>
+  <figure><img id="second" src="f8942.png" width="255" height="255" alt="Окно после выбранного числа ходов"><figcaption id="next">Кадр 8&#8239;942</figcaption></figure>
+  <figure><img id="diff" src="diff8942.png" width="255" height="255" alt="Светлые точки показывают изменившиеся клетки"><figcaption id="result" aria-live="polite">Различий 18&#8239;484</figcaption></figure>
+ </div>
+ <p class="muted">Справа светлые точки отмечают изменения. При полном совпадении всё поле справа тёмное.</p>
+ <div class="analysis">
+  <div><h3>Первый повтор</h3><p>При запуске с пустого поля первые 127 кадров уходят на заполнение. Впервые уже встречавшееся окно появляется на кадре 16&#8239;510. Оно совпадает с кадром 128. Разность даёт минимальный период.</p></div>
+  <div><h3>Возврат к кадру 751</h3><p>751 + 16&#8239;382 = 17&#8239;133. Ни один промежуточный кадр целиком не совпал с 751-м. Координата Y за это время выросла на 16&#8239;382. Весь след продолжает удлиняться.</p></div>
+ </div>
+</section>
+<section id="shots">
+ <div class="tag">02　/　Съёмка через 255 ходов</div>
+ <h2>64 ромба без перекрытия</h2>
+ <div class="pair">
+  <figure><img src="shots.gif" width="255" height="255" loading="lazy" alt="Последовательность из 64 пройденных ромбов"><figcaption>Лента рамки · 5 снимков/с</figcaption></figure>
+  <div><p>Съёмка начинается на кадре 751. Когда рамка проходит свою высоту, пульт вырезает из верхнего окна готовый ромб. Первый снимок сделан на кадре 1&#8239;006, последний — на 17&#8239;071.</p>
+  <p>16&#8239;382 = 64 × 255 + 62. Последние 62 строки видны в фильме и <a href="trail.png" download>на полном следе</a>. Из них ещё не получается целый 65-й ромб.</p>
+  <div class="links"><a href="shots.gif" download>GIF из 64 ромбов ↓</a><a href="shots.zip" download>64 PNG в ZIP ↓</a></div>
+  </div>
+ </div>
+ <h3>Выберите снимок</h3>
+ <div class="rail" id="rail"></div>
+ <div class="inspect"><img src="shots/romb-00001-f1006.png" width="255" height="255" id="photo" alt="Выбранный ромб">
+ <div><b id="where" aria-live="polite">Снимок 1 · кадр 1&#8239;006</b><input id="photoIndex" type="range" min="1" max="64" value="1" aria-label="Номер снимка"><a id="save" download href="shots/romb-00001-f1006.png">Скачать этот PNG ↓</a></div></div>
+</section>
+<section id="frames">
+ <div class="tag">03　/　Каждый ход</div>
+ <h2>Все 16&#8239;382 кадра рамки</h2>
+ <p>Здесь сохранён весь нижний квадрат с шагом в одну строку. GIF показывает 25 кадров в секунду. В архиве каждый кадр можно открыть отдельно по номеру, включая последние 62 хода.</p>
+ <div class="downloads">
+  <a href="double.mp4" download><b>Видео в две высоты ↓</b><span>MP4 · 76,9 МБ · 50 кадр/с</span></a>
+  <a href="steps.gif" download><b>Покадровая GIF ↓</b><span>GIF · 36,7 МБ · 25 кадр/с</span></a>
+  <a href="steps.zip" download><b>16&#8239;382 PNG ↓</b><span>ZIP · 87,4 МБ · 255 × 255</span></a>
+ </div>
+</section>
+<section class="method">
+ <div class="tag">04　/　Метод</div>
+ <h2>Как проверили период</h2>
+ <p>При N = 256 высота половины ромба равна 128. У половин общая средняя строка, поэтому высота всего ромба равна 255. Стартуем с кадра 1 и повторяем единственную команду ↓. «Целиком» выключено. Верхняя и нижняя половины строятся по XOR на уже заполненном поле. Раскраска выключена.</p>
+ <p>Вычисления повторяют проходы РомбоМаятника 2 v0.597. Храним квадрат, который участвует в следующем шаге. Вверху строка выбывает, внизу добавляется пустая. Сравниваем данные до вывода на экран, различая 0, 1 и пустоту. По контрольной сумме находим кандидата и проверяем совпадение всех клеток. Для фильма отдельно проверены все 130&#8239;050 клеток двух окон на стыке цикла.</p>
+ <p><b>16&#8239;382 = 2 × (2¹³ − 1).</b> Это численное наблюдение для данной настройки. Общая формула периода при других N остаётся открытым вопросом.</p>
+ <p class="links"><a href="cycle.json">Результаты</a><a href="cycle.cjs">Расчёт</a><a href="render.py">Сборка</a><a href="verify.py">Проверка</a></p>
+</section>
+<footer><a href="../../mayatnik/romb-2.html">РомбоМаятник 2</a><a href="../Zerkalius-issledovanie.html">Все исследования ↑</a></footer>
+</main>
+<script src="study.js"></script>
+</body></html>
