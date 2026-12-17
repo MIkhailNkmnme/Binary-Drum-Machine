@@ -570,7 +570,8 @@ h2,h3{line-height:1.25;color:#fff7eb;font-weight:550}
 h2{font-size:clamp(28px,4vw,48px);letter-spacing:normal}
 h3{font-size:22px}
 article section{display:grid;grid-template-columns:30% 1fr;gap:36px;align-items:center;border-top:1px solid var(--line);padding:18px 0}
-svg{width:100%;stroke:var(--ice);fill:none}
+/* Diagram outlines must not bleed into the pixel lettering or slider masks. */
+svg:not(:where(#playerRhomb svg)){width:100%;stroke:var(--ice);fill:none}
 svg text{font:17px var(--player-font);text-anchor:middle;stroke:none}
 svg text:not([fill]){fill:var(--ice)}
 #xorTriangle text{
