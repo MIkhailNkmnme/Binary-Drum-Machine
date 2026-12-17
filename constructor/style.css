@@ -173,3 +173,34 @@ nav .gz-hx{font-size:12px;padding:0 5px}
 #strip button.marked{position:relative}
 #strip .marked::before{content:"";position:absolute;top:5px;left:6px;width:8px;height:8px;background:var(--gold);border:1px solid #17232c;transform:rotate(45deg)}
 @media(max-width:740px){#seek{flex-basis:45%}#pin{width:32px}}
+
+#routeStatus,#partReadout,#routeList,#routeInfo,#partError{display:block;font-size:13px;color:var(--mint);overflow-wrap:anywhere}
+#routeStatus{margin:4px 0}
+#partsDialog{width:min(680px,96vw);max-width:96vw;max-height:94dvh;color:var(--ink);background:#101920;border:1px solid #46717b;padding:12px 16px;scrollbar-width:thin}
+#partsDialog::backdrop{background:#04090ed9}
+#partsTitle{margin:0;flex:1;font-size:16px}
+#partsDialog p{font-size:13px;color:#b5cbd4;margin:6px 0}
+#partsDialog .part-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}
+#partsDialog .part-tools button{width:auto;min-width:40px;padding:0 14px}
+#partsDialog #partsClose{width:40px}
+#partsDialog #partsApply{--c:var(--mint);color:var(--mint)}
+#partsDialog #partError{color:var(--gold);margin:7px 0}
+#partsDialog input[type=number]{width:70px}
+#partsDialog select{width:106px}
+#partsDialog #routeList{white-space:nowrap;overflow:auto;scrollbar-width:thin;max-width:100%;margin:6px 0}
+#routeSeek{flex:1;min-width:100px;accent-color:var(--mint)}
+#gridScroll{height:clamp(140px,43dvh,440px);background:#080f16;border:1px solid var(--line);overflow:auto;scrollbar-width:thin;display:grid;align-items:safe center;justify-content:safe center}
+#partGrid{display:block;cursor:crosshair;touch-action:none;image-rendering:pixelated}
+#groupList{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:6px;margin:12px 0}
+#groupList label{display:flex;gap:10px;padding:9px;background:#192732;align-items:center;cursor:pointer;overflow-wrap:anywhere}
+#groupList label:has(:checked){outline:1px solid var(--mint);color:var(--mint)}
+#layers .group{color:#e7a9fa;--c:#e7a9fa}
+#partsDialog [data-brush="0"]{--c:var(--gold);color:var(--gold)}
+#partsDialog [data-brush="1"]{color:var(--mint)}
+@media(max-width:520px){
+ #partsDialog{padding:8px}
+ #partsDialog .row button{width:auto;min-width:64px;padding:0 12px}
+ #partsDialog input[type=number]{width:55px;padding:1px}
+ #partsDialog .part-tools{font-size:13px}
+ #partsDialog #routeRemove{font-size:12px}
+}

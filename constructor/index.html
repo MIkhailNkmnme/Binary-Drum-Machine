@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Битполевой конструктор Зеркалиус</title>
 <link rel="stylesheet" href="../_js/grozd.css">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <script defer src="../_js/hub-button-text.js?v=547"></script>
 <script defer src="../mayatnik/mayatnik-core.js?v=1107"></script>
-<script defer src="phases.js?v=5"></script>
-<script defer src="app.js?v=5"></script>
+<script defer src="phases.js?v=6"></script>
+<script defer src="app.js?v=6"></script>
+<script defer src="parts.js?v=6"></script>
 </head>
 <body>
 <header>
@@ -17,7 +18,7 @@
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="currentColor" d="M18 1 35 18 18 35 1 18Z M10 10 26 26 M26 10 10 26"/><path fill="currentColor" d="M18 1 26 10 10 10Z M1 18 10 10 10 26Z M35 18 26 26 26 10Z"/><path fill="#ffc269" d="M10 26H26L18 35Z"/></svg>
     <span>Хаб</span>
   </a>
-  <h1>Битполевой конструктор Зеркалиус</h1><small>0.005</small>
+  <h1>Битполевой конструктор Зеркалиус</h1><small>0.006</small>
   <div class="actions">
     <button id="undo" title="Отменить правку">↶</button>
     <button id="open" title="Открыть проект из файла JSON">↥ JSON</button>
@@ -46,6 +47,9 @@
       <div id="layers"></div>
       <div class="row"><button id="add" title="Добавить копию слоя">+ Слой</button><button id="remove" title="Удалить выбранный слой">− Слой</button></div>
       <div class="row"><button id="visible" title="Показать выбранный слой в сборке">Виден</button><button id="solo" title="Оставить только этот слой или вернуть все слои">Соло</button></div>
+      <div class="row"><button id="newPart" title="Нарисовать новую двумерную деталь">+ Деталь</button><button id="newGroup" title="Собрать выбранные слои в живую группу">+ Группа</button></div>
+      <div class="row"><button id="routeEdit" title="Задать маршрут выбранного слоя">Маршрут</button><button id="editPart" title="Редактировать биты детали или снимка" hidden>Рисунок</button><button id="ungroup" title="Убрать группу и показать её исходные слои" hidden>Разобрать</button></div>
+      <output id="routeStatus" hidden></output>
       <div id="piece" hidden>
         <output id="origin"></output>
         <div class="row"><button id="rotate" title="Повернуть на 90 градусов по часовой стрелке">↻ 90°</button><button id="mirror" title="Отразить по горизонтали">↔ Отразить</button></div>
@@ -155,5 +159,52 @@
     <input id="frame" type="number" aria-label="Общий кадр" title="Общий кадр">
   </div>
 </footer>
+<dialog id="partsDialog" aria-labelledby="partsTitle">
+  <div class="row"><h2 id="partsTitle"></h2><button id="partsClose" title="Закрыть без изменений">×</button></div>
+  <section id="drawTools">
+    <div class="part-tools">
+      <label>Ширина <input id="partW" type="number" min="1" max="1024"></label>
+      <label>Высота <input id="partH" type="number" min="1" max="1024"></label>
+      <button id="resizePart" title="Изменить размер от верхнего левого угла">Размер</button>
+    </div>
+    <div class="part-tools">
+      <button data-brush="1" title="Рисовать единицы">1</button><button data-brush="0" title="Рисовать нули">0</button><button data-brush="." title="Оставить пустоту">∅</button>
+      <button id="partClear" title="Очистить рисунок">Очистить</button>
+      <button id="partUndo" title="Отменить последний штрих или изменение размера">↶</button>
+    </div>
+  </section>
+  <section id="routeTools" hidden>
+    <div class="part-tools">
+      <label>Ход <select id="routeMode"><option value="loop">По кругу</option><option value="bounce">Отскок</option><option value="stop">До конца</option></select></label>
+      <label>X <input id="routeX" type="number" min="-1024" max="1024" value="0"></label>
+      <label>Y <input id="routeY" type="number" min="-1024" max="1024" value="0"></label>
+      <button id="pointAdd" title="Добавить точку с указанным смещением">+ Точка</button>
+      <button id="pointUndo" title="Убрать последнюю точку">↶</button>
+    </div>
+    <p>Нажимайте на сетку или вводите смещения от старта. Маршрут добавляется к движению слоя. Для отдельного пути выберите «Стоп» в поле «Движение».</p>
+    <output id="routeList"></output>
+  </section>
+  <section id="groupTools" hidden>
+    <p>Выберите два слоя или больше. Группа соберёт их по номерам. Каждый слой можно будет редактировать отдельно.</p>
+    <div id="groupList"></div>
+  </section>
+  <section id="editGrid">
+    <div id="gridScroll"><canvas id="partGrid" aria-label="Сетка для рисования и задания точек маршрута"></canvas></div>
+    <div class="part-tools">
+      <button id="partLess" title="Уменьшить сетку">−</button><button id="partFit" title="Вписать в окно">▣</button><button id="partMore" title="Увеличить сетку">+</button>
+      <button id="partPan" title="Перемещать увеличенную сетку">Сдвиг</button>
+      <output id="partReadout"></output>
+    </div>
+    <div class="part-tools" id="routePreview" hidden>
+      <input id="routeSeek" type="range" min="0" max="0" value="0" aria-label="Предпросмотр шагов"><output id="routeInfo"></output>
+    </div>
+  </section>
+  <output id="partError" role="status"></output>
+  <div class="row">
+    <button id="partsCancel" title="Закрыть без изменений">Отмена</button>
+    <button id="routeRemove" title="Убрать маршрут у этого слоя">Убрать путь</button>
+    <button id="partsApply" title="Применить изменения">Готово</button>
+  </div>
+</dialog>
 </body>
 </html>

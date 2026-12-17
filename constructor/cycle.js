@@ -1,16 +1,26 @@
 'use strict';
 // Отдельный поток. Матрицы и правила хода те же, что при воспроизведении.
-importScripts('engine.js?v=3','phases.js?v=3');
+importScripts('engine.js?v=3','phases.js?v=6');
 let project, motion, grown, lastReport=0;
 function setup(p) {
   project=p;
   configure({n:p.n,layers:p.layers.filter(l=>!l.phase)});
-  // Удержания 1, 2, 4, 8 вложены друг в друга. Неподвижная деталь
-  // не добавляет искусственный цикл по ширине.
+  // Ширина поля и длины маршрутов могут быть взаимно простыми.
+  const gcd=(a,b)=>b?gcd(b,a%b):a;
+  const include=length=>{
+    motion=motion/gcd(motion,length)*length;
+    if (!Number.isSafeInteger(motion) || motion>Phases.maxT)
+      throw new Error('Общий период маршрутов превышает предел точной нумерации');
+  };
   motion=1;
   grown=1;
   for (const l of p.layers) {
-    if (l.path!=='still') motion=Math.max(motion,W*l.hold);
+    if (l.path!=='still') include(W*l.hold);
+    if (l.route) {
+      const {period,length}=Phases.routePlan(l.route);
+      if (period) include(period*l.hold);
+      else grown=Math.max(grown,1+length*l.hold);
+    }
     if (l.growth) grown=Math.max(grown,Math.ceil((l.phase ? l.extra : H)/l.growth));
   }
 }
@@ -93,7 +103,7 @@ function findCycle() {
 function picture() {
   if (project.layers.length===1) {
     const l=project.layers[0];
-    if (!l.phase && !l.flip && !l.turn && !l.mirror && l.visible) return raster(fields[0]);
+    if (!l.phase && !l.route && !l.flip && !l.turn && !l.mirror && l.visible) return raster(fields[0]);
   }
   return assembly({t:cursor,rows:fields}).main.bits;
 }
@@ -142,7 +152,7 @@ function findViews(end) {
   // не зависела от числа кадров. Каждый блок сравнивается со всем хвостом.
   const block=65536;
   const layer=project.layers[0];
-  const direct=project.layers.length===1 && !layer.phase && !layer.flip &&
+  const direct=project.layers.length===1 && !layer.phase && !layer.route && !layer.flip &&
     !layer.turn && !layer.mirror && layer.visible;
   const stop=end;
   for (let from=1;from<=stop;from+=block) {

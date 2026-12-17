@@ -103,16 +103,52 @@ const Phases = (() => {
     }
     return out;
   }
+  // Смещения заданы в клетках относительно положения без маршрута.
+  // Длина сегмента в ходах равна большей из проекций на оси.
+  const routes=new WeakMap();
+  function routePlan(route) {
+    if (routes.has(route)) return routes.get(route);
+    const points=route.points, edges=[];
+    let length=0;
+    for (let i=1;i<points.length+(route.mode==='loop'?1:0);i++) {
+      const [x,y]=points[i-1], [u,v]=points[i%points.length];
+      const dx=u-x,dy=v-y,n=Math.max(Math.abs(dx),Math.abs(dy));
+      if (!n) continue;
+      length+=n;
+      edges.push({x,y,dx,dy,n,end:length});
+    }
+    const period=route.mode==='stop'?0:route.mode==='bounce'?2*length:length;
+    const plan={length,period,at(k) {
+      if (!length) return [0,0];
+      let d=period?k%period:Math.min(k,length);
+      if (d>length) d=2*length-d;
+      let lo=0,hi=edges.length-1;
+      while(lo<hi) {
+        const mid=Math.floor((lo+hi)/2);
+        if (edges[mid].end<d) lo=mid+1;
+        else hi=mid;
+      }
+      const {x,y,dx,dy,n,end}=edges[lo], step=n+d-end;
+      return [x+Math.round(dx*step/n),y+Math.round(dy*step/n)];
+    }};
+    routes.set(route,plan);
+    return plan;
+  }
+  function travel(l,t) {
+    return l.route ? routePlan(l.route).at(Math.floor((t-1)/l.hold)) : [0,0];
+  }
   function transformed(src,l,owner) {
     const {w,h} = src;
     const out = l.turn%2 ? field(h,w) : field(w,h);
+    const keepInk=l.phase?.group && !l.colors && !l.extra;
     for (let y=0,i=0;y<h;y++) for (let x=0;x<w;x++,i++) {
       const u = l.mirror ? w-1-x : x, v = l.flip ? h-1-y : y;
       const p = l.turn===0 ? v*w+u : l.turn===1 ? u*h+h-1-v :
         l.turn===2 ? (h-1-v)*w+w-1-u : (w-1-u)*h+v;
       out.bits[p] = src.bits[i];
+      if (keepInk) out.ink[p]=src.ink[i];
     }
-    out.ink.fill(owner);
+    if (!keepInk) out.ink.fill(owner);
     return out;
   }
   function merge(out,piece,blend) {
@@ -149,6 +185,10 @@ const Phases = (() => {
       const part = transformed(src,l,i);
       part.x = s ? Math.floor((w-part.w)/2)+l.x+dx : 0;
       part.y = s ? Math.floor((n-part.h)/2)+l.y : 0;
+      if (l.route) {
+        const [rx,ry]=travel(l,t);
+        part.x+=rx; part.y+=ry;
+      }
       pieces.push(part);
       if (l.visible) merge(main,part,l.blend);
     }
@@ -160,5 +200,5 @@ const Phases = (() => {
     merge(out,{...b,x:0,y:0},mode);
     return out;
   }
-  return {limit,maxT,view,temporal,timeline,pathFor,name,grid,sample,snapshot,assemble,compare};
+  return {routePlan,travel,limit,maxT,view,temporal,timeline,pathFor,name,grid,sample,snapshot,assemble,compare};
 })();
