@@ -490,6 +490,7 @@
   // Ручной ход заменяет один автоматический проход, обе координаты относятся
   // к одному кадру. Позиции сохраняются относительно середины поля.
   let manualTurns=[];
+  let wholeSource=false, wholeButton, stamping=false;
   const moveButtons=[];
   let steering=false, steeringButton, steeringPad, steeringPosition;
   const heldArrows=new Set();
@@ -504,11 +505,12 @@
     steeringPad.style.display=active?"grid":"none";
     if (!active) { cancelStroke(); return; }
     moveButtons[4].disabled=!manualTurns.length;
+    wholeButton.setAttribute("aria-pressed",String(wholeSource));
     const point=sourceRhombs(false)[0];
     steeringPosition.textContent=point ? "X "+(point.center-horizontalCenter())+" · Y "+(point.top-verticalCenter()) : "";
   }
   function validTurns(list) {
-    return Array.isArray(list) && list.every((p,i)=>Array.isArray(p) && p.length===4 &&
+    return Array.isArray(list) && list.every((p,i)=>Array.isArray(p) && (p.length===4 || (p.length===5 && p[4]===1)) &&
       p.every(Number.isSafeInteger) && p[0]>=1 && p[0]<=maxFrame && (!i || list[i-1][0]<p[0]) &&
       Math.abs(p[1])<=maxFrame && Math.abs(p[2])<=maxFrame && Math.abs(p[3])<=1);
   }
@@ -543,6 +545,7 @@
     const from=sourceRhombs(false)[0] ?? {center:column,top:verticalCenter()};
     const x=from.center+dx, y=from.top+dy;
     const turn=[frame+1,x-horizontalCenter(),y-verticalCenter(),dx];
+    if (wholeSource) turn.push(1);
     const next=manualTurns.filter(p=>p[0]<=frame);
     next.push(turn);
     if(!isVertical() && !usesVertexRoute()) {
@@ -627,7 +630,17 @@
     steeringPosition=document.createElement("output");
     steeringPosition.style.cssText="grid-column:1 / -1;text-align:center;color:#a6e9e5;font:12px/16px monospace";
     steeringPosition.title="Положение источника от центра поля. X растёт вправо, Y вниз.";
-    pad.append(steeringPosition);
+    wholeButton=document.createElement("button");
+    wholeButton.type="button";wholeButton.id="romb-manual-whole";
+    wholeButton.className="gz-hx";wholeButton.style.gridColumn="1 / -1";
+    wholeButton.title="На следующих ходах накладывать целиком исходный треугольник или ромб, построенный отдельно на пустом поле";
+    const name=document.createElement("span");
+    name.className="gz-nm";name.textContent="Целиком";wholeButton.append(name);
+    wholeButton.onclick=()=>{
+      stop();wholeSource=!wholeSource;
+      syncSteering();save();
+    };
+    pad.append(steeringPosition,wholeButton);
     anchor.after(toggle,pad);
   }
   const zeroButtons=new Map();
@@ -1270,6 +1283,7 @@
     options.fillBetweenHorizontal = saved.fillBetweenHorizontal !== false;
     options.zeroPairEmpty = draftTwo && saved.zeroPairEmpty === true;
     steering=!!steeringButton && saved.steering===true;
+    wholeSource=!!wholeButton && saved.wholeSource===true;
     manualTurns=draftTwo && validTurns(saved.manualTurns) ? saved.manualTurns : [];
     options.zeroFrontOne = draftTwo && saved.zeroFrontOne === true;
     options.zeroNeedsOne = draftTwo && saved.zeroNeedsOne === true;
@@ -1434,6 +1448,7 @@
     return {
       ...(builder?.active ? {rhombBuilder:builder.capture()} : {}),
       ...(steering ? {steering:true} : {}),
+      ...(wholeSource ? {wholeSource:true} : {}),
       ...(manualTurns.length ? {manualTurns} : {}),
       rows: Number(size.value), factor: ["unlimited", "fraction"].includes(width.value) ? width.value : Number(width.value),
       step: stepCount(), speed: Number(speed.value),
@@ -3013,7 +3028,9 @@
     const blocked=motionGate(field,dx,lowerDx,(lowerTop+depth)*field.W,routeWrap);
     const skipped=blocked && inkLab?.active ? new Uint8Array(field.val.length) : null;
     const gate=skipped ? i=>Boolean(skipped[i]=Number(blocked(i))) : blocked;
-    if (foldX || foldY || side !== "both") {
+    if (stamping) {
+      drawWholeSource(upperColumn,upperTop,draw,mode,corner,side,foldX,foldY,gate);
+    } else if (foldX || foldY || side !== "both") {
       drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw, corner, side, gate);
     } else {
       draw(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, options, corner, gate);
@@ -3096,6 +3113,33 @@
 
   function triangleSide() {
     return options.triangleOnly && !fractalActive() ? options.triangleSide : "both";
+  }
+
+  // Исходник строится отдельно. Биты назначения участвуют только в наложении.
+  function drawWholeSource(pointX, pointY, draw, mode, corner, side, foldX, foldY, gate) {
+    const radius=depth-1, rows=rhombRows(), width=2*radius+1;
+    const source=MAYATNIK.field(width,rows,"empty");
+    draw(source,depth,radius,radius,mode,0,0,options,corner);
+    const {W,H,val}=field;
+    for (let r=0;r<rows;r++) {
+      let y=pointY+r;
+      if (y<0 || y>=H) {
+        if (!foldY) continue;
+        y=MayatnikEdgeFlow.mapColumn(y,H,!routeWrapY);
+      }
+      const left=side==="right"?radius:0, right=side==="left"?radius:width-1;
+      for (let c=left;c<=right;c++) {
+        const bit=source.val[r*width+c];
+        if (bit<0) continue;
+        let x=pointX+c-radius;
+        if (x<0 || x>=W) {
+          if (!foldX) continue;
+          x=MayatnikEdgeFlow.mapColumn(x,W,!routeWrap);
+        }
+        const i=y*W+x;
+        val[i]=MAYATNIK.accumulateBit(val[i],bit,mode,options.zeroPairEmpty,gate,i);
+      }
+    }
   }
 
   function drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw, corner, side, gate) {
@@ -3702,7 +3746,10 @@
       routeWrap=currentWrap();routeWrapY=currentWrapY();
       const point=manualPoint(turn);
       column=point.center;
-      passAt(point,point);
+      // Признак относится к конкретному ходу и сохраняется при перемотке.
+      stamping=turn[4]===1;
+      try { passAt(point,point); }
+      finally { stamping=false; }
       frame++;
       return;
     }
