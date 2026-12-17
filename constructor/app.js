@@ -12,12 +12,12 @@ const source = () => ({
 });
 const initial = () => ({
   version:2, digits:false, time:Phases.temporal(), view:Phases.view(), paint:-1, n:64, layers:[source()], active:0, colors:[...palettes[0]], gradient:true,
-  t:1, finals:false, fps:6, cycles:16, loop:true, reverse:false, tab:'build'
+  t:1, duration:'fixed', finals:false, fps:6, cycles:16, loop:true, reverse:false, tab:'build'
 });
 const options = {
   n:[8,16,32,64,128,256], rule:[90,30,60,110,126,150], mode:['xor','or','and','xnor'],
   growth:[0,1,2,4,8,16], hold:[1,2,4,8], path:['pend','pendR','right','left','still'],
-  flip:[false,true], blend:['xor','over','or','and','xnor'], cycles:[1,2,4,8,16,32,64], fps:[1,2,4,6,8,12,16,24]
+  flip:[false,true], blend:['xor','over','or','and','xnor'], fps:[1,2,4,6,8,12,16,24]
 };
 const names = {
   path:['↙ ↗ Маятник','↘ ↖ Маятник','→','←','• Стоп'],
@@ -25,8 +25,136 @@ const names = {
   blend:['XOR','Поверх','OR','AND','XNOR']
 };
 const width = (p = project) => 2*p.n - 1;
-const maxFrame = p => width(p)*p.cycles;
-const line = () => Phases.timeline(project);
+// Конец отрезка воспроизведения и положение ползунка независимы.
+// В открытых режимах шкала расширяется по мере продвижения.
+let research=null, cycle=null, searchKey='', scanState='idle', scaleEnd=0;
+const hits=new Map();
+const limitPasses = p => Math.floor(Phases.maxT/width(p));
+const maxFrame = p => p.duration==='fixed' ? width(p)*p.cycles :
+  (p.duration==='repeat' && cycle ? cycle.repeat : null);
+const line = () => Phases.timeline(project,maxFrame(project));
+function passLabel(length) {
+  const w=width(), full=Math.floor(length/w), rest=length%w;
+  return rest ? full+' + '+rest+'/'+w : String(full);
+}
+function cycleFrame(t) {
+  stop();
+  project.finals=false;
+  project.time=Phases.temporal();
+  project.t=t;
+  sync();
+}
+function showMatches() {
+  const labels={horizontal:'Лево ↔ право',vertical:'Верх ↕ низ',inverse:'Инверсия'};
+  $('cycleViews').replaceChildren(...Object.entries(labels).map(([kind,label])=>{
+    const row=document.createElement('div'), item=hits.get(kind);
+    row.className='row';
+    const title=document.createElement('span');
+    title.textContent=label;
+    row.append(title);
+    if (item) {
+      if (item.identical) {
+        title.textContent+=' *';
+        title.title='Одинаковые поля, симметричные сами себе';
+      }
+      for (const t of [item.before,item.t]) {
+        row.append(button(String(t),'Перейти к кадру '+t+' без фильтра времени',()=>cycleFrame(t)));
+      }
+    } else row.append(scanState==='done' ? 'нет' : research ? '…' : 'не завершено');
+    return row;
+  }));
+}
+function displayLimits() {
+  const end=maxFrame(project);
+  $('duration').value=project.duration;
+  $('passesRow').hidden=project.duration!=='fixed';
+  $('cycles').max=limitPasses(project);
+  $('cycles').value=project.cycles;
+  $('cyclePanel').hidden=project.duration!=='repeat';
+  $('loopRow').hidden=project.duration!=='fixed';
+  $('last').disabled=end==null;
+  $('lengthInfo').textContent=end==null ?
+    (project.duration==='forever' ? '∞ · '+width()+' ходов за проход' : 'До первого точного повтора') :
+    'Кадры 1 — '+end+' · ширина '+width();
+  $('findCycle').disabled=!!research;
+  $('cancelCycle').disabled=!research;
+  $('cycleInfo').hidden=!cycle;
+  if (!cycle) return;
+  $('cycleStart').textContent=cycle.start;
+  $('cyclePrefix').textContent=cycle.start-1;
+  $('cyclePeriod').textContent=cycle.period;
+  $('cyclePasses').textContent=passLabel(cycle.period);
+  $('cycleInitial').textContent=cycle.initial?'Да':'Нет';
+  $('goStart').firstChild.textContent='▶ '+cycle.start;
+  $('goRepeat').firstChild.textContent='▶ '+cycle.repeat;
+  showMatches();
+}
+function endResearch() {
+  research?.terminate();
+  research=null;
+}
+function failResearch(reason) {
+  endResearch();
+  scanState='error';
+  $('searchInfo').textContent=reason;
+  displayLimits();
+}
+function startResearch() {
+  endResearch();
+  cycle=null;
+  hits.clear();
+  scaleEnd=0;
+  scanState='search';
+  $('searchInfo').textContent='Расчёт с кадра 1…';
+  const task=research=new Worker('cycle.js?v=3');
+  task.onerror=()=>{if (research===task) failResearch('Ошибка расчёта цикла');};
+  task.onmessage=({data})=>{
+    if (task!==research) return;
+    const {stage,t}=data;
+    const info=$('searchInfo');
+    if (stage==='hit') {
+      hits.set(data.kind,data);
+      showMatches();
+      return;
+    }
+    scanState=stage;
+    if (stage==='found') {
+      cycle=data.cycle;
+      if (playing && project.t>=cycle.repeat) stop();
+      // Если фильтр оставил бы ноль кадров, вернём покадровую шкалу.
+      if (project.finals && cycle.repeat<width()) project.finals=false;
+      normalizeTime(Math.min(project.t,cycle.repeat));
+      info.textContent='Повтор на кадре '+cycle.repeat;
+      displayLimits();
+      syncTime();
+      refresh();
+    } else if (stage==='done') {
+      endResearch();
+      info.textContent='Точный повтор на кадре '+cycle.repeat;
+      displayLimits();
+    } else if (stage==='error') failResearch(data.reason);
+    else if (stage==='search') info.textContent='Поиск периода · кадр '+t;
+    else if (stage==='offset') info.textContent='Сдвиг на период · '+t;
+    else if (stage==='locate') info.textContent='Ищу начало · кадр '+t;
+    else if (stage==='views') info.textContent='Повтор на '+cycle.repeat+' · сравнение '+t+' / '+cycle.repeat+
+      (data.from>1?' · от '+data.from:'');
+  };
+  task.postMessage({n:project.n,layers:project.layers});
+  displayLimits();
+}
+function syncResearch() {
+  const next=project.duration==='repeat' ? JSON.stringify([project.n,project.layers],
+    (k,v)=>k==='colors'?undefined:v) : '';
+  if (next!==searchKey) {
+    searchKey=next;
+    endResearch();
+    cycle=null;
+    hits.clear();
+    scaleEnd=0;
+    if (next) startResearch();
+  }
+  displayLimits();
+}
 const layer = () => project.layers[project.active];
 const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
 function readProject(text) {
@@ -42,7 +170,9 @@ function readProject(text) {
   }
   check(typeof p.digits==="boolean");
   check(int(p.active,0,p.layers.length-1) && ['build','paint','play','phase'].includes(p.tab));
-  for (const k of ['n','cycles','fps']) check(options[k].includes(p[k]));
+  for (const k of ['n','fps']) check(options[k].includes(p[k]));
+  p.duration ??= 'fixed';
+  check(['fixed','forever','repeat'].includes(p.duration) && int(p.cycles,1,limitPasses(p)));
   for (const k of ['gradient','finals','loop','reverse']) check(typeof p[k] === 'boolean');
   check([1,2,4,8,16,32,64].includes(p.time.period) && int(p.time.offset,1,p.time.period));
   check(Number.isInteger(p.t) && Phases.timeline(p).snap(p.t)===p.t);
@@ -59,7 +189,7 @@ function readProject(text) {
     check(l.colors===null || colors(l.colors));
     if (!l.phase) continue;
     const s = l.phase;
-    check(path(s.path) && s.path.length && int(s.t,1,32704));
+    check(path(s.path) && s.path.length && int(s.t,1,Phases.maxT));
     if (s.snap) {
       const {w,h,data} = s.snap;
       check(int(w,1,1024) && int(h,1,1024) && typeof data==='string' && data.length===w*h && /^[01.]+$/.test(data));
@@ -71,7 +201,7 @@ function readProject(text) {
 }
 
 let project = initial(), worker, timer, notice, playing = false, lastSave = '', slots = [];
-const historyStack = [], cache = new Map(), requested = new Set();
+const historyStack = [], cache = new Map();
 function message(text, transient = true) {
   clearTimeout(notice);
   $('message').textContent = text;
@@ -133,11 +263,9 @@ function configure() {
   signature = next;
   worker?.terminate();
   cache.clear();
-  requested.clear();
-  worker = new Worker('engine.js?v=2');
+  worker = new Worker('engine.js?v=3');
   worker.onerror = () => { signature = ''; stop(); message('Ошибка расчёта поля',false); };
   worker.onmessage = ({data:{t,frames}}) => {
-    requested.delete(t);
     cache.set(t,{frames});
     if (cache.size > (project.n>=128 ? 20 : 64)) {
       const old = [...cache.keys()].find(x=>!slots.some(slot=>slot.t===x) && x!==project.t);
@@ -291,11 +419,15 @@ function show(data) {
 }
 function refresh() {
   const {t,n} = project, w = width(), end = maxFrame(project);
-  const {step,first,last,count:total} = line();
+  const {step,first,last,count:available,open} = line();
   const pos = (t-first)/step+1;
+  if (open && (!scaleEnd || pos>=scaleEnd-8)) {
+    scaleEnd=Math.min(available,Math.max(pos+Math.max(64,Math.ceil(w/step)),scaleEnd*2));
+  }
+  const total=open ? Math.min(available,scaleEnd) : available;
 
   $('size').textContent = w + ' × ' + n + '   ·   2N − 1';
-  $('now').textContent = 'Кадр ' + t + ' / ' + end;
+  $('now').textContent = 'Кадр ' + t + ' / ' + (end ?? (project.duration==='forever' ? '∞' : '…'));
   $('progress').textContent = 'Проход ' + Math.ceil(t/w) + '   ·   ' + ((t-1)%w+1) + ' / ' + w;
   const l = layer();
   $('detail').textContent = 'Слой ' + (1+project.active) + '   ·   ' + (l.growth ? Math.min(n,t*l.growth) : n) +
@@ -305,7 +437,9 @@ function refresh() {
   Object.assign($('frame'),{min:first,max:last,step,value:t});
   selected($('each'),!project.finals);
   selected($('finals'),project.finals);
-  $('ends').textContent = Array.from({length:Math.min(project.cycles,5)},(_,i) => (i+1)*w).join(' → ') + (project.cycles > 5 ? ' → …' : '');
+  const passes = open ? Infinity : Math.floor(end/w);
+  $('ends').textContent = passes ? Array.from({length:Math.min(passes,5)},(_,i) => (i+1)*w).join(' → ') + (passes > 5 ? ' → …' : '') : 'Меньше одного прохода';
+  $('finals').disabled=!passes;
   const count = Math.min(total,Math.max(3,Math.min(15,Math.floor($('strip').clientWidth/94) | 1)));
   const start = clamp(pos-Math.floor(count/2),1,total-count+1);
   if (slots.length !== count || slots[0].t !== first+(start-1)*step || slots[0].step !== step) {
@@ -326,11 +460,8 @@ function refresh() {
     if (bits) drawSlot(slot);
     if (!bits) { slot.canvas.width = w; slot.canvas.height = n; missing.add(slot.t); }
   }
-  const times = [...missing].filter(x => !requested.has(x) && !cache.has(x));
-  if (times.length) {
-    times.forEach(x => requested.add(x));
-    worker.postMessage({times});
-  }
+  const times = [...missing].filter(x=>!cache.has(x));
+  worker.postMessage({times});
   if (!playing) save();
 }
 
@@ -344,9 +475,9 @@ function stop() {
   save();
 }
 function normalizeTime(t=project.t) {
-  const line = Phases.timeline(project);
-  project.time = {period:line.period,offset:line.offset};
-  project.t = line.snap(t);
+  const range = line();
+  project.time = {period:range.period,offset:range.offset};
+  project.t = range.snap(t);
 }
 function jump(t,auto = false) {
   if (!auto) stop();
@@ -354,10 +485,10 @@ function jump(t,auto = false) {
   refresh();
 }
 function move(direction,auto = false) {
-  const {step,first,last} = Phases.timeline(project);
+  const {step,first,last} = line();
   let t = project.t + direction*step;
   if (auto && (t<first || t>last)) {
-    if (!project.loop) return stop();
+    if (project.duration!=='fixed' || !project.loop) return stop();
     t = direction>0 ? first : last;
   }
   jump(t,auto);
@@ -366,12 +497,13 @@ function setTime(period,offset,finals=project.finals) {
   stop();
   project.time = {period,offset};
   project.finals = finals;
+  scaleEnd=0;
   normalizeTime();
   sync();
 }
 function syncTime() {
-  const {period,offset,first,count,step} = Phases.timeline(project);
-  const total = (project.finals ? 1 : width()) * project.cycles;
+  const {period,offset,first,count,step,unit} = line();
+  const total = Math.floor((maxFrame(project) ?? Phases.maxT)/unit);
   $('period').replaceChildren(...[1,2,4,8,16,32,64].filter(n=>n<=total).map(n=>new Option('× '+n,n)));
   $('period').value = period;
   $('offset').replaceChildren(...Array.from({length:period},(_,i)=>new Option(i+1,i+1)));
@@ -399,7 +531,12 @@ function toggle() {
   $('toggle').title = 'Пауза';
   $('toggle').setAttribute('aria-label','Пауза');
   selected($('toggle'),true);
-  if (!project.loop && project.t === (project.reverse ? line().first : line().last)) {
+  if (line().open && project.reverse && project.t===line().first) {
+    stop();
+    return message('Для обратного хода выберите более поздний кадр');
+  }
+  if (!line().open && (project.duration!=='fixed' || !project.loop) &&
+      project.t === (project.reverse ? line().first : line().last)) {
     project.t = project.reverse ? line().last : line().first;
   }
   refresh();
@@ -409,6 +546,7 @@ function edit(fn,rebuild = true) {
   historyStack.push(JSON.stringify(project));
   if (historyStack.length > 40) historyStack.shift();
   fn();
+  syncResearch();
   normalizeTime();
   if (rebuild) configure();
   else invalidate();
@@ -462,6 +600,7 @@ function sync() {
   project.colors.forEach((c,i) => $('color'+i).value = c);
   $('color3').disabled = !project.gradient;
   syncPhase();
+  syncResearch();
   syncTime();
   slots = [];
   refresh();
@@ -500,8 +639,8 @@ for (const [id,values] of Object.entries(options)) $(id).onchange = e => {
       if (project.finals) project.t = (project.t/oldW)*width();
       for (const l of project.layers) { l.shift = clamp(l.shift,1-value,value-1); l.extra = Math.min(value,l.extra); }
     }
-    project.t = Math.min(project.t,maxFrame(project));
-  },id !== 'cycles' && id !== 'fps');
+    project.cycles = Math.min(project.cycles,limitPasses(project));
+  },id !== 'fps');
 };
 $('preset').onchange = e => {
   const preset = e.target.value;
@@ -541,6 +680,7 @@ $('undo').onclick = () => {
   if (!historyStack.length) return;
   stop();
   project = readProject(historyStack.pop());
+  syncResearch(); normalizeTime();
   configure();
   sync();
 };
@@ -551,7 +691,11 @@ $('back').onclick = () => move(-1);
 $('next').onclick = () => move(1);
 $('toggle').onclick = toggle;
 $('seek').oninput = e => jump(line().first+(Number(e.target.value)-1)*line().step);
-$('frame').onchange = e => jump(Number(e.target.value));
+$('frame').onchange = e => {
+  const t=e.target.valueAsNumber;
+  if (Number.isSafeInteger(t) && t>0) jump(t);
+  else e.target.value=project.t;
+};
 document.addEventListener('keydown',e => {
   if (e.target.matches('input,select,textarea') || e.altKey || e.metaKey || e.ctrlKey) return;
   if (e.code === 'Space' && (!e.target.closest('button') || e.target.closest('#strip,.transport'))) toggle();
@@ -860,6 +1004,34 @@ $('viewport').onlostpointercapture = e => {
   }
   drag = null;
 };
+
+$('duration').onchange=()=>{
+  const mode=$('duration').value;
+  edit(()=>{
+    project.duration=mode;
+    scaleEnd=0;
+    if (mode==='repeat') project.t=1;
+  },false);
+};
+$('cycles').onchange=()=>{
+  const n=$('cycles').valueAsNumber;
+  if (!Number.isSafeInteger(n) || n<1 || n>limitPasses(project)) {
+    $('cycles').value=project.cycles;
+    return message('Укажите число проходов от 1 до '+limitPasses(project));
+  }
+  if (n!==project.cycles) edit(()=>project.cycles=n,false);
+};
+$('findCycle').onclick=()=>{
+  stop(); startResearch(); syncTime(); refresh();
+};
+$('cancelCycle').onclick=()=>{
+  endResearch();
+  scanState='cancelled';
+  $('searchInfo').textContent=cycle?'Повтор на '+cycle.repeat+' · сравнение остановлено':'Поиск остановлен';
+  displayLimits();
+};
+$('goStart').onclick=()=>cycleFrame(cycle.start);
+$('goRepeat').onclick=()=>cycleFrame(cycle.repeat);
 
 let resizeTimer;
 window.addEventListener('resize',() => {

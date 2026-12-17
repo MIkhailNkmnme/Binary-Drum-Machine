@@ -5,15 +5,19 @@ const Phases = (() => {
   const limit = 12;
   const view = () => ({source:-1, path:[], depth:1, a:0, b:1, mode:'field'});
   const temporal = () => ({period:1, offset:1});
-  function timeline(p) {
+  // Оставляем место для округления до следующей временной фазы.
+  const maxT = Number.MAX_SAFE_INTEGER - 65536;
+  function timeline(p,end) {
     const unit = p.finals ? 2*p.n-1 : 1;
-    const total = (2*p.n-1)*p.cycles/unit;
+    const open = p.duration!=='fixed' && end==null;
+    const bound = end ?? (open ? maxT : (2*p.n-1)*p.cycles);
+    const total = Math.max(1,Math.floor(bound/unit));
     const period = Math.min(p.time.period,2 ** Math.floor(Math.log2(total)));
     const offset = Math.min(p.time.offset,period);
     const first = unit*offset, step = period*unit;
     const count = 1 + Math.floor((total-offset)/period);
     const last = first + (count-1)*step;
-    return {period,offset,unit,step,first,last,count,
+    return {open,period,offset,unit,step,first,last,count,
       snap:t => Math.min(last,Math.max(first,first+step*Math.ceil((t-first)/step)))};
   }
   function pathFor(index, depth) {
@@ -137,5 +141,5 @@ const Phases = (() => {
     merge(out,{...b,x:0,y:0},mode);
     return out;
   }
-  return {limit,view,temporal,timeline,pathFor,name,grid,sample,snapshot,assemble,compare};
+  return {limit,maxT,view,temporal,timeline,pathFor,name,grid,sample,snapshot,assemble,compare};
 })();

@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Битполевой конструктор Зеркалиус</title>
 <link rel="stylesheet" href="../_js/grozd.css">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <script defer src="../_js/hub-button-text.js?v=547"></script>
 <script defer src="../mayatnik/mayatnik-core.js?v=1107"></script>
-<script defer src="phases.js?v=2"></script>
-<script defer src="app.js?v=2"></script>
+<script defer src="phases.js?v=3"></script>
+<script defer src="app.js?v=3"></script>
 </head>
 <body>
 <header>
@@ -17,7 +17,7 @@
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="currentColor" d="M18 1 35 18 18 35 1 18Z M10 10 26 26 M26 10 10 26"/><path fill="currentColor" d="M18 1 26 10 10 10Z M1 18 10 10 10 26Z M35 18 26 26 26 10Z"/><path fill="#ffc269" d="M10 26H26L18 35Z"/></svg>
     <span>Хаб</span>
   </a>
-  <h1>Битполевой конструктор Зеркалиус</h1><small>0.002</small>
+  <h1>Битполевой конструктор Зеркалиус</h1><small>0.003</small>
   <div class="actions">
     <button id="undo" title="Отменить правку">↶</button>
     <button id="open" title="Открыть проект из файла JSON">↥ JSON</button>
@@ -92,10 +92,32 @@
     </div>
     <div id="play" class="panel" hidden>
       <h2>Время</h2>
-      <div class="row"><label for="cycles">Проходов</label><select id="cycles"></select></div>
+      <div class="row"><label for="duration">Длительность</label><select id="duration" title="Способ определения длительности">
+        <option value="fixed">Проходы</option><option value="forever">∞ Без конца</option><option value="repeat">До повтора</option>
+      </select></div>
+      <div class="row" id="passesRow"><label for="cycles">Проходов</label><input type="number" id="cycles" min="1" step="1" inputmode="numeric" list="passList" title="Любое положительное целое число проходов"></div>
+      <datalist id="passList"><option value="1"><option value="2"><option value="4"><option value="8"><option value="16"><option value="32"><option value="64"><option value="128"><option value="256"></datalist>
+      <output id="lengthInfo"></output>
+      <section id="cyclePanel" hidden>
+        <h2>Поиск цикла</h2>
+        <div class="row"><button id="findCycle" title="Начать новый поиск с первого кадра">Искать</button><button id="cancelCycle" title="Остановить расчёт">Стоп</button></div>
+        <output id="searchInfo"></output>
+        <div id="cycleInfo" hidden>
+          <dl>
+            <dt>Начало цикла</dt><dd id="cycleStart"></dd>
+            <dt>Кадров до него</dt><dd id="cyclePrefix"></dd>
+            <dt>Длина в кадрах</dt><dd id="cyclePeriod"></dd>
+            <dt>В проходах</dt><dd id="cyclePasses"></dd>
+            <dt>Возврат к кадру 1</dt><dd id="cycleInitial"></dd>
+          </dl>
+          <div class="row"><button id="goStart" title="Показать первый кадр цикла, снять фильтры времени">К началу</button><button id="goRepeat" title="Показать повторившийся кадр, снять фильтры времени">К повтору</button></div>
+          <h2>Сходство поля</h2>
+          <div id="cycleViews"></div>
+        </div>
+      </section>
       <div class="row"><label for="fps">Кадров в сек.</label><select id="fps"></select></div>
       <div class="row"><label for="reverse">Обратно</label><input type="checkbox" id="reverse"></div>
-      <div class="row"><label for="loop">Повтор</label><input type="checkbox" id="loop"></div>
+      <div class="row" id="loopRow"><label for="loop">Повтор</label><input type="checkbox" id="loop"></div>
       <h2>Фазы времени</h2>
       <div class="row"><label for="period">Каждый</label><select id="period"></select></div>
       <div class="row"><label for="offset">Начиная с</label><select id="offset"></select></div>

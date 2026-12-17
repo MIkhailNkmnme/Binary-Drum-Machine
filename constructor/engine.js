@@ -20,7 +20,11 @@ function configure(project) {
 }
 
 function remember() {
-  checkpoints.set(cursor, fields.map(f => f?.val.slice()));
+  // Сохраняем нулевое состояние и последние границы проходов.
+  if (checkpoints.size>=65) {
+    for (const key of checkpoints.keys()) if (key!==0) { checkpoints.delete(key); break; }
+  }
+  checkpoints.set(cursor, fields.map(f => f.val.slice()));
 }
 
 // Вершины образуют одну строку. Пересечение областей влияния пишется один раз.
@@ -120,7 +124,7 @@ function raster(f) {
   return out;
 }
 
-function advance() {
+function advance(keep=true) {
   for (let i = 0; i < fields.length; i++) {
     const layer = spec.layers[i];
     const k = Math.floor(cursor / layer.hold) % W;
@@ -130,25 +134,38 @@ function advance() {
     (fields[i].pitch ? buildPacked : build)(fields[i], layer, (a + layer.shift + W) % W, depth);
   }
   cursor++;
-  if (cursor % W === 0 && !checkpoints.has(cursor)) remember();
+  if (keep && cursor % W === 0 && !checkpoints.has(cursor)) remember();
 }
 
-function frame(t) {
-  if (frames.has(t)) return frames.get(t);
-  let start = Math.floor(t / W) * W;
-  while (!checkpoints.has(start)) start -= W;
-  if (cursor > t || cursor < start) {
-    cursor = start;
-    checkpoints.get(start).forEach((v, i) => fields[i]?.val.set(v));
+// Дальний переход выполняется порциями. Новое положение ползунка
+// заменяет очередь миниатюр, а не ждёт завершения старого запроса.
+let queue = [], running = false;
+function pump() {
+  const until = performance.now()+20;
+  while (queue.length) {
+    const t = queue[0];
+    if (!frames.has(t)) {
+      let start = 0;
+      for (const k of checkpoints.keys()) if (k>start && k<=t) start=k;
+      if (cursor>t || cursor<start) {
+        cursor=start;
+        checkpoints.get(start).forEach((v,i)=>fields[i].val.set(v));
+      }
+      while (cursor<t) {
+        advance();
+        if (cursor%16===0 && performance.now()>until) return setTimeout(pump,0);
+      }
+      frames.set(t,fields.map(raster));
+      if (frames.size>(H>=128 ? 16 : 48)) frames.delete(frames.keys().next().value);
+    }
+    queue.shift();
+    postMessage({t,frames:frames.get(t)});
+    if (performance.now()>until) return setTimeout(pump,0);
   }
-  while (cursor < t) advance();
-  const result = fields.map(raster);
-  frames.set(t, result);
-  if (frames.size > (H>=128 ? 16 : 48)) frames.delete(frames.keys().next().value);
-  return result;
+  running=false;
 }
-
 onmessage = ({data}) => {
   if (data.project) configure(data.project);
-  for (const t of data.times) postMessage({t, frames: frame(t)});
+  queue=data.times;
+  if (!running && queue.length) { running=true; pump(); }
 };
