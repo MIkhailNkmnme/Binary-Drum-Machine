@@ -491,6 +491,22 @@
   // к одному кадру. Позиции сохраняются относительно середины поля.
   let manualTurns=[];
   const moveButtons=[];
+  let steering=false, steeringButton, steeringPad, steeringPosition;
+  const heldArrows=new Set();
+  let chordTimer=null;
+  function syncSteering() {
+    if (!steeringButton) return;
+    const available=canSteer(), active=steering && available;
+    steeringButton.disabled=!available && !steering;
+    steeringButton.setAttribute("aria-pressed",String(steering));
+    steeringButton.setAttribute("aria-expanded",String(active));
+    steeringPad.hidden=!active;
+    steeringPad.style.display=active?"grid":"none";
+    if (!active) { cancelStroke(); return; }
+    moveButtons[4].disabled=!manualTurns.length;
+    const point=sourceRhombs(false)[0];
+    steeringPosition.textContent=point ? "X "+(point.center-horizontalCenter())+" · Y "+(point.top-verticalCenter()) : "";
+  }
   function validTurns(list) {
     return Array.isArray(list) && list.every((p,i)=>Array.isArray(p) && p.length===4 &&
       p.every(Number.isSafeInteger) && p[0]>=1 && p[0]<=maxFrame && (!i || list[i-1][0]<p[0]) &&
@@ -522,7 +538,7 @@
       top:clamp(verticalCenter()+turn[2],verticalFirst(),verticalFirst()+verticalPositions()-1),dx:turn[3]};
   }
   function steer(dx,dy) {
-    if (!canSteer()) return;
+    if (!steering || !canSteer()) return;
     stop();
     const from=sourceRhombs(false)[0] ?? {center:column,top:verticalCenter()};
     const x=from.center+dx, y=from.top+dy;
@@ -570,9 +586,28 @@
     save();
   }
   function mountSteering(anchor) {
-    const pad=document.createElement("div");
+    const toggle=steeringButton=document.createElement("button");
+    toggle.type="button";
+    toggle.id="romb-manual-toggle";
+    toggle.className="gz-hx";
+    toggle.title="Включить или выключить ручной ход Серпинского от текущего кадра. Стрелки сдвигают источник на одну клетку.";
+    toggle.setAttribute("aria-controls","romb-manual-pad");
+    toggle.setAttribute("aria-pressed","false");
+    toggle.setAttribute("aria-expanded","false");
+    const caption=document.createElement("span");
+    caption.className="gz-nm"; caption.textContent="Ручной ход";
+    toggle.append(caption);
+    toggle.onclick=()=>{
+      if (!steering && !canSteer()) return;
+      cancelStroke();
+      steering=!steering;
+      stop();
+      syncSteering();save();redraw();
+    };
+    const pad=steeringPad=document.createElement("div");
     pad.id="romb-manual-pad";
-    pad.style.cssText="display:grid;grid-template-columns:repeat(3,38px);gap:3px;width:120px";
+    pad.hidden=true;
+    pad.style.cssText="display:none;grid-template-columns:repeat(3,38px);gap:3px;width:120px";
     pad.setAttribute("role","group");pad.setAttribute("aria-label","Ручной ход маятника");
     const labels=["Вверх и влево","Вверх","Вверх и вправо","Влево","Удалить ручные ходы и пересчитать кадр","Вправо","Вниз и влево","Вниз","Вниз и вправо"];
     Array.from("↖↑↗←↶→↙↓↘").forEach((icon,i)=>{
@@ -589,7 +624,11 @@
       b.onclick=i===4?clearTurns:()=>steer(i%3-1,Math.floor(i/3)-1);
       pad.append(b);moveButtons.push(b);
     });
-    anchor.after(pad);
+    steeringPosition=document.createElement("output");
+    steeringPosition.style.cssText="grid-column:1 / -1;text-align:center;color:#a6e9e5;font:12px/16px monospace";
+    steeringPosition.title="Положение источника от центра поля. X растёт вправо, Y вниз.";
+    pad.append(steeringPosition);
+    anchor.after(toggle,pad);
   }
   const zeroButtons=new Map();
   if (draftTwo && mainTab && !scenePlayer) {
@@ -1230,6 +1269,7 @@
     options.fillBetweenVertical = saved.fillBetweenVertical !== false;
     options.fillBetweenHorizontal = saved.fillBetweenHorizontal !== false;
     options.zeroPairEmpty = draftTwo && saved.zeroPairEmpty === true;
+    steering=!!steeringButton && saved.steering===true;
     manualTurns=draftTwo && validTurns(saved.manualTurns) ? saved.manualTurns : [];
     options.zeroFrontOne = draftTwo && saved.zeroFrontOne === true;
     options.zeroNeedsOne = draftTwo && saved.zeroNeedsOne === true;
@@ -1393,6 +1433,7 @@
     const heightChoice = heightFactor?.value || width.value;
     return {
       ...(builder?.active ? {rhombBuilder:builder.capture()} : {}),
+      ...(steering ? {steering:true} : {}),
       ...(manualTurns.length ? {manualTurns} : {}),
       rows: Number(size.value), factor: ["unlimited", "fraction"].includes(width.value) ? width.value : Number(width.value),
       step: stepCount(), speed: Number(speed.value),
@@ -2746,7 +2787,7 @@
       }
     }
     syncGifCropLockButton(gifCropLockButton, view);
-    moveButtons.forEach((b,i)=>b.disabled=!canSteer() || (i===4 && !manualTurns.length));
+    syncSteering();
     for (const [key,b] of zeroButtons) b.setAttribute("aria-pressed",String(options[key]));
     for (const button of buildModeButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.rombBuildMode === options.buildMode));
@@ -16587,6 +16628,7 @@
   }
 
   function syncTransport() {
+    syncSteering();
     syncStepArrows();
     syncPhaseOrder();
     const wave = fieldWave?.values ? fieldWave : null;
@@ -16619,14 +16661,15 @@
     const firstStep = (seekTarget ?? frame) === 0 && !(cycling && (subframe > 0 || noMotion || cycle?.lap > 0));
     stepButton.disabled = wave ? wave.busy || (wave.target ?? wave.transportFrame) >= maxFrame : resizing || (noMotion && !cycling) || lastStep;
     backButton.disabled = wave ? wave.busy || (wave.target ?? wave.transportFrame) === 0 : resizing || firstStep;
+    const manualStep=steering && canSteer();
     if (playSteps) {
       const label = wave ? "Построчный шаг Аниматрицы" : "Шаг Маятника";
       if (playSteps.getAttribute("aria-label") !== label) playSteps.setAttribute("aria-label",label);
       for (const [direction, button, source] of playStepButtons) {
-        const title = (wave ? "Строка" : "Шаг") + (direction < 0 ? " назад" : " вперёд");
+        const title = manualStep ? (direction<0?"Сдвиг влево":"Сдвиг вправо") : (wave ? "Строка" : "Шаг") + (direction < 0 ? " назад" : " вперёд");
         if (button.getAttribute("aria-label") !== title) button.setAttribute("aria-label",title);
         button.disabled = wave ? !wave.canStepRow(direction) || Boolean(recording || liveRecorder?.active || fieldResize)
-          : source.disabled;
+          : !manualStep && source.disabled;
       }
     }
     const hubZen = document.documentElement.classList.contains("romb-hub-zen");
@@ -16637,7 +16680,10 @@
     play.disabled = wave ? wave.suspended || (!moving && wave.transportFrame >= maxFrame) : resizing || (noMotion && !cycling) || (!moving && (hubFour && playDirection < 0 ? firstStep : lastStep));
     for (const button of fieldActionButtons) {
       const source = fieldActionSources[button.dataset.rombFieldAction];
-      button.setAttribute("aria-disabled", String(source.disabled));
+      button.setAttribute("aria-disabled", String(source.disabled && (source===play || !manualStep)));
+      if (source!==play) button.setAttribute("aria-label",manualStep
+        ? (source===backButton?"Сдвиг влево":"Сдвиг вправо")
+        : (source===backButton?"Шаг назад":"Шаг вперёд"));
       if (source === play) {
         button.setAttribute("aria-pressed", String(moving));
         button.setAttribute("aria-label", moving ? "Пауза" : "Пуск");
@@ -18573,43 +18619,46 @@
     button.addEventListener("click", event => {
       if (event.detail && (button.hasAttribute("data-field-action-dragged") ||
           (press && Math.hypot(event.clientX - press[0], event.clientY - press[1]) > 6))) return;
-      if (source === play || !event.detail) {
+      if (source!==play && steering && canSteer()) {
+        clearTimeout(stepTimer);
+        steer(source===backButton?-1:1,0);
+      } else if (source === play || !event.detail) {
         if (event.detail < 2) source.click();
       } else if (event.detail === 1) {
-        stepTimer = setTimeout(() => source.click(), 320);
+        stepTimer = setTimeout(() => { if (!(steering && canSteer())) source.click(); }, 320);
       }
     });
     button.addEventListener("dblclick", event => {
       event.preventDefault();
       clearTimeout(stepTimer);
-      if (source !== play && !button.hasAttribute("data-field-action-dragged")) play.click();
+      if (source !== play && !(steering && canSteer()) && !button.hasAttribute("data-field-action-dragged")) play.click();
     });
   }
-  // Одиночные ← и → по-прежнему листают кадры. Пока первая стрелка
-  // зажата, вторая ось образует один диагональный ход.
-  const heldArrows=new Set();
-  let arrowHandled=false;
-  function arrowStroke(key,repeat) {
-    heldArrows.add(key);
+  // Даём второй оси короткое окно для одновременного хода.
+  // Быстрое нажатие завершается сразу, удержание работает без отпускания.
+  function cancelStroke() {
+    clearTimeout(chordTimer);
+    chordTimer=null;
+    heldArrows.clear();
+  }
+  function performStroke() {
+    clearTimeout(chordTimer);
+    chordTimer=null;
     const dx=Number(heldArrows.has("ArrowRight"))-Number(heldArrows.has("ArrowLeft"));
     const dy=Number(heldArrows.has("ArrowDown"))-Number(heldArrows.has("ArrowUp"));
-    if (dy && dx) {
-      if (!arrowHandled || repeat) steer(dx,dy);
-      arrowHandled=true;
-    } else if(repeat) {
-      if(dy) steer(0,dy);
-      else if(dx) (dx<0?backButton:stepButton).click();
-      arrowHandled=true;
-    }
+    if (dx || dy) steer(dx,dy);
   }
-  window.addEventListener("blur",()=>{heldArrows.clear();arrowHandled=false;});
+  function arrowStroke(key,repeat) {
+    if (repeat && !heldArrows.has(key)) return;
+    heldArrows.add(key);
+    if (repeat || heldArrows.size>1) performStroke();
+    else chordTimer=setTimeout(performStroke,55);
+  }
+  window.addEventListener("blur",cancelStroke);
   document.addEventListener("keyup",e=>{
-    if (!heldArrows.delete(e.key)) return;
-    if(!arrowHandled && !heldArrows.size) {
-      if(e.key==="ArrowLeft" || e.key==="ArrowRight") (e.key==="ArrowLeft"?backButton:stepButton).click();
-      else steer(0,e.key==="ArrowUp"?-1:1);
-    }
-    if(!heldArrows.size) arrowHandled=false;
+    if (!heldArrows.has(e.key)) return;
+    if (chordTimer!==null) performStroke();
+    heldArrows.delete(e.key);
   });
   backButton.addEventListener("click", () => stepBack());
   stepButton.addEventListener("click", () => stepForward());
@@ -18617,7 +18666,8 @@
     const target = event.target;
     if (assemblyFormat || variantDialog?.open || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
         event.shiftKey || target.isContentEditable ||
-        target.closest?.("input, select, textarea, .romb-route-picker[open]")) return;
+        (target.closest?.("input, select, textarea, .romb-route-picker[open]") &&
+         !(steering && canSteer() && target.id==="romb-frame-slider" && event.key.startsWith("Arrow")))) return;
     if (fieldWave?.values && event.key === "Escape") {
       event.preventDefault();
       fieldWave.close(true);
@@ -18629,7 +18679,7 @@
       return;
     }
 
-    if (canSteer() && !document.querySelector("dialog[open]") && /^Arrow(Left|Right|Up|Down)$/.test(event.key)) {
+    if (steering && canSteer() && !document.querySelector("dialog[open]") && /^Arrow(Left|Right|Up|Down)$/.test(event.key)) {
       event.preventDefault();
       arrowStroke(event.key,event.repeat);
     } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
@@ -20438,6 +20488,7 @@
       byId, draftTwo:modernTransport || draftTwo, modern:modernTransport, mountLibraryMarkerJump,
       stepRow(direction, source) {
         if (fieldWave?.values) fieldWave.stepRow(direction);
+        else if (steering && canSteer()) steer(direction,0);
         else source.click();
       },
       addPhase: mainTab ? playCell => {
