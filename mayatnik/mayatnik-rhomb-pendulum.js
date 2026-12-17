@@ -497,7 +497,7 @@
   const inkLab = draftTwo && mainTab && (!scenePlayer || stackPane) ? window.RhombInkLab?.create() : null;
   // Ручной ход заменяет один автоматический проход, обе координаты относятся
   // к одному кадру. Позиции сохраняются относительно середины поля.
-  let manualTurns=[],manualFilm;
+  let manualTurns=[],manualFilm,triangleGuides=true,guideButton;
   let wholeSource=false, wholeButton, stamping=false;
   const moveButtons=[];
   let steering=false, steeringButton, steeringPad, steeringPosition;
@@ -514,6 +514,7 @@
     if (!active) { cancelStroke(); manualFilm?.off(); return; }
     moveButtons[4].disabled=!manualTurns.length;
     wholeButton.setAttribute("aria-pressed",String(wholeSource));
+    guideButton.setAttribute("aria-pressed",String(triangleGuides));
     loopButton.setAttribute("aria-pressed",String(!!handLoop));
     loopButton.firstChild.textContent=handLoop ? "● "+(handLoop.last-handLoop.first)+" · ▶" : "Запись";
     const point=sourceRhombs(false)[0];
@@ -668,6 +669,51 @@
     const top=verticalCenter()+p.y-fieldRowOrigin();
     return projectBox(left,left+p.width,top+p.height,square,top);
   }
+  // Размечаем видимые участки, включая ещё пустые. В сетке ромба две
+  // половины с общей или двойной средней строкой, в режиме треугольника одна.
+  function drawTriangleGuides(ctx,x,y,scale,ratio,w,h) {
+    const p=filmPosition();
+    if (!p || p.height*scale<3) return;
+    const anchor=manualFilm?.anchor;
+    const top=verticalCenter()+(anchor?.y ?? 0)-fieldRowOrigin();
+    const cx=horizontalCenter()+(anchor?.x ?? p.x)+.5-fieldColumns().origin;
+    const project=(col,row)=>{
+      if (options.square) return [x+(col+row)*scale*Math.SQRT1_2,y+(row-col)*scale*Math.SQRT1_2];
+      return [x+col*scale,y+row*scale];
+    };
+    const firstY=options.square ? (-x-y)*Math.SQRT1_2 : -y;
+    const lastY=options.square ? (w+h-x-y)*Math.SQRT1_2 : h-y;
+    const first=Math.floor((firstY/scale-top)/p.height);
+    const last=Math.floor((lastY/scale-top)/p.height);
+    const current=verticalCenter()+p.y-fieldRowOrigin();
+    const radius=p.width/2;
+    ctx.save();
+    ctx.lineJoin="round";
+    for (let i=first;i<=last;i++) {
+      const at=top+i*p.height;
+      const middle=at+(upperTriangleOnly()?depth:p.height/2);
+      const active=at<=current && current<at+p.height;
+      ctx.beginPath();
+      ctx.moveTo(...project(cx,at));
+      ctx.lineTo(...project(cx+radius,middle));
+      ctx.lineTo(...project(cx-radius,middle));
+      ctx.closePath();
+      if (!upperTriangleOnly()) {
+        ctx.moveTo(...project(cx-radius,middle));
+        ctx.lineTo(...project(cx,at+p.height));
+        ctx.lineTo(...project(cx+radius,middle));
+      }
+      ctx.setLineDash([]);
+      ctx.lineWidth=3*ratio;
+      ctx.strokeStyle="rgba(1,12,17,.77)";
+      ctx.stroke();
+      if (at>current) ctx.setLineDash([6*ratio,3*ratio]);
+      ctx.lineWidth=1.4*ratio;
+      ctx.strokeStyle=active ? "#ffc269" : at>current ? "#77d5df" : "#7cf4e4";
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   function filmPhoto(p) {
     const {width,height}=p;
     const bounds=filmBox(p,false);
@@ -765,6 +811,15 @@
     loopButton.onclick=beginHandLoop;
     pad.append(steeringPosition,wholeButton,loopButton,hint);
     manualFilm=window.RhombManualFilm.mount({pad,hint,stop,redraw,position:filmPosition,photo:filmPhoto,download:downloadFrameFile});
+    guideButton=document.createElement("button");
+    guideButton.type="button";guideButton.id="romb-manual-guides";
+    guideButton.className="gz-hx";guideButton.style.gridColumn="1 / -1";
+    guideButton.title="Показать границы целых треугольников на всю высоту окна. На снимках линий нет.";
+    const guideName=document.createElement("span");
+    guideName.className="gz-nm";guideName.dataset.userLabel="";
+    guideName.textContent="△ Границы";guideButton.append(guideName);
+    guideButton.onclick=()=>{triangleGuides=!triangleGuides;syncSteering();redraw();};
+    pad.insertBefore(guideButton,hint);
     anchor.after(toggle,pad);
     window.RhombFieldStack.draggable(toggle,pad);
   }
@@ -2255,6 +2310,7 @@
       const {turns,whole,loop}=shared.manual;
       manualTurns=turns.slice();
       wholeSource=whole;
+      triangleGuides=shared.manual.guides!==false;
       steering=!scenePlayer && mainTab;
       if (loop) handLoop={first:loop.first,last:loop.last};
     }
@@ -11075,19 +11131,10 @@
         const fh=Math.round((windowBox.bottom-windowBox.top)*scale);
         const fx=Math.round((w-fw)/2),fy=Math.round((h-fh)/2+centerOffset*ratio);
         context.strokeRect(fx-1.5,fy-1.5,fw+3,fh+3);
-        if (!options.square && fw>32) {
-          context.globalAlpha=.75;
-          context.setLineDash([4*ratio,4*ratio]);
-          context.beginPath();
-          context.moveTo(fx+fw/2,fy);
-          context.lineTo(fx+fw,fy+(upperTriangleOnly()?fh:fh/2));
-          if (!upperTriangleOnly()) context.lineTo(fx+fw/2,fy+fh);
-          context.lineTo(fx,fy+(upperTriangleOnly()?fh:fh/2));
-          context.closePath();
-          context.stroke();
-        }
         context.restore();
       }
+      if (steering && triangleGuides && !paintScene.packed && !compare && !wholeStudy && !cycling)
+        drawTriangleGuides(context,x,y,scale,ratio,w,h);
       updateLabels(scale, compare ? selectedScale : null, fillOnly);
       if (builder?.active && !raster.unfold && !wholeStudy && !rhombLayout && !view.gifCrop.enabled) {
         builder.paint(context,frame,{x:raster.x,y:raster.y,scale,ratio,square:options.square,originX:fieldColumns().origin,playing});
@@ -15494,7 +15541,7 @@
   function capturePathScene() {
     const scene=captureShareScene();
     if (manualField() && (manualTurns.length || handLoop) && !scene.animatrix) {
-      scene.manual={turns:manualTurns,whole:wholeSource};
+      scene.manual={turns:manualTurns,whole:wholeSource,guides:triangleGuides};
       if (handLoop) {
         const {first,last}=handLoop;
         scene.manual.loop={first,last};

@@ -150,7 +150,7 @@ window.RhombManualFilm=(()=>{
       sync(p);
     }
     controls();
-    return {get active(){return !!start;},step,off};
+    return {get active(){return !!start;},get anchor(){return start;},step,off};
   }
   return {mount};
 })();
