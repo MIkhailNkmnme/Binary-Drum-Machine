@@ -2650,8 +2650,22 @@ function mountBottomTransport(template){
     loop.setAttribute("aria-label",loop.title);
     strobe.sync();
   }
-  host.hidden=false;
-  sync();
+  const toggle=$("playerRhombToggle"),key="xor.phone.bottomTransport.hidden";
+  function show(visible){
+    host.hidden=!visible;
+    toggle.setAttribute("aria-expanded",String(visible));
+    toggle.title=visible?"Скрыть нижний пульт":"Показать нижний пульт";
+    toggle.setAttribute("aria-label",toggle.title);
+    if(visible){setRate();sync()}
+  }
+  let visible=true;
+  try{visible=localStorage.getItem(key)!=="1"}catch{}
+  show(visible);
+  toggle.hidden=false;
+  toggle.onclick=()=>{
+    show(host.hidden);
+    try{localStorage.setItem(key,host.hidden?"1":"0")}catch{}
+  };
   return {sync,usePreset,delay:()=>customDelay??1000/fps.value,screenRate:()=>speed.valueAsNumber===116};
 }
 
@@ -4077,7 +4091,7 @@ function bind(){
   document.addEventListener("keydown",e=>{
     if(busy||e.defaultPrevented||e.isComposing||document.querySelector("dialog[open]"))return;
     if(e.target.closest("#playerRhomb input"))return;
-    if(e.key===" "&&e.target.closest("#playerRhomb button,#layoutToggle"))return;
+    if(e.key===" "&&e.target.closest("#playerRhomb button,#playerRhombToggle,#layoutToggle"))return;
     if(watermark.isCodeShortcut(e)){
       e.preventDefault();openWatermarkDialog();return;
     }
