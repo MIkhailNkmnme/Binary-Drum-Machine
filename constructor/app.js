@@ -8,14 +8,14 @@ const palettes = [
   ['#000000','#000000','#ffffff','#ffffff']
 ];
 const source = () => ({
-  seed:'1', rule:90, mode:'xor', growth:0, path:'pend', hold:1, shift:0, flip:false, blend:'xor'
+  phase:null, visible:true, colors:null, x:0, y:0, turn:0, mirror:false, extra:0, seed:'1', rule:90, mode:'xor', growth:0, path:'pend', hold:1, shift:0, flip:false, blend:'xor'
 });
 const initial = () => ({
-  version:1, n:64, layers:[source()], active:0, colors:[...palettes[0]], gradient:true,
+  version:2, digits:false, time:Phases.temporal(), view:Phases.view(), paint:-1, n:64, layers:[source()], active:0, colors:[...palettes[0]], gradient:true,
   t:1, finals:false, fps:6, cycles:16, loop:true, reverse:false, tab:'build'
 });
 const options = {
-  n:[8,16,32,64,128], rule:[90,30,60,110,126,150], mode:['xor','or','and','xnor'],
+  n:[8,16,32,64,128,256], rule:[90,30,60,110,126,150], mode:['xor','or','and','xnor'],
   growth:[0,1,2,4,8,16], hold:[1,2,4,8], path:['pend','pendR','right','left','still'],
   flip:[false,true], blend:['xor','over','or','and','xnor'], cycles:[1,2,4,8,16,32,64], fps:[1,2,4,6,8,12,16,24]
 };
@@ -26,22 +26,46 @@ const names = {
 };
 const width = (p = project) => 2*p.n - 1;
 const maxFrame = p => width(p)*p.cycles;
-const stride = () => project.finals ? width() : 1;
+const line = () => Phases.timeline(project);
 const layer = () => project.layers[project.active];
 const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
 function readProject(text) {
   const p = JSON.parse(text);
   const check = ok => { if (!ok) throw new Error('Не удалось прочитать проект'); };
-  check(p.version === 1 && Array.isArray(p.layers) && p.layers.length >= 1 && p.layers.length <= 4);
-  check(Number.isInteger(p.active) && p.layers[p.active] && ['build','paint','play'].includes(p.tab));
+  const int = (x,min,max) => Number.isInteger(x) && x>=min && x<=max;
+  const path = a => Array.isArray(a) && a.length<=10 && a.every(x=>int(x,0,3));
+  const colors = a => Array.isArray(a) && a.length===4 && a.every(c=>typeof c==='string' && /^#[a-f0-9]{6}$/i.test(c));
+  check([1,2].includes(p.version) && Array.isArray(p.layers) && int(p.layers.length,1,Phases.limit));
+  if (p.version===1) {
+    p.layers = p.layers.map(l=>({...source(),...l,phase:null}));
+    Object.assign(p,{version:2,time:Phases.temporal(),view:Phases.view(),paint:-1,digits:false});
+  }
+  check(typeof p.digits==="boolean");
+  check(int(p.active,0,p.layers.length-1) && ['build','paint','play','phase'].includes(p.tab));
   for (const k of ['n','cycles','fps']) check(options[k].includes(p[k]));
   for (const k of ['gradient','finals','loop','reverse']) check(typeof p[k] === 'boolean');
-  check(Number.isInteger(p.t) && p.t >= 1 && p.t <= maxFrame(p) && (!p.finals || !(p.t % width(p))));
-  check(Array.isArray(p.colors) && p.colors.length === 4 && p.colors.every(c => /^#[a-f0-9]{6}$/i.test(c)));
-  for (const l of p.layers) {
+  check([1,2,4,8,16,32,64].includes(p.time.period) && int(p.time.offset,1,p.time.period));
+  check(Number.isInteger(p.t) && Phases.timeline(p).snap(p.t)===p.t);
+  const v = p.view;
+  check(int(p.paint,-1,p.layers.length-1) && int(v.source,-1,p.layers.length-1) && path(v.path));
+  check(int(v.depth,1,3) && int(v.a,0,4**v.depth-1) && int(v.b,0,4**v.depth-1));
+  check(['field','single','grid','overlay','xor'].includes(v.mode));
+  check(colors(p.colors) && p.layers.filter(l=>!l.phase).length<=4);
+  for (const [i,l] of p.layers.entries()) {
     for (const k of ['path','rule','mode','growth','hold','flip','blend']) check(options[k].includes(l[k]));
-    check(typeof l.seed === 'string' && /^[01.]+$/.test(l.seed) && l.seed.length <= width(p));
-    check(Number.isInteger(l.shift) && Math.abs(l.shift) < p.n);
+    check(typeof l.seed==='string' && /^[01.]+$/.test(l.seed) && l.seed.length<=width(p));
+    check(int(l.shift,1-p.n,p.n-1) && int(l.turn,0,3) && int(l.x,-1024,1024) && int(l.y,-1024,1024));
+    check(int(l.extra,0,p.n) && typeof l.visible==='boolean' && typeof l.mirror==='boolean');
+    check(l.colors===null || colors(l.colors));
+    if (!l.phase) continue;
+    const s = l.phase;
+    check(path(s.path) && s.path.length && int(s.t,1,32704));
+    if (s.snap) {
+      const {w,h,data} = s.snap;
+      check(int(w,1,1024) && int(h,1,1024) && typeof data==='string' && data.length===w*h && /^[01.]+$/.test(data));
+    } else if (s.ids) {
+      check(Array.isArray(s.ids) && int(s.ids.length,1,i) && s.ids.every(k=>int(k,0,i-1)));
+    } else check(int(s.source,0,i-1));
   }
   return p;
 }
@@ -98,57 +122,178 @@ for (const opt of $('preset').options) {
   opt.title = opt.text;
   opt.text = HubButtonText.shortCaption(opt.text);
 }
+let signature = '';
 function configure() {
+  // Индексы деталей не влияют на историю исходных генераторов.
+  const settings = {n:project.n,layers:project.layers.filter(l=>!l.phase).map(
+    ({seed,rule,mode,growth,path,hold,shift})=>({seed,rule,mode,growth,path,hold,shift}))};
+  const next = JSON.stringify(settings);
+  invalidate();
+  if (signature===next && worker) return;
+  signature = next;
   worker?.terminate();
   cache.clear();
   requested.clear();
-  worker = new Worker('engine.js?v=1');
-  worker.onerror = () => { stop(); message('Ошибка расчёта поля',false); };
-  worker.onmessage = ({data:{t,bits}}) => {
+  worker = new Worker('engine.js?v=2');
+  worker.onerror = () => { signature = ''; stop(); message('Ошибка расчёта поля',false); };
+  worker.onmessage = ({data:{t,frames}}) => {
     requested.delete(t);
-    cache.set(t,bits);
-    if (cache.size > 64) {
-      const old = [...cache.keys()].find(x => !slots.some(slot => slot.t === x) && x !== project.t);
-      cache.delete(old);
+    cache.set(t,{frames});
+    if (cache.size > (project.n>=128 ? 20 : 64)) {
+      const old = [...cache.keys()].find(x=>!slots.some(slot=>slot.t===x) && x!==project.t);
+      if (old!==undefined) cache.delete(old);
     }
-    if (t === project.t) show(bits);
-    for (const slot of slots) if (slot.t === t) { draw(slot.canvas,bits); slot.rendered = bits; }
+    if (t===project.t) show(scene());
+    for (const slot of slots) if (slot.t===t) drawSlot(slot);
   };
-  worker.postMessage({project,times:[]});
+  worker.postMessage({project:settings,times:[]});
 }
-
-function draw(canvas,bits) {
-  const ctx = canvas.getContext('2d'), w = width(), h = project.n;
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  const img = ctx.createImageData(w,h);
-  const colors = project.colors.map(hex => hex.slice(1).match(/../g).map(s => parseInt(s,16)));
-  let ones = 0, zeros = 0;
-  for (let y = 0; y < h; y++) {
-    const f = project.gradient ? y/(h-1) : 0;
-    const ink = colors[2].map((c,i) => Math.round(c*(1-f) + colors[3][i]*f));
-    for (let x = 0; x < w; x++) {
-      const i = y*w + x, v = bits[i], rgb = v === 1 ? ink : colors[1+v];
-      if (v === 1) ones++;
-      if (v === 0) zeros++;
-      img.data[i*4] = rgb[0]; img.data[i*4+1] = rgb[1]; img.data[i*4+2] = rgb[2]; img.data[i*4+3] = 255;
+function rgb(hex) {
+  return hex.slice(1).match(/../g).map(s => parseInt(s,16));
+}
+function image(src) {
+  const {w,h,bits,ink} = src;
+  const out = new ImageData(Math.max(1,w),Math.max(1,h));
+  const base = project.colors.map(rgb);
+  const table = project.layers.map(l=>l.colors ? l.colors.map(rgb) : base);
+  for (let y=0,i=0;y<h;y++) {
+    const f = project.gradient && h>1 ? y/(h-1) : 0;
+    for (let x=0;x<w;x++,i++) {
+      const v = bits[i], c = table[ink[i]];
+      for (let k=0;k<3;k++) out.data[i*4+k] = v<0 ? base[0][k] : v===0 ? c[1][k] : c[2][k]*(1-f)+c[3][k]*f;
+      out.data[i*4+3] = 255;
     }
   }
-  ctx.putImageData(img,0,0);
-  if (canvas === $('field')) $('numbers').textContent = '1 × ' + ones + '   ·   0 × ' + zeros;
+  return out;
 }
-function show(bits) {
-  draw($('field'),bits);
+function put(canvas,img) {
+  if (canvas.width!==img.width || canvas.height!==img.height) {
+    canvas.width = img.width;
+    canvas.height = img.height;
+  }
+  canvas.getContext('2d').putImageData(img,0,0);
+}
+function scene(t = project.t) {
+  const item = cache.get(t);
+  if (!item) return null;
+  if (!item.scene) {
+    let j = 0;
+    const frames = project.layers.map(l=>l.phase ? null : item.frames[j++]);
+    item.scene = Phases.assemble(project,frames,t);
+  }
+  return item.scene;
+}
+function drawSlot(slot) {
+  const data = scene(slot.t);
+  if (data && slot.rendered!==data) {
+    put(slot.canvas,image(data.main));
+    slot.rendered = data;
+  }
+}
+function invalidate() {
+  for (const item of cache.values()) item.scene = null;
+}
+function samplePath(k) {
+  const v = project.view;
+  return v.path.concat(Phases.pathFor(k,v.depth));
+}
+function inspection(data) {
+  const v = project.view, src = v.source<0 ? data.main : data.pieces[v.source];
+  const parent = Phases.sample(src,v.path);
+  const a = Phases.sample(src,samplePath(v.a)), b = Phases.sample(src,samplePath(v.b));
+  return {src,parent,a,b};
+}
+function overlay(a,b) {
+  const out = image(Phases.compare(a,b,'over'));
+  const u = image(a), v = image(b);
+  for (let y=0;y<Math.min(a.h,b.h);y++) for (let x=0;x<Math.min(a.w,b.w);x++) {
+    const p = a.w*y+x, q = b.w*y+x;
+    if (a.bits[p]<0 || b.bits[q]<0) continue;
+    for (let k=0;k<3;k++) out.data[(out.width*y+x)*4+k] = (u.data[p*4+k]+v.data[q*4+k])/2;
+  }
+  return out;
+}
+function gallery(src) {
+  const v = project.view, side = 2**v.depth, box = $('gallery');
+  box.style.setProperty('--side',side);
+  if (box.childElementCount!==side*side) {
+    box.replaceChildren(...Array.from({length:side*side},(_,i)=>{
+      const tile = button('', 'Открыть фазу '+(i+1),()=>changeView({a:i,mode:'single'}));
+      tile.append(document.createElement('canvas'),document.createElement('span'));
+      return tile;
+    }));
+  }
+  for (let i=0;i<side*side;i++) {
+    const tile = box.children[i], path = samplePath(i), pic = Phases.sample(src,path);
+    const label = (i===v.a?'А ':i===v.b?'Б ':'')+(i+1);
+    tile.lastChild.textContent = label;
+    tile.title = 'Фаза '+Phases.name(path)+' · '+pic.w+' × '+pic.h;
+    tile.setAttribute('aria-label',tile.title);
+    tile.disabled = !pic.w || !pic.h;
+    tile.className = i===v.a ? 'a' : i===v.b ? 'b' : '';
+    put(tile.firstChild,image(pic));
+  }
+}
+function render(data) {
+  const v = project.view, main = v.mode==='field' && v.source<0 && !v.path.length;
+  const {src,parent,a,b} = inspection(data);
+  const multi = v.mode==='grid';
+  const pic = v.mode==='field' || multi ? parent : v.mode==='single' ? a :
+    Phases.compare(a,b,v.mode==='xor'?'xor':'over');
+  const valid = Boolean(pic.w && pic.h);
+  if (v.mode==='overlay') pic.pair = [a,b];
+  $('viewport').hidden = multi;
+  $('gallery').hidden = !multi;
+  $('returnField').hidden = main;
   $('field').hidden = false;
-  $('png').disabled = false;
+  $('png').disabled = !valid;
+  if (multi) gallery(src);
+  else {
+    $('board').style.setProperty('--ratio',valid ? pic.w/pic.h : 1);
+    put($('field'),v.mode==='overlay' ? overlay(a,b) : image(pic));
+  }
+  const changed = !display || display.w!==pic.w || display.h!==pic.h;
+  display = multi ? null : pic;
+  layoutBoard();
+  if (changed && !multi && valid) fitDigits();
+  const title = main ? '2N − 1' : v.mode==='grid' ? (4**v.depth)+' фаз' :
+    v.mode==='single' ? Phases.name(samplePath(v.a)) : v.mode==='overlay' ? 'А + Б' :
+    v.mode==='xor' ? 'А XOR Б' : (v.source<0 ? 'Поле' : 'Слой '+(1+v.source));
+  $('size').textContent = title+' · '+pic.w+' × '+pic.h;
+  $('phasePath').textContent = 'А · '+Phases.name(samplePath(v.a))+' · '+a.w+' × '+a.h+
+    '   /   Б · '+Phases.name(samplePath(v.b))+' · '+b.w+' × '+b.h;
+  $('deeper').disabled = Math.min(a.w,a.h)<2;
+  $('pair').firstChild.textContent = v.mode==='xor' ? '+ А XOR Б' : '+ А | Б';
+  $('pair').title = v.mode==='xor' ? 'Собрать два живых слоя А и Б с XOR, скрыть источники' : 'Поставить живые слои А и Б рядом, скрыть источники';
+  $('link').disabled = $('freeze').disabled = !a.w || !a.h || project.layers.length>=Phases.limit ||
+    (v.source<0 && !project.layers.some(l=>l.visible));
+  $('pair').disabled = $('link').disabled || !b.w || !b.h || project.layers.length+2>Phases.limit;
+  for (const btn of document.querySelectorAll('[data-depth]')) {
+    btn.disabled = 2**Number(btn.dataset.depth)>Math.min(parent.w,parent.h);
+  }
+  let ones = 0, zeros = 0;
+  for (const bit of pic.bits) { if (bit===1) ones++; if (bit===0) zeros++; }
+  $('numbers').textContent = !valid ? 'Нет клеток' : v.mode==='overlay' ? 'Наложение 50 / 50' : '1 × '+ones+'   ·   0 × '+zeros;
+  const part = data.pieces[project.active], handle = $('handle');
+  handle.hidden = !main || !layer().phase || !layer().visible || project.tab!=='build' || !part.w || !part.h;
+  if (!handle.hidden) Object.assign(handle.style,{
+    left:100*part.x/data.main.w+'%',top:100*part.y/data.main.h+'%',
+    width:100*part.w/data.main.w+'%',height:100*part.h/data.main.h+'%'
+  });
+  if (layer().phase) $('detail').textContent = 'Слой '+(project.active+1)+' · '+part.w+' × '+part.h+' · '+layer().turn*90+'°';
+}
+function show(data) {
+  render(data);
   if (playing) {
     clearTimeout(timer);
     timer = setTimeout(() => move(project.reverse ? -1 : 1,true),1000/project.fps);
   }
 }
 function refresh() {
-  const {t,n} = project, w = width(), step = stride(), end = maxFrame(project);
-  const pos = t/step, total = end/step;
-  $('board').style.setProperty('--ratio',w/n);
+  const {t,n} = project, w = width(), end = maxFrame(project);
+  const {step,first,last,count:total} = line();
+  const pos = (t-first)/step+1;
+
   $('size').textContent = w + ' × ' + n + '   ·   2N − 1';
   $('now').textContent = 'Кадр ' + t + ' / ' + end;
   $('progress').textContent = 'Проход ' + Math.ceil(t/w) + '   ·   ' + ((t-1)%w+1) + ' / ' + w;
@@ -157,15 +302,15 @@ function refresh() {
     ' строк   ·   ' + (l.path === 'still' ? 'стоит' : 'позиция ' + (1+Math.floor((t-1)/l.hold)%w));
   $('seek').max = total;
   $('seek').value = pos;
-  Object.assign($('frame'),{min:step,max:end,step,value:t});
+  Object.assign($('frame'),{min:first,max:last,step,value:t});
   selected($('each'),!project.finals);
   selected($('finals'),project.finals);
   $('ends').textContent = Array.from({length:Math.min(project.cycles,5)},(_,i) => (i+1)*w).join(' → ') + (project.cycles > 5 ? ' → …' : '');
   const count = Math.min(total,Math.max(3,Math.min(15,Math.floor($('strip').clientWidth/94) | 1)));
   const start = clamp(pos-Math.floor(count/2),1,total-count+1);
-  if (slots.length !== count || slots[0].t !== start*step || slots[0].step !== step) {
+  if (slots.length !== count || slots[0].t !== first+(start-1)*step || slots[0].step !== step) {
     slots = Array.from({length:count},(_,i) => {
-      const time = (start+i)*step, canvas = document.createElement('canvas');
+      const time = first+(start+i-1)*step, canvas = document.createElement('canvas');
       const b = button(String(time),'Кадр ' + time,() => jump(time));
       b.prepend(canvas);
       return {t:time,step,canvas,b};
@@ -173,12 +318,12 @@ function refresh() {
     $('strip').replaceChildren(...slots.map(s => s.b));
   }
   const missing = new Set([t]);
-  if (cache.has(t)) show(cache.get(t));
-  else { $('png').disabled = true; $('field').hidden = true; $('numbers').textContent = 'Расчёт…'; }
+  if (cache.has(t)) show(scene());
+  else { display = null; $('gallery').hidden = $('digits').hidden = $('handle').hidden = true; $('link').disabled = $('freeze').disabled = $('png').disabled = true; $('field').hidden = true; $('numbers').textContent = 'Расчёт…'; }
   for (const slot of slots) {
     slot.b.setAttribute('aria-current',String(slot.t === t));
     const bits = cache.get(slot.t);
-    if (bits && slot.rendered !== bits) { draw(slot.canvas,bits); slot.rendered = bits; }
+    if (bits) drawSlot(slot);
     if (!bits) { slot.canvas.width = w; slot.canvas.height = n; missing.add(slot.t); }
   }
   const times = [...missing].filter(x => !requested.has(x) && !cache.has(x));
@@ -198,20 +343,55 @@ function stop() {
   selected($('toggle'),false);
   save();
 }
+function normalizeTime(t=project.t) {
+  const line = Phases.timeline(project);
+  project.time = {period:line.period,offset:line.offset};
+  project.t = line.snap(t);
+}
 function jump(t,auto = false) {
   if (!auto) stop();
-  const step = stride();
-  project.t = clamp(Math.ceil(t/step)*step,step,maxFrame(project));
+  normalizeTime(t);
   refresh();
 }
 function move(direction,auto = false) {
-  let t = project.t + direction*stride();
-  if (auto && (t < 1 || t > maxFrame(project))) {
+  const {step,first,last} = Phases.timeline(project);
+  let t = project.t + direction*step;
+  if (auto && (t<first || t>last)) {
     if (!project.loop) return stop();
-    t = direction > 0 ? stride() : maxFrame(project);
+    t = direction>0 ? first : last;
   }
   jump(t,auto);
 }
+function setTime(period,offset,finals=project.finals) {
+  stop();
+  project.time = {period,offset};
+  project.finals = finals;
+  normalizeTime();
+  sync();
+}
+function syncTime() {
+  const {period,offset,first,count,step} = Phases.timeline(project);
+  const total = (project.finals ? 1 : width()) * project.cycles;
+  $('period').replaceChildren(...[1,2,4,8,16,32,64].filter(n=>n<=total).map(n=>new Option('× '+n,n)));
+  $('period').value = period;
+  $('offset').replaceChildren(...Array.from({length:period},(_,i)=>new Option(i+1,i+1)));
+  $('offset').value = offset;
+  $('offset').disabled = period===1;
+  $('clock').firstChild.textContent = 'T '+offset+'/'+period;
+  selected($('clock'),period>1);
+  selected($('odd'),period===2 && offset===1);
+  selected($('even'),period===2 && offset===2);
+  selected($('allTimes'),period===1);
+  $('odd').disabled = $('even').disabled = total<2;
+  $('sequence').textContent = Array.from({length:Math.min(5,count)},(_,i)=>first+step*i).join(' → ')+(count>5?' …':'');
+}
+$('period').onchange = () => setTime(+$('period').value,1);
+$('offset').onchange = () => setTime(project.time.period,+$('offset').value);
+$('odd').onclick = () => setTime(2,1);
+$('even').onclick = () => setTime(2,2);
+$('allTimes').onclick = () => setTime(1,1);
+$('each').onclick = () => setTime(project.time.period,project.time.offset,false);
+$('finals').onclick = () => setTime(project.time.period,project.time.offset,true);
 function toggle() {
   if (playing) return stop();
   playing = true;
@@ -219,8 +399,8 @@ function toggle() {
   $('toggle').title = 'Пауза';
   $('toggle').setAttribute('aria-label','Пауза');
   selected($('toggle'),true);
-  if (!project.loop && project.t === (project.reverse ? stride() : maxFrame(project))) {
-    project.t = project.reverse ? maxFrame(project) : stride();
+  if (!project.loop && project.t === (project.reverse ? line().first : line().last)) {
+    project.t = project.reverse ? line().last : line().first;
   }
   refresh();
 }
@@ -229,21 +409,27 @@ function edit(fn,rebuild = true) {
   historyStack.push(JSON.stringify(project));
   if (historyStack.length > 40) historyStack.shift();
   fn();
+  normalizeTime();
   if (rebuild) configure();
+  else invalidate();
   sync();
 }
 function sync() {
   const l = layer();
   $('undo').disabled = !historyStack.length;
-  $('count').textContent = project.layers.length + ' / 4';
-  $('add').disabled = project.layers.length === 4;
+  $('count').textContent = project.layers.length + ' / ' + Phases.limit;
+  $('add').disabled = project.layers.length >= Phases.limit || (!l.phase && project.layers.filter(o=>!o.phase).length>=4);
   $('remove').disabled = project.layers.length === 1;
+  $('add').title = $('add').disabled ? 'До четырёх исходных слоёв и двенадцати слоёв всего' : 'Добавить копию слоя';
   $('mix').hidden = project.active === 0;
   $('layers').replaceChildren(...project.layers.map((item,i) => {
-    const b = hex(button(String(i+1),'Слой ' + (i+1) + ' · ' + item.seed,() => {
+    const b = hex(button(String(i+1),'Слой ' + (i+1) + ' · ' + (item.phase ? Phases.name(item.phase.path) : item.seed),() => {
       project.active = i;
+      project.paint = layer().phase || layer().colors ? i : -1;
       sync();
     }));
+    b.classList.toggle('muted',!item.visible);
+    b.classList.toggle('derived',!!item.phase);
     selected(b,i === project.active);
     return b;
   }));
@@ -275,21 +461,20 @@ function sync() {
   Object.assign($('shift'),{min:1-project.n,max:project.n-1,value:l.shift});
   project.colors.forEach((c,i) => $('color'+i).value = c);
   $('color3').disabled = !project.gradient;
+  syncPhase();
+  syncTime();
   slots = [];
   refresh();
 }
 for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => {
-  project.tab = b.dataset.tab;
-  sync();
+  chooseTab(b.dataset.tab);
 };
 $('add').onclick = () => edit(() => {
-  project.layers.push({...layer(),flip:!layer().flip});
+  project.layers.push({...structuredClone(layer()),visible:true,flip:!layer().flip});
   project.active = project.layers.length-1;
+  project.paint = layer().phase ? project.active : -1;
 });
-$('remove').onclick = () => edit(() => {
-  project.layers.splice(project.active,1);
-  project.active = Math.max(0,project.active-1);
-});
+$('remove').onclick = removeLayer;
 $('seed').onchange = e => {
   const value = e.target.value.trim();
   if (!/^[01.]+$/.test(value) || value.length > width()) {
@@ -313,7 +498,7 @@ for (const [id,values] of Object.entries(options)) $(id).onchange = e => {
     else layer()[id] = value;
     if (id === 'n') {
       if (project.finals) project.t = (project.t/oldW)*width();
-      for (const l of project.layers) l.shift = clamp(l.shift,1-value,value-1);
+      for (const l of project.layers) { l.shift = clamp(l.shift,1-value,value-1); l.extra = Math.min(value,l.extra); }
     }
     project.t = Math.min(project.t,maxFrame(project));
   },id !== 'cycles' && id !== 'fps');
@@ -328,7 +513,8 @@ $('preset').onchange = e => {
     project.layers = [base];
     if (preset === 'mirror') project.layers.push({...source(),flip:true,path:'pendR'});
     project.active = 0;
-    project.t = stride();
+    project.t = line().first;
+    project.view = Phases.view(); project.paint = -1; resetCamera();
   });
 };
 for (const id of ['gradient','reverse','loop']) $(id).onchange = e => edit(() => project[id] = e.target.checked,false);
@@ -338,12 +524,12 @@ for (const id of ['gradient','reverse','loop']) $(id).onchange = e => edit(() =>
   input.type = 'color';
   input.id = label.htmlFor = 'color' + i;
   label.textContent = name;
-  input.onchange = () => edit(() => project.colors[i] = input.value,false);
+  input.onchange = () => edit(() => paintColors()[i] = input.value,false);
   row.append(label,input);
   $('colors').append(row);
 });
 palettes.forEach((colors,i) => {
-  const b = button('','Палитра ' + (i+1),() => edit(() => project.colors = [...colors],false));
+  const b = button('','Палитра ' + (i+1),() => edit(() => paintColors().splice(0,4,...colors),false));
   for (const c of colors) {
     const sample = document.createElement('i');
     sample.style.background = c;
@@ -359,14 +545,12 @@ $('undo').onclick = () => {
   sync();
 };
 $('reset').onclick = () => edit(() => project = initial());
-$('each').onclick = () => { stop(); project.finals = false; jump(project.t,true); };
-$('finals').onclick = () => { stop(); project.finals = true; jump(project.t,true); };
-$('first').onclick = () => jump(stride());
-$('last').onclick = () => jump(maxFrame(project));
+$('first').onclick = () => jump(line().first);
+$('last').onclick = () => jump(line().last);
 $('back').onclick = () => move(-1);
 $('next').onclick = () => move(1);
 $('toggle').onclick = toggle;
-$('seek').oninput = e => jump(Number(e.target.value)*stride());
+$('seek').oninput = e => jump(line().first+(Number(e.target.value)-1)*line().step);
 $('frame').onchange = e => jump(Number(e.target.value));
 document.addEventListener('keydown',e => {
   if (e.target.matches('input,select,textarea') || e.altKey || e.metaKey || e.ctrlKey) return;
@@ -386,13 +570,20 @@ function download(blob,ext,t) {
 }
 $('save').onclick = () => download(new Blob([JSON.stringify(project,null,2)],{type:'application/json'}),'json',project.t);
 $('png').onclick = () => {
-  const t = project.t, out = document.createElement('canvas'), scale = Math.ceil(1600/width());
-  out.width = width()*scale;
-  out.height = project.n*scale;
+  const t = project.t, out = document.createElement('canvas');
+  const grid = project.view.mode==='grid';
+  const side = 2**project.view.depth;
+  const cells = grid ? Array.from($('gallery').querySelectorAll('canvas')) : [$('field')];
+  const w = Math.max(...cells.map(c=>c.width)), h = Math.max(...cells.map(c=>c.height));
+  const size = grid ? side : 1, gap = grid ? 1 : 0;
+  const scale = Math.max(1, Math.ceil(1600/(Math.max(w,h)*size)));
+  out.width = ((w+gap)*size-gap)*scale;
+  out.height = ((h+gap)*size-gap)*scale;
   const ctx = out.getContext('2d');
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage($('field'),0,0,out.width,out.height);
-  out.toBlob(blob => download(blob,'png',t));
+  ctx.fillStyle = project.colors[0]; ctx.fillRect(0,0,out.width,out.height);
+  cells.forEach((c,i)=>ctx.drawImage(c,(i%size)*(w+gap)*scale,Math.floor(i/size)*(h+gap)*scale,c.width*scale,c.height*scale));
+  out.toBlob(blob=>download(blob,'png',t));
 };
 $('open').onclick = () => $('file').click();
 $('file').onchange = async e => {
@@ -400,11 +591,276 @@ $('file').onchange = async e => {
   e.target.value = '';
   if (!file) return;
   try {
-    if (file.size > 1000000) throw new Error();
+    if (file.size > 5000000) throw new Error();
     const data = readProject(await file.text());
     edit(() => project = data);
-  } catch { message('Нужен JSON Битполевого конструктора версии 1'); }
+  } catch { message('Нужен JSON Битполевого конструктора версии 1 или 2'); }
 };
+function changeView(changes,tab) {
+  Object.assign(project.view,changes);
+  if (tab) project.tab = tab;
+  resetCamera();
+  display = null;
+  sync();
+}
+function chooseTab(tab) {
+  if (tab==='phase' && project.view.mode==='field') {
+    const data = scene();
+    const picks = data ? occupiedChoices(inspection(data).src,project.view.path,project.view.depth) : {};
+    changeView({...picks,mode:'grid'},tab);
+  }
+  else if (tab==='build') changeView(Phases.view(),tab);
+  else { project.tab = tab; sync(); }
+}
+function occupiedChoices(src,parent,depth) {
+  const found = [];
+  for (let k=0;k<4**depth && found.length<2;k++) {
+    const path = parent.concat(Phases.pathFor(k,depth));
+    if (Phases.sample(src,path).bits.includes(1)) found.push(k);
+  }
+  const a = found[0] ?? 0;
+  return {a,b:found[1] ?? (a===0?1:0)};
+}
+function layerOptions() {
+  return [new Option('Поле',-1),...project.layers.map((l,i)=>new Option((i+1)+' · '+(l.phase ? Phases.name(l.phase.path) : 'R'+l.rule),i))];
+}
+function syncPhase() {
+  const v = project.view, l = layer(), s = l.phase;
+  $('pickSource').replaceChildren(...layerOptions());
+  $('pickSource').value = v.source;
+  for (const [id,key] of [['pickA','a'],['pickB','b']]) {
+    $(id).replaceChildren(...Array.from({length:4**v.depth},(_,i)=>new Option((i+1)+' · '+Phases.name(Phases.pathFor(i,v.depth)),i)));
+    $(id).value = v[key];
+  }
+  document.querySelectorAll('[data-depth]').forEach(b=>selected(b,+b.dataset.depth===v.depth));
+  document.querySelectorAll('[data-view]').forEach(b=>selected(b,b.dataset.view===v.mode));
+  $('up').disabled = !v.path.length && v.mode==='grid';
+  $('pair').disabled = $('link').disabled = $('freeze').disabled = true;
+  $('piece').hidden = !s;
+  for (const el of document.querySelectorAll('.generator')) el.hidden = !!s;
+  selected($('visible'),l.visible);
+  selected($('solo'),l.visible && project.layers.filter(z=>z.visible).length===1 && project.layers.length>1);
+  $('solo').disabled = project.layers.length===1;
+  $('mirror').disabled = !s;
+  $('rule').disabled = $('growth').disabled = !!s && !l.extra;
+  if (s) {
+    $('origin').textContent = (s.snap ? 'Кадр '+s.t : s.ids ? 'Слои '+s.ids.map(k=>k+1).join('+') : 'Слой '+(s.source+1))+
+      ' → '+Phases.name(s.path);
+    selected($('mirror'),l.mirror);
+    for (const id of ['x','y','extra']) Object.assign($(id),{min:id==='extra'?0:-1024,max:id==='extra'?project.n:1024,value:l[id]});
+  }
+  const paint = project.layers[project.paint];
+  $('paintLayer').replaceChildren(...layerOptions());
+  $('paintLayer').value = project.paint;
+  $('ownRow').hidden = !paint;
+  $('own').checked = !!paint?.colors;
+  $('colorTitle').textContent = paint ? 'Слой '+(project.paint+1) : 'Цвета поля';
+  $('color0').parentNode.hidden = !!paint;
+  (paint?.colors || project.colors).forEach((c,i)=>$('color'+i).value = c);
+}
+function shiftLayer(id,value) {
+  layer()[id] = clamp(Math.round(value),id==='extra'?0:-1024,id==='extra'?project.n:1024);
+}
+function newPiece(freeze,pair=false) {
+  const data = scene();
+  if (!data || project.layers.length+(pair?2:1)>Phases.limit) return;
+  const v = project.view, path = samplePath(v.a);
+  const {a,b} = inspection(data);
+  if (!a.w || !a.h) return;
+  const phase = {path,t:project.t};
+  if (freeze) phase.snap = Phases.snapshot(a);
+  else if (v.source<0) phase.ids = project.layers.flatMap((l,i)=>l.visible?[i]:[]);
+  else phase.source = v.source;
+  edit(()=>{
+    const first = {...source(),phase,path:'still',blend:'over'};
+    if (pair) {
+      const second = structuredClone(first);
+      second.phase.path = samplePath(v.b);
+      const xor = v.mode==='xor';
+      const w = width(), top = Math.floor((project.n-Math.max(a.h,b.h))/2);
+      const left = Math.floor((w-(xor ? Math.max(a.w,b.w) : a.w+b.w))/2);
+      first.x = left-Math.floor((w-a.w)/2);
+      second.x = left+(xor ? 0 : a.w)-Math.floor((w-b.w)/2);
+      first.y = top-Math.floor((project.n-a.h)/2);
+      second.y = top-Math.floor((project.n-b.h)/2);
+      if (xor) second.blend = 'xor';
+      for (const item of project.layers) item.visible = false;
+      project.layers.push(first,second);
+    } else project.layers.push(first);
+    project.active = project.paint = project.layers.length-1;
+    project.tab = 'build';
+    project.view = Phases.view();
+    resetCamera();
+  });
+}
+function removeLayer() {
+  const k = project.active;
+  const uses = project.layers.findIndex(l=>l.phase && !l.phase.snap &&
+    (l.phase.ids?.includes(k) || l.phase.source===k));
+  if (uses>=0) return message('Этот источник нужен живому слою '+(uses+1));
+  edit(()=>{
+    project.layers.splice(k,1);
+    for (const l of project.layers) {
+      const s = l.phase;
+      if (!s || s.snap) continue;
+      if (s.ids) s.ids = s.ids.map(i=>i>k ? i-1 : i);
+      else if (s.source>k) s.source--;
+    }
+    project.active = Math.max(0,k-1);
+    project.paint = layer().phase ? project.active : -1;
+    project.view = Phases.view();
+  });
+}
+function paintColors() {
+  const l = project.layers[project.paint];
+  if (!l) return project.colors;
+  return l.colors ??= [...project.colors];
+}
+$('paintLayer').onchange = () => { project.paint = +$('paintLayer').value; sync(); };
+$('own').onchange = () => edit(()=>project.layers[project.paint].colors = $('own').checked ? [...project.colors] : null,false);
+$('pickSource').onchange = () => changeView({...Phases.view(),mode:'grid',source:+$('pickSource').value});
+$('root').onclick = $('returnField').onclick = () => changeView(Phases.view());
+$('up').onclick = () => {
+  const v = project.view;
+  if (v.mode!=='grid') return changeView({mode:'grid'});
+  const a = v.path.at(-1)??0;
+  changeView({path:v.path.slice(0,-1),depth:1,a,b:a===0?1:0,mode:'grid'});
+};
+$('deeper').onclick = () => changeView({path:samplePath(project.view.a),depth:1,a:0,b:1,mode:'grid'});
+$('swap').onclick = () => changeView({a:project.view.b,b:project.view.a});
+$('pickA').onchange = () => changeView({a:+$('pickA').value,mode:project.view.mode==='field'?'single':project.view.mode});
+$('pickB').onchange = () => changeView({b:+$('pickB').value});
+for (const b of document.querySelectorAll('[data-depth]')) b.onclick = () => {
+  const depth = +b.dataset.depth, data = scene();
+  const picks = data ? occupiedChoices(inspection(data).src,project.view.path,depth) : {a:0,b:1};
+  changeView({depth,...picks,mode:'grid'});
+};
+for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => changeView({mode:b.dataset.view});
+$('link').onclick = () => newPiece(false);
+$('pair').onclick = () => newPiece(false,true);
+$('freeze').onclick = () => newPiece(true);
+$('rotate').onclick = () => edit(()=>layer().turn=(layer().turn+1)%4,false);
+$('mirror').onclick = () => edit(()=>layer().mirror=!layer().mirror,false);
+$('center').onclick = () => edit(()=>layer().x=layer().y=0,false);
+$('split').onclick = () => changeView({...Phases.view(),source:project.active,mode:'grid'},'phase');
+$('timeTab').onclick = $('clock').onclick = () => chooseTab('play');
+$('spatialTab').onclick = () => chooseTab('phase');
+$('visible').onclick = () => edit(()=>layer().visible=!layer().visible,false);
+$('solo').onclick = () => edit(()=>{
+  const solo = layer().visible && project.layers.filter(l=>l.visible).length===1;
+  project.layers.forEach((l,i)=>l.visible = solo || i===project.active);
+},false);
+for (const id of ['x','y','extra']) $(id).onchange = () => edit(()=>shiftLayer(id,+$(id).value),false);
+let display, drag, zoom = 1, panX = 0, panY = 0, cell = 1;
+function resetCamera() {
+  zoom = 1; panX = panY = 0;
+}
+function layoutBoard() {
+  const area = $('viewport'), canvas = $('digits');
+  const visible = display && display.w && display.h;
+  selected($('digitsButton'),project.digits);
+  canvas.hidden = !visible || !project.digits;
+  $('zoomIn').disabled = $('zoomOut').disabled = $('fit').disabled = !visible;
+  if (!visible) return;
+  const {w,h,bits} = display;
+  const W = area.clientWidth, H = area.clientHeight;
+  if (!W || !H) return;
+  const fit = Math.min(W/w,H/h)*.94;
+  cell = fit*zoom;
+  const xMax = Math.max(0,(w*cell-W)/2), yMax = Math.max(0,(h*cell-H)/2);
+  panX = clamp(panX,-xMax,xMax);
+  panY = clamp(panY,-yMax,yMax);
+  const x = (W-w*cell)/2+panX, y = (H-h*cell)/2+panY;
+  Object.assign($('board').style,{left:x+'px',top:y+'px',width:w*cell+'px',height:h*cell+'px'});
+  area.classList.toggle('pannable',zoom>1);
+  $('zoomOut').disabled = zoom<=1;
+  $('zoomIn').disabled = zoom>=128;
+  if (canvas.hidden) return;
+  const ratio = Math.min(2,window.devicePixelRatio || 1);
+  canvas.width = Math.round(W*ratio); canvas.height = Math.round(H*ratio);
+  if (cell<8) return;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(ratio,ratio);
+  ctx.font = 'bold '+Math.floor(Math.min(36,cell*.74))+'px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const pixels = $('field').getContext('2d').getImageData(0,0,w,h).data;
+  for (let r=Math.max(0,Math.floor(-y/cell));r<Math.min(h,Math.ceil((H-y)/cell));r++) {
+    for (let c=Math.max(0,Math.floor(-x/cell));c<Math.min(w,Math.ceil((W-x)/cell));c++) {
+      const i = r*w+c, p = 4*i;
+      if (bits[i]<0) continue;
+      ctx.fillStyle = pixels[p]*.299+pixels[p+1]*.587+pixels[p+2]*.114>139?'#061117':'#fff';
+      let label = String(bits[i]);
+      if (display.pair) {
+        const [a,b] = display.pair.map(src=>c<src.w && r<src.h ? src.bits[r*src.w+c] : -1);
+        if (a>=0 && b>=0 && a!==b) label = a+'/'+b;
+      }
+      ctx.fillText(label,x+(c+.5)*cell,y+(r+.52)*cell,cell*.93);
+    }
+  }
+}
+function magnify(value,px=0,py=0) {
+  const before = zoom;
+  zoom = clamp(value,1,128);
+  panX = px+(panX-px)*zoom/before;
+  panY = py+(panY-py)*zoom/before;
+  layoutBoard();
+  if (project.digits && cell<8) message('Увеличьте поле для показа цифр');
+}
+function fitDigits() {
+  if (project.digits && display?.w && display.h && cell>0 && cell<12) magnify(zoom*16/cell);
+}
+$('digitsButton').onclick = () => {
+  project.digits = !project.digits;
+  if (project.view.mode==='grid' && project.digits) changeView({mode:'single'});
+  layoutBoard();
+  if (project.digits) fitDigits();
+  else magnify(1);
+  save();
+};
+$('zoomIn').onclick = () => magnify(zoom*1.5);
+$('zoomOut').onclick = () => magnify(zoom/1.5);
+$('fit').onclick = () => magnify(1);
+$('viewport').addEventListener('wheel',e=>{
+  if (!display || e.ctrlKey) return;
+  e.preventDefault();
+  const box = $('viewport').getBoundingClientRect();
+  magnify(zoom*(e.deltaY<0?1.25:.8),e.clientX-box.left-box.width/2,e.clientY-box.top-box.height/2);
+},{passive:false});
+$('viewport').onpointerdown = e => {
+  if (!display || drag || e.button!==0) return;
+  const moving = !e.shiftKey && e.target===$('handle');
+  if (!moving && zoom===1) return;
+  stop();
+  drag = {id:e.pointerId,moving,x:e.clientX,y:e.clientY,px:panX,py:panY,
+    left:layer().x,top:layer().y,before:JSON.stringify(project)};
+  $('viewport').setPointerCapture(e.pointerId);
+};
+$('viewport').onpointermove = e => {
+  if (!drag || drag.id!==e.pointerId) return;
+  const dx = e.clientX-drag.x, dy = e.clientY-drag.y;
+  if (drag.moving) {
+    shiftLayer('x',drag.left+dx/cell);
+    shiftLayer('y',drag.top+dy/cell);
+    $('x').value = layer().x; $('y').value = layer().y;
+    cache.get(project.t).scene = null;
+    render(scene());
+  } else {
+    panX = drag.px+dx; panY = drag.py+dy;
+    layoutBoard();
+  }
+};
+$('viewport').onlostpointercapture = e => {
+  if (!drag || e.pointerId!==drag.id) return;
+  if (drag.moving && JSON.stringify(project)!==drag.before) {
+    historyStack.push(drag.before);
+    if (historyStack.length>40) historyStack.shift();
+    invalidate();
+    sync();
+  }
+  drag = null;
+};
+
 let resizeTimer;
 window.addEventListener('resize',() => {
   clearTimeout(resizeTimer);

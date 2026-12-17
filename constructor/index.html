@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Битполевой конструктор Зеркалиус</title>
 <link rel="stylesheet" href="../_js/grozd.css">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 <script defer src="../_js/hub-button-text.js?v=547"></script>
-<script defer src="app.js?v=1"></script>
+<script defer src="../mayatnik/mayatnik-core.js?v=1107"></script>
+<script defer src="phases.js?v=2"></script>
+<script defer src="app.js?v=2"></script>
 </head>
 <body>
 <header>
@@ -15,13 +17,13 @@
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="currentColor" d="M18 1 35 18 18 35 1 18Z M10 10 26 26 M26 10 10 26"/><path fill="currentColor" d="M18 1 26 10 10 10Z M1 18 10 10 10 26Z M35 18 26 26 26 10Z"/><path fill="#ffc269" d="M10 26H26L18 35Z"/></svg>
     <span>Хаб</span>
   </a>
-  <h1>Битполевой конструктор Зеркалиус</h1><small>0.001</small>
+  <h1>Битполевой конструктор Зеркалиус</h1><small>0.002</small>
   <div class="actions">
     <button id="undo" title="Отменить правку">↶</button>
     <button id="open" title="Открыть проект из файла JSON">↥ JSON</button>
     <input type="file" id="file" hidden accept=".json,application/json">
     <button id="save" title="Сохранить проект в файл JSON">↧ JSON</button>
-    <button id="png" title="Сохранить этот кадр как PNG">↧ PNG</button>
+    <button id="png" title="Сохранить показанную фазу, сравнение или поле как PNG">↧ PNG</button>
     <button id="reset" title="Сбросить проект к начальным настройкам">Сброс</button>
   </div>
 </header>
@@ -29,6 +31,7 @@
   <aside>
     <nav aria-label="Этапы проекта">
       <button data-tab="build" title="Конструктор">Конструктор</button>
+      <button data-tab="phase" title="Фазы пространства">Фазы</button>
       <button data-tab="paint" title="Раскраска">Раскраска</button>
       <button data-tab="play" title="Плеер">Плеер</button>
     </nav>
@@ -42,19 +45,46 @@
       <h2>Слои <span id="count"></span></h2>
       <div id="layers"></div>
       <div class="row"><button id="add" title="Добавить копию слоя">+ Слой</button><button id="remove" title="Удалить выбранный слой">− Слой</button></div>
-      <div class="row"><label for="seed">Исходные биты</label><input id="seed" spellcheck="false" autocomplete="off" title="Введите 0, 1 и точки на месте пустых клеток"></div>
-      <div id="bits" aria-label="Редактор исходных битов"></div>
+      <div class="row"><button id="visible" title="Показать выбранный слой в сборке">Виден</button><button id="solo" title="Оставить только этот слой или вернуть все слои">Соло</button></div>
+      <div id="piece" hidden>
+        <output id="origin"></output>
+        <div class="row"><button id="rotate" title="Повернуть на 90 градусов по часовой стрелке">↻ 90°</button><button id="mirror" title="Отразить по горизонтали">↔ Отразить</button></div>
+        <div class="row"><label for="x">Сдвиг X</label><input id="x" type="number" step="1"></div>
+        <div class="row"><label for="y">Сдвиг Y</label><input id="y" type="number" step="1"></div>
+        <div class="row"><button id="center" title="Обнулить смещение">По центру</button><button id="split" title="Выделить фазы именно этой детали">Фазы слоя</button></div>
+        <div class="row"><label for="extra">Достроить строк</label><input type="number" min="0" step="1" id="extra"></div>
+      </div>
+      <div class="generator"><div class="row"><label for="seed">Исходные биты</label><input id="seed" spellcheck="false" autocomplete="off" title="Введите 0, 1 и точки на месте пустых клеток"></div>
+      <div id="bits" aria-label="Редактор исходных битов"></div></div>
       <div class="row"><label for="rule">Правило</label><select id="rule"></select></div>
-      <div class="row"><label for="mode">Накопление</label><select id="mode"></select></div>
+      <div class="row generator"><label for="mode">Накопление</label><select id="mode"></select></div>
       <div class="row"><label for="growth">Рост за ход</label><select id="growth"></select></div>
       <div class="row"><label for="path">Движение</label><select id="path"></select></div>
       <div class="row"><label for="hold">Ходов на месте</label><select id="hold"></select></div>
-      <div class="row"><label for="shift">Сдвиг по X</label><input id="shift" type="number" step="1"></div>
-      <div class="row"><label for="flip">Вершина</label><select id="flip"></select></div>
+      <div class="row generator"><label for="shift">Сдвиг по X</label><input id="shift" type="number" step="1"></div>
+      <div class="row"><label for="flip">По вертикали</label><select id="flip"></select></div>
       <div class="row" id="mix"><label for="blend">С нижними</label><select id="blend"></select></div>
     </div>
+    <div id="phase" class="panel" hidden>
+      <div class="row"><label for="pickSource">Источник</label><select id="pickSource"></select></div>
+      <div class="row"><button id="root" title="Вернуться к основному полю">Всё поле</button><button id="up" title="Подняться на уровень выше">↑ Назад</button></div>
+      <h2>Пространство</h2>
+      <div class="row" id="depths"><button data-depth="1" title="Четыре фазы">2 × 2</button><button data-depth="2" title="Шестнадцать фаз">4 × 4</button><button data-depth="3" title="Шестьдесят четыре фазы">8 × 8</button></div>
+      <div class="row"><button data-view="grid" title="Показать все фазы">Все фазы</button><button data-view="single" title="Показать только фазу A">Только А</button></div>
+      <div class="row"><label for="pickA">А</label><select id="pickA"></select></div>
+      <div class="row"><label for="pickB">Б</label><select id="pickB"></select></div>
+      <div class="row"><button data-view="overlay" title="Показать наложение А и Б с одинаковым весом">Наложение</button><button data-view="xor" title="Побитовое исключающее ИЛИ фаз А и Б">А XOR Б</button></div>
+      <div class="row"><button id="deeper" title="Разделить фазу А ещё раз">Вглубь А</button><button id="swap" title="Обменять фазы А и Б">А ⇄ Б</button></div>
+      <output id="phasePath"></output>
+      <h2>Из фазы А</h2>
+      <div class="row"><button id="link" title="Живая фаза А в новом слое с обновлением на каждом кадре">+ Живая</button><button id="freeze" title="Сохранить биты фазы А текущего кадра в новом слое">+ Снимок</button></div>
+      <div class="row"><button id="pair" title="Добавить две живые фазы в сборку">+ А | Б</button><button id="timeTab" title="Перейти к временным фазам в Плеере">Фазы времени</button></div>
+      <p>Живая фаза следует за источником. Снимок сохраняет биты этого кадра. Перемещайте деталь мышью или задайте X и Y.</p>
+    </div>
     <div id="paint" class="panel" hidden>
-      <h2>Цвета поля</h2>
+      <div class="row"><label for="paintLayer">Палитра</label><select id="paintLayer"></select></div>
+      <div class="row" id="ownRow"><label for="own">Свои цвета слоя</label><input id="own" type="checkbox"></div>
+      <h2 id="colorTitle">Цвета поля</h2>
       <div id="colors"></div>
       <div class="row"><label for="gradient">По высоте</label><input id="gradient" type="checkbox"></div>
       <h2>Палитры</h2>
@@ -66,6 +96,12 @@
       <div class="row"><label for="fps">Кадров в сек.</label><select id="fps"></select></div>
       <div class="row"><label for="reverse">Обратно</label><input type="checkbox" id="reverse"></div>
       <div class="row"><label for="loop">Повтор</label><input type="checkbox" id="loop"></div>
+      <h2>Фазы времени</h2>
+      <div class="row"><label for="period">Каждый</label><select id="period"></select></div>
+      <div class="row"><label for="offset">Начиная с</label><select id="offset"></select></div>
+      <output id="sequence"></output>
+      <div class="row"><button id="odd" title="Каждый второй, начиная с первого">Нечётные</button><button id="even" title="Каждый второй, начиная со второго">Чётные</button></div>
+      <div class="row"><button id="allTimes" title="Отключить фильтр времени">Все</button><button id="spatialTab" title="Вернуться к пространственным фазам">Фазы поля</button></div>
       <h2>Концы проходов</h2>
       <output id="ends"></output>
       <p>Один проход равен ширине поля в ходах. Каждый слой при этом движется в своём темпе.</p>
@@ -73,9 +109,10 @@
     </div>
   </aside>
   <section class="stage" aria-label="Поле построения">
-    <div class="readout"><span id="size"></span><span id="progress"></span><strong id="now"></strong></div>
+    <div class="readout"><span id="size"></span><button id="returnField" title="Вернуться к полной сборке" hidden>Всё поле</button><div class="zoom"><button id="digitsButton" title="Показать нули и единицы в клетках">0 / 1</button><button id="zoomOut" title="Уменьшить">−</button><button id="fit" title="Вписать поле">▣</button><button id="zoomIn" title="Увеличить">+</button></div><span id="progress"></span><strong id="now"></strong></div>
     <div class="space">
-      <div id="board"><canvas id="field" aria-label="Общий кадр"></canvas></div>
+      <div id="viewport"><div id="board"><canvas id="field" aria-label="Общий кадр"></canvas><div id="handle" title="Перетащить деталь. Shift и перетаскивание двигают всё поле" hidden></div></div><canvas id="digits" aria-hidden="true"></canvas></div>
+      <div id="gallery" hidden></div>
       <div id="message" role="status"></div>
     </div>
     <div class="readout stats"><span id="detail"></span><span id="numbers"></span></div>
@@ -84,7 +121,7 @@
 <footer>
   <div id="strip" aria-label="Лента кадров"></div>
   <div class="transport">
-    <div class="steps"><button id="each" title="Показывать каждый ход">Каждый ход</button><button id="finals" title="Показывать только концы проходов по ширине поля">Концы проходов</button></div>
+    <div class="steps"><button id="clock" title="Настроить фазы времени в Плеере">T × 1</button><button id="each" title="Показывать каждый ход">Каждый ход</button><button id="finals" title="Показывать только концы проходов по ширине поля">Концы проходов</button></div>
     <div class="keys"><button id="first" title="Первый кадр">|◀</button><button id="back" title="Предыдущий кадр">◀</button><button id="toggle" title="Воспроизвести">▶</button><button id="next" title="Следующий кадр">▶</button><button id="last" title="Последний кадр">▶|</button></div>
     <input id="seek" type="range" min="1" step="1" aria-label="Перемотать по ленте">
     <input id="frame" type="number" aria-label="Общий кадр" title="Общий кадр">
