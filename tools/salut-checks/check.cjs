@@ -1,9 +1,111 @@
 const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict"),
   path = require("node:path");
+async function checkScale(page, dpr) {
+  await page.locator("#centered").click();
+  await page.locator("#romb-bit-digits").click();
+  const check = async (pairs, hidden, turn = 0) =>
+    page.evaluate(
+      ({ pairs, hidden, turn }) => {
+        const canvas = document.getElementById("romb-field"),
+          { width: w, height: h } = canvas;
+        const ctx = canvas.getContext("2d");
+        const s = Number(document.getElementById("romb-zoom-readout").textContent.split("/")[0]);
+        if (
+          Math.abs(w - canvas.clientWidth * devicePixelRatio) > 1 ||
+          Math.abs(h - canvas.clientHeight * devicePixelRatio) > 1
+        )
+          throw Error("incorrect backing size");
+        if (!(s >= 2 && s % 2 === 0)) throw Error("non-integer centered pitch " + s);
+        const left = Math.round((w - 64 * s) / 2),
+          top = Math.round((h - 64 * s) / 2);
+        const data = new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
+        let covered = 0;
+        for (let row = 0; row < 64; row++)
+          for (let x = 0; x <= row; x++) {
+            const xx = ((63 - row) * s) / 2 + x * s,
+              yy = row * s,
+              max = 63 * s;
+            const X = left + [xx, max - yy, max - xx, yy][turn],
+              Y = top + [yy, xx, max - yy, max - xx][turn];
+            const bit = Number((x & row) === x);
+            for (let y = Y; y < Y + s; y++)
+              for (let col = X; col < X + s; col++) {
+                const b = bit ^ Number(pairs && col - X >= s / 2);
+                const want = b ? 0xffecf2e1 : hidden ? 0 : 0xff7e6221;
+                if (data[y * w + col] !== want)
+                  throw Error(
+                    JSON.stringify({
+                      s,
+                      row,
+                      x,
+                      col,
+                      y,
+                      turn,
+                      pairs,
+                      hidden,
+                      actual: data[y * w + col]?.toString(16),
+                      want: want.toString(16),
+                    }),
+                  );
+                if (want) covered++;
+              }
+          }
+        const count = data.reduce((n, v) => n + Number(!!v), 0);
+        if (count !== covered) throw Error("extra pixels " + (count - covered));
+        return s;
+      },
+      { pairs, hidden, turn },
+    );
+  const pitch = await check(true, false);
+  await page.locator("#blend").click();
+  await check(true, true);
+  await page.locator("#blend").click();
+  for (let turn = 1; turn <= 4; turn++) {
+    await page.locator("#romb-turn-field").click();
+    await check(true, false, turn % 4);
+  }
+  await page.locator("#romb-exact").click();
+  await check(true, false);
+  await page.locator("#pairs").click();
+  await check(false, false);
+  await page.locator("#pairs").click();
+  await page.locator("#romb-zoom-in").click();
+  await check(true, false);
+  await page.locator("#romb-zoom-in").click();
+  await check(true, false);
+  await page.locator("#romb-zoom-out").click();
+  await check(true, false);
+  await page.locator("#fit").click();
+  await page.locator("#romb-field").hover();
+  await page.mouse.wheel(0, 200);
+  await page.waitForTimeout(90);
+  const smaller = await check(true, false);
+  if (smaller >= pitch) throw Error("wheel did not shrink");
+  console.log({ dpr, pitch, smaller });
+}
+
 (async () => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH });
   try {
+    const dest =
+      process.env.SALUT_URL ||
+      require("node:url").pathToFileURL(path.resolve("issledovanie/salut/index.html")).href;
+    for (const dpr of [1, 1.1, 1.25, 1.5, 1.75, 2]) {
+      const test = await browser.newPage({
+        viewport: { width: 1281, height: 883 },
+        deviceScaleFactor: dpr,
+        reducedMotion: "reduce",
+      });
+      test.setDefaultTimeout(4500);
+      await test.goto(dest, { timeout: 25000 });
+      await test.waitForTimeout(150);
+      try {
+        await checkScale(test, dpr);
+      } finally {
+        await test.close();
+      }
+    }
     for (const suite of ["waves", "transport", "view", "field"]) {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
       let errors = [];
@@ -14,9 +116,6 @@ const assert = require("node:assert/strict"),
       page.on("console", (m) => {
         if (m.type() === "error") console.log(m.text());
       });
-      const dest =
-        process.env.SALUT_URL ||
-        require("node:url").pathToFileURL(path.resolve("issledovanie/salut/index.html")).href;
       page.setDefaultTimeout(4000);
       const screenshot = (name) =>
         process.env.SHOTS && page.screenshot({ path: path.join(process.env.SHOTS, name + ".png") });
@@ -25,18 +124,20 @@ const assert = require("node:assert/strict"),
       await page.waitForTimeout(240);
       if (suite === "waves") {
         const slider = page.locator("#romb-frame-slider");
-        const go = n => slider.evaluate((input, at) => {
-          input.value = at;
-          input.dispatchEvent(new Event("input"));
-        }, n);
-        const checkPosition = async pattern => assert.match(await page.locator("#position").textContent(), pattern);
-        const bits = () => page.locator("#romb-field").evaluate(canvas => canvas.toDataURL());
+        const go = (n) =>
+          slider.evaluate((input, at) => {
+            input.value = at;
+            input.dispatchEvent(new Event("input"));
+          }, n);
+        const checkPosition = async (pattern) =>
+          assert.match(await page.locator("#position").textContent(), pattern);
+        const bits = () => page.locator("#romb-field").evaluate((canvas) => canvas.toDataURL());
         await click("#cancel-waves");
         await go(65);
         await checkPosition(/Волн 2.+Встреч 2.+65 \/ ∞/);
         const cancelled = await bits();
         await click("#split-waves");
-        assert.ok(cancelled !== await bits());
+        assert.ok(cancelled !== (await bits()));
         await go(125);
         await checkPosition(/Волн 5/);
         const first = await bits();
@@ -46,7 +147,7 @@ const assert = require("node:assert/strict"),
         assert.equal(await slider.inputValue(), "257");
         await go(510);
         await go(125);
-        assert.ok(first === await bits(), "rewound frame");
+        assert.ok(first === (await bits()), "rewound frame");
         await click("#romb-vertex-meeting");
         await click("#romb-statistics-toggle");
         assert.match(await page.locator("#numbers").textContent(), /Запусков\s+5/);
@@ -55,7 +156,7 @@ const assert = require("node:assert/strict"),
         await interval.fill("8");
         await interval.press("Enter");
         await checkPosition(/Волн 9/);
-        await page.reload({timeout:30000});
+        await page.reload({ timeout: 30000 });
         assert.equal(await interval.inputValue(), "8");
         assert.equal(await page.locator("#split-waves").getAttribute("aria-pressed"), "true");
         await go(125);
@@ -67,7 +168,7 @@ const assert = require("node:assert/strict"),
         await go(96);
         await checkPosition(/Встреч [1-9]/);
         await click("#romb-reset");
-        await page.setViewportSize({width:390,height:844});
+        await page.setViewportSize({ width: 390, height: 844 });
         await click("#collapse");
         await click("#cancel-waves");
         await click("#collapse");
@@ -244,7 +345,8 @@ const assert = require("node:assert/strict"),
           let count = 0;
           for (const mode of ["lattice", "dense", "centered"]) {
             for (const duet of [false, true]) {
-              const lattice = mode === "lattice", centered = mode === "centered";
+              const lattice = mode === "lattice",
+                centered = mode === "centered";
               const state = { lattice, centered, duet };
               const full = SalutField.frame(0, state);
               const { W, H } = full;
@@ -264,27 +366,37 @@ const assert = require("node:assert/strict"),
                 check(f.at === n && String(f.rows) === String(rows), "wrong launch or return " + n);
                 if (duet && !paired) {
                   const solo = SalutField.frame(n, { ...state, duet: false });
-                  check(f.val.every((v, i) => v === solo.val[i]), "second wave launched early");
+                  check(
+                    f.val.every((v, i) => v === solo.val[i]),
+                    "second wave launched early",
+                  );
                 }
                 const wave = n >= 127 ? 1 : 0;
                 const cx = n < 64 ? -1 : lattice ? 63 : centered || !paired || wave ? 31 : 32;
                 if (n >= 64) {
                   const cy = n < 127 ? n - 64 : n - 127;
                   const i = cy * W + cx;
-                  check(f.val[i] === 1 && f.center.index === i && f.center.wave === wave, "apex lost " + mode + n);
+                  check(
+                    f.val[i] === 1 && f.center.index === i && f.center.wave === wave,
+                    "apex lost " + mode + n,
+                  );
                 }
                 const totals = rows.map(() => 0);
                 for (let x = 0; x < W; x++) {
-                  let ones = 0, expected = -1;
+                  let ones = 0,
+                    expected = -1;
                   const start = rows[paired ? x % 2 : 0];
                   for (let y = 0; y < H; y++) {
-                    const i = y * W + x, b = f.val[i];
+                    const i = y * W + x,
+                      b = f.val[i];
                     check(b === -1 || b === 0 || b === 1, "invalid bit");
                     if (centered) {
                       const k = x - ((63 - y) >> 1);
                       const outside = k < 0 || k > y || y < Math.min(...rows);
                       const active = rows.indexOf(y);
-                      const bit = outside ? -1 : Number(active >= 0 && ((k & y) === k || (x === cx && active === wave)));
+                      const bit = outside
+                        ? -1
+                        : Number(active >= 0 && ((k & y) === k || (x === cx && active === wave)));
                       if (b !== bit) throw Error("centred frame " + n + " at " + x + "," + y);
                       if (b === 1) {
                         totals[active]++;
@@ -301,13 +413,17 @@ const assert = require("node:assert/strict"),
                       if (lattice || !paired) {
                         if (y >= start && full.val[i] === 1 && expected < 0) expected = y;
                         check((b === 1) === (y === expected), "waiting or transfer");
-                        if (y >= start) check((full.val[i] < 0) === (b < 0), "gap");
+                        if (y >= start) check(full.val[i] < 0 === b < 0, "gap");
                       }
                     }
                   }
                   if (!centered) check(lattice ? ones <= 1 : ones === 1, "column " + x + " frame " + n);
                 }
-                if (centered) check(totals.every((v, k) => f.hits[k] === v), "row hits");
+                if (centered)
+                  check(
+                    totals.every((v, k) => f.hits[k] === v),
+                    "row hits",
+                  );
               }
             }
           }
@@ -326,11 +442,13 @@ const assert = require("node:assert/strict"),
           page.locator("#romb-field").evaluate((canvas, vertical) => {
             const { width, height } = canvas;
             const rgba = canvas.getContext("2d").getImageData(0, 0, width, height).data;
-            const lines = vertical ? width : height, span = vertical ? height : width;
+            const lines = vertical ? width : height,
+              span = vertical ? height : width;
             const centers = new Set();
             for (let i = 0; i < lines; i++) {
               const drawn = (j) => rgba[4 * (vertical ? j * width + i : i * width + j) + 3];
-              let a = 0, b = span - 1;
+              let a = 0,
+                b = span - 1;
               while (a < span && !drawn(a)) a++;
               if (a === span) continue;
               while (!drawn(b)) b--;
@@ -340,6 +458,7 @@ const assert = require("node:assert/strict"),
           }, vertical);
         await click("#centered");
         assert.equal(await midpoints(false), 1);
+        await click("#pairs"); // Also verify the original single-bit rendering below.
         await click("#centered");
         assert.equal(await page.locator("#lattice").getAttribute("aria-pressed"), "true");
         await click("#lattice");

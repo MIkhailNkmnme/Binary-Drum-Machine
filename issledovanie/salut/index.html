@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1119">
-<title>Салют · Зеркалиус v0.008</title>
+<title>Салют · Зеркалиус v0.009</title>
 <link rel="icon" href="preview.svg?v=3" type="image/svg+xml">
 <link rel="stylesheet" href="../../_js/grozd.css">
 <link rel="stylesheet" href="../../_js/hub-rhomb-ui.css?v=002">
@@ -25,8 +25,8 @@
 <script defer src="waves.js?v=8"></script>
 <script defer src="field.js?v=8"></script>
 <script defer src="transport.js?v=8"></script>
-<script defer src="view.js?v=8"></script>
-<script defer src="salut.js?v=8"></script>
+<script defer src="view.js?v=9"></script>
+<script defer src="salut.js?v=9"></script>
 <link id="sceneStyles" rel="stylesheet" href="salut.css?v=8">
 </head>
 <body data-mi-scope="mayatnik">
@@ -40,7 +40,7 @@
 <div id="menu">
   <h1 class="romb-draft-name">
     <a class="romb-draft-hub" href="../../index.html" title="Открыть Хаб" aria-label="Хаб"><span>⌂</span></a>
-    <button class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Салют <small>0.008</small></span></button>
+    <button class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Салют <small>0.009</small></span></button>
   </h1>
   <button id="collapse" class="gz-hx" aria-label="Группы" title="Показать или скрыть группы"><span>☰</span></button>
   <div id="romb-controls" class="romb-controls">
@@ -53,6 +53,7 @@
       <label class="gz-hx" id="launch-settings" title="Число шагов между новыми волнами после первого подъёма. От 1 до 64"><span class="gz-nm">Через</span><input id="launch-interval" type="number" aria-label="Интервал волн в шагах" min="1" max="64" value="16"></label>
       <button class="gz-hx" id="lattice" title="Решётка Ромба-2 с пустотами между битами. Выключите для плотных строк"><span class="gz-ic">◇</span><span class="gz-nm">Пустоты</span></button>
       <button class="gz-hx" id="centered" aria-label="По центру" title="По центру. Верхняя 1 гасит обе клетки под ней. При спуске восстанавливаются их биты. Нажмите ещё раз, чтобы вернуть прежнее положение"><span class="gz-ic">△</span><span class="gz-nm">По центру</span></button>
+      <button class="gz-hx" id="pairs" hidden aria-label="Половинки 10 и 01" title="Разделить ячейки по вертикали. Единица — 10, ноль — 01. Нажмите ещё раз для одиночных цифр"><span class="gz-ic">◧</span><span class="gz-nm">10 / 01</span></button>
       <button class="gz-hx" id="blend" title="Нули в цвет фона · повторно вернуть выбранный цвет"><span class="gz-ic">∅</span><span class="gz-nm">0 в фон</span></button>
       <label class="gz-hx" title="Цвет встречной волны"><span class="gz-ic">≈</span><span class="gz-nm">Цвет 2</span><input type="color" id="other" aria-label="Цвет второй волны"></label>
       <button class="gz-hx" id="fit" title="Вписать всё поле в окно"><span class="gz-ic">⛶</span><span class="gz-nm">Вписать</span></button>
@@ -70,6 +71,8 @@
   <p>После шага 0 снизу поднимается одна волна. Если включены «2 волны», вторая стартует от основания, когда первая достигает вершины на шаге 64. Дальше они ходят навстречу друг другу. Сброс возвращает полный треугольник и одиночный старт.</p>
   <p>«Пустоты» строят исходную решётку Ромба-2 шириной 127 клеток. В ней столбец загорается при первой встреченной единице. Промежутки остаются пустыми, цвет нулей на них не влияет. Выключите «Пустоты» для плотных 64 столбцов. В обычном режиме две волны делят столбцы через один.</p>
   <p>«По центру» ставит каждый верхний бит между двумя нижними. Верхняя 1 гасит обе клетки под ней. На втором шаге вместо 64 нижних единиц загораются 32 верхние. При спуске обе нижние клетки возвращают прежние значения. Две волны проходят целые строки навстречу друг другу, каждая гасит только свои биты. Повторное нажатие возвращает прежний вид без перемотки.</p>
+  <p>В режиме «По центру» каждая квадратная клетка разделена вертикально. Слева направо единица даёт 10, ноль даёт 01. Пустоты остаются пустотами. «0 в фон» скрывает только нулевые половинки. Кнопка «10 / 01» возвращает одиночные цифры.</p>
+  <p>Размеры клеток заданы в целых физических пикселях. Для точного сдвига и деления пополам минимальная клетка «По центру» занимает 2 × 2 пикселя. Для более мелкого обзора доступна выборка фаз.</p>
   <p>«1 + 1 → 0» и «Диагонали» включают непрерывный запуск волн. Первая поднимается одна. Вторая стартует на шаге 65. Дальше новая волна идёт каждые 16 шагов. Поле «Через» меняет этот интервал. Повторное нажатие выбранной кнопки возвращает предыдущий режим.</p>
   <p>В одной клетке две единицы разных волн гасят друг друга. В режиме «Диагонали» слева и справа в свободных клетках рождаются единицы. Левая идёт влево вверх, правая вправо вниз. На границе они отражаются. На месте встречи остаётся 0. Ноль занимает клетку, даже если слит с фоном.</p>
   <p>Число волн и встреч видно над полем. Счётчик сбрасывается на шаге 0. В статистике видны общее число запусков и количество единиц на диагоналях.</p>

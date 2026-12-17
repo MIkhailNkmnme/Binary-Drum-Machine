@@ -10,7 +10,9 @@ window.SalutView = (() => {
     const { W, H } = f,
       size = W * H,
       mid = Math.floor(W / 2);
-    const base = [s.blend ? 0 : ink(s.zeroColor), ink(s.one), ink(s.other)];
+    // For pairs a zero still needs its complementary one after projection.
+    const hideZero = s.blend && !(s.centered && s.pairs);
+    const base = [hideZero ? 0 : ink(s.zeroColor), ink(s.one), ink(s.other)];
     if (strobe.bits) [base[0], base[1]] = [base[1], base[0]];
     const even = (x) => (x % 2 === 0 ? "even" : "odd");
     const rows = [],
@@ -44,7 +46,7 @@ window.SalutView = (() => {
     const bits = new Int8Array(size).fill(-1),
       words = new Uint32Array(size);
     function color(b, i, source = f) {
-      if (b === 0 && s.blend) return 0;
+      if (b === 0 && hideZero) return 0;
       if (b < 1 && levels) return rainbow[(levels[i] & 7 || 1) - 1];
       if (b < 0) return 0;
       const wave = source.center?.index === i ? source.center.wave : (source.waveOf?.[i] ?? (i % W) % 2);
@@ -191,5 +193,20 @@ window.SalutView = (() => {
     }
     return { W: t % 2 ? H : W, H: t % 2 ? W : H, words: out, bits: values };
   }
-  return { project, layout, rotate };
+  // Expand after rotation so each pair always reads left to right.
+  function halves({ words, bits }, palette, blend) {
+    const out = new Uint32Array(words.length * 2);
+    for (let i = 0; i < words.length; i++) {
+      const bit = bits[i];
+      if (bit < 0) {
+        // Optional void-level colouring is uniform across the empty cell.
+        out[2 * i] = out[2 * i + 1] = words[i];
+      } else {
+        out[2 * i] = blend && !bit ? 0 : words[i];
+        out[2 * i + 1] = blend && bit ? 0 : palette[1 - bit];
+      }
+    }
+    return out;
+  }
+  return { project, layout, rotate, halves };
 })();

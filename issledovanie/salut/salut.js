@@ -89,6 +89,7 @@
     interval: 16,
     lattice: true,
     centered: false,
+    pairs: true,
     previousLattice: false,
     blend: false,
     zeroColor: "#21627e",
@@ -153,7 +154,8 @@
     rowShifts,
     seams = new Map(),
     raw,
-    pixels,
+    raster,
+    halves = 1,
     zoom = state.fixed ? 1 : null,
     panX = 0,
     panY = 0;
@@ -236,6 +238,16 @@
         fit();
       }
     });
+  toggle($("pairs"), "pairs");
+  syncers.push(() => {
+    $("pairs").hidden = !state.centered;
+    R("exact").title = state.centered
+      ? "Минимальная клетка 2 × 2 пикселя с точным сдвигом на один пиксель"
+      : "Масштаб 1/1";
+    R("fixed-exact-zoom").title = state.centered
+      ? "Зафиксировать размер клетки 2 × 2 пикселя"
+      : "Зафиксировать размер клетки 1 × 1 пиксель";
+  });
   toggle($("centered"), "centered", () => {
     if (state.centered) state.previousLattice = state.lattice;
     const lattice = state.centered ? false : state.previousLattice;
@@ -478,8 +490,10 @@
     const view = SalutView.layout(raw, state, sub);
     phaseCount = view.phases || 1;
     image = SalutView.rotate(view, state.turn);
+    halves = state.centered && state.pairs ? 2 : 1;
     seams.clear();
-    if (rowShifts && !state.unfold && !state.pack && !state.trim && state.columns === "all") {
+    // Both source cells must keep their own two digits in the paired view.
+    if (halves === 1 && rowShifts && !state.unfold && !state.pack && !state.trim && state.columns === "all") {
       for (const center of f.centers || [f.center]) {
         if (!center?.seam) continue;
         const { x, row } = center;
@@ -508,12 +522,13 @@
       previousBits = SalutView.rotate(SalutView.layout(projected, state, sub), state.turn).bits;
     }
     const { W, H, words } = image;
-    if (buffer.width !== W || buffer.height !== H) {
-      buffer.width = W;
+    const width = W * halves;
+    raster = halves === 2 ? SalutView.halves(image, raw.base, state.blend) : words;
+    if (buffer.width !== width || buffer.height !== H) {
+      buffer.width = width;
       buffer.height = H;
     }
-    pixels = new ImageData(new Uint8ClampedArray(words.buffer), W, H);
-    pen.putImageData(pixels, 0, 0);
+    pen.putImageData(new ImageData(new Uint8ClampedArray(raster.buffer), width, H), 0, 0);
     press($("origin"), at === 0);
     const rising = at < SalutField.N || at >= SalutField.period + 1;
     const stages =
@@ -578,10 +593,10 @@
       dy = height / H;
     if (state.turn % 2) {
       for (let i = 0; i < W; i++)
-        context.drawImage(buffer, i, 0, 1, H, x + i * dx, y + rowOffset(i, dy), dx, height);
+        context.drawImage(buffer, i * halves, 0, halves, H, x + i * dx, y + rowOffset(i, dy), dx, height);
     } else {
       for (let i = 0; i < H; i++)
-        context.drawImage(buffer, 0, i, W, 1, x + rowOffset(i, dx), y + i * dy, width, dy);
+        context.drawImage(buffer, 0, i, W * halves, 1, x + rowOffset(i, dx), y + i * dy, width, dy);
     }
     // In an even-length row the axis passes between the middle cells.
     // Keep the returning one on that axis instead of alternating left/right.
@@ -598,7 +613,10 @@
     const { W, H, bits, words } = image;
     const w = canvas.width,
       h = canvas.height;
-    cell = zoom ?? Math.max(1, Math.floor(Math.min(w / W, h / H)));
+    // Both axes use the same integer pitch. Centring requires an exact half step.
+    const unit = state.centered ? 2 : 1;
+    const target = zoom ?? Math.min(w / W, h / H);
+    cell = Math.max(unit, Math.floor(target / unit) * unit);
     panX = Math.max((-W * cell) / 2, Math.min((W * cell) / 2, panX));
     panY = Math.max((-H * cell) / 2, Math.min((H * cell) / 2, panY));
     left = Math.round((w - W * cell) / 2 + panX);
@@ -623,24 +641,30 @@
             b = bits[i],
             v = words[i];
           const seam = seams.get(i);
-          if (b < 0 || !v || i === seam?.j) continue;
+          if (b < 0 || (halves === 1 && !v) || i === seam?.j) continue;
           const px = left + (i === seam?.i ? seam.x : x) * cell + (state.turn % 2 ? 0 : rowOffset(y, cell)),
             py = top + (i === seam?.i ? seam.y : y) * cell + (state.turn % 2 ? rowOffset(x, cell) : 0);
-          const color =
-            (v & 255) * 0.299 + ((v >>> 8) & 255) * 0.587 + ((v >>> 16) & 255) * 0.114 > 135
-              ? "#09101a"
-              : "#e8f8ff";
-          ctx.fillStyle = ctx.strokeStyle = color;
-          if (i === seam?.i && bits[seam.j] === 1 && cell >= 8) {
-            ctx.globalAlpha = 0.36;
-            ctx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1);
-            ctx.globalAlpha = 1;
-          }
-          if (state.digits && cell >= 8) ctx.fillText(String(b), px + cell / 2, py + cell * 0.54);
-          if (state.centers && cell >= 8) {
-            const a = cell / 4;
-            if (b) ctx.fillRect(px + 1, py + 1, a, a);
-            else ctx.strokeRect(px + 1.5, py + 1.5, a, a);
+          const partWidth = cell / halves;
+          for (let part = 0; part < halves; part++) {
+            const tone = raster[i * halves + part];
+            if (!tone) continue;
+            const value = b ^ part,
+              start = px + part * partWidth;
+            const luminance =
+              (tone & 255) * 0.299 + ((tone >>> 8) & 255) * 0.587 + ((tone >>> 16) & 255) * 0.114;
+            ctx.fillStyle = ctx.strokeStyle = luminance > 135 ? "#09101a" : "#e8f8ff";
+            if (i === seam?.i && bits[seam.j] === 1 && cell >= 8) {
+              ctx.globalAlpha = 0.36;
+              ctx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1);
+              ctx.globalAlpha = 1;
+            }
+            if (state.digits && cell >= 8)
+              ctx.fillText(String(value), start + partWidth / 2, py + cell * 0.54, partWidth);
+            if (state.centers && cell >= 8) {
+              const a = Math.max(1, Math.floor(partWidth / 4));
+              if (value) ctx.fillRect(start + 1, py + 1, a, a);
+              else ctx.strokeRect(start + 1.5, py + 1.5, a, a);
+            }
           }
           if (state.grid && cell >= 16) {
             ctx.globalAlpha = 0.35;
@@ -689,9 +713,9 @@
         });
     }
     if (state.overview) {
-      const d = Math.min(1.5, (stage.clientWidth * 0.25) / W, (stage.clientHeight * 0.25) / H);
-      map.width = Math.ceil(W * d);
-      map.height = Math.ceil(H * d);
+      const d = unit;
+      map.width = W * d;
+      map.height = H * d;
       mini.imageSmoothingEnabled = false;
       paintField(mini, 0, 0, map.width, map.height);
       mini.strokeStyle = "#ffdf63";
@@ -702,33 +726,54 @@
         Math.min(map.height - 1, (h * d) / cell),
       );
     }
-    R("zoom-readout").textContent =
-      state.layout === "sample" ? "÷" + state.stride : cell >= 1 ? cell + "/1" : "1/" + Math.round(1 / cell);
-    R("zoom-readout").dataset.reduced = String(cell < 1);
-    press(R("exact"), cell === 1);
-    press(R("plain-zoom"), cell < 1);
+    R("zoom-readout").textContent = state.layout === "sample" ? "÷" + state.stride : cell + "/1";
+    R("zoom-readout").dataset.reduced = String(state.layout === "sample");
+    press(R("exact"), cell === unit);
+    press(R("plain-zoom"), state.layout === "sample");
     press(R("fixed-exact-zoom"), state.fixed);
     R("zoom-in").disabled = state.fixed || cell >= 128;
-    R("zoom-out").disabled = state.fixed || cell <= 1;
-    R("plain-zoom").disabled = state.fixed || cell <= 0.125;
+    R("zoom-out").disabled = state.fixed || cell <= unit;
+    R("plain-zoom").disabled =
+      state.fixed || (cell <= unit && state.layout === "sample" && state.stride >= 16);
     loupe?.refresh();
   }
-  function resize() {
+  function resize(entries) {
     ratio = devicePixelRatio || 1;
-    canvas.width = Math.max(1, Math.round(stage.clientWidth * ratio));
-    canvas.height = Math.max(1, Math.round(stage.clientHeight * ratio));
+    const box = entries?.[0]?.devicePixelContentBoxSize?.[0];
+    const rect = stage.getBoundingClientRect();
+    // Some browsers report the CSS box during device emulation. Compare
+    // with the physical screen edges before trusting the observer.
+    const w = Math.round(rect.right * ratio) - Math.round(rect.left * ratio);
+    const h = Math.round(rect.bottom * ratio) - Math.round(rect.top * ratio);
+    const physical = box && Math.abs(box.inlineSize - w) <= 1 && Math.abs(box.blockSize - h) <= 1;
+    canvas.width = Math.max(1, physical ? box.inlineSize : w);
+    canvas.height = Math.max(1, physical ? box.blockSize : h);
     draw();
   }
-  function magnify(factor, min = 1, x = 0, y = 0) {
+  function magnify(inward, x = 0, y = 0) {
     if (state.fixed) return;
-    zoom = Math.max(min, Math.min(128, cell * factor));
+    const unit = state.centered ? 2 : 1;
+    // A reversible sequence of whole-pixel sizes, with fine steps at small scales.
+    const steps = [];
+    for (let n = unit; n <= 128; n += Math.max(unit, n < 16 ? 1 : n < 32 ? 2 : n < 64 ? 4 : 8)) steps.push(n);
+    const next = inward ? steps.find((n) => n > cell) : steps.reverse().find((n) => n < cell);
+    if (!next) return;
+    zoom = next;
     panX = x + ((panX - x) * zoom) / cell;
     panY = y + ((panY - y) * zoom) / cell;
     draw();
   }
-  R("zoom-in").onclick = () => magnify(2);
-  R("zoom-out").onclick = () => magnify(0.5);
-  R("plain-zoom").onclick = () => magnify(0.5, 0.125);
+  R("zoom-in").onclick = () => magnify(true);
+  R("zoom-out").onclick = () => magnify(false);
+  R("plain-zoom").title = "Уменьшить на один шаг. При минимальной клетке перейти к выборке через один бит";
+  R("plain-zoom").onclick = () => {
+    if (cell > (state.centered ? 2 : 1)) return magnify(false);
+    state.stride = state.layout === "sample" ? Math.min(16, state.stride * 2) : 2;
+    state.layout = "sample";
+    panX = panY = 0;
+    zoom = 1;
+    update();
+  };
   R("exact").onclick = () => {
     panX = panY = 0;
     zoom = 1;
@@ -753,8 +798,7 @@
       return;
     }
     magnify(
-      e.deltaY < 0 ? 2 : 0.5,
-      0.125,
+      e.deltaY < 0,
       (e.offsetX - stage.clientWidth / 2) * ratio,
       (e.offsetY - stage.clientHeight / 2) * ratio,
     );
@@ -791,7 +835,9 @@
       const rect = canvas.getBoundingClientRect();
       const px = (clientX - rect.x) * ratio - left,
         py = (clientY - rect.y) * ratio - top;
-      const x = Math.floor((px - (state.turn % 2 ? 0 : rowOffset(Math.floor(py / cell), cell))) / cell);
+      const x = Math.floor(
+        ((px - (state.turn % 2 ? 0 : rowOffset(Math.floor(py / cell), cell))) * halves) / cell,
+      );
       const y = Math.floor((py - (state.turn % 2 ? rowOffset(Math.floor(px / cell), cell) : 0)) / cell);
       return pen.getImageData(x - (columns >> 1), y - (rows >> 1), columns, rows);
     },
@@ -912,7 +958,12 @@
       transport.step(e.key === "ArrowLeft" ? -1 : 1);
     }
   });
-  new ResizeObserver(resize).observe(stage);
+  const observer = new ResizeObserver(resize);
+  try {
+    observer.observe(stage, { box: "device-pixel-content-box" });
+  } catch {
+    observer.observe(stage);
+  }
   window.addEventListener("resize", resize);
   resize();
   update();
