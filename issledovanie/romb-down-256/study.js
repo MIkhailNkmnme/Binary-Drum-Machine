@@ -3,7 +3,7 @@ const fmt=n=>n.toLocaleString('ru-RU');
 const video=$('film');
 const {firstFrame,height,shots,deltas}=document.body.dataset;
 const start=Number(firstFrame),size=Number(height),changes=JSON.parse(deltas);
-video.ontimeupdate=()=>{$('frame').textContent='Кадр '+fmt(Math.min(start+Math.floor(video.currentTime*50),Math.max(...Object.keys(changes))-1))};
+if(video) video.ontimeupdate=()=>{$('frame').textContent='Кадр '+fmt(Math.min(start+Math.floor(video.currentTime*50),Math.max(...Object.keys(changes))-1))};
 for(const b of document.querySelectorAll('[data-t]')){
   b.onclick=()=>{
     const t=Number(b.dataset.t);
