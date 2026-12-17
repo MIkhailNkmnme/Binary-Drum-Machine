@@ -175,7 +175,7 @@
           const radius=d-1-Math.abs(offset);
           for (let r=d-1-radius;r<=Math.min(rows-1,d-1+radius);r+=2) {
             const x=(r<d?upper:lower)+offset,y=(r<d?top:bottom)+r,k=address(x,y);
-            if (k>=0) apply(f,k,read(x-sign,y-1),read(x-sign,y+1),distance===0,x,y);
+            if (k>=0 && !g.skipped?.[k]) apply(f,k,read(x-sign,y-1),read(x-sign,y+1),distance===0,x,y);
           }
         }
       } else {
@@ -190,7 +190,7 @@
             if (bounds && Math.abs(off)<bounds.gap) continue;
             if ((side==='left' && off>0)||(side==='right' && off<0)) continue;
             const x=center+off,k=address(x,y);
-            if (k<0) continue;
+            if (k<0 || g.skipped?.[k]) continue;
             const seed=bounds ? Math.abs(off)===bounds.distance : step===0;
             const parent=previousCenter+off;
             const duplicate=rows===2*d && step===d;
@@ -218,8 +218,9 @@
         apply(f,k,l,r,!l && !r && val[k]===1,x,y);
       }
     }
-    function join(f,before,first) {
+    function join(f,before,first,zeroPairEmpty=false) {
       for (let k=0;k<first.length;k++) {
+        if (zeroPairEmpty && f.val[k]<0) { f.ink[k]=0; continue; }
         if (first[k]===before[k]) continue;
         const second=f.ink[k];
         if (second===before[k]) f.ink[k]=first[k];
@@ -381,7 +382,31 @@
         preview();
       }
       render();
-      anchor.after(box);
+      const simple=el('div',{id:'romb-simple-ink',className:'romb-control-group'});
+      simple.dataset.rombGroup='simple-ink';
+      simple.setAttribute('role','group');
+      simple.setAttribute('aria-label','Чёрно-белая краска');
+      const label=el('div',{className:'romb-group-title',textContent:'Краска ЧБ'});
+      label.dataset.icon='◐';
+      simple.append(label);
+      for (const [code,name,white] of [
+        ['П','Пустота · изначально чёрная',false],
+        ['1Б','Белая единица · исходный цвет',true],
+        ['1Ч','Чёрная единица',false],
+        ['0Б','Белый ноль',true],
+        ['0Ч','Чёрный ноль · исходный цвет',false]
+      ]) {
+        const b=el('button',{type:'button',disabled:true,className:'gz-hx',title:name+' · пока неактивно'});
+        b.setAttribute('aria-label',b.title);
+        const chip=el('span',{className:'gz-ic'});
+        chip.setAttribute('aria-hidden','true');
+        chip.style.cssText='width:12px;height:12px;border:1px solid #82959c;background:'+(white?'#fff':'#000');
+        const face=el('span',{className:'gz-nm',textContent:code});
+        face.dataset.userLabel='';
+        b.append(chip,face);
+        simple.append(b);
+      }
+      anchor.after(box,simple);
     }
     return {mount,reset,restore,begin,pass,finish,join,waveStep,
       get active(){return o.mode!=='off';},

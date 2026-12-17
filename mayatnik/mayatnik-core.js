@@ -32,19 +32,38 @@ const MAYATNIK = (() => {
   }
   // В конусе одной вершины XOR даёт нечётность коэффициента C(row, column).
   const seedConeBit = (row, column) => Number((row & column) === column);
-  function accumulateBit(old, contribution, mode = false) {
+  // Вклад в x переносит ноль из x−dx. Проверка выполняется по снимку до хода,
+  // чтобы записанная раньше в этой же строке единица не подтолкнула следующий ноль.
+  function zeroGate(val, W, dx, lowerDx=dx, split=val.length, wrap=false, rear=true, front=false) {
+    if (!dx && !lowerDx) return null;
+    const before=val.slice();
+    return i=>{
+      const step=i<split?dx:lowerDx;
+      if (!step) return false;
+      const x=i%W, source=x-step, back=source-step;
+      if (!wrap && (source<0 || source>=W)) return false;
+      const row=i-x;
+      if (before[row+(source+W)%W]!==0) return false;
+      if (front && before[i]!==1) return true;
+      return rear && ((!wrap && (back<0 || back>=W)) || before[row+(back+2*W)%W]!==1);
+    };
+  }
+  function accumulateBit(old, contribution, mode = false, zeroPairEmpty = false, blocked = null, i = 0) {
+    if (contribution === 0 && blocked && blocked(i)) return old;
+    // Сравниваем именно записанный бит с поступившим вкладом. Пустота имеет значение −1.
+    if (zeroPairEmpty && old === 0 && contribution === 0) return -1;
     if (!mode || mode === "xor") return Number(old === 1) ^ contribution;
     if (mode === "xnor") return old < 0 ? contribution : 1 ^ old ^ contribution;
     if (mode === "or") return Number(old === 1) | contribution;
     return (old < 0 ? 1 : old) & contribution;
   }
   // CoreBuilder(startCell, buildDown=True, buildUp=False) — вершина в строке 0, глубина D строк
-  function cone(f, a, D, lastAt, stamp, mark, markValue, mode = false) {
-    for (const row of coneRows(f, a, D, lastAt, stamp, mark, markValue, mode)) { /* полный проход */ }
+  function cone(f, a, D, lastAt, stamp, mark, markValue, mode = false, zeroPairEmpty = false, blocked = null) {
+    for (const row of coneRows(f, a, D, lastAt, stamp, mark, markValue, mode, zeroPairEmpty, blocked)) { /* полный проход */ }
   }
   // Тот же проход можно остановить после каждой строки. Между шагами
   // временная единица родительской вершины не остаётся в видимом поле.
-  function* coneRows(f, a, D, lastAt, stamp, mark, markValue, mode = false) {
+  function* coneRows(f, a, D, lastAt, stamp, mark, markValue, mode = false, zeroPairEmpty = false, blocked = null) {
     const { W, H, val } = f;
     if (a < 0 || a >= W) return;
     if (val[a] === -1) { val[a] = 1; if (lastAt) lastAt[a] = stamp; }
@@ -61,7 +80,7 @@ const MAYATNIK = (() => {
       for (; c <= end && c < W; c += 2) {
         const L = c > 0 ? val[up + c - 1] : 0, R = c + 1 < W ? val[up + c + 1] : 0;
         const i = row + c, old = val[i];
-        const nv = accumulateBit(old, (L === 1) ^ (R === 1), mode);
+        const nv = accumulateBit(old, (L === 1) ^ (R === 1), mode, zeroPairEmpty, blocked, i);
         if (lastAt && nv !== old) lastAt[i] = stamp;
         if (mark) mark[i] = markValue;
         val[i] = nv;
@@ -154,6 +173,6 @@ const MAYATNIK = (() => {
     for (let j = 0; j < k; j++) { const o = offset(mode, j); if (o < lo) lo = o; if (o > hi) hi = o; }
     return [lo, hi];
   }
-  return { field, seedGapDirection, fillSeedGaps, seedConeBit, accumulateBit, cone, conePair, coneRows, conePairRows, offset, geometry, tint, tintPair, span };
+  return { field, seedGapDirection, fillSeedGaps, seedConeBit, zeroGate, accumulateBit, cone, conePair, coneRows, conePairRows, offset, geometry, tint, tintPair, span };
 })();
 if (typeof module !== 'undefined') module.exports = MAYATNIK;

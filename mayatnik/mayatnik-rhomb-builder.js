@@ -270,7 +270,7 @@
   // Merge only its change into the common result, as in simultaneousPasses.
   function makeRenderer(core = MAYATNIK) {
     let tile = new Int8Array(0), result;
-    return function advance(field, items, at, mode, draw, corners, offsets, seeds, rowOrigin=0) {
+    return function advance(field, items, at, mode, draw, corners, offsets, seeds, rowOrigin=0, zeroPairEmpty=false, gateZeros=false) {
       const {W,H,val} = field;
       const single=items.length===1 && !items[0].evenRoute && corners.size===1 && offsets.length===1 &&
         !["double","inward"].includes(items[0].mode);
@@ -287,7 +287,8 @@
         if (tile.length < w*h) tile = new Int8Array(w*h);
         const local = {W:w,H:h,val:tile.subarray(0,w*h)};
         const sx = p.flipX ? -1 : 1, sy = p.flipY ? -1 : 1;
-        for (const pos of positions(p,at)) for (const offset of offsets) {
+        const now=positions(p,at), prior=gateZeros && at ? positions(p,at-1) : null;
+        for (const pos of now) for (const offset of offsets) {
           const x = clamp(pos.x+offset,e.l,W-e.r-1), top = pos.y-half(p);
           let lo = pos.y-e.t, hi = pos.y+e.b;
           if (rowParity >= 0) {
@@ -311,7 +312,9 @@
                 tile[start+r+1+j] = c<0 || c>=W ? -1 : val[row+sx*j];
               }
             }
-            draw(local,r+1,corner);
+            const last=prior?.[now.indexOf(pos)] ?? prior?.[0];
+            const dx=last ? sx*Math.sign(x-clamp(last.x+offset,e.l,W-e.r-1)) : 0;
+            draw(local,r+1,corner,dx);
             if (seeds) {
               const ax = corner === 1 ? r : corner === 2 ? -r : 0;
               const ay = corner === 3 ? h-1 : corner ? r : 0;
@@ -328,9 +331,10 @@
               const left=Math.min(span,p.flipX?e.r:e.l), right=Math.min(span,p.flipX?e.l:e.r);
               for (let j=-left;j<=right;j++) {
                 const i = row+sx*j, next = tile[start+j], old = val[i];
+                if (zeroPairEmpty && next < 0 && old === 0 && output[i] === 0) output[i] = -1;
                 if (old === next || next < 0) continue;
                 const bit = old >= 0 && parity ? old ^ next ^ inverse : next;
-                output[i] = single ? next : core.accumulateBit(output[i],bit,mode);
+                output[i] = single ? next : core.accumulateBit(output[i],bit,mode,zeroPairEmpty);
               }
             }
           }

@@ -475,7 +475,7 @@
     searchAxes: false, cornerPhases: false, cornerGrid: false, cornerGridMirrorBottom: false, cornerGridBottomFirst: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: true,
     lowerPairXor: pairwiseLowerByDefault, lowerLeftTurn: false, reflectedLowerInverse: false, middleRowMode: "single",
-    zeroBottomTip: false, alternateXor: false, buildMode: "xor",
+    zeroBottomTip: false, alternateXor: false, buildMode: "xor", zeroPairEmpty:false, zeroNeedsOne:false, zeroFrontOne:false,
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
     fractalUpper: false, fractalLower: false, fractalRhombs: false, fractalLevel: 1, fractalDownMode: "off"};
   const overviewContext = !hubFour ? overviewCanvas?.getContext("2d") : null;
@@ -487,6 +487,130 @@
     window.frameElement?.id === "universalStage";
   const mainTab = pairwiseLowerByDefault && (window.parent === window || scenePlayer) && !assemblyFormat;
   const inkLab = draftTwo && mainTab && !scenePlayer ? window.RhombInkLab?.create() : null;
+  // Ручной ход заменяет один автоматический проход, обе координаты относятся
+  // к одному кадру. Позиции сохраняются относительно середины поля.
+  let manualTurns=[];
+  const moveButtons=[];
+  function validTurns(list) {
+    return Array.isArray(list) && list.every((p,i)=>Array.isArray(p) && p.length===4 &&
+      p.every(Number.isSafeInteger) && p[0]>=1 && p[0]<=maxFrame && (!i || list[i-1][0]<p[0]) &&
+      Math.abs(p[1])<=maxFrame && Math.abs(p[2])<=maxFrame && Math.abs(p[3])<=1);
+  }
+  function turnAt(t) {
+    let lo=0,hi=manualTurns.length;
+    while (lo<hi) {
+      const mid=(lo+hi)>>>1;
+      if (manualTurns[mid][0]<=t) lo=mid+1;
+      else hi=mid;
+    }
+    return manualTurns[lo-1];
+  }
+  function turnPadding(turns) {
+    let reach=0;
+    for (const t of turns) reach=Math.max(reach,Math.abs(t[2]));
+    return 4*Math.ceil(reach/2);
+  }
+  function manualField() {
+    return draftTwo && !builder?.active && selectedAssembly!=="four" && !fractalActive() && !hubTriangleFeed;
+  }
+  function canSteer() {
+    return mainTab && !scenePlayer && manualField() && field && !fieldWave?.values &&
+      !fieldResize && !recording && !liveRecorder?.active && frame<maxFrame;
+  }
+  function manualPoint(turn) {
+    return {center:clamp(horizontalCenter()+turn[1],0,field.W-1),
+      top:clamp(verticalCenter()+turn[2],verticalFirst(),verticalFirst()+verticalPositions()-1),dx:turn[3]};
+  }
+  function steer(dx,dy) {
+    if (!canSteer()) return;
+    stop();
+    const from=sourceRhombs(false)[0] ?? {center:column,top:verticalCenter()};
+    const x=from.center+dx, y=from.top+dy;
+    const turn=[frame+1,x-horizontalCenter(),y-verticalCenter(),dx];
+    const next=manualTurns.filter(p=>p[0]<=frame);
+    next.push(turn);
+    if(!isVertical() && !usesVertexRoute()) {
+      const H=rhombRows()+turnPadding(next);
+      if (H>maxBuilderHeight(field.W)) {fieldError="Для ручного хода не хватает места в поле.";redraw();return;}
+      if (H<field.H) {
+        manualTurns=next;
+        const scene=captureShareScene();
+        scene.routes=scene.routes.map(entries=>new Map(entries));
+        scene.frame=frame+1;
+        scene.lap=0;
+        reset(scene,{keepScale:true});
+        save();
+        return;
+      }
+      if(H>field.H) {
+        growFieldToReach(null,null,H);
+        updateCheckpointBudget();
+      }
+    }
+    if (openFieldWidth) growFieldToReach(Math.abs(turn[1])+vertexSideReach(),null);
+    if (openFieldHeight) growFieldToReach(null,Math.abs(turn[2]));
+    manualTurns=next;
+    for (const t of checkpoints.keys()) if (t>frame) checkpoints.delete(t);
+    phasePreviews?.clear();
+    sequenceSearch?.invalidate();
+    configureCycle();
+    subframe=0;
+    fieldError="";
+    advanceFrame();
+    syncTransport();syncEdgeButtons();save();announcePosition();redraw();
+  }
+  function clearTurns() {
+    if (!manualTurns.length || !canSteer()) return;
+    stop();
+    manualTurns=[];
+    const scene=captureShareScene();
+    scene.routes=scene.routes.map(entries=>new Map(entries));
+    scene.lap=0;
+    reset(scene,{keepScale:true});
+    save();
+  }
+  function mountSteering(anchor) {
+    const pad=document.createElement("div");
+    pad.id="romb-manual-pad";
+    pad.style.cssText="display:grid;grid-template-columns:repeat(3,38px);gap:3px;width:120px";
+    pad.setAttribute("role","group");pad.setAttribute("aria-label","Ручной ход маятника");
+    const labels=["Вверх и влево","Вверх","Вверх и вправо","Влево","Удалить ручные ходы и пересчитать кадр","Вправо","Вниз и влево","Вниз","Вниз и вправо"];
+    Array.from("↖↑↗←↶→↙↓↘").forEach((icon,i)=>{
+      const b=document.createElement("button");
+      b.type="button";b.id="romb-manual-"+i;b.className="gz-hx";
+      b.style.cssText="width:38px;min-width:0;justify-content:center;padding:0;font:16px system-ui";
+      b.title=i===4?labels[i]:"Ручной ход на одну клетку · "+labels[i];
+      b.setAttribute("aria-label",b.title);
+      b.dataset.userLabel="";
+      const face=document.createElement("span");
+      face.className="gz-nm";face.textContent=icon;face.dataset.userLabel="";
+      face.style.cssText="position:relative;z-index:1;font:17px/20px system-ui;color:#e1f2ec;overflow:visible";
+      b.append(face);
+      b.onclick=i===4?clearTurns:()=>steer(i%3-1,Math.floor(i/3)-1);
+      pad.append(b);moveButtons.push(b);
+    });
+    anchor.after(pad);
+  }
+  const zeroButtons=new Map();
+  if (draftTwo && mainTab && !scenePlayer) {
+    const pair=byId("romb-build-xor").parentElement;
+    let anchor=pair;
+    for (const [key,id,text,title] of [
+      ["zeroPairEmpty","romb-zero-empty","0 на 0 → ∅","Если в записанный ноль приходит ноль, оставить пустую клетку"],
+      ["zeroFrontOne","romb-zero-front","1 спереди","Ноль ходит только с единицей впереди в той же строке. Две включённые проверки требуют единиц с обеих сторон."],
+      ["zeroNeedsOne","romb-zero-push","1 сзади","Ноль ходит только с единицей сзади в той же строке. Иначе он остаётся и не передаёт вклад."]
+    ]) {
+      const b=document.createElement("button");
+      b.type="button"; b.id=id; b.className="gz-hx"; b.title=title;
+      b.setAttribute("aria-label",title); b.setAttribute("aria-pressed","false");
+      const label=document.createElement("span");
+      label.className="gz-nm"; label.textContent=text; b.append(label);
+      b.addEventListener("click",()=>chooseBuildMode(options.buildMode,key));
+      zeroButtons.set(key,b);
+      anchor.after(b);anchor=b;
+    }
+    mountSteering(anchor);
+  }
   const modernTransport = (draftTwo && mainTab) || (hubScene && !hubTriangleFeed);
   const mobileDraft = draftTwo && mainTab
     ? window.matchMedia?.(tabletCompat ? "all" : "(max-width: 640px), (max-width: 900px) and (pointer: coarse), (max-width: 1024px) and (max-height: 640px) and (pointer: coarse)")
@@ -1105,6 +1229,10 @@
     options.fillBetween = saved.fillBetween === true && !options.fillBetweenFour;
     options.fillBetweenVertical = saved.fillBetweenVertical !== false;
     options.fillBetweenHorizontal = saved.fillBetweenHorizontal !== false;
+    options.zeroPairEmpty = draftTwo && saved.zeroPairEmpty === true;
+    manualTurns=draftTwo && validTurns(saved.manualTurns) ? saved.manualTurns : [];
+    options.zeroFrontOne = draftTwo && saved.zeroFrontOne === true;
+    options.zeroNeedsOne = draftTwo && saved.zeroNeedsOne === true;
     options.buildMode = ["xor", "xnor", "or", "and"].includes(saved.buildMode) ? saved.buildMode
       : saved.buildAnd === true ? "and" : "xor";
     options.triangleOnly = !hubFour && saved.triangleOnly === true;
@@ -1265,6 +1393,7 @@
     const heightChoice = heightFactor?.value || width.value;
     return {
       ...(builder?.active ? {rhombBuilder:builder.capture()} : {}),
+      ...(manualTurns.length ? {manualTurns} : {}),
       rows: Number(size.value), factor: ["unlimited", "fraction"].includes(width.value) ? width.value : Number(width.value),
       step: stepCount(), speed: Number(speed.value),
       verticalMotion: verticalMotion.value, halves: {x: halves.x?.value, y: halves.y?.value},
@@ -1824,6 +1953,7 @@
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges,
       ...(verticalParts() ? [verticalCut, verticalPace] : []),
       options.triangleOnly, options.triangleSide, options.singleMiddleRow, options.lowerPairXor, options.zeroBottomTip, options.alternateXor,
+      ...(options.zeroPairEmpty ? ["00-empty"] : []), ...(options.zeroNeedsOne ? ["zero-push"] : []), ...(options.zeroFrontOne ? ["zero-front"] : []),
       options.vertexRoute, options.vertexAntistep, options.vertexBothSides,
       options.fractalUpper, options.fractalLevel, options.fractalDownMode, ...(options.fractalLower ? ["lower", fractalLowerRate.numerator, fractalLowerRate.denominator] : []),
       ...(options.lowerLeftTurn && canTurnLowerLeft() ? ["turn-lower-left"] : []),
@@ -1896,7 +2026,7 @@
       rows, widthChoice: axis === "x" ? choice : width.value, heightChoice: axis === "y" ? choice : heightFactor?.value,
       widthFraction: axis === "x" ? fraction : fractions.x, heightFraction: axis === "y" ? fraction : fractions.y,
       widthSubtractOne: subtractOne,
-      extraRows:builder?.extraRows,
+      extraRows:builder?.extraRows || (manualField() && !isVertical() && !usesVertexRoute()?turnPadding(manualTurns):0),
       horizontal: isHorizontal() || usesVertexRoute(), vertical: isVertical() || usesVertexRoute(), rhombHeight: rhombRows(rows / 2)
     });
   }
@@ -2330,7 +2460,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (inkLab?.active || builder?.active || sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
+    if (manualTurns.length || options.zeroPairEmpty || options.zeroNeedsOne || options.zeroFrontOne || inkLab?.active || builder?.active || sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
         options.reflectedLowerInverse || options.middleRowMode !== "single" || alternatesDirection() || usesVertexRoute() ||
         [...bounceChanges.values()].some(Boolean) || [...insideBounceChanges.values()].some(Boolean) ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
@@ -2616,6 +2746,8 @@
       }
     }
     syncGifCropLockButton(gifCropLockButton, view);
+    moveButtons.forEach((b,i)=>b.disabled=!canSteer() || (i===4 && !manualTurns.length));
+    for (const [key,b] of zeroButtons) b.setAttribute("aria-pressed",String(options[key]));
     for (const button of buildModeButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.rombBuildMode === options.buildMode));
     }
@@ -2815,8 +2947,13 @@
     return Math.abs(branch.column - previous) === 1;
   }
 
+  function motionGate(f, dx, lowerDx=dx, split=f.val.length, wrap=false) {
+    if (!options.zeroNeedsOne && !options.zeroFrontOne) return null;
+    return MAYATNIK.zeroGate(f.val,f.W,dx,lowerDx,split,wrap,options.zeroNeedsOne,options.zeroFrontOne);
+  }
+
   function buildPass(upperColumn, lowerColumn, mode, upperTop = 0, lowerTop = 0,
-      corner = vertexCorner(options.vertexRoute, options.triangleOnly, frame), side = triangleSide()) {
+      corner = vertexCorner(options.vertexRoute, options.triangleOnly, frame), side = triangleSide(), dx=0, lowerDx=dx) {
     invalidateContourRegions();
     const radius = depth - 1;
     const foldX = foldsPassHorizontally() && (Math.min(upperColumn, lowerColumn) < radius ||
@@ -2832,13 +2969,16 @@
     const draw = rowVertexRoute() ? drawRowVertices
       : options.triangleOnly && options.vertexRoute === "baseUp" ? drawBaseUpTriangle
       : fromBottom ? drawUpwardPass : drawPass;
+    const blocked=motionGate(field,dx,lowerDx,(lowerTop+depth)*field.W,routeWrap);
+    const skipped=blocked && inkLab?.active ? new Uint8Array(field.val.length) : null;
+    const gate=skipped ? i=>Boolean(skipped[i]=Number(blocked(i))) : blocked;
     if (foldX || foldY || side !== "both") {
-      drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw, corner, side);
+      drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw, corner, side, gate);
     } else {
-      draw(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, options, corner);
+      draw(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, options, corner, gate);
     }
     if (inkLab?.active) inkLab.pass(field, {
-      depth,rows,upper:upperColumn,lower:lowerColumn,top:upperTop,bottom:lowerTop,side,corner,
+      depth,rows,skipped,upper:upperColumn,lower:lowerColumn,top:upperTop,bottom:lowerTop,side,corner,
       up:fromBottom || (options.triangleOnly && options.vertexRoute==="baseUp"),
       band:rowVertexRoute() ? r=>vertexRowBand(options.vertexRoute,depth,r) : null,
       mapX:foldX ? x=>MayatnikEdgeFlow.mapColumn(x,field.W,!routeWrap) : null,
@@ -2917,7 +3057,7 @@
     return options.triangleOnly && !fractalActive() ? options.triangleSide : "both";
   }
 
-  function drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw, corner, side) {
+  function drawNarrowPass(upperColumn, lowerColumn, mode, upperTop, lowerTop, foldX, draw, corner, side, gate) {
     const {W, H, val} = field;
     const rows = rhombRows();
     const padding = foldX ? depth - 1 : 0;
@@ -2937,7 +3077,11 @@
       }
     }
     // Use the usual neighbors across the center during this pass, then write only the selected half.
-    draw(narrowPassField, depth, upperColumn - startColumn, lowerColumn - startColumn, mode, 0, 0, options, corner);
+    const localGate=gate && (i=>{
+      const r=Math.floor(i/wide), y=r+(r<depth?upperTop:lowerTop), x=i%wide+startColumn;
+      return y>=0 && y<H && x>=0 && x<W && gate(y*W+x);
+    });
+    draw(narrowPassField, depth, upperColumn - startColumn, lowerColumn - startColumn, mode, 0, 0, options, corner,localGate);
 
     for (const fold of [false, true]) {
       for (let row = 0; row < rows; row++) {
@@ -2971,7 +3115,7 @@
           const bit = working[source + c];
           if (bit < 0) continue;
           const i = world + MayatnikEdgeFlow.mapColumn(c, W, !routeWrap);
-          val[i] = MAYATNIK.accumulateBit(val[i], bit, mode);
+          val[i] = MAYATNIK.accumulateBit(val[i], bit, mode, options.zeroPairEmpty, gate, i);
         }
       }
     }
@@ -2996,7 +3140,7 @@
     return {distance, span, gap};
   }
 
-  function drawRowVertices({W, val}, d, upperColumn, lowerColumn, mode, upperTop, lowerTop, settings) {
+  function drawRowVertices({W, val}, d, upperColumn, lowerColumn, mode, upperTop, lowerTop, settings, _corner, gate) {
     const rows = settings.triangleOnly ? d : 2*d - Number(settings.singleMiddleRow);
     let parent = 0, previousCenter = upperColumn;
     for (let r = 0; r < rows; r++) {
@@ -3015,14 +3159,14 @@
         // The two tips are fixed ones, never an extra XOR contribution.
         // At the centre the loop visits the shared tip exactly once.
         if (dx === distance) val[i] = 1;
-        else if (r) val[i] = MAYATNIK.accumulateBit(val[i], neighboringXor(source, base, x + shift, W), mode);
+        else if (r) val[i] = MAYATNIK.accumulateBit(val[i], neighboringXor(source, base, x + shift, W), mode, options.zeroPairEmpty, gate, i);
       }
       parent = row;
       previousCenter = center;
     }
   }
 
-  function drawCornerCone(field, center, tipRow, length, corner, mode) {
+  function drawCornerCone(field, center, tipRow, length, corner, mode, gate) {
     const {W, H, val} = field;
     const sign = corner === 1 ? 1 : -1;
     const apexX = center + sign * (length - 1);
@@ -3042,12 +3186,12 @@
         const b = (row === 1 && step === 1) ||
           (towardTip >= 0 && towardTip < W && parentY < H && val[parentY * W + towardTip] === 1);
         const i = y * W + x;
-        val[i] = MAYATNIK.accumulateBit(val[i], a ^ b, mode);
+        val[i] = MAYATNIK.accumulateBit(val[i], a ^ b, mode, options.zeroPairEmpty, gate, i);
       }
     }
   }
 
-  function drawBaseUpTriangle({W, val}, depth, center, _lowerColumn, mode, top) {
+  function drawBaseUpTriangle({W, val}, depth, center, _lowerColumn, mode, top, _bottom, _settings, _corner, gate) {
     const radius = depth - 1;
     const left = center - radius;
     const base = (top + radius) * W;
@@ -3060,12 +3204,12 @@
       const start = center - r;
       for (let c = start < 0 ? start & 1 : start; c <= center + r && c < W; c += 2) {
         const i = row + c;
-        val[i] = MAYATNIK.accumulateBit(val[i], neighboringXor(val, row + W, c, W), mode);
+        val[i] = MAYATNIK.accumulateBit(val[i], neighboringXor(val, row + W, c, W), mode, options.zeroPairEmpty, gate, i);
       }
     }
   }
 
-  function drawUpwardPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, passOptions) {
+  function drawUpwardPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, passOptions, _corner, gate) {
     const {singleMiddleRow, lowerPairXor, middleRowMode} = passOptions;
     const {W, val} = field;
     const lowerLast = depth - 1 - Number(singleMiddleRow);
@@ -3078,7 +3222,7 @@
       const right = Math.min(lowerColumn + r, W - 1);
       for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
         const i = row + c;
-        val[i] = MAYATNIK.accumulateBit(val[i], neighboringXor(val, row + W, c, W), mode);
+        val[i] = MAYATNIK.accumulateBit(val[i], neighboringXor(val, row + W, c, W), mode, options.zeroPairEmpty, gate, i);
       }
     }
 
@@ -3097,7 +3241,7 @@
       const contribution = singleMiddleRow ? neighboringXor(seed, seedRow, source, W)
         : Number(sourceBit === 1);
       const i = upperBase + c;
-      val[i] = middleRowMode === "duplicate" ? sourceBit : MAYATNIK.accumulateBit(val[i], contribution, mode);
+      val[i] = middleRowMode === "duplicate" ? sourceBit : MAYATNIK.accumulateBit(val[i], contribution, mode, options.zeroPairEmpty, gate, i);
     }
 
     const pairInversion = Number(mode === "xnor");
@@ -3114,28 +3258,29 @@
         const contribution = lowerPairXor ? neighboringXor(parents, parentRow, c + offset, W) ^ pairInversion
           : (prefix ^= c > 0 && val[parentRow + c - 1] === 1);
         const i = row + c;
-        val[i] = MAYATNIK.accumulateBit(val[i], contribution, mode);
+        val[i] = MAYATNIK.accumulateBit(val[i], contribution, mode, options.zeroPairEmpty, gate, i);
       }
     }
     finishMiddleAndLower(field, depth, upperColumn, lowerColumn, upperTop, lowerTop, passOptions);
   }
 
   function drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, passOptions = {},
-      corner = vertexCorner(passOptions.vertexRoute ?? "ordinary", passOptions.triangleOnly, frame)) {
+      corner = vertexCorner(passOptions.vertexRoute ?? "ordinary", passOptions.triangleOnly, frame), gate) {
     const {singleMiddleRow = true, triangleOnly} = passOptions;
     const {W, H, val} = field;
     const rows = 2 * depth - Number(singleMiddleRow);
-    if (corner) drawCornerCone(field, upperColumn, upperTop, depth, corner, mode);
+    if (corner) drawCornerCone(field, upperColumn, upperTop, depth, corner, mode, gate);
     else {
       const upperField = H === rows ? field : {W, H: depth, val: val.subarray(upperTop * W, (upperTop + depth) * W)};
-      MAYATNIK.cone(upperField, upperColumn, depth, null, undefined, null, undefined, mode);
+      MAYATNIK.cone(upperField, upperColumn, depth, null, undefined, null, undefined, mode, options.zeroPairEmpty,
+        gate && upperField!==field ? i=>gate(i+upperTop*W) : gate);
     }
     if (triangleOnly) return;
 
     if (passOptions.lowerLeftTurn && canTurnLowerLeft()) {
-      drawTurnedLowerLeft(field, depth, upperColumn, lowerColumn, upperTop, lowerTop);
+      drawTurnedLowerLeft(field, depth, upperColumn, lowerColumn, upperTop, lowerTop, gate);
     } else {
-      drawLowerPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, passOptions);
+      drawLowerPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, passOptions, gate);
     }
     finishMiddleAndLower(field, depth, upperColumn, lowerColumn, upperTop, lowerTop, passOptions);
   }
@@ -3164,7 +3309,7 @@
     }
   }
 
-  function drawTurnedLowerLeft({W, val}, depth, upperColumn, lowerColumn, upperTop, lowerTop) {
+  function drawTurnedLowerLeft({W, val}, depth, upperColumn, lowerColumn, upperTop, lowerTop, gate) {
     const radius = depth - 1;
     const upperBase = (upperTop + radius) * W, lowerBase = (lowerTop + radius) * W;
     // Freeze the incoming row before split halves or neighbouring passes can overlap it.
@@ -3184,7 +3329,7 @@
           continue;
         }
         const contribution = Number(ordinary[k - 1] === 1) ^ Number(ordinary[k + 1] === 1);
-        ordinary[k] = MAYATNIK.accumulateBit(val[row + x], contribution, "xor");
+        ordinary[k] = MAYATNIK.accumulateBit(val[row + x], contribution, "xor", options.zeroPairEmpty, gate, row + x);
         if (dx > 0) val[row + x] = ordinary[k];
       }
     }
@@ -3206,14 +3351,14 @@
           const below = val[i + W + 1];
           const hasParentColumn = x + 1 < W;
           const contribution = Number(hasParentColumn && above === 1) ^ Number(hasParentColumn && below === 1);
-          val[i] = MAYATNIK.accumulateBit(val[i], contribution, "xor");
+          val[i] = MAYATNIK.accumulateBit(val[i], contribution, "xor", options.zeroPairEmpty, gate, i);
         }
       }
     }
   }
 
   function drawLowerPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop,
-      {singleMiddleRow = true, lowerPairXor = false, middleRowMode, zeroBottomTip = false} = {}) {
+      {singleMiddleRow = true, lowerPairXor = false, middleRowMode, zeroBottomTip = false} = {}, gate) {
     const {W, val} = field;
     const rows = 2 * depth - Number(singleMiddleRow);
     const shift = upperColumn - lowerColumn;
@@ -3234,7 +3379,7 @@
         const source = c - 1 + shift;
         prefix ^= c > 0 && source >= 0 && source < W && seed[seedRow + source] === 1;
         const i = lowerRow + c;
-        val[i] = MAYATNIK.accumulateBit(val[i], prefix, mode);
+        val[i] = MAYATNIK.accumulateBit(val[i], prefix, mode, options.zeroPairEmpty, gate, i);
       }
     } else if (!singleMiddleRow) {
       // Copy the widest row onto the lower axis before narrowing.
@@ -3244,7 +3389,7 @@
         const i = lowerRow + c;
         const source = c + shift;
         const bit = source >= 0 && source < W ? seed[seedRow + source] : -1;
-        val[i] = middleRowMode === "duplicate" ? bit : MAYATNIK.accumulateBit(val[i], Number(bit === 1), mode);
+        val[i] = middleRowMode === "duplicate" ? bit : MAYATNIK.accumulateBit(val[i], Number(bit === 1), mode, options.zeroPairEmpty, gate, i);
       }
     }
 
@@ -3262,7 +3407,7 @@
         for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
           const i = row + c;
           const contribution = neighboringXor(parents, parentRow, c + offset, W) ^ pairInversion;
-          val[i] = MAYATNIK.accumulateBit(val[i], contribution, mode);
+          val[i] = MAYATNIK.accumulateBit(val[i], contribution, mode, options.zeroPairEmpty, gate, i);
         }
       }
       return;
@@ -3280,7 +3425,7 @@
         const i = row + c;
         prefix ^= c > 0 && val[i - W - 1] === 1;
         const contribution = prefix ^ Number(zeroBottomTip && radius === 0);
-        val[i] = MAYATNIK.accumulateBit(val[i], contribution, mode);
+        val[i] = MAYATNIK.accumulateBit(val[i], contribution, mode, options.zeroPairEmpty, gate, i);
       }
     }
   }
@@ -3495,13 +3640,13 @@
     if (options.vertexRoute === "opposing") corners.add(vertexCorner("ccw",false,frame));
     const shift = usesVertexRoute() && options.vertexAntistep && frame ? (frame%2 ? 1 : -1) : 0;
     const offsets = usesVertexSides() ? [shift-1,shift+1] : [shift];
-    const pass = builder.advance(frame,options.buildMode,(tile,d,from)=>{
+    const pass = builder.advance(frame,options.buildMode,(tile,d,from,dx)=>{
       const singleMiddleRow = tile.H%2 === 1;
       const settings = {...options,triangleOnly:false,singleMiddleRow,lowerLeftTurn:false,
         middleRowMode:singleMiddleRow ? (options.middleRowMode==="solid" ? "solid" : "single") : "duplicate"};
       const draw = rowVertexRoute() ? drawRowVertices : from===3 ? drawUpwardPass : drawPass;
-      draw(tile,d,d,d,options.buildMode,0,0,settings,from);
-    },corners,offsets,initialApexSeeds,fieldRowOrigin());
+      draw(tile,d,d,d,options.buildMode,0,0,settings,from,motionGate(tile,dx));
+    },corners,offsets,initialApexSeeds,fieldRowOrigin(),options.zeroPairEmpty,options.zeroNeedsOne || options.zeroFrontOne);
     column = pass.column;
     firstPaintedRow = Math.min(firstPaintedRow,pass.first);
     endPaintedRow = Math.max(endPaintedRow,pass.last);
@@ -3509,6 +3654,17 @@
   }
 
   function advanceBits() {
+    const turn=manualTurns.length && manualField() && turnAt(frame+1);
+    if (turn && turn[0]===frame+1) {
+      if (openFieldWidth) growFieldToReach(Math.abs(turn[1])+vertexSideReach(),null);
+      if (openFieldHeight) growFieldToReach(null,Math.abs(turn[2]));
+      routeWrap=currentWrap();routeWrapY=currentWrapY();
+      const point=manualPoint(turn);
+      column=point.center;
+      passAt(point,point);
+      frame++;
+      return;
+    }
     if (builder?.active) return advanceBuilder();
     if (selectedAssembly === "four") {
       fourPendulums.advance(field, frame, (pass, extent) => {
@@ -3583,7 +3739,7 @@
 
   function advanceFractal() {
     if (frame === 0) {
-      MAYATNIK.cone(field, depth - 1, depth, null, undefined, null, undefined, options.buildMode);
+      MAYATNIK.cone(field, depth - 1, depth, null, undefined, null, undefined, options.buildMode,options.zeroPairEmpty);
       firstPaintedRow = 0;
       endPaintedRow = depth;
     } else {
@@ -3618,7 +3774,8 @@
         const b = col < anchor + row ? val[parent + col + 1] : -1;
         if (a < 0 && b < 0) { val[offset + col] = -1; continue; }
         const x = Number(a === 1), y = Number(b === 1);
-        val[offset + col] = rule === "xnor" ? 1 ^ x ^ y : rule === "or" ? x | y : rule === "and" ? x & y : x ^ y;
+        const incoming = rule === "xnor" ? 1 ^ x ^ y : rule === "or" ? x | y : rule === "and" ? x & y : x ^ y;
+        val[offset+col]=options.zeroPairEmpty && incoming===0 && val[offset+col]===0 ? -1 : incoming;
       }
     }
     firstPaintedRow = 0;
@@ -3724,7 +3881,7 @@
             const bit = distance === 1 ? 1
               : (col > left && val[parent + col - 1] === 1) ^ (col < right && val[parent + col + 1] === 1);
             const index = row + col;
-            val[index] = MAYATNIK.accumulateBit(val[index], bit, mode);
+            val[index] = MAYATNIK.accumulateBit(val[index], bit, mode, options.zeroPairEmpty);
           }
         }
       }
@@ -3765,18 +3922,18 @@
     return maximum % 2 ? maximum : maximum - 1;
   }
 
-  function growFieldToReach(xReach, yReach) {
+  function growFieldToReach(xReach, yReach, manualHeight=0) {
     const {W, H, val} = field;
     const needWidth = xReach == null ? W : 2 * (xReach + depth - 1) + 1;
-    const needHeight = yReach == null ? H : 2 * (yReach + depth) + 1;
+    const needHeight = manualHeight || (yReach == null ? H : 2 * (yReach + depth) + 1);
     if (needWidth <= W && needHeight <= H) return;
     const message = "Достигнут предел памяти для растущего поля. Уменьшите высоту ромба или размер поля.";
     const widthLimit = unlimitedSizeLimit(Math.max(H, needHeight));
     if (needWidth > widthLimit && needWidth > W) throw new RangeError(message);
     const columns = needWidth > W ? Math.min(widthLimit, Math.max(needWidth, 2 * W + 1)) : W;
-    const heightLimit = unlimitedSizeLimit(columns);
+    const heightLimit = manualHeight ? maxBuilderHeight(columns) : unlimitedSizeLimit(columns);
     if (needHeight > heightLimit && needHeight > H) throw new RangeError(message);
-    const rows = needHeight > H ? Math.min(heightLimit, Math.max(needHeight, 2 * H + 1)) : H;
+    const rows = manualHeight || (needHeight > H ? Math.min(heightLimit, Math.max(needHeight, 2 * H + 1)) : H);
     let expanded;
     try {
       expanded = MAYATNIK.field(columns, rows, "empty");
@@ -3914,13 +4071,15 @@
   }
 
   function axisPoint(branch, at = frame) {
-    const point = isVertical() ? {center: horizontalCenter(), top: branch.column} : {center: branch.column, top: 0};
+    const turn=manualTurns.length && !isVertical() && manualField() ? turnAt(at+1) : null;
+    const top=turn ? manualPoint(turn).top : manualTurns.length && manualField() && !usesVertexRoute() ? verticalCenter() : 0;
+    const point = isVertical() ? {center: horizontalCenter(), top: branch.column} : {center: branch.column, top};
     return vertexStepPoint(point, at);
   }
 
   function lowerPoint(upper) {
     const center = isHorizontal() && splitAxis("x") ? field.W - 1 - upper.center : upper.center;
-    if (!isVertical() || !splitAxis("y")) return {center, top: upper.top};
+    if (!isVertical() || !splitAxis("y")) return {center, top: upper.top,dx:isHorizontal() && splitAxis("x") ? -upper.dx : upper.dx};
     const first = verticalFirst();
     const mirror = 2 * verticalCenter() - upper.top;
     const top = openFieldHeight ? mirror : first + MayatnikEdgeFlow.mapColumn(mirror - first, verticalPositions(), !routeWrapY);
@@ -3933,13 +4092,13 @@
     const counterCorner = options.vertexRoute === "opposing"
       ? vertexCorner("ccw", options.triangleOnly, frame) : corner;
     if (corner === counterCorner) {
-      buildPass(upper.center, lower.center, options.buildMode, upper.top, lower.top, corner, upper.cutSide);
+      buildPass(upper.center, lower.center, options.buildMode, upper.top, lower.top, corner, upper.cutSide,upper.dx,lower.dx);
       return;
     }
     // Shared vertices make one pass. Opposite vertices read the same field.
     simultaneousPasses(upper, upper, lower, lower,
-      (first, last) => buildPass(first.center, last.center, options.buildMode, first.top, last.top, corner, first.cutSide),
-      (first, last) => buildPass(first.center, last.center, options.buildMode, first.top, last.top, counterCorner, first.cutSide));
+      (first, last) => buildPass(first.center, last.center, options.buildMode, first.top, last.top, corner, first.cutSide,first.dx,last.dx),
+      (first, last) => buildPass(first.center, last.center, options.buildMode, first.top, last.top, counterCorner, first.cutSide,first.dx,last.dx));
   }
 
   function passAt(upper, lower = lowerPoint(upper)) {
@@ -4003,17 +4162,19 @@
       for (let i = 0; i < data.length; i++) {
         const old = data[i], next = val[start + i];
         val[start + i] = old;
-        if (next === old) data[i] = -1;
+        if (options.zeroPairEmpty && old===0 && next===-1) data[i]=-2;
+        else if (next === old) data[i] = -1;
         else data[i] = old >= 0 && parity ? old ^ next ^ inversion : next;
       }
     }
     drawSecond(second, secondLower);
     for (const {start, data} of saved) {
       for (let i = 0; i < data.length; i++) {
-        if (data[i] >= 0) val[start + i] = MAYATNIK.accumulateBit(val[start + i], data[i], mode);
+        if (data[i]===-2 && val[start+i]===0) val[start+i]=-1;
+        else if (data[i] >= 0) val[start + i] = MAYATNIK.accumulateBit(val[start + i], data[i], mode, options.zeroPairEmpty);
       }
     }
-    if (inkBefore) inkLab.join(field,inkBefore,firstInk);
+    if (inkBefore) inkLab.join(field,inkBefore,firstInk,options.zeroPairEmpty);
   }
 
   function recenterReach() {
@@ -4036,6 +4197,7 @@
     branches[0].column = center + Math.floor(phase / 2);
     branches[1].column = center - left;
     const point = axisPoint(branches[phase % 2]);
+    point.dx=phase ? (phase%2 ? -1 : 1) : 0;
     column = point.center;
     passAt(point);
     frame++;
@@ -4157,6 +4319,7 @@
     const first = vertical ? verticalFirst() : horizontalMargin();
     const positions = openAxis ? null : vertical ? verticalPositions() : field.W - 2 * first;
     updateBounceContactSide();
+    const previousX=upper.column, otherX=branches[0].column;
     let moved = false, otherMoved = false;
     if (bounceActive()) advanceBouncingBranches(upper, twoTracks, positions, first);
     else {
@@ -4166,7 +4329,14 @@
     }
     updateBounceContactSide();
     if (!twoTracks && mode !== "pendulum") branches[0] = {...upper};
+    const horizontalStep=(branch,from)=>{
+      if (!frame || vertical || from===branch.column) return 0;
+      const delta=branch.column-from;
+      return wrap && Math.abs(delta)>1 ? branch.direction : Math.sign(delta);
+    };
     const point = axisPoint(upper);
+    point.dx=horizontalStep(upper,previousX);
+    const otherPoint=()=>({...axisPoint(branches[0]),dx:horizontalStep(branches[0],otherX)});
     column = point.center;
     if (parts === "sides") {
       const other = axisPoint(branches[0]);
@@ -4176,8 +4346,8 @@
         const left = {...point, cutSide:"left"}, right = {...other, cutSide:"right"};
         simultaneousPasses(left, right, left, right);
       }
-    } else if (!parts && (mode === "double" || (mode === "inward" && !split))) simultaneousPasses(point, axisPoint(branches[0]));
-    else if (twoTracks) passAt(point, axisPoint(branches[0]));
+    } else if (!parts && (mode === "double" || (mode === "inward" && !split))) simultaneousPasses(point, otherPoint());
+    else if (twoTracks) passAt(point, otherPoint());
     else passAt(point);
     frame++;
     if (!watchContact || (moveFirst && !moved) || (twoTracks && moveSecond && !otherMoved)) return false;
@@ -4231,10 +4401,11 @@
       center: openWidth ? center : first + MayatnikEdgeFlow.mapColumn(center - first, field.W - 2 * first, !routeWrap),
       top: openFieldHeight ? top : firstRow + MayatnikEdgeFlow.mapColumn(top - firstRow, verticalPositions(), !routeWrapY)
     };
+    const stepX=frame ? Math.sign(point.center-jointPoints[(frame-1)%2].center) : 0;
     jointPoints[frame % 2] = point;
     const placed = vertexStepPoint(point, frame);
     column = placed.center;
-    passAt(placed);
+    passAt({...placed,dx:stepX});
     frame++;
     return false;
   }
@@ -4441,8 +4612,12 @@
     finishStepBeforePainting = pending !== 0;
   }
 
-  function chooseBuildMode(mode) {
-    if (mode === options.buildMode) return;
+  function chooseBuildMode(mode, toggleZero) {
+    if (!toggleZero && mode === options.buildMode) return;
+    if (toggleZero) {
+      options[toggleZero]=!options[toggleZero];
+      phasePreviews?.clear();
+    }
     const target = seekTarget ?? frame;
     options.buildMode = mode;
     if (fieldWave?.values) { rebuildForParameters(); save(); return; }
@@ -5415,6 +5590,9 @@
   // Geometry of the two current source passes. Half modes keep the original
   // upper/lower pieces; joint routes retain the two most recent whole rhombs.
   function sourceRhombs(all = true, previous = false) {
+    const t=frame-Number(previous);
+    const turn=manualTurns.length && manualField() && turnAt(t);
+    if (turn && turn[0]===t) return [manualPoint(turn)];
     if (hubTriangleFeed) return trianglePairPoints(Math.max(0, frame - 1));
     if (fractalActive()) return [{center: depth - 1, top: 0}];
     const vertical = isVertical();
@@ -8201,7 +8379,7 @@
     const {singleMiddleRow, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip, buildMode} = options;
     const lowerLeftTurn = options.lowerLeftTurn && canTurnLowerLeft();
     const vertexRoute = rowVertexRoute() ? options.vertexRoute : "ordinary";
-    const key = [side, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip, buildMode, lowerLeftTurn, vertexRoute].join("/");
+    const key = [side, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip, options.zeroPairEmpty, buildMode, lowerLeftTurn, vertexRoute].join("/");
     if (squareSeedCache?.key === key) return squareSeedCache;
     const source = MAYATNIK.field(side, rhombRows(), "empty");
     const draw = rowVertexRoute() ? drawRowVertices : drawPass;
@@ -12251,7 +12429,7 @@
     const unavailable = {orbitStart:"—", orbitEnd:"—", orbitPeriod:"—", orbitReturn:"—"};
     if (!draftTwo || !data || wave || !field || fieldError || builder?.active || selectedAssembly || rowVertexRoute() ||
         fractalActive() || isVertical() || splitAxis("x") || openFieldWidth || openFieldHeight ||
-        inkLab?.active || sequenceSearch?.altersField() || legacyHorizontalEdges || options.apexPaint || options.voidLevels || alternatesDirection() ||
+        manualTurns.length || options.zeroPairEmpty || options.zeroNeedsOne || options.zeroFrontOne || inkLab?.active || sequenceSearch?.altersField() || legacyHorizontalEdges || options.apexPaint || options.voidLevels || alternatesDirection() ||
         options.buildMode !== "xor" || triangleSide() !== "both" ||
         (!options.triangleOnly && (!options.singleMiddleRow || !options.lowerPairXor || options.lowerLeftTurn ||
           options.reflectedLowerInverse || options.middleRowMode !== "single" || options.zeroBottomTip)) ||
@@ -14431,7 +14609,7 @@
   }
 
   function knownGifCycle(wrap, reverse, bounce = currentBounce(), insideBounce = currentInsideBounce()) {
-    if (builder?.active || selectedAssembly === "four" || bounce || insideBounce) return null;
+    if (manualTurns.length || options.zeroPairEmpty || options.zeroNeedsOne || options.zeroFrontOne || builder?.active || selectedAssembly === "four" || bounce || insideBounce) return null;
     // Reversing at contact turns both branches before either reaches a side.
     if (!fractalActive() && !options.triangleOnly && !options.singleMiddleRow && !options.lowerPairXor &&
         !options.reflectedLowerInverse && options.middleRowMode === "single" && !options.zeroBottomTip &&
@@ -15160,6 +15338,8 @@
       }
       window.MayatnikRhombSequenceSearch?.validateWaveErasures(wave.erasures, wave);
     }
+    if (scene.settings.manualTurns!==undefined && !validTurns(scene.settings.manualTurns))
+      throw Error("В ссылке повреждены ручные ходы.");
     scene.routes = scene.routes.map(entries => {
       if (!Array.isArray(entries) || entries.some(entry => !Array.isArray(entry) ||
           !Number.isSafeInteger(entry[0]) || entry[0] < 0 || entry[0] > maxFrame || typeof entry[1] !== "boolean")) {
@@ -15191,7 +15371,7 @@
 
   function validateFrameSettings(settings) {
     // Validate old buffers against their saved geometry before replaying them.
-    if (settings) settings = {bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, triangleLevels:false, triangleOnes:false, voidLevels:false,
+    if (settings) settings = {zeroPairEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, triangleLevels:false, triangleOnes:false, voidLevels:false,
       lowerLeftTurn: false, reflectedLowerInverse: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerGridMirrorBottom:false, cornerGridBottomFirst:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, fillBetweenVertical:true, fillBetweenHorizontal:true, colorHoleCounts:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
@@ -15220,7 +15400,7 @@
       rows: settings.rows, widthChoice: settings.factor, heightChoice: settings.heightFactor,
       widthFraction: settings.widthFraction, heightFraction: settings.heightFraction,
       widthSubtractOne: settings.widthSubtractOne,
-      extraRows:settings.rhombBuilder?.extraRows,
+      extraRows:settings.rhombBuilder?.extraRows || (!fractal && !vertex && settings.verticalMotion==="off" && validTurns(settings.manualTurns)?turnPadding(settings.manualTurns):0),
       horizontal: vertex || (!fractal && settings.horizontalMotion !== "off"),
       vertical: vertex || (!fractal && settings.verticalMotion !== "off"),
       rhombHeight
@@ -18405,6 +18585,32 @@
       if (source !== play && !button.hasAttribute("data-field-action-dragged")) play.click();
     });
   }
+  // Одиночные ← и → по-прежнему листают кадры. Пока первая стрелка
+  // зажата, вторая ось образует один диагональный ход.
+  const heldArrows=new Set();
+  let arrowHandled=false;
+  function arrowStroke(key,repeat) {
+    heldArrows.add(key);
+    const dx=Number(heldArrows.has("ArrowRight"))-Number(heldArrows.has("ArrowLeft"));
+    const dy=Number(heldArrows.has("ArrowDown"))-Number(heldArrows.has("ArrowUp"));
+    if (dy && dx) {
+      if (!arrowHandled || repeat) steer(dx,dy);
+      arrowHandled=true;
+    } else if(repeat) {
+      if(dy) steer(0,dy);
+      else if(dx) (dx<0?backButton:stepButton).click();
+      arrowHandled=true;
+    }
+  }
+  window.addEventListener("blur",()=>{heldArrows.clear();arrowHandled=false;});
+  document.addEventListener("keyup",e=>{
+    if (!heldArrows.delete(e.key)) return;
+    if(!arrowHandled && !heldArrows.size) {
+      if(e.key==="ArrowLeft" || e.key==="ArrowRight") (e.key==="ArrowLeft"?backButton:stepButton).click();
+      else steer(0,e.key==="ArrowUp"?-1:1);
+    }
+    if(!heldArrows.size) arrowHandled=false;
+  });
   backButton.addEventListener("click", () => stepBack());
   stepButton.addEventListener("click", () => stepForward());
   document.addEventListener("keydown", event => {
@@ -18423,7 +18629,10 @@
       return;
     }
 
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    if (canSteer() && !document.querySelector("dialog[open]") && /^Arrow(Left|Right|Up|Down)$/.test(event.key)) {
+      event.preventDefault();
+      arrowStroke(event.key,event.repeat);
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
       (event.key === "ArrowLeft" ? backButton : stepButton).click();
     } else if (event.key === " ") {
@@ -21603,6 +21812,15 @@
         else { fit(); redraw(); }
       },
       play:togglePlay,
+      // Матрица без масштабирования, рамок и палитры. Производные виды
+      // Аниматрицы предоставляют выбранный блок отдельно.
+      snapshot() {
+        if (pending || pendingSharedView || pendingAnimatrix || fieldWave?.computing)
+          throw Error("Дождитесь расчёта кадра.");
+        const source=fieldWave?.source || field;
+        return {w:source.W,h:source.H,bits:source.val.slice(),
+          frame:fieldWave?.values ? fieldWave.transportFrame : frame,block:!!fieldWave?.values};
+      },
       focus() { canvas.focus({preventScroll:true}); }
     });
   } else if (mainTab) window.addEventListener("pagehide", saveReloadScene);
