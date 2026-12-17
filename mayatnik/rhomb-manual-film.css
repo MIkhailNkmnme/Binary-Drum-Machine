@@ -1,0 +1,47 @@
+#romb-manual-film:not([hidden]) {
+  position:fixed;z-index:29;left:50%;transform:translateX(-50%);bottom:calc(var(--romb-bottom-space,44px) + 6px);
+  display:flex;align-items:center;gap:6px;box-sizing:border-box;max-width:max(240px,calc(100vw - 102px));
+  width:max-content;max-height:92px;padding:5px 8px;background:#07131bed;color:#a6e9e5;
+  border-block:1px solid #49788a;font:12px/1.25 monospace;
+}
+#romb-manual-film strong,#romb-manual-film small {display:block;white-space:nowrap}
+#romb-manual-film small {color:#ffc269;font-size:11px}
+#romb-manual-film .rf-frames {display:flex;gap:3px;overflow-x:auto;max-width:min(60vw,900px);scrollbar-width:thin}
+#romb-manual-film .rf-frames:empty {display:none}
+#romb-manual-film a {
+  flex:none;display:grid;justify-items:center;min-width:54px;gap:2px;
+  background:#192b38;color:#b9e1ef;text-decoration:none;border:1px solid transparent;
+}
+#romb-manual-film a:is(:focus-visible,:hover) {border-color:#ffc269;color:#ffc269}
+#romb-manual-film img {display:block;width:52px;height:48px;object-fit:contain;image-rendering:pixelated}
+#romb-manual-film button {
+  color:#d6eaf0;background:#385261;width:60px;height:26px;min-width:0;flex:none;
+  padding:0;cursor:pointer;border:0;clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,8px 100%,0 50%);
+}
+#romb-manual-film button:disabled {opacity:.55}
+#romb-manual-film button:is(:hover,:focus-visible) {background:#456f85}
+#romb-manual-film #romb-film-fold {width:32px}
+#romb-manual-film.rf-folded :is(.rf-frames,#romb-film-zip,small) {display:none}
+#romb-handset #romb-film-toggle[aria-pressed=true] {color:#ffc269}
+#romb-board[data-manual-film] :is(#romb-overview,#romb-field-actions,.romb-dimension-layer) {display:none!important}
+
+@media (hover:hover) {
+  #romb-board[data-manual-film] .romb-draft-controls:not([data-romb-draft-flow])
+    .romb-control-group:not(:hover,:has(:focus-visible,[open],#romb-handset)) > .romb-group-panel {visibility:hidden}
+}
+#romb-manual-film .gz-hx {display:grid;place-items:center;isolation:isolate;position:relative}
+#romb-manual-film .gz-hx .gz-nm {position:static;text-align:center;font:12px/1 monospace}
+#romb-manual-film .gz-hx::before,#romb-manual-film .gz-hx::after {display:none}
+#romb-manual-film a img {background:#0b1821}
+
+@media (hover:hover) {
+  #romb-board[data-manual-film] .romb-draft-controls:not([data-romb-draft-flow]) .romb-control-group > .romb-group-panel {
+    position:absolute!important;top:100%;left:0;width:120px;max-height:calc(100dvh - 100px)
+  }
+  #romb-board[data-manual-film] .romb-draft-controls .romb-control-group:is(:hover,:has(:focus-visible,[open])) {z-index:45}
+}
+
+/* В ручном режиме ползунок под номером кадра не должен перехватывать ▶. */
+body:has(#romb-manual-toggle[aria-pressed="true"]) #romb-brand-target-frame #romb-brand-frame-grip {
+  height:18px!important;bottom:auto!important;top:0!important;
+}

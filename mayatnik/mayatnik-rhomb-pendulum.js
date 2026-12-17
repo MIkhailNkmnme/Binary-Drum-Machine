@@ -497,7 +497,7 @@
   const inkLab = draftTwo && mainTab && (!scenePlayer || stackPane) ? window.RhombInkLab?.create() : null;
   // Ручной ход заменяет один автоматический проход, обе координаты относятся
   // к одному кадру. Позиции сохраняются относительно середины поля.
-  let manualTurns=[];
+  let manualTurns=[],manualFilm;
   let wholeSource=false, wholeButton, stamping=false;
   const moveButtons=[];
   let steering=false, steeringButton, steeringPad, steeringPosition;
@@ -511,7 +511,7 @@
     steeringButton.setAttribute("aria-expanded",String(active));
     steeringPad.hidden=!active;
     steeringPad.style.display=active?"grid":"none";
-    if (!active) { cancelStroke(); return; }
+    if (!active) { cancelStroke(); manualFilm?.off(); return; }
     moveButtons[4].disabled=!manualTurns.length;
     wholeButton.setAttribute("aria-pressed",String(wholeSource));
     loopButton.setAttribute("aria-pressed",String(!!handLoop));
@@ -656,6 +656,44 @@
     scene.lap=0;
     reset(scene,{keepScale:true});
   }
+  // Положение относительно центра не меняется при расширении хранилища.
+  function filmPosition() {
+    if (!steering || !manualField() || !field || fieldWave?.values) return null;
+    const point=sourceRhombs(false)[0];
+    if (!point) return null;
+    return {frame,x:point.center-horizontalCenter(),y:point.top-verticalCenter(),width:2*depth-1,height:rhombRows()};
+  }
+  function filmBox(p,square) {
+    const left=horizontalCenter()+p.x-depth+1-fieldColumns().origin;
+    const top=verticalCenter()+p.y-fieldRowOrigin();
+    return projectBox(left,left+p.width,top+p.height,square,top);
+  }
+  function filmPhoto(p) {
+    const {width,height}=p;
+    const bounds=filmBox(p,false);
+    const target=document.createElement("canvas");
+    target.width=width;target.height=height;
+    const ctx=target.getContext("2d");
+    if (!ctx) throw Error("Не удалось создать снимок");
+    const square=options.square,previous=renderRhombs;
+    try {
+      // Один пиксель на клетку исходной матрицы, без контуров пульта и поворота вида.
+      options.square=false;
+      syncPalette(getComputedStyle(root));
+      renderRhombs=sourceRhombs();
+      const output=new Uint32Array(width*height);
+      paintFieldColors(fieldRaster(-bounds.left,-bounds.top,1,bounds),1,width,height,livePatternMarks(),output,createFlatSamples(width));
+      // Оставляем целый ромб в его собственных границах, без соседних оттисков.
+      for (let row=0;row<height;row++) {
+        const radius=upperTriangleOnly() ? row : Math.min(row,height-1-row);
+        const inset=depth-1-radius;
+        output.fill(0,row*width,row*width+inset);
+        output.fill(0,(row+1)*width-inset,(row+1)*width);
+      }
+      ctx.putImageData(new ImageData(new Uint8ClampedArray(output.buffer),width,height),0,0);
+      return target;
+    } finally {options.square=square;renderRhombs=previous;}
+  }
   function mountSteering(anchor) {
     const toggle=steeringButton=document.createElement("button");
     toggle.type="button";
@@ -726,6 +764,7 @@
     rec.className="gz-nm";rec.dataset.userLabel="";rec.textContent="Запись";loopButton.append(rec);
     loopButton.onclick=beginHandLoop;
     pad.append(steeringPosition,wholeButton,loopButton,hint);
+    manualFilm=window.RhombManualFilm.mount({pad,hint,stop,redraw,position:filmPosition,photo:filmPhoto,download:downloadFrameFile});
     anchor.after(toggle,pad);
     window.RhombFieldStack.draggable(toggle,pad);
   }
@@ -2210,6 +2249,7 @@
   }
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false, wallpaper = false} = {}) {
+    manualFilm?.off();
     handLoop=null;
     if (shared?.manual && manualField()) {
       const {turns,whole,loop}=shared.manual;
@@ -4246,6 +4286,7 @@
         dx:(field.W - previous.W) / 2, dy:(field.H - previous.H) / 2};
       if (pendingRowPin === frame && !privateRunDepth && rowFill === "previous") pinPreviousRows(frameDifference);
     }
+    if (!privateRunDepth && manualFilm?.active && seekTarget===null) manualFilm.step();
   }
 
   function offsetPass(point, offset) {
@@ -5341,14 +5382,14 @@
   }
 
   function canCompareScale() {
-    if (stackPane || fieldStack?.active) return false;
+    if (manualFilm?.active || stackPane || fieldStack?.active) return false;
     if (separateHalfPhases || fieldWave?.values) return false;
     if (isolatedAssembly() && !assemblyPhaseSlots.length) return false;
     return zoomMode === "compare" && !hubTriangleFeed && !view.gifCrop.enabled && !!comparison;
   }
 
   function multiplePhaseView() {
-    return !stackPane && !fieldStack?.active && separateHalfPhases && zoomMode === "compare" && !(bookEnabled && frameSequenceActive()) &&
+    return !manualFilm?.active && !stackPane && !fieldStack?.active && separateHalfPhases && zoomMode === "compare" && !(bookEnabled && frameSequenceActive()) &&
       (!fieldWave?.values || showWaveOriginal);
   }
 
@@ -7841,7 +7882,7 @@
   });
 
   function layoutFieldHeight(bounds, selectedScale) {
-    const fullHeight = pageField() && !fixedVideoFormat() && !(bookEnabled && frameSequenceActive()) &&
+    const fullHeight = !manualFilm?.active && pageField() && !fixedVideoFormat() && !(bookEnabled && frameSequenceActive()) &&
       !fieldBoard.classList.contains("romb-phases-only") && !fieldBoard.hasAttribute("data-phase-field");
     const wave = fieldWave?.values;
     const rhombStudy = fullHeight && !wave && liveRhombStudy();
@@ -10763,6 +10804,15 @@
           x:(index % plainFactor + .5) / plainFactor,
           y:(Math.floor(index / plainFactor) + .5) / plainFactor};
       }
+      const shot=manualFilm?.active && filmPosition();
+      fieldBoard.toggleAttribute("data-manual-film",!!shot);
+      const windowBox=shot && filmBox(shot,options.square);
+      if (windowBox) {
+        const maxScale=Math.min((rect.width-30)/(windowBox.right-windowBox.left),
+          (Math.min(innerHeight,rect.height)-180)/(windowBox.bottom-windowBox.top))*ratio;
+        const fit=maxScale>=1 ? Math.floor(maxScale) : 1/Math.ceil(1/Math.max(0.001,maxScale));
+        selectedScale=Math.min(view.scale??1,fit);
+      }
       const scale = compare ? 1 : selectedScale;
       const cssScale = scale / ratio;
       const canPan = canPanDraftField();
@@ -10803,7 +10853,11 @@
           }
         }
       }
-      if (stackCamera) {
+      if (windowBox) {
+        view.x=(windowBox.left+windowBox.right)/2;
+        view.y=(windowBox.top+windowBox.bottom)/2;
+        centerOffset=Math.min(40,(rect.height-(windowBox.bottom-windowBox.top)*cssScale)/2-168);
+      } else if (stackCamera) {
         view.x=(bounds.left+bounds.right)/2+stackCamera.x;
         view.y=(bounds.top+bounds.bottom)/2+stackCamera.y;
         centerOffset=0;
@@ -10978,7 +11032,7 @@
       context.putImageData(pixels, 0, 0);
       if (!fillOnly && !hideBuilderGuides) {
         const axisAVisible = showFieldAxisA && fieldAxis && !fieldAxis.hidden;
-        paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles, patternPainter, !axisAVisible);
+        if (!windowBox) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles, patternPainter, !axisAVisible);
         if (!wholePair && !wholeStudy && !rhombLayout) paintBitCenterGrid(context, raster, scale);
       }
       triangleViewport = {x, y, scale, width: w, height: h};
@@ -11013,6 +11067,27 @@
       if (compare) combinedView.hidden = true;
       else if (!zen && !hubScene && !variantPane) paintCombined();
 
+      if (windowBox) {
+        context.save();
+        context.strokeStyle="#ffcb72";
+        context.lineWidth=Math.max(1,ratio);
+        const fw=Math.round((windowBox.right-windowBox.left)*scale);
+        const fh=Math.round((windowBox.bottom-windowBox.top)*scale);
+        const fx=Math.round((w-fw)/2),fy=Math.round((h-fh)/2+centerOffset*ratio);
+        context.strokeRect(fx-1.5,fy-1.5,fw+3,fh+3);
+        if (!options.square && fw>32) {
+          context.globalAlpha=.75;
+          context.setLineDash([4*ratio,4*ratio]);
+          context.beginPath();
+          context.moveTo(fx+fw/2,fy);
+          context.lineTo(fx+fw,fy+(upperTriangleOnly()?fh:fh/2));
+          if (!upperTriangleOnly()) context.lineTo(fx+fw/2,fy+fh);
+          context.lineTo(fx,fy+(upperTriangleOnly()?fh:fh/2));
+          context.closePath();
+          context.stroke();
+        }
+        context.restore();
+      }
       updateLabels(scale, compare ? selectedScale : null, fillOnly);
       if (builder?.active && !raster.unfold && !wholeStudy && !rhombLayout && !view.gifCrop.enabled) {
         builder.paint(context,frame,{x:raster.x,y:raster.y,scale,ratio,square:options.square,originX:fieldColumns().origin,playing});

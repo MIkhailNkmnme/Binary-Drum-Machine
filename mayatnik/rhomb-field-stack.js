@@ -403,7 +403,7 @@ window.RhombFieldStack=(()=>{
           follow();
         } catch(e) { failed(row,e); }
       };
-      pane.src="romb-2.html?player=stack&v=593";
+      pane.src="romb-2.html?player=stack&v=594";
       tile.append(pane,mark);
       row.remove=removeButton(tile,row);
       stack.append(tile);
