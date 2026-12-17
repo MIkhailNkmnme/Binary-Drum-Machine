@@ -1,5 +1,7 @@
 # РомбоМаятник · кадры 68–706
 
+[YouTube](https://youtu.be/WYXFJAuRBfg) · [Скачать MP4](https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-68-strobe-4k-2026-12-17/Zerkalius-68-706-4K.mp4)
+
 [Исследование и сравнение фаз](https://1001100.online/issledovanie/romb-68/) · [Сцена](https://1001100.online/tools/youtube/romb-68-strobe-2026-12-17/scene.html)
 
 Параметры и камера сохранены в ссылке scene.html. Движок v0.590 читается из коммита 24fc61d4a76542a708a1782817c00b1f60d275ad. Рендер начинается с пустого поля и выполняет каждый проход через advanceFrame. В каждом чётном состоянии от 68 до 706 снимаются две фазы штатного стробоскопа ЧБ. Обе фазы кадра 68 совпали с холстом сайта в пределах выборки 3000 × 1024.
