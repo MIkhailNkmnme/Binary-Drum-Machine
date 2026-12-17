@@ -32,6 +32,9 @@
   top:calc(var(--stack-head,0px) + var(--stack-top) + 18px)
 }
 #romb-stack-tools .romb-stack-select {margin-left:44px;width:76px;padding:0 5px}
+.romb-stack-heading {display:flex;flex:none;gap:2px}
+#romb-stack-tools #romb-stack-all {margin:0;width:94px;white-space:nowrap}
+#romb-stack-tools #romb-stack-all:active::before {inset:3px}
 @media (hover:hover) {
   #romb-board[data-romb-stack] .romb-group-panel button.romb-stack-pin {visibility:visible}
 }

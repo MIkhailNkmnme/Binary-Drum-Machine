@@ -70,10 +70,30 @@ window.RhombFieldStack=(()=>{
   const transport=new Set(["step","speed","showOverview","showStatistics","gifRange","gifCrop",
     "coinGifCrop","gifFullCycle","videoGuides","axisSearch","sequenceSearch","contourPaletteOpen",
     "allowReducedZoom","plainReducedZoom","fixedExactZoom","phaseGifOrder","rememberedModes"]);
-  function keyOf(scene) {
+  function parameters(scene) {
     const params={...scene.settings};
     for (const k of transport) delete params[k];
-    return JSON.stringify([params,scene.ink]);
+    return {settings:params,ink:scene.ink};
+  }
+  const keyOf=scene=>JSON.stringify(parameters(scene));
+  // Меняем только затронутые значения, включая отдельный цвет палитры
+  // или одну ось. У каждой строки остаются свои остальные настройки.
+  function mergeChanges(target,before,after) {
+    if (before===after) return target;
+    if (!before || !after || typeof before!=="object" || typeof after!=="object" ||
+        Array.isArray(before)!==Array.isArray(after) ||
+        (Array.isArray(after) && before.length!==after.length)) {
+      return structuredClone(after);
+    }
+    if (!target || typeof target!=="object" || Array.isArray(target)!==Array.isArray(after) ||
+        (Array.isArray(after) && target.length!==after.length)) {
+      return JSON.stringify(before)===JSON.stringify(after) ? target : structuredClone(after);
+    }
+    for (const key of Object.keys(before)) if (!Object.hasOwn(after,key)) delete target[key];
+    for (const key of Object.keys(after)) {
+      if (before[key]!==after[key]) target[key]=mergeChanges(target[key],before[key],after[key]);
+    }
+    return target;
   }
   // Один физический масштаб и одно смещение от центра у всех вариантов.
   function commonCamera(board,rows,active,scale,apply) {
@@ -174,7 +194,7 @@ window.RhombFieldStack=(()=>{
     });
     updateAnalysis(1);
     // Порядок полей на экране не зависит от того, какое открыто для правки.
-    let live=0, editing=false, adopting=false;
+    let live=0, editing=false, all=false, adopting=false;
     const camera=commonCamera(board,rows,active,scale,applyCamera);
     const pins=new Map();
     const strip=document.createElement("div");
@@ -199,8 +219,8 @@ window.RhombFieldStack=(()=>{
       wanted=t;
       dispose(index);
     }
-    function select(slot) {
-      editing=true;
+    function select(slot,keepAll=false) {
+      if (!keepAll) { all=false; editing=true; }
       if (slot!==live) {
         const old=read(),oldIndex=live;
         activate(slot<live?slot:slot-1);
@@ -209,6 +229,10 @@ window.RhombFieldStack=(()=>{
       }
       layout();
       follow();
+    }
+    function editPin(slot,key,value) {
+      // При разных значениях переключаем от состояния нажатой строки.
+      if (!all || baseline.settings[key]!==value) select(slot,all);
     }
     function remove(slot) {
       if (!rows.length || adopting) return;
@@ -219,7 +243,7 @@ window.RhombFieldStack=(()=>{
         dispose(slot<live?slot:slot-1);
         if (slot<live) live--;
       }
-      if (!rows.length) editing=false;
+      if (!rows.length) editing=all=false;
       layout();
       follow();
     }
@@ -273,22 +297,37 @@ window.RhombFieldStack=(()=>{
         tools.className="romb-stack-tools";
         tools.style.setProperty("--slot",index);
         tools.dataset.field=n;
-        const chosen=index===live && editing;
+        const chosen=all || (index===live && editing);
         const pick=control(chosen?"✓ Поле "+n:"✎ Поле "+n,
-          chosen?"Завершить правку поля "+n:"Изменить поле "+n,()=>{
-            if (chosen) { editing=false;renderTools(); }
+          all?"Изменять только поле "+n:chosen?"Завершить правку поля "+n:"Изменить поле "+n,()=>{
+            if (chosen && !all) { editing=false;renderTools(); }
             else select(index);
           });
         pick.className="romb-stack-select";
         pick.setAttribute("aria-pressed",String(chosen));
-        tools.append(pick);
+        if (index===0) {
+          const heading=document.createElement("div");
+          heading.className="romb-stack-heading";
+          const together=control(all?"✓ Все поля":"✎ Все поля",
+            all?"Завершить общую правку":"Менять выбранный параметр сразу во всех полях",()=>{
+              all=!all;
+              renderTools();
+              strip.querySelector("#romb-stack-all").focus({preventScroll:true});
+            });
+          together.id="romb-stack-all";
+          together.className="romb-stack-select";
+          together.setAttribute("aria-label","Все поля");
+          together.setAttribute("aria-pressed",String(all));
+          heading.append(pick,together);
+          tools.append(heading);
+        } else tools.append(pick);
         const settings=(row?.scene || baseline).settings;
         for (const [key,{caption,node,group}] of pins) {
           const value=settings[key];
           if (node?.matches("select")) {
             const box=document.createElement("select");
             box.dataset.setting=key;
-            box.title=caption;box.setAttribute("aria-label",caption+" · поле "+n);
+            box.title=caption;box.setAttribute("aria-label",caption+(all?" · все поля":" · поле "+n));
             for (const opt of node.options) {
               const copy=new Option(opt.text,opt.value);
               copy.disabled=opt.disabled;
@@ -296,7 +335,7 @@ window.RhombFieldStack=(()=>{
             }
             box.value=String(value);
             box.onchange=()=>{
-              select(index);
+              editPin(index,key,value);
               node.value=box.value;
               node.dispatchEvent(new Event("change",{bubbles:true}));
             };
@@ -304,8 +343,8 @@ window.RhombFieldStack=(()=>{
             continue;
           }
           const text=group ? String(value).toUpperCase() : caption;
-          const button=control(text,"Поле "+n+" · "+text,()=>{
-            select(index);
+          const button=control(text,(all?"Все поля":"Поле "+n)+" · "+text,()=>{
+            editPin(index,key,value);
             const source=group ? group[(group.findIndex(b=>b.dataset.rombBuildMode===value)+1)%group.length] : node;
             source?.click();
           });
@@ -378,32 +417,48 @@ window.RhombFieldStack=(()=>{
       row.mark.textContent=row.number+" · "+e.message;
       row.mark.classList.add("error");
     }
+    async function openRow(row) {
+      if (!rows.includes(row)) return;
+      const revision=++row.revision;
+      row.player=null;
+      row.error=false;
+      row.mark.classList.remove("error");
+      try {
+        const player=row.pane.contentWindow.RhombScenePlayer;
+        if (!player?.follow) throw Error("Обновите страницу");
+        const scene=row.scene;
+        if (!scene.animatrix) { scene.frame=wanted; scene.lap=0; }
+        scene.scrollTop=0;
+        scene.cameras=[];
+        await player.open(JSON.stringify(scene));
+        if (!rows.includes(row) || row.revision!==revision) return;
+        row.player=player;
+        player.stackCamera(camera.current);
+        follow();
+      } catch(e) {
+        if (rows.includes(row) && row.revision===revision) failed(row,e);
+      }
+    }
+    function applyToRows(before,after) {
+      const from=parameters(before),to=parameters(after);
+      for (const row of rows) {
+        const previous=keyOf(row.scene);
+        mergeChanges(row.scene,from,to);
+        if (row.revision && keyOf(row.scene)!==previous) openRow(row);
+      }
+    }
     function add(scene,index) {
       const tile=document.createElement("div"), pane=document.createElement("iframe");
       const mark=document.createElement("output");
-      const row={pane,mark,tile,scene,number:rows.length+1};
+      const row={pane,mark,tile,scene,revision:0,number:rows.length+1};
       rows.splice(index,0,row);
       tile.className="romb-stack-row";
       mark.textContent=row.number+" · Загрузка…";
       pane.title="Поле "+row.number;
       pane.tabIndex=-1;
       pane.dataset.rombStackPane="";
-      pane.onload=async()=>{
-        if (!rows.includes(row)) return;
-        try {
-          const player=pane.contentWindow.RhombScenePlayer;
-          if (!player?.follow) throw Error("Обновите страницу");
-          if (!scene.animatrix) { scene.frame=wanted; scene.lap=0; }
-          scene.scrollTop=0;
-          scene.cameras=[];
-          await player.open(JSON.stringify(scene));
-          if (!rows.includes(row)) return;
-          row.player=player;
-          player.stackCamera(camera.current);
-          follow();
-        } catch(e) { failed(row,e); }
-      };
-      pane.src="romb-2.html?player=stack&v=596";
+      pane.onload=()=>openRow(row);
+      pane.src="romb-2.html?player=stack&v=598";
       tile.append(pane,mark);
       row.remove=removeButton(tile,row);
       stack.append(tile);
@@ -428,7 +483,10 @@ window.RhombFieldStack=(()=>{
         const at=wanted;
         pause();
         remember(old.settings,current.settings);
-        if (rows.length<2 && (!editing || !rows.length)) {
+        if (all) {
+          applyToRows(old,current);
+          renderTools();
+        } else if (rows.length<2 && (!editing || !rows.length)) {
           const index=live;
           live=rows.length+1;
           add(old,index);
@@ -448,7 +506,7 @@ window.RhombFieldStack=(()=>{
       } else {
         cancelAnimationFrame(raf);raf=0;
         baseline=signature=null;
-        live=0;editing=false;rows.length=0;
+        live=0;editing=all=false;rows.length=0;
         stack.replaceChildren();
         layout();
       }
