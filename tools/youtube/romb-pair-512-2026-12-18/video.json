@@ -1,0 +1,20 @@
+{
+  "name": "Zerkalius-N512-32-triangles.mp4",
+  "bytes": 5242647071,
+  "sha256": "5559c67c779579d5e036646c475ee1df6abd7e7ad4823665425a6ac2b9cbd1bd",
+  "original": {
+    "url": "https://media.1001100.online/pages-media/50b42d4c836976e8d0eadbee07890a72ae196dfe5628c7d7a12722cbbd6a3537/double512.mp4",
+    "bytes": 2139248325,
+    "sha256": "50b42d4c836976e8d0eadbee07890a72ae196dfe5628c7d7a12722cbbd6a3537"
+  },
+  "width": 1920,
+  "height": 1080,
+  "fps": 50,
+  "frames": 131068,
+  "duration": 2621.36,
+  "shots": 256,
+  "framesPerShot": 10,
+  "fullLoops": 51,
+  "remainingFrames": 508,
+  "trianglesPerShot": 32
+}
