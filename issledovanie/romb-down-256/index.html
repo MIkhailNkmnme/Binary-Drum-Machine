@@ -8,6 +8,7 @@
 <link rel="canonical" href="https://1001100.online/issledovanie/romb-down-256/">
 <link rel="stylesheet" href="study.css?v=3">
 <link rel="stylesheet" href="assembly.css?v=6">
+<link rel="stylesheet" href="two.css?v=1">
 </head>
 <body data-first-frame="751" data-height="255" data-shots="64" data-deltas='{"752":24,"753":96,"8942":18484,"17133":0}'>
 <main>
@@ -19,7 +20,7 @@
   <p class="lead">На каждом ходу ромб опускается на одну клетку. Если двигаться вместе с ним, рисунок вернётся в точности через 16&#8239;382 шага.</p>
   <p>Внизу закреплена рамка 255 × 255 клеток. Над ней виден такой же участок пройденного пути. На каждом шаге верхняя строка рамки уходит в след и больше не меняется.</p>
   <div class="legend"><span><i></i>Единица</span><span><i></i>Ноль</span><span><i></i>Пустота</span></div>
-  <div class="links"><a href="double.mp4" download>Скачать видео ↓</a><a href="#frames">Все кадры</a><a href="#phases">16 фаз</a><a href="#assembly">Сборка фаз</a><a href="#shots">Снимки ромбов</a></div>
+  <div class="links"><a href="double.mp4" download>Скачать видео ↓</a><a href="#frames">Все кадры</a><a href="#phases">16 фаз</a><a href="#two">Два квадрата</a><a href="#assembly">Сборка фаз</a><a href="#shots">Снимки ромбов</a></div>
   <p><a href="https://youtu.be/UlN4Eg3rUBQ">Смотреть на YouTube · 5:40</a> — полный цикл и затем <a href="https://youtu.be/UlN4Eg3rUBQ?t=328">64 ромба</a> по 0,2 секунды. <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-down-256-64-2026-12-18/Zerkalius-256-16382-64.mp4">Скачать обе части одним файлом ↓</a></p>
   <p class="muted">Один цикл от кадра 751 до 17&#8239;132 включительно. В следующем кадре обе половины возвращаются к началу видео.</p>
  </div>
@@ -78,6 +79,16 @@
  <div class="rail" id="rail"></div>
  <div class="inspect"><img src="shots/romb-00001-f1006.png" width="255" height="255" id="photo" alt="Выбранный ромб">
  <div><b id="where" aria-live="polite">Снимок 1 · кадр 1&#8239;006</b><input id="photoIndex" type="range" min="1" max="64" value="1" aria-label="Номер снимка"><a id="save" download href="shots/romb-00001-f1006.png">Скачать этот PNG ↓</a></div></div>
+ <div id="two">
+  <h3>Два квадрата из одного ромба</h3>
+  <p>Разложим клетки по диагоналям в шахматном порядке. Получаются два квадрата без пробелов. В каждой клетке один исходный бит со своим цветом.</p>
+  <figure class="two-example">
+   <a href="?assembly=two&amp;shot=34"><img src="two.gif" width="260" height="128" loading="lazy" alt="Два квадрата 128 и 127 клеток по стороне в одном масштабе"></a>
+   <figcaption><b>128² + 127² = 32 513 клеток</b><span>Весь цикл · 5 снимков/с</span></figcaption>
+  </figure>
+  <p class="muted">Откройте выбранный снимок, чтобы делить каждый квадрат на фазы до одного бита и проверять обратную сборку ромба.</p>
+  <div class="choices"><button id="openTwo">Два квадрата</button><a href="?assembly=two&amp;shot=34">Снимок № 34 ↗</a><a href="two.gif" download>GIF ↓</a></div>
+ </div>
  <div id="assembly">
   <h3>Сборка фаз</h3>
   <div class="choices"><button id="openSquare" disabled>Автоквадрат</button><button id="openFree" disabled>Вручную</button><button id="openTriangles" disabled>32 треуг.</button><button id="open128" disabled>128 треуг.</button><button id="open168" disabled>168 треуг.</button><button id="openFour" disabled>4 квадрата</button></div>
@@ -219,4 +230,5 @@
 <script src="triangles.js?v=3"></script>
 <script src="four.js?v=1"></script>
 <script src="assembly.js?v=7"></script>
+<script src="two.js?v=1"></script>
 </body></html>
