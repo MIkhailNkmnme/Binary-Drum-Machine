@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Что меняет стробоскоп ЧБ · РомбоМаятник 68–706 · Зеркалиус</title>
+<meta name="description" content="Как маятник строит треугольник XOR из 1024 строк. Две фазы кадра 68, правила раскраски, карта изменений и исходная сцена.">
+<link rel="canonical" href="https://1001100.online/issledovanie/romb-68/">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#09151f;color:#e5eef2;font:18px/1.58 system-ui,sans-serif}
+main{width:min(1150px,92vw);margin:auto;padding:30px 0 68px}a{color:#90e0ef;text-underline-offset:4px}a:hover,a:focus{color:white}
+nav,footer,.phases{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 24px;font-size:.9rem;align-items:baseline}
+nav,footer,.faint,figcaption{color:#a7c0cd}h1,h2{font-weight:630;line-height:1.12;letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(2.2rem,5.5vw,4.7rem);margin:42px 0 18px}
+h2{font-size:clamp(1.65rem,3.5vw,2.6rem);margin:0 0 24px}
+p{max-width:74ch}strong,em,.accent,summary{color:#ffbd44}em{font-style:normal}
+figure{margin:24px 0 12px}img,canvas{display:block;max-width:100%;width:100%;height:auto}
+.view{background:#0b1620;aspect-ratio:16/9;position:relative;overflow:hidden}
+.view>*{position:absolute;inset:0;visibility:hidden}#a{visibility:visible}#b:target,#diff:target{visibility:visible;z-index:1}
+.view>*{scroll-margin-top:70px}.phases{padding:12px 0;border-block:1px solid #294451;justify-content:flex-start}
+figure:not(:has(:target)) a[href="#a"],figure:has(#a:target) a[href="#a"],figure:has(#b:target) a[href="#b"],figure:has(#diff:target) a[href="#diff"]{color:#ffbd44}
+figcaption{font-size:1rem;margin:12px 0}section{margin-top:52px;padding-top:32px;border-top:1px solid #294451}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:8px 36px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:2px;margin:24px auto}
+.steps>div{background:#112734;padding:16px 0;font:clamp(.72rem,2.1vw,1.13rem) monospace;color:#a8bdc6}
+pre{font:600 clamp(12px,2.5vw,26px)/1.25 monospace;color:#ffc04e;margin:12px 0 0}pre span{color:#527181}pre i{color:#c5dce6;font-style:normal}
+dl{margin:0}dt{margin-top:20px;font-weight:bold}dd{margin:6px 0 0;max-width:77ch}
+.sw{display:inline-block;vertical-align:middle;width:1.12em;height:1.12em;background:var(--c);box-shadow:inset 0 0 0 1px #ffffff35;margin-right:6px}
+code{color:#ffce79}summary{cursor:pointer}footer{margin-top:48px;border-top:1px solid #294451;padding-top:22px}
+@media(max-width:700px){body{font-size:16px}.split{display:block}.steps>div{font-size:.72rem}pre{font-size:clamp(10px,3.5vw,18px)}.phases{gap:8px 16px}}
+</style>
+<main>
+<nav><a href="../Zerkalius-issledovanie.html">← Исследования Зеркалиуса</a><span>РомбоМаятник 2 &nbsp; / &nbsp; 17.12.2026</span></nav>
+<h1>Что меняет стробоскоп ЧБ</h1>
+<p>Посмотрите на два тёмных треугольника у основания. При переключении ЧБ они становятся светлыми. Красный треугольник между ними остаётся на месте и сохраняет свой цвет.</p>
+<div id="links"><a href="../../tools/youtube/romb-68-strobe-2026-12-17/scene.html">Открыть кадр 68 в РомбоМаятнике</a></div>
+<figure>
+<div class="view">
+<img id="a" src="68-A.png" width="3840" height="2160" alt="Первая фаза. Внизу два тёмных треугольника по сторонам от красного.">
+<img id="b" src="68-B.png" width="3840" height="2160" alt="Вторая фаза. Два боковых треугольника стали светлыми.">
+<canvas id="diff" width="3840" height="2160" aria-label="Карта различий. Белым отмечены изменившиеся пиксели."></canvas>
+</div>
+<div class="phases"><a href="#a">0,00 с · исходный вид</a><a href="#b">0,75 с · инверсия ЧБ</a><a href="#diff">Только изменения</a></div>
+<figcaption>Кадр 68. На карте различий белые точки показывают, где фазы расходятся. Сравнение ручное. <a href="68-A.png">PNG 4К · первая</a> и <a href="68-B.png">вторая фаза</a>.</figcaption>
+</figure>
+<div class="split">
+<p>В исходной решётке кадра 68 занято <strong>1 117 184 клетки</strong>. Из них при смене ЧБ меняют оттенок <strong>209 372</strong>, или 18,74 %. Подсчёт сделан до увеличения до 4К.</p>
+<p>Кнопка «ЧБ» меняет местами два базовых оттенка. Все специальные заливки сохраняются, даже если выглядят чёрными или белыми. На движение маятника смена палитры не влияет.</p>
+</div>
+<section>
+<h2>Как растёт фигура</h2>
+<p>В настройках задано N = 2048. Выбрана только верхняя половина ромба, поэтому высота построения равна 1024 строкам. В поле 4095 столбцов. Движение идёт по горизонтали, а каждый проход строится сверху вниз.</p>
+<p>Первая вершина попадает в центральный столбец 2048. Следующая смещается на один влево, затем на один вправо от центра. Две ветви маятника ходят по очереди. Получается ряд <strong>2048, 2047, 2049, 2046, 2050, 2045…</strong></p>
+<div class="steps" aria-label="Первые пять строк после каждого из трёх проходов">
+<div>1 · центр<pre>·····1·····
+····1·1····
+···1·0·1···
+··1·1·1·1··
+·1·0·0·0·1·</pre></div>
+<div>2 · влево<pre>····11·····
+···1111····
+··110011···
+·11111111··
+1100000011·</pre></div>
+<div>3 · вправо<pre>····111····
+···11111···
+··1100111··
+·110101111·
+11100010111</pre></div>
+</div>
+<p class="faint">Первые пять строк, увеличенные для чтения. Точка означает пустое место, цифра 0 — уже записанный бит. Различие важно для поиска областей.</p>
+<p>Вершина даёт единицу. На глубине <em>r</em> проход идёт от <em>центр − r</em> до <em>центр + r</em> через одну клетку. У каждой позиции два родителя по диагонали сверху. Ровно одна родительская единица даёт вклад 1. Две единицы или две позиции без единиц дают 0.</p>
+<p><code>новый бит = старый бит XOR левый родитель XOR правый родитель</code></p>
+<p>В этой формуле пустая клетка считается нулём. Вклад 1 переворачивает прежний бит, вклад 0 его сохраняет. Строка ниже читает уже обновлённую строку выше. Именно поэтому третий проход меняет узор внутри фигуры. Например, в четвёртой строке под столбцом 2046 единица превращается в ноль.</p>
+<p>Фильм начинается после 68 проходов. На чётном шаге <em>n</em> вершина находится в столбце <em>2048 − n/2</em>. Для кадра 68 это 2014, для кадра 706 — 1695. Верхняя строка растёт с 68 до 706 клеток, нижняя с 2114 до 2752. Масштаб меняется вместе с шириной основания, чтобы оба угла оставались видны.</p>
+</section>
+<section>
+<h2>Откуда берутся цвета</h2>
+<p>Сначала движок вычисляет биты. Затем он ищет области, сравнивает их с осью и проверяет контуры. Ниже слои перечислены от самого высокого приоритета к самому низкому. Если клетка подходит сразу под несколько правил, виден первый подходящий цвет.</p>
+<dl>
+<dt><span data-colors="ff4040 ff9400 ffe900 58dc58 37c9ff 7c7cff dc6cff"></span>Уровни треугольников</dt>
+<dd>У треугольника из нулей проверяются основание и две сходящиеся стороны из единиц. Поиск идёт в обе стороны по вертикали. Треугольники с вершинами на одной строке получают общий цвет. Семь цветов повторяются сверху вниз по найденным уровням. В этой сцене окрашиваются нули внутри, единицы контура остаются для следующих правил.</dd>
+<dt><span data-colors="ffffff 111111"></span>Одна или две дырки</dt>
+<dd>Одинаковые биты объединяются по общей стороне. Дырка засчитывается, если по всему внешнему контуру внутренней области проходит одна и та же окружающая область. У нулей одна дырка даёт белый, две — почти чёрный. У единиц порядок обратный. Области без дырок и с числом дырок больше двух проходят дальше.</dd>
+<dt><span data-colors="16570e 2172ed"></span>Контакты у оси</dt>
+<dd>Вдоль оси движок сравнивает центральные клетки с соседями снаружи. После несовпадения первое совпадение переключает отметку для этого бита. Отмеченные участки получают зелёный для 0 и синий для 1. Так появляется зелёный треугольник над крупным красным.</dd>
+<dt><span data-colors="7f1d1d ffb000"></span>Области от центра</dt>
+<dd>Ось определяется по середине занятых клеток строки. В кадре 68 она проходит между двумя центральными столбцами. От них цвет распространяется по одинаковым битам вверх, вниз, вправо и влево. Одного касания углами недостаточно. Нули получают тёмно-красный, единицы — золотистый.</dd>
+<dt><span data-colors="291c13 d11212"></span>Три уровня переходов</dt>
+<dd>По обе стороны от оси ищутся ближайшие свободные зеркальные пары с одинаковым битом. Каждая пара запускает заливку своей области. Три прохода чередуют тёмно-коричневый, красный и снова тёмно-коричневый.</dd>
+<dt><span data-colors="a87c69"></span>Соседние области</dt>
+<dd>Соседняя область одинаковых битов получает медно-бежевую заливку, если касается стороной уже отмеченной области. Исходный набор соседей фиксируется один раз. Новая заливка не запускает следующую волну.</dd>
+<dt><span data-colors="080c12 e2e8f0"></span>Базовые биты и стробоскоп</dt>
+<dd>У оставшихся клеток 0 тёмный, 1 светлый. Через 0,75 секунды они меняются оттенками. Канал «Цвет» выключен, поэтому все перечисленные выше заливки остаются прежними.</dd>
+</dl>
+</section>
+<section>
+<h2>Как устроены восемь минут</h2>
+<p>В фильме 320 рисунков. Между 68 и 70 движок вычисляет проход 69, хотя зритель его пропускает. Так сохраняется история поля. Каждый рисунок занимает 36 видеокадров при 24 кадрах/с. Сначала идут 18 кадров исходной фазы, затем 18 кадров с инверсией ЧБ.</p>
+<p><strong>00:00</strong> · 68 &nbsp; / &nbsp; <strong>02:00</strong> · 228 &nbsp; / &nbsp; <strong>04:00</strong> · 388 &nbsp; / &nbsp; <strong>06:00</strong> · 548 &nbsp; / &nbsp; <strong>07:58,5</strong> · 706</p>
+<p>Чтобы повторить опыт, <a href="../../tools/youtube/romb-68-strobe-2026-12-17/scene.html">откройте сохранённую сцену</a> и дождитесь кадра 68. Нажмите молнию для ручной смены ЧБ. Верните фазу той же кнопкой и перейдите стрелкой к кадру 70.</p>
+<details><summary>Исходные алгоритмы и параметры</summary>
+<p>РомбоМаятник 2 v0.590. <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/24fc61d4a76542a708a1782817c00b1f60d275ad/mayatnik/mayatnik-core.js">Построение конуса</a> · <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/24fc61d4a76542a708a1782817c00b1f60d275ad/mayatnik/mayatnik-rhomb-pattern-colors.js">Оси и переходы</a> · <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/24fc61d4a76542a708a1782817c00b1f60d275ad/mayatnik/mayatnik-rhomb-area-fill.js">Треугольники и дырки</a> · <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/tree/main/tools/youtube/romb-68-strobe-2026-12-17">Получение кадров и сборка фильма</a>.</p>
+</details>
+</section>
+<footer><a href="../Zerkalius-issledovanie.html">Все исследования</a><span>Зеркалиус · РомбоМаятник 2</span></footer>
+</main>
+<script>
+for(const pre of document.querySelectorAll('pre'))pre.innerHTML=pre.textContent.replace(/·+/g,'<span>$&</span>').replace(/0/g,'<i>0</i>');
+for(const row of document.querySelectorAll('[data-colors]'))for(const hex of row.dataset.colors.split(' ')){
+ const dot=document.createElement('span');dot.className='sw';dot.style.setProperty('--c','#'+hex);dot.title='#'+hex;row.append(dot);
+}
+const a=document.querySelector('#a'),b=document.querySelector('#b'),diff=document.querySelector('#diff');
+let ready=false;
+async function difference(){
+ if(ready||location.hash!=='#diff')return;
+ await Promise.all([a.decode(),b.decode()]);
+ const ctx=diff.getContext('2d',{willReadFrequently:true});
+ const read=image=>{ctx.drawImage(image,0,0);return ctx.getImageData(0,0,3840,2160)};
+ const left=read(a),x=new Uint32Array(left.data.buffer),y=new Uint32Array(read(b).data.buffer);
+ for(let i=0;i<x.length;i++)x[i]=x[i]===y[i]?0xff1f1509:0xffffffff;
+ ctx.putImageData(left,0,0);ready=true;
+}
+addEventListener('hashchange',difference);difference();
+</script>
+</html>
