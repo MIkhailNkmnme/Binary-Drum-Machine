@@ -1,0 +1,17 @@
+{
+  "double512.mp4": {
+    "url": "https://media.1001100.online/pages-media/50b42d4c836976e8d0eadbee07890a72ae196dfe5628c7d7a12722cbbd6a3537/double512.mp4",
+    "bytes": 2139248325,
+    "sha256": "50b42d4c836976e8d0eadbee07890a72ae196dfe5628c7d7a12722cbbd6a3537"
+  },
+  "steps512.gif": {
+    "url": "https://media.1001100.online/pages-media/7360bebb424d4475daad0a346c1702e99a7e3f2a9a23fcbe9a1cb435ebed4b99/steps512.gif",
+    "bytes": 1165681485,
+    "sha256": "7360bebb424d4475daad0a346c1702e99a7e3f2a9a23fcbe9a1cb435ebed4b99"
+  },
+  "steps512.zip": {
+    "url": "https://media.1001100.online/pages-media/a7dc3623f1af6abbf8e71251321b9cc494e8fb0d67bc9f198784ba6415e0202c/steps512.zip",
+    "bytes": 3472673873,
+    "sha256": "a7dc3623f1af6abbf8e71251321b9cc494e8fb0d67bc9f198784ba6415e0202c"
+  }
+}

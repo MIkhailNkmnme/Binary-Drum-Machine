@@ -60,3 +60,24 @@ input{display:block;margin:18px 0;width:100%;accent-color:var(--mint)}
  .pair figure{width:min(100%,300px);justify-self:center}.choices button{width:calc(50% - 4px);height:36px}
  .inspect{grid-template-columns:40% 1fr;font-size:14px}.links{gap:9px 16px}.analysis{gap:24px}
 }
+
+#shots .pair{grid-template-columns:minmax(0,1.4fr) minmax(340px,1fr);gap:26px}
+#phaseLoop{width:100%;aspect-ratio:1;object-fit:contain}
+#phases{margin-top:24px}
+#phases .choices{flex-wrap:nowrap}
+#phases button{flex:0 1 120px}
+#slice:not([hidden]){display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:25px;align-items:center;margin:32px 0 0}
+#phaseTiles{position:relative;aspect-ratio:1}
+#phaseTiles button{background:#406475;position:absolute;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+#phaseTiles button:before{content:"";position:absolute;inset:1px;clip-path:inherit;background:var(--bg)}
+#phaseTiles button:hover,#phaseTiles button:focus-visible{background:var(--mint)}
+#phaseTiles button[aria-pressed=true]{background:var(--gold)}
+#phaseTiles button:is(:hover,:focus-visible,[aria-pressed=true]):before{inset:3px}
+#phaseTiles canvas{position:absolute;image-rendering:pixelated}
+#enlarged{width:100%;height:auto;display:block;image-rendering:pixelated}
+#tileName{font:14px/1.6 monospace;color:var(--gold)}
+@media(max-width:820px){
+ #shots .pair,#slice:not([hidden]){grid-template-columns:1fr}
+ #shots .pair figure{width:min(100%,590px);justify-self:center}
+ #slice figure{width:min(80%,360px);justify-self:center}
+}

@@ -6,7 +6,7 @@
 <title>131 068 ходов вниз · РомбоМаятник 2 · Исследования Зеркалиуса</title>
 <meta name="description" content="Полный цикл ручного хода вниз при N = 512. Видео в две высоты, 256 снимков ромбов, покадровая GIF и сравнение всех клеток.">
 <link rel="canonical" href="https://1001100.online/issledovanie/romb-down-256/n512/">
-<link rel="stylesheet" href="../study.css">
+<link rel="stylesheet" href="../study.css?v=3">
 </head>
 <body class="color" data-first-frame="767" data-height="511" data-shots="256" data-deltas='{"768":430,"769":2820,"66301":101250,"131835":0}'>
 <main>
@@ -19,15 +19,15 @@
   <p>Внизу закреплена рамка 511 × 511 клеток. Над ней виден такой же участок пройденного пути. На каждом шаге верхняя строка рамки уходит в след и больше не меняется.</p>
   <p class="muted">Цвет единицы зависит от двух соседей в строке. Без соседних единиц она коралловая, с одной — бирюзовая, с двумя — золотая.</p>
   <div class="legend"><span><i></i>Единица</span><span><i></i>Ноль</span><span><i></i>Пустота</span></div>
-  <div class="links"><a href="shots.gif">GIF из 256 ромбов</a><a href="#shots">Снимки ромбов</a></div>
-  <p class="muted">Кадры 767 и 131&#8239;835 совпадают в обеих половинах. Полное видео готовится.</p>
+  <div class="links"><a href="#frames">Видео и все кадры</a><a href="#phases">16 фаз</a><a href="#shots">Снимки ромбов</a></div>
+  <p class="muted">Кадры 767 и 131&#8239;835 совпадают в обеих половинах. В фильме 131&#8239;068 кадров без дублирования последнего совпадения.</p>
  </div>
  <figure class="viewer">
   <div class="film">
-   <img src="poster.png" width="511" height="1022" alt="След сверху и текущая рамка внизу">
+   <video id="film" width="512" height="1024" controls loop muted playsinline preload="none" poster="poster.png" src="https://media.1001100.online/pages-media/50b42d4c836976e8d0eadbee07890a72ae196dfe5628c7d7a12722cbbd6a3537/double512.mp4" aria-label="Весь цветной цикл в две высоты"></video>
    <span>След</span><span>Рамка</span>
   </div>
-  <figcaption><b>Кадр 767</b><span>Две высоты</span></figcaption>
+  <figcaption><b id="frame">Кадр 767</b><span>50 кадр/с · 43 мин 41 с</span></figcaption>
  </figure>
 </header>
 <section id="compare">
@@ -55,28 +55,59 @@
 <section id="shots">
  <div class="tag">02　/　Съёмка через 511 ходов</div>
  <h2>256 ромбов без перекрытия</h2>
- <div class="pair">
-  <figure><img src="shots.gif" width="511" height="511" loading="lazy" alt="Последовательность из 256 пройденных ромбов"><figcaption>Лента рамки · 5 снимков/с</figcaption></figure>
-  <div><p>Съёмка начинается на кадре 767. Когда рамка проходит свою высоту, пульт вырезает из верхнего окна готовый ромб. Первый снимок сделан на кадре 1&#8239;278, последний — на 131&#8239;583.</p>
+ <div class="pair" id="phases">
+  <figure><a href="phases-16.gif" id="largePhases" title="Открыть GIF в исходном размере"><img id="phaseLoop" src="phases-16.gif" width="860" height="860" loading="lazy" alt="Оригинал, четыре фазы и 16 дочерних фаз"></a><figcaption id="phaseLabel">16 фаз · 5 снимков/с</figcaption></figure>
+  <div>
+  <div>
+   <h3>Фазы одного снимка</h3>
+   <div class="choices" role="group" aria-label="Разбиение снимка">
+    <button type="button" data-grid="1" aria-pressed="false">Ромб</button>
+    <button type="button" data-grid="2" aria-pressed="false">4 фазы</button>
+    <button type="button" data-grid="4" aria-pressed="true">16 фаз</button>
+   </div>
+   <p id="explain">В центре оригинал. Вокруг него четыре фазы, а вокруг каждой из них ещё четыре. В архиве — 16 малых фаз каждого снимка.</p>
+   <div class="links"><a id="phaseGif" href="phases-16.gif" download>GIF · 16 фаз ↓</a><a id="phaseZip" href="phases-16.zip" download>PNG всех фаз ↓</a></div>
+  </div>
+  <p>Съёмка начинается на кадре 767. Когда рамка проходит свою высоту, пульт вырезает из верхнего окна готовый ромб. Первый снимок сделан на кадре 1&#8239;278, последний — на 131&#8239;583.</p>
   <p>131&#8239;068 = 256 × 511 + 252. Последние 252 строки видны в фильме и <a href="trail.png" download>на полном следе</a>. Из них ещё не получается целый 257-й ромб.</p>
   <div class="links"><a href="shots.gif" download>GIF из 256 ромбов ↓</a><a href="shots.zip" download>256 PNG в ZIP ↓</a></div>
   </div>
  </div>
  <h3>Выберите снимок</h3>
+ <p class="muted">Нажмите на ромб вокруг оригинала, чтобы рассмотреть фазу отдельно и сохранить её в PNG.</p>
  <div class="rail" id="rail"></div>
  <div class="inspect"><img src="shots/romb-00001-f1278.png" width="511" height="511" id="photo" alt="Выбранный ромб">
  <div><b id="where" aria-live="polite">Снимок 1 · кадр 1&#8239;278</b><input id="photoIndex" type="range" min="1" max="256" value="1" aria-label="Номер снимка"><a id="save" download href="shots/romb-00001-f1278.png">Скачать этот PNG ↓</a></div></div>
+ <div id="slice">
+  <div id="phaseTiles" role="group" aria-label="Фазы выбранного снимка"></div>
+  <figure><canvas id="enlarged" aria-label="Выбранная фаза крупно"></canvas>
+  <figcaption><span id="tileName"></span><a id="tileFile" download>PNG фазы ↓</a></figcaption></figure>
+ </div>
+ <h3 style="margin-top:32px">Какие фазы совпали</h3>
+ <p>В каждом из 256 снимков есть хотя бы две одинаковые малые фазы по битам. Например, в первом снимке II·II и IV·II содержат по 1&#8239;368 единиц и совпадают во всех клетках. В исходном ромбе у этих клеток разные соседи, поэтому оттенки различаются. По цвету точные совпадения есть только в снимке 256. Там совпали II·II, II·IV и IV·II.</p>
+ <p class="muted">Сравниваем фазы одинаковой ширины и высоты, без поворота и сдвига. Цифры в файле обозначают путь до фазы. Например, 2-4 соответствует II·IV. <a href="matches.json">Все пары по снимкам</a> · <a href="../matches.py">Расчёт</a></p>
 </section>
-
+<section id="frames">
+ <div class="tag">03　/　Каждый ход</div>
+ <h2>Все 131&#8239;068 кадров рамки</h2>
+ <p>В фильме показаны две высоты. В покадровой GIF и архиве сохранён нижний квадрат 511 × 511 клеток на каждом ходу. Отдельный PNG можно найти в архиве по номеру кадра.</p>
+ <div class="downloads">
+  <a href="https://media.1001100.online/pages-media/50b42d4c836976e8d0eadbee07890a72ae196dfe5628c7d7a12722cbbd6a3537/double512.mp4" download><b>Видео в две высоты ↓</b><span>MP4 · 2,14 ГБ · 50 кадр/с</span></a>
+  <a href="https://media.1001100.online/pages-media/7360bebb424d4475daad0a346c1702e99a7e3f2a9a23fcbe9a1cb435ebed4b99/steps512.gif" download><b>Покадровая GIF ↓</b><span>GIF · 1,17 ГБ · 25 кадр/с</span></a>
+  <a href="https://media.1001100.online/pages-media/a7dc3623f1af6abbf8e71251321b9cc494e8fb0d67bc9f198784ba6415e0202c/steps512.zip" download><b>131&#8239;068 PNG ↓</b><span>ZIP · 3,47 ГБ · 511 × 511</span></a>
+ </div>
+ <p class="muted">Для быстрого просмотра подойдёт <a href="shots.gif">лента из 256 ромбов</a> · 3,9 МБ.</p>
+</section>
 <section class="method">
  <div class="tag">04　/　Метод</div>
  <h2>Как проверили период</h2>
  <p>Начинаем фильм с кадра 767, чтобы над рамкой уже была целая высота следа из периодической части. При N = 512 высота половины ромба равна 256. У половин общая средняя строка, поэтому высота всего ромба равна 511. Стартуем с кадра 1 и повторяем единственную команду ↓. «Целиком» выключено. Верхняя и нижняя половины строятся по XOR на уже заполненном поле. Биты окрашиваются после расчёта. При проверке периода цвета не участвуют.</p>
  <p>Вычисления повторяют проходы РомбоМаятника 2 v0.597. Храним квадрат, который участвует в следующем шаге. Вверху строка выбывает, внизу добавляется пустая. Сравниваем данные до вывода на экран, различая 0, 1 и пустоту. По контрольной сумме находим кандидата и проверяем совпадение всех клеток. Для фильма отдельно проверены все 522&#8239;242 клеток двух окон на стыке цикла.</p>
  <p><b>131&#8239;068 = 4 × (2¹⁵ − 1).</b> Это численное наблюдение для данной настройки. Общая формула периода при других N остаётся открытым вопросом.</p>
- <p class="links"><a href="../cycle512.json">Результаты</a><a href="../cycle512.cjs">Расчёт</a><a href="../color.py">Сборка</a><a href="../check512.py">Проверка</a></p>
+ <p class="links"><a href="../cycle512.json">Результаты</a><a href="../cycle512.cjs">Расчёт</a><a href="../color.py">Сборка</a><a href="../check512.py">Проверка</a><a href="media.json">SHA-256</a></p>
 </section>
 <footer><a href="../../../mayatnik/romb-2.html">РомбоМаятник 2</a><a href="../../Zerkalius-issledovanie.html">Все исследования ↑</a></footer>
 </main>
-<script src="../study.js?v=2"></script>
+<script src="layout.js"></script>
+<script src="../study.js?v=3"></script>
 </body></html>

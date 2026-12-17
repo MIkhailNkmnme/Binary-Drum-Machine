@@ -58,15 +58,15 @@ def publish(name):
     if info['ContentLength']!=size or info['Metadata'].get('sha256')!=sha:raise ValueError('Object differs')
     def verify(i):
         begin=i*unit
-        end=min(size,begin+unit)-1
+        end=min(size,begin+65536)-1
         for trial in range(4):
             try:
-                with urlopen(Request(url,headers={'Range':f'bytes={begin}-{end}','Accept-Encoding':'identity'}),timeout=120) as r:
+                with urlopen(Request(url,headers={'User-Agent':'ZerkaliusPagesMedia/1.0','Range':f'bytes={begin}-{end}','Accept-Encoding':'identity'}),timeout=120) as r:
                     assert r.status==206
-                    data=r.read(unit+1)
+                    data=r.read(end-begin+2)
                 with file.open('rb') as inp:
                     inp.seek(begin)
-                    assert data==inp.read(unit)
+                    assert data==inp.read(end-begin+1)
                 return
             except Exception:
                 if trial==3:raise

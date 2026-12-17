@@ -1,0 +1,4118 @@
+[
+  {
+    "shot": 1,
+    "frame": 1278,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 1368
+      }
+    ]
+  },
+  {
+    "shot": 2,
+    "frame": 1789,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 1142
+      }
+    ]
+  },
+  {
+    "shot": 3,
+    "frame": 2300,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 1734
+      }
+    ]
+  },
+  {
+    "shot": 4,
+    "frame": 2811,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2204
+      }
+    ]
+  },
+  {
+    "shot": 5,
+    "frame": 3322,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 1632
+      }
+    ]
+  },
+  {
+    "shot": 6,
+    "frame": 3833,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 1572
+      }
+    ]
+  },
+  {
+    "shot": 7,
+    "frame": 4344,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2312
+      }
+    ]
+  },
+  {
+    "shot": 8,
+    "frame": 4855,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2712
+      }
+    ]
+  },
+  {
+    "shot": 9,
+    "frame": 5366,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3628
+      }
+    ]
+  },
+  {
+    "shot": 10,
+    "frame": 5877,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2836
+      }
+    ]
+  },
+  {
+    "shot": 11,
+    "frame": 6388,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3258
+      }
+    ]
+  },
+  {
+    "shot": 12,
+    "frame": 6899,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3464
+      }
+    ]
+  },
+  {
+    "shot": 13,
+    "frame": 7410,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3308
+      }
+    ]
+  },
+  {
+    "shot": 14,
+    "frame": 7921,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3116
+      }
+    ]
+  },
+  {
+    "shot": 15,
+    "frame": 8432,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3740
+      }
+    ]
+  },
+  {
+    "shot": 16,
+    "frame": 8943,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3854
+      }
+    ]
+  },
+  {
+    "shot": 17,
+    "frame": 9454,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3636
+      }
+    ]
+  },
+  {
+    "shot": 18,
+    "frame": 9965,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3708
+      }
+    ]
+  },
+  {
+    "shot": 19,
+    "frame": 10476,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4198
+      }
+    ]
+  },
+  {
+    "shot": 20,
+    "frame": 10987,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4068
+      }
+    ]
+  },
+  {
+    "shot": 21,
+    "frame": 11498,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4300
+      }
+    ]
+  },
+  {
+    "shot": 22,
+    "frame": 12009,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3848
+      }
+    ]
+  },
+  {
+    "shot": 23,
+    "frame": 12520,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4388
+      }
+    ]
+  },
+  {
+    "shot": 24,
+    "frame": 13031,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4316
+      }
+    ]
+  },
+  {
+    "shot": 25,
+    "frame": 13542,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3396
+      }
+    ]
+  },
+  {
+    "shot": 26,
+    "frame": 14053,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3666
+      }
+    ]
+  },
+  {
+    "shot": 27,
+    "frame": 14564,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3414
+      }
+    ]
+  },
+  {
+    "shot": 28,
+    "frame": 15075,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3486
+      }
+    ]
+  },
+  {
+    "shot": 29,
+    "frame": 15586,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4220
+      }
+    ]
+  },
+  {
+    "shot": 30,
+    "frame": 16097,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3964
+      }
+    ]
+  },
+  {
+    "shot": 31,
+    "frame": 16608,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3972
+      }
+    ]
+  },
+  {
+    "shot": 32,
+    "frame": 17119,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2548
+      }
+    ]
+  },
+  {
+    "shot": 33,
+    "frame": 17630,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3260
+      }
+    ]
+  },
+  {
+    "shot": 34,
+    "frame": 18141,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3504
+      }
+    ]
+  },
+  {
+    "shot": 35,
+    "frame": 18652,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4038
+      }
+    ]
+  },
+  {
+    "shot": 36,
+    "frame": 19163,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3928
+      }
+    ]
+  },
+  {
+    "shot": 37,
+    "frame": 19674,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3784
+      }
+    ]
+  },
+  {
+    "shot": 38,
+    "frame": 20185,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3776
+      }
+    ]
+  },
+  {
+    "shot": 39,
+    "frame": 20696,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3804
+      }
+    ]
+  },
+  {
+    "shot": 40,
+    "frame": 21207,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3986
+      }
+    ]
+  },
+  {
+    "shot": 41,
+    "frame": 21718,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4976
+      }
+    ]
+  },
+  {
+    "shot": 42,
+    "frame": 22229,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2848
+      }
+    ]
+  },
+  {
+    "shot": 43,
+    "frame": 22740,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2934
+      }
+    ]
+  },
+  {
+    "shot": 44,
+    "frame": 23251,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2992
+      }
+    ]
+  },
+  {
+    "shot": 45,
+    "frame": 23762,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3088
+      }
+    ]
+  },
+  {
+    "shot": 46,
+    "frame": 24273,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3228
+      }
+    ]
+  },
+  {
+    "shot": 47,
+    "frame": 24784,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3452
+      }
+    ]
+  },
+  {
+    "shot": 48,
+    "frame": 25295,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3700
+      }
+    ]
+  },
+  {
+    "shot": 49,
+    "frame": 25806,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3752
+      }
+    ]
+  },
+  {
+    "shot": 50,
+    "frame": 26317,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3848
+      }
+    ]
+  },
+  {
+    "shot": 51,
+    "frame": 26828,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4010
+      }
+    ]
+  },
+  {
+    "shot": 52,
+    "frame": 27339,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3956
+      }
+    ]
+  },
+  {
+    "shot": 53,
+    "frame": 27850,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4224
+      }
+    ]
+  },
+  {
+    "shot": 54,
+    "frame": 28361,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3902
+      }
+    ]
+  },
+  {
+    "shot": 55,
+    "frame": 28872,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4150
+      }
+    ]
+  },
+  {
+    "shot": 56,
+    "frame": 29383,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4274
+      }
+    ]
+  },
+  {
+    "shot": 57,
+    "frame": 29894,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4214
+      }
+    ]
+  },
+  {
+    "shot": 58,
+    "frame": 30405,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3988
+      }
+    ]
+  },
+  {
+    "shot": 59,
+    "frame": 30916,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3944
+      }
+    ]
+  },
+  {
+    "shot": 60,
+    "frame": 31427,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3624
+      }
+    ]
+  },
+  {
+    "shot": 61,
+    "frame": 31938,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3608
+      }
+    ]
+  },
+  {
+    "shot": 62,
+    "frame": 32449,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3780
+      }
+    ]
+  },
+  {
+    "shot": 63,
+    "frame": 32960,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4016
+      }
+    ]
+  },
+  {
+    "shot": 64,
+    "frame": 33471,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4060
+      }
+    ]
+  },
+  {
+    "shot": 65,
+    "frame": 33982,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3650
+      }
+    ]
+  },
+  {
+    "shot": 66,
+    "frame": 34493,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3640
+      }
+    ]
+  },
+  {
+    "shot": 67,
+    "frame": 35004,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3502
+      }
+    ]
+  },
+  {
+    "shot": 68,
+    "frame": 35515,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3592
+      }
+    ]
+  },
+  {
+    "shot": 69,
+    "frame": 36026,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2780
+      }
+    ]
+  },
+  {
+    "shot": 70,
+    "frame": 36537,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3734
+      }
+    ]
+  },
+  {
+    "shot": 71,
+    "frame": 37048,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3426
+      }
+    ]
+  },
+  {
+    "shot": 72,
+    "frame": 37559,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4080
+      }
+    ]
+  },
+  {
+    "shot": 73,
+    "frame": 38070,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3502
+      }
+    ]
+  },
+  {
+    "shot": 74,
+    "frame": 38581,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3354
+      }
+    ]
+  },
+  {
+    "shot": 75,
+    "frame": 39092,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3310
+      }
+    ]
+  },
+  {
+    "shot": 76,
+    "frame": 39603,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3984
+      }
+    ]
+  },
+  {
+    "shot": 77,
+    "frame": 40114,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3854
+      }
+    ]
+  },
+  {
+    "shot": 78,
+    "frame": 40625,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3778
+      }
+    ]
+  },
+  {
+    "shot": 79,
+    "frame": 41136,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3460
+      }
+    ]
+  },
+  {
+    "shot": 80,
+    "frame": 41647,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3852
+      }
+    ]
+  },
+  {
+    "shot": 81,
+    "frame": 42158,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3602
+      }
+    ]
+  },
+  {
+    "shot": 82,
+    "frame": 42669,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3934
+      }
+    ]
+  },
+  {
+    "shot": 83,
+    "frame": 43180,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3686
+      }
+    ]
+  },
+  {
+    "shot": 84,
+    "frame": 43691,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3812
+      }
+    ]
+  },
+  {
+    "shot": 85,
+    "frame": 44202,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4234
+      }
+    ]
+  },
+  {
+    "shot": 86,
+    "frame": 44713,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3906
+      }
+    ]
+  },
+  {
+    "shot": 87,
+    "frame": 45224,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4044
+      }
+    ]
+  },
+  {
+    "shot": 88,
+    "frame": 45735,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4418
+      }
+    ]
+  },
+  {
+    "shot": 89,
+    "frame": 46246,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3802
+      }
+    ]
+  },
+  {
+    "shot": 90,
+    "frame": 46757,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4232
+      }
+    ]
+  },
+  {
+    "shot": 91,
+    "frame": 47268,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4180
+      }
+    ]
+  },
+  {
+    "shot": 92,
+    "frame": 47779,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4266
+      }
+    ]
+  },
+  {
+    "shot": 93,
+    "frame": 48290,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4084
+      }
+    ]
+  },
+  {
+    "shot": 94,
+    "frame": 48801,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4172
+      }
+    ]
+  },
+  {
+    "shot": 95,
+    "frame": 49312,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4148
+      }
+    ]
+  },
+  {
+    "shot": 96,
+    "frame": 49823,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4526
+      }
+    ]
+  },
+  {
+    "shot": 97,
+    "frame": 50334,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3978
+      }
+    ]
+  },
+  {
+    "shot": 98,
+    "frame": 50845,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3958
+      }
+    ]
+  },
+  {
+    "shot": 99,
+    "frame": 51356,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3946
+      }
+    ]
+  },
+  {
+    "shot": 100,
+    "frame": 51867,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3920
+      }
+    ]
+  },
+  {
+    "shot": 101,
+    "frame": 52378,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3474
+      }
+    ]
+  },
+  {
+    "shot": 102,
+    "frame": 52889,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4122
+      }
+    ]
+  },
+  {
+    "shot": 103,
+    "frame": 53400,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3904
+      }
+    ]
+  },
+  {
+    "shot": 104,
+    "frame": 53911,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3712
+      }
+    ]
+  },
+  {
+    "shot": 105,
+    "frame": 54422,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4052
+      }
+    ]
+  },
+  {
+    "shot": 106,
+    "frame": 54933,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3218
+      }
+    ]
+  },
+  {
+    "shot": 107,
+    "frame": 55444,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2516
+      }
+    ]
+  },
+  {
+    "shot": 108,
+    "frame": 55955,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2906
+      }
+    ]
+  },
+  {
+    "shot": 109,
+    "frame": 56466,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3036
+      }
+    ]
+  },
+  {
+    "shot": 110,
+    "frame": 56977,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3420
+      }
+    ]
+  },
+  {
+    "shot": 111,
+    "frame": 57488,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3472
+      }
+    ]
+  },
+  {
+    "shot": 112,
+    "frame": 57999,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3354
+      }
+    ]
+  },
+  {
+    "shot": 113,
+    "frame": 58510,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3360
+      }
+    ]
+  },
+  {
+    "shot": 114,
+    "frame": 59021,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3990
+      }
+    ]
+  },
+  {
+    "shot": 115,
+    "frame": 59532,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3912
+      }
+    ]
+  },
+  {
+    "shot": 116,
+    "frame": 60043,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3936
+      }
+    ]
+  },
+  {
+    "shot": 117,
+    "frame": 60554,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3810
+      }
+    ]
+  },
+  {
+    "shot": 118,
+    "frame": 61065,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4258
+      }
+    ]
+  },
+  {
+    "shot": 119,
+    "frame": 61576,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3976
+      }
+    ]
+  },
+  {
+    "shot": 120,
+    "frame": 62087,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3920
+      }
+    ]
+  },
+  {
+    "shot": 121,
+    "frame": 62598,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3824
+      }
+    ]
+  },
+  {
+    "shot": 122,
+    "frame": 63109,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4416
+      }
+    ]
+  },
+  {
+    "shot": 123,
+    "frame": 63620,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3968
+      }
+    ]
+  },
+  {
+    "shot": 124,
+    "frame": 64131,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3886
+      }
+    ]
+  },
+  {
+    "shot": 125,
+    "frame": 64642,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3866
+      }
+    ]
+  },
+  {
+    "shot": 126,
+    "frame": 65153,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3726
+      }
+    ]
+  },
+  {
+    "shot": 127,
+    "frame": 65664,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3990
+      }
+    ]
+  },
+  {
+    "shot": 128,
+    "frame": 66175,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4524
+      }
+    ]
+  },
+  {
+    "shot": 129,
+    "frame": 66686,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4498
+      }
+    ]
+  },
+  {
+    "shot": 130,
+    "frame": 67197,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4374
+      }
+    ]
+  },
+  {
+    "shot": 131,
+    "frame": 67708,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4850
+      }
+    ]
+  },
+  {
+    "shot": 132,
+    "frame": 68219,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4342
+      }
+    ]
+  },
+  {
+    "shot": 133,
+    "frame": 68730,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3658
+      }
+    ]
+  },
+  {
+    "shot": 134,
+    "frame": 69241,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4296
+      }
+    ]
+  },
+  {
+    "shot": 135,
+    "frame": 69752,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4608
+      }
+    ]
+  },
+  {
+    "shot": 136,
+    "frame": 70263,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4278
+      }
+    ]
+  },
+  {
+    "shot": 137,
+    "frame": 70774,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3714
+      }
+    ]
+  },
+  {
+    "shot": 138,
+    "frame": 71285,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4606
+      }
+    ]
+  },
+  {
+    "shot": 139,
+    "frame": 71796,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3358
+      }
+    ]
+  },
+  {
+    "shot": 140,
+    "frame": 72307,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2960
+      }
+    ]
+  },
+  {
+    "shot": 141,
+    "frame": 72818,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3094
+      }
+    ]
+  },
+  {
+    "shot": 142,
+    "frame": 73329,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4322
+      }
+    ]
+  },
+  {
+    "shot": 143,
+    "frame": 73840,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2482
+      }
+    ]
+  },
+  {
+    "shot": 144,
+    "frame": 74351,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2104
+      }
+    ]
+  },
+  {
+    "shot": 145,
+    "frame": 74862,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3402
+      }
+    ]
+  },
+  {
+    "shot": 146,
+    "frame": 75373,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2402
+      }
+    ]
+  },
+  {
+    "shot": 147,
+    "frame": 75884,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3350
+      }
+    ]
+  },
+  {
+    "shot": 148,
+    "frame": 76395,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4284
+      }
+    ]
+  },
+  {
+    "shot": 149,
+    "frame": 76906,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2890
+      }
+    ]
+  },
+  {
+    "shot": 150,
+    "frame": 77417,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3008
+      }
+    ]
+  },
+  {
+    "shot": 151,
+    "frame": 77928,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3300
+      }
+    ]
+  },
+  {
+    "shot": 152,
+    "frame": 78439,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3264
+      }
+    ]
+  },
+  {
+    "shot": 153,
+    "frame": 78950,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4328
+      }
+    ]
+  },
+  {
+    "shot": 154,
+    "frame": 79461,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3758
+      }
+    ]
+  },
+  {
+    "shot": 155,
+    "frame": 79972,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3804
+      }
+    ]
+  },
+  {
+    "shot": 156,
+    "frame": 80483,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3844
+      }
+    ]
+  },
+  {
+    "shot": 157,
+    "frame": 80994,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4088
+      }
+    ]
+  },
+  {
+    "shot": 158,
+    "frame": 81505,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3552
+      }
+    ]
+  },
+  {
+    "shot": 159,
+    "frame": 82016,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3936
+      }
+    ]
+  },
+  {
+    "shot": 160,
+    "frame": 82527,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4212
+      }
+    ]
+  },
+  {
+    "shot": 161,
+    "frame": 83038,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4050
+      }
+    ]
+  },
+  {
+    "shot": 162,
+    "frame": 83549,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3562
+      }
+    ]
+  },
+  {
+    "shot": 163,
+    "frame": 84060,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3854
+      }
+    ]
+  },
+  {
+    "shot": 164,
+    "frame": 84571,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3746
+      }
+    ]
+  },
+  {
+    "shot": 165,
+    "frame": 85082,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3618
+      }
+    ]
+  },
+  {
+    "shot": 166,
+    "frame": 85593,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3884
+      }
+    ]
+  },
+  {
+    "shot": 167,
+    "frame": 86104,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3806
+      }
+    ]
+  },
+  {
+    "shot": 168,
+    "frame": 86615,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3720
+      }
+    ]
+  },
+  {
+    "shot": 169,
+    "frame": 87126,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3674
+      }
+    ]
+  },
+  {
+    "shot": 170,
+    "frame": 87637,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4204
+      }
+    ]
+  },
+  {
+    "shot": 171,
+    "frame": 88148,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4258
+      }
+    ]
+  },
+  {
+    "shot": 172,
+    "frame": 88659,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4162
+      }
+    ]
+  },
+  {
+    "shot": 173,
+    "frame": 89170,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4182
+      }
+    ]
+  },
+  {
+    "shot": 174,
+    "frame": 89681,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3996
+      }
+    ]
+  },
+  {
+    "shot": 175,
+    "frame": 90192,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3992
+      }
+    ]
+  },
+  {
+    "shot": 176,
+    "frame": 90703,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4202
+      }
+    ]
+  },
+  {
+    "shot": 177,
+    "frame": 91214,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3620
+      }
+    ]
+  },
+  {
+    "shot": 178,
+    "frame": 91725,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4384
+      }
+    ]
+  },
+  {
+    "shot": 179,
+    "frame": 92236,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4020
+      }
+    ]
+  },
+  {
+    "shot": 180,
+    "frame": 92747,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2790
+      }
+    ]
+  },
+  {
+    "shot": 181,
+    "frame": 93258,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 1936
+      }
+    ]
+  },
+  {
+    "shot": 182,
+    "frame": 93769,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2796
+      }
+    ]
+  },
+  {
+    "shot": 183,
+    "frame": 94280,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2664
+      }
+    ]
+  },
+  {
+    "shot": 184,
+    "frame": 94791,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2926
+      }
+    ]
+  },
+  {
+    "shot": 185,
+    "frame": 95302,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2770
+      }
+    ]
+  },
+  {
+    "shot": 186,
+    "frame": 95813,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3610
+      }
+    ]
+  },
+  {
+    "shot": 187,
+    "frame": 96324,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3302
+      }
+    ]
+  },
+  {
+    "shot": 188,
+    "frame": 96835,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3438
+      }
+    ]
+  },
+  {
+    "shot": 189,
+    "frame": 97346,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3584
+      }
+    ]
+  },
+  {
+    "shot": 190,
+    "frame": 97857,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3956
+      }
+    ]
+  },
+  {
+    "shot": 191,
+    "frame": 98368,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3652
+      }
+    ]
+  },
+  {
+    "shot": 192,
+    "frame": 98879,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3866
+      }
+    ]
+  },
+  {
+    "shot": 193,
+    "frame": 99390,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3972
+      }
+    ]
+  },
+  {
+    "shot": 194,
+    "frame": 99901,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3654
+      }
+    ]
+  },
+  {
+    "shot": 195,
+    "frame": 100412,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3630
+      }
+    ]
+  },
+  {
+    "shot": 196,
+    "frame": 100923,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4324
+      }
+    ]
+  },
+  {
+    "shot": 197,
+    "frame": 101434,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4512
+      }
+    ]
+  },
+  {
+    "shot": 198,
+    "frame": 101945,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4206
+      }
+    ]
+  },
+  {
+    "shot": 199,
+    "frame": 102456,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4066
+      }
+    ]
+  },
+  {
+    "shot": 200,
+    "frame": 102967,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3914
+      }
+    ]
+  },
+  {
+    "shot": 201,
+    "frame": 103478,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4006
+      }
+    ]
+  },
+  {
+    "shot": 202,
+    "frame": 103989,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4246
+      }
+    ]
+  },
+  {
+    "shot": 203,
+    "frame": 104500,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4146
+      }
+    ]
+  },
+  {
+    "shot": 204,
+    "frame": 105011,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4216
+      }
+    ]
+  },
+  {
+    "shot": 205,
+    "frame": 105522,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4094
+      }
+    ]
+  },
+  {
+    "shot": 206,
+    "frame": 106033,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4164
+      }
+    ]
+  },
+  {
+    "shot": 207,
+    "frame": 106544,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3722
+      }
+    ]
+  },
+  {
+    "shot": 208,
+    "frame": 107055,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4388
+      }
+    ]
+  },
+  {
+    "shot": 209,
+    "frame": 107566,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4494
+      }
+    ]
+  },
+  {
+    "shot": 210,
+    "frame": 108077,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4246
+      }
+    ]
+  },
+  {
+    "shot": 211,
+    "frame": 108588,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4250
+      }
+    ]
+  },
+  {
+    "shot": 212,
+    "frame": 109099,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4036
+      }
+    ]
+  },
+  {
+    "shot": 213,
+    "frame": 109610,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3410
+      }
+    ]
+  },
+  {
+    "shot": 214,
+    "frame": 110121,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3750
+      }
+    ]
+  },
+  {
+    "shot": 215,
+    "frame": 110632,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4044
+      }
+    ]
+  },
+  {
+    "shot": 216,
+    "frame": 111143,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3870
+      }
+    ]
+  },
+  {
+    "shot": 217,
+    "frame": 111654,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4292
+      }
+    ]
+  },
+  {
+    "shot": 218,
+    "frame": 112165,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3336
+      }
+    ]
+  },
+  {
+    "shot": 219,
+    "frame": 112676,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2378
+      }
+    ]
+  },
+  {
+    "shot": 220,
+    "frame": 113187,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2748
+      }
+    ]
+  },
+  {
+    "shot": 221,
+    "frame": 113698,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2820
+      }
+    ]
+  },
+  {
+    "shot": 222,
+    "frame": 114209,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2744
+      }
+    ]
+  },
+  {
+    "shot": 223,
+    "frame": 114720,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3326
+      }
+    ]
+  },
+  {
+    "shot": 224,
+    "frame": 115231,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 2744
+      }
+    ]
+  },
+  {
+    "shot": 225,
+    "frame": 115742,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3454
+      }
+    ]
+  },
+  {
+    "shot": 226,
+    "frame": 116253,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3560
+      }
+    ]
+  },
+  {
+    "shot": 227,
+    "frame": 116764,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3800
+      }
+    ]
+  },
+  {
+    "shot": 228,
+    "frame": 117275,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3904
+      }
+    ]
+  },
+  {
+    "shot": 229,
+    "frame": 117786,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4540
+      }
+    ]
+  },
+  {
+    "shot": 230,
+    "frame": 118297,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3764
+      }
+    ]
+  },
+  {
+    "shot": 231,
+    "frame": 118808,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3764
+      }
+    ]
+  },
+  {
+    "shot": 232,
+    "frame": 119319,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4260
+      }
+    ]
+  },
+  {
+    "shot": 233,
+    "frame": 119830,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3392
+      }
+    ]
+  },
+  {
+    "shot": 234,
+    "frame": 120341,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3948
+      }
+    ]
+  },
+  {
+    "shot": 235,
+    "frame": 120852,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4600
+      }
+    ]
+  },
+  {
+    "shot": 236,
+    "frame": 121363,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4076
+      }
+    ]
+  },
+  {
+    "shot": 237,
+    "frame": 121874,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4192
+      }
+    ]
+  },
+  {
+    "shot": 238,
+    "frame": 122385,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4284
+      }
+    ]
+  },
+  {
+    "shot": 239,
+    "frame": 122896,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4256
+      }
+    ]
+  },
+  {
+    "shot": 240,
+    "frame": 123407,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4402
+      }
+    ]
+  },
+  {
+    "shot": 241,
+    "frame": 123918,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4650
+      }
+    ]
+  },
+  {
+    "shot": 242,
+    "frame": 124429,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4064
+      }
+    ]
+  },
+  {
+    "shot": 243,
+    "frame": 124940,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3928
+      }
+    ]
+  },
+  {
+    "shot": 244,
+    "frame": 125451,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3968
+      }
+    ]
+  },
+  {
+    "shot": 245,
+    "frame": 125962,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3660
+      }
+    ]
+  },
+  {
+    "shot": 246,
+    "frame": 126473,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4248
+      }
+    ]
+  },
+  {
+    "shot": 247,
+    "frame": 126984,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4304
+      }
+    ]
+  },
+  {
+    "shot": 248,
+    "frame": 127495,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3734
+      }
+    ]
+  },
+  {
+    "shot": 249,
+    "frame": 128006,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4106
+      }
+    ]
+  },
+  {
+    "shot": 250,
+    "frame": 128517,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4060
+      }
+    ]
+  },
+  {
+    "shot": 251,
+    "frame": 129028,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 3648
+      }
+    ]
+  },
+  {
+    "shot": 252,
+    "frame": 129539,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4292
+      }
+    ]
+  },
+  {
+    "shot": 253,
+    "frame": 130050,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 4590
+      }
+    ]
+  },
+  {
+    "shot": 254,
+    "frame": 130561,
+    "pairs": [
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 5272
+      }
+    ]
+  },
+  {
+    "shot": 255,
+    "frame": 131072,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": false,
+        "ones": 7082
+      }
+    ]
+  },
+  {
+    "shot": 256,
+    "frame": 131583,
+    "pairs": [
+      {
+        "phases": [
+          "2-2",
+          "2-4"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": true,
+        "ones": 642
+      },
+      {
+        "phases": [
+          "2-2",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": true,
+        "ones": 642
+      },
+      {
+        "phases": [
+          "2-4",
+          "4-2"
+        ],
+        "width": 127,
+        "height": 128,
+        "colors": true,
+        "ones": 642
+      }
+    ]
+  }
+]

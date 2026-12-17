@@ -6,7 +6,7 @@
 <title>16 382 хода вниз · РомбоМаятник 2 · Исследования Зеркалиуса</title>
 <meta name="description" content="Полный цикл ручного хода вниз при N = 256. Видео в две высоты, 64 снимка ромбов, покадровая GIF и сравнение всех клеток.">
 <link rel="canonical" href="https://1001100.online/issledovanie/romb-down-256/">
-<link rel="stylesheet" href="study.css">
+<link rel="stylesheet" href="study.css?v=3">
 </head>
 <body data-first-frame="751" data-height="255" data-shots="64" data-deltas='{"752":24,"753":96,"8942":18484,"17133":0}'>
 <main>
@@ -18,7 +18,7 @@
   <p class="lead">На каждом ходу ромб опускается на одну клетку. Если двигаться вместе с ним, рисунок вернётся в точности через 16&#8239;382 шага.</p>
   <p>Внизу закреплена рамка 255 × 255 клеток. Над ней виден такой же участок пройденного пути. На каждом шаге верхняя строка рамки уходит в след и больше не меняется.</p>
   <div class="legend"><span><i></i>Единица</span><span><i></i>Ноль</span><span><i></i>Пустота</span></div>
-  <div class="links"><a href="double.mp4" download>Скачать видео ↓</a><a href="#frames">Все кадры</a><a href="#shots">Снимки ромбов</a></div>
+  <div class="links"><a href="double.mp4" download>Скачать видео ↓</a><a href="#frames">Все кадры</a><a href="#phases">16 фаз</a><a href="#shots">Снимки ромбов</a></div>
   <p><a href="https://youtu.be/UlN4Eg3rUBQ">Смотреть на YouTube · 5:40</a> — полный цикл и затем <a href="https://youtu.be/UlN4Eg3rUBQ?t=328">64 ромба</a> по 0,2 секунды. <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-down-256-64-2026-12-18/Zerkalius-256-16382-64.mp4">Скачать обе части одним файлом ↓</a></p>
   <p class="muted">Один цикл от кадра 751 до 17&#8239;132 включительно. В следующем кадре обе половины возвращаются к началу видео.</p>
  </div>
@@ -54,17 +54,37 @@
 <section id="shots">
  <div class="tag">02　/　Съёмка через 255 ходов</div>
  <h2>64 ромба без перекрытия</h2>
- <div class="pair">
-  <figure><img src="shots.gif" width="255" height="255" loading="lazy" alt="Последовательность из 64 пройденных ромбов"><figcaption>Лента рамки · 5 снимков/с</figcaption></figure>
-  <div><p>Съёмка начинается на кадре 751. Когда рамка проходит свою высоту, пульт вырезает из верхнего окна готовый ромб. Первый снимок сделан на кадре 1&#8239;006, последний — на 17&#8239;071.</p>
+ <div class="pair" id="phases">
+  <figure><a href="phases-16.gif" id="largePhases" title="Открыть GIF в исходном размере"><img id="phaseLoop" src="phases-16.gif" width="860" height="860" loading="lazy" alt="Оригинал, четыре фазы и 16 дочерних фаз"></a><figcaption id="phaseLabel">16 фаз · 5 снимков/с</figcaption></figure>
+  <div>
+  <div>
+   <h3>Фазы одного снимка</h3>
+   <div class="choices" role="group" aria-label="Разбиение снимка">
+    <button type="button" data-grid="1" aria-pressed="false">Ромб</button>
+    <button type="button" data-grid="2" aria-pressed="false">4 фазы</button>
+    <button type="button" data-grid="4" aria-pressed="true">16 фаз</button>
+   </div>
+   <p id="explain">В центре оригинал. Вокруг него четыре фазы, а вокруг каждой из них ещё четыре. В архиве — 16 малых фаз каждого снимка.</p>
+   <div class="links"><a id="phaseGif" href="phases-16.gif" download>GIF · 16 фаз ↓</a><a id="phaseZip" href="phases-16.zip" download>PNG всех фаз ↓</a></div>
+  </div>
+  <p>Съёмка начинается на кадре 751. Когда рамка проходит свою высоту, пульт вырезает из верхнего окна готовый ромб. Первый снимок сделан на кадре 1&#8239;006, последний — на 17&#8239;071.</p>
   <p>16&#8239;382 = 64 × 255 + 62. Последние 62 строки видны в фильме и <a href="trail.png" download>на полном следе</a>. Из них ещё не получается целый 65-й ромб.</p>
   <div class="links"><a href="shots.gif" download>GIF из 64 ромбов ↓</a><a href="shots.zip" download>64 PNG в ZIP ↓</a></div>
   </div>
  </div>
  <h3>Выберите снимок</h3>
+ <p class="muted">Нажмите на ромб вокруг оригинала, чтобы рассмотреть фазу отдельно и сохранить её в PNG.</p>
  <div class="rail" id="rail"></div>
  <div class="inspect"><img src="shots/romb-00001-f1006.png" width="255" height="255" id="photo" alt="Выбранный ромб">
  <div><b id="where" aria-live="polite">Снимок 1 · кадр 1&#8239;006</b><input id="photoIndex" type="range" min="1" max="64" value="1" aria-label="Номер снимка"><a id="save" download href="shots/romb-00001-f1006.png">Скачать этот PNG ↓</a></div></div>
+ <div id="slice">
+  <div id="phaseTiles" role="group" aria-label="Фазы выбранного снимка"></div>
+  <figure><canvas id="enlarged" aria-label="Выбранная фаза крупно"></canvas>
+  <figcaption><span id="tileName"></span><a id="tileFile" download>PNG фазы ↓</a></figcaption></figure>
+ </div>
+ <h3 style="margin-top:32px">Какие фазы совпали</h3>
+ <p>На всех 64 снимках среди 16 малых фаз нашлась хотя бы одна совпавшая пара. Например, в первом снимке II·II и IV·II содержат по 674 единицы. Совпадают и сами единицы, и расположение нулей и пустот.</p>
+ <p class="muted">Сравниваем фазы одинаковой ширины и высоты, без поворота и сдвига. Цифры в файле обозначают путь до фазы. Например, 2-4 соответствует II·IV. <a href="matches.json">Все пары по снимкам</a> · <a href="matches.py">Расчёт</a></p>
 </section>
 <section id="frames">
  <div class="tag">03　/　Каждый ход</div>
@@ -86,5 +106,6 @@
 </section>
 <footer><a href="../../mayatnik/romb-2.html">РомбоМаятник 2</a><a href="../Zerkalius-issledovanie.html">Все исследования ↑</a></footer>
 </main>
-<script src="study.js?v=2"></script>
+<script src="layout.js"></script>
+<script src="study.js?v=3"></script>
 </body></html>
