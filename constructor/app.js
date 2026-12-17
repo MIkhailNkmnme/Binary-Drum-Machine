@@ -11,7 +11,7 @@ const source = () => ({
   phase:null, visible:true, colors:null, x:0, y:0, turn:0, mirror:false, extra:0, seed:'1', rule:90, mode:'xor', growth:0, path:'pend', hold:1, shift:0, flip:false, blend:'xor'
 });
 const initial = () => ({
-  version:2, digits:false, time:Phases.temporal(), view:Phases.view(), paint:-1, n:64, layers:[source()], active:0, colors:[...palettes[0]], gradient:true,
+  version:3, marks:[], onlyMarks:false, digits:false, time:Phases.temporal(), view:Phases.view(), paint:-1, n:64, layers:[source()], active:0, colors:[...palettes[0]], gradient:true,
   t:1, duration:'fixed', finals:false, fps:6, cycles:16, loop:true, reverse:false, tab:'build'
 });
 const options = {
@@ -39,6 +39,7 @@ function passLabel(length) {
 }
 function cycleFrame(t) {
   stop();
+  project.onlyMarks=false;
   project.finals=false;
   project.time=Phases.temporal();
   project.t=t;
@@ -72,7 +73,7 @@ function displayLimits() {
   $('cycles').value=project.cycles;
   $('cyclePanel').hidden=project.duration!=='repeat';
   $('loopRow').hidden=project.duration!=='fixed';
-  $('last').disabled=end==null;
+  $('last').disabled=line().open;
   $('lengthInfo').textContent=end==null ?
     (project.duration==='forever' ? '∞ · '+width()+' ходов за проход' : 'До первого точного повтора') :
     'Кадры 1 — '+end+' · ширина '+width();
@@ -163,11 +164,12 @@ function readProject(text) {
   const int = (x,min,max) => Number.isInteger(x) && x>=min && x<=max;
   const path = a => Array.isArray(a) && a.length<=10 && a.every(x=>int(x,0,3));
   const colors = a => Array.isArray(a) && a.length===4 && a.every(c=>typeof c==='string' && /^#[a-f0-9]{6}$/i.test(c));
-  check([1,2].includes(p.version) && Array.isArray(p.layers) && int(p.layers.length,1,Phases.limit));
+  check([1,2,3].includes(p.version) && Array.isArray(p.layers) && int(p.layers.length,1,Phases.limit));
   if (p.version===1) {
     p.layers = p.layers.map(l=>({...source(),...l,phase:null}));
     Object.assign(p,{version:2,time:Phases.temporal(),view:Phases.view(),paint:-1,digits:false});
   }
+  p.version=3;
   check(typeof p.digits==="boolean");
   check(int(p.active,0,p.layers.length-1) && ['build','paint','play','phase'].includes(p.tab));
   for (const k of ['n','fps']) check(options[k].includes(p[k]));
@@ -175,6 +177,10 @@ function readProject(text) {
   check(['fixed','forever','repeat'].includes(p.duration) && int(p.cycles,1,limitPasses(p)));
   for (const k of ['gradient','finals','loop','reverse']) check(typeof p[k] === 'boolean');
   check([1,2,4,8,16,32,64].includes(p.time.period) && int(p.time.offset,1,p.time.period));
+  p.marks ??= [];
+  p.onlyMarks ??= false;
+  check(Array.isArray(p.marks) && p.marks.every((t,i)=>int(t,1,Phases.maxT) && (!i || t>p.marks[i-1])));
+  check(typeof p.onlyMarks==='boolean' && (!p.onlyMarks || (!p.finals && p.time.period===1 && p.marks.includes(p.t))));
   check(Number.isInteger(p.t) && Phases.timeline(p).snap(p.t)===p.t);
   const v = p.view;
   check(int(p.paint,-1,p.layers.length-1) && int(v.source,-1,p.layers.length-1) && path(v.path));
@@ -189,7 +195,7 @@ function readProject(text) {
     check(l.colors===null || colors(l.colors));
     if (!l.phase) continue;
     const s = l.phase;
-    check(path(s.path) && s.path.length && int(s.t,1,Phases.maxT));
+    check(path(s.path) && (s.path.length || s.snap) && int(s.t,1,Phases.maxT));
     if (s.snap) {
       const {w,h,data} = s.snap;
       check(int(w,1,1024) && int(h,1,1024) && typeof data==='string' && data.length===w*h && /^[01.]+$/.test(data));
@@ -410,7 +416,72 @@ function render(data) {
   });
   if (layer().phase) $('detail').textContent = 'Слой '+(project.active+1)+' · '+part.w+' × '+part.h+' · '+layer().turn*90+'°';
 }
+function markFrames(...frames) {
+  project.marks=[...new Set([...project.marks,...frames])].sort((a,b)=>a-b);
+}
+function toggleMark(t) {
+  edit(()=>{
+    if (project.marks.includes(t)) project.marks=project.marks.filter(x=>x!==t);
+    else markFrames(t);
+  },false);
+}
+function syncMarks() {
+  const end=maxFrame(project) ?? Phases.maxT;
+  const available=project.marks.filter(t=>t<=end).length;
+  $('markCount').textContent=available===project.marks.length ? available : available+' / '+project.marks.length;
+  $('onlyMarks').disabled=!available;
+  $('clearMarks').disabled=!project.marks.length;
+  selected($('onlyMarks'),project.onlyMarks);
+  $('marks').replaceChildren(...project.marks.map(t=>{
+    const b=hex(button(String(t),t>end?'Кадр за границей длительности':'К опорному кадру '+t,
+      ()=>project.onlyMarks ? jump(t) : cycleFrame(t)));
+    b.disabled=t>end;
+    b.dataset.frame=t;
+    return b;
+  }));
+}
+function showMark(t) {
+  const on=project.marks.includes(t);
+  selected($('pin'),on);
+  $('pin').firstChild.textContent=on?'◆':'◇';
+  $('pin').title=on?'Убрать опорный кадр '+t:'Отметить кадр '+t+' как опорный';
+  $('pin').setAttribute('aria-label',$('pin').title);
+  $('toggleMark').setAttribute('aria-label',$('pin').title);
+  $('toggleMark').firstChild.textContent=on?'− Снять':'+ Отметить';
+  const list=$('marks');
+  const active=list.querySelector('[aria-pressed=true]');
+  if (active) selected(active,false);
+  if (on) {
+    const b=list.querySelector('[data-frame="'+t+'"]');
+    if (b) {
+      selected(b,true);
+      const y=b.offsetTop;
+      if (y<list.scrollTop || y+b.offsetHeight>list.scrollTop+list.clientHeight) list.scrollTop=y;
+    }
+  }
+}
+$('pin').onclick=$('toggleMark').onclick=()=>toggleMark(project.t);
+$('clearMarks').onclick=()=>edit(()=>project.marks=[],false);
+$('markCycle').onclick=()=>{if (cycle) edit(()=>markFrames(cycle.start,cycle.repeat),false);};
+$('onlyMarks').onclick=()=>{
+  setTime(1,1,false,!project.onlyMarks);
+};
+$('frameLayer').onclick=()=>{
+  const data=scene();
+  if (!data || project.layers.length>=Phases.limit) return;
+  const phase={path:[],t:project.t,snap:Phases.snapshot(data.main)};
+  edit(()=>{
+    markFrames(phase.t);
+    project.layers.push({...source(),phase,path:'still',blend:'over'});
+    project.active=project.paint=project.layers.length-1;
+    project.tab='build';
+    project.view=Phases.view();
+    resetCamera();
+  });
+};
+
 function show(data) {
+  $('frameLayer').disabled=project.layers.length>=Phases.limit;
   render(data);
   if (playing) {
     clearTimeout(timer);
@@ -419,8 +490,9 @@ function show(data) {
 }
 function refresh() {
   const {t,n} = project, w = width(), end = maxFrame(project);
-  const {step,first,last,count:available,open} = line();
-  const pos = (t-first)/step+1;
+  const {step,first,last,count:available,open,at,position,marked} = line();
+  const pos = position(t);
+  showMark(t);
   if (open && (!scaleEnd || pos>=scaleEnd-8)) {
     scaleEnd=Math.min(available,Math.max(pos+Math.max(64,Math.ceil(w/step)),scaleEnd*2));
   }
@@ -434,26 +506,28 @@ function refresh() {
     ' строк   ·   ' + (l.path === 'still' ? 'стоит' : 'позиция ' + (1+Math.floor((t-1)/l.hold)%w));
   $('seek').max = total;
   $('seek').value = pos;
-  Object.assign($('frame'),{min:first,max:last,step,value:t});
-  selected($('each'),!project.finals);
+  Object.assign($('frame'),{min:first,max:last,step:marked?'any':step,value:t});
+  selected($('each'),!project.finals && !marked);
   selected($('finals'),project.finals);
-  const passes = open ? Infinity : Math.floor(end/w);
+  const passes = end==null ? Infinity : Math.floor(end/w);
   $('ends').textContent = passes ? Array.from({length:Math.min(passes,5)},(_,i) => (i+1)*w).join(' → ') + (passes > 5 ? ' → …' : '') : 'Меньше одного прохода';
   $('finals').disabled=!passes;
   const count = Math.min(total,Math.max(3,Math.min(15,Math.floor($('strip').clientWidth/94) | 1)));
   const start = clamp(pos-Math.floor(count/2),1,total-count+1);
-  if (slots.length !== count || slots[0].t !== first+(start-1)*step || slots[0].step !== step) {
+  if (slots.length !== count || slots.some((s,i)=>s.t!==at(start+i))) {
     slots = Array.from({length:count},(_,i) => {
-      const time = first+(start+i-1)*step, canvas = document.createElement('canvas');
-      const b = button(String(time),'Кадр ' + time,() => jump(time));
+      const time = at(start+i), canvas = document.createElement('canvas');
+      const b = button(String(time),'Кадр '+time+' · Shift + щелчок меняет отметку',
+        e=>e.shiftKey ? toggleMark(time) : jump(time));
+      b.classList.toggle('marked',project.marks.includes(time));
       b.prepend(canvas);
-      return {t:time,step,canvas,b};
+      return {t:time,canvas,b};
     });
     $('strip').replaceChildren(...slots.map(s => s.b));
   }
   const missing = new Set([t]);
   if (cache.has(t)) show(scene());
-  else { display = null; $('gallery').hidden = $('digits').hidden = $('handle').hidden = true; $('link').disabled = $('freeze').disabled = $('png').disabled = true; $('field').hidden = true; $('numbers').textContent = 'Расчёт…'; }
+  else { $('frameLayer').disabled=true; display = null; $('gallery').hidden = $('digits').hidden = $('handle').hidden = true; $('link').disabled = $('freeze').disabled = $('png').disabled = true; $('field').hidden = true; $('numbers').textContent = 'Расчёт…'; }
   for (const slot of slots) {
     slot.b.setAttribute('aria-current',String(slot.t === t));
     const bits = cache.get(slot.t);
@@ -476,6 +550,7 @@ function stop() {
 }
 function normalizeTime(t=project.t) {
   const range = line();
+  project.onlyMarks=!!range.marked;
   project.time = {period:range.period,offset:range.offset};
   project.t = range.snap(t);
 }
@@ -485,16 +560,17 @@ function jump(t,auto = false) {
   refresh();
 }
 function move(direction,auto = false) {
-  const {step,first,last} = line();
-  let t = project.t + direction*step;
-  if (auto && (t<first || t>last)) {
+  const range=line();
+  let index=range.position(project.t)+direction;
+  if (auto && (index<1 || index>range.count)) {
     if (project.duration!=='fixed' || !project.loop) return stop();
-    t = direction>0 ? first : last;
+    index=direction>0 ? 1 : range.count;
   }
-  jump(t,auto);
+  jump(range.at(clamp(index,1,range.count)),auto);
 }
-function setTime(period,offset,finals=project.finals) {
+function setTime(period,offset,finals=project.finals,onlyMarks=false) {
   stop();
+  project.onlyMarks=onlyMarks;
   project.time = {period,offset};
   project.finals = finals;
   scaleEnd=0;
@@ -502,20 +578,22 @@ function setTime(period,offset,finals=project.finals) {
   sync();
 }
 function syncTime() {
-  const {period,offset,first,count,step,unit} = line();
+  syncMarks();
+  const {period,offset,count,unit,at,marked,open} = line();
+  $('last').disabled=open;
   const total = Math.floor((maxFrame(project) ?? Phases.maxT)/unit);
   $('period').replaceChildren(...[1,2,4,8,16,32,64].filter(n=>n<=total).map(n=>new Option('× '+n,n)));
   $('period').value = period;
   $('offset').replaceChildren(...Array.from({length:period},(_,i)=>new Option(i+1,i+1)));
   $('offset').value = offset;
   $('offset').disabled = period===1;
-  $('clock').firstChild.textContent = 'T '+offset+'/'+period;
-  selected($('clock'),period>1);
+  $('clock').firstChild.textContent = marked ? '◆ '+count : 'T '+offset+'/'+period;
+  selected($('clock'),marked || period>1);
   selected($('odd'),period===2 && offset===1);
   selected($('even'),period===2 && offset===2);
-  selected($('allTimes'),period===1);
+  selected($('allTimes'),!marked && period===1);
   $('odd').disabled = $('even').disabled = total<2;
-  $('sequence').textContent = Array.from({length:Math.min(5,count)},(_,i)=>first+step*i).join(' → ')+(count>5?' …':'');
+  $('sequence').textContent = Array.from({length:Math.min(5,count)},(_,i)=>at(i+1)).join(' → ')+(count>5?' …':'');
 }
 $('period').onchange = () => setTime(+$('period').value,1);
 $('offset').onchange = () => setTime(project.time.period,+$('offset').value);
@@ -690,10 +768,13 @@ $('last').onclick = () => jump(line().last);
 $('back').onclick = () => move(-1);
 $('next').onclick = () => move(1);
 $('toggle').onclick = toggle;
-$('seek').oninput = e => jump(line().first+(Number(e.target.value)-1)*line().step);
+$('seek').oninput = e => jump(line().at(Number(e.target.value)));
 $('frame').onchange = e => {
   const t=e.target.valueAsNumber;
-  if (Number.isSafeInteger(t) && t>0) jump(t);
+  if (Number.isSafeInteger(t) && t>0) {
+    if (project.onlyMarks && !project.marks.includes(t)) cycleFrame(Math.min(t,maxFrame(project) ?? Phases.maxT));
+    else jump(t);
+  }
   else e.target.value=project.t;
 };
 document.addEventListener('keydown',e => {
@@ -749,7 +830,7 @@ $('file').onchange = async e => {
     if (file.size > 5000000) throw new Error();
     const data = readProject(await file.text());
     edit(() => project = data);
-  } catch { message('Нужен JSON Битполевого конструктора версии 1 или 2'); }
+  } catch { message('Нужен JSON Битполевого конструктора версии 1, 2 или 3'); }
 };
 function changeView(changes,tab) {
   Object.assign(project.view,changes);
@@ -1021,7 +1102,7 @@ $('duration').onchange=()=>{
   edit(()=>{
     project.duration=mode;
     scaleEnd=0;
-    if (mode==='repeat') project.t=1;
+    if (mode==='repeat') {project.onlyMarks=false; project.t=1;}
   },false);
 };
 $('cycles').onchange=()=>{

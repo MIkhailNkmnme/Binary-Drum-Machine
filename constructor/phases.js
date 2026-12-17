@@ -11,6 +11,24 @@ const Phases = (() => {
     const unit = p.finals ? 2*p.n-1 : 1;
     const open = p.duration!=='fixed' && end==null;
     const bound = end ?? (open ? maxT : (2*p.n-1)*p.cycles);
+    // Опорные кадры используют абсолютные номера, в том числе на открытой шкале.
+    if (p.onlyMarks && p.marks?.length && p.marks[0]<=bound) {
+      const marks=p.marks;
+      const lower=t=>{
+        let lo=0, hi=marks.length;
+        while (lo<hi) {
+          const mid=Math.floor((lo+hi)/2);
+          if (marks[mid]<t) lo=mid+1;
+          else hi=mid;
+        }
+        return lo;
+      };
+      const count=lower(bound+1);
+      const at=i=>marks[Math.max(0,Math.min(count-1,i-1))];
+      const position=t=>Math.min(count,lower(t)+1);
+      return {open:false,marked:true,unit:1,period:1,offset:1,step:1,count,
+        first:at(1),last:at(count),at,position,snap:t=>at(position(t))};
+    }
     const total = Math.max(1,Math.floor(bound/unit));
     const period = Math.min(p.time.period,2 ** Math.floor(Math.log2(total)));
     const offset = Math.min(p.time.offset,period);
@@ -18,6 +36,7 @@ const Phases = (() => {
     const count = 1 + Math.floor((total-offset)/period);
     const last = first + (count-1)*step;
     return {open,period,offset,unit,step,first,last,count,
+      at:i=>first+(i-1)*step,position:t=>(t-first)/step+1,
       snap:t => Math.min(last,Math.max(first,first+step*Math.ceil((t-first)/step)))};
   }
   function pathFor(index, depth) {
@@ -29,7 +48,7 @@ const Phases = (() => {
       return part;
     });
   }
-  const name = path => path.map(k => ['I','II','III','IV'][k]).join('·');
+  const name = path => !path.length ? 'Всё поле' : path.map(k => ['I','II','III','IV'][k]).join('·');
   function grid({w,h},path) {
     let x = 0, y = 0, step = 1;
     for (const k of path) {

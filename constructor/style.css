@@ -163,3 +163,13 @@ nav .gz-hx{font-size:12px;padding:0 5px}
 #cycleViews button:hover{outline:1px solid var(--mint)}
 #cycles:invalid{border-color:#f19477}
 #frame[type=number]{width:clamp(82px,10vw,172px)}
+
+#pin{width:38px;font:18px system-ui;--c:var(--gold);color:var(--gold)}
+#marks{position:relative;display:flex;flex-wrap:wrap;gap:4px;max-height:108px;overflow:auto;scrollbar-width:thin;margin:5px 0}
+#marks:empty{display:none}
+#marks button{width:auto;min-width:52px;--c:var(--gold);color:var(--gold)}
+#markCount{color:var(--muted)}
+#markCycle{width:100%}
+#strip button.marked{position:relative}
+#strip .marked::before{content:"";position:absolute;top:5px;left:6px;width:8px;height:8px;background:var(--gold);border:1px solid #17232c;transform:rotate(45deg)}
+@media(max-width:740px){#seek{flex-basis:45%}#pin{width:32px}}
